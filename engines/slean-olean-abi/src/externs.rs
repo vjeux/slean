@@ -326,6 +326,15 @@ pub fn set_olean_read_hook(hook: fn(&std::path::Path)) {
     let _ = OLEAN_READ_HOOK.set(hook);
 }
 
+/// Calls the hook of [`set_olean_read_hook`] for a module read from elsewhere than its `.olean`
+/// (spec 017 DEC-9: a pack), with the path its `.olean` would have: an ahead-of-time library of
+/// its package loads as for its `.olean` (spec 015).
+pub fn note_olean_read(olean: &std::path::Path) {
+    if let Some(hook) = OLEAN_READ_HOOK.get() {
+        hook(olean);
+    }
+}
+
 thread_local! {
     /// The regions saved on this thread while [`capture_saves`] runs: their paths and bytes.
     static CAPTURED: std::cell::RefCell<Option<Vec<(String, Vec<u8>)>>> =

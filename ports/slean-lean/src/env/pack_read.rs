@@ -58,13 +58,13 @@ pub struct PackMat {
 /// reaches persistent, `markPersistent`; [`freeze`] marks them all).
 #[derive(Default)]
 struct Memo {
-    strs: Lazy<LString>,
-    nats: Lazy<Nat>,
-    names: Lazy<Name>,
-    levels: Lazy<Level>,
-    exprs: Lazy<Expr>,
-    values: Lazy<Obj>,
-    consts: Lazy<ConstantInfo>,
+    strs: Table<LString>,
+    nats: Table<Nat>,
+    names: Table<Name>,
+    levels: Table<Level>,
+    exprs: Table<Expr>,
+    values: Table<Obj>,
+    consts: Table<ConstantInfo>,
     level_lists: HashMap<u32, List<Level>>,
     mdatas: HashMap<u32, KVMap>,
     syntax: HashMap<u32, Syntax>,
@@ -73,16 +73,166 @@ struct Memo {
 impl Memo {
     /// Lets go of every reference the memo holds without releasing it, its tables freed.
     fn forget(self) {
-        self.strs.into_values().for_each(std::mem::forget);
-        self.nats.into_values().for_each(std::mem::forget);
-        self.names.into_values().for_each(std::mem::forget);
-        self.levels.into_values().for_each(std::mem::forget);
-        self.exprs.into_values().for_each(std::mem::forget);
-        self.values.into_values().for_each(std::mem::forget);
-        self.consts.into_values().for_each(std::mem::forget);
+        self.strs.forget();
+        self.nats.forget();
+        self.names.forget();
+        self.levels.forget();
+        self.exprs.forget();
+        self.values.forget();
+        self.consts.forget();
         self.level_lists.into_values().for_each(std::mem::forget);
         self.mdatas.into_values().for_each(std::mem::forget);
         self.syntax.into_values().for_each(std::mem::forget);
+    }
+}
+
+/// A memo table: this thread's own ([`Lazy`]), or shared by a zygote's build threads
+/// ([`Shared`]).
+enum Table<T: lean_obj::Value> {
+    Local(Lazy<T>),
+    Shared(Arc<Shared<T>>),
+}
+
+impl<T: lean_obj::Value> Default for Table<T> {
+    fn default() -> Self {
+        Table::Local(Lazy::new(0))
+    }
+}
+
+impl<T: lean_obj::Value> Table<T> {
+    fn get(&self, i: usize) -> Option<T> {
+        match self {
+            Table::Local(l) => l.get(i).and_then(|s| s.as_ref()).cloned(),
+            Table::Shared(s) => s.get(i),
+        }
+    }
+
+    fn has(&self, i: usize) -> bool {
+        match self {
+            Table::Local(l) => l.get(i).is_some_and(Option::is_some),
+            Table::Shared(s) => s.has(i),
+        }
+    }
+
+    /// Row `i`'s object `v` stored: the object the row holds now (a shared table's row another
+    /// thread stored first keeps that thread's).
+    fn set(&mut self, i: usize, v: T) -> T {
+        match self {
+            Table::Local(l) => {
+                if let Some(slot) = l.get_mut(i) {
+                    *slot = Some(v.clone());
+                }
+                v
+            }
+            Table::Shared(s) => s.set(i, v),
+        }
+    }
+
+    fn len(&self) -> usize {
+        match self {
+            Table::Local(l) => l.len,
+            Table::Shared(s) => s.len,
+        }
+    }
+
+    fn is_shared(&self) -> bool {
+        matches!(self, Table::Shared(_))
+    }
+
+    fn forget(self) {
+        if let Table::Local(l) = self {
+            l.into_values().for_each(std::mem::forget);
+        }
+    }
+}
+
+/// spec 042 FR3: a memo table a zygote's build threads share, so a row the modules of several
+/// threads reach is built once (each thread's own memo built Mathlib's shared rows once a thread:
+/// its parts took 23.5 GB on 8 threads, 7.9 GB on one). Its objects are persistent, which threads
+/// share without counting references; a row two threads build at once keeps the first one's.
+struct Shared<T: lean_obj::Value> {
+    len: usize,
+    chunks: Box<[std::sync::OnceLock<Box<[std::sync::OnceLock<lean_obj::Persistent<T>>]>>]>,
+}
+
+impl<T: lean_obj::Value> Shared<T> {
+    fn new(len: usize) -> Shared<T> {
+        Shared {
+            len,
+            chunks: std::iter::repeat_with(std::sync::OnceLock::new)
+                .take(len.div_ceil(CHUNK))
+                .collect(),
+        }
+    }
+
+    fn slot(&self, i: usize) -> Option<&std::sync::OnceLock<lean_obj::Persistent<T>>> {
+        self.chunks.get(i / CHUNK)?.get()?.get(i % CHUNK)
+    }
+
+    fn get(&self, i: usize) -> Option<T> {
+        self.slot(i)?.get().map(lean_obj::Persistent::to_owned)
+    }
+
+    fn has(&self, i: usize) -> bool {
+        self.slot(i).is_some_and(|s| s.get().is_some())
+    }
+
+    fn set(&self, i: usize, v: T) -> T {
+        let Some(chunk) = self.chunks.get(i / CHUNK) else {
+            return v;
+        };
+        let chunk = chunk.get_or_init(|| {
+            std::iter::repeat_with(std::sync::OnceLock::new)
+                .take(CHUNK)
+                .collect()
+        });
+        v.as_obj().mark_persistent();
+        let Some(p) = lean_obj::Persistent::of(&v) else {
+            return v;
+        };
+        let slot = &chunk[i % CHUNK];
+        let _ = slot.set(p);
+        slot.get().map_or(v, lean_obj::Persistent::to_owned)
+    }
+}
+
+/// The shared memo tables of a pack ([`Shared`]).
+struct SharedMemo {
+    strs: Arc<Shared<LString>>,
+    nats: Arc<Shared<Nat>>,
+    names: Arc<Shared<Name>>,
+    levels: Arc<Shared<Level>>,
+    exprs: Arc<Shared<Expr>>,
+    values: Arc<Shared<Obj>>,
+    consts: Arc<Shared<ConstantInfo>>,
+}
+
+impl SharedMemo {
+    /// Tables of the sizes of `m`'s.
+    fn sized_as(m: &Memo) -> SharedMemo {
+        SharedMemo {
+            strs: Arc::new(Shared::new(m.strs.len())),
+            nats: Arc::new(Shared::new(m.nats.len())),
+            names: Arc::new(Shared::new(m.names.len())),
+            levels: Arc::new(Shared::new(m.levels.len())),
+            exprs: Arc::new(Shared::new(m.exprs.len())),
+            values: Arc::new(Shared::new(m.values.len())),
+            consts: Arc::new(Shared::new(m.consts.len())),
+        }
+    }
+
+    /// A memo over these tables (its small maps its own).
+    fn memo(&self) -> Memo {
+        Memo {
+            strs: Table::Shared(self.strs.clone()),
+            nats: Table::Shared(self.nats.clone()),
+            names: Table::Shared(self.names.clone()),
+            levels: Table::Shared(self.levels.clone()),
+            exprs: Table::Shared(self.exprs.clone()),
+            values: Table::Shared(self.values.clone()),
+            consts: Table::Shared(self.consts.clone()),
+            ..Memo::default()
+        }
     }
 }
 
@@ -159,11 +309,6 @@ impl<T> std::ops::IndexMut<usize> for Lazy<T> {
     }
 }
 
-/// A memo slot's object.
-fn got<T: Clone>(slot: Option<&Option<T>>) -> Option<T> {
-    slot.and_then(|s| s.as_ref()).cloned()
-}
-
 thread_local! {
     /// The packs this thread opened and keeps, by content id ([`PackMat::open`]).
     static OPEN: std::cell::RefCell<HashMap<[u8; 32], Rc<PackMat>>> = Default::default();
@@ -212,13 +357,13 @@ impl PackMat {
         let n_values = pack.values().map_err(|e| fail(path, &e))?.len();
         let n_consts = pack.consts().map_err(|e| fail(path, &e))?.len();
         let memo = Memo {
-            strs: Lazy::new(n_strs as usize),
-            nats: Lazy::new(n_nats as usize),
-            names: Lazy::new(tt.n_names as usize),
-            levels: Lazy::new(tt.n_levels as usize),
-            exprs: Lazy::new(tt.n_exprs as usize),
-            values: Lazy::new(n_values as usize),
-            consts: Lazy::new(n_consts as usize),
+            strs: Table::Local(Lazy::new(n_strs as usize)),
+            nats: Table::Local(Lazy::new(n_nats as usize)),
+            names: Table::Local(Lazy::new(tt.n_names as usize)),
+            levels: Table::Local(Lazy::new(tt.n_levels as usize)),
+            exprs: Table::Local(Lazy::new(tt.n_exprs as usize)),
+            values: Table::Local(Lazy::new(n_values as usize)),
+            consts: Table::Local(Lazy::new(n_consts as usize)),
             ..Default::default()
         };
         Ok(PackMat {
@@ -572,25 +717,19 @@ struct Builder<'a> {
 
 impl Builder<'_> {
     fn str(&mut self, id: u32) -> Result<LString, Error> {
-        if let Some(s) = got(self.m.strs.get(id as usize)) {
+        if let Some(s) = self.m.strs.get(id as usize) {
             return Ok(s);
         }
         let s = LString::new(self.tt.str(id)?);
-        if let Some(slot) = self.m.strs.get_mut(id as usize) {
-            *slot = Some(s.clone());
-        }
-        Ok(s)
+        Ok(self.m.strs.set(id as usize, s))
     }
 
     fn big_nat(&mut self, id: u32) -> Result<Nat, Error> {
-        if let Some(n) = got(self.m.nats.get(id as usize)) {
+        if let Some(n) = self.m.nats.get(id as usize) {
             return Ok(n);
         }
         let n = Nat::from_limbs(&self.tt.nat(id)?.to_u64_digits());
-        if let Some(slot) = self.m.nats.get_mut(id as usize) {
-            *slot = Some(n.clone());
-        }
-        Ok(n)
+        Ok(self.m.nats.set(id as usize, n))
     }
 
     fn nat_value(&mut self, v: slean_term::NatValue) -> Result<Nat, Error> {
@@ -602,7 +741,7 @@ impl Builder<'_> {
 
     /// Name `id`, its unbuilt prefixes first.
     fn name(&mut self, id: u32) -> Result<Name, Error> {
-        if let Some(n) = got(self.m.names.get(id as usize)) {
+        if let Some(n) = self.m.names.get(id as usize) {
             return Ok(n);
         }
         let mut chain = vec![id];
@@ -612,7 +751,7 @@ impl Builder<'_> {
                 slean_term::NameView::Anonymous => break,
                 slean_term::NameView::Str(p, _) | slean_term::NameView::Num(p, _) => p.0,
             };
-            if self.m.names.get(p as usize).is_some_and(Option::is_some) {
+            if self.m.names.has(p as usize) {
                 break;
             }
             chain.push(p);
@@ -628,24 +767,27 @@ impl Builder<'_> {
                     c::name_num(self.built_name(p.0)?, Nat::from_u64(k))
                 }
             };
-            self.m.names[n as usize] = Some(built);
+            self.m.names.set(n as usize, built);
         }
         self.built_name(id)
     }
 
     fn built_name(&self, id: u32) -> Result<Name, Error> {
-        got(self.m.names.get(id as usize)).ok_or_else(|| bad(format!("name {id} not built")))
+        self.m
+            .names
+            .get(id as usize)
+            .ok_or_else(|| bad(format!("name {id} not built")))
     }
 
     /// Level `id`, its unbuilt children first.
     fn level(&mut self, id: u32) -> Result<Level, Error> {
         use slean_term::LevelView as V;
-        if let Some(l) = got(self.m.levels.get(id as usize)) {
+        if let Some(l) = self.m.levels.get(id as usize) {
             return Ok(l);
         }
         let mut stack = vec![(id, false)];
         while let Some((l, ready)) = stack.pop() {
-            if self.m.levels[l as usize].is_some() {
+            if self.m.levels.has(l as usize) {
                 continue;
             }
             let v = self.tt.level(l)?;
@@ -657,13 +799,13 @@ impl Builder<'_> {
                     _ => &[],
                 };
                 for k in kids {
-                    if self.m.levels[k.0 as usize].is_none() {
+                    if !self.m.levels.has(k.0 as usize) {
                         stack.push((k.0, false));
                     }
                 }
                 continue;
             }
-            let get = |m: &Memo, k: slean_term::LevelId| got(m.levels.get(k.0 as usize));
+            let get = |m: &Memo, k: slean_term::LevelId| m.levels.get(k.0 as usize);
             let built = match v {
                 V::Zero => c::level_zero(),
                 V::Succ(a) => c::level_succ(get(self.m, a).ok_or_else(|| bad("level".into()))?),
@@ -678,9 +820,12 @@ impl Builder<'_> {
                 V::Param(n) => c::level_param(self.name(n.0)?),
                 V::MVar(n) => c::level_mvar(LevelMVarId::mk(self.name(n.0)?)),
             };
-            self.m.levels[l as usize] = Some(built);
+            self.m.levels.set(l as usize, built);
         }
-        got(self.m.levels.get(id as usize)).ok_or_else(|| bad(format!("level {id} not built")))
+        self.m
+            .levels
+            .get(id as usize)
+            .ok_or_else(|| bad(format!("level {id} not built")))
     }
 
     fn level_list(&mut self, id: u32) -> Result<List<Level>, Error> {
@@ -807,14 +952,16 @@ impl Builder<'_> {
     }
 
     fn built_expr(&self, id: slean_term::ExprId) -> Result<Expr, Error> {
-        got(self.m.exprs.get(id.0 as usize))
+        self.m
+            .exprs
+            .get(id.0 as usize)
             .ok_or_else(|| bad(format!("expression {} not built", id.0)))
     }
 
     /// Expression `id`, its unbuilt subterms first.
     fn expr(&mut self, id: u32) -> Result<Expr, Error> {
         use slean_term::ExprView as V;
-        if let Some(e) = got(self.m.exprs.get(id as usize)) {
+        if let Some(e) = self.m.exprs.get(id as usize) {
             return Ok(e);
         }
         let bi = |b: slean_term::BinderInfo| match b {
@@ -829,7 +976,7 @@ impl Builder<'_> {
             let v = match view {
                 Some(v) => v,
                 None => {
-                    if self.m.exprs[e as usize].is_some() {
+                    if self.m.exprs.has(e as usize) {
                         continue;
                     }
                     let v = self.tt.expr(e)?;
@@ -856,7 +1003,7 @@ impl Builder<'_> {
                     let before = stack.len();
                     stack.push((e, Some(v)));
                     for k in &kids[..n] {
-                        if self.m.exprs[k.0 as usize].is_none() {
+                        if !self.m.exprs.has(k.0 as usize) {
                             stack.push((k.0, None));
                         }
                     }
@@ -868,7 +1015,7 @@ impl Builder<'_> {
                     v
                 }
             };
-            if self.m.exprs[e as usize].is_some() {
+            if self.m.exprs.has(e as usize) {
                 continue;
             }
             let x = match v {
@@ -919,7 +1066,7 @@ impl Builder<'_> {
                     self.built_expr(x)?,
                 ),
             };
-            self.m.exprs[e as usize] = Some(x);
+            self.m.exprs.set(e as usize, x);
         }
         self.built_expr(slean_term::ExprId(id))
     }
@@ -938,13 +1085,13 @@ impl Builder<'_> {
 
     /// Value `id`, the unbuilt values it refers to first.
     fn value(&mut self, id: u32) -> Result<Obj, Error> {
-        if let Some(o) = got(self.m.values.get(id as usize)) {
+        if let Some(o) = self.m.values.get(id as usize) {
             return Ok(o);
         }
         let values = self.pack.values()?;
         let mut stack = vec![(id, false)];
         while let Some((v, ready)) = stack.pop() {
-            if self.m.values[v as usize].is_some() {
+            if self.m.values.has(v as usize) {
                 continue;
             }
             let row = values.get(v)?;
@@ -953,7 +1100,7 @@ impl Builder<'_> {
                 stack.push((v, true));
                 for f in row.fields() {
                     if let Ref::Value(k) | Ref::Nat(k) = f?
-                        && self.m.values[k as usize].is_none()
+                        && !self.m.values.has(k as usize)
                     {
                         stack.push((k, false));
                     }
@@ -1010,9 +1157,12 @@ impl Builder<'_> {
                 }
                 k => return Err(bad(format!("a value row of kind {k}"))),
             };
-            self.m.values[v as usize] = Some(o);
+            self.m.values.set(v as usize, o);
         }
-        got(self.m.values.get(id as usize)).ok_or_else(|| bad(format!("value {id} not built")))
+        self.m
+            .values
+            .get(id as usize)
+            .ok_or_else(|| bad(format!("value {id} not built")))
     }
 
     fn names_list(&mut self, ns: &[slean_term::NameId]) -> Result<List<Name>, Error> {
@@ -1027,14 +1177,13 @@ impl Builder<'_> {
     fn constant(&mut self, id: u32) -> Result<(Name, ConstantInfo), Error> {
         let row = self.pack.consts()?.get(id)?;
         let name = self.name(row.name)?;
-        if let Some(ci) = got(self.m.consts.get(id as usize)) {
+        if let Some(ci) = self.m.consts.get(id as usize) {
             return Ok((name, ci));
         }
         let ci = slean_pack::adapter::const_info(&row, &self.pack.lists()?, &self.pack.values()?)
             .map_err(|e| bad(e.to_string()))?;
         let built = self.constant_info(&ci)?;
-        self.m.consts[id as usize] = Some(built.clone());
-        Ok((name, built))
+        Ok((name, self.m.consts.set(id as usize, built)))
     }
 
     fn constant_info(
@@ -1318,9 +1467,20 @@ pub fn preload_file(file: &Path) -> Result<usize, IoError> {
             .push(done_key);
         return Ok(n);
     }
+    // The build threads share each pack's memo (`Shared`), and so does this thread from now on:
+    // a row the modules of several threads reach is built once, and a later request's modules
+    // take what this one built.
+    let mut shared: HashMap<PathBuf, Arc<SharedMemo>> = HashMap::new();
+    for (path, _) in &jobs {
+        if !shared.contains_key(path) {
+            let held = PackMat::open(path)?;
+            let s = Arc::new(SharedMemo::sized_as(&held.memo.borrow()));
+            let own = std::mem::replace(&mut *held.memo.borrow_mut(), s.memo());
+            drop(own);
+            shared.insert(path.clone(), s);
+        }
+    }
     let before = task_count();
-    // At most 8: each thread's memo of a package pack builds again the rows its modules share
-    // with another thread's modules (more threads, more copies of the shared rows).
     let threads = std::thread::available_parallelism()
         .map_or(1, |p| p.get())
         .clamp(1, 8);
@@ -1338,6 +1498,11 @@ pub fn preload_file(file: &Path) -> Result<usize, IoError> {
                         // A package pack's modules on one thread share its memo; a module
                         // pack's memo goes with it.
                         let held = PackMat::open(path).map_err(|e| bad(format!("{e:?}")))?;
+                        if let Some(s) = shared.get(path)
+                            && !held.memo.borrow().exprs.is_shared()
+                        {
+                            *held.memo.borrow_mut() = s.memo();
+                        }
                         for ir in [false, true] {
                             let parts = held.parts_of(*row, ir, usize::MAX)?;
                             keep_parts(path, held.pack.content_id, *row, ir, &parts);
