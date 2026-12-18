@@ -6,6 +6,7 @@
 #[derive(LeanInhabited)]
 #[lean(no_inst(Inhabited), extra(Inhabited = [&::lean_obj::Obj]))]
 #[lean(default = <MatchAltView as MatchAltViewApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <lean_obj::LArray<crate::init::prelude::Syntax>>::new(), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing())))]
+#[lean(no_red(Inhabited))]
 pub struct MatchAltView {
     r#ref: crate::init::prelude::Syntax,
     patterns: lean_obj::LArray<crate::init::prelude::Syntax>,

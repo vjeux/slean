@@ -141,6 +141,7 @@ pub enum CompletionItemKind {
 #[derive(LeanHashable, LeanRepr, LeanInhabited)]
 #[lean(owned(Hashable))]
 #[lean(default = <CompletionItemTag as CompletionItemTagApi>::deprecated())]
+#[lean(no_red(Hashable))]
 pub enum CompletionItemTag {
     Deprecated,
 }
@@ -697,6 +698,7 @@ pub enum SymbolKind {
 #[derive(LeanBEq, LeanHashable, LeanInhabited)]
 #[lean(owned(BEq), owned(Hashable))]
 #[lean(default = <SymbolTag as SymbolTagApi>::deprecated())]
+#[lean(no_red(BEq, Hashable))]
 pub enum SymbolTag {
     Deprecated,
 }

@@ -14,6 +14,7 @@ pub enum DependencyBuildMode {
 #[lean_obj::lean_enum("Lean.Lsp.HighlightMatchesOptions", structure)]
 #[derive(LeanToJson, LeanFromJson)]
 #[lean(borrowed(FromJson))]
+#[lean(no_red(ToJson, FromJson))]
 pub enum HighlightMatchesOptions {
     #[lean(fn = mk_)]
     Mk,
@@ -120,6 +121,7 @@ pub struct LineRange {
 #[lean_obj::lean_enum("Lean.Lsp.ModuleHierarchyOptions", structure)]
 #[derive(LeanToJson, LeanFromJson)]
 #[lean(borrowed(FromJson))]
+#[lean(no_red(ToJson, FromJson))]
 pub enum ModuleHierarchyOptions {
     #[lean(fn = mk_)]
     Mk,
@@ -216,6 +218,7 @@ pub struct WaitForDiagnosticsParams {
 #[lean_obj::lean_enum("Lean.Lsp.WaitForILeans", structure)]
 #[derive(LeanToJson, LeanFromJson)]
 #[lean(borrowed(FromJson))]
+#[lean(no_red(ToJson, FromJson))]
 pub enum WaitForILeans {
     #[lean(fn = mk_)]
     Mk,
