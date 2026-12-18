@@ -6,10 +6,12 @@ pub mod and_flatten;
 pub mod apply_control_flow;
 pub mod basic;
 pub mod embedded_constraint;
+pub mod enums;
 pub mod int_to_bit_vec;
 pub mod rewrite;
 pub mod short_circuit;
 pub mod simproc;
+pub mod structures;
 pub mod type_analysis;
 
 // ----- `Lean/Meta/Tactic/BVDecide/Normalize.lean` (Copyright (c) 2024 Lean FRO, LLC, Apache
