@@ -7641,17 +7641,6 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module std_data_dtreemap_basic = "Std.Data.DTreeMap.Basic";
-    initializers runtime_initialize_Std_Data_DTreeMap_Basic, meta_initialize_Std_Data_DTreeMap_Basic, initialize_Std_Data_DTreeMap_Basic;
-    imports [
-        Std_Data_DTreeMap_Internal_WF_Defs: runtime_initialize_Std_Data_DTreeMap_Internal_WF_Defs, initialize_Std_Data_DTreeMap_Internal_WF_Defs;
-    ];
-    phases runtime [runtime_initialize_Std_Data_DTreeMap_Internal_WF_Defs] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
     module std_data_dtreemap_decidableequiv = "Std.Data.DTreeMap.DecidableEquiv";
     initializers runtime_initialize_Std_Data_DTreeMap_DecidableEquiv, meta_initialize_Std_Data_DTreeMap_DecidableEquiv, initialize_Std_Data_DTreeMap_DecidableEquiv;
     imports [
@@ -7700,17 +7689,6 @@ lean_obj::export! {
         Init_Data_List_Find: runtime_initialize_Init_Data_List_Find, initialize_Init_Data_List_Find;
     ];
     phases runtime [runtime_initialize_Std_Data_Internal_List_Associative, runtime_initialize_Init_Data_List_Find] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_data_dtreemap_internal_def = "Std.Data.DTreeMap.Internal.Def";
-    initializers runtime_initialize_Std_Data_DTreeMap_Internal_Def, meta_initialize_Std_Data_DTreeMap_Internal_Def, initialize_Std_Data_DTreeMap_Internal_Def;
-    imports [
-        Init_Data_SInt_Basic: runtime_initialize_Init_Data_SInt_Basic, initialize_Init_Data_SInt_Basic;
-    ];
-    phases runtime [runtime_initialize_Init_Data_SInt_Basic] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -7820,22 +7798,6 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module std_data_dtreemap_lemmas = "Std.Data.DTreeMap.Lemmas";
-    initializers runtime_initialize_Std_Data_DTreeMap_Lemmas, meta_initialize_Std_Data_DTreeMap_Lemmas, initialize_Std_Data_DTreeMap_Lemmas;
-    imports [
-        Std_Data_DTreeMap_Internal_Lemmas: runtime_initialize_Std_Data_DTreeMap_Internal_Lemmas, initialize_Std_Data_DTreeMap_Internal_Lemmas;
-        Std_Data_DTreeMap_AdditionalOperations: runtime_initialize_Std_Data_DTreeMap_AdditionalOperations, initialize_Std_Data_DTreeMap_AdditionalOperations;
-        Init_Data_Array_Perm: runtime_initialize_Init_Data_Array_Perm, initialize_Init_Data_Array_Perm;
-        Std_Internal_ForIn_Basic: runtime_initialize_Std_Internal_ForIn_Basic, initialize_Std_Internal_ForIn_Basic;
-        Init_Data_List_Pairwise: runtime_initialize_Init_Data_List_Pairwise, initialize_Init_Data_List_Pairwise;
-        Init_Data_Prod: runtime_initialize_Init_Data_Prod, initialize_Init_Data_Prod;
-    ];
-    phases runtime [runtime_initialize_Std_Data_DTreeMap_Internal_Lemmas, runtime_initialize_Std_Data_DTreeMap_AdditionalOperations, runtime_initialize_Init_Data_Array_Perm, runtime_initialize_Std_Internal_ForIn_Basic, runtime_initialize_Init_Data_List_Pairwise, runtime_initialize_Init_Data_Prod] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
     module std_data_dtreemap_raw = "Std.Data.DTreeMap.Raw";
     initializers runtime_initialize_Std_Data_DTreeMap_Raw, meta_initialize_Std_Data_DTreeMap_Raw, initialize_Std_Data_DTreeMap_Raw;
     imports [
@@ -7859,17 +7821,6 @@ lean_obj::export! {
         Std_Data_DTreeMap_AdditionalOperations: runtime_initialize_Std_Data_DTreeMap_AdditionalOperations, initialize_Std_Data_DTreeMap_AdditionalOperations;
     ];
     phases runtime [runtime_initialize_Std_Data_DTreeMap_AdditionalOperations] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_data_dtreemap_raw_basic = "Std.Data.DTreeMap.Raw.Basic";
-    initializers runtime_initialize_Std_Data_DTreeMap_Raw_Basic, meta_initialize_Std_Data_DTreeMap_Raw_Basic, initialize_Std_Data_DTreeMap_Raw_Basic;
-    imports [
-        Std_Data_DTreeMap_Basic: runtime_initialize_Std_Data_DTreeMap_Basic, initialize_Std_Data_DTreeMap_Basic;
-    ];
-    phases runtime [runtime_initialize_Std_Data_DTreeMap_Basic] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -7916,35 +7867,12 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module std_data_dtreemap_raw_slice = "Std.Data.DTreeMap.Raw.Slice";
-    initializers runtime_initialize_Std_Data_DTreeMap_Raw_Slice, meta_initialize_Std_Data_DTreeMap_Raw_Slice, initialize_Std_Data_DTreeMap_Raw_Slice;
-    imports [
-        Std_Data_DTreeMap_Internal_Zipper: runtime_initialize_Std_Data_DTreeMap_Internal_Zipper, initialize_Std_Data_DTreeMap_Internal_Zipper;
-        Std_Data_DTreeMap_Raw_Basic: runtime_initialize_Std_Data_DTreeMap_Raw_Basic, initialize_Std_Data_DTreeMap_Raw_Basic;
-    ];
-    phases runtime [runtime_initialize_Std_Data_DTreeMap_Internal_Zipper, runtime_initialize_Std_Data_DTreeMap_Raw_Basic] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
     module std_data_dtreemap_raw_wf = "Std.Data.DTreeMap.Raw.WF";
     initializers runtime_initialize_Std_Data_DTreeMap_Raw_WF, meta_initialize_Std_Data_DTreeMap_Raw_WF, initialize_Std_Data_DTreeMap_Raw_WF;
     imports [
         Std_Data_DTreeMap_Raw_AdditionalOperations: runtime_initialize_Std_Data_DTreeMap_Raw_AdditionalOperations, initialize_Std_Data_DTreeMap_Raw_AdditionalOperations;
     ];
     phases runtime [runtime_initialize_Std_Data_DTreeMap_Raw_AdditionalOperations] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_data_dtreemap_slice = "Std.Data.DTreeMap.Slice";
-    initializers runtime_initialize_Std_Data_DTreeMap_Slice, meta_initialize_Std_Data_DTreeMap_Slice, initialize_Std_Data_DTreeMap_Slice;
-    imports [
-        Std_Data_DTreeMap_Raw_Slice: runtime_initialize_Std_Data_DTreeMap_Raw_Slice, initialize_Std_Data_DTreeMap_Raw_Slice;
-    ];
-    phases runtime [runtime_initialize_Std_Data_DTreeMap_Raw_Slice] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -7994,17 +7922,6 @@ lean_obj::export! {
         Std_Data_ExtDTreeMap_Lemmas: runtime_initialize_Std_Data_ExtDTreeMap_Lemmas, initialize_Std_Data_ExtDTreeMap_Lemmas;
     ];
     phases runtime [runtime_initialize_Std_Data_ExtDTreeMap_Basic, runtime_initialize_Std_Data_ExtDTreeMap_Lemmas] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_data_extdtreemap_basic = "Std.Data.ExtDTreeMap.Basic";
-    initializers runtime_initialize_Std_Data_ExtDTreeMap_Basic, meta_initialize_Std_Data_ExtDTreeMap_Basic, initialize_Std_Data_ExtDTreeMap_Basic;
-    imports [
-        Std_Data_DTreeMap_Lemmas: runtime_initialize_Std_Data_DTreeMap_Lemmas, initialize_Std_Data_DTreeMap_Lemmas;
-    ];
-    phases runtime [runtime_initialize_Std_Data_DTreeMap_Lemmas] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -8106,17 +8023,6 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module std_data_exttreemap_basic = "Std.Data.ExtTreeMap.Basic";
-    initializers runtime_initialize_Std_Data_ExtTreeMap_Basic, meta_initialize_Std_Data_ExtTreeMap_Basic, initialize_Std_Data_ExtTreeMap_Basic;
-    imports [
-        Std_Data_ExtDTreeMap_Basic: runtime_initialize_Std_Data_ExtDTreeMap_Basic, initialize_Std_Data_ExtDTreeMap_Basic;
-    ];
-    phases runtime [runtime_initialize_Std_Data_ExtDTreeMap_Basic] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
     module std_data_exttreemap_lemmas = "Std.Data.ExtTreeMap.Lemmas";
     initializers runtime_initialize_Std_Data_ExtTreeMap_Lemmas, meta_initialize_Std_Data_ExtTreeMap_Lemmas, initialize_Std_Data_ExtTreeMap_Lemmas;
     imports [
@@ -8138,17 +8044,6 @@ lean_obj::export! {
         Std_Data_ExtTreeSet_Lemmas: runtime_initialize_Std_Data_ExtTreeSet_Lemmas, initialize_Std_Data_ExtTreeSet_Lemmas;
     ];
     phases runtime [runtime_initialize_Std_Data_ExtTreeSet_Basic, runtime_initialize_Std_Data_ExtTreeSet_Lemmas] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_data_exttreeset_basic = "Std.Data.ExtTreeSet.Basic";
-    initializers runtime_initialize_Std_Data_ExtTreeSet_Basic, meta_initialize_Std_Data_ExtTreeSet_Basic, initialize_Std_Data_ExtTreeSet_Basic;
-    imports [
-        Std_Data_ExtTreeMap_Basic: runtime_initialize_Std_Data_ExtTreeMap_Basic, initialize_Std_Data_ExtTreeMap_Basic;
-    ];
-    phases runtime [runtime_initialize_Std_Data_ExtTreeMap_Basic] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -8625,33 +8520,6 @@ lean_obj::export! {
         Std_Data_Iterators_Consumers_Monadic_Set: runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, initialize_Std_Data_Iterators_Consumers_Monadic_Set;
     ];
     phases runtime [runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_data_iterators_consumers_monadic_set = "Std.Data.Iterators.Consumers.Monadic.Set";
-    initializers runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, meta_initialize_Std_Data_Iterators_Consumers_Monadic_Set, initialize_Std_Data_Iterators_Consumers_Monadic_Set;
-    imports [
-        Init_Data_Iterators_Consumers_Monadic_Loop: runtime_initialize_Init_Data_Iterators_Consumers_Monadic_Loop, initialize_Init_Data_Iterators_Consumers_Monadic_Loop;
-        Std_Data_HashSet_Basic: runtime_initialize_Std_Data_HashSet_Basic, initialize_Std_Data_HashSet_Basic;
-        Std_Data_ExtHashSet_Basic: runtime_initialize_Std_Data_ExtHashSet_Basic, initialize_Std_Data_ExtHashSet_Basic;
-        Std_Data_TreeSet_Basic: runtime_initialize_Std_Data_TreeSet_Basic, initialize_Std_Data_TreeSet_Basic;
-        Std_Data_ExtTreeSet_Basic: runtime_initialize_Std_Data_ExtTreeSet_Basic, initialize_Std_Data_ExtTreeSet_Basic;
-    ];
-    phases runtime [runtime_initialize_Init_Data_Iterators_Consumers_Monadic_Loop, runtime_initialize_Std_Data_HashSet_Basic, runtime_initialize_Std_Data_ExtHashSet_Basic, runtime_initialize_Std_Data_TreeSet_Basic, runtime_initialize_Std_Data_ExtTreeSet_Basic] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_data_iterators_consumers_set = "Std.Data.Iterators.Consumers.Set";
-    initializers runtime_initialize_Std_Data_Iterators_Consumers_Set, meta_initialize_Std_Data_Iterators_Consumers_Set, initialize_Std_Data_Iterators_Consumers_Set;
-    imports [
-        Std_Data_Iterators_Consumers_Monadic_Set: runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, initialize_Std_Data_Iterators_Consumers_Monadic_Set;
-        Init_Data_Iterators_Consumers_Total: runtime_initialize_Init_Data_Iterators_Consumers_Total, initialize_Init_Data_Iterators_Consumers_Total;
-    ];
-    phases runtime [runtime_initialize_Std_Data_Iterators_Consumers_Monadic_Set, runtime_initialize_Init_Data_Iterators_Consumers_Total] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -9467,17 +9335,6 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module std_data_treemap_raw_basic = "Std.Data.TreeMap.Raw.Basic";
-    initializers runtime_initialize_Std_Data_TreeMap_Raw_Basic, meta_initialize_Std_Data_TreeMap_Raw_Basic, initialize_Std_Data_TreeMap_Raw_Basic;
-    imports [
-        Std_Data_DTreeMap_Raw_Basic: runtime_initialize_Std_Data_DTreeMap_Raw_Basic, initialize_Std_Data_DTreeMap_Raw_Basic;
-    ];
-    phases runtime [runtime_initialize_Std_Data_DTreeMap_Raw_Basic] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
     module std_data_treemap_raw_decidableequiv = "Std.Data.TreeMap.Raw.DecidableEquiv";
     initializers runtime_initialize_Std_Data_TreeMap_Raw_DecidableEquiv, meta_initialize_Std_Data_TreeMap_Raw_DecidableEquiv, initialize_Std_Data_TreeMap_Raw_DecidableEquiv;
     imports [
@@ -9520,18 +9377,6 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module std_data_treemap_raw_slice = "Std.Data.TreeMap.Raw.Slice";
-    initializers runtime_initialize_Std_Data_TreeMap_Raw_Slice, meta_initialize_Std_Data_TreeMap_Raw_Slice, initialize_Std_Data_TreeMap_Raw_Slice;
-    imports [
-        Std_Data_DTreeMap_Raw_Slice: runtime_initialize_Std_Data_DTreeMap_Raw_Slice, initialize_Std_Data_DTreeMap_Raw_Slice;
-        Std_Data_TreeMap_Raw_Basic: runtime_initialize_Std_Data_TreeMap_Raw_Basic, initialize_Std_Data_TreeMap_Raw_Basic;
-    ];
-    phases runtime [runtime_initialize_Std_Data_DTreeMap_Raw_Slice, runtime_initialize_Std_Data_TreeMap_Raw_Basic] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
     module std_data_treemap_raw_wf = "Std.Data.TreeMap.Raw.WF";
     initializers runtime_initialize_Std_Data_TreeMap_Raw_WF, meta_initialize_Std_Data_TreeMap_Raw_WF, initialize_Std_Data_TreeMap_Raw_WF;
     imports [
@@ -9539,18 +9384,6 @@ lean_obj::export! {
         Std_Data_TreeMap_Raw_AdditionalOperations: runtime_initialize_Std_Data_TreeMap_Raw_AdditionalOperations, initialize_Std_Data_TreeMap_Raw_AdditionalOperations;
     ];
     phases runtime [runtime_initialize_Std_Data_DTreeMap_Raw_WF, runtime_initialize_Std_Data_TreeMap_Raw_AdditionalOperations] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_data_treemap_slice = "Std.Data.TreeMap.Slice";
-    initializers runtime_initialize_Std_Data_TreeMap_Slice, meta_initialize_Std_Data_TreeMap_Slice, initialize_Std_Data_TreeMap_Slice;
-    imports [
-        Std_Data_TreeMap_Raw_Slice: runtime_initialize_Std_Data_TreeMap_Raw_Slice, initialize_Std_Data_TreeMap_Raw_Slice;
-        Std_Data_TreeMap_Basic: runtime_initialize_Std_Data_TreeMap_Basic, initialize_Std_Data_TreeMap_Basic;
-    ];
-    phases runtime [runtime_initialize_Std_Data_TreeMap_Raw_Slice, runtime_initialize_Std_Data_TreeMap_Basic] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -9641,18 +9474,6 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module std_data_treeset_raw_basic = "Std.Data.TreeSet.Raw.Basic";
-    initializers runtime_initialize_Std_Data_TreeSet_Raw_Basic, meta_initialize_Std_Data_TreeSet_Raw_Basic, initialize_Std_Data_TreeSet_Raw_Basic;
-    imports [
-        Std_Data_TreeMap_Raw_Basic: runtime_initialize_Std_Data_TreeMap_Raw_Basic, initialize_Std_Data_TreeMap_Raw_Basic;
-        Std_Data_TreeSet_Basic: runtime_initialize_Std_Data_TreeSet_Basic, initialize_Std_Data_TreeSet_Basic;
-    ];
-    phases runtime [runtime_initialize_Std_Data_TreeMap_Raw_Basic, runtime_initialize_Std_Data_TreeSet_Basic] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
     module std_data_treeset_raw_decidableequiv = "Std.Data.TreeSet.Raw.DecidableEquiv";
     initializers runtime_initialize_Std_Data_TreeSet_Raw_DecidableEquiv, meta_initialize_Std_Data_TreeSet_Raw_DecidableEquiv, initialize_Std_Data_TreeSet_Raw_DecidableEquiv;
     imports [
@@ -9696,18 +9517,6 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module std_data_treeset_raw_slice = "Std.Data.TreeSet.Raw.Slice";
-    initializers runtime_initialize_Std_Data_TreeSet_Raw_Slice, meta_initialize_Std_Data_TreeSet_Raw_Slice, initialize_Std_Data_TreeSet_Raw_Slice;
-    imports [
-        Std_Data_TreeMap_Raw_Slice: runtime_initialize_Std_Data_TreeMap_Raw_Slice, initialize_Std_Data_TreeMap_Raw_Slice;
-        Std_Data_TreeSet_Raw_Basic: runtime_initialize_Std_Data_TreeSet_Raw_Basic, initialize_Std_Data_TreeSet_Raw_Basic;
-    ];
-    phases runtime [runtime_initialize_Std_Data_TreeMap_Raw_Slice, runtime_initialize_Std_Data_TreeSet_Raw_Basic] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
     module std_data_treeset_raw_wf = "Std.Data.TreeSet.Raw.WF";
     initializers runtime_initialize_Std_Data_TreeSet_Raw_WF, meta_initialize_Std_Data_TreeSet_Raw_WF, initialize_Std_Data_TreeSet_Raw_WF;
     imports [
@@ -9715,17 +9524,6 @@ lean_obj::export! {
         Std_Data_TreeSet_AdditionalOperations: runtime_initialize_Std_Data_TreeSet_AdditionalOperations, initialize_Std_Data_TreeSet_AdditionalOperations;
     ];
     phases runtime [runtime_initialize_Std_Data_TreeMap_Raw_WF, runtime_initialize_Std_Data_TreeSet_AdditionalOperations] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_data_treeset_slice = "Std.Data.TreeSet.Slice";
-    initializers runtime_initialize_Std_Data_TreeSet_Slice, meta_initialize_Std_Data_TreeSet_Slice, initialize_Std_Data_TreeSet_Slice;
-    imports [
-        Std_Data_TreeSet_Raw_Slice: runtime_initialize_Std_Data_TreeSet_Raw_Slice, initialize_Std_Data_TreeSet_Raw_Slice;
-    ];
-    phases runtime [runtime_initialize_Std_Data_TreeSet_Raw_Slice] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -9892,20 +9690,6 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module std_do_spred_sval = "Std.Do.SPred.SVal";
-    initializers runtime_initialize_Std_Do_SPred_SVal, meta_initialize_Std_Do_SPred_SVal, initialize_Std_Do_SPred_SVal;
-    imports [
-        Init_Data_List_Notation: runtime_initialize_Init_Data_List_Notation, initialize_Init_Data_List_Notation;
-        Init_SimpLemmas: runtime_initialize_Init_SimpLemmas, initialize_Init_SimpLemmas;
-        Init_Core: runtime_initialize_Init_Core, initialize_Init_Core;
-        Init_Grind_Attr: runtime_initialize_Init_Grind_Attr, initialize_Init_Grind_Attr;
-    ];
-    phases runtime [runtime_initialize_Init_Data_List_Notation, runtime_initialize_Init_SimpLemmas, runtime_initialize_Init_Core, runtime_initialize_Init_Grind_Attr] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
     module std_do_triple = "Std.Do.Triple";
     initializers runtime_initialize_Std_Do_Triple, meta_initialize_Std_Do_Triple, initialize_Std_Do_Triple;
     imports [
@@ -9924,38 +9708,6 @@ lean_obj::export! {
         Std_Do_WP: runtime_initialize_Std_Do_WP, initialize_Std_Do_WP;
     ];
     phases runtime [runtime_initialize_Std_Do_WP] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_do_triple_speclemmas = "Std.Do.Triple.SpecLemmas";
-    initializers runtime_initialize_Std_Do_Triple_SpecLemmas, meta_initialize_Std_Do_Triple_SpecLemmas, initialize_Std_Do_Triple_SpecLemmas;
-    imports [
-        Std_Do_Triple_Basic: runtime_initialize_Std_Do_Triple_Basic, initialize_Std_Do_Triple_Basic;
-        Init_Data_Range_Polymorphic_Iterators: runtime_initialize_Init_Data_Range_Polymorphic_Iterators, initialize_Init_Data_Range_Polymorphic_Iterators;
-        Init_Data_Range_Polymorphic: runtime_initialize_Init_Data_Range_Polymorphic, initialize_Init_Data_Range_Polymorphic;
-        Init_Data_Slice_Array: runtime_initialize_Init_Data_Slice_Array, initialize_Init_Data_Slice_Array;
-        Init_While: runtime_initialize_Init_While, initialize_Init_While;
-        Init_Internal_Order_While: runtime_initialize_Init_Internal_Order_While, initialize_Init_Internal_Order_While;
-        Init_Data_Iterators_Lemmas_Combinators_FilterMap: runtime_initialize_Init_Data_Iterators_Lemmas_Combinators_FilterMap, initialize_Init_Data_Iterators_Lemmas_Combinators_FilterMap;
-        Init_Data_Range: runtime_initialize_Init_Data_Range, initialize_Init_Data_Range;
-        Init_Data_Iterators_Lemmas: runtime_initialize_Init_Data_Iterators_Lemmas, initialize_Init_Data_Iterators_Lemmas;
-        Init_Data_List_Nat_Range: runtime_initialize_Init_Data_List_Nat_Range, initialize_Init_Data_List_Nat_Range;
-        Init_Data_List_Nat_TakeDrop: runtime_initialize_Init_Data_List_Nat_TakeDrop, initialize_Init_Data_List_Nat_TakeDrop;
-        Init_Data_List_Range: runtime_initialize_Init_Data_List_Range, initialize_Init_Data_List_Range;
-        Init_Data_List_TakeDrop: runtime_initialize_Init_Data_List_TakeDrop, initialize_Init_Data_List_TakeDrop;
-        Init_Data_List_Impl: runtime_initialize_Init_Data_List_Impl, initialize_Init_Data_List_Impl;
-        Init_Data_Nat_Mod: runtime_initialize_Init_Data_Nat_Mod, initialize_Init_Data_Nat_Mod;
-        Init_Data_Slice_Lemmas: runtime_initialize_Init_Data_Slice_Lemmas, initialize_Init_Data_Slice_Lemmas;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-        Init_Data_String_Defs: runtime_initialize_Init_Data_String_Defs, initialize_Init_Data_String_Defs;
-        Init_Data_String_Iterate: runtime_initialize_Init_Data_String_Iterate, initialize_Init_Data_String_Iterate;
-        Init_Data_String_Lemmas_Splits: runtime_initialize_Init_Data_String_Lemmas_Splits, initialize_Init_Data_String_Lemmas_Splits;
-        Init_Data_String_Termination: runtime_initialize_Init_Data_String_Termination, initialize_Init_Data_String_Termination;
-        Init_Data_String_Lemmas_Iterate: runtime_initialize_Init_Data_String_Lemmas_Iterate, initialize_Init_Data_String_Lemmas_Iterate;
-    ];
-    phases runtime [runtime_initialize_Std_Do_Triple_Basic, runtime_initialize_Init_Data_Range_Polymorphic_Iterators, runtime_initialize_Init_Data_Range_Polymorphic, runtime_initialize_Init_Data_Slice_Array, runtime_initialize_Init_While, runtime_initialize_Init_Internal_Order_While, runtime_initialize_Init_Data_Iterators_Lemmas_Combinators_FilterMap, runtime_initialize_Init_Data_Range, runtime_initialize_Init_Data_Iterators_Lemmas, runtime_initialize_Init_Data_List_Nat_Range, runtime_initialize_Init_Data_List_Nat_TakeDrop, runtime_initialize_Init_Data_List_Range, runtime_initialize_Init_Data_List_TakeDrop, runtime_initialize_Init_Data_List_Impl, runtime_initialize_Init_Data_Nat_Mod, runtime_initialize_Init_Data_Slice_Lemmas, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_String_Iterate, runtime_initialize_Init_Data_String_Lemmas_Splits, runtime_initialize_Init_Data_String_Termination, runtime_initialize_Init_Data_String_Lemmas_Iterate] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -12551,17 +12303,6 @@ lean_obj::export! {
         Std_WP_EStack: runtime_initialize_Std_WP_EStack, initialize_Std_WP_EStack;
     ];
     phases runtime [runtime_initialize_Std_WP_Assertion, runtime_initialize_Std_WP_EStack] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_wp_estack = "Std.WP.EStack";
-    initializers runtime_initialize_Std_WP_EStack, meta_initialize_Std_WP_EStack, initialize_Std_WP_EStack;
-    imports [
-        Std_WP_Assertion: runtime_initialize_Std_WP_Assertion, initialize_Std_WP_Assertion;
-    ];
-    phases runtime [runtime_initialize_Std_WP_Assertion] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
