@@ -105,13 +105,16 @@ pub fn state_of_fvar_set(fvar_set: TreeSet<FVarId>, fvar_ids: LArray<FVarId>) ->
 }
 
 /// `instance : EmptyCollection State := ⟨State.ofFVarSet {}⟩`.
-#[lean_obj::lean_export("Lean.CollectFVars.instEmptyCollectionState")]
+#[lean_obj::lean_export(
+    "Lean.CollectFVars.instEmptyCollectionState",
+    module = "Lean.Util.CollectFVars"
+)]
 pub fn inst_empty_collection_state() -> State {
     state_of_fvar_set(TreeSet::empty(), LArray::new())
 }
 
 /// `instance : Inhabited State := ⟨{}⟩`.
-#[lean_obj::lean_export("Lean.CollectFVars.instInhabitedState")]
+#[lean_obj::lean_export("Lean.CollectFVars.instInhabitedState", module = "Lean.Util.CollectFVars")]
 pub fn inst_inhabited_state() -> State {
     inst_empty_collection_state()
 }

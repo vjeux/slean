@@ -42,6 +42,7 @@ lean_obj::lean_module_init! {
         imports ["Lean.CoreM", "Lean.Compiler.MetaAttr"];
         globals [
             l_Lean_attributeMapRef,
+            l_Lean_automationAttrsRef,
             l_Lean_attributeImplBuilderTableRef,
             l_Lean_attributeExtension,
         ];
@@ -51,6 +52,7 @@ lean_obj::lean_module_init! {
             exported l_Lean_instInhabitedAttributeKind_default,
             exported l_Lean_instInhabitedAttributeKind,
             init l___private_Lean_Attributes_0__Lean_initFn_00___x40_Lean_Attributes_285812513____hygCtx___hyg_2_ -> l_Lean_attributeMapRef,
+            init l___private_Lean_Attributes_0__Lean_initFn_00___x40_Lean_Attributes_2586810433____hygCtx___hyg_2_ -> l_Lean_automationAttrsRef,
             exported l_Lean_instInhabitedTagAttribute_default,
             exported l_Lean_instInhabitedTagAttribute,
             init l___private_Lean_Attributes_0__Lean_initFn_00___x40_Lean_Attributes_2990505691____hygCtx___hyg_2_ -> l_Lean_attributeImplBuilderTableRef,
@@ -147,6 +149,7 @@ lean_obj::lean_module_init! {
             l_Lean_Cadical_Internal_Solver_flip___boxed = lean_cadical_solver_flip(O borrowed, u32, void) -> u8;
             l_Lean_Cadical_Internal_Solver_failed___boxed = lean_cadical_solver_failed(O borrowed, u32, void) -> u8;
             l_Lean_Cadical_Internal_Solver_redundant___boxed = lean_cadical_solver_redundant(O borrowed, void) -> u64;
+            l_Lean_Cadical_Internal_Solver_solveWithTerminator___boxed = lean_cadical_solver_solve_with_terminator(O borrowed, O borrowed, void) -> u8;
             l_Lean_Cadical_Internal_Solver_optimize___boxed = lean_cadical_solver_optimize(O borrowed, u32, void) -> O;
             l_Lean_Cadical_Internal_Solver_isValidOption___boxed = lean_cadical_solver_is_valid_option(O borrowed) -> u8;
             l_Lean_Cadical_Internal_Solver_resources___boxed = lean_cadical_solver_resources(O borrowed, void) -> O;
@@ -209,9 +212,16 @@ lean_obj::lean_module_init! {
         imports ["Lean.Expr"];
     }
     "Lean.Compiler.CSimpAttr" {
-        imports ["Lean.ScopedEnvExtension", "Lean.Util.Recognizers", "Lean.ExtraModUses"];
-        globals [l_Lean_Compiler_CSimp_ext];
+        imports [
+            "Lean.ScopedEnvExtension",
+            "Lean.Util.Recognizers",
+            "Lean.Linter.Init",
+            "Lean.ProjFns",
+            "Lean.ExtraModUses",
+        ];
+        globals [l_Lean_linter_csimpNoncomputable, l_Lean_Compiler_CSimp_ext];
         steps [
+            init l___private_Lean_Compiler_CSimpAttr_0__Lean_initFn_00___x40_Lean_Compiler_CSimpAttr_1038069392____hygCtx___hyg_4_ -> l_Lean_linter_csimpNoncomputable,
             exported l_Lean_Compiler_CSimp_instInhabitedState_default,
             exported l_Lean_Compiler_CSimp_instInhabitedState,
             init l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn_00___x40_Lean_Compiler_CSimpAttr_309491121____hygCtx___hyg_2_ -> l_Lean_Compiler_CSimp_ext,
@@ -383,7 +393,7 @@ lean_obj::lean_module_init! {
         imports ["Lean.Elab.InfoTree"];
         globals [l_Lean_Compiler_implementedByAttr];
         steps [
-            init l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_ImplementedByAttr_2873759278____hygCtx___hyg_2_ -> l_Lean_Compiler_implementedByAttr,
+            init l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_ImplementedByAttr_3808671820____hygCtx___hyg_2_ -> l_Lean_Compiler_implementedByAttr,
             builtin l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_implementedByAttr___regBuiltin_Lean_Compiler_implementedByAttr_docString__1 "Lean.Compiler.implementedByAttr" DocString,
             builtin l___private_Lean_Compiler_ImplementedByAttr_0__Lean_Compiler_implementedByAttr___regBuiltin_Lean_Compiler_implementedByAttr_declRange__3 "Lean.Compiler.implementedByAttr" DeclRange,
         ];
@@ -408,6 +418,7 @@ lean_obj::lean_module_init! {
         meta_steps [exported l_Lean_registerInitAttr___auto__1];
         extern_boxed [
             l_Lean_runInit___boxed = lean_run_init(O borrowed, O borrowed, O borrowed, O borrowed, void) -> O;
+            l___private_Lean_Compiler_InitAttr_0__Lean_markNonNativeModule___boxed = lean_mark_non_native_module(O borrowed, void) -> O;
             l___private_Lean_Compiler_InitAttr_0__Lean_runModInitCore___boxed = lean_run_mod_init_core(O borrowed, void) -> O;
         ];
     }
@@ -959,7 +970,10 @@ lean_obj::lean_module_init! {
     }
     "Lean.Compiler.LCNF.Simp.ConstantFold" {
         imports ["Init.Data.UInt.Log2", "Lean.Compiler.LCNF.InferType"];
-        globals [l_Lean_Compiler_LCNF_Simp_ConstantFold_folderExt];
+        globals [
+            l_Lean_Compiler_LCNF_Simp_ConstantFold_natShiftLeftThreshold,
+            l_Lean_Compiler_LCNF_Simp_ConstantFold_folderExt,
+        ];
         steps [
             exported l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt8,
             exported l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt16,
@@ -967,6 +981,7 @@ lean_obj::lean_module_init! {
             exported l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt64,
             exported l_Lean_Compiler_LCNF_Simp_ConstantFold_higherOrderLiteralFolders,
             exported l_Lean_Compiler_LCNF_Simp_ConstantFold_natPowThreshold,
+            constant l_Lean_Compiler_LCNF_Simp_ConstantFold_natShiftLeftThreshold "Lean.Compiler.LCNF.Simp.ConstantFold.natShiftLeftThreshold",
             exported l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders___closed__97___boxed__const__1,
             exported l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders___closed__153___boxed__const__1,
             exported l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders___closed__157___boxed__const__1,
@@ -1390,27 +1405,11 @@ lean_obj::lean_module_init! {
             "Lean.Data.AssocList",
             "Lean.Data.Format",
             "Lean.Data.Html",
-            "Lean.Data.JsonRpc",
-            "Lean.Data.Lsp",
+            "Lean.Data.Markdown",
             "Lean.Data.NameMap",
             "Lean.Data.RBTree",
-            "Lean.Data.RArray",
             "Lean.Data.Iterators",
-        ];
-        runtime [
-            "Lean.Data.AssocList",
-            "Lean.Data.Format",
-            "Lean.Data.Html",
-            "Lean.Data.Json",
-            "Lean.Data.JsonRpc",
-            "Lean.Data.LBool",
-            "Lean.Data.LOption",
-            "Lean.Data.Lsp",
-            "Lean.Data.NameMap",
-            "Lean.Data.Trie",
-            "Lean.Data.RBTree",
-            "Lean.Data.RArray",
-            "Lean.Data.Iterators",
+            "Lean.Data.UnionFind",
         ];
     }
     "Lean.Data.Array" {
@@ -1487,17 +1486,11 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lean.Data.Html" {
-        imports [
-            "Lean.Data.Html.Basic",
-            "Lean.Data.Html.CharRef",
-            "Lean.Data.Html.Elab",
-            "Lean.Data.Html.Printer",
-        ];
+        imports ["Lean.Data.Html.Basic", "Lean.Data.Html.CharRef", "Lean.Data.Html.Elab"];
         runtime [
             "Lean.Data.Html.Basic",
             "Lean.Data.Html.CharRef",
             "Lean.Data.Html.Elab",
-            "Lean.Data.Html.Printer",
             "Lean.Data.Html.Syntax",
         ];
     }
@@ -1529,10 +1522,19 @@ lean_obj::lean_module_init! {
             "Init.Data.String.Modify",
             "Lean.Data.Html.Syntax",
             "Lean.Elab.Term",
+            "Lean.Elab.Command",
+            "Lean.Elab.BuiltinEvalCommand",
             "Lean.Data.Html.Basic",
+            "Lean.Data.Html.Widget",
         ];
-        runtime ["Lean.Data.Html.Basic"];
-        meta ["Init.Data.String.Modify", "Lean.Data.Html.Syntax", "Lean.Elab.Term"];
+        runtime ["Lean.Data.Html.Basic", "Lean.Data.Html.Widget"];
+        meta [
+            "Init.Data.String.Modify",
+            "Lean.Data.Html.Syntax",
+            "Lean.Elab.Term",
+            "Lean.Elab.Command",
+            "Lean.Elab.BuiltinEvalCommand",
+        ];
     }
     "Lean.Data.Html.Printer" {
         imports ["Lean.Data.Html.Basic", "Lean.Data.Html.Spec"];
@@ -1636,20 +1638,6 @@ lean_obj::lean_module_init! {
     }
     "Lean.Data.Json.FromToJson.Extra" {
         imports ["Lean.Data.Json.FromToJson.Basic"];
-    }
-    "Lean.Data.Json.Parser" {
-        imports ["Lean.Data.Json.Basic", "Std.Internal.Parsec"];
-        steps [
-            exported l_Lean_Json_Parser_escapedChar___boxed__const__1,
-            exported l_Lean_Json_Parser_escapedChar___boxed__const__2,
-            exported l_Lean_Json_Parser_escapedChar___boxed__const__3,
-            exported l_Lean_Json_Parser_escapedChar___boxed__const__4,
-            exported l_Lean_Json_Parser_escapedChar___boxed__const__5,
-            exported l_Lean_Json_Parser_escapedChar___boxed__const__6,
-            exported l_Lean_Json_Parser_escapedChar___boxed__const__7,
-            exported l_Lean_Json_Parser_escapedChar___boxed__const__8,
-            exported l_Lean_Json_Parser_escapedChar___boxed__const__9,
-        ];
     }
     "Lean.Data.Json.Printer" {
         imports ["Lean.Data.Format", "Lean.Data.Json.Basic"];
@@ -1766,7 +1754,15 @@ lean_obj::lean_module_init! {
         imports ["Lean.Data.Lsp.Capabilities", "Lean.Data.Lsp.Workspace"];
     }
     "Lean.Data.Lsp.Internal" {
-        imports ["Lean.Data.Lsp.Basic", "Lean.Data.JsonRpc", "Lean.Data.DeclarationRange"];
+        imports [
+            "Lean.Data.Lsp.Basic",
+            "Lean.Data.JsonRpc",
+            "Lean.Data.DeclarationRange",
+            "Init.Data.Range.Polymorphic.Fin",
+            "Init.Data.Range.Polymorphic.Char",
+            "Init.Data.Range.Polymorphic.UInt",
+            "Init.Data.Range.Polymorphic.SInt",
+        ];
         steps [
             exported l_Lean_Lsp_instEmptyCollectionDecls___aux__1,
             exported l_Lean_Lsp_instEmptyCollectionDecls,
@@ -1779,28 +1775,8 @@ lean_obj::lean_module_init! {
             "Lean.Data.Lsp.Communication",
             "Lean.Data.Lsp.Diagnostics",
             "Lean.Data.Lsp.Extra",
-            "Init.Data.List.Sort.Basic",
+            "Init.Data.List.Sort.Impl",
             "Lean.Data.Lsp.LanguageFeatures",
-        ];
-    }
-    "Lean.Data.Lsp.LanguageFeatures" {
-        imports ["Lean.Data.Lsp.Basic", "Lean.Expr"];
-        meta ["Lean.Data.Json.FromToJson.Basic"];
-        steps [
-            exported l_Lean_Lsp_instInhabitedCompletionItemKind_default,
-            exported l_Lean_Lsp_instInhabitedCompletionItemKind,
-            exported l_Lean_Lsp_instInhabitedCompletionItemTag_default,
-            exported l_Lean_Lsp_instInhabitedCompletionItemTag,
-            exported l_Lean_Lsp_instInhabitedSymbolKind_default,
-            exported l_Lean_Lsp_instInhabitedSymbolKind,
-            exported l_Lean_Lsp_instInhabitedSymbolTag_default,
-            exported l_Lean_Lsp_instInhabitedSymbolTag,
-            exported l_Lean_Lsp_instInhabitedCallHierarchyItem_default,
-            exported l_Lean_Lsp_instInhabitedCallHierarchyItem,
-            exported l_Lean_Lsp_instInhabitedCallHierarchyIncomingCall_default,
-            exported l_Lean_Lsp_instInhabitedCallHierarchyIncomingCall,
-            exported l_Lean_Lsp_instInhabitedCallHierarchyOutgoingCall_default,
-            exported l_Lean_Lsp_instInhabitedCallHierarchyOutgoingCall,
         ];
     }
     "Lean.Data.Lsp.TextSync" {
@@ -1972,6 +1948,9 @@ lean_obj::lean_module_init! {
     "Lean.Data.Trie" {
         imports ["Lean.Data.Format"];
         meta_steps [exported l_Lean_Data_Trie_matchPrefix___auto__1];
+    }
+    "Lean.DeclKeyedMap" {
+        imports ["Lean.ResolveName"];
     }
     "Lean.Declaration" {
         imports ["Lean.Expr"];
@@ -2246,7 +2225,6 @@ lean_obj::lean_module_init! {
             "Init.Data.Ord.SInt",
             "Init.Data.String.Compare",
             "Init.Data.Vector.Basic",
-            "Init.Data.Nat.Compare",
         ];
     }
     "Lean.DocString.View" {
@@ -2277,6 +2255,7 @@ lean_obj::lean_module_init! {
             "Lean.Elab.Deriving",
             "Lean.Elab.Extra",
             "Lean.Elab.GenInjective",
+            "Lean.Elab.DeprecatedSyntax",
             "Lean.Elab.Macro",
             "Lean.Elab.Notation",
             "Lean.Elab.Mixfix",
@@ -2437,6 +2416,8 @@ lean_obj::lean_module_init! {
             "Lean.Elab.Eval",
             "Lean.Elab.Command",
             "Lean.Elab.ConfigEval",
+            "Lean.Elab.AuxDef",
+            "Lean.Elab.MacroRules",
             "Lean.Elab.Open",
             "Lean.DeprecatedModule",
         ];
@@ -2475,6 +2456,7 @@ lean_obj::lean_module_init! {
             builtin l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_elabSetOption___regBuiltin_Lean_Elab_Command_elabSetOption__1 "Lean.Elab.Command.elabSetOption" Declare,
             builtin l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_elabSetOption___regBuiltin_Lean_Elab_Command_elabSetOption_declRange__3 "Lean.Elab.Command.elabSetOption" DeclRange,
             builtin l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_elabUnlockLimits___regBuiltin_Lean_Elab_Command_elabUnlockLimits__1 "Lean.Elab.Command.elabUnlockLimits" Declare,
+            builtin l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_elabWithoutCheckDeprecated___regBuiltin_Lean_Elab_Command_elabWithoutCheckDeprecated__1 "Lean.Elab.Command.elabWithoutCheckDeprecated" Declare,
             builtin l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_expandInCmd___regBuiltin_Lean_Elab_Command_expandInCmd__1 "Lean.Elab.Command.expandInCmd" Declare,
             builtin l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_expandInCmd___regBuiltin_Lean_Elab_Command_expandInCmd_declRange__3 "Lean.Elab.Command.expandInCmd" DeclRange,
             builtin l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_elabAddDeclDoc___regBuiltin_Lean_Elab_Command_elabAddDeclDoc__1 "Lean.Elab.Command.elabAddDeclDoc" Declare,
@@ -3092,12 +3074,23 @@ lean_obj::lean_module_init! {
             init l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn_00___x40_Lean_Elab_DeprecatedArg_3307094584____hygCtx___hyg_2_,
         ];
     }
-    "Lean.Elab.DeprecatedSyntax" {
-        imports ["Lean.MonadEnv", "Lean.Linter.Init", "Lean.Elab.Util"];
-        globals [l_Lean_Linter_linter_deprecated_syntax, l_Lean_Elab_deprecatedSyntaxExt];
+    "Lean.Elab.DeprecatedSyntax.Basic" {
+        imports [
+            "Lean.MonadEnv",
+            "Lean.Linter.Init",
+            "Lean.Elab.Util",
+            "Lean.Meta.Hint",
+            "Lean.Elab.DeprecatedSyntax.FormatReplacement",
+        ];
+        globals [
+            l_Lean_Linter_linter_deprecated_syntax,
+            l_Lean_Elab_deprecatedSyntaxExt,
+            l_Lean_Elab_deprecatedSyntaxReplacementExt,
+        ];
         steps [
-            init l___private_Lean_Elab_DeprecatedSyntax_0__Lean_Linter_initFn_00___x40_Lean_Elab_DeprecatedSyntax_3204438947____hygCtx___hyg_4_ -> l_Lean_Linter_linter_deprecated_syntax,
-            init l___private_Lean_Elab_DeprecatedSyntax_0__Lean_Elab_initFn_00___x40_Lean_Elab_DeprecatedSyntax_2404873452____hygCtx___hyg_2_ -> l_Lean_Elab_deprecatedSyntaxExt,
+            init l___private_Lean_Elab_DeprecatedSyntax_Basic_0__Lean_Linter_initFn_00___x40_Lean_Elab_DeprecatedSyntax_Basic_3204438947____hygCtx___hyg_4_ -> l_Lean_Linter_linter_deprecated_syntax,
+            init l___private_Lean_Elab_DeprecatedSyntax_Basic_0__Lean_Elab_initFn_00___x40_Lean_Elab_DeprecatedSyntax_Basic_2404873452____hygCtx___hyg_2_ -> l_Lean_Elab_deprecatedSyntaxExt,
+            init l___private_Lean_Elab_DeprecatedSyntax_Basic_0__Lean_Elab_initFn_00___x40_Lean_Elab_DeprecatedSyntax_Basic_1994602318____hygCtx___hyg_2_ -> l_Lean_Elab_deprecatedSyntaxReplacementExt,
         ];
     }
     "Lean.Elab.Deriving" {
@@ -3543,8 +3536,8 @@ lean_obj::lean_module_init! {
     "Lean.Elab.ErrorUtils" {
         imports ["Lean.Message"];
         steps [
-            exported l___private_Lean_Elab_ErrorUtils_0__Lean_instHasOxfordStringsMessageData,
-            exported l___private_Lean_Elab_ErrorUtils_0__Lean_instHasPluralDefaultsMessageData,
+            exported l_Lean_Internal_ErrorUtils_instHasOxfordStringsMessageData,
+            exported l_Lean_Internal_ErrorUtils_instHasPluralDefaultsMessageData,
         ];
     }
     "Lean.Elab.Eval" {
@@ -3576,6 +3569,7 @@ lean_obj::lean_module_init! {
             builtin l___private_Lean_Elab_Extra_0__Lean_Elab_Term_elabForIn___regBuiltin_Lean_Elab_Term_elabForIn_declRange__3 "Lean.Elab.Term.elabForIn" DeclRange,
             builtin l___private_Lean_Elab_Extra_0__Lean_Elab_Term_elabForIn_x27___regBuiltin_Lean_Elab_Term_elabForIn_x27__1 "Lean.Elab.Term.elabForIn'" Declare,
             builtin l___private_Lean_Elab_Extra_0__Lean_Elab_Term_elabForIn_x27___regBuiltin_Lean_Elab_Term_elabForIn_x27_declRange__3 "Lean.Elab.Term.elabForIn'" DeclRange,
+            builtin l___private_Lean_Elab_Extra_0__Lean_Elab_Term_elabListLitAux___regBuiltin_Lean_Elab_Term_elabListLitAux__1 "Lean.Elab.Term.elabListLitAux" Declare,
             builtin l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_elabBinOp___regBuiltin_Lean_Elab_Term_Op_elabBinOp__1 "Lean.Elab.Term.Op.elabBinOp" Declare,
             builtin l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_elabBinOp___regBuiltin_Lean_Elab_Term_Op_elabBinOp_declRange__3 "Lean.Elab.Term.Op.elabBinOp" DeclRange,
             builtin l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_elabBinOpLazy___regBuiltin_Lean_Elab_Term_Op_elabBinOpLazy__1 "Lean.Elab.Term.Op.elabBinOpLazy" Declare,
@@ -3623,7 +3617,7 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lean.Elab.Idbg" {
-        imports ["Lean.Elab.Do.Basic", "Std.Async.TCP"];
+        imports ["Lean.Elab.Do.Basic", "Lean.Idbg"];
         meta ["Lean.Parser.Do"];
         steps [
             builtin l___private_Lean_Elab_Idbg_0__Lean_Elab_Do_controlInfoIdbg___regBuiltin___private_Lean_Elab_Idbg_0__Lean_Elab_Do_controlInfoIdbg__1 "_private.Lean.Elab.Idbg.0.Lean.Elab.Do.controlInfoIdbg" Declare,
@@ -3701,13 +3695,6 @@ lean_obj::lean_module_init! {
         imports ["Lean.Elab.Command"];
         steps [
             builtin l___private_Lean_Elab_InfoTrees_0__Lean_Elab_Tactic_InfoTrees_elabInfoTrees___regBuiltin_Lean_Elab_Tactic_InfoTrees_elabInfoTrees__1 "Lean.Elab.Tactic.InfoTrees.elabInfoTrees" Declare,
-        ];
-    }
-    "Lean.Elab.InheritDoc" {
-        imports ["Lean.Elab.InfoTree.Main", "Lean.DocString.Markdown"];
-        steps [
-            init l___private_Lean_Elab_InheritDoc_0__Lean_initFn_00___x40_Lean_Elab_InheritDoc_3339340806____hygCtx___hyg_2_,
-            init l___private_Lean_Elab_InheritDoc_0__Lean_initFn___regBuiltin___private_Lean_Elab_InheritDoc_0__Lean_initFn_docString__1_00___x40_Lean_Elab_InheritDoc_3339340806____hygCtx___hyg_2_,
         ];
     }
     "Lean.Elab.LetRec" {
@@ -3854,8 +3841,13 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lean.Elab.Open" {
-        imports ["Lean.Elab.Util", "Lean.Linter.AmbiguousOpen"];
-        runtime ["Lean.Elab.Util", "Lean.Parser.Command", "Lean.Linter.AmbiguousOpen"];
+        imports ["Lean.Elab.Util", "Lean.Linter.AmbiguousOpen", "Lean.Linter.Deprecated"];
+        runtime [
+            "Lean.Elab.Util",
+            "Lean.Parser.Command",
+            "Lean.Linter.AmbiguousOpen",
+            "Lean.Linter.Deprecated",
+        ];
         meta ["Lean.Parser.Command"];
     }
     "Lean.Elab.Parallel" {
@@ -3901,13 +3893,22 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lean.Elab.PreDefinition.EqUnfold" {
-        imports ["Lean.Meta.Eqns", "Lean.Meta.Tactic.Rfl", "Lean.Meta.Tactic.Intro"];
+        imports [
+            "Lean.Meta.Eqns",
+            "Lean.Meta.Tactic.Rfl",
+            "Lean.Meta.Tactic.Intro",
+            "Lean.Elab.PreDefinition.EqnsUtils",
+        ];
         steps [
             init l___private_Lean_Elab_PreDefinition_EqUnfold_0__Lean_Meta_initFn_00___x40_Lean_Elab_PreDefinition_EqUnfold_1356299382____hygCtx___hyg_2_,
         ];
     }
     "Lean.Elab.PreDefinition.Eqns" {
-        imports ["Lean.Elab.PreDefinition.EqnsUtils", "Lean.Meta.Tactic.CasesOnStuckLHS"];
+        imports [
+            "Lean.Elab.PreDefinition.EqnsUtils",
+            "Lean.Meta.Match.Rewrite",
+            "Lean.Meta.Tactic.CasesOnStuckLHS",
+        ];
         steps [
             init l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_initFn_00___x40_Lean_Elab_PreDefinition_Eqns_1787451831____hygCtx___hyg_2_,
         ];
@@ -3918,7 +3919,6 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.Split",
             "Lean.Meta.Tactic.Refl",
             "Lean.Meta.Tactic.Delta",
-            "Lean.Meta.Tactic.Contradiction",
         ];
     }
     "Lean.Elab.PreDefinition.FixedParams" {
@@ -3973,8 +3973,8 @@ lean_obj::lean_module_init! {
             "Lean.Meta.PProdN",
         ];
         steps [
-            init l___private_Lean_Elab_PreDefinition_PartialFixpoint_Induction_0__Lean_Elab_PartialFixpoint_initFn_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Induction_411941085____hygCtx___hyg_2_,
-            init l___private_Lean_Elab_PreDefinition_PartialFixpoint_Induction_0__Lean_Elab_PartialFixpoint_initFn_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Induction_2457962117____hygCtx___hyg_2_,
+            init l___private_Lean_Elab_PreDefinition_PartialFixpoint_Induction_0__Lean_Elab_PartialFixpoint_initFn_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Induction_804172692____hygCtx___hyg_2_,
+            init l___private_Lean_Elab_PreDefinition_PartialFixpoint_Induction_0__Lean_Elab_PartialFixpoint_initFn_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Induction_3694460880____hygCtx___hyg_2_,
             init l___private_Lean_Elab_PreDefinition_PartialFixpoint_Induction_0__initFn_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Induction_486719255____hygCtx___hyg_2_,
         ];
     }
@@ -4111,7 +4111,6 @@ lean_obj::lean_module_init! {
             "Lean.Elab.PreDefinition.WF.Basic",
             "Lean.Meta.ArgsPacker",
             "Lean.Meta.Match.MatcherApp.Transform",
-            "Lean.Meta.Tactic.Cleanup",
             "Lean.Util.HasConstCache",
         ];
         globals [l_Lean_Elab_WF_debug_definition_wf_replaceRecApps];
@@ -4340,6 +4339,7 @@ lean_obj::lean_module_init! {
             "Lean.Elab.Tactic.Basic",
             "Lean.Meta.AbstractNestedProofs",
             "Init.Data.List.Sort.Basic",
+            "Init.Data.List.Sort.Impl",
         ];
         globals [l_Lean_Elab_Term_backward_proofsInPublic];
         steps [
@@ -4400,6 +4400,7 @@ lean_obj::lean_module_init! {
             "Lean.Elab.Tactic.VCGen",
             "Lean.Elab.Tactic.Decide",
             "Lean.Elab.Tactic.Cbv",
+            "Lean.Elab.Tactic.Epr",
         ];
     }
     "Lean.Elab.Tactic.AsAuxLemma" {
@@ -5579,7 +5580,7 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lean.Elab.Tactic.Impossible" {
-        imports ["Lean.Elab.Tactic.Basic", "Lean.Elab.ConfigEval", "Lean.Meta.Tactic.Cleanup"];
+        imports ["Lean.Elab.Tactic.Basic", "Lean.Elab.ConfigEval"];
         steps [
             exported l___private_Lean_Elab_Tactic_Impossible_0__Lean_Elab_Tactic_instEvalExprImpossibleConfig,
             builtin l___private_Lean_Elab_Tactic_Impossible_0__Lean_Elab_Tactic_evalImpossible___regBuiltin_Lean_Elab_Tactic_evalImpossible__1 "Lean.Elab.Tactic.evalImpossible" Declare,
@@ -5997,25 +5998,12 @@ lean_obj::lean_module_init! {
             "Lean.Elab.Tactic.VCGen.Entails",
             "Lean.Elab.Tactic.VCGen.Solve",
             "Lean.Elab.Tactic.VCGen.Driver",
+            "Lean.Elab.Tactic.VCGen.SimpAttr",
             "Lean.Elab.Tactic.VCGen.Frontend",
         ];
     }
     "Lean.Elab.Tactic.VCGen.BinderName" {
         imports ["Lean.Elab.Tactic.VCGen.Util"];
-    }
-    "Lean.Elab.Tactic.VCGen.Context" {
-        imports [
-            "Lean.Elab.Tactic.Do.VCGen.Basic",
-            "Lean.Elab.Tactic.VCGen.SpecDB",
-            "Lean.Elab.Tactic.VCGen.FrameProc",
-        ];
-        steps [
-            exported l_Lean_Elab_Tactic_VCGen_instInhabitedFrameEntry_default,
-            exported l_Lean_Elab_Tactic_VCGen_instInhabitedFrameEntry,
-            exported l_Lean_Elab_Tactic_VCGen_instInhabitedFrameDB,
-            exported l_Lean_Elab_Tactic_VCGen_instInhabitedScope_default,
-            exported l_Lean_Elab_Tactic_VCGen_instInhabitedScope,
-        ];
     }
     "Lean.Elab.Tactic.VCGen.Driver" {
         imports [
@@ -6057,6 +6045,7 @@ lean_obj::lean_module_init! {
             "Lean.Elab.Tactic.VCGen.Context",
             "Lean.Elab.Tactic.VCGen.Driver",
             "Lean.Elab.Tactic.VCGen.FrameProcAttr",
+            "Lean.Elab.Tactic.VCGen.SimpAttr",
             "Lean.Elab.Tactic.Grind.Main",
         ];
         globals [l___private_Lean_Elab_Tactic_VCGen_Frontend_0__experimental_vcgen];
@@ -6110,6 +6099,7 @@ lean_obj::lean_module_init! {
             "Lean.Elab.Tactic.VCGen.Context",
             "Lean.Elab.Tactic.VCGen.RuleCache",
             "Lean.Elab.Tactic.VCGen.Entails",
+            "Lean.Elab.Tactic.VCGen.JoinPoint",
             "Lean.Elab.Tactic.VCGen.BinderName",
         ];
     }
@@ -6159,7 +6149,7 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Coe",
             "Lean.Util.CollectLevelMVars",
             "Lean.Linter.Deprecated",
-            "Lean.Elab.DeprecatedSyntax",
+            "Lean.Elab.DeprecatedSyntax.Basic",
             "Lean.Elab.Attributes",
             "Lean.Elab.Level",
             "Lean.Elab.PreDefinition.TerminationHint",
@@ -6215,20 +6205,6 @@ lean_obj::lean_module_init! {
             builtin l___private_Lean_Elab_Time_0__Lean_Elab_Time_elabTimeCmd___regBuiltin_Lean_Elab_Time_elabTimeCmd__1 "Lean.Elab.Time.elabTimeCmd" Declare,
         ];
     }
-    "Lean.Elab.Util" {
-        imports ["Lean.Parser.Extension", "Lean.Parser.Command"];
-        runtime ["Lean.Parser.Extension", "Lean.KeyedDeclsAttribute"];
-        meta ["Lean.Parser.Command"];
-        globals [l_Lean_Elab_pp_macroStack, l_Lean_Elab_macroAttribute];
-        steps [
-            init l___private_Lean_Elab_Util_0__Lean_Elab_initFn_00___x40_Lean_Elab_Util_1710170986____hygCtx___hyg_4_ -> l_Lean_Elab_pp_macroStack,
-            init l___private_Lean_Elab_Util_0__Lean_Elab_initFn_00___x40_Lean_Elab_Util_1238572749____hygCtx___hyg_2_ -> l_Lean_Elab_macroAttribute,
-            builtin l___private_Lean_Elab_Util_0__Lean_Elab_macroAttribute___regBuiltin_Lean_Elab_macroAttribute_docString__1 "Lean.Elab.macroAttribute" DocString,
-            builtin l___private_Lean_Elab_Util_0__Lean_Elab_macroAttribute___regBuiltin_Lean_Elab_macroAttribute_declRange__3 "Lean.Elab.macroAttribute" DeclRange,
-            init l___private_Lean_Elab_Util_0__Lean_Elab_initFn_00___x40_Lean_Elab_Util_2034298159____hygCtx___hyg_2_,
-        ];
-        meta_steps [exported l_Lean_Elab_mkElabAttribute___auto__1];
-    }
     "Lean.Elab.WhereFinally" {
         imports ["Lean.Parser.Term"];
     }
@@ -6242,94 +6218,6 @@ lean_obj::lean_module_init! {
             exported l_Lean_SimplePersistentEnvExtensionDescr_name___autoParam,
             exported l_Lean_mkTagDeclarationExtension___auto__1,
             exported l_Lean_mkMapDeclarationExtension___auto__3,
-        ];
-    }
-    "Lean.Environment" {
-        imports [
-            "Init.Data.Array.Basic",
-            "Init.Data.Bool",
-            "Init.Omega",
-            "Init.Data.Range.Basic",
-            "Init.Data.List.Control",
-            "Init.Data.List.BasicAux",
-            "Init.BinderPredicates",
-            "Init.Grind.Annotated",
-            "Init.TacticsExtra",
-            "Init.Grind.Util",
-            "Init.Data.Nat.Div.Lemmas",
-            "Init.Data.Array.Subarray",
-            "Init.System.Promise",
-            "Init.System.CancelToken",
-            "Lean.Data.NameTrie",
-            "Lean.Setup",
-            "Lean.LocalContext",
-            "Lean.Util.Path",
-            "Lean.Util.FindExpr",
-            "Lean.Util.Profile",
-            "Lean.Util.InstantiateLevelParams",
-            "Lean.Util.FoldConsts",
-            "Lean.PrivateName",
-            "Lean.LoadDynlib",
-            "Lean.CompactedRegion",
-            "Init.Dynamic",
-        ];
-        globals [
-            l_Lean_debug_skipKernelTC,
-            l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef,
-            l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef,
-            l_Lean_persistentEnvExtensionsRef,
-            l_Lean_defHeightOverrideExt,
-        ];
-        steps [
-            init l___private_Lean_Environment_0__Lean_initFn_00___x40_Lean_Environment_811641457____hygCtx___hyg_4_ -> l_Lean_debug_skipKernelTC,
-            exported l_Lean_instInhabitedEnvExtensionState,
-            exported l_Lean_instInhabitedModuleIdx,
-            exported l_Lean_EnvExtensionEntrySpec,
-            exported l_Lean_instInhabitedEffectiveImport_default,
-            exported l_Lean_instInhabitedEffectiveImport,
-            exported l_Lean_Kernel_instInhabitedDiagnostics_default,
-            exported l_Lean_Kernel_instInhabitedDiagnostics,
-            exported l_Lean_Kernel_Environment___private__1,
-            exported l_Lean_instInhabitedConstantKind_default,
-            exported l_Lean_instInhabitedConstantKind,
-            exported l_Lean_instInhabitedAsyncConstantInfo_default,
-            exported l_Lean_instInhabitedAsyncConstantInfo,
-            exported l_Lean_instInhabitedAsyncConsts_default,
-            exported l___private_Lean_Environment_0__Lean_instInhabitedAsyncConsts,
-            exported l_Lean_Environment_instInhabitedVisibility_default,
-            exported l_Lean_Environment_instInhabitedVisibility,
-            exported l_Lean_EnvExtension_instInhabitedAsyncMode_default,
-            exported l_Lean_EnvExtension_instInhabitedAsyncMode,
-            init l___private_Lean_Environment_0__Lean_EnvExtension_initFn_00___x40_Lean_Environment_2748517946____hygCtx___hyg_2_ -> l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef,
-            init l___private_Lean_Environment_0__Lean_EnvExtension_initFn_00___x40_Lean_Environment_2640339748____hygCtx___hyg_2_ -> l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef,
-            exported l_Lean_instLEOLeanLevel,
-            exported l_Lean_instLTOLeanLevel,
-            init l___private_Lean_Environment_0__Lean_initFn_00___x40_Lean_Environment_948872833____hygCtx___hyg_2_ -> l_Lean_persistentEnvExtensionsRef,
-            exported l_Lean_instInhabitedImportState_default,
-            exported l_Lean_instInhabitedImportState,
-            init l___private_Lean_Environment_0__Lean_initFn_00___x40_Lean_Environment_2925065011____hygCtx___hyg_2_ -> l_Lean_defHeightOverrideExt,
-            exported l_Lean_getMaxHeight___boxed__const__1,
-        ];
-        meta_steps [
-            exported l_Lean_registerEnvExtension___auto__1,
-            exported l_Lean_PersistentEnvExtensionDescrCore_name___autoParam,
-        ];
-        extern_boxed [
-            l_Lean_Kernel_Environment_addDeclCore___boxed = lean_add_decl(O, usize, usize, O borrowed, O borrowed) -> O;
-            l_Lean_Kernel_isDefEq___boxed = lean_kernel_is_def_eq(O, O, O, O) -> O;
-            l_Lean_getNumBuiltinAttributes___boxed = lean_get_num_attributes(void) -> O;
-            l_Lean_Kernel_check___boxed = lean_kernel_check(O, O, O) -> O;
-            l___private_Lean_Environment_0__Lean_Environment_addDeclWithoutChecking___boxed = lean_elab_add_decl_without_checking(O, O borrowed) -> O;
-            l___private_Lean_Environment_0__Lean_Environment_evalCheckMeta___boxed = lean_eval_check_meta(O, O) -> O;
-            l___private_Lean_Environment_0__Lean_exportIREntries___boxed = lean_ir_export_entries(O) -> O;
-            l_Lean_updateEnvAttributes___boxed = lean_update_env_attributes(O, void) -> O;
-            l___private_Lean_Environment_0__Lean_runInitAttrs___boxed = lean_run_init_attrs(O, O, void) -> O;
-            l___private_Lean_Environment_0__Lean_Environment_isReservedName___boxed = lean_is_reserved_name(O, O) -> u8;
-            l___private_Lean_Environment_0__Lean_Environment_evalConstCore___boxed = lean_eval_const(void, O borrowed, O borrowed, O borrowed) -> O;
-            l___private_Lean_Environment_0__Lean_Environment_addDeclCheck___boxed = lean_elab_add_decl(O, usize, usize, O borrowed, O borrowed) -> O;
-            l_Lean_Kernel_Environment_addDeclWithoutChecking___boxed = lean_add_decl_without_checking(O, O borrowed) -> O;
-            l___private_Lean_Environment_0__Lean_getIRExtraConstNames___boxed = lean_get_ir_extra_const_names(O, u8, u8) -> O;
-            l_Lean_Kernel_whnf___boxed = lean_kernel_whnf(O, O, O) -> O;
         ];
     }
     "Lean.ErrorExplanation" {
@@ -6350,7 +6238,7 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lean.Expr" {
-        imports ["Init.Data.Hashable", "Lean.Level"];
+        imports ["Init.Data.Hashable", "Init.System.IO", "Lean.Data.LBool", "Lean.Level"];
         steps [
             exported l_Lean_instLTLiteral,
             exported l_Lean_instInhabitedBinderInfo_default,
@@ -6442,11 +6330,13 @@ lean_obj::lean_module_init! {
             l_Lean_Expr_instantiate___boxed = lean_expr_instantiate(O borrowed, O borrowed) -> O;
             l_Lean_Expr_quickLt___boxed = lean_expr_quick_lt(O borrowed, O borrowed) -> u8;
             l_Lean_Expr_equal___boxed = lean_expr_equal(O borrowed, O borrowed) -> u8;
+            l_Lean_Expr_equalBudgeted___boxed = lean_expr_equal_budgeted(O borrowed, O borrowed, usize, void) -> u8;
             l_Lean_Expr_liftLooseBVars___boxed = lean_expr_lift_loose_bvars(O borrowed, O borrowed, O borrowed) -> O;
             l_Lean_Expr_lowerLooseBVars___boxed = lean_expr_lower_loose_bvars(O borrowed, O borrowed, O borrowed) -> O;
-            l_Lean_Expr_mkData___boxed = lean_expr_mk_data(u64, O, u32, u8, u8, u8, u8) -> u64;
+            l_Lean_Expr_mkData___boxed = lean_expr_mk_data(u32, O, u32, u8, u8, u8, u8) -> u64;
             l_Lean_Expr_lt___boxed = lean_expr_lt(O borrowed, O borrowed) -> u8;
             l_Lean_Expr_mkAppData___boxed = lean_expr_mk_app_data(u64, u64) -> u64;
+            l_Lean_Expr_eqvBudgeted___boxed = lean_expr_eqv_budgeted(O borrowed, O borrowed, usize, void) -> u8;
             l_Lean_Expr_instantiateRev___boxed = lean_expr_instantiate_rev(O borrowed, O borrowed) -> O;
             l_Lean_BinderInfo_toUInt64___boxed = lean_uint8_to_uint64(u8) -> u64;
             l_Lean_Expr_dbgToString___boxed = lean_expr_dbg_to_string(O borrowed) -> O;
@@ -6758,12 +6648,6 @@ lean_obj::lean_module_init! {
             init l___private_Lean_Linter_ConstructorAsVariable_0__Lean_Linter_initFn_00___x40_Lean_Linter_ConstructorAsVariable_3137021433____hygCtx___hyg_2_,
         ];
     }
-    "Lean.Linter.CoreInternal" {
-        imports ["Lean.Linter.InternalModule"];
-        steps [
-            init l___private_Lean_Linter_CoreInternal_0__Lean_Linter_initFn_00___x40_Lean_Linter_CoreInternal_1031680685____hygCtx___hyg_2_,
-        ];
-    }
     "Lean.Linter.DefProp" {
         imports ["Lean.Linter.Basic", "Lean.Linter.Util"];
         globals [l_Lean_Linter_linter_defProp];
@@ -6791,7 +6675,7 @@ lean_obj::lean_module_init! {
             init l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_1975727962____hygCtx___hyg_4_ -> l_Lean_Linter_linter_deprecated,
             init l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_651724526____hygCtx___hyg_4_ -> l_Lean_Linter_linter_deprecated_deprecatedTarget,
             init l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_448960154____hygCtx___hyg_4_ -> l_Lean_Linter_linter_deprecated_automationAttr,
-            init l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2_ -> l_Lean_Linter_deprecatedAttr,
+            init l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_251821608____hygCtx___hyg_2_ -> l_Lean_Linter_deprecatedAttr,
             init l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_3091180067____hygCtx___hyg_2_,
         ];
     }
@@ -7143,65 +7027,6 @@ lean_obj::lean_module_init! {
     "Lean.Meta.ArgsPacker.Basic" {
         imports ["Init.Data.Array.Basic"];
     }
-    "Lean.Meta.Basic" {
-        imports [
-            "Init.Control.Except",
-            "Init.Control.Option",
-            "Lean.Data.LOption",
-            "Lean.Class",
-            "Lean.ReducibilityAttrs",
-            "Lean.Util.MonadBacktrack",
-            "Lean.Compiler.InlineAttrs",
-            "Lean.Meta.TransparencyMode",
-        ];
-        globals [l_Lean_Meta_isDefEqStuckExceptionId, l_Lean_Meta_maxSynthPendingDepth];
-        steps [
-            init l___private_Lean_Meta_Basic_0__Lean_Meta_initFn_00___x40_Lean_Meta_Basic_4017134330____hygCtx___hyg_2_ -> l_Lean_Meta_isDefEqStuckExceptionId,
-            exported l_Lean_Meta_instInhabitedProjReductionKind_default,
-            exported l_Lean_Meta_instInhabitedProjReductionKind,
-            exported l_Lean_Meta_instInhabitedCanUnfoldPredicateConfig_default,
-            exported l_Lean_Meta_instInhabitedCanUnfoldPredicateConfig,
-            exported l_Lean_Meta_CanUnfoldPredicateConfig_default,
-            exported l_Lean_Meta_CanUnfoldPredicateConfig_atMatcher,
-            exported l_Lean_Meta_instInhabitedConfigWithKey___private__1,
-            exported l_Lean_Meta_instInhabitedConfigWithKey,
-            exported l_Lean_Meta_instInhabitedInfoCacheKey_default,
-            exported l_Lean_Meta_instInhabitedInfoCacheKey,
-            exported l_Lean_Meta_instInhabitedAbstractMVarsResult_default,
-            exported l_Lean_Meta_instInhabitedAbstractMVarsResult,
-            exported l_Lean_Meta_instInhabitedPersistentSynthInstanceCache_default,
-            exported l___private_Lean_Meta_Basic_0__Lean_Meta_instInhabitedPersistentSynthInstanceCache,
-            exported l_Lean_Meta_instInhabitedExprConfigCacheKey_default,
-            exported l_Lean_Meta_instInhabitedExprConfigCacheKey,
-            exported l_Lean_Meta_instInhabitedDefEqCacheKey_default,
-            exported l_Lean_Meta_instInhabitedDefEqCacheKey,
-            exported l_Lean_Meta_instInhabitedCache_default,
-            exported l_Lean_Meta_instInhabitedCache,
-            exported l_Lean_Meta_instInhabitedDiagnostics_default,
-            exported l_Lean_Meta_instInhabitedDiagnostics,
-            exported l_Lean_Meta_instInhabitedState_default,
-            exported l_Lean_Meta_instInhabitedState,
-            init l___private_Lean_Meta_Basic_0__Lean_Meta_initFn_00___x40_Lean_Meta_Basic_1288692271____hygCtx___hyg_4_ -> l_Lean_Meta_maxSynthPendingDepth,
-            exported l_Lean_Meta_instInhabitedContext_default,
-            exported l_Lean_Meta_instInhabitedContext,
-            exported l_Lean_Meta_instMonadMetaM,
-            exported l_Lean_Meta_instAddMessageContextMetaM,
-            exported l_Lean_Meta_instMonadBacktrackSavedStateMetaM,
-            init l___private_Lean_Meta_Basic_0__Lean_Meta_initFn_00___x40_Lean_Meta_Basic_4196696338____hygCtx___hyg_2_,
-            exported l_Lean_Meta_instInhabitedExprParamInfo_default,
-            exported l_Lean_Meta_instInhabitedExprParamInfo,
-            exported l_Lean_Meta_instAlternativeMetaM,
-            init l___private_Lean_Meta_Basic_0__Lean_initFn_00___x40_Lean_Meta_Basic_2682336532____hygCtx___hyg_2_,
-        ];
-        extern_boxed [
-            l_Lean_Meta_isLevelDefEqAux___boxed = lean_is_level_def_eq(O, O, O, O, O, O, void) -> O;
-            l_Lean_Meta_whnf___boxed = lean_whnf(O, O, O, O, O, void) -> O;
-            l_Lean_Meta_synthPending___boxed = lean_synth_pending(O, O, O, O, O, void) -> O;
-            l_Lean_MVarId_checkedAssign___boxed = lean_checked_assign(O, O, O, O, O, O, void) -> O;
-            l_Lean_Meta_isExprDefEqAux___boxed = lean_is_expr_def_eq(O, O, O, O, O, O, void) -> O;
-            l_Lean_Meta_inferType___boxed = lean_infer_type(O, O, O, O, O, void) -> O;
-        ];
-    }
     "Lean.Meta.BinderNameHint" {
         imports ["Lean.Meta.Basic"];
     }
@@ -7274,7 +7099,7 @@ lean_obj::lean_module_init! {
             exported l_Lean_Meta_instInhabitedCongrArgKind,
             init l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_CongrTheorems_3482611248____hygCtx___hyg_2_,
             init l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_CongrTheorems_118617060____hygCtx___hyg_2_ -> l_Lean_Meta_congrKindsExt,
-            init l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_CongrTheorems_1395845979____hygCtx___hyg_2_,
+            init l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_CongrTheorems_1460259042____hygCtx___hyg_2_,
             init l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_CongrTheorems_4172217453____hygCtx___hyg_2_,
         ];
     }
@@ -7385,7 +7210,7 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.Refl",
         ];
         steps [
-            init l___private_Lean_Meta_Constructions_SparseCasesOnEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_Constructions_SparseCasesOnEq_3147303576____hygCtx___hyg_2_,
+            init l___private_Lean_Meta_Constructions_SparseCasesOnEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_Constructions_SparseCasesOnEq_2164281220____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Constructions_SparseCasesOnEq_0__Lean_Meta_initFn_00___x40_Lean_Meta_Constructions_SparseCasesOnEq_1213293720____hygCtx___hyg_2_,
         ];
     }
@@ -7397,7 +7222,7 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.Subst",
         ];
         steps [
-            init l___private_Lean_Meta_CtorIdxHInj_0__Lean_Meta_initFn_00___x40_Lean_Meta_CtorIdxHInj_3745005406____hygCtx___hyg_2_,
+            init l___private_Lean_Meta_CtorIdxHInj_0__Lean_Meta_initFn_00___x40_Lean_Meta_CtorIdxHInj_3092447631____hygCtx___hyg_2_,
             init l___private_Lean_Meta_CtorIdxHInj_0__Lean_Meta_initFn_00___x40_Lean_Meta_CtorIdxHInj_1686831688____hygCtx___hyg_2_,
         ];
     }
@@ -7465,7 +7290,7 @@ lean_obj::lean_module_init! {
             init l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_1234379183____hygCtx___hyg_4_ -> l_Lean_Meta_backward_eqns_deepRecursiveSplit,
             exported l_Lean_Meta_eqnAffectingOptions,
             init l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_177189230____hygCtx___hyg_2_ -> l_Lean_Meta_eqnOptionsExt,
-            init l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_758090479____hygCtx___hyg_2_,
+            init l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_293013915____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn_00___x40_Lean_Meta_Eqns_3508565914____hygCtx___hyg_2_ -> l___private_Lean_Meta_Eqns_0__Lean_Meta_getEqnsFnsRef,
             exported l_Lean_Meta_instInhabitedEqnsExtState_default,
             exported l_Lean_Meta_instInhabitedEqnsExtState,
@@ -7586,7 +7411,7 @@ lean_obj::lean_module_init! {
         steps [
             init l___private_Lean_Meta_Injective_0__Lean_Meta_initFn_00___x40_Lean_Meta_Injective_4151801446____hygCtx___hyg_4_ -> l_Lean_Meta_genInjectivity,
             init l___private_Lean_Meta_Injective_0__Lean_Meta_initFn_00___x40_Lean_Meta_Injective_4172903888____hygCtx___hyg_2_,
-            init l___private_Lean_Meta_Injective_0__Lean_Meta_initFn_00___x40_Lean_Meta_Injective_2395338317____hygCtx___hyg_2_,
+            init l___private_Lean_Meta_Injective_0__Lean_Meta_initFn_00___x40_Lean_Meta_Injective_2160816523____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Injective_0__Lean_Meta_initFn_00___x40_Lean_Meta_Injective_677622092____hygCtx___hyg_2_,
         ];
     }
@@ -7604,6 +7429,7 @@ lean_obj::lean_module_init! {
             "Init.Data.Array.Subarray",
             "Lean.Meta.DiscrTree.Main",
             "Lean.Meta.CollectMVars",
+            "Lean.DeclKeyedMap",
             "Lean.Meta.PPBinder",
             "Lean.Util.UnusedBinders",
             "Lean.Meta.CollectFVars",
@@ -7620,7 +7446,7 @@ lean_obj::lean_module_init! {
             exported l_Lean_Meta_instInhabitedInstanceEntry,
             exported l_Lean_Meta_instInhabitedInstances_default,
             exported l_Lean_Meta_instInhabitedInstances,
-            init l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_583220288____hygCtx___hyg_2_ -> l_Lean_Meta_instanceExtension,
+            init l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_3357444920____hygCtx___hyg_2_ -> l_Lean_Meta_instanceExtension,
             init l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___regBuiltin___private_Lean_Meta_Instances_0__Lean_Meta_initFn_docString__1_00___x40_Lean_Meta_Instances_1841422150____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_1412103510____hygCtx___hyg_2_ -> l_Lean_Meta_defaultInstanceExtension,
@@ -7668,7 +7494,7 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lean.Meta.LitValues" {
-        imports ["Lean.Meta.Basic"];
+        imports ["Lean.Meta.Basic", "Lean.Util.SafeExponentiation"];
     }
     "Lean.Meta.Match" {
         imports [
@@ -7738,24 +7564,6 @@ lean_obj::lean_module_init! {
             init l___private_Lean_Meta_Match_Match_0__Lean_Meta_initFn_00___x40_Lean_Meta_Match_Match_1562246840____hygCtx___hyg_2_,
         ];
     }
-    "Lean.Meta.Match.MatchEqs" {
-        imports [
-            "Lean.Meta.Match.Match",
-            "Lean.Meta.Tactic.Refl",
-            "Lean.Meta.Tactic.Delta",
-            "Lean.Meta.Tactic.SplitIf",
-            "Lean.Meta.Tactic.CasesOnStuckLHS",
-            "Lean.Meta.Match.AltTelescopes",
-            "Lean.Meta.SplitSparseCasesOn",
-        ];
-        steps [
-            init l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_MatchEqs_3248161880____hygCtx___hyg_2_,
-            init l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_MatchEqs_1597551399____hygCtx___hyg_2_,
-            init l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_MatchEqs_3170112230____hygCtx___hyg_2_,
-            init l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_MatchEqs_136844199____hygCtx___hyg_2_,
-            init l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_MatchEqs_2767730534____hygCtx___hyg_2_,
-        ];
-    }
     "Lean.Meta.Match.MatchEqsExt" {
         imports ["Lean.Meta.Match.Basic", "Lean.Meta.Eqns"];
         globals [l_Lean_Meta_Match_matchEqnsExt];
@@ -7768,6 +7576,7 @@ lean_obj::lean_module_init! {
         ];
         extern_boxed [
             l_Lean_Meta_Match_genMatchCongrEqns___boxed = lean_get_congr_match_equations_for(O, O, O, O, O, void) -> O;
+            l_Lean_Meta_Match_genMatchCongrEqn___boxed = lean_get_congr_match_equation_for(O, O, O, O, O, O, void) -> O;
             l_Lean_Meta_Match_getEquationsFor___boxed = lean_get_match_equations_for(O, O, O, O, O, void) -> O;
         ];
     }
@@ -7822,7 +7631,7 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lean.Meta.Match.SimpH" {
-        imports ["Lean.Meta.Basic", "Lean.Meta.Tactic.Contradiction"];
+        imports ["Lean.Meta.Basic", "Lean.Meta.Tactic.Contradiction", "Lean.Meta.Tactic.Cleanup"];
     }
     "Lean.Meta.Match.SolveOverlap" {
         imports ["Lean.Meta.Basic", "Lean.Meta.Tactic.Contradiction"];
@@ -7844,7 +7653,7 @@ lean_obj::lean_module_init! {
             builtin l___private_Lean_Meta_MethodSpecs_0__Lean_methodSpecsAttr___regBuiltin___private_Lean_Meta_MethodSpecs_0__Lean_methodSpecsAttr_docString__1 "_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr" DocString,
             builtin l___private_Lean_Meta_MethodSpecs_0__Lean_methodSpecsAttr___regBuiltin___private_Lean_Meta_MethodSpecs_0__Lean_methodSpecsAttr_declRange__3 "_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr" DeclRange,
             init l___private_Lean_Meta_MethodSpecs_0__Lean_initFn_00___x40_Lean_Meta_MethodSpecs_2970555752____hygCtx___hyg_2_ -> l___private_Lean_Meta_MethodSpecs_0__Lean_methodSpecsSimpExtension,
-            init l___private_Lean_Meta_MethodSpecs_0__Lean_initFn_00___x40_Lean_Meta_MethodSpecs_784571591____hygCtx___hyg_2_,
+            init l___private_Lean_Meta_MethodSpecs_0__Lean_initFn_00___x40_Lean_Meta_MethodSpecs_1656109947____hygCtx___hyg_2_,
             init l___private_Lean_Meta_MethodSpecs_0__Lean_initFn_00___x40_Lean_Meta_MethodSpecs_2329740376____hygCtx___hyg_2_,
         ];
     }
@@ -7968,9 +7777,6 @@ lean_obj::lean_module_init! {
     }
     "Lean.Meta.StringLitProof" {
         imports ["Lean.Meta.AppBuilder"];
-        steps [
-            exported l___private_Init_Data_Range_Basic_0__Std_Legacy_Range_forIn_x27_loop___at___00Lean_Meta_mkStringLitNeProof_spec__1___redArg___boxed__const__1,
-        ];
     }
     "Lean.Meta.Structure" {
         imports ["Lean.AddDecl", "Lean.Meta.AppBuilder"];
@@ -7978,13 +7784,14 @@ lean_obj::lean_module_init! {
     "Lean.Meta.Sym" {
         imports [
             "Lean.Meta.Sym.AlphaShareBuilder",
+            "Lean.Meta.Sym.ObjectPtr",
             "Lean.Meta.Sym.MaxFVar",
+            "Lean.Meta.Sym.OccursCheck",
             "Lean.Meta.Sym.ReplaceS",
             "Lean.Meta.Sym.LooseBVarsS",
             "Lean.Meta.Sym.InstantiateS",
             "Lean.Meta.Sym.IsClass",
             "Lean.Meta.Sym.Intro",
-            "Lean.Meta.Sym.InstantiateMVarsS",
             "Lean.Meta.Sym.LiftLet",
             "Lean.Meta.Sym.LetToHave",
             "Lean.Meta.Sym.ProofInstInfo",
@@ -8064,7 +7871,7 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lean.Meta.Sym.Arith.Insts" {
-        imports ["Lean.Meta.Sym.Arith.EvalNum", "Lean.Meta.Sym.SynthInstance", "Init.Grind.Ring"];
+        imports ["Lean.Meta.Sym.Arith.EvalNum", "Lean.Meta.Sym.SynthInstance"];
     }
     "Lean.Meta.Sym.Arith.MonadCanon" {
         imports ["Lean.Meta.Sym.Arith.Types"];
@@ -8077,36 +7884,6 @@ lean_obj::lean_module_init! {
     }
     "Lean.Meta.Sym.Arith.MonadVar" {
         imports ["Lean.Meta.Sym.Arith.Types"];
-    }
-    "Lean.Meta.Sym.Arith.Norm" {
-        imports [
-            "Lean.Meta.Sym.Arith.SafePoly",
-            "Lean.Meta.Sym.Arith.DenoteExpr",
-            "Lean.Meta.Sym.Simp.Result",
-            "Lean.Meta.Sym.Canon",
-            "Lean.Meta.Sym.Arith.Classify",
-            "Lean.Meta.Sym.Arith.VarRename",
-            "Lean.Meta.Sym.Arith.ToExpr",
-            "Lean.Meta.Sym.Simp.App",
-            "Lean.Data.RArray",
-        ];
-        globals [
-            l_Lean_Meta_Sym_Arith_sym_arith_maxTerms,
-            l_Lean_Meta_Sym_Arith_sym_arith_maxDegree,
-        ];
-        steps [
-            init l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_initFn_00___x40_Lean_Meta_Sym_Arith_Norm_3918386688____hygCtx___hyg_4_ -> l_Lean_Meta_Sym_Arith_sym_arith_maxTerms,
-            init l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_initFn_00___x40_Lean_Meta_Sym_Arith_Norm_1646479203____hygCtx___hyg_4_ -> l_Lean_Meta_Sym_Arith_sym_arith_maxDegree,
-            exported l_Lean_Meta_Sym_Arith_instMonadCommRingNormM,
-            exported l_Lean_Meta_Sym_Arith_instMonadCommSemiringNormM,
-            exported l_Lean_Meta_Sym_Arith_instMonadRingNormM,
-            exported l_Lean_Meta_Sym_Arith_instMonadSemiringNormM,
-            exported l_Lean_Meta_Sym_Arith_instMonadGetVarNormM,
-            exported l_Lean_Meta_Sym_Arith_instInhabitedNode_default,
-            exported l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_instInhabitedNode,
-            exported l_Lean_Meta_Sym_Arith_instInhabitedRelKind_default,
-            exported l_Lean_Meta_Sym_Arith_instInhabitedRelKind,
-        ];
     }
     "Lean.Meta.Sym.Arith.Poly" {
         imports ["Init.Grind.Ring.CommSolver"];
@@ -8191,6 +7968,7 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Sym.DSimp.Result",
             "Lean.Meta.Sym.AlphaShareBuilder",
             "Lean.Meta.Sym.ProofInstInfo",
+            "Lean.Meta.Sym.InstantiateMVarsS",
         ];
     }
     "Lean.Meta.Sym.DSimp.DSimpM" {
@@ -8248,15 +8026,6 @@ lean_obj::lean_module_init! {
     "Lean.Meta.Sym.DSimp.Result" {
         imports ["Lean.Meta.Sym.DSimp.DSimpM"];
     }
-    "Lean.Meta.Sym.DSimp.Rewrite" {
-        imports [
-            "Lean.Meta.Sym.DSimp.DSimpM",
-            "Lean.Meta.Sym.DSimp.DSimproc",
-            "Lean.Meta.Sym.DSimp.Reduce",
-            "Lean.Meta.Sym.Simp.Theorems",
-            "Lean.Meta.ACLt",
-        ];
-    }
     "Lean.Meta.Sym.DSimp.Variant" {
         imports ["Lean.Meta.Sym.DSimp.DSimpM"];
         globals [l_Lean_Meta_Sym_DSimp_symDSimpVariantExtension];
@@ -8284,13 +8053,18 @@ lean_obj::lean_module_init! {
         imports ["Lean.Meta.Sym.SymM"];
     }
     "Lean.Meta.Sym.InstantiateMVarsS" {
-        imports ["Lean.Meta.Sym.SymM"];
+        imports ["Lean.Meta.Sym.SymM", "Lean.Meta.Sym.InstantiateS"];
     }
     "Lean.Meta.Sym.InstantiateS" {
         imports ["Lean.Meta.Sym.SymM", "Lean.Meta.Sym.LooseBVarsS", "Init.Grind"];
     }
     "Lean.Meta.Sym.Intro" {
-        imports ["Lean.Meta.Sym.SymM", "Lean.Meta.Sym.InstantiateS", "Lean.Meta.Sym.IsClass"];
+        imports [
+            "Lean.Meta.Sym.SymM",
+            "Lean.Meta.Sym.InstantiateS",
+            "Lean.Meta.Sym.IsClass",
+            "Lean.Meta.Sym.InstantiateMVarsS",
+        ];
         steps [exported l___private_Lean_Meta_Sym_Intro_0__Lean_Meta_Sym_hugeNat];
     }
     "Lean.Meta.Sym.IsClass" {
@@ -8311,7 +8085,7 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lean.Meta.Sym.LitValues" {
-        imports ["Lean.Expr", "Init.Data.Rat"];
+        imports ["Lean.Expr", "Init.Data.Rat", "Lean.Util.SafeExponentiation"];
     }
     "Lean.Meta.Sym.LooseBVarsS" {
         imports ["Lean.Meta.Sym.ReplaceS"];
@@ -8330,6 +8104,7 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Sym.InstantiateMVarsS",
             "Lean.Meta.Sym.IsClass",
             "Lean.Meta.Sym.MaxFVar",
+            "Lean.Meta.Sym.OccursCheck",
             "Lean.Meta.Sym.ProofInstInfo",
             "Lean.Meta.Sym.Offset",
             "Std.Do.SPred.SVal",
@@ -8348,6 +8123,7 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Sym.IsClass",
             "Lean.Meta.Sym.Util",
             "Lean.Meta.Sym.Eta",
+            "Lean.Meta.LetToHave",
         ];
     }
     "Lean.Meta.Sym.Reduce" {
@@ -8371,6 +8147,8 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Sym.Simp.RegisterCommand",
             "Lean.Meta.Sym.Simp.Arith",
             "Lean.Meta.Sym.Simp.Reduce",
+            "Lean.Meta.Sym.Simp.NNF",
+            "Lean.Meta.Sym.Simp.Prenex",
         ];
     }
     "Lean.Meta.Sym.Simp.App" {
@@ -8409,6 +8187,8 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Sym.InferType",
             "Lean.Meta.Sym.Simp.App",
             "Lean.Meta.Sym.Simp.Result",
+            "Lean.Meta.Sym.Simp.Rewrite",
+            "Lean.Meta.Sym.Simp.TheoremsLookup",
             "Lean.Meta.Sym.Reduce",
         ];
     }
@@ -8516,6 +8296,17 @@ lean_obj::lean_module_init! {
         ];
         meta_steps [exported l_Lean_Meta_Sym_Simp_mkSymSimpExt___auto__1];
     }
+    "Lean.Meta.Sym.Simp.TheoremsLookup" {
+        imports ["Lean.Meta.Sym.Simp.Theorems", "Lean.Meta.Match.MatchEqsExt"];
+        globals [
+            l___private_Lean_Meta_Sym_Simp_TheoremsLookup_0__Lean_Meta_Sym_Simp_theoremsLookup,
+        ];
+        steps [
+            exported l_Lean_Meta_Sym_Simp_instInhabitedTheoremsLookupState_default,
+            exported l_Lean_Meta_Sym_Simp_instInhabitedTheoremsLookupState,
+            init l___private_Lean_Meta_Sym_Simp_TheoremsLookup_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_TheoremsLookup_3054931989____hygCtx___hyg_2_ -> l___private_Lean_Meta_Sym_Simp_TheoremsLookup_0__Lean_Meta_Sym_Simp_theoremsLookup,
+        ];
+    }
     "Lean.Meta.Sym.Simp.Variant" {
         imports ["Lean.Meta.Sym.Simp.SimpM"];
         globals [l_Lean_Meta_Sym_Simp_symSimpVariantExtension];
@@ -8536,43 +8327,8 @@ lean_obj::lean_module_init! {
             init l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_initFn_00___x40_Lean_Meta_Sym_SymM_1317853661____hygCtx___hyg_2_ -> l___private_Lean_Meta_Sym_SymM_0__Lean_Meta_Sym_symExtensionsRef,
         ];
     }
-    "Lean.Meta.Sym.SynthInstance" {
-        imports ["Lean.Meta.Sym.SymM"];
-        steps [exported l___private_Lean_Meta_Sym_SynthInstance_0__Lean_Meta_Sym_builtinInsts];
-    }
     "Lean.Meta.Sym.Util" {
         imports ["Lean.Meta.Sym.SymM", "Lean.Meta.Sym.AlphaShareBuilder"];
-    }
-    "Lean.Meta.SynthInstance" {
-        imports [
-            "Init.Data.Array.InsertionSort",
-            "Lean.Meta.Instances",
-            "Lean.Meta.AbstractMVars",
-            "Lean.Meta.Check",
-        ];
-        globals [
-            l_Lean_Meta_synthInstance_maxHeartbeats,
-            l_Lean_Meta_debug_synthInstance_checkCacheHits,
-            l_Lean_Meta_synthInstance_maxSize,
-            l_Lean_Meta_backward_synthInstance_canonInstances,
-            l_Lean_Meta_trace_Meta_synthInstance,
-        ];
-        steps [
-            init l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_2211077559____hygCtx___hyg_4_ -> l_Lean_Meta_synthInstance_maxHeartbeats,
-            init l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_3057115917____hygCtx___hyg_4_ -> l_Lean_Meta_debug_synthInstance_checkCacheHits,
-            init l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_3124109062____hygCtx___hyg_4_ -> l_Lean_Meta_synthInstance_maxSize,
-            init l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_2310057804____hygCtx___hyg_4_ -> l_Lean_Meta_backward_synthInstance_canonInstances,
-            exported l_Lean_Meta_SynthInstance_instInhabitedInstance_default,
-            exported l_Lean_Meta_SynthInstance_instInhabitedInstance,
-            exported l_Lean_Meta_SynthInstance_instInhabitedGeneratorNode_default,
-            exported l_Lean_Meta_SynthInstance_instInhabitedGeneratorNode,
-            exported l_Lean_Meta_SynthInstance_instInhabitedConsumerNode_default,
-            exported l_Lean_Meta_SynthInstance_instInhabitedConsumerNode,
-            exported l_Lean_Meta_SynthInstance_instInhabitedAnswer_default,
-            exported l_Lean_Meta_SynthInstance_instInhabitedAnswer,
-            init l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_1805915400____hygCtx___hyg_4_ -> l_Lean_Meta_trace_Meta_synthInstance,
-            init l___private_Lean_Meta_SynthInstance_0__Lean_Meta_initFn_00___x40_Lean_Meta_SynthInstance_1794694641____hygCtx___hyg_2_,
-        ];
     }
     "Lean.Meta.Tactic" {
         imports [
@@ -8589,7 +8345,6 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.SplitIf",
             "Lean.Meta.Tactic.Split",
             "Lean.Meta.Tactic.TryThis",
-            "Lean.Meta.Tactic.Cleanup",
             "Lean.Meta.Tactic.Unfold",
             "Lean.Meta.Tactic.Rename",
             "Lean.Meta.Tactic.AC",
@@ -8607,6 +8362,7 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.Try",
             "Lean.Meta.Tactic.Cbv",
             "Lean.Meta.Tactic.BVDecide",
+            "Lean.Meta.Tactic.Epr",
         ];
     }
     "Lean.Meta.Tactic.AC" {
@@ -8664,39 +8420,13 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.BVDecide.Normalize",
             "Lean.Meta.Tactic.BVDecide.Prover",
             "Lean.Meta.Tactic.BVDecide.Main",
-        ];
-    }
-    "Lean.Meta.Tactic.BVDecide.Attr" {
-        imports [
-            "Lean.Elab.Tactic.Basic",
-            "Lean.Meta.Tactic.Simp",
-            "Lean.Meta.Sym.Simp.Theorems",
-            "Lean.Elab.ConfigEval",
-            "Lean.Meta.Sym.Simp.Attr",
-        ];
-        globals [
-            l_Lean_Meta_Tactic_BVDecide_sat_solver,
-            l_Lean_Meta_Tactic_BVDecide_bvNormalizeExt,
-            l_Lean_Meta_Tactic_BVDecide_symIntToBitVecExt,
-            l_Lean_Meta_Tactic_BVDecide_metaIntToBitVecExt,
-        ];
-        steps [
-            init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_921759773____hygCtx___hyg_2_,
-            init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_3575118154____hygCtx___hyg_2_,
-            init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1024257597____hygCtx___hyg_2_,
-            init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1794396972____hygCtx___hyg_4_ -> l_Lean_Meta_Tactic_BVDecide_sat_solver,
-            exported l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprBVDecideConfig,
-            exported l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprSolverMode,
-            exported l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalTermSolverMode,
-            init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1523930783____hygCtx___hyg_2_ -> l_Lean_Meta_Tactic_BVDecide_bvNormalizeExt,
-            init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_980589113____hygCtx___hyg_2_ -> l_Lean_Meta_Tactic_BVDecide_symIntToBitVecExt,
-            init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_2280756816____hygCtx___hyg_2_ -> l_Lean_Meta_Tactic_BVDecide_metaIntToBitVecExt,
-            init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_846454893____hygCtx___hyg_2_,
+            "Lean.Meta.Tactic.BVDecide.EPR",
         ];
     }
     "Lean.Meta.Tactic.BVDecide.Counterexample" {
         imports [
             "Lean.Meta.Tactic.BVDecide.Reflect.SatAtBVLogical",
+            "Std.Tactic.BVDecide.EPR.BitVec",
             "Lean.Meta.Tactic.BVDecide.Normalize.Enums",
         ];
     }
@@ -8770,6 +8500,7 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.BVDecide.Normalize.ShortCircuit",
             "Lean.Meta.Tactic.BVDecide.Normalize.Reduction",
             "Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps",
+            "Lean.Meta.Tactic.BVDecide.EPR.Pass",
         ];
     }
     "Lean.Meta.Tactic.BVDecide.Normalize.AC" {
@@ -8782,8 +8513,8 @@ lean_obj::lean_module_init! {
             "Init.Data.List.BasicAux",
             "Init.Data.List.Control",
             "Init.Grind.Annotated",
-            "Init.Grind.Util",
             "Init.Data.List.Impl",
+            "Init.Grind.Util",
             "Init.Data.BitVec.Bootstrap",
             "Init.Grind.Norm",
             "Init.Data.Order.PackageFactories",
@@ -8804,10 +8535,8 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.Grind.Types",
             "Lean.Meta.Tactic.Grind.BVDecide.Types",
             "Lean.Meta.Tactic.BVDecide.TacticContext",
-        ];
-        steps [
-            exported l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHyp_default,
-            exported l_Lean_Meta_Tactic_BVDecide_Normalize_instInhabitedHyp,
+            "Lean.Meta.Tactic.BVDecide.Normalize.Hyp",
+            "Lean.Meta.Tactic.BVDecide.EPR.Basic",
         ];
     }
     "Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps" {
@@ -8824,8 +8553,8 @@ lean_obj::lean_module_init! {
             "Init.Data.List.BasicAux",
             "Init.Data.List.Control",
             "Init.Grind.Annotated",
-            "Init.Grind.Util",
             "Init.Data.List.Impl",
+            "Init.Grind.Util",
             "Init.Data.BitVec.Bootstrap",
             "Init.Grind.Norm",
             "Init.Data.Order.PackageFactories",
@@ -8839,7 +8568,7 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec",
         ];
         steps [
-            init l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Normalize_Enums_4181078009____hygCtx___hyg_2_,
+            init l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Normalize_Enums_3376340694____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Normalize_Enums_253798575____hygCtx___hyg_2_,
         ];
     }
@@ -8864,7 +8593,6 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Sym.Simp.Forall",
             "Lean.Meta.Sym.Simp.ControlFlow",
         ];
-        steps [exported l_Lean_Meta_Tactic_BVDecide_Normalize_rewriteRulesPass];
     }
     "Lean.Meta.Tactic.BVDecide.Normalize.ShortCircuit" {
         imports ["Lean.Meta.Tactic.BVDecide.Normalize.Basic", "Lean.Meta.Sym.Simp.Rewrite"];
@@ -8878,8 +8606,8 @@ lean_obj::lean_module_init! {
             "Init.Data.List.BasicAux",
             "Init.Data.List.Control",
             "Init.Grind.Annotated",
-            "Init.Grind.Util",
             "Init.Data.List.Impl",
+            "Init.Grind.Util",
             "Init.Data.BitVec.Bootstrap",
             "Init.Grind.Norm",
             "Init.Data.Order.PackageFactories",
@@ -8907,8 +8635,8 @@ lean_obj::lean_module_init! {
             "Init.Data.List.BasicAux",
             "Init.Data.List.Control",
             "Init.Grind.Annotated",
-            "Init.Grind.Util",
             "Init.Data.List.Impl",
+            "Init.Grind.Util",
             "Init.Data.BitVec.Bootstrap",
             "Init.Grind.Norm",
             "Init.Data.Order.PackageFactories",
@@ -8941,32 +8669,12 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic",
             "Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec",
             "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function",
+            "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Epr",
             "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Lemmas",
-        ];
-    }
-    "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic" {
-        imports ["Lean.Meta.Tactic.BVDecide.Prover.Basic"];
-        steps [
-            exported l_Std_Sat_AIG_empty___at___00__private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Basic_0__Lean_Meta_Tactic_BVDecide_CegarM_TheoryState_new_spec__0,
-        ];
-    }
-    "Lean.Meta.Tactic.BVDecide.Prover.Cegar.BitVec" {
-        imports [
-            "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic",
-            "Lean.Meta.Tactic.BVDecide.Prover.Bitblast",
-        ];
-        steps [
-            exported l_Std_Sat_AIG_empty___at___00Lean_Meta_Tactic_BVDecide_Cegar_checkBitVec_spec__0,
         ];
     }
     "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function" {
         imports ["Lean.Meta.Tactic.BVDecide.Prover.Cegar.Basic"];
-        steps [
-            exported l_Lean_Meta_Tactic_BVDecide_Cegar_FunModel_instInhabitedEntry_default,
-            exported l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_FunModel_instInhabitedEntry,
-            exported l_Lean_Meta_Tactic_BVDecide_Cegar_instInhabitedFunModel_default,
-            exported l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_instInhabitedFunModel,
-        ];
     }
     "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Lemmas" {
         imports [
@@ -8976,34 +8684,6 @@ lean_obj::lean_module_init! {
     }
     "Lean.Meta.Tactic.BVDecide.Reflect" {
         imports ["Lean.Meta.Tactic.BVDecide.Reflect.SatAtBVLogical"];
-    }
-    "Lean.Meta.Tactic.BVDecide.Reflect.Basic" {
-        imports [
-            "Std.Data.HashMap.Basic",
-            "Init.Data.Ord.Basic",
-            "Init.Data.Ord.Array",
-            "Init.WFExtrinsicFix",
-            "Init.Data.Range.Basic",
-            "Init.Data.Array.Subarray",
-            "Std.Data.DHashMap.Internal.RawLemmas",
-            "Init.Data.Vector.Basic",
-            "Init.Internal.Order.Basic",
-            "Std.Data.Iterators.Consumers.Monadic.Set",
-            "Std.Data.Iterators.Consumers.Set",
-            "Std.Data.TreeMap.Raw.Basic",
-            "Std.Data.TreeSet.Raw.Basic",
-            "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic",
-            "Lean.Data.RArray",
-            "Lean.Meta.Sym.SymM",
-            "Lean.Meta.Tactic.BVDecide.Normalize.Basic",
-        ];
-        steps [
-            exported l_Lean_Meta_Tactic_BVDecide_instToExprBVBinOp,
-            exported l_Lean_Meta_Tactic_BVDecide_instToExprBVUnOp,
-            exported l_Lean_Meta_Tactic_BVDecide_instToExprBVBinPred,
-            exported l_Lean_Meta_Tactic_BVDecide_instToExprGate,
-            exported l_Lean_Meta_Tactic_BVDecide_instToExprBVPred,
-        ];
     }
     "Lean.Meta.Tactic.BVDecide.Reflect.ReifiedBVExpr" {
         imports ["Lean.Meta.Tactic.BVDecide.Reflect.Basic", "Std.Tactic.BVDecide.Reflect"];
@@ -9168,7 +8848,7 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Sym.Simp.Result",
             "Lean.Meta.Sym.Simp.Rewrite",
             "Lean.Meta.Sym.Simp.ControlFlow",
-            "Lean.Meta.Tactic.Cbv.TheoremsLookup",
+            "Lean.Meta.Sym.Simp.Forall",
             "Lean.Meta.Tactic.Cbv.Opaque",
             "Lean.Meta.Tactic.Cbv.CbvEvalExt",
             "Init.CbvSimproc",
@@ -9210,17 +8890,6 @@ lean_obj::lean_module_init! {
         steps [
             init l___private_Lean_Meta_Tactic_Cbv_Opaque_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_Opaque_1973793274____hygCtx___hyg_2_ -> l_Lean_Meta_Tactic_Cbv_cbvOpaqueExt,
             init l___private_Lean_Meta_Tactic_Cbv_Opaque_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_Opaque_2610012288____hygCtx___hyg_2_,
-        ];
-    }
-    "Lean.Meta.Tactic.Cbv.TheoremsLookup" {
-        imports ["Lean.Meta.Sym.Simp.Theorems", "Lean.Meta.Match.MatchEqsExt"];
-        globals [
-            l___private_Lean_Meta_Tactic_Cbv_TheoremsLookup_0__Lean_Meta_Tactic_Cbv_cbvTheoremsLookup,
-        ];
-        steps [
-            exported l_Lean_Meta_Tactic_Cbv_instInhabitedCbvTheoremsLookupState_default,
-            exported l_Lean_Meta_Tactic_Cbv_instInhabitedCbvTheoremsLookupState,
-            init l___private_Lean_Meta_Tactic_Cbv_TheoremsLookup_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_TheoremsLookup_3695032707____hygCtx___hyg_2_ -> l___private_Lean_Meta_Tactic_Cbv_TheoremsLookup_0__Lean_Meta_Tactic_Cbv_cbvTheoremsLookup,
         ];
     }
     "Lean.Meta.Tactic.Cbv.Util" {
@@ -9304,7 +8973,7 @@ lean_obj::lean_module_init! {
             "Lean.Data.Array",
         ];
         steps [
-            init l___private_Lean_Meta_Tactic_FunInd_0__Lean_Tactic_FunInd_initFn_00___x40_Lean_Meta_Tactic_FunInd_4256658486____hygCtx___hyg_2_,
+            init l___private_Lean_Meta_Tactic_FunInd_0__Lean_Tactic_FunInd_initFn_00___x40_Lean_Meta_Tactic_FunInd_4281018856____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_FunInd_0__initFn_00___x40_Lean_Meta_Tactic_FunInd_922168289____hygCtx___hyg_2_,
         ];
     }
@@ -9429,7 +9098,7 @@ lean_obj::lean_module_init! {
             init l___private_Lean_Meta_Tactic_Grind_AC_0__Lean_Meta_Grind_AC_initFn_00___x40_Lean_Meta_Tactic_Grind_AC_1839863265____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_Grind_AC_0__Lean_Meta_Grind_AC_initFn_00___x40_Lean_Meta_Tactic_Grind_AC_3823406372____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_Grind_AC_0__Lean_Meta_Grind_AC_initFn_00___x40_Lean_Meta_Tactic_Grind_AC_1601100932____hygCtx___hyg_2_,
-            init l___private_Lean_Meta_Tactic_Grind_AC_0__Lean_Meta_Grind_AC_initFn_00___x40_Lean_Meta_Tactic_Grind_AC_3475356978____hygCtx___hyg_2_,
+            init l___private_Lean_Meta_Tactic_Grind_AC_0__Lean_Meta_Grind_AC_initFn_00___x40_Lean_Meta_Tactic_Grind_AC_4061686736____hygCtx___hyg_2_,
         ];
     }
     "Lean.Meta.Tactic.Grind.AC.Action" {
@@ -9592,7 +9261,7 @@ lean_obj::lean_module_init! {
             init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3800764929____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3383779916____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3006444232____hygCtx___hyg_2_,
-            init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_2586229517____hygCtx___hyg_2_,
+            init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_1606729490____hygCtx___hyg_2_,
         ];
     }
     "Lean.Meta.Tactic.Grind.Arith.CommRing.Action" {
@@ -9660,17 +9329,6 @@ lean_obj::lean_module_init! {
         ];
         steps [
             builtin l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Power_0__Lean_Meta_Grind_Arith_CommRing_propagatePower___regBuiltin_Lean_Meta_Grind_Arith_CommRing_propagatePower_declare__1_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_Power_905482453____hygCtx___hyg_15_ "Lean.Meta.Grind.Arith.CommRing.propagatePower" GrindUpPropagator,
-        ];
-    }
-    "Lean.Meta.Tactic.Grind.Arith.CommRing.Proof" {
-        imports [
-            "Lean.Meta.Tactic.Grind.Arith.CommRing.RingId",
-            "Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommRingM",
-            "Lean.Meta.Tactic.Grind.Arith.CommRing.NonCommSemiringM",
-            "Lean.Meta.Tactic.Grind.Diseq",
-            "Lean.Meta.Tactic.Grind.ProofUtil",
-            "Lean.Meta.Sym.Arith.ToExpr",
-            "Lean.Meta.Sym.Arith.VarRename",
         ];
     }
     "Lean.Meta.Tactic.Grind.Arith.CommRing.Reify" {
@@ -9759,11 +9417,13 @@ lean_obj::lean_module_init! {
             init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_655095259____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2719854357____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2389350560____hygCtx___hyg_2_,
+            init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_1337303273____hygCtx___hyg_2_,
+            init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2403492330____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2594082301____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_3902918421____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_372033____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_69582620____hygCtx___hyg_2_,
-            init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_340198817____hygCtx___hyg_2_,
+            init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2146512586____hygCtx___hyg_2_,
         ];
     }
     "Lean.Meta.Tactic.Grind.Arith.Cutsat.Action" {
@@ -9839,24 +9499,6 @@ lean_obj::lean_module_init! {
     "Lean.Meta.Tactic.Grind.Arith.Cutsat.Norm" {
         imports ["Lean.Meta.Tactic.Grind.Arith.Cutsat.Util"];
     }
-    "Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof" {
-        imports [
-            "Lean.Meta.Tactic.Grind.Arith.Cutsat.Types",
-            "Lean.Meta.Tactic.Grind.Diseq",
-            "Lean.Meta.Tactic.Grind.ProofUtil",
-            "Lean.Meta.Tactic.Grind.Arith.Cutsat.CommRing",
-            "Lean.Meta.Tactic.Grind.Arith.Cutsat.VarRename",
-            "Lean.Meta.Sym.Arith.VarRename",
-            "Lean.Meta.Sym.Arith.ToExpr",
-        ];
-        steps [
-            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedEpochDecls_default,
-            exported l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_instInhabitedEpochDecls,
-        ];
-        extern_boxed [
-            l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_EqCnstr_toExprProof___boxed = lean_cutsat_eq_cnstr_to_proof(O, O, O, O, O, O, O, O, O, O, O, O, O, void) -> O;
-        ];
-    }
     "Lean.Meta.Tactic.Grind.Arith.Cutsat.ReorderVars" {
         imports [
             "Lean.Meta.Tactic.Grind.Arith.Cutsat.Types",
@@ -9889,23 +9531,6 @@ lean_obj::lean_module_init! {
             exported l_Lean_Meta_Grind_Arith_Cutsat_Search_instInhabitedKind,
         ];
     }
-    "Lean.Meta.Tactic.Grind.Arith.Cutsat.Types" {
-        imports [
-            "Init.Data.Int.Linear",
-            "Lean.Meta.Tactic.Grind.Arith.Util",
-            "Lean.Meta.Tactic.Grind.Arith.CommRing.Types",
-        ];
-        globals [l_Lean_Meta_Grind_Arith_Cutsat_cutsatExt];
-        steps [
-            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedLeCnstr,
-            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedDvdCnstr,
-            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCooperSplitPred,
-            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCooperSplit,
-            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedState_default,
-            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedState,
-            init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types_1820690160____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_Arith_Cutsat_cutsatExt,
-        ];
-    }
     "Lean.Meta.Tactic.Grind.Arith.Cutsat.Util" {
         imports ["Lean.Meta.Tactic.Grind.Arith.Cutsat.Types"];
         extern_boxed [
@@ -9920,6 +9545,7 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.Grind.Arith.Cutsat.Nat",
         ];
         extern_boxed [
+            l_Lean_Meta_Grind_Arith_Cutsat_reactivateVar___boxed = lean_grind_cutsat_reactivate_var(O, O, O, O, O, O, O, O, O, O, O, void) -> O;
             l_Lean_Meta_Grind_Arith_Cutsat_propagateNonlinearTerm___boxed = lean_cutsat_propagate_nonlinear(O, O, O, O, O, O, O, O, O, O, O, O, void) -> O;
         ];
     }
@@ -9973,7 +9599,7 @@ lean_obj::lean_module_init! {
             init l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_1427258088____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_3602332852____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_2917960733____hygCtx___hyg_2_,
-            init l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_1206742861____hygCtx___hyg_2_,
+            init l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_3233994370____hygCtx___hyg_2_,
         ];
     }
     "Lean.Meta.Tactic.Grind.Arith.Linear.Action" {
@@ -10150,11 +9776,13 @@ lean_obj::lean_module_init! {
         imports [
             "Init.Grind.Propagator",
             "Lean.Meta.Tactic.Grind.Arith.Cutsat.LeCnstr",
+            "Lean.Meta.Tactic.Grind.Arith.Cutsat.OrHull",
             "Lean.Meta.Tactic.Grind.Arith.Linear.IneqCnstr",
             "Lean.Meta.Tactic.Grind.PropagatorAttr",
         ];
         steps [
             builtin l___private_Lean_Meta_Tactic_Grind_Arith_Main_0__Lean_Meta_Grind_Arith_propagateLE___regBuiltin_Lean_Meta_Grind_Arith_propagateLE_declare__1_00___x40_Lean_Meta_Tactic_Grind_Arith_Main_2242026828____hygCtx___hyg_9_ "Lean.Meta.Grind.Arith.propagateLE" GrindDownPropagator,
+            builtin l___private_Lean_Meta_Tactic_Grind_Arith_Main_0__Lean_Meta_Grind_Arith_propagateOrHull___regBuiltin_Lean_Meta_Grind_Arith_propagateOrHull_declare__1_00___x40_Lean_Meta_Tactic_Grind_Arith_Main_2662483503____hygCtx___hyg_9_ "Lean.Meta.Grind.Arith.propagateOrHull" GrindDownPropagator,
             builtin l___private_Lean_Meta_Tactic_Grind_Arith_Main_0__Lean_Meta_Grind_Arith_propagateLT___regBuiltin_Lean_Meta_Grind_Arith_propagateLT_declare__1_00___x40_Lean_Meta_Tactic_Grind_Arith_Main_3292437713____hygCtx___hyg_9_ "Lean.Meta.Grind.Arith.propagateLT" GrindDownPropagator,
         ];
     }
@@ -10176,7 +9804,7 @@ lean_obj::lean_module_init! {
             builtin l___private_Lean_Meta_Tactic_Grind_Arith_Propagate_0__Lean_Meta_Grind_Arith_propagateNatAnd___regBuiltin_Lean_Meta_Grind_Arith_propagateNatAnd_declare__1_00___x40_Lean_Meta_Tactic_Grind_Arith_Propagate_1291761156____hygCtx___hyg_9_ "Lean.Meta.Grind.Arith.propagateNatAnd" GrindUpPropagator,
             builtin l___private_Lean_Meta_Tactic_Grind_Arith_Propagate_0__Lean_Meta_Grind_Arith_propagateNatOr___regBuiltin_Lean_Meta_Grind_Arith_propagateNatOr_declare__1_00___x40_Lean_Meta_Tactic_Grind_Arith_Propagate_2834229635____hygCtx___hyg_9_ "Lean.Meta.Grind.Arith.propagateNatOr" GrindUpPropagator,
             builtin l___private_Lean_Meta_Tactic_Grind_Arith_Propagate_0__Lean_Meta_Grind_Arith_propagateNatXOr___regBuiltin_Lean_Meta_Grind_Arith_propagateNatXOr_declare__1_00___x40_Lean_Meta_Tactic_Grind_Arith_Propagate_3633575148____hygCtx___hyg_9_ "Lean.Meta.Grind.Arith.propagateNatXOr" GrindUpPropagator,
-            builtin l___private_Lean_Meta_Tactic_Grind_Arith_Propagate_0__Lean_Meta_Grind_Arith_propagateNatShiftLeft___regBuiltin_Lean_Meta_Grind_Arith_propagateNatShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Grind_Arith_Propagate_3253038636____hygCtx___hyg_9_ "Lean.Meta.Grind.Arith.propagateNatShiftLeft" GrindUpPropagator,
+            builtin l___private_Lean_Meta_Tactic_Grind_Arith_Propagate_0__Lean_Meta_Grind_Arith_propagateNatShiftLeft___regBuiltin_Lean_Meta_Grind_Arith_propagateNatShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Grind_Arith_Propagate_924524988____hygCtx___hyg_9_ "Lean.Meta.Grind.Arith.propagateNatShiftLeft" GrindUpPropagator,
             builtin l___private_Lean_Meta_Tactic_Grind_Arith_Propagate_0__Lean_Meta_Grind_Arith_propagateNatShiftRight___regBuiltin_Lean_Meta_Grind_Arith_propagateNatShiftRight_declare__1_00___x40_Lean_Meta_Tactic_Grind_Arith_Propagate_1805815810____hygCtx___hyg_9_ "Lean.Meta.Grind.Arith.propagateNatShiftRight" GrindUpPropagator,
             exported l___private_Lean_Meta_Tactic_Grind_Arith_Propagate_0__Lean_Meta_Grind_Arith_supportedSemiring,
             builtin l___private_Lean_Meta_Tactic_Grind_Arith_Propagate_0__Lean_Meta_Grind_Arith_propagateMul___regBuiltin_Lean_Meta_Grind_Arith_propagateMul_declare__1_00___x40_Lean_Meta_Tactic_Grind_Arith_Propagate_3131998065____hygCtx___hyg_9_ "Lean.Meta.Grind.Arith.propagateMul" GrindUpPropagator,
@@ -10232,30 +9860,6 @@ lean_obj::lean_module_init! {
             exported l_Lean_Meta_Grind_Arith_getIntModuleVirtualParent,
         ];
     }
-    "Lean.Meta.Tactic.Grind.Attr" {
-        imports [
-            "Lean.Meta.Tactic.Grind.Injective",
-            "Lean.Meta.Tactic.Grind.Cases",
-            "Lean.Meta.Tactic.Grind.ExtAttr",
-            "Lean.Meta.Tactic.Grind.Homo",
-        ];
-        globals [
-            l_Lean_Meta_Grind_normExt,
-            l_Lean_Meta_Grind_extensionMapRef,
-            l_Lean_Meta_Grind_grindExt,
-            l_Lean_Meta_Grind_liaExt,
-        ];
-        steps [
-            init l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_2724751884____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_normExt,
-            init l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_420965636____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_extensionMapRef,
-            init l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_793357512____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_grindExt,
-            init l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_4077740362____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_liaExt,
-        ];
-        meta_steps [
-            exported l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr___auto__1,
-            exported l_Lean_Meta_Grind_registerAttr___auto__1,
-        ];
-    }
     "Lean.Meta.Tactic.Grind.BVDecide" {
         imports ["Lean.Meta.Tactic.Grind.BVDecide.Types"];
     }
@@ -10283,23 +9887,23 @@ lean_obj::lean_module_init! {
             builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVMsb___regBuiltin_Lean_Meta_Grind_propagateBVMsb_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_1379739246____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVMsb" GrindUpPropagator,
             builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVToNat___regBuiltin_Lean_Meta_Grind_propagateBVToNat_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_1265925494____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVToNat" GrindUpPropagator,
             builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVToInt___regBuiltin_Lean_Meta_Grind_propagateBVToInt_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_2998338308____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVToInt" GrindUpPropagator,
-            builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVOfNat___regBuiltin_Lean_Meta_Grind_propagateBVOfNat_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_1693823724____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVOfNat" GrindUpPropagator,
-            builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVOfInt___regBuiltin_Lean_Meta_Grind_propagateBVOfInt_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_16048587____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVOfInt" GrindUpPropagator,
+            builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVOfNat___regBuiltin_Lean_Meta_Grind_propagateBVOfNat_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_1883179728____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVOfNat" GrindUpPropagator,
+            builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVOfInt___regBuiltin_Lean_Meta_Grind_propagateBVOfInt_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_4268766526____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVOfInt" GrindUpPropagator,
             builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVSetWidth___regBuiltin_Lean_Meta_Grind_propagateBVSetWidth_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_860079827____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVSetWidth" GrindUpPropagator,
             builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVSignExtend___regBuiltin_Lean_Meta_Grind_propagateBVSignExtend_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_3709470554____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVSignExtend" GrindUpPropagator,
-            builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVExtractLsb_x27___regBuiltin_Lean_Meta_Grind_propagateBVExtractLsb_x27_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_4241407876____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVExtractLsb'" GrindUpPropagator,
-            builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVExtractLsb___regBuiltin_Lean_Meta_Grind_propagateBVExtractLsb_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_3429100332____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVExtractLsb" GrindUpPropagator,
-            builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVReplicate___regBuiltin_Lean_Meta_Grind_propagateBVReplicate_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_3327375609____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVReplicate" GrindUpPropagator,
+            builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVExtractLsb_x27___regBuiltin_Lean_Meta_Grind_propagateBVExtractLsb_x27_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_2693654335____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVExtractLsb'" GrindUpPropagator,
+            builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVExtractLsb___regBuiltin_Lean_Meta_Grind_propagateBVExtractLsb_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_2382349498____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVExtractLsb" GrindUpPropagator,
+            builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVReplicate___regBuiltin_Lean_Meta_Grind_propagateBVReplicate_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_281236239____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVReplicate" GrindUpPropagator,
             builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVAnd___regBuiltin_Lean_Meta_Grind_propagateBVAnd_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_317501673____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVAnd" GrindUpPropagator,
             builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVOr___regBuiltin_Lean_Meta_Grind_propagateBVOr_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_4272827602____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVOr" GrindUpPropagator,
             builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVXor___regBuiltin_Lean_Meta_Grind_propagateBVXor_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_1120302969____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVXor" GrindUpPropagator,
-            builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVAppend___regBuiltin_Lean_Meta_Grind_propagateBVAppend_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_4057925374____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVAppend" GrindUpPropagator,
-            builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVShiftLeft___regBuiltin_Lean_Meta_Grind_propagateBVShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_3262547096____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVShiftLeft" GrindUpPropagator,
+            builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVAppend___regBuiltin_Lean_Meta_Grind_propagateBVAppend_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_1194477106____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVAppend" GrindUpPropagator,
+            builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVShiftLeft___regBuiltin_Lean_Meta_Grind_propagateBVShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_3514232501____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVShiftLeft" GrindUpPropagator,
             builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVUShiftRight___regBuiltin_Lean_Meta_Grind_propagateBVUShiftRight_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_1878785357____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVUShiftRight" GrindUpPropagator,
             builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVSShiftRight___regBuiltin_Lean_Meta_Grind_propagateBVSShiftRight_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_3342532823____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVSShiftRight" GrindUpPropagator,
             builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVRotateLeft___regBuiltin_Lean_Meta_Grind_propagateBVRotateLeft_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_1541346404____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVRotateLeft" GrindUpPropagator,
             builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVRotateRight___regBuiltin_Lean_Meta_Grind_propagateBVRotateRight_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_2456321972____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVRotateRight" GrindUpPropagator,
-            builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVHShiftLeft___regBuiltin_Lean_Meta_Grind_propagateBVHShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_2458924947____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVHShiftLeft" GrindUpPropagator,
+            builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVHShiftLeft___regBuiltin_Lean_Meta_Grind_propagateBVHShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_3470952822____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVHShiftLeft" GrindUpPropagator,
             builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVHShiftRight___regBuiltin_Lean_Meta_Grind_propagateBVHShiftRight_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_1131064821____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVHShiftRight" GrindUpPropagator,
             builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVGetLsbD___regBuiltin_Lean_Meta_Grind_propagateBVGetLsbD_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_1075602488____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVGetLsbD" GrindUpPropagator,
             builtin l___private_Lean_Meta_Tactic_Grind_BitVec_0__Lean_Meta_Grind_propagateBVGetMsbD___regBuiltin_Lean_Meta_Grind_propagateBVGetMsbD_declare__1_00___x40_Lean_Meta_Tactic_Grind_BitVec_1507361668____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateBVGetMsbD" GrindUpPropagator,
@@ -10388,7 +9992,7 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lean.Meta.Tactic.Grind.EMatchDiagnostics" {
-        imports ["Lean.Meta.Tactic.Grind.Types", "Init.Data.List.Sort.Impl"];
+        imports ["Lean.Meta.Tactic.Grind.Types"];
         steps [
             exported l_Lean_Meta_Grind_instInhabitedNodeInfo_default,
             exported l___private_Lean_Meta_Tactic_Grind_EMatchDiagnostics_0__Lean_Meta_Grind_instInhabitedNodeInfo,
@@ -10492,7 +10096,7 @@ lean_obj::lean_module_init! {
         ];
         steps [
             builtin l___private_Lean_Meta_Tactic_Grind_ForallProp_0__Lean_Meta_Grind_propagateExistsDown___regBuiltin_Lean_Meta_Grind_propagateExistsDown_declare__1_00___x40_Lean_Meta_Tactic_Grind_ForallProp_1871237267____hygCtx___hyg_9_ "Lean.Meta.Grind.propagateExistsDown" GrindDownPropagator,
-            builtin l___private_Lean_Meta_Tactic_Grind_ForallProp_0____regBuiltin_Lean_Meta_Grind_simpForall_declare__35_00___x40_Lean_Meta_Tactic_Grind_ForallProp_1284325388____hygCtx___hyg_12_ "Lean.Meta.Grind.simpForall" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Grind_ForallProp_0____regBuiltin_Lean_Meta_Grind_simpForall_declare__35_00___x40_Lean_Meta_Tactic_Grind_ForallProp_200448206____hygCtx___hyg_12_ "Lean.Meta.Grind.simpForall" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Grind_ForallProp_0____regBuiltin_Lean_Meta_Grind_simpExists_declare__40_00___x40_Lean_Meta_Tactic_Grind_ForallProp_173604616____hygCtx___hyg_11_ "Lean.Meta.Grind.simpExists" SimprocDecl,
         ];
     }
@@ -10521,7 +10125,7 @@ lean_obj::lean_module_init! {
             init l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_initFn_00___x40_Lean_Meta_Tactic_Grind_Homomorphism_3754153130____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_initFn_00___x40_Lean_Meta_Tactic_Grind_Homomorphism_2531264644____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_initFn_00___x40_Lean_Meta_Tactic_Grind_Homomorphism_4000635665____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_Homo_homExt,
-            init l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_initFn_00___x40_Lean_Meta_Tactic_Grind_Homomorphism_3099954765____hygCtx___hyg_2_,
+            init l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_initFn_00___x40_Lean_Meta_Tactic_Grind_Homomorphism_862334528____hygCtx___hyg_2_,
         ];
     }
     "Lean.Meta.Tactic.Grind.Injection" {
@@ -10552,6 +10156,7 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.Grind.Injection",
             "Lean.Meta.Tactic.Grind.Core",
             "Lean.Meta.Tactic.Grind.MarkAccessible",
+            "Lean.Meta.Tactic.Grind.Anchor",
         ];
         steps [
             exported l_Lean_Meta_Grind_instInhabitedIntroResult_default,
@@ -10635,15 +10240,13 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Sym.DSimp",
             "Lean.Meta.Sym.Simp.ControlFlow",
         ];
-        steps [
-            init l___private_Lean_Meta_Tactic_Grind_NormSym_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_NormSym_448808965____hygCtx___hyg_2_,
-        ];
     }
     "Lean.Meta.Tactic.Grind.NormSymProcs" {
         imports [
             "Lean.Meta.Sym.Simp.SimpM",
             "Lean.Meta.Sym.Simp.Result",
             "Lean.Meta.Sym.Simp.App",
+            "Lean.Meta.Sym.Simp.Forall",
             "Lean.Meta.Sym.SynthInstance",
             "Lean.Meta.Tactic.Grind.ForallAnd",
         ];
@@ -10663,7 +10266,7 @@ lean_obj::lean_module_init! {
             init l___private_Lean_Meta_Tactic_Grind_Order_0__Lean_Meta_Grind_Order_initFn_00___x40_Lean_Meta_Tactic_Grind_Order_3855794043____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_Grind_Order_0__Lean_Meta_Grind_Order_initFn_00___x40_Lean_Meta_Tactic_Grind_Order_185970682____hygCtx___hyg_2_,
             init l___private_Lean_Meta_Tactic_Grind_Order_0__Lean_Meta_Grind_Order_initFn_00___x40_Lean_Meta_Tactic_Grind_Order_673264261____hygCtx___hyg_2_,
-            init l___private_Lean_Meta_Tactic_Grind_Order_0__Lean_Meta_Grind_Order_initFn_00___x40_Lean_Meta_Tactic_Grind_Order_2371102220____hygCtx___hyg_2_,
+            init l___private_Lean_Meta_Tactic_Grind_Order_0__Lean_Meta_Grind_Order_initFn_00___x40_Lean_Meta_Tactic_Grind_Order_3668748583____hygCtx___hyg_2_,
         ];
     }
     "Lean.Meta.Tactic.Grind.Order.Assert" {
@@ -10941,17 +10544,20 @@ lean_obj::lean_module_init! {
             "Init.Data.List.Control",
             "Init.Grind.Config",
             "Lean.Meta.Sym.SymM",
+            "Lean.Meta.Sym.ObjectPtr",
             "Lean.Meta.Tactic.Grind.Attr",
             "Lean.Meta.Tactic.Grind.CheckResult",
             "Lean.Meta.Sym.Canon",
             "Lean.Meta.Sym.Simp.SimpM",
-            "Lean.Meta.Sym.DSimp.DSimpM",
         ];
         meta ["Init.Data.String.Basic"];
         globals [
             l_Lean_Meta_Grind_grind_debug,
             l_Lean_Meta_Grind_backward_grind_normalizer,
             l_Lean_Meta_Grind_grind_debug_proofs,
+            l_Lean_Meta_Grind_grind_debug_badAnchors,
+            l_Lean_Meta_Grind_grind_debug_dropParams,
+            l_Lean_Meta_Grind_grind_debug_dropSteps,
             l_Lean_Meta_Grind_grind_warning,
             l_Lean_Meta_Grind_grind_unusedLemmaThreshold,
             l_Lean_Meta_Grind_grind_ematch_diagnostics,
@@ -10965,6 +10571,9 @@ lean_obj::lean_module_init! {
             init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_1294673021____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_grind_debug,
             init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_4279394152____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_backward_grind_normalizer,
             init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_669249035____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_grind_debug_proofs,
+            init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_1453503221____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_grind_debug_badAnchors,
+            init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_182870668____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_grind_debug_dropParams,
+            init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_4239806272____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_grind_debug_dropSteps,
             init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_4176544910____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_grind_warning,
             init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_4222408854____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_grind_unusedLemmaThreshold,
             init l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_1317293615____hygCtx___hyg_4_ -> l_Lean_Meta_Grind_grind_ematch_diagnostics,
@@ -11039,7 +10648,7 @@ lean_obj::lean_module_init! {
             "Init.Grind.Config",
         ];
         steps [
-            builtin l___private_Lean_Meta_Tactic_Grind_Util_0____regBuiltin_Lean_Meta_Grind_reducePreMatchCond_declare__50_00___x40_Lean_Meta_Tactic_Grind_Util_2249970803____hygCtx___hyg_11_ "Lean.Meta.Grind.reducePreMatchCond" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Grind_Util_0____regBuiltin_Lean_Meta_Grind_reducePreMatchCond_declare__53_00___x40_Lean_Meta_Tactic_Grind_Util_2249970803____hygCtx___hyg_11_ "Lean.Meta.Grind.reducePreMatchCond" SimprocDecl,
         ];
         extern_boxed [
             l_Lean_Meta_Grind_normalize___boxed = lean_grind_normalize(O, O, O, O, O, O, void) -> O;
@@ -11308,198 +10917,198 @@ lean_obj::lean_module_init! {
     "Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec" {
         imports ["Lean.Meta.Tactic.Simp.BuiltinSimprocs.Int"];
         steps [
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceNeg_declare__48_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_4161481366____hygCtx___hyg_26_ "BitVec.reduceNeg" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceNeg_declare__51_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_4161481366____hygCtx___hyg_26_ "BitVec.reduceNeg" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceNeg___regBuiltin_BitVec_reduceNeg_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_4161481366____hygCtx___hyg_28_ "BitVec.reduceNeg" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceNeg___regBuiltin_BitVec_reduceNeg_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_4161481366____hygCtx___hyg_30_ "BitVec.reduceNeg" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceNot_declare__53_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1481570812____hygCtx___hyg_26_ "BitVec.reduceNot" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceNot_declare__56_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1481570812____hygCtx___hyg_26_ "BitVec.reduceNot" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceNot___regBuiltin_BitVec_reduceNot_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1481570812____hygCtx___hyg_28_ "BitVec.reduceNot" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceNot___regBuiltin_BitVec_reduceNot_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1481570812____hygCtx___hyg_30_ "BitVec.reduceNot" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceAbs_declare__58_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2050410514____hygCtx___hyg_20_ "BitVec.reduceAbs" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceAbs_declare__61_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2050410514____hygCtx___hyg_20_ "BitVec.reduceAbs" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceAbs___regBuiltin_BitVec_reduceAbs_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2050410514____hygCtx___hyg_22_ "BitVec.reduceAbs" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceAbs___regBuiltin_BitVec_reduceAbs_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2050410514____hygCtx___hyg_24_ "BitVec.reduceAbs" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceAnd_declare__63_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3209643562____hygCtx___hyg_27_ "BitVec.reduceAnd" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceAnd_declare__66_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3209643562____hygCtx___hyg_27_ "BitVec.reduceAnd" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceAnd___regBuiltin_BitVec_reduceAnd_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3209643562____hygCtx___hyg_29_ "BitVec.reduceAnd" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceAnd___regBuiltin_BitVec_reduceAnd_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3209643562____hygCtx___hyg_31_ "BitVec.reduceAnd" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceOr_declare__68_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_4244039097____hygCtx___hyg_27_ "BitVec.reduceOr" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceOr_declare__71_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_4244039097____hygCtx___hyg_27_ "BitVec.reduceOr" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceOr___regBuiltin_BitVec_reduceOr_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_4244039097____hygCtx___hyg_29_ "BitVec.reduceOr" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceOr___regBuiltin_BitVec_reduceOr_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_4244039097____hygCtx___hyg_31_ "BitVec.reduceOr" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceXOr_declare__73_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_868347138____hygCtx___hyg_27_ "BitVec.reduceXOr" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceXOr_declare__76_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_868347138____hygCtx___hyg_27_ "BitVec.reduceXOr" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceXOr___regBuiltin_BitVec_reduceXOr_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_868347138____hygCtx___hyg_29_ "BitVec.reduceXOr" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceXOr___regBuiltin_BitVec_reduceXOr_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_868347138____hygCtx___hyg_31_ "BitVec.reduceXOr" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceAdd_declare__78_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2186041245____hygCtx___hyg_27_ "BitVec.reduceAdd" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceAdd_declare__81_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2186041245____hygCtx___hyg_27_ "BitVec.reduceAdd" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceAdd___regBuiltin_BitVec_reduceAdd_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2186041245____hygCtx___hyg_29_ "BitVec.reduceAdd" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceAdd___regBuiltin_BitVec_reduceAdd_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2186041245____hygCtx___hyg_31_ "BitVec.reduceAdd" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceMul_declare__83_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3037525043____hygCtx___hyg_27_ "BitVec.reduceMul" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceMul_declare__86_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3037525043____hygCtx___hyg_27_ "BitVec.reduceMul" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceMul___regBuiltin_BitVec_reduceMul_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3037525043____hygCtx___hyg_29_ "BitVec.reduceMul" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceMul___regBuiltin_BitVec_reduceMul_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3037525043____hygCtx___hyg_31_ "BitVec.reduceMul" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSub_declare__88_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3994586552____hygCtx___hyg_27_ "BitVec.reduceSub" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSub_declare__91_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3994586552____hygCtx___hyg_27_ "BitVec.reduceSub" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSub___regBuiltin_BitVec_reduceSub_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3994586552____hygCtx___hyg_29_ "BitVec.reduceSub" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSub___regBuiltin_BitVec_reduceSub_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3994586552____hygCtx___hyg_31_ "BitVec.reduceSub" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceDiv_declare__93_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_85545582____hygCtx___hyg_27_ "BitVec.reduceDiv" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceDiv_declare__96_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_85545582____hygCtx___hyg_27_ "BitVec.reduceDiv" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceDiv___regBuiltin_BitVec_reduceDiv_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_85545582____hygCtx___hyg_29_ "BitVec.reduceDiv" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceDiv___regBuiltin_BitVec_reduceDiv_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_85545582____hygCtx___hyg_31_ "BitVec.reduceDiv" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceMod_declare__98_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3044373263____hygCtx___hyg_27_ "BitVec.reduceMod" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceMod_declare__101_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3044373263____hygCtx___hyg_27_ "BitVec.reduceMod" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceMod___regBuiltin_BitVec_reduceMod_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3044373263____hygCtx___hyg_29_ "BitVec.reduceMod" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceMod___regBuiltin_BitVec_reduceMod_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3044373263____hygCtx___hyg_31_ "BitVec.reduceMod" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceUMod_declare__103_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2858813359____hygCtx___hyg_25_ "BitVec.reduceUMod" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceUMod_declare__106_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2858813359____hygCtx___hyg_25_ "BitVec.reduceUMod" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceUMod___regBuiltin_BitVec_reduceUMod_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2858813359____hygCtx___hyg_27_ "BitVec.reduceUMod" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceUMod___regBuiltin_BitVec_reduceUMod_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2858813359____hygCtx___hyg_29_ "BitVec.reduceUMod" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceUDiv_declare__108_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2387105357____hygCtx___hyg_25_ "BitVec.reduceUDiv" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceUDiv_declare__111_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2387105357____hygCtx___hyg_25_ "BitVec.reduceUDiv" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceUDiv___regBuiltin_BitVec_reduceUDiv_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2387105357____hygCtx___hyg_27_ "BitVec.reduceUDiv" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceUDiv___regBuiltin_BitVec_reduceUDiv_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2387105357____hygCtx___hyg_29_ "BitVec.reduceUDiv" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSMTUDiv_declare__113_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_310104482____hygCtx___hyg_25_ "BitVec.reduceSMTUDiv" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSMTUDiv_declare__116_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_310104482____hygCtx___hyg_25_ "BitVec.reduceSMTUDiv" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSMTUDiv___regBuiltin_BitVec_reduceSMTUDiv_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_310104482____hygCtx___hyg_27_ "BitVec.reduceSMTUDiv" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSMTUDiv___regBuiltin_BitVec_reduceSMTUDiv_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_310104482____hygCtx___hyg_29_ "BitVec.reduceSMTUDiv" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSMod_declare__118_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_226443166____hygCtx___hyg_25_ "BitVec.reduceSMod" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSMod_declare__121_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_226443166____hygCtx___hyg_25_ "BitVec.reduceSMod" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSMod___regBuiltin_BitVec_reduceSMod_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_226443166____hygCtx___hyg_27_ "BitVec.reduceSMod" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSMod___regBuiltin_BitVec_reduceSMod_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_226443166____hygCtx___hyg_29_ "BitVec.reduceSMod" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSRem_declare__123_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_4162675842____hygCtx___hyg_25_ "BitVec.reduceSRem" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSRem_declare__126_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_4162675842____hygCtx___hyg_25_ "BitVec.reduceSRem" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSRem___regBuiltin_BitVec_reduceSRem_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_4162675842____hygCtx___hyg_27_ "BitVec.reduceSRem" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSRem___regBuiltin_BitVec_reduceSRem_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_4162675842____hygCtx___hyg_29_ "BitVec.reduceSRem" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSDiv_declare__128_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1377596268____hygCtx___hyg_25_ "BitVec.reduceSDiv" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSDiv_declare__131_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1377596268____hygCtx___hyg_25_ "BitVec.reduceSDiv" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSDiv___regBuiltin_BitVec_reduceSDiv_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1377596268____hygCtx___hyg_27_ "BitVec.reduceSDiv" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSDiv___regBuiltin_BitVec_reduceSDiv_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1377596268____hygCtx___hyg_29_ "BitVec.reduceSDiv" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSMTSDiv_declare__133_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3312069005____hygCtx___hyg_25_ "BitVec.reduceSMTSDiv" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSMTSDiv_declare__136_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3312069005____hygCtx___hyg_25_ "BitVec.reduceSMTSDiv" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSMTSDiv___regBuiltin_BitVec_reduceSMTSDiv_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3312069005____hygCtx___hyg_27_ "BitVec.reduceSMTSDiv" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSMTSDiv___regBuiltin_BitVec_reduceSMTSDiv_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3312069005____hygCtx___hyg_29_ "BitVec.reduceSMTSDiv" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceGetLsb_declare__138_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_921426076____hygCtx___hyg_21_ "BitVec.reduceGetLsb" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceGetLsb_declare__141_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_921426076____hygCtx___hyg_21_ "BitVec.reduceGetLsb" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceGetLsb___regBuiltin_BitVec_reduceGetLsb_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_921426076____hygCtx___hyg_23_ "BitVec.reduceGetLsb" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceGetLsb___regBuiltin_BitVec_reduceGetLsb_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_921426076____hygCtx___hyg_25_ "BitVec.reduceGetLsb" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceGetMsb_declare__143_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1705592499____hygCtx___hyg_21_ "BitVec.reduceGetMsb" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceGetMsb_declare__146_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1705592499____hygCtx___hyg_21_ "BitVec.reduceGetMsb" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceGetMsb___regBuiltin_BitVec_reduceGetMsb_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1705592499____hygCtx___hyg_23_ "BitVec.reduceGetMsb" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceGetMsb___regBuiltin_BitVec_reduceGetMsb_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1705592499____hygCtx___hyg_25_ "BitVec.reduceGetMsb" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceClz_declare__148_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1884749824____hygCtx___hyg_20_ "BitVec.reduceClz" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceClz_declare__151_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1884749824____hygCtx___hyg_20_ "BitVec.reduceClz" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceClz___regBuiltin_BitVec_reduceClz_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1884749824____hygCtx___hyg_22_ "BitVec.reduceClz" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceClz___regBuiltin_BitVec_reduceClz_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1884749824____hygCtx___hyg_24_ "BitVec.reduceClz" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceCpop_declare__153_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1969248094____hygCtx___hyg_20_ "BitVec.reduceCpop" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceCpop_declare__156_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1969248094____hygCtx___hyg_20_ "BitVec.reduceCpop" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceCpop___regBuiltin_BitVec_reduceCpop_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1969248094____hygCtx___hyg_22_ "BitVec.reduceCpop" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceCpop___regBuiltin_BitVec_reduceCpop_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1969248094____hygCtx___hyg_24_ "BitVec.reduceCpop" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceGetElem_declare__158_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_193978009____hygCtx___hyg_31_ "BitVec.reduceGetElem" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceGetElem_declare__161_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_193978009____hygCtx___hyg_31_ "BitVec.reduceGetElem" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceGetElem___regBuiltin_BitVec_reduceGetElem_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_193978009____hygCtx___hyg_33_ "BitVec.reduceGetElem" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceGetElem___regBuiltin_BitVec_reduceGetElem_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_193978009____hygCtx___hyg_35_ "BitVec.reduceGetElem" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceShiftLeft_declare__163_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2844226357____hygCtx___hyg_21_ "BitVec.reduceShiftLeft" SimprocDecl,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceShiftLeft___regBuiltin_BitVec_reduceShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2844226357____hygCtx___hyg_23_ "BitVec.reduceShiftLeft" SimprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceShiftLeft___regBuiltin_BitVec_reduceShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2844226357____hygCtx___hyg_25_ "BitVec.reduceShiftLeft" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceUShiftRight_declare__168_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2654231686____hygCtx___hyg_21_ "BitVec.reduceUShiftRight" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceShiftLeft_declare__166_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_4287117988____hygCtx___hyg_21_ "BitVec.reduceShiftLeft" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceShiftLeft___regBuiltin_BitVec_reduceShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_4287117988____hygCtx___hyg_23_ "BitVec.reduceShiftLeft" SimprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceShiftLeft___regBuiltin_BitVec_reduceShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_4287117988____hygCtx___hyg_25_ "BitVec.reduceShiftLeft" SEvalprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceUShiftRight_declare__171_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2654231686____hygCtx___hyg_21_ "BitVec.reduceUShiftRight" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceUShiftRight___regBuiltin_BitVec_reduceUShiftRight_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2654231686____hygCtx___hyg_23_ "BitVec.reduceUShiftRight" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceUShiftRight___regBuiltin_BitVec_reduceUShiftRight_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2654231686____hygCtx___hyg_25_ "BitVec.reduceUShiftRight" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSShiftRight_declare__173_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1393998164____hygCtx___hyg_21_ "BitVec.reduceSShiftRight" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSShiftRight_declare__176_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1393998164____hygCtx___hyg_21_ "BitVec.reduceSShiftRight" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSShiftRight___regBuiltin_BitVec_reduceSShiftRight_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1393998164____hygCtx___hyg_23_ "BitVec.reduceSShiftRight" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSShiftRight___regBuiltin_BitVec_reduceSShiftRight_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1393998164____hygCtx___hyg_25_ "BitVec.reduceSShiftRight" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceHShiftLeft_declare__178_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2160567090____hygCtx___hyg_27_ "BitVec.reduceHShiftLeft" SimprocDecl,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceHShiftLeft___regBuiltin_BitVec_reduceHShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2160567090____hygCtx___hyg_29_ "BitVec.reduceHShiftLeft" SimprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceHShiftLeft___regBuiltin_BitVec_reduceHShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2160567090____hygCtx___hyg_31_ "BitVec.reduceHShiftLeft" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceHShiftLeft_x27_declare__183_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3568590728____hygCtx___hyg_31_ "BitVec.reduceHShiftLeft'" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceHShiftLeft_declare__181_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3748692094____hygCtx___hyg_27_ "BitVec.reduceHShiftLeft" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceHShiftLeft___regBuiltin_BitVec_reduceHShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3748692094____hygCtx___hyg_29_ "BitVec.reduceHShiftLeft" SimprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceHShiftLeft___regBuiltin_BitVec_reduceHShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3748692094____hygCtx___hyg_31_ "BitVec.reduceHShiftLeft" SEvalprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceHShiftLeft_x27_declare__186_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3568590728____hygCtx___hyg_31_ "BitVec.reduceHShiftLeft'" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceHShiftLeft_x27___regBuiltin_BitVec_reduceHShiftLeft_x27_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3568590728____hygCtx___hyg_33_ "BitVec.reduceHShiftLeft'" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceHShiftLeft_x27___regBuiltin_BitVec_reduceHShiftLeft_x27_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3568590728____hygCtx___hyg_35_ "BitVec.reduceHShiftLeft'" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceHShiftRight_declare__188_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3981976031____hygCtx___hyg_27_ "BitVec.reduceHShiftRight" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceHShiftRight_declare__191_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3981976031____hygCtx___hyg_27_ "BitVec.reduceHShiftRight" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceHShiftRight___regBuiltin_BitVec_reduceHShiftRight_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3981976031____hygCtx___hyg_29_ "BitVec.reduceHShiftRight" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceHShiftRight___regBuiltin_BitVec_reduceHShiftRight_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3981976031____hygCtx___hyg_31_ "BitVec.reduceHShiftRight" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceHShiftRight_x27_declare__193_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_462029584____hygCtx___hyg_31_ "BitVec.reduceHShiftRight'" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceHShiftRight_x27_declare__196_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_462029584____hygCtx___hyg_31_ "BitVec.reduceHShiftRight'" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceHShiftRight_x27___regBuiltin_BitVec_reduceHShiftRight_x27_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_462029584____hygCtx___hyg_33_ "BitVec.reduceHShiftRight'" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceHShiftRight_x27___regBuiltin_BitVec_reduceHShiftRight_x27_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_462029584____hygCtx___hyg_35_ "BitVec.reduceHShiftRight'" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceRotateLeft_declare__198_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_612098513____hygCtx___hyg_21_ "BitVec.reduceRotateLeft" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceRotateLeft_declare__201_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_612098513____hygCtx___hyg_21_ "BitVec.reduceRotateLeft" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceRotateLeft___regBuiltin_BitVec_reduceRotateLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_612098513____hygCtx___hyg_23_ "BitVec.reduceRotateLeft" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceRotateLeft___regBuiltin_BitVec_reduceRotateLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_612098513____hygCtx___hyg_25_ "BitVec.reduceRotateLeft" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceRotateRight_declare__203_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_86352895____hygCtx___hyg_21_ "BitVec.reduceRotateRight" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceRotateRight_declare__206_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_86352895____hygCtx___hyg_21_ "BitVec.reduceRotateRight" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceRotateRight___regBuiltin_BitVec_reduceRotateRight_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_86352895____hygCtx___hyg_23_ "BitVec.reduceRotateRight" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceRotateRight___regBuiltin_BitVec_reduceRotateRight_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_86352895____hygCtx___hyg_25_ "BitVec.reduceRotateRight" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceAppend_declare__208_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2576195657____hygCtx___hyg_27_ "BitVec.reduceAppend" SimprocDecl,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceAppend___regBuiltin_BitVec_reduceAppend_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2576195657____hygCtx___hyg_29_ "BitVec.reduceAppend" SimprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceAppend___regBuiltin_BitVec_reduceAppend_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2576195657____hygCtx___hyg_31_ "BitVec.reduceAppend" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceCast_declare__213_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2052630664____hygCtx___hyg_21_ "BitVec.reduceCast" SimprocDecl,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceCast___regBuiltin_BitVec_reduceCast_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2052630664____hygCtx___hyg_23_ "BitVec.reduceCast" SimprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceCast___regBuiltin_BitVec_reduceCast_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2052630664____hygCtx___hyg_25_ "BitVec.reduceCast" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceToNat_declare__218_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_124875926____hygCtx___hyg_20_ "BitVec.reduceToNat" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceAppend_declare__211_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_435611630____hygCtx___hyg_27_ "BitVec.reduceAppend" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceAppend___regBuiltin_BitVec_reduceAppend_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_435611630____hygCtx___hyg_29_ "BitVec.reduceAppend" SimprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceAppend___regBuiltin_BitVec_reduceAppend_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_435611630____hygCtx___hyg_31_ "BitVec.reduceAppend" SEvalprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceCast_declare__216_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_24572729____hygCtx___hyg_21_ "BitVec.reduceCast" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceCast___regBuiltin_BitVec_reduceCast_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_24572729____hygCtx___hyg_23_ "BitVec.reduceCast" SimprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceCast___regBuiltin_BitVec_reduceCast_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_24572729____hygCtx___hyg_25_ "BitVec.reduceCast" SEvalprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceToNat_declare__221_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_124875926____hygCtx___hyg_20_ "BitVec.reduceToNat" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceToNat___regBuiltin_BitVec_reduceToNat_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_124875926____hygCtx___hyg_22_ "BitVec.reduceToNat" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceToNat___regBuiltin_BitVec_reduceToNat_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_124875926____hygCtx___hyg_24_ "BitVec.reduceToNat" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceToInt_declare__223_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2509174877____hygCtx___hyg_20_ "BitVec.reduceToInt" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceToInt_declare__226_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2509174877____hygCtx___hyg_20_ "BitVec.reduceToInt" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceToInt___regBuiltin_BitVec_reduceToInt_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2509174877____hygCtx___hyg_22_ "BitVec.reduceToInt" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceToInt___regBuiltin_BitVec_reduceToInt_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2509174877____hygCtx___hyg_24_ "BitVec.reduceToInt" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceOfInt_declare__228_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1428307337____hygCtx___hyg_21_ "BitVec.reduceOfInt" SimprocDecl,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceOfInt___regBuiltin_BitVec_reduceOfInt_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1428307337____hygCtx___hyg_23_ "BitVec.reduceOfInt" SimprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceOfInt___regBuiltin_BitVec_reduceOfInt_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1428307337____hygCtx___hyg_25_ "BitVec.reduceOfInt" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceOfNatClamp_declare__233_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3988935992____hygCtx___hyg_21_ "BitVec.reduceOfNatClamp" SimprocDecl,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceOfNatClamp___regBuiltin_BitVec_reduceOfNatClamp_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3988935992____hygCtx___hyg_23_ "BitVec.reduceOfNatClamp" SimprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceOfNatClamp___regBuiltin_BitVec_reduceOfNatClamp_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3988935992____hygCtx___hyg_25_ "BitVec.reduceOfNatClamp" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceOfNat_declare__238_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_947872455____hygCtx___hyg_21_ "BitVec.reduceOfNat" SimprocDecl,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceOfNat___regBuiltin_BitVec_reduceOfNat_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_947872455____hygCtx___hyg_23_ "BitVec.reduceOfNat" SimprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceOfNat___regBuiltin_BitVec_reduceOfNat_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_947872455____hygCtx___hyg_25_ "BitVec.reduceOfNat" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_isValue_declare__243_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1609203524____hygCtx___hyg_24_ "BitVec.isValue" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceOfInt_declare__231_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2810213611____hygCtx___hyg_21_ "BitVec.reduceOfInt" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceOfInt___regBuiltin_BitVec_reduceOfInt_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2810213611____hygCtx___hyg_23_ "BitVec.reduceOfInt" SimprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceOfInt___regBuiltin_BitVec_reduceOfInt_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2810213611____hygCtx___hyg_25_ "BitVec.reduceOfInt" SEvalprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceOfNatClamp_declare__236_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3067589753____hygCtx___hyg_21_ "BitVec.reduceOfNatClamp" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceOfNatClamp___regBuiltin_BitVec_reduceOfNatClamp_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3067589753____hygCtx___hyg_23_ "BitVec.reduceOfNatClamp" SimprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceOfNatClamp___regBuiltin_BitVec_reduceOfNatClamp_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3067589753____hygCtx___hyg_25_ "BitVec.reduceOfNatClamp" SEvalprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceOfNat_declare__241_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_879705938____hygCtx___hyg_21_ "BitVec.reduceOfNat" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceOfNat___regBuiltin_BitVec_reduceOfNat_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_879705938____hygCtx___hyg_23_ "BitVec.reduceOfNat" SimprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceOfNat___regBuiltin_BitVec_reduceOfNat_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_879705938____hygCtx___hyg_25_ "BitVec.reduceOfNat" SEvalprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_isValue_declare__246_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1609203524____hygCtx___hyg_24_ "BitVec.isValue" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_isValue___regBuiltin_BitVec_isValue_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1609203524____hygCtx___hyg_26_ "BitVec.isValue" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_isValue___regBuiltin_BitVec_isValue_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1609203524____hygCtx___hyg_28_ "BitVec.isValue" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceEq_declare__248_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2662256279____hygCtx___hyg_28_ "BitVec.reduceEq" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceEq_declare__251_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2662256279____hygCtx___hyg_28_ "BitVec.reduceEq" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceEq___regBuiltin_BitVec_reduceEq_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2662256279____hygCtx___hyg_30_ "BitVec.reduceEq" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceEq___regBuiltin_BitVec_reduceEq_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2662256279____hygCtx___hyg_32_ "BitVec.reduceEq" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceNe_declare__253_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_6218889____hygCtx___hyg_28_ "BitVec.reduceNe" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceNe_declare__256_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_6218889____hygCtx___hyg_28_ "BitVec.reduceNe" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceNe___regBuiltin_BitVec_reduceNe_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_6218889____hygCtx___hyg_30_ "BitVec.reduceNe" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceNe___regBuiltin_BitVec_reduceNe_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_6218889____hygCtx___hyg_32_ "BitVec.reduceNe" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceBEq_declare__258_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2263489043____hygCtx___hyg_28_ "BitVec.reduceBEq" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceBEq_declare__261_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2263489043____hygCtx___hyg_28_ "BitVec.reduceBEq" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceBEq___regBuiltin_BitVec_reduceBEq_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2263489043____hygCtx___hyg_30_ "BitVec.reduceBEq" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceBEq___regBuiltin_BitVec_reduceBEq_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2263489043____hygCtx___hyg_32_ "BitVec.reduceBEq" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceBNe_declare__263_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3557630030____hygCtx___hyg_28_ "BitVec.reduceBNe" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceBNe_declare__266_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3557630030____hygCtx___hyg_28_ "BitVec.reduceBNe" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceBNe___regBuiltin_BitVec_reduceBNe_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3557630030____hygCtx___hyg_30_ "BitVec.reduceBNe" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceBNe___regBuiltin_BitVec_reduceBNe_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3557630030____hygCtx___hyg_32_ "BitVec.reduceBNe" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceLT_declare__268_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3717439043____hygCtx___hyg_28_ "BitVec.reduceLT" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceLT_declare__271_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3717439043____hygCtx___hyg_28_ "BitVec.reduceLT" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceLT___regBuiltin_BitVec_reduceLT_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3717439043____hygCtx___hyg_30_ "BitVec.reduceLT" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceLT___regBuiltin_BitVec_reduceLT_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3717439043____hygCtx___hyg_32_ "BitVec.reduceLT" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceLE_declare__273_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1208515472____hygCtx___hyg_28_ "BitVec.reduceLE" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceLE_declare__276_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1208515472____hygCtx___hyg_28_ "BitVec.reduceLE" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceLE___regBuiltin_BitVec_reduceLE_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1208515472____hygCtx___hyg_30_ "BitVec.reduceLE" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceLE___regBuiltin_BitVec_reduceLE_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1208515472____hygCtx___hyg_32_ "BitVec.reduceLE" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceGT_declare__278_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3607549999____hygCtx___hyg_28_ "BitVec.reduceGT" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceGT_declare__281_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3607549999____hygCtx___hyg_28_ "BitVec.reduceGT" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceGT___regBuiltin_BitVec_reduceGT_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3607549999____hygCtx___hyg_30_ "BitVec.reduceGT" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceGT___regBuiltin_BitVec_reduceGT_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3607549999____hygCtx___hyg_32_ "BitVec.reduceGT" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceGE_declare__283_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_939835258____hygCtx___hyg_28_ "BitVec.reduceGE" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceGE_declare__286_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_939835258____hygCtx___hyg_28_ "BitVec.reduceGE" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceGE___regBuiltin_BitVec_reduceGE_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_939835258____hygCtx___hyg_30_ "BitVec.reduceGE" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceGE___regBuiltin_BitVec_reduceGE_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_939835258____hygCtx___hyg_32_ "BitVec.reduceGE" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceULT_declare__288_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1016005811____hygCtx___hyg_21_ "BitVec.reduceULT" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceULT_declare__291_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1016005811____hygCtx___hyg_21_ "BitVec.reduceULT" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceULT___regBuiltin_BitVec_reduceULT_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1016005811____hygCtx___hyg_23_ "BitVec.reduceULT" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceULT___regBuiltin_BitVec_reduceULT_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1016005811____hygCtx___hyg_25_ "BitVec.reduceULT" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceULE_declare__293_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_4000319067____hygCtx___hyg_21_ "BitVec.reduceULE" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceULE_declare__296_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_4000319067____hygCtx___hyg_21_ "BitVec.reduceULE" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceULE___regBuiltin_BitVec_reduceULE_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_4000319067____hygCtx___hyg_23_ "BitVec.reduceULE" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceULE___regBuiltin_BitVec_reduceULE_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_4000319067____hygCtx___hyg_25_ "BitVec.reduceULE" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSLT_declare__298_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2538525265____hygCtx___hyg_21_ "BitVec.reduceSLT" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSLT_declare__301_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2538525265____hygCtx___hyg_21_ "BitVec.reduceSLT" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSLT___regBuiltin_BitVec_reduceSLT_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2538525265____hygCtx___hyg_23_ "BitVec.reduceSLT" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSLT___regBuiltin_BitVec_reduceSLT_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2538525265____hygCtx___hyg_25_ "BitVec.reduceSLT" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSLE_declare__303_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_15528396____hygCtx___hyg_21_ "BitVec.reduceSLE" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSLE_declare__306_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_15528396____hygCtx___hyg_21_ "BitVec.reduceSLE" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSLE___regBuiltin_BitVec_reduceSLE_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_15528396____hygCtx___hyg_23_ "BitVec.reduceSLE" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSLE___regBuiltin_BitVec_reduceSLE_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_15528396____hygCtx___hyg_25_ "BitVec.reduceSLE" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSetWidth_x27_declare__308_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1696935110____hygCtx___hyg_21_ "BitVec.reduceSetWidth'" SimprocDecl,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSetWidth_x27___regBuiltin_BitVec_reduceSetWidth_x27_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1696935110____hygCtx___hyg_23_ "BitVec.reduceSetWidth'" SimprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSetWidth_x27___regBuiltin_BitVec_reduceSetWidth_x27_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1696935110____hygCtx___hyg_25_ "BitVec.reduceSetWidth'" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceShiftLeftZeroExtend_declare__313_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1178324727____hygCtx___hyg_21_ "BitVec.reduceShiftLeftZeroExtend" SimprocDecl,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceShiftLeftZeroExtend___regBuiltin_BitVec_reduceShiftLeftZeroExtend_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1178324727____hygCtx___hyg_23_ "BitVec.reduceShiftLeftZeroExtend" SimprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceShiftLeftZeroExtend___regBuiltin_BitVec_reduceShiftLeftZeroExtend_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1178324727____hygCtx___hyg_25_ "BitVec.reduceShiftLeftZeroExtend" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceExtractLsb_x27_declare__318_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3862198470____hygCtx___hyg_22_ "BitVec.reduceExtractLsb'" SimprocDecl,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceExtractLsb_x27___regBuiltin_BitVec_reduceExtractLsb_x27_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3862198470____hygCtx___hyg_24_ "BitVec.reduceExtractLsb'" SimprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceExtractLsb_x27___regBuiltin_BitVec_reduceExtractLsb_x27_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3862198470____hygCtx___hyg_26_ "BitVec.reduceExtractLsb'" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceExtractLsb_declare__323_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2925719505____hygCtx___hyg_22_ "BitVec.reduceExtractLsb" SimprocDecl,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceExtractLsb___regBuiltin_BitVec_reduceExtractLsb_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2925719505____hygCtx___hyg_24_ "BitVec.reduceExtractLsb" SimprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceExtractLsb___regBuiltin_BitVec_reduceExtractLsb_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_2925719505____hygCtx___hyg_26_ "BitVec.reduceExtractLsb" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceReplicate_declare__328_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1900396974____hygCtx___hyg_21_ "BitVec.reduceReplicate" SimprocDecl,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceReplicate___regBuiltin_BitVec_reduceReplicate_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1900396974____hygCtx___hyg_23_ "BitVec.reduceReplicate" SimprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceReplicate___regBuiltin_BitVec_reduceReplicate_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1900396974____hygCtx___hyg_25_ "BitVec.reduceReplicate" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSetWidth_declare__333_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_61161435____hygCtx___hyg_21_ "BitVec.reduceSetWidth" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSetWidth_x27_declare__311_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_696053538____hygCtx___hyg_21_ "BitVec.reduceSetWidth'" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSetWidth_x27___regBuiltin_BitVec_reduceSetWidth_x27_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_696053538____hygCtx___hyg_23_ "BitVec.reduceSetWidth'" SimprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSetWidth_x27___regBuiltin_BitVec_reduceSetWidth_x27_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_696053538____hygCtx___hyg_25_ "BitVec.reduceSetWidth'" SEvalprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceShiftLeftZeroExtend_declare__316_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1825250717____hygCtx___hyg_21_ "BitVec.reduceShiftLeftZeroExtend" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceShiftLeftZeroExtend___regBuiltin_BitVec_reduceShiftLeftZeroExtend_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1825250717____hygCtx___hyg_23_ "BitVec.reduceShiftLeftZeroExtend" SimprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceShiftLeftZeroExtend___regBuiltin_BitVec_reduceShiftLeftZeroExtend_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1825250717____hygCtx___hyg_25_ "BitVec.reduceShiftLeftZeroExtend" SEvalprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceExtractLsb_x27_declare__321_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1352151980____hygCtx___hyg_22_ "BitVec.reduceExtractLsb'" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceExtractLsb_x27___regBuiltin_BitVec_reduceExtractLsb_x27_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1352151980____hygCtx___hyg_24_ "BitVec.reduceExtractLsb'" SimprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceExtractLsb_x27___regBuiltin_BitVec_reduceExtractLsb_x27_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1352151980____hygCtx___hyg_26_ "BitVec.reduceExtractLsb'" SEvalprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceExtractLsb_declare__326_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3482752721____hygCtx___hyg_22_ "BitVec.reduceExtractLsb" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceExtractLsb___regBuiltin_BitVec_reduceExtractLsb_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3482752721____hygCtx___hyg_24_ "BitVec.reduceExtractLsb" SimprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceExtractLsb___regBuiltin_BitVec_reduceExtractLsb_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3482752721____hygCtx___hyg_26_ "BitVec.reduceExtractLsb" SEvalprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceReplicate_declare__331_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3644269595____hygCtx___hyg_21_ "BitVec.reduceReplicate" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceReplicate___regBuiltin_BitVec_reduceReplicate_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3644269595____hygCtx___hyg_23_ "BitVec.reduceReplicate" SimprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceReplicate___regBuiltin_BitVec_reduceReplicate_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3644269595____hygCtx___hyg_25_ "BitVec.reduceReplicate" SEvalprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSetWidth_declare__336_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_61161435____hygCtx___hyg_21_ "BitVec.reduceSetWidth" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSetWidth___regBuiltin_BitVec_reduceSetWidth_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_61161435____hygCtx___hyg_23_ "BitVec.reduceSetWidth" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSetWidth___regBuiltin_BitVec_reduceSetWidth_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_61161435____hygCtx___hyg_25_ "BitVec.reduceSetWidth" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceZeroExtend_declare__338_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3468636109____hygCtx___hyg_21_ "BitVec.reduceZeroExtend" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceZeroExtend_declare__341_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3468636109____hygCtx___hyg_21_ "BitVec.reduceZeroExtend" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceZeroExtend___regBuiltin_BitVec_reduceZeroExtend_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3468636109____hygCtx___hyg_23_ "BitVec.reduceZeroExtend" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceZeroExtend___regBuiltin_BitVec_reduceZeroExtend_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3468636109____hygCtx___hyg_25_ "BitVec.reduceZeroExtend" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSignExtend_declare__343_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3228954591____hygCtx___hyg_21_ "BitVec.reduceSignExtend" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceSignExtend_declare__346_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3228954591____hygCtx___hyg_21_ "BitVec.reduceSignExtend" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSignExtend___regBuiltin_BitVec_reduceSignExtend_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3228954591____hygCtx___hyg_23_ "BitVec.reduceSignExtend" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceSignExtend___regBuiltin_BitVec_reduceSignExtend_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3228954591____hygCtx___hyg_25_ "BitVec.reduceSignExtend" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceAllOnes_declare__348_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_372469374____hygCtx___hyg_20_ "BitVec.reduceAllOnes" SimprocDecl,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceAllOnes___regBuiltin_BitVec_reduceAllOnes_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_372469374____hygCtx___hyg_22_ "BitVec.reduceAllOnes" SimprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceAllOnes___regBuiltin_BitVec_reduceAllOnes_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_372469374____hygCtx___hyg_24_ "BitVec.reduceAllOnes" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceBitVecOfFin_declare__353_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_668289312____hygCtx___hyg_20_ "BitVec.reduceBitVecOfFin" SimprocDecl,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceBitVecOfFin___regBuiltin_BitVec_reduceBitVecOfFin_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_668289312____hygCtx___hyg_22_ "BitVec.reduceBitVecOfFin" SimprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceBitVecOfFin___regBuiltin_BitVec_reduceBitVecOfFin_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_668289312____hygCtx___hyg_24_ "BitVec.reduceBitVecOfFin" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceBitVecToFin_declare__358_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3045363807____hygCtx___hyg_20_ "BitVec.reduceBitVecToFin" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceAllOnes_declare__351_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1754515243____hygCtx___hyg_20_ "BitVec.reduceAllOnes" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceAllOnes___regBuiltin_BitVec_reduceAllOnes_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1754515243____hygCtx___hyg_22_ "BitVec.reduceAllOnes" SimprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceAllOnes___regBuiltin_BitVec_reduceAllOnes_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1754515243____hygCtx___hyg_24_ "BitVec.reduceAllOnes" SEvalprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceBitVecOfFin_declare__356_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3283338241____hygCtx___hyg_20_ "BitVec.reduceBitVecOfFin" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceBitVecOfFin___regBuiltin_BitVec_reduceBitVecOfFin_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3283338241____hygCtx___hyg_22_ "BitVec.reduceBitVecOfFin" SimprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceBitVecOfFin___regBuiltin_BitVec_reduceBitVecOfFin_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3283338241____hygCtx___hyg_24_ "BitVec.reduceBitVecOfFin" SEvalprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceBitVecToFin_declare__361_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3045363807____hygCtx___hyg_20_ "BitVec.reduceBitVecToFin" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceBitVecToFin___regBuiltin_BitVec_reduceBitVecToFin_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3045363807____hygCtx___hyg_22_ "BitVec.reduceBitVecToFin" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceBitVecToFin___regBuiltin_BitVec_reduceBitVecToFin_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_3045363807____hygCtx___hyg_24_ "BitVec.reduceBitVecToFin" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceShiftLeftShiftLeft_declare__366_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1728971100____hygCtx___hyg_35_ "BitVec.reduceShiftLeftShiftLeft" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceShiftLeftShiftLeft_declare__369_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1728971100____hygCtx___hyg_35_ "BitVec.reduceShiftLeftShiftLeft" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceShiftLeftShiftLeft___regBuiltin_BitVec_reduceShiftLeftShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1728971100____hygCtx___hyg_37_ "BitVec.reduceShiftLeftShiftLeft" SimprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceShiftRightShiftRight_declare__371_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1844196338____hygCtx___hyg_35_ "BitVec.reduceShiftRightShiftRight" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0____regBuiltin_BitVec_reduceShiftRightShiftRight_declare__374_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1844196338____hygCtx___hyg_35_ "BitVec.reduceShiftRightShiftRight" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_reduceShiftRightShiftRight___regBuiltin_BitVec_reduceShiftRightShiftRight_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_1844196338____hygCtx___hyg_37_ "BitVec.reduceShiftRightShiftRight" SimprocAttr,
         ];
     }
@@ -11666,9 +11275,9 @@ lean_obj::lean_module_init! {
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceXor_declare__91_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2860328996____hygCtx___hyg_27_ "Fin.reduceXor" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceXor___regBuiltin_Fin_reduceXor_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2860328996____hygCtx___hyg_29_ "Fin.reduceXor" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceXor___regBuiltin_Fin_reduceXor_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_2860328996____hygCtx___hyg_31_ "Fin.reduceXor" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceShiftLeft_declare__96_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_129210052____hygCtx___hyg_27_ "Fin.reduceShiftLeft" SimprocDecl,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceShiftLeft___regBuiltin_Fin_reduceShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_129210052____hygCtx___hyg_29_ "Fin.reduceShiftLeft" SimprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceShiftLeft___regBuiltin_Fin_reduceShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_129210052____hygCtx___hyg_31_ "Fin.reduceShiftLeft" SEvalprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceShiftLeft_declare__96_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_750898588____hygCtx___hyg_27_ "Fin.reduceShiftLeft" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceShiftLeft___regBuiltin_Fin_reduceShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_750898588____hygCtx___hyg_29_ "Fin.reduceShiftLeft" SimprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceShiftLeft___regBuiltin_Fin_reduceShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_750898588____hygCtx___hyg_31_ "Fin.reduceShiftLeft" SEvalprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0____regBuiltin_Fin_reduceShiftRight_declare__101_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_4137178727____hygCtx___hyg_27_ "Fin.reduceShiftRight" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceShiftRight___regBuiltin_Fin_reduceShiftRight_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_4137178727____hygCtx___hyg_29_ "Fin.reduceShiftRight" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_reduceShiftRight___regBuiltin_Fin_reduceShiftRight_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_4137178727____hygCtx___hyg_31_ "Fin.reduceShiftRight" SEvalprocAttr,
@@ -11876,9 +11485,9 @@ lean_obj::lean_module_init! {
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceOr_declare__79_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_994675004____hygCtx___hyg_26_ "Nat.reduceOr" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceOr___regBuiltin_Nat_reduceOr_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_994675004____hygCtx___hyg_28_ "Nat.reduceOr" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceOr___regBuiltin_Nat_reduceOr_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_994675004____hygCtx___hyg_30_ "Nat.reduceOr" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceShiftLeft_declare__84_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1391429673____hygCtx___hyg_26_ "Nat.reduceShiftLeft" SimprocDecl,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceShiftLeft___regBuiltin_Nat_reduceShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1391429673____hygCtx___hyg_28_ "Nat.reduceShiftLeft" SimprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceShiftLeft___regBuiltin_Nat_reduceShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1391429673____hygCtx___hyg_30_ "Nat.reduceShiftLeft" SEvalprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceShiftLeft_declare__84_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1271103709____hygCtx___hyg_26_ "Nat.reduceShiftLeft" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceShiftLeft___regBuiltin_Nat_reduceShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1271103709____hygCtx___hyg_28_ "Nat.reduceShiftLeft" SimprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceShiftLeft___regBuiltin_Nat_reduceShiftLeft_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1271103709____hygCtx___hyg_30_ "Nat.reduceShiftLeft" SEvalprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceShiftRight_declare__89_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_3404948686____hygCtx___hyg_26_ "Nat.reduceShiftRight" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceShiftRight___regBuiltin_Nat_reduceShiftRight_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_3404948686____hygCtx___hyg_28_ "Nat.reduceShiftRight" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceShiftRight___regBuiltin_Nat_reduceShiftRight_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_3404948686____hygCtx___hyg_30_ "Nat.reduceShiftRight" SEvalprocAttr,
@@ -11912,9 +11521,9 @@ lean_obj::lean_module_init! {
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceLeDiff_declare__196_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_351768507____hygCtx___hyg_27_ "Nat.reduceLeDiff" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceLeDiff___regBuiltin_Nat_reduceLeDiff_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_351768507____hygCtx___hyg_29_ "Nat.reduceLeDiff" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceLeDiff___regBuiltin_Nat_reduceLeDiff_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_351768507____hygCtx___hyg_31_ "Nat.reduceLeDiff" SEvalprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceSubDiff_declare__201_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_2511479442____hygCtx___hyg_26_ "Nat.reduceSubDiff" SimprocDecl,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceSubDiff___regBuiltin_Nat_reduceSubDiff_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_2511479442____hygCtx___hyg_28_ "Nat.reduceSubDiff" SimprocAttr,
-            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceSubDiff___regBuiltin_Nat_reduceSubDiff_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_2511479442____hygCtx___hyg_30_ "Nat.reduceSubDiff" SEvalprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceSubDiff_declare__201_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_4217802444____hygCtx___hyg_26_ "Nat.reduceSubDiff" SimprocDecl,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceSubDiff___regBuiltin_Nat_reduceSubDiff_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_4217802444____hygCtx___hyg_28_ "Nat.reduceSubDiff" SimprocAttr,
+            builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceSubDiff___regBuiltin_Nat_reduceSubDiff_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_4217802444____hygCtx___hyg_30_ "Nat.reduceSubDiff" SEvalprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0____regBuiltin_Nat_reduceDvd_declare__206_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1622232758____hygCtx___hyg_26_ "Nat.reduceDvd" SimprocDecl,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceDvd___regBuiltin_Nat_reduceDvd_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1622232758____hygCtx___hyg_28_ "Nat.reduceDvd" SimprocAttr,
             builtin l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_0__Nat_reduceDvd___regBuiltin_Nat_reduceDvd_declare__1_00___x40_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Nat_1622232758____hygCtx___hyg_30_ "Nat.reduceDvd" SEvalprocAttr,
@@ -12634,6 +12243,7 @@ lean_obj::lean_module_init! {
         imports [
             "Lean.Meta.DiscrTree.Main",
             "Lean.Meta.Tactic.AuxLemma",
+            "Lean.DeclKeyedMap",
             "Lean.DocString",
             "Lean.Meta.AppBuilder",
             "Lean.Meta.Eqns",
@@ -12658,6 +12268,8 @@ lean_obj::lean_module_init! {
             init l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpTheorems_4199954707____hygCtx___hyg_4_ -> l_Lean_Meta_simp_rfl_checkTransparency,
             exported l_Lean_Meta_instInhabitedSimpEntry_default,
             exported l_Lean_Meta_instInhabitedSimpEntry,
+            exported l_Lean_Meta_instInhabitedSimpLemmaNames_default,
+            exported l_Lean_Meta_instInhabitedSimpLemmaNames,
             exported l_Lean_Meta_instInhabitedSimpTheorems_default,
             exported l_Lean_Meta_instInhabitedSimpTheorems,
             init l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpTheorems_2970893097____hygCtx___hyg_2_ -> l_Lean_Meta_simpExtensionMapRef,
@@ -12752,7 +12364,7 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.Apply",
             "Lean.Meta.Tactic.Generalize",
             "Lean.Meta.Tactic.Simp.Types",
-            "Lean.Meta.Tactic.Simp.Main",
+            "Lean.Meta.Tactic.Contradiction",
             "Lean.Meta.Tactic.SplitIf",
         ];
         globals [l_Lean_Meta_Split_discrGenExId];
@@ -12873,14 +12485,16 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Match.MatcherInfo",
             "Lean.Meta.Transform",
         ];
-        globals [l_Lean_Meta_smartUnfolding, l_Lean_Meta_backward_whnf_reducibleClassField];
+        globals [
+            l_Lean_Meta_structuralRecArgPosExt,
+            l_Lean_Meta_smartUnfolding,
+            l_Lean_Meta_backward_whnf_reducibleClassField,
+        ];
         steps [
+            init l___private_Lean_Meta_WHNF_0__Lean_Meta_initFn_00___x40_Lean_Meta_WHNF_1782607645____hygCtx___hyg_2_ -> l_Lean_Meta_structuralRecArgPosExt,
             init l___private_Lean_Meta_WHNF_0__Lean_Meta_initFn_00___x40_Lean_Meta_WHNF_490471668____hygCtx___hyg_4_ -> l_Lean_Meta_smartUnfolding,
             init l___private_Lean_Meta_WHNF_0__Lean_Meta_initFn_00___x40_Lean_Meta_WHNF_3398099200____hygCtx___hyg_4_ -> l_Lean_Meta_backward_whnf_reducibleClassField,
             init l___private_Lean_Meta_WHNF_0__Lean_Meta_initFn_00___x40_Lean_Meta_WHNF_4215588442____hygCtx___hyg_2_,
-        ];
-        extern_boxed [
-            l_Lean_Meta_getStructuralRecArgPos_x3f___boxed = lean_get_structural_rec_arg_pos(O, O, O, void) -> O;
         ];
     }
     "Lean.Meta.WrapInstance" {
@@ -12913,8 +12527,6 @@ lean_obj::lean_module_init! {
             exported l_Lean_instInhabitedMetavarKind,
             exported l_Lean_instInhabitedMetavarDecl_default,
             exported l_Lean_instInhabitedMetavarDecl,
-            exported l_Lean_instInhabitedSynthNormMemoSlot_default,
-            exported l_Lean_instInhabitedSynthNormMemoSlot,
             exported l_Lean_instInhabitedMetavarContext,
             exported l_Lean_instMonadMCtxStateMMetavarContext,
         ];
@@ -14249,7 +13861,7 @@ lean_obj::lean_module_init! {
         ];
         steps [
             init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_44007290____hygCtx___hyg_2_ -> l_Lean_Parser_Tactic_Doc_tacticAlternativeExt,
-            init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_710499956____hygCtx___hyg_2_,
+            init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_2574034933____hygCtx___hyg_2_,
             init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_3047250029____hygCtx___hyg_2_ -> l_Lean_Parser_Tactic_Doc_knownTacticTagExt,
             init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_2845012366____hygCtx___hyg_2_ -> l_Lean_Parser_Tactic_Doc_tacticTagExt,
             init l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn_00___x40_Lean_Parser_Tactic_Doc_1176478476____hygCtx___hyg_2_,
@@ -15220,10 +14832,10 @@ lean_obj::lean_module_init! {
         steps [
             init l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Basic_2007592451____hygCtx___hyg_2_ -> l_Lean_PrettyPrinter_Delaborator_delabFailureId,
             exported l_Lean_PrettyPrinter_Delaborator_instAlternativeDelabM,
-            init l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Basic_3103770728____hygCtx___hyg_2_ -> l_Lean_PrettyPrinter_Delaborator_delabAttribute,
+            init l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Basic_1967354858____hygCtx___hyg_2_ -> l_Lean_PrettyPrinter_Delaborator_delabAttribute,
             builtin l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_delabAttribute___regBuiltin_Lean_PrettyPrinter_Delaborator_delabAttribute_docString__1 "Lean.PrettyPrinter.Delaborator.delabAttribute" DocString,
             builtin l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_delabAttribute___regBuiltin_Lean_PrettyPrinter_Delaborator_delabAttribute_declRange__3 "Lean.PrettyPrinter.Delaborator.delabAttribute" DeclRange,
-            init l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Basic_688057830____hygCtx___hyg_2_ -> l_Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute,
+            init l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Basic_3808493988____hygCtx___hyg_2_ -> l_Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute,
             builtin l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute___regBuiltin_Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute_docString__1 "Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute" DocString,
             builtin l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute___regBuiltin_Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute_declRange__3 "Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute" DeclRange,
             init l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Basic_407216755____hygCtx___hyg_2_,
@@ -15548,7 +15160,7 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lean.PrivateName" {
-        imports ["Init.Notation"];
+        imports ["Init.Notation", "Init.Core"];
     }
     "Lean.ProjFns" {
         imports ["Lean.EnvExtension"];
@@ -15593,36 +15205,21 @@ lean_obj::lean_module_init! {
         imports ["Lean.Modifiers", "Lean.Exception", "Lean.Namespace", "Lean.Log"];
         globals [
             l_Lean_reservedNamePredicatesRef,
+            l___private_Lean_ResolveName_0__Lean_reservedNamePredsRef,
             l_Lean_reservedNamePredicatesExt,
+            l___private_Lean_ResolveName_0__Lean_reservedNamePredsExt,
             l_Lean_aliasExtension,
             l_Lean_ResolveName_backward_privateInPublic,
             l_Lean_ResolveName_backward_privateInPublic_warn,
         ];
         steps [
             init l___private_Lean_ResolveName_0__Lean_initFn_00___x40_Lean_ResolveName_2351709485____hygCtx___hyg_2_ -> l_Lean_reservedNamePredicatesRef,
+            init l___private_Lean_ResolveName_0__Lean_initFn_00___x40_Lean_ResolveName_4018303539____hygCtx___hyg_2_ -> l___private_Lean_ResolveName_0__Lean_reservedNamePredsRef,
             init l___private_Lean_ResolveName_0__Lean_initFn_00___x40_Lean_ResolveName_3876355841____hygCtx___hyg_2_ -> l_Lean_reservedNamePredicatesExt,
+            init l___private_Lean_ResolveName_0__Lean_initFn_00___x40_Lean_ResolveName_1415357087____hygCtx___hyg_2_ -> l___private_Lean_ResolveName_0__Lean_reservedNamePredsExt,
             init l___private_Lean_ResolveName_0__Lean_initFn_00___x40_Lean_ResolveName_1437735408____hygCtx___hyg_2_ -> l_Lean_aliasExtension,
             init l___private_Lean_ResolveName_0__Lean_ResolveName_initFn_00___x40_Lean_ResolveName_3045884420____hygCtx___hyg_4_ -> l_Lean_ResolveName_backward_privateInPublic,
             init l___private_Lean_ResolveName_0__Lean_ResolveName_initFn_00___x40_Lean_ResolveName_2661638853____hygCtx___hyg_4_ -> l_Lean_ResolveName_backward_privateInPublic_warn,
-        ];
-    }
-    "Lean.Runtime" {
-        imports ["Init.Prelude"];
-        steps [
-            exported l_Lean_maxCtorNumObjs,
-            exported l_Lean_maxCtorScalarsSize,
-            exported l_Lean_maxCtorTag,
-            exported l_Lean_usizeSize,
-            exported l_Lean_closureMaxArgs,
-            exported l_Lean_maxSmallNat,
-            exported l_Lean_libUVVersion,
-            exported l_Lean_openSSLVersion,
-        ];
-        extern_boxed [
-            l_Lean_openSSLVersionFn___boxed = lean_openssl_version(O) -> O;
-            l_Lean_libUVVersionFn___boxed = lean_libuv_version(O) -> O;
-            l_Lean_closureMaxArgsFn___boxed = lean_closure_max_args(O) -> O;
-            l_Lean_maxSmallNatFn___boxed = lean_max_small_nat(O) -> O;
         ];
     }
     "Lean.ScopedEnvExtension" {
@@ -15812,7 +15409,7 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lean.Server.FileWorker.SemanticHighlighting" {
-        imports ["Lean.Server.Requests"];
+        imports ["Lean.Server.Requests", "Lean.Data.Markdown"];
         steps [
             exported l_Lean_Server_FileWorker_keywordSemanticTokenMap,
             exported l_Lean_Server_FileWorker_instInhabitedSemanticTokensState_default,
@@ -15982,7 +15579,6 @@ lean_obj::lean_module_init! {
             "Lean.Data.FuzzyMatching",
             "Lean.Server.Requests",
             "Lean.Server.References",
-            "Init.Data.List.Sort.Impl",
             "Std.Sync.Channel",
             "Lean.Server.Logging",
         ];
@@ -16215,9 +15811,9 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lean.Util.CollectFVars" {
-        imports ["Lean.LocalContext"];
+        imports ["Lean.LocalContext", "Lean.Meta.Sym.ExprPtr"];
         steps [
-            exported l_Lean_CollectFVars_instInhabitedState_default,
+            exported l_Lean_CollectFVars_instEmptyCollectionState,
             exported l_Lean_CollectFVars_instInhabitedState,
         ];
     }
@@ -16231,10 +15827,6 @@ lean_obj::lean_module_init! {
     }
     "Lean.Util.CollectLooseBVars" {
         imports ["Lean.Expr"];
-    }
-    "Lean.Util.CollectMVars" {
-        imports ["Lean.Expr"];
-        steps [exported l_Lean_CollectMVars_instInhabitedState];
     }
     "Lean.Util.Diff" {
         imports [
@@ -16287,6 +15879,9 @@ lean_obj::lean_module_init! {
     }
     "Lean.Util.InstantiateLevelParams" {
         imports ["Lean.Util.ReplaceExpr"];
+        extern_boxed [
+            l___private_Lean_Util_InstantiateLevelParams_0__Lean_Expr_instantiateLevelParamsImpl___boxed = lean_expr_instantiate_level_params(O borrowed, O borrowed, O borrowed) -> O;
+        ];
     }
     "Lean.Util.LakePath" {
         imports ["Init.System.IO"];
@@ -16364,7 +15959,7 @@ lean_obj::lean_module_init! {
         globals [l_Lean_searchPathRef, l___private_Lean_Util_Path_0__Lean_oleanRootCacheRef];
         steps [
             init l___private_Lean_Util_Path_0__Lean_initFn_00___x40_Lean_Util_Path_2007882598____hygCtx___hyg_2_ -> l_Lean_searchPathRef,
-            init l___private_Lean_Util_Path_0__Lean_initFn_00___x40_Lean_Util_Path_182869876____hygCtx___hyg_2_ -> l___private_Lean_Util_Path_0__Lean_oleanRootCacheRef,
+            init l___private_Lean_Util_Path_0__Lean_initFn_00___x40_Lean_Util_Path_1261712593____hygCtx___hyg_2_ -> l___private_Lean_Util_Path_0__Lean_oleanRootCacheRef,
         ];
     }
     "Lean.Util.Profile" {
@@ -16409,7 +16004,7 @@ lean_obj::lean_module_init! {
             "Std.Sync.SharedMutex",
             "Std.Sync.Broadcast",
             "Std.Http.Data.Body.Empty",
-            "Std.Http.Protocol.H1.Message",
+            "Std.Http.Protocol.H1.Parser",
             "Std.Http.Protocol.H1.Writer",
             "Std.Http.Protocol.H1.Redirect",
             "Std.Http.Server.Handler",
@@ -16452,9 +16047,10 @@ lean_obj::lean_module_init! {
     }
     "Lean.Util.SafeExponentiation" {
         imports ["Lean.CoreM"];
-        globals [l_Lean_exponentiation_threshold];
+        globals [l_Lean_exponentiation_threshold, l_Lean_shiftLeft_threshold];
         steps [
             init l___private_Lean_Util_SafeExponentiation_0__Lean_initFn_00___x40_Lean_Util_SafeExponentiation_3025597618____hygCtx___hyg_4_ -> l_Lean_exponentiation_threshold,
+            init l___private_Lean_Util_SafeExponentiation_0__Lean_initFn_00___x40_Lean_Util_SafeExponentiation_3113594732____hygCtx___hyg_4_ -> l_Lean_shiftLeft_threshold,
         ];
     }
     "Lean.Util.ShareCommon" {
