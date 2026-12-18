@@ -1055,7 +1055,7 @@ fn build_rt_static(cargo: &str, root: &Path) -> Result<PathBuf, String> {
 }
 
 /// [`build_rt_static`]'s cargo command and target directory.
-fn rt_static_command(cargo: &str, root: &Path) -> (Command, PathBuf) {
+pub(crate) fn rt_static_command(cargo: &str, root: &Path) -> (Command, PathBuf) {
     let target = root.join("target").join("rt-static");
     let mut cmd = Command::new(cargo);
     cmd.current_dir(root)

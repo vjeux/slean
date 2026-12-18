@@ -59,6 +59,49 @@ fn cargo(args: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
+/// spec 004 FR1: the toolchain's runtime archive type-checked with its own features: `xtask slean`
+/// builds `slean-rt-static --features abi` on its own, where the workspace's feature unification
+/// turns its crates' other features on (Dec 18: ccc072c4 type-checked in the workspace and broke every
+/// toolchain build, calling a module only slean-rt-core's `lean-lib` has). In a target directory of
+/// its own, so that it runs beside the workspace's build without waiting on its lock.
+fn rt_static_check() -> Result<(), String> {
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+    let root = repo_root();
+    let (build, _) = crate::stdlib::rt_static_command(&cargo, &root);
+    let args = check_args(build.get_args().map(|a| a.to_string_lossy().into_owned()));
+    eprintln!("pre-push: cargo {}", args.join(" "));
+    let budget =
+        std::time::Duration::from_secs(PHASE_BUDGET.load(std::sync::atomic::Ordering::Relaxed));
+    let status = crate::lander::wait_with_budget(
+        Command::new(&cargo)
+            .args(&args)
+            .current_dir(&root)
+            .env(
+                "CARGO_TARGET_DIR",
+                root.join("target").join("prepush-rt-static"),
+            )
+            .env_remove("RUSTFLAGS")
+            .env_remove("CARGO_ENCODED_RUSTFLAGS"),
+        budget,
+    )
+    .map_err(|e| format!("cargo {}: {e}", args.join(" ")))?;
+    if !status.success() {
+        return Err(format!(
+            "`cargo {}` failed (the toolchain's runtime archive, built with these features alone): fix it before pushing",
+            args.join(" ")
+        ));
+    }
+    Ok(())
+}
+
+/// A `cargo build` command line as the `cargo check` of the same packages and features.
+fn check_args(build: impl Iterator<Item = String>) -> Vec<String> {
+    build
+        .filter(|a| a != "--release")
+        .map(|a| if a == "build" { "check".to_string() } else { a })
+        .collect()
+}
+
 /// The workspace packages whose directory holds one of `files` (paths relative to the root).
 /// The workspace's crates, each with the workspace crates it depends on directly (`cargo
 /// metadata --no-deps`), keyed by the directory under the root (`ports/slean-lake`, `xtask`).
@@ -532,6 +575,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // spec 007 FR8: every SLEAN_* variable, log area, feature, key and flag is listed.
         eprintln!("pre-push: env-check");
         crate::env_check::check(&crate::util::repo_root())?;
+        // spec 004 FR1: the toolchain's runtime archive with its own features.
+        rt_static_check()?;
         // spec 016: every #[lean_export] and every import!'s ownership against the IR, and
         // every lean_ports! table's marks against the attributes (spec 004 FR20).
         eprintln!("pre-push: abi-verify");
@@ -696,8 +741,26 @@ fn resurrected_files<'a>(
 #[cfg(test)]
 mod tests {
     use super::{
-        check_unique_swaps, clean_index, resurrected_files, retry_build_reason, untracked_sources,
+        check_args, check_unique_swaps, clean_index, resurrected_files, retry_build_reason,
+        untracked_sources,
     };
+
+    /// spec 004 FR1: the toolchain's runtime archive is type-checked as `xtask slean` builds it:
+    /// the same package and features, without code generation (positive control: a command line
+    /// without `--release` keeps its other arguments).
+    #[test]
+    fn the_runtime_archive_is_checked_with_its_own_features() {
+        let (build, _) = crate::stdlib::rt_static_command("cargo", std::path::Path::new("/r"));
+        let a = check_args(build.get_args().map(|a| a.to_string_lossy().into_owned()));
+        assert_eq!(
+            a[..5],
+            ["check", "-p", "slean-rt-static", "--features", "abi"]
+        );
+        assert_eq!(
+            check_args(["build", "-p", "x"].map(String::from).into_iter()),
+            ["check", "-p", "x"]
+        );
+    }
 
     /// spec 004 FR24: a file the push adds back after main deleted it is named with the deleting
     /// commit; one a commit message says it restores, and a new file main never had, are not
