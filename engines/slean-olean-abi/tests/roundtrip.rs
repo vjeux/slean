@@ -717,13 +717,14 @@ fn unchanged_regions_are_shared_by_their_reads() {
     }
 }
 
-/// spec 036 FR3: v4.37's format 4 is format 3's layout under version 4, closures or not, with its
-/// trailer (closure offsets and library table) reserved in the compactor at once: each reservation
-/// rounds up to 8 bytes, so without closures the reserved size is the file's (format 3 reserved
-/// the count and the table apart, 8 bytes more), from which the next part of a chain is placed.
+/// spec 036 FR3: v4.37's format 4 (module.cpp's `OLEAN_VERSION`) is written closures allowed or
+/// not: the header, the data size and data, then the closure offsets and library table, that
+/// trailer reserved in the compactor at once. Each reservation rounds up to 8 bytes, so without
+/// closures the reserved size is the file's (v4.36's format 3 reserved the count and the table
+/// apart, 8 bytes more), from which the next part of a chain is placed.
 #[test]
-fn format_4_lays_out_format_3_with_one_trailer_reservation() {
-    use slean_olean_abi::externs::{new_state, save_part_as};
+fn format_4_reserves_its_trailer_at_once() {
+    use slean_olean_abi::externs::{new_state, save_part};
     init();
     // SAFETY: builds objects with slean-rt and compacts them.
     unsafe {
@@ -731,28 +732,20 @@ fn format_4_lays_out_format_3_with_one_trailer_reservation() {
         lean_ctor_set(data, 0, mk_str("format four"));
         lean_ctor_set_uint64(data, 8, 42);
         let key = mk_name("Format.Four");
-        let save = |allow: bool, v4: bool| {
+        let save = |allow: bool| {
             let mut st = new_state(key, Vec::new(), allow);
-            let bytes = save_part_as(&mut st, data, allow, v4).unwrap();
+            let bytes = save_part(&mut st, data).unwrap();
             (bytes, st.compactor.data().len())
         };
-        let (v4, reserved4) = save(false, true);
-        let (v4c, _) = save(true, true);
-        let (v3, reserved3) = save(true, false);
-        let (v2, _) = save(false, false);
-        assert_eq!((v4[5], v3[5], v2[5]), (4, 3, 2), "the header's version");
+        let (v4, reserved) = save(false);
+        let (v4c, _) = save(true);
+        assert_eq!(v4[5], 4, "the header's version");
         let data_size = u64::from_le_bytes(v4[88..96].try_into().unwrap()) as usize;
         // no closures: a count of 0 offsets and a table of 0 libraries
         assert_eq!(v4.len(), 96 + data_size + 8);
         assert_eq!(&v4[96 + data_size..], &[0u8; 8]);
         assert_eq!(v4, v4c, "the same file, closures allowed or not");
-        assert_eq!(&v4[6..], &v3[6..], "format 3's bytes past the version");
-        assert_eq!(reserved4, v4.len(), "the trailer reserved at once");
-        assert_eq!(
-            reserved3,
-            v3.len() + 8,
-            "format 3's count and table reserved apart"
-        );
+        assert_eq!(reserved, v4.len(), "the trailer reserved at once");
         lean_dec(data);
         lean_dec(key);
     }

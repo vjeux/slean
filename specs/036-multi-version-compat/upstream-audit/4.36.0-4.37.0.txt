@@ -64,13 +64,13 @@ engine-gated src/kernel/type_checker.h
 docs-ci-na src/lake/schemas/lakefile-toml-schema.json  # editor schema, not shipped in toolchains
 engine-gated src/lakefile.toml.in
 engine-gated src/library/CMakeLists.txt  # build-only: const_cache.cpp joins the build (its exports: that file's line)
-gap-open src/library/const_cache.cpp  # the 5 imported-constant cache exports are back (slean-frontend cpp/const_cache.rs); olean/db to confirm the cache against v4.37's
+ported src/library/const_cache.cpp  # slean-frontend cpp/const_cache.rs's 5 exports over slean-rt const_trie's LookupCache, checked against v4.37's (olean/db): the owned cache (cache? field, an external object) or the process-global one, which pins roots; keys the root's address and the name (lean_name_hash ^ root >> 4, lean_name_eq); a miss walks outside the heartbeat count; results multi-threaded, an entry never replaced; mod-idx forms give the index + 1, 0 for none. Sharded maps hold every entry instead of the probe-window table: same results
 engine-gated src/library/constructions/cases_on.cpp
 engine-gated src/library/dynlib.cpp  # reset_non_native_modules after a library loads: slean-ir keeps no non-native set (ir_interpreter.cpp's line)
 engine-gated src/library/instantiate_mvars.cpp
 ported src/library/ir_interpreter.cpp  # lean_mark_non_native_module (slean-ir-capi: the mark only spares C++'s native lookups for modules without native code, whose misses slean-ir caches); lean_run_init without a world argument; the in-place primitives and the symbol pointer cache are C++ speedups
 engine-gated src/library/ir_interpreter.h  # reset_non_native_modules's declaration
-gap-open src/library/module.cpp  # region read error texts (olean/db)
+ported src/library/module.cpp  # slean-olean-abi externs/reader (olean/db): OLEAN_VERSION 4 only (8070b65b9; format 2/3 reads refused, their writing removed), save/read/free without the world argument, the closure offsets and library table reserved at once (format_4_reserves_its_trailer_at_once), the read error texts with mmap_errno, the read's errno and the vm.max_map_count hint (8666627e9)
 engine-gated src/library/print.cpp
 engine-gated src/runtime/CMakeLists.txt  # build-only: uv/process.cpp joins the build
 gap-open src/runtime/cadical.cpp  # lean_cadical_solver_solve_with_terminator and resize are exported (slean-cadical binding.rs); left: CaDiCaL 3.0.1, where slean-cadical builds 2.1.2 (perf-sat)

@@ -1319,7 +1319,7 @@ pub unsafe fn save_image(
                 lean_inc(x);
                 lean_ctor_set(pair, 2, x);
             }
-            let bytes = save_part(&mut st, pair, true);
+            let bytes = save_part(&mut st, pair);
             lean_dec(pair);
             let bytes = bytes?;
             if bytes.len() <= window || !overlaps(base, bytes.len(), &deps_at_base) {

@@ -117,32 +117,15 @@ fn githash() -> String {
 }
 
 /// Lay out the next part of `st`'s chain for `data` and return the file's bytes (the body of
-/// `lean_compacted_region_save`), in format 4, the only one Lean v4.37 writes, closures or not.
-pub unsafe fn save_part(
-    st: &mut SaveState,
-    data: b_lean_obj_arg,
-    allow_closures: bool,
-) -> Result<Vec<u8>, String> {
-    // SAFETY: as this function's contract.
-    unsafe { save_part_as(st, data, allow_closures, true) }
-}
-
-/// [`save_part`] in format 4 (v4.37's, `v4`) or in format 3 or 2 (v4.36's, by `allow_closures`).
-pub unsafe fn save_part_as(
-    st: &mut SaveState,
-    data: b_lean_obj_arg,
-    allow_closures: bool,
-    v4: bool,
-) -> Result<Vec<u8>, String> {
+/// `lean_compacted_region_save`), in format 4, the only one Lean v4.37 writes, closures allowed
+/// ([`new_state`]'s) or not.
+///
+/// # Safety
+/// `data` is a live object (borrowed) that `st`'s compactor may read.
+pub unsafe fn save_part(st: &mut SaveState, data: b_lean_obj_arg) -> Result<Vec<u8>, String> {
     let c = &mut st.compactor;
-    // v4.37 (spec 036 FR3): format 4 only, always laid out as format 3 (module.cpp's OLEAN_VERSION)
-    let version = if v4 {
-        4
-    } else if allow_closures {
-        3
-    } else {
-        2
-    };
+    // v4.37 (spec 036 FR3): module.cpp's `OLEAN_VERSION`.
+    let version = 4;
     // The part's layout: slean-olean's, as its own parts'.
     let p = c.begin_part(version);
     let header = Header {
@@ -164,10 +147,7 @@ pub unsafe fn save_part_as(
         replacements: &st.replacements,
     };
     c.compact_root(&graph, root).map_err(|e| e.to_string())?;
-    if version == 2 {
-        return Ok(c.end_part(p, &header, &[]));
-    }
-    // v3 and v4: the closure offsets (from the part's data) and the library table.
+    // The closure offsets (from the part's data) and the library table.
     let data_offset = c.part_data(&p);
     let offsets = c.take_closure_offsets();
     let funs: Vec<usize> = offsets
@@ -267,7 +247,7 @@ pub unsafe extern "C" fn lean_compacted_region_save(
         };
         let st = &mut *(lean_get_external_data(handle) as *mut SaveState);
         let path = str_of(fname);
-        let result = save_part(st, data, allow)
+        let result = save_part(st, data)
             .map_err(|e| format!("failed to write '{path}': {e}"))
             .and_then(|bytes| {
                 // spec 017: kept in memory by a `.slean` writer ([`capture_saves`]).
@@ -276,7 +256,7 @@ pub unsafe extern "C" fn lean_compacted_region_save(
                 };
                 write_atomically(&path, &bytes)?;
                 // spec 017 FR22: a region with closures is read back only as this user's own.
-                if bytes.get(5) == Some(&3) || (allow && bytes.get(5) == Some(&4)) {
+                if allow {
                     crate::valid_cache::seal_snapshot(&path);
                 }
                 Ok(())
