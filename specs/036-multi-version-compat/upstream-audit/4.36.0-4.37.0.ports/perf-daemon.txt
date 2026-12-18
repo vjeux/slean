@@ -1,0 +1,21 @@
+# port-drift 4.36.0 -> 4.37.0 (spec 036 FR5), perf-daemon's lanes' ledger (md-foundations, md-block,
+# md-inline, …): the ported declarations whose Lean source v4.37.0 changed or removed that these
+# lanes accounted for, one `<decl>  # <how>` a line, sorted by declaration: re-ported (name the
+# commit), or checked to compute as before (say why). `cargo xtask port-drift --strict` fails on a
+# declaration two files list.
+Lean.Html.characterReference?  # re-ported in ed59c06ce (numericCharacterReference?, Lean.Html.CharRef)
+Std.Time.DateTime.format  # re-ported in ad07c6686 (format.rs's formatter is v4.37's formatWith/fieldValue?: padFourDigitYear, formatOffsetX, formatGmtOffset, zoneLabel)
+Std.Time.DateTime.fromISO8601String  # re-ported in ad07c6686 (parse.rs's generic_parse is v4.37's parser: reserve, DateBuilder.build)
+Std.Time.DateTime.toISO8601String  # re-ported in ad07c6686 (the v4.37 formatter: uuuu through padFourDigitYear)
+Std.Time.GenericFormat.parseBuilder  # re-ported in ad07c6686 (builderParser.go passes reservedDigits of the rest)
+Std.Time.PlainDate.parse  # re-ported in ad07c6686 (format.rs's uuuu is v4.37's parseFourDigitYear true (some 0))
+Std.Time.PlainDateTime.addNanoseconds  # re-ported in cc6f7edcc (its ofWallTime is v4.37's: PlainDate.ofEpochDay, PlainTime.ofNanoseconds)
+Std.Time.TimeZone.Offset.toIsoString  # re-ported in 0a05f862f (seconds when they are not zero)
+_private.Std.Time.Format.Basic.0.Std.Time.GenericFormat.builderParser.go  # re-ported in ad07c6686 (parseWith config (reservedDigits xs))
+_private.Std.Time.Format.Basic.0.Std.Time.exactlyChars.go  # computes as before: its source is unchanged, and the `parse` it calls is its parser argument
+_private.Std.Time.Format.Basic.0.Std.Time.parseFlexibleNum  # computes as before: it and parseAtLeastNum have the same text in 4.36.0 and 4.37.0
+_private.Std.Time.Format.Basic.0.Std.Time.parseNatToBounded  # computes as before: its source is unchanged, and the parser it runs is its argument
+_private.Std.Time.Format.Basic.0.Std.Time.parseNum  # re-ported in ad07c6686 (v4.37's digit-by-digit form, same values and errors; owned size, no boxed form)
+_private.Std.Time.Format.Basic.0.Std.Time.parseOffset  # computes as before: its source is unchanged; the `getD` it calls is Option.getD, not the removed Awareness.getD
+_private.Std.Time.Format.Basic.0.Std.Time.parseSigned  # computes as before: its source is unchanged, and the parser it runs is its argument
+_private.Std.Time.Format.Basic.0.Std.Time.parseWith  # re-ported in ad07c6686 (reserve, parseVarWidthNum, parseFourDigitYear, parseField, the name tables, parseZoneId, parseGmtOffset, parseOffsetX)
