@@ -390,7 +390,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // -2 (runtime, spec 003 FR19): realPath and the profiler's name printing over the frame.
     // +1 (runtime, Dec 17, spec 011 FR33): os::process_symbol_table, Windows: the in-process
     // symbol table read whole, which an import image's save names closure code from.
-    ("slean-rt-core", 944),
+    // -26 (lean-4.35.0, multi-version and runtime, Dec 17): v4.35.0 has no `close`,
+    // `waitAcceptable`, receive-size or send-buffer checks, buffered signals or async-waker
+    // accounting (the 4.36 and 4.37 machinery, removed from this branch).
+    ("slean-rt-core", 918),
     // spec 003 DEC-4 (Dec 12, olean/db's OK, frontend): the .olean reader, writer and import maps
     // (SAFETY.md tier 1: region mapping, object layouts), every block under a SAFETY comment or
     // its function's `# Safety` contract. +1 (Dec 12, coordinator's OK: AlreadyImported for Rust
