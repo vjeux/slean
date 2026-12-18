@@ -3351,6 +3351,9 @@ lean_obj::lean_module_init! {
             init l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn_00___x40_Lean_Elab_DeprecatedArg_3307094584____hygCtx___hyg_2_,
         ];
     }
+    "Lean.Elab.DeprecatedSyntax" {
+        imports ["Lean.Elab.DeprecatedSyntax.Basic"];
+    }
     "Lean.Elab.DeprecatedSyntax.Basic" {
         imports [
             "Lean.MonadEnv",
@@ -7080,6 +7083,12 @@ lean_obj::lean_module_init! {
         steps [
             init l___private_Lean_Linter_ConstructorAsVariable_0__Lean_Linter_initFn_00___x40_Lean_Linter_ConstructorAsVariable_4011908533____hygCtx___hyg_4_ -> l_Lean_Linter_linter_constructorNameAsVariable,
             init l___private_Lean_Linter_ConstructorAsVariable_0__Lean_Linter_initFn_00___x40_Lean_Linter_ConstructorAsVariable_3137021433____hygCtx___hyg_2_,
+        ];
+    }
+    "Lean.Linter.CoreInternal" {
+        imports ["Lean.Linter.InternalModule"];
+        steps [
+            init l___private_Lean_Linter_CoreInternal_0__Lean_Linter_initFn_00___x40_Lean_Linter_CoreInternal_1474010344____hygCtx___hyg_2_,
         ];
     }
     "Lean.Linter.DefProp" {
