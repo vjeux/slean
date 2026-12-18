@@ -24,10 +24,12 @@ theorem usesBad : 1 = 2 := bad.elim
 #print axioms usesBad
 
 -- A check that times out in the kernel, and one within the limit: the kernel's check of
--- `sumUpTo 30000` is far past `maxHeartbeats 264` (slean's kernel does not count Lean's heartbeats,
--- spec 014 DEC-16, so no check near the limit), `sumUpTo 3000`'s within 265. `slowFirst`'s long
--- check comes first, so that the speculative checks of the two finish before their real checks
--- start (the one at 265 is used, the one at 264 times out and the real check reports it).
+-- `sumUpTo 30000` is far past `maxHeartbeats 399`, `sumUpTo 3000`'s well within 400, in stock Lean
+-- v4.33.1 to v4.37.0 (whose own boundary for `sumUpTo 3000` is 265 up to v4.36.0 and 295 in
+-- v4.37.0) and in slean, whose kernel does not count Lean's heartbeats (spec 014 DEC-16): no check
+-- is near its limit. `slowFirst`'s long check comes first, so that the speculative checks of the two
+-- finish before their real checks start (the one at 400 is used, the one at 399 times out and the
+-- real check reports it).
 def addKernelDecide (n : Name) (len : Nat) : Elab.Term.TermElabM Unit := do
   let total := len * (len - 1) / 2
   let type ← Elab.Term.elabType (← `((List.range $(quote len)).foldl (· + ·) 0 = $(quote total)))
@@ -43,10 +45,10 @@ run_elab addKernelDecide `slowFirst 12000
 
 /-- error: (kernel) deterministic timeout -/
 #guard_msgs in
-set_option maxHeartbeats 264 in
+set_option maxHeartbeats 399 in
 run_elab addKernelDecide `sumUpTo30000Timeout 30000
 
-set_option maxHeartbeats 265 in
+set_option maxHeartbeats 400 in
 run_elab addKernelDecide `sumUpTo3000 3000
 
 def double (n : Nat) : Nat := n + n
