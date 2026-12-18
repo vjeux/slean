@@ -3,6 +3,11 @@
 # sorted by declaration: re-ported (name the commit), or checked to compute as before (say why).
 # Each lane keeps its own file here (`<lane>.txt`); `cargo xtask port-drift --strict` fails on a
 # declaration two files list.
+BitVec.clz  # re-ported in 53dff2c27 (noncomputable in 4.37: the runtime form through Nat.log2) and 673903147 (clz.log2Aux's owned arguments)
+Dyadic.ofIntWithPrec  # computes as before: Int.trailingZeros became an extern of the same count
+Dyadic.toRat  # re-ported in bb3e45126 (4.37 only adds @[coe])
+IO.Process.output  # re-ported in 53dff2c27 (through binOutput and decodeOutput)
+IO.Process.run  # re-ported in 53dff2c27 (through binOutput and decodeOutput)
 Lean.CollectFVars.State  # re-ported in 457285ea5 (pointer-compared visited set, State.ofFVarSet)
 Lean.CollectFVars.instInhabitedState  # re-ported in 457285ea5 (`⟨{}⟩` through the EmptyCollection instance)
 Lean.CollectFVars.main  # re-ported in 457285ea5 (equal free variables that are different objects collected once)
@@ -23,12 +28,22 @@ Lean.Expr.cleanupAnnotations  # re-ported in 120bb10af (structural, no per-step 
 Lean.Expr.consumeTypeAnnotations  # re-ported in 120bb10af (structural, no per-step Expr.eqv)
 Lean.Expr.hash  # computes as before: `e.data.hash.toUInt64` is the UInt32 hash zero-extended, as `c.toUInt32.toUInt64` was
 Lean.Expr.instantiateLevelParams  # computes as before: instantiateLevelParamsImpl (lean_expr_instantiate_level_params) is instantiateLevelParamsCore over getParamSubst, natively
-Lean.JsonNumber.toString  # re-ported in ab78e34ce
 Lean.Json.Parser.any  # re-ported in ab78e34ce
 Lean.Json.Parser.anyCore  # re-ported in ab78e34ce
 Lean.Json.Parser.arrayCore  # re-ported in ab78e34ce
 Lean.Json.Parser.objectCore  # re-ported in ab78e34ce
+Lean.JsonNumber.toString  # re-ported in ab78e34ce
+Lean.Name.append  # computes as before: its changed helper is List.append, made noncomputable with the same result
+Lean.Name.hasNum  # re-ported in b5d178c45 (moved to Init.Meta.Defs, same cases)
+Lean.Name.hash  # computes as before: mixHash is unchanged; 4.37 adds mixHash32 next to it
+Lean.Name.reprPrec  # re-ported in b5d178c45 (hasNum moved, same result)
+Lean.Omega.LinearCombo.instToString  # re-ported in 673903147 (a foldl over the coefficients, the same string)
+Lean.Parser.Tactic.Grind.vcgen  # re-ported in 8393394c5 (`colGt &" simp" [simp lemmas]` replaces `simplifying_assumptions`)
+Lean.Parser.Tactic.vcgen  # re-ported in 8393394c5 (`colGt &" simp" [simp lemmas]` replaces `simplifying_assumptions`)
 Lean.checkExponent  # re-ported in ab78e34ce
+Lean.deprecated  # computes as before: only its doc comment changed
+Lean.expandMacros  # computes as before: only its doc comment changed
+Lean.instAppendName  # computes as before: Name.append is unchanged (its List.append helper has the same result)
 Lean.isPrivateName  # re-ported in ab78e34ce (private iff a num component closes a private prefix)
 Lean.isPrivatePrefix  # computes as before: only its doc comment and `@[inline]` changed
 Lean.mkPrivateNameCore  # re-ported in ab78e34ce (appendCore)
@@ -36,6 +51,32 @@ Lean.privatePrefix?  # re-ported in ab78e34ce
 Lean.privateToUserName  # re-ported in ab78e34ce
 Lean.privateToUserName?  # re-ported in ab78e34ce
 Lean.runInitAttrsForModules  # re-ported in d82be5102 (runInitAttrForMod's result discarded)
+Std.instToStringCancellationReason  # computes as before: 4.37 only made CancellationToken's state private
+String.Internal.isPrefixOfImpl  # computes as before: String.isPrefixOf is unchanged; the changed `isPrefixOf` is another of the module
+String.Internal.offsetOfPosImpl  # computes as before: String.offsetOfPos is unchanged; the changed `offsetOfPos` is another of the module
+String.Internal.posOfImpl  # computes as before: its `find` moved to Init.Data.String.Slice.Pattern with the same search
+String.Slice  # computes as before: only its doc comments changed
+String.Slice.Pos.get!  # computes as before: only its position and doc comment changed
+String.Slice.Pos.get?  # computes as before: only its position and doc comment changed
+String.Slice.Pos.next!  # computes as before: Slice.Pos.next is noncomputable in 4.37, its runtime form the same position
+String.Slice.Pos.next?  # computes as before: Slice.Pos.next is noncomputable in 4.37, its runtime form the same position
+String.Slice.Pos.nextFast  # re-ported in e0038ddf9 (the runtime form of the noncomputable next)
+String.Slice.Pos.nextn  # computes as before: Slice.Pos.next is noncomputable in 4.37, its runtime form the same position
+String.Slice.Pos.prevn  # computes as before: only its doc comment changed (the start position, as the code already did)
+String.Slice.beq  # computes as before: Pattern.Internal.memcmpSlice over utf8ByteSize compares the same bytes as Internal.memcmpSlice over rawEndPos
+String.Slice.copy  # computes as before: Slice.copy is unchanged; the changed `copy` is another of the module
+String.Slice.instDecidableLE  # re-ported in e0038ddf9 (`¬t < s`)
+String.Slice.instLE  # computes as before: a Prop instance, erased (`¬y < x` in 4.37)
+String.Slice.instLT  # computes as before: a Prop instance, erased (`x.blt y = true` in 4.37)
+String.Slice.instOrd  # computes as v4.37: `compare := Slice.compare`, the pap of String.Slice.compare (lean_consts)
+String.Slice.isNat  # computes as before: moved to Init.Data.String.Slice.Numeric with only doc changes
+String.Slice.toNat!  # re-ported in f5f29d55e (its panic names Init.Data.String.Slice.Numeric:109:4)
+String.Slice.trimAscii  # computes as before: trimAsciiEnd moved with the same body
+String.firstDiffPos  # computes as before: Slice.Pos.next is noncomputable in 4.37, its runtime form the same position
+String.pos!  # re-ported in f5f29d55e (panic position); its ofToSlice helper computes the same position
+Substring.Raw.Internal.extractImpl  # computes as before: Substring.Raw.extract is unchanged; the changed `extract` is another of the module
+Substring.Raw.Internal.toStringImpl  # computes as before: Substring.Raw.toString is unchanged; the changed `toString` is another of the module
+Substring.Raw.toName  # computes as before: `comps.toArray.foldr` folds the same components as `comps.foldr`
 _private.Lean.Compiler.InitAttr.0.Lean.runInitAttrForMod  # re-ported in d82be5102 (noNative, IO Bool)
 _private.Lean.Compiler.InitAttr.0.Lean.runInitAttrs  # re-ported in d82be5102 (builds noNative)
 _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ExplicitBoxing.654907530._hygCtx._hyg.2  # computes as v4.37: the pass's changed helper (Nat.isPossibleRef) re-ported in e0b1b1f73
@@ -47,3 +88,4 @@ _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.impureIrrelevantTy
 _private.Lean.Compiler.LCNF.ToMono.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToMono.1770774466._hygCtx._hyg.2  # computes as v4.37: the pass's changed helper (USize joins casesUIntToMono) re-ported in e0b1b1f73
 _private.Lean.Data.Json.Printer.0.Lean.Json.escapeTable  # computes as v4.37: bytes 0x80 and up need no escaping, as the Rust table already had
 _private.Lean.PrivateName.0.Lean.privateToUserNameAux  # re-ported in ab78e34ce
+runST  # computes as before: Void became ST.Internal.Void, erased at run time
