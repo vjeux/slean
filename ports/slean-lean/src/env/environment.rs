@@ -6858,3 +6858,146 @@ pub(crate) fn replace_map_keys(
     }
     Ok(env)
 }
+
+/// spec 043 FR3: `final_` with the values of the declaration-keyed map extension at `idx` that
+/// `before` does not map (the keys the later commands added) mapped by `f`, where the environment
+/// keeps that state (the private base environment, the checked one): the later commands'
+/// declaration ranges moved by the lines an edit added or removed above them.
+pub(crate) fn map_later_values(
+    final_: LeanEnvironment,
+    before: &LeanEnvironment,
+    idx: usize,
+    f: &dyn Fn(&Obj) -> Obj,
+) -> Result<LeanEnvironment, String> {
+    fn patch(fs: Obj, bs: &Obj, f: &dyn Fn(&Obj) -> Obj) -> Obj {
+        let fs = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&fs).clone();
+        let bs = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(bs);
+        let bmap = TreeMap::<Name, Obj>::cast_ref(bs.state());
+        let fmap = TreeMap::<Name, Obj>::cast_ref(fs.state()).clone();
+        let later: Vec<(Name, Obj)> = fmap.foldl(Vec::new(), |mut v, k, x| {
+            if !bmap.contains(quick_cmp, k) {
+                v.push((k.clone(), f(x)));
+            }
+            v
+        });
+        let fmap = later
+            .into_iter()
+            .fold(fmap, |m, (k, x)| m.insert(quick_cmp, k, x));
+        fs.with_state(fmap.into_obj()).into_obj()
+    }
+    let at = |exts: &LArray<Obj>| -> Option<Obj> {
+        let s = exts.get(idx)?.clone();
+        Some(crate::env::lazy_import::force(idx, s))
+    };
+    let mut env = final_;
+    if let (Some(fs), Some(bs)) = (
+        at(env.base().private().extensions()),
+        at(before.base().private().extensions()),
+    ) && !fs.ptr_eq(&bs)
+    {
+        let patched = patch(fs, &bs, f);
+        env = env.update_base(|b| {
+            b.update_private(|k| {
+                k.update_extensions(|mut exts| {
+                    {
+                        let mut a = exts.make_mut();
+                        a.set(idx, patched);
+                    }
+                    exts
+                })
+            })
+        });
+    }
+    let (Some(fk), Some(bk)) = (env.checked().try_get().cloned(), before.checked().try_get())
+    else {
+        return Err("a checked environment is still being computed".into());
+    };
+    if let (Some(fs), Some(bs)) = (at(fk.extensions()), at(bk.extensions()))
+        && !fs.ptr_eq(&bs)
+    {
+        let patched = patch(fs, &bs, f);
+        let k = fk.update_extensions(|mut exts| {
+            {
+                let mut a = exts.make_mut();
+                a.set(idx, patched);
+            }
+            exts
+        });
+        env = env.with_checked(Task::pure(k));
+    }
+    Ok(env)
+}
+
+/// spec 043 FR3: `final_` with the entries of the simple persistent extension at `idx` (its state
+/// a list of the module's entries, newest first, and a `PersistentArray` of them in order: Lean's
+/// `moduleDocExt`) that `before` does not have mapped by `f`, in its private base environment:
+/// the later commands' module documentation moved by the lines an edit added or removed above
+/// them. `Err` when the list does not end with `before`'s.
+pub(crate) fn map_later_list_entries(
+    final_: LeanEnvironment,
+    before: &LeanEnvironment,
+    idx: usize,
+    f: &dyn Fn(&Obj) -> Obj,
+) -> Result<LeanEnvironment, String> {
+    use lean_types::lean::data::persistent_array::PersistentArray;
+    use slean_rt::containers::persistent_array::PersistentArrayExt;
+    let at = |e: &LeanEnvironment| -> Option<Obj> {
+        let s = e.base().private().extensions().get(idx)?.clone();
+        Some(crate::env::lazy_import::force(idx, s))
+    };
+    let (Some(fs), Some(bs)) = (at(&final_), at(before)) else {
+        return Ok(final_);
+    };
+    if fs.ptr_eq(&bs) {
+        return Ok(final_);
+    }
+    let fs = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&fs).clone();
+    let bs = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&bs);
+    let fpair = lean_types::Prod::<List<Obj>, PersistentArray<Obj>>::cast_ref(fs.state()).clone();
+    let bpair = lean_types::Prod::<List<Obj>, PersistentArray<Obj>>::cast_ref(bs.state());
+    // The list: the entries before `before`'s list, mapped, then `before`'s list itself.
+    let stop = bpair.fst().as_obj().clone();
+    let mut later = Vec::new();
+    let mut l = fpair.fst().clone();
+    loop {
+        if l.as_obj().ptr_eq(&stop) {
+            break;
+        }
+        let next = match l.view() {
+            lean_types::containers::ListView::Nil => {
+                return Err("the extension's list does not end with the earlier one's".into());
+            }
+            lean_types::containers::ListView::Cons { head, tail } => {
+                later.push(f(head));
+                tail.clone()
+            }
+        };
+        l = next;
+    }
+    let mut list = bpair.fst().clone();
+    for e in later.into_iter().rev() {
+        list = List::cons(e, list);
+    }
+    // The array: the entries past `before`'s, mapped.
+    let mut arr = fpair.snd().clone();
+    for i in PersistentArrayExt::size(bpair.snd())..PersistentArrayExt::size(&arr) {
+        let mapped = arr.get(i).map(f);
+        if let Some(x) = mapped {
+            arr = arr.set(i, x);
+        }
+    }
+    let patched = fs
+        .with_state(lean_types::Prod::new(list, arr).into_obj())
+        .into_obj();
+    Ok(final_.update_base(|b| {
+        b.update_private(|k| {
+            k.update_extensions(|mut exts| {
+                {
+                    let mut a = exts.make_mut();
+                    a.set(idx, patched);
+                }
+                exts
+            })
+        })
+    }))
+}
