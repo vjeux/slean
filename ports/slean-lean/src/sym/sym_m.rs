@@ -1472,3 +1472,158 @@ pub fn expand_report_dbg_issue_macro(
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
 #[path = "sym_m/derived.rs"]
 pub mod derived;
+
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.doElemReportDbgIssue!__", module = "Lean.Meta.Sym.SymM")] pub c_l_lean_meta_sym_doelemreportdbgissue_x21 "Lean.Meta.Sym.doElemReportDbgIssue!__" = {
+        let x_1 = c_l_lean_meta_sym_doelemreportdbgissue_x21_00_closed_5();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportdbgissue_x21_00_closed_0 "Lean.Meta.Sym.doElemReportDbgIssue!__._closed_0" = {
+        let x_1 = s("doElemReportDbgIssue!__");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportdbgissue_x21_00_closed_1 "Lean.Meta.Sym.doElemReportDbgIssue!__._closed_1" = {
+        let x_1 = c_l_lean_meta_sym_doelemreportdbgissue_x21_00_closed_0();
+        let x_2 = c_l_private_lean_meta_sym_symm_0_lean_meta_sym_initfn_closed_7_00_x40_lean_meta_sym_symm_3481378630_hygctx_hyg_4();
+        let x_3 = c_l_private_lean_meta_sym_symm_0_lean_meta_sym_initfn_closed_6_00_x40_lean_meta_sym_symm_3481378630_hygctx_hyg_4();
+        let x_4 = c_l_private_lean_meta_sym_symm_0_lean_meta_sym_initfn_closed_5_00_x40_lean_meta_sym_symm_3481378630_hygctx_hyg_4();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportdbgissue_x21_00_closed_2 "Lean.Meta.Sym.doElemReportDbgIssue!__._closed_2" = {
+        let x_1 = s("reportDbgIssue!");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportdbgissue_x21_00_closed_3 "Lean.Meta.Sym.doElemReportDbgIssue!__._closed_3" = {
+        let x_1 = c_l_lean_meta_sym_doelemreportdbgissue_x21_00_closed_2();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportdbgissue_x21_00_closed_4 "Lean.Meta.Sym.doElemReportDbgIssue!__._closed_4" = {
+        let x_1 = c_l_lean_meta_sym_doelemreportissue_x21_00_closed_14();
+        let x_2 = c_l_lean_meta_sym_doelemreportdbgissue_x21_00_closed_3();
+        let x_3 = c_l_lean_meta_sym_doelemreportissue_x21_00_closed_3();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportdbgissue_x21_00_closed_5 "Lean.Meta.Sym.doElemReportDbgIssue!__._closed_5" = {
+        let x_1 = c_l_lean_meta_sym_doelemreportdbgissue_x21_00_closed_4();
+        let x_2 = boxed(1022);
+        let x_3 = c_l_lean_meta_sym_doelemreportdbgissue_x21_00_closed_1();
+        let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.doElemReportIssue!__", module = "Lean.Meta.Sym.SymM")] pub c_l_lean_meta_sym_doelemreportissue_x21 "Lean.Meta.Sym.doElemReportIssue!__" = {
+        let x_1 = c_l_lean_meta_sym_doelemreportissue_x21_00_closed_16();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportissue_x21_00_closed_0 "Lean.Meta.Sym.doElemReportIssue!__._closed_0" = {
+        let x_1 = s("doElemReportIssue!__");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportissue_x21_00_closed_1 "Lean.Meta.Sym.doElemReportIssue!__._closed_1" = {
+        let x_1 = c_l_lean_meta_sym_doelemreportissue_x21_00_closed_0();
+        let x_2 = c_l_private_lean_meta_sym_symm_0_lean_meta_sym_initfn_closed_7_00_x40_lean_meta_sym_symm_3481378630_hygctx_hyg_4();
+        let x_3 = c_l_private_lean_meta_sym_symm_0_lean_meta_sym_initfn_closed_6_00_x40_lean_meta_sym_symm_3481378630_hygctx_hyg_4();
+        let x_4 = c_l_private_lean_meta_sym_symm_0_lean_meta_sym_initfn_closed_5_00_x40_lean_meta_sym_symm_3481378630_hygctx_hyg_4();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportissue_x21_00_closed_10 "Lean.Meta.Sym.doElemReportIssue!__._closed_10" = {
+        let x_1 = s("term");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportissue_x21_00_closed_11 "Lean.Meta.Sym.doElemReportIssue!__._closed_11" = {
+        let x_1 = c_l_lean_meta_sym_doelemreportissue_x21_00_closed_10();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportissue_x21_00_closed_12 "Lean.Meta.Sym.doElemReportIssue!__._closed_12" = {
+        let x_1 = boxed(0);
+        let x_2 = c_l_lean_meta_sym_doelemreportissue_x21_00_closed_11();
+        let x_3 = ctor(7, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportissue_x21_00_closed_13 "Lean.Meta.Sym.doElemReportIssue!__._closed_13" = {
+        let x_1 = c_l_lean_meta_sym_doelemreportissue_x21_00_closed_12();
+        let x_2 = c_l_lean_meta_sym_doelemreportissue_x21_00_closed_9();
+        let x_3 = ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportissue_x21_00_closed_14 "Lean.Meta.Sym.doElemReportIssue!__._closed_14" = {
+        let x_1 = c_l_lean_meta_sym_doelemreportissue_x21_00_closed_12();
+        let x_2 = c_l_lean_meta_sym_doelemreportissue_x21_00_closed_13();
+        let x_3 = c_l_lean_meta_sym_doelemreportissue_x21_00_closed_7();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportissue_x21_00_closed_15 "Lean.Meta.Sym.doElemReportIssue!__._closed_15" = {
+        let x_1 = c_l_lean_meta_sym_doelemreportissue_x21_00_closed_14();
+        let x_2 = c_l_lean_meta_sym_doelemreportissue_x21_00_closed_5();
+        let x_3 = c_l_lean_meta_sym_doelemreportissue_x21_00_closed_3();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportissue_x21_00_closed_16 "Lean.Meta.Sym.doElemReportIssue!__._closed_16" = {
+        let x_1 = c_l_lean_meta_sym_doelemreportissue_x21_00_closed_15();
+        let x_2 = boxed(1022);
+        let x_3 = c_l_lean_meta_sym_doelemreportissue_x21_00_closed_1();
+        let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportissue_x21_00_closed_2 "Lean.Meta.Sym.doElemReportIssue!__._closed_2" = {
+        let x_1 = s("andthen");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportissue_x21_00_closed_3 "Lean.Meta.Sym.doElemReportIssue!__._closed_3" = {
+        let x_1 = c_l_lean_meta_sym_doelemreportissue_x21_00_closed_2();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportissue_x21_00_closed_4 "Lean.Meta.Sym.doElemReportIssue!__._closed_4" = {
+        let x_1 = s("reportIssue!");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportissue_x21_00_closed_5 "Lean.Meta.Sym.doElemReportIssue!__._closed_5" = {
+        let x_1 = c_l_lean_meta_sym_doelemreportissue_x21_00_closed_4();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportissue_x21_00_closed_6 "Lean.Meta.Sym.doElemReportIssue!__._closed_6" = {
+        let x_1 = s("orelse");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportissue_x21_00_closed_7 "Lean.Meta.Sym.doElemReportIssue!__._closed_7" = {
+        let x_1 = c_l_lean_meta_sym_doelemreportissue_x21_00_closed_6();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportissue_x21_00_closed_8 "Lean.Meta.Sym.doElemReportIssue!__._closed_8" = {
+        let x_1 = s("interpolatedStr");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_sym_doelemreportissue_x21_00_closed_9 "Lean.Meta.Sym.doElemReportIssue!__._closed_9" = {
+        let x_1 = c_l_lean_meta_sym_doelemreportissue_x21_00_closed_8();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_sym_symm_0_lean_meta_sym_initfn_closed_5_00_x40_lean_meta_sym_symm_3481378630_hygctx_hyg_4 "_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.initFn._closed_5._@.Lean.Meta.Sym.SymM.3481378630._hygCtx._hyg.4" = {
+        let x_1 = s("Lean");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_sym_symm_0_lean_meta_sym_initfn_closed_6_00_x40_lean_meta_sym_symm_3481378630_hygctx_hyg_4 "_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.initFn._closed_6._@.Lean.Meta.Sym.SymM.3481378630._hygCtx._hyg.4" = {
+        let x_1 = s("Meta");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_sym_symm_0_lean_meta_sym_initfn_closed_7_00_x40_lean_meta_sym_symm_3481378630_hygctx_hyg_4 "_private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.initFn._closed_7._@.Lean.Meta.Sym.SymM.3481378630._hygCtx._hyg.4" = {
+        let x_1 = s("Sym");
+        x_1
+    } }
+}

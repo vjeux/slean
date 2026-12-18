@@ -42,7 +42,6 @@ use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 type Res<T> = Result<T, Exception>;
 
 name! {
-    UVAR_PREFIX = "_uvar",
     EQ = "Eq",
     HADD = "HAdd.hAdd",
 }
@@ -85,10 +84,15 @@ pub fn pattern_is_proof(p: &Pattern, i: usize) -> bool {
     }
 }
 
+/// `uvarPrefix` (private): `_uvar`, the prefix of the pattern's universe variables.
+fn uvar_prefix() -> Name {
+    Name::from_obj(lean_consts::c_l_private_lean_meta_sym_pattern_0_lean_meta_sym_uvarprefix())
+}
+
 /// `isUVar n`: `n` is `_uvar.i`.
 pub fn is_uvar(n: &Name) -> bool {
     match n.view() {
-        NameView::Num { pre, .. } => pre == UVAR_PREFIX.get(),
+        NameView::Num { pre, .. } => *pre == uvar_prefix(),
         _ => false,
     }
 }
@@ -96,7 +100,7 @@ pub fn is_uvar(n: &Name) -> bool {
 /// `isUVar? n`: `i` when `n` is `_uvar.i`.
 pub fn is_uvar_q(n: &Name) -> Option<usize> {
     match n.view() {
-        NameView::Num { pre, i } if pre == UVAR_PREFIX.get() => {
+        NameView::Num { pre, i } if *pre == uvar_prefix() => {
             Some(i.to_u64().map_or(usize::MAX, |v| v as usize))
         }
         _ => None,
@@ -2032,7 +2036,7 @@ pub fn entry_is_def_eq_types(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
 
 /// `uvarPrefix`'s `i`th universe variable, `_uvar.i`.
 fn uvar(i: usize) -> Name {
-    Name::num(UVAR_PREFIX.get().clone(), Nat::from_u64(i as u64))
+    Name::num(uvar_prefix(), Nat::from_u64(i as u64))
 }
 
 /// A Lean list from a vector.
@@ -2592,4 +2596,26 @@ pub fn entry_mk_pattern_from_expr_with_key(
         zeta_reduce_lhs_only,
     )?;
     Ok(lean_types::Prod::new(p, a))
+}
+
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::s;
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.uvarPrefix", module = "Lean.Meta.Sym.Pattern")] pub c_l_private_lean_meta_sym_pattern_0_lean_meta_sym_uvarprefix "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.uvarPrefix" = {
+        let x_1 = c_l_private_lean_meta_sym_pattern_0_lean_meta_sym_uvarprefix_closed_1();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_sym_pattern_0_lean_meta_sym_uvarprefix_closed_0 "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.uvarPrefix._closed_0" = {
+        let x_1 = s("_uvar");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_sym_pattern_0_lean_meta_sym_uvarprefix_closed_1 "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.uvarPrefix._closed_1" = {
+        let x_1 = c_l_private_lean_meta_sym_pattern_0_lean_meta_sym_uvarprefix_closed_0();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
 }

@@ -62,3 +62,23 @@ pub fn inst_beq_lam(a: &Obj, b: &Obj) -> bool {
 pub fn inst_beq_unsafe(a: &Obj, b: &Obj) -> bool {
     object_ptr_beq(a, b)
 }
+
+lean_obj::import! {
+    /// `instBEqObjectPtr`'s `beq` (`_lam_0._boxed`).
+    pap fn inst_beq_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_instBEqObjectPtr___lam__0___boxed" / 2;
+    /// `instHashableObjectPtr`'s `hash` (`_lam_0._boxed`).
+    pap fn inst_hashable_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Sym_instHashableObjectPtr___lam__0___boxed" / 1;
+}
+
+/// This module's closed constants (spec 016): the instances (a structure of one field is its
+/// field: the closure).
+pub mod lean_consts {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.instBEqObjectPtr", module = "Lean.Meta.Sym.ObjectPtr")] pub c_l_lean_meta_sym_instbeqobjectptr "Lean.Meta.Sym.instBEqObjectPtr" = {
+        lean_obj::Value::into_obj(super::inst_beq_pap())
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Sym.instHashableObjectPtr", module = "Lean.Meta.Sym.ObjectPtr")] pub c_l_lean_meta_sym_insthashableobjectptr "Lean.Meta.Sym.instHashableObjectPtr" = {
+        lean_obj::Value::into_obj(super::inst_hashable_pap())
+    } }
+}
