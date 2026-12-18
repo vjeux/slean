@@ -5782,7 +5782,7 @@ pub fn merge_failures(m: &mut TermM<'_>, failures: LArray<Obj>) -> Result<Obj> {
                 slean_init::system::init::util::mk_panic_message_with_decl(
                     &LString::new("Lean.Elab.App"),
                     &LString::new("_private.Lean.Elab.App.0.Lean.Elab.Term.mergeFailures"),
-                    Nat::from_u64(2230),
+                    Nat::from_u64(2259),
                     Nat::from_u64(57),
                     &LString::new("unreachable code has been reached"),
                 ),
@@ -6489,7 +6489,7 @@ fn merge_failures_push_trees(m: &mut TermM<'_>, failures: &LArray<Obj>) -> Resul
                 slean_init::system::init::util::mk_panic_message_with_decl(
                     &LString::new("Lean.Elab.App"),
                     &LString::new("_private.Lean.Elab.App.0.Lean.Elab.Term.mergeFailures"),
-                    Nat::from_u64(2223),
+                    Nat::from_u64(2252),
                     Nat::from_u64(34),
                     &LString::new("unreachable code has been reached"),
                 ),

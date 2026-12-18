@@ -399,7 +399,7 @@ pub fn assign_unassigned_level_mvars(
                     lean_types::init::prelude::Name::anonymous(),
                 )),
                 lean_obj::LString::new(
-                    "PANIC at Lean.Expr.constName! Lean.Expr:985:17: constant expected",
+                    "PANIC at Lean.Expr.constName! Lean.Expr:1028:17: constant expected",
                 ),
             )),
         };

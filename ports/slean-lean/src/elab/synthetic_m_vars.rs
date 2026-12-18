@@ -785,7 +785,7 @@ pub fn synthesize_pending_inst_mvar(
                     &lean_obj::LString::new(
                         "_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.synthesizePendingInstMVar",
                     ),
-                    lean_obj::Nat::from_u64(85),
+                    lean_obj::Nat::from_u64(86),
                     lean_obj::Nat::from_u64(26),
                     &lean_obj::LString::new("unreachable code has been reached"),
                 );
@@ -1501,7 +1501,7 @@ pub fn report_stuck_synthetic_mvar(
             let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Elab.SyntheticMVars"),
                 &LString::new("Lean.Elab.Term.reportStuckSyntheticMVar"),
-                lean_obj::Nat::from_u64(316),
+                lean_obj::Nat::from_u64(339),
                 lean_obj::Nat::from_u64(11),
                 &LString::new("unreachable code has been reached"),
             );

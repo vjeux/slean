@@ -1028,9 +1028,7 @@ fn mk_context(m: &mut ACProofM<'_>, h: Expr) -> Res<Expr> {
         match x.to_small().and_then(|i| all.get(i)) {
             Some(v) => vars.push(Expr::app(up.clone(), v.clone())),
             None => {
-                return crate::grind::handles::panic_m(
-                    "PANIC at Lean.PersistentArray.get! Lean.Data.PersistentArray:178:41: index out of bounds",
-                );
+                return crate::grind::handles::panic_m("Error: index out of bounds");
             }
         }
     }

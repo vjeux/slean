@@ -3113,7 +3113,7 @@ pub mod private_entries {
                 &LString::new(
                     "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.List.moveToFront.loop",
                 ),
-                Nat::from_u64(815),
+                Nat::from_u64(840),
                 Nat::from_u64(20),
                 &LString::new("unreachable code has been reached"),
             )

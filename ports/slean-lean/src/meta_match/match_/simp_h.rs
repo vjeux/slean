@@ -385,7 +385,7 @@ pub mod private_entries {
                 &lean_obj::LString::new(
                     "_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.substRHS",
                 ),
-                Nat::small(46),
+                Nat::small(47),
                 Nat::small(2),
                 &lean_obj::LString::new(
                     "assertion violation: ( __do_lift._@.Lean.Meta.Match.SimpH.2345676235._hygCtx._hyg.10.0 ).xs.contains rhs\n  ",

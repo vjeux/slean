@@ -37,7 +37,9 @@ pub fn slice_is_nat(s: &Slice) -> bool {
 #[lean_obj::lean_export("String.Slice.toNat!", boxed)]
 pub fn slice_to_nat_bang(s: &Slice) -> Nat {
     if !slice_is_nat(s) {
-        panic_message("PANIC at String.Slice.toNat! Init.Data.String.Slice:1041:4: Nat expected");
+        panic_message(
+            "PANIC at String.Slice.toNat! Init.Data.String.Slice.Numeric:109:4: Nat expected",
+        );
         return Nat::small(0);
     }
     let ten = Nat::small(10);
@@ -236,7 +238,7 @@ pub fn slice_pos_get_bang(s: &Slice, p: &SlicePos) -> char {
     let d = lean_obj::lean_h::panic_fn_borrowed(
         &lean_obj::Obj::boxed('A' as usize),
         LString::new(
-            "PANIC at String.Slice.Pos.get! Init.Data.String.Basic:1111:29: Cannot retrieve \
+            "PANIC at String.Slice.Pos.get! Init.Data.String.Basic:1218:29: Cannot retrieve \
              character at end position",
         ),
     );
@@ -257,7 +259,7 @@ pub fn slice_pos_next_bang(s: &Slice, p: &SlicePos) -> SlicePos {
     SlicePos::from_obj(lean_obj::lean_h::panic_fn_borrowed(
         &pos(0),
         LString::new(
-            "PANIC at String.Slice.Pos.next! Init.Data.String.Basic:1498:29: Cannot advance the \
+            "PANIC at String.Slice.Pos.next! Init.Data.String.Basic:2156:29: Cannot advance the \
              end position",
         ),
     ))
@@ -273,7 +275,7 @@ pub fn slice_pos_bang(s: &Slice, off: &lean_types::init::prelude::PosRaw) -> Sli
     SlicePos::from_obj(lean_obj::lean_h::panic_fn_borrowed(
         &pos(0),
         LString::new(
-            "PANIC at String.Slice.pos! Init.Data.String.Basic:1586:4: Offset is not at a valid \
+            "PANIC at String.Slice.pos! Init.Data.String.Basic:1681:4: Offset is not at a valid \
              UTF-8 character boundary",
         ),
     ))

@@ -275,7 +275,7 @@ pub fn push_new_arg(m: &mut M<'_>, accessible: bool, ctx: Context, arg: Arg) -> 
             let msg = unreachable_msg(
                 "Lean.Elab.PatternVar",
                 "_private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.collect.pushNewArg",
-                364,
+                365,
                 11,
             );
             let _ = ctx;

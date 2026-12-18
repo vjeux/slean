@@ -552,7 +552,7 @@ fn check_uf_body(d: &mut CegarM<'_>, cex: &CounterExample) -> Res<bool> {
                     let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                         &LString::new("Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function"),
                         &LString::new("Lean.Meta.Tactic.BVDecide.Cegar.checkUf"),
-                        Nat::small(157),
+                        Nat::small(134),
                         Nat::small(6),
                         &LString::new("assertion violation: funAtom.funExpr != conflict\n      "),
                     );

@@ -153,7 +153,7 @@ fn add_choice(env: &LeanEnvironment, vs: &List<Value>, v: &Value) -> List<Value>
             "Lean.Compiler.LCNF.UnreachableBranches.Value.addChoice",
             "Lean.Compiler.LCNF.ElimDeadBranches",
             92,
-            9,
+            12,
             &format!("invalid addChoice {} into {}", repr_value(v), repr_list(vs)),
         ),
     }

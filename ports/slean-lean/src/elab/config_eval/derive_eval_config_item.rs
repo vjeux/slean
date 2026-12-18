@@ -576,7 +576,7 @@ fn visit_struct_body(
                     &LString::new(
                         "_private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.defEvalConfigItem.visitStruct",
                     ),
-                    lean_obj::Nat::small(253),
+                    lean_obj::Nat::small(255),
                     lean_obj::Nat::small(54),
                     &LString::new("(Internal error) Invalid projection {inlineExpr proj}"),
                 );

@@ -1425,9 +1425,7 @@ pub(crate) fn vars_at(
         match x.to_small().and_then(|i| all.get(i)) {
             Some(e) => out.push(e.clone()),
             None => {
-                return crate::grind::handles::panic_m(
-                    "PANIC at Lean.PersistentArray.get! Lean.Data.PersistentArray:178:41: index out of bounds",
-                );
+                return crate::grind::handles::panic_m("Error: index out of bounds");
             }
         }
     }

@@ -280,7 +280,7 @@ pub fn set_obj_val_bang(j: Json, k: LString, v: Json) -> Json {
             Json::null(),
             "Lean.Data.Json.Basic",
             "Lean.Json.setObjVal!",
-            290,
+            292,
             21,
             "Json.setObjVal!: not an object: {j}",
         ),

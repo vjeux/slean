@@ -264,7 +264,7 @@ fn consume_forall_n(ty: &Expr, n: usize) -> Expr {
         t = match t.view() {
             ExprView::ForallE { body, .. } | ExprView::Lam { body, .. } => body.clone(),
             _ => {
-                lean_panic("PANIC at Lean.Expr.bindingBody! Lean.Expr:1036:22: binding expected");
+                lean_panic("PANIC at Lean.Expr.bindingBody! Lean.Expr:1079:23: binding expected");
                 Expr::bvar(Nat::small(0))
             }
         };
@@ -583,8 +583,8 @@ fn binding_parts(t: &Expr) -> (Expr, Expr) {
             binder_type, body, ..
         } => (binder_type.clone(), body.clone()),
         _ => {
-            lean_panic("PANIC at Lean.Expr.bindingDomain! Lean.Expr:1031:22: binding expected");
-            lean_panic("PANIC at Lean.Expr.bindingBody! Lean.Expr:1036:22: binding expected");
+            lean_panic("PANIC at Lean.Expr.bindingDomain! Lean.Expr:1074:23: binding expected");
+            lean_panic("PANIC at Lean.Expr.bindingBody! Lean.Expr:1079:23: binding expected");
             (Expr::bvar(Nat::small(0)), Expr::bvar(Nat::small(0)))
         }
     }

@@ -45,7 +45,7 @@ fn go(
     let ExprView::App { r#fn: f, arg: a } = e.view() else {
         return crate::sym::d_simp::d_simp_m::panic_default(
             d,
-            "PANIC at _private.Lean.Meta.Sym.DSimp.App.0.Lean.Meta.Sym.DSimp.dsimpAppArgs.go Lean.Meta.Sym.DSimp.App:52:24: unreachable code has been reached",
+            "PANIC at _private.Lean.Meta.Sym.DSimp.App.0.Lean.Meta.Sym.DSimp.dsimpAppArgs.go Lean.Meta.Sym.DSimp.App:55:24: unreachable code has been reached",
         );
     };
     let (f, a) = (f.clone(), a.clone());

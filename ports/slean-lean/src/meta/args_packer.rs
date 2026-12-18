@@ -852,7 +852,7 @@ pub fn curry_proj(m: &mut MetaM<'_>, vn: &[Vec<Name>], e: &Expr, i: usize) -> R<
             m,
             "Lean.Meta.ArgsPacker.curryProj",
             "Lean.Meta.ArgsPacker",
-            535,
+            553,
             4,
             "curryProj: expected forall type, got {}",
         );

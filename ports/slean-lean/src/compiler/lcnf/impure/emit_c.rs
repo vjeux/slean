@@ -1311,7 +1311,7 @@ impl Emit {
                 Obj::boxed(0),
                 "Lean.Compiler.LCNF.emitTailCall",
                 "Lean.Compiler.LCNF.EmitC",
-                728,
+                730,
                 2,
                 "assertion violation: ps.size == args.size\n  ",
             );
@@ -1419,7 +1419,7 @@ impl Emit {
                                 Obj::boxed(0),
                                 "Lean.Compiler.LCNF.emitBasicBlock.emitDec",
                                 "Lean.Compiler.LCNF.EmitC",
-                                826,
+                                828,
                                 4,
                                 "assertion violation: n == 1\n    ",
                             );

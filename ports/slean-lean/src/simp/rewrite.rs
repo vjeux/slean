@@ -1629,7 +1629,7 @@ pub fn discharge_eqn_thm_hypothesis_q(m: &mut MetaM<'_>, e: Expr) -> R<Option<Ex
         let msg = slean_init::system::init::util::mk_panic_message_with_decl(
             &lean_obj::LString::new("Lean.Meta.Tactic.Simp.Rewrite"),
             &lean_obj::LString::new("Lean.Meta.Simp.dischargeEqnThmHypothesis?"),
-            Nat::small(596),
+            Nat::small(645),
             Nat::small(2),
             &lean_obj::LString::new("assertion violation: isEqnThmHypothesis e\n  "),
         );

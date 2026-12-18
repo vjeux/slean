@@ -51,7 +51,7 @@ pub fn unfold_lhs(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) -> Res<
         let ht = m.infer_type(h.clone())?;
         let Some((_, _, lhs_new)) = eq_q(&ht) else {
             crate::sym::sym_m::lean_panic(
-                "PANIC at _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldLHS Lean.Elab.PreDefinition.Eqns:49:53: unreachable code has been reached",
+                "PANIC at _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldLHS Lean.Elab.PreDefinition.Eqns:78:53: unreachable code has been reached",
             );
             return Err(
                 crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION

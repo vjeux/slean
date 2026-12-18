@@ -1451,7 +1451,7 @@ pub fn elab_value_of(
             let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Elab.BuiltinTerm"),
                 &LString::new("Lean.Elab.Term.elabValueOf"),
-                Nat::from_u64(333),
+                Nat::from_u64(332),
                 Nat::from_u64(9),
                 &LString::new("resolveId? returned an unexpected expression"),
             );

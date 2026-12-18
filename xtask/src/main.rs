@@ -52,6 +52,7 @@ mod module_init;
 mod nightly;
 mod oracle;
 mod owners;
+mod panic_positions;
 mod pantograph;
 #[cfg(test)]
 mod pap_check;
@@ -235,6 +236,7 @@ fn main() {
         Some("abi-gen") => abi_gen::run(args),
         Some("abi-verify") => lean_export::verify_cmd(args),
         Some("unsafe-report") => unsafe_report::run(&args.collect::<Vec<_>>()),
+        Some("panic-positions") => panic_positions::run(args),
         Some("core-selftest") => core_selftest::run(args),
         Some("abi-selftest") => core_selftest::run_abi(args),
         Some("tactic-selftest") => core_selftest::run_tactic(args),

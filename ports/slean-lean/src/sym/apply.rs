@@ -202,7 +202,7 @@ pub fn backward_rule_apply(
             goals.push(match a.view() {
                 ExprView::Mvar { mvar_id } => mvar_id.clone(),
                 _ => {
-                    lean_panic("PANIC at Lean.Expr.mvarId! Lean.Expr:1021:14: mvar expected");
+                    lean_panic("PANIC at Lean.Expr.mvarId! Lean.Expr:1064:14: mvar expected");
                     MVarId::mk(Name::anonymous())
                 }
             });

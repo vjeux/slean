@@ -88,7 +88,7 @@ pub fn get_app_args_n_loop(i: Nat, e: Expr, as_: LArray<Expr>) -> LArray<Expr> {
             let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Expr"),
                 &LString::new("_private.Lean.Expr.0.Lean.Expr.getAppArgsN.loop"),
-                Nat::small(1246),
+                Nat::small(1289),
                 Nat::small(27),
                 &LString::new("too few arguments at"),
             );

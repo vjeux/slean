@@ -651,7 +651,7 @@ pub(crate) fn collect_type(mut e: &Expr, mut s: FVarIdHashSet) -> FVarIdHashSet 
                     FVarIdHashSet::empty(),
                     "_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.collectType",
                     MODULE,
-                    1126,
+                    1134,
                     29,
                     "unreachable code has been reached",
                 );

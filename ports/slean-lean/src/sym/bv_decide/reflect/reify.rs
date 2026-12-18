@@ -2358,7 +2358,7 @@ fn get_function_pattern(m: &mut ReifyM<'_>, fun_atom: &Expr, mask: &[bool]) -> R
             &lean_obj::LString::new(
                 "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.checkFunAtom.getFunctionPattern",
             ),
-            Nat::small(89),
+            Nat::small(92),
             Nat::small(6),
             &lean_obj::LString::new("assertion violation: args.size == mask.size\n      "),
         );

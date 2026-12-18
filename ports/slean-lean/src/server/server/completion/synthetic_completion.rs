@@ -159,7 +159,7 @@ fn find_best_visit<T: Clone>(
                 let _: Nat = lean_types::externs::init::prelude::panic_core(
                     &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
                     LString::new(
-                        "PANIC at Lean.Elab.InfoTree.visitM.go Lean.Elab.InfoTree.Util:65:17: unexpected context-free info tree node",
+                        "PANIC at Lean.Elab.InfoTree.visitM.go Lean.Elab.InfoTree.Util:65:21: unexpected context-free info tree node",
                     ),
                 );
                 return None;
@@ -316,7 +316,7 @@ pub fn find_synthetic_identifier_completion_q(
         Some(p) => p,
         None => lean_types::externs::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::mk(pos(0)),
-            LString::new("PANIC at Option.get! Init.Data.Option.BasicAux:16:14: value is none"),
+            LString::new("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none"),
         ),
     };
     let hover_info = if hover < idx(&tail_pos) {
@@ -586,7 +586,7 @@ pub fn find_expected_type_at(
             &lean_types::init::prelude::Inhabited::mk(crate::data::vocab::expr::mk_bvar(
                 Nat::small(0),
             )),
-            LString::new("PANIC at Option.get! Init.Data.Option.BasicAux:16:14: value is none"),
+            LString::new("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none"),
         ),
     };
     Some((ctx, expected))

@@ -533,7 +533,7 @@ fn go_core(
                     m,
                     "_private.Lean.Meta.WrapInstance.0.Lean.Meta.wrapInstance.go",
                     "Init.Data.Option.BasicAux",
-                    16,
+                    22,
                     14,
                     "value is none",
                 );
@@ -667,7 +667,7 @@ pub fn wrap_instance(
                 m,
                 "Lean.Meta.wrapInstance",
                 "Init.Data.Option.BasicAux",
-                16,
+                22,
                 14,
                 "value is none",
             ),

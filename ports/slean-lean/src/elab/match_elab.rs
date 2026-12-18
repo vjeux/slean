@@ -1281,7 +1281,7 @@ pub fn to_pattern(m: &mut MetaM<'_>, e: Expr) -> Result<Pattern> {
                 m,
                 "_private.Lean.Elab.Match.0.Lean.Elab.Term.ToDepElimPattern.toPattern",
                 "Lean.Elab.Match",
-                622,
+                623,
                 44,
                 "unreachable code has been reached",
             )
@@ -3393,7 +3393,7 @@ pub fn is_match_unit_q(
             m,
             "_private.Lean.Elab.Match.0.Lean.Elab.Term.isMatchUnit?",
             "Lean.Elab.Match",
-            1071,
+            1072,
             2,
             "assertion violation: altLHSS.length == rhss.size\n  ",
         );

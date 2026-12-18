@@ -480,7 +480,7 @@ pub fn of_const(e: Expr) -> MessageData {
         let msg = mk_panic_message_with_decl(
             &lean_obj::LString::new("Lean.PrettyPrinter"),
             &lean_obj::LString::new("Lean.MessageData.ofConst"),
-            lean_obj::Nat::small(156),
+            lean_obj::Nat::small(151),
             lean_obj::Nat::small(4),
             &lean_obj::LString::new("not a constant"),
         );

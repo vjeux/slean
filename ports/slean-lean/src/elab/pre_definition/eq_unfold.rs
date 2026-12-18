@@ -112,7 +112,7 @@ fn const_unfold_act(
         let msg = slean_init::system::init::util::mk_panic_message_with_decl(
             &lean_obj::LString::new("Lean.Elab.PreDefinition.EqUnfold"),
             &lean_obj::LString::new("Lean.Meta.getConstUnfoldEqnFor?"),
-            lean_obj::Nat::from_u64(33),
+            lean_obj::Nat::from_u64(29),
             lean_obj::Nat::from_u64(74),
             &lean_obj::LString::new("unreachable code has been reached"),
         );

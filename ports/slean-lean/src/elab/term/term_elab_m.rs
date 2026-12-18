@@ -3259,7 +3259,7 @@ pub fn get_fvar_local_decl_bang(
             let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Elab.Term.TermElabM"),
                 &LString::new("Lean.Elab.Term.getFVarLocalDecl!"),
-                lean_obj::Nat::from_u64(621),
+                lean_obj::Nat::from_u64(625),
                 lean_obj::Nat::from_u64(14),
                 &LString::new("unreachable code has been reached"),
             );
@@ -4350,7 +4350,7 @@ pub fn get_info_tree_with_context_q(
         let msg = slean_init::system::init::util::mk_panic_message_with_decl(
             &LString::new("Lean.Elab.Term.TermElabM"),
             &LString::new("Lean.Elab.Term.getInfoTreeWithContext?"),
-            lean_obj::Nat::from_u64(786),
+            lean_obj::Nat::from_u64(790),
             lean_obj::Nat::from_u64(11),
             &LString::new("getInfoTreeWithContext: overfull tree"),
         );
@@ -7592,7 +7592,7 @@ pub fn with_restore_or_save_full<A: Clone>(
                     let _: lean_obj::Nat = lean_types::externs::init::prelude::panic_core(
                         &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
                         LString::new(
-                            "PANIC at Lean.Core.withRestoreOrSaveFull Lean.CoreM:559:4: assertion violation: !( __do_lift._@.Lean.CoreM.805701171._hygCtx._hyg.57.0 ).isRecordingDeps\n    ",
+                            "PANIC at Lean.Core.withRestoreOrSaveFull Lean.CoreM:598:4: assertion violation: !( __do_lift._@.Lean.CoreM.805701171._hygCtx._hyg.57.0 ).isRecordingDeps\n    ",
                         ),
                     );
                     return Err(crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION

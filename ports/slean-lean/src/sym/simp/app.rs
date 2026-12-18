@@ -66,7 +66,7 @@ fn binding_body_bang(e: &Expr) -> Expr {
     match e.view() {
         ExprView::ForallE { body, .. } | ExprView::Lam { body, .. } => body.clone(),
         _ => {
-            lean_panic("PANIC at Lean.Expr.bindingBody! Lean.Expr:1036:22: binding expected");
+            lean_panic("PANIC at Lean.Expr.bindingBody! Lean.Expr:1079:23: binding expected");
             Expr::bvar(Nat::small(0))
         }
     }
@@ -79,7 +79,7 @@ fn binding_domain_bang(e: &Expr) -> Expr {
             binder_type.clone()
         }
         _ => {
-            lean_panic("PANIC at Lean.Expr.bindingDomain! Lean.Expr:1031:22: binding expected");
+            lean_panic("PANIC at Lean.Expr.bindingDomain! Lean.Expr:1074:23: binding expected");
             Expr::bvar(Nat::small(0))
         }
     }
@@ -90,7 +90,7 @@ fn app_fn_bang(e: &Expr) -> Expr {
     match e.view() {
         ExprView::App { r#fn, .. } => r#fn.clone(),
         _ => {
-            lean_panic("PANIC at Lean.Expr.appFn! Lean.Expr:931:14: application expected");
+            lean_panic("PANIC at Lean.Expr.appFn! Lean.Expr:974:15: application expected");
             Expr::bvar(Nat::small(0))
         }
     }
@@ -916,7 +916,7 @@ pub fn simp_app_arg_range(d: &mut SimpM<'_>, e: &Expr, start: usize, stop: usize
     if start >= stop {
         return crate::sym::simp::simp_m::panic_default(
             d,
-            "PANIC at Lean.Meta.Sym.Simp.simpAppArgRange Lean.Meta.Sym.Simp.App:488:2: assertion violation: start < stop\n  ",
+            "PANIC at Lean.Meta.Sym.Simp.simpAppArgRange Lean.Meta.Sym.Simp.App:504:2: assertion violation: start < stop\n  ",
         );
     }
     if num_args < start {

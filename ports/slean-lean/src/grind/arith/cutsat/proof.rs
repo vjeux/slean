@@ -361,7 +361,7 @@ fn declare_in_epoch(
         let epoch = idx(m.ctx().epoch());
         let ds = m.inner_mut().with_state(|s| s.decls().get(epoch).cloned());
         let Some(ds) = ds else {
-            return panic_m("PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds");
+            return panic_m("Error: index out of bounds");
         };
         if let Some(x) = find(&ds) {
             return Ok(x);

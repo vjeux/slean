@@ -374,9 +374,7 @@ pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
     for i in start.to_small().unwrap_or(size)..size {
         let x = vars.get(i).cloned().unwrap_or_else(|| {
             // not a Lean exception: `panic_m`'s default, after its message.
-            let _ = crate::grind::handles::panic_m::<()>(
-                "PANIC at Lean.PersistentArray.get! Lean.Data.PersistentArray:178:41: index out of bounds",
-            );
+            let _ = crate::grind::handles::panic_m::<()>("Error: index out of bounds");
             Expr::bvar(Nat::small(0))
         });
         let x2 = x.clone();

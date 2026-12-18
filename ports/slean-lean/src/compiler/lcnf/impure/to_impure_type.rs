@@ -162,7 +162,7 @@ pub fn compute_impure_type(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
                 "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.computeImpureType",
                 "Lean.Compiler.LCNF.ToImpureType",
                 93,
-                61,
+                58,
                 "unreachable code has been reached",
             );
             return Err(e);

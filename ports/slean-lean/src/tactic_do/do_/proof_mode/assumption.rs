@@ -69,7 +69,7 @@ pub fn mgoal_assumption(m: &mut MetaM<'_>, goal: &MGoal) -> MetaResult<Option<Ex
     panic_at(
         "Lean.Elab.Tactic.Do.ProofMode.Assumption",
         "Lean.Elab.Tactic.Do.ProofMode.MGoal.assumption",
-        28,
+        30,
         4,
         &format!(
             "assumption: hypothesis without proper metadata: {}",

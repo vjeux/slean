@@ -83,7 +83,7 @@ pub fn focus_hyp(u: &Level, σs: &Expr, e: &Expr, name: &Name) -> Option<FocusRe
         panic_at(
             "Lean.Elab.Tactic.Do.ProofMode.Focus",
             "Lean.Elab.Tactic.Do.ProofMode.focusHyp",
-            44,
+            46,
             4,
             &format!(
                 "focusHyp: hypothesis without proper metadata: {}",

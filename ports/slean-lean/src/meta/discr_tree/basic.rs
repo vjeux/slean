@@ -314,7 +314,7 @@ pub fn insert_key_value_with(
         let _: lean_obj::Nat = lean_types::externs::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
             lean_obj::LString::new(
-                "PANIC at Lean.Meta.DiscrTree.insertKeyValue Lean.Meta.DiscrTree.Basic:177:23: invalid key sequence",
+                "PANIC at Lean.Meta.DiscrTree.insertKeyValue Lean.Meta.DiscrTree.Basic:209:23: invalid key sequence",
             ),
         );
         return empty();

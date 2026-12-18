@@ -310,7 +310,7 @@ pub fn lookup(m: &mut ReifyM<'_>, e: &Expr, width: &Nat, synthetic: bool) -> Res
         if width != atom.width() {
             // `panic!` in a `ReifyM Unit` statement: the panic, then `pure ()`.
             crate::sym::sym_m::lean_panic(
-                "PANIC at Lean.Meta.Tactic.BVDecide.ReifyM.lookup Lean.Meta.Tactic.BVDecide.Reflect.Basic:392:6: The same atom occurs with different widths, this is a bug",
+                "PANIC at Lean.Meta.Tactic.BVDecide.ReifyM.lookup Lean.Meta.Tactic.BVDecide.Reflect.Basic:401:6: The same atom occurs with different widths, this is a bug",
             );
         }
         return Ok(atom.atom_number().clone());

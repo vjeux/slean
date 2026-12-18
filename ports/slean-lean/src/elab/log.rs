@@ -763,7 +763,7 @@ pub fn term_ensure_non_ambiguous(
             let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.ResolveName"),
                 &LString::new("Lean.ensureNonAmbiguous"),
-                Nat::small(429),
+                Nat::small(446),
                 Nat::small(11),
                 &LString::new("unreachable code has been reached"),
             );

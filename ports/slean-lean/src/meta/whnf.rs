@@ -678,7 +678,7 @@ fn is_major_proof(
                     lean_types::externs::init::prelude::panic_core(
                         &lean_types::init::prelude::Inhabited::mk(List::nil()),
                         LString::new(
-                            "PANIC at List.tail! Init.Data.List.BasicAux:99:12: empty list",
+                            "PANIC at List.tail! Init.Data.List.BasicAux:99:13: empty list",
                         ),
                     )
                 }
@@ -959,8 +959,8 @@ pub fn whnf_easy_cases(
                     m,
                     "Lean.Meta.whnfEasyCases",
                     "Lean.Meta.WHNF",
-                    392,
-                    21,
+                    429,
+                    22,
                     "loose bvar in expression",
                 );
             }

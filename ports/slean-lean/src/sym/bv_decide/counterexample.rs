@@ -95,7 +95,7 @@ pub fn reconstruct_counter_example_of_bits(
         for (bit_idx, bit_value) in bits {
             if bit_idx != current {
                 crate::sym::sym_m::lean_panic(
-                    "PANIC at Lean.Meta.Tactic.BVDecide.reconstructCounterExample Lean.Meta.Tactic.BVDecide.Counterexample:61:6: assertion violation: bitIdx == currentBit\n      ",
+                    "PANIC at Lean.Meta.Tactic.BVDecide.reconstructCounterExample Lean.Meta.Tactic.BVDecide.Counterexample:63:6: assertion violation: bitIdx == currentBit\n      ",
                 );
                 // The panic's `ForInStep` default, `.done (0, 0)`, ends the loop.
                 value = Nat::small(0);
@@ -493,7 +493,7 @@ fn transform_bit_vec_equation(
             use lean_types::lean::declaration::ConstantInfoView;
             let ConstantInfoView::InductInfo { val } = info.view() else {
                 crate::sym::sym_m::lean_panic(
-                    "PANIC at _private.Lean.Meta.Tactic.BVDecide.Counterexample.0.Lean.Meta.Tactic.BVDecide.DiagnosisM.diagnose.transformEquation Lean.Meta.Tactic.BVDecide.Counterexample:243:61: unreachable code has been reached",
+                    "PANIC at _private.Lean.Meta.Tactic.BVDecide.Counterexample.0.Lean.Meta.Tactic.BVDecide.DiagnosisM.diagnose.transformEquation Lean.Meta.Tactic.BVDecide.Counterexample:257:61: unreachable code has been reached",
                 );
                 return Err(
                     crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION

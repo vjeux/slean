@@ -126,7 +126,7 @@ pub fn get_rec_arg_info(
 ) -> Res<RecArgInfo> {
     if fixed_param_perm.len() != xs.len() {
         lean_panic(
-            "PANIC at Lean.Elab.Structural.getRecArgInfo Lean.Elab.PreDefinition.Structural.FindRecArg:53:2: assertion violation: fixedParamPerm.size = xs.size\n  ",
+            "PANIC at Lean.Elab.Structural.getRecArgInfo Lean.Elab.PreDefinition.Structural.FindRecArg:68:2: assertion violation: fixedParamPerm.size = xs.size\n  ",
         );
     }
     let Some(iu) = i.to_usize().filter(|&iu| iu < xs.len()) else {

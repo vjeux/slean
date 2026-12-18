@@ -1875,7 +1875,7 @@ pub fn pending_field_val_bang(f: &lean_types::lean::elab::struct_inst::PendingFi
                 &lean_obj::LString::new(
                     "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.PendingField.val!",
                 ),
-                lean_obj::Nat::small(799),
+                lean_obj::Nat::small(814),
                 lean_obj::Nat::small(21),
                 &lean_obj::LString::new("PendingField has no value"),
             );

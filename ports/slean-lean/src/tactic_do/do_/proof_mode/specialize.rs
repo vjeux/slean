@@ -151,8 +151,8 @@ pub fn m_specialize_imp_pure(
         panic_at(
             MODULE,
             "Lean.Elab.Tactic.Do.ProofMode.mSpecializeImpPure",
-            44,
-            32,
+            45,
+            37,
             "Precondition of specializeImpPure violated",
         );
         return Ok(None);
@@ -219,8 +219,8 @@ pub fn m_specialize_forall(
         panic_at(
             MODULE,
             "Lean.Elab.Tactic.Do.ProofMode.mSpecializeForall",
-            74,
-            32,
+            73,
+            36,
             "Precondition of specializeForall violated",
         );
         return Ok(None);
@@ -350,8 +350,8 @@ pub fn elab_m_specialize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
             panic_at(
                 MODULE,
                 "Lean.Elab.Tactic.Do.ProofMode.elabMSpecialize",
-                116,
-                26,
+                105,
+                33,
                 "Invariant of specialize violated",
             );
             return Ok(());
@@ -427,8 +427,8 @@ pub fn elab_mspecialize_pure(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<
             panic_at(
                 MODULE,
                 "Lean.Elab.Tactic.Do.ProofMode.elabMspecializePure",
-                168,
-                26,
+                175,
+                33,
                 "Invariant of specialize_pure violated",
             );
             return Ok(());

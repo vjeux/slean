@@ -138,9 +138,7 @@ fn with_new_eqs<R>(
     ) -> Res<R> {
         if i < targets.len() {
             let Some(tn) = targets_new.get(i) else {
-                return crate::grind::handles::panic_m(
-                    "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",
-                );
+                return crate::grind::handles::panic_m("Error: index out of bounds");
             };
             let (ty, refl) = mk_eq_and_proof(m, &targets[i], tn)?;
             return m.with_local_decl(H.get().clone(), BinderInfo::Default, ty, |m, eq| {

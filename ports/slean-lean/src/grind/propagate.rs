@@ -712,7 +712,7 @@ pub fn propagate_beq_down(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         // `u.head!.succ`
         let Some(u0) = u.iter().next().cloned() else {
             return crate::grind::handles::panic_m(
-                "PANIC at List.head! Init.Data.List.BasicAux:30:12: head of empty list",
+                "PANIC at List.head! Init.Data.List.BasicAux:80:12: empty list",
             );
         };
         let eq = apps(
@@ -849,9 +849,7 @@ fn app_range(f: Expr, i: usize, j: usize, args: &[Expr]) -> Expr {
 fn arg_bang(args: &[Expr], i: usize) -> Res<Expr> {
     match args.get(i) {
         Some(a) => Ok(a.clone()),
-        None => crate::grind::handles::panic_m(
-            "PANIC at Array.get!Internal Init.GetElem:242:14: index out of bounds",
-        ),
+        None => crate::grind::handles::panic_m("Error: index out of bounds"),
     }
 }
 

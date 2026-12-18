@@ -1177,7 +1177,7 @@ fn instantiate_lctx_mvars(
                         let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                             &LString::new("Lean.MetavarContext"),
                             &LString::new("Lean.instantiateLCtxMVars"),
-                            lean_obj::Nat::from_u64(674),
+                            lean_obj::Nat::from_u64(673),
                             lean_obj::Nat::from_u64(12),
                             &text,
                         );

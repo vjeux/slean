@@ -550,7 +550,7 @@ pub fn instantiate_lctx_mvars(
                                 true,
                             );
                         return crate::grind::handles::panic_m(&format!(
-                            "PANIC at Lean.instantiateLCtxMVars Lean.MetavarContext:674:12: Invalid auxiliary declaration found in local context: {} does not have an associated full name.",
+                            "PANIC at Lean.instantiateLCtxMVars Lean.MetavarContext:673:12: Invalid auxiliary declaration found in local context: {} does not have an associated full name.",
                             user.as_str()
                         ));
                     };

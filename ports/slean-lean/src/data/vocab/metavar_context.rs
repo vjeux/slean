@@ -56,7 +56,7 @@ fn get_decl_or_default(mctx: &MetavarContext, m: &MVarId) -> MetavarDecl {
             >(),
             "Lean.MetavarContext",
             "Lean.MetavarContext.getDecl",
-            521,
+            520,
             17,
             &format!(
                 "unknown metavariable {}",
@@ -76,7 +76,7 @@ fn get_level_decl_or_default(mctx: &MetavarContext, m: &LevelMVarId) -> LevelMet
             >(),
             "Lean.MetavarContext",
             "Lean.MetavarContext.getLevelDecl",
-            508,
+            507,
             17,
             &format!(
                 "unknown universe metavariable {}",
@@ -1858,7 +1858,7 @@ pub mod lctx_inst {
                     let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                         &lean_obj::LString::new("Lean.MetavarContext"),
                         &lean_obj::LString::new("Lean.instantiateLCtxMVars"),
-                        Nat::small(674),
+                        Nat::small(673),
                         Nat::small(12),
                         &lean_obj::LString::new(&format!(
                             "Invalid auxiliary declaration found in local context: {} does not \

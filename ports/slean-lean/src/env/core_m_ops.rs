@@ -448,7 +448,13 @@ pub fn record_ext_gen_access(
                 crate::env::environment::ext_name_string(&ext),
                 ext.idx()
             );
-            return Ok(core_panic(unit(), "Lean.recordExtGenAccess", 969, 13, &msg));
+            return Ok(core_panic(
+                unit(),
+                "Lean.recordExtGenAccess",
+                1049,
+                13,
+                &msg,
+            ));
         };
         let known = m.with_state(|s| s.recorded_deps().ext_gens().iter().any(|p| *p.fst() == i));
         if !known {
@@ -549,7 +555,7 @@ pub fn checked_options(ctx: &Context) -> lean_types::lean::data::options::Option
         return core_panic(
             ctx.to_cold().options().clone(),
             "Lean.Core.instMonadOptionsCoreM.checkedOptions",
-            409,
+            448,
             6,
             "`getOptions` called inside a computation recording its dependencies; use \
              `Lean.getRecordedOption` for reads that can influence the result and \

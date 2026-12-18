@@ -516,7 +516,7 @@ pub fn ensure_non_ambiguous<'a, H: TraceM<'a>>(
             Name::anonymous(),
             "Lean.ResolveName",
             "Lean.ensureNonAmbiguous",
-            429,
+            446,
             11,
             "unreachable code has been reached",
         )),

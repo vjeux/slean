@@ -349,7 +349,7 @@ fn panic_unreachable<T>() -> Res<T> {
     let _ = slean_init::core_data::init::prelude::panic(
         &none,
         lean_obj::LString::new(
-            "PANIC at Lean.Meta.Sym.shareCommonWithoutChecks Lean.Meta.Sym.SymM:399:16: unreachable code has been reached",
+            "PANIC at Lean.Meta.Sym.shareCommonWithoutChecks Lean.Meta.Sym.SymM:401:16: unreachable code has been reached",
         ),
     );
     Err(
@@ -595,7 +595,7 @@ pub fn fvar_id_bang(e: &Expr) -> lean_types::lean::expr::FVarId {
     match e.view() {
         ExprView::Fvar { fvar_id } => fvar_id.clone(),
         _ => {
-            lean_panic("PANIC at Lean.Expr.fvarId! Lean.Expr:1013:14: fvar expected");
+            lean_panic("PANIC at Lean.Expr.fvarId! Lean.Expr:1056:14: fvar expected");
             lean_types::lean::expr::FVarId::mk(Name::anonymous())
         }
     }

@@ -417,7 +417,7 @@ pub fn with_restore_or_save_full(
                 let _: Nat = lean_types::externs::init::prelude::panic_core(
                     &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
                     lean_obj::LString::new(
-                        "PANIC at Lean.Core.withRestoreOrSaveFull Lean.CoreM:559:4: assertion violation: !( __do_lift._@.Lean.CoreM.805701171._hygCtx._hyg.57.0 ).isRecordingDeps\n    ",
+                        "PANIC at Lean.Core.withRestoreOrSaveFull Lean.CoreM:598:4: assertion violation: !( __do_lift._@.Lean.CoreM.805701171._hygCtx._hyg.57.0 ).isRecordingDeps\n    ",
                     ),
                 );
                 return Err(

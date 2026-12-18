@@ -79,9 +79,7 @@ pub(crate) fn struct_var(s: &Struct, x: &Nat) -> Res<Expr> {
     let i = x.to_u64().map_or(usize::MAX, |v| v as usize);
     match vars.get(i) {
         Some(v) => Ok(v.clone()),
-        None => panic_m(
-            "PANIC at Lean.PersistentArray.get! Lean.Data.PersistentArray:170:4: index out of bounds",
-        ),
+        None => panic_m("Error: index out of bounds"),
     }
 }
 

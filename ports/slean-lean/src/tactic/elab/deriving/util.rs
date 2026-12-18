@@ -797,7 +797,9 @@ pub(crate) mod cmd {
                     .iter()
                     .any(|a| is_expose_attr(&Syntax::from_obj(a.clone().into_obj()))),
                 None => {
-                    crate::tactic::calls::lean_panic("head of empty list");
+                    crate::tactic::calls::lean_panic(
+                        "PANIC at List.head! Init.Data.List.BasicAux:80:12: empty list",
+                    );
                     false
                 }
             };

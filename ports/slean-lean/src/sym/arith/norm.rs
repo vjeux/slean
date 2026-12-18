@@ -348,7 +348,7 @@ fn app_fn(e: &Expr) -> Expr {
     match e.view() {
         lean_types::lean::expr::ExprView::App { r#fn, .. } => r#fn.clone(),
         _ => {
-            lean_panic("PANIC at Lean.Expr.appFn! Lean.Expr:931:14: application expected");
+            lean_panic("PANIC at Lean.Expr.appFn! Lean.Expr:974:15: application expected");
             Expr::bvar(Nat::small(0))
         }
     }
@@ -6473,7 +6473,7 @@ fn normalize_rel_q(
             o.le_fn().clone()
         } else {
             o.lt_fn_q().get().cloned().unwrap_or_else(|| {
-                lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:16:14: value is none");
+                lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
                 lean_types::lean::expr::Expr::bvar(Nat::small(0))
             })
         };
@@ -6497,7 +6497,7 @@ fn normalize_rel_q(
         let rel_fn = match (rel, &order_q) {
             (REL_LE, Some(o)) => o.le_fn().clone(),
             (REL_LT, Some(o)) => o.lt_fn_q().get().cloned().unwrap_or_else(|| {
-                lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:16:14: value is none");
+                lean_panic("PANIC at Option.get! Init.Data.Option.BasicAux:22:14: value is none");
                 lean_types::lean::expr::Expr::bvar(Nat::small(0))
             }),
             _ => v_app_fn(&v_app_fn(&e1)),
