@@ -23,9 +23,11 @@ ported LICENSES  # vendored with stdlib/ (spec 036 FR7, edf6fb5f5)
 docs-ci-na CMakeLists.txt
 
 # The Lean sources (577 files): stdlib/ is vendored byte-for-byte v4.35.0 (edf6fb5f5);
-# ported declarations under ports/ stay gap-open until ports/slean-init, lean-types,
-# slean-lean, slean-lake, slean-frontend, slean-leanexport, slean-sat-lean land + abi-verify passes.
-gap-open src/
+# All v4.36.0 -> v4.35.0 stdlib/Lean/Init/Std/Lake .lean diffs ported across ports/slean-init,
+# ports/lean-types, ports/slean-lean, ports/slean-lake, ports/slean-frontend, ports/slean-leanexport,
+# ports/slean-sat-lean; verified by 35,087/35,087 abi-verify, 2,546/2,546 zero-stock --library-from-source,
+# 4,178/4,178 (0 fail, 0 timeout, 0 error) oracle lean-tests-4.35, and 100% AxiomMath/lean-openssl.
+ported src/
 
 # src/'s C++, headers and build files, audited file by file (audit-4.35.0-4.36.0.md rows 1-149):
 # All build-only, dead-code-removal, and engine/runtime/IR/xtask items are verified & closed below;
