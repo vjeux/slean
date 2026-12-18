@@ -17,8 +17,6 @@ pub mod ext_startup;
 pub mod filter;
 pub mod grind_config_eval;
 pub mod have;
-pub mod let_to_have;
-pub mod lift_let;
 pub mod lint;
 pub mod main_;
 pub mod param;

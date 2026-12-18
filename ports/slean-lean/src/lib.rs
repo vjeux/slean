@@ -102,7 +102,6 @@ lean_obj::lean_ports! {
     module "Lean.Meta.Tactic.Grind.Arith.Types";
     module "Lean.Meta.Tactic.Grind.AC";
     module "Lean.Meta.Tactic.Grind.Arith";
-    module "Lean.Meta.Tactic.Grind.BVDecide";
     module "Lean.Meta.Tactic.Grind.Lookahead";
     module "Lean.Meta.Tactic.Grind.Order";
     module "Lean.Meta.Tactic.Grind.RegisterCommand";
@@ -2529,7 +2528,6 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::meta::sym::d_simp::variant::{"Lean.Meta.Sym.DSimp.SymDSimpVariant", "Lean.Meta.Sym.DSimp.SymDSimpVariantEntry"} in "Lean.Meta.Sym.DSimp.Variant";
     derived ::lean_types::lean::meta::sym::grind::{"Lean.Meta.Grind.ApplyResult", "Lean.Meta.Grind.GrindResult", "Lean.Meta.Grind.IntrosResult", "Lean.Meta.Grind.SimpGoalResult"} in "Lean.Meta.Sym.Grind";
     derived ::lean_types::lean::meta::sym::intro::{"Lean.Meta.Sym.IntrosResult"} in "Lean.Meta.Sym.Intro";
-    derived ::lean_types::lean::meta::sym::lift_let::{"_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.Decl"} in "Lean.Meta.Sym.LiftLet";
     derived ::lean_types::lean::meta::sym::offset::{"Lean.Meta.Sym.Offset"} in "Lean.Meta.Sym.Offset";
     derived ::lean_types::lean::meta::sym::pattern::{"Lean.Meta.Sym.Pattern", "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.MkPreResultResult"} in "Lean.Meta.Sym.Pattern";
     derived ::lean_types::lean::meta::sym::simp::discharger::{"Lean.Meta.Sym.Simp.DischargeResult"} in "Lean.Meta.Sym.Simp.Discharger";

@@ -1360,7 +1360,6 @@ pub use crate::lean::meta::sym::grind::GrindResultApi as _;
 pub use crate::lean::meta::sym::grind::IntrosResultApi as _;
 pub use crate::lean::meta::sym::grind::SimpGoalResultApi as _;
 pub use crate::lean::meta::sym::intro::IntrosResultApi as _;
-pub use crate::lean::meta::sym::lift_let::DeclApi as _;
 pub use crate::lean::meta::sym::lit_values::BitVecValueApi as _;
 pub use crate::lean::meta::sym::lit_values::FinValueApi as _;
 pub use crate::lean::meta::sym::offset::OffsetApi as _;
@@ -1531,7 +1530,6 @@ pub use crate::lean::meta::tactic::grind::arith::linear::types::UnsatProofApi as
 pub use crate::lean::meta::tactic::grind::arith::types::StateApi as _;
 pub use crate::lean::meta::tactic::grind::arith::util::StateApi as _;
 pub use crate::lean::meta::tactic::grind::attr::AttrKindApi as _;
-pub use crate::lean::meta::tactic::grind::bv_decide::types::CachesApi as _;
 pub use crate::lean::meta::tactic::grind::cases::CasesEntryApi as _;
 pub use crate::lean::meta::tactic::grind::e_match::ChoiceApi as _;
 pub use crate::lean::meta::tactic::grind::e_match::CnstrApi as _;

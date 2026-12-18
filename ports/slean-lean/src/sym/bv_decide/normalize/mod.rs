@@ -1,4 +1,4 @@
-//! Ports of `Lean.Meta.Tactic.BVDecide.Normalize`, Lean v4.35.0's
+//! Ports of `Lean.Meta.Tactic.BVDecide.Normalize`, Lean v4.34.1's
 //! `src/Lean/Meta/Tactic/BVDecide/Normalize/`.
 
 pub mod ac;
@@ -21,8 +21,9 @@ pub mod type_analysis;
 
 use lean_types::lean::exception::Exception;
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    Pass, PreProcessContextApi, PreProcessStateApi,
+    Pass, PreProcessContextApi, PreProcessStateApi, Target, TargetApi, TargetView,
 };
+use lean_types::lean::meta::tactic::grind::types::{ActionResult, ActionResultView};
 use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
 use lean_types::monad::PreProcessM;
 use lean_types::prelude::*;
@@ -42,15 +43,6 @@ lean_obj::global! {
     pub static REDUCTION_PASS: Pass = "l_Lean_Meta_Tactic_BVDecide_Normalize_reductionPass";
     /// `Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass`
     pub static SHORT_CIRCUIT_PASS: Pass = "l_Lean_Meta_Tactic_BVDecide_Normalize_shortCircuitPass";
-}
-
-lean_obj::import! {
-    /// `Grind.BVDecide.getCaches`: the caches a previous `bv_decide_push` left in the goal.
-    fn grind_get_caches(g: &mut lean_types::monad::GoalM<'_>) -> Result<lean_types::lean::meta::tactic::grind::bv_decide::types::Caches, Exception> =
-        "l_Lean_Meta_Grind_BVDecide_getCaches"(g..10);
-    /// `Grind.BVDecide.setCaches caches`.
-    fn grind_set_caches(g: &mut lean_types::monad::GoalM<'_>, caches: lean_types::lean::meta::tactic::grind::bv_decide::types::Caches) -> Result<lean_obj::Obj, Exception> =
-        "l_Lean_Meta_Grind_BVDecide_setCaches"(caches, g..10);
 }
 
 crate::name! {
@@ -76,26 +68,60 @@ pub fn pass_pipeline(m: &mut PreProcessM<'_>) -> lean_types::List<Pass> {
         .fold(lean_types::List::nil(), |l, p| lean_types::List::cons(p, l))
 }
 
-/// `withCaches x`: `x` with the caches a previous `bv_decide_push` left in the grind goal; in
-/// push mode this run's caches are handed back to the goal afterwards.
-pub fn with_caches<R>(
-    m: &mut PreProcessM<'_>,
-    x: impl FnOnce(&mut PreProcessM<'_>) -> Res<R>,
-) -> Res<R> {
-    if let Some(caches) = basic::with_grind_goal(m, grind_get_caches)? {
-        m.state().update(|s| s.with_caches(caches));
+/// `setupTarget`: an `MVarId` target turned into `False` (`falseOrByContra`, classically) and
+/// preprocessed (`Sym.preprocessMVar`); a grind target's hypotheses introduced and asserted
+/// (`Grind.Action.intros 0 >> Grind.Action.assertAll`). `true` when that closed the goal.
+pub fn setup_target(m: &mut PreProcessM<'_>) -> Res<bool> {
+    let target = m.with_state(|s| s.target().clone());
+    match target.view() {
+        TargetView::MvarIdTarget { mvar } => {
+            let meta = m.inner_mut().inner_mut().inner_mut().inner_mut();
+            let Some(g) = crate::tactic::elab::tactic::false_or_by_contra::false_or_by_contra(
+                meta,
+                mvar,
+                Some(true),
+            )?
+            else {
+                return Ok(true);
+            };
+            let g = crate::sym::util::preprocess_mvar(m.inner_mut().inner_mut().inner_mut(), g)?;
+            m.state()
+                .update(|s| s.with_target(Target::mvar_id_target(g)));
+            Ok(false)
+        }
+        TargetView::GrindTarget { goal } => {
+            let a = crate::tactic_meta::grind_elab::builtin_tactic::intros_assert_all(
+                lean_obj::Nat::small(0),
+            );
+            let r: ActionResult = crate::grind::action::action_run(
+                m.inner_mut(),
+                goal.clone(),
+                &lean_obj::Value::into_obj(a),
+            )?;
+            match r.view() {
+                ActionResultView::Closed { .. } => Ok(true),
+                ActionResultView::Stuck { gs } => {
+                    let gs: Vec<_> = gs.iter().cloned().collect();
+                    match gs.as_slice() {
+                        [] => Ok(true),
+                        [g] => {
+                            let t = Target::grind_target(g.clone());
+                            m.state().update(|s| s.with_target(t));
+                            Ok(false)
+                        }
+                        _ => crate::meta::imports::throw_error_meta(
+                            m.inner_mut().inner_mut().inner_mut().inner_mut(),
+                            crate::core::rt::message::of_str(
+                                "internalizing grind goal produced multiple goals",
+                            ),
+                        ),
+                    }
+                }
+                ActionResultView::_Phantom(..) => unreachable!(),
+            }
+        }
+        TargetView::_Phantom(..) => unreachable!(),
     }
-    let res = x(m)?;
-    // `PreProcessM.isPushMode`
-    let push = matches!(
-        m.ctx().mode().view(),
-        lean_types::lean::meta::tactic::bv_decide::normalize::basic::ModeView::Push
-    );
-    if push {
-        let caches = m.with_state(|s| s.caches().clone());
-        basic::with_grind_goal(m, |g| grind_set_caches(g, caches))?;
-    }
-    Ok(res)
 }
 
 /// `bvNormalize`: the hypotheses collected from the target run through the preprocessing
@@ -107,17 +133,18 @@ pub fn bv_normalize(m: &mut PreProcessM<'_>) -> Res<bool> {
         crate::core::rt::trace::bool_trace_result,
         |_, _| Ok(crate::core::rt::message::of_str("Preprocessing goal")),
         |m| {
-            if collect_hyps::collect_target_hyps(m)? {
+            if setup_target(m)? {
                 return Ok(true);
             }
-            with_caches(m, run_pipeline)
+            collect_hyps::collect_target_hyps(m)?;
+            run_pipeline(m)
         },
         true,
         "",
     )
 }
 
-/// `bvNormalize.runPipeline`: every pass on the hypotheses collected from the target; `true` when
+/// The rest of `bvNormalize`: every pass on the hypotheses collected from the target; `true` when
 /// a pass closed the goal.
 pub fn run_pipeline(m: &mut PreProcessM<'_>) -> Res<bool> {
     crate::core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
@@ -172,21 +199,11 @@ pub fn entry_bv_normalize(m: &mut PreProcessM<'_>) -> Res<bool> {
     bv_normalize(m)
 }
 
-/// `bvNormalize.runPipeline`.
+/// `setupTarget`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.bvNormalize.runPipeline",
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.setupTarget",
     boxed
 )]
-pub fn entry_run_pipeline(m: &mut PreProcessM<'_>) -> Res<bool> {
-    run_pipeline(m)
-}
-
-/// `withCaches x`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.0.Lean.Meta.Tactic.BVDecide.Normalize.withCaches", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
-pub fn entry_with_caches(m: &mut PreProcessM<'_>, x: lean_obj::Obj) -> Res<lean_obj::Obj> {
-    with_caches(m, |m| {
-        <lean_obj::closure::Closure as lean_obj::Value>::from_obj(x)
-            .call(m, Vec::new())
-            .map_err(Exception::from_obj)
-    })
+pub fn entry_setup_target(m: &mut PreProcessM<'_>) -> Res<bool> {
+    setup_target(m)
 }

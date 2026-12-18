@@ -50,10 +50,7 @@ pub struct Pass {
     run_prime: lean_obj::Obj,
 }
 
-#[lean_obj::lean_struct(
-    "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessContext",
-    ctor = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Basic.0.Lean.Meta.Tactic.BVDecide.Normalize.PreProcessContext.mk"
-)]
+#[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.Normalize.PreProcessContext")]
 pub struct PreProcessContext {
     config: crate::lean_std::tactic::bv_decide::syntax::BVDecideConfig,
     restricted_types: crate::Option<lean_obj::LArray<crate::init::prelude::Name>>,

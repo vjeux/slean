@@ -501,15 +501,13 @@ pub fn inst_to_message_data_op() -> lean_obj::Obj {
 pub fn entry_bv_ac_normalize_run(
     m: &mut lean_types::monad::PreProcessM<'_>,
 ) -> Result<lean_obj::Obj, Exception> {
-    use crate::sym::bv_decide::normalize::basic::{
-        map_hyps, simp_hyp, target_mvar_id, with_mvar_context,
-    };
+    use crate::sym::bv_decide::normalize::basic::{map_hyps, target_mvar_id, with_mvar_context};
     use lean_obj::closure::Closure;
     use lean_types::lean::meta::sym::simp::simp_m::{
         Config, ConfigApi as _, Methods, MethodsApi as _,
     };
     use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-        PreProcessContextApi as _, PreProcessStateApi as _, SimpCacheId,
+        PreProcessContextApi as _, PreProcessStateApi as _,
     };
     use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi as _;
     use lean_types::monad::SimpFamily;
@@ -531,10 +529,22 @@ pub fn entry_bv_ac_normalize_run(
     let g = m.with_state(|s| target_mvar_id(s.target()));
     let changed = with_mvar_context(m, &g, |m| {
         map_hyps(m, |m, hyp| {
-            simp_hyp(m, SimpCacheId::Ac, &methods, &config, hyp)
+            bv_ac_normalize_pass_simp(m, &methods, &config, hyp)
         })
     })?;
     Ok(lean_obj::Obj::boxed(changed as usize))
+}
+
+/// `bvAcNormalizePass.simp methods config hyp`: `hyp` simplified with the AC pass's cache
+/// (`takeACCache`, `setACCache`).
+pub fn bv_ac_normalize_pass_simp(
+    m: &mut lean_types::monad::PreProcessM<'_>,
+    methods: &lean_types::lean::meta::sym::simp::simp_m::Methods,
+    config: &lean_types::lean::meta::sym::simp::simp_m::Config,
+    hyp: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp,
+) -> Result<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp, Exception> {
+    use crate::sym::bv_decide::normalize::basic::{PassCache, simp_hyp_cached};
+    simp_hyp_cached(m, PassCache::Ac, methods, config, hyp)
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

@@ -449,7 +449,7 @@ pub fn type_analysis_run(m: &mut PreProcessM<'_>) -> Res<bool> {
     use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
         PreProcessContextApi as _, PreProcessStateApi as _, TypeAnalysisApi as _,
     };
-    let restricted = super::basic::mode_restricted_types(m.ctx().mode());
+    let restricted = m.ctx().restricted_types().clone();
     if let Some(types) = restricted.get() {
         seed_restricted_types(m, types)?;
     }

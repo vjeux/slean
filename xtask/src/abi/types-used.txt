@@ -1156,7 +1156,6 @@ Lean.Meta.Grind.Arith.Linear.Struct
 Lean.Meta.Grind.Arith.Linear.UnsatProof
 Lean.Meta.Grind.Arith.State
 Lean.Meta.Grind.AttrKind
-Lean.Meta.Grind.BVDecide.Caches
 Lean.Meta.Grind.BuiltinPropagators
 Lean.Meta.Grind.CanonArgKey
 Lean.Meta.Grind.CaseTrace
@@ -2012,7 +2011,6 @@ _private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.State
 _private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.CoreResult
 _private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.Node
 _private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult
-_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.Decl
 _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.DefEqM.Context
 _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.MkPreResultResult
 _private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.EqAdaptation

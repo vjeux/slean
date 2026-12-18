@@ -20,8 +20,6 @@ pub mod instantiate_m_vars_s;
 pub mod instantiate_s;
 pub mod intro;
 pub mod is_class;
-pub mod let_to_have;
-pub mod lift_let;
 pub mod lit_values;
 pub mod loose_b_vars_s;
 pub mod max_f_var;

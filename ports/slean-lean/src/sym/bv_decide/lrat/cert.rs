@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/BVDecide/LRAT/Cert.lean` (Copyright (c) 2024 Lean
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/BVDecide/LRAT/Cert.lean` (Copyright (c) 2024 Lean
 //! FRO, LLC, Apache 2.0): loading the SAT solver's LRAT certificate (parsed, optionally
 //! trimmed) and printing it back.
 //!
@@ -388,22 +388,23 @@ pub fn inst_to_expr_int_action() -> lean_obj::Obj {
 
 /// `cnf.dimacs`'s bytes (Std/Sat/CNF/Dimacs.lean, Copyright (c) 2024 Lean FRO, LLC, Apache 2.0),
 /// written by slean-sat (perf-sat, spec 028 FR7), atoms of any size (spec 002 FR29: no compiled
-/// `dimacs`). A clause's polarities and atoms have the same size (`CNF.Clause.size_polarities`).
+/// `dimacs`). A clause is the list of its `(atom, polarity)` literals.
 pub(crate) fn dimacs_bytes(cnf: &lean_obj::Obj) -> Vec<u8> {
     use lean_obj::Value;
     use lean_types::lean_std::sat::cnf::basic::{CNF, CNFApi};
+    use lean_types::{Boxed, List, Prod};
     use slean_sat::lrat::Atom;
     let cnf = <CNF<lean_obj::Nat> as Value>::cast_ref(cnf);
     let mut w = slean_sat::lrat::DimacsWriter::new();
     for c in cnf.clauses().iter() {
-        let view = c.view();
-        let pols = <lean_obj::LByteArray as Value>::cast_ref(view.polarities.as_obj()).as_slice();
-        w.clause_atoms(view.atoms.iter().zip(pols).map(|(a, &p)| {
+        let lits = <List<Prod<lean_obj::Nat, Boxed<bool>>> as Value>::cast_ref(c);
+        w.clause_atoms(lits.iter().map(|l| {
+            let a = l.fst();
             let atom = match a.to_u64() {
                 Some(v) => Atom::Small(v),
                 None => Atom::Big(a.limbs().expect("a big number")),
             };
-            (atom, p == 1)
+            (atom, l.snd().get())
         }));
     }
     w.finish()

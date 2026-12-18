@@ -28,7 +28,6 @@ pub mod arith;
 pub mod attr;
 pub mod beta;
 pub mod bit_vec;
-pub mod bv_decide;
 pub mod cases;
 pub mod cases_match;
 pub mod cast_like;

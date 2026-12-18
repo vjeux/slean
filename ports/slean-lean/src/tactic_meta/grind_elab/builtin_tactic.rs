@@ -295,7 +295,7 @@ pub(crate) fn and_then_action(x: Closure, y: Closure) -> Closure {
 }
 
 /// `Action.intros generation >> Action.assertAll`.
-fn intros_assert_all(generation: Nat) -> Closure {
+pub(crate) fn intros_assert_all(generation: Nat) -> Closure {
     and_then_action(intros_action(generation), assert_all_action())
 }
 

@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/BVDecide/Attr.lean` (Copyright (c) 2024 Lean FRO,
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/BVDecide/Attr.lean` (Copyright (c) 2024 Lean FRO,
 //! LLC, Apache 2.0): which types the structure and enum analysis may be restricted to, and the
 //! `types [T₁, …, Tₙ]` clause of the `bv_decide` family of tactics.
 //!
@@ -10,7 +10,7 @@ use crate::core::rt::message::{MessageData, of_str};
 use lean_obj::LArray;
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::exception::Exception;
-use lean_types::lean_std::tactic::bv_decide::syntax::{BVDecideConfig, BVDecideConfigApi};
+use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 
@@ -83,20 +83,15 @@ fn throw_error_at<T>(m: &mut CoreM<'_>, r: &Syntax, msg: MessageData) -> Res<T> 
     Err(Exception::error(r, msg))
 }
 
-/// `isPotentialTypeAnalysisType cfg declName`: an enum inductive (when enums are analyzed) or a
-/// non-recursive structure (when structures are).
-pub fn is_potential_type_analysis_type(
-    m: &mut CoreM<'_>,
-    cfg: &BVDecideConfig,
-    decl_name: &Name,
-) -> Res<bool> {
+/// `isPotentialTypeAnalysisType declName`: an enum inductive or a non-recursive structure.
+pub fn is_potential_type_analysis_type(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     use crate::core::rt::core_m::CoreOps;
     use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi};
-    if cfg.enums() && is_enum_type(m, decl_name.clone())? {
+    if is_enum_type(m, decl_name.clone())? {
         return Ok(true);
     }
     let env = m.env();
-    if !cfg.structures() || !crate::env::structure::is_structure(env, decl_name.clone()) {
+    if !crate::env::structure::is_structure(env, decl_name.clone()) {
         return Ok(false);
     }
     let info = get_const_info(m, decl_name.clone())?;
@@ -106,13 +101,9 @@ pub fn is_potential_type_analysis_type(
     Ok(!val.is_rec())
 }
 
-/// `elabBVDecideTypes stx? cfg`: the types of the `types` clause, each once and in order; `none`
+/// `elabBVDecideTypes stx?`: the types of the `types` clause, each once and in order; `none`
 /// without one.
-pub fn elab_bv_decide_types(
-    m: &mut CoreM<'_>,
-    stx: Option<&Syntax>,
-    cfg: &BVDecideConfig,
-) -> Res<Option<Vec<Name>>> {
+pub fn elab_bv_decide_types(m: &mut CoreM<'_>, stx: Option<&Syntax>) -> Res<Option<Vec<Name>>> {
     let Some(stx) = stx else {
         return Ok(None);
     };
@@ -131,7 +122,7 @@ pub fn elab_bv_decide_types(
                 id.clone(),
                 lean_types::Option::none(),
             )?;
-        if !is_potential_type_analysis_type(m, cfg, &decl_name)? {
+        if !is_potential_type_analysis_type(m, &decl_name)? {
             let msg = MessageData::compose(
                 MessageData::compose(
                     of_str("`"),
@@ -177,27 +168,22 @@ pub fn elab_bv_decide_config(
     .map(lean_obj::Value::from_obj)
 }
 
-/// `isPotentialTypeAnalysisType cfg declName`.
+/// `isPotentialTypeAnalysisType declName`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.isPotentialTypeAnalysisType", boxed)]
-pub fn entry_is_potential_type_analysis_type(
-    m: &mut CoreM<'_>,
-    cfg: &BVDecideConfig,
-    decl_name: Name,
-) -> Res<bool> {
-    is_potential_type_analysis_type(m, cfg, &decl_name)
+pub fn entry_is_potential_type_analysis_type(m: &mut CoreM<'_>, decl_name: Name) -> Res<bool> {
+    is_potential_type_analysis_type(m, &decl_name)
 }
 
-/// `elabBVDecideTypes stx? cfg`.
+/// `elabBVDecideTypes stx?`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.elabBVDecideTypes", boxed)]
 pub fn entry_elab_bv_decide_types(
     m: &mut CoreM<'_>,
     stx: lean_types::Option<TSyntax>,
-    cfg: &BVDecideConfig,
 ) -> Res<lean_types::Option<LArray<Name>>> {
     let stx: Option<Syntax> = stx
         .get()
         .map(|s| lean_obj::Value::from_obj(lean_obj::Value::into_obj(s.clone())));
-    Ok(match elab_bv_decide_types(m, stx.as_ref(), cfg)? {
+    Ok(match elab_bv_decide_types(m, stx.as_ref())? {
         Some(t) => lean_types::Option::some(LArray::from_vec(t)),
         None => lean_types::Option::none(),
     })

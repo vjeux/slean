@@ -6,6 +6,7 @@
 //! frontend (slean-sym) is called directly. Safe code over lean-types handles; C entries from
 //! the generated exports (`ports.txt`).
 
+use crate::sym::bv_decide::normalize::basic::initial_state;
 use crate::tactic::runtime::TacticResult;
 use crate::tactic::syntax;
 use lean_obj::closure::Closure;
@@ -18,8 +19,8 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::MVarId;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    Hyp, HypApi, Mode, ModeApi, PreProcessState, PreProcessStateApi, Target, TargetApi,
-    TypeAnalysis, TypeAnalysisApi,
+    Hyp, HypApi, PreProcessContext, PreProcessContextApi, PreProcessState, PreProcessStateApi,
+    Target, TargetApi,
 };
 use lean_types::lean::meta::tactic::bv_decide::tactic_context::{TacticContext, TacticContextApi};
 use lean_types::lean_std::tactic::bv_decide::syntax::{
@@ -68,29 +69,6 @@ fn default_bv_decide_config() -> BVDecideConfig {
 }
 
 /// `({} : Grind.Config)`: `Grind.mkDefaultParams {}`'s configuration.
-
-/// `{ target }`: `PreProcessM.run`'s initial state.
-fn initial_state(target: Target) -> PreProcessState {
-    use lean_types::lean::meta::tactic::grind::bv_decide::types::{Caches, CachesApi};
-    use lean_types::lean_std::data::hash_set::basic::HashSet;
-    use slean_rt::containers::{HashMapExt, HashSetExt, PersistentHashMapExt};
-    let phm = || {
-        Value::from_obj(
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Obj>::empty()
-                .into_obj(),
-        )
-    };
-    let caches = Caches::mk(phm(), phm(), phm(), phm());
-    let type_analysis = TypeAnalysis::mk(
-        HashSet::<Name>::empty(),
-        HashSet::<Name>::empty(),
-        Value::from_obj(
-            lean_types::lean_std::data::hash_map::basic::HashMap::<Name, Obj>::empty().into_obj(),
-        ),
-        HashSet::<Name>::empty(),
-    );
-    PreProcessState::mk(caches, type_analysis, target, LArray::new(), false)
-}
 
 fn core<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut CoreM<'b> {
     t.inner_mut().inner_mut().inner_mut()
@@ -282,7 +260,7 @@ pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         true,
     )?;
     let types =
-        crate::sym::bv_decide::attr::entry_elab_bv_decide_types(core(t), opt_tsyntax(types), &cfg)?;
+        crate::sym::bv_decide::attr::entry_elab_bv_decide_types(core(t), opt_tsyntax(types))?;
     with_temp_file(t, move |t, _handle, lrat_file| {
         let ctx = crate::sym::bv_decide::tactic_context::entry_tactic_context_new(
             t.inner_mut(),
@@ -338,15 +316,12 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
         true,
     )?;
     let types =
-        crate::sym::bv_decide::attr::entry_elab_bv_decide_types(core(t), opt_tsyntax(types), &cfg)?;
+        crate::sym::bv_decide::attr::entry_elab_bv_decide_types(core(t), opt_tsyntax(types))?;
     let g = crate::tactic::elab::tactic::basic::get_main_goal(t)?;
     let params =
         crate::grind::main_driver::exports::mk_default_params(meta(t), default_grind_config())?;
-    // `Normalize.bvNormalize.run (.new (.solve types) cfg) (.mvarIdTarget g)`
-    let pctx = crate::sym::bv_decide::normalize::basic::entry_pre_process_context_new(
-        Mode::solve(types),
-        cfg,
-    );
+    // `Normalize.bvNormalize.run { config := cfg, restrictedTypes := types } (.mvarIdTarget g)`
+    let pctx = PreProcessContext::mk(cfg, types);
     let x = Closure::from_monadic_fn_with::<GrindFamily>(
         vec![pctx.into_obj(), g.into_obj()],
         0,
@@ -531,7 +506,6 @@ pub(crate) fn default_grind_config() -> lean_types::init::grind::config::Config 
         true,                       // linarith
         true,                       // lia
         n(10_000),                  // liaSteps
-        true,                       // hom
         true,                       // ac
         n(1000),                    // acSteps
         n(1_048_576),               // exp
@@ -647,7 +621,6 @@ pub fn eval_bv_check_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
     let types = crate::sym::bv_decide::attr::entry_elab_bv_decide_types(
         core(t),
         opt_tsyntax(types_stx.clone()),
-        &cfg,
     )?;
     let lrat = slean_init::core_data::init::meta::defs::tsyntax_get_string(&TSyntax::from_obj(
         path.into_obj(),
@@ -943,7 +916,6 @@ pub fn eval_bv_trace_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
     let types = crate::sym::bv_decide::attr::entry_elab_bv_decide_types(
         core(t),
         opt_tsyntax(types_stx.clone()),
-        &cfg,
     )?;
     let ctx = bv_trace_mk_context(t.inner_mut(), cfg, types)?;
     let g = crate::tactic::elab::tactic::basic::get_main_goal(t)?;

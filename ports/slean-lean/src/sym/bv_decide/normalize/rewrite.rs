@@ -1,10 +1,11 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/BVDecide/Normalize/Rewrite.lean` (Copyright (c)
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/BVDecide/Normalize/Rewrite.lean` (Copyright (c)
 //! 2025 Lean FRO, LLC, Apache 2.0): the rewriting pass of the fixpoint pipeline, the
 //! `bv_normalize` simp set with the Bitwuzla-style simprocs over a shared operator cache.
 
 use crate::core::rt::message::{MessageData, of_str};
 use crate::sym::bv_decide::normalize::basic::{
-    dsimp_hyp, map_hyps, simp_hyp, simproc_and_then, target_mvar_id, with_mvar_context,
+    PassCache, dsimp_hyp_cached, map_hyps, simp_hyp_cached, simproc_and_then, target_mvar_id,
+    with_mvar_context,
 };
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
@@ -20,7 +21,7 @@ use lean_types::lean::meta::sym::simp::simp_m::{
     Config, ConfigApi, Methods, MethodsApi, Result as SResult, ResultApi, ResultView,
 };
 use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    DSimpCacheId, PreProcessContextApi, PreProcessStateApi, SimpCacheId,
+    Hyp, PreProcessContextApi, PreProcessStateApi,
 };
 use lean_types::lean::meta::tactic::bv_decide::normalize::simproc::{OpCache, OpCacheApi};
 use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
@@ -244,8 +245,8 @@ pub fn rewrite_rules_run(m: &mut PreProcessM<'_>) -> Res<bool> {
     let goal = m.with_state(|s| target_mvar_id(s.target()));
     let changed = with_mvar_context(m, &goal, |m| {
         map_hyps(m, |m, hyp| {
-            let hyp = dsimp_hyp(m, DSimpCacheId::Rewrite, &dsimp_methods, &dsimp_config, hyp)?;
-            simp_hyp(m, SimpCacheId::Rewrite, &simp_methods, &simp_config, &hyp)
+            let hyp = rewrite_rules_pass_dsimp(m, &dsimp_methods, &dsimp_config, hyp)?;
+            rewrite_rules_pass_simp(m, &simp_methods, &simp_config, &hyp)
         })
     })?;
     if crate::core::rt::trace::is_tracing_enabled_for(
@@ -289,6 +290,28 @@ pub fn rewrite_rules_run(m: &mut PreProcessM<'_>) -> Res<bool> {
         )?;
     }
     Ok(changed)
+}
+
+/// `rewriteRulesPass.dsimp methods config hyp`: `hyp` dsimplified with the pass's `Sym.DSimp`
+/// cache (`takeRewriteDSimpCache`, `setRewriteDSimpCache`).
+pub fn rewrite_rules_pass_dsimp(
+    m: &mut PreProcessM<'_>,
+    methods: &DMethods,
+    config: &DConfig,
+    hyp: &Hyp,
+) -> Res<Hyp> {
+    dsimp_hyp_cached(m, methods, config, hyp)
+}
+
+/// `rewriteRulesPass.simp methods config hyp`: `hyp` simplified with the pass's `Sym.Simp` cache
+/// (`takeRewriteSimpCache`, `setRewriteSimpCache`).
+pub fn rewrite_rules_pass_simp(
+    m: &mut PreProcessM<'_>,
+    methods: &Methods,
+    config: &Config,
+    hyp: &Hyp,
+) -> Res<Hyp> {
+    simp_hyp_cached(m, PassCache::RewriteSimp, methods, config, hyp)
 }
 
 /// `rewriteRulesPass._lam_5`: the pass body.
