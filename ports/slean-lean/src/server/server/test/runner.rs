@@ -2598,3 +2598,15 @@ pub mod consts {
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
 #[path = "runner/derived.rs"]
 pub mod derived;
+
+/// `panic._at_.Lean.Server.Test.Runner.rpcRequest._at_.Lean.Server.Test.Runner.expandTraces.spec_2.spec_4._boxed_const_1`
+/// (v4.33.1: `box (instInhabitedUInt64 : UInt64)` = boxed `0u64`, the default a panicking RPC
+/// request returns): a computed constant of the module's initializer.
+#[lean_obj::lean_export(
+    "panic._at_.Lean.Server.Test.Runner.rpcRequest._at_.Lean.Server.Test.Runner.expandTraces.spec_2.spec_4._boxed_const_1",
+    module = "Lean.Server.Test.Runner"
+)]
+pub fn rpc_request_panic_default() -> lean_obj::Obj {
+    use lean_types::containers::BoxedApi as _;
+    lean_obj::Value::into_obj(lean_types::Boxed::<u64>::new(0))
+}

@@ -620,12 +620,12 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instImpl._@.Lean.Message.4238524789._hygCtx._hyg.139", module = "Lean.Message")] pub c_l_lean_instimpl_00_x40_lean_message_4238524789_hygctx_hyg_139 "Lean.instImpl._@.Lean.Message.4238524789._hygCtx._hyg.139" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instImpl._@.Lean.Message.4238524789._hygCtx._hyg.138", module = "Lean.Message")] pub c_l_lean_instimpl_00_x40_lean_message_4238524789_hygctx_hyg_138 "Lean.instImpl._@.Lean.Message.4238524789._hygCtx._hyg.138" = {
         let v733_x_1 = s("MessageData");
-        let v733_x_2 = c_l_lean_instimpl_closed_0_00_x40_lean_message_4238524789_hygctx_hyg_139();
+        let v733_x_2 = c_l_lean_instimpl_closed_0_00_x40_lean_message_4238524789_hygctx_hyg_138();
         f_l_lean_name_mkstr2(v733_x_2.clone(), v733_x_1.clone())
     } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_instimpl_closed_0_00_x40_lean_message_4238524789_hygctx_hyg_139 "Lean.instImpl._closed_0._@.Lean.Message.4238524789._hygCtx._hyg.139" = { s("Lean") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_instimpl_closed_0_00_x40_lean_message_4238524789_hygctx_hyg_138 "Lean.instImpl._closed_0._@.Lean.Message.4238524789._hygCtx._hyg.138" = { s("Lean") } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.termM!_", module = "Lean.Message")] pub c_l_lean_termm_x21 "Lean.termM!_" = {
         let v1741_x_1 = nat(0);
         let v1752_x_1 = s("term");
@@ -641,7 +641,7 @@ pub mod lean_consts {
         let v1744_x_1 = ctor(2, [v1743_x_3.clone(), v1743_x_2.clone(), v1743_x_1.clone()], 0).finish();
         let v1744_x_2 = nat(1024);
         let v1740_x_1 = s("termM!_");
-        let v1740_x_2 = c_l_lean_instimpl_closed_0_00_x40_lean_message_4238524789_hygctx_hyg_139();
+        let v1740_x_2 = c_l_lean_instimpl_closed_0_00_x40_lean_message_4238524789_hygctx_hyg_138();
         let v1744_x_3 = f_l_lean_name_mkstr2(v1740_x_2.clone(), v1740_x_1.clone());
         ctor(3, [v1744_x_3.clone(), v1744_x_2.clone(), v1744_x_1.clone()], 0).finish()
     } }

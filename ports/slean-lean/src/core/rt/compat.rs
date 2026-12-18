@@ -160,27 +160,6 @@ pub fn map_ext_contains<T: Value>(
     crate::env::env_extension::map_contains_ref(::lean_obj::retype_ref(ext), &env, &decl_name)
 }
 
-/// `Lean.registerParametricAttributeExt ref preserveOrder filterExport`.
-#[inline]
-pub fn register_parametric_attribute_ext<T: Value>(
-    r#ref: Name,
-    preserve_order: bool,
-    filter_export: Obj,
-) -> Result<
-    PersistentEnvExtension<
-        lean_types::Prod<Name, T>,
-        lean_types::Prod<Name, T>,
-        lean_types::Prod<lean_types::List<Name>, Obj>,
-    >,
-    IoError,
-> {
-    ::lean_obj::retype_result(crate::env::attributes::register_parametric_attribute_ext(
-        r#ref,
-        preserve_order,
-        filter_export,
-    ))
-}
-
 /// `Lean.EnvExtension.modifyState ext env f asyncMode asyncDecl`.
 #[inline]
 pub fn env_ext_modify_state<T: Value>(

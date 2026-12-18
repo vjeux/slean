@@ -99,21 +99,6 @@ pub fn has_tag(attr: &TagAttribute, env: LeanEnvironment, decl: Name) -> bool {
         }
     }
 }
-/// `ParametricAttribute.getParamFromExt? ext preserveOrder env decl`.
-#[lean_obj::lean_export("Lean.ParametricAttribute.getParamFromExt?", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4, x5), red_arg_boxed)]
-pub fn get_param_from_ext_q(
-    inst: Inhabited<Obj>,
-    ext: &PersistentEnvExtension<
-        Prod<Name, Obj>,
-        Prod<Name, Obj>,
-        Prod<lean_types::List<Name>, Obj>,
-    >,
-    preserve_order: bool,
-    env: LeanEnvironment,
-    decl: Name,
-) -> LOption<Obj> {
-    param_from_ext(&inst, ext_obj(ext), preserve_order, &env, &decl)
-}
 /// A parametric attribute's state default, `([], ∅)` (its `Inhabited`), built once as Lean's
 /// closed term is: every `getParam?` passes it, and building it per call was an allocation.
 static PARAM_STATE_DEFAULT: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
@@ -721,9 +706,8 @@ pub fn enum_set_value(
 type ParamExt =
     PersistentEnvExtension<Prod<Name, Obj>, Prod<Name, Obj>, Prod<lean_types::List<Name>, Obj>>;
 
-/// `ParametricAttribute.setParamFromExt ext attr env decl param`.
-#[lean_obj::lean_export("Lean.ParametricAttribute.setParamFromExt", erased = [0], red_arg(x1, x2, x3, x4, x5))]
-pub fn set_param_from_ext(
+/// `ParametricAttribute.setParam`'s body, over the attribute's extension and `AttributeImpl`.
+fn set_param_from_ext(
     ext: ParamExt,
     attr: lean_types::lean::attributes::AttributeImpl,
     env: LeanEnvironment,
@@ -1227,8 +1211,8 @@ pub fn register_tag_attribute(
     ))
 }
 
-// ----- `registerParametricAttributeExt`, `registerParametricAttributeForExt`,
-// `registerParametricAttribute` (closures paps of their exported lambdas) -----
+// ----- `registerParametricAttribute` (v4.33.1: one function registers the extension and the
+// attribute over it; closures paps of its exported lambdas) -----
 
 type ParamMap = TreeMap<Name, Obj>;
 type ParamState = Prod<lean_types::List<Name>, Obj>;
@@ -1241,9 +1225,9 @@ static RPAE_EMPTY_STATE: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
     ParamState::new(lean_types::List::nil(), ParamMap::empty().into_obj()).into_obj()
 });
 
-/// `registerParametricAttributeExt`'s `addEntryFn` (`_lam_0`): `fun (decls, m) (n, v) => (n ::
+/// `registerParametricAttribute`'s `addEntryFn` (`_lam_0`): `fun (decls, m) (n, v) => (n ::
 /// decls, m.insert n v)`.
-#[lean_obj::lean_export("Lean.registerParametricAttributeExt._redArg._lam_0")]
+#[lean_obj::lean_export("Lean.registerParametricAttribute._redArg._lam_0")]
 pub fn rpae_add_entry_lam(s: Obj, p: Obj) -> Obj {
     use lean_types::ListApi;
     let s = ParamState::from_obj(s);
@@ -1253,12 +1237,16 @@ pub fn rpae_add_entry_lam(s: Obj, p: Obj) -> Obj {
     ParamState::new(decls, m.into_obj()).into_obj()
 }
 
-/// `registerParametricAttributeExt`'s `exportEntriesFnEx` (`_lam_1`, given `filterExport` and
-/// `preserveOrder`): the entries in declaration order or sorted by name, the exported ones those
-/// `filterExport` keeps.
-#[lean_obj::lean_export("Lean.registerParametricAttributeExt._redArg._lam_1", boxed)]
-pub fn rpae_export_entries_lam(filter_export: Obj, preserve_order: u8, env: Obj, s: Obj) -> Obj {
+/// `registerParametricAttribute`'s `exportEntriesFnEx` (`_lam_1`, given the attribute's
+/// implementation and `preserveOrder`): the entries in declaration order or sorted by name, the
+/// exported ones those `impl.filterExport` keeps.
+#[lean_obj::lean_export("Lean.registerParametricAttribute._redArg._lam_1", boxed)]
+pub fn rpae_export_entries_lam(imp: Obj, preserve_order: u8, env: Obj, s: Obj) -> Obj {
+    use lean_types::lean::attributes::{ParametricAttributeImpl, ParametricAttributeImplApi};
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi};
+    let filter_export = ParametricAttributeImpl::<Obj>::cast_ref(&imp)
+        .filter_export()
+        .clone();
     let s = ParamState::from_obj(s);
     let m = ParamMap::cast_ref(s.snd());
     let all: Vec<Obj> = if preserve_order != 0 {
@@ -1308,9 +1296,9 @@ static RPAE_STATS_PREFIX: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
     .into_obj()
 });
 
-/// `registerParametricAttributeExt`'s `statsFn` (`_lam_2`): `"parametric attribute" ++
+/// `registerParametricAttribute`'s `statsFn` (`_lam_2`): `"parametric attribute" ++
 /// Format.line ++ "number of local entries: " ++ format m.size`.
-#[lean_obj::lean_export("Lean.registerParametricAttributeExt._redArg._lam_2")]
+#[lean_obj::lean_export("Lean.registerParametricAttribute._redArg._lam_2")]
 pub fn rpae_stats_lam(s: Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi};
     let s = ParamState::from_obj(s);
@@ -1319,58 +1307,60 @@ pub fn rpae_stats_lam(s: Obj) -> Obj {
     Format::append(Format::from_obj(RPAE_STATS_PREFIX.get().clone()), text).into_obj()
 }
 
-/// `registerParametricAttributeExt`'s `exportEntriesFn` (`_lam_3`): `fun _ => #[]`.
-#[lean_obj::lean_export("Lean.registerParametricAttributeExt._redArg._lam_3", boxed)]
+/// `registerParametricAttribute`'s `exportEntriesFn` (`_lam_3`): `fun _ => #[]`.
+#[lean_obj::lean_export("Lean.registerParametricAttribute._redArg._lam_3", boxed)]
 pub fn rpae_no_entries_lam(_s: &Obj) -> Obj {
     RPAE_NO_ENTRIES.get().clone()
 }
 
-/// `registerParametricAttributeExt`'s `mkInitial` (`_lam_4`, given `([], {})`; an `IO` action
+/// `registerParametricAttribute`'s `mkInitial` (`_lam_5`, given `([], {})`; an `IO` action
 /// returning its `EST.Out` cell).
-#[lean_obj::lean_export("Lean.registerParametricAttributeExt._redArg._lam_4", world, boxed)]
+#[lean_obj::lean_export("Lean.registerParametricAttribute._redArg._lam_5", world, boxed)]
 pub fn rpae_mk_initial_lam(s: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(s))
 }
 
-/// `registerParametricAttributeExt`'s `addImportedFn` (`_lam_5`, given `([], {})`; an `ImportM`
+/// `registerParametricAttribute`'s `addImportedFn` (`_lam_4`, given `([], {})`; an `ImportM`
 /// action returning its `EST.Out` cell).
-#[lean_obj::lean_export("Lean.registerParametricAttributeExt._redArg._lam_5", world, boxed)]
+#[lean_obj::lean_export("Lean.registerParametricAttribute._redArg._lam_4", world, boxed)]
 pub fn rpae_add_imported_lam(s: Obj, _as: &Obj, _ctx: &Obj) -> Obj {
     lean_obj::closure::est_out(Ok(s))
 }
 
 lean_obj::import! {
     pap fn rpae_add_entry_lam_pap() -> lean_obj::closure::Closure =
-        "l_Lean_registerParametricAttributeExt___redArg___lam__0" / 2;
-    pap fn rpae_export_entries_lam_pap(filter_export: Obj, preserve_order: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_registerParametricAttributeExt___redArg___lam__1___boxed" / 4;
+        "l_Lean_registerParametricAttribute___redArg___lam__0" / 2;
+    pap fn rpae_export_entries_lam_pap(imp: Obj, preserve_order: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_registerParametricAttribute___redArg___lam__1___boxed" / 4;
     pap fn rpae_stats_lam_pap() -> lean_obj::closure::Closure =
-        "l_Lean_registerParametricAttributeExt___redArg___lam__2" / 1;
+        "l_Lean_registerParametricAttribute___redArg___lam__2" / 1;
     pap fn rpae_no_entries_lam_pap() -> lean_obj::closure::Closure =
-        "l_Lean_registerParametricAttributeExt___redArg___lam__3___boxed" / 1;
+        "l_Lean_registerParametricAttribute___redArg___lam__3___boxed" / 1;
     pap fn rpae_mk_initial_lam_pap(s: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_registerParametricAttributeExt___redArg___lam__4___boxed" / 2;
+        "l_Lean_registerParametricAttribute___redArg___lam__5___boxed" / 2;
     pap fn rpae_add_imported_lam_pap(s: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_registerParametricAttributeExt___redArg___lam__5___boxed" / 4;
+        "l_Lean_registerParametricAttribute___redArg___lam__4___boxed" / 4;
 }
 
-/// `registerParametricAttributeExt ref preserveOrder filterExport`.
-#[lean_obj::lean_export("Lean.registerParametricAttributeExt", erased = [0], io, boxed, red_arg(x1, x2, x3, void), red_arg_boxed)]
-pub fn register_parametric_attribute_ext(
-    r#ref: Name,
-    preserve_order: bool,
-    filter_export: Obj,
+/// `registerParametricAttribute impl`'s `registerPersistentEnvExtension { name := impl.ref, … }`.
+fn register_parametric_attribute_ext(
+    imp: &lean_types::lean::attributes::ParametricAttributeImpl<Obj>,
 ) -> Result<ParamExt, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::attributes::{AttributeImplCoreApi, ParametricAttributeImplApi};
     use lean_types::lean::environment::{
         AsyncMode, PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
     };
     let empty = || RPAE_EMPTY_STATE.get().clone();
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
-        r#ref,
+        imp.to_attribute_impl_core().r#ref().clone(),
         rpae_mk_initial_lam_pap(empty()).into_obj(),
         rpae_add_imported_lam_pap(empty()).into_obj(),
         rpae_add_entry_lam_pap().into_obj(),
-        rpae_export_entries_lam_pap(filter_export, Obj::boxed(preserve_order as usize)).into_obj(),
+        rpae_export_entries_lam_pap(
+            imp.clone().into_obj(),
+            Obj::boxed(imp.preserve_order() as usize),
+        )
+        .into_obj(),
         rpae_stats_lam_pap().into_obj(),
         AsyncMode::from_obj(Obj::boxed(2)),
         LOption::none(),
@@ -1386,13 +1376,13 @@ pub fn register_parametric_attribute_ext(
     .map(|e| ParamExt::from_obj(e.into_obj()))
 }
 
-/// `registerParametricAttributeForExt`'s `add` (`_lam_0`, given `getParam`, the extension,
-/// `afterSet` and the attribute's core): global only, not imported, the parameter recorded, then
+/// `registerParametricAttribute`'s `add` (`_lam_7`, given `getParam`, the extension, `afterSet`
+/// and the attribute's name): global only, not imported, the parameter recorded, then
 /// `afterSet`, whose failure (other than an interrupt or a runtime exception) restores the
 /// environment.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "Lean.registerParametricAttributeForExt._redArg._lam_0",
+    "Lean.registerParametricAttribute._redArg._lam_7",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -1401,17 +1391,16 @@ pub fn rpafe_add_lam(
     get_param: Obj,
     ext: Obj,
     after_set: Obj,
-    core: Obj,
+    name: Obj,
     decl: Obj,
     stx: Obj,
     kind: u8,
 ) -> CoreResult<Obj> {
-    use lean_types::lean::attributes::{AttributeImplCore, AttributeImplCoreApi};
     use lean_types::lean::core_m::{Cache, CacheApi, StateApi};
     use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
     use lean_types::lean::exception::Exception;
     use slean_rt::containers::PersistentHashMapExt;
-    let name = AttributeImplCore::cast_ref(&core).name().clone();
+    let name = Name::from_obj(name);
     let decl = Name::from_obj(decl);
     if kind != 0 {
         return throw_attr_must_be_global(m, &name, kind);
@@ -1459,59 +1448,17 @@ pub fn rpafe_add_lam(
     }
 }
 
-/// `registerParametricAttributeForExt`'s `erase` (`_lam_1`, given the attribute's core).
-#[lean_obj::lean_export(
-    "Lean.registerParametricAttributeForExt._redArg._lam_1",
-    via = "Lean.Core.CoreM",
-    boxed
-)]
-pub fn rpafe_erase_lam(
-    m: &mut lean_types::monad::CoreM<'_>,
-    core: Obj,
-    _decl: &Obj,
-) -> CoreResult<Obj> {
-    use lean_types::lean::attributes::{AttributeImplCore, AttributeImplCoreApi};
-    let name = AttributeImplCore::cast_ref(&core).name().clone();
-    throw_cannot_be_erased(m, &name)
-}
-
 lean_obj::import! {
-    pap fn rpafe_add_lam_pap(get_param: Obj, ext: Obj, after_set: Obj, core: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_registerParametricAttributeForExt___redArg___lam__0___boxed" / 10;
-    pap fn rpafe_erase_lam_pap(core: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_registerParametricAttributeForExt___redArg___lam__1___boxed" / 5;
+    pap fn rpafe_add_lam_pap(get_param: Obj, ext: Obj, after_set: Obj, name: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_registerParametricAttribute___redArg___lam__7___boxed" / 10;
+    /// `registerTagAttribute`'s `erase` (`_lam_6`, given the attribute's name), which v4.33.1's
+    /// `registerParametricAttribute` shares.
+    pap fn tag_erase_lam_pap(name: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_registerTagAttribute___lam__6___boxed" / 5;
 }
 
-/// `registerParametricAttributeForExt impl ext`: the attribute over `ext`, registered as builtin.
-#[lean_obj::lean_export("Lean.registerParametricAttributeForExt", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
-pub fn register_parametric_attribute_for_ext(
-    imp: lean_types::lean::attributes::ParametricAttributeImpl<Obj>,
-    ext: ParamExt,
-) -> Result<
-    lean_types::lean::attributes::ParametricAttribute<Obj>,
-    lean_types::init::system::io_error::Error,
-> {
-    use lean_types::lean::attributes::{
-        AttributeImpl, AttributeImplApi, ParametricAttribute, ParametricAttributeApi,
-        ParametricAttributeImplApi,
-    };
-    let core = imp.to_attribute_impl_core().clone();
-    let add = rpafe_add_lam_pap(
-        imp.get_param().clone(),
-        ext.clone().into_obj(),
-        imp.after_set().clone(),
-        core.clone().into_obj(),
-    );
-    let attr = AttributeImpl::mk(
-        core.clone(),
-        add.into_obj(),
-        rpafe_erase_lam_pap(core.into_obj()).into_obj(),
-    );
-    register_builtin_attribute(attr.clone())?;
-    Ok(ParametricAttribute::mk(attr, ext, imp.preserve_order()))
-}
-
-/// `registerParametricAttribute impl`: its extension, then the attribute over it.
+/// `registerParametricAttribute impl` (v4.33.1, Lean/Attributes.lean): its extension, then the
+/// attribute over it, registered as builtin.
 #[lean_obj::lean_export("Lean.registerParametricAttribute", erased = [0], io, boxed, red_arg(x1, void), red_arg_boxed)]
 pub fn register_parametric_attribute(
     imp: lean_types::lean::attributes::ParametricAttributeImpl<Obj>,
@@ -1519,20 +1466,22 @@ pub fn register_parametric_attribute(
     lean_types::lean::attributes::ParametricAttribute<Obj>,
     lean_types::init::system::io_error::Error,
 > {
-    // spec 036 FR4: v4.33 has neither `registerParametricAttributeExt` nor
-    // `registerParametricAttributeForExt` (nor the ports of their lambdas): its own
-    // `registerParametricAttribute` registers both with closures of compiled code, so that an
-    // environment holding them can be compacted (`--incr-header-save`), which the Rust closures of
-    // this port on v4.33 prevent.
-
-    #[allow(unreachable_code)]
-    use lean_types::lean::attributes::{AttributeImplCoreApi, ParametricAttributeImplApi};
-    let ext = register_parametric_attribute_ext(
-        imp.to_attribute_impl_core().r#ref().clone(),
-        imp.preserve_order(),
-        imp.filter_export().clone(),
-    )?;
-    register_parametric_attribute_for_ext(imp, ext)
+    use lean_types::lean::attributes::{
+        AttributeImpl, AttributeImplApi, AttributeImplCoreApi, ParametricAttribute,
+        ParametricAttributeApi, ParametricAttributeImplApi,
+    };
+    let ext = register_parametric_attribute_ext(&imp)?;
+    let core = imp.to_attribute_impl_core().clone();
+    let name = core.name().clone().into_obj();
+    let add = rpafe_add_lam_pap(
+        imp.get_param().clone(),
+        ext.clone().into_obj(),
+        imp.after_set().clone(),
+        name.clone(),
+    );
+    let attr = AttributeImpl::mk(core, add.into_obj(), tag_erase_lam_pap(name).into_obj());
+    register_builtin_attribute(attr.clone())?;
+    Ok(ParametricAttribute::mk(attr, ext, imp.preserve_order()))
 }
 
 // ----- `registerEnumAttributes` (closures paps of its exported lambdas) -----

@@ -1,6 +1,6 @@
-//! Lean/Replay.lean: `Kernel.Environment.replay` (and the deprecated `Environment.replay`): the
-//! constants of a map sent to the kernel in dependency order, constructors and recursors checked
-//! against the ones the replayed inductives generate.
+//! Lean/Replay.lean (v4.33.1): `Environment.replay`: the constants of a map sent to the kernel in
+//! dependency order, constructors and recursors checked against the ones the replayed inductives
+//! generate.
 
 use crate::data::vocab::declaration::to_constant_val;
 use lean_obj::{LString, Nat};
@@ -309,8 +309,8 @@ fn missing(n: &Name) -> IoError {
     user_error(format!("replay: missing constant {}", name_string(n)))
 }
 
-/// `Kernel.Environment.replay newConstants env`.
-#[lean_obj::lean_export("Lean.Kernel.Environment.replay", io, boxed)]
+/// `Environment.replay`'s work on the kernel environment (v4.33.1 exports no
+/// `Kernel.Environment.replay`; Rust callers replay into a kernel environment directly).
 pub fn kernel_replay(
     new_constants: &HashMap<Name, ConstantInfo>,
     env: KernelEnvironment,
@@ -338,7 +338,8 @@ pub fn kernel_replay(
     r.check_postponed(true)?;
     Ok(r.env)
 }
-/// `Environment.replay newConstants env` (deprecated): through the kernel environment.
+/// `Environment.replay newConstants env` (src/Lean/Replay.lean, v4.33.1): through the kernel
+/// environment.
 #[lean_obj::lean_export("Lean.Environment.replay", io, boxed)]
 pub fn environment_replay(
     new_constants: &HashMap<Name, ConstantInfo>,

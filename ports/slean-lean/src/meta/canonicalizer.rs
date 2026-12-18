@@ -322,3 +322,16 @@ pub mod exports {
         super::canon(m, &e)
     }
 }
+
+/// `mkKey._boxed_const_1` (v4.33.1, Lean/Meta/Canonicalizer.lean): `1723`, `Name.anonymous`'s
+/// hash (the key of a constant named `.anonymous`), boxed. v4.33.1 computes it with
+/// `UInt64.ofNatLT 1723` (`mkKey._closed_2`), so it is a computed constant of the module's
+/// initializer.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Canonicalizer.0.Lean.Meta.Canonicalizer.mkKey._boxed_const_1",
+    module = "Lean.Meta.Canonicalizer"
+)]
+pub fn mk_key_boxed_const_1() -> lean_obj::Obj {
+    use lean_types::containers::BoxedApi as _;
+    lean_obj::Value::into_obj(lean_types::Boxed::<u64>::new(1723))
+}
