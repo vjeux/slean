@@ -1443,6 +1443,20 @@ fn virtual_file(path: &[u8], need_size: bool) -> Option<VirtualFile> {
     VIRTUAL_FILE_HOOK.get()?(path, need_size)
 }
 
+/// `System.FilePath.pathExists`'s answer for `path`: whether its `IO.FS.metadata` (following
+/// symbolic links) succeeds, the size a served file's metadata reports left out (spec 017 FR45: it
+/// decodes the module holding the part, in every process). The file system's answer, else whether
+/// slean serves the path ([`VirtualFile`]); a path holding a NUL byte has no metadata.
+pub fn path_exists(path: &[u8]) -> bool {
+    if path.contains(&0) {
+        return false;
+    }
+    match std::fs::metadata(path_str(path).as_ref()) {
+        Ok(_) => true,
+        Err(e) => e.kind() == std::io::ErrorKind::NotFound && virtual_file(path, false).is_some(),
+    }
+}
+
 /// The real path of a file slean serves ([`VirtualFile`]): its nearest existing ancestor's real
 /// path, then the components after it.
 fn virtual_realpath(path: &[u8]) -> Option<std::path::PathBuf> {

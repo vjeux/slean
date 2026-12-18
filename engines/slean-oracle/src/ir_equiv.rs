@@ -168,7 +168,7 @@ impl Canon {
                 seen.push(v);
             }
         };
-        for i in &b.instrs {
+        for i in self.instrs(b).iter() {
             match i {
                 Instr::Vdecl(_, _, e) => expr_reads(e, &mut |v| read(v, seen)),
                 Instr::Jdecl(_, _, jb) => self.reads(jb, seen),
@@ -211,6 +211,76 @@ impl Canon {
             .filter(|o| o.len() == n)
             .cloned()
             .unwrap_or_else(|| (0..n).collect())
+    }
+
+    /// `b`'s instructions, the casts that end a block before a jump in the order of the
+    /// arguments they make (in the join point's order): Lean's boxing pass casts a jump's arguments
+    /// in the order of the join point's parameters, which a renumbering reorders
+    /// (Mathlib.Tactic.Linter.OverlappingInstances under DEC-9: two `unbox`es, each followed by the
+    /// `dec` of what it read, the other way round). Each cast is a `Vdecl` of a `box` or `unbox`
+    /// whose result only the jump reads, with the reference-count instructions on what it read
+    /// that follow it; distinct casts read distinct variables, so they commute.
+    fn instrs<'b>(&self, b: &'b FnBody) -> std::borrow::Cow<'b, [Instr]> {
+        use std::borrow::Cow;
+        let Terminal::Jmp(j, args) = &b.term else {
+            return Cow::Borrowed(&b.instrs);
+        };
+        let rc_of = |i: &Instr| match i {
+            Instr::Inc { x, .. } | Instr::Dec { x, .. } => Some(*x),
+            _ => None,
+        };
+        // The trailing casts, last first: (start, end, result, source).
+        let mut groups: Vec<(usize, usize, VarId, VarId)> = vec![];
+        let mut end = b.instrs.len();
+        loop {
+            let mut start = end;
+            while start > 0 && rc_of(&b.instrs[start - 1]).is_some() {
+                start -= 1;
+            }
+            let Some(Instr::Vdecl(y, _, Expr::Box(_, x) | Expr::Unbox(x))) =
+                start.checked_sub(1).map(|s| &b.instrs[s])
+            else {
+                break;
+            };
+            if !b.instrs[start..end].iter().all(|i| rc_of(i) == Some(*x)) {
+                break;
+            }
+            groups.push((start - 1, end, *y, *x));
+            end = start - 1;
+        }
+        if groups.len() < 2 {
+            return Cow::Borrowed(&b.instrs);
+        }
+        groups.reverse();
+        let order = self.order_of(*j, args.len());
+        let position = |y: VarId| order.iter().position(|&k| args[k] == Arg::Var(y));
+        let mut sources: Vec<VarId> = groups.iter().map(|g| g.3).collect();
+        sources.sort_unstable();
+        sources.dedup();
+        let suffix_reads = |y: VarId| {
+            b.instrs[groups[0].0..].iter().any(|i| match i {
+                Instr::Vdecl(_, _, e) => {
+                    let mut hit = false;
+                    expr_reads(e, &mut |v| hit |= v == y);
+                    hit
+                }
+                other => rc_of(other) == Some(y),
+            })
+        };
+        if sources.len() != groups.len()
+            || groups
+                .iter()
+                .any(|g| position(g.2).is_none() || suffix_reads(g.2))
+        {
+            return Cow::Borrowed(&b.instrs);
+        }
+        let mut sorted = groups.clone();
+        sorted.sort_by_key(|g| position(g.2));
+        let mut out = b.instrs[..groups[0].0].to_vec();
+        for (s, e, _, _) in sorted {
+            out.extend_from_slice(&b.instrs[s..e]);
+        }
+        Cow::Owned(out)
     }
 
     fn bind(&mut self, v: VarId) -> VarId {
@@ -262,7 +332,7 @@ impl Canon {
 
     fn body(&mut self, b: &FnBody) -> FnBody {
         let mut instrs = Vec::with_capacity(b.instrs.len());
-        for i in &b.instrs {
+        for i in self.instrs(b).iter() {
             instrs.push(match i {
                 Instr::Vdecl(x, ty, e) => {
                     let e = self.expr(e);
@@ -606,5 +676,51 @@ mod tests {
                 inc4()
             ))
         );
+    }
+
+    /// A join point taking two `UInt8`s, its body reading them as `(first, second)`, declared as
+    /// `declared`; the declaration casts its two objects x1, x2 in `casts` order (`unbox`, then the
+    /// `dec` of what it read), the jump passing `jump`.
+    fn casting(declared: [VarId; 2], casts: [(VarId, VarId); 2], jump: [VarId; 2]) -> Decl {
+        let jb = FnBody {
+            instrs: vec![Instr::Vdecl(
+                9,
+                IrType::Object,
+                Expr::Fap(
+                    slean_ir::name::Name::from_dotted("mk"),
+                    vec![var(3), var(4)],
+                ),
+            )],
+            term: Terminal::Ret(var(9)),
+        };
+        let mut instrs = vec![Instr::Jdecl(1, declared.map(byte).to_vec(), jb)];
+        for (y, x) in casts {
+            instrs.push(Instr::Vdecl(y, IrType::UInt8, Expr::Unbox(x)));
+            instrs.push(dec(x));
+        }
+        f(
+            "c",
+            vec![p(1), p(2)],
+            FnBody {
+                instrs,
+                term: Terminal::Jmp(1, jump.map(var).to_vec()),
+            },
+        )
+    }
+
+    /// spec 001 DEC-9 (Mathlib.Tactic.Linter.OverlappingInstances under native SynthInstance): the
+    /// casts that end a block before a jump, made in the order of the join point's declared
+    /// parameters, compare in the order of the arguments they make; a cast whose result goes to the
+    /// other parameter differs (positive control).
+    #[test]
+    fn ir_jump_casts_compare_in_their_arguments_order() {
+        // x1 unboxed for the first parameter read (3), x2 for the second (4).
+        let base = casting([3, 4], [(5, 1), (6, 2)], [5, 6]);
+        // The parameters declared the other way round, cast in that order.
+        let swapped = casting([4, 3], [(5, 2), (6, 1)], [5, 6]);
+        assert_eq!(canonical(&base), canonical(&swapped));
+        // x1 now feeds the second parameter read.
+        let other = casting([4, 3], [(5, 1), (6, 2)], [5, 6]);
+        assert_ne!(canonical(&base), canonical(&other));
     }
 }

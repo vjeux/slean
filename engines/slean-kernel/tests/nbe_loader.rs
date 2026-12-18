@@ -133,7 +133,7 @@ impl EnvLoader for Copying<'_> {
 type Verdict = Result<(), (Failure, String)>;
 
 /// The verdicts on the export's declarations (with `blocks`, its inductive blocks and quotient
-/// package too, which the reference port checks): with every constant in the environment, and
+/// package too, which its block checker checks): with every constant in the environment, and
 /// with only the declaration's own there and the others from a loader (`refuse` and `fail` as
 /// for [`Copying`]); and the names each loader was asked for.
 fn verdicts(
@@ -171,7 +171,8 @@ fn verdicts(
                         own
                     }
                 };
-                let mut w = Worker::<true>::new(&ex.store, &full);
+                let holding = Loading::new(slean_kernel::NoLoader);
+                let mut w = Worker::<true>::with_loader(&ex.store, &full, Buffers::new(), &holding);
                 w.set_stack_room(64 << 20);
                 let want = w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg));
                 let mut env = Env::new();
@@ -208,7 +209,7 @@ fn verdicts(
 /// spec 014 FR15: a worker whose environment holds only the declaration it checks gets the
 /// constants that declaration names from its loader, each asked for once, and gives the
 /// verdicts of a worker whose environment holds them all: on its constants, and through its
-/// reference port (which loads from the same loader) on its inductive blocks and quotient
+/// block checker (which loads from the same loader) on its inductive blocks and quotient
 /// package.
 #[test]
 fn a_loader_serves_the_constants_the_environment_lacks() {
@@ -243,26 +244,20 @@ fn a_constant_the_loader_lacks_is_unknown_and_one_it_cannot_load_declines() {
     }
 }
 
-/// spec 014 FR15: with a loader, a declaration the evaluation-based checker leaves to the
-/// reference port (here an unsafe definition) is checked by the port, which loads what it
-/// names from the same loader, with the verdict of a full environment.
+/// spec 014 FR15: with a loader, an unsafe definition is checked loading what it names from the
+/// loader, with the verdict of a full environment.
 #[test]
-fn a_declaration_for_the_reference_port_is_checked_with_a_loader() {
+fn an_unsafe_declaration_is_checked_with_a_loader() {
     for lazy in [false, true] {
-        let (want, got, _) = port_check(lazy);
-        assert_eq!(
-            want,
-            Ok(()),
-            "the reference port accepts it with every constant"
-        );
+        let (want, got, _) = unsafe_check(lazy);
+        assert_eq!(want, Ok(()), "accepted with every constant");
         assert_eq!(got, want);
     }
 }
 
-/// The verdicts on `andConst` made unsafe (checked by the reference port): with every constant
-/// in the environment, and with the others from a loader (`lazy` as for [`Copying`]); and the
-/// number of values asked for.
-fn port_check(lazy: bool) -> (Verdict, Verdict, usize) {
+/// The verdicts on `andConst` made unsafe: with every constant in the environment, and with the
+/// others from a loader (`lazy` as for [`Copying`]); and the number of values asked for.
+fn unsafe_check(lazy: bool) -> (Verdict, Verdict, usize) {
     std::thread::Builder::new()
         .stack_size(64 << 20)
         .spawn(move || {
@@ -282,7 +277,8 @@ fn port_check(lazy: bool) -> (Verdict, Verdict, usize) {
             };
             v.safety = slean_term::decl::DefinitionSafety::Unsafe;
             let full = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
-            let mut w = Worker::<true>::new(&ex.store, &full);
+            let holding = Loading::new(slean_kernel::NoLoader);
+            let mut w = Worker::<true>::with_loader(&ex.store, &full, Buffers::new(), &holding);
             w.set_stack_room(64 << 20);
             let want = w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg));
             let ExportDecl::Constant(c) = &ex.decls[k] else {
@@ -329,9 +325,10 @@ fn a_held_inductive_brings_its_constructors_from_the_loader() {
                 .expect("Eq")
                 .info
                 .clone();
-            let mut tc = slean_kernel::Checker::new(&ex.store, &full);
-            tc.set_stack_room(64 << 20);
-            let want = tc.add_quot().map(|_| ()).map_err(|e| (e.failure, e.msg));
+            let holding = Loading::new(slean_kernel::NoLoader);
+            let mut w = Worker::<true>::with_loader(&ex.store, &full, Buffers::new(), &holding);
+            w.set_stack_room(64 << 20);
+            let want = w.add_quot().map(|_| ()).map_err(|e| (e.failure, e.msg));
             let mut env = Env::new();
             env.add(eq, 0);
             let loading = Loading::new(Copying {
@@ -342,9 +339,14 @@ fn a_held_inductive_brings_its_constructors_from_the_loader() {
                 lazy: false,
                 values: RefCell::new(Vec::new()),
             });
-            let mut tc = slean_kernel::Checker::with_loader(&ex.store, &env, &loading);
-            tc.set_stack_room(64 << 20);
-            let got = tc.add_quot().map(|_| ()).map_err(|e| (e.failure, e.msg));
+            let mut w = Worker::<true, false, Copying>::with_loader(
+                &ex.store,
+                &env,
+                Buffers::new(),
+                &loading,
+            );
+            w.set_stack_room(64 << 20);
+            let got = w.add_quot().map(|_| ()).map_err(|e| (e.failure, e.msg));
             (want, got)
         })
         .expect("spawn")
@@ -456,15 +458,14 @@ fn decoded_verdict(text: Vec<u8>, hole: Option<&'static str>) -> (Verdict, usize
 
 /// spec 014 FR15: a worker checks declarations decoded into its overlay for the check (the
 /// kernel on `addDecl` keeps no declaration resident): each at its order, seen by the later
-/// ones (own constants before the environment and the loader), inductive blocks and unsafe
-/// definitions by its reference port from that port's own decoded copy, with a full
-/// environment's verdicts.
+/// ones (own constants before the environment and the loader), inductive blocks by its block
+/// checker from that checker's own decoded copy, with a full environment's verdicts.
 #[test]
 fn a_worker_checks_declarations_decoded_into_its_overlay() {
     for text in [AND, AND_NO_WHNF] {
         let (r, calls) = decoded_verdict(text.as_bytes().to_vec(), None);
         assert_eq!(r, Ok(()));
-        // Once for the evaluation-based checker, once for the port (the inductive blocks).
+        // Once for the evaluation-based checker, once for its block checker (the inductive blocks).
         assert_eq!(calls, 2);
     }
 }
@@ -476,12 +477,13 @@ fn a_worker_checks_declarations_decoded_into_its_overlay() {
 fn a_declined_declaration_stops_the_check_without_a_verdict() {
     let (r, calls) = decoded_verdict(AND.as_bytes().to_vec(), Some("And.left"));
     assert!(matches!(&r, Err((Failure::Decline, _))), "{r:?}");
-    // The evaluation-based checker's copy and the port's (`And`'s block), none after the decline.
+    // The evaluation-based checker's copy and its block checker's (`And`'s block), none after the
+    // decline.
     assert_eq!(calls, 2);
 }
 
 /// spec 014 FR15: a loader may return definitions, theorems and opaque constants without
-/// their values; the worker (and its reference port) asks for a value only when a check
+/// their values; the worker (and its block checker) asks for a value only when a check
 /// unfolds the constant, once a session, and gives the verdicts of a full environment. A
 /// check that only needs a constant's type never asks for its value.
 #[test]
@@ -571,11 +573,11 @@ fn a_value_the_loader_cannot_serve_declines() {
     assert_eq!(failure, Failure::Decline, "{msg}");
 }
 
-/// spec 014 FR15: the reference port with a loader that leaves values out asks for a value when
-/// it unfolds the constant (here every constant declaration of both exports, checked by the
-/// port alone), with the verdicts of a full environment.
+/// spec 014 FR15: a worker with a loader that leaves values out asks for a value when it unfolds
+/// the constant (here every constant declaration of both exports), with the verdicts of a full
+/// environment.
 #[test]
-fn the_reference_port_loads_values_when_it_unfolds() {
+fn a_worker_loads_values_when_it_unfolds() {
     let mut asked_values = 0;
     for text in [AND, AND_NO_WHNF] {
         let (verdicts, values) = std::thread::Builder::new()
@@ -593,10 +595,11 @@ fn the_reference_port_loads_values_when_it_unfolds() {
                     if matches!(c, ConstantInfo::Quot(_)) {
                         continue;
                     }
-                    let mut tc = slean_kernel::Checker::new(&ex.store, &full);
-                    tc.set_stack_room(64 << 20);
-                    let want = slean_kernel::check_decl(&mut tc, &ex.decls, k)
-                        .map_err(|e| (e.failure, e.msg));
+                    let holding = Loading::new(slean_kernel::NoLoader);
+                    let mut w =
+                        Worker::<true>::with_loader(&ex.store, &full, Buffers::new(), &holding);
+                    w.set_stack_room(64 << 20);
+                    let want = w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg));
                     let mut env = Env::new();
                     env.add(c.clone(), k as u32);
                     let loading = Loading::new(Copying {
@@ -607,10 +610,14 @@ fn the_reference_port_loads_values_when_it_unfolds() {
                         lazy: true,
                         values: RefCell::new(Vec::new()),
                     });
-                    let mut tc = slean_kernel::Checker::with_loader(&ex.store, &env, &loading);
-                    tc.set_stack_room(64 << 20);
-                    let got = slean_kernel::check_decl(&mut tc, &ex.decls, k)
-                        .map_err(|e| (e.failure, e.msg));
+                    let mut w = Worker::<true, false, Copying>::with_loader(
+                        &ex.store,
+                        &env,
+                        Buffers::new(),
+                        &loading,
+                    );
+                    w.set_stack_room(64 << 20);
+                    let got = w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg));
                     values += loading.loader().values.borrow().len();
                     out.push((want, got));
                 }
@@ -625,7 +632,7 @@ fn the_reference_port_loads_values_when_it_unfolds() {
         }
         asked_values += values;
     }
-    assert!(asked_values > 0, "the port unfolds some loaded definition");
+    assert!(asked_values > 0, "a check unfolds some loaded definition");
 }
 
 /// `And`'s block of the `AND` export as Lean's elaborator gives it to the kernel (an
@@ -677,7 +684,6 @@ fn and_block(
                     IndCtor { name: cn, ty }
                 })
                 .collect(),
-            flags: None,
         })
         .collect();
     let first = &ind_types[0];
@@ -690,11 +696,9 @@ fn and_block(
 }
 
 /// spec 014 FR9: Lean's `add_inductive` on a worker with a loader (the kernel on `addDecl`): the
-/// block is decoded into the reference port's overlay, which builds what it generates, and the
-/// evaluation-based checker decides on copies of its terms. `And`'s block, out of the
-/// environment: the export's constants generated; its constructor made ill-typed, rejected by the
-/// evaluation-based checker (a rejection without the port's detail), where the port alone rejects
-/// it too.
+/// block is decoded into the overlay of the worker's block checker, which builds what it generates
+/// on the evaluation-based kernel. `And`'s block, out of the environment: the export's constants
+/// generated; its constructor made ill-typed, rejected with Lean's exception.
 #[test]
 fn a_worker_adds_an_inductive_block_its_evaluation_based_checker_decides() {
     std::thread::Builder::new()
@@ -736,31 +740,16 @@ fn a_worker_adds_an_inductive_block_its_evaluation_based_checker_decides() {
                 );
                 w.set_stack_room(64 << 20);
                 let got = w.add_inductive_decoded(|l| and_block(l, &ex, k, break_ctor));
-                let port_loading = Loading::new(loader());
-                let mut tc = slean_kernel::Checker::with_loader(&ex.store, &empty, &port_loading);
-                tc.set_stack_room(64 << 20);
-                let port = tc.add_inductive_decoded(|l| and_block(l, &ex, k, break_ctor));
                 if break_ctor {
-                    let (got, port) = (got.expect_err("rejected"), port.expect_err("rejected"));
-                    assert_eq!(
-                        (got.failure, port.failure),
-                        (Failure::Reject, Failure::Reject)
-                    );
-                    assert!(
-                        got.detail.is_none(),
-                        "the evaluation-based checker's: {}",
-                        got.msg
-                    );
-                    assert!(port.detail.is_some(), "the port's: {}", port.msg);
+                    let got = got.expect_err("rejected");
+                    assert_eq!(got.failure, Failure::Reject);
+                    assert!(got.detail.is_some(), "Lean's exception: {}", got.msg);
                 } else {
                     let got = got.expect("accepted");
-                    let port = port.expect("accepted by the port");
-                    let names = |g: &[ConstantInfo], st: &Local<'_>| -> Vec<String> {
-                        g.iter().map(|c| st.name_to_string(c.name())).collect()
-                    };
-                    let want = vec!["And", "And.intro", "And.rec"];
-                    assert_eq!(names(&got, &w.port().st), want);
-                    assert_eq!(names(&port, &tc.st), want);
+                    let st = w.block_terms();
+                    let names: Vec<String> =
+                        got.iter().map(|c| st.name_to_string(c.name())).collect();
+                    assert_eq!(names, vec!["And", "And.intro", "And.rec"]);
                 }
             }
         })

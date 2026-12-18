@@ -32,6 +32,8 @@ mod gc;
 mod lake_worker;
 mod repl;
 #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+mod worker_decline;
+#[cfg(all(target_os = "linux", feature = "slean-runtime"))]
 mod worker_zygote;
 /// The REPL's input parsing (spec 034 FR1), for slean-fuzz's adversarial suites (spec 003 FR18).
 pub use repl::{Input, get_lines_parts, parse};
@@ -488,7 +490,6 @@ fn check(args: &[String]) -> i32 {
         progress: a.progress,
         keep_going: false,
         theorem_values: None,
-        renovation: None,
         session_budget: None,
     };
     // The workers' reference port (for inductive blocks) looks terms up in the store's expression

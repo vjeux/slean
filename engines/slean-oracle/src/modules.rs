@@ -203,7 +203,10 @@ fn compile_with(
     };
     let mut k = KeyBuilder::new("module");
     // 4: a module's `.ir` and `.ir.sig` are recorded and kept (spec 001 DEC-9). 3: both sides
-    // padded to slean::ENV_SLOTS variables.
+    // padded to slean::ENV_SLOTS variables. spec 040 FR86: a module run in a worker is keyed apart.
+    if slean_side && ctx.lake_workers {
+        k.str("lake-worker");
+    }
     k.u64(4)
         .u64(if slean_side {
             0
@@ -239,7 +242,23 @@ fn compile_with(
     let (spec, outs) = compile_spec(ctx, t, slean_side, &dir)?;
     let out = dir.join("stdout.txt");
     let err = dir.join("stderr.txt");
-    let o = process::run_split(&spec, &out, &err)?;
+    // spec 040 FR86: the slean side in a `lean --lake-worker` process, else in a `lean` of its own.
+    let in_worker = (slean_side && ctx.lake_workers)
+        .then(|| {
+            crate::workers::run(
+                &spec,
+                &out,
+                &err,
+                ctx.jobs,
+                crate::workers::budget_mib(ctx.jobs),
+                &ctx.logs.join("lake-workers.log"),
+            )
+        })
+        .flatten();
+    let o = match in_worker {
+        Some(o) => o?,
+        None => process::run_split(&spec, &out, &err)?,
+    };
     let messages = std::fs::read_to_string(&out).unwrap_or_default();
     let stderr = std::fs::read_to_string(&err).unwrap_or_default();
     let declined = if slean_side {

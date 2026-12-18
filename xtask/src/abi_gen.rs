@@ -287,15 +287,21 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Ok(());
     }
     if args.iter().any(|a| a == "--verify" || a == "--module-init") {
-        let tables = module_tables(&args, &sysroot);
+        let keep_going = args.iter().any(|a| a == "--keep-going");
+        // `--lean-types-only`: lean-types' check alone.
+        let tables = if args.iter().any(|a| a == "--lean-types-only") {
+            Ok(())
+        } else {
+            module_tables(&args, &sysroot)
+        };
         if !args.iter().any(|a| a == "--verify") {
             return tables;
         }
         // `--keep-going` runs lean-types' check after failed tables, to report both.
-        if tables.is_err() && !args.iter().any(|a| a == "--keep-going") {
+        if tables.is_err() && !keep_going {
             return tables;
         }
-        let types = verify_lean_types(&sysroot, args.iter().any(|a| a == "--keep-going"));
+        let types = verify_lean_types(&sysroot, keep_going);
         return match (tables, types) {
             (Err(a), Err(b)) => Err(format!("{a}\n{b}")),
             (Err(e), Ok(())) | (Ok(()), Err(e)) => Err(e),

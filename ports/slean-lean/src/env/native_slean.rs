@@ -279,6 +279,30 @@ pub fn read_any_store(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Pa
     })
 }
 
+/// spec 017 DEC-9 (P1): the parts of the module whose `.olean` path is `m_file` (its data parts, or
+/// with `ir` its IR parts) from its own `.slean` when that is a module pack (no `.olean` file is
+/// beside it, which the caller asked): built from the pack's rows ([`crate::env::pack_read`]), no
+/// region mapped. `None` otherwise.
+pub fn read_own_pack(m_file: &FilePath, ir: bool) -> Option<Result<Parts, IoError>> {
+    // The callers asked the file system that no `.olean` is there (`module_data::on_disk`).
+    let olean = PathBuf::from(m_file.to_string().as_str());
+    let own = olean.with_extension("slean");
+    let mut magic = [0u8; 8];
+    let mut f = std::fs::File::open(&own).ok()?;
+    std::io::Read::read_exact(&mut f, &mut magic).ok()?;
+    if !slean_pack::raw::is_pack(&magic) {
+        return None;
+    }
+    note_held(&own);
+    slean_olean::archive::note_input(own.as_os_str().as_encoded_bytes());
+    Some(crate::env::pack_read::read_parts(
+        &own,
+        &olean.with_extension(""),
+        ir,
+        usize::MAX,
+    ))
+}
+
 /// spec 017 FR44: the parts of module `m` from its own `.slean` beside `m_file` ((b) above), which
 /// the caller found missing; `None` when there is no such `.slean`.
 pub fn read_own(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts, IoError>> {

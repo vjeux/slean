@@ -63,11 +63,14 @@ fn exited(args: &SpawnArgs, out: &Output) -> String {
     )
 }
 
+/// `IO.Process.output args input`, in one of the build's process slots (spec 031 FR66).
 fn io_output(
     args: SpawnArgs,
     input: LOption<LString>,
 ) -> Result<Output, lean_types::init::system::io_error::Error> {
-    slean_init::system::init::system::io::output(args, input)
+    crate::build::lake_workers::with_slot(|| {
+        slean_init::system::init::system::io::output(args, input)
+    })
 }
 
 pub(crate) fn raw_proc_in(
@@ -171,13 +174,15 @@ pub fn capture_proc_q(args: SpawnArgs) -> LOption<LString> {
 pub fn test_proc(args: SpawnArgs) -> bool {
     let cfg = StdioConfig::mk(Stdio::Null, Stdio::Null, Stdio::Null);
     let args = args.with_to_stdio_config(cfg.clone());
-    match lean_types::externs::init::system::io::spawn(args) {
-        Ok(child) => matches!(
-            lean_types::externs::init::system::io::child_wait(&cfg, &child),
-            Ok(0)
-        ),
-        Err(_) => false,
-    }
+    crate::build::lake_workers::with_slot(|| {
+        match lean_types::externs::init::system::io::spawn(args) {
+            Ok(child) => matches!(
+                lean_types::externs::init::system::io::child_wait(&cfg, &child),
+                Ok(0)
+            ),
+            Err(_) => false,
+        }
+    })
 }
 
 /// `{cmd, args, cwd?, env}` with the other `SpawnArgs` fields at their defaults (inherited

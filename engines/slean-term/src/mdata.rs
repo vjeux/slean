@@ -123,10 +123,14 @@ pub enum SyntaxNode {
 }
 
 /// Content hashes of the objects metadata refers to.
-pub(crate) trait ContentHashes {
+pub trait ContentHashes {
+    /// Lean's `Name.hash` of a name.
     fn name_hash(&self, n: NameId) -> u64;
+    /// A string's hash.
     fn str_hash(&self, s: StrId) -> u64;
+    /// A big natural's hash.
     fn nat_hash(&self, n: NatId) -> u64;
+    /// A syntax node's hash ([`syntax_hash`]).
     fn syntax_hash(&self, s: SyntaxId) -> u64;
 }
 
@@ -148,7 +152,8 @@ fn data_value_hash(v: &DataValue, h: &impl ContentHashes) -> u64 {
     }
 }
 
-pub(crate) fn kvmap_hash(m: &KVMap, h: &impl ContentHashes) -> u64 {
+/// A metadata map's hash, from the hashes of what it holds ([`ContentHashes`]).
+pub fn kvmap_hash(m: &KVMap, h: &impl ContentHashes) -> u64 {
     hash::list_hash(
         0x4b56,
         m.0.iter()
@@ -184,7 +189,8 @@ fn info_hash(i: &SourceInfo, h: &impl ContentHashes) -> u64 {
     }
 }
 
-pub(crate) fn syntax_hash(s: &SyntaxNode, h: &impl ContentHashes) -> u64 {
+/// A syntax node's hash, from the hashes of what it holds ([`ContentHashes`]).
+pub fn syntax_hash(s: &SyntaxNode, h: &impl ContentHashes) -> u64 {
     match s {
         SyntaxNode::Missing => hash::hash1(11, 0),
         SyntaxNode::Node { info, kind, args } => hash::hash3(

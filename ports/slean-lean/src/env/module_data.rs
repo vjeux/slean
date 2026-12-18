@@ -57,12 +57,19 @@ fn entries_at(oe: &OLeanEntries<Obj>, level: OLeanLevel) -> &Obj {
 }
 
 /// `computeExtEntries env`: each persistent extension's `exportEntriesFn` once, then the
-/// non-empty entry arrays per level.
+/// non-empty entry arrays per level. spec 011 FR32: the extensions in the order a fresh process
+/// importing `env`'s modules registers them, which the `.olean` files list their entries in: a
+/// `lake build` worker (spec 031 FR66) that imported another closure first registered some of
+/// them earlier (a worker that compiled `Mathlib.Order.Defs.PartialOrder`, whose closure has
+/// `Mathlib.Tactic.Translate.ToDual` but not `Mathlib.Tactic.Push.Attr`, then
+/// `Mathlib.Order.BoundedOrder.Basic` listed `ToDual.translations` before `Push.pushExt`).
 #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.computeExtEntries", io, boxed)]
 pub fn compute_ext_entries(env: LeanEnvironment) -> Result<OLeanEntries<Entries>, IoError> {
     let p_exts = persistent_env_extensions();
-    let mut all: Vec<(Name, OLeanEntries<Obj>)> = Vec::with_capacity(p_exts.len());
-    for p_ext in p_exts.iter() {
+    let order = crate::env::environment::persistent_extensions_visible(&env, p_exts.len())
+        .unwrap_or_else(|| (0..p_exts.len()).collect());
+    let mut all: Vec<(Name, OLeanEntries<Obj>)> = Vec::with_capacity(order.len());
+    for p_ext in order.into_iter().filter_map(|i| p_exts.get(i)) {
         let e = p_ext.to_env_extension();
         let mode = match e.async_mode().view() {
             AsyncModeView::Async { .. } => AsyncMode::sync(),
@@ -262,14 +269,90 @@ fn write_module_slean(
         .into_iter()
         .filter_map(|(p, b)| p.strip_prefix(&stem).map(|s| (s.to_owned(), b)))
         .collect();
+    let bytes = if slean_base::tune::<String>("slean-writer").as_deref() == Some("pack") {
+        pack_bytes(&main_name, &main, &stem, &parts, &at)?
+    } else {
+        value_store_bytes(&main_name, &main, &olean, &parts, &at)?
+    };
+    let tmp = target.with_extension(format!("slean.{}.tmp", std::process::id()));
+    std::fs::write(&tmp, &bytes).map_err(|e| at(&e))?;
+    std::fs::rename(&tmp, target).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        at(&e)
+    })?;
+    Ok(Obj::boxed(0))
+}
+
+/// spec 017 DEC-9: the parts as one module pack (`SLEAN_TUNE=slean-writer=pack`): slean-pack's
+/// stock adapter, the regions cached as the value store's are.
+fn pack_bytes(
+    main_name: &Name,
+    main: &str,
+    stem: &str,
+    parts: &[(String, Vec<u8>)],
+    at: &dyn Fn(&dyn std::fmt::Display) -> IoError,
+) -> Result<Vec<u8>, IoError> {
+    // spec 017 DEC-9: the parts as one module pack (slean-pack's stock adapter), under the name's
+    // components unescaped, as readers look modules up (`native_slean::dotted`: `Foo.«3d»` is
+    // `Foo.3d`).
+    let name = crate::env::native_slean::components(main_name)
+        .map(|c| c.join("."))
+        .unwrap_or_else(|| main.to_owned());
+    let image = |suffixes: &[&str]| -> Result<Option<slean_olean::image::Image>, IoError> {
+        let mut ps = Vec::new();
+        for s in suffixes {
+            if let Some((_, b)) = parts.iter().find(|(x, _)| x == s) {
+                let p = std::path::PathBuf::from(format!("{stem}{s}"));
+                ps.push(slean_olean::image::Part::from_vec(p, b.clone()).map_err(|e| at(&e))?);
+            }
+        }
+        if ps.is_empty() {
+            return Ok(None);
+        }
+        slean_olean::image::Image::from_parts(ps)
+            .map(Some)
+            .map_err(|e| at(&e))
+    };
+    let img =
+        image(&slean_db::values::DATA_SUFFIXES)?.ok_or_else(|| at(&"no .olean part was saved"))?;
+    let ir = image(&slean_db::values::IR_SUFFIXES)?;
+    // spec 017 FR48 tier 2: the proof-term cache entries its elaboration stored.
+    let proofs = crate::env::native_slean::take_proof_entries(main);
+    let extra = if proofs.is_empty() {
+        Vec::new()
+    } else {
+        vec![slean_pack::adapter::proof_cache_section(
+            slean_db::values::proof_cache_section(proofs),
+        )]
+    };
+    let bytes =
+        slean_pack::adapter::module_pack(&name, &img, ir.as_ref(), extra).map_err(|e| at(&e))?;
+    // spec 017 FR49: its regions in the region cache now, as they are, so that the modules importing
+    // it map them with nothing decoded.
+    if let Ok(pack) = slean_pack::raw::Pack::open(std::sync::Arc::new(bytes.clone()))
+        && let Ok((_, id)) = slean_pack::adapter::module_identity(&pack)
+    {
+        slean_db::native::cache_module(&id, parts);
+    }
+    Ok(bytes)
+}
+
+/// spec 017 FR40, FR44: the parts as one one-module value store under the local profile.
+fn value_store_bytes(
+    main_name: &Name,
+    main: &str,
+    olean: &std::path::Path,
+    parts: &[(String, Vec<u8>)],
+    at: &dyn Fn(&dyn std::fmt::Display) -> IoError,
+) -> Result<Vec<u8>, IoError> {
     let mut enc = slean_db::values::encode_parts(vec![slean_db::values::PartsModule {
         // spec 017 FR44: the name's components unescaped, as readers look modules up
         // (`native_slean::dotted`): `Foo.«3d»` is recorded as `Foo.3d` (formal-conjectures'
         // `FormalConjecturesForMathlib.Geometry.«3d»` was not found in its own `.slean`).
-        name: crate::env::native_slean::components(&main_name)
+        name: crate::env::native_slean::components(main_name)
             .unwrap_or_else(|| main.split('.').map(str::to_owned).collect()),
-        path: olean.clone(),
-        parts: parts.clone(),
+        path: olean.to_path_buf(),
+        parts: parts.to_vec(),
     }])
     .map_err(|e| at(&e))?;
     // spec 017 FR49: its regions in the region cache now, as they are, so that the modules importing
@@ -278,20 +361,12 @@ fn write_module_slean(
         .ok()
         .and_then(|ms| ms.into_iter().next())
     {
-        slean_db::native::cache_module(&m.id, &parts);
+        slean_db::native::cache_module(&m.id, parts);
     }
     // spec 017 FR48 tier 2: the proof-term cache entries its elaboration stored.
     enc.proof_cache =
-        slean_db::values::proof_cache_section(crate::env::native_slean::take_proof_entries(&main));
-    let bytes = slean_db::values::to_file_with(enc, slean_db::values::Profile::Local)
-        .map_err(|e| at(&e))?;
-    let tmp = target.with_extension(format!("slean.{}.tmp", std::process::id()));
-    std::fs::write(&tmp, &bytes).map_err(|e| at(&e))?;
-    std::fs::rename(&tmp, target).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        at(&e)
-    })?;
-    Ok(Obj::boxed(0))
+        slean_db::values::proof_cache_section(crate::env::native_slean::take_proof_entries(main));
+    slean_db::values::to_file_with(enc, slean_db::values::Profile::Local).map_err(|e| at(&e))
 }
 
 /// `writeModule`'s own parts: the `.olean` files Lean writes, each with its constant tries
@@ -784,20 +859,37 @@ pub fn read_module_data_parts_of_mod(
     if let Some(parts) = crate::env::native_slean::read_store(&m, &m_file, false) {
         return parts;
     }
-    if !slean_init::system::init::system::io::path_exists(&m_file) {
+    if !on_disk(&m_file) {
+        // spec 017 DEC-9: a module held in its own `.slean` written as a module pack.
+        if let Some(parts) = crate::env::native_slean::read_own_pack(&m_file, false) {
+            return parts;
+        }
         // spec 017 FR44: a module held in its own `.slean`, else in another directory's store.
         if let Some(parts) = crate::env::native_slean::read_own(&m, &m_file, false)
             .or_else(|| crate::env::native_slean::read_any_store(&m, &m_file, false))
         {
             return parts;
         }
-        return Err(user_error(&format!(
-            "object file '{}' of module {} does not exist",
-            m_file.to_string().as_str(),
-            name_string(&m)
-        )));
+        // a part slean serves only as a file (spec 017 FR45), or none
+        if !slean_init::system::init::system::io::path_exists(&m_file) {
+            return Err(user_error(&format!(
+                "object file '{}' of module {} does not exist",
+                m_file.to_string().as_str(),
+                name_string(&m)
+            )));
+        }
     }
     Ok(read_parts_summarized(&m_file)?.0)
+}
+
+/// spec 017 FR44: whether the file system itself has `p` (following symbolic links), the test
+/// before a module's parts are read natively. `System.FilePath.pathExists` also reports a part
+/// slean serves from a `.slean` (FR45: user code's `realPath`, `metadata`, `readModuleData`), and
+/// reading the module through those files decodes it in every process instead of mapping its
+/// regions: 0.9 s to 309-453 s an import of an EthLib module once 4ce497669 served a module's own
+/// `.slean` (gruszka-verify, Dec 17).
+pub fn on_disk(p: &FilePath) -> bool {
+    std::path::Path::new(p.to_string().as_str()).exists()
 }
 
 /// [`read_module_data_parts_of_mod`], with the parts' summaries (none for a module read from a
@@ -811,7 +903,7 @@ fn read_parts_of_mod_summarized(m: Name) -> Result<(Parts, PartSummaries), IoErr
     if let Some(parts) = crate::env::native_slean::read_store(&m, &m_file, false) {
         return Ok((parts?, Vec::new()));
     }
-    if !slean_init::system::init::system::io::path_exists(&m_file) {
+    if !on_disk(&m_file) {
         return Ok((read_module_data_parts_of_mod(m)?, Vec::new()));
     }
     read_parts_summarized(&m_file)
@@ -920,15 +1012,20 @@ pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, Compacted
         return parts;
     }
     let ir_sig_file = crate::data::util::path::file_path_with_extension(&m_file, "ir.sig");
-    if !slean_init::system::init::system::io::path_exists(&ir_sig_file) {
-        // spec 017 FR44: a module held in its own `.slean` (its `.olean` missing too), else in
-        // another directory's store.
-        if !slean_init::system::init::system::io::path_exists(&m_file)
-            && let Some(parts) = crate::env::native_slean::read_own(&m, &m_file, true)
-                .or_else(|| crate::env::native_slean::read_any_store(&m, &m_file, true))
+    // spec 017 FR44: a module held in its own `.slean` (its `.olean` missing too), else in another
+    // directory's store, the file system itself asked ([`on_disk`]).
+    if !on_disk(&ir_sig_file) && !on_disk(&m_file) {
+        // spec 017 DEC-9: a module held in its own `.slean` written as a module pack.
+        if let Some(parts) = crate::env::native_slean::read_own_pack(&m_file, true) {
+            return parts;
+        }
+        if let Some(parts) = crate::env::native_slean::read_own(&m, &m_file, true)
+            .or_else(|| crate::env::native_slean::read_any_store(&m, &m_file, true))
         {
             return parts;
         }
+    }
+    if !slean_init::system::init::system::io::path_exists(&ir_sig_file) {
         return Ok(LArray::new());
     }
     let ir_sig = region::read(&ir_sig_file, &LArray::new())?;

@@ -462,83 +462,21 @@ const LFALSE_438: &str = r#"{"in":1,"str":{"pre":0,"str":"LFalse"}}
 {"inductive":{"ctors":[],"recs":[{"all":[1],"isUnsafe":false,"k":false,"levelParams":[3],"name":2,"numIndices":0,"numMinors":0,"numMotives":1,"numParams":0,"rules":[],"type":8}],"types":[{"all":[1],"ctors":[],"hasEta":false,"hasLargeElim":true,"hasProjections":false,"isImpredicative":false,"isK":false,"isRec":false,"isReflexive":false,"isUnsafe":false,"levelParams":[],"name":1,"numIndices":0,"numNested":0,"numParams":0,"type":0}]}}
 "#;
 
-/// spec 014 FR27: Lean 4.38's exports write five flags on every inductive type, and may leave
-/// out `isReflexive` (Lean 4.38's `InductiveVal` has none): the reader takes them
-/// (`Export::renovation`) on any number of threads, reads a missing `isReflexive` as false, and
-/// an export without them (Lean v4.36's) names none.
+/// spec 014 FR27: an export of Lean 4.38 (its inductive types with the five flags, or with some of
+/// them) is refused, with the line, on any number of threads: slean checks Lean v4.36.0's kernel's
+/// declarations alone (spec 036 DEC-4).
 #[test]
-fn lean_4_38s_inductive_flags_are_read() {
-    let flags = slean_term::decl::IndFlags {
-        is_impredicative: false,
-        is_k: false,
-        has_projections: false,
-        has_eta: false,
-        has_large_elim: true,
-    };
-    let without_reflexive = LFALSE_438.replace("\"isReflexive\":false,", "");
-    for text in [LFALSE_438, &without_reflexive] {
-        let mut seen = Vec::new();
-        for threads in [1, 3] {
-            let e = read_bytes(text.as_bytes(), threads).expect("read");
-            let names: Vec<(String, slean_term::decl::IndFlags)> = e
-                .renovation
-                .iter()
-                .map(|&(n, f)| (e.store.name_to_string(n), f))
-                .collect();
-            assert_eq!(
-                names,
-                vec![("LFalse".to_string(), flags)],
-                "{threads} threads"
-            );
-            let ExportDecl::Inductive { types, .. } = &e.decls[0] else {
-                panic!("an inductive block");
-            };
-            assert!(!types[0].is_reflexive);
-            assert_eq!(e.reflexive_unwritten.len(), usize::from(text != LFALSE_438));
-            seen.push(format!("{:?}", e.decls));
-        }
-        assert_eq!(
-            seen[0], seen[1],
-            "1 and 3 threads read the same declarations"
-        );
-    }
-    assert!(
-        read_bytes(SMALL.as_bytes(), 2)
-            .expect("read")
-            .renovation
-            .is_empty()
-    );
-}
-
-/// spec 014 FR27: a file has Lean 4.38's flags on every inductive type or on none, and all five
-/// or none on each: a file that mixes them is refused, with the line, on any number of threads.
-#[test]
-fn lean_4_38s_flags_on_some_inductive_types_only_are_refused() {
-    let block = LFALSE_438.lines().last().expect("the inductive line");
-    let other = block
-        .replace("\"name\":1,", "\"name\":9,")
-        .replace("\"name\":2,", "\"name\":10,")
-        .replace("\"all\":[1]", "\"all\":[9]")
-        .replace(
-            "\"hasEta\":false,\"hasLargeElim\":true,\"hasProjections\":false,\"isImpredicative\":false,\"isK\":false,",
-            "",
-        );
-    let names = "{\"in\":9,\"str\":{\"pre\":0,\"str\":\"LFalse2\"}}\n{\"in\":10,\"str\":{\"pre\":9,\"str\":\"rec\"}}\n";
-    let mixed = format!("{LFALSE_438}{names}{other}\n");
-    let line = mixed.lines().count() as u64;
-    for threads in [1, 3] {
-        let Err(err) = read_bytes(mixed.as_bytes(), threads) else {
-            panic!("mixed flags read");
-        };
-        assert_eq!(err.line, Some(line), "{err:?}");
-        assert!(err.to_string().contains("Lean 4.38"), "{err}");
-        assert!(err.to_string().contains("LFalse2"), "{err}");
-    }
+fn lean_4_38s_inductive_flags_are_refused() {
     let partial = LFALSE_438.replace("\"isK\":false,", "");
-    for threads in [1, 3] {
-        let Err(err) = read_bytes(partial.as_bytes(), threads) else {
-            panic!("four flags of five read");
-        };
-        assert!(err.to_string().contains("not all"), "{err}");
+    let line = LFALSE_438.lines().count() as u64;
+    for text in [LFALSE_438, &partial] {
+        for threads in [1, 3] {
+            let Err(err) = read_bytes(text.as_bytes(), threads) else {
+                panic!("an export with Lean 4.38's flags read");
+            };
+            assert_eq!(err.line, Some(line), "{err:?}");
+            assert!(err.to_string().contains("Lean 4.38"), "{err}");
+        }
     }
+    assert!(read_bytes(SMALL.as_bytes(), 2).is_ok());
 }

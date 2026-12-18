@@ -434,6 +434,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             Tag::FVar => {
                 let ty = self.lctx[self.node(v).a as usize].ty;
+                if ty.is_none() {
+                    return false;
+                }
                 match self.tag(ty) {
                     Tag::Sort => true,
                     Tag::Const | Tag::App => self.const_head(ty).is_some_and(|(c, _, k)| {

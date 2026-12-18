@@ -12,7 +12,7 @@
 //!   export's recursor is the one the kernel generates for this constructor type.
 //! - `nested-twice.ndjson`: `inductive TT (α : Type) | text : TT α | append : Array (TT α) → TT α`
 //!   and `inductive M | w : TT M → M | t : Array (TT M) → M`, whose nested occurrence
-//!   `Array (TT M)` the reference port meets twice: written in `M.t`, and made when it
+//!   `Array (TT M)` the block checker meets twice: written in `M.t`, and made when it
 //!   instantiates `TT.append` for the auxiliary type of `TT M`.
 
 use slean_kernel::nbe::check_export_nbe;
@@ -49,7 +49,7 @@ fn nbe_rejects_a_constructor_type_naming_its_own_constructor() {
 }
 
 /// spec 014 FR9, DEC-15: read as `slean check` reads (the deferred index, which holds only the
-/// store's leaves), a block with a nested occurrence is accepted: the reference port finds its
+/// store's leaves), a block with a nested occurrence is accepted: the block checker finds its
 /// auxiliary types by comparing terms structurally, as Lean's `==` does, since an overlay's
 /// compound terms keep their own ids where the store has the same term.
 #[test]

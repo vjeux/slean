@@ -713,4 +713,26 @@ mod tests {
                 .contains("outside")
         );
     }
+
+    /// spec 036 FR5: every pinned transition's audit manifest exists at [`MANIFESTS`] and parses
+    /// cleanly (prevents spec reorganizations from dropping the directory `upstream-audit` reads).
+    #[test]
+    fn all_six_upstream_audit_manifests_exist() {
+        let dir = crate::util::repo_root().join(MANIFESTS);
+        for name in [
+            "4.36.0-4.37.0.txt",
+            "4.36.0-4.35.0.txt",
+            "4.35.0-4.34.1.txt",
+            "4.34.1-4.34.0.txt",
+            "4.34.0-4.33.1.txt",
+            "4.33.1-4.33.0.txt",
+        ] {
+            let p = dir.join(name);
+            let text = std::fs::read_to_string(&p)
+                .unwrap_or_else(|e| panic!("missing upstream-audit manifest {}: {e}", p.display()));
+            let lines = parse_manifest(&text)
+                .unwrap_or_else(|e| panic!("invalid manifest {}: {e}", p.display()));
+            assert!(!lines.is_empty(), "empty manifest {}", p.display());
+        }
+    }
 }

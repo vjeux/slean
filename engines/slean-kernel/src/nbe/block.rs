@@ -1,0 +1,365 @@
+//! Inductive blocks and the quotient package on the evaluation-based kernel (spec 014 FR9, FR15):
+//! the type checker Lean's `add_inductive_fn` and `quot.cpp` take ([`crate::inductive::IndTc`]),
+//! over a worker's overlay.
+//!
+//! The block's free variables are Lean's: terms `FVarId(i)` of a local context of the block's own.
+//! A term the checker is asked about is evaluated with them as locals of the evaluation-based
+//! kernel (opened in order, each with its type's value), and an answer that is a term is read back
+//! with them as their terms ([`Vk::term_of`]). A term already in weak head normal form (a binder, a
+//! sort, a free variable) is its own `whnf`, and a free variable's type is the one its declaration
+//! gives, so that the terms a block generates from them are Lean's.
+
+use std::rc::Rc;
+
+use rustc_hash::FxHashMap;
+use slean_term::decl::{ConstantInfo, DefinitionSafety};
+use slean_term::*;
+
+use super::terms::ReadBack;
+use super::value::{EnvId, Sub, V};
+use super::{R, Vk};
+use crate::tc::{Detail, Failure, KernelError, LocalDecl, Rejection};
+
+/// The checker of one inductive block (or of the quotient package) on `vk`, whose overlay holds
+/// the block's terms; the constants it declares are held by `loading` (spec 014 FR9).
+pub(crate) struct BlockTc<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> {
+    vk: &'w mut Vk<'a, true, FLAT, L>,
+    loading: &'a crate::loader::Loading<L>,
+    /// Lean's local context: the declaration of `FVarId(i)` at `i`.
+    lctx: Vec<LocalDecl>,
+    /// The term of each free variable.
+    fvars: Vec<ExprId>,
+    /// The evaluation-based kernel's locals for the first free variables, opened in session
+    /// `opened_in`, and the environment holding them (the last innermost).
+    locals: Vec<V>,
+    env: EnvId,
+    opened_in: u64,
+    /// The free variables in the local context of the exceptions (spec 014 FR31).
+    ambient: Vec<u32>,
+    /// The block's constants declared so far, in order.
+    declared: Vec<Rc<ConstantInfo>>,
+    /// What the worker's own constants held under the names declared, given back when the block's
+    /// checks end (a check of decoded declarations holds the export's, [`Vk::set_own`]).
+    shadowed: Vec<(NameId, Option<(&'a ConstantInfo, u32)>)>,
+    safety: DefinitionSafety,
+}
+
+impl<'w, 'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'w, 'a, FLAT, L> {
+    /// The checker of a block that sees the constants of orders below `limit` (and those a loader
+    /// brings).
+    pub(crate) fn new(
+        vk: &'w mut Vk<'a, true, FLAT, L>,
+        loading: &'a crate::loader::Loading<L>,
+        limit: u32,
+    ) -> Self {
+        vk.limit = limit;
+        vk.block_types = u32::MAX;
+        vk.block_defs.clear();
+        vk.exceptions = true;
+        if L::LOADS {
+            vk.missed.set(false);
+            vk.missed_names.borrow_mut().clear();
+        }
+        let opened_in = vk.epoch;
+        BlockTc {
+            vk,
+            loading,
+            lctx: Vec::new(),
+            fvars: Vec::new(),
+            locals: Vec::new(),
+            env: EnvId::EMPTY,
+            opened_in,
+            ambient: Vec::new(),
+            declared: Vec::new(),
+            shadowed: Vec::new(),
+            safety: DefinitionSafety::Safe,
+        }
+    }
+
+    /// Ends the block's checks: its locals closed, the constants it declared forgotten, `r` a
+    /// decline when it rejects after a lookup the loader did not answer (spec 014 FR15).
+    pub(crate) fn finish<T>(mut self, r: R<T>) -> R<T> {
+        self.close_locals();
+        self.declared.clear();
+        self.restore_own();
+        self.vk.block_defs.clear();
+        self.vk.exceptions = false;
+        match r {
+            Err(mut e) if L::LOADS && e.failure != Failure::Decline && self.vk.missed.get() => {
+                e.failure = Failure::Decline;
+                Err(e)
+            }
+            r => r,
+        }
+    }
+
+    /// Gives back the worker's own constants the declared ones shadowed.
+    fn restore_own(&mut self) {
+        for (n, old) in std::mem::take(&mut self.shadowed).into_iter().rev() {
+            match old {
+                Some(c) => self.vk.own_consts.insert(n, c),
+                None => self.vk.own_consts.remove(&n),
+            };
+        }
+    }
+
+    fn close_locals(&mut self) {
+        if self.opened_in == self.vk.epoch {
+            for &x in self.locals.iter().rev() {
+                self.vk.close(x);
+            }
+        }
+        self.locals.clear();
+        self.env = EnvId::EMPTY;
+        self.opened_in = self.vk.epoch;
+    }
+
+    /// Opens the evaluation-based kernel's locals for the free variables declared since the last
+    /// time (all of them after a new session).
+    fn open_locals(&mut self) -> R<()> {
+        if self.opened_in != self.vk.epoch {
+            self.locals.clear();
+            self.env = EnvId::EMPTY;
+            self.opened_in = self.vk.epoch;
+        }
+        while self.locals.len() < self.lctx.len() {
+            let i = self.locals.len();
+            let d = self.lctx[i];
+            let ty = crate::expr::abstract_fvars(&mut self.vk.st, d.ty, &self.fvars[..i]);
+            let ty = self.vk.eval(ty, self.env, Sub::ID)?;
+            let x = self.vk.open_local(ty, V::NONE);
+            self.locals.push(x);
+            self.env = self.vk.push(self.env, x);
+        }
+        Ok(())
+    }
+
+    /// The value of the term `e`, over the block's free variables (open).
+    fn value(&mut self, e: ExprId) -> R<V> {
+        let e = crate::expr::abstract_fvars(&mut self.vk.st, e, &self.fvars);
+        self.vk.eval(e, self.env, Sub::ID)
+    }
+
+    /// The block's locals, by the evaluation-based kernel's local index, as their free variables.
+    fn read_back_locals(&self) -> FxHashMap<u32, ExprId> {
+        let mut locals: FxHashMap<u32, ExprId> = FxHashMap::default();
+        for (i, &x) in self.locals.iter().enumerate() {
+            locals.insert(self.vk.node(x).a, self.fvars[i]);
+        }
+        locals
+    }
+
+    /// The term the value `v` stands for, the block's locals read back as their free variables.
+    fn term(&mut self, v: V) -> R<ExprId> {
+        let mut rb = ReadBack::new(self.read_back_locals());
+        self.vk.term_of(v, &mut rb)
+    }
+
+    /// `f`, on the block's locals (opened first), its rejections with Lean's exceptions, their
+    /// terms read back over the block's free variables, in the block's local context (spec 014
+    /// FR31).
+    fn run<T>(&mut self, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
+        let r = self.open_locals().and_then(|()| {
+            self.vk.query_rb = Some(ReadBack::new(self.read_back_locals()));
+            let r = f(self);
+            self.vk.query_rb = None;
+            r
+        });
+        self.located(r)
+    }
+
+    /// The free variable `e`'s index, if it is one of the block's.
+    fn fvar_index(&self, e: ExprId) -> Option<usize> {
+        match self.vk.st.expr_view(e) {
+            ExprView::FVar(FVarId(i)) if (i as usize) < self.lctx.len() => Some(i as usize),
+            _ => None,
+        }
+    }
+
+    /// `r`, its exception in the block's local context, with the constants it declared
+    /// (spec 014 FR31).
+    fn located<T>(&self, r: R<T>) -> R<T> {
+        r.map_err(|mut e| {
+            if let Some(rej) = e.detail.as_mut() {
+                let mut lctx = self.ambient_lctx();
+                lctx.append(&mut rej.lctx);
+                rej.lctx = lctx;
+                rej.declared = self.declared_infos();
+            }
+            e
+        })
+    }
+
+    fn ambient_lctx(&self) -> Vec<(u32, LocalDecl)> {
+        self.ambient
+            .iter()
+            .map(|&i| (i, self.lctx[i as usize]))
+            .collect()
+    }
+
+    fn declared_infos(&self) -> Vec<ConstantInfo> {
+        self.declared.iter().map(|c| (**c).clone()).collect()
+    }
+
+    /// The checks after it see the safety mode and universe parameters of the block.
+    fn begin(&mut self, lparams: &[NameId]) {
+        self.vk.begin(lparams);
+        self.vk.safety = self.safety;
+    }
+}
+
+impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> crate::inductive::IndTc<'a>
+    for BlockTc<'_, 'a, FLAT, L>
+{
+    fn st(&mut self) -> &mut Local<'a> {
+        &mut self.vk.st
+    }
+
+    fn st_names(&mut self) -> (&mut Local<'a>, &crate::names::Names) {
+        (&mut self.vk.st, &self.vk.names)
+    }
+
+    fn names(&self) -> &crate::names::Names {
+        &self.vk.names
+    }
+
+    fn whnf(&mut self, e: ExprId) -> R<ExprId> {
+        match self.vk.st.expr_view(e) {
+            ExprView::Pi(..) | ExprView::Lam(..) | ExprView::Sort(_) => return Ok(e),
+            ExprView::FVar(_) if self.fvar_index(e).is_some() => return Ok(e),
+            _ => {}
+        }
+        self.run(|s| {
+            let v = s.value(e)?;
+            let w = s.vk.whnf(v)?;
+            s.term(w)
+        })
+    }
+
+    fn infer(&mut self, e: ExprId) -> R<ExprId> {
+        if let Some(i) = self.fvar_index(e) {
+            return Ok(self.lctx[i].ty);
+        }
+        self.run(|s| {
+            let ab = crate::expr::abstract_fvars(&mut s.vk.st, e, &s.fvars);
+            s.vk.safety = s.safety;
+            let t = s.vk.infer(ab, s.env, Sub::ID, true)?;
+            s.term(t)
+        })
+    }
+
+    fn check(&mut self, e: ExprId, lparams: &[NameId]) -> R<ExprId> {
+        self.run(|s| {
+            let ab = crate::expr::abstract_fvars(&mut s.vk.st, e, &s.fvars);
+            s.begin(lparams);
+            let t = s.vk.infer(ab, s.env, Sub::ID, false)?;
+            s.term(t)
+        })
+    }
+
+    fn is_def_eq(&mut self, a: ExprId, b: ExprId) -> R<bool> {
+        if a == b {
+            return Ok(true);
+        }
+        self.run(|s| {
+            let va = s.value(a)?;
+            let vb = s.value(b)?;
+            s.vk.def_eq(va, vb)
+        })
+    }
+
+    fn ensure_sort_for(&mut self, e: ExprId, s: ExprId) -> R<ExprId> {
+        if matches!(self.vk.st.expr_view(e), ExprView::Sort(_)) {
+            return Ok(e);
+        }
+        let w = self.whnf(e)?;
+        if matches!(self.vk.st.expr_view(w), ExprView::Sort(_)) {
+            return Ok(w);
+        }
+        Err(self.rejection("type expected".into(), Detail::TypeExpected(s)))
+    }
+
+    fn mk_local_decl(&mut self, name: NameId, ty: ExprId, bi: BinderInfo) -> ExprId {
+        let i = self.lctx.len() as u32;
+        self.lctx.push(LocalDecl {
+            name,
+            ty,
+            value: None,
+            bi,
+        });
+        let fv = self.vk.st.mk_fvar(FVarId(i));
+        self.fvars.push(fv);
+        fv
+    }
+
+    fn local_decl(&self, fvar: ExprId) -> Option<LocalDecl> {
+        self.fvar_index(fvar).map(|i| self.lctx[i])
+    }
+
+    fn set_ambient(&mut self, fvars: &[ExprId]) {
+        self.ambient = fvars
+            .iter()
+            .filter_map(|&f| self.fvar_index(f).map(|i| i as u32))
+            .collect();
+    }
+
+    fn push_ambient(&mut self, fvar: ExprId) {
+        if let Some(i) = self.fvar_index(fvar) {
+            self.ambient.push(i as u32);
+        }
+    }
+
+    fn find_const(&mut self, n: NameId) -> R<Option<Rc<ConstantInfo>>> {
+        if let Some(c) = self.declared.iter().find(|c| c.name() == n) {
+            return Ok(Some(c.clone()));
+        }
+        self.vk.ensure_const(n)?;
+        Ok(self.vk.decl(n).map(|c| Rc::new(c.clone())))
+    }
+
+    fn declared_anywhere(&mut self, n: NameId) -> R<bool> {
+        Ok(self.find_const(n)?.is_some())
+    }
+
+    fn declare(&mut self, info: ConstantInfo) {
+        let n = info.name();
+        let held = self.loading.hold(info.clone());
+        let old = self.vk.own_consts.insert(n, (held, 0));
+        self.shadowed.push((n, old));
+        self.vk.block_defs.push(n);
+        self.declared.push(Rc::new(info));
+    }
+
+    fn take_declared(&mut self) -> FxHashMap<NameId, Rc<ConstantInfo>> {
+        let mut out = FxHashMap::default();
+        for c in std::mem::take(&mut self.declared) {
+            out.insert(c.name(), c);
+        }
+        self.restore_own();
+        self.vk.block_defs.clear();
+        out
+    }
+
+    fn set_safety(&mut self, s: DefinitionSafety) -> DefinitionSafety {
+        std::mem::replace(&mut self.safety, s)
+    }
+
+    fn forget(&mut self) {
+        self.close_locals();
+        self.vk.forget_values();
+        self.opened_in = self.vk.epoch;
+    }
+
+    fn rejection(&self, msg: String, detail: Detail) -> Box<KernelError> {
+        Box::new(KernelError {
+            failure: Failure::Reject,
+            msg,
+            detail: Some(Box::new(Rejection {
+                detail,
+                lctx: self.ambient_lctx(),
+                in_value: false,
+                declared: self.declared_infos(),
+            })),
+        })
+    }
+}

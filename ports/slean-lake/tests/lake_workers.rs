@@ -1,11 +1,15 @@
-//! spec 031 FR66: the lake side of `lean --lake-worker`'s protocol. The module is included on its
-//! own (std, serde_json and slean-config only), so this test needs no Lean runtime.
+//! spec 031 FR66: the lake side of `lean --lake-worker`'s protocol, and the build's process slots.
+//! The module is included on its own (std, serde_json, slean-config and slean-rt's task manager,
+//! which is not started here), so this test needs no Lean runtime.
 
 #[allow(dead_code)]
 #[path = "../src/build/lake_workers.rs"]
 mod lake_workers;
 
-use lake_workers::{Answer, answer, request};
+use lake_workers::{Answer, answer, count, request, slots_asked, with_slot};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc::channel;
+use std::sync::{Arc, Mutex};
 
 /// spec 031 FR66: a request carries the command line, the directory and the variables; an
 /// answer is the exit code, the outputs' lengths and whether the worker retires, or a decline, for
@@ -54,4 +58,70 @@ fn requests_and_answers_are_one_json_line_each() {
         None
     );
     assert_eq!(answer("not json", 7), None);
+}
+
+/// spec 031 FR66: the build's external processes run in at most `count()` slots at once, the
+/// waiting ones in the order they asked for a slot.
+#[test]
+fn processes_run_in_count_slots_in_the_order_asked() {
+    let n = count();
+    let running = Arc::new(AtomicUsize::new(0));
+    let most = Arc::new(AtomicUsize::new(0));
+    let enter = {
+        let (running, most) = (running.clone(), most.clone());
+        move || {
+            let now = running.fetch_add(1, Ordering::SeqCst) + 1;
+            most.fetch_max(now, Ordering::SeqCst);
+        }
+    };
+    let (release, released) = channel::<()>();
+    let released = Arc::new(Mutex::new(released));
+    let mut threads = vec![];
+    // Holders take every slot and keep it until released.
+    for _ in 0..n {
+        let (enter, running, released) = (enter.clone(), running.clone(), released.clone());
+        threads.push(std::thread::spawn(move || {
+            with_slot(|| {
+                enter();
+                released.lock().unwrap().recv().unwrap();
+                running.fetch_sub(1, Ordering::SeqCst);
+            })
+        }));
+    }
+    while running.load(Ordering::SeqCst) < n {
+        std::thread::yield_now();
+    }
+    // Waiters ask one after the other.
+    let order = Arc::new(Mutex::new(vec![]));
+    let asked = slots_asked();
+    for i in 0..5u64 {
+        let (enter, running, order) = (enter.clone(), running.clone(), order.clone());
+        threads.push(std::thread::spawn(move || {
+            with_slot(|| {
+                enter();
+                order.lock().unwrap().push(i);
+                running.fetch_sub(1, Ordering::SeqCst);
+            })
+        }));
+        while slots_asked() < asked + i + 1 {
+            std::thread::yield_now();
+        }
+    }
+    assert!(
+        order.lock().unwrap().is_empty(),
+        "a waiter ran with every slot taken"
+    );
+    // One slot freed: the waiters take it one after the other, the first to ask first.
+    release.send(()).unwrap();
+    while order.lock().unwrap().len() < 5 {
+        std::thread::yield_now();
+    }
+    for _ in 1..n {
+        release.send(()).unwrap();
+    }
+    for t in threads {
+        t.join().unwrap();
+    }
+    assert_eq!(*order.lock().unwrap(), vec![0, 1, 2, 3, 4]);
+    assert!(most.load(Ordering::SeqCst) <= n);
 }

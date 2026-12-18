@@ -4,7 +4,10 @@
 //! command line would run (`run_shell`), its standard output and error captured for the answer.
 //! The process keeps what its runs import (spec 011 FR32's environment loader, Tier 1): a module
 //! whose imports another module's run already made gets that environment back, and one importing
-//! more modules after them extends it in memory (FR31), instead of every module importing alone.
+//! more modules after them extends it in memory (FR31), instead of every module importing alone. A
+//! request whose imports lack a module an earlier run imported (whose initializers ran here and
+//! left their effects, an `initialize` of Aesop's declaring a rule set) runs in the worker
+//! restarted in place, as a fresh `lean` runs it ([`crate::worker_decline::Imported`]).
 //!
 //! `lean --lake-worker <MiB>`: past that much anonymous memory (every run's imported environment
 //! stays, `leakEnv`) the worker says so in its answer (`"retire": true`) and ends after it.
@@ -18,8 +21,9 @@
 //! `{"id": N, "declined": WHY}`, and the build runs `lean` itself. Declined: a request whose `env`
 //! names a variable the worker's environment (the build's, from when the build started it) holds
 //! otherwise (the runtime read `LEAN_PATH` once, at its setup), and a command line with an option
-//! that changes the process rather than the run ([`PROCESS_WIDE`]: plugins and dynamic libraries
-//! stay loaded, the thread stack is the process's). A run that ends the process (`IO.Process.exit`)
+//! that changes the process rather than the run ([`crate::worker_decline::PROCESS_WIDE`]: plugins and dynamic libraries
+//! stay loaded, the thread stack is the process's) or whose setup file (`--setup FILE`, which Lake
+//! passes the plugins and dynamic libraries in) loads some ([`crate::worker_decline::declined`]). A run that ends the process (`IO.Process.exit`)
 //! ends the worker: the build runs the module again in a `lean` of its own. The worker ends at the
 //! end of its input.
 
@@ -45,25 +49,49 @@ pub fn main() -> i32 {
         eprintln!("lean {FLAG}: {e}");
         return 1;
     }
-    // The requests read and the answers written through descriptors of their own, not Rust's
-    // standard streams, whose locks a child would inherit held.
+    // The requests read and the answers written through descriptors of their own (closed on a
+    // restart's exec), not Rust's standard streams, whose locks a child would inherit held.
     let (Ok(input), Ok(output)) = (
-        nix::unistd::dup(std::io::stdin().as_fd()),
-        nix::unistd::dup(std::io::stdout().as_fd()),
+        std::io::stdin().as_fd().try_clone_to_owned(),
+        std::io::stdout().as_fd().try_clone_to_owned(),
     ) else {
         return 1;
     };
     let input = std::io::BufReader::new(std::fs::File::from(input));
     let mut out = std::fs::File::from(output);
-    if writeln!(out, "ready").is_err() {
+    // A restarted worker (`restart`) first answers the request it restarted for, named by its
+    // last argument; a new one says it is ready.
+    let pending = std::env::args().nth(3);
+    if pending.is_none() && writeln!(out, "ready").is_err() {
         return 1;
     }
-    for line in input.lines() {
+    let mut imported = crate::worker_decline::Imported::default();
+    let lines = pending.map(Ok).into_iter().chain(input.lines());
+    for line in lines {
         let Ok(line) = line else {
             return 1;
         };
         let (id, answer) = match serde_json::from_str::<Json>(&line) {
-            Ok(req) => (req.get("id").cloned().unwrap_or(Json::Null), serve(&req)),
+            Ok(req) => {
+                let id = req.get("id").cloned().unwrap_or(Json::Null);
+                let at = command_line(&req);
+                let closure = at
+                    .as_ref()
+                    .and_then(|(argv, cwd)| crate::worker_decline::import_closure(argv, cwd));
+                let declined = at
+                    .as_ref()
+                    .and_then(|(argv, cwd)| crate::worker_decline::declined(argv, cwd));
+                if declined.is_none() && !imported.admits(closure.as_ref()) {
+                    // Returns only when the restart failed: the build runs the module itself.
+                    (id, Err(restart(&line)))
+                } else {
+                    let answer = serve(&req);
+                    if answer.is_ok() {
+                        imported.record(closure);
+                    }
+                    (id, answer)
+                }
+            }
             Err(e) => (Json::Null, Err(format!("not a request: {e}"))),
         };
         // Every run's imported environment stays (`leakEnv`): past its memory budget the worker
@@ -87,6 +115,47 @@ pub fn main() -> i32 {
         }
     }
     0
+}
+
+/// The command line and directory of the request `req`.
+fn command_line(req: &Json) -> Option<(Vec<String>, std::path::PathBuf)> {
+    let argv = req
+        .get("argv")?
+        .as_array()?
+        .iter()
+        .map(|a| a.as_str().map(String::from))
+        .collect::<Option<Vec<String>>>()?;
+    let cwd = req.get("cwd")?.as_str()?;
+    Some((argv, std::path::PathBuf::from(cwd)))
+}
+
+/// spec 031 FR66: runs the request `line` in this worker restarted: its executable with its first
+/// arguments (`--lake-worker <MiB>`) and the request, in place of this process (`execv`: the same
+/// process, standard streams and environment, nothing else of its state). A request whose imports
+/// lack a module an earlier run imported runs there, as in a fresh `lean`. Returns why the restart
+/// failed.
+fn restart(line: &str) -> String {
+    use std::ffi::CString;
+    let exe = match std::env::current_exe() {
+        Ok(p) => p,
+        Err(e) => return format!("the worker's executable: {e}"),
+    };
+    let c = |s: &str| CString::new(s).map_err(|e| e.to_string());
+    let args: Result<Vec<CString>, String> = std::env::args()
+        .take(3)
+        .map(|a| c(&a))
+        .chain(std::iter::once(c(line)))
+        .collect();
+    let (exe, args) = match (c(&exe.to_string_lossy()), args) {
+        (Ok(exe), Ok(args)) => (exe, args),
+        (Err(e), _) | (_, Err(e)) => return format!("restarting the worker: {e}"),
+    };
+    // What the run wrote is flushed before the process image is replaced.
+    let _ = std::io::stdout().flush();
+    match nix::unistd::execv(&exe, &args) {
+        Err(e) => format!("restarting the worker: {e}"),
+        Ok(never) => match never {},
+    }
 }
 
 /// The anonymous memory the worker holds, in MiB (`RssAnon` of /proc/self/status).
@@ -119,20 +188,6 @@ struct Ran {
     stderr: Vec<u8>,
 }
 
-/// Options that change the process rather than one run: such a request is declined.
-const PROCESS_WIDE: &[&str] = &[
-    "--plugin",
-    "--load-dynlib",
-    "--tstack",
-    "-s",
-    "--server",
-    "--worker",
-    "-W",
-    "-S",
-    "--run",
-    "--stdin",
-];
-
 /// Runs the request `req` here; `Err` declines it.
 fn serve(req: &Json) -> Result<Ran, String> {
     let strings = |v: Option<&Json>| -> Option<Vec<String>> {
@@ -152,12 +207,8 @@ fn serve(req: &Json) -> Result<Ran, String> {
             return Err(format!("{name} differs from the worker's"));
         }
     }
-    if let Some(a) = argv.iter().find(|a| {
-        PROCESS_WIDE
-            .iter()
-            .any(|o| a == o || a.strip_prefix(o).is_some_and(|r| r.starts_with('=')))
-    }) {
-        return Err(format!("{a} changes the process"));
+    if let Some(why) = crate::worker_decline::declined(&argv, std::path::Path::new(cwd)) {
+        return Err(why);
     }
     let capture = |name: &str| {
         nix::sys::memfd::memfd_create(name, nix::sys::memfd::MFdFlags::MFD_CLOEXEC)

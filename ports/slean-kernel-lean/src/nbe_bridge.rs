@@ -10,10 +10,10 @@
 //!
 //! The declaration's own terms are decoded from the live objects into its checker's overlay
 //! ([`decode_own`], through slean-kernel's `Worker::check_decoded` and
-//! `Checker::add_inductive_decoded`), and go with the check; the constants slean-kernel builds
+//! `Worker::add_inductive_decoded`), and go with the check; the constants slean-kernel builds
 //! terms with ([`BUILTINS`]) into a slean-term store. Every other constant a
 //! check needs is decoded when the check first needs it ([`Loader`], slean-kernel's `EnvLoader`,
-//! for the evaluation-based checker and for the reference port that checks inductive blocks): its
+//! for the evaluation-based checker and for its block checker, which checks inductive blocks): its
 //! type, value and rules into the checker's overlay, the constants they name left for their own
 //! first use. A constant loaded is then decoded into the store for the checks after it:
 //! an imported one for good, one of this file's for the checks whose environment holds the same
@@ -1680,22 +1680,19 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
                         );
                     }
                     if kind == DeclKind::Inductive || quot {
-                        // spec 014 FR9: the port builds what the block generates, the
-                        // evaluation-based checker deciding on copies of the block's terms.
+                        // spec 014 FR9: the worker's block checker builds what the block
+                        // generates, on the evaluation-based kernel.
                         let mut w =
                             slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
                                 frozen, env_ref, buffers, &loading,
                             );
                         w.set_stack_room(room);
-                        // The port has the room it had alone (spec 014 FR31), not the worker's
-                        // margin for a declaration it takes after the evaluation-based checker.
-                        w.port().set_stack_room(room);
                         w.set_limits(
                             crate::interrupt::heartbeat_budget().map(|h| h as u64),
                             Some(crate::interrupt::cancel_requested),
                         );
                         let r = if quot {
-                            w.port().add_quot()
+                            w.add_quot()
                         } else {
                             w.add_inductive_decoded(|local| {
                                 decode_own_into(d, theorems, local, &depth)
@@ -1731,8 +1728,10 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
                         decls
                     });
                     if count {
-                        let (counts, st) = w.take_unfolds();
-                        let named = named_counts(st, &counts);
+                        let mut named = Vec::new();
+                        for (counts, st) in w.take_unfolds() {
+                            named.extend(named_counts(st, &counts));
+                        }
                         UNFOLDS.with(|u| *u.borrow_mut() = Some(named));
                     }
                     (r, Some(w.into_buffers()), None)
@@ -1916,7 +1915,6 @@ fn decode_own<B: TermsMut>(
                     ty: dec.expr(t.r#type()),
                     ctors,
                     // Lean v4.36's declarations have no flags (spec 014 FR27).
-                    flags: None,
                 });
             }
             ind = Some(slean_kernel::inductive::IndDecl {
@@ -2131,7 +2129,7 @@ fn bring_base<B: TermsMut>(
     skip: FxHashSet<NameId>,
 ) -> Result<FxHashSet<NameId>, Verdict> {
     // spec 014 FR15: the constants the declaration names are loaded when its check first needs one
-    // ([`Loader`], inductive blocks' through slean-kernel's reference port): only the constants
+    // ([`Loader`], inductive blocks' through slean-kernel's block checker): only the constants
     // slean-kernel builds terms with, and those earlier checks loaded, are decoded here, without
     // what they name.
     dec.pending.clear();
@@ -2669,26 +2667,21 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
             b
         });
         let (outcome, buffers) = {
-            // spec 014 FR9: the port builds what the block generates, the evaluation-based
-            // checker deciding on copies of the block's terms.
+            // spec 014 FR9: the worker's block checker builds what the block generates, on the
+            // evaluation-based kernel.
             let mut w = slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
                 frozen, &known.env, buffers, &loading,
             );
-            // This thread's own stack: a check that needs more declines. The port uses what is
-            // left but a small buffer for its loader's calls into Lean (spec 014 FR31; Lean's
-            // tests/elab_bench/simp_congr checks a large inductive's auxiliary definitions on a
-            // thread with less than the evaluation-based checker's margin left), not the worker's
-            // margin for a declaration it takes after the evaluation-based checker.
+            // This thread's own stack, but a small buffer for the loader's calls into Lean (spec
+            // 014 FR31): a check that needs more declines.
             let room = crate::interrupt::stack_available().saturating_sub(PORT_STACK_MARGIN);
             w.set_stack_room(room);
-            w.port().set_stack_room(room);
             w.set_limits(
                 crate::interrupt::heartbeat_budget().map(|h| h as u64),
                 Some(crate::interrupt::cancel_requested),
             );
-            // Under diagnostics, both checkers count the definitions they unfold (spec 014 FR15).
+            // Under diagnostics, the worker counts the definitions it unfolds (spec 014 FR15).
             if unfolds {
-                w.port().unfolds = Some(FxHashMap::default());
                 w.count_unfolds();
             }
             // The block's metadata, for the generated constants that hold it (a constructor's type
@@ -2707,16 +2700,19 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
                 ind.expect("an inductive block")
             };
             let r = if kind == DeclKind::Quot {
-                w.port().add_quot()
+                w.add_quot()
             } else {
                 w.add_inductive_decoded(decode)
             };
             let mut counts: Option<Vec<(Name, u64)>> = None;
             if unfolds {
-                let (c, st) = w.take_unfolds();
-                counts = Some(named_counts(st, &c));
+                let mut named = Vec::new();
+                for (c, st) in w.take_unfolds() {
+                    named.extend(named_counts(st, &c));
+                }
+                counts = Some(named);
             }
-            let tc = w.port();
+            let st = w.block_terms();
             let r = if let Some(why) = UNSUPPORTED.with(|c| c.get()) {
                 slean_kernel::tc::decline(why)
             } else {
@@ -2724,7 +2720,7 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
             };
             let outcome = match r {
                 Ok(generated) => {
-                    let mut enc = Enc::new(&tc.st);
+                    let mut enc = Enc::new(st);
                     enc.mdatas = std::mem::take(&mut kvs);
                     enc.kvt = Some(&known.kvt);
                     let mut out = env.clone();
@@ -2744,10 +2740,7 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
                         if kind == DeclKind::Quot {
                             out.mark_quot_initialized_pub();
                         }
-                        if let Some(port) = tc.unfolds.take() {
-                            let port: Vec<(NameId, u64)> = port.into_iter().collect();
-                            let mut all = counts.take().unwrap_or_default();
-                            all.extend(named_counts(&tc.st, &port));
+                        if let Some(all) = counts.take() {
                             out = out.set_diag(&with_unfolds(env, &all));
                         }
                         IndOutcome::Added(out)
@@ -2758,7 +2751,7 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
                 Err(e) if e.failure == slean_kernel::Failure::Reject => {
                     let lean = e.detail.as_deref().and_then(|rej| {
                         let parts = (FxHashMap::default(), std::mem::take(&mut kvs), &known.kvt);
-                        encode_rejection(env, Some(d), &tc.st, &e.msg, rej, parts, None)
+                        encode_rejection(env, Some(d), st, &e.msg, rej, parts, None)
                     });
                     IndOutcome::Rejected(
                         lean.unwrap_or_else(|| crate::exception::other(env, &e.msg)),
@@ -2841,11 +2834,11 @@ impl Query {
 }
 
 /// spec 014 FR29: `Kernel.whnf`, `Kernel.isDefEq` and `Kernel.check` (`q` of `args` in the local
-/// context `lctx`, over the kernel environment `env`) answered by slean-kernel's port of Lean's type
-/// checker as Lean's kernel's `type_checker` answers them: a term (Lean's objects, the original ones
-/// for the parts that came from `args` or `lctx`), a `Bool`, or Lean's exception. `Err` when it
-/// cannot answer: a metavariable in the terms it reads, a free variable `lctx` does not declare, a
-/// decline, or an answer slean-term's terms cannot give back.
+/// context `lctx`, over the kernel environment `env`) answered by the evaluation-based kernel: a
+/// term (Lean's objects, the original ones for the parts that came from `args` or `lctx`), a
+/// `Bool`, or Lean's exception. `Err` when it cannot answer: a metavariable in the terms it reads,
+/// a free variable `lctx` does not declare, a decline, or an answer slean-term's terms cannot give
+/// back.
 pub(crate) fn kernel_query(
     env: &Environment,
     lctx: &Obj,
@@ -2874,111 +2867,113 @@ pub(crate) fn kernel_query(
             &known.kvt,
         ));
         let theorems = known.theorems;
-        let env_ref = &known.env;
         let kvt = &known.kvt;
-        let room = crate::interrupt::stack_available().saturating_sub(PORT_STACK_MARGIN);
-        let run = || -> Result<Result<Obj, Box<crate::exception::KernelError>>, String> {
-            if room == 0 {
-                return Ok(Err(Box::new(crate::exception::KernelError::DeepRecursion)));
+        let buffers = known.buffers.take().unwrap_or_else(|| {
+            let mut b = slean_kernel::nbe::Buffers::small();
+            b.keep_closed_values();
+            b
+        });
+        let room =
+            crate::interrupt::stack_available().saturating_sub(slean_kernel::tc::STACK_MARGIN);
+        let env_ref = &known.env;
+        let run = || -> (Result<Result<Obj, Box<crate::exception::KernelError>>, String>, Option<slean_kernel::nbe::Buffers>) {
+            if room < slean_kernel::tc::STACK_MARGIN {
+                return (Ok(Err(Box::new(crate::exception::KernelError::DeepRecursion))), Some(buffers));
             }
-            let mut tc = slean_kernel::Checker::with_loader(frozen, env_ref, &loading);
-            tc.set_stack_room(room);
-            tc.set_limits(crate::interrupt::heartbeat_budget().map(|h| h as u64));
-            tc.begin_declaration(None, td::DefinitionSafety::Safe);
-            let mut memo = Memo::default();
+            let mut w = slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
+                frozen, env_ref, buffers, &loading,
+            );
+            w.set_stack_room(room);
+            w.set_limits(
+                crate::interrupt::heartbeat_budget().map(|h| h as u64),
+                Some(crate::interrupt::cancel_requested),
+            );
             let mut by_id: FxHashMap<ExprId, Expr> = FxHashMap::default();
             let mut fvars: FxHashMap<u32, Expr> = FxHashMap::default();
-            let mut mdatas = Some((Vec::new(), FxHashMap::default()));
-            let mut outside: Vec<(u32, Expr)> = Vec::new();
-            // The context's declarations as the checker's own variables, in the context's order.
-            for d in &decls {
-                let (fv, name, ty, value) = {
-                    let mut dec = Dec::new(&mut tc.st, std::mem::take(&mut memo), theorems);
-                    dec.scratch = true;
-                    dec.query = true;
-                    dec.by_id = Some(std::mem::take(&mut by_id));
-                    dec.mdatas = mdatas.take();
-                    let ty = dec.expr(d.get_type());
-                    let value = d.get_value().map(|v| dec.expr(&v));
-                    let name = dec.name(d.get_user_name());
-                    let fv = dec.name(d.get_name());
-                    if let Some(why) = dec.unsupported {
-                        return Err(why.into());
-                    }
-                    outside.append(&mut dec.outside);
-                    by_id = dec.by_id.take().unwrap_or_default();
-                    mdatas = dec.mdatas.take();
-                    memo = std::mem::take(&mut dec.m);
-                    (fv, name, ty, value)
-                };
-                let i = tc.lctx.len() as u32;
-                match value {
-                    Some(v) => tc.mk_let_decl(name, ty, v),
-                    None => tc.mk_local_decl(name, ty, tbinder(d.get_info())),
-                };
-                memo.fvars.insert(fv, i);
-                fvars.insert(i, d.mk_ref());
-            }
-            let ids: Vec<ExprId> = {
-                let mut dec = Dec::new(&mut tc.st, memo, theorems);
+            let mut kvs: Vec<Obj> = Vec::new();
+            let mut unsupported: Option<&'static str> = None;
+            let kind = match q {
+                Query::Whnf => slean_kernel::nbe::Query::Whnf,
+                Query::Check => slean_kernel::nbe::Query::Check,
+                Query::IsDefEq => slean_kernel::nbe::Query::IsDefEq,
+            };
+            let answer = w.query(kind, |local| {
+                let mut dec = Dec::new(local, Memo::default(), theorems);
                 dec.scratch = true;
                 dec.query = true;
-                dec.by_id = Some(std::mem::take(&mut by_id));
-                dec.mdatas = mdatas.take();
-                let ids = args.iter().map(|a| dec.expr(a)).collect();
-                if let Some(why) = dec.unsupported {
-                    return Err(why.into());
+                dec.by_id = Some(FxHashMap::default());
+                dec.mdatas = Some((Vec::new(), FxHashMap::default()));
+                let mut terms = slean_kernel::nbe::QueryTerms::default();
+                // The context's declarations as the query's locals, in the context's order: a
+                // local's term is the free variable of its index.
+                for (i, d) in decls.iter().enumerate() {
+                    let ty = dec.expr(d.get_type());
+                    let value = d.get_value().map(|v| dec.expr(&v));
+                    let fv = dec.name(d.get_name());
+                    let i = i as u32;
+                    dec.m.fvars.insert(fv, i);
+                    let t = dec.b.mk_fvar(slean_term::FVarId(i));
+                    terms.locals.push((t, ty, value));
+                    fvars.insert(i, d.mk_ref());
                 }
-                outside.append(&mut dec.outside);
+                terms.args = args.iter().map(|a| dec.expr(a)).collect();
+                unsupported = dec.unsupported;
+                for (i, e) in std::mem::take(&mut dec.outside) {
+                    fvars.insert(i, e);
+                    terms.outside.push(dec.b.mk_fvar(slean_term::FVarId(i)));
+                }
                 by_id = dec.by_id.take().unwrap_or_default();
-                mdatas = dec.mdatas.take();
-                ids
-            };
-            fvars.extend(outside);
-            let kvs = mdatas.map(|(v, _)| v).unwrap_or_default();
-            let answer = match q {
-                Query::Whnf => tc.whnf(ids[0]).map(Ok),
-                Query::Check => tc.check_ignore_undefined_universes(ids[0]).map(Ok),
-                Query::IsDefEq => tc.is_def_eq(ids[0], ids[1]).map(Err),
-            };
-            match answer {
-                Ok(Ok(e)) => {
-                    let mut enc = Enc::new(&tc.st);
-                    enc.exprs = by_id;
-                    enc.fvars = fvars;
-                    enc.mdatas = kvs;
-                    enc.kvt = Some(kvt);
-                    enc.expr(e)
-                        .map(|e| Ok(e.into_obj()))
-                        .ok_or_else(|| "a term not given back".into())
+                kvs = dec.mdatas.take().map(|(v, _)| v).unwrap_or_default();
+                terms
+            });
+            let r = if let Some(why) = unsupported {
+                Err(why.into())
+            } else {
+                match answer {
+                    Ok(slean_kernel::nbe::QueryAnswer::Term(e)) => {
+                        let mut enc = Enc::new(w.terms());
+                        enc.exprs = by_id;
+                        enc.fvars = fvars;
+                        enc.mdatas = kvs;
+                        enc.kvt = Some(kvt);
+                        enc.expr(e)
+                            .map(|e| Ok(e.into_obj()))
+                            .ok_or_else(|| "a term not given back".into())
+                    }
+                    Ok(slean_kernel::nbe::QueryAnswer::Bool(b)) => Ok(Ok(Obj::boxed(usize::from(b)))),
+                    // spec 014 FR31: the evaluation-based kernel's rejection, as Lean's exception
+                    // where it reported one (in the query's local context with the binders
+                    // opened after it), else with its message.
+                    Err(e) if e.failure == slean_kernel::Failure::Reject => match e.detail.as_deref() {
+                        Some(rej) => {
+                            let base = Some((lctx, fvars));
+                            encode_rejection(env, None, w.terms(), &e.msg, rej, (by_id, kvs, kvt), base)
+                                .map(Err)
+                                .ok_or_else(|| "a term not given back".into())
+                        }
+                        None => Ok(Err(crate::exception::other(env, &e.msg))),
+                    },
+                    Err(e) => match stopped_at_limit(&e) {
+                        Some(ex) => Ok(Err(ex)),
+                        None => Err(format!("declined: {}", e.msg)),
+                    },
                 }
-                Ok(Err(b)) => Ok(Ok(Obj::boxed(usize::from(b)))),
-                // spec 014 FR31: Lean's exception, in the query's local context with the binders
-                // opened after it.
-                Err(e) if e.failure == slean_kernel::Failure::Reject => {
-                    let rej = e
-                        .detail
-                        .as_deref()
-                        .ok_or("a rejection the port does not report")?;
-                    let base = Some((lctx, fvars));
-                    encode_rejection(env, None, &tc.st, &e.msg, rej, (by_id, kvs, kvt), base)
-                        .map(Err)
-                        .ok_or_else(|| "a term not given back".into())
-                }
-                Err(e) => match stopped_at_limit(&e) {
-                    Some(ex) => Ok(Err(ex)),
-                    None => Err(format!("declined: {}", e.msg)),
-                },
-            }
+            };
+            (r, Some(w.into_buffers()))
         };
-        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run));
+        let (r, buffers) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run))
+            .unwrap_or_else(|_| (Err("a panic".into()), None));
+        known.buffers = buffers.map(|mut b| {
+            b.trim();
+            b
+        });
         // The imported constants the query loaded go to the store before the next check.
         let imported = std::mem::take(&mut *loading.loader().imported.borrow_mut());
         let fresh = std::mem::take(&mut *loading.loader().fresh.borrow_mut());
         let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
         drop(loading);
         known.keep_loaded(imported, fresh, asked);
-        r.unwrap_or_else(|_| Err("a panic".into()))
+        r
     })
 }
 

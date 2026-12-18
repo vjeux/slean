@@ -45,6 +45,7 @@ pub mod monad_env;
 pub mod namespace;
 pub mod native_slean;
 pub mod olean_db_startup;
+pub mod pack_read;
 pub mod parallel_import;
 pub mod pp_attributes;
 pub mod pp_ext;

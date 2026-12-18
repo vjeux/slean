@@ -68,6 +68,7 @@ A Rust panic inside slean is never silent. Unwinding cannot cross Lean's C frame
 - **FR44 — Deliberate abort.** *(review)* Outside a deliberate catch, the hook MUST abort the process after the report; a panic MUST NOT unwind into C (spec 003 FR9).
 - **FR45 — Deliberate catches unwind.** Inside `catching`, the hook MUST report and let the panic unwind to the catch, in the profiles that unwind: dev (and so test), gate and xtask. A release build (`[profile.release]` and those inheriting it: `--lto`, `--pgo`, release-debug, dist) MUST be built with `panic = "abort"` (DEC-4): there every panic aborts after the report, inside `catching` too.
 - **FR46 — Installed first.** *(review)* slean's `main` and slean's lake MUST install the hook before anything else runs.
+- **FR47 — A pool task waiting outside the task manager lends its worker.** `task::blocking(f)` MUST run `f` (a wait on a child process, a pipe or a lock) on its thread and, when that thread runs one of the task manager's pool tasks, let another standard worker run the queued tasks meanwhile, as a pool task waiting for another task does (`Task.get`), taking the worker back when `f` returns or unwinds; elsewhere it just runs `f`. A pool task waiting otherwise holds one of the `LEAN_NUM_THREADS` workers the queued tasks need (slean's Lake waited there for each module's `lean`, spec 031 FR66).
 
 ## Verification plan
 
@@ -119,6 +120,7 @@ A Rust panic inside slean is never silent. Unwinding cannot cross Lean's C frame
 | FR44 | `review: the hook calls std::process::abort when not inside catching` | review |
 | FR45 | `catching_lets_the_panic_unwind`; `release_aborts_and_the_iterating_profiles_unwind` | unit |
 | FR46 | `review: slean-cli's main and slean's lake call install_hook first` | review |
+| FR47 | `a_task_waiting_in_blocking_lends_its_worker_to_the_queue` (slean-rt-core tests/blocking.rs: with one worker, a task waiting for a signal that a task queued after it sends gives up after 300 ms; waiting in blocking, it gets the signal) | unit |
 
 ## Decision log
 

@@ -164,22 +164,54 @@ fn key_cmp(a: &Obj, b: &Obj) -> Ordering {
     crate::build::key::quick_cmp_ord(a, b)
 }
 
+/// The keys whose jobs fetches are creating, with the address of their build store.
+static CREATING: crate::build::creating::Creating<(usize, String)> =
+    crate::build::creating::Creating::new();
+
 /// `fetchOrCreate' key create` (v4.37, `(← readThe BuildStoreRef).fetchOrCreate key create`) in
 /// `FetchM`: the store's job of the key, else `create` run (over the log) and its job stored,
 /// unless a racing create stored one meanwhile, whose job is returned instead
-/// (`BuildStoreRef.storeAndReturn`).
+/// (`BuildStoreRef.storeAndReturn`). A fetch of a key another fetch is creating waits for that
+/// job, then takes it from the store (spec 031 FR103): Lake looks the key up, then creates and
+/// stores the job, and two fetches between the two built the target twice, at once (Arklib's
+/// plugin's shared library, linked three times over itself while a module loaded it).
 fn fetch_or_create(key: Obj, create: impl FnOnce(Obj) -> Obj, store: &Store, log: Obj) -> Obj {
-    if let Some(job) = crate::build::store::fetch_q(&key, store) {
-        return eresult(0, job, log);
+    use crate::build::creating::Got;
+    let me = (
+        store.as_obj().addr(),
+        crate::build::key::to_string_port(key.clone())
+            .as_str()
+            .to_string(),
+    );
+    let log = std::cell::Cell::new(Some(log));
+    // The job `storeAndReturn` returned: the created one, or a racing create's.
+    let stored = std::cell::Cell::new(None);
+    let got = CREATING.find_or_create(
+        me,
+        || crate::build::store::fetch_q(&key, store),
+        || create(log.take().expect("the log")),
+        |res| {
+            let c = res.ctor().expect("an EResult");
+            if c.tag() == 0 {
+                let job = c.field(0).clone();
+                stored.set(Some(crate::build::store::store_and_return(
+                    key.clone(),
+                    job,
+                    store,
+                )));
+            }
+        },
+    );
+    match got {
+        Got::Found(job) => eresult(0, job, log.take().expect("the log")),
+        Got::Created(res) => match stored.take() {
+            Some(job) => {
+                let log = res.ctor().expect("an EResult").field(1).clone();
+                eresult(0, job, log)
+            }
+            None => res,
+        },
     }
-    let res = create(log);
-    let c = res.ctor().expect("an EResult");
-    if c.tag() != 0 {
-        return res;
-    }
-    let (job, log) = (c.field(0).clone(), c.field(1).clone());
-    let job = crate::build::store::store_and_return(key, job, store);
-    eresult(0, job, log)
 }
 
 /// `Lake.fetchOrCreate' key create` (private, Lake.Build.Index, new in v4.37).

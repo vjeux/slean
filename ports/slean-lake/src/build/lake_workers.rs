@@ -81,6 +81,55 @@ static POOL: Mutex<Pool> = Mutex::new(Pool {
 });
 static IDLE: Condvar = Condvar::new();
 
+/// The build's external processes running at once ([`with_slot`]): ticket `t` runs once
+/// `t < done + count()`, so tickets run in the order they were taken.
+struct Slots {
+    next: u64,
+    done: u64,
+}
+
+static SLOTS: Mutex<Slots> = Mutex::new(Slots { next: 0, done: 0 });
+static SLOT_FREED: Condvar = Condvar::new();
+
+/// spec 031 FR66: runs `f`, which runs one of the build's external processes (a module's `lean`,
+/// in a worker or spawned, the C compiler, `git`, `curl`…) and waits for it, in one of the build's
+/// [`count`] process slots, granted in the order they are asked for, while the task manager lends
+/// the queued tasks another worker (spec 010 FR47). Lake runs its jobs, their processes included,
+/// in the task manager's `LEAN_NUM_THREADS` workers, which bounded the processes running at once;
+/// but a job waiting for its process held its worker, so with every worker waiting for a module,
+/// the jobs that replay the dependencies' traces and find the remaining modules waited for whole
+/// modules to end (cslib: the replays of the Mathlib modules its critical path imports ran 25 s
+/// after its first modules; built first, they left its modules 47 s instead of 77 s).
+pub(crate) fn with_slot<R>(f: impl FnOnce() -> R) -> R {
+    slean_rt::task::blocking(|| {
+        let n = count() as u64;
+        let mut slots = SLOTS.lock().unwrap_or_else(|e| e.into_inner());
+        let ticket = slots.next;
+        slots.next += 1;
+        while ticket >= slots.done + n {
+            slots = SLOT_FREED.wait(slots).unwrap_or_else(|e| e.into_inner());
+        }
+        drop(slots);
+        /// Frees the slot when `f` returns or unwinds.
+        struct Freed;
+        impl Drop for Freed {
+            fn drop(&mut self) {
+                let mut slots = SLOTS.lock().unwrap_or_else(|e| e.into_inner());
+                slots.done += 1;
+                SLOT_FREED.notify_all();
+            }
+        }
+        let _freed = Freed;
+        f()
+    })
+}
+
+/// How many process slots were asked for so far (granted or waiting).
+#[cfg(test)]
+pub fn slots_asked() -> u64 {
+    SLOTS.lock().unwrap_or_else(|e| e.into_inner()).next
+}
+
 /// How many workers a build keeps: as many as `lean` would use threads (`LEAN_NUM_THREADS`, else
 /// the processors), and at most one per 4 GiB of the machine's memory (each keeps its imports).
 pub fn count() -> usize {
@@ -123,6 +172,11 @@ fn mem_total_mib() -> Option<u64> {
 /// when the caller must spawn `lean` itself: another `lean` or environment than the pool's, no
 /// worker could start, or the worker declined, died or answered wrongly.
 pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
+    with_slot(|| run_in_slot(lean, args, env))
+}
+
+/// [`run`], in its process slot.
+fn run_in_slot(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
     let n = count();
     let env: Vec<(String, String)> = env
         .iter()

@@ -363,6 +363,13 @@ pub struct Ctx {
     /// `--keep-outputs`: each compiled module's output files are copied under
     /// `<dir>/<module>/<side>/` (spec 040 FR22).
     pub keep_outputs: Option<PathBuf>,
+    /// spec 040 FR86: the slean side of the module corpora runs its modules in `lean
+    /// --lake-worker` processes (`--lake-workers`), else each in a `lean` of its own.
+    pub lake_workers: bool,
+    /// spec 040 FR87: the items that did not pass in the corpus's latest report run first.
+    pub failed_first: bool,
+    /// spec 040 FR87: after an item fails, errs or times out, no other item starts.
+    pub fail_fast: bool,
     /// `--olean-leanchecker` (spec 040 FR51): olean-check items run slean's own `leanchecker
     /// --fresh <root>` and compare its exit code and output with the reference's, instead of
     /// `slean check --olean` (spec 001 FR8: the same CLI on both sides).
@@ -434,6 +441,9 @@ impl Ctx {
             slean_tc: std::sync::OnceLock::new(),
             item_logs: None,
             keep_outputs: None,
+            lake_workers: false,
+            failed_first: false,
+            fail_fast: false,
             olean_leanchecker: false,
         };
         ctx.load_file_hashes();
@@ -1117,9 +1127,22 @@ pub fn artifact_differences_with(
     let verdicts = store
         .map(|st| crate::olean_store::compare_modules(reference, slean, st, open))
         .unwrap_or_default();
+    // spec 001 DEC-9: parts written under another name on each side (content-hashed names).
+    let renamed = store
+        .map(|st| renamed_parts(reference, slean, st, open))
+        .unwrap_or_default();
     let mut out = vec![];
+    for (r, s, v) in &renamed {
+        if let Err(why) = v {
+            out.push(format!(
+                "{r} (the reference's) and {s} (slean's): written under other names, and the module is not the reference's: {why}"
+            ));
+        }
+    }
+    let named = |p: &str| renamed.iter().any(|(r, s, _)| r == p || s == p);
     for (p, h) in reference {
         match slean.get(p) {
+            None if named(p) => {}
             None => out.push(format!("{p}: written by the reference only")),
             Some(s) if s != h => {
                 match crate::olean_store::module_of(p).and_then(|m| verdicts.get(m)) {
@@ -1140,10 +1163,123 @@ pub fn artifact_differences_with(
             _ => {}
         }
     }
-    for p in slean.keys().filter(|p| !reference.contains_key(*p)) {
+    for p in slean
+        .keys()
+        .filter(|p| !reference.contains_key(*p) && !named(p))
+    {
         out.push(format!("{p}: written by slean only"));
     }
     out
+}
+
+/// spec 001 DEC-9: Lake's artifact cache names each part by the hash of its content
+/// (`.lake/cache/artifacts/<hash>.olean.private`), so a part whose bytes differ only by the
+/// renumbering of Lean's name generator has another name on each side (tests/lake/tests/ltarStable
+/// under native SynthInstance). Where each side wrote exactly one part of a kind in a directory
+/// that the other did not, the two are compared as the same part: each side's module opened from
+/// it and the parts before it in its chain, found among that side's outputs in the directory by
+/// their addresses (a chain's parts are laid out one after another, each at a 64 KiB boundary),
+/// with `open` for `.olean` parts and `crate::ir_equiv` for `.ir`. Returns `(reference's path,
+/// slean's path, verdict)`; a pair whose chain is not found on a side is left out (each stays
+/// written by one side only).
+fn renamed_parts(
+    reference: &BTreeMap<String, String>,
+    slean: &BTreeMap<String, String>,
+    store: &Path,
+    open: &dyn Fn(&[(&str, PathBuf)], &[(&str, PathBuf)]) -> Result<(), String>,
+) -> Vec<(String, String, Result<(), String>)> {
+    const OLEAN: &[&str] = crate::olean_store::PARTS;
+    const IR: &[&str] = &[".ir.sig", ".ir"];
+    // The kind of a part: its chain's suffixes, and its place in them.
+    let kind = |p: &str| -> Option<(&'static [&'static str], usize)> {
+        [OLEAN, IR].into_iter().find_map(|chain| {
+            chain
+                .iter()
+                .rposition(|ext| p.ends_with(ext))
+                .map(|i| (chain, i))
+        })
+    };
+    let dir = |p: &str| Path::new(p).parent().map(Path::to_path_buf);
+    let only = |a: &BTreeMap<String, String>, b: &BTreeMap<String, String>| -> Vec<String> {
+        a.keys().filter(|p| !b.contains_key(*p)).cloned().collect()
+    };
+    let (ra, sb) = (only(reference, slean), only(slean, reference));
+    let mut out = vec![];
+    for r in &ra {
+        let Some((chain, i)) = kind(r) else {
+            continue;
+        };
+        let alike = |p: &&String| dir(p) == dir(r) && kind(p) == Some((chain, i));
+        let (rs, ss): (Vec<&String>, Vec<&String>) = (
+            ra.iter().filter(alike).collect(),
+            sb.iter().filter(alike).collect(),
+        );
+        if rs.len() != 1 || ss.len() != 1 {
+            continue;
+        }
+        let s = ss[0];
+        let (Some(rc), Some(sc)) = (
+            chain_of(reference, r, chain, i, store),
+            chain_of(slean, s, chain, i, store),
+        ) else {
+            continue;
+        };
+        let verdict = if chain == OLEAN {
+            open(&rc, &sc)
+        } else {
+            let read = |files: &[(&str, PathBuf)]| -> Result<slean_ir::load::ModuleIr, String> {
+                let paths: Vec<&PathBuf> = files.iter().map(|(_, f)| f).collect();
+                let img =
+                    slean_olean::image::Image::open_chain(&paths).map_err(|e| e.to_string())?;
+                slean_ir::load::decode_module(&img).map_err(|e| e.to_string())
+            };
+            read(&rc).and_then(|a| crate::ir_equiv::equivalent(&a, &read(&sc)?))
+        };
+        out.push((r.clone(), s.clone(), verdict));
+    }
+    out
+}
+
+/// The parts of `side`'s module ending with its part `path` (kind `chain[i]`), in chain order,
+/// as kept in `store`: each earlier part is the one of its kind in `path`'s directory whose file
+/// ends where the next part begins (rounded up to 64 KiB); `None` when a part is missing or
+/// ambiguous.
+fn chain_of(
+    side: &BTreeMap<String, String>,
+    path: &str,
+    chain: &[&'static str],
+    i: usize,
+    store: &Path,
+) -> Option<Vec<(&'static str, PathBuf)>> {
+    let span = |f: &Path| -> Option<(u64, u64)> {
+        let bytes = std::fs::read(f).ok()?;
+        let part = slean_olean::image::Part::from_vec(f.to_path_buf(), bytes).ok()?;
+        Some((part.base(), part.base() + part.bytes().len() as u64))
+    };
+    let dir = Path::new(path).parent();
+    let last = crate::olean_store::get(store, side.get(path)?)?;
+    let mut base = span(&last)?.0;
+    let mut parts = vec![(chain[i], last)];
+    for ext in chain[..i].iter().rev() {
+        let found: Vec<(u64, PathBuf)> = side
+            .iter()
+            .filter(|(q, _)| {
+                Path::new(q.as_str()).parent() == dir
+                    && q.ends_with(ext)
+                    && chain.iter().rposition(|e| q.ends_with(e))
+                        == chain.iter().position(|e| e == ext)
+            })
+            .filter_map(|(_, h)| {
+                let f = crate::olean_store::get(store, h)?;
+                let (b, e) = span(&f)?;
+                (e.next_multiple_of(1 << 16) == base).then_some((b, f))
+            })
+            .collect();
+        let [(b, f)] = <[_; 1]>::try_from(found).ok()?;
+        base = b;
+        parts.insert(0, (*ext, f));
+    }
+    Some(parts)
 }
 
 /// spec 001 DEC-9: an `.ir` output whose bytes differ, its module's IR compared up to the
@@ -3300,6 +3436,98 @@ mod tests {
         assert_eq!(s, r);
         assert_eq!(REFERENCE_TREE.len(), SLEAN_TREE.len());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 001 DEC-9 (tests/lake/tests/ltarStable under native SynthInstance): Lake's artifact
+    /// cache names each part by its content's hash, so a renumbered `.olean.private` has another
+    /// name on each side; one such part written by each side alone is compared as the same part,
+    /// its module opened from the parts before it in its chain (found by their addresses), and is
+    /// no difference when the module is the reference's. It is one when the module differs, and
+    /// two parts of a kind on one side, or a chain whose earlier part is missing, leave each
+    /// written by one side only (positive controls).
+    #[test]
+    fn content_named_parts_compare_as_the_same_part() {
+        use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
+        struct Text(Vec<&'static str>);
+        impl ObjGraph for Text {
+            type Id = usize;
+            fn node(&self, id: usize) -> slean_olean::Result<Node<'_, usize>> {
+                let s = self.0[id];
+                Ok(Node::String(s.as_bytes(), s.chars().count() as u64))
+            }
+        }
+        let store =
+            std::env::temp_dir().join(format!("slean-oracle-renamed-{}", std::process::id()));
+        crate::olean_store::set_dir(store.clone());
+        let store = crate::olean_store::dir()
+            .map(Path::to_path_buf)
+            .unwrap_or(store);
+        // A module's three parts, laid out one after another as Lean writes them, each kept under
+        // its hash and named by it in the artifact cache.
+        let chain = |private: &'static str| -> BTreeMap<String, String> {
+            let g = Text(vec!["exported", "server", private]);
+            let mut c = Compactor::new(0x2000_0000);
+            let mut out = BTreeMap::new();
+            for (id, ext) in [".olean", ".olean.server", ".olean.private"]
+                .into_iter()
+                .enumerate()
+            {
+                let bytes = c
+                    .write_part(&g, Child::Obj(id), "4.36.0", &"0".repeat(40), 1, 2)
+                    .unwrap();
+                let h = crate::hash::bytes(&bytes).hex();
+                crate::olean_store::put(&h, &bytes);
+                out.insert(format!(".lake/cache/artifacts/{}{ext}", &h[..16]), h);
+            }
+            out
+        };
+        let (r, s) = (chain("private"), chain("private, renumbered"));
+        let seen = std::sync::Mutex::new(vec![]);
+        let same = |a: &[(&str, PathBuf)], b: &[(&str, PathBuf)]| {
+            seen.lock().unwrap().push((
+                a.iter().map(|p| p.0.to_string()).collect::<Vec<_>>(),
+                b.len(),
+            ));
+            Ok(())
+        };
+        assert!(artifact_differences_with(&r, &s, Some(&store), &same).is_empty());
+        {
+            let seen = seen.lock().unwrap();
+            assert_eq!(seen.len(), 1);
+            assert_eq!(seen[0].0, [".olean", ".olean.server", ".olean.private"]);
+            assert_eq!(seen[0].1, 3);
+        }
+        let other = |_: &[(&str, PathBuf)], _: &[(&str, PathBuf)]| Err("decl x".to_string());
+        let d = artifact_differences_with(&r, &s, Some(&store), &other);
+        assert_eq!(d.len(), 1, "{d:?}");
+        assert!(
+            d[0].contains("written under other names") && d[0].ends_with("decl x"),
+            "{d:?}"
+        );
+        // Two renamed parts of one kind on a side: no pairing.
+        let mut two = s.clone();
+        two.extend(chain("private, again"));
+        let d = artifact_differences_with(&r, &two, Some(&store), &same);
+        assert!(
+            d.iter()
+                .any(|l| l.ends_with("written by the reference only")),
+            "{d:?}"
+        );
+        assert!(
+            d.iter()
+                .filter(|l| l.ends_with("written by slean only"))
+                .count()
+                >= 2,
+            "{d:?}"
+        );
+        // The chain's server part missing on slean's side: no pairing either.
+        let mut cut = s.clone();
+        cut.retain(|p, _| !p.ends_with(".olean.server"));
+        let d = artifact_differences_with(&r, &cut, Some(&store), &same);
+        assert!(
+            d.iter().any(|l| l.ends_with("written by slean only")),
+            "{d:?}"
+        );
     }
     #[test]
     fn lake_output_is_order_and_time_independent() {

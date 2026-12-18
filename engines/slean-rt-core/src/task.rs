@@ -762,13 +762,7 @@ impl TaskManager {
                 );
             }
             if in_pool {
-                let st = self.st();
-                st.max_std_workers += 1;
-                if st.idle_std_workers == 0 {
-                    self.spawn_worker();
-                } else {
-                    Self::wake_one(st, &self.queue_cv);
-                }
+                self.lend_worker(&mut lock);
             }
             // Registered under the lock and parked without it: the resolution (under the lock, after
             // the value is stored) unparks this thread, and an unpark before the park only makes
@@ -786,9 +780,31 @@ impl TaskManager {
                     .retain(|(task, thread)| *task != t as usize || thread.id() != id);
             }
             if in_pool {
-                self.st().max_std_workers -= 1;
+                self.take_back_worker(&mut lock);
             }
         }
+    }
+
+    /// One more standard worker may run while the pool task on this thread waits (`wait_for`,
+    /// [`blocking`]): an idle one is woken, or a new one started, for the queued tasks.
+    unsafe fn lend_worker(&'static self, _lock: &mut Lock) {
+        // SAFETY: T1: called with the lock held.
+        unsafe {
+            let st = self.st();
+            st.max_std_workers += 1;
+            if st.idle_std_workers == 0 {
+                self.spawn_worker();
+            } else {
+                Self::wake_one(st, &self.queue_cv);
+            }
+        }
+    }
+
+    /// The wait of [`TaskManager::lend_worker`] is over: the workers are throttled back to the
+    /// maximum as they finish their tasks.
+    unsafe fn take_back_worker(&self, _lock: &mut Lock) {
+        // SAFETY: T1: called with the lock held.
+        unsafe { self.st().max_std_workers -= 1 };
     }
 
     unsafe fn wait_any(&'static self, task_list: lean_obj_arg) -> *mut lean_object {
@@ -1444,6 +1460,38 @@ pub unsafe extern "C-unwind" fn lean_io_cancel(t: b_lean_obj_arg) -> lean_obj_re
 pub unsafe extern "C-unwind" fn lean_io_get_task_state(t: b_lean_obj_arg) -> u8 {
     // SAFETY: the borrowed task passes on borrowed.
     unsafe { lean_io_get_task_state_core(t) }
+}
+
+/// spec 010 FR47: runs `f`, which waits outside the task manager (for a child process, a pipe, a
+/// lock), on this thread. When this thread runs one of the manager's pool tasks, another standard
+/// worker runs the queued tasks meanwhile, as while a pool task waits for another task
+/// (`Task.get`): otherwise `f` holds one of the `LEAN_NUM_THREADS` workers the queued tasks need.
+/// Elsewhere (no task manager, the main thread, a dedicated task), `f` just runs.
+pub fn blocking<R>(f: impl FnOnce() -> R) -> R {
+    let Some(tm) = tm() else {
+        return f();
+    };
+    let cur = CURRENT_TASK.with(|c| c.get());
+    // SAFETY: T5: the task running on this thread keeps its imp while it runs.
+    if cur.is_null() || unsafe { (*imp_of(cur)).m_prio } > LEAN_MAX_PRIO {
+        return f();
+    }
+    /// Takes the lent worker back when `f` returns or unwinds.
+    struct Lent(&'static TaskManager);
+    impl Drop for Lent {
+        fn drop(&mut self) {
+            let mut lock = Lock::new(&self.0.mutex);
+            // SAFETY: T1: with the lock held.
+            unsafe { self.0.take_back_worker(&mut lock) };
+        }
+    }
+    {
+        let mut lock = Lock::new(&tm.mutex);
+        // SAFETY: T1: with the lock held.
+        unsafe { tm.lend_worker(&mut lock) };
+    }
+    let _lent = Lent(tm);
+    f()
 }
 
 #[abi]

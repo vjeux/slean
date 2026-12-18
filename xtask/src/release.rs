@@ -4378,6 +4378,31 @@ mod tests {
         );
     }
 
+    /// spec 035 FR1, FR11 (spec 004 FR35): linux x86_64's release build stays near its runner's
+    /// 16 GB: without rustc's parallel front end (RUSTFLAGS keeps only `-Zallow-features=`) and
+    /// with two jobs, since slean-lean's compile with them peaked over it and the swapping lost the
+    /// runner (Dec 17, twice); the other platforms keep three jobs and the repository's flags.
+    #[test]
+    fn release_workflow_builds_linux_within_its_runner_memory() {
+        let yml = include_str!("../../.github/workflows/release.yml");
+        let step = yml
+            .split("      - if: matrix.platform == 'linux'\n")
+            .nth(1)
+            .expect("linux's build step")
+            .lines()
+            .take(3)
+            .collect::<Vec<_>>()
+            .join("\n");
+        assert!(step.contains("RUSTFLAGS: \"-Zallow-features=\""), "{step}");
+        assert!(
+            step.contains("release build") && step.contains("--jobs 2"),
+            "{step}"
+        );
+        assert!(yml.contains(
+            "      - if: runner.os != 'Windows' && matrix.platform != 'linux'\n        run: cargo xtask release build --tag \"$TAG\" --profile \"$PROFILE\" $CORE_STORE --jobs 3\n"
+        ));
+    }
+
     /// spec 035 FR3: paths and symlinks judged the way elan 4.5.0 judges them.
     #[test]
     fn paths_unpack_like_elan() {

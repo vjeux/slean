@@ -38,3 +38,4 @@ pub mod run;
 pub mod slean;
 pub mod toolchain;
 pub mod tools;
+pub mod workers;

@@ -97,6 +97,11 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "spec 011 FR19: an import image's initializers' state, the `l_…` names of the exported object globals whose slots held the reference cells the imports' initializers wrote (found by walking the exported slots at the save, `dynsym::object_slots`), looked up again on a hit to restore each cell",
     ),
     (
+        "engines/slean-image/src/init_state.rs",
+        "dlsym_addr",
+        "spec 011 FR34: the same `l_…` names of the initializers' state's globals (exported object globals' slots, from the images' Mach-O `__DATA` symbols or the Windows in-process table at the save), looked up on a hit where the ELF table is absent (macOS, Windows)",
+    ),
+    (
         "ports/slean-leanobj/src/port.rs",
         "*",
         "the port machinery's own wrappers: the name is their caller's (export! glue, macros), enumerated at the call sites",

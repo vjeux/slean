@@ -716,21 +716,10 @@ impl TermsMut for Builder<'_> {
 
     fn intern_name(&mut self, v: NameView) -> NameId {
         let d = &self.store.data;
-        let node = match v {
-            NameView::Anonymous => return NameId::ANONYMOUS,
-            NameView::Str(p, s) => NameNode {
-                kind: NAME_STR,
-                prefix: p.0,
-                payload: u64::from(s.0),
-                hash: crate::hash::name_str_hash(d.name(p).hash, d.str_hash(s)),
-            },
-            NameView::Num(p, n) => NameNode {
-                kind: NAME_NUM,
-                prefix: p.0,
-                payload: n,
-                hash: crate::hash::name_num_hash(d.name(p).hash, n),
-            },
-        };
+        if v == NameView::Anonymous {
+            return NameId::ANONYMOUS;
+        }
+        let node = NameNode::build(v, |p| d.name(p).hash, |s| d.str_hash(s));
         NameId(self.store.intern(
             K_NAME,
             &d.names,

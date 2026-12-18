@@ -665,13 +665,27 @@ fn run_init_attr_for_mod_inits(
         }
     }
     // No native code: `markNonNativeModule mod.module` is C++'s interpreter's hint only.
-    // `[init]` declarations can have global side effects: each module's run at most once.
+    // `[init]` declarations can have global side effects: each run at most once. A module imported
+    // for its runtime only skips its runtime declarations' initializers (whose `.ir` entries such an
+    // import may not even read). A process that imports more than once (spec 031 FR66's
+    // `lean --lake-worker`) can import it so first and at compile time later: that import runs the
+    // initializers the first did not ([`RUNTIME_ONLY`], [`INITS_RUN`]), and none twice.
     let inits = lean_obj::monad::LeanRef::<TreeSet<Name>>::new(INTERPRETED_MOD_INITS.get().clone())
         .expect("interpretedModInits: an IO.Ref");
+    let key = dotted(&module);
+    let lock = |m: &'static std::sync::Mutex<std::collections::BTreeSet<String>>| {
+        m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    };
     if crate::data::data::name_map::basic::name_set_contains(&inits.get(), &module) {
-        return Ok(true);
+        if !init_runtime || !lock(&RUNTIME_ONLY).remove(&key) {
+            return Ok(true);
+        }
+    } else {
+        inits.modify(|s| crate::data::data::name_map::basic::name_set_insert(s, module.clone()));
+        if !init_runtime {
+            lock(&RUNTIME_ONLY).insert(key);
+        }
     }
-    inits.modify(|s| crate::data::data::name_map::basic::name_set_insert(s, module.clone()));
     // `attr.ext.getModuleEntries env modIdx`, then its `.ir` entries not among them.
     let module_entries = |attr: &ParametricAttribute<Name>| -> Vec<Prod<Name, Name>> {
         let ext = PersistentEnvExtension::<Prod<Name, Name>, Prod<Name, Name>, Obj>::cast_ref(
@@ -731,10 +745,24 @@ fn run_init_attr_for_mod_inits(
         {
             continue;
         }
-        run_init_entry(&env, opts, decl, init_decl)?;
+        if lock(&INITS_RUN).insert(dotted(decl)) {
+            run_init_entry(&env, opts, decl, init_decl)?;
+        }
     }
     Ok(true)
 }
+
+/// The modules of `interpretedModInits` that only imports for their runtime took in this process
+/// ([`run_init_attr_for_mod`]), by their names: their runtime declarations' initializers wait for an
+/// import at compile time.
+static RUNTIME_ONLY: std::sync::Mutex<std::collections::BTreeSet<String>> =
+    std::sync::Mutex::new(std::collections::BTreeSet::new());
+
+/// The `[init]` declarations [`run_init_attr_for_mod`] ran in this process, by their names: an
+/// import that took a module for its runtime only ran some of them, and a later import of the module
+/// runs the others.
+static INITS_RUN: std::sync::Mutex<std::collections::BTreeSet<String>> =
+    std::sync::Mutex::new(std::collections::BTreeSet::new());
 
 /// One `[init]` declaration's run, as [`run_init_attr_for_mod`] runs each of its module's: an `IO Unit`
 /// declaration (`init_decl` anonymous) evaluated and run, else `runInit` of its initializer, which

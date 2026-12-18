@@ -823,8 +823,8 @@ fn the_fast_kernel_forgets_freed_regions() {
 /// spec 014 FR31: a declaration the fast kernel rejects is reported as its rejection, though Lean's
 /// kernel, counting its heartbeats, would stop with a deterministic timeout first (`fib_big`, Lean's
 /// tests/elab/kernel_maxheartbeats; spec 001 DEC-6: both reject, the oracle compares verdicts); an
-/// inductive block, which the port checks counting heartbeats as Lean's kernel does, is a
-/// deterministic timeout past the limit.
+/// inductive block Lean's kernel times out on, whose field's type reduces `fib 10000`, is decided
+/// in time (FR39: no heartbeat parity).
 #[test]
 fn a_report_past_the_heartbeat_limit_is_a_deterministic_timeout() {
     let Some(lean) = lean() else {
@@ -841,14 +841,12 @@ fn a_report_past_the_heartbeat_limit_is_a_deterministic_timeout() {
         HEARTBEATS,
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
-    let reference = expected(HEARTBEATS);
-    assert_eq!(verdicts(&nbe), verdicts(&reference), "{nbe}");
+    let reference = verdicts(&expected(HEARTBEATS));
+    let block = "fast_kernel_heartbeats.lean:27:0";
+    let want: Vec<&str> = reference.lines().filter(|l| *l != block).collect();
+    assert_eq!(verdicts(&nbe).lines().collect::<Vec<_>>(), want, "{nbe}");
     assert!(
         nbe.contains("heartbeats.lean:14:0: error: (kernel) declaration type mismatch, 'fib_big'"),
-        "{nbe}"
-    );
-    assert!(
-        nbe.contains("heartbeats.lean:27:0: error: (kernel) deterministic timeout"),
         "{nbe}"
     );
     let census = std::fs::read_to_string(&log).unwrap_or_default();
@@ -947,10 +945,9 @@ fn projection_indices_past_32_bits_are_invalid_projections() {
 }
 
 /// spec 014 FR9, FR31: an inductive block whose constructor's type is ill-typed is rejected by
-/// the check that decides, the evaluation-based checker on a copy of the term (Aeneas'
-/// Data/ListN.lean's case: the type names the block's own type, which the check declares), where
-/// Lean's kernel rejects it and with Lean's kind: the reference's diagnostics' first lines, the
-/// terms they print left out (DIFFERENCES.md).
+/// the check that decides, the block checker (Aeneas' Data/ListN.lean's case: the type names the
+/// block's own type, which the check declares), where Lean's kernel rejects it and with Lean's
+/// exception, its terms included: the reference's diagnostics.
 #[test]
 fn an_inductive_blocks_rejection_is_the_deciding_checks() {
     let Some(lean) = lean() else {
@@ -968,12 +965,7 @@ fn an_inductive_blocks_rejection_is_the_deciding_checks() {
         &[("SLEAN_LOG", format!("fast-kernel-all={}", log.display()))],
     );
     let reference = expected(EXCEPTION_ENV);
-    let firsts: Vec<&str> = reference
-        .lines()
-        .filter(|l| l.contains(": error: (kernel) application type mismatch"))
-        .collect();
-    assert_eq!(firsts.len(), 2, "{reference}");
-    assert_eq!(nbe.lines().collect::<Vec<_>>(), firsts, "{nbe}");
+    assert_eq!(nbe.trim_end(), reference.trim_end(), "{nbe}");
     let census = std::fs::read_to_string(&log).unwrap_or_default();
     let _ = std::fs::remove_file(&log);
     for l in census_lines(&census) {

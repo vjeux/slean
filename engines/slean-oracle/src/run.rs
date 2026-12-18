@@ -153,11 +153,34 @@ pub fn run(
         "prepared in {:.0} s (fetching, building and caching what the items need)",
         prepared_in.as_secs_f64()
     ));
+    // spec 040 FR87: `--failed-first`: what did not pass in the latest report starts first.
+    let failed_before = if ctx.failed_first {
+        failed_in(
+            &ctx.work
+                .join("reports")
+                .join(format!("{}-latest.json", corpus.name())),
+        )
+    } else {
+        Default::default()
+    };
+    if !failed_before.is_empty() {
+        notes.push(format!(
+            "--failed-first: {} item(s) that did not pass in the latest report ran first",
+            items
+                .iter()
+                .filter(|i| failed_before.contains(&i.id))
+                .count()
+        ));
+    }
     let jobs: Vec<Job<&corpus::Item>> = items
         .iter()
         .map(|i| Job {
             item: i,
-            cost: i.cost,
+            cost: if failed_before.contains(&i.id) {
+                f64::MAX
+            } else {
+                i.cost
+            },
             serial: i.serial,
         })
         .collect();
@@ -165,9 +188,28 @@ pub fn run(
         .slean
         .as_ref()
         .and_then(|s| crate::slean::image_cache_state(&s.env));
+    // spec 040 FR87: `--fail-fast`: after an item fails, errs or times out, no other item starts.
+    let stopped = std::sync::atomic::AtomicBool::new(false);
     let mut results = pool::run(corpus.name(), jobs, ctx.jobs, |item| {
-        corpus::check(ctx, item, sides.as_ref())
+        if ctx.fail_fast && stopped.load(std::sync::atomic::Ordering::SeqCst) {
+            return not_run(
+                item,
+                "not run: --fail-fast stopped the run at an earlier failure",
+            );
+        }
+        let r = corpus::check(ctx, item, sides.as_ref());
+        if ctx.fail_fast
+            && matches!(
+                r.status,
+                corpus::Status::Fail | corpus::Status::Error | corpus::Status::Timeout
+            )
+        {
+            stopped.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+        r
     });
+    // spec 040 FR86: no worker outlives the run.
+    crate::workers::shutdown();
     // spec 040 FR17: the import-image cache's state, before and after (images are slean's
     // default, so correctness runs test them with the oracle's own cache).
     if let (Some(before), Some(after)) = (
@@ -210,6 +252,36 @@ pub fn run(
         notes,
         results,
     })
+}
+
+/// spec 040 FR87: the ids of the items that did not pass (failed, declined, timed out or erred) in
+/// the report at `path`; none when there is no readable report.
+pub fn failed_in(path: &Path) -> std::collections::HashSet<String> {
+    Report::read(path)
+        .map(|r| {
+            r.results
+                .into_iter()
+                .filter(|x| !matches!(x.status, corpus::Status::Pass | corpus::Status::NotRun))
+                .map(|x| x.id)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// spec 040 FR87: an item left unrun, and why.
+fn not_run(item: &corpus::Item, why: &str) -> corpus::ItemResult {
+    corpus::ItemResult {
+        id: item.id.clone(),
+        mode: item.mode(),
+        status: corpus::Status::NotRun,
+        detail: why.to_string(),
+        decline_reason: None,
+        reference_ok: None,
+        reference_detail: String::new(),
+        reference_verdict: None,
+        reference_usage: None,
+        slean_usage: None,
+    }
 }
 
 /// spec 040 FR42: why a run of `corpus` selected no item, and the command that selects some.
@@ -287,5 +359,47 @@ mod tests {
         let plain = no_items("arena", &Options::default(), &[]);
         assert!(plain.contains("the corpus prepared no item"), "{plain}");
         assert!(!plain.contains("mathlib-modules"), "{plain}");
+    }
+
+    /// spec 040 FR87: `--failed-first` reads the items that did not pass from the latest report
+    /// (failed, declined, timed out, erred); passing and unrun ones, and a missing report, give none
+    /// (positive controls).
+    #[test]
+    fn failed_first_reads_what_did_not_pass() {
+        let dir = std::env::temp_dir().join(format!("slean-oracle-failed-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let item = |id: &str, status: corpus::Status| -> corpus::ItemResult {
+            serde_json::from_value(serde_json::json!({
+                "id": id,
+                "mode": "elab",
+                "status": serde_json::to_value(status).unwrap(),
+                "reference_ok": true,
+            }))
+            .unwrap()
+        };
+        let r = Report {
+            corpus: "mathlib-modules".into(),
+            started: 0,
+            wall_s: 0.0,
+            reference: String::new(),
+            slean: None,
+            cache: vec![],
+            notes: vec![],
+            results: vec![
+                item("A", corpus::Status::Pass),
+                item("B", corpus::Status::Fail),
+                item("C", corpus::Status::Declined),
+                item("D", corpus::Status::NotRun),
+                item("E", corpus::Status::Timeout),
+            ],
+        };
+        let p = dir.join("latest.json");
+        r.write(&p).unwrap();
+        let failed = failed_in(&p);
+        let mut ids: Vec<&String> = failed.iter().collect();
+        ids.sort();
+        assert_eq!(ids, ["B", "C", "E"]);
+        assert!(failed_in(&dir.join("none.json")).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

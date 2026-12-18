@@ -40,12 +40,33 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     let root = crate::util::repo_root();
     let bin = lean.unwrap_or_else(|| root.join("target/slean-toolchain/bin/lean"));
+    measure(&bin, &[], files, &header, stagger, verbose).map(|_| ())
+}
+
+/// What [`measure`] found: the time until every file's `#check` answered, the processes then,
+/// and their memory (KiB).
+pub struct IdeMem {
+    pub ready_s: f64,
+    pub processes: usize,
+    pub pss_kib: u64,
+    pub rss_kib: u64,
+}
+
+/// The language server `bin` (its environment `env`: `LEAN_PATH`, ...) with `files` files open
+/// that each import `header`, measured once every file's `#check` answered.
+pub fn measure(
+    bin: &std::path::Path,
+    env: &[(String, String)],
+    files: usize,
+    header: &str,
+    stagger: Option<u64>,
+    verbose: bool,
+) -> Result<IdeMem, String> {
     let dir = std::env::temp_dir().join(format!("slean-ide-mem-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let env: Vec<(String, String)> = vec![];
     let log = dir.join("server.log");
-    let mut lsp = Lsp::start(&bin, &[], &dir, &env, Some(&log))?;
+    let mut lsp = Lsp::start(bin, &[], &dir, env, Some(&log))?;
     let timeout = Duration::from_secs(600);
     lsp.initialize(&dir, timeout)?;
     let start = Instant::now();
@@ -134,7 +155,12 @@ pub fn run_cmd(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     );
     let _ = lsp.shutdown(Duration::from_secs(30));
     let _ = std::fs::remove_dir_all(&dir);
-    Ok(())
+    Ok(IdeMem {
+        ready_s: ready.as_secs_f64(),
+        processes: tree.len(),
+        pss_kib: pss,
+        rss_kib: rss,
+    })
 }
 
 /// Reads the server's messages until every file of `uris` not in `done` had its `#check`
