@@ -5,6 +5,7 @@ pub mod denote_expr;
 pub mod eval_num;
 pub mod functions;
 pub mod insts;
+pub mod kronecker;
 pub mod monad;
 pub mod monad_insts;
 

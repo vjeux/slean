@@ -825,13 +825,13 @@ pub fn classify_order_q(s: &mut SymM<'_>, ty: &Expr) -> Res<Option<Nat>> {
 /// of a binary operator are the same type (`isSameExpr`: the terms are maximally shared).
 /// Heterogeneous applications, such as `c * xs` with `c : Nat` and `xs : Vector Nat n`, are atoms
 /// for the arithmetic modules.
+pub fn homo_type_q(alpha: &Expr, beta: &Expr, gamma: &Expr) -> Option<Expr> {
+    (alpha.ptr_eq(beta) && alpha.ptr_eq(gamma)).then(|| alpha.clone())
+}
+
 #[lean_obj::lean_export("Lean.Meta.Sym.Arith.homoType?", boxed)]
-pub fn homo_type_q(alpha: Expr, beta: &Expr, gamma: &Expr) -> LOption<Expr> {
-    if alpha.ptr_eq(beta) && alpha.ptr_eq(gamma) {
-        LOption::some(alpha)
-    } else {
-        LOption::none()
-    }
+pub fn entry_homo_type_q(alpha: Expr, beta: &Expr, gamma: &Expr) -> LOption<Expr> {
+    LOption::from_option(homo_type_q(&alpha, beta, gamma))
 }
 
 // ----- C entries (the compiled signatures' argument forms)
