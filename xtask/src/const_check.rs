@@ -1,0 +1,1180 @@
+//! `cargo xtask const-check [--crate C] [--filter TEXT] [--strict] [--quiet]` (spec 036 FR5): every
+//! `lean_const!` of `ports/` that stands for a Lean constant, compared with that constant's closed
+//! term in this branch's Lean IR (`$LEAN_SYSROOT`'s `.ir` files).
+//!
+//! A closed constant is transcribed from the IR of the release it was generated for. When a later
+//! release changes the layout of a structure it builds (a field added or removed, a constructor
+//! renumbered), the transcription still compiles and builds the old shape, and the first read of
+//! the object panics or misreads: 4.36's `instInhabitedMetavarContext` had a twelfth field v4.37's
+//! `MetavarContext` does not, and every elaboration crashed. abi-verify checks signatures and
+//! port-drift Lean sources; neither sees a constant whose own source did not change.
+//!
+//! Both sides become a canonical term: constructors (tag, object fields, the scalar bytes they
+//! set), numbers, strings, names (`Name.mkStr…`/`mkNum` chains, `printed_name`), calls and partial
+//! applications by C symbol (an `@[extern]` function by its C name, without its erased
+//! arguments; an `@[export]`ed one by its export name), and references to other constants by C symbol. `_closed_N` terms are inlined on
+//! both sides (releases number them differently), and a reference on one side is resolved to the
+//! constant's value when the other side has the value. A Rust body the reader cannot read is
+//! listed apart, as is a constant the IR does not have.
+
+use proc_macro2::{TokenStream, TokenTree};
+use rayon::prelude::*;
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
+use syn::parse::{Parse, ParseStream};
+
+pub const USAGE: &str = "  const-check [--crate C] [--filter TEXT] [--strict] [--quiet]
+      Compare every lean_const! of ports/ that names a Lean constant with that constant's closed
+      term in this branch's IR ($LEAN_SYSROOT, else elan's toolchain): constructor tags, object
+      fields and scalar bytes, numbers, strings, names, called functions and their arguments
+      (`_closed_N` terms inlined on both sides). Lists the mismatches by module, the Rust bodies
+      it cannot read, and the constants the IR does not have. --crate keeps one crate, --filter
+      the constants whose Lean name contains TEXT, --strict fails on any mismatch or missing
+      constant, --quiet leaves out the bodies not read (pre-push runs --strict --quiet).
+";
+
+/// A canonical closed term.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Term {
+    /// A number: a `Nat` literal, a boxed scalar, or a constructor without fields (its tag).
+    Num(String),
+    Str(String),
+    Name(Vec<NameComp>),
+    Ctor {
+        tag: u32,
+        fields: Vec<Term>,
+        /// Bytes of scalars (`usize` fields included).
+        scalar_size: u32,
+        /// The scalars set, by byte offset in the scalar area.
+        scalars: BTreeMap<u32, String>,
+    },
+    /// A call of a function by C symbol.
+    Call(String, Vec<Term>),
+    /// A partial application by C symbol.
+    Pap(String, Vec<Term>),
+    /// Another constant, by C symbol.
+    Ref(String),
+    /// What the reader could not read.
+    Opaque(String),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum NameComp {
+    Str(String),
+    Num(u64),
+}
+
+impl Term {
+    /// The anonymous name is `box(0)`.
+    fn normalize(self) -> Term {
+        match self {
+            Term::Name(c) if c.is_empty() => Term::Num("0".into()),
+            Term::Ctor {
+                tag,
+                fields,
+                scalar_size,
+                scalars,
+            } => Term::Ctor {
+                tag,
+                fields: fields.into_iter().map(Term::normalize).collect(),
+                scalar_size,
+                scalars,
+            },
+            // An empty array's capacity is only a size hint.
+            Term::Call(f, _) if f == "lean_mk_empty_array_with_capacity" => {
+                Term::Call(f, vec![Term::Num("0".into())])
+            }
+            Term::Call(f, a) => Term::Call(f, a.into_iter().map(Term::normalize).collect()),
+            Term::Pap(f, a) => Term::Pap(f, a.into_iter().map(Term::normalize).collect()),
+            t => t,
+        }
+    }
+
+    fn is_opaque(&self) -> bool {
+        match self {
+            Term::Opaque(_) => true,
+            Term::Ctor { fields, .. } => fields.iter().any(Term::is_opaque),
+            Term::Call(_, a) | Term::Pap(_, a) => a.iter().any(Term::is_opaque),
+            _ => false,
+        }
+    }
+
+    fn short(&self) -> String {
+        match self {
+            Term::Num(n) => n.clone(),
+            Term::Str(s) => format!("{s:?}"),
+            Term::Name(c) => format!(
+                "`{}",
+                c.iter()
+                    .map(|c| match c {
+                        NameComp::Str(s) => s.clone(),
+                        NameComp::Num(n) => n.to_string(),
+                    })
+                    .collect::<Vec<_>>()
+                    .join(".")
+            ),
+            Term::Ctor {
+                tag,
+                fields,
+                scalar_size,
+                ..
+            } => format!(
+                "ctor {tag} ({} fields, {scalar_size} scalar bytes)",
+                fields.len()
+            ),
+            Term::Call(f, a) => format!("{f}({} args)", a.len()),
+            Term::Pap(f, a) => format!("pap {f}({} args)", a.len()),
+            Term::Ref(s) => format!("&{s}"),
+            Term::Opaque(s) => format!("<{s}>"),
+        }
+    }
+}
+
+/// Compares a Rust term with an IR term, resolving a reference on one side to the referenced
+/// constant's value when the other side has a value.
+struct Compare<'a> {
+    rust_resolve: &'a mut dyn FnMut(&str) -> Option<Term>,
+    ir_resolve: &'a mut dyn FnMut(&str) -> Option<Term>,
+    depth: usize,
+}
+
+impl Compare<'_> {
+    fn unit_args(a: &[Term]) -> bool {
+        a.iter().all(|t| *t == Term::Num("0".into()))
+    }
+
+    /// The first difference between the Rust term `r` and the IR term `i`, with its path.
+    fn diff(&mut self, r: &Term, i: &Term, path: &str) -> Option<String> {
+        let mismatch = || {
+            Some(format!(
+                "{path}: Rust has {}, the IR {}",
+                r.short(),
+                i.short()
+            ))
+        };
+        match (r, i) {
+            _ if r == i => None,
+            // A constant read by a call with only erased or unit arguments.
+            (Term::Ref(a), Term::Call(b, args)) | (Term::Call(a, args), Term::Ref(b))
+                if a == b && Self::unit_args(args) =>
+            {
+                None
+            }
+            (Term::Ref(a), _) if self.depth < 16 => {
+                let a = a.clone();
+                match (self.rust_resolve)(&a) {
+                    Some(t) => {
+                        self.depth += 1;
+                        let d = self.diff(&t, i, path);
+                        self.depth -= 1;
+                        d
+                    }
+                    None => match i {
+                        Term::Ref(b) => {
+                            let b = b.clone();
+                            match (self.ir_resolve)(&b) {
+                                Some(t) => {
+                                    self.depth += 1;
+                                    let d = self.diff(r, &t, path);
+                                    self.depth -= 1;
+                                    d
+                                }
+                                None => mismatch(),
+                            }
+                        }
+                        _ => mismatch(),
+                    },
+                }
+            }
+            (_, Term::Ref(b)) if self.depth < 16 => {
+                let b = b.clone();
+                match (self.ir_resolve)(&b) {
+                    Some(t) => {
+                        self.depth += 1;
+                        let d = self.diff(r, &t, path);
+                        self.depth -= 1;
+                        d
+                    }
+                    None => mismatch(),
+                }
+            }
+            (
+                Term::Ctor {
+                    tag: t1,
+                    fields: f1,
+                    scalar_size: s1,
+                    scalars: c1,
+                },
+                Term::Ctor {
+                    tag: t2,
+                    fields: f2,
+                    scalar_size: s2,
+                    scalars: c2,
+                },
+            ) => {
+                if t1 != t2 || f1.len() != f2.len() || s1 != s2 {
+                    return Some(format!(
+                        "{path}: Rust builds {}, the IR {}",
+                        r.short(),
+                        i.short()
+                    ));
+                }
+                if c1 != c2 {
+                    return Some(format!(
+                        "{path}: Rust sets the scalars {c1:?}, the IR {c2:?}"
+                    ));
+                }
+                f1.iter()
+                    .zip(f2)
+                    .enumerate()
+                    .find_map(|(k, (a, b))| self.diff(a, b, &format!("{path}.{k}")))
+            }
+            (Term::Call(g1, a1), Term::Call(g2, a2)) | (Term::Pap(g1, a1), Term::Pap(g2, a2))
+                if g1 == g2 && a1.len() == a2.len() =>
+            {
+                a1.iter()
+                    .zip(a2)
+                    .enumerate()
+                    .find_map(|(k, (a, b))| self.diff(a, b, &format!("{path}.arg{k}")))
+            }
+            _ => mismatch(),
+        }
+    }
+}
+
+// ---- The Rust side -------------------------------------------------------------------------
+
+/// A `lean_const! { #[…] vis ident "Lean.Name" = body }`.
+struct ConstDef {
+    attrs: Vec<syn::Attribute>,
+    ident: syn::Ident,
+    lean: Option<String>,
+    body: syn::Expr,
+}
+
+impl Parse for ConstDef {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let attrs = input.call(syn::Attribute::parse_outer)?;
+        let _vis: syn::Visibility = input.parse()?;
+        let ident: syn::Ident = input.parse()?;
+        let lean = if input.peek(syn::LitStr) {
+            Some(input.parse::<syn::LitStr>()?.value())
+        } else {
+            None
+        };
+        input.parse::<syn::Token![=]>()?;
+        let body: syn::Expr = input.parse()?;
+        Ok(ConstDef {
+            attrs,
+            ident,
+            lean,
+            body,
+        })
+    }
+}
+
+/// A `lean_const!` of a crate.
+struct RustConst {
+    file: PathBuf,
+    line: usize,
+    lean: String,
+    module: Option<String>,
+    body: syn::Expr,
+}
+
+/// A file's `import!`ed functions (C symbol, and whether a `pap fn`) and `global!` statics (C
+/// symbol), by Rust name.
+#[derive(Default)]
+struct FileScope {
+    imports: HashMap<String, (String, bool)>,
+    globals: HashMap<String, String>,
+}
+
+/// The `lean_const!`s of the crates of `ports/`, and each file's scope.
+#[derive(Default)]
+struct RustSide {
+    /// By function name (several crates may reuse a name; the first is kept).
+    consts: HashMap<String, RustConst>,
+    scopes: HashMap<PathBuf, FileScope>,
+    /// The constants by C symbol (`l_` symbols).
+    by_symbol: HashMap<String, String>,
+}
+
+fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in rd.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            rust_files(&p, out);
+        } else if p.extension().is_some_and(|x| x == "rs") {
+            out.push(p);
+        }
+    }
+}
+
+/// `#[lean_export("<decl>", module = "<M>", …)]`'s module.
+fn export_module(attrs: &[syn::Attribute]) -> Option<String> {
+    for a in attrs {
+        if a.path()
+            .segments
+            .last()
+            .is_none_or(|s| s.ident != "lean_export")
+        {
+            continue;
+        }
+        let args = a
+            .parse_args_with(
+                syn::punctuated::Punctuated::<syn::Expr, syn::Token![,]>::parse_terminated,
+            )
+            .ok()?;
+        for e in args {
+            if let syn::Expr::Assign(asg) = e
+                && let syn::Expr::Path(p) = &*asg.left
+                && p.path.is_ident("module")
+                && let syn::Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Str(s),
+                    ..
+                }) = &*asg.right
+            {
+                return Some(s.value());
+            }
+        }
+    }
+    None
+}
+
+/// `import! { fn f(…) -> T = "sym"; pap fn p(…) -> T = "sym" / N; … }` and `global! { pub static
+/// G: T = "sym"; … }` into `scope`.
+fn parse_scope_macro(ts: TokenStream, scope: &mut FileScope) {
+    let toks: Vec<TokenTree> = ts.into_iter().collect();
+    let (mut name, mut pap, mut is_static) = (None::<String>, false, false);
+    for (k, t) in toks.iter().enumerate() {
+        match t {
+            TokenTree::Ident(i) if i == "pap" => pap = true,
+            TokenTree::Ident(i) if i == "fn" || i == "static" => {
+                is_static = i == "static";
+                if let Some(TokenTree::Ident(n)) = toks.get(k + 1) {
+                    name = Some(n.to_string());
+                }
+            }
+            TokenTree::Punct(p) if p.as_char() == '=' => {
+                if let (Some(n), Some(TokenTree::Literal(l))) = (&name, toks.get(k + 1)) {
+                    let s = l.to_string();
+                    if let Some(sym) = s.strip_prefix('"').and_then(|s| s.strip_suffix('"')) {
+                        if is_static {
+                            scope.globals.insert(n.clone(), sym.to_string());
+                        } else {
+                            scope.imports.insert(n.clone(), (sym.to_string(), pap));
+                        }
+                    }
+                }
+            }
+            TokenTree::Punct(p) if p.as_char() == ';' => {
+                name = None;
+                pap = false;
+                is_static = false;
+            }
+            _ => {}
+        }
+    }
+}
+
+fn collect_items(items: &[syn::Item], file: &Path, side: &mut RustSide) {
+    for it in items {
+        match it {
+            syn::Item::Mod(m) => {
+                if let Some((_, items)) = &m.content {
+                    collect_items(items, file, side);
+                }
+            }
+            syn::Item::Macro(m) => {
+                let Some(last) = m.mac.path.segments.last() else {
+                    continue;
+                };
+                if last.ident == "import" || last.ident == "global" {
+                    let scope = side.scopes.entry(file.to_path_buf()).or_default();
+                    parse_scope_macro(m.mac.tokens.clone(), scope);
+                } else if last.ident == "lean_const"
+                    && let Ok(c) = syn::parse2::<ConstDef>(m.mac.tokens.clone())
+                    && let Some(lean) = c.lean
+                {
+                    let line = m.mac.path.segments[0].ident.span().start().line;
+                    side.consts.entry(c.ident.to_string()).or_insert(RustConst {
+                        file: file.to_path_buf(),
+                        line,
+                        module: export_module(&c.attrs),
+                        lean,
+                        body: c.body,
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The C symbol of a Lean constant `lean` of a module whose symbols take `prefix`.
+fn symbol(lean: &str, prefix: &str) -> String {
+    slean_ir::name::Name::parse_escaped(lean).mangle(prefix)
+}
+
+/// Whether the C symbol is a Lean function that builds a name: `Some(true)` for the `mkStrN`
+/// family (one string component per argument), `Some(false)` for `mkStr p s`/`mkNum p n`.
+fn name_builder(sym: &str) -> Option<bool> {
+    match sym {
+        "l_Lean_Name_mkStr"
+        | "l_Lean_Name_str___override"
+        | "l_Lean_Name_mkNum"
+        | "l_Lean_Name_num___override"
+        | "lean_name_mk_string"
+        | "lean_name_mk_numeral" => Some(false),
+        "l_Lean_Name_mkSimple" => Some(true),
+        _ => sym
+            .strip_prefix("l_Lean_Name_mkStr")
+            .and_then(|n| n.parse::<usize>().ok())
+            .map(|_| true),
+    }
+}
+
+/// The name a builder makes from its arguments.
+fn build_name(sym: &str, args: Vec<Term>) -> Term {
+    let comp = |t: &Term| match t {
+        Term::Str(s) => Some(NameComp::Str(s.clone())),
+        Term::Num(n) => n.parse().ok().map(NameComp::Num),
+        _ => None,
+    };
+    match name_builder(sym) {
+        Some(true) => {
+            let comps: Option<Vec<NameComp>> = args.iter().map(comp).collect();
+            comps.map_or_else(|| Term::Call(sym.to_string(), args), Term::Name)
+        }
+        Some(false) if args.len() == 2 => {
+            let mut prefix = match &args[0] {
+                Term::Name(c) => c.clone(),
+                Term::Num(n) if n == "0" => Vec::new(),
+                _ => return Term::Call(sym.to_string(), args),
+            };
+            match comp(&args[1]) {
+                Some(c) => {
+                    prefix.push(c);
+                    Term::Name(prefix)
+                }
+                None => Term::Call(sym.to_string(), args),
+            }
+        }
+        _ => Term::Call(sym.to_string(), args),
+    }
+}
+
+struct RustEval<'a> {
+    side: &'a RustSide,
+    scope: &'a FileScope,
+    prefix: &'a str,
+    depth: usize,
+}
+
+static NO_SCOPE: std::sync::LazyLock<FileScope> = std::sync::LazyLock::new(FileScope::default);
+
+impl<'a> RustEval<'a> {
+    fn for_const(side: &'a RustSide, k: &RustConst, prefix: &'a str, depth: usize) -> Self {
+        RustEval {
+            side,
+            scope: side.scopes.get(&k.file).unwrap_or(&NO_SCOPE),
+            prefix,
+            depth,
+        }
+    }
+
+    fn lit_u64(e: &syn::Expr) -> Option<u64> {
+        match e {
+            syn::Expr::Lit(syn::ExprLit {
+                lit: syn::Lit::Int(i),
+                ..
+            }) => i.base10_parse().ok(),
+            syn::Expr::Cast(c) => Self::lit_u64(&c.expr),
+            syn::Expr::Paren(p) => Self::lit_u64(&p.expr),
+            _ => None,
+        }
+    }
+
+    fn block(&mut self, b: &syn::Block, env: &mut HashMap<String, Term>) -> Term {
+        let mut last = Term::Opaque("empty block".into());
+        for s in &b.stmts {
+            match s {
+                syn::Stmt::Local(l) => {
+                    let syn::Pat::Ident(p) = &l.pat else {
+                        return Term::Opaque("let pattern".into());
+                    };
+                    let v = match &l.init {
+                        Some(i) => self.expr(&i.expr, env),
+                        None => Term::Opaque("let without value".into()),
+                    };
+                    env.insert(p.ident.to_string(), v);
+                }
+                syn::Stmt::Expr(e, None) => last = self.expr(e, env),
+                syn::Stmt::Expr(e, Some(_)) => {
+                    let _ = self.expr(e, env);
+                }
+                syn::Stmt::Item(_) => {}
+                syn::Stmt::Macro(_) => return Term::Opaque("macro statement".into()),
+            }
+        }
+        last
+    }
+
+    fn expr(&mut self, e: &syn::Expr, env: &mut HashMap<String, Term>) -> Term {
+        match e {
+            syn::Expr::Block(b) => {
+                let mut inner = env.clone();
+                self.block(&b.block, &mut inner)
+            }
+            syn::Expr::Paren(p) => self.expr(&p.expr, env),
+            syn::Expr::Reference(r) => self.expr(&r.expr, env),
+            syn::Expr::Group(g) => self.expr(&g.expr, env),
+            syn::Expr::Cast(c) => self.expr(&c.expr, env),
+            syn::Expr::Lit(l) => match &l.lit {
+                syn::Lit::Str(s) => Term::Str(s.value()),
+                syn::Lit::Int(i) => Term::Num(i.base10_digits().to_string()),
+                syn::Lit::Bool(b) => Term::Num((b.value as u8).to_string()),
+                _ => Term::Opaque("literal".into()),
+            },
+            syn::Expr::Path(p) => {
+                let n = p
+                    .path
+                    .segments
+                    .last()
+                    .map(|s| s.ident.to_string())
+                    .unwrap_or_default();
+                env.get(&n)
+                    .cloned()
+                    .unwrap_or_else(|| Term::Opaque(format!("variable {n}")))
+            }
+            syn::Expr::MethodCall(m) => {
+                let method = m.method.to_string();
+                match method.as_str() {
+                    "finish" | "clone" | "into_obj" | "into" | "to_owned" => {
+                        self.expr(&m.receiver, env)
+                    }
+                    // A `global!` static: the constant it holds.
+                    "get" if m.args.is_empty() => match &*m.receiver {
+                        syn::Expr::Path(p) => {
+                            let n = p
+                                .path
+                                .segments
+                                .last()
+                                .map(|s| s.ident.to_string())
+                                .unwrap_or_default();
+                            match self.scope.globals.get(&n) {
+                                Some(sym) => Term::Ref(sym.clone()),
+                                None => Term::Opaque(format!("{n}.get()")),
+                            }
+                        }
+                        _ => Term::Opaque(".get()".into()),
+                    },
+                    // `Array.push` (`lean_array_push`).
+                    "push" if m.args.len() == 1 => {
+                        let recv = self.expr(&m.receiver, env);
+                        let v = self.expr(&m.args[0], env);
+                        Term::Call("lean_array_push".into(), vec![recv, v])
+                    }
+                    "u8" | "u16" | "u32" | "u64" | "f64" | "f32" => {
+                        let recv = self.expr(&m.receiver, env);
+                        let (Some(off), Some(v)) = (
+                            m.args.first().and_then(Self::lit_u64),
+                            m.args.get(1).map(|a| self.expr(a, env)),
+                        ) else {
+                            return Term::Opaque(format!(".{method} arguments"));
+                        };
+                        match recv {
+                            Term::Ctor {
+                                tag,
+                                fields,
+                                scalar_size,
+                                mut scalars,
+                            } => {
+                                let v = match v {
+                                    Term::Num(n) => n,
+                                    t => t.short(),
+                                };
+                                scalars.insert(off as u32, v);
+                                Term::Ctor {
+                                    tag,
+                                    fields,
+                                    scalar_size,
+                                    scalars,
+                                }
+                            }
+                            t => Term::Opaque(format!(".{method} on {}", t.short())),
+                        }
+                    }
+                    _ => Term::Opaque(format!(".{method}()")),
+                }
+            }
+            syn::Expr::Call(c) => self.call(c, env),
+            _ => Term::Opaque("expression".into()),
+        }
+    }
+
+    fn call(&mut self, c: &syn::ExprCall, env: &mut HashMap<String, Term>) -> Term {
+        let syn::Expr::Path(p) = &*c.func else {
+            return Term::Opaque("call of an expression".into());
+        };
+        let segs: Vec<String> = p
+            .path
+            .segments
+            .iter()
+            .map(|s| s.ident.to_string())
+            .collect();
+        let name = segs.last().cloned().unwrap_or_default();
+        let parent = segs.len().checked_sub(2).map(|i| segs[i].as_str());
+        let args: Vec<&syn::Expr> = c.args.iter().collect();
+        match (parent, name.as_str()) {
+            (_, "ctor") if args.len() == 3 => {
+                let (Some(tag), syn::Expr::Array(arr), Some(ss)) =
+                    (Self::lit_u64(args[0]), args[1], Self::lit_u64(args[2]))
+                else {
+                    return Term::Opaque("ctor arguments".into());
+                };
+                let fields: Vec<Term> = arr.elems.iter().map(|f| self.expr(f, env)).collect();
+                if fields.is_empty() && ss == 0 {
+                    return Term::Num(tag.to_string());
+                }
+                Term::Ctor {
+                    tag: tag as u32,
+                    fields,
+                    scalar_size: ss as u32,
+                    scalars: BTreeMap::new(),
+                }
+            }
+            (_, "nat" | "boxed") if args.len() == 1 => match Self::lit_u64(args[0]) {
+                Some(n) => Term::Num(n.to_string()),
+                None => self.expr(args[0], env),
+            },
+            (Some("Nat"), "from_u64" | "small") if args.len() == 1 => Self::lit_u64(args[0])
+                .map_or_else(
+                    || Term::Opaque("Nat argument".into()),
+                    |n| Term::Num(n.to_string()),
+                ),
+            (_, "s") | (Some("LString"), "new") if args.len() == 1 => self.expr(args[0], env),
+            (_, "obj" | "into_obj" | "from_obj" | "cast") if args.len() == 1 => {
+                self.expr(args[0], env)
+            }
+            (Some("Name"), "anonymous") => Term::Name(Vec::new()),
+            // `#[]`: `Array.mkEmpty`/`emptyWithCapacity 0` (`lean_mk_empty_array_with_capacity`).
+            (Some("LArray"), "new") if args.is_empty() => Term::Call(
+                "lean_mk_empty_array_with_capacity".into(),
+                vec![Term::Num("0".into())],
+            ),
+            (_, "printed_name") if args.len() == 1 => match self.expr(args[0], env) {
+                Term::Str(s) => Term::Name(
+                    s.split('.')
+                        .map(|c| match c.parse::<u64>() {
+                            Ok(k) => NameComp::Num(k),
+                            Err(_) => NameComp::Str(c.to_string()),
+                        })
+                        .collect(),
+                ),
+                t => Term::Opaque(format!("printed_name of {}", t.short())),
+            },
+            _ => {
+                let argv: Vec<Term> = args.iter().map(|a| self.expr(a, env)).collect();
+                if let Some((sym, pap)) = self.scope.imports.get(&name) {
+                    if *pap {
+                        return Term::Pap(sym.clone(), argv);
+                    }
+                    if name_builder(sym).is_some() {
+                        return build_name(sym, argv);
+                    }
+                    if argv.is_empty() {
+                        return Term::Ref(sym.clone());
+                    }
+                    return Term::Call(sym.clone(), argv);
+                }
+                if let Some(k) = self.side.consts.get(&name) {
+                    if k.lean.contains("._closed_") && self.depth < 64 {
+                        let mut inner =
+                            RustEval::for_const(self.side, k, self.prefix, self.depth + 1);
+                        return inner.expr(&k.body, &mut HashMap::new());
+                    }
+                    return Term::Ref(symbol(&k.lean, self.prefix));
+                }
+                Term::Opaque(format!("call {name}"))
+            }
+        }
+    }
+}
+
+// ---- The IR side ---------------------------------------------------------------------------
+
+/// The `@[extern]` functions of every module, by Lean name: their C symbols.
+fn extern_symbols(lib: &Path) -> HashMap<String, String> {
+    fn ir_files(dir: &Path, out: &mut Vec<PathBuf>) {
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for e in rd.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                ir_files(&p, out);
+            } else if p.extension().is_some_and(|x| x == "ir") {
+                out.push(p);
+            }
+        }
+    }
+    let mut files = Vec::new();
+    ir_files(lib, &mut files);
+    files
+        .par_iter()
+        .flat_map_iter(|f| {
+            let mut out = Vec::new();
+            if let Ok(ir) = slean_ir::load::read_ir_file(f) {
+                for d in ir.decls {
+                    if let slean_ir::types::Decl::Extern { name, ext, .. } = d {
+                        let sym = ext.iter().find_map(|e| match e {
+                            slean_ir::types::ExternEntry::Standard(_, s) => Some(s.clone()),
+                            _ => None,
+                        });
+                        if let Some(sym) = sym {
+                            out.push((name.to_string(), sym));
+                        }
+                    }
+                }
+            }
+            out
+        })
+        .collect()
+}
+
+struct IrEval<'a> {
+    decls: HashMap<String, &'a slean_ir::types::Decl>,
+    /// `@[export]` names (an exported function's C symbol).
+    fenv: &'a slean_ir::fileenv::FileEnv,
+    /// The module's constants by C symbol.
+    by_symbol: HashMap<String, String>,
+    externs: &'a HashMap<String, String>,
+    prefix: String,
+    depth: usize,
+}
+
+impl IrEval<'_> {
+    fn constant(&mut self, name: &str) -> Option<Term> {
+        use slean_ir::types::Decl;
+        match self.decls.get(name)? {
+            Decl::Fdecl { params, body, .. } if params.is_empty() => {
+                if self.depth > 64 {
+                    return Some(Term::Opaque("closed terms too deep".into()));
+                }
+                self.depth += 1;
+                let t = self.body(body);
+                self.depth -= 1;
+                Some(t)
+            }
+            _ => None,
+        }
+    }
+
+    fn body(&mut self, b: &slean_ir::types::FnBody) -> Term {
+        use slean_ir::types::{Arg, Instr, Terminal};
+        let mut env: HashMap<u32, Term> = HashMap::new();
+        let mut sizes: HashMap<u32, u32> = HashMap::new();
+        let scalar = |env: &HashMap<u32, Term>, y: &u32| match env.get(y) {
+            Some(Term::Num(n)) => n.clone(),
+            Some(t) => t.short(),
+            None => "?".into(),
+        };
+        for i in &b.instrs {
+            match i {
+                Instr::Vdecl(x, _, e) => {
+                    if let slean_ir::types::Expr::Ctor(info, _) = e {
+                        sizes.insert(*x, info.size);
+                    }
+                    let t = self.expr(e, &env);
+                    env.insert(*x, t);
+                }
+                // `sset x[n, off]` writes at `8 * n + off` from the object fields; the Rust
+                // `.u8(off)` from the scalar area, after the object fields.
+                Instr::SSet(x, n, off, y, _) => {
+                    let base = 8 * n.saturating_sub(sizes.get(x).copied().unwrap_or(0));
+                    let v = scalar(&env, y);
+                    if let Some(Term::Ctor { scalars, .. }) = env.get_mut(x) {
+                        scalars.insert(base + off, v);
+                    }
+                }
+                Instr::USet(x, n, y) => {
+                    let base = 8 * n.saturating_sub(sizes.get(x).copied().unwrap_or(0));
+                    let v = scalar(&env, y);
+                    if let Some(Term::Ctor { scalars, .. }) = env.get_mut(x) {
+                        scalars.insert(base, v);
+                    }
+                }
+                Instr::Inc { .. } | Instr::Dec { .. } | Instr::Del(_) => {}
+                _ => return Term::Opaque("IR instruction".into()),
+            }
+        }
+        match &b.term {
+            Terminal::Ret(Arg::Var(x)) => env
+                .get(x)
+                .cloned()
+                .unwrap_or_else(|| Term::Opaque("IR variable".into())),
+            Terminal::Ret(Arg::Erased) => Term::Num("0".into()),
+            _ => Term::Opaque("IR control flow".into()),
+        }
+    }
+
+    fn arg(env: &HashMap<u32, Term>, a: &slean_ir::types::Arg) -> Term {
+        match a {
+            slean_ir::types::Arg::Var(x) => env
+                .get(x)
+                .cloned()
+                .unwrap_or_else(|| Term::Opaque("IR variable".into())),
+            slean_ir::types::Arg::Erased => Term::Num("0".into()),
+        }
+    }
+
+    /// A call's symbol and arguments: an `@[extern]` function's C name, without the erased
+    /// arguments its C function does not take.
+    fn callee(
+        &self,
+        f: &slean_ir::name::Name,
+        args: &[slean_ir::types::Arg],
+        env: &HashMap<u32, Term>,
+    ) -> (String, Vec<Term>) {
+        use slean_ir::interp::Env as _;
+        if let Some(sym) = self.fenv.export_name(f) {
+            return (sym, args.iter().map(|a| Self::arg(env, a)).collect());
+        }
+        match self.externs.get(&f.to_string()) {
+            Some(sym) => (
+                sym.clone(),
+                args.iter()
+                    .filter(|a| !matches!(a, slean_ir::types::Arg::Erased))
+                    .map(|a| Self::arg(env, a))
+                    .collect(),
+            ),
+            None => (
+                f.mangle(&self.prefix),
+                args.iter().map(|a| Self::arg(env, a)).collect(),
+            ),
+        }
+    }
+
+    fn expr(&mut self, e: &slean_ir::types::Expr, env: &HashMap<u32, Term>) -> Term {
+        use slean_ir::types::{Expr, LitVal};
+        let var = |x: &u32| {
+            env.get(x)
+                .cloned()
+                .unwrap_or_else(|| Term::Opaque("IR variable".into()))
+        };
+        match e {
+            Expr::Ctor(info, args) => {
+                let scalar_size = 8 * info.usize + info.ssize;
+                if args.is_empty() && scalar_size == 0 {
+                    return Term::Num(info.cidx.to_string());
+                }
+                Term::Ctor {
+                    tag: info.cidx,
+                    fields: args.iter().map(|a| Self::arg(env, a)).collect(),
+                    scalar_size,
+                    scalars: BTreeMap::new(),
+                }
+            }
+            Expr::Lit(LitVal::Num(n), _) => Term::Num(n.to_decimal()),
+            Expr::Lit(LitVal::Str(s), _) => Term::Str(s.clone()),
+            Expr::Box(_, x) | Expr::Unbox(x) => var(x),
+            Expr::Proj(i, x) => match var(x) {
+                Term::Ctor { fields, .. } => fields
+                    .get(*i as usize)
+                    .cloned()
+                    .unwrap_or_else(|| Term::Opaque("projection".into())),
+                t => Term::Opaque(format!("projection of {}", t.short())),
+            },
+            Expr::Fap(f, args) => {
+                let (sym, argv) = self.callee(f, args, env);
+                if name_builder(&sym).is_some() {
+                    return build_name(&sym, argv);
+                }
+                if args.is_empty() {
+                    let n = f.to_string();
+                    if n.contains("._closed_")
+                        && let Some(t) = self.constant(&n)
+                    {
+                        return t;
+                    }
+                    return Term::Ref(sym);
+                }
+                Term::Call(sym, argv)
+            }
+            Expr::Pap(f, args) => {
+                let (sym, argv) = self.callee(f, args, env);
+                Term::Pap(sym, argv)
+            }
+            _ => Term::Opaque("IR expression".into()),
+        }
+    }
+}
+
+// ---- The report ----------------------------------------------------------------------------
+
+pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args: Vec<String> = args.collect();
+    let flag = |f: &str| -> Option<String> {
+        args.iter()
+            .position(|a| a == f)
+            .and_then(|i| args.get(i + 1).cloned())
+    };
+    let only = flag("--crate");
+    let filter = flag("--filter");
+    let strict = args.iter().any(|a| a == "--strict");
+    let quiet = args.iter().any(|a| a == "--quiet");
+    let root = crate::util::repo_root();
+    let sysroot = crate::abi_gen::resolve_sysroot()?;
+    let lib = sysroot.join("lib").join("lean");
+
+    // The Rust side, over every crate (constants refer to other crates' constants).
+    let mut side = RustSide::default();
+    let mut files = Vec::new();
+    let Ok(dirs) = std::fs::read_dir(root.join("ports")) else {
+        return Err("no ports/".into());
+    };
+    for d in dirs.flatten() {
+        rust_files(&d.path().join("src"), &mut files);
+    }
+    files.sort();
+    for f in &files {
+        let Ok(text) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        if !text.contains("lean_const!") && !text.contains("import!") && !text.contains("global!") {
+            continue;
+        }
+        if let Ok(parsed) = syn::parse_file(&text) {
+            collect_items(&parsed.items, f, &mut side);
+        }
+    }
+    side.by_symbol = side
+        .consts
+        .iter()
+        .map(|(ident, k)| (symbol(&k.lean, "l_"), ident.clone()))
+        .collect();
+    let externs = extern_symbols(&lib);
+
+    // The root constants (not `_closed_N`), by module.
+    let mut by_module: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+    let mut no_module = Vec::new();
+    for (ident, k) in &side.consts {
+        if k.lean.contains("._closed_") {
+            continue;
+        }
+        let krate = k
+            .file
+            .strip_prefix(root.join("ports"))
+            .ok()
+            .and_then(|p| p.components().next())
+            .map(|c| c.as_os_str().to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if only.as_ref().is_some_and(|c| *c != krate) {
+            continue;
+        }
+        if filter
+            .as_ref()
+            .is_some_and(|f| !k.lean.contains(f.as_str()))
+        {
+            continue;
+        }
+        match &k.module {
+            Some(m) => by_module.entry(m.clone()).or_default().push(ident),
+            None => no_module.push(ident.as_str()),
+        }
+    }
+
+    let roots: Vec<slean_ir::name::Name> = by_module
+        .keys()
+        .map(|m| slean_ir::name::Name::from_dotted(m))
+        .collect();
+    let fenv = slean_ir::fileenv::FileEnv::open_modules(&roots, std::slice::from_ref(&lib))?;
+    let rel = |p: &Path| p.strip_prefix(&root).unwrap_or(p).display().to_string();
+    let (mut compared, mut mismatches, mut opaque, mut missing) = (0usize, vec![], vec![], vec![]);
+    for (module, idents) in &by_module {
+        let path: PathBuf = module.split('.').collect();
+        let ir = match slean_ir::load::read_ir_file(&lib.join(path).with_extension("ir")) {
+            Ok(ir) => ir,
+            Err(e) => {
+                for ident in idents {
+                    let k = &side.consts[*ident];
+                    missing.push(format!(
+                        "- {module}: `{}` ({}:{}): no IR for the module ({e})",
+                        k.lean,
+                        rel(&k.file),
+                        k.line
+                    ));
+                }
+                continue;
+            }
+        };
+        let prefix = slean_ir::name::package_symbol_prefix(ir.package.as_deref());
+        let mut ir_eval = IrEval {
+            decls: ir.decls.iter().map(|d| (d.name().to_string(), d)).collect(),
+            fenv: &fenv,
+            by_symbol: ir
+                .decls
+                .iter()
+                .map(|d| (d.name().mangle(&prefix), d.name().to_string()))
+                .collect(),
+            externs: &externs,
+            prefix: prefix.clone(),
+            depth: 0,
+        };
+        let mut idents = idents.clone();
+        idents.sort_by_key(|i| side.consts[*i].lean.clone());
+        for ident in idents {
+            let k = &side.consts[ident];
+            let at = format!("{}:{}", rel(&k.file), k.line);
+            let Some(ir_term) = ir_eval.constant(&k.lean) else {
+                missing.push(format!(
+                    "- {module}: `{}` ({at}): not a closed term of the IR",
+                    k.lean
+                ));
+                continue;
+            };
+            let rust_term = RustEval::for_const(&side, k, &prefix, 0)
+                .expr(&k.body, &mut HashMap::new())
+                .normalize();
+            let ir_term = ir_term.normalize();
+            let side_ref = &side;
+            let prefix_ref = prefix.as_str();
+            let mut rust_resolve = |sym: &str| -> Option<Term> {
+                let k = side_ref.consts.get(side_ref.by_symbol.get(sym)?)?;
+                Some(
+                    RustEval::for_const(side_ref, k, prefix_ref, 1)
+                        .expr(&k.body, &mut HashMap::new())
+                        .normalize(),
+                )
+            };
+            let mut ir_resolve = |sym: &str| -> Option<Term> {
+                let n = ir_eval.by_symbol.get(sym)?.clone();
+                ir_eval.constant(&n).map(Term::normalize)
+            };
+            let d = Compare {
+                rust_resolve: &mut rust_resolve,
+                ir_resolve: &mut ir_resolve,
+                depth: 0,
+            }
+            .diff(&rust_term, &ir_term, "value");
+            if rust_term.is_opaque() {
+                if let Some(d) = d {
+                    opaque.push(format!("- {module}: `{}` ({at}): {d}", k.lean));
+                }
+                continue;
+            }
+            compared += 1;
+            if let Some(d) = d {
+                mismatches.push(format!("- {module}: `{}` ({at}): {d}", k.lean));
+            }
+        }
+    }
+    println!(
+        "const-check: {compared} constants compared with the IR of {} ({} modules): {} mismatches, {} not read, {} not in the IR, {} without a module",
+        sysroot.display(),
+        by_module.len(),
+        mismatches.len(),
+        opaque.len(),
+        missing.len(),
+        no_module.len()
+    );
+    for (title, rows) in [
+        ("Mismatches", &mismatches),
+        ("Not in the IR", &missing),
+        ("Rust bodies not read", &opaque),
+    ] {
+        if !rows.is_empty() && !(quiet && title == "Rust bodies not read") {
+            println!("\n## {title}\n");
+            for r in rows.iter() {
+                println!("{r}");
+            }
+        }
+    }
+    if strict && (!mismatches.is_empty() || !missing.is_empty()) {
+        return Err(format!(
+            "const-check: {} mismatch(es), {} constant(s) not in the IR",
+            mismatches.len(),
+            missing.len()
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rust_term(body: &str) -> Term {
+        let side = RustSide::default();
+        let e: syn::Expr = syn::parse_str(body).expect("a Rust expression");
+        RustEval {
+            side: &side,
+            scope: &NO_SCOPE,
+            prefix: "l_",
+            depth: 0,
+        }
+        .expr(&e, &mut HashMap::new())
+        .normalize()
+    }
+
+    fn compare(r: &Term, i: &Term) -> Option<String> {
+        Compare {
+            rust_resolve: &mut |_| None,
+            ir_resolve: &mut |_| None,
+            depth: 0,
+        }
+        .diff(r, i, "value")
+    }
+
+    /// spec 036 FR5: a transcription with an older release's layout (4.36's twelve-field
+    /// `MetavarContext`, v4.37's eleven) is a mismatch; the same shape with the same scalars is not.
+    #[test]
+    fn a_layout_change_is_a_mismatch() {
+        let ir = Term::Ctor {
+            tag: 0,
+            fields: vec![Term::Num("0".into()); 11],
+            scalar_size: 1,
+            scalars: BTreeMap::from([(0, "1".into())]),
+        };
+        let same = rust_term(
+            "{ let x = nat(0); ctor(0, [x.clone(), x.clone(), x.clone(), x.clone(), x.clone(), x.clone(), x.clone(), x.clone(), x.clone(), x.clone(), x.clone()], 1).u8(0, 1u8).finish() }",
+        );
+        assert_eq!(compare(&same, &ir), None);
+        let old = rust_term(
+            "{ let x = nat(0); ctor(0, [x.clone(), x.clone(), x.clone(), x.clone(), x.clone(), x.clone(), x.clone(), x.clone(), x.clone(), x.clone(), x.clone(), boxed(0)], 1).u8(0, 1u8).finish() }",
+        );
+        assert!(compare(&old, &ir).is_some_and(|d| d.contains("12 fields")));
+        let scalar = rust_term(
+            "{ let x = nat(0); ctor(0, [x.clone(), x.clone(), x.clone(), x.clone(), x.clone(), x.clone(), x.clone(), x.clone(), x.clone(), x.clone(), x.clone()], 1).u8(0, 0u8).finish() }",
+        );
+        assert!(compare(&scalar, &ir).is_some_and(|d| d.contains("scalars")));
+    }
+
+    /// spec 036 FR5: names compare as names, whether built by `Name.mkStrN` (the IR) or printed
+    /// (`printed_name`, the Rust side); a constant read with only erased arguments is the same
+    /// constant.
+    #[test]
+    fn names_and_unit_calls_compare_by_value() {
+        let r = rust_term("printed_name(\"Lean.Meta.Foo\")");
+        let i = build_name(
+            "l_Lean_Name_mkStr3",
+            vec![
+                Term::Str("Lean".into()),
+                Term::Str("Meta".into()),
+                Term::Str("Foo".into()),
+            ],
+        );
+        assert_eq!(compare(&r, &i), None);
+        let r = Term::Ref("l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg".into());
+        let i = Term::Call(
+            "l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg".into(),
+            vec![Term::Num("0".into())],
+        );
+        assert_eq!(compare(&r, &i), None);
+    }
+}

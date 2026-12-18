@@ -11,6 +11,7 @@ mod catch_check;
 mod cdn;
 mod ci_watch;
 mod compiler_diff;
+mod const_check;
 mod core_modules;
 mod core_selftest;
 mod corpus;
@@ -119,6 +120,7 @@ fn usage() -> String {
         slean_native_corpus::STORE_TOOLCHAIN_USAGE,
         upstream_audit::USAGE,
         port_drift::USAGE,
+        const_check::USAGE,
         startup::USAGE,
         byname::USAGE,
         core_modules::USAGE,
@@ -240,6 +242,7 @@ fn main() {
         Some("unsafe-report") => unsafe_report::run(&args.collect::<Vec<_>>()),
         Some("panic-positions") => panic_positions::run(args),
         Some("port-drift") => port_drift::run(args),
+        Some("const-check") => const_check::run(args),
         Some("core-selftest") => core_selftest::run(args),
         Some("abi-selftest") => core_selftest::run_abi(args),
         Some("tactic-selftest") => core_selftest::run_tactic(args),

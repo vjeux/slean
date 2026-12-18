@@ -12,7 +12,7 @@ pub const USAGE: &str =
       HEAD to contain origin/main (rebased), no uncommitted changes to tracked files and no
       untracked Rust files, then `cargo fmt --all --check`, `cargo build --workspace
       --all-targets`, `cargo xtask spec-check`, `cargo xtask unsafe-report --check` (what CI
-      runs), byname-check, env-check and abi-verify.
+      runs), byname-check, env-check, abi-verify and const-check.
       --tests also runs the tests of every crate the unpushed commits touch. --retry-incoming
       (`cargo xtask push`'s retry after a clean rebase, holding the lock): nothing but
       unsafe-report (and spec-check) when the two sides change unrelated crates; otherwise
@@ -539,6 +539,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // every lean_ports! table's marks against the attributes (spec 004 FR20).
         eprintln!("pre-push: abi-verify");
         crate::lean_export::verify_cmd(std::iter::empty())?;
+        // spec 036 FR5: every lean_const! that stands for a Lean constant builds what the
+        // branch's IR builds (a transcription from an older release keeps its old layout).
+        eprintln!("pre-push: const-check");
+        crate::const_check::run(["--strict".to_string(), "--quiet".to_string()].into_iter())?;
         Ok(())
     });
     // spec 004 FR13: holding the push lock, a retry type-checks (`cargo check`, no code
