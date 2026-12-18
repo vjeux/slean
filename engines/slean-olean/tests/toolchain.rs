@@ -29,12 +29,12 @@ fn lib_lean() -> PathBuf {
     lib
 }
 
-/// spec 017 FR2: the toolchain's module files have its own release's header: Lean v4.36.0's
-/// (format 2) or, for a v4.37 toolchain, its version and format 4 (spec 036 FR4).
+/// spec 017 FR2, spec 036 FR4: the toolchain's module files have its release's header, and that
+/// release is the branch's (`slean_base::lean_release`): Lean v4.37.0's version, format 4.
 #[test]
 fn headers_are_the_toolchains() {
     let lib = lib_lean();
-    // `lean --version`: `Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit …, Release)`.
+    // `lean --version`: `Lean (version 4.37.0, x86_64-unknown-linux-gnu, commit …, Release)`.
     let out = std::process::Command::new(lib.join("../../bin/lean"))
         .arg("--version")
         .output()
@@ -46,7 +46,12 @@ fn headers_are_the_toolchains() {
         .and_then(|s| s.split([',', ' ']).next())
         .expect("a version")
         .to_owned();
-    let format = if version.starts_with("4.37.") { 4 } else { 2 };
+    assert_eq!(
+        version,
+        slean_base::lean_release::VERSION,
+        "not the branch's Lean release"
+    );
+    let format = 4;
     let img = Image::open_module(&lib.join("Init/Prelude.olean")).unwrap();
     assert_eq!(
         img.parts().len(),
@@ -391,10 +396,10 @@ fn a_bignum_past_64_kib_reads_back() {
         .write_part(
             &Big(limbs.clone()),
             Child::Obj(0),
-            "4.36.0",
+            slean_base::lean_release::VERSION,
             &"0".repeat(40),
             slean_olean::header::FLAG_GMP,
-            2,
+            4,
         )
         .unwrap();
     let part = slean_olean::image::Part::from_vec(PathBuf::from("Big.olean"), bytes).unwrap();

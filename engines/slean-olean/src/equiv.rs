@@ -1669,10 +1669,10 @@ mod tests {
                 .write_part(
                     self,
                     root,
-                    "4.36.0",
+                    slean_base::lean_release::VERSION,
                     &"0".repeat(40),
                     crate::header::FLAG_GMP,
-                    2,
+                    4,
                 )
                 .unwrap();
             Image::from_parts(vec![

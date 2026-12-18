@@ -10,7 +10,7 @@
 //!      5     1  version: 2 (plain data) or 3 (`allowClosures`, with trailing sections), up to
 //!               v4.36; 4 from v4.37 (always with the trailing sections, and its `Expr` hashes)
 //!      6     1  flags: bit 0 = bignums use GMP's encoding
-//!      7    33  Lean version string, NUL-padded (e.g. "4.36.0")
+//!      7    33  Lean version string, NUL-padded (e.g. "4.37.0")
 //!     40    40  build githash, NUL-padded
 //!     80     8  base address the file was laid out for
 //!     88        v2: compacted data (a root pointer slot, then the objects)
@@ -31,7 +31,7 @@ pub const FLAG_GMP: u8 = 1;
 pub struct Header {
     pub version: u8,
     pub flags: u8,
-    /// e.g. "4.36.0"
+    /// e.g. "4.37.0"
     pub lean_version: String,
     /// The Lean build's git commit.
     pub githash: String,
@@ -100,10 +100,10 @@ mod tests {
     #[test]
     fn round_trip() {
         let h = Header {
-            version: 2,
+            version: 4,
             flags: FLAG_GMP,
-            lean_version: "4.36.0".into(),
-            githash: "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9".into(),
+            lean_version: slean_base::lean_release::VERSION.into(),
+            githash: slean_base::lean_release::GITHASH.into(),
             base_addr: 0x31fc_9d50_0000,
         };
         let b = h.to_bytes();
