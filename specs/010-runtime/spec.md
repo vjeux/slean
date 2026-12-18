@@ -69,6 +69,7 @@ A Rust panic inside slean is never silent. Unwinding cannot cross Lean's C frame
 - **FR45 — Deliberate catches unwind.** Inside `catching`, the hook MUST report and let the panic unwind to the catch, in the profiles that unwind: dev (and so test), gate and xtask. A release build (`[profile.release]` and those inheriting it: `--lto`, `--pgo`, release-debug, dist) MUST be built with `panic = "abort"` (DEC-4): there every panic aborts after the report, inside `catching` too.
 - **FR46 — Installed first.** *(review)* slean's `main` and slean's lake MUST install the hook before anything else runs.
 - **FR47 — A pool task waiting outside the task manager lends its worker.** `task::blocking(f)` MUST run `f` (a wait on a child process, a pipe or a lock) on its thread and, when that thread runs one of the task manager's pool tasks, let another standard worker run the queued tasks meanwhile, as a pool task waiting for another task does (`Task.get`), taking the worker back when `f` returns or unwinds; elsewhere it just runs `f`. A pool task waiting otherwise holds one of the `LEAN_NUM_THREADS` workers the queued tasks need (slean's Lake waited there for each module's `lean`, spec 031 FR66).
+- **FR49 — A process's descriptor table is sized while it has one thread.** slean's driver MUST, before any thread starts, and the child of each runtime fork MUST, before it starts one, size the process's file-descriptor table for 1024 descriptors (`fcntl(F_DUPFD_CLOEXEC)` to descriptor 1023, closed at once). Linux grows a table its threads share only after an RCU grace period (`expand_fdtable` calls `synchronize_rcu`), which a loaded machine stretches to seconds, and an import opens its 65th descriptor (the region archives kept open) after the runtime's threads started: at a load of 400 on 192 CPUs, `lean` on a five-line file took 4 to 22 s with that growth and 0.2 to 0.3 s without, and the language server's semantic tokens of a new file came back empty (the request waits 3 s for its snapshots). On other systems, and past the soft limit of open files, nothing is done.
 
 ## Verification plan
 
@@ -121,6 +122,7 @@ A Rust panic inside slean is never silent. Unwinding cannot cross Lean's C frame
 | FR45 | `catching_lets_the_panic_unwind`; `release_aborts_and_the_iterating_profiles_unwind` | unit |
 | FR46 | `review: slean-cli's main and slean's lake call install_hook first` | review |
 | FR47 | `a_task_waiting_in_blocking_lends_its_worker_to_the_queue` (slean-rt-core tests/blocking.rs: with one worker, a task waiting for a signal that a task queued after it sends gives up after 300 ms; waiting in blocking, it gets the signal) | unit |
+| FR49 | `the_descriptor_table_is_sized_before_threads_start` (slean-rt-core tests/fd_table.rs: FDSize in /proc/self/status is at least 1024 after reserve_fd_table) | unit |
 
 ## Decision log
 
