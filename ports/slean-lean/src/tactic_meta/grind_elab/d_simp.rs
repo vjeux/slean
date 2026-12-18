@@ -46,12 +46,19 @@ pub fn elab_d_simp_args(
             let id = crate::tactic::syntax::get_id(&raw);
             match crate::data::vocab::local_context::find_from_user_name_q(&lctx, &id).get() {
                 Some(decl) => fvar_ids.push(decl.fvar_id().clone()),
-                None => decl_names.push(
-                    crate::meta::reserved_name_action::realize_global_const_no_overload(
-                        core(t),
-                        raw,
-                    )?,
-                ),
+                None => {
+                    let decl_name =
+                        crate::meta::reserved_name_action::realize_global_const_no_overload(
+                            core(t),
+                            raw.clone(),
+                        )?;
+                    crate::tactic_meta::grind_elab::param::check_deprecated_at_unless_defn(
+                        meta(t),
+                        &raw,
+                        &decl_name,
+                    )?;
+                    decl_names.push(decl_name);
+                }
             }
         } else {
             zeta_delta_all = true;
@@ -250,7 +257,12 @@ pub fn eval_sym_d_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                     Name,
                     lean_obj::Obj,
                 >::empty();
-                DState::mk(lean_obj::Nat::small(0), phm.into_obj())
+                // `{}`: no steps, and both caches empty.
+                DState::mk(
+                    lean_obj::Nat::small(0),
+                    phm.clone().into_obj(),
+                    phm.into_obj(),
+                )
             }
         };
         let (methods, config) = elab_d_simp_variant(t, variant_name, &args)?;

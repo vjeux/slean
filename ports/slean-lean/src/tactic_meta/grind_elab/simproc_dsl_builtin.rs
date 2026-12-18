@@ -113,7 +113,8 @@ fn with_clause(opt: &Syntax) -> Option<Syntax> {
 )]
 pub fn elab_simproc_ground(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
     use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi};
-    let config = EvalStepConfig::mk(lean_obj::Nat::small(255), true);
+    // `evalGround`'s default `{}` configuration.
+    let config = EvalStepConfig::mk(lean_obj::Nat::small(255), lean_obj::Nat::small(65536), true);
     Ok(eval_ground_pap(config.into_obj()).into_obj())
 }
 
@@ -293,7 +294,12 @@ pub fn elab_simproc_rewrite_inline(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res
     for name in names {
         let decl_name = crate::meta::reserved_name_action::realize_global_const_no_overload(
             crate::tactic_meta::grind_elab::runtime::core(t),
-            name,
+            name.clone(),
+        )?;
+        crate::tactic_meta::grind_elab::param::check_deprecated_at(
+            crate::tactic_meta::grind_elab::runtime::meta(t),
+            &name,
+            &decl_name,
         )?;
         let new = crate::sym::simp::theorems::entry_mk_theorems_from_decl(
             crate::tactic_meta::grind_elab::runtime::meta(t),

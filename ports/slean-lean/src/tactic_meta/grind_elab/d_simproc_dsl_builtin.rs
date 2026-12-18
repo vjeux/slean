@@ -202,12 +202,16 @@ pub fn elab_rewrite_inline(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
     }
     let mut decl_names = Vec::with_capacity(names.len());
     for name in names {
-        decl_names.push(
-            crate::meta::reserved_name_action::realize_global_const_no_overload(
-                crate::tactic_meta::grind_elab::runtime::core(t),
-                name,
-            )?,
-        );
+        let decl_name = crate::meta::reserved_name_action::realize_global_const_no_overload(
+            crate::tactic_meta::grind_elab::runtime::core(t),
+            name.clone(),
+        )?;
+        crate::tactic_meta::grind_elab::param::check_deprecated_at(
+            crate::tactic_meta::grind_elab::runtime::meta(t),
+            &name,
+            &decl_name,
+        )?;
+        decl_names.push(decl_name);
     }
 
     {

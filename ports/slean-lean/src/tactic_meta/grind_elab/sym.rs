@@ -421,7 +421,13 @@ pub fn eval_sym_apply(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
                             crate::tactic_meta::grind_elab::runtime::core(t),
                             term.clone(),
                         )?;
-                    get_or_create_backward_rule(t, decl_name)
+                    let rule = get_or_create_backward_rule(t, decl_name.clone())?;
+                    crate::tactic_meta::grind_elab::param::check_deprecated_at(
+                        meta(t),
+                        &term,
+                        &decl_name,
+                    )?;
+                    Ok(rule)
                 },
                 move |t, _| get_or_create_backward_rule_from_term(t, term2),
             )?
@@ -480,8 +486,13 @@ pub fn resolve_extra_theorems(
                 let decl_name =
                     crate::meta::reserved_name_action::realize_global_const_no_overload(
                         crate::tactic_meta::grind_elab::runtime::core(t),
-                        raw,
+                        raw.clone(),
                     )?;
+                crate::tactic_meta::grind_elab::param::check_deprecated_at_unless_defn(
+                    meta(t),
+                    &raw,
+                    &decl_name,
+                )?;
                 extras.push(ExtraTheorem::r#const(decl_name.clone()));
                 let more =
                     crate::sym::simp::theorems::entry_mk_theorems_from_decl(meta(t), decl_name)?;
@@ -577,7 +588,8 @@ pub fn mk_simp_default_methods(
         b::simp_control_pap().into_obj(),
         b::simp_arrow_telescope_pap(b::simp_pap().into_obj()).into_obj(),
     );
-    let config = EvalStepConfig::mk(lean_obj::Nat::small(255), true);
+    // `evalGround`'s default `{}` configuration.
+    let config = EvalStepConfig::mk(lean_obj::Nat::small(255), lean_obj::Nat::small(65536), true);
     let post0 = b::simproc_and_then(
         b::eval_ground_pap(config.into_obj()).into_obj(),
         b::theorems_rewrite_pap(thms.into_obj(), d.clone()).into_obj(),
