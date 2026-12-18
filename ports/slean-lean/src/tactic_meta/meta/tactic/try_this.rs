@@ -192,9 +192,9 @@ fn eval_tactic_with_state(
     r
 }
 
-/// `isValidTactic initialState tac expectedType?`: whether `tac` succeeds when replayed in
-/// `initialState`.
-pub fn is_valid_tactic(
+/// `try evalTacticWithState initialState tac expectedType?; … catch _ => …` (TacticM's
+/// backtracking `try`): whether `tac` succeeds when replayed in `initialState`.
+fn replays(
     t: &mut TacticM<'_>,
     initial_state: &TacticSavedState,
     tac: &TSyntax,
@@ -300,9 +300,7 @@ fn mk_validated_tactic(
 ) -> TacticResult<Option<(TSyntax, MessageData)>> {
     use crate::core::rt::core_m::CoreOps;
     use crate::tactic_meta::quote::{atom, info, node, null_node, tsyntax};
-    // v4.35 factored the two replays into `isValidTactic`; v4.34's `try … catch _` around
-    // `evalTacticWithState` behaves the same (no `if_else_ge_4_35!`).
-    if is_valid_tactic(t, initial_state, tac, expected_type)? {
+    if replays(t, initial_state, tac, expected_type)? {
         return Ok(Some((tac.clone(), msg.clone())));
     }
     let i = info(&meta(t).inner().ref_());
@@ -318,7 +316,7 @@ fn mk_validated_tactic(
         PAREN.get(),
         vec![atom(&i, "("), tac_seq, atom(&i, ")")],
     ));
-    if is_valid_tactic(t, initial_state, &tac, expected_type)? {
+    if replays(t, initial_state, &tac, expected_type)? {
         Ok(Some((tac, m!("(expose_names; ", msg.clone(), ")"))))
     } else {
         Ok(None)
@@ -1253,17 +1251,6 @@ pub mod exports {
         crate::tactic_meta::init_ports();
         super::eval_tactic_with_state(t, &initial_state, &tac, expected_type.get())
             .map(|()| Obj::boxed(0))
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.Tactic.TryThis.isValidTactic", boxed)]
-    pub fn is_valid_tactic(
-        t: &mut TacticM<'_>,
-        initial_state: TacticSavedState,
-        tac: TSyntax,
-        expected_type: lean_types::Option<Expr>,
-    ) -> TacticResult<bool> {
-        crate::tactic_meta::init_ports();
-        super::is_valid_tactic(t, &initial_state, &tac, expected_type.get())
     }
 
     #[lean_obj::lean_export(

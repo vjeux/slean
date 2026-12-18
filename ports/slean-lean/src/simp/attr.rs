@@ -166,12 +166,12 @@ pub mod exports {
     }
 
     lean_obj::import! {
-        // mkSimpAttr's add/erase functions and the erase's state replacement, with v4.35.0's
+        // mkSimpAttr's add/erase functions and the erase's state replacement, with v4.34.1's
         // captured variables in its compiled order (`ext` first, `attrName` last).
-        pap fn add_pap(ext: lean_obj::Obj, leaf: lean_obj::Obj, attr_name: lean_obj::Obj) -> lean_obj::closure::Closure =
-            "l_Lean_Meta_mkSimpAttr___lam__0___boxed" / 9;
-        pap fn erase_pap(ext: lean_obj::Obj, default: lean_obj::Obj, attr_name: lean_obj::Obj) -> lean_obj::closure::Closure =
-            "l_Lean_Meta_mkSimpAttr___lam__2___boxed" / 7;
+        pap fn add_pap(ext: lean_obj::Obj, attr_name: lean_obj::Obj) -> lean_obj::closure::Closure =
+            "l_Lean_Meta_mkSimpAttr___lam__0___boxed" / 8;
+        pap fn erase_pap(ext: lean_obj::Obj, attr_name: lean_obj::Obj) -> lean_obj::closure::Closure =
+            "l_Lean_Meta_mkSimpAttr___lam__2___boxed" / 6;
         pap fn const_state_pap(s: lean_obj::Obj) -> lean_obj::closure::Closure =
             "l_Lean_Meta_mkSimpAttr___lam__1___boxed" / 2;
     }
@@ -214,7 +214,6 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.mkSimpAttr._lam_0", world, boxed)]
     pub fn mk_simp_attr_add(
         ext: lean_obj::Obj,
-        _leaf: lean_obj::Obj,
         attr_name: lean_obj::Obj,
         decl_name: lean_obj::Obj,
         stx: lean_obj::Obj,
@@ -368,55 +367,49 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.mkSimpAttr._lam_2", world, boxed)]
     pub fn mk_simp_attr_erase(
         ext: lean_obj::Obj,
-        default: &lean_obj::Obj,
         attr_name: lean_obj::Obj,
         decl_name: lean_obj::Obj,
         ctx: &lean_obj::Obj,
         sref: &lean_obj::Obj,
     ) -> lean_obj::Obj {
-        run_attr_m(
-            vec![attr_name, ext, default.clone(), decl_name],
-            ctx,
-            sref,
-            |core, caps| {
-                use crate::core::rt::core_m::CoreOps as _;
-                let attr_name = Name::cast_ref(&caps[0]);
-                let decl_name = Name::cast_ref(&caps[3]);
-                if is_any_simproc(core, decl_name)? {
-                    let simproc_attr =
-                        crate::simp::simproc::exports::simp_attr_name_to_simproc_attr_name(
-                            attr_name.clone(),
-                        );
-                    crate::env::attributes::attribute_erase(core, decl_name.clone(), simproc_attr)?;
-                    return Ok(());
-                }
-                type Ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension<
-                    lean_obj::Obj,
-                    lean_obj::Obj,
-                    lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
-                >;
-                let ext = Ext::cast_ref(&caps[1]);
-                // `ext.getState (← getEnv)` (its Inhabited default is the captured `default`,
-                // the empty SimpTheorems, as simp_extension_state's instance).
-                let s = crate::simp::simp_theorems::simp_extension_state(&caps[1], core.env());
-                let thm_id = lean_types::lean::meta::tactic::simp::simp_theorems::Origin::decl(
-                    decl_name.clone(),
-                    true,
-                    false,
-                );
-                let s = crate::simp::simp_theorems::erase_attr_m(core, s, &thm_id)?;
-                let f = const_state_pap(s.into_obj());
-                let ext = ext.clone();
-                core.modify_env(|env| {
-                    crate::env::scoped_env_extension::modify_state(
-                        ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ext)),
-                        env,
-                        f.into_obj(),
-                    )
-                });
-                Ok(())
-            },
-        )
+        run_attr_m(vec![attr_name, ext, decl_name], ctx, sref, |core, caps| {
+            use crate::core::rt::core_m::CoreOps as _;
+            let attr_name = Name::cast_ref(&caps[0]);
+            let decl_name = Name::cast_ref(&caps[2]);
+            if is_any_simproc(core, decl_name)? {
+                let simproc_attr =
+                    crate::simp::simproc::exports::simp_attr_name_to_simproc_attr_name(
+                        attr_name.clone(),
+                    );
+                crate::env::attributes::attribute_erase(core, decl_name.clone(), simproc_attr)?;
+                return Ok(());
+            }
+            type Ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension<
+                lean_obj::Obj,
+                lean_obj::Obj,
+                lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
+            >;
+            let ext = Ext::cast_ref(&caps[1]);
+            // `ext.getState (← getEnv)` (its Inhabited default the empty SimpTheorems, as
+            // simp_extension_state's instance).
+            let s = crate::simp::simp_theorems::simp_extension_state(&caps[1], core.env());
+            let thm_id = lean_types::lean::meta::tactic::simp::simp_theorems::Origin::decl(
+                decl_name.clone(),
+                true,
+                false,
+            );
+            let s = crate::simp::simp_theorems::erase_attr_m(core, s, &thm_id)?;
+            let f = const_state_pap(s.into_obj());
+            let ext = ext.clone();
+            core.modify_env(|env| {
+                crate::env::scoped_env_extension::modify_state(
+                    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(ext)),
+                    env,
+                    f.into_obj(),
+                )
+            });
+            Ok(())
+        })
     }
 
     /// `mkSimpAttr attrName attrDescr ext ref`: `registerBuiltinAttribute` of the attribute
@@ -433,13 +426,8 @@ pub mod exports {
                 AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
                 AttributeImplCoreApi as _,
             };
-            let leaf = lean_obj::Obj::boxed(1);
-            let default = crate::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT
-            .get()
-            .clone()
-            .into_obj();
-            let add = add_pap(ext.clone(), leaf, attr_name.clone().into_obj());
-            let erase = erase_pap(ext, default, attr_name.clone().into_obj());
+            let add = add_pap(ext.clone(), attr_name.clone().into_obj());
+            let erase = erase_pap(ext, attr_name.clone().into_obj());
             let core = AttributeImplCore::mk(
                 r#ref,
                 attr_name,

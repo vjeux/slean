@@ -114,7 +114,7 @@ pub fn false_or_by_contra(
         Some(v) if v.is_empty() => Ok(None),
         Some(v) if v.len() == 1 => Ok(Some(intro1(m, &v[0])?.1)),
         Some(_) => {
-            calls::lean_panic("expected at most one subgoal");
+            calls::lean_panic("expected at most one sugoal");
             Ok(None)
         }
         None => {
@@ -128,7 +128,7 @@ pub fn false_or_by_contra(
                 0 => Ok(None),
                 1 => Ok(Some(gs[0].clone())),
                 _ => {
-                    calls::lean_panic("expected at most one subgoal");
+                    calls::lean_panic("expected at most one sugoal");
                     Ok(None)
                 }
             }

@@ -2912,14 +2912,8 @@ fn fold_values_children(
     monad_bind(monad, step, k)
 }
 
-/// `Trie.isEmptyNode`.
-fn trie_is_empty_node(t: &DTrie) -> bool {
-    use lean_types::lean::meta::discr_tree::types::TrieApi as _;
-    t.vs().is_empty() && t.children().is_empty()
-}
-
 /// `Trie.mapArraysM t f` (Lean.Meta.DiscrTree.Util), through the caller's `Monad`: the node's
-/// values are `f vs` and its children are mapped in order (`filterMapM`), empty ones dropped.
+/// values are `f vs` and its children are mapped in order (`mapM`).
 #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.mapArraysM", erased = [0, 2, 3], red_arg(x1, x4, x5))]
 pub fn trie_map_arrays_m(monad: Monad<Obj>, t: DTrie, f: Obj) -> Obj {
     map_arrays_trie(&monad, &f, t)
@@ -2953,7 +2947,7 @@ fn map_arrays_trie(monad: &Monad<Obj>, f: &Obj, t: DTrie) -> Obj {
     monad_bind(monad, vs, k)
 }
 
-/// `children.filterMapM fun (k, child) => …` from index `j`, the kept children in `acc`.
+/// `children.mapM fun (k, t') => …` from index `j`, the mapped children in `acc`.
 fn map_arrays_children(
     monad: &Monad<Obj>,
     f: &Obj,
@@ -2978,10 +2972,9 @@ fn map_arrays_children(
         1,
         |caps, args| {
             let c = DTrie::from_obj(args.into_iter().next().expect("the child"));
-            let mut acc = lean_obj::LArray::<DChild>::cast_ref(&caps[4]).clone();
-            if !trie_is_empty_node(&c) {
-                acc = acc.push(DChild::new(DKey::cast_ref(&caps[5]).clone(), c));
-            }
+            let acc = lean_obj::LArray::<DChild>::cast_ref(&caps[4])
+                .clone()
+                .push(DChild::new(DKey::cast_ref(&caps[5]).clone(), c));
             let cs = lean_obj::LArray::<DChild>::cast_ref(&caps[2]).clone();
             let j = caps[3].unbox().unwrap_or(usize::MAX);
             map_arrays_children(Monad::cast_ref(&caps[0]), &caps[1], cs, j, acc)

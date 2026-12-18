@@ -72,12 +72,12 @@ fn cases_info_body(
 ) -> R<Option<CasesInfo>> {
     let arity = xs.len();
     if !matches!(r.view(), ExprView::App { .. }) {
-        return panic_at(63, 6, "assertion violation: r.isApp\n      ");
+        return panic_at(62, 6, "assertion violation: r.isApp\n      ");
     }
     let major = crate::data::vocab::expr::app_arg_bang(r);
     if !matches!(major.view(), ExprView::Fvar { .. }) {
         return panic_at(
-            64,
+            63,
             6,
             "assertion violation: r.appArg!.isFVar  -- major argument\n      ",
         );
@@ -85,16 +85,13 @@ fn cases_info_body(
     let motive = r.get_app_fn();
     if !matches!(motive.view(), ExprView::Fvar { .. }) {
         return panic_at(
-            65,
+            64,
             6,
             "assertion violation: r.getAppFn.isFVar -- motive\n      ",
         );
     }
     let Some(discr_pos) = idx_of(xs, &major) else {
-        return panic_at(66, 49, "unreachable code has been reached");
-    };
-    let Some(motive_pos) = idx_of(xs, &motive) else {
-        return panic_at(67, 51, "unreachable code has been reached");
+        return panic_at(65, 49, "unreachable code has been reached");
     };
     let discr_ty = m.infer_type(xs[discr_pos].clone())?;
     let ExprView::Const {
@@ -102,7 +99,7 @@ fn cases_info_body(
         ..
     } = discr_ty.get_app_fn().view()
     else {
-        return panic_at(68, 76, "unreachable code has been reached");
+        return panic_at(66, 76, "unreachable code has been reached");
     };
     let ind_name = ind_name.clone();
     let mut xs_tys = Vec::new();
@@ -125,13 +122,13 @@ fn cases_info_body(
         let discr = xs[discr_pos].clone();
         let alt = m.forall_telescope(ty, false, |m, ys, mr| -> R<CasesAltInfo> {
             if !matches!(mr.view(), ExprView::App { .. }) {
-                return panic_at(75, 10, "assertion violation: mr.isApp\n          ");
+                return panic_at(73, 10, "assertion violation: mr.isApp\n          ");
             }
             let motive_arg = crate::data::vocab::expr::app_arg_bang(&mr);
             if matches!(motive_arg.view(), ExprView::Fvar { .. }) {
                 if motive_arg != discr {
                     return panic_at(
-                        80,
+                        78,
                         12,
                         "assertion violation: motiveArg == xs[discrPos]!\n            ",
                     );
@@ -143,7 +140,7 @@ fn cases_info_body(
                     ..
                 } = motive_arg.get_app_fn().view()
                 else {
-                    return panic_at(84, 65, "unreachable code has been reached");
+                    return panic_at(82, 65, "unreachable code has been reached");
                 };
                 let ctor_name = ctor_name.clone();
                 let ctor_val = get_const_info_ctor(m, &ctor_name)?;
@@ -157,7 +154,6 @@ fn cases_info_body(
         ind_name,
         Nat::small(arity),
         Nat::small(discr_pos),
-        Nat::small(motive_pos),
         Rco::mk(Nat::small(lower), Nat::small(arity)),
         LArray::from_vec(alt_num_params),
     )))

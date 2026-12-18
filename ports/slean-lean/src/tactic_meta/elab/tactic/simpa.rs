@@ -15,11 +15,8 @@ use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax, TSyntax, TSyntaxApi};
 use lean_types::lean::elab::tactic::simp::{DischargeWrapper, MkSimpContextResultApi};
-use lean_types::lean::elab::term::term_elab_m::TacticSavedState;
 use lean_types::lean::expr::{Expr, ExprView, FVarId, MVarId};
-use lean_types::lean::meta::hint::{
-    DiffGranularity, Suggestion as HintSuggestion, SuggestionApi as _,
-};
+use lean_types::lean::meta::hint::DiffGranularity;
 use lean_types::lean::meta::tactic::simp::types::{
     Context as SimpContext, Simprocs, Stats, StatsApi,
 };
@@ -44,8 +41,6 @@ crate::name! {
     SIMP_TRACE = "Lean.Parser.Tactic.simpTrace",
     SIMP_TRACE_ARGS_REST = "Lean.Parser.Tactic.simpTraceArgsRest",
     SIMP_TRACE_BANG = "Lean.Parser.Tactic.tacticSimp?!_",
-    LOCATION = "Lean.Parser.Tactic.location",
-    LOCATION_HYP = "Lean.Parser.Tactic.locationHyp",
     TACTIC = "tactic",
     N_H = "h",
     N_THIS = "this",
@@ -82,48 +77,21 @@ fn tactic_suggestion(tac: &TSyntax) -> Suggestion {
     )
 }
 
-/// `logUnnecessarySimpa initialState ref replacement`: the linter's "`simp` already closes the
-/// goal", with a `simp` replacement hint when that replays.
+/// `logLint linter.unnecessarySimpa ref msg`.
 fn log_unnecessary_simpa(
     t: &mut TacticM<'_>,
-    initial_state: &TacticSavedState,
     r#ref: &Syntax,
-    replacement: &TSyntax,
+    msg: crate::core::rt::message::MessageData,
 ) -> TacticResult<()> {
-    let mut msg = crate::core::rt::message::of_str("`simp` already closes the goal");
-    if crate::tactic_meta::meta::tactic::try_this::is_valid_tactic(
-        t,
-        initial_state,
-        replacement,
-        None,
-    )? {
-        let suggestion = HintSuggestion::mk(
-            tactic_suggestion(replacement),
-            lean_types::Option::some(r#ref.clone()),
-            lean_types::Option::none(),
-            DiffGranularity::None,
-        );
-        let hint = crate::meta::hint::exports::message_data_hint(
-            meta(t).inner_mut(),
-            crate::core::rt::message::of_str("Use `simp` instead of `simpa`:"),
-            &LArray::from_vec(vec![suggestion]),
-            lean_types::Option::some(r#ref.clone()),
-            lean_types::Option::none(),
-            false,
-        )?;
-        msg = m!(msg, hint);
-    }
-    {
-        use lean_types::lean::data::options::OptionApi as _;
-        crate::tactic::lint::log_lint(
-            meta(t),
-            crate::lean_globals::lean::elab::tactic::simpa::UNNECESSARY_SIMPA
-                .get()
-                .name(),
-            r#ref,
-            msg,
-        )
-    }
+    use lean_types::lean::data::options::OptionApi as _;
+    crate::tactic::lint::log_lint(
+        meta(t),
+        crate::lean_globals::lean::elab::tactic::simpa::UNNECESSARY_SIMPA
+            .get()
+            .name(),
+        r#ref,
+        msg,
+    )
 }
 
 /// The pieces of a `simpa` call (`simpa%tk ?%squeeze? !%unfold? cfg disch? only%only?
@@ -261,81 +229,6 @@ fn args_wrapped(
     }
 }
 
-/// `mkSimpReplacement loc`: the `simp` call `simpa` would be replaced by (`simp`, `simp!`,
-/// `simp?` or `simp?!` as the call had `?`/`!`), at `loc`.
-fn mk_simp_replacement(
-    t: &mut TacticM<'_>,
-    s: &SimpaStx,
-    loc: Option<Syntax>,
-) -> TacticResult<TSyntax> {
-    let i = info(&meta(t).inner().ref_());
-    let loc = opt_node(&i, &loc);
-    let stx = match (s.squeeze.is_some(), s.unfold.is_some()) {
-        (false, false) => node(
-            &i,
-            SIMP.get(),
-            vec![
-                atom(&i, "simp"),
-                s.cfg.clone(),
-                opt_node(&i, &s.disch),
-                only_node(&i, &s.only),
-                args_inline(&i, &s.args),
-                loc,
-            ],
-        ),
-        (false, true) => node(
-            &i,
-            SIMP_AUTO_UNFOLD.get(),
-            vec![
-                atom(&i, "simp!"),
-                s.cfg.clone(),
-                opt_node(&i, &s.disch),
-                only_node(&i, &s.only),
-                args_inline(&i, &s.args),
-                loc,
-            ],
-        ),
-        (true, false) => node(
-            &i,
-            SIMP_TRACE.get(),
-            vec![
-                atom(&i, "simp?"),
-                null_node(&i, vec![]),
-                node(
-                    &i,
-                    SIMP_TRACE_ARGS_REST.get(),
-                    vec![
-                        s.cfg.clone(),
-                        opt_node(&i, &s.disch),
-                        only_node(&i, &s.only),
-                        args_wrapped(&i, &s.args),
-                        loc,
-                    ],
-                ),
-            ],
-        ),
-        (true, true) => node(
-            &i,
-            SIMP_TRACE_BANG.get(),
-            vec![
-                atom(&i, "simp?!"),
-                node(
-                    &i,
-                    SIMP_TRACE_ARGS_REST.get(),
-                    vec![
-                        s.cfg.clone(),
-                        opt_node(&i, &s.disch),
-                        only_node(&i, &s.only),
-                        args_wrapped(&i, &s.args),
-                        loc,
-                    ],
-                ),
-            ],
-        ),
-    };
-    Ok(tsyntax(stx))
-}
-
 /// `Simp.DischargeWrapper.with w x` with a Rust `x`.
 fn discharge_wrapper_with(
     t: &mut TacticM<'_>,
@@ -423,7 +316,6 @@ fn eval_simpa_body(
     use_reducible: bool,
     s: &Rc<SimpaStx>,
 ) -> TacticResult<lean_types::lean::meta::tactic::simp::types::Diagnostics> {
-    let initial_state = t.save_state()?;
     // `simp $cfg $(disch)? $[only]? $[[$args,*]]?`
     let i = info(&meta(t).inner().ref_());
     let simp_stx = node(
@@ -460,17 +352,8 @@ fn eval_simpa_body(
         // TODO in Lean: have `simpa` fail if it doesn't use `simp`.
         let ctx = crate::simp::types::exports::context_set_fail_if_unchanged(ctx, false);
         let s2 = s.clone();
-        let initial_state2 = initial_state.clone();
         discharge_wrapper_with(t, &discharge_wrapper, move |t, discharge| {
-            simpa_discharged(
-                t,
-                use_reducible,
-                &s2,
-                &initial_state2,
-                &ctx,
-                &simprocs,
-                &discharge,
-            )
+            simpa_discharged(t, use_reducible, &s2, &ctx, &simprocs, &discharge)
         })?
     };
     let opts = meta(t).inner().options().clone();
@@ -633,7 +516,6 @@ fn simpa_discharged(
     t: &mut TacticM<'_>,
     use_reducible: bool,
     s: &SimpaStx,
-    initial_state: &TacticSavedState,
     ctx: &SimpContext,
     simprocs: &LArray<Simprocs>,
     discharge: &lean_types::Option<Obj>,
@@ -660,8 +542,11 @@ fn simpa_discharged(
         let lopts = crate::tactic::lint::get_linter_options(meta(t));
         if get_linter_unnecessary_simpa(&lopts) {
             let r#ref = meta(t).inner().ref_();
-            let replacement = mk_simp_replacement(t, s, None)?;
-            log_unnecessary_simpa(t, initial_state, &r#ref, &replacement)?;
+            log_unnecessary_simpa(
+                t,
+                &r#ref,
+                crate::core::rt::message::of_str("try 'simp' instead of 'simpa'"),
+            )?;
         }
         return Ok(empty_stats());
     };
@@ -814,28 +699,26 @@ fn simpa_discharged(
                     if get_linter_unnecessary_simpa(&lopts) {
                         if let ExprView::Fvar { fvar_id } = e.view() {
                             let lctx = meta(t).lctx();
-                            if let Some(name) =
-                                crate::data::vocab::local_context::get_roundtripping_user_name_q(
-                                    lctx.clone(),
-                                    fvar_id.clone(),
-                                )
-                                .get()
-                                .cloned()
+                            if crate::data::vocab::local_context::get_roundtripping_user_name_q(
+                                lctx.clone(),
+                                fvar_id.clone(),
+                            )
+                            .get()
+                            .is_some()
                             {
-                                let h_stx = slean_init::core_data::init::meta::defs::mk_ident(name)
-                                    .raw()
-                                    .clone();
-                                let i1 = info(&meta(t).inner().ref_());
-                                let hyp = node(
-                                    &i1,
-                                    LOCATION_HYP.get(),
-                                    vec![null_node(&i1, vec![h_stx])],
-                                );
-                                let i2 = info(&meta(t).inner().ref_());
-                                let loc = node(&i2, LOCATION.get(), vec![atom(&i2, "at"), hyp]);
                                 let r#ref = meta(t).inner().ref_();
-                                let replacement = mk_simp_replacement(t, s, Some(loc))?;
-                                log_unnecessary_simpa(t, initial_state, &r#ref, &replacement)?;
+                                let h = Expr::fvar(fvar_id.clone());
+                                log_unnecessary_simpa(
+                                    t,
+                                    &r#ref,
+                                    m!(
+                                        "Try `simp at ",
+                                        h.clone(),
+                                        "` instead of `simpa using ",
+                                        h,
+                                        "`"
+                                    ),
+                                )?;
                             }
                         }
                     }
@@ -950,22 +833,6 @@ pub mod exports {
     pub fn get_linter_unnecessary_simpa(o: &lean_types::lean::linter::init::LinterOptions) -> bool {
         crate::tactic_meta::init_ports();
         super::get_linter_unnecessary_simpa(o)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Simpa.0.Lean.Elab.Tactic.Simpa.logUnnecessarySimpa",
-        boxed,
-        types(ret = "()")
-    )]
-    pub fn log_unnecessary_simpa(
-        t: &mut TacticM<'_>,
-        initial_state: TacticSavedState,
-        r#ref: Syntax,
-        replacement: TSyntax,
-    ) -> TacticResult<Obj> {
-        crate::tactic_meta::init_ports();
-        super::log_unnecessary_simpa(t, &initial_state, &r#ref, &replacement)
-            .map(|()| Obj::boxed(0))
     }
 
     #[lean_obj::lean_export(

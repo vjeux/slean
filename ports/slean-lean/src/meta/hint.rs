@@ -795,8 +795,4 @@ pub mod lean_consts {
         let x_1 = 821u32;
         boxed(x_1 as usize)
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Init.While.0.repeatM.erased._at_.Lean.Diff.diff._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.mkWhitespaceDiff.spec_1.spec_2._redArg._boxed_const_1", module = "Lean.Meta.Hint")] pub c_l_private_init_while_0_repeatm_erased_at_00lean_diff_diff_at_00_private_lean_meta_hint_0_lean_meta_hint_readablediff_mkwhitespacediff_spec_1_spec_2_redarg_boxed_const_1 "_private.Init.While.0.repeatM.erased._at_.Lean.Diff.diff._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.mkWhitespaceDiff.spec_1.spec_2._redArg._boxed_const_1" = {
-        let x_1 = 65u32;
-        boxed(x_1 as usize)
-    } }
 }

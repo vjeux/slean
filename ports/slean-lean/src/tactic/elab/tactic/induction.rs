@@ -1748,8 +1748,7 @@ fn no_fun_ind_theorem<T>(t: &mut TacticM<'_>, cases: bool, fn_name: &Name) -> Ta
         calls::string_to_message_data(kind),
         " theorem for `",
         crate::data::vocab::message_format::of_const_name_port(fn_name.clone(), false),
-        // v4.33/v4.34's wording (spec 036).
-        "`, or the function is mutually recursive"
+        "`, or function is mutually recursive "
     );
     throw_error(meta(t), msg)
 }

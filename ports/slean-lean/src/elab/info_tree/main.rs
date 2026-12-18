@@ -2992,7 +2992,7 @@ mod info_context_paps {
         pub pap fn apply_to(f: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoContext_x27___redArg___lam__3" / 2;
         pub pap fn on_error(to_pure: lean_obj::Obj, to_bind: lean_obj::Obj, k: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoContext_x27___redArg___lam__4" / 4;
         pub pap fn finalizer(to_bind: lean_obj::Obj, mk_info_on_error: lean_obj::Obj, on_error: lean_obj::Obj, mk_info: lean_obj::Obj, k: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoContext_x27___redArg___lam__6" / 6;
-        pub pap fn run(to_functor: lean_obj::Obj, modify_info_state: lean_obj::Obj, to_pure: lean_obj::Obj, to_bind: lean_obj::Obj, mk_info_on_error: lean_obj::Obj, mk_info: lean_obj::Obj, inst_finally: lean_obj::Obj, x: lean_obj::Obj, fst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoContext_x27___redArg___lam__5" / 10;
+        pub pap fn run(to_applicative: lean_obj::Obj, modify_info_state: lean_obj::Obj, to_bind: lean_obj::Obj, mk_info_on_error: lean_obj::Obj, mk_info: lean_obj::Obj, inst_finally: lean_obj::Obj, x: lean_obj::Obj, fst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoContext_x27___redArg___lam__5" / 9;
         pub pap fn node(trees: lean_obj::Obj, to_pure: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoContext___redArg___lam__0" / 3;
     }
 }
@@ -3091,9 +3091,8 @@ pub fn with_info_context_prime_finalizer(
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lean.Elab.withInfoContext'._redArg._lam_5")]
 pub fn with_info_context_prime_run(
-    to_functor: lean_obj::Obj,
+    to_applicative: lean_obj::Obj,
     modify_info_state: lean_obj::Obj,
-    to_pure: lean_obj::Obj,
     to_bind: lean_obj::Obj,
     mk_info_on_error: lean_obj::Obj,
     mk_info: lean_obj::Obj,
@@ -3102,10 +3101,10 @@ pub fn with_info_context_prime_run(
     fst: lean_obj::Obj,
     trees_saved: lean_obj::Obj,
 ) -> lean_obj::Obj {
-    use lean_types::init::prelude::{Functor, FunctorApi as _};
-    let map = Functor::<lean_obj::Obj>::cast_ref(&to_functor)
-        .map()
-        .clone();
+    use lean_types::init::prelude::{Applicative, ApplicativeApi as _, FunctorApi as _};
+    let app = Applicative::<lean_obj::Obj>::cast_ref(&to_applicative);
+    let map = app.to_functor().map().clone();
+    let to_pure = app.to_pure().clone().into_obj();
     let modify = info_context_paps::modify(trees_saved, modify_info_state);
     let k = info_context_paps::apply_to(modify.into_obj()).into_obj();
     let on_error = info_context_paps::on_error(to_pure, to_bind.clone(), k.clone());
@@ -3157,18 +3156,16 @@ pub fn with_info_context_prime_red_arg(
     mk_info: lean_obj::Obj,
     mk_info_on_error: lean_obj::Obj,
 ) -> lean_obj::Obj {
-    use lean_types::init::prelude::{ApplicativeApi as _, Monad, MonadApi as _};
-    let to_functor = Monad::<lean_obj::Obj>::cast_ref(&inst_monad)
+    use lean_types::init::prelude::{Monad, MonadApi as _};
+    let to_applicative = Monad::<lean_obj::Obj>::cast_ref(&inst_monad)
         .to_applicative()
-        .to_functor()
         .clone()
         .into_obj();
-    let (to_bind, to_pure, get_info_state, modify_info_state) =
+    let (to_bind, _, get_info_state, modify_info_state) =
         info_tree_ops(&inst_monad, &inst_info_tree);
     let run = info_context_paps::run(
-        to_functor,
+        to_applicative,
         modify_info_state,
-        to_pure,
         to_bind.clone(),
         mk_info_on_error,
         mk_info,
@@ -3280,11 +3277,11 @@ mod info_hole_paps {
         pub pap fn mvar_id_beq() -> lean_obj::closure::Closure = "l_Lean_instBEqMVarId_beq___boxed" / 2;
         pub pap fn mvar_id_hash() -> lean_obj::closure::Closure = "l_Lean_instHashableMVarId_hash___boxed" / 1;
         pub pap fn find_assignment(beq: lean_obj::Obj, hash: lean_obj::Obj, mvar_id: lean_obj::Obj, to_pure: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_getInfoHoleIdAssignment_x3f___redArg___lam__0___boxed" / 5;
-        pub pap fn assign(beq: lean_obj::Obj, hash: lean_obj::Obj, mvar_id: lean_obj::Obj, info_tree: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_assignInfoHoleId___redArg___lam__0" / 5;
-        pub pap fn assign_if_unassigned(inst_info_tree: lean_obj::Obj, f: lean_obj::Obj, dflt: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_assignInfoHoleId___redArg___lam__1___boxed" / 4;
+        pub pap fn assign(mvar_id: lean_obj::Obj, info_tree: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_assignInfoHoleId___redArg___lam__0" / 3;
+        pub pap fn assign_if_unassigned(inst_info_tree: lean_obj::Obj, f: lean_obj::Obj, inst_monad: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_assignInfoHoleId___redArg___lam__1___boxed" / 4;
         pub pap fn modify_after(modify_info_state: lean_obj::Obj, f: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoHole___redArg___lam__0___boxed" / 3;
-        pub pap fn restore(trees_saved: lean_obj::Obj, dflt: lean_obj::Obj, beq: lean_obj::Obj, hash: lean_obj::Obj, mvar_id: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoHole___redArg___lam__1___boxed" / 6;
-        pub pap fn run(to_functor: lean_obj::Obj, dflt: lean_obj::Obj, beq: lean_obj::Obj, hash: lean_obj::Obj, mvar_id: lean_obj::Obj, modify_info_state: lean_obj::Obj, inst_finally: lean_obj::Obj, x: lean_obj::Obj, fst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoHole___redArg___lam__2" / 10;
+        pub pap fn restore(trees_saved: lean_obj::Obj, mvar_id: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoHole___redArg___lam__1" / 3;
+        pub pap fn run(to_applicative: lean_obj::Obj, mvar_id: lean_obj::Obj, modify_info_state: lean_obj::Obj, inst_finally: lean_obj::Obj, x: lean_obj::Obj, fst: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_withInfoHole___redArg___lam__2" / 7;
     }
 }
 
@@ -3381,13 +3378,12 @@ pub fn get_info_hole_id_assignment_entry(
 /// `assignInfoHoleId`'s update (its `_lam_0`): `{ s with assignment := s.assignment.insert mvarId infoTree }`.
 #[lean_obj::lean_export("Lean.Elab.assignInfoHoleId._redArg._lam_0")]
 pub fn assign_info_hole_id_assign(
-    beq: lean_obj::Obj,
-    hash: lean_obj::Obj,
     mvar_id: lean_obj::Obj,
     info_tree: lean_obj::Obj,
     s: lean_obj::Obj,
 ) -> lean_obj::Obj {
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
+    let (beq, hash) = mvar_id_instances();
     let s = InfoState::from_obj(s);
     let a = crate::data::data::persistent_hash_map::insert(
         lean_obj::Value::from_obj(beq),
@@ -3419,7 +3415,7 @@ static ASSIGN_INFO_HOLE_ID_PANIC: lean_obj::LeanLazy<lean_obj::LString> = lean_o
 pub fn assign_info_hole_id_if_unassigned(
     inst_info_tree: lean_obj::Obj,
     f: lean_obj::Obj,
-    dflt: &lean_obj::Obj,
+    inst_monad: lean_obj::Obj,
     assigned: &lean_obj::Obj,
 ) -> lean_obj::Obj {
     use lean_types::OptionApi as _;
@@ -3433,10 +3429,11 @@ pub fn assign_info_hole_id_if_unassigned(
             .clone();
         return lean_obj::closure::Closure::cast_ref(&modify).apply(vec![f]);
     }
-    slean_init::core_data::init::prelude::panic(
-        lean_types::init::prelude::Inhabited::cast_ref(dflt),
-        ASSIGN_INFO_HOLE_ID_PANIC.get().clone(),
-    )
+    let dflt = slean_init::core_data::init::prelude::inst_inhabited_of_monad(
+        lean_obj::Value::from_obj(inst_monad),
+        lean_obj::Value::from_obj(lean_obj::Obj::boxed(0)),
+    );
+    slean_init::core_data::init::prelude::panic(&dflt, ASSIGN_INFO_HOLE_ID_PANIC.get().clone())
 }
 
 /// `assignInfoHoleId mvarId infoTree` without its erased monad (its `_redArg`).
@@ -3448,15 +3445,13 @@ pub fn assign_info_hole_id_red_arg(
     info_tree: lean_obj::Obj,
 ) -> lean_obj::Obj {
     let (to_bind, _) = monad_ops(&inst_monad);
-    let (beq, hash) = mvar_id_instances();
-    let f = info_hole_paps::assign(beq, hash, mvar_id.clone(), info_tree);
-    let x =
-        get_info_hole_id_assignment_red_arg(inst_monad.clone(), inst_info_tree.clone(), mvar_id);
-    let dflt = slean_init::core_data::init::prelude::inst_inhabited_of_monad(
-        lean_obj::Value::from_obj(inst_monad),
-        lean_obj::Value::from_obj(lean_obj::Obj::boxed(0)),
+    let f = info_hole_paps::assign(mvar_id.clone(), info_tree);
+    let k = info_hole_paps::assign_if_unassigned(
+        inst_info_tree.clone(),
+        f.into_obj(),
+        inst_monad.clone(),
     );
-    let k = info_hole_paps::assign_if_unassigned(inst_info_tree, f.into_obj(), dflt.into_obj());
+    let x = get_info_hole_id_assignment_red_arg(inst_monad, inst_info_tree, mvar_id);
     bind(&to_bind, x, k.into_obj())
 }
 
@@ -3488,18 +3483,15 @@ pub fn with_info_hole_modify(
 
 /// `withInfoHole`'s update (its `_lam_1`): the saved trees back, the hole assigned the last new tree
 /// when there is one.
-#[lean_obj::lean_export("Lean.Elab.withInfoHole._redArg._lam_1", boxed)]
+#[lean_obj::lean_export("Lean.Elab.withInfoHole._redArg._lam_1")]
 pub fn with_info_hole_restore(
     trees_saved: lean_obj::Obj,
-    dflt: &lean_obj::Obj,
-    beq: lean_obj::Obj,
-    hash: lean_obj::Obj,
     mvar_id: lean_obj::Obj,
     s: lean_obj::Obj,
 ) -> lean_obj::Obj {
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _, InfoTree};
     use slean_rt::containers::persistent_array::PersistentArrayExt as _;
-    let _ = dflt;
+    let (beq, hash) = mvar_id_instances();
     let s = InfoState::from_obj(s);
     let n = slean_rt::containers::persistent_array::PersistentArrayExt::size(s.trees());
     if n == 0 {
@@ -3524,10 +3516,7 @@ pub fn with_info_hole_restore(
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lean.Elab.withInfoHole._redArg._lam_2")]
 pub fn with_info_hole_run(
-    to_functor: lean_obj::Obj,
-    dflt: lean_obj::Obj,
-    beq: lean_obj::Obj,
-    hash: lean_obj::Obj,
+    to_applicative: lean_obj::Obj,
     mvar_id: lean_obj::Obj,
     modify_info_state: lean_obj::Obj,
     inst_finally: lean_obj::Obj,
@@ -3535,11 +3524,12 @@ pub fn with_info_hole_run(
     fst: lean_obj::Obj,
     trees_saved: lean_obj::Obj,
 ) -> lean_obj::Obj {
-    use lean_types::init::prelude::{Functor, FunctorApi as _};
-    let map = Functor::<lean_obj::Obj>::cast_ref(&to_functor)
+    use lean_types::init::prelude::{Applicative, ApplicativeApi as _, FunctorApi as _};
+    let map = Applicative::<lean_obj::Obj>::cast_ref(&to_applicative)
+        .to_functor()
         .map()
         .clone();
-    let restore = info_hole_paps::restore(trees_saved, dflt, beq, hash, mvar_id);
+    let restore = info_hole_paps::restore(trees_saved, mvar_id);
     let fin = info_hole_paps::modify_after(modify_info_state, restore.into_obj());
     let y = lean_obj::closure::Closure::cast_ref(&inst_finally).apply(vec![
         lean_obj::Obj::boxed(0),
@@ -3565,24 +3555,15 @@ pub fn with_info_hole_red_arg(
     mvar_id: lean_obj::Obj,
     x: lean_obj::Obj,
 ) -> lean_obj::Obj {
-    use lean_types::init::prelude::{ApplicativeApi as _, Monad, MonadApi as _};
-    let to_functor = Monad::<lean_obj::Obj>::cast_ref(&inst_monad)
+    use lean_types::init::prelude::{Monad, MonadApi as _};
+    let to_applicative = Monad::<lean_obj::Obj>::cast_ref(&inst_monad)
         .to_applicative()
-        .to_functor()
         .clone()
         .into_obj();
     let (to_bind, _, get_info_state, modify_info_state) =
         info_tree_ops(&inst_monad, &inst_info_tree);
-    let (beq, hash) = mvar_id_instances();
-    let dflt = crate::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_TREE_DEFAULT
-        .get()
-        .clone()
-        .into_obj();
     let run = info_hole_paps::run(
-        to_functor,
-        dflt,
-        beq,
-        hash,
+        to_applicative,
         mvar_id,
         modify_info_state,
         inst_finally,

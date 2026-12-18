@@ -122,8 +122,6 @@ eval_expr_enum! {
 }
 
 eval_expr_flag! {
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.instEvalExprConstructorConfig.evalExpr", boxed)]
-    constructor_config: lean_types::init::tactics::ConstructorConfigCfg;
     #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig.evalExpr", boxed)]
     impossible_config: lean_types::init::tactics::ImpossibleConfigCfg;
 }

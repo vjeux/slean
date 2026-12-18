@@ -3375,7 +3375,7 @@ static FUNCTION: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Function"]));
 
 /// `typeMatchesBaseName type baseName`: whether `type` (unfolded with instance transparency) is
 /// an application of `baseName` (`Function`: a pi type).
-#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.typeMatchesBaseName", boxed)]
+#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.typeMatchesBaseName", owned_slots = [0], boxed)]
 pub fn type_matches_base_name(m: &mut MetaM<'_>, ty: Expr, base_name: &Name) -> Result<bool> {
     with_transparency_m(
         m,
@@ -3835,8 +3835,8 @@ pub fn add_lval_arg_throw_unusable_parameter(
 }
 
 /// `elabAppAux f namedArgs args ellipsis expectedType?` (private in Lean): the application
-/// elaborated; with several successful interpretations, an ambiguity error (their info trees kept
-/// under a choice node), with none, the merged failures.
+/// elaborated; with several successful interpretations, an ambiguity error, with none, the merged
+/// failures.
 #[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppAux", boxed)]
 pub fn elab_app_aux(
     m: &mut TermM<'_>,
@@ -3846,10 +3846,6 @@ pub fn elab_app_aux(
     ellipsis: bool,
     expected_type_q: LOption<Expr>,
 ) -> Result<Expr> {
-    use lean_types::lean::core_m::ContextApi as _;
-    use lean_types::lean::elab::info_tree::types::{
-        ChoiceInfo, ElabInfo, ElabInfoApi, Info, InfoApi,
-    };
     let candidates = elab_app_fn(
         m,
         f.clone(),
@@ -3885,68 +3881,43 @@ pub fn elab_app_aux(
             move |m| crate::elab::app::merge_failures(m, candidates.clone()),
         ));
     }
-    let r#ref = m.inner().inner().ctx().r#ref().clone();
-    let anonymous = <Name as lean_types::init::prelude::NameApi>::anonymous();
-    let (et, f3) = (expected_type_q, f);
-    // Retain `InfoTree` subtrees in an `.ofChoiceInfo` node in case of ambiguity.
-    let body = move |m: &mut TermM<'_>| -> Result<Expr> {
-        let mut msgs = Vec::new();
-        for success in successes.iter() {
-            let (tree_q, msg) = ambiguous_candidate_info(m, success, &et)?;
-            if let Some(tree) = tree_q {
-                crate::elab::info_tree::main::push_info_tree(m, tree);
-            }
-            msgs.push(msg);
-        }
-        let msg = [
-            crate::data::vocab::message_format::string_to_message_data_port(LString::new(
-                "Ambiguous term",
-            )),
-            crate::data::vocab::message::indent_d(crate::data::vocab::message_format::of_syntax(
-                f3.clone(),
-            )),
-            crate::data::vocab::message_format::string_to_message_data_port(LString::new(
-                "\nPossible interpretations:",
-            )),
-            crate::data::vocab::message_format::to_message_list(LArray::from_vec(msgs)),
-        ]
-        .into_iter()
-        .reduce(MessageData::compose)
-        .expect("nonempty");
-        crate::elab::app::throw_error_at_term_spec(
-            m,
-            ::lean_obj::retype_ref(&f3),
-            ::lean_obj::retype(msg),
-        )?;
-        unreachable!("throwErrorAt returns no value")
-    };
-    crate::elab::info_tree::main::with_info_context(m, body, move |_m| {
-        Ok(Info::of_choice_info(ChoiceInfo::from_obj(
-            ElabInfo::mk(anonymous, r#ref).into_obj(),
-        )))
-    })
+    let mut msgs = Vec::new();
+    for success in successes.iter() {
+        msgs.push(ambiguous_candidate_msg(m, success)?);
+    }
+    let msg = [
+        crate::data::vocab::message_format::string_to_message_data_port(LString::new(
+            "Ambiguous term",
+        )),
+        crate::data::vocab::message::indent_d(crate::data::vocab::message_format::of_syntax(
+            f.clone(),
+        )),
+        crate::data::vocab::message_format::string_to_message_data_port(LString::new(
+            "\nPossible interpretations:",
+        )),
+        crate::data::vocab::message_format::to_message_list(LArray::from_vec(msgs)),
+    ]
+    .into_iter()
+    .reduce(MessageData::compose)
+    .expect("nonempty");
+    crate::elab::app::throw_error_at_term_spec(
+        m,
+        ::lean_obj::retype_ref(&f),
+        ::lean_obj::retype(msg),
+    )?;
+    unreachable!("throwErrorAt returns no value")
 }
 
-/// One successful interpretation of an ambiguous application: its message `e : type` and its info
-/// trees (all of them) under a context and partial-term node, computed in the candidate's state
-/// without keeping it.
-fn ambiguous_candidate_info(
-    m: &mut TermM<'_>,
-    success: &Obj,
-    expected_type_q: &LOption<Expr>,
-) -> Result<(
-    Option<lean_types::lean::elab::info_tree::types::InfoTree>,
-    MessageData,
-)> {
+/// One successful interpretation of an ambiguous application, its message `e : type`, in the
+/// candidate's metavariable context and environment (`withMCtx s.meta.meta.mctx <| withEnv
+/// s.meta.core.env do addMessageContext m!"{e} : {← inferType e}"`).
+fn ambiguous_candidate_msg(m: &mut TermM<'_>, success: &Obj) -> Result<MessageData> {
+    use crate::core::rt::core_m::CoreOps as _;
+    use crate::meta::basic::MetaOps as _;
     use lean_types::init::prelude::ResultView;
-    use lean_types::lean::core_m::{ContextApi as _, SavedStateApi as _, StateApi as _};
-    use lean_types::lean::elab::info_tree::types::{
-        CommandContextInfo, CommandContextInfoApi, ElabInfo, ElabInfoApi, Info, InfoApi,
-        InfoStateApi as _, InfoTree, InfoTreeApi, PartialContextInfo, PartialContextInfoApi,
-        PartialTermInfo, PartialTermInfoApi,
-    };
+    use lean_types::lean::core_m::{SavedStateApi as _, StateApi as _};
     use lean_types::lean::elab::term::term_elab_m::{TermSavedState, TermSavedStateApi as _};
-    use lean_types::lean::meta::basic::SavedStateApi as _;
+    use lean_types::lean::meta::basic::{SavedStateApi as _, StateApi as _};
     let r = lean_types::init::prelude::Result::<Exception, TermSavedState, Expr>::from_obj(
         success.clone(),
     );
@@ -3954,66 +3925,29 @@ fn ambiguous_candidate_info(
         ResultView::Ok { a0, a1 } => (a0.clone(), a1.clone()),
         _ => unreachable!("getSuccesses keeps successes only"),
     };
-    let saved = crate::elab::term::term_elab_m::save_state(m)?;
-    let out = (|| -> Result<(Option<InfoTree>, MessageData)> {
-        crate::elab::term::term_elab_m::saved_state_restore(m, s.clone(), false)?;
-        let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), e.clone())?;
-        let msg = MessageData::compose(
-            MessageData::compose(
-                crate::data::vocab::message_format::of_expr_port(e.clone()),
-                crate::data::vocab::message_format::string_to_message_data_port(LString::new(
-                    " : ",
-                )),
-            ),
-            crate::data::vocab::message_format::of_expr_port(ty),
-        );
-        let msg = crate::elab::term::term_elab_m::add_message_context_full(m.inner_mut(), msg);
-        // `if let some tree := s.meta.core.infoState.trees[0]? then … s.meta.core.infoState.trees`
-        let trees = s.meta().core().to_state().info_state().trees().clone();
-        if slean_rt::containers::persistent_array::PersistentArrayExt::size(&trees) == 0 {
-            return Ok((None, msg));
-        }
-        let cold = m.inner().inner().ctx().to_cold().clone();
-        let (env, ngen) = m
-            .inner()
-            .inner()
-            .with_state(|s| (s.env().clone(), s.ngen().clone()));
-        let mctx = m.inner().with_state(|s| {
-            use lean_types::lean::meta::basic::StateApi as _;
-            s.mctx().clone()
-        });
-        use lean_types::lean::core_m::ColdApi as _;
-        let ctx = CommandContextInfo::mk(
-            env,
-            LOption::none(),
-            cold.file_map().clone(),
-            mctx,
-            cold.options().clone(),
-            cold.curr_namespace().clone(),
-            cold.open_decls().clone(),
-            ngen,
-        );
-        let r#ref = m.inner().inner().ctx().r#ref().clone();
-        let lctx = m.inner().ctx().lctx().clone();
-        let anonymous = <Name as lean_types::init::prelude::NameApi>::anonymous();
-        let node = InfoTree::node(
-            Info::of_partial_term_info(PartialTermInfo::mk(
-                ElabInfo::mk(anonymous, r#ref),
-                lctx,
-                expected_type_q.clone(),
-            )),
-            trees,
-        );
-        Ok((
-            Some(InfoTree::context(
-                PartialContextInfo::command_ctx(ctx),
-                node,
-            )),
-            msg,
-        ))
-    })();
-    crate::elab::term::term_elab_m::saved_state_restore(m, saved, false)?;
-    out
+    let mctx = s.meta().meta().mctx().clone();
+    let env = s.meta().core().to_state().env().clone();
+    m.inner_mut().with_mctx(mctx, |meta| {
+        let saved = meta.inner().env().clone();
+        meta.inner_mut().modify_env(|_| env);
+        let r = (|| -> Result<MessageData> {
+            let ty = crate::meta::infer_type::exports::infer_type_imp(meta, e.clone())?;
+            let msg = MessageData::compose(
+                MessageData::compose(
+                    crate::data::vocab::message_format::of_expr_port(e.clone()),
+                    crate::data::vocab::message_format::string_to_message_data_port(LString::new(
+                        " : ",
+                    )),
+                ),
+                crate::data::vocab::message_format::of_expr_port(ty),
+            );
+            Ok(crate::elab::term::term_elab_m::add_message_context_full(
+                meta, msg,
+            ))
+        })();
+        meta.inner_mut().modify_env(|_| saved);
+        r
+    })
 }
 
 /// `findMethod? structName fieldName` (private in Lean): the structure in `structName`'s
@@ -5662,32 +5596,19 @@ pub fn resolve_dotted_ident_fn(
     })
 }
 
-/// `mergeFailures failures` (private in Lean): every failed overload's info tree (in its saved
-/// context) under one choice node, then the "overloaded" error with each failure nested.
+/// `mergeFailures failures` (private in Lean): every failed overload's first info tree under one
+/// choice node, then the "overloaded" error with each failure nested.
 #[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.mergeFailures", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn merge_failures(m: &mut TermM<'_>, failures: LArray<Obj>) -> Result<Obj> {
-    // version-diff 4.34..4.35 (V4_35): the failures' trees get their command context from v4.35
-    // (merge_failures_push_trees, `if_else_ge_4_35!`).
     use lean_types::init::data::format::basic::FormatApi as _;
-    use lean_types::lean::core_m::ContextApi as _;
+    use lean_types::lean::core_m::{ContextApi as _, SavedStateApi as _, StateApi as _};
     use lean_types::lean::elab::info_tree::types::{
-        ChoiceInfo, ElabInfo, ElabInfoApi as _, Info, InfoApi as _, InfoTree, InfoTreeApi as _,
+        ChoiceInfo, ElabInfo, ElabInfoApi as _, Info, InfoApi as _, InfoStateApi as _, InfoTree,
+        InfoTreeApi as _,
     };
-    let r#ref = m.inner().inner().ctx().r#ref().clone();
-    let info = Info::of_choice_info(ChoiceInfo::from_obj(
-        ElabInfo::mk(
-            <Name as lean_types::init::prelude::NameApi>::anonymous(),
-            r#ref,
-        )
-        .into_obj(),
-    ));
-    // withInfoTreeContext (its specialization in mergeFailures) over the loop
-    let fs = failures.clone();
-    crate::elab::info_tree::main::with_info_tree_context_with(
-        m,
-        |m| merge_failures_push_trees(m, &fs).map(|()| Obj::boxed(0)),
-        |_, children| Ok(InfoTree::node(info, children)),
-    )?;
+    use lean_types::lean::elab::term::term_elab_m::{TermSavedState, TermSavedStateApi as _};
+    use lean_types::lean::meta::basic::SavedStateApi as _;
+    use slean_rt::containers::persistent_array::PersistentArrayExt as _;
     // `failures.map fun | .error ex _ => ex | _ => unreachable!`
     let exs: Vec<Exception> = failures
         .iter()
@@ -5698,13 +5619,62 @@ pub fn merge_failures(m: &mut TermM<'_>, failures: LArray<Obj>) -> Result<Obj> {
                 slean_init::system::init::util::mk_panic_message_with_decl(
                     &LString::new("Lean.Elab.App"),
                     &LString::new("_private.Lean.Elab.App.0.Lean.Elab.Term.mergeFailures"),
-                    Nat::from_u64(2203),
+                    Nat::from_u64(2191),
                     Nat::from_u64(57),
                     &LString::new("unreachable code has been reached"),
                 ),
             ),
         })
         .collect();
+    // `failures.map (fun | .error _ s => s.meta.core.infoState.trees | _ => unreachable!)
+    //   |>.filterMap (·[0]?)`
+    let trees: Vec<InfoTree> = failures
+        .iter()
+        .filter_map(|f| match f.ctor().filter(|c| c.tag() == 1) {
+            Some(c) => TermSavedState::from_obj(c.field(1).clone())
+                .meta()
+                .core()
+                .to_state()
+                .info_state()
+                .trees()
+                .get(0)
+                .cloned(),
+            None => {
+                let none: lean_types::lean::data::persistent_array::PersistentArray<InfoTree> =
+                    lean_types::externs::init::prelude::panic_core(
+                        &lean_types::init::prelude::Inhabited::from_obj(
+                            crate::data::data::persistent_array::empty().into_obj(),
+                        ),
+                        slean_init::system::init::util::mk_panic_message_with_decl(
+                            &LString::new("Lean.Elab.App"),
+                            &LString::new("_private.Lean.Elab.App.0.Lean.Elab.Term.mergeFailures"),
+                            Nat::from_u64(2192),
+                            Nat::from_u64(84),
+                            &LString::new("unreachable code has been reached"),
+                        ),
+                    );
+                none.get(0).cloned()
+            }
+        })
+        .collect();
+    let r#ref = m.inner().inner().ctx().r#ref().clone();
+    let info = Info::of_choice_info(ChoiceInfo::from_obj(
+        ElabInfo::mk(
+            <Name as lean_types::init::prelude::NameApi>::anonymous(),
+            r#ref,
+        )
+        .into_obj(),
+    ));
+    crate::elab::info_tree::main::with_info_tree_context_with(
+        m,
+        |m| {
+            for tree in trees {
+                crate::elab::info_tree::main::push_info_tree(m, tree);
+            }
+            Ok(Obj::boxed(0))
+        },
+        |_, children| Ok(InfoTree::node(info, children)),
+    )?;
     let exs = LArray::from_vec(exs);
     let msg = crate::data::vocab::message::message_of_format(
         lean_types::init::data::format::basic::Format::text(LString::new("overloaded")),
@@ -6381,65 +6351,6 @@ pub(crate) fn rewrite_bottom_up_set_info(
         ),
         _ => Syntax::missing(),
     }
-}
-
-/// `mergeFailures`' loop: for each failure (an `.error _ s`), its first info tree, if any, in the
-/// command context saved after restoring `s` (`withoutModifyingState`), pushed on the info trees.
-fn merge_failures_push_trees(m: &mut TermM<'_>, failures: &LArray<Obj>) -> Result<()> {
-    use lean_types::lean::core_m::{SavedStateApi as _, StateApi as _};
-    use lean_types::lean::elab::info_tree::types::{
-        InfoStateApi as _, InfoTree, InfoTreeApi as _, PartialContextInfo,
-        PartialContextInfoApi as _,
-    };
-    use lean_types::lean::elab::term::term_elab_m::{TermSavedState, TermSavedStateApi as _};
-    use lean_types::lean::meta::basic::SavedStateApi as _;
-    use slean_rt::containers::persistent_array::PersistentArrayExt as _;
-    for f in failures.iter() {
-        // `let .error _ s := failure | unreachable!`
-        let Some(s) = f
-            .ctor()
-            .filter(|c| c.tag() == 1)
-            .map(|c| c.field(1).clone())
-        else {
-            crate::elab::term::term_elab_m::term_panic::<()>(
-                slean_init::system::init::util::mk_panic_message_with_decl(
-                    &LString::new("Lean.Elab.App"),
-                    &LString::new("_private.Lean.Elab.App.0.Lean.Elab.Term.mergeFailures"),
-                    Nat::from_u64(2196),
-                    Nat::from_u64(34),
-                    &LString::new("unreachable code has been reached"),
-                ),
-            )?;
-            continue;
-        };
-        let s = TermSavedState::from_obj(s);
-        let tree = s
-            .meta()
-            .core()
-            .to_state()
-            .info_state()
-            .trees()
-            .get(0)
-            .cloned();
-        if let Some(tree) = tree {
-            // version-diff 4.34..4.35 (V4_35): before v4.35 the tree is pushed as it is.
-            if false {
-                crate::elab::info_tree::main::push_info_tree(m, tree);
-                continue;
-            }
-            // withoutModifyingState do s.restore; CommandContextInfo.save
-            let saved = crate::elab::term::term_elab_m::save_state(m)?;
-            let r = crate::elab::term::term_elab_m::saved_state_restore(m, s.clone(), false)
-                .map(|()| crate::elab::info_tree::main::command_context_info_save_meta(m.inner()));
-            crate::elab::term::term_elab_m::saved_state_restore(m, saved, false)?;
-            let ctx = r?;
-            crate::elab::info_tree::main::push_info_tree(
-                m,
-                InfoTree::context(PartialContextInfo::command_ctx(ctx), tree),
-            );
-        }
-    }
-    Ok(())
 }
 
 /// `Name.isInternal` (Init/Meta): some component starts with `_`.

@@ -420,18 +420,6 @@ pub fn metavar_context_assign(mctx: MetavarContext, id: MVarId, val: Expr) -> Me
     crate::data::vocab::metavar_context::assign_exp(mctx, id, val)
 }
 
-/// `mvarId.markInstanceTyped`.
-pub fn mvar_id_mark_instance_typed(m: &mut MetaM<'_>, id: MVarId) -> MetaResult<()> {
-    {
-        use slean_rt::containers::PersistentHashMapExt;
-        crate::meta::basic::MetaOps::modify_mctx(m, |mctx| {
-            let set = mctx.instance_typed_m_vars().clone();
-            mctx.with_instance_typed_m_vars(set.insert(id, Obj::boxed(0)))
-        });
-    };
-    Ok(())
-}
-
 /// `erased.contains n` on a `PHashSet Name`.
 pub fn name_set_contains(set: &Obj, n: &Name) -> bool {
     use slean_rt::containers::PersistentHashSetExt;

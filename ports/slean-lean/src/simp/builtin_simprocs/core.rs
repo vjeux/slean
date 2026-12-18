@@ -14,9 +14,9 @@ crate::static_name! {
     N_DITE = "dite";
     N_OF_EQ_TRUE = "of_eq_true";
     N_OF_EQ_FALSE = "of_eq_false";
-    N_DECIDABLE = "Decidable";
+    N_DECIDABLE_IS_TRUE = "Decidable.isTrue";
+    N_DECIDABLE_IS_FALSE = "Decidable.isFalse";
     N_EQ = "Eq";
-    N_NOT = "Not";
     N_H = "h";
 }
 // spec 036 FR4: `ite_cond_eq_{true,false}` / `dite_cond_eq_{true,false}` were renamed to
@@ -63,21 +63,23 @@ fn proof_of(m: &mut SimpM<'_>, r: &SimpResult) -> R<Expr> {
     crate::simp::types::result_get_proof(m.meta_m(), r)
 }
 
-/// `Decidable.decide i` as `.proj ``Decidable 0 i`, reduced with default transparency.
-fn decided(m: &mut SimpM<'_>, i: &Expr) -> R<Option<bool>> {
-    let dec = Expr::proj(N_DECIDABLE.get().clone(), Nat::small(0), i.clone());
+/// The `Decidable` instance `i` reduced with default transparency (`whnfD i`), matched against its
+/// constructors: `isTrue`'s (`true`) or `isFalse`'s (`false`) proof.
+fn decided_ctor(m: &mut SimpM<'_>, i: &Expr) -> R<Option<(bool, Expr)>> {
     let d = m
         .meta_m()
-        .with_transparency(TransparencyMode::Default, |m| m.whnf(dec))?;
-    // `match_expr (← whnfD dec) with` as a `do` element: `instantiateMVarsIfMVarApp` first.
+        .with_transparency(TransparencyMode::Default, |m| m.whnf(i.clone()))?;
+    // `match_expr (← whnfD i) with` as a `do` element: `instantiateMVarsIfMVarApp` first.
     let d = super::inst_if_mvar_app(m, &d);
-    Ok(if match_expr(&d, N_BOOL_TRUE.get(), 0).is_some() {
-        Some(true)
-    } else if match_expr(&d, N_BOOL_FALSE.get(), 0).is_some() {
-        Some(false)
-    } else {
-        None
-    })
+    Ok(
+        if let Some(args) = match_expr(&d, N_DECIDABLE_IS_TRUE.get(), 2) {
+            Some((true, args[1].clone()))
+        } else if let Some(args) = match_expr(&d, N_DECIDABLE_IS_FALSE.get(), 2) {
+            Some((false, args[1].clone()))
+        } else {
+            None
+        },
+    )
 }
 
 fn ctor_name(v: &ConstructorVal) -> Name {
@@ -180,10 +182,9 @@ pub mod exports {
         };
         let r = crate::simp::types::simp(m, args[1].clone())?;
         if is_true(r.expr()) || is_false(r.expr()) {
-            let d = decided(m, &args[2])?;
-            return Ok(match d {
-                Some(true) => TransformStep::visit(args[3].clone()),
-                Some(false) => TransformStep::visit(args[4].clone()),
+            return Ok(match decided_ctor(m, &args[2])? {
+                Some((true, _)) => TransformStep::visit(args[3].clone()),
+                Some((false, _)) => TransformStep::visit(args[4].clone()),
                 None => dcontinue(),
             });
         }
@@ -210,28 +211,17 @@ pub mod exports {
         let i = args[2].clone();
         let r = crate::simp::types::simp(m, c.clone())?;
         if is_true(r.expr()) || is_false(r.expr()) {
-            // Up to v4.34 the branch takes the proof `isTrue`/`isFalse` carries (`decided_ctor`).
-            return {
-                let hint_proof = Expr::proj(N_DECIDABLE.get().clone(), Nat::small(1), i.clone());
-                Ok(match decided(m, &i)? {
-                    Some(true) => {
-                        let h = crate::meta::app_builder::mk_expected_prop_hint(hint_proof, c);
-                        TransformStep::visit(crate::data::vocab::expr2::head_beta(Expr::app(
-                            args[3].clone(),
-                            h,
-                        )))
-                    }
-                    Some(false) => {
-                        let not_c = Expr::app(mk_const(N_NOT.get()), c);
-                        let h = crate::meta::app_builder::mk_expected_prop_hint(hint_proof, not_c);
-                        TransformStep::visit(crate::data::vocab::expr2::head_beta(Expr::app(
-                            args[4].clone(),
-                            h,
-                        )))
-                    }
-                    None => dcontinue(),
-                })
+            let branch = |b: &Expr, h: Expr| {
+                TransformStep::visit(crate::data::vocab::expr2::head_beta(Expr::app(
+                    b.clone(),
+                    h,
+                )))
             };
+            return Ok(match decided_ctor(m, &i)? {
+                Some((true, h)) => branch(&args[3], h),
+                Some((false, h)) => branch(&args[4], h),
+                None => dcontinue(),
+            });
         }
         Ok(dcontinue())
     }

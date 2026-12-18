@@ -1421,7 +1421,7 @@ pub fn mk_simp_context_full(
                 meta(t),
                 crate::core::rt::message::of_str(
                     // v4.33/v4.34's wording (spec 036).
-                    "Tactic `dsimp` does not support the `discharger` option",
+                    "Tactic `dsimp` does not support the `discharger' option",
                 ),
             );
         }

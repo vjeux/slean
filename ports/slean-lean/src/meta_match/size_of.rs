@@ -1126,10 +1126,7 @@ pub fn mk_size_of_instances(m: &mut MetaM<'_>, type_name: &Name) -> R<()> {
             );
             let is_pred =
                 crate::meta::basic_misc::exports::is_inductive_predicate(m, type_name.clone())?;
-            // spec 036 FR5: `isLargeEliminating` guard was added in v4.35.
-            let large =
-                crate::meta_match::constructions::cases_on::is_large_eliminating(m, type_name)?;
-            if !(has_size_of && gen_size_of && !is_pred && large) {
+            if !(has_size_of && gen_size_of && !is_pred) {
                 return Ok(());
             }
             let msg_name = type_name.clone();

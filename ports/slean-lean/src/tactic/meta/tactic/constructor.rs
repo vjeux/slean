@@ -45,15 +45,13 @@ pub fn init() {
     ));
 }
 
-/// `mvarId.constructorCore cfg findAll`: `apply` with the first constructor that applies; the
-/// new goals and the constructors that apply, in declaration order (only the first unless
-/// `findAll`).
-pub fn constructor_core(
+/// `mvarId.constructor cfg`: `apply` with the first constructor of the target's inductive type
+/// that applies (in declaration order); a constructor that fails to apply is skipped as is.
+pub fn constructor(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
     cfg: &ApplyConfig,
-    find_all: bool,
-) -> MetaResult<(List<MVarId>, Vec<Name>)> {
+) -> MetaResult<List<MVarId>> {
     m.with_mvar_context(mvar_id, |m| {
         check_not_assigned(m, mvar_id, NAME_CONSTRUCTOR.get())?;
         let target = get_type_prime(m, mvar_id)?;
@@ -65,42 +63,19 @@ pub fn constructor_core(
                 Some(MSG_NOT_INDUCTIVE.get()),
             );
         };
-        let mut matching = Vec::new();
         for ctor in ctors {
-            // `withoutModifyingState do return (← observing? (mvarId.apply ...)).isSome`
-            let s = m.save_state()?;
-            let c = Expr::r#const(ctor.clone(), us.clone());
-            let applies = lean_obj::except::try_catch(
+            let c = Expr::r#const(ctor, us.clone());
+            let applied = lean_obj::except::try_catch(
                 m,
-                |m| apply(m, mvar_id, c, cfg, None).map(|_| true),
-                |_, _| Ok(false),
-            );
-            m.restore(&s)?;
-            if applies? {
-                matching.push(ctor);
-                if !find_all {
-                    break;
-                }
+                |m| apply(m, mvar_id, c, cfg, None).map(Some),
+                |_, _| Ok(None),
+            )?;
+            if let Some(gs) = applied {
+                return Ok(gs);
             }
         }
-        let Some(ctor) = matching.first().cloned() else {
-            return throw_tactic_ex(m, NAME_CONSTRUCTOR.get(), mvar_id, Some(MSG_NO_CTOR.get()));
-        };
-        let gs = apply(m, mvar_id, Expr::r#const(ctor, us), cfg, None)?;
-        Ok((gs, matching))
+        throw_tactic_ex(m, NAME_CONSTRUCTOR.get(), mvar_id, Some(MSG_NO_CTOR.get()))
     })
-}
-
-/// `mvarId.constructor cfg`.
-#[allow(unreachable_code)]
-pub fn constructor(
-    m: &mut MetaM<'_>,
-    mvar_id: &MVarId,
-    cfg: &ApplyConfig,
-) -> MetaResult<List<MVarId>> {
-    // spec 036 FR4: held on <= v4.34 (it differs there): Rust callers reach the compiled original.
-
-    Ok(constructor_core(m, mvar_id, cfg, false)?.0)
 }
 
 /// `mvarId.existsIntro w`: the constructor of the target's one-constructor type (with at least
@@ -135,20 +110,6 @@ pub fn exists_intro(m: &mut MetaM<'_>, mvar_id: &MVarId, w: Expr) -> MetaResult<
 /// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
     use super::*;
-    use lean_obj::LArray;
-    use lean_types::Prod;
-
-    #[lean_obj::lean_export("Lean.MVarId.constructorCore", boxed)]
-    pub fn constructor_core(
-        m: &mut MetaM<'_>,
-        mvar_id: MVarId,
-        cfg: ApplyConfig,
-        find_all: bool,
-    ) -> MetaResult<Prod<List<MVarId>, LArray<Name>>> {
-        crate::tactic::init_ports();
-        let (gs, ctors) = super::constructor_core(m, &mvar_id, &cfg, find_all)?;
-        Ok(Prod::new(gs, LArray::from_vec(ctors)))
-    }
 
     #[lean_obj::lean_export("Lean.MVarId.constructor", boxed)]
     pub fn constructor(

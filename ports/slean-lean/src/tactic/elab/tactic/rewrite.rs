@@ -249,14 +249,15 @@ pub fn rewrite_target(
     replace_main_goal(t, &List::cons(g2, r.mvar_ids().clone()))
 }
 
-/// `rewriteLocalDeclCore stx symm fvarId config`: the hypothesis rewritten; its replacement.
-pub fn rewrite_local_decl_core(
+/// `rewriteLocalDecl stx symm fvarId config`: the hypothesis rewritten (`replaceLocalDecl`, outside
+/// `Term.withSynthesize`: issues #2711 and #2727).
+pub fn rewrite_local_decl(
     t: &mut TacticM<'_>,
     stx: &Syntax,
     symm: bool,
     fvar_id: &FVarId,
     config: &RewriteConfig,
-) -> TacticResult<FVarId> {
+) -> TacticResult<()> {
     with_main_context(t, |t| {
         let r = with_synthesize(t, |t| {
             with_main_context(t, |t| {
@@ -280,33 +281,19 @@ pub fn rewrite_local_decl_core(
             r.e_new().clone(),
             r.eq_proof().clone(),
         )?;
-        let (new_fvar, new_goal) = (res.fvar_id.clone(), res.mvar_id.clone());
-        replace_main_goal(t, &List::cons(new_goal, r.mvar_ids().clone()))?;
-        Ok(new_fvar)
+        replace_main_goal(t, &List::cons(res.mvar_id.clone(), r.mvar_ids().clone()))
     })
 }
 
-/// `rewriteLocalDecl stx symm fvarId config`.
-pub fn rewrite_local_decl(
-    t: &mut TacticM<'_>,
-    stx: &Syntax,
-    symm: bool,
-    fvar_id: &FVarId,
-    config: &RewriteConfig,
-) -> TacticResult<()> {
-    rewrite_local_decl_core(t, stx, symm, fvar_id, config).map(drop)
-}
-
-/// `foldRWRulesSeq token rwRulesSeqStx init x`: `x` folded over the rewrite rules, each under its
-/// tactic info; a rule naming a global definition with equation theorems (and not a local) tries
-/// each equation theorem in turn.
-pub fn fold_rw_rules_seq<A: Clone>(
+/// `withRWRulesSeq token rwRulesSeqStx x`: `x` run on each rewrite rule, under its tactic info; a
+/// rule naming a global definition with equation theorems (and not a local) tries each equation
+/// theorem in turn.
+pub fn with_rw_rules_seq(
     t: &mut TacticM<'_>,
     token: &Syntax,
     rw_rules_seq_stx: &Syntax,
-    init: A,
-    x: &dyn Fn(&mut TacticM<'_>, A, bool, Syntax) -> TacticResult<A>,
-) -> TacticResult<A> {
+    x: &dyn Fn(&mut TacticM<'_>, bool, Syntax) -> TacticResult<()>,
+) -> TacticResult<()> {
     use crate::tactic::elab::tactic::basic::{
         with_main_context, with_ref, with_tactic_info_context,
     };
@@ -322,7 +309,6 @@ pub fn fold_rw_rules_seq<A: Clone>(
         &crate::tactic::syntax::mk_null_node(vec![token.clone(), lbrak]),
         |_| Ok(()),
     )?;
-    let mut acc = init;
     let num_rules = rules.len().div_ceil(2);
     for i in 0..num_rules {
         let rule = rules[i * 2].clone();
@@ -330,19 +316,18 @@ pub fn fold_rw_rules_seq<A: Clone>(
             .get(i * 2 + 1)
             .cloned()
             .unwrap_or_else(Syntax::missing);
-        let acc0 = acc.clone();
         let rule2 = rule.clone();
         let null = crate::tactic::syntax::mk_null_node(vec![rule.clone(), sep]);
-        let acc2 = with_tactic_info_context(t, &null, move |t| {
+        with_tactic_info_context(t, &null, move |t| {
             with_ref(t, &rule2.clone(), move |t| {
                 let symm = !syntax::is_none(&syntax::arg(&rule2, 0));
                 let term = syntax::arg(&rule2, 1);
-                let process_id = |t: &mut TacticM<'_>, id: &Syntax| -> TacticResult<A> {
+                let process_id = |t: &mut TacticM<'_>, id: &Syntax| -> TacticResult<()> {
                     let local = with_main_context(t, |t| {
                         crate::elab::term::term_elab_m::is_local_ident_q(t.inner_mut(), id.clone())
                     })?;
                     if local.get().is_some() {
-                        return x(t, acc0.clone(), symm, term.clone());
+                        return x(t, symm, term.clone());
                     }
                     let decl_name = match t.try_catch_restore(
                         |t| {
@@ -355,12 +340,12 @@ pub fn fold_rw_rules_seq<A: Clone>(
                         |_, _| Ok(None),
                     )? {
                         Some(n) => n,
-                        None => return x(t, acc0.clone(), symm, term.clone()),
+                        None => return x(t, symm, term.clone()),
                     };
                     let eq_thms =
                         crate::meta::eqns::exports::get_eqns_for_q(meta(t), decl_name.clone())?;
                     let Some(eq_thms) = eq_thms.get().cloned() else {
-                        return x(t, acc0.clone(), symm, term.clone());
+                        return x(t, symm, term.clone());
                     };
                     let eq_thms: Vec<Name> = eq_thms.iter().cloned().collect();
                     let hint = if eq_thms.len() == 1 {
@@ -395,16 +380,15 @@ pub fn fold_rw_rules_seq<A: Clone>(
                         true,
                     )?;
                     // `go eqThms.toList`: each equation theorem, backtracking to the next.
-                    fn go<A: Clone>(
+                    fn go(
                         t: &mut TacticM<'_>,
-                        x: &dyn Fn(&mut TacticM<'_>, A, bool, Syntax) -> TacticResult<A>,
-                        acc: &A,
+                        x: &dyn Fn(&mut TacticM<'_>, bool, Syntax) -> TacticResult<()>,
                         symm: bool,
                         id: &Syntax,
                         decl_name: &Name,
                         hint: &lean_types::lean::message::MessageData,
                         thms: &[Name],
-                    ) -> TacticResult<A> {
+                    ) -> TacticResult<()> {
                         match thms.split_first() {
                             None => crate::tactic::meta::tactic::util::throw_error(
                                 meta(t),
@@ -430,13 +414,13 @@ pub fn fold_rw_rules_seq<A: Clone>(
                                     .into_obj(),
                                 );
                                 t.or_else(
-                                    |t| x(t, acc.clone(), symm, stx),
-                                    |t| go(t, x, acc, symm, id, decl_name, hint, rest),
+                                    |t| x(t, symm, stx),
+                                    |t| go(t, x, symm, id, decl_name, hint, rest),
                                 )
                             }
                         }
                     }
-                    go(t, x, &acc0, symm, id, &decl_name, &hint, &eq_thms)
+                    go(t, x, symm, id, &decl_name, &hint, &eq_thms)
                 };
                 match term.view() {
                     SyntaxView::Ident { .. } => process_id(t, &term),
@@ -445,25 +429,12 @@ pub fn fold_rw_rules_seq<A: Clone>(
                     {
                         process_id(t, &syntax::arg(&term, 1))
                     }
-                    _ => x(t, acc0.clone(), symm, term.clone()),
+                    _ => x(t, symm, term.clone()),
                 }
             })
         })?;
-        acc = acc2;
     }
-    Ok(acc)
-}
-
-/// `withRWRulesSeq token rwRulesSeqStx x`.
-pub fn with_rw_rules_seq(
-    t: &mut TacticM<'_>,
-    token: &Syntax,
-    rw_rules_seq_stx: &Syntax,
-    x: &dyn Fn(&mut TacticM<'_>, bool, Syntax) -> TacticResult<()>,
-) -> TacticResult<()> {
-    fold_rw_rules_seq(t, token, rw_rules_seq_stx, (), &|t, (), symm, term| {
-        x(t, symm, term)
-    })
+    Ok(())
 }
 
 /// `evalRewriteSeq`: `rw [rules] at loc` / `rewrite [rules] at loc`, each rule through the
@@ -522,22 +493,6 @@ pub mod exports {
         super::rewrite_local_decl(t, &stx, symm, &fvar_id, &config)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.foldRWRulesSeq", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
-    pub fn fold_rw_rules_seq(
-        t: &mut TacticM<'_>,
-        token: Syntax,
-        rw_rules_seq_stx: &Syntax,
-        init: Obj,
-        x: Obj,
-    ) -> TacticResult<Obj> {
-        crate::tactic::init_ports();
-        let x = Closure::from_obj(x);
-        super::fold_rw_rules_seq(t, &token, rw_rules_seq_stx, init, &|t, acc, symm, term| {
-            x.call(t, vec![acc, Obj::boxed(symm as usize), term.into_obj()])
-                .map_err(Exception::from_obj)
-        })
-    }
-
     #[lean_obj::lean_export("Lean.Elab.Tactic.withRWRulesSeq", boxed)]
     pub fn with_rw_rules_seq(
         t: &mut TacticM<'_>,
@@ -565,18 +520,6 @@ pub mod exports {
     ) -> TacticResult<RewriteResult> {
         crate::tactic::init_ports();
         super::elab_rewrite(t, &mvar_id, &e, &stx, symm, &config)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.rewriteLocalDeclCore", boxed)]
-    pub fn rewrite_local_decl_core(
-        t: &mut TacticM<'_>,
-        stx: Syntax,
-        symm: bool,
-        fvar_id: FVarId,
-        config: RewriteConfig,
-    ) -> TacticResult<FVarId> {
-        crate::tactic::init_ports();
-        super::rewrite_local_decl_core(t, &stx, symm, &fvar_id, &config)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.finishElabRewrite", boxed)]

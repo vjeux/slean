@@ -4,35 +4,6 @@
 use super::*;
 use lean_types::lean::declaration::{ConstantValApi, RecursorValApi};
 
-/// `mkRecOnViaCasesOn? declName`: `recOn` as `casesOn`, for the types whose `casesOn` is built
-/// from projections.
-pub fn mk_rec_on_via_cases_on_q(m: &mut MetaM<'_>, decl_name: &Name) -> R<Option<DefinitionVal>> {
-    let cases_on_name = crate::core::aux_recursor::mk_cases_on_name(decl_name.clone());
-    if !has_const(m, &cases_on_name) {
-        return Ok(None);
-    }
-    if !super::cases_on::is_cases_on_via_projs(m, decl_name)? {
-        return Ok(None);
-    }
-    let cases_on_info = get_const_val(m, &cases_on_name)?;
-    let lps = cases_on_info.level_params().clone();
-    let us = list(
-        vec_of(&lps)
-            .into_iter()
-            .map(lean_types::lean::level::Level::param)
-            .collect(),
-    );
-    let value = Expr::r#const(cases_on_name, us);
-    Ok(Some(mk_definition_val_inferring_unsafe(
-        m,
-        crate::core::aux_recursor::mk_rec_on_name(decl_name.clone()),
-        lps,
-        cases_on_info.r#type().clone(),
-        value,
-        ReducibilityHints::abbrev(),
-    )))
-}
-
 /// `mkRecOn n`: declares `n.recOn`.
 pub fn mk_rec_on(m: &mut MetaM<'_>, n: &Name) -> R<()> {
     use super::ConstantInfoOwnedExt;
@@ -41,11 +12,8 @@ pub fn mk_rec_on(m: &mut MetaM<'_>, n: &Name) -> R<()> {
     let ConstantInfoOwned::Rec(rec_info) = c.view_owned() else {
         return throw_error(m, m!(rec_name, " not a recinfo"));
     };
-    // spec 036 FR5: `mkRecOnViaCasesOn?` was added in v4.35; <= v4.34 builds from `rec` directly.
-    let via_cases = mk_rec_on_via_cases_on_q(m, n)?;
-    let decl = match via_cases {
-        Some(d) => d,
-        None => {
+    let decl = {
+        {
             let cval = rec_info.to_constant_val().clone();
             m.forall_telescope(cval.r#type().clone(), false, |m, xs, t| {
                 let us = list(
@@ -89,16 +57,6 @@ pub fn mk_rec_on(m: &mut MetaM<'_>, n: &Name) -> R<()> {
 /// The compiled entries.
 pub mod exports {
     use super::*;
-
-    #[lean_obj::lean_export("Lean.mkRecOnViaCasesOn?", boxed)]
-    pub fn mk_rec_on_via_cases_on_q(
-        m: &mut MetaM<'_>,
-        decl_name: Name,
-    ) -> R<lean_types::Option<DefinitionVal>> {
-        Ok(lean_types::Option::from_option(
-            super::mk_rec_on_via_cases_on_q(m, &decl_name)?,
-        ))
-    }
 
     #[lean_obj::lean_export("Lean.mkRecOn", boxed)]
     pub fn mk_rec_on(m: &mut MetaM<'_>, n: Name) -> R<()> {

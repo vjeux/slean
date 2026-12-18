@@ -790,62 +790,6 @@ pub mod exports {
         )))
     }
 
-    /// `Nat.reduceLog2`.
-    #[lean_obj::builtin_dsimproc(
-        decl = "Nat.reduceLog2",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:54",
-        keys = "c:Nat.log2:1 *",
-        sets = "simp seval"
-    )]
-    #[lean_obj::lean_export("Nat.reduceLog2", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-    pub fn reduce_log2(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_unary(m, e, N_LOG2.get(), 1, |n| {
-            slean_init::arith::init::data::nat::log2::log2(n)
-        })
-    }
-    /// `Nat.reducePowMod`.
-    #[lean_obj::builtin_dsimproc(
-        decl = "Nat.reducePowMod",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:83",
-        keys = "c:Nat.powMod:3 * * *",
-        sets = "simp seval"
-    )]
-    #[lean_obj::lean_export("Nat.reducePowMod", monad = MetaSimpM, boxed, red_arg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed, types(x0 = "lean_types::lean::expr::Expr"))]
-    pub fn reduce_pow_mod(
-        m: &mut SimpM<'_>,
-        e: impl std::borrow::Borrow<Expr>,
-    ) -> R<TransformStep> {
-        // `e` is borrowed by v4.37's compiled signature and owned before.
-        let e: &Expr = e.borrow();
-        let Some(args) = match_expr(&e, N_POW_MOD.get(), 3) else {
-            return Ok(dcontinue());
-        };
-        let Some(b) = from_expr(m, &args[0])? else {
-            return Ok(dcontinue());
-        };
-        let Some(k) = from_expr(m, &args[1])? else {
-            return Ok(dcontinue());
-        };
-        let Some(md) = from_expr(m, &args[2])? else {
-            return Ok(dcontinue());
-        };
-        if md.is_zero() {
-            let warning = {
-                use lean_types::init::meta_types::SimpConfigApi as _;
-                m.simp_ctx().config().warn_exponents()
-            };
-            if !crate::env::safe_exponentiation::check_exponent(
-                m.meta_m().inner_mut(),
-                k.clone(),
-                warning,
-            )? {
-                return Ok(dcontinue());
-            }
-        }
-        Ok(TransformStep::done(crate::data::vocab::expr::mk_nat_lit(
-            pow_mod(&b, &k, &md),
-        )))
-    }
     #[lean_obj::builtin_dsimproc(
         decl = "Nat.reduceAnd",
         lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:95",

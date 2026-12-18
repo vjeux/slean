@@ -727,35 +727,6 @@ fn core_state(
     )
 }
 
-/// `shellMain.writeFileAtomically name f`: `f` writes a temporary file next to `name`, renamed to
-/// it once flushed; on an error the temporary is removed.
-pub fn write_file_atomically(
-    name: FilePath,
-    f: impl FnOnce(&Obj) -> IoResult<Obj>,
-) -> IoResult<Obj> {
-    let pid = sh::os_get_pid()?;
-    let temp_name = slean_init::system::init::system::file_path::add_extension(
-        name.clone(),
-        &LString::new(&format!("tmp{pid}")),
-    );
-    let run = || -> IoResult<Obj> {
-        let handle = lean_types::externs::init::system::io::mk(&temp_name, 1)?;
-        f(&handle)?;
-        lean_types::externs::init::system::io::flush(&handle)?;
-        drop(handle);
-        lean_types::externs::init::system::io::rename(&temp_name, &name)
-    };
-    match run() {
-        Ok(v) => Ok(v),
-        Err(e) => {
-            if slean_init::system::init::system::io::path_exists(&temp_name) {
-                lean_types::externs::init::system::io::remove_file(&temp_name)?;
-            }
-            Err(e)
-        }
-    }
-}
-
 /// spec 031 FR66: whether [`shell_main`] returns its exit code at its end instead of ending the
 /// process there (`lean --lake-worker`, which runs one module's `lean` after another in one
 /// process). Set once, by the worker at its start.
@@ -925,8 +896,14 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
             let (env, main_module_name, file_name) =
                 (env.clone(), main_module_name.clone(), file_name.clone());
             let lean_opts = opts.lean_opts().clone();
-            write_file_atomically(c.clone(), move |out| {
-                let out = out.clone();
+            let Ok(out) = lean_types::externs::init::system::io::mk(c, 1) else {
+                eprintln(LString::new(&format!(
+                    "failed to create '{}'",
+                    c.to_string().as_str()
+                )))?;
+                return Ok(1);
+            };
+            {
                 // Run now by `profileitIOUnsafe`, on this thread (spec 003 FR13).
                 let act = Closure::from_fn_local(1, move |_world| {
                     let ctx = core_context(file_name.clone());
@@ -955,13 +932,15 @@ pub fn shell_main(args: lean_types::List<LString>, opts: ShellOptions) -> IoResu
                     });
                     lean_obj::closure::est_out(r.map_err(|e| e.into_obj()))
                 });
-                ::lean_obj::retype_result(crate::data::util::profile::profileit_io_unsafe(
-                    &LString::new("C code generation"),
-                    &lean_opts,
-                    act.into_obj(),
-                    Name::anonymous(),
-                ))
-            })?;
+                let r: IoResult<Obj> =
+                    ::lean_obj::retype_result(crate::data::util::profile::profileit_io_unsafe(
+                        &LString::new("C code generation"),
+                        &lean_opts,
+                        act.into_obj(),
+                        Name::anonymous(),
+                    ));
+                r?;
+            }
         }
         if let Some(bc) = opts.bc_file_name_q().get() {
             sh::init_llvm()?;
@@ -1038,21 +1017,10 @@ pub mod entries {
     pub fn throw_too_large(opt: &LString) -> Result<(), lean_types::Boxed<u32>> {
         super::throw_too_large(opt.as_str()).map_err(lean_types::Boxed::new)
     }
-
-    /// `shellMain.writeFileAtomically name f` (`f` a compiled `IO.FS.Handle → IO Unit`).
-    #[lean_obj::lean_export("_private.Lean.Shell.0.Lean.shellMain.writeFileAtomically", io, boxed)]
-    pub fn write_file_atomically(name: FilePath, f: Obj) -> IoResult<()> {
-        super::write_file_atomically(name, move |h| {
-            run_io(&Closure::cast_ref(&f).apply1(h.clone()))
-        })
-        .map(drop)
-    }
 }
 /// The C++ runtime's `@[extern]` declarations of Lean/Shell.lean and the module's compiled constants.
 mod sh {
     lean_obj::import! {
-        /// `Std.Internal.UV.System.osGetPid`
-        pub fn os_get_pid() -> core::result::Result<u64, lean_types::init::system::io_error::Error> = "lean_uv_os_getpid";
     /// `_private.Lean.Shell.0.Lean.Internal.isDebug`
     #[slot]
     pub fn is_debug(x0: lean_obj::Obj) -> bool = "lean_internal_is_debug";

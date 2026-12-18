@@ -1474,10 +1474,10 @@ pub fn simp_m_run(
 pub mod exports {
 
     /// `instance : Inhabited (SimpM α) := ⟨fun _ _ _ => default⟩`'s function
-    /// (`instInhabitedSimpM._redArg._lam_0`, over the methods, context and state references and
+    /// (`instInhabitedSimpM._lam_0`, over the methods, context and state references and
     /// MetaM's four): `throw default`, the exception `.error .missing default`.
     #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export("Lean.Meta.Simp.instInhabitedSimpM._redArg._lam_0", world, boxed)]
+    #[lean_obj::lean_export("Lean.Meta.Simp.instInhabitedSimpM._lam_0", world, boxed)]
     pub fn inst_inhabited_simp_m_lam(
         _methods: &Obj,
         _ctx: &Obj,
@@ -1500,19 +1500,14 @@ pub mod exports {
     lean_obj::import! {
         // The instance's function: the lambda above (a Rust export once switched on).
         pap fn inst_inhabited_simp_m_pap() -> lean_obj::closure::Closure =
-            "l_Lean_Meta_Simp_instInhabitedSimpM___redArg___lam__0___boxed" / 8;
+            "l_Lean_Meta_Simp_instInhabitedSimpM___lam__0___boxed" / 8;
     }
 
-    /// `instInhabitedSimpM._redArg`: the instance's `default`, the lambda above.
-    #[lean_obj::lean_export("Lean.Meta.Simp.instInhabitedSimpM._redArg", world, boxed)]
-    pub fn inst_inhabited_simp_m_red_arg() -> Obj {
-        inst_inhabited_simp_m_pap().into_obj()
-    }
-
-    /// `instance : Inhabited (SimpM α)` (the structure is its one field, unboxed).
+    /// `instance : Inhabited (SimpM α)` (the structure is its one field, unboxed): the lambda
+    /// above.
     #[lean_obj::lean_export("Lean.Meta.Simp.instInhabitedSimpM", erased = [0])]
     pub fn inst_inhabited_simp_m() -> lean_types::init::prelude::Inhabited<Obj> {
-        lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_simp_m_red_arg())
+        lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_simp_m_pap().into_obj())
     }
 
     #[lean_obj::lean_export("Lean.Meta.Simp.mkCongrSimp?", monad = MetaSimpM, boxed)]

@@ -1425,12 +1425,6 @@ pub mod lean {
                     pub static UNUSED_R_CASES_PATTERN: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Tactic_RCases_linter_unusedRCasesPattern";
                 }
             }
-            pub mod rwa {
-                lean_obj::global! {
-                    /// `Lean.Elab.Tactic.linter.unnecessaryRwa`
-                    pub static UNNECESSARY_RWA: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Tactic_linter_unnecessaryRwa";
-                }
-            }
             pub mod simp {
                 lean_obj::global! {
                     /// `Lean.Elab.Tactic.linter.unusedSimpArgs`

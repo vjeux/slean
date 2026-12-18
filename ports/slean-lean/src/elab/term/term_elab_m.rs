@@ -416,9 +416,9 @@ pub fn is_tactic_or_postponed_hole_q(m: &mut TermM<'_>, e: &Expr) -> TermResult<
 }
 
 /// `mkTermInfo elaborator stx e expectedType? lctx? isBinder isDisplayableTerm`: the term's info,
-/// or the hole a later elaboration fills (unless a nested elaboration already emitted it).
+/// or the hole a later elaboration fills.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Elab.Term.mkTermInfo", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x8 borrowed, x9 borrowed, x12 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Elab.Term.mkTermInfo", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn mk_term_info(
     m: &mut TermM<'_>,
     elaborator: Name,
@@ -435,11 +435,7 @@ pub fn mk_term_info(
         ElabInfo, ElabInfoApi, Info, InfoApi, TermInfo, TermInfoApi,
     };
     if let Some(mvar_id) = is_tactic_or_postponed_hole_q(m, &e)?.get() {
-        // version-diff 4.34..4.35 (V4_35): before v4.35 the hole is returned even when a nested
-        // elaboration emitted it already.
-        if !has_info_hole_for(m, mvar_id)? {
-            return Ok(lean_types::init::core::Sum::inr(mvar_id.clone()));
-        }
+        return Ok(lean_types::init::core::Sum::inr(mvar_id.clone()));
     }
     let e = remove_save_info_annotation(e);
     let lctx = match lctx_q.get() {
@@ -1751,27 +1747,13 @@ pub fn postpone_elab_term(
     })
 }
 
-/// `checkDeprecatedCore constName allowSuggestion`: the deprecation linter, unless switched off.
-#[lean_obj::lean_export("Lean.Elab.Term.checkDeprecatedCore", boxed, red_arg(x0, x1, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-pub fn check_deprecated_core(
-    m: &mut TermM<'_>,
-    const_name: Name,
-    allow_suggestion: bool,
-) -> TermResult<()> {
-    // v4.37 passes a hint instead (`.ident` for `allowSuggestion := true`, `.none` for `false`, as
-    // its `mkConst` does), reads `inPattern` and Core's `checkDeprecated`: held there.
-    {
-        if m.ctx().check_deprecated() {
-            {
-                crate::elab::linter::deprecated::entries::check_deprecated(
-                    m.inner_mut(),
-                    const_name,
-                    allow_suggestion,
-                )?;
-            }
-        }
-        Ok(())
+/// `checkDeprecatedCore constName`: the deprecation linter, unless switched off.
+#[lean_obj::lean_export("Lean.Elab.Term.checkDeprecatedCore", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
+pub fn check_deprecated_core(m: &mut TermM<'_>, const_name: Name) -> TermResult<()> {
+    if m.ctx().check_deprecated() {
+        crate::elab::linter::deprecated::entries::check_deprecated(m.inner_mut(), const_name)?;
     }
+    Ok(())
 }
 
 /// `mkConst constName explicitLevels`: the constant with the explicit universe levels, then fresh
@@ -1785,7 +1767,7 @@ pub fn mk_const(
     // version-diff 4.34..4.35 (V4_35): `allowSuggestion := false` (from v4.35) is what v4.34 does
     // without the parameter.
     use lean_types::lean::declaration::ConstantValApi;
-    check_deprecated_core(m, const_name.clone(), false)?;
+    check_deprecated_core(m, const_name.clone())?;
     let cinfo = get_const_val(m, const_name.clone())?;
     let n_explicit = explicit_levels.iter().count();
     let n_params = cinfo.level_params().iter().count();
@@ -1818,7 +1800,7 @@ pub fn check_deprecated(m: &mut TermM<'_>, r: &Syntax, e: &Expr) -> TermResult<(
     let f = crate::data::vocab::expr::get_app_fn(e);
     if let ExprView::Const { decl_name, .. } = f.view() {
         let decl_name = decl_name.clone();
-        return with_ref(m, r, |m| check_deprecated_core(m, decl_name, true));
+        return with_ref(m, r, |m| check_deprecated_core(m, decl_name));
     }
     Ok(())
 }
@@ -3803,44 +3785,6 @@ pub fn contains_pending_mvar(
 ) -> core::result::Result<bool, Exception> {
     let mut cache = std::collections::HashSet::new();
     Ok(!contains_pending_mvar_visit(m, &e, &mut cache)?)
-}
-
-/// `hasInfoHoleFor.go mvarId t`: whether the tree has a hole for `mvarId`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.hasInfoHoleFor.go",
-    boxed
-)]
-pub fn has_info_hole_for_go(
-    mvar_id: &MVarId,
-    t: &lean_types::lean::elab::info_tree::types::InfoTree,
-) -> bool {
-    use lean_types::lean::elab::info_tree::types::InfoTreeView;
-    match t.view() {
-        InfoTreeView::Hole { mvar_id: m2 } => {
-            slean_rt::containers::name::quick_cmp(
-                Name::cast_ref(m2.as_obj()),
-                Name::cast_ref(mvar_id.as_obj()),
-            ) == std::cmp::Ordering::Equal
-        }
-        InfoTreeView::Context { t, .. } => has_info_hole_for_go(mvar_id, t),
-        InfoTreeView::Node { children, .. } => {
-            crate::data::data::persistent_array::to_array(children)
-                .iter()
-                .any(|c| has_info_hole_for_go(mvar_id, c))
-        }
-        _ => false,
-    }
-}
-
-/// `hasInfoHoleFor mvarId`: whether the current info trees have a hole for `mvarId`.
-#[lean_obj::lean_export("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.hasInfoHoleFor", boxed, red_arg(x0 borrowed, x6 borrowed, void), red_arg_boxed)]
-pub fn has_info_hole_for(m: &mut TermM<'_>, mvar_id: &MVarId) -> TermResult<bool> {
-    use crate::elab::info_tree::main::InfoTreeM;
-    use lean_types::lean::elab::info_tree::types::InfoStateApi;
-    let trees = m.get_info_state().trees().clone();
-    Ok(crate::data::data::persistent_array::to_array(&trees)
-        .iter()
-        .any(|t| has_info_hole_for_go(mvar_id, t)))
 }
 
 /// `withDeclName name x`: `x` elaborating the declaration `name` (also its info context parent
@@ -6926,10 +6870,10 @@ pub fn inst_monad_macro_adapter_lam_1(m: &mut TermM<'_>, next: Obj) -> TermResul
     Ok(Obj::boxed(0))
 }
 
-/// `instInhabitedTermElabM`'s `default := throw default` (its `_redArg._lam_0`): the captured
-/// default exception, thrown.
+/// `instInhabitedTermElabM`'s `default := throw default` (its `_lam_0`): the captured default
+/// exception, thrown.
 #[lean_obj::lean_export(
-    "Lean.Elab.Term.instInhabitedTermElabM._redArg._lam_0",
+    "Lean.Elab.Term.instInhabitedTermElabM._lam_0",
     via = "Lean.Elab.Term.TermElabM",
     boxed
 )]
@@ -7423,13 +7367,12 @@ pub fn inst_to_snapshot_tree_tactic_parsed_snapshot_go(
     Obj::new_ctor(0, [element, LArray::from_vec(children).into_obj()], 0).finish()
 }
 
-/// `instance : Inhabited (TermElabM α) where default := throw default`, its `_redArg`: the action
-/// throwing `default : Exception` (`_lam_0` over it).
-#[lean_obj::lean_export("Lean.Elab.Term.instInhabitedTermElabM._redArg", world, boxed)]
-pub fn inst_inhabited_term_elab_m_red_arg() -> Obj {
+/// `instance : Inhabited (TermElabM α) where default := throw default`: the action throwing
+/// `default : Exception` (`_lam_0` over it).
+fn throw_default_exception() -> Obj {
     lean_obj::import! {
         pap fn throw_default(ex: lean_obj::Obj) -> lean_obj::closure::Closure =
-            "l_Lean_Elab_Term_instInhabitedTermElabM___redArg___lam__0___boxed" / 8;
+            "l_Lean_Elab_Term_instInhabitedTermElabM___lam__0___boxed" / 8;
     }
     // `default : Exception` = `.error .missing default`
     let ex = Obj::new_ctor(
@@ -7447,10 +7390,10 @@ pub fn inst_inhabited_term_elab_m_red_arg() -> Obj {
     throw_default(ex).into_obj()
 }
 
-/// `instInhabitedTermElabM α` (`α` erased): [`inst_inhabited_term_elab_m_red_arg`] as the `Inhabited` instance.
+/// `instInhabitedTermElabM α` (`α` erased): [`throw_default_exception`] as the `Inhabited` instance.
 #[lean_obj::lean_export("Lean.Elab.Term.instInhabitedTermElabM", erased = [0])]
 pub fn inst_inhabited_term_elab_m() -> lean_types::init::prelude::Inhabited<Obj> {
-    lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_term_elab_m_red_arg())
+    lean_types::init::prelude::Inhabited::from_obj(throw_default_exception())
 }
 
 /// `levelNames.elem n` in `levelMVarToParam` (its `List.elem` specialization at `Name`).

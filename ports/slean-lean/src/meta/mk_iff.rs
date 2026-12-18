@@ -3,7 +3,7 @@
 //! proves an inductive predicate equivalent to a disjunction of existentials
 //! (`mkIffOfInductivePropImpl`, `mkSumOfProducts`) and its helpers. `MVarId.existsi` and
 //! `splitThenConstructor` build the syntax of their tactic quotations (`refine ⟨?_,?_⟩`,
-//! `constructor!`) and run it with `Tactic.run` in `TermElabM.run` on `Term.Context {}`.
+//! `constructor`) and run it with `Tactic.run` in `TermElabM.run` on `Term.Context {}`.
 
 #![forbid(unsafe_code)]
 
@@ -900,17 +900,12 @@ fn refine_pair_stx(info: SourceInfo) -> Syntax {
     )
 }
 
-/// `` `(tactic| constructor!) ``.
-fn constructor_bang_stx(info: SourceInfo) -> Syntax {
-    let cfg = stx_node(
-        &info,
-        "Lean.Parser.Tactic.optConfig",
-        vec![stx_node(&info, "null", vec![])],
-    );
+/// `` `(tactic| constructor) ``.
+fn constructor_stx(info: SourceInfo) -> Syntax {
     stx_node(
         &info,
-        "Lean.Parser.Tactic.constructorBang",
-        vec![stx_atom(&info, "constructor!"), cfg],
+        "Lean.Parser.Tactic.constructor",
+        vec![stx_atom(&info, "constructor")],
     )
 }
 
@@ -1005,7 +1000,7 @@ pub fn split_then_constructor(m: &mut MetaM<'_>, mvar: MVarId, n: usize) -> R<()
     let (mut mvar, mut n) = (mvar, n);
     loop {
         if n == 0 {
-            let subgoals = run_tactic(m, &mvar, constructor_bang_stx)?;
+            let subgoals = run_tactic(m, &mvar, constructor_stx)?;
             if !subgoals.is_empty() {
                 return crate::meta::imports::throw_error_meta(
                     m,
@@ -1019,7 +1014,7 @@ pub fn split_then_constructor(m: &mut MetaM<'_>, mvar: MVarId, n: usize) -> R<()
             return crate::meta::imports::throw_error_meta(m, crate::m!("expected two subgoals"));
         };
         let (sg1, sg2) = (sg1.clone(), sg2.clone());
-        let subgoals2 = run_tactic(m, &sg1, constructor_bang_stx)?;
+        let subgoals2 = run_tactic(m, &sg1, constructor_stx)?;
         if !subgoals2.is_empty() {
             return crate::meta::imports::throw_error_meta(m, crate::m!("expected no subgoals"));
         }

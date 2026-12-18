@@ -1975,6 +1975,9 @@ fn whnf_imp_go(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
                         if let Some(v) = reduce_nat_q(m, &e1)? {
                             return cache(m, use_cache, &e, v);
                         }
+                        if let Some(v) = reduce_native_q(m, &e1)? {
+                            return cache(m, use_cache, &e, v);
+                        }
                         match unfold_definition_q(m, &e1, false)? {
                             Some(e2) => {
                                 let r = whnf_imp(m, e2)?;
@@ -1988,6 +1991,66 @@ fn whnf_imp_go(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
                 )
             })
         })
+    }
+}
+
+/// `evalConstCheck α typeName constName` (MonadEnv's, at `MetaM`): an abort for a declaration with a
+/// compile error, else `Environment.evalConstCheck`'s value, or its error thrown.
+fn eval_const_check(m: &mut MetaM<'_>, type_name: Name, const_name: Name) -> MetaResult<Obj> {
+    use lean_types::init::prelude::{Except, ExceptView};
+    let env = m.env().clone();
+    if crate::compiler_ir::compiler::ir::compiler_m::has_compile_error(
+        env.clone(),
+        const_name.clone(),
+    ) {
+        return Err(crate::elab::exception::abort_command_exception());
+    }
+    let opts = m.options().clone();
+    let r = Except::<lean_obj::LString, Obj>::from_obj(crate::env::environment::eval_const_check(
+        env, &opts, type_name, const_name,
+    ));
+    match r.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => lean::throw_error_meta(
+            m,
+            crate::data::vocab::message_format::string_to_message_data_port(a0.clone()),
+        ),
+        _ => unreachable!(),
+    }
+}
+
+/// `reduceNative? e`: `Lean.reduceBool c` and `Lean.reduceNat c`, `c` evaluated natively
+/// (`reduceBoolNative`, `reduceNatNative`: `evalConstCheck`) and its value as an expression.
+pub fn reduce_native_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
+    let ExprView::App { r#fn, arg } = e.view() else {
+        return Ok(None);
+    };
+    let (
+        ExprView::Const {
+            decl_name: f_name, ..
+        },
+        ExprView::Const {
+            decl_name: arg_name,
+            ..
+        },
+    ) = (r#fn.view(), arg.view())
+    else {
+        return Ok(None);
+    };
+    let n = |s: &str| crate::data::data::options::name(s);
+    if *f_name == n("Lean.reduceBool") {
+        let v = eval_const_check(m, n("Bool"), arg_name.clone())?;
+        let c = if v.unbox() == Some(1) {
+            "Bool.true"
+        } else {
+            "Bool.false"
+        };
+        Ok(Some(Expr::r#const(n(c), lean_types::List::nil())))
+    } else if *f_name == n("Lean.reduceNat") {
+        let v = eval_const_check(m, n("Nat"), arg_name.clone())?;
+        Ok(Some(crate::data::vocab::expr::mk_nat_lit(Nat::from_obj(v))))
+    } else {
+        Ok(None)
     }
 }
 

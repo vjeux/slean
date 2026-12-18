@@ -650,10 +650,6 @@ fn assign(
     ) {
         return Ok(Step::Unknown);
     }
-    // An instance-typed metavariable's assignment may synthesize an instance (v4.35+).
-    if instance_typed(m, &ctx.xs[i]) {
-        return Ok(Step::Unknown);
-    }
     let Some(xty) = mvar_type(m, &ctx.xs[i]) else {
         return Ok(Step::Unknown);
     };
@@ -735,18 +731,6 @@ fn assign_level(
         return true;
     }
     false
-}
-
-/// Whether the metavariable `x` is instance-typed (`checkTypesAndAssign` may then synthesize).
-fn instance_typed(m: &mut MetaM<'_>, x: &Expr) -> bool {
-    let ExprView::Mvar { mvar_id } = x.view() else {
-        return true;
-    };
-
-    {
-        use lean_types::lean::metavar_context::MetavarContextApi as _;
-        m.mctx().instance_typed_m_vars().contains(mvar_id)
-    }
 }
 
 /// The declared type of the metavariable `x`.

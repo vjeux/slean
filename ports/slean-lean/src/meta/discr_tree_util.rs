@@ -11,13 +11,10 @@ use crate::core::rt::views::*;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::Prod;
-use lean_types::lean::meta::discr_tree::types::{
-    DiscrTree, DiscrTreeApi as _, Key, Trie, TrieApi as _,
-};
+use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, Trie};
 use slean_rt::containers::PersistentHashMapExt as _;
 
 type T = Trie<Obj>;
-type Children = LArray<Prod<Key, T>>;
 
 /// `Trie.size t`.
 pub fn trie_size(t: &T) -> Nat {
@@ -27,31 +24,6 @@ pub fn trie_size(t: &T) -> Nat {
             .fold(t.vs().len() as u64, |n, c| n + go(c.snd()))
     }
     Nat::from_u64(go(t))
-}
-
-/// `Trie.mkNode vs cs`: `.node vs cs`.
-pub fn mk_node(vs: LArray<Obj>, cs: Children) -> T {
-    T::mk(vs, cs)
-}
-
-/// `Trie.asNode t`.
-pub fn as_node(t: &T) -> Prod<LArray<Obj>, Children> {
-    Prod::new(t.vs().clone(), t.children().clone())
-}
-
-/// `Trie.nodeValues t`.
-pub fn node_values(t: &T) -> LArray<Obj> {
-    t.vs().clone()
-}
-
-/// `Trie.nodeChildren t`.
-pub fn node_children(t: &T) -> Children {
-    t.children().clone()
-}
-
-/// `Trie.isEmptyNode t`.
-pub fn is_empty_node(t: &T) -> bool {
-    t.vs().is_empty() && t.children().is_empty()
 }
 
 /// `Trie.fold initialKeys f init t` with a pure `f : σ → Array Key → α → σ`.
@@ -133,26 +105,6 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.size", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
     pub fn trie_size(t: &T) -> Nat {
         super::trie_size(t)
-    }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.mkNode", erased = [0], red_arg(x1, x2))]
-    pub fn mk_node(vs: LArray<Obj>, cs: Children) -> T {
-        super::mk_node(vs, cs)
-    }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.asNode", erased = [0], red_arg(x1))]
-    pub fn as_node(t: T) -> Prod<LArray<Obj>, Children> {
-        super::as_node(&t)
-    }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.nodeValues", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
-    pub fn node_values(t: &T) -> LArray<Obj> {
-        super::node_values(t)
-    }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.nodeChildren", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
-    pub fn node_children(t: &T) -> Children {
-        super::node_children(t)
-    }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.isEmptyNode", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
-    pub fn is_empty_node(t: &T) -> bool {
-        super::is_empty_node(t)
     }
     #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.fold", erased = [0, 1], red_arg(x2, x3, x4, x5))]
     pub fn trie_fold(keys: LArray<Key>, f: Obj, init: Obj, t: T) -> Obj {

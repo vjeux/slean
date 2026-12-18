@@ -3,8 +3,7 @@
 //! with them (`closeMainGoalUsing`, `refineCore`), and the tactics built on them: `exact`,
 //! `refine`, `refine'`, `specialize`, `apply`, `with_reducible` and friends.
 //!
-//! Not ported yet (the compiled originals run): `evalConstructor` (it logs a warning, and
-//! logging at `TacticM` is not ported), `elabConstructorConfig`, `evalRename`, `elabAsFVar`.
+//! Not ported yet (the compiled originals run): `evalRename`, `elabAsFVar`.
 
 use crate::core::rt::message::indent_expr;
 use crate::m;
@@ -260,7 +259,7 @@ pub fn close_main_goal_using(
                         "attempting to close the goal using",
                         indent_expr(&val),
                         // v4.33/v4.34's wording (spec 036).
-                        "\nthis is often due to an occurs-check failure"
+                        "\nthis is often due occurs-check failure"
                     );
                     return throw_tactic_ex(meta(t), tac_name, &mvar_id, Some(&msg));
                 }
@@ -646,106 +645,22 @@ pub fn elab_as_fvar(
     })
 }
 
-lean_obj::import! {
-    // `MessageData.hint hint suggestions ref? codeActionPrefix? forceList`.
-    #[slot]
-    fn message_data_hint_constructor(m: &mut lean_types::monad::CoreM<'_>, msg: lean_types::lean::message::MessageData, suggestions: &LArray<lean_types::lean::meta::hint::Suggestion>, r: lean_types::Option<Syntax>, prefix: lean_types::Option<lean_obj::LString>, force_list: bool) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l_Lean_MessageData_hint"(msg, suggestions, r, prefix, force_list, m..2);
-}
-
-/// `evalConstructorCore stx cfg`: the first matching constructor applied, with a warning (and a
-/// `constructor!` suggestion) when others match too and `cfg.first` is off.
-fn eval_constructor_core(t: &mut TacticM<'_>, stx: &Syntax, first: bool) -> TacticResult<()> {
-    use lean_types::lean::meta::hint::{DiffGranularity, Suggestion, SuggestionApi};
-    use lean_types::lean::meta::try_this::{
-        Suggestion as TryThisSuggestion, SuggestionApi as _, SuggestionText, SuggestionTextApi,
-    };
+/// `evalConstructor`: `constructor`, the first constructor of the goal's inductive type that
+/// applies (`MVarId.constructor`), then the synthetic metavariables synthesized.
+pub fn eval_constructor(t: &mut TacticM<'_>) -> TacticResult<()> {
     with_main_context(t, |t| {
         let g = get_main_goal(t)?;
-        // `{} : ApplyConfig`
-        let cfg = lean_types::init::meta::defs::ApplyConfig::mk(
-            lean_types::init::meta::defs::ApplyNewGoals::NonDependentFirst,
-            true,
-            false,
-            true,
-        );
-        let (gs, ctors) = crate::tactic::meta::tactic::constructor::constructor_core(
+        let gs = crate::tactic::meta::tactic::constructor::constructor(
             t.inner_mut().inner_mut(),
             &g,
-            &cfg,
-            !first,
+            &crate::tactic::meta::tactic::apply::default_config(),
         )?;
-        if ctors.len() > 1 {
-            let others = &ctors[1..];
-            let items: Vec<lean_types::lean::message::MessageData> = others
-                .iter()
-                .map(|c| {
-                    m!(
-                        "`",
-                        crate::data::vocab::message_format::of_const_name_port(c.clone(), false),
-                        "`"
-                    )
-                })
-                .collect();
-            let others_msg = crate::data::vocab::message::message_and_list(List::from_vec(items));
-            let suggestion = Suggestion::mk(
-                TryThisSuggestion::mk(
-                    SuggestionText::string(lean_obj::LString::new("constructor!")),
-                    lean_types::Option::none(),
-                    lean_types::Option::none(),
-                    lean_types::Option::none(),
-                    lean_types::Option::none(),
-                    lean_types::Option::none(),
-                ),
-                lean_types::Option::some(syntax::arg(stx, 0)),
-                lean_types::Option::none(),
-                DiffGranularity::None,
-            );
-            let hint = message_data_hint_constructor(
-                t.inner_mut().inner_mut().inner_mut(),
-                m!(
-                    "Use `constructor!` to apply the first matching constructor without this warning:"
-                ),
-                &LArray::from_vec(vec![suggestion]),
-                lean_types::Option::none(),
-                lean_types::Option::none(),
-                false,
-            )?;
-            let verb = if others.len() == 1 {
-                "matches"
-            } else {
-                "match"
-            };
-            let msg = m!(
-                m!(
-                    "Tactic `constructor` applied constructor `",
-                    crate::data::vocab::message_format::of_const_name_port(ctors[0].clone(), false),
-                    "`, but ",
-                    others_msg,
-                    " also ",
-                    verb,
-                    " the goal."
-                ),
-                hint
-            );
-            crate::core::rt::log::log_warning(t, msg)?;
-        }
         crate::elab::synthetic_m_vars::synthesize_synthetic_mvars_no_postponing(
             t.inner_mut(),
             false,
         )?;
         replace_main_goal(t, &gs)
     })
-}
-
-/// `evalConstructor`: `constructor` (with its configuration).
-pub fn eval_constructor(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    let first = crate::tactic::elab::tactic::config_elabs::elab_constructor_config(
-        t,
-        syntax::arg(stx, 1),
-        false,
-        true,
-    )?;
-    eval_constructor_core(t, stx, first)
 }
 
 /// `evalRename`: `rename t => h`, the last hypothesis (not an implementation detail) whose type is
@@ -980,14 +895,14 @@ pub mod exports {
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.constructor",
         decl = "Lean.Elab.Tactic.evalConstructor",
-        lean_src = "Lean/Elab/Tactic/ElabTerm.lean:308",
-        range = "308:49-312:28",
-        selection = "308:53-308:68"
+        lean_src = "Lean/Elab/Tactic/ElabTerm.lean:305",
+        range = "305:49-309:28",
+        selection = "305:53-305:68"
     )]
     #[lean_obj::lean_export("Lean.Elab.Tactic.evalConstructor", boxed)]
-    pub fn eval_constructor(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+    pub fn eval_constructor(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
-        super::eval_constructor(t, &stx)
+        super::eval_constructor(t)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.filterOldMVars", boxed, red_arg(x0 borrowed, x1 borrowed, x3 borrowed, void), red_arg_boxed)]
@@ -1291,27 +1206,4 @@ pub mod exports {
         crate::tactic::init_ports();
         super::eval_with_unfolding_none(t, stx)
     }
-}
-
-/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
-/// use, and kept persistent.
-pub mod lean_consts {
-    use lean_obj::cst::{boxed, ctor, obj, s};
-    lean_obj::import! {
-        fn f_l_lean_expr_const_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
-        fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
-        pap fn p_l_private_lean_elab_tactic_elabterm_0_lean_elab_tactic_instevalexprconstructorconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_ElabTerm_0__Lean_Elab_Tactic_instEvalExprConstructorConfig_evalExpr___boxed" / 6;
-    }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.instEvalExprConstructorConfig", module = "Lean.Elab.Tactic.ElabTerm")] pub c_l_private_lean_elab_tactic_elabterm_0_lean_elab_tactic_instevalexprconstructorconfig "_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.instEvalExprConstructorConfig" = {
-        let v1966_x_1 = boxed(0);
-        let v1970_x_1 = s("ConstructorConfig");
-        let v1970_x_2 = s("Tactic");
-        let v1970_x_3 = s("Parser");
-        let v1970_x_4 = s("Lean");
-        let v1966_x_2 = f_l_lean_name_mkstr4(v1970_x_4.clone(), v1970_x_3.clone(), v1970_x_2.clone(), v1970_x_1.clone());
-        let v1967_x_1 = f_l_lean_expr_const_override(v1966_x_2.clone(), v1966_x_1.clone());
-        let v1968_x_1 = ctor(1, [v1967_x_1.clone()], 0).finish();
-        let v1968_x_2 = obj(p_l_private_lean_elab_tactic_elabterm_0_lean_elab_tactic_instevalexprconstructorconfig_evalexpr_boxed_0());
-        ctor(0, [v1968_x_2.clone(), v1968_x_1.clone()], 0).finish()
-    } }
 }

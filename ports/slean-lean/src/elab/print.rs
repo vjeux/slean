@@ -14,7 +14,7 @@ use lean_types::List;
 use lean_types::init::data::format::basic::{Format, FormatApi as _};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::declaration::{
-    ConstantInfo, ConstantInfoView, DefinitionSafety, RecursorRule, RecursorVal,
+    ConstantInfo, ConstantInfoView, DefinitionSafety, RecursorVal,
 };
 use lean_types::lean::elab::command::scope::ScopeApi as _;
 use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
@@ -443,7 +443,7 @@ pub fn print_id_core(m: &mut CommandM<'_>, sig_only: bool, id: &Name) -> R<()> {
                 safety_of(val.is_unsafe()),
             )
         }
-        ConstantInfoView::RecInfo { val } => print_recursor(m, sig_only, val),
+        ConstantInfoView::RecInfo { val } => print_recursor(m, val),
         ConstantInfoView::InductInfo { val } => {
             let cv = val.to_constant_val();
             let (us, t) = (cv.level_params(), cv.r#type());
@@ -644,235 +644,49 @@ pub fn elab_print_eqns(m: &mut CommandM<'_>, stx: &Syntax) -> R<()> {
     Ok(())
 }
 
-/// `printRecursor.positionsString firstIndex count` (private).
-pub fn positions_string(first_index: &Nat, count: &Nat) -> LString {
-    let one = Nat::small(1);
-    if count.is_zero() {
-        LString::new("")
-    } else if *count == one {
-        LString::new(&format!(" (position {})", first_index.add(&one)))
-    } else {
-        LString::new(&format!(
-            " (positions {}–{})",
-            first_index.add(&one),
-            first_index.add(count)
-        ))
-    }
-}
-
 fn nat_msg(n: &Nat) -> MessageData {
     text(slean_init::core_data::init::data::repr::nat_repr_fast(n.clone()).as_str())
 }
 
-/// `printRecursor sigOnly recInfo` (private): the recursor's signature and, unless `sigOnly`, its
-/// argument layout and reduction rules.
-pub fn print_recursor(m: &mut CommandM<'_>, sig_only: bool, rec_info: &RecursorVal) -> R<()> {
-    use lean_types::lean::declaration::{ConstantValApi as _, RecursorValApi as _};
-    let cv = rec_info.to_constant_val();
-    let rec_name = cv.name().clone();
-    let mut msg = mk_header(
-        m,
-        "recursor",
-        &rec_name,
-        cv.level_params(),
-        cv.r#type(),
-        safety_of(rec_info.is_unsafe()),
-        false,
-    )?;
-    msg = cat(vec![
-        msg,
-        s(" "),
-        crate::pp::pretty_printer::entries5::signature(rec_name.clone()),
-    ]);
-    if !sig_only {
-        let field =
-            |label: &str, n: &Nat, pos: LString| cat(vec![s(label), nat_msg(n), s(pos.as_str())]);
-        let zero = Nat::small(0);
-        let (np, nmo, nmi, ni) = (
-            rec_info.num_params(),
-            rec_info.num_motives(),
-            rec_info.num_minors(),
-            rec_info.num_indices(),
-        );
-        msg = cat(vec![
-            msg,
-            line(),
-            field("number of parameters: ", np, positions_string(&zero, np)),
-        ]);
-        msg = cat(vec![
-            msg,
-            line(),
-            field("number of motives: ", nmo, positions_string(np, nmo)),
-        ]);
-        let first_minor = crate::data::vocab::declaration::get_first_minor_idx(rec_info);
-        msg = cat(vec![
-            msg,
-            line(),
-            field(
-                "number of minor premises: ",
-                nmi,
-                positions_string(&first_minor, nmi),
-            ),
-        ]);
-        let first_index = crate::data::vocab::declaration::get_first_index_idx(rec_info);
-        msg = cat(vec![
-            msg,
-            line(),
-            field(
-                "number of indices: ",
-                ni,
-                positions_string(&first_index, ni),
-            ),
-        ]);
-        let major = crate::data::vocab::declaration::get_major_idx(rec_info).add(&Nat::small(1));
-        msg = cat(vec![
-            msg,
-            line(),
-            cat(vec![s("major premise position: "), nat_msg(&major)]),
-        ]);
-        if rec_info.k() {
-            msg = cat(vec![msg, line(), s("supports K-like reduction")]);
-        }
-        if rec_info.rules().iter().next().is_none() {
-            msg = cat(vec![msg, line(), s("rules: (none)")]);
-        } else {
-            msg = cat(vec![msg, line(), s("rules:")]);
-            for rule in rec_info.rules().iter() {
-                let (ri, r) = (rec_info.clone(), rule.clone());
-                let x = lean_obj::closure::Closure::from_monadic_fn_local::<
-                    lean_types::monad::TermFamily,
-                >(0, move |tm, _| {
-                    mk_rule_msg(tm, &ri, &r)
-                        .map(Value::into_obj)
-                        .map_err(Value::into_obj)
-                });
-                let rule_msg: MessageData =
-                    ::lean_obj::retype(crate::elab::command::lift_term_elab_m(m, x.into_obj())?);
-                msg = MessageData::compose(msg, indent_d(rule_msg));
-            }
-        }
-    }
-    log_info(m, msg).map(|_| ())
-}
-
-/// `panic msg` at `TermElabM MessageData`: Lean's panic with `instInhabitedTermElabM`'s default
-/// action, which then runs.
-fn panic_rule_msg(m: &mut lean_types::monad::TermM<'_>, msg: LString) -> R<MessageData> {
-    let inst = crate::elab::term::term_elab_m::inst_inhabited_term_elab_m();
-    let act: Obj = lean_types::externs::init::prelude::panic_core(&inst, msg);
-    let r = lean_obj::closure::Closure::from_obj(act)
-        .call(m, vec![])
-        .map_err(Exception::from_obj)?;
-    Ok(MessageData::from_obj(r))
-}
-
-/// `printRecursor.mkRuleMsg rule` (private): `rec params motives minors indices (ctor params
-/// fields) ==> rhs`, with proofs shown.
-pub fn mk_rule_msg(
-    m: &mut lean_types::monad::TermM<'_>,
-    rec_info: &RecursorVal,
-    rule: &RecursorRule,
-) -> R<MessageData> {
-    use crate::meta::basic::MetaOps as _;
+/// `printRecursor recInfo` (private): the recursor's header, its argument counts and its rules.
+pub fn print_recursor(m: &mut CommandM<'_>, rec_info: &RecursorVal) -> R<()> {
     use lean_types::lean::declaration::{
         ConstantValApi as _, RecursorRuleApi as _, RecursorValApi as _,
     };
-    use lean_types::lean::level::{Level, LevelApi as _};
-    let (ctx, xs, rhs) =
-        crate::elab::port_util::lambda_telescope_ctx(m.inner_mut(), rule.rhs().clone(), false)?;
-    let num_rec_args = rec_info
-        .num_params()
-        .add(rec_info.num_motives())
-        .add(rec_info.num_minors());
-    let n_rec = num_rec_args
-        .to_u64()
-        .map_or(usize::MAX, |n| n as usize)
-        .min(xs.len());
     let cv = rec_info.to_constant_val();
-    let levels = List::from_vec(
-        cv.level_params()
-            .iter()
-            .map(|u| Level::param(u.clone()))
-            .collect(),
-    );
-    let xs_v: Vec<Expr> = xs.iter().cloned().collect();
-    let rec_app = crate::data::vocab::expr::mk_app_n(
-        Expr::r#const(cv.name().clone(), levels),
-        &LArray::from_vec(xs_v[..n_rec].to_vec()),
-    );
-    let fields = LArray::from_vec(xs_v[n_rec..].to_vec());
-    if Nat::from_u64(fields.len() as u64) != *rule.nfields() {
-        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
-            &LString::new("Lean.Elab.Print"),
-            &LString::new("_private.Lean.Elab.Print.0.Lean.Elab.Command.printRecursor.mkRuleMsg"),
-            Nat::small(143),
-            Nat::small(6),
-            &LString::new(
-                "assertion violation: fields.size == rule.nfields\n      -- We can get the constructor inductive parameters from the type of the major premise,\n      -- taking all arguments before the reported number of indices.\n      -- We can also get the constructor universe levels from this.\n      ",
-            ),
-        );
-        return m.with_inner(|meta| meta.rebind(&ctx), |m| panic_rule_msg(m, msg));
+    let mut msg = mk_header(
+        m,
+        "recursor",
+        cv.name(),
+        cv.level_params(),
+        cv.r#type(),
+        safety_of(rec_info.is_unsafe()),
+        true,
+    )?;
+    for (label, n) in [
+        ("number of parameters: ", rec_info.num_params()),
+        ("number of indices: ", rec_info.num_indices()),
+        ("number of motives: ", rec_info.num_motives()),
+        ("number of minors: ", rec_info.num_minors()),
+    ] {
+        msg = cat(vec![msg, line(), cat(vec![s(label), nat_msg(n)])]);
     }
-    let num_indices = rec_info.num_indices().clone();
-    let n_ind = num_indices.to_u64().map_or(usize::MAX, |n| n as usize);
-    m.with_inner(
-        |meta| meta.rebind(&ctx),
-        |m| {
-            let meta = m.inner_mut();
-            let rec_app_ty = meta.infer_type(rec_app.clone())?;
-            let (ctx2, xs2, _) = crate::elab::port_util::forall_bounded_telescope_ctx(
-                meta,
-                rec_app_ty,
-                Some(n_ind.saturating_add(1)),
-                false,
-                false,
-            )?;
-            let (major_levels, params) = meta.with_ctx(&ctx2, |meta| -> R<_> {
-                let major = xs2.get(n_ind).cloned().expect("the major premise is bound");
-                let major_ty = meta.infer_type(major)?;
-                let t = crate::data::vocab::expr::get_app_fn(&major_ty);
-                let args: Vec<Expr> = crate::data::vocab::expr::get_app_args(major_ty.clone())
-                    .iter()
-                    .cloned()
-                    .collect();
-                let us = crate::data::vocab::expr::const_levels_bang(&t);
-                let keep = args.len().saturating_sub(n_ind);
-                Ok((us, LArray::from_vec(args[..keep].to_vec())))
-            })?;
-            let major = crate::data::vocab::expr::mk_app_n(
-                crate::data::vocab::expr::mk_app_n(
-                    Expr::r#const(rule.ctor().clone(), major_levels),
-                    &params,
-                ),
-                &fields,
-            );
-            let major_ty = meta.infer_type(major.clone())?;
-            let major_type_args: Vec<Expr> =
-                crate::data::vocab::expr::get_app_args(major_ty.clone())
-                    .iter()
-                    .cloned()
-                    .collect();
-            let skip = major_type_args.len().saturating_sub(n_ind);
-            let indices = LArray::from_vec(major_type_args[skip..].to_vec());
-            let lhs = Expr::app(
-                crate::data::vocab::expr::mk_app_n(rec_app.clone(), &indices),
-                major,
-            );
-            let msg = MessageData::compose(
-                of_expr(&lhs),
-                indent_d(MessageData::compose(s("==> "), of_expr(&rhs))),
-            );
-            let pp_proofs = name(&["pp", "proofs"]);
-            crate::meta::synth_instance::with_options_unrestricted_meta(
-                meta,
-                |opts| crate::data::data::options::set_bool(opts, pp_proofs.clone(), true),
-                &|meta| {
-                    use crate::core::rt::trace::TraceM as _;
-                    meta.add_message_context(msg.clone())
-                },
-            )
-        },
-    )
+    if rec_info.k() {
+        msg = cat(vec![msg, line(), s("supports k-like reduction")]);
+    }
+    msg = cat(vec![msg, line(), s("rules:")]);
+    for rule in rec_info.rules().iter() {
+        let rule_msg = cat(vec![
+            s("for "),
+            of_name(rule.ctor()),
+            s(" ("),
+            nat_msg(rule.nfields()),
+            s(" fields): "),
+            of_expr(rule.rhs()),
+        ]);
+        msg = cat(vec![msg, line(), rule_msg]);
+    }
+    log_info(m, msg).map(|_| ())
 }
 
 /// `getFieldOrigin structName field` (private): the field's information at the structure that
@@ -990,26 +804,8 @@ pub mod entries {
         super::print_induct(m, &id, &level_params, &num_params, &ty, ctors, is_unsafe)
     }
     #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printRecursor", boxed)]
-    pub fn print_recursor(m: &mut CommandM<'_>, sig_only: bool, rec_info: RecursorVal) -> R<()> {
-        super::print_recursor(m, sig_only, &rec_info)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Print.0.Lean.Elab.Command.printRecursor.mkRuleMsg",
-        boxed
-    )]
-    pub fn mk_rule_msg(
-        m: &mut lean_types::monad::TermM<'_>,
-        rec_info: RecursorVal,
-        rule: RecursorRule,
-    ) -> R<MessageData> {
-        super::mk_rule_msg(m, &rec_info, &rule)
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Print.0.Lean.Elab.Command.printRecursor.positionsString",
-        boxed
-    )]
-    pub fn positions_string(first_index: &Nat, count: &Nat) -> LString {
-        super::positions_string(first_index, count)
+    pub fn print_recursor(m: &mut CommandM<'_>, rec_info: RecursorVal) -> R<()> {
+        super::print_recursor(m, &rec_info)
     }
     #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.getFieldOrigin", boxed)]
     pub fn get_field_origin(

@@ -328,15 +328,9 @@ pub fn subsingleton_elim(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<Obj> {
     apply_port::subsingleton_elim(m, &g).map(|b| Obj::boxed(b as usize))
 }
 
-pub fn constructor_core(
-    m: &mut MetaM<'_>,
-    g: MVarId,
-    cfg: ApplyConfig,
-    find_all: Nat,
-) -> MetaResult<Prod<List<MVarId>, lean_obj::LArray<Name>>> {
+pub fn constructor(m: &mut MetaM<'_>, g: MVarId, cfg: ApplyConfig) -> MetaResult<List<MVarId>> {
     crate::tactic::init_ports();
-    let (gs, ctors) = ctor_port::constructor_core(m, &g, &cfg, flag(&find_all))?;
-    Ok(Prod::new(gs, lean_obj::LArray::from_vec(ctors)))
+    ctor_port::constructor(m, &g, &cfg)
 }
 
 pub fn exists_intro(m: &mut MetaM<'_>, g: MVarId, w: Expr) -> MetaResult<MVarId> {
@@ -355,7 +349,7 @@ lean_obj::export! {
     native fn l_SleanTactic_propext(g: lean_types::lean::expr::MVarId, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_> = crate::tactic::selftest::propext boxed l_SleanTactic_propext___boxed;
     native fn l_SleanTactic_proofIrrelHeq(g: lean_types::lean::expr::MVarId, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_> = crate::tactic::selftest::proof_irrel_heq boxed l_SleanTactic_proofIrrelHeq___boxed;
     native fn l_SleanTactic_subsingletonElim(g: lean_types::lean::expr::MVarId, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_> = crate::tactic::selftest::subsingleton_elim boxed l_SleanTactic_subsingletonElim___boxed;
-    native fn l_SleanTactic_constructorCore(g: lean_types::lean::expr::MVarId, cfg: lean_types::init::meta::defs::ApplyConfig, find_all: lean_obj::Nat, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::Prod<lean_types::List<lean_types::lean::expr::MVarId>, lean_obj::LArray<lean_types::init::prelude::Name>> via lean_types::monad::MetaM<'_> = crate::tactic::selftest::constructor_core boxed l_SleanTactic_constructorCore___boxed;
+    native fn l_SleanTactic_constructor(g: lean_types::lean::expr::MVarId, cfg: lean_types::init::meta::defs::ApplyConfig, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_> = crate::tactic::selftest::constructor boxed l_SleanTactic_constructor___boxed;
     native fn l_SleanTactic_existsIntro(g: lean_types::lean::expr::MVarId, wit: lean_types::lean::expr::Expr, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::lean::expr::MVarId via lean_types::monad::MetaM<'_> = crate::tactic::selftest::exists_intro boxed l_SleanTactic_existsIntro___boxed;
 }
 
@@ -505,8 +499,8 @@ pub fn probes() -> Vec<*const ()> {
         l_SleanTactic_proofIrrelHeq___boxed as *const (),
         l_SleanTactic_subsingletonElim as *const (),
         l_SleanTactic_subsingletonElim___boxed as *const (),
-        l_SleanTactic_constructorCore as *const (),
-        l_SleanTactic_constructorCore___boxed as *const (),
+        l_SleanTactic_constructor as *const (),
+        l_SleanTactic_constructor___boxed as *const (),
         l_SleanTactic_existsIntro as *const (),
         l_SleanTactic_existsIntro___boxed as *const (),
         l_SleanTactic_getMainGoal as *const (),

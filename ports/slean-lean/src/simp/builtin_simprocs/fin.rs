@@ -254,31 +254,6 @@ pub mod exports {
         reduce_bin(m, e, N_HMOD.get(), |_, a, b| a.modulo(b))
     }
     #[lean_obj::builtin_dsimproc(
-        decl = "Fin.reducePow",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Fin.lean:83",
-        keys = "c:HPow.hPow:6 c:Fin:1 * * c:Fin:1 * * * *",
-        sets = "simp seval"
-    )]
-    #[lean_obj::lean_export("Fin.reducePow", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed, types(x0 = "lean_types::lean::expr::Expr"))]
-    pub fn reduce_pow(m: &mut SimpM<'_>, e: impl std::borrow::Borrow<Expr>) -> R<TransformStep> {
-        // `e` is borrowed by v4.37's compiled signature and owned before.
-        let e: &Expr = e.borrow();
-        // `let_expr HPow.hPow _ _ _ _ a k := e`.
-        let Some(args) = match_expr(&e, N_HPOW.get(), 6) else {
-            return Ok(dcontinue());
-        };
-        let Some((n, v)) = from_expr(m, &args[4])? else {
-            return Ok(dcontinue());
-        };
-        let Some(k) = nat_value(m, &args[5])? else {
-            return Ok(dcontinue());
-        };
-        Ok(TransformStep::done(to_expr(
-            &n,
-            super::super::nat::pow_mod(&v, &k, &n),
-        )))
-    }
-    #[lean_obj::builtin_dsimproc(
         decl = "Fin.reduceAnd",
         lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Fin.lean:90",
         keys = "c:HAnd.hAnd:6 c:Fin:1 * c:Fin:1 * c:Fin:1 * * * *",

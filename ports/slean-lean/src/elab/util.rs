@@ -890,7 +890,7 @@ mod check_kind_paps {
         pub pap fn fail(inst_monad: lean_obj::Obj, inst_error: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__0" / 3;
         pub pap fn check_private(k: lean_obj::Obj, fail: lean_obj::Obj, to_pure: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__1" / 4;
         pub pap fn private_name(k: lean_obj::Obj, fail: lean_obj::Obj, to_pure: lean_obj::Obj, to_bind: lean_obj::Obj, get_env: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__2___boxed" / 6;
-        pub pap fn try_private(fail: lean_obj::Obj, to_bind: lean_obj::Obj, get_env: lean_obj::Obj, f: lean_obj::Obj, k: lean_obj::Obj, valid: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__3___boxed" / 7;
+        pub pap fn try_private(fail: lean_obj::Obj, k: lean_obj::Obj, to_bind: lean_obj::Obj, get_env: lean_obj::Obj, f: lean_obj::Obj, valid: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__3___boxed" / 7;
         pub pap fn check(k: lean_obj::Obj, fail: lean_obj::Obj, to_bind: lean_obj::Obj, get_env: lean_obj::Obj, f: lean_obj::Obj, to_pure: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_checkSyntaxNodeKind___redArg___lam__4" / 7;
         pub pap fn at_prefix(inst_monad: lean_obj::Obj, inst_env: lean_obj::Obj, inst_error: lean_obj::Obj, k: lean_obj::Obj, pre: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_checkSyntaxNodeKindAtNamespaces___redArg___lam__0___boxed" / 6;
     }
@@ -963,15 +963,15 @@ pub fn check_syntax_node_kind_private_name(
 #[lean_obj::lean_export("Lean.Elab.checkSyntaxNodeKind._redArg._lam_3", boxed)]
 pub fn check_syntax_node_kind_try_private(
     fail: lean_obj::Obj,
+    k: &lean_obj::Obj,
     to_bind: lean_obj::Obj,
     get_env: lean_obj::Obj,
     f: lean_obj::Obj,
-    k: &lean_obj::Obj,
     valid: bool,
     env: &lean_obj::Obj,
 ) -> lean_obj::Obj {
     use lean_types::lean::environment::{LeanEnvironment, LeanEnvironmentApi as _};
-    // The join points of v4.35.0's IR: the private-name test is reached when not exporting (or
+    // The join points of v4.34.1's IR: the private-name test is reached when not exporting (or
     // `valid`), and it binds `getEnv` to `f` when `k` is not private (or `valid`).
     let reaches_private_test = !LeanEnvironment::cast_ref(env).is_exporting() || valid;
     if reaches_private_test
@@ -1009,10 +1009,10 @@ pub fn check_syntax_node_kind_check(
     }
     let g = check_kind_paps::try_private(
         fail,
+        k,
         to_bind.clone(),
         get_env.clone(),
         f,
-        k,
         lean_obj::Obj::boxed(valid as usize),
     );
     lean_obj::closure::Closure::cast_ref(&to_bind).apply(vec![

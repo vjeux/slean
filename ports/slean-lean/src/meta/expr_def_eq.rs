@@ -6,7 +6,6 @@
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps, TransparencyMode, expr_array};
 use crate::meta::imports::{self as lean, MetaResult};
 use crate::meta::infer_type::LBool;
-use lean_obj::except::catch_internal_id;
 use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView, ReducibilityHints};
 
 // Used up to v4.36 only (the ports below are held on v4.37).
@@ -50,12 +49,10 @@ crate::static_name! {
 
 const FLAG_RESPECT_TRANSPARENCY: u16 = 0x001;
 const FLAG_RESPECT_TRANSPARENCY_TYPES: u16 = 0x002;
-const FLAG_RESPECT_TRANSPARENCY_INSTANCE_SEARCH_TYPES: u16 = 0x004;
 const FLAG_IMPLICIT_BUMP: u16 = 0x008;
 const FLAG_REDUCIBLE_CLASS_FIELD: u16 = 0x010;
 const FLAG_LAZY_PROJ_DELTA: u16 = 0x020;
 const FLAG_LAZY_WHNF_CORE: u16 = 0x040;
-const FLAG_THROW_ON_STUCK_AFTER_APP: u16 = 0x100;
 const FLAG_DIAG: u16 = 0x200;
 
 // ---------------------------------------------------------------------------------------------
@@ -195,13 +192,6 @@ fn mvar_is_assigned(m: &MetaM<'_>, id: &MVarId) -> bool {
     m.with_mctx_ref(|mctx| crate::meta::meta_basic::mctx_expr_assignment(mctx, id).is_some())
 }
 
-fn is_instance_typed(m: &MetaM<'_>, id: &MVarId) -> bool {
-    {
-        use slean_rt::containers::PersistentHashMapExt;
-        m.with_mctx_ref(|mctx| mctx.instance_typed_m_vars().contains(id))
-    }
-}
-
 fn get_delayed(
     m: &MetaM<'_>,
     id: &MVarId,
@@ -280,16 +270,6 @@ fn with_beta_iota_zeta_proj<R>(
             k,
         )
     }
-}
-
-/// `withExactInstancesConfig x`.
-fn with_exact_instances_config<R>(
-    m: &mut MetaM<'_>,
-    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
-) -> MetaResult<R> {
-    m.with_transparency(TransparencyMode::Instances, |m| {
-        with_beta_iota_zeta_proj(m, k)
-    })
 }
 
 /// `toString (mode : TransparencyMode)`.
@@ -503,9 +483,6 @@ fn is_def_eq_args_first_pass(
     args1: &[Expr],
     args2: &[Expr],
 ) -> MetaResult<FirstPass> {
-    let f = flags(m);
-    let respect = f & FLAG_RESPECT_TRANSPARENCY != 0;
-    let bump = f & FLAG_IMPLICIT_BUMP != 0;
     let mut postponed_implicit = Vec::new();
     let mut postponed_ho = Vec::new();
     for (i, info) in param_info.iter().enumerate() {
@@ -531,13 +508,7 @@ fn is_def_eq_args_first_pass(
                 return Ok(FirstPass::Failed);
             }
         } else if is_eta_unassigned_mvar(m, a1)? || is_eta_unassigned_mvar(m, a2)? {
-            let (a1, a2) = (a1.clone(), a2.clone());
-            let ok = if respect && (is_inst_implicit(info) || bump) {
-                with_implicit_config(m, |m| def_eq(m, a1, a2))?
-            } else {
-                def_eq(m, a1, a2)?
-            };
-            if !ok {
+            if !def_eq(m, a1.clone(), a2.clone())? {
                 return Ok(FirstPass::Failed);
             }
         } else {
@@ -728,105 +699,6 @@ fn is_def_eq_binding(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<bool> 
 // ---------------------------------------------------------------------------------------------
 // Typing assignments.
 
-/// `spineMVarsAdmissible e`.
-fn spine_mvars_admissible(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
-    if !e.has_expr_mvar() {
-        return Ok(true);
-    }
-    match e.view() {
-        ExprView::Mvar { mvar_id } => {
-            if let Some(d) = get_delayed(m, mvar_id) {
-                spine_mvars_admissible(m, &Expr::mvar(d.mvar_id_pending().clone()))
-            } else {
-                Ok(is_instance_typed(m, mvar_id) || read_only_or_synthetic_opaque(m, mvar_id)?)
-            }
-        }
-        ExprView::App { r#fn, .. } => spine_mvars_admissible(m, r#fn),
-        ExprView::Lam { body, .. } => spine_mvars_admissible(m, body),
-        ExprView::LetE { value, body, .. } => {
-            Ok(spine_mvars_admissible(m, value)? && spine_mvars_admissible(m, body)?)
-        }
-        ExprView::Proj { r#struct, .. } => spine_mvars_admissible(m, r#struct),
-        ExprView::Mdata { expr, .. } => spine_mvars_admissible(m, expr),
-        _ => Ok(true),
-    }
-}
-
-/// `checkTypesForInstanceTypedMVarAssignment mvarType vType v`.
-fn check_types_for_instance_typed_mvar_assignment(
-    m: &mut MetaM<'_>,
-    mvar_type: &Expr,
-    v_type: &Expr,
-    v: &Expr,
-) -> MetaResult<bool> {
-    if with_exact_instances_config(m, |m| def_eq(m, mvar_type.clone(), v_type.clone()))? {
-        return Ok(true);
-    }
-    if !mvar_type.is_forall() {
-        return Ok(false);
-    }
-    let ok = if respect_transparency_at_types(m) {
-        with_implicit_config(m, |m| def_eq(m, mvar_type.clone(), v_type.clone()))?
-    } else {
-        crate::meta::infer_type::with_infer_type_config(m, |m| {
-            def_eq(m, mvar_type.clone(), v_type.clone())
-        })?
-    };
-    if !ok {
-        return Ok(false);
-    }
-    m.forall_telescope(mvar_type.clone(), false, |m, xs, body| {
-        let t = m.infer_type(mk_app_n(v.clone(), xs))?;
-        with_exact_instances_config(m, |m| def_eq(m, body, t))
-    })
-}
-
-/// `synthInstanceTypedMVarAndUnify mvar v`.
-fn synth_instance_typed_mvar_and_unify(
-    m: &mut MetaM<'_>,
-    mvar: &Expr,
-    v: &Expr,
-) -> MetaResult<bool> {
-    crate::meta::meta_basic::checkpoint_def_eq(m, true, |m| {
-        let id = mvar_id(mvar).expect("a metavariable").clone();
-        if !crate::meta::synth_instance::exports::synth_pending_imp(m, id)? {
-            if is_diagnostics_enabled(m) {
-                let ty = m.infer_type(mvar.clone())?;
-                trace(m, C_DIAGNOSTICS.get(), |_| {
-                    Ok(m!(
-                        "failure when assigning instance metavariable with type",
-                        indent_expr(&ty),
-                        "\nthe candidate value",
-                        indent_expr(v),
-                        "\nwas rejected and the instance could not be synthesized directly.\nWorkaround: `set_option backward.isDefEq.respectTransparency.instanceSearchTypes false`"
-                    ))
-                })?;
-            }
-            return Ok(false);
-        }
-        let inst = m.instantiate_mvars(mvar.clone());
-        if def_eq(m, v.clone(), inst.clone())? {
-            Ok(true)
-        } else {
-            if is_diagnostics_enabled(m) {
-                let ty = m.infer_type(mvar.clone())?;
-                trace(m, C_DIAGNOSTICS.get(), |_| {
-                    Ok(m!(
-                        "failure when assigning instance metavariable with type",
-                        indent_expr(&ty),
-                        "\nthe rejected candidate value",
-                        indent_expr(v),
-                        "\nis not definitionally equal to the synthesized instance",
-                        indent_expr(&inst),
-                        "\nWorkaround: `set_option backward.isDefEq.respectTransparency.instanceSearchTypes false`"
-                    ))
-                })?;
-            }
-            Ok(false)
-        }
-    })
-}
-
 /// `mvar.mvarId!.assign v`.
 fn assign(m: &mut MetaM<'_>, mvar: &Expr, v: Expr) -> MetaResult<()> {
     lean::mvar_id_assign(m, mvar_id(mvar).expect("a metavariable").clone(), v)
@@ -853,26 +725,9 @@ fn check_types_and_assign(m: &mut MetaM<'_>, mvar: &Expr, v: &Expr) -> MetaResul
             ))
         },
         |m| {
-            let Some(id) = mvar_id(mvar).cloned() else {
+            if mvar_id(mvar).is_none() {
                 trace(m, C_CHECK_TYPES.get(), |_| Ok(m!("metavariable expected")))?;
                 return Ok(false);
-            };
-            // The instance-typed path is v4.35's; v4.34 and earlier go straight to the type check
-            // (spec 036 FR5).
-            if true
-                && is_instance_typed(m, &id)
-                && flags(m) & FLAG_RESPECT_TRANSPARENCY_INSTANCE_SEARCH_TYPES != 0
-            {
-                let v = m.instantiate_mvars(v.clone());
-                if spine_mvars_admissible(m, &v)? {
-                    let mvar_type = m.infer_type(mvar.clone())?;
-                    let v_type = m.infer_type(v.clone())?;
-                    if check_types_for_instance_typed_mvar_assignment(m, &mvar_type, &v_type, &v)? {
-                        assign(m, mvar, v)?;
-                        return Ok(true);
-                    }
-                }
-                return synth_instance_typed_mvar_and_unify(m, mvar, &v);
             }
             let mvar_type = m.infer_type(mvar.clone())?;
             let v_type = m.infer_type(v.clone())?;
@@ -3190,15 +3045,12 @@ fn is_def_eq_singleton(
     }
 }
 
-/// `isDefEqApp t s`.
+/// `isDefEqApp t s`: the functions and arguments compared, else `isDefEqOnFailure t s`.
 fn is_def_eq_app(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<bool> {
-    let ok = is_def_eq_app_core(m, t, s)?;
-    // v4.34 and earlier try `isDefEqOnFailure t s` when the arguments do not unify; v4.35 dropped
-    // it (spec 036 FR5).
-    if !ok && false {
-        return is_def_eq_on_failure(m, t, s);
+    if is_def_eq_app_core(m, t, s)? {
+        return Ok(true);
     }
-    Ok(ok)
+    is_def_eq_on_failure(m, t, s)
 }
 
 fn is_def_eq_app_core(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<bool> {
@@ -3281,56 +3133,23 @@ fn is_def_eq_proj_inst(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<LBoo
     }
 }
 
-/// `isDefEqLateSpecialCases t s`.
-fn is_def_eq_late_special_cases(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<LBool> {
-    match is_def_eq_proj_inst(m, t, s)? {
-        LBool::Undef => match is_def_eq_string_lit(m, t, s)? {
-            LBool::Undef => Ok(if is_def_eq_unit_like(m, t, s)? {
-                LBool::True
-            } else {
-                LBool::Undef
-            }),
-            r => Ok(r),
-        },
-        r => Ok(r),
+/// `isDefEqNative s t`: `Lean.reduceBool` / `Lean.reduceNat` applications evaluated natively
+/// (`reduceNative?`) on either side, then compared.
+fn is_def_eq_native(m: &mut MetaM<'_>, s: &Expr, t: &Expr) -> MetaResult<LBool> {
+    let s2 = crate::meta::whnf::reduce_native_q(m, s)?;
+    let t2 = crate::meta::whnf::reduce_native_q(m, t)?;
+    match (s2, t2) {
+        (None, None) => Ok(LBool::Undef),
+        (s2, t2) => to_lbool(def_eq(
+            m,
+            s2.unwrap_or_else(|| s.clone()),
+            t2.unwrap_or_else(|| t.clone()),
+        )),
     }
-}
-
-/// `isDefEqAppFallback t s`.
-fn is_def_eq_app_fallback(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<bool> {
-    if flags(m) & FLAG_THROW_ON_STUCK_AFTER_APP != 0 {
-        if is_def_eq_on_failure(m, t, s)? {
-            return Ok(true);
-        }
-        let r = is_def_eq_late_special_cases(m, t, s)?;
-        return when_undef_do(m, r, |m| is_def_eq_on_failure(m, t, s));
-    }
-    let saved = m.save_state()?;
-    let stuck_id = lean::is_def_eq_stuck_exception_id();
-    let r = catch_internal_id(
-        m,
-        stuck_id,
-        |m| is_def_eq_on_failure(m, t, s).map(Some),
-        |m, _| {
-            m.restore(&saved)?;
-            Ok(None)
-        },
-    )?;
-    if r == Some(true) {
-        return Ok(true);
-    }
-    if is_def_eq_late_special_cases(m, t, s)? == LBool::True {
-        return Ok(true);
-    }
-    if r.is_none() {
-        return crate::meta::basic_misc::exports::throw_is_def_eq_stuck_obj(m).map(|_| false);
-    }
-    Ok(false)
 }
 
 /// `isExprDefEqExpensive t s`.
 fn is_expr_def_eq_expensive(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<bool> {
-    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     {
         let r = is_def_eq_eta(m, t, s)?;
         when_undef_do(m, r, |m| {
@@ -3344,32 +3163,46 @@ fn is_expr_def_eq_expensive(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult
                 if &t2 != t || &s2 != s {
                     return def_eq(m, t2, s2);
                 }
-                let r = is_def_eq_nat(m, t, s)?;
+                let r = is_def_eq_native(m, t, s)?;
                 when_undef_do(m, r, |m| {
-                    let r = lbool_of_u8(crate::meta::offset::is_def_eq_offset(m, t, s)?);
+                    let r = is_def_eq_nat(m, t, s)?;
                     when_undef_do(m, r, |m| {
-                        let r = is_def_eq_delta(m, t, s)?;
+                        let r = lbool_of_u8(crate::meta::offset::is_def_eq_offset(m, t, s)?);
                         when_undef_do(m, r, |m| {
-                            if is_def_eq_eta_struct(m, t, s)? || is_def_eq_eta_struct(m, s, t)? {
-                                return Ok(true);
-                            }
-                            if t.is_const() && s.is_const() {
-                                if const_name(t) == const_name(s) {
-                                    is_list_level_def_eq_aux(m, &const_levels(t), &const_levels(s))
-                                } else {
-                                    Ok(false)
-                                }
-                            } else if matches!(t.view(), ExprView::App { .. })
-                                && matches!(s.view(), ExprView::App { .. })
-                            {
-                                if is_def_eq_app(m, t, s)? {
+                            let r = is_def_eq_delta(m, t, s)?;
+                            when_undef_do(m, r, |m| {
+                                if is_def_eq_eta_struct(m, t, s)? || is_def_eq_eta_struct(m, s, t)?
+                                {
                                     return Ok(true);
                                 }
-                                is_def_eq_app_fallback(m, t, s)
-                            } else {
-                                let r = is_def_eq_late_special_cases(m, t, s)?;
-                                when_undef_do(m, r, |m| is_def_eq_on_failure(m, t, s))
-                            }
+                                if t.is_const() && s.is_const() {
+                                    if const_name(t) == const_name(s) {
+                                        is_list_level_def_eq_aux(
+                                            m,
+                                            &const_levels(t),
+                                            &const_levels(s),
+                                        )
+                                    } else {
+                                        Ok(false)
+                                    }
+                                } else if matches!(t.view(), ExprView::App { .. })
+                                    && matches!(s.view(), ExprView::App { .. })
+                                    && is_def_eq_app(m, t, s)?
+                                {
+                                    Ok(true)
+                                } else {
+                                    let r = is_def_eq_proj_inst(m, t, s)?;
+                                    when_undef_do(m, r, |m| {
+                                        let r = is_def_eq_string_lit(m, t, s)?;
+                                        when_undef_do(m, r, |m| {
+                                            if is_def_eq_unit_like(m, t, s)? {
+                                                return Ok(true);
+                                            }
+                                            is_def_eq_on_failure(m, t, s)
+                                        })
+                                    })
+                                }
+                            })
                         })
                     })
                 })
@@ -3592,14 +3425,6 @@ pub mod exports {
     ) -> MetaResult<lean_obj::Obj> {
         super::with_implicit_config(m, |m| run_lean_action(m, &x))
     }
-    /// `withExactInstancesConfig x` with `x` a Lean action.
-    #[lean_obj::lean_export("Lean.Meta.withExactInstancesConfig", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
-    pub fn with_exact_instances_config_e(
-        m: &mut MetaM<'_>,
-        x: lean_obj::Obj,
-    ) -> MetaResult<lean_obj::Obj> {
-        super::with_exact_instances_config(m, |m| run_lean_action(m, &x))
-    }
     /// `isDefEqBindingDomain fvars ds₂ k` with `k` a Lean action.
     #[lean_obj::lean_export("Lean.Meta.isDefEqBindingDomain", boxed)]
     pub fn is_def_eq_binding_domain_e(
@@ -3684,17 +3509,6 @@ pub mod exports {
     pub fn check_types_and_assign_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
         super::check_types_and_assign(m, &a, &b)
     }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.synthInstanceTypedMVarAndUnify",
-        boxed
-    )]
-    pub fn synth_instance_typed_mvar_and_unify_e(
-        m: &mut MetaM<'_>,
-        a: Expr,
-        b: Expr,
-    ) -> MetaResult<bool> {
-        super::synth_instance_typed_mvar_and_unify(m, &a, &b)
-    }
     #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.processAssignment", boxed)]
     pub fn process_assignment_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
         super::process_assignment(m, &a, &b)
@@ -3722,10 +3536,6 @@ pub mod exports {
     #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqUnitLike", boxed)]
     pub fn is_def_eq_unit_like_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
         super::is_def_eq_unit_like(m, &a, &b)
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqAppFallback", boxed)]
-    pub fn is_def_eq_app_fallback_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
-        super::is_def_eq_app_fallback(m, &a, &b)
     }
     #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isExprDefEqExpensive", boxed)]
     pub fn is_expr_def_eq_expensive_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<bool> {
@@ -3763,14 +3573,6 @@ pub mod exports {
     pub fn is_def_eq_proj_inst_e(m: &mut MetaM<'_>, a: Expr, b: Expr) -> MetaResult<LeanLBool> {
         super::is_def_eq_proj_inst(m, &a, &b).map(ll)
     }
-    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.isDefEqLateSpecialCases", boxed, ret_repr = u8)]
-    pub fn is_def_eq_late_special_cases_e(
-        m: &mut MetaM<'_>,
-        a: Expr,
-        b: Expr,
-    ) -> MetaResult<LeanLBool> {
-        super::is_def_eq_late_special_cases(m, &a, &b).map(ll)
-    }
     #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.trySynthPending", boxed)]
     pub fn try_synth_pending_e(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
         super::try_synth_pending(m, &e)
@@ -3783,18 +3585,6 @@ pub mod exports {
         args2: &LArray<Expr>,
     ) -> MetaResult<bool> {
         super::is_def_eq_args(m, &f, &arr(args1), &arr(args2))
-    }
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.checkTypesForInstanceTypedMVarAssignment",
-        boxed
-    )]
-    pub fn check_types_for_instance_typed_mvar_assignment_e(
-        m: &mut MetaM<'_>,
-        mvar_type: Expr,
-        v_type: Expr,
-        v: Expr,
-    ) -> MetaResult<bool> {
-        super::check_types_for_instance_typed_mvar_assignment(m, &mvar_type, &v_type, &v)
     }
     #[lean_obj::lean_export(
         "_private.Lean.Meta.ExprDefEq.0.Lean.Meta.processAssignmentFOApproxAux",
@@ -4017,12 +3807,6 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.isEtaUnassignedMVar", boxed)]
     pub fn is_eta_unassigned_mvar(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
         super::is_eta_unassigned_mvar(m, &e)
-    }
-
-    /// `spineMVarsAdmissible e`.
-    #[lean_obj::lean_export("Lean.Meta.spineMVarsAdmissible", boxed)]
-    pub fn spine_mvars_admissible(m: &mut MetaM<'_>, e: Expr) -> MetaResult<bool> {
-        super::spine_mvars_admissible(m, &e)
     }
 }
 

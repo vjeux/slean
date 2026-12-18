@@ -41,7 +41,8 @@ use lean_types::prelude::*;
 static NAME_CASES: LeanStatic<Name> = LeanStatic::new();
 static NAME_GENERALIZE_TARGETS: LeanStatic<Name> = LeanStatic::new();
 static NAME_GENERALIZE_INDICES: LeanStatic<Name> = LeanStatic::new();
-static NAME_BY_CASES: LeanStatic<Name> = LeanStatic::new();
+static NAME_H_BY_CASES: LeanStatic<Name> = LeanStatic::new();
+static NAME_DECIDABLE: LeanStatic<Name> = LeanStatic::new();
 static NAME_H: LeanStatic<Name> = LeanStatic::new();
 static NAME_X: LeanStatic<Name> = LeanStatic::new();
 static NAME_EQ: LeanStatic<Name> = LeanStatic::new();
@@ -52,16 +53,11 @@ static NAME_AND: LeanStatic<Name> = LeanStatic::new();
 static NAME_NAT: LeanStatic<Name> = LeanStatic::new();
 static NAME_NAT_CASES_AUX_ON: LeanStatic<Name> = LeanStatic::new();
 static NAME_NAT_HAS_NOT_BIT: LeanStatic<Name> = LeanStatic::new();
-static NAME_IS_TRUE: LeanStatic<Name> = LeanStatic::new();
-static NAME_IS_FALSE: LeanStatic<Name> = LeanStatic::new();
-static NAME_CLASSICAL_BY_CASES: LeanStatic<Name> = LeanStatic::new();
-static NAME_DITE: LeanStatic<Name> = LeanStatic::new();
 static TRACE_CASES: LeanStatic<Name> = LeanStatic::new();
 static MSG_IND_EXPECTED: LeanStatic<MessageData> = LeanStatic::new();
 static MSG_INDEXED_EXPECTED: LeanStatic<MessageData> = LeanStatic::new();
 static MSG_ILL_FORMED: LeanStatic<MessageData> = LeanStatic::new();
 static MSG_NOT_APPLICABLE: LeanStatic<MessageData> = LeanStatic::new();
-static MSG_NOT_PROP: LeanStatic<MessageData> = LeanStatic::new();
 
 fn dotted(parts: &[&str]) -> Name {
     parts.iter().fold(names::anonymous(), |n, s| {
@@ -74,7 +70,8 @@ pub fn init() {
     NAME_CASES.set(names::simple("cases"));
     NAME_GENERALIZE_TARGETS.set(names::simple("generalizeTargets"));
     NAME_GENERALIZE_INDICES.set(names::simple("generalizeIndices"));
-    NAME_BY_CASES.set(names::simple("byCases"));
+    NAME_H_BY_CASES.set(names::simple("hByCases"));
+    NAME_DECIDABLE.set(names::simple("Decidable"));
     NAME_H.set(names::simple("h"));
     NAME_X.set(names::simple("x"));
     NAME_EQ.set(names::simple("Eq"));
@@ -85,10 +82,6 @@ pub fn init() {
     NAME_NAT.set(names::simple("Nat"));
     NAME_NAT_CASES_AUX_ON.set(dotted(&["Nat", "casesAuxOn"]));
     NAME_NAT_HAS_NOT_BIT.set(dotted(&["Nat", "hasNotBit"]));
-    NAME_IS_TRUE.set(names::simple("isTrue"));
-    NAME_IS_FALSE.set(names::simple("isFalse"));
-    NAME_CLASSICAL_BY_CASES.set(dotted(&["Classical", "byCases"]));
-    NAME_DITE.set(names::simple("dite"));
     TRACE_CASES.set(dotted(&["Meta", "Tactic", "cases"]));
     MSG_IND_EXPECTED.set(calls::string_to_message_data("inductive type expected"));
     MSG_INDEXED_EXPECTED.set(calls::string_to_message_data(
@@ -100,7 +93,6 @@ pub fn init() {
     MSG_NOT_APPLICABLE.set(calls::string_to_message_data(
         "not applicable to the given hypothesis",
     ));
-    MSG_NOT_PROP.set(calls::string_to_message_data("Goal is not a proposition"));
 }
 
 fn small(n: &Nat) -> usize {
@@ -787,66 +779,73 @@ pub fn subst_eqs(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Option<MVarI
     ensure_at_most_one(m, &ids, None)
 }
 
-/// `mkByCasesSubgoal p hName goalType tag`.
-fn mk_by_cases_subgoal(
-    m: &mut MetaM<'_>,
-    p: Expr,
-    h_name: &Name,
-    goal_type: &Expr,
-    tag: Name,
-) -> MetaResult<(Expr, ByCasesSubgoal)> {
-    m.with_local_decl(h_name.clone(), BinderInfo::Default, p, |m, hyp| {
-        let new_goal = mk_fresh_expr_synthetic_opaque_mvar(m, goal_type.clone(), tag.clone())?;
-        let lam = calls::mk_lambda_fvars(m, std::slice::from_ref(&hyp), new_goal.clone())?;
-        Ok((
-            lam,
-            ByCasesSubgoal::mk(mvar_id_of(&new_goal), fvar_id_of(&hyp)),
-        ))
-    })
+/// `toByCasesSubgoal s` (private): the subgoal of a `cases` on `p ∨ ¬p` (or `Decidable p`) and
+/// its one new hypothesis.
+fn to_by_cases_subgoal(m: &mut MetaM<'_>, s: &CasesSubgoal) -> MetaResult<ByCasesSubgoal> {
+    let s = s.to_induction_subgoal();
+    let fields: Vec<Expr> = s.fields().iter().cloned().collect();
+    match fields.as_slice() {
+        [f] if matches!(f.view(), ExprView::Fvar { .. }) => {
+            Ok(ByCasesSubgoal::mk(s.mvar_id().clone(), fvar_id_of(f)))
+        }
+        _ => throw_error(
+            m,
+            calls::string_to_message_data("Tactic `byCases` failed: Unexpected new hypothesis"),
+        ),
+    }
 }
 
-/// `mvarId.byCases p hName`: the goal split on `h : p` and `h : ¬p` (`Classical.byCases`).
-#[allow(unreachable_code)]
+/// The two subgoals of `cases` on the hypothesis `h : ty` (`val`) asserted on `mvar_id`, each with
+/// the new hypothesis named `h_name`; `what` names the tactic in the error.
+fn by_cases_on(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    p: &Expr,
+    ty: Expr,
+    val: Expr,
+    h_name: &Name,
+    what: &str,
+) -> MetaResult<(CasesSubgoal, CasesSubgoal)> {
+    let g = crate::tactic::meta::tactic::assert::assert(
+        m,
+        mvar_id,
+        NAME_H_BY_CASES.get().clone(),
+        ty,
+        val,
+    )?;
+    let (fvar_id, g) = intro::intro1(m, &g)?;
+    let names = AltVarNames::mk(false, List::cons(h_name.clone(), List::nil()));
+    let subgoals = cases(m, &g, &fvar_id, &[names.clone(), names], false, None)?;
+    match <[CasesSubgoal; 2]>::try_from(subgoals) {
+        Ok([s1, s2]) => Ok((s1, s2)),
+        Err(_) => throw_error(
+            m,
+            m!(
+                "Tactic `",
+                what,
+                "` failed: Casing on",
+                crate::data::vocab::message_inline::inline_expr(p.clone(), Nat::small(30)),
+                "unexpectedly did not yield two subgoals"
+            ),
+        ),
+    }
+}
+
+/// `mvarId.byCases p hName`: the goal split on `h : p` and `h : ¬p` (`cases` on `Classical.em p`).
 pub fn by_cases(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
     p: Expr,
     h_name: &Name,
 ) -> MetaResult<(ByCasesSubgoal, ByCasesSubgoal)> {
-    // spec 036 FR4: held on <= v4.34 (it differs there): Rust callers reach the compiled original.
-
-    m.with_mvar_context(mvar_id, |m| {
-        let goal_type = get_type(m, mvar_id)?;
-        let goal_tag = get_tag(m, mvar_id)?;
-        if !calls::is_prop(m, goal_type.clone())? {
-            return throw_tactic_ex(m, NAME_BY_CASES.get(), mvar_id, Some(MSG_NOT_PROP.get()));
-        }
-        let (then_part, then_sub) = mk_by_cases_subgoal(
-            m,
-            p.clone(),
-            h_name,
-            &goal_type,
-            calls::name_append(&goal_tag, NAME_IS_TRUE.get()),
-        )?;
-        let (else_part, else_sub) = mk_by_cases_subgoal(
-            m,
-            crate::data::vocab::expr3::mk_not(p.clone()),
-            h_name,
-            &goal_type,
-            calls::name_append(&goal_tag, NAME_IS_FALSE.get()),
-        )?;
-        let c = Expr::r#const(NAME_CLASSICAL_BY_CASES.get().clone(), List::nil());
-        calls::assign(
-            m,
-            mvar_id,
-            mk_app_n(c, vec![p, goal_type, then_part, else_part]),
-        );
-        Ok((then_sub, else_sub))
-    })
+    use crate::data::vocab::expr3::{mk_em, mk_not, mk_or};
+    let ty = mk_or(p.clone(), mk_not(p.clone()));
+    let (s1, s2) = by_cases_on(m, mvar_id, &p, ty, mk_em(p.clone()), h_name, "byCases")?;
+    Ok((to_by_cases_subgoal(m, &s1)?, to_by_cases_subgoal(m, &s2)?))
 }
 
-/// `mvarId.byCasesDec p dec hName`: the goal split on `h : p` and `h : ¬p` (`dite`).
-#[allow(unreachable_code)]
+/// `mvarId.byCasesDec p dec hName`: the goal split on `h : p` and `h : ¬p` (`cases` on
+/// `dec : Decidable p`, whose first constructor is `isFalse`).
 pub fn by_cases_dec(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
@@ -854,34 +853,12 @@ pub fn by_cases_dec(
     dec: Expr,
     h_name: &Name,
 ) -> MetaResult<(ByCasesSubgoal, ByCasesSubgoal)> {
-    // spec 036 FR4: held on <= v4.34 (it differs there): Rust callers reach the compiled original.
-
-    m.with_mvar_context(mvar_id, |m| {
-        let goal_type = get_type(m, mvar_id)?;
-        let goal_tag = get_tag(m, mvar_id)?;
-        let goal_level = calls::get_level(m, goal_type.clone())?;
-        let (then_part, then_sub) = mk_by_cases_subgoal(
-            m,
-            p.clone(),
-            h_name,
-            &goal_type,
-            calls::name_append(&goal_tag, NAME_IS_TRUE.get()),
-        )?;
-        let (else_part, else_sub) = mk_by_cases_subgoal(
-            m,
-            crate::data::vocab::expr3::mk_not(p.clone()),
-            h_name,
-            &goal_type,
-            calls::name_append(&goal_tag, NAME_IS_FALSE.get()),
-        )?;
-        let c = Expr::r#const(NAME_DITE.get().clone(), List::cons(goal_level, List::nil()));
-        calls::assign(
-            m,
-            mvar_id,
-            mk_app_n(c, vec![goal_type, p, dec, then_part, else_part]),
-        );
-        Ok((then_sub, else_sub))
-    })
+    let ty = Expr::app(
+        Expr::r#const(NAME_DECIDABLE.get().clone(), List::nil()),
+        p.clone(),
+    );
+    let (s1, s2) = by_cases_on(m, mvar_id, &p, ty, dec, h_name, "byCasesDec")?;
+    Ok((to_by_cases_subgoal(m, &s2)?, to_by_cases_subgoal(m, &s1)?))
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.

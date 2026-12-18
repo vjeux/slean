@@ -402,11 +402,6 @@ fn mk_lambda_fvars(
     )
 }
 
-/// `mvarId.markInstanceTyped`.
-fn mark_instance_typed(m: &mut MetaM<'_>, id: MVarId) -> MetaResult<()> {
-    lean::mvar_id_mark_instance_typed(m, id)
-}
-
 /// `openAbstractMVarsResult a`: the value with the abstracted metavariables replaced by new ones.
 fn open_abstract_mvars_result(m: &mut MetaM<'_>, a: &AbstractMVarsResult) -> MetaResult<Expr> {
     let r = lean::open_abstract_mvars_result(m, a.clone())?;
@@ -505,9 +500,6 @@ fn try_resolve(
     m.forall_telescope_reducing(mvar_type, false, false, |m, xs, mvar_type_body| {
         let xs = expr_array(xs);
         let (subgoals, inst_val, inst_type_body) = get_subgoals(m, &lctx, &local_insts, &xs, inst)?;
-        for g in &subgoals {
-            mark_instance_typed(m, g.mvar_id().clone())?;
-        }
         with_trace_node(
             m,
             C_TRY_RESOLVE.get(),

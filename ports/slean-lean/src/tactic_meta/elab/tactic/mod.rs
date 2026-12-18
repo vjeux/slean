@@ -13,10 +13,6 @@ pub mod conv;
 pub mod impossible;
 pub mod meta;
 pub mod rewrites;
-// `Lean.Elab.Tactic.Rwa` is v4.35+ (held and left out on <= v4.34, spec 036).
-
-pub mod rwa;
-
 pub mod simp_arith;
 pub mod simp_trace;
 pub mod simpa;

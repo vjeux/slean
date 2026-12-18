@@ -37,7 +37,7 @@ use lean_types::lean::meta::r#match::case_array_sizes::CaseArraySizesSubgoalApi;
 #[allow(unused_imports)] // the v4.36 processValue body (v4.37 forwards it)
 use lean_types::lean::meta::r#match::case_values::CaseValuesSubgoalApi;
 use lean_types::lean::meta::r#match::matcher_info::{
-    AltParamInfo, AltParamInfoApi, DiscrInfo, DiscrInfoApi, Overlaps, OverlapsApi,
+    AltParamInfo, AltParamInfoApi, DiscrInfo, DiscrInfoApi, Overlaps,
 };
 use lean_types::lean::meta::tactic::cases::{CasesSubgoal, CasesSubgoalApi};
 use lean_types::lean::meta::tactic::contradiction::{Config, ConfigApi};
@@ -46,7 +46,7 @@ use lean_types::lean::meta::tactic::f_var_subst::FVarSubst;
 use lean_types::lean::meta::tactic::induction::InductionSubgoalApi;
 use lean_types::prelude::*;
 use lean_types::{List, Prod};
-use slean_rt::containers::{HashMapExt, TreeSetExt};
+use slean_rt::containers::TreeSetExt;
 use std::collections::HashSet;
 
 crate::meta_match_name! {
@@ -214,7 +214,6 @@ struct AltsCtx<'c> {
     discr_infos: &'c LArray<DiscrInfo>,
     lhss: &'c [AltLHS],
     is_splitter: Option<&'c Overlaps>,
-    overlapping_alts: HashSet<usize>,
 }
 
 /// `withAlts.mkSplitterHyps idx lhs notAlts`.
@@ -308,7 +307,7 @@ fn with_alts_loop<T>(
     let Some(lhs) = cx.lhss.get(i) else {
         return k(m, alts, minors, alt_infos);
     };
-    let idx = not_alts.len();
+    let idx = alts.len();
     let xs: Vec<Expr> = lhs.fvar_decls().iter().map(local_decl_to_expr).collect();
     let (not_alt_hs, not_alt_idxs) = if cx.is_splitter.is_some() {
         mk_splitter_hyps(m, cx, idx, lhs, &not_alts)?
@@ -316,11 +315,7 @@ fn with_alts_loop<T>(
         (Vec::new(), Vec::new())
     };
     let minor_type = mk_minor_type(m, cx, &xs, lhs, &not_alt_hs)?;
-    let not_alt = if cx.overlapping_alts.contains(&idx) {
-        mk_not_alt(m, cx, &xs, lhs)?
-    } else {
-        default_expr()
-    };
+    let not_alt = mk_not_alt(m, cx, &xs, lhs)?;
     let has_params = !xs.is_empty()
         || !not_alt_hs.is_empty()
         || cx.discr_infos.iter().any(|d| d.h_name_q().get().is_some());
@@ -380,22 +375,12 @@ fn with_alts<T>(
     is_splitter: Option<&Overlaps>,
     k: &mut dyn FnMut(&mut MetaM<'_>, Vec<Alt>, Vec<Expr>, Vec<AltParamInfo>) -> R<T>,
 ) -> R<T> {
-    let overlapping_alts: HashSet<usize> = match is_splitter {
-        None => HashSet::new(),
-        Some(o) => o.map().fold(HashSet::new(), |mut set, _, overlapping| {
-            overlapping.foldl((), |(), n| {
-                set.insert(small(n));
-            });
-            set
-        }),
-    };
     let cx = AltsCtx {
         motive,
         discrs,
         discr_infos,
         lhss,
         is_splitter,
-        overlapping_alts,
     };
     with_alts_loop(m, &cx, 0, Vec::new(), Vec::new(), Vec::new(), Vec::new(), k)
 }
@@ -3142,7 +3127,6 @@ pub mod private_entries {
             discr_infos,
             lhss: &[],
             is_splitter,
-            overlapping_alts: Default::default(),
         }
     }
     /// The Lean continuation `Array Expr → MetaM α`, applied in the current context.
@@ -3491,10 +3475,9 @@ pub mod private_entries {
             &mut alts_cont(&k),
         )
     }
-    /// `withAlts.loop lhss alts minors altInfos notAlts overlappingAlts` (`alts` newest first, as
-    /// Lean accumulates them).
+    /// `withAlts.loop lhss alts minors altInfos notAlts` (`alts` newest first, as Lean's list).
     #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.withAlts.loop", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.withAlts.loop", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5, x6, x7, x8, x9, x10, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed)]
     pub fn with_alts_loop_e(
         m: &mut MetaM<'_>,
         motive: Expr,
@@ -3507,16 +3490,10 @@ pub mod private_entries {
         minors: LArray<Expr>,
         alt_infos: LArray<AltParamInfo>,
         not_alts: LArray<Expr>,
-        overlapping_alts: lean_types::lean_std::data::hash_set::basic::HashSet<Nat>,
     ) -> R<Obj> {
-        use slean_rt::containers::HashSetExt;
         let (discrs, lhss) = (to_vec(&discrs), vec_of(&lhss));
         let mut cx = alts_ctx(&motive, &discrs, &discr_infos, is_splitter.get());
         cx.lhss = &lhss;
-        cx.overlapping_alts = overlapping_alts.fold(Default::default(), |mut s, n| {
-            s.insert(usize_of(n));
-            s
-        });
         let mut alts = vec_of(&alts);
         alts.reverse();
         super::with_alts_loop(
@@ -3528,37 +3505,6 @@ pub mod private_entries {
             to_vec(&alt_infos),
             to_vec(&not_alts),
             &mut alts_cont(&k),
-        )
-    }
-    /// `<= v4.34` trampoline for `withAlts.loop` (before `overlappingAlts` was added in v4.35; spec 036 FR4).
-    #[allow(dead_code, clippy::too_many_arguments)]
-    pub fn with_alts_loop_e_v434(
-        m: &mut MetaM<'_>,
-        motive: Expr,
-        discrs: LArray<Expr>,
-        discr_infos: LArray<DiscrInfo>,
-        is_splitter: LOption<Overlaps>,
-        k: Obj,
-        lhss: List<AltLHS>,
-        alts: List<Alt>,
-        minors: LArray<Expr>,
-        alt_infos: LArray<AltParamInfo>,
-        not_alts: LArray<Expr>,
-    ) -> R<Obj> {
-        use slean_rt::containers::HashSetExt as _;
-        with_alts_loop_e(
-            m,
-            motive,
-            discrs,
-            discr_infos,
-            is_splitter,
-            k,
-            lhss,
-            alts,
-            minors,
-            alt_infos,
-            not_alts,
-            lean_types::lean_std::data::hash_set::basic::HashSet::empty(),
         )
     }
     /// `withAlts.mkSplitterHyps isSplitter idx lhs notAlts`.

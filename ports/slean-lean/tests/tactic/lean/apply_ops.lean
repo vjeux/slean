@@ -34,9 +34,8 @@ opaque propext (g : MVarId) : MetaM MVarId := pure g
 opaque proofIrrelHeq (g : MVarId) : MetaM Bool := pure false
 @[extern "l_SleanTactic_subsingletonElim"]
 opaque subsingletonElim (g : MVarId) : MetaM Bool := pure false
-@[extern "l_SleanTactic_constructorCore"]
-opaque constructorCore (g : MVarId) (cfg : ApplyConfig) (findAll : Nat) :
-    MetaM (List MVarId × Array Name) := pure ([], #[])
+@[extern "l_SleanTactic_constructor"]
+opaque constructor (g : MVarId) (cfg : ApplyConfig) : MetaM (List MVarId) := pure []
 @[extern "l_SleanTactic_existsIntro"]
 opaque existsIntro (g : MVarId) (w : Expr) : MetaM MVarId := pure g
 end SleanTactic
@@ -185,12 +184,10 @@ def tests : TermElabM Bool := do
       let b ← if port then subsingletonElim g else g.subsingletonElim
       return s!"{b} {← showGoals g []}") && ok
     for (cname, cfg) in configs do
-      for findAll in [true, false] do
-        ok := (← same s!"constructorCore {t} / {cname} / {findAll}" fun port => do
-          let g ← fresh
-          let (gs, ctors) ← if port then constructorCore g cfg (if findAll then 1 else 0)
-            else g.constructorCore cfg findAll
-          return s!"{ctors} {← showGoals g gs}") && ok
+      ok := (← same s!"constructor {t} / {cname}" fun port => do
+        let g ← fresh
+        let gs ← if port then constructor g cfg else g.constructor cfg
+        showGoals g gs) && ok
     for w in ["1", "2", "true"] do
       ok := (← same s!"existsIntro {t} / {w}" fun port => do
         let g ← fresh

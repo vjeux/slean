@@ -823,9 +823,8 @@ pub mod exports {
     }
 
     /// `instance : Inhabited (MetaM α) := ⟨fun _ _ => default⟩`'s function
-    /// (`instInhabitedMetaM._redArg._lam_0`): `throw default`, the exception
-    /// `.error .missing default`.
-    #[lean_obj::lean_export("Lean.Meta.instInhabitedMetaM._redArg._lam_0", world, boxed)]
+    /// (`instInhabitedMetaM._lam_0`): `throw default`, the exception `.error .missing default`.
+    #[lean_obj::lean_export("Lean.Meta.instInhabitedMetaM._lam_0", world, boxed)]
     pub fn inst_inhabited_meta_m_lam(_ctx: &Obj, _sref: &Obj, _cctx: &Obj, _csref: &Obj) -> Obj {
         use lean_types::lean::exception::ExceptionApi as _;
         let ex = lean_types::lean::exception::Exception::error(
@@ -930,19 +929,14 @@ pub mod exports {
     lean_obj::import! {
         // The instance's function: the lambda above (a Rust export once switched on).
         pap fn inst_inhabited_meta_m_pap() -> lean_obj::closure::Closure =
-            "l_Lean_Meta_instInhabitedMetaM___redArg___lam__0___boxed" / 5;
+            "l_Lean_Meta_instInhabitedMetaM___lam__0___boxed" / 5;
     }
 
-    /// `instInhabitedMetaM._redArg`: the instance's `default`, the lambda above.
-    #[lean_obj::lean_export("Lean.Meta.instInhabitedMetaM._redArg", world, boxed)]
-    pub fn inst_inhabited_meta_m_red_arg() -> Obj {
-        inst_inhabited_meta_m_pap().into_obj()
-    }
-
-    /// `instance : Inhabited (MetaM α)` (the structure is its one field, unboxed).
+    /// `instance : Inhabited (MetaM α)` (the structure is its one field, unboxed): the lambda
+    /// above.
     #[lean_obj::lean_export("Lean.Meta.instInhabitedMetaM", erased = [0])]
     pub fn inst_inhabited_meta_m() -> lean_types::init::prelude::Inhabited<Obj> {
-        lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_meta_m_red_arg())
+        lean_types::init::prelude::Inhabited::from_obj(inst_inhabited_meta_m_pap().into_obj())
     }
 
     /// `MetaM.toIO x ctxCore sCore ctx s`: `(x.run ctx s).toIO ctxCore sCore` (Lean.CoreM's

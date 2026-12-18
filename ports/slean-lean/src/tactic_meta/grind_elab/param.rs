@@ -732,7 +732,7 @@ pub fn process_param(
             return Err(err);
         }
     };
-    crate::elab::term::term_elab_m::check_deprecated_core(m, decl_name.clone(), true)?;
+    crate::elab::term::term_elab_m::check_deprecated_core(m, decl_name.clone())?;
     let kind = match mod_q.get() {
         Some(md) => crate::grind::attr::entry_get_attr_kind_core(
             m.inner_mut().inner_mut(),
@@ -1072,7 +1072,7 @@ fn elab_grind_param(
                     id,
                     lean_types::Option::none(),
                 )?;
-            crate::elab::term::term_elab_m::check_deprecated_core(m, decl_name.clone(), true)?;
+            crate::elab::term::term_elab_m::check_deprecated_core(m, decl_name.clone())?;
             if let Some(n) = crate::grind::cases::is_cases_attr_candidate_q(
                 m.inner_mut().inner_mut(),
                 decl_name.clone(),

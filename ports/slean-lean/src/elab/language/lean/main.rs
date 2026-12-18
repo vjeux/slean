@@ -2116,7 +2116,7 @@ pub fn process_commands(
 
 /// `instMonadLiftProcessingTLeanProcessingT`'s `monadLift` (its `_lam_0`): the action run under
 /// the processing context of the Lean one.
-#[lean_obj::lean_export("Lean.Language.Lean.instMonadLiftProcessingTLeanProcessingT._redArg._lam_0", erased = [0])]
+#[lean_obj::lean_export("Lean.Language.Lean.instMonadLiftProcessingTLeanProcessingT._lam_0", erased = [0])]
 pub fn inst_monad_lift_processing_t_lean_processing_t_lam_0(act: Obj, ctx: Obj) -> Obj {
     let lctx = LeanProcessingContext::cast_ref(&ctx);
     Closure::cast_ref(&act).apply1(lctx.to_processing_context().clone().into_obj())
@@ -2124,13 +2124,13 @@ pub fn inst_monad_lift_processing_t_lean_processing_t_lam_0(act: Obj, ctx: Obj) 
 
 mod lift_paps {
     lean_obj::import! {
-        pub pap fn lam_0() -> lean_obj::closure::Closure = "l_Lean_Language_Lean_instMonadLiftProcessingTLeanProcessingT___redArg___lam__0" / 3;
+        pub pap fn lam_0() -> lean_obj::closure::Closure = "l_Lean_Language_Lean_instMonadLiftProcessingTLeanProcessingT___lam__0" / 3;
     }
 }
 
 /// `instMonadLiftProcessingTLeanProcessingT`: `monadLift := fun act ctx => act
 /// ctx.toProcessingContext`, for any monad.
-#[lean_obj::lean_export("Lean.Language.Lean.instMonadLiftProcessingTLeanProcessingT", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Language.Lean.instMonadLiftProcessingTLeanProcessingT", erased = [0])]
 pub fn inst_monad_lift_processing_t_lean_processing_t() -> lean_types::init::prelude::MonadLift<Obj>
 {
     Value::from_obj(lift_paps::lam_0().into_obj())

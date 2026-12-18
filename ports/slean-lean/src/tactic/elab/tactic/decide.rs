@@ -34,24 +34,12 @@ use lean_types::prelude::*;
 
 static NAME_DECIDE: LeanStatic<Name> = LeanStatic::new();
 static NAME_NATIVE_DECIDE: LeanStatic<Name> = LeanStatic::new();
-static NAME_TRUE: LeanStatic<Name> = LeanStatic::new();
-static NAME_EQ: LeanStatic<Name> = LeanStatic::new();
-static NAME_BOOL: LeanStatic<Name> = LeanStatic::new();
 static NAME_OF_DECIDE_EQ_TRUE: LeanStatic<Name> = LeanStatic::new();
-
-fn dotted(parts: &[&str]) -> Name {
-    parts.iter().fold(names::anonymous(), |n, s| {
-        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
-    })
-}
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
     NAME_DECIDE.set(names::simple("decide"));
     NAME_NATIVE_DECIDE.set(names::simple("native_decide"));
-    NAME_TRUE.set(dotted(&["Bool", "true"]));
-    NAME_EQ.set(names::simple("Eq"));
-    NAME_BOOL.set(names::simple("Bool"));
     NAME_OF_DECIDE_EQ_TRUE.set(names::simple("of_decide_eq_true"));
 }
 
@@ -95,10 +83,6 @@ pub fn preprocess_prop_to_decide(t: &mut TermM<'_>, expected: Expr) -> MetaResul
     Ok(e)
 }
 
-fn is_const_of(e: &Expr, n: &Name) -> bool {
-    matches!(e.view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, n))
-}
-
 fn app_arg(e: &Expr) -> Expr {
     match e.view() {
         ExprView::App { arg, .. } => arg.clone(),
@@ -106,53 +90,33 @@ fn app_arg(e: &Expr) -> Expr {
     }
 }
 
-/// `evalDecideCore.doElab tacticName expectedType`: `decide p` reduced to `true` by `whnf`.
+/// `evalDecideCore.doElab tacticName expectedType`: `decide`'s proof (`mkDecideProof`), its
+/// `Decidable` instance reduced to `isTrue` by `whnf`. The proof term leaves the reduction to the
+/// kernel, which handles `e =?= true` specially.
 fn do_elab(t: &mut TacticM<'_>, tactic_name: &Name, expected: &Expr) -> TacticResult<Expr> {
     let m = meta(t);
-    let dec = crate::meta::app_builder::exports::mk_decide(m, expected.clone())?;
-    let inst = app_arg(&dec);
-    let r =
-        calls::with_at_least_transparency(m, TransparencyMode::Default, |m| m.whnf(dec.clone()))?;
-    if is_const_of(&r, NAME_TRUE.get()) {
-        let one = lean_types::List::cons(
-            lean_types::lean::level::Level::succ(lean_types::lean::level::Level::zero()),
-            List::nil(),
-        );
-        let eq = crate::tactic::expr_util::mk_app_n(
-            Expr::r#const(NAME_EQ.get().clone(), one),
-            vec![
-                Expr::r#const(NAME_BOOL.get().clone(), List::nil()),
-                dec.clone(),
-                Expr::r#const(NAME_TRUE.get().clone(), List::nil()),
-            ],
-        );
-        let refl = crate::meta::app_builder::exports::mk_expected_prop_hint_e(
-            crate::lean_globals::lean::expr::REFL_BOOL_TRUE
-                .get()
-                .clone(),
-            eq,
-        );
-        return Ok(crate::tactic::expr_util::mk_app_n(
-            Expr::r#const(NAME_OF_DECIDE_EQ_TRUE.get().clone(), List::nil()),
-            vec![expected.clone(), inst, refl],
-        ));
+    let pf = crate::meta::app_builder::mk_decide_proof(m, expected.clone())?;
+    let s = app_arg(&app_fn(&pf));
+    let r = calls::with_at_least_transparency(m, TransparencyMode::Default, |m| m.whnf(s.clone()))?;
+    if is_app_of(&r, "Decidable.isTrue") {
+        return Ok(pf);
     }
     // The failure is diagnosed lazily, so that `decide` costs nothing more when it succeeds.
     // The message is reported later, possibly on another thread: its captures are Lean values.
     let caps = vec![
         tactic_name.clone().into_obj(),
         expected.clone().into_obj(),
-        dec.clone().into_obj(),
+        s.clone().into_obj(),
         r.clone().into_obj(),
     ];
     let lazy = Closure::from_monadic_fn_with::<MetaFamily>(caps, 0, |m, caps, _| {
         let tn = Name::cast_ref(&caps[0]);
-        let (et, d2, r2) = (
+        let (et, s2, r2) = (
             Expr::cast_ref(&caps[1]),
             Expr::cast_ref(&caps[2]),
             Expr::cast_ref(&caps[3]),
         );
-        diagnose(m, tn, et, d2, r2)
+        diagnose(m, tn, et, s2, r2)
             .map(|msg: MessageData| msg.into_obj())
             .map_err(|e: Exception| e.into_obj())
     });
@@ -394,72 +358,49 @@ fn app_fn(e: &Expr) -> Expr {
     }
 }
 
-fn is_bool_value(e: &Expr) -> bool {
-    is_const_of(e, &dname("Bool.true")) || is_const_of(e, &dname("Bool.false"))
-}
-
-/// `blameDecideReductionFailure expr` (private): the Bool or `Decidable` expression, in whnf, that
-/// keeps `expr` from reducing (a recursor's major premise, `Decidable.intro`'s proposition,
-/// `decide`'s instance, or a matcher's stuck discriminant).
-fn blame_decide_reduction_failure(m: &mut MetaM<'_>, expr: Expr) -> MetaResult<Expr> {
+/// `blameDecideReductionFailure inst` (private): the `Decidable` instance, in whnf, that keeps the
+/// instance `inst` from reducing (a `Decidable.rec`'s major premise, or a matcher's discriminant
+/// instance that does not reduce to `isTrue` or `isFalse`).
+fn blame_decide_reduction_failure(m: &mut MetaM<'_>, inst: Expr) -> MetaResult<Expr> {
     m.with_inc_rec_depth(|m| {
-        let expr = m.whnf(expr)?;
-        let num_args = expr.get_app_num_args();
-        if num_args >= 4 && (is_app_of(&expr, "Bool.rec") || is_app_of(&expr, "Decidable.rec")) {
-            let arg = expr.get_app_args()[3].clone();
-            return blame_decide_reduction_failure(m, arg);
+        let inst = m.whnf(inst)?;
+        if is_app_of(&inst, "Decidable.rec") && inst.get_app_num_args() == 5 {
+            return blame_decide_reduction_failure(m, app_arg(&inst));
         }
-        if is_app_of(&expr, "Decidable.intro") && num_args == 3 {
-            return blame_decide_reduction_failure(m, app_arg(&app_fn(&expr)));
-        }
-        if let ExprView::Proj {
-            type_name,
-            idx,
-            r#struct,
-        } = expr.view()
-        {
-            if calls::name_beq(type_name, &dname("Decidable")) && idx.is_zero() {
-                return blame_decide_reduction_failure(m, r#struct.clone());
-            }
-        }
-        if let Some(c) = expr.get_app_fn().const_name() {
+        if let ExprView::Const { decl_name: c, .. } = inst.get_app_fn().view() {
             let env = crate::core::rt::core_m::CoreOps::env(m.inner());
             if let Some(info) = crate::meta::imports::get_matcher_info_q(&env, c) {
                 use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi as _;
                 let (num_params, num_discrs) = (small(info.num_params()), small(info.num_discrs()));
                 let arity = num_params + 1 + num_discrs + info.alt_infos().len();
-                if arity <= num_args {
-                    let args = expr.get_app_args();
+                if inst.get_app_num_args() == arity {
+                    let args = inst.get_app_args();
                     for i in 0..num_discrs {
-                        let e1 = match args.get(num_params + 1 + i) {
+                        let inst1 = match args.get(num_params + 1 + i) {
                             Some(e) => e.clone(),
                             None => {
                                 calls::lean_panic("index out of bounds");
                                 calls::default_expr()
                             }
                         };
-                        let ty = m.infer_type(e1.clone())?;
-                        let ty = m.whnf(ty)?;
-                        if is_const_of(&ty, &dname("Bool")) {
-                            let e2 = m.whnf(e1)?;
-                            if !is_bool_value(&e2) {
-                                return blame_decide_reduction_failure(m, e2);
-                            }
-                        } else if is_app_of(&ty, "Decidable") {
-                            let e2 = m.whnf(Expr::proj(
-                                dname("Decidable"),
-                                lean_obj::Nat::small(0),
-                                e1,
-                            ))?;
-                            if !is_bool_value(&e2) {
-                                return blame_decide_reduction_failure(m, e2);
+                        let ty = m.infer_type(inst1.clone())?;
+                        let class = crate::meta::basic_misc::exports::is_class_q(m, ty)?;
+                        if class
+                            .get()
+                            .is_some_and(|c| calls::name_beq(c, &dname("Decidable")))
+                        {
+                            let inst2 = m.whnf(inst1)?;
+                            if !(is_app_of(&inst2, "Decidable.isTrue")
+                                || is_app_of(&inst2, "Decidable.isFalse"))
+                            {
+                                return blame_decide_reduction_failure(m, inst2);
                             }
                         }
                     }
                 }
             }
         }
-        Ok(expr)
+        Ok(inst)
     })
 }
 
@@ -468,7 +409,7 @@ fn small(n: &lean_obj::Nat) -> usize {
 }
 
 /// `evalDecideCore.diagnose tacticName expectedType s r` (private): why `decide`'s instance `s`
-/// reduced to `r` rather than `true`: `false`, or where reduction got stuck (re-reduced with
+/// reduced to `r` rather than `isTrue`: `isFalse`, or where reduction got stuck (re-reduced with
 /// `diagnostics` on to name the unfolded `Decidable` instances), with a hint for `▸` and
 /// `Classical.choice`.
 fn diagnose(
@@ -479,7 +420,7 @@ fn diagnose(
     r: &Expr,
 ) -> MetaResult<MessageData> {
     use calls::of_const_name;
-    if is_const_of(r, &dname("Bool.false")) {
+    if is_app_of(r, "Decidable.isFalse") {
         return Ok(m!(
             "Tactic `",
             tactic_name.clone(),
@@ -546,7 +487,12 @@ fn diagnose(
         )
     })?;
     let stuck = if unfolded_insts.is_empty() {
-        m!("Reduction got stuck at", indent_expr(&reason))
+        m!(
+            "Reduction got stuck at the `",
+            of_const_name(&dname("Decidable")),
+            "` instance",
+            indent_expr(&reason)
+        )
     } else {
         let instances = if unfolded_insts.len() == 1 {
             "instance"
@@ -558,7 +504,9 @@ fn diagnose(
             instances,
             " ",
             crate::data::vocab::message::message_and_list(List::from_vec(unfolded_insts)),
-            ", reduction got stuck at",
+            ", reduction got stuck at the `",
+            of_const_name(&dname("Decidable")),
+            "` instance",
             indent_expr(&reason)
         )
     };
@@ -592,12 +540,16 @@ fn diagnose(
     Ok(m!(
         "Tactic `",
         tactic_name.clone(),
-        "` failed to reduce",
-        indent_expr(&crate::data::vocab::expr3::set_pp_explicit(s.clone(), true)),
-        "\nto `",
-        of_const_name(&dname("Bool.true")),
+        "` failed for proposition",
+        indent_expr(expected),
+        "\nbecause its `",
+        of_const_name(&dname("Decidable")),
+        "` instance",
+        indent_expr(s),
+        "\ndid not reduce to `",
+        of_const_name(&dname("Decidable.isTrue")),
         "` or `",
-        of_const_name(&dname("Bool.false")),
+        of_const_name(&dname("Decidable.isFalse")),
         "`.\n\n",
         stuck,
         hint
@@ -681,14 +633,10 @@ fn do_kernel(t: &mut TacticM<'_>, tactic_name: &Name, expected: &Expr) -> Tactic
         lean_obj::except::try_catch_runtime(
             m,
             |m| {
-                let dec = crate::tactic::expr_util::mk_app_n(
-                    Expr::r#const(dname("Decidable.decide"), List::nil()),
-                    vec![et.clone(), s.clone()],
-                );
                 let r = calls::with_at_least_transparency(m, TransparencyMode::Default, |m| {
-                    m.whnf(dec.clone())
+                    m.whnf(s.clone())
                 })?;
-                if is_const_of(&r, NAME_TRUE.get()) {
+                if is_app_of(&r, "Decidable.isTrue") {
                     return Ok(m!(
                         "Tactic `",
                         tn.clone(),
@@ -698,7 +646,7 @@ fn do_kernel(t: &mut TacticM<'_>, tactic_name: &Name, expected: &Expr) -> Tactic
                         crate::core::rt::message::indent_d(calls::exception_to_message_data(&ex))
                     ));
                 }
-                diagnose(m, &tn, &et, &dec, &r)
+                diagnose(m, &tn, &et, &s, &r)
             },
             |_, _| Ok(calls::exception_to_message_data(&ex)),
         )

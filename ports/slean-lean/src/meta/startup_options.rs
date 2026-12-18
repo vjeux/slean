@@ -34,10 +34,6 @@ crate::builtin_options! {
         "if true, do not bump transparency to `.default` when checking whether the type of a metavariable matches the type of the term being assigned to it.";
     #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.2115981163._hygCtx._hyg.4", io, boxed)] init_fn_backward_is_def_eq_implicit_bump = "backward.isDefEq.implicitBump": Bool = true,
         "if true, bump transparency to `.implicit` for non-instance implicit arguments, not just instance-implicit ones";
-    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.1785608378._hygCtx._hyg.4", io, boxed)] init_fn_backward_is_def_eq_throw_on_stuck_after_app = "backward.isDefEq.throwOnStuckAfterApp": Bool = false,
-        "if true, immediately throw a stuck exception";
-    #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.2877766863._hygCtx._hyg.4", io, boxed)] init_fn_backward_is_def_eq_respect_transparency_instance_search_types = "backward.isDefEq.respectTransparency.instanceSearchTypes": Bool = true,
-        "if true, require assignments to instance metavariables to preserve the metavariable's\n  type up to `.instances` transparency during instance search";
     #[lean_obj::lean_export("_private.Lean.Meta.ExprDefEq.0.Lean.Meta.initFn._@.Lean.Meta.ExprDefEq.4012138160._hygCtx._hyg.4", io, boxed)] init_fn_trace_meta_is_def_eq_print_transparency = "trace.Meta.isDefEq.printTransparency": Bool = false,
         "if true, prefix `Meta.isDefEq` `=?=` trace messages with the current transparency level";
 }

@@ -295,7 +295,7 @@ pub fn close_main_goal(
         "attempting to close the goal using",
         indent_expr(&val),
         // v4.33/v4.34's wording (spec 036).
-        "\nthis is often due to an occurs-check failure"
+        "\nthis is often due occurs-check failure"
     );
     throw_tactic_ex(meta(t), tac_name, &g, Some(&msg))
 }
@@ -1760,10 +1760,10 @@ pub mod exports {
         ])
     }
 
-    /// `instInhabitedTacticM._redArg._lam_0`: `default : TermElabM α`, `throw default` (its
+    /// `instInhabitedTacticM._lam_0`: `default : TermElabM α`, `throw default` (its
     /// arguments, the tactic monad's contexts and state references, unused).
     #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export("Lean.Elab.Tactic.instInhabitedTacticM._redArg._lam_0", world, boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.instInhabitedTacticM._lam_0", world, boxed)]
     pub fn inst_inhabited_tactic_m_lam(
         _x0: &Obj,
         _x1: &Obj,
@@ -1787,7 +1787,7 @@ pub mod exports {
 
     lean_obj::import! {
         // The instances' functions: the lambda above and `Tactic.orElse` (Rust exports).
-        pub pap fn inst_inhabited_tactic_m_pap() -> Closure = "l_Lean_Elab_Tactic_instInhabitedTacticM___redArg___lam__0___boxed" / 9;
+        pub pap fn inst_inhabited_tactic_m_pap() -> Closure = "l_Lean_Elab_Tactic_instInhabitedTacticM___lam__0___boxed" / 9;
         pub pap fn or_else_pap(alpha: Obj) -> Closure = "l_Lean_Elab_Tactic_orElse___boxed" / 12;
     }
 

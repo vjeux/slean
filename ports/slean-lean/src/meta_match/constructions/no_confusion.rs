@@ -920,6 +920,8 @@ fn mk_no_confusion_enum_no_confusion(m: &mut MetaM<'_>, enum_name: &Name) -> R<(
                                 } else {
                                     let args = LArray::from_vec(vec![
                                         lean_types::Option::none(),
+                                        lean_types::Option::none(),
+                                        lean_types::Option::none(),
                                         lean_types::Option::some(ctor_idx.clone()),
                                         lean_types::Option::some(p.clone()),
                                         lean_types::Option::some(x.clone()),
@@ -968,9 +970,7 @@ fn mk_no_confusion_enum_no_confusion(m: &mut MetaM<'_>, enum_name: &Name) -> R<(
 
 /// `mkNoConfusionEnum enumName`.
 pub fn mk_no_confusion_enum(m: &mut MetaM<'_>, enum_name: &Name) -> R<()> {
-    // spec 036 FR5: the `has_const(ctorIdx)` guard was added in v4.35.
-    let has_ctor_idx = has_const(m, &super::ctor_idx_name(enum_name));
-    if has_const(m, NO_CONFUSION_ENUM.get()) && has_ctor_idx {
+    if has_const(m, NO_CONFUSION_ENUM.get()) {
         mk_no_confusion_enum_type(m, enum_name)?;
         mk_no_confusion_enum_no_confusion(m, enum_name)
     } else {

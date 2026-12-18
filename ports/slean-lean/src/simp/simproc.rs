@@ -136,17 +136,23 @@ pub fn simproc_core(
         return Ok(Step::r#continue(lean_types::Option::from_option(None)));
     }
 
-    simproc_core_first(m, post, erased, e, &candidates)
+    simproc_core_all(m, post, erased, e, &candidates)
 }
 
-/// [`simproc_core`]'s loop from v4.35: the first simproc that rewrites `e` ends it.
-fn simproc_core_first(
+/// [`simproc_core`]'s loop: each candidate tried in turn on the current expression; a `.visit` or
+/// `.done` ends it (its proof chained after the rewrites so far), a `.continue` with a result
+/// rewrites the expression and goes on.
+fn simproc_core_all(
     m: &mut SimpM<'_>,
     post: bool,
     erased: &Obj,
     e: &Expr,
     candidates: &LArray<lean_types::Prod<SimprocEntry, Nat>>,
 ) -> R<Step> {
+    let mut e = e.clone();
+    let mut proof: Option<Expr> = None;
+    let mut found = false;
+    let mut cache = true;
     for c in candidates.iter() {
         let entry = c.fst();
         let num_extra_args = c.snd().to_small().unwrap_or(usize::MAX);
@@ -154,20 +160,38 @@ fn simproc_core_first(
         if erased_contains(erased, &decl_name) {
             continue;
         }
-        let step = simproc_entry_try(m, entry, num_extra_args, e)?;
-        let r = match step.view() {
-            StepView::Visit { e: r } | StepView::Done { r } => Some(r.clone()),
-            StepView::Continue { e_q } => e_q.get().cloned(),
-        };
-        if let Some(r) = r {
-            trace_debug(m, || {
-                m!("simproc result ", e.clone(), " => ", r.expr().clone())
-            })?;
-            st::record_simp_theorem(m, origin_decl_post(decl_name, post))?;
-            return Ok(step);
+        let step = simproc_entry_try(m, entry, num_extra_args, &e)?;
+        match step.view() {
+            StepView::Visit { e: r } | StepView::Done { r } => {
+                let done = matches!(step.view(), StepView::Done { .. });
+                trace_debug(m, || {
+                    m!("simproc result ", e.clone(), " => ", r.expr().clone())
+                })?;
+                st::record_simp_theorem(m, origin_decl_post(decl_name, post))?;
+                let r = st::mk_eq_trans_opt_proof_result(m.meta_m(), proof, cache, r.clone())?;
+                return Ok(if done { Step::done(r) } else { Step::visit(r) });
+            }
+            StepView::Continue { e_q } => {
+                if let Some(r) = e_q.get().cloned() {
+                    trace_debug(m, || {
+                        m!("simproc result ", e.clone(), " => ", r.expr().clone())
+                    })?;
+                    st::record_simp_theorem(m, origin_decl_post(decl_name, post))?;
+                    e = r.expr().clone();
+                    proof = crate::meta::app_builder::mk_eq_trans_q(
+                        m.meta_m(),
+                        proof,
+                        st::proof_of(&r),
+                    )?;
+                    cache = cache && r.cache();
+                    found = true;
+                }
+            }
         }
     }
-    Ok(Step::r#continue(lean_types::Option::from_option(None)))
+    Ok(Step::r#continue(lean_types::Option::from_option(
+        found.then(|| mk_result(e, proof, cache)),
+    )))
 }
 
 /// `dsimprocCore post s erased e`.
@@ -189,17 +213,20 @@ pub fn dsimproc_core(
         )));
     }
 
-    dsimproc_core_first(m, post, erased, e, &candidates)
+    dsimproc_core_all(m, post, erased, e, &candidates)
 }
 
-/// [`dsimproc_core`]'s loop from v4.35: the first simproc that rewrites `e` ends it.
-fn dsimproc_core_first(
+/// [`dsimproc_core`]'s loop: each candidate tried in turn on the current expression; a `.visit`
+/// or `.done` ends it, a `.continue` with a result rewrites the expression and goes on.
+fn dsimproc_core_all(
     m: &mut SimpM<'_>,
     post: bool,
     erased: &Obj,
     e: &Expr,
     candidates: &LArray<lean_types::Prod<SimprocEntry, Nat>>,
 ) -> R<TransformStep> {
+    let mut e = e.clone();
+    let mut found = false;
     for c in candidates.iter() {
         let entry = c.fst();
         let num_extra_args = c.snd().to_small().unwrap_or(usize::MAX);
@@ -207,21 +234,29 @@ fn dsimproc_core_first(
         if erased_contains(erased, &decl_name) {
             continue;
         }
-        let step = simproc_entry_try_d(m, entry, num_extra_args, e)?;
-        let e_new = match step.view() {
-            TransformStepView::Visit { e } | TransformStepView::Done { e } => Some(e.clone()),
-            TransformStepView::Continue { e_q } => e_q.get().cloned(),
-        };
-        if let Some(e_new) = e_new {
-            trace_debug(m, || {
-                m!("simproc result ", e.clone(), " => ", e_new.clone())
-            })?;
-            st::record_simp_theorem(m, origin_decl_post(decl_name, post))?;
-            return Ok(step);
+        let step = simproc_entry_try_d(m, entry, num_extra_args, &e)?;
+        match step.view() {
+            TransformStepView::Visit { e: e_new } | TransformStepView::Done { e: e_new } => {
+                trace_debug(m, || {
+                    m!("simproc result ", e.clone(), " => ", e_new.clone())
+                })?;
+                st::record_simp_theorem(m, origin_decl_post(decl_name, post))?;
+                return Ok(step);
+            }
+            TransformStepView::Continue { e_q } => {
+                if let Some(e_new) = e_q.get().cloned() {
+                    trace_debug(m, || {
+                        m!("simproc result ", e.clone(), " => ", e_new.clone())
+                    })?;
+                    st::record_simp_theorem(m, origin_decl_post(decl_name, post))?;
+                    e = e_new;
+                    found = true;
+                }
+            }
         }
     }
     Ok(TransformStep::r#continue(lean_types::Option::from_option(
-        None,
+        found.then_some(e),
     )))
 }
 
