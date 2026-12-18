@@ -40,15 +40,45 @@ syntax (name := evalMaybe) "#eval_maybe " term : command
   | `(#eval_maybe%$tk $t) => elabEvalCore false tk t none fun _ => throwUnsupportedSyntax
   | _ => throwUnsupportedSyntax
 
+/-- info: 3 -/
+#guard_msgs in
 #eval_show (1 + 2 : Nat)
+/-- info: ab -/
+#guard_msgs in
 #eval_show "a" ++ "b"
+/-- info: 7 -/
+#guard_msgs in
 #eval_show (pure 7 : IO Nat)
 -- A `Unit` action: nothing to show, unless `silenceUnit` is unset.
+#guard_msgs in
 #eval_show (pure () : IO Unit)
+/-- info: () -/
+#guard_msgs in
 #eval_show_all (pure () : IO Unit)
+/--
+info: out
+---
+info: ()
+-/
+#guard_msgs in
 #eval_show_all (IO.println "out" : IO Unit)
+/--
+error: Type mismatch
+  1
+has type
+  Nat
+but is expected to have type
+  MessageData
+-/
+#guard_msgs in
 #eval_raw (1 : Nat)
+/-- info: the next elaborator -/
+#guard_msgs in
 #eval_maybe (5 : Nat)
 -- The builtin commands pass the module's own `mkMessageData`.
+/-- info: 4 -/
+#guard_msgs in
 #eval (2 : Nat) + 2
+/-- info: run_meta -/
+#guard_msgs in
 run_meta logInfo "run_meta"
