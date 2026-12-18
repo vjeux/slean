@@ -19,6 +19,5 @@ pub mod vocab;
 
 pub mod options_startup;
 pub mod rec_depth_profile_startup;
-pub mod stored_traces_startup;
 
 pub mod inst_lambdas;
