@@ -277,7 +277,7 @@ pub fn mk_body_for_struct(
             return crate::tactic::meta::tactic::util::throw_error(
                 m,
                 crate::tactic::calls::string_to_message_data(
-                    "`deriving Repr` failed, unexpected number of fields in structure",
+                    "'deriving Repr' failed, unexpected number of fields in structure",
                 ),
             );
         }

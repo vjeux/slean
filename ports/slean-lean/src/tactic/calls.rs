@@ -871,25 +871,6 @@ pub fn subst_vars(m: &mut MetaM<'_>, g: MVarId) -> MetaResult<MVarId> {
     crate::tactic::meta::tactic::subst::exports::subst_vars(m, g)
 }
 
-/// `pushInfoLeaf (.ofChoiceResolutionInfo { stx := choiceStx, chosenAltIdx := i })` (into the
-/// info state of `Core.State`, when enabled).
-pub fn push_choice_resolution_info(
-    m: &mut MetaM<'_>,
-    choice_stx: &lean_types::init::prelude::Syntax,
-    i: usize,
-) {
-    let _ = (&m, choice_stx, i);
-
-    use lean_types::lean::elab::info_tree::types::{
-        ChoiceResolutionInfo, ChoiceResolutionInfoApi, Info, InfoApi,
-    };
-    let info = Info::of_choice_resolution_info(ChoiceResolutionInfo::mk(
-        choice_stx.clone(),
-        Nat::small(i),
-    ));
-    push_info_leaf(m, info);
-}
-
 /// `pushInfoLeaf info` in `MetaM` (the info state is in `Core.State`).
 pub fn push_info_leaf(m: &mut MetaM<'_>, info: lean_types::lean::elab::info_tree::types::Info) {
     use lean_types::lean::core_m::StateApi;

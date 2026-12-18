@@ -421,12 +421,6 @@ pub fn add_custom_eliminator(
     Ok(())
 }
 
-lean_obj::import! {
-    // `ScopedEnvExtension.getState ext env asyncMode asyncDecl` (`_redArg`: the `Inhabited σ`
-    // instance first).
-    fn scoped_env_ext_get_state(inst: &lean_obj::Obj, ext: &lean_obj::Obj, env: lean_obj::Obj, async_mode: &lean_obj::Obj, async_decl: u8) -> lean_obj::Obj = "l_Lean_ScopedEnvExtension_getState___redArg";
-}
-
 /// `getCustomEliminator? targets induction`: the custom eliminator registered for the head
 /// constants of the targets' types, if any.
 pub fn get_custom_eliminator_q(
@@ -571,6 +565,7 @@ pub mod exports {
 
 /// `customEliminatorExt.getState env`.
 fn custom_eliminators_state(env: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::Value as _;
     let ext = crate::lean_globals::lean::meta::tactic::elim_info::CUSTOM_ELIMINATOR_EXT
         .get()
         .clone();
@@ -581,7 +576,14 @@ fn custom_eliminators_state(env: lean_obj::Obj) -> lean_obj::Obj {
         .get()
         .clone()
         .into_obj();
-    scoped_env_ext_get_state(&inst, &ext, env, &async_mode, 0)
+    // The Rust port itself, not its C entry: the signature is checked here.
+    crate::env::scoped_env_extension::get_state(
+        lean_types::init::prelude::Inhabited::cast_ref(&inst),
+        lean_types::lean::scoped_env_extension::ScopedEnvExtension::cast_ref(&ext),
+        lean_types::lean::environment::LeanEnvironment::from_obj(env),
+        lean_types::lean::environment::AsyncMode::cast_ref(&async_mode),
+        false,
+    )
 }
 
 /// `getCustomEliminators`: the registered custom eliminators.

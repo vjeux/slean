@@ -128,28 +128,25 @@ pub fn apply_rfl(m: &mut MetaM<'_>, goal: &MVarId) -> MetaResult<()> {
         let (rel, lhs) = (rel.clone(), lhs.clone());
         let success = approx_def_eq(m, |m| calls::is_def_eq_guarded(m, lhs.clone(), rhs.clone()))?;
         if !success {
-            let config = approx_def_eq(m, |m| calls::meta_config(m));
-            let caps = vec![
-                config.into_obj(),
-                lhs.clone().into_obj(),
-                rhs.clone().into_obj(),
-            ];
+            // v4.35 (Meta/Tactic/Rfl.lean:88): the lazy explanation runs under the formatter's own
+            // configuration (no `withConfig` of the one in effect here).
+            let caps = vec![lhs.clone().into_obj(), rhs.clone().into_obj()];
             let lazy = Closure::from_monadic_fn_with::<MetaFamily>(caps, 0, |m, caps, _| {
-                let config = lean_types::lean::meta::basic::Config::cast_ref(&caps[0]);
-                let (l2, r2) = (Expr::cast_ref(&caps[1]), Expr::cast_ref(&caps[2]));
-                let r: MetaResult<MessageData> = calls::with_meta_config(m, config, |m| {
-                    let pair = crate::meta::check::exports::add_pp_explicit_to_expose_diff(
+                let (l2, r2) = (Expr::cast_ref(&caps[0]), Expr::cast_ref(&caps[1]));
+                let r: MetaResult<MessageData> =
+                    crate::meta::check::exports::add_pp_explicit_to_expose_diff(
                         m,
                         l2.clone(),
                         r2.clone(),
-                    )?;
-                    Ok(m!(
-                        "The left-hand side",
-                        indent_expr(pair.fst()),
-                        "\nis not definitionally equal to the right-hand side",
-                        indent_expr(pair.snd())
-                    ))
-                });
+                    )
+                    .map(|pair| {
+                        m!(
+                            "The left-hand side",
+                            indent_expr(pair.fst()),
+                            "\nis not definitionally equal to the right-hand side",
+                            indent_expr(pair.snd())
+                        )
+                    });
                 r.map(|msg| msg.into_obj())
                     .map_err(|e: Exception| e.into_obj())
             });

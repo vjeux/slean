@@ -71,7 +71,7 @@ pub fn eval_let_to_have(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         |t, _| {
             throw_error(
                 meta(t),
-                calls::string_to_message_data("`let_to_have` tactic failed"),
+                calls::string_to_message_data("'let_to_have' tactic failed"),
             )
         },
     )
@@ -171,7 +171,7 @@ pub fn eval_extract_lets(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
         |t, _| {
             throw_error(
                 meta(t),
-                calls::string_to_message_data("`extract_lets` tactic failed"),
+                calls::string_to_message_data("'extract_lets' tactic failed"),
             )
         },
     )
@@ -208,7 +208,7 @@ pub fn eval_lift_lets(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         |t, _| {
             throw_error(
                 meta(t),
-                calls::string_to_message_data("`lift_lets` tactic failed"),
+                calls::string_to_message_data("'lift_lets' tactic failed"),
             )
         },
     )

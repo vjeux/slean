@@ -217,12 +217,12 @@ pub fn eval_any_goals(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     Ok(())
 }
 
-/// `evalChoiceAux choiceStx i`: the first alternative that does not decline the syntax.
-pub fn eval_choice_aux(t: &mut TacticM<'_>, choice_stx: &Syntax, i: usize) -> TacticResult<()> {
-    if i >= syntax::num_args(choice_stx) {
+/// `evalChoiceAux tactics i`: the first alternative that does not decline the syntax (v4.35:
+/// over the choice node's arguments, recording no choice resolution).
+pub fn eval_choice_aux(t: &mut TacticM<'_>, tactics: &[Syntax], i: usize) -> TacticResult<()> {
+    let Some(tactic) = tactics.get(i) else {
         return throw_unsupported_syntax();
-    }
-    let tactic = syntax::arg(choice_stx, i);
+    };
     lean_obj::except::catch_internal_id(
         t,
         {
@@ -233,19 +233,12 @@ pub fn eval_choice_aux(t: &mut TacticM<'_>, choice_stx: &Syntax, i: usize) -> Ta
                 .to_small()
                 .expect("a small id")
         },
-        |t| {
-            eval_tactic(t, tactic.clone())?;
-            // v4.33-v4.35 record no choice resolution (spec 036).
-
-            calls::push_choice_resolution_info(meta(t), choice_stx, i);
-
-            Ok(())
-        },
-        |t, _| eval_choice_aux(t, choice_stx, i + 1),
+        |t| eval_tactic(t, tactic.clone()),
+        |t, _| eval_choice_aux(t, tactics, i + 1),
     )
 }
 
-/// `evalChoice`.
+/// `evalChoice`: `evalChoiceAux stx.getArgs 0`.
 #[lean_obj::builtin_tactic(
     "choice",
     decl = "Lean.Elab.Tactic.evalChoice",
@@ -254,7 +247,10 @@ pub fn eval_choice_aux(t: &mut TacticM<'_>, choice_stx: &Syntax, i: usize) -> Ta
     selection = "291:29-291:39"
 )]
 pub fn eval_choice(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    eval_choice_aux(t, stx, 0)
+    let tactics: Vec<Syntax> = (0..syntax::num_args(stx))
+        .map(|j| syntax::arg(stx, j))
+        .collect();
+    eval_choice_aux(t, &tactics, 0)
 }
 
 /// `evalSkip`.
@@ -2373,13 +2369,12 @@ pub fn eval_clear_value(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                     m.is_def_eq(e.clone(), e2.clone())
                 })?;
                 if !ok {
-                    let pair = calls::with_assignable_synthetic_opaque(meta(t), |m| {
-                        crate::meta::check::exports::add_pp_explicit_to_expose_diff(
-                            m,
-                            e.clone(),
-                            e2.clone(),
-                        )
-                    })?;
+                    // v4.35: `addPPExplicitToExposeDiff e e'` outside `withAssignableSyntheticOpaque`.
+                    let pair = crate::meta::check::exports::add_pp_explicit_to_expose_diff(
+                        meta(t),
+                        e.clone(),
+                        e2.clone(),
+                    )?;
                     let (e, e2) = (pair.fst().clone(), pair.snd().clone());
                     return calls::throw_error_at(
                         meta(t),
@@ -2808,9 +2803,9 @@ pub mod exports {
         #[lean_obj::lean_export("Lean.Elab.Tactic.evalTraceMessage", boxed)] eval_trace_message,
         #[lean_obj::lean_export("Lean.Elab.Tactic.evalDbgTrace", boxed)] eval_dbg_trace,
         #[lean_obj::lean_export("Lean.Elab.Tactic.evalSleep", boxed, red_arg(x0 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)] eval_sleep,
-        #[lean_obj::lean_export("Lean.Elab.Tactic.evalClearValue", boxed)] eval_clear_value;
-        owned: #[lean_obj::lean_export("Lean.Elab.Tactic.evalChoice", boxed)] eval_choice,
-        #[lean_obj::lean_export("Lean.Elab.Tactic.evalIntros", boxed)] eval_intros,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalClearValue", boxed)] eval_clear_value,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalChoice", boxed)] eval_choice;
+        owned: #[lean_obj::lean_export("Lean.Elab.Tactic.evalIntros", boxed)] eval_intros,
         #[lean_obj::lean_export("Lean.Elab.Tactic.evalRevert", boxed)] eval_revert,
         #[lean_obj::lean_export("Lean.Elab.Tactic.evalClear", boxed)] eval_clear,
         #[lean_obj::lean_export("Lean.Elab.Tactic.evalSubst", boxed)] eval_subst,
@@ -2964,11 +2959,12 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.evalChoiceAux", boxed)]
     pub fn eval_choice_aux(
         t: &mut TacticM<'_>,
-        choice_stx: Syntax,
+        tactics: &lean_obj::LArray<Syntax>,
         i: lean_obj::Nat,
     ) -> TacticResult<()> {
         crate::tactic::init_ports();
-        super::eval_choice_aux(t, &choice_stx, i.to_small().unwrap_or(usize::MAX))
+        let tactics: Vec<Syntax> = tactics.iter().cloned().collect();
+        super::eval_choice_aux(t, &tactics, i.to_small().unwrap_or(usize::MAX))
     }
 }
 

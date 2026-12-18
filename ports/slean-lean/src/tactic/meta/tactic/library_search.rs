@@ -687,12 +687,6 @@ fn apply_marker(m: &mut MetaM<'_>, g: &MVarId, marker: &[&str]) -> MetaResult<Op
     })
 }
 
-/// `({} : Grind.Config)` for <= v4.34 (`Grind.Config` has neither `hom` nor `distrib`, and the
-/// bv_decide frontend is left out there, spec 036).
-fn default_grind_config_le_4_34() -> lean_types::init::grind::config::Config {
-    unreachable!("only called on <= v4.34")
-}
-
 /// `grindDischarger mvarId`: `grind` on the goal wrapped in `Grind.Marker` (so suggestions show
 /// `(by grind)`): `some []` when it closes it, `none` otherwise, also on an error (`try … catch _`,
 /// which lets interrupts and runtime exceptions through).

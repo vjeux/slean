@@ -150,11 +150,13 @@ pub fn rewrite(
             crate::meta::kabstract::exports::kabstract(m, e.clone(), lhs.clone(), config.occs().clone())
         })?;
         if e_abst.loose_bvar_range() == 0 {
-            // v4.33-v4.35 expose the difference under the ambient configuration (spec 036).
-            let p = {
-                let ctx = rewrite_ctx(m, config);
-                m.with_ctx(&ctx, |m| crate::meta::check::exports::add_pp_explicit_to_expose_diff(m, e.clone(), lhs.clone()))
-            }?;
+            // v4.35 (Meta/Tactic/Rewrite.lean:49): the difference is exposed under the ambient
+            // configuration.
+            let p = crate::meta::check::exports::add_pp_explicit_to_expose_diff(
+                m,
+                e.clone(),
+                lhs.clone(),
+            )?;
             let (tgt, pat) = (p.fst().clone(), p.snd().clone());
             let msg = m!(
                 "Did not find an occurrence of the pattern",

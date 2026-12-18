@@ -1056,7 +1056,7 @@ fn rewrite(m: &mut OmegaM<'_>, lhs: &Expr, rw: Expr) -> MetaResult<LcResult> {
     let (head, targs) = app_parts(&ty);
     let rhs = (is(&head, &N_EQ) && targs.len() == 3).then(|| targs[2].clone());
     let Some(rhs) = rhs else {
-        panic!("Invalid rewrite rule in `asLinearCombo`");
+        panic!("Invalid rewrite rule in 'asLinearCombo'");
     };
     let (lc, prf, facts) = as_linear_combo(m, &rhs)?;
     let prf2 = proof_fn_with(vec![prf, rw.into_obj()], |m, c| {

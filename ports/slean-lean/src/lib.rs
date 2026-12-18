@@ -2556,7 +2556,6 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::elab::structure::{"Lean.Elab.Command.Structure.StructFieldDefault", "Lean.Elab.Command.Structure.StructFieldInfo", "Lean.Elab.Command.Structure.StructFieldKind", "Lean.Elab.Command.Structure.StructFieldViewDefault", "Lean.Elab.Command.Structure.StructParentInfo", "Lean.Elab.Command.Structure.StructView", "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.State"} in "Lean.Elab.Structure";
     derived ::lean_types::lean::elab::synthetic_m_vars::{"Lean.Elab.Term.PostponeBehavior"} in "Lean.Elab.SyntheticMVars";
     derived ::lean_types::lean::elab::tactic::auto_try::{"_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.TriggerKind"} in "Lean.Elab.Tactic.AutoTry";
-    derived ::lean_types::lean::elab::tactic::bv_decide::{"Lean.Elab.Tactic.BVDecide.BVTrace.TraceAction"} in "Lean.Elab.Tactic.BVDecide";
     derived ::lean_types::lean::elab::tactic::conv::pattern::{"Lean.Elab.Tactic.Conv.PatternMatchState"} in "Lean.Elab.Tactic.Conv.Pattern";
     derived ::lean_types::lean::elab::tactic::grind::basic::{"Lean.Elab.Tactic.Grind.DSimpArgs", "Lean.Elab.Tactic.Grind.DSimpCacheKey", "Lean.Elab.Tactic.Grind.ExtraTheorem", "Lean.Elab.Tactic.Grind.LiftActionCoreResult", "Lean.Elab.Tactic.Grind.SimpCacheKey"} in "Lean.Elab.Tactic.Grind.Basic";
     derived ::lean_types::lean::elab::tactic::guard::{"Lean.Elab.Tactic.GuardExpr.MatchKind"} in "Lean.Elab.Tactic.Guard";

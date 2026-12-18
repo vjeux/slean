@@ -1,9 +1,7 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.Doc` (Lean/Elab/Tactic/Doc.lean): the tactic
+//! Port of Lean v4.35.0's `Lean.Elab.Tactic.Doc` (Lean/Elab/Tactic/Doc.lean): the tactic
 //! documentation commands (`tactic_extension`, `register_tactic_tag`, `#print tactic tags`) and
-//! `allTacticDocs`.
-//!
-//! A Verso documentation comment is parsed, elaborated and rendered by the docstring track's
-//! functions, lifted as Lean does.
+//! `allTacticDocs`. v4.35.0 stores a documentation comment's text as written (no Verso
+//! rendering).
 
 use crate::m;
 use crate::meta::imports::MetaResult;
@@ -21,53 +19,6 @@ use lean_types::monad::CommandM;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use slean_rt::containers::tree_map::raw as tree;
-
-lean_obj::import! {
-    // The actions `docCommentMarkdown` lifts: `(Doc.elabBlocks blocks).execForModule` (TermElabM)
-    // and `MarkdownM.run' act` (CoreM).
-    pap fn elab_blocks(blocks: Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_elabBlocks___boxed" / 11;
-    pap fn exec_for_module(alpha: Obj, act: Obj, suggestion_mode: Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_DocM_execForModule___boxed" / 10;
-    pap fn markdown_run(act: Obj) -> lean_obj::closure::Closure = "l_Lean_Doc_MarkdownM_run_x27___boxed" / 4;
-}
-
-fn parse_verso_doc_string(doc: TSyntax) -> lean_obj::closure::Closure {
-    {
-        lean_obj::import! {
-            pap fn p(doc: TSyntax) -> lean_obj::closure::Closure = "l_Lean_parseVersoDocString___boxed" / 4;
-        }
-        p(doc)
-    }
-}
-
-/// `docCommentMarkdown doc`: the text of a documentation comment as Markdown. A Verso comment is
-/// elaborated and rendered, and when it does not parse, its errors are logged and the text is empty.
-fn doc_comment_markdown(c: &mut CommandM<'_>, doc: TSyntax) -> MetaResult<LString> {
-    use lean_types::lean::doc_string::extension::{VersoDocString, VersoDocStringApi};
-    use lean_types::lean::doc_string::markdown::ToMarkdownApi;
-    if !crate::parser::safe::doc_extension::entries::is_verso_doc_comment(&doc) {
-        return get_doc_string_text(c, doc);
-    }
-    let parsed: lean_types::Option<TSyntax> = ::lean_obj::retype(
-        crate::elab::command::lift_core_m(c, parse_verso_doc_string(doc).into_obj())?,
-    );
-    let Some(blocks) = parsed.get() else {
-        return Ok(LString::new(""));
-    };
-    let blocks =
-        lean_obj::Value::into_obj(crate::parser::safe::doc_constants::get_verso_blocks(blocks));
-    let act = exec_for_module(Obj::boxed(0), elab_blocks(blocks).into_obj(), Obj::boxed(0));
-    let r: lean_types::Prod<lean_types::Prod<Obj, Obj>, Obj> =
-        ::lean_obj::retype(crate::elab::command::lift_term_elab_m(c, act.into_obj())?);
-    let (text, subsections) = (r.fst().fst().clone(), r.fst().snd().clone());
-    let v = VersoDocString::mk(Value::from_obj(text), Value::from_obj(subsections));
-    let inst =
-        crate::lean_globals::lean::doc_string::markdown::INST_TO_MARKDOWN_VERSO_DOC_STRING.get();
-    let md = lean_obj::closure::Closure::from_obj(inst.to_markdown().clone()).apply1(v.into_obj());
-    ::lean_obj::retype_result(crate::elab::command::lift_core_m(
-        c,
-        markdown_run(md).into_obj(),
-    ))
-}
 
 fn throw_at<T>(c: &mut CommandM<'_>, r: &Syntax, msg: MessageData) -> MetaResult<T> {
     crate::elab::syntax::throw_error_at_cmd(c, r, msg)
@@ -167,7 +118,10 @@ pub fn elab_tactic_extension(c: &mut CommandM<'_>, stx: &Syntax) -> MetaResult<(
             if !crate::tactic_meta::parser_tactic_doc::entries::is_tactic(env(c), &tac_name) {
                 return throw_at(c, &tac, m!("`", of_const(&tac_name), "` is not a tactic"));
             }
-            let text = doc_comment_markdown(c, TSyntax::from_obj(docs.into_obj()))?;
+            // v4.35 (Tactic/Doc.lean:31): the comment's raw text, `docs.getDocString`.
+            let text = slean_init::core_data::init::meta::defs::tsyntax_get_doc_string(
+                &TSyntax::from_obj(docs.into_obj()),
+            );
             add_entry(
                 c,
                 crate::lean_globals::lean::parser::tactic::doc::TACTIC_DOC_EXT_EXT.get(),
@@ -182,7 +136,7 @@ pub fn elab_tactic_extension(c: &mut CommandM<'_>, stx: &Syntax) -> MetaResult<(
 /// `elabRegisterTacticTag`: `/-- doc -/ register_tactic_tag tag "User name"` declares a tactic
 /// tag, with its documentation.
 pub fn elab_register_tactic_tag(c: &mut CommandM<'_>, stx: &Syntax) -> MetaResult<()> {
-    const MALFORMED: &str = "Malformed `register_tactic_tag` command";
+    const MALFORMED: &str = "Malformed 'register_tactic_tag' command";
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(
         stx.clone(),
         KIND_REGISTER_TACTIC_TAG.get(),
@@ -212,9 +166,10 @@ pub fn elab_register_tactic_tag(c: &mut CommandM<'_>, stx: &Syntax) -> MetaResul
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(user.clone(), KIND_STR.get()) {
         return throw(c, MALFORMED);
     }
+    // v4.35 (Tactic/Doc.lean:37): `doc.mapM getDocStringText`.
     let docstring = match doc {
         None => None,
-        Some(d) => Some(doc_comment_markdown(c, TSyntax::from_obj(d.into_obj()))?),
+        Some(d) => Some(get_doc_string_text(c, TSyntax::from_obj(d.into_obj()))?),
     };
     let tag =
         slean_init::core_data::init::meta::defs::tsyntax_get_id(&TSyntax::from_obj(tag.into_obj()));
@@ -674,15 +629,6 @@ pub fn init() {
 /// Exported entry points (Lean's ABI shapes; generated exports call these).
 pub mod exports {
     use super::*;
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Doc.0.Lean.Elab.Tactic.Doc.docCommentMarkdown",
-        boxed
-    )]
-    pub fn doc_comment_markdown(c: &mut CommandM<'_>, doc: TSyntax) -> MetaResult<LString> {
-        crate::tactic::init_ports();
-        super::doc_comment_markdown(c, doc)
-    }
 
     #[lean_obj::builtin_command_elab(
         "Lean.Parser.Command.tactic_extension",

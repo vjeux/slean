@@ -565,7 +565,7 @@ pub mod exports {
 }
 
 /// `ElimEmptyInductive.instMonadBacktrackSavedStateM`'s `restoreState s` (`_lam_0`: `s.restore`
-/// at `M := StateRefT Nat MetaM`, its `Nat` reference unused).
+/// at `M := StateRefT Nat MetaM`, its `Nat` reference unused). v4.35.0's IR borrows `s`.
 #[lean_obj::lean_export(
     "Lean.Meta.ElimEmptyInductive.instMonadBacktrackSavedStateM._lam_0",
     via = "Lean.Meta.MetaM",
@@ -573,11 +573,12 @@ pub mod exports {
 )]
 pub fn restore_state_lam(
     m: &mut lean_types::monad::MetaM<'_>,
-    s: lean_obj::Obj,
+    s: &lean_obj::Obj,
     _counter: &lean_obj::Obj,
 ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
-    let s = lean_types::lean::meta::basic::SavedState::from_obj(s);
-    crate::meta::basic_state::saved_state_restore(m, &s)?;
+    use lean_obj::Value as _;
+    let s = lean_types::lean::meta::basic::SavedState::cast_ref(s);
+    crate::meta::basic_state::saved_state_restore(m, s)?;
     Ok(lean_obj::Obj::boxed(0))
 }
 

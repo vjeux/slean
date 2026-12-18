@@ -236,16 +236,12 @@ pub fn with_main_context<R>(
     t.with_mvar_context_tactic(&g, x)
 }
 
-/// `evalTactic stx` (the compiled original).
+/// `evalTactic stx`.
 pub fn eval_tactic(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
-    // spec 036 FR4: v4.37 reworked `evalTactic`'s deprecated-syntax checks (`withDeprecatedSyntaxCheck`,
-    // `throwNotAccepted`); it is held there, so Rust callers reach its compiled original.
-
     eval_tactic_impl(t, &stx)
 }
 
-/// `Term.withoutCheckDeprecated x` at `TacticM`: up to v4.36 the term context's
-/// `checkDeprecated := false`; v4.37 moved the switch to Core's context (`checkDeprecated := .none`).
+/// `Term.withoutCheckDeprecated x` at `TacticM`: the term context's `checkDeprecated := false`.
 pub(crate) fn without_check_deprecated_tactic<R>(
     t: &mut TacticM<'_>,
     x: impl FnOnce(&mut TacticM<'_>) -> R,
@@ -781,11 +777,8 @@ fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 crate::core::rt::trace::default_trace_result,
                 move |_, _| Ok(crate::data::vocab::message_format::of_syntax(stx_msg)),
                 |t| {
-                    // v4.37 checks deprecated syntax elsewhere (`withDeprecatedSyntaxCheck`), and
-                    // its `evalTactic` runs compiled (see `eval_tactic`).
-
+                    // `if (← readThe Term.Context).checkDeprecated then checkDeprecatedSyntax stx …`
                     let term_ctx = t.inner().ctx().clone();
-                    // v4.33 checks deprecated syntax unconditionally (spec 036).
                     if term_ctx.check_deprecated() {
                         let env = meta(t).env();
                         crate::elab::deprecated_syntax::check_deprecated_syntax_with(
@@ -829,17 +822,9 @@ fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                         );
                     }
                     let s = t.save_state()?;
-                    // v4.33-v4.35 do not turn the check off under a deprecated tactic; v4.37
-                    // runs `evalTactic` compiled (spec 036).
-                    let deprecated =
-                        crate::elab::deprecated_syntax::is_deprecated_syntax(meta(t).env(), &kind);
-                    if deprecated {
-                        without_check_deprecated_tactic(t, |t| {
-                            expand_eval_entry(t, stx, s, macros, eval_fns)
-                        })
-                    } else {
-                        expand_eval_entry(t, stx, s, macros, eval_fns)
-                    }
+                    // v4.35 (Tactic/Basic.lean:212): `expandEval s macros evalFns #[]`, with the
+                    // deprecation check left on under a deprecated tactic.
+                    expand_eval_entry(t, stx, s, macros, eval_fns)
                 },
                 true,
                 tag.as_str(),
@@ -1914,10 +1899,6 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.evalTactic", boxed)]
     pub fn eval_tactic_export(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
-        // Through `eval_tactic`, so that Rust callers reach v4.37's compiled original, where the port
-        // is held (`if_else_ge_4_37!`). The port's own version breaks are gated in
-        // `eval_tactic_body`: v4.34's `checkDeprecated` test (`if_else_ge_4_34!`) and v4.36's
-        // deprecated-tactic switch (`if_else_ge_4_36!`).
         super::eval_tactic(t, stx)
     }
 

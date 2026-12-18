@@ -65,13 +65,13 @@ impl DefeqError {
                 indent_expr(tgt)
             ),
             DefeqError::ShowSimple => m!(
-                "`show` tactic failed, pattern",
+                "'show' tactic failed, pattern",
                 indent_expr(p),
                 "\nis not definitionally equal to target",
                 indent_expr(tgt)
             ),
             DefeqError::ShowMany => m!(
-                "`show` tactic failed, no goals unify with the given pattern.\n\nIn the first goal, the pattern",
+                "'show' tactic failed, no goals unify with the given pattern.\n\nIn the first goal, the pattern",
                 indent_expr(p),
                 "\nis not definitionally equal to the target",
                 indent_expr(tgt),
@@ -133,22 +133,17 @@ pub fn elab_change_with(
     )?;
     calls::with_assignable_synthetic_opaque(meta(t), |m| -> MetaResult<Expr> {
         if !m.is_def_eq(p.clone(), e.clone())? {
-            let mut caps = vec![
-                calls::meta_config(m).into_obj(),
-                p.clone().into_obj(),
-                e.clone().into_obj(),
-            ];
+            // v4.35 (Tactic/Change.lean:45): the lazy message runs under the formatter's own
+            // configuration (no `withConfig` of the configuration in effect here).
+            let mut caps = vec![p.clone().into_obj(), e.clone().into_obj()];
             caps.extend(extra);
             let lazy = Closure::from_monadic_fn_with::<MetaFamily>(caps, 0, move |m, c, _| {
-                let config = lean_types::lean::meta::basic::Config::cast_ref(&c[0]);
-                let r = calls::with_meta_config(m, config, |m| {
-                    let pair = crate::meta::check::exports::add_pp_explicit_to_expose_diff(
-                        m,
-                        Expr::cast_ref(&c[1]).clone(),
-                        Expr::cast_ref(&c[2]).clone(),
-                    )?;
-                    err(m, &c[3..], pair.fst(), pair.snd())
-                });
+                let r = crate::meta::check::exports::add_pp_explicit_to_expose_diff(
+                    m,
+                    Expr::cast_ref(&c[0]).clone(),
+                    Expr::cast_ref(&c[1]).clone(),
+                )
+                .and_then(|pair| err(m, &c[2..], pair.fst(), pair.snd()));
                 r.map(|msg: MessageData| msg.into_obj())
                     .map_err(|e: lean_types::lean::exception::Exception| e.into_obj())
             });
@@ -215,7 +210,7 @@ pub fn eval_change(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         |t, _| {
             throw_error(
                 meta(t),
-                calls::string_to_message_data("`change` tactic failed"),
+                calls::string_to_message_data("'change' tactic failed"),
             )
         },
     )

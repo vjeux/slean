@@ -5030,7 +5030,7 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lean.Elab.Tactic.Doc" {
-        imports ["Lean.DocString", "Lean.DocString.Add", "Lean.Elab.Command"];
+        imports ["Lean.DocString", "Lean.Elab.Command"];
         steps [
             builtin l___private_Lean_Elab_Tactic_Doc_0__Lean_Elab_Tactic_Doc_elabTacticExtension___regBuiltin_Lean_Elab_Tactic_Doc_elabTacticExtension__1 "Lean.Elab.Tactic.Doc.elabTacticExtension" Declare,
             builtin l___private_Lean_Elab_Tactic_Doc_0__Lean_Elab_Tactic_Doc_elabTacticExtension___regBuiltin_Lean_Elab_Tactic_Doc_elabTacticExtension_declRange__3 "Lean.Elab.Tactic.Doc.elabTacticExtension" DeclRange,
@@ -5479,12 +5479,12 @@ lean_obj::lean_module_init! {
             l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_tactic_fun__induction_unfolding,
         ];
         steps [
-            init l___private_Lean_Elab_Tactic_Induction_0__Lean_initFn_00___x40_Lean_Elab_Tactic_Induction_28371769____hygCtx___hyg_4_ -> l_Lean_tactic_customEliminators,
+            init l___private_Lean_Elab_Tactic_Induction_0__Lean_initFn_00___x40_Lean_Elab_Tactic_Induction_2568370297____hygCtx___hyg_4_ -> l_Lean_tactic_customEliminators,
             exported l_Lean_Elab_Tactic_ElimApp_instInhabitedAlt_default,
             exported l_Lean_Elab_Tactic_ElimApp_instInhabitedAlt,
             builtin l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalInduction___regBuiltin___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalInduction__1 "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalInduction" Declare,
             builtin l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalInduction___regBuiltin___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalInduction__3 "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalInduction" Declare,
-            init l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Induction_3941137370____hygCtx___hyg_4_ -> l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_tactic_fun__induction_unfolding,
+            init l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Induction_3151586715____hygCtx___hyg_4_ -> l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_tactic_fun__induction_unfolding,
             builtin l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalFunInduction___regBuiltin___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalFunInduction__1 "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalFunInduction" Declare,
             builtin l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalFunInduction___regBuiltin___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalFunInduction__3 "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalFunInduction" Declare,
             builtin l___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalCases___regBuiltin___private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalCases__1 "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalCases" Declare,

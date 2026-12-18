@@ -69,7 +69,7 @@ pub fn init() {
     MSG_SPECIALIZE.set(calls::string_to_message_data(
         // v4.33-v4.35's wording (spec 036).
 
-            "`specialize` requires a term of the form `h x_1 .. x_n` where `h` appears in the local context"
+            "'specialize' requires a term of the form `h x_1 .. x_n` where `h` appears in the local context"
         ,
     ));
 }

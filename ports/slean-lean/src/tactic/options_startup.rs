@@ -2,18 +2,18 @@
 //! registers the option and returns it; `ref := decl_name%`, the option's constant in its
 //! namespace). Ported by compiler-ir for the modules' owners (the coordinator's startup work).
 
-// src/Lean/Elab/Tactic/Induction.lean
+// src/Lean/Elab/Tactic/Induction.lean (v4.35.0: its own descriptions and initFn hashes)
 crate::builtin_options! {
     namespace "Lean";
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Induction.0.Lean.initFn._@.Lean.Elab.Tactic.Induction.28371769._hygCtx._hyg.4", io, boxed)] init_fn_tactic_custom_eliminators = "tactic.customEliminators": Bool = true,
-        "enable using custom eliminators in the `induction` and `cases` tactics defined using the `@[induction_eliminator]` and `@[cases_eliminator]` attributes";
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Induction.0.Lean.initFn._@.Lean.Elab.Tactic.Induction.2568370297._hygCtx._hyg.4", io, boxed)] init_fn_tactic_custom_eliminators = "tactic.customEliminators": Bool = true,
+        "enable using custom eliminators in the 'induction' and 'cases' tactics defined using the '@[induction_eliminator]' and '@[cases_eliminator]' attributes";
 }
 
 crate::builtin_options! {
     namespace "Lean.Elab.Tactic";
     private "Lean.Elab.Tactic.Induction";
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Induction.3941137370._hygCtx._hyg.4", io, boxed)] init_fn_tactic_fun_induction_unfolding = "tactic.fun_induction.unfolding": Bool = true,
-        "if set to `true`, then `fun_induction` and `fun_cases` will use the \"unfolding functional induction (resp. cases) principle\" (`….induct_unfolding`/`….fun_cases_unfolding`), which will attempt to replace the function goal of interest in the goal with the appropriate right-hand-side in each case. If `false`, the regular \"functional induction principle\" (`….induct`/`….fun_cases`) is used.";
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Induction.3151586715._hygCtx._hyg.4", io, boxed)] init_fn_tactic_fun_induction_unfolding = "tactic.fun_induction.unfolding": Bool = true,
+        "if set to 'true', then 'fun_induction' and 'fun_cases' will use the “unfolding functional induction (resp. cases) principle” ('….induct_unfolding'/'….fun_cases_unfolding'), which will attempt to replace the function goal of interest in the goal with the appropriate right-hand-side in each case. If 'false', the regular “functional induction principle” ('….induct'/'….fun_cases') is used.";
 }
 
 // src/Lean/Elab/Tactic/Lets.lean
