@@ -1577,6 +1577,20 @@ pub mod lean {
                         pub static FRAME_PROC_EXT: lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::init::prelude::Name, lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc>, lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs> = "l_Lean_Elab_Tactic_VCGen_frameProcExt";
                     }
                 }
+                pub mod r_intro_attr {
+                    lean_obj::global! {
+                        /// `Lean.Elab.Tactic.VCGen.rintroExt`
+                        pub static RINTRO_EXT: lean_obj::Obj = "l_Lean_Elab_Tactic_VCGen_rintroExt";
+                        /// `Lean.Elab.Tactic.VCGen.builtinRIntroEntries`
+                        pub static BUILTIN_RINTRO_ENTRIES: lean_obj::Obj = "l_Lean_Elab_Tactic_VCGen_builtinRIntroEntries";
+                    }
+                }
+                pub mod simp_attr {
+                    lean_obj::global! {
+                        /// `Lean.Elab.Tactic.VCGen.vcgenSimpExt`
+                        pub static VCGEN_SIMP_EXT: lean_obj::Obj = "l_Lean_Elab_Tactic_VCGen_vcgenSimpExt";
+                    }
+                }
             }
         }
         pub mod term {

@@ -173,6 +173,31 @@ pub fn mk_frame_backward_rule_cached(
     Ok(frule)
 }
 
+/// `mkBackwardRuleForRIntroCached e`: the backward rule of the `@[vcgen_rintro]` rule `e`, which
+/// abstracts its `e.numPremises` premises and matches its conclusion, shared and cached under
+/// `e.declName`.
+pub fn mk_backward_rule_for_rintro_cached(
+    v: &mut VCGenM<'_>,
+    e: &lean_types::lean::elab::tactic::vc_gen::r_intro_attr::RIntroEntry,
+) -> MetaResult<BackwardRule> {
+    use lean_types::lean::elab::tactic::vc_gen::r_intro_attr::RIntroEntryApi as _;
+    use slean_rt::containers::hash_map::HashMapExt as _;
+    if let Some(rule) = v.with_state(|s| s.rintro_backward_rule_cache().get(e.decl_name()).cloned())
+    {
+        return Ok(rule);
+    }
+    let num = e.num_premises().to_small();
+    let rule =
+        super::rule_construction::mk_backward_rule_from_decl_num(meta_v(v), e.decl_name(), num)?;
+    let rule = backward_rule_share_common(sym_v(v), &rule)?;
+    let (k, r2) = (e.decl_name().clone(), rule.clone());
+    v.state().update(|st| {
+        let cache = st.rintro_backward_rule_cache().clone().insert(k, r2);
+        st.with_rintro_backward_rule_cache(cache)
+    });
+    Ok(rule)
+}
+
 pub mod exports {
     use super::*;
     use lean_types::Option as LOption;

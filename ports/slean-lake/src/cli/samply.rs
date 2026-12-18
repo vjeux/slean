@@ -372,7 +372,7 @@ pub fn apply_symbols(
     types(ret = "()")
 )]
 pub fn kill_safe(cfg: &StdioConfig, proc: &Child) -> Result<Obj, IoError> {
-    if lean_types::externs::init::system::io::kill(cfg, proc).is_ok() {
+    if lean_types::externs::init::system::io::kill(cfg, proc, true).is_ok() {
         drop(lean_types::externs::init::system::io::child_wait(cfg, proc));
     }
     Ok(Obj::boxed(0))

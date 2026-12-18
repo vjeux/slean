@@ -2663,7 +2663,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::meta::congr_theorems::{"Lean.Meta.CongrArgKind", "_private.Lean.Meta.CongrTheorems.0.Lean.Meta.EqInfo"} in "Lean.Meta.CongrTheorems";
     derived ::lean_types::lean::meta::constructions::sparse_cases_on::{"Lean.Meta.SparseCasesOnInfo", "_private.Lean.Meta.Constructions.SparseCasesOn.0.Lean.Meta.SparseCasesOnKey"} in "Lean.Meta.Constructions.SparseCasesOn";
     derived ::lean_types::lean::meta::diagnostics::{"Lean.Meta.DiagSummary"} in "Lean.Meta.Diagnostics";
-    derived ::lean_types::lean::meta::discr_tree::types::{"Lean.Meta.DiscrTree.Key", "Lean.Meta.DiscrTree.Trie"} in "Lean.Meta.DiscrTree.Types";
+    derived ::lean_types::lean::meta::discr_tree::types::{"Lean.Meta.DiscrTree.Key"} in "Lean.Meta.DiscrTree.Types";
     derived ::lean_types::lean::meta::eqns::{"Lean.Meta.EqnsExtState"} in "Lean.Meta.Eqns";
     derived ::lean_types::lean::meta::expr_def_eq::{"Lean.Meta.DefEqArgsFirstPassResult", "Lean.Meta.DefEqCacheKind", "Lean.Meta.DeltaStepResult"} in "Lean.Meta.ExprDefEq";
     derived ::lean_types::lean::meta::fun_info::{"_private.Lean.Meta.FunInfo.0.Lean.Meta.FunInfoEnvCacheKey"} in "Lean.Meta.FunInfo";

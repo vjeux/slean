@@ -235,7 +235,7 @@ pub fn m_goal_pure_trivial(m: &mut MetaM<'_>, goal: &MGoal) -> MetaResult<Option
                     m,
                     id.clone(),
                     tac,
-                    crate::tactic_do::vc_gen::solve::term_context_default(),
+                    crate::elab::term::term_elab_m::default_term_context(),
                     crate::tactic_do::vc_gen::solve::term_state_default(),
                 )?;
                 use lean_types::ProdApi;

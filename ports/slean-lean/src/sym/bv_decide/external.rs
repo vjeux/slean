@@ -698,7 +698,7 @@ fn kill_and_wait(
     cfg: &lean_types::init::system::io::StdioConfig,
     child: &lean_types::init::system::io::Child,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
-    lean_types::externs::init::system::io::kill(cfg, child)?;
+    lean_types::externs::init::system::io::kill(cfg, child, true)?;
     lean_types::externs::init::system::io::child_wait(cfg, child)?;
     Ok(())
 }

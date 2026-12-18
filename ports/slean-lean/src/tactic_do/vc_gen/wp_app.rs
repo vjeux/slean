@@ -47,6 +47,11 @@ pub fn eposts(info: &WPApp) -> Expr {
     arg(info, 3)
 }
 
+/// `WPApp.instAL info`: the `Assertion Pred` instance argument of `wp`.
+pub fn inst_al(info: &WPApp) -> Expr {
+    arg(info, 4)
+}
+
 /// `WPApp.instWP info`.
 pub fn inst_wp(info: &WPApp) -> Expr {
     arg(info, 6)
@@ -123,6 +128,11 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.EPosts", boxed)]
     pub fn eposts(info: &WPApp) -> Expr {
         super::eposts(info)
+    }
+
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.instAL", boxed)]
+    pub fn inst_al(info: &WPApp) -> Expr {
+        super::inst_al(info)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.instWP", boxed)]

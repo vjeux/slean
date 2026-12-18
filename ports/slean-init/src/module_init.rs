@@ -2467,7 +2467,7 @@ lean_obj::lean_module_init! {
             l_IO_FS_removeFile___boxed = lean_io_remove_file(O borrowed, void) -> O;
             l_IO_FS_rename___boxed = lean_io_rename(O borrowed, O borrowed, void) -> O;
             l_IO_Prim_setAccessRights___boxed = lean_chmod(O borrowed, u32, void) -> O;
-            l_IO_Process_Child_kill___boxed = lean_io_process_child_kill(O borrowed, O borrowed, void) -> O;
+            l_IO_Process_Child_kill___boxed = lean_io_process_child_kill(O borrowed, O borrowed, u8, void) -> O;
             l_IO_Process_Child_pid___boxed = lean_io_process_child_pid(O borrowed, O) -> u32;
             l_IO_Process_Child_takeStdin___boxed = lean_io_process_child_take_stdin(O borrowed, O, void) -> O;
             l_IO_Process_Child_tryWait___boxed = lean_io_process_child_try_wait(O borrowed, O borrowed, void) -> O;

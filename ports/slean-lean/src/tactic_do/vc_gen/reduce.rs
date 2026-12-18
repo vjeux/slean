@@ -52,7 +52,8 @@ pub fn mk_app_rev(f: &Expr, rargs: &[Expr]) -> Expr {
 }
 
 /// `reduceHead? e`: `e` with its head redexes (beta, iota at reducible transparency,
-/// projections, projection functions) reduced until none is left; `none` when none was.
+/// projections, projection functions, assigned metavariables) reduced until none is left; `none`
+/// when none was.
 pub fn reduce_head_q(s: &mut SymM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
     with_reducible_s(s, |s| {
         let f = get_app_fn(e).clone();
@@ -125,6 +126,17 @@ fn reduce_head_go(
                     }
                     None => return Ok(last_reduction),
                 }
+            }
+            ExprView::Mvar { mvar_id } => {
+                // An assigned metavariable's value substituted, then beta-reduced.
+                let Some(val) = meta_s(s).get_expr_mvar_assignment(mvar_id) else {
+                    return Ok(last_reduction);
+                };
+                let val = crate::sym::sym_m::share_common(s, val)?;
+                let e2 = beta_rev_s(s, &val, &LArray::from_vec(rargs))?;
+                f = get_app_fn(&e2).clone();
+                rargs = get_app_rev_args(&e2);
+                last_reduction = Some(e2);
             }
             _ => return Ok(last_reduction),
         }

@@ -10,7 +10,7 @@ use super::util::cleanup_vc;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use lean_types::lean::elab::tactic::vc_gen::context::{Scope, StateApi};
-use lean_types::lean::elab::tactic::vc_gen::solve::SolveResultView;
+use lean_types::lean::elab::tactic::vc_gen::solve::{SolveResultView, StopReason, StopReasonView};
 use lean_types::lean::expr::MVarId;
 use lean_types::lean::meta::tactic::grind::types::{Goal, GoalApi, GoalStateApi};
 use lean_types::lean::metavar_context::MetavarKind;
@@ -22,10 +22,52 @@ fn process_hypotheses(v: &mut VCGenM<'_>, goal: Goal) -> MetaResult<Goal> {
     super::util::process_hypotheses(v, goal)
 }
 
-/// `emitVC goal`: the goal, once it cannot be decomposed further, recorded as a VC.
-pub fn emit_vc(v: &mut VCGenM<'_>, goal: &Goal) -> MetaResult<()> {
+/// `simpVC goal`: the target of a verification condition simplified with `Context.simpMethods`.
+fn simp_vc(
+    v: &mut VCGenM<'_>,
+    goal: &MVarId,
+) -> MetaResult<lean_types::lean::meta::sym::simp::goal::SimpGoalResult> {
+    use lean_types::lean::elab::tactic::vc_gen::context::ContextApi as _;
+    use lean_types::lean::meta::sym::simp::goal::{SimpGoalResult, SimpGoalResultApi as _};
+    super::handles::with_mvar_context_v(v, goal, |v| {
+        let Some(methods) = v.ctx().simp_methods().get().cloned() else {
+            return Ok(SimpGoalResult::no_progress());
+        };
+        let target = crate::tactic::meta::tactic::util::get_type(meta_v(v), goal)?;
+        let r =
+            super::context::run_simp(v, &methods, |d| crate::sym::simp::simp_m::simp(d, target))?;
+        crate::sym::simp::goal::result_to_simp_goal_result(sym_v(v), &r, goal)
+    })
+}
+
+/// `emitVC goal reason`: the goal, once it cannot be decomposed further, recorded as a VC. `simp`
+/// rewrites the VC only when `reason` says that nothing is left to decompose, so a VC that `until`,
+/// a missing spec or the step limit leaves behind keeps its program as written.
+pub fn emit_vc(v: &mut VCGenM<'_>, goal: &Goal, reason: &StopReason) -> MetaResult<()> {
+    use lean_types::lean::meta::sym::simp::goal::SimpGoalResultView;
     let mvar = elim_top_pre(v, goal.mvar_id())?;
-    let goal = goal.clone().with_mvar_id(mvar);
+    let mut goal = goal.clone().with_mvar_id(mvar);
+    if matches!(
+        reason.view(),
+        StopReasonView::NoEntailment { .. } | StopReasonView::NoProgress { .. }
+    ) {
+        // An invariant from an `invariants` alternative is assigned while the target is built, as
+        // in `?inv pref suff (a, b)`. Instantiating it lets `simp` reduce the body of the
+        // invariant.
+        let target = crate::tactic::meta::tactic::util::get_type(meta_v(v), goal.mvar_id())?;
+        let target2 =
+            crate::sym::instantiate_mvars_s::instantiate_mvars_s(sym_v(v), target.clone())?;
+        if !crate::sym::expr_ptr::is_same_expr(&target, &target2) {
+            let mv = super::util::replace_target_def_eq_fast(meta_v(v), goal.mvar_id(), &target2)?;
+            goal = goal.with_mvar_id(mv);
+        }
+        let r = simp_vc(v, goal.mvar_id())?;
+        match r.view() {
+            SimpGoalResultView::Closed => return Ok(()),
+            SimpGoalResultView::Goal { mvar_id } => goal = goal.with_mvar_id(mvar_id.clone()),
+            _ => {}
+        }
+    }
     let goal = process_hypotheses(v, goal)?;
     if goal.to_goal_state().inconsistent() {
         return Ok(());
@@ -90,13 +132,28 @@ pub fn work(v: &mut VCGenM<'_>, scope: &Scope, goal: &Goal) -> MetaResult<()> {
         if crate::tactic::meta::tactic::util::is_assigned(meta_v(v), g.mvar_id()) {
             continue;
         }
+        let pending = {
+            use slean_rt::containers::hash_map::HashMapExt as _;
+            v.with_state(|st| st.pending_join_points().get(g.mvar_id()).cloned())
+        };
+        if let Some(entry) = pending {
+            use lean_types::ProdApi as _;
+            use slean_rt::containers::hash_map::HashMapExt as _;
+            let key = g.mvar_id().clone();
+            v.state().update(|st| {
+                let p = st.pending_join_points().clone().erase(&key);
+                st.with_pending_join_points(p)
+            });
+            let jumps: Vec<_> = entry.snd().iter().cloned().collect();
+            super::join_point::finalize_join_point(v, entry.fst(), &jumps)?;
+        }
         let g = process_hypotheses(v, g)?;
         if g.to_goal_state().inconsistent() {
             continue;
         }
         let r = crate::tactic_do::vc_gen::solve::exports::solve(v, s, g.mvar_id().clone())?;
         match r.view() {
-            SolveResultView::Stop { .. } => emit_vc(v, &g)?,
+            SolveResultView::Stop { reason } => emit_vc(v, &g, reason)?,
             SolveResultView::Goals { scope, subgoals } => {
                 // Handle invariant subgoals eagerly, so that VC subgoals popped from the worklist
                 // later see the invariant metavariable already assigned.
@@ -112,20 +169,6 @@ pub fn work(v: &mut VCGenM<'_>, scope: &Scope, goal: &Goal) -> MetaResult<()> {
     }
     let _ = grind_v;
     Ok(())
-}
-
-/// `Sym.Simp.State`'s `{}`: no steps, empty caches.
-fn sym_simp_state_empty() -> lean_types::lean::meta::sym::simp::simp_m::State {
-    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-    use lean_types::lean::meta::sym::simp::simp_m::{State as SState, StateApi as SStateApi};
-    use slean_rt::containers::phash_map::PersistentHashMapExt;
-    let empty = || -> lean_obj::Obj {
-        // The empty map's layout does not depend on its key type.
-        let m: PersistentHashMap<lean_types::init::prelude::Name, lean_obj::Obj> =
-            PersistentHashMap::empty();
-        lean_obj::Value::into_obj(m)
-    };
-    SState::mk(lean_obj::Nat::small(0), empty(), empty(), empty())
 }
 
 /// `run goal ctx scope stepLimit? frameDB`: the verification conditions of a goal `pre ⊑ wp e post
@@ -166,11 +209,13 @@ pub fn run(
         lean_obj::Value::from_obj(empty_map()),
         lean_obj::Value::from_obj(empty_map()),
         lean_obj::Value::from_obj(empty_map()),
+        lean_obj::Value::from_obj(empty_map()),
         frame_db.clone(),
         lean_obj::LArray::new(),
         lean_obj::LArray::new(),
-        sym_simp_state_empty(),
+        super::context::sym_simp_state_empty(),
         fuel,
+        lean_obj::Value::from_obj(empty_map()),
         lean_obj::Value::from_obj(empty_map()),
     );
     // `Sym.withoutFoldProjsCheck`
@@ -368,7 +413,7 @@ pub fn elab_invariant(
                 &mut m3,
                 mv.clone(),
                 tac,
-                crate::tactic_do::vc_gen::solve::term_context_default(),
+                crate::elab::term::term_elab_m::default_term_context(),
                 crate::tactic_do::vc_gen::solve::term_state_default(),
             )?;
         }
@@ -429,9 +474,21 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.emitVC", boxed)]
-    pub fn emit_vc(v: &mut VCGenM<'_>, goal: Goal) -> MetaResult<()> {
+    pub fn emit_vc(v: &mut VCGenM<'_>, goal: Goal, reason: &StopReason) -> MetaResult<()> {
         crate::tactic_do::util::init();
-        super::emit_vc(v, &goal)
+        super::emit_vc(v, &goal, reason)
+    }
+
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Driver.0.Lean.Elab.Tactic.VCGen.simpVC",
+        boxed
+    )]
+    pub fn simp_vc(
+        v: &mut VCGenM<'_>,
+        goal: MVarId,
+    ) -> MetaResult<lean_types::lean::meta::sym::simp::goal::SimpGoalResult> {
+        crate::tactic_do::util::init();
+        super::simp_vc(v, &goal)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.work", boxed)]

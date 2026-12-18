@@ -831,7 +831,6 @@ fn for_eligible_decls_with_cancellation(
     use lean_types::lean::data::persistent_hash_map::{
         PersistentHashMap, PersistentHashMapApi as _,
     };
-    use lean_types::lean::data::s_map::SMapApi as _;
     use lean_types::lean::declaration::ConstantInfo;
     let env = meta(m).env();
     let mut count = 0u64;

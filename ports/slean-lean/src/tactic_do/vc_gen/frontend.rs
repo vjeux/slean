@@ -362,39 +362,6 @@ pub fn mk_until_pattern(
     ))
 }
 
-/// `elabSimplifyingAssumptions simpClause`: the `Sym.simp` methods of `vcgen`'s
-/// `simplifying_assumptions [thm, …]` clause; `none` without it.
-pub fn elab_simplifying_assumptions(
-    m: &mut MetaM<'_>,
-    simp_clause: &lean_types::init::prelude::Syntax,
-) -> MetaResult<Option<lean_types::lean::meta::sym::simp::simp_m::Methods>> {
-    use lean_types::init::prelude::{TSyntax, TSyntaxApi};
-    let num_args =
-        |s: &lean_types::init::prelude::Syntax| crate::tactic_do::util::get_args(s).len();
-    if num_args(simp_clause) == 0 {
-        return Ok(None);
-    }
-    let a1 = crate::tactic_do::util::arg(simp_clause, 1);
-    let variant_id_q = if num_args(&a1) != 0 {
-        lean_types::Option::some(TSyntax::mk(crate::tactic_do::util::arg(&a1, 0)))
-    } else {
-        lean_types::Option::none()
-    };
-    let a2 = crate::tactic_do::util::arg(simp_clause, 2);
-    let extra_ids_q = if num_args(&a2) != 0 {
-        let ids: Vec<TSyntax> = slean_init::core_data::init::meta::defs::syntax_get_sep_args(
-            &crate::tactic_do::util::arg(&a2, 1),
-        )
-        .iter()
-        .map(|s| TSyntax::mk(s.clone()))
-        .collect();
-        lean_types::Option::some(lean_obj::LArray::from_vec(ids))
-    } else {
-        lean_types::Option::none()
-    };
-    Ok(Some(elab_sym_simp_parts(m, &variant_id_q, &extra_ids_q)?))
-}
-
 type SimprocFn = std::rc::Rc<
     dyn Fn(
         &mut lean_types::monad::SimpM<'_>,
@@ -453,7 +420,7 @@ fn simproc_and_then(f: SimprocFn, g: SimprocFn) -> SimprocFn {
     })
 }
 
-/// `thms.rewrite` (discharger `dischargeNone`) as a simproc.
+/// `thms.rewrite Sym.Simp.dischargeSimpSelf` as a simproc.
 fn theorems_rewrite_simproc(
     thms: lean_types::lean::meta::sym::simp::theorems::Theorems,
 ) -> SimprocFn {
@@ -462,9 +429,9 @@ fn theorems_rewrite_simproc(
         let discharge = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::SimpFamily>(
             1,
             |d, args| {
-                crate::sym::simp::discharger::discharge_none(
+                crate::sym::simp::discharger::discharge_simp_self(
                     d,
-                    &<Expr as Value>::from_obj(args[0].clone()),
+                    <Expr as Value>::from_obj(args[0].clone()),
                 )
                 .map(Value::into_obj)
                 .map_err(Value::into_obj)
@@ -488,84 +455,241 @@ fn simproc_closure(f: SimprocFn) -> lean_obj::Obj {
     .into_obj()
 }
 
-/// `elabSymSimpParts variantId? extraIds?`: the `Sym.Simp.Methods` of the default variant (`pre :=
-/// simpControl >> simpArrowTelescope`, `post := evalGround >> symThms.rewrite`, then the extra
-/// theorems' rewrite); named variants are not supported.
-pub fn elab_sym_simp_parts(
-    m: &mut lean_types::monad::MetaM<'_>,
-    variant_id_q: &lean_types::Option<lean_types::init::prelude::TSyntax>,
-    extra_ids_q: &lean_types::Option<lean_obj::LArray<lean_types::init::prelude::TSyntax>>,
-) -> crate::meta::imports::MetaResult<lean_types::lean::meta::sym::simp::simp_m::Methods> {
+/// `vcgen`'s simp methods over the theorems `thms`: `pre := Sym.Simp.beta >> Sym.Simp.reduceProj >>
+/// Sym.Simp.reduceControl`, `post := Sym.Simp.evalGround >> thms.rewrite
+/// Sym.Simp.dischargeSimpSelf`.
+fn vcgen_simp_methods(
+    thms: lean_types::lean::meta::sym::simp::theorems::Theorems,
+) -> lean_types::lean::meta::sym::simp::simp_m::Methods {
     use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi};
     use lean_types::lean::meta::sym::simp::simp_m::{Methods, MethodsApi};
-    use lean_types::lean::meta::sym::simp::theorems::{Theorems, TheoremsApi};
-    let variant_name = variant_id_q
+    let beta: SimprocFn = std::rc::Rc::new(|d, e| crate::sym::simp::reduce::beta(d, e));
+    let reduce_proj: SimprocFn =
+        std::rc::Rc::new(|d, e| crate::sym::simp::reduce::reduce_proj(d, e));
+    let reduce_control: SimprocFn =
+        std::rc::Rc::new(|d, e| crate::sym::simp::control_flow::reduce_control(d, e));
+    let pre = simproc_and_then(simproc_and_then(beta, reduce_proj), reduce_control);
+    // `evalGround`'s default configuration.
+    let cfg = EvalStepConfig::mk(lean_obj::Nat::small(255), lean_obj::Nat::small(65536), true);
+    let eval_ground: SimprocFn =
+        std::rc::Rc::new(move |d, e| crate::sym::simp::eval_ground::eval_ground_core(d, &cfg, e));
+    let post = simproc_and_then(eval_ground, theorems_rewrite_simproc(thms));
+    Methods::mk(simproc_closure(pre), simproc_closure(post))
+}
+
+/// `Term.resolveId? term (withInfo := true) <|> Term.elabCDotFunctionAlias? ⟨term⟩`, the first under
+/// `Term.withoutCheckDeprecated` when `without_check_deprecated`.
+fn resolve_id_or_cdot_alias(
+    m: &mut lean_types::monad::TermM<'_>,
+    term: &lean_types::init::prelude::Syntax,
+    without_check_deprecated: bool,
+) -> Result<lean_types::Option<Expr>, lean_types::lean::exception::Exception> {
+    use lean_types::init::prelude::{TSyntax, TSyntaxApi};
+    let saved = crate::meta::basic_state::exports::save_state(m.inner_mut())?;
+    let resolve = |m: &mut lean_types::monad::TermM<'_>| {
+        crate::elab::term::term_elab_m::resolve_id_q(
+            m,
+            term.clone(),
+            lean_obj::LString::new("term"),
+            true,
+        )
+    };
+    let r = if without_check_deprecated {
+        crate::elab::term::term_elab_m::without_check_deprecated(m, resolve)
+    } else {
+        resolve(m)
+    };
+    match r {
+        Ok(r) => Ok(r),
+        Err(e) => {
+            if crate::env::exception::is_interrupt(&e) || crate::env::core_m::is_runtime(e.clone())
+            {
+                return Err(e);
+            }
+            crate::meta::basic_state::exports::saved_state_restore(m.inner_mut(), saved)?;
+            crate::elab::builtin_notation::elab_cdot_function_alias_q(m, TSyntax::mk(term.clone()))
+        }
+    }
+}
+
+/// `elabProofArg term`: a term of a `[...]` argument list elaborated once, as `simp` does: the
+/// proof with its metavariables abstracted, and the level parameters that the abstraction
+/// introduces; `none` when it elaborates to a `sorry`.
+pub fn elab_proof_arg(
+    m: &mut lean_types::monad::TermM<'_>,
+    term: &lean_types::init::prelude::Syntax,
+) -> Result<
+    Option<(lean_obj::LArray<lean_types::init::prelude::Name>, Expr)>,
+    lean_types::lean::exception::Exception,
+> {
+    use lean_obj::Value;
+    use lean_obj::closure::Closure;
+    use lean_types::ProdApi;
+    let term2 = term.clone();
+    let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _| {
+        with_ref_term(m, &term2, |m| elab_spec_term(m, &term2))
+            .map(Value::into_obj)
+            .map_err(Value::into_obj)
+    });
+    let r: lean_types::Option<
+        lean_types::Prod<lean_obj::LArray<lean_types::init::prelude::Name>, Expr>,
+    > = ::lean_obj::retype(
+        crate::elab::term::term_elab_m::without_modifying_elab_meta_state_with_info(
+            m,
+            Value::into_obj(k),
+        )?,
+    );
+    Ok(r.get().map(|p| (p.fst().clone(), p.snd().clone())))
+}
+
+crate::tactic_do_name! {
+    KIND_SIMP_ERASE_T = "Lean.Parser.Tactic.simpErase",
+    KIND_SIMP_STAR_T = "Lean.Parser.Tactic.simpStar",
+    KIND_SIMP_LEMMA_T = "Lean.Parser.Tactic.simpLemma",
+}
+
+/// `elabSimpTheorems args`: the theorems of `vcgen`'s simp set: the `@[vcgen_simp]` theorems and the
+/// arguments `args` of the `simp [...]` clause (a theorem or definition name, a local hypothesis, a
+/// proof term, or `*` for every local hypothesis that is a proposition).
+pub fn elab_simp_theorems(
+    m: &mut lean_types::monad::TermM<'_>,
+    args: &[lean_types::init::prelude::Syntax],
+) -> Result<
+    lean_types::lean::meta::sym::simp::theorems::Theorems,
+    lean_types::lean::exception::Exception,
+> {
+    use crate::m;
+    let ext = crate::lean_globals::lean::elab::tactic::vc_gen::simp_attr::VCGEN_SIMP_EXT
         .get()
-        .map(slean_init::core_data::init::meta::defs::tsyntax_get_id)
-        .unwrap_or_else(lean_types::init::prelude::Name::anonymous);
-    if !crate::data::data::name::is_anonymous(&variant_name) {
+        .clone();
+    let mut thms = crate::sym::simp::theorems::sym_simp_extension_get_theorems(
+        m.inner_mut().inner_mut(),
+        &ext,
+    )?;
+    for arg in args {
+        let kind = slean_init::core_data::init::prelude::syntax_get_kind(arg.clone());
+        if crate::tactic_do::util::name_eq(&kind, KIND_SIMP_ERASE_T.get()) {
+            return crate::elab::log::term_throw_error_at(
+                m,
+                arg,
+                m!("`vcgen simp [...]` cannot erase a theorem"),
+            );
+        } else if crate::tactic_do::util::name_eq(&kind, KIND_SIMP_STAR_T.get()) {
+            let fvars = crate::tactic::meta::tactic::util::get_prop_hyps(m.inner_mut())?;
+            for fvar in fvars.iter() {
+                let e = crate::data::vocab::expr::mk_fvar(fvar.clone());
+                let thm = crate::sym::simp::theorems::mk_theorem_from_expr(m.inner_mut(), &e)?;
+                thms = crate::sym::simp::theorems::theorems_insert(thms, thm);
+            }
+        } else if crate::tactic_do::util::name_eq(&kind, KIND_SIMP_LEMMA_T.get()) {
+            if !(slean_init::core_data::init::meta::defs::syntax_is_none(
+                &crate::tactic_do::util::arg(arg, 0),
+            ) && slean_init::core_data::init::meta::defs::syntax_is_none(
+                &crate::tactic_do::util::arg(arg, 1),
+            )) {
+                return crate::elab::log::term_throw_error_at(
+                    m,
+                    arg,
+                    m!("`vcgen simp [...]` takes no `←`, `↑` or `↓` modifier"),
+                );
+            }
+            let term = crate::tactic_do::util::arg(arg, 2);
+            let resolved = resolve_id_or_cdot_alias(m, &term, false)?;
+            match resolved.get().map(|e| e.view()) {
+                Some(ExprView::Const { decl_name, .. }) => {
+                    let decl_name = decl_name.clone();
+                    for thm in crate::sym::simp::theorems::mk_theorems_from_decl(
+                        m.inner_mut(),
+                        &decl_name,
+                    )?
+                    .iter()
+                    {
+                        thms = crate::sym::simp::theorems::theorems_insert(thms, thm.clone());
+                    }
+                }
+                Some(ExprView::Fvar { fvar_id }) => {
+                    let e = crate::data::vocab::expr::mk_fvar(fvar_id.clone());
+                    let thm = crate::sym::simp::theorems::mk_theorem_from_expr(m.inner_mut(), &e)?;
+                    thms = crate::sym::simp::theorems::theorems_insert(thms, thm);
+                }
+                _ => {
+                    let Some((level_params, proof)) = elab_proof_arg(m, &term)? else {
+                        continue;
+                    };
+                    if !level_params.is_empty() {
+                        return crate::elab::log::term_throw_error_at(
+                            m,
+                            &term,
+                            m!("`vcgen simp [...]` takes no universe-polymorphic proof term"),
+                        );
+                    }
+                    let thm =
+                        crate::sym::simp::theorems::mk_theorem_from_expr(m.inner_mut(), &proof)?;
+                    thms = crate::sym::simp::theorems::theorems_insert(thms, thm);
+                }
+            }
+        } else {
+            return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+        }
+    }
+    Ok(thms)
+}
+
+crate::tactic_do_name! {
+    STD_WP_TRIPLE_INTRO = "Std.WP.Triple.intro",
+    STD_DO_TRIPLE = "Std.Do.Triple",
+    STD_DO_SPRED_ENTAILS = "Std.Do.SPred.entails",
+    STD_TACTIC_DO_MGOAL_ENTAILS = "Std.Tactic.Do.MGoalEntails",
+}
+
+/// `checkStdWPGoal goal`: an error naming the fix when the goal belongs to the `Std.Do` program
+/// logic, or when the environment lacks the `Std.WP` theory that `vcgen` works with.
+pub fn check_std_wp_goal(
+    m: &mut MetaM<'_>,
+    goal: &lean_types::lean::expr::MVarId,
+) -> MetaResult<()> {
+    use crate::m;
+    let has_std_wp =
+        crate::env::environment::contains(m.env(), STD_WP_TRIPLE_INTRO.get().clone(), false);
+    let ty = crate::tactic::meta::tactic::util::get_type(m, goal)?;
+    let is_std_do = m.with_reducible(|m| {
+        m.forall_telescope_reducing(ty, false, false, |_, _, body| {
+            let body = crate::tactic_do::util::consume_mdata(&body);
+            let head = crate::tactic_do::util::get_app_fn(&body);
+            Ok(
+                crate::tactic_do::util::is_const_of(head, STD_DO_TRIPLE.get())
+                    || crate::tactic_do::util::is_const_of(head, STD_DO_SPRED_ENTAILS.get())
+                    || crate::tactic_do::util::is_const_of(head, STD_TACTIC_DO_MGOAL_ENTAILS.get()),
+            )
+        })
+    })?;
+    if is_std_do {
+        let import_hint = if has_std_wp {
+            m!("")
+        } else {
+            m!("add `import Std.WP` and ")
+        };
+        let hint = crate::data::vocab::message::message_hint_prime(m!(
+            "To use `vcgen`, ",
+            import_hint,
+            "restate the goal and its specifications with the definitions from `Std.WP`, such as `Std.WP.Triple`."
+        ));
         return crate::tactic::meta::tactic::util::throw_error(
             m,
-            crate::m!(
-                "named Sym.simp variants are not yet supported in `vcgen`; use `vcgen simplifying_assumptions [thm₁, thm₂, ...]` with the default variant instead"
+            m!(
+                "vcgen: the goal is stated in the `Std.Do` program logic, but `vcgen` works on `Std.WP` triples",
+                hint
             ),
         );
     }
-    let mut extra_thms = Vec::new();
-    if let Some(ids) = extra_ids_q.get() {
-        let lctx = m.lctx().clone();
-        for id in ids.iter() {
-            let uname = slean_init::core_data::init::meta::defs::tsyntax_get_id(id);
-            if let Some(decl) =
-                crate::data::vocab::local_context::find_from_user_name_q(&lctx, &uname).get()
-            {
-                let e = crate::data::vocab::expr::mk_fvar(
-                    crate::data::vocab::local_context::fvar_id(decl),
-                );
-                extra_thms.push(crate::sym::simp::theorems::mk_theorem_from_expr(m, &e)?);
-            } else {
-                let decl_name =
-                    crate::meta::reserved_name_action::realize_global_const_no_overload(
-                        m.inner_mut(),
-                        id.raw().clone(),
-                    )?;
-                extra_thms.push(crate::sym::simp::theorems::mk_theorem_from_decl(
-                    m, &decl_name,
-                )?);
-            }
-        }
+    if !has_std_wp {
+        let hint = crate::data::vocab::message::message_hint_prime(m!("Add `import Std.WP`."));
+        return crate::tactic::meta::tactic::util::throw_error(
+            m,
+            m!("vcgen: the `Std.WP` program logic is not available", hint),
+        );
     }
-    let sym_thms = crate::sym::simp::attr::get_sym_simp_theorems(m.inner_mut())?;
-    let simp_control: SimprocFn =
-        std::rc::Rc::new(|d, e| crate::sym::simp::control_flow::simp_control(d, e));
-    let arrow: SimprocFn = std::rc::Rc::new(|d, e| {
-        crate::sym::simp::forall::simp_arrow_telescope(
-            d,
-            &mut |d, b| crate::sym::simp::simp_m::simp(d, b),
-            &e,
-        )
-    });
-    let pre = simproc_and_then(simp_control, arrow);
-    let cfg = EvalStepConfig::mk(lean_obj::Nat::small(255), true);
-    let eval_ground: SimprocFn =
-        std::rc::Rc::new(move |d, e| crate::sym::simp::eval_ground::eval_ground_core(d, &cfg, e));
-    let mut post = simproc_and_then(eval_ground, theorems_rewrite_simproc(sym_thms));
-    if !extra_thms.is_empty() {
-        let empty_tree = || -> lean_types::lean::meta::discr_tree::types::DiscrTree<lean_types::lean::meta::sym::simp::theorems::Theorem> {
-            use slean_rt::containers::phash_map::PersistentHashMapExt;
-            use lean_types::lean::meta::discr_tree::types::DiscrTreeApi;
-            // The empty map's layout does not depend on its key type.
-            let root: lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_types::init::prelude::Name, lean_obj::Obj> =
-                lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
-            lean_types::lean::meta::discr_tree::types::DiscrTree::mk(lean_obj::Value::from_obj(lean_obj::Value::into_obj(root)))
-        };
-        let mut thms = Theorems::mk(empty_tree(), empty_tree());
-        for thm in extra_thms {
-            thms = crate::sym::simp::theorems::theorems_insert(thms, thm);
-        }
-        post = simproc_and_then(post, theorems_rewrite_simproc(thms));
-    }
-    Ok(Methods::mk(simproc_closure(pre), simproc_closure(post)))
+    Ok(())
 }
 
 /// `withRef ref k` at `TermElabM`.
@@ -636,15 +760,10 @@ pub fn elab_prog_pattern(
         true,
     )?;
     let e = m.inner_mut().instantiate_mvars(e);
-    use lean_types::lean::util::collect_m_vars::{
-        State as CollectMVarsState, StateApi as CollectMVarsStateApi,
-    };
-    use slean_rt::containers::hash_set::HashSetExt;
+    use lean_types::lean::util::collect_m_vars::StateApi as _;
+    // `{}`: the empty `CollectMVars.State`.
     let st = crate::data::util::collect_mvars::collect_mvars(
-        CollectMVarsState::mk(
-            lean_types::lean_std::data::hash_set::basic::HashSet::empty(),
-            lean_obj::LArray::new(),
-        ),
+        lean_obj::Value::from_obj(crate::data::util::collect_mvars::inst_inhabited_state()),
         e.clone(),
     );
     let xs: Vec<Expr> = st
@@ -698,7 +817,7 @@ pub fn mk_context(
     use lean_obj::Value;
     use lean_obj::closure::Closure;
     use lean_types::ProdApi;
-    use lean_types::init::prelude::{Syntax, TSyntax, TSyntaxApi};
+    use lean_types::init::prelude::Syntax;
     use lean_types::lean::elab::tactic::r#do::attr::{
         VCGenSpecAttrSpecProof, VCGenSpecAttrSpecProofApi, VCGenSpecAttrSpecTheorem,
         VCGenSpecAttrSpecTheoremApi, VCGenSpecAttrSpecTheorems,
@@ -797,26 +916,9 @@ pub fn mk_context(
                 continue;
             }
             let term = crate::tactic_do::util::arg(a, 2);
-            // `Term.resolveId? term (withInfo := true) <|> Term.elabCDotFunctionAlias? ⟨term⟩`
-            let saved = crate::meta::basic_state::exports::save_state(m.inner_mut())?;
-            let resolved = match crate::elab::term::term_elab_m::resolve_id_q(
-                m,
-                term.clone(),
-                lean_obj::LString::new("term"),
-                true,
-            ) {
-                Ok(r) => r,
-                Err(e) => {
-                    if is_runtime_like(&e) {
-                        return Err(e);
-                    }
-                    crate::meta::basic_state::exports::saved_state_restore(m.inner_mut(), saved)?;
-                    crate::elab::builtin_notation::elab_cdot_function_alias_q(
-                        m,
-                        TSyntax::mk(term.clone()),
-                    )?
-                }
-            };
+            // Deprecated constants are reported below if they are used as a spec, and by `simp`
+            // otherwise.
+            let resolved = resolve_id_or_cdot_alias(m, &term, true)?;
             match resolved.get().map(|e| e.view()) {
                 Some(ExprView::Const { decl_name, .. }) => {
                     let decl_name = decl_name.clone();
@@ -836,7 +938,14 @@ pub fn mk_context(
                     match r.get().cloned() {
                         Some(thm) => {
                             spec_thms =
-                                crate::tactic_do::do_::attr::spec_theorems_insert(spec_thms, thm)
+                                crate::tactic_do::do_::attr::spec_theorems_insert(spec_thms, thm);
+                            with_ref_term(m, &term, |m| {
+                                crate::elab::term::term_elab_m::check_deprecated_core(
+                                    m,
+                                    decl_name.clone(),
+                                    lean_types::lean::linter::deprecated::DeprecationHint::ident(),
+                                )
+                            })?;
                         }
                         None => simp_stuff.push(a.clone()),
                     }
@@ -865,25 +974,7 @@ pub fn mk_context(
                     }
                 }
                 _ => {
-                    let term2 = term.clone();
-                    let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
-                        0,
-                        move |m, _| {
-                            with_ref_term(m, &term2, |m| elab_spec_term(m, &term2))
-                                .map(Value::into_obj)
-                                .map_err(Value::into_obj)
-                        },
-                    );
-                    let thm_q: lean_types::Option<
-                        lean_types::Prod<lean_obj::LArray<lean_types::init::prelude::Name>, Expr>,
-                    > = ::lean_obj::retype(
-                        crate::elab::term::term_elab_m::without_modifying_elab_meta_state_with_info(
-                            m,
-                            Value::into_obj(k),
-                        )?,
-                    );
-                    if let Some(lp) = thm_q.get() {
-                        let (level_params, proof) = (lp.fst().clone(), lp.snd().clone());
+                    if let Some((level_params, proof)) = elab_proof_arg(m, &term)? {
                         match crate::tactic_do::do_::attr::mk_spec_theorem_from_stx(
                             m.inner_mut(),
                             &term,
@@ -981,10 +1072,15 @@ pub fn mk_context(
         spec_thms,
         &simp_thms,
     )?;
+    let rintros = super::r_intro_attr::get_rintros(m.inner_mut())?;
     let ctx = VContext::mk(
         backward_rules,
         FrameProcs::mk(lean_types::lean_std::data::hash_map::basic::HashMap::empty()),
+        rintros,
         lean_types::Option::none(),
+        crate::lean_globals::lean::meta::sym::simp::simp_m::INST_INHABITED_CONFIG_DEFAULT
+            .get()
+            .clone(),
         false,
         true,
         false,
@@ -994,9 +1090,10 @@ pub fn mk_context(
     );
     let scope = Scope::mk(
         all_spec_thms,
-        lean_obj::Obj::boxed(1),
         lean_types::Option::none(),
         lean_obj::Nat::small(0),
+        // `joinPoints := {}`: the empty tree map, `Impl.leaf`.
+        lean_obj::Obj::boxed(1),
     );
     Ok((ctx, scope))
 }
@@ -1209,7 +1306,7 @@ pub fn run_tactic_m<R>(
 }
 
 /// `parseArgs stx goal`: the `vcgen` arguments (config, lemmas, `until` pattern, `frames`,
-/// `invariants`, `simplifying_assumptions`) parsed in `goal`'s context.
+/// `invariants`, `simp [...]`) parsed in `goal`'s context, after `checkStdWPGoal`.
 pub fn parse_args(
     m: &mut lean_types::monad::TermM<'_>,
     stx: &lean_types::init::prelude::Syntax,
@@ -1229,6 +1326,7 @@ pub fn parse_args(
     m.with_inner(
         |meta| meta.rebind(&mctx),
         |m| {
+            check_std_wp_goal(m.inner_mut(), goal)?;
             let opts = crate::core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
             if !crate::data::data::options::option_get_bool(opts, EXPERIMENTAL_VCGEN.get().clone(), false) {
                 crate::core::rt::log::log_warning_at(
@@ -1244,7 +1342,7 @@ pub fn parse_args(
                 crate::tactic_do::do_::vc_gen::basic::elab_config(
                     t,
                     cfg_stx,
-                    Config::mk(true, true, true, false, lean_types::Option::none(), true, false, true),
+                    crate::tactic_do::do_::vc_gen::basic::default_config(),
                     true,
                 )
             })?;
@@ -1279,9 +1377,42 @@ pub fn parse_args(
                 elab_frame_db(m, &prog_ty, &alts)?
             };
             let invariant_alts_q = parse_invariant_map(m, &crate::tactic_do::util::arg(stx, 5))?;
-            let hyp_simp_methods = elab_simplifying_assumptions(m.inner_mut(), &crate::tactic_do::util::arg(stx, 6))?;
+            let a6 = crate::tactic_do::util::arg(stx, 6);
+            let simp_args: Vec<lean_types::init::prelude::Syntax> =
+                if slean_init::core_data::init::meta::defs::syntax_is_none(&a6) {
+                    Vec::new()
+                } else {
+                    slean_init::core_data::init::meta::defs::syntax_get_sep_args(
+                        &crate::tactic_do::util::arg(&a6, 2),
+                    )
+                    .iter()
+                    .cloned()
+                    .collect()
+                };
+            let simp_methods = if config.simp() {
+                let thms = elab_simp_theorems(m, &simp_args)?;
+                Some(vcgen_simp_methods(thms))
+            } else if simp_args.is_empty() {
+                None
+            } else {
+                return crate::elab::log::term_throw_error_at(
+                    m,
+                    &a6,
+                    m!("`vcgen simp [...]` conflicts with the config option `simp := false`"),
+                );
+            };
+            let simp_config = {
+                use lean_types::lean::meta::sym::simp::simp_m::{
+                    Config as SimpConfig, ConfigApi as SimpConfigApi,
+                };
+                SimpConfig::mk(
+                    config.simp_max_steps().clone(),
+                    config.simp_max_discharge_depth().clone(),
+                )
+            };
             let ctx = ctx
-                .with_hyp_simp_methods(lean_types::Option::from_option(hyp_simp_methods))
+                .with_simp_methods(lean_types::Option::from_option(simp_methods))
+                .with_simp_config(simp_config)
                 .with_frame_procs(frame_procs)
                 .with_use_jp(config.jp())
                 .with_error_on_missing_spec(config.error_on_missing_spec())
@@ -1420,59 +1551,8 @@ crate::tactic_do_name! {
 /// `{ clean := false }` for `Grind.mkDefaultParams` (the other fields their declared defaults,
 /// `Init/Grind/Config.lean`).
 fn grind_config_no_clean() -> lean_types::init::grind::config::Config {
-    use lean_types::init::grind::config::{Config, ConfigApi};
-    let n = lean_obj::Nat::small;
-
-    Config::mk(
-        false,
-        false,
-        false,
-        false,
-        false,
-        n(9),
-        n(5),
-        n(8),
-        n(8),
-        n(1000),
-        true,
-        true,
-        true,
-        false,
-        false,
-        n(1000),
-        true,
-        false,
-        true,
-        true,
-        true,
-        true,
-        false,
-        false,
-        true,
-        true,
-        true,
-        false,
-        true,
-        n(100000),
-        n(1024),
-        true,
-        true,
-        n(10000),
-        true,
-        true,
-        n(1000),
-        n(1048576),
-        true,
-        true,
-        true,
-        n(10),
-        n(50),
-        true,
-        false,
-        true,
-        true,
-        lean_types::Option::none(),
-    )
+    use lean_types::init::grind::config::ConfigApi as _;
+    crate::tactic::elab::tactic::bv_decide::default_grind_config().with_clean(false)
 }
 
 /// `elabVCGen stx` (tactic `vcgen`): the grind-mode implementation run on the input re-quoted as
@@ -1547,21 +1627,13 @@ pub fn elab_vcgen(
         };
         let invs_node = arg(stx, 5);
         let a6 = arg(stx, 6);
+        // `$[simp [$simpArgs,*]]?`
         let simp = if is_none(&a6) {
             None
-        } else if matches_null(&a6, 3) {
-            let sa = arg(&a6, 1);
-            let a62 = arg(&a6, 2);
-            let thms = if is_none(&a62) {
-                None
-            } else if matches_null(&a62, 3) {
-                Some(slean_init::core_data::init::prelude::syntax_get_args(&arg(
-                    &a62, 1,
-                )))
-            } else {
-                return throw_unsupported_syntax();
-            };
-            Some((sa, thms))
+        } else if matches_null(&a6, 4) {
+            Some(slean_init::core_data::init::prelude::syntax_get_args(&arg(
+                &a6, 2,
+            )))
         } else {
             return throw_unsupported_syntax();
         };
@@ -1576,14 +1648,6 @@ pub fn elab_vcgen(
         let invs = slean_init::core_data::init::prelude::syntax_get_optional_q(&invs_node)
             .get()
             .cloned();
-        let simp = simp.map(|(sa, thms)| {
-            (
-                slean_init::core_data::init::prelude::syntax_get_optional_q(&sa)
-                    .get()
-                    .cloned(),
-                thms,
-            )
-        });
         let g = elab_vcgen_discharge(t, w.as_ref())?;
         let core_ctx = t.inner().inner().inner().ctx().clone();
         let info =
@@ -1656,13 +1720,11 @@ pub fn elab_vcgen(
         });
         let invs_node = null(invs.into_iter().collect());
         let simp_node = null(match simp {
-            Some((sa, thms)) => vec![
-                atom("simplifying_assumptions"),
-                null(sa.into_iter().collect()),
-                null(match thms {
-                    Some(th) => vec![atom("["), null(th.iter().cloned().collect()), atom("]")],
-                    None => vec![],
-                }),
+            Some(args) => vec![
+                atom("simp"),
+                atom("["),
+                null(args.iter().cloned().collect()),
+                atom("]"),
             ],
             None => vec![],
         });
@@ -1744,16 +1806,50 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabSymSimpParts",
+        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabProofArg",
         boxed
     )]
-    pub fn elab_sym_simp_parts(
-        m: &mut lean_types::monad::MetaM<'_>,
-        variant_id_q: &lean_types::Option<lean_types::init::prelude::TSyntax>,
-        extra_ids_q: &lean_types::Option<lean_obj::LArray<lean_types::init::prelude::TSyntax>>,
-    ) -> MetaResult<lean_types::lean::meta::sym::simp::simp_m::Methods> {
+    pub fn elab_proof_arg(
+        m: &mut lean_types::monad::TermM<'_>,
+        term: lean_types::init::prelude::Syntax,
+    ) -> Result<
+        lean_types::Option<
+            lean_types::Prod<lean_obj::LArray<lean_types::init::prelude::Name>, Expr>,
+        >,
+        lean_types::lean::exception::Exception,
+    > {
         crate::tactic_do::util::init();
-        super::elab_sym_simp_parts(m, variant_id_q, extra_ids_q)
+        Ok(lean_types::Option::from_option(
+            super::elab_proof_arg(m, &term)?.map(|(ps, e)| lean_types::Prod::new(ps, e)),
+        ))
+    }
+
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabSimpTheorems",
+        boxed
+    )]
+    pub fn elab_simp_theorems(
+        m: &mut lean_types::monad::TermM<'_>,
+        args: &lean_obj::LArray<lean_types::init::prelude::Syntax>,
+    ) -> Result<
+        lean_types::lean::meta::sym::simp::theorems::Theorems,
+        lean_types::lean::exception::Exception,
+    > {
+        crate::tactic_do::util::init();
+        let args: Vec<lean_types::init::prelude::Syntax> = args.iter().cloned().collect();
+        super::elab_simp_theorems(m, &args)
+    }
+
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.checkStdWPGoal",
+        boxed
+    )]
+    pub fn check_std_wp_goal(
+        m: &mut MetaM<'_>,
+        goal: lean_types::lean::expr::MVarId,
+    ) -> MetaResult<()> {
+        crate::tactic_do::util::init();
+        super::check_std_wp_goal(m, &goal)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkContext", boxed)]
@@ -1885,18 +1981,6 @@ pub mod exports {
         use lean_types::init::prelude::TSyntaxApi;
         crate::tactic_do::util::init();
         super::elab_until_pattern(m, &prog_ty, p.raw())
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabSimplifyingAssumptions",
-        boxed
-    )]
-    pub fn elab_simplifying_assumptions(
-        m: &mut MetaM<'_>,
-        simp_clause: &lean_types::init::prelude::Syntax,
-    ) -> MetaResult<lean_types::Option<lean_types::lean::meta::sym::simp::simp_m::Methods>> {
-        crate::tactic_do::util::init();
-        super::elab_simplifying_assumptions(m, simp_clause).map(lean_types::Option::from_option)
     }
 
     #[lean_obj::lean_export(

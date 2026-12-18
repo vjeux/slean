@@ -172,6 +172,7 @@ static MEET_FRAME_PROC_V: lean_obj::LeanLazy<
         meet_op_pap().into_obj(),
         meet_frame_proc_lam_0_pap().into_obj(),
         default_frame_inference_proc_pap().into_obj(),
+        lean_types::Option::none(),
     )
 });
 

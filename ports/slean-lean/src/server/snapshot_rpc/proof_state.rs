@@ -773,7 +773,6 @@ fn nat_to_usize(n: &Nat) -> usize {
 /// The constants `after` has that `before` lacks, replayed through the kernel into `before`:
 /// the kernel's error if one is not accepted.
 fn replay_added(before: &LeanEnvironment, after: &LeanEnvironment) -> Result<(), String> {
-    use lean_types::lean::data::s_map::SMapApi as _;
     use lean_types::lean::environment::KernelEnvironmentApi as _;
     use slean_rt::containers::hash_map::HashMapExt as _;
     let kbefore = crate::env::environment::to_kernel_env(before.clone());

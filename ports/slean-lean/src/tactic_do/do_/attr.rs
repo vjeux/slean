@@ -614,8 +614,10 @@ pub fn mk_spec_theorem_from_simp_decl_q(
     decl_name: &Name,
     prio: &Nat,
 ) -> MetaResult<Option<VCGenSpecAttrSpecTheorem>> {
+    // The RHS of an unfold equation is the whole program. Zeta-reducing it copies each join point
+    // `have __do_jp := …` into all its jumps.
     let (pattern, (eq_ty, rhs)) =
-        crate::sym::pattern::mk_pattern_from_decl_with_key(m, decl_name, eq_key, false)?;
+        crate::sym::pattern::mk_pattern_from_decl_with_key(m, decl_name, eq_key, true)?;
     // Skip no-op equations whose preprocessed LHS key is syntactically the RHS.
     if calls::expr_eqv(pattern.pattern(), &rhs) {
         return Ok(None);
@@ -639,7 +641,7 @@ pub fn mk_spec_theorem_from_simp_expr_q(
     prio: &Nat,
 ) -> MetaResult<Option<VCGenSpecAttrSpecTheorem>> {
     let (pattern, (eq_ty, rhs)) =
-        crate::sym::pattern::mk_pattern_from_expr_with_key(m, proof, level_params, eq_key, false)?;
+        crate::sym::pattern::mk_pattern_from_expr_with_key(m, proof, level_params, eq_key, true)?;
     if calls::expr_eqv(pattern.pattern(), &rhs) {
         return Ok(None);
     }

@@ -29,7 +29,6 @@ use lean_types::monad::{MetaM, SymM, VCGenM};
 use lean_types::prelude::*;
 
 tactic_do_name! {
-    PROD = "Prod",
     PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
     LE_OF_FORALL_LE = "Lean.Order.le_of_forall_le",
     TRUE = "True",
@@ -190,22 +189,13 @@ pub fn is_program_name(n: &Name) -> bool {
     !has_macro_scopes(n) && !crate::data::data::name::is_implementation_detail(n)
 }
 
-/// `numBindersToIntro type`: the leading binders of `type`, stopping at a binder over a product.
+/// `numBindersToIntro type`: the number of leading `∀` and `let` binders of `type`.
 pub fn num_binders_to_intro(e: &Expr) -> usize {
     let mut n = 0;
     let mut e = e;
     loop {
         match e.view() {
-            ExprView::ForallE {
-                binder_type, body, ..
-            } => {
-                if is_app_of(binder_type, PROD.get()) {
-                    return n;
-                }
-                n += 1;
-                e = body;
-            }
-            ExprView::LetE { body, .. } => {
+            ExprView::ForallE { body, .. } | ExprView::LetE { body, .. } => {
                 n += 1;
                 e = body;
             }
@@ -262,10 +252,49 @@ pub fn intros_hygienic_n(v: &mut VCGenM<'_>, goal: &MVarId, n: usize) -> MetaRes
     })
 }
 
-/// `introsHygienic goal`: every non-`Prod` leading binder introduced inaccessibly.
+/// `instantiateBinderDomains goal`: the instantiated metavariables of the domains of the target's
+/// leading `∀` and `let` binders substituted.
+pub fn instantiate_binder_domains(v: &mut VCGenM<'_>, goal: &MVarId) -> MetaResult<MVarId> {
+    /// `instantiateBinderDomains.go e`.
+    fn go(s: &mut lean_types::monad::SymM<'_>, e: &Expr) -> crate::sym::simp::simp_m::Res<Expr> {
+        use crate::sym::alpha_share_builder::{update_forall_s, update_let_s};
+        use crate::sym::instantiate_mvars_s::instantiate_mvars_s;
+        match e.view() {
+            ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                let d = instantiate_mvars_s(s, binder_type.clone())?;
+                let b = go(s, body)?;
+                update_forall_s(s, e, d, b)
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                let t = instantiate_mvars_s(s, r#type.clone())?;
+                let b = go(s, body)?;
+                update_let_s(s, e, t, value.clone(), b)
+            }
+            _ => Ok(e.clone()),
+        }
+    }
+    let target = get_type(meta_v(v), goal)?;
+    let target2 = go(sym_v(v), &target)?;
+    if crate::sym::expr_ptr::is_same_expr(&target2, &target) {
+        Ok(goal.clone())
+    } else {
+        replace_target_def_eq_fast(meta_v(v), goal, &target2)
+    }
+}
+
+/// `introsHygienic goal`: the leading binders introduced inaccessibly, their domains instantiated
+/// first.
 pub fn intros_hygienic(v: &mut VCGenM<'_>, goal: &MVarId) -> MetaResult<MVarId> {
-    let ty = get_type(meta_v(v), goal)?;
-    intros_hygienic_n(v, goal, num_binders_to_intro(&ty))
+    let goal = instantiate_binder_domains(v, goal)?;
+    let ty = get_type(meta_v(v), &goal)?;
+    intros_hygienic_n(v, &goal, num_binders_to_intro(&ty))
 }
 
 /// `introsExcessArgs goal`: the excess state arguments of an entailment over a function lattice
@@ -297,6 +326,18 @@ pub fn intros_excess_args(v: &mut VCGenM<'_>, goal: &MVarId) -> MetaResult<Optio
                 );
             }
         };
+        // A state binder that a `@[vcgen_rintro]` rule matches stays for `solve` to destructure.
+        let target = get_type(meta_v(v), &goal)?;
+        let mctx = meta_v(v).mctx().clone();
+        if !crate::sym::simp::discr_tree::get_match(
+            &mctx,
+            &lean_obj::retype_ref(v.ctx().rintros()),
+            &target,
+        )
+        .is_empty()
+        {
+            return Ok(Some(goal));
+        }
         let goal = intros_hygienic(v, &goal)?;
         // `(← introsExcessArgs goal) <|> some goal` (`Option`'s `<|>`)
         Ok(Some(intros_excess_args(v, &goal)?.unwrap_or(goal)))
@@ -308,7 +349,7 @@ pub fn intros_excess_args(v: &mut VCGenM<'_>, goal: &MVarId) -> MetaResult<Optio
 pub fn cleanup_vc(v: &mut VCGenM<'_>, goal: &MVarId) -> MetaResult<Option<MVarId>> {
     with_mvar_context_v(v, goal, |v| {
         let ty0 = get_type(meta_v(v), goal)?;
-        let ty = meta_v(v).instantiate_mvars(ty0);
+        let ty = crate::sym::instantiate_mvars_s::instantiate_mvars_if_mvar_app_s(sym_v(v), ty0)?;
         let (goal, ty) = match reduce_head_q(sym_v(v), &ty)? {
             Some(ty2) => (replace_target_def_eq_fast(meta_v(v), goal, &ty2)?, ty2),
             None => (goal.clone(), ty),
@@ -431,60 +472,21 @@ pub fn process_hypotheses(
     }
 }
 
-/// `simpGoalTelescope goal`: the goal's target simplified with the hypothesis simp methods (their
-/// `pre` set to `Sym.Simp.simpTelescope`), the simp state threaded through `VCGenM`'s state;
+/// `simpGoalTelescope goal`: the hypotheses of the goal's target `h₁ → … → hₙ → G` simplified with
+/// `Context.simpMethods`, `G` untouched, the simp state threaded through `VCGenM`'s state;
 /// `.noProgress` without the methods.
 pub fn simp_goal_telescope(
     v: &mut VCGenM<'_>,
     goal: &MVarId,
 ) -> MetaResult<lean_types::lean::meta::sym::simp::goal::SimpGoalResult> {
-    use lean_obj::Value;
-    use lean_types::ProdApi;
-    use lean_types::lean::elab::tactic::vc_gen::context::StateApi as VStateApi;
     use lean_types::lean::meta::sym::simp::goal::{SimpGoalResult, SimpGoalResultApi};
-    use lean_types::lean::meta::sym::simp::simp_m::{MethodsApi, Result as SResult};
-    let Some(methods) = v.ctx().hyp_simp_methods().get().cloned() else {
+    let Some(methods) = v.ctx().simp_methods().get().cloned() else {
         return Ok(SimpGoalResult::no_progress());
     };
-    let pre = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::SimpFamily>(
-        1,
-        |d, args| {
-            crate::sym::simp::telescope::simp_telescope(
-                d,
-                <Expr as Value>::from_obj(args[0].clone()),
-            )
-            .map(Value::into_obj)
-            .map_err(Value::into_obj)
-        },
-    );
-    let methods = methods.with_pre(pre.into_obj());
     let target = get_type(meta_v(v), goal)?;
-    let x = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::SimpFamily>(
-        0,
-        move |d, _| {
-            crate::sym::simp::simp_m::simp(d, target.clone())
-                .map(Value::into_obj)
-                .map_err(Value::into_obj)
-        },
-    );
-    let simp_state = v.state().simp_state().clone();
-    let p = crate::sym::simp::simp_m::entry_simp_m_run(
-        sym_v(v),
-        x.into_obj(),
-        methods,
-        crate::lean_globals::lean::meta::sym::simp::simp_m::INST_INHABITED_CONFIG_DEFAULT
-            .get()
-            .clone(),
-        simp_state,
-    )
-    .map(
-        lean_obj::retype::<
-            _,
-            lean_types::Prod<SResult, lean_types::lean::meta::sym::simp::simp_m::State>,
-        >,
-    )?;
-    let (result, simp_state2) = (p.fst().clone(), p.snd().clone());
-    v.state().update(|st| st.with_simp_state(simp_state2));
+    let result = super::context::run_simp(v, &methods, |d| {
+        crate::sym::simp::telescope::simp_telescope(d, target)
+    })?;
     crate::sym::simp::goal::result_to_simp_goal_result(sym_v(v), &result, goal)
 }
 

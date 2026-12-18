@@ -139,6 +139,24 @@ pub fn is_duplicable(e: &Expr) -> bool {
     }
 }
 
+/// `({} : VCGen.Config)`: the defaults of `Std/Tactic/Do/Syntax.lean`, in declaration order.
+pub fn default_config() -> lean_types::lean_std::tactic::r#do::syntax::Config {
+    use lean_types::lean_std::tactic::r#do::syntax::{Config, ConfigApi as _};
+    Config::mk(
+        true,                          // trivial
+        true,                          // leave
+        true,                          // elimLets
+        false,                         // jp
+        lean_types::Option::none(),    // stepLimit
+        true,                          // errorOnMissingSpec
+        false,                         // debug
+        true,                          // internalize
+        true,                          // simp
+        lean_obj::Nat::small(100_000), // simpMaxSteps
+        lean_obj::Nat::small(2),       // simpMaxDischargeDepth
+    )
+}
+
 /// `isJP n`: whether `n` names a `do` join point.
 pub fn is_jp(n: &Name) -> bool {
     crate::tactic_do::util::name_eq(
@@ -384,20 +402,10 @@ pub fn mk_spec_context(
         Context as DoContext, ContextApi as DoContextApi,
     };
     use lean_types::lean::elab::tactic::simp::MkSimpContextResultApi;
-    use lean_types::lean_std::tactic::r#do::syntax::{Config, ConfigApi};
     let config = crate::tactic_do::do_::vc_gen::basic::exports::elab_config(
         t,
         opt_config.clone(),
-        Config::mk(
-            true,
-            true,
-            true,
-            false,
-            lean_types::Option::none(),
-            true,
-            false,
-            true,
-        ),
+        default_config(),
         true,
     )?;
     let mut spec_thms = crate::tactic_do::do_::attr::do_get_spec_theorems(meta_t(t).inner_mut());

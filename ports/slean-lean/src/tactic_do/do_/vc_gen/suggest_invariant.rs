@@ -343,18 +343,17 @@ pub fn collect_fvars_to_revert(
         for x in new.iter() {
             types.push(m.infer_type(x.clone())?);
         }
-        // `{visitedExpr := .ofArray new}`, then `collectFVars` over the types.
+        // The free variables of the types, except `forbidden` (the ids of `new`) and those
+        // `dontRevert` keeps.
+        let forbidden: Vec<lean_types::lean::expr::FVarId> = new.iter().map(fvar_id_of).collect();
         let mut c = CollectFVars::new();
-        for x in new.iter() {
-            c.mark(x);
-        }
         for t in types.iter() {
             c.main(t);
         }
         let s: Vec<_> = c
             .fvar_ids
             .iter()
-            .filter(|id| !dont_revert(id))
+            .filter(|id| !forbidden.contains(id) && !dont_revert(id))
             .cloned()
             .collect();
         let s_empty = s.is_empty();

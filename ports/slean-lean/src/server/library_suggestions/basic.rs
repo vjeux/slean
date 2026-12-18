@@ -900,7 +900,6 @@ pub fn current_file(
     _g: &lean_types::lean::expr::MVarId,
     cfg: Config,
 ) -> R<LArray<Suggestion>> {
-    use lean_types::lean::data::s_map::SMapApi as _;
     let env = m.env();
     let max = max_count(&cfg);
     let constants = crate::env::environment::constants(env.clone());

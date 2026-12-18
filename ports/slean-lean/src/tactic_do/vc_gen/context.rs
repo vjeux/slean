@@ -1,8 +1,5 @@
 //! `Lean.Elab.Tactic.VCGen.Context` (`Lean/Elab/Tactic/VCGen/Context.lean`): `vcgen`'s `VCGenM`,
-//! its scope of local specs and its fuel.
-//!
-//! Stays compiled: the structures' derived instances, and the join-point map accessors
-//! `Scope.registerJP`/`Scope.knownJP?` (over an `FVarIdMap`).
+//! its scope of local specs, its fuel and its simp runs.
 
 use super::handles::{meta_v, with_mvar_context_v};
 use crate::meta::basic::MetaOps;
@@ -96,7 +93,7 @@ pub fn scope_collect_local_specs(
         let mut scope = scope.clone();
         for d in decls.iter().skip(start) {
             let Some(decl) = d.get() else { continue };
-            if crate::data::vocab::local_context::is_aux_decl(decl) {
+            if crate::data::vocab::local_context::is_implementation_detail(decl) {
                 continue;
             }
             let fvar_id = match decl.view() {
@@ -139,46 +136,37 @@ pub fn burn_one(v: &mut VCGenM<'_>) {
     });
 }
 
-/// `Scope.registerJP s fv info`: `info` registered for the join point `fv`.
-pub fn scope_register_jp(
-    s: Scope,
-    fv: lean_types::lean::expr::FVarId,
-    info: lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo,
-) -> Scope {
-    use lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo;
-    use lean_types::lean::expr::FVarIdApi;
-    use lean_types::lean_std::data::tree_map::basic::TreeMap;
-    use slean_rt::containers::tree_map::TreeMapExt;
-    let jps: TreeMap<lean_types::lean::expr::FVarId, JumpSiteInfo> =
-        lean_obj::Value::from_obj(s.jps().clone());
-    let jps = jps.insert(
-        |a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId| {
-            slean_rt::containers::name::quick_cmp(a.name(), b.name())
-        },
-        fv,
-        info,
-    );
-    s.with_jps(lean_obj::Value::into_obj(jps))
+/// `Sym.Simp.State`'s `{}`: no steps, empty caches.
+pub fn sym_simp_state_empty() -> lean_types::lean::meta::sym::simp::simp_m::State {
+    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+    use lean_types::lean::meta::sym::simp::simp_m::{State as SState, StateApi as SStateApi};
+    use slean_rt::containers::phash_map::PersistentHashMapExt;
+    let empty = || -> lean_obj::Obj {
+        // The empty map's layout does not depend on its key type.
+        let m: PersistentHashMap<lean_types::init::prelude::Name, lean_obj::Obj> =
+            PersistentHashMap::empty();
+        lean_obj::Value::into_obj(m)
+    };
+    SState::mk(lean_obj::Nat::small(0), empty(), empty(), empty())
 }
 
-/// `Scope.knownJP? s fv`: the jump-site information registered for the join point `fv`.
-pub fn scope_known_jp_q(
-    s: &Scope,
-    fv: &lean_types::lean::expr::FVarId,
-) -> Option<lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo> {
-    use lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo;
-    use lean_types::lean::expr::FVarIdApi;
-    use lean_types::lean_std::data::tree_map::basic::TreeMap;
-    use slean_rt::containers::tree_map::TreeMapExt;
-    let jps: TreeMap<lean_types::lean::expr::FVarId, JumpSiteInfo> =
-        lean_obj::Value::from_obj(s.jps().clone());
-    jps.get(
-        |a: &lean_types::lean::expr::FVarId, b: &lean_types::lean::expr::FVarId| {
-            slean_rt::containers::name::quick_cmp(a.name(), b.name())
-        },
-        fv,
-    )
-    .cloned()
+/// `runSimp methods k`: `k` with `methods` and `Context.simpConfig` on the persistent simp state
+/// `State.simpState`, which is taken out of `VCGenM`'s state for the run so that `k` updates it in
+/// place.
+pub fn run_simp<T>(
+    v: &mut VCGenM<'_>,
+    methods: &lean_types::lean::meta::sym::simp::simp_m::Methods,
+    k: impl for<'b> FnOnce(&mut lean_types::monad::SimpM<'b>) -> crate::sym::simp::simp_m::Res<T>,
+) -> MetaResult<T> {
+    use lean_types::lean::elab::tactic::vc_gen::context::ContextApi as _;
+    let st = v.state().simp_state().clone();
+    v.state()
+        .update(|s| s.with_simp_state(sym_simp_state_empty()));
+    let config = v.ctx().simp_config().clone();
+    let (a, st) =
+        crate::sym::simp::simp_m::simp_m_run(super::handles::sym_v(v), methods, config, st, k)?;
+    v.state().update(|s| s.with_simp_state(st));
+    Ok(a)
 }
 
 static INST_INHABITED_FRAME_DB_V: lean_obj::LeanLazy<
@@ -200,28 +188,46 @@ pub fn inst_inhabited_frame_db() -> lean_types::lean::elab::tactic::vc_gen::cont
     INST_INHABITED_FRAME_DB_V.get().clone()
 }
 
+/// `instInhabitedJoinPoint.default`.
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.VCGen.instInhabitedJoinPoint.default",
+    module = "Lean.Elab.Tactic.VCGen.Context"
+)]
+pub fn inst_inhabited_join_point_default()
+-> lean_types::lean::elab::tactic::vc_gen::context::JoinPoint {
+    <lean_types::lean::elab::tactic::vc_gen::context::JoinPoint as lean_types::derive::Inhabited>::default_value()
+}
+
+/// `instInhabitedJoinPoint`: `⟨default⟩`.
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.VCGen.instInhabitedJoinPoint",
+    module = "Lean.Elab.Tactic.VCGen.Context"
+)]
+pub fn inst_inhabited_join_point() -> lean_types::lean::elab::tactic::vc_gen::context::JoinPoint {
+    inst_inhabited_join_point_default()
+}
+
+/// `instInhabitedJump.default`.
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.VCGen.instInhabitedJump.default",
+    module = "Lean.Elab.Tactic.VCGen.Context"
+)]
+pub fn inst_inhabited_jump_default() -> lean_types::lean::elab::tactic::vc_gen::context::Jump {
+    <lean_types::lean::elab::tactic::vc_gen::context::Jump as lean_types::derive::Inhabited>::default_value()
+}
+
+/// `instInhabitedJump`: `⟨default⟩`.
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.VCGen.instInhabitedJump",
+    module = "Lean.Elab.Tactic.VCGen.Context"
+)]
+pub fn inst_inhabited_jump() -> lean_types::lean::elab::tactic::vc_gen::context::Jump {
+    inst_inhabited_jump_default()
+}
+
 /// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
     use super::*;
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.Scope.registerJP")]
-    pub fn scope_register_jp(
-        s: Scope,
-        fv: lean_types::lean::expr::FVarId,
-        info: lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo,
-    ) -> Scope {
-        crate::tactic_do::util::init();
-        super::scope_register_jp(s, fv, info)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.Scope.knownJP?", boxed)]
-    pub fn scope_known_jp_q(
-        s: &Scope,
-        fv: &lean_types::lean::expr::FVarId,
-    ) -> lean_types::Option<lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo> {
-        crate::tactic_do::util::init();
-        lean_types::Option::from_option(super::scope_known_jp_q(s, fv))
-    }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.Scope.insertSpec")]
     pub fn scope_insert_spec(s: Scope, thm: VCGenSpecAttrSpecTheorem) -> Scope {

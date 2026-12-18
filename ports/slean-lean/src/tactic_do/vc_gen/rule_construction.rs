@@ -114,7 +114,17 @@ pub fn mk_backward_rule_from_expr(
 
 /// `mkBackwardRuleFromDecl declName` (`Lean.Meta.Sym.Apply`): the backward rule of a declaration.
 pub fn mk_backward_rule_from_decl(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<BackwardRule> {
-    let pattern = crate::sym::pattern::mk_pattern_from_decl(m, decl_name, None)?;
+    mk_backward_rule_from_decl_num(m, decl_name, None)
+}
+
+/// `mkBackwardRuleFromDecl declName num?`: the backward rule of a declaration, its first `num?`
+/// premises abstracted when given (all of them otherwise).
+pub fn mk_backward_rule_from_decl_num(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+    num: Option<usize>,
+) -> MetaResult<BackwardRule> {
+    let pattern = crate::sym::pattern::mk_pattern_from_decl(m, decl_name, num)?;
     let result_pos = crate::sym::apply::mk_result_pos(&pattern);
     let mut rp = List::nil();
     for p in result_pos.into_iter().rev() {
@@ -710,6 +720,22 @@ pub fn mk_frame_backward_rule(
     let hsplit = fresh_mvar(m, hsplit_ty, VC.get())?;
     let ss_frame = eaf::new(m, &pre, &ss)?;
     calls::assign(m, &mvar_id_bang(&guard), eaf::frame(&ss_frame));
+    // A `WP.Frames` theorem of the procedure proves the frame condition, the last premise.
+    if let (Some(decl_name), Some(hframes)) = (fp.frames_thm_q().get(), xs.last()) {
+        let hframes = mvar_id_bang(hframes);
+        crate::meta_match::match_::simp_h::commit_when(m, |m| {
+            lean_obj::except::try_catch(
+                m,
+                |m| {
+                    let c = crate::meta::meta_basic::mk_const_with_fresh_mvar_levels(m, decl_name)?;
+                    let cfg = crate::meta::meta_tactic::apply::default_config();
+                    let gs = crate::meta::meta_tactic::apply::apply(m, &hframes, c, &cfg, None)?;
+                    Ok(gs.iter().next().is_none())
+                },
+                |_, _| Ok(false),
+            )
+        })?;
+    }
     let hop = eaf::abstract_(m, &ss_frame, &op_app, &ss, &hsplit)?;
     let g = eaf::frame(&ss_frame);
     let refl = crate::meta::app_builder::exports::mk_app_opt_m(

@@ -110,7 +110,7 @@ lean_obj::import! {
     /// `IO.Process.getPID`
     pub fn get_pid() -> u32 = "lean_io_process_get_pid";
     /// `IO.Process.Child.kill`
-    pub fn kill(cfg0: &lean_types::init::system::io::StdioConfig, a1: &lean_types::init::system::io::Child) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_io_process_child_kill";
+    pub fn kill(cfg0: &lean_types::init::system::io::StdioConfig, a1: &lean_types::init::system::io::Child, force2: bool) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_io_process_child_kill";
     /// `IO.FS.hardLink`
     pub fn hard_link(orig0: &lean_types::init::system::file_path::FilePath, link1: &lean_types::init::system::file_path::FilePath) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_io_hard_link";
     /// `IO.FS.Handle.rewind`
