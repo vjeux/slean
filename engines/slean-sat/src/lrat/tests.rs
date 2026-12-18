@@ -384,8 +384,8 @@ fn lrat_text_format_cases() {
     // A deletion's step id is dropped.
     assert_eq!(parsed(b"1 d 3 4 0\n"), ok("d 3 4\n"));
     assert_eq!(parsed(b"9 d 0\n"), ok("d\n"));
-    // A clause without hints is a RAT step on its first literal.
-    assert_eq!(parsed(b"5 -3 2 0 0\n"), ok("t 5 ; -3 2 ; 3 0 ;\n"));
+    // A clause without hints is a RUP step with no hints (v4.34.1's `parseRat`).
+    assert_eq!(parsed(b"5 -3 2 0 0\n"), ok("r 5 ; -3 2 ;\n"));
     assert_eq!(
         parsed(b"5 3 0 1 -2 4 5 -6 0\n"),
         ok("t 5 ; 3 ; 3 1 ; 1 ; 2 4 5 ; 6\n")
@@ -488,9 +488,6 @@ fn reparsed(a: &Action, r: &mut Recorder) -> Option<()> {
     match (clause.first(), groups.is_empty()) {
         (None, true) => r.add_empty(n(id), &ns(hints)).unwrap(),
         (None, false) => return None,
-        (Some(&f), true) if hints.is_empty() => {
-            r.add_rat(n(id), &lits, pivot(f), &[], &[]).unwrap()
-        }
         (Some(_), true) => r.add_rup(n(id), &lits, &ns(hints)).unwrap(),
         (Some(&f), false) => r.add_rat(n(id), &lits, pivot(f), &ns(hints), &gs).unwrap(),
     }

@@ -5,9 +5,9 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 
 /// The `lean` to run the Lean side with: `SLEAN_SAT_LEAN`, else `$LEAN_SYSROOT/bin/lean` (CI sets
-/// `LEAN_SYSROOT` to Lean v4.36.0's toolchain). `None`, with the reason on stderr, and the test is
-/// skipped, when there is no such binary or it is not Lean v4.36.0: the tests compare with
-/// v4.36.0's compiled code (spec 028), and other versions' `Std` and `Lean` modules differ.
+/// `LEAN_SYSROOT` to Lean v4.34.1's toolchain). `None`, with the reason on stderr, and the test is
+/// skipped, when there is no such binary or it is not Lean v4.34.1: the tests compare with
+/// v4.34.1's compiled code (spec 028), and other versions' `Std` and `Lean` modules differ.
 pub fn lean() -> Option<OsString> {
     let lean = match (
         std::env::var_os("SLEAN_SAT_LEAN"),
@@ -16,7 +16,7 @@ pub fn lean() -> Option<OsString> {
         (Some(l), _) => PathBuf::from(l),
         (None, Some(root)) => PathBuf::from(root).join("bin").join("lean"),
         (None, None) => {
-            eprintln!("skipped: no Lean (set LEAN_SYSROOT to Lean v4.36.0's toolchain)");
+            eprintln!("skipped: no Lean (set LEAN_SYSROOT to Lean v4.34.1's toolchain)");
             return None;
         }
     };
@@ -29,9 +29,9 @@ pub fn lean() -> Option<OsString> {
         .output()
         .expect("run lean --version");
     let version = String::from_utf8_lossy(&out.stdout);
-    if !version.contains("version 4.35.0,") {
+    if !version.contains("version 4.34.1,") {
         eprintln!(
-            "skipped: {} is not Lean v4.35.0: {}",
+            "skipped: {} is not Lean v4.34.1: {}",
             lean.display(),
             version.trim()
         );

@@ -2,7 +2,7 @@
 //! FR9): random `BVLogicalExpr`s over every operation, with shared subexpressions, constants that
 //! trigger the AIG's folding, widths from 0, out-of-range indices and huge distances, bitblasted
 //! and turned into CNF by both; the AIG sizes and the DIMACS texts must be equal. Runs Lean
-//! v4.36.0's `lean` (`$LEAN_SYSROOT/bin/lean`, or `SLEAN_SAT_LEAN`), and is skipped without one;
+//! v4.34.1's `lean` (`$LEAN_SYSROOT/bin/lean`, or `SLEAN_SAT_LEAN`), and is skipped without one;
 //! `SLEAN_SAT_CASES` runs more cases than the default, which is sized for CI.
 
 mod common;

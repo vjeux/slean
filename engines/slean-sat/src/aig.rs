@@ -204,20 +204,16 @@ impl<A: Eq + Hash + Clone> Aig<A> {
     }
 
     /// `AIG.toCNF ⟨aig, root⟩` (CNF.lean): the Tseitin clauses of the nodes reachable from `root`,
-    /// variable `i` for node `i`, in `toCNF'.go`'s order (a node's inputs first, an
-    /// if-then-else pattern `detectIte` finds as one 4-clause node over its three inputs), then
-    /// the unit clause asserting the root. Each clause goes to `emit` as `(variable, polarity)`
-    /// literals in `CNF.Clause`'s order.
+    /// variable `i` for node `i`, in `toCNF.go`'s order (a gate's inputs first), then the unit
+    /// clause asserting the root. Each clause goes to `emit` as `(variable, polarity)` literals in
+    /// `CNF.Clause`'s order.
     pub fn to_cnf(&self, root: Fanin, mut emit: impl FnMut(&[(u64, bool)])) {
         let mut marks = vec![false; self.decls.len()];
-        // `go` without recursion: a frame is a node whose inputs are being visited, its pattern
-        // decided on entry, as `go` decides it.
+        // `go` without recursion: a frame is a gate whose inputs are being visited.
         struct Frame {
             node: u64,
-            kids: [u64; 3],
-            nkids: u8,
+            kids: [u64; 2],
             next: u8,
-            ite: Option<(Fanin, Fanin, Fanin)>,
         }
         let mut stack: Vec<Frame> = Vec::new();
         let enter =
@@ -236,84 +232,33 @@ impl<A: Eq + Hash + Clone> Aig<A> {
                         emit(&[(node, false), (atom, true)]);
                         marks[node as usize] = true;
                     }
-                    Decl::Gate(l, r) => match self.detect_ite(node) {
-                        Some((c, t, f)) => stack.push(Frame {
-                            node,
-                            kids: [c.gate(), t.gate(), f.gate()],
-                            nkids: 3,
-                            next: 0,
-                            ite: Some((c, t, f)),
-                        }),
-                        None => stack.push(Frame {
-                            node,
-                            kids: [l.gate(), r.gate(), 0],
-                            nkids: 2,
-                            next: 0,
-                            ite: None,
-                        }),
-                    },
+                    Decl::Gate(l, r) => stack.push(Frame {
+                        node,
+                        kids: [l.gate(), r.gate()],
+                        next: 0,
+                    }),
                 }
             };
         enter(root.gate(), &mut marks, &mut stack, &mut emit);
         while let Some(top) = stack.last_mut() {
-            if top.next < top.nkids {
+            if top.next < 2 {
                 let kid = top.kids[top.next as usize];
                 top.next += 1;
                 enter(kid, &mut marks, &mut stack, &mut emit);
                 continue;
             }
-            let frame = stack.pop().expect("a frame");
-            let o = frame.node;
-            match frame.ite {
-                Some((c, t, f)) => {
-                    let (cv, tv, fv) = (c.gate(), t.gate(), f.gate());
-                    let (ci, ti, fi) = (c.invert(), t.invert(), f.invert());
-                    emit(&[(cv, ci), (tv, ti), (o, true)]);
-                    emit(&[(cv, ci), (tv, !ti), (o, false)]);
-                    emit(&[(cv, !ci), (fv, fi), (o, true)]);
-                    emit(&[(cv, !ci), (fv, !fi), (o, false)]);
-                }
-                None => {
-                    let Decl::Gate(l, r) = self.decls[o as usize] else {
-                        unreachable!("a gate frame")
-                    };
-                    let (lv, rv) = (l.gate(), r.gate());
-                    let (li, ri) = (l.invert(), r.invert());
-                    emit(&[(o, false), (lv, !li)]);
-                    emit(&[(o, false), (rv, !ri)]);
-                    emit(&[(o, true), (lv, li), (rv, ri)]);
-                }
-            }
+            let o = stack.pop().expect("a frame").node;
+            let Decl::Gate(l, r) = self.decls[o as usize] else {
+                unreachable!("a gate frame")
+            };
+            let (lv, rv) = (l.gate(), r.gate());
+            let (li, ri) = (l.invert(), r.invert());
+            emit(&[(o, false), (lv, !li)]);
+            emit(&[(o, false), (rv, !ri)]);
+            emit(&[(o, true), (lv, li), (rv, ri)]);
             marks[o as usize] = true;
         }
         emit(&[(root.gate(), !root.invert())]);
-    }
-
-    /// `toCNF.detectIte aig root`: a gate `¬(c ∧ t') ∧ ¬(¬c ∧ f')` as `(c, ¬t', ¬f')`, the four
-    /// pairings tried in Lean's order.
-    fn detect_ite(&self, root: u64) -> Option<(Fanin, Fanin, Fanin)> {
-        let Decl::Gate(l, r) = self.decls[root as usize] else {
-            return None;
-        };
-        if !l.invert() || !r.invert() {
-            return None;
-        }
-        let (Decl::Gate(l0, l1), Decl::Gate(r0, r1)) =
-            (self.decls[l.gate() as usize], self.decls[r.gate() as usize])
-        else {
-            return None;
-        };
-        if l0 == r0.not() {
-            Some((l0, l1.not(), r1.not()))
-        } else if l0 == r1.not() {
-            Some((l0, l1.not(), r0.not()))
-        } else if l1 == r0.not() {
-            Some((l1, l0.not(), r1.not()))
-        } else if l1 == r1.not() {
-            Some((l1, l0.not(), r0.not()))
-        } else {
-            None
-        }
     }
 }
 
@@ -477,7 +422,7 @@ mod tests {
     }
 
     /// spec 028 FR9: `toCNF`'s clauses for a gate (inputs first, atom equivalence clauses for
-    /// `Decl.atom a` at `a + decls.size` as Lean v4.35.0 emits them, the unit clause last) and the
+    /// `Decl.atom a` at `a + decls.size` as Lean v4.34.1 emits them, the unit clause last) and the
     /// `false` node's unit clause.
     #[test]
     fn cnf_of_a_gate_and_of_false() {
@@ -513,9 +458,9 @@ mod tests {
         );
     }
 
-    /// spec 028 FR9: `mkIfCached` makes the pattern `detectIte` reads back: one 4-clause node over
-    /// the condition and both branches, the two inner gates skipped (after the three atoms' v4.35.0
-    /// equivalence clauses).
+    /// spec 028 FR9: an if-then-else is `mkIfCached`'s three gates, each with its Tseitin clauses
+    /// in `toCNF.go`'s order (v4.34.1 reads no if-then-else pattern back), after the three atoms'
+    /// equivalence clauses.
     #[test]
     fn cnf_of_an_if_then_else() {
         let mut aig: Aig<u32> = Aig::new();
@@ -525,7 +470,7 @@ mod tests {
         let r = aig.mk_if(c, t, e);
         assert_eq!(aig.len(), 7);
         assert_eq!(r, Fanin::new(6, true));
-        // Node 6 is `¬ite c t e`, read back as `ite c ¬t ¬e`.
+        // Node 4 is `c ∧ t`, node 5 `¬c ∧ e`, node 6 `¬4 ∧ ¬5`, and the root `¬6`.
         assert_eq!(
             cnf(&aig, r),
             vec![
@@ -533,12 +478,17 @@ mod tests {
                 vec![(1, false), (7, true)],
                 vec![(2, true), (8, false)],
                 vec![(2, false), (8, true)],
+                vec![(4, false), (1, true)],
+                vec![(4, false), (2, true)],
+                vec![(4, true), (1, false), (2, false)],
                 vec![(3, true), (9, false)],
                 vec![(3, false), (9, true)],
-                vec![(1, false), (2, true), (6, true)],
-                vec![(1, false), (2, false), (6, false)],
-                vec![(1, true), (3, true), (6, true)],
-                vec![(1, true), (3, false), (6, false)],
+                vec![(5, false), (1, false)],
+                vec![(5, false), (3, true)],
+                vec![(5, true), (1, true), (3, false)],
+                vec![(6, false), (4, false)],
+                vec![(6, false), (5, false)],
+                vec![(6, true), (4, true), (5, true)],
                 vec![(6, false)],
             ]
         );

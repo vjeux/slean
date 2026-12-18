@@ -19,8 +19,8 @@
 //! POS     := digit+ whose value is not 0    NEG := '-' POS    LIT := POS | NEG
 //! ```
 //! An add step with no literals and no RAT hints is `addEmpty`; no literals with RAT hints is an
-//! error; literals and no RAT hints is `addRup`, or `addRat` with no hints at all if it has no
-//! RUP hints either; literals and RAT hints is `addRat`. A RAT step's pivot is its first literal.
+//! error; literals and no RAT hints is `addRup` (with no hints at all if it has no RUP hints
+//! either); literals and RAT hints is `addRat`. A RAT step's pivot is its first literal.
 //!
 //! The binary format (drat-trim's, as Lean reads it): steps `'a' id lit* 0 hint* (-id hint*)* 0`
 //! and `'d' id* 0`, each number a variable-length unsigned integer whose low bit is the sign; an
@@ -122,9 +122,6 @@ impl Step {
             (None, false) => Err(Reject::Syntax(
                 "There cannot be any ratHints for adding the empty clause",
             )),
-            (Some(&first), true) if self.hints.is_empty() => {
-                Ok(sink.add_rat(id, &self.clause, pivot(first), &[], &[])?)
-            }
             (Some(_), true) => Ok(sink.add_rup(id, &self.clause, &self.hints)?),
             (Some(&first), false) => {
                 Ok(sink.add_rat(id, &self.clause, pivot(first), &self.hints, &self.rat)?)

@@ -17,7 +17,7 @@ def ints (s : String) : Array Int :=
   (words s).toArray.map String.toInt!
 
 def parseClause (line : String) : CNF.Clause Nat :=
-  CNF.Clause.ofLiterals <| (words line).tail.map fun w =>
+  (words line).tail.map fun w =>
     match w.splitOn ":" with
     | [a, p] => (a.toNat!, p == "1")
     | _ => panic! s!"bad literal {w}"
