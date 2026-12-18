@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Parser.Tactic.Doc` startup code that registers attributes and a
+//! Port of Lean v4.35.0's `Lean.Parser.Tactic.Doc` startup code that registers attributes and a
 //! parser attribute hook (src/Lean/Parser/Tactic/Doc.lean, Copyright Lean FRO, LLC, Apache 2.0):
 //! the `tactic_alt`, `tactic_tag` and `tactic_name` attributes and `tacticDocsOnTactics`. The
 //! module's extensions and lookups are slean-parser's `safe::tactic_doc`.
@@ -177,10 +177,10 @@ pub fn attr_erase(c: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> R<Obj> {
     crate::meta::startup::attr_cannot_be_erased(c, &attr)
 }
 
-/// `tactic_alt`'s `add` (`_lam_3`; seven hoisted values first).
+/// `tactic_alt`'s `add` (`_lam_2`; seven hoisted values first).
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_3._@.Lean.Parser.Tactic.Doc.710499956._hygCtx._hyg.2",
+    "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_2._@.Lean.Parser.Tactic.Doc.710499956._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -231,10 +231,10 @@ pub fn tactic_tag_attr_add(
     .map(|()| Obj::boxed(0))
 }
 
-/// `tactic_name`'s `add` (`_lam_0`; five hoisted values first).
+/// `tactic_name`'s `add` (`_lam_1`; five hoisted values first).
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_0._@.Lean.Parser.Tactic.Doc.3374007381._hygCtx._hyg.2",
+    "_private.Lean.Parser.Tactic.Doc.0.Lean.Parser.Tactic.Doc.initFn._lam_1._@.Lean.Parser.Tactic.Doc.3374007381._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -261,9 +261,9 @@ pub fn tactic_name_attr_add(
 mod imports {
     lean_obj::import! {
         pub pap fn attr_erase(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn___lam__0_00___x40_Lean_Parser_Tactic_Doc_710499956____hygCtx___hyg_2____boxed" / 5;
-        pub pap fn tactic_alt_add(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn___lam__3_00___x40_Lean_Parser_Tactic_Doc_710499956____hygCtx___hyg_2____boxed" / 13;
+        pub pap fn tactic_alt_add(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn___lam__2_00___x40_Lean_Parser_Tactic_Doc_710499956____hygCtx___hyg_2____boxed" / 13;
         pub pap fn tactic_tag_add(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn___lam__1_00___x40_Lean_Parser_Tactic_Doc_1176478476____hygCtx___hyg_2____boxed" / 10;
-        pub pap fn tactic_name_add(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn___lam__0_00___x40_Lean_Parser_Tactic_Doc_3374007381____hygCtx___hyg_2____boxed" / 11;
+        pub pap fn tactic_name_add(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Parser_Tactic_Doc_0__Lean_Parser_Tactic_Doc_initFn___lam__1_00___x40_Lean_Parser_Tactic_Doc_3374007381____hygCtx___hyg_2____boxed" / 11;
     }
 }
 

@@ -548,15 +548,16 @@ pub fn simp_ite_cbv(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                 ..
             } => {
                 if is_true_expr(sym(d), c)? {
+                    // v4.35.0 (ControlFlow.lean:176): `ite_true`/`ite_false` applied to `α a b`.
                     let h = app_n(
                         cst_at(ITE_TRUE.get(), &f),
-                        &[alpha.clone(), inst.clone(), a.clone(), b.clone()],
+                        &[alpha.clone(), a.clone(), b.clone()],
                     );
                     Ok(SResult::step(a.clone(), h, false, cd))
                 } else if is_false_expr(sym(d), c)? {
                     let h = app_n(
                         cst_at(ITE_FALSE.get(), &f),
-                        &[alpha.clone(), inst.clone(), a.clone(), b.clone()],
+                        &[alpha.clone(), a.clone(), b.clone()],
                     );
                     Ok(SResult::step(b.clone(), h, false, cd))
                 } else {
@@ -946,16 +947,17 @@ pub fn simp_d_ite_cbv(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
             } => {
                 if is_true_expr(sym(d), c)? {
                     let a2 = beta_share(d, a, TRUE_INTRO.get().clone())?;
+                    // v4.35.0 (ControlFlow.lean:301): `dite_true`/`dite_false` applied to `α a b`.
                     let h = app_n(
                         cst_at(DITE_TRUE.get(), &f),
-                        &[alpha.clone(), inst.clone(), a.clone(), b.clone()],
+                        &[alpha.clone(), a.clone(), b.clone()],
                     );
                     Ok(SResult::step(a2, h, false, cd))
                 } else if is_false_expr(sym(d), c)? {
                     let b2 = beta_share(d, b, NOT_FALSE.get().clone())?;
                     let h = app_n(
                         cst_at(DITE_FALSE.get(), &f),
-                        &[alpha.clone(), inst.clone(), a.clone(), b.clone()],
+                        &[alpha.clone(), a.clone(), b.clone()],
                     );
                     Ok(SResult::step(b2, h, false, cd))
                 } else {
@@ -1582,7 +1584,7 @@ pub mod exports {
     #[lean_obj::builtin_cbv_simproc(
         decl = "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Tactic.Cbv.simpCbvCond",
         lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:431",
-        keys = "c:cond:4 * * * *",
+        keys = "c:cond:3 * * *",
         phase = "pre"
     )]
     #[lean_obj::lean_export(

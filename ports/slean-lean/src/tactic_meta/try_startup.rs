@@ -129,7 +129,7 @@ lean_obj::import! {
 /// exported `_lam_0` over the closed terms' `"Lean"`, `0` and `try_suggestion`, `erase` the
 /// default `_lam_1`).
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.initFn._@.Lean.Elab.Tactic.Try.3684567775._hygCtx._hyg.2",
+    "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.initFn._@.Lean.Elab.Tactic.Try.3966851417._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")
@@ -140,7 +140,7 @@ pub fn init_fn_try_suggestion_attr() -> Result<Obj, IoError> {
     let r = crate::core::rt::names::hygienic_private_name(
         &["Lean", "Elab", "Tactic", "Try"],
         &["Lean", "Elab", "Tactic", "Try", "initFn"],
-        3684567775,
+        3966851417,
         2,
     );
     let attr = s(crate::core::rt::names::name(&["try_suggestion"]));
@@ -163,7 +163,7 @@ pub fn init_fn_try_suggestion_attr() -> Result<Obj, IoError> {
 /// local or global kind.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.initFn._lam_0._@.Lean.Elab.Tactic.Try.3684567775._hygCtx._hyg.2",
+    "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.initFn._lam_0._@.Lean.Elab.Tactic.Try.3966851417._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -182,7 +182,7 @@ pub fn try_suggestion_attr_add(
     let invalid = |m: &mut lean_types::monad::CoreM<'_>| {
         crate::core::rt::monad_env::throw_error(
             m,
-            crate::core::rt::message::of_str("invalid `try_suggestion` attribute syntax"),
+            crate::core::rt::message::of_str("invalid 'try_suggestion' attribute syntax"),
         )
     };
     let stx = lean_types::init::prelude::Syntax::from_obj(stx);
@@ -247,7 +247,7 @@ pub fn try_suggestion_attr_add(
 
 /// `try_suggestion`'s default `erase` (`initFn._lam_1`): the attribute cannot be erased.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.initFn._lam_1._@.Lean.Elab.Tactic.Try.3684567775._hygCtx._hyg.2",
+    "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.initFn._lam_1._@.Lean.Elab.Tactic.Try.3966851417._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -260,6 +260,6 @@ pub fn try_suggestion_attr_erase(
 }
 
 lean_obj::import! {
-    pap fn try_suggestion_add(lean: Obj, zero: Obj, attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_initFn___lam__0_00___x40_Lean_Elab_Tactic_Try_3684567775____hygCtx___hyg_2____boxed" / 9;
-    pap fn try_suggestion_erase(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_initFn___lam__1_00___x40_Lean_Elab_Tactic_Try_3684567775____hygCtx___hyg_2____boxed" / 5;
+    pap fn try_suggestion_add(lean: Obj, zero: Obj, attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_initFn___lam__0_00___x40_Lean_Elab_Tactic_Try_3966851417____hygCtx___hyg_2____boxed" / 9;
+    pap fn try_suggestion_erase(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_Try_initFn___lam__1_00___x40_Lean_Elab_Tactic_Try_3966851417____hygCtx___hyg_2____boxed" / 5;
 }

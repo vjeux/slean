@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/Param.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.35.0's `src/Lean/Elab/Tactic/Grind/Param.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): `grind` parameters: the `Params` updates for `cases`, `funCC`,
 //! E-matching and injectivity theorems, modifiers, E-matching theorems and facts from
 //! declarations and terms, anchors, the parameter elaborator, the parameters a suggestion must
@@ -19,10 +19,9 @@ use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::containers::ListView;
 use lean_types::init::prelude::{ExceptView, Name, Syntax, TSyntax};
 use lean_types::lean::data::persistent_array::PersistentArray;
-use lean_types::lean::declaration::ConstantValApi;
 use lean_types::lean::environment::{AsyncConstantInfoApi, ConstantKind};
 use lean_types::lean::exception::{Exception, ExceptionApi};
-use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::lean::expr::ExprView;
 use lean_types::lean::meta::tactic::grind::attr::AttrKind;
 use lean_types::lean::meta::tactic::grind::extension::{
     EMatchTheorem, EMatchTheoremApi, EMatchTheoremKind, EMatchTheoremKindApi,
@@ -485,64 +484,6 @@ pub fn add_e_match_theorem(
     }
 }
 
-/// `isFactDecl declName symPrios`: a universe-monomorphic theorem, axiom or constructor whose
-/// statement is a non-`∀` proposition that cannot be E-matched.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.isFactDecl",
-    boxed
-)]
-pub fn is_fact_decl(m: &mut MetaM<'_>, decl_name: Name, sym_prios: SymbolPriorities) -> Res<bool> {
-    let info = crate::core::rt::monad_env::get_async_const_info(m, decl_name.clone(), false)?;
-    if !matches!(
-        info.kind(),
-        ConstantKind::Thm | ConstantKind::Axiom | ConstantKind::Ctor
-    ) {
-        return Ok(false);
-    }
-    let cv = crate::env::environment::aci_to_constant_val(info);
-    let ty = cv.r#type().clone();
-    if !matches!(cv.level_params().view(), ListView::Nil) {
-        return Ok(false);
-    }
-    // `(return !(← whnfR type).isForall) <&&> isProp type`
-    let w = crate::meta::meta_basic::exports::whnf_r(m, ty.clone())?;
-    if matches!(w.view(), ExprView::ForallE { .. }) {
-        return Ok(false);
-    }
-    if !crate::meta::infer_type::exports::is_prop(m, ty)? {
-        return Ok(false);
-    }
-    let thm = crate::grind::emt_collect::mk_ematch_theorem_with_kind_q(
-        m,
-        Origin::decl(decl_name.clone()),
-        LArray::new(),
-        Expr::r#const(decl_name, lean_types::List::nil()),
-        EMatchTheoremKind::default(false),
-        sym_prios,
-        true,
-        false,
-        false,
-    )?;
-    Ok(thm.get().is_none())
-}
-
-/// `addFact params declName minIndexable`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.addFact",
-    boxed
-)]
-pub fn add_fact(
-    m: &mut MetaM<'_>,
-    params: Params,
-    decl_name: Name,
-    min_indexable: bool,
-) -> Res<Params> {
-    ensure_no_min_indexable(m, min_indexable)?;
-    let facts = PersistentArray::<Expr>::from_obj(params.extra_facts().clone())
-        .push(Expr::r#const(decl_name, lean_types::List::nil()));
-    Ok(params.with_extra_facts(facts.into_obj()))
-}
-
 /// `processAnchor params val`.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.processAnchor",
@@ -961,10 +902,6 @@ pub fn process_param(
                         })?;
                     }
                 }
-            } else if is_fact_decl(m.inner_mut(), decl_name.clone(), params.sym_prios().clone())? {
-                params = with_ref_term(m, &p_stx, |m| {
-                    add_fact(m.inner_mut(), params, decl_name, min_indexable)
-                })?;
             } else {
                 params = with_ref_term(m, &p_stx, |m| {
                     add_e_match_theorem(
@@ -1036,7 +973,7 @@ crate::name! {
 }
 
 /// A `grindParam` as its quotation patterns see it.
-enum GrindParamView {
+pub(crate) enum GrindParamView {
     /// `- $id:ident`
     Erase(Syntax),
     /// `$[$mod?:grindMod]? $e:term` (`!` when `min`).
@@ -1061,7 +998,7 @@ fn optional(stx: &Syntax) -> lean_types::Option<TSyntax> {
     }
 }
 
-fn grind_param_view(p: &Syntax) -> GrindParamView {
+pub(crate) fn grind_param_view(p: &Syntax) -> GrindParamView {
     use crate::tactic::syntax::{arg, num_args};
     use crate::tactic_meta::grind_elab::runtime::stx_is_of_kind;
     if !stx_is_of_kind(p, K_GRIND_PARAM.get()) || num_args(p) != 1 {
@@ -1096,7 +1033,7 @@ fn grind_param_view(p: &Syntax) -> GrindParamView {
 
 /// `if let some (_, _ :: _) := (← resolveLocalName n)`: a local followed by field accesses (dot
 /// notation on a local variable).
-fn is_local_dot_notation(m: &mut lean_types::monad::TermM<'_>, n: Name) -> Res<bool> {
+pub(crate) fn is_local_dot_notation(m: &mut lean_types::monad::TermM<'_>, n: Name) -> Res<bool> {
     let r = crate::elab::term::term_elab_m::resolve_local_name(m, n)?;
     Ok(match r.get() {
         Some(pair) => {
@@ -1219,79 +1156,6 @@ pub fn elab_grind_params(
     Ok(params)
 }
 
-/// `getPreservedParams params`: the parameters a suggested `grind?`/`finish?` script must carry.
-#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.getPreservedParams", boxed)]
-pub fn get_preserved_params(
-    m: &mut lean_types::monad::TermM<'_>,
-    params: &LArray<TSyntax>,
-) -> Res<LArray<TSyntax>> {
-    let keep_ident = |m: &mut lean_types::monad::TermM<'_>,
-                      mod_q: lean_types::Option<TSyntax>,
-                      id: &Syntax|
-     -> Res<bool> {
-        use lean_types::lean::meta::tactic::grind::attr::AttrKindView;
-        if is_local_dot_notation(m, crate::tactic::syntax::get_id(id))? {
-            return Ok(true);
-        }
-        let kind = match mod_q.get() {
-            Some(md) => crate::grind::attr::entry_get_attr_kind_core(
-                m.inner_mut().inner_mut(),
-                Syntax::from_obj(md.clone().into_obj()),
-            )?,
-            None => lean_types::lean::meta::tactic::grind::attr::AttrKind::infer(),
-        };
-        match kind.view() {
-            AttrKindView::Ematch { .. } | AttrKindView::Intro => Ok(false),
-            AttrKindView::Infer => {
-                let decl_name = lean_obj::except::try_catch(
-                    m,
-                    |m| {
-                        crate::meta::reserved_name_action::realize_global_const_no_overload(
-                            m.inner_mut().inner_mut(),
-                            id.clone(),
-                        )
-                        .map(Some)
-                    },
-                    |_, _| Ok(None),
-                )?;
-                match decl_name {
-                    Some(n) => {
-                        if crate::grind::cases::is_cases_attr_candidate(
-                            m.inner_mut().inner_mut(),
-                            n.clone(),
-                            false,
-                        )? {
-                            return Ok(true);
-                        }
-                        is_fact_decl(
-                            m.inner_mut(),
-                            n,
-                            crate::lean_globals::lean::meta::tactic::grind::extension::INST_INHABITED_SYMBOL_PRIORITIES_DEFAULT.get().clone(),
-                        )
-                    }
-                    None => Ok(false),
-                }
-            }
-            _ => Ok(true),
-        }
-    };
-    let mut kept = Vec::new();
-    for p in params.iter() {
-        let ps = Syntax::from_obj(p.clone().into_obj());
-        let keep = match grind_param_view(&ps) {
-            GrindParamView::Lemma { mod_q, term, .. } if crate::tactic::syntax::is_ident(&term) => {
-                keep_ident(m, mod_q, &term)?
-            }
-            GrindParamView::Erase(_) | GrindParamView::Anchor(_) => false,
-            _ => true,
-        };
-        if keep {
-            kept.push(p.clone());
-        }
-    }
-    Ok(LArray::from_vec(kept))
-}
-
 /// `Grind.withParams params ps only k` (`finish`, `finish?`): `k` with the parameters elaborated
 /// incrementally; with `only`, the goal keeps only `match`-equations and local theorems.
 pub fn with_params<R>(
@@ -1382,8 +1246,8 @@ crate::name! {
 }
 
 /// `processTermParam params p mod? term minIndexable`: a term parameter elaborated as a proof
-/// (without keeping its metavariable state), its holes abstracted; an E-matching theorem when
-/// some hole is not a proof or a modifier is given, a fact otherwise.
+/// (without keeping its metavariable state), its holes abstracted; an E-matching theorem when its
+/// type is a `∀`, a fact otherwise (v4.35.0).
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.processTermParam",
     boxed
@@ -1425,7 +1289,7 @@ pub fn process_term_param(
         // `Term.withoutModifyingElabMetaStateWithInfo <| withRef p do ...`: the elaboration runs in
         // a closure the compiled combinator applies; its result comes back as the closure's value
         // (`none`, or `#[levelParams, proof, proofHolesOnly]`).
-        type Thm = (LArray<Name>, lean_types::lean::expr::Expr, bool);
+        type Thm = (LArray<Name>, lean_types::lean::expr::Expr);
         let term_stx = Syntax::from_obj(term.into_obj());
         let x = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
             vec![p_stx.clone().into_obj(), term_stx.into_obj()],
@@ -1457,35 +1321,18 @@ pub fn process_term_param(
                             e,
                             true,
                         )?;
-                        let mut proof_holes_only = true;
-                        for mv in r.mvars().iter() {
-                            if !crate::meta::infer_type::exports::is_proof(
-                                m.inner_mut(),
-                                mv.clone(),
-                            )? {
-                                proof_holes_only = false;
-                                break;
-                            }
-                        }
-                        Ok(Some((
-                            r.param_names().clone(),
-                            r.expr().clone(),
-                            proof_holes_only,
-                        )))
+                        Ok(Some((r.param_names().clone(), r.expr().clone())))
                     } else {
-                        Ok(Some((LArray::new(), e, false)))
+                        Ok(Some((LArray::new(), e)))
                     }
                 });
                 match r {
                     Ok(None) => Ok(lean_types::Option::<LArray<Obj>>::none().into_obj()),
-                    Ok(Some((lps, e, holes))) => {
-                        Ok(lean_types::Option::some(LArray::from_vec(vec![
-                            lps.into_obj(),
-                            e.into_obj(),
-                            Obj::boxed(usize::from(holes)),
-                        ]))
-                        .into_obj())
-                    }
+                    Ok(Some((lps, e))) => Ok(lean_types::Option::some(LArray::from_vec(vec![
+                        lps.into_obj(),
+                        e.into_obj(),
+                    ]))
+                    .into_obj()),
                     Err(e) => Err(e.into_obj()),
                 }
             },
@@ -1501,10 +1348,9 @@ pub fn process_term_param(
                 (
                     LArray::<Name>::from_obj(a[0].clone()),
                     lean_types::lean::expr::Expr::from_obj(a[1].clone()),
-                    a[2].unbox() == Some(1),
                 )
             });
-        let Some((level_params, proof, proof_holes_only)) = thm else {
+        let Some((level_params, proof)) = thm else {
             return Ok(params);
         };
         let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), proof.clone())?;
@@ -1515,7 +1361,7 @@ pub fn process_term_param(
             );
         }
         let is_forall = matches!(ty.view(), ExprView::ForallE { .. });
-        if is_forall && !(proof_holes_only && level_params.len() == 0 && mod_q.get().is_none()) {
+        if is_forall {
             let idx = PersistentArrayExt::size(&PersistentArray::<EMatchTheorem>::from_obj(
                 params.extra().clone(),
             ));

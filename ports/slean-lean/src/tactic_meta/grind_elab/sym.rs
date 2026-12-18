@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/Sym.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.35.0's `src/Lean/Elab/Tactic/Grind/Sym.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): the `sym =>` mode's tactics (`intro`, `intros`, `apply`,
 //! `internalize`, `internalize_all`, `by_contra`, `simp`), the backward-rule cache and the
 //! `Sym.simp` variants' methods (the closures Lean's compiled code builds).
@@ -15,16 +15,15 @@ use crate::tactic_meta::grind_elab::basic::{
 use crate::tactic_meta::grind_elab::runtime::{Res, core_ctx, get, meta, modify, throw_error};
 use lean_obj::{Nat, Obj, Value};
 use lean_types::List;
-use lean_types::init::grind::config::{Config, ConfigApi};
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::core_m::ContextApi as CoreContextApi;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::elab::tactic::grind::basic::{CacheApi, StateApi};
 use lean_types::lean::meta::sym::apply::BackwardRule;
 use lean_types::lean::meta::sym::grind::{IntrosResult, IntrosResultView};
-use lean_types::lean::meta::tactic::grind::types::{ContextApi as GrindContextApi, Goal, GoalApi};
+use lean_types::lean::meta::tactic::grind::types::{Goal, GoalApi};
 use lean_types::lean::metavar_context::MetavarDeclApi;
-use lean_types::monad::{GrindM, GrindTacticM};
+use lean_types::monad::GrindTacticM;
 use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt;
 
@@ -220,27 +219,6 @@ pub fn eval_sym_by_contra(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
         crate::sym::grind::entry_goal_internalize_all(g, goal)
     })?;
     replace_main_goal(t, List::cons(goal, List::nil()))
-}
-
-/// `defaultDischargerConfig cfg`: one round of E-matching with few instances.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.defaultDischargerConfig"
-)]
-pub fn default_discharger_config(cfg: Config) -> Config {
-    cfg.with_ematch(Nat::small(1))
-        .with_gen(Nat::small(1))
-        .with_gen_local(Nat::small(1))
-        .with_instances(Nat::small(20))
-}
-
-/// `mkDefaultDischarger goal`: `grind` on `goal` with `defaultDischargerConfig`.
-#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.mkDefaultDischarger", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
-pub fn mk_default_discharger(g: &mut GrindM<'_>, goal: Goal) -> Res<Obj> {
-    let ctx = g.inner().ctx().clone();
-    let cfg = default_discharger_config(ctx.config().clone());
-    let ctx = ctx.with_config(cfg);
-    let mut g2 = g.map_inner(|gl| gl.rebind(&ctx));
-    crate::sym::grind::entry_goal_mk_sym_simp_discharger(&mut g2, goal)
 }
 
 name! {
@@ -525,20 +503,12 @@ pub fn elab_opt_simproc(t: &mut GrindTacticM<'_>, stx: Option<Syntax>) -> Res<Ob
     }
 }
 
-/// `elabOptDischarger stx?`: `dischargeNone` without one.
-pub fn elab_opt_discharger(t: &mut GrindTacticM<'_>, stx: Option<Syntax>) -> Res<Obj> {
-    match stx {
-        None => Ok(discharge_none_pap().into_obj()),
-        Some(stx) => crate::tactic_meta::grind_elab::simproc_dsl::elab_sym_discharger(t, stx),
-    }
-}
-
-/// `addExtraTheorems post extraThms d`: `post` followed by rewriting with the extra theorems.
+/// `addExtraTheorems post extraThms`: `post` followed by rewriting with the extra theorems
+/// (`thms.rewrite`, its discharger the default `dischargeNone`).
 pub fn add_extra_theorems(
     _t: &mut GrindTacticM<'_>,
     post: Obj,
     extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
-    d: Obj,
 ) -> Res<Obj> {
     use crate::tactic_meta::grind_elab::simproc_dsl_builtin as b;
     if extra_thms.is_empty() {
@@ -555,16 +525,15 @@ pub fn add_extra_theorems(
     }
     Ok(b::simproc_and_then(
         post,
-        b::theorems_rewrite_pap(thms.into_obj(), d).into_obj(),
+        b::theorems_rewrite_pap(thms.into_obj(), discharge_none_pap().into_obj()).into_obj(),
     ))
 }
 
-/// `mkSimpDefaultMethods extraThms d`: the default variant's methods (control flow and arrow
+/// `mkSimpDefaultMethods extraThms`: the default variant's methods (control flow and arrow
 /// telescopes before, ground evaluation and the `Sym.simp` set after, then the extra theorems).
 pub fn mk_simp_default_methods(
     t: &mut GrindTacticM<'_>,
     extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
-    d: Obj,
 ) -> Res<lean_types::lean::meta::sym::simp::simp_m::Methods> {
     use crate::tactic_meta::grind_elab::simproc_dsl_builtin as b;
     use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi};
@@ -577,12 +546,13 @@ pub fn mk_simp_default_methods(
         b::simp_control_pap().into_obj(),
         b::simp_arrow_telescope_pap(b::simp_pap().into_obj()).into_obj(),
     );
-    let config = EvalStepConfig::mk(lean_obj::Nat::small(255), true);
+    // `evalGround >> thms.rewrite` (`EvalStepConfig`'s default `maxExponent := 255`).
+    let config = EvalStepConfig::mk(lean_obj::Nat::small(255));
     let post0 = b::simproc_and_then(
         b::eval_ground_pap(config.into_obj()).into_obj(),
-        b::theorems_rewrite_pap(thms.into_obj(), d.clone()).into_obj(),
+        b::theorems_rewrite_pap(thms.into_obj(), discharge_none_pap().into_obj()).into_obj(),
     );
-    let post = add_extra_theorems(t, post0, extra_thms, d)?;
+    let post = add_extra_theorems(t, post0, extra_thms)?;
     Ok(Methods::mk(pre, post))
 }
 
@@ -603,9 +573,7 @@ pub fn elab_simp_variant(
         variant_name.view(),
         lean_types::init::prelude::NameView::Anonymous
     ) {
-        let goal = get_main_goal(t)?;
-        let d = lift_grind_m(t, move |g| mk_default_discharger(g, goal))?;
-        let methods = mk_simp_default_methods(t, extra_thms, d)?;
+        let methods = mk_simp_default_methods(t, extra_thms)?;
         return Ok((
             methods,
             Config::mk(lean_obj::Nat::small(100_000), lean_obj::Nat::small(2)),
@@ -627,9 +595,7 @@ pub fn elab_simp_variant(
     };
     let pre = elab_opt_simproc(t, v.pre_q().get().cloned())?;
     let post0 = elab_opt_simproc(t, v.post_q().get().cloned())?;
-    let d_opt = v.discharger_q().get().cloned();
-    let d = elab_opt_discharger(t, d_opt)?;
-    let post = add_extra_theorems(t, post0, extra_thms, d)?;
+    let post = add_extra_theorems(t, post0, extra_thms)?;
     Ok((Methods::mk(pre, post), v.config().clone()))
 }
 
@@ -645,18 +611,6 @@ pub fn entry_elab_opt_simproc(
     elab_opt_simproc(t, stx.get().cloned())
 }
 
-/// The export of `elabOptDischarger`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.elabOptDischarger",
-    boxed
-)]
-pub fn entry_elab_opt_discharger(
-    t: &mut GrindTacticM<'_>,
-    stx: lean_types::Option<Syntax>,
-) -> Res<Obj> {
-    elab_opt_discharger(t, stx.get().cloned())
-}
-
 /// The export of `addExtraTheorems`.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.addExtraTheorems",
@@ -666,9 +620,8 @@ pub fn entry_add_extra_theorems(
     t: &mut GrindTacticM<'_>,
     post: Obj,
     extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
-    d: Obj,
 ) -> Res<Obj> {
-    add_extra_theorems(t, post, extra_thms, d)
+    add_extra_theorems(t, post, extra_thms)
 }
 
 /// The export of `mkSimpDefaultMethods`.
@@ -679,9 +632,8 @@ pub fn entry_add_extra_theorems(
 pub fn entry_mk_simp_default_methods(
     t: &mut GrindTacticM<'_>,
     extra_thms: &lean_obj::LArray<lean_types::lean::meta::sym::simp::theorems::Theorem>,
-    d: Obj,
 ) -> Res<lean_types::lean::meta::sym::simp::simp_m::Methods> {
-    mk_simp_default_methods(t, extra_thms, d)
+    mk_simp_default_methods(t, extra_thms)
 }
 
 /// The export of `elabSimpVariant`.
@@ -737,7 +689,7 @@ fn grind_with_mvar_context<R>(
 #[lean_obj::builtin_grind_tactic(
     "Lean.Parser.Tactic.Grind.symSimp",
     decl = "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymSimp",
-    lean_src = "Lean/Elab/Tactic/Grind/Sym.lean:214"
+    lean_src = "Lean/Elab/Tactic/Grind/Sym.lean:187"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.evalSymSimp",

@@ -159,20 +159,6 @@ mod core_imports {
         ) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> =
             "l_Lean_Core_CoreM_toIO___redArg";
     }
-
-    /// `Core.withOptionsUnrestricted f x` as a `CoreM` action.
-    pub fn with_options_unrestricted(
-        f: lean_obj::Obj,
-        x: lean_obj::Obj,
-    ) -> lean_obj::closure::Closure {
-        {
-            lean_obj::import! {
-                pap fn p(f: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::closure::Closure =
-                    "l_Lean_Core_withOptionsUnrestricted___redArg___boxed" / 5;
-            }
-            p(f, x)
-        }
-    }
 }
 
 /// `liftIO` at `CommandElabM`: an I/O error becomes an error at the command's reference.
@@ -208,7 +194,7 @@ fn run_meta_m_in_scope<T: Value + 'static>(
     x: impl Fn(&mut MetaM<'_>) -> R<T> + 'static,
 ) -> R<T> {
     use lean_types::ProdApi as _;
-    use lean_types::lean::core_m::{CacheApi as _, ColdApi as _, DeclNameGeneratorApi as _};
+    use lean_types::lean::core_m::{CacheApi as _, DeclNameGeneratorApi as _};
     use lean_types::lean::elab::command::ContextApi as _;
     use lean_types::lean::message::NamingContextApi as _;
     use slean_rt::containers::PersistentHashMapExt as _;
@@ -273,18 +259,8 @@ fn run_meta_m_in_scope<T: Value + 'static>(
         ),
         lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map()),
 
-            lean_types::compat::recorded_deps_mk(
-                LArray::new(),
-                crate::lean_globals::lean::data::options::EMPTY
-                    .get()
-                    .clone(),
-                LArray::new(),
-                Nat::from_u64(0),
-                Nat::from_u64(0),
-                Nat::from_u64(0),
-            )
-            .into_obj()
-        ,
+        // v4.35.0's `Core.State` has no `recordedDeps` (the shim ignores this argument).
+        lean_obj::Obj::boxed(0),
         crate::lean_globals::lean::message::EMPTY.get().clone(),
         <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
             true,
@@ -317,10 +293,13 @@ fn run_meta_m_in_scope<T: Value + 'static>(
         });
         r.map(Value::into_obj).map_err(Value::into_obj)
     });
-    // `withOptions (fun _ => opts) core` (a fresh context records no dependencies).
+    // `withOptions (fun _ => opts) core` (v4.35.0's `MonadWithOptions CoreM`: the options, `diag`
+    // and `maxRecDepth` replaced).
     let opts = opts.clone();
-    let f = Closure::from_fn_local(1, move |_| opts.clone().into_obj());
-    let x = core_imports::with_options_unrestricted(f.into_obj(), core.into_obj());
+    let x = Closure::from_monadic_fn_local::<lean_types::monad::CoreFamily>(0, move |c, _| {
+        use crate::core::rt::core_m::CoreOps;
+        c.with_options_unrestricted(|_| opts.clone(), |c| core.call(c, Vec::new()))
+    });
     let r = core_imports::core_m_to_io(x.into_obj(), ctx.into_obj(), st.into_obj());
     let p = lift_io(m, r)?;
     let p = Prod::<Obj, lean_types::lean::core_m::State>::from_obj(p);

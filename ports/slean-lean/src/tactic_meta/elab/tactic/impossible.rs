@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.Impossible` (Lean/Elab/Tactic/Impossible.lean):
+//! Port of Lean v4.35.0's `Lean.Elab.Tactic.Impossible` (Lean/Elab/Tactic/Impossible.lean):
 //! `mkImpossibleNegType`, the negated reverted goal the `impossible` tactic's inner proof must
 //! inhabit, and `evalImpossible` (the auxiliary theorem it adds under `Elab.async := false`); its
 //! configuration elaborator `elabImpossibleConfig` stays compiled for the shared engine.
@@ -192,10 +192,11 @@ pub fn eval_impossible(
     )?;
     let r = (|| -> Res<()> {
         t.set_goals(List::cons(inner_mvar_id, List::nil()));
-        with_tactic_info_context(t, &by_tk, |t| eval_tactic(t, tacs.clone()))?;
-        // Report unsolved goals outside the `by` info node so that the goal view shows the goal
-        // of an empty block instead of "no goals" after admitting it.
-        done(t)?;
+        // v4.35.0 (Impossible.lean:79): `done` inside the `by` info node.
+        with_tactic_info_context(t, &by_tk, |t| {
+            eval_tactic(t, tacs.clone())?;
+            done(t)
+        })?;
         // Hand the proof to the kernel via a private aux decl so kernel errors surface here
         // rather than being absorbed by the outer `sorry`. Close over remaining (possibly level)
         // mvars so a parametric counter-example is accepted.

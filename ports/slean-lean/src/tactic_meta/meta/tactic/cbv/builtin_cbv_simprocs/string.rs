@@ -140,7 +140,7 @@ pub mod exports {
 
     #[lean_obj::builtin_cbv_simproc(
         decl = "_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.String.0.Lean.Meta.Tactic.Cbv.simpStringAppend",
-        lean_src = "Lean/Meta/Tactic/Cbv/BuiltinCbvSimprocs/String.lean:19",
+        lean_src = "Lean/Meta/Tactic/Cbv/BuiltinCbvSimprocs/String.lean:18",
         keys = "c:HAppend.hAppend:6 c:String:0 c:String:0 c:String:0 * * *",
         phase = "eval"
     )]
@@ -152,7 +152,7 @@ pub mod exports {
 
     #[lean_obj::builtin_cbv_simproc(
         decl = "_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.String.0.Lean.Meta.Tactic.Cbv.simpStringPush",
-        lean_src = "Lean/Meta/Tactic/Cbv/BuiltinCbvSimprocs/String.lean:26",
+        lean_src = "Lean/Meta/Tactic/Cbv/BuiltinCbvSimprocs/String.lean:25",
         keys = "c:String.push:2 * *",
         phase = "eval"
     )]
@@ -164,7 +164,7 @@ pub mod exports {
 
     #[lean_obj::builtin_cbv_simproc(
         decl = "_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.String.0.Lean.Meta.Tactic.Cbv.simpStringSingleton",
-        lean_src = "Lean/Meta/Tactic/Cbv/BuiltinCbvSimprocs/String.lean:33",
+        lean_src = "Lean/Meta/Tactic/Cbv/BuiltinCbvSimprocs/String.lean:32",
         keys = "c:String.singleton:1 *",
         phase = "eval"
     )]
@@ -176,7 +176,7 @@ pub mod exports {
 
     #[lean_obj::builtin_cbv_simproc(
         decl = "_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.String.0.Lean.Meta.Tactic.Cbv.simpStringOfList",
-        lean_src = "Lean/Meta/Tactic/Cbv/BuiltinCbvSimprocs/String.lean:39",
+        lean_src = "Lean/Meta/Tactic/Cbv/BuiltinCbvSimprocs/String.lean:38",
         keys = "c:String.ofList:1 *",
         phase = "eval"
     )]
@@ -191,7 +191,7 @@ pub mod exports {
 
     #[lean_obj::builtin_cbv_simproc(
         decl = "_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.String.0.Lean.Meta.Tactic.Cbv.simpStringToList",
-        lean_src = "Lean/Meta/Tactic/Cbv/BuiltinCbvSimprocs/String.lean:49",
+        lean_src = "Lean/Meta/Tactic/Cbv/BuiltinCbvSimprocs/String.lean:48",
         keys = "c:String.toList:1 *",
         phase = "eval"
     )]

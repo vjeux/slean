@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean` (Copyright
+//! Port of Lean v4.35.0's `src/Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the builtin `Sym.simp` simproc and discharger
 //! elaborators.
 //!
@@ -24,17 +24,6 @@ lean_obj::import! {
     pap fn discharge_none_pap() -> Closure = "l_Lean_Meta_Sym_Simp_dischargeNone___boxed" / 11;
     pap fn discharge_simp_self_pap() -> Closure = "l_Lean_Meta_Sym_Simp_dischargeSimpSelf___boxed" / 11;
     pub pap fn theorems_rewrite_pap(thms: Obj, d: Obj) -> Closure = "l_Lean_Meta_Sym_Simp_Theorems_rewrite___boxed" / 13;
-}
-
-fn simp_arith_pap(d: Obj, lhs_only: Obj, distrib: Obj) -> Closure {
-    let _ = (&d, &lhs_only, &distrib);
-
-    {
-        lean_obj::import! {
-            pap fn p(d: Obj, lhs_only: Obj, distrib: Obj) -> Closure = "l_Lean_Meta_Sym_Simp_simpArith___boxed" / 14;
-        }
-        p(d, lhs_only, distrib)
-    }
 }
 
 /// `fun _ => return .rfl`: the simproc that leaves every term alone.
@@ -77,7 +66,6 @@ pub(crate) fn simproc_or_else(f: Obj, g: Obj) -> Obj {
 }
 
 crate::name! {
-    K_ARITH = "Lean.Parser.Sym.Simp.arith",
     K_REWRITE_SET = "Lean.Parser.Sym.Simp.rewriteSet",
     K_REWRITE_INLINE = "Lean.Parser.Sym.Simp.rewriteInline",
     K_AND_THEN = "Lean.Parser.Sym.Simp.andThen",
@@ -103,7 +91,7 @@ fn with_clause(opt: &Syntax) -> Option<Syntax> {
 #[lean_obj::builtin_sym_simproc(
     "Lean.Parser.Sym.Simp.ground",
     decl = "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocGround",
-    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:22"
+    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:21"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocGround",
@@ -113,7 +101,7 @@ fn with_clause(opt: &Syntax) -> Option<Syntax> {
 )]
 pub fn elab_simproc_ground(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
     use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi};
-    let config = EvalStepConfig::mk(lean_obj::Nat::small(255), true);
+    let config = EvalStepConfig::mk(lean_obj::Nat::small(255));
     Ok(eval_ground_pap(config.into_obj()).into_obj())
 }
 
@@ -121,7 +109,7 @@ pub fn elab_simproc_ground(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj>
 #[lean_obj::builtin_sym_simproc(
     "Lean.Parser.Sym.Simp.telescope",
     decl = "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocTelescope",
-    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:26"
+    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:25"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocTelescope",
@@ -137,7 +125,7 @@ pub fn elab_simproc_telescope(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<O
 #[lean_obj::builtin_sym_simproc(
     "Lean.Parser.Sym.Simp.control",
     decl = "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocControl",
-    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:30"
+    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:29"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocControl",
@@ -153,7 +141,7 @@ pub fn elab_simproc_control(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj
 #[lean_obj::builtin_sym_simproc(
     "Lean.Parser.Sym.Simp.arrowTelescope",
     decl = "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocArrowTelescope",
-    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:34"
+    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:33"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocArrowTelescope",
@@ -169,7 +157,7 @@ pub fn elab_simproc_arrow_telescope(_t: &mut GrindTacticM<'_>, _stx: &Syntax) ->
 #[lean_obj::builtin_sym_simproc(
     "Lean.Parser.Sym.Simp.self",
     decl = "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocSelf",
-    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:38"
+    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:37"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocSelf",
@@ -185,7 +173,7 @@ pub fn elab_simproc_self(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
 #[lean_obj::builtin_sym_simproc(
     "Lean.Parser.Sym.Simp.none",
     decl = "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocNone",
-    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:42"
+    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:41"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocNone",
@@ -205,30 +193,11 @@ pub fn elab_opt_discharger(t: &mut GrindTacticM<'_>, discharger: Option<Syntax>)
     }
 }
 
-/// `elabSimprocArith`: `arith (with d)?`, `simpArith` over the discharger.
-#[lean_obj::builtin_sym_simproc(
-    "Lean.Parser.Sym.Simp.arith",
-    decl = "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocArith",
-    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:50"
-)]
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocArith",
-    boxed
-)]
-pub fn elab_simproc_arith(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
-    let stx = &stx;
-    if !stx_is_of_kind(stx, K_ARITH.get()) {
-        return unsupported();
-    }
-    let d = elab_opt_discharger(t, with_clause(&arg(stx, 1)))?;
-    Ok(simp_arith_pap(d, Obj::boxed(0), Obj::boxed(1)).into_obj())
-}
-
 /// `elabSimprocRewriteSet`: `rewrite set (with d)?`, the set's theorems as rewrite rules.
 #[lean_obj::builtin_sym_simproc(
     "Lean.Parser.Sym.Simp.rewriteSet",
     decl = "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocRewriteSet",
-    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:55"
+    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:49"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocRewriteSet",
@@ -269,7 +238,7 @@ pub fn elab_simproc_rewrite_set(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Ob
 #[lean_obj::builtin_sym_simproc(
     "Lean.Parser.Sym.Simp.rewriteInline",
     decl = "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocRewriteInline",
-    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:63"
+    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:57"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocRewriteInline",
@@ -311,7 +280,7 @@ pub fn elab_simproc_rewrite_inline(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res
 #[lean_obj::builtin_sym_simproc(
     "Lean.Parser.Sym.Simp.andThen",
     decl = "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocAndThen",
-    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:73"
+    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:67"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocAndThen",
@@ -331,7 +300,7 @@ pub fn elab_simproc_and_then(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> 
 #[lean_obj::builtin_sym_simproc(
     "Lean.Parser.Sym.Simp.orElse",
     decl = "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocOrElse",
-    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:80"
+    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:74"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocOrElse",
@@ -351,7 +320,7 @@ pub fn elab_simproc_or_else(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
 #[lean_obj::builtin_sym_simproc(
     "Lean.Parser.Sym.Simp.simprocParen",
     decl = "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocParen",
-    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:87"
+    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:81"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocParen",
@@ -369,7 +338,7 @@ pub fn elab_simproc_paren(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
 #[lean_obj::builtin_sym_discharger(
     "Lean.Parser.Sym.Simp.dischSelf",
     decl = "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabDischSelf",
-    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:94"
+    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:88"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabDischSelf",
@@ -385,7 +354,7 @@ pub fn elab_disch_self(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
 #[lean_obj::builtin_sym_discharger(
     "Lean.Parser.Sym.Simp.dischNone",
     decl = "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabDischNone",
-    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:98"
+    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:92"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabDischNone",
@@ -401,7 +370,7 @@ pub fn elab_disch_none(_t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
 #[lean_obj::builtin_sym_discharger(
     "Lean.Parser.Sym.Simp.dischParen",
     decl = "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabDischParen",
-    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:102"
+    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:96"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabDischParen",
@@ -419,7 +388,7 @@ pub fn elab_disch_paren(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
 #[lean_obj::builtin_sym_discharger(
     "Lean.Parser.Sym.Simp.dischGrind",
     decl = "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabDischGrind",
-    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:107"
+    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:101"
 )]
 #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabDischGrind", boxed, red_arg(x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn elab_disch_grind(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {

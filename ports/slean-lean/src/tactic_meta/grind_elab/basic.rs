@@ -1111,7 +1111,7 @@ pub fn empty_cache() -> lean_types::lean::elab::tactic::grind::basic::Cache {
     Cache::mk(phm(), phm(), Value::from_obj(hm()), Value::from_obj(hm()))
 }
 
-/// `mkEvalTactic' elaborator params sym`: the evaluator `grind` runs `grind => ...` steps with
+/// `mkEvalTactic' elaborator params`: the evaluator `grind` runs `grind => ...` steps with
 /// (from its own search), in the elaboration context of this call (changes to its `Term.State`
 /// are discarded). The evaluator is stored in grind's methods, so the Lean values it uses are the
 /// closure's own fixed arguments (spec 003 FR13).
@@ -1119,7 +1119,6 @@ pub fn mk_eval_tactic_prime(
     m: &mut lean_types::monad::TermM<'_>,
     elaborator: lean_types::init::prelude::Name,
     params: lean_types::lean::meta::tactic::grind::main::Params,
-    sym: bool,
 ) -> Res<Closure> {
     let term_state = m.with_state(|s| s.clone());
     let term_ctx = m.ctx().clone();
@@ -1135,7 +1134,7 @@ pub fn mk_eval_tactic_prime(
             let caps = crate::tactic_meta::grind_elab::runtime::unpack_captures(caps);
             let stx = Syntax::from_obj(args.pop().unwrap_or_else(|| unreachable!("two arguments")));
             let goal = Goal::from_obj(args.pop().unwrap_or_else(|| unreachable!("two arguments")));
-            eval_tactic_at(g, &caps, sym, goal, stx)
+            eval_tactic_at(g, &caps, goal, stx)
                 .map(|gs| gs.into_obj())
                 .map_err(|e| e.into_obj())
         },
@@ -1143,14 +1142,9 @@ pub fn mk_eval_tactic_prime(
 }
 
 /// The body of `mkEvalTactic'`'s evaluator on `goal` and the step `stx`; `caps` are its
-/// elaborator name, parameters, `Term.State` and `Term.Context`.
-fn eval_tactic_at(
-    g: &mut GrindM<'_>,
-    caps: &[Obj],
-    sym: bool,
-    goal: Goal,
-    stx: Syntax,
-) -> Res<List<Goal>> {
+/// elaborator name, parameters, `Term.State` and `Term.Context`. v4.35.0's context leaves `sym` at
+/// its default `false`.
+fn eval_tactic_at(g: &mut GrindM<'_>, caps: &[Obj], goal: Goal, stx: Syntax) -> Res<List<Goal>> {
     use lean_types::lean::elab::tactic::grind::basic::{
         Context as GtContext, ContextApi as GtContextApi, State as GtState, StateApi as GtStateApi,
     };
@@ -1173,7 +1167,7 @@ fn eval_tactic_at(
             sym_ctx,
             methods,
             prms,
-            sym,
+            false,
         );
         let s = GtState::mk(
             sym_state,
@@ -1197,15 +1191,14 @@ fn eval_tactic_at(
     Ok(subgoals)
 }
 
-/// `mkEvalTactic params sym`.
+/// `mkEvalTactic params`.
 pub fn mk_eval_tactic(
     t: &mut lean_types::monad::TacticM<'_>,
     params: lean_types::lean::meta::tactic::grind::main::Params,
-    sym: bool,
 ) -> Res<Closure> {
     use lean_types::lean::elab::tactic::basic::ContextApi;
     let elaborator = t.ctx().elaborator().clone();
-    mk_eval_tactic_prime(t.inner_mut(), elaborator, params, sym)
+    mk_eval_tactic_prime(t.inner_mut(), elaborator, params)
 }
 
 /// `GrindTacticM.runAtGoal mvarId params k sym`: grind's search state at `mvarId` (introduced and
@@ -1225,7 +1218,7 @@ pub fn grind_tactic_m_run_at_goal<R>(
     use lean_types::lean::meta::tactic::grind::types::{
         ActionResultView, ContextApi as GrindContextApi, GoalApi, GoalStateApi,
     };
-    let eval_tactic = mk_eval_tactic(t, params.clone(), sym)?;
+    let eval_tactic = mk_eval_tactic(t, params.clone())?;
     let params2 = params
         .clone()
         .with_config(params.config().clone().with_use_sorry(false));
@@ -1319,24 +1312,22 @@ pub fn grind_tactic_m_run_at_goal<R>(
 }
 
 /// The export of `mkEvalTactic'` (the evaluator as its closure object).
-#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.mkEvalTactic'", boxed, red_arg(x0, x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.mkEvalTactic'", boxed, red_arg(x0, x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_eval_tactic_prime(
     m: &mut lean_types::monad::TermM<'_>,
     elaborator: lean_types::init::prelude::Name,
     params: lean_types::lean::meta::tactic::grind::main::Params,
-    sym: bool,
 ) -> Res<Obj> {
-    mk_eval_tactic_prime(m, elaborator, params, sym).map(|c| c.into_obj())
+    mk_eval_tactic_prime(m, elaborator, params).map(|c| c.into_obj())
 }
 
 /// The export of `mkEvalTactic`.
-#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.mkEvalTactic", boxed, red_arg(x0, x1, x2 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Elab.Tactic.Grind.mkEvalTactic", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_eval_tactic(
     t: &mut lean_types::monad::TacticM<'_>,
     params: lean_types::lean::meta::tactic::grind::main::Params,
-    sym: bool,
 ) -> Res<Obj> {
-    mk_eval_tactic(t, params, sym).map(|c| c.into_obj())
+    mk_eval_tactic(t, params).map(|c| c.into_obj())
 }
 
 /// The export of `GrindTacticM.runAtGoal`: `k` is the Lean closure.

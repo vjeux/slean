@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/DSimp.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.35.0's `src/Lean/Elab/Tactic/Grind/DSimp.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): the `dsimp` arguments, methods and variants, and the sym-mode
 //! `dsimp` tactic.
 //!
@@ -23,8 +23,8 @@ crate::name! {
     IDENT = "ident",
 }
 
-/// `elabDSimpArgs args?`: the local declarations to unfold, `*` (every local definition), and
-/// the global declarations (definitions to unfold and `rfl`-theorems).
+/// `elabDSimpArgs args?`: the local declarations to unfold and `*` (every local definition); any
+/// other identifier is an error (v4.35.0 has no global `dsimp` arguments).
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.elabDSimpArgs",
     boxed
@@ -34,11 +34,10 @@ pub fn elab_d_simp_args(
     args: &lean_types::Option<LArray<TSyntax>>,
 ) -> Res<DSimpArgs> {
     let Some(args) = args.get().cloned() else {
-        return Ok(DSimpArgs::mk(LArray::new(), false, LArray::new()));
+        return Ok(DSimpArgs::mk(LArray::new(), false));
     };
     let mut fvar_ids: Vec<FVarId> = Vec::new();
     let mut zeta_delta_all = false;
-    let mut decl_names: Vec<Name> = Vec::new();
     let lctx = meta(t).lctx().clone();
     for a in args.iter() {
         let raw = Syntax::from_obj(a.clone().into_obj());
@@ -46,12 +45,16 @@ pub fn elab_d_simp_args(
             let id = crate::tactic::syntax::get_id(&raw);
             match crate::data::vocab::local_context::find_from_user_name_q(&lctx, &id).get() {
                 Some(decl) => fvar_ids.push(decl.fvar_id().clone()),
-                None => decl_names.push(
-                    crate::meta::reserved_name_action::realize_global_const_no_overload(
-                        core(t),
-                        raw,
-                    )?,
-                ),
+                None => {
+                    return throw_error(
+                        t,
+                        m!(
+                            "unknown identifier `",
+                            crate::core::rt::message::of_name(&id),
+                            "`"
+                        ),
+                    );
+                }
             }
         } else {
             zeta_delta_all = true;
@@ -63,11 +66,7 @@ pub fn elab_d_simp_args(
             m!("invalid `dsimp` arguments, local declarations and `*` have been provided"),
         );
     }
-    Ok(DSimpArgs::mk(
-        LArray::from_vec(fvar_ids),
-        zeta_delta_all,
-        LArray::from_vec(decl_names),
-    ))
+    Ok(DSimpArgs::mk(LArray::from_vec(fvar_ids), zeta_delta_all))
 }
 
 lean_obj::import! {
@@ -79,17 +78,11 @@ lean_obj::import! {
 type DMethods = lean_types::lean::meta::sym::d_simp::d_simp_m::Methods;
 type DConfig = lean_types::lean::meta::sym::d_simp::d_simp_m::Config;
 
-/// `addDSimpArgs methods args`: `zetaDeltaAll` and the local definitions to unfold before, the
-/// declarations to unfold or rewrite with after.
-pub fn add_d_simp_args(
-    t: &mut GrindTacticM<'_>,
-    methods: DMethods,
-    args: &DSimpArgs,
-) -> Res<DMethods> {
+/// `addDSimpArgs pre args`: `pre`, then `zetaDeltaAll` and the local definitions to unfold.
+pub fn add_d_simp_args(pre: lean_obj::Obj, args: &DSimpArgs) -> lean_obj::Obj {
     use crate::tactic_meta::grind_elab::d_simproc_dsl_builtin as b;
     use lean_obj::Value;
-    use lean_types::lean::meta::sym::d_simp::d_simp_m::MethodsApi;
-    let mut pre = methods.pre().clone();
+    let mut pre = pre;
     if args.zeta_delta_all() {
         pre = b::d_simproc_and_then(pre, b::zeta_delta_all_pap().into_obj());
     }
@@ -97,22 +90,15 @@ pub fn add_d_simp_args(
         let s = crate::data::vocab::expr_odb::fvar_id_set_of_array(args.fvar_ids());
         pre = b::d_simproc_and_then(pre, b::zeta_delta_pap(s.into_obj()).into_obj());
     }
-    let mut post = methods.post().clone();
-
-    if !args.decl_names().is_empty() {
-        let decls = crate::sym::d_simp::rewrite::entry_decls_of_names(meta(t), args.decl_names())?;
-        post = b::d_simproc_and_then(post, b::decls_to_d_simproc_pap(decls.into_obj()).into_obj());
-    }
-
-    let _ = (&t, &mut post);
-    Ok(DMethods::mk(pre, post))
+    pre
 }
 
-/// `mkDSimpDefaultMethods args`: `beta >> dsimpProj >> dsimpMatch` before, `evalGround` after,
-/// then the arguments.
-pub fn mk_d_simp_default_methods(t: &mut GrindTacticM<'_>, args: &DSimpArgs) -> Res<DMethods> {
+/// `mkDSimpDefaultMethods args`: `beta >> dsimpProj >> dsimpMatch` and the arguments before,
+/// `evalGround` after.
+pub fn mk_d_simp_default_methods(args: &DSimpArgs) -> DMethods {
     use crate::tactic_meta::grind_elab::d_simproc_dsl_builtin as b;
     use lean_obj::Value;
+    use lean_types::lean::meta::sym::d_simp::d_simp_m::MethodsApi;
     let pre = b::d_simproc_and_then(
         b::beta_pap().into_obj(),
         b::d_simproc_and_then(
@@ -120,8 +106,9 @@ pub fn mk_d_simp_default_methods(t: &mut GrindTacticM<'_>, args: &DSimpArgs) -> 
             b::dsimp_match_pap().into_obj(),
         ),
     );
+    let pre = add_d_simp_args(pre, args);
     let post = b::eval_ground_pap(lean_obj::Obj::boxed(255));
-    add_d_simp_args(t, DMethods::mk(pre, post.into_obj()), args)
+    DMethods::mk(pre, post.into_obj())
 }
 
 /// `trivialDSimproc`: `fun _ => return .rfl`.
@@ -161,7 +148,7 @@ pub fn elab_d_simp_variant(
         variant_name.view(),
         lean_types::init::prelude::NameView::Anonymous
     ) {
-        let methods = mk_d_simp_default_methods(t, args)?;
+        let methods = mk_d_simp_default_methods(args);
         return Ok((methods, DConfig::mk(lean_obj::Nat::small(100_000), false)));
     }
     let env = core(t).env();
@@ -178,10 +165,9 @@ pub fn elab_d_simp_variant(
             ),
         );
     };
-    let pre = elab_opt_d_simproc(t, v.pre_q().get().cloned())?;
+    let pre = add_d_simp_args(elab_opt_d_simproc(t, v.pre_q().get().cloned())?, args);
     let post = elab_opt_d_simproc(t, v.post_q().get().cloned())?;
-    let methods = add_d_simp_args(t, DMethods::mk(pre, post), args)?;
-    Ok((methods, v.config().clone()))
+    Ok((DMethods::mk(pre, post), v.config().clone()))
 }
 
 crate::name! {
@@ -194,7 +180,7 @@ crate::name! {
 #[lean_obj::builtin_grind_tactic(
     "Lean.Parser.Tactic.Grind.symDSimp",
     decl = "_private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.evalSymDSimp",
-    lean_src = "Lean/Elab/Tactic/Grind/DSimp.lean:72"
+    lean_src = "Lean/Elab/Tactic/Grind/DSimp.lean:65"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.evalSymDSimp",
@@ -336,20 +322,37 @@ pub fn eval_sym_d_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     })
 }
 
-/// The export of `addDSimpArgs`.
-#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.addDSimpArgs", boxed, red_arg(x0, x1, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+/// The export of `addDSimpArgs`: a `DSimproc`, so compiled as a function of the term and the
+/// `DSimpM` context (v4.35.0's IR: `pre` owned, `args` borrowed).
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.addDSimpArgs",
+    boxed
+)]
 pub fn entry_add_d_simp_args(
-    t: &mut GrindTacticM<'_>,
-    methods: DMethods,
-    args: DSimpArgs,
-) -> Res<DMethods> {
-    add_d_simp_args(t, methods, &args)
+    d: &mut lean_types::monad::DSimpM<'_>,
+    pre: lean_obj::Obj,
+    args: &DSimpArgs,
+    e: lean_types::lean::expr::Expr,
+) -> Res<lean_types::lean::meta::sym::d_simp::d_simp_m::Result> {
+    use lean_obj::Value;
+    <lean_obj::closure::Closure as Value>::from_obj(add_d_simp_args(pre, args))
+        .call(d, vec![e.into_obj()])
+        .map(Value::from_obj)
+        .map_err(Value::from_obj)
 }
 
 /// The export of `mkDSimpDefaultMethods`.
-#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.mkDSimpDefaultMethods", boxed, red_arg(x0, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-pub fn entry_mk_d_simp_default_methods(t: &mut GrindTacticM<'_>, args: DSimpArgs) -> Res<DMethods> {
-    mk_d_simp_default_methods(t, &args)
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.DSimp.0.Lean.Elab.Tactic.Grind.mkDSimpDefaultMethods",
+    boxed,
+    red_arg(x0, void),
+    red_arg_boxed
+)]
+pub fn entry_mk_d_simp_default_methods(
+    _t: &mut GrindTacticM<'_>,
+    args: DSimpArgs,
+) -> Res<DMethods> {
+    Ok(mk_d_simp_default_methods(&args))
 }
 
 /// The export of `elabOptDSimproc`.

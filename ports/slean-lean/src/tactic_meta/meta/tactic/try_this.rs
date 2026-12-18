@@ -223,9 +223,8 @@ fn mk_failed_to_make_tactic_msg(
     )
 }
 
-/// `withOptions f`'s context (`MonadWithOptions CoreM`): the options replaced (unchanged, with
-/// Lean's panic, inside a computation recording its dependencies), their flags and
-/// `maxRecDepth` with them; the kernel's diagnostics flag is switched to match first, in the
+/// `withOptions f`'s context (`MonadWithOptions CoreM`, v4.35.0): the options replaced, `diag`
+/// and `maxRecDepth` with them; the kernel's diagnostics flag is switched to match first, in the
 /// environment.
 fn with_options_ctx(
     c: &mut CoreM<'_>,
@@ -236,11 +235,7 @@ fn with_options_ctx(
     use lean_types::lean::core_m::{ColdApi, ContextApi};
     let ctx = c.ctx().clone();
     let opts = ctx.to_cold().options().clone();
-    let options = if ctx.is_recording_deps() {
-        crate::env::globals::core_report_violation(opts)
-    } else {
-        f(opts)
-    };
+    let options = f(opts);
     let flags = li::option_flags_of_options(&options);
     let diag = flags & crate::core::rt::core_m::OPTION_FLAG_DIAG != 0;
     if li::kernel_is_diagnostics_enabled(&c.env()) != diag {

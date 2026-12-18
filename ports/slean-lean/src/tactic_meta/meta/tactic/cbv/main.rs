@@ -684,7 +684,7 @@ pub fn cbv_pre(d: &mut SimpM<'_>, simprocs: &CbvSimprocs, e: &Expr) -> Res<SResu
 
 /// `evalGround` with the default `EvalStepConfig` (`maxExponent := 255`, `bitVecOfNat := true`).
 fn eval_ground(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
-    let cfg = EvalStepConfig::mk(Nat::small(255), true);
+    let cfg = EvalStepConfig::mk(Nat::small(255));
     crate::sym::simp::eval_ground::entry_eval_ground(d, &cfg, e.clone())
 }
 

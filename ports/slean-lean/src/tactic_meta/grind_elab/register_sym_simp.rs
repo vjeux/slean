@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/RegisterSymSimp.lean` (Copyright
+//! Port of Lean v4.35.0's `src/Lean/Elab/Tactic/Grind/RegisterSymSimp.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the `register_sym_simp` command.
 //!
 //! Safe code over lean-types handles; entries from export!.
@@ -19,7 +19,6 @@ crate::name! {
     F_MAX_DISCHARGE_DEPTH = "Lean.Parser.Command.symSimpFieldMaxDischargeDepth",
     F_PRE = "Lean.Parser.Command.symSimpFieldPre",
     F_POST = "Lean.Parser.Command.symSimpFieldPost",
-    F_DISCHARGER = "Lean.Parser.Command.symSimpFieldDischarger",
     K_NUM = "num",
 }
 
@@ -58,27 +57,11 @@ pub fn validate_option_simproc_syntax(c: &mut CommandM<'_>, proc: Option<Syntax>
     .map(drop)
 }
 
-/// `validateOptionDischargerSyntax d?`.
-pub fn validate_option_discharger_syntax(c: &mut CommandM<'_>, d: Option<Syntax>) -> Res<()> {
-    let Some(d) = d else { return Ok(()) };
-    crate::tactic_meta::grind_elab::with_grind_tactic_m::with_grind_tactic_m(
-        c,
-        vec![d.into_obj()],
-        |t, caps| {
-            crate::tactic_meta::grind_elab::simproc_dsl::elab_sym_discharger(
-                t,
-                Syntax::from_obj(caps[0].clone()),
-            )
-        },
-    )
-    .map(drop)
-}
-
 /// `elabRegisterSymSimp`: `register_sym_simp name where fields*`, a `Sym.simp` variant.
 #[lean_obj::builtin_command_elab(
     "Lean.Parser.Command.registerSymSimp",
     decl = "_private.Lean.Elab.Tactic.Grind.RegisterSymSimp.0.Lean.Elab.Command.elabRegisterSymSimp",
-    lean_src = "Lean/Elab/Tactic/Grind/RegisterSymSimp.lean:23"
+    lean_src = "Lean/Elab/Tactic/Grind/RegisterSymSimp.lean:19"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.RegisterSymSimp.0.Lean.Elab.Command.elabRegisterSymSimp",
@@ -107,7 +90,6 @@ pub fn elab_register_sym_simp(c: &mut CommandM<'_>, stx: &Syntax) -> Res<()> {
     }
     let mut pre: Option<Syntax> = None;
     let mut post: Option<Syntax> = None;
-    let mut discharger: Option<Syntax> = None;
     let mut max_steps: Option<Nat> = None;
     let mut max_discharge_depth: Option<Nat> = None;
     for field in args(&arg(stx, 3)).iter() {
@@ -138,18 +120,12 @@ pub fn elab_register_sym_simp(c: &mut CommandM<'_>, stx: &Syntax) -> Res<()> {
                 return throw_error_at(c, field, m!("duplicate `post` field"));
             }
             post = Some(val);
-        } else if stx_is_of_kind(field, F_DISCHARGER.get()) {
-            if discharger.is_some() {
-                return throw_error_at(c, field, m!("duplicate `discharger` field"));
-            }
-            discharger = Some(val);
         } else {
             return throw_error_at(c, field, m!("unexpected field"));
         }
     }
     validate_option_simproc_syntax(c, pre.clone())?;
     validate_option_simproc_syntax(c, post.clone())?;
-    validate_option_discharger_syntax(c, discharger.clone())?;
     let config = Config::mk(
         max_steps.unwrap_or_else(|| Nat::small(100_000)),
         max_discharge_depth.unwrap_or_else(|| Nat::small(2)),
@@ -157,7 +133,6 @@ pub fn elab_register_sym_simp(c: &mut CommandM<'_>, stx: &Syntax) -> Res<()> {
     let variant = SymSimpVariant::mk(
         lean_types::Option::from_option(pre),
         lean_types::Option::from_option(post),
-        lean_types::Option::from_option(discharger),
         config,
     );
     let entry = SymSimpVariantEntry::mk(name, variant);
@@ -186,16 +161,4 @@ pub fn entry_validate_option_simproc_syntax(
     proc: lean_types::Option<Syntax>,
 ) -> Res<()> {
     validate_option_simproc_syntax(c, proc.get().cloned())
-}
-
-/// The export of `validateOptionDischargerSyntax`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Grind.RegisterSymSimp.0.Lean.Elab.Command.validateOptionDischargerSyntax",
-    boxed
-)]
-pub fn entry_validate_option_discharger_syntax(
-    c: &mut CommandM<'_>,
-    d: lean_types::Option<Syntax>,
-) -> Res<()> {
-    validate_option_discharger_syntax(c, d.get().cloned())
 }

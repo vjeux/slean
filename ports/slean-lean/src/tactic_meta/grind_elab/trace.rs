@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/Trace.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.35.0's `src/Lean/Elab/Tactic/Grind/Trace.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0), the part without syntax quotations: `withTracing`.
 //!
 //! Stay Lean's: `symInit` and `evalFinishTrace`, which build the `grind` script they suggest from
@@ -146,8 +146,8 @@ fn suggestion(
 }
 
 /// `evalFinishTrace`: `finish? items* only? [params,*]?`, `finish` that suggests the tactic
-/// script it found (the step sequence and/or a `finish only [...]` call), each checked to replay
-/// at the original goal.
+/// script it found: the step sequence, and the `finish only [...]` call too when it replays at the
+/// goal (v4.35.0: the state saved once the parameters are asserted).
 #[lean_obj::builtin_grind_tactic(
     "Lean.Parser.Tactic.Grind.finishTrace",
     decl = "_private.Lean.Elab.Tactic.Grind.Trace.0.Lean.Elab.Tactic.Grind.evalFinishTrace",
@@ -162,9 +162,9 @@ pub fn eval_finish_trace(
     stx: lean_types::init::prelude::Syntax,
 ) -> Res<()> {
     use crate::tactic::syntax::{arg, args, num_args};
-    use lean_types::init::prelude::{Syntax, TSyntax};
+    use lean_types::init::prelude::TSyntax;
     use lean_types::lean::elab::tactic::grind::basic::ContextApi as _;
-    use lean_types::lean::meta::tactic::grind::types::{ActionResultView, GoalApi as _};
+    use lean_types::lean::meta::tactic::grind::types::ActionResultView;
     // `(grind| finish? $[$configItems]* $[only%$only]? $[[$params?,*]]?)`
     let config_items = args(&arg(&stx, 1));
     let only = num_args(&arg(&stx, 2)) != 0;
@@ -181,14 +181,6 @@ pub fn eval_finish_trace(
     };
     let ps = lean_obj::LArray::from_vec(ps);
     crate::tactic_meta::grind_elab::config::with_config_items(t, config_items, move |t| {
-        let preserved = crate::tactic_meta::grind_elab::param::get_preserved_params(
-            crate::tactic_meta::grind_elab::runtime::term(t),
-            &ps,
-        )?;
-        let goal0 = crate::tactic_meta::grind_elab::basic::get_main_goal(t)?;
-        let saved0 = crate::tactic_meta::grind_elab::basic::lift_grind_m(t, |g| {
-            crate::grind::action::save_state(g)
-        })?;
         let params = t.ctx().params().clone();
         let ps_obj = ps.clone().into_obj();
         crate::tactic_meta::grind_elab::param::with_params(t, params, &ps_obj, only, move |t| {
@@ -215,14 +207,14 @@ pub fn eval_finish_trace(
             let params = t.ctx().params().clone();
             let sym = t.ctx().sym();
             let stx = stx.clone();
-            let (preserved, saved0, goal0) = (preserved.clone(), saved0.clone(), goal0.clone());
             let solved = with_tracing(t, move |t| {
                 crate::tactic_meta::grind_elab::basic::lift_grind_m(t, move |g| {
+                    let saved = crate::grind::action::save_state(g)?;
                     let (init_seq, goal2) = if sym {
-                        let r = sym_init(g, goal)?;
+                        let r = sym_init(g, goal.clone())?;
                         (r.fst().clone(), r.snd().clone())
                     } else {
-                        (lean_types::List::nil(), goal)
+                        (lean_types::List::nil(), goal.clone())
                     };
                     let r = crate::grind::action::entry_run(g, goal2, a.clone())?;
                     match r.view() {
@@ -230,68 +222,44 @@ pub fn eval_finish_trace(
                             let mut all: Vec<TSyntax> = init_seq.iter().cloned().collect();
                             all.extend(seq.iter().cloned());
                             let seq = lean_types::List::from_vec(all);
+                            // `mkFinishTactic seq` (v4.35.0 has no extra parameters).
                             let finish_tac = crate::grind::collect_params::mk_finish_tactic(
                                 g.inner_mut().inner_mut().inner_mut().inner_mut(),
                                 seq.clone(),
-                                &preserved,
+                                &lean_obj::LArray::new(),
                             )?;
                             let seq_tac = lean_obj::retype::<_, lean_types::init::prelude::TSyntax>(
-                                crate::grind::action::entry_mk_grind_seq(seq.clone()),
+                                crate::grind::action::entry_mk_grind_seq(seq),
                             );
-                            let mut suggestions = Vec::new();
-                            if crate::grind::action::entry_check_seq_at(
+                            let replays = crate::grind::action::entry_check_seq_at(
                                 g,
-                                lean_types::Option::some(saved0.clone()),
-                                goal0.clone(),
-                                seq.clone(),
-                            )? {
-                                suggestions.push(suggestion(K_GRIND_SEQ.get(), seq_tac.clone()));
-                            }
-                            if crate::grind::action::entry_check_seq_at(
-                                g,
-                                lean_types::Option::some(saved0.clone()),
-                                goal0.clone(),
+                                lean_types::Option::some(saved),
+                                goal,
                                 lean_types::List::cons(finish_tac.clone(), lean_types::List::nil()),
-                            )? {
-                                suggestions.push(suggestion(CAT_GRIND.get(), finish_tac));
-                            }
-                            if suggestions.is_empty() {
-                                let next = crate::grind::action::entry_mk_grind_next(
-                                    g.inner_mut().inner_mut().inner_mut().inner_mut(),
-                                    seq,
-                                )?;
-                                let next = Syntax::from_obj(next.into_obj());
-                                crate::core::rt::log::log_warning(
-                                    g,
-                                    m!(
-                                        "generated tactic cannot close the goal",
-                                        crate::core::rt::message::indent_d(crate::core::rt::message::of_syntax(&next)),
-                                        "\nInitial goal\n",
-                                        <lean_types::lean::message::MessageData as lean_types::lean::message::MessageDataApi>::of_goal(goal0.mvar_id().clone())
-                                    ),
-                                )?;
-                                suggestions = vec![suggestion(K_GRIND_SEQ.get(), seq_tac)];
-                            }
+                            )?;
                             let core = g.inner_mut().inner_mut().inner_mut().inner_mut();
-                            if suggestions.len() == 1 {
-                                crate::tactic_meta::meta::tactic::try_this::exports::add_suggestion(
+                            if replays {
+                                crate::tactic_meta::meta::tactic::try_this::exports::add_suggestions(
                                     core,
                                     stx.clone(),
-                                    suggestions.remove(0),
+                                    lean_obj::LArray::from_vec(vec![
+                                        suggestion(K_GRIND_SEQ.get(), seq_tac),
+                                        suggestion(CAT_GRIND.get(), finish_tac),
+                                    ]),
                                     lean_types::Option::none(),
-                                    lean_obj::LString::new("Try this:"),
+                                    lean_obj::LString::new("Try these:"),
+                                    &lean_types::Option::none(),
                                     lean_types::Option::none(),
                                     lean_types::lean::meta::hint::DiffGranularity::from_repr(4),
                                     crate::lean_globals::lean::message::NIL.get().clone(),
                                 )?;
                             } else {
-                                crate::tactic_meta::meta::tactic::try_this::exports::add_suggestions(
+                                crate::tactic_meta::meta::tactic::try_this::exports::add_suggestion(
                                     core,
                                     stx.clone(),
-                                    lean_obj::LArray::from_vec(suggestions),
+                                    suggestion(K_GRIND_SEQ.get(), seq_tac),
                                     lean_types::Option::none(),
-                                    lean_obj::LString::new("Try these:"),
-                                    &lean_types::Option::none(),
+                                    lean_obj::LString::new("Try this:"),
                                     lean_types::Option::none(),
                                     lean_types::lean::meta::hint::DiffGranularity::from_repr(4),
                                     crate::lean_globals::lean::message::NIL.get().clone(),
