@@ -138,8 +138,6 @@ pub(crate) fn inputs(dir: &Path) -> Result<Vec<Obs>, String> {
     let mut dirs = std::collections::BTreeSet::new();
     dirs.insert(Vec::new());
     for p in &tracked {
-        let full = dir.join(&*String::from_utf8_lossy(p));
-        out.push(obs(&full, false));
         let mut d = p.as_slice();
         while let Some(i) = d.iter().rposition(|&b| b == b'/') {
             d = &d[..i];
@@ -148,6 +146,28 @@ pub(crate) fn inputs(dir: &Path) -> Result<Vec<Obs>, String> {
             }
         }
     }
+    // Their stamps, on as many threads as the machine has cores (Mathlib tracks ~9500 files).
+    let threads = std::thread::available_parallelism()
+        .map_or(4, |n| n.get())
+        .clamp(1, 32);
+    let chunk = tracked.len().div_ceil(threads).max(256);
+    let stamped: Vec<Vec<Obs>> = std::thread::scope(|s| {
+        let parts: Vec<_> = tracked
+            .chunks(chunk)
+            .map(|part| {
+                s.spawn(move || {
+                    part.iter()
+                        .map(|p| obs(&dir.join(&*String::from_utf8_lossy(p)), false))
+                        .collect::<Vec<Obs>>()
+                })
+            })
+            .collect();
+        parts
+            .into_iter()
+            .map(|h| h.join().unwrap_or_default())
+            .collect()
+    });
+    out.extend(stamped.into_iter().flatten());
     for d in dirs {
         let at = if d.is_empty() {
             dir.to_path_buf()

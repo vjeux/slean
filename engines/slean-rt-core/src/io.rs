@@ -712,7 +712,21 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_mk(
                 };
             let fd = libc::open(fname, flags, 0o666);
             if slean_base::observe::on() {
-                slean_base::observe::opened(lean_string_bytes(filename), mode, fd != -1);
+                // The opened file's own metadata (`fstat`; the descriptor stays the stream's).
+                let md = (fd != -1)
+                    .then(|| {
+                        let f = std::mem::ManuallyDrop::new(
+                            <std::fs::File as std::os::fd::FromRawFd>::from_raw_fd(fd),
+                        );
+                        f.metadata().ok()
+                    })
+                    .flatten();
+                slean_base::observe::opened(
+                    lean_string_bytes(filename),
+                    mode,
+                    fd != -1,
+                    md.as_ref(),
+                );
             }
             let fp_mode: &core::ffi::CStr = match mode {
                 0 => c"r",

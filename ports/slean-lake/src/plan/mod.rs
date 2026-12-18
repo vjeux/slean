@@ -22,8 +22,8 @@ pub mod obs;
 mod record;
 
 pub use record::{saw_aot_update, saw_job, unobserved, unrecordable};
-pub(crate) use slean_base::plan_file::{FileObs, Plan};
 pub use slean_base::observe::Stamp;
+pub(crate) use slean_base::plan_file::{FileObs, Plan};
 
 /// The workspace plan's file in the workspace at `root`: beside Lake's own configuration cache
 /// (vjeux, Dec 18 2026: "store the plan cache in `.lake/config/`").
@@ -82,15 +82,23 @@ pub(crate) fn command(args: &[CString]) -> Option<Command> {
 /// this command and every one of its observations still holds; `None` runs Lake.
 pub fn try_replay(args: &[CString]) -> Option<i32> {
     let cmd = command(args)?;
+    let t0 = std::time::Instant::now();
     let plan = slean_base::plan_file::read(&plan_path(&cmd.root))?;
-    if let Err(why) = check::holds(&plan, &cmd) {
-        if let Some(t) = slean_base::log("lake-plan") {
-            t.write(&format!("slean: lake plan: not taken: {why}\n"));
-        }
-        return None;
-    }
+    let read = t0.elapsed();
+    let checked = check::holds(&plan, &cmd);
     if let Some(t) = slean_base::log("lake-plan") {
-        t.write("slean: lake plan: taken\n");
+        let times = format!(
+            "read {} ms, checked {} ms",
+            read.as_millis(),
+            (t0.elapsed() - read).as_millis()
+        );
+        t.write(&match &checked {
+            Ok(()) => format!("slean: lake plan: taken ({times})\n"),
+            Err(why) => format!("slean: lake plan: not taken ({times}): {why}\n"),
+        });
+    }
+    if checked.is_err() {
+        return None;
     }
     replay(&plan);
     Some(plan.code)

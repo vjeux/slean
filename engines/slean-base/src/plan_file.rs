@@ -10,9 +10,11 @@ use std::path::Path;
 /// What a recorded run observed of one path: its stamp through symbolic links (`stat`) and of
 /// the link itself (`lstat`), each `None` when not observed and `Some(None)` when observed
 /// absent.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct FileObs {
-    pub path: Vec<u8>,
+    /// Its path: bytes `start..start + len` of the plan's [`Plan::paths`].
+    pub start: u32,
+    pub len: u32,
     pub follow: Option<Option<Stamp>>,
     pub nofollow: Option<Option<Stamp>>,
 }
@@ -40,14 +42,40 @@ pub struct Plan {
     pub expires: Option<u64>,
     /// Environment variables, by name: their values, `None` when unset.
     pub env: Vec<(Vec<u8>, Option<Vec<u8>>)>,
-    /// Files, by path.
+    /// Files, by path (their paths in [`Plan::paths`]).
     pub files: Vec<FileObs>,
+    /// The files' paths, one after the other (no allocation per path: a plan holds about 160 000).
+    pub paths: Vec<u8>,
     /// Directory listings, by path: their entries' names (sorted), `None` when unreadable.
     pub lists: Vec<(Vec<u8>, Option<Vec<Vec<u8>>>)>,
     /// `realPath` answers, by path.
     pub realpaths: Vec<(Vec<u8>, Option<Vec<u8>>)>,
     /// What it printed, in order: standard output (1) or error (2), and the bytes.
     pub output: Vec<(u8, Vec<u8>)>,
+}
+
+impl Plan {
+    /// The path of the file observation `f`.
+    pub fn path(&self, f: &FileObs) -> &[u8] {
+        &self.paths[f.start as usize..f.start as usize + f.len as usize]
+    }
+
+    /// Adds a file observation (paths are added in their sorted order).
+    pub fn push_file(
+        &mut self,
+        path: &[u8],
+        follow: Option<Option<Stamp>>,
+        nofollow: Option<Option<Stamp>>,
+    ) {
+        let start = u32::try_from(self.paths.len()).expect("a plan's paths over 4 GiB");
+        self.paths.extend_from_slice(path);
+        self.files.push(FileObs {
+            start,
+            len: path.len() as u32,
+            follow,
+            nofollow,
+        });
+    }
 }
 
 /// spec 031 FR108: a stamp younger than this when the run started is not trusted: a file written
@@ -65,10 +93,16 @@ const MAGIC: &[u8; 8] = b"SLEANPLN";
 /// The format's version: a plan of another version is not read (Lake runs and records again).
 const VERSION: u32 = 1;
 
-/// FNV-1a over `bytes`: a plan whose bytes do not match is not read.
+/// A checksum of `bytes`, eight at a time (a Mathlib workspace's plan is about 10 MB, checked on
+/// every `lake build`): a plan whose bytes do not match is not read.
 fn checksum(bytes: &[u8]) -> u64 {
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for &b in bytes {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325 ^ bytes.len() as u64;
+    let mut words = bytes.chunks_exact(8);
+    for w in &mut words {
+        let w = u64::from_le_bytes(w.try_into().expect("8 bytes"));
+        h = (h ^ w).wrapping_mul(0x9e37_79b9_7f4a_7c15).rotate_left(29);
+    }
+    for &b in words.remainder() {
         h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
     }
     h
@@ -199,12 +233,13 @@ impl Writer {
         self.len(p.files.len());
         let mut prev: &[u8] = &[];
         for f in &p.files {
-            let shared = prev.iter().zip(&f.path).take_while(|(a, b)| a == b).count();
+            let path = p.path(f);
+            let shared = prev.iter().zip(path).take_while(|(a, b)| a == b).count();
             self.len(shared);
-            self.bytes(&f.path[shared..]);
+            self.bytes(&path[shared..]);
             self.seen(&f.follow);
             self.seen(&f.nofollow);
-            prev = &f.path;
+            prev = path;
         }
         self.len(p.lists.len());
         for (path, names) in &p.lists {
@@ -313,18 +348,23 @@ impl<'a> Reader<'a> {
         }
         let n = self.len()?;
         p.files.reserve(n);
-        let mut prev: Vec<u8> = Vec::new();
+        p.paths.reserve(self.0.len());
+        let mut prev = 0..0;
         for _ in 0..n {
             let shared = self.u32()? as usize;
             let suffix = self.bytes()?;
-            let mut path = Vec::with_capacity(shared + suffix.len());
-            path.extend_from_slice(prev.get(..shared)?);
-            path.extend_from_slice(suffix);
+            if shared > prev.len() {
+                return None;
+            }
+            let start = p.paths.len();
+            p.paths.extend_from_within(prev.start..prev.start + shared);
+            p.paths.extend_from_slice(suffix);
             let follow = self.seen()?;
             let nofollow = self.seen()?;
-            prev.clone_from(&path);
+            prev = start..p.paths.len();
             p.files.push(FileObs {
-                path,
+                start: u32::try_from(start).ok()?,
+                len: u32::try_from(prev.len()).ok()?,
                 follow,
                 nofollow,
             });
@@ -371,7 +411,7 @@ mod tests {
             ino: 42,
             dev: 7,
         };
-        Plan {
+        let mut p = Plan {
             args: vec![b"build".to_vec()],
             cwd: b"/ws".to_vec(),
             exe: b"/tc/bin/lake".to_vec(),
@@ -385,25 +425,18 @@ mod tests {
                 (b"LEAN_PATH".to_vec(), None),
                 (b"PATH".to_vec(), Some(b"/bin".to_vec())),
             ],
-            files: vec![
-                FileObs {
-                    path: b"/ws/A.lean".to_vec(),
-                    follow: Some(Some(s)),
-                    nofollow: None,
-                },
-                FileObs {
-                    path: b"/ws/A.olean".to_vec(),
-                    follow: Some(None),
-                    nofollow: Some(Some(s)),
-                },
-            ],
+            files: Vec::new(),
+            paths: Vec::new(),
             lists: vec![(b"/ws".to_vec(), Some(vec![b"A.lean".to_vec()]))],
             realpaths: vec![(b".".to_vec(), Some(b"/ws".to_vec()))],
             output: vec![
                 (1, b"Build completed successfully.\n".to_vec()),
                 (2, b"x".to_vec()),
             ],
-        }
+        };
+        p.push_file(b"/ws/A.lean", Some(Some(s)), None);
+        p.push_file(b"/ws/A.olean", Some(None), Some(Some(s)));
+        p
     }
 
     fn stamp(m: (i64, u32), c: (i64, u32)) -> Stamp {

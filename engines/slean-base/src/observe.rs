@@ -109,15 +109,14 @@ pub fn output(fd: u8, bytes: &[u8]) {
 }
 
 /// A file opened with Lean's `Handle.mk` mode `mode` (0 read, 1 write, 2 write new, 3 read and
-/// write, 4 append): a read's stamp (`opened`: the open succeeded), else a change.
-pub fn opened(path: &[u8], mode: u8, opened: bool) {
+/// write, 4 append): a read's stamp (`md`: the opened file's own metadata, `None` when the open
+/// failed), else a change (`opened`: the open succeeded).
+pub fn opened(path: &[u8], mode: u8, opened: bool, md: Option<&std::fs::Metadata>) {
     if mode == 0 {
-        let stamp = if opened {
-            Stamp::at(std::path::Path::new(&*String::from_utf8_lossy(path)), true)
-        } else {
-            None
-        };
-        emit(&Event::Read { path, stamp });
+        emit(&Event::Read {
+            path,
+            stamp: md.map(Stamp::of),
+        });
     } else {
         emit(&Event::Mutate {
             what: "write",
@@ -145,30 +144,28 @@ fn bytes(p: &Path) -> &[u8] {
     p.as_os_str().as_encoded_bytes()
 }
 
-fn read_event(path: &Path, ok: bool) {
-    if on() {
-        let stamp = if ok { Stamp::at(path, true) } else { None };
-        emit(&Event::Read {
-            path: bytes(path),
-            stamp,
-        });
-    }
-}
-
-/// `std::fs::read`, observed.
+/// `std::fs::read`, observed (the stamp from the open file: no other `stat`).
 pub fn read(path: impl AsRef<Path>) -> std::io::Result<Vec<u8>> {
     let path = path.as_ref();
-    let r = std::fs::read(path);
-    read_event(path, r.is_ok());
-    r
+    if !on() {
+        return std::fs::read(path);
+    }
+    let mut f = open(path)?;
+    let mut buf = Vec::new();
+    std::io::Read::read_to_end(&mut f, &mut buf)?;
+    Ok(buf)
 }
 
-/// `std::fs::read_to_string`, observed.
+/// `std::fs::read_to_string`, observed (the stamp from the open file: no other `stat`).
 pub fn read_to_string(path: impl AsRef<Path>) -> std::io::Result<String> {
     let path = path.as_ref();
-    let r = std::fs::read_to_string(path);
-    read_event(path, r.is_ok());
-    r
+    if !on() {
+        return std::fs::read_to_string(path);
+    }
+    let mut f = open(path)?;
+    let mut s = String::new();
+    std::io::Read::read_to_string(&mut f, &mut s)?;
+    Ok(s)
 }
 
 /// `std::fs::File::open`, observed (as a read of the whole file: its stamp as opened).

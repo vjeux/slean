@@ -1,9 +1,10 @@
 //! spec 031 FR106: the recorder: what a `lake build` observes, kept as it runs (from any thread,
 //! through slean-base's `observe` hook), and the plan made of it when the run ends.
 
-use super::{Command, FileObs, Plan, Stamp};
-use slean_base::plan_file::{RACY_SECS, racy};
+use super::{Command, Plan, Stamp};
+use rustc_hash::FxHashMap;
 use slean_base::observe::{self, Event};
+use slean_base::plan_file::{RACY_SECS, racy};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
@@ -25,7 +26,7 @@ struct Recorder {
     cache_root: Option<PathBuf>,
     /// The watched environment as the run started ([`super::watched_env`]).
     watched: Vec<(Vec<u8>, Option<Vec<u8>>)>,
-    files: Vec<Mutex<HashMap<Vec<u8>, Seen>>>,
+    files: Vec<Mutex<FxHashMap<Vec<u8>, Seen>>>,
     rest: Mutex<Rest>,
 }
 
@@ -61,6 +62,8 @@ pub fn unobserved<T>(f: impl FnOnce() -> T) -> T {
     r
 }
 static MAX_ACTION: AtomicU8 = AtomicU8::new(0);
+/// The run became unreplayable and stopped observing ([`Recorder::unrecordable`]).
+static STOPPED: AtomicBool = AtomicBool::new(false);
 static BUILT: AtomicBool = AtomicBool::new(false);
 
 /// `Lake.JobAction.replay`: a job past it fetched, unpacked or built something.
@@ -92,7 +95,9 @@ pub(super) fn begin(cmd: Command) {
         ttys,
         cache_root: slean_base::cache_root(),
         watched,
-        files: (0..SHARDS).map(|_| Mutex::new(HashMap::new())).collect(),
+        files: (0..SHARDS)
+            .map(|_| Mutex::new(FxHashMap::default()))
+            .collect(),
         rest: Mutex::new(Rest::default()),
     };
     if REC.set(rec).is_ok() && observe::set_hook(hook) {
@@ -141,6 +146,9 @@ impl Recorder {
         let mut rest = self.lock();
         if rest.unrecordable.is_none() {
             rest.unrecordable = Some(why);
+            // Nothing more to record: the rest of the run is not observed.
+            STOPPED.store(true, Ordering::Relaxed);
+            observe::set_on(false);
         }
     }
 
@@ -189,13 +197,15 @@ impl Recorder {
     }
 }
 
+/// The shard of `path`: by its directory, so that a shard sorted on its own keeps a directory's
+/// paths together (the plan file's front coding shares their prefix) and the shards sort in
+/// parallel.
 fn shard_of(path: &[u8]) -> usize {
-    // FNV-1a: cheap and spread enough for shards.
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for &b in path {
-        h = (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
-    }
-    (h % SHARDS as u64) as usize
+    use std::hash::Hasher;
+    let dir = &path[..path.iter().rposition(|&b| b == b'/').unwrap_or(0)];
+    let mut h = rustc_hash::FxHasher::default();
+    h.write(dir);
+    (h.finish() % SHARDS as u64) as usize
 }
 
 /// slean-rt's observation hook while recording.
@@ -302,18 +312,20 @@ pub(super) fn finish(code: i32) {
     let Some(r) = REC.get() else {
         return;
     };
-    if !observe::on() {
+    if !observe::on() && !STOPPED.load(Ordering::Relaxed) {
         return;
     }
     observe::set_on(false);
+    let t0 = std::time::Instant::now();
     let path = super::plan_path(&r.cmd.root);
     match r.plan(code) {
         Ok(plan) => match slean_base::plan_file::write(&path, &plan) {
             Ok(()) => log(&format!(
-                "saved ({} files, {} listings, {} variables)",
+                "saved ({} files, {} listings, {} variables; {} ms)",
                 plan.files.len(),
                 plan.lists.len(),
-                plan.env.len()
+                plan.env.len(),
+                t0.elapsed().as_millis()
             )),
             Err(e) => log(&format!("not saved: {e}")),
         },
@@ -340,49 +352,69 @@ impl Recorder {
         if MAX_ACTION.load(Ordering::Relaxed) > REPLAY || BUILT.load(Ordering::Relaxed) {
             return Err("a job fetched, unpacked or built something".into());
         }
-        let mut files: HashMap<Vec<u8>, Seen> = HashMap::new();
-        for shard in &self.files {
-            files.extend(std::mem::take(
-                &mut *shard.lock().unwrap_or_else(|e| e.into_inner()),
-            ));
-        }
-        // FR107: the git queries, through their inputs.
+        let t0 = std::time::Instant::now();
+        // FR107: the git queries, through their inputs, into the shards (an observation the run
+        // made of the same path is kept: an input fills only what it left unobserved).
         rest.git.sort();
         rest.git.dedup();
         for dir in &rest.git {
             for (p, follow, stamp) in super::git::inputs(dir)? {
-                let seen = files.entry(p).or_default();
+                let mut map = self.files[shard_of(&p)]
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
+                let seen = map.entry(p).or_default();
                 let slot = if follow { &mut seen.0 } else { &mut seen.1 };
                 if slot.is_none() {
                     *slot = Some(stamp);
                 }
             }
         }
+        let t_git = t0.elapsed();
         let start = self
             .start
             .duration_since(std::time::UNIX_EPOCH)
             .map_err(|_| "the clock is before 1970".to_string())?;
         let start = (start.as_secs() as i64, start.subsec_nanos());
-        let mut files: Vec<FileObs> = files
-            .into_iter()
-            .map(|(path, (follow, nofollow))| FileObs {
-                path,
-                follow,
-                nofollow,
-            })
-            .collect();
-        files.sort_by(|a, b| a.path.cmp(&b.path));
-        // FR108: no stamp from the two seconds before the run.
-        for f in &files {
-            for s in [f.follow, f.nofollow].into_iter().flatten().flatten() {
-                if racy(&s, start) {
-                    return Err(format!(
-                        "{} changed within {RACY_SECS} seconds of the build",
-                        String::from_utf8_lossy(&f.path)
-                    ));
-                }
-            }
+        // Each shard sorted on its own, in parallel; FR108: no stamp from the two seconds before
+        // the run.
+        let sorted: Vec<Result<Vec<(Vec<u8>, Seen)>, String>> = std::thread::scope(|s| {
+            let handles: Vec<_> = self
+                .files
+                .iter()
+                .map(|shard| {
+                    s.spawn(move || {
+                        let mut files: Vec<(Vec<u8>, Seen)> =
+                            std::mem::take(&mut *shard.lock().unwrap_or_else(|e| e.into_inner()))
+                                .into_iter()
+                                .collect();
+                        files.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+                        for (path, (follow, nofollow)) in &files {
+                            for s in [*follow, *nofollow].into_iter().flatten().flatten() {
+                                if racy(&s, start) {
+                                    return Err(format!(
+                                        "{} changed within {RACY_SECS} seconds of the build",
+                                        String::from_utf8_lossy(path)
+                                    ));
+                                }
+                            }
+                        }
+                        Ok(files)
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| {
+                    h.join()
+                        .unwrap_or_else(|_| Err("a shard's sort panicked".into()))
+                })
+                .collect()
+        });
+        let mut files: Vec<(Vec<u8>, Seen)> = Vec::new();
+        for shard in sorted {
+            files.extend(shard?);
         }
+        let t_sort = t0.elapsed();
         let mut env: HashMap<Vec<u8>, Option<Vec<u8>>> = self.watched.iter().cloned().collect();
         for (k, v) in rest.env {
             env.entry(k).or_insert(v);
@@ -394,7 +426,7 @@ impl Recorder {
         let mut realpaths: Vec<_> = rest.realpaths.into_iter().collect();
         realpaths.sort();
         let exe = std::env::current_exe().map_err(|e| format!("the executable: {e}"))?;
-        Ok(Plan {
+        let mut plan = Plan {
             args: self.cmd.args.clone(),
             cwd: self.cmd.root.as_os_str().as_encoded_bytes().to_vec(),
             exe_stamp: Stamp::at(&exe, true),
@@ -405,11 +437,22 @@ impl Recorder {
             aot: rest.aot,
             expires: rest.expires,
             env,
-            files,
+            files: Vec::with_capacity(files.len()),
+            paths: Vec::with_capacity(files.iter().map(|(p, _)| p.len()).sum()),
             lists,
             realpaths,
             output: rest.output,
-        })
+        };
+        for (path, (follow, nofollow)) in &files {
+            plan.push_file(path, *follow, *nofollow);
+        }
+        log(&format!(
+            "plan made: {} ms git inputs, {} ms sorting, {} ms the rest",
+            t_git.as_millis(),
+            (t_sort - t_git).as_millis(),
+            (t0.elapsed() - t_sort).as_millis()
+        ));
+        Ok(plan)
     }
 }
 

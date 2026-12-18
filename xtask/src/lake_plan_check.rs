@@ -121,7 +121,9 @@ struct Run {
 
 impl Run {
     fn taken(&self) -> bool {
-        self.plan.iter().any(|l| l == "taken")
+        self.plan
+            .iter()
+            .any(|l| l == "taken" || l.starts_with("taken ("))
     }
     fn saved(&self) -> bool {
         self.plan.iter().any(|l| l.starts_with("saved"))
@@ -580,7 +582,7 @@ fn audit(ctx: &Ctx) -> Vec<String> {
     };
     let mut observed: BTreeSet<PathBuf> = BTreeSet::new();
     for f in &plan.files {
-        observed.insert(normal(&abs(&f.path)));
+        observed.insert(normal(&abs(plan.path(f))));
     }
     for (p, _) in &plan.lists {
         observed.insert(normal(&abs(p)));

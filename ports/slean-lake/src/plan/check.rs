@@ -85,13 +85,14 @@ pub(super) fn holds(plan: &Plan, cmd: &Command) -> Result<(), String> {
             return Err(format!("{}'s entries changed", show(path)));
         }
     }
-    files_hold(&plan.files, plan.start)
+    files_hold(plan)
 }
 
 /// Whether every file observation holds (`start`: when the recorded run started, FR108), checked
 /// on as many threads as the machine has cores (a Mathlib workspace's plan stats about 200 000
 /// files).
-fn files_hold(files: &[FileObs], start: (i64, u32)) -> Result<(), String> {
+fn files_hold(plan: &Plan) -> Result<(), String> {
+    let (files, start) = (&plan.files[..], plan.start);
     let failed = AtomicBool::new(false);
     let why: Mutex<Option<String>> = Mutex::new(None);
     let threads = std::thread::available_parallelism()
@@ -106,7 +107,7 @@ fn files_hold(files: &[FileObs], start: (i64, u32)) -> Result<(), String> {
                     if failed.load(Ordering::Relaxed) {
                         return;
                     }
-                    if let Err(e) = file_holds(f, start) {
+                    if let Err(e) = file_holds(plan.path(f), f, start) {
                         failed.store(true, Ordering::Relaxed);
                         let mut w = why.lock().unwrap_or_else(|e| e.into_inner());
                         if w.is_none() {
@@ -124,7 +125,7 @@ fn files_hold(files: &[FileObs], start: (i64, u32)) -> Result<(), String> {
     }
 }
 
-fn file_holds(f: &FileObs, start: (i64, u32)) -> Result<(), String> {
+fn file_holds(path: &[u8], f: &FileObs, start: (i64, u32)) -> Result<(), String> {
     for (follow, seen) in [(true, f.follow), (false, f.nofollow)] {
         let Some(seen) = seen else {
             continue;
@@ -132,10 +133,10 @@ fn file_holds(f: &FileObs, start: (i64, u32)) -> Result<(), String> {
         if let Some(s) = &seen
             && racy(s, start)
         {
-            return Err(format!("{} is too recent to trust", show(&f.path)));
+            return Err(format!("{} is too recent to trust", show(path)));
         }
-        if Stamp::at(path_of(&f.path), follow) != seen {
-            return Err(format!("{} changed", show(&f.path)));
+        if Stamp::at(path_of(path), follow) != seen {
+            return Err(format!("{} changed", show(path)));
         }
     }
     Ok(())
