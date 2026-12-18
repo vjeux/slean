@@ -19,7 +19,18 @@ pub mod views;
 /// A crate's port list, given its directory (`crates/<name>`): its attributes and lean_ports!
 /// table, as `cargo xtask` reads them (spec 016).
 pub fn port_list(dir: &std::path::Path) -> Option<String> {
-    crate::lean_export::ports_text_raw(dir).ok()
+    match crate::lean_export::ports_text_raw(dir) {
+        Ok(text) => Some(text),
+        Err(e) => {
+            if crate::lean_export::is_attributed(dir) {
+                eprintln!(
+                    "abi: warning: failed to scan ports of {}: {e}",
+                    dir.display()
+                );
+            }
+            None
+        }
+    }
 }
 
 #[cfg(test)]

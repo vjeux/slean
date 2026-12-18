@@ -55,3 +55,31 @@ fn in_place_updates_on_request() {
             .contains("Lean.Core.Cache.instLevelType")
     );
 }
+
+/// spec 036 FR5: `Prop` inductives (`Sort 0`) never emit Rust views even on Lean releases
+/// (<= v4.35.0) whose `ToImpureType` still emitted constructor layouts for predicates.
+#[test]
+fn prop_inductives_get_no_views() {
+    let sysroot =
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the target Lean toolchain");
+    let lib = std::path::Path::new(&sysroot).join("lib").join("lean");
+    let mut tdb = TypeDb::load(&lib).expect("the toolchain's .olean files load");
+    for name in ["Eq", "Or", "True", "Nonempty", "Acc", "Std.DHashMap.Raw.WF"] {
+        assert!(
+            tdb.is_prop_inductive(name),
+            "{name} should be recognized as a Prop inductive"
+        );
+    }
+    assert!(
+        !tdb.is_prop_inductive("Lean.Expr"),
+        "Lean.Expr is a Type inductive, not Prop"
+    );
+    let (views, _) = tdb.emit_safe_views(&|m: &str| m == "Init.Prelude" || m == "Init.WF");
+    let code: String = views.files.values().cloned().collect();
+    for forbidden in ["\"Eq\"", "\"Or\"", "\"True\"", "\"Nonempty\"", "\"Acc\""] {
+        assert!(
+            !code.contains(forbidden),
+            "Prop inductive {forbidden} must not get a view"
+        );
+    }
+}

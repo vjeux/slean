@@ -997,6 +997,24 @@ impl TypeDb {
         }
         matches!(t.expr_view(e), ExprView::Sort(_))
     }
+
+    /// Whether inductive `name` lands in `Prop` (`Sort 0`): erased at runtime, never gets a Rust
+    /// view even on Lean versions (<= v4.35.0) whose `ToImpureType` still emitted constructor
+    /// layouts for predicates (spec 036 FR5).
+    pub(crate) fn is_prop_inductive(&self, name: &str) -> bool {
+        let Some(i) = self.record(name) else {
+            return false;
+        };
+        let t = self.db.terms();
+        let mut e = ExprId(self.db.consts()[i as usize].ty);
+        loop {
+            match t.expr_view(e) {
+                ExprView::Pi(_, _, body, _) | ExprView::MData(_, body) => e = body,
+                ExprView::Sort(l) => return matches!(t.level_view(l), slean_term::LevelView::Zero),
+                _ => return false,
+            }
+        }
+    }
 }
 
 fn dotted(t: &impl Terms, mut n: NameId) -> String {
