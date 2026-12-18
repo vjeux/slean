@@ -374,7 +374,6 @@ fn derive_instance_command(
     let variable = q.node(
         command("variable"),
         vec![
-            n0(),
             q.atom("variable"),
             q.null(
                 enc_inst_binders
@@ -975,7 +974,6 @@ pub fn derive_inductive_instance(
     let variable = q.node(
         command("variable"),
         vec![
-            n0(),
             q.atom("variable"),
             q.null(
                 enc_inst_binders
