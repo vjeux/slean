@@ -1568,6 +1568,13 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
     if std::fs::read_to_string(noop_path).ok().as_deref() != Some(noop.as_str()) {
         if module_init {
             std::fs::write(noop_path, noop).map_err(|e| format!("{NOOP_INITIALIZERS}: {e}"))?;
+            // A module that leaves the list (or joins it) changes the rows importing it in every
+            // crate: a run limited to some crates leaves the others' tables stale (7918ffe96).
+            if !only.is_empty() {
+                fail(format!(
+                    "abi-gen: {NOOP_INITIALIZERS} changed, so every crate's rows may import differently: run `cargo xtask abi-gen --module-init` again without --crate"
+                ))?;
+            }
         } else {
             fail(format!(
                 "abi-verify: {NOOP_INITIALIZERS} is not the tables' (cargo xtask abi-gen --module-init rewrites it)"
