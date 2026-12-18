@@ -1,10 +1,6 @@
 //! Ports of Lake's modules (`src/lake/Lake`), one Rust module per Lean module, for slean's
 //! `lake`, on lean-obj's safe API (SAFETY.md tier 3). Their C entries are their functions'
 //! `#[lean_export]` attributes (spec 016).
-//!
-//! On Lean v4.33 and v4.34 Lake runs as the version's own compiled code (its sources drifted from
-//! the v4.36 ports in over a hundred declarations): only `lake_main` is built, and `l_Lake_cli` is
-//! Lean's (spec 036 FR4).
 
 #![forbid(unsafe_code)]
 
