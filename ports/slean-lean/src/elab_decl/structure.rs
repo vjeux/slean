@@ -2689,8 +2689,7 @@ pub fn expand_ctor(
         let ctor = c2;
         let modifiers_stx = arg(&ctor, 0);
         let tstx = lean_types::init::prelude::TSyntax::mk(modifiers_stx.clone());
-        let ctor_modifiers =
-            crate::elab::decl_modifiers::elab_modifiers_term(m, tstx.clone(), false)?;
+        let ctor_modifiers = crate::elab::decl_modifiers::elab_modifiers_term(m, tstx.clone())?;
         check_valid_ctor_modifier(m, &ctor_modifiers)?;
         let ctor_private = crate::elab::decl_modifiers::modifiers_is_private(&ctor_modifiers);
         let struct_private = crate::elab::decl_modifiers::modifiers_is_private(&sm);
@@ -2990,8 +2989,7 @@ fn expand_field_binder(
         return throw_error(m, msg);
     };
     let mods_stx = lean_types::init::prelude::TSyntax::mk(arg(&field_binder, 0));
-    let field_modifiers =
-        crate::elab::decl_modifiers::elab_modifiers_term(m, mods_stx.clone(), false)?;
+    let field_modifiers = crate::elab::decl_modifiers::elab_modifiers_term(m, mods_stx.clone())?;
     check_valid_field_modifier(m, &field_modifiers)?;
     let field_private = crate::elab::decl_modifiers::modifiers_is_private(&field_modifiers);
     let struct_private = crate::elab::decl_modifiers::modifiers_is_private(struct_modifiers);

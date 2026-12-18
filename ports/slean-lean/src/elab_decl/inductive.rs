@@ -621,7 +621,6 @@ fn inductive_ctor_view(
     let mut ctor_modifiers = crate::elab::decl_modifiers::elab_modifiers_term(
         m,
         lean_types::init::prelude::TSyntax::mk(modifiers_stx.clone()),
-        false,
     )?;
     if let Some(leading) =
         slean_init::core_data::init::prelude::syntax_get_optional_q(&arg(&ctor, 0))

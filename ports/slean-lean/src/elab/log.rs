@@ -1174,27 +1174,25 @@ static VISIBILITY_PRIVATE: lean_obj::LeanLazy<Name> =
 static VISIBILITY_PUBLIC: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "public"]));
 
-/// `elabVisibility vis? isExample` at `CommandElabM`: `regular` (0), `private` (1) or `public`
-/// (2), linting a written modifier that has no effect.
+/// `elabVisibility vis?` at `CommandElabM`: `regular` (0), `private` (1) or `public` (2),
+/// linting a written modifier that has no effect.
 pub fn elab_visibility(
     m: &mut CommandM<'_>,
     vis_q: lean_types::Option<Syntax>,
-    is_example: bool,
 ) -> CommandResult<u8> {
     use lean_types::lean::elab::command::StateApi as _;
     let env = m.with_state(|s| s.env().clone());
-    elab_visibility_with(m, env, vis_q, is_example, log_lint_if, |m, v, msg| {
+    elab_visibility_with(m, env, vis_q, log_lint_if, |m, v, msg| {
         throw_error_at(m, v, msg)
     })
 }
 
-/// `elabVisibility vis? isExample` in a monad whose environment is `env`, given its `logLintIf`
-/// and `throwErrorAt`.
+/// `elabVisibility vis?` in a monad whose environment is `env`, given its `logLintIf` and
+/// `throwErrorAt`.
 pub(crate) fn elab_visibility_with<H>(
     m: &mut H,
     env: lean_types::lean::environment::LeanEnvironment,
     vis_q: lean_types::Option<Syntax>,
-    is_example: bool,
     log_lint_if: impl Fn(
         &mut H,
         &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
@@ -1233,7 +1231,7 @@ pub(crate) fn elab_visibility_with<H>(
         return Ok(1);
     }
     if slean_init::core_data::init::prelude::syntax_is_of_kind(v.clone(), VISIBILITY_PUBLIC.get()) {
-        if original() && ((env.is_exporting() && !is_example) || !is_module()) {
+        if original() && (env.is_exporting() || !is_module()) {
             let suffix = if is_module() {
                 " inside a `public section`"
             } else {

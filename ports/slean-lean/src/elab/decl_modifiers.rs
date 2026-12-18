@@ -698,23 +698,17 @@ pub fn term_log_lint_if(
     Ok(())
 }
 
-/// `elabVisibility vis? isExample` at `TermElabM`: `regular` (0), `private` (1) or `public` (2),
-/// linting a written modifier that has no effect.
+/// `elabVisibility vis?` at `TermElabM`: `regular` (0), `private` (1) or `public` (2), linting a
+/// written modifier that has no effect.
 pub fn term_elab_visibility(
     m: &mut lean_types::monad::TermM<'_>,
     vis_q: lean_types::Option<Syntax>,
-    is_example: bool,
 ) -> Result<u8, lean_types::lean::exception::Exception> {
     use crate::core::rt::core_m::CoreOps as _;
     let env = m.inner().inner().env();
-    crate::elab::log::elab_visibility_with(
-        m,
-        env,
-        vis_q,
-        is_example,
-        term_log_lint_if,
-        |m, v, msg| crate::core::rt::monad_env::throw_error_at(m, v, msg),
-    )
+    crate::elab::log::elab_visibility_with(m, env, vis_q, term_log_lint_if, |m, v, msg| {
+        crate::core::rt::monad_env::throw_error_at(m, v, msg)
+    })
 }
 
 static META_KIND: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
@@ -724,17 +718,15 @@ static PARTIAL_KIND: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
     crate::elab::options::name_of(&["Lean", "Parser", "Command", "partial"])
 });
 
-/// `elabModifiers stx isExample`, given the monad's `elabVisibility` and `elabDeclAttrs`: the
-/// modifiers `declModifiers` writes (`docComment? attributes? visibility? protected? (meta |
+/// `elabModifiers stx`, given the monad's `elabVisibility` and `elabDeclAttrs`: the modifiers
+/// `declModifiers` writes (`docComment? attributes? visibility? protected? (meta |
 /// noncomputable)? unsafe? (partial | nonrec)?`), the visibility elaborated before the attributes.
 fn elab_modifiers_with<H>(
     m: &mut H,
     stx: lean_types::init::prelude::TSyntax,
-    is_example: bool,
     vis: impl FnOnce(
         &mut H,
         lean_types::Option<Syntax>,
-        bool,
     ) -> Result<u8, lean_types::lean::exception::Exception>,
     decl_attrs: impl FnOnce(
         &mut H,
@@ -769,7 +761,7 @@ fn elab_modifiers_with<H>(
         Some(v) => lean_types::Option::some(v),
         None => lean_types::Option::none(),
     };
-    let visibility = Visibility::from_repr(vis(m, vis_stx, is_example)?);
+    let visibility = Visibility::from_repr(vis(m, vis_stx)?);
     let is_protected = !is_none(&arg(&raw, 3));
     let attrs = match get_optional(&arg(&raw, 1)) {
         None => LArray::new(),
@@ -787,31 +779,27 @@ fn elab_modifiers_with<H>(
     ))
 }
 
-/// `elabModifiers stx isExample` at `CommandElabM` (src/Lean/Elab/DeclModifiers.lean).
+/// `elabModifiers stx` at `CommandElabM` (src/Lean/Elab/DeclModifiers.lean).
 pub fn elab_modifiers_cmd(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: lean_types::init::prelude::TSyntax,
-    is_example: bool,
 ) -> Result<Modifiers, lean_types::lean::exception::Exception> {
     elab_modifiers_with(
         m,
         stx,
-        is_example,
         crate::elab::log::elab_visibility,
         crate::elab::attributes::elab_decl_attrs_cmd,
     )
 }
 
-/// `elabModifiers stx isExample` at `TermElabM` (src/Lean/Elab/DeclModifiers.lean).
+/// `elabModifiers stx` at `TermElabM` (src/Lean/Elab/DeclModifiers.lean).
 pub fn elab_modifiers_term(
     m: &mut lean_types::monad::TermM<'_>,
     stx: lean_types::init::prelude::TSyntax,
-    is_example: bool,
 ) -> Result<Modifiers, lean_types::lean::exception::Exception> {
     elab_modifiers_with(
         m,
         stx,
-        is_example,
         term_elab_visibility,
         crate::elab::attributes::elab_decl_attrs_term,
     )

@@ -1180,7 +1180,6 @@ fn elab_declaration_body(
     let mut modifiers = crate::elab::decl_modifiers::elab_modifiers_cmd(
         m,
         lean_types::init::prelude::TSyntax::mk(modifiers),
-        false,
     )?;
     if crate::elab::command::get_scope(m)?.is_meta()
         && modifiers.compute_kind() == ComputeKind::Regular
@@ -1766,7 +1765,6 @@ fn elab_initialize_named(
             Some(v) => LOption::some(v.clone()),
             None => LOption::none(),
         },
-        false,
     )?;
     let env = m.with_state(|s| s.env().clone());
     if !crate::elab::decl_modifiers::visibility_is_inferred_public(

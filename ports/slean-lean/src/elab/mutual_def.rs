@@ -2526,15 +2526,9 @@ pub fn command_elab_mutual_def(
     let mut reused_all_headers = true;
     for (i, header_promise) in header_promises.iter().enumerate().take(ds.len()) {
         let d = ds.get(i).cloned().expect("a definition");
-        // version-diff 4.35..4.36 (V4_36): `elabModifiers (isExample := ...)` arrived in v4.36.
-        let is_example = is_of_kind(
-            &arg(&d, 1),
-            &name_of(&["Lean", "Parser", "Command", "example"]),
-        );
         let modifiers = crate::elab::decl_modifiers::elab_modifiers_cmd(
             m,
             lean_types::init::prelude::TSyntax::from_obj(arg(&d, 0).into_obj()),
-            is_example,
         )?;
         if ds.len() > 1 && crate::elab::decl_modifiers::modifiers_is_nonrec(&modifiers) {
             crate::elab::syntax::throw_error_at_cmd::<()>(
@@ -3964,23 +3958,11 @@ pub fn elab_mutual_def_elab_async(
     use lean_types::lean::elab::decl_modifiers::{ExpandDeclIdResultApi, ModifiersApi};
     use lean_types::lean::elab::def_view::DefViewElabHeaderDataApi;
     use lean_types::lean::elab::info_tree::types::{InfoStateApi, InfoTree, InfoTreeApi};
-    use lean_types::lean::environment::{
-        AddConstAsyncResultApi, ConstantKind, EnvironmentHeaderApi, LeanEnvironmentApi,
-    };
+    use lean_types::lean::environment::{AddConstAsyncResultApi, ConstantKind, LeanEnvironmentApi};
     // `assert! view.kind.isTheorem`: the caller only goes async for theorems
     let decl_name = decl_id.decl_name().clone();
     let is_private = crate::core::private_name::is_private_name(&decl_name);
-    let mut env = m.inner().inner().env();
-    // version-diff 4.35..4.36 (V4_36): v4.36 records a public theorem's original kind in modules.
-
-    if crate::env::environment::header(&env).is_module() && !is_private {
-        env = crate::env::add_decl::record_original_const_kind(
-            env,
-            decl_name.clone(),
-            ConstantKind::Thm,
-        );
-    }
-
+    let env = m.inner().inner().env();
     let opts = crate::env::core_m_ops::checked_options(m.inner().inner().ctx());
     let private_in_public = {
         let o = crate::lean_globals::lean::resolve_name::PRIVATE_IN_PUBLIC.get();
