@@ -309,7 +309,9 @@ impl TypeDb {
             {
                 continue;
             }
-            if self.impure.get(&name).copied() == Some(crate::abi::types::Impure::Erased) {
+            if self.impure.get(&name).copied() == Some(crate::abi::types::Impure::Erased)
+                || self.is_prop_inductive(&name)
+            {
                 continue;
             }
             let layout = |c: &str| {

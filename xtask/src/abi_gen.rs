@@ -285,9 +285,13 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Ok(());
     }
     if args.iter().any(|a| a == "--verify" || a == "--module-init") {
-        module_tables(&args, &sysroot)?;
+        let lean_types_only = args.iter().any(|a| a == "--lean-types-only");
+        let keep_going = args.iter().any(|a| a == "--keep-going");
+        if !lean_types_only {
+            module_tables(&args, &sysroot)?;
+        }
         if args.iter().any(|a| a == "--verify") {
-            verify_lean_types(&sysroot)?;
+            verify_lean_types(&sysroot, keep_going)?;
         }
         return Ok(());
     }
@@ -1848,7 +1852,7 @@ pub fn registrations_report(
 /// `#[lean_struct]`/`#[lean_enum]` items in `ports/lean-types/src/<module path>.rs` against the
 /// module's view from its .olean (nothing regenerates them; lean-types' prelude and lean-glue are
 /// hand-maintained too, the compiler checking them).
-fn verify_lean_types(sysroot: &std::path::Path) -> Result<(), String> {
+fn verify_lean_types(sysroot: &std::path::Path, keep_going: bool) -> Result<(), String> {
     let lib = sysroot.join("lib").join("lean");
     let mut tdb = TypeDb::load(&lib)?;
     // The instances Lean's deriving handlers generated, which lean-derive derives (spec 002 FR17).
@@ -1909,11 +1913,12 @@ fn verify_lean_types(sysroot: &std::path::Path) -> Result<(), String> {
         ));
     }
     let mut checked = 0;
+    let mut errors: Vec<String> = Vec::new();
     for m in &tdb.modules {
-        match crate::lean_types_check::migrated_file(m) {
+        let res = match crate::lean_types_check::migrated_file(m) {
             Some(_) => {
-                crate::lean_types_check::verify(m, code.get(m).map_or("", String::as_str))?;
                 checked += 1;
+                crate::lean_types_check::verify(m, code.get(m).map_or("", String::as_str))
             }
             None if code.get(m).is_some_and(|c| {
                 c.contains("lean_structure!")
@@ -1921,12 +1926,26 @@ fn verify_lean_types(sysroot: &std::path::Path) -> Result<(), String> {
                     || c.contains("lean_enum!")
             }) =>
             {
-                return Err(format!(
+                Err(format!(
                     "abi-verify: {m} has types but no file in ports/lean-types/src"
-                ));
+                ))
             }
-            None => {}
+            None => Ok(()),
+        };
+        if let Err(e) = res {
+            if keep_going {
+                eprintln!("{e}");
+                errors.push(e);
+            } else {
+                return Err(e);
+            }
         }
+    }
+    if !errors.is_empty() {
+        return Err(format!(
+            "abi-verify: ports/lean-types: {} module(s) mismatched the IR",
+            errors.len()
+        ));
     }
     eprintln!("abi-verify: ports/lean-types: {checked} modules' items match the IR");
     Ok(())
