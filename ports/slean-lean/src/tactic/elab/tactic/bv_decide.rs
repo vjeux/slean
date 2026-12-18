@@ -206,8 +206,7 @@ pub fn eval_bv_check(
     );
     let (r, _s) = Layer::run(&pctx, initial_state(target), g.reborrow(), |p| {
         let p = &mut p.reborrow();
-        let closed =
-            crate::sym::bv_decide::normalize::entry_bv_normalize(p, &lean_types::Option::none())?;
+        let closed = crate::sym::bv_decide::normalize::entry_bv_normalize(p)?;
         if closed {
             // `warn : MetaM Unit`, lifted.
             <Closure as Value>::from_obj(warn.clone())
@@ -365,7 +364,6 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
     let pctx = crate::sym::bv_decide::normalize::basic::entry_pre_process_context_new(
         Mode::solve(types),
         cfg,
-        &lean_types::Option::none(),
     );
     let x = Closure::from_monadic_fn_with::<GrindFamily>(
         vec![pctx.into_obj(), g.into_obj()],
@@ -377,10 +375,7 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
             );
             let target = Target::mvar_id_target(MVarId::from_obj(caps[1].clone()));
             let (r, s) = Layer::run(&pctx, initial_state(target), gm.reborrow(), |p| {
-                crate::sym::bv_decide::normalize::entry_bv_normalize(
-                    &mut p.reborrow(),
-                    &lean_types::Option::none(),
-                )
+                crate::sym::bv_decide::normalize::entry_bv_normalize(&mut p.reborrow())
             });
             let r = r.map_err(Value::into_obj)?;
             Ok(lean_types::Prod::new(lean_types::Boxed::new(r), s).into_obj())

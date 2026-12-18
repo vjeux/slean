@@ -1,7 +1,7 @@
-//! Port of `reductionPass`'s body from Lean v4.36.0's
+//! Port of `reductionPass`'s body from Lean v4.35.0's
 //! `src/Lean/Meta/Tactic/BVDecide/Normalize/Reduction.lean` (Copyright (c) 2024 Lean FRO, LLC,
-//! Apache 2.0): zeta, zeta-delta, beta, ground evaluation, matches and projections of
-//! constructors reduced in every hypothesis (`reductionPass._lam_1`).
+//! Apache 2.0): zeta, zeta-delta, beta and ground evaluation in every hypothesis
+//! (`reductionPass._lam_1`).
 
 use crate::sym::bv_decide::normalize::basic::{
     dsimp_hyp, map_hyps, target_mvar_id, with_mvar_context,
@@ -55,21 +55,11 @@ fn eval_ground(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
     crate::sym::d_simp::eval_ground::eval_ground(d, &EvalStepConfig::mk(Nat::small(255)), e)
 }
 
-fn dsimp_match(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
-    crate::sym::d_simp::reduce::dsimp_match(d, &e)
-}
-
-fn dsimp_proj_prime(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
-    crate::sym::bv_decide::normalize::procs::entry_dsimp_proj_q(d, e)
-}
-
-const PRE: [DSimproc; 6] = [
+const PRE: [DSimproc; 4] = [
     eval_ground,
     crate::sym::d_simp::reduce::zeta,
     crate::sym::d_simp::reduce::zeta_delta_all,
     crate::sym::d_simp::reduce::beta,
-    dsimp_match,
-    dsimp_proj_prime,
 ];
 
 /// `reductionPass.run'`.

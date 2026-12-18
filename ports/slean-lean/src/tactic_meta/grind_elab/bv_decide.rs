@@ -243,15 +243,11 @@ pub fn eval_bv_normalize(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     let ctx = crate::sym::bv_decide::normalize::basic::entry_pre_process_context_new(
         Mode::solve(types),
         cfg,
-        &lean_types::Option::none(),
     );
     let state = lift_grind_m(t, move |gm| {
         let s0 = initial_state(Target::grind_target(g));
         let (r, s) = Layer::run(&ctx, s0, gm.reborrow(), |p| {
-            crate::sym::bv_decide::normalize::entry_bv_normalize(
-                &mut p.reborrow(),
-                &lean_types::Option::none(),
-            )
+            crate::sym::bv_decide::normalize::entry_bv_normalize(&mut p.reborrow())
         });
         r.map(|_| s)
     })?;
@@ -294,14 +290,10 @@ pub fn eval_bv_push(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
         let ctx = crate::sym::bv_decide::normalize::basic::entry_pre_process_context_new(
             Mode::push(),
             cfg,
-            &lean_types::Option::none(),
         );
         let s0 = initial_state(Target::grind_target(g));
         let (r, state) = Layer::run(&ctx, s0, gm.inner_mut().reborrow(), |p| {
-            crate::sym::bv_decide::normalize::entry_bv_normalize(
-                &mut p.reborrow(),
-                &lean_types::Option::none(),
-            )
+            crate::sym::bv_decide::normalize::entry_bv_normalize(&mut p.reborrow())
         });
         r?;
         match state.target().view() {

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/Normalize/CollectHyps.lean` (Copyright
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/BVDecide/Normalize/CollectHyps.lean` (Copyright
 //! (c) 2026 Lean FRO, LLC, Apache 2.0): the hypotheses `bv_decide` operates on, collected from the
 //! target. For an `MVarId` target the whole local context (after `intros; by_contra`); for a
 //! `grind` goal the members of the `True` and `False` classes, equalities to a representative of
@@ -405,8 +405,8 @@ fn setup_target(m: &mut PreProcessM<'_>) -> Res<Option<Vec<Hyp>>> {
     match target.view() {
         TargetView::MvarIdTarget { mvar } => {
             let s = m.inner_mut().inner_mut().inner_mut();
-            let g = crate::sym::util::preprocess_mvar(s, mvar.clone())?;
-            let (_, g) = sym_by_contradiction(s, g)?;
+            let (_, g) = sym_by_contradiction(s, mvar.clone())?;
+            let g = crate::sym::util::preprocess_mvar(s, g)?;
             let t = Target::mvar_id_target(g.clone());
             m.state().update(|st| st.with_target(t));
             let s = m.inner_mut().inner_mut().inner_mut();

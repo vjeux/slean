@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/TacticContext.lean` (Copyright (c) 2024
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/BVDecide/TacticContext.lean` (Copyright (c) 2024
 //! Lean FRO, LLC, Apache 2.0): the context of a `bv_decide` call (its auxiliary declaration
 //! names, the SAT solver, the LRAT proof path and the configuration).
 
@@ -42,7 +42,10 @@ fn sat_solver_option(
 /// `TacticContext.new.determineSolver`: the `sat.solver` option, or the `cadical` next to the
 /// running binary when it exists, else `cadical` from the `PATH`.
 fn determine_solver(c: &mut CoreM<'_>) -> Res<FilePath> {
-    let opts = crate::env::core_m_ops::checked_options(c.ctx());
+    let opts = {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        c.ctx().to_cold().options().clone()
+    };
     let option = sat_solver_option(
         &opts,
         crate::lean_globals::lean::meta::tactic::bv_decide::attr::SOLVER.get(),

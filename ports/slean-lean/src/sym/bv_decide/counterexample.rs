@@ -355,20 +355,15 @@ fn transform_equation(m: &mut MetaM<'_>, var: &Expr, value: &PackedBitVec) -> Re
 
     if let ExprView::App { r#fn, arg } = var.view()
         && let ExprView::Const { decl_name, us } = r#fn.view()
+        && let lean_types::init::prelude::NameView::Str { pre: p, str: s } = decl_name.view()
     {
-        let env = m.inner().env().clone();
-        if let Some(p) = crate::sym::bv_decide::normalize::enums::entry_enum_to_bit_vec_type_q(
-            env,
-            decl_name.clone(),
-        )
-        .get()
-        {
+        if s.as_str() == "enumToBitVec" {
             let p = p.clone();
             let info = crate::core::rt::monad_env::get_const_info(m, p.clone())?;
             use lean_types::lean::declaration::ConstantInfoView;
             let ConstantInfoView::InductInfo { val } = info.view() else {
                 crate::sym::sym_m::lean_panic(
-                    "PANIC at _private.Lean.Meta.Tactic.BVDecide.Counterexample.0.Lean.Meta.Tactic.BVDecide.DiagnosisM.diagnose.transformEquation Lean.Meta.Tactic.BVDecide.Counterexample:243:61: unreachable code has been reached",
+                    "PANIC at _private.Lean.Meta.Tactic.BVDecide.Counterexample.0.Lean.Meta.Tactic.BVDecide.DiagnosisM.diagnose.transformEquation Lean.Meta.Tactic.BVDecide.Counterexample:219:61: unreachable code has been reached",
                 );
                 return Err(
                     crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION

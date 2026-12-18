@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean` (Copyright (c)
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean` (Copyright (c)
 //! 2025 Lean FRO, LLC, Apache 2.0): bv_decide's rewriting simprocs on `Sym.Simp` (the
 //! bitvector and Boolean rules, their proofs, the shared-operator cache and the rule counts).
 //!
@@ -31,6 +31,8 @@ type Opt = Option<R>;
 
 crate::name! {
     BEQ_BEQ = "BEq.beq",
+    INSTBEQOFDECIDABLEEQ = "instBEqOfDecidableEq",
+    INSTDECIDABLEEQBITVEC = "instDecidableEqBitVec",
     BITVEC = "BitVec",
     BITVEC_ADD_NEG = "Std.Tactic.BVDecide.Normalize.BitVec.add_neg",
     BITVEC_ADD_NEG_MUL = "Std.Tactic.BVDecide.Normalize.BitVec.add_neg_mul",
@@ -64,7 +66,6 @@ crate::name! {
     BITVEC_INSTHSHIFTLEFTNAT = "BitVec.instHShiftLeftNat",
     BITVEC_INSTHSHIFTRIGHT = "BitVec.instHShiftRight",
     BITVEC_INSTHSHIFTRIGHTNAT = "BitVec.instHShiftRightNat",
-    BITVEC_INSTLINEARORDERPACKAGE = "BitVec.instLinearOrderPackage",
     BITVEC_INSTMUL = "BitVec.instMul",
     BITVEC_INSTNEG = "BitVec.instNeg",
     BITVEC_INSTOROP = "BitVec.instOrOp",
@@ -153,9 +154,6 @@ crate::name! {
     NAT_DECLT = "Nat.decLt",
     NEG_NEG = "Neg.neg",
     OF_DECIDE_EQ_TRUE = "of_decide_eq_true",
-    STD_LINEARORDERPACKAGE_TOLINEARPREORDERPACKAGE = "Std.LinearOrderPackage.toLinearPreorderPackage",
-    STD_LINEARPREORDERPACKAGE_TOPREORDERPACKAGE = "Std.LinearPreorderPackage.toPreorderPackage",
-    STD_PREORDERPACKAGE_TOBEQ = "Std.PreorderPackage.toBEq",
     STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_LEFT_EQ_SELF = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_left_eq_self",
     STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_LEFT_INJ = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_left_inj",
     STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_LEFT_INJ_Q = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_left_inj'",
@@ -823,33 +821,14 @@ pub fn bv_mk_set_width(s: &mut SymM<'_>, old: &Expr, new: &Expr, target: &Expr) 
     crate::sym::sym_m::share(s, app(c(BITVEC_SETWIDTH.get()), &[old, new, target]))
 }
 
-/// `BitVec.mkBEq lhs rhs wExpr`: `BEq.beq` through the linear-order package's instance (>= v4.36)
-/// or `instBEqOfDecidableEq (instDecidableEqBitVec w)` (<= v4.35).
+/// `BitVec.mkBEq lhs rhs wExpr`: `BEq.beq` through `instBEqOfDecidableEq (instDecidableEqBitVec w)`.
 pub fn bv_mk_beq(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr, w: &Expr) -> Res<Expr> {
-    with_cached_bin_op(
-        d,
-        w,
-        BITVEC_INSTLINEARORDERPACKAGE.get(),
-        lhs,
-        rhs,
-        |d, w| {
-            let ty = mk_bit_vec_ty(w);
-            let inst = Expr::app(c(BITVEC_INSTLINEARORDERPACKAGE.get()), w.clone());
-            let inst = app(
-                cl(
-                    STD_LINEARORDERPACKAGE_TOLINEARPREORDERPACKAGE.get(),
-                    &[l0()],
-                ),
-                &[&ty, &inst],
-            );
-            let inst = app(
-                cl(STD_LINEARPREORDERPACKAGE_TOPREORDERPACKAGE.get(), &[l0()]),
-                &[&ty, &inst],
-            );
-            let inst = app(cl(STD_PREORDERPACKAGE_TOBEQ.get(), &[l0()]), &[&ty, &inst]);
-            share(d, app(cl(BEQ_BEQ.get(), &[l0()]), &[&ty, &inst]))
-        },
-    )
+    with_cached_bin_op(d, w, INSTDECIDABLEEQBITVEC.get(), lhs, rhs, |d, w| {
+        let ty = mk_bit_vec_ty(w);
+        let inst_dec = Expr::app(c(INSTDECIDABLEEQBITVEC.get()), w.clone());
+        let inst = app(cl(INSTBEQOFDECIDABLEEQ.get(), &[l0()]), &[&ty, &inst_dec]);
+        share(d, app(cl(BEQ_BEQ.get(), &[l0()]), &[&ty, &inst]))
+    })
 }
 
 /// `BitVec.mkExtractLsb' wExpr startExpr lenExpr target`.

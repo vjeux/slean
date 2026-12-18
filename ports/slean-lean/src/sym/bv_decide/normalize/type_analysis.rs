@@ -1,4 +1,4 @@
-//! Port of `typeAnalysisPass`'s analysis from Lean v4.36.0's
+//! Port of `typeAnalysisPass`'s analysis from Lean v4.35.0's
 //! `src/Lean/Meta/Tactic/BVDecide/Normalize/TypeAnalysis.lean` (Copyright (c) 2025 Lean FRO,
 //! LLC, Apache 2.0): which constants the structures and enums passes find interesting
 //! (`seedRestrictedTypes`, `analyzeConst`, `analyzeStructure`, `typeCasesRelevant`).

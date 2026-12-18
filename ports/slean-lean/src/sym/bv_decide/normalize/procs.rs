@@ -1,8 +1,7 @@
-//! Ports of the first-order simprocs and helpers of Lean v4.36.0's bv_decide normalizer passes
+//! Ports of the first-order simprocs and helpers of Lean v4.35.0's bv_decide normalizer passes
 //! (Copyright (c) 2024-2025 Lean FRO, LLC, Apache 2.0), one section per Lean file:
 //! `Normalize/ShortCircuit.lean` (`shortCircuitProc`), `Normalize/IntToBitVec.lean`
-//! (`toBitVecOfNatProc`), `Normalize/Reduction.lean` (`dsimpProj'`),
-//! `Normalize/ApplyControlFlow.lean` (`applyIteSimproc`, `applyCondSimproc`),
+//! (`toBitVecOfNatProc`), `Normalize/ApplyControlFlow.lean` (`applyIteSimproc`, `applyCondSimproc`),
 //! `Normalize/Structures.lean` (`projCtorProc`) and `Normalize/TypeAnalysis.lean`
 //! (`isSupportedMatch`). The passes themselves (`Pass` closures over `PreProcessM`, `withContext`
 //! continuations, method combinators) stay Lean's.
@@ -225,41 +224,6 @@ fn run_proc(d: &mut SimpM<'_>, expr: &Expr, width: u64, thm: Expr) -> Res<R> {
     let expr = crate::sym::sym_m::share(sym(d), lit)?;
     let proof = Expr::app(thm, crate::data::vocab::expr::mk_nat_lit(value));
     Ok(R::step(expr, proof, false, false))
-}
-
-// ----- Reduction.lean
-
-/// `dsimpProj' e`: `Sym.DSimp.dsimpProj` on a projection of a constructor application.
-pub fn dsimp_proj_q(
-    d: &mut DSimpM<'_>,
-    e: &Expr,
-) -> Res<lean_types::lean::meta::sym::d_simp::d_simp_m::Result> {
-    use lean_types::lean::meta::sym::d_simp::d_simp_m::{Result as DR, ResultApi as _};
-    let f = crate::data::vocab::expr::get_app_fn(e);
-    let ExprView::Const { decl_name, .. } = f.view() else {
-        return Ok(DR::rfl(false));
-    };
-    let env = {
-        use crate::core::rt::core_m::CoreOps;
-        d.meta_m().inner().env()
-    };
-    let info_q = crate::core::proj_fns::get_projection_fn_info_q(env, decl_name.clone());
-    let Some(info) = info_q.get() else {
-        return Ok(DR::rfl(false));
-    };
-    let args = crate::data::vocab::expr::get_app_args(e.clone());
-    let np = info
-        .num_params()
-        .to_u64()
-        .map_or(usize::MAX, |v| v as usize);
-    if np >= args.len() {
-        return Ok(DR::rfl(false));
-    }
-    let discr = args.get(np).cloned().expect("index checked");
-    if !crate::meta::dec_level::exports::is_constructor_app(d.meta_m_mut(), discr)? {
-        return Ok(DR::rfl(false));
-    }
-    crate::sym::d_simp::reduce::dsimp_proj(d, e.clone())
 }
 
 // ----- ApplyControlFlow.lean
@@ -631,18 +595,6 @@ pub fn entry_short_circuit_proc(d: &mut SimpM<'_>, e: Expr) -> Res<R> {
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec.0.Lean.Meta.Tactic.BVDecide.Normalize.toBitVecOfNatProc", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn entry_to_bit_vec_of_nat_proc(d: &mut SimpM<'_>, e: Expr) -> Res<R> {
     to_bit_vec_of_nat_proc(d, &e)
-}
-
-/// `dsimpProj' e`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Reduction.0.Lean.Meta.Tactic.BVDecide.Normalize.dsimpProj'",
-    boxed
-)]
-pub fn entry_dsimp_proj_q(
-    d: &mut DSimpM<'_>,
-    e: Expr,
-) -> Res<lean_types::lean::meta::sym::d_simp::d_simp_m::Result> {
-    dsimp_proj_q(d, &e)
 }
 
 /// `applyIteSimproc headSyms e`.

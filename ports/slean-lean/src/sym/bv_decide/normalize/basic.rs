@@ -1,4 +1,4 @@
-//! Port of the first-order parts of Lean v4.36.0's
+//! Port of the first-order parts of Lean v4.35.0's
 //! `src/Lean/Meta/Tactic/BVDecide/Normalize/Basic.lean` (Copyright (c) 2024 Lean FRO, LLC,
 //! Apache 2.0): the normalizer's targets, modes, contexts, cache selectors, hypothesis rewriting
 //! (`Hyp.applySimpResult`/`applyDSimpResult`, `PreProcessM.simpHyp`/`dsimpHyp`,
@@ -97,10 +97,7 @@ pub fn hyp_source_msg(s: &HypSource) -> MessageData {
             hyp_source_msg(&hyp_source_strip_flatten(s)),
         ),
         HypSourceView::Grind => of_str("grind state"),
-        _ => match s.view() {
-            HypSourceView::Cegar => of_str("cegar refinement loop"),
-            _ => unreachable!(),
-        },
+        _ => unreachable!(),
     }
 }
 
@@ -132,18 +129,10 @@ pub fn mode_adjust_config(m: &Mode, config: BVDecideConfig) -> BVDecideConfig {
     }
 }
 
-/// `PreProcessContext.new mode config keepCaches`.
-pub fn pre_process_context_new(
-    mode: &Mode,
-    config: &BVDecideConfig,
-    keep_caches: Option<bool>,
-) -> PreProcessContext {
-    let adjusted = mode_adjust_config(mode, config.clone());
-
-    {
-        let keep = keep_caches.unwrap_or_else(|| config.uf() || mode_is_push(mode));
-        PreProcessContext::mk(adjusted, mode.clone(), keep)
-    }
+/// `PreProcessContext.new mode config`: the configuration without the options `mode` does not
+/// support.
+pub fn pre_process_context_new(mode: &Mode, config: &BVDecideConfig) -> PreProcessContext {
+    PreProcessContext::mk(mode_adjust_config(mode, config.clone()), mode.clone())
 }
 
 /// `TacticContext.preProcessContext ctx`: a solve run restricted to the context's types.
@@ -153,7 +142,7 @@ pub fn tactic_context_pre_process_context(
     use lean_types::lean::meta::tactic::bv_decide::normalize::basic::ModeApi;
     use lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContextApi;
     let mode = Mode::solve(ctx.restricted_types().clone());
-    pre_process_context_new(&mode, ctx.config(), None)
+    pre_process_context_new(&mode, ctx.config())
 }
 
 // ----- Cache selectors
@@ -573,14 +562,10 @@ pub fn entry_mode_adjust_config(m: &Mode, config: BVDecideConfig) -> BVDecideCon
     mode_adjust_config(m, config)
 }
 
-/// `PreProcessContext.new mode config keepCaches`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.PreProcessContext.new", boxed)]
-pub fn entry_pre_process_context_new(
-    mode: Mode,
-    config: BVDecideConfig,
-    keep_caches: &lean_types::Option<lean_types::Boxed<bool>>,
-) -> PreProcessContext {
-    pre_process_context_new(&mode, &config, keep_caches.get().map(|b| b.view()))
+/// `PreProcessContext.new mode config`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.PreProcessContext.new")]
+pub fn entry_pre_process_context_new(mode: Mode, config: BVDecideConfig) -> PreProcessContext {
+    pre_process_context_new(&mode, &config)
 }
 
 /// `TacticContext.preProcessContext ctx`.
@@ -813,10 +798,10 @@ pub(crate) fn empty_caches() -> Caches {
     Caches::mk(empty_phash(), empty_phash(), empty_phash(), empty_phash())
 }
 
-/// `PreProcessM.dropPassCaches`: the passes' caches dropped, unless the context keeps them.
+/// `PreProcessM.dropPassCaches`: the passes' caches dropped, except in push mode, whose caches
+/// are handed to the next invocation.
 pub fn drop_pass_caches(m: &mut PreProcessM<'_>) -> Res<()> {
-    let keep = m.ctx().keep_caches();
-    if !keep {
+    if !mode_is_push(m.ctx().mode()) {
         set_caches(m, empty_caches());
     }
     Ok(())
@@ -940,10 +925,7 @@ pub(crate) fn theorems_rewrite_simproc(
 pub(crate) fn empty_theorems() -> lean_types::lean::meta::sym::simp::theorems::Theorems {
     use lean_types::lean::meta::sym::simp::theorems::{Theorems, TheoremsApi};
 
-    Theorems::mk(
-        Value::from_obj(empty_phash()),
-        Value::from_obj(empty_phash()),
-    )
+    Theorems::mk(Value::from_obj(empty_phash()))
 }
 
 /// `{ target }`: `PreProcessM.run`'s initial state (empty caches, type analysis and hypotheses).

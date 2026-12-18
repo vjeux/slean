@@ -1,4 +1,4 @@
-//! Port of `shortCircuitPass`'s body from Lean v4.36.0's
+//! Port of `shortCircuitPass`'s body from Lean v4.35.0's
 //! `src/Lean/Meta/Tactic/BVDecide/Normalize/ShortCircuit.lean` (Copyright (c) 2024 Lean FRO, LLC,
 //! Apache 2.0): the hypotheses simplified with `shortCircuitProc` as the post-procedure. The
 //! compiled pass passes the default simproc closure (`fun _ => return .rfl`, the `pre` of

@@ -1,4 +1,4 @@
-//! Port of `andFlatteningPass` from Lean v4.36.0's
+//! Port of `andFlatteningPass` from Lean v4.35.0's
 //! `src/Lean/Meta/Tactic/BVDecide/Normalize/AndFlatten.lean` (Copyright (c) 2024 Lean FRO, LLC,
 //! Apache 2.0): hypotheses `(x && y) = true` split into `x = true` and `y = true`.
 

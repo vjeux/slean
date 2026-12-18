@@ -75,7 +75,7 @@ pub fn bv_decide_prime(
     let pctx = crate::sym::bv_decide::normalize::basic::tactic_context_pre_process_context(ctx);
     let (r, _state) = Layer::run(&pctx, initial_state(target), gm.reborrow(), |p| {
         let p = &mut p.reborrow();
-        if crate::sym::bv_decide::normalize::bv_normalize(p, None)? {
+        if crate::sym::bv_decide::normalize::bv_normalize(p)? {
             // `.ok ⟨.solvedWithPreProcessing⟩` (`Result` is its certificate at runtime).
             return Ok(Except::ok(
                     crate::lean_globals::lean::meta::tactic::bv_decide::prover::cegar::basic::SOLVED_WITH_PRE_PROCESSING

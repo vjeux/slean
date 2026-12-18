@@ -8570,16 +8570,7 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lean.Meta.Tactic.BVDecide.External" {
-        imports [
-            "Std.Tactic.BVDecide.LRAT.Parser",
-            "Lean.CoreM",
-            "Init.Simproc",
-            "Lean.Cadical.Basic",
-        ];
-        steps [
-            exported l_Lean_Meta_Tactic_BVDecide_External_SatOptions_ofMode___closed__3___boxed__const__1,
-            exported l_Lean_Meta_Tactic_BVDecide_External_SatOptions_addIncremental___closed__2___boxed__const__1,
-        ];
+        imports ["Std.Tactic.BVDecide.LRAT.Parser", "Lean.CoreM", "Init.Simproc"];
     }
     "Lean.Meta.Tactic.BVDecide.LRAT" {
         imports ["Lean.Meta.Tactic.BVDecide.LRAT.Trim", "Lean.Meta.Tactic.BVDecide.LRAT.Cert"];
@@ -8708,8 +8699,8 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec",
         ];
         steps [
-            init l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Normalize_Enums_4181078009____hygCtx___hyg_2_,
-            init l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Normalize_Enums_253798575____hygCtx___hyg_2_,
+            init l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Normalize_Enums_3845294214____hygCtx___hyg_2_,
+            init l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Normalize_Enums_2843671805____hygCtx___hyg_2_,
         ];
     }
     "Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec" {

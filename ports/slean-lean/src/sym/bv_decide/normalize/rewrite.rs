@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/Normalize/Rewrite.lean` (Copyright (c)
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/BVDecide/Normalize/Rewrite.lean` (Copyright (c)
 //! 2025 Lean FRO, LLC, Apache 2.0): the rewriting pass of the fixpoint pipeline, the
 //! `bv_normalize` simp set with the Bitwuzla-style simprocs over a shared operator cache.
 
@@ -41,7 +41,7 @@ lean_obj::import! {
 /// `Sym.Simp.evalGround` (its default configuration) as a simproc.
 fn eval_ground_simproc() -> Obj {
     use lean_types::lean::meta::sym::simp::eval_ground::{EvalStepConfig, EvalStepConfigApi};
-    let config = EvalStepConfig::mk(Nat::small(255), true);
+    let config = EvalStepConfig::mk(Nat::small(255));
     Closure::from_monadic_fn_with::<SimpFamily>(vec![config.into_obj()], 1, |d, caps, mut args| {
         let e = Expr::from_obj(args.pop().expect("one argument"));
         crate::sym::simp::eval_ground::entry_eval_ground(d, EvalStepConfig::cast_ref(&caps[0]), e)

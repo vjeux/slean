@@ -1,6 +1,6 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/External.lean` (Copyright (c) 2024 Lean
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/BVDecide/External.lean` (Copyright (c) 2024 Lean
 //! FRO, LLC, Apache 2.0): running the external SAT solver on a DIMACS problem and reading its
-//! verdict, and the solver options.
+//! verdict.
 //!
 //! The model parser (`ModelParser`) is Rust Parsec over the witness bytes, and
 //! `runInterruptible` polls the solver's process (its output read by two tasks). Safe code over
@@ -8,9 +8,6 @@
 //! (by its `#[lean_export]` attributes).
 
 use lean_obj::{LArray, LString, Nat};
-
-use lean_types::lean::cadical::basic::Solver;
-use lean_types::lean::meta::tactic::bv_decide::external::{SatOptions, SatOptionsApi};
 
 use lean_types::lean::exception::Exception;
 use lean_types::lean::meta::tactic::bv_decide::external::{
@@ -32,7 +29,7 @@ pub(crate) fn throw_error<T>(m: &mut CoreM<'_>, msg: &str) -> Res<T> {
     Err(Exception::error(r, msg))
 }
 
-/// `throwSatTimeout`.
+/// `satQuery`'s error when the solver times out.
 pub fn throw_sat_timeout<T>(m: &mut CoreM<'_>) -> Res<T> {
     let mut err = String::from("The SAT solver timed out while solving the problem.\n");
     err.push_str("Consider increasing the timeout with the `timeout` config option.\n");
@@ -42,87 +39,21 @@ pub fn throw_sat_timeout<T>(m: &mut CoreM<'_>) -> Res<T> {
     throw_error(m, &err)
 }
 
-/// An `Int32` option value.
-fn int32(v: i32) -> Boxed<u32> {
-    Boxed::new(v as u32)
-}
-
-/// `SatOptions.ofMode mode`.
-pub fn sat_options_of_mode(mode: SolverMode) -> SatOptions {
-    let configuration = match mode {
-        SolverMode::Proof => "unsat",
-        SolverMode::Counterexample => "sat",
-        SolverMode::Default => "default",
-    };
-    SatOptions::mk(
-        LString::new(configuration),
-        LArray::from_vec(Vec::new()),
-        LArray::from_vec(vec![Prod::new(LString::new("shrink"), int32(0))]),
-    )
-}
-
-/// `SatOptions.addLrat opts binary`.
-pub fn sat_options_add_lrat(opts: SatOptions, binary: bool) -> SatOptions {
-    let mut long: Vec<LString> = opts.long_options().iter().cloned().collect();
-    long.push(LString::new("lrat"));
-    long.push(LString::new("quiet"));
-    let options = opts
-        .options()
-        .clone()
-        .push(Prod::new(LString::new("binary"), int32(binary as i32)));
-    opts.with_long_options(LArray::from_vec(long))
-        .with_options(options)
-}
-
-/// `SatOptions.addIncremental opts`.
-pub fn sat_options_add_incremental(opts: SatOptions) -> SatOptions {
-    let options = opts
-        .options()
-        .clone()
-        .push(Prod::new(LString::new("ilb"), int32(2)));
-    opts.with_options(options)
-}
-
-/// `SatOptions.toArgs.flag opt` (private).
-pub fn flag(opt: &str) -> String {
-    format!("--{opt}")
-}
-
-/// `SatOptions.toArgs.flagValue opt val` (private).
-pub fn flag_value(opt: &str, val: u32) -> String {
-    format!("--{opt}={}", val as i32)
-}
-
-/// `SatOptions.toArgs opts`: the solver's command-line flags.
-pub fn sat_options_to_args(opts: &SatOptions) -> Vec<String> {
-    let mut args = vec![flag(opts.configuration().as_str())];
-    for o in opts.long_options().iter() {
-        args.push(flag(o.as_str()));
-    }
-    for p in opts.options().iter() {
-        args.push(flag_value(p.fst().as_str(), p.snd().get()));
-    }
-    args
-}
-
-/// `SatOptions.configureSolver opts solver`: the configuration, long options and options
-/// set on the library solver (their results discarded).
-pub fn sat_options_configure_solver(opts: &SatOptions, solver: &Solver) {
-    let _ = crate::sym::cadical::basic::solver_configure(solver, opts.configuration());
-    for o in opts.long_options().iter() {
-        let _ = crate::sym::cadical::basic::solver_set_long_option(solver, o);
-    }
-    for p in opts.options().iter() {
-        let _ = crate::sym::cadical::basic::solver_set_option(solver, p.fst(), p.snd().get());
-    }
-}
-
-/// Version-neutral solver CLI flags for `(mode, binary_proofs)`.
+/// `satQuery`'s solver flags after the two file names: the LRAT proof (binary or not), quiet,
+/// `--shrink=0` (as Bitwuzla sets it), then `solverModeFlags mode`.
 fn solver_cli_args(mode: SolverMode, binary_proofs: bool) -> Vec<String> {
-    sat_options_to_args(&sat_options_add_lrat(
-        sat_options_of_mode(mode),
-        binary_proofs,
-    ))
+    let mode_flag = match mode {
+        SolverMode::Proof => "--unsat",
+        SolverMode::Counterexample => "--sat",
+        SolverMode::Default => "--default",
+    };
+    vec![
+        "--lrat".to_string(),
+        format!("--binary={binary_proofs}"),
+        "--quiet".to_string(),
+        "--shrink=0".to_string(),
+        mode_flag.to_string(),
+    ]
 }
 
 /// `ModelParser.parse.run bytes` (`Std.Internal.Parsec.ByteArray.Parser.run`): the assignment,
@@ -269,70 +200,6 @@ fn sat_query_external(
 }
 
 // ----- C entries (the compiled signatures' argument forms)
-
-/// `throwSatTimeout`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.throwSatTimeout", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
-pub fn entry_throw_sat_timeout(m: &mut CoreM<'_>) -> Res<lean_obj::Obj> {
-    throw_sat_timeout(m)
-}
-
-/// `SatOptions.ofMode mode`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.ofMode", boxed, repr(x0 = u8))]
-pub fn entry_of_mode(mode: SolverMode) -> SatOptions {
-    sat_options_of_mode(mode)
-}
-
-/// `SatOptions.addLrat opts binary`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.addLrat", boxed)]
-pub fn entry_add_lrat(opts: SatOptions, binary: bool) -> SatOptions {
-    sat_options_add_lrat(opts, binary)
-}
-
-/// `SatOptions.addIncremental opts`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.addIncremental")]
-pub fn entry_add_incremental(opts: SatOptions) -> SatOptions {
-    sat_options_add_incremental(opts)
-}
-
-/// `SatOptions.toArgs.flag opt`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.SatOptions.toArgs.flag",
-    boxed
-)]
-pub fn entry_flag(opt: &LString) -> LString {
-    LString::new(&flag(opt.as_str()))
-}
-
-/// `SatOptions.toArgs.flagValue opt val`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.External.0.Lean.Meta.Tactic.BVDecide.External.SatOptions.toArgs.flagValue",
-    boxed
-)]
-pub fn entry_flag_value(opt: &LString, val: u32) -> LString {
-    LString::new(&flag_value(opt.as_str(), val))
-}
-
-/// `SatOptions.toArgs opts`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.toArgs", boxed)]
-pub fn entry_to_args(opts: &SatOptions) -> LArray<LString> {
-    LArray::from_vec(
-        sat_options_to_args(opts)
-            .iter()
-            .map(|s| LString::new(s))
-            .collect(),
-    )
-}
-
-/// `SatOptions.configureSolver opts solver`.
-#[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.External.SatOptions.configureSolver",
-    world,
-    boxed
-)]
-pub fn entry_configure_solver(opts: &SatOptions, solver: &Solver) -> lean_obj::Obj {
-    sat_options_configure_solver(opts, solver);
-    lean_obj::Obj::boxed(0)
-}
 
 /// `satQuery solverPath problemPath proofOutput timeout binaryProofs mode`.
 #[allow(clippy::too_many_arguments)]
@@ -813,20 +680,4 @@ pub fn entry_run_interruptible(
     >,
 > {
     run_interruptible(m, timeout, args)
-}
-
-/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
-/// use, and kept persistent.
-pub mod lean_consts {
-    use lean_obj::cst::{boxed, nat};
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.addIncremental._closed_2._boxed_const_1", module = "Lean.Meta.Tactic.BVDecide.External")] pub c_l_lean_meta_tactic_bvdecide_external_satoptions_addincremental_closed_2_boxed_const_1 "Lean.Meta.Tactic.BVDecide.External.SatOptions.addIncremental._closed_2._boxed_const_1" = {
-        let v1141_x_1 = nat(2);
-        let x_1 = ({ let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v1141_x_1); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) }) as u32;
-        boxed(x_1 as usize)
-    } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.External.SatOptions.ofMode._closed_3._boxed_const_1", module = "Lean.Meta.Tactic.BVDecide.External")] pub c_l_lean_meta_tactic_bvdecide_external_satoptions_ofmode_closed_3_boxed_const_1 "Lean.Meta.Tactic.BVDecide.External.SatOptions.ofMode._closed_3._boxed_const_1" = {
-        let v1142_x_1 = nat(0);
-        let x_1 = ({ let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&v1142_x_1); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) }) as u32;
-        boxed(x_1 as usize)
-    } }
 }

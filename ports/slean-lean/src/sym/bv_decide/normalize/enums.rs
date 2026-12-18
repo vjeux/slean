@@ -1,8 +1,7 @@
-//! Port of the first-order parts of Lean v4.36.0's
+//! Port of the first-order parts of Lean v4.35.0's
 //! `src/Lean/Meta/Tactic/BVDecide/Normalize/Enums.lean` (Copyright (c) 2025 Lean FRO, LLC,
-//! Apache 2.0): the enum translation's name scheme (`getBitVecSize`, `mkRealizedName`,
-//! `isRealizedName?`, `enumToBitVecType?`) and its simprocs (`enumToBitVecCtor`,
-//! `enumEqToBitVecEq`). The realizers (`realizeConst` continuations), `mkCondChain` and
+//! Apache 2.0): the enum translation's names (`getBitVecSize`, `declName.suffix` for each
+//! translation) and its simprocs (`enumToBitVecCtor`, `enumEqToBitVecEq`). The realizers (`realizeConst` continuations), `mkCondChain` and
 //! `enumCases` (closure arguments) and `enumsPass` stay Lean's.
 
 use crate::core::rt::trace::MetaStack;
@@ -40,73 +39,9 @@ pub fn get_bit_vec_size(domain_size: &Nat) -> Nat {
     }
 }
 
-/// `mkRealizedName env declName suffix`: `declName.suffix`, private.
-pub fn mk_realized_name(env: &LeanEnvironment, decl_name: &Name, suffix: &str) -> Name {
-    crate::core::modifiers::mk_private_name(env, Name::str(decl_name.clone(), LString::new(suffix)))
-}
-
-/// `isRealizedName?.isSupportedSuffix s`.
-pub fn is_supported_suffix(s: &str) -> bool {
-    s == ENUM_TO_BIT_VEC_SUFFIX
-        || s == EQ_IFF_ENUM_TO_BIT_VEC_EQ_SUFFIX
-        || s == ENUM_TO_BIT_VEC_LE_SUFFIX
-        || s == MATCH_EQ_COND_SUFFIX
-}
-
-/// `isRealizedName? env name`: the declaration and suffix a realized name was made from.
-pub fn is_realized_name_q(env: &LeanEnvironment, name: &Name) -> Option<(Name, LString)> {
-    let NameView::Str { pre: p, str: s } = name.view() else {
-        return None;
-    };
-    if !is_supported_suffix(s.as_str()) {
-        return None;
-    }
-    let unexported = crate::env::environment::set_exporting(env.clone(), false);
-    let cands = [
-        p.clone(),
-        crate::core::private_name::private_to_user_name(p.clone()),
-    ];
-    let decl_name = cands
-        .into_iter()
-        .find(|c| crate::env::environment::contains(unexported.clone(), c.clone(), true))?;
-    if !lean_types::externs::init::prelude::name_beq(
-        name,
-        &mk_realized_name(env, &decl_name, s.as_str()),
-    ) {
-        return None;
-    }
-    Some((decl_name, s.clone()))
-}
-
-/// `enumToBitVecType? env fn`: the enum an `enumToBitVec` function translates.
-pub fn enum_to_bit_vec_type_q(env: &LeanEnvironment, f: &Name) -> Option<Name> {
-    let NameView::Str { str: s, .. } = f.view() else {
-        return None;
-    };
-    if s.as_str() != ENUM_TO_BIT_VEC_SUFFIX {
-        return None;
-    }
-    let unexported = crate::env::environment::set_exporting(env.clone(), false);
-    let found = crate::env::environment::find_q(unexported, f.clone(), false);
-    let decl = found.get()?;
-    let ty = crate::data::vocab::declaration::ci_type(decl);
-    let ExprView::ForallE { binder_type, .. } = ty.view() else {
-        return None;
-    };
-    let ExprView::Const {
-        decl_name: enum_type,
-        ..
-    } = binder_type.view()
-    else {
-        return None;
-    };
-    if !lean_types::externs::init::prelude::name_beq(
-        f,
-        &mk_realized_name(env, enum_type, ENUM_TO_BIT_VEC_SUFFIX),
-    ) {
-        return None;
-    }
-    Some(enum_type.clone())
+/// `Name.str declName suffix`: the name of one of `declName`'s translations.
+fn realized_name(decl_name: &Name, suffix: &str) -> Name {
+    Name::str(decl_name.clone(), LString::new(suffix))
 }
 
 /// `enumToBitVecCtor e`: `T.enumToBitVec T.ctor` as the constructor's index.
@@ -121,13 +56,13 @@ pub fn enum_to_bit_vec_ctor(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
     let ExprView::Const { decl_name: a, .. } = arg.view() else {
         return Ok(rfl());
     };
-    let env = {
-        use crate::core::rt::core_m::CoreOps;
-        d.meta_m().inner().env()
-    };
-    let Some(p) = enum_to_bit_vec_type_q(&env, f) else {
+    let NameView::Str { pre: p, str: s } = f.view() else {
         return Ok(rfl());
     };
+    if s.as_str() != ENUM_TO_BIT_VEC_SUFFIX {
+        return Ok(rfl());
+    }
+    let p = p.clone();
     if !super::procs::is_enum_type(d.meta_m_mut(), &p)? {
         return Ok(rfl());
     }
@@ -136,7 +71,7 @@ pub fn enum_to_bit_vec_ctor(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
         // `unreachable!` at `SimpM`: the panic, then `SimpM`'s `default` (`throwError "<default>"`).
         return crate::sym::simp::simp_m::panic_default(
             d,
-            "PANIC at _private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecCtor Lean.Meta.Tactic.BVDecide.Normalize.Enums:423:51: unreachable code has been reached",
+            "PANIC at _private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecCtor Lean.Meta.Tactic.BVDecide.Normalize.Enums:392:51: unreachable code has been reached",
         );
     };
     let ctors: Vec<Name> = val.ctors().iter().cloned().collect();
@@ -469,7 +404,7 @@ fn realize_const(
 /// map from each constructor to its index.
 pub fn get_enum_to_bit_vec_for(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Name> {
     use lean_obj::Value as _;
-    let name = mk_realized_name(&env_of(m), decl_name, ENUM_TO_BIT_VEC_SUFFIX);
+    let name = realized_name(decl_name, ENUM_TO_BIT_VEC_SUFFIX);
     realize_const(
         m,
         decl_name,
@@ -606,7 +541,7 @@ pub fn enum_cases<C>(
 /// x.enumToBitVec = y.enumToBitVec`, proved through an inverse of `enumToBitVec`.
 pub fn get_eq_iff_enum_to_bit_vec_eq_for(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Name> {
     use lean_obj::Value as _;
-    let name = mk_realized_name(&env_of(m), decl_name, EQ_IFF_ENUM_TO_BIT_VEC_EQ_SUFFIX);
+    let name = realized_name(decl_name, EQ_IFF_ENUM_TO_BIT_VEC_EQ_SUFFIX);
     realize_const(
         m,
         decl_name,
@@ -620,7 +555,7 @@ pub fn get_eq_iff_enum_to_bit_vec_eq_for(m: &mut MetaM<'_>, decl_name: &Name) ->
 fn eq_iff_body(m: &mut MetaM<'_>, decl_name: &Name, name: &Name) -> Res<()> {
     use crate::meta::basic::MetaOps;
     use lean_types::lean::declaration::InductiveValApi;
-    let inductive_info = induct_info_or_panic(m, decl_name, "getEqIffEnumToBitVecEqFor", 158, 60)?;
+    let inductive_info = induct_info_or_panic(m, decl_name, "getEqIffEnumToBitVecEqFor", 128, 60)?;
     let level_param_names = inductive_info.to_constant_val().level_params().clone();
     let level_params = level_params_of(&level_param_names);
     let enum_to_bit_vec =
@@ -702,7 +637,7 @@ fn eq_iff_body(m: &mut MetaM<'_>, decl_name: &Name, name: &Name) -> Res<()> {
 /// BitVec.ofNat w (domainSize - 1)`, by cases and `decide`.
 pub fn get_enum_to_bit_vec_le_for(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Name> {
     use lean_obj::Value as _;
-    let name = mk_realized_name(&env_of(m), decl_name, ENUM_TO_BIT_VEC_LE_SUFFIX);
+    let name = realized_name(decl_name, ENUM_TO_BIT_VEC_LE_SUFFIX);
     realize_const(
         m,
         decl_name,
@@ -715,7 +650,7 @@ pub fn get_enum_to_bit_vec_le_for(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Na
 
 fn le_body(m: &mut MetaM<'_>, decl_name: &Name, name: &Name) -> Res<()> {
     use lean_types::lean::declaration::InductiveValApi;
-    let inductive_info = induct_info_or_panic(m, decl_name, "getEnumToBitVecLeFor", 217, 60)?;
+    let inductive_info = induct_info_or_panic(m, decl_name, "getEnumToBitVecLeFor", 187, 60)?;
     let level_param_names = inductive_info.to_constant_val().level_params().clone();
     let level_params = level_params_of(&level_param_names);
     let enum_to_bit_vec =
@@ -809,7 +744,7 @@ pub fn handle_simple_enum(
 ) -> Res<lean_types::lean::declaration::Declaration> {
     use lean_obj::Value as _;
     use lean_types::lean::declaration::{ConstructorValApi, InductiveValApi};
-    let (level_param_names, u, discr_type) = matcher_shape(m, decl_name, "handleSimpleEnum", 272)?;
+    let (level_param_names, u, discr_type) = matcher_shape(m, decl_name, "handleSimpleEnum", 242)?;
     let level_params = level_params_of(&level_param_names);
     let induct_name = inductive_info.to_constant_val().name().clone();
     let (ty, value) = with_local_decl_d(m, BINDER_A.get(), Expr::sort(u), |m, a| {
@@ -893,7 +828,7 @@ pub fn handle_enum_with_default(
 ) -> Res<lean_types::lean::declaration::Declaration> {
     use lean_types::lean::declaration::{ConstructorValApi, InductiveValApi};
     let (level_param_names, u, discr_type) =
-        matcher_shape(m, decl_name, "handleEnumWithDefault", 312)?;
+        matcher_shape(m, decl_name, "handleEnumWithDefault", 282)?;
     let level_params = level_params_of(&level_param_names);
     let induct_name = inductive_info.to_constant_val().name().clone();
     let (ty, value) = with_local_decl_d(m, BINDER_A.get(), Expr::sort(u), |m, a| {
@@ -1001,7 +936,7 @@ pub fn get_match_eq_cond_for_aux(
     kind: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::MatchKind,
 ) -> Res<Name> {
     use lean_obj::Value as _;
-    let name = mk_realized_name(&env_of(m), decl_name, MATCH_EQ_COND_SUFFIX);
+    let name = realized_name(decl_name, MATCH_EQ_COND_SUFFIX);
     realize_const(
         m,
         decl_name,
@@ -1248,7 +1183,8 @@ pub fn postprocess(m: &mut PreM<'_>, goal: &lean_types::lean::expr::MVarId) -> R
                         checked = checked.insert(e.clone());
                         // `processor e`
                         if !seen.contains(&h) {
-                            if let Some((enum_type, val)) = enum_to_bit_vec_arg(m, &e)? {
+                            let (enum_type, val) = enum_to_bit_vec_arg(m, &e)?;
+                            {
                                 if relevant_index.contains(&enum_type) {
                                     let le = get_enum_to_bit_vec_le_for(meta(m), &enum_type)?;
                                     let v = mk_app_m(meta(m), &le, vec![val])?;
@@ -1322,26 +1258,29 @@ fn is_enum_to_bit_vec_app(e: &Expr) -> bool {
     s.as_str() == ENUM_TO_BIT_VEC_SUFFIX && !crate::data::vocab::expr::has_loose_bvars(e)
 }
 
-/// `let .app (.const fn ..) val := e | unreachable!; let some enumType := enumToBitVecType? env fn`.
-fn enum_to_bit_vec_arg(m: &mut PreM<'_>, e: &Expr) -> Res<Option<(Name, Expr)>> {
+/// `let .app (.const (.str enumType _) ..) val := e | unreachable!`.
+fn enum_to_bit_vec_arg(m: &mut PreM<'_>, e: &Expr) -> Res<(Name, Expr)> {
     let parts = match e.view() {
         ExprView::App { r#fn, arg } => match r#fn.view() {
-            ExprView::Const { decl_name, .. } => Some((decl_name.clone(), arg.clone())),
+            ExprView::Const { decl_name, .. } => match decl_name.view() {
+                NameView::Str { pre, .. } => Some((pre.clone(), arg.clone())),
+                _ => None,
+            },
             _ => None,
         },
         _ => None,
     };
-    let Some((f, val)) = parts else {
-        return crate::meta::imports::panic_meta(
+    match parts {
+        Some(parts) => Ok(parts),
+        None => crate::meta::imports::panic_meta(
             meta(m),
             &format!("{PRIVATE}.enumsPass.postprocess"),
             MODULE,
-            534,
-            43,
+            503,
+            58,
             UNREACHABLE,
-        );
-    };
-    Ok(enum_to_bit_vec_type_q(&env_of(meta(m)), &f).map(|t| (t, val)))
+        ),
+    }
 }
 
 /// `getConstInfoInduct constName`.
@@ -1383,47 +1322,6 @@ pub fn entry_get_bit_vec_size(domain_size: &Nat) -> Nat {
     get_bit_vec_size(domain_size)
 }
 
-/// `mkRealizedName env declName suffix`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.mkRealizedName",
-    boxed
-)]
-pub fn entry_mk_realized_name(env: &LeanEnvironment, decl_name: Name, suffix: LString) -> Name {
-    mk_realized_name(env, &decl_name, suffix.as_str())
-}
-
-/// `isRealizedName?.isSupportedSuffix s`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.isRealizedName?.isSupportedSuffix",
-    boxed
-)]
-pub fn entry_is_supported_suffix(s: &LString) -> bool {
-    is_supported_suffix(s.as_str())
-}
-
-/// `isRealizedName? env name`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.isRealizedName?"
-)]
-pub fn entry_is_realized_name_q(
-    env: LeanEnvironment,
-    name: Name,
-) -> lean_types::Option<lean_types::Prod<Name, LString>> {
-    match is_realized_name_q(&env, &name) {
-        Some((d, s)) => lean_types::Option::some(lean_types::Prod::new(d, s)),
-        None => lean_types::Option::none(),
-    }
-}
-
-/// `enumToBitVecType? env fn`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecType?")]
-pub fn entry_enum_to_bit_vec_type_q(env: LeanEnvironment, f: Name) -> lean_types::Option<Name> {
-    match enum_to_bit_vec_type_q(&env, &f) {
-        Some(n) => lean_types::Option::some(n),
-        None => lean_types::Option::none(),
-    }
-}
-
 /// `enumToBitVecCtor e`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecCtor",
@@ -1445,7 +1343,7 @@ pub fn entry_enum_eq_to_bit_vec_eq(
 
 /// `enumToBitVecSuffix`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecSuffix",
+    "Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecSuffix",
     module = "Lean.Meta.Tactic.BVDecide.Normalize.Enums"
 )]
 pub fn entry_enum_to_bit_vec_suffix() -> LString {

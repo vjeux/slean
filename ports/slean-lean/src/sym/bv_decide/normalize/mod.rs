@@ -1,4 +1,4 @@
-//! Ports of `Lean.Meta.Tactic.BVDecide.Normalize`, Lean v4.36.0's
+//! Ports of `Lean.Meta.Tactic.BVDecide.Normalize`, Lean v4.35.0's
 //! `src/Lean/Meta/Tactic/BVDecide/Normalize/`.
 
 pub mod ac;
@@ -98,22 +98,17 @@ pub fn with_caches<R>(
     Ok(res)
 }
 
-/// `bvNormalize hyps?`: the hypotheses (`hyps?`, or those collected from the target) run through
-/// the preprocessing pipeline; `true` when a pass closed the goal.
-pub fn bv_normalize(m: &mut PreProcessM<'_>, hyps: Option<lean_obj::LArray<Hyp>>) -> Res<bool> {
+/// `bvNormalize`: the hypotheses collected from the target run through the preprocessing
+/// pipeline; `true` when a pass closed the goal.
+pub fn bv_normalize(m: &mut PreProcessM<'_>) -> Res<bool> {
     crate::core::rt::trace::with_trace_node(
         m,
         META_TACTIC_BV.get(),
         crate::core::rt::trace::bool_trace_result,
         |_, _| Ok(crate::core::rt::message::of_str("Preprocessing goal")),
-        move |m| {
-            match hyps {
-                Some(hyps) => m.state().update(|s| s.with_hypotheses(hyps)),
-                None => {
-                    if collect_hyps::collect_target_hyps(m)? {
-                        return Ok(true);
-                    }
-                }
+        |m| {
+            if collect_hyps::collect_target_hyps(m)? {
+                return Ok(true);
             }
             with_caches(m, run_pipeline)
         },
@@ -171,13 +166,10 @@ pub fn entry_pass_pipeline(m: &mut PreProcessM<'_>) -> Res<lean_types::List<Pass
     Ok(pass_pipeline(m))
 }
 
-/// `bvNormalize hyps?`.
+/// `bvNormalize`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.bvNormalize", boxed)]
-pub fn entry_bv_normalize(
-    m: &mut PreProcessM<'_>,
-    hyps: &lean_types::Option<lean_obj::LArray<Hyp>>,
-) -> Res<bool> {
-    bv_normalize(m, hyps.get().cloned())
+pub fn entry_bv_normalize(m: &mut PreProcessM<'_>) -> Res<bool> {
+    bv_normalize(m)
 }
 
 /// `bvNormalize.runPipeline`.

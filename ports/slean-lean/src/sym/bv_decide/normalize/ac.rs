@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/Normalize/AC.lean` (Copyright (c) 2025
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/BVDecide/Normalize/AC.lean` (Copyright (c) 2025
 //! Lean FRO, LLC, Apache 2.0): `bv_ac_nf`'s canonicalization of the two sides of an equation
 //! over an associative-commutative operator (bitvector multiplication), sharing their common
 //! factors, proved by `ac_rfl`.
