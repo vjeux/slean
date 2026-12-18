@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/DecLevel.lean` and `src/Lean/Meta/CtorRecognizer.lean`
+//! Port of Lean v4.37.0's `src/Lean/Meta/DecLevel.lean` and `src/Lean/Meta/CtorRecognizer.lean`
 //! (Copyright Microsoft Corporation, Apache 2.0) on SAFETY.md's safe API: `decLevel?` (the
 //! predecessor of a universe level, assigning `?u := succ ?v` when needed), `getDecLevel`, and the
 //! constructor-application recognizers (`isConstructorApp?`, `constructorApp?`, their primed
@@ -11,7 +11,7 @@ use crate::core::rt::message::of_level;
 use crate::core::rt::views::*;
 use crate::m;
 use lean_obj::Nat;
-use lean_types::lean::declaration::{ConstantInfoView, ConstructorVal, ConstructorValApi as _};
+use lean_types::lean::declaration::{ConstantInfoView, ConstructorVal};
 
 crate::static_name! {
     N_NAT_SUCC = "Nat.succ";
@@ -161,12 +161,11 @@ pub fn is_constructor_app_prime_q(
     m: &mut MetaM<'_>,
     e: &Expr,
 ) -> MetaResult<Option<ConstructorVal>> {
-    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     {
-        if let Some((_, k)) = crate::meta::offset::is_offset_q(m, e)? {
-            if k.is_zero() {
-                return Ok(None);
-            }
+        // `k = 0` (e.g. `0 + 0`): `e` may still reduce to a constructor, so it falls through.
+        if let Some((_, k)) = crate::meta::offset::is_offset_q(m, e)?
+            && !k.is_zero()
+        {
             return nat_succ_val(m);
         }
         if let Some(r) = is_constructor_app_q(m, e)? {
@@ -217,12 +216,11 @@ pub fn constructor_app_prime_q(
     m: &mut MetaM<'_>,
     e: &Expr,
 ) -> MetaResult<Option<(ConstructorVal, Vec<Expr>)>> {
-    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     {
-        if let Some((e2, k)) = crate::meta::offset::is_offset_q(m, e)? {
-            if k.is_zero() {
-                return Ok(None);
-            }
+        // `k = 0` (e.g. `0 + 0`): `e` may still reduce to a constructor, so it falls through.
+        if let Some((e2, k)) = crate::meta::offset::is_offset_q(m, e)?
+            && !k.is_zero()
+        {
             let Some(val) = nat_succ_val(m)? else {
                 return Ok(None);
             };

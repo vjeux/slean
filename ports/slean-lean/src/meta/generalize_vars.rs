@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/GeneralizeVars.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Meta/GeneralizeVars.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: the free variables `induction`/`cases`/`generalize`
 //! revert along with their targets (`getFVarsToGeneralize`), and the forbidden set of variables
 //! the targets' types depend on (`mkGeneralizationForbiddenSet`).
@@ -12,7 +12,6 @@ use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use slean_rt::containers::TreeSetExt as _;
 use slean_rt::containers::name::quick_cmp;
 
-// Used up to v4.36 only (the ports below are held on v4.37).
 use lean_types::lean::util::collect_f_vars::State;
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use slean_rt::containers::HashSetExt as _;
@@ -33,6 +32,7 @@ fn fvar_id(e: &Expr) -> Option<FVarId> {
     }
 }
 
+/// `CollectFVars.State.ofFVarSet set`: the state already holding `set`, no free variable listed.
 fn state_with(set: FVarIdSet) -> State {
     State::mk(HashSet::empty(), set, LArray::new())
 }
@@ -75,7 +75,6 @@ pub fn mk_generalization_forbidden_set(
     targets: &[Expr],
     forbidden: FVarIdSet,
 ) -> R<FVarIdSet> {
-    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     {
         let mut s = state_with(forbidden);
         let mut todo: Vec<FVarId> = Vec::new();

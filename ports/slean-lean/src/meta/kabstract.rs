@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/KAbstract.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Meta/KAbstract.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: `kabstract`, abstracting the instances of a pattern
 //! (up to reducible-free `isDefEq`) by a bound variable.
 
@@ -9,7 +9,6 @@ use crate::meta::imports::MetaResult;
 
 use lean_types::init::meta_types::Occurrences;
 
-// Used up to v4.36 only (the ports below are held on v4.37).
 use crate::meta::basic::MetaOps;
 use lean_obj::{LArray, Nat};
 use lean_types::init::meta_types::OccurrencesView;
@@ -101,16 +100,12 @@ struct Abstracter<'a> {
     p_head_idx: HeadIndex,
     p_num_args: Nat,
     occs: &'a Occurrences,
-    /// The `StateRefT Nat`: the next occurrence's index (from 1).
+    /// The state's `Nat`: the next occurrence's index (from 1).
     next: usize,
-    /// How many subterms have passed the head test so far (each then runs `isDefEq`).
-    candidates: u64,
-    /// Shared subterms of `e` whose visit met no candidate, by address, with the heartbeats the
-    /// visit counted. Such a visit runs no `isDefEq`, changes no state and returns the subterm
-    /// itself (every `update*` gets its own children back), so visiting the subterm again (Lean
-    /// re-walks every occurrence of a shared subterm) returns it at once and charges the same
-    /// heartbeats. The subterms are `e`'s, alive for the whole call.
-    clean: slean_leanobj::fx::FxHashMap<usize, u64>,
+    /// The state's `Std.HashSet Expr`: the subterms whose traversal found no match since the
+    /// metavariable context last changed, not visited again. It does not depend on the offset,
+    /// which only abstracts a match, and a candidate has no loose bound variables.
+    clean: slean_leanobj::fx::FxHashSet<crate::meta_match::util::ExprKey>,
 }
 
 impl Abstracter<'_> {
@@ -158,20 +153,30 @@ impl Abstracter<'_> {
         })
     }
 
-    /// `visit e offset`, skipping the shared subterms already visited without a candidate.
+    /// `visit e offset`: an application, annotation, projection or binder whose traversal
+    /// found no match is recorded, and not visited again.
     fn visit(&mut self, m: &mut MetaM<'_>, e: &Expr, offset: u32) -> MetaResult<Expr> {
-        if e.obj().is_likely_unshared() {
-            return self.visit_node(m, e, offset);
-        }
-        if let Some(&cost) = self.clean.get(&e.obj().addr()) {
-            slean_leanobj::abi::add_heartbeats(cost);
+        let cacheable = matches!(
+            e.view(),
+            ExprView::App { .. }
+                | ExprView::Mdata { .. }
+                | ExprView::Proj { .. }
+                | ExprView::LetE { .. }
+                | ExprView::Lam { .. }
+                | ExprView::ForallE { .. }
+        );
+        if cacheable
+            && self
+                .clean
+                .contains(&crate::meta_match::util::ExprKey(e.clone()))
+        {
             return Ok(e.clone());
         }
-        let (candidates, h0) = (self.candidates, slean_leanobj::abi::heartbeats());
+        let i = self.next;
         let r = self.visit_node(m, e, offset)?;
-        if self.candidates == candidates {
-            let cost = slean_leanobj::abi::heartbeats().saturating_sub(h0);
-            self.clean.insert(e.obj().addr(), cost);
+        if cacheable && self.next == i {
+            self.clean
+                .insert(crate::meta_match::util::ExprKey(e.clone()));
         }
         Ok(r)
     }
@@ -200,12 +205,13 @@ impl Abstracter<'_> {
         if !self.head_test(e) {
             return self.visit_children(m, e, offset);
         }
-        self.candidates += 1;
         let mctx = m.mctx();
         if m.is_def_eq(e.clone(), self.p.clone())? {
             let i = self.next;
             self.next += 1;
             if occs_contains(self.occs, i) {
+                // The metavariable context changed: no traversal is known match-free anymore.
+                self.clean.clear();
                 Ok(Expr::bvar(Nat::small(offset as usize)))
             } else {
                 m.set_mctx(mctx);
@@ -219,7 +225,6 @@ impl Abstracter<'_> {
 
 /// `kabstract e p occs`.
 pub fn kabstract(m: &mut MetaM<'_>, e: &Expr, p: &Expr, occs: &Occurrences) -> MetaResult<Expr> {
-    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     {
         let e = m.instantiate_mvars(e.clone());
         if p.is_fvar() && matches!(occs.view(), OccurrencesView::All) {
@@ -235,8 +240,7 @@ pub fn kabstract(m: &mut MetaM<'_>, e: &Expr, p: &Expr, occs: &Occurrences) -> M
             p_num_args: crate::core::head_index::head_num_args(p),
             occs,
             next: 1,
-            candidates: 0,
-            clean: slean_leanobj::fx::FxHashMap::default(),
+            clean: Default::default(),
         };
         a.visit(m, &e, 0)
     }
