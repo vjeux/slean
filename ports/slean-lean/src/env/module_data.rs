@@ -12,6 +12,7 @@ use lean_types::init::prelude::{Name, NameApi};
 use lean_types::init::system::file_path::FilePath;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::compacted_region::CompactedRegion;
+use lean_types::lean::const_trie::ImportedConsts;
 use lean_types::lean::declaration::{ConstantInfo, ConstantValApi};
 use lean_types::lean::environment::{
     AsyncMode, AsyncModeView, EnvExtensionApi, EnvironmentHeaderApi, KernelEnvironmentApi,
@@ -175,9 +176,15 @@ pub fn mk_module_data(
         header.imports().clone(),
         const_names,
         constants,
+        // Every olean part of a module carries the same IR (`declMapExt`): the exported level's
+        // extra constants, the `.ir` part listing the rest.
         crate::compiler_ir::compiler::ir::compiler_m::get_ir_extra_const_names(
             env.clone(),
-            lean_types::lean::environment::OLeanLevel::from_repr(level as u8),
+            if header.is_module() {
+                OLeanLevel::Exported
+            } else {
+                OLeanLevel::Private
+            },
             false,
         ),
         entries,
@@ -287,9 +294,8 @@ fn write_module_slean(
     Ok(Obj::boxed(0))
 }
 
-/// `writeModule`'s own parts: the `.olean` files Lean writes. v4.37 adds the constant tries to each
-/// part before saving (`ModuleData.setupTries`), which this port does not build: there Lean's
-/// compiled function runs (held by ports-compat).
+/// `writeModule`'s own parts: the `.olean` files Lean writes, each with its constant tries
+/// (`ModuleData.setupTries`).
 fn write_module_parts(
     env: LeanEnvironment,
     fname: FilePath,
@@ -330,25 +336,41 @@ fn write_module_parts(
         Ok(Obj::boxed(0))
     } else {
         let data = mk_module_data(env, OLeanLevel::Private, &LOption::none())?;
-        save_module_data(&fname, &main, &data)
+        save_module_data(&fname, &main, &setup_tries(&data))
     }
 }
 
-/// `saveModuleDataParts mod parts`: each part saved after the previous ones (`Compactor` chain).
-/// v4.37 first adds each part's constant tries (`ModuleData.setupTries`): there Lean's compiled
-/// function runs (held by ports-compat).
+/// `ModuleData.setupTries data`: `data` with its constants' prefix tree (`constTrie? := some
+/// (.ofArrays constNames constants)`) and its extra constants' (`extraConstTrie? := some (.ofNames
+/// extraConstNames)`), which the module writers add just before saving.
+fn setup_tries(data: &ModuleData) -> ModuleData {
+    use crate::env::const_trie as ct;
+    use lean_types::lean::const_trie::ConstTrie;
+    let names = |a: &LArray<Name>| LArray::<Obj>::cast_ref(a.as_obj()).as_slice().to_vec();
+    let constants = LArray::<Obj>::cast_ref(data.constants().as_obj()).as_slice();
+    let trie = ct::of_arrays(&names(data.const_names()), constants);
+    let extra = ct::of_names(&names(data.extra_const_names()));
+    data.clone()
+        .with_const_trie_q(LOption::some(ConstTrie::from_obj(trie)))
+        .with_extra_const_trie_q(LOption::some(ConstTrie::from_obj(extra)))
+}
+
+/// `saveModuleDataParts mod parts`: each part saved after the previous ones (`Compactor` chain),
+/// its tries added to every part first (`setupTries`): the chained compactor knows the objects it
+/// compacted by address, so those of earlier parts stay alive until the last save.
 #[lean_obj::lean_export("Lean.saveModuleDataParts", io, boxed, types(ret = "()"))]
 pub fn save_module_data_parts(
     m: &Name,
     parts: &LArray<Prod<FilePath, ModuleData>>,
 ) -> Result<Obj, IoError> {
-    return save_module_data_parts_v4_37(m, parts.clone());
-
-    #[allow(unreachable_code)]
+    let parts: Vec<(FilePath, ModuleData)> = parts
+        .iter()
+        .map(|p| (p.fst().clone(), setup_tries(p.snd())))
+        .collect();
     let mut cs: LOption<Obj> = LOption::none();
-    for p in parts.iter() {
+    for (fname, data) in &parts {
         // `unsafe CompactedRegion.save fname mod data #[] cs`
-        let c = region::save(p.fst(), m, p.snd(), &LArray::new(), cs, 0)?;
+        let c = region::save(fname, m, data, &LArray::new(), cs, 0)?;
         cs = LOption::some(c);
     }
     Ok(Obj::boxed(0))
@@ -1466,9 +1488,9 @@ fn names_eq(a: &lean_types::List<Name>, b: &lean_types::List<Name>) -> bool {
         }
     }
 }
-/// `subsumesInfo.isPropCheap constMap ty`: `ty = ∀ ..., p xs...` with `p : ∀ args..., Prop` for
+/// `subsumesInfo.isPropCheap find? ty`: `ty = ∀ ..., p xs...` with `p : ∀ args..., Prop` for
 /// as many `args` as `xs`.
-fn is_prop_cheap(const_map: &HashMap<Name, ConstantInfo>, ty: &Expr) -> bool {
+fn is_prop_cheap(find: &dyn Fn(&Name) -> Option<ConstantInfo>, ty: &Expr) -> bool {
     let mut ty = ty.clone();
     loop {
         let body = match ty.view() {
@@ -1482,10 +1504,10 @@ fn is_prop_cheap(const_map: &HashMap<Name, ConstantInfo>, ty: &Expr) -> bool {
         ExprView::Const { decl_name, .. } => decl_name.clone(),
         _ => return false,
     };
-    let Some(decl) = const_map.get(&n) else {
+    let Some(decl) = find(&n) else {
         return false;
     };
-    let mut p = to_constant_val(decl).r#type().clone();
+    let mut p = to_constant_val(&decl).r#type().clone();
     let num_args = crate::data::vocab::expr::get_app_num_args(&ty)
         .to_u64()
         .unwrap_or(u64::MAX);
@@ -1498,15 +1520,14 @@ fn is_prop_cheap(const_map: &HashMap<Name, ConstantInfo>, ty: &Expr) -> bool {
     }
     crate::data::vocab::expr::is_prop(&p)
 }
-/// `subsumesInfo constMap cinfo₁ cinfo₂`: the same theorem or axiom, `cinfo₁` possibly richer (a
-/// theorem exported as an axiom).
-#[lean_obj::lean_export("_private.Lean.Environment.0.Lean.subsumesInfo", boxed)]
-pub fn subsumes_info(
-    const_map: &HashMap<Name, ConstantInfo>,
-    cinfo1: ConstantInfo,
+/// `subsumesInfo find? cinfo₁ cinfo₂`: the same theorem or axiom, `cinfo₁` possibly richer (a
+/// theorem exported as an axiom); `find?` finds the head of an axiom's type.
+fn subsumes_info(
+    find: &dyn Fn(&Name) -> Option<ConstantInfo>,
+    cinfo1: &ConstantInfo,
     cinfo2: &ConstantInfo,
 ) -> bool {
-    let (v1, v2) = (to_constant_val(&cinfo1), to_constant_val(cinfo2));
+    let (v1, v2) = (to_constant_val(cinfo1), to_constant_val(cinfo2));
     if !(v1.name() == v2.name()
         && slean_leanobj::expr_eq::expr_eqv(v1.r#type(), v2.r#type())
         && names_eq(v1.level_params(), v2.level_params()))
@@ -1524,8 +1545,7 @@ pub fn subsumes_info(
                 && !a2.is_unsafe()
         }
         (ConstantInfoView::AxiomInfo { val: a1 }, ConstantInfoView::AxiomInfo { val: a2 }) => {
-            a1.is_unsafe() == a2.is_unsafe()
-                && is_prop_cheap(const_map, a1.to_constant_val().r#type())
+            a1.is_unsafe() == a2.is_unsafe() && is_prop_cheap(find, a1.to_constant_val().r#type())
         }
         _ => false,
     }
@@ -1549,47 +1569,15 @@ lean_obj::import! {
     fn fi_mk_ref(v: Obj) -> Obj = "lean_st_mk_ref";
 }
 
-lean_obj::import! {
-    /// `importConstMaps moduleData extraConstNames publicData leakEnv` as an
-    /// `Except (Nat × Name) maps` (slean-olean-abi's native maps): the error is the constant two
-    /// modules define differently and the index of the module importing it second.
-    fn fi_import_const_maps_checked(md: &Obj, extra: &Obj, public: &Obj, leak_env: u8) -> Obj =
-        "slean_import_const_maps_checked";
-}
-
-/// `const2ModIdx` as `finalizeImport`'s loop has built it when module `mod_idx` fails on
-/// `cname`, at `cname`: the first module before it whose constants or IR `extraConstNames` name
-/// `cname` (`insertIfNew`, module by module). `throwAlreadyImported` reads nothing else.
-fn first_module_of(
-    module_data: &[ModuleData],
-    ir_data: &[ModuleData],
-    mod_idx: &Nat,
-    cname: &Name,
-) -> HashMap<Name, Nat> {
-    use slean_rt::containers::key::Key;
-    let before = mod_idx.to_u64().map_or(usize::MAX, |i| i as usize);
-    let names_it = |a: &LArray<Name>| a.iter().any(|n| n.key_eq(cname));
-    let first = (0..before.min(module_data.len())).find(|&j| {
-        names_it(module_data[j].const_names())
-            || ir_data
-                .get(j)
-                .is_some_and(|d| names_it(d.extra_const_names()))
-    });
-    let map: HashMap<Name, Nat> = HashMap::empty();
-    match first {
-        Some(j) => map.insert(cname.clone(), Nat::from_u64(j as u64)),
-        None => map,
-    }
-}
-
 /// `ST.Prim.mkRef v` (a fresh `IO.Ref`).
 pub(crate) fn mk_ref(v: Obj) -> Obj {
     fi_mk_ref(v)
 }
 
-/// `finalizeImport s imports opts trustLevel leakEnv loadExts level isModule loadIRSig`. v4.37
-/// rewrote it (the modules' prefix trees merged lazily, `checkImportConflicts`), so its port is
-/// held there (ports-compat) and the compiled original serves Rust callers too.
+/// `finalizeImport s imports opts trustLevel leakEnv loadExts level isModule loadIRSig`: the
+/// imported environment: its constants (the modules' prefix trees merged lazily once
+/// `checkImportConflicts` ruled out conflicting declarations, [`import_const_maps`]), the
+/// imported extension entries, then the extensions' finalization, the realization context last.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lean.finalizeImport", io, boxed, repr(x6 = u8))]
 pub fn finalize_import(
@@ -1607,40 +1595,8 @@ pub fn finalize_import(
     // implementations registered (`lake` defers the frontend's until an import; an empty
     // environment, Lake's TOML parser's, needs none).
     slean_leanobj::port::frontend_needed();
-
-    finalize_import_v436(
-        s,
-        imports,
-        opts,
-        trust_level,
-        leak_env,
-        load_exts,
-        level,
-        is_module,
-        load_ir_sig,
-    )
-}
-
-/// `finalizeImport` up to v4.36: the imported environment: its constant maps (slean's native
-/// `importConstMaps`; a constant two modules define differently fails the import with
-/// `throwAlreadyImported`'s error), the imported extension entries, then the extensions'
-/// finalization, the realization context last. Nothing here calls the compiled original
-/// (lean-patches' `SLEAN_IMPORT_CHECK=1` check of the native maps against Lean's runs in Lean's
-/// own `finalizeImport`, with this port switched off).
-#[allow(clippy::too_many_arguments)]
-fn finalize_import_v436(
-    s: &ImportState,
-    imports: LArray<Import>,
-    opts: lean_types::lean::data::options::Options,
-    trust_level: u32,
-    leak_env: bool,
-    load_exts: bool,
-    level: OLeanLevel,
-    is_module: bool,
-    load_ir_sig: bool,
-) -> Result<LeanEnvironment, IoError> {
     let parts = import_parts(s, is_module, load_ir_sig)?;
-    let maps = cold_const_maps(s, &parts, leak_env)?;
+    let maps = import_const_maps(s, &imports, &parts, is_module, leak_env)?;
     assemble_import(
         &parts,
         maps,
@@ -1695,7 +1651,8 @@ pub fn extend_import(
 /// of it runs: the import's parts and its constant maps, extended from the base's.
 pub struct ExtendPlan {
     parts: ImportParts,
-    maps: ConstMaps,
+    /// The import's state, which the constant maps' conflict check reports from.
+    state: ImportState,
     from: ExtendBase,
 }
 
@@ -1717,9 +1674,9 @@ pub fn plan_extend(
 ) -> Result<Option<ExtendPlan>, IoError> {
     slean_leanobj::port::frontend_needed();
     let parts = import_parts(s, is_module, load_ir_sig)?;
-    let Some(maps) = extended_const_maps(base, &parts, is_module) else {
+    if extendable(base, &parts, is_module).is_none() {
         return Ok(None);
-    };
+    }
     use lean_types::lean::environment::{
         EnvironmentHeaderApi as _, KernelEnvironmentApi as _, LeanEnvironmentApi as _,
         VisibilityMapApi as _,
@@ -1728,7 +1685,11 @@ pub fn plan_extend(
         exts: base.base().private().extensions().clone(),
         modules: crate::env::environment::header(base).modules().len(),
     };
-    Ok(Some(ExtendPlan { parts, maps, from }))
+    Ok(Some(ExtendPlan {
+        parts,
+        state: s.clone(),
+        from,
+    }))
 }
 
 /// spec 011 FR31: the extension [`plan_extend`] decided, once the base's modules' initializers have
@@ -1744,9 +1705,10 @@ pub fn extend_planned(
     level: OLeanLevel,
     is_module: bool,
 ) -> Result<LeanEnvironment, IoError> {
+    let maps = import_const_maps(&plan.state, &imports, &plan.parts, is_module, leak_env)?;
     assemble_import(
         &plan.parts,
-        plan.maps,
+        maps,
         imports,
         opts,
         trust_level,
@@ -1815,11 +1777,12 @@ struct ImportParts {
     public_data: Vec<ModuleData>,
 }
 
-/// The imported constant maps: `const2ModIdx`, the private constants, the public constants.
+/// The imported constants: the private ones, the public ones and the IR's extra constants
+/// (`importedExtraConsts`), each the modules' prefix trees merged lazily.
 type ConstMaps = (
-    HashMap<Name, Nat>,
-    HashMap<Name, ConstantInfo>,
-    HashMap<Name, ConstantInfo>,
+    ImportedConsts<ConstantInfo>,
+    ImportedConsts<ConstantInfo>,
+    ImportedConsts<Obj>,
 );
 
 /// The parts of the import `s` ([`ImportParts`]); an error for a module without its data file.
@@ -1877,79 +1840,276 @@ fn import_parts(
     })
 }
 
-/// The constant maps of a cold import (olean/db's checked `importConstMaps`); the error of the
-/// constant two modules define differently (`throwAlreadyImported`).
-fn cold_const_maps(
-    s: &ImportState,
-    parts: &ImportParts,
-    leak_env: bool,
-) -> Result<ConstMaps, IoError> {
-    let ImportParts {
-        module_data,
-        ir_data,
-        public_data,
-        ..
-    } = parts;
-    let md_arr = LArray::from_vec(module_data.clone());
-    let extra = LArray::from_vec(
-        ir_data
-            .iter()
-            .map(|d| d.extra_const_names().clone())
-            .collect::<Vec<_>>(),
-    );
-    type Maps =
-        Prod<HashMap<Name, Nat>, Prod<HashMap<Name, ConstantInfo>, HashMap<Name, ConstantInfo>>>;
-    // The maps, or the constant two modules define differently with the index of the module
-    // importing it second (olean/db's checked `importConstMaps`).
-    let built = lean_types::init::prelude::Except::<Prod<Nat, Name>, Maps>::from_obj(
-        fi_import_const_maps_checked(
-            md_arr.as_obj(),
-            extra.as_obj(),
-            LArray::from_vec(public_data.clone()).as_obj(),
-            leak_env as u8,
-        ),
-    );
-    let maps = match built.view() {
-        lean_types::init::prelude::ExceptView::Ok { a0 } => a0.clone(),
-        lean_types::init::prelude::ExceptView::Error { a0 } => {
-            let (mod_idx, cname) = (a0.fst().clone(), a0.snd().clone());
-            let const2mod = first_module_of(&module_data, &ir_data, &mod_idx, &cname);
-            let what = format!("import failed: {} is imported twice", name_string(&cname));
-            // `throwAlreadyImported` throws
-            return throw_already_imported(s, &const2mod, &mod_idx, cname)
-                .and_then(|_| Err(user_error(&what)));
-        }
-    };
-    let (const2_mod_idx, rest) = (maps.fst().clone(), maps.snd().clone());
-    let (private_map, public_map) = (rest.fst().clone(), rest.snd().clone());
-    Ok((const2_mod_idx, private_map, public_map))
+/// `(a, b)`.
+fn pair(a: Obj, b: Obj) -> Obj {
+    Obj::new_ctor(0, [a, b], 0).finish()
 }
 
-/// spec 011 FR31: `base`'s constant maps with the constants of `parts`' modules past `base`'s; `None`
-/// when `base`'s modules are not the first of `parts`', it holds local constants, or a constant of a
-/// later module is in it already (see [`extend_import`]).
-fn extended_const_maps(
-    base: &LeanEnvironment,
+/// A module's prefix tree over its constants or its extra constants (`data.constTrie?.get!`,
+/// `data.extraConstTrie?.get!`): every part `saveModuleDataParts` or `writeModule` saved has its
+/// tries; for one without, `get!`'s panic and `ConstTrie`'s default, `.inner .anonymous #[]`.
+fn module_trie(t: Option<Obj>) -> Obj {
+    t.unwrap_or_else(|| {
+        crate::compiler_ir::panic_at(
+            Obj::new_ctor(1, [Obj::boxed(0), LArray::<Obj>::new().into_obj()], 0).finish(),
+            "Option.get!",
+            "Init.Data.Option.BasicAux",
+            22,
+            14,
+            "value is none",
+        )
+    })
+}
+
+/// The `(modIdx, constTrie?.get!)` pairs of the modules' data.
+fn const_trees(data: &[ModuleData]) -> Vec<Obj> {
+    data.iter()
+        .enumerate()
+        .map(|(i, d)| {
+            let t = d.const_trie_q().get().map(|t| t.clone().into_obj());
+            pair(Nat::small(i).into_obj(), module_trie(t))
+        })
+        .collect()
+}
+
+/// The constants of an import (`finalizeImport`'s, Lean v4.37): `checkImportConflicts`, then the
+/// modules' private trees merged lazily, a name several modules declare resolved by
+/// `resolveImportedEntry`; the IR's extra constants merged (the first module's entry); when the
+/// importer is a `module`, the exported modules' public trees merged as the private ones. Each has
+/// a lookup cache of its own, freed with it, unless the environment is leaked (`withCache`).
+fn import_const_maps(
+    s: &ImportState,
+    imports: &LArray<Import>,
     parts: &ImportParts,
     is_module: bool,
-) -> Option<ConstMaps> {
+    leak_env: bool,
+) -> Result<ConstMaps, IoError> {
+    use crate::env::const_trie as ct;
+    check_import_conflicts(s, imports, parts)?;
+    let with_cache = |t: Obj| if leak_env { t } else { ct::with_cache(&t) };
+    let private = with_cache(merge_resolved(&const_trees(&parts.module_data)));
+    let extra_trees: Vec<Obj> = parts
+        .ir_data
+        .iter()
+        .enumerate()
+        .map(|(i, d)| {
+            let t = d.extra_const_trie_q().get().map(|t| t.clone().into_obj());
+            pair(Nat::small(i).into_obj(), module_trie(t))
+        })
+        .collect();
+    let extra = with_cache(ct::merge_module_trees_lazy(
+        &extra_trees,
+        &ct::first_entry(),
+    ));
+    let mut public_trees = Vec::new();
+    if is_module {
+        for (i, m) in parts.modules.iter().enumerate() {
+            if m.to_effective_import().to_import().is_exported()
+                && let Some(d) = public_module(m)
+            {
+                let t = d.const_trie_q().get().map(|t| t.clone().into_obj());
+                public_trees.push(pair(Nat::small(i).into_obj(), module_trie(t)));
+            }
+        }
+    }
+    let public = with_cache(merge_resolved(&public_trees));
+    Ok((
+        ImportedConsts::from_obj(private),
+        ImportedConsts::from_obj(public),
+        ImportedConsts::from_obj(extra),
+    ))
+}
+
+/// `mergeModuleTreesLazy trees (resolveImportedEntry find?)`, where `find?` finds the first
+/// declaration of each name in module order (`(mergeModuleTreesLazy trees).find?`).
+fn merge_resolved(trees: &[Obj]) -> Obj {
+    use crate::env::const_trie as ct;
+    let first = ct::merge_module_trees_lazy(trees, &ct::first_entry());
+    let resolve = Closure::from_fn_with([first], 1, |caps, args| {
+        resolve_imported_entry(&caps[0], LArray::<Obj>::cast_ref(&args[0]).as_slice())
+    });
+    ct::merge_module_trees_lazy(trees, resolve.as_obj())
+}
+
+/// `resolveImportedEntry find? entries` (Lean v4.37): of a name several modules declare
+/// (`entries`, its `(declaration, modIdx)` in module order), the first declaration, replaced by a
+/// later one that subsumes it, with the first module's index; `first` is the merge whose `find?`
+/// gives each name's first declaration (`checkImportConflicts` ruled out conflicts before).
+fn resolve_imported_entry(first: &Obj, entries: &[Obj]) -> Obj {
+    let Some(e0) = entries.first() else {
+        return Obj::boxed(0);
+    };
+    let c = e0.ctor().expect("a pair");
+    let (mut winner, i0) = (c.field(0).clone(), c.field(1).clone());
+    let find = |n: &Name| {
+        slean_rt::containers::const_trie::find_val(first, n)
+            .map(|c| ConstantInfo::cast_ref(c).clone())
+    };
+    for e in &entries[1..] {
+        let c = e.ctor().expect("a pair").field(0);
+        if subsumes_info(
+            &find,
+            ConstantInfo::cast_ref(c),
+            ConstantInfo::cast_ref(&winner),
+        ) {
+            winner = c.clone();
+        }
+    }
+    Obj::new_ctor(1, [pair(winner, i0)], 0).finish()
+}
+
+/// `checkImportConflicts s imports modules moduleData` (Lean v4.37): an error for the first name
+/// two imported modules declare in ways neither subsumes (`throwAlreadyImported`). A pair of
+/// modules is exempt when one of the import's (first 64) direct imports loaded both modules' data,
+/// at least at this import's levels, when it was compiled: its compilation checked them. Each
+/// direct import's propagation of `importModulesFrom.go`'s levels is replayed bit-parallel over
+/// one reverse pass of the topologically sorted modules: whether it loaded each module's data
+/// (`needsData`) and at the `importAll` level (`allOf`).
+fn check_import_conflicts(
+    s: &ImportState,
+    imports: &LArray<Import>,
+    parts: &ImportParts,
+) -> Result<(), IoError> {
+    use crate::env::const_trie as ct;
+    use slean_rt::containers::key::Key as _;
+    let (modules, module_data) = (&parts.modules, &parts.module_data);
+    let n = module_data.len();
+    // `idxOf`: each module's index by name (the last of equal names, as `HashMap.insert`).
+    let mut by_name: std::collections::HashMap<u64, Vec<usize>> = Default::default();
+    for (i, m) in modules.iter().enumerate() {
+        let name = m.to_effective_import().to_import().module().clone();
+        by_name
+            .entry(slean_rt::containers::const_trie::name_hash(name.obj()))
+            .or_default()
+            .push(i);
+    }
+    let idx_of = |name: &Name| -> Option<usize> {
+        by_name
+            .get(&slean_rt::containers::const_trie::name_hash(name.obj()))
+            .and_then(|is| {
+                is.iter().rev().copied().find(|&i| {
+                    modules[i]
+                        .to_effective_import()
+                        .to_import()
+                        .module()
+                        .key_eq(name)
+                })
+            })
+    };
+    let mut needs_data = vec![0u64; n];
+    let mut all_of = vec![0u64; n];
+    // The direct imports compiled without the module system: they imported everything at `all`.
+    let mut priv_global = 0u64;
+    for (k, imp) in imports.iter().enumerate().take(64) {
+        if let Some(i) = idx_of(imp.module()) {
+            let bit = 1u64 << k;
+            needs_data[i] |= bit;
+            all_of[i] |= bit;
+            if !module_data[i].is_module() {
+                priv_global |= bit;
+            }
+        }
+    }
+    for x in (0..n).rev() {
+        let nd = needs_data[x];
+        if nd == 0 {
+            continue;
+        }
+        let ao = all_of[x];
+        for i in module_data[x].imports().iter() {
+            if let Some(d) = idx_of(i.module()) {
+                // `needsData_B = needsData_A && (i.isExported || importAll_A)`
+                let contrib = nd & if i.is_exported() { u64::MAX } else { ao };
+                if contrib != 0 {
+                    needs_data[d] |= contrib;
+                }
+                // `importAll_B = globalLevel == .private || importAll_A && i.importAll`
+                let ao_contrib = (contrib & priv_global) | if i.import_all() { ao } else { 0 };
+                if ao_contrib != 0 {
+                    all_of[d] |= ao_contrib;
+                }
+            }
+        }
+    }
+    // A certificate covers a module if it loaded its data, at the `importAll` level if this
+    // import does.
+    let covered: Vec<u64> = (0..n)
+        .map(|x| {
+            let import_all = modules
+                .get(x)
+                .is_some_and(|m| m.to_effective_import().to_import().import_all());
+            if import_all {
+                needs_data[x] & all_of[x]
+            } else {
+                needs_data[x]
+            }
+        })
+        .collect();
+    let trees = const_trees(module_data);
+    let dups = ct::collect_duplicates(&trees, &covered);
+    if dups.is_empty() {
+        return Ok(());
+    }
+    let first = ct::merge_module_trees_lazy(&trees, &ct::first_entry());
+    let find = |n: &Name| {
+        slean_rt::containers::const_trie::find_val(&first, n)
+            .map(|c| ConstantInfo::cast_ref(c).clone())
+    };
+    for dup in &dups {
+        let d = dup.ctor().expect("a Duplicate");
+        let (name, entries) = (d.field(0), LArray::<Obj>::cast_ref(d.field(1)));
+        let entries = entries.as_slice();
+        let Some(e0) = entries.first() else {
+            continue;
+        };
+        let e0 = e0.ctor().expect("a pair");
+        let (mut winner, i0) = (e0.field(0).clone(), e0.field(1).clone());
+        for e in &entries[1..] {
+            let e = e.ctor().expect("a pair");
+            let (c, i) = (e.field(0), e.field(1));
+            if subsumes_info(
+                &find,
+                ConstantInfo::cast_ref(c),
+                ConstantInfo::cast_ref(&winner),
+            ) {
+                winner = c.clone();
+            } else if !subsumes_info(
+                &find,
+                ConstantInfo::cast_ref(&winner),
+                ConstantInfo::cast_ref(c),
+            ) {
+                throw_already_imported(
+                    s,
+                    Nat::cast_ref(&i0),
+                    Nat::cast_ref(i),
+                    Name::cast_ref(name).clone(),
+                )?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// spec 011 FR31: whether `base` extends to the import of `parts` ([`extend_import`]): its modules
+/// are the import's first ones, each imported as the import imports it, from a `module` or not as
+/// the import is, and it holds no local constants. The import's constants are merged as a cold
+/// import's ([`import_const_maps`]: the modules' trees merge lazily, at no cost to redo).
+fn extendable(base: &LeanEnvironment, parts: &ImportParts, is_module: bool) -> Option<()> {
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-    use lean_types::lean::data::s_map::SMapApi as _;
     use lean_types::lean::environment::{
         EffectiveImportApi as _, EnvironmentHeaderApi as _, ImportedModuleApi as _,
-        KernelEnvironmentApi as _, LeanEnvironmentApi as _, ModuleDataApi as _,
-        VisibilityMapApi as _,
+        KernelEnvironmentApi as _, LeanEnvironmentApi as _, VisibilityMapApi as _,
     };
     use lean_types::lean::setup::ImportApi as _;
-    use slean_rt::containers::{HashMapExt as _, PersistentHashMapExt as _};
+    use slean_rt::containers::PersistentHashMapExt as _;
     let header = crate::env::environment::header(base);
     let base_modules = header.modules();
     let nb = base_modules.len();
     // The base's modules are the import's first modules, each imported as the import imports it:
     // the same flags (`import all`, `public`, `meta`, its data and IR phases), from a `module` or
-    // not as the import is. Its maps and extension states hold what those flags make visible: a
-    // base another import saved with the same modules but other flags (`import Lean` for a
-    // `public import` of one of its modules, or an `import all` of one) is not this import's.
+    // not as the import is. Its extension states hold what those flags make visible: a base
+    // another import saved with the same modules but other flags (`import Lean` for a `public
+    // import` of one of its modules, or an `import all` of one) is not this import's.
     let same = |b: &lean_types::lean::environment::EffectiveImport, m: &ImportedModule| {
         let e = m.to_effective_import();
         let (bi, ei) = (b.to_import(), e.to_import());
@@ -1992,68 +2152,7 @@ fn extended_const_maps(
     if local(private) || local(public) {
         return declined(format_args!("local constants"));
     }
-    let mut private_map = private.constants().map1().clone();
-    let mut public_map = public.constants().map1().clone();
-    let mut const2mod = private.const2_mod_idx().clone();
-    // Each map as the cold import builds it, entry for entry and bucket for bucket (a fold over
-    // one, `exact?`'s, visits its entries in that order): `base`'s has as many buckets as the cold
-    // import gives a map of all the constants (`(n * 4 / 3).next_power_of_two()`), so that no
-    // insert resizes it, and an insert puts its entry first in its bucket, as the cold map holds
-    // each module's entries before the earlier modules'.
-    let count = |ds: &mut dyn Iterator<Item = &ModuleData>| -> usize {
-        ds.map(|d| d.const_names().len()).sum()
-    };
-    let num_private = count(&mut parts.module_data.iter());
-    let num_extra: usize = parts
-        .ir_data
-        .iter()
-        .map(|d| d.extra_const_names().len())
-        .sum();
-    let num_public = count(&mut parts.public_data.iter());
-    let buckets = |n: usize| (n * 4 / 3).next_power_of_two();
-    let same =
-        |m: &Obj, n: usize| slean_rt::containers::hash_map::raw::num_buckets(m) == buckets(n);
-    if !same(private_map.as_obj(), num_private)
-        || !same(const2mod.as_obj(), num_private + num_extra)
-        || (is_module && !same(public_map.as_obj(), num_public))
-    {
-        return declined(format_args!("bucket counts"));
-    }
-    for (j, (d, ir)) in parts
-        .module_data
-        .iter()
-        .zip(&parts.ir_data)
-        .enumerate()
-        .skip(nb)
-    {
-        let idx = Nat::small(j);
-        for (n, c) in d.const_names().iter().zip(d.constants().iter()) {
-            if private_map.contains(n) {
-                return declined(format_args!("{} defined twice", name_string(n)));
-            }
-            private_map = private_map.insert(n.clone(), c.clone());
-            const2mod = const2mod.insert_if_new(n.clone(), idx.clone());
-        }
-        for n in ir.extra_const_names().iter() {
-            const2mod = const2mod.insert_if_new(n.clone(), idx.clone());
-        }
-    }
-    if is_module {
-        let exported = |m: &&ImportedModule| m.to_effective_import().to_import().is_exported();
-        for d in parts.modules[nb..]
-            .iter()
-            .filter(exported)
-            .filter_map(public_module)
-        {
-            for (n, c) in d.const_names().iter().zip(d.constants().iter()) {
-                if public_map.contains(n) {
-                    return declined(format_args!("{} public twice", name_string(n)));
-                }
-                public_map = public_map.insert(n.clone(), c.clone());
-            }
-        }
-    }
-    Some((const2mod, private_map, public_map))
+    Some(())
 }
 
 /// The rest of `finalizeImport`, from the import's parts and constant maps: the extensions' initial
@@ -2072,8 +2171,8 @@ fn assemble_import(
     is_module: bool,
     from: Option<&ExtendBase>,
 ) -> Result<LeanEnvironment, IoError> {
+    use lean_types::lean::const_map::{ConstMap, ConstMapApi};
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
-    use lean_types::lean::data::s_map::{SMap, SMapApi};
     use lean_types::lean::environment::{
         Diagnostics, DiagnosticsApi, EffectiveImport, EffectiveImportApi, ImportedModuleApi,
         LeanEnvironmentApi, RealizationContext, RealizationContextApi, VisibilityMap,
@@ -2087,13 +2186,13 @@ fn assemble_import(
         ..
     } = parts;
     let (modules, module_data, ir_data) = (modules.clone(), module_data.clone(), ir_data.clone());
-    let (const2_mod_idx, private_map, public_map) = maps;
+    let (private_imported, public_imported, extra_consts) = maps;
     let md_arr = LArray::from_vec(module_data.clone());
     let exts = crate::env::environment::env_ext_mk_initial_ext_states()?;
-    let from_hash_map = |m: HashMap<Name, ConstantInfo>| {
-        SMap::<Name, ConstantInfo>::mk(
-            false,
-            m,
+    // `{ map₁ := imported }`: the imported constants, none of the current module's yet.
+    let constants = |imported: ImportedConsts<ConstantInfo>| {
+        ConstMap::mk(
+            imported,
             PersistentHashMap::<Name, ConstantInfo>::empty().into_obj(),
         )
     };
@@ -2141,7 +2240,7 @@ fn assemble_import(
             constants,
             !imports.is_empty(),
             Diagnostics::mk(PersistentHashMap::<Name, Nat>::empty().into_obj(), false),
-            const2_mod_idx.clone(),
+            extra_consts.clone(),
             exts,
             ir_exts,
             ext_gens.clone(),
@@ -2150,7 +2249,7 @@ fn assemble_import(
         )
     };
     let public_base = base(
-        from_hash_map(public_map),
+        constants(public_imported),
         exts.clone(),
         exts.clone(),
         LArray::new(),
@@ -2177,7 +2276,7 @@ fn assemble_import(
         set_imported_entries(exts.clone(), LArray::from_vec(server_data), Nat::small(0))?
     };
     let private_base = base(
-        from_hash_map(private_map),
+        constants(private_imported),
         extensions,
         ir_base_exts,
         LArray::from_vec(regions),
@@ -2616,58 +2715,11 @@ lean_obj::import! {
     fn array_get_panic(default: Obj) -> Obj = "lean_array_get_panic";
 }
 
-/// `throwAlreadyImported s const2ModIdx modIdx cname`: the import of the `modIdx`-th module fails,
-/// the environment already holding `cname` from the module `const2ModIdx` maps it to.
+/// `throwAlreadyImported s prevModIdx modIdx cname`: the import of the `modIdx`-th module fails,
+/// the environment already holding `cname` from the `prevModIdx`-th (found by
+/// `checkImportConflicts`).
 #[lean_obj::lean_export("Lean.throwAlreadyImported", erased = [0], io, boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4, void), red_arg_boxed)]
 pub fn throw_already_imported(
-    s: &lean_types::lean::environment::ImportState,
-    const2mod_idx: &HashMap<Name, Nat>,
-    mod_idx: &Nat,
-    cname: Name,
-) -> Result<Obj, IoError> {
-    use lean_types::lean::environment::ImportStateApi;
-    // `s.moduleNames[i]!`
-    let name_at = |i: &Nat| -> Name {
-        match i.to_u64().and_then(|i| s.module_names().get(i as usize)) {
-            Some(n) => n.clone(),
-            None => Name::from_obj(array_get_panic(Name::anonymous().into_obj())),
-        }
-    };
-    let mod_name = name_at(mod_idx);
-    // `const2ModIdx[cname]!` (Std's `HashMap.get!`)
-    let const_mod_idx: Nat = ::lean_obj::retype(
-        slean_init::core_data::lean_std::data::hash_map::basic::hash_map_get_bang(
-            ::lean_obj::retype(
-                slean_init::lean_globals::init::prelude::INST_B_EQ
-                    .get()
-                    .clone(),
-            ),
-            ::lean_obj::retype(
-                slean_init::lean_globals::init::prelude::INST_HASHABLE_NAME
-                    .get()
-                    .clone(),
-            ),
-            // `instInhabitedNat`: `⟨Nat.zero⟩`
-            &lean_types::init::prelude::Inhabited::<lean_obj::Obj>::mk(Nat::small(0).into_obj()),
-            ::lean_obj::retype_ref(const2mod_idx),
-            cname.clone().into_obj(),
-        ),
-    );
-    let const_mod_name = name_at(&const_mod_idx);
-    let show =
-        |n: Name| slean_init::core_data::init::data::to_string::name::name_to_string(n, true);
-    Err(user_error(&format!(
-        "import {} failed, environment already contains '{}' from {}",
-        show(mod_name).as_str(),
-        show(cname).as_str(),
-        show(const_mod_name).as_str()
-    )))
-}
-
-/// v4.37's `throwAlreadyImported s prevModIdx modIdx cname`: the import of the `modIdx`-th module
-/// fails, the environment already holding `cname` from the `prevModIdx`-th (found by
-/// `checkImportConflicts`, which replaced `const2ModIdx`).
-pub fn throw_already_imported_v4_37(
     s: &lean_types::lean::environment::ImportState,
     prev_mod_idx: &Nat,
     mod_idx: &Nat,

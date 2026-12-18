@@ -13,6 +13,7 @@ pub mod builtin_doc_attr;
 pub mod class;
 pub mod collect_axioms;
 pub mod compacted_region;
+pub mod const_trie;
 pub mod core_m;
 pub mod core_m_ops;
 pub mod core_m_startup;
