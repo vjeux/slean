@@ -253,6 +253,12 @@ pub(crate) fn record_find(n: &Name, found: Option<&Obj>) {
     });
 }
 
+/// Marks the speculative check running on this thread as one whose result the real check must not
+/// use (spec 014 FR41): it did something its record of reads does not cover.
+pub(crate) fn poison() {
+    RECORDER.with(|r| r.borrow_mut().poisoned = true);
+}
+
 /// Records `is_quot_initialized()` of the speculative check running on this thread.
 pub(crate) fn record_quot(b: bool) {
     RECORDER.with(|r| {

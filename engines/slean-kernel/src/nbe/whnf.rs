@@ -237,6 +237,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                     return Err(e);
                 }
             };
+            // spec 014 FR43: Lean v4.34.1's `whnf` runs a native reduction before `reduce_nat`.
+            if let Some(r) = self.reduce_native(t1)? {
+                break r;
+            }
             if let Some(r) = self.reduce_nat(t1)? {
                 break r;
             }
@@ -771,6 +775,49 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             n.nat_shift_right,
         ];
         ops.iter().position(|&x| x == c).map(|i| i as u8)
+    }
+
+    /// spec 014 FR43: Lean v4.34.1's `reduce_native` (src/kernel/type_checker.cpp): `Lean.reduceBool c`
+    /// and `Lean.reduceNat c`, the head a constant of no universe levels applied to one argument
+    /// that is a constant `c`, are the value `c`'s compiled code computes, which the loader runs
+    /// (Lean's `ir::run_boxed_kernel`, [`crate::EnvLoader::eval_native`]): `Bool.true` or
+    /// `Bool.false`, a `Nat` literal. An error of the code, or a value of another kind, refuses the
+    /// declaration with Lean's message; without compiled code to run, the check declines.
+    pub(super) fn reduce_native(&mut self, v: V) -> R<Option<V>> {
+        let n = self.node(v);
+        if n.tag != Tag::App || n.c != 1 {
+            return Ok(None);
+        }
+        let f = self.node(V(n.a));
+        if f.tag != Tag::Const || f.b != LevelsId::EMPTY.0 {
+            return Ok(None);
+        }
+        let nat = if NameId(f.a) == self.names.lean_reduce_bool {
+            false
+        } else if NameId(f.a) == self.names.lean_reduce_nat {
+            true
+        } else {
+            return Ok(None);
+        };
+        let arg = self.node(self.arg(v, 0));
+        if arg.tag != Tag::Const {
+            return Ok(None);
+        }
+        let Some(loading) = self.loading else {
+            return crate::tc::decline(
+                "no compiled code to run for `Lean.reduceBool` or `Lean.reduceNat`",
+            );
+        };
+        match loading.loader().eval_native(NameId(arg.a), nat, &self.st) {
+            Ok(crate::NativeValue::Bool(b)) => Ok(Some(if b {
+                self.w.bool_true
+            } else {
+                self.w.bool_false
+            })),
+            Ok(crate::NativeValue::Nat(x)) => Ok(Some(self.mk_nat(&x))),
+            Err(crate::NativeError::Refused(m)) => crate::tc::reject_other(m),
+            Err(crate::NativeError::Unavailable(m)) => crate::tc::decline(m),
+        }
     }
 
     /// `reduce_nat`: `Nat.succ` and the binary operations on literals.

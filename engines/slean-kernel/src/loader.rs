@@ -37,6 +37,42 @@ pub trait EnvLoader {
         let _ = name;
         None
     }
+
+    /// spec 014 FR43: the value the compiled code of the constant `name` computes, for Lean
+    /// v4.34.1's in-kernel native reduction (`reduce_native`, src/kernel/type_checker.cpp): a `Bool`
+    /// for `Lean.reduceBool name`, a `Nat` for `Lean.reduceNat name` (`nat`). The names in `local`
+    /// are the worker's. The default: no compiled code to run (an export's check, the arena): no
+    /// verdict.
+    fn eval_native(
+        &self,
+        name: NameId,
+        nat: bool,
+        local: &Local<'_>,
+    ) -> Result<NativeValue, NativeError> {
+        let _ = (name, nat, local);
+        Err(NativeError::Unavailable(
+            "no compiled code to run for `Lean.reduceBool` or `Lean.reduceNat`".into(),
+        ))
+    }
+}
+
+/// What a constant's compiled code computed ([`EnvLoader::eval_native`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NativeValue {
+    /// The value of `Lean.reduceBool c`.
+    Bool(bool),
+    /// The value of `Lean.reduceNat c`.
+    Nat(num_bigint::BigUint),
+}
+
+/// Why a native evaluation gave no value ([`EnvLoader::eval_native`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NativeError {
+    /// Lean's kernel refuses the declaration with this message (`Kernel.Exception.other`): the
+    /// interpreter's error, or "type checker failure, unexpected result value for 'Lean.reduceBool'".
+    Refused(String),
+    /// No compiled code to run here: the check declines.
+    Unavailable(String),
 }
 
 /// Loads nothing: the environment holds every constant (`slean check`, the arena,

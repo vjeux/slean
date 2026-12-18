@@ -60,6 +60,8 @@ names! {
     out_param = "outParam",
     semi_out_param = "semiOutParam",
     eager_reduce = "eagerReduce",
+    lean_reduce_bool = "Lean.reduceBool",
+    lean_reduce_nat = "Lean.reduceNat",
     nested = "_nested",
     rec_ = "rec",
     motive = "motive",

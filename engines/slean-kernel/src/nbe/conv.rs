@@ -955,6 +955,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     return Ok(Some(self.def_eq_core(*t_n, sv)?));
                 }
             }
+            // spec 014 FR43: Lean v4.34.1's lazy delta reduction runs a native reduction at each step,
+            // closed terms or not, before unfolding.
+            if let Some(tv) = self.reduce_native(*t_n)? {
+                return Ok(Some(self.def_eq_core(tv, *s_n)?));
+            } else if let Some(sv) = self.reduce_native(*s_n)? {
+                return Ok(Some(self.def_eq_core(*t_n, sv)?));
+            }
             match self.lazy_delta_step(t_n, s_n, &mut past, wait, &mut streak)? {
                 Status::Continue => {}
                 Status::Unknown => return Ok(None),
