@@ -129,6 +129,11 @@ pub trait SimpHost: SynthHost {
     fn reducible_class_field(chk: &mut Checker<'_, Self>) -> bool;
     /// `recordSimpTheorem (.decl n)`
     fn simp_record_decl(chk: &mut Checker<'_, Self>, n: NameId);
+    /// `trySynthInstance ty` at the call's own local context: the instance, or none (a failure or
+    /// a stuck search).
+    fn simp_synth_instance(chk: &mut Checker<'_, Self>, ty: ExprId) -> R<Option<ExprId>>;
+    /// `tactic.skipAssignedInstances`
+    fn simp_skip_assigned_instances(chk: &mut Checker<'_, Self>) -> bool;
 
     /// Whether tree `i`'s erased set holds `o`.
     fn simp_erased(chk: &mut Checker<'_, Self>, i: usize, o: OriginRef) -> bool;
@@ -1577,16 +1582,38 @@ fn synthesize_args<C: SimpHost>(
     xs: &[ExprId],
     bis: &[slean_term::BinderInfo],
 ) -> R<bool> {
+    let skip_assigned = C::simp_skip_assigned_instances(chk);
     for (&x, &bi) in xs.iter().zip(bis) {
-        if bi == slean_term::BinderInfo::InstImplicit {
-            return decline("simp: an instance argument");
+        let ty = crate::infer::infer_type(chk, x)?;
+        if !skip_assigned && bi == slean_term::BinderInfo::InstImplicit {
+            if !synthesize_instance(chk, x, ty)? {
+                return Ok(false);
+            }
         }
         let xv = inst(chk, x);
         if let ExprView::MVar(_) = chk.st.expr_view(xv) {
-            return decline("simp: an argument unification left unassigned");
+            // A hypothesis can be both an instance and a proposition: synthesis, then the
+            // discharger.
+            if crate::synth::is_class(chk, ty)?.is_some() && synthesize_instance(chk, x, ty)? {
+                continue;
+            }
+            if crate::infer::is_prop(chk, ty)? {
+                return decline("simp: a hypothesis for the discharger");
+            }
         }
     }
     Ok(true)
+}
+
+/// `synthesizeArgs.synthesizeInstance x type`: `trySynthInstance type`, then
+/// `withReducibleAndInstances <| isDefEq x val`.
+fn synthesize_instance<C: SimpHost>(chk: &mut Checker<'_, C>, x: ExprId, ty: ExprId) -> R<bool> {
+    let Some(val) = C::simp_synth_instance(chk, ty)? else {
+        return Ok(false);
+    };
+    let mut cfg = chk.ctx.config();
+    cfg.transparency = Transparency::Instances;
+    with_cfg(chk, cfg, |chk| crate::defeq::is_def_eq(chk, x, val))
 }
 
 /// `hasAssignableMVar e`

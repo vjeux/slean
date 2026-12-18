@@ -106,6 +106,8 @@ pub(crate) struct SimpSeed {
     used: Vec<OriginRef>,
     congr_none: Vec<ExprId>,
     max_rec_depth: u64,
+    /// `tactic.skipAssignedInstances`
+    skip_assigned_instances: bool,
     /// The trees' decoded nodes, by tree and side.
     memos: FxHashMap<(usize, bool), TreeMemo>,
 }
@@ -488,6 +490,17 @@ impl SimpHost for MetaCtx {
         seed(chk).used.push(o);
     }
 
+    fn simp_synth_instance(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        ty: ExprId,
+    ) -> slean_kernel::R<Option<ExprId>> {
+        synth_shadow::synth_instance_outside(chk, ty)
+    }
+
+    fn simp_skip_assigned_instances(chk: &mut slean_kernel::Checker<'_, Self>) -> bool {
+        seed(chk).skip_assigned_instances
+    }
+
     fn simp_record_decl(chk: &mut slean_kernel::Checker<'_, Self>, n: NameId) {
         use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
         let name = chk.ctx.name_obj(&chk.st, n);
@@ -576,6 +589,50 @@ fn simp_config(c: &lean_types::init::meta_types::SimpConfig) -> SimpConfig {
         congr_consts: c.congr_consts(),
         instances: c.instances(),
     }
+}
+
+/// Whether `a` and `b` are the same term but for their metadata maps (each `mdata` at the same
+/// place).
+fn up_to_mdata(chk: &slean_kernel::Checker<'_, MetaCtx>, a: ExprId, b: ExprId) -> bool {
+    let mut seen = rustc_hash::FxHashSet::default();
+    let mut stack = vec![(a, b)];
+    while let Some((x, y)) = stack.pop() {
+        if x == y || !seen.insert((x, y)) {
+            continue;
+        }
+        use TExprView as V;
+        match (chk.st.expr_view(x), chk.st.expr_view(y)) {
+            (V::MData(_, x1), V::MData(_, y1)) => stack.push((x1, y1)),
+            (V::App(f1, a1), V::App(f2, a2)) => {
+                stack.push((f1, f2));
+                stack.push((a1, a2));
+            }
+            (V::Lam(n1, t1, b1, i1), V::Lam(n2, t2, b2, i2))
+            | (V::Pi(n1, t1, b1, i1), V::Pi(n2, t2, b2, i2)) => {
+                if n1 != n2 || i1 != i2 {
+                    return false;
+                }
+                stack.push((t1, t2));
+                stack.push((b1, b2));
+            }
+            (V::Let(n1, t1, v1, b1, d1), V::Let(n2, t2, v2, b2, d2)) => {
+                if n1 != n2 || d1 != d2 {
+                    return false;
+                }
+                stack.push((t1, t2));
+                stack.push((v1, v2));
+                stack.push((b1, b2));
+            }
+            (V::Proj(s1, i1, e1), V::Proj(s2, i2, e2)) => {
+                if s1 != s2 || i1 != i2 {
+                    return false;
+                }
+                stack.push((e1, e2));
+            }
+            _ => return false,
+        }
+    }
+    true
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -679,6 +736,11 @@ pub(crate) fn shadow(
     )
     .to_u64()
     .unwrap_or(512);
+    let skip_assigned_instances = {
+        use lean_types::lean::data::options::OptionApi as _;
+        let opt = crate::lean_globals::lean::meta::tactic::util::SKIP_ASSIGNED_INSTANCES.get();
+        crate::data::data::options::get_bool(&m.options(), opt.name(), opt.def_value().get())
+    };
     let kenv = m.inner().with_state(|s| {
         let base = s
             .env()
@@ -701,6 +763,7 @@ pub(crate) fn shadow(
         mctx: before.mctx.clone(),
         opts: synth_shadow::synth_options(&m.inner().options()),
         lean: Some(before.lean),
+        base_local_insts: Some(m.local_instances().clone()),
     }));
     mctx_new.simp = Some(Box::new(SimpSeed {
         trees: ctx.simp_theorems().iter().cloned().collect(),
@@ -713,6 +776,7 @@ pub(crate) fn shadow(
         used: Vec::new(),
         congr_none: Vec::new(),
         max_rec_depth,
+        skip_assigned_instances,
         memos: FxHashMap::default(),
     }));
     let menv = mctx_new.env.clone();
@@ -885,7 +949,37 @@ pub(crate) fn shadow(
                 match res {
                     Err(err) => Out::Declined(err.msg.clone()),
                     Ok(res) => {
-                        if res.expr == rid && res.proof == pid {
+                        // The same term, or Lean's terms equal (`Expr.equal`): metadata decode by
+                        // their objects' identity, and Meta's call may rebuild a map it kept.
+                        let same = (res.expr == rid && res.proof == pid) || {
+                            let mut memo = FxHashMap::default();
+                            let eq = |x: Option<Expr>, y: &Expr| {
+                                x.is_some_and(|x| {
+                                    lean_glue::instances::lean_expr_equal(x.as_obj(), y.as_obj())
+                                })
+                            };
+                            let ne = encode(chk, Some(dec), res.expr, &mut memo);
+                            eq(ne, r.expr())
+                                && match (res.proof, r.proof_q().get()) {
+                                    (None, None) => true,
+                                    (Some(p), Some(q)) => {
+                                        let np = encode(chk, Some(dec), p, &mut memo);
+                                        eq(np, q)
+                                    }
+                                    _ => false,
+                                }
+                        };
+                        // Metadata the engine took from a declaration's statement (a theorem's
+                        // `no_index`) is the kernel decoder's object, which the question's decoder
+                        // cannot give back: the terms are compared with the maps' places only.
+                        let same = same
+                            || (up_to_mdata(chk, res.expr, rid)
+                                && match (res.proof, pid) {
+                                    (None, None) => true,
+                                    (Some(p), Some(q)) => up_to_mdata(chk, p, q),
+                                    _ => false,
+                                });
+                        if same {
                             Out::Agree(native_ns)
                         } else {
                             let pp = |chk: &mut slean_kernel::Checker<'_, MetaCtx>,
