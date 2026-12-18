@@ -454,6 +454,7 @@ unsafe extern "C-unwind" {
     // Ownership flipped in v4.36: borrowed (`b_lean_obj_arg`) in <= v4.35, owned (`lean_obj_arg`)
     // in >= v4.36 (spec 036 FR3).
     pub fn lean_string_to_utf8(s: lean_obj_arg) -> lean_obj_res;
+    pub fn lean_string_data(s: lean_obj_arg) -> lean_obj_res;
     pub fn lean_string_push_cold(s: lean_obj_arg, c: u32) -> lean_obj_res;
     pub fn lean_string_append(s1: lean_obj_arg, s2: b_lean_obj_arg) -> lean_obj_res;
     pub fn lean_string_eq_cold(s1: b_lean_obj_arg, s2: b_lean_obj_arg) -> bool;
