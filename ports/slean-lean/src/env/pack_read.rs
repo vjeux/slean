@@ -1103,14 +1103,17 @@ pub fn preload_file(file: &Path) -> Result<usize, IoError> {
             // Not held by a pack (an `.olean`, a store): its worker reads it.
             continue;
         };
-        let pack = PackMat::load(&path)?;
+        // Open once a pack, not once a module: a package pack's every module reads its part rows
+        // from the one opened.
+        let pack = PackMat::open(&path)?;
         let imports = pack.imports_of(row).map_err(|e| fail(&path, &e))?;
-        pack.memo.into_inner().forget();
         todo.extend(imports);
         if preloaded_parts(&path, row, false, 0).is_none() {
             jobs.push((path, row, olean.with_extension("")));
         }
     }
+    // The packs the closure was read from, let go of: the build threads open their own.
+    release_open();
     let n = jobs.len();
     let before = task_count();
     // At most 8: each thread's memo of a package pack builds again the rows its modules share
