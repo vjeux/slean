@@ -3,7 +3,8 @@ spec 027 FR18: the native `simp` (Step 4a) gives Meta's result. A file elaborate
 process with `SLEAN_DEBUG=simp-shadow` reports no `Simp.main` call whose native result (the
 expression and the proof) differs from Meta's: rewriting with global theorems and hypotheses at
 the default methods (`rewritePre`/`rewritePost`, priorities, `Eq.trans` of the steps), congruence
-through applications (`congrArg`/`congrFun` and their fusions), `dsimp` at the arguments the
+through applications (`congrArg`/`congrFun` and their fusions) and under `fun` (`simpLambda`:
+`funext` by `mkAppM`, whose metavariables take names), `dsimp` at the arguments the
 other arguments depend on (each binder of a dependent type opens a variable: `withLocalDecl`), a
 structure projection of a constructor (`reduceProjFn?`), a definition to unfold
 (`unfoldDeclToUnfold?`: `withDefault unfoldDefinition?`, a partial application left alone), a
@@ -39,6 +40,10 @@ example (f : (Nat → Nat) → Nat) (h : dbl = fun n => 2 * n) : f dbl = f (fun 
   simp only [h]
 
 example (v : Fin 3 → Nat) (h : ∀ i, v i = 0) : v 0 + v 1 = 0 := by simp only [h]
+
+example (f : (Nat → Nat → Nat) → Nat) (g : Nat → Nat) (h : ∀ x, g x = x) :
+    f (fun x y => g x + g y) = f (fun x y => x + y) := by
+  simp only [h]
 
 class Foo (α : Type) where
   foo : α → α
