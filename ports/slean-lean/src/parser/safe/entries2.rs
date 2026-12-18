@@ -151,6 +151,12 @@ pub fn is_parser_category(x0: LeanEnvironment, x1: &Name) -> bool {
     x::is_parser_category(&x0, x1)
 }
 
+/// `Lean.Parser.getSyntaxNodeKindCategories`.
+#[lean_obj::lean_export("Lean.Parser.getSyntaxNodeKindCategories", boxed)]
+pub fn get_syntax_node_kind_categories(x0: LeanEnvironment, x1: Name) -> lean_obj::LArray<Name> {
+    x::get_syntax_node_kind_categories(&x0, &x1)
+}
+
 /// `Lean.Parser.leadingIdentBehavior`.
 #[lean_obj::lean_export("Lean.Parser.leadingIdentBehavior", boxed, ret_repr = u8)]
 pub fn leading_ident_behavior(x0: LeanEnvironment, x1: &Name) -> LeadingIdentBehavior {

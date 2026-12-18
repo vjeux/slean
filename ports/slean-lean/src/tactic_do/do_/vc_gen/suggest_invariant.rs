@@ -18,7 +18,7 @@ use crate::tactic_do::util::{
 use crate::tactic_do_name;
 use lean_obj::{LArray, Nat};
 use lean_types::List;
-use lean_types::init::prelude::{Name, Syntax, SyntaxApi, SyntaxView, TSyntax, TSyntaxApi};
+use lean_types::init::prelude::{Name, Syntax, SyntaxApi, TSyntax, TSyntaxApi};
 use lean_types::lean::elab::tactic::r#do::vc_gen::suggest_invariant::{
     ClassifyInvariantUseResult, ClassifyInvariantUseResultApi, ClassifyInvariantUseResultView,
     ExceptCondsDefault, ExceptCondsDefaultApi, FailureCondHints, FailureCondHintsApi, InvariantUse,
@@ -606,58 +606,6 @@ pub fn duplicate_mvar(m: &mut MetaM<'_>, mv: &MVarId) -> MetaResult<MVarId> {
     Ok(crate::tactic_do::util::mvar_id_bang(&e))
 }
 
-/// `eraseQuoteMacroScopesFromSyntax stx`: the macro scopes quote expansion introduced erased
-/// (an identifier whose raw value contains `@` keeps them).
-pub fn erase_quote_macro_scopes_from_syntax(stx: &Syntax) -> Syntax {
-    match stx.view() {
-        SyntaxView::Ident {
-            info,
-            raw_val,
-            val,
-            preresolved,
-        } => {
-            if substring_contains(raw_val, '@') {
-                stx.clone()
-            } else {
-                Syntax::ident(
-                    info.clone(),
-                    raw_val.clone(),
-                    slean_init::core_data::init::prelude::name_erase_macro_scopes(val),
-                    preresolved.clone(),
-                )
-            }
-        }
-        SyntaxView::Node { info, kind, args } => Syntax::node(
-            info.clone(),
-            kind.clone(),
-            LArray::from_vec(
-                args.iter()
-                    .map(erase_quote_macro_scopes_from_syntax)
-                    .collect(),
-            ),
-        ),
-        SyntaxView::Atom { info, val } => Syntax::atom(info.clone(), val.clone()),
-        SyntaxView::Missing => Syntax::missing(),
-        _ => unreachable!(),
-    }
-}
-
-/// `s.contains c` for a raw substring: whether `c` occurs between its two positions.
-fn substring_contains(s: &lean_types::init::prelude::SubstringRaw, c: char) -> bool {
-    let v = s.view();
-    let (b, e) = (
-        v.start_pos.byte_idx().to_u64(),
-        v.stop_pos.byte_idx().to_u64(),
-    );
-    let text = v.str.as_str();
-    match (b, e) {
-        (Some(b), Some(e)) if b < e => text
-            .get(b as usize..(e as usize).min(text.len()))
-            .is_some_and(|t| t.contains(c)),
-        _ => false,
-    }
-}
-
 /// `tryHoistPure e`: an `SPred` built from pure assertions with `∧`, `∨`, `∀` and `let` turned
 /// into one pure assertion.
 pub fn try_hoist_pure(e: &Expr) -> Expr {
@@ -1188,7 +1136,7 @@ pub fn suggest_invariant(
             let q = Quot::new(m);
             q.down_arrow(false, q.hole())
         };
-        Ok(erase_quote_macro_scopes_from_syntax(&stx))
+        Ok(crate::data::vocab::syntax::erase_quote_macro_scopes(&stx))
     })
 }
 
@@ -1299,25 +1247,6 @@ pub mod exports {
     )]
     pub fn duplicate_mvar(m: &mut MetaM<'_>, mv: MVarId) -> MetaResult<MVarId> {
         super::duplicate_mvar(m, &mv)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.eraseQuoteMacroScopesFromSyntax"
-    )]
-    pub fn erase_quote_macro_scopes_from_syntax(stx: Syntax) -> Syntax {
-        super::erase_quote_macro_scopes_from_syntax(&stx)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.eraseQuoteMacroScopesFromTSyntax",
-        boxed,
-        red_arg(x1)
-    )]
-    pub fn erase_quote_macro_scopes_from_tsyntax(
-        _ks: &lean_types::List<Name>,
-        stx: TSyntax,
-    ) -> TSyntax {
-        TSyntax::mk(super::erase_quote_macro_scopes_from_syntax(stx.raw()))
     }
 
     #[lean_obj::lean_export(

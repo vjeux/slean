@@ -718,14 +718,15 @@ pub fn push_token(
     let no_trailing_ws = t.trim_end_matches(is_ascii_ws).len() == t.len();
     let no_leading_ws = t.trim_start_matches(is_ascii_ws).len() == t.len();
     if !lead_word.is_empty() && no_trailing_ws {
-        let insert_space = if ident && lead_word_ident {
-            true
-        } else {
-            let tk2 = t.trim_start_matches(is_ascii_ws).to_owned();
-            let st =
-                crate::pp::pp_hand::parse_token(m, LString::new(&format!("{tk2}{lead_word}")))?;
-            st.pos().byte_idx().to_small().unwrap_or(usize::MAX) > tk2.len()
-        };
+        let table = m.ctx().table().clone();
+        let insert_space = crate::pp::pp_hand::needs_token_separator(
+            m.inner_mut(),
+            &t,
+            &lead_word,
+            ident,
+            lead_word_ident,
+            table,
+        )?;
         if !insert_space {
             push_text(m, tk.clone());
             let lw = if no_leading_ws {

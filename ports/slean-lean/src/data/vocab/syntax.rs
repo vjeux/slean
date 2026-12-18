@@ -1173,6 +1173,57 @@ pub fn replace(stx: &Syntax, f: &dyn Fn(&Syntax) -> Option<Syntax>) -> Syntax {
         _ => stx.clone(),
     }
 }
+/// `Syntax.eraseQuoteMacroScopes stx` (Lean v4.37.0, `rewriteBottomUp`): the macro scopes syntax
+/// quotations add to identifiers erased, e.g. so that syntax a quotation built can be suggested
+/// as source text. An identifier whose raw value contains `@` was created from a name that
+/// already had macro scopes (an inaccessible name) and keeps them.
+pub fn erase_quote_macro_scopes(stx: &Syntax) -> Syntax {
+    match stx.view() {
+        SyntaxView::Ident {
+            info,
+            raw_val,
+            val,
+            preresolved,
+        } => {
+            if substring_raw_contains(raw_val, '@') {
+                stx.clone()
+            } else {
+                Syntax::ident(
+                    info.clone(),
+                    raw_val.clone(),
+                    slean_init::core_data::init::prelude::name_erase_macro_scopes(val),
+                    preresolved.clone(),
+                )
+            }
+        }
+        SyntaxView::Node { info, kind, args } => Syntax::node(
+            info.clone(),
+            kind.clone(),
+            LArray::from_vec(args.iter().map(erase_quote_macro_scopes).collect()),
+        ),
+        _ => stx.clone(),
+    }
+}
+/// The export of `Syntax.eraseQuoteMacroScopes`.
+#[lean_obj::lean_export("Lean.Syntax.eraseQuoteMacroScopes")]
+pub fn entry_erase_quote_macro_scopes(stx: Syntax) -> Syntax {
+    erase_quote_macro_scopes(&stx)
+}
+/// `s.contains c` for a raw substring: whether `c` occurs between its two positions.
+pub fn substring_raw_contains(s: &SubstringRaw, c: char) -> bool {
+    let v = s.view();
+    let (b, e) = (
+        v.start_pos.byte_idx().to_u64(),
+        v.stop_pos.byte_idx().to_u64(),
+    );
+    let text = v.str.as_str();
+    match (b, e) {
+        (Some(b), Some(e)) if b < e => text
+            .get(b as usize..(e as usize).min(text.len()))
+            .is_some_and(|t| t.contains(c)),
+        _ => false,
+    }
+}
 /// `Syntax.replaceM updateLeadingAux stx` in `StateM String.Pos.Raw` (`updateLeading`'s
 /// specialization, from the position `s`): the syntax with its tokens' leading text re-split, and
 /// the position after its last token.

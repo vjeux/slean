@@ -353,6 +353,24 @@ pub fn is_parser_category(env: &LeanEnvironment, cat_name: &Name) -> bool {
     ext_state(env).categories().contains(cat_name)
 }
 
+/// `getSyntaxNodeKindCategories env kind` (Lean v4.37.0): the parser categories with a parser for
+/// the syntax node kind `kind`, in the category map's iteration order.
+pub fn get_syntax_node_kind_categories(
+    env: &LeanEnvironment,
+    kind: &Name,
+) -> lean_obj::LArray<Name> {
+    let st = ext_state(env);
+    let cats = st
+        .categories()
+        .foldl(Vec::new(), |mut cats, cat_name, cat| {
+            if cat.kinds().contains(kind) {
+                cats.push(cat_name.clone());
+            }
+            cats
+        });
+    lean_obj::LArray::from_vec(cats)
+}
+
 /// `leadingIdentBehavior env catName`.
 pub fn leading_ident_behavior_env(env: &LeanEnvironment, cat_name: &Name) -> LeadingIdentBehavior {
     leading_ident_behavior(ext_state(env).categories(), cat_name)
