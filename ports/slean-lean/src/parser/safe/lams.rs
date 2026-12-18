@@ -7,7 +7,7 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::closure::Closure;
-use lean_obj::{LArray, LString, Obj, Value};
+use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{PosRaw, Syntax};
 use lean_types::lean::parser::types::{
     CacheableParserContext, CacheableParserContextApi as _, ParserCacheApi as _, ParserState,
@@ -195,53 +195,12 @@ pub fn with_antiquot_suffix_splice_lam_0(fun: Obj, kind: Obj, suffix: Obj, c: Ob
     )
     .into_obj()
 }
-/// `withForbidden tk`'s `fun c => if c.forbiddenTks.contains tk then c else { c with forbiddenTks
-/// := c.forbiddenTks.push tk }`.
+/// `withForbidden tk`'s `fun c => { c with forbiddenTk? := tk }`.
 #[lean_obj::lean_export("Lean.Parser.withForbidden._lam_0")]
 pub fn with_forbidden_lam_0(tk: Obj, c: Obj) -> Obj {
-    let c = ctx(c);
-    let tk = LString::from_obj(tk);
-
-    {
-        if c.forbidden_tks().iter().any(|t| t.as_str() == tk.as_str()) {
-            return c.into_obj();
-        }
-        let tks = c.forbidden_tks().clone().push(tk);
-        c.with_forbidden_tks(tks).into_obj()
-    }
-}
-/// `mergeForbiddenTks init tks`: `init` with each token of `tks` not among `init`'s own appended.
-#[allow(dead_code)]
-fn merge_forbidden_tks(init: LArray<LString>, tks: &LArray<LString>) -> LArray<LString> {
-    let size = init.len();
-    let mut ts = init;
-    for tk in tks.iter() {
-        let present = (0..size).any(|i| {
-            ts.get(i)
-                .map(|t| t.as_str() == tk.as_str())
-                .unwrap_or(false)
-        });
-        if !present {
-            ts = ts.push(tk.clone());
-        }
-    }
-    ts
-}
-/// `withForbiddens tks`' `fun c => { c with forbiddenTks := if c.forbiddenTks.isEmpty then tks
-/// else mergeForbiddenTks c.forbiddenTks tks }`.
-#[lean_obj::lean_export("Lean.Parser.withForbiddens._redArg._lam_0")]
-pub fn with_forbiddens_lam_0(tks: Obj, c: Obj) -> Obj {
-    let c = ctx(c);
-    let tks = LArray::<LString>::from_obj(tks);
-
-    {
-        let merged = if c.forbidden_tks().is_empty() {
-            tks
-        } else {
-            merge_forbidden_tks(c.forbidden_tks().clone(), &tks)
-        };
-        c.with_forbidden_tks(merged).into_obj()
-    }
+    ctx(c)
+        .with_forbidden_tk_q(lean_types::Option::some(LString::from_obj(tk)))
+        .into_obj()
 }
 /// `withPositionAfterLinebreak`'s `fun c => if checkTailLinebreak prev then { c with savedPos? :=
 /// some pos } else c`.
@@ -300,10 +259,12 @@ pub fn with_position_lam_1(p: Obj, c: Obj, s: Obj) -> Obj {
     )
     .into_obj()
 }
-/// `withoutForbidden`'s `fun c => { c with forbiddenTks := #[] }`.
+/// `withoutForbidden`'s `fun c => { c with forbiddenTk? := none }`.
 #[lean_obj::lean_export("Lean.Parser.withoutForbidden._lam_0")]
 pub fn without_forbidden_lam_0(c: Obj) -> Obj {
-    ctx(c).with_forbidden_tks(LArray::new()).into_obj()
+    ctx(c)
+        .with_forbidden_tk_q(lean_types::Option::none())
+        .into_obj()
 }
 /// `withoutPosition`'s `fun c => { c with savedPos? := none }`.
 #[lean_obj::lean_export("Lean.Parser.withoutPosition._lam_0")]

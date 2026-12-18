@@ -43,20 +43,6 @@ pub fn command_decl_modifiers(inline: bool) -> Parser {
         crate::lean_globals::lean::parser::command::NONREC.get().clone()))))))))))
 }
 
-/// `Lean.Parser.Command.contractDeclVal`
-#[lean_obj::lean_export("Lean.Parser.Command.contractDeclVal", module = "Lean.Parser.Command")]
-pub fn command_contract_decl_val() -> Parser {
-    crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "contractDeclVal"]),
-        crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
-        "contractDeclVal"), name(&["Lean", "Parser", "Command", "contractDeclVal"]), true, false),
-        crate::parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "contractDeclVal"]), Nat::small(
-        1024), crate::parser::safe::entries::andthen(crate::grammar::extra::optional(
-        crate::lean_globals::lean::parser::command::REQUIRES_CLAUSE.get().clone()), crate::parser::safe::entries::andthen(
-        crate::grammar::extra::optional(crate::lean_globals::lean::parser::command::ENSURES_CLAUSE.get().clone()),
-        crate::parser::safe::entries::without_info(
-        crate::lean_globals::lean::parser::command::DECL_VAL.get().clone()))))))
-}
-
 /// `Lean.Parser.Command.protected`
 #[lean_obj::lean_export("Lean.Parser.Command.protected", module = "Lean.Parser.Command")]
 pub fn command_protected() -> Parser {
@@ -270,22 +256,6 @@ pub fn command_decl_val_simple() -> Parser {
         crate::parser::safe::entries::andthen(crate::lean_globals::lean::parser::command::DECL_BODY.get().clone(),
         crate::parser::safe::entries::andthen(crate::lean_globals::lean::parser::term::SUFFIX.get().clone(),
         crate::grammar::extra::optional(crate::lean_globals::lean::parser::term::WHERE_DECLS.get().clone()))))))))
-}
-
-/// `Lean.Parser.Command.requiresClause`
-#[lean_obj::lean_export("Lean.Parser.Command.requiresClause", module = "Lean.Parser.Command")]
-pub fn command_requires_clause() -> Parser {
-    crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "requiresClause"]),
-        crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
-        "requiresClause"), name(&["Lean", "Parser", "Command", "requiresClause"]), true, false),
-        crate::parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "requiresClause"]), Nat::small(
-        1024), crate::grammar::extra::pp_indent_entry(&crate::parser::safe::entries::andthen(
-        crate::lean_globals::lean::parser::extra::PP_LINE.get().clone(), crate::parser::safe::entries::andthen(
-        crate::parser::safe::entries::non_reserved_symbol(LString::new("requires"), false),
-        crate::parser::safe::entries::with_forbidden(LString::new("ensures"), crate::parser::safe::entries::orelse(
-        crate::parser::safe::entries::atomic(crate::lean_globals::lean::parser::term::BASIC_FUN.get().clone()),
-        crate::parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
-        crate::parser::safe::entries::term_parser(Nat::small(0)))))))))))
 }
 
 /// `Lean.Parser.Command.optionValue`
@@ -1108,21 +1078,6 @@ pub fn command_quot() -> Parser {
         0))))), crate::parser::safe::entries::symbol(LString::new(")")))))))
 }
 
-/// `Lean.Parser.Command.ensuresClause`
-#[lean_obj::lean_export("Lean.Parser.Command.ensuresClause", module = "Lean.Parser.Command")]
-pub fn command_ensures_clause() -> Parser {
-    crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Command", "ensuresClause"]),
-        crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(
-        "ensuresClause"), name(&["Lean", "Parser", "Command", "ensuresClause"]), true, false),
-        crate::parser::safe::entries::leading_node(name(&["Lean", "Parser", "Command", "ensuresClause"]), Nat::small(
-        1024), crate::grammar::extra::pp_indent_entry(&crate::parser::safe::entries::andthen(
-        crate::lean_globals::lean::parser::extra::PP_LINE.get().clone(), crate::parser::safe::entries::andthen(
-        crate::parser::safe::entries::non_reserved_symbol(LString::new("ensures"), false),
-        crate::parser::safe::entries::orelse(crate::lean_globals::lean::parser::term::BASIC_FUN.get().clone(),
-        crate::grammar::extra::pp_indent_entry(&crate::grammar::term::term_match_alts(
-        crate::parser::safe::entries::term_parser(Nat::small(0)))))))))))
-}
-
 /// Displays all available tactic tags, with documentation.
 #[lean_obj::builtin_parser(
     "command",
@@ -1530,13 +1485,6 @@ pub fn command_decl_sig() -> Parser {
         crate::lean_globals::lean::parser::term::basic::TYPE_SPEC.get().clone()))))
 }
 
-/// `Lean.Parser.Command.defTypeSpec`
-#[lean_obj::lean_export("Lean.Parser.Command.defTypeSpec", module = "Lean.Parser.Command")]
-pub fn command_def_type_spec() -> Parser {
-    crate::parser::safe::entries::with_forbiddens(lean_obj::LArray::from_vec(vec![LString::new("requires"), LString::new(
-        "ensures")]), crate::lean_globals::lean::parser::term::basic::TYPE_SPEC.get().clone())
-}
-
 /// Registers an error explanation.
 ///
 /// Note that the error name is not relativized to the current namespace.
@@ -1841,8 +1789,7 @@ pub fn command_definition() -> Parser {
         crate::lean_globals::lean::parser::command::SKIP_UNTIL_WS_OR_DELIM.get().clone()),
         crate::parser::safe::entries::andthen(crate::grammar::extra::pp_indent_entry(
         &crate::lean_globals::lean::parser::command::OPT_DECL_SIG.get().clone()), crate::parser::safe::entries::andthen(
-        crate::parser::safe::entries::orelse(crate::lean_globals::lean::parser::command::DECL_VAL.get().clone(),
-        crate::lean_globals::lean::parser::command::CONTRACT_DECL_VAL.get().clone()),
+        crate::lean_globals::lean::parser::command::DECL_VAL.get().clone(),
         crate::lean_globals::lean::parser::command::OPT_DEF_DERIVING.get().clone())))))))
 }
 
@@ -2039,12 +1986,11 @@ pub fn command_opt_decl_sig() -> Parser {
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("optDeclSig"),
         name(&["Lean", "Parser", "Command", "optDeclSig"]), true, false), crate::parser::safe::entries::leading_node(name(
         &["Lean", "Parser", "Command", "optDeclSig"]), Nat::small(1024), crate::parser::safe::entries::andthen(
-        crate::parser::safe::entries::with_forbiddens(lean_obj::LArray::from_vec(vec![LString::new("requires"),
-        LString::new("ensures")]), crate::grammar::extra::many(crate::parser::safe::entries::andthen(
+        crate::grammar::extra::many(crate::parser::safe::entries::andthen(
         crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(), crate::parser::safe::entries::orelse(
         crate::lean_globals::lean::parser::term::basic::BINDER_IDENT.get().clone(),
-        crate::grammar::term_basic::term_bracketed_binder(false))))), crate::grammar::extra::optional(
-        crate::lean_globals::lean::parser::command::DEF_TYPE_SPEC.get().clone())))))
+        crate::grammar::term_basic::term_bracketed_binder(false)))),
+        crate::lean_globals::lean::parser::term::basic::OPT_TYPE.get().clone()))))
 }
 
 /// `openDecl` is the body of an `open` declaration (see `open`)

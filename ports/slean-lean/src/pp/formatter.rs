@@ -422,7 +422,7 @@ pub fn orelse_formatter_with(
 }
 
 /// `recover.formatter fmt`, `recover'.formatter fmt`, `withFn.formatter _ p`,
-/// `withForbiddens.formatter _ p _`, `withoutInfo.formatter p`: the formatter itself.
+/// `withoutInfo.formatter p`: the formatter itself.
 pub fn id_formatter(m: &mut FormatterM<'_>, p: Obj) -> FResult<Obj> {
     run(m, &closure(&p))
 }

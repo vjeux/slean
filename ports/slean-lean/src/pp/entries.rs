@@ -1,6 +1,6 @@
 //! The port entries of `Lean.PrettyPrinter.Formatter` (ports.txt), with the signatures
 //! abi-verify checks against compiled Lean's IR (`FormatterM` handle; borrowed
-//! parameters by reference; the erased proof of `withForbiddens.formatter` not passed).
+//! parameters by reference).
 
 #![forbid(unsafe_code)]
 
@@ -221,15 +221,6 @@ pub fn node_formatter(m: &mut FormatterM<'_>, k: Name, p: Obj) -> FResult<Obj> {
 /// `withFn.formatter`.
 #[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.withFn.formatter", boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void), red_arg_boxed, types(ret = "()"))]
 pub fn with_fn_formatter(m: &mut FormatterM<'_>, _f: &Obj, p: Obj) -> FResult<Obj> {
-    f::id_formatter(m, p)
-}
-/// `withForbiddens.formatter`.
-#[lean_obj::lean_export("Lean.PrettyPrinter.Formatter.withForbiddens.formatter", erased = [2], boxed, red_arg(x1, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed, types(ret = "()"))]
-pub fn with_forbiddens_formatter(
-    m: &mut FormatterM<'_>,
-    _tks: &LArray<LString>,
-    p: Obj,
-) -> FResult<Obj> {
     f::id_formatter(m, p)
 }
 /// `trailingNode.formatter`.

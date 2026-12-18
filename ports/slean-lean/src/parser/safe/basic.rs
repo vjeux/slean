@@ -1731,11 +1731,12 @@ fn is_token(id_start_pos: usize, id_stop_pos: usize, tk: &LOption<LString>) -> b
     }
 }
 
-fn forbidden_contains(c: &ParserContext, tk: &str) -> bool {
+/// `c.forbiddenTk? == some tk`.
+fn is_forbidden(c: &ParserContext, tk: &str) -> bool {
     cacheable_of(c)
-        .forbidden_tks()
-        .iter()
-        .any(|t| t.as_str() == tk)
+        .forbidden_tk_q()
+        .get()
+        .is_some_and(|t| t.as_str() == tk)
 }
 
 /// `mkTokenAndFixPos startPos tk c s`.
@@ -1748,7 +1749,7 @@ pub fn mk_token_and_fix_pos(
     match tk.get() {
         None => mk_error_at(s, "token", start_pos, None),
         Some(tk) => {
-            if forbidden_contains(c, tk.as_str()) {
+            if is_forbidden(c, tk.as_str()) {
                 return mk_error_at(s, "forbidden token", start_pos, None);
             }
             let ic = input_of(c);
@@ -2360,26 +2361,7 @@ pub fn ident_fn(c: &ParserContext, s: ParserState) -> ParserState {
     let ident = slean_init::lean_globals::init::prelude::IDENT_KIND
         .get()
         .clone();
-    let desc = LString::new("identifier");
-    let no_forbidden = cacheable_of(c).forbidden_tks().is_empty();
-    if no_forbidden {
-        return expect_token_fn(&ident, &desc, c, s);
-    }
-    // A forbidden token used as an identifier (e.g. a non-reserved clause keyword like
-    // `invariant`) stops the enclosing term, mirroring `mkTokenAndFixPos`.
-    let ini_sz = state_stack_size(&s);
-    let ini_pos = state_pos(&s);
-    let s = expect_token_fn(&ident, &desc, c, s);
-    if has_error(&s) {
-        return s;
-    }
-    let back = stack_back(s.stx_stack());
-    match ident_view(&back) {
-        Some((_, raw_val, _)) if forbidden_contains(c, substring_to_str(raw_val).as_str()) => {
-            mk_error_at(s, "forbidden token", ini_pos, Some(ini_sz))
-        }
-        _ => s,
-    }
+    expect_token_fn(&ident, &LString::new("identifier"), c, s)
 }
 
 /// `identEqFn id c s`.
@@ -2786,11 +2768,6 @@ pub fn without_position(p: Parser) -> Parser {
 /// `withForbidden tk p`.
 pub fn with_forbidden(tk: LString, p: Parser) -> Parser {
     adapt_cacheable_context(imp::with_forbidden_lam_0_pap(tk.into_obj()), p)
-}
-
-/// `withForbiddens tks p`.
-pub fn with_forbiddens(tks: lean_obj::LArray<LString>, p: Parser) -> Parser {
-    adapt_cacheable_context(imp::with_forbiddens_red_arg_lam_0_pap(tks.into_obj()), p)
 }
 
 /// `withoutForbidden p`.
