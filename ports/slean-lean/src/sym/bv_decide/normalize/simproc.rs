@@ -1,239 +1,207 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean` (Copyright (c)
-//! 2025 Lean FRO, LLC, Apache 2.0): bv_decide's rewriting simprocs on `Sym.Simp` (the
-//! bitvector and Boolean rules, their proofs, the shared-operator cache and the rule counts).
+//! Port of Lean v4.33.1's `src/Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean` (Copyright (c)
+//! 2025 Lean FRO, LLC, Apache 2.0): the simprocs of the `bv_normalize` simp set
+//! (`builtin_simproc [bv_normalize]`: Meta.Simp simprocs on `SimpM`, registered into
+//! `builtinBVNormalizeSimprocsRef`) and the term builders they share. The module's declarations
+//! are not `public`, so their compiled names carry its private prefix.
 //!
-//! `SimprocM := StateRefT OpCache Sym.Simp.SimpM`; the cache's maps are Lean's own (they are
-//! read back by Lean code), updated in Lean's layout. The closure-taking helpers (`tryRule`,
-//! `withCachedOp` and its kin, `mkLit`) are plain Rust here and stay Lean's in compiled code;
-//! `rewriteSimproc` (a `Simproc` closing over the cache's `ST.Ref`) stays Lean's and runs the
-//! Rust `rewriteSimproc.go`. Safe code over lean-types handles;
-//! its C entries are generated (by its `#[lean_export]` attributes).
+//! `let_expr` and a term-level `match_expr` match `cleanupAnnotations e` structurally
+//! ([`app_args`]); the two `match_expr` `do` elements (in `extractLsb'` and `eqToBEq`) match
+//! `instantiateMVarsIfMVarApp e`, as the compiled code does.
 
-use crate::sym::expr_match::safe::{app_of, spine};
-use crate::sym::lit_values::{get_bitvec_value, get_nat_value};
-use lean_obj::{HashEq, LArray, Nat, Obj, Value};
-use lean_types::init::prelude::Name;
-use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprView};
+use crate::meta::basic::MetaM;
+use crate::meta::expr_match::safe::app_args;
+use crate::meta::lit_values::{bit_vec_of_nat, get_bit_vec_value_q, get_nat_value_q};
+use crate::simp::runtime::{SimpM, SimpOps as _};
+use crate::simp::types::{R, mk_result};
+use lean_obj::{Nat, Obj};
+use lean_types::List;
+use lean_types::init::prelude::{BitVec, Fin, Name};
+use lean_types::lean::expr::Expr;
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::sym::simp::simp_m::{Result as R, ResultApi};
-use lean_types::lean_std::data::hash_map::basic::HashMap;
-use lean_types::monad::{DSimpM, SimprocM, SymM};
+use lean_types::lean::meta::tactic::simp::types::{ResultApi as _, Step, StepApi as _};
 use lean_types::prelude::*;
-use slean_rt::containers::HashMapExt;
-use slean_rt::containers::hash_map::raw as hraw;
-use slean_rt::containers::key::KeyOps;
 
-type Res<T> = Result<T, Exception>;
-type SM<'a> = SimprocM<'a>;
-type Opt = Option<R>;
-
-crate::name! {
-    BEQ_BEQ = "BEq.beq",
-    INSTBEQOFDECIDABLEEQ = "instBEqOfDecidableEq",
-    INSTDECIDABLEEQBITVEC = "instDecidableEqBitVec",
-    BITVEC = "BitVec",
-    BITVEC_ADD_NEG = "Std.Tactic.BVDecide.Normalize.BitVec.add_neg",
-    BITVEC_ADD_NEG_MUL = "Std.Tactic.BVDecide.Normalize.BitVec.add_neg_mul",
-    BITVEC_ADD_NEG_MUL_Q = "Std.Tactic.BVDecide.Normalize.BitVec.add_neg_mul'",
-    BITVEC_ADD_NEG_MUL_Q_Q = "Std.Tactic.BVDecide.Normalize.BitVec.add_neg_mul''",
-    BITVEC_ADD_NEG_MUL_Q_Q_Q = "Std.Tactic.BVDecide.Normalize.BitVec.add_neg_mul'''",
-    BITVEC_ADD_NOT = "Std.Tactic.BVDecide.Normalize.BitVec.add_not",
-    BITVEC_ADD_SAME = "Std.Tactic.BVDecide.Normalize.BitVec.add_same",
-    BITVEC_ADD_SHIFTLEFT_EQ_OR_SHIFTLEFT = "BitVec.add_shiftLeft_eq_or_shiftLeft",
-    BITVEC_AND_CONTRA = "Std.Tactic.BVDecide.Normalize.BitVec.and_contra",
-    BITVEC_AND_CONTRA_Q = "Std.Tactic.BVDecide.Normalize.BitVec.and_contra'",
-    BITVEC_AND_SELF = "BitVec.and_self",
-    BITVEC_APPEND_ZERO_ADD_ZERO_APPEND = "BitVec.append_zero_add_zero_append",
-    BITVEC_APPEND_ZERO_WIDTH = "BitVec.append_zero_width",
-    BITVEC_CAST_EQ = "BitVec.cast_eq",
-    BITVEC_EXTRACTLSB_Q = "BitVec.extractLsb'",
-    BITVEC_EXTRACTLSB_Q_ADD = "BitVec.extractLsb'_add",
-    BITVEC_EXTRACTLSB_Q_AND = "BitVec.extractLsb'_and",
-    BITVEC_EXTRACTLSB_Q_APPEND_EQ_OF_ADD_LE = "BitVec.extractLsb'_append_eq_of_add_le",
-    BITVEC_EXTRACTLSB_Q_APPEND_EQ_OF_LE = "BitVec.extractLsb'_append_eq_of_le",
-    BITVEC_EXTRACTLSB_Q_APPEND_EXTRACTLSB_Q_EQ_EXTRACTLSB_Q = "BitVec.extractLsb'_append_extractLsb'_eq_extractLsb'",
-    BITVEC_EXTRACTLSB_Q_EQ_SELF = "BitVec.extractLsb'_eq_self",
-    BITVEC_EXTRACTLSB_Q_MUL = "BitVec.extractLsb'_mul",
-    BITVEC_EXTRACTLSB_Q_NOT_OF_LT = "BitVec.extractLsb'_not_of_lt",
-    BITVEC_EXTRACTLSB_Q_XOR = "BitVec.extractLsb'_xor",
-    BITVEC_INSTADD = "BitVec.instAdd",
-    BITVEC_INSTANDOP = "BitVec.instAndOp",
-    BITVEC_INSTCOMPLEMENT = "BitVec.instComplement",
-    BITVEC_INSTHAPPENDHADDNAT = "BitVec.instHAppendHAddNat",
-    BITVEC_INSTHSHIFTLEFT = "BitVec.instHShiftLeft",
-    BITVEC_INSTHSHIFTLEFTNAT = "BitVec.instHShiftLeftNat",
-    BITVEC_INSTHSHIFTRIGHT = "BitVec.instHShiftRight",
-    BITVEC_INSTHSHIFTRIGHTNAT = "BitVec.instHShiftRightNat",
-    BITVEC_INSTMUL = "BitVec.instMul",
-    BITVEC_INSTNEG = "BitVec.instNeg",
-    BITVEC_INSTOROP = "BitVec.instOrOp",
-    BITVEC_INSTSUB = "BitVec.instSub",
-    BITVEC_INSTXOROP = "BitVec.instXorOp",
-    BITVEC_MSB = "BitVec.msb",
-    BITVEC_MUL_ONES = "Std.Tactic.BVDecide.Normalize.BitVec.mul_ones",
-    BITVEC_MUL_TWOPOW_EQ_SHIFTLEFT = "BitVec.mul_twoPow_eq_shiftLeft",
-    BITVEC_NEG_EQ_NOT_ADD = "BitVec.neg_eq_not_add",
-    BITVEC_NOT_ADD = "Std.Tactic.BVDecide.Normalize.BitVec.not_add",
-    BITVEC_NOT_EXTRACTLSB_Q_APPEND_NOT_EXTRACTLSB_Q_EQ_NOT_EXTRACTLSB_Q = "BitVec.not_extractLsb'_append_not_extractLsb'_eq_not_extractLsb'",
-    BITVEC_OFNATCLAMP = "BitVec.ofNatClamp",
-    BITVEC_ONES_MUL = "Std.Tactic.BVDecide.Normalize.BitVec.ones_mul",
-    BITVEC_SETWIDTH = "BitVec.setWidth",
-    BITVEC_SETWIDTH_EQ_APPEND = "BitVec.setWidth_eq_append",
-    BITVEC_SETWIDTH_EQ_EXTRACTLSB_Q = "BitVec.setWidth_eq_extractLsb'",
-    BITVEC_SHIFTLEFT_ADD_EQ_SHIFTLEFT_OR = "BitVec.shiftLeft_add_eq_shiftLeft_or",
-    BITVEC_SHIFTLEFT_EQ_CONCAT_OF_LT = "BitVec.shiftLeft_eq_concat_of_lt",
-    BITVEC_SHIFTLEFT_EQ_SHIFTLEFT_OFNATCLAMP = "BitVec.shiftLeft_eq_shiftLeft_ofNatClamp",
-    BITVEC_SHIFTLEFT_EQ_ZERO = "BitVec.shiftLeft_eq_zero",
-    BITVEC_SHIFTLEFT_OFNAT_EQ = "BitVec.shiftLeft_ofNat_eq",
-    BITVEC_SSHIFTRIGHT = "BitVec.sshiftRight",
-    BITVEC_SSHIFTRIGHT_Q = "BitVec.sshiftRight'",
-    BITVEC_SSHIFTRIGHT_EQ_SSHIFTRIGHT_Q_OFNATCLAMP = "BitVec.sshiftRight_eq_sshiftRight'_ofNatClamp",
-    BITVEC_SSHIFTRIGHT_Q_OFNAT_EQ_SSHIFTRIGHT = "BitVec.sshiftRight'_ofNat_eq_sshiftRight",
-    BITVEC_SUB_EQ_ADD_NEG = "BitVec.sub_eq_add_neg",
-    BITVEC_TONAT = "BitVec.toNat",
-    BITVEC_TWOPOW_MUL_EQ_SHIFTLEFT = "BitVec.twoPow_mul_eq_shiftLeft",
-    BITVEC_USHIFTRIGHT_EQ_EXTRACTLSB_Q_OF_LT = "BitVec.ushiftRight_eq_extractLsb'_of_lt",
-    BITVEC_USHIFTRIGHT_EQ_USHIFTRIGHT_OFNATCLAMP = "BitVec.ushiftRight_eq_ushiftRight_ofNatClamp",
-    BITVEC_USHIFTRIGHT_EQ_ZERO = "BitVec.ushiftRight_eq_zero",
-    BITVEC_USHIFTRIGHT_OFNAT_EQ = "BitVec.ushiftRight_ofNat_eq",
-    BITVEC_ZERO_APPEND_ADD_APPEND_ZERO = "BitVec.zero_append_add_append_zero",
-    BITVEC_ZERO_WIDTH_APPEND = "BitVec.zero_width_append",
-    BOOL = "Bool",
-    BOOL_AND = "Bool.and",
-    BOOL_AND_FALSE = "Bool.and_false",
-    BOOL_AND_NOT_SELF = "Bool.and_not_self",
-    BOOL_AND_SELF = "Bool.and_self",
-    BOOL_AND_SELF_LEFT = "Bool.and_self_left",
-    BOOL_AND_SELF_RIGHT = "Bool.and_self_right",
-    BOOL_AND_TRUE = "Bool.and_true",
-    BOOL_BEQ_NOT_SELF = "Bool.beq_not_self",
-    BOOL_BEQ_SELF_LEFT = "Bool.beq_self_left",
-    BOOL_BEQ_SELF_RIGHT = "Bool.beq_self_right",
-    BOOL_COND_SELF = "Bool.cond_self",
-    BOOL_EQ_TO_BEQ = "Std.Tactic.BVDecide.Normalize.Bool.eq_to_beq",
-    BOOL_FALSE_AND = "Bool.false_and",
-    BOOL_NOT = "Bool.not",
-    BOOL_NOT_AND_SELF = "Bool.not_and_self",
-    BOOL_NOT_BEQ_SELF = "Bool.not_beq_self",
-    BOOL_TRUE = "Bool.true",
-    BOOL_TRUE_AND = "Bool.true_and",
-    COMPLEMENT_COMPLEMENT = "Complement.complement",
-    COND = "cond",
-    DECIDABLE_DECIDE = "Decidable.decide",
-    EQ = "Eq",
-    EQ_REFL = "Eq.refl",
-    HADD_HADD = "HAdd.hAdd",
-    HAND_HAND = "HAnd.hAnd",
-    HAPPEND_HAPPEND = "HAppend.hAppend",
-    HMUL_HMUL = "HMul.hMul",
-    HOR_HOR = "HOr.hOr",
-    HPOW_HPOW = "HPow.hPow",
-    HSHIFTLEFT_HSHIFTLEFT = "HShiftLeft.hShiftLeft",
-    HSHIFTRIGHT_HSHIFTRIGHT = "HShiftRight.hShiftRight",
-    HSUB_HSUB = "HSub.hSub",
-    HXOR_HXOR = "HXor.hXor",
-    INSTADDNAT = "instAddNat",
-    INSTDECIDABLEEQNAT = "instDecidableEqNat",
-    INSTHADD = "instHAdd",
-    INSTHANDOFANDOP = "instHAndOfAndOp",
-    INSTHMUL = "instHMul",
-    INSTHOROFOROP = "instHOrOfOrOp",
-    INSTHPOW = "instHPow",
-    INSTHSUB = "instHSub",
-    INSTHXOROFXOROP = "instHXorOfXorOp",
-    INSTLENAT = "instLENat",
-    INSTLTNAT = "instLTNat",
-    INSTNATPOWNAT = "instNatPowNat",
-    INSTPOWNAT = "instPowNat",
-    LE_LE = "LE.le",
-    LT_LT = "LT.lt",
-    NAT = "Nat",
-    NAT_DECLE = "Nat.decLe",
-    NAT_DECLT = "Nat.decLt",
-    NEG_NEG = "Neg.neg",
-    OF_DECIDE_EQ_TRUE = "of_decide_eq_true",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_LEFT_EQ_SELF = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_left_eq_self",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_LEFT_INJ = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_left_inj",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_LEFT_INJ_Q = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_left_inj'",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_RIGHT_EQ_SELF = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_right_eq_self",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_RIGHT_INJ = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_right_inj",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_RIGHT_INJ_Q = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_right_inj'",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ALLONES_EQ_AND = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.allOnes_eq_and",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_AND_EQ_ALLONES = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.and_eq_allOnes",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_NOT_EQ_COMM = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.not_eq_comm",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_NOT_EQ_COMM_Q = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.not_eq_comm'",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_SELF_EQ_ADD_LEFT = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.self_eq_add_left",
-    STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_SELF_EQ_ADD_RIGHT = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.self_eq_add_right",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_ADD_CONST_BEQ_CONST = "Std.Tactic.BVDecide.Normalize.BitVec.add_const_beq_const",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_AND_ONES = "Std.Tactic.BVDecide.Normalize.BitVec.and_ones",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_APPEND_CONST_LEFT = "Std.Tactic.BVDecide.Normalize.BitVec.append_const_left",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_APPEND_CONST_RIGHT = "Std.Tactic.BVDecide.Normalize.BitVec.append_const_right",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_BEQ_NOT_ITE = "Std.Tactic.BVDecide.Normalize.BitVec.beq_not_ite",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_BEQ_NOT_ITE_Q = "Std.Tactic.BVDecide.Normalize.BitVec.beq_not_ite'",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_BEQ_SELF_EQ_TRUE = "Std.Tactic.BVDecide.Normalize.BitVec.beq_self_eq_true",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_CONST_ADD_BEQ_CONST = "Std.Tactic.BVDecide.Normalize.BitVec.const_add_beq_const",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_CONST_BEQ_ADD_CONST_BEQ = "Std.Tactic.BVDecide.Normalize.BitVec.const_beq_add_const_beq",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_CONST_BEQ_CONST_ADD_BEQ = "Std.Tactic.BVDecide.Normalize.BitVec.const_beq_const_add_beq",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_EXTRACTLSB_Q_EQ_SETWIDTH_USHIFTRIGHT = "Std.Tactic.BVDecide.Normalize.BitVec.extractLsb'_eq_setWidth_ushiftRight",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_EXTRACTLSB_Q_ITE = "Std.Tactic.BVDecide.Normalize.BitVec.extractLsb'_ite",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_LT_IRREFL = "Std.Tactic.BVDecide.Normalize.BitVec.lt_irrefl",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_MAX_ULT_Q = "Std.Tactic.BVDecide.Normalize.BitVec.max_ult'",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_NEG_ADD = "Std.Tactic.BVDecide.Normalize.BitVec.neg_add",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_NOT_ITE_BEQ = "Std.Tactic.BVDecide.Normalize.BitVec.not_ite_beq",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_NOT_ITE_BEQ_Q = "Std.Tactic.BVDecide.Normalize.BitVec.not_ite_beq'",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_ONES_AND = "Std.Tactic.BVDecide.Normalize.BitVec.ones_and",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_OR_ELIM = "Std.Tactic.BVDecide.Normalize.BitVec.or_elim",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_SIGNEXTEND_ELIM = "Std.Tactic.BVDecide.Normalize.BitVec.signExtend_elim",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_SIGNEXTEND_ELIM_Q = "Std.Tactic.BVDecide.Normalize.BitVec.signExtend_elim'",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_UDIV_OFNAT_EQ_OF_LT = "Std.Tactic.BVDecide.Normalize.BitVec.udiv_ofNat_eq_of_lt",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_ULT_MAX_Q = "Std.Tactic.BVDecide.Normalize.BitVec.ult_max'",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_USHIFTRIGHT_SELF = "Std.Tactic.BVDecide.Normalize.BitVec.ushiftRight_self",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_BEQ_SELF_EQ_TRUE = "Std.Tactic.BVDecide.Normalize.Bool.beq_self_eq_true",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_LEFT = "Std.Tactic.BVDecide.Normalize.Bool.ite_ite_left",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_LEFT_Q = "Std.Tactic.BVDecide.Normalize.Bool.ite_ite_left'",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_LEFT_Q_Q = "Std.Tactic.BVDecide.Normalize.Bool.ite_ite_left''",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_RIGHT = "Std.Tactic.BVDecide.Normalize.Bool.ite_ite_right",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_RIGHT_Q = "Std.Tactic.BVDecide.Normalize.Bool.ite_ite_right'",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_RIGHT_Q_Q = "Std.Tactic.BVDecide.Normalize.Bool.ite_ite_right''",
-    STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_OR_ELIM = "Std.Tactic.BVDecide.Normalize.Bool.or_elim",
-    OF_NAT_OF_NAT = "OfNat.ofNat",
-    BOOL_TRUE_C = "Bool.true",
-    BOOL_FALSE_C = "Bool.false",
-    BITVEC_OF_NAT_LIT = "BitVec.ofNat",
-    P_BITVEC_OF_NAT = "BitVec.ofNat",
-    P_BOOL_OR = "Bool.or",
-    P_HDIV = "HDiv.hDiv",
-    P_BITVEC_CAST = "BitVec.cast",
-    P_BITVEC_ULT = "BitVec.ult",
-    P_BITVEC_SIGN_EXTEND = "BitVec.signExtend",
+crate::static_name! {
+    N_BITVEC = "BitVec";
+    N_BOOL = "Bool";
+    N_NAT = "Nat";
+    N_EQ = "Eq";
+    N_EQ_REFL = "Eq.refl";
+    N_TRUE = "True";
+    N_BOOL_TRUE = "Bool.true";
+    N_BOOL_FALSE = "Bool.false";
+    N_BOOL_AND = "Bool.and";
+    N_BOOL_OR = "Bool.or";
+    N_BOOL_NOT = "Bool.not";
+    N_BEQ = "BEq.beq";
+    N_COND = "cond";
+    N_DECIDE = "Decidable.decide";
+    N_OF_DECIDE_EQ_TRUE = "of_decide_eq_true";
+    N_INST_DECIDABLE_EQ_NAT = "instDecidableEqNat";
+    N_LT = "LT.lt";
+    N_LE = "LE.le";
+    N_INST_LT_NAT = "instLTNat";
+    N_INST_LE_NAT = "instLENat";
+    N_NAT_DEC_LT = "Nat.decLt";
+    N_NAT_DEC_LE = "Nat.decLe";
+    N_HPOW = "HPow.hPow";
+    N_INST_HPOW = "instHPow";
+    N_INST_POW_NAT = "instPowNat";
+    N_INST_NAT_POW_NAT = "instNatPowNat";
+    N_INST_HADD = "instHAdd";
+    N_INST_ADD_NAT = "instAddNat";
+    N_INST_HAND = "instHAndOfAndOp";
+    N_INST_HOR = "instHOrOfOrOp";
+    N_INST_HXOR = "instHXorOfXorOp";
+    N_INST_HSUB = "instHSub";
+    N_INST_HMUL = "instHMul";
+    N_INST_BEQ_OF_DEC_EQ = "instBEqOfDecidableEq";
+    N_INST_DEC_EQ_BITVEC = "instDecidableEqBitVec";
+    N_BV_INST_COMPLEMENT = "BitVec.instComplement";
+    N_BV_INST_NEG = "BitVec.instNeg";
+    N_BV_INST_OR = "BitVec.instOrOp";
+    N_BV_INST_AND = "BitVec.instAndOp";
+    N_BV_INST_XOR = "BitVec.instXorOp";
+    N_BV_INST_ADD = "BitVec.instAdd";
+    N_BV_INST_SUB = "BitVec.instSub";
+    N_BV_INST_MUL = "BitVec.instMul";
+    N_BV_INST_APPEND = "BitVec.instHAppendHAddNat";
+    N_BV_INST_SHR_NAT = "BitVec.instHShiftRightNat";
+    N_BV_INST_SHL_NAT = "BitVec.instHShiftLeftNat";
+    N_COMPLEMENT = "Complement.complement";
+    N_NEG = "Neg.neg";
+    N_HAND = "HAnd.hAnd";
+    N_HOR = "HOr.hOr";
+    N_HXOR = "HXor.hXor";
+    N_HADD = "HAdd.hAdd";
+    N_HSUB = "HSub.hSub";
+    N_HMUL = "HMul.hMul";
+    N_HDIV = "HDiv.hDiv";
+    N_HAPPEND = "HAppend.hAppend";
+    N_HSHR = "HShiftRight.hShiftRight";
+    N_HSHL = "HShiftLeft.hShiftLeft";
+    N_BV_OF_NAT = "BitVec.ofNat";
+    N_BV_EXTRACT = "BitVec.extractLsb'";
+    N_BV_CAST = "BitVec.cast";
+    N_BV_MSB = "BitVec.msb";
+    N_BV_SSHIFT_RIGHT = "BitVec.sshiftRight";
+    N_BV_SSHIFT_RIGHT_Q = "BitVec.sshiftRight'";
+    N_BV_ULT = "BitVec.ult";
+    N_BV_SET_WIDTH = "BitVec.setWidth";
+    N_BV_SIGN_EXTEND = "BitVec.signExtend";
+    // the theorems of the proofs, as the compiled code names them
+    T_AND_SELF = "BitVec.and_self";
+    T_AND_CONTRA = "Std.Tactic.BVDecide.Normalize.BitVec.and_contra";
+    T_AND_CONTRA_Q = "Std.Tactic.BVDecide.Normalize.BitVec.and_contra'";
+    T_ADD_SAME = "Std.Tactic.BVDecide.Normalize.BitVec.add_same";
+    T_NOT_ADD = "Std.Tactic.BVDecide.Normalize.BitVec.not_add";
+    T_ADD_NOT = "Std.Tactic.BVDecide.Normalize.BitVec.add_not";
+    T_ADD_NEG = "Std.Tactic.BVDecide.Normalize.BitVec.add_neg";
+    T_NEG_ADD = "Std.Tactic.BVDecide.Normalize.BitVec.neg_add";
+    T_ADD_NEG_MUL = "Std.Tactic.BVDecide.Normalize.BitVec.add_neg_mul";
+    T_ADD_NEG_MUL_1 = "Std.Tactic.BVDecide.Normalize.BitVec.add_neg_mul'";
+    T_ADD_NEG_MUL_2 = "Std.Tactic.BVDecide.Normalize.BitVec.add_neg_mul''";
+    T_ADD_NEG_MUL_3 = "Std.Tactic.BVDecide.Normalize.BitVec.add_neg_mul'''";
+    T_ADD_SHL_EQ_OR_SHL = "BitVec.add_shiftLeft_eq_or_shiftLeft";
+    T_SHL_ADD_EQ_SHL_OR = "BitVec.shiftLeft_add_eq_shiftLeft_or";
+    T_USHR_SELF = "Std.Tactic.BVDecide.Normalize.BitVec.ushiftRight_self";
+    T_USHR_OF_NAT_EQ = "BitVec.ushiftRight_ofNat_eq";
+    T_EXTRACT_AND = "BitVec.extractLsb'_and";
+    T_EXTRACT_XOR = "BitVec.extractLsb'_xor";
+    T_EXTRACT_IF = "Std.Tactic.BVDecide.Normalize.BitVec.extractLsb'_if";
+    T_EXTRACT_EQ_SELF = "BitVec.extractLsb'_eq_self";
+    T_SHL_OF_NAT_EQ = "BitVec.shiftLeft_ofNat_eq";
+    T_SSHR_Q_OF_NAT = "BitVec.sshiftRight'_ofNat_eq_sshiftRight";
+    T_EQ_SELF = "eq_self";
+    T_BOOL_AND_SELF = "Bool.and_self";
+    T_BOOL_AND_FALSE = "Bool.and_false";
+    T_BOOL_FALSE_AND = "Bool.false_and";
+    T_BOOL_AND_TRUE = "Bool.and_true";
+    T_BOOL_TRUE_AND = "Bool.true_and";
+    T_BOOL_AND_NOT_SELF = "Bool.and_not_self";
+    T_BOOL_NOT_AND_SELF = "Bool.not_and_self";
+    T_BOOL_AND_SELF_LEFT = "Bool.and_self_left";
+    T_BOOL_AND_SELF_RIGHT = "Bool.and_self_right";
+    T_BV_BEQ_SELF = "Std.Tactic.BVDecide.Normalize.BitVec.beq_self_eq_true";
+    T_ADD_LEFT_INJ = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_left_inj";
+    T_ADD_LEFT_INJ_Q = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_left_inj'";
+    T_ADD_RIGHT_INJ = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_right_inj";
+    T_ADD_RIGHT_INJ_Q = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_right_inj'";
+    T_NOT_EQ_COMM = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.not_eq_comm";
+    T_NOT_EQ_COMM_Q = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.not_eq_comm'";
+    T_AND_EQ_ALL_ONES = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.and_eq_allOnes";
+    T_ALL_ONES_EQ_AND = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.allOnes_eq_and";
+    T_ADD_CONST_BEQ_CONST = "Std.Tactic.BVDecide.Normalize.BitVec.add_const_beq_const";
+    T_CONST_ADD_BEQ_CONST = "Std.Tactic.BVDecide.Normalize.BitVec.const_add_beq_const";
+    T_CONST_BEQ_ADD_CONST_BEQ = "Std.Tactic.BVDecide.Normalize.BitVec.const_beq_add_const_beq";
+    T_CONST_BEQ_CONST_ADD_BEQ = "Std.Tactic.BVDecide.Normalize.BitVec.const_beq_const_add_beq";
+    T_ADD_LEFT_EQ_SELF = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_left_eq_self";
+    T_ADD_RIGHT_EQ_SELF = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.add_right_eq_self";
+    T_SELF_EQ_ADD_RIGHT = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.self_eq_add_right";
+    T_SELF_EQ_ADD_LEFT = "Std.Tactic.BVDecide.Frontend.Normalize.BitVec.self_eq_add_left";
+    T_BOOL_BEQ_SELF = "Std.Tactic.BVDecide.Normalize.Bool.beq_self_eq_true";
+    T_BOOL_BEQ_NOT_SELF = "Bool.beq_not_self";
+    T_BOOL_NOT_BEQ_SELF = "Bool.not_beq_self";
+    T_BOOL_BEQ_SELF_LEFT = "Bool.beq_self_left";
+    T_BOOL_BEQ_SELF_RIGHT = "Bool.beq_self_right";
+    T_CAST_EQ = "BitVec.cast_eq";
+    T_BOOL_OR_ELIM = "Std.Tactic.BVDecide.Normalize.Bool.or_elim";
+    T_BV_OR_ELIM = "Std.Tactic.BVDecide.Normalize.BitVec.or_elim";
+    T_SUB_EQ_ADD_NEG = "BitVec.sub_eq_add_neg";
+    T_LT_IRREFL = "Std.Tactic.BVDecide.Normalize.BitVec.lt_irrefl";
+    T_MAX_ULT_Q = "Std.Tactic.BVDecide.Normalize.BitVec.max_ult'";
+    T_ULT_MAX_Q = "Std.Tactic.BVDecide.Normalize.BitVec.ult_max'";
+    T_COND_SELF = "Bool.cond_self";
+    T_ITE_THEN_ITE = "Std.Tactic.BVDecide.Normalize.Bool.ite_then_ite";
+    T_ITE_ELSE_ITE = "Std.Tactic.BVDecide.Normalize.Bool.ite_else_ite";
+    T_ITE_THEN_ITE_1 = "Std.Tactic.BVDecide.Normalize.Bool.ite_then_ite'";
+    T_ITE_ELSE_ITE_1 = "Std.Tactic.BVDecide.Normalize.Bool.ite_else_ite'";
+    T_ITE_THEN_ITE_2 = "Std.Tactic.BVDecide.Normalize.Bool.ite_then_ite''";
+    T_ITE_ELSE_ITE_2 = "Std.Tactic.BVDecide.Normalize.Bool.ite_else_ite''";
+    T_COND_POS = "Bool.cond_pos";
+    T_COND_NEG = "Bool.cond_neg";
+    T_EQ_TO_BEQ = "Std.Tactic.BVDecide.Normalize.Bool.eq_to_beq";
+    T_AND_ONES = "Std.Tactic.BVDecide.Normalize.BitVec.and_ones";
+    T_ONES_AND = "Std.Tactic.BVDecide.Normalize.BitVec.ones_and";
+    T_NEG_EQ_NOT_ADD = "BitVec.neg_eq_not_add";
+    T_UDIV_OF_NAT_EQ_OF_LT = "Std.Tactic.BVDecide.Normalize.BitVec.udiv_ofNat_eq_of_lt";
+    T_EXTRACT_NOT_OF_LT = "BitVec.extractLsb'_not_of_lt";
+    T_TWO_POW_MUL = "BitVec.twoPow_mul_eq_shiftLeft";
+    T_MUL_TWO_POW = "BitVec.mul_twoPow_eq_shiftLeft";
+    T_ONES_MUL = "Std.Tactic.BVDecide.Normalize.BitVec.ones_mul";
+    T_MUL_ONES = "Std.Tactic.BVDecide.Normalize.BitVec.mul_ones";
+    T_USHR_EQ_EXTRACT_OF_LT = "BitVec.ushiftRight_eq_extractLsb'_of_lt";
+    T_USHR_EQ_ZERO = "BitVec.ushiftRight_eq_zero";
+    T_SHL_EQ_CONCAT_OF_LT = "BitVec.shiftLeft_eq_concat_of_lt";
+    T_SHL_EQ_ZERO = "BitVec.shiftLeft_eq_zero";
+    T_EXTRACT_APPEND_EXTRACT = "BitVec.extractLsb'_append_extractLsb'_eq_extractLsb'";
+    T_NOT_EXTRACT_APPEND_NOT_EXTRACT = "BitVec.not_extractLsb'_append_not_extractLsb'_eq_not_extractLsb'";
+    T_SET_WIDTH_EQ_EXTRACT = "BitVec.setWidth_eq_extractLsb'";
+    T_SET_WIDTH_EQ_APPEND = "BitVec.setWidth_eq_append";
+    T_SIGN_EXTEND_ELIM_Q = "Std.Tactic.BVDecide.Normalize.BitVec.signExtend_elim'";
+    T_SIGN_EXTEND_ELIM = "Std.Tactic.BVDecide.Normalize.BitVec.signExtend_elim";
+    T_EXTRACT_APPEND_OF_ADD_LE = "BitVec.extractLsb'_append_eq_of_add_le";
+    T_EXTRACT_APPEND_OF_LE = "BitVec.extractLsb'_append_eq_of_le";
+    T_EXTRACT_ADD = "BitVec.extractLsb'_add";
+    T_EXTRACT_MUL = "BitVec.extractLsb'_mul";
 }
 
-// ----- Monad plumbing
+// ----- expressions
 
-/// The `SymM` layer of a `SimprocM` handle.
-fn sym<'b, 'a>(d: &'b mut SM<'a>) -> &'b mut SymM<'a> {
-    d.inner_mut().inner_mut().inner_mut()
+fn lvls(ls: &[Level]) -> List<Level> {
+    ls.iter()
+        .rev()
+        .fold(List::nil(), |l, u| List::cons(u.clone(), l))
 }
 
-/// `Sym.share e`.
-fn share(d: &mut SM<'_>, e: Expr) -> Res<Expr> {
-    crate::sym::sym_m::share(sym(d), e)
-}
-
-fn c(n: &Name) -> Expr {
-    Expr::r#const(n.clone(), lean_types::List::nil())
-}
-
-fn levels(ls: &[Level]) -> lean_types::List<Level> {
-    ls.iter().rev().fold(lean_types::List::nil(), |l, u| {
-        lean_types::List::cons(u.clone(), l)
-    })
-}
-
+/// `mkConst n ls`.
 fn cl(n: &Name, ls: &[Level]) -> Expr {
-    Expr::r#const(n.clone(), levels(ls))
+    Expr::r#const(n.clone(), lvls(ls))
+}
+
+/// `mkConst n`.
+fn c(n: &Name) -> Expr {
+    cl(n, &[])
 }
 
 fn l0() -> Level {
@@ -244,8 +212,28 @@ fn l1() -> Level {
     Level::succ(Level::zero())
 }
 
+/// `mkAppN f args`.
 fn app(f: Expr, args: &[&Expr]) -> Expr {
     args.iter().fold(f, |f, a| Expr::app(f, (*a).clone()))
+}
+
+/// `toExpr n` (`Nat`): `mkNatLit n`.
+fn nat_e(n: &Nat) -> Expr {
+    crate::data::vocab::expr::mk_nat_lit(n.clone())
+}
+
+/// `toExpr b` (`Bool`).
+fn bool_e(b: bool) -> Expr {
+    c(if b {
+        N_BOOL_TRUE.get()
+    } else {
+        N_BOOL_FALSE.get()
+    })
+}
+
+/// `toExpr (x : BitVec w)`: `BitVec.ofNat w x.toNat`, `x` given by its value.
+fn bv_e(w: &Nat, v: &Nat) -> Expr {
+    app(c(N_BV_OF_NAT.get()), &[&nat_e(w), &nat_e(v)])
 }
 
 /// `a == b` on expressions (`Expr.eqv`).
@@ -253,3093 +241,2385 @@ fn eqv(a: &Expr, b: &Expr) -> bool {
     slean_leanobj::expr_eq::expr_eqv(a, b)
 }
 
-fn step(e: Expr, proof: Expr) -> R {
-    R::step(e, proof, false, false)
-}
-
-fn step_done(e: Expr, proof: Expr) -> R {
-    R::step(e, proof, true, false)
-}
-
-fn rfl() -> R {
-    R::rfl(false, false)
-}
-
-/// `let_expr f args := e`: `e`'s arguments when it is `f` applied to `n` of them.
+/// `let_expr f a₁ … aₙ := e`.
 fn le(e: &Expr, f: &Name, n: usize) -> Option<Vec<Expr>> {
-    let (h, args) = spine(e);
-    app_of(&h, &args, f, n).map(|a| a.to_vec())
+    app_args(e, f, n)
 }
 
-/// `e.isAppOf n`.
-fn is_app_of(e: &Expr, n: &Name) -> bool {
-    crate::data::vocab::expr::is_app_of(e, n)
+fn small(n: u64) -> Nat {
+    Nat::from_u64(n)
 }
 
-fn nat_lit(n: &Nat) -> Expr {
-    crate::data::vocab::expr::mk_nat_lit(n.clone())
+// ----- bitvector values (`BitVec w` is its `toNat` at run time)
+
+/// `n#w`: `n % 2 ^ w`.
+fn of_nat(w: &Nat, n: &Nat) -> Nat {
+    bit_vec_of_nat(w, n)
 }
 
-fn pow2(w: &Nat) -> Nat {
-    slean_rt::nat::pow(&Nat::small(2), w)
+fn as_bv(v: &Nat) -> BitVec {
+    BitVec::mk(Fin::mk(v.clone()))
 }
 
-/// `n#w`'s value: `n % 2^w`.
-fn bv_val(w: &Nat, n: &Nat) -> Nat {
-    n.modulo(&pow2(w))
+fn bv_val(x: &BitVec) -> Nat {
+    x.to_fin().val().clone()
 }
 
-/// `-1#w`'s value: `2^w - 1`.
-fn bv_ones(w: &Nat) -> Nat {
-    pow2(w).sub(&Nat::small(1))
-}
-
-/// The bitvector literal of a `getBitVecValue?` result.
-fn bvv(e: &Expr) -> Option<(Nat, Nat)> {
-    get_bitvec_value(e).map(|v| (v.n().clone(), v.val().to_fin().val().clone()))
-}
-
-/// `mkLit (n#w)`: `toExpr` of the bitvector (`BitVec.ofNat w n`), shared.
-fn lit_bv(d: &mut SM<'_>, w: &Nat, n: &Nat) -> Res<Expr> {
-    let e = app(
-        c(BITVEC_OF_NAT_LIT.get()),
-        &[&nat_lit(w), &nat_lit(&bv_val(w, n))],
-    );
-    share(d, e)
-}
-
-/// `mkLit n` for a `Nat`, shared.
-fn lit_nat(d: &mut SM<'_>, n: &Nat) -> Res<Expr> {
-    share(d, nat_lit(n))
-}
-
-/// `mkLit b` for a `Bool`, shared.
-fn lit_bool(d: &mut SM<'_>, b: bool) -> Res<Expr> {
-    share(
-        d,
-        c(if b {
-            BOOL_TRUE_C.get()
-        } else {
-            BOOL_FALSE_C.get()
-        }),
-    )
-}
-
-// ----- The cache
-
-// `mixHash` (`lean_uint64_mix_hash`): the workspace's one copy.
-use slean_base::hash::mix_hash;
-
-/// `Hashable`/`BEq` of `Sym.ExprPtr × Name` (`hashPtrExpr`, pointer equality, `Name.hash`).
-struct PtrNameOps;
-
-impl KeyOps for PtrNameOps {
-    fn hash(&self, k: &Obj) -> u64 {
-        let p = lean_types::Prod::<ExprPtr, Name>::cast_ref(k);
-        mix_hash(
-            crate::sym::expr_ptr::hash_ptr_expr(p.fst().expr()),
-            <lean_types::init::prelude::kinds::Name as HashEq>::lean_hash(p.snd().obj()),
-        )
-    }
-    fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        let (a, b) = (
-            lean_types::Prod::<ExprPtr, Name>::cast_ref(a),
-            lean_types::Prod::<ExprPtr, Name>::cast_ref(b),
-        );
-        crate::sym::expr_ptr::is_same_expr(a.fst().expr(), b.fst().expr())
-            && <lean_types::init::prelude::kinds::Name as HashEq>::lean_beq(
-                a.snd().obj(),
-                b.snd().obj(),
-            )
-    }
-}
-
-type Ptr3 = lean_types::Prod<ExprPtr, lean_types::Prod<ExprPtr, ExprPtr>>;
-
-/// `Hashable`/`BEq` of `Sym.ExprPtr × Sym.ExprPtr × Sym.ExprPtr`.
-struct Ptr3Ops;
-
-impl KeyOps for Ptr3Ops {
-    fn hash(&self, k: &Obj) -> u64 {
-        let p = Ptr3::cast_ref(k);
-        mix_hash(
-            crate::sym::expr_ptr::hash_ptr_expr(p.fst().expr()),
-            mix_hash(
-                crate::sym::expr_ptr::hash_ptr_expr(p.snd().fst().expr()),
-                crate::sym::expr_ptr::hash_ptr_expr(p.snd().snd().expr()),
-            ),
-        )
-    }
-    fn eq(&self, a: &Obj, b: &Obj) -> bool {
-        let (a, b) = (Ptr3::cast_ref(a), Ptr3::cast_ref(b));
-        crate::sym::expr_ptr::is_same_expr(a.fst().expr(), b.fst().expr())
-            && crate::sym::expr_ptr::is_same_expr(a.snd().fst().expr(), b.snd().fst().expr())
-            && crate::sym::expr_ptr::is_same_expr(a.snd().snd().expr(), b.snd().snd().expr())
-    }
-}
-
-/// `countRule rule`: one more firing of `rule`.
-pub fn count_rule(d: &mut SM<'_>, rule: &str) {
-    count_rule_name(d, crate::sym::names::make(rule));
-}
-
-/// `countRule rule` for a rule name.
-pub fn count_rule_name(d: &mut SM<'_>, rule: Name) {
-    d.state().update(|s| {
-        let stats: HashMap<Name, Nat> = s.statistics().clone();
-        let n = stats
-            .get(&rule)
-            .cloned()
-            .unwrap_or_else(|| Nat::small(0))
-            .add(&Nat::small(1));
-        s.with_statistics(stats.insert(rule, n))
-    });
-}
-
-/// `tryRule rule x`: `x`'s step, counted.
-fn try_rule(d: &mut SM<'_>, rule: &str, x: impl FnOnce(&mut SM<'_>) -> Res<Opt>) -> Res<Opt> {
-    let Some(r) = x(d)? else {
-        return Ok(None);
-    };
-    count_rule(d, rule);
-    Ok(Some(r))
-}
-
-/// `mkBitVecTy wExpr`.
-pub fn mk_bit_vec_ty(w: &Expr) -> Expr {
-    Expr::app(c(BITVEC.get()), w.clone())
-}
-
-/// `withCachedOp wExpr id fill x`: the operator for the width, filled once.
-fn with_cached_op<T>(
-    d: &mut SM<'_>,
-    w: &Expr,
-    id: &Name,
-    fill: impl FnOnce(&mut SM<'_>, &Expr) -> Res<Expr>,
-    x: impl FnOnce(&mut SM<'_>, Expr) -> Res<T>,
-) -> Res<T> {
-    let key = lean_types::Prod::new(ExprPtr::mk(w.clone()), id.clone());
-    let hit = d.with_state(|s| {
-        hraw::find_entry(&PtrNameOps, s.one_width_cache().obj(), key.obj())
-            .map(|(_, v)| Expr::cast_ref(v).clone())
-    });
-    if let Some(op) = hit {
-        return x(d, op);
-    }
-    let value = fill(d, w)?;
-    let v2 = value.clone();
-    d.state().update(|s| {
-        let m = hraw::insert(
-            &PtrNameOps,
-            s.one_width_cache().clone().into_obj(),
-            key.into_obj(),
-            v2.into_obj(),
-            true,
-        );
-        s.with_one_width_cache(Value::from_obj(m))
-    });
-    x(d, value)
-}
-
-/// `withExtractOp wExpr startExpr lenExpr x`.
-fn with_extract_op<T>(
-    d: &mut SM<'_>,
-    w: &Expr,
-    start: &Expr,
-    len: &Expr,
-    x: impl FnOnce(&mut SM<'_>, Expr) -> Res<T>,
-) -> Res<T> {
-    let key: Ptr3 = lean_types::Prod::new(
-        ExprPtr::mk(w.clone()),
-        lean_types::Prod::new(ExprPtr::mk(start.clone()), ExprPtr::mk(len.clone())),
-    );
-    let hit = d.with_state(|s| {
-        hraw::find_entry(&Ptr3Ops, s.extract_cache().obj(), key.obj())
-            .map(|(_, v)| Expr::cast_ref(v).clone())
-    });
-    if let Some(op) = hit {
-        return x(d, op);
-    }
-    let value = share(d, app(c(BITVEC_EXTRACTLSB_Q.get()), &[w, start, len]))?;
-    let v2 = value.clone();
-    d.state().update(|s| {
-        let m = hraw::insert(
-            &Ptr3Ops,
-            s.extract_cache().clone().into_obj(),
-            key.into_obj(),
-            v2.into_obj(),
-            true,
-        );
-        s.with_extract_cache(Value::from_obj(m))
-    });
-    x(d, value)
-}
-
-/// `withAppendOp wlExpr wrExpr wResExpr x`.
-fn with_append_op<T>(
-    d: &mut SM<'_>,
-    wl: &Expr,
-    wr: &Expr,
-    wres: &Expr,
-    x: impl FnOnce(&mut SM<'_>, Expr) -> Res<T>,
-) -> Res<T> {
-    let key: Ptr3 = lean_types::Prod::new(
-        ExprPtr::mk(wl.clone()),
-        lean_types::Prod::new(ExprPtr::mk(wr.clone()), ExprPtr::mk(wres.clone())),
-    );
-    let hit = d.with_state(|s| {
-        hraw::find_entry(&Ptr3Ops, s.append_cache().obj(), key.obj())
-            .map(|(_, v)| Expr::cast_ref(v).clone())
-    });
-    if let Some(op) = hit {
-        return x(d, op);
-    }
-    let (lty, rty, resty) = (mk_bit_vec_ty(wl), mk_bit_vec_ty(wr), mk_bit_vec_ty(wres));
-    let inst = app(c(BITVEC_INSTHAPPENDHADDNAT.get()), &[wl, wr]);
-    let value = share(
-        d,
-        app(
-            cl(HAPPEND_HAPPEND.get(), &[l0(), l0(), l0()]),
-            &[&lty, &rty, &resty, &inst],
-        ),
-    )?;
-    let v2 = value.clone();
-    d.state().update(|s| {
-        let m = hraw::insert(
-            &Ptr3Ops,
-            s.append_cache().clone().into_obj(),
-            key.into_obj(),
-            v2.into_obj(),
-            true,
-        );
-        s.with_append_cache(Value::from_obj(m))
-    });
-    x(d, value)
-}
-
-/// `withCachedUnOp wExpr id operand fill`.
-fn with_cached_un_op(
-    d: &mut SM<'_>,
-    w: &Expr,
-    id: &Name,
-    operand: &Expr,
-    fill: impl FnOnce(&mut SM<'_>, &Expr) -> Res<Expr>,
-) -> Res<Expr> {
-    with_cached_op(d, w, id, fill, |d, op| {
-        share(d, Expr::app(op, operand.clone()))
-    })
-}
-
-/// `withCachedBinOp wExpr id lhs rhs fill`.
-fn with_cached_bin_op(
-    d: &mut SM<'_>,
-    w: &Expr,
-    id: &Name,
-    lhs: &Expr,
-    rhs: &Expr,
-    fill: impl FnOnce(&mut SM<'_>, &Expr) -> Res<Expr>,
-) -> Res<Expr> {
-    with_cached_op(d, w, id, fill, |d, op| share(d, app(op, &[lhs, rhs])))
-}
-
-/// `mkDecideProofWith p inst`: `of_decide_eq_true p inst (rfl : decide p = true)`.
-pub fn mk_decide_proof_with(p: &Expr, inst: &Expr) -> Expr {
-    let dec_p = app(c(DECIDABLE_DECIDE.get()), &[p, inst]);
-    let bool_ty = c(BOOL.get());
-    let t = c(BOOL_TRUE.get());
-    let dec_eq_true = app(cl(EQ.get(), &[l1()]), &[&bool_ty, &dec_p, &t]);
-    let h = app(cl(EQ_REFL.get(), &[l1()]), &[&bool_ty, &t]);
-    let h = crate::meta::app_builder::exports::mk_expected_prop_hint_e(h, dec_eq_true);
-    app(c(OF_DECIDE_EQ_TRUE.get()), &[p, inst, &h])
-}
-
-// ----- Builders (`Normalize.BitVec.*`, `Normalize.Bool.*`, `Normalize.Nat.*`)
-
-/// A cached unary `BitVec w` operator `op ty inst` (`Complement.complement`, `Neg.neg`).
-fn bv_un(d: &mut SM<'_>, e: &Expr, w: &Expr, id: &Name, inst_n: &Name, op: &Name) -> Res<Expr> {
-    with_cached_un_op(d, w, id, e, |d, w| {
-        let ty = mk_bit_vec_ty(w);
-        let inst = Expr::app(c(inst_n), w.clone());
-        share(d, app(cl(op, &[l0()]), &[&ty, &inst]))
-    })
-}
-
-/// A cached binary `BitVec w` operator `op ty ty ty (hinst ty (inst w))`.
-fn bv_bin(
-    d: &mut SM<'_>,
-    lhs: &Expr,
-    rhs: &Expr,
-    w: &Expr,
-    id: &Name,
-    hinst: &Name,
-    op: &Name,
-) -> Res<Expr> {
-    with_cached_bin_op(d, w, id, lhs, rhs, |d, w| {
-        let ty = mk_bit_vec_ty(w);
-        let inst = app(cl(hinst, &[l0()]), &[&ty, &Expr::app(c(id), w.clone())]);
-        share(d, app(cl(op, &[l0(), l0(), l0()]), &[&ty, &ty, &ty, &inst]))
-    })
-}
-
-/// `BitVec.mkComplement e wExpr`.
-pub fn bv_mk_complement(d: &mut SM<'_>, e: &Expr, w: &Expr) -> Res<Expr> {
-    bv_un(
-        d,
-        e,
+/// `-x` (`BitVec.neg`).
+fn bv_neg(w: &Nat, v: &Nat) -> Nat {
+    bv_val(&slean_init::arith::init::data::bit_vec::basic::neg(
         w,
-        BITVEC_INSTCOMPLEMENT.get(),
-        BITVEC_INSTCOMPLEMENT.get(),
-        COMPLEMENT_COMPLEMENT.get(),
-    )
+        &as_bv(v),
+    ))
 }
 
-/// `BitVec.mkNeg e wExpr`.
-pub fn bv_mk_neg(d: &mut SM<'_>, e: &Expr, w: &Expr) -> Res<Expr> {
-    bv_un(
-        d,
-        e,
-        w,
-        BITVEC_INSTNEG.get(),
-        BITVEC_INSTNEG.get(),
-        NEG_NEG.get(),
-    )
+/// `-1#w`.
+fn minus_one(w: &Nat) -> Nat {
+    bv_neg(w, &of_nat(w, &small(1)))
 }
 
-/// `BitVec.mkOr lhs rhs wExpr`.
-pub fn bv_mk_or(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr, w: &Expr) -> Res<Expr> {
-    bv_bin(
-        d,
-        lhs,
-        rhs,
-        w,
-        BITVEC_INSTOROP.get(),
-        INSTHOROFOROP.get(),
-        HOR_HOR.get(),
-    )
-}
-
-/// `BitVec.mkAnd lhs rhs wExpr`.
-pub fn bv_mk_and(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr, w: &Expr) -> Res<Expr> {
-    bv_bin(
-        d,
-        lhs,
-        rhs,
-        w,
-        BITVEC_INSTANDOP.get(),
-        INSTHANDOFANDOP.get(),
-        HAND_HAND.get(),
-    )
-}
-
-/// `BitVec.mkXor lhs rhs wExpr`.
-pub fn bv_mk_xor(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr, w: &Expr) -> Res<Expr> {
-    bv_bin(
-        d,
-        lhs,
-        rhs,
-        w,
-        BITVEC_INSTXOROP.get(),
-        INSTHXOROFXOROP.get(),
-        HXOR_HXOR.get(),
-    )
-}
-
-/// `BitVec.mkAdd lhs rhs wExpr`.
-pub fn bv_mk_add(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr, w: &Expr) -> Res<Expr> {
-    bv_bin(
-        d,
-        lhs,
-        rhs,
-        w,
-        BITVEC_INSTADD.get(),
-        INSTHADD.get(),
-        HADD_HADD.get(),
-    )
-}
-
-/// `BitVec.mkSub lhs rhs wExpr`.
-pub fn bv_mk_sub(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr, w: &Expr) -> Res<Expr> {
-    bv_bin(
-        d,
-        lhs,
-        rhs,
-        w,
-        BITVEC_INSTSUB.get(),
-        INSTHSUB.get(),
-        HSUB_HSUB.get(),
-    )
-}
-
-/// `BitVec.mkMul lhs rhs wExpr`.
-pub fn bv_mk_mul(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr, w: &Expr) -> Res<Expr> {
-    bv_bin(
-        d,
-        lhs,
-        rhs,
-        w,
-        BITVEC_INSTMUL.get(),
-        INSTHMUL.get(),
-        HMUL_HMUL.get(),
-    )
-}
-
-/// `BitVec.mkAppend lhs rhs wlExpr wrExpr wResExpr`.
-pub fn bv_mk_append(
-    d: &mut SM<'_>,
-    lhs: &Expr,
-    rhs: &Expr,
-    wl: &Expr,
-    wr: &Expr,
-    wres: &Expr,
-) -> Res<Expr> {
-    with_append_op(d, wl, wr, wres, |d, op| share(d, app(op, &[lhs, rhs])))
-}
-
-/// A cached `BitVec w` shift by a `Nat`: `op ty Nat ty (inst w)`.
-fn bv_nat_shift(
-    d: &mut SM<'_>,
-    lhs: &Expr,
-    rhs: &Expr,
-    w: &Expr,
-    inst_n: &Name,
-    op: &Name,
-) -> Res<Expr> {
-    with_cached_bin_op(d, w, inst_n, lhs, rhs, |d, w| {
-        let ty = mk_bit_vec_ty(w);
-        let inst = Expr::app(c(inst_n), w.clone());
-        share(
-            d,
-            app(
-                cl(op, &[l0(), l0(), l0()]),
-                &[&ty, &c(NAT.get()), &ty, &inst],
-            ),
-        )
-    })
-}
-
-/// `BitVec.mkNatShiftRight lhs rhs wExpr`.
-pub fn bv_mk_nat_shift_right(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr, w: &Expr) -> Res<Expr> {
-    bv_nat_shift(
-        d,
-        lhs,
-        rhs,
-        w,
-        BITVEC_INSTHSHIFTRIGHTNAT.get(),
-        HSHIFTRIGHT_HSHIFTRIGHT.get(),
-    )
-}
-
-/// `BitVec.mkNatShiftLeft lhs rhs wExpr`.
-pub fn bv_mk_nat_shift_left(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr, w: &Expr) -> Res<Expr> {
-    bv_nat_shift(
-        d,
-        lhs,
-        rhs,
-        w,
-        BITVEC_INSTHSHIFTLEFTNAT.get(),
-        HSHIFTLEFT_HSHIFTLEFT.get(),
-    )
-}
-
-/// A `BitVec w` shift by a `BitVec v`, shared.
-fn bv_bv_shift(
-    s: &mut SymM<'_>,
-    lhs: &Expr,
-    rhs: &Expr,
-    w: &Expr,
-    v: &Expr,
-    inst_n: &Name,
-    op: &Name,
-) -> Res<Expr> {
-    let (lty, rty) = (mk_bit_vec_ty(w), mk_bit_vec_ty(v));
-    let inst = app(c(inst_n), &[w, v]);
-    crate::sym::sym_m::share(
-        s,
-        app(
-            cl(op, &[l0(), l0(), l0()]),
-            &[&lty, &rty, &lty, &inst, lhs, rhs],
-        ),
-    )
-}
-
-/// `BitVec.mkBvShiftRight lhs rhs wExpr vExpr`.
-pub fn bv_mk_bv_shift_right(
-    s: &mut SymM<'_>,
-    lhs: &Expr,
-    rhs: &Expr,
-    w: &Expr,
-    v: &Expr,
-) -> Res<Expr> {
-    bv_bv_shift(
-        s,
-        lhs,
-        rhs,
-        w,
-        v,
-        BITVEC_INSTHSHIFTRIGHT.get(),
-        HSHIFTRIGHT_HSHIFTRIGHT.get(),
-    )
-}
-
-/// `BitVec.mkBvShiftLeft lhs rhs wExpr vExpr`.
-pub fn bv_mk_bv_shift_left(
-    s: &mut SymM<'_>,
-    lhs: &Expr,
-    rhs: &Expr,
-    w: &Expr,
-    v: &Expr,
-) -> Res<Expr> {
-    bv_bv_shift(
-        s,
-        lhs,
-        rhs,
-        w,
-        v,
-        BITVEC_INSTHSHIFTLEFT.get(),
-        HSHIFTLEFT_HSHIFTLEFT.get(),
-    )
-}
-
-/// `BitVec.mkSshiftRight' lhs rhs wExpr vExpr`.
-pub fn bv_mk_sshift_right_q(
-    s: &mut SymM<'_>,
-    lhs: &Expr,
-    rhs: &Expr,
-    w: &Expr,
-    v: &Expr,
-) -> Res<Expr> {
-    crate::sym::sym_m::share(s, app(c(BITVEC_SSHIFTRIGHT_Q.get()), &[w, v, lhs, rhs]))
-}
-
-/// `BitVec.mkOfNatClamp vExpr nExpr`.
-pub fn bv_mk_of_nat_clamp(s: &mut SymM<'_>, v: &Expr, n: &Expr) -> Res<Expr> {
-    crate::sym::sym_m::share(s, app(c(BITVEC_OFNATCLAMP.get()), &[v, n]))
-}
-
-/// `BitVec.mkSetWidth oldWidthExpr newWidthExpr target`.
-pub fn bv_mk_set_width(s: &mut SymM<'_>, old: &Expr, new: &Expr, target: &Expr) -> Res<Expr> {
-    crate::sym::sym_m::share(s, app(c(BITVEC_SETWIDTH.get()), &[old, new, target]))
-}
-
-/// `BitVec.mkBEq lhs rhs wExpr`: `BEq.beq` through `instBEqOfDecidableEq (instDecidableEqBitVec w)`.
-pub fn bv_mk_beq(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr, w: &Expr) -> Res<Expr> {
-    with_cached_bin_op(d, w, INSTDECIDABLEEQBITVEC.get(), lhs, rhs, |d, w| {
-        let ty = mk_bit_vec_ty(w);
-        let inst_dec = Expr::app(c(INSTDECIDABLEEQBITVEC.get()), w.clone());
-        let inst = app(cl(INSTBEQOFDECIDABLEEQ.get(), &[l0()]), &[&ty, &inst_dec]);
-        share(d, app(cl(BEQ_BEQ.get(), &[l0()]), &[&ty, &inst]))
-    })
-}
-
-/// `BitVec.mkExtractLsb' wExpr startExpr lenExpr target`.
-pub fn bv_mk_extract_lsb_q(
-    d: &mut SM<'_>,
-    w: &Expr,
-    start: &Expr,
-    len: &Expr,
-    target: &Expr,
-) -> Res<Expr> {
-    with_extract_op(d, w, start, len, |d, e| {
-        share(d, Expr::app(e, target.clone()))
-    })
-}
-
-/// `BitVec.mkSshiftRight e sExpr wExpr`.
-pub fn bv_mk_sshift_right(d: &mut SM<'_>, e: &Expr, s_expr: &Expr, w: &Expr) -> Res<Expr> {
-    with_cached_bin_op(d, w, BITVEC_SSHIFTRIGHT.get(), e, s_expr, |d, w| {
-        share(d, Expr::app(c(BITVEC_SSHIFTRIGHT.get()), w.clone()))
-    })
-}
-
-/// `BitVec.mkMsb e wExpr`.
-pub fn bv_mk_msb(d: &mut SM<'_>, e: &Expr, w: &Expr) -> Res<Expr> {
-    with_cached_un_op(d, w, BITVEC_MSB.get(), e, |d, w| {
-        share(d, Expr::app(c(BITVEC_MSB.get()), w.clone()))
-    })
-}
-
-/// `Bool.mkNot e`.
-pub fn bool_mk_not(s: &mut SymM<'_>, e: &Expr) -> Res<Expr> {
-    crate::sym::sym_m::share(s, Expr::app(c(BOOL_NOT.get()), e.clone()))
-}
-
-/// `Bool.mkAnd lhs rhs`.
-pub fn bool_mk_and(s: &mut SymM<'_>, lhs: &Expr, rhs: &Expr) -> Res<Expr> {
-    crate::sym::sym_m::share(s, app(c(BOOL_AND.get()), &[lhs, rhs]))
-}
-
-/// `Nat.mkDecideProofEq lhs rhs`.
-pub fn nat_mk_decide_proof_eq(lhs: &Expr, rhs: &Expr) -> Expr {
-    let p = app(cl(EQ.get(), &[l1()]), &[&c(NAT.get()), lhs, rhs]);
-    let inst = app(c(INSTDECIDABLEEQNAT.get()), &[lhs, rhs]);
-    mk_decide_proof_with(&p, &inst)
-}
-
-/// `Nat.mkDecideProofLt lhs rhs`.
-pub fn nat_mk_decide_proof_lt(lhs: &Expr, rhs: &Expr) -> Expr {
-    let p = app(
-        cl(LT_LT.get(), &[l0()]),
-        &[&c(NAT.get()), &c(INSTLTNAT.get()), lhs, rhs],
-    );
-    let inst = app(c(NAT_DECLT.get()), &[lhs, rhs]);
-    mk_decide_proof_with(&p, &inst)
-}
-
-/// `Nat.mkDecideProofLe lhs rhs`.
-pub fn nat_mk_decide_proof_le(lhs: &Expr, rhs: &Expr) -> Expr {
-    let p = app(
-        cl(LE_LE.get(), &[l0()]),
-        &[&c(NAT.get()), &c(INSTLENAT.get()), lhs, rhs],
-    );
-    let inst = app(c(NAT_DECLE.get()), &[lhs, rhs]);
-    mk_decide_proof_with(&p, &inst)
-}
-
-/// `Nat.mkPow lhs rhs`.
-pub fn nat_mk_pow(s: &mut SymM<'_>, lhs: &Expr, rhs: &Expr) -> Res<Expr> {
-    let ty = c(NAT.get());
-    let inst_pow = app(
-        cl(INSTPOWNAT.get(), &[l0()]),
-        &[&ty, &c(INSTNATPOWNAT.get())],
-    );
-    let inst = app(cl(INSTHPOW.get(), &[l0(), l0()]), &[&ty, &ty, &inst_pow]);
-    crate::sym::sym_m::share(
-        s,
-        app(
-            cl(HPOW_HPOW.get(), &[l0(), l0(), l0()]),
-            &[&ty, &ty, &ty, &inst, lhs, rhs],
-        ),
-    )
-}
-
-/// `Nat.mkAdd lhs rhs`.
-pub fn nat_mk_add(s: &mut SymM<'_>, lhs: &Expr, rhs: &Expr) -> Res<Expr> {
-    let ty = c(NAT.get());
-    let inst = app(cl(INSTHADD.get(), &[l0()]), &[&ty, &c(INSTADDNAT.get())]);
-    crate::sym::sym_m::share(
-        s,
-        app(
-            cl(HADD_HADD.get(), &[l0(), l0(), l0()]),
-            &[&ty, &ty, &ty, &inst, lhs, rhs],
-        ),
-    )
-}
-
-// ----- Rules
-
-/// `bvAnd ty lhs rhs`.
-pub fn bv_and(d: &mut SM<'_>, ty: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
-    let Some(a) = le(ty, BITVEC.get(), 1) else {
-        return Ok(rfl());
-    };
-    let w_expr = a[0].clone();
-    if eqv(lhs, rhs) {
-        count_rule(d, "bvAnd.andSelf");
-        return Ok(step(
-            lhs.clone(),
-            app(c(BITVEC_AND_SELF.get()), &[&w_expr, lhs]),
-        ));
-    }
-    let Some(w) = get_nat_value(&w_expr) else {
-        return Ok(rfl());
-    };
-    // notAnd
-    if let Some(s) = try_rule(d, "bvAnd.notAnd", |d| {
-        let Some(a) = le(lhs, COMPLEMENT_COMPLEMENT.get(), 3) else {
-            return Ok(None);
-        };
-        if !eqv(&a[2], rhs) {
-            return Ok(None);
-        }
-        let proof = app(c(BITVEC_AND_CONTRA_Q.get()), &[&w_expr, rhs]);
-        Ok(Some(step(lit_bv(d, &w, &Nat::small(0))?, proof)))
-    })? {
-        return Ok(s);
-    }
-    // andNot
-    if let Some(s) = try_rule(d, "bvAnd.andNot", |d| {
-        let Some(a) = le(rhs, COMPLEMENT_COMPLEMENT.get(), 3) else {
-            return Ok(None);
-        };
-        if !eqv(lhs, &a[2]) {
-            return Ok(None);
-        }
-        let proof = app(c(BITVEC_AND_CONTRA.get()), &[&w_expr, lhs]);
-        Ok(Some(step(lit_bv(d, &w, &Nat::small(0))?, proof)))
-    })? {
-        return Ok(s);
-    }
-    // onesAnd
-    if let Some(s) = try_rule(d, "bvAnd.onesAnd", |_| {
-        let Some((w2, v)) = bvv(lhs) else {
-            return Ok(None);
-        };
-        if v != bv_ones(&w2) {
-            return Ok(None);
-        }
-        let proof = app(
-            c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_ONES_AND.get()),
-            &[&w_expr, rhs],
-        );
-        Ok(Some(step(rhs.clone(), proof)))
-    })? {
-        return Ok(s);
-    }
-    // andOnes
-    if let Some(s) = try_rule(d, "bvAnd.andOnes", |_| {
-        let Some((w2, v)) = bvv(rhs) else {
-            return Ok(None);
-        };
-        if v != bv_ones(&w2) {
-            return Ok(None);
-        }
-        let proof = app(
-            c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_AND_ONES.get()),
-            &[&w_expr, lhs],
-        );
-        Ok(Some(step(lhs.clone(), proof)))
-    })? {
-        return Ok(s);
-    }
-    Ok(rfl())
-}
-
-/// `bvAdd ty lhs rhs`.
-pub fn bv_add(d: &mut SM<'_>, ty: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
-    let Some(a) = le(ty, BITVEC.get(), 1) else {
-        return Ok(rfl());
-    };
-    let w_expr = a[0].clone();
-    let Some(w) = get_nat_value(&w_expr) else {
-        return Ok(rfl());
-    };
-    if eqv(lhs, rhs) {
-        let two = lit_bv(d, &w, &Nat::small(2))?;
-        let expr = bv_mk_mul(d, lhs, &two, &w_expr)?;
-        count_rule(d, "bvAdd.addSame");
-        return Ok(step(expr, app(c(BITVEC_ADD_SAME.get()), &[&w_expr, lhs])));
-    }
-    let ones = bv_ones(&w);
-    // notAdd
-    if let Some(s) = try_rule(d, "bvAdd.notAdd", |d| {
-        let Some(a) = le(lhs, COMPLEMENT_COMPLEMENT.get(), 3) else {
-            return Ok(None);
-        };
-        if !eqv(&a[2], rhs) {
-            return Ok(None);
-        }
-        let proof = app(c(BITVEC_NOT_ADD.get()), &[&w_expr, rhs]);
-        Ok(Some(step(lit_bv(d, &w, &ones)?, proof)))
-    })? {
-        return Ok(s);
-    }
-    // addNot
-    if let Some(s) = try_rule(d, "bvAdd.addNot", |d| {
-        let Some(a) = le(rhs, COMPLEMENT_COMPLEMENT.get(), 3) else {
-            return Ok(None);
-        };
-        if !eqv(lhs, &a[2]) {
-            return Ok(None);
-        }
-        let proof = app(c(BITVEC_ADD_NOT.get()), &[&w_expr, lhs]);
-        Ok(Some(step(lit_bv(d, &w, &ones)?, proof)))
-    })? {
-        return Ok(s);
-    }
-    // addNeg
-    if let Some(s) = try_rule(d, "bvAdd.addNeg", |d| {
-        let Some(a) = le(rhs, HADD_HADD.get(), 6) else {
-            return Ok(None);
-        };
-        let (rlhs, rrhs) = (&a[4], &a[5]);
-        let Some((w2, v)) = bvv(rrhs) else {
-            return Ok(None);
-        };
-        if v != bv_val(&w2, &Nat::small(1)) {
-            return Ok(None);
-        }
-        let Some(b) = le(rlhs, COMPLEMENT_COMPLEMENT.get(), 3) else {
-            return Ok(None);
-        };
-        if !eqv(&b[2], lhs) {
-            return Ok(None);
-        }
-        let proof = app(c(BITVEC_ADD_NEG.get()), &[&w_expr, lhs]);
-        Ok(Some(step(lit_bv(d, &w, &Nat::small(0))?, proof)))
-    })? {
-        return Ok(s);
-    }
-    // negAdd
-    if let Some(s) = try_rule(d, "bvAdd.negAdd", |d| {
-        let Some(a) = le(lhs, HADD_HADD.get(), 6) else {
-            return Ok(None);
-        };
-        let (llhs, lrhs) = (&a[4], &a[5]);
-        let Some((w2, v)) = bvv(lrhs) else {
-            return Ok(None);
-        };
-        if v != bv_val(&w2, &Nat::small(1)) {
-            return Ok(None);
-        }
-        let Some(b) = le(llhs, COMPLEMENT_COMPLEMENT.get(), 3) else {
-            return Ok(None);
-        };
-        if !eqv(&b[2], rhs) {
-            return Ok(None);
-        }
-        let proof = app(
-            c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_NEG_ADD.get()),
-            &[&w_expr, rhs],
-        );
-        Ok(Some(step(lit_bv(d, &w, &Nat::small(0))?, proof)))
-    })? {
-        return Ok(s);
-    }
-    // addNegMul
-    if let Some(s) = try_rule(d, "bvAdd.addNegMul", |d| {
-        let Some((w2, v)) = bvv(rhs) else {
-            return Ok(None);
-        };
-        if v != bv_val(&w2, &Nat::small(1)) {
-            return Ok(None);
-        }
-        let Some(a) = le(lhs, COMPLEMENT_COMPLEMENT.get(), 3) else {
-            return Ok(None);
-        };
-        let Some(b) = le(&a[2], HADD_HADD.get(), 6) else {
-            return Ok(None);
-        };
-        let (llhs, lrhs) = (&b[4], &b[5]);
-        if is_app_of(llhs, HMUL_HMUL.get()) {
-            let Some(m) = le(llhs, HMUL_HMUL.get(), 6) else {
-                return Ok(None);
-            };
-            let (lllhs, llrhs) = (&m[4], &m[5]);
-            if eqv(lllhs, lrhs) {
-                let new_rhs = bv_mk_complement(d, llrhs, &w_expr)?;
-                let expr = bv_mk_mul(d, lllhs, &new_rhs, &w_expr)?;
-                let proof = app(c(BITVEC_ADD_NEG_MUL_Q_Q.get()), &[&w_expr, lllhs, llrhs]);
-                Ok(Some(step(expr, proof)))
-            } else if eqv(llrhs, lrhs) {
-                let new_lhs = bv_mk_complement(d, lllhs, &w_expr)?;
-                let expr = bv_mk_mul(d, &new_lhs, llrhs, &w_expr)?;
-                let proof = app(c(BITVEC_ADD_NEG_MUL_Q_Q_Q.get()), &[&w_expr, llrhs, lllhs]);
-                Ok(Some(step(expr, proof)))
-            } else {
-                Ok(None)
-            }
-        } else if is_app_of(lrhs, HMUL_HMUL.get()) {
-            let Some(m) = le(lrhs, HMUL_HMUL.get(), 6) else {
-                return Ok(None);
-            };
-            let (lrlhs, lrrhs) = (&m[4], &m[5]);
-            if eqv(llhs, lrlhs) {
-                let new_rhs = bv_mk_complement(d, lrrhs, &w_expr)?;
-                let expr = bv_mk_mul(d, lrlhs, &new_rhs, &w_expr)?;
-                let proof = app(c(BITVEC_ADD_NEG_MUL.get()), &[&w_expr, lrlhs, lrrhs]);
-                Ok(Some(step(expr, proof)))
-            } else if eqv(llhs, lrrhs) {
-                let new_lhs = bv_mk_complement(d, lrlhs, &w_expr)?;
-                let expr = bv_mk_mul(d, &new_lhs, lrrhs, &w_expr)?;
-                let proof = app(c(BITVEC_ADD_NEG_MUL_Q.get()), &[&w_expr, lrrhs, lrlhs]);
-                Ok(Some(step(expr, proof)))
-            } else {
-                Ok(None)
-            }
-        } else {
-            Ok(None)
-        }
-    })? {
-        return Ok(s);
-    }
-    // addShiftLeft
-    if let Some(s) = try_rule(d, "bvAdd.addShiftLeft", |d| {
-        let Some(a) = le(rhs, HSHIFTLEFT_HSHIFTLEFT.get(), 6) else {
-            return Ok(None);
-        };
-        let (rlhs, rrhs) = (&a[4], &a[5]);
-        if !eqv(lhs, rrhs) {
-            return Ok(None);
-        }
-        let expr = bv_mk_or(d, lhs, rhs, &w_expr)?;
-        let proof = app(
-            c(BITVEC_ADD_SHIFTLEFT_EQ_OR_SHIFTLEFT.get()),
-            &[&w_expr, lhs, rlhs],
-        );
-        Ok(Some(step(expr, proof)))
-    })? {
-        return Ok(s);
-    }
-    // shiftLeftAdd
-    if let Some(s) = try_rule(d, "bvAdd.shiftLeftAdd", |d| {
-        let Some(a) = le(lhs, HSHIFTLEFT_HSHIFTLEFT.get(), 6) else {
-            return Ok(None);
-        };
-        let (llhs, lrhs) = (&a[4], &a[5]);
-        if !eqv(rhs, lrhs) {
-            return Ok(None);
-        }
-        let expr = bv_mk_or(d, lhs, rhs, &w_expr)?;
-        let proof = app(
-            c(BITVEC_SHIFTLEFT_ADD_EQ_SHIFTLEFT_OR.get()),
-            &[&w_expr, rhs, llhs],
-        );
-        Ok(Some(step(expr, proof)))
-    })? {
-        return Ok(s);
-    }
-    // appendZeroAddZeroAppend: (x ++ 0#w) + (0#v ++ y) = x ++ y
-    if let Some(s) = try_rule(d, "bvAdd.appendZeroAddZeroAppend", |d| {
-        let Some(a) = le(lhs, HAPPEND_HAPPEND.get(), 6) else {
-            return Ok(None);
-        };
-        let Some(b) = le(rhs, HAPPEND_HAPPEND.get(), 6) else {
-            return Ok(None);
-        };
-        let (llhs_ty, lrhs_ty, llhs, lrhs) = (&a[0], &a[1], &a[4], &a[5]);
-        let (rlhs_ty, rrhs_ty, rlhs, rrhs) = (&b[0], &b[1], &b[4], &b[5]);
-        if !eqv(llhs_ty, rlhs_ty) || !eqv(lrhs_ty, rrhs_ty) {
-            return Ok(None);
-        }
-        let Some((lw, lv)) = bvv(lrhs) else {
-            return Ok(None);
-        };
-        if lv != bv_val(&lw, &Nat::small(0)) {
-            return Ok(None);
-        }
-        let Some((rw, rv)) = bvv(rlhs) else {
-            return Ok(None);
-        };
-        if rv != bv_val(&rw, &Nat::small(0)) {
-            return Ok(None);
-        }
-        let Some(wl) = le(llhs_ty, BITVEC.get(), 1) else {
-            return Ok(None);
-        };
-        let Some(wr) = le(lrhs_ty, BITVEC.get(), 1) else {
-            return Ok(None);
-        };
-        let expr = bv_mk_append(d, llhs, rrhs, &wl[0], &wr[0], &w_expr)?;
-        let proof = app(
-            c(BITVEC_APPEND_ZERO_ADD_ZERO_APPEND.get()),
-            &[&wl[0], &wr[0], llhs, rrhs],
-        );
-        Ok(Some(step(expr, proof)))
-    })? {
-        return Ok(s);
-    }
-    // zeroAppendAddAppendZero: (0#v ++ y) + (x ++ 0#w) = x ++ y
-    if let Some(s) = try_rule(d, "bvAdd.zeroAppendAddAppendZero", |d| {
-        let Some(a) = le(lhs, HAPPEND_HAPPEND.get(), 6) else {
-            return Ok(None);
-        };
-        let Some(b) = le(rhs, HAPPEND_HAPPEND.get(), 6) else {
-            return Ok(None);
-        };
-        let (llhs_ty, lrhs_ty, llhs, lrhs) = (&a[0], &a[1], &a[4], &a[5]);
-        let (rlhs_ty, rrhs_ty, rlhs, rrhs) = (&b[0], &b[1], &b[4], &b[5]);
-        if !eqv(llhs_ty, rlhs_ty) || !eqv(lrhs_ty, rrhs_ty) {
-            return Ok(None);
-        }
-        let Some((lw, lv)) = bvv(llhs) else {
-            return Ok(None);
-        };
-        if lv != bv_val(&lw, &Nat::small(0)) {
-            return Ok(None);
-        }
-        let Some((rw, rv)) = bvv(rrhs) else {
-            return Ok(None);
-        };
-        if rv != bv_val(&rw, &Nat::small(0)) {
-            return Ok(None);
-        }
-        let Some(wl) = le(llhs_ty, BITVEC.get(), 1) else {
-            return Ok(None);
-        };
-        let Some(wr) = le(lrhs_ty, BITVEC.get(), 1) else {
-            return Ok(None);
-        };
-        let expr = bv_mk_append(d, rlhs, lrhs, &wl[0], &wr[0], &w_expr)?;
-        let proof = app(
-            c(BITVEC_ZERO_APPEND_ADD_APPEND_ZERO.get()),
-            &[&wl[0], &wr[0], rlhs, lrhs],
-        );
-        Ok(Some(step(expr, proof)))
-    })? {
-        return Ok(s);
-    }
-    Ok(rfl())
-}
-
-/// `bvShiftRight α lhs rhs`.
-pub fn bv_shift_right(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
-    let Some(a) = le(alpha, BITVEC.get(), 1) else {
-        return Ok(rfl());
-    };
-    let w_expr = a[0].clone();
-    let Some(w) = get_nat_value(&w_expr) else {
-        return Ok(rfl());
-    };
-    if eqv(lhs, rhs) {
-        let proof = app(
-            c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_USHIFTRIGHT_SELF.get()),
-            &[&w_expr, lhs],
-        );
-        count_rule(d, "bvShiftRight.ushiftRightSelf");
-        return Ok(step(lit_bv(d, &w, &Nat::small(0))?, proof));
-    }
-    let Some(b) = le(rhs, P_BITVEC_OF_NAT.get(), 2) else {
-        return Ok(rfl());
-    };
-    let (n_expr, k_expr) = (&b[0], &b[1]);
-    let Some(n) = get_nat_value(n_expr) else {
-        return Ok(rfl());
-    };
-    let Some(k) = get_nat_value(k_expr) else {
-        return Ok(rfl());
-    };
-    let amount = lit_nat(d, &k.modulo(&pow2(&n)))?;
-    let expr = bv_mk_nat_shift_right(d, lhs, &amount, &w_expr)?;
-    let proof = app(
-        c(BITVEC_USHIFTRIGHT_OFNAT_EQ.get()),
-        &[&w_expr, lhs, n_expr, k_expr],
-    );
-    count_rule(d, "bvShiftRight.ushiftRightOfNat");
-    Ok(step(expr, proof))
-}
-
-/// A do-block `match_expr e with` (implicitly `meta := true`): `instantiateMVarsIfMVarApp e`.
-fn match_discr(d: &mut SM<'_>, e: &Expr) -> Expr {
-    use crate::core::rt::trace::MetaStack;
-    use crate::meta::basic::MetaOps;
-    if matches!(
-        crate::data::vocab::expr::get_app_fn(e).view(),
-        ExprView::Mvar { .. }
-    ) {
-        d.meta_m_mut().instantiate_mvars(e.clone())
-    } else {
-        e.clone()
-    }
-}
-
-/// `extractLsb'.isVarValueExtract e`.
-fn is_var_value_extract(e: &Expr) -> bool {
-    matches!(e.view(), ExprView::Fvar { .. })
-        || get_bitvec_value(e).is_some()
-        || is_app_of(e, COMPLEMENT_COMPLEMENT.get())
-        || is_app_of(e, BITVEC_EXTRACTLSB_Q.get())
-}
-
-/// `extractLsb' wExpr startExpr lenExpr targetExpr`.
-pub fn extract_lsb_q(
-    d: &mut SM<'_>,
-    w_expr: &Expr,
-    start_expr: &Expr,
-    len_expr: &Expr,
-    target: &Expr,
-) -> Res<R> {
-    // tryExtractFull
-    let full = (|| {
-        let w = get_nat_value(w_expr)?;
-        let start = get_nat_value(start_expr)?;
-        let len = get_nat_value(len_expr)?;
-        (start.is_zero() && len == w).then_some(())
-    })();
-    if full.is_some() {
-        let proof = app(c(BITVEC_EXTRACTLSB_Q_EQ_SELF.get()), &[w_expr, target]);
-        count_rule(d, "bvExtract.full");
-        return Ok(step(target.clone(), proof));
-    }
-    if get_nat_value(start_expr).is_none() {
-        if !(get_nat_value(w_expr).is_some() && get_nat_value(len_expr).is_some()) {
-            return Ok(rfl());
-        }
-        let shifted = bv_mk_nat_shift_right(d, target, start_expr, w_expr)?;
-        let expr = bv_mk_set_width(sym(d), w_expr, len_expr, &shifted)?;
-        let proof = app(
-            c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_EXTRACTLSB_Q_EQ_SETWIDTH_USHIFTRIGHT.get()),
-            &[w_expr, target, start_expr, len_expr],
-        );
-        count_rule(d, "bvExtract.symbolicStart");
-        return Ok(step(expr, proof));
-    }
-    let t = match_discr(d, target);
-    if let Some(a) = le(&t, HAND_HAND.get(), 6) {
-        let (lhs, rhs) = (&a[4], &a[5]);
-        if !(is_var_value_extract(lhs) || is_var_value_extract(rhs)) {
-            return Ok(rfl());
-        }
-        let lhs2 = bv_mk_extract_lsb_q(d, w_expr, start_expr, len_expr, lhs)?;
-        let rhs2 = bv_mk_extract_lsb_q(d, w_expr, start_expr, len_expr, rhs)?;
-        let expr = bv_mk_and(d, &lhs2, &rhs2, len_expr)?;
-        let proof = app(
-            c(BITVEC_EXTRACTLSB_Q_AND.get()),
-            &[w_expr, lhs, rhs, start_expr, len_expr],
-        );
-        count_rule(d, "bvExtract.and");
-        return Ok(step(expr, proof));
-    }
-    if let Some(a) = le(&t, HXOR_HXOR.get(), 6) {
-        let (lhs, rhs) = (&a[4], &a[5]);
-        if !(is_var_value_extract(lhs) || is_var_value_extract(rhs)) {
-            return Ok(rfl());
-        }
-        let lhs2 = bv_mk_extract_lsb_q(d, w_expr, start_expr, len_expr, lhs)?;
-        let rhs2 = bv_mk_extract_lsb_q(d, w_expr, start_expr, len_expr, rhs)?;
-        let expr = bv_mk_xor(d, &lhs2, &rhs2, len_expr)?;
-        let proof = app(
-            c(BITVEC_EXTRACTLSB_Q_XOR.get()),
-            &[w_expr, lhs, rhs, start_expr, len_expr],
-        );
-        count_rule(d, "bvExtract.xor");
-        return Ok(step(expr, proof));
-    }
-    let add = le(&t, HADD_HADD.get(), 6);
-    let mul = if add.is_none() {
-        le(&t, HMUL_HMUL.get(), 6)
-    } else {
-        None
-    };
-    if add.is_some() || mul.is_some() {
-        let is_add = add.is_some();
-        let a = add.or(mul).unwrap_or_default();
-        let (lhs, rhs) = (&a[4], &a[5]);
-        let Some(start) = get_nat_value(start_expr) else {
-            return Ok(rfl());
-        };
-        let Some(len) = get_nat_value(len_expr) else {
-            return Ok(rfl());
-        };
-        let Some(width) = get_nat_value(w_expr) else {
-            return Ok(rfl());
-        };
-        if !(start.is_zero() && len <= width) {
-            return Ok(rfl());
-        }
-        let lhs2 = bv_mk_extract_lsb_q(d, w_expr, start_expr, len_expr, lhs)?;
-        let rhs2 = bv_mk_extract_lsb_q(d, w_expr, start_expr, len_expr, rhs)?;
-        let expr = if is_add {
-            bv_mk_add(d, &lhs2, &rhs2, len_expr)?
-        } else {
-            bv_mk_mul(d, &lhs2, &rhs2, len_expr)?
-        };
-        let lemma = if is_add {
-            BITVEC_EXTRACTLSB_Q_ADD.get()
-        } else {
-            BITVEC_EXTRACTLSB_Q_MUL.get()
-        };
-        let proof = app(
-            c(lemma),
-            &[
-                w_expr,
-                len_expr,
-                lhs,
-                rhs,
-                &nat_mk_decide_proof_le(len_expr, w_expr),
-            ],
-        );
-        count_rule(
-            d,
-            if is_add {
-                "bvExtract.add"
-            } else {
-                "bvExtract.mul"
-            },
-        );
-        return Ok(step(expr, proof));
-    }
-    if let Some(a) = le(&t, HAPPEND_HAPPEND.get(), 6) {
-        let (lhs_ty, rhs_ty, lhs, rhs) = (&a[0], &a[1], &a[4], &a[5]);
-        let Some(lw) = le(lhs_ty, BITVEC.get(), 1) else {
-            return Ok(rfl());
-        };
-        let Some(rw) = le(rhs_ty, BITVEC.get(), 1) else {
-            return Ok(rfl());
-        };
-        let (lhs_w, rhs_w) = (&lw[0], &rw[0]);
-        let Some(start) = get_nat_value(start_expr) else {
-            return Ok(rfl());
-        };
-        let Some(len) = get_nat_value(len_expr) else {
-            return Ok(rfl());
-        };
-        let Some(rhs_width) = get_nat_value(rhs_w) else {
-            return Ok(rfl());
-        };
-        if start.add(&len) <= rhs_width {
-            let expr = bv_mk_extract_lsb_q(d, rhs_w, start_expr, len_expr, rhs)?;
-            let sl = lit_nat(d, &start.add(&len))?;
-            let proof = app(
-                c(BITVEC_EXTRACTLSB_Q_APPEND_EQ_OF_ADD_LE.get()),
-                &[
-                    lhs_w,
-                    rhs_w,
-                    lhs,
-                    rhs,
-                    start_expr,
-                    len_expr,
-                    &nat_mk_decide_proof_le(&sl, rhs_w),
-                ],
-            );
-            count_rule(d, "bvExtract.append_1");
-            return Ok(step(expr, proof));
-        } else if rhs_width <= start {
-            let s2 = lit_nat(d, &start.sub(&rhs_width))?;
-            let expr = bv_mk_extract_lsb_q(d, lhs_w, &s2, len_expr, lhs)?;
-            let proof = app(
-                c(BITVEC_EXTRACTLSB_Q_APPEND_EQ_OF_LE.get()),
-                &[
-                    lhs_w,
-                    rhs_w,
-                    lhs,
-                    rhs,
-                    start_expr,
-                    len_expr,
-                    &nat_mk_decide_proof_le(rhs_w, start_expr),
-                ],
-            );
-            count_rule(d, "bvExtract.append_2");
-            return Ok(step(expr, proof));
-        } else {
-            return Ok(rfl());
-        }
-    }
-    if let Some(a) = le(&t, COMPLEMENT_COMPLEMENT.get(), 3) {
-        let inner = &a[2];
-        if !is_var_value_extract(inner) {
-            return Ok(rfl());
-        }
-        let Some(initial_width) = get_nat_value(w_expr) else {
-            return Ok(rfl());
-        };
-        let Some(start) = get_nat_value(start_expr) else {
-            return Ok(rfl());
-        };
-        let Some(len) = get_nat_value(len_expr) else {
-            return Ok(rfl());
-        };
-        if !(start.add(&len) < initial_width) {
-            return Ok(rfl());
-        }
-        let new_inner = bv_mk_extract_lsb_q(d, w_expr, start_expr, len_expr, inner)?;
-        let expr = bv_mk_complement(d, &new_inner, len_expr)?;
-        let sum = nat_mk_add(sym(d), start_expr, len_expr)?;
-        let lt = nat_mk_decide_proof_lt(&sum, w_expr);
-        let proof = app(
-            c(BITVEC_EXTRACTLSB_Q_NOT_OF_LT.get()),
-            &[w_expr, inner, start_expr, len_expr, &lt],
-        );
-        count_rule(d, "bvExtract.complement");
-        return Ok(step(expr, proof));
-    }
-    if let Some(a) = le(&t, COND.get(), 4) {
-        let (discr, then_e, else_e) = (&a[1], &a[2], &a[3]);
-        if !(is_var_value_extract(then_e) || is_var_value_extract(else_e)) {
-            return Ok(rfl());
-        }
-        let then2 = bv_mk_extract_lsb_q(d, w_expr, start_expr, len_expr, then_e)?;
-        let else2 = bv_mk_extract_lsb_q(d, w_expr, start_expr, len_expr, else_e)?;
-        let new_ty = mk_bit_vec_ty(len_expr);
-        let expr = app(cl(COND.get(), &[l1()]), &[&new_ty, discr, &then2, &else2]);
-        let proof = app(
-            c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_EXTRACTLSB_Q_ITE.get()),
-            &[w_expr, discr, then_e, else_e, start_expr, len_expr],
-        );
-        count_rule(d, "bvExtract.if");
-        return Ok(step(share(d, expr)?, proof));
-    }
-    Ok(rfl())
-}
-
-/// `bvShiftLeft α lhs rhs`.
-pub fn bv_shift_left(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
-    let Some(a) = le(alpha, BITVEC.get(), 1) else {
-        return Ok(rfl());
-    };
-    let w_expr = a[0].clone();
-    let Some(b) = le(rhs, P_BITVEC_OF_NAT.get(), 2) else {
-        return Ok(rfl());
-    };
-    let (n_expr, k_expr) = (&b[0], &b[1]);
-    let Some(n) = get_nat_value(n_expr) else {
-        return Ok(rfl());
-    };
-    let Some(k) = get_nat_value(k_expr) else {
-        return Ok(rfl());
-    };
-    let amount = lit_nat(d, &k.modulo(&pow2(&n)))?;
-    let expr = bv_mk_nat_shift_left(d, lhs, &amount, &w_expr)?;
-    let proof = app(
-        c(BITVEC_SHIFTLEFT_OFNAT_EQ.get()),
-        &[&w_expr, lhs, n_expr, k_expr],
-    );
-    count_rule(d, "bvShiftLeft");
-    Ok(step(expr, proof))
-}
-
-/// `bvSshiftRight' wExpr vExpr lhs rhs`.
-pub fn bv_sshift_right_q(
-    d: &mut SM<'_>,
-    w_expr: &Expr,
-    v_expr: &Expr,
-    lhs: &Expr,
-    rhs: &Expr,
-) -> Res<R> {
-    let Some((_, k)) = bvv(rhs) else {
-        return Ok(rfl());
-    };
-    let k_expr = lit_nat(d, &k)?;
-    let expr = bv_mk_sshift_right(d, lhs, &k_expr, w_expr)?;
-    let proof = app(
-        c(BITVEC_SSHIFTRIGHT_Q_OFNAT_EQ_SSHIFTRIGHT.get()),
-        &[w_expr, lhs, v_expr, &k_expr],
-    );
-    count_rule(d, "bvSshiftRight'");
-    Ok(step(expr, proof))
-}
-
-/// `boolAnd lhs rhs`.
-pub fn bool_and(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr) -> Res<R> {
-    if eqv(lhs, rhs) {
-        count_rule(d, "boolAnd.andSelf");
-        return Ok(step(
-            lhs.clone(),
-            Expr::app(c(BOOL_AND_SELF.get()), lhs.clone()),
-        ));
-    }
-    let is_c = |e: &Expr, n: &Name| le(e, n, 0).is_some();
-    // falseAnd, andFalse, andTrue, trueAnd (in the order they run)
-    if let Some(s) = try_rule(d, "boolAnd.falseAnd", |d| {
-        if !is_c(lhs, BOOL_FALSE_C.get()) {
-            return Ok(None);
-        }
-        let proof = Expr::app(c(BOOL_FALSE_AND.get()), rhs.clone());
-        Ok(Some(step(lit_bool(d, false)?, proof)))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "boolAnd.andFalse", |d| {
-        if !is_c(rhs, BOOL_FALSE_C.get()) {
-            return Ok(None);
-        }
-        let proof = Expr::app(c(BOOL_AND_FALSE.get()), lhs.clone());
-        Ok(Some(step(lit_bool(d, false)?, proof)))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "boolAnd.andTrue", |_| {
-        if !is_c(rhs, BOOL_TRUE_C.get()) {
-            return Ok(None);
-        }
-        Ok(Some(step(
-            lhs.clone(),
-            Expr::app(c(BOOL_AND_TRUE.get()), lhs.clone()),
-        )))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "boolAnd.trueAnd", |_| {
-        if !is_c(lhs, BOOL_TRUE_C.get()) {
-            return Ok(None);
-        }
-        Ok(Some(step(
-            rhs.clone(),
-            Expr::app(c(BOOL_TRUE_AND.get()), rhs.clone()),
-        )))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "boolAnd.andNotSelf", |d| {
-        let Some(a) = le(rhs, BOOL_NOT.get(), 1) else {
-            return Ok(None);
-        };
-        if !eqv(lhs, &a[0]) {
-            return Ok(None);
-        }
-        let proof = Expr::app(c(BOOL_AND_NOT_SELF.get()), lhs.clone());
-        Ok(Some(step(lit_bool(d, false)?, proof)))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "boolAnd.notAndSelf", |d| {
-        let Some(a) = le(lhs, BOOL_NOT.get(), 1) else {
-            return Ok(None);
-        };
-        if !eqv(&a[0], rhs) {
-            return Ok(None);
-        }
-        let proof = Expr::app(c(BOOL_NOT_AND_SELF.get()), a[0].clone());
-        Ok(Some(step(lit_bool(d, false)?, proof)))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "boolAnd.andSelfLeft", |d| {
-        let Some(a) = le(rhs, BOOL_AND.get(), 2) else {
-            return Ok(None);
-        };
-        let (rlhs, rrhs) = (&a[0], &a[1]);
-        if !eqv(lhs, rlhs) {
-            return Ok(None);
-        }
-        let expr = bool_mk_and(sym(d), lhs, rrhs)?;
-        Ok(Some(step(
-            expr,
-            app(c(BOOL_AND_SELF_LEFT.get()), &[lhs, rrhs]),
-        )))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "boolAnd.andSelfRight", |d| {
-        let Some(a) = le(lhs, BOOL_AND.get(), 2) else {
-            return Ok(None);
-        };
-        let (llhs, lrhs) = (&a[0], &a[1]);
-        if !eqv(rhs, lrhs) {
-            return Ok(None);
-        }
-        let expr = bool_mk_and(sym(d), llhs, rhs)?;
-        Ok(Some(step(
-            expr,
-            app(c(BOOL_AND_SELF_RIGHT.get()), &[llhs, rhs]),
-        )))
-    })? {
-        return Ok(s);
-    }
-    Ok(rfl())
-}
-
-/// `~~~v` at width `w`.
+/// `~~~x` (`BitVec.not`).
 fn bv_not(w: &Nat, v: &Nat) -> Nat {
-    bv_ones(w).sub(&bv_val(w, v))
+    bv_val(&slean_init::arith::init::data::bit_vec::basic::not(
+        w,
+        &as_bv(v),
+    ))
 }
 
-/// `bvBeq wExpr lhs rhs`.
-pub fn bv_beq(d: &mut SM<'_>, w_expr: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
-    if eqv(lhs, rhs) {
-        let proof = app(
-            c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_BEQ_SELF_EQ_TRUE.get()),
-            &[w_expr, lhs],
-        );
-        count_rule(d, "bvBeq.beqSelf");
-        return Ok(step(lit_bool(d, true)?, proof));
-    }
-    let Some(w) = get_nat_value(w_expr) else {
-        return Ok(rfl());
-    };
-    let zero = Nat::small(0);
-    if let Some(s) = try_rule(d, "bvBeq.addInj", |d| {
-        let Some(a) = le(lhs, HADD_HADD.get(), 6) else {
-            return Ok(None);
-        };
-        let Some(b) = le(rhs, HADD_HADD.get(), 6) else {
-            return Ok(None);
-        };
-        let (llhs, lrhs, rlhs, rrhs) = (&a[4], &a[5], &b[4], &b[5]);
-        let (x, y, lemma, args): (&Expr, &Expr, &Name, [&Expr; 3]) = if eqv(lrhs, rrhs) {
-            (
-                llhs,
-                rlhs,
-                STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_LEFT_INJ.get(),
-                [llhs, rlhs, lrhs],
-            )
-        } else if eqv(lrhs, rlhs) {
-            (
-                llhs,
-                rrhs,
-                STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_LEFT_INJ_Q.get(),
-                [llhs, rrhs, lrhs],
-            )
-        } else if eqv(llhs, rlhs) {
-            (
-                lrhs,
-                rrhs,
-                STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_RIGHT_INJ.get(),
-                [lrhs, rrhs, llhs],
-            )
-        } else if eqv(llhs, rrhs) {
-            (
-                lrhs,
-                rlhs,
-                STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_RIGHT_INJ_Q.get(),
-                [lrhs, rlhs, llhs],
-            )
-        } else {
-            return Ok(None);
-        };
-        let expr = bv_mk_beq(d, x, y, w_expr)?;
-        let proof = app(c(lemma), &[w_expr, args[0], args[1], args[2]]);
-        Ok(Some(step(expr, proof)))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "bvBeq.notEqComm", |d| {
-        let Some((w2, rv)) = bvv(rhs) else {
-            return Ok(None);
-        };
-        let Some(a) = le(lhs, COMPLEMENT_COMPLEMENT.get(), 3) else {
-            return Ok(None);
-        };
-        let inner_lhs = &a[2];
-        let nv = lit_bv(d, &w2, &bv_not(&w2, &rv))?;
-        let we = lit_nat(d, &w2)?;
-        let expr = bv_mk_beq(d, inner_lhs, &nv, &we)?;
-        let we2 = lit_nat(d, &w2)?;
-        let proof = app(
-            c(STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_NOT_EQ_COMM.get()),
-            &[&we2, inner_lhs, rhs],
-        );
-        Ok(Some(step(expr, proof)))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "bvBeq.notEqComm'", |d| {
-        let Some((w2, lv)) = bvv(lhs) else {
-            return Ok(None);
-        };
-        let Some(a) = le(rhs, COMPLEMENT_COMPLEMENT.get(), 3) else {
-            return Ok(None);
-        };
-        let inner_rhs = &a[2];
-        let nv = lit_bv(d, &w2, &bv_not(&w2, &lv))?;
-        let we = lit_nat(d, &w2)?;
-        let expr = bv_mk_beq(d, inner_rhs, &nv, &we)?;
-        let we2 = lit_nat(d, &w2)?;
-        let proof = app(
-            c(STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_NOT_EQ_COMM_Q.get()),
-            &[&we2, lhs, inner_rhs],
-        );
-        Ok(Some(step(expr, proof)))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "bvBeq.andEqAllOnes", |d| {
-        let Some((w2, rv)) = bvv(rhs) else {
-            return Ok(None);
-        };
-        if bv_ones(&w2) != rv {
-            return Ok(None);
-        }
-        let Some(a) = le(lhs, HAND_HAND.get(), 6) else {
-            return Ok(None);
-        };
-        let (llhs, lrhs) = (&a[4], &a[5]);
-        let we = lit_nat(d, &w2)?;
-        let new_lhs = bv_mk_beq(d, llhs, rhs, &we)?;
-        let we = lit_nat(d, &w2)?;
-        let new_rhs = bv_mk_beq(d, lrhs, rhs, &we)?;
-        let expr = bool_mk_and(sym(d), &new_lhs, &new_rhs)?;
-        let we = lit_nat(d, &w2)?;
-        let proof = app(
-            c(STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_AND_EQ_ALLONES.get()),
-            &[&we, llhs, lrhs],
-        );
-        Ok(Some(step(expr, proof)))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "bvBeq.allOnesEqAnd", |d| {
-        let Some((w2, lv)) = bvv(lhs) else {
-            return Ok(None);
-        };
-        if bv_ones(&w2) != lv {
-            return Ok(None);
-        }
-        let Some(a) = le(rhs, HAND_HAND.get(), 6) else {
-            return Ok(None);
-        };
-        let (rlhs, rrhs) = (&a[4], &a[5]);
-        let we = lit_nat(d, &w2)?;
-        let new_lhs = bv_mk_beq(d, rlhs, lhs, &we)?;
-        let we = lit_nat(d, &w2)?;
-        let new_rhs = bv_mk_beq(d, rrhs, lhs, &we)?;
-        let expr = bool_mk_and(sym(d), &new_lhs, &new_rhs)?;
-        let we = lit_nat(d, &w2)?;
-        let proof = app(
-            c(STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ALLONES_EQ_AND.get()),
-            &[&we, rlhs, rrhs],
-        );
-        Ok(Some(step(expr, proof)))
-    })? {
-        return Ok(s);
-    }
-    // The four `c + x == k` forms: (rule, sum side is lhs, constant inside the sum is its lhs).
-    for (rule, sum_is_lhs, const_first) in [
-        ("bvBeq.addConstBeqConst", true, false),
-        ("bvBeq.constAddBeqConst", true, true),
-        ("bvBeq.constBeqAddConstBeq", false, false),
-        ("bvBeq.constBeqConstAddBeq", false, true),
-    ] {
-        if let Some(s) = try_rule(d, rule, |d| {
-            let (sum, other) = if sum_is_lhs { (lhs, rhs) } else { (rhs, lhs) };
-            let Some(a) = le(sum, HADD_HADD.get(), 6) else {
-                return Ok(None);
-            };
-            let (sl, sr) = (&a[4], &a[5]);
-            let (k, x) = if const_first { (sl, sr) } else { (sr, sl) };
-            let Some((_, kv)) = bvv(k) else {
-                return Ok(None);
-            };
-            let Some((w2, ov)) = bvv(other) else {
-                return Ok(None);
-            };
-            let we = lit_nat(d, &w2)?;
-            let diff = bv_mk_sub(d, other, k, &we)?;
-            let expr = bv_mk_beq(d, x, &diff, &we)?;
-            let proof = match (sum_is_lhs, const_first) {
-                (true, false) => {
-                    let (a1, a2) = (lit_nat(d, &kv)?, lit_nat(d, &ov)?);
-                    app(
-                        c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_ADD_CONST_BEQ_CONST.get()),
-                        &[&we, &a1, &a2, x],
-                    )
-                }
-                (true, true) => {
-                    let a1 = lit_nat(d, &kv)?;
-                    let a2 = lit_nat(d, &ov)?;
-                    app(
-                        c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_CONST_ADD_BEQ_CONST.get()),
-                        &[&we, &a1, x, &a2],
-                    )
-                }
-                (false, false) => {
-                    let a1 = lit_nat(d, &ov)?;
-                    let a2 = lit_nat(d, &kv)?;
-                    app(
-                        c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_CONST_BEQ_ADD_CONST_BEQ.get()),
-                        &[&we, &a1, x, &a2],
-                    )
-                }
-                (false, true) => {
-                    let (a1, a2) = (lit_nat(d, &ov)?, lit_nat(d, &kv)?);
-                    app(
-                        c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_CONST_BEQ_CONST_ADD_BEQ.get()),
-                        &[&we, &a1, &a2, x],
-                    )
-                }
-            };
-            Ok(Some(step(expr, proof)))
-        })? {
-            return Ok(s);
-        }
-    }
-    // addLeftEqSelf, addRightEqSelf, selfEqAddRight, selfEqAddLeft
-    if let Some(s) = try_rule(d, "bvBeq.addLeftEqSelf", |d| {
-        let Some(a) = le(lhs, HADD_HADD.get(), 6) else {
-            return Ok(None);
-        };
-        let (llhs, lrhs) = (&a[4], &a[5]);
-        if !eqv(lrhs, rhs) {
-            return Ok(None);
-        }
-        let z = lit_bv(d, &w, &zero)?;
-        let expr = bv_mk_beq(d, llhs, &z, w_expr)?;
-        let we = lit_nat(d, &w)?;
-        let proof = app(
-            c(STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_LEFT_EQ_SELF.get()),
-            &[&we, llhs, lrhs],
-        );
-        Ok(Some(step(expr, proof)))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "bvBeq.addRightEqSelf", |d| {
-        let Some(a) = le(lhs, HADD_HADD.get(), 6) else {
-            return Ok(None);
-        };
-        let (llhs, lrhs) = (&a[4], &a[5]);
-        if !eqv(llhs, rhs) {
-            return Ok(None);
-        }
-        let z = lit_bv(d, &w, &zero)?;
-        let expr = bv_mk_beq(d, lrhs, &z, w_expr)?;
-        let we = lit_nat(d, &w)?;
-        let proof = app(
-            c(STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_ADD_RIGHT_EQ_SELF.get()),
-            &[&we, llhs, lrhs],
-        );
-        Ok(Some(step(expr, proof)))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "bvBeq.selfEqAddRight", |d| {
-        let Some(a) = le(rhs, HADD_HADD.get(), 6) else {
-            return Ok(None);
-        };
-        let (rlhs, rrhs) = (&a[4], &a[5]);
-        if !eqv(rlhs, lhs) {
-            return Ok(None);
-        }
-        let z = lit_bv(d, &w, &zero)?;
-        let expr = bv_mk_beq(d, rrhs, &z, w_expr)?;
-        let we = lit_nat(d, &w)?;
-        let proof = app(
-            c(STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_SELF_EQ_ADD_RIGHT.get()),
-            &[&we, rlhs, rrhs],
-        );
-        Ok(Some(step(expr, proof)))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "bvBeq.selfEqAddLeft", |d| {
-        let Some(a) = le(rhs, HADD_HADD.get(), 6) else {
-            return Ok(None);
-        };
-        let (rlhs, rrhs) = (&a[4], &a[5]);
-        if !eqv(rrhs, lhs) {
-            return Ok(None);
-        }
-        let z = lit_bv(d, &w, &zero)?;
-        let expr = bv_mk_beq(d, rlhs, &z, w_expr)?;
-        let we = lit_nat(d, &w)?;
-        let proof = app(
-            c(STD_TACTIC_BVDECIDE_FRONTEND_NORMALIZE_BITVEC_SELF_EQ_ADD_LEFT.get()),
-            &[&we, rrhs, rlhs],
-        );
-        Ok(Some(step(expr, proof)))
-    })? {
-        return Ok(s);
-    }
-    // beqNotIte: x == ~~~(cond c x y) and its mirror notIteBeq.
-    for (rule, ite_on_rhs) in [("bvBeq.beqNotIte", true), ("bvBeq.notIteBeq", false)] {
-        if let Some(s) = try_rule(d, rule, |d| {
-            if w.is_zero() {
-                return Ok(None);
-            }
-            let (ite_side, other) = if ite_on_rhs { (rhs, lhs) } else { (lhs, rhs) };
-            let Some(a) = le(ite_side, COMPLEMENT_COMPLEMENT.get(), 3) else {
-                return Ok(None);
-            };
-            let Some(b) = le(&a[2], COND.get(), 4) else {
-                return Ok(None);
-            };
-            let (cc, then_e, else_e) = (&b[1], &b[2], &b[3]);
-            let w_pred = lit_nat(d, &w.sub(&Nat::small(1)))?;
-            let (keep, negated, first_branch) = if eqv(then_e, other) {
-                (else_e, true, true)
-            } else if eqv(else_e, other) {
-                (then_e, false, false)
-            } else {
-                return Ok(None);
-            };
-            let not_b = bv_mk_complement(d, keep, w_expr)?;
-            let cond_part = if negated {
-                bool_mk_not(sym(d), cc)?
-            } else {
-                cc.clone()
-            };
-            let beq = if ite_on_rhs {
-                bv_mk_beq(d, other, &not_b, w_expr)?
-            } else {
-                bv_mk_beq(d, &not_b, other, w_expr)?
-            };
-            let expr = bool_mk_and(sym(d), &cond_part, &beq)?;
-            let lemma = match (ite_on_rhs, first_branch) {
-                (true, true) => STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_BEQ_NOT_ITE.get(),
-                (true, false) => STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_BEQ_NOT_ITE_Q.get(),
-                (false, true) => STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_NOT_ITE_BEQ.get(),
-                (false, false) => STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_NOT_ITE_BEQ_Q.get(),
-            };
-            let proof = app(c(lemma), &[&w_pred, other, keep, cc]);
-            Ok(Some(step(expr, proof)))
-        })? {
-            return Ok(s);
-        }
-    }
-    Ok(rfl())
+/// `k % 2 ^ w`.
+fn mod_two_pow(k: &Nat, w: &Nat) -> Nat {
+    k.modulo(&small(2).pow(w))
 }
 
-/// `boolBeq lhs rhs`.
-pub fn bool_beq(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr) -> Res<R> {
-    if eqv(lhs, rhs) {
-        let proof = Expr::app(
-            c(STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_BEQ_SELF_EQ_TRUE.get()),
-            lhs.clone(),
-        );
-        count_rule(d, "boolBeq.beqSelf");
-        return Ok(step(lit_bool(d, true)?, proof));
-    }
-    if let Some(s) = try_rule(d, "boolBeq.notSelf", |d| {
-        let Some(a) = le(rhs, BOOL_NOT.get(), 1) else {
-            return Ok(None);
-        };
-        if !eqv(lhs, &a[0]) {
-            return Ok(None);
-        }
-        let proof = Expr::app(c(BOOL_BEQ_NOT_SELF.get()), lhs.clone());
-        Ok(Some(step(lit_bool(d, false)?, proof)))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "boolBeq.selfNot", |d| {
-        let Some(a) = le(lhs, BOOL_NOT.get(), 1) else {
-            return Ok(None);
-        };
-        if !eqv(&a[0], rhs) {
-            return Ok(None);
-        }
-        let proof = Expr::app(c(BOOL_NOT_BEQ_SELF.get()), a[0].clone());
-        Ok(Some(step(lit_bool(d, false)?, proof)))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "boolBeq.selfLeft", |_| {
-        let Some(a) = le(rhs, BEQ_BEQ.get(), 4) else {
-            return Ok(None);
-        };
-        let (rlhs, rrhs) = (&a[2], &a[3]);
-        if !eqv(lhs, rlhs) {
-            return Ok(None);
-        }
-        Ok(Some(step(
-            rrhs.clone(),
-            app(c(BOOL_BEQ_SELF_LEFT.get()), &[lhs, rrhs]),
-        )))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "boolBeq.selfRight", |_| {
-        let Some(a) = le(lhs, BEQ_BEQ.get(), 4) else {
-            return Ok(None);
-        };
-        let (llhs, lrhs) = (&a[2], &a[3]);
-        if !eqv(rhs, lrhs) {
-            return Ok(None);
-        }
-        Ok(Some(step(
-            llhs.clone(),
-            app(c(BOOL_BEQ_SELF_RIGHT.get()), &[llhs, rhs]),
-        )))
-    })? {
-        return Ok(s);
-    }
-    Ok(rfl())
+// ----- steps
+
+fn cont() -> Step {
+    Step::r#continue(lean_types::Option::none())
 }
 
-/// `bvCast nExpr mExpr hExpr targetExpr`.
-pub fn bv_cast(
-    d: &mut SM<'_>,
-    n_expr: &Expr,
-    m_expr: &Expr,
-    h_expr: &Expr,
-    target: &Expr,
-) -> Res<R> {
-    let Some(n) = get_nat_value(n_expr) else {
-        return Ok(rfl());
-    };
-    let Some(m) = get_nat_value(m_expr) else {
-        return Ok(rfl());
-    };
-    if n != m {
-        return Ok(rfl());
-    }
-    let proof = app(c(BITVEC_CAST_EQ.get()), &[n_expr, h_expr, target]);
-    count_rule(d, "bvCast");
-    Ok(step(target.clone(), proof))
+/// `.visit { expr, proof? := some proof }`.
+fn visit(expr: Expr, proof: Expr) -> Step {
+    Step::visit(mk_result(expr, Some(proof), true))
 }
 
-/// `boolOr lhs rhs`: `!(!lhs && !rhs)`.
-pub fn bool_or(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr) -> Res<R> {
-    let new_lhs = bool_mk_not(sym(d), lhs)?;
-    let new_rhs = bool_mk_not(sym(d), rhs)?;
-    let and = bool_mk_and(sym(d), &new_lhs, &new_rhs)?;
-    let expr = bool_mk_not(sym(d), &and)?;
-    let proof = app(
-        c(STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_OR_ELIM.get()),
-        &[lhs, rhs],
-    );
-    count_rule(d, "boolOr");
-    Ok(step(expr, proof))
+/// `.done { expr, proof? := some proof }`.
+fn done(expr: Expr, proof: Expr) -> Step {
+    Step::done(mk_result(expr, Some(proof), true))
 }
 
-/// `bvOr α lhs rhs`: `~~~(~~~lhs &&& ~~~rhs)`.
-pub fn bv_or(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
-    let Some(a) = le(alpha, BITVEC.get(), 1) else {
-        return Ok(rfl());
-    };
-    let w_expr = &a[0];
-    let new_lhs = bv_mk_complement(d, lhs, w_expr)?;
-    let new_rhs = bv_mk_complement(d, rhs, w_expr)?;
-    let and = bv_mk_and(d, &new_lhs, &new_rhs, w_expr)?;
-    let expr = bv_mk_complement(d, &and, w_expr)?;
-    let proof = app(
-        c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_OR_ELIM.get()),
-        &[w_expr, lhs, rhs],
-    );
-    count_rule(d, "bvOr");
-    Ok(step(expr, proof))
+fn meta<'b, 'a>(m: &'b mut SimpM<'a>) -> &'b mut MetaM<'a> {
+    m.meta_m()
 }
 
-/// `bvSub α lhs rhs`: `lhs + -rhs`.
-pub fn bv_sub(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
-    let Some(a) = le(alpha, BITVEC.get(), 1) else {
-        return Ok(rfl());
-    };
-    let w_expr = &a[0];
-    let new_rhs = bv_mk_neg(d, rhs, w_expr)?;
-    let expr = bv_mk_add(d, lhs, &new_rhs, w_expr)?;
-    let proof = app(c(BITVEC_SUB_EQ_ADD_NEG.get()), &[w_expr, lhs, rhs]);
-    count_rule(d, "bvSub");
-    Ok(step(expr, proof))
+/// `getNatValue? e`.
+fn nat_value(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Nat>> {
+    get_nat_value_q(meta(m), e)
 }
 
-/// `ult wExpr lhs rhs`.
-pub fn ult(d: &mut SM<'_>, w_expr: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
-    if eqv(lhs, rhs) {
-        let proof = app(
-            c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_LT_IRREFL.get()),
-            &[w_expr, lhs],
-        );
-        count_rule(d, "ult.ultSelf");
-        return Ok(step_done(lit_bool(d, false)?, proof));
-    }
-    if let Some(s) = try_rule(d, "ult.maxUlt", |d| {
-        let Some((w, lv)) = bvv(lhs) else {
-            return Ok(None);
-        };
-        if lv == bv_ones(&w) {
-            let we = lit_nat(d, &w)?;
-            let proof = app(
-                c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_MAX_ULT_Q.get()),
-                &[&we, rhs],
-            );
-            Ok(Some(step(lit_bool(d, false)?, proof)))
-        } else {
-            Ok(None)
-        }
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "ult.lt_allOnes", |d| {
-        let Some((w, rv)) = bvv(rhs) else {
-            return Ok(None);
-        };
-        if rv != bv_ones(&w) {
-            return Ok(None);
-        }
-        let ones = lit_bv(d, &w, &bv_ones(&w))?;
-        let beq = bv_mk_beq(d, lhs, &ones, w_expr)?;
-        let expr = bool_mk_not(sym(d), &beq)?;
-        let proof = app(
-            c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_ULT_MAX_Q.get()),
-            &[w_expr, lhs],
-        );
-        Ok(Some(step(expr, proof)))
-    })? {
-        return Ok(s);
-    }
-    Ok(rfl())
+/// `getBitVecValue? e`: the width and the value.
+fn bv_value(m: &mut SimpM<'_>, e: &Expr) -> R<Option<(Nat, Nat)>> {
+    get_bit_vec_value_q(meta(m), e)
 }
 
-/// `condSimplify e α c thenExpr elseExpr`.
-pub fn cond_simplify(
-    d: &mut SM<'_>,
-    e: &Expr,
-    alpha: &Expr,
-    cc: &Expr,
-    then_e: &Expr,
-    else_e: &Expr,
-) -> Res<R> {
-    let f = crate::data::vocab::expr::get_app_fn_prime(e);
-    let lvls: Vec<Level> = crate::data::vocab::expr::const_levels_bang(&f)
-        .iter()
-        .cloned()
-        .collect();
-    let [lvl] = lvls.as_slice() else {
-        return Ok(rfl());
-    };
-    let lvl = lvl.clone();
-    if eqv(then_e, else_e) {
-        let proof = app(cl(BOOL_COND_SELF.get(), &[lvl]), &[alpha, cc, then_e]);
-        count_rule(d, "condSimplify.condSelf");
-        return Ok(step(then_e.clone(), proof));
-    }
-    let cond_c = |l: &Level| cl(COND.get(), &[l.clone()]);
-    // iteThenIte
-    if let Some(s) = try_rule(d, "condSimplify.iteThenIte", |d| {
-        let Some(a) = le(then_e, COND.get(), 4) else {
-            return Ok(None);
-        };
-        let (c2, t_then, t_else) = (&a[1], &a[2], &a[3]);
-        if !eqv(cc, c2) {
-            return Ok(None);
-        }
-        let expr = app(cond_c(&lvl), &[alpha, cc, t_then, else_e]);
-        let proof = app(
-            cl(
-                STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_LEFT.get(),
-                &[lvl.clone()],
-            ),
-            &[alpha, cc, t_then, t_else, else_e],
-        );
-        Ok(Some(step(share(d, expr)?, proof)))
-    })? {
-        return Ok(s);
-    }
-    // iteElseIte
-    if let Some(s) = try_rule(d, "condSimplify.iteElseIte", |d| {
-        let Some(a) = le(else_e, COND.get(), 4) else {
-            return Ok(None);
-        };
-        let (c2, e_then, e_else) = (&a[1], &a[2], &a[3]);
-        if !eqv(cc, c2) {
-            return Ok(None);
-        }
-        let expr = app(cond_c(&lvl), &[alpha, cc, then_e, e_else]);
-        let proof = app(
-            cl(
-                STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_RIGHT.get(),
-                &[lvl.clone()],
-            ),
-            &[alpha, cc, then_e, e_then, e_else],
-        );
-        Ok(Some(step(share(d, expr)?, proof)))
-    })? {
-        return Ok(s);
-    }
-    // iteThenIte'
-    if let Some(s) = try_rule(d, "condSimplify.iteThenIte'", |d| {
-        let Some(a) = le(then_e, COND.get(), 4) else {
-            return Ok(None);
-        };
-        let (c2, t_then, t_else) = (&a[1], &a[2], &a[3]);
-        if !eqv(t_then, else_e) {
-            return Ok(None);
-        }
-        let not_c2 = bool_mk_not(sym(d), c2)?;
-        let and = bool_mk_and(sym(d), cc, &not_c2)?;
-        let expr = app(cond_c(&lvl), &[alpha, &and, t_else, else_e]);
-        let proof = app(
-            cl(
-                STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_LEFT_Q.get(),
-                &[lvl.clone()],
-            ),
-            &[alpha, cc, c2, t_then, t_else],
-        );
-        Ok(Some(step(share(d, expr)?, proof)))
-    })? {
-        return Ok(s);
-    }
-    // iteElseIte'
-    if let Some(s) = try_rule(d, "condSimplify.iteElseIte'", |d| {
-        let Some(a) = le(else_e, COND.get(), 4) else {
-            return Ok(None);
-        };
-        let (c2, e_then, e_else) = (&a[1], &a[2], &a[3]);
-        if !eqv(then_e, e_then) {
-            return Ok(None);
-        }
-        let not_c = bool_mk_not(sym(d), cc)?;
-        let not_c2 = bool_mk_not(sym(d), c2)?;
-        let and = bool_mk_and(sym(d), &not_c, &not_c2)?;
-        let expr = app(cond_c(&lvl), &[alpha, &and, e_else, then_e]);
-        let proof = app(
-            cl(
-                STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_RIGHT_Q.get(),
-                &[lvl.clone()],
-            ),
-            &[alpha, cc, c2, then_e, e_else],
-        );
-        Ok(Some(step(share(d, expr)?, proof)))
-    })? {
-        return Ok(s);
-    }
-    // iteThenIte''
-    if let Some(s) = try_rule(d, "condSimplify.iteThenIte''", |d| {
-        let Some(a) = le(then_e, COND.get(), 4) else {
-            return Ok(None);
-        };
-        let (c2, t_then, t_else) = (&a[1], &a[2], &a[3]);
-        if !eqv(t_else, else_e) {
-            return Ok(None);
-        }
-        let and = bool_mk_and(sym(d), cc, c2)?;
-        let expr = app(cond_c(&lvl), &[alpha, &and, t_then, else_e]);
-        let proof = app(
-            cl(
-                STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_LEFT_Q_Q.get(),
-                &[lvl.clone()],
-            ),
-            &[alpha, cc, c2, t_else, t_then],
-        );
-        Ok(Some(step(share(d, expr)?, proof)))
-    })? {
-        return Ok(s);
-    }
-    // iteElseIte''
-    if let Some(s) = try_rule(d, "condSimplify.iteElseIte''", |d| {
-        let Some(a) = le(else_e, COND.get(), 4) else {
-            return Ok(None);
-        };
-        let (c2, e_then, e_else) = (&a[1], &a[2], &a[3]);
-        if !eqv(then_e, e_else) {
-            return Ok(None);
-        }
-        let not_c = bool_mk_not(sym(d), cc)?;
-        let and = bool_mk_and(sym(d), &not_c, c2)?;
-        let expr = app(cond_c(&lvl), &[alpha, &and, e_then, then_e]);
-        let proof = app(
-            cl(
-                STD_TACTIC_BVDECIDE_NORMALIZE_BOOL_ITE_ITE_RIGHT_Q_Q.get(),
-                &[lvl.clone()],
-            ),
-            &[alpha, cc, c2, then_e, e_then],
-        );
-        Ok(Some(step(share(d, expr)?, proof)))
-    })? {
-        return Ok(s);
-    }
-    Ok(rfl())
+/// `mkEqRefl e`.
+fn eq_refl(m: &mut SimpM<'_>, e: &Expr) -> R<Expr> {
+    crate::meta::app_builder::mk_eq_refl(meta(m), e.clone())
 }
 
-/// `boolEqToBeq lhs rhs`: `(lhs = rhs) = ((lhs == rhs) = true)` unless `rhs` is `true`.
-pub fn bool_eq_to_beq(d: &mut SM<'_>, lhs: &Expr, rhs: &Expr) -> Res<R> {
-    let r = match_discr(d, rhs);
-    if le(&r, BOOL_TRUE_C.get(), 0).is_some() {
-        return Ok(rfl());
-    }
-    use crate::core::rt::trace::MetaStack;
-    let beq_app = crate::meta::app_builder::exports::mk_app_m(
-        d.meta_m_mut(),
-        BEQ_BEQ.get().clone(),
-        LArray::from_vec(vec![lhs.clone(), rhs.clone()]),
-    )?;
-    let t = lit_bool(d, true)?;
-    let expr = app(cl(EQ.get(), &[l1()]), &[&c(BOOL.get()), &beq_app, &t]);
-    let proof = app(c(BOOL_EQ_TO_BEQ.get()), &[lhs, rhs]);
-    count_rule(d, "boolEqToBeq");
-    Ok(step(share(d, expr)?, proof))
+/// `mkApp4 (mkConst ``BitVec.extractLsb') w start len x`.
+fn extract(w: &Expr, start: &Expr, len: &Expr, x: &Expr) -> Expr {
+    app(c(N_BV_EXTRACT.get()), &[w, start, len, x])
 }
 
-/// `bvNeg α val`: `-val = ~~~val + 1` for a non-literal `val`.
-pub fn bv_neg(d: &mut SM<'_>, alpha: &Expr, val: &Expr) -> Res<R> {
-    let Some(a) = le(alpha, BITVEC.get(), 1) else {
-        return Ok(rfl());
-    };
-    let w_expr = &a[0];
-    let Some(w) = get_nat_value(w_expr) else {
-        return Ok(rfl());
-    };
-    if get_bitvec_value(val).is_some() {
-        return Ok(rfl());
-    }
-    let we = lit_nat(d, &w)?;
-    let proof = app(c(BITVEC_NEG_EQ_NOT_ADD.get()), &[&we, val]);
-    let not = bv_mk_complement(d, val, w_expr)?;
-    let one = lit_bv(d, &w, &Nat::small(1))?;
-    let expr = bv_mk_add(d, &not, &one, w_expr)?;
-    count_rule(d, "bvNeg");
-    Ok(step(expr, proof))
+/// `mkApp4 (mkConst ``BitVec.cast) w w h x`.
+fn cast(w: &Expr, h: &Expr, x: &Expr) -> Expr {
+    app(c(N_BV_CAST.get()), &[w, w, h, x])
 }
 
-/// `Nat.log2Exact n`: the `k` with `2^k = n`.
-pub fn nat_log2_exact(n: &Nat) -> Option<Nat> {
-    if n.is_zero() {
-        return None;
-    }
-    let k = slean_init::arith::init::data::nat::log2::log2(n);
-    (pow2(&k) == *n).then_some(k)
+/// `mkApp (mkConst ``BitVec) w`.
+fn bv_ty(w: &Expr) -> Expr {
+    app(c(N_BITVEC.get()), &[w])
 }
 
-/// `bvUdiv α lhs rhs`: division by a power of two as a shift.
-pub fn bv_udiv(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
-    if le(alpha, BITVEC.get(), 1).is_none() {
-        return Ok(rfl());
-    }
-    let Some((w, n)) = bvv(rhs) else {
-        return Ok(rfl());
-    };
-    let Some(k) = nat_log2_exact(&n) else {
-        return Ok(rfl());
-    };
-    if k >= w {
-        return Ok(rfl());
-    }
-    let w_expr = lit_nat(d, &w)?;
-    let k_expr = lit_nat(d, &k)?;
-    let n_expr = lit_nat(d, &n)?;
-    let new = bv_mk_nat_shift_right(d, lhs, &k_expr, &w_expr)?;
-    let two = lit_nat(d, &Nat::small(2))?;
-    let pow = nat_mk_pow(sym(d), &two, &k_expr)?;
-    let hk = nat_mk_decide_proof_eq(&pow, &n_expr);
-    let hlt = nat_mk_decide_proof_lt(&k_expr, &w_expr);
-    let proof = app(
-        c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_UDIV_OFNAT_EQ_OF_LT.get()),
-        &[&w_expr, lhs, &n_expr, &k_expr, &hk, &hlt],
-    );
-    count_rule(d, "bvUdiv");
-    Ok(step(new, proof))
-}
-
-/// `isTwoPow x` for `x : BitVec w`: the `k < w` with `1#w <<< k = x`, for a nonzero `x`.
-pub fn is_two_pow(w: &Nat, x: &Nat) -> Option<Nat> {
-    if x.is_zero() {
-        return None;
-    }
-    let mut counter = Nat::small(0);
-    while counter < *w {
-        let attempt = bv_val(w, &Nat::small(1).shiftl(&counter));
-        if attempt == *x {
-            return Some(counter);
-        }
-        counter = counter.add(&Nat::small(1));
-    }
-    None
-}
-
-/// `bvMul α lhs rhs`.
-pub fn bv_mul(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
-    let Some(a) = le(alpha, BITVEC.get(), 1) else {
-        return Ok(rfl());
-    };
-    let w_expr = &a[0];
-    if let Some(s) = try_rule(d, "bvMul.onesMul", |d| {
-        let Some((w2, lv)) = bvv(lhs) else {
-            return Ok(None);
-        };
-        if lv != bv_ones(&w2) {
-            return Ok(None);
-        }
-        let expr = bv_mk_neg(d, rhs, w_expr)?;
-        Ok(Some(step(
-            expr,
-            app(c(BITVEC_ONES_MUL.get()), &[w_expr, rhs]),
-        )))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "bvMul.mulOnes", |d| {
-        let Some((w2, rv)) = bvv(rhs) else {
-            return Ok(None);
-        };
-        if rv != bv_ones(&w2) {
-            return Ok(None);
-        }
-        let expr = bv_mk_neg(d, lhs, w_expr)?;
-        Ok(Some(step(
-            expr,
-            app(c(BITVEC_MUL_ONES.get()), &[w_expr, lhs]),
-        )))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "bvMul.twoPowMul", |d| {
-        let Some((w2, lv)) = bvv(lhs) else {
-            return Ok(None);
-        };
-        let Some(pow) = is_two_pow(&w2, &lv) else {
-            return Ok(None);
-        };
-        let pow_expr = lit_nat(d, &pow)?;
-        let expr = bv_mk_nat_shift_left(d, rhs, &pow_expr, w_expr)?;
-        Ok(Some(step(
-            expr,
-            app(
-                c(BITVEC_TWOPOW_MUL_EQ_SHIFTLEFT.get()),
-                &[w_expr, rhs, &pow_expr],
-            ),
-        )))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "bvMul.mulTwoPow", |d| {
-        let Some((w2, rv)) = bvv(rhs) else {
-            return Ok(None);
-        };
-        let Some(pow) = is_two_pow(&w2, &rv) else {
-            return Ok(None);
-        };
-        let pow_expr = lit_nat(d, &pow)?;
-        let expr = bv_mk_nat_shift_left(d, lhs, &pow_expr, w_expr)?;
-        Ok(Some(step(
-            expr,
-            app(
-                c(BITVEC_MUL_TWOPOW_EQ_SHIFTLEFT.get()),
-                &[w_expr, lhs, &pow_expr],
-            ),
-        )))
-    })? {
-        return Ok(s);
-    }
-    Ok(rfl())
-}
-
-/// `clampShiftAmount wExpr rhsExpr w`: the amount's width `v := w.log2 + 1`, the clamped amount
-/// `BitVec.ofNatClamp v rhsExpr` and a proof of `w < 2 ^ v`.
-pub fn clamp_shift_amount(
-    d: &mut SM<'_>,
-    w_expr: &Expr,
-    rhs_expr: &Expr,
-    w: &Nat,
-) -> Res<(Expr, Expr, Expr)> {
-    let v_expr = lit_nat(
-        d,
-        &slean_init::arith::init::data::nat::log2::log2(w).add(&Nat::small(1)),
-    )?;
-    let clamped = bv_mk_of_nat_clamp(sym(d), &v_expr, rhs_expr)?;
-    let two = lit_nat(d, &Nat::small(2))?;
-    let pow = nat_mk_pow(sym(d), &two, &v_expr)?;
-    let h = nat_mk_decide_proof_lt(w_expr, &pow);
-    Ok((v_expr, clamped, h))
-}
-
-/// `isBitVecToNat e`.
-pub fn is_bit_vec_to_nat(e: &Expr) -> bool {
-    is_app_of(e, BITVEC_TONAT.get())
-}
-
-/// `bvShiftRightNat α lhsExpr rhsExpr`.
-pub fn bv_shift_right_nat(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
-    let Some(a) = le(alpha, BITVEC.get(), 1) else {
-        return Ok(rfl());
-    };
-    let w_expr = &a[0];
-    let Some(w) = get_nat_value(w_expr) else {
-        return Ok(rfl());
-    };
-    match get_nat_value(rhs) {
-        Some(r) => {
-            if r < w {
-                let zero = lit_bv(d, &r, &Nat::small(0))?;
-                let new_len = w.sub(&r);
-                let new_len_expr = lit_nat(d, &new_len)?;
-                let extract = bv_mk_extract_lsb_q(d, w_expr, rhs, &new_len_expr, lhs)?;
-                let re = lit_nat(d, &r)?;
-                let total = lit_nat(d, &new_len.add(&r))?;
-                let expr = bv_mk_append(d, &zero, &extract, &re, &new_len_expr, &total)?;
-                let h = nat_mk_decide_proof_lt(rhs, w_expr);
-                let proof = app(
-                    c(BITVEC_USHIFTRIGHT_EQ_EXTRACTLSB_Q_OF_LT.get()),
-                    &[w_expr, lhs, rhs, &h],
-                );
-                count_rule(d, "bvShiftRightNat.extract");
-                Ok(step(share(d, expr)?, proof))
-            } else {
-                let expr = lit_bv(d, &w, &Nat::small(0))?;
-                let h = nat_mk_decide_proof_le(w_expr, rhs);
-                let proof = app(c(BITVEC_USHIFTRIGHT_EQ_ZERO.get()), &[w_expr, lhs, rhs, &h]);
-                count_rule(d, "bvShiftRightNat.zero");
-                Ok(step_done(expr, proof))
-            }
-        }
-        None => {
-            if is_bit_vec_to_nat(rhs) {
-                return Ok(rfl());
-            }
-            let (v_expr, clamped, h) = clamp_shift_amount(d, w_expr, rhs, &w)?;
-            let expr = bv_mk_bv_shift_right(sym(d), lhs, &clamped, w_expr, &v_expr)?;
-            let proof = app(
-                c(BITVEC_USHIFTRIGHT_EQ_USHIFTRIGHT_OFNATCLAMP.get()),
-                &[w_expr, rhs, &v_expr, lhs, &h],
-            );
-            count_rule(d, "bvShiftRightNat.clamp");
-            Ok(step(expr, proof))
-        }
-    }
-}
-
-/// `bvShiftLeftNat α lhsExpr rhsExpr`.
-pub fn bv_shift_left_nat(d: &mut SM<'_>, alpha: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
-    let Some(a) = le(alpha, BITVEC.get(), 1) else {
-        return Ok(rfl());
-    };
-    let w_expr = &a[0];
-    let Some(w) = get_nat_value(w_expr) else {
-        return Ok(rfl());
-    };
-    match get_nat_value(rhs) {
-        Some(r) => {
-            if r < w {
-                let zero = lit_bv(d, &r, &Nat::small(0))?;
-                let new_len = w.sub(&r);
-                let new_len_expr = lit_nat(d, &new_len)?;
-                let z = lit_nat(d, &Nat::small(0))?;
-                let extract = bv_mk_extract_lsb_q(d, w_expr, &z, &new_len_expr, lhs)?;
-                let re = lit_nat(d, &r)?;
-                let total = lit_nat(d, &new_len.add(&r))?;
-                let expr = bv_mk_append(d, &extract, &zero, &new_len_expr, &re, &total)?;
-                let h = nat_mk_decide_proof_lt(rhs, w_expr);
-                let proof = app(
-                    c(BITVEC_SHIFTLEFT_EQ_CONCAT_OF_LT.get()),
-                    &[w_expr, lhs, rhs, &h],
-                );
-                count_rule(d, "bvShiftLeftNat.concat");
-                Ok(step(share(d, expr)?, proof))
-            } else {
-                let expr = lit_bv(d, &w, &Nat::small(0))?;
-                let h = nat_mk_decide_proof_le(w_expr, rhs);
-                let proof = app(c(BITVEC_SHIFTLEFT_EQ_ZERO.get()), &[w_expr, lhs, rhs, &h]);
-                count_rule(d, "bvShiftLeftNat.zero");
-                Ok(step_done(expr, proof))
-            }
-        }
-        None => {
-            if is_bit_vec_to_nat(rhs) {
-                return Ok(rfl());
-            }
-            let (v_expr, clamped, h) = clamp_shift_amount(d, w_expr, rhs, &w)?;
-            let expr = bv_mk_bv_shift_left(sym(d), lhs, &clamped, w_expr, &v_expr)?;
-            let proof = app(
-                c(BITVEC_SHIFTLEFT_EQ_SHIFTLEFT_OFNATCLAMP.get()),
-                &[w_expr, rhs, &v_expr, lhs, &h],
-            );
-            count_rule(d, "bvShiftLeftNat.clamp");
-            Ok(step(expr, proof))
-        }
-    }
-}
-
-/// `bvSshiftRightNat wExpr lhsExpr rhsExpr`.
-pub fn bv_sshift_right_nat(d: &mut SM<'_>, w_expr: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
-    if get_nat_value(rhs).is_some() || is_bit_vec_to_nat(rhs) {
-        return Ok(rfl());
-    }
-    let Some(w) = get_nat_value(w_expr) else {
-        return Ok(rfl());
-    };
-    let (v_expr, clamped, h) = clamp_shift_amount(d, w_expr, rhs, &w)?;
-    let expr = bv_mk_sshift_right_q(sym(d), lhs, &clamped, w_expr, &v_expr)?;
-    let proof = app(
-        c(BITVEC_SSHIFTRIGHT_EQ_SSHIFTRIGHT_Q_OFNATCLAMP.get()),
-        &[w_expr, rhs, &v_expr, lhs, &h],
-    );
-    count_rule(d, "bvSshiftRightNat.clamp");
-    Ok(step(expr, proof))
-}
-
-/// `mkEqRefl e` (MetaM's, compiled).
-fn mk_eq_refl(d: &mut SM<'_>, e: &Expr) -> Res<Expr> {
-    use crate::core::rt::trace::MetaStack;
-    crate::meta::app_builder::exports::mk_eq_refl(d.meta_m_mut(), e.clone())
-}
-
-/// `bvAppend α β lhs rhs`.
-pub fn bv_append(d: &mut SM<'_>, alpha: &Expr, beta: &Expr, lhs: &Expr, rhs: &Expr) -> Res<R> {
-    let Some(a) = le(alpha, BITVEC.get(), 1) else {
-        return Ok(rfl());
-    };
-    let Some(b) = le(beta, BITVEC.get(), 1) else {
-        return Ok(rfl());
-    };
-    let (wlhs, wrhs) = (&a[0], &b[0]);
-    // concatExtract and concatNotExtract: adjacent extracts of one value.
-    for (rule, negated) in [
-        ("bvAppend.concatExtract", false),
-        ("bvAppend.concatNotExtract", true),
-    ] {
-        if let Some(s) = try_rule(d, rule, |d| {
-            let (l, r) = if negated {
-                let Some(x) = le(lhs, COMPLEMENT_COMPLEMENT.get(), 3) else {
-                    return Ok(None);
-                };
-                let Some(y) = le(rhs, COMPLEMENT_COMPLEMENT.get(), 3) else {
-                    return Ok(None);
-                };
-                (x[2].clone(), y[2].clone())
-            } else {
-                (lhs.clone(), rhs.clone())
-            };
-            let Some(x) = le(&l, BITVEC_EXTRACTLSB_Q.get(), 4) else {
-                return Ok(None);
-            };
-            let (w_expr, lstart_expr, llen_expr, lhs_val) = (&x[0], &x[1], &x[2], &x[3]);
-            let Some(lstart) = get_nat_value(lstart_expr) else {
-                return Ok(None);
-            };
-            let Some(llen) = get_nat_value(llen_expr) else {
-                return Ok(None);
-            };
-            let Some(y) = le(&r, BITVEC_EXTRACTLSB_Q.get(), 4) else {
-                return Ok(None);
-            };
-            let (rstart_expr, rlen_expr, rhs_val) = (&y[1], &y[2], &y[3]);
-            let Some(rstart) = get_nat_value(rstart_expr) else {
-                return Ok(None);
-            };
-            let Some(rlen) = get_nat_value(rlen_expr) else {
-                return Ok(None);
-            };
-            if !eqv(lhs_val, rhs_val) {
-                return Ok(None);
-            }
-            if lstart != rstart.add(&rlen) {
-                return Ok(None);
-            }
-            let new_len_expr = lit_nat(d, &llen.add(&rlen))?;
-            let extract = bv_mk_extract_lsb_q(d, w_expr, rstart_expr, &new_len_expr, lhs_val)?;
-            let expr = if negated {
-                bv_mk_complement(d, &extract, &new_len_expr)?
-            } else {
-                extract
-            };
-            let lemma = if negated {
-                BITVEC_NOT_EXTRACTLSB_Q_APPEND_NOT_EXTRACTLSB_Q_EQ_NOT_EXTRACTLSB_Q.get()
-            } else {
-                BITVEC_EXTRACTLSB_Q_APPEND_EXTRACTLSB_Q_EQ_EXTRACTLSB_Q.get()
-            };
-            let refl = mk_eq_refl(d, lstart_expr)?;
-            let proof = app(
-                c(lemma),
-                &[
-                    w_expr,
-                    lstart_expr,
-                    rstart_expr,
-                    rlen_expr,
-                    llen_expr,
-                    lhs_val,
-                    &refl,
-                ],
-            );
-            Ok(Some(step(share(d, expr)?, proof)))
-        })? {
-            return Ok(s);
-        }
-    }
-    if let Some(s) = try_rule(d, "bvAppend.appendConstLeft", |d| {
-        let Some(x) = le(lhs, P_BITVEC_OF_NAT.get(), 2) else {
-            return Ok(None);
-        };
-        let a_lit = &x[1];
-        let Some(y) = le(rhs, HAPPEND_HAPPEND.get(), 6) else {
-            return Ok(None);
-        };
-        let (rlhs_ty, rrhs_ty, rlhs, rrhs) = (&y[0], &y[1], &y[4], &y[5]);
-        let Some(w2) = le(rlhs_ty, BITVEC.get(), 1) else {
-            return Ok(None);
-        };
-        let Some(w3) = le(rrhs_ty, BITVEC.get(), 1) else {
-            return Ok(None);
-        };
-        let (w2_expr, w3_expr) = (&w2[0], &w3[0]);
-        let Some(z) = le(rlhs, P_BITVEC_OF_NAT.get(), 2) else {
-            return Ok(None);
-        };
-        let b_lit = &z[1];
-        let Some(w1) = get_nat_value(wlhs) else {
-            return Ok(None);
-        };
-        let Some(w2) = get_nat_value(w2_expr) else {
-            return Ok(None);
-        };
-        let Some(w3) = get_nat_value(w3_expr) else {
-            return Ok(None);
-        };
-        let w1w2 = lit_nat(d, &w1.add(&w2))?;
-        let inner1 = bv_mk_append(d, lhs, rlhs, wlhs, w2_expr, &w1w2)?;
-        let res_width = lit_nat(d, &w1.add(&w2).add(&w3))?;
-        let expr = bv_mk_append(d, &inner1, rrhs, &w1w2, w3_expr, &res_width)?;
-        let proof = app(
-            c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_APPEND_CONST_LEFT.get()),
-            &[w3_expr, wlhs, a_lit, w2_expr, b_lit, rrhs],
-        );
-        Ok(Some(step(share(d, expr)?, proof)))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "bvAppend.appendConstRight", |d| {
-        let Some(x) = le(rhs, P_BITVEC_OF_NAT.get(), 2) else {
-            return Ok(None);
-        };
-        let c_lit = &x[1];
-        let Some(y) = le(lhs, HAPPEND_HAPPEND.get(), 6) else {
-            return Ok(None);
-        };
-        let (llhs_ty, lrhs_ty, llhs, lrhs) = (&y[0], &y[1], &y[4], &y[5]);
-        let Some(w1) = le(llhs_ty, BITVEC.get(), 1) else {
-            return Ok(None);
-        };
-        let Some(w2) = le(lrhs_ty, BITVEC.get(), 1) else {
-            return Ok(None);
-        };
-        let (w1_expr, w2_expr) = (&w1[0], &w2[0]);
-        let Some(z) = le(lrhs, P_BITVEC_OF_NAT.get(), 2) else {
-            return Ok(None);
-        };
-        let b_lit = &z[1];
-        let Some(w1) = get_nat_value(w1_expr) else {
-            return Ok(None);
-        };
-        let Some(w2) = get_nat_value(w2_expr) else {
-            return Ok(None);
-        };
-        let Some(w3) = get_nat_value(wrhs) else {
-            return Ok(None);
-        };
-        let w2w3 = lit_nat(d, &w2.add(&w3))?;
-        let inner1 = bv_mk_append(d, lrhs, rhs, w2_expr, wrhs, &w2w3)?;
-        let res_width = lit_nat(d, &w1.add(&w2).add(&w3))?;
-        let expr = bv_mk_append(d, llhs, &inner1, w1_expr, &w2w3, &res_width)?;
-        let proof = app(
-            c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_APPEND_CONST_RIGHT.get()),
-            &[w1_expr, w2_expr, b_lit, wrhs, c_lit, llhs],
-        );
-        Ok(Some(step(share(d, expr)?, proof)))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "bvAppend.appendZeroWidth", |_| {
-        if get_nat_value(wrhs).is_none_or(|v| !v.is_zero()) {
-            return Ok(None);
-        }
-        Ok(Some(step(
-            lhs.clone(),
-            app(c(BITVEC_APPEND_ZERO_WIDTH.get()), &[wlhs, lhs, rhs]),
-        )))
-    })? {
-        return Ok(s);
-    }
-    if let Some(s) = try_rule(d, "bvAppend.zeroWidthAppend", |_| {
-        if get_nat_value(wlhs).is_none_or(|v| !v.is_zero()) {
-            return Ok(None);
-        }
-        if get_nat_value(wrhs).is_none() {
-            return Ok(None);
-        }
-        Ok(Some(step(
-            rhs.clone(),
-            app(c(BITVEC_ZERO_WIDTH_APPEND.get()), &[wrhs, lhs, rhs]),
-        )))
-    })? {
-        return Ok(s);
-    }
-    Ok(rfl())
-}
-
-/// `setWidth oldWidthExpr newWidthExpr targetExpr`.
-pub fn set_width(d: &mut SM<'_>, old_expr: &Expr, new_expr: &Expr, target: &Expr) -> Res<R> {
-    let Some(old) = get_nat_value(old_expr) else {
-        return Ok(rfl());
-    };
-    let Some(new) = get_nat_value(new_expr) else {
-        return Ok(rfl());
-    };
-    if new <= old {
-        let z = lit_nat(d, &Nat::small(0))?;
-        let expr = bv_mk_extract_lsb_q(d, old_expr, &z, new_expr, target)?;
-        let proof = app(
-            c(BITVEC_SETWIDTH_EQ_EXTRACTLSB_Q.get()),
-            &[
-                old_expr,
-                target,
-                new_expr,
-                &nat_mk_decide_proof_le(new_expr, old_expr),
-            ],
-        );
-        count_rule(d, "setWidth.extract");
-        Ok(step(expr, proof))
-    } else {
-        let final_width = new.sub(&old);
-        let lhs = lit_bv(d, &final_width, &Nat::small(0))?;
-        let fw = lit_nat(d, &final_width)?;
-        let total = lit_nat(d, &final_width.add(&old))?;
-        let expr = bv_mk_append(d, &lhs, target, &fw, old_expr, &total)?;
-        let proof = app(
-            c(BITVEC_SETWIDTH_EQ_APPEND.get()),
-            &[
-                old_expr,
-                target,
-                new_expr,
-                &nat_mk_decide_proof_le(old_expr, new_expr),
-            ],
-        );
-        count_rule(d, "setWidth.append");
-        Ok(step(expr, proof))
-    }
-}
-
-/// `signExtend oldWidthExpr newWidthExpr targetExpr`.
-pub fn sign_extend(d: &mut SM<'_>, old_expr: &Expr, new_expr: &Expr, target: &Expr) -> Res<R> {
-    let Some(old) = get_nat_value(old_expr) else {
-        return Ok(rfl());
-    };
-    let Some(new) = get_nat_value(new_expr) else {
-        return Ok(rfl());
-    };
-    if new <= old {
-        let z = lit_nat(d, &Nat::small(0))?;
-        let expr = bv_mk_extract_lsb_q(d, old_expr, &z, new_expr, target)?;
-        let proof = app(
-            c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_SIGNEXTEND_ELIM_Q.get()),
-            &[
-                old_expr,
-                target,
-                new_expr,
-                &nat_mk_decide_proof_le(new_expr, old_expr),
-            ],
-        );
-        count_rule(d, "signExtend.extract");
-        Ok(step(expr, proof))
-    } else {
-        let msb = bv_mk_msb(d, target, old_expr)?;
-        let final_width = new.sub(&old);
-        let fw = lit_nat(d, &final_width)?;
-        let ones = lit_bv(d, &final_width, &bv_ones(&final_width))?;
-        let zero = lit_bv(d, &final_width, &Nat::small(0))?;
-        let lhs = app(
-            cl(COND.get(), &[l1()]),
-            &[&mk_bit_vec_ty(&fw), &msb, &ones, &zero],
-        );
-        let total = lit_nat(d, &final_width.add(&old))?;
-        let expr = bv_mk_append(d, &lhs, target, &fw, old_expr, &total)?;
-        let proof = app(
-            c(STD_TACTIC_BVDECIDE_NORMALIZE_BITVEC_SIGNEXTEND_ELIM.get()),
-            &[
-                old_expr,
-                target,
-                new_expr,
-                &nat_mk_decide_proof_le(old_expr, new_expr),
-            ],
-        );
-        count_rule(d, "signExtend.append");
-        Ok(step(expr, proof))
-    }
-}
-
-/// `rewriteSimproc.go e`: the rule for `e`'s head.
-pub fn rewrite_simproc_go(d: &mut SM<'_>, e: &Expr) -> Res<R> {
-    let t = match_discr(d, e);
-    let arm = |n: &Name, k: usize| le(&t, n, k);
-    if let Some(a) = arm(BEQ_BEQ.get(), 4) {
-        let alpha = match_discr(d, &a[0]);
-        if le(&alpha, BOOL.get(), 0).is_some() {
-            return bool_beq(d, &a[2], &a[3]);
-        }
-        if let Some(w) = le(&alpha, BITVEC.get(), 1) {
-            return bv_beq(d, &w[0], &a[2], &a[3]);
-        }
-        return Ok(rfl());
-    }
-    if let Some(a) = arm(HAND_HAND.get(), 6) {
-        return bv_and(d, &a[0], &a[4], &a[5]);
-    }
-    if let Some(a) = arm(HADD_HADD.get(), 6) {
-        return bv_add(d, &a[0], &a[4], &a[5]);
-    }
-    if let Some(a) = arm(HSUB_HSUB.get(), 6) {
-        return bv_sub(d, &a[0], &a[4], &a[5]);
-    }
-    if let Some(a) = arm(HOR_HOR.get(), 6) {
-        return bv_or(d, &a[0], &a[4], &a[5]);
-    }
-    if let Some(a) = arm(NEG_NEG.get(), 3) {
-        return bv_neg(d, &a[0], &a[2]);
-    }
-    if let Some(a) = arm(HSHIFTRIGHT_HSHIFTRIGHT.get(), 6) {
-        let beta = match_discr(d, &a[1]);
-        if le(&beta, BITVEC.get(), 1).is_some() {
-            return bv_shift_right(d, &a[0], &a[4], &a[5]);
-        }
-        if le(&beta, NAT.get(), 0).is_some() {
-            return bv_shift_right_nat(d, &a[0], &a[4], &a[5]);
-        }
-        return Ok(rfl());
-    }
-    if let Some(a) = arm(HSHIFTLEFT_HSHIFTLEFT.get(), 6) {
-        let beta = match_discr(d, &a[1]);
-        if le(&beta, BITVEC.get(), 1).is_some() {
-            return bv_shift_left(d, &a[0], &a[4], &a[5]);
-        }
-        if le(&beta, NAT.get(), 0).is_some() {
-            return bv_shift_left_nat(d, &a[0], &a[4], &a[5]);
-        }
-        return Ok(rfl());
-    }
-    if let Some(a) = arm(HMUL_HMUL.get(), 6) {
-        return bv_mul(d, &a[0], &a[4], &a[5]);
-    }
-    if let Some(a) = arm(P_HDIV.get(), 6) {
-        return bv_udiv(d, &a[0], &a[4], &a[5]);
-    }
-    if let Some(a) = arm(HAPPEND_HAPPEND.get(), 6) {
-        return bv_append(d, &a[0], &a[1], &a[4], &a[5]);
-    }
-    if let Some(a) = arm(BITVEC_SSHIFTRIGHT_Q.get(), 4) {
-        return bv_sshift_right_q(d, &a[0], &a[1], &a[2], &a[3]);
-    }
-    if let Some(a) = arm(BITVEC_SSHIFTRIGHT.get(), 3) {
-        return bv_sshift_right_nat(d, &a[0], &a[1], &a[2]);
-    }
-    if let Some(a) = arm(BITVEC_EXTRACTLSB_Q.get(), 4) {
-        return extract_lsb_q(d, &a[0], &a[1], &a[2], &a[3]);
-    }
-    if let Some(a) = arm(P_BITVEC_CAST.get(), 4) {
-        return bv_cast(d, &a[0], &a[1], &a[2], &a[3]);
-    }
-    if let Some(a) = arm(P_BITVEC_ULT.get(), 3) {
-        return ult(d, &a[0], &a[1], &a[2]);
-    }
-    if let Some(a) = arm(P_BITVEC_SIGN_EXTEND.get(), 3) {
-        return sign_extend(d, &a[0], &a[1], &a[2]);
-    }
-    if let Some(a) = arm(BITVEC_SETWIDTH.get(), 3) {
-        return set_width(d, &a[0], &a[1], &a[2]);
-    }
-    if let Some(a) = arm(BOOL_AND.get(), 2) {
-        return bool_and(d, &a[0], &a[1]);
-    }
-    if let Some(a) = arm(P_BOOL_OR.get(), 2) {
-        return bool_or(d, &a[0], &a[1]);
-    }
-    if let Some(a) = arm(COND.get(), 4) {
-        return cond_simplify(d, e, &a[0], &a[1], &a[2], &a[3]);
-    }
-    if let Some(a) = arm(EQ.get(), 3) {
-        let alpha = match_discr(d, &a[0]);
-        if le(&alpha, BOOL.get(), 0).is_some() {
-            return bool_eq_to_beq(d, &a[1], &a[2]);
-        }
-        return Ok(rfl());
-    }
-    Ok(rfl())
-}
-
-/// `rewriteDsimproc e`: a bitvector `OfNat.ofNat` literal as `BitVec.ofNat`.
-pub fn rewrite_dsimproc(
-    d: &mut DSimpM<'_>,
-    e: &Expr,
-) -> Res<lean_types::lean::meta::sym::d_simp::d_simp_m::Result> {
-    use crate::core::rt::trace::MetaStack;
-    use crate::meta::basic::MetaOps;
-    use lean_types::lean::meta::sym::d_simp::d_simp_m::{Result as DR, ResultApi as DRApi};
-    let t = if matches!(
-        crate::data::vocab::expr::get_app_fn(e).view(),
-        ExprView::Mvar { .. }
-    ) {
-        d.meta_m_mut().instantiate_mvars(e.clone())
-    } else {
-        e.clone()
-    };
-    if le(&t, OF_NAT_OF_NAT.get(), 3).is_none() {
-        return Ok(DR::rfl(false));
-    }
-    let Some((w, v)) = bvv(e) else {
-        return Ok(DR::rfl(false));
-    };
-    let lit = app(c(BITVEC_OF_NAT_LIT.get()), &[&nat_lit(&w), &nat_lit(&v)]);
-    let s = d.inner_mut().inner_mut();
-    Ok(DR::step(crate::sym::sym_m::share(s, lit)?, false))
-}
-
-// ----- C entries (the compiled signatures' argument forms)
-
-/// `countRule rule`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.countRule", monad = SimprocM, boxed, red_arg(x0, x1 borrowed, void), red_arg_boxed)]
-pub fn entry_count_rule(d: &mut SM<'_>, rule: Name) -> Res<()> {
-    count_rule_name(d, rule);
-    Ok(())
-}
-
-/// `mkBitVecTy wExpr`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.mkBitVecTy"
-)]
-pub fn entry_mk_bit_vec_ty(w: Expr) -> Expr {
-    mk_bit_vec_ty(&w)
-}
+// ----- the term builders
 
 /// `mkDecideProofWith p inst`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.mkDecideProofWith"
 )]
-pub fn entry_mk_decide_proof_with(p: Expr, inst: Expr) -> Expr {
-    mk_decide_proof_with(&p, &inst)
+pub fn mk_decide_proof_with(p: Expr, inst: Expr) -> Expr {
+    let dec_p = app(c(N_DECIDE.get()), &[&p, &inst]);
+    let bool_ty = c(N_BOOL.get());
+    let dec_eq_true = app(
+        cl(N_EQ.get(), &[l1()]),
+        &[&bool_ty, &dec_p, &c(N_BOOL_TRUE.get())],
+    );
+    let h = app(
+        cl(N_EQ_REFL.get(), &[l1()]),
+        &[&bool_ty, &c(N_BOOL_TRUE.get())],
+    );
+    let h = crate::meta::app_builder::mk_expected_prop_hint(h, dec_eq_true);
+    app(c(N_OF_DECIDE_EQ_TRUE.get()), &[&p, &inst, &h])
 }
 
-macro_rules! sm_entries {
-    ($($(#[$entry_lean:meta])* $entry:ident => $f:ident($($a:ident),*);)*) => {
-        $(
-            #[doc = concat!("The C entry of [`", stringify!($f), "`].")]
-            $(#[$entry_lean])* pub fn $entry(d: &mut SM<'_>, $($a: Expr),*) -> Res<Expr> {
-                $f(d, $(&$a),*)
-            }
-        )*
-    };
+/// `mkApp3 (mkConst op [0]) ty (mkApp (mkConst inst) w) e`: a unary bitvector operation.
+fn bv_un(e: &Expr, w: &Expr, op: &Name, inst: &Name) -> Expr {
+    let ty = bv_ty(w);
+    let inst = app(c(inst), &[w]);
+    app(cl(op, &[l0()]), &[&ty, &inst, e])
 }
 
-sm_entries! {
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkComplement", monad = SimprocM, boxed, red_arg(x0, x1, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)] entry_bv_mk_complement => bv_mk_complement(e, w);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkNeg", monad = SimprocM, boxed, red_arg(x0, x1, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)] entry_bv_mk_neg => bv_mk_neg(e, w);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkOr", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_mk_or => bv_mk_or(lhs, rhs, w);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkAnd", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_mk_and => bv_mk_and(lhs, rhs, w);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkXor", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_mk_xor => bv_mk_xor(lhs, rhs, w);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkAdd", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_mk_add => bv_mk_add(lhs, rhs, w);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkSub", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_mk_sub => bv_mk_sub(lhs, rhs, w);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkMul", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_mk_mul => bv_mk_mul(lhs, rhs, w);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkAppend", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3, x4, x5 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed)] entry_bv_mk_append => bv_mk_append(lhs, rhs, wl, wr, wres);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkNatShiftRight", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_mk_nat_shift_right => bv_mk_nat_shift_right(lhs, rhs, w);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkNatShiftLeft", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_mk_nat_shift_left => bv_mk_nat_shift_left(lhs, rhs, w);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkBEq", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_mk_beq => bv_mk_beq(lhs, rhs, w);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkExtractLsb'", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3, x4 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)] entry_bv_mk_extract_lsb_q => bv_mk_extract_lsb_q(w, start, len, target);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkSshiftRight", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_mk_sshift_right => bv_mk_sshift_right(e, s, w);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkMsb", monad = SimprocM, boxed, red_arg(x0, x1, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)] entry_bv_mk_msb => bv_mk_msb(e, w);
+/// `mkApp6 (mkConst op [0, 0, 0]) ty ty ty (mkApp2 (mkConst hinst [0]) ty (mkApp (mkConst inst) w))
+/// lhs rhs`: a homogeneous binary bitvector operation.
+fn bv_bin(lhs: &Expr, rhs: &Expr, w: &Expr, op: &Name, hinst: &Name, inst: &Name) -> Expr {
+    let ty = bv_ty(w);
+    let inst = app(cl(hinst, &[l0()]), &[&ty, &app(c(inst), &[w])]);
+    app(
+        cl(op, &[l0(), l0(), l0()]),
+        &[&ty, &ty, &ty, &inst, lhs, rhs],
+    )
 }
 
-macro_rules! sym_entries {
-    ($($(#[$entry_lean:meta])* $entry:ident => $f:ident($($a:ident),*);)*) => {
-        $(
-            #[doc = concat!("The C entry of [`", stringify!($f), "`].")]
-            $(#[$entry_lean])* pub fn $entry(s: &mut SymM<'_>, $($a: Expr),*) -> Res<Expr> {
-                $f(s, $(&$a),*)
-            }
-        )*
-    };
+/// `BitVec.mkComplement e wExpr`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkComplement"
+)]
+pub fn bv_mk_complement(e: Expr, w: Expr) -> Expr {
+    bv_un(&e, &w, N_COMPLEMENT.get(), N_BV_INST_COMPLEMENT.get())
 }
 
-sym_entries! {
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkBvShiftRight", boxed)] entry_bv_mk_bv_shift_right => bv_mk_bv_shift_right(lhs, rhs, w, v);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkBvShiftLeft", boxed)] entry_bv_mk_bv_shift_left => bv_mk_bv_shift_left(lhs, rhs, w, v);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkSshiftRight'", boxed)] entry_bv_mk_sshift_right_q => bv_mk_sshift_right_q(lhs, rhs, w, v);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkOfNatClamp", boxed)] entry_bv_mk_of_nat_clamp => bv_mk_of_nat_clamp(v, n);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkSetWidth", boxed)] entry_bv_mk_set_width => bv_mk_set_width(old, new, target);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Bool.mkNot", boxed)] entry_bool_mk_not => bool_mk_not(e);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Bool.mkAnd", boxed)] entry_bool_mk_and => bool_mk_and(lhs, rhs);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkPow", boxed)] entry_nat_mk_pow => nat_mk_pow(lhs, rhs);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkAdd", boxed)] entry_nat_mk_add => nat_mk_add(lhs, rhs);
+/// `BitVec.mkNeg e wExpr`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkNeg"
+)]
+pub fn bv_mk_neg(e: Expr, w: Expr) -> Expr {
+    bv_un(&e, &w, N_NEG.get(), N_BV_INST_NEG.get())
+}
+
+/// `BitVec.mkOr lhs rhs wExpr`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkOr"
+)]
+pub fn bv_mk_or(lhs: Expr, rhs: Expr, w: Expr) -> Expr {
+    bv_bin(
+        &lhs,
+        &rhs,
+        &w,
+        N_HOR.get(),
+        N_INST_HOR.get(),
+        N_BV_INST_OR.get(),
+    )
+}
+
+/// `BitVec.mkAnd lhs rhs wExpr`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkAnd"
+)]
+pub fn bv_mk_and(lhs: Expr, rhs: Expr, w: Expr) -> Expr {
+    bv_bin(
+        &lhs,
+        &rhs,
+        &w,
+        N_HAND.get(),
+        N_INST_HAND.get(),
+        N_BV_INST_AND.get(),
+    )
+}
+
+/// `BitVec.mkXor lhs rhs wExpr`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkXor"
+)]
+pub fn bv_mk_xor(lhs: Expr, rhs: Expr, w: Expr) -> Expr {
+    bv_bin(
+        &lhs,
+        &rhs,
+        &w,
+        N_HXOR.get(),
+        N_INST_HXOR.get(),
+        N_BV_INST_XOR.get(),
+    )
+}
+
+/// `BitVec.mkAdd lhs rhs wExpr`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkAdd"
+)]
+pub fn bv_mk_add(lhs: Expr, rhs: Expr, w: Expr) -> Expr {
+    bv_bin(
+        &lhs,
+        &rhs,
+        &w,
+        N_HADD.get(),
+        N_INST_HADD.get(),
+        N_BV_INST_ADD.get(),
+    )
+}
+
+/// `BitVec.mkSub lhs rhs wExpr`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkSub"
+)]
+pub fn bv_mk_sub(lhs: Expr, rhs: Expr, w: Expr) -> Expr {
+    bv_bin(
+        &lhs,
+        &rhs,
+        &w,
+        N_HSUB.get(),
+        N_INST_HSUB.get(),
+        N_BV_INST_SUB.get(),
+    )
+}
+
+/// `BitVec.mkMul lhs rhs wExpr`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkMul"
+)]
+pub fn bv_mk_mul(lhs: Expr, rhs: Expr, w: Expr) -> Expr {
+    bv_bin(
+        &lhs,
+        &rhs,
+        &w,
+        N_HMUL.get(),
+        N_INST_HMUL.get(),
+        N_BV_INST_MUL.get(),
+    )
+}
+
+/// `BitVec.mkAppend lhs rhs wlExpr wrExpr wResExpr`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkAppend"
+)]
+pub fn bv_mk_append(lhs: Expr, rhs: Expr, wl: Expr, wr: Expr, wres: Expr) -> Expr {
+    let (lty, rty, resty) = (bv_ty(&wl), bv_ty(&wr), bv_ty(&wres));
+    let inst = app(c(N_BV_INST_APPEND.get()), &[&wl, &wr]);
+    app(
+        cl(N_HAPPEND.get(), &[l0(), l0(), l0()]),
+        &[&lty, &rty, &resty, &inst, &lhs, &rhs],
+    )
+}
+
+/// `mkApp6 (mkConst op [0, 0, 0]) ty (mkConst ``Nat) ty (mkApp (mkConst inst) w) lhs rhs`.
+fn bv_nat_shift(lhs: &Expr, rhs: &Expr, w: &Expr, op: &Name, inst: &Name) -> Expr {
+    let ty = bv_ty(w);
+    let inst = app(c(inst), &[w]);
+    app(
+        cl(op, &[l0(), l0(), l0()]),
+        &[&ty, &c(N_NAT.get()), &ty, &inst, lhs, rhs],
+    )
+}
+
+/// `BitVec.mkNatShiftRight lhs rhs wExpr`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkNatShiftRight"
+)]
+pub fn bv_mk_nat_shift_right(lhs: Expr, rhs: Expr, w: Expr) -> Expr {
+    bv_nat_shift(&lhs, &rhs, &w, N_HSHR.get(), N_BV_INST_SHR_NAT.get())
+}
+
+/// `BitVec.mkNatShiftLeft lhs rhs wExpr`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkNatShiftLeft"
+)]
+pub fn bv_mk_nat_shift_left(lhs: Expr, rhs: Expr, w: Expr) -> Expr {
+    bv_nat_shift(&lhs, &rhs, &w, N_HSHL.get(), N_BV_INST_SHL_NAT.get())
+}
+
+/// `BitVec.mkBEq lhs rhs wExpr`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.BitVec.mkBEq"
+)]
+pub fn bv_mk_beq(lhs: Expr, rhs: Expr, w: Expr) -> Expr {
+    let ty = bv_ty(&w);
+    let inst_dec = app(c(N_INST_DEC_EQ_BITVEC.get()), &[&w]);
+    let inst = app(cl(N_INST_BEQ_OF_DEC_EQ.get(), &[l0()]), &[&ty, &inst_dec]);
+    app(cl(N_BEQ.get(), &[l0()]), &[&ty, &inst, &lhs, &rhs])
+}
+
+/// `Bool.mkNot e`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Bool.mkNot"
+)]
+pub fn bool_mk_not(e: Expr) -> Expr {
+    app(c(N_BOOL_NOT.get()), &[&e])
+}
+
+/// `Bool.mkAnd lhs rhs`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Bool.mkAnd"
+)]
+pub fn bool_mk_and(lhs: Expr, rhs: Expr) -> Expr {
+    app(c(N_BOOL_AND.get()), &[&lhs, &rhs])
 }
 
 /// `Nat.mkDecideProofEq lhs rhs`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkDecideProofEq"
 )]
-pub fn entry_nat_mk_decide_proof_eq(lhs: Expr, rhs: Expr) -> Expr {
-    nat_mk_decide_proof_eq(&lhs, &rhs)
+pub fn nat_mk_decide_proof_eq(lhs: Expr, rhs: Expr) -> Expr {
+    let p = app(cl(N_EQ.get(), &[l1()]), &[&c(N_NAT.get()), &lhs, &rhs]);
+    let inst = app(c(N_INST_DECIDABLE_EQ_NAT.get()), &[&lhs, &rhs]);
+    mk_decide_proof_with(p, inst)
+}
+
+/// `p lhs rhs` for `LT.lt`/`LE.le` on `Nat`, decided by `dec lhs rhs`.
+fn nat_decide_rel(lhs: &Expr, rhs: &Expr, rel: &Name, inst: &Name, dec: &Name) -> Expr {
+    let p = app(cl(rel, &[l0()]), &[&c(N_NAT.get()), &c(inst), lhs, rhs]);
+    let inst = app(c(dec), &[lhs, rhs]);
+    mk_decide_proof_with(p, inst)
 }
 
 /// `Nat.mkDecideProofLt lhs rhs`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkDecideProofLt"
 )]
-pub fn entry_nat_mk_decide_proof_lt(lhs: Expr, rhs: Expr) -> Expr {
-    nat_mk_decide_proof_lt(&lhs, &rhs)
+pub fn nat_mk_decide_proof_lt(lhs: Expr, rhs: Expr) -> Expr {
+    nat_decide_rel(
+        &lhs,
+        &rhs,
+        N_LT.get(),
+        N_INST_LT_NAT.get(),
+        N_NAT_DEC_LT.get(),
+    )
 }
 
 /// `Nat.mkDecideProofLe lhs rhs`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkDecideProofLe"
 )]
-pub fn entry_nat_mk_decide_proof_le(lhs: Expr, rhs: Expr) -> Expr {
-    nat_mk_decide_proof_le(&lhs, &rhs)
+pub fn nat_mk_decide_proof_le(lhs: Expr, rhs: Expr) -> Expr {
+    nat_decide_rel(
+        &lhs,
+        &rhs,
+        N_LE.get(),
+        N_INST_LE_NAT.get(),
+        N_NAT_DEC_LE.get(),
+    )
 }
 
-macro_rules! rule_entries {
-    ($($(#[$entry_lean:meta])* $entry:ident => $f:ident($($a:ident),*);)*) => {
-        $(
-            #[doc = concat!("The C entry of [`", stringify!($f), "`].")]
-            $(#[$entry_lean])* pub fn $entry(d: &mut SM<'_>, $($a: Expr),*) -> Res<R> {
-                $f(d, $(&$a),*)
-            }
-        )*
-    };
+/// `Nat.mkPow lhs rhs`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkPow"
+)]
+pub fn nat_mk_pow(lhs: Expr, rhs: Expr) -> Expr {
+    let ty = c(N_NAT.get());
+    let inst_pow = app(
+        cl(N_INST_POW_NAT.get(), &[l0()]),
+        &[&ty, &c(N_INST_NAT_POW_NAT.get())],
+    );
+    let inst = app(cl(N_INST_HPOW.get(), &[l0(), l0()]), &[&ty, &ty, &inst_pow]);
+    app(
+        cl(N_HPOW.get(), &[l0(), l0(), l0()]),
+        &[&ty, &ty, &ty, &inst, &lhs, &rhs],
+    )
 }
 
-rule_entries! {
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvAnd", monad = SimprocM, boxed)] entry_bv_and => bv_and(ty, lhs, rhs);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvAdd", monad = SimprocM, boxed)] entry_bv_add => bv_add(ty, lhs, rhs);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvShiftRight", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_shift_right => bv_shift_right(alpha, lhs, rhs);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.extractLsb'", monad = SimprocM, boxed)] entry_extract_lsb_q => extract_lsb_q(w, start, len, target);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvShiftLeft", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_shift_left => bv_shift_left(alpha, lhs, rhs);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvSshiftRight'", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3, x4 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)] entry_bv_sshift_right_q => bv_sshift_right_q(w, v, lhs, rhs);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.boolAnd", monad = SimprocM, boxed)] entry_bool_and => bool_and(lhs, rhs);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvBeq", monad = SimprocM, boxed)] entry_bv_beq => bv_beq(w, lhs, rhs);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.boolBeq", monad = SimprocM, boxed)] entry_bool_beq => bool_beq(lhs, rhs);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvCast", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3, x4 borrowed, void), red_arg_boxed)] entry_bv_cast => bv_cast(n, m, h, target);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.boolOr", monad = SimprocM, boxed, red_arg(x0, x1, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)] entry_bool_or => bool_or(lhs, rhs);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvOr", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_or => bv_or(alpha, lhs, rhs);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvSub", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_sub => bv_sub(alpha, lhs, rhs);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.ult", monad = SimprocM, boxed)] entry_ult => ult(w, lhs, rhs);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.boolEqToBeq", monad = SimprocM, boxed, red_arg(x0, x1, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)] entry_bool_eq_to_beq => bool_eq_to_beq(lhs, rhs);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvNeg", monad = SimprocM, boxed, red_arg(x0, x1, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)] entry_bv_neg => bv_neg(alpha, val);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvUdiv", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_udiv => bv_udiv(alpha, lhs, rhs);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvMul", monad = SimprocM, boxed)] entry_bv_mul => bv_mul(alpha, lhs, rhs);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvShiftRightNat", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_shift_right_nat => bv_shift_right_nat(alpha, lhs, rhs);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvShiftLeftNat", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_shift_left_nat => bv_shift_left_nat(alpha, lhs, rhs);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvSshiftRightNat", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_bv_sshift_right_nat => bv_sshift_right_nat(w, lhs, rhs);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bvAppend", monad = SimprocM, boxed)] entry_bv_append => bv_append(alpha, beta, lhs, rhs);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.setWidth", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_set_width => set_width(old, new, target);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.signExtend", monad = SimprocM, boxed, red_arg(x0, x1, x2, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)] entry_sign_extend => sign_extend(old, new, target);
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.rewriteSimproc.go", monad = SimprocM, boxed)] entry_rewrite_simproc_go => rewrite_simproc_go(e);
+/// `Nat.mkAdd lhs rhs`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.mkAdd"
+)]
+pub fn nat_mk_add(lhs: Expr, rhs: Expr) -> Expr {
+    let ty = c(N_NAT.get());
+    let inst = app(
+        cl(N_INST_HADD.get(), &[l0()]),
+        &[&ty, &c(N_INST_ADD_NAT.get())],
+    );
+    app(
+        cl(N_HADD.get(), &[l0(), l0(), l0()]),
+        &[&ty, &ty, &ty, &inst, &lhs, &rhs],
+    )
 }
 
-/// `Nat.log2Exact n`.
+/// `Nat.log2Exact n`: `k` with `2 ^ k = n`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.Nat.log2Exact",
     boxed
 )]
-pub fn entry_nat_log2_exact(n: &Nat) -> lean_types::Option<Nat> {
-    match nat_log2_exact(n) {
-        Some(k) => lean_types::Option::some(k),
-        None => lean_types::Option::none(),
+pub fn nat_log2_exact(n: &Nat) -> lean_types::Option<Nat> {
+    if n.is_zero() {
+        return lean_types::Option::none();
+    }
+    let k = slean_init::arith::init::data::nat::log2::log2(n);
+    if small(2).pow(&k) == *n {
+        lean_types::Option::some(k)
+    } else {
+        lean_types::Option::none()
     }
 }
 
-/// `isTwoPow x` (`x : BitVec w`).
+/// `isTwoPow x`: the `counter` with `1#w <<< counter = x`, none for `0#w`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.isTwoPow",
     boxed
 )]
-pub fn entry_is_two_pow(w: &Nat, x: &lean_types::init::prelude::BitVec) -> lean_types::Option<Nat> {
-    match is_two_pow(w, x.to_fin().val()) {
-        Some(k) => lean_types::Option::some(k),
-        None => lean_types::Option::none(),
+pub fn is_two_pow(w: &Nat, x: &BitVec) -> lean_types::Option<Nat> {
+    if bv_val(x) == of_nat(w, &small(0)) {
+        lean_types::Option::none()
+    } else {
+        is_two_pow_go(w, x, small(0))
     }
 }
 
-/// `clampShiftAmount wExpr rhsExpr w`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.clampShiftAmount", monad = SimprocM, boxed, red_arg(x0, x1, x2 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
-pub fn entry_clamp_shift_amount(
-    d: &mut SM<'_>,
-    w_expr: Expr,
-    rhs_expr: Expr,
+/// `isTwoPow.go x counter`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.isTwoPow.go",
+    boxed
+)]
+pub fn is_two_pow_go(w: &Nat, x: &BitVec, counter: Nat) -> lean_types::Option<Nat> {
+    let one = as_bv(&of_nat(w, &small(1)));
+    let mut counter = counter;
+    while counter < *w {
+        let attempt = slean_init::arith::init::data::bit_vec::basic::shift_left(w, &one, &counter);
+        if bv_val(&attempt) == bv_val(x) {
+            return lean_types::Option::some(counter);
+        }
+        counter = counter.add(&small(1));
+    }
+    lean_types::Option::none()
+}
+
+// ----- `section SimpleUnifiers`
+
+/// `bv_and`'s `tryIt notSide other`: `notSide` is `~~~other`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_and._redArg._lam_0",
+    boxed
+)]
+pub fn bv_and_try_it(not_side: Expr, other: &Expr) -> bool {
+    let Some(a) = le(&not_side, N_COMPLEMENT.get(), 3) else {
+        return false;
+    };
+    eqv(&a[2], other)
+}
+
+/// `fun _ => return none`: the `MetaM (Option Simp.Step)` alternative the compiled code shares.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_add._redArg._lam_0",
+    boxed
+)]
+pub fn return_none(_m: &mut MetaM<'_>, _u: Obj) -> R<lean_types::Option<Step>> {
+    Ok(lean_types::Option::none())
+}
+
+/// `bv_and`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_and",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:140",
+    keys = "c:HAnd.hAnd:6 c:BitVec:1 * c:BitVec:1 * * * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_and",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn bv_and(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_HAND.get(), 6) else {
+        return Ok(cont());
+    };
+    let (ty, lhs, rhs) = (&a[0], &a[4], &a[5]);
+    let Some(t) = le(ty, N_BITVEC.get(), 1) else {
+        return Ok(cont());
+    };
+    let w_expr = &t[0];
+    if eqv(lhs, rhs) {
+        return Ok(visit(lhs.clone(), app(c(T_AND_SELF.get()), &[w_expr, lhs])));
+    }
+    let Some(w) = nat_value(m, w_expr)? else {
+        return Ok(cont());
+    };
+    if bv_and_try_it(lhs.clone(), rhs) {
+        let proof = app(c(T_AND_CONTRA_Q.get()), &[w_expr, rhs]);
+        Ok(visit(bv_e(&w, &of_nat(&w, &small(0))), proof))
+    } else if bv_and_try_it(rhs.clone(), lhs) {
+        let proof = app(c(T_AND_CONTRA.get()), &[w_expr, lhs]);
+        Ok(visit(bv_e(&w, &of_nat(&w, &small(0))), proof))
+    } else {
+        Ok(cont())
+    }
+}
+
+/// `bv_add`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_add",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:160",
+    keys = "c:HAdd.hAdd:6 c:BitVec:1 * c:BitVec:1 * * * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_add",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn bv_add(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_HADD.get(), 6) else {
+        return Ok(cont());
+    };
+    let (ty, lhs, rhs) = (&a[0], &a[4], &a[5]);
+    let Some(t) = le(ty, N_BITVEC.get(), 1) else {
+        return Ok(cont());
+    };
+    let w_expr = &t[0];
+    let Some(w) = nat_value(m, w_expr)? else {
+        return Ok(cont());
+    };
+    if eqv(lhs, rhs) {
+        let expr = crate::meta::app_builder::mk_mul(
+            meta(m),
+            lhs.clone(),
+            bv_e(&w, &of_nat(&w, &small(2))),
+        )?;
+        return Ok(visit(expr, app(c(T_ADD_SAME.get()), &[w_expr, lhs])));
+    }
+    // notAdd
+    if let Some(l) = le(lhs, N_COMPLEMENT.get(), 3)
+        && eqv(&l[2], rhs)
+    {
+        let proof = app(c(T_NOT_ADD.get()), &[w_expr, rhs]);
+        return Ok(visit(bv_e(&w, &minus_one(&w)), proof));
+    }
+    // addNot
+    if let Some(r) = le(rhs, N_COMPLEMENT.get(), 3)
+        && eqv(lhs, &r[2])
+    {
+        let proof = app(c(T_ADD_NOT.get()), &[w_expr, lhs]);
+        return Ok(visit(bv_e(&w, &minus_one(&w)), proof));
+    }
+    // addNeg
+    if let Some(step) = bv_add_neg(m, &w, w_expr, lhs, rhs)? {
+        return Ok(step);
+    }
+    // negAdd
+    if let Some(step) = bv_neg_add(m, &w, w_expr, lhs, rhs)? {
+        return Ok(step);
+    }
+    // addNegMul
+    if let Some(step) = bv_add_neg_mul(m, w_expr, lhs, rhs)? {
+        return Ok(step);
+    }
+    // addShiftLeft
+    if let Some(r) = le(rhs, N_HSHL.get(), 6)
+        && eqv(lhs, &r[5])
+    {
+        let expr = bv_mk_or(lhs.clone(), rhs.clone(), w_expr.clone());
+        let proof = app(c(T_ADD_SHL_EQ_OR_SHL.get()), &[w_expr, lhs, &r[4]]);
+        return Ok(visit(expr, proof));
+    }
+    // shiftLeftAdd
+    if let Some(l) = le(lhs, N_HSHL.get(), 6)
+        && eqv(rhs, &l[5])
+    {
+        let expr = bv_mk_or(lhs.clone(), rhs.clone(), w_expr.clone());
+        let proof = app(c(T_SHL_ADD_EQ_SHL_OR.get()), &[w_expr, rhs, &l[4]]);
+        return Ok(visit(expr, proof));
+    }
+    Ok(cont())
+}
+
+/// `bv_add`'s `addNeg`: `x + (~~~x + 1#w)`.
+fn bv_add_neg(
+    m: &mut SimpM<'_>,
     w: &Nat,
-) -> Res<lean_types::Prod<Expr, lean_types::Prod<Expr, Expr>>> {
-    let (v, c2, h) = clamp_shift_amount(d, &w_expr, &rhs_expr, w)?;
-    Ok(lean_types::Prod::new(v, lean_types::Prod::new(c2, h)))
+    w_expr: &Expr,
+    lhs: &Expr,
+    rhs: &Expr,
+) -> R<Option<Step>> {
+    let Some(r) = le(rhs, N_HADD.get(), 6) else {
+        return Ok(None);
+    };
+    let (rlhs, rrhs) = (&r[4], &r[5]);
+    let Some((w2, v)) = bv_value(m, rrhs)? else {
+        return Ok(None);
+    };
+    if v != of_nat(&w2, &small(1)) {
+        return Ok(None);
+    }
+    let Some(n) = le(rlhs, N_COMPLEMENT.get(), 3) else {
+        return Ok(None);
+    };
+    if !eqv(&n[2], lhs) {
+        return Ok(None);
+    }
+    let proof = app(c(T_ADD_NEG.get()), &[w_expr, lhs]);
+    Ok(Some(visit(bv_e(w, &of_nat(w, &small(0))), proof)))
 }
 
-/// `rewriteDsimproc e`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.rewriteDsimproc", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn entry_rewrite_dsimproc(
-    d: &mut DSimpM<'_>,
-    e: Expr,
-) -> Res<lean_types::lean::meta::sym::d_simp::d_simp_m::Result> {
-    rewrite_dsimproc(d, &e)
+/// `bv_add`'s `negAdd`: `(~~~x + 1#w) + x`.
+fn bv_neg_add(
+    m: &mut SimpM<'_>,
+    w: &Nat,
+    w_expr: &Expr,
+    lhs: &Expr,
+    rhs: &Expr,
+) -> R<Option<Step>> {
+    let Some(l) = le(lhs, N_HADD.get(), 6) else {
+        return Ok(None);
+    };
+    let (llhs, lrhs) = (&l[4], &l[5]);
+    let Some((w2, v)) = bv_value(m, lrhs)? else {
+        return Ok(None);
+    };
+    if v != of_nat(&w2, &small(1)) {
+        return Ok(None);
+    }
+    let Some(n) = le(llhs, N_COMPLEMENT.get(), 3) else {
+        return Ok(None);
+    };
+    if !eqv(&n[2], rhs) {
+        return Ok(None);
+    }
+    let proof = app(c(T_NEG_ADD.get()), &[w_expr, rhs]);
+    Ok(Some(visit(bv_e(w, &of_nat(w, &small(0))), proof)))
 }
 
-/// `condSimplify e α c thenExpr elseExpr`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.condSimplify", monad = SimprocM, boxed)]
-pub fn entry_cond_simplify(
-    d: &mut SM<'_>,
-    e: &Expr,
-    alpha: Expr,
-    cc: Expr,
-    then_e: Expr,
-    else_e: Expr,
-) -> Res<R> {
-    cond_simplify(d, e, &alpha, &cc, &then_e, &else_e)
+/// `bv_add`'s `addNegMul`: `~~~(x + x * y) + 1#w` and its three mirror images.
+fn bv_add_neg_mul(m: &mut SimpM<'_>, w_expr: &Expr, lhs: &Expr, rhs: &Expr) -> R<Option<Step>> {
+    let Some((w2, v)) = bv_value(m, rhs)? else {
+        return Ok(None);
+    };
+    if v != of_nat(&w2, &small(1)) {
+        return Ok(None);
+    }
+    let Some(n) = le(lhs, N_COMPLEMENT.get(), 3) else {
+        return Ok(None);
+    };
+    let Some(s) = le(&n[2], N_HADD.get(), 6) else {
+        return Ok(None);
+    };
+    let (llhs, lrhs) = (&s[4], &s[5]);
+    if crate::data::vocab::expr::is_app_of(llhs, N_HMUL.get()) {
+        let Some(mm) = le(llhs, N_HMUL.get(), 6) else {
+            return Ok(None);
+        };
+        let (lllhs, llrhs) = (&mm[4], &mm[5]);
+        if eqv(lllhs, lrhs) {
+            let new_rhs = bv_mk_complement(llrhs.clone(), w_expr.clone());
+            let expr = bv_mk_mul(lllhs.clone(), new_rhs, w_expr.clone());
+            let proof = app(c(T_ADD_NEG_MUL_2.get()), &[w_expr, lllhs, llrhs]);
+            Ok(Some(visit(expr, proof)))
+        } else if eqv(llrhs, lrhs) {
+            let new_lhs = bv_mk_complement(lllhs.clone(), w_expr.clone());
+            let expr = bv_mk_mul(new_lhs, llrhs.clone(), w_expr.clone());
+            let proof = app(c(T_ADD_NEG_MUL_3.get()), &[w_expr, llrhs, lllhs]);
+            Ok(Some(visit(expr, proof)))
+        } else {
+            Ok(None)
+        }
+    } else if crate::data::vocab::expr::is_app_of(lrhs, N_HMUL.get()) {
+        let Some(mm) = le(lrhs, N_HMUL.get(), 6) else {
+            return Ok(None);
+        };
+        let (lrlhs, lrrhs) = (&mm[4], &mm[5]);
+        if eqv(llhs, lrlhs) {
+            let new_rhs = bv_mk_complement(lrrhs.clone(), w_expr.clone());
+            let expr = bv_mk_mul(lrlhs.clone(), new_rhs, w_expr.clone());
+            let proof = app(c(T_ADD_NEG_MUL.get()), &[w_expr, lrlhs, lrrhs]);
+            Ok(Some(visit(expr, proof)))
+        } else if eqv(llhs, lrrhs) {
+            let new_lhs = bv_mk_complement(lrlhs.clone(), w_expr.clone());
+            let expr = bv_mk_mul(new_lhs, lrrhs.clone(), w_expr.clone());
+            let proof = app(c(T_ADD_NEG_MUL_1.get()), &[w_expr, lrrhs, lrlhs]);
+            Ok(Some(visit(expr, proof)))
+        } else {
+            Ok(None)
+        }
+    } else {
+        Ok(None)
+    }
 }
 
-/// `rewriteSimproc cache e`: `rewriteSimproc.go e` over the cache's reference (`SimprocM`'s
-/// state), so that the operator cache and the rule counts persist across the simproc's calls.
-pub fn rewrite_simproc(
-    d: &mut lean_types::monad::SimpM<'_>,
-    cache: &lean_obj::monad::LeanRef<
-        lean_types::lean::meta::tactic::bv_decide::normalize::simproc::OpCache,
-    >,
-    e: &Expr,
-) -> Res<R> {
-    use lean_obj::monad::MonadHandle;
-    cache.with_layer(d.reborrow(), |sm| rewrite_simproc_go(&mut sm.reborrow(), e))
+/// `shiftRight`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.shiftRight",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:257",
+    keys = "c:HShiftRight.hShiftRight:6 c:BitVec:1 * c:BitVec:1 * c:BitVec:1 * * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.shiftRight",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn shift_right(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_HSHR.get(), 6) else {
+        return Ok(cont());
+    };
+    let (ty, lhs, rhs) = (&a[0], &a[4], &a[5]);
+    let Some(t) = le(ty, N_BITVEC.get(), 1) else {
+        return Ok(cont());
+    };
+    let w_expr = &t[0];
+    let Some(w) = nat_value(m, w_expr)? else {
+        return Ok(cont());
+    };
+    if eqv(lhs, rhs) {
+        let proof = app(c(T_USHR_SELF.get()), &[w_expr, lhs]);
+        return Ok(visit(bv_e(&w, &of_nat(&w, &small(0))), proof));
+    }
+    let Some(o) = le(rhs, N_BV_OF_NAT.get(), 2) else {
+        return Ok(cont());
+    };
+    let (n_expr, k_expr) = (&o[0], &o[1]);
+    let Some(n) = nat_value(m, n_expr)? else {
+        return Ok(cont());
+    };
+    if w != n {
+        return Ok(cont());
+    }
+    let Some(k) = nat_value(m, k_expr)? else {
+        return Ok(cont());
+    };
+    let expr = bv_mk_nat_shift_right(lhs.clone(), nat_e(&mod_two_pow(&k, &w)), w_expr.clone());
+    let proof = app(c(T_USHR_OF_NAT_EQ.get()), &[w_expr, lhs, k_expr]);
+    Ok(visit(expr, proof))
 }
 
-/// `rewriteSimproc cache e`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.rewriteSimproc", boxed)]
-pub fn entry_rewrite_simproc(
-    d: &mut lean_types::monad::SimpM<'_>,
-    cache: &lean_types::init::system::st::Ref<
-        Obj,
-        lean_types::lean::meta::tactic::bv_decide::normalize::simproc::OpCache,
-    >,
-    e: Expr,
-) -> Res<R> {
-    let cache = lean_obj::monad::LeanRef::new(cache.clone().into_obj()).expect("an ST.Ref");
-    rewrite_simproc(d, &cache, &e)
+/// `extractLsb'`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.extractLsb'",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:273",
+    keys = "c:BitVec.extractLsb':4 * * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.extractLsb'",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn extract_lsb_q(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_BV_EXTRACT.get(), 4) else {
+        return Ok(cont());
+    };
+    let (w_expr, start_expr, len_expr, target_expr) = (&a[0], &a[1], &a[2], &a[3]);
+    // `match_expr targetExpr with` as a `do` element
+    let target =
+        crate::meta::offset::instantiate_mvars_if_mvar_app_ref(meta(m), target_expr).into_owned();
+    if let Some(t) = le(&target, N_HAND.get(), 6) {
+        let (lhs, rhs) = (&t[4], &t[5]);
+        let lhs2 = extract(w_expr, start_expr, len_expr, lhs);
+        let rhs2 = extract(w_expr, start_expr, len_expr, rhs);
+        let expr = bv_mk_and(lhs2, rhs2, len_expr.clone());
+        let proof = app(
+            c(T_EXTRACT_AND.get()),
+            &[w_expr, lhs, rhs, start_expr, len_expr],
+        );
+        return Ok(visit(expr, proof));
+    }
+    if let Some(t) = le(&target, N_HXOR.get(), 6) {
+        let (lhs, rhs) = (&t[4], &t[5]);
+        let lhs2 = extract(w_expr, start_expr, len_expr, lhs);
+        let rhs2 = extract(w_expr, start_expr, len_expr, rhs);
+        let expr = bv_mk_xor(lhs2, rhs2, len_expr.clone());
+        let proof = app(
+            c(T_EXTRACT_XOR.get()),
+            &[w_expr, lhs, rhs, start_expr, len_expr],
+        );
+        return Ok(visit(expr, proof));
+    }
+    if let Some(t) = le(&target, N_COND.get(), 4) {
+        let (discr, then_expr, else_expr) = (&t[1], &t[2], &t[3]);
+        let then2 = extract(w_expr, start_expr, len_expr, then_expr);
+        let else2 = extract(w_expr, start_expr, len_expr, else_expr);
+        let new_ty = bv_ty(len_expr);
+        let expr = app(cl(N_COND.get(), &[l1()]), &[&new_ty, discr, &then2, &else2]);
+        let proof = app(
+            c(T_EXTRACT_IF.get()),
+            &[w_expr, discr, then_expr, else_expr, start_expr, len_expr],
+        );
+        return Ok(visit(expr, proof));
+    }
+    let Some(w) = nat_value(m, w_expr)? else {
+        return Ok(cont());
+    };
+    let Some(start) = nat_value(m, start_expr)? else {
+        return Ok(cont());
+    };
+    let Some(len) = nat_value(m, len_expr)? else {
+        return Ok(cont());
+    };
+    if !start.is_zero() || len != w {
+        return Ok(cont());
+    }
+    let proof = app(c(T_EXTRACT_EQ_SELF.get()), &[w_expr, target_expr]);
+    Ok(visit(target_expr.clone(), proof))
+}
+
+/// `shiftLeft`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.shiftLeft",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:311",
+    keys = "c:HShiftLeft.hShiftLeft:6 c:BitVec:1 * c:BitVec:1 * c:BitVec:1 * * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.shiftLeft",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn shift_left(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_HSHL.get(), 6) else {
+        return Ok(cont());
+    };
+    let (ty, lhs, rhs) = (&a[0], &a[4], &a[5]);
+    let Some(t) = le(ty, N_BITVEC.get(), 1) else {
+        return Ok(cont());
+    };
+    let w_expr = &t[0];
+    let Some(w) = nat_value(m, w_expr)? else {
+        return Ok(cont());
+    };
+    let Some(o) = le(rhs, N_BV_OF_NAT.get(), 2) else {
+        return Ok(cont());
+    };
+    let (n_expr, k_expr) = (&o[0], &o[1]);
+    let Some(n) = nat_value(m, n_expr)? else {
+        return Ok(cont());
+    };
+    if w != n {
+        return Ok(cont());
+    }
+    let Some(k) = nat_value(m, k_expr)? else {
+        return Ok(cont());
+    };
+    let expr = bv_mk_nat_shift_left(lhs.clone(), nat_e(&mod_two_pow(&k, &w)), w_expr.clone());
+    let proof = app(c(T_SHL_OF_NAT_EQ.get()), &[w_expr, lhs, k_expr]);
+    Ok(visit(expr, proof))
+}
+
+/// `sshiftRight'`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.sshiftRight'",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:323",
+    keys = "c:BitVec.sshiftRight':4 * * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.sshiftRight'",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn sshift_right_q(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_BV_SSHIFT_RIGHT_Q.get(), 4) else {
+        return Ok(cont());
+    };
+    let (n_expr, m_expr, lhs, rhs) = (&a[0], &a[1], &a[2], &a[3]);
+    let Some(n) = nat_value(m, n_expr)? else {
+        return Ok(cont());
+    };
+    let Some(mm) = nat_value(m, m_expr)? else {
+        return Ok(cont());
+    };
+    if n != mm {
+        return Ok(cont());
+    }
+    let Some(o) = le(rhs, N_BV_OF_NAT.get(), 2) else {
+        return Ok(cont());
+    };
+    let (w_expr, k_expr) = (&o[0], &o[1]);
+    let Some(w) = nat_value(m, w_expr)? else {
+        return Ok(cont());
+    };
+    if n != w {
+        return Ok(cont());
+    }
+    let Some(k) = nat_value(m, k_expr)? else {
+        return Ok(cont());
+    };
+    let expr = app(
+        c(N_BV_SSHIFT_RIGHT.get()),
+        &[w_expr, lhs, &nat_e(&mod_two_pow(&k, &w))],
+    );
+    let proof = app(c(T_SSHR_Q_OF_NAT.get()), &[w_expr, lhs, k_expr]);
+    Ok(visit(expr, proof))
+}
+
+/// `eqSelfProc`: `x = x` is `True`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.eqSelfProc",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, void),
+    red_arg_boxed
+)]
+pub fn eq_self_proc(_m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_EQ.get(), 3) else {
+        return Ok(cont());
+    };
+    let (ty, lhs, rhs) = (&a[0], &a[1], &a[2]);
+    if !eqv(lhs, rhs) {
+        return Ok(cont());
+    }
+    let proof = app(cl(T_EQ_SELF.get(), &[l1()]), &[ty, lhs]);
+    Ok(visit(c(N_TRUE.get()), proof))
+}
+
+/// `bv_eq_self`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_eq_self",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:342",
+    keys = "c:Eq:3 c:BitVec:1 * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_eq_self",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, void),
+    red_arg_boxed
+)]
+pub fn bv_eq_self(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    eq_self_proc(m, e)
+}
+
+/// `bool_eq_self`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bool_eq_self",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:343",
+    keys = "c:Eq:3 c:Bool:0 * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bool_eq_self",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, void),
+    red_arg_boxed
+)]
+pub fn bool_eq_self(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    eq_self_proc(m, e)
+}
+
+/// `bool_and`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bool_and",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:345",
+    keys = "c:Bool.and:2 * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bool_and",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn bool_and(_m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_BOOL_AND.get(), 2) else {
+        return Ok(cont());
+    };
+    let (lhs, rhs) = (&a[0], &a[1]);
+    if eqv(lhs, rhs) {
+        return Ok(visit(lhs.clone(), app(c(T_BOOL_AND_SELF.get()), &[lhs])));
+    }
+    let is_const = |e: &Expr, n: &Name| le(e, n, 0).is_some();
+    // falseAnd, andFalse, andTrue, trueAnd
+    if is_const(lhs, N_BOOL_FALSE.get()) {
+        let proof = app(c(T_BOOL_FALSE_AND.get()), &[rhs]);
+        return Ok(visit(c(N_BOOL_FALSE.get()), proof));
+    }
+    if is_const(rhs, N_BOOL_FALSE.get()) {
+        let proof = app(c(T_BOOL_AND_FALSE.get()), &[lhs]);
+        return Ok(visit(c(N_BOOL_FALSE.get()), proof));
+    }
+    if is_const(rhs, N_BOOL_TRUE.get()) {
+        return Ok(visit(lhs.clone(), app(c(T_BOOL_AND_TRUE.get()), &[lhs])));
+    }
+    if is_const(lhs, N_BOOL_TRUE.get()) {
+        return Ok(visit(rhs.clone(), app(c(T_BOOL_TRUE_AND.get()), &[rhs])));
+    }
+    // andNotSelf, notAndSelf
+    if let Some(r) = le(rhs, N_BOOL_NOT.get(), 1)
+        && eqv(lhs, &r[0])
+    {
+        let proof = app(c(T_BOOL_AND_NOT_SELF.get()), &[lhs]);
+        return Ok(visit(bool_e(false), proof));
+    }
+    if let Some(l) = le(lhs, N_BOOL_NOT.get(), 1)
+        && eqv(&l[0], rhs)
+    {
+        let proof = app(c(T_BOOL_NOT_AND_SELF.get()), &[&l[0]]);
+        return Ok(visit(bool_e(false), proof));
+    }
+    // andSelfLeft, andSelfRight
+    if let Some(r) = le(rhs, N_BOOL_AND.get(), 2)
+        && eqv(lhs, &r[0])
+    {
+        let expr = app(c(N_BOOL_AND.get()), &[lhs, &r[1]]);
+        let proof = app(c(T_BOOL_AND_SELF_LEFT.get()), &[lhs, &r[1]]);
+        return Ok(visit(expr, proof));
+    }
+    if let Some(l) = le(lhs, N_BOOL_AND.get(), 2)
+        && eqv(rhs, &l[1])
+    {
+        let expr = app(c(N_BOOL_AND.get()), &[&l[0], rhs]);
+        let proof = app(c(T_BOOL_AND_SELF_RIGHT.get()), &[&l[0], rhs]);
+        return Ok(visit(expr, proof));
+    }
+    Ok(cont())
+}
+
+/// `bv_beq`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_beq",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:406",
+    keys = "c:BEq.beq:4 c:BitVec:1 * * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_beq",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn bv_beq(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_BEQ.get(), 4) else {
+        return Ok(cont());
+    };
+    let (ty, lhs, rhs) = (&a[0], &a[2], &a[3]);
+    let Some(t) = le(ty, N_BITVEC.get(), 1) else {
+        return Ok(cont());
+    };
+    let w_expr = &t[0];
+    let Some(w) = nat_value(m, w_expr)? else {
+        return Ok(cont());
+    };
+    if eqv(lhs, rhs) {
+        let proof = app(c(T_BV_BEQ_SELF.get()), &[w_expr, lhs]);
+        return Ok(visit(bool_e(true), proof));
+    }
+    let beq = |l: &Expr, r: &Expr, w: &Expr| bv_mk_beq(l.clone(), r.clone(), w.clone());
+    // addInj
+    if let (Some(l), Some(r)) = (le(lhs, N_HADD.get(), 6), le(rhs, N_HADD.get(), 6)) {
+        let (llhs, lrhs, rlhs, rrhs) = (&l[4], &l[5], &r[4], &r[5]);
+        let found = if eqv(lrhs, rrhs) {
+            Some((
+                beq(llhs, rlhs, w_expr),
+                T_ADD_LEFT_INJ.get(),
+                [llhs, rlhs, lrhs],
+            ))
+        } else if eqv(lrhs, rlhs) {
+            Some((
+                beq(llhs, rrhs, w_expr),
+                T_ADD_LEFT_INJ_Q.get(),
+                [llhs, rrhs, lrhs],
+            ))
+        } else if eqv(llhs, rlhs) {
+            Some((
+                beq(lrhs, rrhs, w_expr),
+                T_ADD_RIGHT_INJ.get(),
+                [lrhs, rrhs, llhs],
+            ))
+        } else if eqv(llhs, rrhs) {
+            Some((
+                beq(lrhs, rlhs, w_expr),
+                T_ADD_RIGHT_INJ_Q.get(),
+                [lrhs, rlhs, llhs],
+            ))
+        } else {
+            None
+        };
+        if let Some((expr, thm, [x, y, z])) = found {
+            return Ok(visit(expr, app(c(thm), &[w_expr, x, y, z])));
+        }
+    }
+    // notEqComm
+    if let Some((w2, rhs_val)) = bv_value(m, rhs)?
+        && let Some(l) = le(lhs, N_COMPLEMENT.get(), 3)
+    {
+        let inner_lhs = &l[2];
+        let expr = beq(inner_lhs, &bv_e(&w2, &bv_not(&w2, &rhs_val)), &nat_e(&w2));
+        let proof = app(c(T_NOT_EQ_COMM.get()), &[&nat_e(&w2), inner_lhs, rhs]);
+        return Ok(visit(expr, proof));
+    }
+    // notEqComm'
+    if let Some((w2, lhs_val)) = bv_value(m, lhs)?
+        && let Some(r) = le(rhs, N_COMPLEMENT.get(), 3)
+    {
+        let inner_rhs = &r[2];
+        let expr = beq(inner_rhs, &bv_e(&w2, &bv_not(&w2, &lhs_val)), &nat_e(&w2));
+        let proof = app(c(T_NOT_EQ_COMM_Q.get()), &[&nat_e(&w2), lhs, inner_rhs]);
+        return Ok(visit(expr, proof));
+    }
+    // andEqAllOnes
+    if let Some((w2, rhs_val)) = bv_value(m, rhs)?
+        && minus_one(&w2) == rhs_val
+        && let Some(l) = le(lhs, N_HAND.get(), 6)
+    {
+        let (llhs, lrhs) = (&l[4], &l[5]);
+        let we = nat_e(&w2);
+        let expr = app(
+            c(N_BOOL_AND.get()),
+            &[&beq(llhs, rhs, &we), &beq(lrhs, rhs, &we)],
+        );
+        let proof = app(c(T_AND_EQ_ALL_ONES.get()), &[&we, llhs, lrhs]);
+        return Ok(visit(expr, proof));
+    }
+    // allOnesEqAnd
+    if let Some((w2, lhs_val)) = bv_value(m, lhs)?
+        && minus_one(&w2) == lhs_val
+        && let Some(r) = le(rhs, N_HAND.get(), 6)
+    {
+        let (rlhs, rrhs) = (&r[4], &r[5]);
+        let we = nat_e(&w2);
+        let expr = app(
+            c(N_BOOL_AND.get()),
+            &[&beq(rlhs, lhs, &we), &beq(rrhs, lhs, &we)],
+        );
+        let proof = app(c(T_ALL_ONES_EQ_AND.get()), &[&we, rlhs, rrhs]);
+        return Ok(visit(expr, proof));
+    }
+    // addConstBeqConst, constAddBeqConst
+    if let Some(l) = le(lhs, N_HADD.get(), 6) {
+        let (llhs, lrhs) = (&l[4], &l[5]);
+        if let Some((_, lrhs_val)) = bv_value(m, lrhs)?
+            && let Some((w2, rhs_val)) = bv_value(m, rhs)?
+        {
+            let we = nat_e(&w2);
+            let expr = beq(llhs, &bv_mk_sub(rhs.clone(), lrhs.clone(), we.clone()), &we);
+            let proof = app(
+                c(T_ADD_CONST_BEQ_CONST.get()),
+                &[&we, &nat_e(&lrhs_val), &nat_e(&rhs_val), llhs],
+            );
+            return Ok(visit(expr, proof));
+        }
+        if let Some((_, llhs_val)) = bv_value(m, llhs)?
+            && let Some((w2, rhs_val)) = bv_value(m, rhs)?
+        {
+            let we = nat_e(&w2);
+            let expr = beq(lrhs, &bv_mk_sub(rhs.clone(), llhs.clone(), we.clone()), &we);
+            let proof = app(
+                c(T_CONST_ADD_BEQ_CONST.get()),
+                &[&we, &nat_e(&llhs_val), lrhs, &nat_e(&rhs_val)],
+            );
+            return Ok(visit(expr, proof));
+        }
+    }
+    // constBeqAddConstBeq, constBeqConstAddBeq
+    if let Some(r) = le(rhs, N_HADD.get(), 6) {
+        let (rlhs, rrhs) = (&r[4], &r[5]);
+        if let Some((_, rrhs_val)) = bv_value(m, rrhs)?
+            && let Some((w2, lhs_val)) = bv_value(m, lhs)?
+        {
+            let we = nat_e(&w2);
+            let expr = beq(rlhs, &bv_mk_sub(lhs.clone(), rrhs.clone(), we.clone()), &we);
+            let proof = app(
+                c(T_CONST_BEQ_ADD_CONST_BEQ.get()),
+                &[&we, &nat_e(&lhs_val), rlhs, &nat_e(&rrhs_val)],
+            );
+            return Ok(visit(expr, proof));
+        }
+        if let Some((_, rlhs_val)) = bv_value(m, rlhs)?
+            && let Some((w2, lhs_val)) = bv_value(m, lhs)?
+        {
+            let we = nat_e(&w2);
+            let expr = beq(rrhs, &bv_mk_sub(lhs.clone(), rlhs.clone(), we.clone()), &we);
+            let proof = app(
+                c(T_CONST_BEQ_CONST_ADD_BEQ.get()),
+                &[&we, &nat_e(&lhs_val), &nat_e(&rlhs_val), rrhs],
+            );
+            return Ok(visit(expr, proof));
+        }
+    }
+    let zero = bv_e(&w, &of_nat(&w, &small(0)));
+    // addLeftEqSelf, addRightEqSelf
+    if let Some(l) = le(lhs, N_HADD.get(), 6) {
+        let (llhs, lrhs) = (&l[4], &l[5]);
+        if eqv(lrhs, rhs) {
+            let proof = app(c(T_ADD_LEFT_EQ_SELF.get()), &[&nat_e(&w), llhs, lrhs]);
+            return Ok(visit(beq(llhs, &zero, w_expr), proof));
+        }
+        if eqv(llhs, rhs) {
+            let proof = app(c(T_ADD_RIGHT_EQ_SELF.get()), &[&nat_e(&w), llhs, lrhs]);
+            return Ok(visit(beq(lrhs, &zero, w_expr), proof));
+        }
+    }
+    // selfEqAddRight, selfEqAddLeft
+    if let Some(r) = le(rhs, N_HADD.get(), 6) {
+        let (rlhs, rrhs) = (&r[4], &r[5]);
+        if eqv(rlhs, lhs) {
+            let proof = app(c(T_SELF_EQ_ADD_RIGHT.get()), &[&nat_e(&w), rlhs, rrhs]);
+            return Ok(visit(beq(rrhs, &zero, w_expr), proof));
+        }
+        if eqv(rrhs, lhs) {
+            let proof = app(c(T_SELF_EQ_ADD_LEFT.get()), &[&nat_e(&w), rrhs, rlhs]);
+            return Ok(visit(beq(rlhs, &zero, w_expr), proof));
+        }
+    }
+    Ok(cont())
+}
+
+/// `bool_beq`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bool_beq",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:625",
+    keys = "c:BEq.beq:4 c:Bool:0 * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bool_beq",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn bool_beq(_m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_BEQ.get(), 4) else {
+        return Ok(cont());
+    };
+    let (lhs, rhs) = (&a[2], &a[3]);
+    if eqv(lhs, rhs) {
+        let proof = app(c(T_BOOL_BEQ_SELF.get()), &[lhs]);
+        return Ok(visit(bool_e(true), proof));
+    }
+    // notSelf, selfNot
+    if let Some(r) = le(rhs, N_BOOL_NOT.get(), 1)
+        && eqv(lhs, &r[0])
+    {
+        return Ok(visit(
+            bool_e(false),
+            app(c(T_BOOL_BEQ_NOT_SELF.get()), &[lhs]),
+        ));
+    }
+    if let Some(l) = le(lhs, N_BOOL_NOT.get(), 1)
+        && eqv(&l[0], rhs)
+    {
+        return Ok(visit(
+            bool_e(false),
+            app(c(T_BOOL_NOT_BEQ_SELF.get()), &[&l[0]]),
+        ));
+    }
+    // selfLeft, selfRight
+    if let Some(r) = le(rhs, N_BEQ.get(), 4)
+        && eqv(lhs, &r[2])
+    {
+        let proof = app(c(T_BOOL_BEQ_SELF_LEFT.get()), &[lhs, &r[3]]);
+        return Ok(visit(r[3].clone(), proof));
+    }
+    if let Some(l) = le(lhs, N_BEQ.get(), 4)
+        && eqv(rhs, &l[3])
+    {
+        let proof = app(c(T_BOOL_BEQ_SELF_RIGHT.get()), &[&l[2], rhs]);
+        return Ok(visit(l[2].clone(), proof));
+    }
+    Ok(cont())
+}
+
+/// `cast`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.cast",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:661",
+    keys = "c:BitVec.cast:4 * * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.cast",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn bv_cast(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_BV_CAST.get(), 4) else {
+        return Ok(cont());
+    };
+    let (n_expr, m_expr, h_expr, target_expr) = (&a[0], &a[1], &a[2], &a[3]);
+    let Some(n) = nat_value(m, n_expr)? else {
+        return Ok(cont());
+    };
+    let Some(mm) = nat_value(m, m_expr)? else {
+        return Ok(cont());
+    };
+    if n != mm {
+        return Ok(cont());
+    }
+    let proof = app(c(T_CAST_EQ.get()), &[n_expr, h_expr, target_expr]);
+    Ok(visit(target_expr.clone(), proof))
+}
+
+/// `bool_or_elim`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bool_or_elim",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:669",
+    keys = "c:Bool.or:2 * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bool_or_elim",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, void),
+    red_arg_boxed
+)]
+pub fn bool_or_elim(_m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_BOOL_OR.get(), 2) else {
+        return Ok(cont());
+    };
+    let (lhs, rhs) = (&a[0], &a[1]);
+    let new_lhs = app(c(N_BOOL_NOT.get()), &[lhs]);
+    let new_rhs = app(c(N_BOOL_NOT.get()), &[rhs]);
+    let expr = app(
+        c(N_BOOL_NOT.get()),
+        &[&app(c(N_BOOL_AND.get()), &[&new_lhs, &new_rhs])],
+    );
+    let proof = app(c(T_BOOL_OR_ELIM.get()), &[lhs, rhs]);
+    Ok(visit(expr, proof))
+}
+
+/// `bv_or_elim`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_or_elim",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:677",
+    keys = "c:HOr.hOr:6 c:BitVec:1 * c:BitVec:1 * * * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_or_elim",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, void),
+    red_arg_boxed
+)]
+pub fn bv_or_elim(_m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_HOR.get(), 6) else {
+        return Ok(cont());
+    };
+    let (ty, lhs, rhs) = (&a[0], &a[4], &a[5]);
+    let Some(t) = le(ty, N_BITVEC.get(), 1) else {
+        return Ok(cont());
+    };
+    let w_expr = &t[0];
+    let new_lhs = bv_mk_complement(lhs.clone(), w_expr.clone());
+    let new_rhs = bv_mk_complement(rhs.clone(), w_expr.clone());
+    let expr = bv_mk_complement(bv_mk_and(new_lhs, new_rhs, w_expr.clone()), w_expr.clone());
+    let proof = app(c(T_BV_OR_ELIM.get()), &[w_expr, lhs, rhs]);
+    Ok(visit(expr, proof))
+}
+
+/// `bv_sub_elim`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_sub_elim",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:686",
+    keys = "c:HSub.hSub:6 c:BitVec:1 * c:BitVec:1 * * * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_sub_elim",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, void),
+    red_arg_boxed
+)]
+pub fn bv_sub_elim(_m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_HSUB.get(), 6) else {
+        return Ok(cont());
+    };
+    let (ty, lhs, rhs) = (&a[0], &a[4], &a[5]);
+    let Some(t) = le(ty, N_BITVEC.get(), 1) else {
+        return Ok(cont());
+    };
+    let w_expr = &t[0];
+    let new_rhs = bv_mk_neg(rhs.clone(), w_expr.clone());
+    let expr = bv_mk_add(lhs.clone(), new_rhs, w_expr.clone());
+    let proof = app(c(T_SUB_EQ_ADD_NEG.get()), &[w_expr, lhs, rhs]);
+    Ok(visit(expr, proof))
+}
+
+/// `ult`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.ult",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:694",
+    keys = "c:BitVec.ult:3 * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.ult",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn ult(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_BV_ULT.get(), 3) else {
+        return Ok(cont());
+    };
+    let (w_expr, lhs, rhs) = (&a[0], &a[1], &a[2]);
+    if eqv(lhs, rhs) {
+        let proof = app(c(T_LT_IRREFL.get()), &[w_expr, lhs]);
+        return Ok(done(c(N_BOOL_FALSE.get()), proof));
+    }
+    // maxUlt
+    if let Some((w, lhs_value)) = bv_value(m, lhs)?
+        && lhs_value == minus_one(&w)
+    {
+        let proof = app(c(T_MAX_ULT_Q.get()), &[&nat_e(&w), rhs]);
+        return Ok(visit(bool_e(false), proof));
+    }
+    // lt_allOnes
+    if let Some((w, rhs_value)) = bv_value(m, rhs)?
+        && rhs_value == minus_one(&w)
+    {
+        let all_ones = bv_e(&w, &minus_one(&w));
+        let expr = app(
+            c(N_BOOL_NOT.get()),
+            &[&bv_mk_beq(lhs.clone(), all_ones, w_expr.clone())],
+        );
+        let proof = app(c(T_ULT_MAX_Q.get()), &[w_expr, lhs]);
+        return Ok(visit(expr, proof));
+    }
+    Ok(cont())
+}
+
+/// `cond_simplify`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.cond_simplify",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:719",
+    keys = "c:cond:4 * * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.cond_simplify",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn cond_simplify(_m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_COND.get(), 4) else {
+        return Ok(cont());
+    };
+    let (alpha, cnd, then_expr, else_expr) = (&a[0], &a[1], &a[2], &a[3]);
+    let levels =
+        crate::data::vocab::expr::const_levels_bang(&crate::data::vocab::expr::get_app_fn(&e));
+    let ls: Vec<Level> = levels.iter().cloned().collect();
+    let [lvl] = ls.as_slice() else {
+        return Ok(cont());
+    };
+    let lv = std::slice::from_ref(lvl);
+    if eqv(then_expr, else_expr) {
+        let proof = app(cl(T_COND_SELF.get(), lv), &[alpha, cnd, then_expr]);
+        return Ok(visit(then_expr.clone(), proof));
+    }
+    let cond = |c2: &Expr, t: &Expr, f: &Expr| app(cl(N_COND.get(), lv), &[alpha, c2, t, f]);
+    let thm = |n: &Name, args: [&Expr; 5]| app(cl(n, lv), &args);
+    let then_cond = le(then_expr, N_COND.get(), 4);
+    let else_cond = le(else_expr, N_COND.get(), 4);
+    // iteThenIte, iteElseIte
+    if let Some(t) = &then_cond
+        && eqv(cnd, &t[1])
+    {
+        let proof = thm(T_ITE_THEN_ITE.get(), [alpha, cnd, &t[2], &t[3], else_expr]);
+        return Ok(visit(cond(cnd, &t[2], else_expr), proof));
+    }
+    if let Some(f) = &else_cond
+        && eqv(cnd, &f[1])
+    {
+        let proof = thm(T_ITE_ELSE_ITE.get(), [alpha, cnd, then_expr, &f[2], &f[3]]);
+        return Ok(visit(cond(cnd, then_expr, &f[3]), proof));
+    }
+    // iteThenIte', iteElseIte'
+    if let Some(t) = &then_cond
+        && eqv(&t[2], else_expr)
+    {
+        let c2 = &t[1];
+        let new_c = bool_mk_and(cnd.clone(), bool_mk_not(c2.clone()));
+        let proof = thm(T_ITE_THEN_ITE_1.get(), [alpha, cnd, c2, &t[2], &t[3]]);
+        return Ok(visit(cond(&new_c, &t[3], else_expr), proof));
+    }
+    if let Some(f) = &else_cond
+        && eqv(then_expr, &f[2])
+    {
+        let c2 = &f[1];
+        let new_c = bool_mk_and(bool_mk_not(cnd.clone()), bool_mk_not(c2.clone()));
+        let proof = thm(T_ITE_ELSE_ITE_1.get(), [alpha, cnd, c2, then_expr, &f[3]]);
+        return Ok(visit(cond(&new_c, &f[3], then_expr), proof));
+    }
+    // iteThenIte'', iteElseIte''
+    if let Some(t) = &then_cond
+        && eqv(&t[3], else_expr)
+    {
+        let c2 = &t[1];
+        let new_c = bool_mk_and(cnd.clone(), c2.clone());
+        let proof = thm(T_ITE_THEN_ITE_2.get(), [alpha, cnd, c2, &t[3], &t[2]]);
+        return Ok(visit(cond(&new_c, &t[2], else_expr), proof));
+    }
+    if let Some(f) = &else_cond
+        && eqv(then_expr, &f[3])
+    {
+        let c2 = &f[1];
+        let new_c = bool_mk_and(bool_mk_not(cnd.clone()), c2.clone());
+        let proof = thm(T_ITE_ELSE_ITE_2.get(), [alpha, cnd, c2, then_expr, &f[2]]);
+        return Ok(visit(cond(&new_c, &f[2], then_expr), proof));
+    }
+    Ok(cont())
+}
+
+// ----- the rest (after `end SimpleUnifiers`)
+
+/// `reduceCond` (`↓`): `cond c tb eb` with `c` simplified to `true` or `false`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.reduceCond",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:824",
+    keys = "c:cond:4 * * * *",
+    sets = "bv_normalize",
+    pre
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.reduceCond",
+    monad = MetaSimpM,
+    boxed
+)]
+pub fn reduce_cond(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_COND.get(), 4) else {
+        return Ok(cont());
+    };
+    // `f@cond`: the head as the match reached it (each function cleaned up on the way)
+    let mut f = crate::data::vocab::expr2::cleanup_annotations(&e);
+    for _ in 0..4 {
+        f = crate::data::vocab::expr2::cleanup_annotations(crate::data::vocab::expr::app_fn_bang(
+            &f,
+        ));
+    }
+    let (alpha, cnd, tb, eb) = (&a[0], &a[1], &a[2], &a[3]);
+    let r = crate::simp::types::simp(m, cnd.clone())?;
+    let head = crate::data::vocab::expr2::cleanup_annotations(r.expr());
+    for (lit, thm, branch) in [
+        (N_BOOL_TRUE.get(), T_COND_POS.get(), tb),
+        (N_BOOL_FALSE.get(), T_COND_NEG.get(), eb),
+    ] {
+        if crate::data::vocab::expr::is_const_of(&head, lit) {
+            let ls: Vec<Level> = crate::data::vocab::expr::const_levels_bang(&f)
+                .iter()
+                .cloned()
+                .collect();
+            let thm = app(cl(thm, &ls), &[alpha, cnd, tb, eb]);
+            let p = crate::simp::types::result_get_proof(meta(m), &r)?;
+            return Ok(visit(branch.clone(), Expr::app(thm, p)));
+        }
+    }
+    Ok(cont())
+}
+
+/// `eqToBEq`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.eqToBEq",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:836",
+    keys = "c:Eq:3 c:Bool:0 * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.eqToBEq",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn eq_to_beq(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_EQ.get(), 3) else {
+        return Ok(cont());
+    };
+    let (lhs, rhs) = (&a[1], &a[2]);
+    // `match_expr rhs with | Bool.true => …` as a `do` element
+    let r = crate::meta::offset::instantiate_mvars_if_mvar_app_ref(meta(m), rhs).into_owned();
+    if le(&r, N_BOOL_TRUE.get(), 0).is_some() {
+        return Ok(cont());
+    }
+    let beq_app =
+        crate::meta::app_builder::mk_app_m(meta(m), N_BEQ.get(), &[lhs.clone(), rhs.clone()])?;
+    let new = app(
+        cl(N_EQ.get(), &[l1()]),
+        &[&c(N_BOOL.get()), &beq_app, &c(N_BOOL_TRUE.get())],
+    );
+    let proof = app(c(T_EQ_TO_BEQ.get()), &[lhs, rhs]);
+    Ok(done(new, proof))
+}
+
+/// `andOnes`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.andOnes",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:846",
+    keys = "c:HAnd.hAnd:6 c:BitVec:1 * c:BitVec:1 * * * * c:BitVec.ofNat:2 * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.andOnes",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn and_ones(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_HAND.get(), 6) else {
+        return Ok(cont());
+    };
+    let (lhs, rhs) = (&a[4], &a[5]);
+    let Some((w, rhs_value)) = bv_value(m, rhs)? else {
+        return Ok(cont());
+    };
+    if rhs_value != minus_one(&w) {
+        return Ok(cont());
+    }
+    let proof = app(c(T_AND_ONES.get()), &[&nat_e(&w), lhs]);
+    Ok(visit(lhs.clone(), proof))
+}
+
+/// `onesAnd`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.onesAnd",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:855",
+    keys = "c:HAnd.hAnd:6 c:BitVec:1 * c:BitVec:1 * * * c:BitVec.ofNat:2 * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.onesAnd",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn ones_and(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_HAND.get(), 6) else {
+        return Ok(cont());
+    };
+    let (lhs, rhs) = (&a[4], &a[5]);
+    let Some((w, lhs_value)) = bv_value(m, lhs)? else {
+        return Ok(cont());
+    };
+    if lhs_value != minus_one(&w) {
+        return Ok(cont());
+    }
+    let proof = app(c(T_ONES_AND.get()), &[&nat_e(&w), rhs]);
+    Ok(visit(rhs.clone(), proof))
+}
+
+/// `neg_eq_not_add`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.neg_eq_not_add",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:865",
+    keys = "c:Neg.neg:3 c:BitVec:1 * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.neg_eq_not_add",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn neg_eq_not_add(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_NEG.get(), 3) else {
+        return Ok(cont());
+    };
+    let (typ, val) = (&a[0], &a[2]);
+    let Some(t) = le(typ, N_BITVEC.get(), 1) else {
+        return Ok(cont());
+    };
+    let w_expr = &t[0];
+    let Some(w) = nat_value(m, w_expr)? else {
+        return Ok(cont());
+    };
+    if bv_value(m, val)?.is_some() {
+        return Ok(cont());
+    }
+    let proof = app(c(T_NEG_EQ_NOT_ADD.get()), &[&nat_e(&w), val]);
+    let expr = bv_mk_add(
+        bv_mk_complement(val.clone(), w_expr.clone()),
+        bv_e(&w, &of_nat(&w, &small(1))),
+        w_expr.clone(),
+    );
+    Ok(visit(expr, proof))
+}
+
+/// `bv_udiv_of_two_pow`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_udiv_of_two_pow",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:883",
+    keys = "c:HDiv.hDiv:6 c:BitVec:1 * c:BitVec:1 * c:BitVec:1 * * * c:BitVec.ofNat:2 * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_udiv_of_two_pow",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn bv_udiv_of_two_pow(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_HDIV.get(), 6) else {
+        return Ok(cont());
+    };
+    let (x, y) = (&a[4], &a[5]);
+    let Some((w, y_val)) = bv_value(m, y)? else {
+        return Ok(cont());
+    };
+    let n = y_val;
+    let Some(k) = nat_log2_exact(&n).get().cloned() else {
+        return Ok(cont());
+    };
+    if k >= w {
+        return Ok(cont());
+    }
+    let rhs = bv_mk_nat_shift_right(x.clone(), nat_e(&k), nat_e(&w));
+    let hk = nat_mk_decide_proof_eq(nat_mk_pow(nat_e(&small(2)), nat_e(&k)), nat_e(&n));
+    let hlt = nat_mk_decide_proof_lt(nat_e(&k), nat_e(&w));
+    let proof = app(
+        c(T_UDIV_OF_NAT_EQ_OF_LT.get()),
+        &[&nat_e(&w), x, &nat_e(&n), &nat_e(&k), &hk, &hlt],
+    );
+    Ok(done(rhs, proof))
+}
+
+/// `bv_extractLsb'_not`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_extractLsb'_not",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:903",
+    keys = "c:BitVec.extractLsb':4 * * * c:Complement.complement:3 c:BitVec:1 * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_extractLsb'_not",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn bv_extract_lsb_q_not(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_BV_EXTRACT.get(), 4) else {
+        return Ok(cont());
+    };
+    let (initial_width, start, len, inner) = (&a[0], &a[1], &a[2], &a[3]);
+    let Some(initial_width_val) = nat_value(m, initial_width)? else {
+        return Ok(cont());
+    };
+    let Some(start_val) = nat_value(m, start)? else {
+        return Ok(cont());
+    };
+    let Some(len_val) = nat_value(m, len)? else {
+        return Ok(cont());
+    };
+    if start_val.add(&len_val) >= initial_width_val {
+        return Ok(cont());
+    }
+    let Some(n) = le(inner, N_COMPLEMENT.get(), 3) else {
+        return Ok(cont());
+    };
+    let inner = &n[2];
+    let new_inner = extract(initial_width, start, len, inner);
+    let expr = bv_mk_complement(new_inner, len.clone());
+    let lt = nat_mk_decide_proof_lt(
+        nat_mk_add(start.clone(), len.clone()),
+        initial_width.clone(),
+    );
+    let proof = app(
+        c(T_EXTRACT_NOT_OF_LT.get()),
+        &[initial_width, inner, start, len, &lt],
+    );
+    Ok(visit(expr, proof))
+}
+
+/// `bv_twoPow_mul`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_twoPow_mul",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:932",
+    keys = "c:HMul.hMul:6 c:BitVec:1 * c:BitVec:1 * * * c:BitVec.ofNat:2 * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_twoPow_mul",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn bv_two_pow_mul(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_HMUL.get(), 6) else {
+        return Ok(cont());
+    };
+    let (lhs_expr, rhs) = (&a[4], &a[5]);
+    let Some((w, lhs)) = bv_value(m, lhs_expr)? else {
+        return Ok(cont());
+    };
+    let Some(pow) = is_two_pow(&w, &as_bv(&lhs)).get().cloned() else {
+        return Ok(cont());
+    };
+    let expr = bv_mk_nat_shift_left(rhs.clone(), nat_e(&pow), nat_e(&w));
+    let proof = app(c(T_TWO_POW_MUL.get()), &[&nat_e(&w), rhs, &nat_e(&pow)]);
+    Ok(visit(expr, proof))
+}
+
+/// `bv_mul_twoPow`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_mul_twoPow",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:940",
+    keys = "c:HMul.hMul:6 c:BitVec:1 * c:BitVec:1 * * * * c:BitVec.ofNat:2 * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_mul_twoPow",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn bv_mul_two_pow(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_HMUL.get(), 6) else {
+        return Ok(cont());
+    };
+    let (lhs, rhs_expr) = (&a[4], &a[5]);
+    let Some((w, rhs)) = bv_value(m, rhs_expr)? else {
+        return Ok(cont());
+    };
+    let Some(pow) = is_two_pow(&w, &as_bv(&rhs)).get().cloned() else {
+        return Ok(cont());
+    };
+    let expr = bv_mk_nat_shift_left(lhs.clone(), nat_e(&pow), nat_e(&w));
+    let proof = app(c(T_MUL_TWO_POW.get()), &[&nat_e(&w), lhs, &nat_e(&pow)]);
+    Ok(visit(expr, proof))
+}
+
+/// `bv_ones_mul`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_ones_mul",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:948",
+    keys = "c:HMul.hMul:6 c:BitVec:1 * c:BitVec:1 * * * c:BitVec.ofNat:2 * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_ones_mul",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn bv_ones_mul(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_HMUL.get(), 6) else {
+        return Ok(cont());
+    };
+    let (lhs_expr, rhs) = (&a[4], &a[5]);
+    let Some((w, lhs)) = bv_value(m, lhs_expr)? else {
+        return Ok(cont());
+    };
+    if minus_one(&w) != lhs {
+        return Ok(cont());
+    }
+    let expr = bv_mk_neg(rhs.clone(), nat_e(&w));
+    let proof = app(c(T_ONES_MUL.get()), &[&nat_e(&w), rhs]);
+    Ok(visit(expr, proof))
+}
+
+/// `bv_mul_ones`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_mul_ones",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:956",
+    keys = "c:HMul.hMul:6 c:BitVec:1 * c:BitVec:1 * * * * c:BitVec.ofNat:2 * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_mul_ones",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn bv_mul_ones(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_HMUL.get(), 6) else {
+        return Ok(cont());
+    };
+    let (lhs, rhs_expr) = (&a[4], &a[5]);
+    let Some((w, rhs)) = bv_value(m, rhs_expr)? else {
+        return Ok(cont());
+    };
+    if minus_one(&w) != rhs {
+        return Ok(cont());
+    }
+    let expr = bv_mk_neg(lhs.clone(), nat_e(&w));
+    let proof = app(c(T_MUL_ONES.get()), &[&nat_e(&w), lhs]);
+    Ok(visit(expr, proof))
+}
+
+/// `bv_elim_ushiftRight_const` and `bv_elim_shiftLeft_const`: a shift by a constant as an
+/// extraction appended to zeros (`left`: the zeros go on the right), or zero.
+fn elim_shift_const(m: &mut SimpM<'_>, e: &Expr, left: bool) -> R<Step> {
+    let op = if left { N_HSHL.get() } else { N_HSHR.get() };
+    let Some(a) = le(e, op, 6) else {
+        return Ok(cont());
+    };
+    let (bv_type, lhs_expr, rhs_expr) = (&a[0], &a[4], &a[5]);
+    let Some(rhs) = nat_value(m, rhs_expr)? else {
+        return Ok(cont());
+    };
+    let Some(t) = le(bv_type, N_BITVEC.get(), 1) else {
+        return Ok(cont());
+    };
+    let w_expr = &t[0];
+    let Some(w) = nat_value(m, w_expr)? else {
+        return Ok(cont());
+    };
+    if rhs < w {
+        let zero = bv_e(&rhs, &of_nat(&rhs, &small(0)));
+        let new_len = w.sub(&rhs);
+        let new_len_expr = nat_e(&new_len);
+        let total = nat_e(&new_len.add(&rhs));
+        let concat = if left {
+            let extract = extract(w_expr, &nat_e(&small(0)), &new_len_expr, lhs_expr);
+            bv_mk_append(extract, zero, new_len_expr, nat_e(&rhs), total)
+        } else {
+            let extract = extract(w_expr, rhs_expr, &new_len_expr, lhs_expr);
+            bv_mk_append(zero, extract, nat_e(&rhs), new_len_expr, total)
+        };
+        let expr = cast(w_expr, &eq_refl(m, w_expr)?, &concat);
+        let h = nat_mk_decide_proof_lt(rhs_expr.clone(), w_expr.clone());
+        let thm = if left {
+            T_SHL_EQ_CONCAT_OF_LT.get()
+        } else {
+            T_USHR_EQ_EXTRACT_OF_LT.get()
+        };
+        Ok(done(expr, app(c(thm), &[w_expr, lhs_expr, rhs_expr, &h])))
+    } else {
+        let expr = bv_e(&w, &of_nat(&w, &small(0)));
+        let h = nat_mk_decide_proof_le(w_expr.clone(), rhs_expr.clone());
+        let thm = if left {
+            T_SHL_EQ_ZERO.get()
+        } else {
+            T_USHR_EQ_ZERO.get()
+        };
+        Ok(done(expr, app(c(thm), &[w_expr, lhs_expr, rhs_expr, &h])))
+    }
+}
+
+/// `bv_elim_ushiftRight_const`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_elim_ushiftRight_const",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:964",
+    keys = "c:HShiftRight.hShiftRight:6 c:BitVec:1 * c:Nat:0 c:BitVec:1 * * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_elim_ushiftRight_const",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn bv_elim_ushift_right_const(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    elim_shift_const(m, &e, false)
+}
+
+/// `bv_elim_shiftLeft_const`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_elim_shiftLeft_const",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:985",
+    keys = "c:HShiftLeft.hShiftLeft:6 c:BitVec:1 * c:Nat:0 c:BitVec:1 * * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_elim_shiftLeft_const",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn bv_elim_shift_left_const(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    elim_shift_const(m, &e, true)
+}
+
+/// `bv_concat_extract` and `bv_concat_not_extract` (`not`: both sides complemented): adjacent
+/// extractions of one value appended as one extraction.
+fn concat_extract(m: &mut SimpM<'_>, e: &Expr, not: bool) -> R<Step> {
+    let Some(a) = le(e, N_HAPPEND.get(), 6) else {
+        return Ok(cont());
+    };
+    let (mut lhs_expr, mut rhs_expr) = (a[4].clone(), a[5].clone());
+    if not {
+        let Some(l) = le(&lhs_expr, N_COMPLEMENT.get(), 3) else {
+            return Ok(cont());
+        };
+        lhs_expr = l[2].clone();
+        let Some(r) = le(&rhs_expr, N_COMPLEMENT.get(), 3) else {
+            return Ok(cont());
+        };
+        rhs_expr = r[2].clone();
+    }
+    let Some(l) = le(&lhs_expr, N_BV_EXTRACT.get(), 4) else {
+        return Ok(cont());
+    };
+    let (w_expr, lstart_expr, llen_expr, lhs_val) = (&l[0], &l[1], &l[2], &l[3]);
+    let Some(lstart) = nat_value(m, lstart_expr)? else {
+        return Ok(cont());
+    };
+    let Some(llen) = nat_value(m, llen_expr)? else {
+        return Ok(cont());
+    };
+    let Some(r) = le(&rhs_expr, N_BV_EXTRACT.get(), 4) else {
+        return Ok(cont());
+    };
+    let (rstart_expr, rlen_expr, rhs_val) = (&r[1], &r[2], &r[3]);
+    let Some(rstart) = nat_value(m, rstart_expr)? else {
+        return Ok(cont());
+    };
+    let Some(rlen) = nat_value(m, rlen_expr)? else {
+        return Ok(cont());
+    };
+    if !eqv(lhs_val, rhs_val) || lstart != rstart.add(&rlen) {
+        return Ok(cont());
+    }
+    let new_len_expr = nat_e(&llen.add(&rlen));
+    let extract = extract(w_expr, rstart_expr, &new_len_expr, lhs_val);
+    let body = if not {
+        bv_mk_complement(extract, new_len_expr.clone())
+    } else {
+        extract
+    };
+    let expr = cast(&new_len_expr, &eq_refl(m, &new_len_expr)?, &body);
+    let thm = if not {
+        T_NOT_EXTRACT_APPEND_NOT_EXTRACT.get()
+    } else {
+        T_EXTRACT_APPEND_EXTRACT.get()
+    };
+    let h = eq_refl(m, lstart_expr)?;
+    let proof = app(
+        c(thm),
+        &[
+            w_expr,
+            lstart_expr,
+            rstart_expr,
+            rlen_expr,
+            llen_expr,
+            lhs_val,
+            &h,
+        ],
+    );
+    Ok(visit(expr, proof))
+}
+
+/// `bv_concat_extract`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_concat_extract",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:1006",
+    keys = "c:HAppend.hAppend:6 c:BitVec:1 * c:BitVec:1 * c:BitVec:1 * * c:BitVec.extractLsb':4 * * * * c:BitVec.extractLsb':4 * * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_concat_extract",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn bv_concat_extract(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    concat_extract(m, &e, false)
+}
+
+/// `bv_concat_not_extract`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_concat_not_extract",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:1035",
+    keys = "c:HAppend.hAppend:6 c:BitVec:1 * c:BitVec:1 * c:BitVec:1 * * c:Complement.complement:3 c:BitVec:1 * * c:BitVec.extractLsb':4 * * * * c:Complement.complement:3 c:BitVec:1 * * c:BitVec.extractLsb':4 * * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_concat_not_extract",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn bv_concat_not_extract(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    concat_extract(m, &e, true)
+}
+
+/// `bv_elim_setWidth`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_elim_setWidth",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:1067",
+    keys = "c:BitVec.setWidth:3 * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_elim_setWidth",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn bv_elim_set_width(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_BV_SET_WIDTH.get(), 3) else {
+        return Ok(cont());
+    };
+    let (old_width_expr, new_width_expr, target_expr) = (&a[0], &a[1], &a[2]);
+    let Some(old_width) = nat_value(m, old_width_expr)? else {
+        return Ok(cont());
+    };
+    let Some(new_width) = nat_value(m, new_width_expr)? else {
+        return Ok(cont());
+    };
+    if new_width <= old_width {
+        let expr = extract(
+            old_width_expr,
+            &nat_e(&small(0)),
+            new_width_expr,
+            target_expr,
+        );
+        let h = nat_mk_decide_proof_le(new_width_expr.clone(), old_width_expr.clone());
+        let proof = app(
+            c(T_SET_WIDTH_EQ_EXTRACT.get()),
+            &[old_width_expr, target_expr, new_width_expr, &h],
+        );
+        Ok(visit(expr, proof))
+    } else {
+        let final_width = new_width.sub(&old_width);
+        let lhs = bv_e(&final_width, &of_nat(&final_width, &small(0)));
+        let concat = bv_mk_append(
+            lhs,
+            target_expr.clone(),
+            nat_e(&final_width),
+            old_width_expr.clone(),
+            nat_e(&final_width.add(&old_width)),
+        );
+        let expr = cast(new_width_expr, &eq_refl(m, new_width_expr)?, &concat);
+        let h = nat_mk_decide_proof_le(old_width_expr.clone(), new_width_expr.clone());
+        let proof = app(
+            c(T_SET_WIDTH_EQ_APPEND.get()),
+            &[old_width_expr, target_expr, new_width_expr, &h],
+        );
+        Ok(visit(expr, proof))
+    }
+}
+
+/// `bv_elim_signExtend`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_elim_signExtend",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:1112",
+    keys = "c:BitVec.signExtend:3 * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_elim_signExtend",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn bv_elim_sign_extend(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_BV_SIGN_EXTEND.get(), 3) else {
+        return Ok(cont());
+    };
+    let (old_width_expr, new_width_expr, target_expr) = (&a[0], &a[1], &a[2]);
+    let Some(old_width) = nat_value(m, old_width_expr)? else {
+        return Ok(cont());
+    };
+    let Some(new_width) = nat_value(m, new_width_expr)? else {
+        return Ok(cont());
+    };
+    if new_width <= old_width {
+        let expr = extract(
+            old_width_expr,
+            &nat_e(&small(0)),
+            new_width_expr,
+            target_expr,
+        );
+        let h = nat_mk_decide_proof_le(new_width_expr.clone(), old_width_expr.clone());
+        let proof = app(
+            c(T_SIGN_EXTEND_ELIM_Q.get()),
+            &[old_width_expr, target_expr, new_width_expr, &h],
+        );
+        Ok(visit(expr, proof))
+    } else {
+        let msb = app(c(N_BV_MSB.get()), &[old_width_expr, target_expr]);
+        let final_width = new_width.sub(&old_width);
+        let final_width_expr = nat_e(&final_width);
+        let lhs = app(
+            cl(N_COND.get(), &[l1()]),
+            &[
+                &bv_ty(&final_width_expr),
+                &msb,
+                &bv_e(&final_width, &minus_one(&final_width)),
+                &bv_e(&final_width, &of_nat(&final_width, &small(0))),
+            ],
+        );
+        let concat = bv_mk_append(
+            lhs,
+            target_expr.clone(),
+            final_width_expr,
+            old_width_expr.clone(),
+            nat_e(&final_width.add(&old_width)),
+        );
+        let expr = cast(new_width_expr, &eq_refl(m, new_width_expr)?, &concat);
+        let h = nat_mk_decide_proof_le(old_width_expr.clone(), new_width_expr.clone());
+        let proof = app(
+            c(T_SIGN_EXTEND_ELIM.get()),
+            &[old_width_expr, target_expr, new_width_expr, &h],
+        );
+        Ok(visit(expr, proof))
+    }
+}
+
+/// `bv_extract_concat`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_extract_concat",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:1165",
+    keys = "c:BitVec.extractLsb':4 * * * c:HAppend.hAppend:6 c:BitVec:1 * c:BitVec:1 * c:BitVec:1 * * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.bv_extract_concat",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn bv_extract_concat(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    let Some(a) = le(&e, N_BV_EXTRACT.get(), 4) else {
+        return Ok(cont());
+    };
+    let (start_expr, len_expr, target_expr) = (&a[1], &a[2], &a[3]);
+    let Some(t) = le(target_expr, N_HAPPEND.get(), 6) else {
+        return Ok(cont());
+    };
+    let (lhs_type_expr, rhs_type_expr, lhs_expr, rhs_expr) = (&t[0], &t[1], &t[4], &t[5]);
+    let Some(lt) = le(lhs_type_expr, N_BITVEC.get(), 1) else {
+        return Ok(cont());
+    };
+    let Some(rt) = le(rhs_type_expr, N_BITVEC.get(), 1) else {
+        return Ok(cont());
+    };
+    let (lhs_width_expr, rhs_width_expr) = (&lt[0], &rt[0]);
+    let Some(start) = nat_value(m, start_expr)? else {
+        return Ok(cont());
+    };
+    let Some(len) = nat_value(m, len_expr)? else {
+        return Ok(cont());
+    };
+    let Some(rhs_width) = nat_value(m, rhs_width_expr)? else {
+        return Ok(cont());
+    };
+    if start.add(&len) <= rhs_width {
+        let expr = extract(rhs_width_expr, start_expr, len_expr, rhs_expr);
+        let h = nat_mk_decide_proof_le(nat_e(&start.add(&len)), rhs_width_expr.clone());
+        let proof = app(
+            c(T_EXTRACT_APPEND_OF_ADD_LE.get()),
+            &[
+                lhs_width_expr,
+                rhs_width_expr,
+                lhs_expr,
+                rhs_expr,
+                start_expr,
+                len_expr,
+                &h,
+            ],
+        );
+        Ok(visit(expr, proof))
+    } else if rhs_width <= start {
+        let expr = extract(
+            lhs_width_expr,
+            &nat_e(&start.sub(&rhs_width)),
+            len_expr,
+            lhs_expr,
+        );
+        let h = nat_mk_decide_proof_le(rhs_width_expr.clone(), start_expr.clone());
+        let proof = app(
+            c(T_EXTRACT_APPEND_OF_LE.get()),
+            &[
+                lhs_width_expr,
+                rhs_width_expr,
+                lhs_expr,
+                rhs_expr,
+                start_expr,
+                len_expr,
+                &h,
+            ],
+        );
+        Ok(visit(expr, proof))
+    } else {
+        // the extraction is not limited to one side
+        Ok(cont())
+    }
+}
+
+/// `extract_add` and `extract_mul` (`mul`): an extraction from bit 0 distributed over the
+/// operation.
+fn extract_arith(m: &mut SimpM<'_>, e: &Expr, mul: bool) -> R<Step> {
+    let Some(a) = le(e, N_BV_EXTRACT.get(), 4) else {
+        return Ok(cont());
+    };
+    let (width_expr, start_expr, len_expr, target_expr) = (&a[0], &a[1], &a[2], &a[3]);
+    let op = if mul { N_HMUL.get() } else { N_HADD.get() };
+    let Some(t) = le(target_expr, op, 6) else {
+        return Ok(cont());
+    };
+    let (lhs_expr, rhs_expr) = (&t[4], &t[5]);
+    let Some(start) = nat_value(m, start_expr)? else {
+        return Ok(cont());
+    };
+    let Some(len) = nat_value(m, len_expr)? else {
+        return Ok(cont());
+    };
+    let Some(width) = nat_value(m, width_expr)? else {
+        return Ok(cont());
+    };
+    if !(start.is_zero() && len <= width) {
+        return Ok(cont());
+    }
+    let new_lhs = extract(width_expr, start_expr, len_expr, lhs_expr);
+    let new_rhs = extract(width_expr, start_expr, len_expr, rhs_expr);
+    let (expr, thm) = if mul {
+        let expr = crate::meta::app_builder::mk_mul(meta(m), new_lhs, new_rhs)?;
+        (expr, T_EXTRACT_MUL.get())
+    } else {
+        (
+            bv_mk_add(new_lhs, new_rhs, len_expr.clone()),
+            T_EXTRACT_ADD.get(),
+        )
+    };
+    let h = nat_mk_decide_proof_le(len_expr.clone(), width_expr.clone());
+    let proof = app(c(thm), &[width_expr, len_expr, lhs_expr, rhs_expr, &h]);
+    Ok(visit(expr, proof))
+}
+
+/// `extract_add`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.extract_add",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:1205",
+    keys = "c:BitVec.extractLsb':4 * * * c:HAdd.hAdd:6 c:BitVec:1 * c:BitVec:1 * c:BitVec:1 * * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.extract_add",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn extract_add(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    extract_arith(m, &e, false)
+}
+
+/// `extract_mul`.
+#[lean_obj::builtin_simproc(
+    decl = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.extract_mul",
+    lean_src = "Lean/Meta/Tactic/BVDecide/Normalize/Simproc.lean:1227",
+    keys = "c:BitVec.extractLsb':4 * * * c:HMul.hMul:6 c:BitVec:1 * c:BitVec:1 * c:BitVec:1 * * * *",
+    sets = "bv_normalize"
+)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Simproc.0.Lean.Meta.Tactic.BVDecide.Normalize.extract_mul",
+    monad = MetaSimpM,
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void),
+    red_arg_boxed
+)]
+pub fn extract_mul(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+    extract_arith(m, &e, true)
 }
