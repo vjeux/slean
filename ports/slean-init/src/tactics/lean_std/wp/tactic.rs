@@ -261,35 +261,50 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_vcgen_closed_12 "Lean.Parser.Tactic.vcgen._closed_12" = { let x_1 = s(", "); ctor(5, [x_1.clone()], 0).finish() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_vcgen_closed_5 "Lean.Parser.Tactic.vcgen._closed_5" = { let x_1 = s(" ["); ctor(5, [x_1.clone()], 0).finish() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_vcgen_closed_51 "Lean.Parser.Tactic.vcgen._closed_51" = {
-        let v5040_x_1 = s("]");
-        let v5041_x_1 = ctor(5, [v5040_x_1.clone()], 0).finish();
-        let v5037_x_1 = 0u8;
-        let v5037_x_2 = c_l_lean_parser_tactic_vcgen_closed_12();
-        let v5037_x_3 = c_l_lean_parser_tactic_vcgen_closed_10();
-        let v5037_x_4 = c_l_lean_parser_tactic_framealt_closed_4();
-        let v5038_x_1 = ctor(10, [v5037_x_4.clone(), v5037_x_3.clone(), v5037_x_2.clone()], 1).u8(0, v5037_x_1).finish();
-        let v5038_x_2 = c_l_lean_parser_tactic_vcgen_closed_5();
-        let v5038_x_3 = c_l_lean_parser_attr_spec_closed_6();
-        let v5041_x_2 = ctor(2, [v5038_x_3.clone(), v5038_x_2.clone(), v5038_x_1.clone()], 0).finish();
-        let v5041_x_3 = c_l_lean_parser_attr_spec_closed_6();
-        let v5042_x_1 = ctor(2, [v5041_x_3.clone(), v5041_x_2.clone(), v5041_x_1.clone()], 0).finish();
-        let v5042_x_2 = c_l_lean_parser_attr_spec_closed_9();
-        let v5043_x_1 = ctor(1, [v5042_x_2.clone(), v5042_x_1.clone()], 0).finish();
-        let v5034_x_1 = c_l_lean_parser_tactic_framealt_closed_4();
-        let v5034_x_2 = c_l_lean_parser_tactic_framealt_closed_9();
-        let v5034_x_3 = c_l_lean_parser_attr_spec_closed_6();
-        let v5035_x_1 = ctor(2, [v5034_x_3.clone(), v5034_x_2.clone(), v5034_x_1.clone()], 0).finish();
-        let v5035_x_2 = c_l_lean_parser_attr_spec_closed_9();
-        let v5036_x_1 = ctor(1, [v5035_x_2.clone(), v5035_x_1.clone()], 0).finish();
-        let v5032_x_1 = 0u8;
-        let v5032_x_2 = s(" simplifying_assumptions");
-        let v5036_x_2 = ctor(6, [v5032_x_2.clone()], 1).u8(0, v5032_x_1).finish();
-        let v5036_x_3 = c_l_lean_parser_attr_spec_closed_6();
-        let v5043_x_2 = ctor(2, [v5036_x_3.clone(), v5036_x_2.clone(), v5036_x_1.clone()], 0).finish();
-        let v5043_x_3 = c_l_lean_parser_attr_spec_closed_6();
-        let v5044_x_1 = ctor(2, [v5043_x_3.clone(), v5043_x_2.clone(), v5043_x_1.clone()], 0).finish();
-        let v5044_x_2 = c_l_lean_parser_attr_spec_closed_9();
-        let x_1 = ctor(1, [v5044_x_2.clone(), v5044_x_1.clone()], 0).finish();
+        // v4.37: `(colGt &" simp" " [" withoutPosition((simpStar <|> simpErase <|> simpLemma),*,?) "]")?`
+        // (v4.36's `(&" simplifying_assumptions" (ppSpace colGt ident)? (" [" ident,* "]")?)?`).
+        let and_then = c_l_lean_parser_attr_spec_closed_6;
+        let or_else = c_l_lean_parser_tactic_invariantskw_closed_3;
+        let alts = ctor(
+            2,
+            [
+                or_else(),
+                G_L_LEAN_PARSER_TACTIC_SIMPSTAR.get().clone(),
+                ctor(
+                    2,
+                    [
+                        or_else(),
+                        G_L_LEAN_PARSER_TACTIC_SIMPERASE.get().clone(),
+                        G_L_LEAN_PARSER_TACTIC_SIMPLEMMA.get().clone(),
+                    ],
+                    0,
+                )
+                .finish(),
+            ],
+            0,
+        )
+        .finish();
+        let lemmas = ctor(
+            10,
+            [
+                alts,
+                c_l_lean_parser_tactic_vcgen_closed_10(),
+                c_l_lean_parser_tactic_vcgen_closed_12(),
+            ],
+            1,
+        )
+        .u8(0, 1u8)
+        .finish();
+        let without_position =
+            ctor(1, [f_l_lean_name_mkstr1(s("withoutPosition")), lemmas], 0).finish();
+        let col_gt = ctor(0, [f_l_lean_name_mkstr1(s("colGt"))], 0).finish();
+        let simp_kw = ctor(6, [s(" simp")], 1).u8(0, 0u8).finish();
+        let c40 = ctor(2, [and_then(), col_gt, simp_kw], 0).finish();
+        let c41 = ctor(2, [and_then(), c40, c_l_lean_parser_tactic_vcgen_closed_5()], 0).finish();
+        let c42 = ctor(2, [and_then(), c41, without_position], 0).finish();
+        let close = ctor(5, [s("]")], 0).finish();
+        let c45 = ctor(2, [and_then(), c42, close], 0).finish();
+        let x_1 = ctor(1, [c_l_lean_parser_attr_spec_closed_9(), c45], 0).finish();
         let v5029_x_1 = c_l_lean_parser_tactic_invariantalts();
         let v5029_x_2 = c_l_lean_parser_attr_spec_closed_9();
         let v5030_x_1 = ctor(1, [v5029_x_2.clone(), v5029_x_1.clone()], 0).finish();
