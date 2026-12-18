@@ -54,6 +54,10 @@ enum Term {
     Pap(String, Vec<Term>),
     /// Another constant, by C symbol.
     Ref(String),
+    /// A field of a value the reader does not build (`.field(i)`, `proj[i]`).
+    Proj(u32, Box<Term>),
+    /// An array literal (`#[a, b]`: pushes onto an empty array, `mkArray n v`, `from_vec`).
+    Array(Vec<Term>),
     /// What the reader could not read.
     Opaque(String),
 }
@@ -80,11 +84,32 @@ impl Term {
                 scalar_size,
                 scalars,
             },
-            // An empty array's capacity is only a size hint.
-            Term::Call(f, _) if f == "lean_mk_empty_array_with_capacity" => {
-                Term::Call(f, vec![Term::Num("0".into())])
+            // An empty array (its capacity is only a size hint), pushes onto an array literal, and
+            // `mkArray n v` are array literals.
+            Term::Call(f, _) if f == "lean_mk_empty_array_with_capacity" => Term::Array(Vec::new()),
+            Term::Call(f, a) if f == "lean_array_push" && a.len() == 2 => {
+                let mut a: Vec<Term> = a.into_iter().map(Term::normalize).collect();
+                let v = a.pop().expect("two arguments");
+                match a.pop().expect("two arguments") {
+                    Term::Array(mut xs) => {
+                        xs.push(v);
+                        Term::Array(xs)
+                    }
+                    arr => Term::Call(f, vec![arr, v]),
+                }
+            }
+            Term::Call(f, a) if f == "lean_mk_array" && a.len() == 2 => {
+                let a: Vec<Term> = a.into_iter().map(Term::normalize).collect();
+                match &a[0] {
+                    Term::Num(n) if n.parse::<usize>().is_ok_and(|n| n <= 4096) => {
+                        Term::Array(vec![a[1].clone(); n.parse().expect("a number")])
+                    }
+                    _ => Term::Call(f, a),
+                }
             }
             Term::Call(f, a) => Term::Call(f, a.into_iter().map(Term::normalize).collect()),
+            Term::Array(xs) => Term::Array(xs.into_iter().map(Term::normalize).collect()),
+            Term::Proj(i, t) => Term::Proj(i, Box::new(t.normalize())),
             Term::Pap(f, a) => Term::Pap(f, a.into_iter().map(Term::normalize).collect()),
             t => t,
         }
@@ -94,7 +119,8 @@ impl Term {
         match self {
             Term::Opaque(_) => true,
             Term::Ctor { fields, .. } => fields.iter().any(Term::is_opaque),
-            Term::Call(_, a) | Term::Pap(_, a) => a.iter().any(Term::is_opaque),
+            Term::Call(_, a) | Term::Pap(_, a) | Term::Array(a) => a.iter().any(Term::is_opaque),
+            Term::Proj(_, t) => t.is_opaque(),
             _ => false,
         }
     }
@@ -125,6 +151,8 @@ impl Term {
             Term::Call(f, a) => format!("{f}({} args)", a.len()),
             Term::Pap(f, a) => format!("pap {f}({} args)", a.len()),
             Term::Ref(s) => format!("&{s}"),
+            Term::Proj(i, t) => format!("{}.{i}", t.short()),
+            Term::Array(xs) => format!("#[{} elements]", xs.len()),
             Term::Opaque(s) => format!("<{s}>"),
         }
     }
@@ -229,6 +257,14 @@ impl Compare<'_> {
                     .enumerate()
                     .find_map(|(k, (a, b))| self.diff(a, b, &format!("{path}.{k}")))
             }
+            (Term::Array(a1), Term::Array(a2)) if a1.len() == a2.len() => a1
+                .iter()
+                .zip(a2)
+                .enumerate()
+                .find_map(|(k, (a, b))| self.diff(a, b, &format!("{path}[{k}]"))),
+            (Term::Proj(i1, t1), Term::Proj(i2, t2)) if i1 == i2 => {
+                self.diff(t1, t2, &format!("{path}.proj{i1}"))
+            }
             (Term::Call(g1, a1), Term::Call(g2, a2)) | (Term::Pap(g1, a1), Term::Pap(g2, a2))
                 if g1 == g2 && a1.len() == a2.len() =>
             {
@@ -288,6 +324,10 @@ struct RustConst {
 struct FileScope {
     imports: HashMap<String, (String, bool)>,
     globals: HashMap<String, String>,
+    /// `const NAME: T = <expr>;` items.
+    consts: HashMap<String, syn::Expr>,
+    /// Functions without parameters, whose body a constant may call.
+    helpers: HashMap<String, syn::Block>,
 }
 
 /// The `lean_const!`s of the crates of `ports/`, and each file's scope.
@@ -389,6 +429,16 @@ fn collect_items(items: &[syn::Item], file: &Path, side: &mut RustSide) {
                     collect_items(items, file, side);
                 }
             }
+            syn::Item::Const(c) => {
+                let scope = side.scopes.entry(file.to_path_buf()).or_default();
+                scope.consts.insert(c.ident.to_string(), (*c.expr).clone());
+            }
+            syn::Item::Fn(f) if f.sig.inputs.is_empty() => {
+                let scope = side.scopes.entry(file.to_path_buf()).or_default();
+                scope
+                    .helpers
+                    .insert(f.sig.ident.to_string(), (*f.block).clone());
+            }
             syn::Item::Macro(m) => {
                 let Some(last) = m.mac.path.segments.last() else {
                     continue;
@@ -401,6 +451,7 @@ fn collect_items(items: &[syn::Item], file: &Path, side: &mut RustSide) {
                     && let Some(lean) = c.lean
                 {
                     let line = m.mac.path.segments[0].ident.span().start().line;
+                    side.scopes.entry(file.to_path_buf()).or_default();
                     side.consts.entry(c.ident.to_string()).or_insert(RustConst {
                         file: file.to_path_buf(),
                         line,
@@ -475,13 +526,12 @@ struct RustEval<'a> {
     depth: usize,
 }
 
-static NO_SCOPE: std::sync::LazyLock<FileScope> = std::sync::LazyLock::new(FileScope::default);
-
 impl<'a> RustEval<'a> {
+    /// Every file with a constant has a scope (`collect_items`).
     fn for_const(side: &'a RustSide, k: &RustConst, prefix: &'a str, depth: usize) -> Self {
         RustEval {
             side,
-            scope: side.scopes.get(&k.file).unwrap_or(&NO_SCOPE),
+            scope: &side.scopes[&k.file],
             prefix,
             depth,
         }
@@ -547,15 +597,50 @@ impl<'a> RustEval<'a> {
                     .last()
                     .map(|s| s.ident.to_string())
                     .unwrap_or_default();
-                env.get(&n)
-                    .cloned()
-                    .unwrap_or_else(|| Term::Opaque(format!("variable {n}")))
+                if let Some(t) = env.get(&n) {
+                    return t.clone();
+                }
+                match self.scope.consts.get(&n) {
+                    Some(e) if self.depth < 64 => {
+                        self.depth += 1;
+                        let t = self.expr(&e.clone(), &mut HashMap::new());
+                        self.depth -= 1;
+                        t
+                    }
+                    _ => Term::Opaque(format!("variable {n}")),
+                }
+            }
+            syn::Expr::Macro(m) if m.mac.path.is_ident("vec") => {
+                // `vec![a, b]` and `vec![x; n]`.
+                if let Ok(arr) = syn::parse2::<syn::ExprArray>(quote::quote!([#m.mac.tokens])) {
+                    return Term::Array(arr.elems.iter().map(|e| self.expr(e, env)).collect());
+                }
+                if let Ok(rep) = syn::parse2::<syn::ExprRepeat>(quote::quote!([#m.mac.tokens]))
+                    && let Some(n) = Self::lit_u64(&rep.len)
+                {
+                    let v = self.expr(&rep.expr, env);
+                    return Term::Array(vec![v; n as usize]);
+                }
+                Term::Opaque("vec!".into())
+            }
+            syn::Expr::Array(arr) => {
+                Term::Array(arr.elems.iter().map(|e| self.expr(e, env)).collect())
             }
             syn::Expr::MethodCall(m) => {
                 let method = m.method.to_string();
                 match method.as_str() {
-                    "finish" | "clone" | "into_obj" | "into" | "to_owned" => {
-                        self.expr(&m.receiver, env)
+                    "finish" | "clone" | "into_obj" | "into" | "to_owned" | "ctor" | "expect"
+                    | "unwrap" => self.expr(&m.receiver, env),
+                    "field" if m.args.len() == 1 => {
+                        let recv = self.expr(&m.receiver, env);
+                        match (Self::lit_u64(&m.args[0]), recv) {
+                            (Some(i), Term::Ctor { fields, .. }) => fields
+                                .get(i as usize)
+                                .cloned()
+                                .unwrap_or_else(|| Term::Opaque("field".into())),
+                            (Some(i), t) => Term::Proj(i as u32, Box::new(t)),
+                            _ => Term::Opaque(".field() index".into()),
+                        }
                     }
                     // A `global!` static: the constant it holds.
                     "get" if m.args.is_empty() => match &*m.receiver {
@@ -631,7 +716,7 @@ impl<'a> RustEval<'a> {
         let parent = segs.len().checked_sub(2).map(|i| segs[i].as_str());
         let args: Vec<&syn::Expr> = c.args.iter().collect();
         match (parent, name.as_str()) {
-            (_, "ctor") if args.len() == 3 => {
+            (_, "ctor") | (Some("Obj"), "new_ctor") if args.len() == 3 => {
                 let (Some(tag), syn::Expr::Array(arr), Some(ss)) =
                     (Self::lit_u64(args[0]), args[1], Self::lit_u64(args[2]))
                 else {
@@ -662,6 +747,22 @@ impl<'a> RustEval<'a> {
                 self.expr(args[0], env)
             }
             (Some("Name"), "anonymous") => Term::Name(Vec::new()),
+            // `Nat::from_limbs(&[l₀, l₁])`: `l₀ + 2⁶⁴ l₁`.
+            (Some("Nat"), "from_limbs") if args.len() == 1 => {
+                let syn::Expr::Array(arr) = (match args[0] {
+                    syn::Expr::Reference(r) => &*r.expr,
+                    e => e,
+                }) else {
+                    return Term::Opaque("from_limbs argument".into());
+                };
+                let limbs: Option<Vec<u64>> = arr.elems.iter().map(Self::lit_u64).collect();
+                match limbs.as_deref() {
+                    Some([l0]) => Term::Num(l0.to_string()),
+                    Some([l0, l1]) => Term::Num(((*l1 as u128) << 64 | *l0 as u128).to_string()),
+                    _ => Term::Opaque("from_limbs".into()),
+                }
+            }
+            (Some("LArray"), "from_vec") if args.len() == 1 => self.expr(args[0], env),
             // `#[]`: `Array.mkEmpty`/`emptyWithCapacity 0` (`lean_mk_empty_array_with_capacity`).
             (Some("LArray"), "new") if args.is_empty() => Term::Call(
                 "lean_mk_empty_array_with_capacity".into(),
@@ -691,6 +792,15 @@ impl<'a> RustEval<'a> {
                         return Term::Ref(sym.clone());
                     }
                     return Term::Call(sym.clone(), argv);
+                }
+                if argv.is_empty()
+                    && let Some(b) = self.scope.helpers.get(&name)
+                    && self.depth < 64
+                {
+                    self.depth += 1;
+                    let t = self.block(&b.clone(), &mut HashMap::new());
+                    self.depth -= 1;
+                    return t;
                 }
                 if let Some(k) = self.side.consts.get(&name) {
                     if k.lean.contains("._closed_") && self.depth < 64 {
@@ -810,7 +920,11 @@ impl IrEval<'_> {
                     }
                 }
                 Instr::Inc { .. } | Instr::Dec { .. } | Instr::Del(_) => {}
-                _ => return Term::Opaque("IR instruction".into()),
+                i => {
+                    return Term::Opaque(
+                        format!("IR instruction {i:?}").chars().take(60).collect(),
+                    );
+                }
             }
         }
         match &b.term {
@@ -888,7 +1002,7 @@ impl IrEval<'_> {
                     .get(*i as usize)
                     .cloned()
                     .unwrap_or_else(|| Term::Opaque("projection".into())),
-                t => Term::Opaque(format!("projection of {}", t.short())),
+                t => Term::Proj(*i, Box::new(t)),
             },
             Expr::Fap(f, args) => {
                 let (sym, argv) = self.callee(f, args, env);
@@ -910,7 +1024,11 @@ impl IrEval<'_> {
                 let (sym, argv) = self.callee(f, args, env);
                 Term::Pap(sym, argv)
             }
-            _ => Term::Opaque("IR expression".into()),
+            Expr::Ap(f, args) => Term::Call(
+                format!("ap {}", var(f).short()),
+                args.iter().map(|a| Self::arg(env, a)).collect(),
+            ),
+            e => Term::Opaque(format!("IR expression {e:?}").chars().take(60).collect()),
         }
     }
 }
@@ -1062,7 +1180,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 depth: 0,
             }
             .diff(&rust_term, &ir_term, "value");
-            if rust_term.is_opaque() {
+            // A side the reader cannot read (a hand-written Rust body, an IR closed term with
+            // control flow) is listed apart, not as a mismatch.
+            if rust_term.is_opaque() || ir_term.is_opaque() {
                 if let Some(d) = d {
                     opaque.push(format!("- {module}: `{}` ({at}): {d}", k.lean));
                 }
@@ -1111,10 +1231,11 @@ mod tests {
 
     fn rust_term(body: &str) -> Term {
         let side = RustSide::default();
+        let scope = FileScope::default();
         let e: syn::Expr = syn::parse_str(body).expect("a Rust expression");
         RustEval {
             side: &side,
-            scope: &NO_SCOPE,
+            scope: &scope,
             prefix: "l_",
             depth: 0,
         }
