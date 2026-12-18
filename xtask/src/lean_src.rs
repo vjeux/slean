@@ -14,7 +14,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 
 /// The exact Lean release this branch targets (spec 036 DEC-3, DEC-4).
-pub const DEFAULT_LEAN_VERSION: &str = "4.36.0";
+pub const DEFAULT_LEAN_VERSION: &str = "4.37.0";
 
 /// Pinned upstream GitHub source tarball for a Lean release (spec 036 FR7, DEC-3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -136,9 +136,9 @@ pub fn default_cache_root() -> Result<PathBuf, String> {
 /// ([`STDLIB_DIGEST`]). They are read from there; nothing is downloaded.
 pub const STDLIB: &str = "stdlib";
 
-/// [`tree_digest`] of `stdlib/`: Lean v4.36.0's files, as its source tarball (SHA-256
-/// 9057b59c…) holds them. A vendored tree with any other byte is not Lean's.
-pub const STDLIB_DIGEST: &str = "8e4caf785dfe7c16d2a01205413cb23ca4ed2e6b8fa9499156e043cb29f359a2";
+/// [`tree_digest`] of `stdlib/`: Lean v4.37.0's files, as its source tarball
+/// ([`SOURCE_TARBALL_4_37_0`]) holds them. A vendored tree with any other byte is not Lean's.
+pub const STDLIB_DIGEST: &str = "d20724ff056672d34c03eb0903861f61ccd66b9751bc9a4bd4590f332d482964";
 
 /// The SHA-256 of a tree's files (`files`: each path relative to the tree's root, `/`-separated, and
 /// its bytes), in path order: each path, a NUL byte, the length of its bytes (8 bytes, little
@@ -251,7 +251,7 @@ pub fn vendored() -> Result<PathBuf, String> {
     let digest = tree_digest(files_on_disk(&dir)?);
     if digest != STDLIB_DIGEST {
         return Err(format!(
-            "{}: not Lean v4.36.0's sources byte for byte (tree digest {digest}, not {STDLIB_DIGEST}); restore it with `git checkout -- {STDLIB}` (spec 036 FR7)",
+            "{}: not Lean v{DEFAULT_LEAN_VERSION}'s sources byte for byte (tree digest {digest}, not {STDLIB_DIGEST}); restore it with `git checkout -- {STDLIB}` (spec 036 FR7)",
             dir.display()
         ));
     }
@@ -533,7 +533,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let raw_version = args.value("lean-version");
     let pin = match raw_version {
         Some(v) => source_tarball_for(v)?,
-        None => SOURCE_TARBALL_4_36_0,
+        None => SOURCE_TARBALL_4_37_0,
     };
     let cache_root = match args.value("cache-dir") {
         Some(d) => PathBuf::from(d),
@@ -593,8 +593,9 @@ mod tests {
         d
     }
 
-    /// spec 036 FR7: the vendored sources are Lean v4.36.0's, byte for byte (their tree's digest is
-    /// the pinned one), and the default version's sources are read from them, offline.
+    /// spec 036 FR7: the vendored sources are this branch's Lean release's (v4.37.0), byte for byte
+    /// (their tree's digest is the pinned one), and the default version's sources are read from
+    /// them, offline.
     #[test]
     fn the_vendored_sources_are_leans_byte_for_byte() {
         let dir = vendored().unwrap();
