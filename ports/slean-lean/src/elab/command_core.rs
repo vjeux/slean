@@ -8,7 +8,8 @@ use lean_obj::closure::Closure;
 use lean_obj::monad::{Layer, LeanRef, MonadHandle as _};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
-use lean_types::lean::core_m::{ContextApi as _, StateApi as _};
+use lean_types::lean::core_m::ContextApi as _;
+use lean_types::lean::core_m::StateApi as _;
 use lean_types::lean::elab::command::scope::{Scope, ScopeApi};
 use lean_types::lean::elab::command::{ContextApi, StateApi};
 use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi};
@@ -81,9 +82,9 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
     )
     .expect("inheritedTraceOptions is a reference")
     .get();
-    let flags = crate::env::core_m::option_flags_of_options(&opts);
-    // `CoreM.run`'s `withOptions id`: the options and flags as they are, `maxRecDepth` from them.
-    let cold = lean_types::compat::core_cold_mk(
+    let diag = crate::env::core_m::get_diag(&opts);
+    // `CoreM.run`'s `withOptions id`: the options and `diag` as they are, `maxRecDepth` from them.
+    let cold = lean_types::lean::core_m::Cold::mk(
         ctx.file_name().clone(),
         ctx.file_map().clone(),
         opts.clone(),
@@ -97,17 +98,13 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
         ctx.cancel_tk_q().clone(),
         Value::from_obj(inherited),
     );
-    let core_ctx = lean_types::compat::core_ctx_mk(
+    let core_ctx = lean_types::lean::core_m::Context::mk(
         cold,
         ctx.curr_rec_depth().clone(),
         ctx.r#ref().clone(),
-        flags,
+        diag,
         ctx.suppress_elab_errors(),
-        false,
     );
-    // v4.37's `checkDeprecated := ctx.checkDeprecated`: the command's (`Command.withoutCheckDeprecated`
-    // turns it off for generated code such as `declare_config_elab`'s, tests/elab/deprecated_config).
-    let core_ctx = core_ctx;
     let info: InfoState = s.info_state().clone();
     let core_info = InfoState::mk(
         info.enabled(),
@@ -115,16 +112,13 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
         info.lazy_assignment().clone(),
         ::lean_obj::retype(crate::data::data::persistent_array::empty()),
     );
-    // v4.35.0's `Core.State` has no `recordedDeps` (`core_state_mk` ignores the argument).
-    let recorded_deps: Obj = Obj::boxed(0);
-    let core_state = lean_types::compat::core_state_mk(
+    let core_state = lean_types::lean::core_m::State::mk(
         env,
         s.next_macro_scope().clone(),
         s.ngen().clone(),
         s.aux_decl_n_gen().clone(),
         s.trace_state().clone(),
         lean_types::lean::core_m::Cache::mk(phm_empty(), phm_empty()),
-        recorded_deps,
         crate::lean_globals::lean::message::EMPTY.get().clone(),
         core_info,
         s.snapshot_tasks().clone(),
@@ -133,8 +127,7 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
     let (r, core_s) = Layer::run(&core_ctx, core_state, m.inner_mut().reborrow(), |c2| {
         let mut c3 = c2.reborrow();
         let core: &mut CoreM<'_> = &mut c3;
-        // `withOptionsUnrestricted`: the environment's diagnostics set to the option's.
-        let diag = flags & 512 != 0;
+        // `withOptions`: the environment's diagnostics set to the option's.
         if core.with_state(|cs| crate::env::environment::kernel_is_diagnostics_enabled(cs.env()))
             != diag
         {
@@ -189,7 +182,7 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
     let s = core.get_state();
     let ctx = core.ctx().clone();
     let cold = ctx.to_cold().clone();
-    let cmd_ctx = lean_types::compat::command_context_mk(
+    let cmd_ctx = lean_types::lean::elab::command::Context::mk(
         cold.file_name().clone(),
         cold.file_map().clone(),
         ctx.curr_rec_depth().clone(),

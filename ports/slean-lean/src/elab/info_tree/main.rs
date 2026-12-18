@@ -1678,7 +1678,7 @@ pub fn context_info_run_core_m(
             &Nat::from_u64(8),
         ),
     );
-    let cold = lean_types::compat::core_cold_mk(
+    let cold = lean_types::lean::core_m::Cold::mk(
         lean_obj::LString::new("<InfoTree>"),
         crate::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
@@ -1696,19 +1696,16 @@ pub fn context_info_run_core_m(
         lean_types::Option::none(),
         inherited,
     );
-    let ctx = lean_types::compat::core_ctx_mk(
+    let ctx = lean_types::lean::core_m::Context::mk(
         cold,
         Nat::from_u64(0),
         lean_types::init::prelude::Syntax::missing(),
-        crate::env::core_m::option_flags_of_options(&empty_opts),
-        false,
+        crate::env::core_m::get_diag(&empty_opts),
         false,
     );
     let empty_cache_map =
         || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
-    // v4.35.0's `Core.State` has no `recordedDeps` (`core_state_mk` ignores the argument).
-    let recorded_deps: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let st = lean_types::compat::core_state_mk(
+    let st = lean_types::lean::core_m::State::mk(
         env,
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE.get().add(&Nat::from_u64(1)),
         cci.ngen().clone(),
@@ -1718,7 +1715,6 @@ pub fn context_info_run_core_m(
             lean_types::lean::data::persistent_array::PersistentArray::empty(),
         ),
         lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map()),
-        recorded_deps,
         crate::lean_globals::lean::message::EMPTY.get().clone(),
         <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
             true,

@@ -708,18 +708,9 @@ fn check_def_eq_attr(m: &mut SimpM<'_>, thm: &SimpTheorem) -> R<()> {
     let opt = crate::lean_globals::lean::meta::tactic::simp::simp_theorems::USE_DEF_EQ_ATTR.get();
     let name = opt.name().clone();
     let proof = thm.proof().clone();
-    // `withOptions f x`: `f` is `reportViolation` inside a computation recording its
-    // dependencies.
-    let recording = lean_types::compat::core_ctx_is_recording_deps(m.meta_m().inner().ctx());
     let is_rfl_old = crate::meta::synth_instance::with_options_unrestricted_meta(
         m.meta_m(),
-        |o| {
-            if recording {
-                crate::env::globals::core_report_violation(o)
-            } else {
-                crate::core::rt::imports::options_set_bool(o, name.clone(), false)
-            }
-        },
+        |o| crate::core::rt::imports::options_set_bool(o, name.clone(), false),
         &|m| crate::simp::simp_theorems::is_rfl_proof(m, &proof),
     )?;
     if is_rfl_old {

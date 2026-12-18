@@ -7,9 +7,12 @@ pub mod with_weak_namespace;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::data::options::MonadOptionsApi as _;
 use lean_types::lean::elab::command::scope::{Scope, ScopeApi};
 use lean_types::lean::elab::command::{ContextApi, StateApi};
+use lean_types::lean::elab::term::term_elab_m::TermStateApi as _;
 use lean_types::lean::exception::Exception;
+use lean_types::lean::meta::basic::ConfigApi as _;
 use lean_types::monad::CommandM;
 use lean_types::{List, ListApi};
 
@@ -864,7 +867,7 @@ pub fn inst_monad_options_command_elab_m() -> lean_types::lean::data::options::M
         .clone()
         .into_obj();
     let get = monad_paps::get_options(default).into_obj();
-    lean_types::compat::monad_options_mk(get.clone(), get)
+    lean_types::lean::data::options::MonadOptions::<lean_obj::Obj>::mk(get.clone())
 }
 
 /// `instMonadOptionsCommandElabM`'s `getOptions := return (← get).scopes.head!.opts` (the
@@ -2076,7 +2079,7 @@ pub(crate) fn meta_context_with(
     use lean_types::OptionApi as _;
     use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
     use lean_types::lean::meta::basic::{Context, ContextApi as _, ProjReductionKind};
-    let config = lean_types::compat::meta_config_mk(
+    let config = lean_types::lean::meta::basic::Config::mk(
         approx,
         approx,
         approx,
@@ -2600,7 +2603,7 @@ pub fn lift_term_elab_m_with<A>(
     let term_ctx = mk_term_context(m, &ctx, &s)?;
     drop(s);
     // `{ levelNames := scope.levelNames }`: empty maps (the `leaf` scalar) and lists.
-    let term_state = lean_types::compat::term_state_mk(
+    let term_state = lean_types::lean::elab::term::term_elab_m::TermState::mk(
         scope.level_names().clone(),
         Obj::boxed(1),
         lean_types::List::nil(),

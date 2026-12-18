@@ -490,7 +490,7 @@ pub fn pp_context_run_core_m(
         >(lean_types::init::system::st::Ref::cast_ref(
             crate::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS.get(),
         )));
-    let cold = lean_types::compat::core_cold_mk(
+    let cold = lean_types::lean::core_m::Cold::mk(
         lean_obj::LString::new("<PrettyPrinter>"),
         crate::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
@@ -508,18 +508,16 @@ pub fn pp_context_run_core_m(
         lean_types::Option::none(),
         inherited,
     );
-    let ctx = lean_types::compat::core_ctx_mk(
+    let ctx = lean_types::lean::core_m::Context::mk(
         cold,
         lean_obj::Nat::small(0),
         lean_types::init::prelude::Syntax::missing(),
-        crate::env::core_m::option_flags_of_options(&opts),
-        false,
+        crate::env::core_m::get_diag(&opts),
         false,
     );
     let empty_cache_map =
         || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
-    let recorded_deps = lean_obj::Obj::boxed(0);
-    let st = lean_types::compat::core_state_mk(
+    let st = lean_types::lean::core_m::State::mk(
         pp.env().clone(),
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
@@ -538,7 +536,6 @@ pub fn pp_context_run_core_m(
             lean_types::lean::data::persistent_array::PersistentArray::empty(),
         ),
         lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map()),
-        recorded_deps,
         crate::lean_globals::lean::message::EMPTY.get().clone(),
         <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
             true,

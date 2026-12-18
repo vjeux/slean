@@ -1543,8 +1543,7 @@ fn with_in_pattern<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> Resul
     let core = m.inner().inner();
     let options = core.options().clone();
     let options = crate::data::data::options::set_bool(options, IN_PATTERN.get().clone(), true);
-    let flags = core_lean::option_flags_of_options(&options);
-    let diag = flags & crate::core::rt::core_m::OPTION_FLAG_DIAG != 0;
+    let diag = crate::env::core_m::get_diag(&options);
     if core_lean::kernel_is_diagnostics_enabled(&m.inner().inner().env()) != diag {
         m.inner_mut()
             .inner_mut()
@@ -1556,7 +1555,7 @@ fn with_in_pattern<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> Resul
     let cold = crate::core::rt::core_m::copy_of(ctx.to_cold())
         .with_options(options)
         .with_max_rec_depth(Nat::small(max_rec_depth));
-    let cctx = lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags);
+    let cctx = lean_types::lean::core_m::ContextApi::with_diag(ctx.with_to_cold(cold), diag);
     m.with_inner(|meta| meta.map_inner(|c| c.rebind(&cctx)), |m| x(m))
 }
 

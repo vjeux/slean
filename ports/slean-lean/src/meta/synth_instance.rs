@@ -21,7 +21,7 @@ use lean_obj::except::{LeanException, try_catch, try_catch_runtime};
 use lean_types::lean::meta::basic::SynthInstanceCacheKey;
 use std::collections::HashMap;
 
-use crate::core::rt::core_m::{CoreM, CoreOps};
+use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::imports as core_lean;
 use crate::core::rt::message::{MessageData, indent_expr};
 use crate::core::rt::trace::{TraceM, add_trace, is_tracing_enabled_for};
@@ -1310,8 +1310,7 @@ pub fn with_options_unrestricted_meta<R>(
     k: &dyn Fn(&mut MetaM<'_>) -> R,
 ) -> R {
     let options = f(m.options().clone());
-    let flags = core_lean::option_flags_of_options(&options);
-    let diag = flags & crate::core::rt::core_m::OPTION_FLAG_DIAG != 0;
+    let diag = crate::env::core_m::get_diag(&options);
     if core_lean::kernel_is_diagnostics_enabled(&m.env()) != diag {
         m.inner_mut()
             .modify_env(|env| core_lean::kernel_enable_diag(env, diag));
@@ -1322,7 +1321,7 @@ pub fn with_options_unrestricted_meta<R>(
     let cold = crate::core::rt::core_m::copy_of(ctx.to_cold())
         .with_options(options)
         .with_max_rec_depth(Nat::small(max_rec_depth));
-    let cctx = lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags);
+    let cctx = lean_types::lean::core_m::ContextApi::with_diag(ctx.with_to_cold(cold), diag);
     m.with_inner(|c| c.rebind(&cctx), |m| k(m))
 }
 
@@ -1474,7 +1473,7 @@ pub mod exports {
 pub mod cache {
     use super::*;
     use crate::meta::basic::TransparencyMode;
-    use lean_obj::closure::Closure;
+
     use lean_types::lean::meta::synth_instance::PreprocessResult;
     use slean_rt::containers::{PersistentHashMapExt, PersistentHashSetExt};
 

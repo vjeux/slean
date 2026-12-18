@@ -7,6 +7,7 @@
 use crate::elab_decl::util::*;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax};
+use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
 use lean_types::lean::expr::{Expr, FVarId};
 use lean_types::lean::local_context::{LocalContext, LocalDecl};
 use lean_types::lean::meta::basic::{Context as MetaContext, ContextApi as _, StateApi as _};
@@ -533,13 +534,12 @@ pub(crate) fn command_throw_error<T>(
 pub(crate) fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
     use slean_rt::containers::TreeMapExt as _;
-    lean_types::compat::term_context_mk(
+    lean_types::lean::elab::term::term_elab_m::Context::mk(
         lean_types::Option::none(),
         lean_types::List::nil(),
         true,
         true,
-        lean_types::Option::none(),
-        // `autoBoundImplicitForbidden := fun _ => false`
+        lean_types::Option::none(), // `autoBoundImplicitForbidden := fun _ => false`
         lean_obj::closure::Closure::from_fn(1, |_| lean_obj::Obj::boxed(0)).into_obj(),
         TreeMap::<lean_types::init::prelude::Name, lean_types::init::prelude::Name>::empty()
             .into_obj(),

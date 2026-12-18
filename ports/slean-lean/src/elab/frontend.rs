@@ -1052,7 +1052,7 @@ fn run_command_elab<R>(
     use lean_types::lean::parser::types::InputContextApi as _;
     let ictx = m.ctx().input_ctx().clone();
     let s = m.get_state();
-    let cmd_ctx = lean_types::compat::command_context_mk(
+    let cmd_ctx = lean_types::lean::elab::command::Context::mk(
         ictx.file_name().clone(),
         ictx.file_map().clone(),
         Nat::small(0),

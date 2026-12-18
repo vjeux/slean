@@ -129,6 +129,7 @@ mod check_goal_imports {
 use lean_types::ListApi as _;
 use lean_types::OptionApi as _;
 use lean_types::init::prelude::NameApi as _;
+use lean_types::lean::elab::term::term_elab_m::TermStateApi as _;
 use lean_types::lean::message::MessageDataApi as _;
 
 type TermResult<T> = core::result::Result<T, lean_types::lean::exception::Exception>;
@@ -186,7 +187,7 @@ fn run_term_elab_m(
 
 /// `{}` as a `Term.State`.
 fn default_term_state() -> lean_types::lean::elab::term::term_elab_m::TermState {
-    lean_types::compat::term_state_mk(
+    lean_types::lean::elab::term::term_elab_m::TermState::mk(
         lean_types::List::nil(),
         lean_obj::Obj::boxed(1),
         lean_types::List::nil(),

@@ -1281,7 +1281,7 @@ fn idbg_run_core(
         DeclNameGenerator, DeclNameGeneratorApi as _, State, StateApi as _,
     };
     use lean_types::lean::data::options::OptionApi as _;
-    let state = lean_types::compat::core_state_mk(
+    let state = lean_types::lean::core_m::State::mk(
         env,
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
@@ -1297,10 +1297,6 @@ fn idbg_run_core(
         crate::lean_globals::lean::core_m::INST_INHABITED_CACHE_DEFAULT
             .get()
             .clone(),
-        crate::lean_globals::lean::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
-            .get()
-            .clone()
-            .into_obj(),
         crate::lean_globals::lean::message::EMPTY.get().clone(),
         crate::lean_globals::lean::elab::info_tree::types::INST_INHABITED_INFO_STATE_DEFAULT
             .get()
@@ -1314,9 +1310,8 @@ fn idbg_run_core(
     let empty = crate::lean_globals::lean::data::options::EMPTY
         .get()
         .clone();
-    let flags = crate::env::core_m::option_flags_of_options(&empty);
+    let diag = crate::env::core_m::get_diag(&empty);
     // `CoreM.run`'s prologue: the kernel's diagnostics as the (empty) options ask
-    let diag = flags & 512 != 0;
     {
         let s = State::from_obj(st.get());
         if crate::env::environment::kernel_is_diagnostics_enabled(s.env()) != diag {
@@ -1338,7 +1333,7 @@ fn idbg_run_core(
         rec_decl.name(),
         rec_decl.def_value().to_u64().unwrap_or(512),
     );
-    let cold = lean_types::compat::core_cold_mk(
+    let cold = lean_types::lean::core_m::Cold::mk(
         LString::new("<idbg>"),
         crate::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
@@ -1356,14 +1351,8 @@ fn idbg_run_core(
         LOption::none(),
         lean_types::lean_std::data::hash_set::basic::HashSet::from_obj(inherited),
     );
-    let ctx = lean_types::compat::core_ctx_mk(
-        cold,
-        Nat::small(0),
-        Syntax::missing(),
-        flags,
-        false,
-        false,
-    );
+    let ctx =
+        lean_types::lean::core_m::Context::mk(cold, Nat::small(0), Syntax::missing(), diag, false);
     let r = Closure::cast_ref(x).apply3(ctx.into_obj(), st.as_obj().clone(), Obj::boxed(0));
     match lean_obj::closure::decode_est_out(r) {
         Ok(a) => Ok((a, State::from_obj(st.get()).env().clone())),

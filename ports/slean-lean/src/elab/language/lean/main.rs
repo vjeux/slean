@@ -18,8 +18,12 @@ use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, PosRaw, Syntax};
 use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::core_m::ColdApi as _;
+use lean_types::lean::core_m::ContextApi as _;
+use lean_types::lean::core_m::StateApi as _;
 use lean_types::lean::data::kv_map::{DataValue, DataValueView};
 use lean_types::lean::data::options::{OptionDecl, Options};
+use lean_types::lean::elab::command::ContextApi as _;
 use lean_types::lean::language::basic::{ProcessingContext, Snapshot, SnapshotTask, SnapshotTree};
 use lean_types::lean::language::lean::LeanProcessingContext;
 use lean_types::lean::language::lean::types::{
@@ -558,7 +562,7 @@ pub fn process_do_elab(
     } else {
         LOption::some(snap.clone())
     };
-    let cmd_ctx = lean_types::compat::command_context_mk(
+    let cmd_ctx = lean_types::lean::elab::command::Context::mk(
         ictx.file_name().clone(),
         ictx.file_map().clone(),
         Nat::small(0),
@@ -1346,7 +1350,7 @@ fn parse_cmd_elab(a: ParseCmdElab, ctx: &LeanProcessingContext) {
 /// `opts`, and the other fields' defaults.
 fn core_context_of(ictx: &InputContext, opts: &Options) -> lean_types::lean::core_m::Context {
     use slean_rt::containers::HashSetExt;
-    let cold = lean_types::compat::core_cold_mk(
+    let cold = lean_types::lean::core_m::Cold::mk(
         ictx.file_name().clone(),
         ictx.file_map().clone(),
         opts.clone(),
@@ -1362,12 +1366,11 @@ fn core_context_of(ictx: &InputContext, opts: &Options) -> lean_types::lean::cor
         LOption::none(),
         lean_types::lean_std::data::hash_set::basic::HashSet::<Name>::empty(),
     );
-    lean_types::compat::core_ctx_mk(
+    lean_types::lean::core_m::Context::mk(
         cold,
         Nat::small(0),
         Syntax::missing(),
-        crate::env::core_m::option_flags_of_options(opts),
-        false,
+        crate::env::core_m::get_diag(opts),
         false,
     )
 }
@@ -1378,9 +1381,7 @@ fn core_state_of(
 ) -> lean_types::lean::core_m::State {
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
     use slean_rt::containers::PersistentHashMapExt as _;
-    // v4.35.0's `Core.State` has no `recordedDeps` (`core_state_mk` ignores the argument).
-    let recorded_deps: Obj = Obj::boxed(0);
-    lean_types::compat::core_state_mk(
+    lean_types::lean::core_m::State::mk(
         env,
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
@@ -1393,7 +1394,6 @@ fn core_state_of(
         ),
         empty_traces(),
         lean_types::lean::core_m::Cache::mk(PersistentHashMap::empty(), PersistentHashMap::empty()),
-        recorded_deps,
         crate::lean_globals::lean::message::EMPTY.get().clone(),
         lean_types::lean::elab::info_tree::types::InfoState::mk(
             true,

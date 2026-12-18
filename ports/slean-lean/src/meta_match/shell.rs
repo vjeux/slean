@@ -13,6 +13,8 @@ use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::core_m::ContextApi as _;
+use lean_types::lean::core_m::StateApi as _;
 use lean_types::lean::data::kv_map::{DataValue, DataValueApi};
 use lean_types::lean::data::options::{OptionApi, Options};
 use lean_types::lean::shell::{ShellComponent, ShellOptions, ShellOptionsApi};
@@ -640,11 +642,11 @@ fn get_nat_option(opt: &lean_types::lean::data::options::Option<Nat>, opts: &Opt
 
 /// `{ fileName, fileMap := default } : Core.Context`, its other fields their defaults.
 fn core_context(file_name: LString) -> lean_types::lean::core_m::Context {
-    use lean_types::lean::core_m::{Cold, ColdApi};
+    use lean_types::lean::core_m::ColdApi;
     let options = opts_api::empty();
     let max_heartbeats = crate::env::core_m::get_max_heartbeats(&options);
-    let option_flags = crate::env::core_m::option_flags_of_options(&options);
-    let cold = lean_types::compat::core_cold_mk(
+    let diag = crate::env::core_m::get_diag(&options);
+    let cold = lean_types::lean::core_m::Cold::mk(
         file_name,
         crate::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
             .get()
@@ -662,12 +664,11 @@ fn core_context(file_name: LString) -> lean_types::lean::core_m::Context {
         none(),
         Value::from_obj(slean_rt::containers::hash_map::raw::empty(8)),
     );
-    lean_types::compat::core_ctx_mk(
+    lean_types::lean::core_m::Context::mk(
         cold,
         Nat::small(0),
         lean_types::init::prelude::Syntax::missing(),
-        option_flags,
-        false,
+        diag,
         false,
     )
 }
@@ -693,7 +694,6 @@ fn core_state(
         0,
         ::lean_obj::retype(crate::data::data::persistent_array::empty()),
     );
-    let recorded_deps: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let info_state = InfoState::mk(
         true,
         Value::from_obj(
@@ -712,7 +712,7 @@ fn core_state(
         ),
         ::lean_obj::retype(crate::data::data::persistent_array::empty()),
     );
-    lean_types::compat::core_state_mk(
+    lean_types::lean::core_m::State::mk(
         env,
         next_macro_scope,
         ngen,
@@ -721,7 +721,6 @@ fn core_state(
         crate::lean_globals::lean::core_m::INST_INHABITED_CACHE_DEFAULT
             .get()
             .clone(),
-        recorded_deps,
         crate::lean_globals::lean::message::EMPTY.get().clone(),
         info_state,
         LArray::new(),

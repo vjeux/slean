@@ -1001,7 +1001,7 @@ pub fn apply_default_decr_tactic(m: &mut TermM<'_>, mvar_id: MVarId) -> Res<()> 
 /// false`; the other fields their declared defaults, Lean/Elab/Term/TermElabM.lean).
 fn term_context_default() -> lean_types::lean::elab::term::term_elab_m::Context {
     let forbidden = lean_obj::closure::Closure::from_fn(1, |_args| Obj::boxed(0));
-    lean_types::compat::term_context_mk(
+    lean_types::lean::elab::term::term_elab_m::Context::mk(
         lean_types::Option::none(),
         lean_types::List::nil(),
         true,

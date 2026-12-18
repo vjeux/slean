@@ -213,7 +213,7 @@ fn run_meta_m_in_scope<T: Value + 'static>(
             &Nat::from_u64(8),
         ),
     );
-    let cold = lean_types::compat::core_cold_mk(
+    let cold = lean_types::lean::core_m::Cold::mk(
         cmd_ctx.file_name().clone(),
         cmd_ctx.file_map().clone(),
         empty_opts.clone(),
@@ -229,17 +229,16 @@ fn run_meta_m_in_scope<T: Value + 'static>(
         cmd_ctx.cancel_tk_q().clone(),
         inherited,
     );
-    let ctx = lean_types::compat::core_ctx_mk(
+    let ctx = lean_types::lean::core_m::Context::mk(
         cold,
         Nat::from_u64(0),
         Syntax::missing(),
-        crate::env::core_m::option_flags_of_options(&empty_opts),
-        false,
+        crate::env::core_m::get_diag(&empty_opts),
         false,
     );
     let empty_cache_map =
         || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
-    let st = lean_types::compat::core_state_mk(
+    let st = lean_types::lean::core_m::State::mk(
         env,
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
             .get()
@@ -258,9 +257,6 @@ fn run_meta_m_in_scope<T: Value + 'static>(
             lean_types::lean::data::persistent_array::PersistentArray::empty(),
         ),
         lean_types::lean::core_m::Cache::mk(empty_cache_map(), empty_cache_map()),
-
-        // v4.35.0's `Core.State` has no `recordedDeps` (the shim ignores this argument).
-        lean_obj::Obj::boxed(0),
         crate::lean_globals::lean::message::EMPTY.get().clone(),
         <lean_types::lean::elab::info_tree::types::InfoState as lean_types::lean::elab::info_tree::types::InfoStateApi>::mk(
             true,
@@ -945,13 +941,12 @@ fn with_mvar_context_term<T>(
 fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
     use slean_rt::containers::TreeMapExt as _;
-    lean_types::compat::term_context_mk(
+    lean_types::lean::elab::term::term_elab_m::Context::mk(
         lean_types::Option::none(),
         List::nil(),
         true,
         true,
-        lean_types::Option::none(),
-        // `autoBoundImplicitForbidden := fun _ => false`
+        lean_types::Option::none(), // `autoBoundImplicitForbidden := fun _ => false`
         Closure::from_fn_with(Vec::new(), 1, |_, _| Obj::boxed(0)).into_obj(),
         TreeMap::<Name, Name>::empty().into_obj(),
         TreeMap::<Name, lean_types::lean::expr::Expr>::empty().into_obj(),

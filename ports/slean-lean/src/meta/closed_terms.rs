@@ -18,7 +18,7 @@ use lean_types::lean::meta::basic::{
 /// `{ : Meta.Config }` with `transparency`, `iota` and `proj` given and every other field at its
 /// declared default (Lean/Meta/Basic.lean's `structure Config`).
 fn meta_config(transparency: TransparencyMode, iota: bool, proj: ProjReductionKind) -> Config {
-    lean_types::compat::meta_config_mk(
+    lean_types::lean::meta::basic::Config::mk(
         false, // foApprox
         false, // ctxApprox
         false, // quasiPatternApprox

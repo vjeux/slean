@@ -4147,7 +4147,7 @@ pub fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Cont
     let never = lean_obj::closure::Closure::from_fn(1, |_args| Obj::boxed(0));
     // `{}` for a `NameMap`: the empty tree (`Std.DTreeMap.Internal.Impl.leaf`, a boxed scalar).
     let empty_map = || Obj::boxed(1);
-    lean_types::compat::term_context_mk(
+    lean_types::lean::elab::term::term_elab_m::Context::mk(
         LOption::none(),
         lean_types::List::nil(),
         true,

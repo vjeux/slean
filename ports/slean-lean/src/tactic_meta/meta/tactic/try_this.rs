@@ -236,8 +236,7 @@ fn with_options_ctx(
     let ctx = c.ctx().clone();
     let opts = ctx.to_cold().options().clone();
     let options = f(opts);
-    let flags = li::option_flags_of_options(&options);
-    let diag = flags & crate::core::rt::core_m::OPTION_FLAG_DIAG != 0;
+    let diag = crate::env::core_m::get_diag(&options);
     if li::kernel_is_diagnostics_enabled(&c.env()) != diag {
         c.modify_env(|env| li::kernel_enable_diag(env, diag));
     }
@@ -248,7 +247,7 @@ fn with_options_ctx(
         .clone()
         .with_options(options)
         .with_max_rec_depth(lean_obj::Nat::small(max_rec_depth));
-    lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags)
+    lean_types::lean::core_m::ContextApi::with_diag(ctx.with_to_cold(cold), diag)
 }
 
 /// `opts.set name false`, a `Bool` option.

@@ -918,13 +918,12 @@ fn constructor_bang_stx(info: SourceInfo) -> Syntax {
 pub fn default_term_context() -> lean_types::lean::elab::term::term_elab_m::Context {
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
     use slean_rt::containers::TreeMapExt as _;
-    lean_types::compat::term_context_mk(
+    lean_types::lean::elab::term::term_elab_m::Context::mk(
         lean_types::Option::none(),
         List::nil(),
         true,
         true,
-        lean_types::Option::none(),
-        // `autoBoundImplicitForbidden := fun _ => false`
+        lean_types::Option::none(), // `autoBoundImplicitForbidden := fun _ => false`
         Closure::from_fn(1, |_| lean_obj::Obj::boxed(0)).into_obj(),
         TreeMap::<Name, Name>::empty().into_obj(),
         TreeMap::<Name, Expr>::empty().into_obj(),

@@ -983,7 +983,7 @@ use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_types::init::meta_types::NameGenerator;
 use lean_types::lean::core_m::{
-    Cache as CoreCache, Cold, Context as CoreContext, DeclNameGenerator, State as CoreState,
+    Cache as CoreCache, Context as CoreContext, DeclNameGenerator, State as CoreState,
 };
 use lean_types::lean::environment::{AsyncConstantInfo, ModuleData};
 use lean_types::lean::meta::lazy_discr_tree::{
@@ -1048,7 +1048,6 @@ fn core_state(env: Environment, cache: CoreCache, ngen: NameGenerator) -> CoreSt
             lean_types::lean::data::persistent_array::PersistentArray::empty(),
         )
     });
-    let recorded_deps: Obj = Obj::boxed(0);
     static INFO_STATE: lean_obj::LeanLazy<InfoState> = lean_obj::LeanLazy::new(|| {
         InfoState::mk(
             true,
@@ -1057,14 +1056,13 @@ fn core_state(env: Environment, cache: CoreCache, ngen: NameGenerator) -> CoreSt
             lean_types::lean::data::persistent_array::PersistentArray::empty(),
         )
     });
-    lean_types::compat::core_state_mk(
+    lean_types::lean::core_m::State::mk(
         env,
         NEXT_MACRO_SCOPE.get().clone(),
         ngen,
         AUX_DECL_NGEN.get().clone(),
         TRACE_STATE.get().clone(),
         cache,
-        recorded_deps,
         crate::lean_globals::lean::message::EMPTY.get().clone(),
         INFO_STATE.get().clone(),
         LArray::new(),
@@ -1478,7 +1476,7 @@ pub fn create_imported_discr_tree(
 pub fn create_tree_ctx(ctx: &CoreContext) -> CoreContext {
     let cold = ctx.to_cold();
     let options = cold.options().clone();
-    let cold = lean_types::compat::core_cold_mk(
+    let cold = lean_types::lean::core_m::Cold::mk(
         cold.file_name().clone(),
         cold.file_map().clone(),
         options.clone(),
@@ -1494,12 +1492,11 @@ pub fn create_tree_ctx(ctx: &CoreContext) -> CoreContext {
         lean_types::Option::none(),
         crate::data::data::name_map::basic::name_hash_set_empty(),
     );
-    lean_types::compat::core_ctx_mk(
+    lean_types::lean::core_m::Context::mk(
         cold,
         Nat::small(0),
         ctx.r#ref().clone(),
-        crate::env::core_m::option_flags_of_options(&options),
-        false,
+        crate::env::core_m::get_diag(&options),
         false,
     )
 }

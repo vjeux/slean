@@ -246,7 +246,7 @@ pub(crate) fn without_check_deprecated_tactic<R>(
     t: &mut TacticM<'_>,
     x: impl FnOnce(&mut TacticM<'_>) -> R,
 ) -> R {
-    { with_term_ctx(t, |ctx| ctx.with_check_deprecated(false), x) }
+    with_term_ctx(t, |ctx| ctx.with_check_deprecated(false), x)
 }
 
 /// `evalTacticAt tac mvarId`: the goals `tac` leaves on `mvarId`; the goal list is restored.
@@ -1459,9 +1459,6 @@ pub fn with_restore_or_save_full<R: Clone>(
             // Core
             let (a, core_saved) = match &reusable {
                 Some((val, state)) => {
-                    if lean_types::compat::core_ctx_is_recording_deps(core(t).ctx()) {
-                        calls::lean_panic("assertion violation: !(← read).isRecordingDeps");
-                    }
                     let saved: CoreSavedState = state.term().meta().core().clone();
                     core(t).state().set(saved.to_state().clone());
                     let _ = slean_init::system::init::system::io::add_heartbeats(
@@ -1629,16 +1626,8 @@ fn with_options_ctx(
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let ctx = c.ctx().clone();
     let current = ctx.to_cold().options().clone();
-    let options = if lean_types::compat::core_ctx_is_recording_deps(&ctx) {
-        calls::lean_panic(
-            "`withOptions` called inside a computation recording its dependencies; a transformer may derive a recorded option's value from the ambient options, which the dependency log does not capture. Use `Lean.withSetOption` for a value independent of the ambient options",
-        );
-        current
-    } else {
-        f(current)
-    };
-    let flags = crate::core::rt::imports::option_flags_of_options(&options);
-    let diag = flags & crate::core::rt::core_m::OPTION_FLAG_DIAG != 0;
+    let options = f(current);
+    let diag = crate::env::core_m::get_diag(&options);
     if crate::core::rt::imports::kernel_is_diagnostics_enabled(&c.env()) != diag {
         c.modify_env(|env| crate::core::rt::imports::kernel_enable_diag(env, diag));
     }
@@ -1649,7 +1638,7 @@ fn with_options_ctx(
         .clone()
         .with_options(options)
         .with_max_rec_depth(lean_obj::Nat::small(max_rec_depth));
-    lean_types::compat::core_ctx_with_option_flags(ctx.with_to_cold(cold), flags)
+    lean_types::lean::core_m::ContextApi::with_diag(ctx.with_to_cold(cold), diag)
 }
 
 /// `saveTacticInfoForToken stx`: a tactic info node for the token `stx` (a separator), when it
