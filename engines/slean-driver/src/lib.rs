@@ -122,12 +122,11 @@ fn started_as_repl(args: &[std::ffi::OsString]) -> bool {
 
 /// spec 035 FR10: what a program linked against slean's `libleanshared` needs of [`main`]'s setup
 /// before Lean runs in it (slean's `lean_initialize` calls it through the binary's export
-/// `slean_library_setup`): the Lean core in place, the module lookups of a store-held core, the
-/// panic hook, and the interpreter for `init!` constants. Once per process.
+/// `slean_library_setup`): the module lookups of a natively held core, the panic hook, and the
+/// interpreter for `init!` constants. Once per process.
 pub fn library_setup() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        slean_db::cdn::core::ensure_own();
         slean_lean::env::native_slean::install_store_hook();
         slean_lean::data::util::path::set_store_modules_hook(slean_db::native::store_modules);
         slean_base::panic::install_hook();
@@ -178,9 +177,6 @@ pub fn main() {
     slean_rt::init::reserve_fd_table();
     // spec 010 FR38: glibc's heap tuned before anything allocates much
     slean_rt::alloc::tune_system_heap();
-    // spec 035 FR8: a release whose Lean core is a store writes it into lib/lean on its first run,
-    // before any tool reads it (perf-db; one `stat` once done).
-    slean_db::cdn::core::ensure_own();
     // spec 017 FR44: modules found in a search-path directory's `.store.slean`; FR3: `findAllWithExt`
     // lists them too. Before `run_as_tool`, so that `leanchecker`, `lake` and the other tools find
     // modules held natively as `lean` does.

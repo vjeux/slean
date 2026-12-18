@@ -146,49 +146,48 @@ pub fn pins(ws: &Path) -> Result<Vec<PackageRev>, String> {
         .collect())
 }
 
-/// The directory of `object`'s hydrated modules, under `cache` by its content id, made once:
-/// decoded (over `over`, the store a delta names, FR8), written under a temporary name, then
-/// renamed into place. The object's content id is checked against `entry`'s.
-pub fn hydrated(
-    object: &Path,
-    entry: &Entry,
-    over: Option<&Path>,
-    cache: &Path,
-) -> Result<PathBuf, String> {
+/// The directory of `object`'s modules as `.olean` files (`<module path>.<part>`), under `cache`
+/// by its content id, made once (FR16 with `SLEAN_OLEAN=1`: what stock Lake replays): the pack
+/// decoded in memory (the compact object in the cache stays as it is), its modules' files written
+/// back by the stock adapter, under a temporary name, then renamed into place. The pack's content
+/// id is checked against `entry`'s.
+pub fn hydrated(object: &Path, entry: &Entry, cache: &Path) -> Result<PathBuf, String> {
     let dir = cache.join("hydrated").join(&entry.content_id);
     let marker = dir.join(".slean-hydrated");
     if marker.is_file() {
         return Ok(dir);
     }
     let at = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
-    let enc = crate::values::of_path(object)
-        .map_err(|e| at(object, &e))?
-        .ok_or_else(|| at(object, &"no value store"))?;
-    if enc.content_id() != entry.content_id {
+    let bytes = std::fs::read(object).map_err(|e| at(object, &e))?;
+    let raw = if crate::compact::is_compact(&bytes) {
+        crate::compact::decode_owned(bytes).map_err(|e| at(object, &e))?
+    } else {
+        bytes
+    };
+    let pack = crate::raw::Pack::open(std::sync::Arc::new(raw)).map_err(|e| at(object, &e))?;
+    if hex(&pack.content_id[..16]) != entry.content_id {
         return Err(at(object, &"not the content id its index entry names"));
     }
-    let dec = match enc.base {
-        None => crate::values::decode(&enc).map_err(|e| at(object, &e))?,
-        Some(b) => {
-            let base = over.ok_or_else(|| at(object, &"a delta store, and no base store given"))?;
-            let benc = crate::values::of_path(base)
-                .map_err(|e| at(base, &e))?
-                .ok_or_else(|| at(base, &"no value store"))?;
-            if benc.content_id_bytes() != b.id {
-                return Err(at(base, &"not the base this delta store names"));
-            }
-            let bdec = crate::values::decode(&benc).map_err(|e| at(base, &e))?;
-            drop(benc);
-            crate::values::Decoder::with_base(&enc, bdec, b.id)
-                .and_then(|d| d.finish())
-                .map_err(|e| at(object, &e))?
-        }
-    };
-    drop(enc);
+    let names = crate::adapter::module_names(&pack).map_err(|e| at(object, &e))?;
+    let files = crate::adapter::module_files(&pack).map_err(|e| at(object, &e))?;
+    drop(pack);
     std::fs::create_dir_all(cache.join("hydrated")).map_err(|e| at(cache, &e))?;
     let tmp = dir.with_extension(format!("tmp.{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
-    dec.hydrate(&tmp).map_err(|e| at(&tmp, &e))?;
+    for (info, b) in files {
+        let (Some(name), Some(suffix)) = (
+            names.get(info.module as usize),
+            crate::adapter::part_suffix(info.level),
+        ) else {
+            continue;
+        };
+        let file = tmp.join(format!("{}{suffix}", name.replace('.', "/")));
+        if let Some(parent) = file.parent() {
+            std::fs::create_dir_all(parent).map_err(|e| at(parent, &e))?;
+        }
+        std::fs::write(&file, b).map_err(|e| at(&file, &e))?;
+    }
+    std::fs::create_dir_all(&tmp).map_err(|e| at(&tmp, &e))?;
     std::fs::write(tmp.join(".slean-hydrated"), b"").map_err(|e| at(&tmp, &e))?;
     if std::fs::rename(&tmp, &dir).is_err() {
         let _ = std::fs::remove_dir_all(&tmp);
@@ -207,33 +206,29 @@ pub struct Installed {
     pub written: usize,
     /// Files already there, kept.
     pub kept: usize,
-    /// With [`Mode::Store`], where the object now is: a package's `lib/lean/.store.slean`.
-    pub store: Option<PathBuf>,
+    /// With [`Mode::Pack`], where the object now is: a package's `lib/lean/cdn.package.slean`.
+    pub pack: Option<PathBuf>,
 }
 
-/// How [`install`] puts an object's modules in place (spec 017 FR45).
+/// How [`install`] puts an object's modules in place (spec 035 FR22, spec 017 FR45).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
-    /// Each module's regions hydrated beside its trace: `.olean` files, for a build that reads
-    /// them (stock Lake, `SLEAN_OLEAN=1`).
+    /// Each module's `.olean` files written back beside its trace, for a build that reads them
+    /// (stock Lake, `SLEAN_OLEAN=1`).
     Hydrate,
-    /// The object itself as a package's store, `<lib dir>/.store.slean`, which `lean` and native
-    /// Lake read in place: nothing decoded at install, no `.olean` written.
-    Store,
-    /// spec 035 FR22: a channel of packs' object, a compact package pack, as a package pack of
-    /// every package it holds modules of, `<lib dir>/cdn.package.slean` ([`PACK_FILE`]), raw: made
-    /// raw once (spec 017 FR52), the other packages' files links to it; `lean` finds the modules
-    /// there by name (spec 017 FR54), nothing hydrated.
+    /// The object, a compact package pack, as a package pack of every package it holds modules
+    /// of, `<lib dir>/cdn.package.slean` ([`PACK_FILE`]), raw: made raw once (spec 017 FR52), the
+    /// other packages' files links to it; `lean` finds the modules there by name (spec 017 FR54),
+    /// nothing hydrated.
     Pack,
 }
 
-/// spec 035 FR22: the file a channel of packs' object is in a package's `lib/lean`.
+/// spec 035 FR22: the file an object is in a package's `lib/lean`.
 pub const PACK_FILE: &str = "cdn.package.slean";
 
-/// spec 017 FR45: the mode a fetch installs in unless its caller says otherwise: [`Mode::Store`], as a
-/// package's `.store.slean`, when Lake builds natively (the default), else [`Mode::Hydrate`]
-/// (`SLEAN_OLEAN=1`: slean-lake's native rule, without its check that
-/// the toolchain writes `.slean` files).
+/// spec 017 FR45: the mode a fetch installs in unless its caller says otherwise: [`Mode::Pack`] when
+/// Lake builds natively (the default), else [`Mode::Hydrate`] (`SLEAN_OLEAN=1`: slean-lake's native
+/// rule, without its check that the toolchain writes `.slean` files).
 pub fn mode_from_env() -> Mode {
     mode_in(std::env::var_os("SLEAN_OLEAN").as_deref())
 }
@@ -243,122 +238,12 @@ fn mode_in(olean: Option<&std::ffi::OsStr>) -> Mode {
     if olean.is_some_and(|v| v == "1") {
         Mode::Hydrate
     } else {
-        Mode::Store
+        Mode::Pack
     }
 }
 
 fn hex(b: &[u8]) -> String {
     b.iter().map(|x| format!("{x:02x}")).collect()
-}
-
-/// spec 017 DEC-7: after an install in [`Mode::Store`], fills the region cache with the store's modules,
-/// as the first `lean` to import them would (one process at a time per store, bounded), so that no
-/// build pays for it: the delta's base is found in `over`'s directory, the toolchain's `lib/lean`,
-/// or in the packages' own. The number of modules written (0: no store installed, or all were
-/// cached), or `None` when there is no region cache (no writable cache directory).
-pub fn fill_store(
-    done: &Installed,
-    over: Option<&Path>,
-    packages: &[(String, PathBuf)],
-) -> Result<Option<usize>, String> {
-    let Some(store) = &done.store else {
-        return Ok(Some(0));
-    };
-    if crate::native::cache_root().is_none() {
-        return Ok(None);
-    }
-    let mut dirs: Vec<PathBuf> = over
-        .and_then(Path::parent)
-        .map(Path::to_path_buf)
-        .into_iter()
-        .collect();
-    dirs.extend(packages.iter().map(|(_, b)| b.join("lib/lean")));
-    crate::native::fill_cache(store, &|| dirs.clone())
-        .map(Some)
-        .map_err(|e| format!("{}: {e}", store.display()))
-}
-
-/// Whether `entry`'s object installs over the Lean core at `over` (FR8): a full object over any, a
-/// delta only over the core it was made over (the error says why not). A build checks it before
-/// fetching the object, and a refusal holds until the revisions or the toolchain change.
-pub fn base_matches(entry: &Entry, over: Option<&Path>) -> Result<(), String> {
-    let Some(base) = &entry.base else {
-        return Ok(());
-    };
-    let have = over
-        .and_then(|p| crate::values::store_id_of_path(p).ok().flatten())
-        .map(|id| hex(&id));
-    if have.as_deref() != Some(base.as_str()) {
-        return Err(format!(
-            "{}: a delta over {base}, which this toolchain's Lean core ({}) is not",
-            entry.project,
-            over.map_or("none".to_string(), |p| p.display().to_string())
-        ));
-    }
-    Ok(())
-}
-
-/// The store id of the Lean core at `path`, in hex (`None`: no store there).
-pub fn store_id_hex(path: &Path) -> Option<String> {
-    crate::values::store_id_of_path(path)
-        .ok()
-        .flatten()
-        .map(|id| hex(&id))
-}
-
-/// spec 017 FR45: `object` (fetched for `entry`) as the store, `<lib dir>/.store.slean`, of every
-/// package of the workspace's, past its own, that the entry's pins name (else of the workspace's
-/// own): hard-linked from the cache under a temporary name and renamed into place. The first is
-/// copied when the cache is on another file system, and the others then link to it. The installed
-/// store is the first. A delta's base must be `over`: the toolchain's Lean core, which `lean`
-/// finds by its content id.
-fn place_store(
-    object: &Path,
-    entry: &Entry,
-    over: Option<&Path>,
-    packages: &[(String, PathBuf)],
-) -> Result<PathBuf, String> {
-    base_matches(entry, over)?;
-    // Every package the object holds a module of gets it as its store, so that `lean` finds that
-    // package's modules from the package's own directory: by the search path's per-directory
-    // rule, which `lake env lean`, `lake exe` tools and the server without `lake setup-file` use
-    // (perf-daemon, Dec 14; `lake build` names the store through `--setup`). The first is the store
-    // installed; the others are links to it.
-    let holders = holders(entry, packages);
-    let primary = holders.first().ok_or("a workspace with no package")?;
-    let err = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
-    let place = |build: &Path, from: &Path, link_to: Option<&Path>| -> Result<PathBuf, String> {
-        let lib = build.join("lib/lean");
-        std::fs::create_dir_all(&lib).map_err(|e| err(&lib, &e))?;
-        let dst = lib.join(crate::native::STORE_FILE);
-        let tmp = lib.join(format!(
-            "{}.tmp.{}",
-            crate::native::STORE_FILE,
-            std::process::id()
-        ));
-        let _ = std::fs::remove_file(&tmp);
-        if std::fs::hard_link(from, &tmp).is_err() {
-            match link_to {
-                // Another file system: a link to the installed store on Unix, a copy on Windows.
-                #[cfg(unix)]
-                Some(to) => std::os::unix::fs::symlink(to, &tmp).map_err(|e| err(&tmp, &e))?,
-                #[cfg(not(unix))]
-                Some(to) => {
-                    std::fs::copy(to, &tmp).map_err(|e| err(&tmp, &e))?;
-                }
-                None => {
-                    std::fs::copy(from, &tmp).map_err(|e| err(&tmp, &e))?;
-                }
-            }
-        }
-        std::fs::rename(&tmp, &dst).map_err(|e| err(&dst, &e))?;
-        Ok(dst)
-    };
-    let dst = place(primary, object, None)?;
-    for build in &holders[1..] {
-        place(build, &dst, Some(&dst))?;
-    }
-    Ok(dst)
 }
 
 /// The packages an object is installed into (spec 017 FR45): every package of the workspace's,
@@ -383,8 +268,7 @@ fn holders<'a>(entry: &Entry, packages: &'a [(String, PathBuf)]) -> Vec<&'a Path
 /// `lib/lean` of every package of [`holders`]: linked into the first under a temporary name,
 /// renamed into place, made raw there (spec 017 FR52: in place, under its lock; the cache keeps the
 /// compact object, which a rename over the link leaves as it is), its content id checked against
-/// the entry's, then linked into the others. A value store an earlier channel installed there
-/// (`.store.slean`) goes. The pack's path in the first.
+/// the entry's, then linked into the others. The pack's path in the first.
 fn place_pack(
     object: &Path,
     entry: &Entry,
@@ -403,12 +287,11 @@ fn place_pack(
             std::fs::copy(from, &tmp).map_err(|e| err(&tmp, &e))?;
         }
         std::fs::rename(&tmp, &dst).map_err(|e| err(&dst, &e))?;
-        let _ = std::fs::remove_file(lib.join(crate::native::STORE_FILE));
         Ok(dst)
     };
     let dst = place(primary, object)?;
-    let raw = slean_pack::install::raw_path_in(&dst, None).map_err(|e| err(&dst, &e))?;
-    let mut head = [0u8; slean_pack::format::HEADER_LEN];
+    let raw = crate::install::raw_path_in(&dst, None).map_err(|e| err(&dst, &e))?;
+    let mut head = [0u8; crate::format::HEADER_LEN];
     std::fs::File::open(&raw)
         .and_then(|mut f| f.read_exact(&mut head))
         .map_err(|e| err(&raw, &e))?;
@@ -427,79 +310,56 @@ fn place_pack(
     Ok(raw)
 }
 
-/// The regions a store holds of a module, beside its trace in `lib/lean`.
+/// The parts a module's `.olean` files hold, beside its trace in `lib/lean`.
 const REGIONS: [&str; 5] = ["olean", "olean.server", "olean.private", "ir", "ir.sig"];
 
-/// Installs `object` (fetched for `entry`; a delta over `over`, FR8) and its Lake files
-/// (`<package>/lib/lean/...`, `<package>/ir/...`, DEC-4) into `packages` (from [`packages`]), every
-/// Lake file where Lake wrote it, a file already there kept (a local build wins). With
-/// [`Mode::Hydrate`], each module whose trace the Lake files hold gets its hydrated regions beside
-/// it in its package's `lib/lean`; with [`Mode::Store`] (spec 017 FR45), the object becomes a
-/// package's `.store.slean` ([`place_store`]) and nothing is decoded. Then `lake build` replays them.
+/// Installs `object` (fetched for `entry`) and its Lake files (`<package>/lib/lean/...`,
+/// `<package>/ir/...`, DEC-4) into `packages` (from [`packages`]), every Lake file where Lake wrote
+/// it, a file already there kept (a local build wins). With [`Mode::Pack`] the object becomes the
+/// package pack of the packages it holds modules of ([`place_pack`]) and nothing is decoded; with
+/// [`Mode::Hydrate`], each module whose trace the Lake files hold gets its `.olean` files beside it
+/// in its package's `lib/lean`. Then `lake build` replays them.
 pub fn install(
     object: &Path,
     entry: &Entry,
     lake_files: &Path,
-    over: Option<&Path>,
     packages: &[(String, PathBuf)],
     mode: Mode,
 ) -> Result<Installed, String> {
-    let (store, dir) = match mode {
+    let (pack, dir) = match mode {
         Mode::Hydrate => (
             None,
-            Some(hydrated(object, entry, over, &crate::cdn::default_cache())?),
+            Some(hydrated(object, entry, &crate::cdn::default_cache())?),
         ),
-        Mode::Store => (Some(place_store(object, entry, over, packages)?), None),
         Mode::Pack => (Some(place_pack(object, entry, packages)?), None),
     };
     let mut done = unpack_lake_files(lake_files, packages, dir.as_deref())?;
-    done.store = store;
+    done.pack = pack;
     Ok(done)
 }
 
 /// spec 035 FR21: fetches `entry`'s object and Lake files with `fetcher` and installs them as
-/// [`install`] and then [`fill_store`] do, overlapping the work: both downloads run at once, and
-/// with [`Mode::Store`] the Lake files are unpacked while the store's modules fill the region
-/// cache. Nothing is installed before both downloads are verified (a trace without its store
-/// would claim a module built), and everything is done when it returns.
+/// [`install`] does, overlapping the work: both downloads run at once, and with [`Mode::Pack`] the
+/// Lake files are unpacked while the pack is made raw. Nothing is installed before both downloads
+/// are verified (a trace without its module would claim it built), and everything is done when it
+/// returns.
 pub fn fetch_install(
     fetcher: &crate::cdn::Fetcher,
     entry: &Entry,
-    over: Option<&Path>,
     packages: &[(String, PathBuf)],
     mode: Mode,
 ) -> Result<Installed, String> {
     let (object, lake) = fetch_both(fetcher, entry)?;
     if mode == Mode::Hydrate {
-        let done = install(&object, entry, &lake, over, packages, mode)?;
-        fill_store(&done, over, packages)?;
-        return Ok(done);
+        return install(&object, entry, &lake, packages, mode);
     }
-    // spec 035 FR22: a pack is made raw while the Lake files are unpacked; nothing fills a cache.
-    if mode == Mode::Pack {
-        return std::thread::scope(|s| {
-            let unpacked = s.spawn(|| unpack_lake_files(&lake, packages, None));
-            let placed = place_pack(&object, entry, packages);
-            let mut done = unpacked
-                .join()
-                .map_err(|_| format!("{}: installing the Lake files failed", entry.project))??;
-            done.store = Some(placed?);
-            Ok(done)
-        });
-    }
-    let store = place_store(&object, entry, over, packages)?;
     std::thread::scope(|s| {
         let unpacked = s.spawn(|| unpack_lake_files(&lake, packages, None));
-        let placed = Installed {
-            store: Some(store.clone()),
-            ..Installed::default()
-        };
-        let filled = fill_store(&placed, over, packages);
+        let placed = place_pack(&object, entry, packages);
         let mut done = unpacked
             .join()
             .map_err(|_| format!("{}: installing the Lake files failed", entry.project))??;
-        filled?;
-        done.store = Some(store);
+        done.pack = Some(placed?);
         Ok(done)
     })
 }
@@ -525,8 +385,8 @@ pub fn fetch_both(
 }
 
 /// [`install`]'s Lake files, unpacked into `packages`, each where Lake wrote it, a file already
-/// there kept; with `dir` (a [`Mode::Hydrate`] install's hydrated regions), each module's regions
-/// beside its trace.
+/// there kept; with `dir` (a [`Mode::Hydrate`] install's `.olean` files, [`hydrated`]), each
+/// module's files beside its trace.
 fn unpack_lake_files(
     lake_files: &Path,
     packages: &[(String, PathBuf)],
@@ -569,7 +429,7 @@ fn unpack_lake_files(
         if let Some(parent) = dst.parent() {
             std::fs::create_dir_all(parent).map_err(|e| err(parent, &e))?;
         }
-        // A module's trace names its module: its hydrated regions go beside it (Hydrate).
+        // A module's trace names its module: its `.olean` files go beside it (Hydrate).
         if let Some(stem) = rel
             .strip_prefix("lib/lean/")
             .and_then(|r| r.strip_suffix(".trace"))
@@ -605,129 +465,32 @@ fn unpack_lake_files(
 mod tests {
     use super::*;
 
-    /// spec 017 FR45: a fetch installs a package's store unless `SLEAN_OLEAN=1` (perf-daemon:
+    /// spec 017 FR45: a fetch installs a package pack unless `SLEAN_OLEAN=1` (perf-daemon:
     /// slean-lake's rule; the old opt-in variable is gone).
     #[test]
     fn install_mode_follows_native_slean() {
         use std::ffi::OsStr;
-        assert_eq!(mode_in(None), Mode::Store);
+        assert_eq!(mode_in(None), Mode::Pack);
         assert_eq!(mode_in(Some(OsStr::new("1"))), Mode::Hydrate);
-        assert_eq!(mode_in(Some(OsStr::new("0"))), Mode::Store);
+        assert_eq!(mode_in(Some(OsStr::new("0"))), Mode::Pack);
     }
 
-    /// spec 017 FR45: with [`Mode::Store`], an object becomes the store of every dependency it pins,
-    /// `lib/lean/.store.slean`, its Lake files go where Lake wrote them, and nothing is hydrated; a
-    /// delta whose base is not the given Lean core is refused.
-    #[test]
-    fn objects_install_as_a_package_store_for_native_builds() {
-        let d = std::env::temp_dir().join(format!("slean-cdn-store-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        let ws = d.join("ws");
-        std::fs::create_dir_all(&ws).unwrap();
-        std::fs::write(
-            ws.join("lake-manifest.json"),
-            r#"{"name": "root", "packages": [{"name": "dep", "type": "git", "rev": "abc"}, {"name": "dep2", "type": "git", "rev": "def"}, {"name": "other", "type": "git", "rev": "ghi"}]}"#,
-        )
-        .unwrap();
-        // Not decoded in Store mode: any bytes stand for the object.
-        let object = d.join("object.slean");
-        std::fs::write(&object, b"a store").unwrap();
-        let mut tar = tar::Builder::new(Vec::new());
-        for (path, bytes) in [
-            ("dep/lib/lean/Dep.trace", &b"{}"[..]),
-            ("dep/lib/lean/Dep.ilean", b"i"),
-        ] {
-            let mut h = tar::Header::new_gnu();
-            h.set_size(bytes.len() as u64);
-            h.set_mode(0o644);
-            h.set_cksum();
-            tar.append_data(&mut h, path, bytes).unwrap();
-        }
-        let tarred = tar.into_inner().unwrap();
-        let lake = d.join("lake.tar.zst");
-        std::fs::write(&lake, zstd::encode_all(&tarred[..], 1).unwrap()).unwrap();
-        let mut entry = Entry {
-            project: "dep".into(),
-            digest: String::new(),
-            size: 7,
-            content_id: "0".repeat(32),
-            roots: vec![],
-            modules: vec!["Dep".into()],
-            modules_asset: None,
-            lake_files: None,
-            packages: vec![
-                PackageRev {
-                    name: "dep".into(),
-                    rev: "abc".into(),
-                },
-                PackageRev {
-                    name: "dep2".into(),
-                    rev: "def".into(),
-                },
-            ],
-            base: None,
-        };
-        let packages = packages(&ws).unwrap();
-        let done = install(&object, &entry, &lake, None, &packages, Mode::Store).unwrap();
-        let lib = ws
-            .canonicalize()
-            .unwrap()
-            .join(".lake/packages/dep/.lake/build/lib/lean");
-        assert_eq!(
-            done.store.as_deref(),
-            Some(lib.join(".store.slean").as_path())
-        );
-        assert_eq!(std::fs::read(lib.join(".store.slean")).unwrap(), b"a store");
-        assert_eq!(std::fs::read(lib.join("Dep.ilean")).unwrap(), b"i");
-        assert!(lib.join("Dep.trace").is_file());
-        assert!(!lib.join("Dep.olean").exists(), "nothing hydrated");
-        assert_eq!((done.modules, done.written), (1, 2));
-        // Every pinned package holds it as its store too, so that `lake env lean` finds its modules
-        // by the search path's per-directory rule; a package the object does not hold has none.
-        let pkgs = ws.canonicalize().unwrap().join(".lake/packages");
-        let dep2 = pkgs.join("dep2/.lake/build/lib/lean/.store.slean");
-        assert_eq!(std::fs::read(&dep2).unwrap(), b"a store");
-        assert!(
-            !pkgs
-                .join("other/.lake/build/lib/lean/.store.slean")
-                .exists()
-        );
-        // spec 017 DEC-7: its modules then fill the region cache; an object that is no store fails
-        // loudly, and an install that placed no store has nothing to fill.
-        match crate::native::cache_root() {
-            Some(_) => {
-                let e = fill_store(&done, None, &packages).unwrap_err();
-                assert!(e.contains("not a readable store"), "{e}");
-            }
-            None => assert_eq!(fill_store(&done, None, &packages), Ok(None)),
-        }
-        let none = Installed::default();
-        assert_eq!(fill_store(&none, None, &packages), Ok(Some(0)));
-        // A delta over a Lean core this toolchain does not have is refused.
-        entry.base = Some("1".repeat(32));
-        let e = install(&object, &entry, &lake, None, &packages, Mode::Store).unwrap_err();
-        assert!(e.contains("a delta over"), "{e}");
-        let _ = std::fs::remove_dir_all(d);
+    /// A compact package pack (no modules) and its content id, standing for an object.
+    fn compact_object() -> (Vec<u8>, String) {
+        use crate::format::{Profile, Ref, value_kind};
+        let mut v = crate::tables::ValueTable::default();
+        let a = v.intern(value_kind::CTOR, 0, &[Ref::Scalar(1), Ref::Scalar(2)], &[]);
+        v.intern(value_kind::ARRAY, 0, &[Ref::Value(a)], &[3; 9]);
+        let sections: Vec<crate::write::Section> =
+            crate::write::value_sections(&v).into_iter().collect();
+        let raw = crate::write::to_bytes(Profile::Package, "lean v4.36.0", &sections).0;
+        let id = hex(&raw[48..64]);
+        let pack = crate::raw::Pack::open(std::sync::Arc::new(raw)).unwrap();
+        (crate::compact::encode(&pack, 3).unwrap(), id)
     }
 
-    /// spec 035 FR21: a fetch and install downloads the object and its Lake files at once and
-    /// installs both, the Lake files unpacked while the store fills the region cache; nothing is
-    /// installed when either download fails, so no trace claims a module whose store is missing.
-    #[test]
-    fn fetch_install_overlaps_and_installs_nothing_half_fetched() {
-        let d = std::env::temp_dir().join(format!("slean-cdn-fetchinst-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        let (ws, release) = (d.join("ws"), d.join("release"));
-        std::fs::create_dir_all(&ws).unwrap();
-        std::fs::create_dir_all(&release).unwrap();
-        std::fs::write(
-            ws.join("lake-manifest.json"),
-            r#"{"name": "root", "packages": [{"name": "dep", "type": "git", "rev": "abc"}]}"#,
-        )
-        .unwrap();
-        let object = d.join("object.slean");
-        std::fs::write(&object, b"a store").unwrap();
-        let (size, digest) = crate::cdn::digest_file(&object).unwrap();
+    /// Lake files holding `dep`'s module `Dep`: its trace and `.ilean`.
+    fn lake_files(d: &Path) -> PathBuf {
         let mut tar = tar::Builder::new(Vec::new());
         for (path, bytes) in [
             ("dep/lib/lean/Dep.trace", &b"{}"[..]),
@@ -745,12 +508,104 @@ mod tests {
             zstd::encode_all(&tar.into_inner().unwrap()[..], 1).unwrap(),
         )
         .unwrap();
+        lake
+    }
+
+    /// spec 035 FR22, spec 017 FR45: with [`Mode::Pack`], an object becomes the package pack of
+    /// every dependency it pins, `lib/lean/cdn.package.slean`, made raw in the first and linked
+    /// into the others (the cache's compact copy kept as it is), its Lake files go where Lake wrote
+    /// them, and nothing is hydrated; an object that is not the content id its entry names is
+    /// refused.
+    #[test]
+    fn objects_install_as_a_package_pack_for_native_builds() {
+        let d = std::env::temp_dir().join(format!("slean-cdn-pack-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let ws = d.join("ws");
+        std::fs::create_dir_all(&ws).unwrap();
+        std::fs::write(
+            ws.join("lake-manifest.json"),
+            r#"{"name": "root", "packages": [{"name": "dep", "type": "git", "rev": "abc"}, {"name": "dep2", "type": "git", "rev": "def"}, {"name": "other", "type": "git", "rev": "ghi"}]}"#,
+        )
+        .unwrap();
+        let (compact, id) = compact_object();
+        let object = d.join("object.slean");
+        std::fs::write(&object, &compact).unwrap();
+        let lake = lake_files(&d);
+        let mut entry = Entry {
+            project: "dep".into(),
+            digest: String::new(),
+            size: compact.len() as u64,
+            content_id: id,
+            roots: vec![],
+            modules: vec!["Dep".into()],
+            modules_asset: None,
+            lake_files: None,
+            packages: vec![
+                PackageRev {
+                    name: "dep".into(),
+                    rev: "abc".into(),
+                },
+                PackageRev {
+                    name: "dep2".into(),
+                    rev: "def".into(),
+                },
+            ],
+        };
+        let packages = packages(&ws).unwrap();
+        let done = install(&object, &entry, &lake, &packages, Mode::Pack).unwrap();
+        let pkgs = ws.canonicalize().unwrap().join(".lake/packages");
+        let lib = pkgs.join("dep/.lake/build/lib/lean");
+        assert_eq!(done.pack.as_deref(), Some(lib.join(PACK_FILE).as_path()));
+        let raw = std::fs::read(lib.join(PACK_FILE)).unwrap();
+        assert!(crate::raw::is_pack(&raw) && !crate::compact::is_compact(&raw));
+        assert_eq!(std::fs::read(&object).unwrap(), compact, "the cache's copy");
+        assert_eq!(std::fs::read(lib.join("Dep.ilean")).unwrap(), b"i");
+        assert!(lib.join("Dep.trace").is_file());
+        assert!(!lib.join("Dep.olean").exists(), "nothing hydrated");
+        assert_eq!((done.modules, done.written), (1, 2));
+        // Every pinned package holds it too, so that `lake env lean` finds its modules by the
+        // search path's per-directory rule; a package the object does not hold has none.
+        let dep2 = pkgs.join("dep2/.lake/build/lib/lean").join(PACK_FILE);
+        assert_eq!(std::fs::read(&dep2).unwrap(), raw);
+        assert!(
+            !pkgs
+                .join("other/.lake/build/lib/lean")
+                .join(PACK_FILE)
+                .exists()
+        );
+        // Another content id than the entry's is refused.
+        entry.content_id = "1".repeat(32);
+        let e = install(&object, &entry, &lake, &packages, Mode::Pack).unwrap_err();
+        assert!(e.contains("the index names"), "{e}");
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// spec 035 FR21: a fetch and install downloads the object and its Lake files at once and
+    /// installs both, the Lake files unpacked while the pack is made raw; nothing is installed
+    /// when either download fails, so no trace claims a module whose pack is missing.
+    #[test]
+    fn fetch_install_overlaps_and_installs_nothing_half_fetched() {
+        let d = std::env::temp_dir().join(format!("slean-cdn-fetchinst-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let (ws, release) = (d.join("ws"), d.join("release"));
+        std::fs::create_dir_all(&ws).unwrap();
+        std::fs::create_dir_all(&release).unwrap();
+        std::fs::write(
+            ws.join("lake-manifest.json"),
+            r#"{"name": "root", "packages": [{"name": "dep", "type": "git", "rev": "abc"}]}"#,
+        )
+        .unwrap();
+        let (compact, id) = compact_object();
+        let object = d.join("object.slean");
+        std::fs::write(&object, &compact).unwrap();
+        let (size, digest) = crate::cdn::digest_file(&object).unwrap();
+        let lake = lake_files(&d);
         let (lake_size, lake_digest) = crate::cdn::digest_file(&lake).unwrap();
         let mut entry = Entry {
             project: "dep".into(),
             digest,
             size,
-            content_id: "0".repeat(32),
+            content_id: id,
             roots: vec![],
             modules: vec!["Dep".into()],
             modules_asset: None,
@@ -759,7 +614,6 @@ mod tests {
                 name: "dep".into(),
                 rev: "abc".into(),
             }],
-            base: None,
         };
         entry.lake_files = Some(crate::cdn::Asset {
             name: entry.lake_files_name(),
@@ -778,25 +632,17 @@ mod tests {
             .join(".lake/packages/dep/.lake/build/lib/lean");
         // Only the Lake files on the channel: nothing installed.
         std::fs::copy(&lake, release.join(entry.lake_files_name())).unwrap();
-        assert!(fetch_install(&fetcher, &entry, None, &packages, Mode::Store).is_err());
-        assert!(!lib.join("Dep.trace").exists(), "a trace without its store");
-        assert!(!lib.join(".store.slean").exists());
-        // Both: the store placed and the Lake files unpacked, whether or not the region cache
-        // takes the store (these bytes are no store).
+        assert!(fetch_install(&fetcher, &entry, &packages, Mode::Pack).is_err());
+        assert!(!lib.join("Dep.trace").exists(), "a trace without its pack");
+        assert!(!lib.join(PACK_FILE).exists());
+        // Both: the pack placed and the Lake files unpacked.
         std::fs::copy(&object, release.join(entry.file_name())).unwrap();
-        let r = fetch_install(&fetcher, &entry, None, &packages, Mode::Store);
-        match crate::native::cache_root() {
-            Some(_) => assert!(r.unwrap_err().contains("not a readable store")),
-            None => {
-                let done = r.unwrap();
-                assert_eq!((done.modules, done.written), (1, 2));
-                assert_eq!(
-                    done.store.as_deref(),
-                    Some(lib.join(".store.slean").as_path())
-                );
-            }
-        }
-        assert_eq!(std::fs::read(lib.join(".store.slean")).unwrap(), b"a store");
+        let done = fetch_install(&fetcher, &entry, &packages, Mode::Pack).unwrap();
+        assert_eq!((done.modules, done.written), (1, 2));
+        assert_eq!(done.pack.as_deref(), Some(lib.join(PACK_FILE).as_path()));
+        assert!(crate::raw::is_pack(
+            &std::fs::read(lib.join(PACK_FILE)).unwrap()
+        ));
         assert_eq!(std::fs::read(lib.join("Dep.ilean")).unwrap(), b"i");
         assert!(lib.join("Dep.trace").is_file());
         let _ = std::fs::remove_dir_all(d);
@@ -810,10 +656,8 @@ mod tests {
         let ch = crate::cdn::Channel {
             lean_version: "4.36.0".into(),
             lean_githash: "0".repeat(40),
-            format: 6,
-            layout: 2,
-            revision: 0,
-            pack: 0,
+            revision: 1,
+            pack: 2,
         };
         for off in [
             Some("0"),
@@ -828,15 +672,15 @@ mod tests {
             assert_eq!(
                 base_url_for(on, &ch).as_deref(),
                 Some(
-                    format!("https://github.com/{OFFICIAL_REPO}/releases/download/v4.36.0-f6.2")
+                    format!("https://github.com/{OFFICIAL_REPO}/releases/download/v4.36.0-pk2.1")
                         .as_str()
                 ),
                 "{on:?}"
             );
         }
         assert_eq!(
-            base_url_for(Some("file:///srv/mirror/v4.36.0-f6.2/"), &ch).as_deref(),
-            Some("file:///srv/mirror/v4.36.0-f6.2")
+            base_url_for(Some("file:///srv/mirror/v4.36.0-pk2.1/"), &ch).as_deref(),
+            Some("file:///srv/mirror/v4.36.0-pk2.1")
         );
     }
 

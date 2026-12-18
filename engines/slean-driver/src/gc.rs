@@ -80,7 +80,7 @@ pub fn main(args: &[String]) -> i32 {
     if has("exact-index") {
         slean_lean::meta::exact_index::gc();
     }
-    slean_db::cdn::gc_cache(&root.join("cdn"), Path::new(""));
+    slean_pack::cdn::gc_cache(&root.join("cdn"), Path::new(""));
     // slean-db's unpacked compact databases (spec 017 FR39): whole files, safe to remove while mapped.
     slean_base::evict_lru(
         &root.join("unpacked-db"),

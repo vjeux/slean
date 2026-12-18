@@ -24,7 +24,7 @@ use std::sync::{Arc, Mutex};
 
 /// spec 015, spec 031 FR84: the workspace as the AOT library sees it, once slean's `lake build`
 /// (slean-lake, the one Lake) built it: its packages as its manifest lists them (the root first:
-/// `slean_db::cdn::install::packages`), each package module whose IR is in its library directory (a
+/// `slean_pack::cdn::install::packages`), each package module whose IR is in its library directory (a
 /// module's `.ir`, else, outside the module system, its `.olean`), and the toolchain's sysroot.
 pub struct AotWorkspace {
     pub packages: Vec<AotPackage>,
@@ -51,7 +51,7 @@ impl AotWorkspace {
     /// The workspace at `dir`, its packages' library directories scanned for their modules'
     /// IR, with the toolchain `sysroot`.
     pub fn scan(dir: &Path, sysroot: &Path) -> Result<AotWorkspace, String> {
-        let listed = slean_db::cdn::install::packages(dir)?;
+        let listed = slean_pack::cdn::install::packages(dir)?;
         let mut packages = Vec::new();
         let mut modules = Vec::new();
         for (name, build_dir) in listed {
@@ -444,7 +444,7 @@ fn update_running(root: &Path) -> bool {
 /// is running (it finishes; a later command starts the next). The generation is the current one:
 /// a newer `slean build` still supersedes it, and it supersedes nothing.
 fn auto_update_plan(dir: &Path) -> Option<(PathBuf, u64)> {
-    let packages = slean_db::cdn::install::packages(dir).ok()?;
+    let packages = slean_pack::cdn::install::packages(dir).ok()?;
     if packages.len() < 2 {
         return None;
     }

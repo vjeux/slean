@@ -18,10 +18,11 @@ slean-image = { path = "../slean-image" }
 slean-cadical = { path = "../slean-cadical" }
 # Lean data structures' Rust ports, called directly (spec 016).
 slean-olean = { path = "../slean-olean" }
-# spec 035 FR8: the toolchain's Lean core, written into lib/lean from its store on first use.
 # spec 017 FR46: `slean export` finds modules held in `.slean` files and stores.
 # `slean snapshot` (spec 032 FR11).
 slean-db = { path = "../slean-db" }
+# spec 035: slean-cdn's workspace packages (AOT) and its cache (`slean gc`).
+slean-pack = { path = "../slean-pack" }
 slean-frontend = { path = "../../ports/slean-frontend" }
 slean-lean = { path = "../../ports/slean-lean" }
 slean-kernel = { path = "../slean-kernel" }

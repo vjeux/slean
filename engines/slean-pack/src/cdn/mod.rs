@@ -1,15 +1,12 @@
-//! slean-cdn (spec 035): the index of prebuilt `.slean` databases a channel publishes, and their
+//! slean-cdn (spec 035): the index of prebuilt package packs a channel publishes, and their
 //! verified, resumable fetch into the cache, shared by slean and the bootstrapper (DEC-2).
 //!
-//! An object is a closure database named by its file's BLAKE3-256 digest (FR1, DEC-1); a channel
-//! is one Lean build and database format (Lean version and githash, `crate::format::VERSION`,
-//! `values::LAYOUT`), with one `index.json` (FR2). Downloads go through the system's `curl`
-//! (`-fL`, resuming with `-C -`), so that slean carries no TLS stack (DEC-2). A fetched object is
-//! data: this crate only downloads, checks and names files.
+//! An object is a compact package pack (FR22, spec 017 FR52, FR53) named by its file's BLAKE3-256
+//! digest (FR1, DEC-1); a channel is one Lean build and pack revision (Lean version and githash,
+//! `crate::format::REVISION`), with one `index.json` (FR2). Downloads go through the system's
+//! `curl` (`-fL`, resuming with `-C -`), so that slean carries no TLS stack (DEC-2). A fetched
+//! object is data: this module only downloads, checks, names and installs files.
 
-#![forbid(unsafe_code)]
-
-pub mod core;
 pub mod install;
 
 use serde::{Deserialize, Serialize};
@@ -28,74 +25,44 @@ pub const SLEAN_REPO: &str = "vjeux/slean";
 pub const CDN_REPO: &str = "vjeux/slean-cdn";
 
 /// The CDN's revision of the channels this build reads and publishes: the second number of a
-/// channel's tag (FR3, DEC-7). A channel's objects are deltas over the Lean core of the toolchains
-/// that read it (FR8), so a release whose core store changes takes a new revision: `v4.36.0-f6.3`
-/// serves v4.36.0-slean.1.2.0, `v4.36.0-f6.4` serves 1.3.0 and 1.3.1, whose store records Lake's part
-/// hashes and keeps its module table raw (spec 017 FR45, FR49), and `v4.36.0-f7.5` the builds of value
-/// store layout 4 (database format 7, Dec 14), which nothing serves until its objects are published.
-pub const REVISION: u32 = 5;
+/// channel's tag (FR3, DEC-7, FR22). `v4.36.0-pk2.1` serves the toolchains whose Lean core is a
+/// package pack of pack revision 2. (The channels of value stores, `v4.36.0-f6.3` to `-f7.5`, served
+/// the releases up to 1.5, whose objects were deltas over their Lean core's store.)
+pub const REVISION: u32 = 1;
 
-/// The CDN's revision of the channels of packs (spec 035 FR22: an object is a compact package pack,
-/// spec 017 DEC-9), the second number of their tags: `v4.36.0-pk2.1` serves the toolchains whose
-/// Lean core is a package pack of pack revision 2.
-pub const PACK_REVISION: u32 = 1;
+/// The pack revision this slean reads and publishes (FR22).
+pub const PACK: u32 = crate::format::REVISION;
 
-/// The pack revision this slean reads and publishes in a channel of packs (FR22).
-pub const PACK: u32 = slean_pack::format::REVISION;
+/// The Lean core's package pack in a toolchain's `lib/lean` (spec 017 FR52).
+pub const CORE_PACK: &str = crate::install::CORE;
 
-/// The Lean core's package pack in a toolchain's `lib/lean`, whose presence makes the toolchain
-/// read a channel of packs (FR22).
-pub const CORE_PACK: &str = slean_pack::install::CORE;
-
-/// One Lean build and database format: the key of an index (FR2, spec 035 Terms).
+/// One Lean build and pack revision: the key of an index (FR2, FR22, spec 035 Terms).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Channel {
     /// `4.36.0`.
     pub lean_version: String,
-    /// `lean --githash`: every hydrated file carries it, and Lean refuses another build's parts.
+    /// `lean --githash`: every module file an object gives back carries it, and Lean refuses
+    /// another build's parts.
     pub lean_githash: String,
-    /// `crate::format::VERSION`.
-    pub format: u32,
-    /// `crate::values::LAYOUT`.
-    pub layout: u32,
-    /// The CDN's revision ([`REVISION`], DEC-7). Indexes written before revision 4 have none: their
-    /// revision is their layout.
-    #[serde(default, skip_serializing_if = "is_zero")]
+    /// The CDN's revision ([`REVISION`], DEC-7).
     pub revision: u32,
-    /// spec 035 FR22: the pack revision of a channel of packs (`slean_pack::format::REVISION`), whose
-    /// objects are compact package packs; 0 for a channel of value stores.
-    #[serde(default, skip_serializing_if = "is_zero")]
+    /// The pack revision of its objects ([`PACK`]).
     pub pack: u32,
 }
 
-fn is_zero(n: &u32) -> bool {
-    *n == 0
-}
-
 impl Channel {
-    /// The channel's release tag on the CDN repository (FR3, DEC-7): `v4.36.0-f6.4`; a channel of
-    /// packs (FR22) `v4.36.0-pk2.1`.
+    /// The channel's release tag on the CDN repository (FR3, DEC-7, FR22): `v4.36.0-pk2.1`.
     pub fn tag(&self) -> String {
-        if self.pack != 0 {
-            return format!("v{}-pk{}.{}", self.lean_version, self.pack, self.revision);
-        }
-        let revision = if self.revision == 0 {
-            self.layout
-        } else {
-            self.revision
-        };
-        format!("v{}-f{}.{revision}", self.lean_version, self.format)
+        format!("v{}-pk{}.{}", self.lean_version, self.pack, self.revision)
     }
 
-    /// spec 035 FR22: the channel of packs of the Lean `lean_version` built as `lean_githash`, which
-    /// this slean reads and publishes.
-    pub fn of_packs(lean_version: &str, lean_githash: &str) -> Channel {
+    /// The channel of the Lean `lean_version` built as `lean_githash` that this slean reads and
+    /// publishes (FR22).
+    pub fn of(lean_version: &str, lean_githash: &str) -> Channel {
         Channel {
             lean_version: lean_version.to_string(),
             lean_githash: lean_githash.to_string(),
-            format: 0,
-            layout: 0,
-            revision: PACK_REVISION,
+            revision: REVISION,
             pack: PACK,
         }
     }
@@ -110,7 +77,8 @@ pub struct Entry {
     pub digest: String,
     /// The object file's size in bytes.
     pub size: u64,
-    /// The value store's content id (lowercase hex), which names its hydrated modules (FR1).
+    /// The pack's content id, its first 16 bytes (lowercase hex), which names its hydrated
+    /// modules (FR1).
     pub content_id: String,
     /// The closure's roots: display and audit only.
     #[serde(default)]
@@ -130,10 +98,6 @@ pub struct Entry {
     /// workspace whose `lake-manifest.json` pins every one of them at that revision can use it.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub packages: Vec<PackageRev>,
-    /// For a delta store (FR8), the content id of the store it is written against: the
-    /// toolchain's Lean core (spec 035 FR8), whose objects it does not repeat.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub base: Option<String>,
 }
 
 /// A Lake package at a git revision (DEC-5).
@@ -188,21 +152,20 @@ pub struct Index {
     pub objects: Vec<Entry>,
 }
 
-/// What a fetcher can read: the database format versions and value store layouts it knows (FR2).
-#[derive(Clone, Copy, Debug)]
-pub struct Known<'a> {
-    pub formats: &'a [u32],
-    pub layouts: &'a [u32],
-    /// The pack revisions of the channels of packs it reads (FR22).
-    pub packs: &'a [u32],
-}
-
 impl Index {
-    /// Parses and checks an index (FR2): refuses a schema, format version or layout this fetcher
-    /// does not know, and an entry that is not well formed.
-    pub fn parse(json: &str, known: Known) -> Result<Index, String> {
-        let mut index: Index =
+    /// Parses and checks an index (FR2): refuses a schema or pack revision this fetcher does not
+    /// know (it reads [`PACK`]'s), an entry that is not well formed, and one naming a base (FR20:
+    /// an object is self-contained).
+    pub fn parse(json: &str) -> Result<Index, String> {
+        let v: serde_json::Value =
             serde_json::from_str(json).map_err(|e| format!("index.json: {e}"))?;
+        if v["objects"]
+            .as_array()
+            .is_some_and(|os| os.iter().any(|o| !o["base"].is_null()))
+        {
+            return Err("index.json: an object is a delta over a base, which no pack is".into());
+        }
+        let mut index: Index = serde_json::from_value(v).map_err(|e| format!("index.json: {e}"))?;
         if index.schema > SCHEMA {
             return Err(format!(
                 "index.json: schema {} is newer than this slean's {SCHEMA}",
@@ -210,27 +173,15 @@ impl Index {
             ));
         }
         let c = &index.channel;
-        if c.pack != 0 {
-            if !known.packs.contains(&c.pack) {
-                return Err(format!(
-                    "index.json: channel {} (pack revision {}) is not one this slean reads",
-                    c.tag(),
-                    c.pack
-                ));
-            }
-        } else if !known.formats.contains(&c.format) || !known.layouts.contains(&c.layout) {
+        if c.pack != PACK {
             return Err(format!(
-                "index.json: channel {} (format {}, layout {}) is not one this slean reads",
+                "index.json: channel {} (pack revision {}) is not one this slean reads",
                 c.tag(),
-                c.format,
-                c.layout
+                c.pack
             ));
         }
         for e in &mut index.objects {
-            if !is_hex(&e.digest, 64)
-                || !is_hex(&e.content_id, 32)
-                || e.base.as_deref().is_some_and(|b| !is_hex(b, 32))
-            {
+            if !is_hex(&e.digest, 64) || !is_hex(&e.content_id, 32) {
                 return Err(format!(
                     "index.json: {}: a digest is 64 and a content id 32 lowercase hex digits",
                     e.project
@@ -445,7 +396,7 @@ impl Fetcher {
     }
 
     /// The channel's index (FR2), downloaded afresh: it is the one asset that changes.
-    pub fn fetch_index(&self, known: Known) -> Result<Index, String> {
+    pub fn fetch_index(&self) -> Result<Index, String> {
         std::fs::create_dir_all(&self.cache)
             .map_err(|e| format!("{}: {e}", self.cache.display()))?;
         let tmp = self
@@ -456,7 +407,7 @@ impl Fetcher {
             std::fs::read_to_string(&tmp).map_err(|e| format!("{}: {e}", tmp.display()))
         });
         let _ = std::fs::remove_file(&tmp);
-        Index::parse(&text?, known)
+        Index::parse(&text?)
     }
 
     fn download(&self, url: &str, to: &Path, resume: bool) -> Result<(), String> {
@@ -599,12 +550,6 @@ pub fn default_cache() -> PathBuf {
 mod tests {
     use super::*;
 
-    const KNOWN: Known = Known {
-        formats: &[6],
-        layouts: &[1],
-        packs: &[crate::cdn::PACK],
-    };
-
     fn scratch(name: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("slean-cdn-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
@@ -613,18 +558,9 @@ mod tests {
     }
 
     fn channel() -> Channel {
-        Channel {
-            lean_version: "4.36.0".into(),
-            lean_githash: "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9".into(),
-            format: 6,
-            layout: 1,
-            revision: 0,
-            pack: 0,
-        }
+        Channel::of("4.36.0", "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9")
     }
 
-    /// spec 035 FR15, DEC-16: a channel's tag names the CDN's revision; the indexes written before
-    /// revision 4 carry none, and their tag names their layout, as they were published.
     /// spec 035 DEC-11: a page's body through the system's curl, as a file's is written (the one
     /// helper slean's tools fetch with), and an error for a missing one.
     #[test]
@@ -642,37 +578,26 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
+    /// spec 035 FR15, DEC-16, FR22: a channel's tag names its pack revision and the CDN's
+    /// revision; the channel `v4.36.0-pk2.1` was published with the fields of a channel of value
+    /// stores (`format` and `layout`, 0), which a reader ignores.
     #[test]
     fn channel_tags_name_the_cdn_revision() {
-        // This build's: database format 7, store layout 4.
-        let ch = Channel {
-            format: 7,
-            layout: 4,
-            revision: REVISION,
-            pack: 0,
-            ..channel()
-        };
-        assert_eq!(ch.tag(), "v4.36.0-f7.5");
-        assert!(
-            serde_json::to_string(&ch)
-                .unwrap()
-                .contains("\"revision\":5")
-        );
-        // 1.3.x's channel, database format 6 and layout 3, is not this build's.
-        let f64 = Channel {
-            format: 6,
-            layout: 3,
-            revision: 4,
-            pack: 0,
-            ..channel()
-        };
-        assert_eq!(f64.tag(), "v4.36.0-f6.4");
-        assert_ne!(f64.tag(), ch.tag());
-        let old: Channel = serde_json::from_str(
-            r#"{"lean_version": "4.36.0", "lean_githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9", "format": 6, "layout": 3}"#,
+        let ch = channel();
+        assert_eq!(ch.tag(), format!("v4.36.0-pk{PACK}.{REVISION}"));
+        let json = serde_json::to_string(&ch).unwrap();
+        assert!(json.contains(&format!("\"revision\":{REVISION}")), "{json}");
+        assert!(json.contains(&format!("\"pack\":{PACK}")), "{json}");
+        let published: Channel = serde_json::from_str(
+            r#"{"lean_version": "4.36.0", "lean_githash": "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9", "format": 0, "layout": 0, "revision": 1, "pack": 2}"#,
         )
         .unwrap();
-        assert_eq!((old.revision, old.tag().as_str()), (0, "v4.36.0-f6.3"));
+        assert_eq!(published.tag(), "v4.36.0-pk2.1");
+        let later = Channel {
+            revision: REVISION + 1,
+            ..channel()
+        };
+        assert_ne!(later.tag(), ch.tag());
     }
 
     /// An object with these bytes, published in `dir`, and its entry.
@@ -689,7 +614,6 @@ mod tests {
             modules_asset: None,
             lake_files: None,
             packages: vec![],
-            base: None,
         }
     }
 
@@ -701,10 +625,10 @@ mod tests {
         }
     }
 
-    /// spec 035 FR15: a channel's release tag names its Lean version, format version and layout.
+    /// spec 035 FR15, FR22: a channel's release tag names its Lean version and pack revision.
     #[test]
-    fn channels_are_tagged_by_lean_format_and_layout() {
-        assert_eq!(channel().tag(), "v4.36.0-f6.1");
+    fn channels_are_tagged_by_lean_and_pack_revision() {
+        assert!(channel().tag().starts_with(&format!("v4.36.0-pk{PACK}.")));
     }
 
     /// spec 035 FR14: an index round-trips, unknown fields are ignored, and a newer schema, an
@@ -822,7 +746,6 @@ mod tests {
             modules_asset: None,
             lake_files: None,
             packages: vec![],
-            base: None,
         };
         let index = Index {
             schema: SCHEMA,
@@ -830,33 +753,25 @@ mod tests {
             objects: vec![entry],
         };
         let json = serde_json::to_string(&index).unwrap();
-        let back = Index::parse(&json, KNOWN).unwrap();
+        let back = Index::parse(&json).unwrap();
         assert_eq!(
             back.objects[0].modules,
             ["Init", "Lean"],
             "modules are sorted"
         );
-        // FR8: a delta store's entry names its base by content id.
-        let mut delta = index.clone();
-        delta.objects[0].base = Some("c".repeat(32));
-        let back = Index::parse(&serde_json::to_string(&delta).unwrap(), KNOWN).unwrap();
-        assert_eq!(back.objects[0].base.as_deref(), Some(&*"c".repeat(32)));
-        delta.objects[0].base = Some("not a content id".into());
-        assert!(Index::parse(&serde_json::to_string(&delta).unwrap(), KNOWN).is_err());
         let mut v: serde_json::Value = serde_json::from_str(&json).unwrap();
         v["later_field"] = serde_json::json!(1);
-        assert!(
-            Index::parse(&v.to_string(), KNOWN).is_ok(),
-            "unknown fields"
-        );
+        assert!(Index::parse(&v.to_string()).is_ok(), "unknown fields");
         let with = |f: &dyn Fn(&mut serde_json::Value)| {
             let mut v: serde_json::Value = serde_json::from_str(&json).unwrap();
             f(&mut v);
-            Index::parse(&v.to_string(), KNOWN)
+            Index::parse(&v.to_string())
         };
         assert!(with(&|v| v["schema"] = serde_json::json!(SCHEMA + 1)).is_err());
-        assert!(with(&|v| v["channel"]["format"] = serde_json::json!(7)).is_err());
-        assert!(with(&|v| v["channel"]["layout"] = serde_json::json!(2)).is_err());
+        assert!(with(&|v| v["channel"]["pack"] = serde_json::json!(PACK + 1)).is_err());
+        // FR20: an object is self-contained: an entry naming a base (a value store's delta) is
+        // refused.
+        assert!(with(&|v| v["objects"][0]["base"] = serde_json::json!("c".repeat(32))).is_err());
         assert!(with(&|v| v["objects"][0]["digest"] = serde_json::json!("A".repeat(64))).is_err());
         assert!(with(&|v| v["objects"][0]["content_id"] = serde_json::json!("b")).is_err());
     }
@@ -939,7 +854,6 @@ mod tests {
             modules_asset: None,
             lake_files: None,
             packages,
-            base: None,
         };
         let index = Index {
             schema: SCHEMA,
@@ -1041,13 +955,20 @@ mod tests {
         )
         .unwrap();
         let f = fetcher(&release, &cache);
-        assert_eq!(f.fetch_index(KNOWN).unwrap(), index);
-        let unknown = Known {
-            formats: &[5],
-            layouts: &[1],
-            packs: &[crate::cdn::PACK],
+        assert_eq!(f.fetch_index().unwrap(), index);
+        let other = Index {
+            channel: Channel {
+                pack: PACK + 1,
+                ..channel()
+            },
+            ..index
         };
-        assert!(f.fetch_index(unknown).is_err());
+        std::fs::write(
+            release.join("index.json"),
+            serde_json::to_string(&other).unwrap(),
+        )
+        .unwrap();
+        assert!(f.fetch_index().is_err(), "another pack revision's channel");
         let _ = std::fs::remove_dir_all(d);
     }
 

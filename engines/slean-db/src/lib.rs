@@ -5,7 +5,6 @@
 #![forbid(unsafe_code)]
 
 pub mod build;
-pub mod cdn;
 mod check;
 pub mod compact;
 pub mod dtree;

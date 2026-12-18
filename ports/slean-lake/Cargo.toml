@@ -16,11 +16,12 @@ slean-init = { path = "../slean-init" }
 # slean-frontend, so the build order is unchanged).
 slean-lean = { path = "../slean-lean" }
 slean-base = { path = "../../engines/slean-base" }
-# spec 035 FR16: prebuilt dependencies from the CDN (src/cdn.rs).
 # The elaborator's Rust throwError/logAt/withIsolatedStreams, for the TOML and DSL elaborators
 # (no compiled specializations of those monad-generic helpers).
 # spec 017 FR46: `SLEAN_OLEAN=1` (`slean_db::native::olean_only`) for the builtin linters' header read.
 slean-db = { path = "../../engines/slean-db" }
+# spec 035 FR16, FR22: prebuilt dependencies from the CDN (src/cdn.rs).
+slean-pack = { path = "../../engines/slean-pack" }
 slean-olean = { path = "../../engines/slean-olean" }
 serde_json = { workspace = true }
 # spec 017 FR22: a module whose region files do not validate is rebuilt from its source.

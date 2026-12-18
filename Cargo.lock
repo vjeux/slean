@@ -1096,13 +1096,11 @@ dependencies = [
  "num-bigint",
  "rayon",
  "rustc-hash",
- "serde",
  "serde_json",
  "slean-base",
  "slean-olean",
  "slean-pack",
  "slean-term",
- "tar",
  "zstd",
 ]
 
@@ -1129,6 +1127,7 @@ dependencies = [
  "slean-leanobj",
  "slean-olean",
  "slean-olean-abi",
+ "slean-pack",
  "slean-record",
  "slean-rt",
  "slean-term",
@@ -1214,7 +1213,6 @@ version = "0.0.0"
 dependencies = [
  "serde_json",
  "sha2",
- "slean-db",
  "slean-pack",
  "tar",
  "zstd",
@@ -1314,6 +1312,7 @@ dependencies = [
  "slean-leanobj",
  "slean-olean",
  "slean-olean-abi",
+ "slean-pack",
  "slean-rt",
  "slean-rt-core",
 ]
@@ -1450,9 +1449,12 @@ version = "0.0.0"
 dependencies = [
  "blake3",
  "rustc-hash",
+ "serde",
+ "serde_json",
  "slean-base",
  "slean-olean",
  "slean-term",
+ "tar",
  "zstd",
 ]
 

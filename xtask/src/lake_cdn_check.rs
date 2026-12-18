@@ -23,13 +23,11 @@ pub const USAGE: &str = "  lake-cdn-check [--slean BIN] [--reference LAKE]
       `lake build --no-cdn` and the mirror named (nothing fetched), slean's
       build must be Lean's, exit code, stdout and stderr (the workspace's directory as `<ws>`,
       durations and job numbers aside, lines in any order) (FR5). In native mode, the default
-      (spec 017 FR45), the object must be installed as the dependency's `.store.slean`, nothing
-      hydrated, only the other dependency and the workspace built, and a second build must fetch
-      and build nothing; its first build prefetches the object while the workspace is described
-      (FR9), and after `lake clean` a build installs it again rather than building it (FR4).
-      With a toolchain whose Lean core is a package pack (FR22), the channel is one of packs: the
-      object is the dependency's package pack, `cdn.package.slean`, and the hydrated install and
-      Lean's replay of it (1 to 3) do not apply.
+      (spec 017 FR45), the object must be installed as the dependency's package pack,
+      `cdn.package.slean` (FR22), nothing hydrated, only the other dependency and the workspace
+      built, and a second build must fetch and build nothing; its first build prefetches the
+      object while the workspace is described (FR9), and after `lake clean` a build installs it
+      again rather than building it (FR4).
       BIN is a slean toolchain's lake (default target/slean-toolchain/bin/lake), LAKE Lean's
       (default $LEAN_SYSROOT/bin/lake).
 ";
@@ -156,12 +154,6 @@ pub fn run(args: &Args) -> Result<(), String> {
         .and_then(Path::parent)
         .ok_or("--slean: a toolchain's bin/lake")?
         .to_path_buf();
-    // spec 035 FR22: a toolchain whose Lean core is a package pack publishes and reads a channel
-    // of packs.
-    let packs = toolchain
-        .join("lib/lean")
-        .join(slean_db::cdn::CORE_PACK)
-        .is_file();
     let reference = match args.value("reference") {
         Some(r) => PathBuf::from(r),
         None => PathBuf::from(
@@ -203,7 +195,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     // Its object and Lake files, published to a local mirror.
     let project = format!("dep@{rev}");
     let (object, lake_files) =
-        crate::cdn::build_project(&dep, &toolchain, &project, &scratch.join("out"), None)?;
+        crate::cdn::build_project(&dep, &toolchain, &project, &scratch.join("out"))?;
     let mirror = scratch.join("mirror");
     crate::cdn::run(
         [
@@ -251,77 +243,70 @@ pub fn run(args: &Args) -> Result<(), String> {
     let cache = scratch.join("cache");
     let cache_s = cache.display().to_string();
     let mut failures = Vec::new();
-    // spec 035 FR22: a channel of packs installs package packs, never `.olean` files: Lean's Lake
-    // cannot replay its modules (steps 1 to 3 are a channel of value stores').
-    if packs {
-        println!(
-            " 1-3. hydrated install, Lean's replay   skipped: a channel of packs installs no .olean files"
-        );
-    } else {
-        // FR4: installed from the mirror, only the workspace's own module built.
-        let ws = copy("cdn")?;
-        let log = scratch.join("cdn.log");
-        let log_s = format!("cdn={}", log.display());
-        // `.olean` files (SLEAN_OLEAN=1): the install hydrates them, which Lean's Lake then replays.
-        let env = [
-            ("SLEAN_CDN", channel.as_str()),
-            ("SLEAN_LOG", log_s.as_str()),
-            ("XDG_CACHE_HOME", cache_s.as_str()),
-            ("SLEAN_OLEAN", "1"),
-        ];
-        let first = run_in(&ws, &lake, &["build"], &env)?;
-        let installed = std::fs::read_to_string(&log).unwrap_or_default();
-        let ok = first.code == 0
-            && first.out.contains("Built Consumer")
-            && first.out.contains("Built Extra")
-            && !first.out.contains("Built Dep")
-            && installed.contains("installed 2 modules");
-        println!(
-            " 1. SLEAN_CDN, first build      exit {}  {}",
-            first.code,
-            if ok {
-                "dep installed, only Extra and Consumer built"
-            } else {
-                "WRONG"
-            }
-        );
-        if !ok {
-            failures.push(format!(
-                "first build with SLEAN_CDN:\n{}{}\nSLEAN_LOG=cdn:\n{installed}",
-                first.out, first.err
-            ));
+    // FR4: installed from the mirror, only the workspace's own module built: with `.olean` files
+    // (SLEAN_OLEAN=1), the install writes them back from the pack (FR22), which Lean's Lake then
+    // replays.
+    let ws = copy("cdn")?;
+    let log = scratch.join("cdn.log");
+    let log_s = format!("cdn={}", log.display());
+    let env = [
+        ("SLEAN_CDN", channel.as_str()),
+        ("SLEAN_LOG", log_s.as_str()),
+        ("XDG_CACHE_HOME", cache_s.as_str()),
+        ("SLEAN_OLEAN", "1"),
+    ];
+    let first = run_in(&ws, &lake, &["build"], &env)?;
+    let installed = std::fs::read_to_string(&log).unwrap_or_default();
+    let ok = first.code == 0
+        && first.out.contains("Built Consumer")
+        && first.out.contains("Built Extra")
+        && !first.out.contains("Built Dep")
+        && installed.contains("installed 2 modules");
+    println!(
+        " 1. SLEAN_CDN, first build      exit {}  {}",
+        first.code,
+        if ok {
+            "dep installed, only Extra and Consumer built"
+        } else {
+            "WRONG"
         }
-        let before = lines(&log);
-        let again = run_in(&ws, &lake, &["build"], &env)?;
-        let quiet = again.code == 0 && lines(&log) == before;
-        println!(
-            " 2. SLEAN_CDN, no-op            exit {}  {}",
-            again.code,
-            if quiet { "nothing fetched" } else { "WRONG" }
-        );
-        if !quiet {
-            failures.push("a no-op build with SLEAN_CDN fetched or logged (FR4)".into());
+    );
+    if !ok {
+        failures.push(format!(
+            "first build with SLEAN_CDN:\n{}{}\nSLEAN_LOG=cdn:\n{installed}",
+            first.out, first.err
+        ));
+    }
+    let before = lines(&log);
+    let again = run_in(&ws, &lake, &["build"], &env)?;
+    let quiet = again.code == 0 && lines(&log) == before;
+    println!(
+        " 2. SLEAN_CDN, no-op            exit {}  {}",
+        again.code,
+        if quiet { "nothing fetched" } else { "WRONG" }
+    );
+    if !quiet {
+        failures.push("a no-op build with SLEAN_CDN fetched or logged (FR4)".into());
+    }
+    let replay = run_in(&ws, &reference, &["build", "-v"], &[])?;
+    let replayed = replay.code == 0
+        && replay.out.contains("Replayed Dep.Basic")
+        && replay.out.contains("Replayed Dep\n")
+        && !replay.out.contains("Built Dep");
+    println!(
+        " 3. Lean's lake build -v        exit {}  {}",
+        replay.code,
+        if replayed {
+            "replays the dependency"
+        } else {
+            "WRONG"
         }
-        let replay = run_in(&ws, &reference, &["build", "-v"], &[])?;
-        let replayed = replay.code == 0
-            && replay.out.contains("Replayed Dep.Basic")
-            && replay.out.contains("Replayed Dep\n")
-            && !replay.out.contains("Built Dep");
-        println!(
-            " 3. Lean's lake build -v        exit {}  {}",
-            replay.code,
-            if replayed {
-                "replays the dependency"
-            } else {
-                "WRONG"
-            }
-        );
-        if !replayed {
-            failures.push(format!(
-                "Lean's lake build -v after the install:\n{}{}",
-                replay.out, replay.err
-            ));
-        }
+    );
+    if !replayed {
+        failures.push(format!(
+            "Lean's lake build -v after the install:\n{}{}",
+            replay.out, replay.err
+        ));
     }
     // FR5: without SLEAN_CDN, and with a missing mirror, Lean's build.
     let lean_ws = copy("lean")?;
@@ -410,7 +395,8 @@ pub fn run(args: &Args) -> Result<(), String> {
             lines(&nocdn_log)
         ));
     }
-    // spec 017 FR45: a native build gets the object as the dependency's store, nothing hydrated.
+    // spec 017 FR45, spec 035 FR22: a native build gets the object as the dependency's package pack,
+    // nothing hydrated.
     let native_ws = copy("native")?;
     let native_log = scratch.join("native.log");
     let native_log_s = format!("cdn={}", native_log.display());
@@ -423,12 +409,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     ];
     let n1 = run_in(&native_ws, &lake, &["build"], &native_env)?;
     let dep_lib = native_ws.join(".lake/packages/dep/.lake/build/lib/lean");
-    // spec 035 FR22: a channel of packs' object is the dependency's package pack.
-    let store = dep_lib.join(if packs {
-        slean_db::cdn::install::PACK_FILE
-    } else {
-        ".store.slean"
-    });
+    let store = dep_lib.join(slean_pack::cdn::install::PACK_FILE);
     let hydrated = dep_lib.join("Dep/Basic.olean").exists() || dep_lib.join("Dep.olean").exists();
     let nlog = std::fs::read_to_string(&native_log).unwrap_or_default();
     let stored = n1.code == 0
@@ -444,7 +425,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         " 7. native, SLEAN_CDN           exit {}  {}",
         n1.code,
         if stored {
-            "the dependency's store prefetched and installed, nothing hydrated, only Extra and Consumer built"
+            "the dependency's package pack prefetched and installed, nothing hydrated, only Extra and Consumer built"
         } else {
             "WRONG"
         }
@@ -543,7 +524,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         "10. native, lake clean, build   exit {}  {}",
         c1.code,
         if refilled {
-            "the dependency's store prefetched and installed again, not built"
+            "the dependency's package pack prefetched and installed again, not built"
         } else {
             "WRONG"
         }

@@ -66,7 +66,7 @@ fn command_output(cmd: &mut Command) -> Option<String> {
 /// A file of a GitHub repository at a revision, through raw.githubusercontent.com.
 fn raw_file(owner_repo: &str, rev: &str, file: &str) -> Option<String> {
     let url = format!("https://raw.githubusercontent.com/{owner_repo}/{rev}/{file}");
-    slean_db::cdn::curl_get(std::path::Path::new("curl"), &url, Some(60))
+    slean_pack::cdn::curl_get(std::path::Path::new("curl"), &url, Some(60))
         .ok()
         .map(|b| String::from_utf8_lossy(&b).to_string())
 }

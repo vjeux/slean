@@ -63,7 +63,7 @@ pub const USAGE: &str =
 ";
 
 pub const LEAN_VERSION: &str = "4.36.0";
-pub const DEFAULT_REPO: &str = slean_db::cdn::SLEAN_REPO;
+pub const DEFAULT_REPO: &str = slean_pack::cdn::SLEAN_REPO;
 pub const SLEAN_BINARIES: [&str; 6] = [
     "lean",
     "lake",
@@ -1202,21 +1202,14 @@ fn check_stock(dir: &Path, lean: &str) -> Result<String, String> {
     if !v.contains(&format!("version {lean},")) {
         return Err(format!("{}: not Lean v{lean} ({v})", dir.display()));
     }
-    // A stock toolchain holds none of slean's Lean-core files: a core pack, a store, or a first
-    // run's marker and lock, copied into it would be staged as the release's own (perf-sat, Dec 13:
-    // an archive with the store, no module files and the marker, whose first run then found no
-    // Init.olean).
+    // A stock toolchain holds none of slean's Lean-core files: a core pack or a store, copied into
+    // it, would be staged as the release's own (perf-sat, Dec 13: an archive with the store and no
+    // module files, whose first run then found no Init.olean).
     let lib = dir.join("lib/lean");
-    let foreign: Vec<&str> = [
-        slean_pack::install::CORE,
-        slean_db::native::STORE_FILE,
-        slean_db::cdn::core::STORE,
-        slean_db::cdn::core::MARKER,
-        slean_db::cdn::core::LOCK,
-    ]
-    .into_iter()
-    .filter(|f| lib.join(f).exists())
-    .collect();
+    let foreign: Vec<&str> = [slean_pack::install::CORE, slean_db::native::STORE_FILE]
+        .into_iter()
+        .filter(|f| lib.join(f).exists())
+        .collect();
     if !foreign.is_empty() {
         return Err(format!(
             "{}: not a stock toolchain: its lib/lean holds slean's {} (spec 035 FR4)",
@@ -4186,12 +4179,7 @@ mod tests {
         std::fs::create_dir_all(dir.join("lib/lean")).unwrap();
         crate::util::symlink_any(&sysroot.join("bin/lean"), &dir.join("bin/lean")).unwrap();
         check_stock(&dir, LEAN_VERSION).unwrap();
-        for f in [
-            slean_pack::install::CORE,
-            slean_db::cdn::core::MARKER,
-            slean_db::cdn::core::STORE,
-            slean_db::native::STORE_FILE,
-        ] {
+        for f in [slean_pack::install::CORE, slean_db::native::STORE_FILE] {
             std::fs::write(dir.join("lib/lean").join(f), b"").unwrap();
             let e = check_stock(&dir, LEAN_VERSION).unwrap_err();
             assert!(e.contains(f), "{e}");
