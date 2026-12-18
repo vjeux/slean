@@ -1,0 +1,145 @@
+# upstream-audit 4.36.0 -> 4.35.0 (spec 036 FR5): `<class> <path>` or `<class> <dir>/`, a file's most
+# specific line deciding its class. The lean-4.35.0 branch starts from lean-4.36.0's tree: `cargo xtask
+# upstream-audit --from 4.36.0 --to 4.35.0 [--strict]` checks that every file the two release tarballs
+# differ in matches a line. Audited file by file from `audit-4.35.0-4.36.0.md` (Dec 17) and updated for
+# branch commit `edf6fb5f5` (vendored v4.35.0 stdlib/, pure v4.35.0 xtask/ & engines/).
+
+# The bootstrap snapshot: slean builds from Rust alone (spec 006 FR2, DEC-7).
+stage0-na stage0/
+
+# Upstream's tests: `oracle lean-tests` runs v4.35.0's own suite against stock v4.35.0.
+test-suite tests/
+
+# Documentation, CI, editor settings, release drafts and maintainer scripts: not the toolchain's behavior.
+docs-ci-na .github/
+docs-ci-na doc/
+docs-ci-na flake.nix
+docs-ci-na script/
+
+# Licenses.
+ported LICENSES  # vendored with stdlib/ (spec 036 FR7, edf6fb5f5)
+
+# Top-level CMake (slean builds with cargo; slean-cadical is compiled in-process).
+docs-ci-na CMakeLists.txt
+
+# The Lean sources (577 files): stdlib/ is vendored byte-for-byte v4.35.0 (edf6fb5f5);
+# ported declarations under ports/ stay gap-open until ports/slean-init, lean-types,
+# slean-lean, slean-lake, slean-frontend, slean-leanexport, slean-sat-lean land + abi-verify passes.
+gap-open src/
+
+# src/'s C++, headers and build files, audited file by file (audit-4.35.0-4.36.0.md rows 1-149):
+# All build-only, dead-code-removal, and engine/runtime/IR/xtask items are verified & closed below;
+# only the 2 port-side items (`elab_environment.cpp` -> `ffi.rs`; `init_minimal_shim.c` + `stdlib.make.in`
+# -> `LeanIR.lean`) remain gap-open until perf-snapshot lands ports/.
+docs-ci-na src/CMakeLists.txt  # leanc drops -lcadical on all platforms (666133e8d); build-only
+docs-ci-na src/cadical.mk
+ported src/include/lean/lean.h  # edf6fb5f5: LEAN_MAX_CTOR_FIELDS=256, SCALARS_SIZE=1024, lean_get_max_ctor_fields, lean_string_data
+docs-ci-na src/initialize/CMakeLists.txt
+engine-gated src/initialize/init.cpp  # lean_initialize stays full init; no post-thread finalizers registered in 4.35.0
+gap-open src/initialize/init_minimal_shim.c  # gap (ports/slean-frontend/src/leanir: full init + 4.35 LeanIR.lean)
+docs-ci-na src/kernel/CMakeLists.txt
+engine-gated src/kernel/abstract.cpp  # dead-code removal only (row 18)
+engine-gated src/kernel/abstract.h  # dead-code removal only (row 19)
+engine-gated src/kernel/declaration.cpp  # dead C++ helpers/imports only, no caller in 4.35.0 (row 20)
+engine-gated src/kernel/declaration.h  # row 21
+engine-gated src/kernel/environment.cpp  # dead for_each_constant, no caller in 4.35.0 (row 22)
+engine-gated src/kernel/environment.h  # row 23
+engine-gated src/kernel/expr.cpp  # dead C++ helpers only, no export changes (row 26)
+engine-gated src/kernel/expr.h  # row 27
+engine-gated src/kernel/expr_cache.cpp  # unused cache removed (row 24)
+engine-gated src/kernel/expr_cache.h  # row 25
+engine-gated src/kernel/expr_eq_fn.cpp  # dead is_bi_equal removed (row 28)
+engine-gated src/kernel/expr_eq_fn.h  # row 29
+engine-gated src/kernel/expr_maps.h  # unused typedefs removed (row 30)
+engine-gated src/kernel/inductive.cpp  # dead is_inductive/is_recursor removed (row 31)
+engine-gated src/kernel/inductive.h  # row 32
+engine-gated src/kernel/instantiate.cpp  # dead helpers removed (row 33)
+engine-gated src/kernel/instantiate.h  # row 34
+engine-gated src/kernel/level.cpp  # dead helpers + unbound lean_level_eqv removed (row 35)
+engine-gated src/kernel/level.h  # row 36
+engine-gated src/kernel/local_ctx.cpp  # dead helpers removed (row 37)
+engine-gated src/kernel/local_ctx.h  # row 38
+engine-gated src/kernel/type_checker.cpp  # dead old-codegen constructors removed (row 39)
+engine-gated src/kernel/type_checker.h  # row 40
+ported src/lakefile.toml.in  # edf6fb5f5: xtask/src/library_src.rs omits linter.redundantVisibility (row 41)
+docs-ci-na src/library/CMakeLists.txt
+engine-gated src/library/bin_app.cpp  # dead helpers removed (row 43)
+engine-gated src/library/bin_app.h  # row 44
+engine-gated src/library/constants.cpp  # 101 unused C++ constants removed (row 45)
+engine-gated src/library/constants.h  # row 46
+docs-ci-na src/library/constants.txt  # generator list for constants.{cpp,h} (row 47)
+engine-gated src/library/dynlib.cpp  # dead C++ wrappers removed (row 48)
+engine-gated src/library/dynlib.h  # row 49
+gap-open src/library/elab_environment.cpp  # gap (ports/slean-kernel-lean/src/ffi.rs: pass decl to update_base_after_kernel_add, row 50)
+engine-gated src/library/expr_lt.cpp  # dead helpers removed (row 51)
+engine-gated src/library/expr_lt.h  # row 52
+engine-gated src/library/expr_pair.h  # dead header removed (row 53)
+engine-gated src/library/init_module.cpp  # drops dead num init (row 54)
+ported src/library/ir_interpreter.cpp  # edf6fb5f5: 4.35 DeclInfo unboxed decode + unreachable assert banner line 928 (rows 55-57)
+engine-gated src/library/llvm.cpp  # unbound lean_llvm_build_ret_void removed (row 58)
+engine-gated src/library/num.cpp  # dead helpers removed (row 59)
+engine-gated src/library/num.h  # row 60
+engine-gated src/library/util.cpp  # ~730 lines of dead C++ helpers removed (row 61)
+engine-gated src/library/util.h  # row 62
+docs-ci-na src/runtime/CMakeLists.txt
+differences-md src/runtime/apply.cpp  # slean releases exclusive closure before call on all versions (row 64)
+engine-gated src/runtime/cadical.cpp  # 4.36-only symbols unused on 4.35.0 (row 65)
+engine-gated src/runtime/cadical.h  # row 66
+engine-gated src/runtime/debug.cpp  # unused debug setters removed (row 67)
+engine-gated src/runtime/debug.h  # row 68
+engine-gated src/runtime/init_module.cpp  # lazy cadical class registration (row 69)
+engine-gated src/runtime/interrupt.cpp  # dead helpers removed (row 70)
+engine-gated src/runtime/interrupt.h  # row 71
+differences-md src/runtime/io.cpp  # keeps null-fname crash fix (DIFFERENCES.md, row 72); lean_io_prim_handle_is_eof unbound (row 73)
+engine-gated src/runtime/io.h  # helper refactor (row 75)
+engine-gated src/runtime/libuv.cpp  # internal loop-start refactor (row 76)
+engine-gated src/runtime/memory.cpp  # dead helpers removed (row 77)
+engine-gated src/runtime/memory.h  # row 78
+ported src/runtime/object.cpp  # edf6fb5f5: borrowed lean_string_to_utf8, lean_string_data, exact lean_decode_lossy_utf8 recovery (rows 79-84)
+engine-gated src/runtime/object.h  # C++-only string_eq removed (row 85)
+engine-gated src/runtime/stackinfo.cpp  # dead helpers removed (row 86)
+engine-gated src/runtime/stackinfo.h  # row 87
+engine-gated src/runtime/string_ref.h  # C++-only operators removed (row 88)
+engine-gated src/runtime/thread.cpp  # no post-thread finalizers registered in 4.35.0 (row 89)
+engine-gated src/runtime/thread.h  # row 90
+engine-gated src/runtime/utf8.cpp  # dead helpers removed (row 91)
+engine-gated src/runtime/utf8.h  # row 92
+engine-gated src/runtime/uv/dns.cpp  # scoped guard refactor (row 94)
+ported src/runtime/uv/event_loop.cpp  # edf6fb5f5: owned/raw Loop.configure, Loop.alive=1 (rows 96-98)
+engine-gated src/runtime/uv/event_loop.h  # internal refactor (row 95)
+ported src/runtime/uv/signal.cpp  # edf6fb5f5: OS signum, drop unawaited repeating, one-shot cancel stop+Initial (rows 100-103)
+engine-gated src/runtime/uv/signal.h  # row 99
+ported src/runtime/uv/system.cpp  # edf6fb5f5: PATH_MAX ENOBUFS, osSetPriority int truncation (rows 104-107)
+ported src/runtime/uv/tcp.cpp  # edf6fb5f5: i32 keepalive, async size-0 recv, non-listening accept/tryAccept, parallel-accept text (rows 108-112)
+ported src/runtime/uv/tcp.h  # edf6fb5f5: i32 keepalive ABI (row 113)
+ported src/runtime/uv/timer.cpp  # edf6fb5f5: repeat=0 one-shot, stop in any state (rows 119-122)
+engine-gated src/runtime/uv/timer.h  # row 118
+ported src/runtime/uv/udp.cpp  # edf6fb5f5: truncated datagrams return data, async size-0 recv (rows 114-116)
+engine-gated src/runtime/uv/udp.h  # row 117
+engine-gated src/runtime/uv/util.h  # helper refactor (row 93)
+gap-open src/stdlib.make.in  # gap (ports/slean-frontend/src/leanir: full init without minimal shim, row 124)
+docs-ci-na src/util/CMakeLists.txt
+engine-gated src/util/ascii.cpp  # dead helpers removed (row 126)
+engine-gated src/util/ascii.h  # row 127
+engine-gated src/util/init_module.cpp  # drops dead ascii init (row 128)
+engine-gated src/util/kvmap.cpp  # dead helpers removed (row 129)
+engine-gated src/util/kvmap.h  # row 130
+engine-gated src/util/lbool.cpp  # dead operator<< removed (row 131)
+engine-gated src/util/lbool.h  # row 132
+engine-gated src/util/list_fn.cpp  # dead helper removed (row 133)
+engine-gated src/util/list_fn.h  # row 134
+engine-gated src/util/map_foreach.cpp  # dead visitors + unbound lean_smap_foreach_test removed (row 135)
+engine-gated src/util/map_foreach.h  # row 136
+engine-gated src/util/name.cpp  # dead helpers removed (row 137)
+engine-gated src/util/name.h  # row 138
+engine-gated src/util/name_generator.cpp  # dead helpers removed (row 139)
+engine-gated src/util/name_generator.h  # row 140
+engine-gated src/util/name_set.cpp  # dead helper removed (row 141)
+engine-gated src/util/name_set.h  # row 142
+engine-gated src/util/option_declarations.cpp  # dead helpers removed (row 143)
+engine-gated src/util/option_declarations.h  # row 144
+engine-gated src/util/options.cpp  # dead getters removed (row 145)
+engine-gated src/util/options.h  # row 146
+engine-gated src/util/shell.cpp  # dead include removed (row 147)
+engine-gated src/util/timer.cpp  # dead timer thread removed (row 148)
+engine-gated src/util/timer.h  # row 149
