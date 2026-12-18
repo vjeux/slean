@@ -317,8 +317,8 @@ fn array_map_changed<T: Value>(
     out.map(LArray::from_vec)
 }
 
-/// `pushInfoChild t child`: `child` appended to the children of a context's node.
-#[lean_obj::lean_export("Lean.Elab.pushInfoChild")]
+/// `pushInfoChild t child`: `child` appended to the children of a context's node (internal helper;
+/// not exported in Lean v4.33.1).
 pub fn push_info_child(t: InfoTree, child: InfoTree) -> InfoTree {
     let parts = match t.view() {
         InfoTreeView::Context { i: ctx, t: inner } => match inner.view() {
