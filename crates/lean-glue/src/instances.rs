@@ -10,6 +10,8 @@ lean_obj::import! {
     pub fn lean_expr_equal(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "lean_expr_equal";
     /// `Lean.Name.beq`
     pub fn lean_name_eq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "lean_name_eq";
+    /// `Literal.natHash` of a big number (`lean_nat_big_hash`, mpz.cpp's `hash_digits`)
+    pub fn lean_nat_big_hash(a: &lean_obj::Obj) -> u64 = "lean_nat_big_hash";
     /// `Lean.Compiler.LCNF.instHashableAuxDeclCacheKey.hash`
     #[slot]
     pub fn l_Lean_Compiler_LCNF_instHashableAuxDeclCacheKey_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Compiler_LCNF_instHashableAuxDeclCacheKey_hash";

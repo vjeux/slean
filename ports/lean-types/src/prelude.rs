@@ -1319,6 +1319,7 @@ pub use crate::lean::linter::code_quality::frontend::NamedPackageCheckApi as _;
 pub use crate::lean::linter::code_quality::frontend::PackageCheckApi as _;
 pub use crate::lean::linter::code_quality::frontend::PackageCheckContextApi as _;
 pub use crate::lean::linter::deprecated::DeprecationEntryApi as _;
+pub use crate::lean::linter::deprecated::DeprecationHintApi as _;
 pub use crate::lean::linter::env_linter::basic::EnvLinterApi as _;
 pub use crate::lean::linter::env_linter::basic::NamedEnvLinterApi as _;
 pub use crate::lean::linter::extra::unused_decidable_in_type::ParameterApi as _;

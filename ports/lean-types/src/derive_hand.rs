@@ -1224,12 +1224,17 @@ impl<K: Repr + lean_obj::Value, V: Repr + lean_obj::Value> Repr for TreeMap<K, V
     }
 }
 
-/// `instance : Hashable Literal := ⟨Literal.hash⟩` (Lean/Expr.lean).
+/// `instance : Hashable Literal := ⟨Literal.hash⟩` (Lean/Expr.lean): a number's is `Literal.natHash`
+/// (`lean_nat_hash`): a small number's value, else a hash of all its bits (`lean_nat_big_hash`), not
+/// `Nat`'s `hash`, which is the value modulo 2^64.
 impl Hashable for crate::lean::expr::Literal {
     fn hash(&self) -> u64 {
         use crate::lean::expr::LiteralView;
         match self.view() {
-            LiteralView::NatVal { val } => Hashable::hash(val),
+            LiteralView::NatVal { val } => match val.limbs() {
+                None => Hashable::hash(val),
+                Some(_) => lean_glue::instances::lean_nat_big_hash(lean_obj::Value::as_obj(val)),
+            },
             LiteralView::StrVal { val } => Hashable::hash(val),
             LiteralView::_Phantom(n, _) => match n {},
         }
@@ -1860,5 +1865,26 @@ mod float_json_tests {
         assert_eq!(f(4_940_656_458_412_465, 340), 0.0);
         assert_eq!(f(1, 400), 0.0);
         assert_eq!(f(0, 0), 0.0);
+    }
+}
+
+#[cfg(test)]
+mod literal_hash_tests {
+    use crate::derive::Hashable;
+    use crate::hash_eq::mix_hash;
+    use crate::lean::expr::{Literal, LiteralApi};
+    use lean_obj::Nat;
+
+    /// spec 036 FR3: a number literal hashes as v4.37's `Literal.natHash` (`lean_nat_hash`): a
+    /// small number's value; a big one, all of its bits (`lean_nat_big_hash`: its lowest word, each
+    /// higher word mixed in). `Nat`'s own `hash` (the value modulo 2^64) is the wrong one there.
+    #[test]
+    fn a_number_literal_hashes_all_its_bits() {
+        let lit = |n: Nat| Hashable::hash(&<Literal as LiteralApi>::nat_val(n));
+        assert_eq!(lit(Nat::from_u64(42)), 42);
+        assert_eq!(lit(Nat::from_u64(u64::MAX)), u64::MAX);
+        let big = Nat::from_limbs(&[1, 1]);
+        assert_eq!(lit(big.clone()), mix_hash(1, 1));
+        assert_ne!(lit(big.clone()), Hashable::hash(&big));
     }
 }

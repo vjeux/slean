@@ -14,7 +14,16 @@ pub struct DeprecationEntry {
     since_q: crate::Option<lean_obj::LString>,
 }
 
+#[lean_obj::lean_enum("Lean.Linter.DeprecationHint")]
+#[lean(skip(Elim))]
+pub enum DeprecationHint {
+    None,
+    Ident,
+    Custom { mk_: lean_obj::Obj },
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct DeprecationEntry;
+    pub struct DeprecationHint;
 }

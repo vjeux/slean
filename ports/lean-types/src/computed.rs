@@ -19,6 +19,8 @@ use crate::lean::data::kv_map::KVMap;
 use crate::lean::expr::{BinderInfo, Expr, ExprApi, FVarId, Literal, MVarId};
 use crate::lean::level::{Level, LevelMVarId};
 use lean_obj::{Nat, Obj, Value};
+/// `mixHash32` (`lean_uint32_mix_hash`, lean.h): `Expr.Data`'s hash mixes children with it.
+use slean_rt::lean::lean_uint32_mix_hash as mix_hash32;
 
 /// The largest loose bound variable range `Expr.Data` holds (20 bits, `Expr.mkData`'s assertion).
 const MAX_LOOSE_BVAR_RANGE: u64 = (1 << 20) - 1;
@@ -57,12 +59,13 @@ pub fn expr_mk_data(
 }
 
 /// `Expr.mkAppData fData aData` (`lean_expr_mk_app_data`): the depth one more than the deeper
-/// child's (saturated at 255), the wider range, the flags of either, `mixHash fData aData`.
+/// child's (saturated at 255), the wider range, the flags of either, `mixHash32` of the two
+/// hashes (Lean/Expr.lean, src/kernel/expr.cpp).
 #[inline]
 pub fn expr_mk_app_data(f: u64, a: u64) -> u64 {
     let depth = (((f >> 32) & 255).max((a >> 32) & 255) + 1).min(255);
     let range = (f >> 44).max(a >> 44);
-    let h = mix_hash(f, a) as u32;
+    let h = mix_hash32(f as u32, a as u32);
     ((f | a) & (15 << 40)) | (h as u64) | (depth << 32) | (range << 44)
 }
 
@@ -212,10 +215,11 @@ pub fn expr_app(f: Expr, a: Expr) -> Expr {
 }
 
 /// The data of a binder over `t` and `b` (`mkDataForBinder`): depth one more than the deeper,
-/// `mixHash depth (mixHash t.hash b.hash)`, the range of `t` or `b` under one more binder.
-fn binder_data(_seed: u32, t: &Expr, b: &Expr) -> u64 {
+/// `mixHash32 (mixHash32 seed t.hash) b.hash` (`seed` 29 for `lam`, 31 for `forallE`), the range of
+/// `t` or `b` under one more binder.
+fn binder_data(seed: u32, t: &Expr, b: &Expr) -> u64 {
     let d = (t.approx_depth() as u32).max(b.approx_depth() as u32) + 1;
-    let h = mix_hash(d as u64, mix_hash(t.hash(), b.hash()));
+    let h = mix_hash32(mix_hash32(seed, t.hash() as u32), b.hash() as u32) as u64;
     let range = (t.loose_bvar_range() as u64).max((b.loose_bvar_range() as u64).saturating_sub(1));
     expr_mk_data(
         h,
@@ -240,13 +244,18 @@ pub fn expr_forall_e(n: Name, t: Expr, b: Expr, bi: BinderInfo) -> Expr {
     ctor_expr_byte(7, [n.into_obj(), t.into_obj(), b.into_obj()], d, bi as u8)
 }
 
-/// `Expr.letE declName type value body nondep` (`mkDataForLet`).
+/// `Expr.letE declName type value body nondep` (`mkDataForLet`): `mixHash32 (mixHash32 (mixHash32
+/// seed type.hash) value.hash) body.hash`, `seed` 41 when `nondep`, else 37.
 pub fn expr_let_e(n: Name, t: Expr, v: Expr, b: Expr, nondep: bool) -> Expr {
     let d = (t.approx_depth() as u32)
         .max(v.approx_depth() as u32)
         .max(b.approx_depth() as u32)
         + 1;
-    let h = mix_hash(d as u64, mix_hash(t.hash(), mix_hash(v.hash(), b.hash())));
+    let seed = if nondep { 41 } else { 37 };
+    let h = mix_hash32(
+        mix_hash32(mix_hash32(seed, t.hash() as u32), v.hash() as u32),
+        b.hash() as u32,
+    ) as u64;
     let range = (t.loose_bvar_range() as u64)
         .max(v.loose_bvar_range() as u64)
         .max((b.loose_bvar_range() as u64).saturating_sub(1));
@@ -274,11 +283,11 @@ pub fn expr_lit(l: Literal) -> Expr {
     ctor_expr(9, [l.into_obj()], d)
 }
 
-/// `Expr.mdata data expr`: depth one more than `expr`'s, `mixHash depth expr.hash`, its range and
+/// `Expr.mdata data expr`: depth one more than `expr`'s, `mixHash32 19 expr.hash`, its range and
 /// flags.
 pub fn expr_mdata(m: KVMap, e: Expr) -> Expr {
     let d = e.approx_depth() as u32 + 1;
-    let h = mix_hash(d as u64, e.hash());
+    let h = mix_hash32(19, e.hash() as u32) as u64;
     let data = expr_mk_data(
         h,
         e.loose_bvar_range() as u64,
@@ -291,14 +300,12 @@ pub fn expr_mdata(m: KVMap, e: Expr) -> Expr {
     ctor_expr(10, [m.into_obj(), e.into_obj()], data)
 }
 
-/// `Expr.proj typeName idx struct`: depth one more than `struct`'s, `mixHash depth (mixHash (hash
-/// typeName) (mixHash (hash idx) struct.hash))`, its range and flags.
+/// `Expr.proj typeName idx struct`: depth one more than `struct`'s, `mixHash32 (mixHash 23 (mixHash
+/// (hash typeName) (hash idx))).toUInt32 struct.hash`, its range and flags.
 pub fn expr_proj(s: Name, i: Nat, e: Expr) -> Expr {
     let d = e.approx_depth() as u32 + 1;
-    let h = mix_hash(
-        d as u64,
-        mix_hash(name_hash(&s), mix_hash(nat_low_u64(&i), e.hash())),
-    );
+    let si = mix_hash(23, mix_hash(name_hash(&s), nat_low_u64(&i)));
+    let h = mix_hash32(si as u32, e.hash() as u32) as u64;
     let data = expr_mk_data(
         h,
         e.loose_bvar_range() as u64,
@@ -467,11 +474,12 @@ mod tests {
         );
     }
 
-    /// spec 036 FR3: the composite constructors mix their children with `mixHash32` on the v4.37 build
-    /// (every expression of v4.37.0-rc2's modules checked by slean-olean-abi's
-    /// `expression_data_recomputes_exactly` there), with v4.36's `mixHash` before.
+    /// spec 036 FR3: the composite constructors mix their children with `mixHash32`, each seeded with
+    /// its constructor's number, as v4.37's Lean/Expr.lean and src/kernel/expr.cpp do (every
+    /// expression of v4.37.0-rc2's modules checked by slean-olean-abi's
+    /// `expression_data_recomputes_exactly`); v4.36's depth-seeded `mixHash` is wrong here.
     #[test]
-    fn composite_hashes_match_v4_36() {
+    fn composite_hashes_follow_v4_37() {
         let anon = || Name::from_obj(Obj::boxed(0));
         let b3 = expr_bvar(Nat::from_u64(3));
         let b5 = expr_bvar(Nat::from_u64(5));
@@ -479,12 +487,11 @@ mod tests {
         let app = expr_app(b3.clone(), b5.clone()).data() as u32;
         let lam = expr_lam(anon(), b3.clone(), b5.clone(), BinderInfo::Default).data() as u32;
         let mdata = expr_mdata(KVMap::from_obj(Obj::boxed(0)), b3.clone()).data() as u32;
-        assert_eq!(app, mix_hash(d3, d5) as u32);
-        assert_eq!(
-            lam,
-            mix_hash(1, mix_hash(d3 & 0xffff_ffff, d5 & 0xffff_ffff)) as u32
-        );
-        assert_eq!(mdata, mix_hash(1, d3 & 0xffff_ffff) as u32);
+        assert_eq!(app, mix_hash32(d3 as u32, d5 as u32));
+        assert_eq!(lam, mix_hash32(mix_hash32(29, d3 as u32), d5 as u32));
+        assert_eq!(mdata, mix_hash32(19, d3 as u32));
+        // the positive control: v4.36's formula gives another hash
+        assert_ne!(app, mix_hash(d3, d5) as u32);
     }
 
     /// spec 016: `Name.hash` follows Init/Prelude.lean's computed field: 1723 for `anonymous`,

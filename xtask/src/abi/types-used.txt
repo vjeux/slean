@@ -805,6 +805,7 @@ Lean.Linter.CodeQuality.Source
 Lean.Linter.CodeQuality.Value
 Lean.Linter.CodeQualityLogEntry
 Lean.Linter.DeprecationEntry
+Lean.Linter.DeprecationHint
 Lean.Linter.EnvLinter.EnvLinter
 Lean.Linter.EnvLinter.NamedEnvLinter
 Lean.Linter.LintEntry

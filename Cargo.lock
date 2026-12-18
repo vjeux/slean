@@ -1365,7 +1365,6 @@ dependencies = [
  "slean-db",
  "slean-record",
  "slean-rt",
- "slean-term",
 ]
 
 [[package]]

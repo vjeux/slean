@@ -29,6 +29,8 @@ lean_obj::import! {
     pub fn take_stdin(cfg0: &lean_types::init::system::io::StdioConfig, a1: lean_types::init::system::io::Child) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::init::system::io::Child>, lean_types::init::system::io_error::Error> = "lean_io_process_child_take_stdin";
     /// `IO.FS.rename`
     pub fn rename(old0: &lean_types::init::system::file_path::FilePath, new1: &lean_types::init::system::file_path::FilePath) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_io_rename";
+    /// `IO.FS.renameIfNew` (v4.37)
+    pub fn rename_if_new(old0: &lean_types::init::system::file_path::FilePath, new1: &lean_types::init::system::file_path::FilePath) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> = "lean_io_rename_if_new";
     /// `System.FilePath.metadata`
     pub fn metadata(a0: &lean_types::init::system::file_path::FilePath) -> core::result::Result<lean_types::init::system::io::Metadata, lean_types::init::system::io_error::Error> = "lean_io_metadata";
     /// `IO.getEnv`
