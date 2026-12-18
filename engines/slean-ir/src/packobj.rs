@@ -1,0 +1,332 @@
+//! spec 017 FR54: a pack's rows read as Lean objects by the IR's decoder ([`View`]), so that an
+//! interpreter environment ([`crate::fileenv::FileEnv`]) reads the IR and the attributes of the
+//! modules a pack holds from the pack itself, no `.olean` bytes made: a package pack of a
+//! search-path directory (a release's `lib/lean/core.slean`, a package's
+//! `<pkg>.package.slean`) or a module's own pack (`lean -o M.slean` under the pack writer).
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use slean_pack::adapter::PartInfo;
+use slean_pack::format::{Ref, value_kind};
+use slean_pack::raw::{Pack, Values};
+use slean_pack::terms::TermTables;
+use slean_term::NameView;
+
+use crate::abi;
+use crate::decode::{DecodeError, Result, View};
+use crate::name::Name;
+
+/// A pack mapped for the IR's reads, shared by the modules read from it.
+pub struct PackSrc {
+    pub path: PathBuf,
+    pack: Pack,
+    /// Its part rows.
+    parts: Vec<PartInfo>,
+    /// What tells its objects apart from every other source's in a decoder's caches by address.
+    key: usize,
+}
+
+/// A mapped pack file, as the pack's bytes.
+struct Mapped(slean_olean::archive::ReadOnlyMap);
+
+impl AsRef<[u8]> for Mapped {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+impl PackSrc {
+    /// The pack at `path`, mapped once a process while a module of it is read (by its path and
+    /// content id: a pack replaced since is mapped again).
+    pub fn open(path: &Path) -> std::result::Result<Arc<PackSrc>, String> {
+        type Open = std::collections::HashMap<PathBuf, ([u8; 32], std::sync::Weak<PackSrc>)>;
+        static OPEN: std::sync::Mutex<Option<Open>> = std::sync::Mutex::new(None);
+        static KEYS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", path.display());
+        let map = slean_olean::archive::map_readonly(path).ok_or_else(|| e(&"cannot be mapped"))?;
+        let bytes: slean_pack::raw::Backing = Arc::new(Mapped(map));
+        let id = slean_pack::raw::Pack::open(bytes.clone())
+            .map_err(|x| e(&x))?
+            .content_id;
+        let mut open = OPEN.lock().unwrap_or_else(|p| p.into_inner());
+        let open = open.get_or_insert_with(Default::default);
+        if let Some((held, w)) = open.get(path)
+            && *held == id
+            && let Some(p) = w.upgrade()
+        {
+            return Ok(p);
+        }
+        let pack = Pack::open(bytes).map_err(|x| e(&x))?;
+        let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;
+        let key = KEYS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let p = Arc::new(PackSrc {
+            path: path.to_path_buf(),
+            pack,
+            parts,
+            key,
+        });
+        open.retain(|_, (_, w)| w.strong_count() > 0);
+        open.insert(path.to_path_buf(), (id, Arc::downgrade(&p)));
+        Ok(p)
+    }
+
+    /// Its term tables and value table, for [`PackObj`]s.
+    pub fn views(&self) -> std::result::Result<(TermTables<'_>, Values<'_>), String> {
+        let e = |m: &dyn std::fmt::Display| format!("{}: {m}", self.path.display());
+        Ok((
+            TermTables::of(&self.pack).map_err(|x| e(&x))?,
+            self.pack.values().map_err(|x| e(&x))?,
+        ))
+    }
+
+    /// The row of module `m` in this pack: a module pack's one module, or a package pack's
+    /// module of that name (found through its INDEX by its name's hash).
+    pub fn module_row(&self, m: &Name) -> Option<u32> {
+        let modules = self.pack.modules().ok()?;
+        if self.pack.profile == slean_pack::format::Profile::Module as u8 {
+            return (modules.len() == 1).then_some(0);
+        }
+        let tt = TermTables::of(&self.pack).ok()?;
+        let index = slean_pack::index::Index::of(&self.pack).ok()?;
+        index.modules(m.lean_hash()).find(|&row| {
+            modules
+                .get(row)
+                .is_ok_and(|r| name_is(&tt, r.name, m).unwrap_or(false))
+        })
+    }
+
+    /// The part of module `row` that holds its IR: its last IR part (a module of the module
+    /// system's `.ir`), else its first data part (a module outside it keeps its IR in its
+    /// `.olean`).
+    pub fn ir_part(&self, row: u32) -> Option<&PartInfo> {
+        let mine = || self.parts.iter().filter(move |p| p.module == row);
+        mine()
+            .filter(|p| p.level >= 3)
+            .max_by_key(|p| p.level)
+            .or_else(|| mine().filter(|p| p.level < 3).min_by_key(|p| p.level))
+    }
+
+    /// The first data part of module `row`: its `.olean`'s, where its attributes are.
+    pub fn olean_part(&self, row: u32) -> Option<&PartInfo> {
+        self.parts
+            .iter()
+            .filter(|p| p.module == row && p.level < 3)
+            .min_by_key(|p| p.level)
+    }
+}
+
+/// Whether the pack's name `id` is `m`, compared component by component from the last.
+fn name_is(tt: &TermTables<'_>, mut id: u32, m: &Name) -> std::result::Result<bool, String> {
+    use crate::name::Comp;
+    for c in m.comps().iter().rev() {
+        let n = tt.name(id).map_err(|e| e.to_string())?;
+        let same = match (n.view(), c) {
+            (NameView::Str(p, s), Comp::Str(want)) => {
+                id = p.0;
+                tt.str(s.0).map_err(|e| e.to_string())? == &**want
+            }
+            (NameView::Num(p, k), Comp::Num(want)) => {
+                id = p.0;
+                k == *want
+            }
+            _ => false,
+        };
+        if !same {
+            return Ok(false);
+        }
+    }
+    Ok(matches!(
+        tt.name(id).map_err(|e| e.to_string())?.view(),
+        NameView::Anonymous
+    ))
+}
+
+/// An object of a pack: a reference read from its rows ([`Ref`]), viewed as the Lean object it
+/// stands for.
+#[derive(Clone, Copy)]
+pub struct PackObj<'a> {
+    pub src: &'a PackSrc,
+    pub tt: &'a TermTables<'a>,
+    pub values: &'a Values<'a>,
+    pub r: Ref,
+}
+
+fn bad<T>(m: impl Into<String>) -> Result<T> {
+    Err(DecodeError(m.into()))
+}
+
+impl<'a> PackObj<'a> {
+    fn with(self, r: Ref) -> PackObj<'a> {
+        PackObj { r, ..self }
+    }
+
+    fn name(self, id: u32) -> Result<NameView> {
+        Ok(self
+            .tt
+            .name(id)
+            .map_err(|e| DecodeError(e.to_string()))?
+            .view())
+    }
+
+    fn value(self, id: u32) -> Result<slean_pack::raw::ValueView<'a>> {
+        self.values.get(id).map_err(|e| DecodeError(e.to_string()))
+    }
+
+    /// `Name.hash` of the name object this is (1723 for `anonymous`).
+    pub fn name_obj_hash(self) -> Result<u64> {
+        match self.r {
+            Ref::Name(id) => Ok(self
+                .tt
+                .name(id)
+                .map_err(|e| DecodeError(e.to_string()))?
+                .hash()),
+            Ref::Scalar(0) => Ok(1723),
+            _ => bad("expected a name"),
+        }
+    }
+}
+
+impl View for PackObj<'_> {
+    fn is_scalar(self) -> bool {
+        match self.r {
+            Ref::Scalar(_) => true,
+            Ref::Name(id) => matches!(self.name(id), Ok(NameView::Anonymous)),
+            _ => false,
+        }
+    }
+    fn unbox(self) -> usize {
+        match self.r {
+            Ref::Scalar(v) => v as usize,
+            _ => 0,
+        }
+    }
+    fn addr(self) -> usize {
+        let (kind, id) = match self.r {
+            Ref::Value(i) => (1, i as usize),
+            Ref::Name(i) => (2, i as usize),
+            Ref::Level(i) => (3, i as usize),
+            Ref::Expr(i) => (4, i as usize),
+            Ref::Str(i) => (5, i as usize),
+            Ref::Nat(i) => (6, i as usize),
+            Ref::Scalar(v) => (7, v as usize & 0xff_ffff_ffff),
+        };
+        // Above any address of the process or of a module file: a pack's objects and kinds
+        // apart.
+        (1 << 63) | (self.src.key << 44) | (kind << 40) | id
+    }
+    fn tag(self) -> Result<u8> {
+        match self.r {
+            Ref::Value(i) => {
+                let v = self.value(i)?;
+                Ok(match v.kind {
+                    value_kind::CTOR => v.tag,
+                    value_kind::ARRAY => abi::LEAN_ARRAY,
+                    value_kind::SARRAY => abi::LEAN_SCALAR_ARRAY,
+                    value_kind::THUNK => abi::LEAN_THUNK,
+                    value_kind::NAT => abi::LEAN_MPZ,
+                    k => return bad(format!("value row {i} of kind {k}")),
+                })
+            }
+            Ref::Name(id) => match self.name(id)? {
+                NameView::Str(..) => Ok(1),
+                NameView::Num(..) => Ok(2),
+                NameView::Anonymous => bad("expected a heap object, found a scalar"),
+            },
+            Ref::Str(_) => Ok(abi::LEAN_STRING),
+            Ref::Nat(_) => Ok(abi::LEAN_MPZ),
+            Ref::Scalar(_) => bad("expected a heap object, found a scalar"),
+            Ref::Level(_) | Ref::Expr(_) => bad("a level or expression in IR"),
+        }
+    }
+    fn num_objs(self) -> Result<usize> {
+        match self.r {
+            Ref::Value(i) => {
+                let v = self.value(i)?;
+                if v.kind != value_kind::CTOR {
+                    return bad(format!(
+                        "expected a constructor object, found kind {}",
+                        v.kind
+                    ));
+                }
+                Ok(v.len())
+            }
+            Ref::Name(_) if !self.is_scalar() => Ok(2),
+            _ => bad("expected a constructor object"),
+        }
+    }
+    fn field(self, i: usize) -> Result<Self> {
+        match self.r {
+            Ref::Value(id) => {
+                let v = self.value(id)?;
+                if v.kind != value_kind::CTOR {
+                    return bad("expected a constructor object");
+                }
+                Ok(self.with(v.field(i).map_err(|e| DecodeError(e.to_string()))?))
+            }
+            Ref::Name(id) => match (self.name(id)?, i) {
+                (NameView::Str(p, _) | NameView::Num(p, _), 0) => Ok(self.with(Ref::Name(p.0))),
+                (NameView::Str(_, s), 1) => Ok(self.with(Ref::Str(s.0))),
+                (NameView::Num(_, k), 1) => Ok(self.with(Ref::Scalar(k))),
+                _ => bad(format!("field {i} of a name")),
+            },
+            _ => bad("expected a constructor object"),
+        }
+    }
+    fn ctor_u8(self, offset: usize) -> Result<u8> {
+        let Ref::Value(id) = self.r else {
+            return bad("expected a constructor object");
+        };
+        let v = self.value(id)?;
+        let objs = 8 * v.len();
+        if offset < objs {
+            return bad("scalar offset inside the object fields");
+        }
+        v.scalars
+            .get(offset - objs)
+            .copied()
+            .ok_or_else(|| DecodeError("scalar offset past the object".into()))
+    }
+    fn string(self) -> Result<String> {
+        match self.r {
+            Ref::Str(id) => Ok(self
+                .tt
+                .str(id)
+                .map_err(|e| DecodeError(e.to_string()))?
+                .to_owned()),
+            _ => bad("expected a string object"),
+        }
+    }
+    fn str_eq(self, s: &str) -> bool {
+        matches!(self.r, Ref::Str(id) if self.tt.str(id).is_ok_and(|x| x == s))
+    }
+    fn mpz_limbs(self) -> Result<Vec<u64>> {
+        let Ref::Nat(id) = self.r else {
+            return bad("expected a big number object");
+        };
+        let v = self.value(id)?;
+        Ok(v.scalars
+            .chunks(8)
+            .map(|c| {
+                let mut b = [0u8; 8];
+                b[..c.len()].copy_from_slice(c);
+                u64::from_le_bytes(b)
+            })
+            .collect())
+    }
+    fn array(self) -> Result<Vec<Self>> {
+        let Ref::Value(id) = self.r else {
+            return bad("expected an array object");
+        };
+        let v = self.value(id)?;
+        if v.kind != value_kind::ARRAY {
+            return bad("expected an array object");
+        }
+        v.fields()
+            .map(|f| {
+                f.map(|r| self.with(r))
+                    .map_err(|e| DecodeError(e.to_string()))
+            })
+            .collect()
+    }
+}

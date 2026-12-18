@@ -292,6 +292,34 @@ fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
         ));
     }
     println!("ok: a file importing M and P reads them from the package pack pkg/Pkg.slean alone");
+    // spec 017 FR56: the interpreter environment of P (and of the core it imports, from the
+    // toolchain's files) reads P's IR and attributes from the package pack's rows.
+    let core = lean
+        .parent()
+        .and_then(|b| b.parent())
+        .map(|t| t.join("lib/lean"))
+        .ok_or("the toolchain's lib/lean")?;
+    let env = slean_ir::fileenv::FileEnv::open_modules(
+        &[slean_ir::name::Name::from_dotted("P")],
+        &[lib.clone(), core],
+    )
+    .map_err(|e| format!("FileEnv over the package pack: {e}"))?;
+    let decl = env
+        .decl(&slean_ir::name::Name::from_dotted("double"))
+        .ok_or("FileEnv over the package pack: no IR for `double`")?
+        .map_err(|e| format!("FileEnv over the package pack: {e}"))?;
+    let infos = env.module_infos()?;
+    if !infos
+        .iter()
+        .any(|m| m.name.to_string() == "P" && !m.is_module)
+    {
+        return Err("FileEnv over the package pack: no module P".into());
+    }
+    println!(
+        "ok: P's IR read from the package pack's rows ({} declarations, `double` decoded: {} parameter)",
+        env.num_decls(),
+        decl.params().len()
+    );
     Ok(())
 }
 
