@@ -2887,18 +2887,9 @@ fn resolver(f: fn(Obj, Obj, &LOption<Obj>, &Obj, &Store, &Obj, Obj) -> Obj) -> O
     .into_obj()
 }
 
-/// `restoreArtifact file art` within a job (not executable).
-fn restore_art(
-    jm: &mut crate::build::job_m::JobM<'_>,
-    file: lean_types::init::system::file_path::FilePath,
-    art: Obj,
-) -> Result<Obj, crate::util::elog::Failed> {
-    restore_in(jm, file, art)
-}
-
 enum FetchState {
     Complete(Obj),
-    Incomplete(Obj, Option<Obj>),
+    Incomplete(Obj),
 }
 
 fn descrs_json(arts: &Obj) -> lean_types::lean::data::json::basic::Json {
@@ -3161,7 +3152,7 @@ fn fetch_from_cache(
         None => crate::build::common::get_artifacts_using_cache_in(jm, &inst, input_hash, &p)?,
     };
     let Some(outs) = got else {
-        return Ok(FetchState::Incomplete(saved, None));
+        return Ok(FetchState::Incomplete(saved));
     };
     let oc = outs.ctor().expect("a ModuleOutputs");
     let pc = presetup.ctor().expect("a ModulePreSetup");
@@ -3193,7 +3184,7 @@ fn fetch_from_cache(
                     Ok(FetchState::Complete(a))
                 }
             }
-            None => Ok(FetchState::Incomplete(saved2, None)),
+            None => Ok(FetchState::Incomplete(saved2)),
         }
     } else {
         let arts = oc.field(0).clone();
@@ -3316,7 +3307,7 @@ fn elab_fetch_core(
         let restore = crate::build::common::restore_all_artifacts(jm, &p);
         match fetch_from_cache(jm, m, presetup, saved, restore)? {
             FetchState::Complete(arts) => Ok(arts),
-            FetchState::Incomplete(saved, _) => {
+            FetchState::Incomplete(saved) => {
                 let status =
                     crate::build::common::replay_if_in(jm, &ce, &gm, m, &dep_trace, &saved, &old);
                 if crate::build::common::is_up_to_date(status) {
@@ -3341,7 +3332,7 @@ fn elab_fetch_core(
         } else if crate::build::common::artifact_cache_readable(jm, &p) {
             match fetch_from_cache(jm, m, presetup, saved, true)? {
                 FetchState::Complete(arts) => Ok(arts),
-                FetchState::Incomplete(saved, _) => {
+                FetchState::Incomplete(saved) => {
                     let s = crate::build::common::replay_if_in(
                         jm, &ce, &gm, m, &dep_trace, &saved, &old,
                     );
