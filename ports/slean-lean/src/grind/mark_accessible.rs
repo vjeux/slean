@@ -81,3 +81,16 @@ pub fn mvar_id_mark_accessible(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId
         Ok(new_id.clone())
     })
 }
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::s;
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.MarkAccessible.0.Lean.Meta.Grind.grindMark", module = "Lean.Meta.Tactic.Grind.MarkAccessible")] pub c_l_private_lean_meta_tactic_grind_markaccessible_0_lean_meta_grind_grindmark "_private.Lean.Meta.Tactic.Grind.MarkAccessible.0.Lean.Meta.Grind.grindMark" = {
+        let x_1 = c_l_private_lean_meta_tactic_grind_markaccessible_0_lean_meta_grind_grindmark_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_markaccessible_0_lean_meta_grind_grindmark_closed_0 "_private.Lean.Meta.Tactic.Grind.MarkAccessible.0.Lean.Meta.Grind.grindMark._closed_0" = {
+        let x_1 = s("__grind_mark");
+        x_1
+    } }
+}

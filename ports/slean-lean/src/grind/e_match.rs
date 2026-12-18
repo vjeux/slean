@@ -1062,3 +1062,123 @@ static DELAYED_EQ_PROOF_EXPR: lean_obj::LeanLazy<Expr> =
 pub fn thm_instance_key() -> lean_types::init::prelude::Name {
     THM_INSTANCE_KEY.get().clone()
 }
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_mkstr5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr5";
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Grind.EMatch.doElemReportEMatchIssue!__", module = "Lean.Meta.Tactic.Grind.EMatch")] pub c_l_lean_meta_grind_ematch_doelemreportematchissue_x21 "Lean.Meta.Grind.EMatch.doElemReportEMatchIssue!__" = {
+        let x_1 = c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_18();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_0 "Lean.Meta.Grind.EMatch.doElemReportEMatchIssue!__._closed_0" = {
+        let x_1 = s("Meta");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_1 "Lean.Meta.Grind.EMatch.doElemReportEMatchIssue!__._closed_1" = {
+        let x_1 = s("EMatch");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_10 "Lean.Meta.Grind.EMatch.doElemReportEMatchIssue!__._closed_10" = {
+        let x_1 = s("interpolatedStr");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_11 "Lean.Meta.Grind.EMatch.doElemReportEMatchIssue!__._closed_11" = {
+        let x_1 = c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_10();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_12 "Lean.Meta.Grind.EMatch.doElemReportEMatchIssue!__._closed_12" = {
+        let x_1 = s("term");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_13 "Lean.Meta.Grind.EMatch.doElemReportEMatchIssue!__._closed_13" = {
+        let x_1 = c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_12();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_14 "Lean.Meta.Grind.EMatch.doElemReportEMatchIssue!__._closed_14" = {
+        let x_1 = boxed(0);
+        let x_2 = c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_13();
+        let x_3 = ctor(7, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_15 "Lean.Meta.Grind.EMatch.doElemReportEMatchIssue!__._closed_15" = {
+        let x_1 = c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_14();
+        let x_2 = c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_11();
+        let x_3 = ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_16 "Lean.Meta.Grind.EMatch.doElemReportEMatchIssue!__._closed_16" = {
+        let x_1 = c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_14();
+        let x_2 = c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_15();
+        let x_3 = c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_9();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_17 "Lean.Meta.Grind.EMatch.doElemReportEMatchIssue!__._closed_17" = {
+        let x_1 = c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_16();
+        let x_2 = c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_7();
+        let x_3 = c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_5();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_18 "Lean.Meta.Grind.EMatch.doElemReportEMatchIssue!__._closed_18" = {
+        let x_1 = c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_17();
+        let x_2 = boxed(1022);
+        let x_3 = c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_3();
+        let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_2 "Lean.Meta.Grind.EMatch.doElemReportEMatchIssue!__._closed_2" = {
+        let x_1 = s("doElemReportEMatchIssue!__");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_3 "Lean.Meta.Grind.EMatch.doElemReportEMatchIssue!__._closed_3" = {
+        let x_1 = c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_2();
+        let x_2 = c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_1();
+        let x_3 = c_l_private_lean_meta_tactic_grind_ematch_0_lean_meta_grind_ematch_annotatematcheqntype_lam_0_closed_3();
+        let x_4 = c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_0();
+        let x_5 = c_l_private_lean_meta_tactic_grind_ematch_0_lean_meta_grind_ematch_annotatematcheqntype_lam_0_closed_2();
+        let x_6 = f_l_lean_name_mkstr5(x_5.clone(), x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_6
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_4 "Lean.Meta.Grind.EMatch.doElemReportEMatchIssue!__._closed_4" = {
+        let x_1 = s("andthen");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_5 "Lean.Meta.Grind.EMatch.doElemReportEMatchIssue!__._closed_5" = {
+        let x_1 = c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_4();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_6 "Lean.Meta.Grind.EMatch.doElemReportEMatchIssue!__._closed_6" = {
+        let x_1 = s("reportEMatchIssue!");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_7 "Lean.Meta.Grind.EMatch.doElemReportEMatchIssue!__._closed_7" = {
+        let x_1 = c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_6();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_8 "Lean.Meta.Grind.EMatch.doElemReportEMatchIssue!__._closed_8" = {
+        let x_1 = s("orelse");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_9 "Lean.Meta.Grind.EMatch.doElemReportEMatchIssue!__._closed_9" = {
+        let x_1 = c_l_lean_meta_grind_ematch_doelemreportematchissue_x21_00_closed_8();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ematch_0_lean_meta_grind_ematch_annotatematcheqntype_lam_0_closed_2 "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.annotateMatchEqnType._lam_0._closed_2" = {
+        let x_1 = s("Lean");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ematch_0_lean_meta_grind_ematch_annotatematcheqntype_lam_0_closed_3 "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.annotateMatchEqnType._lam_0._closed_3" = {
+        let x_1 = s("Grind");
+        x_1
+    } }
+}

@@ -7342,17 +7342,6 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module std_data_dhashmap_basic = "Std.Data.DHashMap.Basic";
-    initializers runtime_initialize_Std_Data_DHashMap_Basic, meta_initialize_Std_Data_DHashMap_Basic, initialize_Std_Data_DHashMap_Basic;
-    imports [
-        Std_Data_DHashMap_Raw: runtime_initialize_Std_Data_DHashMap_Raw, initialize_Std_Data_DHashMap_Raw;
-    ];
-    phases runtime [runtime_initialize_Std_Data_DHashMap_Raw] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
     module std_data_dhashmap_decidableequiv = "Std.Data.DHashMap.DecidableEquiv";
     initializers runtime_initialize_Std_Data_DHashMap_DecidableEquiv, meta_initialize_Std_Data_DHashMap_DecidableEquiv, initialize_Std_Data_DHashMap_DecidableEquiv;
     imports [
@@ -7532,18 +7521,6 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module std_data_dhashmap_raw = "Std.Data.DHashMap.Raw";
-    initializers runtime_initialize_Std_Data_DHashMap_Raw, meta_initialize_Std_Data_DHashMap_Raw, initialize_Std_Data_DHashMap_Raw;
-    imports [
-        Init_Data_LawfulHashable: runtime_initialize_Init_Data_LawfulHashable, initialize_Init_Data_LawfulHashable;
-        Std_Data_DHashMap_Internal_Defs: runtime_initialize_Std_Data_DHashMap_Internal_Defs, initialize_Std_Data_DHashMap_Internal_Defs;
-    ];
-    phases runtime [runtime_initialize_Init_Data_LawfulHashable, runtime_initialize_Std_Data_DHashMap_Internal_Defs] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
     module std_data_dhashmap_rawdecidableequiv = "Std.Data.DHashMap.RawDecidableEquiv";
     initializers runtime_initialize_Std_Data_DHashMap_RawDecidableEquiv, meta_initialize_Std_Data_DHashMap_RawDecidableEquiv, initialize_Std_Data_DHashMap_RawDecidableEquiv;
     imports [
@@ -7562,24 +7539,6 @@ lean_obj::export! {
         Init_Data_Array_Basic: runtime_initialize_Init_Data_Array_Basic, initialize_Init_Data_Array_Basic;
     ];
     phases runtime [runtime_initialize_Std_Data_DHashMap_Internal_AssocList_Basic, runtime_initialize_Init_Data_Array_Basic] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_data_dhashmap_rawlemmas = "Std.Data.DHashMap.RawLemmas";
-    initializers runtime_initialize_Std_Data_DHashMap_RawLemmas, meta_initialize_Std_Data_DHashMap_RawLemmas, initialize_Std_Data_DHashMap_RawLemmas;
-    imports [
-        Std_Data_DHashMap_Internal_Raw: runtime_initialize_Std_Data_DHashMap_Internal_Raw, initialize_Std_Data_DHashMap_Internal_Raw;
-        Std_Data_DHashMap_Internal_RawLemmas: runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, initialize_Std_Data_DHashMap_Internal_RawLemmas;
-        Std_Data_DHashMap_Raw: runtime_initialize_Std_Data_DHashMap_Raw, initialize_Std_Data_DHashMap_Raw;
-        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
-        Init_Data_List_Find: runtime_initialize_Init_Data_List_Find, initialize_Init_Data_List_Find;
-        Init_Data_List_Impl: runtime_initialize_Init_Data_List_Impl, initialize_Init_Data_List_Impl;
-        Init_Data_List_Pairwise: runtime_initialize_Init_Data_List_Pairwise, initialize_Init_Data_List_Pairwise;
-        Init_Data_Prod: runtime_initialize_Init_Data_Prod, initialize_Init_Data_Prod;
-    ];
-    phases runtime [runtime_initialize_Std_Data_DHashMap_Internal_Raw, runtime_initialize_Std_Data_DHashMap_Internal_RawLemmas, runtime_initialize_Std_Data_DHashMap_Raw, runtime_initialize_Init_ByCases, runtime_initialize_Init_Data_List_Find, runtime_initialize_Init_Data_List_Impl, runtime_initialize_Init_Data_List_Pairwise, runtime_initialize_Init_Data_Prod] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -7633,22 +7592,6 @@ lean_obj::export! {
         Init_RCases: runtime_initialize_Init_RCases, initialize_Init_RCases;
     ];
     phases runtime [runtime_initialize_Init_Data_AC, runtime_initialize_Std_Data_DTreeMap_Internal_Def, runtime_initialize_Init_Omega, runtime_initialize_Init_RCases] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_data_dtreemap_internal_balancing = "Std.Data.DTreeMap.Internal.Balancing";
-    initializers runtime_initialize_Std_Data_DTreeMap_Internal_Balancing, meta_initialize_Std_Data_DTreeMap_Internal_Balancing, initialize_Std_Data_DTreeMap_Internal_Balancing;
-    imports [
-        Init_Data_Ord_Basic: runtime_initialize_Init_Data_Ord_Basic, initialize_Init_Data_Ord_Basic;
-        Std_Data_DTreeMap_Internal_Balanced: runtime_initialize_Std_Data_DTreeMap_Internal_Balanced, initialize_Std_Data_DTreeMap_Internal_Balanced;
-        Init_ByCases: runtime_initialize_Init_ByCases, initialize_Init_ByCases;
-        Init_Data_Nat_Lemmas: runtime_initialize_Init_Data_Nat_Lemmas, initialize_Init_Data_Nat_Lemmas;
-        Init_Data_Nat_Simproc: runtime_initialize_Init_Data_Nat_Simproc, initialize_Init_Data_Nat_Simproc;
-        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
-    ];
-    phases runtime [runtime_initialize_Init_Data_Ord_Basic, runtime_initialize_Std_Data_DTreeMap_Internal_Balanced, runtime_initialize_Init_ByCases, runtime_initialize_Init_Data_Nat_Lemmas, runtime_initialize_Init_Data_Nat_Simproc, runtime_initialize_Init_Omega] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -8120,17 +8063,6 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module std_data_hashmap_raw = "Std.Data.HashMap.Raw";
-    initializers runtime_initialize_Std_Data_HashMap_Raw, meta_initialize_Std_Data_HashMap_Raw, initialize_Std_Data_HashMap_Raw;
-    imports [
-        Std_Data_DHashMap_Raw: runtime_initialize_Std_Data_DHashMap_Raw, initialize_Std_Data_DHashMap_Raw;
-    ];
-    phases runtime [runtime_initialize_Std_Data_DHashMap_Raw] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
     module std_data_hashmap_rawdecidableequiv = "Std.Data.HashMap.RawDecidableEquiv";
     initializers runtime_initialize_Std_Data_HashMap_RawDecidableEquiv, meta_initialize_Std_Data_HashMap_RawDecidableEquiv, initialize_Std_Data_HashMap_RawDecidableEquiv;
     imports [
@@ -8221,17 +8153,6 @@ lean_obj::export! {
         Std_Internal_ForIn_Basic: runtime_initialize_Std_Internal_ForIn_Basic, initialize_Std_Internal_ForIn_Basic;
     ];
     phases runtime [runtime_initialize_Std_Data_HashMap_Lemmas, runtime_initialize_Std_Data_HashSet_Basic, runtime_initialize_Std_Internal_ForIn_Basic] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_data_hashset_raw = "Std.Data.HashSet.Raw";
-    initializers runtime_initialize_Std_Data_HashSet_Raw, meta_initialize_Std_Data_HashSet_Raw, initialize_Std_Data_HashSet_Raw;
-    imports [
-        Std_Data_HashMap_Raw: runtime_initialize_Std_Data_HashMap_Raw, initialize_Std_Data_HashMap_Raw;
-    ];
-    phases runtime [runtime_initialize_Std_Data_HashMap_Raw] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -9564,17 +9485,6 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module std_do_postcond = "Std.Do.PostCond";
-    initializers runtime_initialize_Std_Do_PostCond, meta_initialize_Std_Do_PostCond, initialize_Std_Do_PostCond;
-    imports [
-        Std_Do_SPred: runtime_initialize_Std_Do_SPred, initialize_Std_Do_SPred;
-    ];
-    phases runtime [runtime_initialize_Std_Do_SPred] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
     module std_do_predtrans = "Std.Do.PredTrans";
     initializers runtime_initialize_Std_Do_PredTrans, meta_initialize_Std_Do_PredTrans, initialize_Std_Do_PredTrans;
     imports [
@@ -9627,28 +9537,6 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module std_do_spred_notation = "Std.Do.SPred.Notation";
-    initializers runtime_initialize_Std_Do_SPred_Notation, meta_initialize_Std_Do_SPred_Notation, initialize_Std_Do_SPred_Notation;
-    imports [
-        Std_Do_SPred_Notation_Basic: runtime_initialize_Std_Do_SPred_Notation_Basic, initialize_Std_Do_SPred_Notation_Basic;
-    ];
-    phases runtime [runtime_initialize_Std_Do_SPred_Notation_Basic] meta [runtime_initialize_Std_Do_SPred_Notation_Basic];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_do_spred_notation_basic = "Std.Do.SPred.Notation.Basic";
-    initializers runtime_initialize_Std_Do_SPred_Notation_Basic, meta_initialize_Std_Do_SPred_Notation_Basic, initialize_Std_Do_SPred_Notation_Basic;
-    imports [
-        Std_Do_SPred_SPred: runtime_initialize_Std_Do_SPred_SPred, initialize_Std_Do_SPred_SPred;
-    ];
-    phases runtime [runtime_initialize_Std_Do_SPred_SPred] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
     module std_do_spred_spred = "Std.Do.SPred.SPred";
     initializers runtime_initialize_Std_Do_SPred_SPred, meta_initialize_Std_Do_SPred_SPred, initialize_Std_Do_SPred_SPred;
     imports [
@@ -9669,17 +9557,6 @@ lean_obj::export! {
         Std_Do_Triple_SpecLemmas: runtime_initialize_Std_Do_Triple_SpecLemmas, initialize_Std_Do_Triple_SpecLemmas;
     ];
     phases runtime [runtime_initialize_Std_Do_Triple_Basic, runtime_initialize_Std_Do_Triple_SpecLemmas] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_do_triple_basic = "Std.Do.Triple.Basic";
-    initializers runtime_initialize_Std_Do_Triple_Basic, meta_initialize_Std_Do_Triple_Basic, initialize_Std_Do_Triple_Basic;
-    imports [
-        Std_Do_WP: runtime_initialize_Std_Do_WP, initialize_Std_Do_WP;
-    ];
-    phases runtime [runtime_initialize_Std_Do_WP] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -12415,18 +12292,6 @@ lean_obj::export! {
         Std_WP_Triple_SpecLemmas: runtime_initialize_Std_WP_Triple_SpecLemmas, initialize_Std_WP_Triple_SpecLemmas;
     ];
     phases runtime [runtime_initialize_Std_WP_Triple_Basic, runtime_initialize_Std_WP_Triple_Conjunctive, runtime_initialize_Std_WP_Triple_Monad, runtime_initialize_Std_WP_Triple_SpecLemmas] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
-    module std_wp_triple_basic = "Std.WP.Triple.Basic";
-    initializers runtime_initialize_Std_WP_Triple_Basic, meta_initialize_Std_WP_Triple_Basic, initialize_Std_WP_Triple_Basic;
-    imports [
-        Std_WP_Basic: runtime_initialize_Std_WP_Basic, initialize_Std_WP_Basic;
-        Std_WP_EStack: runtime_initialize_Std_WP_EStack, initialize_Std_WP_EStack;
-    ];
-    phases runtime [runtime_initialize_Std_WP_Basic, runtime_initialize_Std_WP_EStack] meta [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];

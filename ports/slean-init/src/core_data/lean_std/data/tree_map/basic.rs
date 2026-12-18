@@ -31,6 +31,7 @@ pub mod lean_consts {
         fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.TreeMap._auto_1", module = "Std.Data.TreeMap.Basic")] pub c_l_std_treemap_auto_1 "Std.TreeMap._auto_1" = { c_l_std_treemap_auto_1_closed_25() } }
     lean_obj::lean_const! { pub(crate) c_l_std_treemap_auto_1_closed_0 "Std.TreeMap._auto_1._closed_0" = { s("Lean") } }
@@ -90,4 +91,75 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.TreeMap.ofList._auto_1", module = "Std.Data.TreeMap.Basic")] pub c_l_std_treemap_oflist_auto_1 "Std.TreeMap.ofList._auto_1" = { c_l_std_treemap_auto_1_closed_25() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.TreeMap.unitOfArray._auto_1", module = "Std.Data.TreeMap.Basic")] pub c_l_std_treemap_unitofarray_auto_1 "Std.TreeMap.unitOfArray._auto_1" = { c_l_std_treemap_auto_1_closed_25() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.TreeMap.unitOfList._auto_1", module = "Std.Data.TreeMap.Basic")] pub c_l_std_treemap_unitoflist_auto_1 "Std.TreeMap.unitOfList._auto_1" = { c_l_std_treemap_auto_1_closed_25() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.TreeMap.term_~m_", module = "Std.Data.TreeMap.Basic")] pub c_l_std_treemap_term_x7em "Std.TreeMap.term_~m_" = {
+        let x_1 = c_l_std_treemap_term_x7em_00_closed_12();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treemap_term_x7em_00_closed_0 "Std.TreeMap.term_~m_._closed_0" = {
+        let x_1 = s("Std");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treemap_term_x7em_00_closed_1 "Std.TreeMap.term_~m_._closed_1" = {
+        let x_1 = s("TreeMap");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treemap_term_x7em_00_closed_10 "Std.TreeMap.term_~m_._closed_10" = {
+        let x_1 = boxed(51);
+        let x_2 = c_l_std_treemap_term_x7em_00_closed_9();
+        let x_3 = ctor(7, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treemap_term_x7em_00_closed_11 "Std.TreeMap.term_~m_._closed_11" = {
+        let x_1 = c_l_std_treemap_term_x7em_00_closed_10();
+        let x_2 = c_l_std_treemap_term_x7em_00_closed_7();
+        let x_3 = c_l_std_treemap_term_x7em_00_closed_5();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treemap_term_x7em_00_closed_12 "Std.TreeMap.term_~m_._closed_12" = {
+        let x_1 = c_l_std_treemap_term_x7em_00_closed_11();
+        let x_2 = boxed(51);
+        let x_3 = boxed(50);
+        let x_4 = c_l_std_treemap_term_x7em_00_closed_3();
+        let x_5 = ctor(4, [x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treemap_term_x7em_00_closed_2 "Std.TreeMap.term_~m_._closed_2" = {
+        let x_1 = s("term_~m_");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treemap_term_x7em_00_closed_3 "Std.TreeMap.term_~m_._closed_3" = {
+        let x_1 = c_l_std_treemap_term_x7em_00_closed_2();
+        let x_2 = c_l_std_treemap_term_x7em_00_closed_1();
+        let x_3 = c_l_std_treemap_term_x7em_00_closed_0();
+        let x_4 = f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone());
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treemap_term_x7em_00_closed_4 "Std.TreeMap.term_~m_._closed_4" = {
+        let x_1 = s("andthen");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treemap_term_x7em_00_closed_5 "Std.TreeMap.term_~m_._closed_5" = {
+        let x_1 = c_l_std_treemap_term_x7em_00_closed_4();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treemap_term_x7em_00_closed_6 "Std.TreeMap.term_~m_._closed_6" = {
+        let x_1 = s(" ~m ");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treemap_term_x7em_00_closed_7 "Std.TreeMap.term_~m_._closed_7" = {
+        let x_1 = c_l_std_treemap_term_x7em_00_closed_6();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treemap_term_x7em_00_closed_8 "Std.TreeMap.term_~m_._closed_8" = {
+        let x_1 = s("term");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treemap_term_x7em_00_closed_9 "Std.TreeMap.term_~m_._closed_9" = {
+        let x_1 = c_l_std_treemap_term_x7em_00_closed_8();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
 }

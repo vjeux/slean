@@ -5,7 +5,8 @@
 //! slean` checks a toolchain linked over a stock one after the link; `cargo xtask stock-exports`
 //! checks two libraries.
 
-use std::collections::BTreeMap;
+use slean_ir::types::Decl;
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::Path;
 
 pub const USAGE: &str = "  stock-exports <stock libleanshared> <slean libleanshared>
@@ -51,16 +52,103 @@ fn exports(path: &Path) -> Result<BTreeMap<String, bool>, String> {
 
 /// What a compiled program reaches in `stock` that `slean` lacks: `lean_*` entry points and `l_*`
 /// constants. A boxed scalar constant (`f._boxed_const_N`, made by ExplicitBoxing for the module's
-/// own `_boxed` code after every inlining pass) is read by its module only.
-fn gaps(stock: &BTreeMap<String, bool>, slean: &BTreeMap<String, bool>) -> Vec<String> {
+/// own `_boxed` code after every inlining pass) is read by its module only, and so is each private
+/// constant in `own` (see [`unreachable_privates`]).
+fn gaps(
+    stock: &BTreeMap<String, bool>,
+    slean: &BTreeMap<String, bool>,
+    own: &HashSet<String>,
+) -> Vec<String> {
     stock
         .iter()
         .filter(|(n, data)| {
             n.starts_with("lean_")
                 || (n.starts_with("l_") && **data && !n.contains("___boxed__const__"))
         })
-        .filter(|(n, _)| !slean.contains_key(*n))
+        .filter(|(n, _)| !slean.contains_key(*n) && !own.contains(*n))
         .map(|(n, _)| n.clone())
+        .collect()
+}
+
+/// The module a private name belongs to: `_private.Lean.Meta.Foo.0.x` → `Lean.Meta.Foo`.
+fn private_owner(n: &slean_ir::name::Name) -> Option<String> {
+    use slean_ir::name::Comp;
+    let comps = n.comps();
+    if !matches!(comps.first(), Some(Comp::Str(s)) if s.as_ref() == "_private") {
+        return None;
+    }
+    let mut parts = Vec::new();
+    for c in &comps[1..] {
+        match c {
+            Comp::Str(s) => parts.push(s.to_string()),
+            Comp::Num(_) => return Some(parts.join(".")),
+        }
+    }
+    None
+}
+
+/// The private constants (C symbols) of the modules `ported` that compiled code cannot reach:
+/// v4.37's module system lets no other module's code name a private declaration (no public
+/// `@[inline]` or `@[specialize]` body exposes one), and slean's Rust replaces the module's own
+/// code. Checked rather than assumed: one that another module's IR in `lib` refers to stays.
+fn unreachable_privates(lib: &Path, ported: &BTreeSet<String>) -> HashSet<String> {
+    use rayon::prelude::*;
+    let mut files = Vec::new();
+    let mut stack = vec![lib.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).into_iter().flatten().flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if p.extension().is_some_and(|x| x == "ir") {
+                files.push(p);
+            }
+        }
+    }
+    // (symbol, owner) of each private constant, and the privates other modules refer to.
+    let (privates, foreign): (Vec<_>, Vec<_>) = files
+        .par_iter()
+        .filter_map(|f| {
+            let ir = slean_ir::load::read_ir_file(f).ok()?;
+            let module = f
+                .strip_prefix(lib)
+                .ok()?
+                .with_extension("")
+                .components()
+                .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .join(".");
+            let prefix = slean_ir::name::package_symbol_prefix(ir.package.as_deref());
+            let mut privates = Vec::new();
+            let mut foreign = Vec::new();
+            for d in &ir.decls {
+                if let Decl::Fdecl {
+                    name, params, body, ..
+                } = d
+                {
+                    if params.is_empty()
+                        && let Some(owner) = private_owner(name)
+                    {
+                        privates.push((name.mangle(&prefix), owner));
+                    }
+                    let mut callees = Vec::new();
+                    body.callees(&mut callees);
+                    for c in callees {
+                        if private_owner(&c).is_some_and(|o| o != module) {
+                            foreign.push(c.mangle(&prefix));
+                        }
+                    }
+                }
+            }
+            Some((privates, foreign))
+        })
+        .unzip();
+    let foreign: HashSet<String> = foreign.into_iter().flatten().collect();
+    privates
+        .into_iter()
+        .flatten()
+        .filter(|(sym, owner)| ported.contains(owner) && !foreign.contains(sym))
+        .map(|(sym, _)| sym)
         .collect()
 }
 
@@ -81,7 +169,9 @@ fn allowed(text: &str) -> BTreeMap<&str, &str> {
 pub fn check(stock: &Path, slean: &Path) -> Result<(), String> {
     let (stock_x, slean_x) = (exports(stock)?, exports(slean)?);
     let allow = allowed(ALLOW);
-    let found = gaps(&stock_x, &slean_x);
+    let lib = stock.parent().unwrap_or(Path::new("."));
+    let own = unreachable_privates(lib, &crate::abi_gen::swapped_modules());
+    let found = gaps(&stock_x, &slean_x, &own);
     let missing: Vec<&str> = found
         .iter()
         .map(String::as_str)
@@ -95,7 +185,6 @@ pub fn check(stock: &Path, slean: &Path) -> Result<(), String> {
     let mut err = String::new();
     if !missing.is_empty() {
         // By module (the stock library's `.ir` files beside it), for routing.
-        let lib = stock.parent().unwrap_or(Path::new("."));
         let (_, constants) = crate::const_check::ir_index(lib);
         let mut by_module: BTreeMap<String, Vec<&str>> = BTreeMap::new();
         for g in &missing {
@@ -155,8 +244,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{allowed, gaps};
-    use std::collections::BTreeMap;
+    use super::{allowed, gaps, private_owner};
+    use std::collections::{BTreeMap, HashSet};
 
     /// spec 035 FR10: a gap is a `lean_*` export, or an `l_*` data export, of the stock library
     /// that slean's lacks; slean's functions and other libraries' symbols are none; an allowed gap
@@ -179,8 +268,21 @@ mod tests {
                 .map(|(n, d)| (n.to_string(), d))
                 .into();
         assert_eq!(
-            gaps(&stock, &slean),
+            gaps(&stock, &slean, &HashSet::new()),
             ["l_Std_TreeMap___auto__1", "lean_extra"]
+        );
+        let own: HashSet<String> = ["l_Std_TreeMap___auto__1".to_string()].into();
+        assert_eq!(gaps(&stock, &slean, &own), ["lean_extra"]);
+        assert_eq!(
+            private_owner(&slean_ir::name::Name::parse_escaped(
+                "_private.Lean.Meta.Foo.0.Lean.x"
+            ))
+            .as_deref(),
+            Some("Lean.Meta.Foo")
+        );
+        assert_eq!(
+            private_owner(&slean_ir::name::Name::from_dotted("Lean.x")),
+            None
         );
         let allow = allowed("# a comment\n\nlean_extra  # GMP only\nl_x\n");
         assert_eq!(allow.get("lean_extra"), Some(&"GMP only"));

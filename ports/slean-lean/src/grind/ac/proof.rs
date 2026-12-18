@@ -1221,3 +1221,180 @@ pub fn entry_to_context_expr(m: &mut ACM<'_>, vars: lean_obj::LArray<Expr>) -> R
 name! {
     C_PLIFT = "PLift",
 }
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_num_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_num___override";
+        fn f_l_lean_name_str_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_str___override";
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__", module = "Lean.Meta.Tactic.Grind.AC.Proof")] pub c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__" = {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_30();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_0 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_0" = {
+        let x_1 = s("_private");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_1 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_1" = {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_0();
+        let x_2 = boxed(0);
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_10 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_10" = {
+        let x_1 = s("AC");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_11 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_11" = {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_10();
+        let x_2 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_9();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_12 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_12" = {
+        let x_1 = s("Proof");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_13 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_13" = {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_12();
+        let x_2 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_11();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_14 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_14" = {
+        let x_1 = boxed(0);
+        let x_2 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_13();
+        let x_3 = f_l_lean_name_num_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_15 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_15" = {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_2();
+        let x_2 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_14();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_16 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_16" = {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_4();
+        let x_2 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_15();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_17 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_17" = {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_8();
+        let x_2 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_16();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_18 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_18" = {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_10();
+        let x_2 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_17();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_19 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_19" = {
+        let x_1 = s("termDeclare!__");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_2 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_2" = {
+        let x_1 = s("Lean");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_20 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_20" = {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_19();
+        let x_2 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_18();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_21 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_21" = {
+        let x_1 = s("andthen");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_22 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_22" = {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_21();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_23 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_23" = {
+        let x_1 = s("declare! ");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_24 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_24" = {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_23();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_25 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_25" = {
+        let x_1 = s("ident");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_26 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_26" = {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_25();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_27 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_27" = {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_26();
+        let x_2 = ctor(0, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_28 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_28" = {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_27();
+        let x_2 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_24();
+        let x_3 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_22();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_29 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_29" = {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_27();
+        let x_2 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_28();
+        let x_3 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_22();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_3 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_3" = {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_2();
+        let x_2 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_1();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_30 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_30" = {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_29();
+        let x_2 = boxed(1022);
+        let x_3 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_20();
+        let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_4 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_4" = {
+        let x_1 = s("Meta");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_5 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_5" = {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_4();
+        let x_2 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_3();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_6 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_6" = {
+        let x_1 = s("Tactic");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_7 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_7" = {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_6();
+        let x_2 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_5();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_8 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_8" = {
+        let x_1 = s("Grind");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_9 "_private.Lean.Meta.Tactic.Grind.AC.Proof.0.Lean.Meta.Grind.AC.termDeclare!__._closed_9" = {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_8();
+        let x_2 = c_l_private_lean_meta_tactic_grind_ac_proof_0_lean_meta_grind_ac_termdeclare_x21_00_closed_7();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+}

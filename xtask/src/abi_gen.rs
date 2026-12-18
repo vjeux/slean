@@ -2406,7 +2406,7 @@ struct InitChains {
 }
 
 /// spec 016: the modules the crates' module-initializer tables swap.
-fn swapped_modules() -> std::collections::BTreeSet<String> {
+pub(crate) fn swapped_modules() -> std::collections::BTreeSet<String> {
     let mut rust = std::collections::BTreeSet::new();
     if let Ok(dirs) = crate::util::read_crate_dirs(std::path::Path::new(".")) {
         for d in dirs.flatten() {

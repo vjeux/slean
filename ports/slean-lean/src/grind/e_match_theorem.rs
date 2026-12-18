@@ -877,3 +877,31 @@ pub fn add_grind_eq_attr(
         ))),
     )
 }
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor};
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.normConfig", module = "Lean.Meta.Tactic.Grind.EMatchTheorem")] pub c_l_private_lean_meta_tactic_grind_ematchtheorem_0_lean_meta_grind_normconfig "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.normConfig" = {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ematchtheorem_0_lean_meta_grind_normconfig_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_ematchtheorem_0_lean_meta_grind_normconfig_closed_0 "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.normConfig._closed_0" = {
+        let x_1 = boxed(0);
+        let x_2 = boxed(50);
+        let x_3 = boxed(10);
+        let x_4 = boxed(1048576);
+        let x_5 = boxed(16);
+        let x_6 = boxed(10000);
+        let x_7 = boxed(100000);
+        let x_8 = boxed(0);
+        let x_9 = 1u8;
+        let x_10 = boxed(1000);
+        let x_11 = boxed(8);
+        let x_12 = boxed(5);
+        let x_13 = boxed(9);
+        let x_14 = boxed(1024);
+        let x_15 = 0u8;
+        let x_16 = ctor(0, [x_14.clone(), x_13.clone(), x_12.clone(), x_11.clone(), x_11.clone(), x_10.clone(), x_10.clone(), x_8.clone(), x_7.clone(), x_14.clone(), x_6.clone(), x_11.clone(), x_5.clone(), x_10.clone(), x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone()], 34).u8(0, x_15).u8(1, x_15).u8(2, x_15).u8(3, x_15).u8(4, x_15).u8(5, x_9).u8(6, x_9).u8(7, x_9).u8(8, x_15).u8(9, x_15).u8(10, x_9).u8(11, x_15).u8(12, x_9).u8(13, x_9).u8(14, x_9).u8(15, x_15).u8(16, x_9).u8(17, x_15).u8(18, x_9).u8(19, x_9).u8(20, x_9).u8(21, x_15).u8(22, x_9).u8(23, x_9).u8(24, x_9).u8(25, x_9).u8(26, x_9).u8(27, x_9).u8(28, x_9).u8(29, x_9).u8(30, x_9).u8(31, x_15).u8(32, x_9).u8(33, x_9).finish();
+        x_16
+    } }
+}

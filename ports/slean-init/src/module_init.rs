@@ -2651,8 +2651,7 @@ lean_obj::lean_module_init! {
     }
     "Std" {
         imports [
-            "Init.Core",
-            "Std.Data.DHashMap.Internal.Defs",
+            "Std.Data.DHashMap.Basic",
             "Init.Data.Ord.Basic",
             "Init.Data.Ord.Array",
             "Init.WFExtrinsicFix",
@@ -2663,8 +2662,11 @@ lean_obj::lean_module_init! {
             "Init.Internal.Order.Basic",
             "Std.Data.Iterators.Consumers.Monadic.Set",
             "Std.Data.Iterators.Consumers.Set",
+            "Std.Data.HashMap.Raw",
             "Std.Data.TreeMap.Raw.Basic",
             "Std.Data.TreeSet.Raw.Basic",
+            "Std.Data.DHashMap.RawLemmas",
+            "Std.Data.HashSet.Raw",
             "Init.Data.Array.Subarray.Split",
             "Std.Data.DTreeMap.Slice",
             "Std.Data.TreeMap.Slice",
@@ -2711,8 +2713,11 @@ lean_obj::lean_module_init! {
             "Std.Http.Test.Helpers",
             "Std.Internal.Order.Heyting",
             "Std.Internal.Order.FrameClosure",
-            "Std.WP.EStack",
+            "Std.WP.Triple.Basic",
         ];
+    }
+    "Std.Data.DHashMap.Basic" {
+        imports ["Std.Data.DHashMap.Raw"];
     }
     "Std.Data.DHashMap.Internal.AssocList.Basic" {
         imports ["Init.NotationExtra"];
@@ -2726,6 +2731,12 @@ lean_obj::lean_module_init! {
             "Init.Data.Nat.Power2.Lemmas",
         ];
     }
+    "Std.Data.DHashMap.Raw" {
+        imports ["Init.Core", "Std.Data.DHashMap.Internal.Defs"];
+    }
+    "Std.Data.DHashMap.RawLemmas" {
+        imports ["Std.Data.DHashMap.Basic", "Std.Data.DHashMap.Internal.RawLemmas"];
+    }
     "Std.Data.DTreeMap.Basic" {
         imports ["Std.Data.DTreeMap.Internal.Operations"];
         meta_steps [
@@ -2738,17 +2749,15 @@ lean_obj::lean_module_init! {
             exported l_Std_DTreeMap_Const_unitOfArray___auto__1,
         ];
     }
+    "Std.Data.DTreeMap.Internal.Balancing" {
+        imports ["Init.Data.Ord.Basic", "Init.Data.AC", "Std.Data.DTreeMap.Internal.Def"];
+    }
     "Std.Data.DTreeMap.Internal.Def" {
         imports ["Init.Data.SInt.Basic"];
         steps [exported l_Std_DTreeMap_Internal_delta, exported l_Std_DTreeMap_Internal_ratio];
     }
     "Std.Data.DTreeMap.Internal.Operations" {
-        imports [
-            "Init.Data.Ord.Basic",
-            "Init.Data.AC",
-            "Std.Data.DTreeMap.Internal.Def",
-            "Std.Data.DTreeMap.Internal.Queries",
-        ];
+        imports ["Std.Data.DTreeMap.Internal.Balancing", "Std.Data.DTreeMap.Internal.Queries"];
     }
     "Std.Data.DTreeMap.Internal.Queries" {
         imports [
@@ -2871,10 +2880,16 @@ lean_obj::lean_module_init! {
         ];
     }
     "Std.Data.HashMap.Basic" {
-        imports ["Init.Core", "Std.Data.DHashMap.Internal.Defs"];
+        imports ["Std.Data.DHashMap.Basic"];
+    }
+    "Std.Data.HashMap.Raw" {
+        imports ["Std.Data.DHashMap.Raw"];
     }
     "Std.Data.HashSet.Basic" {
         imports ["Std.Data.HashMap.Basic"];
+    }
+    "Std.Data.HashSet.Raw" {
+        imports ["Std.Data.HashMap.Raw"];
     }
     "Std.Data.Iterators.Consumers.Monadic.Set" {
         imports [
@@ -3030,17 +3045,33 @@ lean_obj::lean_module_init! {
             exported l_Std_TreeSet_toList__roo___auto__1,
         ];
     }
+    "Std.Do.PostCond" {
+        imports [
+            "Std.Do.SPred.SVal",
+            "Init.RCases",
+            "Init.NotationExtra",
+            "Std.Do.SPred.Notation",
+            "Init.TacticsExtra",
+        ];
+    }
+    "Std.Do.SPred.Notation" {
+        imports ["Std.Do.SPred.Notation.Basic"];
+        meta ["Std.Do.SPred.Notation.Basic"];
+    }
+    "Std.Do.SPred.Notation.Basic" {
+        imports ["Init.RCases", "Std.Do.SPred.SVal", "Init.NotationExtra"];
+    }
     "Std.Do.SPred.SVal" {
         imports ["Init.Grind.Tactics"];
         runtime ["Init.Notation", "Init.Core", "Init.Grind.Attr"];
         steps [exported l_Std_Do_SVal_instInhabitedStateTupleNil];
     }
+    "Std.Do.Triple.Basic" {
+        imports ["Init.Control.Lawful.Basic", "Init.Control.StateRef", "Std.Do.PostCond"];
+    }
     "Std.Do.Triple.SpecLemmas" {
         imports [
-            "Init.Control.Lawful.Basic",
-            "Init.Control.StateRef",
-            "Std.Do.SPred.SVal",
-            "Init.TacticsExtra",
+            "Std.Do.Triple.Basic",
             "Init.WFExtrinsicFix",
             "Init.Data.List.Control",
             "Init.Data.Array.Lemmas",
@@ -3158,6 +3189,8 @@ lean_obj::lean_module_init! {
             "Init.WFExtrinsicFix",
             "Init.Data.Range.Basic",
             "Init.Data.Array.Subarray",
+            "Std.Data.HashMap.Raw",
+            "Std.Data.HashSet.Raw",
             "Std.Data.DHashMap.Internal.RawLemmas",
             "Init.Data.Vector.Basic",
             "Init.Internal.Order.Basic",
@@ -3165,6 +3198,7 @@ lean_obj::lean_module_init! {
             "Std.Data.Iterators.Consumers.Set",
             "Std.Data.TreeMap.Raw.Basic",
             "Std.Data.TreeSet.Raw.Basic",
+            "Std.Data.DHashMap.RawLemmas",
         ];
         steps [
             exported l_Std_Sat_AIG_instInhabitedFanin_default,
@@ -3189,8 +3223,7 @@ lean_obj::lean_module_init! {
     }
     "Std.Sync.Broadcast" {
         imports [
-            "Init.Core",
-            "Std.Data.DHashMap.Internal.Defs",
+            "Std.Data.DHashMap.Basic",
             "Init.Data.Ord.Basic",
             "Init.Data.Ord.Array",
             "Init.WFExtrinsicFix",
@@ -3201,8 +3234,11 @@ lean_obj::lean_module_init! {
             "Init.Internal.Order.Basic",
             "Std.Data.Iterators.Consumers.Monadic.Set",
             "Std.Data.Iterators.Consumers.Set",
+            "Std.Data.HashMap.Raw",
             "Std.Data.TreeMap.Raw.Basic",
             "Std.Data.TreeSet.Raw.Basic",
+            "Std.Data.DHashMap.RawLemmas",
+            "Std.Data.HashSet.Raw",
             "Init.Data.Array.Subarray.Split",
             "Std.Data.DTreeMap.Slice",
             "Std.Data.TreeMap.Slice",
@@ -3225,8 +3261,7 @@ lean_obj::lean_module_init! {
     }
     "Std.Sync.CancellationToken" {
         imports [
-            "Init.Core",
-            "Std.Data.DHashMap.Internal.Defs",
+            "Std.Data.DHashMap.Basic",
             "Init.Data.Ord.Basic",
             "Init.Data.Ord.Array",
             "Init.WFExtrinsicFix",
@@ -3237,8 +3272,11 @@ lean_obj::lean_module_init! {
             "Init.Internal.Order.Basic",
             "Std.Data.Iterators.Consumers.Monadic.Set",
             "Std.Data.Iterators.Consumers.Set",
+            "Std.Data.HashMap.Raw",
             "Std.Data.TreeMap.Raw.Basic",
             "Std.Data.TreeSet.Raw.Basic",
+            "Std.Data.DHashMap.RawLemmas",
+            "Std.Data.HashSet.Raw",
             "Init.Data.Array.Subarray.Split",
             "Std.Data.DTreeMap.Slice",
             "Std.Data.TreeMap.Slice",
@@ -3356,6 +3394,7 @@ lean_obj::lean_module_init! {
             "Std.Data.HashMap.Basic",
             "Init.Data.Ord.Basic",
             "Init.Data.Ord.Array",
+            "Std.Data.HashMap.Raw",
             "Init.WFExtrinsicFix",
             "Init.Data.Range.Basic",
             "Init.Data.Array.Subarray",
@@ -3366,6 +3405,7 @@ lean_obj::lean_module_init! {
             "Std.Data.Iterators.Consumers.Set",
             "Std.Data.TreeMap.Raw.Basic",
             "Std.Data.TreeSet.Raw.Basic",
+            "Std.Data.DHashMap.RawLemmas",
             "Init.Data.ToString.Name",
             "Std.Do.Triple.SpecLemmas",
             "Std.Tactic.Do",
@@ -3386,9 +3426,12 @@ lean_obj::lean_module_init! {
             "Std.Do.SPred.SVal",
             "Init.RCases",
             "Init.NotationExtra",
+            "Std.Do.SPred.Notation",
             "Init.TacticsExtra",
             "Init.Control.Lawful.Basic",
             "Init.Control.StateRef",
+            "Std.Do.PostCond",
+            "Std.Do.Triple.Basic",
             "Std.Do.Triple.SpecLemmas",
             "Std.WP.Tactic",
             "Std.Tactic.Do.ProofMode",
@@ -3879,6 +3922,16 @@ lean_obj::lean_module_init! {
             exported l_Lean_Parser_Category_vcgenDischarge,
             exported l_Lean_Parser_Tactic_vcgen,
             exported l_Lean_Parser_Tactic_Grind_vcgen,
+        ];
+    }
+    "Std.WP.Triple.Basic" {
+        imports [
+            "Init.Internal.Order.Basic",
+            "Std.Internal.Order.OfProp",
+            "Std.Internal.Order.PreservesSup",
+            "Std.Internal.Order.Heyting",
+            "Std.Internal.Order.FrameClosure",
+            "Std.WP.EStack",
         ];
     }
 }

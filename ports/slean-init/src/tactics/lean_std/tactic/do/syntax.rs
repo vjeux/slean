@@ -1507,4 +1507,310 @@ pub mod lean_consts {
         ctor(9, [v4993_x_3.clone(), v4993_x_2.clone(), v4993_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_vcalts_closed_0 "Lean.Parser.Tactic.vcAlts._closed_0" = { s("vcAlts") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_aux_std_tactic_do_syntax_macrorules_lean_parser_tactic_mleave_1_closed_163 "Lean.Parser.Tactic._aux_Std_Tactic_Do_Syntax___macroRules_Lean_Parser_Tactic_mleave_1._closed_163" = {
+        let x_1 = s(")");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_aux_std_tactic_do_syntax_macrorules_lean_parser_tactic_mleave_1_closed_2 "Lean.Parser.Tactic._aux_Std_Tactic_Do_Syntax___macroRules_Lean_Parser_Tactic_mleave_1._closed_2" = {
+        let x_1 = s("(");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespat_quot_closed_7 "Lean.Parser.Tactic.mcasesPat.quot._closed_7" = {
+        let x_1 = c_l_lean_parser_tactic_mcasespat_quot_closed_3();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespatalts_closed_1 "Lean.Parser.Tactic.mcasesPatAlts._closed_1" = {
+        let x_1 = c_l_lean_parser_tactic_mcasespatalts_closed_0();
+        let x_2 = c_l_lean_parser_tactic_massumption_closed_2();
+        let x_3 = c_l_lean_parser_tactic_massumption_closed_1();
+        let x_4 = c_l_lean_parser_tactic_massumption_closed_0();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespatalts_closed_4 "Lean.Parser.Tactic.mcasesPatAlts._closed_4" = {
+        let x_1 = 0u8;
+        let x_2 = c_l_lean_parser_tactic_mcasespatalts_closed_3();
+        let x_3 = c_l_lean_parser_tactic_mcasespatalts_closed_2();
+        let x_4 = c_l_lean_parser_tactic_mcasespat_quot_closed_8();
+        let x_5 = ctor(11, [x_4.clone(), x_3.clone(), x_2.clone()], 1).u8(0, x_1).finish();
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespatalts_closed_5 "Lean.Parser.Tactic.mcasesPatAlts._closed_5" = {
+        let x_1 = c_l_lean_parser_tactic_mcasespatalts_closed_4();
+        let x_2 = c_l_lean_parser_tactic_mcasespatalts_closed_1();
+        let x_3 = c_l_lean_parser_tactic_mcasespatalts_closed_0();
+        let x_4 = ctor(9, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mclear_closed_2 "Lean.Parser.Tactic.mclear._closed_2" = {
+        let x_1 = s("andthen");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mexact_closed_4 "Lean.Parser.Tactic.mexact._closed_4" = {
+        let x_1 = s("term");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mrefinepat_quot_closed_4 "Lean.Parser.Tactic.mrefinePat.quot._closed_4" = {
+        let x_1 = c_l_lean_parser_tactic_mrefinepat_quot_closed_0();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mrefinepats_closed_1 "Lean.Parser.Tactic.mrefinePats._closed_1" = {
+        let x_1 = c_l_lean_parser_tactic_mrefinepats_closed_0();
+        let x_2 = c_l_lean_parser_tactic_massumption_closed_2();
+        let x_3 = c_l_lean_parser_tactic_massumption_closed_1();
+        let x_4 = c_l_lean_parser_tactic_massumption_closed_0();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mrefinepats_closed_2 "Lean.Parser.Tactic.mrefinePats._closed_2" = {
+        let x_1 = 0u8;
+        let x_2 = c_l_lean_parser_tactic_mexists_closed_5();
+        let x_3 = c_l_lean_parser_tactic_mexists_closed_4();
+        let x_4 = c_l_lean_parser_tactic_mrefinepat_quot_closed_5();
+        let x_5 = ctor(11, [x_4.clone(), x_3.clone(), x_2.clone()], 1).u8(0, x_1).finish();
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mrefinepats_closed_3 "Lean.Parser.Tactic.mrefinePats._closed_3" = {
+        let x_1 = c_l_lean_parser_tactic_mrefinepats_closed_2();
+        let x_2 = c_l_lean_parser_tactic_mrefinepats_closed_1();
+        let x_3 = c_l_lean_parser_tactic_mrefinepats_closed_0();
+        let x_4 = ctor(9, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mcasesPat(_)", module = "Std.Tactic.Do.Syntax")] pub c_l_lean_parser_tactic_mcasespat_x28_x29 "Lean.Parser.Tactic.mcasesPat(_)" = {
+        let x_1 = c_l_lean_parser_tactic_mcasespat_x28_x29_closed_5();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespat_x28_x29_closed_0 "Lean.Parser.Tactic.mcasesPat(_)._closed_0" = {
+        let x_1 = s("mcasesPat(_)");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespat_x28_x29_closed_1 "Lean.Parser.Tactic.mcasesPat(_)._closed_1" = {
+        let x_1 = c_l_lean_parser_tactic_mcasespat_x28_x29_closed_0();
+        let x_2 = c_l_lean_parser_tactic_massumption_closed_2();
+        let x_3 = c_l_lean_parser_tactic_massumption_closed_1();
+        let x_4 = c_l_lean_parser_tactic_massumption_closed_0();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespat_x28_x29_closed_2 "Lean.Parser.Tactic.mcasesPat(_)._closed_2" = {
+        let x_1 = c_l_lean_parser_tactic_aux_std_tactic_do_syntax_macrorules_lean_parser_tactic_mleave_1_closed_2();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespat_x28_x29_closed_3 "Lean.Parser.Tactic.mcasesPat(_)._closed_3" = {
+        let x_1 = c_l_lean_parser_tactic_mcasespatalts();
+        let x_2 = c_l_lean_parser_tactic_mcasespat_x28_x29_closed_2();
+        let x_3 = c_l_lean_parser_tactic_mclear_closed_3();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespat_x28_x29_closed_4 "Lean.Parser.Tactic.mcasesPat(_)._closed_4" = {
+        let x_1 = c_l_lean_parser_tactic_mcasespat_quot_closed_9();
+        let x_2 = c_l_lean_parser_tactic_mcasespat_x28_x29_closed_3();
+        let x_3 = c_l_lean_parser_tactic_mclear_closed_3();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespat_x28_x29_closed_5 "Lean.Parser.Tactic.mcasesPat(_)._closed_5" = {
+        let x_1 = c_l_lean_parser_tactic_mcasespat_x28_x29_closed_4();
+        let x_2 = boxed(1024);
+        let x_3 = c_l_lean_parser_tactic_mcasespat_x28_x29_closed_1();
+        let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespat_u231c_u231d_closed_2 "Lean.Parser.Tactic.mcasesPat⌜_⌝._closed_2" = {
+        let x_1 = s("⌜");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespat_u231c_u231d_closed_3 "Lean.Parser.Tactic.mcasesPat⌜_⌝._closed_3" = {
+        let x_1 = c_l_lean_parser_tactic_mcasespat_u231c_u231d_closed_2();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespat_u231c_u231d_closed_5 "Lean.Parser.Tactic.mcasesPat⌜_⌝._closed_5" = {
+        let x_1 = s("⌝");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespat_u231c_u231d_closed_6 "Lean.Parser.Tactic.mcasesPat⌜_⌝._closed_6" = {
+        let x_1 = c_l_lean_parser_tactic_mcasespat_u231c_u231d_closed_5();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mcasesPat⟨_⟩", module = "Std.Tactic.Do.Syntax")] pub c_l_lean_parser_tactic_mcasespat_u27e8_u27e9 "Lean.Parser.Tactic.mcasesPat⟨_⟩" = {
+        let x_1 = c_l_lean_parser_tactic_mcasespat_u27e8_u27e9_closed_9();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespat_u27e8_u27e9_closed_0 "Lean.Parser.Tactic.mcasesPat⟨_⟩._closed_0" = {
+        let x_1 = s("mcasesPat⟨_⟩");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespat_u27e8_u27e9_closed_1 "Lean.Parser.Tactic.mcasesPat⟨_⟩._closed_1" = {
+        let x_1 = c_l_lean_parser_tactic_mcasespat_u27e8_u27e9_closed_0();
+        let x_2 = c_l_lean_parser_tactic_massumption_closed_2();
+        let x_3 = c_l_lean_parser_tactic_massumption_closed_1();
+        let x_4 = c_l_lean_parser_tactic_massumption_closed_0();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespat_u27e8_u27e9_closed_2 "Lean.Parser.Tactic.mcasesPat⟨_⟩._closed_2" = {
+        let x_1 = s("⟨");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespat_u27e8_u27e9_closed_3 "Lean.Parser.Tactic.mcasesPat⟨_⟩._closed_3" = {
+        let x_1 = c_l_lean_parser_tactic_mcasespat_u27e8_u27e9_closed_2();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespat_u27e8_u27e9_closed_4 "Lean.Parser.Tactic.mcasesPat⟨_⟩._closed_4" = {
+        let x_1 = 0u8;
+        let x_2 = c_l_lean_parser_tactic_mexists_closed_5();
+        let x_3 = c_l_lean_parser_tactic_mexists_closed_3();
+        let x_4 = c_l_lean_parser_tactic_mcasespatalts();
+        let x_5 = ctor(10, [x_4.clone(), x_3.clone(), x_2.clone()], 1).u8(0, x_1).finish();
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespat_u27e8_u27e9_closed_5 "Lean.Parser.Tactic.mcasesPat⟨_⟩._closed_5" = {
+        let x_1 = c_l_lean_parser_tactic_mcasespat_u27e8_u27e9_closed_4();
+        let x_2 = c_l_lean_parser_tactic_mcasespat_u27e8_u27e9_closed_3();
+        let x_3 = c_l_lean_parser_tactic_mclear_closed_3();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespat_u27e8_u27e9_closed_6 "Lean.Parser.Tactic.mcasesPat⟨_⟩._closed_6" = {
+        let x_1 = s("⟩");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespat_u27e8_u27e9_closed_7 "Lean.Parser.Tactic.mcasesPat⟨_⟩._closed_7" = {
+        let x_1 = c_l_lean_parser_tactic_mcasespat_u27e8_u27e9_closed_6();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespat_u27e8_u27e9_closed_8 "Lean.Parser.Tactic.mcasesPat⟨_⟩._closed_8" = {
+        let x_1 = c_l_lean_parser_tactic_mcasespat_u27e8_u27e9_closed_7();
+        let x_2 = c_l_lean_parser_tactic_mcasespat_u27e8_u27e9_closed_5();
+        let x_3 = c_l_lean_parser_tactic_mclear_closed_3();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mcasespat_u27e8_u27e9_closed_9 "Lean.Parser.Tactic.mcasesPat⟨_⟩._closed_9" = {
+        let x_1 = c_l_lean_parser_tactic_mcasespat_u27e8_u27e9_closed_8();
+        let x_2 = boxed(1024);
+        let x_3 = c_l_lean_parser_tactic_mcasespat_u27e8_u27e9_closed_1();
+        let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrefinePat(_)", module = "Std.Tactic.Do.Syntax")] pub c_l_lean_parser_tactic_mrefinepat_x28_x29 "Lean.Parser.Tactic.mrefinePat(_)" = {
+        let x_1 = c_l_lean_parser_tactic_mrefinepat_x28_x29_closed_4();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mrefinepat_x28_x29_closed_0 "Lean.Parser.Tactic.mrefinePat(_)._closed_0" = {
+        let x_1 = s("mrefinePat(_)");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mrefinepat_x28_x29_closed_1 "Lean.Parser.Tactic.mrefinePat(_)._closed_1" = {
+        let x_1 = c_l_lean_parser_tactic_mrefinepat_x28_x29_closed_0();
+        let x_2 = c_l_lean_parser_tactic_massumption_closed_2();
+        let x_3 = c_l_lean_parser_tactic_massumption_closed_1();
+        let x_4 = c_l_lean_parser_tactic_massumption_closed_0();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mrefinepat_x28_x29_closed_2 "Lean.Parser.Tactic.mrefinePat(_)._closed_2" = {
+        let x_1 = c_l_lean_parser_tactic_mrefinepat_quot_closed_5();
+        let x_2 = c_l_lean_parser_tactic_mcasespat_x28_x29_closed_2();
+        let x_3 = c_l_lean_parser_tactic_mclear_closed_3();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mrefinepat_x28_x29_closed_3 "Lean.Parser.Tactic.mrefinePat(_)._closed_3" = {
+        let x_1 = c_l_lean_parser_tactic_mcasespat_quot_closed_9();
+        let x_2 = c_l_lean_parser_tactic_mrefinepat_x28_x29_closed_2();
+        let x_3 = c_l_lean_parser_tactic_mclear_closed_3();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mrefinepat_x28_x29_closed_4 "Lean.Parser.Tactic.mrefinePat(_)._closed_4" = {
+        let x_1 = c_l_lean_parser_tactic_mrefinepat_x28_x29_closed_3();
+        let x_2 = boxed(1024);
+        let x_3 = c_l_lean_parser_tactic_mrefinepat_x28_x29_closed_1();
+        let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrefinePat⌜_⌝", module = "Std.Tactic.Do.Syntax")] pub c_l_lean_parser_tactic_mrefinepat_u231c_u231d "Lean.Parser.Tactic.mrefinePat⌜_⌝" = {
+        let x_1 = c_l_lean_parser_tactic_mrefinepat_u231c_u231d_closed_4();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mrefinepat_u231c_u231d_closed_0 "Lean.Parser.Tactic.mrefinePat⌜_⌝._closed_0" = {
+        let x_1 = s("mrefinePat⌜_⌝");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mrefinepat_u231c_u231d_closed_1 "Lean.Parser.Tactic.mrefinePat⌜_⌝._closed_1" = {
+        let x_1 = c_l_lean_parser_tactic_mrefinepat_u231c_u231d_closed_0();
+        let x_2 = c_l_lean_parser_tactic_massumption_closed_2();
+        let x_3 = c_l_lean_parser_tactic_massumption_closed_1();
+        let x_4 = c_l_lean_parser_tactic_massumption_closed_0();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mrefinepat_u231c_u231d_closed_2 "Lean.Parser.Tactic.mrefinePat⌜_⌝._closed_2" = {
+        let x_1 = c_l_lean_parser_tactic_mexact_closed_6();
+        let x_2 = c_l_lean_parser_tactic_mcasespat_u231c_u231d_closed_3();
+        let x_3 = c_l_lean_parser_tactic_mclear_closed_3();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mrefinepat_u231c_u231d_closed_3 "Lean.Parser.Tactic.mrefinePat⌜_⌝._closed_3" = {
+        let x_1 = c_l_lean_parser_tactic_mcasespat_u231c_u231d_closed_6();
+        let x_2 = c_l_lean_parser_tactic_mrefinepat_u231c_u231d_closed_2();
+        let x_3 = c_l_lean_parser_tactic_mclear_closed_3();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mrefinepat_u231c_u231d_closed_4 "Lean.Parser.Tactic.mrefinePat⌜_⌝._closed_4" = {
+        let x_1 = c_l_lean_parser_tactic_mrefinepat_u231c_u231d_closed_3();
+        let x_2 = boxed(1024);
+        let x_3 = c_l_lean_parser_tactic_mrefinepat_u231c_u231d_closed_1();
+        let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.mrefinePat⟨_⟩", module = "Std.Tactic.Do.Syntax")] pub c_l_lean_parser_tactic_mrefinepat_u27e8_u27e9 "Lean.Parser.Tactic.mrefinePat⟨_⟩" = {
+        let x_1 = c_l_lean_parser_tactic_mrefinepat_u27e8_u27e9_closed_4();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mrefinepat_u27e8_u27e9_closed_0 "Lean.Parser.Tactic.mrefinePat⟨_⟩._closed_0" = {
+        let x_1 = s("mrefinePat⟨_⟩");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mrefinepat_u27e8_u27e9_closed_1 "Lean.Parser.Tactic.mrefinePat⟨_⟩._closed_1" = {
+        let x_1 = c_l_lean_parser_tactic_mrefinepat_u27e8_u27e9_closed_0();
+        let x_2 = c_l_lean_parser_tactic_massumption_closed_2();
+        let x_3 = c_l_lean_parser_tactic_massumption_closed_1();
+        let x_4 = c_l_lean_parser_tactic_massumption_closed_0();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mrefinepat_u27e8_u27e9_closed_2 "Lean.Parser.Tactic.mrefinePat⟨_⟩._closed_2" = {
+        let x_1 = c_l_lean_parser_tactic_mrefinepats();
+        let x_2 = c_l_lean_parser_tactic_mcasespat_u27e8_u27e9_closed_3();
+        let x_3 = c_l_lean_parser_tactic_mclear_closed_3();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mrefinepat_u27e8_u27e9_closed_3 "Lean.Parser.Tactic.mrefinePat⟨_⟩._closed_3" = {
+        let x_1 = c_l_lean_parser_tactic_mcasespat_u27e8_u27e9_closed_7();
+        let x_2 = c_l_lean_parser_tactic_mrefinepat_u27e8_u27e9_closed_2();
+        let x_3 = c_l_lean_parser_tactic_mclear_closed_3();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_mrefinepat_u27e8_u27e9_closed_4 "Lean.Parser.Tactic.mrefinePat⟨_⟩._closed_4" = {
+        let x_1 = c_l_lean_parser_tactic_mrefinepat_u27e8_u27e9_closed_3();
+        let x_2 = boxed(1024);
+        let x_3 = c_l_lean_parser_tactic_mrefinepat_u27e8_u27e9_closed_1();
+        let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
 }

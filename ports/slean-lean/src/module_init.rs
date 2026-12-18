@@ -1881,6 +1881,7 @@ lean_obj::lean_module_init! {
             "Std.Data.HashMap.Basic",
             "Init.Data.Ord.Basic",
             "Init.Data.Ord.Array",
+            "Std.Data.HashMap.Raw",
             "Init.WFExtrinsicFix",
             "Init.Data.Range.Basic",
             "Init.Data.Array.Subarray",
@@ -1891,6 +1892,7 @@ lean_obj::lean_module_init! {
             "Std.Data.Iterators.Consumers.Set",
             "Std.Data.TreeMap.Raw.Basic",
             "Std.Data.TreeSet.Raw.Basic",
+            "Std.Data.DHashMap.RawLemmas",
             "Lean.Data.Markdown.Inline",
             "Lean.Data.Markdown.InlineSource",
         ];
@@ -1909,6 +1911,7 @@ lean_obj::lean_module_init! {
             "Std.Data.HashMap.Basic",
             "Init.Data.Ord.Basic",
             "Init.Data.Ord.Array",
+            "Std.Data.HashMap.Raw",
             "Init.WFExtrinsicFix",
             "Init.Data.Range.Basic",
             "Init.Data.Array.Subarray",
@@ -1919,6 +1922,7 @@ lean_obj::lean_module_init! {
             "Std.Data.Iterators.Consumers.Set",
             "Std.Data.TreeMap.Raw.Basic",
             "Std.Data.TreeSet.Raw.Basic",
+            "Std.Data.DHashMap.RawLemmas",
             "Lean.Data.Markdown.Unicode.CaseFolding",
             "Lean.Data.Markdown.Text",
             "Lean.Data.Markdown.Lines",
@@ -2062,6 +2066,7 @@ lean_obj::lean_module_init! {
             "Std.Data.HashMap.Basic",
             "Init.Data.Ord.Basic",
             "Init.Data.Ord.Array",
+            "Std.Data.HashMap.Raw",
             "Init.WFExtrinsicFix",
             "Init.Data.Range.Basic",
             "Init.Data.Array.Subarray",
@@ -2072,6 +2077,7 @@ lean_obj::lean_module_init! {
             "Std.Data.Iterators.Consumers.Set",
             "Std.Data.TreeMap.Raw.Basic",
             "Std.Data.TreeSet.Raw.Basic",
+            "Std.Data.DHashMap.RawLemmas",
             "Lean.Data.Markdown.Inline",
             "Lean.Data.Markdown.InlineCursor",
             "Lean.Data.Markdown.Parser.Block",
@@ -2252,6 +2258,7 @@ lean_obj::lean_module_init! {
             "Init.WFExtrinsicFix",
             "Init.Data.Range.Basic",
             "Init.Data.Array.Subarray",
+            "Std.Data.HashMap.Raw",
             "Lean.Data.Iterators.Producers.PersistentHashMap",
         ];
     }
@@ -2826,23 +2833,14 @@ lean_obj::lean_module_init! {
             "Init.NotationExtra",
             "Init.RCases",
             "Lean.Elab.BuiltinDo.Basic",
-            "Std.Internal.Order.OfProp",
-            "Std.Internal.Order.PreservesSup",
-            "Std.Internal.Order.Heyting",
-            "Std.Internal.Order.FrameClosure",
-            "Std.WP.EStack",
+            "Std.WP.Triple.Basic",
         ];
         runtime ["Lean.Elab.BuiltinDo.Basic"];
         meta [
             "Init.NotationExtra",
             "Init.RCases",
             "Lean.Parser.Do",
-            "Init.Internal.Order.Basic",
-            "Std.Internal.Order.OfProp",
-            "Std.Internal.Order.PreservesSup",
-            "Std.Internal.Order.Heyting",
-            "Std.Internal.Order.FrameClosure",
-            "Std.WP.EStack",
+            "Std.WP.Triple.Basic",
             "Std.Do.Triple.SpecLemmas",
         ];
         steps [
@@ -5147,11 +5145,7 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Tactic.Simp",
             "Lean.Meta.Sym.Pattern",
             "Std.Tactic.Do.Syntax",
-            "Std.Internal.Order.OfProp",
-            "Std.Internal.Order.PreservesSup",
-            "Std.Internal.Order.Heyting",
-            "Std.Internal.Order.FrameClosure",
-            "Std.WP.EStack",
+            "Std.WP.Triple.Basic",
             "Lean.Elab.Tactic.Do.ConjunctivePre",
             "Lean.Meta.Sym.Simp.DiscrTree",
         ];
@@ -5192,12 +5186,7 @@ lean_obj::lean_module_init! {
             "Init.Tactics",
             "Lean.Meta.Basic",
             "Lean.Meta.Match.MatcherInfo",
-            "Init.Internal.Order.Basic",
-            "Std.Internal.Order.OfProp",
-            "Std.Internal.Order.PreservesSup",
-            "Std.Internal.Order.Heyting",
-            "Std.Internal.Order.FrameClosure",
-            "Std.WP.EStack",
+            "Std.WP.Triple.Basic",
         ];
     }
     "Lean.Elab.Tactic.Do.Contract" {
@@ -5207,7 +5196,7 @@ lean_obj::lean_module_init! {
             "Std.Internal.Order.PreservesSup",
             "Std.Internal.Order.Heyting",
             "Std.Internal.Order.FrameClosure",
-            "Std.WP.EStack",
+            "Std.WP.Triple.Basic",
             "Lean.Elab.Util",
             "Lean.Elab.Command",
             "Lean.Elab.Do.Basic",
@@ -5354,9 +5343,7 @@ lean_obj::lean_module_init! {
     "Lean.Elab.Tactic.Do.ProofMode.MGoal" {
         imports [
             "Init.Grind.Tactics",
-            "Init.RCases",
-            "Std.Do.SPred.SVal",
-            "Init.NotationExtra",
+            "Std.Do.SPred.Notation",
             "Init.TacticsExtra",
             "Std.Tactic.Do.ProofMode",
             "Lean.Elab.Tactic.Basic",
@@ -5425,7 +5412,7 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lean.Elab.Tactic.Do.Syntax" {
-        imports ["Lean.Elab.BuiltinNotation", "Std.Do.SPred.SVal"];
+        imports ["Lean.Elab.BuiltinNotation", "Std.Do.Triple.Basic"];
         steps [
             builtin l___private_Lean_Elab_Tactic_Do_Syntax_0__Std_Do_unexpandPostCondNoThrow___regBuiltin___private_Lean_Elab_Tactic_Do_Syntax_0__Std_Do_unexpandPostCondNoThrow__1 "_private.Lean.Elab.Tactic.Do.Syntax.0.Std.Do.unexpandPostCondNoThrow" Declare,
             builtin l___private_Lean_Elab_Tactic_Do_Syntax_0__Std_Do_unexpandPostCondMayThrow___regBuiltin___private_Lean_Elab_Tactic_Do_Syntax_0__Std_Do_unexpandPostCondMayThrow__1 "_private.Lean.Elab.Tactic.Do.Syntax.0.Std.Do.unexpandPostCondMayThrow" Declare,
@@ -8756,7 +8743,7 @@ lean_obj::lean_module_init! {
             "Lean.Meta.Sym.OccursCheck",
             "Lean.Meta.Sym.ProofInstInfo",
             "Lean.Meta.Sym.Offset",
-            "Std.Do.SPred.SVal",
+            "Std.Do.Triple.Basic",
         ];
         steps [
             exported l_Lean_Meta_Sym_instInhabitedPattern_default,
@@ -9278,6 +9265,7 @@ lean_obj::lean_module_init! {
             "Init.Data.ToString.Name",
             "Init.Data.Nat.Fold",
             "Std.Data.HashMap.Basic",
+            "Std.Data.HashMap.Raw",
             "Init.Data.Range.Basic",
             "Init.Data.Array.Subarray",
             "Std.Data.DHashMap.Internal.RawLemmas",
@@ -9286,6 +9274,7 @@ lean_obj::lean_module_init! {
             "Std.Data.Iterators.Consumers.Set",
             "Std.Data.TreeMap.Raw.Basic",
             "Std.Data.TreeSet.Raw.Basic",
+            "Std.Data.DHashMap.RawLemmas",
             "Init.Data.Range.Polymorphic.Fin",
             "Init.Data.Range.Polymorphic.Char",
             "Init.Data.Range.Polymorphic.UInt",
@@ -9553,6 +9542,7 @@ lean_obj::lean_module_init! {
             "Std.Data.HashMap.Basic",
             "Init.Data.Ord.Basic",
             "Init.Data.Ord.Array",
+            "Std.Data.HashMap.Raw",
             "Init.WFExtrinsicFix",
             "Init.Data.Range.Basic",
             "Init.Data.Array.Subarray",
@@ -9563,6 +9553,7 @@ lean_obj::lean_module_init! {
             "Std.Data.Iterators.Consumers.Set",
             "Std.Data.TreeMap.Raw.Basic",
             "Std.Data.TreeSet.Raw.Basic",
+            "Std.Data.DHashMap.RawLemmas",
             "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic",
             "Lean.Data.RArray",
             "Lean.Meta.Sym.SymM",
@@ -10078,6 +10069,7 @@ lean_obj::lean_module_init! {
             "Std.Data.HashMap.Basic",
             "Init.Data.Ord.Basic",
             "Init.Data.Ord.Array",
+            "Std.Data.HashMap.Raw",
             "Init.WFExtrinsicFix",
             "Init.Data.Range.Basic",
             "Init.Data.Array.Subarray",
@@ -10088,6 +10080,7 @@ lean_obj::lean_module_init! {
             "Std.Data.Iterators.Consumers.Set",
             "Std.Data.TreeMap.Raw.Basic",
             "Std.Data.TreeSet.Raw.Basic",
+            "Std.Data.DHashMap.RawLemmas",
             "Lean.Meta.Tactic.Grind.Types",
             "Lean.Meta.Tactic.Grind.AC.Seq",
         ];
@@ -11658,12 +11651,15 @@ lean_obj::lean_module_init! {
             "Init.WFExtrinsicFix",
             "Init.Data.Range.Basic",
             "Init.Data.Array.Subarray",
+            "Std.Data.HashMap.Raw",
+            "Std.Data.HashSet.Raw",
             "Std.Data.DHashMap.Internal.RawLemmas",
             "Init.Internal.Order.Basic",
             "Std.Data.Iterators.Consumers.Monadic.Set",
             "Std.Data.Iterators.Consumers.Set",
             "Std.Data.TreeMap.Raw.Basic",
             "Std.Data.TreeSet.Raw.Basic",
+            "Std.Data.DHashMap.RawLemmas",
         ];
     }
     "Lean.Meta.Tactic.IndependentOf" {
@@ -16331,6 +16327,7 @@ lean_obj::lean_module_init! {
             "Std.Data.Iterators.Consumers.Monadic.Set",
             "Std.Data.Iterators.Consumers.Set",
             "Std.Data.TreeSet.Raw.Basic",
+            "Std.Data.DHashMap.RawLemmas",
         ];
     }
     "Lean.Server.Completion.CompletionCollectors" {

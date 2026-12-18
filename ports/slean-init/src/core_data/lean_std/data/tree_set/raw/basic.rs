@@ -170,4 +170,80 @@ pub mod lean_consts {
         let x_1 = c_l_std_treeset_raw_auto_1_closed_25();
         x_1
     } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.TreeSet.Raw.term_~m_", module = "Std.Data.TreeSet.Raw.Basic")] pub c_l_std_treeset_raw_term_x7em "Std.TreeSet.Raw.term_~m_" = {
+        let x_1 = c_l_std_treeset_raw_term_x7em_00_closed_13();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treeset_raw_term_x7em_00_closed_0 "Std.TreeSet.Raw.term_~m_._closed_0" = {
+        let x_1 = s("Std");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treeset_raw_term_x7em_00_closed_1 "Std.TreeSet.Raw.term_~m_._closed_1" = {
+        let x_1 = s("TreeSet");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treeset_raw_term_x7em_00_closed_10 "Std.TreeSet.Raw.term_~m_._closed_10" = {
+        let x_1 = c_l_std_treeset_raw_term_x7em_00_closed_9();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treeset_raw_term_x7em_00_closed_11 "Std.TreeSet.Raw.term_~m_._closed_11" = {
+        let x_1 = boxed(51);
+        let x_2 = c_l_std_treeset_raw_term_x7em_00_closed_10();
+        let x_3 = ctor(7, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treeset_raw_term_x7em_00_closed_12 "Std.TreeSet.Raw.term_~m_._closed_12" = {
+        let x_1 = c_l_std_treeset_raw_term_x7em_00_closed_11();
+        let x_2 = c_l_std_treeset_raw_term_x7em_00_closed_8();
+        let x_3 = c_l_std_treeset_raw_term_x7em_00_closed_6();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treeset_raw_term_x7em_00_closed_13 "Std.TreeSet.Raw.term_~m_._closed_13" = {
+        let x_1 = c_l_std_treeset_raw_term_x7em_00_closed_12();
+        let x_2 = boxed(51);
+        let x_3 = boxed(50);
+        let x_4 = c_l_std_treeset_raw_term_x7em_00_closed_4();
+        let x_5 = ctor(4, [x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treeset_raw_term_x7em_00_closed_2 "Std.TreeSet.Raw.term_~m_._closed_2" = {
+        let x_1 = s("Raw");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treeset_raw_term_x7em_00_closed_3 "Std.TreeSet.Raw.term_~m_._closed_3" = {
+        let x_1 = s("term_~m_");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treeset_raw_term_x7em_00_closed_4 "Std.TreeSet.Raw.term_~m_._closed_4" = {
+        let x_1 = c_l_std_treeset_raw_term_x7em_00_closed_3();
+        let x_2 = c_l_std_treeset_raw_term_x7em_00_closed_2();
+        let x_3 = c_l_std_treeset_raw_term_x7em_00_closed_1();
+        let x_4 = c_l_std_treeset_raw_term_x7em_00_closed_0();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treeset_raw_term_x7em_00_closed_5 "Std.TreeSet.Raw.term_~m_._closed_5" = {
+        let x_1 = s("andthen");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treeset_raw_term_x7em_00_closed_6 "Std.TreeSet.Raw.term_~m_._closed_6" = {
+        let x_1 = c_l_std_treeset_raw_term_x7em_00_closed_5();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treeset_raw_term_x7em_00_closed_7 "Std.TreeSet.Raw.term_~m_._closed_7" = {
+        let x_1 = s(" ~m ");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treeset_raw_term_x7em_00_closed_8 "Std.TreeSet.Raw.term_~m_._closed_8" = {
+        let x_1 = c_l_std_treeset_raw_term_x7em_00_closed_7();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_std_treeset_raw_term_x7em_00_closed_9 "Std.TreeSet.Raw.term_~m_._closed_9" = {
+        let x_1 = s("term");
+        x_1
+    } }
 }

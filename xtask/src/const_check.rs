@@ -924,7 +924,7 @@ pub(crate) fn ir_index(
                             out.push(Entry::Constant(
                                 name.mangle(&prefix),
                                 f.clone(),
-                                name.to_string(),
+                                name.display_cpp(),
                             ));
                         }
                         _ => {}
@@ -1164,7 +1164,7 @@ impl IrEval<'_> {
                     return build_name(&sym, argv);
                 }
                 if args.is_empty() {
-                    let n = f.to_string();
+                    let n = f.display_cpp();
                     if n.contains("._closed_")
                         && let Some(t) = self.constant(&n)
                     {
@@ -1325,12 +1325,16 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         };
         let prefix = slean_ir::name::package_symbol_prefix(ir.package.as_deref());
         let mut ir_eval = IrEval {
-            decls: ir.decls.iter().map(|d| (d.name().to_string(), d)).collect(),
+            decls: ir
+                .decls
+                .iter()
+                .map(|d| (d.name().display_cpp(), d))
+                .collect(),
             fenv: &fenv,
             by_symbol: ir
                 .decls
                 .iter()
-                .map(|d| (d.name().mangle(&prefix), d.name().to_string()))
+                .map(|d| (d.name().mangle(&prefix), d.name().display_cpp()))
                 .collect(),
             externs: &externs,
             prefix: prefix.clone(),
@@ -1341,7 +1345,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         for ident in idents {
             let k = &side.consts[ident];
             let at = format!("{}:{}", rel(&k.file), k.line);
-            let Some(ir_term) = ir_eval.constant(&k.lean) else {
+            // The IR's declarations go by their unescaped names, as the ports write them.
+            let lean = slean_ir::name::Name::parse_escaped(&k.lean).display_cpp();
+            let Some(ir_term) = ir_eval.constant(&lean) else {
                 missing.push(format!(
                     "- {module}: `{}` ({at}): not a closed term of the IR",
                     k.lean
@@ -1373,7 +1379,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                     decls: other
                         .decls
                         .iter()
-                        .map(|d| (d.name().to_string(), d))
+                        .map(|d| (d.name().display_cpp(), d))
                         .collect(),
                     fenv: &fenv,
                     by_symbol: HashMap::new(),

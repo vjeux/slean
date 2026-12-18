@@ -126,3 +126,206 @@ pub fn to_sort_aux(
 pub fn inst_const(_quant_idx: &Nat, default: &Obj) -> Obj {
     default.clone()
 }
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, s};
+    lean_obj::import! {
+        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+        fn f_l_lean_name_num_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_num___override";
+        fn f_l_lean_name_str_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_str___override";
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_", module = "Std.Tactic.BVDecide.EPR.BitVec")] pub c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_28();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_0 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_0" = {
+        let x_1 = s("_private");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_1 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_1" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_0();
+        let x_2 = boxed(0);
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_10 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_10" = {
+        let x_1 = s("BitVec");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_11 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_11" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_10();
+        let x_2 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_9();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_12 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_12" = {
+        let x_1 = boxed(0);
+        let x_2 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_11();
+        let x_3 = f_l_lean_name_num_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_13 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_13" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_2();
+        let x_2 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_12();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_14 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_14" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_4();
+        let x_2 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_13();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_15 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_15" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_6();
+        let x_2 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_14();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_16 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_16" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_8();
+        let x_2 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_15();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_17 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_17" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_10();
+        let x_2 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_16();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_18 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_18" = {
+        let x_1 = s("commandDeclare_bv_pred_");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_19 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_19" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_18();
+        let x_2 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_17();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_2 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_2" = {
+        let x_1 = s("Std");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_20 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_20" = {
+        let x_1 = s("andthen");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_21 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_21" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_20();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_22 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_22" = {
+        let x_1 = s("declare_bv_pred");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_23 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_23" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_22();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_24 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_24" = {
+        let x_1 = s("num");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_25 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_25" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_24();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_26 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_26" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_25();
+        let x_2 = ctor(0, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_27 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_27" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_26();
+        let x_2 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_23();
+        let x_3 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_21();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_28 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_28" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_27();
+        let x_2 = boxed(1022);
+        let x_3 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_19();
+        let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_3 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_3" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_2();
+        let x_2 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_1();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_4 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_4" = {
+        let x_1 = s("Tactic");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_5 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_5" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_4();
+        let x_2 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_3();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_6 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_6" = {
+        let x_1 = s("BVDecide");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_7 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_7" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_6();
+        let x_2 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_5();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_8 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_8" = {
+        let x_1 = s("EPR");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_9 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_pred_._closed_9" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_8();
+        let x_2 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_7();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_preds_", module = "Std.Tactic.BVDecide.EPR.BitVec")] pub c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_preds "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_preds_" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_preds_00_closed_5();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_preds_00_closed_0 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_preds_._closed_0" = {
+        let x_1 = s("commandDeclare_bv_preds_");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_preds_00_closed_1 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_preds_._closed_1" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_preds_00_closed_0();
+        let x_2 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_17();
+        let x_3 = f_l_lean_name_str_override(x_2.clone(), x_1.clone());
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_preds_00_closed_2 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_preds_._closed_2" = {
+        let x_1 = s("declare_bv_preds");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_preds_00_closed_3 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_preds_._closed_3" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_preds_00_closed_2();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_preds_00_closed_4 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_preds_._closed_4" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_26();
+        let x_2 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_preds_00_closed_3();
+        let x_3 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_pred_00_closed_21();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_preds_00_closed_5 "_private.Std.Tactic.BVDecide.EPR.BitVec.0.Std.Tactic.BVDecide.EPR.BitVec.commandDeclare_bv_preds_._closed_5" = {
+        let x_1 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_preds_00_closed_4();
+        let x_2 = boxed(1022);
+        let x_3 = c_l_private_std_tactic_bvdecide_epr_bitvec_0_std_tactic_bvdecide_epr_bitvec_commanddeclare_bv_preds_00_closed_1();
+        let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+}
