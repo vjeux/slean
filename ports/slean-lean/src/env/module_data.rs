@@ -1603,7 +1603,7 @@ pub fn finalize_import(
     // implementations registered (`lake` defers the frontend's until an import; an empty
     // environment, Lake's TOML parser's, needs none).
     slean_leanobj::port::frontend_needed();
-    let parts = import_parts(s, is_module, load_ir_sig)?;
+    let parts = import_parts(s, load_ir_sig)?;
     let maps = import_const_maps(s, &imports, &parts, is_module, leak_env)?;
     assemble_import(
         &parts,
@@ -1708,7 +1708,7 @@ pub fn plan_extend(
     load_ir_sig: bool,
 ) -> Result<Option<ExtendPlan>, IoError> {
     slean_leanobj::port::frontend_needed();
-    let parts = import_parts(s, is_module, load_ir_sig)?;
+    let parts = import_parts(s, load_ir_sig)?;
     if extendable(base, &parts, is_module).is_none() {
         return Ok(None);
     }
@@ -1804,12 +1804,12 @@ fn continued_state(
 }
 
 /// What `finalizeImport` reads of an import's modules, in its order: each module, its main data
-/// (`level`'s), its IR data, and the exported modules' public data when the importer is a `module`.
+/// (`level`'s) and its IR data. The exported modules' public data, read only for their constant
+/// tries, is taken by [`import_const_maps`].
 struct ImportParts {
     modules: Vec<ImportedModule>,
     module_data: Vec<ModuleData>,
     ir_data: Vec<ModuleData>,
-    public_data: Vec<ModuleData>,
 }
 
 /// The imported constants: the private ones, the public ones and the IR's extra constants
@@ -1821,11 +1821,7 @@ type ConstMaps = (
 );
 
 /// The parts of the import `s` ([`ImportParts`]); an error for a module without its data file.
-fn import_parts(
-    s: &ImportState,
-    is_module: bool,
-    load_ir_sig: bool,
-) -> Result<ImportParts, IoError> {
+fn import_parts(s: &ImportState, load_ir_sig: bool) -> Result<ImportParts, IoError> {
     use lean_types::lean::environment::{EffectiveImportApi, ImportStateApi, ImportedModuleApi};
     let modules: Vec<ImportedModule> = s
         .module_names()
@@ -1857,21 +1853,10 @@ fn import_parts(
             }
         }
     }
-    let is_exported = |m: &ImportedModule| m.to_effective_import().to_import().is_exported();
-    let public_data: Vec<ModuleData> = if is_module {
-        modules
-            .iter()
-            .filter(|m| is_exported(m))
-            .filter_map(public_module)
-            .collect()
-    } else {
-        Vec::new()
-    };
     Ok(ImportParts {
         modules,
         module_data,
         ir_data,
-        public_data,
     })
 }
 
