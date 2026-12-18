@@ -869,7 +869,6 @@ pub fn find_info_with<R>(
     match find_found_rest(env, n, skip_realize) {
         Some(Found::Async(c)) => f.call(Some(c.const_info().const_info().get())),
         Some(Found::AsyncOwned(c)) => f.call(Some(c.const_info().const_info().get())),
-        Some(Found::Kernel(c)) => f.call(Some(c)),
         None => f.call(None),
     }
 }
@@ -925,7 +924,6 @@ pub fn find_async_with<R>(
     match find_found_rest(env, n, skip_realize) {
         Some(Found::Async(c)) => call(Some(c.const_info())),
         Some(Found::AsyncOwned(c)) => call(Some(c.const_info())),
-        Some(Found::Kernel(c)) => call(Some(&aci_of(c.clone()))),
         None => call(None),
     }
 }
@@ -973,7 +971,6 @@ pub fn find_async_either_with<R>(
     match find_found_rest(env, n, skip_realize) {
         Some(Found::Async(c)) => call(Some(AsyncOrInfo::Async(c.const_info()))),
         Some(Found::AsyncOwned(c)) => call(Some(AsyncOrInfo::Async(c.const_info()))),
-        Some(Found::Kernel(c)) => call(Some(AsyncOrInfo::Info(c))),
         None => call(None),
     }
 }
@@ -997,7 +994,6 @@ pub fn find_const_val_with<R>(
     match find_found_rest(env, n, skip_realize) {
         Some(Found::Async(c)) => f.call(Some(c.const_info().sig().get())),
         Some(Found::AsyncOwned(c)) => f.call(Some(c.const_info().sig().get())),
-        Some(Found::Kernel(c)) => f.call(Some(constant_val_ref(c))),
         None => f.call(None),
     }
 }
@@ -1271,28 +1267,24 @@ fn async_consts(env: &LeanEnvironment) -> &AsyncConsts {
 enum Found<'a> {
     Async(&'a AsyncConst),
     AsyncOwned(AsyncConst),
-    Kernel(&'a ConstantInfo),
 }
 impl Found<'_> {
     fn info(&self) -> AsyncConstantInfo {
         match self {
             Found::Async(c) => c.const_info().clone(),
             Found::AsyncOwned(c) => c.const_info().clone(),
-            Found::Kernel(c) => aci_of((*c).clone()),
         }
     }
     fn constant_info(&self) -> ConstantInfo {
         match self {
             Found::Async(c) => c.const_info().const_info().get().clone(),
             Found::AsyncOwned(c) => c.const_info().const_info().get().clone(),
-            Found::Kernel(c) => (*c).clone(),
         }
     }
     fn constant_val(&self) -> ConstantVal {
         match self {
             Found::Async(c) => c.const_info().sig().get().clone(),
             Found::AsyncOwned(c) => c.const_info().sig().get().clone(),
-            Found::Kernel(c) => crate::data::vocab::declaration::to_constant_val(c),
         }
     }
 }
@@ -1655,7 +1647,6 @@ fn async_defn_height(env: &LeanEnvironment, n: &Name) -> Option<u32> {
     match find_found(env, n, false)? {
         Found::Async(c) => aci_height(c.const_info()),
         Found::AsyncOwned(c) => aci_height(c.const_info()),
-        Found::Kernel(c) => defn_height(c),
     }
 }
 /// `getMaxHeight env e`: the largest height among the definitions `e` mentions, an override
@@ -1986,7 +1977,6 @@ pub fn env_ext_async_may_modify(
                         && find_async_const(env, async_decl, false).is_some_and(|c| match c {
                             Found::Async(c) => c.exts_q().get().is_none(),
                             Found::AsyncOwned(c) => c.exts_q().get().is_none(),
-                            Found::Kernel(_) => false,
                         }))
             }
         },
@@ -2004,7 +1994,6 @@ pub fn find_async_const_q(
         find_async_const(&env, &n, skip_realize).and_then(|c| match c {
             Found::Async(c) => Some(c.clone()),
             Found::AsyncOwned(c) => Some(c),
-            Found::Kernel(_) => None,
         }),
     )
 }
