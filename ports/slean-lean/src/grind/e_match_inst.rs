@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, the instantiation of a
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, the instantiation of a
 //! theorem from a complete match: instance arguments (`synthesizeInsts`), generalized
 //! patterns' delayed proofs (`mkGeneralizedPatternEqProof`, `assignGeneralizedPatternProof`,
 //! `findOriginalGeneralizedPatternLhs`, `processDelayed`), the assignment's values
@@ -518,7 +518,6 @@ pub fn is_value(m: &mut MetaM<'_>, e: &Expr, strict: bool) -> Res<bool> {
     }
     if let Some([_, n, _]) = app_of(&h, &a, OF_NAT_OF_NAT.get(), 3) {
         let n = n.clone();
-        // v4.37: `isNatValue n`.
         return crate::meta::lit_values::is_nat_value(m, &n);
     }
     if let Some([_, _, _, _, x, y]) = app_of(&h, &a, HDIV_HDIV.get(), 6) {

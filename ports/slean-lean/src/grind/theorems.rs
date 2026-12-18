@@ -1,7 +1,7 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Theorems.lean` (Copyright Amazon.com,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Theorems.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): collections of E-matching and injectivity theorems
-//! indexed by symbol and by origin. The `MetaM` functions (getProofWithFreshMVarLevels,
-//! Theorems.eraseDecl, getProofForDecl) and the derived instances stay Lean's.
+//! indexed by symbol and by origin, with `Theorems.eraseDecl` and `getProofForDecl`
+//! (`getProofWithFreshMVarLevels` is in `emt_misc`).
 //!
 //! Safe code over lean-types handles and lean-containers;
 //! its C entries are generated (by its `#[lean_export]` attributes).
@@ -106,7 +106,8 @@ fn modify_field(s: Theorems<Obj>, i: usize, f: impl FnOnce(Obj) -> Obj) -> Theor
     Theorems::from_obj(o)
 }
 
-/// `Theorems.insert s thm`: `thm` under its first symbol, with that symbol dropped from it.
+/// `Theorems.insert s thm`: `thm` under its origin with all its symbols, and under its first
+/// symbol with that symbol dropped from it.
 #[lean_obj::lean_export("Lean.Meta.Grind.Theorems.insert", erased = [0], red_arg(x1, x2, x3))]
 pub fn insert(inst: TheoremLike<Obj>, s: Theorems<Obj>, thm: Obj) -> Theorems<Obj> {
     let syms =
@@ -118,20 +119,17 @@ pub fn insert(inst: TheoremLike<Obj>, s: Theorems<Obj>, thm: Obj) -> Theorems<Ob
         },
         ListView::Nil => return unreachable_insert(),
     };
-    // v4.37: `omap` keeps the theorem with all its symbols; only `smap`'s copy drops the first.
-    let full = thm.clone();
-    let thm = Closure::cast_ref(inst.set_symbols()).apply2(thm, rest.into_obj());
-    let omap_thm = full;
     let origin = Origin::from_obj(Closure::cast_ref(inst.get_origin()).apply1(thm.clone()));
-    let s = modify_field(s, SMAP, |m| {
-        push_at(SMap::from_obj(m), decl_name, thm.clone()).into_obj()
-    });
     let s = modify_field(s, ORIGINS, |m| {
         OSet::from_obj(m).insert(origin.clone()).into_obj()
     });
     let s = modify_field(s, ERASED, |m| OSet::from_obj(m).erase(&origin).into_obj());
-    modify_field(s, OMAP, |m| {
-        push_at(OMap::from_obj(m), origin, omap_thm).into_obj()
+    let s = modify_field(s, OMAP, |m| {
+        push_at(OMap::from_obj(m), origin, thm.clone()).into_obj()
+    });
+    let thm = Closure::cast_ref(inst.set_symbols()).apply2(thm, rest.into_obj());
+    modify_field(s, SMAP, |m| {
+        push_at(SMap::from_obj(m), decl_name, thm).into_obj()
     })
 }
 

@@ -12,12 +12,12 @@ use lean_types::{Prod, ProdApi as _};
 type IoResult<T> = Result<T, lean_types::init::system::io_error::Error>;
 
 lean_obj::import! {
-    /// `addEntry` (`initFn._lam_0`).
-    pap fn add_entry_pap() -> Closure = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_EMatchTheorem_2275318982____hygCtx___hyg_2_" / 2;
-    /// The default `exportEntry` (`initFn._lam_1`).
-    pap fn export_entry_pap() -> Closure = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_initFn___lam__1_00___x40_Lean_Meta_Tactic_Grind_EMatchTheorem_2275318982____hygCtx___hyg_2____boxed" / 2;
-    /// `finalizeImport := id` (`initFn._lam_2`).
-    pap fn finalize_id_pap() -> Closure = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_initFn___lam__2_00___x40_Lean_Meta_Tactic_Grind_EMatchTheorem_2275318982____hygCtx___hyg_2____boxed" / 1;
+    /// `addEntry` (`initFn._lam_3`).
+    pap fn add_entry_pap() -> Closure = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_initFn___lam__3_00___x40_Lean_Meta_Tactic_Grind_EMatchTheorem_2275318982____hygCtx___hyg_2_" / 2;
+    /// The default `exportEntry?` (`initFn._lam_2`).
+    pap fn export_entry_pap() -> Closure = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_initFn___lam__2_00___x40_Lean_Meta_Tactic_Grind_EMatchTheorem_2275318982____hygCtx___hyg_2____boxed" / 2;
+    /// `finalizeImport := id` (`initFn._lam_0`).
+    pap fn finalize_id_pap() -> Closure = "l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_EMatchTheorem_2275318982____hygCtx___hyg_2____boxed" / 1;
 }
 
 /// `_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.symbolPrioExt`, the
@@ -50,9 +50,6 @@ fn ext_name() -> Name {
     boxed
 )]
 pub fn init_fn_symbol_prio_ext() -> IoResult<Obj> {
-    use lean_types::lean::scoped_env_extension::{
-        SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
-    };
     let initial = ::lean_types::lean::meta::tactic::grind::extension::lean_meta_grind_inst_inhabited_symbol_priorities_default::<crate::data::derive_rt::Rt>();
     let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         ext_name(),
@@ -68,9 +65,9 @@ pub fn init_fn_symbol_prio_ext() -> IoResult<Obj> {
     crate::env::scoped_env_extension::register_simple_scoped_env_extension(descr)
 }
 
-/// `addEntry s {declName, prio} := s.insert declName prio` (`initFn._lam_0`).
+/// `addEntry s {declName, prio} := s.insert declName prio` (`initFn._lam_3`).
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._lam_0._@.Lean.Meta.Tactic.Grind.EMatchTheorem.2275318982._hygCtx._hyg.2"
+    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._lam_3._@.Lean.Meta.Tactic.Grind.EMatchTheorem.2275318982._hygCtx._hyg.2"
 )]
 pub fn add_entry(s: Obj, entry: Obj) -> Obj {
     use lean_types::lean::meta::tactic::grind::extension::SymbolPriorities;
@@ -83,9 +80,9 @@ pub fn add_entry(s: Obj, entry: Obj) -> Obj {
     .into_obj()
 }
 
-/// The default `exportEntry`: the entry at every `.olean` level (`initFn._lam_1`).
+/// The default `exportEntry?`: the entry at every `.olean` level (`initFn._lam_2`).
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._lam_1._@.Lean.Meta.Tactic.Grind.EMatchTheorem.2275318982._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._lam_2._@.Lean.Meta.Tactic.Grind.EMatchTheorem.2275318982._hygCtx._hyg.2",
     boxed
 )]
 pub fn export_entry(_env: &Obj, e: Obj) -> Obj {
@@ -94,9 +91,9 @@ pub fn export_entry(_env: &Obj, e: Obj) -> Obj {
     OLeanEntries::<lean_types::Option<Obj>>::mk(some.clone(), some.clone(), some).into_obj()
 }
 
-/// `finalizeImport := id` (`initFn._lam_2`).
+/// `finalizeImport := id` (`initFn._lam_0`).
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._lam_2._@.Lean.Meta.Tactic.Grind.EMatchTheorem.2275318982._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._lam_0._@.Lean.Meta.Tactic.Grind.EMatchTheorem.2275318982._hygCtx._hyg.2",
     boxed
 )]
 pub fn finalize_import_id(s: &Obj) -> Obj {

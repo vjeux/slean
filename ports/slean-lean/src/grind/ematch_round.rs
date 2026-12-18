@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, its round drivers: `ematch'`,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, its round drivers: `ematch'`,
 //! `ematch` and `ematchOnly`, with `ematchCore` (one E-matching round: the active theorems with
 //! the modification-time filter, the new and extra theorems without it, then the new theorems
 //! moved to the active set) and `ematchOnly.go` run natively. Both run under
@@ -205,10 +205,8 @@ pub fn ematch_only(g: &mut GoalM<'_>, thms: LArray<EMatchTheorem>) -> Res<bool> 
     } else {
         ematch_only_run(g, &thms)?
     };
-    // v4.37: activating guards internalizes terms, which queues work (see `ematch'`).
-
+    // See `ematch'`: activating guards internalizes terms, which queues work.
     crate::grind::core::process_to_do(g)?;
-
     if config(g).mark_instances() {
         insert_instances(g, s.instance_map());
     }
