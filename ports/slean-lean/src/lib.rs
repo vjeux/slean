@@ -1327,12 +1327,6 @@ lean_obj::lean_ports! {
     unreferenced "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumsPass.postprocess" = "oracle refscan 54671572: all-occurrence grep: only itself and enumsPass._lam_6, which only enumsPass._lam_5 calls, replaced by the port above";
     unreferenced "_private.Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec.0.Lean.Meta.Tactic.BVDecide.Normalize.M.addSizeTerm" = "Lean v4.33.1's IR of IntToBitVec (all-occurrence grep): only its own boxed wrapper calls it; unused in Lean as well";
     unreferenced "_private.Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec.0.Lean.Meta.Tactic.BVDecide.Normalize.M.addSizeHyp" = "Lean v4.33.1's IR of IntToBitVec (all-occurrence grep): only its own boxed wrapper calls it; unused in Lean as well";
-    unreferenced "Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.run'" = "oracle refscan fcf28186: an all-occurrence grep finds it only in AC.c, called by canonicalizeWithSharing (On) and the other VarStateM/coefficient helpers, and no Rust caller";
-    unreferenced "Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.exprToVar" = "oracle refscan fcf28186: an all-occurrence grep finds it only in AC.c, called by canonicalizeWithSharing (On) and the other VarStateM/coefficient helpers, and no Rust caller";
-    unreferenced "Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.computeCoefficients" = "oracle refscan fcf28186: an all-occurrence grep finds it only in AC.c, called by canonicalizeWithSharing (On) and the other VarStateM/coefficient helpers, and no Rust caller";
-    unreferenced "Lean.Meta.Tactic.BVDecide.Normalize.SharedCoefficients.compute" = "oracle refscan fcf28186: an all-occurrence grep finds it only in AC.c, called by canonicalizeWithSharing (On) and the other VarStateM/coefficient helpers, and no Rust caller";
-    unreferenced "Lean.Meta.Tactic.BVDecide.Normalize.CoefficientsMap.toExpr" = "oracle refscan fcf28186: an all-occurrence grep finds it only in AC.c, called by canonicalizeWithSharing (On) and the other VarStateM/coefficient helpers, and no Rust caller";
-    unreferenced "Lean.Meta.Tactic.BVDecide.Normalize.VarStateM.varToExpr" = "oracle refscan 0037d543: unreferenced; only its own boxed wrapper calls it, and an all-occurrence grep finds no other caller";
     unreferenced "Lean.Meta.Sym.Internal.liftBuilderM" = "oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine";
     unreferenced "Lean.Meta.Sym.Internal.mkLitS" = "oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine";
     unreferenced "Lean.Meta.Sym.Internal.mkConstS" = "oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine";
@@ -1436,8 +1430,6 @@ lean_obj::lean_ports! {
     unreferenced "Lean.Meta.Sym.Arith.reifyRing?._redArg" = "oracle refscan 88e25530: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Sym.Arith.reifySemiring?" = "oracle refscan 88e25530: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Sym.Arith.reifySemiring?._redArg" = "oracle refscan 88e25530: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Meta.Tactic.BVDecide.Normalize.Op.ofApp2?" = "oracle refscan 88e25530: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Meta.Tactic.BVDecide.Normalize.Op.ofExpr?" = "oracle refscan 88e25530: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Elab.checkNotAlreadyDeclared" = "oracle refscan e0e95643: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Elab.elabVisibility" = "oracle refscan e0e95643: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Elab.expandOptDocComment?" = "oracle refscan e0e95643: no reference in slean or Mathlib's compiled code";
