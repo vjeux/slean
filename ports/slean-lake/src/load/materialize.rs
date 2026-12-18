@@ -7,9 +7,9 @@
 //! Layouts (`cargo xtask abi-gen --stats`): a `MaterializedDep` holds `pkgDir`, `relPkgDir`,
 //! `remoteUrl`, `manifest?` (an `Except IO.Error Manifest`: 0 `error`, 1 `ok`) and
 //! `manifestEntry`. A `PackageEntry`: `name`, `scope`, `configFile`, `manifestFile?`, `src` and
-//! the `inherited` byte; its `src`: 0 `path dir` (+ the `copy` byte), 1 `git url rev inputRev?
-//! subDir?`. A `Dependency`: `name`, `scope`, `version` (an `InputVer`: 0 `none`, 1 `git rev`, 2
-//! `ver range`), `src?`, `opts`; its `src?`: 0 `path dir` (+ `copy`), 1 `git url rev? subDir?`.
+//! the `inherited` byte; its `src`: 0 `path dir`, 1 `git url rev inputRev? subDir?`. A
+//! `Dependency`: `name`, `scope`, `version` (an `InputVer`: 0 `none`, 1 `git rev`, 2 `ver
+//! range`), `src?`, `opts`; its `src?`: 0 `path dir`, 1 `git url rev? subDir?`.
 //! An `Env` holds `pkgUrlMap` (5). A `RegistryPkg`: `name`, `fullName`, `sources`, `data`; a
 //! `RegistrySrc`: 0 `git data url githubUrl? defaultBranch? subDir?`, 1 `other data`. A
 //! `RegistryVer`: `version`, `revision`. A `VerRange` stores its `toString` first. A `GitRepo` is
@@ -30,56 +30,38 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
 
 lean_obj::import! {
-    /// `Lake.GitRepo.gitExists`
-    fn git_exists(repo: FilePath) -> u8 = "l_Lake_GitRepo_gitExists";
+    /// `Lake.GitRepo.dirExists`
+    fn dir_exists(repo: &FilePath) -> u8 = "l_Lake_GitRepo_dirExists";
     /// `Lake.GitRepo.getRemoteUrl?`
     fn get_remote_url(remote: LString, repo: FilePath) -> Obj = "l_Lake_GitRepo_getRemoteUrl_x3f";
-    /// `Lake.GitRepo.setRemoteUrl` (LogIO)
-    fn set_remote_url(remote: LString, url: LString, repo: FilePath, log: Obj) -> Obj = "l_Lake_GitRepo_setRemoteUrl";
-    /// `Lake.GitRepo.addRemote` (LogIO)
-    fn add_remote(remote: LString, url: LString, repo: FilePath, log: Obj) -> Obj = "l_Lake_GitRepo_addRemote";
     /// `Lake.GitRepo.getHeadRevision?`
     fn get_head_revision_q(repo: FilePath) -> Obj = "l_Lake_GitRepo_getHeadRevision_x3f";
     /// `Lake.GitRepo.getHeadRevision` (LogIO)
     fn get_head_revision(repo: FilePath, log: Obj) -> Obj = "l_Lake_GitRepo_getHeadRevision";
-    /// `Lake.GitRepo.findCommit?`
-    fn find_commit(rev: LString, repo: FilePath) -> Obj = "l_Lake_GitRepo_findCommit_x3f";
+    /// `Lake.GitRepo.findRemoteRevision` (LogIO)
+    fn find_remote_revision(repo: FilePath, rev: Obj, remote: LString, log: Obj) -> Obj = "l_Lake_GitRepo_findRemoteRevision";
+    /// `Lake.GitRepo.resolveRemoteRevision` (LogIO)
+    fn resolve_remote_revision(rev: LString, remote: LString, repo: FilePath, log: Obj) -> Obj = "l_Lake_GitRepo_resolveRemoteRevision";
+    /// `Lake.GitRepo.clone` (LogIO)
+    fn git_clone(url: LString, repo: FilePath, log: Obj) -> Obj = "l_Lake_GitRepo_clone";
     /// `Lake.GitRepo.checkoutDetach` (LogIO)
     fn checkout_detach(hash: LString, repo: FilePath, log: Obj) -> Obj = "l_Lake_GitRepo_checkoutDetach";
     /// `Lake.GitRepo.clean` (LogIO)
     fn git_clean(repo: FilePath, log: Obj) -> Obj = "l_Lake_GitRepo_clean";
-    /// `Lake.GitRepo.gcAuto` (LogIO)
-    fn gc_auto(repo: FilePath, log: Obj) -> Obj = "l_Lake_GitRepo_gcAuto";
-    /// `Lake.GitRepo.quietInit` (LogIO)
-    fn quiet_init(repo: FilePath, log: Obj) -> Obj = "l_Lake_GitRepo_quietInit";
     /// `Lake.GitRepo.hasDiff`
     fn has_diff(repo: FilePath) -> u8 = "l_Lake_GitRepo_hasDiff";
-    /// `Lake.GitRepo.fetchRevision?` (LogIO)
-    fn fetch_revision(repo: FilePath, remote: LString, rev: LString, log: Obj) -> Obj = "l_Lake_GitRepo_fetchRevision_x3f";
-    /// `Lake.GitRepo.pruneRemote` (LogIO)
-    fn prune_remote(remote: LString, repo: FilePath, log: Obj) -> Obj = "l_Lake_GitRepo_pruneRemote";
-    /// `Lake.GitRev.isFullSha1`
-    fn is_full_sha1(rev: &LString) -> u8 = "l_Lake_GitRev_isFullSha1";
     /// `Lake.resolvePath?`
     fn resolve_path(p: FilePath) -> Obj = "l_Lake_resolvePath_x3f";
-    /// `Lake.copyDirAll`
-    fn copy_dir_all(src: FilePath, dst: FilePath) -> Result<Obj, IoError> = "l_Lake_copyDirAll";
-    /// `Lake.removeDirAllIfExists`
-    fn remove_dir_all_if_exists(p: &FilePath) -> Result<Obj, IoError> = "l_Lake_removeDirAllIfExists";
-    /// `IO.FS.createDirAll`
-    fn create_dir_all(p: FilePath) -> Result<Obj, IoError> = "l_IO_FS_createDirAll";
     /// `Lake.Manifest.load`
     fn manifest_load(file: FilePath) -> Result<Obj, IoError> = "l_Lake_Manifest_load";
     /// `Lake.Reservoir.fetchPkg?` (LogIO)
-    fn fetch_pkg(lake_env: Obj, owner: LString, pkg: &LString, log: Obj) -> Obj = "l_Lake_Reservoir_fetchPkg_x3f";
+    fn fetch_pkg(lake_env: Obj, owner: LString, pkg: LString, log: Obj) -> Obj = "l_Lake_Reservoir_fetchPkg_x3f";
     /// `Lake.Reservoir.fetchPkgVersions` (LogIO)
-    fn fetch_pkg_versions(lake_env: Obj, owner: LString, pkg: &LString, log: Obj) -> Obj = "l_Lake_Reservoir_fetchPkgVersions";
+    fn fetch_pkg_versions(lake_env: Obj, owner: LString, pkg: LString, log: Obj) -> Obj = "l_Lake_Reservoir_fetchPkgVersions";
     /// `Lake.VerRange.test`
     fn ver_range_test(range: &Obj, ver: &Obj) -> u8 = "l_Lake_VerRange_test";
     /// `Lake.StdVer.toString`
     fn std_ver_to_string(v: Obj) -> LString = "l_Lake_StdVer_toString";
-    /// `System.FilePath.pathExists`
-    fn path_exists(p: &FilePath) -> u8 = "l_System_FilePath_pathExists";
     /// `Lean.Name.toString`
     fn name_to_string(n: Name, escape: u8) -> LString = "l_Lean_Name_toString";
     /// `Lean.NameMap.find?`
@@ -88,8 +70,8 @@ lean_obj::import! {
 
 /// `Lake.Git.defaultRemote`.
 const DEFAULT_REMOTE: &str = "origin";
-/// `Lake.Git.upstreamBranch`.
-const UPSTREAM_BRANCH: &str = "master";
+/// `System.Platform.isWindows`.
+const IS_WINDOWS: bool = cfg!(target_os = "windows");
 /// `Lake.defaultManifestFile`.
 const DEFAULT_MANIFEST_FILE: &str = "lake-manifest.json";
 /// `Lake.defaultConfigFile`.
@@ -174,8 +156,89 @@ fn filter_url(url: &str) -> Option<String> {
 
 // ----- Materializing a Git repository
 
-/// `Lake.materializeGitRepo name repo url rev?`: the repository at `repo` on revision `rev?`
-/// (the upstream branch by default) from `url`, fetched only when the revision is missing.
+/// `Lake.updateGitPkg name repo rev?`: the repository at `repo` checked out at `rev?` (the
+/// upstream branch by default), after a fetch, unless it is already there.
+fn update_git_pkg(lg: &Logger, name: &str, repo: &str, rev: Option<&str>) -> Lio<()> {
+    let rev = rev.map(|r| some(lstr(r).into_obj())).unwrap_or_else(none);
+    let rev = lg.replay(find_remote_revision(
+        path(repo),
+        rev,
+        lstr(DEFAULT_REMOTE),
+        empty_log(),
+    ))?;
+    let rev = str_of(&rev);
+    let head = lg.replay(get_head_revision(path(repo), empty_log()))?;
+    if str_of(&head) == rev {
+        if has_diff(path(repo)) != 0 {
+            lg.warning(&format!("{name}: repository '{repo}' has local changes"));
+        }
+    } else {
+        lg.info(&format!("{name}: checking out revision '{rev}'"));
+        lg.replay(checkout_detach(lstr(rev), path(repo), empty_log()))?;
+        // Untracked files in tracked folders are removed: leftovers (e.g. stale `.hash` files)
+        // would be trusted.
+        lg.replay(git_clean(path(repo), empty_log()))?;
+    }
+    Ok(())
+}
+
+/// `Lake.cloneGitPkg name repo url rev?`: `url` cloned as `repo`, checked out at `rev?`.
+fn clone_git_pkg(lg: &Logger, name: &str, repo: &str, url: &str, rev: Option<&str>) -> Lio<()> {
+    lg.info(&format!("{name}: cloning {url}"));
+    lg.replay(git_clone(lstr(url), path(repo), empty_log()))?;
+    if let Some(rev) = rev {
+        let rev = lg.replay(resolve_remote_revision(
+            lstr(rev),
+            lstr(DEFAULT_REMOTE),
+            path(repo),
+            empty_log(),
+        ))?;
+        let rev = str_of(&rev);
+        lg.info(&format!("{name}: checking out revision '{rev}'"));
+        lg.replay(checkout_detach(lstr(rev), path(repo), empty_log()))?;
+    }
+    Ok(())
+}
+
+/// `Lake.updateGitRepo name repo url rev?`: `repo` updated to `rev?` when its remote is `url`
+/// (the same string or the same real path), else deleted and cloned again from `url` (on
+/// Windows, updated with a note instead).
+fn update_git_repo(lg: &Logger, name: &str, repo: &str, url: &str, rev: Option<&str>) -> Lio<()> {
+    // `EIO.catchExceptions (h := fun _ => pure false)`: an I/O error is a different URL.
+    let same_url = (|| -> Result<bool, IoError> {
+        let remote = get_remote_url(lstr(DEFAULT_REMOTE), path(repo));
+        let Some(remote_url) = opt(&remote).map(|u| str_of(u).to_string()) else {
+            return Ok(false);
+        };
+        if remote_url == url {
+            return Ok(true);
+        }
+        let remote_real = lean_types::externs::init::system::io::real_path(path(&remote_url))?;
+        let url_real = lean_types::externs::init::system::io::real_path(path(url))?;
+        Ok(path_str(remote_real.as_obj()) == path_str(url_real.as_obj()))
+    })()
+    .unwrap_or(false);
+    if same_url {
+        update_git_pkg(lg, name, repo, rev)
+    } else if IS_WINDOWS {
+        // Deleting a Git repository with `IO.FS.removeDirAll` is unreliable on Windows.
+        lg.info(&format!(
+            "{name}: URL has changed; you might need to delete '{repo}' manually"
+        ));
+        update_git_pkg(lg, name, repo, rev)
+    } else {
+        lg.info(&format!(
+            "{name}: URL has changed; deleting '{repo}' and cloning again"
+        ));
+        lg.io(slean_init::system::init::system::io::remove_dir_all(&path(
+            repo,
+        )))?;
+        clone_git_pkg(lg, name, repo, url, rev)
+    }
+}
+
+/// `Lake.materializeGitRepo name repo url rev?`: `url` cloned as `repo` at `rev?`, or the
+/// existing clone updated.
 fn materialize_git_repo(
     lg: &Logger,
     name: &str,
@@ -183,90 +246,11 @@ fn materialize_git_repo(
     url: &str,
     rev: Option<&str>,
 ) -> Lio<()> {
-    let rev = rev.unwrap_or(UPSTREAM_BRANCH).to_string();
-    let remote = DEFAULT_REMOTE;
-    let repo_p = || path(repo);
-    // `resolveUrl`: a local path is resolved.
-    let url = if path_exists(&path(url)) != 0 {
-        match opt(&resolve_path(path(url))) {
-            Some(p) => path_str(p),
-            None => return lg.error(&format!("{name}: failed to resolve path:\n  {url}")),
-        }
+    if dir_exists(&path(repo)) != 0 {
+        update_git_repo(lg, name, repo, url, rev)
     } else {
-        url.to_string()
-    };
-    let check_diff = || {
-        if has_diff(repo_p()) != 0 {
-            lg.warning(&format!("{name}: repository has local changes:\n  {repo}"));
-        }
-    };
-    let checkout = |rev: &str| -> Lio<()> {
-        lg.info(&format!("{name}: checking out revision '{rev}'"));
-        lg.replay(checkout_detach(lstr(rev), repo_p(), empty_log()))?;
-        // Untracked files in tracked folders are removed: leftovers (e.g. stale `.hash` files)
-        // would be trusted.
-        lg.replay(git_clean(repo_p(), empty_log()))?;
-        check_diff();
-        Ok(())
-    };
-    let head = || opt(&get_head_revision_q(repo_p())).map(|r| str_of(r).to_string());
-    if git_exists(repo_p()) != 0 {
-        // The URL may change without a `lake update`: the remote follows it.
-        match opt(&get_remote_url(lstr(remote), repo_p())) {
-            Some(old) => {
-                let old = str_of(old);
-                if old != url {
-                    lg.info(&format!(
-                        "{name}: remote URL changed\n  old: {old}\n  new: {url}"
-                    ));
-                    lg.replay(set_remote_url(
-                        lstr(remote),
-                        lstr(&url),
-                        repo_p(),
-                        empty_log(),
-                    ))?;
-                }
-            }
-            None => {
-                lg.replay(add_remote(lstr(remote), lstr(&url), repo_p(), empty_log()))?;
-            }
-        }
-        // No fetch when already on the revision (works offline).
-        if head().as_deref() == Some(rev.as_str()) {
-            check_diff();
-            return Ok(());
-        }
-        if is_full_sha1(&lstr(&rev)) != 0 && opt(&find_commit(lstr(&rev), repo_p())).is_some() {
-            return checkout(&rev);
-        }
-    } else {
-        lg.info(&format!("{name}: materializing new dependency"));
-        lg.io(create_dir_all(repo_p()))?;
-        lg.replay(quiet_init(repo_p(), empty_log()))?;
-        lg.replay(add_remote(lstr(remote), lstr(&url), repo_p(), empty_log()))?;
+        clone_git_pkg(lg, name, repo, url, rev)
     }
-    lg.info(&format!("{name}: fetching revision '{rev}' from {url}"));
-    let fetched = lg.replay(fetch_revision(
-        repo_p(),
-        lstr(remote),
-        lstr(&rev),
-        empty_log(),
-    ))?;
-    let Some(new_rev) = opt(&fetched).map(|r| str_of(r).to_string()) else {
-        return lg.error(&format!(
-            "{name}: failed to fetch the package revision\n  {rev}\nfrom the Git repository at\n  {url}"
-        ));
-    };
-    if head().as_deref() == Some(new_rev.as_str()) {
-        // E.g. a new tag on the old revision.
-        check_diff();
-        return Ok(());
-    }
-    checkout(&new_rev)?;
-    // Unreachable references and objects are pruned so the repository does not keep growing.
-    lg.replay(prune_remote(lstr(remote), repo_p(), empty_log()))?;
-    lg.replay(gc_auto(repo_p(), empty_log()))?;
-    Ok(())
 }
 
 // ----- MaterializedDep
@@ -365,32 +349,6 @@ fn load_manifest_except(file: &str) -> Obj {
     }
 }
 
-/// `Lake.mkPath wsDir relPkgsDir relSrc dirName copy update`: a path dependency's directory, a
-/// copy under the packages directory when `copy` (refreshed when `update`).
-fn mk_path(
-    lg: &Logger,
-    ws_dir: &str,
-    rel_pkgs_dir: &str,
-    rel_src: &str,
-    dir_name: &str,
-    copy: bool,
-    update: bool,
-) -> Lio<String> {
-    if !copy {
-        return Ok(rel_src.to_string());
-    }
-    let rel_dst = join_rel(rel_pkgs_dir, dir_name);
-    let dst = path(&join_rel(ws_dir, &rel_dst));
-    if update {
-        lg.io(remove_dir_all_if_exists(&dst))?;
-    } else if path_exists(&dst) != 0 {
-        return Ok(rel_dst);
-    }
-    let src = path(&join_rel(ws_dir, rel_src));
-    lg.io(copy_dir_all(src, dst))?;
-    Ok(rel_dst)
-}
-
 /// A `PackageEntry` with its defaults (`configFile := defaultConfigFile`, no manifest file).
 fn mk_entry(name: &Obj, scope: &Obj, inherited: bool, src: Obj) -> Obj {
     Obj::new_ctor(
@@ -408,10 +366,9 @@ fn mk_entry(name: &Obj, scope: &Obj, inherited: bool, src: Obj) -> Obj {
     .finish()
 }
 
-fn path_src(dir: &str, copy: bool) -> Obj {
-    Obj::new_ctor(0, [path(dir).into_obj()], 1)
-        .u8(0, copy as u8)
-        .finish()
+/// `DependencySrc.path dir`.
+fn path_src(dir: &str) -> Obj {
+    Obj::new_ctor(0, [path(dir).into_obj()], 0).finish()
 }
 
 fn git_src(url: &str, rev: &str, input_rev: Option<&Obj>, sub_dir: Option<&Obj>) -> Obj {
@@ -560,18 +517,8 @@ pub fn dependency_materialize(
         if let Some(src) = opt(field(&dep, 3)) {
             let s = ctor(src);
             if s.tag() == 0 {
-                let copy = s.u8(0) != 0;
-                let rel_src = join_rel(&rel_parent_dir, &path_str(s.field(0)));
-                let rel_path = mk_path(
-                    &lg,
-                    &ctx.ws_dir,
-                    &rel_pkgs_dir,
-                    &rel_src,
-                    &pretty,
-                    copy,
-                    true,
-                )?;
-                return ctx.mk_dep(&pretty, &rel_path, "", path_src(&rel_src, copy));
+                let rel_pkg_dir = join_rel(&rel_parent_dir, &path_str(s.field(0)));
+                return ctx.mk_dep(&pretty, &rel_pkg_dir, "", path_src(&rel_pkg_dir));
             }
             let url = str_of(s.field(0));
             let repo_url = filter_url(url).unwrap_or_default();
@@ -594,7 +541,12 @@ pub fn dependency_materialize(
         let reservoir_name = lstr(&pretty);
         let fetched = replay_to_log_t(
             &lg,
-            fetch_pkg(lake_env.clone(), lstr(scope), &reservoir_name, empty_log()),
+            fetch_pkg(
+                lake_env.clone(),
+                lstr(scope),
+                reservoir_name.clone(),
+                empty_log(),
+            ),
         );
         let pkg = match fetched.as_ref().map(opt) {
             Ok(Some(pkg)) => (*pkg).clone(),
@@ -630,7 +582,12 @@ pub fn dependency_materialize(
                 let range = field(version, 0);
                 let vers = replay_to_log_t(
                     &lg,
-                    fetch_pkg_versions(lake_env.clone(), lstr(scope), &reservoir_name, empty_log()),
+                    fetch_pkg_versions(
+                        lake_env.clone(),
+                        lstr(scope),
+                        reservoir_name.clone(),
+                        empty_log(),
+                    ),
                 );
                 let Ok(vers) = vers else {
                     return lg.error(&format!(
@@ -707,21 +664,32 @@ pub fn package_entry_materialize(
     let r = (|| -> Lio<Obj> {
         let src = ctor(field(&entry, 4));
         if src.tag() == 0 {
-            let copy = src.u8(0) != 0;
-            let rel_src = path_str(src.field(0));
-            let rel_path = mk_path(&lg, &ws_dir, &rel_pkgs_dir, &rel_src, &pretty, copy, false)?;
-            return mk_dep(&rel_path, "");
+            return mk_dep(&path_str(src.field(0)), "");
         }
+        let (url, rev) = (str_of(src.field(0)), str_of(src.field(1)));
         let rel_git_dir = join_rel(&rel_pkgs_dir, &pretty);
         let repo = join_rel(&ws_dir, &rel_git_dir);
-        let url =
-            pkg_url(lake_env, field(&entry, 0)).unwrap_or_else(|| str_of(src.field(0)).to_string());
-        materialize_git_repo(&lg, &pretty, &repo, &url, Some(str_of(src.field(1))))?;
+        // No update (no remote fetch) when already on the revision: works offline
+        // (leanprover/lake#104). The URL map overrides the entry's URL for the update or clone
+        // alone; the remote URL below is the entry's.
+        let mapped_url = || pkg_url(lake_env, field(&entry, 0)).unwrap_or_else(|| url.to_string());
+        if dir_exists(&path(&repo)) != 0 {
+            let head = get_head_revision_q(path(&repo));
+            if opt(&head).map(str_of) == Some(rev) {
+                if has_diff(path(&repo)) != 0 {
+                    lg.warning(&format!("{pretty}: repository '{repo}' has local changes"));
+                }
+            } else {
+                update_git_repo(&lg, &pretty, &repo, &mapped_url(), Some(rev))?;
+            }
+        } else {
+            clone_git_pkg(&lg, &pretty, &repo, &mapped_url(), Some(rev))?;
+        }
         let rel_pkg_dir = match opt(src.field(3)) {
             Some(s) => join_rel(&rel_git_dir, &path_str(s)),
             None => rel_git_dir,
         };
-        mk_dep(&rel_pkg_dir, &filter_url(&url).unwrap_or_default())
+        mk_dep(&rel_pkg_dir, &filter_url(url).unwrap_or_default())
     })();
     r.map_err(|()| Obj::boxed(0))
 }

@@ -11,11 +11,11 @@
 //! `Package` holds `wsIdx` (0), `baseName` (1), `keyName` (2), `dir` (4), `relDir` (5), `config`
 //! (6), `relConfigFile` (8), `relManifestFile` (9), `depConfigs` (12), `depIdxs` (13), `depPkgs`
 //! (14) and `postUpdateHooks` (20) among its 24 fields. A `Dependency`: `name`, `scope`,
-//! `version`, `src?`, `opts`; its `src?`, a `DependencySrc`: 0 `path dir` (+ `copy`), 1 `git url
-//! rev? subDir?`. A `MaterializedDep`: `pkgDir`, `relPkgDir`, `remoteUrl`, `manifest?` (an
+//! `version`, `src?`, `opts`; its `src?`, a `DependencySrc`: 0 `path dir`, 1 `git url rev?
+//! subDir?`. A `MaterializedDep`: `pkgDir`, `relPkgDir`, `remoteUrl`, `manifest?` (an
 //! `Except IO.Error Manifest`), `manifestEntry`. A `PackageEntry`: `name`, `scope`,
-//! `configFile`, `manifestFile?`, `src` and the `inherited` byte; its `src`: 0 `path dir` (+
-//! `copy`), 1 `git url rev inputRev? subDir?`. A `Manifest`: `name`, `lakeDir`, `packagesDir?`,
+//! `configFile`, `manifestFile?`, `src` and the `inherited` byte; its `src`: 0 `path dir`, 1
+//! `git url rev inputRev? subDir?`. A `Manifest`: `name`, `lakeDir`, `packagesDir?`,
 //! `packages` and the `fixedToolchain` byte. A `LoadConfig`: 16 objects and the `reconfigure`,
 //! `updateDeps`, `updateToolchain` bytes. An `Env` holds `elan?` (2). A `LakefileConfig` holds
 //! `facetDecls` (2), each a `NamedConfigDecl`: `name`, `config`. A `ToolchainVer` stores its
@@ -720,8 +720,7 @@ fn reuse_manifest(lg: &Logger, ws: &Obj, to_update: &Obj, entries: &mut Obj) -> 
     Ok(())
 }
 
-/// `PackageEntry.inDirectory pkgDir entry`: a path source moves under `pkgDir` (its `copy`
-/// flag back to the default, `false`, as the original's `.path (pkgDir / dir)`).
+/// `PackageEntry.inDirectory pkgDir entry`: a path source moves under `pkgDir`.
 fn entry_in_directory(pkg_dir: &Obj, entry: &Obj) -> Obj {
     let src = field(entry, 4);
     let c = ctor(src);
@@ -729,7 +728,7 @@ fn entry_in_directory(pkg_dir: &Obj, entry: &Obj) -> Obj {
         return entry.clone();
     }
     let dir = path(&join_rel(&path_str(pkg_dir), &path_str(c.field(0))));
-    let src = Obj::new_ctor(0, [dir.into_obj()], 1).u8(0, 0).finish();
+    let src = Obj::new_ctor(0, [dir.into_obj()], 0).finish();
     with_field(entry, 4, src)
 }
 

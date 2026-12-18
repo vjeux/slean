@@ -3,9 +3,9 @@
 //! `loadEntries`) is the original's. Lake code is not under a heartbeat budget.
 //!
 //! A `PackageEntry` holds `name`, `scope`, `configFile`, `manifestFile?` and `src` (fields 0–4)
-//! and the `inherited` byte; its `src` is 0 `path dir` (with the `copy` byte) or 1 `git url rev
-//! inputRev? subDir?`. A `Manifest` holds `name`, `lakeDir`, `packagesDir?` and `packages` and
-//! the `fixedToolchain` byte. `Json`: 0 `null` (boxed), 1 `bool` (a byte), 3 `str`, 4 `arr`.
+//! and the `inherited` byte; its `src` is 0 `path dir` or 1 `git url rev inputRev? subDir?`. A
+//! `Manifest` holds `name`, `lakeDir`, `packagesDir?` and `packages` and the `fixedToolchain`
+//! byte. `Json`: 0 `null` (boxed), 1 `bool` (a byte), 3 `str`, 4 `arr`.
 
 #![forbid(unsafe_code)]
 
@@ -83,7 +83,6 @@ fn entry_json(e: &Obj) -> Obj {
     if c.tag() == 0 {
         fields.insert(0, ("type", json_str("path")));
         fields.push(("dir", json_path(c.field(0))));
-        fields.push(("copy", json_bool(c.u8(0) != 0)));
     } else {
         fields.insert(0, ("type", json_str("git")));
         fields.push(("url", json_str(LString::cast_ref(c.field(0)).as_str())));
@@ -101,9 +100,9 @@ pub fn package_entry_to_json(e: Obj) -> Json {
     Json::from_obj(entry_json(&e))
 }
 
-/// `toJson Manifest.version`: the manifest format `1.3.0`.
+/// `toJson Manifest.version`: the manifest format `1.2.0`.
 fn version_json() -> Obj {
-    json_str("1.3.0")
+    json_str("1.2.0")
 }
 
 fn entries_json(entries: &LArray<Obj>) -> Obj {
@@ -308,7 +307,7 @@ fn get_version(obj: &Obj) -> Decoded<Obj> {
     let ver_str = crate::util::version::core_string(&core);
     if major.to_u64() != Some(0) && major.to_u64() != Some(1) {
         return Err(format!(
-            "schema version '{ver_str}' is of a higher major version than this Lake's '1.3.0'; \
+            "schema version '{ver_str}' is of a higher major version than this Lake's '1.2.0'; \
              you may need to update your 'lean-toolchain'"
         ));
     }
@@ -382,8 +381,7 @@ fn decode_entry_rest(obj: &Obj, name: Obj, scope: Obj) -> Decoded<Obj> {
     let src = match LString::cast_ref(&ty).as_str() {
         "path" => {
             let dir = get_req(obj, "dir", path_of)?;
-            let copy = get_opt(obj, "copy", bool_of)?.is_some_and(|b| b.unbox() == Some(1));
-            Obj::new_ctor(0, [dir], 1).u8(0, copy as u8).finish()
+            Obj::new_ctor(0, [dir], 0).finish()
         }
         "git" => {
             let url = get_req(obj, "url", str_obj)?;

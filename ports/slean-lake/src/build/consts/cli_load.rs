@@ -98,11 +98,8 @@ pub fn manifest_version() -> Obj {
     Obj::new_ctor(0, [core, LString::new("").into_obj()], 0).finish()
 }
 
-static PACKAGE_ENTRY_SRC_DEFAULT: LeanLazy<Obj> = LeanLazy::new(|| {
-    Obj::new_ctor(0, [LString::new("").into_obj()], 1)
-        .u8(0, 0)
-        .finish()
-});
+static PACKAGE_ENTRY_SRC_DEFAULT: LeanLazy<Obj> =
+    LeanLazy::new(|| Obj::new_ctor(0, [LString::new("").into_obj()], 0).finish());
 
 /// `Lake.instInhabitedPackageEntrySrc.default` (derived): `.path ""`.
 pub fn inst_inhabited_package_entry_src_default() -> Obj {

@@ -114,11 +114,9 @@ pub fn inst_inhabited_input_ver() -> Obj {
 }
 
 /// `Lake.instInhabitedDependencySrc.default` and `Lake.instInhabitedDependencySrc`: the derived
-/// `.path "" false`.
+/// `.path ""`.
 pub fn inst_inhabited_dependency_src() -> Obj {
-    Obj::new_ctor(0, [LString::new("").into_obj()], 1)
-        .u8(0, 0)
-        .finish()
+    Obj::new_ctor(0, [LString::new("").into_obj()], 0).finish()
 }
 
 /// `Lake.instInhabitedDependency.default` and `Lake.instInhabitedDependency`: the derived
