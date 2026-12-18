@@ -1328,10 +1328,7 @@ fn find_async_const_rest<'a>(
 }
 /// `Environment.findAsyncCore? env n skipRealize`: after the imported constants.
 fn find_found<'a>(env: &'a LeanEnvironment, n: &Name, skip_realize: bool) -> Option<Found<'a>> {
-    if let Some(c) = find_async_const(env, n, skip_realize) {
-        return Some(c);
-    }
-    find_kernel_map2(env, n)
+    find_async_const(env, n, skip_realize)
 }
 /// [`find_found`] after the direct `AsyncConsts.find?` (which the callers read through
 /// [`env_async_find_read`]).
