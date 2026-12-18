@@ -7,7 +7,6 @@
 
 pub mod compiler;
 
-// v4.33 and v4.34 run their own compiled library suggestions (ports-compat.txt).
 pub mod library_suggestions;
 
 pub mod server;

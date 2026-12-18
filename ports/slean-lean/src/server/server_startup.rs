@@ -159,11 +159,11 @@ pub fn init_fn_panel_widgets_ext() -> Result<Obj, IoError> {
 }
 
 /// `panelWidgetsExt`'s `addEntry := fun s (h, n) => s.insert h (.global n :: s.getD h [])`
-/// (`initFn._lam_0`).
+/// (`initFn._lam_3`).
 #[lean_obj::lean_export(
-    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_0._@.Lean.Widget.UserWidget.1015473889._hygCtx._hyg.2"
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_3._@.Lean.Widget.UserWidget.1015473889._hygCtx._hyg.2"
 )]
-pub fn panel_widgets_ext_lam_0(s: Obj, e: Obj) -> Obj {
+pub fn panel_widgets_ext_lam_3(s: Obj, e: Obj) -> Obj {
     use lean_types::ProdApi as _;
     use lean_types::containers::ListApi as _;
     use lean_types::lean::widget::user_widget::{
@@ -183,35 +183,55 @@ pub fn panel_widgets_ext_lam_0(s: Obj, e: Obj) -> Obj {
     s.insert(cmp_hash, e.fst().clone(), l).into_obj()
 }
 
-/// `panelWidgetsExt`'s `exportEntry?`, the default (`initFn._lam_1`): the entry at every `.olean`
+/// `panelWidgetsExt`'s `exportEntry?`, the default (`initFn._lam_2`): the entry at every `.olean`
 /// level.
 #[lean_obj::lean_export(
-    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_1._@.Lean.Widget.UserWidget.1015473889._hygCtx._hyg.2",
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_2._@.Lean.Widget.UserWidget.1015473889._hygCtx._hyg.2",
     boxed
 )]
-pub fn panel_widgets_ext_lam_1(_s: &Obj, e: Obj) -> Obj {
+pub fn panel_widgets_ext_lam_2(_s: &Obj, e: Obj) -> Obj {
     use lean_types::OptionApi as _;
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
     let s = lean_types::Option::<Obj>::some(e);
     OLeanEntries::<lean_types::Option<Obj>>::mk(s.clone(), s.clone(), s).into_obj()
 }
 
-/// `panelWidgetsExt`'s `finalizeImport := id` (`initFn._lam_2`).
+/// `panelWidgetsExt`'s `finalizeImport := id` (`initFn._lam_0`).
 #[lean_obj::lean_export(
-    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_2._@.Lean.Widget.UserWidget.1015473889._hygCtx._hyg.2",
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_0._@.Lean.Widget.UserWidget.1015473889._hygCtx._hyg.2",
     boxed
 )]
-pub fn panel_widgets_ext_lam_2(s: &Obj) -> Obj {
+pub fn panel_widgets_ext_lam_0(s: &Obj) -> Obj {
     s.clone()
+}
+
+/// `panelWidgetsExt`'s `ofOLeanEntry := fun _ a => return a` (`initFn._lam_1`, at `ImportM`).
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_1._@.Lean.Widget.UserWidget.1015473889._hygCtx._hyg.2",
+    world,
+    boxed
+)]
+pub fn panel_widgets_ext_lam_1(_s: &Obj, a: Obj, _ctx: &Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(a))
+}
+
+/// `panelWidgetsExt`'s `mkInitial := return initial` (`initFn._lam_4`, `initial` closed over).
+#[lean_obj::lean_export(
+    "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._lam_4._@.Lean.Widget.UserWidget.1015473889._hygCtx._hyg.2",
+    world,
+    boxed
+)]
+pub fn panel_widgets_ext_lam_4(initial: Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(initial))
 }
 
 lean_obj::import! {
     pap fn module_registry_add_entry() -> lean_obj::closure::Closure = "l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__0_00___x40_Lean_Widget_UserWidget_925824488____hygCtx___hyg_2_" / 2;
     pap fn module_registry_to_array() -> lean_obj::closure::Closure = "l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__1_00___x40_Lean_Widget_UserWidget_925824488____hygCtx___hyg_2_" / 1;
     pap fn module_registry_add_imported(start: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__2_00___x40_Lean_Widget_UserWidget_925824488____hygCtx___hyg_2____boxed" / 2;
-    pap fn panel_widgets_add_entry() -> lean_obj::closure::Closure = "l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__0_00___x40_Lean_Widget_UserWidget_1015473889____hygCtx___hyg_2_" / 2;
-    pap fn panel_widgets_export_entry() -> lean_obj::closure::Closure = "l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__1_00___x40_Lean_Widget_UserWidget_1015473889____hygCtx___hyg_2____boxed" / 2;
-    pap fn panel_widgets_finalize_import() -> lean_obj::closure::Closure = "l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__2_00___x40_Lean_Widget_UserWidget_1015473889____hygCtx___hyg_2____boxed" / 1;
+    pap fn panel_widgets_add_entry() -> lean_obj::closure::Closure = "l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__3_00___x40_Lean_Widget_UserWidget_1015473889____hygCtx___hyg_2_" / 2;
+    pap fn panel_widgets_export_entry() -> lean_obj::closure::Closure = "l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__2_00___x40_Lean_Widget_UserWidget_1015473889____hygCtx___hyg_2____boxed" / 2;
+    pap fn panel_widgets_finalize_import() -> lean_obj::closure::Closure = "l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn___lam__0_00___x40_Lean_Widget_UserWidget_1015473889____hygCtx___hyg_2____boxed" / 1;
 }
 
 // ----- `builtin_initialize registerBuiltinRpcProcedure method paramType respType handler` -----
@@ -1220,7 +1240,6 @@ lean_obj::import! {
 }
 
 // ----- `UserWidget.lean`'s `widgetModuleAttrImpl` (`[builtin_widget_module]`/`[widget_module]`) -----
-// spec 036 FR4: <= v4.34 uses hygiene hash 3570059497 with different lambda numbering (held in ports-compat.txt).
 
 /// `src/Lean/Widget/UserWidget.lean`'s `builtin_initialize widgetModuleAttrImpl : AttributeImpl ←
 /// let mkAttr … ; let _ ← mkAttr true `builtin_widget_module; mkAttr false `widget_module`
