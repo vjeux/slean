@@ -153,19 +153,6 @@ lean_obj::lean_ports! {
     module "Init.Grind.Config";
     module "Init.Grind.Ext";
     module "Init.Grind.FieldNormNum";
-    module "Init.Grind.Homo";
-    module "Init.Grind.Homo.BitVec";
-    module "Init.Grind.Homo.Fin";
-    module "Init.Grind.Homo.ISize";
-    module "Init.Grind.Homo.Int16";
-    module "Init.Grind.Homo.Int32";
-    module "Init.Grind.Homo.Int64";
-    module "Init.Grind.Homo.Int8";
-    module "Init.Grind.Homo.UInt16";
-    module "Init.Grind.Homo.UInt32";
-    module "Init.Grind.Homo.UInt64";
-    module "Init.Grind.Homo.UInt8";
-    module "Init.Grind.Homo.USize";
     module "Init.Grind.Injective";
     module "Init.Grind.Interactive";
     module "Init.Grind.Lemmas";
@@ -203,6 +190,7 @@ lean_obj::lean_ports! {
     module "Init.TacticsExtra";
     module "Std.Tactic.Do";
     module "Std.Tactic.Do.ProofMode";
+    module "Std.Tactic.BVDecide.Syntax";
     module "Init";
     module "Std";
     owns "Init.Data.String.Hashable";

@@ -1,9 +1,5 @@
-//! `Init.Data.Float.Float` (src/Init/Data/Float/Float.lean, Lean v4.36.0): the constants of the
-//! module that compiled code reads (`Float.nan`, `Float.inf`, `instInhabitedFloat`) and
-//! `Float.repr`.
-//!
-//! `Float.ofModel` is `lean_float_of_bits`, so `Float.nan` and `Float.inf` are the model's bits
-//! (the generated `Float.Model.nan`/`inf`, `pack` of the special values) as a `double`.
+//! `Init.Data.Float.Float` (src/Init/Data/Float/Float.lean): the constant of the module that
+//! compiled code reads (`instInhabitedFloat`) and `Float.repr`.
 
 use lean_obj::{LString, Nat};
 use lean_types::init::data::format::basic::{Format, FormatApi};
@@ -11,22 +7,6 @@ use lean_types::init::data::format::basic::{Format, FormatApi};
 lean_obj::import! {
     /// `Float.toString` (`lean_float_to_string`, the runtime's).
     fn float_to_string(a: f64) -> LString = "lean_float_to_string"(a);
-}
-
-/// `Float.nan`: `.ofModel .nan`.
-#[lean_obj::lean_export("Float.nan", module = "Init.Data.Float.Float")]
-pub fn nan() -> f64 {
-    f64::from_bits(
-        crate::arith::init::data::float::model::float::lean_consts::c_l_float_model_nan(),
-    )
-}
-
-/// `Float.inf`: `.ofModel .inf`.
-#[lean_obj::lean_export("Float.inf", module = "Init.Data.Float.Float")]
-pub fn inf() -> f64 {
-    f64::from_bits(
-        crate::arith::init::data::float::model::float::lean_consts::c_l_float_model_inf(),
-    )
 }
 
 /// `instInhabitedFloat`: `UInt64.toFloat 0`.

@@ -21,3 +21,12 @@ pub fn byte_array_to_uint64_le_bang(bs: &ByteArray) -> u64 {
     }
     u64::from_le_bytes(b.try_into().expect("eight bytes"))
 }
+
+/// This module's closed constants (spec 016).
+pub mod lean_consts {
+    // `panic (α := UInt64)`'s default, boxed: `instInhabitedUInt64` (`0`), which the module's
+    // initializer computes for the `assert!` specialization of `toUInt64LE!`/`toUInt64BE!`.
+    lean_obj::lean_const! { #[lean_obj::lean_export("panic._at_.ByteArray.toUInt64LE!.spec_0._boxed_const_1", module = "Init.Data.ByteArray.Extra")] pub c_l_panic_at_bytearray_touint64le_x21_spec_0_boxed_const_1 "panic._at_.ByteArray.toUInt64LE!.spec_0._boxed_const_1" = {
+        lean_obj::ffi::IntoBoxed::into_boxed(0u64)
+    } }
+}

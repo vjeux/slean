@@ -44,6 +44,7 @@ lean_obj::lean_module_init! {
             "Init.Data.UInt.Log2",
             "Init.Data.UInt.IntToBitVec",
             "Init.Data.Float.Float32",
+            "Init.Data.SInt.Bitwise",
             "Init.Data.SInt.IntToBitVec",
             "Init.Data.Float",
             "Init.Data.Ord.SInt",
@@ -112,6 +113,7 @@ lean_obj::lean_module_init! {
             "Init.Data.UInt.Log2",
             "Init.Data.UInt.IntToBitVec",
             "Init.Data.Float.Float32",
+            "Init.Data.SInt.Bitwise",
             "Init.Data.SInt.IntToBitVec",
             "Init.Data.Float",
             "Init.Data.Ord.SInt",
@@ -291,7 +293,7 @@ lean_obj::lean_module_init! {
         steps [exported l_BitVec_nil, exported l_BitVec_toHex___boxed__const__1];
     }
     "Init.Data.BitVec.BasicAux" {
-        imports ["Init.Grind.Tactics", "Init.Data.Nat.Basic"];
+        imports ["Init.Grind.Tactics"];
     }
     "Init.Data.BitVec.Bootstrap" {
         imports ["Init.Data.BitVec.Basic", "Init.Data.Nat.Div.Lemmas"];
@@ -344,6 +346,7 @@ lean_obj::lean_module_init! {
     }
     "Init.Data.ByteArray.Extra" {
         imports ["Init.Data.ByteArray.Basic", "Init.Data.String.Defs", "Init.Data.UInt.Basic"];
+        steps [exported l_panic___at___00ByteArray_toUInt64LE_x21_spec__0___boxed__const__1];
     }
     "Init.Data.Char.Basic" {
         imports ["Init.Data.UInt.BasicAux"];
@@ -395,8 +398,6 @@ lean_obj::lean_module_init! {
     "Init.Data.Float.Float" {
         imports ["Init.Data.ToString.Basic", "Init.Data.Float.Model.Float"];
         steps [
-            exported l_Float_nan,
-            exported l_Float_inf,
             exported l_instLTFloat,
             exported l_instLEFloat,
             exported l_instInhabitedFloat,
@@ -462,8 +463,6 @@ lean_obj::lean_module_init! {
     "Init.Data.Float.Float32" {
         imports ["Init.Data.Float.Float", "Init.Data.Float.Model.Float32"];
         steps [
-            exported l_Float32_nan,
-            exported l_Float32_inf,
             exported l_instLTFloat32,
             exported l_instLEFloat32,
             exported l_instInhabitedFloat32,
@@ -546,8 +545,6 @@ lean_obj::lean_module_init! {
             "Init.Data.Float.Model.Unpacked.Operations",
         ];
         steps [
-            exported l_Float_Model_nan,
-            exported l_Float_Model_inf,
             exported l_Float_Model_instLE,
             exported l_Float_Model_instLT,
             exported l_Float_Model_instInhabited,
@@ -560,8 +557,6 @@ lean_obj::lean_module_init! {
             "Init.Data.Float.Model.Unpacked.Operations",
         ];
         steps [
-            exported l_Float32_Model_nan,
-            exported l_Float32_Model_inf,
             exported l_Float32_Model_instLE,
             exported l_Float32_Model_instLT,
             exported l_Float32_Model_instInhabited,
@@ -910,9 +905,8 @@ lean_obj::lean_module_init! {
         imports [
             "Init.Data.Nat.Power2.Basic",
             "Init.Data.Nat.Log2",
-            "Init.TacticsExtra",
-            "Init.Data.Nat.MinMax",
-            "Init.Omega",
+            "Init.Data.Int.Pow",
+            "Init.Data.Nat.Bitwise.Lemmas",
         ];
     }
     "Init.Data.Nat.Simproc" {
@@ -1330,7 +1324,7 @@ lean_obj::lean_module_init! {
             l_String_data___boxed = lean_string_data(O) -> O;
             l_String_decidableLT___boxed = lean_string_dec_lt(O borrowed, O borrowed) -> u8;
             l_String_decodeChar___boxed = lean_string_utf8_get_fast(O borrowed, O borrowed, void) -> u32;
-            l_String_extract___boxed = lean_string_utf8_extract_fast(O borrowed, O borrowed, O borrowed) -> O;
+            l_String_extract___boxed = lean_string_utf8_extract(O borrowed, O borrowed, O borrowed) -> O;
             l_String_get___boxed = lean_string_utf8_get(O borrowed, O borrowed) -> u32;
             l_String_get_x21___boxed = lean_string_utf8_get_bang(O borrowed, O borrowed) -> u32;
             l_String_get_x27___boxed = lean_string_utf8_get_fast(O borrowed, O borrowed, void) -> u32;
@@ -1699,7 +1693,6 @@ lean_obj::lean_module_init! {
             "Init.Grind.Lint",
             "Init.Grind.FieldNormNum",
             "Init.Grind.Config",
-            "Init.Grind.Homo",
         ];
     }
     "Init.Grind.AC" {
@@ -1736,138 +1729,6 @@ lean_obj::lean_module_init! {
     "Init.Grind.FieldNormNum" {
         imports ["Init.Grind.Ring.Field", "Init.Data.Rat.Basic"];
     }
-    "Init.Grind.Homo" {
-        imports [
-            "Init.Grind.Homo.BitVec",
-            "Init.Grind.Homo.Fin",
-            "Init.Grind.Homo.UInt8",
-            "Init.Grind.Homo.UInt16",
-            "Init.Grind.Homo.UInt32",
-            "Init.Grind.Homo.UInt64",
-            "Init.Grind.Homo.USize",
-            "Init.Grind.Homo.Int8",
-            "Init.Grind.Homo.Int16",
-            "Init.Grind.Homo.Int32",
-            "Init.Grind.Homo.Int64",
-            "Init.Grind.Homo.ISize",
-        ];
-    }
-    "Init.Grind.Homo.BitVec" {
-        imports [
-            "Init.Grind.Attr",
-            "Init.Data.BitVec.Bootstrap",
-            "Init.Data.List.BasicAux",
-            "Init.Data.List.Control",
-            "Init.Grind.Annotated",
-            "Init.Grind.Util",
-            "Init.Data.List.Impl",
-            "Init.Grind.Norm",
-            "Init.Data.Int.DivMod",
-        ];
-    }
-    "Init.Grind.Homo.Fin" {
-        imports [
-            "Init.Grind.Attr",
-            "Init.RCases",
-            "Init.NotationExtra",
-            "Init.Data.Nat.Log2",
-            "Init.TacticsExtra",
-            "Init.Data.Nat.Internal.Linear",
-            "Init.Data.Nat.MinMax",
-            "Init.Omega",
-            "Init.Data.Fin.Bitwise",
-        ];
-    }
-    "Init.Grind.Homo.ISize" {
-        imports [
-            "Init.Grind.Attr",
-            "Init.Data.UInt.Lemmas",
-            "Init.Data.UInt.Bitwise",
-            "Init.Data.SInt.Lemmas",
-            "Init.Data.SInt.Bitwise",
-        ];
-    }
-    "Init.Grind.Homo.Int16" {
-        imports [
-            "Init.Grind.Attr",
-            "Init.Data.UInt.Lemmas",
-            "Init.Data.UInt.Bitwise",
-            "Init.Data.SInt.Lemmas",
-            "Init.Data.SInt.Bitwise",
-        ];
-    }
-    "Init.Grind.Homo.Int32" {
-        imports [
-            "Init.Grind.Attr",
-            "Init.Data.UInt.Lemmas",
-            "Init.Data.UInt.Bitwise",
-            "Init.Data.SInt.Lemmas",
-            "Init.Data.SInt.Bitwise",
-        ];
-    }
-    "Init.Grind.Homo.Int64" {
-        imports [
-            "Init.Grind.Attr",
-            "Init.Data.UInt.Lemmas",
-            "Init.Data.UInt.Bitwise",
-            "Init.Data.SInt.Lemmas",
-            "Init.Data.SInt.Bitwise",
-        ];
-    }
-    "Init.Grind.Homo.Int8" {
-        imports [
-            "Init.Grind.Attr",
-            "Init.Data.UInt.Lemmas",
-            "Init.Data.UInt.Bitwise",
-            "Init.Data.SInt.Lemmas",
-            "Init.Data.SInt.Bitwise",
-        ];
-    }
-    "Init.Grind.Homo.UInt16" {
-        imports [
-            "Init.Grind.Attr",
-            "Init.Data.UInt.Lemmas",
-            "Init.Data.UInt.Bitwise",
-            "Init.Data.SInt.Lemmas",
-            "Init.Data.SInt.Bitwise",
-        ];
-    }
-    "Init.Grind.Homo.UInt32" {
-        imports [
-            "Init.Grind.Attr",
-            "Init.Data.UInt.Lemmas",
-            "Init.Data.UInt.Bitwise",
-            "Init.Data.SInt.Lemmas",
-            "Init.Data.SInt.Bitwise",
-        ];
-    }
-    "Init.Grind.Homo.UInt64" {
-        imports [
-            "Init.Grind.Attr",
-            "Init.Data.UInt.Lemmas",
-            "Init.Data.UInt.Bitwise",
-            "Init.Data.SInt.Lemmas",
-            "Init.Data.SInt.Bitwise",
-        ];
-    }
-    "Init.Grind.Homo.UInt8" {
-        imports [
-            "Init.Grind.Attr",
-            "Init.Data.UInt.Lemmas",
-            "Init.Data.UInt.Bitwise",
-            "Init.Data.SInt.Lemmas",
-            "Init.Data.SInt.Bitwise",
-        ];
-    }
-    "Init.Grind.Homo.USize" {
-        imports [
-            "Init.Grind.Attr",
-            "Init.Data.UInt.Lemmas",
-            "Init.Data.UInt.Bitwise",
-            "Init.Data.SInt.Lemmas",
-            "Init.Data.SInt.Bitwise",
-        ];
-    }
     "Init.Grind.Injective" {
         imports ["Init.Grind.Tactics", "Init.NotationExtra"];
     }
@@ -1892,10 +1753,6 @@ lean_obj::lean_module_init! {
             exported l_Lean_Parser_Tactic_Grind_symIntro,
             exported l_Lean_Parser_Tactic_Grind_symIntroLight,
             exported l_Lean_Parser_Tactic_Grind_symRw,
-            exported l_Lean_Parser_Tactic_Grind_bvNormalize,
-            exported l_Lean_Parser_Tactic_Grind_bvDecide,
-            exported l_Lean_Parser_Tactic_Grind_bvTrace,
-            exported l_Lean_Parser_Tactic_Grind_bvCheck,
         ];
     }
     "Init.Grind.Lemmas" {
@@ -2439,14 +2296,12 @@ lean_obj::lean_module_init! {
         steps [
             exported l_System_Platform_isWindows,
             exported l_System_Platform_isOSX,
-            exported l_System_Platform_isLinux,
             exported l_System_Platform_isEmscripten,
             exported l_System_Platform_target,
         ];
         extern_boxed [
             l_System_Platform_Internal_getHardwareConcurrency___boxed = lean_internal_get_hardware_concurrency(O) -> u32;
             l_System_Platform_getIsEmscripten___boxed = lean_system_platform_emscripten(O) -> u8;
-            l_System_Platform_getIsLinux___boxed = lean_system_platform_linux(O) -> u8;
             l_System_Platform_getIsOSX___boxed = lean_system_platform_osx(O) -> u8;
             l_System_Platform_getIsWindows___boxed = lean_system_platform_windows(O) -> u8;
             l_System_Platform_getTarget___boxed = lean_system_platform_target(O) -> O;
@@ -2587,7 +2442,7 @@ lean_obj::lean_module_init! {
             "Std.Time",
             "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic",
             "Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Substructure",
-            "Init.Simproc",
+            "Std.Tactic.BVDecide.Syntax",
             "Std.Tactic.BVDecide.LRAT.Checker",
             "Std.Tactic.BVDecide.LRAT.Parser",
             "Std.Tactic.BVDecide.Reflect",
@@ -2607,7 +2462,6 @@ lean_obj::lean_module_init! {
             "Std.Http.Data.Body.Empty",
             "Std.Http.Protocol.H1.Message",
             "Std.Http.Protocol.H1.Writer",
-            "Std.Http.Protocol.H1.Redirect",
             "Std.Http.Server.Handler",
             "Std.Http.Test.Helpers",
             "Std.Internal.Do.WP.Basic",
@@ -2622,7 +2476,6 @@ lean_obj::lean_module_init! {
             "Std.Data.DHashMap.Internal.AssocList.Basic",
             "Init.Data.UInt.Bitwise",
             "Init.Data.Nat.Power2.Basic",
-            "Init.Data.Nat.Power2.Lemmas",
         ];
     }
     "Std.Data.DTreeMap.Internal.Operations" {
@@ -2716,10 +2569,23 @@ lean_obj::lean_module_init! {
     "Std.Internal.UV.System" {
         imports [
             "Init.System.Promise",
+            "Init.Data.SInt.Basic",
             "Init.Data.Float.Float",
             "Init.Data.Float.Float32",
+            "Init.Data.SInt.Lemmas",
+            "Init.Data.SInt.Bitwise",
             "Init.Data.SInt.IntToBitVec",
             "Std.Net.Addr",
+        ];
+        steps [
+            exported l_Std_Internal_UV_System_instInhabitedRUsage_default,
+            exported l_Std_Internal_UV_System_instInhabitedRUsage,
+            exported l_Std_Internal_UV_System_instInhabitedCPUTimes_default,
+            exported l_Std_Internal_UV_System_instInhabitedCPUTimes,
+            exported l_Std_Internal_UV_System_instInhabitedCPUInfo_default,
+            exported l_Std_Internal_UV_System_instInhabitedCPUInfo,
+            exported l_Std_Internal_UV_System_instInhabitedGroupInfo_default,
+            exported l_Std_Internal_UV_System_instInhabitedGroupInfo,
         ];
         extern_boxed [
             l_Std_Internal_UV_System_availableMemory___boxed = lean_uv_get_available_memory(void) -> O;
@@ -2925,6 +2791,17 @@ lean_obj::lean_module_init! {
     }
     "Std.Tactic.BVDecide.LRAT.Parser" {
         imports ["Init.System.IO", "Init.Data.ToString.Name", "Std.Internal.Parsec"];
+    }
+    "Std.Tactic.BVDecide.Syntax" {
+        imports ["Init.Simproc"];
+        meta_steps [
+            exported l_Lean_Parser_Tactic_bvCheck,
+            exported l_Lean_Parser_Tactic_bvDecide,
+            exported l_Lean_Parser_Tactic_bvTrace,
+            exported l_Lean_Parser_Tactic_bvNormalize,
+            exported l_Lean_Parser_bv__normalize,
+            exported l_Lean_Parser_bvNormalizeProcBuiltinAttr,
+        ];
     }
     "Std.Tactic.Do" {
         imports ["Std.Tactic.Do.ProofMode", "Std.Tactic.Do.Syntax"];
@@ -3361,10 +3238,18 @@ lean_obj::lean_module_init! {
             "Std.Internal.Parsec",
         ];
         steps [
+            exported l_Std_Time_TimeZone_TZif_instInhabitedHeader_default,
+            exported l_Std_Time_TimeZone_TZif_instInhabitedHeader,
             exported l_Std_Time_TimeZone_TZif_instInhabitedLocalTimeType_default,
             exported l_Std_Time_TimeZone_TZif_instInhabitedLocalTimeType,
             exported l_Std_Time_TimeZone_TZif_instInhabitedLeapSecond_default,
             exported l_Std_Time_TimeZone_TZif_instInhabitedLeapSecond,
+            exported l_Std_Time_TimeZone_TZif_instInhabitedTZifV1_default,
+            exported l_Std_Time_TimeZone_TZif_instInhabitedTZifV1,
+            exported l_Std_Time_TimeZone_TZif_instInhabitedTZifV2_default,
+            exported l_Std_Time_TimeZone_TZif_instInhabitedTZifV2,
+            exported l_Std_Time_TimeZone_TZif_instInhabitedTZif_default,
+            exported l_Std_Time_TimeZone_TZif_instInhabitedTZif,
             exported l_panic___at___00__private_Std_Time_Zoned_Database_TzIf_0__Std_Time_TimeZone_TZif_toUInt32_spec__0___boxed__const__1,
         ];
     }

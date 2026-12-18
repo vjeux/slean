@@ -747,54 +747,6 @@ pub mod lean_consts {
         let x_4 = ctor(9, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
         x_4
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindHom", module = "Init.Grind.Attr")] pub c_l_lean_parser_attr_grindhom "Lean.Parser.Attr.grindHom" = { c_l_lean_parser_attr_grindhom_closed_4() } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindhom_closed_0 "Lean.Parser.Attr.grindHom._closed_0" = { s("grindHom") } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindhom_closed_1 "Lean.Parser.Attr.grindHom._closed_1" = {
-        let x_1 = c_l_lean_parser_attr_grindhom_closed_0();
-        let x_2 = c_l_lean_parser_attr_grindgen_closed_1();
-        let x_3 = c_l_lean_parser_resetgrindattrs_closed_1();
-        let x_4 = c_l_lean_parser_resetgrindattrs_closed_0();
-        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
-        x_5
-    } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindhom_closed_2 "Lean.Parser.Attr.grindHom._closed_2" = { s("hom") } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindhom_closed_3 "Lean.Parser.Attr.grindHom._closed_3" = {
-        let x_1 = 0u8;
-        let x_2 = c_l_lean_parser_attr_grindhom_closed_2();
-        let x_3 = ctor(6, [x_2.clone()], 1).u8(0, x_1).finish();
-        x_3
-    } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindhom_closed_4 "Lean.Parser.Attr.grindHom._closed_4" = {
-        let x_1 = c_l_lean_parser_attr_grindhom_closed_3();
-        let x_2 = c_l_lean_parser_attr_grindhom_closed_1();
-        let x_3 = c_l_lean_parser_attr_grindhom_closed_0();
-        let x_4 = ctor(9, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
-        x_4
-    } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindHomPred", module = "Init.Grind.Attr")] pub c_l_lean_parser_attr_grindhompred "Lean.Parser.Attr.grindHomPred" = { c_l_lean_parser_attr_grindhompred_closed_4() } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindhompred_closed_0 "Lean.Parser.Attr.grindHomPred._closed_0" = { s("grindHomPred") } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindhompred_closed_1 "Lean.Parser.Attr.grindHomPred._closed_1" = {
-        let x_1 = c_l_lean_parser_attr_grindhompred_closed_0();
-        let x_2 = c_l_lean_parser_attr_grindgen_closed_1();
-        let x_3 = c_l_lean_parser_resetgrindattrs_closed_1();
-        let x_4 = c_l_lean_parser_resetgrindattrs_closed_0();
-        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
-        x_5
-    } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindhompred_closed_2 "Lean.Parser.Attr.grindHomPred._closed_2" = { s("hom_pred") } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindhompred_closed_3 "Lean.Parser.Attr.grindHomPred._closed_3" = {
-        let x_1 = 0u8;
-        let x_2 = c_l_lean_parser_attr_grindhompred_closed_2();
-        let x_3 = ctor(6, [x_2.clone()], 1).u8(0, x_1).finish();
-        x_3
-    } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindhompred_closed_4 "Lean.Parser.Attr.grindHomPred._closed_4" = {
-        let x_1 = c_l_lean_parser_attr_grindhompred_closed_3();
-        let x_2 = c_l_lean_parser_attr_grindhompred_closed_1();
-        let x_3 = c_l_lean_parser_attr_grindhompred_closed_0();
-        let x_4 = ctor(9, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
-        x_4
-    } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindInj", module = "Init.Grind.Attr")] pub c_l_lean_parser_attr_grindinj "Lean.Parser.Attr.grindInj" = { c_l_lean_parser_attr_grindinj_closed_4() } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindinj_closed_0 "Lean.Parser.Attr.grindInj._closed_0" = { s("grindInj") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindinj_closed_1 "Lean.Parser.Attr.grindInj._closed_1" = {
@@ -935,22 +887,8 @@ pub mod lean_consts {
         let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
         x_4
     } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindmod_closed_4 "Lean.Parser.Attr.grindMod._closed_4" = {
-        let x_1 = c_l_lean_parser_attr_grindmod_closed_3();
-        let x_2 = c_l_lean_parser_attr_grindhom();
-        let x_3 = c_l_lean_parser_attr_grindeqbwd_closed_5();
-        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
-        x_4
-    } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindmod_closed_5 "Lean.Parser.Attr.grindMod._closed_5" = {
-        let x_1 = c_l_lean_parser_attr_grindmod_closed_4();
-        let x_2 = c_l_lean_parser_attr_grindhompred();
-        let x_3 = c_l_lean_parser_attr_grindeqbwd_closed_5();
-        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
-        x_4
-    } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindmod_closed_6 "Lean.Parser.Attr.grindMod._closed_6" = {
-        let x_1 = c_l_lean_parser_attr_grindmod_closed_5();
+        let x_1 = c_l_lean_parser_attr_grindmod_closed_3();
         let x_2 = c_l_lean_parser_attr_grindfuncc();
         let x_3 = c_l_lean_parser_attr_grindeqbwd_closed_5();
         let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
@@ -1112,7 +1050,7 @@ pub mod lean_consts {
         let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
         x_4
     } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindnorm_closed_7 "Lean.Parser.Attr.grindNorm._closed_7" = { s(" ←") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindnorm_closed_7 "Lean.Parser.Attr.grindNorm._closed_7" = { s("← ") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindnorm_closed_8 "Lean.Parser.Attr.grindNorm._closed_8" = {
         let x_1 = c_l_lean_parser_attr_grindnorm_closed_7();
         let x_2 = c_l_lean_parser_attr_grindbwd_closed_2();
@@ -1131,7 +1069,7 @@ pub mod lean_consts {
         let x_4 = ctor(9, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
         x_4
     } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindnorm_closed_11 "Lean.Parser.Attr.grindNorm._closed_11" = { s(" <-") } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindnorm_closed_11 "Lean.Parser.Attr.grindNorm._closed_11" = { s("<- ") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindnorm_closed_12 "Lean.Parser.Attr.grindNorm._closed_12" = {
         let x_1 = c_l_lean_parser_attr_grindnorm_closed_11();
         let x_2 = c_l_lean_parser_attr_grindbwd_closed_2();

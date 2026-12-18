@@ -14,13 +14,6 @@ pub fn is_osx() -> u8 {
     lean_types::externs::init::system::platform::get_is_osx(lean_obj::Obj::boxed(0)) as u8
 }
 
-/// `System.Platform.isLinux` (a constant): `getIsLinux ()` (spec 036 FR2: `getIsLinux` was added in
-/// v4.34; on v4.33 report the target OS directly).
-#[lean_obj::lean_export("System.Platform.isLinux", module = "Init.System.Platform")]
-pub fn is_linux() -> u8 {
-    lean_types::externs::init::system::platform::get_is_linux(lean_obj::Obj::boxed(0)) as u8
-}
-
 /// `System.Platform.isEmscripten` (a constant): `getIsEmscripten ()`.
 #[lean_obj::lean_export("System.Platform.isEmscripten", module = "Init.System.Platform")]
 pub fn is_emscripten() -> u8 {
