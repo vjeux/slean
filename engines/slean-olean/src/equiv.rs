@@ -215,12 +215,33 @@ pub fn equivalent_with(
             out.uniq_renamed.push(ext);
             continue;
         }
-        if ext != EXPORTED_AXIOMS {
+        if ext == EXPORTED_AXIOMS {
+            fewer_axioms(&mut cmp, ex, ey, &mut out)?;
+            continue;
+        }
+        if !same_up_to_renaming(reference, slean, ex, ey)? {
             return Err(differ(format!("the entries of {ext}")));
         }
-        fewer_axioms(&mut cmp, ex, ey, &mut out)?;
+        out.uniq_renamed.push(ext);
     }
     Ok(out)
+}
+
+/// spec 001 DEC-9: any other extension's entries, all of them up to one consistent renaming of
+/// their `_uniq.<N>` names, their `PersistentHashMap`s compared as maps and a cached hash in an
+/// object's first scalar word where a renamed name below it explains it (an Aesop rule set's rules
+/// named by fresh names, Mathlib's `measurability`; Verso docstrings' local contexts).
+fn same_up_to_renaming(a: &Image, b: &Image, ex: Ptr, ey: Ptr) -> Result<bool> {
+    Cmp {
+        a,
+        b,
+        equal: FxHashSet::default(),
+        uniq: Some(Uniq {
+            maps: true,
+            ..Uniq::default()
+        }),
+    }
+    .same(ex, ey)
 }
 
 /// `exportedAxiomsExt`'s entries, `(declaration, axioms)` pairs: the same declarations, each
@@ -276,6 +297,7 @@ fn same_up_to_uniq(a: &Image, b: &Image, ex: Ptr, ey: Ptr, how: Renamed) -> Resu
             Lcnf {
                 cmp: &mut cmp,
                 orders: [FxHashMap::default(), FxHashMap::default()],
+                alike: [FxHashMap::default(), FxHashMap::default()],
             }
             .decl(x, y)?
         } else {
@@ -299,6 +321,10 @@ struct Lcnf<'c, 'a> {
     cmp: &'c mut Cmp<'a>,
     /// Each side's join points' parameter orders, by the join point's `_uniq` name.
     orders: [FxHashMap<Vec<u64>, Vec<usize>>; 2],
+    /// Each side's join points' interchangeable parameters: ranges of positions in their order
+    /// holding parameters the body never reads, of one type and borrow flag, whose jumps'
+    /// arguments compare as a set (which of them gets which argument cannot be observed).
+    alike: [FxHashMap<Vec<u64>, Vec<std::ops::Range<usize>>>; 2],
 }
 
 /// `Code`'s constructors (src/Lean/Compiler/LCNF/Basic.lean).
@@ -409,9 +435,39 @@ impl<'a> Lcnf<'_, 'a> {
                     self.order_of(0, ox.field(0)?, ax.len())?,
                     self.order_of(1, oy.field(0)?, ay.len())?,
                 );
-                for (i, j) in px.into_iter().zip(py) {
+                let alike = self.alike_of(0, ox.field(0)?, ax.len())?;
+                if alike != self.alike_of(1, oy.field(0)?, ay.len())? {
+                    return Ok(false);
+                }
+                for (k, (&i, &j)) in px.iter().zip(&py).enumerate() {
+                    if alike.iter().any(|r| r.contains(&k)) {
+                        continue;
+                    }
                     if !self.cmp.same(ax[i], ay[j])? {
                         return Ok(false);
+                    }
+                }
+                // Interchangeable parameters' arguments: each of the reference's matched with one of
+                // slean's (the renaming put back after a pairing that fails).
+                for r in alike {
+                    let mut left: Vec<Ptr> = r.clone().map(|k| ay[py[k]]).collect();
+                    for k in r {
+                        let x = ax[px[k]];
+                        let mut found = None;
+                        for (n, &y) in left.iter().enumerate() {
+                            let saved = self.cmp.uniq.clone();
+                            if self.cmp.same(x, y)? {
+                                found = Some(n);
+                                break;
+                            }
+                            self.cmp.uniq = saved;
+                        }
+                        match found {
+                            Some(n) => {
+                                left.remove(n);
+                            }
+                            None => return Ok(false),
+                        }
                     }
                 }
                 Ok(true)
@@ -476,13 +532,18 @@ impl<'a> Lcnf<'_, 'a> {
             return Ok(false);
         }
         let (order_x, order_y) = if jp {
-            let order_x = self.param_order(0, &px, ox.field(4)?)?;
-            let order_y = self.param_order(1, &py, oy.field(4)?)?;
+            let (order_x, alike_x) = self.param_order(0, &px, ox.field(4)?)?;
+            let (order_y, alike_y) = self.param_order(1, &py, oy.field(4)?)?;
+            if alike_x != alike_y {
+                return Ok(false);
+            }
             if let Some(k) = uniq_number(self.cmp.a, ox.field(0)?)? {
-                self.orders[0].insert(k, order_x.clone());
+                self.orders[0].insert(k.clone(), order_x.clone());
+                self.alike[0].insert(k, alike_x);
             }
             if let Some(k) = uniq_number(self.cmp.b, oy.field(0)?)? {
-                self.orders[1].insert(k, order_y.clone());
+                self.orders[1].insert(k.clone(), order_y.clone());
+                self.alike[1].insert(k, alike_y);
             }
             (order_x, order_y)
         } else {
@@ -580,9 +641,28 @@ impl<'a> Lcnf<'_, 'a> {
             .unwrap_or_else(|| (0..n).collect()))
     }
 
+    /// A jump's interchangeable argument positions on `side` (in its join point's order), when
+    /// the join point's order was recorded for that many arguments.
+    fn alike_of(&self, side: usize, fvar: Ptr, n: usize) -> Result<Vec<std::ops::Range<usize>>> {
+        let Some(k) = uniq_number(self.img(side), fvar)? else {
+            return Ok(vec![]);
+        };
+        if self.orders[side].get(&k).is_none_or(|o| o.len() != n) {
+            return Ok(vec![]);
+        }
+        Ok(self.alike[side].get(&k).cloned().unwrap_or_default())
+    }
+
     /// A join point's parameters (`Param`s: `fvarId` first) in the order `body` first reads them,
-    /// unread ones last in their order.
-    fn param_order(&mut self, side: usize, params: &[Ptr], body: Ptr) -> Result<Vec<usize>> {
+    /// then those it never reads by their type's shape and borrow flag (Mathlib.Tactic.IntervalCases
+    /// under DEC-9: unused parameters declared in another order), the rest in their order; and the
+    /// ranges of that order holding unread parameters alike in type and flag (interchangeable).
+    fn param_order(
+        &mut self,
+        side: usize,
+        params: &[Ptr],
+        body: Ptr,
+    ) -> Result<(Vec<usize>, Vec<std::ops::Range<usize>>)> {
         let mut names = Vec::with_capacity(params.len());
         for &p in params {
             names.push(self.binder(side, p)?);
@@ -597,9 +677,33 @@ impl<'a> Lcnf<'_, 'a> {
                 order.push(i);
             }
         }
-        let unread: Vec<usize> = (0..params.len()).filter(|i| !order.contains(i)).collect();
-        order.extend(unread);
-        Ok(order)
+        let img = self.img(side);
+        let key = |i: usize| -> Result<(String, Vec<u8>)> {
+            let o = img.obj(params[i])?;
+            if o.num_objs() != 3 {
+                return Ok((String::new(), o.scalars().to_vec()));
+            }
+            Ok((shape(img, o.field(2)?)?, o.scalars().to_vec()))
+        };
+        let mut unread: Vec<(usize, (String, Vec<u8>))> = (0..params.len())
+            .filter(|i| !order.contains(i))
+            .map(|i| Ok((i, key(i)?)))
+            .collect::<Result<_>>()?;
+        unread.sort_by(|x, y| x.1.cmp(&y.1));
+        let mut alike = vec![];
+        let mut s = 0;
+        while s < unread.len() {
+            let mut e = s + 1;
+            while e < unread.len() && unread[e].1 == unread[s].1 {
+                e += 1;
+            }
+            if e - s > 1 {
+                alike.push(order.len() + s..order.len() + e);
+            }
+            s = e;
+        }
+        order.extend(unread.into_iter().map(|(i, _)| i));
+        Ok((order, alike))
     }
 
     /// The `_uniq` names `code` reads on `side`, in order (a jump's arguments in its join point's
@@ -628,9 +732,10 @@ impl<'a> Lcnf<'_, 'a> {
                     if d.num_objs() == 5 {
                         if o.tag() == CODE_JP {
                             let params: Vec<Ptr> = img.array(d.field(2)?)?.collect();
-                            let order = self.param_order(side, &params, d.field(4)?)?;
+                            let (order, alike) = self.param_order(side, &params, d.field(4)?)?;
                             if let Some(k) = uniq_number(img, d.field(0)?)? {
-                                self.orders[side].insert(k, order);
+                                self.orders[side].insert(k.clone(), order);
+                                self.alike[side].insert(k, alike);
                             }
                         }
                         self.reads(side, d.field(4)?, out)?;
@@ -690,6 +795,38 @@ impl<'a> Lcnf<'_, 'a> {
 /// of small numbers down to `Name.str .anonymous "_uniq"`.
 fn uniq_number(img: &Image, p: Ptr) -> Result<Option<Vec<u64>>> {
     Ok(generated(img, p, false)?.map(|(_, numbers)| numbers))
+}
+
+/// The shape of the value at `p` in `img`, as text: its constructors (tags and fields), strings,
+/// names (generated ones as `_uniq`) and boxed numbers, without scalar data (a term's cached hash
+/// follows the names under it): equal for two values the same up to a renaming.
+fn shape(img: &Image, p: Ptr) -> Result<String> {
+    let mut out = String::new();
+    let mut todo = vec![p];
+    while let Some(q) = todo.pop() {
+        if q.is_scalar() {
+            out.push_str(&format!("#{} ", q.0 >> 1));
+            continue;
+        }
+        if img.part_of(q.0).is_none() {
+            out.push_str(&format!("@{:x} ", q.0));
+            continue;
+        }
+        if uniq_number(img, q)?.is_some() {
+            out.push_str("_uniq ");
+            continue;
+        }
+        let o = img.obj(q)?;
+        if let Ok(s) = o.str() {
+            out.push_str(&format!("{s:?} "));
+            continue;
+        }
+        out.push_str(&format!("{}/{}( ", o.tag(), o.children().len()));
+        let mut children = o.children();
+        children.reverse();
+        todo.extend(children);
+    }
+    Ok(out)
 }
 
 /// A generated name at `p` in `img`: its prefix and numbers. `_uniq.<N>…` ([`uniq_number`]), and
@@ -824,18 +961,6 @@ fn map_entries(img: &Image, p: Ptr) -> Result<Option<Vec<(Ptr, Ptr)>>> {
     Ok(Some(out))
 }
 
-/// Whether a constructor object has the shape of an `Expr` or a `Level` (src/Lean/Expr.lean,
-/// src/Lean/Level.lean): each constructor's object fields, then its cached `Data`, whose low 32
-/// bits hash the fields (the names under it included).
-fn hash_cached(o: &crate::image::Obj<'_>) -> bool {
-    // Object fields of `bvar fvar mvar sort const app lam forallE letE lit mdata proj`, and of
-    // `zero succ max imax param mvar`.
-    const EXPR: [usize; 12] = [1, 1, 1, 1, 2, 2, 3, 3, 4, 1, 2, 3];
-    const LEVEL: [usize; 6] = [0, 1, 2, 2, 1, 1];
-    let (tag, n) = (usize::from(o.tag()), o.num_objs());
-    o.scalars().len() >= 8 && (EXPR.get(tag) == Some(&n) || LEVEL.get(tag) == Some(&n))
-}
-
 /// Structural equality of objects across two images, each pair of objects compared once.
 struct Cmp<'a> {
     a: &'a Image,
@@ -945,7 +1070,11 @@ impl Cmp<'_> {
                         false
                     } else if sx == sy {
                         true
-                    } else if maps_on && hash_cached(&ox) && sx[4..] == sy[4..] {
+                    } else if maps_on && sx.len() >= 8 && sx[8..] == sy[8..] {
+                        // A cached hash in the first scalar word (an `Expr`'s or `Level`'s `Data`,
+                        // whose other bits follow its structure; Aesop's `RuleName.hash`), to be
+                        // explained by a renamed name below it.
+
                         hashes.push((x.0, y.0));
                         true
                     } else {
@@ -1774,5 +1903,109 @@ mod tests {
             &mctx_entries(40, true, Change::Nothing),
             Renamed::Plain
         ));
+    }
+
+    /// A compiled declaration over the variables 20 to 23 (its signature names them, in order) whose
+    /// code is a join point over `params` (each a `_uniq` number and a type's name; its body reads
+    /// only 10: it returns it), then a jump to it passing `args`.
+    fn jp_decl(params: &[(u64, &str)], args: &[u64]) -> Image {
+        let mut g = Graph::default();
+        let mut ps = vec![];
+        for &(n, ty) in params {
+            let (fvar, user) = (g.uniq(n), g.name(&format!("p{n}")));
+            let tyn = g.name(ty);
+            let t = g.expr(4, vec![tyn, ANONYMOUS], 0x1234, 0);
+            ps.push(g.add(GNode::Ctor(0, vec![fvar, user, t], vec![0; 8])));
+        }
+        let ps = g.add(GNode::Array(ps));
+        let read = g.uniq(10);
+        let body = g.add(GNode::Ctor(CODE_RETURN, vec![read], vec![]));
+        let (jp, jp_name) = (g.uniq(1), g.name("_jp.1"));
+        let unit = g.name("Unit");
+        let jp_type = g.expr(4, vec![unit, ANONYMOUS], 0x99, 0);
+        let fun = g.add(GNode::Ctor(0, vec![jp, jp_name, ps, jp_type, body], vec![]));
+        let mut xs = vec![];
+        for &n in args {
+            let v = g.uniq(n);
+            xs.push(g.add(GNode::Ctor(1, vec![v], vec![])));
+        }
+        let xs = g.add(GNode::Array(xs));
+        let target = g.uniq(1);
+        let jmp = g.add(GNode::Ctor(CODE_JMP, vec![target, xs], vec![]));
+        let code = g.add(GNode::Ctor(CODE_JP, vec![fun, jmp], vec![]));
+        let value = g.add(GNode::Ctor(0, vec![code], vec![]));
+        let own: Vec<Child<usize>> = (20..24).map(|n| g.uniq(n)).collect();
+        let sig = g.add(GNode::Array(own));
+        let decl = g.add(GNode::Ctor(0, vec![sig, value, ANONYMOUS], vec![0; 8]));
+        let root = g.add(GNode::Array(vec![decl]));
+        g.write(root)
+    }
+
+    /// spec 001 DEC-9 (Mathlib.Tactic.IntervalCases under native SynthInstance): a join point's
+    /// parameters its body never reads take a canonical order (by their types), so the same
+    /// declaration with its parameters declared in another order, its jump's arguments to match, is
+    /// the reference's; unread parameters of one type are interchangeable. A jump passing an unread
+    /// `Nat`'s argument to the unread `UInt8`, or the read parameter's to an unread one, differs
+    /// (positive controls).
+    #[test]
+    fn unread_join_point_parameters_compare_up_to_their_order() {
+        let ps = [(10, "Nat"), (11, "Nat"), (12, "UInt8"), (13, "Nat")];
+        let base = jp_decl(&ps, &[20, 21, 22, 23]);
+        let same = |params: [usize; 4], args: [u64; 4]| {
+            let img = jp_decl(&params.map(|i| ps[i]), &args);
+            same_up_to_uniq(&base, &img, base.root(), img.root(), Renamed::Lcnf).unwrap()
+        };
+        assert!(same([0, 1, 2, 3], [20, 21, 22, 23]));
+        assert!(same([3, 2, 1, 0], [23, 22, 21, 20]));
+        assert!(
+            same([0, 1, 2, 3], [20, 23, 22, 21]),
+            "unread Nats interchangeable"
+        );
+        assert!(
+            !same([0, 1, 2, 3], [20, 22, 21, 23]),
+            "a Nat's argument to the UInt8"
+        );
+        assert!(
+            !same([0, 1, 2, 3], [21, 20, 22, 23]),
+            "the read parameter's argument"
+        );
+    }
+
+    /// Entries like an Aesop rule set's (Mathlib's `Measurable`): each rule named by a fresh
+    /// `_uniq.<N>` (`names`), its `RuleName` caching `hash` in its first scalar word, then its
+    /// builder, phase and scope.
+    fn rule_entries(rules: &[(u64, u64, u8)]) -> Image {
+        let mut g = Graph::default();
+        let mut es = vec![];
+        for &(n, hash, builder) in rules {
+            let name = g.uniq(n);
+            let mut scalars = hash.to_le_bytes().to_vec();
+            scalars.extend([builder, 1, 0, 0, 0, 0, 0, 0]);
+            es.push(g.add(GNode::Ctor(0, vec![name], scalars)));
+        }
+        let root = g.add(GNode::Array(es));
+        g.write(root)
+    }
+
+    /// spec 001 DEC-9: any other extension's entries are the reference's up to one consistent
+    /// renaming of their `_uniq` names, a cached hash in an object's first scalar word following a
+    /// renamed name below it; another builder, a hash nothing renamed explains, and two rules named
+    /// alike where the reference names them apart differ (positive controls).
+    #[test]
+    fn other_extensions_compare_up_to_one_renaming() {
+        let h = |n: u64| n.wrapping_mul(0x9e37_79b9_7f4a_7c15);
+        let base = rule_entries(&[(100, h(100), 6), (101, h(101), 6)]);
+        let same = |rules: &[(u64, u64, u8)]| {
+            let img = rule_entries(rules);
+            same_up_to_renaming(&base, &img, base.root(), img.root()).unwrap()
+        };
+        assert!(same(&[(100, h(100), 6), (101, h(101), 6)]));
+        assert!(same(&[(40, h(40), 6), (41, h(41), 6)]));
+        assert!(!same(&[(40, h(40), 7), (41, h(41), 6)]), "another builder");
+        assert!(
+            !same(&[(100, h(40), 6), (101, h(101), 6)]),
+            "an unexplained hash"
+        );
+        assert!(!same(&[(40, h(40), 6), (40, h(40), 6)]), "two names merged");
     }
 }
