@@ -7154,38 +7154,6 @@ pub fn mk_fresh_ident_red_arg(inst_monad: Obj, inst_quot: Obj, r: Obj, canonical
     Closure::cast_ref(&to_bind).apply(vec![Obj::boxed(0), Obj::boxed(0), name, k.into_obj()])
 }
 
-/// `instMonadMacroAdapterTermElabM`'s `getNextMacroScope` (its `_lam_0`): Core's
-/// `nextMacroScope`.
-#[lean_obj::lean_export(
-    "Lean.Elab.Term.instMonadMacroAdapterTermElabM._lam_0",
-    via = "Lean.Elab.Term.TermElabM",
-    boxed
-)]
-pub fn inst_monad_macro_adapter_lam_0(m: &mut TermM<'_>) -> TermResult<Obj> {
-    use lean_types::lean::core_m::StateApi as _;
-    Ok(m.inner()
-        .inner()
-        .with_state(|s| s.next_macro_scope().clone())
-        .into_obj())
-}
-
-/// `instMonadMacroAdapterTermElabM`'s `setNextMacroScope next` (its `_lam_1`): Core's
-/// `nextMacroScope` set to `next`.
-#[lean_obj::lean_export(
-    "Lean.Elab.Term.instMonadMacroAdapterTermElabM._lam_1",
-    via = "Lean.Elab.Term.TermElabM",
-    boxed
-)]
-pub fn inst_monad_macro_adapter_lam_1(m: &mut TermM<'_>, next: Obj) -> TermResult<Obj> {
-    use lean_types::lean::core_m::StateApi as _;
-    let next = lean_obj::Nat::from_obj(next);
-    m.inner_mut()
-        .inner_mut()
-        .state()
-        .update(|s| s.with_next_macro_scope(next));
-    Ok(Obj::boxed(0))
-}
-
 /// `instInhabitedTermElabM`'s `default := throw default` (its `_redArg._lam_0`): the captured
 /// default exception, thrown.
 #[lean_obj::lean_export(
@@ -7776,8 +7744,6 @@ pub mod lean_consts {
         pap fn p_l_lean_elab_tactic_insttosnapshottreetacticfinishedsnapshot_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_instToSnapshotTreeTacticFinishedSnapshot___lam__0___boxed" / 3;
         pap fn p_l_lean_elab_tactic_insttosnapshottreetacticfinishedsnapshot_lam_1_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_instToSnapshotTreeTacticFinishedSnapshot___lam__1___boxed" / 4;
         pap fn p_l_lean_elab_tactic_insttosnapshottreetacticparsedsnapshot_go_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_instToSnapshotTreeTacticParsedSnapshot_go___boxed" / 2;
-        pap fn p_l_lean_elab_term_instmonadmacroadaptertermelabm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instMonadMacroAdapterTermElabM___lam__0___boxed" / 7;
-        pap fn p_l_lean_elab_term_instmonadmacroadaptertermelabm_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instMonadMacroAdapterTermElabM___lam__1___boxed" / 8;
         pap fn p_l_lean_elab_term_usetracesynthmsg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_useTraceSynthMsg___lam__0___boxed" / 2;
         pap fn p_l_lean_elab_term_usetracesynthmsg_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_useTraceSynthMsg___lam__1___boxed" / 1;
         pap fn p_l_lean_elab_term_usetracesynthmsg_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_useTraceSynthMsg___lam__2___boxed" / 2;
@@ -7867,8 +7833,6 @@ pub mod lean_consts {
         f_l_lean_name_mkstr4(v564_x_4.clone(), v564_x_3.clone(), v564_x_2.clone(), v564_x_1.clone())
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instMonadMacroAdapterTermElabM", module = "Lean.Elab.Term.TermElabM")] pub c_l_lean_elab_term_instmonadmacroadaptertermelabm "Lean.Elab.Term.instMonadMacroAdapterTermElabM" = {
-        let v567_x_1 = obj(p_l_lean_elab_term_instmonadmacroadaptertermelabm_lam_1_boxed_0());
-        let v567_x_2 = obj(p_l_lean_elab_term_instmonadmacroadaptertermelabm_lam_0_boxed_0());
         let v585_x_1 = G_L_LEAN_CORE_INSTMONADQUOTATIONCOREM.get().clone();
         let v585_x_2 = c_l_lean_elab_term_withrestoreorsavefull_redarg_closed_1();
         let v585_x_3 = c_l_lean_elab_term_withrestoreorsavefull_redarg_closed_15();
@@ -7882,7 +7846,15 @@ pub mod lean_consts {
         let v588_x_2 = c_l_lean_elab_term_withrestoreorsavefull_redarg_closed_0();
         let v588_x_3 = c_l_lean_elab_term_withrestoreorsavefull_redarg_closed_14();
         let v567_x_3 = f_l_lean_instmonadquotationofmonadfunctorofmonadlift_redarg(v588_x_3.clone(), v588_x_2.clone(), v588_x_1.clone());
-        ctor(0, [v567_x_3.clone(), v567_x_2.clone(), v567_x_1.clone()], 0).finish()
+        // `inferInstance`: Core's adapter (`Lean.Elab.instMonadMacroAdapterCoreM`) lifted through
+        // `MetaM`'s and then `TermElabM`'s `StateRefT'` and `ReaderT` layers.
+        let reader_lift = c_l_lean_elab_term_withrestoreorsavefull_redarg_closed_0();
+        let state_lift = c_l_lean_elab_term_withrestoreorsavefull_redarg_closed_1();
+        crate::elab::util::lift_monad_macro_adapter(
+            crate::elab::util::lean_consts::c_l_lean_elab_instmonadmacroadaptercorem(),
+            &[state_lift.clone(), reader_lift.clone(), state_lift, reader_lift],
+            v567_x_3,
+        )
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instTypeNameBodyInfo", module = "Lean.Elab.Term.TermElabM")] pub c_l_lean_elab_term_insttypenamebodyinfo "Lean.Elab.Term.instTypeNameBodyInfo" = { c_l_lean_elab_term_instimpl_00_x40_lean_elab_term_termelabm_4118479936_hygctx_hyg_9() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Term.instTypeNameCoeExpansionTrace", module = "Lean.Elab.Term.TermElabM")] pub c_l_lean_elab_term_insttypenamecoeexpansiontrace "Lean.Elab.Term.instTypeNameCoeExpansionTrace" = {

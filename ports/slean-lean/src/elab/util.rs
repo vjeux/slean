@@ -1287,6 +1287,26 @@ mod macro_adapter_paps {
     }
 }
 
+/// `instMonadMacroAdapterOfMonadLiftOfMonadQuotation`'s adapter of `inst_adapter`'s monad lifted
+/// through the monad lifts `lifts`, innermost first, with `inst_quotation`: what the compiled
+/// `inferInstance` of a transformer stack builds (`Term.instMonadMacroAdapterTermElabM`).
+pub(crate) fn lift_monad_macro_adapter(
+    inst_adapter: lean_obj::Obj,
+    lifts: &[lean_obj::Obj],
+    inst_quotation: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::elab::util::{MonadMacroAdapter, MonadMacroAdapterApi as _};
+    let a = MonadMacroAdapter::<lean_obj::Obj>::from_obj(inst_adapter);
+    let mut get = a.get_next_macro_scope().clone();
+    let mut set = a.set_next_macro_scope().clone();
+    for lift in lifts {
+        get = lean_obj::closure::Closure::cast_ref(lift).apply(vec![lean_obj::Obj::boxed(0), get]);
+        set = macro_adapter_paps::set_next(set, lift.clone()).into_obj();
+    }
+    MonadMacroAdapter::<lean_obj::Obj>::mk(lean_obj::Value::from_obj(inst_quotation), get, set)
+        .into_obj()
+}
+
 /// The lifted `setNextMacroScope` (its `_lam_0`): `liftM (setNextMacroScope s)`.
 #[lean_obj::lean_export(
     "Lean.Elab.instMonadMacroAdapterOfMonadLiftOfMonadQuotation._redArg._lam_0"
