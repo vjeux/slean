@@ -653,8 +653,9 @@ struct Dec<'s, B: TermsMut> {
     theorems: bool,
     /// The deepest expression decoded (its nesting).
     max_depth: usize,
-    /// Decoding the declaration's own terms: their memo entries are dropped after it, so the
-    /// objects need not be kept.
+    /// A decoding into a checker's overlay (a declaration's own terms, a loaded constant's): its
+    /// memo is dropped after it, and the objects it decodes outlive it (the declaration or the
+    /// environment holds them), so they need not be kept.
     scratch: bool,
     /// Definitions' values too: a constant loaded or kept for later checks leaves them out, for
     /// the kernel to ask when it unfolds one ([`Loader`], slean-kernel's `EnvLoader::value`).
@@ -690,6 +691,15 @@ struct Dec<'s, B: TermsMut> {
     kvt: Option<&'s std::cell::RefCell<KvTable>>,
     /// [`ANONYMOUS_STAND_IN`]'s id, once asked for ([`Dec::stand_in`]).
     stand_in: Option<NameId>,
+    /// The memo of the store a scratch decoding's overlay is over ([`Known::memo`], read only):
+    /// a name or level it holds an id for has that id in the overlay too (the overlay interns
+    /// over the store, `slean_term::Local`), so it is not decoded again (spec 014 FR15).
+    base: Option<&'s Memo>,
+    /// [`Dec::base`]'s expressions too: for a decoding that marks metadata as the store's does
+    /// ([`Dec::kvt`], a loaded constant's terms), whose terms the store's ids are then; not for a
+    /// declaration's own terms, whose metadata are its own ([`Dec::mdatas`]) and whose nesting is
+    /// measured ([`Dec::max_depth`]).
+    base_exprs: bool,
 }
 
 impl<'s, B: TermsMut> Dec<'s, B> {
@@ -710,7 +720,44 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             kvt: None,
             mdatas: None,
             stand_in: None,
+            base: None,
+            base_exprs: false,
         }
+    }
+
+    /// The id of the name object at `addr`, in this decoding's memo or the store's.
+    #[inline]
+    fn memo_name(&self, addr: usize) -> Option<NameId> {
+        self.m
+            .names
+            .get(&addr)
+            .or_else(|| self.base.and_then(|b| b.names.get(&addr)))
+            .copied()
+    }
+
+    /// The id of the level object at `addr`, in this decoding's memo or the store's.
+    #[inline]
+    fn memo_level(&self, addr: usize) -> Option<LevelId> {
+        self.m
+            .levels
+            .get(&addr)
+            .or_else(|| self.base.and_then(|b| b.levels.get(&addr)))
+            .copied()
+    }
+
+    /// The id of the expression object at `addr`, in this decoding's memo or (with
+    /// [`Dec::base_exprs`]) the store's.
+    #[inline]
+    fn memo_expr(&self, addr: usize) -> Option<ExprId> {
+        self.m
+            .exprs
+            .get(&addr)
+            .or_else(|| {
+                self.base
+                    .filter(|_| self.base_exprs)
+                    .and_then(|b| b.exprs.get(&addr))
+            })
+            .copied()
     }
 
     /// A variable's or projection's index, or a block's parameter count (a natural number
@@ -743,21 +790,21 @@ impl<'s, B: TermsMut> Dec<'s, B> {
         if is_anonymous(n) {
             return NameId::ANONYMOUS;
         }
-        if let Some(&id) = self.m.names.get(&n.obj().addr()) {
+        if let Some(id) = self.memo_name(n.obj().addr()) {
             return id;
         }
-        // The chain of prefixes, outermost last.
-        let mut chain: Vec<&Name> = vec![n];
+        // The chain of prefixes, outermost last, down to one decoded already.
+        let mut chain: smallvec::SmallVec<[&Name; 8]> = smallvec::smallvec![n];
         let mut p = prefix(n);
-        while !is_anonymous(p) && !self.m.names.contains_key(&p.obj().addr()) {
+        let mut id = NameId::ANONYMOUS;
+        while !is_anonymous(p) {
+            if let Some(known) = self.memo_name(p.obj().addr()) {
+                id = known;
+                break;
+            }
             chain.push(p);
             p = prefix(p);
         }
-        let mut id = if is_anonymous(p) {
-            NameId::ANONYMOUS
-        } else {
-            self.m.names[&p.obj().addr()]
-        };
         for c in chain.into_iter().rev() {
             id = match c.view() {
                 LNameView::Str { str, .. } => {
@@ -775,8 +822,16 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                 }
                 _ => unreachable!("a prefix of a name"),
             };
-            self.m.names.insert(c.obj().addr(), id);
-            self.m.retain(c.obj());
+            // A name decoded since something unsupported was met is not remembered: its id
+            // may stand for another name ([`Dec::unsupported`]: a number past 2^64), and a later
+            // decoding that found it in a memo would not be refused ([`Dec::base`]).
+            if self.unsupported.is_none() {
+                self.m.names.insert(c.obj().addr(), id);
+                // A scratch decoding's objects outlive its memo ([`Dec::scratch`]).
+                if !self.scratch {
+                    self.m.retain(c.obj());
+                }
+            }
         }
         id
     }
@@ -813,7 +868,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
     }
 
     fn level(&mut self, l: &Level) -> LevelId {
-        if let Some(&id) = self.m.levels.get(&l.obj().addr()) {
+        if let Some(id) = self.memo_level(l.obj().addr()) {
             return id;
         }
         let v = match l.view() {
@@ -831,31 +886,37 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             _ => LevelView::Zero,
         };
         let id = self.b.intern_level(v);
-        self.m.levels.insert(l.obj().addr(), id);
-        self.m.retain(l.obj());
+        // As a name's ([`Dec::name`]).
+        if self.unsupported.is_none() {
+            self.m.levels.insert(l.obj().addr(), id);
+            if !self.scratch {
+                self.m.retain(l.obj());
+            }
+        }
         id
     }
 
     /// Children first, with an explicit stack; a node's children's ids are the last ones on the
-    /// `done` stack when it is built. A node with one reference (Lean's `is_likely_unshared`) has
-    /// one parent, so a walk reaches it once: it is neither looked up nor entered in the memo.
+    /// `done` stack when it is built, a leaf (a variable, sort, constant or literal) built when it
+    /// is first reached. A node with one reference (Lean's `is_likely_unshared`) has one parent,
+    /// so a walk reaches it once: it is neither looked up nor entered in the memo.
     fn expr(&mut self, root: &Expr) -> ExprId {
-        if let Some(&id) = self.m.exprs.get(&root.obj().addr()) {
+        if let Some(id) = self.memo_expr(root.obj().addr()) {
             return id;
         }
         let mut stack: Vec<(&Expr, bool)> = vec![(root, false)];
         let mut done: Vec<ExprId> = Vec::new();
         while let Some((e, expanded)) = stack.pop() {
-            if !expanded {
+            let v = if !expanded {
                 self.max_depth = self.max_depth.max(stack.len() + 1);
                 if !e.obj().is_likely_unshared()
-                    && let Some(&id) = self.m.exprs.get(&e.obj().addr())
+                    && let Some(id) = self.memo_expr(e.obj().addr())
                 {
                     done.push(id);
                     continue;
                 }
-                stack.push((e, true));
-                let kids: [Option<&Expr>; 3] = match e.view() {
+                let view = e.view();
+                let kids: [Option<&Expr>; 3] = match view {
                     LExprView::App { r#fn, arg } => [Some(r#fn), Some(arg), None],
                     LExprView::Lam {
                         binder_type, body, ..
@@ -873,132 +934,21 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                     LExprView::Proj { r#struct, .. } => [Some(r#struct), None, None],
                     _ => [None, None, None],
                 };
-                for k in kids.into_iter().flatten().rev() {
-                    stack.push((k, false));
-                }
-                continue;
-            }
-            let view = e.view();
-            let n = match view {
-                LExprView::App { .. } | LExprView::Lam { .. } | LExprView::ForallE { .. } => 2,
-                LExprView::LetE { .. } => 3,
-                LExprView::Mdata { .. } | LExprView::Proj { .. } => 1,
-                _ => 0,
-            };
-            let base = done.len() - n;
-            let mut k = [ExprId::NONE; 3];
-            k[..n].copy_from_slice(&done[base..]);
-            done.truncate(base);
-            let v = match view {
-                LExprView::Bvar { de_bruijn_index } => ExprView::BVar(self.index(de_bruijn_index)),
-                LExprView::Fvar { fvar_id } => {
-                    let n = self.name(id_name(fvar_id));
-                    if self.query && !self.m.fvars.contains_key(&n) {
-                        // A variable the query's context does not declare: one the checker knows
-                        // nothing of, as Lean's kernel takes it (reduced around, reported when its
-                        // type is needed).
-                        let id = OUTSIDE_FVARS + self.m.fvars.len() as u32;
-                        self.outside.push((id, e.clone()));
-                        self.m.fvars.insert(n, id);
+                if kids[0].is_none() {
+                    self.leaf(e, view)
+                } else {
+                    stack.push((e, true));
+                    for k in kids.into_iter().flatten().rev() {
+                        stack.push((k, false));
                     }
-                    let next = self.m.fvars.len() as u32;
-                    ExprView::FVar(FVarId(*self.m.fvars.entry(n).or_insert(next)))
+                    continue;
                 }
-                LExprView::Mvar { mvar_id } => {
-                    if self.query {
-                        self.unsupported.get_or_insert(QUERY_MVAR);
-                    }
-                    ExprView::MVar(self.name(id_name(mvar_id)))
-                }
-                LExprView::Sort { u } => ExprView::Sort(self.level(u)),
-                LExprView::Const { decl_name, us } => {
-                    let n = self.const_name(decl_name);
-                    if self.queued.insert(n) {
-                        self.pending.push(decl_name.clone());
-                    }
-                    let ls: Vec<LevelId> = us.iter().map(|l| self.level(l)).collect();
-                    ExprView::Const(n, self.b.intern_levels(&ls))
-                }
-                LExprView::App { .. } => ExprView::App(k[0], k[1]),
-                LExprView::Lam {
-                    binder_name,
-                    binder_info,
-                    ..
-                } => {
-                    let n = self.name(binder_name);
-                    ExprView::Lam(n, k[0], k[1], tbinder(binder_info))
-                }
-                LExprView::ForallE {
-                    binder_name,
-                    binder_info,
-                    ..
-                } => {
-                    let n = self.name(binder_name);
-                    ExprView::Pi(n, k[0], k[1], tbinder(binder_info))
-                }
-                LExprView::LetE {
-                    decl_name, nondep, ..
-                } => {
-                    let n = self.name(decl_name);
-                    ExprView::Let(n, k[0], k[1], k[2], nondep)
-                }
-                LExprView::Lit { a0 } => match a0.view() {
-                    LiteralView::NatVal { val } => match val.limbs() {
-                        None => ExprView::NatSmall(small(val) as u64),
-                        Some(_)
-                            if lean_obj::Int::cast_ref(val.as_obj())
-                                .parts()
-                                .is_some_and(|(neg, _)| neg) =>
-                        {
-                            self.unsupported.get_or_insert(NEGATIVE_LITERAL);
-                            ExprView::NatSmall(0)
-                        }
-                        // Below 2^64 (a big number object from 2^63 on): the store's literals
-                        // below 2^64 are small ones, as the kernel's arithmetic makes them, so
-                        // that equal literals are one term.
-                        Some(&[v]) => ExprView::NatSmall(v),
-                        Some(limbs) => ExprView::NatBig(self.b.intern_big_nat(big_of_limbs(limbs))),
-                    },
-                    LiteralView::StrVal { val } => ExprView::Str(self.b.intern_str(val.as_str())),
-                    _ => unreachable!("a literal"),
-                },
-                LExprView::Mdata { data_0, .. } => {
-                    let kv = data_0.obj();
-                    if let Some((objs, slots)) = &mut self.mdatas {
-                        let slot = *slots.entry(kv.addr()).or_insert_with(|| {
-                            objs.push(kv.clone());
-                            (objs.len() - 1) as u64
-                        });
-                        let m = self.b.intern_mdata(kv_marker(LOCAL_KV | slot));
-                        ExprView::MData(m, k[0])
-                    } else if let Some(t) = self.kvt {
-                        let slot = t.borrow_mut().slot(kv);
-                        let m = self.b.intern_mdata(kv_marker(slot));
-                        ExprView::MData(m, k[0])
-                    } else {
-                        // The kernel reads through metadata: its contents never matter.
-                        let m = match self.m.mdata {
-                            Some(m) => m,
-                            None => {
-                                let m = self.b.intern_mdata(KVMap(Vec::new()));
-                                self.m.mdata = Some(m);
-                                m
-                            }
-                        };
-                        ExprView::MData(m, k[0])
-                    }
-                }
-                LExprView::Proj { type_name, idx, .. } => {
-                    let s = self.const_name(type_name);
-                    if self.queued.insert(s) {
-                        self.pending.push(type_name.clone());
-                    }
-                    ExprView::Proj(s, self.proj_index(idx), k[0])
-                }
-                _ => unreachable!("an expression"),
+            } else {
+                self.interior(e, &mut done)
             };
             let id = self.b.intern_expr(v);
-            if !e.obj().is_likely_unshared() {
+            // As a name's ([`Dec::name`]).
+            if !e.obj().is_likely_unshared() && self.unsupported.is_none() {
                 self.m.exprs.insert(e.obj().addr(), id);
                 if !self.scratch {
                     self.m.retain(e.obj());
@@ -1010,6 +960,137 @@ impl<'s, B: TermsMut> Dec<'s, B> {
             done.push(id);
         }
         done.pop().expect("the root's id")
+    }
+
+    /// The view of an expression with children, whose ids are the last ones on `done`
+    /// ([`Dec::expr`]).
+    fn interior(&mut self, e: &Expr, done: &mut Vec<ExprId>) -> ExprView {
+        let view = e.view();
+        let n = match view {
+            LExprView::App { .. } | LExprView::Lam { .. } | LExprView::ForallE { .. } => 2,
+            LExprView::LetE { .. } => 3,
+            _ => 1,
+        };
+        let base = done.len() - n;
+        let mut k = [ExprId::NONE; 3];
+        k[..n].copy_from_slice(&done[base..]);
+        done.truncate(base);
+        match view {
+            LExprView::App { .. } => ExprView::App(k[0], k[1]),
+            LExprView::Lam {
+                binder_name,
+                binder_info,
+                ..
+            } => {
+                let n = self.name(binder_name);
+                ExprView::Lam(n, k[0], k[1], tbinder(binder_info))
+            }
+            LExprView::ForallE {
+                binder_name,
+                binder_info,
+                ..
+            } => {
+                let n = self.name(binder_name);
+                ExprView::Pi(n, k[0], k[1], tbinder(binder_info))
+            }
+            LExprView::LetE {
+                decl_name, nondep, ..
+            } => {
+                let n = self.name(decl_name);
+                ExprView::Let(n, k[0], k[1], k[2], nondep)
+            }
+            LExprView::Mdata { data_0, .. } => {
+                let kv = data_0.obj();
+                if let Some((objs, slots)) = &mut self.mdatas {
+                    let slot = *slots.entry(kv.addr()).or_insert_with(|| {
+                        objs.push(kv.clone());
+                        (objs.len() - 1) as u64
+                    });
+                    let m = self.b.intern_mdata(kv_marker(LOCAL_KV | slot));
+                    ExprView::MData(m, k[0])
+                } else if let Some(t) = self.kvt {
+                    let slot = t.borrow_mut().slot(kv);
+                    let m = self.b.intern_mdata(kv_marker(slot));
+                    ExprView::MData(m, k[0])
+                } else {
+                    // The kernel reads through metadata: its contents never matter.
+                    let m = match self.m.mdata {
+                        Some(m) => m,
+                        None => {
+                            let m = self.b.intern_mdata(KVMap(Vec::new()));
+                            self.m.mdata = Some(m);
+                            m
+                        }
+                    };
+                    ExprView::MData(m, k[0])
+                }
+            }
+            LExprView::Proj { type_name, idx, .. } => {
+                let s = self.const_name(type_name);
+                if self.queued.insert(s) {
+                    self.pending.push(type_name.clone());
+                }
+                ExprView::Proj(s, self.proj_index(idx), k[0])
+            }
+            _ => unreachable!("an expression with children"),
+        }
+    }
+
+    /// A leaf expression's view: a variable, sort, constant or literal.
+    fn leaf(&mut self, e: &Expr, view: LExprView<'_>) -> ExprView {
+        match view {
+            LExprView::Bvar { de_bruijn_index } => ExprView::BVar(self.index(de_bruijn_index)),
+            LExprView::Fvar { fvar_id } => {
+                let n = self.name(id_name(fvar_id));
+                if self.query && !self.m.fvars.contains_key(&n) {
+                    // A variable the query's context does not declare: one the checker knows
+                    // nothing of, as Lean's kernel takes it (reduced around, reported when its
+                    // type is needed).
+                    let id = OUTSIDE_FVARS + self.m.fvars.len() as u32;
+                    self.outside.push((id, e.clone()));
+                    self.m.fvars.insert(n, id);
+                }
+                let next = self.m.fvars.len() as u32;
+                ExprView::FVar(FVarId(*self.m.fvars.entry(n).or_insert(next)))
+            }
+            LExprView::Mvar { mvar_id } => {
+                if self.query {
+                    self.unsupported.get_or_insert(QUERY_MVAR);
+                }
+                ExprView::MVar(self.name(id_name(mvar_id)))
+            }
+            LExprView::Sort { u } => ExprView::Sort(self.level(u)),
+            LExprView::Const { decl_name, us } => {
+                let n = self.const_name(decl_name);
+                if self.queued.insert(n) {
+                    self.pending.push(decl_name.clone());
+                }
+                let ls: smallvec::SmallVec<[LevelId; 4]> =
+                    us.iter().map(|l| self.level(l)).collect();
+                ExprView::Const(n, self.b.intern_levels(&ls))
+            }
+            LExprView::Lit { a0 } => match a0.view() {
+                LiteralView::NatVal { val } => match val.limbs() {
+                    None => ExprView::NatSmall(small(val) as u64),
+                    Some(_)
+                        if lean_obj::Int::cast_ref(val.as_obj())
+                            .parts()
+                            .is_some_and(|(neg, _)| neg) =>
+                    {
+                        self.unsupported.get_or_insert(NEGATIVE_LITERAL);
+                        ExprView::NatSmall(0)
+                    }
+                    // Below 2^64 (a big number object from 2^63 on): the store's literals
+                    // below 2^64 are small ones, as the kernel's arithmetic makes them, so
+                    // that equal literals are one term.
+                    Some(&[v]) => ExprView::NatSmall(v),
+                    Some(limbs) => ExprView::NatBig(self.b.intern_big_nat(big_of_limbs(limbs))),
+                },
+                LiteralView::StrVal { val } => ExprView::Str(self.b.intern_str(val.as_str())),
+                _ => unreachable!("a literal"),
+            },
+            _ => unreachable!("a leaf expression"),
+        }
     }
 
     fn queue_name(&mut self, n: &Name) {
@@ -1237,6 +1318,8 @@ struct Loader<'e> {
     asked: std::cell::RefCell<Vec<(Obj, Obj)>>,
     /// The metadata objects of the loaded constants' terms ([`Known::kvt`]).
     kvt: &'e std::cell::RefCell<KvTable>,
+    /// The store's memo ([`Known::memo`], [`Dec::base`]).
+    memo: &'e Memo,
     /// Where a constant the kernel environment lacks is looked up next (a Meta context's
     /// environment, whose constants the kernel has not received yet: [`with_meta_checker`]).
     fallback: Option<&'e dyn Fn(&Obj) -> Option<Obj>>,
@@ -1261,9 +1344,11 @@ impl<'e> Loader<'e> {
         objs: &'e FxHashMap<NameId, SharedObj>,
         names: &'e std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
         kvt: &'e std::cell::RefCell<KvTable>,
+        memo: &'e Memo,
     ) -> Loader<'e> {
         Loader {
             kvt,
+            memo,
             env,
             theorems,
             skip,
@@ -1335,11 +1420,14 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             }
             return Ok(Some(c.clone()));
         }
-        // A memo of this load's own: the overlay's ids may not outlive the session.
+        // A memo of this load's own: the overlay's ids may not outlive the session. What the
+        // store's memo holds has the store's ids, which every session's overlay has.
         let mut dec = Dec::new(local, Memo::default(), self.theorems);
         dec.scratch = true;
         dec.values = false;
         dec.kvt = Some(self.kvt);
+        dec.base = Some(self.memo);
+        dec.base_exprs = true;
         let c = dec.constant(&ci);
         if let Some(why) = dec.unsupported {
             return Err(why.into());
@@ -1384,6 +1472,8 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         let mut dec = Dec::new(local, Memo::default(), self.theorems);
         dec.scratch = true;
         dec.kvt = Some(self.kvt);
+        dec.base = Some(self.memo);
+        dec.base_exprs = true;
         let e = dec.expr(value);
         if let Some(why) = dec.unsupported {
             return Err(why.into());
@@ -1676,6 +1766,7 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
         &known.objs,
         &known.names,
         &known.kvt,
+        &known.memo,
     ));
     let buffers = known.buffers.take().unwrap_or_else(|| {
         // spec 014 FR23: a closed constant's value one check computed, for the checks after it.
@@ -1717,7 +1808,7 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
                             w.add_quot()
                         } else {
                             w.add_inductive_decoded(|local| {
-                                decode_own_into(d, theorems, local, &depth)
+                                decode_own_into(d, theorems, &known.memo, local, &depth)
                                     .1
                                     .expect("an inductive block")
                             })
@@ -1749,6 +1840,7 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
                     let r = w.check_decoded(|local| {
                         let mut dec = Dec::new(local, Memo::default(), theorems);
                         dec.scratch = true;
+                        dec.base = Some(&known.memo);
                         dec.mdatas = Some((Vec::new(), FxHashMap::default()));
                         let (own, _) = decode_own(d, &mut dec);
                         depth.set(depth.get().max(dec.max_depth));
@@ -1982,6 +2074,7 @@ fn decode_own<B: TermsMut>(
 fn decode_own_into(
     d: &LDecl,
     theorems: bool,
+    base: &Memo,
     local: &mut slean_term::Local<'_>,
     depth: &std::cell::Cell<usize>,
 ) -> (
@@ -1990,6 +2083,7 @@ fn decode_own_into(
 ) {
     let mut dec = Dec::new(local, Memo::default(), theorems);
     dec.scratch = true;
+    dec.base = Some(base);
     let r = decode_own(d, &mut dec);
     depth.set(depth.get().max(dec.max_depth));
     if let Some(why) = dec.unsupported {
@@ -2572,6 +2666,7 @@ pub fn with_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
             &known.objs,
             &known.names,
             &known.kvt,
+            &known.memo,
         );
         loader.fallback = Some(fallback);
         let loading = slean_kernel::Loading::new(loader);
@@ -2711,6 +2806,7 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
             &known.objs,
             &known.names,
             &known.kvt,
+            &known.memo,
         ));
         let buffers = known.buffers.take().unwrap_or_else(|| {
             let mut b = slean_kernel::nbe::Buffers::small();
@@ -2741,6 +2837,7 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
             let decode = |local: &mut slean_term::Local<'_>| {
                 let mut dec = Dec::new(local, Memo::default(), theorems);
                 dec.scratch = true;
+                dec.base = Some(&known.memo);
                 dec.mdatas = Some((Vec::new(), FxHashMap::default()));
                 let (_, ind) = decode_own(d, &mut dec);
                 depth.set(depth.get().max(dec.max_depth));
@@ -2916,6 +3013,7 @@ pub(crate) fn kernel_query(
             &known.objs,
             &known.names,
             &known.kvt,
+            &known.memo,
         ));
         let theorems = known.theorems;
         let kvt = &known.kvt;
@@ -2951,6 +3049,7 @@ pub(crate) fn kernel_query(
             let answer = w.query(kind, |local| {
                 let mut dec = Dec::new(local, Memo::default(), theorems);
                 dec.scratch = true;
+                dec.base = Some(&known.memo);
                 dec.query = true;
                 dec.by_id = Some(FxHashMap::default());
                 dec.mdatas = Some((Vec::new(), FxHashMap::default()));
