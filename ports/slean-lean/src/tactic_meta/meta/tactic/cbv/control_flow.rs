@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `Lean/Meta/Tactic/Cbv/ControlFlow.lean` (`Lean.Meta.Tactic.Cbv.ControlFlow`): `cbv`'s simprocs for
+//! Port of Lean v4.33.1's `Lean/Meta/Tactic/Cbv/ControlFlow.lean` (`Lean.Meta.Tactic.Cbv.ControlFlow`): `cbv`'s simprocs for
 //! `ite`, `dite`, `cond`, `match`, `Decidable.rec` and `Decidable.decide`. Unlike `Sym.Simp`'s
 //! `simpIte`/`simpDIte`, they evaluate `Decidable.decide` on a condition that does not reduce to
 //! `True` or `False` and take the corresponding branch.
@@ -21,7 +21,7 @@ use lean_obj::{LArray, Obj, Value};
 use lean_types::lean::declaration::ConstantInfo;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::level::Level;
-use lean_types::lean::meta::basic::{Config, ConfigWithKeyApi, ContextApi};
+use lean_types::lean::meta::basic::{Config, ContextApi};
 use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultView};
 use lean_types::monad::{CoreFamily, MetaM, SimpM};
 use lean_types::prelude::*;
@@ -40,8 +40,8 @@ crate::name! {
     SYM_ITE_COND_CONGR = "Lean.Sym.ite_cond_congr",
     ITE_TRUE = "ite_true",
     ITE_FALSE = "ite_false",
-    ITE_EQ_LEFT_OF_EQ_TRUE = "ite_eq_left_of_eq_true",
-    ITE_EQ_RIGHT_OF_EQ_FALSE = "ite_eq_right_of_eq_false",
+    ITE_COND_EQ_TRUE = "ite_cond_eq_true",
+    ITE_COND_EQ_FALSE = "ite_cond_eq_false",
     SYM_DITE_TRUE = "Lean.Sym.dite_true",
     SYM_DITE_FALSE = "Lean.Sym.dite_false",
     SYM_DITE_TRUE_CONGR = "Lean.Sym.dite_true_congr",
@@ -49,8 +49,8 @@ crate::name! {
     SYM_DITE_COND_CONGR = "Lean.Sym.dite_cond_congr",
     DITE_TRUE = "dite_true",
     DITE_FALSE = "dite_false",
-    DITE_EQ_LEFT_OF_EQ_TRUE = "dite_eq_left_of_eq_true",
-    DITE_EQ_RIGHT_OF_EQ_FALSE = "dite_eq_right_of_eq_false",
+    DITE_COND_EQ_TRUE = "dite_cond_eq_true",
+    DITE_COND_EQ_FALSE = "dite_cond_eq_false",
     TRACE_REWRITE = "Meta.Tactic.cbv.rewrite",
     TRACE_CONTROL_FLOW = "Meta.Tactic.cbv.controlFlow",
 }
@@ -112,29 +112,45 @@ fn match_decidable(m: &mut MetaM<'_>, inst: &Expr) -> Option<(bool, Expr)> {
 
 /// `withCbvOpaqueGuard x`: `x` with `whnf` blocked from unfolding `@[cbv_opaque]` definitions, so
 /// that kernel-level reduction (`reduceRecMatcher?`, `reduceProj?`) cannot bypass the attribute.
+/// Without an enclosing `canUnfold?`, the default rule is duplicated (`canUnfoldDefault` is private
+/// to `Lean.Meta.GetUnfoldableConst`).
 pub fn with_cbv_opaque_guard<R>(
     m: &mut MetaM<'_>,
     x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
 ) -> MetaResult<R> {
     let ctx = m.context().clone();
-    let prev_custom: Option<Obj> = ctx.can_unfold_q().get().cloned();
-    let caps: Vec<Obj> = prev_custom.into_iter().collect();
+    let prev: Option<Obj> = ctx.can_unfold_q().get().cloned();
+    let caps: Vec<Obj> = prev.into_iter().collect();
     let p = Closure::from_monadic_fn_with::<CoreFamily>(caps, 2, move |c, caps, mut args| {
-        let prev_custom = caps.first();
+        use crate::core::rt::core_m::CoreOps;
+        use lean_types::init::meta_types::TransparencyMode;
+        use lean_types::lean::meta::basic::ConfigApi;
+        use lean_types::lean::reducibility_attrs::ReducibilityStatus;
         let info = ConstantInfo::from_obj(args.pop().expect("two arguments"));
         let cfg = Config::from_obj(args.pop().expect("two arguments"));
         let name = crate::data::vocab::declaration::ci_name(&info);
         if super::opaque::is_cbv_opaque(c, &name).map_err(|e| e.into_obj())? {
             return Ok(Boxed::new(false).into_obj());
         }
-        let r = match prev_custom {
-            Some(f) => {
-                return Closure::from_obj(f.clone()).call(c, vec![cfg.into_obj(), info.into_obj()]);
-            }
-            None => crate::meta::get_unfoldable_const::exports::can_unfold_default(c, &cfg, &info),
+        if let Some(f) = caps.first() {
+            return Closure::from_obj(f.clone()).call(c, vec![cfg.into_obj(), info.into_obj()]);
+        }
+        let status =
+            || crate::env::reducibility_attrs::get_reducibility_status_core(&c.env(), &name);
+        let r = match cfg.transparency() {
+            TransparencyMode::None => false,
+            TransparencyMode::All => true,
+            TransparencyMode::Default => status() != ReducibilityStatus::Irreducible,
+            m => match status() {
+                ReducibilityStatus::Reducible => true,
+                ReducibilityStatus::InstanceReducible => {
+                    m == TransparencyMode::Instances || m == TransparencyMode::Implicit
+                }
+                ReducibilityStatus::ImplicitReducible => m == TransparencyMode::Implicit,
+                _ => false,
+            },
         };
-        r.map(|b| Boxed::new(b).into_obj())
-            .map_err(|e| e.into_obj())
+        Ok(Boxed::new(r).into_obj())
     });
     let ctx2 = ctx.with_can_unfold_q(LOption::some(p.into_obj()));
     m.with_meta_ctx(&ctx2, x)
@@ -418,10 +434,10 @@ pub fn simp_ite_cbv(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
             } => {
                 let (c2, h) = (c2.clone(), h.clone());
                 if is_true_expr(sym(d), &c2)? {
-                    let p = Expr::app(replace_fn(e, ITE_EQ_LEFT_OF_EQ_TRUE.get()), h);
+                    let p = Expr::app(replace_fn(e, ITE_COND_EQ_TRUE.get()), h);
                     Ok(SResult::step(a.clone(), p, false, cd))
                 } else if is_false_expr(sym(d), &c2)? {
-                    let p = Expr::app(replace_fn(e, ITE_EQ_RIGHT_OF_EQ_FALSE.get()), h);
+                    let p = Expr::app(replace_fn(e, ITE_COND_EQ_FALSE.get()), h);
                     Ok(SResult::step(b.clone(), p, false, cd))
                 } else {
                     // Stuck simplifying `c`: the original instance evaluated first, then a
@@ -665,13 +681,13 @@ pub fn simp_d_ite_cbv(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                     let h2 = crate::meta::app_builder::mk_of_eq_true_core(c.clone(), h.clone());
                     let h2 = share_common(sym(d), h2)?;
                     let a2 = beta_share(d, a, h2)?;
-                    let p = Expr::app(replace_fn(e, DITE_EQ_LEFT_OF_EQ_TRUE.get()), h);
+                    let p = Expr::app(replace_fn(e, DITE_COND_EQ_TRUE.get()), h);
                     Ok(SResult::step(a2, p, false, cd))
                 } else if is_false_expr(sym(d), &c2)? {
                     let h2 = crate::meta::app_builder::mk_of_eq_false_core(c.clone(), h.clone());
                     let h2 = share_common(sym(d), h2)?;
                     let b2 = beta_share(d, b, h2)?;
-                    let p = Expr::app(replace_fn(e, DITE_EQ_RIGHT_OF_EQ_FALSE.get()), h);
+                    let p = Expr::app(replace_fn(e, DITE_COND_EQ_FALSE.get()), h);
                     Ok(SResult::step(b2, p, false, cd))
                 } else {
                     // Stuck after simplifying `c` to `c'`: the original instance evaluated first,
@@ -1188,7 +1204,7 @@ pub mod exports {
 
     #[lean_obj::builtin_cbv_simproc(
         decl = "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Tactic.Cbv.simpCbvCond",
-        lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:305",
+        lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:312",
         keys = "c:cond:3 * * *",
         phase = "pre"
     )]
@@ -1209,7 +1225,7 @@ pub mod exports {
 
     #[lean_obj::builtin_cbv_simproc(
         decl = "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Tactic.Cbv.simpDecidableRec",
-        lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:314",
+        lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:321",
         keys = "c:Decidable.rec:5 * * * * *",
         phase = "pre"
     )]
