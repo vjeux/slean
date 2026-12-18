@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/EqCnstr.lean` (Copyright
+//! Port of Lean v4.33.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/EqCnstr.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat's equalities (eliminated eagerly,
 //! substituted into every stored constraint), disequalities, the nonlinear terms an
 //! elimination linearizes, the core's equalities and disequalities, and the internalization of
@@ -1245,18 +1245,17 @@ fn internalize_int(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
     if lean_types::derive::beq(&p, &unit) {
         return Ok(());
     }
-    let e2 = to_linear_expr(g, e.clone(), Nat::small(0))?;
     let c = match norm_comm_ring_q(g, p.clone())?.get().cloned() {
         Some(r) => {
             let (re, rest) = (r.fst().clone(), r.snd().clone());
             let (rp, p2) = (rest.fst().clone(), rest.snd().clone());
             let q = Poly::add(int(-1), x, p2.clone());
-            EqCnstr::mk(
-                q,
-                EqCnstrProof::defn_comm_ring(e.clone(), e2, p, re, rp, p2),
-            )
+            EqCnstr::mk(q, EqCnstrProof::defn_comm_ring(e.clone(), p, re, rp, p2))
         }
-        None => EqCnstr::mk(Poly::add(int(-1), x, p), EqCnstrProof::defn(e.clone(), e2)),
+        None => EqCnstr::mk(
+            Poly::add(int(-1), x, p.clone()),
+            EqCnstrProof::defn(e.clone(), p),
+        ),
     };
     eq_assert(g, c)
 }

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/MatchCond.lean` (Copyright Microsoft
+//! Port of Lean v4.33.1's `src/Lean/Meta/Tactic/Grind/MatchCond.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0): the conditions of overlapping `match` equations
 //! (`Grind.MatchCond`): their congruence-friendly abstraction, when they are satisfied or
 //! contradicted by the E-graph, and their propagators.
@@ -483,20 +483,6 @@ fn mk_match_cond_proof_q(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<Expr>> {
     })
 }
 
-/// `isPatternLike e` (private).
-fn is_pattern_like(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
-    if matches!(app_fn(e).view(), ExprView::Mvar { .. }) {
-        return Ok(true);
-    }
-    if crate::meta::dec_level::exports::is_constructor_app_q(meta(g), e.clone())?
-        .get()
-        .is_some()
-    {
-        return Ok(true);
-    }
-    crate::meta::lit_values::exports::is_lit_value(meta(g), e.clone())
-}
-
 /// `tryToProveFalse.go e`: a term equal to `e` built from constructor applications and literals.
 #[allow(dead_code)]
 fn prove_false_go(g: &mut GoalM<'_>, e: &Expr) -> Res<Expr> {
@@ -559,24 +545,15 @@ pub fn try_to_prove_false(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
             let Some((alpha, lhs, rhs)) = is_eq_heq(&t) else {
                 return Ok(None);
             };
+            let lhs2 = prove_false_go(g, &lhs)?;
+            let (l2, r2) = (lhs2.clone(), rhs.clone());
+            crate::grind::handles::trace(g, CLS_FALSE.get(), |_| {
+                Ok(m!(l2.clone(), " =?= ", r2.clone()))
+            })?;
+            if !is_def_eq_d(meta(g), lhs2.clone(), rhs)? {
+                return Ok(None);
+            }
             let is_heq = alpha.is_some();
-            let rhs = meta(g).instantiate_mvars(rhs);
-            let lhs2 = if !rhs.has_expr_mvar() && crate::grind::goal_types::is_eqv(g, &lhs, &rhs)? {
-                rhs.clone()
-            } else {
-                let lhs2 = prove_false_go(g, &lhs)?;
-                let (l2, r2) = (lhs2.clone(), rhs.clone());
-                crate::grind::handles::trace(g, CLS_FALSE.get(), |_| {
-                    Ok(m!(l2.clone(), " =?= ", r2.clone()))
-                })?;
-                if !is_pattern_like(g, &rhs)? {
-                    return Ok(None);
-                }
-                if !is_def_eq_d(meta(g), lhs2.clone(), rhs.clone())? {
-                    return Ok(None);
-                }
-                lhs2
-            };
             let h = if is_heq {
                 crate::grind::prove_eq::prove_heq_q(g, lhs, lhs2)?
             } else {
@@ -690,10 +667,4 @@ pub fn entry_is_satisfied(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
 pub fn entry_mk_match_cond_proof_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Expr>> {
     // v4.37's `isLitValue rhs` check is gated in `mk_proof_go` (`if_ge_4_37!`).
     Ok(LOption::from_option(mk_match_cond_proof_q(g, &e)?))
-}
-
-/// `isPatternLike`'s C entry signature.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.MatchCond.0.Lean.Meta.Grind.isPatternLike", boxed, red_arg(x0, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn entry_is_pattern_like(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    is_pattern_like(g, &e)
 }

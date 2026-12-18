@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean` (Copyright
+//! Port of Lean v4.33.1's `src/Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the builtin `Sym.simp` simproc and discharger
 //! elaborators.
 //!
@@ -380,23 +380,6 @@ pub fn elab_disch_paren(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
         return unsupported();
     }
     crate::tactic_meta::grind_elab::simproc_dsl::elab_sym_discharger(t, arg(stx, 1))
-}
-
-/// `elabDischGrind`: grind's discharger for the main goal (`dischargeNone` without goals).
-#[lean_obj::builtin_sym_discharger(
-    "Lean.Parser.Sym.Simp.dischGrind",
-    decl = "_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabDischGrind",
-    lean_src = "Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean:101"
-)]
-#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabDischGrind", boxed, red_arg(x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
-pub fn elab_disch_grind(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<Obj> {
-    if crate::tactic_meta::grind_elab::basic::get_goals(t)?.is_nil() {
-        return Ok(discharge_none_pap().into_obj());
-    }
-    let goal = crate::tactic_meta::grind_elab::basic::get_main_goal(t)?;
-    crate::tactic_meta::grind_elab::basic::lift_grind_m(t, move |g| {
-        crate::sym::grind::entry_goal_mk_sym_simp_discharger(g, goal)
-    })
 }
 
 /// The export of `elabOptDischarger`.

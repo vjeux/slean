@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Proof.lean` (Copyright
+//! Port of Lean v4.33.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Proof.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0), part one: the proof terms of cutsat's
 //! justifications (`EqCnstr`/`DvdCnstr`/`LeCnstr`/`DiseqCnstr`/`CooperSplit`/`UnsatProof`
 //! `toExprProof`), the multiplication/division/modulo/power equalities, and the `ProofM`
@@ -795,14 +795,14 @@ pub fn eq_to_expr_proof(m: &mut PM<'_>, c2: EqCnstr) -> Res<Expr> {
                 let d = mk_poly_decl(m, &p2)?;
                 Ok(apps(lin("eq_norm_expr"), [ctx, el, er, d, refl_true(), h]))
             }
-            EqCnstrProofView::Defn { e, e_prime } => {
+            EqCnstrProofView::Defn { e, p } => {
                 let x = get_var_of(m, e)?;
                 let ctx = get_context(m)?;
                 let xv = mk_var_decl(m, &x)?;
-                let ed = mk_expr_decl(m, e_prime)?;
+                let dp = mk_poly_decl(m, p)?;
                 let d = mk_poly_decl(m, &p2)?;
                 let r = mk_eq_refl(meta(goal(m)), e.clone())?;
-                Ok(apps(lin("eq_def_struct"), [ctx, xv, ed, d, refl_true(), r]))
+                Ok(apps(lin("eq_def"), [ctx, xv, dp, d, refl_true(), r]))
             }
             EqCnstrProofView::DefnNat { h, x, e_prime } => {
                 let ctx = get_context(m)?;
@@ -871,7 +871,6 @@ pub fn eq_to_expr_proof(m: &mut PM<'_>, c2: EqCnstr) -> Res<Expr> {
             }
             EqCnstrProofView::DefnCommRing {
                 e,
-                e_prime,
                 p,
                 re,
                 rp,
@@ -881,14 +880,13 @@ pub fn eq_to_expr_proof(m: &mut PM<'_>, c2: EqCnstr) -> Res<Expr> {
                 let x = get_var_of(m, e)?;
                 let ctx = get_context(m)?;
                 let xv = mk_var_decl(m, &x)?;
-                let ed = mk_expr_decl(m, e_prime)?;
                 let d1 = mk_poly_decl(m, p)?;
                 let d2 = mk_poly_decl(m, p_prime)?;
                 let d3 = mk_poly_decl(m, &p2)?;
                 let r = mk_eq_refl(meta(goal(m)), e.clone())?;
                 Ok(apps(
-                    lin("eq_def_struct_norm"),
-                    [ctx, xv, ed, d1, d2, d3, refl_true(), r, h],
+                    lin("eq_def_norm"),
+                    [ctx, xv, d1, d2, d3, refl_true(), r, h],
                 ))
             }
             EqCnstrProofView::DefnNatCommRing {

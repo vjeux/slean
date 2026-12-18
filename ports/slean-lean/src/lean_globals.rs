@@ -2356,16 +2356,6 @@ pub mod lean {
                         pub static MAX_ITERATIONS_DEFAULT: lean_obj::Nat = "l_Lean_Meta_Grind_Action_maxIterationsDefault";
                     }
                 }
-                pub mod homo {
-                    lean_obj::global! {
-                        /// `Lean.Meta.Grind.homoPredExt`
-                        pub static HOMO_PRED_EXT: lean_obj::Obj = "l_Lean_Meta_Grind_homoPredExt";
-                        /// `Lean.Meta.Grind.homoExt`
-                        pub static HOMO_EXT: lean_obj::Obj = "l_Lean_Meta_Grind_homoExt";
-                        /// `Lean.Meta.Grind.homoSourceTypesExt`
-                        pub static HOMO_SOURCE_TYPES_EXT: lean_obj::Obj = "l_Lean_Meta_Grind_homoSourceTypesExt";
-                    }
-                }
                 pub mod order {
                     pub mod types {
                         lean_obj::global! {

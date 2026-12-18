@@ -1188,8 +1188,6 @@ lean_obj::lean_ports! {
     unreferenced "Lean.Meta.Grind.AttrKind.ematch.elim._redArg" = "oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations";
     unreferenced "Lean.Meta.Grind.AttrKind.ext.elim._redArg" = "oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations";
     unreferenced "Lean.Meta.Grind.AttrKind.funCC.elim._redArg" = "oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations";
-    unreferenced "Lean.Meta.Grind.AttrKind.homo.elim._redArg" = "oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations";
-    unreferenced "Lean.Meta.Grind.AttrKind.homoPred.elim._redArg" = "oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations";
     unreferenced "Lean.Meta.Grind.AttrKind.infer.elim._redArg" = "oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations";
     unreferenced "Lean.Meta.Grind.AttrKind.inj.elim._redArg" = "oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations";
     unreferenced "Lean.Meta.Grind.AttrKind.intro.elim._redArg" = "oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations";
@@ -2570,7 +2568,6 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::meta::tactic::grind::e_match_theorem::{"Lean.Meta.Grind.CheckCoverageResult", "Lean.Meta.Grind.GenPatternInfo", "Lean.Meta.Grind.MinIndexableMode", "Lean.Meta.Grind.NormalizePattern.PatternArgKind", "Lean.Meta.Grind.SymbolPriorityEntry", "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.NormalizePattern.ParentKind"} in "Lean.Meta.Tactic.Grind.EMatchTheorem";
     derived ::lean_types::lean::meta::tactic::grind::extension::{"Lean.Meta.Grind.CasesTypes", "Lean.Meta.Grind.CnstrRHS", "Lean.Meta.Grind.EMatchTheorem", "Lean.Meta.Grind.EMatchTheoremConstraint", "Lean.Meta.Grind.EMatchTheoremKind", "Lean.Meta.Grind.Entry", "Lean.Meta.Grind.ExtensionState", "Lean.Meta.Grind.InjectiveTheorem", "Lean.Meta.Grind.SymbolPriorities"} in "Lean.Meta.Tactic.Grind.Extension";
     derived ::lean_types::lean::meta::tactic::grind::filter::{"Lean.Meta.Grind.Filter"} in "Lean.Meta.Tactic.Grind.Filter";
-    derived ::lean_types::lean::meta::tactic::grind::homo::{"Lean.Meta.Grind.HomoPredTheorem"} in "Lean.Meta.Tactic.Grind.Homo";
     derived ::lean_types::lean::meta::tactic::grind::intro::{"_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.IntroResult"} in "Lean.Meta.Tactic.Grind.Intro";
     derived ::lean_types::lean::meta::tactic::grind::mbtc::{"_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.Key"} in "Lean.Meta.Tactic.Grind.MBTC";
     derived ::lean_types::lean::meta::tactic::grind::order::types::{"Lean.Meta.Grind.Order.CnstrKind", "Lean.Meta.Grind.Order.ProofInfo", "Lean.Meta.Grind.Order.State", "Lean.Meta.Grind.Order.Struct", "Lean.Meta.Grind.Order.TermMapEntry", "Lean.Meta.Grind.Order.ToPropagate", "Lean.Meta.Grind.Order.Weight"} in "Lean.Meta.Tactic.Grind.Order.Types";
