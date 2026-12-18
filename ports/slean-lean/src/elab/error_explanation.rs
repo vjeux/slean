@@ -37,23 +37,6 @@ const MACROS: [(&str, &str, bool); 6] = [
     lean_src = "Lean/Elab/ErrorExplanation.lean:20"
 )]
 pub fn error_description_widget() -> lean_obj::Obj {
-    // The module built here (no generated constant on <= v4.35 or v4.37; Lean/Log.lean's
-    // definition is the same in all three).
-    #[allow(dead_code)] // v4.36 reads its generated constant.
-    fn built() -> lean_obj::Obj {
-        {
-            static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-                let js = lean_obj::Value::into_obj(lean_obj::LString::new(
-                    "\nimport { createElement } from 'react';\n\nexport default function ({ code, explanationUrl }) {\n  const sansText = { fontFamily: 'var(--vscode-font-family)' }\n\n  const codeSpan = createElement('span', {}, [\n    createElement('span', { style: sansText }, 'Error code: '), code])\n  const brSpan = createElement('span', {}, '\\n')\n  const linkSpan = createElement('span', { style: sansText },\n    createElement('a', { href: explanationUrl, target: '_blank', rel: 'noreferrer noopener' },\n      'View explanation'))\n\n  const all = createElement('div', { style: { marginTop: '1em' } }, [codeSpan, brSpan, linkSpan])\n  return all\n}",
-                ));
-                lean_obj::Obj::new_ctor(0, [js], 8)
-                    .u64(0, 14043757810349425459u64)
-                    .finish()
-            });
-            V.get().clone()
-        }
-    }
-
     crate::env::log::lean_consts::c_l_lean_errordescriptionwidget()
 }
 
