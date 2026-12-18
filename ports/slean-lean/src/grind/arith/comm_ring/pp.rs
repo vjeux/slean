@@ -271,7 +271,7 @@ impl<'b, 'a> RingOps<'a> for PpArith<'b, 'a> {
 pub mod lean_consts {
     use lean_obj::cst::{boxed, ctor, obj};
     lean_obj::import! {
-        fn f_l_instmonadeio_redarg() -> lean_obj::Obj = "l_instMonadEIO___redArg";
+        fn f_l_instmonadeio(x_1: lean_obj::Obj) -> lean_obj::Obj = "l_instMonadEIO";
         fn f_l_statereft_x27_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
         fn f_l_instmonadstateofstatetofmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_instMonadStateOfStateTOfMonad___redArg";
         fn f_l_instmonadstateofmonadstateof_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_instMonadStateOfMonadStateOf___redArg";
@@ -327,7 +327,7 @@ pub mod lean_consts {
         ctor(0, [x_43.clone(), x_44.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_1 "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM._closed_1" = {
-        let x_1 = f_l_instmonadeio_redarg();
+        let x_1 = f_l_instmonadeio(boxed(0));
         f_l_statereft_x27_instmonad_redarg(x_1.clone())
     } }
     lean_obj::lean_const! { pub(crate) c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_2 "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM._closed_2" = {

@@ -1190,7 +1190,6 @@ Lean.Meta.Grind.Goal
 Lean.Meta.Grind.GoalState
 Lean.Meta.Grind.GrindResult
 Lean.Meta.Grind.HasAnchor
-Lean.Meta.Grind.Homo.State
 Lean.Meta.Grind.HomoPredTheorem
 Lean.Meta.Grind.Injective.State
 Lean.Meta.Grind.InjectiveInfo
@@ -2028,8 +2027,6 @@ _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsa
 _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.MulEqProof
 _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.ProofM.Context
 _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.ProofM.State
-_private.Lean.Meta.Tactic.Grind.EMatchDiagnostics.0.Lean.Meta.Grind.InstGraph
-_private.Lean.Meta.Tactic.Grind.EMatchDiagnostics.0.Lean.Meta.Grind.NodeInfo
 _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.NormalizePattern.ParentKind
 _private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.IntroResult
 _private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.Key

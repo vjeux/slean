@@ -2366,12 +2366,6 @@ pub mod lean {
                         pub static HOMO_SOURCE_TYPES_EXT: lean_obj::Obj = "l_Lean_Meta_Grind_homoSourceTypesExt";
                     }
                 }
-                pub mod homomorphism {
-                    lean_obj::global! {
-                        /// `Lean.Meta.Grind.Homo.homExt`
-                        pub static HOM_EXT: lean_types::lean::meta::tactic::grind::types::SolverExtension<lean_types::lean::meta::tactic::grind::homomorphism::State> = "l_Lean_Meta_Grind_Homo_homExt";
-                    }
-                }
                 pub mod order {
                     pub mod types {
                         lean_obj::global! {
@@ -2392,12 +2386,8 @@ pub mod lean {
                         pub static PROOFS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Grind_grind_debug_proofs";
                         /// `Lean.Meta.Grind.grind.debug`
                         pub static DEBUG: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Grind_grind_debug";
-                        /// `Lean.Meta.Grind.grind.ematch.diagnostics.costThreshold`
-                        pub static COST_THRESHOLD: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_Meta_Grind_grind_ematch_diagnostics_costThreshold";
                         /// `Lean.Meta.Grind.grind.ematch.diagnostics`
                         pub static DIAGNOSTICS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_Grind_grind_ematch_diagnostics";
-                        /// `Lean.Meta.Grind.grind.ematch.diagnostics.branchThreshold`
-                        pub static BRANCH_THRESHOLD: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_Meta_Grind_grind_ematch_diagnostics_branchThreshold";
                         /// `Lean.Meta.Grind.grind.unusedLemmaThreshold`
                         pub static UNUSED_LEMMA_THRESHOLD: lean_types::lean::data::options::Option<lean_obj::Nat> = "l_Lean_Meta_Grind_grind_unusedLemmaThreshold";
                         /// `_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.solverExtensionsRef`

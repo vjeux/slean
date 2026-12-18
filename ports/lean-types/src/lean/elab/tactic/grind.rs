@@ -17,8 +17,6 @@ pub mod d_simproc_dsl;
 pub mod d_simproc_dsl_builtin;
 pub mod filter;
 pub mod have;
-pub mod let_to_have;
-pub mod lift_let;
 pub mod lint;
 pub mod lint_exceptions;
 pub mod main;

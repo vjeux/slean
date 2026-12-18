@@ -26,9 +26,6 @@ pub fn to_array_fn(es: Obj) -> Obj {
 /// defaults: `asyncMode := .mainOnly`, no export or replay functions).
 fn name_set_ext(name: &str) -> Result<Obj, IoError> {
     use lean_types::containers::OptionApi as _;
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
     let empty = Obj::boxed(1); // `NameSet.empty`: `Std.TreeSet`'s leaf.
@@ -121,9 +118,6 @@ pub fn annotated_imported(start: &Obj, entries: &Obj) -> Obj {
 )]
 pub fn init_fn_grind_annotated_ext() -> Result<Obj, IoError> {
     use lean_types::containers::OptionApi as _;
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
     let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(

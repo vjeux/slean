@@ -1221,7 +1221,6 @@ lean_obj::lean_ports! {
     unreferenced "Lean.Meta.Grind.Arith.Linear.IneqCnstr.denoteExpr" = "oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Grind.Arith.Linear.EqCnstr.denoteExpr" = "oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Grind.Arith.CommRing.nonzeroCharInst?" = "oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lean.Meta.Tactic.Grind.EMatchDiagnostics.0.Lean.Meta.Grind.InstGraph.addEdge" = "oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.forEachTargetOf" = "oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Meta.Tactic.Grind.CollectParams.0.Lean.Meta.Grind.Collector.main" = "oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Meta.Tactic.Grind.CollectParams.0.Lean.Meta.Grind.collectParams" = "oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code";

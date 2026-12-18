@@ -1584,7 +1584,7 @@ pub fn alternative_failure(t: &mut GrindTacticM<'_>, _monad: Obj, _error: Obj) -
 pub mod lean_consts {
     use lean_obj::cst::{boxed, ctor, obj};
     lean_obj::import! {
-        fn f_l_instmonadeio_redarg() -> lean_obj::Obj = "l_instMonadEIO___redArg";
+        fn f_l_instmonadeio(x_1: lean_obj::Obj) -> lean_obj::Obj = "l_instMonadEIO";
         fn f_l_lean_instadderrormessagecontextofaddmessagecontextofmonad_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instAddErrorMessageContextOfAddMessageContextOfMonad___redArg";
         fn f_l_lean_instmonadquotationofmonadfunctorofmonadlift_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg";
         fn f_l_statereft_x27_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
@@ -1606,8 +1606,8 @@ pub mod lean_consts {
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
         pap fn p_l_readert_instmonadexceptof_redarg_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instMonadExceptOf___redArg___lam__0___boxed" / 4;
         pap fn p_l_readert_instmonadexceptof_redarg_lam_2_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instMonadExceptOf___redArg___lam__2" / 5;
-        pap fn p_l_readert_instmonadfunctor_redarg_lam_0_0() -> lean_obj::closure::Closure = "l_ReaderT_instMonadFunctor___redArg___lam__0" / 4;
-        pap fn p_l_readert_instmonadlift_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+        pap fn p_l_readert_instmonadfunctor_lam_0_0() -> lean_obj::closure::Closure = "l_ReaderT_instMonadFunctor___lam__0" / 4;
+        pap fn p_l_readert_instmonadlift_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___lam__0___boxed" / 3;
         pap fn p_l_readert_pure_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_pure___boxed" / 6;
         pap fn p_l_statereft_x27_instmonadexceptof_redarg_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_instMonadExceptOf___redArg___lam__0___boxed" / 4;
         pap fn p_l_statereft_x27_instmonadexceptof_redarg_lam_2_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_instMonadExceptOf___redArg___lam__2" / 5;
@@ -1620,7 +1620,7 @@ pub mod lean_consts {
         pub static G_L_LEAN_META_INSTADDMESSAGECONTEXTMETAM: lean_obj::Obj = "l_Lean_Meta_instAddMessageContextMetaM";
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.instAlternativeGrindTacticM", module = "Lean.Elab.Tactic.Grind.Basic")] pub c_l_lean_elab_tactic_grind_instalternativegrindtacticm "Lean.Elab.Tactic.Grind.instAlternativeGrindTacticM" = {
-        let v478_x_1 = f_l_instmonadeio_redarg();
+        let v478_x_1 = f_l_instmonadeio(boxed(0));
         let x_1 = f_l_statereft_x27_instmonad_redarg(v478_x_1.clone());
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
         let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
@@ -1769,7 +1769,7 @@ pub mod lean_consts {
         let x_142 = ctor(0, [v470_x_2.clone(), v470_x_1.clone()], 0).finish();
         let x_143 = G_L_LEAN_ELAB_TERM_INSTMONADMACROADAPTERTERMELABM.get().clone();
         let x_144 = x_143.ctor().expect("a constructor object").field(0).clone();
-        let x_145 = obj(p_l_readert_instmonadfunctor_redarg_lam_0_0());
+        let x_145 = obj(p_l_readert_instmonadfunctor_lam_0_0());
         let x_146 = c_l_lean_elab_tactic_grind_withtacticinfocontext_redarg_closed_0();
         let x_147 = obj(p_l_statereft_x27_instmonadfunctor_aux_1_boxed_3(boxed(0), boxed(0), boxed(0)));
         let x_148 = c_l_lean_elab_tactic_grind_withtacticinfocontext_redarg_closed_1();
@@ -1827,7 +1827,7 @@ pub mod lean_consts {
         ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_tactic_grind_withtacticinfocontext_redarg_closed_0 "Lean.Elab.Tactic.Grind.withTacticInfoContext._redArg._closed_0" = {
-        obj(p_l_readert_instmonadlift_redarg_lam_0_boxed_0())
+        obj(p_l_readert_instmonadlift_lam_0_boxed_0())
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_tactic_grind_withtacticinfocontext_redarg_closed_1 "Lean.Elab.Tactic.Grind.withTacticInfoContext._redArg._closed_1" = {
         obj(p_l_statereft_x27_lift_boxed_3(boxed(0), boxed(0), boxed(0)))

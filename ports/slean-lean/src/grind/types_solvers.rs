@@ -508,7 +508,7 @@ lean_obj::import! {
     pap fn default_new_eq() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_registerSolverExtension___redArg___lam__1___boxed" / 13;
     pap fn default_mbtc() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_registerSolverExtension___redArg___lam__2___boxed" / 11;
     pap fn default_check_inv() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_registerSolverExtension___redArg___lam__3___boxed" / 11;
-    pap fn default_action() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__3___boxed" / 13;
+    pap fn default_action() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instInhabitedSolverExtension_default___lam__3___boxed" / 13;
 }
 
 /// The default handlers (internalize, newEq, mbtc, checkInv, action), built once (Lean's are
