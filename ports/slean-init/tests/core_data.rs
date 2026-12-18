@@ -1031,10 +1031,10 @@ fn name_repr_and_version_match_lean() {
         r(Name::str(num(num(name(&["a"]), 1), 2), s("q\"")), 0),
         "Lean.Name.mkStr (Lean.Name.mkNum (Lean.Name.mkNum `a 1) 2) \"q\\\"\""
     );
-    assert_eq!(d::version_string().as_str(), "4.34.1");
+    assert_eq!(d::version_string().as_str(), "4.33.1");
     assert_eq!(
         d::githash().as_str(),
-        "5045d0056413266e57c625dcd7c365b10e377c52"
+        "819816b2e0a3bf405af45ae5c7af2491d8f5bee6"
     );
 }
 
