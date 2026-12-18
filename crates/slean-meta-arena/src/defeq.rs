@@ -756,12 +756,15 @@ fn is_def_eq_app_fallback<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
         when_undef!(is_def_eq_late_special_cases(chk, t, s)?);
         return is_def_eq_on_failure(chk, t, s);
     }
-    // An `isDefEqStuck` on failure is deferred: the late special cases may still answer.
-    let saved = chk.ctx.mctx().snapshot();
+    // An `isDefEqStuck` on failure is deferred: the late special cases may still answer. What
+    // the failure did is undone back to a checkpoint of the trails: a snapshot copied everything
+    // the question had assigned so far, on every call (in one `simp` call, a question as long as
+    // the call, that made the failed matches cost as much as the rewrites before them).
+    let saved = chk.ctx.mctx().checkpoint();
     let r = match is_def_eq_on_failure(chk, t, s) {
         Ok(b) => Some(b),
         Err(e) if crate::is_stuck(&e) => {
-            chk.ctx.mctx_mut().restore(&saved);
+            chk.ctx.mctx_mut().rollback(saved);
             None
         }
         Err(e) => return Err(e),

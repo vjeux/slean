@@ -538,6 +538,9 @@ pub struct MCtx {
     /// object, the same set).
     scopes: Vec<(std::rc::Rc<[u32]>, std::rc::Rc<FxHashSet<u32>>)>,
     instance_typed: FxHashSet<ExprId>,
+    /// The engine's instance-typed marks, in order ([`MCtx::rollback`] undoes a suffix, as
+    /// `checkpointDefEq` restores `instanceTypedMVars` with the rest of the context).
+    itrail: Vec<ITrail>,
     /// The `inferType` results Meta's cache gets during the question (configuration key, term):
     /// a later inference of the term hits there ([`ArenaCtx::lean_infer_cached`]).
     pub(crate) lean_infer_seen: FxHashSet<(u64, ExprId)>,
@@ -604,7 +607,17 @@ pub struct Snap {
     ltrail: Vec<LevelId>,
     mvar_counter: u64,
     instance_typed: FxHashSet<ExprId>,
+    itrail: Vec<ITrail>,
     created: Created,
+}
+
+/// One instance-typed mark of the engine ([`MCtx::mark_instance_typed`]): whether it added the
+/// metavariable to the engine's set, and whether it set its declaration's flag.
+#[derive(Clone, Copy, Debug)]
+struct ITrail {
+    mvar: ExprId,
+    added: bool,
+    flagged: bool,
 }
 
 /// How many metavariables and universe metavariables the engine had made ([`MCtx::created_mvars`]):
@@ -629,6 +642,7 @@ impl Snap {
 pub struct Checkpoint {
     etrail: usize,
     ltrail: usize,
+    itrail: usize,
     mvar_counter: u64,
     created: Created,
 }
@@ -842,6 +856,7 @@ impl MCtx {
             ltrail: self.ltrail.clone(),
             mvar_counter: self.mvar_counter,
             instance_typed: self.instance_typed.clone(),
+            itrail: self.itrail.clone(),
             created: self.created_mark(),
         }
     }
@@ -869,6 +884,7 @@ impl MCtx {
         self.ltrail = snap.ltrail.clone();
         self.mvar_counter = snap.mvar_counter;
         self.instance_typed = snap.instance_typed.clone();
+        self.itrail = snap.itrail.clone();
         self.forget_created(snap.created);
     }
 
@@ -882,6 +898,7 @@ impl MCtx {
             ltrail: std::mem::replace(&mut self.ltrail, snap.ltrail),
             mvar_counter: std::mem::replace(&mut self.mvar_counter, snap.mvar_counter),
             instance_typed: std::mem::replace(&mut self.instance_typed, snap.instance_typed),
+            itrail: std::mem::replace(&mut self.itrail, snap.itrail),
             // The search's nodes go back and forth between contexts: what was made is
             // forgotten where the search ends ([`MCtx::forget_created`]).
             created: self.created_mark(),
@@ -1004,9 +1021,20 @@ impl MCtx {
 
     /// `MVarId.markAsInstanceTyped`
     pub fn mark_instance_typed(&mut self, m: ExprId) {
-        self.instance_typed.insert(m);
-        if let Some(&i) = self.by_term.get(&m) {
-            self.mvars[i].instance_typed = true;
+        let added = self.instance_typed.insert(m);
+        let flagged = match self.by_term.get(&m) {
+            Some(&i) if !self.mvars[i].instance_typed => {
+                self.mvars[i].instance_typed = true;
+                true
+            }
+            _ => false,
+        };
+        if added || flagged {
+            self.itrail.push(ITrail {
+                mvar: m,
+                added,
+                flagged,
+            });
         }
     }
 
@@ -1015,18 +1043,30 @@ impl MCtx {
         Checkpoint {
             etrail: self.etrail.len(),
             ltrail: self.ltrail.len(),
+            itrail: self.itrail.len(),
             mvar_counter: self.mvar_counter,
             created: self.created_mark(),
         }
     }
 
-    /// Goes back to `cp`: what was assigned since unassigned, what was made since forgotten.
+    /// Goes back to `cp`: what was assigned since unassigned, what was marked instance-typed since
+    /// unmarked, what was made since forgotten.
     pub fn rollback(&mut self, cp: Checkpoint) {
         for m in self.etrail.drain(cp.etrail..) {
             self.evalue.remove(&m);
         }
         for m in self.ltrail.drain(cp.ltrail..) {
             self.lvalue.remove(&m);
+        }
+        for t in self.itrail.drain(cp.itrail..).rev() {
+            if t.added {
+                self.instance_typed.remove(&t.mvar);
+            }
+            if t.flagged
+                && let Some(&i) = self.by_term.get(&t.mvar)
+            {
+                self.mvars[i].instance_typed = false;
+            }
         }
         self.mvar_counter = cp.mvar_counter;
         self.forget_created(cp.created);
@@ -1549,5 +1589,30 @@ mod tests {
         assert_eq!(lazy.level_depth(l), 2);
         assert!(lazy.level_assignable(l));
         assert_eq!(lazy.created_lmvars().count(), 1);
+    }
+
+    /// spec 027 FR17: a failed `checkpointDefEq` restores the metavariable context it saved,
+    /// `instanceTypedMVars` with it: `rollback` unmarks what was marked instance-typed since its
+    /// checkpoint (the declarations' flags too) and keeps the marks made before.
+    #[test]
+    fn rollback_unmarks_the_instance_typed_metavariables_marked_since() {
+        let base = slean_term::Store::new().freeze();
+        let mut st = base.local();
+        let prefix = st.mk_name_from_dotted("_uniq");
+        let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
+        a.ngen = NameGen { prefix, idx: 1 };
+        let ty = st.mk_sort(LevelId::ZERO);
+        let lctx: std::rc::Rc<[u32]> = std::rc::Rc::from(Vec::new());
+        let m1 = a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), 0);
+        let m2 = a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx, 0);
+        a.mark_instance_typed(m1);
+        let cp = a.checkpoint();
+        a.mark_instance_typed(m2);
+        a.mark_instance_typed(m1);
+        assert!(a.decl(m2).is_some_and(|d| d.instance_typed));
+        a.rollback(cp);
+        assert!(a.decl(m1).is_some_and(|d| d.instance_typed));
+        assert!(a.decl(m2).is_some_and(|d| !d.instance_typed));
+        assert_eq!(a.engine_instance_typed().collect::<Vec<_>>(), vec![m1]);
     }
 }
