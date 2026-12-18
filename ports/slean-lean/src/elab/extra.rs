@@ -927,46 +927,17 @@ pub fn to_tree_go(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
     }
     let s2 = s.clone();
     tem::with_ref(m, &s, move |m| {
-        use lean_types::lean::core_m::StateApi as _;
-        let env = m.inner().inner().with_state(|st| st.env().clone());
-        let s3 = s2.clone();
-        let (expand, _scope_expand) = macro_action(move |ctx, st| {
-            crate::elab::util::expand_macro_impl_q(env.clone(), s3.clone(), ctx, st).into_obj()
-        });
-        let r = LOption::<lean_types::Prod<Name, Obj>>::from_obj(crate::elab::util::lift_macro_m(
-            m, &expand,
-        )?);
-        let Some(p) = r.get().cloned() else {
+        let Some((macro_name, s_prime)) =
+            crate::elab::term::term_elab_m::expand_macro_reporting_deprecated_q(m, &s2)?
+        else {
             return to_tree_process_leaf(m, s2.clone());
         };
-        use lean_types::ProdApi;
-        let (macro_name, s_q) = (p.fst().clone(), p.snd().clone());
-        // `liftExcept s?`
-        let (lift, _scope_lift) = macro_action(move |_ctx, st| {
-            use lean_types::init::prelude::{Result as EResult, ResultApi as EResultApi};
-            match lean_types::init::prelude::Except::<Obj, Syntax>::from_obj(s_q.clone()).view() {
-                lean_types::init::prelude::ExceptView::Error { a0 } => {
-                    <EResult<Obj, lean_types::init::prelude::State, Syntax> as EResultApi<
-                        _,
-                        _,
-                        _,
-                    >>::error(a0.clone(), st)
-                    .into_obj()
-                }
-                lean_types::init::prelude::ExceptView::Ok { a0 } => {
-                    <EResult<Obj, lean_types::init::prelude::State, Syntax> as EResultApi<
-                        _,
-                        _,
-                        _,
-                    >>::ok(a0.clone(), st)
-                    .into_obj()
-                }
-            }
-        });
-        let s_prime = Syntax::from_obj(crate::elab::util::lift_macro_m(m, &lift)?);
         let (s4, sp2) = (s2.clone(), s_prime.clone());
         let (k, _scope_k) = action(move |m| {
-            let nested = to_tree_go(m, sp2.clone())?;
+            let nested =
+                crate::elab::term::term_elab_m::with_deprecation_context_for_syntax(m, &s4, |m| {
+                    to_tree_go(m, sp2.clone())
+                })?;
             Ok(
                 Tree::macro_expansion(macro_name.clone(), s4.clone(), sp2.clone(), nested)
                     .into_obj(),

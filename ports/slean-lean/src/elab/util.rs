@@ -1383,6 +1383,80 @@ pub trait MacroLiftM {
     ) -> Result<(), lean_types::lean::exception::Exception>;
 }
 
+/// `liftMacroM`'s instances at `CoreM` (Lean v4.37.0's `instance : MonadMacroAdapter CoreM`: the
+/// next macro scope is Core's state's).
+impl MacroLiftM for lean_types::monad::CoreM<'_> {
+    fn macro_env(&mut self) -> lean_types::lean::environment::LeanEnvironment {
+        use lean_types::lean::core_m::StateApi as _;
+        self.with_state(|s| s.env().clone())
+    }
+    fn macro_options(&mut self) -> lean_types::lean::data::options::Options {
+        crate::env::core_m_ops::checked_options(self.ctx())
+    }
+    fn macro_curr_namespace(&mut self) -> Name {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        self.ctx().to_cold().curr_namespace().clone()
+    }
+    fn macro_open_decls(&mut self) -> List<lean_types::lean::data::open_decl::OpenDecl> {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        self.ctx().to_cold().open_decls().clone()
+    }
+    fn macro_ref(&mut self) -> Syntax {
+        use lean_types::lean::core_m::ContextApi as _;
+        self.ctx().r#ref().clone()
+    }
+    fn macro_curr_macro_scope(&mut self) -> lean_obj::Nat {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        self.ctx().to_cold().curr_macro_scope().clone()
+    }
+    fn macro_quot_context(&mut self) -> Name {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        self.ctx().to_cold().quot_context().clone()
+    }
+    fn macro_rec_depth(&mut self) -> lean_obj::Nat {
+        use lean_types::lean::core_m::ContextApi as _;
+        self.ctx().curr_rec_depth().clone()
+    }
+    fn macro_max_rec_depth(&mut self) -> lean_obj::Nat {
+        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+        self.ctx().to_cold().max_rec_depth().clone()
+    }
+    fn next_macro_scope(&mut self) -> lean_obj::Nat {
+        use lean_types::lean::core_m::StateApi as _;
+        self.with_state(|s| s.next_macro_scope().clone())
+    }
+    fn set_next_macro_scope(&mut self, n: lean_obj::Nat) {
+        use lean_types::lean::core_m::StateApi as _;
+        self.state().update(|s| s.with_next_macro_scope(n));
+    }
+    fn macro_error_at(
+        &mut self,
+        r: Syntax,
+        msg: lean_types::lean::message::MessageData,
+    ) -> lean_types::lean::exception::Exception {
+        use crate::core::rt::core_m::CoreOps as _;
+        match self.with_ref(r, |c| {
+            crate::core::rt::monad_env::throw_error::<_, ()>(c, msg)
+        }) {
+            Err(e) => e,
+            Ok(()) => unreachable!("throwError returns no value"),
+        }
+    }
+    fn macro_record_extra_mod_use(
+        &mut self,
+        decl_name: Name,
+    ) -> Result<(), lean_types::lean::exception::Exception> {
+        crate::env::extra_mod_uses::record_extra_mod_use_from_decl(self, &decl_name, true)
+    }
+    fn macro_trace(
+        &mut self,
+        cls: Name,
+        msg: lean_types::lean::message::MessageData,
+    ) -> Result<(), lean_types::lean::exception::Exception> {
+        crate::core::rt::trace::trace(self, &cls, || msg)
+    }
+}
+
 /// An `EStateM.Result` of `MacroM`: `ok a s`.
 fn macro_ok(a: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
     use lean_types::init::prelude::ResultApi as _;

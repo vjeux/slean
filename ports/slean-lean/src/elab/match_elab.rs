@@ -2420,8 +2420,6 @@ pub fn elab_match_aux(
     }
 }
 
-// Up to v4.36 (`elabMatchAux`, its caller, is held on v4.37).
-
 /// The `commitIfDidNotPostpone` block of `elabMatchAux`.
 fn elab_match_aux_body(
     m: &mut TermM<'_>,
@@ -2440,15 +2438,7 @@ fn elab_match_aux_body(
         r.alts().clone(),
     );
     let k = LList::from_vec(vec![TERM_KIND.get().clone()]);
-    let (action, _scope_action) = crate::elab::scoped::scoped_fn(2, move |args| {
-        let mut it = args.into_iter();
-        let ctx = lean_types::init::prelude::Context::from_obj(it.next().expect("macro context"));
-        let st = lean_types::init::prelude::State::from_obj(it.next().expect("macro state"));
-        crate::elab::match_elab::expand_macros_in_patterns(&k, alt_views.clone(), &ctx, st)
-            .into_obj()
-    });
-    let match_alts =
-        LArray::<MatchAltView>::from_obj(crate::elab::util::lift_macro_m(m, &action.into_obj())?);
+    let match_alts = crate::elab::match_elab::expand_macros_in_patterns(m, &k, alt_views)?;
     let mt2 = match_type.clone();
     trace_match(m, move || crate::m!("matchType: ", mt2))?;
     let r = elab_match_alt_views(m, generalizing_q, discrs, match_type, match_alts)?;
@@ -2769,55 +2759,27 @@ pub(crate) fn with_macro_expansion_t<T>(
     )
 }
 
-static BY_TACTIC: LeanLazy<Name> =
-    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "byTactic"]));
-
-/// `expandMacrosInPatterns matchAlts` (`MacroM`): the alternatives' patterns macro-expanded (with
-/// `expandMacros`' default filter, which stops at `by` blocks).
+/// `expandMacrosInPatterns matchAlts`: the alternatives' patterns macro-expanded, deprecated syntax
+/// reported (`expandMacrosReportingDeprecated`, with its default filter, which stops at `by`
+/// blocks).
 #[lean_obj::lean_export("Lean.Elab.Term.expandMacrosInPatterns", boxed)]
 pub fn expand_macros_in_patterns(
+    m: &mut TermM<'_>,
     k: &LList<Name>,
     match_alts: LArray<MatchAltView>,
-    ctx: &lean_types::init::prelude::Context,
-    st: lean_types::init::prelude::State,
-) -> lean_types::init::prelude::Result<
-    lean_types::init::prelude::Exception,
-    lean_types::init::prelude::State,
-    LArray<MatchAltView>,
-> {
-    // version-diff 4.36..4.37 (V4_37): held there, reached only below elab_match_aux and its v4.37
-    // forward to the compiled original.
-    use lean_types::init::prelude::{ResultApi, ResultView};
+) -> Result<LArray<MatchAltView>> {
     let _ = k;
-    let mut st = st;
     let mut out = Vec::with_capacity(match_alts.len());
     for alt in match_alts.iter() {
         let mut pats = Vec::with_capacity(alt.patterns().len());
         for p in alt.patterns().iter() {
-            let (filter, _scope_filter) = crate::elab::scoped::scoped_fn(1, |args| {
-                let k = Name::from_obj(args.into_iter().next().expect("a node kind"));
-                Obj::boxed(!name_beq(&k, BY_TACTIC.get()) as usize)
-            });
-            let r = slean_init::core_data::init::meta::defs::expand_macros(
-                p.clone(),
-                filter.into_obj(),
-                ctx.clone(),
-                st,
+            pats.push(
+                crate::elab::term::term_elab_m::expand_macros_reporting_deprecated_default(m, p)?,
             );
-            match r.view() {
-                ResultView::Ok { a0, a1 } => {
-                    pats.push(a0.clone());
-                    st = a1.clone();
-                }
-                ResultView::Error { a0, a1 } => {
-                    return lean_types::init::prelude::Result::error(a0.clone(), a1.clone());
-                }
-                _ => unreachable!(),
-            }
         }
         out.push(alt.clone().with_patterns(LArray::from_vec(pats)));
     }
-    lean_types::init::prelude::Result::ok(LArray::from_vec(out), st)
+    Ok(LArray::from_vec(out))
 }
 
 // ------------------------------------------------------------------ patterns and alternatives

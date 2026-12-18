@@ -19,8 +19,6 @@ pub(crate) mod imports {
         /// `liftTermElabM x`.
         pub fn lift_term_elab_m(m: &mut lean_types::monad::CommandM<'_>, x: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
             "l_Lean_Elab_Command_liftTermElabM___redArg"(x, m..2);
-        /// `expandMacros stx p`, as a MacroM closure.
-        pub pap fn expand_macros_pap(stx: lean_types::init::prelude::Syntax, p: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_expandMacros" / 4;
         /// `strLitToPattern stx`, as a MacroM closure.
         pub pap fn str_lit_to_pattern_pap(stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_strLitToPattern___boxed" / 3;
         /// `Term.elabParserName? stx`, as a TermElabM closure.
@@ -313,22 +311,21 @@ pub fn mk_syntax_and_pat(
     Ok((stx.clone(), pat))
 }
 
-/// `expandMacros`' default predicate (Init/Meta/Defs.lean): `fun k => k != ``Lean.Parser.Term.byTactic`.
-fn default_p() -> Obj {
-    lean_obj::closure::Closure::from_fn_with(vec![], 1, |_, args| {
-        let by_tactic = name(&["Lean", "Parser", "Term", "byTactic"]);
-        let k = Name::from_obj(args.into_iter().next().expect("one argument"));
-        Obj::boxed((k != by_tactic) as usize)
-    })
-    .into_obj()
-}
-
 /// `expandMacroArg stx`: the `syntax` item and the pattern element of the `macro` argument `stx`.
 pub fn expand_macro_arg(m: &mut CommandM<'_>, stx: Syntax) -> R<(Syntax, Syntax)> {
-    // Held on v4.37 (deprecated syntax and names are reported there): Rust callers reach the
-    // compiled original.
     {
-        let e = imports::lift_macro_m(m, imports::expand_macros_pap(stx, default_p()).into_obj())?;
+        // `liftTermElabM <| Term.expandMacrosReportingDeprecated stx`
+        let expand = lean_obj::closure::Closure::from_monadic_fn_with::<
+            lean_types::monad::TermFamily,
+        >(vec![stx.into_obj()], 0, |t, caps, _| {
+            crate::elab::term::term_elab_m::expand_macros_reporting_deprecated_default(
+                t,
+                Syntax::cast_ref(&caps[0]),
+            )
+            .map(Value::into_obj)
+            .map_err(|e| e.into_obj())
+        });
+        let e = crate::elab::command::lift_term_elab_m(m, expand.into_obj())?;
         let e = Syntax::from_obj(e);
         let a0 = arg(&e, 0);
         if !is_of_kind(&e, &name(&["Lean", "Parser", "Command", "macroArg"])) {

@@ -1614,7 +1614,6 @@ lean_obj::lean_ports! {
     unreferenced "Lean.Elab.checkIfShadowingStructureField" = "oracle refscan e0e95643: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Elab.mkDeclName" = "oracle refscan e0e95643: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Elab.Term.withDeprecationContextFromAttrs" = "oracle refscan e0e95643: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Elab.checkDeprecatedSyntax" = "oracle refscan fc529259: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Elab.ConfigEval.EvalTerm.evalTermWithInfo" = "oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
     unreferenced "Lean.Elab.ConfigEval.EvalTerm.evalTermWithInfo'" = "oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
     unreferenced "Lean.Elab.ConfigEval.EvalTerm.evalTermWithInfo'._redArg" = "oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust";

@@ -468,8 +468,6 @@ use lean_types::monad::TermM;
 
 mod pd_imports {
     lean_obj::import! {
-        /// `expandMacro? stx`, as a MacroM closure.
-        pub pap fn expand_macro_q_pap(stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_Macro_expandMacro_x3f___boxed" / 3;
         /// `expandOptPrecedence stx`, as a MacroM closure.
         pub pap fn expand_opt_precedence_pap(stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_Elab_Term_expandOptPrecedence___boxed" / 3;
     }
@@ -802,13 +800,20 @@ pub fn pd_process(
         } else if kind == sk("unicodeAtom") {
             pd_process_unicode(m, &stx)
         } else {
-            let r = pd_imports::lift_macro_m(
-                m,
-                pd_imports::expand_macro_q_pap(stx.clone()).into_obj(),
-            )?;
-            let new: lean_types::Option<Syntax> = lean_types::Option::from_obj(r);
-            match new.get() {
-                Some(s) => pd_process(m, ctx, st, s),
+            match crate::elab::term::term_elab_m::expand_macro_reporting_deprecated_q(m, &stx)? {
+                // `Term.withPushMacroExpansionStack stx stxNew <| process stxNew`
+                Some((_, stx_new)) => {
+                    use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi as _};
+                    let tctx = m.ctx().clone();
+                    let stack = lean_types::List::cons(
+                        MacroStackElem::mk(stx.clone(), stx_new.clone()),
+                        tctx.macro_stack().clone(),
+                    );
+                    let tctx = tctx.with_macro_stack(stack);
+                    crate::meta::term::TermOps::with_term_ctx(m, &tctx, |m| {
+                        pd_process(m, ctx, st, &stx_new)
+                    })
+                }
                 None => {
                     let msg = md_cat(vec![
                         md("unexpected syntax kind of category `syntax`: "),

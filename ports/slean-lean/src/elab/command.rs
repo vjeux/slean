@@ -189,6 +189,22 @@ pub fn with_macro_expansion(
 static NO_ELAB: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| crate::elab::options::name_of(&["no_elab"]));
 
+/// `checkDeprecatedCommand stx` (private): `checkDeprecatedSyntax stx` (with the command
+/// context's macro stack) when `stx`'s kind is deprecated. It runs inside the command's info tree
+/// context, as the warning may come with a code action.
+fn check_deprecated_command(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
+    let env = m.with_state(|s| s.env().clone());
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
+    if !crate::elab::deprecated_syntax::is_deprecated_syntax(env, &kind) {
+        return Ok(());
+    }
+    let macro_stack = m.ctx().macro_stack().clone();
+    let stx = stx.clone();
+    lift_core_m_with(m, move |c| {
+        crate::elab::deprecated_syntax::check_deprecated_syntax(c, &stx, &macro_stack)
+    })
+}
+
 /// `elabCommandUsing s stx elabFns`: the first command elaborator that supports `stx` (each under
 /// its info tree, without incrementality unless it supports it); an unsupported-syntax signal
 /// restores `s` and tries the next one.
@@ -202,8 +218,6 @@ pub fn elab_command_using(
     stx: Syntax,
     elab_fns: List<lean_types::lean::keyed_decls_attribute::AttributeEntry<Obj>>,
 ) -> CommandResult<()> {
-    // version-diff 4.36..4.37 (V4_37): held there, reached only from elab_command below its v4.37 forward
-    // to the compiled original.
     use lean_types::lean::keyed_decls_attribute::{AttributeEntryApi, OLeanEntryApi};
     use lean_types::monad::CommandFamily;
     for elab_fn in elab_fns.iter() {
@@ -224,6 +238,7 @@ pub fn elab_command_using(
                 crate::elab::info_tree::main::with_info_tree_context(
                     m,
                     |m| {
+                        check_deprecated_command(m, &st)?;
                         Closure::cast_ref(&v)
                             .call(m, vec![st.clone().into_obj()])
                             .map_err(Exception::from_obj)
@@ -254,6 +269,7 @@ pub fn elab_command_using(
         m,
         |m| {
             use lean_types::lean::message::MessageDataApi as _;
+            check_deprecated_command(m, &st)?;
             let msg = lean_types::lean::message::MessageData::compose(
                 crate::data::vocab::message_format::string_to_message_data_port(
                     lean_obj::LString::new("unexpected syntax"),
@@ -1616,24 +1632,6 @@ fn elab_command_go_core(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()>
 fn elab_command_go_node(m: &mut CommandM<'_>, stx: &Syntax, k: &Name) -> CommandResult<()> {
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
     use lean_types::prelude::*;
-    // Up to v4.36 (`elabCommand`, which reaches this, is held on v4.37).
-    {
-        let macro_stack = m.ctx().macro_stack().clone();
-        let env = m.with_state(|s| s.env().clone());
-        crate::elab::deprecated_syntax::check_deprecated_syntax_with(
-            env,
-            stx,
-            &macro_stack,
-            |r, msg| {
-                crate::elab::log::log_lint_if(
-                    m,
-                    crate::lean_globals::lean::elab::deprecated_syntax::SYNTAX.get(),
-                    r,
-                    msg,
-                )
-            },
-        )?;
-    }
     let s = m.get_state();
     let env = s.env().clone();
     let r = crate::elab::util::lift_macro_m_with(m, |ctx, st| {
@@ -1651,7 +1649,10 @@ fn elab_command_go_node(m: &mut CommandM<'_>, stx: &Syntax, k: &Name) -> Command
             let (st, d2) = (stx.clone(), decl.clone());
             crate::elab::info_tree::main::with_info_tree_context(
                 m,
-                |m| elab_macro_expansion(m, stx, &decl, stx_new_q),
+                |m| {
+                    check_deprecated_command(m, stx)?;
+                    elab_macro_expansion(m, stx, &decl, stx_new_q)
+                },
                 move |m, trees| mk_info_tree(m, d2, st, trees),
             )
         }
@@ -1667,6 +1668,7 @@ fn elab_command_go_node(m: &mut CommandM<'_>, stx: &Syntax, k: &Name) -> Command
                 return crate::elab::info_tree::main::with_info_tree_context(
                     m,
                     |m| {
+                        check_deprecated_command(m, stx)?;
                         let text = |x: &str| {
                             crate::data::vocab::message_format::string_to_message_data_port(
                                 lean_obj::LString::new(x),

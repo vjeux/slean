@@ -5013,6 +5013,183 @@ pub fn inst_monad_backtrack_restore_state(m: &mut TermM<'_>, b: Obj) -> TermResu
     Ok(Obj::boxed(0))
 }
 
+/// `withDeprecationContextForSyntax stx x`: `x`, which elaborates `stx` or its macro expansion;
+/// when `stx`'s kind is deprecated, `x` reports deprecations only in syntax written by the user
+/// (`stx` is reported as a whole, so what its expansion refers to is not reported as well).
+pub fn with_deprecation_context_for_syntax<T>(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    x: impl FnOnce(&mut TermM<'_>) -> T,
+) -> T {
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    let kind = slean_init::core_data::init::prelude::syntax_get_kind(stx.clone());
+    if crate::elab::deprecated_syntax::is_deprecated_syntax(env, &kind) {
+        without_check_deprecated_synthetic(m, x)
+    } else {
+        x(m)
+    }
+}
+
+/// The export of `withDeprecationContextForSyntax`.
+#[lean_obj::lean_export("Lean.Elab.Term.withDeprecationContextForSyntax", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
+pub fn entry_with_deprecation_context_for_syntax(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    x: Obj,
+) -> TermResult<Obj> {
+    with_deprecation_context_for_syntax(m, &stx, |m| {
+        Closure::cast_ref(&x)
+            .call(m, Vec::new())
+            .map_err(Exception::from_obj)
+    })
+}
+
+/// `reportDeprecatedSyntax stx`: `checkDeprecatedSyntax stx` with the term context's macro stack
+/// (unless deprecation checks are off, by `withoutCheckDeprecated`, or by
+/// `withoutCheckDeprecatedSynthetic` for syntax the user did not write).
+pub fn report_deprecated_syntax(m: &mut TermM<'_>, stx: &Syntax) -> TermResult<()> {
+    let macro_stack = m.ctx().macro_stack().clone();
+    crate::elab::deprecated_syntax::check_deprecated_syntax(
+        m.inner_mut().inner_mut(),
+        stx,
+        &macro_stack,
+    )
+}
+
+/// The export of `reportDeprecatedSyntax`.
+#[lean_obj::lean_export("Lean.Elab.Term.reportDeprecatedSyntax", boxed, red_arg(x0, x1 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
+pub fn entry_report_deprecated_syntax(m: &mut TermM<'_>, stx: Syntax) -> TermResult<()> {
+    report_deprecated_syntax(m, &stx)
+}
+
+/// `expandMacroReportingDeprecated? stx`: the macro declaration that expands `stx` and its
+/// expansion, if any, with `stx` reported when its kind is deprecated (unlike `expandMacroImpl?`).
+pub fn expand_macro_reporting_deprecated_q(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+) -> TermResult<Option<(Name, Syntax)>> {
+    type Expansion = lean_types::Prod<
+        Name,
+        lean_types::init::prelude::Except<lean_types::init::prelude::Exception, Syntax>,
+    >;
+    // `liftMacroM <| expandMacroImpl? (← getEnv) stx`
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    let act = Closure::from_fn_with(
+        vec![env.into_obj(), stx.clone().into_obj()],
+        2,
+        |caps, a| {
+            use lean_types::init::prelude::{Context, State};
+            crate::elab::util::expand_macro_impl_q(
+                Value::from_obj(caps[0].clone()),
+                Syntax::from_obj(caps[1].clone()),
+                &Context::from_obj(a[0].clone()),
+                State::from_obj(a[1].clone()),
+            )
+            .into_obj()
+        },
+    );
+    let expanded = crate::elab::util::lift_macro_m(m, &act.into_obj())?;
+    let Some(p) = LOption::<Expansion>::from_obj(expanded).get().cloned() else {
+        return Ok(None);
+    };
+    use lean_types::ProdApi as _;
+    let (decl, stx_new_q) = (p.fst().clone(), p.snd().clone());
+    report_deprecated_syntax(m, stx)?;
+    // `liftMacroM <| liftExcept stxNew?`
+    let act = Closure::from_fn_with(vec![stx_new_q.into_obj()], 2, |caps, a| {
+        use lean_types::init::prelude::{ExceptView, ResultApi as _, State};
+        type MacroResult =
+            lean_types::init::prelude::Result<lean_types::init::prelude::Exception, State, Syntax>;
+        let st = State::from_obj(a[1].clone());
+        let stx_new_q = lean_types::init::prelude::Except::<
+            lean_types::init::prelude::Exception,
+            Syntax,
+        >::cast_ref(&caps[0]);
+        match stx_new_q.view() {
+            ExceptView::Ok { a0 } => MacroResult::ok(a0.clone(), st).into_obj(),
+            ExceptView::Error { a0 } => MacroResult::error(a0.clone(), st).into_obj(),
+            _ => unreachable!("Except has two constructors"),
+        }
+    });
+    let stx_new = Syntax::from_obj(crate::elab::util::lift_macro_m(m, &act.into_obj())?);
+    Ok(Some((decl, stx_new)))
+}
+
+/// The export of `expandMacroReportingDeprecated?`.
+#[lean_obj::lean_export("Lean.Elab.Term.expandMacroReportingDeprecated?", boxed)]
+pub fn entry_expand_macro_reporting_deprecated_q(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+) -> TermResult<LOption<lean_types::Prod<Name, Syntax>>> {
+    Ok(LOption::from_option(
+        expand_macro_reporting_deprecated_q(m, &stx)?
+            .map(|(decl, stx_new)| lean_types::Prod::new(decl, stx_new)),
+    ))
+}
+
+/// `expandMacrosReportingDeprecated stx p`: every macro in `stx` expanded, except in nodes whose
+/// kind does not satisfy `p` (by default `by` blocks), deprecated syntax reported as
+/// `expandMacroReportingDeprecated?` does.
+pub fn expand_macros_reporting_deprecated(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    p: &dyn Fn(&Name) -> bool,
+) -> TermResult<Syntax> {
+    use lean_types::init::prelude::SyntaxView;
+    with_ref(m, stx, |m| {
+        with_inc_rec_depth(m, |m| {
+            let SyntaxView::Node { info, kind, args } = stx.view() else {
+                return Ok(stx.clone());
+            };
+            if !p(kind) {
+                return Ok(stx.clone());
+            }
+            if let Some((_, stx_new)) = expand_macro_reporting_deprecated_q(m, stx)? {
+                // `withPushMacroExpansionStack stx stxNew`
+                use lean_types::lean::elab::util::{MacroStackElem, MacroStackElemApi as _};
+                let ctx = m.ctx().clone();
+                let stack = List::cons(
+                    MacroStackElem::mk(stx.clone(), stx_new.clone()),
+                    ctx.macro_stack().clone(),
+                );
+                let ctx = ctx.with_macro_stack(stack);
+                return crate::meta::term::TermOps::with_term_ctx(m, &ctx, |m| {
+                    expand_macros_reporting_deprecated(m, &stx_new, p)
+                });
+            }
+            let mut new_args = Vec::with_capacity(args.len());
+            for a in args.iter() {
+                new_args.push(expand_macros_reporting_deprecated(m, a, p)?);
+            }
+            Ok(Syntax::node(
+                info.clone(),
+                kind.clone(),
+                LArray::from_vec(new_args),
+            ))
+        })
+    })
+}
+
+/// `expandMacrosReportingDeprecated stx` with its default filter, `(· != ``Parser.Term.byTactic)`.
+pub fn expand_macros_reporting_deprecated_default(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+) -> TermResult<Syntax> {
+    expand_macros_reporting_deprecated(m, stx, &|k| k != K_BY_TACTIC.get())
+}
+
+/// The export of `expandMacrosReportingDeprecated`.
+#[lean_obj::lean_export("Lean.Elab.Term.expandMacrosReportingDeprecated", boxed)]
+pub fn entry_expand_macros_reporting_deprecated(
+    m: &mut TermM<'_>,
+    stx: Syntax,
+    p: Closure,
+) -> TermResult<Syntax> {
+    expand_macros_reporting_deprecated(m, &stx, &|k| {
+        p.apply1(k.clone().into_obj()).unbox() == Some(1)
+    })
+}
+
 /// `elabTermAux expectedType? catchExPostpone implicitLambda stx` (private in Lean): one step of
 /// term elaboration in a fresh macro scope: a macro expanded (and its result elaborated), an
 /// implicit lambda introduced, the elaboration postponed, or the term elaborators tried.
@@ -5027,12 +5204,11 @@ pub fn elab_term_aux(
     implicit_lambda: bool,
     stx: Syntax,
 ) -> TermResult<Expr> {
-    // version-diff 4.33..4.34 (V4_34): before v4.34 `checkDeprecated` cannot be false, so the check
-    // always runs, as there.
-    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
+    // Lean v4.37.0: deprecated syntax is reported through `expandMacroReportingDeprecated?` (a
+    // macro) or `reportDeprecatedSyntax` (an elaborated node), and the expansion or elaboration
+    // runs under `withDeprecationContextForSyntax`.
     {
         use lean_types::init::prelude::SyntaxView;
-        use lean_types::lean::core_m::StateApi as _;
         use lean_types::lean::elab::term::term_elab_m::{
             ContextApi as _, UseImplicitLambdaResultView,
         };
@@ -5081,92 +5257,8 @@ pub fn elab_term_aux(
                         m.inner_mut().inner_mut(),
                         LString::new("elaborator"),
                     )?;
-                    if m.ctx().check_deprecated() {
-                        let ms = m.ctx().macro_stack().clone();
-                        let env = m.inner().inner().with_state(|s| s.env().clone());
-                        crate::elab::deprecated_syntax::check_deprecated_syntax_with(
-                            env,
-                            &stx,
-                            &ms,
-                            |r, msg| {
-                                crate::core::rt::log::log_lint_if(
-                                    m,
-                                    crate::lean_globals::lean::elab::deprecated_syntax::SYNTAX
-                                        .get(),
-                                    r,
-                                    msg,
-                                )
-                            },
-                        )?;
-                    }
-                    let env = m.inner().inner().with_state(|s| s.env().clone());
-                    let act = Closure::from_fn_with(
-                        vec![env.into_obj(), stx.clone().into_obj()],
-                        2,
-                        |caps, a| {
-                            use lean_types::init::prelude::{Context, State};
-                            crate::elab::util::expand_macro_impl_q(
-                                Value::from_obj(caps[0].clone()),
-                                Syntax::from_obj(caps[1].clone()),
-                                &Context::from_obj(a[0].clone()),
-                                State::from_obj(a[1].clone()),
-                            )
-                            .into_obj()
-                        },
-                    );
-                    let expanded = crate::elab::util::lift_macro_m(m, &act.into_obj())?;
-                    type Expansion = lean_types::Prod<
-                        Name,
-                        lean_types::init::prelude::Except<
-                            lean_types::init::prelude::Exception,
-                            Syntax,
-                        >,
-                    >;
-                    let result = match LOption::<Expansion>::from_obj(expanded).get().cloned() {
-                        Some(p) => {
-                            use lean_types::ProdApi as _;
-                            let (decl, stx_new_q) = (p.fst().clone(), p.snd().clone());
-                            // `liftMacroM <| liftExcept stxNew?`
-                            let act =
-                                Closure::from_fn_with(vec![stx_new_q.into_obj()], 2, |caps, a| {
-                                    use lean_types::init::prelude::{
-                                        ExceptView, ResultApi as _, State,
-                                    };
-                                    let st = State::from_obj(a[1].clone());
-                                    let stx_new_q = lean_types::init::prelude::Except::<
-                                        lean_types::init::prelude::Exception,
-                                        Syntax,
-                                    >::cast_ref(
-                                        &caps[0]
-                                    );
-                                    match stx_new_q.view() {
-                                        ExceptView::Ok { a0 } => {
-                                            lean_types::init::prelude::Result::<
-                                                lean_types::init::prelude::Exception,
-                                                State,
-                                                Syntax,
-                                            >::ok(
-                                                a0.clone(), st
-                                            )
-                                            .into_obj()
-                                        }
-                                        ExceptView::Error { a0 } => {
-                                            lean_types::init::prelude::Result::<
-                                                lean_types::init::prelude::Exception,
-                                                State,
-                                                Syntax,
-                                            >::error(
-                                                a0.clone(), st
-                                            )
-                                            .into_obj()
-                                        }
-                                        _ => unreachable!("Except has two constructors"),
-                                    }
-                                });
-                            let stx_new = Syntax::from_obj(crate::elab::util::lift_macro_m(
-                                m,
-                                &act.into_obj(),
-                            )?);
+                    let result = match expand_macro_reporting_deprecated_q(m, &stx)? {
+                        Some((decl, stx_new)) => {
                             let caps = vec![
                                 stx.clone().into_obj(),
                                 stx_new.into_obj(),
@@ -5184,17 +5276,27 @@ pub fn elab_term_aux(
                                         let x = Closure::from_monadic_fn_with::<
                                             lean_types::monad::TermFamily,
                                         >(
-                                            vec![caps[1].clone(), caps[2].clone()],
+                                            vec![caps[1].clone(), caps[2].clone(), caps[0].clone()],
                                             0,
                                             move |m, caps, _| {
                                                 let s_new2 = Syntax::from_obj(caps[0].clone());
+                                                let s_before2 = Syntax::from_obj(caps[2].clone());
+                                                // `withRef stxNew <| withDeprecationContextForSyntax stx <| …`
                                                 with_ref(m, &s_new2.clone(), |m| {
-                                                    elab_term_aux(
+                                                    with_deprecation_context_for_syntax(
                                                         m,
-                                                        LOption::<Expr>::from_obj(caps[1].clone()),
-                                                        catch_ex_postpone,
-                                                        implicit_lambda,
-                                                        s_new2.clone(),
+                                                        &s_before2,
+                                                        |m| {
+                                                            elab_term_aux(
+                                                                m,
+                                                                LOption::<Expr>::from_obj(
+                                                                    caps[1].clone(),
+                                                                ),
+                                                                catch_ex_postpone,
+                                                                implicit_lambda,
+                                                                s_new2.clone(),
+                                                            )
+                                                        },
                                                     )
                                                 })
                                                 .map(Value::into_obj)
@@ -5217,53 +5319,63 @@ pub fn elab_term_aux(
                             )?
                         }
                         None => {
-                            let use_implicit = if implicit_lambda && m.ctx().implicit_lambda() {
-                                Some(use_implicit_lambda(
-                                    m,
-                                    stx.clone(),
-                                    expected_type_q.clone(),
-                                )?)
-                            } else {
-                                None
-                            };
-                            match use_implicit.as_ref().map(|u| u.view()) {
-                                Some(UseImplicitLambdaResultView::Yes { expected_type }) => {
-                                    elab_implicit_lambda(
-                                        m,
-                                        stx.clone(),
-                                        catch_ex_postpone,
-                                        expected_type.clone(),
-                                    )?
-                                }
-                                Some(UseImplicitLambdaResultView::Postpone) => {
-                                    if m.ctx().may_postpone() {
-                                        if catch_ex_postpone {
-                                            postpone_elab_term(
+                            report_deprecated_syntax(m, &stx)?;
+                            let stx2 = stx.clone();
+                            with_deprecation_context_for_syntax(
+                                m,
+                                &stx2,
+                                |m| -> TermResult<Expr> {
+                                    let use_implicit =
+                                        if implicit_lambda && m.ctx().implicit_lambda() {
+                                            Some(use_implicit_lambda(
                                                 m,
                                                 stx.clone(),
                                                 expected_type_q.clone(),
-                                            )?
+                                            )?)
                                         } else {
-                                            return Err(
-                                                crate::elab::exception::postpone_exception(),
-                                            );
+                                            None
+                                        };
+                                    Ok(match use_implicit.as_ref().map(|u| u.view()) {
+                                        Some(UseImplicitLambdaResultView::Yes {
+                                            expected_type,
+                                        }) => elab_implicit_lambda(
+                                            m,
+                                            stx.clone(),
+                                            catch_ex_postpone,
+                                            expected_type.clone(),
+                                        )?,
+                                        Some(UseImplicitLambdaResultView::Postpone) => {
+                                            if m.ctx().may_postpone() {
+                                                if catch_ex_postpone {
+                                                    postpone_elab_term(
+                                                        m,
+                                                        stx.clone(),
+                                                        expected_type_q.clone(),
+                                                    )?
+                                                } else {
+                                                    return Err(
+                                                        crate::elab::exception::postpone_exception(
+                                                        ),
+                                                    );
+                                                }
+                                            } else {
+                                                elab_using_elab_fns(
+                                                    m,
+                                                    stx.clone(),
+                                                    expected_type_q.clone(),
+                                                    catch_ex_postpone,
+                                                )?
+                                            }
                                         }
-                                    } else {
-                                        elab_using_elab_fns(
+                                        _ => elab_using_elab_fns(
                                             m,
                                             stx.clone(),
                                             expected_type_q.clone(),
                                             catch_ex_postpone,
-                                        )?
-                                    }
-                                }
-                                _ => elab_using_elab_fns(
-                                    m,
-                                    stx.clone(),
-                                    expected_type_q.clone(),
-                                    catch_ex_postpone,
-                                )?,
-                            }
+                                        )?,
+                                    })
+                                },
+                            )?
                         }
                     };
                     let rcls = ELAB_STEP_RESULT.get();
