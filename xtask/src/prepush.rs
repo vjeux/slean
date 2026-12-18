@@ -895,7 +895,7 @@ mod tests {
     fn the_lean_crate_does_not_wait_for_cadical() {
         let deps = |c: &str| {
             let m = std::fs::read_to_string(
-                crate::util::repo_root().join(format!("crates/{c}/Cargo.toml")),
+                crate::util::crate_dir(&crate::util::repo_root(), c).join("Cargo.toml"),
             )
             .unwrap();
             let normal = m
@@ -917,8 +917,10 @@ mod tests {
     #[test]
     fn slean_ir_does_not_wait_for_the_lean_crate() {
         let manifest = |c: &str| {
-            std::fs::read_to_string(crate::util::repo_root().join(format!("crates/{c}/Cargo.toml")))
-                .unwrap()
+            std::fs::read_to_string(
+                crate::util::crate_dir(&crate::util::repo_root(), c).join("Cargo.toml"),
+            )
+            .unwrap()
         };
         let names = |m: &str, dep: &str| m.lines().any(|l| l.trim_start().starts_with(dep));
         let ir = manifest("slean-ir");
