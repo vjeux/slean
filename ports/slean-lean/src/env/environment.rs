@@ -646,7 +646,10 @@ pub fn get_module_entries(
         Some((i, s)) => crate::env::lazy_import::force(i, s.clone()),
         None => get_state_impl_panic(&default_persistent_state(&inst)),
     };
-    imported_entries(&state, m).unwrap_or_else(array_get_panic)
+    let entries = imported_entries(&state, m).unwrap_or_else(array_get_panic);
+    // spec 017 FR59: a pack-held module's entries of an extension read only through here, built
+    // when first read.
+    crate::env::pack_read::deferred_entries(&entries).unwrap_or(entries)
 }
 /// `PersistentEnvExtension.getModuleIREntries ext env m`: the interpreter's, `#[]` past the end.
 #[lean_obj::lean_export("Lean.PersistentEnvExtension.getModuleIREntries", erased = [0, 1, 2], boxed, red_arg(x3, x4 borrowed, x5 borrowed, x6 borrowed), red_arg_boxed)]
