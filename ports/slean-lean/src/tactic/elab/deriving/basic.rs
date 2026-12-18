@@ -1511,7 +1511,6 @@ mod process {
                                                     true,
                                                     false,
                                                     is_meta,
-                                                    true,
                                                 )
                                             })
                                         })?

@@ -97,7 +97,6 @@ pub fn elab_do_repeat(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<E
         vec![
             tk_atom(&tk, "for"),
             q.null(vec![decl]),
-            q.null(vec![]),
             q.atom("do"),
             seq.clone(),
         ],

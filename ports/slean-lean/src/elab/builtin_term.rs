@@ -139,26 +139,6 @@ fn term_push_pop_scope(m: &mut TermM<'_>, push: bool) {
     }
 }
 
-/// `withExporting x` at `MetaM`: `x` with the environment's exporting flag on (module files
-/// only; `modifyEnv` resets the caches, so it is skipped when the flag does not change), the flag
-/// restored afterwards, also when `x` throws.
-fn meta_with_exporting<T>(
-    m: &mut lean_types::monad::MetaM<'_>,
-    x: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> Result<T>,
-) -> Result<T> {
-    use crate::core::rt::core_m::CoreOps as _;
-    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
-    let env = m.inner().env().clone();
-    let old = env.is_exporting();
-    if !crate::env::environment::header(&env).is_module() || old {
-        return x(m);
-    }
-    crate::elab::port_util::meta_modify_env(m, |e| crate::env::environment::set_exporting(e, true));
-    let r = x(m);
-    crate::elab::port_util::meta_modify_env(m, |e| crate::env::environment::set_exporting(e, old));
-    r
-}
-
 static WAIT_FOR_EXPECTED_TYPE: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "waitForExpectedType"]));
 static TACTIC_SEQ1_INDENTED: LeanLazy<Name> =
@@ -1901,12 +1881,6 @@ pub fn elab_infer_instance_as(
     let is_meta = decl_name_q.get().is_some_and(|d| {
         crate::compiler_ir::compiler::meta_attr::is_marked_meta(env.clone(), d.clone())
     });
-    // `withExporting <| isDefEqGuarded type expectedType`.
-    // version-diff 4.33..4.34 (V4_34): v4.33 has no `exposeAux` and makes no such check.
-    let et = expected_type.clone();
-    let exposed = meta_with_exporting(m.inner_mut(), move |mm| {
-        crate::meta::basic_misc::exports::is_def_eq_guarded(mm, ty, et)
-    })?;
     let inst = crate::meta::wrap_instance::exports::wrap_instance(
         m.inner_mut(),
         inst,
@@ -1914,7 +1888,6 @@ pub fn elab_infer_instance_as(
         true,
         log,
         is_meta,
-        exposed,
     )?;
     crate::elab::term::term_elab_m::ensure_has_type(
         m,

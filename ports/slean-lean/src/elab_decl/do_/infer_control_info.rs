@@ -181,7 +181,6 @@ kinds! {
     K_DO_DBG_TRACE = ["Lean", "Parser", "Term", "doDbgTrace"];
     K_DO_ASSERT = ["Lean", "Parser", "Term", "doAssert"];
     K_DO_DEBUG_ASSERT = ["Lean", "Parser", "Term", "doDebugAssert"];
-    K_DO_ASSERTION = ["Lean", "Parser", "Term", "doAssertion"];
     K_DO_MATCH_EXPR = ["Lean", "Parser", "Term", "doMatchExpr"];
     K_DO_LET_EXPR = ["Lean", "Parser", "Term", "doLetExpr"];
     K_DO_LET_META_EXPR = ["Lean", "Parser", "Term", "doLetMetaExpr"];
@@ -198,7 +197,6 @@ kinds! {
     K_GENERALIZING_PARAM = ["Lean", "Parser", "Term", "generalizingParam"];
     K_MATCH_ALTS = ["Lean", "Parser", "Term", "matchAlts"];
     K_MATCH_ALT = ["Lean", "Parser", "Term", "matchAlt"];
-    K_DO_FOR_INVARIANT = ["Lean", "Parser", "Term", "doForInvariant"];
     K_DO_FOR_DECL = ["Lean", "Parser", "Term", "doForDecl"];
     K_DO_FINALLY = ["Lean", "Parser", "Term", "doFinally"];
     K_DO_CATCH = ["Lean", "Parser", "Term", "doCatch"];
@@ -496,7 +494,7 @@ fn of_elem_match(m: &mut TermM<'_>, s: &Syntax) -> R<Option<ControlInfo>> {
         return Ok(Some(control_info_alternative(default_info(), e)));
     }
     if is(&K_DO_FOR) {
-        // `(doElem| for $[$[$_ :]? $_ in $_],* $[$_:doForInvariant]? do $bodySeq)`
+        // `(doElem| for $[$[$_ :]? $_ in $_],* do $bodySeq)`
         for d in slean_init::core_data::init::prelude::syntax_get_args(&sarg(s, 1))
             .iter()
             .step_by(2)
@@ -505,10 +503,7 @@ fn of_elem_match(m: &mut TermM<'_>, s: &Syntax) -> R<Option<ControlInfo>> {
                 return Ok(None);
             }
         }
-        if opt_kind(&sarg(s, 2), &K_DO_FOR_INVARIANT).is_none() {
-            return Ok(None);
-        }
-        let info = of_seq(m, ts(sarg(s, 4)))?;
+        let info = of_seq(m, ts(sarg(s, 3)))?;
         // keep only reassigns and returnsEarly
         return Ok(Some(
             info.with_num_regular_exits(Nat::small(1))
@@ -562,12 +557,7 @@ fn of_elem_match(m: &mut TermM<'_>, s: &Syntax) -> R<Option<ControlInfo>> {
         let fin_info = of_option_seq(m, LOption::from_option(fin_q.map(|f| ts(sarg(&f, 1)))))?;
         return Ok(Some(control_info_sequence(info, fin_info)));
     }
-    if is(&K_DO_SKIP)
-        || is(&K_DO_DBG_TRACE)
-        || is(&K_DO_ASSERT)
-        || is(&K_DO_DEBUG_ASSERT)
-        || is(&K_DO_ASSERTION)
-    {
+    if is(&K_DO_SKIP) || is(&K_DO_DBG_TRACE) || is(&K_DO_ASSERT) || is(&K_DO_DEBUG_ASSERT) {
         return pure();
     }
     if is(&K_DO_MATCH_EXPR) {

@@ -1456,7 +1456,6 @@ fn split_first(stx: &Syntax, unset: bool) -> (Syntax, Syntax) {
 /// `evalSepTactics`: a tactic sequence with separators, tactic by tactic, each step with its
 /// incremental snapshots.
 pub fn eval_sep_tactics(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    // v4.34's trailing-whitespace handling is gated in `sep_go_even` (`if_else_ge_4_34!`).
     sep_go_even(t, stx)
 }
 
@@ -1637,38 +1636,27 @@ fn sep_go_even_body(
         let _ = lean_types::externs::init::system::promise::resolve(fin, &finished);
         Ok(())
     })();
-    // finally
-    let trailing_empty = substring_is_empty(&trailing);
-    // v4.33 adds the trailing whitespace to every new tree, without substituting the info holes
-    // first (spec 036).
-    if !trailing_empty {
-        meta(t).inner_mut().state().update(|s| {
-            let st = s.info_state().clone();
-            let assignment = st.assignment().clone();
-            let caps = vec![assignment.into_obj(), trailing.clone().into_obj()];
-            let f = lean_obj::closure::Closure::from_fn_with(caps, 1, |c, mut args| {
+    // finally: `trees ++ s.trees.map (·.addTrailing trailing)`
+    meta(t).inner_mut().state().update(|s| {
+        let st = s.info_state().clone();
+        let f = lean_obj::closure::Closure::from_fn_with(
+            vec![trailing.clone().into_obj()],
+            1,
+            |c, mut args| {
                 let tree =
                     lean_types::lean::elab::info_tree::types::InfoTree::from_obj(args.remove(0));
-                let tree = crate::elab::info_tree::basic::substitute(
-                    tree,
-                    lean_obj::Value::cast_ref(&c[0]),
-                );
                 crate::elab::info_tree::basic::add_trailing_entry(
-                    lean_obj::Value::from_obj(c[1].clone()),
+                    lean_obj::Value::from_obj(c[0].clone()),
                     tree,
                 )
                 .into_obj()
-            });
-            let trees2 = lean_obj::retype(crate::data::data::persistent_array::map(
-                f.into_obj(),
-                lean_obj::retype(st.trees().clone()),
-            ));
-            s.with_info_state(st.with_trees(trees2))
-        });
-    }
-    meta(t).inner_mut().state().update(|s| {
-        let st = s.info_state().clone();
-        let merged = crate::data::data::persistent_array::append(trees.clone(), st.trees());
+            },
+        );
+        let added = lean_obj::retype(crate::data::data::persistent_array::map(
+            f.into_obj(),
+            lean_obj::retype(st.trees().clone()),
+        ));
+        let merged = crate::data::data::persistent_array::append(trees.clone(), &added);
         s.with_info_state(st.with_trees(merged))
     });
     r?;
@@ -1696,15 +1684,6 @@ fn default_substring() -> lean_types::init::prelude::SubstringRaw {
         PosRaw::mk(lean_obj::Nat::small(0)),
         PosRaw::mk(lean_obj::Nat::small(0)),
     )
-}
-
-fn substring_is_empty(s: &lean_types::init::prelude::SubstringRaw) -> bool {
-    use lean_types::init::prelude::{PosRawApi, SubstringRawApi};
-    let (a, b) = (
-        s.start_pos().byte_idx().clone(),
-        s.stop_pos().byte_idx().clone(),
-    );
-    b.sub(&a) == lean_obj::Nat::small(0)
 }
 
 /// The default `Snapshot` fields of a structure instance in `evalSepTactics.goEven`, with `desc`.
@@ -2121,13 +2100,6 @@ impl crate::elab::open::OpenDeclM for TacticH<'_, '_> {
     range = "235:43-242:18",
     selection = "235:47-235:60"
 )]
-#[lean_obj::builtin_registrar(
-    "Lean.Elab.addBuiltinIncrementalElab",
-    names = "Lean.Elab.Tactic.elabSetOption",
-    decl = "Lean.Elab.Tactic.elabSetOption",
-    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:235",
-    ordinal = "1"
-)]
 pub fn elab_set_option(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let id = syntax::arg(stx, 1);
     let (options, decl) =
@@ -2146,11 +2118,7 @@ pub fn elab_set_option(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         t,
         |_| options,
         |t| {
-            let r = crate::tactic::elab::tactic::basic::without_tactic_incrementality(
-                t,
-                diagnostics,
-                |t| with_narrowed_arg_tactic_reuse(t, 5, eval_tactic_closure(), stx),
-            );
+            let r = eval_tactic(t, syntax::arg(stx, 5));
             if diagnostics {
                 crate::meta::diagnostics::exports::report_diag(meta(t))?;
             }
@@ -2804,7 +2772,8 @@ pub mod exports {
         #[lean_obj::lean_export("Lean.Elab.Tactic.evalDbgTrace", boxed)] eval_dbg_trace,
         #[lean_obj::lean_export("Lean.Elab.Tactic.evalSleep", boxed, red_arg(x0 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)] eval_sleep,
         #[lean_obj::lean_export("Lean.Elab.Tactic.evalClearValue", boxed)] eval_clear_value,
-        #[lean_obj::lean_export("Lean.Elab.Tactic.evalChoice", boxed)] eval_choice;
+        #[lean_obj::lean_export("Lean.Elab.Tactic.evalChoice", boxed)] eval_choice,
+        #[lean_obj::lean_export("Lean.Elab.Tactic.elabSetOption", boxed)] elab_set_option;
         owned: #[lean_obj::lean_export("Lean.Elab.Tactic.evalIntros", boxed)] eval_intros,
         #[lean_obj::lean_export("Lean.Elab.Tactic.evalRevert", boxed)] eval_revert,
         #[lean_obj::lean_export("Lean.Elab.Tactic.evalClear", boxed)] eval_clear,
@@ -2813,7 +2782,6 @@ pub mod exports {
         #[lean_obj::lean_export("Lean.Elab.Tactic.evalIntro", boxed)] eval_intro,
         #[lean_obj::lean_export("Lean.Elab.Tactic.evalUnknown", boxed)] eval_unknown,
         #[lean_obj::lean_export("Lean.Elab.Tactic.evalIntroMatch", boxed)] eval_intro_match,
-        #[lean_obj::lean_export("Lean.Elab.Tactic.elabSetOption", boxed)] elab_set_option,
         #[lean_obj::lean_export("Lean.Elab.Tactic.evalOpen", boxed)] eval_open,
         #[lean_obj::lean_export("Lean.Elab.Tactic.evalRunTac", boxed)] eval_run_tac,
         #[lean_obj::lean_export("Lean.Elab.Tactic.evalReplace", boxed)] eval_replace,

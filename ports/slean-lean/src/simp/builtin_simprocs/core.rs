@@ -23,10 +23,10 @@ crate::static_name! {
 // `ite_eq_{left_of_eq_true,right_of_eq_false}` in v4.34.
 
 crate::static_name! {
-    N_ITE_EQ_LEFT = "ite_eq_left_of_eq_true";
-    N_ITE_EQ_RIGHT = "ite_eq_right_of_eq_false";
-    N_DITE_EQ_LEFT = "dite_eq_left_of_eq_true";
-    N_DITE_EQ_RIGHT = "dite_eq_right_of_eq_false";
+    N_ITE_EQ_LEFT = "ite_cond_eq_true";
+    N_ITE_EQ_RIGHT = "ite_cond_eq_false";
+    N_DITE_EQ_LEFT = "dite_cond_eq_true";
+    N_DITE_EQ_RIGHT = "dite_cond_eq_false";
 }
 
 fn is_true(e: &Expr) -> bool {

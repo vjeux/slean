@@ -35,13 +35,11 @@ crate::meta_match_name! {
     MATCH_DEBUG = "Meta.Match.debug",
 }
 
-// spec 036 FR4: `if_pos`/`if_neg`/`dif_pos`/`dif_neg` were renamed to `ite_eq_left` etc. in v4.34.
-
 crate::meta_match_name! {
-    ITE_EQ_LEFT = "ite_eq_left",
-    ITE_EQ_RIGHT = "ite_eq_right",
-    DITE_EQ_LEFT = "dite_eq_left",
-    DITE_EQ_RIGHT = "dite_eq_right",
+    ITE_EQ_LEFT = "if_pos",
+    ITE_EQ_RIGHT = "if_neg",
+    DITE_EQ_LEFT = "dif_pos",
+    DITE_EQ_RIGHT = "dif_neg",
 }
 
 fn result(expr: Expr, proof: Option<Expr>) -> SimpResult {

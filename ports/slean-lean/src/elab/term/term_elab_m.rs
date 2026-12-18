@@ -4945,24 +4945,21 @@ pub fn elab_term_aux(
                         m.inner_mut().inner_mut(),
                         LString::new("elaborator"),
                     )?;
-                    if m.ctx().check_deprecated() {
-                        let ms = m.ctx().macro_stack().clone();
-                        let env = m.inner().inner().with_state(|s| s.env().clone());
-                        crate::elab::deprecated_syntax::check_deprecated_syntax_with(
-                            env,
-                            &stx,
-                            &ms,
-                            |r, msg| {
-                                crate::core::rt::log::log_lint_if(
-                                    m,
-                                    crate::lean_globals::lean::elab::deprecated_syntax::SYNTAX
-                                        .get(),
-                                    r,
-                                    msg,
-                                )
-                            },
-                        )?;
-                    }
+                    let ms = m.ctx().macro_stack().clone();
+                    let env = m.inner().inner().with_state(|s| s.env().clone());
+                    crate::elab::deprecated_syntax::check_deprecated_syntax_with(
+                        env,
+                        &stx,
+                        &ms,
+                        |r, msg| {
+                            crate::core::rt::log::log_lint_if(
+                                m,
+                                crate::lean_globals::lean::elab::deprecated_syntax::SYNTAX.get(),
+                                r,
+                                msg,
+                            )
+                        },
+                    )?;
                     let env = m.inner().inner().with_state(|s| s.env().clone());
                     let act = Closure::from_fn_with(
                         vec![env.into_obj(), stx.clone().into_obj()],

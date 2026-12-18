@@ -719,7 +719,7 @@ pub mod lean_consts {
         pap fn p_l_lean_language_insttosnapshottreeoption_redarg_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Language_instToSnapshotTreeOption___redArg___lam__0___boxed" / 3;
         pap fn p_l_lean_language_snapshottree_transform_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Language_SnapshotTree_transform___boxed" / 2;
     }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instImpl._@.Lean.Elab.DefView.2042677648._hygCtx._hyg.21", module = "Lean.Elab.DefView")] pub c_l_lean_elab_instimpl_00_x40_lean_elab_defview_2042677648_hygctx_hyg_21 "Lean.Elab.instImpl._@.Lean.Elab.DefView.2042677648._hygCtx._hyg.21" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instImpl._@.Lean.Elab.DefView.2042677648._hygCtx._hyg.20", module = "Lean.Elab.DefView")] pub c_l_lean_elab_instimpl_00_x40_lean_elab_defview_2042677648_hygctx_hyg_20 "Lean.Elab.instImpl._@.Lean.Elab.DefView.2042677648._hygCtx._hyg.20" = {
         let v344_x_1 = s("DefsParsedSnapshot");
         let v344_x_2 = s("Elab");
         let v344_x_3 = s("Lean");
@@ -760,7 +760,7 @@ pub mod lean_consts {
         let v367_x_4 = c_l_lean_elab_insttosnapshottreebodyprocessedsnapshot_closed_10();
         obj(p_l_lean_elab_insttosnapshottreeheaderprocessedsnapshot_lam_2_boxed_4(v367_x_4.clone(), v367_x_3.clone(), v367_x_2.clone(), v367_x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instTypeNameDefsParsedSnapshot", module = "Lean.Elab.DefView")] pub c_l_lean_elab_insttypenamedefsparsedsnapshot "Lean.Elab.instTypeNameDefsParsedSnapshot" = { c_l_lean_elab_instimpl_00_x40_lean_elab_defview_2042677648_hygctx_hyg_21() } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instTypeNameDefsParsedSnapshot", module = "Lean.Elab.DefView")] pub c_l_lean_elab_insttypenamedefsparsedsnapshot "Lean.Elab.instTypeNameDefsParsedSnapshot" = { c_l_lean_elab_instimpl_00_x40_lean_elab_defview_2042677648_hygctx_hyg_20() } }
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

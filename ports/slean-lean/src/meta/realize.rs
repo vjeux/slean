@@ -284,7 +284,7 @@ pub fn realize_value(
     .get()
     .cloned()
     .map(::lean_obj::retype::<_, lean_types::lean::meta::basic::RealizeValueResult>) else {
-        return realize_value_unreachable(2655, 48);
+        return realize_value_unreachable(2622, 48);
     };
     if let Some(snap) = res.snap_q().get().cloned() {
         log_realization_snapshot(m, snap)?;
@@ -296,7 +296,7 @@ pub fn realize_value(
                 .cloned()
             {
                 Some(v) => Ok(v),
-                None => realize_value_unreachable(2664, 36),
+                None => realize_value_unreachable(2631, 36),
             }
         }
         lean_types::init::prelude::ExceptView::Error { a0 } => Err(a0.clone()),

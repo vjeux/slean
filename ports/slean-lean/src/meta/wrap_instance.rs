@@ -230,18 +230,6 @@ pub fn eta_struct_expand_q(m: &mut MetaM<'_>, e: &Expr) -> R<Option<Expr>> {
     Ok(Some(result))
 }
 
-/// `withoutExporting (when := w) k` in `MetaM`.
-fn without_exporting<T>(
-    m: &mut MetaM<'_>,
-    when: bool,
-    k: impl FnOnce(&mut MetaM<'_>) -> R<T>,
-) -> R<T> {
-    if !when {
-        return k(m);
-    }
-    crate::meta::imports::without_exporting(m, k)
-}
-
 /// `setReducibilityStatus n s` in `MetaM` (`modifyEnv`, global, no namespace).
 fn set_reducibility_status(m: &mut MetaM<'_>, n: &Name, s: u8) {
     let n = n.clone();
@@ -263,7 +251,6 @@ struct Flags {
     compile: bool,
     log_compile_errors: bool,
     is_meta: bool,
-    expose_aux: bool,
 }
 
 /// An auxiliary definition for `value : ty` (non-constructor instances and data fields).
@@ -276,9 +263,7 @@ fn wrap_aux_definition(
     inline: bool,
 ) -> R<Expr> {
     let name = crate::meta::imports::mk_aux_decl_name(m, N_AUX.get().clone())?;
-    let wrapped = without_exporting(m, !flags.expose_aux, |m| {
-        crate::meta::closure::mk_aux_definition(m, &name, ty, value, false, false, true)
-    })?;
+    let wrapped = crate::meta::closure::mk_aux_definition(m, &name, ty, value, false, false, true)?;
     let implicit_eq = m.with_transparency(TransparencyMode::Implicit, |m| {
         m.is_def_eq(ty.clone(), value_ty.clone())
     })?;
@@ -629,7 +614,7 @@ fn go_core(
     Ok(Some(app_n(f, &new_args)))
 }
 
-/// `wrapInstance inst expectedType compile logCompileErrors isMeta exposeAux`.
+/// `wrapInstance inst expectedType compile logCompileErrors isMeta`.
 pub fn wrap_instance(
     m: &mut MetaM<'_>,
     inst: &Expr,
@@ -637,13 +622,11 @@ pub fn wrap_instance(
     compile: bool,
     log_compile_errors: bool,
     is_meta: bool,
-    expose_aux: bool,
 ) -> R<Expr> {
     let flags = Flags {
         compile,
         log_compile_errors,
         is_meta,
-        expose_aux,
     };
     m.with_transparency(TransparencyMode::Instances, |m| {
         match go(m, &flags, inst, expected_type, false)? {
@@ -700,7 +683,6 @@ pub mod exports {
         compile: bool,
         log_compile_errors: bool,
         is_meta: bool,
-        expose_aux: bool,
         inst: Expr,
         expected_type: Expr,
         is_eta: bool,
@@ -709,7 +691,6 @@ pub mod exports {
             compile,
             log_compile_errors,
             is_meta,
-            expose_aux,
         };
         Ok(lean_types::Option::from_option(super::go(
             m,
@@ -727,7 +708,6 @@ pub mod exports {
         compile: bool,
         log_compile_errors: bool,
         is_meta: bool,
-        expose_aux: bool,
     ) -> R<Expr> {
         super::wrap_instance(
             m,
@@ -736,7 +716,6 @@ pub mod exports {
             compile,
             log_compile_errors,
             is_meta,
-            expose_aux,
         )
     }
 }

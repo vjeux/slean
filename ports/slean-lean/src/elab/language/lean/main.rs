@@ -1643,7 +1643,7 @@ fn process_header_body(
     let opts = setup.opts().clone();
     // allows `headerEnv` to be leaked, which would live until the end of the process anyway
     let r = crate::elab::import::process_header_core(
-        crate::elab::import::header_start_pos(&stx),
+        &crate::elab::import::header_start_pos(&stx),
         setup.imports().clone(),
         setup.is_module(),
         setup.opts().clone(),

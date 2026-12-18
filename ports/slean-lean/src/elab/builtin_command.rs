@@ -1896,10 +1896,6 @@ pub fn elab_version(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     if lean_types::externs::init::system::platform::get_is_osx(unit()) {
         platforms.push(" macOS");
     }
-    let is_linux = lean_types::externs::init::system::platform::get_is_linux(unit());
-    if is_linux {
-        platforms.push(" Linux");
-    }
     if lean_types::externs::init::system::platform::get_is_emscripten(unit()) {
         platforms.push(" Emscripten");
     }

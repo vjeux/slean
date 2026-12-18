@@ -28,7 +28,7 @@ fn init_fn_name() -> Name {
     crate::core::rt::names::hygienic_private_name(
         &["Lean", "Elab", "InheritDoc"],
         &["Lean", "initFn"],
-        3339340806,
+        986682242,
         2,
     )
 }
@@ -36,14 +36,14 @@ fn init_fn_name() -> Name {
 // Up to v4.36: v4.37 changed the initFn (held there), whose lambdas these paps name.
 
 lean_obj::import! {
-    pap fn add_pap(c0: lean_obj::Obj, c1: lean_obj::Obj, c2: lean_obj::Obj, c3: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_InheritDoc_0__Lean_initFn___lam__0_00___x40_Lean_Elab_InheritDoc_3339340806____hygCtx___hyg_2____boxed" / 10;
-    pap fn erase_pap(attr_name: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_InheritDoc_0__Lean_initFn___lam__1_00___x40_Lean_Elab_InheritDoc_3339340806____hygCtx___hyg_2____boxed" / 5;
+    pap fn add_pap(c0: lean_obj::Obj, c1: lean_obj::Obj, c2: lean_obj::Obj, c3: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_InheritDoc_0__Lean_initFn___lam__0_00___x40_Lean_Elab_InheritDoc_986682242____hygCtx___hyg_2____boxed" / 10;
+    pap fn erase_pap(attr_name: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_InheritDoc_0__Lean_initFn___lam__1_00___x40_Lean_Elab_InheritDoc_986682242____hygCtx___hyg_2____boxed" / 5;
 }
 
 /// `builtin_initialize registerBuiltinAttribute { name := `inherit_doc, descr, add,
 /// applicationTime := .afterCompilation }`: its `initFn` (`ref` is the initFn's own name).
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.InheritDoc.0.Lean.initFn._@.Lean.Elab.InheritDoc.3339340806._hygCtx._hyg.2",
+    "_private.Lean.Elab.InheritDoc.0.Lean.initFn._@.Lean.Elab.InheritDoc.986682242._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")
@@ -70,7 +70,7 @@ pub fn init_fn() -> Result<Obj, IoError> {
 
 /// `@[builtin_doc]`'s registration of the `initFn`'s docstring.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.InheritDoc.0.Lean.initFn._regBuiltin._private.Lean.Elab.InheritDoc.0.Lean.initFn.docString_1._@.Lean.Elab.InheritDoc.3339340806._hygCtx._hyg.2",
+    "_private.Lean.Elab.InheritDoc.0.Lean.initFn._regBuiltin._private.Lean.Elab.InheritDoc.0.Lean.initFn.docString_1._@.Lean.Elab.InheritDoc.986682242._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")
@@ -87,7 +87,7 @@ pub fn init_fn_doc_string() -> Result<Obj, IoError> {
 
 /// The attribute's default `erase`: ``throwError m!"Attribute `[{name}]` cannot be erased"``.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.InheritDoc.0.Lean.initFn._lam_1._@.Lean.Elab.InheritDoc.3339340806._hygCtx._hyg.2",
+    "_private.Lean.Elab.InheritDoc.0.Lean.initFn._lam_1._@.Lean.Elab.InheritDoc.986682242._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -222,7 +222,7 @@ pub(crate) fn add_inherited_doc_string(
 /// `decl` inherits `id`'s docstring, with a warning when `decl` has its own and (outside a module,
 /// or in the server) when `id` has none.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.InheritDoc.0.Lean.initFn._lam_0._@.Lean.Elab.InheritDoc.3339340806._hygCtx._hyg.2",
+    "_private.Lean.Elab.InheritDoc.0.Lean.initFn._lam_0._@.Lean.Elab.InheritDoc.986682242._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]

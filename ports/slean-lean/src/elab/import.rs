@@ -5,7 +5,6 @@
 //! plugins, `withImporting`, `profileitIO` and the modules' initializers) and the extern
 //! `importImageNativeInits` stay compiled; `processHeaderCore` calls the former.
 
-use crate::data::data::name_map::basic::name_map_find_q_as as name_map_find_q;
 use lean_obj::{LArray, LString, LeanLazy, Nat, Obj, Value};
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::{Inhabited, Name, NameView, PosRaw, Syntax, TSyntax};
@@ -1002,15 +1001,13 @@ pub fn check_deprecated_imports(
     imports: &LArray<Import>,
     opts: Options,
     input_ctx: InputContext,
-    start_pos: PosRaw,
+    start_pos: &PosRaw,
     messages: MessageLog,
     header_stx: LOption<TSyntax>,
     orig_header_stx: LOption<TSyntax>,
 ) -> MessageLog {
     let mut opts = opts;
     let mut ignore: NameSet = empty_tree();
-    // `NameMap String.Pos.Raw`
-    let mut positions: Obj = empty_tree();
     let header = orig_header_stx.get().or(header_stx.get()).cloned();
     if let Some((module_tk, _, imports_stx)) = header.as_ref().and_then(|h| match_header(h.raw())) {
         if module_tk.as_ref().is_some_and(trailing_ignores_deprecation) {
@@ -1024,26 +1021,17 @@ pub fn check_deprecated_imports(
             );
         }
         for imp in imports_stx.iter() {
+            if !trailing_ignores_deprecation(imp) {
+                continue;
+            }
             let Some((_, _, _, n)) = match_import(imp) else {
                 continue;
             };
             let n = TSyntax::cast_ref(n.as_obj());
-            if trailing_ignores_deprecation(imp) {
-                ignore = crate::data::data::name_map::basic::name_set_insert(
-                    ignore,
-                    slean_init::core_data::init::meta::defs::tsyntax_get_id(n),
-                );
-            }
-            if let Some(pos) =
-                slean_init::core_data::init::prelude::syntax_get_pos_q(imp, false).get()
-            {
-                positions = crate::data::data::name_map::basic::name_map_insert(
-                    positions,
-                    slean_init::core_data::init::meta::defs::tsyntax_get_id(n),
-                    ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(pos.clone())),
-                )
-                .into_obj();
-            }
+            ignore = crate::data::data::name_map::basic::name_set_insert(
+                ignore,
+                slean_init::core_data::init::meta::defs::tsyntax_get_id(n),
+            );
         }
     }
     let linter = crate::lean_globals::lean::deprecated_module::MODULE.get();
@@ -1068,11 +1056,7 @@ pub fn check_deprecated_imports(
         else {
             continue;
         };
-        let pos = match name_map_find_q::<PosRaw>(&positions, module).get() {
-            Some(p) => p.clone(),
-            None => start_pos.clone(),
-        };
-        let pos = crate::data::data::position::to_position(input_ctx.file_map().clone(), &pos);
+        let pos = crate::data::data::position::to_position(input_ctx.file_map().clone(), start_pos);
         let warning = crate::env::deprecated_module::format_deprecated_module_warning(
             env,
             &idx,
@@ -1216,7 +1200,7 @@ pub fn check_module_name_portability(
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lean.Elab.processHeaderCore", io, boxed)]
 pub fn process_header_core(
-    start_pos: PosRaw,
+    start_pos: &PosRaw,
     imports: LArray<Import>,
     is_module: bool,
     opts: Options,
@@ -1260,7 +1244,7 @@ pub fn process_header_core(
         Err(e) => {
             let env = crate::env::environment::mk_empty_environment(0)?;
             let pos =
-                crate::data::data::position::to_position(input_ctx.file_map().clone(), &start_pos);
+                crate::data::data::position::to_position(input_ctx.file_map().clone(), start_pos);
             let msg = message(
                 input_ctx.file_name().clone(),
                 pos,
@@ -1279,12 +1263,12 @@ pub fn process_header_core(
         &imports,
         opts,
         input_ctx.clone(),
-        start_pos.clone(),
+        start_pos,
         messages,
         header_stx,
         orig_header_stx,
     );
-    let messages = check_module_name_portability(main_module, input_ctx, &start_pos, messages);
+    let messages = check_module_name_portability(main_module, input_ctx, start_pos, messages);
     Ok(Prod::new(env, messages))
 }
 
@@ -1305,7 +1289,7 @@ pub fn process_header(
     let imports = header_imports(header.clone(), true);
     let is_module = header_is_module(&header);
     process_header_core(
-        start_pos,
+        &start_pos,
         imports,
         is_module,
         opts,

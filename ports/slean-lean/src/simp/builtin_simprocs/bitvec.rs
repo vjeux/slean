@@ -46,7 +46,6 @@ crate::static_name! {
     N_TO_NAT = "BitVec.toNat";
     N_TO_INT = "BitVec.toInt";
     N_OF_INT = "BitVec.ofInt";
-    N_OF_NAT_CLAMP = "BitVec.ofNatClamp";
     N_OF_NAT_BV = "BitVec.ofNat";
     N_EQ = "Eq";
     N_NE = "Ne";
@@ -751,26 +750,6 @@ pub mod exports {
         };
         let r = bv::of_int(&n, &i);
         Ok(TransformStep::done(to_expr_prime(m, &n, &r)?))
-    }
-    #[lean_obj::builtin_dsimproc(
-        decl = "BitVec.reduceOfNatClamp",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:280",
-        keys = "c:BitVec.ofNatClamp:2 * *",
-        sets = "simp seval"
-    )]
-    #[lean_obj::lean_export("BitVec.reduceOfNatClamp", monad = MetaSimpM, boxed, red_arg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-    pub fn reduce_of_nat_clamp(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
-        let Some(args) = let_expr_m(m, &e, N_OF_NAT_CLAMP.get(), 2) else {
-            return Ok(dcontinue());
-        };
-        let Some(w) = nat_value(m, &args[0])? else {
-            return Ok(dcontinue());
-        };
-        let Some(n) = nat_value(m, &args[1])? else {
-            return Ok(dcontinue());
-        };
-        let r = bva::of_nat_clamp(&w, &n);
-        Ok(TransformStep::done(to_expr_prime(m, &w, &r)?))
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceOfNat",

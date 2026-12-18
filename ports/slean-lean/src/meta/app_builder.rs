@@ -54,6 +54,7 @@ crate::static_name! {
     N_FUNEXT = "funext";
     N_PROPEXT = "propext";
     N_LET_CONGR = "let_congr";
+    N_LET_FUN = "letFun";
     N_LET_VAL_CONGR = "let_val_congr";
     N_LET_BODY_CONGR = "let_body_congr";
     N_EQ_FALSE = "eq_false";
@@ -1157,7 +1158,7 @@ pub fn mk_no_confusion(m: &mut MetaM<'_>, target: Expr, h: Expr) -> MetaResult<E
             let used = Nat::small(xs.len() + fields1.len() + fields2.len() + 3);
             if arity < used {
                 return panic_assert(
-                    490,
+                    509,
                     10,
                     "assertion violation: arity \u{2265} xs.size + fields1.size + fields2.size + 3\n          ",
                 );
@@ -1633,7 +1634,64 @@ fn mk_and_intro_n_go(m: &mut MetaM<'_>, hs: &[Expr]) -> MetaResult<(Expr, Expr)>
 }
 
 /// The compiled entries (signatures as the IR has them).
+/// `mkLetFun x v e` (deprecated for `mkLetFVars`): `letFun v (fun x => e)`, where `x` is a free
+/// variable or a metavariable that the function abstracts in `e`.
+pub fn mk_let_fun(m: &mut MetaM<'_>, x: Expr, v: Expr, e: Expr) -> MetaResult<Expr> {
+    use lean_types::lean::expr::BinderInfo;
+    // If `x` is an `ldecl`, then the result of `mkLambdaFVars` is a let expression.
+    let ensure_lambda = |e: Expr| -> Expr {
+        match e.view() {
+            ExprView::LetE {
+                decl_name,
+                r#type,
+                body,
+                ..
+            } => Expr::lam(
+                decl_name.clone(),
+                r#type.clone(),
+                body.clone(),
+                BinderInfo::Default,
+            ),
+            ExprView::Lam { .. } => e.clone(),
+            _ => lean_types::externs::init::prelude::panic_core(
+                crate::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
+                lean_obj::LString::new(
+                    "PANIC at Lean.Meta.mkLetFun Lean.Meta.AppBuilder:49:25: unreachable code has been reached",
+                ),
+            ),
+        }
+    };
+    let xs = LArray::from_vec(vec![x.clone()]);
+    let abstract_x = |m: &mut MetaM<'_>, b: Expr| {
+        crate::meta::binding::mk_lambda_fvars(
+            m,
+            &xs,
+            b,
+            false,
+            false,
+            false,
+            true,
+            BinderInfo::Implicit,
+        )
+    };
+    let f = ensure_lambda(abstract_x(m, e.clone())?);
+    let ety = m.infer_type(e)?;
+    let alpha = m.infer_type(x)?;
+    let beta = ensure_lambda(abstract_x(m, ety.clone())?);
+    let u1 = get_level(m, &alpha)?;
+    let u2 = get_level(m, &ety)?;
+    Ok(mk_app_n(
+        mk_const(N_LET_FUN.get(), vec![u1, u2]),
+        &[alpha, beta, v, f],
+    ))
+}
+
 pub mod exports {
+
+    #[lean_obj::lean_export("Lean.Meta.mkLetFun", boxed)]
+    pub fn mk_let_fun(m: &mut MetaM<'_>, x: Expr, v: Expr, e: Expr) -> MetaResult<Expr> {
+        super::mk_let_fun(m, x, v, e)
+    }
 
     #[lean_obj::lean_export("Lean.Meta.mkProjection", boxed)]
     pub fn mk_projection(m: &mut MetaM<'_>, s: Expr, field_name: Name) -> MetaResult<Expr> {

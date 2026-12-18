@@ -777,25 +777,22 @@ fn eval_tactic_body(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 crate::core::rt::trace::default_trace_result,
                 move |_, _| Ok(crate::data::vocab::message_format::of_syntax(stx_msg)),
                 |t| {
-                    // `if (← readThe Term.Context).checkDeprecated then checkDeprecatedSyntax stx …`
+                    // `checkDeprecatedSyntax stx (← readThe Term.Context).macroStack`
                     let term_ctx = t.inner().ctx().clone();
-                    if term_ctx.check_deprecated() {
-                        let env = meta(t).env();
-                        crate::elab::deprecated_syntax::check_deprecated_syntax_with(
-                            env,
-                            &stx,
-                            term_ctx.macro_stack(),
-                            |r, msg| {
-                                log_lint_if(
-                                    t,
-                                    crate::lean_globals::lean::elab::deprecated_syntax::SYNTAX
-                                        .get(),
-                                    r,
-                                    msg,
-                                )
-                            },
-                        )?;
-                    }
+                    let env = meta(t).env();
+                    crate::elab::deprecated_syntax::check_deprecated_syntax_with(
+                        env,
+                        &stx,
+                        term_ctx.macro_stack(),
+                        |r, msg| {
+                            log_lint_if(
+                                t,
+                                crate::lean_globals::lean::elab::deprecated_syntax::SYNTAX.get(),
+                                r,
+                                msg,
+                            )
+                        },
+                    )?;
 
                     let env = meta(t).env();
                     let eval_fns = crate::env::keyed_decls_attribute::get_entries(

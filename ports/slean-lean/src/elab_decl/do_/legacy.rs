@@ -4408,7 +4408,7 @@ pub fn do_for_to_code(
         let (y, ys) = (arg(&decl, 1), arg(&decl, 3));
         let mut rest_decls = decls.clone();
         rest_decls.remove(1);
-        let body = arg(&do_for, 4);
+        let body = arg(&do_for, 3);
         return tcb_with_fresh_macro_scope(m, move |m| {
             // `withRef ys `(@Std.toStream _ _ _ $ys)`
             let to_stream_app = tcb_with_ref(m, &ys, |m| {
@@ -4535,7 +4535,6 @@ pub fn do_for_to_code(
                 vec![
                     q.atom("for"),
                     q.null(sep),
-                    q.null(vec![]),
                     q.atom("do"),
                     q_seq_items(&q, vec![(mtch, false)]),
                 ],
@@ -4556,7 +4555,7 @@ pub fn do_for_to_code(
         let vars = get_pattern_vars_ex(m.inner_mut(), x.clone())?;
         tcb_with_ref(m, &x, |m| check_not_shadowing_mutable(m, &vars))?;
         let xs = arg(&d0, 3);
-        let for_elems = get_do_seq_elems(arg(&do_for, 4));
+        let for_elems = get_do_seq_elems(arg(&do_for, 3));
         let fe = for_elems.clone();
         let body_fn = Closure::from_monadic_fn_local::<lean_types::monad::ToCodeBlockFamily>(
             0,

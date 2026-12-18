@@ -494,30 +494,18 @@ pub fn get_num_explicit_fields(
     alt_mvar_id: &MVarId,
     num_fields: usize,
 ) -> MetaResult<usize> {
-    // spec 036 FR4: held on v4.33 (it differs there): Rust callers reach the compiled original.
-
-    calls::without_modifying_state(m, |m| {
-        let (fvar_ids, g) = crate::tactic::meta::tactic::intro::intro_n(
-            m,
-            alt_mvar_id,
-            num_fields,
-            List::nil(),
-            false,
-        )?;
-        m.with_mvar_context(&g, |m| {
-            let mut n = 0;
-            for f in &fvar_ids {
-                let d = m.get_fvar_decl(f)?;
-                let explicit = match d.view() {
-                    LocalDeclView::Cdecl { bi, .. } => bi == BinderInfo::Default,
-                    LocalDeclView::Ldecl { .. } => true,
-                    _ => unreachable!(),
-                };
-                if explicit {
-                    n += 1;
-                }
-            }
-            Ok(n)
+    m.with_mvar_context(alt_mvar_id, |m| {
+        let target = crate::meta::tactic_util::get_type(m, alt_mvar_id)?;
+        calls::without_modifying_state(m, |m| {
+            // The fields counted include explicit, implicit and `let`-bound variables;
+            // `forallMetaBoundedTelescope` reduces the `let`s, so the implicit binders are counted.
+            let (_, bis, _) = crate::meta::meta_tactic::calls::forall_meta_bounded_telescope(
+                m,
+                target,
+                Nat::from_u64(num_fields as u64),
+            )?;
+            let num_implicits = bis.iter().filter(|b| **b != BinderInfo::Default).count();
+            Ok(num_fields.saturating_sub(num_implicits))
         })
     })
 }

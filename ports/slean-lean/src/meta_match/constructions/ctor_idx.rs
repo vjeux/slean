@@ -117,7 +117,44 @@ fn mark_meta_like(m: &mut MetaM<'_>, ind_name: &Name, decl_name: &Name) {
     }
 }
 
-/// `mkCtorIdx indName`: declares `indName.ctorIdx`.
+/// `mkToCtorIdxName indName`: the name of the deprecated `toCtorIdx` alias of an enumeration type.
+pub fn to_ctor_idx_name(ind_name: &Name) -> Name {
+    Name::str(ind_name.clone(), lean_obj::LString::new("toCtorIdx"))
+}
+
+/// `Lean.Linter.setDeprecated declName entry`: the `deprecated` attribute's parameter set.
+fn set_deprecated(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+    entry: lean_types::lean::linter::deprecated::DeprecationEntry,
+) -> R<()> {
+    use lean_types::init::prelude::ExceptView;
+    let r = crate::env::attributes::set_param(
+        lean_obj::retype(
+            crate::lean_globals::lean::linter::deprecated::DEPRECATED_ATTR
+                .get()
+                .clone(),
+        ),
+        m.env().clone(),
+        decl_name.clone(),
+        entry.into_obj(),
+    );
+    match r.view() {
+        ExceptView::Ok { a0 } => {
+            let env = a0.clone();
+            modify_env(m, move |_| env);
+            Ok(())
+        }
+        ExceptView::Error { a0 } => {
+            use lean_types::init::data::format::basic::{Format, FormatApi};
+            let msg = crate::data::vocab::message::message_of_format(Format::text(a0.clone()));
+            throw_error(m, msg)
+        }
+    }
+}
+
+/// `mkCtorIdx indName`: declares `indName.ctorIdx` (and, for an enumeration type, its deprecated
+/// `toCtorIdx` alias).
 pub fn mk_ctor_idx(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
     let exporting = !is_private_name(ind_name);
     with_exporting(m, exporting, |m| {
@@ -248,7 +285,42 @@ fn mk_ctor_idx_core(m: &mut MetaM<'_>, ind_name: &Name) -> R<()> {
                 }
                 mark_meta_like(m, ind_name, &decl_name);
                 compile_decl(m, decl)?;
-                enable_realizations_for_const(m, &decl_name)
+                enable_realizations_for_const(m, &decl_name)?;
+                // Deprecated alias for enumeration types (which used to have `toCtorIdx`)
+                if super::no_confusion::is_enum_type(m, ind_name)? {
+                    let alias_name = to_ctor_idx_name(ind_name);
+                    let alias = Declaration::defn_decl(mk_definition_val_inferring_unsafe(
+                        m,
+                        alias_name.clone(),
+                        ind_cval.level_params().clone(),
+                        decl_type,
+                        mk_const(decl_name.clone(), list(us.clone())),
+                        ReducibilityHints::abbrev(),
+                    ));
+                    add_decl(m, alias)?;
+                    mark_meta_like(m, ind_name, &alias_name);
+                    crate::env::core_m_ops::compile_decls(
+                        m.inner_mut(),
+                        lean_obj::LArray::from_vec(vec![alias_name.clone()]),
+                        true,
+                    )?;
+                    let n = alias_name.clone();
+                    modify_env(m, |env| {
+                        crate::meta::completion_name::exports::add_to_completion_black_list(env, n)
+                    });
+                    add_protected(m, &alias_name);
+                    set_reducible_attribute(m, &alias_name);
+                    set_deprecated(
+                        m,
+                        &alias_name,
+                        lean_types::lean::linter::deprecated::DeprecationEntry::mk(
+                            lean_types::Option::some(decl_name.clone()),
+                            lean_types::Option::none(),
+                            lean_types::Option::some(lean_obj::LString::new("2025-08-25")),
+                        ),
+                    )?;
+                }
+                Ok(())
             })
         },
     )
@@ -261,6 +333,11 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.mkCtorIdxName")]
     pub fn mk_ctor_idx_name(ind_name: Name) -> Name {
         crate::meta_match::constructions::ctor_idx_name(&ind_name)
+    }
+
+    #[lean_obj::lean_export("Lean.mkToCtorIdxName")]
+    pub fn mk_to_ctor_idx_name(ind_name: Name) -> Name {
+        super::to_ctor_idx_name(&ind_name)
     }
 
     #[lean_obj::lean_export("Lean.isCtorIdx?", boxed, red_arg(x0, x4 borrowed, void), red_arg_boxed)]
