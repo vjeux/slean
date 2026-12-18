@@ -1226,9 +1226,11 @@ pub fn grind_tactic_m_run_at_goal<R>(
         ActionResultView, ContextApi as GrindContextApi, GoalApi, GoalStateApi,
     };
     let eval_tactic = mk_eval_tactic(t, params.clone(), sym)?;
+    // `{ params with config.useSorry := false, interactive := true }`
     let params2 = params
         .clone()
-        .with_config(params.config().clone().with_use_sorry(false));
+        .with_config(params.config().clone().with_use_sorry(false))
+        .with_interactive(true);
     let config = params.config().clone();
     let k0 = Closure::from_monadic_fn_with::<GrindFamily>(
         vec![config.into_obj()],
