@@ -270,11 +270,75 @@ pub fn held_part(
 /// file system lacks.
 pub fn held_part_bytes(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Option<Arc<[u8]>> {
     let (held, module, suffix) = held_part(path, search)?;
-    let files = module_files(&held, &module, search).ok()?;
-    files
-        .iter()
+    if let Held::Store(_) = held {
+        // A store's modules are decoded once a process by its reader.
+        let files = module_files(&held, &module, search).ok()?;
+        return files
+            .iter()
+            .find(|(s, _)| *s == suffix)
+            .map(|(_, b)| Arc::from(b.as_slice()));
+    }
+    let key = (held.path().to_path_buf(), module);
+    let mut parts = match pending()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take(&key)
+    {
+        Some(p) => p,
+        None => module_files(&held, &key.1, search)
+            .ok()?
+            .iter()
+            .map(|(s, b)| (*s, Some(Arc::<[u8]>::from(b.as_slice()))))
+            .collect(),
+    };
+    let bytes = parts
+        .iter_mut()
         .find(|(s, _)| *s == suffix)
-        .map(|(_, b)| Arc::from(b.as_slice()))
+        .and_then(|(_, b)| b.take());
+    // The module's other parts wait for their reads; its entry goes with its last part.
+    if parts.iter().any(|(_, b)| b.is_some()) {
+        pending()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .put(key, parts);
+    }
+    bytes
+}
+
+/// The parts of the modules held in their own `.slean` that [`held_part_bytes`] decoded and has
+/// not handed out yet, by the file and the module's name: a module is decoded once for its parts
+/// (its `.olean`, `.olean.server`, `.olean.private`, `.ir.sig` and `.ir` are read one by one), each
+/// part handed out once. The [`PENDING_MODULES`] last modules are kept: a part never read (a
+/// `module`'s private part under a plain import) does not stay in memory.
+#[derive(Default)]
+struct Pending {
+    parts: HashMap<(PathBuf, String), Vec<(&'static str, Option<Arc<[u8]>>)>>,
+    order: std::collections::VecDeque<(PathBuf, String)>,
+}
+
+const PENDING_MODULES: usize = 64;
+
+impl Pending {
+    fn take(&mut self, key: &(PathBuf, String)) -> Option<Vec<(&'static str, Option<Arc<[u8]>>)>> {
+        let p = self.parts.remove(key)?;
+        self.order.retain(|k| k != key);
+        Some(p)
+    }
+
+    fn put(&mut self, key: (PathBuf, String), parts: Vec<(&'static str, Option<Arc<[u8]>>)>) {
+        self.order.push_back(key.clone());
+        self.parts.insert(key, parts);
+        while self.order.len() > PENDING_MODULES {
+            if let Some(old) = self.order.pop_front() {
+                self.parts.remove(&old);
+            }
+        }
+    }
+}
+
+fn pending() -> &'static std::sync::Mutex<Pending> {
+    static P: OnceLock<std::sync::Mutex<Pending>> = OnceLock::new();
+    P.get_or_init(Default::default)
 }
 
 /// The size and modification time of the module part file held natively at `path`

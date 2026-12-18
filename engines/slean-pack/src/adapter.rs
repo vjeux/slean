@@ -279,7 +279,11 @@ fn verify_exprs(
     let mut encd = Encoder::new(b);
     let mut ok = FxHashMap::default();
     for &(addr, e) in candidates {
-        let (child, _) = encd.expr(e)?;
+        // An object that decodes as an expression Lean could not have made (more loose bound
+        // variables than its data can hold: Aesop.BuiltinRules.Assumption) is not one.
+        let Ok((child, _)) = encd.expr(e) else {
+            continue;
+        };
         let Child::Obj(Hid::Enc(i)) = child else {
             continue;
         };

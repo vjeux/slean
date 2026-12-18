@@ -132,3 +132,48 @@ fn an_own_slean_part_reads_as_its_file() {
     );
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+/// spec 017 FR50: a module's own `.slean` that is a module pack serves its part paths as its
+/// value store does: every part read one by one (the module decoded once for its parts, each part
+/// handed out once), and a part read again, its bytes the stock file's.
+#[test]
+fn an_own_module_pack_part_reads_as_its_file() {
+    let stock = lib_lean();
+    let tmp = std::env::temp_dir().join(format!("slean-db-held-pack-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    let dir = tmp.join("lib");
+    std::fs::create_dir_all(dir.join("Init")).unwrap();
+    let olean = stock.join("Init/Coe.olean");
+    let img = slean_olean::image::Image::open_module(&olean).unwrap();
+    let sig = olean.with_extension("ir.sig");
+    let ir = sig.exists().then(|| {
+        slean_olean::image::Image::open_chain(&[sig.clone(), olean.with_extension("ir")]).unwrap()
+    });
+    let pack = slean_pack::adapter::module_pack("Init.Coe", &img, ir.as_ref(), Vec::new()).unwrap();
+    let own_path = dir.join("Init/Coe.slean");
+    std::fs::write(&own_path, pack).unwrap();
+    let search = || vec![dir.clone()];
+    let mut parts: Vec<String> = Vec::new();
+    for s in [
+        ".olean",
+        ".olean.server",
+        ".olean.private",
+        ".ir.sig",
+        ".ir",
+    ] {
+        if stock.join(format!("Init/Coe{s}")).exists() {
+            parts.push(format!("Init/Coe{s}"));
+        }
+    }
+    // Each part once, then the first again.
+    parts.push(parts[0].clone());
+    for part in &parts {
+        let want = std::fs::read(stock.join(part)).unwrap();
+        let path = dir.join(part);
+        let (held, _, _) = held_part(&path, &search).expect("held by its own .slean");
+        assert_eq!(held.path(), own_path.as_path());
+        let bytes = held_part_bytes(&path, &search).expect("its bytes");
+        assert!(*bytes == *want, "{part}: the stock file's bytes");
+    }
+    let _ = std::fs::remove_dir_all(&tmp);
+}
