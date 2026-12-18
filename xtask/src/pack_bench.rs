@@ -551,7 +551,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         table.push_str(&scenario_6(&configs));
     }
     if want("8") {
-        table.push_str(&scenario_8(&work, &configs, &row, &packages, runs)?);
+        table.push_str(&scenario_8(&work, &row, &packages, runs)?);
     }
     if want("9") {
         table.push_str(&scenario_9(&work, &row, runs)?);
@@ -1043,7 +1043,6 @@ fn lake_of(c: &Config) -> PathBuf {
 /// configuration, so that no configuration's traces are another's.
 fn scenario_8(
     work: &Path,
-    configs: &[Config],
     row: &dyn Fn(&str, &dyn Fn(&Config) -> Result<Run, String>) -> String,
     packages: &Path,
     runs: usize,
