@@ -27,7 +27,8 @@ fn hot_views_are_inline() {
 }
 
 /// spec 016: a structure's object field gets an in-place `update_<field>` only when asked
-/// for (Core.Cache's instLevelType here, not its sibling instLevelValue).
+/// for (Core.Cache's instLevelType here, not its sibling instLevelValue): the view's
+/// `lean_structure!` model lists it as `update update_<field> <object slot>`.
 #[test]
 fn in_place_updates_on_request() {
     let sysroot =
@@ -40,12 +41,11 @@ fn in_place_updates_on_request() {
     let (views, _) = tdb.emit_safe_views(&|m: &str| m == "Lean.CoreM");
     let code: String = views.files.values().cloned().collect();
     assert!(
-        code.contains("fn update_inst_level_type(self, f: impl FnOnce("),
-        "instLevelType's update"
+        code.contains(" update update_inst_level_type 0;"),
+        "instLevelType's update, at object slot 0"
     );
-    assert!(code.contains(".take("), "the field is taken out");
     assert!(
-        !code.contains("fn update_inst_level_value("),
+        !code.contains("update update_inst_level_value"),
         "not asked for"
     );
     assert!(
