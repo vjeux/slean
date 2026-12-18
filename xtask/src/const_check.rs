@@ -970,9 +970,29 @@ impl IrEval<'_> {
     }
 
     fn body(&mut self, b: &slean_ir::types::FnBody) -> Term {
-        use slean_ir::types::{Arg, Instr, Terminal};
-        let mut env: HashMap<u32, Term> = HashMap::new();
-        let mut sizes: HashMap<u32, u32> = HashMap::new();
+        self.run(
+            b,
+            &mut HashMap::new(),
+            &mut HashMap::new(),
+            &mut HashMap::new(),
+            0,
+        )
+    }
+
+    /// Runs a closed term's body: straight-line code, and the branches its values decide (a
+    /// closed term is persistent, so `isShared` holds and `reset` gives nothing to reuse).
+    fn run(
+        &mut self,
+        b: &slean_ir::types::FnBody,
+        env: &mut HashMap<u32, Term>,
+        sizes: &mut HashMap<u32, u32>,
+        jps: &mut HashMap<u32, (Vec<slean_ir::types::Param>, slean_ir::types::FnBody)>,
+        steps: usize,
+    ) -> Term {
+        use slean_ir::types::{Alt, Arg, Instr, Terminal};
+        if steps > 64 {
+            return Term::Opaque("IR control flow too deep".into());
+        }
         let scalar = |env: &HashMap<u32, Term>, y: &u32| match env.get(y) {
             Some(Term::Num(n)) => n.clone(),
             Some(t) => t.short(),
@@ -981,34 +1001,49 @@ impl IrEval<'_> {
         for i in &b.instrs {
             match i {
                 Instr::Vdecl(x, _, e) => {
-                    if let slean_ir::types::Expr::Ctor(info, _) = e {
-                        sizes.insert(*x, info.size);
+                    match e {
+                        slean_ir::types::Expr::Ctor(info, _)
+                        | slean_ir::types::Expr::Reuse(_, info, _, _) => {
+                            sizes.insert(*x, info.size);
+                        }
+                        _ => {}
                     }
-                    let t = self.expr(e, &env);
+                    let t = self.expr(e, env);
                     env.insert(*x, t);
                 }
                 // `sset x[n, off]` writes at `8 * n + off` from the object fields; the Rust
                 // `.u8(off)` from the scalar area, after the object fields.
                 Instr::SSet(x, n, off, y, _) => {
                     let base = 8 * n.saturating_sub(sizes.get(x).copied().unwrap_or(0));
-                    let v = scalar(&env, y);
+                    let v = scalar(env, y);
                     if let Some(Term::Ctor { scalars, .. }) = env.get_mut(x) {
                         scalars.insert(base + off, v);
                     }
                 }
                 Instr::USet(x, n, y) => {
                     let base = 8 * n.saturating_sub(sizes.get(x).copied().unwrap_or(0));
-                    let v = scalar(&env, y);
+                    let v = scalar(env, y);
                     if let Some(Term::Ctor { scalars, .. }) = env.get_mut(x) {
                         scalars.insert(base, v);
                     }
                 }
-                Instr::Inc { .. } | Instr::Dec { .. } | Instr::Del(_) => {}
-                i => {
-                    return Term::Opaque(
-                        format!("IR instruction {i:?}").chars().take(60).collect(),
-                    );
+                Instr::Set(x, i, a) => {
+                    let v = Self::arg(env, a);
+                    match env.get_mut(x) {
+                        Some(Term::Ctor { fields, .. }) if (*i as usize) < fields.len() => {
+                            fields[*i as usize] = v;
+                        }
+                        _ => return Term::Opaque("IR set".into()),
+                    }
                 }
+                Instr::SetTag(x, t) => match env.get_mut(x) {
+                    Some(Term::Ctor { tag, .. }) => *tag = *t,
+                    _ => return Term::Opaque("IR setTag".into()),
+                },
+                Instr::Jdecl(j, params, body) => {
+                    jps.insert(*j, (params.clone(), body.clone()));
+                }
+                Instr::Inc { .. } | Instr::Dec { .. } | Instr::Del(_) => {}
             }
         }
         match &b.term {
@@ -1017,7 +1052,35 @@ impl IrEval<'_> {
                 .cloned()
                 .unwrap_or_else(|| Term::Opaque("IR variable".into())),
             Terminal::Ret(Arg::Erased) => Term::Num("0".into()),
-            _ => Term::Opaque("IR control flow".into()),
+            Terminal::Case { x, alts, .. } => {
+                let tag = match env.get(x) {
+                    Some(Term::Num(n)) => n.parse::<u32>().ok(),
+                    Some(Term::Ctor { tag, .. }) => Some(*tag),
+                    _ => None,
+                };
+                let Some(tag) = tag else {
+                    return Term::Opaque("IR case on an unknown value".into());
+                };
+                let alt = alts
+                    .iter()
+                    .find(|a| matches!(a, Alt::Ctor(info, _) if info.cidx == tag))
+                    .or_else(|| alts.iter().find(|a| matches!(a, Alt::Default(_))));
+                match alt {
+                    Some(a) => self.run(a.body(), env, sizes, jps, steps + 1),
+                    None => Term::Opaque("IR case without a matching alternative".into()),
+                }
+            }
+            Terminal::Jmp(j, args) => {
+                let Some((params, body)) = jps.get(j).cloned() else {
+                    return Term::Opaque("IR jump".into());
+                };
+                for (p, a) in params.iter().zip(args) {
+                    let v = Self::arg(env, a);
+                    env.insert(p.x, v);
+                }
+                self.run(&body, env, sizes, jps, steps + 1)
+            }
+            Terminal::Unreachable => Term::Opaque("IR unreachable".into()),
         }
     }
 
@@ -1107,6 +1170,21 @@ impl IrEval<'_> {
             Expr::Pap(f, args) => {
                 let (sym, argv) = self.callee(f, args, env);
                 Term::Pap(sym, argv)
+            }
+            // A closed term is persistent: shared, and `reset` gives nothing to reuse.
+            Expr::IsShared(_) => Term::Num("1".into()),
+            Expr::Reset(_, _) => Term::Num("0".into()),
+            Expr::Reuse(_, info, _, args) => {
+                let scalar_size = 8 * info.usize + info.ssize;
+                if args.is_empty() && scalar_size == 0 {
+                    return Term::Num(info.cidx.to_string());
+                }
+                Term::Ctor {
+                    tag: info.cidx,
+                    fields: args.iter().map(|a| Self::arg(env, a)).collect(),
+                    scalar_size,
+                    scalars: BTreeMap::new(),
+                }
             }
             Expr::Ap(f, args) => Term::Call(
                 format!("ap {}", var(f).short()),
