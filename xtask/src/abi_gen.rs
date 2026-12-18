@@ -166,10 +166,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let mut tdb = TypeDb::load(&search[0])?;
         let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
         let i = args.iter().position(|a| a == "--skeleton").unwrap_or(0);
-        let env = slean_ir::fileenv::FileEnv::open_modules(
-            &["Init", "Std", "Lean", "Lake", "LeanExport"].map(slean_ir::name::Name::from_dotted),
-            &search,
-        )?;
+        let roots: Vec<slean_ir::name::Name> = ["Init", "Std", "Lean", "Lake", "LeanExport"]
+            .into_iter()
+            .filter(|r| lib_has_root(&search[0], r))
+            .map(slean_ir::name::Name::from_dotted)
+            .collect();
+        let env = slean_ir::fileenv::FileEnv::open_modules(&roots, &search)?;
         let mut st = slean_term::Local::new(tdb.db.terms());
         let (mut functions, mut skipped) = (0, 0);
         for m in &args[i + 1..] {
@@ -321,10 +323,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let search = vec![sysroot.join("lib").join("lean")];
         let tdb = TypeDb::load(&search[0])?;
         let i = args.iter().position(|a| a == "--sig").unwrap_or(0);
-        let env = slean_ir::fileenv::FileEnv::open_modules(
-            &["Init", "Std", "Lean", "Lake", "LeanExport"].map(slean_ir::name::Name::from_dotted),
-            &search,
-        )?;
+        let roots: Vec<slean_ir::name::Name> = ["Init", "Std", "Lean", "Lake", "LeanExport"]
+            .into_iter()
+            .filter(|r| lib_has_root(&search[0], r))
+            .map(slean_ir::name::Name::from_dotted)
+            .collect();
+        let env = slean_ir::fileenv::FileEnv::open_modules(&roots, &search)?;
         let mut st = slean_term::Local::new(tdb.db.terms());
         for name in &args[i + 1..] {
             print_sig(&tdb, &env, &mut st, name);
@@ -1031,6 +1035,16 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
         }
     }
     for dir in crates {
+        // Lean <= v4.34 ships no LeanExport package; skip slean-leanexport when absent from IR.
+        if dir.file_name().and_then(|n| n.to_str()) == Some("slean-leanexport")
+            && !lib_has_root(&search[0], "LeanExport")
+        {
+            eprintln!(
+                "{mode}: {}: skipped (no LeanExport in stock IR)",
+                dir.display()
+            );
+            continue;
+        }
         // `--keep-going`: a crate whose check fails is reported, and the next one checked.
         let checked = (|| -> Result<(), String> {
             let tc = std::time::Instant::now();
@@ -1718,8 +1732,10 @@ fn check_init_order(args: &[String], sysroot: &std::path::Path) -> Result<(), St
     let built = dir.parent().map(|p| p.join("lean")).filter(|p| p.is_dir());
     let search = vec![built.unwrap_or_else(|| sysroot.join("lib").join("lean"))];
     let roots: Vec<Name> = ["Init", "Std", "Lean", "Lake", "LeanExport"]
+        .into_iter()
+        .filter(|r| lib_has_root(&search[0], r))
         .map(Name::from_dotted)
-        .to_vec();
+        .collect();
     let env = slean_ir::fileenv::FileEnv::open_modules(&roots, &search)?;
     let (mut modules, mut entries, mut bad, mut no_c) = (0, 0, 0, 0);
     let (mut set_diffs, mut constants, mut reordered) = (0, 0, 0);
