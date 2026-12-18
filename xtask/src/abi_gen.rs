@@ -2565,7 +2565,7 @@ impl InitChains {
             }
         }
         let mut out = String::from(
-            "module\tinit_steps\tconstant_steps\thand_read\tgen_read\trust_initialized\n",
+            "module\tinit_steps\tconstant_steps\thand_read\tgen_read\trust_initialized\tpublic_constants\n",
         );
         let mut modules: Vec<&String> = self.imports.keys().collect();
         modules.sort();
@@ -2574,11 +2574,20 @@ impl InitChains {
                 continue;
             }
             let (mut inits, mut consts) = (0, 0);
+            // The computed constants compiled code outside the module can name (not its closed
+            // terms, not private ones).
+            let mut public = Vec::new();
             if let Ok(steps) = crate::abi::calls::init_schedule(&self.search, m) {
                 for st in &steps {
                     match st {
                         crate::abi::calls::Step::Init(_) => inits += 1,
-                        crate::abi::calls::Step::Constant { .. } => consts += 1,
+                        crate::abi::calls::Step::Constant { name, .. } => {
+                            consts += 1;
+                            let n = name.to_string();
+                            if !n.contains("._closed_") && !n.starts_with("_private.") {
+                                public.push(n);
+                            }
+                        }
                     }
                 }
             }
@@ -2599,8 +2608,9 @@ impl InitChains {
             }
             let _ = writeln!(
                 out,
-                "{m}\t{inits}\t{consts}\t{h}\t{g}\t{}",
-                self.rust.contains(m)
+                "{m}\t{inits}\t{consts}\t{h}\t{g}\t{}\t{}",
+                self.rust.contains(m),
+                public.join(",")
             );
         }
         let _ = std::fs::write(path, out);
