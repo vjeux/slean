@@ -931,7 +931,7 @@ mod tests {
         // spec 036 FR3: `slean_version_h` matches the checked-in v4.36.0 header byte for byte and
         // activates v4.37.0+ header gates without hard-coding minor 36.
         assert_eq!(
-            slean_version_h("4.34.1").unwrap().as_bytes(),
+            slean_version_h("4.33.1").unwrap().as_bytes(),
             SLEAN_HEADERS[2].1
         );
         let v37 = slean_version_h("4.37.0").unwrap();

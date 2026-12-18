@@ -260,29 +260,22 @@ structure ParametricAttributeImpl (α : Type) extends AttributeImplCore where
   filterExport : Environment → Name → α → Bool := fun env n _ =>
     env.contains (skipRealize := false) n
 
-def registerParametricAttributeExt (ref : Name) (preserveOrder : Bool := false)
-    (filterExport : Environment → Name → α → Bool := fun env n _ =>
-      env.contains (skipRealize := false) n) :
-    IO (PersistentEnvExtension (Name × α) (Name × α) (List Name × NameMap α)) :=
-  registerPersistentEnvExtension {
-    name            := ref
+def registerParametricAttribute (impl : ParametricAttributeImpl α) : IO (ParametricAttribute α) := do
+  let ext : PersistentEnvExtension (Name × α) (Name × α) (List Name × NameMap α) ← registerPersistentEnvExtension {
+    name            := impl.ref
     mkInitial       := pure ([], {})
     addImportedFn   := fun _ => pure ([], {})
     addEntryFn      := fun (decls, m) (p : Name × α) => (p.1 :: decls, m.insert p.1 p.2)
     exportEntriesFnEx := fun env (decls, m) => Id.run do
-      let all := if preserveOrder then
+      let all := if impl.preserveOrder then
         decls.toArray.reverse.filterMap (fun n => return (n, ← m.find? n))
       else
         let r := m.foldl (fun a n p => a.push (n, p)) #[]
         r.qsort (fun a b => Name.quickLt a.1 b.1)
-      let exported := all.filter (fun ⟨n, a⟩ => filterExport env n a)
+      let exported := all.filter (fun ⟨n, a⟩ => impl.filterExport env n a)
       { exported, server := exported, «private» := all }
     statsFn         := fun (_, m) => "parametric attribute" ++ Format.line ++ "number of local entries: " ++ format m.size
   }
-
-def registerParametricAttributeForExt (impl : ParametricAttributeImpl α)
-    (ext : PersistentEnvExtension (Name × α) (Name × α) (List Name × NameMap α)) :
-    IO (ParametricAttribute α) := do
   let attrImpl : AttributeImpl := {
     impl.toAttributeImplCore with
     add   := fun decl stx kind => do
@@ -297,40 +290,27 @@ def registerParametricAttributeForExt (impl : ParametricAttributeImpl α)
   registerBuiltinAttribute attrImpl
   pure { attr := attrImpl, ext, preserveOrder := impl.preserveOrder }
 
-def registerParametricAttribute (impl : ParametricAttributeImpl α) : IO (ParametricAttribute α) := do
-  let ext ← registerParametricAttributeExt (α := α) impl.ref impl.preserveOrder impl.filterExport
-  registerParametricAttributeForExt impl ext
-
 namespace ParametricAttribute
 
-def getParamFromExt? [Inhabited α]
-    (ext : PersistentEnvExtension (Name × α) (Name × α) (List Name × NameMap α))
-    (preserveOrder : Bool) (env : Environment) (decl : Name) : Option α :=
+def getParam? [Inhabited α] (attr : ParametricAttribute α) (env : Environment) (decl : Name) : Option α :=
   match env.getModuleIdxFor? decl with
   | some modIdx =>
-    let entry? := if preserveOrder then
-      (ext.getModuleEntries env modIdx).find? (·.1 == decl)
+    let entry? := if attr.preserveOrder then
+      (attr.ext.getModuleEntries env modIdx).find? (·.1 == decl)
     else
-      (ext.getModuleEntries env modIdx).binSearch (decl, default) (fun a b => Name.quickLt a.1 b.1)
+      (attr.ext.getModuleEntries env modIdx).binSearch (decl, default) (fun a b => Name.quickLt a.1 b.1)
     match entry? with
     | some (_, val) => some val
     | none          => none
-  | none        => (ext.getState env).2.find? decl
-
-def getParam? [Inhabited α] (attr : ParametricAttribute α) (env : Environment) (decl : Name) : Option α :=
-  getParamFromExt? attr.ext attr.preserveOrder env decl
-
-def setParamFromExt
-  (ext : PersistentEnvExtension (Name × α) (Name × α) (List Name × NameMap α)) (attr : AttributeImpl) (env : Environment) (decl : Name) (param : α) : Except String Environment :=
-  if (env.getModuleIdxFor? decl).isSome then
-    Except.error (s!"Failed to add parametric attribute `[{attr.name}]` to `{decl}`: Declaration is in an imported module")
-  else if ((ext.getState env).2.find? decl).isSome then
-    Except.error (s!"Failed to add parametric attribute `[{attr.name}]` to `{decl}`: Attribute has already been set")
-  else
-    Except.ok (ext.addEntry env (decl, param))
+  | none        => (attr.ext.getState env).2.find? decl
 
 def setParam (attr : ParametricAttribute α) (env : Environment) (decl : Name) (param : α) : Except String Environment :=
-  setParamFromExt attr.ext attr.attr env decl param
+  if (env.getModuleIdxFor? decl).isSome then
+    Except.error (s!"Failed to add parametric attribute `[{attr.attr.name}]` to `{decl}`: Declaration is in an imported module")
+  else if ((attr.ext.getState env).2.find? decl).isSome then
+    Except.error (s!"Failed to add parametric attribute `[{attr.attr.name}]` to `{decl}`: Attribute has already been set")
+  else
+    Except.ok (attr.ext.addEntry env (decl, param))
 
 end ParametricAttribute
 

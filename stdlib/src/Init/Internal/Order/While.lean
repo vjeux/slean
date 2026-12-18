@@ -15,12 +15,13 @@ set_option linter.missingDocs true
 /-!
 # Order-theoretic unfolding for `repeatM`
 
-This module proves the one-step unfolding lemma `repeatM.Internal.eq_of_monadTail`,
-which holds for any monad with a `Lean.Order.MonadTail` instance. It exhibits the
-order-theoretic least fixed point `Lean.Order.fix (repeatM.body f)` and feeds it to
-`repeatM_eq`.
+This module exposes the user-facing one-step unfolding lemma `repeatM_eq_of_monadTail`,
+which holds for any monad with a `Lean.Order.MonadTail` instance. It works by exhibiting
+the order-theoretic least fixed point `Lean.Order.fix (repeatM.body f)` and feeding it to
+the module-internal `repeatM_eq`.
 
-Unfolding `repeatM`/`Lean.Loop.forIn` requires importing this module.
+The lemma does not appear in `Init.While` itself to keep that module's import closure
+small; clients that want to unfold `repeatM`/`Loop.forIn` should import this file.
 -/
 
 variable {α : Type u} {m : Type u → Type v} [Monad m]
@@ -33,16 +34,12 @@ private theorem repeatM.body_monotone_of_monadTail [Lean.Order.MonadTail m] [Non
     | .inl a' => h a'
     | .inr _ => Lean.Order.PartialOrder.rel_refl
 
-namespace repeatM.Internal
-
 /-- One-step unfolding of `repeatM` for any `MonadTail m`. -/
-public theorem eq_of_monadTail [Lean.Order.MonadTail m] [Nonempty β]
+public theorem repeatM_eq_of_monadTail [Lean.Order.MonadTail m] [Nonempty β]
     {f : α → m (α ⊕ β)} (a : α) :
     repeatM f a = repeatM.body f (repeatM f) a :=
   have hMono := repeatM.body_monotone_of_monadTail f
   repeatM_eq a ⟨Lean.Order.fix (repeatM.body f) hMono, (Lean.Order.fix_eq hMono).symm⟩
-
-end repeatM.Internal
 
 namespace Lean
 
@@ -55,7 +52,7 @@ public theorem Loop.forIn_eq_of_monadTail [LawfulMonad m] [Lean.Order.MonadTail 
       | .yield val => Loop.forIn l val f) := by
   haveI : Nonempty β := ⟨b⟩
   show repeatM _ b = _
-  rw [repeatM.Internal.eq_of_monadTail]; unfold repeatM.body; rw [bind_assoc]
+  rw [repeatM_eq_of_monadTail]; unfold repeatM.body; rw [bind_assoc]
   exact bind_congr fun
     | .done _  => by simp
     | .yield _ => by simp [Loop.forIn]

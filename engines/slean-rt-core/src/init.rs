@@ -306,7 +306,7 @@ pub extern "C-unwind" fn lean_system_platform_emscripten(_: lean_obj_arg) -> u8 
 }
 
 /// The commit of Lean v4.35.0.
-pub const LEAN_GITHASH: &str = "5045d0056413266e57c625dcd7c365b10e377c52";
+pub const LEAN_GITHASH: &str = "819816b2e0a3bf405af45ae5c7af2491d8f5bee6";
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_get_githash(_: lean_obj_arg) -> lean_obj_res {

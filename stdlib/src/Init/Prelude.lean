@@ -155,6 +155,15 @@ Examples:
 @[inline] def Function.const {α : Sort u} (β : Sort v) (a : α) : β → α :=
   fun _ => a
 
+/--
+`letFun v (fun x => b)` is a function version of `have x := v; b`.
+This is equal to `(fun x => b) v`, so the value of `x` is not accessible to `b`.
+This is in contrast to `let x := v; b`, where the value of `x` is accessible to `b`.
+
+This used to be the way `have`/`let_fun` syntax was encoded,
+and there used to be special support for `letFun` in WHNF and `simp`.
+-/
+def letFun {α : Sort u} {β : α → Sort v} (v : α) (f : (x : α) → β x) : β v := f v
 
 set_option checkBinderAnnotations false in
 /--
@@ -737,19 +746,19 @@ of other errors because the desired term was not constructed.
 @[extern "lean_sorry", never_extract]
 axiom sorryAx (α : Sort u) (synthetic : Bool) : α
 
-theorem Bool.eq_false_of_ne_true : {b : Bool} → Not (Eq b true) → Eq b false
+theorem eq_false_of_ne_true : {b : Bool} → Not (Eq b true) → Eq b false
   | true, h => False.elim (h rfl)
   | false, _ => rfl
 
-theorem Bool.eq_true_of_ne_false : {b : Bool} → Not (Eq b false) → Eq b true
+theorem eq_true_of_ne_false : {b : Bool} → Not (Eq b false) → Eq b true
   | true, _ => rfl
   | false, h => False.elim (h rfl)
 
-theorem Bool.ne_false_of_eq_true : {b : Bool} → Eq b true → Not (Eq b false)
+theorem ne_false_of_eq_true : {b : Bool} → Eq b true → Not (Eq b false)
   | true, _  => fun h => Bool.noConfusion h
   | false, h => Bool.noConfusion h
 
-theorem Bool.ne_true_of_eq_false : {b : Bool} → Eq b false → Not (Eq b true)
+theorem ne_true_of_eq_false : {b : Bool} → Eq b false → Not (Eq b true)
   | true, h  => Bool.noConfusion h
   | false, _ => fun h => Bool.noConfusion h
 
@@ -1021,11 +1030,11 @@ theorem decide_eq_false : [Decidable p] → Not p → Eq (decide p) false
 theorem of_decide_eq_true [inst : Decidable p] : Eq (decide p) true → p := fun h =>
   match (generalizing := false) inst with
   | isTrue  h₁ => h₁
-  | isFalse h₁ => absurd h (Bool.ne_true_of_eq_false (decide_eq_false h₁))
+  | isFalse h₁ => absurd h (ne_true_of_eq_false (decide_eq_false h₁))
 
 theorem of_decide_eq_false [inst : Decidable p] : Eq (decide p) false → Not p := fun h =>
   match (generalizing := false) inst with
-  | isTrue  h₁ => absurd h (Bool.ne_false_of_eq_true (decide_eq_true h₁))
+  | isTrue  h₁ => absurd h (ne_false_of_eq_true (decide_eq_true h₁))
   | isFalse h₁ => h₁
 
 theorem of_decide_eq_self_eq_true [inst : DecidableEq α] (a : α) : Eq (decide (Eq a a)) true :=
@@ -1187,11 +1196,7 @@ operator.
 The Boolean `or` is a `@[macro_inline]` function in order to give it short-circuiting evaluation:
 if `x` is `true` then `y` is not evaluated at runtime.
 -/
-@[implicit_reducible]
-noncomputable def Bool.or (x y : Bool) : Bool :=
-  Bool.rec y true x
-
-@[macro_inline, inherit_doc Bool.or] def Bool.Internal.or (x y : Bool) : Bool :=
+@[macro_inline, implicit_reducible] def Bool.or (x y : Bool) : Bool :=
   match x with
   | true  => true
   | false => y
@@ -1205,11 +1210,7 @@ operator.
 The Boolean `and` is a `@[macro_inline]` function in order to give it short-circuiting evaluation:
 if `x` is `false` then `y` is not evaluated at runtime.
 -/
-@[implicit_reducible]
-noncomputable def Bool.and (x y : Bool) : Bool :=
-  Bool.rec false y x
-
-@[macro_inline, inherit_doc Bool.and] def Bool.Internal.and (x y : Bool) : Bool :=
+@[macro_inline, implicit_reducible] def Bool.and (x y : Bool) : Bool :=
   match x with
   | false => false
   | true  => y
@@ -1220,11 +1221,7 @@ Boolean negation, also known as Boolean complement. `not x` can be written `!x`.
 This is a function that maps the value `true` to `false` and the value `false` to `true`. The
 propositional connective is `Not : Prop → Prop`.
 -/
-@[implicit_reducible]
-noncomputable def Bool.not (x : Bool) : Bool :=
-  Bool.rec true false x
-
-@[inline, inherit_doc Bool.not] def Bool.Internal.not : Bool → Bool
+@[inline, implicit_reducible] def Bool.not : Bool → Bool
   | true  => false
   | false => true
 
@@ -2252,7 +2249,7 @@ than an error.
 
 `Nat.mod` is a wrapper around `Nat.modCore` that special-cases two situations, giving better
 definitional reductions:
- * `Nat.mod 0 m` should reduce to `0`, for all terms `m : Nat`.
+ * `Nat.mod 0 m` should reduce to `m`, for all terms `m : Nat`.
  * `Nat.mod n (m + n + 1)` should reduce to `n` for concrete `Nat` literals `n`.
 
 These reductions help `Fin n` literals work well, because the `OfNat` instance for `Fin` uses
@@ -4695,6 +4692,9 @@ end  -- don't expose `Lean` defs
 
 namespace Lean
 
+open BEq (beq)
+open HAdd (hAdd)
+
 /--
 Hierarchical names consist of a sequence of components, each of
 which is either a string or numeric, that are written separated by dots (`.`).
@@ -4753,81 +4753,6 @@ instance : Inhabited Name where
 
 instance : Hashable Name where
   hash := Name.hash
-
-end Lean
-
-/--
-The **quotient axiom**, which asserts the equality of elements related by the quotient's relation.
-
-The relation `r` does not need to be an equivalence relation to use this axiom. When `r` is not an
-equivalence relation, the quotient is with respect to the equivalence relation generated by `r`.
-
-`Quot.sound` is part of the built-in primitive quotient type:
- * `Quot` is the built-in quotient type.
- * `Quot.mk` places elements of the underlying type `α` into the quotient.
- * `Quot.lift` allows the definition of functions from the quotient to some other type.
- * `Quot.ind` is used to write proofs about quotients by assuming that all elements are constructed
-   with `Quot.mk`; it is analogous to the [recursor](lean-manual://section/recursors) for a
-   structure.
-
-[Quotient types](lean-manual://section/quotients) are described in more detail in the Lean Language
-Reference.
--/
-axiom Quot.sound : ∀ {α : Sort u} {r : α → α → Prop} {a b : α}, r a b → Eq (Quot.mk r a) (Quot.mk r b)
-
-/--
-Lifts a function from an underlying type to a function on a quotient, requiring that it respects the
-quotient's relation.
-
-Given a relation `r : α → α → Prop` and a quotient's value `q : Quot r`, applying a `f : α → β`
-requires a proof `c` that `f` respects `r`. In this case, `Quot.liftOn q f h : β` evaluates
-to the result of applying `f` to the underlying value in `α` from `q`.
-
-`Quot.liftOn` is a version of the built-in primitive `Quot.lift` with its parameters re-ordered.
-
-[Quotient types](lean-manual://section/quotients) are described in more detail in the Lean Language
-Reference.
--/
-protected abbrev Quot.liftOn {α : Sort u} {β : Sort v} {r : α → α → Prop}
-  (q : Quot r) (f : α → β) (c : (a b : α) → r a b → Eq (f a) (f b)) : β :=
-  Quot.lift f c q
-
-/-! # Function extensionality -/
-
-/--
-**Function extensionality.** If two functions return equal results for all possible arguments, then
-they are equal.
-
-It is called “extensionality” because it provides a way to prove two objects equal based on the
-properties of the underlying mathematical functions, rather than based on the syntax used to denote
-them. Function extensionality is a theorem that can be [proved using quotient
-types](lean-manual://section/quotient-funext).
--/
-theorem funext {α : Sort u} {β : α → Sort v} {f g : (x : α) → β x}
-    (h : ∀ x, Eq (f x) (g x)) : Eq f g :=
-  let eqv (f g : (x : α) → β x) := ∀ x, Eq (f x) (g x)
-  let extfunApp (f : Quot eqv) (x : α) : β x :=
-    Quot.liftOn f
-      (fun (f : ∀ (x : α), β x) => f x)
-      (fun _ _ h => h x)
-  congrArg extfunApp (Quot.sound h)
-
-@[csimp]
-theorem _root_.Bool.and_eq_internalAnd : Eq Bool.and Bool.Internal.and :=
-  funext (fun x => match x with | true | false => rfl)
-
-@[csimp]
-theorem _root_.Bool.or_eq_internalOr : Eq Bool.or Bool.Internal.or :=
-  funext (fun x => match x with | true | false => rfl)
-
-@[csimp]
-theorem _root_.Bool.not_eq_internalNot : Eq Bool.not Bool.Internal.not :=
-  funext (fun x => match x with | true | false => rfl)
-
-namespace Lean
-
-open BEq (beq)
-open HAdd (hAdd)
 
 namespace Name
 

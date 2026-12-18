@@ -233,7 +233,7 @@ fn tree_files(dir: &Path, label: &str) -> Result<Vec<(String, Vec<u8>)>, String>
 
 /// The workspace: `foo`, requiring `bar` by path.
 fn fixture(root: &Path) -> Result<PathBuf, String> {
-    let toolchain = "leanprover/lean4:v4.34.1\n";
+    let toolchain = "leanprover/lean4:v4.33.1\n";
     let bar = root.join("bar");
     write(&bar.join("lean-toolchain"), toolchain)?;
     write(
@@ -1728,7 +1728,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             Err(format!("git {}: {s}", args.join(" ")))
         }
     };
-    let toolchain_line = "leanprover/lean4:v4.34.1\n";
+    let toolchain_line = "leanprover/lean4:v4.33.1\n";
     let repo = |name: &str, files: &[(&str, &str)]| -> Result<PathBuf, String> {
         let d = upd.join(name);
         for (f, text) in files {
@@ -3099,7 +3099,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     // A package repository: a commit per tag, each tag's commit returned.
     let rsv_repo = |name: &str, tags: &[&str]| -> Result<(PathBuf, Vec<String>), String> {
         let d = rsv.join("repos").join(name);
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.33.1\n")?;
         rsv_git(&d, &["init", "-q"])?;
         let mut shas = Vec::new();
         for (i, t) in tags.iter().enumerate() {
@@ -3304,7 +3304,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
             if !cfg_file.is_empty() {
                 self::write(&d.join(cfg_file), cfg)?;
-                self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+                self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.33.1\n")?;
             }
             let mut env = vec![
                 native_env[0],
@@ -3410,7 +3410,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         for side in ["n", "o"] {
             let d = ovr.join(case).join(side);
             self::write(&d.join("lakefile.toml"), cfg)?;
-            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.33.1\n")?;
             for (f, text) in files {
                 self::write(&d.join(f), text)?;
             }
@@ -3467,7 +3467,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &d.join("Main.lean"),
             "def main : IO Unit := IO.println \"hi\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.33.1\n")?;
     }
     let (an, ao) = (anyc.join("n"), anyc.join("o"));
     for args in [
@@ -4153,7 +4153,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         let mut seen = Vec::new();
         for side in ["n", "o"] {
             let d = rc.join(case).join(side);
-            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.33.1\n")?;
             for (f, text) in files {
                 self::write(&d.join(f), text)?;
             }
@@ -4179,7 +4179,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     }
     // A TOML syntax error: stock Lake v4.36.0's output, a trailing blank line included.
     let syn = rc.join("syntax-error");
-    self::write(&syn.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+    self::write(&syn.join("lean-toolchain"), "leanprover/lean4:v4.33.1\n")?;
     self::write(&syn.join("lakefile.toml"), "name = \"x\n")?;
     let r = run_in(&syn, &lake, &["update"], &[native_env[0]])?;
     let want = "error: lakefile.toml:1:9: error: unexpected '\n'; expected string\n\n";
@@ -4212,7 +4212,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         )?;
         self::write(&d.join("A.lean"), "def a := 1\n")?;
         self::write(&d.join("B.lean"), "import A\ndef b := a\n")?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.33.1\n")?;
     }
     self::write(&sfa.join("none").join("X.lean"), "def x := 1\n")?;
     let header = "{\"isModule\":false,\"imports\":[{\"module\":\"A\",\"importAll\":false,\"isExported\":true,\"isMeta\":false}]}";
@@ -4330,7 +4330,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &d.join("lakefile.toml"),
             "name = \"test\"\n\n[[lean_lib]]\nname = \"Test\"\n\n[[require]]\nname = \"depA\"\npath = \"depA\"\n\n[[require]]\nname = \"depB\"\npath = \"depB\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.33.1\n")?;
         for (dep, diff, similar) in [("depA", "foo", "A"), ("depB", "bar", "B")] {
             let p = d.join(dep);
             self::write(
@@ -4448,7 +4448,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         )?;
         self::write(&d.join("A").join("B.lean"), "def b := 2\n")?;
         self::write(&d.join("A.lean"), "import A.B\ndef a := b\n")?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.33.1\n")?;
     }
     let listing = |d: &Path| -> String {
         let mut out = Vec::new();
@@ -4625,7 +4625,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         let mut seen = Vec::new();
         for side in ["n", "o"] {
             let d = rf.join(label.replace(' ', "-")).join(side);
-            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.33.1\n")?;
             self::write(&d.join("A.lean"), "import Dep\ndef a := d\n")?;
             self::write(
                 &d.join("dep").join("lakefile.toml"),
@@ -4725,7 +4725,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         let mut seen = Vec::new();
         for side in ["n", "o"] {
             let d = wl.join(label.replace(' ', "-")).join(side);
-            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.33.1\n")?;
             self::write(&d.join("A.lean"), "def a := 1\n")?;
             self::write(
                 &d.join("foo").join("lakefile.toml"),
@@ -4762,7 +4762,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     }
     // Lean's tests/lake/tests/15435: `needs = ["a:exe"]` and the target `a`, through the loader.
     let nd = wl.join("needs-exe");
-    self::write(&nd.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+    self::write(&nd.join("lean-toolchain"), "leanprover/lean4:v4.33.1\n")?;
     self::write(
         &nd.join("lakefile.lean"),
         "import Lake\nopen Lake DSL\npackage test\nlean_exe a where\n  root := `A\nlean_lib NeedsElided where\n  needs := #[`@/a:exe]\n",
@@ -4807,7 +4807,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &d.join("lakefile.lean"),
             "import Lake\nopen Lake DSL\n\npackage test\n\nlean_lib Lib where\n  globs := #[`Lib.+]\n\nlean_exe X\nlean_exe X1\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.33.1\n")?;
         self::write(&d.join("Lib").join("B.lean"), "import Lib.Bogus\n")?;
         self::write(&d.join("Lib").join("B1.lean"), "import Lib.B\n")?;
         self::write(&d.join("X.lean"), "import Lib.Bogus\n")?;
@@ -4817,7 +4817,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &t.join("lakefile.toml"),
             "name = \"w\"\n[[lean_lib]]\nname = \"Lib\"\nglobs = [\"Lib.+\"]\n[[lean_lib]]\nname = \"Challenge\"\nglobs = [\"Challenge.+\"]\n",
         )?;
-        self::write(&t.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&t.join("lean-toolchain"), "leanprover/lean4:v4.33.1\n")?;
         self::write(&t.join("Lib").join("B.lean"), "import Lib.Bogus\n")?;
         // (Lean's tests/lake/tests/challenge-numeric-namespace: a name that needs escaping.)
         self::write(
@@ -4902,7 +4902,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &d.join("lakefile.toml"),
             "name = \"w\"\n[[lean_lib]]\nname = \"Test\"\n[[lean_exe]]\nname = \"test\"\nroot = \"Main\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.33.1\n")?;
         self::write(&d.join("Test").join("A.lean"), "def a := 1\n")?;
         self::write(&d.join("Test.lean"), "import Test.A\ndef t := a\n")?;
         self::write(
@@ -4979,7 +4979,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &d.join("lakefile.toml"),
             "name = \"w\"\n[[lean_lib]]\nname = \"Lib\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.33.1\n")?;
         self::write(&d.join("Lib").join("A.lean"), "def a := 1\n")?;
         self::write(&d.join("Lib.lean"), "import Lib.A\ndef b := a\n")?;
         self::write(&d.join("Ext.lean"), "import Lib\n")?;
@@ -5028,7 +5028,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &d.join("lakefile.toml"),
             "name = \"w\"\n[leanOptions]\nexperimental.module = true\ncompiler.postponeCompile = true\n[[lean_lib]]\nname = \"A\"\n[[lean_exe]]\nname = \"e\"\nroot = \"Main\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.33.1\n")?;
         self::write(
             &d.join("A").join("B.lean"),
             "module\npublic def b : Nat := 2\n",
@@ -5163,14 +5163,14 @@ pub fn run(args: &Args) -> Result<(), String> {
             &t.join("lakefile.toml"),
             "name = \"w\"\n[[lean_lib]]\nname = \"A\"\n",
         )?;
-        self::write(&t.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&t.join("lean-toolchain"), "leanprover/lean4:v4.33.1\n")?;
         self::write(&t.join("A.lean"), "def a := 1\n")?;
         let l = li.join(side).join("lean");
         self::write(
             &l.join("lakefile.lean"),
             "import Lake\nopen Lake DSL\npackage w\nlean_lib A\n",
         )?;
-        self::write(&l.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&l.join("lean-toolchain"), "leanprover/lean4:v4.33.1\n")?;
         self::write(&l.join("A.lean"), "def a := 1\n")?;
     }
     let li_cases: Vec<(&str, Vec<&str>, bool)> = vec![
@@ -5228,7 +5228,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             "name = \"w\"\ndefaultTargets = [\"M2\"]\n[[lean_lib]]\nname = \"ExtA\"\n[[lean_lib]]\nname = \"ExtB\"\n\
              [[lean_lib]]\nname = \"M1\"\n[[lean_lib]]\nname = \"M2\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.34.1\n")?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.33.1\n")?;
         for x in ["A", "B"] {
             self::write(
                 &d.join(format!("Ext{x}.lean")),

@@ -1,14 +1,14 @@
-/* slean: Lean v4.34.1's generated `version.h` (from `src/version.h.in`). */
+/* slean: Lean v4.33.1's generated `version.h` (from `src/version.h.in`). */
 #pragma once
 #define LEAN_VERSION_MAJOR 4
-#define LEAN_VERSION_MINOR 34
+#define LEAN_VERSION_MINOR 33
 #define LEAN_VERSION_PATCH 1
 #define LEAN_VERSION_IS_RELEASE 1
 
 // Additional version description like "nightly-2018-03-11"
 #define LEAN_SPECIAL_VERSION_DESC ""
 
-#define LEAN_VERSION_STRING "4.34.1"
+#define LEAN_VERSION_STRING "4.33.1"
 
 #if defined(__x86_64__) && defined(__linux__)
 #define LEAN_PLATFORM_TARGET "x86_64-unknown-linux-gnu"
@@ -24,4 +24,4 @@
 #error "slean: unsupported platform"
 #endif
 
-#define LEAN_MANUAL_ROOT "https://lean-lang.org/doc/reference/4.34.1/"
+#define LEAN_MANUAL_ROOT "https://lean-lang.org/doc/reference/4.33.1/"

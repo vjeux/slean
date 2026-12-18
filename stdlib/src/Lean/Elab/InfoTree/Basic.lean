@@ -91,16 +91,6 @@ def InfoState.substituteLazy (s : InfoState) : Task InfoState :=
     lazyAssignment := {}
   }
 
-structure LinterInfoGroup where
-  deriving TypeName
-
-def mkLinterInfoGroupNode (trees : PersistentArray InfoTree) : InfoTree :=
-  InfoTree.node (Info.ofCustomInfo { stx := .missing, value := Dynamic.mk (⟨⟩ : LinterInfoGroup) }) trees
-
-def pushInfoChild : InfoTree → InfoTree → InfoTree
-  | .context ctx (.node i cs), child => .context ctx (.node i (cs.push child))
-  | t, _ => t
-
 def Info.toElabInfo? : Info → Option ElabInfo
   | ofTacticInfo i         => some i.toElabInfo
   | ofTermInfo i           => some i.toElabInfo
@@ -196,12 +186,12 @@ partial def InfoTree.addTrailing? (trailing : Substring.Raw) : Elab.InfoTree →
   | .node info children => Id.run do
     let stx? := info.stx.addTrailing? trailing
     -- NOTE: we need to visit the children even if `stx` was not actually changed as info trees are
-    -- not necessarily properly nested regarding syntax ranges! In particular, a child may end at
-    -- `trailing` even if `stx` ends elsewhere, so always pass down `trailing` itself.
+    -- not necessarily properly nested regarding syntax ranges!
+    let childTrailing := (stx?.getD info.stx).getTrailing?.getD trailing
     let mut changed := false
     let mut newChildren := children
     for c in children, i in 0...* do
-      if let some c' := c.addTrailing? trailing then
+      if let some c' := c.addTrailing? childTrailing then
         changed := true
         newChildren := newChildren.set i c'
     if stx?.isNone && !changed then

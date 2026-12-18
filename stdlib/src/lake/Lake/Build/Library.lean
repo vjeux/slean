@@ -38,25 +38,23 @@ partial def LeanLib.recCollectLocalModules
 := ensureJob do
   let mut col : ModuleCollection := {}
   for mod in (← self.getModuleArray) do
-    col ← go mod col (viaImport := false)
+    col ← go mod col
   if col.hasErrors then
     -- This is not considered a fatal error because we want the modules
     -- built to provide better error categorization in the monitor.
-    logError s!"{self.name}: some modules have bad imports or could not be read"
+    logError s!"{self.name}: some modules have bad imports"
   return Job.pure col.mods
 where
-  go root col (viaImport : Bool) := do
+  go root col := do
     let mut col := col
     unless col.modSet.contains root do
       col := {col with modSet := col.modSet.insert root}
-      -- Importers report failures reached through imports. Directly reached modules
-      -- stay in the collection so their build jobs report those failures.
+      -- We discard errors here as they will be reported later when the module is built.
       let some imps ← (← root.imports.fetch).wait?
-        | let col' := {col with hasErrors := true}
-          return if viaImport then col' else {col' with mods := col'.mods.push root}
+        | return {col with hasErrors := true}
       for mod in imps do
         if mod.lib.name = self.name then
-          col ← go mod col (viaImport := true)
+          col ← go mod col
       col := {col with mods := col.mods.push root}
     return col
 

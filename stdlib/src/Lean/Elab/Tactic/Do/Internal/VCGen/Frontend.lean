@@ -48,7 +48,6 @@ public def mkContext (lemmas : Syntax) (goal : MVarId) (ignoreStarArg := false) 
     TermElabM (VCGen.Context × VCGen.Scope) := do
   let mut specThms ← getSpecTheorems
   let mut simpStuff := #[]
-  let mut simpTermThms : Array SimpTheorem := #[]
   let mut starArg := false
   for arg in lemmas[1].getSepArgs do
     if arg.getKind == ``simpErase then
@@ -80,40 +79,19 @@ public def mkContext (lemmas : Syntax) (goal : MVarId) (ignoreStarArg := false) 
       match ← Term.resolveId? term (withInfo := true) <|> Term.elabCDotFunctionAlias? ⟨term⟩ with
       | some (.const declName _) =>
         try
-          let some thm ← mkSpecTheoremFromConst declName explicitSpecPrio
+          let some thm ← mkSpecTheoremFromConst declName
             | throwError "not a spec theorem"
           specThms := specThms.insert thm
         catch _ =>
           simpStuff := simpStuff.push ⟨arg⟩
       | some (.fvar fvar) =>
         try
-          let some thm ← mkSpecTheoremFromLocal fvar explicitSpecPrio
+          let some thm ← mkSpecTheoremFromLocal fvar
             | throwError "not a spec theorem"
           specThms := specThms.insert thm
         catch _ =>
           simpStuff := simpStuff.push ⟨arg⟩
-      | _ =>
-        -- A term that is not a bare identifier (e.g. `show l = r from h`, `foo x`, `@foo`).
-        -- Mirror `simp`: elaborate once, register a spec proof as a spec, and any other proof as a
-        -- simp lemma (which `addSimpSpecs` turns into an equational spec).
-        let thm? ← Term.withoutModifyingElabMetaStateWithInfo <| withRef term do
-          let e ← Term.elabTerm term .none
-          Term.synthesizeSyntheticMVars (postpone := .no) (ignoreStuckTC := true)
-          let e ← instantiateMVars e
-          if e.hasSyntheticSorry then
-            return none
-          let e := e.eta
-          if e.hasMVar then
-            let r ← abstractMVars e
-            return some (r.paramNames, r.expr)
-          else
-            return some (#[], e)
-        if let some (levelParams, proof) := thm? then
-          if let some thm ← mkSpecTheoremFromStx term proof explicitSpecPrio then
-            specThms := specThms.insert thm
-          else
-            let thms ← mkSimpTheoremFromExpr (.stx (← mkFreshId) arg) levelParams proof
-            simpTermThms := simpTermThms ++ thms
+      | _ => withRef term <| throwError "Could not resolve spec theorem `{term}`"
     else if arg.getKind == ``simpStar then
       starArg := true
       simpStuff := simpStuff.push ⟨arg⟩
@@ -127,20 +105,18 @@ public def mkContext (lemmas : Syntax) (goal : MVarId) (ignoreStarArg := false) 
     (eraseLocal := false)
     (simpTheorems := pure {})
     (ignoreStarArg := ignoreStarArg)
-  let mut simpThms := res.ctx.simpTheorems[0]?.getD {}
-  for thm in simpTermThms do
-    simpThms := simpThms.addSimpTheorem thm
+  let simpThms := res.ctx.simpTheorems[0]?.getD {}
   -- Add local spec hypotheses when `*` is used.
   if starArg && !ignoreStarArg then
     let fvars ← getPropHyps
     for fvar in fvars do
       unless specThms.isErased (.local fvar) do
         try
-          if let some thm ← mkSpecTheoremFromLocal fvar starSpecPrio then
+          if let some thm ← mkSpecTheoremFromLocal fvar then
             specThms := specThms.insert thm
         catch _ => continue
   let backwardRules ← VCGen.mkBackwardRules
-  let allSpecThms ← addSimpSpecs specThms simpThms
+  let allSpecThms ← extendWithSimpSpecs specThms simpThms
   let ctx : VCGen.Context := { backwardRules }
   return (ctx, { specs := allSpecThms })
 
@@ -164,7 +140,6 @@ program type is returned, so deep embeddings key on their own head. Returns `non
 exposes no program. -/
 public def inferProgType? (goalType : Expr) : MetaM (Option Expr) := withReducible do
   forallTelescopeReducing goalType fun _ body => do
-    let body := body.consumeMData
     let progTy? : Option Expr :=
       if let some info := isWPApp? body then
         some info.Prog
@@ -410,6 +385,7 @@ private def parseArgs (stx : Syntax) (goal : MVarId) : TermElabM ParsedArgs := g
   let ctx := { ctx with
     hypSimpMethods,
     frameProcs,
+    latticeOps := VCGen.mkLatticeOpTable frameProcs.latticeOps,
     trivial := config.trivial,
     useJP := config.jp,
     errorOnMissingSpec := config.errorOnMissingSpec,

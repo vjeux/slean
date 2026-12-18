@@ -12,7 +12,7 @@ open Lean
 
 namespace Lake
 
-builtin_initialize
+public builtin_initialize
   registerBuiltinAttribute {
     ref             := by exact decl_name%
     name            := `test_runner

@@ -27,13 +27,12 @@ builtin_initialize lintLogExt :
     mkInitial     := pure #[]
     addImportedFn := fun _ => pure #[]
     addEntryFn    := Array.push
-    exportEntriesFnEx := fun _ entries =>
-      { exported := #[], server := entries, «private» := entries }
+    exportEntriesFn := id
   }
 
 def getAllLints (env : Environment) : Array (Name × Array LintEntry) :=
   env.header.moduleNames.mapIdx fun i mod =>
-    (mod, lintLogExt.getModuleEntries env i (level := .server))
+    (mod, lintLogExt.getModuleEntries env i)
 
 instance : MonadFileMap (ReaderT FileMap BaseIO) := ⟨read⟩
 

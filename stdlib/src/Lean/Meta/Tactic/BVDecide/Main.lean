@@ -7,8 +7,7 @@ module
 prelude
 
 public import Lean.Meta.Tactic.BVDecide.Prover.Bitblast
-public import Lean.Meta.Tactic.BVDecide.Normalize
-import Lean.Meta.Sym.Util
+import Lean.Meta.Tactic.BVDecide.Normalize
 
 
 /-!
@@ -16,14 +15,8 @@ This module provides the implementation of the `bv_decide` frontend itself.
 -/
 namespace Lean.Meta.Tactic.BVDecide
 
-public def TacticContext.preProcessContext (ctx : TacticContext) : Normalize.PreProcessContext where
-  config := ctx.config
-  restrictedTypes := ctx.restrictedTypes
-
-def bvUnsat (g : MVarId) (hypotheses : Array Normalize.Hyp) (ctx : TacticContext) :
-    Sym.SymM (Except CounterExample LratCert) :=
-  M.run (hypotheses := hypotheses) do
-    closeWithBVReflection g (lratBitblaster ctx)
+def bvUnsat (g : MVarId) (ctx : TacticContext) : MetaM (Except CounterExample LratCert) := M.run do
+  closeWithBVReflection g (lratBitblaster ctx)
 
 /--
 The result of calling `bv_decide`.
@@ -39,21 +32,18 @@ public structure Result where
 Try to close `g` using a bitblaster. Return either a `CounterExample` if one is found or a `Result`
 if `g` is proven.
 -/
-public def bvDecide' (target : Normalize.Target) (ctx : TacticContext) :
-    Grind.GrindM (Except CounterExample Result) := do
-  Normalize.PreProcessM.run' ctx.preProcessContext target do
-    let solved ← Normalize.bvNormalize
-    if solved then return .ok ⟨none⟩
-
-    match ← bvUnsat (← Normalize.PreProcessM.getTargetMVarId) (← Normalize.PreProcessM.getHyps) ctx with
-    | .ok lratCert => return .ok ⟨some lratCert⟩
-    | .error counterExample => return .error counterExample
+public def bvDecide' (g : MVarId) (ctx : TacticContext) : MetaM (Except CounterExample Result) := do
+  let g? ← Normalize.bvNormalize g ctx.config
+  let some g := g? | return .ok ⟨none⟩
+  match ← bvUnsat g ctx with
+  | .ok lratCert => return .ok ⟨some lratCert⟩
+  | .error counterExample => return .error counterExample
 
 /--
 Call `bvDecide'` and throw a pretty error if a counter example ends up being produced.
 -/
-public def bvDecide (target : Normalize.Target) (ctx : TacticContext) : Grind.GrindM Result := do
-  match ← bvDecide' target ctx with
+public def bvDecide (g : MVarId) (ctx : TacticContext) : MetaM Result := do
+  match ← bvDecide' g ctx with
   | .ok result => return result
   | .error counterExample =>
     counterExample.goal.withContext do

@@ -19,11 +19,6 @@ public import Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec
 public import Lean.Meta.Tactic.BVDecide.Normalize.Enums
 public import Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis
 public import Lean.Meta.Tactic.BVDecide.Normalize.ShortCircuit
-public import Lean.Meta.Tactic.BVDecide.Normalize.Reduction
-public import Lean.Meta.Tactic.BVDecide.Normalize.CollectHyps
-import Lean.Meta.Sym.Util
-import Lean.Meta.Sym.Intro
-import Lean.Meta.Tactic.Grind.Intro
 
 /-!
 This module contains the implementation of `bv_normalize`, the preprocessing tactic for `bv_decide`.
@@ -49,36 +44,21 @@ def passPipeline : PreProcessM (List Pass) := do
 
   return passPipeline
 
-def setupTarget : PreProcessM Bool := do
-  match ← PreProcessM.getTarget with
-  | .mvarIdTarget g =>
-    -- TODO: consider reimplementing this with SymM
-    let some g ← g.falseOrByContra (useClassical := some true) | return true
-    let g ← Sym.preprocessMVar g
-    PreProcessM.setTarget <| .mvarIdTarget g
-    return false
-  | .grindTarget g =>
-    let a : Grind.Action := Grind.Action.intros 0 >> Grind.Action.assertAll
-    match (← a.run g) with
-    | .closed _ | .stuck [] => return true
-    | .stuck [g] =>
-      PreProcessM.setTarget <| .grindTarget g
-      return false
-    | .stuck _ => throwError m!"internalizing grind goal produced multiple goals"
-
-public def bvNormalize : PreProcessM Bool := do
+public def bvNormalize (g : MVarId) (cfg : Elab.Tactic.BVDecide.BVDecideConfig) :
+    MetaM (Option MVarId) := do
   withTraceNode `Meta.Tactic.bv (fun _ => return "Preprocessing goal") do
-    if ← setupTarget then return true
+    (go g).run cfg g
+where
+  go (g : MVarId) : PreProcessM (Option MVarId) := do
+    let some g' ← g.falseOrByContra | return none
+    let mut g := g'
 
-    PreProcessM.collectTargetHyps
-
-    trace[Meta.Tactic.bv] m!"Running preprocessing pipeline"
+    trace[Meta.Tactic.bv] m!"Running preprocessing pipeline on:\n{g}"
     let cfg ← PreProcessM.getConfig
 
     if cfg.structures || cfg.enums then
-      if ← typeAnalysisPass.run then return true
-
-    if ← reductionPass.run then return true
+      let some g' ← typeAnalysisPass.run g | return none
+      g := g'
 
     /-
     There is a tension between the structures and enums pass at play:
@@ -97,23 +77,28 @@ public def bvNormalize : PreProcessM Bool := do
        invocation that is going to happen in the enums pass anyway and should thus be cheap.
     -/
     if cfg.structures then
-      if ← structuresPass.run then return true
+      let some g' ← structuresPass.run g | return none
+      g := g'
 
     if cfg.enums then
-      if ← enumsPass.run then return true
+      let some g' ← enumsPass.run g | return none
+      g := g'
 
     if cfg.fixedInt then
-      if ← intToBitVecPass.run then return true
+      let some g' ← intToBitVecPass.run g | return none
+      g := g'
 
+    trace[Meta.Tactic.bv] m!"Running fixpoint pipeline on:\n{g}"
     let pipeline ← passPipeline
-    if ← Pass.fixpointPipeline pipeline then return true
+    let some g' ← Pass.fixpointPipeline pipeline g | return none
     /-
     Run short circuiting once post fixpoint, as it increases the size of terms with
     the aim of exposing potential short-circuit reasoning to the solver.
     -/
     if cfg.shortCircuit then
-      if ← shortCircuitPass.run then return true
-    return false
+      shortCircuitPass |>.run g'
+    else
+      return g'
 
 end Normalize
 end Lean.Meta.Tactic.BVDecide

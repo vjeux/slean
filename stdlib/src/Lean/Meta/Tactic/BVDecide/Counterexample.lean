@@ -16,7 +16,9 @@ This module contains the implementation of counterexample recovery and explanati
 
 namespace Lean.Meta.Tactic.BVDecide
 
+open Std.Sat
 open Std.Tactic.BVDecide
+open Std.Tactic.BVDecide.Reflect
 
 /--
 Given:
@@ -84,7 +86,7 @@ public structure CounterExample where
   The set of unused but potentially relevant hypotheses. Useful for diagnosing spurious counter
   examples.
   -/
-  unusedHypotheses : Std.HashSet Normalize.Hyp
+  unusedHypotheses : Std.HashSet FVarId
   /--
   The actual counter example as a list of equations denoted as `expr = value` pairs.
   -/
@@ -95,7 +97,7 @@ The result of a spurious counter example diagnosis.
 -/
 structure Diagnosis where
   uninterpretedSymbols : Std.HashSet Expr := {}
-  unusedRelevantHypotheses : Std.HashSet Normalize.Hyp := {}
+  unusedRelevantHypotheses : Std.HashSet FVarId := {}
   derivedEquations : Array (Expr × Expr) := #[]
 
 abbrev DiagnosisM : Type → Type := ReaderT CounterExample <| StateRefT Diagnosis MetaM
@@ -108,7 +110,7 @@ def run (x : DiagnosisM Unit) (counterExample : CounterExample) : MetaM Diagnosi
     return issues
 
 @[inline]
-def unusedHyps : DiagnosisM (Std.HashSet Normalize.Hyp) := do
+def unusedHyps : DiagnosisM (Std.HashSet FVarId) := do
   return (← read).unusedHypotheses
 
 @[inline]
@@ -120,8 +122,8 @@ def addUninterpretedSymbol (e : Expr) : DiagnosisM Unit :=
   modify fun s => { s with uninterpretedSymbols := s.uninterpretedSymbols.insert e }
 
 @[inline]
-def addUnusedRelevantHypothesis (hyp : Normalize.Hyp) : DiagnosisM Unit :=
-  modify fun s => { s with unusedRelevantHypotheses := s.unusedRelevantHypotheses.insert hyp }
+def addUnusedRelevantHypothesis (fvar : FVarId) : DiagnosisM Unit :=
+  modify fun s => { s with unusedRelevantHypotheses := s.unusedRelevantHypotheses.insert fvar }
 
 @[inline]
 def addDerivedEquation (var : Expr) (value : Expr) : DiagnosisM Unit :=
@@ -129,7 +131,7 @@ def addDerivedEquation (var : Expr) (value : Expr) : DiagnosisM Unit :=
 
 def checkRelevantHypsUsed (fvar : FVarId) : DiagnosisM Unit := do
   for hyp in ← unusedHyps do
-    if hyp.type.containsFVar fvar then
+    if (← hyp.getType).containsFVar fvar then
       addUnusedRelevantHypothesis hyp
 
 /--
@@ -230,18 +232,12 @@ end DiagnosisM
 def uninterpretedExplainer (d : Diagnosis) : Option MessageData := do
   guard !d.uninterpretedSymbols.isEmpty
   let symList := d.uninterpretedSymbols.toList
-  let mut m := m!"It abstracted the following unsupported expressions as opaque variables:"
-  for e in symList do
-    m := m ++ m!"\n  - {e}"
-  return m
+  return m!"It abstracted the following unsupported expressions as opaque variables: {symList}"
 
 def unusedRelevantHypothesesExplainer (d : Diagnosis) : Option MessageData := do
   guard !d.unusedRelevantHypotheses.isEmpty
-  let hyps := d.unusedRelevantHypotheses.toList
-  let mut m := m!"The following potentially relevant hypotheses could not be used:"
-  for hyp in hyps do
-    m := m ++ m!"\n  - {hyp.type} derived via {hyp.source}"
-  return m
+  let hypList := d.unusedRelevantHypotheses.toList.map mkFVar
+  return m!"The following potentially relevant hypotheses could not be used: {hypList}"
 
 def explainers : List (Diagnosis → Option MessageData) :=
   [uninterpretedExplainer, unusedRelevantHypothesesExplainer]

@@ -684,7 +684,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             Some(d) => PathBuf::from(d),
             None => crate::lean_src::ensure()?.join("src"),
         };
-        let out = root.join("target/slean-library").join("4.34");
+        let out = root.join("target/slean-library").join("4.33");
         let b = crate::library_src::build_and_install(&toolchain, &src, &out)?;
         eprintln!(
             "library: {} modules built from {} in {:.0} s (spec 004 FR31)",

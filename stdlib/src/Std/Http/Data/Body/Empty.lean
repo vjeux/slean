@@ -83,10 +83,8 @@ instance : Http.Body Empty where
   getKnownSize _ := pure (some <| .fixed 0)
   setKnownSize _ _ := pure ()
 
-instance : Replayable Empty where
-  resetInPlace _ := pure ()
 
-instance : Coe Empty Any := ⟨Any.ofReplayableBody⟩
+instance : Coe Empty Any := ⟨Any.ofBody⟩
 
 instance : Coe (Response Empty) (Response Any) where
   coe f := { f with }

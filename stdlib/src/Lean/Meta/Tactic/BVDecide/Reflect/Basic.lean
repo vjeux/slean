@@ -8,9 +8,8 @@ module
 prelude
 public import Std.Data.HashMap
 public import Std.Tactic.BVDecide.Bitblast.BVExpr.Basic
-import Lean.Data.RArray
-public import Lean.Meta.Sym.SymM
-public import Lean.Meta.Tactic.BVDecide.Normalize.Basic
+public import Lean.Meta.AppBuilder
+public import Lean.Data.RArray
 
 public section
 
@@ -133,9 +132,6 @@ structure Atom where
   -/
   synthetic : Bool
 
-structure Context where
-  hypotheses : Array Normalize.Hyp
-
 /--
 The state of the reflection monad
 -/
@@ -144,7 +140,7 @@ structure State where
   The atoms encountered so far. Saved as a map from `BitVec` expressions to a (width, atomNumber)
   pair.
   -/
-  atoms : Std.HashMap Sym.ExprPtr Atom := {}
+  atoms : Std.HashMap Expr Atom := {}
   /--
   A cache for `atomsAssignment`. If it is `none` the cache is currently invalidated as new atoms
   have been added since it was last updated, if it is `some` it must be consistent with the atoms
@@ -155,12 +151,12 @@ structure State where
   Cached calls to `evalsAtAtoms` of various reflection structures. Whenever `atoms` is modified
   this cache is invalidated as `evalsAtAtoms` relies on `atoms`.
   -/
-  evalsAtCache : Std.HashMap Sym.ExprPtr (Option Expr) := {}
+  evalsAtCache : Std.HashMap Expr (Option Expr) := {}
 
 /--
 The reflection monad, used to track `BitVec` variables that we see as we traverse the context.
 -/
-abbrev M := ReaderT Context StateRefT State Sym.SymM
+abbrev M := StateRefT State MetaM
 
 /--
 A reified version of an `Expr` representing a `BVExpr`.
@@ -185,12 +181,11 @@ structure ReifiedBVExpr where
   expr : Expr
 
 def ReifiedBVExpr.evalsAtAtoms (reified : ReifiedBVExpr) : M (Option Expr) := do
-  let key := { expr := reified.originalExpr }
-  match (← get).evalsAtCache[key]? with
+  match (← get).evalsAtCache[reified.originalExpr]? with
   | some hit => return hit
   | none =>
     let proof? ← reified.evalsAtAtoms'
-    modify fun s => { s with evalsAtCache :=  s.evalsAtCache.insert key proof? }
+    modify fun s => { s with evalsAtCache :=  s.evalsAtCache.insert reified.originalExpr proof? }
     return proof?
 
 /--
@@ -215,12 +210,11 @@ structure ReifiedBVPred where
   expr : Expr
 
 def ReifiedBVPred.evalsAtAtoms (reified : ReifiedBVPred) : M (Option Expr) := do
-  let key := { expr := reified.originalExpr }
-  match (← get).evalsAtCache[key]? with
+  match (← get).evalsAtCache[reified.originalExpr]? with
   | some hit => return hit
   | none =>
     let proof? ← reified.evalsAtAtoms'
-    modify fun s => { s with evalsAtCache :=  s.evalsAtCache.insert key proof? }
+    modify fun s => { s with evalsAtCache :=  s.evalsAtCache.insert reified.originalExpr proof? }
     return proof?
 
 /--
@@ -245,12 +239,11 @@ structure ReifiedBVLogical where
   expr : Expr
 
 def ReifiedBVLogical.evalsAtAtoms (reified : ReifiedBVLogical) : M (Option Expr) := do
-  let key := { expr := reified.originalExpr }
-  match (← get).evalsAtCache[key]? with
+  match (← get).evalsAtCache[reified.originalExpr]? with
   | some hit => return hit
   | none =>
     let proof? ← reified.evalsAtAtoms'
-    modify fun s => { s with evalsAtCache :=  s.evalsAtCache.insert key proof? }
+    modify fun s => { s with evalsAtCache :=  s.evalsAtCache.insert reified.originalExpr proof? }
     return proof?
 
 /--
@@ -274,18 +267,17 @@ structure SatAtBVLogical where
 namespace M
 
 /--
-Run a reflection computation as a `SymM` one.
+Run a reflection computation as a `MetaM` one.
 -/
-def run (m : M α) (hypotheses : Array Normalize.Hyp) : Sym.SymM α := do
-  let hypotheses ← hypotheses.mapM fun hyp => return { hyp with type := ← Sym.shareCommon hyp.type }
-  ReaderT.run m { hypotheses } |>.run' {}
+def run (m : M α) : MetaM α :=
+  m.run' { }
 
 /--
 Retrieve the atoms as pairs of their width and expression.
 -/
 def atoms : M (Array (Nat × Expr)) := do
   let sortedAtoms := (← getThe State).atoms.toArray.qsort (·.2.atomNumber < ·.2.atomNumber)
-  return sortedAtoms.map (fun (expr, {width, ..}) => (width, expr.expr))
+  return sortedAtoms.map (fun (expr, {width, ..}) => (width, expr))
 
 /--
 Retrieve a `BitVec.Assignment` representing the atoms we found so far.
@@ -301,7 +293,7 @@ where
       let ras := Lean.RArray.ofArray as h
       let packedType := mkConst ``BVExpr.PackedBitVec
       let pack := fun (width, expr) => mkApp2 (mkConst ``BVExpr.PackedBitVec.mk) (toExpr width) expr
-      let newAtomsAssignment ← Sym.shareCommon <| ← ras.toExpr packedType pack
+      let newAtomsAssignment ← ras.toExpr packedType pack
       modify fun s => { s with atomsAssignmentCache := some newAtomsAssignment }
       return newAtomsAssignment
     else
@@ -311,8 +303,7 @@ where
 Look up an expression in the atoms, recording it if it has not previously appeared.
 -/
 def lookup (e : Expr) (width : Nat) (synthetic : Bool) : M Nat := do
-  let key := { expr := e }
-  match (← getThe State).atoms[key]? with
+  match (← getThe State).atoms[e]? with
   | some atom =>
     if width != atom.width then
       panic! "The same atom occurs with different widths, this is a bug"
@@ -320,11 +311,11 @@ def lookup (e : Expr) (width : Nat) (synthetic : Bool) : M Nat := do
   | none =>
     trace[Meta.Tactic.bv] "New atom of width {width}, synthetic? {synthetic}: {e}"
     let ident ← modifyGetThe State fun s =>
-      let newAtom := { width, synthetic, atomNumber := s.atoms.size }
+      let newAtom := { width, synthetic, atomNumber := s.atoms.size}
       let newAtomNumber := s.atoms.size
       let s := {
         s with
-          atoms := s.atoms.insert key newAtom,
+          atoms := s.atoms.insert e newAtom,
           -- must clear the caches as they depend on `atoms`.
           atomsAssignmentCache := none
           evalsAtCache := {}
@@ -355,9 +346,6 @@ def simplifyTernaryProof (mkRefl : Expr → Expr) (fst : Expr) (fproof : Option 
   | none, some stproof => some (mkRefl fst, stproof)
   | none, none => none
 
-@[inline]
-def getHyps : M (Array Normalize.Hyp) := return (← read).hypotheses
-
 end M
 
 /--
@@ -371,15 +359,15 @@ structure LemmaState where
   /--
   Cache for reification of `BVExpr`.
   -/
-  bvExprCache : Std.HashMap Sym.ExprPtr (Option ReifiedBVExpr) := {}
+  bvExprCache : Std.HashMap Expr (Option ReifiedBVExpr) := {}
   /--
   Cache for reification of `BVPred`.
   -/
-  bvPredCache : Std.HashMap Sym.ExprPtr (Option ReifiedBVPred) := {}
+  bvPredCache : Std.HashMap Expr (Option ReifiedBVPred) := {}
   /--
   Cache for reification of `BVLogicalExpr`.
   -/
-  bvLogicalCache : Std.HashMap Sym.ExprPtr (Option ReifiedBVLogical) := {}
+  bvLogicalCache : Std.HashMap Expr (Option ReifiedBVLogical) := {}
 
 /--
 The lemma reflection monad. It extends the usual reflection monad `M` by adding the ability to
@@ -402,34 +390,31 @@ def addLemma (lemma : SatAtBVLogical) : LemmaM Unit := do
 @[specialize]
 def withBVExprCache (e : Expr) (f : Expr → LemmaM (Option ReifiedBVExpr)) :
     LemmaM (Option ReifiedBVExpr) := do
-  let key := { expr := e }
-  match (← get).bvExprCache[key]? with
+  match (← get).bvExprCache[e]? with
   | some hit => return hit
   | none =>
     let res ← f e
-    modify fun s => { s with bvExprCache := s.bvExprCache.insert key res }
+    modify fun s => { s with bvExprCache := s.bvExprCache.insert e res }
     return res
 
 @[specialize]
 def withBVPredCache (e : Expr) (f : Expr → LemmaM (Option ReifiedBVPred)) :
     LemmaM (Option ReifiedBVPred) := do
-  let key := { expr := e }
-  match (← get).bvPredCache[key]? with
+  match (← get).bvPredCache[e]? with
   | some hit => return hit
   | none =>
     let res ← f e
-    modify fun s => { s with bvPredCache := s.bvPredCache.insert key res }
+    modify fun s => { s with bvPredCache := s.bvPredCache.insert e res }
     return res
 
 @[specialize]
 def withBVLogicalCache (e : Expr) (f : Expr → LemmaM (Option ReifiedBVLogical)) :
     LemmaM (Option ReifiedBVLogical) := do
-  let key := { expr := e }
-  match (← get).bvLogicalCache[key]? with
+  match (← get).bvLogicalCache[e]? with
   | some hit => return hit
   | none =>
     let res ← f e
-    modify fun s => { s with bvLogicalCache := s.bvLogicalCache.insert key res }
+    modify fun s => { s with bvLogicalCache := s.bvLogicalCache.insert e res }
     return res
 
 end LemmaM

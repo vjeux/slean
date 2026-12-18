@@ -48,9 +48,7 @@ syntax grindFilter := (colGt grind_filter)?
 A `grind` tactic is a program which receives a `grind` goal. -/
 declare_syntax_cat grind (behavior := both)
 
--- The `colGt` before `"|"` prevents the step from consuming a `|` that belongs to an enclosing
--- tactic (e.g. the next alternative of a `match`, see issue #13822).
-syntax grindStep := grind (colGt "|" (colGt ppSpace grind_filter)?)?
+syntax grindStep := grind ("|" (colGt ppSpace grind_filter)?)?
 
 syntax grindSeq1Indented := sepBy1IndentSemicolon(grindStep)
 syntax grindSeqBracketed := "{" withoutPosition(sepByIndentSemicolon(grindStep)) "}"
@@ -387,18 +385,5 @@ generator.
 This is a variant of `cbv` that only works in `sym =>` mode.
 -/
 syntax (name := symCbv) "cbv" : grind
-
-@[inherit_doc Lean.Parser.Tactic.bvNormalize]
-syntax (name := bvNormalize) "bv_normalize" optConfig (bvTypes)? : grind
-
-@[inherit_doc Lean.Parser.Tactic.bvDecide]
-syntax (name := bvDecide) "bv_decide" optConfig (bvTypes)? : grind
-
-@[inherit_doc Lean.Parser.Tactic.bvTrace]
-syntax (name := bvTrace) "bv_decide?" optConfig (bvTypes)? : grind
-
-@[inherit_doc Lean.Parser.Tactic.bvCheck]
-syntax (name := bvCheck) "bv_check" optConfig (bvTypes)? ppSpace str : grind
-
 end Grind
 end Lean.Parser.Tactic

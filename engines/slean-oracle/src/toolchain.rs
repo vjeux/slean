@@ -5,9 +5,9 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 /// The toolchain slean is compared against.
-pub const TOOLCHAIN: &str = "leanprover/lean4:v4.36.0";
+pub const TOOLCHAIN: &str = "leanprover/lean4:v4.33.1";
 /// Its commit (`Lean.githash`), checked so that a different build is never used by accident.
-pub const GITHASH: &str = "5045d0056413266e57c625dcd7c365b10e377c52";
+pub const GITHASH: &str = "819816b2e0a3bf405af45ae5c7af2491d8f5bee6";
 
 /// Variables of the oracle's environment that would change what a Lean tool does; they are
 /// removed from every command that runs the reference or slean.

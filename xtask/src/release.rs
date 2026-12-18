@@ -61,7 +61,7 @@ pub const USAGE: &str =
       (FR11).
 ";
 
-pub const LEAN_VERSION: &str = "4.34.1";
+pub const LEAN_VERSION: &str = "4.33.1";
 pub const DEFAULT_REPO: &str = slean_db::cdn::SLEAN_REPO;
 pub const SLEAN_BINARIES: [&str; 6] = [
     "lean",

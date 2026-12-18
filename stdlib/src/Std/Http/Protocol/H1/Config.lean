@@ -22,7 +22,8 @@ namespace Std.Http.Protocol.H1
 
 set_option linter.all true
 
-open Std Std.Internal Parsec ByteArray
+open Std Internal Parsec ByteArray
+open Internal
 
 /--
 Connection limits and parser bounds configuration.
