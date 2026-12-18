@@ -563,7 +563,6 @@ pub fn add_pp_explicit_to_expose_diff(
     b: Expr,
 ) -> MetaResult<(Expr, Expr)> {
     use crate::core::rt::core_m::CoreOps as _;
-    use lean_types::lean::core_m::StateApi as _;
     let opts = m.inner().options().clone();
     if crate::data::data::options::get_bool(&opts, N_PP_ALL.get(), false)
         || crate::data::data::options::get_bool(&opts, N_PP_EXPLICIT.get(), false)
