@@ -381,6 +381,31 @@ pub fn duration_inst_hmul_int_1_lam_0(d: &Obj, i: &Obj) -> Obj {
     duration_of_nanos(duration_nanos(d).mul(int(i)))
 }
 
+/// `instance : HMul Nat Duration Duration`'s `hMul i d` (Lean v4.37, Duration.lean), as above.
+#[lean_obj::lean_export("Std.Time.Duration.instHMulNat._lam_0", boxed)]
+pub fn duration_inst_hmul_nat_lam_0(i: Obj, d: &Obj) -> Obj {
+    duration_of_nanos(duration_nanos(d).mul(&Int::of_nat(Nat::cast_ref(&i))))
+}
+
+/// `instance : HMul Duration Nat Duration`'s `hMul d i` (Lean v4.37, Duration.lean), as above.
+#[lean_obj::lean_export("Std.Time.Duration.instHMulNat_1._lam_0", boxed)]
+pub fn duration_inst_hmul_nat_1_lam_0(d: &Obj, i: Obj) -> Obj {
+    duration_of_nanos(duration_nanos(d).mul(&Int::of_nat(Nat::cast_ref(&i))))
+}
+
+/// `instance : HDiv Duration Int Duration`'s `hDiv d i := Duration.ofNanoseconds
+/// (d.toNanoseconds.val.tdiv i)` (Lean v4.37, Duration.lean): rounded toward zero.
+#[lean_obj::lean_export("Std.Time.Duration.instHDivInt._lam_0", boxed)]
+pub fn duration_inst_hdiv_int_lam_0(d: &Obj, i: &Obj) -> Obj {
+    duration_of_nanos(duration_nanos(d).div(int(i)))
+}
+
+/// `instance : HDiv Duration Nat Duration`'s `hDiv d i` (Lean v4.37, Duration.lean), as above.
+#[lean_obj::lean_export("Std.Time.Duration.instHDivNat._lam_0", boxed)]
+pub fn duration_inst_hdiv_nat_lam_0(d: &Obj, i: Obj) -> Obj {
+    duration_of_nanos(duration_nanos(d).div(&Int::of_nat(Nat::cast_ref(&i))))
+}
+
 /// `instance : HAdd PlainTime Duration PlainTime`'s `hAdd pt d := PlainTime.ofNanoseconds
 /// (d.toNanoseconds + pt.toNanoseconds)` (Duration.lean).
 #[lean_obj::lean_export("Std.Time.Duration.instHAddPlainTime._lam_0", boxed)]
@@ -523,6 +548,109 @@ unit_val_compares! {
     #[lean_obj::lean_export("Std.Time.Nanosecond.instOrdOffset._aux_1", boxed, ret_repr = u8)] nanosecond_inst_ord_offset_aux_1;
     /// `Std.Time.Week.instOrdOffset`'s `compare`, as above.
     #[lean_obj::lean_export("Std.Time.Week.instOrdOffset._aux_1", boxed, ret_repr = u8)] week_inst_ord_offset_aux_1;
+}
+
+/// A unit's offset of the `Int` `v` (`UnitVal.mk`: the value itself at run time).
+fn offset_of(v: Int) -> Obj {
+    v.into_obj()
+}
+
+macro_rules! unit_val_scalings {
+    ($($(#[$attr:meta])* $name:ident = $op:ident;)*) => {
+        $(unit_val_scaling!($op, $(#[$attr])* $name);)*
+    };
+}
+
+/// One unit's `HMul` or `HDiv` instance function, by its operation: an offset times an `Int` or a
+/// `Nat` (on either side), or divided by one, rounding toward zero (`Int.tdiv`).
+macro_rules! unit_val_scaling {
+    (int_times, $(#[$attr:meta])* $name:ident) => {
+        $(#[$attr])*
+        pub fn $name(n: &Obj, x: &Obj) -> Obj {
+            offset_of(int(n).mul(int(x)))
+        }
+    };
+    (times_int, $(#[$attr:meta])* $name:ident) => {
+        $(#[$attr])*
+        pub fn $name(x: &Obj, n: &Obj) -> Obj {
+            offset_of(int(x).mul(int(n)))
+        }
+    };
+    (nat_times, $(#[$attr:meta])* $name:ident) => {
+        $(#[$attr])*
+        pub fn $name(n: Obj, x: &Obj) -> Obj {
+            offset_of(Int::of_nat(Nat::cast_ref(&n)).mul(int(x)))
+        }
+    };
+    (times_nat, $(#[$attr:meta])* $name:ident) => {
+        $(#[$attr])*
+        pub fn $name(x: &Obj, n: Obj) -> Obj {
+            offset_of(int(x).mul(&Int::of_nat(Nat::cast_ref(&n))))
+        }
+    };
+    (div_int, $(#[$attr:meta])* $name:ident) => {
+        $(#[$attr])*
+        pub fn $name(x: &Obj, n: &Obj) -> Obj {
+            offset_of(int(x).div(int(n)))
+        }
+    };
+    (div_nat, $(#[$attr:meta])* $name:ident) => {
+        $(#[$attr])*
+        pub fn $name(x: &Obj, n: Obj) -> Obj {
+            offset_of(int(x).div(&Int::of_nat(Nat::cast_ref(&n))))
+        }
+    };
+}
+
+// Lean v4.37's `HMul` and `HDiv` instances of each unit's `Offset` (Date/Unit/Day.lean,
+// Date/Unit/Week.lean, Time/Unit/Hour.lean, Millisecond.lean, Minute.lean, Nanosecond.lean,
+// Second.lean: `inferInstanceAs <| HMul Int (UnitVal _) (UnitVal _)` and the like, over
+// Internal/UnitVal.lean's `hMul n x := ⟨n * x.val⟩`, `hMul x n := ⟨x.val * n⟩` and `hDiv x n :=
+// ⟨x.val.tdiv n⟩`, a `Nat` as its `Int`): the instances' `_aux_1` functions, which the instances
+// close over (`lean_consts`).
+unit_val_scalings! {
+    #[lean_obj::lean_export("Std.Time.Day.instHMulIntOffset._aux_1", boxed)] day_inst_hmul_int_offset_aux_1 = int_times;
+    #[lean_obj::lean_export("Std.Time.Day.instHMulOffsetInt._aux_1", boxed)] day_inst_hmul_offset_int_aux_1 = times_int;
+    #[lean_obj::lean_export("Std.Time.Day.instHMulNatOffset._aux_1", boxed)] day_inst_hmul_nat_offset_aux_1 = nat_times;
+    #[lean_obj::lean_export("Std.Time.Day.instHMulOffsetNat._aux_1", boxed)] day_inst_hmul_offset_nat_aux_1 = times_nat;
+    #[lean_obj::lean_export("Std.Time.Day.instHDivOffsetInt._aux_1", boxed)] day_inst_hdiv_offset_int_aux_1 = div_int;
+    #[lean_obj::lean_export("Std.Time.Day.instHDivOffsetNat._aux_1", boxed)] day_inst_hdiv_offset_nat_aux_1 = div_nat;
+    #[lean_obj::lean_export("Std.Time.Hour.instHMulIntOffset._aux_1", boxed)] hour_inst_hmul_int_offset_aux_1 = int_times;
+    #[lean_obj::lean_export("Std.Time.Hour.instHMulOffsetInt._aux_1", boxed)] hour_inst_hmul_offset_int_aux_1 = times_int;
+    #[lean_obj::lean_export("Std.Time.Hour.instHMulNatOffset._aux_1", boxed)] hour_inst_hmul_nat_offset_aux_1 = nat_times;
+    #[lean_obj::lean_export("Std.Time.Hour.instHMulOffsetNat._aux_1", boxed)] hour_inst_hmul_offset_nat_aux_1 = times_nat;
+    #[lean_obj::lean_export("Std.Time.Hour.instHDivOffsetInt._aux_1", boxed)] hour_inst_hdiv_offset_int_aux_1 = div_int;
+    #[lean_obj::lean_export("Std.Time.Hour.instHDivOffsetNat._aux_1", boxed)] hour_inst_hdiv_offset_nat_aux_1 = div_nat;
+    #[lean_obj::lean_export("Std.Time.Millisecond.instHMulIntOffset._aux_1", boxed)] millisecond_inst_hmul_int_offset_aux_1 = int_times;
+    #[lean_obj::lean_export("Std.Time.Millisecond.instHMulOffsetInt._aux_1", boxed)] millisecond_inst_hmul_offset_int_aux_1 = times_int;
+    #[lean_obj::lean_export("Std.Time.Millisecond.instHMulNatOffset._aux_1", boxed)] millisecond_inst_hmul_nat_offset_aux_1 = nat_times;
+    #[lean_obj::lean_export("Std.Time.Millisecond.instHMulOffsetNat._aux_1", boxed)] millisecond_inst_hmul_offset_nat_aux_1 = times_nat;
+    #[lean_obj::lean_export("Std.Time.Millisecond.instHDivOffsetInt._aux_1", boxed)] millisecond_inst_hdiv_offset_int_aux_1 = div_int;
+    #[lean_obj::lean_export("Std.Time.Millisecond.instHDivOffsetNat._aux_1", boxed)] millisecond_inst_hdiv_offset_nat_aux_1 = div_nat;
+    #[lean_obj::lean_export("Std.Time.Minute.instHMulIntOffset._aux_1", boxed)] minute_inst_hmul_int_offset_aux_1 = int_times;
+    #[lean_obj::lean_export("Std.Time.Minute.instHMulOffsetInt._aux_1", boxed)] minute_inst_hmul_offset_int_aux_1 = times_int;
+    #[lean_obj::lean_export("Std.Time.Minute.instHMulNatOffset._aux_1", boxed)] minute_inst_hmul_nat_offset_aux_1 = nat_times;
+    #[lean_obj::lean_export("Std.Time.Minute.instHMulOffsetNat._aux_1", boxed)] minute_inst_hmul_offset_nat_aux_1 = times_nat;
+    #[lean_obj::lean_export("Std.Time.Minute.instHDivOffsetInt._aux_1", boxed)] minute_inst_hdiv_offset_int_aux_1 = div_int;
+    #[lean_obj::lean_export("Std.Time.Minute.instHDivOffsetNat._aux_1", boxed)] minute_inst_hdiv_offset_nat_aux_1 = div_nat;
+    #[lean_obj::lean_export("Std.Time.Nanosecond.instHMulIntOffset._aux_1", boxed)] nanosecond_inst_hmul_int_offset_aux_1 = int_times;
+    #[lean_obj::lean_export("Std.Time.Nanosecond.instHMulOffsetInt._aux_1", boxed)] nanosecond_inst_hmul_offset_int_aux_1 = times_int;
+    #[lean_obj::lean_export("Std.Time.Nanosecond.instHMulNatOffset._aux_1", boxed)] nanosecond_inst_hmul_nat_offset_aux_1 = nat_times;
+    #[lean_obj::lean_export("Std.Time.Nanosecond.instHMulOffsetNat._aux_1", boxed)] nanosecond_inst_hmul_offset_nat_aux_1 = times_nat;
+    #[lean_obj::lean_export("Std.Time.Nanosecond.instHDivOffsetInt._aux_1", boxed)] nanosecond_inst_hdiv_offset_int_aux_1 = div_int;
+    #[lean_obj::lean_export("Std.Time.Nanosecond.instHDivOffsetNat._aux_1", boxed)] nanosecond_inst_hdiv_offset_nat_aux_1 = div_nat;
+    #[lean_obj::lean_export("Std.Time.Second.instHMulIntOffset._aux_1", boxed)] second_inst_hmul_int_offset_aux_1 = int_times;
+    #[lean_obj::lean_export("Std.Time.Second.instHMulOffsetInt._aux_1", boxed)] second_inst_hmul_offset_int_aux_1 = times_int;
+    #[lean_obj::lean_export("Std.Time.Second.instHMulNatOffset._aux_1", boxed)] second_inst_hmul_nat_offset_aux_1 = nat_times;
+    #[lean_obj::lean_export("Std.Time.Second.instHMulOffsetNat._aux_1", boxed)] second_inst_hmul_offset_nat_aux_1 = times_nat;
+    #[lean_obj::lean_export("Std.Time.Second.instHDivOffsetInt._aux_1", boxed)] second_inst_hdiv_offset_int_aux_1 = div_int;
+    #[lean_obj::lean_export("Std.Time.Second.instHDivOffsetNat._aux_1", boxed)] second_inst_hdiv_offset_nat_aux_1 = div_nat;
+    #[lean_obj::lean_export("Std.Time.Week.instHMulIntOffset._aux_1", boxed)] week_inst_hmul_int_offset_aux_1 = int_times;
+    #[lean_obj::lean_export("Std.Time.Week.instHMulOffsetInt._aux_1", boxed)] week_inst_hmul_offset_int_aux_1 = times_int;
+    #[lean_obj::lean_export("Std.Time.Week.instHMulNatOffset._aux_1", boxed)] week_inst_hmul_nat_offset_aux_1 = nat_times;
+    #[lean_obj::lean_export("Std.Time.Week.instHMulOffsetNat._aux_1", boxed)] week_inst_hmul_offset_nat_aux_1 = times_nat;
+    #[lean_obj::lean_export("Std.Time.Week.instHDivOffsetInt._aux_1", boxed)] week_inst_hdiv_offset_int_aux_1 = div_int;
+    #[lean_obj::lean_export("Std.Time.Week.instHDivOffsetNat._aux_1", boxed)] week_inst_hdiv_offset_nat_aux_1 = div_nat;
 }
 
 /// `Std.Time.Month.instOrdOffset`'s `compare` (`inferInstanceAs <| Ord Int`).
@@ -700,9 +828,21 @@ pub mod lean_consts {
         pap fn p_l_int_neg_boxed_0() -> lean_obj::closure::Closure = "l_Int_neg___boxed" / 1;
         pap fn p_l_int_repr_boxed_0() -> lean_obj::closure::Closure = "l_Int_repr___boxed" / 1;
         pap fn p_l_int_sub_boxed_0() -> lean_obj::closure::Closure = "l_Int_sub___boxed" / 2;
+        pap fn p_l_std_time_day_insthdivoffsetint_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Day_instHDivOffsetInt___aux__1___boxed" / 2;
+        pap fn p_l_std_time_day_insthdivoffsetnat_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Day_instHDivOffsetNat___aux__1___boxed" / 2;
+        pap fn p_l_std_time_day_insthmulintoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Day_instHMulIntOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_day_insthmulnatoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Day_instHMulNatOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_day_insthmuloffsetint_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Day_instHMulOffsetInt___aux__1___boxed" / 2;
+        pap fn p_l_std_time_day_insthmuloffsetnat_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Day_instHMulOffsetNat___aux__1___boxed" / 2;
         pap fn p_l_std_time_day_instordoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Day_instOrdOffset___aux__1___boxed" / 2;
         pap fn p_l_std_time_day_instordordinal_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Day_instOrdOrdinal___aux__1___boxed" / 2;
         pap fn p_l_std_time_day_instreprordinal_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Day_instReprOrdinal___lam__0___boxed" / 2;
+        pap fn p_l_std_time_hour_insthdivoffsetint_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Hour_instHDivOffsetInt___aux__1___boxed" / 2;
+        pap fn p_l_std_time_hour_insthdivoffsetnat_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Hour_instHDivOffsetNat___aux__1___boxed" / 2;
+        pap fn p_l_std_time_hour_insthmulintoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Hour_instHMulIntOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_hour_insthmulnatoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Hour_instHMulNatOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_hour_insthmuloffsetint_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Hour_instHMulOffsetInt___aux__1___boxed" / 2;
+        pap fn p_l_std_time_hour_insthmuloffsetnat_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Hour_instHMulOffsetNat___aux__1___boxed" / 2;
         pap fn p_l_std_time_hour_instordoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Hour_instOrdOffset___aux__1___boxed" / 2;
         pap fn p_l_std_time_hour_instordordinal_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Hour_instOrdOrdinal___aux__1___boxed" / 2;
         pap fn p_l_std_time_hour_instreprordinal_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Hour_instReprOrdinal___lam__0___boxed" / 2;
@@ -787,9 +927,21 @@ pub mod lean_consts {
         pap fn p_l_std_time_insthsuboffsetoffset_9_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset__9___lam__0___boxed" / 2;
         pap fn p_l_std_time_insthsuboffsetoffset_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instHSubOffsetOffset___lam__0___boxed" / 2;
         pap fn p_l_std_time_instordhourmarker_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_instOrdHourMarker___lam__0___boxed" / 2;
+        pap fn p_l_std_time_millisecond_insthdivoffsetint_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Millisecond_instHDivOffsetInt___aux__1___boxed" / 2;
+        pap fn p_l_std_time_millisecond_insthdivoffsetnat_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Millisecond_instHDivOffsetNat___aux__1___boxed" / 2;
+        pap fn p_l_std_time_millisecond_insthmulintoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Millisecond_instHMulIntOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_millisecond_insthmulnatoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Millisecond_instHMulNatOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_millisecond_insthmuloffsetint_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Millisecond_instHMulOffsetInt___aux__1___boxed" / 2;
+        pap fn p_l_std_time_millisecond_insthmuloffsetnat_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Millisecond_instHMulOffsetNat___aux__1___boxed" / 2;
         pap fn p_l_std_time_millisecond_instordoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Millisecond_instOrdOffset___aux__1___boxed" / 2;
         pap fn p_l_std_time_millisecond_instordordinal_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Millisecond_instOrdOrdinal___aux__1___boxed" / 2;
         pap fn p_l_std_time_millisecond_instreprordinal_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Millisecond_instReprOrdinal___lam__0___boxed" / 2;
+        pap fn p_l_std_time_minute_insthdivoffsetint_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Minute_instHDivOffsetInt___aux__1___boxed" / 2;
+        pap fn p_l_std_time_minute_insthdivoffsetnat_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Minute_instHDivOffsetNat___aux__1___boxed" / 2;
+        pap fn p_l_std_time_minute_insthmulintoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Minute_instHMulIntOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_minute_insthmulnatoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Minute_instHMulNatOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_minute_insthmuloffsetint_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Minute_instHMulOffsetInt___aux__1___boxed" / 2;
+        pap fn p_l_std_time_minute_insthmuloffsetnat_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Minute_instHMulOffsetNat___aux__1___boxed" / 2;
         pap fn p_l_std_time_minute_instordoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Minute_instOrdOffset___aux__1___boxed" / 2;
         pap fn p_l_std_time_minute_instordordinal_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Minute_instOrdOrdinal___aux__1___boxed" / 2;
         pap fn p_l_std_time_minute_instreprordinal_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Minute_instReprOrdinal___lam__0___boxed" / 2;
@@ -797,14 +949,32 @@ pub mod lean_consts {
         pap fn p_l_std_time_month_instordordinal_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Month_instOrdOrdinal___aux__1___boxed" / 2;
         pap fn p_l_std_time_month_instordquarter_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Month_instOrdQuarter___aux__1___boxed" / 2;
         pap fn p_l_std_time_month_instreprordinal_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Month_instReprOrdinal___lam__0___boxed" / 2;
+        pap fn p_l_std_time_nanosecond_insthdivoffsetint_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Nanosecond_instHDivOffsetInt___aux__1___boxed" / 2;
+        pap fn p_l_std_time_nanosecond_insthdivoffsetnat_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Nanosecond_instHDivOffsetNat___aux__1___boxed" / 2;
+        pap fn p_l_std_time_nanosecond_insthmulintoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Nanosecond_instHMulIntOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_nanosecond_insthmulnatoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Nanosecond_instHMulNatOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_nanosecond_insthmuloffsetint_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Nanosecond_instHMulOffsetInt___aux__1___boxed" / 2;
+        pap fn p_l_std_time_nanosecond_insthmuloffsetnat_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Nanosecond_instHMulOffsetNat___aux__1___boxed" / 2;
         pap fn p_l_std_time_nanosecond_instordoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Nanosecond_instOrdOffset___aux__1___boxed" / 2;
         pap fn p_l_std_time_nanosecond_instordordinal_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Nanosecond_instOrdOrdinal___aux__1___boxed" / 2;
         pap fn p_l_std_time_nanosecond_instordspan_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Nanosecond_instOrdSpan___aux__1___boxed" / 2;
         pap fn p_l_std_time_nanosecond_instreprordinal_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Nanosecond_instReprOrdinal___lam__0___boxed" / 2;
         pap fn p_l_std_time_nanosecond_ordinal_instordofday_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Nanosecond_Ordinal_instOrdOfDay___aux__1___boxed" / 2;
+        pap fn p_l_std_time_second_insthdivoffsetint_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Second_instHDivOffsetInt___aux__1___boxed" / 2;
+        pap fn p_l_std_time_second_insthdivoffsetnat_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Second_instHDivOffsetNat___aux__1___boxed" / 2;
+        pap fn p_l_std_time_second_insthmulintoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Second_instHMulIntOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_second_insthmulnatoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Second_instHMulNatOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_second_insthmuloffsetint_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Second_instHMulOffsetInt___aux__1___boxed" / 2;
+        pap fn p_l_std_time_second_insthmuloffsetnat_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Second_instHMulOffsetNat___aux__1___boxed" / 2;
         pap fn p_l_std_time_second_instordoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Second_instOrdOffset___aux__1___boxed" / 2;
         pap fn p_l_std_time_second_instreproffset_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Second_instReprOffset___lam__0___boxed" / 2;
         pap fn p_l_std_time_week_aligned_instordordinal_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Week_Aligned_instOrdOrdinal___aux__1___boxed" / 2;
+        pap fn p_l_std_time_week_insthdivoffsetint_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Week_instHDivOffsetInt___aux__1___boxed" / 2;
+        pap fn p_l_std_time_week_insthdivoffsetnat_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Week_instHDivOffsetNat___aux__1___boxed" / 2;
+        pap fn p_l_std_time_week_insthmulintoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Week_instHMulIntOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_week_insthmulnatoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Week_instHMulNatOffset___aux__1___boxed" / 2;
+        pap fn p_l_std_time_week_insthmuloffsetint_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Week_instHMulOffsetInt___aux__1___boxed" / 2;
+        pap fn p_l_std_time_week_insthmuloffsetnat_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Week_instHMulOffsetNat___aux__1___boxed" / 2;
         pap fn p_l_std_time_week_instordoffset_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Week_instOrdOffset___aux__1___boxed" / 2;
         pap fn p_l_std_time_week_instordordinal_aux_1_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Week_instOrdOrdinal___aux__1___boxed" / 2;
         pap fn p_l_std_time_week_instreproffset_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Std_Time_Week_instReprOffset___lam__0___boxed" / 2;
@@ -920,6 +1090,12 @@ pub mod lean_consts {
         f_lean_int_add(&x_2, &x_1)
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instAddOffset", module = "Std.Time.Date.Unit.Day")] pub c_l_std_time_day_instaddoffset "Std.Time.Day.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instHDivOffsetInt", module = "Std.Time.Date.Unit.Day")] pub c_l_std_time_day_insthdivoffsetint "Std.Time.Day.instHDivOffsetInt" = { obj(p_l_std_time_day_insthdivoffsetint_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instHDivOffsetNat", module = "Std.Time.Date.Unit.Day")] pub c_l_std_time_day_insthdivoffsetnat "Std.Time.Day.instHDivOffsetNat" = { obj(p_l_std_time_day_insthdivoffsetnat_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instHMulIntOffset", module = "Std.Time.Date.Unit.Day")] pub c_l_std_time_day_insthmulintoffset "Std.Time.Day.instHMulIntOffset" = { obj(p_l_std_time_day_insthmulintoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instHMulNatOffset", module = "Std.Time.Date.Unit.Day")] pub c_l_std_time_day_insthmulnatoffset "Std.Time.Day.instHMulNatOffset" = { obj(p_l_std_time_day_insthmulnatoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instHMulOffsetInt", module = "Std.Time.Date.Unit.Day")] pub c_l_std_time_day_insthmuloffsetint "Std.Time.Day.instHMulOffsetInt" = { obj(p_l_std_time_day_insthmuloffsetint_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instHMulOffsetNat", module = "Std.Time.Date.Unit.Day")] pub c_l_std_time_day_insthmuloffsetnat "Std.Time.Day.instHMulOffsetNat" = { obj(p_l_std_time_day_insthmuloffsetnat_aux_1_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instInhabitedOffset", module = "Std.Time.Date.Unit.Day")] pub c_l_std_time_day_instinhabitedoffset "Std.Time.Day.instInhabitedOffset" = { c_l_std_time_day_instinhabitedoffset_aux_1_closed_0() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Day.instInhabitedOffset._aux_1", module = "Std.Time.Date.Unit.Day")] pub c_l_std_time_day_instinhabitedoffset_aux_1 "Std.Time.Day.instInhabitedOffset._aux_1" = { c_l_std_time_day_instinhabitedoffset_aux_1_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_std_time_day_instinhabitedoffset_aux_1_closed_0 "Std.Time.Day.instInhabitedOffset._aux_1._closed_0" = { f_l_std_time_internal_instinhabitedunitval_default_redarg() } }
@@ -1017,6 +1193,12 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_5 "Std.Time.Day.Ordinal.OfYear.ofNat._auto_3._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
     lean_obj::lean_const! { pub(crate) c_l_std_time_day_ordinal_ofyear_ofnat_auto_3_closed_9 "Std.Time.Day.Ordinal.OfYear.ofNat._auto_3._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instAddOffset", module = "Std.Time.Time.Unit.Hour")] pub c_l_std_time_hour_instaddoffset "Std.Time.Hour.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instHDivOffsetInt", module = "Std.Time.Time.Unit.Hour")] pub c_l_std_time_hour_insthdivoffsetint "Std.Time.Hour.instHDivOffsetInt" = { obj(p_l_std_time_hour_insthdivoffsetint_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instHDivOffsetNat", module = "Std.Time.Time.Unit.Hour")] pub c_l_std_time_hour_insthdivoffsetnat "Std.Time.Hour.instHDivOffsetNat" = { obj(p_l_std_time_hour_insthdivoffsetnat_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instHMulIntOffset", module = "Std.Time.Time.Unit.Hour")] pub c_l_std_time_hour_insthmulintoffset "Std.Time.Hour.instHMulIntOffset" = { obj(p_l_std_time_hour_insthmulintoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instHMulNatOffset", module = "Std.Time.Time.Unit.Hour")] pub c_l_std_time_hour_insthmulnatoffset "Std.Time.Hour.instHMulNatOffset" = { obj(p_l_std_time_hour_insthmulnatoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instHMulOffsetInt", module = "Std.Time.Time.Unit.Hour")] pub c_l_std_time_hour_insthmuloffsetint "Std.Time.Hour.instHMulOffsetInt" = { obj(p_l_std_time_hour_insthmuloffsetint_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instHMulOffsetNat", module = "Std.Time.Time.Unit.Hour")] pub c_l_std_time_hour_insthmuloffsetnat "Std.Time.Hour.instHMulOffsetNat" = { obj(p_l_std_time_hour_insthmuloffsetnat_aux_1_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instInhabitedOffset", module = "Std.Time.Time.Unit.Hour")] pub c_l_std_time_hour_instinhabitedoffset "Std.Time.Hour.instInhabitedOffset" = { c_l_std_time_hour_instinhabitedoffset_aux_1_closed_0() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Hour.instInhabitedOffset._aux_1", module = "Std.Time.Time.Unit.Hour")] pub c_l_std_time_hour_instinhabitedoffset_aux_1 "Std.Time.Hour.instInhabitedOffset._aux_1" = { c_l_std_time_hour_instinhabitedoffset_aux_1_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_std_time_hour_instinhabitedoffset_aux_1_closed_0 "Std.Time.Hour.instInhabitedOffset._aux_1._closed_0" = { f_l_std_time_internal_instinhabitedunitval_default_redarg() } }
@@ -1146,6 +1328,12 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instHSubOffsetOffset_9", module = "Std.Time.Date.Basic")] pub c_l_std_time_insthsuboffsetoffset_9 "Std.Time.instHSubOffsetOffset_9" = { obj(p_l_std_time_insthsuboffsetoffset_9_lam_0_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.instOrdHourMarker", module = "Std.Time.Time.HourMarker")] pub c_l_std_time_instordhourmarker "Std.Time.instOrdHourMarker" = { obj(p_l_std_time_instordhourmarker_lam_0_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instAddOffset", module = "Std.Time.Time.Unit.Millisecond")] pub c_l_std_time_millisecond_instaddoffset "Std.Time.Millisecond.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instHDivOffsetInt", module = "Std.Time.Time.Unit.Millisecond")] pub c_l_std_time_millisecond_insthdivoffsetint "Std.Time.Millisecond.instHDivOffsetInt" = { obj(p_l_std_time_millisecond_insthdivoffsetint_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instHDivOffsetNat", module = "Std.Time.Time.Unit.Millisecond")] pub c_l_std_time_millisecond_insthdivoffsetnat "Std.Time.Millisecond.instHDivOffsetNat" = { obj(p_l_std_time_millisecond_insthdivoffsetnat_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instHMulIntOffset", module = "Std.Time.Time.Unit.Millisecond")] pub c_l_std_time_millisecond_insthmulintoffset "Std.Time.Millisecond.instHMulIntOffset" = { obj(p_l_std_time_millisecond_insthmulintoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instHMulNatOffset", module = "Std.Time.Time.Unit.Millisecond")] pub c_l_std_time_millisecond_insthmulnatoffset "Std.Time.Millisecond.instHMulNatOffset" = { obj(p_l_std_time_millisecond_insthmulnatoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instHMulOffsetInt", module = "Std.Time.Time.Unit.Millisecond")] pub c_l_std_time_millisecond_insthmuloffsetint "Std.Time.Millisecond.instHMulOffsetInt" = { obj(p_l_std_time_millisecond_insthmuloffsetint_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instHMulOffsetNat", module = "Std.Time.Time.Unit.Millisecond")] pub c_l_std_time_millisecond_insthmuloffsetnat "Std.Time.Millisecond.instHMulOffsetNat" = { obj(p_l_std_time_millisecond_insthmuloffsetnat_aux_1_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instInhabitedOffset", module = "Std.Time.Time.Unit.Millisecond")] pub c_l_std_time_millisecond_instinhabitedoffset "Std.Time.Millisecond.instInhabitedOffset" = { c_l_std_time_millisecond_instinhabitedoffset_aux_1_closed_0() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instInhabitedOffset._aux_1", module = "Std.Time.Time.Unit.Millisecond")] pub c_l_std_time_millisecond_instinhabitedoffset_aux_1 "Std.Time.Millisecond.instInhabitedOffset._aux_1" = { c_l_std_time_millisecond_instinhabitedoffset_aux_1_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_std_time_millisecond_instinhabitedoffset_aux_1_closed_0 "Std.Time.Millisecond.instInhabitedOffset._aux_1._closed_0" = {
@@ -1188,6 +1376,12 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instSubOffset", module = "Std.Time.Time.Unit.Millisecond")] pub c_l_std_time_millisecond_instsuboffset "Std.Time.Millisecond.instSubOffset" = { obj(p_l_int_sub_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Millisecond.instToStringOffset", module = "Std.Time.Time.Unit.Millisecond")] pub c_l_std_time_millisecond_insttostringoffset "Std.Time.Millisecond.instToStringOffset" = { obj(p_l_int_repr_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instAddOffset", module = "Std.Time.Time.Unit.Minute")] pub c_l_std_time_minute_instaddoffset "Std.Time.Minute.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instHDivOffsetInt", module = "Std.Time.Time.Unit.Minute")] pub c_l_std_time_minute_insthdivoffsetint "Std.Time.Minute.instHDivOffsetInt" = { obj(p_l_std_time_minute_insthdivoffsetint_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instHDivOffsetNat", module = "Std.Time.Time.Unit.Minute")] pub c_l_std_time_minute_insthdivoffsetnat "Std.Time.Minute.instHDivOffsetNat" = { obj(p_l_std_time_minute_insthdivoffsetnat_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instHMulIntOffset", module = "Std.Time.Time.Unit.Minute")] pub c_l_std_time_minute_insthmulintoffset "Std.Time.Minute.instHMulIntOffset" = { obj(p_l_std_time_minute_insthmulintoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instHMulNatOffset", module = "Std.Time.Time.Unit.Minute")] pub c_l_std_time_minute_insthmulnatoffset "Std.Time.Minute.instHMulNatOffset" = { obj(p_l_std_time_minute_insthmulnatoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instHMulOffsetInt", module = "Std.Time.Time.Unit.Minute")] pub c_l_std_time_minute_insthmuloffsetint "Std.Time.Minute.instHMulOffsetInt" = { obj(p_l_std_time_minute_insthmuloffsetint_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instHMulOffsetNat", module = "Std.Time.Time.Unit.Minute")] pub c_l_std_time_minute_insthmuloffsetnat "Std.Time.Minute.instHMulOffsetNat" = { obj(p_l_std_time_minute_insthmuloffsetnat_aux_1_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instInhabitedOffset", module = "Std.Time.Time.Unit.Minute")] pub c_l_std_time_minute_instinhabitedoffset "Std.Time.Minute.instInhabitedOffset" = { c_l_std_time_minute_instinhabitedoffset_aux_1_closed_0() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Minute.instInhabitedOffset._aux_1", module = "Std.Time.Time.Unit.Minute")] pub c_l_std_time_minute_instinhabitedoffset_aux_1 "Std.Time.Minute.instInhabitedOffset._aux_1" = { c_l_std_time_minute_instinhabitedoffset_aux_1_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_std_time_minute_instinhabitedoffset_aux_1_closed_0 "Std.Time.Minute.instInhabitedOffset._aux_1._closed_0" = { f_l_std_time_internal_instinhabitedunitval_default_redarg() } }
@@ -1507,6 +1701,12 @@ pub mod lean_consts {
         f_lean_int_add(&v7764_x_2, &v7764_x_1)
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instAddOffset", module = "Std.Time.Time.Unit.Nanosecond")] pub c_l_std_time_nanosecond_instaddoffset "Std.Time.Nanosecond.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instHDivOffsetInt", module = "Std.Time.Time.Unit.Nanosecond")] pub c_l_std_time_nanosecond_insthdivoffsetint "Std.Time.Nanosecond.instHDivOffsetInt" = { obj(p_l_std_time_nanosecond_insthdivoffsetint_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instHDivOffsetNat", module = "Std.Time.Time.Unit.Nanosecond")] pub c_l_std_time_nanosecond_insthdivoffsetnat "Std.Time.Nanosecond.instHDivOffsetNat" = { obj(p_l_std_time_nanosecond_insthdivoffsetnat_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instHMulIntOffset", module = "Std.Time.Time.Unit.Nanosecond")] pub c_l_std_time_nanosecond_insthmulintoffset "Std.Time.Nanosecond.instHMulIntOffset" = { obj(p_l_std_time_nanosecond_insthmulintoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instHMulNatOffset", module = "Std.Time.Time.Unit.Nanosecond")] pub c_l_std_time_nanosecond_insthmulnatoffset "Std.Time.Nanosecond.instHMulNatOffset" = { obj(p_l_std_time_nanosecond_insthmulnatoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instHMulOffsetInt", module = "Std.Time.Time.Unit.Nanosecond")] pub c_l_std_time_nanosecond_insthmuloffsetint "Std.Time.Nanosecond.instHMulOffsetInt" = { obj(p_l_std_time_nanosecond_insthmuloffsetint_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instHMulOffsetNat", module = "Std.Time.Time.Unit.Nanosecond")] pub c_l_std_time_nanosecond_insthmuloffsetnat "Std.Time.Nanosecond.instHMulOffsetNat" = { obj(p_l_std_time_nanosecond_insthmuloffsetnat_aux_1_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instInhabitedOffset", module = "Std.Time.Time.Unit.Nanosecond")] pub c_l_std_time_nanosecond_instinhabitedoffset "Std.Time.Nanosecond.instInhabitedOffset" = { c_l_std_time_nanosecond_instinhabitedoffset_aux_1_closed_0() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.instInhabitedOffset._aux_1", module = "Std.Time.Time.Unit.Nanosecond")] pub c_l_std_time_nanosecond_instinhabitedoffset_aux_1 "Std.Time.Nanosecond.instInhabitedOffset._aux_1" = { c_l_std_time_nanosecond_instinhabitedoffset_aux_1_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_std_time_nanosecond_instinhabitedoffset_aux_1_closed_0 "Std.Time.Nanosecond.instInhabitedOffset._aux_1._closed_0" = {
@@ -1537,6 +1737,12 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.Ordinal.instOrdOfDay", module = "Std.Time.Time.Unit.Nanosecond")] pub c_l_std_time_nanosecond_ordinal_instordofday "Std.Time.Nanosecond.Ordinal.instOrdOfDay" = { obj(p_l_std_time_nanosecond_ordinal_instordofday_aux_1_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Nanosecond.Ordinal.instReprOfDay", module = "Std.Time.Time.Unit.Nanosecond")] pub c_l_std_time_nanosecond_ordinal_instreprofday "Std.Time.Nanosecond.Ordinal.instReprOfDay" = { c_l_std_time_nanosecond_instreprordinal_closed_0() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instAddOffset", module = "Std.Time.Time.Unit.Second")] pub c_l_std_time_second_instaddoffset "Std.Time.Second.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instHDivOffsetInt", module = "Std.Time.Time.Unit.Second")] pub c_l_std_time_second_insthdivoffsetint "Std.Time.Second.instHDivOffsetInt" = { obj(p_l_std_time_second_insthdivoffsetint_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instHDivOffsetNat", module = "Std.Time.Time.Unit.Second")] pub c_l_std_time_second_insthdivoffsetnat "Std.Time.Second.instHDivOffsetNat" = { obj(p_l_std_time_second_insthdivoffsetnat_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instHMulIntOffset", module = "Std.Time.Time.Unit.Second")] pub c_l_std_time_second_insthmulintoffset "Std.Time.Second.instHMulIntOffset" = { obj(p_l_std_time_second_insthmulintoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instHMulNatOffset", module = "Std.Time.Time.Unit.Second")] pub c_l_std_time_second_insthmulnatoffset "Std.Time.Second.instHMulNatOffset" = { obj(p_l_std_time_second_insthmulnatoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instHMulOffsetInt", module = "Std.Time.Time.Unit.Second")] pub c_l_std_time_second_insthmuloffsetint "Std.Time.Second.instHMulOffsetInt" = { obj(p_l_std_time_second_insthmuloffsetint_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instHMulOffsetNat", module = "Std.Time.Time.Unit.Second")] pub c_l_std_time_second_insthmuloffsetnat "Std.Time.Second.instHMulOffsetNat" = { obj(p_l_std_time_second_insthmuloffsetnat_aux_1_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instInhabitedOffset", module = "Std.Time.Time.Unit.Second")] pub c_l_std_time_second_instinhabitedoffset "Std.Time.Second.instInhabitedOffset" = { c_l_std_time_second_instinhabitedoffset_aux_1_closed_0() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Second.instInhabitedOffset._aux_1", module = "Std.Time.Time.Unit.Second")] pub c_l_std_time_second_instinhabitedoffset_aux_1 "Std.Time.Second.instInhabitedOffset._aux_1" = { c_l_std_time_second_instinhabitedoffset_aux_1_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_std_time_second_instinhabitedoffset_aux_1_closed_0 "Std.Time.Second.instInhabitedOffset._aux_1._closed_0" = { f_l_std_time_internal_instinhabitedunitval_default_redarg() } }
@@ -1571,6 +1777,12 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.Aligned.instOrdOrdinal", module = "Std.Time.Date.Unit.Week")] pub c_l_std_time_week_aligned_instordordinal "Std.Time.Week.Aligned.instOrdOrdinal" = { obj(p_l_std_time_week_aligned_instordordinal_aux_1_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.Aligned.instReprOrdinal", module = "Std.Time.Date.Unit.Week")] pub c_l_std_time_week_aligned_instreprordinal "Std.Time.Week.Aligned.instReprOrdinal" = { c_l_std_time_week_instreproffset_closed_0() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instAddOffset", module = "Std.Time.Date.Unit.Week")] pub c_l_std_time_week_instaddoffset "Std.Time.Week.instAddOffset" = { obj(p_l_int_add_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instHDivOffsetInt", module = "Std.Time.Date.Unit.Week")] pub c_l_std_time_week_insthdivoffsetint "Std.Time.Week.instHDivOffsetInt" = { obj(p_l_std_time_week_insthdivoffsetint_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instHDivOffsetNat", module = "Std.Time.Date.Unit.Week")] pub c_l_std_time_week_insthdivoffsetnat "Std.Time.Week.instHDivOffsetNat" = { obj(p_l_std_time_week_insthdivoffsetnat_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instHMulIntOffset", module = "Std.Time.Date.Unit.Week")] pub c_l_std_time_week_insthmulintoffset "Std.Time.Week.instHMulIntOffset" = { obj(p_l_std_time_week_insthmulintoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instHMulNatOffset", module = "Std.Time.Date.Unit.Week")] pub c_l_std_time_week_insthmulnatoffset "Std.Time.Week.instHMulNatOffset" = { obj(p_l_std_time_week_insthmulnatoffset_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instHMulOffsetInt", module = "Std.Time.Date.Unit.Week")] pub c_l_std_time_week_insthmuloffsetint "Std.Time.Week.instHMulOffsetInt" = { obj(p_l_std_time_week_insthmuloffsetint_aux_1_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instHMulOffsetNat", module = "Std.Time.Date.Unit.Week")] pub c_l_std_time_week_insthmuloffsetnat "Std.Time.Week.instHMulOffsetNat" = { obj(p_l_std_time_week_insthmuloffsetnat_aux_1_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instInhabitedOffset", module = "Std.Time.Date.Unit.Week")] pub c_l_std_time_week_instinhabitedoffset "Std.Time.Week.instInhabitedOffset" = { c_l_std_time_week_instinhabitedoffset_aux_1_closed_0() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.Week.instInhabitedOffset._aux_1", module = "Std.Time.Date.Unit.Week")] pub c_l_std_time_week_instinhabitedoffset_aux_1 "Std.Time.Week.instInhabitedOffset._aux_1" = { c_l_std_time_week_instinhabitedoffset_aux_1_closed_0() } }
     lean_obj::lean_const! { pub(crate) c_l_std_time_week_instinhabitedoffset_aux_1_closed_0 "Std.Time.Week.instInhabitedOffset._aux_1._closed_0" = { f_l_std_time_internal_instinhabitedunitval_default_redarg() } }
