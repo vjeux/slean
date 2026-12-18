@@ -1,5 +1,5 @@
 //! The libuv system-information functions that Lean's bindings use, ported to Rust from libuv
-//! 1.48.0 (`src/unix/core.c`, `linux.c`, `darwin.c`, `proctitle.c`, `procfs-exepath.c`,
+//! 1.53.0 (`src/unix/core.c`, `linux.c`, `darwin.c`, `proctitle.c`, `procfs-exepath.c`,
 //! `random-getrandom.c`, `src/win/util.c`; MIT license, see `LICENSE-libuv`). Results and error
 //! codes follow libuv's.
 
@@ -1433,14 +1433,10 @@ mod win_imp {
             return Ok(t.clone());
         }
         use windows_sys::Win32::System::Console::GetConsoleTitleW;
-        let mut buf = vec![0u16; 512];
-        // SAFETY: `buf` holds `buf.len()` writable `u16` elements.
-        let n = unsafe { GetConsoleTitleW(buf.as_mut_ptr(), buf.len() as u32) } as usize;
-        if n == 0 {
-            return Ok(Vec::new());
-        }
-        buf.truncate(n);
-        Ok(String::from_utf16_lossy(&buf).into_bytes())
+        Ok(super::title_from_console(|buf| {
+            // SAFETY: `buf` holds `buf.len()` writable `u16` elements.
+            unsafe { GetConsoleTitleW(buf.as_mut_ptr(), buf.len() as u32) as usize }
+        }))
     }
 
     pub fn set_process_title(title: &CStr) -> Result<(), c_int> {
@@ -1481,3 +1477,35 @@ mod win_imp {
 pub use unix_imp::*;
 #[cfg(windows)]
 pub use win_imp::*;
+
+/// libuv's `MAX_TITLE_LENGTH` (`src/win/util.c`): how much of the console's title, in UTF-16
+/// units, libuv reads as the process title.
+#[cfg_attr(not(windows), allow(dead_code))]
+const MAX_TITLE_LENGTH: usize = 8192;
+
+/// The process title on Windows before any is set: the console's title as `read` writes it into a
+/// buffer of [`MAX_TITLE_LENGTH`] units, returning its length (0 when there is none), in UTF-8.
+/// v4.37's `getProcessTitle` grows its buffer until the title fits (uv/system.cpp), so all that
+/// libuv read comes back, where a fixed 512-unit buffer cut a longer title.
+#[cfg_attr(not(windows), allow(dead_code))]
+fn title_from_console(read: impl FnOnce(&mut [u16]) -> usize) -> Vec<u8> {
+    let mut buf = vec![0u16; MAX_TITLE_LENGTH];
+    let n = read(&mut buf).min(buf.len());
+    String::from_utf16_lossy(&buf[..n]).into_bytes()
+}
+
+#[cfg(test)]
+mod tests {
+    /// spec 036 FR3: v4.37's `getProcessTitle` returns the whole title libuv reads (on Windows, up
+    /// to 8192 units of the console's title), not the first 512 units.
+    #[test]
+    fn long_console_titles_are_read_whole() {
+        let title: Vec<u16> = "λ".repeat(3000).encode_utf16().collect();
+        let got = super::title_from_console(|buf| {
+            buf[..title.len()].copy_from_slice(&title);
+            title.len()
+        });
+        assert_eq!(got, "λ".repeat(3000).into_bytes());
+        assert!(super::title_from_console(|_| 0).is_empty());
+    }
+}
