@@ -149,10 +149,6 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// Whether `getSimpCongrTheorems` has theorems for `n`.
     fn simp_has_congr_theorems(chk: &mut Checker<'_, Self>, n: NameId) -> bool;
 
-    /// Whether a simproc of the context's arrays may run on `e` (`pre` or `post`) in `dsimp`: an
-    /// entry of their discrimination trees matches it.
-    fn simprocs_match(chk: &mut Checker<'_, Self>, pre: bool, e: ExprId) -> R<bool>;
-
     /// The number of `Simprocs` in the context's array, none when the `simprocs` option is off.
     fn simproc_array_count(chk: &mut Checker<'_, Self>) -> usize;
 
@@ -1080,10 +1076,7 @@ fn dsimp_no_rewrite<C: SimpHost>(
             }
         }
     }
-    if C::simprocs_match(chk, !post, e)? {
-        return decline("simp: dsimp with a simproc");
-    }
-    Ok(())
+    simproc::dsimprocs_leave(chk, s, e, post)
 }
 
 /// `cacheResult e cfg r`

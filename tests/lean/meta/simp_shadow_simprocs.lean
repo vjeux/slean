@@ -6,9 +6,13 @@ extra arguments put back): `reduceIte` and `reduceDIte` (the condition simplifie
 different constructors face each other (`constructorApp'?`: offsets, `Nat`/`Int`/`Fin` literals,
 `whnf`), and `Nat`'s literal folding (`reduceAdd`, `reduceMul`, `reduceSub`, `reduceDiv`,
 `reduceMod`, `reducePow`, `reduceGcd`, `reduceSucc`, `reduceBEq`, `reduceBNe`, `reduceSubDiff` of
-two literals) and its comparison and offset simprocs when they continue. A file elaborated in a
-child process with `SLEAN_DEBUG=simp-shadow` reports no `Simp.main` call whose native result (the
-expression and the proof) differs from Meta's. (The reference prints no shadow count.)
+two literals) and its comparison and offset simprocs (`decide` proofs: `mkDecide`'s instance by
+the native resolution), `Int`'s literal simprocs (`reduceNeg`, `reduceAdd` … `reduceMod` with
+Euclidean division, `reducePow`, comparisons), and `grind`'s simp set (`unfoldReducibleSimproc`,
+also in `dsimp`, `pushNot`, `simpEq`, `simpOr`, `simpDIte`, `reduceCtorEqCheap`). A file
+elaborated in a child process with `SLEAN_DEBUG=simp-shadow` reports no `Simp.main` call whose
+native result (the expression and the proof) differs from Meta's. (The reference prints no shadow
+count.)
 -/
 
 def dir : System.FilePath := "simp_shadow_simprocs_dir"
@@ -48,6 +52,50 @@ example (xs : List Nat) (f : Prop → Nat) (h : f (xs = []) = 0) : f (xs = []) =
 example (f : Nat → Nat) (a : Nat) (h : ∀ x, f x = x) : f (a + 2 * 3) = a + 6 := by simp [h]
 
 example (g : Nat → Nat → Nat) (a : Nat) : g (1 + 1) a = g 2 a := by simp
+
+example : (3 : Nat) < 5 := by simp
+
+example : ¬ ((7 : Nat) > 9) := by simp
+
+example (x : Nat) : x + 2 = 5 ↔ x = 3 := by simp
+
+example (x : Nat) : ¬ (x + 3 = 1) := by simp
+
+example (x y : Nat) : x + 3 = y + 5 ↔ x = y + 2 := by simp
+
+example (x : Nat) : (x + 5 ≤ 7) ↔ x ≤ 2 := by simp
+
+example (x : Nat) : 2 ≤ x + 5 := by simp
+
+example (x : Nat) (f : Nat → Nat) : f (x + 5 - 2) = f (x + 3) := by simp
+
+example (x : Nat) (f : Nat → Nat) : f (x + 2 - 5) = f (x - 3) := by simp
+
+example (x : Nat) (f : Nat → Nat) : f (10 - (x + 3)) = f (7 - x) := by simp
+
+example (x : Nat) (f : Bool → Nat) : f ((x + 2) == 1) = f false := by simp
+
+example : (2 : Int) - 5 = -3 := by simp
+
+example : (-(-4) : Int) = 4 := by simp
+
+example (f : Int → Nat) : f (7 / -2) = f (-3) := by simp
+
+example (f : Int → Nat) : f ((-7) % 3) = f 2 := by simp
+
+example : (3 : Int) < 4 := by simp
+
+example : ¬ ((3 : Int) = 4) := by simp
+
+example (f : Int → Nat) : f ((-2) ^ 3) = f (-8) := by simp
+
+example (a b : Nat) (h : a = b) : b = a := by grind
+
+example (p q : Prop) (hp : p) (hq : q) : p ∧ q := by grind
+
+example (a b c : Nat) (h₁ : a = b) (h₂ : b = c) : a = c := by grind
+
+example (x : Nat) (h : x + 1 ≤ 3) : x ≤ 2 := by grind
 "
 
 /-- The simp shadow's count on standard error, when it reports a differing call. -/

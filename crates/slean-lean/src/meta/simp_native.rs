@@ -487,40 +487,6 @@ impl SimpHost for MetaCtx {
             .is_some()
     }
 
-    fn simprocs_match(
-        chk: &mut slean_kernel::Checker<'_, Self>,
-        pre: bool,
-        e: ExprId,
-    ) -> slean_kernel::R<bool> {
-        if !seed(chk).simprocs_on {
-            return Ok(false);
-        }
-        let all = seed(chk).simprocs.clone();
-        for (j, s) in all.iter().enumerate() {
-            let d = if pre { s.pre() } else { s.post() };
-            let cands = match_with_extra(chk, (1_000_000 + j, !pre), d.as_obj().clone(), e)?;
-            for (o, _) in cands {
-                let entry = <SimprocEntry as Value>::from_obj(o);
-                let n = entry.to_simproc_o_lean_entry().decl_name().clone();
-                use lean_containers::PersistentHashSetExt as _;
-                let erased =
-                    lean_types::lean::data::persistent_hash_set::PersistentHashSet::<Name>::cast_ref(
-                        s.erased(),
-                    );
-                if !erased.contains(&n) {
-                    let side = if pre { "pre" } else { "post" };
-                    let n =
-                        slean_init::core_data::init::data::to_string::name::name_to_string(n, true);
-                    return slean_meta_arena::decline_with(format!(
-                        "simp: {side} simproc {}",
-                        n.as_str()
-                    ));
-                }
-            }
-        }
-        Ok(false)
-    }
-
     fn simproc_array_count(chk: &mut slean_kernel::Checker<'_, Self>) -> usize {
         let s = seed(chk);
         if s.simprocs_on {
@@ -551,11 +517,14 @@ impl SimpHost for MetaCtx {
             let entry = <SimprocEntry as Value>::from_obj(o);
             let n = entry.to_simproc_o_lean_entry().decl_name().clone();
             let is_erased = erased.contains(&n);
+            // `proc : Simproc ⊕ DSimproc`: `.inr` (tag 1) is a `DSimproc`.
+            let dsimproc = entry.proc().as_obj().tag() == Some(1);
             let name = chk.ctx.name_id(&mut chk.st, &n);
             out.push(slean_meta_arena::simp::simproc::SimprocCand {
                 name,
                 extra,
                 erased: is_erased,
+                dsimproc,
             });
         }
         Ok(out)
