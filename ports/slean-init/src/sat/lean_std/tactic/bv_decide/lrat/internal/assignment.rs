@@ -140,6 +140,17 @@ fn index(a: Assignment) -> u64 {
     }
 }
 
+/// `instDecidableEqAssignment`: `Nat.decEq a.ctorIdx b.ctorIdx`, the enumeration's derived
+/// `DecidableEq` (v4.34.1 compiles it through `ctorIdx`).
+#[lean_obj::lean_export(
+    "Std.Tactic.BVDecide.LRAT.Internal.instDecidableEqAssignment",
+    boxed,
+    repr(x0 = u8, x1 = u8)
+)]
+pub fn inst_decidable_eq_assignment(a: Assignment, b: Assignment) -> bool {
+    a == b
+}
+
 /// `Assignment.ctorIdx`.
 #[lean_obj::lean_export(
     "Std.Tactic.BVDecide.LRAT.Internal.Assignment.ctorIdx",
@@ -318,8 +329,8 @@ mod tests {
     ];
 
     /// spec 002 FR29: Assignment.lean's lattice at v4.34.1: adding a literal then removing it
-    /// gives the assignment back, `both` holds both polarities, `ofNat` inverts `ctorIdx`, and
-    /// `toString` names the constructor.
+    /// gives the assignment back, `both` holds both polarities, `ofNat` inverts `ctorIdx`,
+    /// `DecidableEq` compares constructor indices, and `toString` names the constructor.
     #[test]
     fn assignments_move_through_lean_s_lattice() {
         for a in ALL {
@@ -332,6 +343,12 @@ mod tests {
                 assert!(!has_assignment(b, remove_assignment(b, a)));
             }
             assert_eq!(of_nat(&ctor_idx(a)), a);
+            for b in ALL {
+                assert_eq!(
+                    inst_decidable_eq_assignment(a, b),
+                    ctor_idx(a) == ctor_idx(b)
+                );
+            }
         }
         assert_eq!(add_pos_assignment(Assignment::Neg), Assignment::Both);
         assert_eq!(add_neg_assignment(Assignment::Pos), Assignment::Both);

@@ -2039,8 +2039,6 @@ pub use crate::lean_std::sat::aig::basic::RefApi as _;
 pub use crate::lean_std::sat::aig::basic::RefVecApi as _;
 pub use crate::lean_std::sat::aig::basic::RefVecEntryApi as _;
 pub use crate::lean_std::sat::aig::basic::TernaryInputApi as _;
-pub use crate::lean_std::sat::aig::cnf::CacheApi as _;
-pub use crate::lean_std::sat::aig::cnf::StateApi as _;
 pub use crate::lean_std::sat::aig::r#if::IfInputApi as _;
 pub use crate::lean_std::sat::cnf::basic::CNFApi as _;
 pub use crate::lean_std::sync::broadcast::SlotApi as _;

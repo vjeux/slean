@@ -10,7 +10,6 @@ pub mod cached;
 pub mod cached_gates;
 pub mod cached_gates_lemmas;
 pub mod cached_lemmas;
-pub mod cnf;
 pub mod r#if;
 pub mod lawful_operator;
 pub mod lawful_vec_operator;

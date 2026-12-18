@@ -3,11 +3,8 @@
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
 #[lean_obj::lean_enum("Std.Tactic.BVDecide.LRAT.Internal.Assignment")]
-#[derive(LeanInhabited, LeanDecidableEq, LeanBEq)]
-#[lean(
-    skip(Elim),
-    decl(DecidableEq = "Std.Tactic.BVDecide.LRAT.Internal.instDecidableEqAssignment")
-)]
+#[derive(LeanInhabited, LeanBEq)]
+#[lean(skip(Elim))]
 #[lean(default = crate::lean_std::tactic::bv_decide::lrat::internal::assignment::Assignment::Pos)]
 pub enum Assignment {
     Pos,
