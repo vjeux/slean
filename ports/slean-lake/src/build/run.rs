@@ -848,7 +848,10 @@ pub fn mk_build_context(ws: Obj, cfg: Obj, jobs: Obj, cancel_tk_q: LOption<Cance
             .get()
             .is_none()
     {
-        let v = std::env::var("MACOSX_DEPLOYMENT_TARGET").unwrap_or_else(|_| "99.0".to_string());
+        // spec 031 FR106: observed (no plan watches this variable otherwise).
+        let v = crate::plan::obs::var_os("MACOSX_DEPLOYMENT_TARGET")
+            .and_then(|v| v.into_string().ok())
+            .unwrap_or_else(|| "99.0".to_string());
         cfg.make_mut()
             .expect("a BuildConfig")
             .set(4, LOption::some(LString::new(&v)).into_obj());

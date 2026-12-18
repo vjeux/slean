@@ -24,7 +24,8 @@ impl Toolchain {
         if bundled.exists() {
             return bundled;
         }
-        PathBuf::from(std::env::var_os("AR").unwrap_or_else(|| "ar".into()))
+        // spec 031 FR106: observed (no plan watches this variable otherwise).
+        PathBuf::from(slean_base::observe::var_os("AR").unwrap_or_else(|| "ar".into()))
     }
 
     /// Finds the toolchain for the workspace at `dir`: `$LEAN_SYSROOT`, else the toolchain this
