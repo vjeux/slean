@@ -1,4 +1,4 @@
-//! The monad-generic declarations of Lean v4.36.0's `src/Lean/ResolveName.lean` (Copyright
+//! The monad-generic declarations of Lean v4.37.0's `src/Lean/ResolveName.lean` (Copyright
 //! Microsoft Corporation, Apache 2.0) that read the resolution scope (`resolveGlobalName`,
 //! `resolveLocalName` and `unresolveNameGlobal?` with the declarations over them), run directly on
 //! a `CoreM`-based handle ([`TraceM`]: `CoreM`, `MetaM` and the stacks over `MetaM`) instead of on
@@ -74,23 +74,33 @@ fn resolve_global_name_at<'a, H: TraceM<'a>>(
     Ok(res)
 }
 
-/// `resolveLocalName n` with `lctx` as the `MonadLCtx`: the local declaration `n` (or a prefix of
-/// it, the rest as field projections) names, searching the local context backwards. Auxiliary
-/// declarations of recursive definitions match by their full names first (`matchAuxRecDecl?`),
-/// exactly by user name second; once a prefix resolves to a global declaration, auxiliary
-/// declarations are skipped for longer projection chains.
-pub fn resolve_local_name_in<'a, H: TraceM<'a>>(
-    h: &mut H,
+/// Where `resolveLocalName`'s pure part ends ([`local_name_step`]).
+pub(crate) enum LocalNameStep {
+    /// An ordinary local declaration (the latest matching one) for a prefix of the name, with the
+    /// removed components as projections.
+    Found(Expr, Vec<LString>),
+    /// No local declaration matches any prefix.
+    NotFound,
+    /// Only an auxiliary declaration (a global declaration still being defined) matches, for the
+    /// longest such prefix: it wins unless a global resolution of the whole name leaves fewer
+    /// projections (checked by the caller with `resolveGlobalName`, when there are projections).
+    AuxCheck(LocalDecl, Vec<LString>),
+}
+
+/// `resolveLocalName`'s search before its `resolveGlobalName` (Lean v4.37's `loop n projs auxDecl?`):
+/// the prefixes of `view`'s name from the longest, the removed components collected as
+/// projections. At each prefix the latest matching local declaration of `lctx` wins: an ordinary
+/// one outright (so `let rec`/`where` declarations shadow earlier locals, #3079), while the
+/// longest prefix's auxiliary one is kept to compete with globals (#1850). Auxiliary declarations
+/// of recursive definitions match by their full names first (`matchAuxRecDecl?` through `aux`,
+/// the `auxDeclToFullName` map), exactly by user name second.
+pub(crate) fn local_name_step(
     lctx: &LocalContext,
-    n: Name,
-) -> CoreResult<LOption<Prod<Expr, List<LString>>>> {
+    aux: &lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Name>,
+    curr_ns: &Name,
+    view: &MacroScopesView,
+) -> LocalNameStep {
     use slean_rt::containers::tree_map::TreeMapExt as _;
-    let aux = lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::cast_ref(
-        lctx.aux_decl_to_full_name(),
-    )
-    .clone();
-    let curr_ns = h.trace_core().ctx().to_cold().curr_namespace().clone();
-    let view = slean_init::core_data::init::prelude::extract_macro_scopes(n);
     let decls = lctx.decls().clone();
     // `matchAuxRecDecl? localDecl fullDeclName givenNameView`
     let match_aux_rec = |d: &LocalDecl, full: Name, given: &MacroScopesView| -> bool {
@@ -102,7 +112,7 @@ pub fn resolve_local_name_in<'a, H: TraceM<'a>>(
         let full_view = full_view.with_name(user);
         let full_name =
             slean_init::core_data::init::prelude::macro_scopes_view_review(full_view.clone());
-        if is_prefix_of(&curr_ns, &full_name) {
+        if is_prefix_of(curr_ns, &full_name) {
             let local_view =
                 slean_init::core_data::init::prelude::extract_macro_scopes(ld::user_name(d));
             crate::data::data::name_map::basic::macro_scopes_view_is_suffix_of(&local_view, given)
@@ -120,33 +130,28 @@ pub fn resolve_local_name_in<'a, H: TraceM<'a>>(
             .is_some()
         }
     };
-    // `findLocalDecl? givenNameView skipAuxDecl`: `lctx.decls.findSomeRev?`, walking the
-    // declarations in place (a lookup and a clone per index made a 2000-binder signature 3x
-    // slower than Lean).
-    let find_local_decl = |given: &MacroScopesView, skip_aux: bool| {
+    // `findLocalDecl? givenNameView`: `lctx.decls.findSomeRev?`, walking the declarations in place
+    // (a lookup and a clone per index made a 2000-binder signature 3x slower than Lean).
+    let find_local_decl = |given: &MacroScopesView| {
         let given_name =
             slean_init::core_data::init::prelude::macro_scopes_view_review(given.clone());
         let found = crate::data::data::persistent_array::find_map_rev_ref(&decls, &mut |o| {
             let d: &LocalDecl = o.get()?;
             let hit = if ld::is_aux_decl(d) {
-                if skip_aux {
-                    false
-                } else {
-                    let fvar = Name::from_obj(ld::fvar_id(d).into_obj());
-                    match aux
-                        .get(slean_rt::containers::name::quick_cmp, &fvar)
-                        .cloned()
-                    {
-                        Some(full) => match_aux_rec(d, full, given),
-                        None => ld::user_name(d) == given_name,
-                    }
+                let fvar = Name::from_obj(ld::fvar_id(d).into_obj());
+                match aux
+                    .get(slean_rt::containers::name::quick_cmp, &fvar)
+                    .cloned()
+                {
+                    Some(full) => match_aux_rec(d, full, given),
+                    None => ld::user_name(d) == given_name,
                 }
             } else {
                 ld::user_name(d) == given_name
             };
             hit.then(|| d.clone())
         });
-        if found.is_some() || skip_aux {
+        if found.is_some() {
             return found;
         }
         // Auxiliary declarations again, matched exactly by the given name.
@@ -155,52 +160,68 @@ pub fn resolve_local_name_in<'a, H: TraceM<'a>>(
             (ld::is_aux_decl(d) && ld::user_name(d) == given_name).then(|| d.clone())
         })
     };
-    {
-        // v4.37's `loop n projs auxDecl?`: the prefixes of `n` from the longest, the removed components
-        // collected as projections. At each prefix the latest matching local declaration wins: an
-        // ordinary one outright, while an auxiliary one (a global declaration still being defined) is
-        // kept (the longest prefix's) and competes with the globals: a global resolution of the whole
-        // name that leaves fewer projections wins, and the answer is none (#3079, #1850 reworked;
-        // v4.36's `globalDeclFound` skipping below).
-        let mut cur = view.name().clone();
-        let mut projs: Vec<LString> = Vec::new();
-        let mut aux_decl: Option<(LocalDecl, Vec<LString>)> = None;
-        loop {
-            let given = view.clone().with_name(cur.clone());
-            if let Some(d) = find_local_decl(&given, false) {
-                if !ld::is_aux_decl(&d) {
-                    let e = crate::data::vocab::expr::mk_fvar(ld::fvar_id(&d));
-                    return Ok(LOption::some(Prod::new(e, List::from_vec(projs))));
-                }
-                if aux_decl.is_none() {
-                    aux_decl = Some((d, projs.clone()));
-                }
+    let mut cur = view.name().clone();
+    let mut projs: Vec<LString> = Vec::new();
+    let mut aux_decl: Option<(LocalDecl, Vec<LString>)> = None;
+    loop {
+        let given = view.clone().with_name(cur.clone());
+        if let Some(d) = find_local_decl(&given) {
+            if !ld::is_aux_decl(&d) {
+                let e = crate::data::vocab::expr::mk_fvar(ld::fvar_id(&d));
+                return LocalNameStep::Found(e, projs);
             }
-            match cur.view() {
-                NameView::Str { pre, str } => {
-                    let (pre, s) = (pre.clone(), str.clone());
-                    projs.insert(0, s);
-                    cur = pre;
-                }
-                _ => break,
+            if aux_decl.is_none() {
+                aux_decl = Some((d, projs.clone()));
             }
         }
-        let Some((d, projs)) = aux_decl else {
-            return Ok(LOption::none());
-        };
-        if !projs.is_empty() {
-            // A global prefix is longer than the auxiliary declaration's iff it leaves fewer projections.
-            let r = resolve_global_name(
-                h,
-                &slean_init::core_data::init::prelude::macro_scopes_view_review(view.clone()),
-                false,
-            )?;
-            if r.iter().any(|p| p.snd().iter().count() < projs.len()) {
-                return Ok(LOption::none());
+        match cur.view() {
+            NameView::Str { pre, str } => {
+                let (pre, s) = (pre.clone(), str.clone());
+                projs.insert(0, s);
+                cur = pre;
             }
+            _ => break,
         }
-        let e = crate::data::vocab::expr::mk_fvar(ld::fvar_id(&d));
-        Ok(LOption::some(Prod::new(e, List::from_vec(projs))))
+    }
+    match aux_decl {
+        Some((d, projs)) => LocalNameStep::AuxCheck(d, projs),
+        None => LocalNameStep::NotFound,
+    }
+}
+
+/// `resolveLocalName n` with `lctx` as the `MonadLCtx`: the local declaration `n` (or a prefix of
+/// it, the rest as field projections) names ([`local_name_step`]); an auxiliary declaration
+/// reached with projections loses to a global resolution of `n` that leaves fewer of them.
+pub fn resolve_local_name_in<'a, H: TraceM<'a>>(
+    h: &mut H,
+    lctx: &LocalContext,
+    n: Name,
+) -> CoreResult<LOption<Prod<Expr, List<LString>>>> {
+    let aux = lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::cast_ref(
+        lctx.aux_decl_to_full_name(),
+    )
+    .clone();
+    let curr_ns = h.trace_core().ctx().to_cold().curr_namespace().clone();
+    let view = slean_init::core_data::init::prelude::extract_macro_scopes(n);
+    match local_name_step(lctx, &aux, &curr_ns, &view) {
+        LocalNameStep::Found(e, projs) => Ok(LOption::some(Prod::new(e, List::from_vec(projs)))),
+        LocalNameStep::NotFound => Ok(LOption::none()),
+        LocalNameStep::AuxCheck(d, projs) => {
+            if !projs.is_empty() {
+                // A global prefix is longer than the auxiliary declaration's iff it leaves fewer
+                // projections.
+                let r = resolve_global_name(
+                    h,
+                    &slean_init::core_data::init::prelude::macro_scopes_view_review(view.clone()),
+                    false,
+                )?;
+                if r.iter().any(|p| p.snd().iter().count() < projs.len()) {
+                    return Ok(LOption::none());
+                }
+            }
+            let e = crate::data::vocab::expr::mk_fvar(ld::fvar_id(&d));
+            Ok(LOption::some(Prod::new(e, List::from_vec(projs))))
+        }
     }
 }
 
