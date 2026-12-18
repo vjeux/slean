@@ -1071,11 +1071,11 @@ pub fn entry_throw_non_internalized_expr(
     throw_non_internalized_expr(m, &e)
 }
 
-/// `instance : Inhabited (GoalM σ) where default := throwError "<GoalM action default value>"`,
-/// the `_redArg` form: the default action, a closure of the monad's arguments throwing at the
-/// current reference with the full message context.
-#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedGoalM._redArg", world, boxed)]
-pub fn inst_inhabited_goal_m_red_arg() -> lean_obj::Obj {
+/// `instance : Inhabited (GoalM σ) where default := throwError "<GoalM action default value>"`
+/// (its erased `σ` dropped): the default action, a closure of the monad's arguments throwing at
+/// the current reference with the full message context.
+#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedGoalM", erased = [0])]
+pub fn inst_inhabited_goal_m() -> lean_obj::Obj {
     lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::GoalFamily>(0, |g, _| {
         let msg = crate::data::vocab::message_format::string_to_message_data_port(
             lean_obj::LString::new("<GoalM action default value>"),
@@ -1083,12 +1083,6 @@ pub fn inst_inhabited_goal_m_red_arg() -> lean_obj::Obj {
         throw_error::<lean_obj::Obj>(g, msg).map_err(lean_obj::Value::into_obj)
     })
     .into_obj()
-}
-
-/// `instInhabitedGoalM`, its erased `σ` dropped.
-#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedGoalM", erased = [0])]
-pub fn inst_inhabited_goal_m() -> lean_obj::Obj {
-    inst_inhabited_goal_m_red_arg()
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

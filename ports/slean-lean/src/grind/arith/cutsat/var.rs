@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Var.lean` (Copyright
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Var.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat variables (`mkVar`, with the facts a
 //! new variable brings: nonnegativity and nonlinear occurrences), and linear polynomials of
 //! `Int` terms (`toPoly`).
@@ -206,6 +206,7 @@ pub fn mk_var(g: &mut GoalM<'_>, e: Expr) -> Res<Nat> {
     )?;
     assert_nat_cast(g, e.clone(), var.clone())?;
     assert_nonneg(g, e.clone(), var.clone())?;
+    super::to_int::assert_to_int_bounds(g, &e, &var)?;
     if is_nonlinear_term(meta(g), &e)? {
         register_nonlinear_occs_at(g, &e, &var)?;
     }

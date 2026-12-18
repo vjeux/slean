@@ -1,8 +1,8 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/EqCnstr.lean` (Copyright
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/EqCnstr.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat's equalities (eliminated eagerly,
 //! substituted into every stored constraint), disequalities, the nonlinear terms an
 //! elimination linearizes, the core's equalities and disequalities, and the internalization of
-//! `Int`, `Nat` and embedded-type terms.
+//! `Int`, `Nat` and `ToInt` terms.
 //!
 //! Safe code over lean-types handles and lean-containers;
 //! entries from export!.
@@ -10,12 +10,15 @@
 use super::le_cnstr::{self, is_neg_eq};
 use super::nat::{is_nat_term, mk_nat_var, nat_to_int};
 use super::norm::to_linear_expr;
+use super::to_int::{
+    ToIntM, get_to_int_id_q, get_to_int_term_type_q, is_to_int_term, to_int, to_int_q,
+};
 use super::util::poly_norm_comm_ring_q as norm_comm_ring_q;
 use super::util::{
-    CUTSAT_EXT, add_occ, at, can_be_evaluated, diseq_is_trivial, diseq_pp, diseq_satisfied,
-    eq_is_trivial, eq_pp, eq_satisfied, gcd_coeffs_prime, get, get_var, has_var, idx, inconsistent,
-    is_int_term, modify, poly_find_var_to_subst, poly_is_sorted, poly_pp, poly_update_occs,
-    reset_assignment_from, var_map,
+    CUTSAT_EXT, add_occ, at, diseq_is_trivial, diseq_pp, diseq_satisfied, eq_is_trivial, eq_pp,
+    eq_satisfied, gcd_coeffs_prime, get, get_var, has_var, idx, inconsistent, is_int_term, modify,
+    poly_find_var_to_subst, poly_is_sorted, poly_pp, poly_update_occs, reset_assignment_from,
+    var_map,
 };
 use super::var::{mk_var, to_poly};
 use crate::core::rt::message::{indent_expr, of_text};
@@ -34,6 +37,7 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::tactic::grind::arith::cutsat::to_int_info::ToIntTermInfo;
 use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
     DiseqCnstr, DiseqCnstrProof, DvdCnstr, DvdCnstrProof, EqCnstr, EqCnstrProof, LeCnstr,
     LeCnstrProof, UnsatProof,
@@ -70,28 +74,8 @@ name! {
     FIN = "Fin",
     FIN_VAL = "Fin.val",
     FIN_MK = "Fin.mk",
-    FIN_SUCC = "Fin.succ",
-    BIT_VEC = "BitVec",
-    BV_TO_NAT = "BitVec.toNat",
-    BV_TO_INT = "BitVec.toInt",
-    UINT8 = "UInt8",
-    UINT16 = "UInt16",
-    UINT32 = "UInt32",
-    UINT64 = "UInt64",
-    INT8 = "Int8",
-    INT16 = "Int16",
-    INT32 = "Int32",
-    INT64 = "Int64",
-    UINT8_TO_BV = "UInt8.toBitVec",
-    UINT16_TO_BV = "UInt16.toBitVec",
-    UINT32_TO_BV = "UInt32.toBitVec",
-    UINT64_TO_BV = "UInt64.toBitVec",
-    USIZE_TO_BV = "USize.toBitVec",
-    INT8_TO_BV = "Int8.toBitVec",
-    INT16_TO_BV = "Int16.toBitVec",
-    INT32_TO_BV = "Int32.toBitVec",
-    INT64_TO_BV = "Int64.toBitVec",
-    ISIZE_TO_BV = "ISize.toBitVec",
+    TO_INT_TO_INT = "Lean.Grind.ToInt.toInt",
+    EQ = "Eq",
     NAT = "Nat",
     INT = "Int",
     LE = "LE.le",
@@ -141,6 +125,8 @@ type NonlinearOccs = PersistentHashMap<Nat, List<Nat>>;
 type NatToIntMap = PersistentHashMap<ExprPtr, Prod<Expr, Expr>>;
 type NatDef = PersistentHashMap<ExprPtr, Nat>;
 type DivMod = PersistentHashSet<Prod<Expr, Int>>;
+type ToIntTermMap = PersistentHashMap<ExprPtr, ToIntTermInfo>;
+type ToIntVarMap = PersistentHashMap<ExprPtr, Expr>;
 
 // ----- substitution
 
@@ -563,7 +549,7 @@ fn propagate_nonlinear_mul(g: &mut GoalM<'_>, x: &Nat) -> Res<bool> {
     }
     let Some(a) = a else {
         return panic_m(
-            "PANIC at _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.propagateNonlinearMul Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr:205:23: unreachable code has been reached",
+            "PANIC at _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.propagateNonlinearMul Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr:204:23: unreachable code has been reached",
         );
     };
     let y = mk_var(g, a.clone())?;
@@ -773,7 +759,7 @@ fn update_elim_eqs(g: &mut GoalM<'_>, a: &Int, x: &Nat, c: &EqCnstr, y: &Nat) ->
     }
     if x == y {
         return panic_m(
-            "PANIC at _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.updateElimEqs Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr:298:2: assertion violation: x != y\n  ",
+            "PANIC at _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.updateElimEqs Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr:297:2: assertion violation: x != y\n  ",
         );
     }
     let Some(c2) = at(super::util::elim_eqs(&get(g)?), idx(y)).get().cloned() else {
@@ -1006,6 +992,51 @@ fn process_new_nat_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
     )
 }
 
+/// `processNewToIntEq a b` / `processNewToIntDiseq a b` (private): the constraint of
+/// `toInt a = toInt b` / `toInt a ≠ toInt b`.
+fn process_new_to_int_eq(m: &mut ToIntM<'_, '_>, a: Expr, b: Expr, diseq: bool) -> Res<()> {
+    let ga = crate::grind::goal_types::get_generation(m.g, &a)?;
+    let gb = crate::grind::goal_types::get_generation(m.g, &b)?;
+    let generation = if ga > gb { ga } else { gb };
+    let (a2, h1) = to_int(m, &a)?;
+    let (b2, h2) = to_int(m, &b)?;
+    let info = m.info()?;
+    let of_eq = if diseq { info.of_diseq() } else { info.of_eq() };
+    let thm = apps(
+        of_eq.clone(),
+        [a.clone(), b.clone(), a2.clone(), b2.clone(), h1, h2],
+    );
+    let lhs = to_linear_expr(m.g, a2, generation.clone())?;
+    let rhs = to_linear_expr(m.g, b2, generation)?;
+    let p = poly_ops::expr_norm(&LinExpr::sub(lhs.clone(), rhs.clone()));
+    if diseq {
+        diseq_assert_core(
+            m.g,
+            DiseqCnstr::mk(p, DiseqCnstrProof::core_to_int(a, b, thm, lhs, rhs)),
+        )
+    } else {
+        eq_assert_core(
+            m.g,
+            EqCnstr::mk(p, EqCnstrProof::core_to_int(a, b, thm, lhs, rhs)),
+        )
+    }
+}
+
+/// `processNewEq`/`processNewDiseq`'s last case: `a` and `b` translated terms of the same `ToInt`
+/// type.
+fn process_new_to_int(g: &mut GoalM<'_>, a: Expr, b: Expr, diseq: bool) -> Res<()> {
+    let Some(alpha) = get_to_int_term_type_q(g, &a)? else {
+        return Ok(());
+    };
+    let Some(beta) = get_to_int_term_type_q(g, &b)? else {
+        return Ok(());
+    };
+    if !alpha.ptr_eq(&beta) {
+        return Ok(());
+    }
+    super::to_int::run(g, &alpha, |m| process_new_to_int_eq(m, a, b, diseq))
+}
+
 /// `processNewEq a b`: an equality from the core between two cutsat terms.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.processNewEq", boxed)]
 pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
@@ -1017,7 +1048,7 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
     } else if is_int_term(g, &a)? && is_int_term(g, &b)? {
         process_new_int_eq(g, a, b)
     } else {
-        Ok(())
+        process_new_to_int(g, a, b, false)
     }
 }
 
@@ -1065,7 +1096,7 @@ pub fn process_new_diseq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
     } else if is_int_term(g, &a)? && is_int_term(g, &b)? {
         process_new_int_diseq(g, a, b)
     } else {
-        Ok(())
+        process_new_to_int(g, a, b, true)
     }
 }
 
@@ -1085,12 +1116,24 @@ enum Kind {
     ToNat,
     NatCast,
     Neg,
+    ToInt,
     FinVal,
     FinMk,
 }
 
 /// `getKindAndType? e` (private).
-fn get_kind_and_type(e: &Expr) -> Option<(Kind, Expr)> {
+fn get_kind_and_type(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<(Kind, Expr)>> {
+    Ok(match kind_and_type(e) {
+        Some((Kind::FinMk, n)) => Some((
+            Kind::FinMk,
+            crate::sym::sym_m::share_common(sym(g), Expr::app(konst(FIN.get()), n))?,
+        )),
+        r => r,
+    })
+}
+
+/// `getKindAndType?`'s match (a `Fin.mk n _ _`'s `n` in place of its type `Fin n`).
+fn kind_and_type(e: &Expr) -> Option<(Kind, Expr)> {
     let (head, args) = spine(e);
     for (op, k) in [
         (HADD.get(), Kind::Add),
@@ -1129,15 +1172,11 @@ fn get_kind_and_type(e: &Expr) -> Option<(Kind, Expr)> {
     if app_of(&head, &args, FIN_VAL.get(), 2).is_some() {
         return Some((Kind::FinVal, nat()));
     }
-    if let Some([n, _, _]) = app_of(&head, &args, FIN_MK.get(), 3) {
-        return Some((Kind::FinMk, Expr::app(konst(FIN.get()), n.clone())));
+    if app_of(&head, &args, TO_INT_TO_INT.get(), 4).is_some() {
+        return Some((Kind::ToInt, konst(INT.get())));
     }
-    if let Some([n, _]) = app_of(&head, &args, FIN_SUCC.get(), 2) {
-        let n1 = crate::data::vocab::expr3::mk_nat_add(
-            n.clone(),
-            crate::data::vocab::expr::mk_nat_lit(Nat::small(1)),
-        );
-        return Some((Kind::FinMk, Expr::app(konst(FIN.get()), n1)));
+    if let Some([n, _, _]) = app_of(&head, &args, FIN_MK.get(), 3) {
+        return Some((Kind::FinMk, n.clone()));
     }
     None
 }
@@ -1167,6 +1206,7 @@ fn is_forbidden_parent(parent: Option<&Expr>, k: Kind) -> bool {
             | Kind::NatAbs
             | Kind::ToNat
             | Kind::NatCast
+            | Kind::ToInt
             | Kind::FinVal
             | Kind::FinMk
     ) {
@@ -1344,8 +1384,82 @@ fn internalize_int_term(
     match k {
         Kind::Div => propagate_div_mod(g, e, true),
         Kind::Mod => propagate_div_mod(g, e, false),
+        Kind::ToInt => propagate_to_int(g, e),
         _ => internalize_int(g, e),
     }
+}
+
+/// `propagateToInt e` (private): for `e = toInt a`, `e = a'` with `a'` the translation of `a`
+/// (or, `a` translated already, `a ↦ e` recorded for the model).
+fn propagate_to_int(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
+    let (head, args) = spine(e);
+    let Some([alpha, _, _, a]) = app_of(&head, &args, TO_INT_TO_INT.get(), 4) else {
+        return Ok(());
+    };
+    let (alpha, a) = (alpha.clone(), a.clone());
+    if is_to_int_term(g, &a)? {
+        // Save the mapping `a ==> e` for model construction
+        let (key, e2) = (ExprPtr::mk(a), e.clone());
+        modify(g, |s| {
+            let m = ToIntVarMap::from_obj(s.to_int_var_map().clone()).insert(key, e2);
+            s.with_to_int_var_map(m.into_obj())
+        });
+        return Ok(());
+    }
+    let Some((e_to_int, he)) = to_int_q(g, &a, &alpha)? else {
+        return Ok(());
+    };
+    mk_var(g, e.clone())?;
+    if e.ptr_eq(&e_to_int) {
+        return Ok(());
+    }
+    let entry = ToIntTermInfo::mk(e_to_int.clone(), alpha, he.clone());
+    let key = ExprPtr::mk(a);
+    modify(g, |s| {
+        let m = ToIntTermMap::from_obj(s.to_int_term_map().clone()).insert(key, entry);
+        s.with_to_int_term_map(m.into_obj())
+    });
+    let prop = crate::data::vocab::expr3::mk_int_eq(e.clone(), e_to_int);
+    crate::grind::simp::push_new_fact(
+        g,
+        crate::grind::meta_calls::mk_expected_prop_hint(he, prop),
+        Nat::small(0),
+    )
+}
+
+/// `isToIntForbiddenParent parent?` (private): the parent is a term this module internalizes.
+fn is_to_int_forbidden_parent(g: &mut GoalM<'_>, parent: Option<&Expr>) -> Res<bool> {
+    match parent {
+        Some(p) => Ok(get_kind_and_type(g, p)?.is_some()),
+        None => Ok(false),
+    }
+}
+
+/// `internalizeToIntTerm e type` (private): `e`'s translation recorded in `toIntTermMap`.
+fn internalize_to_int_term(g: &mut GoalM<'_>, e: &Expr, ty: &Expr) -> Res<()> {
+    if is_to_int_term(g, e)? {
+        return Ok(()); // already internalized
+    }
+    if let Some((e_to_int, he)) = to_int_q(g, e, ty)? {
+        trace(g, CLS_INTERNALIZE.get(), |_| {
+            Ok(m!(e.clone(), " : ", ty.clone()))
+        })?;
+        trace(g, CLS_TO_INT.get(), |_| {
+            Ok(m!(e.clone(), " ==> ", e_to_int.clone()))
+        })?;
+        let entry = ToIntTermInfo::mk(e_to_int, ty.clone(), he);
+        let key = ExprPtr::mk(e.clone());
+        modify(g, |s| {
+            let m = ToIntTermMap::from_obj(s.to_int_term_map().clone()).insert(key, entry);
+            s.with_to_int_term_map(m.into_obj())
+        });
+        crate::grind::solver_ext::entry_mark_term(
+            g,
+            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(CUTSAT_EXT.get().clone())),
+            e.clone(),
+        )?;
+    }
+    Ok(())
 }
 
 /// `propagateNatSub e` (private): `↑(a - b)`'s fact for `-` on `Nat`.
@@ -1450,125 +1564,48 @@ fn internalize_nat_term(
     eq_assert(g, c)
 }
 
-/// `isEmbeddingApp? e`: the argument of `Fin.val a`, `BitVec.toNat a` and `BitVec.toInt a`, a
-/// fixed-width integer's `toBitVec` looked through.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.isEmbeddingApp?")]
-pub fn is_embedding_app_q(e: Expr) -> LOption<Expr> {
-    LOption::from_option(embedding_arg(&e))
-}
-
-fn embedding_arg(e: &Expr) -> Option<Expr> {
-    let (head, args) = spine(e);
-    if let Some([_, a]) = app_of(&head, &args, FIN_VAL.get(), 2) {
-        return Some(a.clone());
-    }
-    let through = |a: &Expr, convs: [&Name; 5]| -> Expr {
-        let (h, xs) = spine(a);
-        for c in convs {
-            if let Some([x]) = app_of(&h, &xs, c, 1) {
-                return x.clone();
-            }
-        }
-        a.clone()
-    };
-    if let Some([_, a]) = app_of(&head, &args, BV_TO_NAT.get(), 2) {
-        return Some(through(
-            a,
-            [
-                UINT8_TO_BV.get(),
-                UINT16_TO_BV.get(),
-                UINT32_TO_BV.get(),
-                UINT64_TO_BV.get(),
-                USIZE_TO_BV.get(),
-            ],
-        ));
-    }
-    if let Some([_, a]) = app_of(&head, &args, BV_TO_INT.get(), 2) {
-        return Some(through(
-            a,
-            [
-                INT8_TO_BV.get(),
-                INT16_TO_BV.get(),
-                INT32_TO_BV.get(),
-                INT64_TO_BV.get(),
-                ISIZE_TO_BV.get(),
-            ],
-        ));
-    }
-    None
-}
-
 fn is_const_named(e: &Expr, n: &Name) -> bool {
     matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == n)
 }
 
-/// `internalize e parent?`: `Int` and `Nat` terms, and the embedding markers of other supported
-/// types' terms.
+/// `internalize e parent?`: `Int`, `Nat` and `ToInt` terms, and the sides of an equality over a
+/// `ToInt` type (a finite type: all its terms must be internalized).
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.internalize", boxed)]
 pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: &LOption<Expr>) -> Res<()> {
     if !config(g).lia() {
         return Ok(());
     }
-    if let Some(arg) = embedding_arg(&e) {
-        crate::grind::solver_ext::entry_mark_term(
-            g,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(CUTSAT_EXT.get().clone())),
-            arg,
-        )?;
-    }
-    let Some((k, ty)) = get_kind_and_type(&e) else {
-        return Ok(());
-    };
     let parent = parent.get();
-    if is_const_named(&ty, INT.get()) {
-        return internalize_int_term(g, &e, &ty, parent, k);
-    }
-    if is_const_named(&ty, NAT.get()) {
-        return internalize_nat_term(g, &e, &ty, parent, k);
-    }
-    if is_forbidden_parent(parent, k) {
-        return Ok(());
-    }
-    if k == Kind::Num && can_be_evaluated(g, ty.clone())? {
-        crate::grind::solver_ext::entry_mark_term(
-            g,
-            ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(CUTSAT_EXT.get().clone())),
-            e,
-        )?;
-        return Ok(());
-    }
-    if has_var(g, &e)? {
-        return Ok(());
-    }
-    let (head, args) = spine(&ty);
-    let lit = |n: u64| crate::data::vocab::expr::mk_nat_lit(Nat::small(n as usize));
-    let marker = if let Some([n]) = app_of(&head, &args, FIN.get(), 1) {
-        apps(konst(FIN_VAL.get()), [n.clone(), e.clone()])
-    } else if let Some([n]) = app_of(&head, &args, BIT_VEC.get(), 1) {
-        apps(konst(BV_TO_NAT.get()), [n.clone(), e.clone()])
+    if let Some((k, ty)) = get_kind_and_type(g, &e)? {
+        if is_const_named(&ty, INT.get()) {
+            internalize_int_term(g, &e, &ty, parent, k)
+        } else if is_const_named(&ty, NAT.get()) {
+            internalize_nat_term(g, &e, &ty, parent, k)
+        } else {
+            if is_to_int_forbidden_parent(g, parent)? {
+                return Ok(());
+            }
+            internalize_to_int_term(g, &e, &ty)
+        }
     } else {
-        let fixed: [(&Name, &Name, &Name, u64); 8] = [
-            (UINT8.get(), BV_TO_NAT.get(), UINT8_TO_BV.get(), 8),
-            (UINT16.get(), BV_TO_NAT.get(), UINT16_TO_BV.get(), 16),
-            (UINT32.get(), BV_TO_NAT.get(), UINT32_TO_BV.get(), 32),
-            (UINT64.get(), BV_TO_NAT.get(), UINT64_TO_BV.get(), 64),
-            (INT8.get(), BV_TO_INT.get(), INT8_TO_BV.get(), 8),
-            (INT16.get(), BV_TO_INT.get(), INT16_TO_BV.get(), 16),
-            (INT32.get(), BV_TO_INT.get(), INT32_TO_BV.get(), 32),
-            (INT64.get(), BV_TO_INT.get(), INT64_TO_BV.get(), 64),
-        ];
-        let Some(m) = fixed.into_iter().find_map(|(t, acc, conv, w)| {
-            app_of(&head, &args, t, 0)
-                .map(|_| apps(konst(acc), [lit(w), Expr::app(konst(conv), e.clone())]))
-        }) else {
+        // Types implementing `ToInt` have finitely many elements: the terms occurring in
+        // equalities are internalized too (no model-based theory combination for them yet).
+        let (head, args) = spine(&e);
+        let Some([alpha, a, b]) = app_of(&head, &args, EQ.get(), 3) else {
             return Ok(());
         };
-        m
-    };
-    let marker = crate::sym::sym_m::share_common(sym(g), marker)?;
-    let generation = crate::grind::goal_types::get_generation(g, &e)?;
-    crate::grind::internalize::internalize_impl(g, marker, generation, LOption::none())?;
-    Ok(())
+        let (alpha, a, b) = (alpha.clone(), a.clone(), b.clone());
+        if !crate::grind::goal_types::already_internalized(g, &e)? {
+            // Core invokes `Solver.internalize` for top-level equations that are not internalized:
+            // this module has handlers for `newEq` and `newDiseq`.
+            return Ok(());
+        }
+        if get_to_int_id_q(g, &alpha)?.is_none() {
+            return Ok(());
+        }
+        internalize_to_int_term(g, &a, &alpha)?;
+        internalize_to_int_term(g, &b, &alpha)
+    }
 }
 
 fn split_result<T: Value>(

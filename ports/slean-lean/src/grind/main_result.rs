@@ -1,7 +1,8 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Main.lean`, the result report:
-//! `countersToMessageData`, `splitDiagInfoToMessageData`, `mkGlobalDiag`, `Result.hasFailed` and
-//! `Result.toMessageData` (the message of a failed `grind`, with the issues and the diagnostics
-//! in verbose mode). `mkEMatchDiagMessages` (EMatchDiagnostics.lean) stays Lean's.
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Main.lean` (Copyright Amazon.com, Inc. or its
+//! affiliates, Apache 2.0), the result report: `countersToMessageData`,
+//! `countersWithOriginToMessageData`, `splitDiagInfoToMessageData`, `mkGlobalDiag`,
+//! `Result.hasFailed` and `Result.toMessageData` (the message of a failed `grind`, with the issues
+//! and the diagnostics in verbose mode).
 //!
 //! Safe code over MetaM and lean-types views; entries from export!.
 
@@ -24,6 +25,7 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod, ProdApi};
 
 name! {
+    CLS_THM = "thm",
     CLS_SPLIT = "split",
     CLS_CASES = "cases",
     CLS_APP = "app",
@@ -103,6 +105,75 @@ fn counters_to_message_data(header: &str, cls: &Name, mut data: Vec<(Name, Nat)>
     trace_node(cls, of_str(header), children)
 }
 
+/// `countersWithOriginToMessageData header cls data` (private): the counts by decreasing count,
+/// then by name; a declaration's name (a `.decl` origin, the flag) as a constant.
+fn counters_with_origin_to_message_data(
+    header: &str,
+    cls: &Name,
+    mut data: Vec<(bool, Name, Nat)>,
+) -> MessageData {
+    lean_qsort(
+        &mut data,
+        &|a: &(bool, Name, Nat), b: &(bool, Name, Nat)| {
+            if a.2 == b.2 {
+                crate::data::data::name::lt(&a.1, &b.1)
+            } else {
+                a.2 > b.2
+            }
+        },
+    );
+    let children = data
+        .into_iter()
+        .map(|(is_decl, name, c)| {
+            let msg = if is_decl {
+                m!(
+                    crate::data::vocab::message_format::of_const_name_port(name, false),
+                    " ↦ ",
+                    of_text(&c.to_string())
+                )
+            } else {
+                m!(
+                    crate::data::vocab::message::message_of_name(name),
+                    " ↦ ",
+                    of_text(&c.to_string())
+                )
+            };
+            trace_node(cls, msg, Vec::new())
+        })
+        .collect();
+    trace_node(cls, of_str(header), children)
+}
+
+/// `cs.thm.toList.toArray` with each origin's name (`mkGlobalDiag`): a local hypothesis by its
+/// user name in `cs.fvarUserNames`.
+fn thm_counters(cs: &Counters) -> Vec<(bool, Name, Nat)> {
+    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+    use lean_types::lean::expr::FVarId;
+    use lean_types::lean::meta::tactic::grind::theorems::{Origin, OriginView};
+    use slean_rt::containers::phash_map::PersistentHashMapExt;
+    let names = PersistentHashMap::<FVarId, Name>::cast_ref(cs.fvar_user_names());
+    let mut v =
+        slean_rt::containers::phash_map::raw::foldl(cs.thm(), Vec::new(), |mut acc, k, x| {
+            let c = Nat::cast_ref(x).clone();
+            match Origin::cast_ref(k).view() {
+                OriginView::Fvar { fvar_id } => {
+                    let n = names
+                        .find(fvar_id)
+                        .cloned()
+                        .unwrap_or_else(|| panic!("unreachable code has been reached"));
+                    acc.push((false, n, c));
+                }
+                OriginView::Decl { decl_name } => acc.push((true, decl_name.clone(), c)),
+                OriginView::Local { id } => acc.push((false, id.clone(), c)),
+                OriginView::Stx { id, .. } => acc.push((false, id.clone(), c)),
+            }
+            acc
+        });
+    // `toList` conses each entry of the fold: the last first.
+    v.reverse();
+    v
+}
+
 /// `splitDiagInfoToMessageData ss` (private): each case split in its local context.
 fn split_diag_info_to_message_data(m: &mut MetaM<'_>, ss: &[SplitDiagInfo]) -> MessageData {
     use crate::core::rt::core_m::CoreOps;
@@ -155,13 +226,12 @@ fn phash_to_list(map: &lean_obj::Obj) -> Vec<(Name, Nat)> {
     v
 }
 
-/// `mkGlobalDiag cs simp ss ematchDiags` (private): the diagnostics of the whole search.
+/// `mkGlobalDiag cs simp ss` (private): the diagnostics of the whole search.
 pub(crate) fn mk_global_diag(
     m: &mut MetaM<'_>,
     cs: &Counters,
     simp: &Stats,
     ss: &lean_obj::Obj,
-    ematch_diags: &lean_obj::Obj,
 ) -> Res<Option<MessageData>> {
     use lean_types::lean::data::persistent_array::PersistentArray;
     use slean_rt::containers::persistent_array::PersistentArrayExt;
@@ -170,12 +240,13 @@ pub(crate) fn mk_global_diag(
         .filter(|(n, _)| !crate::grind::cases::is_builtin_eager_cases(n))
         .collect();
     let mut msgs = Vec::new();
-    let trace =
-        PersistentArray::<lean_types::lean::meta::tactic::grind::types::EMatchDiagInfo>::cast_ref(
-            ematch_diags,
-        );
-    if let Some(msg) = crate::grind::e_match_diagnostics::mk_ematch_diag_messages(m, trace, cs)? {
-        msgs.push(msg);
+    let thms = thm_counters(cs);
+    if !thms.is_empty() {
+        msgs.push(counters_with_origin_to_message_data(
+            "E-Matching instances",
+            CLS_THM.get(),
+            thms,
+        ));
     }
     let sa = PersistentArray::<SplitDiagInfo>::cast_ref(ss);
     let splits: Vec<SplitDiagInfo> = (0..PersistentArrayExt::size(sa))
@@ -240,13 +311,9 @@ pub fn result_to_message_data(m: &mut MetaM<'_>, result: &GrindResult) -> Res<Me
             issues.reverse();
             msgs.push(trace_node(CLS_GRIND.get(), of_str("Issues"), issues));
         }
-        if let Some(msg) = mk_global_diag(
-            m,
-            result.counters(),
-            result.simp(),
-            result.split_diags(),
-            result.ematch_diags(),
-        )? {
+        if let Some(msg) =
+            mk_global_diag(m, result.counters(), result.simp(), result.split_diags())?
+        {
             msgs.push(msg);
         }
     }

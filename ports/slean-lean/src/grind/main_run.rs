@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Main.lean`, the driver: `main` (the
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Main.lean`, the driver: `main` (the
 //! `grind` run on a goal, under the profiler's `grind` category), `GrindM.runAtGoal`,
 //! `checkUnusedActivations`, `collectUsedOrigins`, `mkResult`, `traceEMatchDiagsCompact` and
 //! `GrindM.run` (the context of the parameters and the empty state, run in `SymM`; its `{}`
@@ -339,7 +339,6 @@ pub fn mk_result(
             &counters,
             &simp,
             &split_diags,
-            &ematch_diags,
         )? {
             crate::core::rt::log::log_info(grind_meta(m), msg)?;
         }

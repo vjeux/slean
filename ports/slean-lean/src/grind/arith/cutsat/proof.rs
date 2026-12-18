@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Proof.lean` (Copyright
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Proof.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0), part one: the proof terms of cutsat's
 //! justifications (`EqCnstr`/`DvdCnstr`/`LeCnstr`/`DiseqCnstr`/`CooperSplit`/`UnsatProof`
 //! `toExprProof`), the multiplication/division/modulo/power equalities, and the `ProofM`
@@ -1525,7 +1525,7 @@ fn cooper_to_expr_proof(m: &mut PM<'_>, s: CooperSplit) -> Res<Expr> {
                 return throw_error(
                     goal(m),
                     m!(
-                        "`grind` internal error, unexpected number of cases at `CooperSplit` hs.size: ",
+                        "`grind` internal error, unexpected number of cases at `CopperSplit` hs.size: ",
                         crate::core::rt::message::of_text(&hs.len().to_string()),
                         ", n: ",
                         crate::core::rt::message::of_text(&n.to_string()),

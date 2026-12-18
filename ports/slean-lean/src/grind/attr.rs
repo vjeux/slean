@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Attr.lean`: `getAttrKindCore` (the
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Attr.lean`: `getAttrKindCore` (the
 //! `grind` attribute modifier's kind, the quotation patterns of `Parser.Attr.grindMod` as the
 //! compiled match checks them: the modifier's node kind, then its optional arguments' null nodes)
 //! and `getAttrKindFromOpt`. The tactic-meta track adds the extension queries and updates
@@ -660,7 +660,7 @@ pub fn entry_lam_add(
         }
         AttrKindView::Homo => {
             only_default(m, "homomorphism rules")?;
-            crate::grind::homomorphism::add_homo_attr(
+            crate::grind::homo::add_homo_attr(
                 m,
                 decl_name,
                 lean_types::lean::attributes::AttributeKind::from_repr(attr_kind),
@@ -669,7 +669,7 @@ pub fn entry_lam_add(
         }
         AttrKindView::HomoPred => {
             only_default(m, "homomorphism predicates")?;
-            crate::grind::homomorphism::add_homo_pred_attr(
+            crate::grind::homo::add_homo_pred_attr(
                 m,
                 decl_name,
                 lean_types::lean::attributes::AttributeKind::from_repr(attr_kind),

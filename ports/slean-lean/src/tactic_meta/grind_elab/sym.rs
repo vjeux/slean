@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Elab/Tactic/Grind/Sym.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.34.1's `src/Lean/Elab/Tactic/Grind/Sym.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): the `sym =>` mode's tactics (`intro`, `intros`, `apply`,
 //! `internalize`, `internalize_all`, `by_contra`, `simp`), the backward-rule cache and the
 //! `Sym.simp` variants' methods (the closures Lean's compiled code builds).
@@ -461,9 +461,10 @@ pub fn resolve_extra_theorems(
                         raw,
                     )?;
                 extras.push(ExtraTheorem::r#const(decl_name.clone()));
-                let more =
-                    crate::sym::simp::theorems::entry_mk_theorems_from_decl(meta(t), decl_name)?;
-                thms.extend(more.iter().cloned());
+                thms.push(crate::sym::simp::theorems::mk_theorem_from_decl(
+                    meta(t),
+                    &decl_name,
+                )?);
             }
         }
     }

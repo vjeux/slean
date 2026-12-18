@@ -1,0 +1,46 @@
+# perf-jit's Grind declarations of the 4.35.0 -> 4.34.1 transition (spec 036 FR5): each ported
+# declaration whose v4.34.1 source differs from v4.35.0's, checked against v4.34.1's source.
+Lean.Elab.Tactic.Grind.GrindTacticM.runAtGoal  # re-ported from v4.34.1
+Lean.Elab.Tactic.elabGrindParams  # re-ported from v4.34.1
+Lean.Elab.Tactic.elabResetGrindAttrs  # re-ported from v4.34.1
+Lean.Elab.Tactic.evalGrobner  # re-ported from v4.34.1
+Lean.Elab.Tactic.evalLia  # re-ported from v4.34.1
+Lean.Meta.Grind.AC.getOpId?  # re-ported from v4.34.1
+Lean.Meta.Grind.Arith.Cutsat.internalize  # re-ported from v4.34.1
+Lean.Meta.Grind.Arith.Cutsat.isSupportedType  # re-ported from v4.34.1
+Lean.Meta.Grind.Arith.Cutsat.mkModel  # re-ported from v4.34.1
+Lean.Meta.Grind.Arith.Cutsat.mkVarImpl  # re-ported from v4.34.1
+Lean.Meta.Grind.Arith.Cutsat.natToInt  # re-ported: its helper follows v4.34.1
+Lean.Meta.Grind.Arith.Cutsat.processNewDiseq  # re-ported from v4.34.1
+Lean.Meta.Grind.Arith.Cutsat.processNewEq  # re-ported from v4.34.1
+Lean.Meta.Grind.Arith.Cutsat.propagateLe  # re-ported from v4.34.1
+Lean.Meta.Grind.Arith.isInterpretedTerm  # re-ported from v4.34.1
+Lean.Meta.Grind.Arith.isSupportedType  # re-ported from v4.34.1
+Lean.Meta.Grind.Arith.propagateLT  # re-ported from v4.34.1
+Lean.Meta.Grind.Result.toMessageData  # re-ported from v4.34.1
+Lean.Meta.Grind.checkInvariants  # re-ported from v4.34.1
+Lean.Meta.Grind.isCastLikeDeclName  # re-ported from v4.34.1
+Lean.Meta.Grind.markNestedSubsingletons  # re-ported from v4.34.1
+Lean.Meta.Grind.mkEMatchTheoremAndSuggest  # re-ported from v4.34.1
+Lean.Meta.Grind.mkResult  # re-ported from v4.34.1
+_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.drainRawFacts  # v4.35-only, its port deleted
+_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalCases  # re-ported from v4.34.1
+_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalCasesNext  # re-ported from v4.34.1
+_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalCasesTrace  # re-ported from v4.34.1
+_private.Lean.Elab.Tactic.Grind.LetToHave.0.Lean.Elab.Tactic.Grind.evalSymLetToHave  # v4.35-only, its port deleted
+_private.Lean.Elab.Tactic.Grind.LiftLet.0.Lean.Elab.Tactic.Grind.evalSymLiftLets  # v4.35-only, its port deleted
+_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.processParam  # re-ported from v4.34.1
+_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabSimprocRewriteInline  # re-ported from v4.34.1
+_private.Lean.Elab.Tactic.Grind.Sym.0.Lean.Elab.Tactic.Grind.resolveExtraTheorems  # re-ported from v4.34.1
+_private.Lean.Meta.Tactic.Grind.AC.Util.0.Lean.Meta.Grind.AC.getOpId?.go  # re-ported from v4.34.1
+_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.getAssignmentExt?  # re-ported from v4.34.1
+_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Model.0.Lean.Meta.Grind.Arith.Cutsat.natCastToInt?  # re-ported from v4.34.1
+_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.CooperSplit.toExprProof  # re-ported from v4.34.1
+_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.processOffset  # re-ported from v4.34.1
+_private.Lean.Meta.Tactic.Grind.Homo.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Homo.2438845489._hygCtx._hyg.2  # v4.34.1's hygiene hash
+_private.Lean.Meta.Tactic.Grind.Homo.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Homo.2929944344._hygCtx._hyg.2  # v4.34.1's hygiene hash
+_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._@.Lean.Meta.Tactic.Grind.Homomorphism.2531264644._hygCtx._hyg.2  # v4.35-only, its port deleted
+_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.initFn._@.Lean.Meta.Tactic.Grind.Homomorphism.3754153130._hygCtx._hyg.2  # v4.35-only, its port deleted
+_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl  # re-ported from v4.34.1
+_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.2473001889._hygCtx._hyg.4  # v4.35-only, its port deleted
+_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.54529337._hygCtx._hyg.4  # v4.35-only, its port deleted

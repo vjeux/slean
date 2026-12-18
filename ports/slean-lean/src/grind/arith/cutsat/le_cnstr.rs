@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/LeCnstr.lean` (Copyright
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/LeCnstr.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat's inequalities `p ≤ 0`: normalization,
 //! substitution of eliminated variables, equalities found from opposite bounds, refinement with
 //! disequalities, storage as bounds, and the inequalities the core propagates.
@@ -43,6 +43,7 @@ name! {
     CLS_TRIVIAL = "grind.lia.assert.trivial",
     CLS_STORE = "grind.lia.assert.store",
     LE = "LE.le",
+    LT = "LT.lt",
     NAT = "Nat",
     INT = "Int",
     OF_LE = "Nat.ToInt.of_le",
@@ -397,6 +398,65 @@ pub fn propagate_nat_le(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
     assert_core(g, c)
 }
 
+/// The constraint of `a ≤ b` (`lt`: `a < b`) or its negation over a `ToInt` type, from the
+/// translations of `a` and `b` (`propagateToIntLe` and `propagateLt`'s shared steps).
+fn to_int_cmp_cnstr(
+    m: &mut super::to_int::ToIntM<'_, '_>,
+    e: &Expr,
+    thm: Expr,
+    a: &Expr,
+    b: &Expr,
+    eq_true: bool,
+    lt: bool,
+) -> Res<LeCnstr> {
+    use crate::data::vocab::expr3::{mk_int_add, mk_int_lit};
+    let generation = crate::grind::goal_types::get_generation(m.g, e)?;
+    let (a2, h1) = super::to_int::to_int(m, a)?;
+    let (b2, h2) = super::to_int::to_int(m, b)?;
+    let thm = [a.clone(), b.clone(), a2.clone(), b2.clone(), h1, h2]
+        .into_iter()
+        .fold(thm, Expr::app);
+    let (a2, b2) = match (lt, eq_true) {
+        (false, true) => (a2, b2),
+        (false, false) => (mk_int_add(b2, mk_int_lit(&int(1))), a2),
+        (true, true) => (mk_int_add(a2, mk_int_lit(&int(1))), b2),
+        (true, false) => (b2, a2),
+    };
+    let lhs = to_linear_expr(m.g, a2, generation.clone())?;
+    let rhs = to_linear_expr(m.g, b2, generation)?;
+    let p = poly_ops::expr_norm(&lean_types::init::data::int::linear::Expr::sub(
+        lhs.clone(),
+        rhs.clone(),
+    ));
+    Ok(LeCnstr::mk(
+        p,
+        LeCnstrProof::core_to_int(e.clone(), eq_true, thm, lhs, rhs),
+    ))
+}
+
+/// `propagateToIntLe e eqTrue`: an inequality over a `ToInt` type through `toInt`.
+pub fn propagate_to_int_le(
+    m: &mut super::to_int::ToIntM<'_, '_>,
+    e: &Expr,
+    eq_true: bool,
+) -> Res<()> {
+    let thm = if eq_true {
+        super::to_int::get_of_le_q(m)?
+    } else {
+        super::to_int::get_of_not_le_q(m)?
+    };
+    let Some(thm) = thm else {
+        return Ok(());
+    };
+    let (head, args) = spine(e);
+    let Some([_, _, a, b]) = app_of(&head, &args, LE.get(), 4) else {
+        return Ok(());
+    };
+    let (a, b) = (a.clone(), b.clone());
+    let c = to_int_cmp_cnstr(m, e, thm, &a, &b, eq_true, false)?;
+    assert_core(m.g, c)
+}
+
 /// `propagateLe e eqTrue`: dispatches on the inequality's type when cutsat is on.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.propagateLe", boxed)]
 pub fn propagate_le(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
@@ -407,6 +467,7 @@ pub fn propagate_le(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
     let Some([alpha, _, _, _]) = app_of(&head, &args, LE.get(), 4) else {
         return Ok(());
     };
+    let alpha = alpha.clone();
     let is_const =
         |n: &Name| matches!(alpha.view(), ExprView::Const { decl_name, .. } if decl_name == n);
     if is_const(NAT.get()) {
@@ -414,6 +475,31 @@ pub fn propagate_le(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
     } else if is_const(INT.get()) {
         propagate_int_le(g, e, eq_true)
     } else {
-        Ok(())
+        super::to_int::run(g, &alpha, |m| propagate_to_int_le(m, &e, eq_true))
     }
+}
+
+/// `propagateLt e eqTrue`: a strict inequality over a `ToInt` type through `toInt`.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.propagateLt", boxed)]
+pub fn propagate_lt(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
+    if !config(g).lia() {
+        return Ok(());
+    }
+    let (head, args) = spine(&e);
+    let Some([alpha, _, a, b]) = app_of(&head, &args, LT.get(), 4) else {
+        return Ok(());
+    };
+    let (alpha, a, b) = (alpha.clone(), a.clone(), b.clone());
+    super::to_int::run(g, &alpha, |m| {
+        let thm = if eq_true {
+            super::to_int::get_of_lt_q(m)?
+        } else {
+            super::to_int::get_of_not_lt_q(m)?
+        };
+        let Some(thm) = thm else {
+            return Ok(());
+        };
+        let c = to_int_cmp_cnstr(m, &e, thm, &a, &b, eq_true, true)?;
+        assert(m.g, c)
+    })
 }

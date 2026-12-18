@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Nat.lean` (Copyright
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Nat.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): `Nat` terms as `Int` terms (`natToInt`,
 //! with proofs of `↑e = e'`), and the nonnegativity facts of `↑a` and of terms built from
 //! nonnegative parts.
@@ -32,7 +32,9 @@ name! {
     HMOD = "HMod.hMod",
     HPOW = "HPow.hPow",
     OF_NAT = "OfNat.ofNat",
+    FIN = "Fin",
     FIN_VAL = "Fin.val",
+    NAT_TO_INT_FIN_VAL = "Nat.ToInt.finVal",
     FIN_IS_LT = "Fin.isLt",
     NAT_CAST = "NatCast.natCast",
     INST_NAT_CAST_INT = "instNatCastInt",
@@ -189,10 +191,17 @@ fn nat_to_int_aux(g: &mut GoalM<'_>, e: &Expr) -> Res<(Expr, Expr)> {
         return Ok((r, h));
     }
     if let Some([n, a]) = app_of(&head, &args, FIN_VAL.get(), 2) {
+        let (n, a) = (n.clone(), a.clone());
+        let ty = crate::sym::sym_m::share_common(sym(g), Expr::app(konst(FIN.get()), n.clone()))?;
+        if let Some((a2, h)) = super::to_int::to_int_q(g, &a, &ty)? {
+            let h = apps(konst(NAT_TO_INT_FIN_VAL.get()), [n, a, a2.clone(), h]);
+            return Ok((a2, h));
+        }
+        // `n` is not a numeral, but we can still assert `e < n`
         let already = nat_to_int_map(&get(g)?).contains(&ExprPtr::mk(e.clone()));
         let r = var(g)?;
         if !already {
-            let fact = apps(konst(FIN_IS_LT.get()), [n.clone(), a.clone()]);
+            let fact = apps(konst(FIN_IS_LT.get()), [n, a]);
             crate::grind::simp::push_new_fact(g, fact, Nat::small(0))?;
         }
         return Ok(r);

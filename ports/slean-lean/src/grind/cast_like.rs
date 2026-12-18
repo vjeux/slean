@@ -1,7 +1,7 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/CastLike.lean` (Copyright Amazon.com,
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/CastLike.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): the cast-like functions grind's solvers introduce
-//! (`Grind.Ring.OfSemiring.toQ`, `Grind.IntModule.OfNatModule.toQ`, `NatCast.natCast`,
-//! `IntCast.intCast`).
+//! (`Grind.Ring.OfSemiring.toQ`, `Grind.IntModule.OfNatModule.toQ`, `Grind.ToInt.toInt`,
+//! `NatCast.natCast`, `IntCast.intCast`).
 //!
 //! Safe code over lean-types handles; its C entries are generated (by its
 //! `#[lean_export]` attributes).
@@ -13,6 +13,7 @@ use lean_types::lean::expr::{Expr, ExprView};
 name! {
     OF_SEMIRING_TO_Q = "Lean.Grind.Ring.OfSemiring.toQ",
     OF_NAT_MODULE_TO_Q = "Lean.Grind.IntModule.OfNatModule.toQ",
+    TO_INT = "Lean.Grind.ToInt.toInt",
     NAT_CAST = "NatCast.natCast",
     INT_CAST = "IntCast.intCast",
 }
@@ -20,11 +21,10 @@ name! {
 /// `isCastLikeDeclName declName`.
 #[lean_obj::lean_export("Lean.Meta.Grind.isCastLikeDeclName", boxed)]
 pub fn is_cast_like_decl_name(decl_name: &Name) -> bool {
-    // v4.37 splits out `isEnvelopeEmbeddingDeclName` (`toQ`s); the result is unchanged (no
-    // `if_ge_4_37!` needed).
     [
         OF_SEMIRING_TO_Q.get(),
         OF_NAT_MODULE_TO_Q.get(),
+        TO_INT.get(),
         NAT_CAST.get(),
         INT_CAST.get(),
     ]

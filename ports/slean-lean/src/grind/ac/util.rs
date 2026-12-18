@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/AC/Util.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/AC/Util.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): the AC solver's state, its per-operator structures (`ACM`
 //! reads the operator id), variables, and the detection of associative operators (with their
 //! commutativity, idempotency and neutral element instances).
@@ -28,6 +28,7 @@ use lean_types::{List, Option as LOption};
 use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt};
 
 name! {
+    AC_BIT_VEC = "BitVec",
     EQ = "Eq",
     AND = "And",
     OR = "Or",
@@ -455,6 +456,21 @@ pub fn get_op_id_q_go(g: &mut GoalM<'_>, op: Expr) -> Res<LOption<Nat>> {
         {
             Some(identity_inst) => {
                 let neutral = meta(g).instantiate_mvars(neutral);
+                // `Std.LawfulIdentity` instances may spell the identity element in a form that is
+                // not in `grind` normal form: the `BitVec` instances use `0#n`, which `grind`
+                // represents with `OfNat.ofNat`, and interpreted nodes must be canonical. The
+                // bit-vector case is hardcoded (a definitionally equal term is needed).
+                let neutral = match crate::meta::lit_values::get_bit_vec_value_q(meta(g), &neutral)?
+                {
+                    Some((w, v)) => {
+                        let ty = Expr::app(
+                            Expr::r#const(AC_BIT_VEC.get().clone(), lean_types::List::nil()),
+                            crate::data::vocab::expr::mk_nat_lit(w),
+                        );
+                        crate::meta::app_builder::mk_numeral(meta(g), ty, v)?
+                    }
+                    None => neutral,
+                };
                 let neutral = crate::grind::simp::preprocess_light(g, neutral)?;
                 let generation = crate::grind::goal_types::get_generation(g, &op)?;
                 crate::grind::internalize::internalize_impl(

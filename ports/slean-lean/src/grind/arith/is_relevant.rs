@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/IsRelevant.lean` (Copyright
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Arith/IsRelevant.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0).
 //!
 //! Safe code over lean-types handles; its C entries are
@@ -23,10 +23,14 @@ name! {
     DVD = "Dvd.dvd",
 }
 
-/// `isSupportedType α`: a type cutsat handles or a linarith structure.
+/// `isSupportedType α`: `Nat`, `Int`, a type with a `ToInt` instance, or a linarith structure.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.isSupportedType", boxed)]
 pub fn is_supported_type(g: &mut GoalM<'_>, a: Expr) -> Res<bool> {
-    if crate::grind::arith::cutsat::util::is_supported_type(g, a.clone())? {
+    use crate::grind::arith::util::{is_int_type, is_nat_type};
+    if is_nat_type(&a) || is_int_type(&a) {
+        return Ok(true);
+    }
+    if crate::grind::arith::cutsat::to_int::get_to_int_id_q(g, &a)?.is_some() {
         return Ok(true);
     }
     Ok(

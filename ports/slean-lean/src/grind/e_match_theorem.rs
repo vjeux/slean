@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, the pattern
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, the pattern
 //! gadgets E-matching reads on every argument: offset patterns (`mkOffsetPattern`,
 //! `isOffsetPattern?`), backward equality patterns (`isEqBwdPattern`, `isEqBwdPattern?`),
 //! generalized patterns (`mkGenPattern`, `mkGenHEqPattern`, `isGenPattern?`), ground patterns
@@ -17,6 +17,9 @@ use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 
 name! {
+    CANON_OF_NAT = "OfNat.ofNat",
+    CANON_BIT_VEC = "BitVec",
+    CANON_FIN = "Fin",
     OFFSET = "Lean.Grind.offset",
     EQ_BWD_PATTERN = "Lean.Grind.eqBwdPattern",
     GEN_PATTERN = "Lean.Grind.genPattern",
@@ -147,6 +150,47 @@ pub fn is_gen_pattern_q(pat: &Expr) -> LOption<Prod<GenPatternInfo, Expr>> {
 #[lean_obj::lean_export("Lean.Meta.Grind.mkGroundPattern")]
 pub fn mk_ground_pattern(e: Expr) -> Expr {
     crate::data::vocab::expr3::mk_annotation(GROUND_PAT.get().clone(), e)
+}
+
+/// `canonLit e` (private): a `BitVec` or `Fin` literal spelled `BitVec.ofNat`/`Fin.mk` put in
+/// `grind`'s `OfNat.ofNat` normal form, as the E-graph's interpreted nodes are (ground patterns are
+/// internalized without full normalization).
+pub fn canon_lit(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: Expr,
+) -> crate::grind::handles::Res<Expr> {
+    let mut f = &e;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+    }
+    if matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == CANON_OF_NAT.get()) {
+        return Ok(e);
+    }
+    let lit_type = |n: &Name, k: Nat| {
+        Expr::app(
+            Expr::r#const(n.clone(), List::nil()),
+            crate::data::vocab::expr::mk_nat_lit(k),
+        )
+    };
+    if let Some((w, v)) = crate::meta::lit_values::get_bit_vec_value_q(m, &e)? {
+        return crate::meta::app_builder::mk_numeral(m, lit_type(CANON_BIT_VEC.get(), w), v);
+    }
+    if let Some((n, v)) = crate::meta::lit_values::get_fin_value_q(m, &e)? {
+        return crate::meta::app_builder::mk_numeral(m, lit_type(CANON_FIN.get(), n), v);
+    }
+    Ok(e)
+}
+
+/// `canonLit`'s C entry signature.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.canonLit",
+    boxed
+)]
+pub fn entry_canon_lit(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: Expr,
+) -> crate::grind::handles::Res<Expr> {
+    canon_lit(m, e)
 }
 
 /// `groundPattern? e`.
@@ -412,7 +456,6 @@ static NORM_CONFIG: lean_obj::LeanLazy<lean_types::init::grind::config::Config> 
             true,                       // linarith
             true,                       // lia
             n(10000),                   // liaSteps
-            true,                       // hom
             true,                       // ac
             n(1000),                    // acSteps
             n(1 << 20),                 // exp

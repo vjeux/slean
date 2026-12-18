@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/ModelUtil.lean`: the counterexample
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Arith/ModelUtil.lean`: the counterexample
 //! helpers of `linarith` and `cutsat` (`assignEqc`, `pickUnusedValue`, the unassigned targets'
 //! values, `finalizeModel`'s sorted model). `isInterpretedTerm` and `traceModel` stay Lean's.
 //!
@@ -235,12 +235,11 @@ crate::name! {
     IT_OFNAT = "OfNat.ofNat",
     IT_FIN_VAL = "Fin.val",
     IT_TOQ = "Lean.Grind.IntModule.OfNatModule.toQ",
-    IT_BV_TONAT = "BitVec.toNat",
-    IT_BV_TOINT = "BitVec.toInt",
+    IT_TO_INT = "Lean.Grind.ToInt.toInt",
 }
 
-/// `isInterpretedTerm e`: `e` is a numeral or an application of an arithmetic, cast, `ite`/`dite`
-/// or `BitVec` conversion head the models interpret.
+/// `isInterpretedTerm e`: `e` is a numeral or an application of an arithmetic, cast or `ite`/`dite`
+/// head the models interpret.
 pub fn is_interpreted_term(e: &Expr) -> bool {
     use lean_types::lean::expr::ExprView;
     if crate::grind::arith::util::is_nat_num(e.clone())
@@ -275,7 +274,10 @@ pub fn is_interpreted_term(e: &Expr) -> bool {
         if n == 5 && (decl_name == IT_ITE.get() || decl_name == IT_DITE.get()) {
             return true;
         }
-        if decl_name == IT_OFNAT.get() || decl_name == IT_FIN_VAL.get() || decl_name == IT_TOQ.get()
+        if decl_name == IT_OFNAT.get()
+            || decl_name == IT_TO_INT.get()
+            || decl_name == IT_FIN_VAL.get()
+            || decl_name == IT_TOQ.get()
         {
             return true;
         }
@@ -287,9 +289,6 @@ pub fn is_interpreted_term(e: &Expr) -> bool {
         )
     {
         return true;
-    }
-    if let ExprView::Const { decl_name, .. } = f.view() {
-        return decl_name == IT_BV_TONAT.get() || decl_name == IT_BV_TOINT.get();
     }
     false
 }

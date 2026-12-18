@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Util.lean` (Copyright
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Util.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat's state access, variables and
 //! occurrences, the partial model's evaluation, and the constraints' printing, denotation and
 //! triviality tests.
@@ -7,12 +7,10 @@
 //! entries from export!.
 
 use crate::core::rt::message::of_text;
-use crate::grind::arith::util::{is_int_type, is_nat_type, quote_if_arith_term, shrink};
-use crate::grind::handles::{Res, meta, throw_error};
+use crate::grind::arith::util::{quote_if_arith_term, shrink};
+use crate::grind::handles::{Res, throw_error};
 use crate::m;
-use crate::name;
 use crate::sym::arith::to_expr::int_to_expr;
-use crate::sym::expr_match::safe::{app_of, spine};
 use lean_obj::closure::Closure;
 use lean_obj::{Int, Nat, Obj, Value};
 use lean_types::init::data::int::linear::{Poly, PolyView};
@@ -39,21 +37,6 @@ use slean_rt::containers::{PersistentArrayExt, PersistentHashMapExt, TreeSetExt}
 lean_obj::global! {
     /// `cutsatExt`, the solver extension `builtin_initialize` registers (Types.lean).
     pub static CUTSAT_EXT: SolverExtension<State> = "l_Lean_Meta_Grind_Arith_Cutsat_cutsatExt";
-}
-
-name! {
-    FIN = "Fin",
-    BIT_VEC = "BitVec",
-    UINT8 = "UInt8",
-    UINT16 = "UInt16",
-    UINT32 = "UInt32",
-    UINT64 = "UInt64",
-    USIZE = "USize",
-    INT8 = "Int8",
-    INT16 = "Int16",
-    INT32 = "Int32",
-    INT64 = "Int64",
-    ISIZE = "ISize",
 }
 
 /// The typed containers of cutsat's state (its fields are generic objects in lean-types).
@@ -131,71 +114,6 @@ pub fn modify_closure(g: &mut GoalM<'_>, f: Obj) -> Res<()> {
 }
 
 // ----- types
-
-/// `isSupportedType type`: `Nat`, `Int`, `Fin _`, `BitVec _`, and the fixed-width integers.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.isSupportedType", boxed, red_arg(x0, x8 borrowed, void), red_arg_boxed)]
-pub fn is_supported_type(_g: &mut GoalM<'_>, ty: Expr) -> Res<bool> {
-    Ok(supported_type(&ty))
-}
-
-pub fn supported_type(ty: &Expr) -> bool {
-    if is_nat_type(ty) || is_int_type(ty) {
-        return true;
-    }
-    let (head, args) = spine(ty);
-    if app_of(&head, &args, FIN.get(), 1).is_some()
-        || app_of(&head, &args, BIT_VEC.get(), 1).is_some()
-    {
-        return true;
-    }
-    [
-        UINT8.get(),
-        UINT16.get(),
-        UINT32.get(),
-        UINT64.get(),
-        USIZE.get(),
-        INT8.get(),
-        INT16.get(),
-        INT32.get(),
-        INT64.get(),
-        ISIZE.get(),
-    ]
-    .into_iter()
-    .any(|c| app_of(&head, &args, c, 0).is_some())
-}
-
-/// `canBeEvaluated α`: the embedded values of `α`'s numerals can be computed (its modulus is
-/// known).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.canBeEvaluated", boxed, red_arg(x0, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn can_be_evaluated(g: &mut GoalM<'_>, ty: Expr) -> Res<bool> {
-    let (head, args) = spine(&ty);
-    if let Some([n]) = app_of(&head, &args, FIN.get(), 1) {
-        return Ok(
-            crate::meta::lit_values::exports::get_nat_value_q(meta(g), n)?
-                .get()
-                .is_some(),
-        );
-    }
-    if let Some([w]) = app_of(&head, &args, BIT_VEC.get(), 1) {
-        return Ok(
-            crate::meta::lit_values::exports::get_nat_value_q(meta(g), w)?
-                .get()
-                .is_some(),
-        );
-    }
-    Ok([
-        UINT8.get(),
-        UINT16.get(),
-        UINT32.get(),
-        UINT64.get(),
-        INT8.get(),
-        INT16.get(),
-        INT32.get(),
-        INT64.get(),
-    ]
-    .into_iter()
-    .any(|c| app_of(&head, &args, c, 0).is_some()))
-}
 
 /// `inconsistent`: the goal or cutsat's state is inconsistent.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.inconsistent", boxed, red_arg(x0 borrowed, x8 borrowed, void), red_arg_boxed)]

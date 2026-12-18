@@ -1,8 +1,9 @@
-//! Ports of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Model.lean` and
-//! `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/MBTC.lean` (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0), in part: the values
-//! cutsat assigns to terms (`embeddingArg?`, `getAssignment?`, `getModelValue?` and their
-//! helpers, `getCutsatAssignment?` reading the solver state from the goal), `mkModel` and the term
-//! classifiers of model-based theory combination. `mbtc` (a structure of closures) stays Lean's.
+//! Ports of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Model.lean` and
+//! `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/MBTC.lean` (Copyright Amazon.com, Inc. or its
+//! affiliates, Apache 2.0), in part: the values cutsat assigns to terms (`getAssignment?` and its
+//! helpers, `getCutsatAssignment?` reading the solver state from the goal, the `ToInt` terms'
+//! through `toIntVarMap`/`toIntTermMap`), `mkModel` and the term classifiers of model-based
+//! theory combination.
 //!
 //! Safe code over lean-types handles; entries from
 //! export!.
@@ -13,7 +14,7 @@ use crate::grind::meta_calls::{infer_type, is_def_eq};
 use crate::meta::basic::MetaOps;
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
-use lean_obj::{Int, Nat};
+use lean_obj::Value;
 use lean_types::init::data::rat::basic::Rat;
 use lean_types::init::meta_types::TransparencyMode;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -24,29 +25,11 @@ use lean_types::{List, Option as LOption};
 use slean_init::arith::init::data::rat::basic as rat;
 
 name! {
-    FIN_VAL = "Fin.val",
-    BV_TO_NAT = "BitVec.toNat",
-    BV_TO_INT = "BitVec.toInt",
-    U8_TO_BV = "UInt8.toBitVec",
-    U16_TO_BV = "UInt16.toBitVec",
-    U32_TO_BV = "UInt32.toBitVec",
-    U64_TO_BV = "UInt64.toBitVec",
-    USIZE_TO_BV = "USize.toBitVec",
-    I8_TO_BV = "Int8.toBitVec",
-    I16_TO_BV = "Int16.toBitVec",
-    I32_TO_BV = "Int32.toBitVec",
-    I64_TO_BV = "Int64.toBitVec",
-    ISIZE_TO_BV = "ISize.toBitVec",
     NAT_CAST = "NatCast.natCast",
     INST_NAT_CAST_INT = "instNatCastInt",
+    TO_INT_TO_INT = "Lean.Grind.ToInt.toInt",
     INT = "Int",
     NAT = "Nat",
-    INT8 = "Int8",
-    INT16 = "Int16",
-    INT32 = "Int32",
-    INT64 = "Int64",
-    OF_NAT = "OfNat.ofNat",
-    NEG = "Neg.neg",
     HMUL = "HMul.hMul",
     HDIV = "HDiv.hDiv",
     HMOD = "HMod.hMod",
@@ -55,53 +38,17 @@ name! {
     LT = "LT.lt",
 }
 
-fn last_arg_of(e: &Expr, f: &lean_types::init::prelude::Name, n: usize) -> Option<Expr> {
-    let (head, args) = spine(e);
-    app_of(&head, &args, f, n).map(|a| a[n - 1].clone())
-}
-
-/// `embeddingArg? e`: `a` when `e` is one embedding step (`Fin.val a`, `BitVec.toNat a`,
-/// `BitVec.toInt a`, `a.toBitVec`).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.embeddingArg?")]
-pub fn embedding_arg_q(e: Expr) -> LOption<Expr> {
-    LOption::from_option(embedding_arg(&e))
-}
-
-fn embedding_arg(e: &Expr) -> Option<Expr> {
-    let two = [FIN_VAL.get(), BV_TO_NAT.get(), BV_TO_INT.get()];
-    for f in two {
-        if let Some(a) = last_arg_of(e, f, 2) {
-            return Some(a);
-        }
-    }
-    let one = [
-        U8_TO_BV.get(),
-        U16_TO_BV.get(),
-        U32_TO_BV.get(),
-        U64_TO_BV.get(),
-        USIZE_TO_BV.get(),
-        I8_TO_BV.get(),
-        I16_TO_BV.get(),
-        I32_TO_BV.get(),
-        I64_TO_BV.get(),
-        ISIZE_TO_BV.get(),
-    ];
-    for f in one {
-        if let Some(a) = last_arg_of(e, f, 1) {
-            return Some(a);
-        }
-    }
-    None
-}
-
-/// `natCastToInt? e` (private): `a` of `(↑a : Int)`, else an embedding step's argument.
+/// `natCastToInt? e` (private): `a` of `(↑a : Int)` or of `toInt a`.
 fn nat_cast_to_int(e: &Expr) -> Option<Expr> {
     let (head, args) = spine(e);
     if let Some([_, inst, a]) = app_of(&head, &args, NAT_CAST.get(), 3) {
         let (ih, iargs) = spine(inst);
         return app_of(&ih, &iargs, INST_NAT_CAST_INT.get(), 0).map(|_| a.clone());
     }
-    embedding_arg(e)
+    if let Some([_, _, _, a]) = app_of(&head, &args, TO_INT_TO_INT.get(), 4) {
+        return Some(a.clone());
+    }
+    None
 }
 
 fn int_type() -> Expr {
@@ -152,70 +99,25 @@ pub fn get_assignment_q(m: &mut MetaM<'_>, goal: &Goal, e: Expr) -> Res<LOption<
     Ok(LOption::none())
 }
 
-fn is_signed_type(alpha: &Expr) -> bool {
-    matches!(alpha.view(), ExprView::Const { decl_name, .. }
-        if decl_name == INT8.get() || decl_name == INT16.get() || decl_name == INT32.get() || decl_name == INT64.get())
-}
-
-/// `getEmbeddedLitValue? e` (private): the embedded value of a numeral of an embedded type.
-fn get_embedded_lit_value_q(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<Rat>> {
-    let value = |g: &mut GoalM<'_>, alpha: &Expr, k: &Expr, neg: bool| -> Res<Option<Rat>> {
-        let Some(k) = crate::meta::lit_values::exports::get_nat_value_q(meta(g), k)?
-            .get()
-            .cloned()
-        else {
-            return Ok(None);
-        };
-        let Some(mdl) =
-            crate::meta::lit_values::exports::get_lit_value_modulus_q(meta(g), alpha.clone())?
-                .get()
-                .cloned()
-        else {
-            return Ok(None);
-        };
-        let mdl = mdl.to_int();
-        let k = if neg { k.to_int().neg() } else { k.to_int() };
-        let v = k.emod(&mdl);
-        let v = if is_signed_type(alpha) && v >= mdl.ediv(&Int::from_i64(2)) {
-            v.sub(&mdl)
-        } else {
-            v
-        };
-        Ok(Some(rat::of_int(v)))
-    };
-    let (head, args) = spine(e);
-    if let Some([alpha, k, _]) = app_of(&head, &args, OF_NAT.get(), 3) {
-        let (alpha, k) = (alpha.clone(), k.clone());
-        return value(g, &alpha, &k, false);
-    }
-    if let Some([alpha, _, a]) = app_of(&head, &args, NEG.get(), 3) {
-        let (alpha, a) = (alpha.clone(), a.clone());
-        let (ah, aargs) = spine(&a);
-        let Some([_, k, _]) = app_of(&ah, &aargs, OF_NAT.get(), 3) else {
-            return Ok(None);
-        };
-        let k = k.clone();
-        return value(g, &alpha, &k, true);
-    }
-    Ok(None)
-}
-
 fn assignment_of(g: &mut GoalM<'_>, e: Expr) -> Res<Option<Rat>> {
     let goal = get_goal(g);
     Ok(get_assignment_q(meta(g), &goal, e)?.get().cloned())
 }
 
-/// `getAssignmentExt? e` (private): `e`'s value, through embeddings and natural casts.
+/// `getAssignmentExt? e` (private): `e`'s value, through natural casts and `ToInt` translations.
 fn get_assignment_ext_q(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<Rat>> {
-    if let Some(v) = get_embedded_lit_value_q(g, e)? {
-        return Ok(Some(v));
-    }
+    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+    use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+    use lean_types::lean::meta::tactic::grind::arith::cutsat::to_int_info::ToIntTermInfo;
+    use slean_rt::containers::PersistentHashMapExt;
     if let Some(v) = assignment_of(g, e.clone())? {
+        // Easy case when `e : Int`
         return Ok(Some(v));
     }
     let ty = infer_type(meta(g), e.clone())?;
     let eqv = |a: &Expr, b: &Expr| lean_glue::instances::lean_expr_eqv(a.obj(), b.obj());
     if eqv(&ty, &int_type()) {
+        // It should have been handled in the previous getAssignment?
         return Ok(None);
     }
     if eqv(&ty, &nat_type()) {
@@ -234,16 +136,33 @@ fn get_assignment_ext_q(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<Rat>> {
         }
         return Ok(None);
     }
-    let root = crate::grind::goal_types::entry_get_root(g, e.clone())?;
-    let parents = crate::grind::goal_types::get_parents(g, &root)?;
-    for parent in parents_elems(&parents) {
-        if let Some(a) = embedding_arg(&parent)
-            && crate::grind::goal_types::is_eqv(g, &a, e)?
+    // It may be a `ToInt` term.
+    let s = super::util::get(g)?;
+    let key = ExprPtr::mk(e.clone());
+    if let Some(x) = PersistentHashMap::<ExprPtr, Expr>::cast_ref(s.to_int_var_map()).find(&key) {
+        // If there is an int variable `x` for `toInt e`, use its assignment.
+        if let Some(v) = assignment_of(g, x.clone())? {
+            return Ok(Some(v));
+        }
+    }
+    if let Some(info) =
+        PersistentHashMap::<ExprPtr, ToIntTermInfo>::cast_ref(s.to_int_term_map()).find(&key)
+    {
+        let e_to_int = info.e_to_int().clone();
+        // If `toInt e` is an integer value, return it.
+        if let Some(v) =
+            crate::meta::lit_values::exports::get_int_value_q(meta(g), e_to_int.clone())?
+                .get()
+                .cloned()
         {
-            let pr = crate::grind::goal_types::entry_get_root(g, parent.clone())?;
-            if let Some(v) = get_assignment_ext_q(g, &pr)? {
-                return Ok(Some(v));
-            }
+            return Ok(Some(rat::of_int(v)));
+        }
+        // If `toInt e` is a composite int term that has been internalized and has an assignment,
+        // return it.
+        if crate::grind::goal_types::already_internalized(g, &e_to_int)?
+            && let Some(v) = assignment_of(g, e_to_int)?
+        {
+            return Ok(Some(v));
         }
     }
     Ok(None)
@@ -255,18 +174,6 @@ fn parents_elems(p: &lean_types::lean::meta::tactic::grind::types::ParentSet) ->
         .iter()
         .cloned()
         .collect()
-}
-
-/// `getModelValue? e`: `e`'s integer value in cutsat's candidate assignment.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.getModelValue?", boxed)]
-pub fn get_model_value_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Int>> {
-    let Some(v) = get_assignment_ext_q(g, &e)? else {
-        return Ok(LOption::none());
-    };
-    if *v.den() != Nat::small(1) {
-        return Ok(LOption::none());
-    }
-    Ok(LOption::some(v.num().clone()))
 }
 
 /// `hasTheoryVar e` (private).
@@ -363,8 +270,7 @@ crate::name! {
 }
 
 /// `mkModel goal`: a model of cutsat's constraints (the assignment over the roots of `Int` / `Nat`
-/// type, then the `natCast` and embedding chains in reverse internalization order), finalized and
-/// traced.
+/// type, then the `natCast` and `toInt` terms), finalized and traced.
 pub fn mk_model(
     m: &mut MetaM<'_>,
     goal: &Goal,
@@ -394,7 +300,8 @@ pub fn mk_model(
             }
         }
     }
-    for e in exprs.iter().rev() {
+    // Assign natCast and toInt terms
+    for e in &exprs {
         let node = crate::grind::goal_types::goal_get_enode(m, goal, e.clone())?;
         let i = node.self_().clone();
         let Some(n) = nat_cast_to_int(&i) else {
@@ -485,21 +392,6 @@ pub fn entry_get_cutsat_assignment_q(
 ) -> Result<LOption<Rat>, lean_types::init::system::io_error::Error> {
     // not a Lean exception: pure, its error a `panic!`'s default.
     Ok(get_cutsat_assignment_q(goal, node).unwrap_or_else(|_| LOption::none()))
-}
-
-/// `isSignedType`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.isSignedType",
-    boxed
-)]
-pub fn entry_is_signed_type(alpha: &Expr) -> bool {
-    is_signed_type(alpha)
-}
-
-/// `getEmbeddedLitValue?`'s C entry signature.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.getEmbeddedLitValue?", boxed, red_arg(x0, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn entry_get_embedded_lit_value_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Rat>> {
-    Ok(LOption::from_option(get_embedded_lit_value_q(g, &e)?))
 }
 
 /// `getAssignmentExt?`'s C entry signature.

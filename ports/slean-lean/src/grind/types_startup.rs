@@ -60,10 +60,6 @@ bool_options! {
 nat_options! {
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.4222408854._hygCtx._hyg.4", io, boxed)] init_fn_grind_unused_lemma_threshold = "grind.unusedLemmaThreshold", 0,
         "report E-matching lemmas activated at least this many times but not used in the proof (0 = disabled)";
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.54529337._hygCtx._hyg.4", io, boxed)] init_fn_grind_ematch_diagnostics_cost_threshold = "grind.ematch.diagnostics.costThreshold", 10,
-        "report E-matching instances that were at least this costly (roughly the size of their transitive closure of follow up instances)";
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.2473001889._hygCtx._hyg.4", io, boxed)] init_fn_grind_ematch_diagnostics_branch_threshold = "grind.ematch.diagnostics.branchThreshold", 10,
-        "report E-matching instances that participated in at least this many other instances directly";
 }
 
 /// `private builtin_initialize solverExtensionsRef : IO.Ref (Array (SolverExtension

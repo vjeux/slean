@@ -12,6 +12,8 @@ pub mod proof;
 pub mod reorder_vars;
 pub mod search;
 pub mod search_m;
+pub mod to_int;
+pub mod to_int_info;
 pub mod types;
 pub mod util;
 pub mod var;

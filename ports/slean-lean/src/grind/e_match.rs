@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, the matching engine: the
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, the matching engine: the
 //! choice operations (`assign?`, `matchArg?`, `matchArgs?`, `matchArgsPrefix?`), the candidate
 //! walks over equivalence classes (`processMatch`, `processOffset`, `processContinue`), the
 //! choice stack (`processChoices`), the entry points per pattern (`main`, `matchEqBwdPat`) and per
@@ -87,7 +87,7 @@ pub fn assign_q(g: &mut GoalM<'_>, c: Choice, bidx: &Nat, e: Expr) -> Res<LOptio
     let i = bidx.to_u64().map_or(usize::MAX, |v| v as usize);
     let Some(v) = c.assignment().iter().nth(i).cloned() else {
         return panic_m(
-            "PANIC at _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.assign? Lean.Meta.Tactic.Grind.EMatch:136:4: unreachable code has been reached",
+            "PANIC at _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.assign? Lean.Meta.Tactic.Grind.EMatch:135:4: unreachable code has been reached",
         );
     };
     if v.ptr_eq(&unassigned()) {
@@ -115,7 +115,7 @@ pub fn assign_delayed_eq_proof_q(
     let i = bidx.to_u64().map_or(usize::MAX, |v| v as usize);
     let Some(v) = c.assignment().iter().nth(i).cloned() else {
         return panic_m(
-            "PANIC at _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.assignDelayedEqProof? Lean.Meta.Tactic.Grind.EMatch:151:4: unreachable code has been reached",
+            "PANIC at _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.assignDelayedEqProof? Lean.Meta.Tactic.Grind.EMatch:150:4: unreachable code has been reached",
         );
     };
     if v.ptr_eq(&unassigned()) {
@@ -143,7 +143,7 @@ pub fn save_source(g: &mut GoalM<'_>, c: Choice, e: &Expr) -> Res<Choice> {
     };
     // `c.sources.insert { origin := o, proof := p }` (the derived `Hashable`/`BEq` instances).
     let node = EMatchDiagNode::mk(origin.clone(), inst.clone());
-    let ops = crate::grind::e_match_diagnostics::NodeOps;
+    let ops = NodeOps;
     let h = slean_rt::containers::key::KeyOps::hash(&ops, node.obj());
     let sources = slean_rt::containers::phash_map::raw::insert_aux(
         &ops,
@@ -469,12 +469,8 @@ pub fn process_offset(
     loop {
         let n = get_enode(goal(m), &curr)?;
         if *n.generation() < max_generation {
-            let sym = crate::grind::handles::sym(goal(m));
-            if let Some(ok) = crate::sym::arith::eval_num::entry_is_offset_q(sym, curr.clone())?
-                .get()
-                .cloned()
-            {
-                let (e_arg, k2) = (ok.fst().clone(), ok.snd().clone());
+            let meta = crate::grind::handles::meta(goal(m));
+            if let Some((e_arg, k2)) = crate::meta::offset::is_offset_q(meta, &curr)? {
                 if let Some(c1) = assign_gen_info_q(goal(m), gen_info, c.clone(), e)?
                     .get()
                     .cloned()
@@ -512,12 +508,8 @@ pub fn process_offset(
                         }
                     }
                 }
-            } else if let Some(k2) = crate::sym::arith::eval_num::entry_eval_nat_q(
-                crate::grind::handles::sym(goal(m)),
-                curr.clone(),
-            )?
-            .get()
-            .cloned()
+            } else if let Some(k2) =
+                crate::meta::offset::eval_nat(crate::grind::handles::meta(goal(m)), &curr)?
                 && let Some(c1) = assign_gen_info_q(goal(m), gen_info, c.clone(), e)?
                     .get()
                     .cloned()
@@ -824,7 +816,7 @@ pub fn ematch_theorem(m: &mut EMatchM<'_>, thm: EMatchTheorem) -> Res<()> {
                 Ok(())
             }
             _ => panic_m(
-                "PANIC at Lean.Meta.Grind.EMatch.ematchTheorem Lean.Meta.Tactic.Grind.EMatch:942:22: unreachable code has been reached",
+                "PANIC at Lean.Meta.Grind.EMatch.ematchTheorem Lean.Meta.Tactic.Grind.EMatch:941:22: unreachable code has been reached",
             ),
         }
     })
@@ -1061,4 +1053,19 @@ static DELAYED_EQ_PROOF_EXPR: lean_obj::LeanLazy<Expr> =
 )]
 pub fn thm_instance_key() -> lean_types::init::prelude::Name {
     THM_INSTANCE_KEY.get().clone()
+}
+
+/// The `Hashable`/`BEq` instances of `EMatchDiagNode` (lean-types' derived ones), for the
+/// `sources` set of `saveSource`.
+struct NodeOps;
+
+impl slean_rt::containers::key::KeyOps for NodeOps {
+    fn hash(&self, k: &lean_obj::Obj) -> u64 {
+        use lean_types::lean::meta::tactic::grind::types::EMatchDiagNode;
+        lean_types::derive::Hashable::hash(EMatchDiagNode::cast_ref(k))
+    }
+    fn eq(&self, a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+        use lean_types::lean::meta::tactic::grind::types::EMatchDiagNode;
+        lean_types::derive::BEq::beq(EMatchDiagNode::cast_ref(a), EMatchDiagNode::cast_ref(b))
+    }
 }

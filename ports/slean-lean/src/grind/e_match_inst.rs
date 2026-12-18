@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, the instantiation of a
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/EMatch.lean`, the instantiation of a
 //! theorem from a complete match: instance arguments (`synthesizeInsts`), generalized
 //! patterns' delayed proofs (`mkGeneralizedPatternEqProof`, `assignGeneralizedPatternProof`,
 //! `findOriginalGeneralizedPatternLhs`, `processDelayed`), the assignment's values
@@ -132,7 +132,7 @@ fn mk_generalized_pattern_eq_proof(
         let _ = slean_init::core_data::init::prelude::panic(
             &none,
             lean_obj::LString::new(
-                "PANIC at _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.mkGeneralizedPatternEqProof Lean.Meta.Tactic.Grind.EMatch:569:2: assertion violation: ( __do_lift._@.Lean.Meta.Tactic.Grind.EMatch.2767552800._hygCtx._hyg.124.0 )\n  -- We use `dsimp` here to ensure terms such as `Nat.succ x` are normalized as `x+1`.\n  ",
+                "PANIC at _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.mkGeneralizedPatternEqProof Lean.Meta.Tactic.Grind.EMatch:568:2: assertion violation: ( __do_lift._@.Lean.Meta.Tactic.Grind.EMatch.2767552800._hygCtx._hyg.124.0 )\n  -- We use `dsimp` here to ensure terms such as `Nat.succ x` are normalized as `x+1`.\n  ",
             ),
         );
     }
@@ -749,7 +749,7 @@ fn instantiate_theorem_core(m: &mut EMatchM<'_>, c: Choice) -> Res<()> {
     let num_params = thm.num_params().clone();
     if Nat::from_u64(c.assignment().len() as u64) != num_params {
         return panic_m(
-            "PANIC at _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.instantiateTheorem Lean.Meta.Tactic.Grind.EMatch:846:2: assertion violation: c.assignment.size == numParams\n  ",
+            "PANIC at _private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.instantiateTheorem Lean.Meta.Tactic.Grind.EMatch:845:2: assertion violation: c.assignment.size == numParams\n  ",
         );
     }
     let ty = infer_type(meta_m(m), proof.clone())?;

@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, namespace
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, namespace
 //! `NormalizePattern`: E-matching patterns normalized for the matcher (support arguments,
 //! proofs and metavariable-containing terms as don't-cares, ground subterms marked, offsets
 //! re-encoded), collecting the indexing symbols and the pattern variables found
@@ -311,7 +311,9 @@ fn go_arg(
         if !in_support && parent_kind == ParentKind::Regular {
             save_symbols_at(st, &arg);
         }
-        return Ok(mk_ground_pattern(arg));
+        return Ok(mk_ground_pattern(crate::grind::e_match_theorem::canon_lit(
+            m, arg,
+        )?));
     }
     if let ExprView::Bvar { de_bruijn_index } = arg.view() {
         let idx = de_bruijn_index.clone();

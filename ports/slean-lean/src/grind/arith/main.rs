@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Main.lean` (Copyright Amazon.com,
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Arith/Main.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): the built-in downward propagators of `≤` and `<` into the
 //! cutsat and linarith solvers. Their registrations stay Lean's initializers, which bind the
 //! ported functions.
@@ -29,7 +29,7 @@ pub fn propagate_le(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     Ok(())
 }
 
-/// `propagateLT` (`↓LT.lt`): a `<` known true or false goes to linarith.
+/// `propagateLT` (`↓LT.lt`): a `<` known true or false goes to linarith and cutsat.
 #[lean_obj::builtin_grind_propagator(
     "LT.lt",
     decl = "Lean.Meta.Grind.Arith.propagateLT",
@@ -39,9 +39,11 @@ pub fn propagate_le(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.propagateLT", boxed)]
 pub fn propagate_lt(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     if crate::grind::goal_types::entry_is_eq_true(g, e.clone())? {
-        crate::grind::arith::linear::ineq_cnstr::propagate_ineq(g, e, true)?;
+        crate::grind::arith::linear::ineq_cnstr::propagate_ineq(g, e.clone(), true)?;
+        crate::grind::arith::cutsat::le_cnstr::propagate_lt(g, e, true)?;
     } else if crate::grind::goal_types::entry_is_eq_false(g, e.clone())? {
-        crate::grind::arith::linear::ineq_cnstr::propagate_ineq(g, e, false)?;
+        crate::grind::arith::linear::ineq_cnstr::propagate_ineq(g, e.clone(), false)?;
+        crate::grind::arith::cutsat::le_cnstr::propagate_lt(g, e, false)?;
     }
     Ok(())
 }

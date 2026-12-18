@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean` (Copyright
+//! Port of Lean v4.34.1's `src/Lean/Elab/Tactic/Grind/SimprocDSLBuiltin.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the builtin `Sym.simp` simproc and discharger
 //! elaborators.
 //!
@@ -264,13 +264,11 @@ pub fn elab_simproc_rewrite_inline(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res
             crate::tactic_meta::grind_elab::runtime::core(t),
             name,
         )?;
-        let new = crate::sym::simp::theorems::entry_mk_theorems_from_decl(
+        let thm = crate::sym::simp::theorems::mk_theorem_from_decl(
             crate::tactic_meta::grind_elab::runtime::meta(t),
-            decl_name,
+            &decl_name,
         )?;
-        for thm in new.iter() {
-            thms = crate::sym::simp::theorems::theorems_insert(thms, thm.clone());
-        }
+        thms = crate::sym::simp::theorems::theorems_insert(thms, thm);
     }
     let d = elab_opt_discharger(t, with_clause(&arg(stx, 4)))?;
     Ok(theorems_rewrite_pap(thms.into_obj(), d).into_obj())

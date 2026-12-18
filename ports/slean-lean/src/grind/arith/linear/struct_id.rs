@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Arith/Linear/StructId.lean` (Copyright
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Arith/Linear/StructId.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): linarith's structures, one per type with an
 //! `IntModule` (or a `NatModule`, through the int-module envelope `OfNatModule.Q`), recording the
 //! instances, the canonical operations and the facts `0 < 1`/`0 ≠ 1` when they hold.
@@ -248,7 +248,7 @@ pub fn is_non_trivial_is_char_inst(c: &LOption<Prod<Expr, Nat>>) -> bool {
 
 /// `isCutsatType type` (private): cutsat is on (`lia`) and supports `type`, so it handles it.
 fn is_cutsat_type(g: &mut GoalM<'_>, ty: &Expr) -> Res<bool> {
-    if config(g).lia() && crate::grind::arith::cutsat::util::is_supported_type(g, ty.clone())? {
+    if config(g).lia() && crate::grind::arith::cutsat::to_int::is_supported_type(g, ty)? {
         return Ok(true);
     }
     Ok(false)

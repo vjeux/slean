@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/Basic.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.34.1's `src/Lean/Elab/Tactic/Grind/Basic.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): the `GrindTacticM` monad's goal list, backtracking, info trees and
 //! the lifts of `GrindM`, `SymM`, `GoalM` and grind actions.
 //!
@@ -1216,7 +1216,7 @@ pub fn grind_tactic_m_run_at_goal<R>(
     };
     use lean_types::lean::meta::tactic::grind::main::ParamsApi;
     use lean_types::lean::meta::tactic::grind::types::{
-        ActionResultView, ContextApi as GrindContextApi, GoalApi, GoalStateApi,
+        ActionResultView, ContextApi as GrindContextApi, GoalApi,
     };
     let eval_tactic = mk_eval_tactic(t, params.clone())?;
     let params2 = params
@@ -1231,15 +1231,14 @@ pub fn grind_tactic_m_run_at_goal<R>(
             let goal = Goal::from_obj(args.remove(0));
             let r: Res<Obj> = (|| {
                 let goals = if sym {
-                    if goal.to_goal_state().inconsistent() {
-                        List::nil()
-                    } else {
-                        let mvar_id = crate::sym::util::preprocess_mvar(
-                            g.inner_mut().inner_mut(),
-                            goal.mvar_id().clone(),
-                        )?;
-                        List::cons(goal.with_mvar_id(mvar_id), List::nil())
-                    }
+                    // In sym mode, skip eager intros + by-contradiction: the user controls
+                    // intro/internalize. Preprocess for maximal term sharing, required by Sym
+                    // operations (introN, BackwardRule.apply, etc.).
+                    let mvar_id = crate::sym::util::preprocess_mvar(
+                        g.inner_mut().inner_mut(),
+                        goal.mvar_id().clone(),
+                    )?;
+                    List::cons(goal.with_mvar_id(mvar_id), List::nil())
                 } else {
                     let a = crate::tactic_meta::grind_elab::builtin_tactic::action(
                         |g, goal, kna, kp| {

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, the `[grind]`
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, the `[grind]`
 //! attribute without a modifier: `mkEMatchTheoremAndSuggest` tries the modifiers in Lean's order,
 //! keeps the theorems with distinct patterns (`save`, with their "Try this" suggestions) and
 //! returns the first; `Extension.addEMatchAttrAndSuggest` adds it to the extension.
@@ -291,7 +291,7 @@ pub fn mk_ematch_theorem_and_suggest(
     }
     if st.thms.is_empty() {
         let msg = crate::core::rt::message::of_str(
-            "invalid `grind` theorem, failed to find a usable pattern using different modifiers",
+            "invalid `grind` theorem, failed to find an usable pattern using different modifiers",
         );
         let rr = m.inner().ref_();
         let msg = m.add_message_context(msg)?;

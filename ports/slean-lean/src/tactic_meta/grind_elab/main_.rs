@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Elab/Tactic/Grind/Main.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.34.1's `src/Lean/Elab/Tactic/Grind/Main.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0), first part: `checkTerminalAsSorry` and the `grind` syntax helpers
 //! (`only`, the parameter list, the `+suggestions`/`+locals` filter).
 //!
@@ -713,11 +713,11 @@ pub fn eval_grind(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     )
 }
 
-/// `evalLia`: `lia config [params,*]?`, `grind` with the `lia` configuration and lemma set.
+/// `evalLia`: `lia config`, `grind` with the `lia` configuration and lemma set.
 #[lean_obj::builtin_tactic(
     "Lean.Parser.Tactic.lia",
     decl = "Lean.Elab.Tactic.evalLia",
-    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:444"
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:456"
 )]
 #[lean_obj::lean_export("Lean.Elab.Tactic.evalLia", boxed)]
 pub fn eval_lia(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
@@ -729,7 +729,6 @@ pub fn eval_lia(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
-    let params = opt_params(&arg(&stx, 2));
     let config = crate::tactic_meta::grind_elab::config::elab_cutsat_config(
         t,
         arg(&stx, 1),
@@ -743,7 +742,7 @@ pub fn eval_lia(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         &stx,
         config,
         &lean_types::Option::none(),
-        &params,
+        &lean_types::Option::none(),
         lean_types::Option::none(),
         lean_types::Option::some(extensions),
     )
@@ -834,16 +833,15 @@ pub fn eval_linarith(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     )
 }
 
-/// `evalGrobner`: `grobner config [params,*]?`; with parameters, E-matching runs on them alone.
+/// `evalGrobner`: `grobner config`, `grind` with the `grobner` configuration.
 #[lean_obj::builtin_tactic(
     "Lean.Parser.Tactic.grobner",
     decl = "Lean.Elab.Tactic.evalGrobner",
-    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:472"
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:484"
 )]
 #[lean_obj::lean_export("Lean.Elab.Tactic.evalGrobner", boxed)]
 pub fn eval_grobner(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::init::grind::config::ConfigApi;
-    use lean_types::lean::meta::tactic::grind::extension::ExtensionStateApi;
     if &kind(&stx) != K_GROBNER.get()
         || !crate::tactic_meta::grind_elab::runtime::stx_is_of_kind(
             &arg(&stx, 1),
@@ -852,49 +850,22 @@ pub fn eval_grobner(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
     }
-    let params = opt_params(&arg(&stx, 2));
     let noop = default_noop_config().with_ring(true);
-    if params.get().is_some() {
-        // `init := { ematch := ({} : Grind.Config).ematch, genLocal := 0 }`
-        let init = noop
-            .with_ematch(default_config().ematch().clone())
-            .with_gen_local(Nat::small(0));
-        let config = crate::tactic_meta::grind_elab::config::elab_grobner_config(
-            t,
-            arg(&stx, 1),
-            lean_types::init::grind::config::GrobnerConfig::from_obj(init.into_obj()),
-            true,
-        )?;
-        let ext = crate::grind::main_driver::exports::get_default_extension_state(
-            t.inner_mut().inner_mut(),
-        )?;
-        let ext = ext.with_ematch(::lean_obj::retype(crate::grind::theorems::mk_empty()));
-        eval_grind_core(
-            t,
-            &stx,
-            config,
-            &lean_types::Option::none(),
-            &params,
-            lean_types::Option::none(),
-            lean_types::Option::some(LArray::from_vec(vec![ext])),
-        )
-    } else {
-        let config = crate::tactic_meta::grind_elab::config::elab_grobner_config(
-            t,
-            arg(&stx, 1),
-            lean_types::init::grind::config::GrobnerConfig::from_obj(noop.into_obj()),
-            true,
-        )?;
-        eval_grind_core(
-            t,
-            &stx,
-            config,
-            &lean_types::Option::none(),
-            &params,
-            lean_types::Option::none(),
-            lean_types::Option::none(),
-        )
-    }
+    let config = crate::tactic_meta::grind_elab::config::elab_grobner_config(
+        t,
+        arg(&stx, 1),
+        lean_types::init::grind::config::GrobnerConfig::from_obj(noop.into_obj()),
+        true,
+    )?;
+    eval_grind_core(
+        t,
+        &stx,
+        config,
+        &lean_types::Option::none(),
+        &lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+    )
 }
 
 crate::name! {
@@ -905,7 +876,7 @@ crate::name! {
 #[lean_obj::builtin_tactic(
     "Lean.Parser.Tactic.cutsat",
     decl = "Lean.Elab.Tactic.evalCutsat",
-    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:450"
+    lean_src = "Lean/Elab/Tactic/Grind/Main.lean:462"
 )]
 #[lean_obj::lean_export("Lean.Elab.Tactic.evalCutsat", boxed)]
 pub fn eval_cutsat(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
@@ -924,10 +895,7 @@ pub fn eval_cutsat(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
     )?;
     // `(tactic| lia $config:optConfig)`
     let q = crate::tactic_meta::grind_elab::quote::Quote::new(t.inner().inner().inner().ctx());
-    let lia_tac = q.node(
-        K_LIA.get(),
-        vec![q.atom("lia"), config.clone(), q.node(K_NULL.get(), vec![])],
-    );
+    let lia_tac = q.node(K_LIA.get(), vec![q.atom("lia"), config.clone()]);
     let s = Suggestion::mk(
         SuggestionText::tsyntax(
             CAT_TACTIC.get().clone(),
@@ -1476,7 +1444,7 @@ pub fn eval_grind_trace(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
 }
 
 /// `elabResetGrindAttrs`: `reset_grind_attrs%`, grind's `cases` types, injectivity and
-/// E-matching theorems emptied (symbol priorities and homomorphisms kept).
+/// E-matching theorems and the homomorphism extensions emptied (symbol priorities kept).
 #[lean_obj::builtin_command_elab(
     "Lean.Parser.resetGrindAttrs",
     decl = "Lean.Elab.Tactic.elabResetGrindAttrs",
@@ -1512,6 +1480,38 @@ pub fn elab_reset_grind_attrs(c: &mut lean_types::monad::CommandM<'_>, _stx: &Sy
                     f.into_obj(),
                 )
             });
+            // The homomorphism extensions emptied (`homoExt`, `homoPredExt`, `homoSourceTypesExt`).
+            use crate::lean_globals::lean::meta::tactic::grind::homo as homo_globals;
+            let empties: [(&Obj, Obj); 3] = [
+                (
+                    homo_globals::HOMO_EXT.get(),
+                    crate::lean_globals::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS_DEFAULT
+                        .get()
+                        .clone()
+                        .into_obj(),
+                ),
+                (homo_globals::HOMO_PRED_EXT.get(), Obj::boxed(1)),
+                (
+                    homo_globals::HOMO_SOURCE_TYPES_EXT.get(),
+                    crate::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
+                        .get()
+                        .clone()
+                        .into_obj(),
+                ),
+            ];
+            for (ext, empty) in empties {
+                let ext = ext.clone();
+                crate::meta::imports::meta_modify_env(m.inner_mut(), |env| {
+                    let f = lean_obj::closure::Closure::from_fn_with([empty], 1, |caps, _| {
+                        caps[0].clone()
+                    });
+                    crate::env::scoped_env_extension::modify_state(
+                        ::lean_obj::Value::from_obj(ext),
+                        env,
+                        f.into_obj(),
+                    )
+                });
+            }
             Ok(Obj::boxed(0))
         },
     );

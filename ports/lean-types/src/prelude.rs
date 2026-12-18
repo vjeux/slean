@@ -1492,6 +1492,11 @@ pub use crate::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResul
 pub use crate::lean::meta::tactic::grind::arith::cutsat::search_m::CaseApi as _;
 pub use crate::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKindApi as _;
 pub use crate::lean::meta::tactic::grind::arith::cutsat::search_m::StateApi as _;
+pub use crate::lean::meta::tactic::grind::arith::cutsat::to_int_info::SymbolicBoundApi as _;
+pub use crate::lean::meta::tactic::grind::arith::cutsat::to_int_info::SymbolicIntIntervalApi as _;
+pub use crate::lean::meta::tactic::grind::arith::cutsat::to_int_info::ToIntInfoApi as _;
+pub use crate::lean::meta::tactic::grind::arith::cutsat::to_int_info::ToIntTermInfoApi as _;
+pub use crate::lean::meta::tactic::grind::arith::cutsat::to_int_info::ToIntThmsApi as _;
 pub use crate::lean::meta::tactic::grind::arith::cutsat::types::CooperSplitApi as _;
 pub use crate::lean::meta::tactic::grind::arith::cutsat::types::CooperSplitPredApi as _;
 pub use crate::lean::meta::tactic::grind::arith::cutsat::types::CooperSplitProofApi as _;

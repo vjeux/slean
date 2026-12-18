@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Elab/Tactic/Grind/Param.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.34.1's `src/Lean/Elab/Tactic/Grind/Param.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): `grind` parameters: the `Params` updates for `cases`, `funCC`,
 //! E-matching and injectivity theorems, modifiers, E-matching theorems and facts from
 //! declarations and terms, anchors, the parameter elaborator, the parameters a suggestion must
@@ -799,7 +799,7 @@ pub fn process_param(
             if incremental {
                 return throw_error_meta(
                     m.inner_mut(),
-                    m!("`cases` parameter is not supported here"),
+                    m!("`cases` parameter are not supported here"),
                 );
             }
             ensure_no_min_indexable(m.inner_mut(), min_indexable)?;
@@ -825,7 +825,7 @@ pub fn process_param(
                     if incremental {
                         return throw_error_meta(
                             m.inner_mut(),
-                            m!("`cases` parameter is not supported here"),
+                            m!("`cases` parameter are not supported here"),
                         );
                     }
                     use lean_types::lean::declaration::InductiveValApi;
@@ -1062,7 +1062,7 @@ fn elab_grind_param(
                     m,
                     p,
                     m!(
-                        "invalid `-` occurrence, it can only be used at the `grind` tactic entry point"
+                        "invalid `-` occurrence, it can only used at the `grind` tactic entry point"
                     ),
                 );
             }

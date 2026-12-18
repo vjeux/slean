@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Util.lean` (Copyright Microsoft
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Util.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0), part one: the goal transformations grind's preprocessing applies,
 //! the `MatchCond`/`ite`/binary-operator recognizers, `eraseIrrelevantMData`,
 //! `replacePreMatchCond` and the `reducePreMatchCond` dsimproc, and (tactic-meta track)
@@ -540,7 +540,7 @@ pub fn instantiate_lctx_mvars(
                                 true,
                             );
                         return crate::grind::handles::panic_m(&format!(
-                            "PANIC at Lean.instantiateLCtxMVars Lean.MetavarContext:660:12: Invalid auxiliary declaration found in local context: {} does not have an associated full name.",
+                            "PANIC at Lean.instantiateLCtxMVars Lean.MetavarContext:635:12: Invalid auxiliary declaration found in local context: {} does not have an associated full name.",
                             user.as_str()
                         ));
                     };

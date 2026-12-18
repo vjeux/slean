@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/MarkNestedSubsingletons.lean` (Copyright
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/MarkNestedSubsingletons.lean` (Copyright
 //! Microsoft Corporation, Apache 2.0): nested proofs and `Decidable` instances wrapped in
 //! `Lean.Grind.nestedProof`/`nestedDecidable`, which the congruence closure treats specially.
 //!
@@ -15,11 +15,9 @@ use crate::grind::meta_calls::is_prop;
 use crate::meta::basic::MetaOps;
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
-use lean_obj::LArray;
 use lean_types::List;
 use lean_types::init::prelude::Name;
-use lean_types::lean::declaration::ConstantInfoView;
-use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
+use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::{GrindM, MetaM};
@@ -87,153 +85,6 @@ fn is_decidable(m: &mut MetaM<'_>, e: Expr) -> Res<Option<Expr>> {
     Ok(app_of(&head, &args, DECIDABLE.get(), 1).map(|a| a[0].clone()))
 }
 
-/// `QuickResult` (private).
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Quick {
-    No,
-    Proof,
-    Decidable,
-    Undef,
-}
-
-/// `classifyResultType rt` (private).
-fn classify_result_type(m: &mut MetaM<'_>, rt: &Expr) -> Res<Quick> {
-    let (f, _) = app_fn_num_args(rt);
-    if matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == DECIDABLE.get()) {
-        return Ok(Quick::Decidable);
-    }
-    use lean_types::lean::data::l_bool::LBool;
-    match crate::meta::infer_type::exports::is_prop_quick_l(m, rt.clone())? {
-        LBool::True => Ok(Quick::Proof),
-        LBool::Undef => Ok(Quick::Undef),
-        _ => match rt.view() {
-            ExprView::Sort { .. } | ExprView::ForallE { .. } => Ok(Quick::No),
-            _ => {
-                let ExprView::Const { decl_name, .. } = f.view() else {
-                    return Ok(Quick::Undef);
-                };
-                let info = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
-                Ok(
-                    if matches!(info.view(), ConstantInfoView::InductInfo { .. }) {
-                        Quick::No
-                    } else {
-                        Quick::Undef
-                    },
-                )
-            }
-        },
-    }
-}
-
-/// `classifyArrow headType args` (private).
-fn classify_arrow(m: &mut MetaM<'_>, head_type: &Expr, args: &[Expr]) -> Res<Quick> {
-    let mut ty = head_type.clone();
-    let mut i = 0usize;
-    loop {
-        if i == args.len() {
-            if let ExprView::Bvar { de_bruijn_index } = ty.view() {
-                let idx = de_bruijn_index.to_small();
-                return match idx {
-                    Some(idx) if idx < i && i - 1 - idx < args.len() => {
-                        classify_result_type(m, &args[i - 1 - idx])
-                    }
-                    _ => Ok(Quick::Undef),
-                };
-            }
-            return classify_result_type(m, &ty);
-        }
-        let next = match ty.view() {
-            ExprView::ForallE { body, .. } => {
-                i += 1;
-                body.clone()
-            }
-            ExprView::Mdata { expr, .. } => expr.clone(),
-            _ => return Ok(Quick::Undef),
-        };
-        ty = next;
-    }
-}
-
-/// The type of the constant `declName` at the universe levels `us`. From v4.37
-/// `instantiateTypeLevelParams (← getConstVal declName) us` (CoreM's, cached): the signature only,
-/// which an asynchronous theorem has before its proof, so `grind +locals` does not wait for a prior
-/// theorem's body (lean4#13705). Before, the `ConstantInfo`'s.
-fn const_type_at(
-    m: &mut MetaM<'_>,
-    decl_name: &lean_types::init::prelude::Name,
-    us: &lean_types::List<lean_types::lean::level::Level>,
-) -> Res<Expr> {
-    {
-        let info = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
-        Ok(crate::env::environment::instantiate_type_level_params(
-            &info,
-            us.clone(),
-        ))
-    }
-}
-
-/// `isProofOrDecidableQuick e` (private).
-fn is_proof_or_decidable_quick(m: &mut MetaM<'_>, e: &Expr) -> Res<Quick> {
-    match e.view() {
-        ExprView::Lit { .. } | ExprView::Sort { .. } | ExprView::ForallE { .. } => Ok(Quick::No),
-        ExprView::Bvar { .. } | ExprView::Mvar { .. } | ExprView::Proj { .. } => Ok(Quick::Undef),
-        ExprView::Mdata { expr, .. } => is_proof_or_decidable_quick(m, expr),
-        ExprView::LetE { body, .. } => is_proof_or_decidable_quick(m, body),
-        ExprView::Lam { body, .. } => Ok(match is_proof_or_decidable_quick(m, body)? {
-            Quick::Proof => Quick::Proof,
-            Quick::Undef => Quick::Undef,
-            _ => Quick::No,
-        }),
-        ExprView::Fvar { fvar_id } => {
-            let t = crate::meta::meta_basic::exports::fvar_id_get_type(m, fvar_id.clone())?;
-            classify_result_type(m, &t)
-        }
-        ExprView::Const { decl_name, us } => {
-            let t = const_type_at(m, decl_name, us)?;
-            classify_result_type(m, &t)
-        }
-        ExprView::App { .. } => {
-            let (f, args) = app_spine(e);
-            match f.view() {
-                ExprView::Const { decl_name, us } => {
-                    let t = const_type_at(m, decl_name, us)?;
-                    classify_arrow(m, &t, &args)
-                }
-                ExprView::Fvar { fvar_id } => {
-                    let t = crate::meta::meta_basic::exports::fvar_id_get_type(m, fvar_id.clone())?;
-                    classify_arrow(m, &t, &args)
-                }
-                _ => Ok(Quick::Undef),
-            }
-        }
-    }
-}
-
-/// `ProofOrDecidableResult` (private).
-enum ProofOrDecidable {
-    No,
-    Proof(Expr),
-    Decidable(Expr),
-}
-
-/// `isProofOrDecidable e` (private).
-fn is_proof_or_decidable(m: &mut MetaM<'_>, e: &Expr) -> Res<ProofOrDecidable> {
-    match is_proof_or_decidable_quick(m, e)? {
-        Quick::No => Ok(ProofOrDecidable::No),
-        Quick::Proof => Ok(ProofOrDecidable::Proof(infer_type(m, e.clone())?)),
-        Quick::Decidable | Quick::Undef => {
-            let ty = infer_type(m, e.clone())?;
-            if is_prop(m, ty.clone())? {
-                Ok(ProofOrDecidable::Proof(ty))
-            } else if let Some(p) = is_decidable(m, ty)? {
-                Ok(ProofOrDecidable::Decidable(p))
-            } else {
-                Ok(ProofOrDecidable::No)
-            }
-        }
-    }
-}
-
 fn cache_insert(cache: &mut Cache, e: &Expr, v: &Expr) {
     let c = std::mem::replace(cache, Cache::empty());
     *cache = c.insert(ExprPtr::mk(e.clone()), v.clone());
@@ -246,26 +97,28 @@ fn mark(c: &Name, a: Expr, e: Expr) -> Expr {
 /// `markNestedSubsingletons.visit e`.
 fn visit(m: &mut MetaM<'_>, cache: &mut Cache, e: &Expr) -> Res<Expr> {
     if is_marked_subsingleton_app(e) {
-        return Ok(e.clone());
+        return Ok(e.clone()); // `e` is already marked
     }
+    // check whether result is cached
     if let Some(r) = cache.get(&ExprPtr::mk(e.clone())) {
         return Ok(r.clone());
     }
-    match is_proof_or_decidable(m, e)? {
-        ProofOrDecidable::Proof(ty) => {
-            let p = preprocess(m, cache, ty)?;
-            let e2 = mark(NESTED_PROOF.get(), p, e.clone());
-            cache_insert(cache, e, &e2);
-            return Ok(e2);
-        }
-        ProofOrDecidable::Decidable(p) => {
-            let p = preprocess(m, cache, p)?;
-            let e2 = mark(NESTED_DECIDABLE.get(), p, e.clone());
-            cache_insert(cache, e, &e2);
-            return Ok(e2);
-        }
-        ProofOrDecidable::No => {}
+    // check whether `e` is a proposition or `Decidable`
+    let ty = infer_type(m, e.clone())?;
+    if is_prop(m, ty.clone())? {
+        let p = preprocess(m, cache, ty)?;
+        let e2 = mark(NESTED_PROOF.get(), p, e.clone());
+        cache_insert(cache, e, &e2);
+        return Ok(e2);
     }
+    if let Some(p) = is_decidable(m, ty)? {
+        let p = preprocess(m, cache, p)?;
+        let e2 = mark(NESTED_DECIDABLE.get(), p, e.clone());
+        cache_insert(cache, e, &e2);
+        return Ok(e2);
+    }
+    // Remark: we have to process `Expr.proj` since we only fold projections later during term
+    // internalization
     let e2 = match e.view() {
         ExprView::App { .. } => {
             let (f, mut args) = app_spine(e);
@@ -304,98 +157,22 @@ fn visit(m: &mut MetaM<'_>, cache: &mut Cache, e: &Expr) -> Res<Expr> {
                 Expr::mdata(data_0.clone(), b)
             }
         }
-        ExprView::ForallE { .. } => visit_binders(m, cache, e, false)?,
-        ExprView::Lam { .. } => visit_binders(m, cache, e, true)?,
+        ExprView::ForallE {
+            binder_type, body, ..
+        } => {
+            // Recall that we have `ForallProp.lean`.
+            let d2 = visit(m, cache, binder_type)?;
+            let b2 = if crate::data::vocab::expr::has_loose_bvars(body) {
+                body.clone()
+            } else {
+                visit(m, cache, body)?
+            };
+            crate::data::vocab::expr3::update_forall_e_bang(e.clone(), d2, b2)
+        }
         _ => return Ok(e.clone()),
     };
     cache_insert(cache, e, &e2);
     Ok(e2)
-}
-
-/// `markNestedSubsingletons.visitLambda root` / `visitForall root`.
-fn visit_binders(m: &mut MetaM<'_>, cache: &mut Cache, root: &Expr, lam: bool) -> Res<Expr> {
-    fn go(
-        m: &mut MetaM<'_>,
-        cache: &mut Cache,
-        root: &Expr,
-        lam: bool,
-        e: Expr,
-        mut fvars: Vec<Expr>,
-        modified: bool,
-    ) -> Res<Expr> {
-        let binder = match (e.view(), lam) {
-            (
-                ExprView::Lam {
-                    binder_name,
-                    binder_type,
-                    body,
-                    binder_info,
-                },
-                true,
-            )
-            | (
-                ExprView::ForallE {
-                    binder_name,
-                    binder_type,
-                    body,
-                    binder_info,
-                },
-                false,
-            ) => Some((
-                binder_name.clone(),
-                binder_type.clone(),
-                body.clone(),
-                binder_info,
-            )),
-            _ => None,
-        };
-        match binder {
-            Some((n, d, b, bi)) => {
-                let d = slean_leanobj::instantiate::instantiate_rev(
-                    &d,
-                    &LArray::from_vec(fvars.clone()),
-                );
-                let d2 = visit(m, cache, &d)?;
-                let modified = modified || !d.ptr_eq(&d2);
-                m.with_local_decl(n, bi, d2, |m, x| {
-                    fvars.push(x);
-                    go(m, cache, root, lam, b, fvars, modified)
-                })
-            }
-            None => {
-                let xs = LArray::from_vec(fvars);
-                let e = slean_leanobj::instantiate::instantiate_rev(&e, &xs);
-                let e2 = visit(m, cache, &e)?;
-                if modified || !e.ptr_eq(&e2) {
-                    if lam {
-                        crate::meta::binding::exports::mk_lambda_fvars(
-                            m,
-                            &xs,
-                            e2,
-                            false,
-                            true,
-                            false,
-                            true,
-                            BinderInfo::Implicit,
-                        )
-                    } else {
-                        crate::meta::binding::exports::mk_forall_fvars(
-                            m,
-                            &xs,
-                            e2,
-                            false,
-                            true,
-                            true,
-                            BinderInfo::Implicit,
-                        )
-                    }
-                } else {
-                    Ok(root.clone())
-                }
-            }
-        }
-    }
-    go(m, cache, root, lam, root.clone(), Vec::new(), false)
 }
 
 /// `markNestedSubsingletons.preprocess e`: a proposition (or decided proposition) normalized as

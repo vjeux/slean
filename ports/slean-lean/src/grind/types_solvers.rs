@@ -660,7 +660,7 @@ pub fn default_check_inv_lam(_g: &mut GoalM<'_>) -> Res<Obj> {
 }
 
 /// The default solver extension's `action` (`Action.notApplicable`: `kna goal`).
-#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_3", via = "Lean.Meta.Grind.GrindM", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8], boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.instInhabitedSolverExtension.default._lam_3", via = "Lean.Meta.Grind.GrindM", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8], boxed)]
 pub fn default_action_lam(
     m: &mut lean_types::monad::GrindM<'_>,
     goal: Obj,

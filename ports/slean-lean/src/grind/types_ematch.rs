@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, the E-matching bookkeeping:
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Types.lean`, the E-matching bookkeeping:
 //! the pre-instance set (`markTheoremInstance`, under `PreInstance`'s `Hashable`/`BEq`), the
 //! guards of theorem instances (`activateNextGuard`), theorem instances
 //! (`addTheoremInstance`, `DelayedTheoremInstance.check`), and the case counter (`saveCases`).
@@ -267,11 +267,12 @@ pub fn entry_activate_next_guard(
 }
 
 // `PreInstance`'s `Hashable` and `BEq` instances, built as Lean builds them: paps over their
-// lambdas with the fixed `Id` dictionaries, which the ports below do not read (placeholders).
+// lambdas (`hash`'s with the fixed `Id` dictionaries, which the port below does not read:
+// placeholders).
 
 lean_obj::import! {
     pap fn pre_instance_hash_closure(x: Obj, f: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instHashablePreInstance___lam__1___boxed" / 3;
-    pap fn pre_instance_beq_closure(x: Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqPreInstance___lam__1___boxed" / 3;
+    pap fn pre_instance_beq_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqPreInstance___lam__1___boxed" / 2;
 }
 
 /// `instHashablePreInstance`'s `hash i` (its `Id` dictionary and loop body unused).
@@ -280,9 +281,9 @@ pub fn pre_instance_hash(_x: Obj, _f: Obj, i: Obj) -> u64 {
     PreInstanceOps.hash(&i)
 }
 
-/// `instBEqPreInstance`'s `beq i₁ i₂` (its `Id` dictionary unused).
+/// `instBEqPreInstance`'s `beq i₁ i₂`.
 #[lean_obj::lean_export("Lean.Meta.Grind.instBEqPreInstance._lam_1", boxed)]
-pub fn pre_instance_beq(_x: Obj, a: Obj, b: Obj) -> u8 {
+pub fn pre_instance_beq(a: Obj, b: Obj) -> u8 {
     PreInstanceOps.eq(&a, &b) as u8
 }
 
@@ -304,8 +305,7 @@ pub fn inst_hashable_pre_instance() -> Obj {
     module = "Lean.Meta.Tactic.Grind.Types"
 )]
 pub fn inst_beq_pre_instance() -> Obj {
-    static V: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
-        lean_obj::Value::into_obj(pre_instance_beq_closure(Obj::boxed(0)))
-    });
+    static V: lean_obj::LeanLazy<Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(pre_instance_beq_closure()));
     V.get().clone()
 }

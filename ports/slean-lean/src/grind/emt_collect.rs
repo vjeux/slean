@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, part three: pattern
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/EMatchTheorem.lean`, part three: pattern
 //! inference. The `CollectorM` collectors (`OldCollector.collect` and the new `collect` with
 //! `normalizePattern?`), `collectPatterns?`, `collectGroundPattern?`, `collectSingletons`,
 //! `collectUsedPriorities`, `getPropTypes`, `EMatchTheoremKind.gen`,
@@ -924,7 +924,7 @@ pub fn mk_ematch_theorem_with_kind_q(
                     }
                     _ => {
                         return crate::grind::handles::panic_m(
-                            "PANIC at Lean.Meta.Grind.mkEMatchTheoremWithKind? Lean.Meta.Tactic.Grind.EMatchTheorem:1365:13: unreachable code has been reached",
+                            "PANIC at Lean.Meta.Grind.mkEMatchTheoremWithKind? Lean.Meta.Tactic.Grind.EMatchTheorem:1394:13: unreachable code has been reached",
                         );
                     }
                 };

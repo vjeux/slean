@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Internalize.lean`, in part: the
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Internalize.lean`, in part: the
 //! internalization of terms into the E-graph (`internalizeImpl`, Lean's `lean_grind_internalize`,
 //! with its argument walk and the function-congruence traversal), the application index
 //! (`updateIndicesFound`, `updateAppMap`), case-split candidates (`checkAndAddSplitCandidate`,
@@ -753,25 +753,21 @@ fn internalize_go(
         ),
         ExprView::Sort { .. } => {
             mk_enode_prime(g, e.clone(), generation, false)?;
-            solvers_internalize(g, e.clone(), p())?;
             Ok(())
         }
         ExprView::Fvar { .. } => {
             mk_enode_prime(g, e.clone(), generation, false)?;
             check_and_add_split_candidate(g, e.clone())?;
-            solvers_internalize(g, e.clone(), p())?;
             Ok(())
         }
         ExprView::LetE { .. } => {
             mk_enode_prime(g, e.clone(), generation, false)?;
-            solvers_internalize(g, e.clone(), p())?;
             Ok(())
         }
         ExprView::Lam { .. } => {
             add_split_candidates_for_funext(g, e.clone(), generation.clone(), p())?;
             mk_enode_prime(g, e.clone(), generation, false)?;
             try_eta(g, e.clone(), generation.clone())?;
-            solvers_internalize(g, e.clone(), p())?;
             Ok(())
         }
         ExprView::ForallE {
@@ -790,12 +786,10 @@ fn internalize_go(
                 propagate_up(g, e.clone())?;
                 check_and_add_split_candidate(g, e.clone())?;
             }
-            solvers_internalize(g, e.clone(), p())?;
             Ok(())
         }
         ExprView::Lit { .. } => {
             mk_enode(g, e.clone(), generation.clone(), false)?;
-            solvers_internalize(g, e.clone(), p())?;
             Ok(())
         }
         ExprView::Const { decl_name, .. } => {
@@ -803,12 +797,10 @@ fn internalize_go(
             update_indices_found(g, HeadIndex::r#const(n.clone()))?;
             mk_enode(g, e.clone(), generation.clone(), false)?;
             crate::grind::internalize_thms::activate_theorems(g, n, generation.clone())?;
-            solvers_internalize(g, e.clone(), p())?;
             Ok(())
         }
         ExprView::Mvar { .. } => {
             mk_enode_prime(g, e.clone(), generation, false)?;
-            solvers_internalize(g, e.clone(), p())?;
             Ok(())
         }
         ExprView::Mdata { .. } => {
@@ -821,7 +813,6 @@ fn internalize_go(
                 ),
             )?;
             mk_enode_prime(g, e.clone(), generation, false)?;
-            solvers_internalize(g, e.clone(), p())?;
             Ok(())
         }
         ExprView::Proj { .. } => {
@@ -834,7 +825,6 @@ fn internalize_go(
                 ),
             )?;
             mk_enode_prime(g, e.clone(), generation, false)?;
-            solvers_internalize(g, e.clone(), p())?;
             Ok(())
         }
         ExprView::App { .. } => {
@@ -915,7 +905,7 @@ fn internalize_args(
     if fun_cc {
         let ExprView::App { r#fn: curr, arg: a } = e.view() else {
             return crate::grind::handles::panic_m(
-                "PANIC at _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl.internalizeArgs Lean.Meta.Tactic.Grind.Internalize:660:35: unreachable code has been reached",
+                "PANIC at _private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeImpl.internalizeArgs Lean.Meta.Tactic.Grind.Internalize:650:35: unreachable code has been reached",
             );
         };
         let (curr, a) = (curr.clone(), a.clone());

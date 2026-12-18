@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Inv.lean` (Copyright Microsoft
+//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Inv.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0): the E-graph's invariant checks run under `grind.debug`
 //! (`checkEqc`, `checkParents`, `checkPtrEqImpliesStructEq`, `checkProofs`, `checkInvariants`).
 //!
@@ -77,16 +77,12 @@ pub fn check_eqc(g: &mut GoalM<'_>, root: &ENode) -> Res<()> {
         check(
             r.ptr_eq(root.self_()),
             D,
-            23,
+            22,
             4,
             "isSameExpr (← getRoot curr) root.self\n    ",
         );
-        // From v4.37 literals are not in the congruence table: given `x = 1`, `-1` is congruent to
-        // `-x`, but the satellite solvers are responsible for `-x = -1`.
-        let congr_checked = is_app(&curr) && true;
-        // The assertions' positions in v4.37's Inv.lean, one line further down from here.
-        let dl = 0;
-        if congr_checked {
+        // Check congruence root
+        if is_app(&curr) {
             if let Some(e) = crate::grind::core::congr_table_find(g, &curr) {
                 let same = has_same_type(meta(g), app_fn(&e).clone(), app_fn(&curr).clone())?;
                 if same {
@@ -94,19 +90,19 @@ pub fn check_eqc(g: &mut GoalM<'_>, root: &ENode) -> Res<()> {
                     check(
                         e.ptr_eq(&cr),
                         D,
-                        28 + dl,
+                        27,
                         10,
                         "isSameExpr e (← getCongrRoot curr)\n      ",
                     );
                 }
             } else {
                 let c = is_congr_root(g, &curr)?;
-                check(c, D, 30 + dl, 8, "(← isCongrRoot curr)\n    ");
+                check(c, D, 29, 8, "(← isCongrRoot curr)\n    ");
             }
         }
         if !root.heq_proofs() {
             let same = has_same_type(meta(g), curr.clone(), root.self_().clone())?;
-            check(same, D, 33 + dl, 6, "(← hasSameType curr root.self)\n    ");
+            check(same, D, 32, 6, "(← hasSameType curr root.self)\n    ");
         }
         let mut n = curr.clone();
         while let Some(t) = crate::grind::types_misc::get_target_q(g, &n)?
@@ -118,7 +114,7 @@ pub fn check_eqc(g: &mut GoalM<'_>, root: &ENode) -> Res<()> {
         check(
             n.ptr_eq(root.self_()),
             D,
-            41 + 0,
+            40,
             4,
             "isSameExpr n root.self\n    ",
         );
@@ -130,7 +126,7 @@ pub fn check_eqc(g: &mut GoalM<'_>, root: &ENode) -> Res<()> {
     check(
         *root.size() == Nat::from_u64(size),
         D,
-        47 + 0,
+        46,
         2,
         "root.size == size\n\n",
     );
@@ -200,7 +196,7 @@ pub fn check_parents(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
                     return throw_error(g, m!("e: ", e2, ", parent: ", p2));
                 }
                 let ok = check_match_cond_parent(g, e, &parent)?;
-                check(ok, D, 76, 8, "(← checkMatchCondParent e parent)\n      ");
+                check(ok, D, 75, 8, "(← checkMatchCondParent e parent)\n      ");
             } else {
                 let mut found = false;
                 for arg in app_args(&parent) {
@@ -230,13 +226,13 @@ pub fn check_parents(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
                         return throw_error(g, m!("e: ", e2, ", parent: ", p2));
                     }
                     let ok = check_child(g, e, &f)?;
-                    check(ok, D, 94, 10, "(← checkChild e parent.getAppFn)\n    ");
+                    check(ok, D, 93, 10, "(← checkChild e parent.getAppFn)\n    ");
                 }
             }
         }
     } else {
         let empty = get_parents(g, e)?.parents().is_nil();
-        check(empty, D, 97, 6, "(← getParents e).isEmpty\n\n");
+        check(empty, D, 96, 6, "(← getParents e).isEmpty\n\n");
     }
     Ok(())
 }
@@ -253,11 +249,11 @@ pub fn check_ptr_eq_implies_struct_eq(g: &mut GoalM<'_>) -> Res<()> {
     for i in 0..exprs.len() {
         for j in (i + 1)..exprs.len() {
             let (e1, e2) = (&exprs[i], &exprs[j]);
-            check(!e1.ptr_eq(e2), D, 106, 6, "!isSameExpr e₁ e₂\n      ");
+            check(!e1.ptr_eq(e2), D, 105, 6, "!isSameExpr e₁ e₂\n      ");
             check(
                 !slean_leanobj::expr_eq::expr_equal(e1, e2),
                 D,
-                108,
+                107,
                 6,
                 "!Expr.equal e₁ e₂\n\n",
             );
@@ -311,16 +307,6 @@ pub fn check_invariants(g: &mut GoalM<'_>, expensive: bool) -> Res<()> {
         for e in exprs {
             let node = crate::grind::goal_types::get_enode(g, &e)?;
             check_parents(g, node.self_())?;
-            if node.interpreted() {
-                let lit = crate::sym::canon::norm_num_lit_q(meta(g), node.self_())?;
-                check(
-                    lit.is_none(),
-                    D,
-                    130,
-                    8,
-                    "(← Sym.Canon.normNumLit? node.self).isNone\n      ",
-                );
-            }
             if node.self_().ptr_eq(node.root()) {
                 check_eqc(g, &node)?;
             }

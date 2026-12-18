@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/BuiltinTactic.lean` (Copyright Amazon.com,
+//! Port of Lean v4.34.1's `src/Lean/Elab/Tactic/Grind/BuiltinTactic.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): the built-in `grind` tactics (sequences, `done`,
 //! `sorry`, the solver checks, `focus`, `all_goals`, `any_goals`, `next`, `first`, `fail`, ...).
 //!
@@ -466,26 +466,14 @@ pub fn ematch_thms(
     lift_action_core(t, &assert_all_action()).map(drop)
 }
 
-/// `drainRawFacts`: the pending raw facts asserted; `true` when that closed the goal.
-#[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.drainRawFacts", boxed, red_arg(x0 borrowed, x1 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-pub fn drain_raw_facts(t: &mut GrindTacticM<'_>) -> Res<bool> {
-    match lift_action_core(t, &assert_all_action())? {
-        LiftActionCoreResult::Closed => Ok(true),
-        LiftActionCoreResult::Subgoals => Ok(false),
-    }
-}
-
 /// `evalCasesNext`: the next case split (failing when there is none).
 #[lean_obj::builtin_grind_tactic(
     "Lean.Parser.Tactic.Grind.casesNext",
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalCasesNext",
-    lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:371"
+    lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:356"
 )]
 #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalCasesNext", boxed, red_arg(x1 borrowed, x2 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn eval_cases_next(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
-    if drain_raw_facts(t)? {
-        return Ok(());
-    }
     let split_next = action(|g, goal, kna, kp| {
         crate::grind::split_core::entry_split_next(g, false, true, goal, kna, kp)
     });
@@ -1279,7 +1267,7 @@ pub fn split_q(
 #[lean_obj::builtin_grind_tactic(
     "Lean.Parser.Tactic.Grind.cases",
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalCases",
-    lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:301"
+    lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:290"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalCases",
@@ -1287,35 +1275,32 @@ pub fn split_q(
 )]
 pub fn eval_cases(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::types::{GoalStateApi, SplitStateApi};
-    let r = arg(&stx, 1);
-    let anchor_node = arg(&r, 0);
-    let hex = arg(&anchor_node, 1);
-    let shape_ok = is_of_kind(&stx, K_CASES.get())
-        && is_of_kind(&anchor_node, K_ANCHOR.get())
-        && is_of_kind(&hex, K_HEXNUM.get());
-    let (anchor, ordinal) = if shape_ok && is_of_kind(&r, K_GRIND_REF.get()) {
-        (hex, Nat::small(1))
-    } else if shape_ok
-        && is_of_kind(&r, K_GRIND_REF_ORD.get())
-        && is_of_kind(&arg(&r, 2), K_NUM.get())
-    {
-        let i = arg(&r, 2);
-        let n = slean_init::core_data::init::meta::defs::syntax_to_nat(&i);
-        if n == Nat::small(0) {
-            return crate::tactic_meta::grind_elab::runtime::throw_error_at(
-                t,
-                &i,
-                m!("invalid anchor ordinal, it must be ≥ 1"),
-            );
-        }
-        (hex, n)
-    } else {
-        return throw_unsupported_syntax();
-    };
-    if drain_raw_facts(t)? {
-        return Ok(());
-    }
     crate::tactic_meta::grind_elab::basic::with_main_context(t, move |t| {
+        let r = arg(&stx, 1);
+        let anchor_node = arg(&r, 0);
+        let hex = arg(&anchor_node, 1);
+        let shape_ok = is_of_kind(&stx, K_CASES.get())
+            && is_of_kind(&anchor_node, K_ANCHOR.get())
+            && is_of_kind(&hex, K_HEXNUM.get());
+        let (anchor, ordinal) = if shape_ok && is_of_kind(&r, K_GRIND_REF.get()) {
+            (hex, Nat::small(1))
+        } else if shape_ok
+            && is_of_kind(&r, K_GRIND_REF_ORD.get())
+            && is_of_kind(&arg(&r, 2), K_NUM.get())
+        {
+            let i = arg(&r, 2);
+            let n = slean_init::core_data::init::meta::defs::syntax_to_nat(&i);
+            if n == Nat::small(0) {
+                return crate::tactic_meta::grind_elab::runtime::throw_error_at(
+                    t,
+                    &i,
+                    m!("invalid anchor ordinal, it must be ≥ 1"),
+                );
+            }
+            (hex, n)
+        } else {
+            return throw_unsupported_syntax();
+        };
         let anchor_t = lean_types::init::prelude::TSyntax::from_obj(anchor.clone().into_obj());
         let anchor_ref = crate::tactic_meta::grind_elab::anchor::elab_anchor_ref(
             crate::tactic_meta::grind_elab::runtime::core(t),
@@ -1458,7 +1443,7 @@ pub fn mk_cases_suggestions(
 #[lean_obj::builtin_grind_tactic(
     "Lean.Parser.Tactic.Grind.casesTrace",
     decl = "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalCasesTrace",
-    lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:361"
+    lean_src = "Lean/Elab/Tactic/Grind/BuiltinTactic.lean:348"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalCasesTrace",
@@ -1466,22 +1451,19 @@ pub fn mk_cases_suggestions(
 )]
 pub fn eval_cases_trace(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::split::SplitCandidateAnchorsApi;
-    if !is_of_kind(&stx, K_CASES_TRACE.get()) {
-        return throw_unsupported_syntax();
-    }
-    // `grindFilter := (colGt grind_filter)?`
-    let opt = arg(&arg(&stx, 1), 0);
-    let filter_q = if num_args(&opt) == 0 {
-        lean_types::Option::none()
-    } else {
-        lean_types::Option::some(lean_types::init::prelude::TSyntax::from_obj(
-            arg(&opt, 0).into_obj(),
-        ))
-    };
-    if drain_raw_facts(t)? {
-        return Ok(());
-    }
     crate::tactic_meta::grind_elab::basic::with_main_context(t, move |t| {
+        if !is_of_kind(&stx, K_CASES_TRACE.get()) {
+            return throw_unsupported_syntax();
+        }
+        // `grindFilter := (colGt grind_filter)?`
+        let opt = arg(&arg(&stx, 1), 0);
+        let filter_q = if num_args(&opt) == 0 {
+            lean_types::Option::none()
+        } else {
+            lean_types::Option::some(lean_types::init::prelude::TSyntax::from_obj(
+                arg(&opt, 0).into_obj(),
+            ))
+        };
         let filter = crate::tactic_meta::grind_elab::filter::elab_filter(t, filter_q)?;
         // `filter.eval`
         let eval = Closure::from_monadic_fn_with::<lean_types::monad::GoalFamily>(
