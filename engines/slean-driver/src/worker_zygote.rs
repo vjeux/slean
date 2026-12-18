@@ -21,7 +21,10 @@
 //! The workers share the zygote's pages copy-on-write.
 
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
-use nix::sys::signal::{SigSet, Signal};
+#[cfg(target_os = "linux")]
+use nix::sys::signal::SigSet;
+use nix::sys::signal::Signal;
+#[cfg(target_os = "linux")]
 use nix::sys::signalfd::{SfdFlags, SignalFd};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::os::fd::{AsFd, AsRawFd};
@@ -73,10 +76,16 @@ struct Zygote {
     /// The zygote's socket, where its workers send their imports (spec 042 FR2).
     socket: PathBuf,
     listener: UnixListener,
-    /// SIGCHLD, blocked and read here.
+    /// SIGCHLD, blocked and read here (Linux; elsewhere the loop wakes often while workers run,
+    /// reaping them).
+    #[cfg(target_os = "linux")]
     exits: SignalFd,
+    #[cfg(target_os = "linux")]
     sigchld: SigSet,
     workers: Vec<Worker>,
+    /// In an import parent, its pristine zygote's pid: elsewhere than Linux (no parent-death
+    /// signal) it takes no more runs once that process is gone, and ends once its runs did.
+    pristine_pid: Option<nix::unistd::Pid>,
     /// spec 042 FR4: in a fork server's pristine zygote, the import parent of each header (its
     /// imports' names) and its socket. The pristine zygote imports nothing itself.
     parents: Option<std::collections::HashMap<Vec<String>, Parent>>,
@@ -126,19 +135,26 @@ fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String>
     slean_olean::prevalidate::disable();
     let _ = std::fs::remove_file(socket);
     let listener = UnixListener::bind(socket).map_err(|e| format!("{}: {e}", socket.display()))?;
-    let mut sigchld = SigSet::empty();
-    sigchld.add(Signal::SIGCHLD);
-    sigchld
-        .thread_block()
-        .map_err(|e| format!("sigprocmask: {e}"))?;
-    let exits = SignalFd::with_flags(&sigchld, SfdFlags::SFD_CLOEXEC | SfdFlags::SFD_NONBLOCK)
-        .map_err(|e| format!("signalfd: {e}"))?;
+    #[cfg(target_os = "linux")]
+    let (exits, sigchld) = {
+        let mut sigchld = SigSet::empty();
+        sigchld.add(Signal::SIGCHLD);
+        sigchld
+            .thread_block()
+            .map_err(|e| format!("sigprocmask: {e}"))?;
+        let exits = SignalFd::with_flags(&sigchld, SfdFlags::SFD_CLOEXEC | SfdFlags::SFD_NONBLOCK)
+            .map_err(|e| format!("signalfd: {e}"))?;
+        (exits, sigchld)
+    };
     let mut z = Zygote {
         socket: socket.to_path_buf(),
         listener,
+        #[cfg(target_os = "linux")]
         exits,
+        #[cfg(target_os = "linux")]
         sigchld,
         workers: Vec::new(),
+        pristine_pid: None,
         parents: idle.map(|_| std::collections::HashMap::new()),
         next_parent: 0,
         pristine: None,
@@ -150,17 +166,30 @@ fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String>
         let _ = out.flush();
     }
     loop {
+        // An import parent whose pristine zygote is gone (elsewhere than Linux, whose parent-death
+        // signal ends it) takes no more runs, and ends once its runs did.
+        if !z.retired && z.pristine_pid.is_some_and(|p| nix::unistd::getppid() != p) {
+            let _ = std::fs::remove_file(&z.socket);
+            z.retired = true;
+        }
         let (accept, exited, hung_up) = {
-            let mut fds = vec![
-                PollFd::new(z.listener.as_fd(), PollFlags::POLLIN),
-                PollFd::new(z.exits.as_fd(), PollFlags::POLLIN),
-            ];
+            let mut fds = vec![PollFd::new(z.listener.as_fd(), PollFlags::POLLIN)];
+            #[cfg(target_os = "linux")]
+            fds.push(PollFd::new(z.exits.as_fd(), PollFlags::POLLIN));
+            let first_worker = fds.len();
             fds.extend(
                 z.workers
                     .iter()
                     .map(|w| PollFd::new(w.conn.as_fd(), PollFlags::POLLIN)),
             );
-            match poll(&mut fds, PollTimeout::from(1000u16)) {
+            // Elsewhere than Linux no descriptor tells that a worker exited: while workers run, the
+            // loop wakes every 5 ms to reap them (a run's exit answered within that).
+            let wait_ms: u16 = if cfg!(target_os = "linux") || z.workers.is_empty() {
+                1000
+            } else {
+                5
+            };
+            match poll(&mut fds, PollTimeout::from(wait_ms)) {
                 Ok(_) => {}
                 Err(nix::errno::Errno::EINTR) => continue,
                 Err(e) => return Err(format!("poll: {e}")),
@@ -195,19 +224,23 @@ fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String>
             let hung_up: Vec<nix::unistd::Pid> = z
                 .workers
                 .iter()
-                .zip(&fds[2..])
+                .zip(&fds[first_worker..])
                 .filter(|(_, f)| ready(f))
                 .map(|(w, _)| w.pid)
                 .collect();
-            (ready(&fds[0]), ready(&fds[1]), hung_up)
+            let exited = first_worker > 1 && ready(&fds[1]);
+            (ready(&fds[0]), exited, hung_up)
         };
         // A shim only reads its connection: anything readable there is its end (it died).
         for pid in hung_up {
             let _ = nix::sys::signal::kill(pid, Signal::SIGKILL);
         }
+        #[cfg(target_os = "linux")]
         if exited {
             while let Ok(Some(_)) = z.exits.read_signal() {}
         }
+        #[cfg(not(target_os = "linux"))]
+        let _ = exited;
         z.reap();
         if accept {
             active = std::time::Instant::now();
@@ -346,13 +379,17 @@ impl Zygote {
                 // The worker: none of the zygote's descriptors, and SIGCHLD as a fresh process has
                 // it. It never returns to the loop, so closing them by number is final.
                 let _ = nix::unistd::close(self.listener.as_raw_fd());
+                #[cfg(target_os = "linux")]
                 let _ = nix::unistd::close(self.exits.as_raw_fd());
                 for w in &self.workers {
                     let _ = nix::unistd::close(w.conn.as_raw_fd());
                 }
                 let _ = nix::unistd::close(conn.as_raw_fd());
-                let _ = self.sigchld.thread_unblock();
-                let _ = nix::sys::prctl::set_pdeathsig(Signal::SIGKILL);
+                #[cfg(target_os = "linux")]
+                {
+                    let _ = self.sigchld.thread_unblock();
+                    let _ = nix::sys::prctl::set_pdeathsig(Signal::SIGKILL);
+                }
                 std::process::exit(run_worker(
                     &args,
                     Path::new(cwd),
@@ -426,7 +463,12 @@ impl Zygote {
                 std::mem::forget(old);
                 self.pristine = Some(std::mem::replace(&mut self.socket, sock));
                 self.parents = None;
+                #[cfg(target_os = "linux")]
                 let _ = nix::sys::prctl::set_pdeathsig(Signal::SIGKILL);
+                #[cfg(not(target_os = "linux"))]
+                {
+                    self.pristine_pid = Some(nix::unistd::getppid());
+                }
                 None
             }
             Ok(pid) => {
