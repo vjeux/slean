@@ -940,7 +940,7 @@ pub mod exports {
         let _: Nat = lean_types::externs::init::prelude::panic_core(
             &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
             lean_obj::LString::new(
-                "PANIC at Lean.Meta.throwLetTypeMismatchMessage Lean.Meta.Check:199:9: unreachable code has been reached",
+                "PANIC at Lean.Meta.throwLetTypeMismatchMessage Lean.Meta.Check:196:9: unreachable code has been reached",
             ),
         );
         Err(
