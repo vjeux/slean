@@ -309,6 +309,49 @@ pub fn saved_state_restore(m: &mut MetaM<'_>, b: &SavedState) -> MetaResult<()> 
 }
 
 // ---------------------------------------------------------------------------------------------
+// The unfolding cache
+
+/// `unfoldCacheLimit`: the entries of each generation of `UnfoldCache`.
+pub const UNFOLD_CACHE_LIMIT: usize = 1024;
+
+type PersistentExprStructMap = PersistentHashMap<lean_types::lean::expr::ExprStructEq, Expr>;
+
+/// `UnfoldCache.insert c k v`: into `new`; a full `new` becomes `old` (the previous `old`
+/// dropped) and a new generation starts with the entry.
+pub fn unfold_cache_insert(
+    c: lean_types::lean::meta::basic::UnfoldCache,
+    k: lean_types::lean::expr::ExprStructEq,
+    v: Expr,
+) -> lean_types::lean::meta::basic::UnfoldCache {
+    use lean_types::lean::meta::basic::{UnfoldCache, UnfoldCacheApi as _};
+    let size = c.new_size().to_u64().map_or(usize::MAX, |n| n as usize);
+    if size < UNFOLD_CACHE_LIMIT {
+        let new = PersistentExprStructMap::from_obj(c.new().clone()).insert(k, v);
+        c.with_new(new.into_obj())
+            .with_new_size(Nat::small(size + 1))
+    } else {
+        let new = PersistentExprStructMap::empty().insert(k, v);
+        UnfoldCache::mk(new.into_obj(), c.new().clone(), Nat::small(1))
+    }
+}
+
+/// `UnfoldCache` lookups: `new`'s entry, else `old`'s (`deltaBetaCached`).
+pub fn unfold_cache_find(
+    c: &lean_types::lean::meta::basic::UnfoldCache,
+    k: &lean_types::lean::expr::ExprStructEq,
+) -> (Option<Expr>, Option<Expr>) {
+    use lean_types::lean::meta::basic::UnfoldCacheApi as _;
+    let new = PersistentExprStructMap::cast_ref(c.new()).find(k).cloned();
+    if new.is_some() {
+        return (new, None);
+    }
+    (
+        None,
+        PersistentExprStructMap::cast_ref(c.old()).find(k).cloned(),
+    )
+}
+
+// ---------------------------------------------------------------------------------------------
 // Configuration keys
 
 use lean_types::init::meta_types::{EtaStructMode, TransparencyMode};
@@ -412,6 +455,18 @@ pub fn with_restore_or_save_full(
 
 /// The compiled entries.
 pub mod exports {
+    #[lean_obj::lean_export("Lean.Meta.UnfoldCache.insert")]
+    pub fn unfold_cache_insert(
+        c: lean_types::lean::meta::basic::UnfoldCache,
+        k: lean_types::lean::expr::ExprStructEq,
+        v: lean_types::lean::expr::Expr,
+    ) -> lean_types::lean::meta::basic::UnfoldCache {
+        super::unfold_cache_insert(c, k, v)
+    }
+    #[lean_obj::lean_export("Lean.Meta.unfoldCacheLimit")]
+    pub fn unfold_cache_limit() -> lean_obj::Nat {
+        lean_obj::Nat::small(super::UNFOLD_CACHE_LIMIT)
+    }
 
     /// `Meta.withRestoreOrSaveFull reusableResult? act`.
     #[lean_obj::lean_export("Lean.Meta.withRestoreOrSaveFull", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]

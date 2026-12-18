@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/WHNF.lean` (Copyright Microsoft Corporation, Apache 2.0)
+//! Port of Lean v4.37.0's `src/Lean/Meta/WHNF.lean` (Copyright Microsoft Corporation, Apache 2.0)
 //! on SAFETY.md's safe API: `whnf` (`@[export lean_whnf]`), `whnfCore`, `unfoldDefinition?`,
 //! `reduceMatcher?`, recursor and quotient reduction, `getStuckMVar?`, smart unfolding, `Nat`
 //! literal arithmetic and the `whnf` cache.
@@ -232,6 +232,11 @@ pub fn to_ctor_if_lit(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
                     ));
                 }
                 LiteralView::StrVal { val } => {
+                    // A reduction step needs the literal's constructor: only with
+                    // `Config.stringLitToCtor`, else the internal exception `stringLitToCtor`.
+                    if !m.config_ref().string_lit_to_ctor() {
+                        return crate::meta::basic_misc::throw_string_lit_to_ctor();
+                    }
                     // `Lean.Meta.whnf (mkApp (mkConst ``String.ofList) (toExpr v.toList))`.
                     let char_ty = Expr::r#const(
                         Name::str(Name::anonymous(), LString::new("Char")),
@@ -286,6 +291,87 @@ pub fn to_ctor_if_lit(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         }
         Ok(e)
     }
+}
+
+/// `builtin_initialize structuralRecArgPosExt : MapDeclarationExtension Nat ←
+/// mkMapDeclarationExtension (logWrites := true) (exportEntriesFn := …)`: the position of the
+/// recursive argument of each definition compiled by structural recursion
+/// (`Lean.Elab.Structural.registerEqnsInfo` inserts it); a non-exposed definition's entry is
+/// exported at the private level only. Its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.WHNF.0.Lean.Meta.initFn._@.Lean.Meta.WHNF.1782607645._hygCtx._hyg.2",
+    io,
+    boxed
+)]
+pub fn init_fn_structural_rec_arg_pos_ext()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::environment::{AsyncBranch, AsyncMode, AsyncModeApi as _};
+    // `exportEntriesFn env s`: `{ exported, server := exported, private := s.toArray }`, with
+    // `exported` the entries of the definitions whose body is exposed.
+    let export = lean_obj::closure::Closure::from_fn_with(vec![], 2, |_, args| {
+        use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
+        use slean_rt::containers::TreeMapExt as _;
+        let mut it = args.into_iter();
+        let env = lean_types::lean::environment::LeanEnvironment::from_obj(
+            it.next().expect("the environment"),
+        );
+        let s = lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Nat>::from_obj(
+            it.next().expect("the map"),
+        );
+        let entry = |k: &Name, v: &Nat| lean_types::Prod::new(k.clone(), v.clone()).into_obj();
+        let all = s.foldl(Vec::new(), |mut a, k, v| {
+            a.push(entry(k, v));
+            a
+        });
+        let exported = s.foldl(Vec::new(), |mut a, k, v| {
+            if crate::env::environment::has_exposed_body(env.clone(), k.clone()) {
+                a.push(entry(k, v));
+            }
+            a
+        });
+        let exported = LArray::<lean_obj::Obj>::from_vec(exported);
+        OLeanEntries::<LArray<lean_obj::Obj>>::mk(exported.clone(), exported, LArray::from_vec(all))
+            .into_obj()
+    });
+    crate::core::rt::compat::mk_map_declaration_extension::<lean_obj::Obj>(
+        lean_obj::Shared::new(crate::data::data::options::name(
+            "Lean.Meta.structuralRecArgPosExt",
+        ))
+        .into_inner(),
+        AsyncMode::r#async(AsyncBranch::MainEnv),
+        true,
+        lean_obj::Shared::new(export.into_obj()).into_inner(),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// `getStructuralRecArgPos? declName`: the recursive argument's position of a definition compiled
+/// by structural recursion (`structuralRecArgPosExt.find? env declName`).
+pub fn get_structural_rec_arg_pos_q(
+    c: &mut crate::core::rt::core_m::CoreM<'_>,
+    decl_name: &Name,
+) -> Option<Nat> {
+    use crate::core::rt::core_m::CoreOps as _;
+    use lean_types::lean::env_extension::MapDeclarationExtensionApi as _;
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, OLeanLevel, PersistentEnvExtensionApi as _,
+    };
+    let ext = crate::lean_globals::lean::meta::whnf::STRUCTURAL_REC_ARG_POS_EXT.get();
+    let mode = ext
+        .to_persistent_env_extension()
+        .to_env_extension()
+        .async_mode()
+        .clone();
+    crate::env::env_extension::map_find(
+        lean_types::init::prelude::Inhabited::mk(Obj::boxed(0)),
+        ext,
+        c.env(),
+        decl_name.clone(),
+        &mode,
+        OLeanLevel::Exported,
+    )
+    .get()
+    .map(|n| Nat::cast_ref(n).clone())
 }
 
 /// The `"_sunfold"` component, one shared string (the compiled code's closed literal).
@@ -502,8 +588,16 @@ pub fn mk_proj_fn(
     }
 }
 
-/// `toCtorWhenStructure inductName major`.
-fn to_ctor_when_structure(m: &mut MetaM<'_>, induct_name: &Name, major: Expr) -> MetaResult<Expr> {
+/// `toCtorWhenStructure recVal major`: `major` eta-expanded into its structure's constructor,
+/// for a large-eliminating recursor of a non-recursive structure (no eta for a non-singleton
+/// proposition, as in the kernel: a recursor whose block's first type has as many universes as
+/// the recursor does not eliminate into large types).
+fn to_ctor_when_structure(
+    m: &mut MetaM<'_>,
+    rec_val: &RecursorVal,
+    major: Expr,
+) -> MetaResult<Expr> {
+    let induct_name = &get_major_induct(rec_val);
     if !crate::meta::meta_basic::exports::use_eta_struct(m, induct_name)? {
         return Ok(major);
     }
@@ -516,6 +610,20 @@ fn to_ctor_when_structure(m: &mut MetaM<'_>, induct_name: &Name, major: Expr) ->
     {
         return Ok(major);
     }
+    // `recVal.all.head!`: the block's first type.
+    let non_nested = rec_val.all().iter().next().cloned().unwrap_or_else(|| {
+        lean_types::externs::init::prelude::panic_core(
+            &lean_types::init::prelude::Inhabited::mk(Name::anonymous()),
+            LString::new("PANIC at List.head! Init.Data.List.BasicAux:80:12: empty list"),
+        )
+    });
+    let non_nested_lps = crate::meta::imports::get_const_val_ref(m, &non_nested)?
+        .level_params()
+        .iter()
+        .count();
+    if rec_val.to_constant_val().level_params().iter().count() == non_nested_lps {
+        return Ok(major);
+    }
     let major_type = m.infer_type(major.clone())?;
     let major_type = m.whnf(major_type)?;
     let major_type = m.instantiate_mvars(major_type);
@@ -526,27 +634,10 @@ fn to_ctor_when_structure(m: &mut MetaM<'_>, induct_name: &Name, major: Expr) ->
         return Ok(major);
     };
     let (d, us) = (d.clone(), us.clone());
-    let tt = m.infer_type(major_type.clone())?;
-    let tt = m.whnf_d(tt)?;
-    if tt == Expr::sort(Level::zero()) {
-        return Ok(major);
-    }
     let Some(ctor_name) = get_first_ctor(m, &d) else {
         return Ok(major);
     };
-    let ctor_info = match find_with(m, &ctor_name, |ci| match ci.map(|c| c.view()) {
-        Some(ConstantInfoView::CtorInfo { val }) => Some(val.clone()),
-        _ => None,
-    }) {
-        Some(v) => v,
-        None => {
-            return crate::meta::whnf::exports::to_ctor_when_structure_e(
-                m,
-                induct_name.clone(),
-                major,
-            );
-        }
-    };
+    let ctor_info = crate::meta_match::constructions::get_const_info_ctor(m, &ctor_name)?;
     let args = major_type.get_app_args();
     let np = nat_usize(ctor_info.num_params()).min(args.len());
     let params = &args[..np];
@@ -562,6 +653,43 @@ fn is_wf_rec(n: &Name) -> bool {
     n == N_ACC_REC.get() || n == N_WF_REC.get()
 }
 
+/// `isMajorProof recVal recLvls major`: whether a recursor's major premise is a proof. Where
+/// `isProofQuick` cannot tell, the major's sort is read from the recursor: a type without large
+/// elimination (as many universes as the recursor) has only proofs, else the type former's type at
+/// the recursor's levels (`recLvls.tail!`) is asked whether it forms propositions.
+fn is_major_proof(
+    m: &mut MetaM<'_>,
+    rec_val: &RecursorVal,
+    rec_lvls: &List<Level>,
+    major: &Expr,
+) -> MetaResult<bool> {
+    use crate::meta::infer_type::LBool;
+    match crate::meta::infer_type::is_proof_quick(m, major)? {
+        LBool::True => Ok(true),
+        LBool::False => Ok(false),
+        LBool::Undef => {
+            let ind_info = crate::meta::imports::get_const_val_ref(m, &get_major_induct(rec_val))?;
+            if ind_info.level_params().iter().count() == rec_lvls.iter().count() {
+                return Ok(true);
+            }
+            // `recLvls.tail!`
+            let lvls = match rec_lvls.view() {
+                lean_types::containers::ListView::Cons { tail, .. } => tail.clone(),
+                lean_types::containers::ListView::Nil => {
+                    lean_types::externs::init::prelude::panic_core(
+                        &lean_types::init::prelude::Inhabited::mk(List::nil()),
+                        LString::new(
+                            "PANIC at List.tail! Init.Data.List.BasicAux:99:12: empty list",
+                        ),
+                    )
+                }
+            };
+            let ty = crate::meta::imports::instantiate_type_level_params(m, ind_info, lvls)?;
+            crate::meta::infer_type::is_prop_former_type(m, &ty)
+        }
+    }
+}
+
 /// `reduceRec recVal recLvls recArgs failK successK`: the reduct, or `none` for `failK`.
 fn reduce_rec(
     m: &mut MetaM<'_>,
@@ -574,20 +702,22 @@ fn reduce_rec(
         return Ok(None);
     }
     let major = rec_args[major_idx].clone();
+    // A proof major premise is left as it is (its value cannot select a rule).
     let mut major = if is_wf_rec(rec_val.to_constant_val().name())
         && transparency(m) == TransparencyMode::Default
     {
         with_transparency(m, TransparencyMode::All, |m| whnf_imp(m, major))?
-    } else {
+    } else if !is_major_proof(m, rec_val, rec_lvls, &major)? {
         whnf_imp(m, major)?
+    } else {
+        major
     };
     if rec_val.k() {
         major = to_ctor_when_k(m, rec_val, major)?;
     }
     major = to_ctor_if_lit(m, major)?;
     major = crate::meta::whnf::exports::cleanup_nat_offset_major(m, major)?;
-    // v4.37's `toCtorWhenStructure` takes the recursor (held there).
-    major = to_ctor_when_structure(m, &get_major_induct(rec_val), major)?;
+    major = to_ctor_when_structure(m, rec_val, major)?;
     let Some(rule) = get_rec_rule_for(rec_val, &major) else {
         return Ok(None);
     };
@@ -1596,6 +1726,34 @@ pub fn unfold_proj_inst_when_instances_q(m: &mut MetaM<'_>, e: &Expr) -> MetaRes
 }
 
 /// `unfoldDefault fInfo us e`.
+/// `deltaBetaCached fInfo us e`: `deltaBetaDefinition` for the application `e` of `fInfo` at
+/// `us`, through `Cache.unfold` (most applications get unfolded repeatedly, e.g. while `isDefEq`
+/// backtracks): `new`'s entry, else `old`'s or the unfolding, then inserted.
+fn delta_beta_cached(
+    m: &mut MetaM<'_>,
+    f_info: &ConstantInfo,
+    us: &List<Level>,
+    e: &Expr,
+) -> MetaResult<Expr> {
+    let key = lean_types::lean::expr::ExprStructEq::from_obj(e.clone().into_obj());
+    let c = m.with_state(|s| s.cache().unfold().clone());
+    let (new, old) = crate::meta::basic_state::unfold_cache_find(&c, &key);
+    if let Some(r) = new {
+        return Ok(r);
+    }
+    let r = match old {
+        Some(r) => r,
+        None => {
+            let val = instantiate_value_level_params(m, f_info, us.clone())?;
+            crate::data::vocab::expr2::beta_rev(val, &get_app_rev_args(e), false, false)
+        }
+    };
+    crate::meta::imports::modify_meta_cache_field(m, crate::meta::imports::CACHE_UNFOLD, |c| {
+        crate::meta::basic_state::unfold_cache_insert(c, key, r.clone())
+    });
+    Ok(r)
+}
+
 fn unfold_default(
     m: &mut MetaM<'_>,
     f_info: &ConstantInfo,
@@ -1606,9 +1764,10 @@ fn unfold_default(
         if has_value(f_info) {
             let name = const_info_name(f_info);
             record_unfold(m, &name)?;
-            let Some(e) = delta_beta_definition(m, f_info, us, &get_app_rev_args(e), false)? else {
+            if !level_params_match(f_info, us) {
                 return Ok(None);
-            };
+            }
+            let e = delta_beta_cached(m, f_info, us, e)?;
             if option_flags(m) & FLAG_REDUCIBLE_CLASS_FIELD == 0 {
                 return Ok(Some(e));
             }
@@ -1682,19 +1841,12 @@ pub fn unfold_definition_q(m: &mut MetaM<'_>, e: &Expr, ignore: bool) -> MetaRes
                     else {
                         return Ok(None);
                     };
-                    // Held on v4.37, whose `smartUnfoldingReduce?.go` also selects the branch of a
-                    // `Bool.and`/`or`/`cond`/`ite`/`dite` whose condition reduces
-                    // (`reduceSmartUnfoldingCond?`): the compiled original runs there.
                     let r = smart_unfolding_reduce_q(m, &e1)?;
                     let Some(r) = r else {
                         return Ok(None);
                     };
-                    let Some(rec_arg_pos) = crate::sym::elab::pre_definition::structural::eqns::entry_get_structural_rec_arg_pos_imp_q(
-                        m.inner_mut(),
-                        f_name.clone(),
-                    )?
-                    .get()
-                    .cloned() else {
+                    let Some(rec_arg_pos) = get_structural_rec_arg_pos_q(m.inner_mut(), &f_name)
+                    else {
                         record_unfold(m, &f_name)?;
                         return Ok(Some(r));
                     };
@@ -1900,6 +2052,26 @@ fn reduce_bin_nat_op(
     Ok(Some(crate::data::vocab::expr::mk_raw_nat_lit(f(&a, &b))))
 }
 
+/// `reduceShiftLeft a b`: `a <<< b` on literals, when `checkShiftLeft a b` allows it (the shift
+/// threshold, else at most one warning).
+fn reduce_shift_left(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<Option<Expr>> {
+    let Some(a) = nat_value(m, a)? else {
+        return Ok(None);
+    };
+    let Some(b) = nat_value(m, b)? else {
+        return Ok(None);
+    };
+    if !crate::env::safe_exponentiation::check_shift_left(m.inner_mut(), &a, b.clone(), true)? {
+        return Ok(None);
+    }
+    trace(m, C_REDUCE_BIN_OP.get(), |_| {
+        m!(nat_str(&a), " <<< ", nat_str(&b))
+    })?;
+    Ok(Some(crate::data::vocab::expr::mk_raw_nat_lit(
+        lean_obj::Nat::shiftl(&a, &b),
+    )))
+}
+
 fn reduce_pow(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<Option<Expr>> {
     let Some(a) = nat_value(m, a)? else {
         return Ok(None);
@@ -2015,8 +2187,6 @@ pub fn reduce_nat_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
                     Some(nat_lor)
                 } else if fname == N_NAT_XOR.get() {
                     Some(nat_xor)
-                } else if fname == N_NAT_SHIFT_LEFT.get() {
-                    Some(lean_obj::Nat::shiftl)
                 } else if fname == N_NAT_SHIFT_RIGHT.get() {
                     Some(nat_shift_right)
                 } else {
@@ -2027,6 +2197,8 @@ pub fn reduce_nat_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
                 }
                 if fname == N_NAT_POW.get() {
                     reduce_pow(m, a1, a2)
+                } else if fname == N_NAT_SHIFT_LEFT.get() {
+                    reduce_shift_left(m, a1, a2)
                 } else if fname == N_NAT_BEQ.get() {
                     reduce_bin_nat_pred(m, &|a: &Nat, b: &Nat| a == b, a1, a2)
                 } else if fname == N_NAT_BLE.get() {
@@ -2053,22 +2225,18 @@ fn whnf_cache_key(m: &MetaM<'_>, e: &Expr) -> ExprConfigCacheKey {
     ExprConfigCacheKey::mk(e.clone(), m.context().keyed_config().key())
 }
 
-/// `cache useCache e r`.
-fn cache(m: &mut MetaM<'_>, use_cache: bool, e: &Expr, r: Expr) -> MetaResult<Expr> {
-    if use_cache {
-        let key = whnf_cache_key(m, e);
-        let r2 = r.clone();
-        crate::meta::whnf_memo::log_insert(lean::CACHE_WHNF, key.as_obj(), r.as_obj());
-        lean::modify_meta_cache_field(
-            m,
-            lean::CACHE_WHNF,
-            |w: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
-                ExprConfigCacheKey,
-                Expr,
-            >| w.insert(key, r2),
-        );
-    }
-    Ok(r)
+/// `modify fun s => { s with cache.whnf := s.cache.whnf.insert key r }`.
+fn cache_insert(m: &mut MetaM<'_>, key: ExprConfigCacheKey, r: &Expr) {
+    let r2 = r.clone();
+    crate::meta::whnf_memo::log_insert(lean::CACHE_WHNF, key.as_obj(), r.as_obj());
+    lean::modify_meta_cache_field(
+        m,
+        lean::CACHE_WHNF,
+        |w: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
+            ExprConfigCacheKey,
+            Expr,
+        >| w.insert(key, r2),
+    );
 }
 
 /// `whnfImp e` (`@[export lean_whnf]`), through the replay memo of terms with free variables
@@ -2081,45 +2249,52 @@ fn whnf_imp_go(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
     {
         m.with_inc_rec_depth(|m| {
             whnf_easy_cases(m, e, &mut |m, e| {
-                let use_cache = use_whnf_cache(m, &e);
-                if use_cache {
-                    let key = whnf_cache_key(m, &e);
-                    let found = m.with_state(|s| s.cache().whnf().find(&key).cloned());
-                    crate::meta::whnf_memo::log_lookup(
-                        lean::CACHE_WHNF,
-                        key.as_obj(),
-                        found.as_ref().map(|r| r.as_obj()),
-                    );
-                    if let Some(r) = found {
-                        return Ok(r);
-                    }
+                if !use_whnf_cache(m, &e) {
+                    return whnf_uncached(m, e);
                 }
-                let e0 = e.clone();
-                with_trace_node(
-                    m,
-                    C_WHNF.get(),
-                    default_trace_result,
-                    |_, _| Ok(m!("Non-easy whnf: ", e0.clone())),
-                    |m| {
-                        m.check_system("whnf")?;
-                        let e1 = whnf_core(m, e.clone())?;
-                        if let Some(v) = reduce_nat_q(m, &e1)? {
-                            return cache(m, use_cache, &e, v);
-                        }
-                        match unfold_definition_q(m, &e1, false)? {
-                            Some(e2) => {
-                                let r = whnf_imp(m, e2)?;
-                                cache(m, use_cache, &e, r)
-                            }
-                            None => cache(m, use_cache, &e, e1),
-                        }
-                    },
-                    true,
-                    "",
-                )
+                // One key for the lookup and the insertion: the configuration does not change in
+                // between.
+                let key = whnf_cache_key(m, &e);
+                let found = m.with_state(|s| s.cache().whnf().find(&key).cloned());
+                crate::meta::whnf_memo::log_lookup(
+                    lean::CACHE_WHNF,
+                    key.as_obj(),
+                    found.as_ref().map(|r| r.as_obj()),
+                );
+                if let Some(r) = found {
+                    return Ok(r);
+                }
+                let r = whnf_uncached(m, e)?;
+                cache_insert(m, key, &r);
+                Ok(r)
             })
         })
     }
+}
+
+/// `whnfImp.whnfUncached e`: `whnfCore`, then a `Nat` literal operation or one unfolding (and
+/// `whnfImp` on the result).
+fn whnf_uncached(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
+    let e0 = e.clone();
+    with_trace_node(
+        m,
+        C_WHNF.get(),
+        default_trace_result,
+        |_, _| Ok(m!("Non-easy whnf: ", e0.clone())),
+        |m| {
+            m.check_system("whnf")?;
+            let e1 = whnf_core(m, e)?;
+            if let Some(v) = reduce_nat_q(m, &e1)? {
+                return Ok(v);
+            }
+            match unfold_definition_q(m, &e1, false)? {
+                Some(e2) => whnf_imp(m, e2),
+                None => Ok(e1),
+            }
+        },
+        true,
+        "",
+    )
 }
 
 /// `reduceProjOf? e p`.
@@ -2393,10 +2568,41 @@ pub mod exports {
     #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.toCtorWhenStructure", boxed)]
     pub fn to_ctor_when_structure_e(
         m: &mut MetaM<'_>,
-        induct_name: Name,
+        rec_val: RecursorVal,
         major: Expr,
     ) -> MetaResult<Expr> {
-        super::to_ctor_when_structure(m, &induct_name, major)
+        super::to_ctor_when_structure(m, &rec_val, major)
+    }
+
+    #[lean_obj::lean_export("Lean.Meta.getStructuralRecArgPos?", boxed)]
+    pub fn get_structural_rec_arg_pos_q_e(
+        c: &mut crate::core::rt::core_m::CoreM<'_>,
+        decl_name: &Name,
+    ) -> MetaResult<lean_types::Option<Nat>> {
+        Ok(lean_types::Option::from_option(
+            super::get_structural_rec_arg_pos_q(c, decl_name),
+        ))
+    }
+
+    #[lean_obj::lean_export("Lean.Meta.reduceShiftLeft", boxed)]
+    pub fn reduce_shift_left_e(
+        m: &mut MetaM<'_>,
+        a: &Expr,
+        b: &Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        Ok(lean_types::Option::from_option(super::reduce_shift_left(
+            m, a, b,
+        )?))
+    }
+
+    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.isMajorProof", boxed)]
+    pub fn is_major_proof_e(
+        m: &mut MetaM<'_>,
+        rec_val: &RecursorVal,
+        rec_lvls: &List<Level>,
+        major: &Expr,
+    ) -> MetaResult<bool> {
+        super::is_major_proof(m, rec_val, rec_lvls, major)
     }
 
     #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.isWFRec", boxed)]
@@ -2456,10 +2662,6 @@ pub mod exports {
     #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.useWHNFCache", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
     pub fn use_whnf_cache_e(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
         Ok(super::use_whnf_cache(m, e))
-    }
-    #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.cache", boxed, red_arg(x0, x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
-    pub fn cache_e(m: &mut MetaM<'_>, use_cache: bool, e: Expr, r: Expr) -> MetaResult<Expr> {
-        super::cache(m, use_cache, &e, r)
     }
     #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.isRecStuck?", boxed)]
     pub fn is_rec_stuck_q_e(

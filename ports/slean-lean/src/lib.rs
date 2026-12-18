@@ -904,7 +904,6 @@ lean_obj::lean_ports! {
     unreferenced "_private.Lean.Meta.Basic.0.Lean.Meta.savingCacheImpl" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Meta.Basic.0.Lean.Meta.approxDefEqImp" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.MVarId.checkedAssign" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Meta.getStructuralRecArgPos?" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Meta.WHNF.0.Lean.Meta.matchConstAux" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Meta.WHNF.0.Lean.Meta.deltaDefinition" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Meta.WHNF.0.Lean.Meta.cached?" = "oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code";

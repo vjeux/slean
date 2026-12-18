@@ -294,6 +294,16 @@ pub fn throw_is_def_eq_stuck<T>() -> MetaResult<T> {
     Err(Exception::internal(id, KVMap::mk(lean_types::List::nil())))
 }
 
+/// `throw <| .internal stringLitToCtorExceptionId` (see `Config.stringLitToCtor`).
+pub fn throw_string_lit_to_ctor<T>() -> MetaResult<T> {
+    use lean_types::lean::data::kv_map::{KVMap, KVMapApi as _};
+    use lean_types::lean::exception::{Exception, ExceptionApi as _};
+    let id = crate::lean_globals::lean::meta::basic::STRING_LIT_TO_CTOR_EXCEPTION_ID
+        .get()
+        .clone();
+    Err(Exception::internal(id, KVMap::mk(lean_types::List::nil())))
+}
+
 /// `FVarId.throwUnknown fvarId` (CoreM): "unknown free variable `x`", with CoreM's message
 /// context.
 pub fn fvar_id_throw_unknown<T>(

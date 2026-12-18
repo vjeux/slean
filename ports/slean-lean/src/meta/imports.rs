@@ -993,6 +993,10 @@ pub const CACHE_SYNTH_INSTANCE: usize = 2;
 pub const CACHE_WHNF: usize = 3;
 pub const CACHE_DEF_EQ_TRANS: usize = 4;
 pub const CACHE_DEF_EQ_PERM: usize = 5;
+/// `Meta.Cache.unfold`. The replay memos (spec 027 FR12) do not log its writes: an entry is a pure
+/// function of its key and the environment (`deltaBetaCached`), so a replay that skips one changes
+/// no result.
+pub const CACHE_UNFOLD: usize = 6;
 
 /// `modifyCache fun c => { c with <field i> := f c.<field i> }`: each level moved out of its
 /// parent, so that exclusive objects are updated in place as Lean's compiled code updates them.

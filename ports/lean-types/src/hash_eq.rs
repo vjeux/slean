@@ -72,6 +72,17 @@ impl HashEq for expr_kinds::Expr {
     }
 }
 
+/// `Lean.ExprStructEq` (Lean/Expr.lean), represented by its expression: `ExprStructEq.hash` is
+/// `e.hash`, `ExprStructEq.beq` is `Expr.equal` (the same object first, as the extern does).
+impl HashEq for expr_kinds::ExprStructEq {
+    fn lean_hash(o: &Obj) -> u64 {
+        Lean::<expr_kinds::Expr>::cast_ref(o).data() as u32 as u64
+    }
+    fn lean_beq(a: &Obj, b: &Obj) -> bool {
+        a.ptr_eq(b) || lean_glue::instances::lean_expr_equal(a, b)
+    }
+}
+
 /// `Lean.Meta.Sym.ExprPtr` (Lean/Meta/Sym/ExprPtr.lean), represented by its expression:
 /// `hash a = (ptrAddrUnsafe a.expr >>> 3).toUInt64` and `a == b` is pointer equality, ported
 /// (an address computation; containers' unit tests use it without Lean's compiled code).

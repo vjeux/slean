@@ -2717,6 +2717,8 @@ pub mod lean {
                 pub static SMART_UNFOLDING: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_smartUnfolding";
                 /// `Lean.Meta.backward.whnf.reducibleClassField`
                 pub static REDUCIBLE_CLASS_FIELD: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_backward_whnf_reducibleClassField";
+                /// `Lean.Meta.structuralRecArgPosExt`
+                pub static STRUCTURAL_REC_ARG_POS_EXT: lean_types::lean::env_extension::MapDeclarationExtension<lean_obj::Obj> = "l_Lean_Meta_structuralRecArgPosExt";
             }
         }
     }
