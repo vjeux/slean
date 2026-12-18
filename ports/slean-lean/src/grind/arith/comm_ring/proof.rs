@@ -2922,3 +2922,9 @@ fn to_s_context_expr_prime<'a, A: crate::sym::arith::monad::ArithM<'a>>(
     };
     crate::sym::arith::to_expr::mk_context(d.meta(), semiring.r#type(), &zero, &vs)
 }
+
+/// The module's closed constants (spec 016): without them the module has no initializer row.
+pub mod lean_consts {
+    use lean_obj::cst::boxed;
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.kronQuotientMaxTerms", module = "Lean.Meta.Tactic.Grind.Arith.CommRing.Proof")] pub c_kron_quotient_max_terms "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.kronQuotientMaxTerms" = { boxed(super::KRON_QUOTIENT_MAX_TERMS as usize) } }
+}
