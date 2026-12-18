@@ -111,7 +111,7 @@ run, counts a crash as a failure, and fails a run that checked nothing.
 | FR4 | `lake_output_is_order_and_time_independent`; `lake_job_indices_are_completion_order`; `agrees_with_perl`; `mvars`; `measurement_lines`; `urls`; `diff`; `byte_comparison_is_path_independent` | unit |
 | FR5 | `outputs_compare_by_name_and_hash`; `numbering_does_not_matter`; `unknown_records_are_errors`; `differences_are_located`; `inductive_blocks_become_declarations`; `names_are_escaped_when_needed` | unit |
 | FR6 | `kernel_verdicts`; `oracle arena` | unit, corpus |
-| FR7 | `cache_keys_cover_the_environment_and_the_harness_version`; `key_parts_are_length_prefixed`; `both_sides_see_the_same_number_of_variables` | unit |
+| FR7 | `cache_keys_cover_the_environment_and_the_harness_version`; `key_parts_are_length_prefixed`; `both_sides_see_the_same_number_of_variables`; `built_tools_are_keyed_inside_the_work_directory` | unit |
 | FR8 | `stable_commands_exact_varying_within_range`; `a_one_heartbeat_overcharge_on_a_stable_command_is_reported`; `deferred_heartbeat_items_do_not_block`; `deferred_heartbeat_items_cover_the_smoke_subset`; `oracle heartbeats` | unit, integration |
 | FR9 | `exit_codes_and_timeouts`; `perf_output`; `major_faults_and_usage_are_measured_per_child` | unit |
 | FR10 | `results_keep_the_input_order` | unit |

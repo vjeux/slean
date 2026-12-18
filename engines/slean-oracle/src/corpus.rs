@@ -1439,6 +1439,17 @@ const OLEAN_ITEMS: &[&str] = &[
     "tests/lake/tests/moduleCodegen",
 ];
 
+/// spec 040 FR7: how a supplied tool's link target enters a script's key. A tool the oracle built
+/// in its work directory enters by its path there (its version is in that path), so the key is
+/// the same in every work directory; any other enters by its path.
+fn tool_identity(work: &Path, target: &Path) -> String {
+    target
+        .strip_prefix(work)
+        .unwrap_or(target)
+        .to_string_lossy()
+        .to_string()
+}
+
 fn script_key(
     ctx: &Ctx,
     side: &ScriptSide,
@@ -1470,13 +1481,11 @@ fn script_key(
     if side.shim_bin.is_some() {
         k.str("diff-shim").u64(crate::diff_shim::VERSION);
     }
+    // A tool the oracle built is keyed by its path inside the work directory, so another agent's
+    // work directory can serve a copy of these results (spec 006 FR12 gives each agent its own).
     for tool in ["python3", "curl", "jq"] {
-        let p = side.tools_bin.join(tool);
-        k.str(tool).str(
-            &std::fs::read_link(&p)
-                .map(|t| t.to_string_lossy().to_string())
-                .unwrap_or_default(),
-        );
+        let target = std::fs::read_link(side.tools_bin.join(tool)).unwrap_or_default();
+        k.str(tool).str(&tool_identity(&ctx.work, &target));
     }
     for i in &t.inputs {
         k.str(&i.to_string_lossy());
@@ -3187,6 +3196,33 @@ mod tests {
             );
         }
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 040 FR7, spec 006 FR12: a result keyed in one agent's work directory is served from a
+    /// copy in another's. A tool the oracle built enters the key by its path inside the work
+    /// directory, which names its version; a machine tool enters by its own path.
+    #[test]
+    fn built_tools_are_keyed_inside_the_work_directory() {
+        let (a, b) = (
+            Path::new("/w/a/slean-oracle"),
+            Path::new("/w/b/slean-oracle"),
+        );
+        let curl = |w: &Path, v: &str| w.join(format!("tools/curl-{v}/bin/curl"));
+        assert_eq!(
+            tool_identity(a, &curl(a, "8.23.0")),
+            tool_identity(b, &curl(b, "8.23.0"))
+        );
+        assert_eq!(
+            tool_identity(a, &curl(a, "8.23.0")),
+            "tools/curl-8.23.0/bin/curl"
+        );
+        assert_ne!(
+            tool_identity(a, &curl(a, "8.23.0")),
+            tool_identity(a, &curl(a, "8.24.0"))
+        );
+        let python = Path::new("/usr/local/bin/python3.14");
+        assert_eq!(tool_identity(a, python), "/usr/local/bin/python3.14");
+        assert_eq!(tool_identity(a, Path::new("")), "");
     }
 
     /// spec 040 FR4: build outputs are compared with the slean tree's path replaced by the
