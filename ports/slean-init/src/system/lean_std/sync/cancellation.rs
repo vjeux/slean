@@ -1,21 +1,22 @@
-//! `Std.CancellationToken.cancel` and `Std.CancellationContext.cancel`
+//! `Std.CancellationToken.cancel` and `Std.CancellationContext.cancel` of Lean v4.37.0
 //! (src/Std/Sync/CancellationToken.lean, CancellationContext.lean).
 //!
 //! A token is its `Mutex` of state (a structure of one field): `reason` (an
 //! `Option CancellationReason`) and `consumers` (a `Std.Queue` of `normal promise` or
 //! `select waiter`). A context holds its `state` (a `Mutex` of `tokens`, a
-//! `TreeMap UInt64 (CancellationToken × Array UInt64)`, and the next `id`), its `token`, its
-//! `parent?`, and its `id` (a scalar). The tree map is its balanced tree
-//! (src/Std/Data/DTreeMap/Internal/Def.lean: `inner size k v l r` or `leaf`), whose lookups and
-//! erasure are ported here as Lean writes them (Queries.lean `Const.get?`, Operations.lean
-//! `Const.modify` and `erase`, Balancing.lean `balanceLErase` and `balanceRErase`), so the tree
-//! stays the one compiled Lean code reads and changes.
+//! `TreeMap UInt64 (CancellationToken × TreeSet UInt64)`, and the next `id`), its `token`, its
+//! `parent?`, and its `id` (a scalar). The tree map, and each token's set of children, is its
+//! balanced tree (src/Std/Data/DTreeMap/Internal/Def.lean: `inner size k v l r` or `leaf`; a set's
+//! values are `()`), whose lookups, traversal and erasure are ported here as Lean writes them
+//! (Queries.lean `Const.get?`, Operations.lean `Const.modify` and `erase`, Balancing.lean
+//! `balanceLErase` and `balanceRErase`), so the trees stay the ones compiled Lean code reads and
+//! changes.
 
 use super::channel::{
     atomically, dequeue, get, ok, option, promise_resolve, queue_empty, race, set, some,
 };
 use lean_obj::ffi::FromBoxed as _;
-use lean_obj::{LArray, Obj, Value as _};
+use lean_obj::{Obj, Value as _};
 
 // ----- `CancellationToken`
 
@@ -299,20 +300,32 @@ fn tokens(state: &Obj) -> Obj {
 }
 
 /// `cancelChildren state id reason` (private): the children of `id`'s token cancelled first,
-/// depth first, then its token, then its entry erased.
+/// depth first in ascending order (`for tokenId in children`, the set's in-order traversal), then
+/// its token, then its entry erased.
 fn cancel_children(state: Obj, id: u64, reason: &Obj) -> Obj {
     let Some(entry) = tree_get(&tokens(&state), id) else {
         return state;
     };
     let pair = entry.ctor().expect("a pair");
     let (token, children) = (pair.field(0).clone(), pair.field(1).clone());
+    let mut ids = Vec::with_capacity(size(&children));
+    tree_keys(&children, &mut ids);
     let mut state = state;
-    for child in LArray::<Obj>::cast_ref(&children).iter() {
-        state = cancel_children(state, key(child), reason);
+    for child in ids {
+        state = cancel_children(state, child, reason);
     }
     token_cancel(&token, reason);
     let erased = tree_erase(&tokens(&state), id);
     with_tokens(&state, erased)
+}
+
+/// The keys of the tree `t` in ascending order (`Impl.forIn`'s traversal).
+fn tree_keys(t: &Obj, out: &mut Vec<u64>) {
+    if let Some(n) = node(t) {
+        tree_keys(&n.l, out);
+        out.push(key(&n.k));
+        tree_keys(&n.r, out);
+    }
 }
 
 /// `Std.CancellationContext.cancel x reason` (BaseIO): this context's tree of tokens cancelled
@@ -332,23 +345,14 @@ pub fn cancel(
     }
     atomically(state_mutex, |r| {
         let st = cancel_children(get(r), id, reason);
-        // a cancelled context no longer counts as its parent's child
+        // A cancelled context no longer counts as its parent's child:
+        // `tokens.modify parent (.map (·) (·.erase x.id))`.
         let st = match option(parent) {
             Some(p) => {
                 let erase_child = |v: &Obj| {
                     let pair = v.ctor().expect("a pair");
-                    let children = LArray::<Obj>::cast_ref(pair.field(1));
-                    // `Array.erase`: the first equal element removed
-                    let mut kept: Vec<Obj> = children.iter().cloned().collect();
-                    if let Some(i) = kept.iter().position(|c| key(c) == id) {
-                        kept.remove(i);
-                    }
-                    Obj::new_ctor(
-                        0,
-                        [pair.field(0).clone(), LArray::from_vec(kept).into_obj()],
-                        0,
-                    )
-                    .finish()
+                    let children = tree_erase(pair.field(1), id);
+                    Obj::new_ctor(0, [pair.field(0).clone(), children], 0).finish()
                 };
                 let modified = tree_modify(&tokens(&st), &p, &erase_child);
                 with_tokens(&st, modified)
@@ -432,32 +436,49 @@ mod tests {
         Obj::boxed(0)
     }
 
-    fn entry(token: &Obj, children: &[u64]) -> Obj {
-        let children = LArray::from_vec(children.iter().map(|&c| k(c)).collect());
-        Obj::new_ctor(0, [token.clone(), children.into_obj()], 0).finish()
+    /// A `TreeSet UInt64` of `children` (ascending): a balanced tree whose values are `()`.
+    fn set_of(children: &[u64]) -> Obj {
+        if children.is_empty() {
+            return leaf();
+        }
+        let mid = children.len() / 2;
+        let (l, r) = (set_of(&children[..mid]), set_of(&children[mid + 1..]));
+        inner(children.len(), &k(children[mid]), &Obj::boxed(0), l, r)
     }
 
-    /// spec 002 FR29: `CancellationContext.cancel` (CancellationContext.lean): the context's token
-    /// and its descendants' are cancelled with the reason and erased, the context leaves its
-    /// parent's children, and its siblings and parent stay; a second cancel does nothing.
+    fn entry(token: &Obj, children: &[u64]) -> Obj {
+        Obj::new_ctor(0, [token.clone(), set_of(children)], 0).finish()
+    }
+
+    /// spec 002 FR29: `CancellationContext.cancel` (Lean v4.37.0's CancellationContext.lean, whose
+    /// children are a `TreeSet`): the context's token and its descendants' are cancelled with the
+    /// reason and erased, the context leaves its parent's set of children, and its siblings and
+    /// parent stay; a second cancel does nothing.
     #[test]
     fn cancelling_a_context_cancels_its_subtree() {
-        // root 0 with children 1 and 2; 1 with child 3
-        let toks: Vec<Obj> = (0..4).map(|_| token()).collect();
+        // root 0 with children 1, 2, 4, 5 and 6; 1 with child 3
+        let toks: Vec<Obj> = (0..7).map(|_| token()).collect();
+        let leaf_entry = |i: usize| inner(1, &k(i as u64), &entry(&toks[i], &[]), leaf(), leaf());
         let tree = inner(
-            4,
-            &k(1),
-            &entry(&toks[1], &[3]),
-            inner(1, &k(0), &entry(&toks[0], &[1, 2]), leaf(), leaf()),
+            7,
+            &k(3),
+            &entry(&toks[3], &[]),
             inner(
-                2,
-                &k(2),
-                &entry(&toks[2], &[]),
-                leaf(),
-                inner(1, &k(3), &entry(&toks[3], &[]), leaf(), leaf()),
+                3,
+                &k(1),
+                &entry(&toks[1], &[3]),
+                inner(1, &k(0), &entry(&toks[0], &[1, 2, 4, 5, 6]), leaf(), leaf()),
+                leaf_entry(2),
+            ),
+            inner(
+                3,
+                &k(5),
+                &entry(&toks[5], &[]),
+                leaf_entry(4),
+                leaf_entry(6),
             ),
         );
-        let state = Obj::new_ctor(0, [tree], 8).u64(0, 4).finish();
+        let state = Obj::new_ctor(0, [tree], 8).u64(0, 7).finish();
         let state = crate::system::lean_std::sync::mutex::mutex_new(state).into_obj();
         // the context of id 1, forked from 0
         let ctx = Obj::new_ctor(0, [state.clone(), toks[1].clone(), some(k(0))], 8)
@@ -469,26 +490,36 @@ mod tests {
             lean_obj::Value::from_obj(Obj::boxed(1)),
         );
         let cancelled: Vec<bool> = toks.iter().map(token_is_cancelled).collect();
-        assert_eq!(cancelled, [false, true, false, true]);
+        assert_eq!(cancelled, [false, true, false, true, false, false, false]);
         let reason = |t: &Obj| atomically(t, |r| option(get(r).ctor().unwrap().field(0)));
         assert_eq!(reason(&toks[3]).and_then(|r| r.unbox()), Some(1));
         let after = atomically(&state, |r| get(r));
         let mut left = Vec::new();
         keys(&tokens(&after), &mut left);
-        assert_eq!(left, [0, 2]);
+        assert_eq!(left, [0, 2, 4, 5, 6]);
+        // the parent's set of children lost 1, and stays a balanced tree of `()` values
         let root = tree_get(&tokens(&after), 0).unwrap();
-        let children: Vec<u64> = LArray::<Obj>::cast_ref(root.ctor().unwrap().field(1))
-            .iter()
-            .map(key)
-            .collect();
-        assert_eq!(children, [2]);
+        let children = root.ctor().unwrap().field(1).clone();
+        let mut ids = Vec::new();
+        keys(&children, &mut ids);
+        assert_eq!(ids, [2, 4, 5, 6]);
         // the state's next id is kept
-        assert_eq!(after.ctor().unwrap().u64(0), 4);
+        assert_eq!(after.ctor().unwrap().u64(0), 7);
         cancel(
             lean_obj::Value::from_obj(ctx.clone()),
             lean_obj::Value::from_obj(Obj::boxed(2)),
         );
         assert_eq!(reason(&toks[1]).and_then(|r| r.unbox()), Some(1));
+        // cancelling the root cancels every remaining descendant, in ascending order
+        let root_ctx = Obj::new_ctor(0, [state.clone(), toks[0].clone(), none()], 8)
+            .u64(0, 0)
+            .finish();
+        cancel(
+            lean_obj::Value::from_obj(root_ctx),
+            lean_obj::Value::from_obj(Obj::boxed(0)),
+        );
+        assert!(toks.iter().all(token_is_cancelled));
+        assert!(node(&tokens(&atomically(&state, |r| get(r)))).is_none());
     }
 }
 
