@@ -2362,6 +2362,38 @@ pub fn command_print_eqns() -> Parser {
 /// ```
 /// deprecated_syntax Lean.Parser.Term.let_fun "use `have` instead" (since := "2026-03-18")
 /// ```
+///
+/// Syntax can also be deprecated where it is declared, using `@[deprecated "..." (since := "...")]`
+/// on the `syntax`, `macro`, `elab` or `notation` command that declares it.
+///
+/// The deprecation can be followed by `macro_rules`-style alternatives that rewrite the deprecated
+/// syntax into its replacement. When the user writes syntax matched by one of the alternatives, the
+/// warning offers the result as a "Try this" suggestion. Only the first alternative whose pattern
+/// matches is run; if it throws an exception (such as `Macro.throwUnsupported`), there is no
+/// suggestion.
+///
+/// ```
+/// deprecated_syntax Lean.Parser.Tactic.rwaAtLegacyLocation
+///   "use `rw [...] at ... <;> assumption` instead" (since := "2026-08-27")
+///   | `(tactic| rwa $rws:rwRuleSeq $loc:location) =>
+///     `(tactic| rw $rws:rwRuleSeq $loc:location <;> assumption)
+/// ```
+///
+/// As with `macro_rules`, the patterns are syntax quotations of the deprecated syntax kind and the
+/// right-hand sides run in `MacroM`. Alternatively, a single alternative with an identifier pattern,
+/// such as `| stx => f stx` for some `f : Macro`, receives every use of the deprecated syntax. In a
+/// module, the function `f` should be marked as `meta`. A single alternative with the pattern `_`, such
+/// as ``| _ => `(tactic| trivial)``, also receives every use, which is convenient for syntax without
+/// arguments.
+///
+/// The result is printed as source text, so it should be syntax that can be kept in the source. There
+/// are some simple heuristics to ensure that the replacement parses correctly, but in more complex
+/// cases the result will need to be adjusted manually.
+///
+/// Suggestions are only offered for deprecated syntax written by the user, not for deprecated syntax
+/// produced by a macro, and only if the syntax kind belongs to a single syntax category. A later
+/// `deprecated_syntax` command for the same syntax kind replaces the earlier one, including its
+/// alternatives.
 #[lean_obj::builtin_parser(
     "command",
     decl = "Lean.Parser.Command.deprecatedSyntax",
@@ -2379,12 +2411,14 @@ pub fn command_deprecated_syntax() -> Parser {
         crate::lean_globals::lean::parser::extra::IDENT.get().clone(), crate::parser::safe::entries::andthen(
         crate::grammar::extra::optional(crate::parser::safe::entries::andthen(
         crate::lean_globals::lean::parser::extra::PP_SPACE.get().clone(),
-        crate::lean_globals::lean::parser::extra::STR_LIT.get().clone())), crate::grammar::extra::optional(
-        crate::parser::safe::entries::andthen(crate::parser::safe::entries::symbol(LString::new(" (")),
-        crate::parser::safe::entries::andthen(crate::parser::safe::entries::non_reserved_symbol(LString::new("since"),
-        false), crate::parser::safe::entries::andthen(crate::parser::safe::entries::symbol(LString::new(" := ")),
-        crate::parser::safe::entries::andthen(crate::lean_globals::lean::parser::extra::STR_LIT.get().clone(),
-        crate::parser::safe::entries::symbol(LString::new(")")))))))))))))
+        crate::lean_globals::lean::parser::extra::STR_LIT.get().clone())), crate::parser::safe::entries::andthen(
+        crate::grammar::extra::optional(crate::parser::safe::entries::andthen(crate::parser::safe::entries::symbol(
+        LString::new(" (")), crate::parser::safe::entries::andthen(crate::parser::safe::entries::non_reserved_symbol(
+        LString::new("since"), false), crate::parser::safe::entries::andthen(crate::parser::safe::entries::symbol(
+        LString::new(" := ")), crate::parser::safe::entries::andthen(
+        crate::lean_globals::lean::parser::extra::STR_LIT.get().clone(), crate::parser::safe::entries::symbol(
+        LString::new(")"))))))), crate::grammar::extra::optional(crate::grammar::term::term_match_alts(
+        crate::parser::safe::entries::term_parser(Nat::small(0)))))))))))
 }
 
 /// `include eeny meeny` instructs Lean to include the section `variable`s `eeny` and `meeny` in all

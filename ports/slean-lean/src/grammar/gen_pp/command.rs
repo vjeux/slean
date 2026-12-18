@@ -1296,7 +1296,7 @@ pub fn command_ensures_clause_formatter(m: &mut FormatterM<'_>) -> Result<(),
 
 /// `Lean.Parser.Command.deprecatedSyntax.parenthesizer`
 #[lean_obj::builtin_parenthesizer("Lean.Parser.Command.deprecatedSyntax",
-        decl = "Lean.Parser.Command.deprecatedSyntax.parenthesizer", lean_src = "Lean/Parser/Command.lean:677")]
+        decl = "Lean.Parser.Command.deprecatedSyntax.parenthesizer", lean_src = "Lean/Parser/Command.lean:681")]
 #[lean_obj::lean_export("Lean.Parser.Command.deprecatedSyntax.parenthesizer", boxed)]
 pub fn command_deprecated_syntax_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_parenthesizer_entry(m, &PP_N96.get().clone(),
@@ -2125,7 +2125,7 @@ pub fn command_open_scoped_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(
 
 /// `Lean.Parser.Command.deprecatedSyntax.formatter`
 #[lean_obj::builtin_formatter("Lean.Parser.Command.deprecatedSyntax",
-        decl = "Lean.Parser.Command.deprecatedSyntax.formatter", lean_src = "Lean/Parser/Command.lean:677")]
+        decl = "Lean.Parser.Command.deprecatedSyntax.formatter", lean_src = "Lean/Parser/Command.lean:681")]
 #[lean_obj::lean_export("Lean.Parser.Command.deprecatedSyntax.formatter", boxed)]
 pub fn command_deprecated_syntax_formatter(m: &mut FormatterM<'_>) -> Result<(),
         Exception> { crate::grammar::gen_pp::extra::with_cache_formatter_entry(m, &PP_N96.get().clone(),
@@ -3641,10 +3641,13 @@ pp_closures! {
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S42.get().clone()).map(drop) } };
     P PP_C644 pp_c644 |m| { { crate::grammar::gen_pp::extra::str_lit_parenthesizer(m).map(drop)?;
         crate::grammar::gen_pp::extra::pp_space_parenthesizer(m).map(drop) } };
-    P PP_C645 pp_c645 |m| { { { { crate::grammar::gen_pp::extra::optional_parenthesizer(m,
-        PP_C643.get().clone()).map(drop)?; crate::grammar::gen_pp::extra::optional_parenthesizer(m,
+    P PP_C645 pp_c645 |m| { { { { { crate::grammar::gen_pp::extra::optional_parenthesizer(m,
+        PP_C1146.get().clone()).map(drop)?; crate::grammar::gen_pp::extra::optional_parenthesizer(m,
+        PP_C643.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::optional_parenthesizer(m,
         PP_C644.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::ident_parenthesizer(m).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_parenthesizer(m, PP_S183.get().clone()).map(drop) } };
+    P PP_C1146 pp_c1146 |m| { crate::grammar::gen_pp::term::term_match_alts_parenthesizer(m,
+        PP_C19.get().clone()).map(drop) };
     P PP_C646 pp_c646 |m| { crate::pp::paren_entries::leading_node_parenthesizer(m, PP_N96.get().clone(),
         Nat::small(1024), PP_C645.get().clone()).map(drop) };
     P PP_C647 pp_c647 |m| { crate::pp::paren_entries::with_antiquot_parenthesizer(m, PP_C642.get().clone(),
@@ -4710,10 +4713,13 @@ pp_closures! {
         PP_C1104.get().clone()).map(drop) };
     F PP_C1106 pp_c1106 |m| { crate::grammar::gen_pp::extra::mk_antiquot_formatter(m, PP_S181.get().clone(),
         PP_N96.get().clone(), true, false).map(drop) };
-    F PP_C1107 pp_c1107 |m| { { { { crate::grammar::gen_pp::extra::optional_formatter(m,
-        PP_C962.get().clone()).map(drop)?; crate::grammar::gen_pp::extra::optional_formatter(m,
+    F PP_C1107 pp_c1107 |m| { { { { { crate::grammar::gen_pp::extra::optional_formatter(m,
+        PP_C1147.get().clone()).map(drop)?; crate::grammar::gen_pp::extra::optional_formatter(m,
+        PP_C962.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::optional_formatter(m,
         PP_C963.get().clone()).map(drop) }?; crate::grammar::gen_pp::extra::ident_formatter(m).map(drop) }?;
         crate::grammar::gen_pp::extra::symbol_formatter(m, PP_S183.get().clone()).map(drop) } };
+    F PP_C1147 pp_c1147 |m| { crate::grammar::gen_pp::term::term_match_alts_formatter(m,
+        PP_C97.get().clone()).map(drop) };
     F PP_C1108 pp_c1108 |m| { crate::grammar::gen_pp::extra::leading_node_formatter_entry(m, PP_N96.get().clone(),
         &Nat::small(1024), PP_C1107.get().clone()).map(drop) };
     F PP_C1109 pp_c1109 |m| { crate::pp::entries::with_antiquot_formatter(m, PP_C1106.get().clone(),
