@@ -1,4 +1,4 @@
-//! `bv_decide`'s bitblaster as Lean v4.34.1's `Std.Tactic.BVDecide` builds it
+//! `bv_decide`'s bitblaster as Lean v4.33.1's `Std.Tactic.BVDecide` builds it
 //! (src/Std/Tactic/BVDecide/Bitblast/BVExpr/Circuit/Impl/*.lean and Operations/*.lean,
 //! Copyright (c) 2024 Lean FRO, LLC, Apache 2.0), over [`crate::aig`]'s flat AIG (spec 028 FR9).
 //!

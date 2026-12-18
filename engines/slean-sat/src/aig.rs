@@ -1,4 +1,4 @@
-//! And-inverter graphs as Lean v4.34.1's `Std.Sat.AIG` builds them (src/Std/Sat/AIG/Basic.lean,
+//! And-inverter graphs as Lean v4.33.1's `Std.Sat.AIG` builds them (src/Std/Sat/AIG/Basic.lean,
 //! Cached.lean, CachedGates.lean, If.lean, RefVec.lean, RefVecOperator/*.lean and CNF.lean,
 //! Copyright (c) 2024 Lean FRO, LLC, Apache 2.0), over flat vectors (spec 028 FR9).
 //!
@@ -422,7 +422,7 @@ mod tests {
     }
 
     /// spec 028 FR9: `toCNF`'s clauses for a gate (inputs first, atom equivalence clauses for
-    /// `Decl.atom a` at `a + decls.size` as Lean v4.34.1 emits them, the unit clause last) and the
+    /// `Decl.atom a` at `a + decls.size` as Lean v4.33.1 emits them, the unit clause last) and the
     /// `false` node's unit clause.
     #[test]
     fn cnf_of_a_gate_and_of_false() {
@@ -459,7 +459,7 @@ mod tests {
     }
 
     /// spec 028 FR9: an if-then-else is `mkIfCached`'s three gates, each with its Tseitin clauses
-    /// in `toCNF.go`'s order (v4.34.1 reads no if-then-else pattern back), after the three atoms'
+    /// in `toCNF.go`'s order (v4.33.1 reads no if-then-else pattern back), after the three atoms'
     /// equivalence clauses.
     #[test]
     fn cnf_of_an_if_then_else() {

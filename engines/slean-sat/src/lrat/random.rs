@@ -42,7 +42,7 @@ fn refutation(rng: &mut Rng) -> Case {
         ids.insert((bits, k), case.cnf.len() as u128);
     }
     // Half the time, a clause over the atoms the weakening and blocked-clause steps add, so that
-    // their literals are the formula's (Lean v4.34.1 skips a step with a literal beyond them).
+    // their literals are the formula's (Lean v4.33.1 skips a step with a literal beyond them).
     if rng.chance(1, 2) {
         case.cnf.push(vec![
             (offset + k as u128 + 7, true),

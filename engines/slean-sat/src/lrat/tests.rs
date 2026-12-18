@@ -385,7 +385,7 @@ fn lrat_text_format_cases() {
     // A deletion's step id is dropped.
     assert_eq!(parsed(b"1 d 3 4 0\n"), ok("d 3 4\n"));
     assert_eq!(parsed(b"9 d 0\n"), ok("d\n"));
-    // A clause without hints is a RUP step with no hints (v4.34.1's `parseRat`).
+    // A clause without hints is a RUP step with no hints (v4.33.1's `parseRat`).
     assert_eq!(parsed(b"5 -3 2 0 0\n"), ok("r 5 ; -3 2 ;\n"));
     assert_eq!(
         parsed(b"5 3 0 1 -2 4 5 -6 0\n"),
@@ -543,7 +543,7 @@ fn lrat_random_bytes_parse_or_reject() {
 
 use super::cert_of_lrat;
 
-/// spec 028 FR4: `LratCert.ofFile`'s text on solver-like proofs, as Lean v4.34.1 prints it
+/// spec 028 FR4: `LratCert.ofFile`'s text on solver-like proofs, as Lean v4.33.1 prints it
 /// (`lratProofToString`, of `trim proof` when trimming): unused steps dropped, steps renumbered
 /// from the first id, each clause deleted after its last use (duplicate hints deleted twice, RAT
 /// group ids included), the input's deletions dropped by trimming and printed as `1 d` without.
@@ -658,7 +658,7 @@ fn lrat_trim_refuses() {
     assert_eq!(cert_of_lrat(refused[5], false), None);
 }
 
-/// spec 028 FR7: `CNF.dimacs`'s text, as Lean v4.34.1 writes it: atoms shifted by one, a space
+/// spec 028 FR7: `CNF.dimacs`'s text, as Lean v4.33.1 writes it: atoms shifted by one, a space
 /// after each literal, the header's variable count one past the largest atom (`1` for no
 /// literal), empty clauses kept.
 #[test]

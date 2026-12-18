@@ -1,4 +1,4 @@
-//! A reference model of Lean v4.34.1's `Std.Tactic.BVDecide.LRAT.check`, written as directly as
+//! A reference model of Lean v4.33.1's `Std.Tactic.BVDecide.LRAT.check`, written as directly as
 //! possible from its Lean source (`compactLratChecker (CNF.convertLRAT cnf)`:
 //! src/Std/Tactic/BVDecide/LRAT/Checker.lean and Internal/*.lean, Internal/Formula/*.lean;
 //! Copyright Amazon.com, Inc. or its affiliates and (c) 2026 Lean FRO, LLC, Apache 2.0): the

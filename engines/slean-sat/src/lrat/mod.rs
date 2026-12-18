@@ -1,4 +1,4 @@
-//! An LRAT checker with the verdicts of Lean v4.34.1's `Std.Tactic.BVDecide.LRAT.check`
+//! An LRAT checker with the verdicts of Lean v4.33.1's `Std.Tactic.BVDecide.LRAT.check`
 //! (`compactLratChecker (CNF.convertLRAT cnf) proof`, src/Std/Tactic/BVDecide/LRAT/Checker.lean and
 //! the files it imports, Internal/*.lean and Internal/Formula/*.lean; Copyright Amazon.com, Inc. or
 //! its affiliates and (c) 2026 Lean FRO, LLC, Apache 2.0), over flat buffers.

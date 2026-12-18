@@ -1,4 +1,4 @@
-//! Port of `Std/Sat/AIG/CNF.lean` (v4.34.1; Copyright (c) 2024 Lean FRO, LLC, Apache 2.0; spec 002
+//! Port of `Std/Sat/AIG/CNF.lean` (v4.33.1; Copyright (c) 2024 Lean FRO, LLC, Apache 2.0; spec 002
 //! FR29): an AIG over `Nat` atoms turned into a Tseitin CNF from an entry node, node `i` the CNF's
 //! variable `i` and atom `a` linked to `a + aig.decls.size` (`State.addAtom`). The nodes are
 //! walked in `toCNF.go`'s order on a stack of their own (an AIG is as deep as the heap holds), the

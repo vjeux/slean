@@ -1,4 +1,4 @@
-//! Std/Tactic/BVDecide/LRAT/Parser.lean (v4.34.1; Copyright (c) 2024 Lean FRO, LLC, Apache 2.0;
+//! Std/Tactic/BVDecide/LRAT/Parser.lean (v4.33.1; Copyright (c) 2024 Lean FRO, LLC, Apache 2.0;
 //! spec 002 FR29): LRAT proofs read and written in their two formats, drat-trim's binary one and the text
 //! one, line for line over `Std.Internal.Parsec.ByteArray`'s semantics: a failing step fails where
 //! it stands (after what it consumed), `attempt` rewinds, `<|>` and `many` take the other branch or
