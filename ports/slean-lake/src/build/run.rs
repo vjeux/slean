@@ -63,7 +63,7 @@ fn print_str(out: &Stream, s: &str) {
         );
         let quoted = slean_init::core_data::init::data::repr::string_quote(LString::new(s));
         let msg = format!(
-            "PANIC at _private.Lake.Build.Run.0.Lake.print! Lake.Build.Run:82:4: \
+            "PANIC at _private.Lake.Build.Run.0.Lake.print! Lake.Build.Run:89:4: \
              [_private.Lake.Build.Run.0.Lake.print! failed: {}] {}",
             e.as_str(),
             quoted.as_str()
