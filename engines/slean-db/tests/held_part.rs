@@ -77,3 +77,58 @@ fn a_store_held_part_reads_as_its_file() {
     );
     let _ = std::fs::remove_dir_all(&tmp);
 }
+
+/// spec 017 FR46 (a library slean built from source, `xtask slean --library-from-source`: each
+/// module's own `.slean` where its `.olean` would be, and no module part file): a module's part paths
+/// are served by its own `.slean`, with the stock file's size and the `.slean`'s modification time,
+/// its bytes the stock file's; a module with no `.slean` is not served. Red first: TorchLean's
+/// floatlib checked `realPath (← findOLean m)` under the toolchain's `lib/lean`, and every core
+/// module read as missing.
+#[test]
+fn an_own_slean_part_reads_as_its_file() {
+    let stock = lib_lean();
+    let tmp = std::env::temp_dir().join(format!("slean-db-held-own-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    let dir = tmp.join("lib");
+    std::fs::create_dir_all(dir.join("Init")).unwrap();
+    // `Init.Coe` imports `Init.Prelude` alone: its closure is the two, `Init.Coe` last.
+    let closure = open_closure(
+        &SearchPath::new(vec![stock.clone()]),
+        &[mod_name("Init.Coe")],
+    )
+    .unwrap();
+    let own_path = dir.join("Init/Coe.slean");
+    std::fs::write(
+        &own_path,
+        values::to_file(values::encode(&closure[1..]).unwrap()).unwrap(),
+    )
+    .unwrap();
+    let mtime = std::fs::metadata(&own_path).unwrap().modified().unwrap();
+    let search = || vec![dir.clone()];
+    let mut served = 0;
+    for part in ["Init/Coe.olean", "Init/Coe.ir"] {
+        let want = match std::fs::read(stock.join(part)) {
+            Ok(b) => b,
+            // A toolchain without IR files for the module: nothing to compare.
+            Err(_) if part.contains(".ir") => continue,
+            Err(e) => panic!("{part}: {e}"),
+        };
+        let path = dir.join(part);
+        let (held, _, suffix) = held_part(&path, &search).expect("held by its own .slean");
+        assert_eq!(held.path(), own_path.as_path());
+        assert_eq!(suffix, &part[part.find('.').unwrap()..]);
+        let bytes = held_part_bytes(&path, &search).expect("its bytes");
+        assert!(*bytes == *want, "{part}: the stock file's bytes");
+        assert_eq!(
+            held_part_meta(&path, true, &search),
+            Some((want.len() as u64, mtime))
+        );
+        served += 1;
+    }
+    assert!(served >= 1);
+    assert!(
+        held_part(&dir.join("Init/Prelude.olean"), &search).is_none(),
+        "no .slean of its own, no store"
+    );
+    let _ = std::fs::remove_dir_all(&tmp);
+}
