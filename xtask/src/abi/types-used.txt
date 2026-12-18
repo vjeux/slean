@@ -1793,6 +1793,7 @@ Lean.TraceState
 Lean.TransformStep
 Lean.Try.Config
 Lean.Unhygienic.Context
+Lean.UnionFind.UnionFindIter
 Lean.Util.ParamMinimizer.Result
 Lean.Util.ParamMinimizer.Status
 Lean.VersoDocResult
