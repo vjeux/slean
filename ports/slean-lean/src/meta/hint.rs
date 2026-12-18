@@ -366,7 +366,7 @@ lean_obj::import! {
 }
 
 /// `name.str`s of `a.b.c`.
-fn mk_name(parts: &[&str]) -> lean_types::init::prelude::Name {
+pub(crate) fn mk_name(parts: &[&str]) -> lean_types::init::prelude::Name {
     use lean_types::init::prelude::Name;
     parts
         .iter()
@@ -374,7 +374,7 @@ fn mk_name(parts: &[&str]) -> lean_types::init::prelude::Name {
 }
 
 /// `MessageData.ofWidget { id, javascriptHash := w.javascriptHash, props := return json } alt`.
-fn widget_message(
+pub(crate) fn widget_message(
     id: lean_types::init::prelude::Name,
     widget: &Obj,
     json: lean_types::lean::data::json::basic::Json,
@@ -388,13 +388,13 @@ fn widget_message(
 }
 
 /// `MessageData.ofFormat (Format.text s)`: a string as a widget's alternative text.
-fn of_text(s: LString) -> lean_types::lean::message::MessageData {
+pub(crate) fn of_text(s: LString) -> lean_types::lean::message::MessageData {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     crate::data::vocab::message::message_of_format(Format::text(s))
 }
 
 /// `(key, v)` of a `json%` object.
-fn json_field(
+pub(crate) fn json_field(
     key: &str,
     v: lean_types::lean::data::json::basic::Json,
 ) -> Prod<LString, lean_types::lean::data::json::basic::Json> {

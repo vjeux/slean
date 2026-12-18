@@ -71,6 +71,7 @@ lean_obj::lean_ports! {
     module "Lean.PostprocessTraces.Postprocessors";
     module "Lean.PostprocessTraces.PostprocessTracesCommand";
     module "Lean.Data.Html";
+    module "Lean.Data.Markdown";
     module "Lean.Data.Iterators";
     module "Lean.Data.NameMap.AdditionalOperations";
     module "Lean.Data.Iterators.Producers";

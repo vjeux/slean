@@ -1608,6 +1608,13 @@ lean_obj::lean_module_init! {
             exported l_Lean_Html_Syntax_html_x25,
         ];
     }
+    "Lean.Data.Html.Widget" {
+        imports ["Lean.Data.Html.Basic", "Lean.Data.Html.Printer", "Lean.Widget.UserWidget"];
+        meta ["Lean.Widget.UserWidget"];
+        steps [
+            builtin l___private_Lean_Data_Html_Widget_0__Lean_Html_htmlWidget___regBuiltin_Lean_Html_htmlWidget__1 "Lean.Html.htmlWidget" Declare,
+        ];
+    }
     "Lean.Data.Iterators" {
         imports ["Lean.Data.Iterators.Producers"];
     }
@@ -1835,6 +1842,15 @@ lean_obj::lean_module_init! {
             exported l_Lean_Lsp_FileSystemWatcher_create,
             exported l_Lean_Lsp_FileSystemWatcher_change,
             exported l_Lean_Lsp_FileSystemWatcher_delete,
+        ];
+    }
+    "Lean.Data.Markdown" {
+        imports [
+            "Lean.Data.Markdown.Unicode.CaseFolding",
+            "Lean.Data.Markdown.Unicode.CharacterClasses",
+            "Lean.Data.Markdown.Inline",
+            "Lean.Data.Markdown.Block",
+            "Lean.Data.Markdown.Parser",
         ];
     }
     "Lean.Data.Markdown.Block" {
