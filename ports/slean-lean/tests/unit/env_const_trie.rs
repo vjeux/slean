@@ -153,7 +153,7 @@ mod v4_37_reference {
     use lean_obj::{LArray, LString, Value};
     use lean_types::ProdApi as _;
     use lean_types::containers::OptionApi as _;
-    use lean_types::init::prelude::{Name, NameApi as _};
+    use lean_types::init::prelude::Name;
     use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
     use lean_types::lean::environment::ModuleDataApi as _;
     use slean_rt::lean::*;
