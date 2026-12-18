@@ -47,7 +47,7 @@ fn concat_of(x: &Inline<Obj>) -> Option<LArray<Inline<Obj>>> {
 }
 
 /// `Append (Inline i)`'s `append`: concatenations merged, empty ones dropped.
-#[lean_obj::lean_export("Lean.Doc.instAppendInline._redArg._lam_0")]
+#[lean_obj::lean_export("Lean.Doc.instAppendInline._lam_0")]
 pub fn inline_append(x: Obj, y: Obj) -> Obj {
     let (x, y) = (Inline::<Obj>::from_obj(x), Inline::<Obj>::from_obj(y));
     let r = match (concat_of(&x), concat_of(&y)) {
@@ -72,12 +72,12 @@ pub fn inline_append(x: Obj, y: Obj) -> Obj {
 mod paps {
     lean_obj::import! {
         /// `Append (Inline i)`'s `append`.
-        pub pap fn append() -> lean_obj::closure::Closure = "l_Lean_Doc_instAppendInline___redArg___lam__0" / 2;
+        pub pap fn append() -> lean_obj::closure::Closure = "l_Lean_Doc_instAppendInline___lam__0" / 2;
     }
 }
 
 /// `instAppendInline` (spec 002 FR16): an `import!` pap of its ported method.
-#[lean_obj::lean_export("Lean.Doc.instAppendInline", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Doc.instAppendInline", erased = [0])]
 pub fn inst_append_inline() -> Append<Inline<Obj>> {
     Append::from_obj(paps::append().into_obj())
 }
