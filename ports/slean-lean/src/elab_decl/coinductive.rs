@@ -962,7 +962,6 @@ fn mk_coinductive_pre_def(
     };
     let partial_fixpoint = LOption::some(PartialFixpoint::mk(
         r.clone(),
-        // v4.34's `elabCoinductive` has `term? := .none` (Lean/Elab/Coinductive.lean)
         d.monotonicity_q().clone(),
         fixpoint_type,
     ));

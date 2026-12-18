@@ -4557,7 +4557,6 @@ fn with_fields_step(
                 }
                 StructFieldViewDefaultView::AutoParam { .. } => {
                     if let Some(ty) = view.type_q().get() {
-                        // v4.34's message has the typo (Lean/Elab/Structure.lean)
                         let msg = crate::m!(
                             "Invalid field: Unexpected type for field `",
                             view.name().clone(),
