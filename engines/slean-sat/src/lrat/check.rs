@@ -1,4 +1,4 @@
-//! The checker over a [`Problem`]: Lean v4.34.1's `Std.Tactic.BVDecide.LRAT.check`, which is
+//! The checker over a [`Problem`]: Lean v4.33.1's `Std.Tactic.BVDecide.LRAT.check`, which is
 //! `compactLratChecker (CNF.convertLRAT cnf) proof` (src/Std/Tactic/BVDecide/LRAT/Checker.lean and
 //! Internal/{CompactLRATChecker,Actions,Convert,Clause,Assignment}.lean,
 //! Internal/Formula/Implementation.lean), with the formula as records in one arena, numbered as
@@ -375,7 +375,7 @@ impl State {
     }
 }
 
-/// Checks the proof in `p` against its formula, with the verdict of Lean v4.34.1's
+/// Checks the proof in `p` against its formula, with the verdict of Lean v4.33.1's
 /// `Std.Tactic.BVDecide.LRAT.check proof cnf`.
 pub fn check(p: &Problem) -> Verdict {
     let w = &p.words[..];

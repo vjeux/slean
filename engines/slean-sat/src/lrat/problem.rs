@@ -1,7 +1,7 @@
 //! The flat encoding of an LRAT problem: the input formula and the proof in one `u32` buffer.
 //!
 //! Literals are `2 * var + polarity` (polarity `1` is positive), with variables numbered as Lean
-//! v4.34.1's checker numbers them (`PosFin`): an input clause's atom `a` is variable `a + 1`
+//! v4.33.1's checker numbers them (`PosFin`): an input clause's atom `a` is variable `a + 1`
 //! (`CNF.lift`), a proof literal `±v` is variable `v`, and a RAT step's pivot `(v, polarity)` is
 //! variable `v`. So variable `0` is a proof literal or pivot `0`, and [`NO_LIT`] stands for one
 //! beyond [`MAX_VAR`]: neither names a variable of any formula the buffer holds, and the checker

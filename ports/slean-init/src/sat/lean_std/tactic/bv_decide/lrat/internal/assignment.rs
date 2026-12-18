@@ -1,4 +1,4 @@
-//! Std/Tactic/BVDecide/LRAT/Internal/Assignment.lean (v4.34.1; Copyright Amazon.com, Inc. or its
+//! Std/Tactic/BVDecide/LRAT/Internal/Assignment.lean (v4.33.1; Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0; spec 002 FR29): the LRAT checker's per-atom assignment, the lattice
 //! `pos`, `neg`, `both` (top, both polarities) and `unassigned` (bottom), compiled as a byte.
 
@@ -141,7 +141,7 @@ fn index(a: Assignment) -> u64 {
 }
 
 /// `instDecidableEqAssignment`: `Nat.decEq a.ctorIdx b.ctorIdx`, the enumeration's derived
-/// `DecidableEq` (v4.34.1 compiles it through `ctorIdx`).
+/// `DecidableEq` (v4.33.1 compiles it through `ctorIdx`).
 #[lean_obj::lean_export(
     "Std.Tactic.BVDecide.LRAT.Internal.instDecidableEqAssignment",
     boxed,
@@ -328,7 +328,7 @@ mod tests {
         Assignment::Unassigned,
     ];
 
-    /// spec 002 FR29: Assignment.lean's lattice at v4.34.1: adding a literal then removing it
+    /// spec 002 FR29: Assignment.lean's lattice at v4.33.1: adding a literal then removing it
     /// gives the assignment back, `both` holds both polarities, `ofNat` inverts `ctorIdx`,
     /// `DecidableEq` compares constructor indices, and `toString` names the constructor.
     #[test]

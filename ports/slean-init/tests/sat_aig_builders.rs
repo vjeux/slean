@@ -1,7 +1,7 @@
 //! spec 002 FR29, spec 028 FR9: slean-init's ports of Std.Sat.AIG's cached builders
 //! (Std/Sat/AIG/Cached.lean, CachedGates.lean, If.lean: `mkAtomCached`, `mkConstCached`,
 //! `mkGateCached`, `mkNotCached`, `mkAndCached`, `mkOrCached`, `mkXorCached`, `mkBEqCached`,
-//! `mkImpCached`, `mkIfCached`, `RefVec.ite`) build the same AIGs as stock Lean v4.34.1's: the same
+//! `mkImpCached`, `mkIfCached`, `RefVec.ite`) build the same AIGs as stock Lean v4.33.1's: the same
 //! nodes in the same order (hash-consing hits, constant and duplicate folding, input order) and the
 //! same references, on random programs of builder calls over earlier results. Stock Lean
 //! (`$LEAN_SYSROOT`, skipped without it) runs every program in one `lean --run`;
@@ -86,15 +86,15 @@ def main (args : List String) : IO Unit := do
 
 fn sysroot() -> Option<PathBuf> {
     let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
-        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.34.1's toolchain)");
+        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.33.1's toolchain)");
         return None;
     };
     let out = std::process::Command::new(root.join("bin/lean"))
         .arg("--version")
         .output()
         .ok()?;
-    if !String::from_utf8_lossy(&out.stdout).contains("version 4.34.1,") {
-        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.34.1");
+    if !String::from_utf8_lossy(&out.stdout).contains("version 4.33.1,") {
+        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.33.1");
         return None;
     }
     Some(root)
