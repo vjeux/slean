@@ -1163,19 +1163,23 @@ fn noop_initializer_args(linker: Linker, syms: &[&str], out: &Path) -> Result<Ve
     const NOOP: &str = "slean_noop_module_initializer";
     match linker {
         Linker::Gnu => {
+            // `EXTERN` makes each an undefined symbol, so that `PROVIDE` defines it even where no
+            // code calls it (the `meta_initialize_` ones): `runModInit` looks them up by name.
             let script: String = syms
                 .iter()
-                .map(|s| format!("PROVIDE({s} = {NOOP});\n"))
+                .map(|s| format!("EXTERN({s})\nPROVIDE({s} = {NOOP});\n"))
                 .collect();
             let ld = out.join("noop-initializers.ld");
             write_if_changed(&ld, &script)?;
             Ok(vec![format!("-Wl,-u,{NOOP}"), ld.display().to_string()])
         }
         Linker::LldMingw => Ok(std::iter::once(format!("-Wl,-u,{NOOP}"))
-            .chain(
-                syms.iter()
-                    .map(|s| format!("-Wl,-Xlink=-alternatename:{s}={NOOP}")),
-            )
+            .chain(syms.iter().flat_map(|s| {
+                [
+                    format!("-Wl,-u,{s}"),
+                    format!("-Wl,-Xlink=-alternatename:{s}={NOOP}"),
+                ]
+            }))
             .collect()),
         Linker::Ld64 => Ok(std::iter::once(format!("-Wl,-u,_{NOOP}"))
             .chain(syms.iter().map(|s| format!("-Wl,-alias,_{NOOP},_{s}")))
@@ -2174,27 +2178,34 @@ mod tests {
     /// spec 002 FR29: the initializers pure Rust needs none of resolve to the no-op: an ELF linker
     /// script's `PROVIDE` and lld's `/alternatename` on Windows (lld's MinGW driver has no linker
     /// scripts) where nothing else defines them, ld64's `-alias` on macOS, with the no-op pulled out
-    /// of its archive.
+    /// of its archive. Each is defined even where no code calls it (`EXTERN`, `-u`): `runModInit`
+    /// looks a module-system import's `meta_initialize_` up by name, and since v4.37 one it does
+    /// not find makes every module importing it non-native. On Linux, a binary linked with the
+    /// script finds an initializer nothing calls with `dlsym` (positive control of the mechanism).
     #[test]
     fn noop_initializers_resolve_where_nothing_defines_them() {
         use super::{Linker, noop_initializer_args};
         let tmp = std::env::temp_dir().join(format!("slean-noop-inits-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         std::fs::create_dir_all(&tmp).unwrap();
-        let syms = ["initialize_Init_RCases", "runtime_initialize_Init_RCases"];
+        let syms = ["initialize_Init_RCases", "meta_initialize_Init_RCases"];
         let gnu = noop_initializer_args(Linker::Gnu, &syms, &tmp).unwrap();
         assert_eq!(gnu[0], "-Wl,-u,slean_noop_module_initializer");
         assert_eq!(
             std::fs::read_to_string(&gnu[1]).unwrap(),
-            "PROVIDE(initialize_Init_RCases = slean_noop_module_initializer);\n\
-             PROVIDE(runtime_initialize_Init_RCases = slean_noop_module_initializer);\n"
+            "EXTERN(initialize_Init_RCases)\n\
+             PROVIDE(initialize_Init_RCases = slean_noop_module_initializer);\n\
+             EXTERN(meta_initialize_Init_RCases)\n\
+             PROVIDE(meta_initialize_Init_RCases = slean_noop_module_initializer);\n"
         );
         assert_eq!(
             noop_initializer_args(Linker::LldMingw, &syms, &tmp).unwrap(),
             [
                 "-Wl,-u,slean_noop_module_initializer",
+                "-Wl,-u,initialize_Init_RCases",
                 "-Wl,-Xlink=-alternatename:initialize_Init_RCases=slean_noop_module_initializer",
-                "-Wl,-Xlink=-alternatename:runtime_initialize_Init_RCases=\
+                "-Wl,-u,meta_initialize_Init_RCases",
+                "-Wl,-Xlink=-alternatename:meta_initialize_Init_RCases=\
                  slean_noop_module_initializer",
             ]
         );
@@ -2203,9 +2214,32 @@ mod tests {
             [
                 "-Wl,-u,_slean_noop_module_initializer",
                 "-Wl,-alias,_slean_noop_module_initializer,_initialize_Init_RCases",
-                "-Wl,-alias,_slean_noop_module_initializer,_runtime_initialize_Init_RCases",
+                "-Wl,-alias,_slean_noop_module_initializer,_meta_initialize_Init_RCases",
             ]
         );
+        #[cfg(target_os = "linux")]
+        {
+            let main = tmp.join("main.c");
+            std::fs::write(
+                &main,
+                "#define _GNU_SOURCE\n#include <dlfcn.h>\nvoid *slean_noop_module_initializer(unsigned char w) { (void)w; return 0; }\n\
+                 int main(void) { return dlsym(RTLD_DEFAULT, \"meta_initialize_Init_RCases\") ? 0 : 1; }\n",
+            )
+            .unwrap();
+            let exe = tmp.join("t");
+            let linked = std::process::Command::new("cc")
+                .arg("-rdynamic")
+                .arg(&main)
+                .arg(&gnu[1])
+                .args(["-ldl", "-o"])
+                .arg(&exe)
+                .status()
+                .expect("cc")
+                .success();
+            assert!(linked, "the no-op script links");
+            let found = std::process::Command::new(&exe).status().unwrap().success();
+            assert!(found, "dlsym finds an initializer nothing calls");
+        }
         let _ = std::fs::remove_dir_all(&tmp);
     }
 
@@ -2215,8 +2249,9 @@ mod tests {
     #[test]
     fn gate_traps_name_their_symbol() {
         use super::{gate_ld_script, gate_trap_text};
-        let list: std::collections::BTreeSet<String> =
-            ["initialize_Lean_Idbg", "l_Lean_foo"].map(String::from).into();
+        let list: std::collections::BTreeSet<String> = ["initialize_Lean_Idbg", "l_Lean_foo"]
+            .map(String::from)
+            .into();
         let text = gate_trap_text(&list);
         assert!(
             text.contains("void slean_gate_unresolved(const char *name)"),

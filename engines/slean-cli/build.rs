@@ -50,14 +50,12 @@ fn main() {
 /// slean-runtime`): no compiled Lean
 /// code at all, the system libraries, the executable's symbols exported (found by `dlsym`, spec
 /// 002 FR22), and on Linux the initializers pure Rust needs none of PROVIDEd as a no-op
-/// (`slean_noop_module_initializer`, ports/slean-init/gen/noop-initializers.txt). A non-default
-/// version still links its version's unported modules, and Windows its symbol table, both
-/// through `xtask slean`.
+/// (`slean_noop_module_initializer`, ports/slean-init/gen/noop-initializers.txt), each defined
+/// even where no code calls it (`EXTERN`): `runModInit` looks them up by name. Windows links its
+/// symbol table through `xtask slean`.
 fn pure_rust_link() {
-    println!("cargo::rerun-if-env-changed=DEP_SLEAN_VERSION_LEAN_MINOR");
-    let minor = std::env::var("DEP_SLEAN_VERSION_LEAN_MINOR").unwrap_or_else(|_| "36".into());
     // slean-rt is the runtime (`--features slean-runtime`, which `xtask slean` builds with).
-    if minor != "36" || std::env::var_os("CARGO_FEATURE_SLEAN_RUNTIME").is_none() {
+    if std::env::var_os("CARGO_FEATURE_SLEAN_RUNTIME").is_none() {
         return;
     }
     let args: &[&str] = match std::env::var("CARGO_CFG_TARGET_OS").as_deref() {
@@ -81,7 +79,7 @@ fn pure_rust_link() {
             .unwrap_or_default()
             .lines()
             .filter(|l| !l.is_empty() && !l.starts_with('#'))
-            .map(|s| format!("PROVIDE({s} = slean_noop_module_initializer);\n"))
+            .map(|s| format!("EXTERN({s})\nPROVIDE({s} = slean_noop_module_initializer);\n"))
             .collect();
         let ld = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap())
             .join("noop-initializers.ld");

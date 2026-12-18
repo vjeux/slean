@@ -2463,7 +2463,13 @@ impl InitChains {
     }
 
     /// [`NOOP_INITIALIZERS`]' text: every initializer the crates' module-initializer tables call
-    /// (their modules' imports) of a module no crate swaps that pure Rust needs no initializer of.
+    /// (their modules' imports) of a module no crate swaps that pure Rust needs no initializer of,
+    /// in each of its three phases. `meta_initialize_<M>` too, though no table calls it:
+    /// `runInitAttrs` looks a module's phase initializers up by name (`runModInit`), the comptime
+    /// one for a module-system file's plain imports, and since v4.37 a module it finds none of
+    /// makes every module importing it non-native (`noNative`). A missing no-op `meta_initialize_`
+    /// had `Lean.Elab.Tactic.RCases`' `register_option` run a second time, interpreted, in every
+    /// module-system file importing it ("Option already exists").
     fn noop_initializers(&self) -> String {
         let mut stems = std::collections::BTreeSet::new();
         if let Ok(dirs) = crate::util::read_crate_dirs(std::path::Path::new(".")) {
@@ -2489,7 +2495,9 @@ impl InitChains {
             {
                 continue;
             }
-            out.push_str(&format!("initialize_{stem}\nruntime_initialize_{stem}\n"));
+            out.push_str(&format!(
+                "initialize_{stem}\nruntime_initialize_{stem}\nmeta_initialize_{stem}\n"
+            ));
         }
         out
     }
