@@ -1467,8 +1467,6 @@ lean_obj::lean_ports! {
     unreferenced "Lean.Meta.Sym.Internal.mkAppNS" = "oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine";
     unreferenced "Lean.Meta.Sym.Internal.mkAppRevRangeS" = "oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine";
     unreferenced "Lean.Meta.Sym.Internal.mkAppRevS" = "oracle refscan 7c9c1644 --module Lean.Meta.Sym.AlphaShareBuilder: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine";
-    unreferenced "Lean.Meta.Sym.withLocalDeclS" = "oracle refscan 7c9c1644 --module Lean.Meta.Sym.Util: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine";
-    unreferenced "Lean.Meta.Sym.withLetDeclS" = "oracle refscan 7c9c1644 --module Lean.Meta.Sym.Util: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine";
     unreferenced "_private.Lean.Meta.Tactic.BVDecide.LRAT.Trim.0.Lean.Meta.Tactic.BVDecide.LRAT.trim.computeToDelete" = "oracle refscan 7c9c1644: no reference in Lean's compiled C (Trim.lean defines it and never calls it) or slean; Mathlib's compiled C not built on this machine";
     unreferenced "Lean.Meta.Sym.Arith.denoteRingExpr" = "refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Sym.Arith.denoteNatNum" = "refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code";
@@ -1549,8 +1547,6 @@ lean_obj::lean_ports! {
     unreferenced "Lean.Meta.Sym.CongrInfo.fixedPrefix.elim._redArg" = "oracle refscan e2508e08: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Sym.CongrInfo.interlaced.elim._redArg" = "oracle refscan e2508e08: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Sym.CongrInfo.none.elim._redArg" = "oracle refscan e2508e08: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Meta.Sym.withLetDeclS._redArg" = "oracle refscan e2508e08: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Meta.Sym.withLocalDeclS._redArg" = "oracle refscan e2508e08: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Tactic.BVDecide.External.SolverResult.ctorElim._redArg" = "oracle refscan e2508e08: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Tactic.BVDecide.External.SolverResult.sat.elim._redArg" = "oracle refscan e2508e08: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Tactic.BVDecide.External.SolverResult.unsat.elim._redArg" = "oracle refscan e2508e08: no reference in slean or Mathlib's compiled code";

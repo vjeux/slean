@@ -1,7 +1,7 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/ProofInstInfo.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/ProofInstInfo.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): which arguments of a function are proofs or instances
-//! (`ProofInstInfo`), for constants and local declarations, cached in `Sym.State`, and the
-//! preprocessing of types for pattern matching (`preprocessType`).
+//! (`ProofInstInfo`), for constants, cached in `Sym.State`, and the preprocessing of types for
+//! pattern matching (`preprocessType`).
 //!
 //! Safe code over lean-types handles and lean-containers, calling slean-meta's
 //! telescopes; its C entries are generated (by its
@@ -16,7 +16,7 @@ use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprView, FVarId};
+use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::sym::sym_m::{ProofInstArgInfo, ProofInstInfo};
 use lean_types::monad::{MetaM, SymM};
 use lean_types::prelude::*;
@@ -175,39 +175,11 @@ pub fn get_proof_inst_info_q(s: &mut SymM<'_>, decl_name: Name) -> Res<LOption<P
     Ok(r)
 }
 
-/// `getProofInstInfoOfFVar? fvarId`, cached in `Sym.State.proofInstInfoFVar`.
-#[lean_obj::lean_export("Lean.Meta.Sym.getProofInstInfoOfFVar?", boxed)]
-pub fn get_proof_inst_info_of_fvar_q(
-    s: &mut SymM<'_>,
-    fvar_id: FVarId,
-) -> Res<LOption<ProofInstInfo>> {
-    type Cache = PersistentHashMap<FVarId, LOption<ProofInstInfo>>;
-    if let Some(r) = s.with_state(|st| {
-        Cache::cast_ref(st.proof_inst_info_f_var())
-            .find(&fvar_id)
-            .cloned()
-    }) {
-        return Ok(r);
-    }
-
-    let ty = crate::meta::meta_basic::exports::fvar_id_get_type(s.inner_mut(), fvar_id.clone())?;
-    let r = s
-        .inner_mut()
-        .forall_telescope_reducing(ty, false, false, |m, xs, _| mk_proof_inst_arg_info_q(m, xs))?;
-
-    s.state().update(|st| {
-        let c = Cache::from_obj(st.proof_inst_info_f_var().clone()).insert(fvar_id, r.clone());
-        st.with_proof_inst_info_f_var(c.into_obj())
-    });
-
-    Ok(r)
-}
-
-/// `getProofInstInfoOfExpr? e`: for a constant or a free variable; `none` otherwise.
+/// `getProofInstInfoOfExpr? e`: for a constant; `none` otherwise (v4.35.0 has no case for free
+/// variables).
 pub fn get_proof_inst_info_of_expr_q(s: &mut SymM<'_>, e: &Expr) -> Res<LOption<ProofInstInfo>> {
     match e.view() {
         ExprView::Const { decl_name, .. } => get_proof_inst_info_q(s, decl_name.clone()),
-        ExprView::Fvar { fvar_id } => get_proof_inst_info_of_fvar_q(s, fvar_id.clone()),
         _ => Ok(LOption::none()),
     }
 }
@@ -225,7 +197,7 @@ pub fn entry_mk_proof_inst_arg_info_q(
 }
 
 /// `getProofInstInfoOfExpr? e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.getProofInstInfoOfExpr?", boxed)]
+#[lean_obj::lean_export("Lean.Meta.Sym.getProofInstInfoOfExpr?", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn entry_get_proof_inst_info_of_expr_q(
     s: &mut SymM<'_>,
     e: Expr,

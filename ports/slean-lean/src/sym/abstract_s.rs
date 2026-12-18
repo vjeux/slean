@@ -1,8 +1,8 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/AbstractS.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/AbstractS.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): abstracting free variables of maximally shared terms into de Bruijn
-//! indices (`abstractFVarsRange`, `abstractFVarsPrefix`), and `mkLambdaFVarsS` and
-//! `mkForallFVarsS` on top of them, skipping the subterms whose maximal free variable
-//! (`Sym.State.maxFVar`) precedes the abstracted ones.
+//! indices (`abstractFVarsRange`), and `mkLambdaFVarsS` and `mkForallFVarsS` on top of it,
+//! skipping the subterms whose maximal free variable (`Sym.State.maxFVar`) precedes the
+//! abstracted ones.
 //!
 //! Safe code over lean-types handles and lean-containers;
 //! its C entries are generated (by its `#[lean_export]` attributes).
@@ -110,37 +110,6 @@ pub fn abstract_fvars_range(
     })
 }
 
-/// `abstractFVarsPrefix e n xs`: `xs[0:n]` abstracted (`xs[n-1]` is `#0`).
-pub fn abstract_fvars_prefix(s: &mut SymM<'_>, e: &Expr, n: usize, xs: &LArray<Expr>) -> Res<Expr> {
-    if !e.has_fvar() {
-        return Ok(e.clone());
-    }
-    let n = n.min(xs.len());
-    if n == 0 {
-        return Ok(e.clone());
-    }
-    let ids: Vec<FVarId> = xs.iter().take(n).map(fvar_id_bang).collect();
-    let to_de_bruijn = |fvar_id: &FVarId| {
-        let mut bidx = 0;
-        let mut i = n - 1;
-        loop {
-            if ids[i] == *fvar_id {
-                return Some(bidx);
-            } else if i > 0 {
-                bidx += 1;
-                i -= 1;
-            } else {
-                return None;
-            }
-        }
-    };
-    let (lctx, max_fvar) = lctx_and_max_fvar(s);
-    let min = ids[0].clone();
-    lift_builder(s, |b| {
-        abstract_fvars_core(b, e, &lctx, &max_fvar, &min, to_de_bruijn)
-    })
-}
-
 /// `abstractFVars e xs` (`abstractFVarsRange e 0 xs`).
 pub fn abstract_fvars(s: &mut SymM<'_>, e: &Expr, xs: &LArray<Expr>) -> Res<Expr> {
     abstract_fvars_range(s, e, 0, xs)
@@ -170,7 +139,8 @@ fn mk_binders_fvars_s(s: &mut SymM<'_>, xs: &LArray<Expr>, e: &Expr, lambda: boo
         let decl =
             crate::meta::meta_basic::exports::fvar_id_get_decl(s.inner_mut(), fvar_id_bang(x))?;
         let (user_name, bi, ty) = decl_parts(&decl);
-        let ty = abstract_fvars_prefix(s, &ty, i, xs)?;
+        // v4.35.0 abstracts `xs[i:]` in the binder's type (`abstractFVarsRange decl.type i xs`).
+        let ty = abstract_fvars_range(s, &ty, i, xs)?;
         b = if lambda {
             mk_lambda_s(s, user_name, bi, ty, b)?
         } else {
@@ -201,17 +171,6 @@ pub fn entry_abstract_fvars_range(
     xs: LArray<Expr>,
 ) -> Res<Expr> {
     abstract_fvars_range(s, &e, crate::sym::loose_bvars_s::small(&start), &xs)
-}
-
-/// `abstractFVarsPrefix e n xs`.
-#[lean_obj::lean_export("Lean.Meta.Sym.abstractFVarsPrefix", boxed)]
-pub fn entry_abstract_fvars_prefix(
-    s: &mut SymM<'_>,
-    e: Expr,
-    n: Nat,
-    xs: LArray<Expr>,
-) -> Res<Expr> {
-    abstract_fvars_prefix(s, &e, crate::sym::loose_bvars_s::small(&n), &xs)
 }
 
 /// `abstractFVars e xs`.

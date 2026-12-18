@@ -7,7 +7,7 @@
 //! its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::sym::eta::eta_reduce;
-use crate::sym::offset::{is_offset2, is_quasi_offset};
+use crate::sym::offset::is_offset2;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::Prod;
 use lean_types::init::prelude::{BEq, Name};
@@ -109,7 +109,7 @@ fn push_args(
             Key::arrow()
         }
         ExprView::Const { decl_name, .. } => {
-            if !root && (is_offset2(decl_name, e) || is_quasi_offset(e)) {
+            if !root && is_offset2(decl_name, e) {
                 return Key::star();
             }
             let n = get_app_num_args(e);

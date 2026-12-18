@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/SynthInstance.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/SynthInstance.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): type class synthesis for `sym`, with core's builtin `Nat`/`Int`
 //! instances (`getBuiltinInstance?`) and the instances registered by satellite modules
 //! (`registerInstance`) taking precedence.
@@ -151,7 +151,6 @@ pub fn builtin_insts() -> lean_types::lean_std::data::hash_map::basic::HashMap<E
         crate::data::vocab::expr::mk_app3(c(cls, 3), a, b, r)
     };
     let u = |cls: &str, a: Expr| crate::data::vocab::expr::mk_app(c(cls, 1), a);
-    let pow = |a: Expr, b: Expr| crate::data::vocab::expr::mk_app2(c("Pow", 2), a, b);
     let entries: Vec<(Expr, Expr)> = vec![
         (
             h("HAdd", nat(), nat(), nat()),
@@ -186,48 +185,6 @@ pub fn builtin_insts() -> lean_types::lean_std::data::hash_map::basic::HashMap<E
         (
             h("HPow", nat(), nat(), nat()),
             crate::lean_globals::lean::expr::NAT_MK_INST_H_POW
-                .get()
-                .clone(),
-        ),
-        (
-            u("Add", nat()),
-            crate::lean_globals::lean::expr::NAT_MK_INST_ADD
-                .get()
-                .clone(),
-        ),
-        (
-            u("Sub", nat()),
-            crate::lean_globals::lean::expr::NAT_MK_INST_SUB
-                .get()
-                .clone(),
-        ),
-        (
-            u("Mul", nat()),
-            crate::lean_globals::lean::expr::NAT_MK_INST_MUL
-                .get()
-                .clone(),
-        ),
-        (
-            u("Div", nat()),
-            crate::lean_globals::lean::expr::NAT_MK_INST_DIV
-                .get()
-                .clone(),
-        ),
-        (
-            u("Mod", nat()),
-            crate::lean_globals::lean::expr::NAT_MK_INST_MOD
-                .get()
-                .clone(),
-        ),
-        (
-            pow(nat(), nat()),
-            crate::lean_globals::lean::expr::NAT_MK_INST_POW
-                .get()
-                .clone(),
-        ),
-        (
-            u("NatPow", nat()),
-            crate::lean_globals::lean::expr::MK_INST_NAT_POW
                 .get()
                 .clone(),
         ),
@@ -278,52 +235,6 @@ pub fn builtin_insts() -> lean_types::lean_std::data::hash_map::basic::HashMap<E
             crate::lean_globals::lean::expr::INT_MK_INST_H_POW
                 .get()
                 .clone(),
-        ),
-        (
-            u("Add", int()),
-            crate::lean_globals::lean::expr::INT_MK_INST_ADD
-                .get()
-                .clone(),
-        ),
-        (
-            u("Sub", int()),
-            crate::lean_globals::lean::expr::INT_MK_INST_SUB
-                .get()
-                .clone(),
-        ),
-        (
-            u("Mul", int()),
-            crate::lean_globals::lean::expr::INT_MK_INST_MUL
-                .get()
-                .clone(),
-        ),
-        (
-            u("Div", int()),
-            crate::lean_globals::lean::expr::INT_MK_INST_DIV
-                .get()
-                .clone(),
-        ),
-        (
-            u("Mod", int()),
-            crate::lean_globals::lean::expr::INT_MK_INST_MOD
-                .get()
-                .clone(),
-        ),
-        (
-            pow(int(), nat()),
-            crate::lean_globals::lean::expr::MK_INST_POW_NAT
-                .get()
-                .clone(),
-        ),
-        (
-            u("NatPow", int()),
-            crate::lean_globals::lean::expr::INT_MK_INST_POW
-                .get()
-                .clone(),
-        ),
-        (
-            u("Neg", int()),
-            crate::lean_globals::lean::expr::MK_INST_NEG.get().clone(),
         ),
         (
             u("LT", int()),

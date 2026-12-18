@@ -1,9 +1,8 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Util.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Util.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): preprocessing goals into `SymM`'s invariants (`preprocessExpr`,
 //! `preprocessLCtx`, `preprocessMVar`), the maximal-sharing debug checks, and
 //! `levelsAlreadyNormalized`.
 //!
-//! Still compiled: the monad-generic `withLocalDeclS` and `withLetDeclS` (with a continuation).
 //! `normalizeLevels` runs the Rust `Core.transform`. Safe code over
 //! lean-types handles and lean-containers; its C
 //! entries are generated (by its `#[lean_export]` attributes).

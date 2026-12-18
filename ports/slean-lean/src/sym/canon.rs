@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Canon.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Canon.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): the type-directed canonicalizer (`Sym.canon`): types and instances
 //! normalized, instances re-synthesized, targeted reductions (projections, `match`/`ite`/`cond`,
 //! `Nat` arithmetic, numerals of wrapping types) applied.
@@ -41,7 +41,6 @@ name! {
     BITVEC_OF_NAT_LT = "BitVec.ofNatLT",
     FIN = "Fin",
     FIN_OF_NAT = "Fin.ofNat",
-    CHAR_OF_NAT = "Char.ofNat",
     TRUE = "True",
     FALSE = "False",
     EQ = "Eq",
@@ -101,24 +100,11 @@ pub fn norm_of_nat_args_q(m: &mut MetaM<'_>, args: &[Expr]) -> Res<Option<Vec<Ex
     Ok(None)
 }
 
-/// `normNumLit? e`: a numeral of a wrapping type in its canonical `OfNat.ofNat` form (or a
-/// character literal).
+/// `normNumLit? e`: a numeral of a wrapping type in its canonical `OfNat.ofNat` form.
 pub fn norm_num_lit_q(m: &mut MetaM<'_>, e: &Expr) -> Res<Option<Expr>> {
     let (f, args) = spine(e);
-    if let Some([w, a]) = app_of(&f, &args, BITVEC_OF_NAT.get(), 2) {
-        if let Some(r) = bit_vec_of_nat_form(m, e)? {
-            return Ok(Some(r));
-        }
-        let Some(v) = crate::meta::lit_values::exports::get_nat_value_q(m, a)?
-            .get()
-            .cloned()
-        else {
-            return Ok(None);
-        };
-        let ty = Expr::app(mk_const0(BITVEC.get()), w.clone());
-        return Ok(Some(crate::meta::app_builder::exports::mk_numeral(
-            m, ty, v,
-        )?));
+    if app_of(&f, &args, BITVEC_OF_NAT.get(), 2).is_some() {
+        return bit_vec_of_nat_form(m, e);
     }
     if app_of(&f, &args, BITVEC_OF_NAT_LT.get(), 3).is_some() {
         return bit_vec_of_nat_form(m, e);
@@ -171,32 +157,7 @@ pub fn norm_num_lit_q(m: &mut MetaM<'_>, e: &Expr) -> Res<Option<Expr>> {
             v.modulo(&md),
         )?));
     }
-    if let Some([n]) = app_of(&f, &args, CHAR_OF_NAT.get(), 1) {
-        if crate::data::vocab::expr::is_char_lit(e) {
-            return Ok(None);
-        }
-        let Some(v) = crate::meta::lit_values::exports::get_nat_value_q(m, n)?
-            .get()
-            .cloned()
-        else {
-            return Ok(None);
-        };
-        return Ok(Some(char_to_expr(&v)));
-    }
     Ok(None)
-}
-
-/// `toExpr (Char.ofNat v)`: `Char.ofNat (nat_lit c)` for the character `Char.ofNat v`.
-fn char_to_expr(v: &Nat) -> Expr {
-    // `Char.ofNat n` is `n` when it is a valid scalar value, else `'\0'`.
-    let c = match v.to_u64() {
-        Some(n) if n < 0xd800 || (0xdfff < n && n < 0x110000) => n,
-        _ => 0,
-    };
-    Expr::app(
-        mk_const0(CHAR_OF_NAT.get()),
-        crate::data::vocab::expr::mk_raw_nat_lit(Nat::from_u64(c)),
-    )
 }
 
 /// `normNumLit?.bitVecOfNatForm e`.
@@ -463,35 +424,20 @@ fn canon_inside_type_prime(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
 }
 
 /// `canon.canonInstCore e type report`.
-fn canon_inst_core(s: &mut SymM<'_>, it: bool, e: &Expr, ty: &Expr, report: bool) -> Res<Expr> {
-    if let Some(inst) = synth_instance_q(s, ty.clone())?.get().cloned() {
-        return check_def_eq_inst(s, e, &inst);
-    }
-    if let ExprView::Const { decl_name, .. } = e.get_app_fn().view() {
-        let env = meta(s).inner().env();
-        if let Some(info) =
-            crate::core::proj_fns::get_projection_fn_info_q(env, decl_name.clone()).get()
-        {
-            if is_app(e) && info.from_class() {
-                return canon_app_default(s, it, e);
-            }
+fn canon_inst_core(s: &mut SymM<'_>, e: &Expr, ty: &Expr, report: bool) -> Res<Expr> {
+    let Some(inst) = synth_instance_q(s, ty.clone())?.get().cloned() else {
+        if report {
+            let msg = crate::m!(
+                "failed to canonicalize instance",
+                crate::core::rt::message::indent_expr(e),
+                "\nfailed to synthesize",
+                crate::core::rt::message::indent_expr(ty)
+            );
+            report_issue_if_verbose(s, msg)?;
         }
-    }
-    if report {
-        let msg = crate::m!(
-            "failed to canonicalize instance",
-            crate::core::rt::message::indent_expr(e),
-            "\nfailed to synthesize",
-            crate::core::rt::message::indent_expr(ty)
-        );
-        report_issue_if_verbose(s, msg)?;
-    }
-    Ok(e.clone())
-}
-
-/// `e.isApp`.
-fn is_app(e: &Expr) -> bool {
-    matches!(e.view(), ExprView::App { .. })
+        return Ok(e.clone());
+    };
+    check_def_eq_inst(s, e, &inst)
 }
 
 /// `canon.canonInst' e report`: an instance re-synthesized, without the cache.
@@ -501,7 +447,7 @@ fn canon_inst_prime(s: &mut SymM<'_>, it: bool, e: &Expr, report: bool) -> Res<E
         return Ok(e.clone());
     }
     let ty2 = canon_inside_type_prime(s, it, &ty)?;
-    canon_inst_core(s, it, e, &ty2, report)
+    canon_inst_core(s, e, &ty2, report)
 }
 
 /// `canon.canonInst e report`.
@@ -522,7 +468,7 @@ fn canon_inst_prop(
     with_caching(s, it, e, |s| {
         let prop2 = canon(s, it, prop)?;
         if it {
-            return canon_inst_core(s, it, h, &prop2, false);
+            return canon_inst_core(s, h, &prop2, false);
         }
         let h2 = synth_instance_q(s, prop2.clone())?
             .get()
@@ -549,7 +495,7 @@ fn canon_inst_dec_prime(
     let prop2 = canon(s, it, prop)?;
     let ty = Expr::app(mk_const0(DECIDABLE.get()), prop2.clone());
     if it {
-        return canon_inst_core(s, it, inst, &ty, false);
+        return canon_inst_core(s, inst, &ty, false);
     }
     let inst2 = synth_instance_q(s, ty)?
         .get()
@@ -862,7 +808,6 @@ fn post_reduce(s: &mut SymM<'_>, it: bool, e: Expr) -> Res<Expr> {
         || decl_name == BITVEC_OF_NAT_LT.get()
         || decl_name == FIN_OF_NAT.get()
         || decl_name == OF_NAT.get()
-        || decl_name == CHAR_OF_NAT.get()
     {
         return match norm_num_lit_q(meta(s), &e)? {
             Some(e2) => canon(s, it, &e2),

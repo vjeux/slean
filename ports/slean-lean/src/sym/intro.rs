@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Intro.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Intro.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): `intro` for symbolic simulation (`introCore`, `intros`, `introN`),
 //! with the new free variables in the hash-consing table and the hypotheses' types maximally
 //! shared.
@@ -17,7 +17,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, MVarId};
-use lean_types::lean::local_context::LocalContext;
+use lean_types::lean::local_context::{LocalContext, LocalDeclKind};
 use lean_types::lean::meta::sym::intro::IntrosResult;
 use lean_types::lean::metavar_context::{DelayedMetavarAssignment, LocalInstance, MetavarDecl};
 use lean_types::monad::{MetaM, SymM};
@@ -210,14 +210,13 @@ pub fn intro_core(
                 let t = instantiate_rev_s(s, &binder_type, &LArray::from_vec(fvars.clone()))?;
                 let fvar_id = s.inner_mut().mk_fresh_fvar_id();
                 let user_name = mk_name(s, names, &lctx, &binder_name, i, hygienic)?;
-                let kind = crate::data::vocab::local_context::kind_of_binder_name(&user_name);
                 lctx = crate::data::vocab::local_context::mk_local_decl(
                     lctx,
                     fvar_id.clone(),
                     user_name,
                     t.clone(),
                     lean_types::lean::expr::BinderInfo::from_repr(binder_info as u8),
-                    kind,
+                    LocalDeclKind::Default,
                 );
                 let fvar = mk_fvar_s(s, fvar_id)?;
                 fvars.push(fvar.clone());
@@ -243,7 +242,6 @@ pub fn intro_core(
                 let v = instantiate_rev_s(s, &value, &subst)?;
                 let fvar_id = s.inner_mut().mk_fresh_fvar_id();
                 let user_name = mk_name(s, names, &lctx, &decl_name, i, hygienic)?;
-                let kind = crate::data::vocab::local_context::kind_of_binder_name(&user_name);
                 lctx = crate::data::vocab::local_context::mk_let_decl(
                     lctx,
                     fvar_id.clone(),
@@ -251,7 +249,7 @@ pub fn intro_core(
                     t.clone(),
                     v,
                     false,
-                    kind,
+                    LocalDeclKind::Default,
                 );
                 let fvar = mk_fvar_s(s, fvar_id)?;
                 fvars.push(fvar.clone());

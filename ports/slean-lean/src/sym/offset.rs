@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Offset.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Offset.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): `Nat` expressions as a base plus a constant offset.
 //!
 //! On lean-types' handles (SAFETY.md); the entry points
@@ -121,17 +121,6 @@ pub fn is_offset(e: &Expr) -> bool {
     }
 }
 
-/// `isQuasiOffset p`: `a + k` over `Nat` with loose bound variables in `k`.
-pub fn is_quasi_offset(p: &Expr) -> bool {
-    let (head, args) = spine(p);
-    match app_of(&head, &args, HADD.get(), 6) {
-        Some([ty, _, _, _, _, k]) => {
-            is_nat_type(ty) && crate::data::vocab::expr::has_loose_bvars(k)
-        }
-        _ => false,
-    }
-}
-
 /// `isOffset' declName p`.
 pub fn is_offset2(decl_name: &Name, p: &Expr) -> bool {
     is_succ_or_add(decl_name) && is_offset(p)
@@ -201,11 +190,6 @@ pub fn entry_is_offset_opt2(decl_name: &Name, p: Expr) -> Obj {
 #[lean_obj::lean_export("Lean.Meta.Sym.isOffset", boxed)]
 pub fn entry_is_offset(e: Expr) -> bool {
     is_offset(&e)
-}
-
-#[lean_obj::lean_export("Lean.Meta.Sym.isQuasiOffset", boxed)]
-pub fn entry_is_quasi_offset(p: Expr) -> bool {
-    is_quasi_offset(&p)
 }
 
 #[lean_obj::lean_export("Lean.Meta.Sym.isOffset'", boxed)]
