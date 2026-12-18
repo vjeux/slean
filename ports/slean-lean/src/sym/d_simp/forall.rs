@@ -1,11 +1,11 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/DSimp/Forall.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/DSimp/Forall.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): `dsimp` on a `∀` telescope, binder types included.
 //!
 //! Safe code over lean-types handles; its C entries are generated (by its
 //! `#[lean_export]` attributes).
 
 use crate::sym::abstract_s::mk_forall_fvars_s;
-use crate::sym::d_simp::d_simp_m::{Res, dsimp, sym, with_local_decl_s};
+use crate::sym::d_simp::d_simp_m::{Res, dsimp, sym, with_local_decl};
 use crate::sym::instantiate_s::instantiate_rev_beta_s;
 use lean_obj::LArray;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -32,13 +32,13 @@ fn go(d: &mut DSimpM<'_>, e: Expr, mut fvars: Vec<Expr>, modified: bool) -> Res<
             let dom =
                 instantiate_rev_beta_s(sym(d), binder_type, &LArray::from_vec(fvars.clone()))?;
             match dsimp(d, dom.clone())?.view() {
-                ResultView::Rfl { .. } => with_local_decl_s(d, n, binder_info, dom, |d, x| {
+                ResultView::Rfl { .. } => with_local_decl(d, n, binder_info, dom, |d, x| {
                     fvars.push(x);
                     go(d, b, fvars, modified)
                 }),
                 ResultView::Step { e_prime, .. } => {
                     let dom2 = e_prime.clone();
-                    with_local_decl_s(d, n, binder_info, dom2, |d, x| {
+                    with_local_decl(d, n, binder_info, dom2, |d, x| {
                         fvars.push(x);
                         go(d, b, fvars, true)
                     })

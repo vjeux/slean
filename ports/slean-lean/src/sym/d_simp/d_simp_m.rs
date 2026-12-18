@@ -139,32 +139,26 @@ fn with_new_fvar<R>(
     k: impl FnOnce(&mut DSimpM<'_>, Expr) -> Res<R>,
 ) -> Res<R> {
     use crate::meta::basic::{LocalDeclExt, MetaOps};
-    let fvar = Expr::fvar(fvar_id.clone());
-    // `withLocalDeclS`' continuation: the variable registered in the share set.
-    let run = |d: &mut DSimpM<'_>| -> Res<R> {
-        let x = crate::sym::alpha_share_builder::mk_fvar_s(sym(d), fvar_id)?;
-        k(d, x)
-    };
+    let fvar = Expr::fvar(fvar_id);
     match meta(d).is_class(ty)? {
-        None => run(d),
+        None => k(d, fvar),
         Some(class_name) => {
             let decl = meta(d).get_fvar_local_decl(&fvar)?;
             if decl.is_implementation_detail() {
-                return run(d);
+                return k(d, fvar);
             }
             let m = meta(d);
             let insts = m.local_instances().clone().push(
                 lean_types::lean::metavar_context::LocalInstance::mk(class_name, fvar.clone()),
             );
             let ctx = m.ctx().clone().with_local_instances(insts);
-            with_meta_ctx(d, &ctx, run)
+            with_meta_ctx(d, &ctx, |d| k(d, fvar))
         }
     }
 }
 
-/// `withLocalDeclS n bi type k` (`Sym.withLocalDeclS`, `withLocalDecl`'s variable added to
-/// the share set) in `DSimpM`.
-pub fn with_local_decl_s<R>(
+/// `withLocalDecl n bi type k` in `DSimpM`.
+pub fn with_local_decl<R>(
     d: &mut DSimpM<'_>,
     n: lean_types::init::prelude::Name,
     bi: lean_types::lean::expr::BinderInfo,
@@ -186,8 +180,8 @@ pub fn with_local_decl_s<R>(
     with_meta_ctx(d, &ctx, |d| with_new_fvar(d, fvar_id, ty, k))
 }
 
-/// `withLetDeclS n type val k nondep` (`Sym.withLetDeclS`) in `DSimpM`.
-pub fn with_let_decl_s<R>(
+/// `withLetDecl n type val k nondep` in `DSimpM`.
+pub fn with_let_decl<R>(
     d: &mut DSimpM<'_>,
     n: lean_types::init::prelude::Name,
     ty: Expr,

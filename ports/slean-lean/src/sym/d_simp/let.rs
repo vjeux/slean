@@ -1,10 +1,10 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/DSimp/Let.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/DSimp/Let.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): `dsimp` on a `let`/`have` telescope, types and values included.
 //!
 //! Safe code over lean-types handles; its C entries
 //! are generated (by its `#[lean_export]` attributes).
 
-use crate::sym::d_simp::d_simp_m::{Res, dsimp, meta, sym, with_let_decl_s};
+use crate::sym::d_simp::d_simp_m::{Res, dsimp, meta, sym, with_let_decl};
 use crate::sym::instantiate_s::instantiate_rev_beta_s;
 use lean_obj::LArray;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -49,7 +49,7 @@ fn go(d: &mut DSimpM<'_>, e: Expr, mut fvars: Vec<Expr>, modified: bool) -> Res<
             let (t2, ct) = result_expr(&t, &rt);
             let (v2, cv) = result_expr(&v, &rv);
             let modified = modified || ct || cv;
-            with_let_decl_s(d, n, t2, v2, nondep, |d, x| {
+            with_let_decl(d, n, t2, v2, nondep, |d, x| {
                 fvars.push(x);
                 go(d, b, fvars, modified)
             })
