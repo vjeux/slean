@@ -2,7 +2,7 @@
 //! `SLEAN_TUNE=fork-server=on`, until the benchmark of every use case picks; then the key goes,
 //! spec 006 FR11).
 //!
-//! A `lean` whose command line runs a file (its last argument a `.lean` file, no option that
+//! A `lean` whose command line runs a file (one of its arguments a `.lean` file, no option that
 //! changes the process: `worker_decline`'s) asks the fork server of its environment for a process
 //! forked from it, which runs `lean <args>` in its directory, its standard streams relayed to this
 //! one's, and exits with its exit code: the language server's zygote (spec 042 FR1) and its shim's
@@ -31,7 +31,8 @@ pub fn client(args: &[String]) -> Option<i32> {
     if slean_base::env::tune::<String>("fork-server").as_deref() != Some("on") {
         return None;
     }
-    if !args.last().is_some_and(|a| a.ends_with(".lean")) {
+    // A file's run: Lake's module runs name the file before their output options.
+    if !args.iter().any(|a| a.ends_with(".lean")) {
         return None;
     }
     let cwd = std::env::current_dir().ok()?;
