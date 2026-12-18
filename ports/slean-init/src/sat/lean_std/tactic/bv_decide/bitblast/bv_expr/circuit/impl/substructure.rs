@@ -45,10 +45,6 @@ fn empty_map() -> Obj {
 
 /// `BVLogicalExpr.Cache.empty`: `⟨.empty, {}⟩`, the expression cache (`BVExpr.Cache.empty`, its
 /// map) and the logical-expression map both empty.
-#[lean_obj::lean_export(
-    "Std.Tactic.BVDecide.BVLogicalExpr.Cache.empty",
-    module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Substructure"
-)]
 pub fn cache_empty() -> Cache {
     Cache::mk(
         ExprCache::from_obj(empty_map()),
@@ -99,15 +95,45 @@ fn cache_insert(cache: Cache, expr: BVLogicalExpr, r: R) -> Cache {
     cache.with_map(Value::from_obj(map))
 }
 
-/// `Cache.get? cache expr`.
-#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.Cache.get?")]
-pub fn entry_cache_get(cache: Cache, expr: BVLogicalExpr) -> lean_types::Option<Ref<BVBit>> {
-    lean_types::Option::from_option(cache_get(&cache, &expr).map(|r| lean_obj::retype(r.to_ref())))
+/// `BVLogicalExpr.Cache.empty aig` (v4.37: over the AIG it caches).
+#[lean_obj::lean_export(
+    "Std.Tactic.BVDecide.BVLogicalExpr.Cache.empty",
+    boxed,
+    red_arg(void),
+    red_arg_boxed
+)]
+pub fn entry_cache_empty(_aig: &AIG<BVBit>) -> Cache {
+    cache_empty()
 }
 
-/// `Cache.insert cache expr ref`.
-#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.Cache.insert")]
-pub fn entry_cache_insert(cache: Cache, expr: BVLogicalExpr, r: Ref<BVBit>) -> Cache {
+/// `Cache.get? aig cache expr`.
+#[lean_obj::lean_export(
+    "Std.Tactic.BVDecide.BVLogicalExpr.Cache.get?",
+    boxed,
+    red_arg(x1 borrowed, x2),
+    red_arg_boxed
+)]
+pub fn entry_cache_get(
+    _aig: &AIG<BVBit>,
+    cache: &Cache,
+    expr: BVLogicalExpr,
+) -> lean_types::Option<Ref<BVBit>> {
+    lean_types::Option::from_option(cache_get(cache, &expr).map(|r| lean_obj::retype(r.to_ref())))
+}
+
+/// `Cache.insert aig cache expr ref`.
+#[lean_obj::lean_export(
+    "Std.Tactic.BVDecide.BVLogicalExpr.Cache.insert",
+    boxed,
+    red_arg(x1, x2, x3 borrowed),
+    red_arg_boxed
+)]
+pub fn entry_cache_insert(
+    _aig: &AIG<BVBit>,
+    cache: Cache,
+    expr: BVLogicalExpr,
+    r: &Ref<BVBit>,
+) -> Cache {
     use lean_types::lean_std::sat::aig::basic::RefApi as _;
     let r = R {
         gate: r.gate().to_u64().expect("bv_decide: a Ref indexes the AIG"),
@@ -116,10 +142,10 @@ pub fn entry_cache_insert(cache: Cache, expr: BVLogicalExpr, r: Ref<BVBit>) -> C
     cache_insert(cache, expr, r)
 }
 
-/// `Cache.cast cache h`: the same cache over the extended AIG (`exprs.cast h`, the map as it is:
-/// both are their maps, the proofs erased).
-#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.Cache.cast")]
-pub fn entry_cache_cast(cache: Cache) -> Cache {
+/// `Cache.cast aig1 aig2 cache h`: the same cache over the extended AIG (`exprs.cast h`, the map
+/// as it is: both are their maps, the proofs erased).
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.Cache.cast", boxed, red_arg(x2))]
+pub fn entry_cache_cast(_aig1: &AIG<BVBit>, _aig2: &AIG<BVBit>, cache: Cache, _h: Obj) -> Cache {
     cache
 }
 

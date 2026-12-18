@@ -498,7 +498,12 @@ pub fn entry_pull_exists(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 }
 
 /// `pullForall e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.pullForall", boxed)]
+#[lean_obj::lean_export(
+    "Lean.Meta.Sym.Simp.pullForall",
+    boxed,
+    red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void),
+    red_arg_boxed
+)]
 pub fn entry_pull_forall(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     pull_forall(d, &e)
 }

@@ -188,29 +188,29 @@ pub fn entry_inc(o: Offset, k: &Nat) -> Offset {
     inc(&o, k)
 }
 
-#[lean_obj::lean_export("Lean.Meta.Sym.isOffset?")]
-pub fn entry_is_offset_opt(e: Expr) -> Obj {
-    LOption::from_option(is_offset_opt(&e)).into_obj()
+#[lean_obj::lean_export("Lean.Meta.Sym.isOffset?", boxed)]
+pub fn entry_is_offset_opt(e: &Expr) -> Obj {
+    LOption::from_option(is_offset_opt(e)).into_obj()
 }
 
 #[lean_obj::lean_export("Lean.Meta.Sym.isOffset?'", boxed)]
-pub fn entry_is_offset_opt2(decl_name: &Name, p: Expr) -> Obj {
-    LOption::from_option(is_offset_opt2(decl_name, &p)).into_obj()
+pub fn entry_is_offset_opt2(decl_name: &Name, p: &Expr) -> Obj {
+    LOption::from_option(is_offset_opt2(decl_name, p)).into_obj()
 }
 
 #[lean_obj::lean_export("Lean.Meta.Sym.isOffset", boxed)]
-pub fn entry_is_offset(e: Expr) -> bool {
-    is_offset(&e)
+pub fn entry_is_offset(e: &Expr) -> bool {
+    is_offset(e)
 }
 
 #[lean_obj::lean_export("Lean.Meta.Sym.isQuasiOffset", boxed)]
-pub fn entry_is_quasi_offset(p: Expr) -> bool {
-    is_quasi_offset(&p)
+pub fn entry_is_quasi_offset(p: &Expr) -> bool {
+    is_quasi_offset(p)
 }
 
 #[lean_obj::lean_export("Lean.Meta.Sym.isOffset'", boxed)]
-pub fn entry_is_offset2(decl_name: &Name, p: Expr) -> bool {
-    is_offset2(decl_name, &p)
+pub fn entry_is_offset2(decl_name: &Name, p: &Expr) -> bool {
+    is_offset2(decl_name, p)
 }
 
 #[lean_obj::lean_export("Lean.Meta.Sym.toOffset")]

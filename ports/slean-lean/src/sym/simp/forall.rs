@@ -957,10 +957,7 @@ pub fn simp_forall(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 }
 
 /// `mkForallCongrFor xs` (the compiled signature's argument forms).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.Forall.0.Lean.Meta.Sym.Simp.mkForallCongrFor",
-    boxed
-)]
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.mkForallCongrFor", boxed)]
 pub fn entry_mk_forall_congr_for(m: &mut MetaM<'_>, xs: LArray<Expr>) -> Res<Expr> {
     mk_forall_congr_for(m, &xs)
 }

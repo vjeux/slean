@@ -538,10 +538,10 @@ pub mod exports {
 
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.epr",
-        decl = "Lean.Elab.Tactic.Epr.evalEpr",
-        lean_src = "Lean/Elab/Tactic/Epr.lean:20"
+        decl = "_private.Lean.Elab.Tactic.Epr.0.Lean.Elab.Tactic.Epr.evalEpr",
+        lean_src = "Lean/Elab/Tactic/Epr.lean:21"
     )]
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Epr.evalEpr", boxed)]
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Epr.0.Lean.Elab.Tactic.Epr.evalEpr", boxed)]
     pub fn eval_epr(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_epr(t, &stx)

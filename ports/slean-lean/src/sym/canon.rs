@@ -1022,7 +1022,9 @@ pub fn entry_norm_num_lit_q(m: &mut MetaM<'_>, e: Expr) -> Res<LOption<Expr>> {
 /// `normOfNatArgs? args`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.normOfNatArgs?",
-    boxed
+    boxed,
+    red_arg(x0, x2 borrowed, void),
+    red_arg_boxed
 )]
 pub fn entry_norm_of_nat_args_q(
     m: &mut MetaM<'_>,
@@ -1036,8 +1038,8 @@ pub fn entry_norm_of_nat_args_q(
 
 /// `isTrueCond e`.
 #[lean_obj::lean_export("_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.isTrueCond", boxed)]
-pub fn entry_is_true_cond(e: Expr) -> bool {
-    is_true_cond(&e)
+pub fn entry_is_true_cond(e: &Expr) -> bool {
+    is_true_cond(e)
 }
 
 /// `isFalseCond e`.
@@ -1045,8 +1047,8 @@ pub fn entry_is_true_cond(e: Expr) -> bool {
     "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.isFalseCond",
     boxed
 )]
-pub fn entry_is_false_cond(e: Expr) -> bool {
-    is_false_cond(&e)
+pub fn entry_is_false_cond(e: &Expr) -> bool {
+    is_false_cond(e)
 }
 
 // ----- `instReprShouldCanonResult` (private): `⟨fun r _ => r's name⟩`, a closure of its exported

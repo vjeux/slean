@@ -277,7 +277,6 @@ fn num_bound(num: &lean_types::Option<Nat>) -> Option<usize> {
 
 /// `mkBackwardRuleFromDecl declName num?`: the rule of the theorem `declName` (at most `num?`
 /// arguments).
-#[lean_obj::lean_export("Lean.Meta.Sym.mkBackwardRuleFromDecl", boxed)]
 pub fn mk_backward_rule_from_decl(
     m: &mut lean_types::monad::MetaM<'_>,
     decl_name: Name,
@@ -291,7 +290,6 @@ pub fn mk_backward_rule_from_decl(
 
 /// `mkBackwardRuleFromExpr e levelParams num?`: the rule of the proof `e`, its universe
 /// parameters renamed to the pattern's.
-#[lean_obj::lean_export("Lean.Meta.Sym.mkBackwardRuleFromExpr", boxed)]
 pub fn mk_backward_rule_from_expr(
     m: &mut lean_types::monad::MetaM<'_>,
     e: Expr,
@@ -312,4 +310,26 @@ pub fn mk_backward_rule_from_expr(
         .fold(lean_types::List::nil(), |l, u| lean_types::List::cons(u, l));
     let e = crate::meta::imports::expr_instantiate_level_params(&e, &level_params, &us);
     Ok(BackwardRule::mk(e, pattern, result_pos))
+}
+
+/// `mkBackwardRuleFromDecl declName num?` (v4.37's argument forms: `num?` owned).
+#[lean_obj::lean_export("Lean.Meta.Sym.mkBackwardRuleFromDecl", boxed)]
+pub fn entry_mk_backward_rule_from_decl(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: Name,
+    num: lean_types::Option<Nat>,
+) -> Res<BackwardRule> {
+    mk_backward_rule_from_decl(m, decl_name, &num)
+}
+
+/// `mkBackwardRuleFromExpr e levelParams num?` (v4.37's argument forms: `levelParams` borrowed,
+/// `num?` owned).
+#[lean_obj::lean_export("Lean.Meta.Sym.mkBackwardRuleFromExpr", boxed)]
+pub fn entry_mk_backward_rule_from_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: Expr,
+    level_params: &lean_types::List<Name>,
+    num: lean_types::Option<Nat>,
+) -> Res<BackwardRule> {
+    mk_backward_rule_from_expr(m, e, level_params.clone(), &num)
 }

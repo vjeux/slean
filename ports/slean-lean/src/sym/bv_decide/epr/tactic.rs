@@ -242,7 +242,7 @@ fn skolem_step(s: &mut SymM<'_>, g: &MVarId, hyp: &Hyp) -> Res<Option<(MVarId, H
             .collect();
         let [g2] = goals.as_slice() else {
             crate::sym::sym_m::lean_panic(
-                "PANIC at _private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.skolemize.skolemStep Lean.Meta.Tactic.Epr:125:15: unreachable code has been reached",
+                "PANIC at _private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.skolemize.skolemStep Lean.Meta.Tactic.Epr:126:30: unreachable code has been reached",
             );
             return Ok(None);
         };
@@ -254,7 +254,7 @@ fn skolem_step(s: &mut SymM<'_>, g: &MVarId, hyp: &Hyp) -> Res<Option<(MVarId, H
             }
             _ => {
                 crate::sym::sym_m::lean_panic(
-                    "PANIC at _private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.skolemize.skolemStep Lean.Meta.Tactic.Epr:126:15: unreachable code has been reached",
+                    "PANIC at _private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.skolemize.skolemStep Lean.Meta.Tactic.Epr:127:54: unreachable code has been reached",
                 );
                 return Ok(None);
             }
@@ -348,4 +348,99 @@ fn epr_body(m: &mut MetaM<'_>, g: MVarId, cfg: TacticContext) -> Res<()> {
 #[lean_obj::lean_export("Lean.Meta.Tactic.epr", boxed)]
 pub fn entry_epr(m: &mut MetaM<'_>, g: MVarId, cfg: TacticContext) -> Res<()> {
     epr(m, g, cfg)
+}
+
+// ----- C entries of the private helpers (v4.37's argument forms)
+
+/// `addNonempty g`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.addNonempty",
+    boxed
+)]
+pub fn entry_add_nonempty(s: &mut SymM<'_>, g: MVarId) -> Res<()> {
+    add_nonempty(s, &g)
+}
+
+/// `nnf hyps cfg`.
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.nnf", boxed)]
+pub fn entry_nnf(s: &mut SymM<'_>, hyps: LArray<Hyp>, cfg: &TacticContext) -> Res<LArray<Hyp>> {
+    Ok(LArray::from_vec(nnf_hyps(
+        s,
+        hyps.iter().cloned().collect(),
+        cfg,
+    )?))
+}
+
+/// `andFlatten hyps`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.andFlatten",
+    boxed
+)]
+pub fn entry_and_flatten(s: &mut SymM<'_>, hyps: &LArray<Hyp>) -> Res<LArray<Hyp>> {
+    Ok(LArray::from_vec(and_flatten(
+        s,
+        hyps.iter().cloned().collect(),
+    )?))
+}
+
+/// `andFlatten.flattenOne worklist acc`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.andFlatten.flattenOne",
+    boxed
+)]
+pub fn entry_flatten_one(
+    s: &mut SymM<'_>,
+    worklist: lean_types::List<Hyp>,
+    acc: LArray<Hyp>,
+) -> Res<LArray<Hyp>> {
+    let mut out: Vec<Hyp> = acc.iter().cloned().collect();
+    out.extend(and_flatten(s, worklist.iter().cloned().collect())?);
+    Ok(LArray::from_vec(out))
+}
+
+/// `prenexWithExists hyp cfg`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.prenexWithExists",
+    boxed
+)]
+pub fn entry_prenex_with_exists(s: &mut SymM<'_>, hyp: Hyp, cfg: &TacticContext) -> Res<Hyp> {
+    prenex_with_exists(s, hyp, cfg)
+}
+
+/// `prenexWithoutExists hyp cfg`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.prenexWithoutExists",
+    boxed
+)]
+pub fn entry_prenex_without_exists(s: &mut SymM<'_>, hyp: Hyp, cfg: &TacticContext) -> Res<Hyp> {
+    prenex_without_exists(s, hyp, cfg)
+}
+
+/// `skolemize g hyp`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.skolemize",
+    boxed
+)]
+pub fn entry_skolemize(
+    s: &mut SymM<'_>,
+    g: MVarId,
+    hyp: Hyp,
+) -> Res<lean_types::Prod<MVarId, Hyp>> {
+    let (g, hyp) = skolemize(s, g, hyp)?;
+    Ok(lean_types::Prod::new(g, hyp))
+}
+
+/// `skolemize.skolemStep g hyp`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Epr.0.Lean.Meta.Tactic.Epr.skolemize.skolemStep",
+    boxed
+)]
+pub fn entry_skolem_step(
+    s: &mut SymM<'_>,
+    g: MVarId,
+    hyp: Hyp,
+) -> Res<lean_types::Option<lean_types::Prod<MVarId, Hyp>>> {
+    Ok(lean_types::Option::from_option(
+        skolem_step(s, &g, &hyp)?.map(|(g, h)| lean_types::Prod::new(g, h)),
+    ))
 }
