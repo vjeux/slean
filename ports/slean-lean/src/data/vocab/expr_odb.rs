@@ -84,11 +84,11 @@ pub fn get_app_args_n_loop(i: Nat, e: Expr, as_: LArray<Expr>) -> LArray<Expr> {
     let mut e = e;
     while i > 0 {
         let ExprView::App { r#fn, arg } = e.view() else {
-            // `| _, _, _ => panic! "too few arguments at"` (Expr.lean 1246:27): `#[]`
+            // `| _, _, _ => panic! "too few arguments at"` (Expr.lean 1247:27): `#[]`
             let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Expr"),
                 &LString::new("_private.Lean.Expr.0.Lean.Expr.getAppArgsN.loop"),
-                Nat::small(1246),
+                Nat::small(1247),
                 Nat::small(27),
                 &LString::new("too few arguments at"),
             );
@@ -223,7 +223,7 @@ pub fn update_mdata_bang_impl(e: Expr, new_expr: Expr) -> Expr {
         }
         _ => expr_panic(
             "_private.Lean.Expr.0.Lean.Expr.updateMData!Impl",
-            1902,
+            1885,
             17,
             "mdata expected",
         ),
@@ -246,7 +246,7 @@ pub fn update_proj_bang_impl(e: Expr, new_expr: Expr) -> Expr {
         }
         _ => expr_panic(
             "_private.Lean.Expr.0.Lean.Expr.updateProj!Impl",
-            1913,
+            1896,
             18,
             "proj expected",
         ),
@@ -298,7 +298,7 @@ pub mod more_entries {
             }
             _ => super::expr_panic(
                 "_private.Lean.Expr.0.Lean.Expr.updateConst!Impl",
-                1880,
+                1863,
                 18,
                 "constant expected",
             ),
@@ -317,7 +317,7 @@ pub mod more_entries {
             }
             _ => super::expr_panic(
                 "_private.Lean.Expr.0.Lean.Expr.updateSort!Impl",
-                1891,
+                1874,
                 14,
                 "level expected",
             ),
@@ -350,7 +350,7 @@ pub mod more_entries {
             }
             _ => super::expr_panic(
                 "_private.Lean.Expr.0.Lean.Expr.updateForall!Impl",
-                1928,
+                1911,
                 23,
                 "forall expected",
             ),
@@ -509,7 +509,7 @@ pub mod app_spine_entries {
             _ => lean_types::externs::init::prelude::panic_core(
                 crate::lean_globals::lean::expr::INST_INHABITED_EXPR.get(),
                 lean_obj::LString::new(
-                    "PANIC at Lean.Expr.updateApp!Impl Lean.Expr:1864:18: application expected",
+                    "PANIC at Lean.Expr.updateApp!Impl Lean.Expr:1847:18: application expected",
                 ),
             ),
         }
@@ -662,7 +662,7 @@ pub fn update_let_bang_impl(e: Expr, t: Expr, v: Expr, b: Expr, nondep: bool) ->
         }
         _ => expr_panic(
             "_private.Lean.Expr.0.Lean.Expr.updateLet!Impl",
-            1968,
+            1951,
             22,
             "let expression expected",
         ),

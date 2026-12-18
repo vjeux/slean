@@ -299,7 +299,7 @@ pub fn set_binder_info(d: LocalDecl, bi: BinderInfo) -> LocalDecl {
             >(),
             "Lean.LocalContext",
             "Lean.LocalDecl.setBinderInfo",
-            248,
+            237,
             38,
             "unexpected let declaration",
         ),
@@ -917,11 +917,11 @@ pub fn mk_binding(
                 }
             }
             _ => {
-                // `| none => panic! "unknown free variable"` (LocalContext.lean 585:14)
+                // `| none => panic! "unknown free variable"` (LocalContext.lean 576:14)
                 let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                     &lean_obj::LString::new("Lean.LocalContext"),
                     &lean_obj::LString::new("Lean.LocalContext.mkBinding"),
-                    Nat::from_u64(585),
+                    Nat::from_u64(576),
                     Nat::from_u64(14),
                     &lean_obj::LString::new("unknown free variable"),
                 );

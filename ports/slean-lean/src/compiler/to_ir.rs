@@ -334,7 +334,7 @@ fn lower_code(m: &mut CoreM<'_>, b: &mut Builder, c: &Code) -> Res<ir::FnBody> {
                     ir::FnBody::unreachable(),
                     "Lean.IR.ToIR.lowerCode",
                     "Lean.Compiler.IR.ToIR",
-                    129,
+                    128,
                     15,
                     "all local functions should be λ-lifted",
                 );

@@ -334,7 +334,7 @@ pub fn to_impure_type(m: &mut CoreM<'_>, t: &Expr) -> Res<Expr> {
             }
         }
         ExprView::Mdata { expr, .. } => to_impure_type(m, &expr.clone()),
-        _ => Ok(unreachable_expr(151, 9)),
+        _ => Ok(unreachable_expr(150, 9)),
     }
 }
 
@@ -902,7 +902,7 @@ pub fn compile_inductives(m: &mut CoreM<'_>, type_names: &LArray<Name>) -> Res<(
     for n in &names {
         let ci = crate::core::rt::monad_env::get_const_info(m, n.clone())?;
         let ConstantInfoView::InductInfo { val } = ci.view() else {
-            return unreachable_at("Lean.Compiler.LCNF.compileInductives", 338, 49);
+            return unreachable_at("Lean.Compiler.LCNF.compileInductives", 303, 49);
         };
         let ctors: Vec<Name> = val.ctors().iter().cloned().collect();
         // every constructor has a layout, a predicate's too

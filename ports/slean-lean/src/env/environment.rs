@@ -203,7 +203,7 @@ fn get_state_impl_panic(inst: &Inhabited<Obj>) -> Obj {
         inst,
         lean_obj::LString::new(
             "PANIC at _private.Lean.Environment.0.Lean.EnvExtension.getStateImpl \
-             Lean.Environment:1611:4: invalid environment extension has been accessed",
+             Lean.Environment:1376:4: invalid environment extension has been accessed",
         ),
     )
 }
@@ -1848,7 +1848,7 @@ pub fn async_consts_add(aconsts: AsyncConsts, aconst: AsyncConst) -> AsyncConsts
     if let Some(prev) = crate::data::data::name_trie::find_q(trie.clone(), &normalized).get() {
         let prev = AsyncConst::cast_ref(prev);
         let msg = format!(
-            "PANIC at _private.Lean.Environment.0.Lean.AsyncConsts.add Lean.Environment:476:4: \
+            "PANIC at _private.Lean.Environment.0.Lean.AsyncConsts.add Lean.Environment:463:4: \
              duplicate normalized declaration name {} vs. {}",
             name_str_of(&name),
             name_str_of(prev.const_info().name())
@@ -2250,7 +2250,7 @@ pub fn mk_fallback_const_info(const_name: Name, kind: ConstantKind) -> ConstantI
             };
             let msg = format!(
                 "PANIC at _private.Lean.Environment.0.Lean.Environment.mkFallbackConstInfo \
-                 Lean.Environment:1153:11: unsupported constant kind Lean.ConstantKind.{ctor}"
+                 Lean.Environment:1003:11: unsupported constant kind Lean.ConstantKind.{ctor}"
             );
             lean_types::externs::init::prelude::panic_core(
                 &Inhabited::mk(ConstantInfo::from_obj(
@@ -3034,7 +3034,7 @@ pub fn promise_checked_result_commit_checked(
             &Inhabited::mk(Obj::boxed(0)),
             lean_obj::LString::new(
                 "PANIC at Lean.Environment.PromiseCheckedResult.commitChecked \
-                 Lean.Environment:1097:2: assertion violation: env.asyncCtx?.isSome\n  ",
+                 Lean.Environment:947:2: assertion violation: env.asyncCtx?.isSome\n  ",
             ),
         );
         return Obj::boxed(0);
@@ -3190,7 +3190,7 @@ pub fn enable_realizations_for_const(
     };
     if !contains(set_exporting(env.clone(), false), c.clone(), false) {
         panic(
-            1018,
+            868,
             4,
             format!("declaration {} not found in environment", name_str_of(&c)),
         );
@@ -5061,7 +5061,7 @@ pub fn replay_kernel_port(
             _ => {
                 let msg = format!(
                     "PANIC at _private.Lean.Environment.0.Lean.Environment.replayConsts.replayKernel \
-                     Lean.Environment:2968:17: {} must be definition/theorem",
+                     Lean.Environment:2612:17: {} must be definition/theorem",
                     slean_init::core_data::init::data::to_string::name::name_to_string(name, true)
                         .as_str()
                 );

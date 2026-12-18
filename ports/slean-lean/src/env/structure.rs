@@ -147,7 +147,7 @@ pub fn get_structure_info(env: LeanEnvironment, n: Name) -> StructureInfo {
             >(),
             "Lean.Structure",
             "Lean.getStructureInfo",
-            147,
+            139,
             4,
             "structure expected",
         ),
@@ -174,7 +174,7 @@ pub fn get_structure_ctor(env: LeanEnvironment, n: Name) -> ConstructorVal {
     };
     let info = find_q(env.clone(), n.clone(), false);
     let Some(ConstantInfoView::InductInfo { val }) = info.get().map(|c| c.view()) else {
-        return ill_formed(162, 9, "structure expected");
+        return ill_formed(154, 9, "structure expected");
     };
     let Some(ctor) = single(val.ctors()) else {
         return ill_formed(162, 9, "structure expected");
@@ -441,7 +441,7 @@ pub fn get_non_rec_structure_ctor_q(env: LeanEnvironment, n: Name) -> LOption<Co
                 LOption::from_option(None),
                 "Lean.Structure",
                 "Lean.getNonRecStructureCtor?",
-                382,
+                374,
                 11,
                 "ill-formed environment",
             ),

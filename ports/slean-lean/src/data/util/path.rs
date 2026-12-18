@@ -204,14 +204,14 @@ fn mod_path(base: &str, m: &Name) -> String {
                 parts.push(str.as_str());
                 n = pre;
             }
-            // `| Name.num _ _ => panic! "ill-formed import"` (Path.lean 52:20): `""`, which the
+            // `| Name.num _ _ => panic! "ill-formed import"` (Path.lean 51:20): `""`, which the
             // components above it extend (`A.2.B` gives `/B`); the components below it are not
             // reached.
             _ => {
                 break std::borrow::Cow::Owned(path_panic(
                     "Lean.Util.Path",
                     "_private.Lean.Util.Path.0.Lean.modToFilePath.go",
-                    52,
+                    51,
                     20,
                     "ill-formed import",
                 ));

@@ -65,7 +65,7 @@ pub fn string_pos_bang(s: LString, off: &PosRaw) -> StringPos {
     let p = lean_obj::lean_h::panic_fn_borrowed(
         Nat::small(0).as_obj(),
         LString::new(
-            "PANIC at String.Slice.pos! Init.Data.String.Basic:1586:4: Offset is not at a valid \
+            "PANIC at String.Slice.pos! Init.Data.String.Basic:1661:4: Offset is not at a valid \
              UTF-8 character boundary",
         ),
     );

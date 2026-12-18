@@ -278,7 +278,7 @@ pub fn set_obj_val_bang(j: Json, k: LString, v: Json) -> Json {
             Json::null(),
             "Lean.Data.Json.Basic",
             "Lean.Json.setObjVal!",
-            290,
+            285,
             21,
             "Json.setObjVal!: not an object: {j}",
         ),
@@ -533,7 +533,7 @@ pub fn from_positive_float_bang(x: f64) -> JsonNumber {
             let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                 &LString::new("Lean.Data.Json.Basic"),
                 &LString::new("_private.Lean.Data.Json.Basic.0.Lean.JsonNumber.fromPositiveFloat!"),
-                nat(164),
+                nat(160),
                 nat(12),
                 &LString::new(&format!("Failed to parse {}", s.as_str())),
             );

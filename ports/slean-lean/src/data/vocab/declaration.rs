@@ -148,7 +148,7 @@ pub fn definition_val_bang(d: &Declaration) -> DefinitionVal {
             >(),
             "Lean.Declaration",
             "Lean.Declaration.definitionVal!",
-            184,
+            206,
             9,
             "Expected a `Declaration.defnDecl`.",
         ),
@@ -448,7 +448,7 @@ pub fn has_value(c: &ConstantInfo, allow_opaque: bool) -> bool {
     }
 }
 /// `ConstantInfo.value! c allowOpaque`; no value is one of the source's `panic!`s
-/// (Lean/Declaration.lean:485-487), returning `default`. The entry is held compiled: the fallback
+/// (Lean/Declaration.lean:509-511), returning `default`. The entry is held compiled: the fallback
 /// must not call the compiled `value!`, which is this function once held entries are on.
 #[lean_obj::lean_export("Lean.ConstantInfo.value!", boxed)]
 pub fn value_bang(c: &ConstantInfo, allow_opaque: bool) -> Expr {
@@ -466,10 +466,10 @@ pub fn value_bang(c: &ConstantInfo, allow_opaque: bool) -> Expr {
         ConstantInfoView::DefnInfo { val } => val.value().clone(),
         ConstantInfoView::ThmInfo { val } if allow_opaque => val.value().clone(),
         ConstantInfoView::OpaqueInfo { val } if allow_opaque => val.value().clone(),
-        ConstantInfoView::ThmInfo { .. } => no_value(485, 62, "declaration with value expected"),
-        ConstantInfoView::OpaqueInfo { .. } => no_value(486, 62, "declaration with value expected"),
+        ConstantInfoView::ThmInfo { .. } => no_value(509, 62, "declaration with value expected"),
+        ConstantInfoView::OpaqueInfo { .. } => no_value(510, 62, "declaration with value expected"),
         _ => no_value(
-            487,
+            511,
             31,
             &format!(
                 "declaration with value expected, but {} has none",
@@ -523,7 +523,7 @@ pub fn inductive_val_bang(c: &ConstantInfo) -> InductiveVal {
             >(),
             "Lean.Declaration",
             "Lean.ConstantInfo.inductiveVal!",
-            515,
+            539,
             9,
             "Expected a `ConstantInfo.inductInfo`.",
         ),

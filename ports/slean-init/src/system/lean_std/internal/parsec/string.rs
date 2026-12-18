@@ -118,7 +118,7 @@ pub fn inst_input_sigma_string_pos_char_raw_lam_1(it: Obj) -> Obj {
             lean_obj::lean_h::panic_fn_borrowed(
                 position(0).as_obj(),
                 LString::new(
-                    "PANIC at String.Slice.Pos.next! Init.Data.String.Basic:1498:29: Cannot \
+                    "PANIC at String.Slice.Pos.next! Init.Data.String.Basic:1573:29: Cannot \
                      advance the end position",
                 ),
             );
@@ -141,7 +141,7 @@ pub fn inst_input_sigma_string_pos_char_raw_lam_2(it: &Obj) -> u32 {
             lean_obj::lean_h::panic_fn_borrowed(
                 &Obj::boxed(65),
                 LString::new(
-                    "PANIC at String.Slice.Pos.get! Init.Data.String.Basic:1111:29: Cannot \
+                    "PANIC at String.Slice.Pos.get! Init.Data.String.Basic:1181:29: Cannot \
                      retrieve character at end position",
                 ),
             );
