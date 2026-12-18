@@ -14,7 +14,6 @@ const CACHES: &[&str] = &[
     "plugin-shims",
     "delegated",
     "durations",
-    "lean-version",
     "module-summaries",
 ];
 
@@ -90,16 +89,10 @@ pub fn main(args: &[String]) -> i32 {
         &[],
     );
     // slean-olean's module summaries (a log and its seal per library; either may go alone: a log
-    // without its seal is checked entry by entry, a seal without its log seals nothing) and Lake's
-    // `lean --version` answers (each written again by the next `lake build` that needs it)
+    // without its seal is checked entry by entry, a seal without its log seals nothing)
     slean_base::evict_lru(
         &root.join("module-summaries"),
         slean_base::lru::module_summaries_budget(),
-        &[],
-    );
-    slean_base::evict_lru(
-        &root.join("lean-version"),
-        slean_base::lru::lean_version_budget(),
         &[],
     );
     println!("{:<16} {:>12} {:>12}", "cache", "before", "after");

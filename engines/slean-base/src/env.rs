@@ -154,6 +154,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "Each ahead-of-time library: loaded, or why not; `slean build --aot`'s decisions.",
     ),
     e(
+        "lake-plan",
+        "`lake build`'s plan cache (spec 031 FR106): whether the workspace's plan was taken, or the first observation that no longer holds; whether a run was saved as the plan, or why not.",
+    ),
+    e(
         "probe",
         "The all-Rust binary's gaps: a native of Lean's own modules this process lacks (`native-miss`, once per symbol; spec 015 FR17).",
     ),
@@ -398,11 +402,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "module-summaries-max-bytes",
-        "The module summaries' cache budget (default: its share less the `lean --version` answers', about 0.25 GiB; spec 007 FR9).",
-    ),
-    e(
-        "lean-version-max-bytes",
-        "The budget of the `lean --version` answers Lake keeps (default: a 256th of the module summaries' share, 1 MiB; spec 007 FR9).",
+        "The module summaries' cache budget (default: its share, 0.25 GiB; spec 007 FR9).",
     ),
     e(
         "par-kernel-workers",

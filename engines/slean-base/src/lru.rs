@@ -44,7 +44,7 @@ fn measure(p: &Path) -> (u64, SystemTime) {
 /// indexes 20, proof terms 12, unpacked compact databases 4, CDN objects 2, plugin shims 2, module
 /// summaries 1 (of the default 25 GiB: 12.75, 5, 3, 1, 0.5, 0.5 and 0.25 GiB; the module
 /// summaries, slean-olean's records of the module files a region import maps, take their share from
-/// the regions'; it also holds the `lean --version` answers, [`lean_version_budget`]). Regions hold one toolchain's whole `import Mathlib` closure (7.55 GiB, olean/db)
+/// the regions'). Regions hold one toolchain's whole `import Mathlib` closure (7.55 GiB, olean/db)
 /// and a second toolchain's core, so that the bound bites across toolchains and projects, never
 /// within one closure; proof terms most of a Mathlib build's (3.5-4 GB, perf-meta); indexes two
 /// `import Mathlib` index sets with their slices (about 4 GB each: elaborator core). The 8 parts
@@ -63,20 +63,9 @@ pub const SHARES: &[(&str, u64)] = &[
 const PARTS: u64 = 100;
 
 /// spec 007 FR9: the module summaries' budget (`module-summaries/`, slean-olean's logs of what an
-/// import reads of each module file): their share, less the `lean --version` answers' 256th of it,
-/// unless `SLEAN_TUNE=module-summaries-max-bytes`.
+/// import reads of each module file): their share, unless `SLEAN_TUNE=module-summaries-max-bytes`.
 pub fn module_summaries_budget() -> u64 {
-    crate::tune("module-summaries-max-bytes").unwrap_or_else(|| {
-        let share = budget("module-summaries");
-        share - share / 256
-    })
-}
-
-/// spec 007 FR9: the budget of the `lean --version` answers (`lean-version/`, a line per `lean`
-/// binary Lake has asked, by the binary's identity): a 256th of the module summaries' share (1 MiB
-/// of the default 25 GiB), unless `SLEAN_TUNE=lean-version-max-bytes`.
-pub fn lean_version_budget() -> u64 {
-    crate::tune("lean-version-max-bytes").unwrap_or_else(|| budget("module-summaries") / 256)
+    crate::tune("module-summaries-max-bytes").unwrap_or_else(|| budget("module-summaries"))
 }
 
 /// The caches' total budget: `SLEAN_TUNE=cache-max-gb` (a decimal number of GiB), else 25 GiB.
@@ -181,7 +170,8 @@ pub fn evict_lru(dir: &Path, max_bytes: u64, keep: &[&Path]) -> (usize, u64) {
 
 /// What `slean gc` removes outright (spec 007 FR9): entries of the cache root no version of slean
 /// reads any more (the relational database's `db/` and `hydrated/`, `lean --version` answers kept in
-/// the root before `lean-version/`, records of validated `.olean` files of another format than
+/// the root before `lean-version/` and in `lean-version/` before each workspace kept its own (spec
+/// 031 FR111), records of validated `.olean` files of another format than
 /// `validated`, the current one's file name), and the secrets of before spec 007 FR2 in the
 /// configuration directory.
 pub fn stale_entries(root: &Path, config: Option<&Path>, validated: &str) -> Vec<PathBuf> {
@@ -196,6 +186,7 @@ pub fn stale_entries(root: &Path, config: Option<&Path>, validated: &str) -> Vec
         if name == "db"
             || name == "hydrated"
             || name == "images"
+            || name == "lean-version"
             || name.starts_with("lean-version-")
             || old_validated
         {
@@ -263,23 +254,19 @@ mod tests {
         assert_eq!(budget_of("plugin-shims", total), 1 << 29);
         assert_eq!(budget_of("module-summaries", total), 1 << 28);
         assert_eq!(budget_of("durations", total), 0);
-        // the module summaries' share holds the `lean --version` answers too: 1 MiB of it
-        assert_eq!(
-            module_summaries_budget() + lean_version_budget(),
-            budget("module-summaries")
-        );
-        assert_eq!(lean_version_budget(), budget("module-summaries") / 256);
+        assert_eq!(module_summaries_budget(), budget("module-summaries"));
     }
 
     /// spec 007 FR9: `slean gc` removes the dead directories (import images' among them, spec 011
-    /// DEC-4), the root's old `lean --version` answers, other formats' validated-olean records and
-    /// the old secrets, nothing else.
+    /// DEC-4), the old `lean --version` answers (in the root, and the `lean-version/` directory
+    /// spec 031 FR111 retired), other formats' validated-olean records and the old secrets,
+    /// nothing else.
     #[test]
     fn stale_entries_are_the_dead_ones_only() {
         let d = std::env::temp_dir().join(format!("slean-config-stale-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         let (root, conf) = (d.join("cache"), d.join("conf"));
-        for p in ["db", "hydrated", "images", "regions"] {
+        for p in ["db", "hydrated", "images", "regions", "lean-version"] {
             std::fs::create_dir_all(root.join(p)).unwrap();
         }
         for f in [
@@ -311,6 +298,7 @@ mod tests {
                 "cache/db",
                 "cache/hydrated",
                 "cache/images",
+                "cache/lean-version",
                 "cache/lean-version-1-2",
                 "cache/olean-validated-v1",
                 "cache/olean-validated-v1.idx",
