@@ -1408,9 +1408,9 @@ pub fn entry_get_kind(d: &mut NormM<'_>) -> Res<Kind> {
 }
 
 /// `getArithType? e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.Arith.getArithType?")]
-pub fn entry_get_arith_type_q(e: Expr) -> LOption<Expr> {
-    LOption::from_option(get_arith_type_q(&e))
+#[lean_obj::lean_export("Lean.Meta.Sym.Arith.getArithType?", boxed)]
+pub fn entry_get_arith_type_q(e: &Expr) -> LOption<Expr> {
+    LOption::from_option(get_arith_type_q(e))
 }
 
 /// `isFieldKind kind`.
@@ -5308,8 +5308,8 @@ pub fn entry_all_inv_vars(inv_vars: &lean_obj::Obj, m: &Mon) -> bool {
     "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.isInterpreted",
     boxed
 )]
-pub fn entry_is_interpreted(e: Expr) -> bool {
-    is_interpreted(&e)
+pub fn entry_is_interpreted(e: &Expr) -> bool {
+    is_interpreted(e)
 }
 
 // ---------------------------------------------------------------------------------------------

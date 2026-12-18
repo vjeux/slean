@@ -919,7 +919,10 @@ pub mod helper_entries {
     }
 
     /// `tryNonCommSemiring? type`.
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryNonCommSemiring?", boxed, red_arg(x0, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Sym.Arith.Classify.0.Lean.Meta.Sym.Arith.tryNonCommSemiring?",
+        boxed
+    )]
     pub fn try_non_comm_semiring_q(s: &mut SymM<'_>, ty: Expr) -> Res<LOption<Nat>> {
         Ok(lopt(super::try_non_comm_semiring_q(s, &ty)?))
     }

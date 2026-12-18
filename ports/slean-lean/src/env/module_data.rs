@@ -358,7 +358,6 @@ fn setup_tries(data: &ModuleData) -> ModuleData {
 /// `saveModuleDataParts mod parts`: each part saved after the previous ones (`Compactor` chain),
 /// its tries added to every part first (`setupTries`): the chained compactor knows the objects it
 /// compacted by address, so those of earlier parts stay alive until the last save.
-#[lean_obj::lean_export("Lean.saveModuleDataParts", io, boxed, types(ret = "()"))]
 pub fn save_module_data_parts(
     m: &Name,
     parts: &LArray<Prod<FilePath, ModuleData>>,
@@ -375,6 +374,16 @@ pub fn save_module_data_parts(
     }
     Ok(Obj::boxed(0))
 }
+/// The export of `saveModuleDataParts mod parts` (its parts owned, as in v4.37's compiled
+/// signature).
+#[lean_obj::lean_export("Lean.saveModuleDataParts", io, boxed, types(ret = "()"))]
+pub fn entry_save_module_data_parts(
+    m: &Name,
+    parts: LArray<Prod<FilePath, ModuleData>>,
+) -> Result<Obj, IoError> {
+    save_module_data_parts(m, &parts)
+}
+
 /// `readModuleDataParts fnames`: each part read with the regions of the previous ones.
 #[lean_obj::lean_export("Lean.readModuleDataParts", io, boxed)]
 pub fn read_module_data_parts(
@@ -1579,7 +1588,6 @@ pub(crate) fn mk_ref(v: Obj) -> Obj {
 /// `checkImportConflicts` ruled out conflicting declarations, [`import_const_maps`]), the
 /// imported extension entries, then the extensions' finalization, the realization context last.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.finalizeImport", io, boxed, repr(x6 = u8))]
 pub fn finalize_import(
     s: &ImportState,
     imports: LArray<Import>,
@@ -1608,6 +1616,33 @@ pub fn finalize_import(
         level,
         is_module,
         None,
+    )
+}
+
+/// The export of `finalizeImport` (its import state owned, as in v4.37's compiled signature).
+#[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.finalizeImport", io, boxed, repr(x6 = u8))]
+pub fn entry_finalize_import(
+    s: ImportState,
+    imports: LArray<Import>,
+    opts: lean_types::lean::data::options::Options,
+    trust_level: u32,
+    leak_env: bool,
+    load_exts: bool,
+    level: OLeanLevel,
+    is_module: bool,
+    load_ir_sig: bool,
+) -> Result<LeanEnvironment, IoError> {
+    finalize_import(
+        &s,
+        imports,
+        opts,
+        trust_level,
+        leak_env,
+        load_exts,
+        level,
+        is_module,
+        load_ir_sig,
     )
 }
 

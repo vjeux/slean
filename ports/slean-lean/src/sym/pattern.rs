@@ -2470,14 +2470,14 @@ pub fn entry_preprocess_decl_pattern(
 pub fn entry_preprocess_expr_pattern(
     m: &mut MetaM<'_>,
     e: Expr,
-    level_params0: lean_types::List<Name>,
+    level_params0: &lean_types::List<Name>,
     zeta_reduce_lhs_only: bool,
     num: LOption<Nat>,
 ) -> Res<lean_types::Prod<lean_types::List<Name>, Expr>> {
     let num = num
         .get()
         .map(|n| n.to_u64().map_or(usize::MAX, |n| n as usize));
-    let (ps, ty) = preprocess_expr_pattern(m, &e, &level_params0, zeta_reduce_lhs_only, num)?;
+    let (ps, ty) = preprocess_expr_pattern(m, &e, level_params0, zeta_reduce_lhs_only, num)?;
     Ok(lean_types::Prod::new(list_of(ps), ty))
 }
 
@@ -2575,11 +2575,11 @@ pub fn entry_mk_pattern_from_decl_with_key(
 }
 
 /// `mkPatternFromExprWithKey e levelParams selectKey zetaReduceLHSOnly` for a compiled `selectKey`.
-#[lean_obj::lean_export("Lean.Meta.Sym.mkPatternFromExprWithKey", erased = [0], boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Sym.mkPatternFromExprWithKey", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_pattern_from_expr_with_key(
     m: &mut MetaM<'_>,
     e: Expr,
-    level_params: lean_types::List<Name>,
+    level_params: &lean_types::List<Name>,
     select_key: lean_obj::Obj,
     zeta_reduce_lhs_only: bool,
 ) -> Res<lean_types::Prod<Pattern, lean_obj::Obj>> {
@@ -2587,7 +2587,7 @@ pub fn entry_mk_pattern_from_expr_with_key(
     let (p, a) = mk_pattern_from_expr_with_key(
         m,
         &e,
-        &level_params,
+        level_params,
         compiled_select_key(&f),
         zeta_reduce_lhs_only,
     )?;

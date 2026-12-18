@@ -409,7 +409,7 @@ pub fn is_max_shared(s: &mut SymM<'_>, e: &Expr) -> bool {
 }
 
 /// The export of `isMaxShared e`.
-#[lean_obj::lean_export("Lean.Meta.Sym.isMaxShared", boxed)]
+#[lean_obj::lean_export("Lean.Meta.Sym.isMaxShared", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn entry_is_max_shared(s: &mut SymM<'_>, e: &Expr) -> Res<bool> {
     Ok(is_max_shared(s, e))
 }
