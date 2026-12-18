@@ -456,21 +456,6 @@ pub fn table_decode_q(
     }
 }
 
-/// `Lake.Toml.Table.decodeD t k default`.
-#[lean_obj::lean_export("Lake.Toml.Table.decodeD", erased = [0])]
-pub fn table_decode_d(
-    dec: Obj,
-    t: Obj,
-    k: Name,
-    default: Obj,
-    es: Errors,
-) -> EResult<Unit, Errors, Obj> {
-    match table_find(&t, &k) {
-        Some(v) => decode_keyval(dec, k, v.clone(), es),
-        None => ok(default, es),
-    }
-}
-
 /// `Lake.Toml.Table.tryDecode t k ref` (the instance's default on an error).
 #[lean_obj::lean_export("Lake.Toml.Table.tryDecode", erased = [0])]
 pub fn table_try_decode(
@@ -638,12 +623,6 @@ pub fn table_decode_red_arg(dec: Obj, t: Obj, k: Obj, r: Obj, es: Obj) -> Obj {
 #[lean_obj::lean_export("Lake.Toml.Table.decode?._redArg")]
 pub fn table_decode_q_red_arg(dec: Obj, t: Obj, k: Obj, es: Obj) -> Obj {
     table_decode_q(dec, t, Name::from_obj(k), Errors::from_obj(es)).into_obj()
-}
-
-/// `Lake.Toml.Table.decodeD._redArg`.
-#[lean_obj::lean_export("Lake.Toml.Table.decodeD._redArg")]
-pub fn table_decode_d_red_arg(dec: Obj, t: Obj, k: Obj, default: Obj, es: Obj) -> Obj {
-    table_decode_d(dec, t, Name::from_obj(k), default, Errors::from_obj(es)).into_obj()
 }
 
 /// `Lake.Toml.Table.tryDecode._redArg`.
