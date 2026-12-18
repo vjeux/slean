@@ -2963,6 +2963,13 @@ pub fn fold_nat_pow_entry(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
     run_builtin(fm, &F::NatPow, args)
 }
 
+/// `foldNatShiftLeft args` (v4.37): `a <<< b` for literals with `b < natShiftLeftThreshold`
+/// (65536).
+#[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.foldNatShiftLeft", monad = LcnfFolderM, boxed, red_arg(x0 borrowed, x3 borrowed, void), red_arg_boxed)]
+pub fn fold_nat_shift_left_entry(fm: &mut FolderH<'_>, args: &LArray<Arg>) -> FOpt {
+    run_builtin(fm, &F::NatShiftLeft, args)
+}
+
 /// `Folder.ofNat f args`.
 #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.ConstantFold.Folder.ofNat", monad = LcnfFolderM, boxed, red_arg(x0, x1 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn folder_of_nat(fm: &mut FolderH<'_>, f: Obj, args: &LArray<Arg>) -> FOpt {

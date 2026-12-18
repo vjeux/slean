@@ -59,6 +59,8 @@ lean_obj::import! {
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_toNat___boxed" / 7;
     pap fn p_fold_nat_pow() -> Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_foldNatPow___boxed" / 7;
+    pap fn p_fold_nat_shift_left() -> Closure =
+        "l_Lean_Compiler_LCNF_Simp_ConstantFold_foldNatShiftLeft___boxed" / 7;
     pap fn p_fold_task_get() -> Closure =
         "l_Lean_Compiler_LCNF_Simp_ConstantFold_foldTaskGet___boxed" / 7;
     pap fn p_fold_array_literal() -> Closure =
@@ -810,7 +812,12 @@ fn arithmetic_folders(t: &Tys) -> Table {
         ("shiftLeft", nat_shl as fn() -> Closure, 0usize),
         ("shiftRight", nat_shr, 1),
     ] {
-        let fold = mk_binary(n, n, n, o(nat_op()));
+        // v4.37: `Nat.shiftLeft`'s first folder is `foldNatShiftLeft` (below the threshold)
+        let fold = if sel == 0 {
+            o(p_fold_nat_shift_left())
+        } else {
+            mk_binary(n, n, n, o(nat_op()))
+        };
         v.push((
             qn("Nat", op),
             first(vec![
@@ -1427,10 +1434,4 @@ pub mod auto_entries {
     pub fn left_right_annihilator_auto_3() -> Syntax {
         by_simp()
     }
-}
-
-/// v4.37's `foldNatShiftLeft` (Lean/Compiler/LCNF/Simp/ConstantFold.lean), the `Folder` of
-/// `Nat.shiftLeft` on literals below `natShiftLeftThreshold` (65536).
-fn fold_nat_shift_left_v4_37() -> Obj {
-    unreachable!("foldNatShiftLeft is v4.37's")
 }
