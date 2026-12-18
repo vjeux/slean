@@ -1,6 +1,6 @@
-//! Port of part of `Lean.Compiler.LCNF.Main` (`src/Lean/Compiler/LCNF/Main.lean`, Copyright Lean
-//! FRO, Apache 2.0) on lean-obj's safe API: which declarations get code (`shouldGenerateCode`) and
-//! the `main` type check (`isValidMainType`).
+//! Port of part of `Lean.Compiler.LCNF.Main` (`src/Lean/Compiler/LCNF/Main.lean`, Lean v4.35.0,
+//! Copyright Lean FRO, Apache 2.0) on lean-obj's safe API: which declarations get code
+//! (`shouldGenerateCode`) and the `main` type check (`isValidMainType`).
 
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::names::name;
@@ -164,10 +164,9 @@ fn decl_size(
     }
 }
 
-/// `checkpoint stepName decls shouldCheck` (src/Lean/Compiler/LCNF/Main.lean): each
-/// declaration's `Compiler.stat` trace, its `Compiler ++ stepName` trace (normalized unless
-/// `compiler.traceUnnormalized`), and its check, under `pp.motives.pi false` when tracing or
-/// checking.
+/// `checkpoint stepName decls shouldCheck` (src/Lean/Compiler/LCNF/Main.lean): for each
+/// declaration, its `Compiler.stat` trace, then under `pp.motives.pi false` its `Compiler ++
+/// stepName` trace (normalized unless `compiler.traceUnnormalized`) and its check.
 pub fn checkpoint(
     m: &mut lean_types::monad::CompilerM<'_>,
     pu: lean_types::lean::compiler::lcnf::basic::Purity,
@@ -178,60 +177,58 @@ pub fn checkpoint(
     use crate::compiler::lcnf::compiler_m::CompilerTrace;
     use crate::core::rt::trace::{add_trace, is_tracing_enabled_for};
     use lean_types::lean::compiler::lcnf::basic::DeclApi as _;
-    let cls = slean_init::core_data::init::prelude::name_append(name(&["Compiler"]), step_name);
-    let should_trace = is_tracing_enabled_for(m.inner(), &cls);
-    let go = |m: &mut lean_types::monad::CompilerM<'_>| -> Res<()> {
-        let stat = name(&["Compiler", "stat"]);
-        for decl in decls.iter() {
-            if is_tracing_enabled_for(m.inner(), &stat) {
-                let msg = crate::m!(
-                    decl.to_signature().name().clone(),
-                    " : ",
-                    decl_size(pu, decl)
-                );
-                add_trace(&mut CompilerTrace(m), &stat, msg)?;
-            }
-            if should_trace {
-                let unnormalized = crate::core::rt::options::get_bool(
-                    m.inner().options(),
-                    &name(&["compiler", "traceUnnormalized"]),
-                    false,
-                );
-                let body = if unnormalized {
-                    crate::compiler::lcnf::pretty_printer::pp_decl(m, pu, decl)?
-                } else {
-                    let phase = crate::compiler::lcnf::compiler_m_ports::get_phase(m);
-                    crate::compiler::lcnf::pretty_printer::pp_decl_prime(
-                        m.inner_mut(),
-                        pu,
-                        decl.clone(),
-                        phase,
-                    )?
-                };
-                let msg = crate::m!(
-                    "size: ",
-                    decl_size(pu, decl),
-                    "\n",
-                    crate::core::rt::message::of_format(body)
-                );
-                add_trace(&mut CompilerTrace(m), &cls, msg)?;
-            }
-            if should_check {
-                crate::compiler::lcnf::check::decl_check(m, pu, decl)?;
-            }
+    let stat = name(&["Compiler", "stat"]);
+    let motives = name(&["pp", "motives", "pi"]);
+    for decl in decls.iter() {
+        if is_tracing_enabled_for(m.inner(), &stat) {
+            let msg = crate::m!(
+                decl.to_signature().name().clone(),
+                " : ",
+                decl_size(pu, decl)
+            );
+            add_trace(&mut CompilerTrace(m), &stat, msg)?;
         }
-        Ok(())
-    };
-    if should_trace || should_check {
-        let motives = name(&["pp", "motives", "pi"]);
         crate::compiler::lcnf::types::with_options_compiler(
             m,
             |opts| crate::data::data::options::set_bool(opts, motives.clone(), false),
-            go,
-        )
-    } else {
-        go(m)
+            |m: &mut lean_types::monad::CompilerM<'_>| -> Res<()> {
+                let cls = slean_init::core_data::init::prelude::name_append(
+                    name(&["Compiler"]),
+                    step_name.clone(),
+                );
+                if is_tracing_enabled_for(m.inner(), &cls) {
+                    let unnormalized = crate::core::rt::options::get_bool(
+                        m.inner().options(),
+                        &name(&["compiler", "traceUnnormalized"]),
+                        false,
+                    );
+                    let body = if unnormalized {
+                        crate::compiler::lcnf::pretty_printer::pp_decl(m, pu, decl)?
+                    } else {
+                        let phase = crate::compiler::lcnf::compiler_m_ports::get_phase(m);
+                        crate::compiler::lcnf::pretty_printer::pp_decl_prime(
+                            m.inner_mut(),
+                            pu,
+                            decl.clone(),
+                            phase,
+                        )?
+                    };
+                    let msg = crate::m!(
+                        "size: ",
+                        decl_size(pu, decl),
+                        "\n",
+                        crate::core::rt::message::of_format(body)
+                    );
+                    add_trace(&mut CompilerTrace(m), &cls, msg)?;
+                }
+                if should_check {
+                    crate::compiler::lcnf::check::decl_check(m, pu, decl)?;
+                }
+                Ok(())
+            },
+        )?;
     }
+    Ok(())
 }
 
 /// Port entries of src/Lean/Compiler/LCNF/Main.lean's driver.

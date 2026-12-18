@@ -504,7 +504,7 @@ fn let_value_map_fvar_m(g: &Gen, pu: u8, e: LetValue) -> Obj {
                     g3.pure(
                         crate::compiler::lcnf::basic_ports::entries::let_value_update_fvar_imp(
                             lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                            e3.clone(),
+                            &e3,
                             id.clone(),
                             args,
                         )
@@ -724,7 +724,7 @@ fn code_map_fvar_m(g: &Gen, pu: u8, c: Code) -> Obj {
                     g3.pure(
                         crate::compiler::lcnf::basic_ports::entries::update_jmp_imp(
                             lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                            c3.clone(),
+                            &c3,
                             id.clone(),
                             args,
                         )

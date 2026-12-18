@@ -106,7 +106,7 @@ pub fn persistent_hash_map_insert_mvar_id(m: Obj, k: Obj, v: Obj) -> Obj {
 /// (`Environment.getModuleIdxFor?`'s `const2ModIdx.get?` in `recordExtraModUseFromDecl`): the value
 /// under `k`, if any.
 #[lean_obj::lean_export(
-    "Std.DHashMap.Internal.Raw₀.Const.get?._at_.Lean.recordExtraModUseFromDecl._at_._private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.checkTemplateVisibility.go.spec_1.spec_4._redArg",
+    "Std.DHashMap.Internal.Raw₀.Const.get?._at_.Lean.recordExtraModUseFromDecl._at_._private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.checkTemplateVisibility.go.spec_2.spec_5._redArg",
     boxed
 )]
 pub fn hash_map_get_q_name(m: &Obj, k: &Obj) -> Obj {

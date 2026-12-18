@@ -104,8 +104,8 @@ pub mod entries {
 
     /// `ExtractClosed.extractLetValue v`.
     #[lean_obj::lean_export("Lean.Compiler.LCNF.ExtractClosed.extractLetValue", boxed)]
-    pub fn extract_let_value_entry(m: &mut ExtractM<'_>, v: &LetValue) -> Res<()> {
-        let decls = extract_let_value(m.inner_mut(), v)?;
+    pub fn extract_let_value_entry(m: &mut ExtractM<'_>, v: LetValue) -> Res<()> {
+        let decls = extract_let_value(m.inner_mut(), &v)?;
         push_all(m, decls);
         Ok(())
     }

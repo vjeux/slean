@@ -168,17 +168,17 @@ pub mod entries {
     }
 
     /// `LetValue.updateFVarImp` (lines 259–262).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateFVarImp", boxed, red_arg(x1, x2, x3), repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateFVarImp", boxed, red_arg(x1 borrowed, x2, x3), red_arg_boxed, repr(x0 = u8))]
     pub fn let_value_update_fvar_imp(
         pu: Purity,
-        e: LetValue,
+        e: &LetValue,
         fvar_id2: FVarId,
         args2: LArray<Arg>,
     ) -> LetValue {
         match e.view() {
             LetValueView::Fvar { fvar_id, args } => {
                 if fvar_id.key_eq(&fvar_id2) && same(args, &args2) {
-                    e
+                    e.clone()
                 } else {
                     LetValue::fvar(fvar_id2, args2)
                 }
@@ -239,17 +239,17 @@ pub mod entries {
     }
 
     /// `LetValue.updateFapImp` (lines 286–289).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateFapImp", boxed, red_arg(x1, x2, x3), repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateFapImp", boxed, red_arg(x1 borrowed, x2, x3), red_arg_boxed, repr(x0 = u8))]
     pub fn let_value_update_fap_imp(
         pu: Purity,
-        e: LetValue,
+        e: &LetValue,
         decl_name2: Name,
         args2: LArray<Arg>,
     ) -> LetValue {
         match e.view() {
             LetValueView::Fap { r#fn, args } => {
                 if r#fn.key_eq(&decl_name2) && same(args, &args2) {
-                    e
+                    e.clone()
                 } else {
                     LetValue::fap(decl_name2, args2)
                 }
@@ -259,17 +259,17 @@ pub mod entries {
     }
 
     /// `LetValue.updatePapImp` (lines 293–296).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updatePapImp", boxed, red_arg(x1, x2, x3), repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updatePapImp", boxed, red_arg(x1 borrowed, x2, x3), red_arg_boxed, repr(x0 = u8))]
     pub fn let_value_update_pap_imp(
         pu: Purity,
-        e: LetValue,
+        e: &LetValue,
         decl_name2: Name,
         args2: LArray<Arg>,
     ) -> LetValue {
         match e.view() {
             LetValueView::Pap { r#fn, args } => {
                 if r#fn.key_eq(&decl_name2) && same(args, &args2) {
-                    e
+                    e.clone()
                 } else {
                     LetValue::pap(decl_name2, args2)
                 }
@@ -517,12 +517,12 @@ pub mod entries {
     }
 
     /// `updateJmpImp` (lines 661–664).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateJmpImp", boxed, red_arg(x1, x2, x3), repr(x0 = u8))]
-    pub fn update_jmp_imp(pu: Purity, c: Code, fvar_id2: FVarId, args2: LArray<Arg>) -> Code {
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateJmpImp", boxed, red_arg(x1 borrowed, x2, x3), red_arg_boxed, repr(x0 = u8))]
+    pub fn update_jmp_imp(pu: Purity, c: &Code, fvar_id2: FVarId, args2: LArray<Arg>) -> Code {
         match c.view() {
             CodeView::Jmp { fvar_id, args } => {
                 if fvar_id.key_eq(&fvar_id2) && same(args, &args2) {
-                    c
+                    c.clone()
                 } else {
                     Code::jmp(fvar_id2, args2)
                 }
@@ -1631,7 +1631,7 @@ pub mod entries {
                 ),
                 LetValueView::Fvar { fvar_id, args } => let_value_update_fvar_imp(
                     Purity::Pure,
-                    e.clone(),
+                    e,
                     fvar_id.clone(),
                     array_map_mono(args, |a| self.arg(a)),
                 ),
@@ -1677,7 +1677,7 @@ pub mod entries {
                 ),
                 CodeView::Jmp { fvar_id, args } => update_jmp_imp(
                     Purity::Pure,
-                    c.clone(),
+                    c,
                     fvar_id.clone(),
                     array_map_mono(args, |a| self.arg(a)),
                 ),
@@ -2319,11 +2319,9 @@ pub mod entries {
         }
     }
 
-    // v4.35 on (`CtorInfo.checkValid` is new there).
-
     /// `CtorInfo.checkValid info` (lines 162–168): the runtime's limits on a constructor's tag,
-    /// object fields and scalar bytes (`maxCtorTag`, `maxCtorNumObjs`, `maxCtorScalarsSize`,
-    /// read from their compiled globals).
+    /// fields and scalar bytes (`maxCtorTag`, `maxCtorFields`, `maxCtorScalarsSize`, read from
+    /// their compiled globals).
     #[lean_obj::lean_export("Lean.Compiler.LCNF.CtorInfo.checkValid", boxed)]
     pub fn ctor_info_check_valid(
         m: &mut lean_types::monad::CoreM<'_>,
@@ -2340,7 +2338,6 @@ pub mod entries {
             .as_str()
             .to_string()
         };
-        let max_objs = 255u128;
         let problem = if big(info.cidx())
             > big(crate::lean_globals::lean::runtime::MAX_CTOR_TAG.get())
             && is_ref
@@ -2349,13 +2346,16 @@ pub mod entries {
                 "tag for constructor '{}' is too big, this is a limitation of the current runtime",
                 name()
             ))
-        } else if big(info.size()) > max_objs {
+        } else if big(info.size()) >= big(crate::lean_globals::lean::runtime::MAX_CTOR_FIELDS.get())
+        {
+            // `!info.size < maxCtorFields`
             Some(format!("constructor '{}' has too many fields", name()))
         } else if big(info.ssize()).saturating_add(
             big(info.usize())
                 .saturating_mul(big(crate::lean_globals::lean::runtime::USIZE_SIZE.get())),
-        ) > big(crate::lean_globals::lean::runtime::MAX_CTOR_SCALARS_SIZE.get())
+        ) >= big(crate::lean_globals::lean::runtime::MAX_CTOR_SCALARS_SIZE.get())
         {
+            // `!info.ssize + info.usize * usizeSize < maxCtorScalarsSize`
             Some(format!(
                 "constructor '{}' has too many scalar fields",
                 name()

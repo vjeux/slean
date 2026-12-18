@@ -1,6 +1,6 @@
-//! Port of `Lean.Compiler.MetaAttr` (`src/Lean/Compiler/MetaAttr.lean`): `meta` declarations and
-//! the IR phases a declaration is accessible in. `metaExt`'s registration (its `initFn`) is Rust
-//! too; `declMetaExt`'s stays Lean's.
+//! Port of `Lean.Compiler.MetaAttr` (`src/Lean/Compiler/MetaAttr.lean`, Lean v4.35.0): `meta`
+//! declarations and the IR phases a declaration is accessible in. `metaExt`'s registration (its
+//! `initFn`) is Rust too; `declMetaExt`'s stays Lean's.
 
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
@@ -125,16 +125,7 @@ pub fn get_ir_phases(env: LeanEnvironment, decl_name: Name) -> IRPhases {
                 match idx.to_u64().and_then(|i| modules.get(i as usize)) {
                     Some(m) => m.ir_phases(),
                     // `get!` on `none`: the panic's value is `IRPhases`' default.
-                    None => crate::compiler_ir::panic_at(
-                        lean_obj::Obj::boxed(IRPhases::Runtime as usize),
-                        "Option.get!",
-                        "Init.Data.Option.BasicAux",
-                        22,
-                        14,
-                        "value is none",
-                    )
-                    .unbox()
-                    .map_or(IRPhases::Runtime, |v| IRPhases::from_repr(v as u8)),
+                    None => crate::compiler_ir::option_get_bang_none(IRPhases::Runtime),
                 }
             }
         }

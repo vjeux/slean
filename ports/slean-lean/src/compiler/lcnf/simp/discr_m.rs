@@ -1,7 +1,7 @@
-//! Port of `Lean.Compiler.LCNF.Simp.DiscrM` (`src/Lean/Compiler/LCNF/Simp/DiscrM.lean`) at Lean's
-//! ABI: the discriminant/constructor maps of Lean's `DiscrM.Context` (the `LcnfDiscrM` handle; the
-//! Rust driver keeps its own maps, `simp.rs`). `CtorInfo`'s getters and `getIndInfo?` are in
-//! `simp.rs`'s `tdo_entries`.
+//! Port of `Lean.Compiler.LCNF.Simp.DiscrM` (`src/Lean/Compiler/LCNF/Simp/DiscrM.lean`, Lean
+//! v4.35.0) at Lean's ABI: the discriminant/constructor maps of Lean's `DiscrM.Context` (the
+//! `LcnfDiscrM` handle; the Rust driver keeps its own maps, `simp.rs`). `CtorInfo`'s getters and
+//! `getIndInfo?` are in `simp.rs`'s `tdo_entries`.
 
 use crate::core::rt::core_m::CoreOps;
 use lean_obj::closure::Closure;
@@ -39,47 +39,44 @@ mod imports {
     }
 }
 
-/// `findCtor? fvarId`: what `fvarId` is known to be in this alternative, or the constructor
-/// application (or natural number literal) it is bound to.
+/// `findCtor? fvarId`: the constructor application (or natural number literal) `fvarId` is bound
+/// to, or else what it is known to be in this alternative.
 pub fn find_ctor_q(d: &mut LcnfDiscrM<'_>, fvar_id: &FVarId) -> Res<Option<CtorInfo>> {
-    let map = DiscrCtorMap::from_obj(d.ctx().discr_ctor_map().clone());
-    let new_order = true;
-    let from_map = || map.get(fvar_cmp, fvar_id).cloned();
-    if new_order && let Some(info) = from_map() {
-        return Ok(Some(info));
-    }
-    let otherwise = || if new_order { None } else { from_map() };
     let decl = crate::compiler::lcnf::compiler_m_ports::entries::find_let_decl_q(
         compiler(d),
         lean_types::lean::compiler::lcnf::basic::Purity::Pure,
         fvar_id,
     )?;
-    let Some(decl) = decl.get() else {
-        return Ok(otherwise());
-    };
-    match decl.value().view() {
-        LetValueView::Lit { value } => match value.view() {
-            lean_types::lean::compiler::lcnf::basic::LitValueView::Nat { val } => {
-                Ok(Some(CtorInfo::nat_val(val.clone())))
+    if let Some(decl) = decl.get() {
+        match decl.value().view() {
+            LetValueView::Lit { value } => {
+                if let lean_types::lean::compiler::lcnf::basic::LitValueView::Nat { val } =
+                    value.view()
+                {
+                    return Ok(Some(CtorInfo::nat_val(val.clone())));
+                }
             }
-            _ => Ok(otherwise()),
-        },
-        LetValueView::Const {
-            decl_name, args, ..
-        } => {
-            let env = compiler(d).inner().env().clone();
-            match crate::env::environment::find_q(env, decl_name.clone(), false).get() {
-                Some(info) => match info.view() {
-                    ConstantInfoView::CtorInfo { val } => {
-                        Ok(Some(CtorInfo::ctor(val.clone(), args.clone())))
-                    }
-                    _ => Ok(None),
-                },
-                None => Ok(None),
+            LetValueView::Const {
+                decl_name, args, ..
+            } => {
+                let env = compiler(d).inner().env().clone();
+                return Ok(
+                    match crate::env::environment::find_q(env, decl_name.clone(), false).get() {
+                        Some(info) => match info.view() {
+                            ConstantInfoView::CtorInfo { val } => {
+                                Some(CtorInfo::ctor(val.clone(), args.clone()))
+                            }
+                            _ => None,
+                        },
+                        None => None,
+                    },
+                );
             }
+            _ => {}
         }
-        _ => Ok(otherwise()),
     }
+    let map = DiscrCtorMap::from_obj(d.ctx().discr_ctor_map().clone());
+    Ok(map.get(fvar_cmp, fvar_id).cloned())
 }
 
 /// `findCtorName? fvarId`.

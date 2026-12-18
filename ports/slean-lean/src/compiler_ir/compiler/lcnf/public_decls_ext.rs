@@ -1,7 +1,8 @@
 //! Port of `Lean.Compiler.LCNF.PublicDeclsExt` (`src/Lean/Compiler/LCNF/PublicDeclsExt.lean`,
-//! Copyright Lean FRO, Apache 2.0) on lean-obj's safe API: the module system's set of public
-//! compiled declarations, and `mkOrderedDeclSetExt`, which also makes PhaseExt's ordered sets. IR's
-//! port, in this crate below IR.CompilerM, which reads it, and below slean-compiler's LCNF.
+//! Lean v4.35.0, Copyright Lean FRO, Apache 2.0) on lean-obj's safe API: the module system's set
+//! of public compiled declarations, and `mkOrderedDeclSetExt`, which also makes PhaseExt's ordered
+//! sets. IR's port, in this crate below IR.CompilerM, which reads it, and below slean-compiler's
+//! LCNF.
 
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
@@ -74,16 +75,18 @@ pub fn mk_ordered_decl_set_ext() -> Result<
     .map(|e| EnvExtension::from_obj(e.into_obj()))
 }
 
-/// `mkOrderedDeclSetExt`'s `replay?`: `fun oldState newState _ s => (takeNewEntriesRev newState.1
-/// oldState.1).foldl (init := s) fun s n => if s.2.contains n then s else (n :: s.1, if
-/// newState.2.contains n then s.2.insert n else s.2)`.
+/// `mkOrderedDeclSetExt`'s `replay?`: `fun oldState newState _ s => let newEntries := newState.1.take
+/// (newState.1.length - oldState.1.length); newEntries.reverse.foldl (init := s) fun s n => if
+/// s.2.contains n then s else (n :: s.1, if newState.2.contains n then s.2.insert n else s.2)`.
 fn ordered_decl_set_replay(old: &Obj, new: &Obj, s: Obj) -> Obj {
     let field = |o: &Obj, i: usize| o.ctor().expect("a pair").field(i).clone();
     let new_entries = lean_types::List::<Obj>::from_obj(field(new, 0));
     let old_entries = lean_types::List::<Obj>::from_obj(field(old, 0));
     let new_set = field(new, 1);
     let mut s = s;
-    for n in crate::env::environment::take_new_entries_rev(&new_entries, &old_entries).iter() {
+    let new_entries = crate::compiler_ir::list_take_length_diff(&new_entries, &old_entries);
+    let new_entries: Vec<Obj> = new_entries.iter().cloned().collect();
+    for n in new_entries.iter().rev() {
         let n = Name::cast_ref(n);
         let set = field(&s, 1);
         if name_set_contains(&set, n) {

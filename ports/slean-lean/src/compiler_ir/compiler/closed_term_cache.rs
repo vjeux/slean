@@ -1,6 +1,6 @@
-//! Port of `Lean.Compiler.ClosedTermCache` (`src/Lean/Compiler/ClosedTermCache.lean`): the
-//! closed terms extracted to auxiliary definitions, and the extension's registration (its `initFn`,
-//! its `replay?` included).
+//! Port of `Lean.Compiler.ClosedTermCache` (`src/Lean/Compiler/ClosedTermCache.lean`, Lean
+//! v4.35.0): the closed terms extracted to auxiliary definitions, and the extension's registration
+//! (its `initFn`, its `replay?` included).
 
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
@@ -128,13 +128,8 @@ pub fn init_fn_lam_1(initial: Obj) -> Obj {
 pub fn init_fn_lam_0(old_state: &Obj, new_state: Obj, _new_entries: &Obj, s: Obj) -> Obj {
     let old_state = ClosedTermCache::cast_ref(old_state);
     let new_state = ClosedTermCache::from_obj(new_state);
-    let new_exprs = List::<Expr>::from_obj(
-        crate::env::environment::take_new_entries(
-            List::from_obj(new_state.rev_exprs().clone().into_obj()),
-            List::cast_ref(old_state.rev_exprs().as_obj()),
-        )
-        .into_obj(),
-    );
+    let new_exprs =
+        crate::compiler_ir::list_take_length_diff(new_state.rev_exprs(), old_state.rev_exprs());
     let new_map = PersistentHashMap::<Expr, Name>::cast_ref(new_state.map());
     let mut s = ClosedTermCache::from_obj(s);
     for e in new_exprs.iter() {

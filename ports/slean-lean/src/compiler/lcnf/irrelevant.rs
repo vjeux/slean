@@ -1,6 +1,6 @@
-//! Port of `Lean.Compiler.LCNF.Irrelevant` (`src/Lean/Compiler/LCNF/Irrelevant.lean`, Copyright
-//! Lean FRO, Apache 2.0) on lean-obj's safe API: the lookup of a type's persisted trivial-structure
-//! info.
+//! Port of `Lean.Compiler.LCNF.Irrelevant` (`src/Lean/Compiler/LCNF/Irrelevant.lean`, Lean
+//! v4.35.0, Copyright Lean FRO, Apache 2.0) on lean-obj's safe API: the lookup of a type's
+//! persisted trivial-structure info.
 
 use crate::core::rt::core_m::CoreOps;
 use lean_obj::{LString, Obj, Value};
@@ -84,8 +84,8 @@ fn get_const_info(
 lean_obj::import! {
     fn get_other_decl_base_type(m: &mut CoreM<'_>, n: Name, us: lean_types::List<lean_types::lean::level::Level>) -> Result<lean_types::lean::expr::Expr, Exception> =
         "l_Lean_Compiler_LCNF_getOtherDeclBaseType"(n, us, m..2);
-    fn map_decl_ext_insert(ext: MapDeclarationExtension<lean_types::Option<TrivialStructureInfo>>, env: lean_types::lean::environment::LeanEnvironment, n: Name, v: lean_types::Option<TrivialStructureInfo>, allow_overwrite: bool) -> lean_types::lean::environment::LeanEnvironment =
-        "l_Lean_MapDeclarationExtension_insert"(_, ext, env, n, v, allow_overwrite);
+    fn map_decl_ext_insert(ext: MapDeclarationExtension<lean_types::Option<TrivialStructureInfo>>, env: lean_types::lean::environment::LeanEnvironment, n: Name, v: lean_types::Option<TrivialStructureInfo>) -> lean_types::lean::environment::LeanEnvironment =
+        "l_Lean_MapDeclarationExtension_insert"(_, ext, env, n, v);
 }
 
 /// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
@@ -269,7 +269,7 @@ pub fn set_has_trivial_structure_q(
     };
     let ext = info_ext.clone();
     let n = decl_name.clone();
-    m.modify_env(move |env| map_decl_ext_insert(ext.clone(), env, n, v, false));
+    m.modify_env(move |env| map_decl_ext_insert(ext.clone(), env, n, v));
     Ok(())
 }
 

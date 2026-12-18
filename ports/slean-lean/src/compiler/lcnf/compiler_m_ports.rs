@@ -1,7 +1,7 @@
-//! Port entries of `Lean.Compiler.LCNF.CompilerM` (`src/Lean/Compiler/LCNF/CompilerM.lean`,
-//! Copyright Lean FRO, Apache 2.0) on lean-obj's safe API: the compiler monad's local-context
-//! queries, erasure, fresh declarations, in-place updates and the free-variable normalizer
-//! (over `compiler_m.rs`' helpers).
+//! Port entries of `Lean.Compiler.LCNF.CompilerM` (`src/Lean/Compiler/LCNF/CompilerM.lean`, Lean
+//! v4.35.0, Copyright Lean FRO, Apache 2.0) on lean-obj's safe API: the compiler monad's
+//! local-context queries, erasure, fresh declarations, in-place updates and the free-variable
+//! normalizer (over `compiler_m.rs`' helpers).
 
 use crate::compiler::lcnf::compiler_m::{
     FVarSubst, NormFVarResult, find_param, mk_fresh_fvar_id, next_idx, throw_error,
@@ -1475,8 +1475,8 @@ pub mod m_entries {
         let (new_list, new_map) = (field(&new_state, 0), field(&new_state, 1));
         let old_list = field(old_state, 0);
         let step = cache_replay_step_pap(beq, hash, new_map, inh).into_obj();
-        let entries = crate::env::environment::take_new_entries(
-            lean_types::List::<Obj>::from_obj(new_list),
+        let entries = crate::compiler_ir::list_take_length_diff(
+            lean_types::List::<Obj>::cast_ref(&new_list),
             lean_types::List::<Obj>::cast_ref(&old_list),
         );
         let mut s = s;

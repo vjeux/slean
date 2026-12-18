@@ -1,7 +1,7 @@
-//! Startup code of `Lean.Compiler.LCNF.PhaseExt` (`src/Lean/Compiler/LCNF/PhaseExt.lean`): the
-//! `builtin_initialize` blocks that create its extensions through `mkOrderedDeclSetExt`,
-//! `mkDeclExt` and `mkSigDeclExt` (`name := decl_name%`). Ported by kernel for compiler-ir's
-//! startup work. PublicDeclsExt's is in slean-compiler-ir, with its module.
+//! Startup code of `Lean.Compiler.LCNF.PhaseExt` (`src/Lean/Compiler/LCNF/PhaseExt.lean`, Lean
+//! v4.35.0): the `builtin_initialize` blocks that create its extensions through
+//! `mkOrderedDeclSetExt`, `mkDeclExt` and `mkSigDeclExt` (`name := decl_name%`). Ported by kernel
+//! for compiler-ir's startup work. PublicDeclsExt's is in slean-compiler-ir, with its module.
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Obj, Shared, Value as _};
@@ -121,13 +121,6 @@ lean_obj::import! {
     pap fn stats_fn_pap(pu: Obj, t: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_statsFn___boxed" / 3;
 }
 
-lean_obj::global! {
-    /// `instBEqName` (`Name.beq`).
-    pub static NAME_BEQ: Obj = "l_Lean_Name_instBEq";
-    /// `instHashableName` (`Name.hash`).
-    pub static NAME_HASHABLE: Obj = "l_Lean_instHashableName";
-}
-
 /// `pure s` as an `IO` action (`mkDeclExt._lam_4`, over `s`): the `mkInitial := pure {}` closure
 /// `mkDeclExt`'s extensions and `impureExt` share. Applied to the world, it returns
 /// `EST.Out.ok s` (constructor 0, one field).
@@ -235,37 +228,29 @@ pub fn stats_fn(_pu: Purity, state: &Obj) -> Format {
     )
 }
 
-/// `replayFn phase oldState newState _ otherState := PersistentHashMap.foldlNewEntries (·.insert
-/// · ·) newState oldState otherState` (PhaseExt.lean, private): the entries `newState` added
-/// since `oldState`, inserted into `otherState` in `foldl`'s order.
-#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.replayFn", erased = [0], boxed, red_arg(x2 borrowed, x3 borrowed, x5), red_arg_boxed, repr(x1 = u8))]
+/// `replayFn phase oldState newState _ otherState := newState.foldl (init := otherState) fun
+/// otherState k v => if oldState.contains k then otherState else otherState.insert k v`
+/// (PhaseExt.lean, private): the entries of `newState` missing from `oldState`, inserted into
+/// `otherState` in `foldl`'s order.
+#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.replayFn", erased = [0], boxed, red_arg(x2, x3 borrowed, x5), red_arg_boxed, repr(x1 = u8))]
 pub fn replay_fn(
     _phase: Phase,
-    old: &Obj,
+    old: Obj,
     new: &Obj,
     _names: &lean_types::List<Name>,
     other: Obj,
 ) -> Obj {
     use slean_rt::containers::phash_map::PersistentHashMapExt as _;
-    let insert = Closure::from_fn(3, |args| {
-        let mut args = args.into_iter();
-        let (acc, k, v) = (
-            args.next().expect("the state"),
-            args.next().expect("the key"),
-            args.next().expect("the value"),
-        );
-        DeclExtState::from_obj(acc)
-            .insert(Name::from_obj(k), v)
-            .into_obj()
-    });
-    crate::data::data::persistent_hash_map::foldl_new_entries_unsafe(
-        lean_types::init::prelude::BEq::from_obj(NAME_BEQ.get().clone()),
-        lean_types::init::prelude::Hashable::from_obj(NAME_HASHABLE.get().clone()),
-        insert.into_obj(),
-        crate::data::data::persistent_hash_map::PMap::from_obj(new.clone()),
-        crate::data::data::persistent_hash_map::PMap::from_obj(old.clone()),
-        other,
-    )
+    let old = DeclExtState::from_obj(old);
+    DeclExtState::cast_ref(new)
+        .foldl(DeclExtState::from_obj(other), |acc, k, v| {
+            if old.contains(k) {
+                acc
+            } else {
+                acc.insert(k.clone(), v.clone())
+            }
+        })
+        .into_obj()
 }
 
 /// `mkDeclExt` (`decl`) and `mkSigDeclExt`: `registerPersistentEnvExtension { name, mkInitial :=

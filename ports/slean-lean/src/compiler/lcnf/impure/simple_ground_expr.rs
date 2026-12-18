@@ -1,7 +1,8 @@
-//! Port of `Lean.Compiler.LCNF.SimpleGroundExpr` (`src/Lean/Compiler/LCNF/SimpleGroundExpr.lean`):
-//! declarations whose value is a statically initializable object (string, constructor, closure,
-//! name and array literals), recorded for `EmitC`. The extension's registration and the pass
-//! structure stay Lean's; the detection's state is Rust data (spec 023 FR71).
+//! Port of `Lean.Compiler.LCNF.SimpleGroundExpr` (`src/Lean/Compiler/LCNF/SimpleGroundExpr.lean`,
+//! Lean v4.35.0): declarations whose value is a statically initializable object (string,
+//! constructor, closure, name and array literals), recorded for `EmitC`. The extension's
+//! registration and the pass structure stay Lean's; the detection's state is Rust data (spec 023
+//! FR71).
 
 use crate::compiler::lcnf::impure::lcnf_m::{CompilerTrace, expr_is_possible_ref};
 use crate::compiler::to_ir_type::{ImpureType, impure_type, name1};
@@ -884,7 +885,7 @@ pub fn init_fn_trace() -> Result<lean_obj::Obj, lean_types::init::system::io_err
 /// registerEnvExtension (pure {}) (asyncMode := .sync) (replay? := some …)`: its `initFn`, the
 /// defaults spelled out (`name := decl_name%`, `trackGen := false`, `logWrites := false`).
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.SimpleGroundExpr.4094625352._hygCtx._hyg.2",
+    "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.SimpleGroundExpr.160484116._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -902,20 +903,9 @@ pub fn init_fn_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
     .map(Value::into_obj)
 }
 
-/// `simpleGroundDeclExt`'s own name, `decl_name%` of a `private` declaration.
-fn private_name() -> Name {
-    let n =
-        crate::core::rt::names::name(&["_private", "Lean", "Compiler", "LCNF", "SimpleGroundExpr"]);
-    let n = Name::num(n, Nat::from_u64(0));
-    let n = Name::str(n, LString::new("Lean"));
-    let n = Name::str(n, LString::new("Compiler"));
-    let n = Name::str(n, LString::new("LCNF"));
-    Name::str(n, LString::new("simpleGroundDeclExt"))
-}
-
 /// `initFn`'s `pure {}`, the initial state passed in (an `IO` action's result).
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._lam_1._@.Lean.Compiler.LCNF.SimpleGroundExpr.4094625352._hygCtx._hyg.2",
+    "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._lam_1._@.Lean.Compiler.LCNF.SimpleGroundExpr.160484116._hygCtx._hyg.2",
     world,
     boxed
 )]
@@ -926,19 +916,14 @@ pub fn init_fn_ext_lam_1(initial: Obj) -> Obj {
 /// `initFn`'s `replay?`: the names `newState` added after `oldState`, with their expressions,
 /// added to `s`.
 #[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.SimpleGroundExpr.4094625352._hygCtx._hyg.2",
+    "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.SimpleGroundExpr.160484116._hygCtx._hyg.2",
     boxed
 )]
 pub fn init_fn_ext_lam_0(old_state: &Obj, new_state: Obj, _new_entries: &Obj, s: Obj) -> Obj {
     let old_state = SimpleGroundExtState::cast_ref(old_state);
     let new_state = SimpleGroundExtState::from_obj(new_state);
-    let new_names = List::<Name>::from_obj(
-        crate::env::environment::take_new_entries(
-            List::from_obj(new_state.rev_names().clone().into_obj()),
-            List::cast_ref(old_state.rev_names().as_obj()),
-        )
-        .into_obj(),
-    );
+    let new_names =
+        crate::compiler_ir::list_take_length_diff(new_state.rev_names(), old_state.rev_names());
     let new_map = const_names(&new_state);
     let mut s = SimpleGroundExtState::from_obj(s);
     for n in new_names.iter() {
@@ -963,8 +948,8 @@ pub fn init_fn_ext_lam_0(old_state: &Obj, new_state: Obj, _new_entries: &Obj, s:
 }
 
 lean_obj::import! {
-    pap fn simple_ground_decl_ext_mk_initial(initial: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_initFn___lam__1_00___x40_Lean_Compiler_LCNF_SimpleGroundExpr_4094625352____hygCtx___hyg_2____boxed" / 2;
-    pap fn simple_ground_decl_ext_replay() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_SimpleGroundExpr_4094625352____hygCtx___hyg_2____boxed" / 4;
+    pap fn simple_ground_decl_ext_mk_initial(initial: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_initFn___lam__1_00___x40_Lean_Compiler_LCNF_SimpleGroundExpr_160484116____hygCtx___hyg_2____boxed" / 2;
+    pap fn simple_ground_decl_ext_replay() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_SimpleGroundExpr_160484116____hygCtx___hyg_2____boxed" / 4;
 }
 
 /// `detectSimpleGround`'s `run decls` (`detectSimpleGround._lam_0`, the closed term's fixed `0`
