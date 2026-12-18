@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/Arith.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/Simp/Arith.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0), its `Nat` relation simproc (`simpNatRel`: `a + (k+1) = 0`,
 //! `0 = a + (k+1)`, `0 ≤ a`, `a + (k+1) ≤ 0` decided)
 //!
@@ -186,16 +186,24 @@ pub fn post_relation(
     }
 }
 
-/// `simpArith d lhsOnly distrib e`: `e` normalized by `Arith.normalize?` (its atoms simplified
-/// with `simp`, side conditions proved with `d`); a normalized relation handed to `post` once
-/// (`postRelation`), a normalized term cached as a normal form.
+/// `simpArith d lhsOnly distrib maxChar? e`: `e` normalized by `Arith.normalize?` (its atoms
+/// simplified with `simp`, side conditions proved with `d`); a normalized relation handed to
+/// `post` once (`postRelation`), a normalized term cached as a normal form. With
+/// `maxChar? := some c`, terms over a structure whose characteristic is a numeral above `c`, or
+/// not a numeral, are left as written (`normalize?`'s `maxChar?`).
 pub fn simp_arith(
     d: &mut SimpM<'_>,
     disch: lean_obj::Obj,
     lhs_only: bool,
     distrib: bool,
+    max_char: Option<Nat>,
     e: Expr,
 ) -> Res<SResult> {
+    if max_char.is_some() {
+        todo!(
+            "Sym.Simp.simpArith's maxChar?: Arith.normalize?'s maxChar? lands with the v4.37 Sym.Arith.Norm port"
+        )
+    }
     let r = crate::sym::arith::norm::normalize_q(d, &e, &disch, lhs_only, distrib)?;
     match r.view() {
         ResultView::Rfl {
@@ -250,16 +258,30 @@ pub mod lams {
     }
 }
 
-/// `simpArith d lhsOnly distrib e`.
+/// `simpArith d lhsOnly distrib maxChar? e`.
 #[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpArith", boxed)]
 pub fn entry_simp_arith(
     d: &mut SimpM<'_>,
     disch: lean_obj::Obj,
     lhs_only: bool,
     distrib: bool,
+    max_char: lean_types::Option<Nat>,
     e: Expr,
 ) -> Res<SResult> {
-    simp_arith(d, disch, lhs_only, distrib, e)
+    simp_arith(d, disch, lhs_only, distrib, max_char.get().cloned(), e)
+}
+
+/// `simpNatSub distrib e`: the common part of the sides of a `Nat` subtraction cancelled
+/// (`Arith.cancelNatSub?`), its atoms simplified with `simp`; not final, so rewrite rules such as
+/// `Nat.sub_zero` see the result.
+pub fn simp_nat_sub(_d: &mut SimpM<'_>, _e: Expr, _distrib: bool) -> Res<SResult> {
+    todo!("Sym.Simp.simpNatSub: Arith.cancelNatSub? lands with the v4.37 Sym.Arith.Norm port")
+}
+
+/// `simpNatSub distrib e`.
+#[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpNatSub", boxed)]
+pub fn entry_simp_nat_sub(d: &mut SimpM<'_>, distrib: bool, e: Expr) -> Res<SResult> {
+    simp_nat_sub(d, e, distrib)
 }
 
 /// `isRelation e` (private).
