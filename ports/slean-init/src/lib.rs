@@ -254,7 +254,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean_std::sync::broadcast::{"Std.Broadcast.Error"} in "Std.Sync.Broadcast";
     derived ::lean_types::lean_std::sync::cancellation_token::{"Std.CancellationReason"} in "Std.Sync.CancellationToken";
     derived ::lean_types::lean_std::sync::channel::{"Std.CloseableChannel.Error"} in "Std.Sync.Channel";
-    derived ::lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{"Std.Tactic.BVDecide.BVBinOp", "Std.Tactic.BVDecide.BVBinPred", "Std.Tactic.BVDecide.BVExpr.PackedBitVec", "Std.Tactic.BVDecide.BVUnOp"} in "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic";
+    derived ::lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{"Std.Tactic.BVDecide.BVBinOp", "Std.Tactic.BVDecide.BVUnOp"} in "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic";
     derived ::lean_types::lean_std::tactic::r#do::syntax::{"Lean.Parser.Tactic.MCasesPat", "Lean.Parser.Tactic.MRefinePat"} in "Std.Tactic.Do.Syntax";
     derived ::lean_types::lean_std::time::date::plain_date::{"Std.Time.PlainDate"} in "Std.Time.Date.PlainDate";
     derived ::lean_types::lean_std::time::date::unit::weekday::{"Std.Time.Weekday"} in "Std.Time.Date.Unit.Weekday";
