@@ -417,6 +417,10 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
             "initialize ref : IO.Ref (Array Nat) ← IO.mkRef #[]\n",
         ),
         ("Decl", "import Base\n\ninitialize ref.modify (·.push 1)\n"),
+        (
+            "Opt",
+            "import Lean\n\nregister_option smoke.opt : Bool := { defValue := false, descr := \"\" }\n",
+        ),
     ];
     for (m, src) in sources {
         std::fs::write(pkg.join(format!("{m}.lean")), src).map_err(|e| e.to_string())?;
@@ -452,6 +456,29 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
         "a header lacking an earlier group's initialized module is checked in a new worker".into(),
         ires.len() == 2 && ires.iter().all(|r| r["ok"] == true) && ierr.contains("2 worker(s)"),
         format!("{ires:?} {ierr}"),
+    );
+    // spec 011 FR32: a module whose initializers only fill a registry slean scopes per import
+    // closure (`Opt`'s `register_option`) leaves nothing a header without it sees: the next group
+    // stays in the worker.
+    let scoped = vec![
+        (
+            "opt".to_string(),
+            "import Opt\n#eval (1 : Nat)\n".to_string(),
+        ),
+        (
+            "base".to_string(),
+            "import Base\n#eval show IO Unit from do\n  let xs ← ref.get\n  \
+             unless xs.isEmpty do throw <| IO.userError s!\"leaked: {xs}\"\n"
+                .to_string(),
+        ),
+    ];
+    let sdir = idir.join("scoped");
+    std::fs::create_dir_all(&sdir).map_err(|e| e.to_string())?;
+    let (sres, _, serr) = run_batch(&slean, &sdir, &scoped, &[], Some(&pkg.to_string_lossy()))?;
+    check(
+        "a header lacking a module that only filled scoped registries stays in the worker".into(),
+        sres.len() == 2 && sres.iter().all(|r| r["ok"] == true) && serr.contains("1 worker(s)"),
+        format!("{sres:?} {serr}"),
     );
     // FR11: a worker over `--memory-limit-mb` is stopped; the file that took it there fails, the
     // others run again.

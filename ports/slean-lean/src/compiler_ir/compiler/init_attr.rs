@@ -581,9 +581,56 @@ pub fn run_init_attr_for_mod(
 ) -> Result<(), IoError> {
     // spec 011 FR30: the extensions its initializers register are the module's
     let module = m.to_import().module().clone();
-    crate::env::environment::running_inits_of(&module, || {
-        run_init_attr_for_mod_inits(env, opts, m, mod_idx)
-    })
+    // spec 011 FR32: a module whose initializers write a reference cell they did not create, outside
+    // the registries slean scopes, left process-wide state behind (the covering rule's record)
+    exempt_scoped_registries();
+    let (r, wrote) = lean_obj::init_snapshot::watching_writes(|| {
+        crate::env::environment::running_inits_of(&module, || {
+            run_init_attr_for_mod_inits(env, opts, m, mod_idx)
+        })
+    });
+    if wrote {
+        note_initialized(dotted(&module));
+    }
+    r
+}
+
+/// spec 011 FR32: the registries slean scopes per import closure, whose writes leave nothing an
+/// import without the writing module sees: attributes and the maps keyed by an attribute's name
+/// (simp, simproc, label and `sym` simp sets: `attribute_of_env`), options, linters, derivable
+/// classes, equation getters, parser aliases (and the formatter and parenthesizer aliases
+/// registered with them, read only for syntax the aliases parse), the environment extensions
+/// (FR30: another closure's are at their initial state in an import, scoped ones included), and
+/// `interpretedModInits`, the record of the modules whose initializers ran.
+fn exempt_scoped_registries() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        use crate::lean_globals::lean as g;
+        for cell in [
+            g::attributes::ATTRIBUTE_MAP_REF.get(),
+            g::meta::tactic::simp::simp_theorems::SIMP_EXTENSION_MAP_REF.get(),
+            g::meta::tactic::simp::simproc::SIMPROC_EXTENSION_MAP_REF.get(),
+            g::label_attribute::LABEL_EXTENSION_MAP_REF.get(),
+            g::meta::sym::simp::theorems::SYM_SIMP_EXTENSION_MAP_REF.get(),
+            g::data::options::OPTION_DECLS_REF.get(),
+            g::elab::command::LINTERS_REF.get(),
+            g::elab::command::MODULE_LINTERS_REF.get(),
+            g::elab::command::STATEFUL_LINTERS_REF.get(),
+            g::elab::term::term_elab_m::DERIVABLE_REF.get(),
+            g::meta::eqns::GET_EQNS_FNS_REF.get(),
+            g::meta::eqns::GET_UNFOLD_EQN_FNS_REF.get(),
+            g::parser::extension::PARSER_ALIASES_REF.get(),
+            g::pretty_printer::formatter::FORMATTER_ALIASES_REF.get(),
+            g::pretty_printer::parenthesizer::PARENTHESIZER_ALIASES_REF.get(),
+            g::environment::ENV_EXTENSIONS_REF.get(),
+            g::environment::PERSISTENT_ENV_EXTENSIONS_REF.get(),
+            g::scoped_env_extension::SCOPED_ENV_EXTENSIONS_REF.get(),
+            // the record of the modules whose initializers ran, which this run keeps
+            INTERPRETED_MOD_INITS.get(),
+        ] {
+            lean_obj::init_snapshot::exempt(cell);
+        }
+    });
 }
 
 /// [`run_init_attr_for_mod`]'s initializers.
@@ -610,11 +657,9 @@ fn run_init_attr_for_mod_inits(
         let runtime = init_runtime && run_mod_init(module.clone(), &pkg, IRPhases::Runtime)?;
         let comptime = run_mod_init(module.clone(), &pkg, IRPhases::Comptime)?;
         if runtime || comptime {
-            note_initialized(dotted(&module));
             return Ok(());
         }
     } else if run_mod_init(module.clone(), &pkg, IRPhases::All)? {
-        note_initialized(dotted(&module));
         return Ok(());
     }
     // `[init]` declarations can have global side effects: each run at most once. A module imported
@@ -698,18 +743,18 @@ fn run_init_attr_for_mod_inits(
             continue;
         }
         if lock(&INITS_RUN).insert(dotted(decl)) {
-            note_initialized(dotted(&module));
             run_init_entry(&env, opts, decl, init_decl)?;
         }
     }
     Ok(())
 }
 
-/// spec 011 FR32: the modules whose initializers ran in this process, by their names (`A.B`): a
-/// module with an `[init]` declaration interpreted ([`run_init_attr_for_mod`]), or whose native
-/// initializer ran on its import, outside the toolchain's own libraries ([`TOOLCHAIN_LIBRARIES`]).
-/// What they did to process-wide state stays: a package's `IO.Ref`s (Aesop's declared rule sets),
-/// which no environment scopes, unlike slean's own registries.
+/// spec 011 FR32: the modules whose initializers left process-wide state in this process, by their
+/// names (`A.B`): those whose initializers (interpreted or native, [`run_init_attr_for_mod`]) wrote
+/// a reference cell they did not create, outside the registries slean scopes per import closure
+/// ([`exempt_scoped_registries`]), and outside the toolchain's own libraries
+/// ([`TOOLCHAIN_LIBRARIES`]). What they did stays: a package's `IO.Ref`s (Aesop's declared rule
+/// sets, written by Mathlib's `declare_aesop_rule_sets`), which no environment scopes.
 static INITIALIZED: std::sync::Mutex<std::collections::BTreeSet<String>> =
     std::sync::Mutex::new(std::collections::BTreeSet::new());
 
