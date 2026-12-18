@@ -147,7 +147,7 @@ fn byte(o: &Obj, i: usize) -> bool {
     ctor(o).u8(i) != 0
 }
 
-fn str_of(o: &Obj) -> &str {
+pub(crate) fn str_of(o: &Obj) -> &str {
     LString::cast_ref(o).as_str()
 }
 
@@ -171,7 +171,7 @@ pub(crate) fn none() -> Obj {
     LOption::<Obj>::none().into_obj()
 }
 
-fn array(o: &Obj) -> &LArray<Obj> {
+pub(crate) fn array(o: &Obj) -> &LArray<Obj> {
     LArray::<Obj>::cast_ref(o)
 }
 
@@ -202,17 +202,17 @@ fn name(o: &Obj) -> &Name {
     Name::cast_ref(o)
 }
 
-fn name_eq(a: &Obj, b: &Obj) -> bool {
+pub(crate) fn name_eq(a: &Obj, b: &Obj) -> bool {
     name_beq(name(a), name(b)) != 0
 }
 
 /// `toString n` (`ToString Name`: escaped).
-fn name_str(n: &Obj) -> String {
+pub(crate) fn name_str(n: &Obj) -> String {
     name_to_string(name(n).clone(), 1).as_str().to_string()
 }
 
 /// `n.toString (escape := false)`.
-fn name_str_raw(n: &Obj) -> String {
+pub(crate) fn name_str_raw(n: &Obj) -> String {
     name_to_string(name(n).clone(), 0).as_str().to_string()
 }
 
@@ -220,7 +220,7 @@ pub(crate) fn map_insert(m: Obj, k: &Obj, v: Obj) -> Obj {
     name_map_insert(erased(), m, name(k).clone(), v)
 }
 
-fn map_find(m: &Obj, k: &Obj) -> Option<Obj> {
+pub(crate) fn map_find(m: &Obj, k: &Obj) -> Option<Obj> {
     let r = name_map_find(erased(), m, name(k));
     opt(&r).cloned()
 }
@@ -229,7 +229,7 @@ fn map_contains(m: &Obj, k: &Obj) -> bool {
     name_map_contains(erased(), m, name(k)) != 0
 }
 
-fn map_is_empty(m: &Obj) -> bool {
+pub(crate) fn map_is_empty(m: &Obj) -> bool {
     tree_map_is_empty(erased(), erased(), &erased(), m) != 0
 }
 
@@ -258,11 +258,11 @@ fn list_items(l: Obj) -> Vec<Obj> {
 
 // Workspaces and packages.
 
-fn ws_packages(ws: &Obj) -> &LArray<Obj> {
+pub(crate) fn ws_packages(ws: &Obj) -> &LArray<Obj> {
     array(field(ws, 4))
 }
 
-fn ws_size(ws: &Obj) -> usize {
+pub(crate) fn ws_size(ws: &Obj) -> usize {
     ws_packages(ws).len()
 }
 
@@ -273,20 +273,20 @@ pub(crate) fn ws_root(ws: &Obj) -> Obj {
         .clone()
 }
 
-fn ws_lake_env(ws: &Obj) -> &Obj {
+pub(crate) fn ws_lake_env(ws: &Obj) -> &Obj {
     field(ws, 0)
 }
 
 /// `ws.dir`: the root package's directory.
-fn ws_dir(ws: &Obj) -> FilePath {
+pub(crate) fn ws_dir(ws: &Obj) -> FilePath {
     FilePath::cast_ref(field(&ws_root(ws), 4)).clone()
 }
 
-fn pkg_base_name(p: &Obj) -> &Obj {
+pub(crate) fn pkg_base_name(p: &Obj) -> &Obj {
     field(p, 1)
 }
 
-fn pkg_pretty_name(p: &Obj) -> String {
+pub(crate) fn pkg_pretty_name(p: &Obj) -> String {
     name_str_raw(pkg_base_name(p))
 }
 
@@ -294,7 +294,7 @@ fn pkg_is_root(p: &Obj) -> bool {
     Nat::cast_ref(field(p, 0)).to_u64() == Some(0)
 }
 
-fn pkg_dep_configs(p: &Obj) -> &LArray<Obj> {
+pub(crate) fn pkg_dep_configs(p: &Obj) -> &LArray<Obj> {
     array(field(p, 12))
 }
 
@@ -495,7 +495,7 @@ fn add_dep_package(
 
 /// `Lake.Workspace.addDepPackage' ws dep lakeOpts leanOpts reconfigure` as the `LogIO` computation
 /// (its `EResult` on the given log).
-fn add_dep_package_log(
+pub(crate) fn add_dep_package_log(
     ws: Obj,
     dep: &Obj,
     lake_opts: Obj,
@@ -525,7 +525,7 @@ fn add_dep_package_log(
 }
 
 /// `Lake.Workspace.setDepIdxs self pkg depIdxs`.
-fn set_dep_idxs(ws: Obj, pkg: &Obj, dep_idxs: Vec<usize>) -> Obj {
+pub(crate) fn set_dep_idxs(ws: Obj, pkg: &Obj, dep_idxs: Vec<usize>) -> Obj {
     let idxs: Vec<Obj> = dep_idxs
         .into_iter()
         .map(|i| Nat::from_u64(i as u64).into_obj())
@@ -541,7 +541,7 @@ fn set_dep_idxs(ws: Obj, pkg: &Obj, dep_idxs: Vec<usize>) -> Obj {
 
 /// `Lake.Workspace.updateDepPkgs self`: each package's `depPkgs`, from the last package to the
 /// first (a package's dependencies come after it), and a new package map.
-fn update_dep_pkgs(ws: Obj) -> Obj {
+pub(crate) fn update_dep_pkgs(ws: Obj) -> Obj {
     let mut pkgs: Vec<Obj> = ws_packages(&ws).iter().cloned().collect();
     for i in (0..pkgs.len()).rev() {
         let pkg = pkgs[i].clone();
@@ -622,7 +622,7 @@ fn resolve_deps_core(
 
 // ----- Updating
 
-fn entry_name(e: &Obj) -> &Obj {
+pub(crate) fn entry_name(e: &Obj) -> &Obj {
     field(e, 0)
 }
 
@@ -1178,7 +1178,11 @@ fn validate_manifest(lg: &Logger, pkg_entries: &Obj, deps: &LArray<Obj>) {
 /// spec 031 FR63: the repositories of the Git dependencies among `entries` (the manifest's, then
 /// the overrides', a later entry of a name replacing an earlier one, as in the map they fill), where
 /// `materializeGitRepo` runs git: `wsDir / relPkgsDir / name` (`PackageEntry.materialize`).
-fn git_entry_repos(entries: &[Obj], ws_dir: &str, rel_pkgs_dir: &str) -> Vec<std::path::PathBuf> {
+pub(crate) fn git_entry_repos(
+    entries: &[Obj],
+    ws_dir: &str,
+    rel_pkgs_dir: &str,
+) -> Vec<std::path::PathBuf> {
     let mut by_name: Vec<(String, &Obj)> = Vec::new();
     for e in entries {
         let n = name_str_raw(entry_name(e));

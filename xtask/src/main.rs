@@ -31,6 +31,7 @@ mod ir;
 mod ir_skeleton;
 mod kbench;
 mod lake_archive_check;
+mod lake_catalog_check;
 mod lake_cdn_check;
 mod lake_custom_check;
 mod lake_plan_check;
@@ -141,6 +142,7 @@ fn usage() -> String {
         lake_cdn_check::USAGE,
         lake_slean_check::USAGE,
         lake_plan_check::USAGE,
+        lake_catalog_check::USAGE,
         lake_precompile_check::USAGE,
         dead_code::USAGE,
         nightly::USAGE,
@@ -222,6 +224,7 @@ fn main() {
         Some("lake-cdn-check") => lake_cdn_check::run_cmd(args),
         Some("lake-custom-check") => lake_custom_check::run_cmd(args),
         Some("lake-plan-check") => lake_plan_check::run_cmd(args),
+        Some("lake-catalog-check") => lake_catalog_check::run_cmd(args),
         Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
         Some("dead-code") => dead_code::run_cmd(args),

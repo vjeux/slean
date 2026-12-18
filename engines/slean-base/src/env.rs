@@ -198,6 +198,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "One JSON line per command recorded (its reads and writes); also turns recording on.",
     ),
     e(
+        "lake-load",
+        "How `lake` loaded its workspace (spec 031 FR113): `native: <n> packages` and what it read (`input file|absent|dir|git <path>`), or `fell back: <why>` to Lake's own load; under `SLEAN_DEBUG=lake-catalog-check`, the native workspace's catalog (`catalog <line>`, spec 031 FR105).",
+    ),
+    e(
         "lake-init",
         "`lake`'s startup (spec 031 FR85): how many module initializers it deferred (`deferred <n>`), and Lean's frontend initialized after all on its first use (`frontend initialized`).",
     ),
@@ -440,6 +444,10 @@ pub const TUNE_KEYS: &[Entry] = &[
 
 /// spec 007 FR6: the flags of `SLEAN_DEBUG`.
 pub const DEBUG_FLAGS: &[Entry] = &[
+    e(
+        "lake-catalog-check",
+        "`lake` loads its workspace both natively (spec 031 FR113) and with Lake's own load, returns Lake's, and prints one line on standard error: `slean lake-catalog-check: matched: <n> packages, <m> modules`, `differs: …` (the first line of the two catalogs that differs, or the two logs) or `fell back (<kind>): <why>` (spec 031 FR114).",
+    ),
     e(
         "whnf-core-shadow",
         "Step 3 Phase 3.1.a: each outermost `whnfCore` of a term without metavariables is redone on the reference checker's reductions under Meta's context and compared, the real result returned (spec 027 FR15); counts and times on standard error.",
