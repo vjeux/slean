@@ -15,6 +15,7 @@ use super::quote::{self, name};
 use super::script::{
     decl_id, decl_val_simple, lean_opt, matches_null, opt_where_decls, simple_attr,
 };
+use lean_obj::Value as _;
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::elab::command::ContextApi;
 use lean_types::lean::exception::Exception;

@@ -6,7 +6,7 @@
 //! Lean builds); an instance of a `Prop`-valued class (`LT`, `LE`) is erased.
 
 use lean_obj::closure::Closure;
-use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
+use lean_obj::{LString, LeanLazy, Obj, Value};
 
 use crate::build::trace;
 

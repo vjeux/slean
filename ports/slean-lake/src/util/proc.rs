@@ -65,7 +65,7 @@ fn exited(args: &SpawnArgs, out: &Output) -> String {
 
 fn io_output(
     args: SpawnArgs,
-    input: &LOption<LString>,
+    input: LOption<LString>,
 ) -> Result<Output, lean_types::init::system::io_error::Error> {
     slean_init::system::init::system::io::output(args, input)
 }
@@ -80,7 +80,7 @@ pub(crate) fn raw_proc_in(
         if !quiet {
             log.push(TRACE, &cmd_log(args));
         }
-        match io_output(args.clone(), input) {
+        match io_output(args.clone(), input.clone()) {
             Ok(out) => Ok(out),
             Err(e) => {
                 let e = slean_init::system::init::system::io_error::to_string(e);
@@ -158,7 +158,7 @@ pub(crate) fn capture_proc_prime_in(log: &mut Log, args: &SpawnArgs) -> Result<O
 /// `Lake.captureProc? args`: the trimmed standard output of a successful run, else nothing.
 #[lean_obj::lean_export("Lake.captureProc?", world, boxed)]
 pub fn capture_proc_q(args: SpawnArgs) -> LOption<LString> {
-    match io_output(args, &LOption::none()) {
+    match io_output(args, LOption::none()) {
         Ok(out) if out.exit_code() == 0 => {
             LOption::some(LString::new(trim_ascii(out.stdout().as_str())))
         }
@@ -210,7 +210,7 @@ pub(crate) fn spawn_args(
 
 /// `captureProc?` of spawn arguments: the trimmed output of a successful run.
 pub(crate) fn capture_proc_opt(args: SpawnArgs) -> Option<String> {
-    match io_output(args, &LOption::none()) {
+    match io_output(args, LOption::none()) {
         Ok(out) if out.exit_code() == 0 => Some(trim_ascii(out.stdout().as_str()).to_string()),
         _ => None,
     }

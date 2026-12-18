@@ -116,6 +116,8 @@ pub(crate) fn core_state(env: Obj) -> Obj {
             nat0(),
             nat0(),
             nat0(),
+            LArray::new(),
+            LArray::new(),
         );
         State::mk(
             Value::from_obj(env),

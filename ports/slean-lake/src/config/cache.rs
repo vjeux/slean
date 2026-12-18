@@ -108,9 +108,7 @@ pub fn toolchain_to_string(k: &Obj) -> LString {
 // `CacheServiceScopeImpl`: `none` (a scalar), 1 `str s`, 2 `repo s`; a `CacheOutput` holds `data`,
 // `service?`, `scope?`).
 
-use lean_types::lake::config::cache::{
-    CacheServiceScopeImpl, CacheServiceScopeImplApi, CacheServiceScopeImplView,
-};
+use lean_types::lake::config::cache::{CacheServiceScopeImpl, CacheServiceScopeImplView};
 use lean_types::lean::data::json::basic::Json;
 use lean_types::lean_std::data::tree_map::raw::basic::Raw;
 

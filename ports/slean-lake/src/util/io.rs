@@ -4,7 +4,7 @@
 
 #![forbid(unsafe_code)]
 
-use lean_obj::LString;
+use lean_obj::{LString, Value as _};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io_error::{Error as IoError, ErrorView as IoErrorView};
 
