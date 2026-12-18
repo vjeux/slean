@@ -684,7 +684,11 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             Some(d) => PathBuf::from(d),
             None => crate::lean_src::ensure()?.join("src"),
         };
-        let out = root.join("target/slean-library").join("4.36");
+        // `target/slean-library/<minor>`: this branch's release (`4.37` for 4.37.0).
+        let minor = crate::lean_src::DEFAULT_LEAN_VERSION
+            .rsplit_once('.')
+            .map_or(crate::lean_src::DEFAULT_LEAN_VERSION, |(m, _)| m);
+        let out = root.join("target/slean-library").join(minor);
         let b = crate::library_src::build_and_install(&toolchain, &src, &out)?;
         eprintln!(
             "library: {} modules built from {} in {:.0} s (spec 004 FR31)",
