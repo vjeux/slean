@@ -466,6 +466,8 @@ fn with_local_decl<C: SynthHost, T>(
     k: impl FnOnce(&mut Checker<'_, C>, ExprId) -> R<T>,
 ) -> R<T> {
     let x = mk_local_decl(chk, name, ty, BinderInfo::Default);
+    // `mkFreshFVarId`
+    mctx(chk).skip_name();
     let before = with_new_local_instances(chk, &[x], 0, Some(C::local_instances))?;
     let r = k(chk, x);
     C::local_instances(chk).truncate(before);
