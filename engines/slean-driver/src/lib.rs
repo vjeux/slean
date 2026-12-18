@@ -128,6 +128,7 @@ pub fn library_setup() {
         slean_lean::env::native_slean::install_store_hook();
         slean_lean::data::util::path::set_store_modules_hook(slean_db::native::store_modules);
         slean_base::panic::install_hook();
+        slean_lean::compiler_ir::compiler::name_demangling::install_backtrace_demangler();
         slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
     });
 }
@@ -179,6 +180,8 @@ pub fn main() {
     // modules held natively as `lean` does.
     slean_lean::env::native_slean::install_store_hook();
     slean_lean::data::util::path::set_store_modules_hook(slean_db::native::store_modules);
+    // a panic's backtrace frames demangled as stock's are (object.cpp's `print_backtrace`)
+    slean_lean::compiler_ir::compiler::name_demangling::install_backtrace_demangler();
     // spec 035 FR10: leanc's links planned for slean's toolchain (a program importing Lean or Lake
     // on slean's `libleanshared`, with its shim), before `run_as_tool` starts `leanc`.
     slean_ir::leanc::set_link_planner(slean_ir::exe_link::plan_leanc);

@@ -69,6 +69,7 @@ A Rust panic inside slean is never silent. Unwinding cannot cross Lean's C frame
 - **FR45 — Deliberate catches unwind.** Inside `catching`, the hook MUST report and let the panic unwind to the catch, in the profiles that unwind: dev (and so test), gate and xtask. A release build (`[profile.release]` and those inheriting it: `--lto`, `--pgo`, release-debug, dist) MUST be built with `panic = "abort"` (DEC-4): there every panic aborts after the report, inside `catching` too.
 - **FR46 — Installed first.** *(review)* slean's `main` and slean's lake MUST install the hook before anything else runs.
 - **FR47 — A pool task waiting outside the task manager lends its worker.** `task::blocking(f)` MUST run `f` (a wait on a child process, a pipe or a lock) on its thread and, when that thread runs one of the task manager's pool tasks, let another standard worker run the queued tasks meanwhile, as a pool task waiting for another task does (`Task.get`), taking the worker back when `f` returns or unwinds; elsewhere it just runs `f`. A pool task waiting otherwise holds one of the `LEAN_NUM_THREADS` workers the queued tasks need (slean's Lake waited there for each module's `lean`, spec 031 FR66).
+- **FR48 — A Lean panic's backtrace is stock's.** As object.cpp's `lean_panic_impl` (v4.36.0 and v4.37.0), a Lean panic (`lean_panic_fn`, `panic!`) MUST print "backtrace:" and the native stack after its message unless `LEAN_BACKTRACE=0`, wherever stock has one (glibc and macOS; elsewhere "(stack trace unavailable)"), each frame through the backtrace demangler (`lean_demangle_bt_line_cstr`'s role: slean-lean's `Lean.Compiler.NameDemangling` port, registered at startup, so a frame reads `String.Slice.pos! [boxed]+0x8b`) unless `LEAN_BACKTRACE_RAW` is set, a frame without a Lean symbol as `backtrace_symbols` wrote it.
 
 ## Verification plan
 
@@ -121,6 +122,7 @@ A Rust panic inside slean is never silent. Unwinding cannot cross Lean's C frame
 | FR45 | `catching_lets_the_panic_unwind`; `release_aborts_and_the_iterating_profiles_unwind` | unit |
 | FR46 | `review: slean-cli's main and slean's lake call install_hook first` | review |
 | FR47 | `a_task_waiting_in_blocking_lends_its_worker_to_the_queue` (slean-rt-core tests/blocking.rs: with one worker, a task waiting for a signal that a task queued after it sends gives up after 300 ms; waiting in blocking, it gets the signal) | unit |
+| FR48 | `panic_backtraces_go_through_the_demangler_unless_raw` (slean-rt-core tests/panic_backtrace.rs: frames demangled by default, raw under LEAN_BACKTRACE_RAW, none under LEAN_BACKTRACE=0) | unit |
 
 ## Decision log
 
