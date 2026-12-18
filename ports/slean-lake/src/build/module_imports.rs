@@ -15,6 +15,7 @@ use lean_types::Option as LOption;
 use lean_types::containers::OptionApi;
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::init::system::file_path::FilePathApi;
+use lean_types::lean::environment::OLeanLevel;
 use std::sync::{Arc, Mutex};
 
 fn field(o: &Obj, i: usize) -> &Obj {
@@ -446,7 +447,7 @@ fn archived_lib_job(
         .unwrap_or_else(|_| crate::build::trace::mtime_zero());
     let trace = crate::build::trace::trace(
         file.to_string().clone(),
-        LArray::<Obj>::new().into_obj(),
+        crate::build::trace::no_inputs(),
         hash,
         mtime,
     );
@@ -1437,11 +1438,37 @@ fn trace_options(opts: &Obj, caption: &str) -> Obj {
     })
 }
 
+/// `recFetchPreSetup`'s handler of a failed `precompileImports.await` (v4.37): the log from the
+/// failure on taken (`takeLogFrom`), the import info awaited so that its errors appear in the
+/// log, the taken log replayed after it, and the failure rethrown at the import info's own
+/// failure, else at the log's end before the replay.
+fn rethrow_after_import_info(r: Obj, info_job: &Obj) -> Obj {
+    let c = r.ctor().expect("an EResult");
+    let p = crate::util::log::log_split(c.field(1).clone(), c.field(0).clone());
+    let pc = p.as_obj().ctor().expect("a Prod");
+    let (log, taken) = (pc.field(0).clone(), pc.field(1).clone());
+    let r = crate::build::job_monad::job_await(info_job.clone(), log);
+    let rc = r.ctor().expect("an EResult");
+    let (e, log) = if rc.tag() == 0 {
+        let log = rc.field(1).clone();
+        (crate::util::log::log_size(&log).into_obj(), log)
+    } else {
+        (rc.field(0).clone(), rc.field(1).clone())
+    };
+    let mut l = crate::util::elog::Log::of(log);
+    for entry in LArray::<Obj>::cast_ref(&taken).iter() {
+        l.push_entry(entry.clone());
+    }
+    eresult(1, e, l.take())
+}
+
 /// `Module.recFetchPreSetup mod`: after the library's extra dependencies (awaited), the input,
 /// import information, import libraries, package extern libraries, module dynlibs and plugins,
 /// the module's dependency trace (`deps`, then `libs` or their nil form for
 /// platform-independent modules, Lean, the source, the options and the pure traces of
-/// `isModule`, the name, the package id and the Lean arguments) and its pre-setup.
+/// `isModule`, the name, the package id and the Lean arguments) and its pre-setup. Since v4.37,
+/// the input is awaited before the precompiled imports, and their failure replays the import
+/// info's log first (`rethrow_after_import_info`).
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
     "_private.Lake.Build.Module.0.Lake.Module.recFetchPreSetup",
@@ -1483,7 +1510,14 @@ pub fn module_rec_fetch_pre_setup(
                 infos::precompile_imports(m.clone())
             };
             let (pi_job, log) = fetch_j(pi_info, log)?;
-            let (pre_imps, log) = parts(crate::build::job_monad::job_await(pi_job, log))?;
+            // v4.37: the import info and the precompiled imports both depend on the input and
+            // repeat its errors; awaiting it first prints them once and skips the failing
+            // dependents.
+            let (_, log) = parts(crate::build::job_monad::job_await(input_job.clone(), log))?;
+            let (pre_imps, log) = match parts(crate::build::job_monad::job_await(pi_job, log)) {
+                Ok(p) => p,
+                Err(r) => return Err(rethrow_after_import_info(r, &info_job)),
+            };
             let sp = crate::config::module::module_should_precompile(&m);
             // spec 015 FR21: the imports whose native initializers Lake would load from their
             // libraries' shared libraries, for the libraries that run natively: `lean` runs them.
@@ -1911,9 +1945,91 @@ struct Entry {
     needs_meta: bool,
 }
 
-/// `fetchTransImportArts.enqueue importAll needsMeta input q`: the input's resolved imports,
-/// right to left, that are reachable (exported, or under `import all`) or needed as meta.
-fn enqueue(non_module: bool, import_all: bool, needs_meta: bool, input: &Obj, q: &mut Vec<Entry>) {
+/// `Lake.importLevel isModule inServer` (private, new in v4.37): the level at which Lean loads a
+/// file's imports, as `Lean.Elab.processHeaderCore` chooses it: a module's at `.server` in the
+/// server, else `.exported`; a non-module's at `.private`.
+#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.importLevel", boxed, ret_repr = u8)]
+pub fn import_level(is_module: bool, in_server: bool) -> OLeanLevel {
+    if is_module {
+        if in_server {
+            OLeanLevel::Server
+        } else {
+            OLeanLevel::Exported
+        }
+    } else {
+        OLeanLevel::Private
+    }
+}
+
+/// `Lake.getBuildStore` (private, new in v4.37): a snapshot of the build store.
+#[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.getBuildStore",
+    world,
+    boxed,
+    red_arg(x3 borrowed, x5, void),
+    red_arg_boxed
+)]
+pub fn get_build_store(
+    _fetch: &Obj,
+    _pkg: &LOption<Obj>,
+    _stack: &Obj,
+    store: &Store,
+    _ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    eresult(0, crate::build::store::get(store).into_obj(), log)
+}
+
+/// `snap.fetch info` within a port: the snapshot's job for the info's key, else the info fetched
+/// through the main build store (the index).
+#[allow(clippy::too_many_arguments)]
+fn snap_fetch(
+    snap: &Obj,
+    info: Obj,
+    fetch: &Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    let key = crate::build::fetch::build_info_key(&info);
+    let cmp = |a: &Obj, b: &Obj| crate::build::key::quick_cmp_ord(a, b);
+    if let Some((_, job)) = slean_rt::containers::tree_map::raw::get_entry(&cmp, snap, &key) {
+        return eresult(0, job.clone(), log);
+    }
+    build_info_fetch(info, fetch.clone(), pkg, stack, store, ctx, log)
+}
+
+/// `Lake.BuildStore.fetch self info` (private, new in v4.37): the target job from the build store
+/// snapshot `self` if present, else fetched through the main build store.
+#[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.BuildStore.fetch",
+    erased = [0, 3],
+    world,
+    boxed,
+    red_arg(x1, x2, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9, void),
+    red_arg_boxed
+)]
+pub fn build_store_fetch(
+    snap: lean_types::lean_std::data::d_tree_map::basic::DTreeMap<Obj, Obj>,
+    info: Obj,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    snap_fetch(snap.as_obj(), info, &fetch, pkg, stack, store, ctx, log)
+}
+
+/// `fetchTransImportArts.enqueue importAll needsMeta input q` (v4.37): the input's resolved
+/// imports, right to left, that are reachable (exported, or under `import all`), needed as meta,
+/// or loaded at a level above `.exported` (whose loads include every transitive import's IR).
+fn enqueue(level: OLeanLevel, import_all: bool, needs_meta: bool, input: &Obj, q: &mut Vec<Entry>) {
     for imp in LArray::<Obj>::cast_ref(field(input, 3))
         .iter()
         .collect::<Vec<_>>()
@@ -1926,9 +2042,9 @@ fn enqueue(non_module: bool, import_all: bool, needs_meta: bool, input: &Obj, q:
         let ic = field(imp, 0).ctor().expect("an Import");
         let (imp_all, exported, is_meta) = (ic.u8(0) != 0, ic.u8(1) != 0, ic.u8(2) != 0);
         let reachable = import_all || exported;
-        let all = non_module || (import_all && imp_all);
+        let all = level == OLeanLevel::Private || (import_all && imp_all);
         let meta = needs_meta || (reachable && is_meta);
-        if reachable || meta {
+        if reachable || meta || level != OLeanLevel::Exported {
             q.push(Entry {
                 m: m.clone(),
                 import_all: all,
@@ -1938,14 +2054,16 @@ fn enqueue(non_module: bool, import_all: bool, needs_meta: bool, input: &Obj, q:
     }
 }
 
-/// `fetchTransImportArts directImports directArts nonModule` within a port: the direct
-/// artifacts extended with every transitively reachable module's import artifacts (all of them
-/// under `import all` or when already private), meta and all visits tracked apart.
+/// `fetchTransImportArts directImports directArts level` within a port (v4.37): the direct
+/// artifacts extended with the import artifacts of every transitive import Lean loads at
+/// `level` (all of them under `import all` or when already private), meta and all visits tracked
+/// apart. Jobs come from a snapshot of the build store taken first (`getBuildStore`), else
+/// through the index (`BuildStore.fetch`).
 #[allow(clippy::too_many_arguments)]
 fn trans_import_arts(
     direct_imports: &LArray<Obj>,
     direct_arts: Obj,
-    non_module: bool,
+    level: OLeanLevel,
     fetch: &Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,
@@ -1953,7 +2071,11 @@ fn trans_import_arts(
     ctx: &Obj,
     log: Obj,
 ) -> Result<(Obj, Obj), Obj> {
-    let fetch_await_m = |info: Obj, log: Obj| fetch_await(info, fetch, pkg, stack, store, ctx, log);
+    let snap = crate::build::store::get(store).into_obj();
+    let fetch_await_m = |info: Obj, log: Obj| -> Result<(Obj, Obj), Obj> {
+        let (job, log) = parts(snap_fetch(&snap, info, fetch, pkg, stack, store, ctx, log))?;
+        parts(crate::build::job_monad::job_await(job, log))
+    };
     let mut q = Vec::new();
     let mut log = log;
     for imp in direct_imports.iter().collect::<Vec<_>>().into_iter().rev() {
@@ -1963,8 +2085,8 @@ fn trans_import_arts(
         let (input, l) = fetch_await_m(infos::input(m), log)?;
         log = l;
         let ic = field(imp, 0).ctor().expect("an Import");
-        let import_all = non_module || ic.u8(0) != 0;
-        enqueue(non_module, import_all, ic.u8(2) != 0, &input, &mut q);
+        let import_all = level == OLeanLevel::Private || ic.u8(0) != 0;
+        enqueue(level, import_all, ic.u8(2) != 0, &input, &mut q);
     }
     let cmp = |a: &Obj, b: &Obj| {
         slean_rt::containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b))
@@ -2005,18 +2127,24 @@ fn trans_import_arts(
         s = slean_rt::containers::tree_map::raw::insert(&cmp, s, name.into_obj(), arts);
         let (input, l) = fetch_await_m(infos::input(m.clone()), l)?;
         log = l;
-        enqueue(non_module, import_all, needs_meta, &input, &mut q);
+        enqueue(level, import_all, needs_meta, &input, &mut q);
     }
     Ok((s, log))
 }
 
-/// `Lake.fetchTransImportArts directImports directArts nonModule`.
+/// `Lake.fetchTransImportArts directImports directArts level` (v4.37: the level at which Lean
+/// loads the imports, in place of v4.36's `nonModule`).
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.fetchTransImportArts", world, boxed)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Module.0.Lake.fetchTransImportArts",
+    world,
+    boxed,
+    repr(x2 = u8)
+)]
 pub fn fetch_trans_import_arts(
     direct_imports: &LArray<Obj>,
     direct_arts: Obj,
-    non_module: bool,
+    level: OLeanLevel,
     fetch: Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,
@@ -2027,7 +2155,7 @@ pub fn fetch_trans_import_arts(
     match trans_import_arts(
         direct_imports,
         direct_arts,
-        non_module,
+        level,
         &fetch,
         pkg,
         stack,
@@ -2057,7 +2185,7 @@ fn module_setup_in(
     let r = trans_import_arts(
         LArray::<Obj>::cast_ref(pc.field(4)),
         pc.field(5).clone(),
-        !is_module,
+        import_level(is_module, false),
         fetch,
         pkg,
         stack,
@@ -2113,7 +2241,8 @@ fn module_setup_in(
     .finish())
 }
 
-/// `Lake.mkModuleSetup mod presetup`.
+/// `Lake.mkModuleSetup mod presetup` (v4.37: the import artifacts at `importLevel isModule
+/// (inServer := false)`).
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.mkModuleSetup", world, boxed)]
 pub fn mk_module_setup(
@@ -2131,7 +2260,7 @@ pub fn mk_module_setup(
     match trans_import_arts(
         LArray::<Obj>::cast_ref(pc.field(4)),
         pc.field(5).clone(),
-        !is_module,
+        import_level(is_module, false),
         &fetch,
         pkg,
         stack,
@@ -2916,9 +3045,10 @@ pub fn adjust_m_time(
 }
 
 /// `Module.buildLean mod presetup` within a job: a build action over the job's trace and the
-/// module's trace file that writes the module setup, clears the old outputs and their hashes,
+/// module's trace file that writes the module setup, clears the old outputs (and their hashes),
 /// compiles the module with `lean` (the weak then regular Lean arguments, the workspace's
-/// Lean path) and computes the new artifacts.
+/// Lean path), fails if the source changed since the pre-setup read it (v4.37), and computes the
+/// new artifacts.
 fn build_lean_in(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
@@ -2965,10 +3095,9 @@ fn build_lean_in(
                 module_setup_in(&mut jm, m, presetup, &f, &pkg_q, &st, Store::cast_ref(&sto))?;
             let arts =
                 crate::build::module_misc::mk_artifacts(m.clone(), src.clone(), pc.u8(0) != 0);
+            // v4.37: `clearOutputArtifacts` clears the output hashes itself.
             jm.log
                 .io(crate::build::module_misc::clear_output_artifacts(m.clone()))?;
-            jm.log
-                .io(crate::build::module_misc::clear_output_hashes(m.clone()))?;
             let ws = field(jm.ctx, 1).clone();
             let lean_path = crate::config::workspace::lean_path(&ws);
             let lean = lean_types::init::system::file_path::FilePath::cast_ref(field(
@@ -2977,7 +3106,7 @@ fn build_lean_in(
             ))
             .clone();
             let r = crate::build::actions::compile_lean_module(
-                src,
+                src.clone(),
                 rel,
                 lean_types::lean::setup::ModuleSetup::from_obj(setup.clone()),
                 crate::config::module::setup_file(m.clone()),
@@ -2993,6 +3122,19 @@ fn build_lean_in(
                 return Err(crate::util::elog::Failed(
                     Nat::cast_ref(c.field(0)).to_u64().unwrap_or(0) as usize,
                 ));
+            }
+            // v4.37: a source modified since the pre-setup read it fails the build
+            // (`presetup.srcMTime`, `ModulePreSetup` field 2).
+            {
+                use lean_types::init::system::io::{SystemTime, SystemTimeApi};
+                let now = jm.log.io(crate::build::trace::get_file_m_time(&src))?;
+                let old = SystemTime::cast_ref(pc.field(2));
+                if (old.sec(), old.nsec()) != (now.sec(), now.nsec()) {
+                    return Err(jm.log.error(&format!(
+                        "module source file:\n   {}\nchanged since build began; rerun the build",
+                        src.to_string().as_str()
+                    )));
+                }
             }
             let is_module = setup.ctor().expect("a ModuleSetup").u8(0) != 0;
             let postpone = presetup_postpone_compile_m(presetup.clone()) != 0;
@@ -3055,7 +3197,7 @@ fn run_proc(
         Some(s) => LOption::some(LString::new(&s)),
         None => LOption::none(),
     };
-    let r = crate::util::proc::proc(spawn, true, &input, jm.log.take());
+    let r = crate::util::proc::proc(spawn, true, input, jm.log.take());
     let c = r.ctor().expect("an EResult");
     jm.log = crate::util::elog::Log::of(c.field(1).clone());
     if c.tag() == 0 {
@@ -3595,6 +3737,12 @@ fn elab_fetch_core(
      -> Result<(), crate::util::elog::Failed> {
         if !crate::build::module_misc::check_artifacts_exist(m.clone(), is_module, postpone) {
             if status == 2 {
+                // v4.37: the stale hashes of the outputs the archive restores are cleared first
+                // (the `.ltar`'s own stays: it is the archive unpacked).
+                jm.log
+                    .io(crate::build::module_misc::clear_output_hashes_core(
+                        m.clone(),
+                    ))?;
                 unpack_ltar_in(jm, m, &md::module_ltar_file(m.clone()), dep_hash)?;
             } else {
                 build_lean_in(jm, m, presetup)?;
@@ -3801,6 +3949,11 @@ fn pack_ltar_in(
             }
         }
     }
+    // v4.37: any existing `ltar` is removed first: restored from the cache, it may be read-only,
+    // which `leantar` cannot overwrite on Windows.
+    jm.log.io(crate::util::io::remove_file_if_exists(
+        &md::module_ltar_file(m.clone()),
+    ))?;
     let cmd = leantar(jm);
     run_proc(jm, cmd, args, None)?;
     let p = field(field(m, 0), 0).clone();
@@ -4080,12 +4233,11 @@ pub fn module_rec_build_ir_arts(
                         &text,
                     )
                     .map(|_| ()))?;
+                    // v4.37: `clearIROutputArtifacts` clears the IR output hashes itself.
                     jm.log
                         .io(crate::build::module_misc::clear_ir_output_artifacts(
                             m.clone(),
                         ))?;
-                    jm.log
-                        .io(crate::build::module_misc::clear_ir_output_hashes(m.clone()))?;
                     let ws = field(jm.ctx, 1).clone();
                     let lean_path = crate::config::workspace::lean_path(&ws);
                     let leanir = lean_types::init::system::file_path::FilePath::cast_ref(field(
@@ -4384,7 +4536,7 @@ pub fn rec_compute_module_link_info(
     ctx: &Obj,
     log: Obj,
 ) -> Obj {
-    let run = || -> Result<Obj, Obj> {
+    let run = |log: Obj| -> Result<Obj, Obj> {
         let fetch_j = |info: Obj, log: Obj| {
             parts(build_info_fetch(
                 info,
@@ -4589,7 +4741,8 @@ pub fn rec_compute_module_link_info(
         );
         Ok(eresult(0, job, log))
     };
-    run().unwrap_or_else(|r| r)
+    // v4.37: under `ensureJob` (a failure is a failed job).
+    ensure_job_rs(Obj::boxed(0), log, |log| run(log).unwrap_or_else(|r| r))
 }
 
 /// `Module.recBuildDynlib mod`: in the module's package, its exported native objects linked into
@@ -4753,12 +4906,14 @@ pub fn module_rec_fetch_input(
         );
         let r = (|| {
             let path = lean_types::init::system::file_path::FilePath::cast_ref(ps.get()).clone();
-            let contents = jm.log.io(crate::util::io::read_file(&path))?;
+            // v4.37: the modification time is read before the file, so that a modification in
+            // between is caught by `buildLean`'s check.
             let mtime = jm.log.io(crate::build::trace::get_file_m_time(&path))?;
+            let contents = jm.log.io(crate::util::io::read_file(&path))?;
             let caption = path.to_string().clone();
             let trace = crate::build::trace::trace(
                 caption,
-                LArray::<Obj>::from_vec(vec![]).into_obj(),
+                crate::build::trace::no_inputs(),
                 crate::build::trace::of_text(&contents),
                 mtime.into_obj(),
             );
@@ -4903,7 +5058,9 @@ fn resolve_imports(ctx: &Obj, header: &Obj) -> LArray<Obj> {
 }
 
 /// The setup body shared by `setupEditedModule` and `setupExternalModule`: the module
-/// dependencies (`computeModuleDeps`) and the transitive import artifacts.
+/// dependencies (`computeModuleDeps`) and the transitive import artifacts, at `importLevel
+/// header.isModule inServer` (v4.37: in the server, they also cover modules reachable only through
+/// private imports, whose IR the language server loads).
 #[allow(clippy::too_many_arguments)]
 fn server_setup_body(
     jm: &mut crate::build::job_m::JobM<'_>,
@@ -4917,6 +5074,7 @@ fn server_setup_body(
     dynlibs: &Obj,
     plugins: &Obj,
     options: Obj,
+    in_server: bool,
 ) -> Result<Obj, crate::util::elog::Failed> {
     let (f, st, sto) = jm.fetch_ctx();
     let pkg_q = jm.pkg_q();
@@ -4937,7 +5095,7 @@ fn server_setup_body(
     let r = trans_import_arts(
         imports,
         field(info, 0).clone(),
-        !is_module,
+        import_level(is_module, in_server),
         &f,
         &pkg_q,
         &st,
@@ -5134,6 +5292,7 @@ pub fn setup_edited_module(
                 &v[4],
                 &v[5],
                 options,
+                true,
             )
         });
         let job = job_chain(
@@ -5153,16 +5312,18 @@ pub fn setup_edited_module(
     run().unwrap_or_else(|r| r)
 }
 
-/// `setupExternalModule fileName header leanOpts`: a file outside the workspace's modules, set up
-/// against the root package (its extra dependencies, the header's precompiled imports' libraries,
-/// its extern libraries when it precompiles modules, its dynlibs and plugins) as `_unknown` with
-/// the given options.
+/// `setupExternalModule fileName header leanOpts inServer`: a file outside the workspace's
+/// modules, set up against the root package (its extra dependencies, the header's precompiled
+/// imports' libraries, its extern libraries when it precompiles modules, its dynlibs and plugins)
+/// as `_unknown` with the given options; v4.37's `inServer` (for the server) makes its import
+/// artifacts cover modules reachable only through private imports.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.setupExternalModule", world, boxed)]
 pub fn setup_external_module(
     file_name: LString,
     header: lean_types::lean::setup::ModuleHeader,
     lean_opts: lean_types::lean::util::lean_options::LeanOptions,
+    in_server: bool,
     fetch: Obj,
     pkg: &LOption<Obj>,
     stack: &Obj,
@@ -5286,6 +5447,7 @@ pub fn setup_external_module(
                 &v[3],
                 &v[4],
                 os.get().clone(),
+                in_server,
             )
         });
         let job = job_chain(
@@ -5406,6 +5568,7 @@ pub fn setup_server_module(
                     file_name.clone(),
                     header.clone(),
                     opts,
+                    true,
                     fetch.clone(),
                     pkg,
                     stack,
@@ -5544,6 +5707,7 @@ pub fn prepare_lean_command(
                         file_s.clone(),
                         header,
                         opts,
+                        false,
                         fetch.clone(),
                         pkg,
                         stack,

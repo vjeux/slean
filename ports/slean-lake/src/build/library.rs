@@ -64,7 +64,8 @@ fn mix_module_facets(
     Ok(eresult(0, acc, log))
 }
 
-/// `LeanLib.recBuildElabArts self`: the mix of the library's modules' `elabArts` jobs.
+/// `LeanLib.recBuildElabArts self` (v4.37: under `ensureJob`): the mix of the library's modules'
+/// `elabArts` jobs.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
     "_private.Lake.Build.Library.0.Lake.LeanLib.recBuildElabArts",
@@ -80,20 +81,23 @@ pub fn lean_lib_rec_build_elab_arts(
     ctx: &Obj,
     log: Obj,
 ) -> Obj {
-    mix_module_facets(
-        lib,
-        infos::module_elab_arts,
-        fetch,
-        pkg,
-        stack,
-        store,
-        ctx,
-        log,
-    )
-    .unwrap_or_else(|r| r)
+    crate::build::register::ensure_job_rs(DATA_KIND_UNIT_L.get().clone(), log, |log| {
+        mix_module_facets(
+            lib,
+            infos::module_elab_arts,
+            fetch,
+            pkg,
+            stack,
+            store,
+            ctx,
+            log,
+        )
+        .unwrap_or_else(|r| r)
+    })
 }
 
-/// `LeanLib.recBuildIRArts self`: the mix of the library's modules' `irArts` jobs.
+/// `LeanLib.recBuildIRArts self` (v4.37: under `ensureJob`): the mix of the library's modules'
+/// `irArts` jobs.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
     "_private.Lake.Build.Library.0.Lake.LeanLib.recBuildIRArts",
@@ -109,17 +113,19 @@ pub fn lean_lib_rec_build_ir_arts(
     ctx: &Obj,
     log: Obj,
 ) -> Obj {
-    mix_module_facets(
-        lib,
-        infos::module_ir_arts,
-        fetch,
-        pkg,
-        stack,
-        store,
-        ctx,
-        log,
-    )
-    .unwrap_or_else(|r| r)
+    crate::build::register::ensure_job_rs(DATA_KIND_UNIT_L.get().clone(), log, |log| {
+        mix_module_facets(
+            lib,
+            infos::module_ir_arts,
+            fetch,
+            pkg,
+            stack,
+            store,
+            ctx,
+            log,
+        )
+        .unwrap_or_else(|r| r)
+    })
 }
 
 /// `LeanLib.recBuildDefaultFacets self`: `Job.mixArray` of the library's default facets' jobs.
@@ -176,9 +182,10 @@ fn name_str(n: &Obj) -> String {
     .to_string()
 }
 
-/// `LeanLib.recBuildExtraDepTargets self`: `Job.nil "<package>/<library>:extraDep"` mixed with the
-/// package's `extraDep` job, the library's extra dependency targets and its `needs` (fetched in
-/// its package). A `LeanLibConfig` holds `needs` at field 5.
+/// `LeanLib.recBuildExtraDepTargets self` (v4.37: registered as `<package>/<library>:extraDep`
+/// under `withRegisterJob`): `Job.nil "<package>/<library>:extraDep"` mixed with the package's
+/// `extraDep` job, the library's extra dependency targets and its `needs` (fetched in its
+/// package). A `LeanLibConfig` holds `needs` at field 5.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
     "_private.Lake.Build.Library.0.Lake.LeanLib.recBuildExtraDepTargets",
@@ -194,13 +201,13 @@ pub fn lean_lib_rec_build_extra_dep_targets(
     ctx: &Obj,
     log: Obj,
 ) -> Obj {
-    let run = || -> Result<Obj, Obj> {
-        let p = lib.ctor().expect("a LeanLib").field(0).clone();
-        let caption = format!(
-            "{}/{}:extraDep",
-            name_str(p.ctor().expect("a Package").field(1)),
-            name_str(lib.ctor().expect("a LeanLib").field(1))
-        );
+    let p = lib.ctor().expect("a LeanLib").field(0).clone();
+    let caption = format!(
+        "{}/{}:extraDep",
+        name_str(p.ctor().expect("a Package").field(1)),
+        name_str(lib.ctor().expect("a LeanLib").field(1))
+    );
+    let run = |log: Obj| -> Result<Obj, Obj> {
         let mut job = crate::build::job_basic::nil(LString::new(&caption));
         let info = infos::package_extra_dep(p.clone());
         let (j, mut log) = parts(build_info_fetch(
@@ -246,7 +253,14 @@ pub fn lean_lib_rec_build_extra_dep_targets(
         }
         Ok(eresult(0, job, log))
     };
-    run().unwrap_or_else(|r| r)
+    crate::build::register::with_register_job_rs(
+        DATA_KIND_UNIT_L.get().clone(),
+        LString::new(&caption),
+        false,
+        ctx,
+        log,
+        |log| run(log).unwrap_or_else(|r| r),
+    )
 }
 
 lean_obj::import! {
@@ -421,6 +435,7 @@ fn job_pure_anon(a: Obj) -> Obj {
 lean_obj::global! {
     pub static DATA_KIND_FILE_PATH_L: Obj = "l_Lake_instDataKindFilePath";
     pub static DATA_KIND_DYNLIB_L: Obj = "l_Lake_instDataKindDynlib";
+    pub static DATA_KIND_UNIT_L: Obj = "l_Lake_instDataKindUnit";
 }
 
 /// `mods.flatMapM fun mod => mod.nativeFacets shouldExport |>.mapM (·.fetch mod)`.

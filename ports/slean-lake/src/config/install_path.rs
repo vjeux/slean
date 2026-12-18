@@ -165,15 +165,19 @@ fn shared_dynlibs(sysroot: &FilePath) -> Vec<Obj> {
     let init = lib("Init_shared", vec![]);
     let lean1 = lib("leanshared_1", vec![init.clone()]);
     let lean2 = lib("leanshared_2", vec![lean1.clone(), init.clone()]);
-    let lean = lib(
-        "leanshared",
+    let lean3 = lib(
+        "leanshared_3",
         vec![lean2.clone(), lean1.clone(), init.clone()],
     );
-    vec![lean, lean2, lean1, init]
+    let lean = lib(
+        "leanshared",
+        vec![lean3.clone(), lean2.clone(), lean1.clone(), init.clone()],
+    );
+    vec![lean, lean3, lean2, lean1, init]
 }
 
-/// `Lake.leanSharedDynlibs sysroot`: `leanshared`, `leanshared_2`, `leanshared_1`, `Init_shared`
-/// (with their dependencies on Windows).
+/// `Lake.leanSharedDynlibs sysroot`: `leanshared`, `leanshared_3` (new in v4.37),
+/// `leanshared_2`, `leanshared_1`, `Init_shared` (with their dependencies on Windows).
 #[lean_obj::lean_export("Lake.leanSharedDynlibs")]
 pub fn lean_shared_dynlibs(sysroot: FilePath) -> LArray<Obj> {
     LArray::from_vec(shared_dynlibs(&sysroot))
@@ -690,8 +694,8 @@ pub fn shared_win_lib(sysroot: FilePath, name: LString, deps: LArray<Obj>) -> Ob
     )
 }
 
-/// `leanSharedDynlibs.libs f`: `leanshared`, `leanshared_2`, `leanshared_1` and `Init_shared`
-/// made by `f name deps`.
+/// `leanSharedDynlibs.libs f`: `leanshared`, `leanshared_3` (new in v4.37), `leanshared_2`,
+/// `leanshared_1` and `Init_shared` made by `f name deps`.
 #[lean_obj::lean_export("_private.Lake.Config.InstallPath.0.Lake.leanSharedDynlibs.libs")]
 pub fn shared_libs(f: Obj) -> LArray<Obj> {
     let f = lean_obj::closure::Closure::cast_ref(&f);
@@ -704,11 +708,15 @@ pub fn shared_libs(f: Obj) -> LArray<Obj> {
     let init = mk("Init_shared", vec![]);
     let lean1 = mk("leanshared_1", vec![init.clone()]);
     let lean2 = mk("leanshared_2", vec![lean1.clone(), init.clone()]);
-    let lean = mk(
-        "leanshared",
+    let lean3 = mk(
+        "leanshared_3",
         vec![lean2.clone(), lean1.clone(), init.clone()],
     );
-    LArray::from_vec(vec![lean, lean2, lean1, init])
+    let lean = mk(
+        "leanshared",
+        vec![lean3.clone(), lean2.clone(), lean1.clone(), init.clone()],
+    );
+    LArray::from_vec(vec![lean, lean3, lean2, lean1, init])
 }
 
 /// `LeanInstall.get.getGithash sysroot`: `lean --githash`, trimmed; `""` if it cannot run.

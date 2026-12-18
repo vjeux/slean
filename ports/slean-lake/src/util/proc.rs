@@ -96,20 +96,20 @@ pub(crate) fn raw_proc_in(
 }
 
 /// `Lake.rawProc args quiet input?`: run the command (logging it unless `quiet`), its spawn
-/// failure an error.
+/// failure an error. (v4.37 takes `input?` owned.)
 #[lean_obj::lean_export("Lake.rawProc", world, boxed)]
-pub fn raw_proc(args: SpawnArgs, quiet: bool, input: &LOption<LString>, log: Obj) -> Obj {
+pub fn raw_proc(args: SpawnArgs, quiet: bool, input: LOption<LString>, log: Obj) -> Obj {
     let mut log = Log::of(log);
-    let r = raw_proc_in(&mut log, &args, quiet, input).map(Output::into_obj);
+    let r = raw_proc_in(&mut log, &args, quiet, &input).map(Output::into_obj);
     log.finish(r)
 }
 
 /// `Lake.proc args quiet input?`: run the command; its output logged (verbosely when `quiet`
-/// and it succeeds), a non-zero exit code an error.
+/// and it succeeds), a non-zero exit code an error. (v4.37 takes `input?` owned.)
 #[lean_obj::lean_export("Lake.proc", world, boxed)]
-pub fn proc(args: SpawnArgs, quiet: bool, input: &LOption<LString>, log: Obj) -> Obj {
+pub fn proc(args: SpawnArgs, quiet: bool, input: LOption<LString>, log: Obj) -> Obj {
     let mut log = Log::of(log);
-    let r = proc_in(&mut log, &args, quiet, input).map(|()| Obj::boxed(0));
+    let r = proc_in(&mut log, &args, quiet, &input).map(|()| Obj::boxed(0));
     log.finish(r)
 }
 

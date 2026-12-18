@@ -29,8 +29,8 @@ null_formats! {
     #[lean_obj::lean_export("Lake.Module.elabArtsFacetConfig._lam_0", boxed)] module_elab_arts_format_lam_0;
     /// `Lake.Module.exportInfoFacetConfig._lam_0`: the export info's format.
     #[lean_obj::lean_export("Lake.Module.exportInfoFacetConfig._lam_0", boxed)] module_export_info_format_lam_0;
-    /// `Lake.Module.importInfoFacetConfig._lam_1`: the import info's format.
-    #[lean_obj::lean_export("Lake.Module.importInfoFacetConfig._lam_1", boxed)] module_import_info_format_lam_1;
+    /// `Lake.Module.importInfoFacetConfig._lam_0`: the import info's format (v4.37).
+    #[lean_obj::lean_export("Lake.Module.importInfoFacetConfig._lam_0", boxed)] module_import_info_format_lam_0;
     /// `Lake.Module.linkInfoExportFacetConfig._lam_1`: the link info's format.
     #[lean_obj::lean_export("Lake.Module.linkInfoExportFacetConfig._lam_1", boxed)] module_link_info_format_lam_1;
     /// `Lake.Module.metaExportInfoFacetConfig._lam_0`: the meta export info's format.
@@ -1136,12 +1136,14 @@ pub fn package_github_release_fetch_lam_2(
     )
 }
 
-/// `Lake.Module.importInfoFacetConfig._lam_0`: the module's header awaited, then its import
-/// info fetched (`fetchImportInfo mod.relLeanFile.toString mod.pkg.keyName mod.name header
-/// (allowNonModules := mod.allowNonModules)`).
+/// `Lake.Module.importInfoFacetConfig._lam_2` (v4.37: the fetch under `ensureJob`, over the job's
+/// data kind): the module's header awaited, then its import info fetched (`fetchImportInfo
+/// mod.relLeanFile.toString mod.pkg.keyName mod.name header (allowNonModules :=
+/// mod.allowNonModules)`); a failure is a failed job.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lake.Module.importInfoFacetConfig._lam_0", world, boxed)]
-pub fn module_import_info_fetch_lam_0(
+#[lean_obj::lean_export("Lake.Module.importInfoFacetConfig._lam_2", world, boxed)]
+pub fn module_import_info_fetch_lam_2(
+    kind: Obj,
     m: Obj,
     fetch: Obj,
     pkg: &Obj,
@@ -1152,38 +1154,41 @@ pub fn module_import_info_fetch_lam_0(
 ) -> Obj {
     use crate::build::infos::MODULE_HEADER;
     use lean_obj::Value;
-    let r = fetch_module_facet(
-        MODULE_HEADER.get(),
-        m.clone(),
-        fetch.clone(),
-        pkg,
-        stack,
-        store,
-        ctx,
-        log,
-    );
-    let (tag, job, log) = state_parts(&r);
-    if tag != 0 {
-        return r;
-    }
-    let r = crate::build::job_monad::job_await(job, log);
-    let (tag, header, log) = state_parts(&r);
-    if tag != 0 {
-        return r;
-    }
-    let file = LString::from_obj(crate::config::module::module_rel_lean_file(m.clone()).into_obj());
-    let c = m.ctor().expect("a Module");
-    let name = lean_types::init::prelude::Name::cast_ref(c.field(1)).clone();
-    let p = c.field(0).ctor().expect("a LeanLib").field(0).clone();
-    let key =
-        lean_types::init::prelude::Name::cast_ref(p.ctor().expect("a Package").field(2)).clone();
-    let allow = crate::config::module::module_allow_non_modules(&m);
-    let header = lean_types::lean::setup::ModuleHeader::cast_ref(&header);
-    let (pkg, store) = (
-        LOpt::cast_ref(pkg),
-        crate::build::job_m::Store::cast_ref(store),
-    );
-    crate::build::module_imports::fetch_import_info(
-        file, &key, name, header, allow, fetch, pkg, stack, store, ctx, log,
-    )
+    crate::build::register::ensure_job_rs(kind, log, |log| {
+        let r = fetch_module_facet(
+            MODULE_HEADER.get(),
+            m.clone(),
+            fetch.clone(),
+            pkg,
+            stack,
+            store,
+            ctx,
+            log,
+        );
+        let (tag, job, log) = state_parts(&r);
+        if tag != 0 {
+            return r;
+        }
+        let r = crate::build::job_monad::job_await(job, log);
+        let (tag, header, log) = state_parts(&r);
+        if tag != 0 {
+            return r;
+        }
+        let file =
+            LString::from_obj(crate::config::module::module_rel_lean_file(m.clone()).into_obj());
+        let c = m.ctor().expect("a Module");
+        let name = lean_types::init::prelude::Name::cast_ref(c.field(1)).clone();
+        let p = c.field(0).ctor().expect("a LeanLib").field(0).clone();
+        let key = lean_types::init::prelude::Name::cast_ref(p.ctor().expect("a Package").field(2))
+            .clone();
+        let allow = crate::config::module::module_allow_non_modules(&m);
+        let header = lean_types::lean::setup::ModuleHeader::cast_ref(&header);
+        let (pkg, store) = (
+            LOpt::cast_ref(pkg),
+            crate::build::job_m::Store::cast_ref(store),
+        );
+        crate::build::module_imports::fetch_import_info(
+            file, &key, name, header, allow, fetch, pkg, stack, store, ctx, log,
+        )
+    })
 }
