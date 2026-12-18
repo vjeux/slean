@@ -13,7 +13,13 @@ pub mod env;
 pub mod hash;
 pub mod lru;
 pub mod mem;
+/// spec 031 FR106: what the process observes, for a recorder.
+pub mod observe;
 pub mod panic;
+/// spec 031 FR106: slean-lake's `lake build` plans and their file.
+pub mod plan_file;
+/// spec 031 FR106: file stamps.
+pub mod stamp;
 pub use env::{LogTarget, debug, log, off, tune};
 pub use lru::evict_lru;
 
