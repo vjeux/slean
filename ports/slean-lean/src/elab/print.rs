@@ -1234,7 +1234,7 @@ fn print_structure_body(
                                 &LString::new(
                                     "_private.Lean.Elab.Print.0.Lean.Elab.Command.printStructure",
                                 ),
-                                Nat::small(222),
+                                Nat::small(169),
                                 Nat::small(55),
                                 &LString::new("missing structure field info"),
                             ),

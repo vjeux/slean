@@ -895,9 +895,9 @@ pub mod exports {
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.constructor",
         decl = "Lean.Elab.Tactic.evalConstructor",
-        lean_src = "Lean/Elab/Tactic/ElabTerm.lean:305",
-        range = "305:49-309:28",
-        selection = "305:53-305:68"
+        lean_src = "Lean/Elab/Tactic/ElabTerm.lean:308",
+        range = "308:49-312:28",
+        selection = "308:53-308:68"
     )]
     #[lean_obj::lean_export("Lean.Elab.Tactic.evalConstructor", boxed)]
     pub fn eval_constructor(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
