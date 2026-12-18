@@ -1,8 +1,5 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/DocString/Builtin/Postponed.lean` (Copyright Lean FRO,
+//! Port of Lean v4.35.0's `src/Lean/Elab/DocString/Builtin/Postponed.lean` (Copyright Lean FRO,
 //! LLC; Apache 2.0) on the safe API: running the deferred docstring checks of a package's modules.
-//!
-//! The handler extension, the `deferred_doc_check` attributes and `getHandler` (an `evalConst`)
-//! stay compiled.
 
 use crate::core::rt::message as msg;
 use crate::m;
@@ -48,15 +45,16 @@ pub fn add_builtin_handler(
     Ok(())
 }
 
-/// `withScope c act`: `act` in the reference site's options, namespace and open declarations.
+/// `withScope c act`: `act` in the reference site's namespace, open declarations and options.
 pub fn with_scope(core: &mut CoreM<'_>, c: &DeferredCheck, act: Obj) -> R<Obj> {
-    let ctx =
-        crate::core::rt::compat::core_ctx_set_options(core.ctx().clone(), c.options().clone());
+    // `{ ctx with currNamespace := c.currNamespace, openDecls := c.openDecls, options := c.options }`.
+    let ctx = core.ctx().clone();
     let cold = ctx
         .to_cold()
         .clone()
         .with_curr_namespace(c.curr_namespace().clone())
-        .with_open_decls(c.open_decls().clone());
+        .with_open_decls(c.open_decls().clone())
+        .with_options(c.options().clone());
     let ctx = ctx.with_to_cold(cold);
     let mut core2 = core.reborrow_with_ctx(&ctx);
     Closure::from_obj(act)
@@ -65,9 +63,9 @@ pub fn with_scope(core: &mut CoreM<'_>, c: &DeferredCheck, act: Obj) -> R<Obj> {
 }
 
 /// `withScope`'s entry.
-#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.withScope", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
-pub fn with_scope_entry(core: &mut CoreM<'_>, c: DeferredCheck, act: Obj) -> R<Obj> {
-    with_scope(core, &c, act)
+#[lean_obj::lean_export("_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.withScope", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
+pub fn with_scope_entry(core: &mut CoreM<'_>, c: &DeferredCheck, act: Obj) -> R<Obj> {
+    with_scope(core, c, act)
 }
 
 /// `deferredCheckExt`.

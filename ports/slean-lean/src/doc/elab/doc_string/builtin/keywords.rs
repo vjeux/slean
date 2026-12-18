@@ -1,9 +1,6 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/DocString/Builtin/Keywords.lean` (Copyright Lean FRO,
+//! Port of Lean v4.35.0's `src/Lean/Elab/DocString/Builtin/Keywords.lean` (Copyright Lean FRO,
 //! LLC; Apache 2.0) on the safe API: finding the syntax kinds whose parsers contain or start with
 //! given atoms, for the `kw` roles and their code suggestions.
-//!
-//! The roles' argument wrappers, `namedParserHasAtomPrefixUnsafe` and
-//! `parserDescrNameHasAtomsUnsafe` (`evalConst`) stay compiled.
 
 use crate::doc::elab::doc_string as ds;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -41,6 +38,39 @@ names! {
     P_PP_SPACE = "Lean.Parser.ppSpace";
     P_PP_LINE = "Lean.Parser.ppLine";
     P_PP_HARD_SPACE = "Lean.Parser.ppHardSpace";
+}
+
+// The `Lean.Doc.Syntax` node kinds (src/Lean/DocString/Syntax.lean) this module's quotation
+// patterns match: a pattern checks a node's kind, then its child patterns at their positions (an
+// atom or an untyped antiquotation matches anything, a `*` splice takes the child's arguments, and
+// a fixed list of children checks a null node of that many).
+names! {
+    CODE_KIND = "Lean.Doc.Syntax.code";
+    ROLE_KIND = "Lean.Doc.Syntax.role";
+}
+
+/// `onlyCode xs` (private): the string literal of the role's single element, which must be code.
+pub fn only_code(m: &mut lean_types::monad::DocM<'_>, xs: &LArray<TSyntax>) -> R<TSyntax> {
+    use crate::core::rt::message as msg;
+    if xs.len() != 1 {
+        return ds::throw_error(m, msg::of_str("Expected precisely 1 code argument"));
+    }
+    let x = xs.iter().next().expect("one element").raw();
+    // `` `(inline|code($s)) ``.
+    if slean_init::core_data::init::prelude::syntax_is_of_kind(x.clone(), CODE_KIND.get()) {
+        return Ok(TSyntax::mk(ds::arg(x, 1)));
+    }
+    ds::throw_error_at(m, x, msg::of_str("Expected code"))
+}
+
+/// The current reference as `` `(inline|role{$name $args*}[$_]) ``: a role of one content
+/// element, its name and arguments.
+fn role_name_args_of_one(r: &Syntax) -> Option<(Syntax, Syntax)> {
+    let one_content =
+        slean_init::core_data::init::prelude::syntax_matches_null(ds::arg(r, 5), &Nat::small(1));
+    (slean_init::core_data::init::prelude::syntax_is_of_kind(r.clone(), ROLE_KIND.get())
+        && one_content)
+        .then(|| (ds::arg(r, 1), ds::arg(r, 2)))
 }
 
 /// `e.getAppFnArgs`.
@@ -777,7 +807,7 @@ pub fn suggest_kw_r(m: &mut lean_types::monad::DocM<'_>, code: &TSyntax) -> R<LA
     names! {
         KW = "Lean.Doc.kw";
     }
-    let text = crate::parser::safe::doc_syntax::entries::get_verso_code(code);
+    let text = slean_init::core_data::init::meta::defs::tsyntax_get_string(code);
     let atoms = split_whitespace_list(&text);
     let env = ds::get_env(m);
     let st = crate::parser::safe::extension::ext_state(&env);
@@ -840,7 +870,7 @@ pub fn kw_impl_r(
     use lean_types::lean::parser::basic::ParserCategoryApi;
     use lean_types::lean::parser::extension::StateApi;
     use slean_rt::containers::PersistentHashMapExt;
-    let text = crate::parser::safe::doc_syntax::entries::get_verso_code(&s);
+    let text = slean_init::core_data::init::meta::defs::tsyntax_get_string(&s);
     let atoms = split_whitespace_list(&text);
     let atoms_v = list_strings(&atoms);
     let env = t.inner().inner().env();
@@ -1029,27 +1059,19 @@ pub fn kw_impl_make_hint_r(
 ) -> R<Option<lean_types::lean::message::MessageData>> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     use lean_types::lean::data::position::FileMapApi;
-    use lean_types::lean::doc_string::view::{InlineViewView, RoleViewApi};
     let r = t.inner().inner().ctx().r#ref().clone();
-    let range = match crate::parser::safe::view::inline_view_of(&r)
-        .as_ref()
-        .map(|v| v.view())
-    {
-        Some(InlineViewView::Role { view_ })
-            if LArray::<TSyntax>::cast_ref(view_.content()).len() == 1 =>
-        {
-            let mut parts = vec![view_.name().raw().clone()];
-            parts.extend(
-                LArray::<TSyntax>::cast_ref(view_.args())
-                    .iter()
-                    .map(|a| a.raw().clone()),
-            );
-            ds::get_range(&slean_init::core_data::init::prelude::mk_null_node(
-                LArray::from_vec(parts),
-            ))
-        }
-        _ => None,
-    };
+    let range = role_name_args_of_one(&r).and_then(|(name, args)| {
+        // `(mkNullNode (#[name] ++ args)).getRange?`.
+        let mut parts = vec![name];
+        parts.extend(
+            slean_init::core_data::init::prelude::syntax_get_args(&args)
+                .iter()
+                .cloned(),
+        );
+        ds::get_range(&slean_init::core_data::init::prelude::mk_null_node(
+            LArray::from_vec(parts),
+        ))
+    });
     let Some((b, e)) = range else {
         return Ok(None);
     };
@@ -1071,37 +1093,37 @@ pub fn kw_impl_make_hint_r(
 
 /// `kw cat of xs`: the role's single code element as a reference to a syntax kind.
 #[lean_obj::builtin_registrar(
-    "Lean.Doc.addBuiltinRoleExpander",
+    "Lean.Doc.addBuiltinDocRole",
     names = "Lean.Doc.kw Lean.Doc.kw.getArgs",
     arity = "12",
     value = "Lean.Doc.kw.getArgs",
     decl = "Lean.Doc.kw",
-    lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:424"
+    lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:432"
 )]
 #[lean_obj::lean_export("Lean.Doc.kw", boxed)]
-pub fn kw(m: &mut lean_types::monad::DocM<'_>, cat: &TSyntax, of: TSyntax, xs: Obj) -> R<ds::Inl> {
-    let s = super::parsing::only_code(m, &lean_obj::LArray::from_obj(xs))?;
+pub fn kw(m: &mut lean_types::monad::DocM<'_>, cat: &TSyntax, of: TSyntax, xs: &Obj) -> R<ds::Inl> {
+    let s = only_code(m, LArray::<TSyntax>::cast_ref(xs))?;
     let cat = cat.clone();
     ds::lift(m, |t| kw_impl_r(t, cat, of, false, s))
 }
 
 /// `kw? cat of xs`: `kw`, with a suggestion of the kind found.
 #[lean_obj::builtin_registrar(
-    "Lean.Doc.addBuiltinRoleExpander",
+    "Lean.Doc.addBuiltinDocRole",
     names = "Lean.Doc.kw? Lean.Doc.kw?.getArgs",
     arity = "12",
     value = "Lean.Doc.kw?.getArgs",
     decl = "Lean.Doc.kw?",
-    lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:430"
+    lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:438"
 )]
 #[lean_obj::lean_export("Lean.Doc.kw?", boxed)]
 pub fn kw_q(
     m: &mut lean_types::monad::DocM<'_>,
     cat: &TSyntax,
     of: TSyntax,
-    xs: Obj,
+    xs: &Obj,
 ) -> R<ds::Inl> {
-    let s = super::parsing::only_code(m, &lean_obj::LArray::from_obj(xs))?;
+    let s = only_code(m, LArray::<TSyntax>::cast_ref(xs))?;
     let cat = cat.clone();
     ds::lift(m, |t| kw_impl_r(t, cat, of, true, s))
 }
@@ -1154,16 +1176,14 @@ pub fn kw_bang_r(
     m: &mut lean_types::monad::DocM<'_>,
     of: LOption<TSyntax>,
     scope: Obj,
-    xs: Obj,
+    xs: &Obj,
 ) -> R<ds::Inl> {
     use crate::core::rt::message as msg;
     use crate::m;
     use lean_types::lean::doc_string::types::InlineApi;
-    use lean_types::lean::doc_string::view::{InlineViewView, RoleViewApi};
     use lean_types::lean::elab::doc_string::builtin::postponed::{PostponedKind, PostponedKindApi};
     use lean_types::lean::elab::doc_string::builtin::scopes::{DocScope, DocScopeView};
-    use lean_types::lean::meta::hint::{Suggestion as HintSuggestion, SuggestionApi as _};
-    use lean_types::lean::meta::try_this::{SuggestionText, SuggestionTextApi};
+    use lean_types::lean::meta::hint::SuggestionApi as _;
     use lean_types::lean::parser::extension::StateApi;
     use slean_rt::containers::PersistentHashMapExt;
     names! {
@@ -1171,52 +1191,50 @@ pub fn kw_bang_r(
         KW_Q = "Lean.Doc.kw?";
         KW_BANG = "Lean.Doc.kw!";
     }
-    let s = super::parsing::only_code(m, &lean_obj::LArray::from_obj(xs))?;
-    let text = crate::parser::safe::doc_syntax::entries::get_verso_code(&s);
+    let s = only_code(m, LArray::<TSyntax>::cast_ref(xs))?;
+    let text = slean_init::core_data::init::meta::defs::tsyntax_get_string(&s);
     let Some(of_q) = of.get().cloned() else {
         let r = ds::get_ref(m);
-        let h = match crate::parser::safe::view::inline_view_of(&r)
-            .as_ref()
-            .map(|v| v.view())
-        {
-            Some(InlineViewView::Role { view_ }) => {
-                let name = view_.name().clone();
-                let kw_name =
-                    crate::env::resolve_name::direct::unresolve_name_global_avoiding_locals(
-                        crate::doc::elab::doc_string::term(m),
-                        &KW.get(),
-                        false,
-                    )?;
-                let kw_q_name =
-                    crate::env::resolve_name::direct::unresolve_name_global_avoiding_locals(
-                        crate::doc::elab::doc_string::term(m),
-                        &KW_Q.get(),
-                        false,
-                    )?;
-                let sugg = |s: &Name, post: &str| {
-                    let base = ds::hint_suggestion(ds::name_to_string(s));
-                    let tt = base.to_try_this_suggestion().clone();
-                    let tt = lean_types::lean::meta::try_this::SuggestionApi::with_post_info_q(
-                        tt,
-                        LOption::some(LString::new(post)),
-                    );
-                    base.with_to_try_this_suggestion(tt)
-                };
-                let ss = vec![
-                    sugg(&kw_name, "for automatic resolution"),
-                    sugg(&kw_q_name, "for automatic resolution with suggestions"),
-                ];
-                let r = name.raw().clone();
-                ds::lift(m, |t| {
-                    ds::message_hint(
-                        t,
-                        msg::of_str("Use one of the other keyword roles."),
-                        ss,
-                        Some(r),
-                    )
-                })?
-            }
-            _ => msg::of_str(""),
+        // `` `(inline|role{$n $_*}[$_*]) ``: any role, `n` its name.
+        let h = if slean_init::core_data::init::prelude::syntax_is_of_kind(
+            r.clone(),
+            ROLE_KIND.get(),
+        ) {
+            let name = ds::arg(&r, 1);
+            let kw_name = crate::env::resolve_name::direct::unresolve_name_global_avoiding_locals(
+                crate::doc::elab::doc_string::term(m),
+                &KW.get(),
+                false,
+            )?;
+            let kw_q_name =
+                crate::env::resolve_name::direct::unresolve_name_global_avoiding_locals(
+                    crate::doc::elab::doc_string::term(m),
+                    &KW_Q.get(),
+                    false,
+                )?;
+            let sugg = |s: &Name, post: &str| {
+                let base = ds::hint_suggestion(ds::name_to_string(s));
+                let tt = base.to_try_this_suggestion().clone();
+                let tt = lean_types::lean::meta::try_this::SuggestionApi::with_post_info_q(
+                    tt,
+                    LOption::some(LString::new(post)),
+                );
+                base.with_to_try_this_suggestion(tt)
+            };
+            let ss = vec![
+                sugg(&kw_name, "for automatic resolution"),
+                sugg(&kw_q_name, "for automatic resolution with suggestions"),
+            ];
+            ds::lift(m, |t| {
+                ds::message_hint(
+                    t,
+                    msg::of_str("Use one of the other keyword roles."),
+                    ss,
+                    Some(name),
+                )
+            })?
+        } else {
+            msg::of_str("")
         };
         let msg = m!(
             "No syntax kind specified. The named argument `of` is required for `",
@@ -1227,7 +1245,6 @@ pub fn kw_bang_r(
         crate::doc::log::log_error_at(m, s.raw(), msg)?;
         return Ok(ds::Inl::code(text));
     };
-    let _ = (HintSuggestion::from_obj, SuggestionText::string);
     match DocScope::cast_ref(&scope).view() {
         DocScopeView::Local => {
             let id = of_q.raw().clone();
@@ -1264,11 +1281,6 @@ pub fn kw_bang_r(
         DocScopeView::_Phantom(..) => unreachable!(),
     }
     Ok(ds::Inl::code(text))
-}
-
-/// `onlyCode xs` at `DocM`: the role's single code element.
-pub fn only_code(m: &mut lean_types::monad::DocM<'_>, xs: Obj) -> R<TSyntax> {
-    super::parsing::only_code(m, &lean_obj::LArray::from_obj(xs))
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1457,9 +1469,6 @@ pub fn kw_impl(
     suggest: bool,
     s: TSyntax,
 ) -> R<ds::Inl> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     kw_impl_r(t, cat.clone(), of, suggest, s)
 }
 fn pairs(candidates: &LArray<Prod<Name, Name>>) -> Vec<(Name, Name)> {
@@ -1498,9 +1507,6 @@ pub fn kw_impl_make_hint(
     hint_text: lean_types::lean::message::MessageData,
     suggestions: LArray<LString>,
 ) -> R<LOption<lean_types::lean::message::MessageData>> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     kw_impl_make_hint_r(t, hint_text, suggestions.iter().cloned().collect())
         .map(LOption::from_option)
 }
@@ -1511,38 +1517,35 @@ pub fn check_kind_exists(core: &mut lean_types::monad::CoreM<'_>, d: &Obj) -> R<
 }
 /// `kw!`.
 #[lean_obj::builtin_registrar(
-    "Lean.Doc.addBuiltinRoleExpander",
+    "Lean.Doc.addBuiltinDocRole",
     names = "Lean.Doc.kw! Lean.Doc.kw!.getArgs",
     arity = "12",
     value = "Lean.Doc.kw!.getArgs",
     decl = "Lean.Doc.kw!",
-    lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:454"
+    lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:462"
 )]
 #[lean_obj::lean_export("Lean.Doc.kw!", boxed)]
 pub fn kw_bang(
     m: &mut lean_types::monad::DocM<'_>,
     of: LOption<TSyntax>,
     scope: lean_types::lean::elab::doc_string::builtin::scopes::DocScope,
-    xs: Obj,
+    xs: &Obj,
 ) -> R<ds::Inl> {
     kw_bang_r(m, of, scope.into_obj(), xs)
 }
 /// `suggestKw`.
 #[lean_obj::builtin_registrar(
-    "Lean.Doc.addBuiltinCodeSuggester",
+    "Lean.Doc.addBuiltinCodeSuggestion",
     names = "Lean.Doc.suggestKw",
     arity = "11",
     decl = "Lean.Doc.suggestKw",
-    lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:489"
+    lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:497"
 )]
 #[lean_obj::lean_export("Lean.Doc.suggestKw", boxed)]
 pub fn suggest_kw(
     m: &mut lean_types::monad::DocM<'_>,
     code: &TSyntax,
 ) -> R<LArray<lean_types::lean::elab::doc_string::CodeSuggestion>> {
-    // version-diff 4.35..4.36 (V4_36): v4.36 rewrites Verso doc-string elaboration over its new
-    // Verso parser; opt-in Verso doc strings (`doc.verso`) on v4.35 and older run this v4.36 code
-    // through the ports-compat trampolines (DIFFERENCES.md).
     let v = suggest_kw_r(m, code)?;
     Ok(LArray::from_vec(
         v.iter().map(|o| Value::from_obj(o.clone())).collect(),

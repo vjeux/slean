@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/DocString/Builtin/Parsing.lean` (Copyright Lean FRO,
+//! Port of Lean v4.35.0's `src/Lean/Elab/DocString/Builtin/Parsing.lean` (Copyright Lean FRO,
 //! LLC; Apache 2.0) on the safe API: the module's helpers, and its monad-generic functions in
 //! their callers' monad, `DocM`.
 
@@ -8,7 +8,6 @@ use lean_types::init::prelude::{
     SyntaxView, TSyntax, TSyntaxApi,
 };
 use lean_types::lean::data::position::{FileMap, FileMapApi};
-use lean_types::lean::doc_string::view::InlineViewView;
 
 /// `parseQuotedStrLit.reposition text posOfStr str posInStr`: the position in the file of a
 /// position in the string literal's contents.
@@ -128,35 +127,12 @@ pub fn parse_quoted_str_lit_pos_index(str: &LString, p: PosRaw) -> Nat {
     Nat::small(n)
 }
 
-/// `argumentRange.isBlank x`: the inline element is text of whitespace only.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.DocString.Builtin.Parsing.0.Lean.Doc.argumentRange.isBlank",
-    boxed
-)]
-pub fn argument_range_is_blank(x: TSyntax) -> bool {
-    match crate::parser::safe::view::inline_view_of(x.raw())
-        .as_ref()
-        .map(|v| v.view())
-    {
-        Some(InlineViewView::Text { view_ }) => {
-            use lean_types::lean::doc_string::view::TextViewApi;
-            crate::parser::safe::doc_syntax::entries::get_verso_text(view_.content())
-                .as_str()
-                .chars()
-                .all(|c| matches!(c, ' ' | '\t' | '\r' | '\n'))
-        }
-        _ => false,
-    }
-}
-
 // ---------------------------------------------------------------------------------------------
-// The module's monad-generic functions, in their callers' monad (`DocM`): `onlyCodes`, `onlyCode`
-// with `argumentRange`, `strLitRange`, `parseFromContents`, `parseContent`, `parseQuotedStrLit`,
-// `parseContent'` and the `parseVersoCode`/`parseStrLit` wrappers.
+// The module's monad-generic functions, in their callers' monad (`DocM`): `strLitRange`,
+// `parseFromContents`, `parseStrLit`, `parseQuotedStrLit` and `parseStrLit'`.
 
 use crate::doc::elab::doc_string as ds;
 use lean_obj::Obj;
-use lean_types::lean::doc_string::view::RoleViewApi as _;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;
 use lean_types::lean::parser::types::{
@@ -230,10 +206,6 @@ impl ParseM for lean_types::monad::TermM<'_> {
     }
 }
 
-fn is_whitespace(c: char) -> bool {
-    matches!(c, ' ' | '\t' | '\r' | '\n')
-}
-
 /// `m!"…"` (a literal with no interpolation): `stringToMessageData`.
 fn msg(s: &str) -> MessageData {
     crate::data::vocab::message_format::string_to_message_data_port(LString::new(s))
@@ -247,61 +219,6 @@ fn str_msg(s: LString) -> MessageData {
             lean_types::init::data::format::basic::Format::text(s),
         )
     }
-}
-
-/// `onlyCodes xs` at `DocM`: the role's code elements, whitespace text between them allowed.
-pub fn only_codes(m: &mut DocM<'_>, xs: &LArray<TSyntax>) -> R<LArray<TSyntax>> {
-    use lean_types::lean::doc_string::view::{CodeViewApi as _, TextViewApi as _};
-    let mut codes: Vec<TSyntax> = Vec::new();
-    for stx in xs.iter() {
-        match crate::parser::safe::view::inline_view_of(stx.raw())
-            .as_ref()
-            .map(|v| v.view())
-        {
-            Some(InlineViewView::Code { view_ }) => codes.push(view_.content().clone()),
-            Some(InlineViewView::Text { view_ }) => {
-                let text =
-                    crate::parser::safe::doc_syntax::entries::get_verso_text(view_.content());
-                if !text.as_str().chars().all(is_whitespace) {
-                    m.pm_throw_error_at::<()>(stx.raw(), msg("Expected code"))?;
-                }
-            }
-            _ => m.pm_throw_error_at::<()>(stx.raw(), msg("Expected code"))?,
-        }
-    }
-    Ok(LArray::from_vec(codes))
-}
-
-/// `argumentRange xs` at `DocM`: the syntax spanning the role's inline arguments with their
-/// brackets, or the role itself when they cover no source text.
-fn argument_range(m: &DocM<'_>, xs: &LArray<TSyntax>) -> Syntax {
-    use lean_types::lean::doc_string::view::RoleView;
-    let r = ds::get_ref(m);
-    if let Some(v) = crate::parser::safe::view::role_view_of(&r) {
-        if let Some(b) = v.brackets().get() {
-            let mut args: Vec<Syntax> = vec![b.fst().clone()];
-            args.extend(xs.iter().map(|x| x.raw().clone()));
-            args.push(b.snd().clone());
-            return slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(args));
-        }
-        let _: &RoleView = &v;
-    }
-    if xs.iter().all(|x| argument_range_is_blank(x.clone())) {
-        return r;
-    }
-    slean_init::core_data::init::prelude::mk_null_node(LArray::from_vec(
-        xs.iter().map(|x| x.raw().clone()).collect(),
-    ))
-}
-
-/// `onlyCode xs` at `DocM`: the role's single code element.
-pub fn only_code(m: &mut DocM<'_>, xs: &LArray<TSyntax>) -> R<TSyntax> {
-    let codes = only_codes(m, xs)?;
-    if codes.len() == 1 {
-        return Ok(codes.get(0).cloned().expect("one code element"));
-    }
-    let range = argument_range(m, xs);
-    m.pm_throw_error_at(&range, msg("Expected precisely 1 code argument"))
 }
 
 /// `Option.get!` (`Init.Data.Option.BasicAux`): the value, or a panic with `default`.
@@ -346,7 +263,7 @@ fn run_parser<M: ParseM>(m: &M, p: &Obj, ictx: &InputContext, s: ParserState) ->
     crate::parser::safe::entries::parser_fn_run(p.clone(), ictx.clone(), pmctx, tokens, s)
 }
 
-/// The end of `parseFromContents`/`parseContent`: the parse's result, or its error thrown.
+/// The end of `parseFromContents`/`parseStrLit`: the parse's result, or its error thrown.
 fn finish_parse<M: ParseM>(m: &mut M, ictx: &InputContext, s: ParserState) -> R<Syntax> {
     if !crate::parser::safe::entries::parser_state_all_errors(s.clone()).is_empty() {
         let e = crate::parser::safe::entries::parser_state_to_error_msg(ictx.clone(), s);
@@ -363,7 +280,7 @@ fn finish_parse<M: ParseM>(m: &mut M, ictx: &InputContext, s: ParserState) -> R<
     }
 }
 
-/// The end of `parseContent'`: the parse's result, its error logged (`true`) if it has one.
+/// The end of `parseStrLit'`: the parse's result, its error logged (`true`) if it has one.
 fn finish_parse_prime<M: ParseM>(
     m: &mut M,
     ictx: &InputContext,
@@ -430,21 +347,23 @@ fn file_input<M: ParseM>(m: &M, end_pos: PosRaw) -> (LString, InputContext) {
     (source, ictx)
 }
 
-/// `parseContent p tok contents` at `DocM`: `contents` parsed in place in the file (or on its
-/// own when `tok` has no position), errors thrown.
-pub fn parse_content<M: ParseM>(m: &mut M, p: &Obj, tok: &Syntax, contents: &LString) -> R<Syntax> {
-    if slean_init::core_data::init::prelude::syntax_get_pos_q(tok, true)
+/// `parseStrLit p s` at `DocM`: the string literal's contents parsed in place in the file (or its
+/// decoded value on its own when it has no position), errors thrown.
+pub fn parse_str_lit<M: ParseM>(m: &mut M, p: &Obj, s: &TSyntax) -> R<Syntax> {
+    let raw = s.raw();
+    if slean_init::core_data::init::prelude::syntax_get_pos_q(raw, true)
         .get()
         .is_none()
     {
-        return parse_from_contents(m, p, contents);
+        let contents = slean_init::core_data::init::meta::defs::tsyntax_get_string(s);
+        return parse_from_contents(m, p, &contents);
     }
-    let (pos, end_pos) = str_lit_range(tok);
+    let (pos, end_pos) = str_lit_range(raw);
     let (source, ictx) = file_input(m, end_pos);
-    let s = crate::parser::safe::entries2::mk_parser_state(&source);
-    let s = crate::parser::safe::entries::parser_state_set_pos(s, pos);
-    let s = run_parser(m, p, &ictx, s);
-    finish_parse(m, &ictx, s)
+    let st = crate::parser::safe::entries2::mk_parser_state(&source);
+    let st = crate::parser::safe::entries::parser_state_set_pos(st, pos);
+    let st = run_parser(m, p, &ictx, st);
+    finish_parse(m, &ictx, st)
 }
 
 /// `parseQuotedStrLit p strLit` at `DocM`: the literal's decoded contents parsed, positions moved
@@ -525,72 +444,35 @@ fn reposition_state(text: &FileMap, pos: &PosRaw, str: &LString, s: ParserState)
         .with_error_msg(error_msg)
 }
 
-/// `parseContent' p tok contents` at `DocM`: as [`parse_content`], errors logged rather than
-/// thrown (the flag says whether there was one).
-pub fn parse_content_prime<M: ParseM>(
+/// `parseStrLit' p s` at `DocM`: as [`parse_str_lit`], errors logged rather than thrown (the flag
+/// says whether there was one).
+pub fn parse_str_lit_prime<M: ParseM>(
     m: &mut M,
     p: &Obj,
-    tok: &Syntax,
-    contents: &LString,
+    s: &TSyntax,
 ) -> R<Prod<Syntax, lean_types::Boxed<bool>>> {
-    if slean_init::core_data::init::prelude::syntax_get_pos_q(tok, true)
+    let raw = s.raw();
+    if slean_init::core_data::init::prelude::syntax_get_pos_q(raw, true)
         .get()
         .is_none()
     {
-        let ictx = input_context(m, contents);
-        let st = crate::parser::safe::entries2::mk_parser_state(contents);
+        let contents = slean_init::core_data::init::meta::defs::tsyntax_get_string(s);
+        let ictx = input_context(m, &contents);
+        let st = crate::parser::safe::entries2::mk_parser_state(&contents);
         let st = run_parser(m, p, &ictx, st);
         return finish_parse_prime(m, &ictx, st);
     }
     let end_pos = get_bang(slean_init::core_data::init::prelude::syntax_get_tail_pos_q(
-        tok, true,
+        raw, true,
     ));
     let (source, ictx) = file_input(m, end_pos);
     let start = get_bang(slean_init::core_data::init::prelude::syntax_get_pos_q(
-        tok, true,
+        raw, true,
     ));
-    let s = crate::parser::safe::entries2::mk_parser_state(&source);
-    let s = crate::parser::safe::entries::parser_state_set_pos(s, start);
-    let s = run_parser(m, p, &ictx, s);
-    finish_parse_prime(m, &ictx, s)
-}
-
-/// `parseVersoCode p c` at `DocM`: an inline code element's contents parsed.
-pub fn parse_verso_code(m: &mut DocM<'_>, p: &Obj, c: &TSyntax) -> R<Syntax> {
-    let contents = crate::parser::safe::doc_syntax::entries::get_verso_code(c);
-    parse_content(m, p, c.raw(), &contents)
-}
-
-/// `parseVersoCodeBlock p c` at `DocM`: a code block's contents parsed.
-pub fn parse_verso_code_block(m: &mut DocM<'_>, p: &Obj, c: &TSyntax) -> R<Syntax> {
-    let contents = crate::parser::safe::doc_syntax::entries::get_verso_code_block(c);
-    parse_content(m, p, c.raw(), &contents)
-}
-
-/// `parseVersoCode' p c` at `DocM`: as [`parse_verso_code`], errors logged.
-pub fn parse_verso_code_prime(
-    m: &mut DocM<'_>,
-    p: &Obj,
-    c: &TSyntax,
-) -> R<Prod<Syntax, lean_types::Boxed<bool>>> {
-    let contents = crate::parser::safe::doc_syntax::entries::get_verso_code(c);
-    parse_content_prime(m, p, c.raw(), &contents)
-}
-
-/// `parseStrLit p s` at `DocM`: a string literal argument's contents parsed.
-pub fn parse_str_lit(m: &mut DocM<'_>, p: &Obj, s: &TSyntax) -> R<Syntax> {
-    let contents = slean_init::core_data::init::meta::defs::tsyntax_get_string(s);
-    parse_content(m, p, s.raw(), &contents)
-}
-
-/// `parseStrLit' p s` at `DocM`: as [`parse_str_lit`], errors logged.
-pub fn parse_str_lit_prime(
-    m: &mut DocM<'_>,
-    p: &Obj,
-    s: &TSyntax,
-) -> R<Prod<Syntax, lean_types::Boxed<bool>>> {
-    let contents = slean_init::core_data::init::meta::defs::tsyntax_get_string(s);
-    parse_content_prime(m, p, s.raw(), &contents)
+    let st = crate::parser::safe::entries2::mk_parser_state(&source);
+    let st = crate::parser::safe::entries::parser_state_set_pos(st, start);
+    let st = run_parser(m, p, &ictx, st);
+    finish_parse_prime(m, &ictx, st)
 }
 
 // ----- `parseQuotedStrLit` over its caller's instances (live from Builtin.Scopes' compiled code;

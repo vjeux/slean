@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/DocString/Builtin/Scopes.lean` (Copyright Lean FRO,
+//! Port of Lean v4.35.0's `src/Lean/Elab/DocString/Builtin/Scopes.lean` (Copyright Lean FRO,
 //! LLC; Apache 2.0) on the safe API: the `imports` parser and `FromDocArg DocScope`.
 
 use super::parsing::{self, ParseM as _};

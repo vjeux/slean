@@ -16,7 +16,7 @@ fn sh<T: lean_obj::Value>(v: T) -> T {
 }
 
 /// `private builtin_initialize leanOutputExt : EnvExtension (NameMap (Array (MessageSeverity ×
-/// String))) ← registerEnvExtension (asyncMode := .local) (pure {})` (Builtin.lean:715): its
+/// String))) ← registerEnvExtension (asyncMode := .local) (pure {})` (Builtin.lean:727): its
 /// `initFn`.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.initFn._@.Lean.Elab.DocString.Builtin.765136268._hygCtx._hyg.2",
@@ -202,11 +202,11 @@ pub fn init_fn_deferred_doc_check_attr() -> Result<Obj, IoError> {
     )
 }
 
-/// `deferred_doc_check`'s `add` (`initFn._lam_1`, over `Name.anonymous`, `"Lean"`, `0` and the
+/// `deferred_doc_check`'s `add` (`initFn._lam_0`, over `Name.anonymous`, `"Lean"`, `0` and the
 /// attribute's name).
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.initFn._lam_1._@.Lean.Elab.DocString.Builtin.Postponed.1993970768._hygCtx._hyg.2",
+    "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.initFn._lam_0._@.Lean.Elab.DocString.Builtin.Postponed.1993970768._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -251,10 +251,10 @@ pub fn deferred_doc_check_attr_add(
     Ok(Obj::boxed(0))
 }
 
-/// Both deferred-check attributes' default `erase` (`initFn._lam_2`, over the attribute's name):
+/// Both deferred-check attributes' default `erase` (`initFn._lam_1`, over the attribute's name):
 /// ``throwError "Attribute `[{name}]` cannot be erased"``.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.initFn._lam_2._@.Lean.Elab.DocString.Builtin.Postponed.1993970768._hygCtx._hyg.2",
+    "_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.initFn._lam_1._@.Lean.Elab.DocString.Builtin.Postponed.1993970768._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -355,8 +355,8 @@ lean_obj::import! {
     pap fn handler_ext_add_entry() -> Closure = "l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_initFn___lam__0_00___x40_Lean_Elab_DocString_Builtin_Postponed_3792406048____hygCtx___hyg_2_" / 2;
     pap fn handler_ext_add_imported() -> Closure = "l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_initFn___lam__1_00___x40_Lean_Elab_DocString_Builtin_Postponed_3792406048____hygCtx___hyg_2____boxed" / 1;
     pap fn handler_ext_to_array() -> Closure = "l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_initFn___lam__2_00___x40_Lean_Elab_DocString_Builtin_Postponed_3792406048____hygCtx___hyg_2_" / 1;
-    pap fn deferred_doc_check_add(anonymous: Obj, lean: Obj, zero: Obj, attr: Obj) -> Closure = "l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_initFn___lam__1_00___x40_Lean_Elab_DocString_Builtin_Postponed_1993970768____hygCtx___hyg_2____boxed" / 10;
-    pap fn deferred_doc_check_erase(attr: Obj) -> Closure = "l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_initFn___lam__2_00___x40_Lean_Elab_DocString_Builtin_Postponed_1993970768____hygCtx___hyg_2____boxed" / 5;
+    pap fn deferred_doc_check_add(anonymous: Obj, lean: Obj, zero: Obj, attr: Obj) -> Closure = "l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_initFn___lam__0_00___x40_Lean_Elab_DocString_Builtin_Postponed_1993970768____hygCtx___hyg_2____boxed" / 10;
+    pap fn deferred_doc_check_erase(attr: Obj) -> Closure = "l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_initFn___lam__1_00___x40_Lean_Elab_DocString_Builtin_Postponed_1993970768____hygCtx___hyg_2____boxed" / 5;
     pap fn builtin_deferred_doc_check_add(lean: Obj, doc: Obj, deferred_check: Obj, zero: Obj, attr: Obj) -> Closure = "l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_initFn___lam__0_00___x40_Lean_Elab_DocString_Builtin_Postponed_195487833____hygCtx___hyg_2____boxed" / 11;
 }
 

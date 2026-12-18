@@ -1,9 +1,9 @@
 //! The `getArgs` wrappers of `Lean.Elab.DocString.Builtin` and `.Keywords`' roles, code blocks and
-//! commands: the definitions `genWrapper` (Lean/Elab/DocString.lean, Lean v4.36.0; Copyright Lean
+//! commands: the definitions `genWrapper` (Lean/Elab/DocString.lean, Lean v4.35.0; Copyright Lean
 //! FRO, LLC; Apache 2.0) elaborates for each `@[builtin_doc_*]` declaration. Each takes the
-//! parameters from the argument list in order (`takePositional`, `takeNamed`, `takeMany`,
-//! `takeFlag`), checks that none is left (`noMoreArgs`) and runs the declaration on them and the
-//! content, in `StateT (Array (TSyntax `arg)) DocM`.
+//! parameters from the argument list in order (`getPositional`, `getNamed`, `getMany`, `getFlag`),
+//! checks that none is left (`done`) and runs the declaration on them and the content, in
+//! `StateT (Array (TSyntax `doc_arg)) DocM`.
 
 use super::keywords;
 use crate::doc::elab::doc_string::constants as k;
@@ -57,7 +57,7 @@ fn doc_scope_inst() -> FromDocArg<Obj> {
 
 /// A positional argument.
 fn positional(m: &mut DocM<'_>, inst: &FromDocArg<Obj>, name: &str, args: Args) -> R<(Obj, Args)> {
-    let p = ds::take_positional(m, inst.clone(), nm(name), args)?;
+    let p = ds::get_positional(m, inst.clone(), nm(name), args)?;
     Ok((p.fst().clone(), p.snd().clone()))
 }
 
@@ -69,19 +69,19 @@ fn named(
     default: Obj,
     args: Args,
 ) -> R<(Obj, Args)> {
-    let p = ds::take_named(m, inst.clone(), &nm(name), default, args)?;
+    let p = ds::get_named(m, inst.clone(), &nm(name), default, args)?;
     Ok((p.fst().clone(), p.snd().clone()))
 }
 
 /// A flag with its default.
 fn flag(m: &mut DocM<'_>, name: &str, default: bool, args: Args) -> R<(u8, Args)> {
-    let p = ds::take_flag(m, &nm(name), default, args)?;
+    let p = ds::get_flag(m, &nm(name), default, args)?;
     Ok((p.fst().get() as u8, p.snd().clone()))
 }
 
-/// `noMoreArgs`.
+/// `done`: no argument is left.
 fn no_more(m: &mut DocM<'_>, args: Args) -> R<Args> {
-    Ok(ds::no_more_args(m, args)?.snd().clone())
+    Ok(ds::done(m, args)?.snd().clone())
 }
 
 fn done<T: Value>(r: T, args: Args) -> R<Prod<T, Args>> {
@@ -107,14 +107,14 @@ fn anonymous_ident() -> Obj {
 /// Asserts that an equality holds.
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.assert.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin.lean:1272",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1281",
     doc,
     doc_end = "\n",
-    range = "1272:2-1272:18",
-    selection = "1272:2-1272:18"
+    range = "1281:2-1281:18",
+    selection = "1281:2-1281:18"
 )]
 #[lean_obj::lean_export("Lean.Doc.assert.getArgs", boxed)]
-pub fn assert_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
+pub fn assert_get_args(m: &mut DocM<'_>, xs: &Obj, args: Args) -> R<Prod<Inl, Args>> {
     let args = no_more(m, args)?;
     done(super::assert(m, xs)?, args)
 }
@@ -129,11 +129,11 @@ pub fn assert_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Arg
 /// before the `=` notation is introduced.
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.assert'.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin.lean:1237",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1246",
     doc,
     doc_end = "\n",
-    range = "1237:2-1237:18",
-    selection = "1237:2-1237:18"
+    range = "1246:2-1246:18",
+    selection = "1246:2-1246:18"
 )]
 #[lean_obj::lean_export("Lean.Doc.assert'.getArgs", boxed)]
 pub fn assert_prime_get_args(m: &mut DocM<'_>, xs: &Obj, args: Args) -> R<Prod<Inl, Args>> {
@@ -144,14 +144,14 @@ pub fn assert_prime_get_args(m: &mut DocM<'_>, xs: &Obj, args: Args) -> R<Prod<I
 /// A reference to an attribute or attribute-application syntax.
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.attr.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin.lean:395",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:407",
     doc,
     doc_end = "\n",
-    range = "395:2-395:18",
-    selection = "395:2-395:18"
+    range = "407:2-407:18",
+    selection = "407:2-407:18"
 )]
 #[lean_obj::lean_export("Lean.Doc.attr.getArgs", boxed)]
-pub fn attr_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
+pub fn attr_get_args(m: &mut DocM<'_>, xs: &Obj, args: Args) -> R<Prod<Inl, Args>> {
     let args = no_more(m, args)?;
     done(super::attr(m, xs)?, args)
 }
@@ -163,14 +163,14 @@ pub fn attr_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>
 /// * Valid conv tactic syntax, potentially including antiquotations (e.g. `lhs`)
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.conv.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin.lean:371",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:383",
     doc,
     doc_end = "\n",
-    range = "371:2-371:18",
-    selection = "371:2-371:18"
+    range = "383:2-383:18",
+    selection = "383:2-383:18"
 )]
 #[lean_obj::lean_export("Lean.Doc.conv.getArgs", boxed)]
-pub fn conv_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
+pub fn conv_get_args(m: &mut DocM<'_>, xs: &Obj, args: Args) -> R<Prod<Inl, Args>> {
     let args = no_more(m, args)?;
     done(super::conv(m, xs)?, args)
 }
@@ -189,14 +189,14 @@ pub fn conv_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>
 /// If the `show` flag is `false` (default `true`), then the instance is not shown in the docstring.
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.givenInstance.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin.lean:633",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:645",
     doc,
     doc_end = "\n",
-    range = "633:2-633:18",
-    selection = "633:2-633:18"
+    range = "645:2-645:18",
+    selection = "645:2-645:18"
 )]
 #[lean_obj::lean_export("Lean.Doc.givenInstance.getArgs", boxed)]
-pub fn given_instance_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
+pub fn given_instance_get_args(m: &mut DocM<'_>, xs: &Obj, args: Args) -> R<Prod<Inl, Args>> {
     let (show, args) = flag(m, "show", true, args)?;
     let args = no_more(m, args)?;
     done(super::given_instance(m, show, xs)?, args)
@@ -216,14 +216,14 @@ pub fn given_instance_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<
 /// If the `show` flag is `false` (default `true`), then the metavariable is not shown in the docstring.
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.given.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin.lean:529",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:541",
     doc,
     doc_end = "\n",
-    range = "529:2-529:18",
-    selection = "529:2-529:18"
+    range = "541:2-541:18",
+    selection = "541:2-541:18"
 )]
 #[lean_obj::lean_export("Lean.Doc.given.getArgs", boxed)]
-pub fn given_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
+pub fn given_get_args(m: &mut DocM<'_>, xs: &Obj, args: Args) -> R<Prod<Inl, Args>> {
     let (ty, args) = named(m, OPTION_STR_LIT.get(), "type", none(), args)?;
     let (type_is_meta, args) = flag(m, "typeIsMeta", false, args)?;
     let (show, args) = flag(m, "show", true, args)?;
@@ -235,14 +235,14 @@ pub fn given_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args
 /// Treats the provided term as Lean syntax in the documentation's scope.
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.leanRole.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin.lean:1098",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1107",
     doc,
     doc_end = "\n",
-    range = "1098:2-1098:23",
-    selection = "1098:2-1098:23"
+    range = "1107:2-1107:23",
+    selection = "1107:2-1107:23"
 )]
 #[lean_obj::lean_export("Lean.Doc.leanRole.getArgs", boxed)]
-pub fn lean_role_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
+pub fn lean_role_get_args(m: &mut DocM<'_>, xs: &Obj, args: Args) -> R<Prod<Inl, Args>> {
     let (ty, args) = named(m, OPTION_STR_LIT.get(), "type", none(), args)?;
     let args = no_more(m, args)?;
     done(super::lean_role(m, LOption::from_obj(ty), xs)?, args)
@@ -251,11 +251,11 @@ pub fn lean_role_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, 
 /// Treats the provided term as Lean syntax in the documentation's scope.
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.leanTerm.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin.lean:1125",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1134",
     doc,
     doc_end = "\n",
-    range = "1125:2-1125:24",
-    selection = "1125:2-1125:24"
+    range = "1134:2-1134:24",
+    selection = "1134:2-1134:24"
 )]
 #[lean_obj::lean_export("Lean.Doc.leanTerm.getArgs", boxed)]
 pub fn lean_term_get_args(m: &mut DocM<'_>, code: &TSyntax, args: Args) -> R<Prod<Blk, Args>> {
@@ -274,11 +274,11 @@ pub fn lean_term_get_args(m: &mut DocM<'_>, code: &TSyntax, args: Args) -> R<Pro
 /// The flags `error` and `warning` indicate that an error or warning is expected in the code.
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.lean.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin.lean:914",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:926",
     doc,
     doc_end = "\n",
-    range = "914:2-914:24",
-    selection = "914:2-914:24"
+    range = "926:2-926:24",
+    selection = "926:2-926:24"
 )]
 #[lean_obj::lean_export("Lean.Doc.lean.getArgs", boxed)]
 pub fn lean_get_args(m: &mut DocM<'_>, code: &TSyntax, args: Args) -> R<Prod<Blk, Args>> {
@@ -298,14 +298,14 @@ pub fn lean_get_args(m: &mut DocM<'_>, code: &TSyntax, args: Args) -> R<Prod<Blk
 /// This is equivalent to a bare code element, except suggestions will not be provided for it.
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.lit.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin.lean:1068",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1077",
     doc,
     doc_end = "\n",
-    range = "1068:2-1068:18",
-    selection = "1068:2-1068:18"
+    range = "1077:2-1077:18",
+    selection = "1077:2-1077:18"
 )]
 #[lean_obj::lean_export("Lean.Doc.lit.getArgs", boxed)]
-pub fn lit_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
+pub fn lit_get_args(m: &mut DocM<'_>, xs: &Obj, args: Args) -> R<Prod<Inl, Args>> {
     let args = no_more(m, args)?;
     done(super::lit(m, xs)?, args)
 }
@@ -315,11 +315,11 @@ pub fn lit_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>>
 /// * `name` should be the content's canonical name in the domain.
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.manual.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin.lean:1336",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1345",
     doc,
     doc_end = "\n",
-    range = "1336:2-1336:18",
-    selection = "1336:2-1336:18"
+    range = "1345:2-1345:18",
+    selection = "1345:2-1345:18"
 )]
 #[lean_obj::lean_export("Lean.Doc.manual.getArgs", boxed)]
 pub fn manual_get_args(m: &mut DocM<'_>, content: Obj, args: Args) -> R<Prod<Inl, Args>> {
@@ -336,14 +336,14 @@ pub fn manual_get_args(m: &mut DocM<'_>, content: Obj, args: Args) -> R<Prod<Inl
 /// Displays a name, without attempting to elaborate implicit arguments.
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.module.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin.lean:239",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:255",
     doc,
     doc_end = "\n",
-    range = "239:2-239:18",
-    selection = "239:2-239:18"
+    range = "255:2-255:18",
+    selection = "255:2-255:18"
 )]
 #[lean_obj::lean_export("Lean.Doc.module.getArgs", boxed)]
-pub fn module_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
+pub fn module_get_args(m: &mut DocM<'_>, xs: &Obj, args: Args) -> R<Prod<Inl, Args>> {
     let (checked, args) = flag(m, "checked", true, args)?;
     let args = no_more(m, args)?;
     done(super::module(m, checked, xs)?, args)
@@ -352,14 +352,14 @@ pub fn module_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Arg
 /// Displays a name, without attempting to elaborate implicit arguments.
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.name.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin.lean:151",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:167",
     doc,
     doc_end = "\n",
-    range = "151:2-151:18",
-    selection = "151:2-151:18"
+    range = "167:2-167:18",
+    selection = "167:2-167:18"
 )]
 #[lean_obj::lean_export("Lean.Doc.name.getArgs", boxed)]
-pub fn name_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
+pub fn name_get_args(m: &mut DocM<'_>, xs: &Obj, args: Args) -> R<Prod<Inl, Args>> {
     use lean_types::lean::elab::doc_string::builtin::scopes::DocScope;
     let (full, args) = named(m, OPTION_IDENT.get(), "full", none(), args)?;
     let (scope, args) = named(m, &doc_scope_inst(), "scope", scope_local(), args)?;
@@ -377,17 +377,17 @@ pub fn name_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>
 /// bring into scope from the namespace.
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.open.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin.lean:1297",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1306",
     doc,
     doc_end = "\n",
-    range = "1297:2-1297:21",
-    selection = "1297:2-1297:21"
+    range = "1306:2-1306:21",
+    selection = "1306:2-1306:21"
 )]
 #[lean_obj::lean_export("Lean.Doc.open.getArgs", boxed)]
 pub fn open_get_args(m: &mut DocM<'_>, args: Args) -> R<Prod<Blk, Args>> {
     let (n, args) = positional(m, IDENT.get(), "n", args)?;
     let (scoped, args) = flag(m, "scoped", false, args)?;
-    let p = ds::take_many(m, IDENT.get().clone(), &nm("only"), args)?;
+    let p = ds::get_many(m, IDENT.get().clone(), &nm("only"), args)?;
     let (only, args) = (p.fst().clone().into_obj(), p.snd().clone());
     let args = no_more(m, args)?;
     done(super::open(m, TSyntax::from_obj(n), scoped, &only)?, args)
@@ -400,14 +400,14 @@ pub fn open_get_args(m: &mut DocM<'_>, args: Args) -> R<Prod<Blk, Args>> {
 /// * Syntax to set an option to a particular value (e.g. `set_option pp.all true`)
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.option.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin.lean:1152",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1161",
     doc,
     doc_end = "\n",
-    range = "1152:2-1152:18",
-    selection = "1152:2-1152:18"
+    range = "1161:2-1161:18",
+    selection = "1161:2-1161:18"
 )]
 #[lean_obj::lean_export("Lean.Doc.option.getArgs", boxed)]
-pub fn option_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
+pub fn option_get_args(m: &mut DocM<'_>, xs: &Obj, args: Args) -> R<Prod<Inl, Args>> {
     let args = no_more(m, args)?;
     done(super::option(m, xs)?, args)
 }
@@ -415,11 +415,11 @@ pub fn option_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Arg
 /// Displays output from a named Lean code block.
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.output.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin.lean:1025",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1034",
     doc,
     doc_end = "\n",
-    range = "1025:2-1025:24",
-    selection = "1025:2-1025:24"
+    range = "1034:2-1034:24",
+    selection = "1034:2-1034:24"
 )]
 #[lean_obj::lean_export("Lean.Doc.output.getArgs", boxed)]
 pub fn output_get_args(m: &mut DocM<'_>, code: TSyntax, args: Args) -> R<Prod<Blk, Args>> {
@@ -440,11 +440,11 @@ pub fn output_get_args(m: &mut DocM<'_>, code: TSyntax, args: Args) -> R<Prod<Bl
 /// Sets the specified option to the specified value for the remainder of the comment.
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.set_option.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin.lean:1320",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1329",
     doc,
     doc_end = "\n",
-    range = "1320:2-1320:21",
-    selection = "1320:2-1320:21"
+    range = "1329:2-1329:21",
+    selection = "1329:2-1329:21"
 )]
 #[lean_obj::lean_export("Lean.Doc.set_option.getArgs", boxed)]
 pub fn set_option_get_args(m: &mut DocM<'_>, args: Args) -> R<Prod<Blk, Args>> {
@@ -461,14 +461,14 @@ pub fn set_option_get_args(m: &mut DocM<'_>, args: Args) -> R<Prod<Blk, Args>> {
 /// A reference to a syntax category.
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.syntaxCat.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin.lean:469",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:481",
     doc,
     doc_end = "\n",
-    range = "469:2-469:18",
-    selection = "469:2-469:18"
+    range = "481:2-481:18",
+    selection = "481:2-481:18"
 )]
 #[lean_obj::lean_export("Lean.Doc.syntaxCat.getArgs", boxed)]
-pub fn syntax_cat_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
+pub fn syntax_cat_get_args(m: &mut DocM<'_>, xs: &Obj, args: Args) -> R<Prod<Inl, Args>> {
     let args = no_more(m, args)?;
     done(super::syntax_cat(m, xs)?, args)
 }
@@ -476,14 +476,14 @@ pub fn syntax_cat_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl,
 /// A description of syntax in the provided category.
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.syntax.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin.lean:495",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:507",
     doc,
     doc_end = "\n",
-    range = "495:2-495:18",
-    selection = "495:2-495:18"
+    range = "507:2-507:18",
+    selection = "507:2-507:18"
 )]
 #[lean_obj::lean_export("Lean.Doc.syntax.getArgs", boxed)]
-pub fn syntax_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
+pub fn syntax_get_args(m: &mut DocM<'_>, xs: &Obj, args: Args) -> R<Prod<Inl, Args>> {
     let (cat, args) = positional(m, IDENT.get(), "cat", args)?;
     let args = no_more(m, args)?;
     done(super::syntax(m, TSyntax::from_obj(cat), xs)?, args)
@@ -497,14 +497,14 @@ pub fn syntax_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Arg
 /// * Valid tactic syntax, potentially including antiquotations (e.g. `intro $x*`)
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.tactic.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin.lean:306",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:318",
     doc,
     doc_end = "\n",
-    range = "306:2-306:18",
-    selection = "306:2-306:18"
+    range = "318:2-318:18",
+    selection = "318:2-318:18"
 )]
 #[lean_obj::lean_export("Lean.Doc.tactic.getArgs", boxed)]
-pub fn tactic_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
+pub fn tactic_get_args(m: &mut DocM<'_>, xs: &Obj, args: Args) -> R<Prod<Inl, Args>> {
     let (checked, args) = flag(m, "checked", true, args)?;
     let args = no_more(m, args)?;
     done(super::tactic(m, checked, xs)?, args)
@@ -522,14 +522,14 @@ pub fn tactic_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Arg
 /// Use `kw?` to receive a suggestion of a specific kind, and `kw!` to disable the check.
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.kw.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:423",
+    lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:431",
     doc,
     doc_end = "\n",
-    range = "423:2-423:18",
-    selection = "423:2-423:18"
+    range = "431:2-431:18",
+    selection = "431:2-431:18"
 )]
 #[lean_obj::lean_export("Lean.Doc.kw.getArgs", boxed)]
-pub fn kw_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
+pub fn kw_get_args(m: &mut DocM<'_>, xs: &Obj, args: Args) -> R<Prod<Inl, Args>> {
     let (cat, args) = named(m, IDENT.get(), "cat", anonymous_ident(), args)?;
     let (of, args) = named(m, IDENT.get(), "of", anonymous_ident(), args)?;
     let args = no_more(m, args)?;
@@ -551,14 +551,14 @@ pub fn kw_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> 
 /// Use `kw?` to receive a suggestion of a specific kind, and `kw!` to disable the check.
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.kw?.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:429",
+    lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:437",
     doc,
     doc_end = "\n",
-    range = "429:18-429:34",
-    selection = "429:18-429:34"
+    range = "437:18-437:34",
+    selection = "437:18-437:34"
 )]
 #[lean_obj::lean_export("Lean.Doc.kw?.getArgs", boxed)]
-pub fn kw_q_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
+pub fn kw_q_get_args(m: &mut DocM<'_>, xs: &Obj, args: Args) -> R<Prod<Inl, Args>> {
     let (cat, args) = named(m, IDENT.get(), "cat", anonymous_ident(), args)?;
     let (of, args) = named(m, IDENT.get(), "of", anonymous_ident(), args)?;
     let args = no_more(m, args)?;
@@ -580,14 +580,14 @@ pub fn kw_q_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>
 /// Use `kw?` to receive a suggestion of a specific kind, and `kw!` to disable the check.
 #[lean_obj::builtin_doc(
     decl = "Lean.Doc.kw!.getArgs",
-    lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:453",
+    lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:461",
     doc,
     doc_end = "\n",
-    range = "453:18-453:34",
-    selection = "453:18-453:34"
+    range = "461:18-461:34",
+    selection = "461:18-461:34"
 )]
 #[lean_obj::lean_export("Lean.Doc.kw!.getArgs", boxed)]
-pub fn kw_bang_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> {
+pub fn kw_bang_get_args(m: &mut DocM<'_>, xs: &Obj, args: Args) -> R<Prod<Inl, Args>> {
     use lean_types::lean::elab::doc_string::builtin::scopes::DocScope;
     let (of, args) = named(m, OPTION_IDENT.get(), "of", none(), args)?;
     let (scope, args) = named(m, &doc_scope_inst(), "scope", scope_local(), args)?;
