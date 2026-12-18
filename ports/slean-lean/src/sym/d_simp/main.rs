@@ -34,8 +34,16 @@ pub fn dsimp_step(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
         | ExprView::Bvar { .. }
         | ExprView::Const { .. }
         | ExprView::Fvar { .. } => Ok(DResult::rfl(false)),
-        // v4.37 replaces an assigned metavariable head (spec 036 FR4).
-        ExprView::Mvar { .. } => Ok(DResult::rfl(false)),
+        // v4.37: an assigned metavariable head is instantiated.
+        ExprView::Mvar { .. } => {
+            match crate::sym::instantiate_mvars_s::instantiate_assigned_mvar_head_s_q(
+                crate::sym::d_simp::d_simp_m::sym(d),
+                &e,
+            )? {
+                Some(e2) => Ok(DResult::step(e2, false)),
+                None => Ok(DResult::rfl(false)),
+            }
+        }
         ExprView::Proj { .. } => {
             let msg = crate::m!(
                 "unexpected kernel projection term during simplification",

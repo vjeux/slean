@@ -886,8 +886,14 @@ fn mk_non_rfl_result(
 /// `simpAppArgs e`: the arguments of `e` simplified by its function's `CongrInfo`.
 pub fn simp_app_args(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     let f = e.get_app_fn().clone();
-    // v4.37 first replaces an assigned metavariable head (spec 036 FR4).
-
+    // v4.37: an assigned metavariable head is instantiated first.
+    if matches!(f.view(), ExprView::Mvar { .. })
+        && let Some(e2) =
+            crate::sym::instantiate_mvars_s::instantiate_assigned_mvar_head_s_q(sym(d), e)?
+    {
+        let h = mk_eq_refl(sym(d), e2.clone())?;
+        return Ok(SResult::step(e2, h, false, false));
+    }
     let info = get_congr_info(sym(d), f)?;
     match info.view() {
         CongrInfoView::None => Ok(rfl()),

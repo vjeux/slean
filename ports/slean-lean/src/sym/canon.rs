@@ -67,6 +67,21 @@ fn meta<'b, 'a>(s: &'b mut SymM<'a>) -> &'b mut MetaM<'a> {
 
 /// `normOfNatArgs? args`: the arguments of an `OfNat.ofNat` application, its literal made raw
 /// and its type `Nat`/`Int` when the instance is `Nat`'s/`Int`'s.
+/// `getNestedNatValue? e` (new in v4.37): the value of a `Nat` numeral argument of
+/// `OfNat.ofNat`, which may nest `OfNat.ofNat` at any depth.
+fn get_nested_nat_value_q(e: &Expr) -> Option<Nat> {
+    let e = crate::data::vocab::expr::consume_mdata(e);
+    if let ExprView::Lit { a0 } = e.view()
+        && let lean_types::lean::expr::LiteralView::NatVal { val } = a0.view()
+    {
+        return Some(val.clone());
+    }
+    if !is_const_of(e.get_app_fn(), OF_NAT.get()) || e.get_app_num_args() != 3 {
+        return None;
+    }
+    get_nested_nat_value_q(&e.get_app_args()[1])
+}
+
 pub fn norm_of_nat_args_q(m: &mut MetaM<'_>, args: &[Expr]) -> Res<Option<Vec<Expr>>> {
     if args.len() != 3 {
         return Ok(None);
@@ -74,10 +89,8 @@ pub fn norm_of_nat_args_q(m: &mut MetaM<'_>, args: &[Expr]) -> Res<Option<Vec<Ex
     let mut args = args.to_vec();
     let mut modified = false;
     if is_const_of(args[1].get_app_fn(), OF_NAT.get()) {
-        if let Some(val) = crate::meta::lit_values::exports::get_nat_value_q(m, &args[1])?
-            .get()
-            .cloned()
-        {
+        // v4.37: the numeral may nest `OfNat.ofNat` at any depth (`getNestedNatValue?`).
+        if let Some(val) = get_nested_nat_value_q(&args[1]) {
             args[1] = crate::data::vocab::expr::mk_raw_nat_lit(val);
             modified = true;
         }
@@ -771,6 +784,19 @@ fn canon_app_default(s: &mut SymM<'_>, it: bool, e: &Expr) -> Res<Expr> {
                     canon_inst_dec(s, it, &g, &prop, &h, &arg)?
                 } else if let Some((g, prop, h)) = nested_app(&arg, NESTED_PROOF.get()) {
                     canon_inst_prop(s, it, &g, &prop, &h, &arg)?
+                } else if i == 2 && is_const_of(&f, OF_NAT.get()) {
+                    // v4.37's `canonOfNatInst`: the instance resynthesized for `OfNat α n`
+                    // (`α`, `n` already canonicalized), not for its own type; not cached on the
+                    // instance alone.
+                    let ExprView::Const { us, .. } = f.view() else {
+                        unreachable!("an `OfNat.ofNat` head is a constant")
+                    };
+                    let ty = crate::data::vocab::expr::mk_app2(
+                        Expr::r#const(crate::sym::names::make("OfNat"), us.clone()),
+                        args[0].clone(),
+                        args[1].clone(),
+                    );
+                    canon_inst_core(s, it, &arg, &ty, true)?
                 } else {
                     canon_inst(s, it, &arg, true)?
                 }
