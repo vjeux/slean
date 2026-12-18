@@ -5,9 +5,6 @@
 
 lean_obj::export! {
     native fn lean_string_to_utf8(s: lean_obj::LString) -> lean_obj::LByteArray = crate::string::to_utf8;
-    // gone from v4.37's runtime; kept while the Init port still calls it
-    // (`String.Slice.instDecidableLt`)
-    native fn lean_slice_dec_lt(a: &lean_types::init::data::string::defs::Slice, b: &lean_types::init::data::string::defs::Slice) -> bool = crate::string::slice_dec_lt;
 }
 
 // lean.h's `lean_nat_shiftl` is `static inline`, calling `lean_nat_big_shiftl` past the small

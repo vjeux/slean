@@ -115,13 +115,9 @@ fn render() -> String {
         let sl = slices(st, &l);
         for (b, e, x) in &sl {
             let fast = s::utf8_extract(&l, &Nat::small(*b), &Nat::small(*e));
-            let lt: String = sl
-                .iter()
-                .map(|(_, _, y)| if s::slice_dec_lt(x, y) { '1' } else { '0' })
-                .collect();
             let _ = writeln!(
                 out,
-                "{st:?} {b}..{e}: extract_fast {} slice_hash {} slice_lt {lt}",
+                "{st:?} {b}..{e}: extract_fast {} slice_hash {}",
                 show(&fast),
                 s::slice_hash_obj(x)
             );

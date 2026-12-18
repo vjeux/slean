@@ -470,14 +470,6 @@ pub fn slice_hash_obj(s: &lean_types::init::data::string::defs::Slice) -> u64 {
     slice_hash(slice_bytes(s))
 }
 
-/// `<` on `String.Slice`s (`lean_slice_dec_lt`): their bytes compared lexicographically.
-pub fn slice_dec_lt(
-    a: &lean_types::init::data::string::defs::Slice,
-    b: &lean_types::init::data::string::defs::Slice,
-) -> bool {
-    slice_bytes(a) < slice_bytes(b)
-}
-
 #[cfg(test)]
 mod eq_tests {
     use super::*;

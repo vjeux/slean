@@ -482,7 +482,6 @@ unsafe extern "C-unwind" {
     pub fn lean_string_utf8_prev(s: b_lean_obj_arg, i0: b_lean_obj_arg) -> lean_obj_res;
     pub fn lean_string_utf8_set(s: lean_obj_arg, i0: b_lean_obj_arg, c: u32) -> lean_obj_res;
     pub fn lean_slice_hash(s: b_lean_obj_arg) -> u64;
-    pub fn lean_slice_dec_lt(s1: b_lean_obj_arg, s2: b_lean_obj_arg) -> u8;
     pub fn lean_string_mk(cs: lean_obj_arg) -> lean_obj_res;
     pub fn lean_string_utf8_get_opt(s: b_lean_obj_arg, i0: b_lean_obj_arg) -> lean_obj_res;
     pub fn lean_string_utf8_extract_fast(
