@@ -258,6 +258,7 @@ pub fn elab_forall(
     decl = "Lean.Elab.Term.elabDepArrow",
     lean_src = "Lean/Elab/Binders.lean:298",
     doc,
+    doc_end = " ",
     range = "298:30-303:38",
     selection = "298:34-298:46"
 )]

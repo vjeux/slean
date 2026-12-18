@@ -463,6 +463,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.SolveByElim.evalApplyRules",
         lean_src = "Lean/Elab/Tactic/SolveByElim.lean:87",
         doc,
+        doc_end = "\n",
         range = "87:0-95:31",
         selection = "87:4-87:18"
     )]

@@ -79,7 +79,7 @@ pub fn init_fn_doc_string() -> Result<Obj, IoError> {
     crate::parser::safe::doc_extension::rest::add_builtin_doc_string(
         init_fn_name(),
         LString::new(
-            "Uses documentation from a specified declaration.\n\n`@[inherit_doc decl]` is used to inherit the documentation from the declaration `decl`.",
+            "Uses documentation from a specified declaration.\n\n`@[inherit_doc decl]` is used to inherit the documentation from the declaration `decl`.\n",
         ),
     )
     .map(|()| Obj::boxed(0))

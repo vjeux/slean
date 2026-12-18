@@ -89,6 +89,7 @@ crate::static_name! {
     decl = "Lean.Compiler.implementedByAttr",
     lean_src = "Lean/Compiler/ImplementedByAttr.lean:15",
     doc,
+    doc_end = "\n",
     range = "15:0-65:1",
     selection = "46:19-46:36"
 )]

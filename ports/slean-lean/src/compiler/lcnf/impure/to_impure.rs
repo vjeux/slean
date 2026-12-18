@@ -1009,6 +1009,7 @@ fn tagged_return_attr_name() -> Name {
     decl = "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.taggedReturnAttr",
     lean_src = "Lean/Compiler/LCNF/ToImpure.lean:18",
     doc,
+    doc_end = "\n",
     range = "18:0-24:93",
     selection = "23:19-23:35"
 )]

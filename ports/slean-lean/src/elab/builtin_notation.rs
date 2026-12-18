@@ -2688,6 +2688,7 @@ fn single_do_expr(s: &Syntax) -> Option<Syntax> {
     decl = "Lean.Elab.Term.elabRunElab",
     lean_src = "Lean/Elab/BuiltinNotation.lean:463",
     doc,
+    doc_end = " ",
     range = "463:28-476:31",
     selection = "463:32-463:43"
 )]

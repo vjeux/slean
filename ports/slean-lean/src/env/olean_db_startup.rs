@@ -760,7 +760,8 @@ fn register_attribute(
 #[lean_obj::builtin_doc(
     decl = "_private.Lean.Class.0.Lean.init",
     lean_src = "Lean/Class.lean:185",
-    doc
+    doc,
+    doc_end = "\n"
 )]
 #[lean_obj::lean_export("_private.Lean.Class.0.Lean.init", io, boxed)]
 pub fn class_attr_init() -> Result<(), IoError> {

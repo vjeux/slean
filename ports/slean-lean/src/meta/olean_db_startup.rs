@@ -63,6 +63,7 @@ fn register(name: Obj, descr: &str, validate: Closure, r: Obj) -> Result<TagAttr
     decl = "Lean.backwardDefeqAttr",
     lean_src = "Lean/DefEqAttrib.lean:86",
     doc,
+    doc_end = "\n",
     range = "70:0-91:34",
     selection = "86:19-86:36"
 )]
@@ -99,6 +100,7 @@ pub fn init_fn_backward_defeq_attr() -> Result<TagAttribute, IoError> {
     decl = "Lean.defeqAttr",
     lean_src = "Lean/DefEqAttrib.lean:111",
     doc,
+    doc_end = "\n",
     range = "93:0-119:34",
     selection = "111:19-111:28"
 )]

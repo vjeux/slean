@@ -659,6 +659,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Doc.elabPrintTacTags",
         lean_src = "Lean/Elab/Tactic/Doc.lean:98",
         doc,
+        doc_end = "\n",
         range = "98:37-130:17",
         selection = "98:41-98:57"
     )]

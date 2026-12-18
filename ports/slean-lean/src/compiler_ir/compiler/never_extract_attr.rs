@@ -59,6 +59,7 @@ crate::static_name! {
     decl = "Lean.neverExtractAttr",
     lean_src = "Lean/Compiler/NeverExtractAttr.lean:15",
     doc,
+    doc_end = "\n",
     range = "15:0-28:275",
     selection = "27:19-27:35"
 )]

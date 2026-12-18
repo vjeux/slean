@@ -277,7 +277,8 @@ pub mod exports {
         "Lean.Parser.Tactic.change",
         decl = "Lean.Elab.Tactic.evalChange",
         lean_src = "Lean/Elab/Tactic/Change.lean:72",
-        doc
+        doc,
+        doc_end = " "
     )]
     #[lean_obj::lean_export("Lean.Elab.Tactic.evalChange", boxed)]
     pub fn eval_change(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {

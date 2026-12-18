@@ -405,6 +405,7 @@ static CALC_STEPS: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
     decl = "Lean.Elab.Term.elabCalc",
     lean_src = "Lean/Elab/Calc.lean:116",
     doc,
+    doc_end = " ",
     range = "116:0-121:15",
     selection = "116:4-116:12"
 )]

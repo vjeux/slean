@@ -156,6 +156,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.evalUnfold",
         lean_src = "Lean/Elab/Tactic/Unfold.lean:21",
         doc,
+        doc_end = " ",
         range = "21:44-28:129",
         selection = "21:48-21:58"
     )]

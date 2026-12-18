@@ -3913,6 +3913,7 @@ fn struct_inst_type_ascription(q: &crate::elab::quot::Quot, e: Syntax, ty: Synta
     decl = "Lean.Elab.Term.StructInst.expandStructInstExpectedType",
     lean_src = "Lean/Elab/StructInst.lean:28",
     doc,
+    doc_end = "\n",
     range = "28:45-35:28",
     selection = "28:49-28:77"
 )]
@@ -4016,7 +4017,8 @@ pub fn mk_struct_inst_field(
     "Lean.Parser.Term.structInst",
     decl = "Lean.Elab.Term.StructInst.expandStructInstFields",
     lean_src = "Lean/Elab/StructInst.lean:123",
-    doc
+    doc,
+    doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Elab.Term.StructInst.expandStructInstFields", boxed)]
 pub fn expand_struct_inst_fields(

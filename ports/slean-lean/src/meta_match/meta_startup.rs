@@ -453,6 +453,7 @@ pub fn match_pattern_attr_validate(
     decl = "Lean.matchPatternAttr",
     lean_src = "Lean/Meta/Match/MatchPatternAttr.lean:15",
     doc,
+    doc_end = "\n",
     range = "15:0-39:116",
     selection = "34:19-34:35"
 )]
@@ -697,4 +698,4 @@ pub fn init_fn_ctor_elim_attr_doc() -> Result<(), lean_types::init::system::io_e
     .map(drop)
 }
 
-const DOC_INIT_FN_CTOR_ELIM_ATTR_DOC: &str = "Generate the `.toCtorIdx` and `.ctor.elim` definitions for the given inductive.\n\nThis attribute is only meant to be used in `Init.Prelude` to build these constructions for\ntypes where we did not generate them immediately (due to `set_option genCtorIdx false`).";
+const DOC_INIT_FN_CTOR_ELIM_ATTR_DOC: &str = "Generate the `.toCtorIdx` and `.ctor.elim` definitions for the given inductive.\n\nThis attribute is only meant to be used in `Init.Prelude` to build these constructions for\ntypes where we did not generate them immediately (due to `set_option genCtorIdx false`).\n";

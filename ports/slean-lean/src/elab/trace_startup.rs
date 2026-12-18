@@ -451,6 +451,7 @@ pub fn register_tag_attribute(
     decl = "Lean.Elab.Term.elabWithoutExpectedTypeAttr",
     lean_src = "Lean/Elab/App.lean:23",
     doc,
+    doc_end = "\n",
     range = "23:0-29:147",
     selection = "28:19-28:46"
 )]
@@ -486,6 +487,7 @@ pub fn init_fn_elab_without_expected_type_attr_lam_0(_decl: &Obj, _ctx: &Obj, _s
     decl = "Lean.Elab.incrementalAttr",
     lean_src = "Lean/Elab/Term.lean:30",
     doc,
+    doc_end = "\n",
     range = "30:0-40:88",
     selection = "37:19-37:34"
 )]
@@ -621,6 +623,7 @@ lean_obj::import! {
     decl = "Lean.Elab.Term.termElabAttribute",
     lean_src = "Lean/Elab/Term/TermElabM.lean:643",
     doc,
+    doc_end = "\n",
     range = "643:0-654:100",
     selection = "654:19-654:36"
 )]
@@ -654,6 +657,7 @@ pub fn init_fn_term_elab_attribute() -> Result<Obj, IoError> {
     decl = "Lean.Elab.macroAttribute",
     lean_src = "Lean/Elab/Util.lean:140",
     doc,
+    doc_end = "\n",
     range = "140:0-151:91",
     selection = "151:19-151:33"
 )]
@@ -799,7 +803,7 @@ pub fn init_fn_no_expose_attr() -> Result<Obj, IoError> {
 pub fn init_fn_expose_attr_doc() -> Result<(), IoError> {
     mutual_def_attr_doc(
         2791506682,
-        "Makes the bodies of definitions available to importing modules.\n\nThis only has an effect if both the module the definition is defined in and the importing module\nhave the module system enabled.",
+        "Makes the bodies of definitions available to importing modules.\n\nThis only has an effect if both the module the definition is defined in and the importing module\nhave the module system enabled.\n",
     )
 }
 
@@ -812,7 +816,7 @@ pub fn init_fn_expose_attr_doc() -> Result<(), IoError> {
 pub fn init_fn_no_expose_attr_doc() -> Result<(), IoError> {
     mutual_def_attr_doc(
         4023349454,
-        "Negates a previous `@[expose]` attribute. This is useful for declaring definitions that shouldn't.\nbe exposed in a section tagged `@[expose]`\n\nThis only has an effect if both the module the definition is defined in and the importing module\nhave the module system enabled.",
+        "Negates a previous `@[expose]` attribute. This is useful for declaring definitions that shouldn't.\nbe exposed in a section tagged `@[expose]`\n\nThis only has an effect if both the module the definition is defined in and the importing module\nhave the module system enabled.\n",
     )
 }
 
@@ -1018,6 +1022,7 @@ lean_obj::import! {
     decl = "Lean.Elab.Term.Quotation.precheckAttribute",
     lean_src = "Lean/Elab/Quotation/Precheck.lean:41",
     doc,
+    doc_end = "\n",
     range = "41:0-57:3",
     selection = "51:26-51:43"
 )]

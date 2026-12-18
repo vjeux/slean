@@ -79,6 +79,7 @@ pub fn init_fn_trace_basic_2778424898() -> Result<Obj, IoError> {
     decl = "Lean.Elab.Do.doElemElabAttribute",
     lean_src = "Lean/Elab/Do/Basic.lean:975",
     doc,
+    doc_end = "\n",
     range = "975:0-989:102",
     selection = "989:19-989:38"
 )]
@@ -108,6 +109,7 @@ pub fn init_fn_do_elem_elab_attribute() -> Result<Obj, IoError> {
     decl = "Lean.Elab.Do.controlInfoElemAttribute",
     lean_src = "Lean/Elab/Do/InferControlInfo.lean:121",
     doc,
+    doc_end = "\n",
     range = "121:0-129:39",
     selection = "128:19-128:43"
 )]

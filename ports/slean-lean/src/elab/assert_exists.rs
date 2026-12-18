@@ -433,7 +433,8 @@ pub fn entry_get_sorted_assert_exists(env: LeanEnvironment) -> LArray<AssertExis
     "Lean.Parser.Command.importPath",
     decl = "Lean.Elab.Command.elabImportPath",
     lean_src = "Lean/Elab/AssertExists.lean:101",
-    doc
+    doc,
+    doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Elab.Command.elabImportPath", boxed)]
 pub fn entry_elab_import_path(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
@@ -458,7 +459,8 @@ pub fn entry_elab_import_path(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResu
     "Lean.Parser.Command.assertNotExists",
     decl = "Lean.Elab.Command.elabAssertNotExists",
     lean_src = "Lean/Elab/AssertExists.lean:133",
-    doc
+    doc,
+    doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Elab.Command.elabAssertNotExists", boxed)]
 pub fn entry_elab_assert_not_exists(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
@@ -473,7 +475,8 @@ pub fn entry_elab_assert_not_exists(m: &mut CommandM<'_>, stx: &Syntax) -> Comma
     "Lean.Parser.Command.assertNotImported",
     decl = "Lean.Elab.Command.elabAssertNotImported",
     lean_src = "Lean/Elab/AssertExists.lean:158",
-    doc
+    doc,
+    doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Elab.Command.elabAssertNotImported", boxed)]
 pub fn entry_elab_assert_not_imported(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
@@ -498,7 +501,8 @@ pub fn entry_elab_assert_not_imported(m: &mut CommandM<'_>, stx: &Syntax) -> Com
     "Lean.Parser.Command.checkAssertions",
     decl = "Lean.Elab.Command.elabCheckAssertions",
     lean_src = "Lean/Elab/AssertExists.lean:183",
-    doc
+    doc,
+    doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Elab.Command.elabCheckAssertions", boxed)]
 pub fn entry_elab_check_assertions(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {

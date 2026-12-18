@@ -24,7 +24,7 @@ parser_fns! {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.ppRealFill",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 pub fn pp_real_fill(p0: Parser) -> Parser {
     p0.clone()
@@ -40,7 +40,7 @@ pub fn pp_real_fill_entry(p0: &Parser) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.ppLine",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.ppLine", module = "Lean.Parser.Extra")]
 pub fn pp_line() -> Parser {
@@ -52,7 +52,7 @@ pub fn pp_line() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.ppGroup",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 pub fn pp_group(p: Parser) -> Parser {
     pp_real_fill(pp_indent(p.clone()))
@@ -75,7 +75,7 @@ pub fn pp_group_entry(p: &Parser) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.ppAllowUngrouped",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.ppAllowUngrouped", module = "Lean.Parser.Extra")]
 pub fn pp_allow_ungrouped() -> Parser {
@@ -98,7 +98,7 @@ pub fn ident_with_partial_trailing_dot() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.ppDedentIfGrouped",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 pub fn pp_dedent_if_grouped(p0: Parser) -> Parser {
     p0.clone()
@@ -114,7 +114,7 @@ pub fn pp_dedent_if_grouped_entry(p0: &Parser) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.patternIgnore",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.patternIgnore")]
 pub fn pattern_ignore(p0: Parser) -> Parser {
@@ -127,7 +127,7 @@ pub fn pattern_ignore(p0: Parser) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.ppHardLineUnlessUngrouped",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.ppHardLineUnlessUngrouped", module = "Lean.Parser.Extra")]
 pub fn pp_hard_line_unless_ungrouped() -> Parser {
@@ -158,7 +158,7 @@ pub fn sep_by1_indent(p: Parser, sep: LString, psep: Parser, allow_trailing_sep:
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.charLit",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.charLit", module = "Lean.Parser.Extra")]
 pub fn char_lit() -> Parser {
@@ -171,7 +171,7 @@ pub fn char_lit() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.ppRealGroup",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 pub fn pp_real_group(p0: Parser) -> Parser {
     p0.clone()
@@ -191,7 +191,7 @@ pub fn pp_real_group_entry(p0: &Parser) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.scientificLit",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.scientificLit", module = "Lean.Parser.Extra")]
 pub fn scientific_lit() -> Parser {
@@ -210,7 +210,7 @@ pub fn scientific_lit() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.many",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.many")]
 pub fn many(p: Parser) -> Parser {
@@ -230,7 +230,7 @@ pub fn many(p: Parser) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.optional",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.optional")]
 pub fn optional(p: Parser) -> Parser {
@@ -243,7 +243,7 @@ pub fn optional(p: Parser) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.ppDedent",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 pub fn pp_dedent(p0: Parser) -> Parser {
     p0.clone()
@@ -279,7 +279,7 @@ pub fn not_symbol(s: LString) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.hygieneInfo",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.hygieneInfo", module = "Lean.Parser.Extra")]
 pub fn hygiene_info() -> Parser {
@@ -297,7 +297,7 @@ pub fn hygiene_info() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.group",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.group")]
 pub fn group(p: Parser) -> Parser {
@@ -319,7 +319,7 @@ pub fn group(p: Parser) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.many1",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.many1")]
 pub fn many1(p: Parser) -> Parser {
@@ -336,7 +336,7 @@ pub fn many1(p: Parser) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.manyIndent",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.manyIndent")]
 pub fn many_indent(p: Parser) -> Parser {
@@ -353,7 +353,7 @@ pub fn many_indent(p: Parser) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.nameLit",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.nameLit", module = "Lean.Parser.Extra")]
 pub fn name_lit() -> Parser {
@@ -372,7 +372,7 @@ pub fn name_lit() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.hexnum",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.hexnum", module = "Lean.Parser.Extra")]
 pub fn hexnum() -> Parser {
@@ -390,7 +390,7 @@ pub fn hexnum() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.many1Indent",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.many1Indent")]
 pub fn many1_indent(p: Parser) -> Parser {
@@ -411,7 +411,7 @@ pub fn many1_indent(p: Parser) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.numLit",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.numLit", module = "Lean.Parser.Extra")]
 pub fn num_lit() -> Parser {
@@ -434,7 +434,7 @@ pub fn num_lit() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.ident",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.ident", module = "Lean.Parser.Extra")]
 pub fn ident() -> Parser {
@@ -447,7 +447,7 @@ pub fn ident() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.ppHardSpace",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.ppHardSpace", module = "Lean.Parser.Extra")]
 pub fn pp_hard_space() -> Parser {
@@ -458,7 +458,7 @@ pub fn pp_hard_space() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.ppSpace",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.ppSpace", module = "Lean.Parser.Extra")]
 pub fn pp_space() -> Parser {
@@ -469,7 +469,7 @@ pub fn pp_space() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.ppIndent",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 pub fn pp_indent(p0: Parser) -> Parser {
     p0.clone()
@@ -512,7 +512,7 @@ pub fn sep_by_indent(p: Parser, sep: LString, psep: Parser, allow_trailing_sep: 
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.strLit",
     lean_src = "Lean/Parser/Extra.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.strLit", module = "Lean.Parser.Extra")]
 pub fn str_lit() -> Parser {

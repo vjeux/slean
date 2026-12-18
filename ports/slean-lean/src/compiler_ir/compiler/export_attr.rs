@@ -104,6 +104,7 @@ crate::static_name! {
     decl = "Lean.exportAttr",
     lean_src = "Lean/Compiler/ExportAttr.lean:24",
     doc,
+    doc_end = "\n",
     range = "24:0-63:3",
     selection = "54:19-54:29"
 )]

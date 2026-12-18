@@ -3565,7 +3565,8 @@ pub mod exports {
         "Lean.Parser.Command.registerTryTactic",
         decl = "Lean.Elab.Tactic.Try.elabRegisterTryTactic",
         lean_src = "Lean/Elab/Tactic/Try.lean:318",
-        doc
+        doc,
+        doc_end = " "
     )]
     #[lean_obj::lean_export("Lean.Elab.Tactic.Try.elabRegisterTryTactic", boxed)]
     pub fn elab_register_try_tactic(

@@ -301,7 +301,8 @@ pub mod exports {
         "Lean.Elab.Tactic.Ext.applyExtTheorem",
         decl = "_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.evalApplyExtTheorem",
         lean_src = "Lean/Elab/Tactic/Ext.lean:245",
-        doc
+        doc,
+        doc_end = " "
     )]
     #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Ext.0.Lean.Elab.Tactic.Ext.evalApplyExtTheorem", boxed, red_arg(x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn eval_apply_ext_theorem(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {

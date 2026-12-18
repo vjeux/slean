@@ -109,6 +109,7 @@ fn anonymous_ident() -> Obj {
     decl = "Lean.Doc.assert.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1272",
     doc,
+    doc_end = "\n",
     range = "1272:2-1272:18",
     selection = "1272:2-1272:18"
 )]
@@ -130,6 +131,7 @@ pub fn assert_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Arg
     decl = "Lean.Doc.assert'.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1237",
     doc,
+    doc_end = "\n",
     range = "1237:2-1237:18",
     selection = "1237:2-1237:18"
 )]
@@ -144,6 +146,7 @@ pub fn assert_prime_get_args(m: &mut DocM<'_>, xs: &Obj, args: Args) -> R<Prod<I
     decl = "Lean.Doc.attr.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin.lean:395",
     doc,
+    doc_end = "\n",
     range = "395:2-395:18",
     selection = "395:2-395:18"
 )]
@@ -162,6 +165,7 @@ pub fn attr_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>
     decl = "Lean.Doc.conv.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin.lean:371",
     doc,
+    doc_end = "\n",
     range = "371:2-371:18",
     selection = "371:2-371:18"
 )]
@@ -187,6 +191,7 @@ pub fn conv_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>
     decl = "Lean.Doc.givenInstance.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin.lean:633",
     doc,
+    doc_end = "\n",
     range = "633:2-633:18",
     selection = "633:2-633:18"
 )]
@@ -213,6 +218,7 @@ pub fn given_instance_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<
     decl = "Lean.Doc.given.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin.lean:529",
     doc,
+    doc_end = "\n",
     range = "529:2-529:18",
     selection = "529:2-529:18"
 )]
@@ -231,6 +237,7 @@ pub fn given_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args
     decl = "Lean.Doc.leanRole.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1098",
     doc,
+    doc_end = "\n",
     range = "1098:2-1098:23",
     selection = "1098:2-1098:23"
 )]
@@ -246,6 +253,7 @@ pub fn lean_role_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, 
     decl = "Lean.Doc.leanTerm.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1125",
     doc,
+    doc_end = "\n",
     range = "1125:2-1125:24",
     selection = "1125:2-1125:24"
 )]
@@ -268,6 +276,7 @@ pub fn lean_term_get_args(m: &mut DocM<'_>, code: &TSyntax, args: Args) -> R<Pro
     decl = "Lean.Doc.lean.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin.lean:914",
     doc,
+    doc_end = "\n",
     range = "914:2-914:24",
     selection = "914:2-914:24"
 )]
@@ -291,6 +300,7 @@ pub fn lean_get_args(m: &mut DocM<'_>, code: &TSyntax, args: Args) -> R<Prod<Blk
     decl = "Lean.Doc.lit.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1068",
     doc,
+    doc_end = "\n",
     range = "1068:2-1068:18",
     selection = "1068:2-1068:18"
 )]
@@ -307,6 +317,7 @@ pub fn lit_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>>
     decl = "Lean.Doc.manual.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1336",
     doc,
+    doc_end = "\n",
     range = "1336:2-1336:18",
     selection = "1336:2-1336:18"
 )]
@@ -327,6 +338,7 @@ pub fn manual_get_args(m: &mut DocM<'_>, content: Obj, args: Args) -> R<Prod<Inl
     decl = "Lean.Doc.module.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin.lean:239",
     doc,
+    doc_end = "\n",
     range = "239:2-239:18",
     selection = "239:2-239:18"
 )]
@@ -342,6 +354,7 @@ pub fn module_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Arg
     decl = "Lean.Doc.name.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin.lean:151",
     doc,
+    doc_end = "\n",
     range = "151:2-151:18",
     selection = "151:2-151:18"
 )]
@@ -366,6 +379,7 @@ pub fn name_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>
     decl = "Lean.Doc.open.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1297",
     doc,
+    doc_end = "\n",
     range = "1297:2-1297:21",
     selection = "1297:2-1297:21"
 )]
@@ -388,6 +402,7 @@ pub fn open_get_args(m: &mut DocM<'_>, args: Args) -> R<Prod<Blk, Args>> {
     decl = "Lean.Doc.option.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1152",
     doc,
+    doc_end = "\n",
     range = "1152:2-1152:18",
     selection = "1152:2-1152:18"
 )]
@@ -402,6 +417,7 @@ pub fn option_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Arg
     decl = "Lean.Doc.output.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1025",
     doc,
+    doc_end = "\n",
     range = "1025:2-1025:24",
     selection = "1025:2-1025:24"
 )]
@@ -426,6 +442,7 @@ pub fn output_get_args(m: &mut DocM<'_>, code: TSyntax, args: Args) -> R<Prod<Bl
     decl = "Lean.Doc.set_option.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin.lean:1320",
     doc,
+    doc_end = "\n",
     range = "1320:2-1320:21",
     selection = "1320:2-1320:21"
 )]
@@ -446,6 +463,7 @@ pub fn set_option_get_args(m: &mut DocM<'_>, args: Args) -> R<Prod<Blk, Args>> {
     decl = "Lean.Doc.syntaxCat.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin.lean:469",
     doc,
+    doc_end = "\n",
     range = "469:2-469:18",
     selection = "469:2-469:18"
 )]
@@ -460,6 +478,7 @@ pub fn syntax_cat_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl,
     decl = "Lean.Doc.syntax.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin.lean:495",
     doc,
+    doc_end = "\n",
     range = "495:2-495:18",
     selection = "495:2-495:18"
 )]
@@ -480,6 +499,7 @@ pub fn syntax_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Arg
     decl = "Lean.Doc.tactic.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin.lean:306",
     doc,
+    doc_end = "\n",
     range = "306:2-306:18",
     selection = "306:2-306:18"
 )]
@@ -504,6 +524,7 @@ pub fn tactic_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Arg
     decl = "Lean.Doc.kw.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:423",
     doc,
+    doc_end = "\n",
     range = "423:2-423:18",
     selection = "423:2-423:18"
 )]
@@ -532,6 +553,7 @@ pub fn kw_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>> 
     decl = "Lean.Doc.kw?.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:429",
     doc,
+    doc_end = "\n",
     range = "429:18-429:34",
     selection = "429:18-429:34"
 )]
@@ -560,6 +582,7 @@ pub fn kw_q_get_args(m: &mut DocM<'_>, xs: Obj, args: Args) -> R<Prod<Inl, Args>
     decl = "Lean.Doc.kw!.getArgs",
     lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:453",
     doc,
+    doc_end = "\n",
     range = "453:18-453:34",
     selection = "453:18-453:34"
 )]

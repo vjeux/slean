@@ -123,7 +123,7 @@ pub fn init_fn_builtin_incremental_doc_string() -> Result<Obj, IoError> {
     crate::parser::safe::doc_extension::rest::add_builtin_doc_string(
         builtin_incremental_init_fn_name(),
         LString::new(
-            "Marks an elaborator (tactic or command, currently) as supporting incremental elaboration.\n\nFor unmarked elaborators, the corresponding snapshot bundle field in the elaboration context is\nunset so as to prevent accidental, incorrect reuse.",
+            "Marks an elaborator (tactic or command, currently) as supporting incremental elaboration.\n\nFor unmarked elaborators, the corresponding snapshot bundle field in the elaboration context is\nunset so as to prevent accidental, incorrect reuse.\n",
         ),
     )
     .map(|()| Obj::boxed(0))
@@ -214,6 +214,7 @@ lean_obj::import! {
     decl = "Lean.Elab.Term.elabAsElim",
     lean_src = "Lean/Elab/App.lean:1056",
     doc,
+    doc_end = "\n",
     range = "1056:0-1138:19",
     selection = "1123:19-1123:29"
 )]

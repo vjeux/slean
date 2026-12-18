@@ -35,6 +35,7 @@ crate::static_name! {
     decl = "Lean.IR.UnboxResult.unboxAttr",
     lean_src = "Lean/Compiler/IR/UnboxResult.lean:15",
     doc,
+    doc_end = "\n",
     range = "15:0-28:131",
     selection = "21:19-21:28"
 )]

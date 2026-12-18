@@ -204,4 +204,4 @@ pub fn init_fn_doc_string() -> IoResult<()> {
     .map(|_| ())
 }
 
-const DOC: &str = "Makes the documentation and location of a declaration available as a builtin.\n\nThis allows the documentation of core Lean features to be visible without importing the file they\nare defined in. This is only useful during bootstrapping and should not be used outside of\nthe Lean source code.";
+const DOC: &str = "Makes the documentation and location of a declaration available as a builtin.\n\nThis allows the documentation of core Lean features to be visible without importing the file they\nare defined in. This is only useful during bootstrapping and should not be used outside of\nthe Lean source code.\n";

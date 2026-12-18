@@ -58,6 +58,7 @@ fn register_pp_tag_attribute(
     decl = "Lean.ppUsingAnonymousConstructorAttr",
     lean_src = "Lean/PrettyPrinter/Delaborator/Attributes.lean:21",
     doc,
+    doc_end = " ",
     range = "21:0-24:117",
     selection = "23:19-23:50"
 )]
@@ -81,6 +82,7 @@ pub fn init_fn_pp_using_anonymous_constructor_attr()
     decl = "Lean.ppNoDotAttr",
     lean_src = "Lean/PrettyPrinter/Delaborator/Attributes.lean:26",
     doc,
+    doc_end = " ",
     range = "26:0-29:99",
     selection = "28:19-28:30"
 )]

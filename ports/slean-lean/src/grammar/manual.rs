@@ -59,6 +59,7 @@ pub fn binder_default_m() -> Parser {
     decl = "Lean.Parser.Term.namedPattern",
     lean_src = "Lean/Parser/Term.lean:804",
     doc,
+    doc_end = " ",
     range = "804:23-807:56",
     selection = "804:27-804:39"
 )]
@@ -100,6 +101,7 @@ pub fn term_named_pattern() -> Parser {
     decl = "Lean.Parser.Term.explicitUniv",
     lean_src = "Lean/Parser/Term.lean:798",
     doc,
+    doc_end = " ",
     range = "798:23-801:32",
     selection = "798:27-798:39"
 )]

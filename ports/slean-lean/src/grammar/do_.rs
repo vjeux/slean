@@ -99,7 +99,7 @@ pub fn term_do_expr() -> Parser {
     "doElem",
     decl = "Lean.Parser.Term.doDbgTrace",
     lean_src = "Lean/Parser/Do.lean:196",
-    doc,
+    doc, doc_end = "\n",
     range = "196:25-197:63",
     selection = "196:29-196:39"
 )]
@@ -120,7 +120,7 @@ pub fn term_do_dbg_trace() -> Parser {
     "doElem",
     decl = "Lean.Parser.Term.doContinue",
     lean_src = "Lean/Parser/Do.lean:179",
-    doc,
+    doc, doc_end = " ",
     range = "179:25-179:69",
     selection = "179:29-179:39"
 )]
@@ -138,7 +138,7 @@ pub fn term_do_continue() -> Parser {
     "doElem",
     decl = "Lean.Parser.Term.doBreak",
     lean_src = "Lean/Parser/Do.lean:177",
-    doc,
+    doc, doc_end = " ",
     range = "177:25-177:66",
     selection = "177:29-177:36"
 )]
@@ -160,7 +160,7 @@ pub fn term_do_break() -> Parser {
     "doElem",
     decl = "Lean.Parser.Term.doFor",
     lean_src = "Lean/Parser/Do.lean:153",
-    doc,
+    doc, doc_end = "\n",
     range = "153:25-154:51",
     selection = "153:29-153:34"
 )]
@@ -249,7 +249,7 @@ pub fn term_do_if() -> Parser {
     prio = "1010",
     decl = "Lean.Parser.Term.doErased",
     lean_src = "Lean/Parser/Do.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.doErased", module = "Lean.Parser.Do")]
 pub fn term_do_erased() -> Parser {
@@ -282,7 +282,7 @@ pub fn term_do_catch_match() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Term.doSeq",
     lean_src = "Lean/Parser/Do.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.doSeq", module = "Lean.Parser.Do")]
 pub fn term_do_seq() -> Parser {
@@ -318,7 +318,7 @@ pub fn term_do_unless() -> Parser {
     "term",
     decl = "Lean.Parser.Term.termReturn",
     lean_src = "Lean/Parser/Do.lean:246",
-    doc,
+    doc, doc_end = "\n",
     range = "246:23-247:76",
     selection = "246:27-246:37"
 )]
@@ -455,7 +455,7 @@ pub fn term_do_seq_item() -> Parser {
     "doElem",
     decl = "Lean.Parser.Term.doAssert",
     lean_src = "Lean/Parser/Do.lean:201",
-    doc,
+    doc, doc_end = "\n",
     range = "201:25-202:26",
     selection = "201:29-201:37"
 )]
@@ -614,7 +614,7 @@ pub fn term_dependent_param() -> Parser {
     prio = "1001",
     decl = "Lean.Parser.Term.doForward",
     lean_src = "Lean/Parser/Do.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.doForward", module = "Lean.Parser.Do")]
 pub fn term_do_forward() -> Parser {
@@ -676,7 +676,7 @@ pub fn term_do_loop_invariant() -> Parser {
     prio = "1010",
     decl = "Lean.Parser.Term.doErasedArrow",
     lean_src = "Lean/Parser/Do.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.doErasedArrow", module = "Lean.Parser.Do")]
 pub fn term_do_erased_arrow() -> Parser {
@@ -697,7 +697,7 @@ pub fn term_do_erased_arrow() -> Parser {
     prio = "1010",
     decl = "Lean.Parser.Term.doAssertion",
     lean_src = "Lean/Parser/Do.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.doAssertion", module = "Lean.Parser.Do")]
 pub fn term_do_assertion() -> Parser {
@@ -717,7 +717,7 @@ pub fn term_do_assertion() -> Parser {
     "term",
     decl = "Lean.Parser.Term.termUnless",
     lean_src = "Lean/Parser/Do.lean:236",
-    doc,
+    doc, doc_end = " ",
     range = "236:23-237:63",
     selection = "236:27-236:37"
 )]
@@ -745,7 +745,7 @@ pub fn term_term_unless() -> Parser {
     "doElem",
     decl = "Lean.Parser.Term.doReturn",
     lean_src = "Lean/Parser/Do.lean:190",
-    doc,
+    doc, doc_end = "\n",
     range = "190:25-191:76",
     selection = "190:29-190:37"
 )]
@@ -1001,7 +1001,7 @@ pub fn term_do_repeat() -> Parser {
     "doElem",
     decl = "Lean.Parser.Term.doDebugAssert",
     lean_src = "Lean/Parser/Do.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.doDebugAssert", module = "Lean.Parser.Do")]
 pub fn term_do_debug_assert() -> Parser {
@@ -1093,7 +1093,7 @@ pub fn term_do_let() -> Parser {
     "doElem",
     decl = "Lean.Parser.Term.doIdbg",
     lean_src = "Lean/Parser/Do.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.doIdbg", module = "Lean.Parser.Do")]
 pub fn term_do_idbg() -> Parser {

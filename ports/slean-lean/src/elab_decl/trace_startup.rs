@@ -90,6 +90,7 @@ pub fn init_fn_trace_structure_771155504() -> Result<Obj, IoError> {
     decl = "Lean.Elab.ComputedFields.computedFieldAttr",
     lean_src = "Lean/Elab/ComputedFields.lean:41",
     doc,
+    doc_end = "\n",
     range = "41:0-66:102",
     selection = "63:19-63:36"
 )]

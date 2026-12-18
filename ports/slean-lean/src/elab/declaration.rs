@@ -817,6 +817,7 @@ static NULL_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["null"]));
     decl = "Lean.Elab.Command.expandNamespacedDeclaration",
     lean_src = "Lean/Elab/Declaration.lean:196",
     doc,
+    doc_end = "\n ",
     range = "196:0-203:34",
     selection = "196:4-196:31"
 )]

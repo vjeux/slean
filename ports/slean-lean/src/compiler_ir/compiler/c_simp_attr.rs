@@ -201,7 +201,8 @@ pub fn init_fn_lam_1(m: &mut lean_types::monad::CoreM<'_>, attr: Obj, _decl: &Ob
 #[lean_obj::builtin_doc(
     decl = "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn",
     lean_src = "Lean/Compiler/CSimpAttr.lean:72",
-    doc
+    doc,
+    doc_end = "\n"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn",

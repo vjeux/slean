@@ -443,6 +443,7 @@ crate::static_name! {
     decl = "Lean.regularInitAttr",
     lean_src = "Lean/Compiler/InitAttr.lean:88",
     doc,
+    doc_end = "\n",
     range = "88:0-101:91",
     selection = "101:19-101:34"
 )]
@@ -469,6 +470,7 @@ pub fn init_fn_regular_init_attr() -> Result<ParametricAttribute<Name>, IoError>
     decl = "Lean.builtinInitAttr",
     lean_src = "Lean/Compiler/InitAttr.lean:103",
     doc,
+    doc_end = "\n",
     range = "103:0-110:100",
     selection = "110:19-110:34"
 )]

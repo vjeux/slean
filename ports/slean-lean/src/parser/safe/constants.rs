@@ -183,7 +183,8 @@ pub fn field_idx() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.checkNoImmediateColon",
     lean_src = "Lean/Parser/Basic.lean:1787",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.checkNoImmediateColon", module = "Lean.Parser.Basic")]
 pub fn check_no_immediate_colon() -> Parser {

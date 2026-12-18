@@ -194,6 +194,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.evalCalc",
         lean_src = "Lean/Elab/Tactic/Calc.lean:15",
         doc,
+        doc_end = " ",
         range = "15:0-34:25",
         selection = "15:4-15:12"
     )]

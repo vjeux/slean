@@ -121,7 +121,7 @@ pub fn command_struct_fields() -> Parser {
     "command",
     decl = "Lean.Parser.Command.tactic_extension",
     lean_src = "Lean/Parser/Command.lean:692",
-    doc,
+    doc, doc_end = "\n",
     range = "692:26-694:30",
     selection = "692:30-692:48"
 )]
@@ -223,7 +223,7 @@ pub fn command_structure_tk() -> Parser {
     "tactic",
     decl = "Lean.Parser.Tactic.open",
     lean_src = "Lean/Parser/Command.lean:746",
-    doc,
+    doc, doc_end = " ",
     range = "746:25-747:67",
     selection = "746:29-746:35"
 )]
@@ -246,7 +246,7 @@ pub fn tactic_open() -> Parser {
     "command",
     decl = "Lean.Parser.Command.showDeprecatedModules",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export(
     "Lean.Parser.Command.showDeprecatedModules",
@@ -367,7 +367,7 @@ pub fn command_opt_named_prio() -> Parser {
     "command",
     decl = "Lean.Parser.Command.eval",
     lean_src = "Lean/Parser/Command.lean:438",
-    doc,
+    doc, doc_end = "\n",
     range = "438:26-439:24",
     selection = "438:30-438:34"
 )]
@@ -425,7 +425,7 @@ pub fn command_print_sig() -> Parser {
     "command",
     decl = "Lean.Parser.Command.export",
     lean_src = "Lean/Parser/Command.lean:505",
-    doc,
+    doc, doc_end = "\n",
     range = "505:26-506:50",
     selection = "505:30-505:38"
 )]
@@ -550,7 +550,7 @@ pub fn command_check() -> Parser {
     "command",
     decl = "Lean.Parser.Command.recommended_spelling",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.recommended_spelling", module = "Lean.Parser.Command")]
 pub fn command_recommended_spelling() -> Parser {
@@ -593,7 +593,7 @@ pub fn command_recommended_spelling() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Command.inductive",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.inductive", module = "Lean.Parser.Command")]
 pub fn command_inductive() -> Parser {
@@ -644,7 +644,7 @@ pub fn command_partial() -> Parser {
     "tactic",
     decl = "Lean.Parser.Tactic.set_option",
     lean_src = "Lean/Parser/Command.lean:751",
-    doc,
+    doc, doc_end = " ",
     range = "751:25-752:103",
     selection = "751:29-751:41"
 )]
@@ -677,7 +677,7 @@ pub fn tactic_set_option() -> Parser {
     "command",
     decl = "Lean.Parser.Command.withWeakNamespace",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.withWeakNamespace", module = "Lean.Parser.Command")]
 pub fn command_with_weak_namespace() -> Parser {
@@ -700,7 +700,7 @@ pub fn command_with_weak_namespace() -> Parser {
     "term",
     decl = "Lean.Parser.Term.set_option",
     lean_src = "Lean/Parser/Command.lean:739",
-    doc,
+    doc, doc_end = "\n",
     range = "739:23-740:104",
     selection = "739:27-739:39"
 )]
@@ -798,7 +798,7 @@ pub fn command_decl_body() -> Parser {
     "command",
     decl = "Lean.Parser.Command.importPath",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.importPath", module = "Lean.Parser.Command")]
 pub fn command_import_path() -> Parser {
@@ -816,7 +816,7 @@ pub fn command_import_path() -> Parser {
     "command",
     decl = "Lean.Parser.Command.recallCmd",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.recallCmd", module = "Lean.Parser.Command")]
 pub fn command_recall_cmd() -> Parser {
@@ -862,7 +862,7 @@ pub fn command_example() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Command.monotonicityBy",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.monotonicityBy", module = "Lean.Parser.Command")]
 pub fn command_monotonicity_by() -> Parser {
@@ -882,7 +882,7 @@ pub fn command_monotonicity_by() -> Parser {
     "command",
     decl = "Lean.Parser.Command.assertNotImported",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.assertNotImported", module = "Lean.Parser.Command")]
 pub fn command_assert_not_imported() -> Parser {
@@ -901,7 +901,7 @@ pub fn command_assert_not_imported() -> Parser {
     "term",
     decl = "Lean.Parser.Term.open",
     lean_src = "Lean/Parser/Command.lean:732",
-    doc,
+    doc, doc_end = "\n",
     range = "732:23-733:67",
     selection = "732:27-732:33"
 )]
@@ -924,7 +924,7 @@ pub fn term_open() -> Parser {
     "command",
     decl = "Lean.Parser.Command.printAxioms",
     lean_src = "Lean/Parser/Command.lean:446",
-    doc,
+    doc, doc_end = " ",
     range = "446:26-447:51",
     selection = "446:30-446:41"
 )]
@@ -960,7 +960,7 @@ pub fn command_theorem() -> Parser {
     "command",
     decl = "Lean.Parser.Command.withExporting",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.withExporting", module = "Lean.Parser.Command")]
 pub fn command_with_exporting() -> Parser {
@@ -996,7 +996,7 @@ pub fn term_prechecked_quot() -> Parser {
     "command",
     decl = "Lean.Parser.Command.assertNotExists",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.assertNotExists", module = "Lean.Parser.Command")]
 pub fn command_assert_not_exists() -> Parser {
@@ -1048,7 +1048,7 @@ pub fn command_opaque() -> Parser {
     "command",
     decl = "Lean.Parser.Command.deprecated_module",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.deprecated_module", module = "Lean.Parser.Command")]
 pub fn command_deprecated_module() -> Parser {
@@ -1100,7 +1100,7 @@ pub fn command_attribute() -> Parser {
     "command",
     decl = "Lean.Parser.Command.section",
     lean_src = "Lean/Parser/Command.lean:250",
-    doc,
+    doc, doc_end = "\n",
     range = "250:26-251:56",
     selection = "250:30-250:39"
 )]
@@ -1124,7 +1124,7 @@ pub fn command_section() -> Parser {
     "command",
     decl = "Lean.Parser.Command.register_tactic_tag",
     lean_src = "Lean/Parser/Command.lean:682",
-    doc,
+    doc, doc_end = "\n",
     range = "682:26-684:43",
     selection = "682:30-682:51"
 )]
@@ -1154,7 +1154,7 @@ pub fn command_register_tactic_tag() -> Parser {
     prio = "100",
     decl = "Lean.Parser.Command.quot",
     lean_src = "Lean/Parser/Command.lean:44",
-    doc,
+    doc, doc_end = " ",
     range = "44:27-45:74",
     selection = "44:31-44:35"
 )]
@@ -1189,7 +1189,7 @@ pub fn command_ensures_clause() -> Parser {
     "command",
     decl = "Lean.Parser.Command.printTacTags",
     lean_src = "Lean/Parser/Command.lean:453",
-    doc,
+    doc, doc_end = "\n",
     range = "453:26-454:70",
     selection = "453:30-453:42"
 )]
@@ -1261,7 +1261,7 @@ pub fn command_initialize_keyword() -> Parser {
     "term",
     decl = "Lean.Parser.Term.quot",
     lean_src = "Lean/Parser/Command.lean:14",
-    doc,
+    doc, doc_end = " ",
     range = "14:23-15:58",
     selection = "14:27-14:36"
 )]
@@ -1299,7 +1299,7 @@ pub fn command_ctor() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Command.declVal",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.declVal", module = "Lean.Parser.Command")]
 pub fn command_decl_val() -> Parser {
@@ -1318,7 +1318,7 @@ pub fn command_decl_val() -> Parser {
     "command",
     decl = "Lean.Parser.Command.genInjectiveTheorems",
     lean_src = "Lean/Parser/Command.lean:701",
-    doc,
+    doc, doc_end = " ",
     range = "701:26-702:37",
     selection = "701:30-701:50"
 )]
@@ -1363,7 +1363,7 @@ pub fn command_opt_def_deriving() -> Parser {
     "command",
     decl = "Lean.Parser.Command.recallQuestionCmd",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.recallQuestionCmd", module = "Lean.Parser.Command")]
 pub fn command_recall_question_cmd() -> Parser {
@@ -1490,7 +1490,7 @@ pub fn command_recall_question_cmd() -> Parser {
     "command",
     decl = "Lean.Parser.Command.open",
     lean_src = "Lean/Parser/Command.lean:637",
-    doc,
+    doc, doc_end = "\n",
     range = "637:26-638:35",
     selection = "637:30-637:36"
 )]
@@ -1556,7 +1556,7 @@ pub fn command_computed_fields() -> Parser {
     "command",
     decl = "Lean.Parser.Command.namespace",
     lean_src = "Lean/Parser/Command.lean:268",
-    doc,
+    doc, doc_end = "\n",
     range = "268:26-269:37",
     selection = "268:30-268:41"
 )]
@@ -1639,7 +1639,7 @@ pub fn command_def_type_spec() -> Parser {
     "command",
     decl = "Lean.Parser.Command.registerErrorExplanationStx",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export(
     "Lean.Parser.Command.registerErrorExplanationStx",
@@ -1663,7 +1663,7 @@ pub fn command_register_error_explanation_stx() -> Parser {
     "command",
     decl = "Lean.Parser.Command.unlock_limits",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.unlock_limits", module = "Lean.Parser.Command")]
 pub fn command_unlock_limits() -> Parser {
@@ -1831,7 +1831,7 @@ pub fn command_opt_deriving() -> Parser {
     "command",
     decl = "Lean.Parser.Command.addDocString",
     lean_src = "Lean/Parser/Command.lean:674",
-    doc,
+    doc, doc_end = "\n",
     range = "674:26-675:40",
     selection = "674:30-674:42"
 )]
@@ -1910,7 +1910,7 @@ pub fn command_init_quot() -> Parser {
     "command",
     decl = "Lean.Parser.Command.set_option",
     lean_src = "Lean/Parser/Command.lean:473",
-    doc,
+    doc, doc_end = "\n",
     range = "473:26-474:72",
     selection = "473:30-473:42"
 )]
@@ -1951,7 +1951,7 @@ pub fn command_definition() -> Parser {
     "command",
     decl = "Lean.Parser.Command.omit",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.omit", module = "Lean.Parser.Command")]
 pub fn command_omit() -> Parser {
@@ -2021,7 +2021,7 @@ pub fn command_decl_val_eqns() -> Parser {
     "command",
     decl = "Lean.Parser.Command.moduleDoc",
     lean_src = "Lean/Parser/Command.lean:53",
-    doc,
+    doc, doc_end = "\n",
     range = "53:0-54:32",
     selection = "53:4-53:13"
 )]
@@ -2113,7 +2113,7 @@ pub fn command_computed_field() -> Parser {
     "command",
     decl = "Lean.Parser.Command.universe",
     lean_src = "Lean/Parser/Command.lean:432",
-    doc,
+    doc, doc_end = "\n",
     range = "432:26-433:54",
     selection = "432:30-432:40"
 )]
@@ -2148,7 +2148,7 @@ pub fn command_opt_decl_sig() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Command.openDecl",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.openDecl", module = "Lean.Parser.Command")]
 pub fn command_open_decl() -> Parser {
@@ -2283,7 +2283,7 @@ pub fn command_open_decl() -> Parser {
     "command",
     decl = "Lean.Parser.Command.variable",
     lean_src = "Lean/Parser/Command.lean:372",
-    doc,
+    doc, doc_end = "\n",
     range = "372:26-373:69",
     selection = "372:30-372:40"
 )]
@@ -2366,7 +2366,7 @@ pub fn command_print_eqns() -> Parser {
     "command",
     decl = "Lean.Parser.Command.deprecatedSyntax",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.deprecatedSyntax", module = "Lean.Parser.Command")]
 pub fn command_deprecated_syntax() -> Parser {
@@ -2396,7 +2396,7 @@ pub fn command_deprecated_syntax() -> Parser {
     "command",
     decl = "Lean.Parser.Command.include",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.include", module = "Lean.Parser.Command")]
 pub fn command_include() -> Parser {
@@ -2417,7 +2417,7 @@ pub fn command_include() -> Parser {
     "command",
     decl = "Lean.Parser.Command.checkAssertions",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.checkAssertions", module = "Lean.Parser.Command")]
 pub fn command_check_assertions() -> Parser {
@@ -2450,7 +2450,7 @@ pub fn command_check_assertions() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Command.meta",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.meta", module = "Lean.Parser.Command")]
 pub fn command_meta() -> Parser {
@@ -2486,7 +2486,7 @@ pub fn command_struct_explicit_binder() -> Parser {
     "command",
     decl = "Lean.Parser.Command.where",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.where", module = "Lean.Parser.Command")]
 pub fn command_where() -> Parser {
@@ -2561,7 +2561,7 @@ pub fn command_declaration() -> Parser {
     "command",
     decl = "Lean.Parser.Command.version",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.version", module = "Lean.Parser.Command")]
 pub fn command_version() -> Parser {
@@ -2577,7 +2577,7 @@ pub fn command_version() -> Parser {
     "command",
     decl = "Lean.Parser.Command.docs_to_verso",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.docs_to_verso", module = "Lean.Parser.Command")]
 pub fn command_docs_to_verso() -> Parser {
@@ -2596,7 +2596,7 @@ pub fn command_docs_to_verso() -> Parser {
     "command",
     decl = "Lean.Parser.Command.end",
     lean_src = "Lean/Parser/Command.lean:274",
-    doc,
+    doc, doc_end = "\n",
     range = "274:26-275:52",
     selection = "274:30-274:35"
 )]
@@ -2626,7 +2626,7 @@ pub fn command_visibility() -> Parser {
     "command",
     decl = "Lean.Parser.Command.dumpAsyncEnvState",
     lean_src = "Lean/Parser/Command.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.Command.dumpAsyncEnvState", module = "Lean.Parser.Command")]
 pub fn command_dump_async_env_state() -> Parser {

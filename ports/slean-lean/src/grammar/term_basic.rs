@@ -90,7 +90,7 @@ pub fn term_opt_type() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Term.instBinder",
     lean_src = "Lean/Parser/Term/Basic.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.instBinder", module = "Lean.Parser.Term.Basic")]
 pub fn term_inst_binder() -> Parser {
@@ -115,7 +115,7 @@ pub fn term_inst_binder() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Term.implicitBinder",
     lean_src = "Lean/Parser/Term/Basic.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.implicitBinder", boxed)]
 pub fn term_implicit_binder(require_type: bool) -> Parser {
@@ -147,7 +147,7 @@ pub fn term_implicit_binder(require_type: bool) -> Parser {
     "term",
     decl = "Lean.Parser.Term.hole",
     lean_src = "Lean/Parser/Term/Basic.lean:143",
-    doc,
+    doc, doc_end = "\n",
     range = "143:23-144:5",
     selection = "143:27-143:31"
 )]
@@ -196,7 +196,7 @@ pub fn term_struct_inst_array_ref() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Tactic.sepByIndentSemicolon",
     lean_src = "Lean/Parser/Term/Basic.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.Tactic.sepByIndentSemicolon")]
 pub fn tactic_sep_by_indent_semicolon(p: Parser) -> Parser {
@@ -240,7 +240,7 @@ pub fn term_type_spec() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Term.bracketedBinder",
     lean_src = "Lean/Parser/Term/Basic.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.bracketedBinder", boxed)]
 pub fn term_bracketed_binder(require_type: bool) -> Parser {
@@ -256,7 +256,7 @@ pub fn term_bracketed_binder(require_type: bool) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Tactic.tacticSeqBracketed",
     lean_src = "Lean/Parser/Term/Basic.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.Tactic.tacticSeqBracketed", module = "Lean.Parser.Term.Basic")]
 pub fn tactic_tactic_seq_bracketed() -> Parser {
@@ -288,7 +288,7 @@ pub fn term_binder_tactic() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Term.explicitBinder",
     lean_src = "Lean/Parser/Term/Basic.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.explicitBinder", boxed)]
 pub fn term_explicit_binder(require_type: bool) -> Parser {
@@ -347,7 +347,7 @@ pub fn term_struct_inst_field() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Tactic.tacticSeq",
     lean_src = "Lean/Parser/Term/Basic.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.Tactic.tacticSeq", module = "Lean.Parser.Term.Basic")]
 pub fn tactic_tactic_seq() -> Parser {
@@ -365,7 +365,7 @@ pub fn tactic_tactic_seq() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Tactic.tacticSeqIndentGt",
     lean_src = "Lean/Parser/Term/Basic.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.Tactic.tacticSeqIndentGt", module = "Lean.Parser.Term.Basic")]
 pub fn tactic_tactic_seq_indent_gt() -> Parser {
@@ -398,7 +398,7 @@ pub fn term_opt_ident() -> Parser {
     "term",
     decl = "Lean.Parser.Term.omission",
     lean_src = "Lean/Parser/Term/Basic.lean:157",
-    doc,
+    doc, doc_end = "\n",
     range = "157:23-158:5",
     selection = "157:27-157:35"
 )]
@@ -487,7 +487,7 @@ pub fn term_struct_inst_l_val() -> Parser {
     "term",
     decl = "Lean.Parser.Term.syntheticHole",
     lean_src = "Lean/Parser/Term/Basic.lean:147",
-    doc,
+    doc, doc_end = "\n",
     range = "147:23-148:25",
     selection = "147:27-147:40"
 )]
@@ -516,7 +516,7 @@ pub fn term_synthetic_hole() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Term.strictImplicitBinder",
     lean_src = "Lean/Parser/Term/Basic.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.strictImplicitBinder", boxed)]
 pub fn term_strict_implicit_binder(require_type: bool) -> Parser {
@@ -543,7 +543,7 @@ pub fn term_strict_implicit_binder(require_type: bool) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Tactic.sepBy1IndentSemicolon",
     lean_src = "Lean/Parser/Term/Basic.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.Tactic.sepBy1IndentSemicolon")]
 pub fn tactic_sep_by1_indent_semicolon(p: Parser) -> Parser {

@@ -9,7 +9,7 @@ use lean_types::init::system::io_error::Error as IoError;
 fn add(module: &[&str], decl: &[&str], ctx: u64, doc: &str) -> Result<(), IoError> {
     crate::parser::safe::doc_extension::rest::add_builtin_doc_string(
         crate::core::rt::names::hygienic_private_name(module, decl, ctx, 2),
-        lean_obj::LString::new(doc),
+        lean_obj::LString::new(&format!("{doc}\n")),
     )
 }
 

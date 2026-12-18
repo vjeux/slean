@@ -24,7 +24,7 @@ parser_fns! {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Term.attrKind",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.attrKind", module = "Lean.Parser.Term")]
 pub fn term_attr_kind() -> Parser {
@@ -41,7 +41,7 @@ pub fn term_attr_kind() -> Parser {
     "term",
     decl = "Lean.Parser.Term.type",
     lean_src = "Lean/Parser/Term.lean:134",
-    doc,
+    doc, doc_end = " ",
     range = "134:23-135:98",
     selection = "134:27-134:31"
 )]
@@ -144,7 +144,8 @@ pub fn term_from_term() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Termination.terminationBy?",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc,
+    doc_end = "\n\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Termination.terminationBy?", module = "Lean.Parser.Term")]
 pub fn termination_termination_by_() -> Parser {
@@ -182,7 +183,7 @@ pub fn term_wait_if_contains_m_var() -> Parser {
     "term",
     decl = "Lean.Parser.Term.showTermElabImpl",
     lean_src = "Lean/Parser/Term.lean:877",
-    doc,
+    doc, doc_end = "\n",
     range = "877:23-878:57",
     selection = "877:27-877:43"
 )]
@@ -202,7 +203,7 @@ pub fn term_show_term_elab_impl() -> Parser {
     "term",
     decl = "Lean.Parser.Term.privateDecl",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.privateDecl", module = "Lean.Parser.Term")]
 pub fn term_private_decl() -> Parser {
@@ -230,7 +231,7 @@ pub fn term_argument() -> Parser {
     "term",
     decl = "Lean.Parser.Term.assert",
     lean_src = "Lean/Parser/Term.lean:857",
-    doc,
+    doc, doc_end = " ",
     range = "857:23-858:68",
     selection = "857:27-857:33"
 )]
@@ -273,7 +274,7 @@ pub fn term_wait_if_type_m_var() -> Parser {
     "term",
     decl = "Lean.Parser.Term.noErrorIfUnused",
     lean_src = "Lean/Parser/Term.lean:747",
-    doc,
+    doc, doc_end = "\n",
     range = "747:23-748:38",
     selection = "747:27-747:42"
 )]
@@ -302,7 +303,7 @@ pub fn term_match_alts(rhs_parser: Parser) -> Parser {
     "term",
     decl = "Lean.Parser.Term.let_delayed",
     lean_src = "Lean/Parser/Term.lean:536",
-    doc,
+    doc, doc_end = "\n",
     range = "536:23-537:69",
     selection = "536:27-536:40"
 )]
@@ -323,7 +324,7 @@ pub fn term_let_delayed() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Term.sufficesDecl",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.sufficesDecl", module = "Lean.Parser.Term")]
 pub fn term_suffices_decl() -> Parser {
@@ -396,7 +397,7 @@ pub fn command_plain_doc_comment() -> Parser {
     "term",
     decl = "Lean.Parser.Term.doubleQuotedName",
     lean_src = "Lean/Parser/Term.lean:461",
-    doc,
+    doc, doc_end = "\n",
     range = "461:23-462:68",
     selection = "461:27-461:43"
 )]
@@ -446,7 +447,7 @@ pub fn term_macro_dollar_arg() -> Parser {
     "term",
     decl = "Lean.Parser.Term.logNamedWarningMacro",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.logNamedWarningMacro", module = "Lean.Parser.Term")]
 pub fn term_log_named_warning_macro() -> Parser {
@@ -499,7 +500,7 @@ pub fn term_let_id() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Term.whereFinally",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.whereFinally", module = "Lean.Parser.Term")]
 pub fn term_where_finally() -> Parser {
@@ -531,7 +532,7 @@ pub fn term_true_val() -> Parser {
     "term",
     decl = "Lean.Parser.Term.binop_lazy",
     lean_src = "Lean/Parser/Term.lean:685",
-    doc,
+    doc, doc_end = " ",
     range = "685:23-686:91",
     selection = "685:27-685:37"
 )]
@@ -578,7 +579,7 @@ pub fn term_forall() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Term.letOptGeneralize",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.letOptGeneralize", module = "Lean.Parser.Term")]
 pub fn term_let_opt_generalize() -> Parser {
@@ -594,7 +595,7 @@ pub fn term_let_opt_generalize() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Term.matchDiscr",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.matchDiscr", module = "Lean.Parser.Term")]
 pub fn term_match_discr() -> Parser {
@@ -621,7 +622,7 @@ pub fn term_opt_semicolon(p: Parser) -> Parser {
     "term",
     decl = "Lean.Parser.Term.unop",
     lean_src = "Lean/Parser/Term.lean:696",
-    doc,
+    doc, doc_end = " ",
     range = "696:23-697:52",
     selection = "696:27-696:31"
 )]
@@ -766,7 +767,7 @@ pub fn term_app() -> Parser {
     "term",
     decl = "Lean.Parser.Term.unsafe",
     lean_src = "Lean/Parser/Term.lean:673",
-    doc,
+    doc, doc_end = "\n",
     range = "673:23-673:86",
     selection = "673:27-673:35"
 )]
@@ -872,7 +873,7 @@ pub fn term_wait_if_type_contains_m_var() -> Parser {
     trailing,
     decl = "Lean.Parser.Term.proj",
     lean_src = "Lean/Parser/Term.lean:775",
-    doc,
+    doc, doc_end = " ",
     range = "775:23-776:70",
     selection = "775:27-775:31"
 )]
@@ -904,7 +905,7 @@ pub fn term_let_rec_decls() -> Parser {
     "term",
     decl = "Lean.Parser.Term.clear",
     lean_src = "Lean/Parser/Term.lean:728",
-    doc,
+    doc, doc_end = "\n",
     range = "728:23-729:77",
     selection = "728:27-728:32"
 )]
@@ -997,7 +998,7 @@ pub fn darrow() -> Parser {
     "term",
     decl = "Lean.Parser.Term.prop",
     lean_src = "Lean/Parser/Term.lean:140",
-    doc,
+    doc, doc_end = " ",
     range = "140:23-141:8",
     selection = "140:27-140:31"
 )]
@@ -1027,7 +1028,7 @@ pub fn term_opt_config() -> Parser {
     trailing,
     decl = "Lean.Parser.Term.pipeProj",
     lean_src = "Lean/Parser/Term.lean:813",
-    doc,
+    doc, doc_end = "\n",
     range = "813:23-814:71",
     selection = "813:27-813:35"
 )]
@@ -1077,7 +1078,7 @@ pub fn term_pipe_proj() -> Parser {
     "term",
     decl = "Lean.Parser.Term.inferInstanceAs",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.inferInstanceAs", module = "Lean.Parser.Term")]
 pub fn term_infer_instance_as() -> Parser {
@@ -1104,7 +1105,7 @@ pub fn term_infer_instance_as() -> Parser {
     "term",
     decl = "Lean.Parser.Term.panic",
     lean_src = "Lean/Parser/Term.lean:844",
-    doc,
+    doc, doc_end = "\n",
     range = "844:23-845:25",
     selection = "844:27-844:32"
 )]
@@ -1153,7 +1154,7 @@ pub fn term_panic() -> Parser {
     "term",
     decl = "Lean.Parser.Term.match",
     lean_src = "Lean/Parser/Term.lean:413",
-    doc,
+    doc, doc_end = "\n",
     range = "413:23-415:31",
     selection = "413:27-413:34"
 )]
@@ -1192,7 +1193,7 @@ pub fn term_hygienic_l_paren() -> Parser {
     "term",
     decl = "Lean.Parser.Term.logNamedErrorMacro",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.logNamedErrorMacro", module = "Lean.Parser.Term")]
 pub fn term_log_named_error_macro() -> Parser {
@@ -1253,7 +1254,7 @@ pub fn term_let_pat_decl(require_parens: bool) -> Parser {
     trailing,
     decl = "Lean.Parser.Term.subst",
     lean_src = "Lean/Parser/Term.lean:830",
-    doc,
+    doc, doc_end = "\n",
     range = "830:23-831:39",
     selection = "830:27-830:32"
 )]
@@ -1268,7 +1269,7 @@ pub fn term_subst() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Term.letOptNondep",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.letOptNondep", module = "Lean.Parser.Term")]
 pub fn term_let_opt_nondep() -> Parser {
@@ -1299,7 +1300,7 @@ pub fn term_where_finally_subsection() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Term.letRecDecl",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.letRecDecl", module = "Lean.Parser.Term")]
 pub fn term_let_rec_decl() -> Parser {
@@ -1333,7 +1334,7 @@ pub fn term_let_rec_decl() -> Parser {
     "term",
     decl = "Lean.Parser.Term.sorry",
     lean_src = "Lean/Parser/Term.lean:161",
-    doc,
+    doc, doc_end = "\n",
     range = "161:23-162:9",
     selection = "161:27-161:34"
 )]
@@ -1409,7 +1410,7 @@ pub fn term_scientific() -> Parser {
     "term",
     decl = "Lean.Parser.Term.sort",
     lean_src = "Lean/Parser/Term.lean:137",
-    doc,
+    doc, doc_end = " ",
     range = "137:23-138:98",
     selection = "137:27-137:31"
 )]
@@ -1456,7 +1457,7 @@ pub fn term_let_m_var() -> Parser {
     "term",
     decl = "Lean.Parser.Term.leftact",
     lean_src = "Lean/Parser/Term.lean:689",
-    doc,
+    doc, doc_end = " ",
     range = "689:23-690:88",
     selection = "689:27-689:34"
 )]
@@ -1505,7 +1506,7 @@ pub fn term_for_in_macro() -> Parser {
     "term",
     decl = "Lean.Parser.Term.withDeclName",
     lean_src = "Lean/Parser/Term.lean:713",
-    doc,
+    doc, doc_end = "\n",
     range = "713:23-714:70",
     selection = "713:27-713:39"
 )]
@@ -1565,7 +1566,7 @@ pub fn command_doc_comment() -> Parser {
     "term",
     decl = "Lean.Parser.Term.stateRefT",
     lean_src = "Lean/Parser/Term.lean:865",
-    doc,
+    doc, doc_end = "\n",
     range = "865:23-866:53",
     selection = "865:27-865:36"
 )]
@@ -1586,7 +1587,7 @@ pub fn term_state_ref_t() -> Parser {
     "term",
     decl = "Lean.Parser.Term.letI",
     lean_src = "Lean/Parser/Term.lean:565",
-    doc,
+    doc, doc_end = " ",
     range = "565:23-566:63",
     selection = "565:27-565:33"
 )]
@@ -1607,7 +1608,7 @@ pub fn term_let_i() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Term.letOptUsedOnly",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.letOptUsedOnly", module = "Lean.Parser.Term")]
 pub fn term_let_opt_used_only() -> Parser {
@@ -1668,7 +1669,7 @@ pub fn term_let_pos_opt() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Term.letOptEq",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.letOptEq", module = "Lean.Parser.Term")]
 pub fn term_let_opt_eq() -> Parser {
@@ -1711,7 +1712,7 @@ pub fn term_trailing_parser() -> Parser {
     "term",
     decl = "Lean.Parser.Term.explicit",
     lean_src = "Lean/Parser/Term.lean:244",
-    doc,
+    doc, doc_end = "\n",
     range = "244:23-245:27",
     selection = "244:27-244:35"
 )]
@@ -1743,7 +1744,7 @@ pub fn term_neg_config_item() -> Parser {
     "term",
     decl = "Lean.Parser.Term.structInstDefault",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.structInstDefault", module = "Lean.Parser.Term")]
 pub fn term_struct_inst_default() -> Parser {
@@ -1759,7 +1760,7 @@ pub fn term_struct_inst_default() -> Parser {
     "term",
     decl = "Lean.Parser.Term.valueOf",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.valueOf", module = "Lean.Parser.Term")]
 pub fn term_value_of() -> Parser {
@@ -1775,7 +1776,7 @@ pub fn term_value_of() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Term.letOptPostponeValue",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.letOptPostponeValue", module = "Lean.Parser.Term")]
 pub fn term_let_opt_postpone_value() -> Parser {
@@ -1833,7 +1834,7 @@ pub fn term_show() -> Parser {
     "term",
     decl = "Lean.Parser.Term.logNamedErrorAtMacro",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.logNamedErrorAtMacro", module = "Lean.Parser.Term")]
 pub fn term_log_named_error_at_macro() -> Parser {
@@ -1860,7 +1861,7 @@ pub fn term_log_named_error_at_macro() -> Parser {
     "term",
     decl = "Lean.Parser.Term.logNamedWarningAtMacro",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.logNamedWarningAtMacro", module = "Lean.Parser.Term")]
 pub fn term_log_named_warning_at_macro() -> Parser {
@@ -1884,7 +1885,7 @@ pub fn term_log_named_warning_at_macro() -> Parser {
     "term",
     decl = "Lean.Parser.Term.binop",
     lean_src = "Lean/Parser/Term.lean:682",
-    doc,
+    doc, doc_end = " ",
     range = "682:23-683:86",
     selection = "682:27-682:32"
 )]
@@ -1978,7 +1979,7 @@ pub fn term_mdata_diagnostic() -> Parser {
     "term",
     decl = "Lean.Parser.Term.debugAssert",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.debugAssert", module = "Lean.Parser.Term")]
 pub fn term_debug_assert() -> Parser {
@@ -2024,7 +2025,7 @@ pub fn term_fun_binder() -> Parser {
     "term",
     decl = "Lean.Parser.Term.borrowed",
     lean_src = "Lean/Parser/Term.lean:451",
-    doc,
+    doc, doc_end = "\n",
     range = "451:23-452:30",
     selection = "451:27-451:35"
 )]
@@ -2076,7 +2077,7 @@ pub fn term_struct_inst_field_def() -> Parser {
     "term",
     decl = "Lean.Parser.Term.binrel",
     lean_src = "Lean/Parser/Term.lean:676",
-    doc,
+    doc, doc_end = " ",
     range = "676:23-677:87",
     selection = "676:27-676:33"
 )]
@@ -2116,7 +2117,7 @@ pub fn term_basic_fun() -> Parser {
     "term",
     decl = "Lean.Parser.Term.declName",
     lean_src = "Lean/Parser/Term.lean:705",
-    doc,
+    doc, doc_end = " ",
     range = "705:23-705:66",
     selection = "705:27-705:35"
 )]
@@ -2192,7 +2193,7 @@ pub fn term_let_eqns_decl() -> Parser {
     "term",
     decl = "Lean.Parser.Term.structInst",
     lean_src = "Lean/Parser/Term.lean:233",
-    doc,
+    doc, doc_end = "\n",
     range = "233:23-237:46",
     selection = "233:27-233:37"
 )]
@@ -2273,7 +2274,7 @@ pub fn term_where_decls() -> Parser {
     "term",
     decl = "Lean.Parser.Term.let_tmp",
     lean_src = "Lean/Parser/Term.lean:542",
-    doc,
+    doc, doc_end = "\n",
     range = "542:23-543:65",
     selection = "542:27-542:36"
 )]
@@ -2347,7 +2348,7 @@ pub fn term_generalizing_param() -> Parser {
     "term",
     decl = "Lean.Parser.Term.rightact",
     lean_src = "Lean/Parser/Term.lean:693",
-    doc,
+    doc, doc_end = " ",
     range = "693:23-694:89",
     selection = "693:27-693:35"
 )]
@@ -2372,7 +2373,7 @@ pub fn term_rightact() -> Parser {
     "term",
     decl = "Lean.Parser.Term.inaccessible",
     lean_src = "Lean/Parser/Term.lean:250",
-    doc,
+    doc, doc_end = "\n",
     range = "250:23-251:43",
     selection = "250:27-250:39"
 )]
@@ -2395,7 +2396,7 @@ pub fn term_inaccessible() -> Parser {
     "term",
     decl = "Lean.Parser.Term.throwNamedErrorMacro",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.throwNamedErrorMacro", module = "Lean.Parser.Term")]
 pub fn term_throw_named_error_macro() -> Parser {
@@ -2447,7 +2448,8 @@ pub fn term_match_alts_where_decls() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Termination.terminationBy",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc,
+    doc_end = "\n\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Termination.terminationBy", module = "Lean.Parser.Term")]
 pub fn termination_termination_by() -> Parser {
@@ -2470,7 +2472,7 @@ pub fn termination_termination_by() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Term.letOptZeta",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.letOptZeta", module = "Lean.Parser.Term")]
 pub fn term_let_opt_zeta() -> Parser {
@@ -2513,7 +2515,7 @@ pub fn term_dynamic_quot() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Termination.decreasingBy",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Termination.decreasingBy", module = "Lean.Parser.Term")]
 pub fn termination_decreasing_by() -> Parser {
@@ -2542,7 +2544,7 @@ pub fn term_let_id_lhs() -> Parser {
     "term",
     decl = "Lean.Parser.Term.haveI",
     lean_src = "Lean/Parser/Term.lean:562",
-    doc,
+    doc, doc_end = " ",
     range = "562:23-563:64",
     selection = "562:27-562:34"
 )]
@@ -2564,7 +2566,7 @@ pub fn term_have_i() -> Parser {
     "term",
     decl = "Lean.Parser.Term.let_fun",
     lean_src = "Lean/Parser/Term.lean:531",
-    doc,
+    doc, doc_end = "\n",
     range = "531:23-532:87",
     selection = "531:27-531:36"
 )]
@@ -2594,7 +2596,7 @@ pub fn term_let_id_binder() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Termination.suffix",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Termination.suffix", module = "Lean.Parser.Term")]
 pub fn termination_suffix() -> Parser {
@@ -2632,7 +2634,7 @@ pub fn termination_suffix() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Termination.partialFixpoint",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Termination.partialFixpoint", module = "Lean.Parser.Term")]
 pub fn termination_partial_fixpoint() -> Parser {
@@ -2654,7 +2656,7 @@ pub fn termination_partial_fixpoint() -> Parser {
     "term",
     decl = "Lean.Parser.Term.waitForExpectedType",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.waitForExpectedType", module = "Lean.Parser.Term")]
 pub fn term_wait_for_expected_type() -> Parser {
@@ -2699,7 +2701,7 @@ pub fn term_let_config_item() -> Parser {
     "term",
     decl = "Lean.Parser.Term.typeAscription",
     lean_src = "Lean/Parser/Term.lean:175",
-    doc,
+    doc, doc_end = "\n",
     range = "175:23-176:109",
     selection = "175:27-175:41"
 )]
@@ -2726,7 +2728,7 @@ pub fn term_type_ascription() -> Parser {
     "term",
     decl = "Lean.Parser.Term.cdot",
     lean_src = "Lean/Parser/Term.lean:167",
-    doc,
+    doc, doc_end = "\n",
     range = "167:23-168:20",
     selection = "167:27-167:31"
 )]
@@ -2748,7 +2750,7 @@ pub fn term_cdot() -> Parser {
     "term",
     decl = "Lean.Parser.Term.have",
     lean_src = "Lean/Parser/Term.lean:559",
-    doc,
+    doc, doc_end = "\n",
     range = "559:23-560:62",
     selection = "559:27-559:33"
 )]
@@ -2787,7 +2789,7 @@ pub fn term_fun_strict_implicit_binder() -> Parser {
     "term",
     decl = "Lean.Parser.Term.anonymousCtor",
     lean_src = "Lean/Parser/Term.lean:198",
-    doc,
+    doc, doc_end = "\n",
     range = "198:23-199:101",
     selection = "198:27-198:40"
 )]
@@ -2855,7 +2857,7 @@ pub fn term_suffices() -> Parser {
     "term",
     decl = "Lean.Parser.Term.quotedName",
     lean_src = "Lean/Parser/Term.lean:454",
-    doc,
+    doc, doc_end = " ",
     range = "454:23-454:63",
     selection = "454:27-454:37"
 )]
@@ -2968,7 +2970,7 @@ pub fn term_type_of() -> Parser {
     "term",
     decl = "Lean.Parser.Term.binrel_no_prop",
     lean_src = "Lean/Parser/Term.lean:679",
-    doc,
+    doc, doc_end = " ",
     range = "679:23-680:95",
     selection = "679:27-679:41"
 )]
@@ -2992,7 +2994,7 @@ pub fn term_binrel_no_prop() -> Parser {
     "term",
     decl = "Lean.Parser.Term.unreachable",
     lean_src = "Lean/Parser/Term.lean:847",
-    doc,
+    doc, doc_end = " ",
     range = "847:23-848:16",
     selection = "847:27-847:38"
 )]
@@ -3027,7 +3029,7 @@ pub fn term_match_expr_alt_expr() -> Parser {
     "term",
     decl = "Lean.Parser.Term.throwNamedErrorAtMacro",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.throwNamedErrorAtMacro", module = "Lean.Parser.Term")]
 pub fn term_throw_named_error_at_macro() -> Parser {
@@ -3067,7 +3069,7 @@ pub fn term_char() -> Parser {
     "term",
     decl = "Lean.Parser.Term.dbgTrace",
     lean_src = "Lean/Parser/Term.lean:853",
-    doc,
+    doc, doc_end = "\n",
     range = "853:23-855:25",
     selection = "853:27-853:35"
 )]
@@ -3120,7 +3122,7 @@ pub fn term_by_tactic_() -> Parser {
     "term",
     decl = "Lean.Parser.Term.let",
     lean_src = "Lean/Parser/Term.lean:524",
-    doc,
+    doc, doc_end = "\n",
     range = "524:23-525:61",
     selection = "524:27-524:32"
 )]
@@ -3142,7 +3144,7 @@ pub fn term_let() -> Parser {
     "term",
     decl = "Lean.Parser.Term.byTactic",
     lean_src = "Lean/Parser/Term.lean:106",
-    doc,
+    doc, doc_end = " ",
     range = "106:23-107:55",
     selection = "106:27-106:35"
 )]
@@ -3164,7 +3166,7 @@ pub fn term_by_tactic() -> Parser {
     "term",
     decl = "Lean.Parser.Term.nomatch",
     lean_src = "Lean/Parser/Term.lean:421",
-    doc,
+    doc, doc_end = "\n",
     range = "421:23-421:100",
     selection = "421:27-421:36"
 )]
@@ -3190,7 +3192,7 @@ pub fn term_nomatch() -> Parser {
     "term",
     decl = "Lean.Parser.Term.paren",
     lean_src = "Lean/Parser/Term.lean:189",
-    doc,
+    doc, doc_end = "\n",
     range = "189:23-190:81",
     selection = "189:27-189:32"
 )]
@@ -3247,7 +3249,7 @@ pub fn term_match_alt_expr() -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.Term.letDecl",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.letDecl", module = "Lean.Parser.Term")]
 pub fn term_let_decl() -> Parser {
@@ -3267,7 +3269,7 @@ pub fn term_let_decl() -> Parser {
     "term",
     decl = "Lean.Parser.Term.idbg",
     lean_src = "Lean/Parser/Term.lean:0",
-    doc
+    doc, doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.Term.idbg", module = "Lean.Parser.Term")]
 pub fn term_idbg() -> Parser {
@@ -3302,7 +3304,7 @@ pub fn term_val_config_item() -> Parser {
     "term",
     decl = "Lean.Parser.Term.tuple",
     lean_src = "Lean/Parser/Term.lean:178",
-    doc,
+    doc, doc_end = " ",
     range = "178:23-179:135",
     selection = "178:27-178:32"
 )]

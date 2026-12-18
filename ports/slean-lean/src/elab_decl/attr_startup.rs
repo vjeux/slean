@@ -22,6 +22,7 @@ lean_obj::import! {
     decl = "Lean.Elab.Command.inductiveElabAttr",
     lean_src = "Lean/Elab/MutualInductive.lean:183",
     doc,
+    doc_end = "\n",
     range = "183:0-199:3",
     selection = "193:19-193:36"
 )]

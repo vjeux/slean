@@ -172,7 +172,7 @@ pub fn attr_macro() -> Parser {
     "attr",
     decl = "Lean.Parser.Attr.tactic_tag",
     lean_src = "Lean/Parser/Attr.lean:68",
-    doc,
+    doc, doc_end = "\n",
     range = "68:23-69:42",
     selection = "68:27-68:39"
 )]
@@ -229,7 +229,7 @@ pub fn attr_class() -> Parser {
     "attr",
     decl = "Lean.Parser.Attr.tactic_name",
     lean_src = "Lean/Parser/Attr.lean:0",
-    doc
+    doc, doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.Attr.tactic_name", module = "Lean.Parser.Attr")]
 pub fn attr_tactic_name() -> Parser {
@@ -270,7 +270,7 @@ pub fn attr_recursor() -> Parser {
     "attr",
     decl = "Lean.Parser.Attr.tactic_alt",
     lean_src = "Lean/Parser/Attr.lean:60",
-    doc,
+    doc, doc_end = "\n",
     range = "60:23-61:34",
     selection = "60:27-60:39"
 )]

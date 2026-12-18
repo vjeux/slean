@@ -149,6 +149,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.evalDelta",
         lean_src = "Lean/Elab/Tactic/Delta.lean:31",
         doc,
+        doc_end = " ",
         range = "31:43-35:65",
         selection = "31:47-31:56"
     )]

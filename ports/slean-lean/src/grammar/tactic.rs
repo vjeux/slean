@@ -36,7 +36,7 @@ parser_fns! {
     "tactic",
     decl = "Lean.Parser.Tactic.match",
     lean_src = "Lean/Parser/Tactic.lean:45",
-    doc,
+    doc, doc_end = "\n",
     range = "45:25-48:32",
     selection = "45:29-45:36"
 )]

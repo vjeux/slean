@@ -128,6 +128,7 @@ pub fn init_fn_trace_core_3193685152() -> Result<Obj, IoError> {
     decl = "Lean.Elab.Tactic.noFallbackAttr",
     lean_src = "Lean/Elab/Tactic/Basic.lean:150",
     doc,
+    doc_end = "\n",
     range = "150:0-157:94",
     selection = "156:19-156:33"
 )]
@@ -200,6 +201,7 @@ lean_obj::import! {
     decl = "Lean.Elab.Tactic.tacticElabAttribute",
     lean_src = "Lean/Elab/Tactic/Basic.lean:136",
     doc,
+    doc_end = "\n",
     range = "136:0-148:102",
     selection = "147:26-147:45"
 )]

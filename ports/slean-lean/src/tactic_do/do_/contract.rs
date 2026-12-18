@@ -833,7 +833,8 @@ pub mod exports {
         "Lean.Parser.Command.declaration",
         decl = "Lean.Elab.Tactic.Do.expandDefContract",
         lean_src = "Lean/Elab/Tactic/Do/Contract.lean:91",
-        doc
+        doc,
+        doc_end = " "
     )]
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.expandDefContract", boxed)]
     pub fn expand_def_contract(
@@ -952,7 +953,8 @@ pub mod exports {
         "Lean.Parser.Command.contractDeclVal",
         decl = "Lean.Elab.Tactic.Do.elabContractNotice",
         lean_src = "Lean/Elab/Tactic/Do/Contract.lean:159",
-        doc
+        doc,
+        doc_end = " "
     )]
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.elabContractNotice", boxed)]
     pub fn elab_contract_notice(c: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {

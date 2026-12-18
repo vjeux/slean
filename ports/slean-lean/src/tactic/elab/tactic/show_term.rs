@@ -127,6 +127,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.ShowTerm.elabShowTerm",
         lean_src = "Lean/Elab/Tactic/ShowTerm.lean:22",
         doc,
+        doc_end = " ",
         range = "22:38-28:34",
         selection = "22:42-22:54"
     )]

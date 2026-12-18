@@ -55,7 +55,8 @@ pub fn interpolated_str_no_antiquot(x0: Parser) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.interpolatedStr",
     lean_src = "Lean/Parser/StrInterpolation.lean:74",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.interpolatedStr")]
 pub fn interpolated_str(x0: Parser) -> Parser {

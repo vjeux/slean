@@ -234,6 +234,7 @@ fn main() {
         Some("repl") => repl_diff::run_cmd(args),
         Some("abi-gen") => abi_gen::run(args),
         Some("abi-verify") => lean_export::verify_cmd(args),
+        Some("sync-builtin-docs") => builtin_attrs::sync_builtin_docs(args),
         Some("unsafe-report") => unsafe_report::run(&args.collect::<Vec<_>>()),
         Some("core-selftest") => core_selftest::run(args),
         Some("abi-selftest") => core_selftest::run_abi(args),

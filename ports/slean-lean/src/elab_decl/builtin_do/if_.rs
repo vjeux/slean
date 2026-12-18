@@ -301,7 +301,8 @@ pub(crate) fn match_else(q: &Q, discr: Syntax, pat: Syntax, t: Syntax, e: Syntax
     "Lean.Parser.Term.doIf",
     decl = "Lean.Elab.Do.expandDoIf",
     lean_src = "Lean/Elab/BuiltinDo/If.lean:25",
-    doc
+    doc,
+    doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Elab.Do.expandDoIf", boxed)]
 pub fn expand_do_if(

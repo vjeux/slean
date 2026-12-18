@@ -2149,7 +2149,8 @@ fn deprecated_module_line(
     "Lean.Parser.Command.showDeprecatedModules",
     decl = "Lean.Elab.Command.elabShowDeprecatedModules",
     lean_src = "Lean/Elab/BuiltinCommand.lean:754",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Elab.Command.elabShowDeprecatedModules", boxed, red_arg(x1 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn elab_show_deprecated_modules(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
@@ -2224,7 +2225,8 @@ fn str_coe(s: &str) -> lean_types::lean::message::MessageData {
     "Lean.Parser.Command.deprecated_module",
     decl = "Lean.Elab.Command.elabDeprecatedModule",
     lean_src = "Lean/Elab/BuiltinCommand.lean:739",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Elab.Command.elabDeprecatedModule", boxed)]
 pub fn elab_deprecated_module(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {

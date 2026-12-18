@@ -7742,7 +7742,8 @@ pub mod lean_consts {
         "term",
         decl = "Lean.Parser.Term.elabToSyntax",
         lean_src = "Lean/Elab/Term/TermElabM.lean:846",
-        doc
+        doc,
+        doc_end = "\n"
     )]
     #[lean_obj::lean_export("Lean.Parser.Term.elabToSyntax", module = "Lean.Elab.Term.TermElabM")] pub c_l_lean_parser_term_elabtosyntax = {
         let v1485_x_1 = G_L_LEAN_PARSER_NUMLIT.get().clone();

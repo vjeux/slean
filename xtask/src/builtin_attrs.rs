@@ -5,7 +5,7 @@
 
 use slean_ir::name::{Comp, Name};
 use slean_ir::types::{Arg, Decl, Expr, FnBody, Instr, LitVal, Nat, Terminal};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::PathBuf;
 
 /// A value of a closed term, as far as keys need.
@@ -513,6 +513,274 @@ pub(crate) fn fr19_module(
     Ok((out, src_rel))
 }
 
+/// Parses a `D-<version>.tsv` dump (`<decl>\t"<escaped>"`) from `RangeDump.lean`.
+fn parse_builtin_doc_tsv(text: &str) -> Result<BTreeMap<String, String>, String> {
+    let mut map = BTreeMap::new();
+    for (idx, line) in text.lines().enumerate() {
+        if line.is_empty() {
+            continue;
+        }
+        let (decl, quoted) = line
+            .split_once('\t')
+            .ok_or_else(|| format!("line {}: expected <decl><TAB>\"<doc>\"", idx + 1))?;
+        let val: String = serde_json::from_str(quoted)
+            .map_err(|e| format!("line {} ({decl}): bad JSON string: {e}", idx + 1))?;
+        map.insert(decl.to_string(), val);
+    }
+    Ok(map)
+}
+
+/// Mirrors `engines/lean-obj-macros/src/builtin.rs::doc_string`.
+fn fn_doc_string(f: &syn::ItemFn) -> Option<String> {
+    let lines: Vec<String> = f
+        .attrs
+        .iter()
+        .filter(|a| a.path().is_ident("doc"))
+        .filter_map(|a| match &a.meta {
+            syn::Meta::NameValue(nv) => match &nv.value {
+                syn::Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Str(s),
+                    ..
+                }) => {
+                    let v = s.value();
+                    Some(v.strip_prefix(' ').map(str::to_string).unwrap_or(v))
+                }
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect();
+    (!lines.is_empty()).then(|| lines.join("\n"))
+}
+
+/// Converts a 1-based line + 0-based UTF-8 char column (`proc_macro2::LineColumn`) to a byte offset.
+fn lc_to_byte(src: &str, lc: proc_macro2::LineColumn) -> Option<usize> {
+    let mut off = 0usize;
+    for (i, line) in src.split_inclusive('\n').enumerate() {
+        if i + 1 == lc.line {
+            let col_bytes = line
+                .char_indices()
+                .nth(lc.column)
+                .map(|(b, _)| b)
+                .unwrap_or(line.len());
+            return Some(off + col_bytes);
+        }
+        off += line.len();
+    }
+    None
+}
+
+struct BuiltinDocSite {
+    decl: String,
+    doc: String,
+    has_doc_end: bool,
+    doc_end_byte: usize,
+    line: usize,
+}
+
+fn collect_builtin_doc_sites(items: &[syn::Item], src: &str, out: &mut Vec<BuiltinDocSite>) {
+    for item in items {
+        match item {
+            syn::Item::Mod(m) => {
+                if let Some((_, inner)) = &m.content {
+                    collect_builtin_doc_sites(inner, src, out);
+                }
+            }
+            syn::Item::Macro(m) => {
+                if let Ok(inner) = syn::parse2::<syn::File>(m.mac.tokens.clone()) {
+                    collect_builtin_doc_sites(&inner.items, src, out);
+                }
+            }
+            syn::Item::Fn(f) => {
+                let Some(doc) = fn_doc_string(f) else {
+                    continue;
+                };
+                for attr in &f.attrs {
+                    let Some(ident) = attr.path().segments.last().map(|s| s.ident.to_string())
+                    else {
+                        continue;
+                    };
+                    if !ident.starts_with("builtin_") {
+                        continue;
+                    }
+                    let syn::Meta::List(list) = &attr.meta else {
+                        continue;
+                    };
+                    let tokens: Vec<proc_macro2::TokenTree> =
+                        list.tokens.clone().into_iter().collect();
+                    let mut decl = None;
+                    let mut doc_span = None;
+                    let mut has_doc_end = false;
+                    let mut i = 0;
+                    while i < tokens.len() {
+                        if let proc_macro2::TokenTree::Ident(id) = &tokens[i] {
+                            let s = id.to_string();
+                            if s == "doc"
+                                && !matches!(
+                                    tokens.get(i + 1),
+                                    Some(proc_macro2::TokenTree::Punct(p)) if p.as_char() == '='
+                                )
+                            {
+                                doc_span = Some(id.span());
+                            } else if s == "doc_end" {
+                                has_doc_end = true;
+                            } else if s == "decl"
+                                && matches!(
+                                    tokens.get(i + 1),
+                                    Some(proc_macro2::TokenTree::Punct(p)) if p.as_char() == '='
+                                )
+                                && let Some(proc_macro2::TokenTree::Literal(lit)) =
+                                    tokens.get(i + 2)
+                                && let Ok(lit_str) = syn::parse2::<syn::LitStr>(
+                                    proc_macro2::TokenTree::Literal(lit.clone()).into(),
+                                )
+                            {
+                                decl = Some(lit_str.value());
+                                i += 2;
+                            }
+                        }
+                        i += 1;
+                    }
+                    if let (Some(decl), Some(sp)) = (decl, doc_span)
+                        && let Some(end_byte) = lc_to_byte(src, sp.end())
+                    {
+                        out.push(BuiltinDocSite {
+                            decl,
+                            doc: doc.clone(),
+                            has_doc_end,
+                            doc_end_byte: end_byte,
+                            line: sp.start().line,
+                        });
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Stamps `doc_end = "\n"` or `doc_end = " "` onto `#[lean_obj::builtin_*(..., doc)]` attributes
+/// whose doc string in `expected` matches `current + "\n"` or `current + " "` (spec 002 FR19,
+/// spec 036 FR5). Returns `(updated_source, stamped, exact, content_diffs, matched_decls)`.
+fn stamp_file_builtin_docs(
+    src: &str,
+    expected: &BTreeMap<String, String>,
+) -> Result<(String, usize, usize, Vec<(String, usize)>, BTreeSet<String>), String> {
+    let parsed = syn::parse_file(src).map_err(|e| e.to_string())?;
+    let mut sites = Vec::new();
+    collect_builtin_doc_sites(&parsed.items, src, &mut sites);
+    let mut edits: Vec<(usize, &'static str)> = Vec::new();
+    let mut exact = 0usize;
+    let mut diffs = Vec::new();
+    let mut matched = BTreeSet::new();
+    for s in sites {
+        let Some(exp) = expected.get(&s.decl) else {
+            continue;
+        };
+        matched.insert(s.decl.clone());
+        if s.has_doc_end {
+            exact += 1;
+            continue;
+        }
+        if *exp == s.doc {
+            exact += 1;
+        } else if exp.strip_suffix('\n') == Some(s.doc.as_str()) {
+            edits.push((s.doc_end_byte, ", doc_end = \"\\n\""));
+        } else if exp.strip_suffix(' ') == Some(s.doc.as_str()) {
+            edits.push((s.doc_end_byte, ", doc_end = \" \""));
+        } else {
+            diffs.push((s.decl, s.line));
+        }
+    }
+    let stamped = edits.len();
+    if edits.is_empty() {
+        return Ok((src.to_string(), 0, exact, diffs, matched));
+    }
+    edits.sort_by(|a, b| b.0.cmp(&a.0));
+    let mut out = src.to_string();
+    for (pos, ins) in edits {
+        out.insert_str(pos, ins);
+    }
+    Ok((out, stamped, exact, diffs, matched))
+}
+
+/// `cargo xtask sync-builtin-docs --tsv <D-4.35.0.tsv> [--exclude <prefix>]... [--dry-run]`:
+/// stamps `doc_end = "\n"` / `doc_end = " "` on `#[lean_obj::builtin_*(..., doc)]` attributes in
+/// `ports/slean-lean/src` to match a stock release's `builtinDocStrings` dump (spec 036 FR5).
+pub fn sync_builtin_docs(mut args: impl Iterator<Item = String>) -> Result<(), String> {
+    let mut tsv = None;
+    let mut excludes: Vec<String> = Vec::new();
+    let mut dry_run = false;
+    while let Some(a) = args.next() {
+        match a.as_str() {
+            "--tsv" => tsv = Some(PathBuf::from(args.next().ok_or("--tsv needs a path")?)),
+            "--exclude" => excludes.push(args.next().ok_or("--exclude needs a prefix")?),
+            "--dry-run" => dry_run = true,
+            other => return Err(format!("sync-builtin-docs: unknown arg `{other}`")),
+        }
+    }
+    let tsv = tsv.ok_or("usage: cargo xtask sync-builtin-docs --tsv <D-4.35.0.tsv> [--exclude <prefix>] [--dry-run]")?;
+    let expected = parse_builtin_doc_tsv(
+        &std::fs::read_to_string(&tsv).map_err(|e| format!("{}: {e}", tsv.display()))?,
+    )?;
+    let root = crate::util::repo_root();
+    let mut files = Vec::new();
+    crate::util::walk(&root.join("ports/slean-lean/src"), &mut files);
+    files.sort();
+    let (mut total_stamped, mut total_exact, mut files_touched) = (0, 0, 0);
+    let mut all_diffs: Vec<(String, String, usize)> = Vec::new();
+    let mut all_matched: BTreeSet<String> = BTreeSet::new();
+    for f in files {
+        if f.extension().and_then(|e| e.to_str()) != Some("rs") {
+            continue;
+        }
+        let rel = f
+            .strip_prefix(&root)
+            .unwrap_or(&f)
+            .to_string_lossy()
+            .replace('\\', "/");
+        if excludes.iter().any(|ex| rel.starts_with(ex.as_str())) {
+            continue;
+        }
+        let src = std::fs::read_to_string(&f).map_err(|e| format!("{rel}: {e}"))?;
+        if !src.contains("builtin_") {
+            continue;
+        }
+        let (updated, stamped, exact, diffs, matched) =
+            stamp_file_builtin_docs(&src, &expected).map_err(|e| format!("{rel}: {e}"))?;
+        total_stamped += stamped;
+        total_exact += exact;
+        for (d, line) in diffs {
+            all_diffs.push((d, rel.clone(), line));
+        }
+        all_matched.extend(matched);
+        if stamped > 0 {
+            files_touched += 1;
+            if !dry_run {
+                std::fs::write(&f, updated).map_err(|e| format!("{rel}: {e}"))?;
+            }
+        }
+    }
+    println!(
+        "sync-builtin-docs: {total_stamped} stamped across {files_touched} file(s), {total_exact} already exact, {} content diff(s), {} / {} TSV decls matched",
+        all_diffs.len(),
+        all_matched.len(),
+        expected.len()
+    );
+    for (d, rel, line) in &all_diffs {
+        println!("  CONTENT-DIFF {d}  ({rel}:{line})");
+    }
+    let unmatched: Vec<&String> = expected
+        .keys()
+        .filter(|k| !all_matched.contains(*k))
+        .collect();
+    println!("  UNMATCHED TSV decls ({}):", unmatched.len());
+    for u in unmatched {
+        println!("    {u}");
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -564,5 +832,44 @@ mod tests {
             fr19_attribute(&d, "Lean/Parser/Types.lean", 572, "    ").unwrap(),
             "    /// Run `p`.\n    #[lean_obj::builtin_doc(\n        decl = \"Lean.Parser.withCache\",\n        lean_src = \"Lean/Parser/Types.lean:572\",\n        doc\n    )]\n"
         );
+    }
+
+    /// spec 002 FR19, spec 036 FR5: `stamp_file_builtin_docs` appends `doc_end = "\n"` or
+    /// `doc_end = " "` right after `doc` when the stock dump matches `doc + suffix`, and reports
+    /// body diffs without modifying them.
+    #[test]
+    fn sync_builtin_docs_stamps_trailing_suffix_and_reports_body_diffs() {
+        let src = r#"/// Line one.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.a",
+    decl = "Lean.Elab.Tactic.a",
+    lean_src = "Lean/Elab/Tactic/Basic.lean:1",
+    doc,
+    range = "1:0-2:1",
+    selection = "1:0-1:5"
+)]
+pub fn a() {}
+
+/// Inline doc.
+#[lean_obj::builtin_doc(decl = "Lean.b", lean_src = "Lean/B.lean:1", doc)]
+pub fn b() {}
+
+/// Different text.
+#[lean_obj::builtin_doc(decl = "Lean.c", lean_src = "Lean/C.lean:1", doc)]
+pub fn c() {}
+"#;
+        let expected = parse_builtin_doc_tsv(
+            "Lean.Elab.Tactic.a\t\"Line one.\\n\"\nLean.b\t\"Inline doc. \"\nLean.c\t\"Other.\\n\"\n",
+        )
+        .unwrap();
+        let (out, stamped, exact, diffs, matched) =
+            stamp_file_builtin_docs(src, &expected).unwrap();
+        assert_eq!(stamped, 2);
+        assert_eq!(exact, 0);
+        assert_eq!(diffs.len(), 1);
+        assert_eq!(diffs[0].0, "Lean.c");
+        assert_eq!(matched.len(), 3);
+        assert!(out.contains("doc, doc_end = \"\\n\","), "{out}");
+        assert!(out.contains("doc, doc_end = \" \")]"), "{out}");
     }
 }

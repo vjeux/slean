@@ -83,7 +83,8 @@ fn q_seq(q: &Q, elems: Vec<Syntax>) -> Syntax {
     "Lean.Parser.Term.doRepeat",
     decl = "Lean.Elab.Do.elabDoRepeat",
     lean_src = "Lean/Elab/BuiltinDo/Repeat.lean:29",
-    doc
+    doc,
+    doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Elab.Do.elabDoRepeat", boxed)]
 pub fn elab_do_repeat(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {

@@ -1743,7 +1743,8 @@ pub mod exports {
         "Lean.Parser.Tactic.vcgen",
         decl = "Lean.Elab.Tactic.VCGen.elabVCGen",
         lean_src = "Lean/Elab/Tactic/VCGen/Frontend.lean:465",
-        doc
+        doc,
+        doc_end = " "
     )]
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.elabVCGen", boxed)]
     pub fn elab_vcgen(
@@ -1808,7 +1809,8 @@ pub mod exports {
         "Lean.Parser.Tactic.Grind.vcgen",
         decl = "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.evalSymVCGen",
         lean_src = "Lean/Elab/Tactic/VCGen/Frontend.lean:427",
-        doc
+        doc,
+        doc_end = " "
     )]
     #[lean_obj::lean_export(
         "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.evalSymVCGen",

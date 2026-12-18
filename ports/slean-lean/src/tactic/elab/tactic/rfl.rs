@@ -46,6 +46,7 @@ pub mod exports {
         decl = "Lean.Elab.Tactic.Rfl.evalApplyRfl",
         lean_src = "Lean/Elab/Tactic/Rfl.lean:19",
         doc,
+        doc_end = "\n",
         range = "19:46-22:31",
         selection = "19:50-19:62"
     )]

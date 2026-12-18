@@ -123,6 +123,7 @@ pub fn init_fn_trace_elab_info() -> Result<Obj, IoError> {
     decl = "Lean.Elab.Command.commandElabAttribute",
     lean_src = "Lean/Elab/Command.lean:643",
     doc,
+    doc_end = "\n",
     range = "643:0-655:127",
     selection = "654:26-654:46"
 )]

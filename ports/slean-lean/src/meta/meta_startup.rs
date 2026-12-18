@@ -744,6 +744,7 @@ pub fn coe_decl_attr_validate(
     decl = "Lean.Meta.coeDeclAttr",
     lean_src = "Lean/Meta/Coe.lean:13",
     doc,
+    doc_end = "\n",
     range = "13:0-22:112",
     selection = "21:19-21:30"
 )]
@@ -1499,6 +1500,7 @@ pub fn method_specs_attr_filter_export(
     decl = "_private.Lean.Meta.MethodSpecs.0.Lean.methodSpecsAttr",
     lean_src = "Lean/Meta/MethodSpecs.lean:100",
     doc,
+    doc_end = "\n",
     range = "100:0-120:3",
     selection = "115:19-115:34"
 )]
@@ -1693,7 +1695,7 @@ pub fn init_fn_instance_attr_doc() -> Result<(), lean_types::init::system::io_er
     .map(drop)
 }
 
-const DOC_INIT_FN_INSTANCE_ATTR_DOC: &str = "Registers type class instances.\n\nThe `instance` command, which expands to `@[instance] def`, is usually preferred over using this\nattribute directly. However it might sometimes still be necessary to use this attribute directly,\nin particular for `opaque` instances.\n\nTo assign priorities to instances, `@[instance prio]` can be used (where `prio` is a priority).\nThis corresponds to the `instance (priority := prio)` notation.";
+const DOC_INIT_FN_INSTANCE_ATTR_DOC: &str = "Registers type class instances.\n\nThe `instance` command, which expands to `@[instance] def`, is usually preferred over using this\nattribute directly. However it might sometimes still be necessary to use this attribute directly,\nin particular for `opaque` instances.\n\nTo assign priorities to instances, `@[instance prio]` can be used (where `prio` is a priority).\nThis corresponds to the `instance (priority := prio)` notation.\n";
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.

@@ -553,7 +553,8 @@ pub fn syntax_stack_to_subarray(x0: SyntaxStack) -> Obj {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.withCache",
     lean_src = "Lean/Parser/Types.lean:572",
-    doc
+    doc,
+    doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.withCache")]
 pub fn with_cache(x0: Name, x1: Parser) -> Parser {
@@ -630,7 +631,8 @@ pub fn any_of_fn(x0: List<Parser>, x1: ParserContext, x2: ParserState) -> Parser
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.atomic",
     lean_src = "Lean/Parser/Basic.lean:308",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.atomic")]
 pub fn atomic(x0: Parser) -> Parser {
@@ -777,7 +779,8 @@ pub fn eoi_fn(x0: &ParserContext, x1: ParserState) -> ParserState {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.errorAtSavedPos",
     lean_src = "Lean/Parser/Basic.lean:155",
-    doc
+    doc,
+    doc_end = "  "
 )]
 #[lean_obj::lean_export("Lean.Parser.errorAtSavedPos", boxed)]
 pub fn error_at_saved_pos(x0: LString, x1: bool) -> Parser {
@@ -1014,7 +1017,8 @@ pub fn longest_match_step(
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.lookahead",
     lean_src = "Lean/Parser/Basic.lean:392",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.lookahead")]
 pub fn lookahead(x0: Parser) -> Parser {
@@ -1075,7 +1079,8 @@ pub fn merge_or_else_errors(x0: ParserState, x1: Error, x2: &PosRaw, x3: bool) -
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.mkAntiquot",
     lean_src = "Lean/Parser/Basic.lean:1861",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.mkAntiquot", boxed)]
 pub fn mk_antiquot(x0: LString, x1: Name, x2: bool, x3: bool) -> Parser {
@@ -1086,7 +1091,8 @@ pub fn mk_antiquot(x0: LString, x1: Name, x2: bool, x3: bool) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.mkAntiquotSplice",
     lean_src = "Lean/Parser/Basic.lean:1905",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.mkAntiquotSplice")]
 pub fn mk_antiquot_splice(x0: Name, x1: Parser, x2: Parser) -> Parser {
@@ -1213,7 +1219,8 @@ pub fn non_reserved_symbol_no_antiquot(x0: LString, x1: bool) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.notFollowedBy",
     lean_src = "Lean/Parser/Basic.lean:408",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.notFollowedBy")]
 pub fn not_followed_by(x0: Parser, x1: LString) -> Parser {
@@ -1275,7 +1282,8 @@ pub fn optional_no_antiquot(x0: Parser) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.orelse",
     lean_src = "Lean/Parser/Basic.lean:284",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.orelse")]
 pub fn orelse(x0: Parser, x1: Parser) -> Parser {
@@ -1439,7 +1447,8 @@ pub fn raw_str_lit_fn_aux(x0: PosRaw, x1: ParserContext, x2: ParserState) -> Par
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.recover",
     lean_src = "Lean/Parser/Basic.lean:325",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.recover")]
 pub fn recover(x0: Parser, x1: Parser) -> Parser {
@@ -1457,7 +1466,8 @@ pub fn recover(x0: Parser, x1: Parser) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.recover'",
     lean_src = "Lean/Parser/Basic.lean:349",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.recover'")]
 pub fn recover_prime(x0: Parser, x1: Obj) -> Parser {
@@ -1807,7 +1817,8 @@ pub fn whitespace(x0: ParserContext, x1: ParserState) -> ParserState {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.withAntiquot",
     lean_src = "Lean/Parser/Basic.lean:1884",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.withAntiquot")]
 pub fn with_antiquot(x0: Parser, x1: Parser) -> Parser {
@@ -1821,7 +1832,8 @@ pub fn with_antiquot(x0: Parser, x1: Parser) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.withAntiquotAcceptLhs",
     lean_src = "Lean/Parser/Basic.lean:1895",
-    doc
+    doc,
+    doc_end = "\n"
 )]
 #[lean_obj::lean_export("Lean.Parser.withAntiquotAcceptLhs")]
 pub fn with_antiquot_accept_lhs(x0: Parser, x1: Parser) -> Parser {
@@ -1867,7 +1879,8 @@ pub fn with_antiquot_splice_and_suffix(x0: Name, x1: Parser, x2: Parser) -> Pars
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.withAntiquotSuffixSplice",
     lean_src = "Lean/Parser/Basic.lean:1922",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.withAntiquotSuffixSplice")]
 pub fn with_antiquot_suffix_splice(x0: Name, x1: Parser, x2: Parser) -> Parser {
@@ -1884,7 +1897,8 @@ pub fn with_antiquot_suffix_splice(x0: Name, x1: Parser, x2: Parser) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.withForbidden",
     lean_src = "Lean/Parser/Basic.lean:1593",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.withForbidden")]
 pub fn with_forbidden(x0: LString, x1: Parser) -> Parser {
@@ -1899,7 +1913,8 @@ pub fn with_forbidden(x0: LString, x1: Parser) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.withForbiddens",
     lean_src = "Lean/Parser/Basic.lean:1614",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.withForbiddens", erased = [2], red_arg(x0, x1))]
 pub fn with_forbiddens(x0: LArray<LString>, x1: Parser) -> Parser {
@@ -1914,7 +1929,8 @@ pub fn with_forbiddens(x0: LArray<LString>, x1: Parser) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.withoutForbidden",
     lean_src = "Lean/Parser/Basic.lean:1627",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.withoutForbidden")]
 pub fn without_forbidden(x0: Parser) -> Parser {
@@ -1935,7 +1951,8 @@ pub fn without_info(x0: Parser) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.withoutPosition",
     lean_src = "Lean/Parser/Basic.lean:1583",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.withoutPosition")]
 pub fn without_position(x0: Parser) -> Parser {
@@ -1958,7 +1975,8 @@ pub fn without_position(x0: Parser) -> Parser {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.withPosition",
     lean_src = "Lean/Parser/Basic.lean:1571",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.withPosition")]
 pub fn with_position(x0: Parser) -> Parser {
@@ -1999,7 +2017,8 @@ pub fn with_result_of_info(x0: ParserInfo) -> ParserInfo {
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.checkColEq",
     lean_src = "Lean/Parser/Basic.lean:1493",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.checkColEq")]
 pub fn check_col_eq(x0: LString) -> Parser {
@@ -2022,7 +2041,8 @@ pub fn check_col_eq_fn(x0: LString, x1: ParserContext, x2: ParserState) -> Parse
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.checkColGe",
     lean_src = "Lean/Parser/Basic.lean:1512",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.checkColGe")]
 pub fn check_col_ge(x0: LString) -> Parser {
@@ -2050,7 +2070,8 @@ pub fn check_col_ge_fn(x0: LString, x1: ParserContext, x2: ParserState) -> Parse
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.checkColGt",
     lean_src = "Lean/Parser/Basic.lean:1537",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.checkColGt")]
 pub fn check_col_gt(x0: LString) -> Parser {
@@ -2072,7 +2093,8 @@ pub fn check_col_gt_fn(x0: LString, x1: ParserContext, x2: ParserState) -> Parse
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.checkLineEq",
     lean_src = "Lean/Parser/Basic.lean:1555",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.checkLineEq")]
 pub fn check_line_eq(x0: LString) -> Parser {
@@ -2092,7 +2114,8 @@ pub fn check_line_eq_fn(x0: LString, x1: ParserContext, x2: ParserState) -> Pars
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.checkLinebreakBefore",
     lean_src = "Lean/Parser/Basic.lean:1201",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.checkLinebreakBefore")]
 pub fn check_linebreak_before(x0: LString) -> Parser {
@@ -2115,7 +2138,8 @@ pub fn check_linebreak_before_fn(x0: LString, _x1: &ParserContext, x2: ParserSta
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.checkNoWsBefore",
     lean_src = "Lean/Parser/Basic.lean:1221",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.checkNoWsBefore")]
 pub fn check_no_ws_before(x0: LString) -> Parser {
@@ -2135,7 +2159,8 @@ pub fn check_no_ws_before_fn(x0: LString, _x1: &ParserContext, x2: ParserState) 
 #[lean_obj::builtin_doc(
     decl = "Lean.Parser.checkWsBefore",
     lean_src = "Lean/Parser/Basic.lean:1184",
-    doc
+    doc,
+    doc_end = " "
 )]
 #[lean_obj::lean_export("Lean.Parser.checkWsBefore")]
 pub fn check_ws_before(x0: LString) -> Parser {

@@ -88,6 +88,7 @@ fn keyed_attr(
     decl = "Lean.PrettyPrinter.Delaborator.delabAttribute",
     lean_src = "Lean/PrettyPrinter/Delaborator/Basic.lean:102",
     doc,
+    doc_end = "\n",
     range = "102:0-130:3",
     selection = "112:26-112:40"
 )]
@@ -125,6 +126,7 @@ pub fn init_fn_delab_attribute() -> Result<KeyedDeclsAttribute<Obj>, IoError> {
     decl = "Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute",
     lean_src = "Lean/PrettyPrinter/Delaborator/Basic.lean:472",
     doc,
+    doc_end = "\n",
     range = "472:0-494:3",
     selection = "485:26-485:48"
 )]

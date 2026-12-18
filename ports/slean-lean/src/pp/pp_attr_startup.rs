@@ -70,6 +70,7 @@ fn keyed_attr(
     decl = "Lean.PrettyPrinter.formatterAttribute",
     lean_src = "Lean/PrettyPrinter/Formatter.lean:65",
     doc,
+    doc_end = "\n",
     range = "65:0-91:3",
     selection = "72:26-72:44"
 )]
@@ -126,6 +127,7 @@ pub fn formatter_eval_key_l(m: &mut CoreM<'_>, builtin: u8, stx: Obj) -> CoreRes
     decl = "Lean.PrettyPrinter.combinatorFormatterAttribute",
     lean_src = "Lean/PrettyPrinter/Formatter.lean:93",
     doc,
+    doc_end = "\n",
     range = "93:0-107:54",
     selection = "103:26-103:54"
 )]
@@ -153,6 +155,7 @@ pub fn init_fn_combinator_formatter_attribute() -> Result<CombinatorAttribute, I
     decl = "Lean.PrettyPrinter.parenthesizerAttribute",
     lean_src = "Lean/PrettyPrinter/Parenthesizer.lean:122",
     doc,
+    doc_end = "\n",
     range = "122:0-148:3",
     selection = "129:26-129:48"
 )]
@@ -211,6 +214,7 @@ pub fn parenthesizer_eval_key_l(m: &mut CoreM<'_>, builtin: u8, stx: Obj) -> Cor
     decl = "Lean.PrettyPrinter.categoryParenthesizerAttribute",
     lean_src = "Lean/PrettyPrinter/Parenthesizer.lean:152",
     doc,
+    doc_end = "\n",
     range = "152:0-179:3",
     selection = "162:26-162:56"
 )]
@@ -280,6 +284,7 @@ pub fn category_parenthesizer_eval_key_l(
     decl = "Lean.PrettyPrinter.combinatorParenthesizerAttribute",
     lean_src = "Lean/PrettyPrinter/Parenthesizer.lean:181",
     doc,
+    doc_end = "\n",
     range = "181:0-195:58",
     selection = "191:26-191:58"
 )]

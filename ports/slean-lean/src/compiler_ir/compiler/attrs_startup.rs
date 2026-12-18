@@ -100,6 +100,7 @@ fn tag_attribute(attr: &str, descr: &str, decl: &str) -> Result<TagAttribute, Io
     decl = "Lean.Compiler.nospecializeAttr",
     lean_src = "Lean/Compiler/Specialize.lean:24",
     doc,
+    doc_end = "\n",
     range = "20:0-25:78",
     selection = "24:19-24:35"
 )]
@@ -124,6 +125,7 @@ pub fn init_fn_nospecialize_attr() -> Result<TagAttribute, IoError> {
     decl = "Lean.Compiler.weakSpecializeAttr",
     lean_src = "Lean/Compiler/Specialize.lean:34",
     doc,
+    doc_end = "\n",
     range = "27:0-36:125",
     selection = "34:19-34:37"
 )]
@@ -165,6 +167,7 @@ pub fn tag_attr_validate(_m: &mut CoreM<'_>, _decl: &Obj) -> Res<Obj> {
     decl = "Lean.Compiler.specializeAttr",
     lean_src = "Lean/Compiler/Specialize.lean:78",
     doc,
+    doc_end = "\n",
     range = "64:0-85:3",
     selection = "78:19-78:33"
 )]
@@ -423,6 +426,7 @@ fn spec_args_body(
     decl = "Lean.Compiler.inlineAttrs",
     lean_src = "Lean/Compiler/InlineAttrs.lean:63",
     doc,
+    doc_end = "\n",
     range = "42:0-78:63",
     selection = "63:19-63:30"
 )]

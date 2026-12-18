@@ -309,7 +309,7 @@ pub fn syntax_num_prec() -> Parser {
     "command",
     decl = "Lean.Parser.Command.binderPredicate",
     lean_src = "Lean/Parser/Syntax.lean:114",
-    doc,
+    doc, doc_end = "\n",
     range = "114:26-116:127",
     selection = "114:30-114:45"
 )]
