@@ -517,3 +517,32 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_aux_init_data_array_basic_macrorules_term_x23_x5b_x2c_x5d_1_closed_0 "«_aux_Init_Data_Array_Basic___macroRules_term#[_,]_1»._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_aux_init_data_array_basic_macrorules_term_x23_x5b_x2c_x5d_1_closed_1 "«_aux_Init_Data_Array_Basic___macroRules_term#[_,]_1»._closed_1" = { s("Parser") } }
 }
+
+/// `Array.toListImpl as := as.foldr List.cons []` (`@[export lean_array_to_list_impl]`: the C
+/// symbol object.cpp's `Array.toList` projection calls, the element type erased): the array's
+/// elements as a list, in order.
+#[lean_obj::lean_export(
+    "Array.toListImpl",
+    symbol = "lean_array_to_list_impl",
+    erased = [0],
+    red_arg(x1 borrowed),
+    red_arg_boxed
+)]
+pub fn to_list_impl(xs: LArray<Obj>) -> lean_types::List<Obj> {
+    use lean_types::ListApi as _;
+    lean_types::List::from_vec(xs.iter().cloned().collect())
+}
+
+/// `List.toArrayImpl xs := xs.toArrayAux (Array.mkEmpty xs.length)` (Init/Data/List/ToArrayImpl.lean,
+/// `@[export lean_list_to_array]`: the C symbol object.cpp's `Array.mk` constructor calls, the
+/// element type erased): the list's elements as an array, in order.
+#[lean_obj::lean_export(
+    "List.toArrayImpl",
+    symbol = "lean_list_to_array",
+    erased = [0],
+    red_arg(x1)
+)]
+pub fn list_to_array_impl(xs: lean_types::List<Obj>) -> LArray<Obj> {
+    use lean_types::ListApi as _;
+    LArray::from_vec(xs.iter().cloned().collect())
+}

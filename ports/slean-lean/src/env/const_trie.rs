@@ -421,3 +421,24 @@ pub fn imported_consts_find(t: Obj, n: Name) -> Obj {
 pub fn imported_consts_find_entry(t: Obj, n: Name) -> Obj {
     rt::find_entry(&t, &n)
 }
+
+/// `ImportedConsts.findEntryCore t n := t.findEntry? n` (private, Lean/ConstMap.lean, v4.37,
+/// `@[export lean_imported_consts_find_entry_core]`: const_cache.cpp's lookup on a cache miss,
+/// both arguments owned).
+#[lean_obj::lean_export(
+    "_private.Lean.ConstMap.0.Lean.ImportedConsts.findEntryCore",
+    symbol = "lean_imported_consts_find_entry_core"
+)]
+pub fn imported_consts_find_entry_core(t: Obj, n: Name) -> Obj {
+    rt::find_entry(&t, &n)
+}
+
+/// `ImportedConsts.findExtraEntryCore t n := t.findEntry? n` (private, Lean/ConstTrie.lean, v4.37,
+/// `@[export lean_imported_extra_consts_find_entry_core]`, the extra constants' lookup).
+#[lean_obj::lean_export(
+    "_private.Lean.ConstTrie.0.Lean.ImportedConsts.findExtraEntryCore",
+    symbol = "lean_imported_extra_consts_find_entry_core"
+)]
+pub fn imported_consts_find_extra_entry_core(t: Obj, n: Name) -> Obj {
+    rt::find_entry(&t, &n)
+}

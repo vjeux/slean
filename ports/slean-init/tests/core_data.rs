@@ -4498,3 +4498,54 @@ fn from_utf8_lossy_replaces_each_failure_and_its_continuations_once() {
     assert_eq!(lossy(&[0x61, 0xE2, 0x88]), "a\u{FFFD}");
     assert_eq!(lossy(b""), "");
 }
+
+/// spec 036 FR3: v4.37's `lean_nat_extended_gcd_fallback` (the `@[export]` of
+/// Init/Data/Nat/ExtendedGcd.lean's private `extendedGcdFallback`), which the runtime's
+/// `Nat.extendedGcd` falls back to and compiled code may call by name: defined (a program naming it
+/// links), its arguments owned, and its results `extendedGcd.go a 1 0 b 0 1`'s: the docstring's
+/// examples, the zero cases, and numbers past 2^64.
+#[test]
+fn extended_gcd_fallback_is_exported_as_lean_computes_it() {
+    use lean_types::init::data::nat::extended_gcd::{ExtendedGcdResult, ExtendedGcdResultApi as _};
+    lean_obj::import! {
+        fn fallback(a: Nat, b: Nat) -> ExtendedGcdResult = "lean_nat_extended_gcd_fallback";
+    }
+    let r = |a: Nat, b: Nat| {
+        let r = fallback(a, b);
+        format!("{} {} {}", r.gcd(), r.coeff_a(), r.coeff_b())
+    };
+    let n = Nat::from_u64;
+    assert_eq!(r(n(240), n(46)), "2 -9 47");
+    assert_eq!(r(n(0), n(19)), "19 0 1");
+    assert_eq!(r(n(19), n(0)), "19 1 0");
+    assert_eq!(r(n(0), n(0)), "0 0 1");
+    let p70 = n(1).shiftl(&n(70));
+    assert_eq!(r(n(3).mul(&p70), n(5).mul(&p70)), format!("{p70} 2 -1"));
+}
+
+/// spec 036 FR3: `lean_list_to_array` and `lean_array_to_list_impl` (the `@[export]`s of
+/// `List.toArrayImpl` and `Array.toListImpl`, which stock's object.cpp calls for `Array.mk` and the
+/// `Array.toList` projection, the element type erased): defined, consuming their argument, the
+/// elements in order.
+#[test]
+fn list_array_conversions_are_exported() {
+    use lean_obj::{LArray, Obj};
+    use lean_types::{List, ListApi as _};
+    lean_obj::import! {
+        fn to_array(erased: Obj, xs: List<Obj>) -> LArray<Obj> = "lean_list_to_array";
+        fn to_list(erased: Obj, xs: LArray<Obj>) -> List<Obj> = "lean_array_to_list_impl";
+    }
+    let elems = || (1..=3u64).map(|i| Nat::from_u64(i).into_obj());
+    let list = List::from_vec(elems().collect());
+    let arr = to_array(Obj::boxed(0), list);
+    let small = |o: &Obj| o.unbox();
+    assert_eq!(
+        arr.iter().map(small).collect::<Vec<_>>(),
+        [Some(1), Some(2), Some(3)]
+    );
+    let back = to_list(Obj::boxed(0), arr);
+    assert_eq!(
+        back.iter().map(small).collect::<Vec<_>>(),
+        [Some(1), Some(2), Some(3)]
+    );
+}

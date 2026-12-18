@@ -3592,18 +3592,6 @@ lean_obj::export! {
     init_steps runtime [] meta [];
 }
 lean_obj::export! {
-    module init_data_list_toarrayimpl = "Init.Data.List.ToArrayImpl";
-    initializers runtime_initialize_Init_Data_List_ToArrayImpl, meta_initialize_Init_Data_List_ToArrayImpl, initialize_Init_Data_List_ToArrayImpl;
-    imports [
-        Init_Prelude: runtime_initialize_Init_Prelude, initialize_Init_Prelude;
-        Init_Data_List_Basic: runtime_initialize_Init_Data_List_Basic, initialize_Init_Data_List_Basic;
-    ];
-    phases runtime [runtime_initialize_Init_Prelude, runtime_initialize_Init_Data_List_Basic] meta [];
-    globals [];
-    scalar_globals [];
-    init_steps runtime [] meta [];
-}
-lean_obj::export! {
     module init_data_list_zip = "Init.Data.List.Zip";
     initializers runtime_initialize_Init_Data_List_Zip, meta_initialize_Init_Data_List_Zip, initialize_Init_Data_List_Zip;
     imports [

@@ -609,6 +609,16 @@ pub fn get_param_subst(ps: &List<Name>, us: &List<Level>, p: &Name) -> LOption<L
 pub fn instantiate_params(u: Level, ps: List<Name>, vs: List<Level>) -> Level {
     subst(&u, &|n: &Name| param_subst(&ps, &vs, n))
 }
+/// `instantiateParamsEx u paramNames vs := u.instantiateParams paramNames vs` (private, v4.37,
+/// `@[export lean_level_instantiate_params]`: the kernel's `instantiate_level_params` calls it in
+/// C++, all arguments owned).
+#[lean_obj::lean_export(
+    "_private.Lean.Level.0.Lean.Level.instantiateParamsEx",
+    symbol = "lean_level_instantiate_params"
+)]
+pub fn instantiate_params_ex(u: Level, ps: List<Name>, vs: List<Level>) -> Level {
+    instantiate_params(u, ps, vs)
+}
 fn geq_go(u: &Level, v: &Level) -> bool {
     if u == v {
         return true;
