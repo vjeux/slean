@@ -885,12 +885,28 @@ fn changed_helpers(
             .strip_prefix("/--")
             .and_then(|s| s.split_once("-/"))
             .map_or(bt.as_str(), |(_, rest)| rest);
-        let is_def = code
-            .split_whitespace()
-            .take(12)
-            // a theorem computes nothing: its proof is erased
-            .any(|w| matches!(w, "def" | "abbrev" | "opaque"));
-        let changed = is_def && tt.as_deref() != Some(bt.as_str());
+        // The first declaration keyword decides: a theorem computes nothing (its proof is
+        // erased), whatever words follow it.
+        let keyword = code.split_whitespace().take(12).find(|w| {
+            matches!(
+                *w,
+                "def"
+                    | "abbrev"
+                    | "opaque"
+                    | "theorem"
+                    | "lemma"
+                    | "instance"
+                    | "structure"
+                    | "inductive"
+                    | "class"
+                    | "axiom"
+            )
+        });
+        // A theorem or a type is no helper, and passes no change on: only functions are kept.
+        if !matches!(keyword, Some("def" | "abbrev" | "opaque")) {
+            continue;
+        }
+        let changed = tt.as_deref() != Some(bt.as_str());
         by_module
             .entry(m.clone())
             .or_default()
