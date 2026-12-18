@@ -331,6 +331,240 @@ pub fn insert_key_value_with(
     DiscrTree::mk(root)
 }
 
+// ## Module roots: per-module trees, merged lazily on import
+
+/// A values' `BEq` that a lazily merged node keeps until it is forced: Lean's instance (the closure
+/// `BEq.beq`) or a Rust equality with the same meaning.
+#[derive(Clone)]
+pub enum ValueBeq {
+    Lean(lean_obj::Shared<Obj>),
+    Rust(fn(&Obj, &Obj) -> bool),
+}
+
+impl ValueBeq {
+    /// Lean's `BEq α` instance, as a generic function receives it.
+    pub fn lean(beq: Obj) -> ValueBeq {
+        ValueBeq::Lean(lean_obj::Shared::new(beq))
+    }
+
+    fn eq(&self, a: &Obj, b: &Obj) -> bool {
+        match self {
+            ValueBeq::Lean(beq) => {
+                lean_obj::closure::Closure::cast_ref(beq.get())
+                    .apply2(a.clone(), b.clone())
+                    .unbox()
+                    == Some(1)
+            }
+            ValueBeq::Rust(eq) => eq(a, b),
+        }
+    }
+}
+
+lean_obj::import! {
+    fn mk_thunk(f: Obj) -> Obj = "lean_mk_thunk";
+}
+
+/// `moduleRootsOf entries`: the entries inserted in order, and the root's children, listed in the
+/// order of their keys' last insertion, in the form `ofModuleRoots` takes (e.g. for storing the
+/// tree of a single module in its olean).
+pub fn module_roots_of(beq: &ValueBeq, entries: &[(LArray<Key>, Obj)]) -> LArray<Child> {
+    use slean_rt::containers::PersistentHashMapExt as _;
+    let eq = |a: &Obj, b: &Obj| beq.eq(a, b);
+    let mut d = empty();
+    // `last`: each root key and the index of its last insertion.
+    let mut last: Vec<(Key, usize)> = Vec::new();
+    for (i, (ks, v)) in entries.iter().enumerate() {
+        if let Some(k) = ks.get(0) {
+            match last.iter_mut().find(|(k2, _)| key_beq(k2, k)) {
+                Some(e) => e.1 = i,
+                None => last.push((k.clone(), i)),
+            }
+        }
+        d = insert_key_value_with(&eq, d, ks, v.clone());
+    }
+    last.sort_by_key(|(_, i)| *i);
+    let root =
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Key, Trie<Obj>>::from_obj(
+            d.into_obj(),
+        );
+    LArray::from_vec(
+        last.into_iter()
+            .map(|(k, _)| {
+                let t = root.find(&k).cloned().unwrap_or_else(|| {
+                    lean_types::compat::discr_trie_node(LArray::new(), LArray::new())
+                });
+                Child::new(k, t)
+            })
+            .collect(),
+    )
+}
+
+/// `groupByKey ts`: the tries grouped by key, each group in the given order, the groups in the
+/// order in which their keys are last encountered.
+fn group_by_key(ts: &[LArray<Child>]) -> Vec<(Key, Vec<Trie<Obj>>)> {
+    use lean_types::ProdApi as _;
+    // Each group with the position of its last trie.
+    let mut groups: Vec<(Key, Vec<Trie<Obj>>, usize)> = Vec::new();
+    let mut pos = 0;
+    for cs in ts {
+        for p in cs.iter() {
+            let (k, c) = (p.fst(), p.snd());
+            match groups.iter_mut().find(|(k2, _, _)| key_beq(k, k2)) {
+                Some(g) => {
+                    g.1.push(c.clone());
+                    g.2 = pos;
+                }
+                None => groups.push((k.clone(), vec![c.clone()], pos)),
+            }
+            pos += 1;
+        }
+    }
+    groups.sort_by_key(|g| g.2);
+    groups.into_iter().map(|(k, g, _)| (k, g)).collect()
+}
+
+/// `Trie.unfold t`: the values and children of `t`, the first key of a `suffix` unfolded. A `lazy`
+/// node is unreachable: the merged tries come from module roots.
+fn unfold(t: &Trie<Obj>) -> (LArray<Obj>, LArray<Child>) {
+    use lean_types::compat::{CompatTrieView, discr_trie_force, discr_trie_view};
+    if matches!(discr_trie_view(t), CompatTrieView::Lazy { .. }) {
+        unreachable!("Lean.Meta.DiscrTree.Trie.unfold: a lazy node");
+    }
+    match discr_trie_view(discr_trie_force(t).as_ref()) {
+        CompatTrieView::Chain { key, child } => (
+            LArray::new(),
+            LArray::from_vec(vec![Child::new(key.clone(), child.clone())]),
+        ),
+        CompatTrieView::Node { vs, children } => (vs.clone(), children.clone()),
+        _ => unreachable!("a forced trie is a chain or a node"),
+    }
+}
+
+/// `mergeTries ts`: the tries of several modules, given in module order, merged as if their
+/// entries had been inserted in this order. Only the root node is merged eagerly (`mergeGroup`).
+fn merge_tries(beq: &ValueBeq, ts: &[Trie<Obj>]) -> Trie<Obj> {
+    let eq = |a: &Obj, b: &Obj| beq.eq(a, b);
+    let nodes: Vec<(LArray<Obj>, LArray<Child>)> = ts.iter().map(unfold).collect();
+    // `insertVal` replaces equal values in place, so the values of a single trie need no
+    // re-insertion.
+    let mut vs: LArray<Obj> = LArray::new();
+    for (tvs, _) in &nodes {
+        vs = if vs.is_empty() {
+            tvs.clone()
+        } else {
+            tvs.iter().fold(vs, |vs, v| insert_val(&eq, vs, v.clone()))
+        };
+    }
+    let children: Vec<LArray<Child>> = nodes.into_iter().map(|(_, cs)| cs).collect();
+    let mut groups = group_by_key(&children);
+    // `qsort (·.1 < ·.1)`: the grouped keys are distinct, so any sort gives its order.
+    groups.sort_by(|a, b| {
+        if key_lt(&a.0, &b.0) {
+            std::cmp::Ordering::Less
+        } else if key_lt(&b.0, &a.0) {
+            std::cmp::Ordering::Greater
+        } else {
+            std::cmp::Ordering::Equal
+        }
+    });
+    let cs: Vec<Child> = groups
+        .into_iter()
+        .map(|(k, g)| Child::new(k, merge_group(beq, g)))
+        .collect();
+    if vs.is_empty() && cs.len() == 1 {
+        use lean_types::ProdApi as _;
+        let c = &cs[0];
+        lean_types::compat::discr_trie_chain(c.fst().clone(), c.snd().clone())
+    } else {
+        lean_types::compat::discr_trie_node(vs, LArray::from_vec(cs))
+    }
+}
+
+/// `mergeGroup g`: the tries of a group merged on first access, a trie alone in its group shared.
+fn merge_group(beq: &ValueBeq, g: Vec<Trie<Obj>>) -> Trie<Obj> {
+    use lean_types::lean::meta::discr_tree::types::TrieApi as _;
+    if g.len() == 1 {
+        return g.into_iter().next().unwrap_or_else(|| unreachable!());
+    }
+    let (beq, g) = (beq.clone(), lean_obj::Shared::new(LArray::from_vec(g)));
+    let f = crate::server::support::closure_fn(1, move |_| {
+        let g: Vec<Trie<Obj>> = g.get().iter().cloned().collect();
+        merge_tries(&beq, &g).into_obj()
+    });
+    Trie::lazy(lean_types::Thunk::from_obj(mk_thunk(f.into_obj())))
+}
+
+/// `ofModuleRoots mods`: per-module trees, given as `moduleRootsOf` in module order, merged into a
+/// tree equal to the one obtained by inserting the entries of all modules in this order, down to
+/// the iteration order of its root. Only the root is built eagerly: subtrees occurring in a single
+/// module are shared with the given tries, and nodes occurring in several modules are merged on
+/// first access.
+pub fn of_module_roots(beq: &ValueBeq, mods: &[LArray<Child>]) -> DiscrTree<Obj> {
+    use slean_rt::containers::PersistentHashMapExt as _;
+    // `PersistentHashMap.alter` moves updated keys to the end of their collision node, so inserting
+    // the root keys in the order of their last insertion reproduces the iteration order of `root`.
+    let root = group_by_key(mods).into_iter().fold(
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Key, Trie<Obj>>::empty(),
+        |root, (k, g)| root.insert(k, merge_group(beq, g)),
+    );
+    DiscrTree::mk(root)
+}
+
+/// `getEntriesWithKeysAux keys i t`.
+fn get_entries_with_keys_aux(keys: &LArray<Key>, i: usize, t: &Trie<Obj>) -> LArray<Obj> {
+    use lean_types::ProdApi as _;
+    use lean_types::compat::{CompatTrieView, discr_trie_force, discr_trie_view};
+    let forced = discr_trie_force(t);
+    match discr_trie_view(forced.as_ref()) {
+        CompatTrieView::Chain { key, child } => match keys.get(i) {
+            Some(k) if key_beq(k, key) => get_entries_with_keys_aux(keys, i + 1, child),
+            _ => LArray::new(),
+        },
+        CompatTrieView::Node { vs, children } => match keys.get(i) {
+            Some(k) => {
+                // `cs.binSearch (k, default) (fun a b => a.1 < b.1)`
+                let (mut lo, mut hi) = (0usize, children.len());
+                while lo < hi {
+                    let mid = (lo + hi) / 2;
+                    let p = children.get(mid).unwrap_or_else(|| unreachable!());
+                    if key_lt(p.fst(), k) {
+                        lo = mid + 1;
+                    } else if key_lt(k, p.fst()) {
+                        hi = mid;
+                    } else {
+                        return get_entries_with_keys_aux(keys, i + 1, p.snd());
+                    }
+                }
+                LArray::new()
+            }
+            None => vs.clone(),
+        },
+        _ => unreachable!("a forced trie is a chain or a node"),
+    }
+}
+
+/// `getEntriesWithKeys d keys`: the entries that have exactly the key sequence `keys`.
+pub fn get_entries_with_keys(d: &DiscrTree<Obj>, keys: &LArray<Key>) -> LArray<Obj> {
+    use slean_rt::containers::PersistentHashMapExt as _;
+    let Some(k) = keys.get(0) else {
+        let _: lean_obj::Nat = lean_types::externs::init::prelude::panic_core(
+            &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
+            lean_obj::LString::new(
+                "PANIC at Lean.Meta.DiscrTree.getEntriesWithKeys Lean.Meta.DiscrTree.Basic:385:23: invalid key sequence",
+            ),
+        );
+        return LArray::new();
+    };
+    let root =
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Key, Trie<Obj>>::cast_ref(
+            d.as_obj(),
+        );
+    match root.find(k) {
+        None => LArray::new(),
+        Some(t) => get_entries_with_keys_aux(keys, 1, t),
+    }
+}
+
 /// `keysAsPattern.go parenIfNonAtomic` over the remaining keys (`next?` pops the front).
 fn keys_as_pattern_go(
     m: &mut crate::core::rt::core_m::CoreM<'_>,
@@ -582,6 +816,52 @@ pub mod exports {
     }
 
     /// `DiscrTree.empty` (its type argument erased).
+    /// `DiscrTree.moduleRootsOf entries` with `[BEq α]`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.moduleRootsOf", erased = [0])]
+    pub fn module_roots_of(
+        beq: Obj,
+        entries: LArray<lean_types::Prod<LArray<Key>, Obj>>,
+    ) -> LArray<super::Child> {
+        use lean_types::ProdApi as _;
+        let entries: Vec<(LArray<Key>, Obj)> = entries
+            .iter()
+            .map(|p| (p.fst().clone(), p.snd().clone()))
+            .collect();
+        super::module_roots_of(&super::ValueBeq::lean(beq), &entries)
+    }
+    /// `DiscrTree.ofModuleRoots mods` with `[BEq α]`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.ofModuleRoots", erased = [0], boxed)]
+    pub fn of_module_roots(beq: Obj, mods: &LArray<LArray<super::Child>>) -> DiscrTree<Obj> {
+        let mods: Vec<LArray<super::Child>> = mods.iter().cloned().collect();
+        super::of_module_roots(&super::ValueBeq::lean(beq), &mods)
+    }
+    /// `DiscrTree.getEntriesWithKeys d keys`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.getEntriesWithKeys", erased = [0], boxed)]
+    pub fn get_entries_with_keys(d: &DiscrTree<Obj>, keys: &LArray<Key>) -> LArray<Obj> {
+        super::get_entries_with_keys(d, keys)
+    }
+    /// `Trie.force t`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.force", erased = [0])]
+    pub fn trie_force(t: Trie<Obj>) -> Trie<Obj> {
+        match lean_types::compat::discr_trie_force(&t) {
+            std::borrow::Cow::Borrowed(_) => t,
+            std::borrow::Cow::Owned(forced) => forced,
+        }
+    }
+    /// `Trie.isForced t`: whether `t` is a `chain` or a `node`.
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.isForced", erased = [0], boxed)]
+    pub fn trie_is_forced(t: &Trie<Obj>) -> bool {
+        use lean_types::compat::{CompatTrieView, discr_trie_view};
+        matches!(
+            discr_trie_view(t),
+            CompatTrieView::Chain { .. } | CompatTrieView::Node { .. }
+        )
+    }
+    /// `instInhabitedForced`: `⟨.node #[] #[], rfl⟩` (a subtype, so the trie itself).
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.instInhabitedForced", erased = [0])]
+    pub fn inst_inhabited_forced() -> Trie<Obj> {
+        lean_types::compat::discr_trie_node::<Obj>(LArray::new(), LArray::new())
+    }
     #[lean_obj::lean_export("Lean.Meta.DiscrTree.empty", erased = [0], red_arg(void), red_arg_boxed)]
     pub fn empty() -> DiscrTree<Obj> {
         super::empty()

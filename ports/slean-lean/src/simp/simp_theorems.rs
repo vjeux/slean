@@ -1069,6 +1069,148 @@ pub fn is_simp_theorem_from_const_guarded_by(
     })
 }
 
+// ## `SimpModuleSummary`: the global simp entries of a module, preprocessed when it is exported
+// so that importing adds them without inserting every theorem.
+
+use lean_types::lean::meta::tactic::simp::simp_theorems::SimpModuleSummary;
+
+/// `BEq SimpTheorem`: `e₁.proof == e₂.proof`.
+fn simp_theorem_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+    SimpTheorem::cast_ref(a).proof() == SimpTheorem::cast_ref(b).proof()
+}
+
+/// `SimpModuleSummary.ofEntries env es`: the global simp entries the current module exports,
+/// preprocessed: the theorems' trees as module roots (`DiscrTree.moduleRootsOf`), the origins of
+/// the theorems the module owns (`ImportedDeclKeyedMap.sortOwned`) and of the others, the constants
+/// of the theorems added backward, and the other entries in order.
+pub fn simp_module_summary_of_entries(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    es: &LArray<SimpEntry>,
+) -> SimpModuleSummary {
+    let (mut pre, mut post) = (Vec::new(), Vec::new());
+    let (mut owned, mut foreign, mut backward, mut rest) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    for e in es.iter() {
+        let SimpEntryView::Thm { a0: t } = e.view() else {
+            rest.push(e.clone());
+            continue;
+        };
+        let entry = (t.keys().clone(), t.clone().into_obj());
+        if t.post() {
+            post.push(entry);
+        } else {
+            pre.push(entry);
+        }
+        if let OriginView::Decl { decl_name, inv, .. } = t.origin().view() {
+            if inv {
+                backward.push(decl_name.clone());
+            }
+            if crate::env::decl_keyed_map::is_owned(env.clone(), decl_name.clone()) {
+                owned.push((t.origin().clone(), lean_obj::Obj::boxed(0)));
+                continue;
+            }
+        }
+        foreign.push(t.origin().clone());
+    }
+    let beq = crate::meta::discr_tree::basic::ValueBeq::Rust(simp_theorem_beq);
+    let roots =
+        |es: &[(LArray<Key>, lean_obj::Obj)]| -> LArray<
+            lean_types::Prod<Key, lean_types::lean::meta::discr_tree::types::Trie<SimpTheorem>>,
+        > { lean_obj::retype(crate::meta::discr_tree::basic::module_roots_of(&beq, es)) };
+    SimpModuleSummary::mk(
+        roots(&pre),
+        roots(&post),
+        crate::env::decl_keyed_map::sort_owned(owned).0,
+        LArray::from_vec(foreign),
+        LArray::from_vec(backward),
+        LArray::from_vec(rest),
+    )
+}
+
+/// `SimpModuleSummary.addImported d mods`: the global entries of all imported modules, given in
+/// module order with their summaries, added to the empty simp set `d` as `addSimpEntry` would.
+pub fn simp_module_summary_add_imported(
+    d: SimpTheorems,
+    mods: &[(
+        Option<SimpModuleSummary>,
+        LArray<lean_types::lean::scoped_env_extension::Entry<SimpEntry>>,
+    )],
+    env: &lean_types::lean::environment::LeanEnvironment,
+) -> SimpTheorems {
+    use lean_types::lean::const_map::ConstMapApi as _;
+    use lean_types::lean::environment::KernelEnvironmentApi as _;
+    use lean_types::lean::scoped_env_extension::EntryView;
+    let idxs: Vec<&SimpModuleSummary> = mods.iter().filter_map(|(s, _)| s.as_ref()).collect();
+    let consts = crate::env::environment::to_kernel_env(env.clone())
+        .constants()
+        .map1()
+        .clone();
+    let owned: Vec<(LArray<Origin>, LArray<lean_obj::Obj>)> = mods
+        .iter()
+        .map(|(s, _)| {
+            (
+                s.as_ref().map(|s| s.owned().clone()).unwrap_or_default(),
+                LArray::new(),
+            )
+        })
+        .collect();
+    let foreign: Vec<(LArray<Origin>, LArray<lean_obj::Obj>)> = idxs
+        .iter()
+        .map(|s| (s.foreign().clone(), LArray::new()))
+        .collect();
+    let imported =
+        crate::env::decl_keyed_map::of_modules(consts, &owned, &foreign, &lean_obj::Obj::boxed(0));
+    if idxs.iter().any(|s| {
+        s.backward().iter().any(|n| {
+            crate::env::decl_keyed_map::imported_contains(
+                &imported,
+                &Origin::decl(n.clone(), true, false),
+            )
+        })
+    }) {
+        // Adding a theorem erases its converse (`eraseFwdIfBwd`), so all entries are added in
+        // order. This does not happen in core, which has no backward simp theorems, or in Mathlib.
+        return mods.iter().fold(d, |d, (_, es)| {
+            es.iter().fold(d, |d, e| match e.view() {
+                EntryView::Global { a0 } => add_simp_entry(d, a0),
+                _ => d,
+            })
+        });
+    }
+    let beq = crate::meta::discr_tree::basic::ValueBeq::Rust(simp_theorem_beq);
+    let tree = |roots: Vec<
+        LArray<
+            lean_types::Prod<Key, lean_types::lean::meta::discr_tree::types::Trie<lean_obj::Obj>>,
+        >,
+    >|
+     -> DiscrTree<SimpTheorem> {
+        lean_obj::retype(crate::meta::discr_tree::basic::of_module_roots(
+            &beq, &roots,
+        ))
+    };
+    let pre = tree(
+        idxs.iter()
+            .map(|s| lean_obj::retype(s.pre().clone()))
+            .collect(),
+    );
+    let post = tree(
+        idxs.iter()
+            .map(|s| lean_obj::retype(s.post().clone()))
+            .collect(),
+    );
+    let lemma_names = SimpLemmaNames::mk(lean_types::lean::decl_keyed_map::DeclKeyedMap::mk(
+        imported,
+        crate::data::data::persistent_hash_map::mk_empty_entries().into_obj(),
+        crate::data::data::persistent_hash_map::mk_empty_entries().into_obj(),
+    ));
+    let d = d
+        .with_pre(pre)
+        .with_post(post)
+        .with_lemma_names(lemma_names);
+    idxs.iter()
+        .fold(d, |d, s| s.rest().iter().fold(d, add_simp_entry))
+}
+
 /// `SimpTheorem.getValue simpThm`.
 pub fn get_value(m: &mut MetaM<'_>, thm: &SimpTheorem) -> R<Expr> {
     use lean_types::lean::declaration::ConstantValApi as _;
@@ -1838,24 +1980,32 @@ pub mod exports {
         (SimpTheorem::cast_ref(a).proof() == SimpTheorem::cast_ref(b).proof()) as u8
     }
 
-    // Up to v4.36: v4.37 changed mkSimpExt (held there), whose lambdas these paps name.
-
     lean_obj::import! {
-        // mkSimpExt's descriptor functions: SimpTheorems.addSimpEntry and the two lambdas below
-        // (Rust exports once switched on).
+        // mkSimpExt's descriptor functions: SimpTheorems.addSimpEntry and the two lambdas below,
+        // and the summaries' `build` and `addImported`.
         pap fn add_simp_entry_pap() -> lean_obj::closure::Closure =
             "l_Lean_Meta_SimpTheorems_addSimpEntry" / 2;
-        pap fn export_entry_pap() -> lean_obj::closure::Closure =
-            "l_Lean_Meta_mkSimpExt___lam__0___boxed" / 2;
         pap fn finalize_import_pap() -> lean_obj::closure::Closure =
-            "l_Lean_Meta_mkSimpExt___lam__1___boxed" / 1;
+            "l_Lean_Meta_mkSimpExt___lam__0___boxed" / 1;
+        pap fn export_entry_pap() -> lean_obj::closure::Closure =
+            "l_Lean_Meta_mkSimpExt___lam__1___boxed" / 2;
+        pap fn of_entries_pap() -> lean_obj::closure::Closure =
+            "l_Lean_Meta_SimpModuleSummary_ofEntries___boxed" / 2;
+        pap fn add_imported_pap() -> lean_obj::closure::Closure =
+            "l_Lean_Meta_SimpModuleSummary_addImported___boxed" / 4;
     }
 
-    /// `mkSimpExt`'s `exportEntry? := fun _ e => …` (`_lam_0`): an entry about a private
+    /// `mkSimpExt`'s `finalizeImport := id` (`_lam_0`).
+    #[lean_obj::lean_export("Lean.Meta.mkSimpExt._lam_0", boxed)]
+    pub fn mk_simp_ext_finalize_import(s: &lean_obj::Obj) -> lean_obj::Obj {
+        s.clone()
+    }
+
+    /// `mkSimpExt`'s `exportEntry? := fun _ e => …` (`_lam_1`): an entry about a private
     /// declaration is exported to the private part only (`⟨none, none, some e⟩`), any other to all
     /// three (`.uniform (some e)`). A theorem whose origin is not a declaration is unreachable
     /// (Lean's panic, then the default name, which is not private).
-    #[lean_obj::lean_export("Lean.Meta.mkSimpExt._lam_0", boxed)]
+    #[lean_obj::lean_export("Lean.Meta.mkSimpExt._lam_1", boxed)]
     pub fn mk_simp_ext_export_entry(_env: &lean_obj::Obj, e: lean_obj::Obj) -> lean_obj::Obj {
         use lean_obj::Value as _;
         let entry = SimpEntry::cast_ref(&e);
@@ -1865,7 +2015,7 @@ pub mod exports {
                 _ => lean_types::externs::init::prelude::panic_core(
                     &lean_types::init::prelude::Inhabited::mk(Name::anonymous()),
                     lean_obj::LString::new(
-                        "PANIC at Lean.Meta.mkSimpExt Lean.Meta.Tactic.Simp.SimpTheorems:742:17: unreachable code has been reached",
+                        "PANIC at Lean.Meta.mkSimpExt Lean.Meta.Tactic.Simp.SimpTheorems:890:17: unreachable code has been reached",
                     ),
                 ),
             },
@@ -1882,42 +2032,98 @@ pub mod exports {
         }
     }
 
-    /// `mkSimpExt`'s `finalizeImport := id` (`_lam_1`).
-    #[lean_obj::lean_export("Lean.Meta.mkSimpExt._lam_1", boxed)]
-    pub fn mk_simp_ext_finalize_import(s: &lean_obj::Obj) -> lean_obj::Obj {
-        s.clone()
+    /// `instInhabitedSimpModuleSummary.default`: no roots, origins or entries.
+    #[lean_obj::lean_export(
+        "Lean.Meta.instInhabitedSimpModuleSummary.default",
+        module = "Lean.Meta.Tactic.Simp.SimpTheorems"
+    )]
+    pub fn inst_inhabited_simp_module_summary_default()
+    -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpModuleSummary {
+        use lean_types::lean::meta::tactic::simp::simp_theorems::{
+            SimpModuleSummary, SimpModuleSummaryApi as _,
+        };
+        SimpModuleSummary::mk(
+            LArray::new(),
+            LArray::new(),
+            LArray::new(),
+            LArray::new(),
+            LArray::new(),
+            LArray::new(),
+        )
     }
 
-    /// `mkSimpExt name`: `registerSimpleScopedEnvExtension` of the descriptor with `initial := {}`,
-    /// `addEntry := SimpTheorems.addSimpEntry`, the two lambdas above, `trackGen`/`logWrites`
-    /// false and no `entryDecl?`.
+    /// `instInhabitedSimpModuleSummary`: `⟨default⟩`.
+    #[lean_obj::lean_export(
+        "Lean.Meta.instInhabitedSimpModuleSummary",
+        module = "Lean.Meta.Tactic.Simp.SimpTheorems"
+    )]
+    pub fn inst_inhabited_simp_module_summary()
+    -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpModuleSummary {
+        inst_inhabited_simp_module_summary_default()
+    }
+
+    /// `SimpModuleSummary.ofEntries env es`.
+    #[lean_obj::lean_export("Lean.Meta.SimpModuleSummary.ofEntries", boxed)]
+    pub fn simp_module_summary_of_entries(
+        env: lean_types::lean::environment::LeanEnvironment,
+        es: &LArray<SimpEntry>,
+    ) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpModuleSummary {
+        super::simp_module_summary_of_entries(&env, es)
+    }
+
+    /// `SimpModuleSummary.addImported d mods` (`ImportM`).
+    #[lean_obj::lean_export("Lean.Meta.SimpModuleSummary.addImported", io, boxed)]
+    pub fn simp_module_summary_add_imported(
+        d: SimpTheorems,
+        mods: LArray<
+            lean_types::Prod<
+                lean_types::Option<
+                    lean_types::lean::meta::tactic::simp::simp_theorems::SimpModuleSummary,
+                >,
+                LArray<lean_types::lean::scoped_env_extension::Entry<SimpEntry>>,
+            >,
+        >,
+        ctx: &lean_obj::Obj,
+    ) -> Result<SimpTheorems, lean_types::init::system::io_error::Error> {
+        use lean_types::ProdApi as _;
+        // `(← read).env`: the import context's first field.
+        let env = lean_types::lean::environment::LeanEnvironment::from_obj(
+            ctx.ctor().expect("an ImportM context").field(0).clone(),
+        );
+        let mods: Vec<_> = mods
+            .iter()
+            .map(|p| (p.fst().get().cloned(), p.snd().clone()))
+            .collect();
+        Ok(super::simp_module_summary_add_imported(d, &mods, &env))
+    }
+
+    /// `mkSimpExt name`: `registerSimpleScopedEnvExtensionWithSummaries` of the descriptor with
+    /// `initial := {}`, `addEntry := SimpTheorems.addSimpEntry` and the `exportEntry?` above,
+    /// summarized by `SimpModuleSummary.ofEntries` and imported by
+    /// `SimpModuleSummary.addImported`.
     #[lean_obj::lean_export("Lean.Meta.mkSimpExt", io, boxed)]
     pub fn mk_simp_ext(
         name: Name,
     ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-        // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
-        {
-            use lean_obj::Value as _;
-
-            let initial: SimpTheorems =
+        let initial: SimpTheorems =
             crate::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT
                 .get()
                 .clone();
-            let descr =
-                lean_types::compat::simple_scoped_env_ext_descr_mk::<lean_obj::Obj, SimpTheorems>(
-                    name,
-                    add_simp_entry_pap().into_obj(),
-                    initial,
-                    finalize_import_pap().into_obj(),
-                    export_entry_pap().into_obj(),
-                    false,
-                    false,
-                    lean_types::Option::none(),
-                );
-            crate::env::scoped_env_extension::register_simple_scoped_env_extension(
-                ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(descr)),
-            )
-        }
+        let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<lean_obj::Obj, SimpTheorems>(
+            name,
+            add_simp_entry_pap().into_obj(),
+            initial,
+            finalize_import_pap().into_obj(),
+            export_entry_pap().into_obj(),
+            false,
+            false,
+            lean_types::Option::none(),
+        );
+        crate::env::scoped_env_extension::register_simple_scoped_env_extension_with_summaries(
+            lean_obj::Value::from_obj(lean_obj::Value::into_obj(descr)),
+            of_entries_pap().into_obj(),
+            add_imported_pap().into_obj(),
+        )
     }
 
     /// `ppOrigin o` at a monad `m` (its `Monad` dictionary): `pure` of the message.

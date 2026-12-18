@@ -389,6 +389,17 @@ fn to_list_obj(ops: &impl DeclKeyOps, d: &Map, default: &Obj) -> List<Prod<Obj, 
 
 // ## The typed API
 
+/// `ImportedDeclKeyedMap.contains m k`.
+pub fn imported_contains<K: DeclKey, V: Value>(m: &ImportedDeclKeyedMap<K, V>, k: &K) -> bool {
+    imported_find(
+        &Typed::<K>::OPS,
+        Imported::cast_ref(m.as_obj()),
+        k.as_obj(),
+        &Obj::boxed(0),
+    )
+    .is_some()
+}
+
 /// `DeclKeyedMap.find? m k`; `default` is `α`'s `Inhabited` value, which values an imported module
 /// left out stand for.
 pub fn find<K: DeclKey, V: Value>(m: &DeclKeyedMap<K, V>, k: &K, default: &V) -> Option<V> {
