@@ -146,15 +146,9 @@ pub fn mk_module_data(
         let mut cs: Vec<ConstantInfo> = names
             .into_iter()
             .filter_map(|n| {
-                let found = crate::env::environment::find_q(env.clone(), n.clone(), false)
+                crate::env::environment::find_q(env.clone(), n, false)
                     .get()
-                    .cloned();
-                // Up to v4.35 an old code generator's auxiliary constant (`_cstage`, `_spec_`,
-                // `_elambda`) the exporting view hides is taken from the kernel environment.
-                {
-                    let _ = n;
-                    found
-                }
+                    .cloned()
             })
             .collect();
         // Distinct names: any sort by `Name.quickCmp` gives `qsort`'s order.

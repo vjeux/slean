@@ -791,13 +791,12 @@ pub fn parts_validate(parts: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
-/// The data section of a region file's `bytes` in format `version`, as Lake's check reads it: from
-/// the header on in format 2 (up to v4.36); in format 4 (v4.37, spec 036 FR3) its length-prefixed
-/// data, whose closure table must be empty (a data region holds no code: spec 017 FR22). Its range
-/// in `bytes`, or why the file has none.
+/// The data section of a region file's `bytes` in format `version`, as Lake's check reads it: in
+/// format 4 (v4.37's only one, spec 036 FR3) its length-prefixed data, whose closure table must be
+/// empty (a data region holds no code: spec 017 FR22). Its range in `bytes`, or why the file has
+/// none.
 fn data_section(bytes: &[u8], version: u8) -> Result<std::ops::Range<usize>, String> {
     match version {
-        2 => Ok(HEADER_SIZE..bytes.len()),
         4 => {
             let word = |o: usize, n: usize| bytes.get(o..o + n);
             let size = word(HEADER_SIZE, 8)
@@ -1452,7 +1451,7 @@ mod tests {
 
     /// spec 017 FR22, spec 036 FR3: Lake's check of a module's files reads a v4.37 (format 4)
     /// region's length-prefixed data, which validates, and refuses one whose closure table is not
-    /// empty; a format 2 region's data starts after its header.
+    /// empty, and a format 2 region (v4.36's) outright.
     #[test]
     fn a_format_4_region_is_checked_on_its_data() {
         let v4 = part(4);
@@ -1473,8 +1472,6 @@ mod tests {
                 .unwrap_err()
                 .contains("1 closures")
         );
-        let v2 = part(2);
-        assert_eq!(data_section(&v2, 2).unwrap(), HEADER_SIZE..v2.len());
-        assert!(data_section(&v2, 3).is_err());
+        assert!(data_section(&part(2), 2).is_err());
     }
 }
