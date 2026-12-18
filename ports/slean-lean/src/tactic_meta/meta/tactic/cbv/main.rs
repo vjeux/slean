@@ -209,25 +209,14 @@ pub fn handle_const_app(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     or_else(d, e, try_equations, try_unfold)
 }
 
-/// `isPartialApp e`: whether `e`'s type is a function type (after `whnfD`).
-pub fn is_partial_app(s: &mut SymM<'_>, e: &Expr) -> Res<bool> {
-    let ty = crate::sym::infer_type::infer_type(s, e.clone())?;
-    // Fast path: a syntactically functional type cannot whnf to a non-function.
-    if matches!(ty.view(), ExprView::ForallE { .. }) {
-        return Ok(true);
-    }
-    let ty = s.inner_mut().whnf_d(ty)?;
-    Ok(matches!(ty.view(), ExprView::ForallE { .. }))
-}
-
 /// `getConstInfo c` in `MetaM` (its `throwUnknownConstant`, with the message context).
 fn get_const_info(m: &mut MetaM<'_>, c: &Name) -> MetaResult<ConstantInfo> {
     crate::core::rt::monad_env::get_const_info(m, c.clone())
 }
 
-/// `handleApp e`: the post-pass on applications. A `@[cbv_opaque]` or partially applied head only
-/// tries `@[cbv_eval]` rules (the result marked done); otherwise rules, equation and unfold
-/// theorems, then kernel reduction. A lambda head is beta-reduced.
+/// `handleApp e`: the post-pass on applications. A `@[cbv_opaque]` head only tries `@[cbv_eval]`
+/// rules (the result marked done); otherwise rules, equation and unfold theorems, then kernel
+/// reduction. A lambda head is beta-reduced.
 pub fn handle_app(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     if !matches!(e.view(), ExprView::App { .. }) {
         return Ok(rfl());
@@ -236,9 +225,6 @@ pub fn handle_app(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
         ExprView::Const { decl_name, .. } => {
             let c = decl_name.clone();
             if is_cbv_opaque(crate::sym::simp::simp_m::core(d), &c)? {
-                return Ok(mark_as_done_if_failed(try_cbv_theorems(d, e)?));
-            }
-            if is_partial_app(sym(d), e)? {
                 return Ok(mark_as_done_if_failed(try_cbv_theorems(d, e)?));
             }
             let info = get_const_info(meta(d), &c)?;
@@ -601,7 +587,13 @@ pub fn handle_const(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     if !crate::data::vocab::declaration::is_definition(&info) {
         return Ok(rfl());
     }
-    if is_partial_app(sym(d), e)? {
+    let e_type = crate::data::vocab::declaration::ci_type(&info);
+    // Fast path: a syntactically functional type cannot whnf to a non-function.
+    if matches!(e_type.view(), ExprView::ForallE { .. }) {
+        return Ok(rfl());
+    }
+    let e_type = sym(d).inner_mut().whnf_d(e_type)?;
+    if matches!(e_type.view(), ExprView::ForallE { .. }) {
         return Ok(rfl());
     }
     let lps = crate::data::vocab::declaration::level_params(&info);
@@ -1097,15 +1089,6 @@ pub mod exports {
         )]
         cbv_pre_step
     );
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.isPartialApp",
-        boxed
-    )]
-    pub fn is_partial_app(s: &mut SymM<'_>, e: Expr) -> Res<bool> {
-        crate::tactic_meta::init_ports();
-        super::is_partial_app(s, &e)
-    }
 
     #[lean_obj::lean_export(
         "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.trySpineCongrArg",
