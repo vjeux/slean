@@ -210,6 +210,8 @@ pub fn import_config_file_core_lake_exts() -> Obj {
         "packageAttr",
         "packageDepAttr",
         "postUpdateAttr",
+        // v4.37
+        "cacheServiceAttr",
         "scriptAttr",
         "defaultScriptAttr",
         "leanLibAttr",

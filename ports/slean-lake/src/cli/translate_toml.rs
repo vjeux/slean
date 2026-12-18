@@ -360,6 +360,19 @@ pub fn package_mk_toml_config(pkg: Obj, t: Obj) -> Obj {
             .collect();
         t = insert(t, "require", array(vs));
     }
+    // v4.37: `smartInsert `cache_service pkg.cacheServices` (the package's field 18): each
+    // service's table (`CacheService.toToml`, under its name's string), unless there are none.
+    let services = name_map_entries(c.field(18));
+    if !services.is_empty() {
+        let vs = services
+            .into_iter()
+            .map(|(n, s)| {
+                let name = slean_lean::data::data::name::get_string_bang(Name::cast_ref(&n));
+                table(cache_service_to_toml(name, &s, empty()))
+            })
+            .collect();
+        t = insert(t, "cache_service", array(vs));
+    }
     let targets: [(&str, fn(Name, Obj, Obj) -> Obj); 4] = [
         ("lean_lib", lean_lib_config_to_toml),
         ("lean_exe", lean_exe_config_to_toml),
@@ -381,6 +394,42 @@ fn package_config_to_toml(n: Name, cfg: Obj, t: Obj) -> Obj {
     crate::config::encoding::package_config_to_toml(Name::cast_ref(&unused), n, cfg, t)
 }
 
+/// `Lake.CacheService.toToml name service t` (new in v4.37): the service's name and kind, then
+/// a Reservoir service's API endpoint, or an S3 service's artifact and revision endpoints and
+/// whether it has package scopes.
+#[lean_obj::lean_export("Lake.CacheService.toToml", boxed)]
+pub fn cache_service_to_toml(name: LString, service: &Obj, t: Obj) -> Obj {
+    use crate::config::cache as cc;
+    let t = insert(t, "name", string(name));
+    if cc::cache_service_kind(service) == 0 {
+        // `.reservoir`
+        let t = insert(t, "kind", string(LString::new("reservoir")));
+        insert(
+            t,
+            "apiEndpoint",
+            string(cc::cache_service_api_endpoint(service)),
+        )
+    } else {
+        // `.s3`
+        let t = insert(t, "kind", string(LString::new("s3")));
+        let t = insert(
+            t,
+            "artifactEndpoint",
+            string(cc::cache_service_artifact_endpoint(service)),
+        );
+        let t = insert(
+            t,
+            "revisionEndpoint",
+            string(cc::cache_service_revision_endpoint(service)),
+        );
+        insert(
+            t,
+            "hasPackageScopes",
+            boolean(cc::cache_service_has_package_scopes(service)),
+        )
+    }
+}
+
 /// The instance lambdas FR46's generated objects close over (Lake/CLI/Translate/Toml.lean).
 pub mod lams {
     use super::*;
@@ -395,6 +444,13 @@ pub mod lams {
     #[lean_obj::lean_export("Lake.instToTomlBuildType._lam_0", boxed)]
     pub fn inst_to_toml_build_type(t: u8) -> Obj {
         string(crate::config::lean_config::build_type_to_string(t))
+    }
+
+    /// `instToTomlCacheServiceKind`'s `toToml` (`_lam_0`, `⟨(toToml ·.toString)⟩`, new in
+    /// v4.37): the kind's name as a string.
+    #[lean_obj::lean_export("Lake.instToTomlCacheServiceKind._lam_0", boxed)]
+    pub fn inst_to_toml_cache_service_kind(k: u8) -> Obj {
+        string(crate::config::cache::cache_service_kind_to_string(k))
     }
 
     /// `instToTomlDependency`'s `toToml` (`_lam_0`, `⟨(toToml ·.toToml)⟩`): the dependency's
@@ -592,6 +648,7 @@ pub mod lean_consts {
         pap fn p_l_lake_insttotomlarrayleanoption_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instToTomlArrayLeanOption___lam__0___boxed" / 1;
         pap fn p_l_lake_insttotomlbackend_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instToTomlBackend___lam__0___boxed" / 1;
         pap fn p_l_lake_insttotomlbuildtype_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instToTomlBuildType___lam__0___boxed" / 1;
+        pap fn p_l_lake_insttotomlcacheservicekind_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instToTomlCacheServiceKind___lam__0___boxed" / 1;
         pap fn p_l_lake_insttotomldependency_lam_0_0() -> lean_obj::closure::Closure = "l_Lake_instToTomlDependency___lam__0" / 1;
         pap fn p_l_lake_insttotomlglob_lam_0_0() -> lean_obj::closure::Closure = "l_Lake_instToTomlGlob___lam__0" / 1;
         pap fn p_l_lake_insttotomlleanver_lam_0_0() -> lean_obj::closure::Closure = "l_Lake_instToTomlLeanVer___lam__0" / 1;
@@ -601,6 +658,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlArrayLeanOption", module = "Lake.CLI.Translate.Toml")] pub c_l_lake_insttotomlarrayleanoption "Lake.instToTomlArrayLeanOption" = { obj(p_l_lake_insttotomlarrayleanoption_lam_0_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlBackend", module = "Lake.CLI.Translate.Toml")] pub c_l_lake_insttotomlbackend "Lake.instToTomlBackend" = { obj(p_l_lake_insttotomlbackend_lam_0_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlBuildType", module = "Lake.CLI.Translate.Toml")] pub c_l_lake_insttotomlbuildtype "Lake.instToTomlBuildType" = { obj(p_l_lake_insttotomlbuildtype_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlCacheServiceKind", module = "Lake.CLI.Translate.Toml")] pub c_l_lake_insttotomlcacheservicekind "Lake.instToTomlCacheServiceKind" = { obj(p_l_lake_insttotomlcacheservicekind_lam_0_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlDependency", module = "Lake.CLI.Translate.Toml")] pub c_l_lake_insttotomldependency "Lake.instToTomlDependency" = { obj(p_l_lake_insttotomldependency_lam_0_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlGlob", module = "Lake.CLI.Translate.Toml")] pub c_l_lake_insttotomlglob "Lake.instToTomlGlob" = { obj(p_l_lake_insttotomlglob_lam_0_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instToTomlLeanOptionValue", module = "Lake.CLI.Translate.Toml")] pub c_l_lake_insttotomlleanoptionvalue "Lake.instToTomlLeanOptionValue" = { obj(p_l_lake_toml_encodeleanoptionvalue_0()) } }

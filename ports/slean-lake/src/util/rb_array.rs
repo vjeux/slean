@@ -65,6 +65,12 @@ pub fn mk_empty(_cmp: &Obj, size: &Nat) -> Obj {
     mk(tree::empty(), LArray::<Obj>::new().into_obj())
 }
 
+/// `Lake.RBArray.isEmpty self` (new in v4.37): whether it holds no values (`self.toArray.isEmpty`).
+#[lean_obj::lean_export("Lake.RBArray.isEmpty", erased = [0, 1], boxed, red_arg(x3 borrowed), red_arg_boxed)]
+pub fn is_empty(_cmp: &Obj, self_: &Obj) -> bool {
+    values(self_).is_empty()
+}
+
 /// `Lake.RBArray.find? self a`: the index's value of `a`.
 #[lean_obj::lean_export("Lake.RBArray.find?", erased = [0, 1], red_arg(x2, x3, x4))]
 pub fn find_q(cmp: Obj, self_: Obj, a: Obj) -> lean_types::Option<Obj> {

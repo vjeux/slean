@@ -996,7 +996,9 @@ pub(crate) fn opts_json(opts: &Obj) -> String {
         .to_string()
 }
 
-/// `Lake.Workspace.updateAndMaterializeCore ws toUpdate leanOpts updateToolchain`.
+/// `Lake.Workspace.updateAndMaterializeCore ws toUpdate leanOpts updateToolchain`: v4.37 always
+/// updates, materializes and loads the top-level dependencies, then resolves theirs; only the
+/// toolchain update is conditional.
 fn update_and_materialize_core(
     lg: &Logger,
     ws: Obj,
@@ -1013,58 +1015,55 @@ fn update_and_materialize_core(
         add_dependency_entries(lg, &mat_dep, &mut e);
         Ok(mat_dep)
     };
-    let ws = if update_toolchain {
-        let root = ws_root(&ws);
-        let mut deps: Vec<Obj> = pkg_dep_configs(&root).iter().cloned().collect();
-        deps.reverse();
-        // Update and materialize the top-level dependencies.
-        let mut mat_deps = Vec::with_capacity(deps.len());
-        for dep in &deps {
-            lg.verbose(&format!(
-                "{}: updating '{}' with {}",
-                pkg_pretty_name(&root),
-                name_str(field(dep, 0)),
-                opts_json(field(dep, 4))
-            ));
-            let mut e = entries.borrow_mut();
-            mat_deps.push(update_and_materialize_dep(lg, &ws, &root, dep, &mut e)?);
-        }
-        // Update the toolchain based on the top-level dependencies.
+    let root = ws_root(&ws);
+    let mut deps: Vec<Obj> = pkg_dep_configs(&root).iter().cloned().collect();
+    deps.reverse();
+    // Update and materialize the top-level dependencies.
+    let mut mat_deps = Vec::with_capacity(deps.len());
+    for dep in &deps {
+        lg.verbose(&format!(
+            "{}: updating '{}' with {}",
+            pkg_pretty_name(&root),
+            name_str(field(dep, 0)),
+            opts_json(field(dep, 4))
+        ));
+        let mut e = entries.borrow_mut();
+        mat_deps.push(update_and_materialize_dep(lg, &ws, &root, dep, &mut e)?);
+    }
+    // Update the toolchain based on the top-level dependencies.
+    if update_toolchain {
         update_ws_toolchain(lg, &ws, &mat_deps)?;
-        // Load the top-level dependencies.
-        let start = ws_size(&ws);
-        let mut ws = ws;
-        for (mat_dep, dep) in mat_deps.iter().zip(&deps) {
-            add_dependency_entries(lg, mat_dep, &mut entries.borrow_mut());
-            ws = add_dep_package(
-                lg,
-                ws,
-                mat_dep,
-                field(dep, 4).clone(),
-                lean_opts.clone(),
-                true,
-            )?;
-        }
-        let stop = ws_size(&ws);
-        let root = ws_root(&ws);
-        let ws = set_dep_idxs(ws, &root, (start..stop).collect());
-        if start != stop {
-            // Resolve the top-level dependencies' dependencies.
-            resolve_deps_core(
-                lg,
-                ws,
-                &mut update_and_add_dep,
-                start,
-                start + 1,
-                lean_opts,
-                true,
-            )?
-        } else {
-            update_dep_pkgs(ws)
-        }
+    }
+    // Load the top-level dependencies.
+    let start = ws_size(&ws);
+    let mut ws = ws;
+    for (mat_dep, dep) in mat_deps.iter().zip(&deps) {
+        add_dependency_entries(lg, mat_dep, &mut entries.borrow_mut());
+        ws = add_dep_package(
+            lg,
+            ws,
+            mat_dep,
+            field(dep, 4).clone(),
+            lean_opts.clone(),
+            true,
+        )?;
+    }
+    let stop = ws_size(&ws);
+    let root = ws_root(&ws);
+    let ws = set_dep_idxs(ws, &root, (start..stop).collect());
+    let ws = if start != stop {
+        // Resolve the top-level dependencies' dependencies.
+        resolve_deps_core(
+            lg,
+            ws,
+            &mut update_and_add_dep,
+            start,
+            start + 1,
+            lean_opts,
+            true,
+        )?
     } else {
-        let next = ws_size(&ws);
-        resolve_deps_core(lg, ws, &mut update_and_add_dep, 0, next, lean_opts, true)?
+        update_dep_pkgs(ws)
     };
     Ok((ws, entries.into_inner()))
 }

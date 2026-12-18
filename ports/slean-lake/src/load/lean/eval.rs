@@ -5,9 +5,10 @@
 //! code is not under a heartbeat budget.
 //!
 //! Layouts (`cargo xtask abi-gen --stats`): a `LakefileConfig` holds `pkgDecl`, `depConfigs`,
-//! `facetDecls`, `targetDecls`, `targetDeclMap`, `defaultTargets`, `scripts`, `defaultScripts`,
-//! `postUpdateHooks`, `testDriver`, `lintDriver` (0–10). A `PackageDecl`: `baseName`,
-//! `keyName`, `origName`, `config` (a `PackageConfig`, `testDriver` 12, `lintDriver` 14). A
+//! `facetDecls`, `targetDecls`, `targetDeclMap`, `defaultTargets`, `cacheServices` (v4.37),
+//! `scripts`, `defaultScripts`, `postUpdateHooks`, `testDriver`, `lintDriver` (0–11). A
+//! `PackageDecl`: `baseName`, `keyName`, `origName`, `config` (a `PackageConfig`, `testDriver`
+//! 13, `lintDriver` 15 since v4.37's `downloadCacheService?` at 12). A
 //! `ConfigDecl`: `pkg`, `name`, `kind`, `config`; `PConfigDecl`, `NConfigDecl` and
 //! `KFacetConfig` are single-field wrappers (the same object). A `LeanExeConfig` holds `root`
 //! (2). A `Script`: `name`, `fn`, `doc?`. A `PostUpdateHookDecl`: `pkg`, `fn`. A
@@ -55,10 +56,14 @@ lean_obj::global! {
     pub static MODULE_FACET_ATTR: Obj = "l_Lake_moduleFacetAttr";
     pub static PACKAGE_FACET_ATTR: Obj = "l_Lake_packageFacetAttr";
     pub static LIBRARY_FACET_ATTR: Obj = "l_Lake_libraryFacetAttr";
+    /// v4.37's `Lake.cacheServiceAttr` (the cache cluster's port of `DSL.AttributesCore`).
+    pub static CACHE_SERVICE_ATTR: Obj = "l_Lake_cacheServiceAttr";
     pub static INST_TYPE_NAME_CONFIG_DECL: Obj = "l_Lake_instTypeNameConfigDecl";
     pub static INST_TYPE_NAME_SCRIPT_FN: Obj = "l_Lake_instTypeNameScriptFn";
     pub static INST_TYPE_NAME_POST_UPDATE_HOOK_DECL: Obj = "l_Lake_instTypeNamePostUpdateHookDecl";
     pub static INST_TYPE_NAME_DEPENDENCY: Obj = "l_Lake_instTypeNameDependency";
+    /// v4.37's `Lake.instTypeNameCacheService` (the cache cluster's port of `Config.Cache`).
+    pub static INST_TYPE_NAME_CACHE_SERVICE: Obj = "l_Lake_instTypeNameCacheService";
     pub static INST_TYPE_NAME_MODULE_FACET_DECL: Obj = "l_Lake_instTypeNameModuleFacetDecl";
     pub static INST_TYPE_NAME_PACKAGE_FACET_DECL: Obj = "l_Lake_instTypeNamePackageFacetDecl";
     pub static INST_TYPE_NAME_LIBRARY_FACET_DECL: Obj = "l_Lake_instTypeNameLibraryFacetDecl";
@@ -223,6 +228,29 @@ fn load(log: &mut Log, env: &Obj, opts: &Obj) -> Result<Obj, Failed> {
             }
         }
     }
+    // v4.37: the cache services (`cache_service` declarations), keyed by their names
+    // (`.mkSimple name.toString`); a service without one fails the load.
+    let mut cache_services = mk_name_map(Obj::boxed(0));
+    for n in entries(CACHE_SERVICE_ATTR.get(), env) {
+        let service = eval(INST_TYPE_NAME_CACHE_SERVICE.get(), &n).map_err(|e| log.error(&e))?;
+        let Some(service_name) = crate::config::cache::cache_service_name_q(&service)
+            .get()
+            .cloned()
+        else {
+            return Err(log.error(&format!(
+                "{pretty}: invalid cache service {}: missing name",
+                name_str(&n)
+            )));
+        };
+        let key = {
+            use lean_types::init::prelude::NameApi;
+            Name::str(
+                Name::anonymous(),
+                crate::config::cache::cache_service_name_to_string(&service_name),
+            )
+        };
+        cache_services = name_map_insert(Obj::boxed(0), cache_services, key, service);
+    }
     // Scripts (`mkTagMap`: a `NameMap`, later tags of a name replacing earlier ones).
     let mut scripts = mk_name_map(Obj::boxed(0));
     for n in entries(SCRIPT_ATTR.get(), env) {
@@ -309,7 +337,7 @@ fn load(log: &mut Log, env: &Obj, opts: &Obj) -> Result<Obj, Failed> {
         TEST_DRIVER_ATTR.get(),
         "test driver",
         "script, executable, or library can be tagged @[test_driver]",
-        field(pkg_config, 12),
+        field(pkg_config, 13),
         "testDriver and use @[test_driver]",
     )?;
     let lint_driver = driver(
@@ -317,7 +345,7 @@ fn load(log: &mut Log, env: &Obj, opts: &Obj) -> Result<Obj, Failed> {
         LINT_DRIVER_ATTR.get(),
         "lint driver",
         "script or executable can be tagged @[lint_driver]",
-        field(pkg_config, 14),
+        field(pkg_config, 15),
         "lintDriver and use @[lint_driver]",
     )?;
     // Facets (a `KFacetConfig` is its `FacetConfig`).
@@ -352,6 +380,7 @@ fn load(log: &mut Log, env: &Obj, opts: &Obj) -> Result<Obj, Failed> {
             LArray::from_vec(target_decls).into_obj(),
             target_decl_map,
             LArray::from_vec(default_targets).into_obj(),
+            cache_services,
             scripts,
             LArray::from_vec(default_scripts).into_obj(),
             LArray::from_vec(hooks).into_obj(),

@@ -589,6 +589,88 @@ pub fn dependency_mk_require(cfg: Obj) -> TSyntax {
     ))
 }
 
+/// `_private.Lake.CLI.Translate.Lean.0.Lake.mkCacheServiceCommand name service` (new in v4.37):
+/// `cache_service $(mkIdent name):ident := $defn`, `defn` a Reservoir service's
+/// `.reservoirService "<apiEndpoint>"`, or an S3 service's `.downloadService "<artifactEndpoint>"
+/// "<revisionEndpoint>" (hasPackageScopes := <bool>)`.
+#[lean_obj::lean_export("_private.Lake.CLI.Translate.Lean.0.Lake.mkCacheServiceCommand")]
+pub fn mk_cache_service_command(n: Name, service: Obj) -> TSyntax {
+    use crate::config::cache as cc;
+    use lean_types::ListApi;
+    let q = quote::Quot::unhygienic();
+    let empty = || node("null", vec![]);
+    // `.f` (the quotation's identifier, nothing preresolved).
+    let dot_ident = |f: &str| {
+        node(
+            "Lean.Parser.Term.dotIdent",
+            vec![atom("."), q.ident(f, &name(f), lean_types::List::nil())],
+        )
+    };
+    let defn = if cc::cache_service_kind(&service) == 0 {
+        // `.reservoir`
+        node(
+            "Lean.Parser.Term.app",
+            vec![
+                dot_ident("reservoirService"),
+                node(
+                    "null",
+                    vec![str_lit(cc::cache_service_api_endpoint(&service))],
+                ),
+            ],
+        )
+    } else {
+        // `.s3`: `toLean hasPackageScopes` is `mkIdent` of `true` or `false`.
+        let scopes = cc::cache_service_has_package_scopes(&service);
+        let named = node(
+            "Lean.Parser.Term.namedArgument",
+            vec![
+                atom("("),
+                q.ident(
+                    "hasPackageScopes",
+                    &name("hasPackageScopes"),
+                    lean_types::List::nil(),
+                ),
+                atom(":="),
+                mk_ident(name(if scopes { "true" } else { "false" })),
+                atom(")"),
+            ],
+        );
+        node(
+            "Lean.Parser.Term.app",
+            vec![
+                dot_ident("downloadService"),
+                node(
+                    "null",
+                    vec![
+                        str_lit(cc::cache_service_artifact_endpoint(&service)),
+                        str_lit(cc::cache_service_revision_endpoint(&service)),
+                        named,
+                    ],
+                ),
+            ],
+        )
+    };
+    let decl_val = node(
+        "Lean.Parser.Command.declValSimple",
+        vec![
+            atom(":="),
+            defn,
+            node("Lean.Parser.Termination.suffix", vec![empty(), empty()]),
+            empty(),
+        ],
+    );
+    ts(node(
+        "Lake.DSL.cacheServiceCommand",
+        vec![
+            empty(),
+            empty(),
+            atom("cache_service"),
+            node("null", vec![node("Lake.DSL.identOrStr", vec![mk_ident(n)])]),
+            decl_val,
+        ],
+    ))
+}
+
 /// Whether a `NameMap` (a `Std.TreeMap`) is empty.
 fn name_map_is_empty(m: &Obj) -> bool {
     // `Std.DTreeMap.Internal.Impl.leaf` is the boxed constructor 1.
@@ -884,6 +966,13 @@ pub fn package_mk_lean_config(pkg: Obj) -> TSyntax {
     for dep in LArray::<Obj>::cast_ref(c.field(12)).iter() {
         cmds.push(Syntax::from_obj(
             dependency_mk_require(dep.clone()).into_obj(),
+        ));
+    }
+    // v4.37: a `cache_service` command per cache service, in the map's order (`cacheServices`,
+    // the package's field 18).
+    for (k, s) in name_map_entries(c.field(18)) {
+        cmds.push(Syntax::from_obj(
+            mk_cache_service_command(Name::cast_ref(&k).clone(), s).into_obj(),
         ));
     }
     cmds.extend(target_commands(

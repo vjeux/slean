@@ -284,13 +284,11 @@ pub fn resolve_revision_q(rev: LString, repo: Obj) -> LOption<LString> {
     opt_string(resolve_opt(dir(&repo), rev.as_str()))
 }
 
-/// `Lake.GitRepo.findCommit? rev repo`: `rev^{commit}` resolved.
+/// `Lake.GitRepo.findCommit? rev repo`: `rev^0` resolved (v4.37: `^0`, short for `^{commit}`,
+/// whose braces a Git built on the MSYS2 runtime would expand).
 #[lean_obj::lean_export("Lake.GitRepo.findCommit?", world, boxed)]
 pub fn find_commit_q(rev: LString, repo: Obj) -> LOption<LString> {
-    opt_string(resolve_opt(
-        dir(&repo),
-        &format!("{}^{{commit}}", rev.as_str()),
-    ))
+    opt_string(resolve_opt(dir(&repo), &format!("{}^0", rev.as_str())))
 }
 
 /// `Lake.GitRepo.resolveRevision rev repo`: a full SHA-1 as is, else resolved, else an error.
@@ -420,16 +418,13 @@ pub fn branch_exists(rev: &LString, repo: Obj) -> bool {
     )
 }
 
-/// `Lake.GitRepo.revisionExists rev repo`.
+/// `Lake.GitRepo.revisionExists rev repo`: `git rev-parse --verify <rev>^0` (v4.37: `^0` rather
+/// than `^{commit}`, as in `findCommit?`).
 #[lean_obj::lean_export("Lake.GitRepo.revisionExists", world, boxed)]
 pub fn revision_exists(rev: LString, repo: Obj) -> bool {
     test(
         dir(&repo),
-        &[
-            "rev-parse",
-            "--verify",
-            &format!("{}^{{commit}}", rev.as_str()),
-        ],
+        &["rev-parse", "--verify", &format!("{}^0", rev.as_str())],
     )
 }
 
