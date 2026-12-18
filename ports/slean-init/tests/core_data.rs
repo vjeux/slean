@@ -3433,11 +3433,6 @@ fn prelude_functions_compute_as_lean_does() {
     .into_obj();
     let st = MonadState::from_obj(Obj::new_ctor(0, [n(0), n(0), modify_get], 0).finish());
     assert_eq!(p::modify(st, succ()).unbox(), Some(21));
-    let l = p::list_map(double(), List::from_vec(vec![n(1), n(2), n(3)]));
-    assert_eq!(
-        l.iter().map(|x| x.unbox().unwrap()).collect::<Vec<_>>(),
-        [2, 4, 6]
-    );
     assert_eq!(
         p::option_map(succ(), lean_types::Option::some(n(1)))
             .get()

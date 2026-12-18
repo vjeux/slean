@@ -1682,14 +1682,6 @@ pub fn modify(
     Closure::cast_ref(inst.modify_get()).apply2(lean_obj::Obj::boxed(0), k.into_obj())
 }
 
-/// `List.map f as`.
-#[lean_obj::lean_export("List.map", erased = [0, 1], red_arg(x2, x3))]
-pub fn list_map(f: lean_obj::Obj, xs: List<lean_obj::Obj>) -> List<lean_obj::Obj> {
-    use lean_obj::closure::Closure;
-    let f = Closure::cast_ref(&f);
-    List::from_vec(xs.iter().map(|x| f.apply1(x.clone())).collect())
-}
-
 /// `Option.map f o`.
 #[lean_obj::lean_export("Option.map", erased = [0, 1], red_arg(x2, x3))]
 pub fn option_map(f: lean_obj::Obj, o: LOption<lean_obj::Obj>) -> LOption<lean_obj::Obj> {

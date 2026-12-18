@@ -132,8 +132,9 @@ fn next_off(b: &[u8], i: usize) -> usize {
     i + char_at(b, i).len_utf8()
 }
 
-/// `String.Slice.Pos.next pos h`.
-#[lean_obj::lean_export("String.Slice.Pos.next", erased = [2], boxed, red_arg(x0 borrowed, x1 borrowed), red_arg_boxed)]
+/// `String.Slice.Pos.nextFast pos h` (`Slice.Pos.next`'s runtime form, `@[csimp]
+/// next_eq_nextFast`).
+#[lean_obj::lean_export("String.Slice.Pos.nextFast", erased = [2], boxed, red_arg(x0 borrowed, x1 borrowed), red_arg_boxed)]
 pub fn slice_pos_next(s: &Slice, p: &SlicePos) -> SlicePos {
     SlicePos::from_obj(pos(next_off(bytes(s), offset(p.as_obj()))))
 }
@@ -162,17 +163,36 @@ pub fn slice_pos_nextn(s: &Slice, p: SlicePos, n: Nat) -> SlicePos {
     SlicePos::from_obj(pos(i))
 }
 
-/// `String.Slice.instOrd`'s `compare` (`String.Slice.instOrd._lam_0`, src/Init/Data/String/Slice.lean):
-/// `.lt` when `x < y` (`lean_slice_dec_lt`: their bytes, lexicographically), else `.eq` when
-/// `x == y` (`String.Slice.beq`: the same bytes), else `.gt`; as `Ordering`'s index.
-#[lean_obj::lean_export("String.Slice.instOrd._lam_0", boxed)]
-pub fn slice_inst_ord_lam_0(x: &lean_obj::Obj, y: &lean_obj::Obj) -> u8 {
-    use lean_obj::Value as _;
-    match bytes(Slice::cast_ref(x)).cmp(bytes(Slice::cast_ref(y))) {
+/// `String.Slice.compare s t` (src/Init/Data/String/Slice/Basic.lean): the common prefix's bytes
+/// compared (`Pattern.Internal.memcmpSliceCompare`), then the sizes: their bytes,
+/// lexicographically; as `Ordering`'s index.
+#[lean_obj::lean_export("String.Slice.compare", boxed)]
+pub fn slice_compare(s: &Slice, t: &Slice) -> u8 {
+    match bytes(s).cmp(bytes(t)) {
         std::cmp::Ordering::Less => 0,
         std::cmp::Ordering::Equal => 1,
         std::cmp::Ordering::Greater => 2,
     }
+}
+
+/// `String.Slice.blt s t`: whether `s` is lexicographically smaller than `t` (`decide (s.copy <
+/// t.copy)`, through `Pattern.Internal.memcmpSliceLt`): their bytes, lexicographically, as UTF-8
+/// orders code points.
+#[lean_obj::lean_export("String.Slice.blt", boxed)]
+pub fn slice_blt(s: &Slice, t: &Slice) -> bool {
+    bytes(s) < bytes(t)
+}
+
+/// `String.Slice.instDecidableLT s t`: `s.blt t`.
+#[lean_obj::lean_export("String.Slice.instDecidableLT", boxed)]
+pub fn slice_inst_decidable_lt(s: &Slice, t: &Slice) -> bool {
+    slice_blt(s, t)
+}
+
+/// `String.Slice.instDecidableLE s t`: `¬ t < s`.
+#[lean_obj::lean_export("String.Slice.instDecidableLE", boxed)]
+pub fn slice_inst_decidable_le(s: &Slice, t: &Slice) -> bool {
+    !slice_blt(t, s)
 }
 
 /// `String.Slice.subslice! s newStart newEnd` (Init/Data/String/Subslice.lean): the subslice
@@ -287,17 +307,17 @@ pub mod lean_consts {
         pap fn p_l_string_slice_beq_boxed_0() -> lean_obj::closure::Closure = "l_String_Slice_beq___boxed" / 2;
         pap fn p_l_string_slice_hash_boxed_0() -> lean_obj::closure::Closure = "l_String_Slice_hash___boxed" / 1;
         pap fn p_l_string_slice_insthappend_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_String_Slice_instHAppend___lam__0___boxed" / 2;
-        pap fn p_l_string_slice_instord_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_String_Slice_instOrd___lam__0___boxed" / 2;
+        pap fn p_l_string_slice_compare_boxed_0() -> lean_obj::closure::Closure = "l_String_Slice_compare___boxed" / 2;
         pap fn p_l_string_slice_insttoformat_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_String_Slice_instToFormat___lam__0___boxed" / 1;
         pap fn p_l_string_slice_tostring_boxed_0() -> lean_obj::closure::Closure = "l_String_Slice_toString___boxed" / 1;
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("panic._at_.String.Slice.Pos.get!.spec_0._boxed_const_1", module = "Init.Data.String.Basic")] pub c_l_panic_at_00string_slice_pos_get_x21_spec_0_boxed_const_1 "panic._at_.String.Slice.Pos.get!.spec_0._boxed_const_1" = { let x_1 = 65u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instBEq", module = "Init.Data.String.Slice")] pub c_l_string_slice_instbeq "String.Slice.instBEq" = { obj(p_l_string_slice_beq_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instHAppend", module = "Init.Data.String.Slice")] pub c_l_string_slice_insthappend "String.Slice.instHAppend" = { obj(p_l_string_slice_insthappend_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instHashable", module = "Init.Data.String.Slice")] pub c_l_string_slice_insthashable "String.Slice.instHashable" = { obj(p_l_string_slice_hash_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instLE", module = "Init.Data.String.Slice")] pub c_l_string_slice_instle "String.Slice.instLE" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instLT", module = "Init.Data.String.Slice")] pub c_l_string_slice_instlt "String.Slice.instLT" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instOrd", module = "Init.Data.String.Slice")] pub c_l_string_slice_instord "String.Slice.instOrd" = { obj(p_l_string_slice_instord_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instToFormat", module = "Init.Data.String.Slice")] pub c_l_string_slice_insttoformat "String.Slice.instToFormat" = { obj(p_l_string_slice_insttoformat_lam_0_boxed_0()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instToString", module = "Init.Data.String.Slice")] pub c_l_string_slice_insttostring "String.Slice.instToString" = { obj(p_l_string_slice_tostring_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instBEq", module = "Init.Data.String.Slice.Basic")] pub c_l_string_slice_instbeq "String.Slice.instBEq" = { obj(p_l_string_slice_beq_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instHAppend", module = "Init.Data.String.Slice.Basic")] pub c_l_string_slice_insthappend "String.Slice.instHAppend" = { obj(p_l_string_slice_insthappend_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instHashable", module = "Init.Data.String.Slice.Basic")] pub c_l_string_slice_insthashable "String.Slice.instHashable" = { obj(p_l_string_slice_hash_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instLE", module = "Init.Data.String.Slice.Basic")] pub c_l_string_slice_instle "String.Slice.instLE" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instLT", module = "Init.Data.String.Slice.Basic")] pub c_l_string_slice_instlt "String.Slice.instLT" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instOrd", module = "Init.Data.String.Slice.Basic")] pub c_l_string_slice_instord "String.Slice.instOrd" = { obj(p_l_string_slice_compare_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instToFormat", module = "Init.Data.String.Slice.Basic")] pub c_l_string_slice_insttoformat "String.Slice.instToFormat" = { obj(p_l_string_slice_insttoformat_lam_0_boxed_0()) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("String.Slice.instToString", module = "Init.Data.String.Slice.Basic")] pub c_l_string_slice_insttostring "String.Slice.instToString" = { obj(p_l_string_slice_tostring_boxed_0()) } }
 }

@@ -182,7 +182,6 @@ lean_obj::lean_ports! {
     module "Init.Grind.Module.Envelope";
     module "Init.Grind.Module.OfNatModule";
     module "Init.Grind.Norm";
-    module "Init.Grind.Offset";
     module "Init.Grind.Order";
     module "Init.Grind.Ordered";
     module "Init.Grind.Ordered.Field";

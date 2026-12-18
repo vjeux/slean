@@ -64,8 +64,9 @@ pub fn add(xs: List<Int>, ys: List<Int>) -> List<Int> {
     zip_with_all(&xs, &ys, |x, y| x.add(y))
 }
 
-/// `IntList.mul xs ys`: `List.zipWith (· * ·) xs ys`.
-#[lean_obj::lean_export("Lean.Omega.IntList.mul", boxed)]
+/// `IntList.mulImpl xs ys` (`IntList.mul`'s runtime form, `@[csimp] mul_eq_mulImpl`): the
+/// products of the two lists' entries, as far as the shorter goes.
+#[lean_obj::lean_export("Lean.Omega.IntList.mulImpl", boxed)]
 pub fn mul(xs: &List<Int>, ys: List<Int>) -> List<Int> {
     List::from_vec(xs.iter().zip(ys.iter()).map(|(x, y)| x.mul(y)).collect())
 }
@@ -94,8 +95,9 @@ pub fn combo(a: &Int, xs: List<Int>, b: &Int, ys: List<Int>) -> List<Int> {
     zip_with_all(&xs, &ys, |x, y| a.mul(x).add(&b.mul(y)))
 }
 
-/// `IntList.sum xs`: `xs.foldr (· + ·) 0`.
-#[lean_obj::lean_export("Lean.Omega.IntList.sum", boxed)]
+/// `IntList.sumImpl xs` (`IntList.sum`'s runtime form, `@[csimp] sum_eq_sumImpl`): the sum of
+/// the entries.
+#[lean_obj::lean_export("Lean.Omega.IntList.sumImpl", boxed)]
 pub fn sum(xs: &List<Int>) -> Int {
     let v: Vec<&Int> = xs.iter().collect();
     v.into_iter().rev().fold(zero(), |acc, x| x.add(&acc))
@@ -113,8 +115,9 @@ pub fn sdiv(xs: List<Int>, g: &Int) -> List<Int> {
     List::from_vec(xs.iter().map(|x| x.ediv(g)).collect())
 }
 
-/// `IntList.gcd xs`: `xs.foldr (fun x g => Nat.gcd x.natAbs g) 0`.
-#[lean_obj::lean_export("Lean.Omega.IntList.gcd", boxed)]
+/// `IntList.gcdImpl xs` (`IntList.gcd`'s runtime form, `@[csimp] gcd_eq_gcdImpl`): the gcd of
+/// the entries' absolute values.
+#[lean_obj::lean_export("Lean.Omega.IntList.gcdImpl", boxed)]
 pub fn gcd(xs: &List<Int>) -> Nat {
     let v: Vec<&Int> = xs.iter().collect();
     v.into_iter()
@@ -152,7 +155,7 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_lean_omega_intlist_add_0() -> lean_obj::closure::Closure = "l_Lean_Omega_IntList_add" / 2;
         pap fn p_l_lean_omega_intlist_insthmulint_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Omega_IntList_instHMulInt___lam__0___boxed" / 2;
-        pap fn p_l_lean_omega_intlist_mul_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Omega_IntList_mul___boxed" / 2;
+        pap fn p_l_lean_omega_intlist_mul_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Omega_IntList_mulImpl___boxed" / 2;
         pap fn p_l_lean_omega_intlist_neg_0() -> lean_obj::closure::Closure = "l_Lean_Omega_IntList_neg" / 1;
         pap fn p_l_lean_omega_intlist_sub_0() -> lean_obj::closure::Closure = "l_Lean_Omega_IntList_sub" / 2;
     }

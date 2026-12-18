@@ -2709,7 +2709,6 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::meta::tactic::bv_decide::prover::cegar::lemmas::{"Lean.Meta.Tactic.BVDecide.ProcessHypResult"} in "Lean.Meta.Tactic.BVDecide.Prover.Cegar.Lemmas";
     derived ::lean_types::lean::meta::tactic::cbv::cbv_eval_ext::{"Lean.Meta.Tactic.Cbv.CbvEvalEntry", "Lean.Meta.Tactic.Cbv.CbvEvalState"} in "Lean.Meta.Tactic.Cbv.CbvEvalExt";
     derived ::lean_types::lean::meta::tactic::cbv::cbv_simproc::{"Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs", "Lean.Meta.Tactic.Cbv.CbvSimprocDecl", "Lean.Meta.Tactic.Cbv.CbvSimprocDeclExtState", "Lean.Meta.Tactic.Cbv.CbvSimprocOLeanEntry", "Lean.Meta.Tactic.Cbv.CbvSimprocPhase", "Lean.Meta.Tactic.Cbv.CbvSimprocs"} in "Lean.Meta.Tactic.Cbv.CbvSimproc";
-    derived ::lean_types::lean::meta::tactic::cbv::theorems_lookup::{"Lean.Meta.Tactic.Cbv.CbvTheoremsLookupState"} in "Lean.Meta.Tactic.Cbv.TheoremsLookup";
     derived ::lean_types::lean::meta::tactic::elim_info::{"Lean.Meta.CustomEliminator", "Lean.Meta.CustomEliminators", "Lean.Meta.ElimAltInfo", "Lean.Meta.ElimInfo"} in "Lean.Meta.Tactic.ElimInfo";
     derived ::lean_types::lean::meta::tactic::ext::{"Lean.Meta.Ext.ExtTheorem", "Lean.Meta.Ext.ExtTheorems"} in "Lean.Meta.Tactic.Ext";
     derived ::lean_types::lean::meta::tactic::f_var_subst::{"Lean.Meta.FVarSubst"} in "Lean.Meta.Tactic.FVarSubst";
