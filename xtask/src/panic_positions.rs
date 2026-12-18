@@ -379,16 +379,25 @@ fn callee(toks: &[Tok], open: usize) -> Option<&str> {
     (!method).then_some(name.as_str())
 }
 
-/// The top-level arguments of the call (or parameter list) whose `(` is `toks[open]`.
+/// The top-level arguments of the call (or parameter list) whose `(` is `toks[open]`. A
+/// turbofish's generic arguments (`f::<A, B,>()`, rustfmt's trailing comma included) stay inside
+/// their argument: an expression opens `<` only after `::`, and closes it with a `>` that is not
+/// the end of `->`.
 fn call_args(toks: &[Tok], open: usize) -> Vec<Vec<Tok>> {
     let mut args: Vec<Vec<Tok>> = vec![Vec::new()];
     let mut depth = 0usize;
-    for t in &toks[open + 1..] {
+    let mut angle = 0usize;
+    for (k, t) in toks.iter().enumerate().skip(open + 1) {
+        let after = |c: char| toks[k - 1] == Tok::Punct(c);
         match t {
+            Tok::Punct('<') if angle > 0 || (after(':') && toks[k - 2] == Tok::Punct(':')) => {
+                angle += 1
+            }
+            Tok::Punct('>') if angle > 0 && !after('-') => angle -= 1,
             Tok::Punct('(' | '[' | '{') => depth += 1,
             Tok::Punct(')' | ']' | '}') if depth == 0 => break,
             Tok::Punct(')' | ']' | '}') => depth -= 1,
-            Tok::Punct(',') if depth == 0 => {
+            Tok::Punct(',') if depth == 0 && angle == 0 => {
                 args.push(Vec::new());
                 continue;
             }
@@ -1518,6 +1527,42 @@ fn f() {
         assert_eq!(&text[s.line_span.0..s.line_span.1], "1505");
         assert_eq!(&text[s.col_span.0..s.col_span.1], "15");
         assert_eq!(s.msg.as_deref(), Some("application expected"));
+    }
+
+    /// spec 036 FR10: a turbofish in an argument (`default::<Rt,>()`, as rustfmt breaks a long
+    /// one) is one argument, so a helper's position after it is still found (`Lean.Expr.litValue!`
+    /// kept v4.36's 961:13 past the gate, stock v4.37.0 printing 1004:13).
+    #[test]
+    fn a_turbofish_argument_keeps_its_commas() {
+        let text = r#"
+fn accessor_panic<T: Value>(default: T, decl: &str, line: u64, col: u64, msg: &str) -> T {
+    crate::data::panic::panic_with_pos(default, "Lean.Expr", decl, line, col, msg)
+}
+fn f() {
+    accessor_panic(
+        ::lean_types::lean::expr::lean_inst_inhabited_literal_default::<
+            crate::data::derive_rt::Rt,
+        >(),
+        "Lean.Expr.litValue!",
+        961,
+        13,
+        "literal expected",
+    );
+    accessor_panic(g::<A, B>(|x| -> u8 { x }), "Lean.Expr.sortLevel!", 1000, 14, "sort expected");
+}
+"#;
+        let sites = scan(text, &Helpers::of(std::iter::once(text)), 0);
+        let got: Vec<(String, u32, u32)> = sites
+            .iter()
+            .map(|s| (s.decl.clone(), s.line, s.col))
+            .collect();
+        assert_eq!(
+            got,
+            vec![
+                ("Lean.Expr.litValue!".into(), 961, 13),
+                ("Lean.Expr.sortLevel!".into(), 1000, 14),
+            ]
+        );
     }
 
     /// spec 036 FR10: a helper (its body fixes the module, its callers pass the line and column)

@@ -784,7 +784,7 @@ pub fn lit_value_bang(e: &Expr) -> Literal {
                 crate::data::derive_rt::Rt,
             >(),
             "Lean.Expr.litValue!",
-            961,
+            1004,
             13,
             "literal expected",
         ),
