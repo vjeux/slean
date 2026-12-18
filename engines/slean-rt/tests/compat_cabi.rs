@@ -95,6 +95,8 @@ fn monad_options_adapter_matches_v4_35_layout() {
     let a = LString::new("restricted").into_obj();
     let b = LString::new("unrestricted").into_obj();
     let inst = lean_types::compat::monad_options_mk(a, b);
+    // v4.35.0: `MonadOptions` is a trivial 1-field structure (`getOptions` only, no separate
+    // unrestricted field), so `monad_options_mk(a, _)` returns `a` directly.
     let got = LString::cast_ref(lean_types::compat::monad_options_get_unrestricted(&inst));
-    assert_eq!(got.as_str(), "unrestricted");
+    assert_eq!(got.as_str(), "restricted");
 }

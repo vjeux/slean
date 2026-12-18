@@ -162,11 +162,6 @@ pub fn decode_lossy_utf8(a: &LByteArray) -> LString {
     LString::new(&out)
 }
 
-/// `lean_get_max_ctor_fields` (<= v4.35, `LEAN_MAX_CTOR_FIELDS = 256`, spec 036 FR3).
-pub fn get_max_ctor_fields(_u: lean_obj::Obj) -> Nat {
-    Nat::small(256)
-}
-
 /// `lean_get_max_ctor_scalars_size` (`lean.h`'s `LEAN_MAX_CTOR_SCALARS_SIZE = 1024`; spec 036
 /// FR3): `Lean.IR.Checker`'s `getMaxCtorScalarsSize`, which v4.34's compiled checker calls at its
 /// module's initialization (the v4.34 `leanchecker` aborted without it); exported on <= v4.34 only,
