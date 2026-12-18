@@ -1,34 +1,7 @@
-//! Port of Lean v4.35.0's `src/Lean/Runtime.lean` (Copyright Microsoft Corporation, Apache 2.0):
-//! the runtime's limits and library versions, as Lean constants. Each `…Fn`/`get…` is an
-//! `@[extern]` runtime function; the constants are their values. The `get…` ones are `static
-//! inline` in lean.h (no symbol to call), so their values are the runtime's own constants.
+//! Port of Lean v4.34.1's `src/Lean/Runtime.lean` (Copyright Microsoft Corporation, Apache 2.0):
+//! the runtime's limits and library versions, as Lean constants.
 
 use lean_obj::{Nat, Obj};
-use slean_rt::lean::{LEAN_MAX_CTOR_FIELDS, LEAN_MAX_CTOR_SCALARS_SIZE, LeanMaxCtorTag};
-
-/// `maxCtorFields := getMaxCtorFields ()` (`lean_get_max_ctor_fields`)
-#[lean_obj::lean_export("Lean.maxCtorFields", module = "Lean.Runtime")]
-pub fn max_ctor_fields() -> Nat {
-    Nat::from_u64(LEAN_MAX_CTOR_FIELDS as u64)
-}
-
-/// `maxCtorScalarsSize := getMaxCtorScalarsSize ()` (`lean_get_max_ctor_scalars_size`)
-#[lean_obj::lean_export("Lean.maxCtorScalarsSize", module = "Lean.Runtime")]
-pub fn max_ctor_scalars_size() -> Nat {
-    Nat::from_u64(LEAN_MAX_CTOR_SCALARS_SIZE as u64)
-}
-
-/// `maxCtorTag := getMaxCtorTag ()` (`lean_get_max_ctor_tag`)
-#[lean_obj::lean_export("Lean.maxCtorTag", module = "Lean.Runtime")]
-pub fn max_ctor_tag() -> Nat {
-    Nat::from_u64(LeanMaxCtorTag as u64)
-}
-
-/// `usizeSize := getUSizeSize ()` (`lean_get_usize_size`: `sizeof(size_t)`)
-#[lean_obj::lean_export("Lean.usizeSize", module = "Lean.Runtime")]
-pub fn usize_size() -> Nat {
-    Nat::from_u64(std::mem::size_of::<usize>() as u64)
-}
 
 /// `closureMaxArgs := closureMaxArgsFn ()`
 #[lean_obj::lean_export("Lean.closureMaxArgs", module = "Lean.Runtime")]
@@ -52,33 +25,4 @@ pub fn lib_uv_version() -> Nat {
 #[lean_obj::lean_export("Lean.openSSLVersion", module = "Lean.Runtime")]
 pub fn open_ssl_version() -> Nat {
     lean_types::externs::lean::runtime::open_ssl_version_fn(Obj::boxed(0))
-}
-
-/// `getMaxCtorFields ()` (`@[extern "lean_get_max_ctor_fields"]`, `static inline` in lean.h): the
-/// native and the boxed form compiled code calls.
-#[lean_obj::lean_export("Lean.getMaxCtorFields", symbol = "lean_get_max_ctor_fields", boxed)]
-pub fn get_max_ctor_fields(_: Obj) -> Nat {
-    max_ctor_fields()
-}
-
-/// `getMaxCtorScalarsSize ()` (`lean_get_max_ctor_scalars_size`).
-#[lean_obj::lean_export(
-    "Lean.getMaxCtorScalarsSize",
-    symbol = "lean_get_max_ctor_scalars_size",
-    boxed
-)]
-pub fn get_max_ctor_scalars_size(_: Obj) -> Nat {
-    max_ctor_scalars_size()
-}
-
-/// `getMaxCtorTag ()` (`lean_get_max_ctor_tag`).
-#[lean_obj::lean_export("Lean.getMaxCtorTag", symbol = "lean_get_max_ctor_tag", boxed)]
-pub fn get_max_ctor_tag(_: Obj) -> Nat {
-    max_ctor_tag()
-}
-
-/// `getUSizeSize ()` (`lean_get_usize_size`).
-#[lean_obj::lean_export("Lean.getUSizeSize", symbol = "lean_get_usize_size", boxed)]
-pub fn get_usize_size(_: Obj) -> Nat {
-    usize_size()
 }

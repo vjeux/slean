@@ -821,7 +821,7 @@ lean_obj::import! {
 /// `_regBuiltin.….declare_1` entry): `CodeAction.insertBuiltin #[``guardMsgsCmd]
 /// guardMsgsCodeAction`.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.guardMsgsCodeAction._regBuiltin.Lean.Elab.Tactic.GuardMsgs.guardMsgsCodeAction.declare_1._@.Lean.Elab.GuardMsgs.1904941021._hygCtx._hyg.355",
+    "_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.guardMsgsCodeAction._regBuiltin.Lean.Elab.Tactic.GuardMsgs.guardMsgsCodeAction.declare_1._@.Lean.Elab.GuardMsgs.1904941021._hygCtx._hyg.365",
     io,
     boxed
 )]

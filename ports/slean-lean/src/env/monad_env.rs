@@ -466,9 +466,7 @@ pub fn get_const_info_rec(
     get_dm(monad, merr, q, n, "is not a recursor")
 }
 
-/// `isLargeEliminating declName`: whether the recursor takes one more universe parameter than the
-/// inductive type (`false` for a non-inductive).
-#[lean_obj::lean_export("Lean.isLargeEliminating", erased = [0], red_arg(x1, x2, x3, x4))]
+/// `isLargeEliminating declName` (not exported in Lean v4.34.1).
 pub fn is_large_eliminating(
     monad: Monad<Obj>,
     menv: MonadEnv<Obj>,

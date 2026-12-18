@@ -3427,16 +3427,8 @@ pub mod lean {
     }
     pub mod runtime {
         lean_obj::global! {
-            /// `Lean.usizeSize`
-            pub static USIZE_SIZE: lean_obj::Nat = "l_Lean_usizeSize";
-            /// `Lean.maxCtorTag`
-            pub static MAX_CTOR_TAG: lean_obj::Nat = "l_Lean_maxCtorTag";
-            /// `Lean.maxCtorScalarsSize`
-            pub static MAX_CTOR_SCALARS_SIZE: lean_obj::Nat = "l_Lean_maxCtorScalarsSize";
             /// `Lean.closureMaxArgs`
             pub static CLOSURE_MAX_ARGS: lean_obj::Nat = "l_Lean_closureMaxArgs";
-            /// `Lean.maxCtorFields`
-            pub static MAX_CTOR_FIELDS: lean_obj::Nat = "l_Lean_maxCtorFields";
             /// `Lean.maxSmallNat`
             pub static MAX_SMALL_NAT: lean_obj::Nat = "l_Lean_maxSmallNat";
         }

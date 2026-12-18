@@ -123,12 +123,6 @@ pub fn dir() -> Option<&'static Path> {
         if DISABLED.load(std::sync::atomic::Ordering::Relaxed) {
             return None;
         }
-        // `lake check`'s sandboxed half (`LAKE_CHECK_EXPORT`, under `bwrap --clearenv`, which
-        // drops `SLEAN_PROOF_CACHE`): an audit elaborates every proof, and its `.ilean` files
-        // are compared with Lean's.
-        if std::env::var_os("LAKE_CHECK_EXPORT").is_some() {
-            return None;
-        }
         let d = match std::env::var_os("SLEAN_PROOF_CACHE") {
             Some(v) => {
                 if matches!(v.to_string_lossy().trim(), "" | "0" | "off" | "false") {

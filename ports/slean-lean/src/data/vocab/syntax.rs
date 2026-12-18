@@ -1367,9 +1367,7 @@ fn syntax_unreachable<T: Value>(decl: &str, line: usize, col: usize, default: T)
         m,
     )
 }
-/// `Syntax.identComponents? stx nFields?`: the components of an identifier with original source
-/// info, and the `.` atoms between them.
-#[lean_obj::lean_export("Lean.Syntax.identComponents?", boxed)]
+/// `Syntax.identComponents? stx nFields?` (not exported in Lean v4.34.1).
 pub fn ident_components_q(
     stx: Syntax,
     n_fields: &LOption<Nat>,

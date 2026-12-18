@@ -29,9 +29,9 @@ fn name(parts: &[&str]) -> Name {
 
 lean_obj::import! {
     pap fn delab_on_added_pap() -> Closure =
-        "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__0_00___x40_Lean_PrettyPrinter_Delaborator_Basic_3103770728____hygCtx___hyg_2____boxed" / 6;
+        "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__0_00___x40_Lean_PrettyPrinter_Delaborator_Basic_1489834770____hygCtx___hyg_2____boxed" / 6;
     pap fn delab_eval_key_pap() -> Closure =
-        "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__1_00___x40_Lean_PrettyPrinter_Delaborator_Basic_3103770728____hygCtx___hyg_2____boxed" / 5;
+        "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__1_00___x40_Lean_PrettyPrinter_Delaborator_Basic_1489834770____hygCtx___hyg_2____boxed" / 5;
     pap fn app_unexpander_eval_key_pap() -> Closure =
         "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__1_00___x40_Lean_PrettyPrinter_Delaborator_Basic_688057830____hygCtx___hyg_2____boxed" / 5;
 }
@@ -93,7 +93,7 @@ fn keyed_attr(
     selection = "112:26-112:40"
 )]
 #[lean_obj::lean_export(
-    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2",
+    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._@.Lean.PrettyPrinter.Delaborator.Basic.1489834770._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -154,7 +154,7 @@ pub fn init_fn_app_unexpander_attribute() -> Result<KeyedDeclsAttribute<Obj>, Io
 
 /// The attributes' `onAdded`, the `Def` default (`_lam_0`): `pure ()`.
 #[lean_obj::lean_export(
-    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._lam_0._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2",
+    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._lam_0._@.Lean.PrettyPrinter.Delaborator.Basic.1489834770._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -198,7 +198,7 @@ fn get_root(n: &Name) -> Name {
 /// `app.c` key with info trees enabled, a completion info for `c` (the identifier without its `app`
 /// component) and, when `c` exists, its extra module use and a constant info.
 #[lean_obj::lean_export(
-    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._lam_1._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2",
+    "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._lam_1._@.Lean.PrettyPrinter.Delaborator.Basic.1489834770._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]

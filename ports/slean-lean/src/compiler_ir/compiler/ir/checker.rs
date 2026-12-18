@@ -10,11 +10,13 @@ use crate::compiler_ir::compiler::ir::basic::{
 use crate::compiler_ir::compiler::ir::compiler_m::find_env_decl_ref;
 use crate::compiler_ir::compiler::ir::format::{format_ir_type, pretty};
 
-use crate::lean_globals::lean::runtime::{
-    MAX_CTOR_FIELDS, MAX_CTOR_SCALARS_SIZE, MAX_CTOR_TAG, USIZE_SIZE,
-};
-
-// v4.33 and v4.34: the runtime's limits are `Lean.IR.Checker`'s own (`getMaxCtorTag ()` & co.).
+// v4.34.1: the runtime's limits are `Lean.IR.Checker`'s own (`getMaxCtorTag ()` & co.).
+lean_obj::global! {
+    static MAX_CTOR_FIELDS: lean_obj::Nat = "l_Lean_IR_Checker_maxCtorFields";
+    static MAX_CTOR_SCALARS_SIZE: lean_obj::Nat = "l_Lean_IR_Checker_maxCtorScalarsSize";
+    static MAX_CTOR_TAG: lean_obj::Nat = "l_Lean_IR_Checker_maxCtorTag";
+    static USIZE_SIZE: lean_obj::Nat = "l_Lean_IR_Checker_usizeSize";
+}
 
 use crate::core::rt::core_m::CoreOps;
 use lean_obj::{LArray, Nat, Obj};
