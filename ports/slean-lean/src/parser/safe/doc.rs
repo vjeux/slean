@@ -3175,14 +3175,10 @@ fn to_position(text: &FileMap, p: usize) -> Position {
     crate::data::data::position::to_position(text.clone(), &pos(p))
 }
 
-/// `BlockCtxt.forDocString text openPos startPos endPos`.
-pub fn block_ctxt_for_doc_string(
-    text: &FileMap,
-    open_pos: usize,
-    start: usize,
-    end: usize,
-) -> BlockCtxt {
-    let open_col = nat_us(to_position(text, open_pos).column());
+/// `BlockCtxt.forDocString text startPos endPos`: the opening `/--` or `/-!` is the 3 bytes before
+/// `startPos`.
+pub fn block_ctxt_for_doc_string(text: &FileMap, start: usize, end: usize) -> BlockCtxt {
+    let open_col = nat_us(to_position(text, start.saturating_sub(3)).column());
     let close_col = nat_us(to_position(text, end).column());
     let base = min_content_indent(text, start, end, open_col.min(close_col));
     let position = to_position(text, start);

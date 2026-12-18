@@ -11,13 +11,14 @@ use crate::doc::elab::doc_string::names;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::{
-    Except, ExceptApi, PosRaw, PosRawApi, Syntax, SyntaxView, TSyntax, TSyntaxApi,
+    ExceptApi, PosRaw, PosRawApi, Syntax, SyntaxView, TSyntax, TSyntaxApi,
 };
 use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 use lean_types::lean::doc_string::add::{VersoDocResult, VersoDocResultApi};
 
 use crate::core::rt::message as msg;
 use crate::m;
+use lean_types::lean::data::position::{FileMap, FileMapApi as _};
 use lean_types::lean::doc_string::deferred_check::DeferredCheck;
 use lean_types::lean::doc_string::extension::{Snippet, VersoDocString, VersoDocStringApi};
 use lean_types::lean::doc_string::parser::{BlockCtxt, BlockCtxtApi};
@@ -32,8 +33,6 @@ use lean_types::{Option as LOption, OptionApi, Prod, ProdApi};
 type R<T> = Result<T, Exception>;
 /// `Message`.
 type Message = BaseMessage<MessageData>;
-/// The three positions a Verso docstring is read from.
-type Range3 = Prod<PosRaw, Prod<PosRaw, PosRaw>>;
 
 fn ls(s: &str) -> LString {
     LString::new(s)
@@ -56,83 +55,6 @@ fn canonical_pos(stx: &Syntax) -> Option<PosRaw> {
         .cloned()
 }
 
-/// `mkVersoParseMessage ictx pos e`: the parse error as a message, its range located by the
-/// docstring parser.
-#[lean_obj::lean_export("_private.Lean.DocString.Add.0.Lean.mkVersoParseMessage")]
-pub fn mk_verso_parse_message(
-    ictx: InputContext,
-    pos: PosRaw,
-    e: lean_types::lean::parser::types::Error,
-) -> Message {
-    let r = crate::parser::safe::doc::locate_error(&ictx, pos, e);
-    let (pos, rest) = (r.fst().clone(), r.snd().clone());
-    let (end_pos_q, e) = (rest.fst().clone(), rest.snd().clone());
-    let file_map = ictx.file_map().clone();
-    let p = crate::data::data::position::to_position(file_map.clone(), &pos);
-    let end_pos = LOption::from_option(
-        end_pos_q
-            .get()
-            .map(|ep| crate::data::data::position::to_position(file_map, ep)),
-    );
-    let data = msg::of_text_string(crate::parser::safe::entries::error_to_string(e));
-    Message::mk(
-        ictx.file_name().clone(),
-        p,
-        end_pos,
-        true,
-        MessageSeverity::Error,
-        false,
-        ls(""),
-        data,
-    )
-}
-
-/// `noSourceLocation what`: the report for a part of a comment without a source position.
-#[lean_obj::lean_export("_private.Lean.DocString.Add.0.Lean.noSourceLocation")]
-pub fn no_source_location(what: LString) -> MessageData {
-    m!(
-        "The ",
-        ds::str_msg(what),
-        " of this documentation comment has no source location, so it cannot be parsed."
-    )
-}
-
-fn range3(a: PosRaw, b: PosRaw, c: PosRaw) -> Range3 {
-    Prod::new(a, Prod::new(b, c))
-}
-
-/// `docStringRange docComment`: the canonical positions of a comment's opening delimiter, content
-/// and closing delimiter.
-#[lean_obj::lean_export("_private.Lean.DocString.Add.0.Lean.docStringRange", boxed)]
-pub fn doc_string_range(doc_comment: &TSyntax) -> Except<MessageData, Range3> {
-    let parts = match doc_comment.raw().view() {
-        SyntaxView::Node { args, .. } if args.len() == 2 => match args.get(1).map(|a| a.view()) {
-            Some(SyntaxView::Node { args: inner, .. }) if inner.len() == 2 => Some((
-                args.get(0).unwrap().clone(),
-                inner.get(0).unwrap().clone(),
-                inner.get(1).unwrap().clone(),
-            )),
-            _ => None,
-        },
-        _ => None,
-    };
-    let Some((opener, content, closer)) = parts else {
-        return Except::error(ds::str_msg(ls(
-            "This documentation comment has an unexpected structure, so it cannot be parsed.",
-        )));
-    };
-    let Some(open_pos) = canonical_pos(&opener) else {
-        return Except::error(no_source_location(ls("opening delimiter")));
-    };
-    let Some(start_pos) = canonical_pos(&content) else {
-        return Except::error(no_source_location(ls("content")));
-    };
-    let Some(end_pos) = canonical_pos(&closer) else {
-        return Except::error(no_source_location(ls("closing delimiter")));
-    };
-    Except::ok(range3(open_pos, start_pos, end_pos))
-}
-
 /// The Core context's `getOptions`, `getCurrNamespace` and `getOpenDecls` as a parser module
 /// context over `env`.
 fn parser_module_context(
@@ -148,26 +70,6 @@ fn parser_module_context(
     )
 }
 
-/// `Doc.Parser.documentFn blockContext` as a `ParserFn` value.
-fn document_fn(block_context: BlockCtxt) -> Obj {
-    Closure::from_fn_with(vec![block_context.into_obj()], 2, |caps, args| {
-        let mut args = args.into_iter();
-        let c = Value::from_obj(args.next().unwrap());
-        let s = Value::from_obj(args.next().unwrap());
-
-        {
-            use lean_types::lean::parser::types::{ParserContext, ParserState};
-            lean_obj::import! {
-                fn doc_v435(bc: BlockCtxt, c: ParserContext, s: ParserState) -> ParserState =
-                    "l_Lean_Doc_Parser_document";
-            }
-            doc_v435(BlockCtxt::from_obj(caps[0].clone()), c, s)
-        }
-        .into_obj()
-    })
-    .into_obj()
-}
-
 /// `logMessage msg` at `CoreM` (its `MonadLog` instance).
 fn core_log_message(core: &mut CoreM<'_>, message: Message) -> R<()> {
     use lean_types::lean::log::MonadLogApi;
@@ -178,19 +80,30 @@ fn core_log_message(core: &mut CoreM<'_>, message: Message) -> R<()> {
         .map_err(Exception::from_obj)
 }
 
-/// `parseVersoDocStringAt openPos startPos endPos`: the Verso docstring of the current file whose
-/// comment opens at `openPos` and whose content spans `startPos` to `endPos`, parsed; each parse
-/// error is logged when it does not parse.
-#[lean_obj::lean_export("Lean.parseVersoDocStringAt", boxed)]
-pub fn parse_verso_doc_string_at(
-    core: &mut CoreM<'_>,
-    open_pos: &PosRaw,
+/// `{ fileName := ← getFileName, pos := text.toPosition pos, data }` (an error).
+fn parse_error_message(core: &CoreM<'_>, text: &FileMap, pos: &PosRaw, data: LString) -> Message {
+    Message::mk(
+        core.ctx().to_cold().file_name().clone(),
+        crate::data::data::position::to_position(text.clone(), pos),
+        LOption::none(),
+        false,
+        MessageSeverity::Error,
+        false,
+        ls(""),
+        msg::of_text_string(data),
+    )
+}
+
+/// The parse that `parseVersoDocString` and `reportVersoParseFailure` share: the file's text from
+/// `startPos` to `endPos` read as `Doc.Parser.document (.forDocString text startPos endPos)`, and
+/// when that stops early without an error, one `Doc.Parser.block {}` at the stop to find the error.
+fn parse_doc_comment_source(
+    core: &CoreM<'_>,
+    text: &FileMap,
     start_pos: PosRaw,
     end_pos: PosRaw,
-) -> R<LOption<TSyntax>> {
+) -> (InputContext, lean_types::lean::parser::types::ParserState) {
     use crate::core::rt::CoreOps;
-    use lean_types::lean::data::position::FileMapApi;
-    let text = core.ctx().to_cold().file_map().clone();
     let source_end = raw_end_pos(text.source());
     let end_pos = if byte_idx(&end_pos) <= byte_idx(&source_end) {
         end_pos
@@ -198,25 +111,19 @@ pub fn parse_verso_doc_string_at(
         source_end
     };
     let env = core.env();
-    let file_name = core.ctx().to_cold().file_name().clone();
     let ictx = InputContext::mk(
         text.source().clone(),
-        file_name,
+        core.ctx().to_cold().file_name().clone(),
         text.clone(),
         end_pos.clone(),
     );
     let pmctx = parser_module_context(core, env.clone());
-    let block_ctxt = {
-        let _ = open_pos;
-        lean_obj::import! {
-            fn for_doc_v435(
-                text: Obj,
-                start_pos: PosRaw,
-                end_pos: PosRaw,
-            ) -> BlockCtxt = "l_Lean_Doc_Parser_BlockCtxt_forDocString";
-        }
-        for_doc_v435(text.clone().into_obj(), start_pos.clone(), end_pos)
-    };
+    let block_ctxt = crate::parser::safe::doc::block_ctxt_for_doc_string(
+        text,
+        pos_usize(&start_pos),
+        pos_usize(&end_pos),
+    );
+    let tokens = crate::parser::safe::entries2::get_token_table(env);
     let s = crate::parser::safe::entries::parser_state_set_pos(
         crate::parser::safe::entries2::mk_parser_state(text.source()),
         start_pos,
@@ -224,36 +131,139 @@ pub fn parse_verso_doc_string_at(
     let s = crate::parser::safe::entries::parser_fn_run(
         document_fn(block_ctxt),
         ictx.clone(),
-        pmctx,
-        crate::parser::safe::entries2::get_token_table(env),
+        pmctx.clone(),
+        tokens.clone(),
         s,
     );
-    let errors = crate::parser::safe::entries::parser_state_all_errors(s.clone());
-    if errors.is_empty() {
-        return Ok(LOption::some(TSyntax::mk(
-            crate::parser::safe::entries::syntax_stack_back(s.stx_stack()),
-        )));
-    }
-    for e in errors.iter() {
-        let (pos, err) = (e.fst().clone(), e.snd().snd().clone());
-        core_log_message(core, mk_verso_parse_message(ictx.clone(), pos, err))?;
-    }
-    Ok(LOption::none())
+    let s = if crate::parser::safe::entries::parser_state_all_errors(s.clone()).is_empty()
+        && !crate::parser::safe::entries::input_context_at_end(&ictx, s.pos())
+    {
+        let at = crate::parser::safe::entries::parser_state_set_pos(
+            crate::parser::safe::entries2::mk_parser_state(text.source()),
+            s.pos().clone(),
+        );
+        crate::parser::safe::entries::parser_fn_run(
+            block_fn(default_block_ctxt()),
+            ictx.clone(),
+            pmctx,
+            tokens,
+            at,
+        )
+    } else {
+        s
+    };
+    (ictx, s)
 }
 
-/// `parseVersoDocString docComment`: the docstring parsed as Verso from its source range.
-#[lean_obj::lean_export("Lean.parseVersoDocString", boxed)]
-pub fn parse_verso_doc_string(core: &mut CoreM<'_>, doc_comment: &TSyntax) -> R<LOption<TSyntax>> {
-    use lean_types::init::prelude::ExceptView;
-    let range = match doc_string_range(doc_comment).view() {
-        ExceptView::Ok { a0 } => a0.clone(),
-        ExceptView::Error { a0 } => {
-            return crate::doc::log::throw_error(core, a0.clone());
+/// A raw position as a byte index.
+fn pos_usize(p: &PosRaw) -> usize {
+    byte_idx(p)
+        .to_small()
+        .expect("a position inside a file fits a scalar")
+}
+
+/// Logs the errors of [`parse_doc_comment_source`]'s state, or `unexpected '{c}'` where it stopped
+/// short of the end without one; `false` when there was nothing to report.
+fn log_doc_parse_errors(
+    core: &mut CoreM<'_>,
+    text: &FileMap,
+    ictx: &InputContext,
+    s: &lean_types::lean::parser::types::ParserState,
+) -> R<bool> {
+    let errors = crate::parser::safe::entries::parser_state_all_errors(s.clone());
+    if !errors.is_empty() {
+        for e in errors.iter() {
+            let (pos, err) = (e.fst().clone(), e.snd().snd().clone());
+            let data = crate::parser::safe::entries::error_to_string(err);
+            let message = parse_error_message(core, text, &pos, data);
+            core_log_message(core, message)?;
         }
-        ExceptView::_Phantom(..) => unreachable!(),
+        return Ok(true);
+    }
+    if !crate::parser::safe::entries::input_context_at_end(ictx, s.pos()) {
+        let c = crate::parser::safe::entries::input_context_get(ictx, s.pos());
+        let data = LString::new(&format!("unexpected '{c}'"));
+        let message = parse_error_message(core, text, s.pos(), data);
+        core_log_message(core, message)?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+/// `parseVersoDocString docComment` (Lean/DocString/Add.lean), at `CoreM`: the docstring's Verso
+/// syntax, read again from its source (its content's canonical range, without the closing `-/`);
+/// `none` after logging the parse errors.
+pub fn parse_verso_doc_string(core: &mut CoreM<'_>, doc_comment: &TSyntax) -> R<LOption<Syntax>> {
+    names! {
+        DOC_COMMENT = "Lean.Parser.Command.docComment";
+        VERSO_COMMENT_BODY = "Lean.Parser.Command.versoCommentBody";
+    }
+    let raw = doc_comment.raw();
+    if slean_init::core_data::init::prelude::syntax_get_kind(raw.clone()) == *DOC_COMMENT.get() {
+        let first = ds::arg(raw, 0);
+        if slean_init::core_data::init::prelude::syntax_is_of_kind(
+            first.clone(),
+            VERSO_COMMENT_BODY.get(),
+        ) {
+            return Ok(match first.view() {
+                SyntaxView::Node { args, .. } => LOption::from_option(args.get(1).cloned()),
+                _ => LOption::none(),
+            });
+        }
+    }
+    let text = core.ctx().to_cold().file_map().clone();
+    let body = ds::arg(raw, 1);
+    let no_location = || {
+        ds::str_msg(ls(
+            "Documentation comment has no source location, cannot parse",
+        ))
     };
-    let (open_pos, rest) = (range.fst().clone(), range.snd().clone());
-    parse_verso_doc_string_at(core, &open_pos, rest.fst().clone(), rest.snd().clone())
+    let Some(start_pos) = canonical_pos(&body) else {
+        return crate::doc::log::throw_error_at(core, raw, no_location());
+    };
+    let Some(end_pos) = slean_init::core_data::init::prelude::syntax_get_tail_pos_q(&body, true)
+        .get()
+        .cloned()
+    else {
+        return crate::doc::log::throw_error_at(core, raw, no_location());
+    };
+    // Skip the trailing `-/`.
+    let prev = |p: &PosRaw| PosRaw::mk(slean_rt::string::utf8_prev(text.source(), byte_idx(p)));
+    let end_pos = prev(&prev(&end_pos));
+    let (ictx, s) = parse_doc_comment_source(core, &text, start_pos, end_pos);
+    if log_doc_parse_errors(core, &text, &ictx, &s)? {
+        return Ok(LOption::none());
+    }
+    Ok(LOption::some(
+        crate::parser::safe::entries::syntax_stack_back(s.stx_stack()),
+    ))
+}
+
+/// `reportVersoParseFailure parseFailure` (Lean/DocString/Add.lean), at `CoreM`: the errors of a
+/// Verso docstring the parser recorded as a `parseFailure` node, logged at their positions by
+/// parsing its raw atom's source range again. Nothing is reported for a node without a canonical
+/// range.
+pub fn report_verso_parse_failure(core: &mut CoreM<'_>, parse_failure: &Syntax) -> R<()> {
+    let raw_atom = match parse_failure.view() {
+        SyntaxView::Node { args, .. } => args.get(0).cloned(),
+        _ => None,
+    };
+    let Some(raw_atom) = raw_atom else {
+        return Ok(());
+    };
+    let Some(start_pos) = canonical_pos(&raw_atom) else {
+        return Ok(());
+    };
+    let Some(end_pos) =
+        slean_init::core_data::init::prelude::syntax_get_tail_pos_q(&raw_atom, true)
+            .get()
+            .cloned()
+    else {
+        return Ok(());
+    };
+    let text = core.ctx().to_cold().file_map().clone();
+    let (ictx, s) = parse_doc_comment_source(core, &text, start_pos, end_pos);
+    log_doc_parse_errors(core, &text, &ictx, &s).map(drop)
 }
 
 /// The `VersoDocResult` of no content.
@@ -353,7 +363,7 @@ pub fn verso_doc_string_of_text(
     let pmctx = parser_module_context(t.inner().inner(), env.clone());
     let s = crate::parser::safe::entries2::mk_parser_state(&doc_comment);
     let s = crate::parser::safe::entries::parser_fn_run(
-        default_document_fn(),
+        document_fn(default_block_ctxt()),
         ictx,
         pmctx,
         crate::parser::safe::entries2::get_token_table(env),
@@ -375,24 +385,50 @@ pub fn verso_doc_string_of_text(
     exec_verso_blocks(t, decl_name, &binders, blocks, LOption::some(file_map))
 }
 
-/// `Doc.Parser.documentFn` with the default block context `{}`.
-fn default_document_fn() -> Obj {
+/// The block context `{}`.
+fn default_block_ctxt() -> BlockCtxt {
     use lean_types::lean::data::position::{Position, PositionApi};
-    let bc = {
-        use lean_types::{List, ListApi as _};
-        BlockCtxt::mk(
-            Nat::small(0),
-            LOption::none(),
-            List::nil(),
-            Position::mk(Nat::small(1), Nat::small(0)),
-            Nat::small(0),
-        )
-    };
-    document_fn(bc)
+    use lean_types::{List, ListApi as _};
+    BlockCtxt::mk(
+        Nat::small(0),
+        LOption::none(),
+        List::nil(),
+        Position::mk(Nat::small(1), Nat::small(0)),
+        Nat::small(0),
+    )
 }
 
-/// `versoDocString declName binders docComment`: the docstring elaborated as Verso, re-parsed from
-/// its source when it has positions and from its text otherwise.
+/// A docstring parser function over a block context, as a `ParserFn` value.
+fn block_parser_fn(
+    block_context: BlockCtxt,
+    f: fn(
+        &BlockCtxt,
+        &lean_types::lean::parser::types::ParserContext,
+        lean_types::lean::parser::types::ParserState,
+    ) -> lean_types::lean::parser::types::ParserState,
+) -> Obj {
+    Closure::from_fn_with(vec![block_context.into_obj()], 2, move |caps, args| {
+        let mut args = args.into_iter();
+        let c = Value::from_obj(args.next().unwrap());
+        let s = Value::from_obj(args.next().unwrap());
+        f(BlockCtxt::cast_ref(&caps[0]), &c, s).into_obj()
+    })
+    .into_obj()
+}
+
+/// `Doc.Parser.document blockContext` as a `ParserFn` value.
+fn document_fn(block_context: BlockCtxt) -> Obj {
+    block_parser_fn(block_context, crate::parser::safe::doc::document_fn)
+}
+
+/// `Doc.Parser.block c` as a `ParserFn` value.
+fn block_fn(block_context: BlockCtxt) -> Obj {
+    block_parser_fn(block_context, crate::parser::safe::doc::block_fn)
+}
+
+/// `versoDocString declName binders docComment`: the docstring elaborated as Verso, parsed again
+/// from its source when its body has a canonical position, else from the syntax a macro left (a
+/// `parseFailure` node's text parsed again to report the error), else from its text.
 #[lean_obj::lean_export("Lean.versoDocString", boxed)]
 pub fn verso_doc_string(
     t: &mut TermM<'_>,
@@ -403,20 +439,18 @@ pub fn verso_doc_string(
     use lean_types::lean::elab::doc_string::SuggestionMode;
     names! {
         VERSO_COMMENT_BODY = "Lean.Parser.Command.versoCommentBody";
+        PARSE_FAILURE = "Lean.Doc.Syntax.parseFailure";
     }
     let body = ds::arg(doc_comment.raw(), 1);
-    let has_range = matches!(
-        doc_string_range(doc_comment).view(),
-        lean_types::init::prelude::ExceptView::Ok { .. }
-    );
-    if has_range {
+    if canonical_pos(&body).is_some() {
+        // Source positions are available, so re-parse from source for interactive features.
         let Some(stx) = parse_verso_doc_string(t.inner_mut().inner_mut(), doc_comment)?
             .get()
             .cloned()
         else {
             return Ok(empty_result());
         };
-        let blocks = slean_init::core_data::init::prelude::syntax_get_args(stx.raw()).into_obj();
+        let blocks = slean_init::core_data::init::prelude::syntax_get_args(&stx).into_obj();
         let r = ds::doc_m_exec(t, decl_name, &binders, SuggestionMode::Interactive, |m| {
             ds::elab_blocks(m, blocks)
         })?;
@@ -426,15 +460,24 @@ pub fn verso_doc_string(
             deferred,
         ));
     }
-    if slean_init::core_data::init::prelude::syntax_is_of_kind(body, VERSO_COMMENT_BODY.get()) {
-        return {
-            let blocks = slean_init::core_data::init::prelude::syntax_get_args(&ds::arg(
-                doc_comment.raw(),
-                1,
-            ));
-            exec_verso_blocks(t, decl_name, &binders, blocks.into_obj(), LOption::none())
-        };
+    if slean_init::core_data::init::prelude::syntax_is_of_kind(
+        body.clone(),
+        VERSO_COMMENT_BODY.get(),
+    ) {
+        let markup = ds::arg(&body, 0);
+        if slean_init::core_data::init::prelude::syntax_is_of_kind(
+            markup.clone(),
+            PARSE_FAILURE.get(),
+        ) {
+            // The markup failed to parse, so re-parse its text to report the error.
+            let text = crate::data::vocab::syntax::get_atom_val(&ds::arg(&markup, 0));
+            return verso_doc_string_of_text(t, decl_name, binders, text);
+        }
+        // A docstring parsed as Verso by a macro, with positions stripped.
+        let blocks = slean_init::core_data::init::prelude::syntax_get_args(&markup).into_obj();
+        return exec_verso_blocks(t, decl_name, &binders, blocks, LOption::none());
     }
+    // A plain-text doc comment without source positions; parse and elaborate from its text.
     let text = slean_init::core_data::init::meta::defs::tsyntax_get_doc_string(doc_comment);
     verso_doc_string_of_text(t, decl_name, binders, text)
 }

@@ -611,7 +611,7 @@ pub mod rest {
                 slean_init::system::init::util::mk_panic_message_with_decl(
                     &LString::new("Lean.DocString.Extension"),
                     &LString::new("Lean.VersoModuleDocs.add!"),
-                    Nat::small(367),
+                    Nat::small(346),
                     Nat::small(4),
                     &LString::new("Can't nest this snippet here"),
                 ),
@@ -737,46 +737,31 @@ fn is_verso_comment_body(n: &Name) -> bool {
     parts == ["versoCommentBody", "Command", "Parser", "Lean"]
 }
 
-/// Version-aware extraction of a doc comment's text (`Lean.getDocStringText`):
-/// - `>= v4.36`: `commentBody #[.atom _ text, _]` -> `text`
-/// - `<= v4.35`: `.atom _ val` (or `versoCommentBody #[.atom _ val, ..]`) -> `val` with trailing `"-/"` stripped.
+/// A doc comment's text (`Lean.getDocStringText`, Lean/DocString/Extension.lean): `stx[1]` an atom
+/// (`.atom _ val`), or `versoCommentBody` whose `stx[1][0]` is one, gives `val` without its trailing
+/// `"-/"` (`val.extract 0 (val.rawEndPos.unoffsetBy ⟨2⟩)`); anything else is no doc string text.
 pub fn extract_doc_string_text(raw: &Syntax) -> Option<LString> {
     use lean_types::init::prelude::SyntaxView;
+    let without_end = |val: &LString| {
+        let s = val.as_str();
+        let end = s.len().saturating_sub(2);
+        LString::new(s.get(..end).unwrap_or(s))
+    };
     let body = slean_init::core_data::init::prelude::syntax_get_arg(raw, &Nat::from_u64(1));
-
     match body.view() {
-        SyntaxView::Atom { val, .. } => {
-            let s = val.as_str();
-            let end = s.len().saturating_sub(2);
-            Some(LString::new(s.get(..end).unwrap_or(s)))
-        }
+        SyntaxView::Atom { val, .. } => Some(without_end(val)),
         SyntaxView::Node { kind, args, .. } if is_verso_comment_body(kind) => {
-            if let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view()) {
-                let s = val.as_str();
-                let end = s.len().saturating_sub(2);
-                Some(LString::new(s.get(..end).unwrap_or(s)))
-            } else {
-                None
-            }
-        }
-        SyntaxView::Node { kind, args, .. }
-            if is_comment_body(kind)
-                && args.len() == 2
-                && matches!(args.get(0).map(|a| a.view()), Some(SyntaxView::Atom { .. })) =>
-        {
-            if let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view()) {
-                Some(val.clone())
-            } else {
-                None
+            match args.get(0).map(|a| a.view()) {
+                Some(SyntaxView::Atom { val, .. }) => Some(without_end(val)),
+                _ => None,
             }
         }
         _ => None,
     }
 }
 
-/// `getDocStringText stx` (live from Lean.DocString.Add's compiled code; from build, Dec 10): the
-/// text of a Markdown doc comment's body (`commentBody #[.atom _ text, _]`), else
-/// `throwErrorAt stx "unexpected doc string{indentD stx}"`.
+/// `getDocStringText stx`: [`extract_doc_string_text`], else `throwErrorAt stx "unexpected doc
+/// string{indentD stx}"`.
 #[lean_obj::lean_export("Lean.getDocStringText", erased = [0], red_arg(x1, x2, x3))]
 pub fn get_doc_string_text(
     inst_monad: lean_types::init::prelude::Monad<lean_obj::Obj>,

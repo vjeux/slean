@@ -784,19 +784,9 @@ use lean_types::lean::data::position::FileMap;
 use lean_types::lean::doc_string::parser::BlockCtxt;
 
 /// `BlockCtxt.forDocString`.
-#[lean_obj::lean_export("Lean.Doc.Parser.BlockCtxt.forDocString", boxed)]
-pub fn block_ctxt_for_doc_string(
-    text: FileMap,
-    open_pos: &PosRaw,
-    start: PosRaw,
-    end: PosRaw,
-) -> BlockCtxt {
-    d::block_ctxt_for_doc_string(
-        &text,
-        pos_usize(open_pos),
-        pos_usize(&start),
-        pos_usize(&end),
-    )
+#[lean_obj::lean_export("Lean.Doc.Parser.BlockCtxt.forDocString")]
+pub fn block_ctxt_for_doc_string(text: FileMap, start: PosRaw, end: PosRaw) -> BlockCtxt {
+    d::block_ctxt_for_doc_string(&text, pos_usize(&start), pos_usize(&end))
 }
 /// `blockTrailingWs`.
 #[lean_obj::lean_export(
