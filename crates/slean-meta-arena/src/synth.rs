@@ -1733,23 +1733,33 @@ fn preprocess_out_param<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R
             let e = chk.st.mk_apps(f, &args);
             return mk_forall_fvars(chk, &xs, e);
         }
-        // `preprocessArgs (← inferType c) 0 args`
+        // `preprocessArgs (← inferType c) 0 args`: an out-param's metavariable is made inside the
+        // telescope (`mkFreshExprMVar d`).
         let mut t = crate::infer::infer_type(chk, f)?;
         let scope = C::scope(chk);
+        let mut inner = Vec::new();
         for i in 0..args.len() {
             let w = chk.whnf(t)?;
             let ExprView::Pi(_, d, b, _) = chk.st.expr_view(w) else {
                 return decline("preprocessOutParam: insufficient number of arguments");
             };
             if out.contains(&(i as u32)) {
-                // Lean makes the metavariable inside the telescope, and `mkForallFVars xs` then
-                // replaces it with `?n xs` (`elimMVarDeps`), `?n : ∀ xs, d` made outside it: an
-                // out-param a goal's binders bind can be assigned a term mentioning them.
-                let nty = mk_forall_fvars(chk, &xs, d)?;
-                let n = mk_fresh_expr_mvar(chk, nty, scope.clone());
-                args[i] = chk.st.mk_apps(n, &xs);
+                let m = mk_fresh_expr_mvar(chk, d, scope.clone());
+                inner.push((m, d));
+                args[i] = m;
             }
             t = chk.instantiate_rev(b, &[args[i]]);
+        }
+        // `mkForallFVars xs`: `elimMVarDeps` replaces each of them, in order, with `?n xs`, `?n :
+        // ∀ xs, d` a new metavariable (`elimMVar`, assigning the first `?n xs`): an out-param a
+        // goal's binders bind can be assigned a term mentioning them.
+        if !xs.is_empty() {
+            for (m, d) in inner {
+                let nty = mk_forall_fvars(chk, &xs, d)?;
+                let n = mk_fresh_expr_mvar(chk, nty, scope.clone());
+                let v = chk.st.mk_apps(n, &xs);
+                mctx(chk).assign(m, v);
+            }
         }
         let e = chk.st.mk_apps(f, &args);
         mk_forall_fvars(chk, &xs, e)
