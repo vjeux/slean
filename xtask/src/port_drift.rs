@@ -49,6 +49,10 @@ pub(crate) struct Toolchain {
     /// Each module's initFns that are `IO Unit` actions (no global), in init order: a renamed one
     /// maps by its module and position.
     unnamed_inits: HashMap<String, Vec<String>>,
+    /// The private declarations by their user-facing names (`Lean.F.Score` →
+    /// `_private.Lean.Data.F.0.Lean.F.Score`): a module-system file's declarations are private
+    /// unless `public`, while what is derived from them (an instance) may not be.
+    private_by_user: HashMap<String, String>,
 }
 
 impl Toolchain {
@@ -102,12 +106,17 @@ impl Toolchain {
                 }
             }
         }
+        let private_by_user = decls
+            .keys()
+            .filter_map(|k| user_name(k).map(|u| (u, k.clone())))
+            .collect();
         Ok(Toolchain {
             sysroot,
             decls,
             init_global,
             init_fn,
             unnamed_inits,
+            private_by_user,
         })
     }
 
@@ -116,6 +125,19 @@ impl Toolchain {
     /// name keeps its macro scope at the end (`initFn._lam_0._@.M.123._hygCtx._hyg.2` →
     /// `initFn._@.M.123._hygCtx._hyg.2`): the prefixes are taken before it.
     pub(crate) fn locate(&self, name: &str) -> Option<String> {
+        self.locate_as(name)
+            .or_else(|| self.locate_as(&escaped(name)))
+            .or_else(|| user_name(name).and_then(|n| self.locate(&n)))
+            .or_else(|| self.private_by_user.get(name).cloned())
+            .or_else(|| {
+                let ty = derived_type(name)?;
+                self.locate_as(&ty)
+                    .or_else(|| self.private_by_user.get(&ty).cloned())
+            })
+    }
+
+    /// [`Self::locate`] of the name as written.
+    fn locate_as(&self, name: &str) -> Option<String> {
         let (base, scope) = name.find("._@.").map_or((name, ""), |i| name.split_at(i));
         let mut n = base;
         loop {
@@ -242,13 +264,111 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// The declaration names of a Rust file's `lean_export("<decl>", …)` attributes.
+/// `name` (an export's, components joined by `.`) as Lean prints it, as the release's declaration
+/// ranges are keyed: a component that is no identifier in `«…»` (`«term-_»`), a numeric one bare.
+fn escaped(name: &str) -> String {
+    use slean_ir::name::{Comp, Name};
+    Name::from_comps(
+        name.split('.')
+            .map(|c| match c.parse::<u64>() {
+                Ok(n) if !c.starts_with('0') || c == "0" => Comp::Num(n),
+                _ => Comp::Str(c.into()),
+            })
+            .collect(),
+    )
+    .to_string()
+}
+
+/// The user-facing name of a private one (`_private.M.0.f.unsafe_1` → `f.unsafe_1`): a private
+/// declaration's auxiliaries (an `unsafe` block's, a matcher's, a builtin registration's) of a
+/// public declaration carry the private prefix.
+fn user_name(name: &str) -> Option<String> {
+    let rest = name.strip_prefix("_private.")?;
+    let i = rest.find(".0.")?;
+    Some(rest[i + 3..].to_string())
+}
+
+/// The type a derived instance (`instInhabitedScore`, `instReprFoo.default`), which has no range,
+/// is derived from (`Score`, `Foo`), in its namespace: its source is the type's.
+fn derived_type(name: &str) -> Option<String> {
+    const CLASSES: &[&str] = &[
+        "Inhabited",
+        "Nonempty",
+        "Repr",
+        "BEq",
+        "Hashable",
+        "DecidableEq",
+        "Ord",
+        "ToJson",
+        "FromJson",
+        "ToExpr",
+        "TypeName",
+    ];
+    let comps: Vec<&str> = name.split('.').collect();
+    let (i, ty) = comps.iter().enumerate().find_map(|(i, c)| {
+        let rest = c.strip_prefix("inst")?;
+        CLASSES
+            .iter()
+            .find_map(|k| rest.strip_prefix(k).filter(|t| !t.is_empty()))
+            .map(|t| (i, t))
+    })?;
+    let mut out: Vec<&str> = comps[..i].to_vec();
+    out.push(ty);
+    Some(out.join("."))
+}
+
+/// Where each crate's exports are (crate, declaration) → (file relative to `root`, line, whether
+/// a `lean_const!` defines it): the first `lean_export("<decl>"` of the declaration in the crate's
+/// sources.
+fn export_sites(root: &Path) -> HashMap<(String, String), (String, usize, bool)> {
+    let mut out = HashMap::new();
+    let Ok(dirs) = std::fs::read_dir(root.join("ports")) else {
+        return out;
+    };
+    for d in dirs.flatten() {
+        let krate = d.file_name().to_string_lossy().into_owned();
+        let mut files = Vec::new();
+        rust_files(&d.path().join("src"), &mut files);
+        files.sort();
+        for f in files {
+            let Ok(text) = std::fs::read_to_string(&f) else {
+                continue;
+            };
+            let rel = f.strip_prefix(root).unwrap_or(&f).display().to_string();
+            // Each export with the line its attribute starts on (it may span lines).
+            let lines: Vec<&str> = text.lines().collect();
+            for (i, line) in lines.iter().enumerate() {
+                if !line.contains("lean_export(") {
+                    continue;
+                }
+                let window = lines[i..lines.len().min(i + 4)].join("\n");
+                if let Some(name) = export_names(&window).into_iter().next() {
+                    out.entry((krate.clone(), name)).or_insert_with(|| {
+                        let constant = lines[i.saturating_sub(1)..=i]
+                            .iter()
+                            .any(|l| l.contains("lean_const!"));
+                        (rel.clone(), i + 1, constant)
+                    });
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The declaration names of a Rust file's `lean_export("<decl>", …)` attributes (not those a
+/// comment shows).
 fn export_names(text: &str) -> Vec<String> {
     let mut out = Vec::new();
-    let mut rest = text;
-    while let Some(i) = rest.find("lean_export(") {
-        rest = &rest[i + "lean_export(".len()..];
-        let r = rest.trim_start();
+    let mut at = 0;
+    while let Some(i) = text[at..].find("lean_export(") {
+        let start = at + i;
+        at = start + "lean_export(".len();
+        let line_start = text[..start].rfind('\n').map_or(0, |p| p + 1);
+        if text[line_start..start].trim_start().starts_with("//") {
+            continue;
+        }
+        let r = text[at..].trim_start();
         if let Some(s) = r.strip_prefix('"')
             && let Some(end) = s.find('"')
         {
@@ -386,6 +506,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // module, as the names their uses spell, closed under use by other unported declarations.
     let helpers = changed_helpers(&ports, &b, &t, &mut bfiles, &mut tfiles);
     let mut open = 0usize;
+    // The exports located in neither release (crate, declaration, why), and how many of them no
+    // other check covers.
+    let mut unlocated: Vec<(String, String, &'static str)> = Vec::new();
+    let mut unexplained = 0usize;
     for (krate, decls) in &ports {
         if only.as_ref().is_some_and(|c| c != krate) {
             continue;
@@ -404,6 +528,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 None => {
                     if t.locate(d).is_none() {
                         c.unlocated += 1;
+                        unlocated.push((
+                            krate.clone(),
+                            d.clone(),
+                            "no declaration range in either release",
+                        ));
                     }
                 }
             }
@@ -414,13 +543,29 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             let (module, ((bl0, _), (bl1, _))) = &b.decls[r];
             let Some(btext) = b.text(r, &mut bfiles) else {
                 c.unlocated += 1;
+                for e in entries {
+                    unlocated.push((
+                        krate.clone(),
+                        e.to_string(),
+                        "its range's source file is not in the release",
+                    ));
+                }
                 continue;
             };
             // The target's declaration: the same name, or a renamed initFn's.
             let (r2, ttext) = match t.decls.get(r).and_then(|_| t.text(r, &mut tfiles)) {
                 Some(tt) => (r.to_string(), Some(tt)),
-                None => match b.renamed_in(r, &t) {
-                    Some(r2) => (r2.to_string(), t.text(r2, &mut tfiles)),
+                // A renamed initFn, else what the target locates an export as (a private
+                // declaration moved to another module is renamed with it).
+                None => match b
+                    .renamed_in(r, &t)
+                    .map(str::to_string)
+                    .or_else(|| entries.iter().find_map(|e| t.locate(e)))
+                {
+                    Some(r2) => {
+                        let tt = t.text(&r2, &mut tfiles);
+                        (r2, tt)
+                    }
                     None => (r.to_string(), None),
                 },
             };
@@ -514,6 +659,30 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         total.entries, total.decls, total.changed, total.removed, total.accounted, total.unlocated
     );
     print!("{details}");
+    if !unlocated.is_empty() {
+        let sites = export_sites(&root);
+        println!(
+            "\n{} export(s) located in neither release (port-drift compares no source):",
+            unlocated.len()
+        );
+        for (krate, d, why) in &unlocated {
+            let site = sites.get(&(krate.clone(), d.clone()));
+            let at = site.map(|(f, l, _)| format!("{f}:{l}")).unwrap_or_default();
+            // A closed constant's value is compared with the release's IR by const-check.
+            let checked = site.is_some_and(|s| s.2);
+            if !checked {
+                unexplained += 1;
+            }
+            println!(
+                "- {krate}: `{d}` ({at}): {why}; {}",
+                if checked {
+                    "a lean_const!, whose value const-check compares with the release's IR"
+                } else {
+                    "UNEXPLAINED"
+                }
+            );
+        }
+    }
     if let Some(rev) = &blame_rev {
         println!(
             "\n--blame {rev}: a draft accounting line for each declaration above (check each):\n"
@@ -533,9 +702,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             twice.join("\n- ")
         );
     }
-    if strict && (open > 0 || !twice.is_empty()) {
+    if strict && (open > 0 || !twice.is_empty() || unexplained > 0) {
         return Err(format!(
-            "port-drift (spec 036 FR5): {open} changed or removed ported declaration(s) not accounted for, {} accounted for more than once",
+            "port-drift (spec 036 FR5): {open} changed or removed ported declaration(s) not accounted for, {} accounted for more than once, {unexplained} export(s) located in neither release and unexplained",
             twice.len()
         ));
     }
@@ -1016,6 +1185,39 @@ mod tests {
         ));
         assert!(!is_local_helper("Lean.Meta.reduceExtend", &decls));
         assert!(!is_local_helper("Lean.Compiler.LCNF.Code.toMono", &decls));
+    }
+
+    /// spec 036 FR5: an export the releases' declaration ranges do not key as written is located
+    /// as Lean prints it (`«term-_»`), by its user-facing name when private (an `unsafe` block's
+    /// auxiliary of a public declaration), or as the type a derived instance comes from; a
+    /// comment's `lean_export("…"` is no export.
+    #[test]
+    fn unlocated_exports_map_to_their_release_declarations() {
+        assert_eq!(escaped("term-_"), "«term-_»");
+        assert_eq!(
+            escaped("_private.Lean.M.0.Lean.f"),
+            "_private.Lean.M.0.Lean.f"
+        );
+        assert_eq!(
+            escaped("Lean.Parser.Tactic.Grind.grind_filterGen<=_"),
+            "Lean.Parser.Tactic.Grind.«grind_filterGen<=_»"
+        );
+        assert_eq!(
+            user_name("_private.Lean.Elab.Frontend.0.Lean.Elab.runFrontend.unsafe_1").as_deref(),
+            Some("Lean.Elab.runFrontend.unsafe_1")
+        );
+        assert_eq!(user_name("Lean.f"), None);
+        assert_eq!(
+            derived_type("Lean.FuzzyMatching.instInhabitedScore.default").as_deref(),
+            Some("Lean.FuzzyMatching.Score")
+        );
+        assert_eq!(derived_type("Lean.instance"), None);
+        assert_eq!(
+            export_names(
+                "//! carries `#[lean_obj::lean_export(\"D\", ..)]`\n#[lean_obj::lean_export(\n    \"A.b\",\n)]\n"
+            ),
+            ["A.b"]
+        );
     }
 
     /// spec 036 FR5: the ported declarations are the `lean_export` attributes' names, on one line
