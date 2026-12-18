@@ -1864,6 +1864,32 @@ pub(crate) fn record_search_deps(
     Ok(())
 }
 
+/// The resolution cache entries the native searches have filed for Meta so far: the mark
+/// [`env_rollback`] goes back to ([`slean_meta_arena::ArenaCtx::env_mark`]).
+pub(crate) fn env_mark(chk: &mut slean_kernel::Checker<'_, MetaCtx>) -> usize {
+    pending_tiers(chk).map_or(0, |l| l.pending.len())
+}
+
+/// `checkpointDefEq`'s `s.restore` ([`slean_meta_arena::ArenaCtx::env_rollback`]): the entries
+/// filed since `mark` leave Meta's environment (its persistent tier, which `restore` resets) and
+/// stay in its transient cache (which `restore` keeps).
+pub(crate) fn env_rollback(chk: &mut slean_kernel::Checker<'_, MetaCtx>, mark: usize) {
+    if let Some(l) = pending_tiers(chk) {
+        for (_, _, persist) in l.pending.iter_mut().skip(mark) {
+            *persist = false;
+        }
+    }
+}
+
+/// The [`LeanTiers`] the native searches running file into: the resolution's, else (between the
+/// resolutions an `isDefEq` question runs) the question's.
+fn pending_tiers<'a>(chk: &'a mut slean_kernel::Checker<'_, MetaCtx>) -> Option<&'a mut LeanTiers> {
+    if chk.ctx.synth.as_ref().is_some_and(|s| s.lean.is_some()) {
+        return chk.ctx.synth.as_mut()?.lean.as_deref_mut();
+    }
+    chk.ctx.synth_seed.as_mut()?.lean.as_deref_mut()
+}
+
 /// [`SynthHost::lean_cache_find`]: Meta's `findCachedResult?` for a nested query's raw key (where
 /// Meta can name its variables), then for its `SynthNorm` key (computed on the arena: the search's
 /// own variables are named by position like the question's), whose entry, re-instantiated, also

@@ -70,9 +70,18 @@ pub(crate) fn check_point<C: ArenaCtx>(
     // `checkpointDefEq` empties the transient cache.
     chk.ctx.mctx_mut().def_eq_trans.clear();
     let cp = chk.ctx.mctx().checkpoint();
-    let r = f(chk)?;
+    let env = C::env_mark(chk);
+    let r = match f(chk) {
+        Ok(r) => r,
+        Err(e) => {
+            // `catch ex => s.restore; throw ex`
+            C::env_rollback(chk, env);
+            return Err(e);
+        }
+    };
     if !r {
         chk.ctx.mctx_mut().rollback(cp);
+        C::env_rollback(chk, env);
     }
     Ok(r)
 }

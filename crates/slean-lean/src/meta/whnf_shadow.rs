@@ -761,6 +761,14 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
             || kv.0.iter().any(|(k, _)| *k == pat)
     }
 
+    fn env_mark(chk: &mut slean_kernel::Checker<'_, Self>) -> usize {
+        synth_shadow::env_mark(chk)
+    }
+
+    fn env_rollback(chk: &mut slean_kernel::Checker<'_, Self>, mark: usize) {
+        synth_shadow::env_rollback(chk, mark)
+    }
+
     fn is_nondep_let(chk: &mut slean_kernel::Checker<'_, Self>, x: ExprId) -> bool {
         let TExprView::FVar(FVarId(k)) = chk.st.expr_view(x) else {
             return false;

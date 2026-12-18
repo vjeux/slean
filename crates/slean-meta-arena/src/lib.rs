@@ -1260,6 +1260,17 @@ pub trait ArenaCtx: ReduceCtx {
     /// `checkAssignment` does not unfold it).
     fn is_nondep_let(chk: &mut Checker<'_, Self>, x: ExprId) -> bool;
 
+    /// A mark of Meta's environment as it is now, for [`ArenaCtx::env_rollback`]
+    /// (`checkpointDefEq`'s `saveState`).
+    fn env_mark(_chk: &mut Checker<'_, Self>) -> usize {
+        0
+    }
+
+    /// `checkpointDefEq`'s `s.restore`, when it answers `false` or throws: Meta's environment back
+    /// to `mark`. The persistent resolution cache entries filed since leave it; Meta's transient
+    /// cache, which `restore` keeps, still holds them.
+    fn env_rollback(_chk: &mut Checker<'_, Self>, _mark: usize) {}
+
     /// Whether `let` declarations lie between the free variables `a` and `b` in the local
     /// context (`mkLambdaFVarsWithLetDeps.hasLetDeclsInBetween`).
     fn let_decls_between(chk: &mut Checker<'_, Self>, a: ExprId, b: ExprId) -> bool;
