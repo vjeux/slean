@@ -1199,6 +1199,25 @@ pub fn preload_file(file: &Path) -> Result<usize, IoError> {
     Ok(n)
 }
 
+/// spec 042 FR4: the names of the modules the header of `file` imports, sorted: what a fork
+/// server's import parent serves; `None` when the header cannot be read.
+pub fn header_key(file: &Path) -> Option<Vec<String>> {
+    use lean_types::lean::setup::{ImportApi as _, ModuleHeaderApi as _};
+    let text = std::fs::read_to_string(file).ok()?;
+    let header = crate::elab::parse_imports_fast::parse_imports_prime(
+        LString::new(&text),
+        LString::new(&file.to_string_lossy()),
+    )
+    .ok()?;
+    let mut key: Vec<String> = header
+        .imports()
+        .iter()
+        .filter_map(|i| crate::env::native_slean::dotted(i.module()))
+        .collect();
+    key.sort();
+    Some(key)
+}
+
 /// What a walk of [`preload_file`] learned of a module held by a pack: the pack, its content id
 /// then, the module's row and the modules it imports.
 #[derive(Clone)]
