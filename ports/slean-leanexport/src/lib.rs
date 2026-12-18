@@ -1,6 +1,6 @@
 //! Lean's `leanexport` tool in Rust: ports of lean4 `src/LeanExport.lean`,
 //! `src/LeanExport/Basic.lean` (the lean4export NDJSON writer) and `src/LeanExport/Parse.lean`
-//! (its reader), v4.36.0 (Copyright (c) 2025 Lean FRO, LLC, Apache 2.0), swapped in for the
+//! (its reader), v4.37.0 (Copyright (c) 2025 Lean FRO, LLC, Apache 2.0), swapped in for the
 //! compiled modules of `libLeanExport.a`. `slean-olean`'s `export` module writes the same format
 //! from `.olean` files directly.
 

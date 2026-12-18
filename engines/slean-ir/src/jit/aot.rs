@@ -1,6 +1,6 @@
 //! Ahead-of-time compilation: each Lean module's IR becomes an object file that a shared
 //! library links, with the C symbols and module initialization functions of Lean's C backend
-//! (`src/Lean/Compiler/LCNF/EmitC.lean`, Lean v4.36.0), so that `lean --load-dynlib` (or slean)
+//! (`src/Lean/Compiler/LCNF/EmitC.lean`, Lean v4.37.0), so that `lean --load-dynlib` (or slean)
 //! runs a package's code natively: `runModInit` finds `initialize_<pkg>_<Module>`, and the
 //! interpreter finds every function under its symbol.
 //!

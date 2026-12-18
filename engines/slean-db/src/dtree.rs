@@ -1,7 +1,7 @@
 //! Discrimination-tree indexes (instances, simp sets): one global trie per index over every
 //! module of the closure, from which any environment's view is derived exactly as Lean builds
 //! it with `DiscrTree.insertKeyValue` in `addImportedFn` (lean4 `src/Lean/Meta/DiscrTree/
-//! Basic.lean`, `src/Lean/Data/PersistentHashMap.lean`, v4.36.0):
+//! Basic.lean`, `src/Lean/Data/PersistentHashMap.lean`, v4.37.0):
 //! - a node exists in an environment iff a value of one of its modules lies in its subtree
 //!   (each node keeps the sorted list of those modules);
 //! - children are in Lean's array order, sorted by `Key.lt` (`Name.quickLt` for constants);

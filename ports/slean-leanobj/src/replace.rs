@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/kernel/replace_fn.cpp` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/kernel/replace_fn.cpp` (Copyright Microsoft Corporation,
 //! Apache 2.0): rebuild an expression by a callback on each subterm, caching the results for
 //! shared subterms, and `Expr.replaceImpl` (`lean_replace_expr`).
 

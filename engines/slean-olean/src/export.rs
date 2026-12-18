@@ -1,6 +1,6 @@
 //! `slean export`: the lean4export NDJSON of declarations read from `.olean` files, as the
 //! toolchain's `leanexport` writes it (port of lean4 `src/LeanExport/Basic.lean` and
-//! `src/LeanExport.lean`, v4.36.0), byte for byte.
+//! `src/LeanExport.lean`, v4.37.0), byte for byte.
 //!
 //! What has to be reproduced exactly:
 //! - the environment `importModules` builds: modules in `importModulesCore` order, constants

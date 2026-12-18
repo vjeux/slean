@@ -1,6 +1,6 @@
 //! The evaluation-based checker: normalization by evaluation over hash-consed values.
 //!
-//! The kernel's logic is Lean 4's (`src/kernel/type_checker.cpp`, `inductive.cpp`, v4.36.0,
+//! The kernel's logic is Lean 4's (`src/kernel/type_checker.cpp`, `inductive.cpp`, v4.37.0,
 //! as ported in [`crate::tc`]); what changes is the representation. Terms are never built:
 //! a term is evaluated in an environment of values into a weak-head form (a value), with
 //! closures for binders, so beta reduction is an environment push and universe

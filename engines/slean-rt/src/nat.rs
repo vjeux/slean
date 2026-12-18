@@ -1,6 +1,6 @@
 //! Big natural numbers: the out-of-line `Nat` entries of Lean's runtime, which `lean.h`'s inline
 //! functions call when an argument is a big number or a result overflows. Ported from
-//! `src/runtime/object.cpp` and `src/runtime/mpz.cpp` of Lean v4.36.0 (Copyright Microsoft
+//! `src/runtime/object.cpp` and `src/runtime/mpz.cpp` of Lean v4.37.0 (Copyright Microsoft
 //! Corporation, Apache 2.0), as slean-rt had them (engines/slean-rt/src/nat.rs), over lean-obj's
 //! `Nat` limbs. Results are Lean's for every input, small or big, and so is which result is a
 //! new object: `big_mod` of a smaller big number builds a new one, as `mpz_to_nat` does.

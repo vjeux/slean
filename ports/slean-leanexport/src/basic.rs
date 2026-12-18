@@ -1,4 +1,4 @@
-//! Port of lean4 `src/LeanExport/Basic.lean` (v4.36.0; Copyright (c) 2025 Lean FRO, LLC,
+//! Port of lean4 `src/LeanExport/Basic.lean` (v4.37.0; Copyright (c) 2025 Lean FRO, LLC,
 //! Apache 2.0): the lean4export NDJSON writer.
 
 use lean_obj::{LString, Nat};

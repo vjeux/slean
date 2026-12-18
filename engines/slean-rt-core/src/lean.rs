@@ -1,4 +1,4 @@
-//! Rust mirror of Lean v4.36.0's `lean.h`: the object layout and the `static inline` functions,
+//! Rust mirror of Lean v4.37.0's `lean.h`: the object layout and the `static inline` functions,
 //! with the same names and semantics, plus re-exports of every runtime function `lean.h` declares.
 //! Ported from `src/include/lean/lean.h` (Lean 4, Apache 2.0).
 

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/kernel/expr_eq_fn.cpp` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/kernel/expr_eq_fn.cpp` (Copyright Microsoft Corporation,
 //! Apache 2.0): structural equality of expressions, `Expr.eqv` (binder names and infos
 //! ignored) and `Expr.equal` (compared), with a cache of pairs of shared subterms.
 

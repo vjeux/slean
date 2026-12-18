@@ -1,4 +1,4 @@
-//! Port of `LeanExport.dumpConstant` from lean4 `src/LeanExport/Basic.lean` (v4.36.0;
+//! Port of `LeanExport.dumpConstant` from lean4 `src/LeanExport/Basic.lean` (v4.37.0;
 //! Copyright (c) 2025 Lean FRO, LLC, Apache 2.0): a constant and, first, every constant it
 //! uses, as lean4export NDJSON lines; inductive types with their constructors and recursors as
 //! one block.

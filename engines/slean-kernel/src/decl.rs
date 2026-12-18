@@ -1,7 +1,7 @@
 //! Checking declarations: axioms, definitions, theorems, opaque constants, quotients and
 //! inductive blocks as an export states them.
 //!
-//! Ported from Lean 4's `src/kernel/environment.cpp` and `quot.cpp` (v4.36.0).
+//! Ported from Lean 4's `src/kernel/environment.cpp` and `quot.cpp` (v4.37.0).
 
 use slean_term::decl::*;
 use slean_term::*;

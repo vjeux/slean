@@ -1,6 +1,6 @@
 //! Writing compacted regions: a port of Lean's `object_compactor` (lean4
 //! `src/runtime/compact.cpp`) and of `lean_compacted_region_save` (`src/library/module.cpp`),
-//! v4.36.0, producing byte-identical `.olean` files.
+//! v4.37.0, producing byte-identical `.olean` files.
 //!
 //! The compactor walks an object graph depth-first, children before parents and fields in
 //! order, and appends each object to one buffer shared by all parts of a chain. Two rules

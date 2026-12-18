@@ -1,7 +1,7 @@
 //! Term utilities: instantiation, abstraction, lifting, universe instantiation.
 //!
 //! Ported from Lean 4's `src/kernel/instantiate.cpp`, `abstract.cpp`, `expr.cpp` and
-//! `local_ctx.cpp` (v4.36.0). Every traversal is a DAG traversal memoized per call, and
+//! `local_ctx.cpp` (v4.37.0). Every traversal is a DAG traversal memoized per call, and
 //! skips subterms whose cached loose bound variable range or flags show that nothing
 //! changes.
 

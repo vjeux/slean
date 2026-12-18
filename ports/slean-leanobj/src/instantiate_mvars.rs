@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/library/instantiate_mvars.cpp` and `src/library/scope_cache.h`
+//! Port of Lean v4.37.0's `src/library/instantiate_mvars.cpp` and `src/library/scope_cache.h`
 //! (Copyright Lean FRO, LLC, Apache 2.0; author Joachim Breitner): `instantiateMVars` in two
 //! passes. Pass 1 instantiates assigned direct metavariables (writing normalized assignments
 //! back to the metavariable context) and level metavariables; pass 2, only when needed,

@@ -1,5 +1,5 @@
 //! Inline code for `extern` functions that `lean.h` defines as static inline functions (Lean
-//! v4.36.0's `src/include/lean/lean.h`): the fixed-width integers, `Nat` with its small-number
+//! v4.37.0's `src/include/lean/lean.h`): the fixed-width integers, `Nat` with its small-number
 //! fast paths, and array access, which compiled code runs in its inner loops. Every other extern
 //! is called through its C symbol or its boxed wrapper.
 

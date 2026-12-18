@@ -1,4 +1,4 @@
-//! C exports of the functions of Lean v4.36.0's `src/kernel/level.cpp` ported in
+//! C exports of the functions of Lean v4.37.0's `src/kernel/level.cpp` ported in
 //! [`slean_leanobj::level`].
 
 use lean_obj::{Nat, Value};

@@ -1,4 +1,4 @@
-//! C export of Lean v4.36.0's `src/kernel/replace_fn.cpp` entry `lean_replace_expr`
+//! C export of Lean v4.37.0's `src/kernel/replace_fn.cpp` entry `lean_replace_expr`
 //! (`Expr.replaceImpl`), ported in [`slean_leanobj::replace`] (arguments borrowed).
 
 use lean_obj::closure::Closure;

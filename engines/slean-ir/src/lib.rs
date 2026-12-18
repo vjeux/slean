@@ -1,7 +1,7 @@
 //! Lean's intermediate representation (λRC, `src/Lean/Compiler/IR/Basic.lean`): loading it from
 //! `.ir` files and `.olean` extensions, interpreting it, and compiling it to native code.
 //!
-//! Targets Lean v4.36.0. Ported Lean code names its source file in each module.
+//! Targets Lean v4.37.0. Ported Lean code names its source file in each module.
 
 pub mod abi;
 pub mod code;

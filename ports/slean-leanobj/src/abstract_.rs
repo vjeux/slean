@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/kernel/abstract.cpp` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/kernel/abstract.cpp` (Copyright Microsoft Corporation,
 //! Apache 2.0): `Expr.abstract` and `abstractRange`, which replace free variables or
 //! metavariables by loose bound variables (the inverse of `instantiate`).
 

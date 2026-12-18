@@ -1,4 +1,4 @@
-//! C exports of Lean v4.36.0's `src/kernel/for_each_fn.cpp` finders, `lean_find_expr`
+//! C exports of Lean v4.37.0's `src/kernel/for_each_fn.cpp` finders, `lean_find_expr`
 //! (`Expr.findImpl?`) and `lean_find_ext_expr` (`Expr.findExtImpl?`), ported in
 //! [`slean_leanobj::for_each`] (arguments borrowed).
 

@@ -1,7 +1,7 @@
 //! IO primitives: standard streams, file handles, errors, environment, time, randomness.
 //! Ported from `src/runtime/io.cpp` (Lean 4, Apache 2.0). Handles wrap C `FILE*` streams, as in
 //! Lean, so buffering behaves identically. Error messages are libuv 1.53.0's `uv_strerror` texts
-//! (the libuv version Lean v4.36.0 bundles).
+//! (the libuv version Lean v4.37.0 bundles).
 
 use crate::abi;
 use crate::frame::{Borrowed, Owned, errno_of};

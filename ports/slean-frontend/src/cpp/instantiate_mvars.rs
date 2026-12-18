@@ -1,4 +1,4 @@
-//! C exports of `instantiateExprMVars`'s and `instantiateLevelMVars`'s kernels (Lean v4.36.0's
+//! C exports of `instantiateExprMVars`'s and `instantiateLevelMVars`'s kernels (Lean v4.37.0's
 //! `src/library/instantiate_mvars.cpp`), ported in [`slean_leanobj::instantiate_mvars`].
 
 use slean_leanobj::obj::*;

@@ -1,4 +1,4 @@
-//! Port of lean4 `src/LeanExport/Parse.lean` (v4.36.0; Copyright (c) 2025 Lean FRO, LLC,
+//! Port of lean4 `src/LeanExport/Parse.lean` (v4.37.0; Copyright (c) 2025 Lean FRO, LLC,
 //! Apache 2.0): the reader for the lean4export NDJSON format, rebuilding a constant map (a plain
 //! `Std.HashMap`, not an `Environment`) from an export `LeanExport.Basic` wrote.
 //!

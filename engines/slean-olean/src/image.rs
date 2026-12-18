@@ -7,7 +7,7 @@
 //! relocates anything: it translates addresses to file offsets on access.
 //!
 //! Object layouts are Lean's (`src/include/lean/lean.h`, `src/runtime/compact.cpp`,
-//! `src/runtime/object.h` of lean4 v4.36.0). Every object starts with an 8-byte header
+//! `src/runtime/object.h` of lean4 v4.37.0). Every object starts with an 8-byte header
 //! `{ m_rc: i32 (0 in a region), m_cs_sz: u16, m_other: u8, m_tag: u8 }`.
 
 use crate::error::{Error, Result, corrupt};

@@ -1,4 +1,4 @@
-//! An LRAT checker with the verdicts of Lean v4.36.0's `Std.Tactic.BVDecide.LRAT.check`
+//! An LRAT checker with the verdicts of Lean v4.37.0's `Std.Tactic.BVDecide.LRAT.check`
 //! (`Std.Tactic.BVDecide.LRAT.Internal.check`, src/Std/Tactic/BVDecide/LRAT/Internal/Checker.lean
 //! and the files it imports; Copyright (c) 2026 Lean FRO, LLC, Apache 2.0), over flat buffers.
 //!

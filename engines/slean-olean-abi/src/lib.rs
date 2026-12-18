@@ -1,6 +1,6 @@
 //! Lean's compacted-region externs in Rust: `lean_compacted_region_read`, `_save` and `_free`
 //! (`Lean.CompactedRegion`, lean4 `src/library/module.cpp` and `src/runtime/compact.cpp`,
-//! v4.36.0), the I/O of `.olean` files for Lean's frontend running on slean.
+//! v4.37.0), the I/O of `.olean` files for Lean's frontend running on slean.
 //!
 //! - [`live::LiveGraph`] views live Lean objects as a [`slean_olean::writer::ObjGraph`], so
 //!   saving uses slean-olean's compactor, which writes Lean's `.olean` files byte for byte.

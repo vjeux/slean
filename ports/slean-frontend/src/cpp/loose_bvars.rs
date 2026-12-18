@@ -1,4 +1,4 @@
-//! C exports of the loose bound variable functions of Lean v4.36.0's `src/kernel/expr.cpp`
+//! C exports of the loose bound variable functions of Lean v4.37.0's `src/kernel/expr.cpp`
 //! ported in [`slean_leanobj::loose_bvars`] (arguments borrowed).
 
 use lean_obj::Nat;

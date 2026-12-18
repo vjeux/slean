@@ -1,6 +1,6 @@
 //! Universe levels: normalization, equivalence and the `≥` test.
 //!
-//! Ported from Lean 4's `src/kernel/level.cpp` (v4.36.0).
+//! Ported from Lean 4's `src/kernel/level.cpp` (v4.37.0).
 
 use slean_term::*;
 

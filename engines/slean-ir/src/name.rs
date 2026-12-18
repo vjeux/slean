@@ -2,7 +2,7 @@
 //!
 //! Printing is a port of `src/Init/Data/ToString/Name.lean` and the character classes of
 //! `src/Init/Meta/Defs.lean`; mangling is a port of `src/Lean/Compiler/NameMangling.lean`
-//! (Lean v4.36.0).
+//! (Lean v4.37.0).
 
 use std::fmt::{self, Write};
 use std::sync::Arc;

@@ -1,7 +1,7 @@
 //! Native code for IR declarations with Cranelift (milestone I2).
 //!
 //! Each declaration becomes a function with the C ABI that Lean's C backend gives it
-//! (`src/Lean/Compiler/LCNF/EmitC.lean`, Lean v4.36.0): parameters of their C types with `void`
+//! (`src/Lean/Compiler/LCNF/EmitC.lean`, Lean v4.37.0): parameters of their C types with `void`
 //! parameters omitted, a `lean_object**` array for boxed functions of more than 16 parameters,
 //! and the IR's `_boxed` declarations for closures and the boxed ABI. Compiled functions call
 //! functions with native code (Lean's compiled libraries, or functions compiled here) directly

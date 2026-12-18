@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/kernel/instantiate.cpp` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/kernel/instantiate.cpp` (Copyright Microsoft Corporation,
 //! Apache 2.0): `Expr.instantiate`, `instantiate1`, `instantiateRev`, `instantiateRange` and
 //! `instantiateRevRange`, which substitute loose bound variables.
 

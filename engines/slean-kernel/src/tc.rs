@@ -1,6 +1,6 @@
 //! The type checker: type inference, weak head normalization and definitional equality.
 //!
-//! A port of Lean 4's `src/kernel/type_checker.cpp` (v4.36.0), with the recursor and
+//! A port of Lean 4's `src/kernel/type_checker.cpp` (v4.37.0), with the recursor and
 //! quotient reduction of `inductive.h` and `quot.h`, on hash-consed terms: caches are
 //! keyed by 32-bit ids and structural equality is id equality.
 

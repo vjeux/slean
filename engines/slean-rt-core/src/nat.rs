@@ -1,6 +1,6 @@
 //! Arbitrary-precision `Nat` and `Int` (the `lean_nat_big_*` / `lean_int_big_*` functions).
 //!
-//! Big numbers are `LeanMPZ` objects laid out like Lean v4.36.0's GMP-based `mpz_object`
+//! Big numbers are `LeanMPZ` objects laid out like Lean v4.37.0's GMP-based `mpz_object`
 //! (`{header; int _mp_alloc; int _mp_size; mp_limb_t *_mp_d}`, sign in `_mp_size`), with the limbs
 //! stored inline right after the object, which is also how compacted regions (.olean files) store
 //! them. Semantics follow `src/runtime/object.cpp` and `src/runtime/mpz.cpp` (Lean 4, Apache 2.0).

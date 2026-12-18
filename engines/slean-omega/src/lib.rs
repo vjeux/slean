@@ -1,4 +1,4 @@
-//! `omega`'s elimination over flat integer vectors: a port of Lean v4.36.0's
+//! `omega`'s elimination over flat integer vectors: a port of Lean v4.37.0's
 //! `Problem.elimination` and what it calls (`runOmega`, `solveEqualities`, `solveEasyEquality`,
 //! `fourierMotzkin`, `addConstraint`, `insertConstraint`, `Fact.combo`, `Fact.tidy`:
 //! src/Lean/Elab/Tactic/Omega/Core.lean), with Init/Omega/Constraint.lean's and IntList.lean's

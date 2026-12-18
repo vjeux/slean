@@ -1,5 +1,5 @@
 //! Strings and UTF-8 positions. Ported from `src/runtime/object.cpp` (strings) and
-//! `src/runtime/utf8.cpp` of Lean v4.36.0 (Copyright Microsoft Corporation, Apache 2.0), as
+//! `src/runtime/utf8.cpp` of Lean v4.37.0 (Copyright Microsoft Corporation, Apache 2.0), as
 //! slean-rt had them (engines/slean-rt/src/string.rs). Lean strings are UTF-8 with a cached
 //! character count; positions are byte offsets (`String.Pos.Raw`, represented as its `Nat`), and a
 //! position that is past the end, inside a character or too big for a `usize` is handled exactly

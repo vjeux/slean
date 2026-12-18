@@ -1,4 +1,4 @@
-//! C exports of the functions of Lean v4.36.0's `src/library/expr_lt.cpp` ported in
+//! C exports of the functions of Lean v4.37.0's `src/library/expr_lt.cpp` ported in
 //! [`slean_leanobj::expr_lt`] (arguments borrowed).
 
 use slean_leanobj::obj::Expr;

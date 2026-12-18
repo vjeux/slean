@@ -1,5 +1,5 @@
 //! Port of `LeanExport.initState`, `LeanExport.M.run` and `LeanExport.dumpEnv` from lean4
-//! `src/LeanExport/Basic.lean` (v4.36.0; Copyright (c) 2025 Lean FRO, LLC, Apache 2.0): the
+//! `src/LeanExport/Basic.lean` (v4.37.0; Copyright (c) 2025 Lean FRO, LLC, Apache 2.0): the
 //! exporter's state, and the export of an environment.
 
 use crate::basic::{IoError, M};

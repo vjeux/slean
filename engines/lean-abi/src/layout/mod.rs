@@ -1,4 +1,4 @@
-//! Lean's constructor object layout, as `setCtorLayout` computes it (Lean v4.36.0,
+//! Lean's constructor object layout, as `setCtorLayout` computes it (Lean v4.37.0,
 //! `src/Lean/Compiler/LCNF/ToImpureType.lean`; Copyright Lean FRO, LLC, Apache 2.0): the
 //! constructor's object fields first, in their order, then its `USize` fields, then its other
 //! scalars by size (the 8-byte ones, then 4, 2 and 1), each group in field order. Shared by

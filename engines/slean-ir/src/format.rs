@@ -1,5 +1,5 @@
 //! Textual IR, identical to Lean's `toString` on IR declarations (port of
-//! `src/Lean/Compiler/IR/Format.lean`, Lean v4.36.0).
+//! `src/Lean/Compiler/IR/Format.lean`, Lean v4.37.0).
 
 use std::fmt::{self, Display, Write};
 

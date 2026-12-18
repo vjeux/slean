@@ -1,4 +1,4 @@
-//! Port of parts of Lean v4.36.0's `src/kernel/level.cpp` (Copyright Microsoft Corporation,
+//! Port of parts of Lean v4.37.0's `src/kernel/level.cpp` (Copyright Microsoft Corporation,
 //! Apache 2.0): `Level.mkData` (the hash, depth and has-mvar/param flags stored in every
 //! `Level` object), level equality, and the simplifying constructors `mk_max`/`mk_imax`.
 

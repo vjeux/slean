@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/library/dynlib.cpp` (Copyright Microsoft Corporation, Apache
+//! Port of Lean v4.37.0's `src/library/dynlib.cpp` (Copyright Microsoft Corporation, Apache
 //! 2.0; authors Leonardo de Moura, Mac Malone): `Lean.Dynlib.load`, `get?` and
 //! `Symbol.runAsInit` on `dlopen`/`dlsym` (Linux).
 

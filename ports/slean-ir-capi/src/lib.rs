@@ -1,4 +1,4 @@
-//! The C entry points of Lean's interpreter (`src/library/ir_interpreter.cpp`, Lean v4.36.0), so
+//! The C entry points of Lean's interpreter (`src/library/ir_interpreter.cpp`, Lean v4.37.0), so
 //! that a binary linking Lean's compiled frontend can use slean-ir instead of the C++
 //! interpreter: `lean_eval_const`, `lean_eval_main`, `lean_run_init` and `lean_run_mod_init_core`.
 //!

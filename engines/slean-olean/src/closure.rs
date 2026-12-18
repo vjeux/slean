@@ -1,5 +1,5 @@
 //! Import closures: finding module files and ordering modules the way Lean's
-//! `importModulesCore` does (lean4 `src/Lean/Environment.lean`, v4.36.0).
+//! `importModulesCore` does (lean4 `src/Lean/Environment.lean`, v4.37.0).
 //!
 //! Lean visits imports depth-first and appends a module after all of its imports, so a
 //! module's index (`ModuleIdx`) comes after every module it depends on. When two modules

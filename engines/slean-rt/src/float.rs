@@ -1,6 +1,6 @@
 //! Floats: the entries of Lean's runtime that build objects from `Float`/`Float32` values
 //! (printing, `frexp`) or read an `Int` (`scaleB`). Ported from `src/runtime/object.cpp` of Lean
-//! v4.36.0 (Copyright Microsoft Corporation, Apache 2.0), as slean-rt had them
+//! v4.37.0 (Copyright Microsoft Corporation, Apache 2.0), as slean-rt had them
 //! (engines/slean-rt/src/float.rs), whose C library arithmetic (`frexp`, `scalbn`) they reuse.
 
 use lean_obj::{Int, LString};

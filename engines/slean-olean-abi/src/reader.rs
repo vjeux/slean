@@ -1,5 +1,5 @@
 //! Loading a region file: the file handling of `lean_compacted_region_read` (lean4
-//! `src/library/module.cpp`) and `region_reader` (`src/runtime/compact.cpp`), v4.36.0.
+//! `src/library/module.cpp`) and `region_reader` (`src/runtime/compact.cpp`), v4.37.0.
 //!
 //! The file is mapped copy-on-write at the base address its header names; when that fails it is
 //! read into a heap buffer. Unless the region and all its dependency regions sit at their base

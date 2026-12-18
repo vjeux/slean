@@ -1,5 +1,5 @@
 //! Lean's λRC intermediate representation, mirroring `src/Lean/Compiler/IR/Basic.lean` (Lean
-//! v4.36.0).
+//! v4.37.0).
 //!
 //! Function bodies are stored flattened (`FnBody::flatten` in Lean): a run of non-terminal
 //! instructions followed by one terminal, so long bodies need no deep recursion.

@@ -1,4 +1,4 @@
-//! C exports of the functions of Lean v4.36.0's `src/kernel/abstract.cpp` ported in
+//! C exports of the functions of Lean v4.37.0's `src/kernel/abstract.cpp` ported in
 //! [`slean_leanobj::abstract_`] (arguments borrowed).
 
 use lean_obj::{LArray, Nat};

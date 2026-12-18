@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/kernel/for_each_fn.cpp` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/kernel/for_each_fn.cpp` (Copyright Microsoft Corporation,
 //! Apache 2.0): traversals visiting each subterm, skipping shared subterms already visited,
 //! and `Expr.findImpl?`/`findExtImpl?` (`lean_find_expr`, `lean_find_ext_expr`).
 

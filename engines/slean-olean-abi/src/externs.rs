@@ -1,4 +1,4 @@
-//! The C symbols of `Lean.CompactedRegion` (lean4 `src/library/module.cpp`, v4.36.0):
+//! The C symbols of `Lean.CompactedRegion` (lean4 `src/library/module.cpp`, v4.37.0):
 //! `lean_compacted_region_save`, `lean_compacted_region_read`, `lean_compacted_region_free`.
 //!
 //! Error messages, file names and layouts are Lean's. Saving goes through slean-olean's

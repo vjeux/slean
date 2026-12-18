@@ -1,4 +1,4 @@
-//! Port of the loose bound variable functions of Lean v4.36.0's `src/kernel/expr.cpp`
+//! Port of the loose bound variable functions of Lean v4.37.0's `src/kernel/expr.cpp`
 //! (Copyright Microsoft Corporation, Apache 2.0): `Expr.hasLooseBVar`, `lowerLooseBVars` and
 //! `liftLooseBVars`.
 

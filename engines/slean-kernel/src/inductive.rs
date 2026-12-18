@@ -1,7 +1,7 @@
 //! Inductive types: checking a (mutual, nested) inductive declaration and generating
 //! its constructors and recursors.
 //!
-//! A port of Lean 4's `src/kernel/inductive.cpp` (v4.36.0): `add_inductive_fn`,
+//! A port of Lean 4's `src/kernel/inductive.cpp` (v4.37.0): `add_inductive_fn`,
 //! `elim_nested_inductive_fn`, `check_uniform_ind_occs` and the restoration of nested
 //! occurrences.
 

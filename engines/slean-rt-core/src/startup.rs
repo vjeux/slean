@@ -1,5 +1,5 @@
 //! The `lean` executable's startup (`lean_main`) and `lean_initialize`. Ported from Lean
-//! v4.36.0's `src/util/shell.cpp` and `src/initialize/init.cpp` (Copyright Microsoft
+//! v4.37.0's `src/util/shell.cpp` and `src/initialize/init.cpp` (Copyright Microsoft
 //! Corporation, Apache 2.0).
 //!
 //! Lean's C++ module initializers (`initialize_util_module`, `initialize_kernel_module`,

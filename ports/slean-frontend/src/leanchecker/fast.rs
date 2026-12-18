@@ -1,6 +1,6 @@
 //! spec 014 FR16: `leanchecker`'s checks on the evaluation-based kernel.
 //!
-//! The reference (lean4 `src/LeanChecker.lean`, v4.36.0) imports, for every target module, the
+//! The reference (lean4 `src/LeanChecker.lean`, v4.37.0) imports, for every target module, the
 //! environment of its imports and replays the module's own constants into it through Lean's
 //! kernel (`replayFromImports`, `Lean.Kernel.Environment.replay`, lean4 `src/Lean/Replay.lean`),
 //! or with `--fresh` replays every constant of the one target's closure into an empty

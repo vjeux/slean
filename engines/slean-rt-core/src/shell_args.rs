@@ -1,5 +1,5 @@
 //! The `lean` executable's command line: its options (`g_long_options` and `g_opt_str` of Lean
-//! v4.36.0's `src/util/shell.cpp`, Copyright Microsoft Corporation, Apache 2.0), parsed with the C
+//! v4.37.0's `src/util/shell.cpp`, Copyright Microsoft Corporation, Apache 2.0), parsed with the C
 //! library's `getopt_long` on Unix.
 
 #[cfg(unix)]

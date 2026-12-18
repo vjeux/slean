@@ -1,4 +1,4 @@
-//! The IR interpreter: a port of `src/library/ir_interpreter.cpp` (Lean v4.36.0) over compiled
+//! The IR interpreter: a port of `src/library/ir_interpreter.cpp` (Lean v4.37.0) over compiled
 //! [`Code`].
 //!
 //! Values live in a homogeneous stack of 64-bit slots holding either an unboxed scalar or an object
