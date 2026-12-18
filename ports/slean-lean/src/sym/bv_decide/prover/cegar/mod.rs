@@ -7,6 +7,7 @@ pub mod epr;
 pub mod function;
 pub mod lemmas;
 pub mod red_args;
+pub mod subsolver;
 
 // ----- `Lean/Meta/Tactic/BVDecide/Prover/Cegar.lean`: the lemmas-on-demand solver of
 // `bv_decide`.

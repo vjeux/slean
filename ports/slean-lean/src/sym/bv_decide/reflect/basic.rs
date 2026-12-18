@@ -486,6 +486,11 @@ crate::name! {
     PACKED_BIT_VEC_MK = "Std.Tactic.BVDecide.BVExpr.PackedBitVec.mk",
 }
 
+/// `({} : State)`: no atoms, no caches, an empty theory state.
+pub(crate) fn default_state() -> lean_types::lean::meta::tactic::bv_decide::reflect::basic::State {
+    empty_state(<lean_types::lean::meta::tactic::bv_decide::epr::basic::EprBvProblem as lean_types::derive::Inhabited>::default_value())
+}
+
 /// `{ theoryState := { eprState := { problem := epr } } }`: no atoms, no caches, and a theory
 /// state empty but for the EPR problem.
 fn empty_state(

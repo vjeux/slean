@@ -28,12 +28,12 @@ fn pow2(w: &Nat) -> Nat {
 }
 
 /// `BitVec.ofNat w x`: `x % 2^w`.
-fn of_nat(w: &Nat, x: &Nat) -> Nat {
+pub(crate) fn of_nat(w: &Nat, x: &Nat) -> Nat {
     x.modulo(&pow2(w))
 }
 
 /// `x <<< s` at width `w` (0 once `s` reaches `w`, without building `2^s`).
-fn shl(w: &Nat, x: &Nat, s: &Nat) -> Nat {
+pub(crate) fn shl(w: &Nat, x: &Nat, s: &Nat) -> Nat {
     if s >= w {
         nat(0)
     } else {
@@ -42,12 +42,12 @@ fn shl(w: &Nat, x: &Nat, s: &Nat) -> Nat {
 }
 
 /// `x >>> s` (0 once `s` reaches `w`).
-fn shr(w: &Nat, x: &Nat, s: &Nat) -> Nat {
+pub(crate) fn shr(w: &Nat, x: &Nat, s: &Nat) -> Nat {
     if s >= w { nat(0) } else { x.shiftr(s) }
 }
 
 /// `x.getLsbD i`: bit `i` of the value.
-fn test_bit(x: &Nat, i: &Nat) -> bool {
+pub(crate) fn test_bit(x: &Nat, i: &Nat) -> bool {
     !x.shiftr(i).land(&nat(1)).is_zero()
 }
 
@@ -62,7 +62,7 @@ fn not(w: &Nat, x: &Nat) -> Nat {
 }
 
 /// `BitVec.sshiftRight x s`: `.ofInt w (x.toInt >>> s)`, the sign bit copied in.
-fn sshr(w: &Nat, x: &Nat, s: &Nat) -> Nat {
+pub(crate) fn sshr(w: &Nat, x: &Nat, s: &Nat) -> Nat {
     if msb(w, x) {
         // `x.toInt = x - 2^w < 0`: its floor shift is `~~~((~~~x) >>> s)`.
         not(w, &shr(w, &not(w, x), s))
@@ -102,7 +102,7 @@ fn rotate_right(w: &Nat, x: &Nat, n: &Nat) -> Nat {
 
 /// The widths the bit-at-a-time operations walk (`reverse`, `clz`, `cpop`): a width past 64 bits
 /// is past any value's bits a machine holds.
-fn small_width(w: &Nat) -> u64 {
+pub(crate) fn small_width(w: &Nat) -> u64 {
     w.to_u64()
         .unwrap_or_else(|| panic!("evalEfficient: a {w}-bit vector walked bit by bit"))
 }
@@ -146,7 +146,7 @@ fn cpop(w: &Nat, x: &Nat) -> Nat {
 }
 
 /// `BVBinOp.eval op x y` at width `w`.
-fn bin_op(op: BVBinOp, w: &Nat, x: &Nat, y: &Nat) -> Nat {
+pub(crate) fn bin_op(op: BVBinOp, w: &Nat, x: &Nat, y: &Nat) -> Nat {
     match op {
         BVBinOp::And => x.land(y),
         BVBinOp::Or => x.lor(y),
@@ -160,7 +160,7 @@ fn bin_op(op: BVBinOp, w: &Nat, x: &Nat, y: &Nat) -> Nat {
 }
 
 /// `BVUnOp.eval op x` at width `w`.
-fn un_op(op: &BVUnOp, w: &Nat, x: &Nat) -> Nat {
+pub(crate) fn un_op(op: &BVUnOp, w: &Nat, x: &Nat) -> Nat {
     match op.view() {
         BVUnOpView::Not => not(w, x),
         BVUnOpView::RotateLeft { n } => rotate_left(w, x, n),
