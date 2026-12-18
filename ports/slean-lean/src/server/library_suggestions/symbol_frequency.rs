@@ -77,6 +77,20 @@ fn cache(r: &Obj, map: &FrequencyMap) {
     cache_ref(r).set(LOption::some(map.clone()).into_obj());
 }
 
+/// spec 031 FR66: clears the process-global library-suggestion caches between `lean --lake-worker`
+/// requests so one module's `localSymbolFrequencyMapRef` never leaks into the next module's
+/// `symbolFrequency` `.olean` extension entries (and imported maps don't outlive their environment).
+pub fn reset_caches() {
+    let none = LOption::<Obj>::none().into_obj();
+    for r in [
+        crate::lean_globals::lean::library_suggestions::symbol_frequency::LOCAL_SYMBOL_FREQUENCY_MAP_REF.get(),
+        crate::lean_globals::lean::library_suggestions::symbol_frequency::SYMBOL_FREQUENCY_MAP_REF.get(),
+        crate::lean_globals::lean::library_suggestions::sine_qua_non::SINE_QUA_NON_TRIGGERS_REF.get(),
+    ] {
+        cache_ref(r).set(none.clone());
+    }
+}
+
 /// `Lean.LibrarySuggestions.localSymbolFrequencyMap`: for each constant, the number of the current
 /// module's theorems (not denied premises) whose statement mentions it, ignoring instance arguments
 /// and proofs.

@@ -189,8 +189,11 @@ fn serve(req: &Json) -> Result<Ran, String> {
         })
         .collect();
     // As `lean` starts: initializers run when importing (the previous run's import, through
-    // `withImporting`, turned them off at its end).
+    // `withImporting`, turned them off at its end), and v4.34's process-global library-suggestion
+    // caches start empty so one module's `localSymbolFrequencyMapRef` never leaks into the next
+    // module's `.olean` (spec 031 FR66).
     slean_lean::data::util::importing_flag::enable_initializers_execution();
+    slean_lean::server::library_suggestions::symbol_frequency::reset_caches();
     let exit = slean_rt::startup::run_shell(&argv);
     // The background saves of the library-search index, as `lean` writes them after its main.
     slean_lean::meta::exact_index::finish_saves();
