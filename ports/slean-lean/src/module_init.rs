@@ -9423,6 +9423,17 @@ lean_obj::lean_module_init! {
             exported l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_ToInt_0__Lean_Meta_Grind_Arith_Cutsat_intRfl,
         ];
     }
+    "Lean.Meta.Tactic.Grind.Arith.Cutsat.ToIntInfo" {
+        imports ["Lean.Meta.Tactic.Grind.Arith.Util"];
+        steps [
+            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedSymbolicBound_default,
+            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedSymbolicBound,
+            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedSymbolicIntInterval_default,
+            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedSymbolicIntInterval,
+            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedToIntInfo_default,
+            exported l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedToIntInfo,
+        ];
+    }
     "Lean.Meta.Tactic.Grind.Arith.Cutsat.Types" {
         imports [
             "Init.Data.Int.Linear",

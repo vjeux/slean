@@ -15,7 +15,8 @@ pub struct ToIntThms {
 }
 
 #[lean_obj::lean_struct("Lean.Meta.Grind.Arith.Cutsat.SymbolicBound")]
-#[derive(lean_obj::LeanInhabited)]
+#[derive(LeanInhabited)]
+#[lean(default = <SymbolicBound as SymbolicBoundApi>::mk(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::Option<lean_obj::Int> as crate::OptionApi<_>>::none()))]
 pub struct SymbolicBound {
     val: crate::lean::expr::Expr,
     #[lean("ival?")]
@@ -23,7 +24,8 @@ pub struct SymbolicBound {
 }
 
 #[lean_obj::lean_enum("Lean.Meta.Grind.Arith.Cutsat.SymbolicIntInterval")]
-#[derive(lean_obj::LeanInhabited)]
+#[derive(LeanInhabited)]
+#[lean(default = <SymbolicIntInterval as SymbolicIntIntervalApi>::ii())]
 pub enum SymbolicIntInterval {
     Co {
         lo: crate::lean::meta::tactic::grind::arith::cutsat::to_int_info::SymbolicBound,
@@ -39,7 +41,8 @@ pub enum SymbolicIntInterval {
 }
 
 #[lean_obj::lean_struct("Lean.Meta.Grind.Arith.Cutsat.ToIntInfo")]
-#[derive(lean_obj::LeanInhabited)]
+#[derive(LeanInhabited)]
+#[lean(default = <ToIntInfo as ToIntInfoApi>::mk(lean_obj::Nat::from_u64(0), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::level::Level as crate::derive::Inhabited>::default_value(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <SymbolicIntInterval as crate::derive::Inhabited>::default_value(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none(), <crate::Option<crate::Option<crate::lean::expr::Expr>> as crate::OptionApi<_>>::none(), <crate::Option<crate::Option<crate::lean::expr::Expr>> as crate::OptionApi<_>>::none(), <crate::Option<crate::Option<crate::lean::expr::Expr>> as crate::OptionApi<_>>::none(), <crate::Option<crate::Option<crate::lean::expr::Expr>> as crate::OptionApi<_>>::none(), <crate::Option<ToIntThms> as crate::OptionApi<_>>::none(), <crate::Option<ToIntThms> as crate::OptionApi<_>>::none(), <crate::Option<crate::Option<crate::lean::expr::Expr>> as crate::OptionApi<_>>::none(), <crate::Option<crate::Option<crate::lean::expr::Expr>> as crate::OptionApi<_>>::none(), <crate::Option<crate::Option<crate::lean::expr::Expr>> as crate::OptionApi<_>>::none(), <crate::Option<crate::Option<crate::lean::expr::Expr>> as crate::OptionApi<_>>::none(), <crate::Option<crate::Option<crate::lean::expr::Expr>> as crate::OptionApi<_>>::none(), <crate::Option<crate::Option<crate::lean::expr::Expr>> as crate::OptionApi<_>>::none(), <crate::Option<crate::Option<crate::lean::expr::Expr>> as crate::OptionApi<_>>::none()))]
 pub struct ToIntInfo {
     id: lean_obj::Nat,
     r#type: crate::lean::expr::Expr,
