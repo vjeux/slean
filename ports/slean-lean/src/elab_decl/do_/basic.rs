@@ -740,10 +740,10 @@ fn is_pure_app_q(ops: &DoOps, e: Expr) -> Option<Expr> {
 }
 
 /// `DoElemCont.mkBindUnlessPure dec e`: `e >>= fun x => dec.k`, contracting `e >>= pure` to `e`
-/// and `pure e >>= k` (for a duplicable `e : PUnit`) to `k` with `x := e` zeta-reduced.
+/// and `pure e >>= k` (for a duplicable `e : PUnit`) to `k` with `e` in place of `x`
+/// (`body.replaceFVarsM #[xFVar] #[eRes]`).
 #[lean_obj::lean_export("Lean.Elab.Do.DoElemCont.mkBindUnlessPure", boxed)]
 pub fn do_elem_cont_mk_bind_unless_pure(m: &mut DoElabM<'_>, dec: DoElemCont, e: Expr) -> R<Expr> {
-    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     {
         let x = dec.result_name().clone();
         let k = dec.k().clone();
@@ -783,15 +783,11 @@ pub fn do_elem_cont_mk_bind_unless_pure(m: &mut DoElabM<'_>, dec: DoElemCont, e:
                         Ok((is_pure, is_duplicable))
                     })?;
                     if is_pure && is_duplicable {
-                        let k2 = k.clone();
-                        return map_let_decl_zeta(
-                            m,
-                            x.clone(),
-                            e_result_ty.clone(),
-                            e_res,
-                            true,
-                            decl_kind,
-                            |m, _| dm::run(m, &k2, vec![]).map(Expr::from_obj),
+                        return crate::meta::basic_misc::replace_fvars_m(
+                            dm::meta(m),
+                            body,
+                            &LArray::new().push(x_fvar.clone()),
+                            &LArray::new().push(e_res),
                         );
                     }
                 }
@@ -1612,20 +1608,74 @@ pub(crate) fn enter_loop_body_r<T>(
     dm::with_do_ctx_map(m, |ctx| ctx.with_cont_info(ci.into_obj()), body)
 }
 
-/// `withoutControl k`: `break`, `continue` and `return` are errors in `k`.
+/// `withoutControl doSeq k`: `break`, `continue`, `return` and reassigning a `mut` variable in
+/// scope are errors in `doSeq`, elaborated by `k`.
 #[lean_obj::lean_export("Lean.Elab.Do.withoutControl", boxed)]
-pub fn without_control(m: &mut DoElabM<'_>, k: Obj) -> R<Expr> {
-    without_control_r(m, |m| Ok(Expr::from_obj(dm::run(m, &k, vec![])?)))
+pub fn without_control(m: &mut DoElabM<'_>, do_seq: TSyntax, k: Obj) -> R<Expr> {
+    without_control_r(m, &do_seq, |m| Ok(Expr::from_obj(dm::run(m, &k, vec![])?)))
+}
+
+/// `withoutControl`'s block in its messages: a `finally` block at a `finally` token, else this `do` block.
+fn without_control_block(is_finally: bool) -> MessageData {
+    if is_finally {
+        text("A `finally` block")
+    } else {
+        text("This `do` block")
+    }
 }
 
 pub(crate) fn without_control_r(
     m: &mut DoElabM<'_>,
+    do_seq: &TSyntax,
     k: impl FnOnce(&mut DoElabM<'_>) -> R<Expr>,
 ) -> R<Expr> {
-    let error = do_fn(0, |m, _| {
+    use slean_rt::containers::TreeSetExt as _;
+    let is_finally = slean_init::core_data::init::meta::defs::syntax_is_token(
+        lean_obj::LString::new("finally"),
+        dm::get_ref(m),
+    );
+    let info = crate::elab_decl::do_::infer_control_info::infer_control_info_seq(
+        dm::term(m),
+        do_seq.clone(),
+    )?;
+    let reassigned: Vec<MutVar> = dm::ctx(m)
+        .mut_vars()
+        .iter()
+        .filter(|v| {
+            info.reassigns()
+                .contains(slean_rt::containers::name::quick_cmp, &mut_var_get_id(v))
+        })
+        .cloned()
+        .collect();
+    if !reassigned.is_empty() {
+        let noun = if reassigned.len() == 1 {
+            "variable"
+        } else {
+            "variables"
+        };
+        let vars = crate::data::vocab::message::message_and_list(List::from_vec(
+            reassigned
+                .iter()
+                .map(|v| msg(vec![text("`"), mut_var_to_message_data(v), text("`")]))
+                .collect(),
+        ));
+        let m2 = msg(vec![
+            without_control_block(is_finally),
+            text(" cannot reassign the `mut` "),
+            text(noun),
+            text(" "),
+            vars,
+            text("."),
+        ]);
+        return throw_error(m, m2);
+    }
+    let error = do_fn(0, move |m, _| {
         throw_error(
             m,
-            text("This `do` block does not support `break`, `continue` or `return`."),
+            msg(vec![
+                without_control_block(is_finally),
+                text(" does not support `break`, `continue` or `return`."),
+            ]),
         )
     });
     let rc = get_return_cont(m)?;
@@ -1639,20 +1689,22 @@ pub(crate) fn without_control_r(
     dm::with_do_ctx_map(m, |ctx| ctx.with_cont_info(ci.into_obj()), k)
 }
 
-/// `enterFinally resultType k`: a `finally` block's body.
+/// `enterFinally finSeq resultType k`: the `finally` block `finSeq`'s body, of result type
+/// `resultType`.
 #[lean_obj::lean_export("Lean.Elab.Do.enterFinally", boxed)]
-pub fn enter_finally(m: &mut DoElabM<'_>, result_type: Expr, k: Obj) -> R<Expr> {
-    enter_finally_r(m, result_type, |m| {
+pub fn enter_finally(m: &mut DoElabM<'_>, fin_seq: TSyntax, result_type: Expr, k: Obj) -> R<Expr> {
+    enter_finally_r(m, &fin_seq, result_type, |m| {
         Ok(Expr::from_obj(dm::run(m, &k, vec![])?))
     })
 }
 
 pub(crate) fn enter_finally_r(
     m: &mut DoElabM<'_>,
+    fin_seq: &TSyntax,
     result_type: Expr,
     k: impl FnOnce(&mut DoElabM<'_>) -> R<Expr>,
 ) -> R<Expr> {
-    without_control_r(m, |m| {
+    without_control_r(m, fin_seq, |m| {
         dm::with_do_ctx_map(m, |ctx| ctx.with_do_block_result_type(result_type), k)
     })
 }

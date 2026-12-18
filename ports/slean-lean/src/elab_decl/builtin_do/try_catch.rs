@@ -151,7 +151,7 @@ pub fn elab_do_catch(
 )]
 #[lean_obj::lean_export("Lean.Elab.Do.elabDoTry", boxed)]
 pub fn elab_do_try(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
-    // `(doTry| try $trySeq:doSeq $[$catches]* $[finally $finSeq?]?)`
+    // `(doTry| try $trySeq:doSeq $[$catches]* $[finally%$finTk? $finSeq?]?)`
     let s = raw(&stx);
     if !is_kind(&s, &K_DO_TRY) {
         return throw_unsupported_syntax();
@@ -164,7 +164,8 @@ pub fn elab_do_try(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
     let fin_seq_q = if slean_init::core_data::init::meta::defs::syntax_is_none(&fin) {
         None
     } else if matches_null(&fin, 1) && is_kind(&arg(&fin, 0), &K_DO_FINALLY) {
-        Some(t(arg(&arg(&fin, 0), 1)))
+        // the `finally` token, then the sequence
+        Some((arg(&arg(&fin, 0), 0), t(arg(&arg(&fin, 0), 1))))
     } else {
         return throw_unsupported_syntax();
     };
@@ -228,7 +229,7 @@ pub fn elab_do_try(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
     }
     let body = match fin_seq_q {
         None => body,
-        Some(fin_seq) => {
+        Some((fin_tk, fin_seq)) => dm::with_ref(m, &fin_tk, |m| -> R<Expr> {
             let beta = mk_fresh_result_type_n(m, name_of(&["β"]))?;
             let beta_id = crate::data::vocab::expr::mvar_id_bang(&beta);
             crate::elab::term::term_elab_m::register_mvar_error_hole_info(
@@ -237,8 +238,8 @@ pub fn elab_do_try(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
                 raw(&fin_seq),
             )?;
             let pure_cont = do_elem_cont_mk_pure(dm::term(m), beta.clone())?;
-            let fin = enter_finally_r(m, beta.clone(), |m| {
-                elab_do_seq(m, fin_seq, pure_cont, true)
+            let fin = enter_finally_r(m, &fin_seq, beta.clone(), |m| {
+                elab_do_seq(m, fin_seq.clone(), pure_cont, true)
             })?;
             let uv = vec![mi.u().clone(), mi.v().clone()];
             let inst_monad_finally = crate::elab::term::term_elab_m::mk_inst_mvar(
@@ -251,7 +252,7 @@ pub fn elab_do_try(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
                 crate::data::vocab::expr::mk_app(c(&["Functor"], uv.clone()), mi.m().clone()),
                 LOption::none(),
             )?;
-            crate::data::vocab::expr::mk_app7(
+            Ok(crate::data::vocab::expr::mk_app7(
                 c(&["tryFinally"], uv),
                 mi.m().clone(),
                 lifter.lifted_do_block_result_type().clone(),
@@ -260,8 +261,8 @@ pub fn elab_do_try(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
                 inst_functor,
                 body,
                 fin,
-            )
-        }
+            ))
+        })?,
     };
     // `info` already combines try and catch arms via `ControlInfo.alternative`, so its
     // `noFallthrough` is the right liveness signal for the continuation.
