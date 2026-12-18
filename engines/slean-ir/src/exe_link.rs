@@ -163,7 +163,7 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
             let file = format!("{name}{}", std::env::consts::DLL_SUFFIX);
             std::fs::create_dir_all(&exe_dir).map_err(|e| format!("{}: {e}", exe_dir.display()))?;
             let dst = exe_dir.join(&file);
-            let tmp = exe_dir.join(format!("{file}.tmp.{}", std::process::id()));
+            let tmp = exe_dir.join(format!("{file}.tmp.{}", crate::jit::aot::unique_tag()));
             std::fs::copy(&shim, &tmp)
                 .map_err(|e| format!("{} -> {}: {e}", shim.display(), tmp.display()))?;
             std::fs::rename(&tmp, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;

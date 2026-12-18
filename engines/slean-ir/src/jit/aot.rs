@@ -1878,7 +1878,7 @@ impl Manifest {
             "# Native code of the modules below, compiled by `slean build --aot`; slean loads the\n# library only while every module's IR hash is unchanged.\n{}",
             toml::to_string(&t).map_err(|e| e.to_string())?
         );
-        let tmp = path.with_extension(format!("tmp{}", std::process::id()));
+        let tmp = path.with_extension(format!("tmp{}", unique_tag()));
         std::fs::write(&tmp, s).map_err(|e| format!("{}: {e}", tmp.display()))?;
         std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
     }
@@ -1956,7 +1956,7 @@ impl LibraryIndex {
         for (m, h) in members {
             s.push_str(&format!("{m} {h}\n"));
         }
-        let tmp = path.with_extension(format!("tmp{}", std::process::id()));
+        let tmp = path.with_extension(format!("tmp{}", unique_tag()));
         std::fs::write(&tmp, s).map_err(|e| format!("{}: {e}", tmp.display()))?;
         std::fs::rename(&tmp, path).map_err(|e| format!("{}: {e}", path.display()))
     }
