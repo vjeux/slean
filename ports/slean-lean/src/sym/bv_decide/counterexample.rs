@@ -14,7 +14,9 @@ use lean_obj::{HashEq, Int, LArray, Nat, Obj, Value};
 use lean_types::init::prelude::{BitVec, BitVecApi, Fin, FinApi, Name};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample;
+use lean_types::lean::meta::tactic::bv_decide::counterexample::{
+    CounterExample, Diagnosis, DiagnosisApi,
+};
 use lean_types::lean::meta::tactic::bv_decide::normalize::hyp::Hyp;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::hash_set::basic::HashSet;
@@ -169,8 +171,9 @@ fn set_to_list(s: &Obj) -> Vec<Obj> {
     })
 }
 
-/// `Diagnosis`.
-struct Diagnosis {
+/// `Diagnosis`, as `DiagnosisM.diagnose` builds it (its Lean structure once done:
+/// [`DiagnosisBuilder::finish`]).
+struct DiagnosisBuilder {
     uninterpreted_symbols: HashSet<Expr>,
     function_symbols: Vec<Expr>,
     function_symbol_set: HashSet<Expr>,
@@ -528,7 +531,7 @@ fn transform_bit_vec_equation(
 /// `DiagnosisM.isFunctionSymbol`, `DiagnosisM.addUnusedRelevantHypothesis`,
 /// `DiagnosisM.addDerivedEquation` and `DiagnosisM.checkRelevantHypsUsed` are inline here.
 fn diagnose(m: &mut MetaM<'_>, cex: &CounterExample) -> Res<Diagnosis> {
-    let mut d = Diagnosis {
+    let mut d = DiagnosisBuilder {
         uninterpreted_symbols: HashSet::empty(),
         function_symbols: Vec::new(),
         function_symbol_set: HashSet::empty(),
@@ -567,7 +570,79 @@ fn diagnose(m: &mut MetaM<'_>, cex: &CounterExample) -> Res<Diagnosis> {
             }
         }
     }
-    Ok(d)
+    Ok(d.finish())
+}
+
+impl DiagnosisBuilder {
+    /// The Lean `Diagnosis` the explainers read.
+    fn finish(self) -> Diagnosis {
+        Diagnosis::mk(
+            self.uninterpreted_symbols,
+            LArray::from_vec(self.function_symbols),
+            self.function_symbol_set,
+            HashSet::from_obj(self.unused_relevant_hypotheses),
+            LArray::from_vec(
+                self.derived_equations
+                    .into_iter()
+                    .map(|(a, b)| Prod::new(a, b))
+                    .collect(),
+            ),
+        )
+    }
+}
+
+/// An item of an explainer's list: `m!"{e}"` after its prefix.
+fn expr_item<'a>(e: &Expr) -> Box<dyn FnOnce(MessageData) -> MessageData + 'a> {
+    let e = e.clone();
+    Box::new(move |pre| MessageData::compose(pre, crate::core::rt::message::of_expr(&e)))
+}
+
+/// `functionExplainer d`: the expressions used as uninterpreted functions.
+fn function_explainer(d: &Diagnosis) -> Option<MessageData> {
+    explain(
+        "The prover used the following expressions as uninterpreted functions:",
+        d.function_symbols().iter().map(expr_item).collect(),
+    )
+}
+
+/// `uninterpretedExplainer d`: the unsupported expressions abstracted as variables.
+fn uninterpreted_explainer(d: &Diagnosis) -> Option<MessageData> {
+    let syms: Vec<Expr> = set_to_list(d.uninterpreted_symbols().obj())
+        .iter()
+        .map(|o| Expr::cast_ref(o).clone())
+        .collect();
+    explain(
+        "It abstracted the following unsupported expressions as opaque variables:",
+        syms.iter().map(expr_item).collect(),
+    )
+}
+
+/// `unusedRelevantHypothesesExplainer d`: the relevant hypotheses the prover could not use.
+fn unused_relevant_hypotheses_explainer(d: &Diagnosis) -> Option<MessageData> {
+    let hyps: Vec<Box<dyn FnOnce(MessageData) -> MessageData>> =
+        set_to_list(d.unused_relevant_hypotheses().obj())
+            .iter()
+            .map(|o| -> Box<dyn FnOnce(MessageData) -> MessageData> {
+                let h = Hyp::cast_ref(o).clone();
+                Box::new(move |pre| {
+                    let t = MessageData::compose(
+                        pre,
+                        crate::core::rt::message::of_expr(&h.r#type().clone()),
+                    );
+                    let v = MessageData::compose(t, of_str(" derived via "));
+                    MessageData::compose(
+                        v,
+                        crate::sym::bv_decide::normalize::hyp::entry_hyp_source_msg(
+                            h.source().clone(),
+                        ),
+                    )
+                })
+            })
+            .collect();
+    explain(
+        "The following potentially relevant hypotheses could not be used:",
+        hyps,
+    )
 }
 
 /// An explainer's list: the header, then `m!"\n  - {item}"` per element (each item given its
@@ -596,51 +671,11 @@ pub fn explain_counter_example_quality(
 ) -> Res<MessageData> {
     let goal = cex.goal().clone();
     let d = m.with_mvar_context(&goal, |m| diagnose(m, cex))?;
-    let of_expr = |e: &Expr| -> Box<dyn FnOnce(MessageData) -> MessageData + '_> {
-        let e = e.clone();
-        Box::new(move |pre| MessageData::compose(pre, crate::core::rt::message::of_expr(&e)))
-    };
-    // `functionExplainer`.
-    let theory: Vec<MessageData> = explain(
-        "The prover used the following expressions as uninterpreted functions:",
-        d.function_symbols.iter().map(of_expr).collect(),
-    )
-    .into_iter()
-    .collect();
-    // `uninterpretedExplainer`, `unusedRelevantHypothesesExplainer`.
-    let uninterpreted: Vec<Expr> = set_to_list(d.uninterpreted_symbols.obj())
-        .iter()
-        .map(|o| Expr::cast_ref(o).clone())
-        .collect();
-    let hyps: Vec<Box<dyn FnOnce(MessageData) -> MessageData + '_>> =
-        set_to_list(&d.unused_relevant_hypotheses)
-            .iter()
-            .map(|o| -> Box<dyn FnOnce(MessageData) -> MessageData + '_> {
-                let h = Hyp::cast_ref(o).clone();
-                Box::new(move |pre| {
-                    let t = MessageData::compose(
-                        pre,
-                        crate::core::rt::message::of_expr(&h.r#type().clone()),
-                    );
-                    let v = MessageData::compose(t, of_str(" derived via "));
-                    MessageData::compose(
-                        v,
-                        crate::sym::bv_decide::normalize::hyp::entry_hyp_source_msg(
-                            h.source().clone(),
-                        ),
-                    )
-                })
-            })
-            .collect();
+    // `theoryExplainers`, then `spuriousExplainers`, folded in their order.
+    let theory: Vec<MessageData> = [function_explainer(&d)].into_iter().flatten().collect();
     let spurious: Vec<MessageData> = [
-        explain(
-            "It abstracted the following unsupported expressions as opaque variables:",
-            uninterpreted.iter().map(of_expr).collect(),
-        ),
-        explain(
-            "The following potentially relevant hypotheses could not be used:",
-            hyps,
-        ),
+        uninterpreted_explainer(&d),
+        unused_relevant_hypotheses_explainer(&d),
     ]
     .into_iter()
     .flatten()
@@ -670,11 +705,12 @@ pub fn explain_counter_example_quality(
         err = MessageData::compose(err, bullets(&spurious));
         err = MessageData::compose(err, of_str("Consider the following assignment:\n"));
     }
-    for (var, value) in d.derived_equations {
+    for p in d.derived_equations().iter() {
+        let (var, value) = (p.fst(), p.snd());
         let eq = MessageData::compose(
             MessageData::compose(
-                MessageData::compose(crate::core::rt::message::of_expr(&var), of_str(" = ")),
-                crate::core::rt::message::of_expr(&value),
+                MessageData::compose(crate::core::rt::message::of_expr(var), of_str(" = ")),
+                crate::core::rt::message::of_expr(value),
             ),
             of_str("\n"),
         );
@@ -702,4 +738,57 @@ pub fn entry_explain_counter_example_quality(
     cex: CounterExample,
 ) -> Res<MessageData> {
     explain_counter_example_quality(m, &cex)
+}
+
+/// `functionExplainer d`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Counterexample.0.Lean.Meta.Tactic.BVDecide.functionExplainer"
+)]
+pub fn entry_function_explainer(d: Diagnosis) -> lean_types::Option<MessageData> {
+    lean_types::Option::from_option(function_explainer(&d))
+}
+
+/// `uninterpretedExplainer d`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Counterexample.0.Lean.Meta.Tactic.BVDecide.uninterpretedExplainer",
+    boxed
+)]
+pub fn entry_uninterpreted_explainer(d: &Diagnosis) -> lean_types::Option<MessageData> {
+    lean_types::Option::from_option(uninterpreted_explainer(d))
+}
+
+/// `unusedRelevantHypothesesExplainer d`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Counterexample.0.Lean.Meta.Tactic.BVDecide.unusedRelevantHypothesesExplainer",
+    boxed
+)]
+pub fn entry_unused_relevant_hypotheses_explainer(
+    d: &Diagnosis,
+) -> lean_types::Option<MessageData> {
+    lean_types::Option::from_option(unused_relevant_hypotheses_explainer(d))
+}
+
+lean_obj::import! {
+    /// `functionExplainer`, as `theoryExplainers` holds it.
+    pap fn function_explainer_pap() -> lean_obj::closure::Closure =
+        "l___private_Lean_Meta_Tactic_BVDecide_Counterexample_0__Lean_Meta_Tactic_BVDecide_functionExplainer" / 1;
+    /// `uninterpretedExplainer._boxed`, as `spuriousExplainers` holds it.
+    pap fn uninterpreted_explainer_pap() -> lean_obj::closure::Closure =
+        "l___private_Lean_Meta_Tactic_BVDecide_Counterexample_0__Lean_Meta_Tactic_BVDecide_uninterpretedExplainer___boxed" / 1;
+    /// `unusedRelevantHypothesesExplainer._boxed`, as `spuriousExplainers` holds it.
+    pap fn unused_relevant_hypotheses_explainer_pap() -> lean_obj::closure::Closure =
+        "l___private_Lean_Meta_Tactic_BVDecide_Counterexample_0__Lean_Meta_Tactic_BVDecide_unusedRelevantHypothesesExplainer___boxed" / 1;
+}
+
+/// This module's closed constants (spec 016): the explainer lists.
+pub mod lean_consts {
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Counterexample.0.Lean.Meta.Tactic.BVDecide.theoryExplainers", module = "Lean.Meta.Tactic.BVDecide.Counterexample")] pub c_l_private_bvdecide_counterexample_theoryexplainers "_private.Lean.Meta.Tactic.BVDecide.Counterexample.0.Lean.Meta.Tactic.BVDecide.theoryExplainers" = {
+        lean_obj::Value::into_obj(<lean_types::List<lean_obj::Obj> as lean_types::ListApi<_>>::from_vec(vec![lean_obj::Value::into_obj(super::function_explainer_pap())]))
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Counterexample.0.Lean.Meta.Tactic.BVDecide.spuriousExplainers", module = "Lean.Meta.Tactic.BVDecide.Counterexample")] pub c_l_private_bvdecide_counterexample_spuriousexplainers "_private.Lean.Meta.Tactic.BVDecide.Counterexample.0.Lean.Meta.Tactic.BVDecide.spuriousExplainers" = {
+        lean_obj::Value::into_obj(<lean_types::List<lean_obj::Obj> as lean_types::ListApi<_>>::from_vec(vec![
+            lean_obj::Value::into_obj(super::uninterpreted_explainer_pap()),
+            lean_obj::Value::into_obj(super::unused_relevant_hypotheses_explainer_pap()),
+        ]))
+    } }
 }

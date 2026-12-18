@@ -17,7 +17,23 @@ pub struct CounterExample {
     function_atoms: lean_obj::LArray<crate::lean::expr::Expr>,
 }
 
+/// `Diagnosis` (private): what `explainCounterExampleQuality`'s explainers read.
+#[lean_obj::lean_struct(
+    "_private.Lean.Meta.Tactic.BVDecide.Counterexample.0.Lean.Meta.Tactic.BVDecide.Diagnosis"
+)]
+pub struct Diagnosis {
+    uninterpreted_symbols: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::Expr>,
+    function_symbols: lean_obj::LArray<crate::lean::expr::Expr>,
+    function_symbol_set: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::Expr>,
+    unused_relevant_hypotheses: crate::lean_std::data::hash_set::basic::HashSet<
+        crate::lean::meta::tactic::bv_decide::normalize::hyp::Hyp,
+    >,
+    derived_equations:
+        lean_obj::LArray<crate::Prod<crate::lean::expr::Expr, crate::lean::expr::Expr>>,
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct CounterExample;
+    pub struct Diagnosis;
 }
