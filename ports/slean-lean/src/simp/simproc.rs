@@ -623,9 +623,9 @@ pub mod exports {
 // builtin initializers of every module declaring a `builtin_simproc`.
 
 /// `Sum Simproc DSimproc`.
-type Proc = lean_types::init::core::Sum<Obj, Obj>;
+pub(crate) type Proc = lean_types::init::core::Sum<Obj, Obj>;
 /// An `IO` result.
-type IoRes<T> = Result<T, lean_types::init::system::io_error::Error>;
+pub(crate) type IoRes<T> = Result<T, lean_types::init::system::io_error::Error>;
 
 /// `toString (privateToUserName declName)`.
 fn user_name_string(decl_name: &Name) -> String {
@@ -1592,19 +1592,10 @@ pub fn add_builtin(
     add_decl_name: Name,
 ) -> R<()> {
     use lean_types::lean::declaration::ConstantValApi as _;
-    use lean_types::lean::expr::{Expr, ExprApi as _, ExprView};
-    use lean_types::lean::level::{Level, LevelApi as _};
+    use lean_types::lean::expr::ExprView;
     run_meta_default(c, |m| {
-        let s1 = stx_arg(stx, 1);
-        let post = if stx_is_none(&s1) {
-            true
-        } else {
-            stx_kind(&stx_arg(&s1, 0)) == *N_SIMP_POST.get()
-        };
+        let post = builtin_simproc_post(stx);
         let info = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
-        let konst =
-            |n: &Name, us: Vec<Level>| Expr::r#const(n.clone(), lean_types::List::from_vec(us));
-        let zero = || vec![Level::zero(), Level::zero()];
         let info_ty = crate::data::vocab::declaration::to_constant_val(&info)
             .r#type()
             .clone();
@@ -1633,45 +1624,69 @@ pub fn add_builtin(
             );
             return crate::meta::synth_instance::throw_error(m, msg);
         };
-        let proc_expr = Expr::app(
-            Expr::app(
-                Expr::app(
-                    konst(sum_ctor.get(), zero()),
-                    konst(N_SIMPROC_TYPE.get(), vec![]),
-                ),
-                konst(N_DSIMPROC_TYPE.get(), vec![]),
-            ),
-            konst(&decl_name, vec![]),
-        );
-        let post_expr = konst(
-            if post {
-                N_BOOL_TRUE.get()
-            } else {
-                N_BOOL_FALSE.get()
-            },
-            vec![],
-        );
-        let val = Expr::app(
-            Expr::app(
-                Expr::app(
-                    konst(&add_decl_name, vec![]),
-                    crate::data::vocab::to_expr::name_to_expr_aux(decl_name.clone()),
-                ),
-                post_expr,
-            ),
-            proc_expr,
-        );
-        let core = m.inner_mut();
-        let init_decl_name = crate::env::core_m_ops::mk_fresh_user_name(
-            core,
-            slean_init::core_data::init::prelude::name_append(
-                decl_name.clone(),
-                N_DECLARE.get().clone(),
-            ),
-        )?;
-        crate::compiler_ir::compiler::init_attr::declare_builtin(core, init_decl_name, val)
-            .map(drop)
+        declare_simproc_builtin(
+            m.inner_mut(),
+            decl_name,
+            post,
+            sum_ctor.get(),
+            add_decl_name,
+        )
     })
+}
+
+/// A builtin simproc attribute's `post`: `stx[1].isNone || stx[1][0].getKind == ``simpPost`.
+pub(crate) fn builtin_simproc_post(stx: &lean_types::init::prelude::Syntax) -> bool {
+    let s1 = stx_arg(stx, 1);
+    stx_is_none(&s1) || stx_kind(&stx_arg(&s1, 0)) == *N_SIMP_POST.get()
+}
+
+/// The registration a builtin simproc attribute's `addBuiltin` declares (Simp.Simproc's, and
+/// Lean v4.33's BVDecide.Attr's): `declareBuiltin (← mkFreshUserName (declName ++ `declare))
+/// (mkAppN (mkConst addDeclName) #[toExpr declName, toExpr post, procExpr])`, `procExpr` the
+/// declaration under `sum_ctor` (`Sum.inl`/`Sum.inr` at `Simproc ⊕ DSimproc`).
+pub(crate) fn declare_simproc_builtin(
+    core: &mut lean_types::monad::CoreM<'_>,
+    decl_name: Name,
+    post: bool,
+    sum_ctor: &Name,
+    add_decl_name: Name,
+) -> R<()> {
+    use lean_types::lean::expr::{Expr, ExprApi as _};
+    use lean_types::lean::level::{Level, LevelApi as _};
+    let konst = |n: &Name, us: Vec<Level>| Expr::r#const(n.clone(), lean_types::List::from_vec(us));
+    let proc_expr = Expr::app(
+        Expr::app(
+            Expr::app(
+                konst(sum_ctor, vec![Level::zero(), Level::zero()]),
+                konst(N_SIMPROC_TYPE.get(), vec![]),
+            ),
+            konst(N_DSIMPROC_TYPE.get(), vec![]),
+        ),
+        konst(&decl_name, vec![]),
+    );
+    let post_expr = konst(
+        if post {
+            N_BOOL_TRUE.get()
+        } else {
+            N_BOOL_FALSE.get()
+        },
+        vec![],
+    );
+    let val = Expr::app(
+        Expr::app(
+            Expr::app(
+                konst(&add_decl_name, vec![]),
+                crate::data::vocab::to_expr::name_to_expr_aux(decl_name.clone()),
+            ),
+            post_expr,
+        ),
+        proc_expr,
+    );
+    let init_decl_name = crate::env::core_m_ops::mk_fresh_user_name(
+        core,
+        slean_init::core_data::init::prelude::name_append(decl_name, N_DECLARE.get().clone()),
+    )?;
+    crate::compiler_ir::compiler::init_attr::declare_builtin(core, init_decl_name, val).map(drop)
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

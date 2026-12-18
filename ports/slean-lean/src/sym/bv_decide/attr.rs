@@ -20,6 +20,8 @@ crate::name! {
     K_BV_TYPES = "Lean.Parser.Tactic.bvTypes",
     SYM_INT_TO_BIT_VEC = "int_toBitVec_sym",
     META_INT_TO_BIT_VEC = "int_toBitVec_meta",
+    SIMPROC = "Lean.Meta.Simp.Simproc",
+    SUM_INL = "Sum.inl",
 }
 
 /// `getConstInfo declName` at `CoreM`.
@@ -72,6 +74,56 @@ pub fn sym_int_to_bit_vec_name() -> Name {
 /// `metaIntToBitVecName`.
 pub fn meta_int_to_bit_vec_name() -> Name {
     META_INT_TO_BIT_VEC.get().clone()
+}
+
+/// `addBuiltin declName stx addDeclName` (private, `AttrM`; Lean v4.33): a `bv_normalize`
+/// simproc's registration `addDeclName declName post (Sum.inl declName)`, declared as a builtin
+/// initializer of a fresh `declName.declare` name (`post` unless the syntax says `↓`). A
+/// declaration whose type is not `Simproc` is refused.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.addBuiltin",
+    boxed
+)]
+pub fn add_builtin(
+    m: &mut CoreM<'_>,
+    decl_name: Name,
+    stx: &Syntax,
+    add_decl_name: Name,
+) -> Res<()> {
+    use crate::core::rt::core_m::CoreOps;
+    use crate::core::rt::trace::TraceM;
+    use lean_types::lean::expr::ExprView;
+    let post = crate::simp::simproc::builtin_simproc_post(stx);
+    let info = get_const_info(m, decl_name.clone())?;
+    let ty = crate::data::vocab::declaration::ci_type(&info);
+    if !matches!(ty.view(), ExprView::Const { decl_name: n, .. } if n == SIMPROC.get()) {
+        let r = m.ref_();
+        let msg = m.add_message_context(of_str("unexpected type at bv_normalize simproc"))?;
+        return Err(Exception::error(r, msg));
+    }
+    crate::simp::simproc::declare_simproc_builtin(m, decl_name, post, SUM_INL.get(), add_decl_name)
+}
+
+/// `Lean.Elab.Tactic.BVDecide.Frontend.addBVNormalizeProcBuiltinAttr declName post proc` (Lean
+/// v4.33): `addSimprocBuiltinAttrCore builtinBVNormalizeSimprocsRef declName post proc`, what a
+/// `builtin_simproc [bv_normalize]` declaration's initializer runs.
+#[lean_obj::lean_export(
+    "Lean.Elab.Tactic.BVDecide.Frontend.addBVNormalizeProcBuiltinAttr",
+    io,
+    boxed
+)]
+pub fn add_bv_normalize_proc_builtin_attr(
+    decl_name: Name,
+    post: bool,
+    proc: crate::simp::simproc::Proc,
+) -> crate::simp::simproc::IoRes<()> {
+    crate::simp::simproc::add_simproc_builtin_attr_core(
+        crate::lean_globals::lean::meta::tactic::bv_decide::attr::BUILTIN_BV_NORMALIZE_SIMPROCS_REF
+            .get(),
+        decl_name,
+        post,
+        proc,
+    )
 }
 
 /// `throwErrorAt ref msg` in `CoreM`.

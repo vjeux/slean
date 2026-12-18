@@ -1,4 +1,4 @@
-//! Startup code of this crate's Lean.Meta.* modules (Lean v4.35.0's sources under src/Lean/Meta,
+//! Startup code of this crate's Lean.Meta.* modules (Lean v4.33.1's sources under src/Lean/Meta,
 //! Copyright their authors, Apache 2.0): their registerTraceClass, registerInternalExceptionId,
 //! `IO.mkRef none` and registerSimpAttr `initFn`s, ported from source for the all-Rust link
 //! (tactics, compiler-ir's Meta startup slice, each module's owner agreed). Modules:
@@ -187,18 +187,153 @@ fn register_sym_simp_attr(
     )
 }
 
-/// BVDecide.Attr's `bvNormalizeExt ← Sym.Simp.registerSymSimpAttr `bv_normalize …`: its `initFn`.
+/// BVDecide.Attr's `bvNormalizeExt : Meta.SimpExtension ← Meta.registerSimpAttr `bv_normalize …`
+/// (Lean v4.33): its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.1523930783._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.3513353098._hygCtx._hyg.2",
     io,
     boxed
 )]
 pub fn init_fn_bv_normalize_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error>
 {
-    register_sym_simp_attr(
-        &["bv_normalize"],
-        "simp theorems used by bv_normalize",
-        &["Lean", "Meta", "Tactic", "BVDecide", "bvNormalizeExt"],
+    crate::simp::attr::exports::register_simp_attr(
+        lean_obj::Shared::new(crate::core::rt::names::name(&["bv_normalize"])).into_inner(),
+        lean_obj::Shared::new(lean_obj::LString::new("simp theorems used by bv_normalize"))
+            .into_inner(),
+        lean_obj::Shared::new(crate::core::rt::names::name(&[
+            "Lean",
+            "Meta",
+            "Tactic",
+            "BVDecide",
+            "bvNormalizeExt",
+        ]))
+        .into_inner(),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// BVDecide.Attr's `builtinBVNormalizeSimprocsRef : IO.Ref Meta.Simp.Simprocs ← IO.mkRef {}`
+/// (Lean v4.33): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.2011030299._hygCtx._hyg.2",
+    io,
+    boxed
+)]
+pub fn init_fn_builtin_bv_normalize_simprocs_ref()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    Ok(crate::simp::meta_startup::shared_ref(
+        crate::simp::meta_startup::empty_simprocs(),
+    ))
+}
+
+/// BVDecide.Attr's `bvNormalizeSimprocExt : Meta.Simp.SimprocExtension ←
+/// Meta.Simp.registerSimprocAttr `bv_normalize_proc "simprocs used by bv_normalize" (some
+/// builtinBVNormalizeSimprocsRef)` (Lean v4.33): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.2218032216._hygCtx._hyg.2",
+    io,
+    boxed
+)]
+pub fn init_fn_bv_normalize_simproc_ext()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::OptionApi as _;
+    crate::simp::simproc::register_simproc_attr(
+        lean_obj::Shared::new(crate::core::rt::names::name(&["bv_normalize_proc"])).into_inner(),
+        lean_obj::Shared::new(lean_obj::LString::new("simprocs used by bv_normalize")).into_inner(),
+        lean_types::Option::some(
+            crate::lean_globals::lean::meta::tactic::bv_decide::attr::BUILTIN_BV_NORMALIZE_SIMPROCS_REF
+                .get()
+                .clone(),
+        ),
+        lean_obj::Shared::new(crate::core::rt::names::name(&[
+            "Lean",
+            "Meta",
+            "Tactic",
+            "BVDecide",
+            "bvNormalizeSimprocExt",
+        ]))
+        .into_inner(),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// BVDecide.Attr's `bvNormalizeProcBuiltinAttr`'s `erase` (`_lam_0`; Lean v4.33).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._lam_0._@.Lean.Meta.Tactic.BVDecide.Attr.1562260944._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
+pub fn bv_normalize_proc_builtin_attr_erase(
+    c: &mut lean_types::monad::CoreM<'_>,
+    _decl: &lean_obj::Obj,
+) -> CoreR<lean_obj::Obj> {
+    use crate::core::rt::trace::TraceM as _;
+    use lean_types::lean::exception::ExceptionApi as _;
+    let r = crate::core::rt::core_m::CoreOps::ref_(c);
+    let msg = c.add_message_context(crate::core::rt::message::of_text(
+        "Not implemented yet, [-builtin_bv_normalize_proc]",
+    ))?;
+    Err(lean_types::lean::exception::Exception::error(r, msg))
+}
+
+/// BVDecide.Attr's `bvNormalizeProcBuiltinAttr`'s `add` (`_lam_1`, the strings `Lean`, `Tactic`
+/// and `BVDecide` captured; Lean v4.33): `addBuiltin declName stx
+/// ``Lean.Elab.Tactic.BVDecide.Frontend.addBVNormalizeProcBuiltinAttr`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._lam_1._@.Lean.Meta.Tactic.BVDecide.Attr.1562260944._hygCtx._hyg.2",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
+pub fn bv_normalize_proc_builtin_attr_add(
+    c: &mut lean_types::monad::CoreM<'_>,
+    _lean: lean_obj::Obj,
+    _tactic: lean_obj::Obj,
+    _bv_decide: lean_obj::Obj,
+    decl: lean_obj::Obj,
+    stx: &lean_obj::Obj,
+    _kind: u8,
+) -> CoreR<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    crate::sym::bv_decide::attr::add_builtin(
+        c,
+        lean_types::init::prelude::Name::from_obj(decl),
+        lean_types::init::prelude::Syntax::cast_ref(stx),
+        crate::core::rt::names::name(&[
+            "Lean",
+            "Elab",
+            "Tactic",
+            "BVDecide",
+            "Frontend",
+            "addBVNormalizeProcBuiltinAttr",
+        ]),
+    )?;
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// BVDecide.Attr's `builtin_initialize registerBuiltinAttribute { name :=
+/// `bvNormalizeProcBuiltinAttr, … }` (Lean v4.33): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.initFn._@.Lean.Meta.Tactic.BVDecide.Attr.1562260944._hygCtx._hyg.2",
+    io,
+    boxed,
+    types(ret = "()")
+)]
+pub fn init_fn_bv_normalize_proc_builtin_attr()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let r = crate::core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "Tactic", "BVDecide", "Attr"],
+        &["Lean", "Meta", "Tactic", "BVDecide", "initFn"],
+        1562260944,
+        2,
+    );
+    let s = |v: &str| lean_obj::Value::into_obj(lean_obj::LString::new(v));
+    register_builtin_attribute(
+        r,
+        crate::core::rt::names::name(&["bvNormalizeProcBuiltinAttr"]),
+        "Builtin bv_normalize simproc",
+        lean_types::lean::attributes::AttributeApplicationTime::AfterCompilation,
+        bv_normalize_proc_builtin_attr_add_pap(s("Lean"), s("Tactic"), s("BVDecide")),
+        bv_normalize_proc_builtin_attr_erase_pap(),
     )
 }
 
@@ -312,6 +447,8 @@ pub fn init_fn_int_to_bit_vec_attr()
 }
 
 lean_obj::import! {
+    pap fn bv_normalize_proc_builtin_attr_add_pap(lean: lean_obj::Obj, tactic: lean_obj::Obj, bv_decide: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn___lam__1_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1562260944____hygCtx___hyg_2____boxed" / 9;
+    pap fn bv_normalize_proc_builtin_attr_erase_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn___lam__0_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1562260944____hygCtx___hyg_2____boxed" / 4;
     pap fn int_to_bit_vec_attr_add_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn___lam__0_00___x40_Lean_Meta_Tactic_BVDecide_Attr_846454893____hygCtx___hyg_2____boxed" / 6;
     pap fn int_to_bit_vec_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn___lam__1_00___x40_Lean_Meta_Tactic_BVDecide_Attr_846454893____hygCtx___hyg_2____boxed" / 5;
 }

@@ -184,14 +184,14 @@ lean_obj::import! {
 // ---- Simp.Simproc (its refs and extensions are global: built `Shared`, Rust closures) ----
 
 /// `IO.mkRef v` of a `Shared` value: a builtin ref's `initFn` result.
-fn shared_ref(v: lean_obj::Obj) -> lean_obj::Obj {
+pub(crate) fn shared_ref(v: lean_obj::Obj) -> lean_obj::Obj {
     lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(lean_obj::Shared::new(v).into_inner())
         .as_obj()
         .clone()
 }
 
 /// `{}` of `Simprocs`: two empty discrimination trees and two empty name sets.
-fn empty_simprocs() -> lean_obj::Obj {
+pub(crate) fn empty_simprocs() -> lean_obj::Obj {
     use lean_types::lean::meta::tactic::simp::types::{Simprocs, SimprocsApi as _};
     use slean_rt::containers::PersistentHashSetExt as _;
     let tree = || {

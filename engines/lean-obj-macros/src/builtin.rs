@@ -420,7 +420,7 @@ fn simproc_keys(args: &Args, attr: &str) -> syn::Result<Vec<String>> {
 
 /// A simproc's entries: its declaration (`registerBuiltinSimproc`/`registerBuiltinDSimproc` with
 /// its keys) and one attribute entry per simp set (`addSimprocBuiltinAttr`,
-/// `addSEvalprocBuiltinAttr`).
+/// `addSEvalprocBuiltinAttr`, and Lean v4.33's `bv_normalize`: `addBVNormalizeProcBuiltinAttr`).
 fn simproc_entries(
     args: &Args,
     decl: &str,
@@ -448,16 +448,37 @@ fn simproc_entries(
     );
     let sets = args.sets.as_ref().map_or("simp".to_string(), |s| s.value());
     let post = !args.pre;
+    let span = args
+        .sets
+        .as_ref()
+        .map_or(proc_macro2::Span::call_site(), |s| s.span());
     for set in sets.split_whitespace() {
         let (seval, suffix) = match set {
             "simp" => (false, "SIMP"),
             "seval" => (true, "SEVAL"),
+            "bv_normalize" => {
+                if dsimproc {
+                    return Err(syn::Error::new(
+                        span,
+                        "`bv_normalize` takes simprocs only (`unexpected type at bv_normalize simproc`)",
+                    ));
+                }
+                out.extend(entry(
+                    "BV_NORMALIZE",
+                    quote!(::lean_obj::builtin::BuiltinData::BvNormalizeProcAttr {
+                        post: #post,
+                        boxed: #boxed,
+                        arity: #arity,
+                    }),
+                ));
+                continue;
+            }
             other => {
                 return Err(syn::Error::new(
-                    args.sets
-                        .as_ref()
-                        .map_or(proc_macro2::Span::call_site(), |s| s.span()),
-                    format!("simp set `{other}`: the registry has `simp` and `seval`"),
+                    span,
+                    format!(
+                        "simp set `{other}`: the registry has `simp`, `seval` and `bv_normalize`"
+                    ),
                 ));
             }
         };
