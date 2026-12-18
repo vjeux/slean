@@ -1,7 +1,6 @@
 //! Lean's grind tactic frontend (`src/Lean/Elab/Tactic/Grind`), merged from the former
 //! slean-grind-elab crate (spec 016): one Rust file per Lean file, one function per
-//! definition, same names and order. spec 036: every port is held on <= v4.35 and >= v4.37
-//! (ports-compat.txt) and the compiled originals run there, so this module is built on v4.36 only.
+//! definition, same names and order.
 
 pub mod anchor;
 pub mod annotated;
