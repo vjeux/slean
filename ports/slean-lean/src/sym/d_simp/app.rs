@@ -25,8 +25,13 @@ pub fn dsimp_app_args(d: &mut DSimpM<'_>, e: Expr) -> Res<DResult> {
         return Ok(DResult::rfl(false));
     }
     let f = e.get_app_fn().clone();
-    // v4.37 first replaces an assigned metavariable head (spec 036 FR4).
-
+    // v4.37: an assigned metavariable head is instantiated first.
+    if matches!(f.view(), ExprView::Mvar { .. })
+        && let Some(e2) =
+            crate::sym::instantiate_mvars_s::instantiate_assigned_mvar_head_s_q(sym(d), &e)?
+    {
+        return Ok(DResult::step(e2, false));
+    }
     let info = get_proof_inst_info_of_expr_q(sym(d), &f)?;
     let args_info: Option<LArray<ProofInstArgInfo>> = info.get().map(|i| i.args_info().clone());
     go(d, &args_info, num_args, &e)
