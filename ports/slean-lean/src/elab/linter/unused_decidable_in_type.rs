@@ -693,4 +693,27 @@ pub mod entries {
     pub fn lam_0(m: &mut CommandM<'_>, _x: &Obj) -> R<Obj> {
         super::run(m).map(|()| Obj::boxed(0))
     }
+    /// `instToMessageDataParameter._lam_0` (private): `toMessageData param`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.instToMessageDataParameter._lam_0"
+    )]
+    pub fn inst_to_message_data_parameter_lam_0(
+        param: lean_types::lean::linter::extra::unused_decidable_in_type::Parameter,
+    ) -> MessageData {
+        super::parameter_to_message_data(&param.into_obj())
+    }
+}
+
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first use,
+/// and kept persistent.
+pub mod lean_consts {
+    lean_obj::import! {
+        pap fn to_message_data_parameter_pap() -> lean_obj::closure::Closure =
+            "l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_UnusedDecidableInType_instToMessageDataParameter___lam__0" / 1;
+    }
+    // `private instance : ToMessageData Parameter`: a one-field class, so the instance is its
+    // function.
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.instToMessageDataParameter", module = "Lean.Linter.Extra.UnusedDecidableInType")] pub c_l_lean_linter_extra_unuseddecidableintype_insttomessagedataparameter "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.instToMessageDataParameter" = {
+        lean_obj::cst::obj(to_message_data_parameter_pap())
+    } }
 }

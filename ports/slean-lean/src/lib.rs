@@ -1736,7 +1736,6 @@ lean_obj::lean_ports! {
     unreferenced "Lean.Elab.InlayHintLabel.ctorElim._redArg" = "oracle refscan 839533c5: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Elab.InlayHintLabel.name.elim._redArg" = "oracle refscan 839533c5: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Elab.InlayHintLabel.parts.elim._redArg" = "oracle refscan 839533c5: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.instToMessageDataParameter" = "oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
     unreferenced "Lean.Linter.Extra.UnnecessarySeqFocus.getPath" = "oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
     unreferenced "Lean.Linter.collectMacroExpansions?" = "oracle refscan 7c9c1644 --module Lean.Linter.Util: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine";
     unreferenced "Lean.Linter.findMatchingDecl?" = "oracle refscan 7c9c1644 --module Lean.Linter.Util: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine";

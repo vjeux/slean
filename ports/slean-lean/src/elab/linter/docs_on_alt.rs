@@ -225,3 +225,37 @@ pub mod entries {
         Ok(Obj::boxed(0))
     }
 }
+
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first use,
+/// and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::{boxed, ctor, nat, obj, s};
+    lean_obj::import! {
+        fn f_l_lean_name_num_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_num___override";
+        fn f_l_lean_name_str_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_str___override";
+        pap fn run_pap(lam_2: lean_obj::Obj, lam_1: lean_obj::Obj, lam_0: lean_obj::Obj) -> lean_obj::closure::Closure =
+            "l___private_Lean_Linter_DocsOnAlt_0__Lean_Linter_DocsOnAlt_docsOnAlt___lam__3___boxed" / 7;
+        pap fn lam_0_pap() -> lean_obj::closure::Closure =
+            "l___private_Lean_Linter_DocsOnAlt_0__Lean_Linter_DocsOnAlt_docsOnAlt___lam__0___boxed" / 1;
+        pap fn lam_1_pap() -> lean_obj::closure::Closure =
+            "l___private_Lean_Linter_DocsOnAlt_0__Lean_Linter_DocsOnAlt_docsOnAlt___lam__1___boxed" / 1;
+        pap fn lam_2_pap() -> lean_obj::closure::Closure =
+            "l___private_Lean_Linter_DocsOnAlt_0__Lean_Linter_DocsOnAlt_docsOnAlt___lam__2___boxed" / 1;
+    }
+    // `private partial def docsOnAlt : Linter where run stx := …`: `run` the pap of `_lam_3` over
+    // its node predicates `_lam_2`, `_lam_1` and `_lam_0`; `name` its private declaration name
+    // (`_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.docsOnAlt`, as the IR builds it).
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.docsOnAlt", module = "Lean.Linter.DocsOnAlt")] pub c_l_lean_linter_docsonalt_docsonalt "_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.docsOnAlt" = {
+        let run = run_pap(obj(lam_2_pap()), obj(lam_1_pap()), obj(lam_0_pap()));
+        let n = f_l_lean_name_str_override(boxed(0), s("_private"));
+        let n = f_l_lean_name_str_override(n, s("Lean"));
+        let n = f_l_lean_name_str_override(n, s("Linter"));
+        let n = f_l_lean_name_str_override(n, s("DocsOnAlt"));
+        let n = f_l_lean_name_num_override(n, nat(0));
+        let n = f_l_lean_name_str_override(n, s("Lean"));
+        let n = f_l_lean_name_str_override(n, s("Linter"));
+        let n = f_l_lean_name_str_override(n, s("DocsOnAlt"));
+        let n = f_l_lean_name_str_override(n, s("docsOnAlt"));
+        ctor(0, [obj(run), n], 0).finish()
+    } }
+}

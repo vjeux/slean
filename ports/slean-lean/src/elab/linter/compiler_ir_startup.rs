@@ -8,9 +8,8 @@ use lean_obj::Obj;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
 
-/// `src/Lean/Linter/DocsOnAlt.lean`'s `builtin_initialize addLinter docsOnAlt`: its `initFn`, the
-/// linter as its closed term builds it (`run` the pap of the ported `docsOnAlt._lam_3` over the
-/// paps of `_lam_2`, `_lam_1` and `_lam_0`; `name` its private declaration name), FR25/FR26.
+/// `src/Lean/Linter/DocsOnAlt.lean`'s `builtin_initialize addLinter docsOnAlt`: its `initFn`
+/// (the linter is the module's closed constant `docsOnAlt`), FR25/FR26.
 #[lean_obj::lean_export(
     "_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.initFn._@.Lean.Linter.DocsOnAlt.3556210182._hygCtx._hyg.2",
     io,
@@ -18,30 +17,11 @@ use lean_types::lean::environment::PersistentEnvExtensionDescrCoreApi as _;
     types(ret = "()")
 )]
 pub fn init_fn_add_docs_on_alt() -> Result<Obj, IoError> {
-    use lean_obj::Value as _;
-    use lean_types::lean::elab::command::{Linter, LinterApi as _};
-    let run = docs_on_alt_run(
-        docs_on_alt_lam_2().into_obj(),
-        docs_on_alt_lam_1().into_obj(),
-        docs_on_alt_lam_0().into_obj(),
-    );
-    let linter = Linter::mk(
-        lean_obj::Shared::new(run.into_obj()).into_inner(),
-        lean_obj::Shared::new(crate::data::data::options::private_name(
-            "Lean.Linter.DocsOnAlt",
-            "Lean.Linter.DocsOnAlt.docsOnAlt",
-        ))
-        .into_inner(),
+    let linter = lean_types::lean::elab::command::Linter::from_obj(
+        crate::elab::linter::docs_on_alt::lean_consts::c_l_lean_linter_docsonalt_docsonalt(),
     );
     crate::elab::command::add_linter(lean_obj::Shared::new(linter).into_inner())
         .map(|_| Obj::boxed(0))
-}
-
-lean_obj::import! {
-    pap fn docs_on_alt_run(a: Obj, b: Obj, c: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_DocsOnAlt_0__Lean_Linter_DocsOnAlt_docsOnAlt___lam__3___boxed" / 7;
-    pap fn docs_on_alt_lam_0() -> lean_obj::closure::Closure = "l___private_Lean_Linter_DocsOnAlt_0__Lean_Linter_DocsOnAlt_docsOnAlt___lam__0___boxed" / 1;
-    pap fn docs_on_alt_lam_1() -> lean_obj::closure::Closure = "l___private_Lean_Linter_DocsOnAlt_0__Lean_Linter_DocsOnAlt_docsOnAlt___lam__1___boxed" / 1;
-    pap fn docs_on_alt_lam_2() -> lean_obj::closure::Closure = "l___private_Lean_Linter_DocsOnAlt_0__Lean_Linter_DocsOnAlt_docsOnAlt___lam__2___boxed" / 1;
 }
 
 type NameMap =
