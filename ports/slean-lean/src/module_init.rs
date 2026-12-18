@@ -6830,6 +6830,9 @@ lean_obj::lean_module_init! {
             init l___private_Lean_Hygiene_0__Lean_initFn_00___x40_Lean_Hygiene_3990390237____hygCtx___hyg_4_ -> l_Lean_pp_sanitizeNames,
         ];
     }
+    "Lean.Idbg" {
+        imports ["Lean.AddDecl", "Lean.Data.Json", "Std.Async.TCP"];
+    }
     "Lean.IdentifierSuggestion" {
         imports ["Lean.Elab.DeclModifiers"];
         globals [l___private_Lean_IdentifierSuggestion_0__Lean_identifierSuggestionsImpl];

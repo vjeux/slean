@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Transform.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Transform.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: `Core.transform` and `Meta.transformWithCache`/`transform`
 //! as Rust traversals over closures (the compiled versions are specialized at each Lean call site,
 //! so Rust ports call these), and the module's concrete transformations (`Core.betaReduce`,
@@ -113,12 +113,19 @@ impl CoreT<'_, '_> {
                             e.update_let(t, v, b)
                         }
                         ExprView::App { .. } => {
+                            // v4.37: `e.mapAppN fun f args => return (← visit f, ← args.mapM
+                            // visit)`: the spine rebuilt by `updateAppN`, each application node
+                            // of `e` kept where its function and argument came back pointer-equal.
                             let f = self.visit(m, e.get_app_fn())?;
                             let mut args = Vec::new();
                             for a in e.get_app_args().iter() {
                                 args.push(self.visit(m, a)?);
                             }
-                            mk_app_n(f, &args)
+                            crate::data::vocab::expr_odb::app_spine_entries::update_app_n(
+                                &e,
+                                f,
+                                &LArray::from_vec(args),
+                            )
                         }
                         ExprView::Mdata { expr, .. } => {
                             let b = self.visit(m, expr)?;

@@ -385,6 +385,7 @@ pub fn is_tagged_ref(
         Some(m) => {
             let entries =
                 module_entries(tag_default(), pext, environment, &m, OLeanLevel::Exported);
+            // v4.37's `containsSortedName`: `binSearchContains … Name.quickLt`'s probes.
             bin_search(
                 &entries,
                 |a| quick_lt(Name::cast_ref(a), decl),
@@ -465,7 +466,9 @@ pub fn map_insert(
     })
 }
 
-/// The entry of `decl` in an imported module's sorted entries, by `Name.quickLt` on the keys.
+/// The entry of `decl` in an imported module's sorted entries, by `Name.quickLt` on the keys:
+/// v4.37's `findSortedByName?` (the probes of v4.36's `binSearch … Name.quickLt`, one
+/// `Name.quickCmp` each).
 fn find_imported<'a>(
     entries: &'a LArray<Prod<Name, Obj>>,
     decl: &Name,
@@ -479,8 +482,9 @@ fn find_imported<'a>(
 
 /// `MapDeclarationExtension.find? ext env declName asyncMode level`.
 /// `MapDeclarationExtension.find?` over any view of the value (spec 016: callers hold typed views,
-/// the export glue instantiates `Obj`; the same objects).
-#[lean_obj::lean_export("Lean.MapDeclarationExtension.find?", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4, x5 borrowed, x6), red_arg_boxed, repr(x6 = u8), types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>", x2 = "&lean_types::lean::env_extension::MapDeclarationExtension<lean_obj::Obj>"))]
+/// the export glue instantiates `Obj`; the same objects). v4.37 borrows the unused `Inhabited`
+/// instance and drops it from the `_redArg` form.
+#[lean_obj::lean_export("Lean.MapDeclarationExtension.find?", erased = [0], boxed, red_arg(x2 borrowed, x3, x4, x5 borrowed, x6), red_arg_boxed, repr(x6 = u8), types(x1 = "&lean_types::init::prelude::Inhabited<lean_obj::Obj>", x2 = "&lean_types::lean::env_extension::MapDeclarationExtension<lean_obj::Obj>"))]
 pub fn map_find<T: lean_obj::Value>(
     inst: impl std::borrow::Borrow<Inhabited<T>>,
     ext: &MapDeclarationExtension<T>,
@@ -545,8 +549,9 @@ pub fn map_find_with<R>(
     }
 }
 
-/// `MapDeclarationExtension.contains ext env declName asyncMode`.
-#[lean_obj::lean_export("Lean.MapDeclarationExtension.contains", erased = [0], boxed, red_arg(x1, x2 borrowed, x3, x4, x5 borrowed), red_arg_boxed, types(x1 = "lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
+/// `MapDeclarationExtension.contains ext env declName asyncMode` (v4.37: the `Inhabited` instance
+/// borrowed, and dropped from the `_redArg` form).
+#[lean_obj::lean_export("Lean.MapDeclarationExtension.contains", erased = [0], boxed, red_arg(x2 borrowed, x3, x4, x5 borrowed), red_arg_boxed, types(x1 = "&lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn map_contains(
     inst: impl std::borrow::Borrow<Inhabited<Obj>>,
     ext: &MapDeclarationExtension<Obj>,

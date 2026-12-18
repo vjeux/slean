@@ -1,6 +1,9 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Idbg.lean` (Copyright Lean FRO, LLC, Apache 2.0): the
-//! `idbg e; body` interactive debugger. The expression and its type travel between the language
-//! server and the running program as JSON (exact `Name`s, metadata stripped).
+//! Port of Lean v4.37.0's `src/Lean/Idbg.lean` (the runtime support compiled programs use: the
+//! JSON codecs, the TCP exchange, the client loop) and `src/Lean/Elab/Idbg.lean` (the elaborator)
+//! (Copyright Lean FRO, LLC, Apache 2.0): the `idbg e; body` interactive debugger. The expression
+//! and its type travel between the language server and the running program as JSON (exact
+//! `Name`s, metadata stripped). v4.37 moved the runtime part out of `Lean.Elab.Idbg` into the
+//! public `Lean.Idbg`, unchanged.
 //! The `@[builtin_term_elab]`/`@[builtin_doElem_*]` registrations are compiler-ir's startup code.
 
 use crate::elab_decl::util::*;
@@ -109,7 +112,7 @@ fn str_from_json(j: &Json) -> Result<LString, LString> {
 
 /// `nameToJson n`: a `Name` serialized with its exact structure (`ToJson Name` goes through
 /// `toString`, which does not round-trip hygienic names).
-#[lean_obj::lean_export("_private.Lean.Elab.Idbg.0.Lean.Idbg.nameToJson")]
+#[lean_obj::lean_export("Lean.Idbg.nameToJson")]
 pub fn name_to_json(n: Name) -> Json {
     match n.view() {
         NameView::Anonymous => Json::null(),
@@ -149,13 +152,13 @@ fn name_from_json(j: &Json) -> Result<Name, LString> {
 }
 
 /// `nameFromJson? j`: the inverse of [`name_to_json`].
-#[lean_obj::lean_export("_private.Lean.Elab.Idbg.0.Lean.Idbg.nameFromJson?")]
+#[lean_obj::lean_export("Lean.Idbg.nameFromJson?")]
 pub fn name_from_json_q(j: Json) -> JR<Name> {
     exc(name_from_json(&j))
 }
 
 /// `binderInfoToJson bi`.
-#[lean_obj::lean_export("_private.Lean.Elab.Idbg.0.Lean.Idbg.binderInfoToJson", boxed, repr(x0 = u8))]
+#[lean_obj::lean_export("Lean.Idbg.binderInfoToJson", boxed, repr(x0 = u8))]
 pub fn binder_info_to_json(bi: BinderInfo) -> Json {
     json_str(match bi {
         BinderInfo::Default => "default",
@@ -182,14 +185,14 @@ fn binder_info_from_json(j: &Json) -> Result<BinderInfo, LString> {
 }
 
 /// `binderInfoFromJson? j`.
-#[lean_obj::lean_export("_private.Lean.Elab.Idbg.0.Lean.Idbg.binderInfoFromJson?")]
+#[lean_obj::lean_export("Lean.Idbg.binderInfoFromJson?")]
 pub fn binder_info_from_json_q(j: Json) -> JR<lean_types::Boxed<BinderInfo>> {
     use lean_types::BoxedApi;
     exc(binder_info_from_json(&j).map(lean_types::Boxed::new))
 }
 
 /// `literalToJson l`.
-#[lean_obj::lean_export("_private.Lean.Elab.Idbg.0.Lean.Idbg.literalToJson")]
+#[lean_obj::lean_export("Lean.Idbg.literalToJson")]
 pub fn literal_to_json(l: Literal) -> Json {
     match l.view() {
         LiteralView::NatVal { val } => obj(vec![("natVal", json_nat(val.clone()))]),
@@ -211,13 +214,13 @@ fn literal_from_json(j: &Json) -> Result<Literal, LString> {
 }
 
 /// `literalFromJson? j`.
-#[lean_obj::lean_export("_private.Lean.Elab.Idbg.0.Lean.Idbg.literalFromJson?")]
+#[lean_obj::lean_export("Lean.Idbg.literalFromJson?")]
 pub fn literal_from_json_q(j: Json) -> JR<Literal> {
     exc(literal_from_json(&j))
 }
 
 /// `levelToJson l`.
-#[lean_obj::lean_export("_private.Lean.Elab.Idbg.0.Lean.Idbg.levelToJson")]
+#[lean_obj::lean_export("Lean.Idbg.levelToJson")]
 pub fn level_to_json(l: Level) -> Json {
     match l.view() {
         LevelView::Zero => obj(vec![("zero", Json::null())]),
@@ -273,13 +276,13 @@ fn level_from_json(j: &Json) -> Result<Level, LString> {
 }
 
 /// `levelFromJson? j`.
-#[lean_obj::lean_export("_private.Lean.Elab.Idbg.0.Lean.Idbg.levelFromJson?")]
+#[lean_obj::lean_export("Lean.Idbg.levelFromJson?")]
 pub fn level_from_json_q(j: Json) -> JR<Level> {
     exc(level_from_json(&j))
 }
 
 /// `exprToJson e`: metadata stripped, free variables kept.
-#[lean_obj::lean_export("_private.Lean.Elab.Idbg.0.Lean.Idbg.exprToJson")]
+#[lean_obj::lean_export("Lean.Idbg.exprToJson")]
 pub fn expr_to_json(e: Expr) -> Json {
     use lean_types::lean::expr::{FVarIdApi, MVarIdApi};
     let binder = |n: &Name, ty: &Expr, b: &Expr, bi: BinderInfo| {
@@ -431,13 +434,13 @@ fn expr_from_json(j: &Json) -> Result<Expr, LString> {
 }
 
 /// `exprFromJson? j`.
-#[lean_obj::lean_export("_private.Lean.Elab.Idbg.0.Lean.Idbg.exprFromJson?")]
+#[lean_obj::lean_export("Lean.Idbg.exprFromJson?")]
 pub fn expr_from_json_q(j: Json) -> JR<Expr> {
     exc(expr_from_json(&j))
 }
 
 /// `idbgPort siteId`: the site's deterministic port in [10000, 65535].
-#[lean_obj::lean_export("_private.Lean.Elab.Idbg.0.Lean.Idbg.idbgPort", boxed)]
+#[lean_obj::lean_export("Lean.Idbg.idbgPort", boxed)]
 pub fn idbg_port(site_id: &LString) -> u16 {
     let h = slean_rt::string::hash(site_id);
     (h % 55535).wrapping_add(10000) as u16
@@ -476,7 +479,7 @@ fn io_err(
 #[lean_obj::builtin_do_elem_control_info(
     "Lean.Parser.Term.doIdbg",
     decl = "_private.Lean.Elab.Idbg.0.Lean.Elab.Do.controlInfoIdbg",
-    lean_src = "Lean/Elab/Idbg.lean:271"
+    lean_src = "Lean/Elab/Idbg.lean:26"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Idbg.0.Lean.Elab.Do.controlInfoIdbg",
@@ -501,7 +504,7 @@ pub fn control_info_idbg(
 #[lean_obj::builtin_term_elab(
     "Lean.Parser.Term.idbg",
     decl = "_private.Lean.Elab.Idbg.0.Lean.Elab.Do.elabIdbgTerm",
-    lean_src = "Lean/Elab/Idbg.lean:361"
+    lean_src = "Lean/Elab/Idbg.lean:116"
 )]
 #[lean_obj::lean_export("_private.Lean.Elab.Idbg.0.Lean.Elab.Do.elabIdbgTerm", boxed)]
 pub fn elab_idbg_term(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> R<Expr> {
@@ -524,7 +527,7 @@ pub fn elab_idbg_term(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<E
 #[lean_obj::builtin_do_elem_elab(
     "Lean.Parser.Term.doIdbg",
     decl = "_private.Lean.Elab.Idbg.0.Lean.Elab.Do.elabDoIdbg",
-    lean_src = "Lean/Elab/Idbg.lean:366"
+    lean_src = "Lean/Elab/Idbg.lean:121"
 )]
 #[lean_obj::lean_export("_private.Lean.Elab.Idbg.0.Lean.Elab.Do.elabDoIdbg", boxed)]
 pub fn elab_do_idbg(
@@ -986,7 +989,7 @@ fn throw_unsupported_syntax<T>() -> R<T> {
 
 /// `idbgLoadEnv imports`: the program's environment from its imports (the current module last);
 /// without the current module's `.olean` (running `lean` directly), from the others.
-#[lean_obj::lean_export("_private.Lean.Elab.Idbg.0.Lean.Idbg.idbgLoadEnv", io, boxed)]
+#[lean_obj::lean_export("Lean.Idbg.idbgLoadEnv", io, boxed)]
 pub fn idbg_load_env(
     imports: LArray<lean_types::lean::setup::Import>,
 ) -> Result<lean_types::lean::environment::LeanEnvironment, lean_types::init::system::io_error::Error>
@@ -1123,7 +1126,7 @@ fn string_to_nat_q(s: &str) -> Option<Nat> {
 }
 
 /// `sendMsg client msg`: the message's byte length and a newline, then its bytes.
-#[lean_obj::lean_export("_private.Lean.Elab.Idbg.0.Lean.Idbg.sendMsg", io, boxed)]
+#[lean_obj::lean_export("Lean.Idbg.sendMsg", io, boxed)]
 pub fn send_msg(
     client: &lean_types::lean_std::r#async::tcp::Client,
     msg: LString,
@@ -1139,7 +1142,7 @@ pub fn send_msg(
 }
 
 /// `recvMsg client`: a message `sendMsg` framed.
-#[lean_obj::lean_export("_private.Lean.Elab.Idbg.0.Lean.Idbg.recvMsg", io, boxed)]
+#[lean_obj::lean_export("Lean.Idbg.recvMsg", io, boxed)]
 pub fn recv_msg(
     client: &lean_types::lean_std::r#async::tcp::Client,
 ) -> core::result::Result<LString, IoErr> {
@@ -1197,7 +1200,7 @@ pub fn recv_msg(
 
 /// `idbgServer siteId exprJson`: a server on the site's port (retried for up to 10 s while a
 /// cancelled server still holds it), one client sent the expression and its result received.
-#[lean_obj::lean_export("_private.Lean.Elab.Idbg.0.Lean.Idbg.idbgServer", io, boxed)]
+#[lean_obj::lean_export("Lean.Idbg.idbgServer", io, boxed)]
 pub fn idbg_server_port(
     site_id: &LString,
     expr_json: Json,
@@ -1381,7 +1384,7 @@ lean_obj::import! {
 
 /// `idbgCompileAndEval α env type value`: `_idbg : type := value` (unsafe, opaque) added and
 /// compiled over `env`, then evaluated (`evalConst`, without the `meta` check).
-#[lean_obj::lean_export("_private.Lean.Elab.Idbg.0.Lean.Idbg.idbgCompileAndEval", erased = [0, 1], io, boxed, red_arg(x2, x3, x4, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Idbg.idbgCompileAndEval", erased = [0, 1], io, boxed, red_arg(x2, x3, x4, void), red_arg_boxed)]
 pub fn idbg_compile_and_eval(
     env: lean_types::lean::environment::LeanEnvironment,
     ty: Expr,
@@ -1456,7 +1459,7 @@ fn idbg_client_exchange(
 /// environment loaded, then forever: an exchange with the debug server on the site's port, its
 /// error reported (unless the connection was refused) and half a second's pause.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Idbg.0.Lean.Idbg.idbgClientLoopImpl",
+    "Lean.Idbg.idbgClientLoopImpl",
     symbol = "lean_idbg_client_loop",
     io,
     boxed

@@ -1,6 +1,7 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/BuiltinEvalCommand.lean` (Copyright Microsoft
+//! Port of Lean v4.37.0's `src/Lean/Elab/BuiltinEvalCommand.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0) on lean-obj's safe API: the `#eval`, `#eval!`, `run_cmd`, `run_elab`
-//! and `run_meta` commands, which hand their term to `elabEvalCore`.
+//! and `run_meta` commands, which hand their term to `elabEvalCore` with the module's
+//! `mkMessageData`; other commands pass their own `mkMessage` (v4.37).
 
 #![forbid(unsafe_code)]
 
@@ -14,33 +15,28 @@ use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
 
-lean_obj::import! {
-    /// `elabEvalCore bang tk term expectedType?` (this module's `elabEvalCoreUnsafe`).
-    fn elab_eval_core(m: &mut CommandM<'_>, bang: u8, tk: &Syntax, term: Syntax, expected_type: lean_types::Option<lean_types::lean::expr::Expr>) -> Result<lean_obj::Obj, Exception> =
-        "l_Lean_Elab_Command_elabEvalCoreUnsafe"(bang, tk, term, expected_type, m..2);
-}
-
 fn unsupported<T>() -> R<T> {
     Err(crate::elab::exception::unsupported_syntax_exception())
 }
 
-/// `#eval%$tk $term` / `#eval!%$tk $term`: `elabEvalCore bang tk term none`.
+/// `#eval%$tk $term` / `#eval!%$tk $term`: `elabEvalCore bang tk term none mkMessageData`.
 fn elab_eval_cmd(m: &mut CommandM<'_>, stx: &Syntax, kind: &str, bang: bool) -> R<()> {
     if !is_of_kind(stx, &name(&["Lean", "Parser", "Command", kind])) {
         return unsupported();
     }
     elab_eval_core(
         m,
-        bang as u8,
+        bang,
         &arg(stx, 0),
         arg(stx, 1),
         lean_types::Option::none(),
-    )?;
-    Ok(())
+        &MkMessage::MessageData,
+        true,
+    )
 }
 
-/// `run_cmd`/`run_elab`/`run_meta %$tk $elems`: `elabEvalCore false tk (discard do $elems)` at
-/// the monad's `Unit` actions, if the monad is imported.
+/// `run_cmd`/`run_elab`/`run_meta %$tk $elems`: `elabEvalCore false tk (discard do $elems)
+/// mkMessageData` at the monad's `Unit` actions, if the monad is imported.
 fn elab_run(m: &mut CommandM<'_>, stx: &Syntax, kind: &str, monad: &[&str], import: &str) -> R<()> {
     use lean_types::lean::elab::command::StateApi as _;
     if !is_of_kind(stx, &name(&["Lean", kind])) {
@@ -77,8 +73,15 @@ fn elab_run(m: &mut CommandM<'_>, stx: &Syntax, kind: &str, monad: &[&str], impo
         crate::data::vocab::expr::mk_const(name(monad), lean_types::List::nil()),
         crate::data::vocab::expr::mk_const(name(&["Unit"]), lean_types::List::nil()),
     );
-    elab_eval_core(m, 0, &tk, term, lean_types::Option::some(ty))?;
-    Ok(())
+    elab_eval_core(
+        m,
+        false,
+        &tk,
+        term,
+        lean_types::Option::some(ty),
+        &MkMessage::MessageData,
+        true,
+    )
 }
 
 /// Port entries of `BuiltinEvalCommand`.
@@ -865,8 +868,73 @@ pub fn add_and_compile_expr_for_eval(
 // ----- `elabEvalCoreUnsafe`: the whole pipeline (`mkAct`, `mkMAct?`, the evaluated actions) in
 // Rust, no compiled lambda of this module.
 
-/// How `mkAct`'s value becomes a message: `MessageData` itself (`mkMessageData`), or a `Format`
-/// (`mkFormat`) then `MessageData.ofFormat` when `MessageData.ofFormat` is not in scope.
+/// `mkMessage` (v4.37): how `elabEvalCore` renders a value as an expression of type
+/// `MessageData`: this module's `mkMessageData`, which `#eval`, `#eval!`, `run_cmd`, `run_elab`
+/// and `run_meta` pass, or the Lean function `Expr → MetaM Expr` another caller passes.
+#[derive(Clone)]
+enum MkMessage {
+    MessageData,
+    Lean(lean_obj::Obj),
+}
+
+impl MkMessage {
+    /// The function as a closure's captured value: `box(0)` for `mkMessageData`, else the Lean
+    /// function (never a scalar).
+    fn to_obj(&self) -> lean_obj::Obj {
+        match self {
+            MkMessage::MessageData => lean_obj::Obj::boxed(0),
+            MkMessage::Lean(f) => f.clone(),
+        }
+    }
+
+    /// [`MkMessage::to_obj`]'s inverse.
+    fn of_obj(o: &lean_obj::Obj) -> Self {
+        if o.unbox().is_some() {
+            MkMessage::MessageData
+        } else {
+            MkMessage::Lean(o.clone())
+        }
+    }
+
+    /// `mkCheckedMessage x`: `mkMessage x`, whose type must be `MessageData`, else
+    /// `Term.throwTypeMismatchError none MessageData msgType msg`.
+    fn checked(
+        &self,
+        m: &mut lean_types::monad::MetaM<'_>,
+        x: lean_types::lean::expr::Expr,
+    ) -> R<lean_types::lean::expr::Expr> {
+        use crate::meta::basic::MetaOps as _;
+        use lean_obj::Value as _;
+        let msg = match self {
+            MkMessage::MessageData => mk_message_data(m, x)?,
+            MkMessage::Lean(f) => lean_obj::closure::Closure::cast_ref(f)
+                .call(m, vec![x.into_obj()])
+                .map(lean_types::lean::expr::Expr::from_obj)
+                .map_err(Exception::from_obj)?,
+        };
+        let expected = crate::data::vocab::expr::mk_const(
+            name(&["Lean", "MessageData"]),
+            lean_types::List::nil(),
+        );
+        let msg_type = m.infer_type(msg.clone())?;
+        if !m.is_def_eq(msg_type.clone(), expected.clone())? {
+            crate::elab::term::term_elab_m::throw_type_mismatch_error(
+                m,
+                &lean_types::Option::none(),
+                expected,
+                msg_type,
+                msg,
+                lean_types::Option::none(),
+                &lean_types::Option::none(),
+            )?;
+            unreachable!("throwTypeMismatchError returned");
+        }
+        Ok(msg)
+    }
+}
+
+/// How `mkAct`'s value becomes a message: `MessageData` itself (`mkCheckedMessage`), or a
+/// `Format` (`mkFormat`) then `MessageData.ofFormat` when `MessageData.ofFormat` is not in scope.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum EvalRepr {
     MessageData,
@@ -878,10 +946,11 @@ impl EvalRepr {
     fn mk_t(
         self,
         m: &mut lean_types::monad::MetaM<'_>,
+        mk: &MkMessage,
         e: lean_types::lean::expr::Expr,
     ) -> R<lean_types::lean::expr::Expr> {
         match self {
-            EvalRepr::MessageData => mk_message_data(m, e),
+            EvalRepr::MessageData => mk.checked(m, e),
             EvalRepr::Format => mk_format(m, e),
         }
     }
@@ -1101,11 +1170,14 @@ fn with_local_x<T>(
 }
 
 /// `mkMAct? mc m e`: `MonadEvalT.monadEval e` elaborated for the monad `mc` (none when that
-/// fails), compiled (`Unit`, or mapped by `mkT` to a message representation) and evaluated.
+/// fails), compiled (a `Unit` action when `silenceUnit`, or mapped by `mkT` to a message
+/// representation) and evaluated.
 fn mk_m_act(
     m: &mut lean_types::monad::TermM<'_>,
     mc: EvalMonad,
     repr: EvalRepr,
+    mk: &MkMessage,
+    silence_unit: bool,
     decl_name: &Name,
     bang: bool,
     e: &lean_types::lean::expr::Expr,
@@ -1134,14 +1206,16 @@ fn mk_m_act(
     let e_type =
         crate::data::vocab::expr::app_arg_bang(&crate::data::vocab::expr::app_fn_bang(&e2));
     let unit = crate::data::vocab::expr::mk_const(name(&["Unit"]), lean_types::List::nil());
-    if crate::meta::basic::MetaOps::is_def_eq(m.inner_mut(), e_type.clone(), unit)? {
+    // `pure silenceUnit <&&> isDefEq eType Unit`: no unification when `silenceUnit` is unset.
+    if silence_unit && crate::meta::basic::MetaOps::is_def_eq(m.inner_mut(), e_type.clone(), unit)?
+    {
         let decl = add_and_compile_expr_for_eval(m, decl_name.clone(), e2, bang)?;
         let check_meta = eval_check_meta(m);
         let mf = term_eval_const(m, &decl, check_meta)?;
         return Ok(Some(eval_action(eval_monadic(mc, None, mf), None)));
     }
     let rf = with_local_x(m.inner_mut(), e_type.clone(), |mm, x| {
-        let r = repr.mk_t(mm, x.clone())?;
+        let r = repr.mk_t(mm, mk, x.clone())?;
         crate::meta::binding::exports::mk_lambda_fvars(
             mm,
             &lean_obj::LArray::from_vec(vec![x]),
@@ -1172,17 +1246,19 @@ fn mk_m_act(
 fn mk_act(
     m: &mut lean_types::monad::TermM<'_>,
     repr: EvalRepr,
+    mk: &MkMessage,
+    silence_unit: bool,
     decl_name: &Name,
     bang: bool,
     e: lean_types::lean::expr::Expr,
 ) -> R<lean_obj::Obj> {
     use crate::meta::basic::MetaOps as _;
     for mc in EVAL_MONADS {
-        if let Some(act) = mk_m_act(m, mc, repr, decl_name, bang, &e)? {
+        if let Some(act) = mk_m_act(m, mc, repr, mk, silence_unit, decl_name, bang, &e)? {
             return Ok(act);
         }
     }
-    let r = match repr.mk_t(m.inner_mut(), e.clone()) {
+    let r = match repr.mk_t(m.inner_mut(), mk, e.clone()) {
         Ok(r) => r,
         Err(ex) if is_uncatchable(&ex) => return Err(ex),
         Err(ex) => {
@@ -1202,7 +1278,7 @@ fn mk_act(
                 {
                     return Ok(false);
                 }
-                with_local_x(m.inner_mut(), arg, |mm, x| repr.mk_t(mm, x))?;
+                with_local_x(m.inner_mut(), arg, |mm, x| repr.mk_t(mm, mk, x))?;
                 Ok(true)
             })();
             match diag {
@@ -1298,6 +1374,8 @@ fn eval_term_action(
     term: Syntax,
     expected_type: lean_types::Option<lean_types::lean::expr::Expr>,
     bang: bool,
+    mk: &MkMessage,
+    silence_unit: bool,
 ) -> R<lean_obj::Obj> {
     use lean_obj::Value as _;
     let decl_name = name(&["_eval"]);
@@ -1308,14 +1386,20 @@ fn eval_term_action(
             term.into_obj(),
             expected_type.into_obj(),
             lean_obj::Obj::boxed(bang as usize),
+            mk.to_obj(),
+            lean_obj::Obj::boxed(silence_unit as usize),
         ],
         0,
         |m, caps, _args| {
             let term = <Syntax as lean_obj::Value>::from_obj(caps[0].clone());
             let expected = lean_obj::Value::from_obj(caps[1].clone());
             let bang = caps[2].unbox() == Some(1);
-            term_with_save_info_context(m, |m| eval_term_body(m, term, expected, bang))
-                .map_err(|e| e.into_obj())
+            let mk = MkMessage::of_obj(&caps[3]);
+            let silence_unit = caps[4].unbox() == Some(1);
+            term_with_save_info_context(m, |m| {
+                eval_term_body(m, term, expected, bang, &mk, silence_unit)
+            })
+            .map_err(|e| e.into_obj())
         },
     );
     crate::elab::term::term_elab_m::with_decl_name(m, priv_name, body.into_obj())
@@ -1327,6 +1411,8 @@ fn eval_term_body(
     term: Syntax,
     expected_type: lean_types::Option<lean_types::lean::expr::Expr>,
     bang: bool,
+    mk: &MkMessage,
+    silence_unit: bool,
 ) -> R<lean_obj::Obj> {
     let e = elab_term_for_eval(m, term, expected_type)?;
     if crate::data::util::sorry::has_synthetic_sorry(&e) {
@@ -1382,7 +1468,7 @@ fn eval_term_body(
         } else {
             EvalRepr::Format
         };
-    mk_act(m, repr, &name(&["_eval"]), bang, e)
+    mk_act(m, repr, mk, silence_unit, &name(&["_eval"]), bang, e)
 }
 
 /// `{}` for `collectFVars`: an empty visited set, fvar set and fvar list.
@@ -1421,44 +1507,69 @@ fn cmd_without_modifying_env<T>(
     r
 }
 
-/// `#eval`'s action in CommandElabM: the `EvalAction` made without modifying the environment,
-/// then run; `Sum.inl ex` for a non-interrupt exception, `Sum.inr (res, printVal?)` otherwise.
+/// `#eval`'s action in CommandElabM (v4.37's two `try` blocks): the `EvalAction` made without
+/// modifying the environment, an unsupported-syntax exception from that rethrown (so that another
+/// elaborator is tried: `mkMessage` may throw it), any other non-interrupt one `Sum.inl ex`; then
+/// the action run, `Sum.inl ex` for a non-interrupt exception, `Sum.inr (res, printVal?)`
+/// otherwise.
 fn eval_try(
     m: &mut CommandM<'_>,
     term: Syntax,
     expected_type: lean_types::Option<lean_types::lean::expr::Expr>,
     bang: bool,
+    mk: &MkMessage,
+    silence_unit: bool,
 ) -> R<lean_obj::Obj> {
     use lean_obj::Value as _;
-    let r = (|| -> R<lean_obj::Obj> {
-        let elab_fn =
-            lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
-                vec![
-                    term.into_obj(),
-                    expected_type.into_obj(),
-                    lean_obj::Obj::boxed(bang as usize),
-                ],
-                1,
-                |m, caps, _args| {
-                    let term = <Syntax as lean_obj::Value>::from_obj(caps[0].clone());
-                    let expected = lean_obj::Value::from_obj(caps[1].clone());
-                    eval_term_action(m, term, expected, caps[2].unbox() == Some(1))
-                        .map_err(|e| e.into_obj())
-                },
-            );
-        let act = cmd_without_modifying_env(m, |m| {
-            crate::elab::command::run_term_elab_m(m, elab_fn.into_obj())
-        })?;
-        let c = act.ctor().expect("an EvalAction").clone();
-        let res = lean_obj::closure::Closure::cast_ref(c.field(0))
-            .call(m, vec![])
-            .map_err(Exception::from_obj)?;
-        Ok(lean_obj::Obj::new_ctor(0, [res, c.field(1).clone()], 0).finish())
-    })();
-    match r {
-        Ok(p) => Ok(lean_obj::Obj::new_ctor(1, [p], 0).finish()),
+    let inl = |ex: Exception| Ok(lean_obj::Obj::new_ctor(0, [ex.into_obj()], 0).finish());
+    let elab_fn = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+        vec![
+            term.into_obj(),
+            expected_type.into_obj(),
+            lean_obj::Obj::boxed(bang as usize),
+            mk.to_obj(),
+            lean_obj::Obj::boxed(silence_unit as usize),
+        ],
+        1,
+        |m, caps, _args| {
+            let term = <Syntax as lean_obj::Value>::from_obj(caps[0].clone());
+            let expected = lean_obj::Value::from_obj(caps[1].clone());
+            let mk = MkMessage::of_obj(&caps[3]);
+            let silence_unit = caps[4].unbox() == Some(1);
+            eval_term_action(
+                m,
+                term,
+                expected,
+                caps[2].unbox() == Some(1),
+                &mk,
+                silence_unit,
+            )
+            .map_err(|e| e.into_obj())
+        },
+    );
+    let act = match cmd_without_modifying_env(m, |m| {
+        crate::elab::command::run_term_elab_m(m, elab_fn.into_obj())
+    }) {
+        Ok(act) => act,
+        Err(ex)
+            if crate::env::exception::is_interrupt(&ex)
+                || crate::elab::exception::is_unsupported_syntax_exception(&ex) =>
+        {
+            return Err(ex);
+        }
+        Err(ex) => return inl(ex),
+    };
+    let c = act.ctor().expect("an EvalAction").clone();
+    match lean_obj::closure::Closure::cast_ref(c.field(0))
+        .call(m, vec![])
+        .map_err(Exception::from_obj)
+    {
+        Ok(res) => {
+            let p = lean_obj::Obj::new_ctor(0, [res, c.field(1).clone()], 0).finish();
+            Ok(lean_obj::Obj::new_ctor(1, [p], 0).finish())
+        }
         Err(ex) if crate::env::exception::is_interrupt(&ex) => Err(ex),
-        Err(ex) => Ok(lean_obj::Obj::new_ctor(0, [ex.into_obj()], 0).finish()),
+        Err(ex) => inl(ex),
     }
 }
 
@@ -1469,9 +1580,10 @@ fn cmd_bool_option(m: &mut CommandM<'_>, n: &[&str], d: bool) -> R<bool> {
     Ok(crate::data::data::options::get_bool(&opts, &name(n), d))
 }
 
-/// `elabEvalCoreUnsafe bang tk term expectedType?`: `#eval`/`#eval!` at `tk`: the term's action
-/// built and run with its output streams isolated (`mkAct`'s action, made by `runTermElabM`); its captured output, then its exception or its value (with
-/// its type under `eval.type`) are logged.
+/// `elabEvalCoreUnsafe bang tk term expectedType? mkMessage silenceUnit` (v4.37): `#eval` and
+/// the commands like it at `tk`: the term's action built (its value rendered by `mkMessage`) and
+/// run with its output streams isolated; its captured output, then its exception or its value
+/// (with its type under `eval.type`) are logged.
 #[lean_obj::lean_export("Lean.Elab.Command.elabEvalCoreUnsafe", boxed)]
 pub fn elab_eval_core_unsafe(
     m: &mut CommandM<'_>,
@@ -1479,12 +1591,35 @@ pub fn elab_eval_core_unsafe(
     tk: &Syntax,
     term: Syntax,
     expected_type: lean_types::Option<lean_types::lean::expr::Expr>,
+    mk_message: lean_obj::Obj,
+    silence_unit: bool,
+) -> R<()> {
+    elab_eval_core(
+        m,
+        bang,
+        tk,
+        term,
+        expected_type,
+        &MkMessage::Lean(mk_message),
+        silence_unit,
+    )
+}
+
+/// [`elab_eval_core_unsafe`] with `mkMessage` as a [`MkMessage`].
+fn elab_eval_core(
+    m: &mut CommandM<'_>,
+    bang: bool,
+    tk: &Syntax,
+    term: Syntax,
+    expected_type: lean_types::Option<lean_types::lean::expr::Expr>,
+    mk: &MkMessage,
+    silence_unit: bool,
 ) -> R<()> {
     crate::elab::builtin_command::with_ref_cmd(m, tk, |m| {
         let isolate = cmd_bool_option(m, &["stderrAsMessages"], true)?;
         let (output, ex_or_res) =
             crate::elab::isolated_streams::with_isolated_streams_with(m, isolate, |m| {
-                eval_try(m, term, expected_type, bang)
+                eval_try(m, term, expected_type, bang, mk, silence_unit)
             })?;
         if !output.as_str().is_empty() {
             let msg = crate::data::vocab::message::message_of_format(
