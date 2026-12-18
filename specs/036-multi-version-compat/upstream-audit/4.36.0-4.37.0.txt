@@ -26,10 +26,11 @@ docs-ci-na script/
 # The top-level build configuration (slean builds with cargo).
 ported CMakeLists.txt  # leantar v0.1.20 -> v0.1.22-pre2: e5d49a10c (slean-olean::leantar ports leangz v0.1.22-pre2, downloaded from Kha/leangz, `--version` 0.1.21; its archives are stock 0.1.21's byte for byte on all 2,657 modules of v4.37.0's lib/lean, both ways); its CaDiCaL rel-2.1.2 -> rel-3.0.1 is ported: slean-cadical builds 3.0.1 (cadical-sys 0.8.0, 6fff7fc33)
 
-# The Lean sources (710 files): each branch vendors its own (spec 036 FR7); the ported declarations
-# they change or remove (`cargo xtask port-drift`) are re-ported on the branch, so they stay
-# gap-open until port-drift's list is accounted for.
-gap-open src/
+# The Lean sources (710 files): each branch vendors its own (spec 036 FR7) and builds its library
+# from them. The ported declarations they change or remove are re-ported on the branch or shown to
+# compute as before, in the lanes' ledgers under 4.36.0-4.37.0.ports/: `upstream-audit --strict`
+# runs `port-drift --strict` for this line (0 open, 0 unlocated, 986 accounted on Dec 18).
+ported src/
 
 # src/'s C++, headers and build files, file by file (perf-snapshot's hunk-by-hunk audit against
 # slean; a file with a gap in any hunk is gap-open, its owner named where the audit names one).

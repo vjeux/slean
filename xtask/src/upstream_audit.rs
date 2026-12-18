@@ -103,6 +103,15 @@ pub struct Entry {
     pub line: usize,
 }
 
+/// Whether a manifest classifies the Lean sources (`src/`) as `ported`, a claim port-drift's ledger
+/// backs: every ported declaration the release changed or removed is re-ported or shown to compute
+/// as before. `--strict` runs `port-drift --strict` for it.
+pub fn lean_sources_ported(entries: &[Entry]) -> bool {
+    entries
+        .iter()
+        .any(|e| e.path == "src/" && e.class == "ported")
+}
+
 /// A manifest's lines (`<class> <path>`, `#` comments, blank lines); an unknown class, a line
 /// without a path or a path given twice is an error.
 pub fn parse_manifest(text: &str) -> Result<Vec<Entry>, String> {
@@ -537,7 +546,21 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             manifest.display()
         );
     }
+    // A `ported src/` line stands on port-drift's ledger, which compares this branch's release.
+    let drift = if strict && lean_sources_ported(&entries) {
+        if to == crate::lean_src::DEFAULT_LEAN_VERSION {
+            crate::port_drift::run(["--strict", "--base", &from].map(String::from).into_iter())
+        } else {
+            Err(format!(
+                "upstream-audit: `ported src/` is checked by port-drift, which compares this branch's release ({}), not {to}",
+                crate::lean_src::DEFAULT_LEAN_VERSION
+            ))
+        }
+    } else {
+        Ok(())
+    };
     if report.passes(strict) {
+        drift?;
         println!(
             "upstream-audit: every changed file is accounted for ({} gap-open)",
             gaps.len()
@@ -623,6 +646,17 @@ mod tests {
     }
 
     /// spec 036 FR5 (positive control): a `gap-open` file passes the plain audit but fails
+    /// spec 036 FR5: the Lean sources' `ported` line is port-drift's to back, and a file-level line
+    /// under `src/` is not that line.
+    #[test]
+    fn a_ported_lean_sources_line_needs_port_drift() {
+        assert!(lean_sources_ported(
+            &parse_manifest("ported src/\n").unwrap()
+        ));
+        let entries = parse_manifest("gap-open src/\nported src/Lean/Elab.lean\n").unwrap();
+        assert!(!lean_sources_ported(&entries));
+    }
+
     /// `--strict`.
     #[test]
     fn a_gap_open_file_fails_strict() {
