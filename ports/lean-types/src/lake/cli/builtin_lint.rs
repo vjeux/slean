@@ -2,14 +2,6 @@
 //! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
-#[lean_obj::lean_enum("Lake.BuiltinLint.Mode")]
-#[derive(LeanBEq)]
-pub enum Mode {
-    Report,
-    RecordExceptions,
-    CodeQuality,
-}
-
 #[lean_obj::lean_struct("_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.ExceptionRecord")]
 #[derive(LeanInhabited)]
 #[lean(inst(Inhabited = "Lake.BuiltinLint.instInhabitedExceptionRecord"))]

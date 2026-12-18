@@ -4,7 +4,7 @@
 
 #[lean_obj::lean_struct("Lean.Meta.Sym.DSimp.SymDSimpVariant")]
 #[derive(LeanInhabited)]
-#[lean(default = <SymDSimpVariant as SymDSimpVariantApi>::mk(<crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none(), <crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none(), <crate::lean::meta::sym::d_simp::d_simp_m::Config as crate::lean::meta::sym::d_simp::d_simp_m::ConfigApi>::mk(lean_obj::Nat::from_u64(100000), false)))]
+#[lean(default = <SymDSimpVariant as SymDSimpVariantApi>::mk(<crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none(), <crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none(), <crate::lean::meta::sym::d_simp::d_simp_m::Config as crate::lean::meta::sym::d_simp::d_simp_m::ConfigApi>::mk(lean_obj::Nat::from_u64(100000))))]
 pub struct SymDSimpVariant {
     #[lean("pre?")]
     pre_q: crate::Option<crate::init::prelude::Syntax>,

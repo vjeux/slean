@@ -6,5 +6,4 @@
 pub mod kinds {}
 
 pub mod basic;
-pub mod bitwise;
 pub mod lemmas;

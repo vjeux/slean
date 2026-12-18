@@ -9,4 +9,3 @@ pub mod basic;
 pub mod bootstrap;
 pub mod extra;
 pub mod lemmas;
-pub mod lex;

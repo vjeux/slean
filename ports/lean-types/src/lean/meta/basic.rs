@@ -44,7 +44,7 @@ pub type CanUnfoldPredicateConfig = bool;
 #[lean_obj::lean_struct("Lean.Meta.Config")]
 #[derive(LeanInhabited, LeanRepr)]
 #[lean(inst(Repr = "Lean.Meta.instReprConfig_2"), borrowed(Repr))]
-#[lean(default = <Config as ConfigApi>::mk(false, false, false, false, false, true, true, false, true, crate::init::meta_types::TransparencyMode::Default, crate::init::meta_types::EtaStructMode::All, true, true, true, crate::lean::meta::basic::ProjReductionKind::YesWithDelta, true, true, true, true, false))]
+#[lean(default = <Config as ConfigApi>::mk(false, false, false, false, false, true, true, false, true, crate::init::meta_types::TransparencyMode::Default, crate::init::meta_types::EtaStructMode::All, true, true, true, crate::lean::meta::basic::ProjReductionKind::YesWithDelta, true, true, true, true))]
 #[lean(reprfield = "foApprox", get = fo_approx)]
 #[lean(reprfield = "ctxApprox", get = ctx_approx)]
 #[lean(reprfield = "quasiPatternApprox", get = quasi_pattern_approx)]
@@ -64,7 +64,6 @@ pub type CanUnfoldPredicateConfig = bool;
 #[lean(reprfield = "zetaDelta", get = zeta_delta)]
 #[lean(reprfield = "zetaUnused", get = zeta_unused)]
 #[lean(reprfield = "zetaHave", get = zeta_have)]
-#[lean(reprfield = "canUnfoldPredicateConfig", get = can_unfold_predicate_config, via = crate::lean::meta::basic::CanUnfoldPredicateConfigRepr)]
 pub struct Config {
     fo_approx: bool,
     ctx_approx: bool,
@@ -88,7 +87,6 @@ pub struct Config {
     zeta_delta: bool,
     zeta_unused: bool,
     zeta_have: bool,
-    can_unfold_predicate_config: bool,
 }
 
 #[lean_obj::lean_struct(
@@ -102,7 +100,7 @@ pub struct ConfigWithKey {
 
 #[lean_obj::lean_struct("Lean.Meta.Context")]
 #[derive(LeanInhabited)]
-#[lean(default = <Context as ContextApi>::mk(<ConfigWithKey as ConfigWithKeyApi>::mk(<Config as ConfigApi>::mk(false, false, false, false, false, true, true, false, true, crate::init::meta_types::TransparencyMode::Default, crate::init::meta_types::EtaStructMode::All, true, true, true, crate::lean::meta::basic::ProjReductionKind::YesWithDelta, true, true, true, true, false), 7469825u64), false, <crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId> as crate::lean_std::data::tree_set::basic::TreeSetApi<crate::lean::expr::FVarId>>::mk(<crate::lean_std::data::tree_map::basic::TreeMap<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::tree_map::basic::TreeMapApi<crate::lean::expr::FVarId, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::basic::DTreeMap<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::d_tree_map::basic::DTreeMapApi<crate::lean::expr::FVarId, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::internal::def::Impl<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<crate::lean::expr::FVarId, lean_obj::Obj>>::leaf()))), <crate::lean::local_context::LocalContext as crate::lean::local_context::LocalContextApi>::mk(<crate::lean::data::persistent_hash_map::PersistentHashMap<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl> as crate::lean::data::persistent_hash_map::PersistentHashMapApi<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl>>::mk(<crate::lean::data::persistent_hash_map::Node<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl> as crate::lean::data::persistent_hash_map::NodeApi<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl, crate::lean::data::persistent_hash_map::Node<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl>> as crate::lean::data::persistent_hash_map::EntryApi<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl, crate::lean::data::persistent_hash_map::Node<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl>>>::null(); 32]))), <crate::lean::data::persistent_array::PersistentArray<crate::Option<crate::lean::local_context::LocalDecl>> as crate::lean::data::persistent_array::PersistentArrayApi<crate::Option<crate::lean::local_context::LocalDecl>>>::mk(<crate::lean::data::persistent_array::PersistentArrayNode<crate::Option<crate::lean::local_context::LocalDecl>> as crate::lean::data::persistent_array::PersistentArrayNodeApi<crate::Option<crate::lean::local_context::LocalDecl>>>::node(<lean_obj::LArray<crate::lean::data::persistent_array::PersistentArrayNode<crate::Option<crate::lean::local_context::LocalDecl>>>>::new()), <lean_obj::LArray<crate::Option<crate::lean::local_context::LocalDecl>>>::new(), lean_obj::Nat::from_u64(0), 5usize, lean_obj::Nat::from_u64(0)), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf())), lean_obj::LArray::from_vec(vec![]), <crate::Option<DefEqContext> as crate::OptionApi<_>>::none(), lean_obj::Nat::from_u64(0), <crate::Option<lean_obj::Obj> as crate::OptionApi<_>>::none(), false, false, true))]
+#[lean(default = <Context as ContextApi>::mk(<ConfigWithKey as ConfigWithKeyApi>::mk(<Config as ConfigApi>::mk(false, false, false, false, false, true, true, false, true, crate::init::meta_types::TransparencyMode::Default, crate::init::meta_types::EtaStructMode::All, true, true, true, crate::lean::meta::basic::ProjReductionKind::YesWithDelta, true, true, true, true), 7469825u64), false, <crate::lean_std::data::tree_set::basic::TreeSet<crate::lean::expr::FVarId> as crate::lean_std::data::tree_set::basic::TreeSetApi<crate::lean::expr::FVarId>>::mk(<crate::lean_std::data::tree_map::basic::TreeMap<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::tree_map::basic::TreeMapApi<crate::lean::expr::FVarId, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::basic::DTreeMap<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::d_tree_map::basic::DTreeMapApi<crate::lean::expr::FVarId, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::internal::def::Impl<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<crate::lean::expr::FVarId, lean_obj::Obj>>::leaf()))), <crate::lean::local_context::LocalContext as crate::lean::local_context::LocalContextApi>::mk(<crate::lean::data::persistent_hash_map::PersistentHashMap<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl> as crate::lean::data::persistent_hash_map::PersistentHashMapApi<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl>>::mk(<crate::lean::data::persistent_hash_map::Node<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl> as crate::lean::data::persistent_hash_map::NodeApi<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl, crate::lean::data::persistent_hash_map::Node<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl>> as crate::lean::data::persistent_hash_map::EntryApi<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl, crate::lean::data::persistent_hash_map::Node<crate::lean::expr::FVarId, crate::lean::local_context::LocalDecl>>>::null(); 32]))), <crate::lean::data::persistent_array::PersistentArray<crate::Option<crate::lean::local_context::LocalDecl>> as crate::lean::data::persistent_array::PersistentArrayApi<crate::Option<crate::lean::local_context::LocalDecl>>>::mk(<crate::lean::data::persistent_array::PersistentArrayNode<crate::Option<crate::lean::local_context::LocalDecl>> as crate::lean::data::persistent_array::PersistentArrayNodeApi<crate::Option<crate::lean::local_context::LocalDecl>>>::node(<lean_obj::LArray<crate::lean::data::persistent_array::PersistentArrayNode<crate::Option<crate::lean::local_context::LocalDecl>>>>::new()), <lean_obj::LArray<crate::Option<crate::lean::local_context::LocalDecl>>>::new(), lean_obj::Nat::from_u64(0), 5usize, lean_obj::Nat::from_u64(0)), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf())), lean_obj::LArray::from_vec(vec![]), <crate::Option<DefEqContext> as crate::OptionApi<_>>::none(), lean_obj::Nat::from_u64(0), <crate::Option<lean_obj::Obj> as crate::OptionApi<_>>::none(), false, false, true))]
 pub struct Context {
     keyed_config: ConfigWithKey,
     track_zeta_delta: bool,
@@ -112,8 +110,8 @@ pub struct Context {
     #[lean("defEqCtx?")]
     def_eq_ctx_q: crate::Option<DefEqContext>,
     synth_pending_depth: lean_obj::Nat,
-    #[lean("customCanUnfoldPredicate?")]
-    custom_can_unfold_predicate_q: crate::Option<lean_obj::Obj>,
+    #[lean("canUnfold?")]
+    can_unfold_q: crate::Option<lean_obj::Obj>,
     univ_approx: bool,
     in_type_class_resolution: bool,
     cache_infer_type: bool,
@@ -274,20 +272,6 @@ impl lean_obj::HashEq for kinds::SynthInstanceCacheKey {
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
         lean_glue::instances::l_Lean_Meta_instBEqSynthInstanceCacheKey_beq(a, b)
-    }
-}
-
-/// `Lean.Meta.CanUnfoldPredicateConfig`'s derived `Repr` (Lean/Meta/Basic.lean: `{ toBool := b }`),
-/// its own rather than its `Bool` field's: other types' fields reach it through this wrapper
-/// (lean-derive's `via`).
-pub struct CanUnfoldPredicateConfigRepr(pub bool);
-
-impl crate::derive::Repr for CanUnfoldPredicateConfigRepr {
-    fn repr_prec<R: crate::derive::ReprRt>(
-        &self,
-        _: u64,
-    ) -> crate::init::data::format::basic::Format {
-        crate::derive::repr_field1::<R, _>("toBool", &self.0)
     }
 }
 

@@ -48,7 +48,6 @@ pub mod repeat;
 pub mod rewrite;
 pub mod rewrites;
 pub mod rfl;
-pub mod rwa;
 pub mod show;
 pub mod show_term;
 pub mod simp;

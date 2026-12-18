@@ -12,4 +12,3 @@ pub mod bootstrap;
 pub mod decidable;
 pub mod folds;
 pub mod lemmas;
-pub mod package;

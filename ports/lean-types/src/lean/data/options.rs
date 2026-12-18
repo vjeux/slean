@@ -40,13 +40,11 @@ pub struct OptionDecl {
 
 #[lean_obj::lean_struct("Lean.OptionDeprecation")]
 #[derive(LeanInhabited)]
-#[lean(default = <OptionDeprecation as OptionDeprecationApi>::mk(lean_obj::LString::new(""), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none(), <crate::Option<crate::init::prelude::Name> as crate::OptionApi<_>>::none()))]
+#[lean(default = <OptionDeprecation as OptionDeprecationApi>::mk(lean_obj::LString::new(""), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none()))]
 pub struct OptionDeprecation {
     since: lean_obj::LString,
     #[lean("text?")]
     text_q: crate::Option<lean_obj::LString>,
-    #[lean("newName?")]
-    new_name_q: crate::Option<crate::init::prelude::Name>,
 }
 
 #[lean_obj::lean_struct("Lean.Options", ctor = "_private.Lean.Data.Options.0.Lean.Options.mk")]

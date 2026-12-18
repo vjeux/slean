@@ -181,8 +181,7 @@ pub enum EqCnstrProof {
     },
     Defn {
         e: crate::lean::expr::Expr,
-        #[lean("e'")]
-        e_prime: crate::init::data::int::linear::Expr,
+        p: crate::init::data::int::linear::Poly,
     },
     DefnNat {
         h: crate::lean::expr::Expr,
@@ -222,8 +221,6 @@ pub enum EqCnstrProof {
     },
     DefnCommRing {
         e: crate::lean::expr::Expr,
-        #[lean("e'")]
-        e_prime: crate::init::data::int::linear::Expr,
         p: crate::init::data::int::linear::Poly,
         re: crate::init::grind::ring::comm_solver::Expr,
         rp: crate::init::grind::ring::comm_solver::Poly,

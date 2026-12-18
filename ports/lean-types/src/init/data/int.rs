@@ -16,7 +16,6 @@ pub mod lemmas_aux;
 pub mod linear;
 pub mod of_nat;
 pub mod order;
-pub mod package;
 pub mod pow;
 pub mod repr;
 pub mod to_string;

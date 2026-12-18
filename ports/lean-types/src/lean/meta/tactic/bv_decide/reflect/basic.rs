@@ -9,24 +9,19 @@ pub struct Atom {
     synthetic: bool,
 }
 
-#[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.Context", trivial)]
-pub struct Context {
-    hypotheses: lean_obj::LArray<crate::lean::meta::tactic::bv_decide::normalize::basic::Hyp>,
-}
-
 #[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.LemmaState")]
 pub struct LemmaState {
     lemmas: lean_obj::LArray<SatAtBVLogical>,
     bv_expr_cache: crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::meta::sym::expr_ptr::ExprPtr,
+        crate::lean::expr::Expr,
         crate::Option<ReifiedBVExpr>,
     >,
     bv_pred_cache: crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::meta::sym::expr_ptr::ExprPtr,
+        crate::lean::expr::Expr,
         crate::Option<ReifiedBVPred>,
     >,
     bv_logical_cache: crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::meta::sym::expr_ptr::ExprPtr,
+        crate::lean::expr::Expr,
         crate::Option<ReifiedBVLogical>,
     >,
 }
@@ -72,13 +67,10 @@ pub struct SatAtBVLogical {
 
 #[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.State")]
 pub struct State {
-    atoms: crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::meta::sym::expr_ptr::ExprPtr,
-        Atom,
-    >,
+    atoms: crate::lean_std::data::hash_map::basic::HashMap<crate::lean::expr::Expr, Atom>,
     atoms_assignment_cache: crate::Option<crate::lean::expr::Expr>,
     evals_at_cache: crate::lean_std::data::hash_map::basic::HashMap<
-        crate::lean::meta::sym::expr_ptr::ExprPtr,
+        crate::lean::expr::Expr,
         crate::Option<crate::lean::expr::Expr>,
     >,
 }
@@ -86,7 +78,6 @@ pub struct State {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Atom;
-    pub struct Context;
     pub struct LemmaState;
     pub struct ReifiedBVExpr;
     pub struct ReifiedBVLogical;

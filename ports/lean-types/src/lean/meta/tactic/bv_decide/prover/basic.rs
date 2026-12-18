@@ -8,9 +8,7 @@ pub struct ReflectionResult {
         crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred,
     >,
     prove_false: lean_obj::Obj,
-    unused_hypotheses: crate::lean_std::data::hash_set::basic::HashSet<
-        crate::lean::meta::tactic::bv_decide::normalize::basic::Hyp,
-    >,
+    unused_hypotheses: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>,
     expr: crate::lean::expr::Expr,
 }
 

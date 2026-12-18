@@ -12,7 +12,6 @@ pub mod cases;
 pub mod config;
 pub mod ext;
 pub mod field_norm_num;
-pub mod homo;
 pub mod injective;
 pub mod interactive;
 pub mod lemmas;

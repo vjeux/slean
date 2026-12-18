@@ -11,6 +11,4 @@ pub mod fold;
 pub mod iterate;
 pub mod lemmas;
 pub mod log2;
-pub mod min_max;
 pub mod overflow_aware;
-pub mod package;

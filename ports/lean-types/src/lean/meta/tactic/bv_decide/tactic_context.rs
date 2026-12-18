@@ -10,7 +10,6 @@ pub struct TacticContext {
     solver: crate::init::system::file_path::FilePath,
     lrat_path: crate::init::system::file_path::FilePath,
     config: crate::lean_std::tactic::bv_decide::syntax::BVDecideConfig,
-    restricted_types: crate::Option<lean_obj::LArray<crate::init::prelude::Name>>,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

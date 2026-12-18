@@ -8,7 +8,6 @@ pub struct GoalsAtResult {
     tactic_info: crate::lean::elab::info_tree::types::TacticInfo,
     use_after: bool,
     indented: bool,
-    hanging_by: bool,
     priority: lean_obj::Nat,
 }
 

@@ -26,7 +26,6 @@ pub mod monadic;
 pub mod nat;
 pub mod notation;
 pub mod of_fn;
-pub mod package;
 pub mod pairwise;
 pub mod perm;
 pub mod range;

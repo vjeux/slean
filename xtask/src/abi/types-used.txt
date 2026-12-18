@@ -53,7 +53,6 @@ Lake.Backend
 Lake.BinderSyntaxView
 Lake.BuildKey
 Lake.BuildType
-Lake.BuiltinLint.Mode
 Lake.Cache
 Lake.CacheConfig
 Lake.CacheOutput
@@ -354,8 +353,6 @@ Lean.Elab.Command.ModuleLinter
 Lean.Elab.Command.PreElabHeaderResult
 Lean.Elab.Command.Scope
 Lean.Elab.Command.State
-Lean.Elab.Command.StatefulLinter
-Lean.Elab.Command.StatefulLinterEntry
 Lean.Elab.Command.Structure.StructFieldDefault
 Lean.Elab.Command.Structure.StructFieldInfo
 Lean.Elab.Command.Structure.StructFieldKind
@@ -435,7 +432,6 @@ Lean.Elab.InlayHintLinkLocation
 Lean.Elab.InlayHintTextEdit
 Lean.Elab.Level.Context
 Lean.Elab.Level.State
-Lean.Elab.LinterInfoGroup
 Lean.Elab.MacroExpansionInfo
 Lean.Elab.MacroStackElem
 Lean.Elab.Modifiers
@@ -459,7 +455,6 @@ Lean.Elab.Structural.RecArgCandidates
 Lean.Elab.Structural.RecArgInfo
 Lean.Elab.SyntaxDeprecationEntry
 Lean.Elab.Tactic.BVDecide.BVDecideConfig
-Lean.Elab.Tactic.BVDecide.BVTrace.TraceResult
 Lean.Elab.Tactic.BVDecide.SolverMode
 Lean.Elab.Tactic.ConfigItemView
 Lean.Elab.Tactic.Context
@@ -475,11 +470,8 @@ Lean.Elab.Tactic.Do.Internal.SpecAttr.SpecTheoremKind
 Lean.Elab.Tactic.Do.Internal.SpecAttr.SpecTheorems
 Lean.Elab.Tactic.Do.Internal.VCGen.BackwardRules
 Lean.Elab.Tactic.Do.Internal.VCGen.Context
-Lean.Elab.Tactic.Do.Internal.VCGen.FrameBackwardRule
-Lean.Elab.Tactic.Do.Internal.VCGen.FrameInferenceInfo
 Lean.Elab.Tactic.Do.Internal.VCGen.FrameProc
 Lean.Elab.Tactic.Do.Internal.VCGen.FrameProcs
-Lean.Elab.Tactic.Do.Internal.VCGen.FrameSplit
 Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp
 Lean.Elab.Tactic.Do.Internal.VCGen.Result
 Lean.Elab.Tactic.Do.Internal.VCGen.Scope
@@ -675,7 +667,6 @@ Lean.Grind.AC.SubsetResult
 Lean.Grind.CommRing.Expr
 Lean.Grind.CommRing.Mon
 Lean.Grind.CommRing.Poly
-Lean.Grind.CommRing.PolyQ
 Lean.Grind.CommRing.Power
 Lean.Grind.CommRing.SPolResult
 Lean.Grind.Config
@@ -776,13 +767,9 @@ Lean.LevelMVarId
 Lean.LevelMetavarDecl
 Lean.LibrarySuggestions.Config
 Lean.LibrarySuggestions.Suggestion
-Lean.Linter.CodeQuality.Entry
-Lean.Linter.CodeQuality.NamedPackageCheck
-Lean.Linter.CodeQuality.PackageCheckContext
-Lean.Linter.CodeQuality.Source
-Lean.Linter.CodeQuality.Value
 Lean.Linter.DeprecationEntry
 Lean.Linter.EnvLinter.EnvLinter
+Lean.Linter.EnvLinter.LintVerbosity
 Lean.Linter.EnvLinter.NamedEnvLinter
 Lean.Linter.LintEntry
 Lean.Linter.LinterOptions
@@ -1189,7 +1176,6 @@ Lean.Meta.Grind.Goal
 Lean.Meta.Grind.GoalState
 Lean.Meta.Grind.GrindResult
 Lean.Meta.Grind.HasAnchor
-Lean.Meta.Grind.HomoPredTheorem
 Lean.Meta.Grind.Injective.State
 Lean.Meta.Grind.InjectiveInfo
 Lean.Meta.Grind.InjectiveTheorem
@@ -1198,7 +1184,6 @@ Lean.Meta.Grind.MBTC.Context
 Lean.Meta.Grind.Methods
 Lean.Meta.Grind.MinIndexableMode
 Lean.Meta.Grind.NewRawFact
-Lean.Meta.Grind.NormSymTheorems
 Lean.Meta.Grind.NormalizePattern.PatternArgKind
 Lean.Meta.Grind.Order.Cnstr
 Lean.Meta.Grind.Order.CnstrKind
@@ -1347,7 +1332,6 @@ Lean.Meta.Sym.ApplyResult
 Lean.Meta.Sym.Arith.ClassifyResult
 Lean.Meta.Sym.Arith.CommRing
 Lean.Meta.Sym.Arith.CommSemiring
-Lean.Meta.Sym.Arith.Kind
 Lean.Meta.Sym.Arith.MonadCanon
 Lean.Meta.Sym.Arith.MonadCommRing
 Lean.Meta.Sym.Arith.MonadCommSemiring
@@ -1355,10 +1339,6 @@ Lean.Meta.Sym.Arith.MonadGetVar
 Lean.Meta.Sym.Arith.MonadMkVar
 Lean.Meta.Sym.Arith.MonadRing
 Lean.Meta.Sym.Arith.MonadSemiring
-Lean.Meta.Sym.Arith.NormM.Context
-Lean.Meta.Sym.Arith.NormM.State
-Lean.Meta.Sym.Arith.PolyConfig
-Lean.Meta.Sym.Arith.RelKind
 Lean.Meta.Sym.Arith.Ring
 Lean.Meta.Sym.Arith.Semiring
 Lean.Meta.Sym.Arith.State
@@ -1370,7 +1350,6 @@ Lean.Meta.Sym.CongrInfo
 Lean.Meta.Sym.Context
 Lean.Meta.Sym.DSimp.Config
 Lean.Meta.Sym.DSimp.Context
-Lean.Meta.Sym.DSimp.Decls
 Lean.Meta.Sym.DSimp.EvalStepConfig
 Lean.Meta.Sym.DSimp.Methods
 Lean.Meta.Sym.DSimp.Result
@@ -1412,20 +1391,14 @@ Lean.Meta.SynthInstanceCacheKey
 Lean.Meta.SynthNormClosure
 Lean.Meta.SynthNormClosureMemo
 Lean.Meta.Tactic.BVDecide.Atom
-Lean.Meta.Tactic.BVDecide.Context
 Lean.Meta.Tactic.BVDecide.CounterExample
 Lean.Meta.Tactic.BVDecide.External.SolverResult
 Lean.Meta.Tactic.BVDecide.External.TimedOut
 Lean.Meta.Tactic.BVDecide.LemmaState
-Lean.Meta.Tactic.BVDecide.Normalize.Hyp
-Lean.Meta.Tactic.BVDecide.Normalize.HypSource
 Lean.Meta.Tactic.BVDecide.Normalize.MatchKind
 Lean.Meta.Tactic.BVDecide.Normalize.Op
-Lean.Meta.Tactic.BVDecide.Normalize.OpCache
 Lean.Meta.Tactic.BVDecide.Normalize.Pass
-Lean.Meta.Tactic.BVDecide.Normalize.PreProcessContext
 Lean.Meta.Tactic.BVDecide.Normalize.PreProcessState
-Lean.Meta.Tactic.BVDecide.Normalize.Target
 Lean.Meta.Tactic.BVDecide.Normalize.TypeAnalysis
 Lean.Meta.Tactic.BVDecide.ProcessHypResult
 Lean.Meta.Tactic.BVDecide.ReflectionResult
@@ -1568,7 +1541,6 @@ Lean.PersistentHashMap.Zipper
 Lean.PersistentHashSet
 Lean.Plugin
 Lean.Position
-Lean.PostprocessTraces.StoredTrace
 Lean.PostprocessTraces.TraceTree
 Lean.PrefixTreeNode
 Lean.PrettyPrinter.Delaborator.AppImplicitArg
@@ -1928,7 +1900,6 @@ _private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundVa
 _private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.Context
 _private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.State
 _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.BuilderState
-_private.Lean.Compiler.LCNF.WithPtrEq.0.Lean.Compiler.LCNF.WithPtrEq.Context
 _private.Lean.Data.Json.Printer.0.Lean.Json.CompressWorkItemKind
 _private.Lean.Data.Json.Printer.0.Lean.Json.CompressWorkItemQueue
 _private.Lean.DocString.Extension.0.Lean.VersoModuleDocs.DocContext
@@ -1972,7 +1943,6 @@ _private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.Except
 _private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.FailureCondHints
 _private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.InvariantUse
 _private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.SuccessPoint
-_private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.NormMode
 _private.Lean.Environment.0.Lean.AsyncConst
 _private.Lean.Environment.0.Lean.AsyncConsts
 _private.Lean.Environment.0.Lean.AsyncContext
@@ -2003,8 +1973,6 @@ _private.Lean.Meta.MethodSpecs.0.Lean.MethodSpecTheorem
 _private.Lean.Meta.MethodSpecs.0.Lean.MethodSpecsInfo
 _private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.Shape
 _private.Lean.Meta.Sym.AlphaShareCommon.0.Lean.Meta.Sym.State
-_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.CoreResult
-_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.Node
 _private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult
 _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.DefEqM.Context
 _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.MkPreResultResult
@@ -2012,10 +1980,7 @@ _private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.EqAdaptation
 _private.Lean.Meta.SynthInstance.0.Lean.Meta.PreprocessKind
 _private.Lean.Meta.SynthInstance.0.Lean.Meta.PreprocessResult
 _private.Lean.Meta.SynthInstance.0.Lean.Meta.SynthNorm.Context
-_private.Lean.Meta.Tactic.BVDecide.Normalize.EmbeddedConstraint.0.Lean.Meta.Tactic.BVDecide.Normalize.HypInfo
-_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.EnumInfo
 _private.Lean.Meta.Tactic.BVDecide.Normalize.IntToBitVec.0.Lean.Meta.Tactic.BVDecide.Normalize.SizeState
-_private.Lean.Meta.Tactic.BVDecide.Normalize.Structures.0.Lean.Meta.Tactic.BVDecide.Normalize.ProjInfo
 _private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.StartsWithResult
 _private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.NormResult
 _private.Lean.Meta.Tactic.Grind.Arith.Cutsat.EqCnstr.0.Lean.Meta.Grind.Arith.Cutsat.SupportedTermKind

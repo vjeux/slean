@@ -6,7 +6,6 @@
 pub mod kinds {}
 
 pub mod app;
-pub mod arith;
 pub mod attr;
 pub mod congr_info;
 pub mod control_flow;
@@ -19,7 +18,6 @@ pub mod goal;
 pub mod have;
 pub mod lambda;
 pub mod main;
-pub mod reduce;
 pub mod register_command;
 pub mod result;
 pub mod rewrite;

@@ -432,34 +432,21 @@ pub struct DSimpFamily;
 pub struct SimpFamily;
 pub struct CanonFamily;
 
-// `ReifyM`: `ReaderT Context (StateRefT State Grind.GrindM)` in >= v4.36,
-// `ReaderT Context (StateRefT State Sym.SymM)` in v4.35, `StateRefT State MetaM` in <= v4.34
-// (spec 036 FR4).
-
-pub type ReifyM<'a> = Layer<
-    'a,
-    meta::tactic::bv_decide::reflect::basic::Context,
-    meta::tactic::bv_decide::reflect::basic::State,
-    SymM<'a>,
->;
-/// `LemmaM := StateRefT LemmaState ReifyM` (same file): pointer-keyed caches, restored.
+/// `M := StateRefT State MetaM` (`Lean/Meta/Tactic/BVDecide/Reflect/Basic.lean`), bv_decide's
+/// reification monad.
+pub type ReifyM<'a> = StateLayer<'a, meta::tactic::bv_decide::reflect::basic::State, MetaM<'a>>;
+/// `LemmaM := StateRefT LemmaState M` (same file).
 pub type LemmaM<'a> =
     StateLayer<'a, meta::tactic::bv_decide::reflect::basic::LemmaState, ReifyM<'a>>;
 
-// `SimprocM` and `PreProcessM`: >= v4.35 (`BVDecide.Normalize.{Simproc.OpCache,Basic.PreProcessContext}`);
-// placeholder `Obj` on <= v4.34 (spec 036 FR4).
-
-pub type SimprocM<'a> =
-    StateLayer<'a, meta::tactic::bv_decide::normalize::simproc::OpCache, SimpM<'a>>;
+/// `PreProcessM := ReaderT BVDecideConfig <| StateRefT PreProcessState MetaM`
+/// (`Lean/Meta/Tactic/BVDecide/Normalize/Basic.lean`).
 pub type PreProcessM<'a> = Layer<
     'a,
-    meta::tactic::bv_decide::normalize::basic::PreProcessContext,
+    crate::lean_std::tactic::bv_decide::syntax::BVDecideConfig,
     meta::tactic::bv_decide::normalize::basic::PreProcessState,
-    GrindM<'a>,
+    MetaM<'a>,
 >;
-/// `AnalysisM := ReaderT Context PreProcessM` (`Normalize/TypeAnalysis.lean`, a private abbrev):
-/// the context is a structure of one `Bool` (`restricted`), compiled unboxed (`u8`).
-pub type AnalysisM<'a> = lean_obj::monad::ScalarReaderLayer<u8, PreProcessM<'a>>;
 
 impl lean_obj::closure::MonadFamily for DSimpFamily {
     type Handle<'a> = DSimpM<'a>;

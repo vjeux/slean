@@ -7,8 +7,6 @@ pub mod kinds {}
 
 pub mod basic;
 pub mod bootstrap;
-pub mod compare;
-pub mod csimp;
 pub mod decode;
 pub mod defs;
 pub mod extra;
@@ -20,7 +18,6 @@ pub mod iterator;
 pub mod legacy;
 pub mod lemmas;
 pub mod length;
-pub mod lossy;
 pub mod modify;
 pub mod order_instances;
 pub mod pattern;

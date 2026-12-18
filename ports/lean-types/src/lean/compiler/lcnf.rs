@@ -75,4 +75,3 @@ pub mod toposort;
 pub mod types;
 pub mod util;
 pub mod visibility;
-pub mod with_ptr_eq;

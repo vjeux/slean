@@ -8,8 +8,6 @@ pub mod kinds {}
 pub mod add;
 pub mod compare;
 pub mod div;
-pub mod fma;
-pub mod min_max;
 pub mod mul;
 pub mod of_nat;
 pub mod of_scientific;
