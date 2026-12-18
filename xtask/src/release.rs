@@ -4368,7 +4368,7 @@ mod tests {
         assert!(yml.contains("SDKROOT=$(xcrun --show-sdk-path)"));
         assert!(yml.contains("if: runner.os != 'Windows' && env.PROFILE == 'pgo'"));
         assert!(yml.contains(
-            "if: runner.os != 'Windows' && env.PROFILE == 'pgo' && inputs.lean_version == '4.37.0'"
+            "rm -rf target/lean4 && git clone --depth 1 --branch \"v$LEAN\" https://github.com/leanprover/lean4 target/lean4"
         ));
         assert!(yml.contains("mountpoint -q /mnt"));
         assert!(yml.contains("target/slean-release/slean-install-*"));
@@ -4377,11 +4377,10 @@ mod tests {
         assert!(yml.contains("cache-all-crates: false"));
         assert!(!yml.contains("-> target/pgo"));
         // spec 002 FR28: every version builds from its release, with no Lean build (nor its cache);
-        // another version's PGO training files come from its sources at its tag.
+        // PGO training files come from Lean's sources at the version's tag in `target/lean4`.
         assert!(!yml.contains("lean-build"));
         assert!(!yml.contains("lean-deps"));
         assert!(!yml.contains("actions/cache@v4"));
-        assert!(yml.contains("\"target/lean4-${LEAN%.*}\""));
         assert!(!yml.contains("restore-keys:"));
         assert!(yml.contains("contents: read"));
         assert!(
