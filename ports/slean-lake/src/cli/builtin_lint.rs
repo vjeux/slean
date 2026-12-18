@@ -1,13 +1,13 @@
 //! Port of Lake's `Lake.CLI.BuiltinLint` (`src/lake/Lake/CLI/BuiltinLint.lean`): `lake lint`'s
 //! builtin linting. Text-linter warnings are recovered from the `.olean`s of the package's
-//! modules (imported at the `server` level); environment linters and deferred docstring checks
-//! run in `CoreM` over the imported environment. Lake code is not under a heartbeat budget.
+//! modules (a module-system module imported at the `exported` level, or at the `server` level
+//! when recording exceptions); environment linters and deferred docstring checks run in `CoreM`
+//! over the imported environment. Lake code is not under a heartbeat budget.
 //!
 //! Layouts (IR): `Args` holds `linterOverrides`, `mods`, `srcSearchPath` and the bytes
-//! `lintOnly`, `mode` (`Mode`: 0 `report`, 1 `recordExceptions`, 2 `codeQuality`); an
-//! `ExceptionRecord` `file`, `pos`, `option`; `LintingOutcome` is `reported failed` (0, a byte),
-//! `recorded records unlocated` (1) or `codeQualityChecks entries` (2), `DeferredCheckOutcome` its
-//! first two. A `LintEntry` holds `linter`, `message`, `position?`, `file`; a `NamedEnvLinter`
+//! `lintOnly`, `recordExceptions`; an `ExceptionRecord` `file`, `pos`, `option`;
+//! `DeferredCheckOutcome` is `reported failed` (0, a byte) or `recorded records unlocated` (1).
+//! A `LintEntry` holds `linter`, `message`, `position?`, `file`; a `NamedEnvLinter`
 //! `toEnvLinter`, `optName`, `declName`.
 
 use lean_obj::closure::Closure;
@@ -37,12 +37,11 @@ lean_obj::import! {
     /// `Lean.Linter.EnvLinter.lintCore decls linters` (CoreM)
     #[slot]
     fn lint_core(m: &mut CoreM<'_>, decls: &LArray<Name>, linters: LArray<Obj>) -> Result<LArray<Obj>, Obj> = "l_Lean_Linter_EnvLinter_lintCore"(decls, linters, m..2);
-    /// `Lean.Linter.EnvLinter.formatLinterResults results decls groupByFilename whereDesc
-    /// numLinters useErrorFormat` (CoreM)
+    /// `Lean.Linter.EnvLinter.formatLinterResults results decls groupByFilename whereDesc verbose
+    /// numLinters useErrorFormat` (CoreM; `verbose` a `LintVerbosity`: 0 `low`, 1 `medium`, 2
+    /// `high`)
     #[slot]
-    fn format_linter_results(m: &mut CoreM<'_>, results: LArray<Obj>, decls: &LArray<Name>, group_by_filename: u8, where_desc: LString, num_linters: Nat, use_error_format: u8) -> Result<Obj, Obj> = "l_Lean_Linter_EnvLinter_formatLinterResults"(results, decls, group_by_filename, where_desc, num_linters, use_error_format, m..2);
-    /// `Lean.Linter.CodeQuality.instToJsonEntry.toJson`
-    fn entry_to_json(e: Obj) -> lean_types::lean::data::json::basic::Json = "l_Lean_Linter_CodeQuality_instToJsonEntry_toJson";
+    fn format_linter_results(m: &mut CoreM<'_>, results: LArray<Obj>, decls: &LArray<Name>, group_by_filename: u8, where_desc: LString, verbose: u8, num_linters: Nat, use_error_format: u8) -> Result<Obj, Obj> = "l_Lean_Linter_EnvLinter_formatLinterResults"(results, decls, group_by_filename, where_desc, verbose, num_linters, use_error_format, m..2);
     /// `Lean.findOLean mod` (IO)
     fn find_olean(m: Name) -> Result<FilePath, IoError> = "l_Lean_findOLean";
     /// `ST.Ref.get`
@@ -51,9 +50,8 @@ lean_obj::import! {
     fn compacted_region_free(region: Obj) -> Result<Obj, IoError> = "lean_compacted_region_free";
 }
 
-const REPORT: u8 = 0;
-const RECORD_EXCEPTIONS: u8 = 1;
-const CODE_QUALITY: u8 = 2;
+/// `LintVerbosity.medium`.
+const MEDIUM: u8 = 1;
 
 fn field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a structure").field(i)
@@ -63,9 +61,9 @@ fn byte(o: &Obj, i: usize) -> u8 {
     o.ctor().expect("a structure").u8(i)
 }
 
-/// `Args.mode`.
-fn mode(args: &Obj) -> u8 {
-    byte(args, 1)
+/// `Args.recordExceptions`.
+fn record_exceptions(args: &Obj) -> bool {
+    byte(args, 1) != 0
 }
 
 /// `Args.lintOnly`.
@@ -170,7 +168,7 @@ pub fn lean_opt_overrides(args: &Obj) -> Obj {
             .finish();
         base.push(Obj::new_ctor(0, [name.into_obj(), value], 0).finish());
     }
-    if mode(args) == RECORD_EXCEPTIONS {
+    if record_exceptions(args) {
         let n = Name::str(
             Name::str(Name::anonymous(), LString::new("internal")),
             LString::new("cmdlineSnapshots"),
@@ -368,37 +366,21 @@ pub fn describe_site_port(site: Obj) -> LString {
 
 // ----- Outcomes
 
-/// `LintingOutcome.reported failed` / `DeferredCheckOutcome.reported failed`.
+/// `DeferredCheckOutcome.reported failed`.
 fn reported(failed: bool) -> Obj {
     Obj::new_ctor(0, [], 1).u8(0, u8::from(failed)).finish()
 }
 
-/// `LintingOutcome.recorded records unlocated` / `DeferredCheckOutcome.recorded`.
+/// `DeferredCheckOutcome.recorded records unlocated`.
 fn recorded(records: Vec<Obj>, unlocated: bool) -> Obj {
     Obj::new_ctor(1, [LArray::from_vec(records).into_obj()], 1)
         .u8(0, u8::from(unlocated))
         .finish()
 }
 
-/// `LintingOutcome.codeQualityChecks entries`.
-fn code_quality_checks(entries: Vec<Obj>) -> Obj {
-    Obj::new_ctor(2, [LArray::from_vec(entries).into_obj()], 0).finish()
-}
-
 /// `{ file, pos, option }`.
 fn exception_record(file: Obj, pos: Obj, option: Obj) -> Obj {
     Obj::new_ctor(0, [file, pos, option], 0).finish()
-}
-
-/// A code quality entry `{ name, source, value := .scalar count.toFloat }`.
-fn scalar_entry(name: &Name, source: Obj, count: u64) -> Obj {
-    let value = Obj::new_ctor(0, [], 8).f64(0, count as f64).finish();
-    Obj::new_ctor(
-        0,
-        [LString::new(&name_string(name)).into_obj(), source, value],
-        0,
-    )
-    .finish()
 }
 
 /// `linter.doc.deferred`.
@@ -493,17 +475,12 @@ fn find_module_of_q(m: &mut CoreM<'_>, decl: &Name) -> Result<Option<Name>, Obj>
     )
 }
 
-/// `Lake.BuiltinLint.runTextLinters args linterOpts env mod` (private): the recorded text-linter
-/// warnings of the package's modules, by mode.
-pub fn run_text_linters(
-    args: &Obj,
-    linter_opts: &Obj,
-    env: &Obj,
-    m: &Name,
-) -> Result<Obj, IoError> {
+/// `collectTextLints env mod.getRoot`, with `--lint-only` filtered to the linters the overrides
+/// enable: the package's modules with recorded text-linter warnings, and their entries.
+fn text_groups(args: &Obj, linter_opts: &Obj, env: &Obj, m: &Name) -> Vec<(Name, Vec<Obj>)> {
     let root = slean_init::core_data::init::meta::defs::name_get_root(m);
     let lo = lean_types::lean::linter::init::LinterOptions::cast_ref(linter_opts);
-    let mut groups: Vec<(Name, Vec<Obj>)> = collect_text_lints(env, &root)
+    let groups: Vec<(Name, Vec<Obj>)> = collect_text_lints(env, &root)
         .iter()
         .map(|p| {
             (
@@ -515,92 +492,24 @@ pub fn run_text_linters(
             )
         })
         .collect();
-    if lint_only(args) {
-        groups = groups
-            .into_iter()
-            .filter_map(|(m, es)| {
-                let es: Vec<Obj> = es
-                    .into_iter()
-                    .filter(|e| {
-                        slean_lean::elab::linter::entries::is_linter_enabled_by_options(
-                            Name::cast_ref(field(e, 0)),
-                            lo,
-                        )
-                    })
-                    .collect();
-                (!es.is_empty()).then_some((m, es))
-            })
-            .collect();
+    if !lint_only(args) {
+        return groups;
     }
-    let failed = !groups.is_empty();
-    match mode(args) {
-        REPORT => {
-            for (m, es) in &groups {
-                println(&format!(
-                    "-- Text linter diagnostics in {}:",
-                    name_string(m)
-                ))?;
-                for e in es {
-                    let msg =
-                        lean_types::lean::message::SerialMessage::cast_ref(field(e, 1)).clone();
-                    print(
-                        slean_lean::data::vocab::message_format::serial_message_to_string(
-                            msg, false,
-                        )
-                        .as_str(),
-                    )?;
-                }
-            }
-            Ok(reported(failed))
-        }
-        RECORD_EXCEPTIONS => {
-            let mut records = Vec::new();
-            let mut unlocated = false;
-            for (m, es) in &groups {
-                for e in es {
-                    match LOption::<Obj>::cast_ref(field(e, 2)).get() {
-                        Some(pos) => records.push(exception_record(
-                            field(e, 3).clone(),
-                            pos.clone(),
-                            field(e, 0).clone(),
-                        )),
-                        None => {
-                            eprintln(&format!(
-                                "warning: could not determine the command position of a `{}` text-linter warning in `{}`; skipping its exception",
-                                name_string(Name::cast_ref(field(e, 0))),
-                                name_string(m)
-                            ))?;
-                            unlocated = true;
-                        }
-                    }
-                }
-            }
-            Ok(recorded(records, unlocated))
-        }
-        _ => {
-            let mut entries = Vec::new();
-            for (m, es) in &groups {
-                // `counts : NameMap Nat`, iterated in its order
-                let mut counts: Vec<(Name, u64)> = Vec::new();
-                for e in es {
-                    let l = Name::cast_ref(field(e, 0));
-                    match counts
-                        .iter_mut()
-                        .find(|(n, _)| lean_types::externs::init::prelude::name_beq(n, l))
-                    {
-                        Some((_, c)) => *c += 1,
-                        None => counts.push((l.clone(), 1)),
-                    }
-                }
-                counts.sort_by(|a, b| slean_rt::containers::name::quick_cmp(&a.0, &b.0));
-                for (linter, count) in counts {
-                    let source = Obj::new_ctor(0, [m.clone().into_obj()], 0).finish();
-                    entries.push(scalar_entry(&linter, source, count));
-                }
-            }
-            Ok(code_quality_checks(entries))
-        }
-    }
+    groups
+        .into_iter()
+        .filter_map(|(m, es)| {
+            let es: Vec<Obj> = es
+                .into_iter()
+                .filter(|e| {
+                    slean_lean::elab::linter::entries::is_linter_enabled_by_options(
+                        Name::cast_ref(field(e, 0)),
+                        lo,
+                    )
+                })
+                .collect();
+            (!es.is_empty()).then_some((m, es))
+        })
+        .collect()
 }
 
 /// `Lake.BuiltinLint.deferredSitePos? failMod site` (private, `CoreM`): where to record an
@@ -650,15 +559,15 @@ pub fn run_deferred_checks(
     } else {
         slean_lean::elab::linter::entries::get_linter_value(deferred_option(), lo)
     };
+    let record = record_exceptions(args);
     if !selected {
-        let outcome = if mode(args) == RECORD_EXCEPTIONS {
+        let outcome = if record {
             recorded(vec![], false)
         } else {
             reported(false)
         };
         return Ok(Obj::new_ctor(0, [outcome, doc_checked], 0).finish());
     }
-    let record = mode(args) == RECORD_EXCEPTIONS;
     let (root, checked, sp2) = (
         lean_obj::Shared::new(pkg_root.clone()),
         lean_obj::Shared::new(doc_checked.clone()),
@@ -778,143 +687,125 @@ pub fn run_deferred_checks(
     Ok(Obj::new_ctor(0, [outcome, checked.into_obj()], 0).finish())
 }
 
-/// `Lake.BuiltinLint.runEnvironmentLinters args linterOpts sp env mod` (private): the
+/// The environment-linter pass of `run` for module `mod` (`CoreM.toIO` over `env`): the
 /// registered environment linters (the enabled ones under `--lint-only`) over the package's
-/// declarations, by mode.
-pub fn run_environment_linters(
+/// declarations, as `(declFailed, records, unlocated)`. Recording exceptions resolves each
+/// finding to its declaration's source position; reporting prints the findings
+/// (`formatLinterResults` at `.medium`), or `-- Linting passed for <mod>.` when no text linter
+/// failed either. Without linters, nothing (reporting says so).
+fn env_linters(
     args: &Obj,
     linter_opts: Obj,
     sp: Obj,
-    env: Obj,
+    env: &Obj,
     m: Name,
-) -> Result<Obj, IoError> {
-    let (args, mode) = (args.clone(), mode(args));
-    let (args, linter_opts, sp, m) = (
-        lean_obj::Shared::new(args),
+    text_failed: bool,
+) -> Result<(bool, Vec<Obj>, bool), IoError> {
+    let (record, only) = (record_exceptions(args), lint_only(args));
+    let (linter_opts, sp, m) = (
         lean_obj::Shared::new(linter_opts),
         lean_obj::Shared::new(sp),
         lean_obj::Shared::new(m),
     );
-    run_core(&env, move |cm| {
-        let (args, linter_opts, sp, m) = (
-            args.get().clone(),
-            linter_opts.get().clone(),
-            sp.get().clone(),
-            m.get().clone(),
-        );
+    // `(failed, recs, unlocated)` as one object: the records and the two bytes.
+    let triple = |failed: bool, recs: Vec<Obj>, unlocated: bool| {
+        Obj::new_ctor(0, [LArray::from_vec(recs).into_obj()], 2)
+            .u8(0, u8::from(failed))
+            .u8(1, u8::from(unlocated))
+            .finish()
+    };
+    let r = run_core(env, move |cm| {
+        let (linter_opts, sp, m) = (linter_opts.get().clone(), sp.get().clone(), m.get().clone());
         let root = slean_init::core_data::init::meta::defs::name_get_root(&m);
         let decls = get_decls_in_package(cm, &root)?;
-        let opts = if lint_only(&args) {
-            lean_types::Option::some(linter_opts.clone()).into_obj()
+        let opts = if only {
+            lean_types::Option::some(linter_opts).into_obj()
         } else {
             Obj::boxed(0)
         };
         let linters = get_env_linters(cm, &opts)?;
-        if linters.is_empty() && mode == REPORT {
-            core_io(println(&format!(
-                "-- No environment linters were run for {}.",
-                name_string(&m)
-            )))?;
-            return Ok(reported(false));
+        if linters.is_empty() {
+            if !record {
+                core_io(println(&format!(
+                    "-- No environment linters were run for {}.",
+                    name_string(&m)
+                )))?;
+            }
+            return Ok(triple(false, vec![], false));
         }
         let num_linters = linters.len();
         let results = lint_core(cm, &decls, linters)?;
         // `results.any (!·.2.isEmpty)`: a linter with findings
         let failed = results.iter().any(|p| hash_map_size(field(p, 1)) != 0);
-        let main = {
-            let env = lean_types::lean::environment::LeanEnvironment::from_obj(core_env(cm));
-            slean_lean::env::environment::main_module(&env)
-        };
-        match mode {
-            REPORT => {
-                if failed {
-                    let fmt = format_linter_results(
-                        cm,
-                        results,
-                        &decls,
-                        1,
-                        LString::new(&format!("in {}", name_string(&m))),
-                        Nat::from_u64(num_linters as u64),
-                        1,
-                    )?;
-                    core_io(print(&msg_string(&fmt)))?;
-                } else {
-                    core_io(println(&format!(
-                        "-- Environment linting passed for {}.",
-                        name_string(&m)
-                    )))?;
-                }
-                Ok(reported(failed))
-            }
-            RECORD_EXCEPTIONS => {
-                let mut recs = Vec::new();
-                let mut unlocated = false;
-                for p in results.iter() {
-                    let opt_name = Name::cast_ref(field(field(p, 0), 1)).clone();
-                    for decl in hash_map_keys(field(p, 1)) {
-                        match find_declaration_ranges_q(cm, &decl)? {
-                            Some(ranges) => {
-                                let decl_mod =
-                                    find_module_of_q(cm, &decl)?.unwrap_or_else(|| main.clone());
-                                match core_io(find_lean(&sp, &decl_mod))? {
-                                    Some(file) => recs.push(exception_record(
-                                        file.into_obj(),
-                                        field(field(&ranges, 0), 0).clone(),
-                                        opt_name.clone().into_obj(),
-                                    )),
-                                    None => {
-                                        core_io(eprintln(&format!(
-                                            "warning: could not locate source file for `{}` to record a `{}` exception",
-                                            name_string(&decl_mod),
-                                            name_string(&opt_name)
-                                        )))?;
-                                        unlocated = true;
-                                    }
+        if record {
+            let main = {
+                let env = lean_types::lean::environment::LeanEnvironment::from_obj(core_env(cm));
+                slean_lean::env::environment::main_module(&env)
+            };
+            let mut recs = Vec::new();
+            let mut unlocated = false;
+            for p in results.iter() {
+                let opt_name = Name::cast_ref(field(field(p, 0), 1)).clone();
+                for decl in hash_map_keys(field(p, 1)) {
+                    match find_declaration_ranges_q(cm, &decl)? {
+                        Some(ranges) => {
+                            let decl_mod =
+                                find_module_of_q(cm, &decl)?.unwrap_or_else(|| main.clone());
+                            match core_io(find_lean(&sp, &decl_mod))? {
+                                Some(file) => recs.push(exception_record(
+                                    file.into_obj(),
+                                    field(field(&ranges, 0), 0).clone(),
+                                    opt_name.clone().into_obj(),
+                                )),
+                                None => {
+                                    core_io(eprintln(&format!(
+                                        "warning: could not locate source file for `{}` to record a `{}` exception",
+                                        name_string(&decl_mod),
+                                        name_string(&opt_name)
+                                    )))?;
+                                    unlocated = true;
                                 }
                             }
-                            None => {
-                                core_io(eprintln(&format!(
-                                    "warning: no declaration range for `{}`; cannot record a `{}` exception",
-                                    name_string(&decl),
-                                    name_string(&opt_name)
-                                )))?;
-                                unlocated = true;
-                            }
+                        }
+                        None => {
+                            core_io(eprintln(&format!(
+                                "warning: no declaration range for `{}`; cannot record a `{}` exception",
+                                name_string(&decl),
+                                name_string(&opt_name)
+                            )))?;
+                            unlocated = true;
                         }
                     }
                 }
-                Ok(recorded(recs, unlocated))
             }
-            _ => {
-                let mut entries = Vec::new();
-                for p in results.iter() {
-                    let opt_name = Name::cast_ref(field(field(p, 0), 1)).clone();
-                    // `(module, declaration) → count`, ordered by the modules then the names
-                    let mut counts: Vec<((Name, Name), u64)> = Vec::new();
-                    for decl in hash_map_keys(field(p, 1)) {
-                        let decl_mod = find_module_of_q(cm, &decl)?.unwrap_or_else(|| main.clone());
-                        match counts.iter_mut().find(|((a, b), _)| {
-                            lean_types::externs::init::prelude::name_beq(a, &decl_mod)
-                                && lean_types::externs::init::prelude::name_beq(b, &decl)
-                        }) {
-                            Some((_, c)) => *c += 1,
-                            None => counts.push(((decl_mod, decl), 1)),
-                        }
-                    }
-                    counts.sort_by(|((a1, a2), _), ((b1, b2), _)| {
-                        slean_rt::containers::name::quick_cmp(a1, b1)
-                            .then(slean_rt::containers::name::quick_cmp(a2, b2))
-                    });
-                    for ((decl_mod, decl), count) in counts {
-                        let source =
-                            Obj::new_ctor(1, [decl_mod.into_obj(), decl.into_obj()], 0).finish();
-                        entries.push(scalar_entry(&opt_name, source, count));
-                    }
-                }
-                Ok(code_quality_checks(entries))
-            }
+            return Ok(triple(failed, recs, unlocated));
         }
-    })
+        if failed {
+            let fmt = format_linter_results(
+                cm,
+                results,
+                &decls,
+                1,
+                LString::new(&format!("in {}", name_string(&m))),
+                MEDIUM,
+                Nat::from_u64(num_linters as u64),
+                1,
+            )?;
+            core_io(print(&msg_string(&fmt)))?;
+        } else if !text_failed {
+            core_io(println(&format!(
+                "-- Linting passed for {}.",
+                name_string(&m)
+            )))?;
+        }
+        Ok(triple(failed, vec![], false))
+    })?;
+    let c = r.ctor().expect("the pass's result");
+    let recs = LArray::<Obj>::cast_ref(c.field(0))
+        .iter()
+        .cloned()
+        .collect();
+    Ok((c.u8(0) != 0, recs, c.u8(1) != 0))
 }
 
 /// A `Std.HashMap Name _`'s size.
@@ -967,7 +858,10 @@ fn import_of(m: Name) -> Obj {
         .finish()
 }
 
-/// `Lake.BuiltinLint.run args`: builtin linting of the root modules, by mode; the exit code.
+/// `Lake.BuiltinLint.run args`: builtin linting of the root modules (their text-linter warnings,
+/// environment linters and deferred docstring checks), the findings reported, or recorded as
+/// exceptions in the sources with `recordExceptions`; the exit code (1 when something failed, or,
+/// recording, could not be located).
 #[lean_obj::lean_export("Lake.BuiltinLint.run", io, boxed)]
 pub fn run(args: Obj) -> Result<u32, IoError> {
     let mods: Vec<Name> = LArray::<Name>::cast_ref(field(&args, 1))
@@ -996,28 +890,31 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
             .cloned(),
     );
     let sp = lean_types::List::from_vec(sp).into_obj();
+    let record = record_exceptions(&args);
     let mut any_failed = false;
-    let mut any_unlocated = false;
+    // The exceptions to record (only recording fills it).
     let mut records: Vec<Obj> = Vec::new();
-    let mut entries: Vec<Obj> = Vec::new();
+    let mut any_unlocated = false;
+    // The modules whose deferred docstring checks already ran (a module in several targets'
+    // import closures is checked once).
     let mut doc_checked = slean_lean::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
         .get()
         .clone()
         .into_obj();
     for m in &mods {
         drop(slean_lean::data::util::importing_flag::enable_initializers_execution());
-        // The `.olean` header tells whether `m` is a module-system module: import at the server
-        // level then, as `processHeaderCore` does, exposing `lintLogExt`'s state. spec 017 FR46: a
-        // module held natively (its own `.slean`, a store) has no `.olean`: its parts are read as
-        // `lean`'s imports read them.
+        // The `.olean` header tells whether `m` is a module-system module: import it at the
+        // `exported` level then, as `processHeaderCore` does (at the `server` level when
+        // recording exceptions). spec 017 FR46: a module held natively (its own `.slean`, a
+        // store) has no `.olean`: its parts are read as `lean`'s imports read them.
         let mod_file = find_olean(m.clone())?;
-        // The header read stays referenced until the end of the iteration, as before: the import
-        // below maps the module's `.olean` again at its base address, where it is then dropped.
-        let header;
+        // The header read stays referenced until the end of the iteration: the import below maps
+        // the module's `.olean` again at its base address, where it is then dropped.
+        let _header;
         let is_module = if !std::path::Path::new(mod_file.to_string().as_str()).exists() {
             // Held natively: its regions are kept (they may be decoded in memory), not freed.
-            header = slean_lean::env::module_data::read_module_data_parts_of_mod(m.clone())?;
-            let Some(first) = header.iter().next() else {
+            let parts = slean_lean::env::module_data::read_module_data_parts_of_mod(m.clone())?;
+            let Some(first) = parts.iter().next() else {
                 return Err(lean_types::init::system::io_error::ErrorApi::user_error(
                     LString::new(&format!(
                         "{}: no module data",
@@ -1025,16 +922,22 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
                     )),
                 ));
             };
-            get_is_module(first.fst().as_obj())
+            let is_module = get_is_module(first.fst().as_obj());
+            _header = parts;
+            is_module
         } else {
             let data = slean_lean::env::module_data::read_module_data(&mod_file)?;
             let is_module = get_is_module(data.fst().as_obj());
             compacted_region_free(data.snd().as_obj().clone())?;
-            header = LArray::from_vec(vec![data]);
+            _header = LArray::from_vec(vec![data]);
             is_module
         };
-        // `OLeanLevel.server` (1) or `.private` (2)
-        let level = if is_module { 1 } else { 2 };
+        // `OLeanLevel`: 0 `exported`, 1 `server`, 2 `private`.
+        let level = match (is_module, record) {
+            (true, true) => 1,
+            (true, false) => 0,
+            (false, _) => 2,
+        };
         let imports = vec![import_of(m.clone()), env_linter_module.clone()];
         let env = slean_lean::env::module_data::import_modules(
             LArray::from_vec(
@@ -1082,86 +985,89 @@ pub fn run(args: Obj) -> Result<u32, IoError> {
                 ),
             )
         })?;
-        match_outcome(
-            &run_text_linters(&args, &linter_opts, &env, m)?,
-            &mut any_failed,
-            &mut any_unlocated,
-            &mut records,
-            &mut entries,
-        );
-        match_outcome(
-            &run_environment_linters(
-                &args,
-                linter_opts.clone(),
-                sp.clone(),
-                env.clone(),
-                m.clone(),
-            )?,
-            &mut any_failed,
-            &mut any_unlocated,
-            &mut records,
-            &mut entries,
-        );
-        if mode(&args) != CODE_QUALITY {
-            let root = slean_init::core_data::init::meta::defs::name_get_root(m);
-            let r = run_deferred_checks(
-                &args,
-                &linter_opts,
-                sp.clone(),
-                env.clone(),
-                root,
-                doc_checked,
-            )?;
-            doc_checked = field(&r, 1).clone();
-            match_outcome(
-                field(&r, 0),
-                &mut any_failed,
-                &mut any_unlocated,
-                &mut records,
-                &mut entries,
-            );
-        }
-    }
-    match mode(&args) {
-        REPORT => Ok(u32::from(any_failed)),
-        RECORD_EXCEPTIONS => {
-            record_exceptions_to_files(&LArray::from_vec(records))?;
-            Ok(u32::from(any_unlocated))
-        }
-        _ => {
-            for e in entries {
-                let j = entry_to_json(e);
-                println(slean_lean::data::data::json::pretty(j, &Nat::from_u64(80)).as_str())?;
+        // The text linters' warnings, recorded in the `.olean`s.
+        let groups = text_groups(&args, &linter_opts, &env, m);
+        let text_failed = !groups.is_empty();
+        if record {
+            for (m, es) in &groups {
+                for e in es {
+                    match LOption::<Obj>::cast_ref(field(e, 2)).get() {
+                        Some(pos) => records.push(exception_record(
+                            field(e, 3).clone(),
+                            pos.clone(),
+                            field(e, 0).clone(),
+                        )),
+                        None => {
+                            eprintln(&format!(
+                                "warning: could not determine the command position of a `{}` text-linter warning in `{}`; skipping its exception",
+                                name_string(Name::cast_ref(field(e, 0))),
+                                name_string(m)
+                            ))?;
+                            any_unlocated = true;
+                        }
+                    }
+                }
             }
-            Ok(0)
+        } else {
+            for (m, es) in &groups {
+                println(&format!(
+                    "-- Text linter diagnostics in {}:",
+                    name_string(m)
+                ))?;
+                for e in es {
+                    let msg =
+                        lean_types::lean::message::SerialMessage::cast_ref(field(e, 1)).clone();
+                    print(
+                        slean_lean::data::vocab::message_format::serial_message_to_string(
+                            msg, false,
+                        )
+                        .as_str(),
+                    )?;
+                }
+            }
         }
-    }
-}
-
-/// A linting outcome folded into the run's state.
-fn match_outcome(
-    outcome: &Obj,
-    any_failed: &mut bool,
-    any_unlocated: &mut bool,
-    records: &mut Vec<Obj>,
-    entries: &mut Vec<Obj>,
-) {
-    let c = outcome.ctor().expect("an outcome");
-    match c.tag() {
-        0 => *any_failed = *any_failed || c.u8(0) != 0,
-        1 => {
+        let (decl_failed, env_records, env_unlocated) = env_linters(
+            &args,
+            linter_opts.clone(),
+            sp.clone(),
+            &env,
+            m.clone(),
+            text_failed,
+        )?;
+        records.extend(env_records);
+        if env_unlocated {
+            any_unlocated = true;
+        }
+        if text_failed || decl_failed {
+            any_failed = true;
+        }
+        let root = slean_init::core_data::init::meta::defs::name_get_root(m);
+        let r = run_deferred_checks(
+            &args,
+            &linter_opts,
+            sp.clone(),
+            env.clone(),
+            root,
+            doc_checked,
+        )?;
+        doc_checked = field(&r, 1).clone();
+        let c = field(&r, 0).ctor().expect("a DeferredCheckOutcome");
+        if c.tag() == 0 {
+            if c.u8(0) != 0 {
+                any_failed = true;
+            }
+        } else {
             records.extend(LArray::<Obj>::cast_ref(c.field(0)).iter().cloned());
             if c.u8(0) != 0 {
-                *any_unlocated = true;
+                any_unlocated = true;
             }
         }
-        _ => entries.extend(LArray::<Obj>::cast_ref(c.field(0)).iter().cloned()),
     }
-}
-
-/// `Lake.BuiltinLint.instBEqMode.beq` (derived).
-pub fn inst_beq_mode_beq(a: u8, b: u8) -> bool {
-    a == b
+    if record {
+        record_exceptions_to_files(&LArray::from_vec(records))?;
+        return Ok(u32::from(any_unlocated));
+    }
+    Ok(u32::from(any_failed))
 }
 
 // ----- Port entries: the declarations at their compiled types.
@@ -1251,43 +1157,6 @@ pub fn run_deferred_checks_port(
         env.into_obj(),
         pkg_root,
         doc_checked.into_obj(),
-    )
-}
-
-/// `Lake.BuiltinLint.runTextLinters args linterOpts env mod` (private).
-#[lean_obj::lean_export(
-    "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.runTextLinters",
-    io,
-    boxed
-)]
-pub fn run_text_linters_port(
-    args: &Obj,
-    linter_opts: &LinterOptions,
-    env: &LeanEnvironment,
-    m: &Name,
-) -> Result<Obj, IoError> {
-    run_text_linters(args, linter_opts.as_obj(), env.as_obj(), m)
-}
-
-/// `Lake.BuiltinLint.runEnvironmentLinters args linterOpts sp env mod` (private).
-#[lean_obj::lean_export(
-    "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.runEnvironmentLinters",
-    io,
-    boxed
-)]
-pub fn run_environment_linters_port(
-    args: &Obj,
-    linter_opts: LinterOptions,
-    sp: lean_types::List<FilePath>,
-    env: LeanEnvironment,
-    m: Name,
-) -> Result<Obj, IoError> {
-    run_environment_linters(
-        args,
-        linter_opts.into_obj(),
-        sp.into_obj(),
-        env.into_obj(),
-        m,
     )
 }
 

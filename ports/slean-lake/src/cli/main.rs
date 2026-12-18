@@ -16,8 +16,7 @@
 //! `trustHash`, `noBuild`, `verbosity`, `showSuccess`; a `LogConfig` `out`
 //! and the bytes `failLv`, `outLv`, `ansiMode`. `OutStream`: 0 `stdout`, 1 `stderr`; `LogLevel`:
 //! 0 `trace` … 3 `error`; `Verbosity`: 0 `quiet`, 1 `normal`, 2 `verbose`; `AnsiMode`: 0 `auto`,
-//! 1 `ansi`, 2 `noAnsi`; `OutFormat`: 0 `text`, 1 `json`; `BuiltinLint.Mode`: 0 `report`,
-//! 1 `recordExceptions`, 2 `codeQuality`.
+//! 1 `ansi`, 2 `noAnsi`; `OutFormat`: 0 `text`, 1 `json`.
 
 #![forbid(unsafe_code)]
 
@@ -98,14 +97,14 @@ mod shake {
 }
 
 /// `BuiltinLint.Args`: `linterOverrides`, `mods`, `srcSearchPath` and the bytes `lintOnly`,
-/// `mode`.
+/// `recordExceptions`.
 #[allow(dead_code)]
 mod blint {
     pub const LINTER_OVERRIDES: usize = 0;
     pub const MODS: usize = 1;
     pub const SRC_SEARCH_PATH: usize = 2;
     pub const LINT_ONLY: usize = 0;
-    pub const MODE: usize = 1;
+    pub const RECORD_EXCEPTIONS: usize = 1;
 }
 
 const TRACE: u8 = 0;
@@ -674,12 +673,9 @@ fn lake_long_option(c: &mut Cli, o: &str) -> R<()> {
         }
         "--record-exceptions" => {
             c.set_byte(lob::RUN_BUILTIN_LINT, 1);
-            c.modify_sub(lo::BUILTIN_LINT, |a| with_byte(a, blint::MODE, 1));
-        }
-        "--code-quality" => {
-            c.set_byte(lob::RUN_BUILTIN_LINT, 1);
-            c.set_byte(lob::BUILTIN_ONLY, 1);
-            c.modify_sub(lo::BUILTIN_LINT, |a| with_byte(a, blint::MODE, 2));
+            c.modify_sub(lo::BUILTIN_LINT, |a| {
+                with_byte(a, blint::RECORD_EXCEPTIONS, 1)
+            });
         }
         "--linters" => {
             if byte(field(c.opts(), lo::BUILTIN_LINT), blint::LINT_ONLY) != 0 {
@@ -2293,7 +2289,10 @@ fn run_builtin_lint(opts: &Obj, ws: &Obj, specified: Vec<Name>) -> R<u32> {
         2,
     )
     .u8(blint::LINT_ONLY, byte(args, blint::LINT_ONLY))
-    .u8(blint::MODE, byte(args, blint::MODE))
+    .u8(
+        blint::RECORD_EXCEPTIONS,
+        byte(args, blint::RECORD_EXCEPTIONS),
+    )
     .finish();
     let build_mods: Vec<LString> = mods
         .iter()

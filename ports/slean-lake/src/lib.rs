@@ -171,10 +171,6 @@ lean_obj::lean_ports! {
     unreferenced "_private.Lake.CLI.Build.0.Lake.resolveTargetInWorkspace" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.CLI.Build.0.Lake.resolveTargetLikeSpec" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.CLI.Build.0.Lake.resolveTargetBaseSpec" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lake.BuiltinLint.Mode.codeQuality.elim._redArg" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lake.BuiltinLint.Mode.ctorElim._redArg" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lake.BuiltinLint.Mode.recordExceptions.elim._redArg" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lake.BuiltinLint.Mode.report.elim._redArg" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.recordedMarker" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "Lake.CliError.invalidBuildTarget.elim._redArg" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "Lake.CliError.invalidEnv.elim._redArg" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
@@ -579,7 +575,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lake::build::key::{"Lake.BuildKey"} in "Lake.Build.Key";
     derived ::lean_types::lake::build::module::{"_private.Lake.Build.Module.0.Lake.ModuleDeps"} in "Lake.Build.Module";
     derived ::lean_types::lake::build::trace::{"Lake.BuildTrace"} in "Lake.Build.Trace";
-    derived ::lean_types::lake::cli::builtin_lint::{"Lake.BuiltinLint.Mode", "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.ExceptionRecord"} in "Lake.CLI.BuiltinLint";
+    derived ::lean_types::lake::cli::builtin_lint::{"_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.ExceptionRecord"} in "Lake.CLI.BuiltinLint";
     derived ::lean_types::lake::cli::error::{"Lake.CliError"} in "Lake.CLI.Error";
     derived ::lean_types::lake::cli::init::{"Lake.InitTemplate"} in "Lake.CLI.Init";
     derived ::lean_types::lake::cli::main::{"_private.Lake.CLI.Main.0.Lake.lake.ReservoirConfig"} in "Lake.CLI.Main";
