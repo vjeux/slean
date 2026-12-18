@@ -400,7 +400,6 @@ pub fn add_instance(
     attr_kind: u8,
     prio: &Nat,
 ) -> MetaResult<()> {
-    // v4.37 logs each class's instance changes (`Instances.classChanges`): held there.
     {
         use lean_types::lean::declaration::ConstantInfoView;
         use lean_types::lean::meta::instances::{InstanceEntry, InstanceEntryApi as _};
@@ -458,6 +457,27 @@ pub fn add_instance(
         }
         let proj_info = crate::core::proj_fns::get_projection_fn_info_q(m.env(), decl_name.clone());
         let synth_order = compute_synth_order(m, &c, proj_info.get())?;
+        // Instance changes are tracked per class (`Instances.classChanges`), by the key's root
+        // constant.
+        {
+            use lean_types::lean::meta::discr_tree::types::KeyView;
+            if !matches!(
+                keys.iter().next().map(|k| k.view()),
+                Some(KeyView::Const { .. })
+            ) {
+                return crate::meta::imports::throw_error_meta(
+                    m,
+                    m!(
+                        "invalid instance `",
+                        crate::core::rt::message::of_name(decl_name),
+                        "`, its type does not reduce to an application of a constant at reducible transparency",
+                        crate::core::rt::message::indent_expr(
+                            &crate::data::vocab::declaration::ci_type(&cinfo)
+                        )
+                    ),
+                );
+            }
+        }
         let entry = InstanceEntry::mk(
             keys,
             c,
@@ -501,8 +521,70 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use slean_rt::containers::{PersistentHashMapExt as _, PersistentHashSetExt as _};
 
-pub(crate) fn instance_names(d: &Instances) -> PersistentHashMap<Name, Entry> {
-    lean_obj::Value::from_obj(d.instance_names().clone())
+pub(crate) fn instance_names(d: &Instances) -> &lean_types::lean::decl_keyed_map::DeclKeyedMap<Name, Entry> {
+    d.instance_names()
+}
+
+/// `instanceNames.find? declName`.
+pub(crate) fn find_instance_name(d: &Instances, decl_name: &Name) -> Option<Entry> {
+    crate::env::decl_keyed_map::find(
+        instance_names(d),
+        decl_name,
+        &<Entry as lean_types::derive::Inhabited>::default_value(),
+    )
+}
+
+type ClassChanges = PersistentHashMap<Name, lean_types::List<lean_types::lean::core_m::InstanceChange>>;
+
+fn class_changes(d: &Instances) -> ClassChanges {
+    lean_obj::Value::from_obj(d.class_changes().clone())
+}
+
+/// `InstanceEntry.keyClass e`: the class an instance's key is rooted at (`addInstance` rejects
+/// keys not rooted at a constant).
+pub fn instance_entry_key_class(e: &Entry) -> Name {
+    use lean_types::lean::meta::discr_tree::types::KeyView;
+    match e.keys().iter().next().map(|k| k.view()) {
+        Some(KeyView::Const { a0: c, .. }) => c.clone(),
+        _ => {
+            let msg = "PANIC at Lean.Meta.InstanceEntry.keyClass Lean.Meta.Instances:97:9: instance key not rooted at a constant, which `addInstance` rejects";
+            lean_types::externs::init::prelude::panic_core(
+                &lean_types::init::prelude::Inhabited::mk(Name::anonymous()),
+                lean_obj::LString::new(msg),
+            )
+        }
+    }
+}
+
+/// `Instances.getClassChanges d className`: the changes of the class's instances since the
+/// import, newest first.
+pub fn instances_get_class_changes(
+    d: &Instances,
+    class_name: &Name,
+) -> lean_types::List<lean_types::lean::core_m::InstanceChange> {
+    class_changes(d)
+        .find(class_name)
+        .unwrap_or_else(lean_types::List::nil)
+}
+
+/// `Instances.logChange d className c` (private): `c` consed onto the class's changes.
+fn instances_log_change(
+    d: Instances,
+    class_name: Name,
+    c: lean_types::lean::core_m::InstanceChange,
+) -> Instances {
+    let l = lean_types::List::cons(c, instances_get_class_changes(&d, &class_name));
+    let changes = class_changes(&d).insert(class_name, l);
+    d.with_class_changes(lean_obj::Value::into_obj(changes))
+}
+
+/// `getInstanceClassChanges env className`: the changes of the global instances of `className`
+/// (the read is recorded by type class resolution's `recordInstClassChanges`).
+pub fn get_instance_class_changes(
+    env: &lean_types::lean::environment::LeanEnvironment,
+    class_name: &Name,
+) -> lean_types::List<lean_types::lean::core_m::InstanceChange> {
+    instances_get_class_changes(&instances_state(env), class_name)
 }
 
 fn erased_set(d: &Instances) -> PersistentHashSet<Name> {
@@ -529,14 +611,25 @@ pub fn instances_state(env: &lean_types::lean::environment::LeanEnvironment) -> 
     )
 }
 
-/// `addInstanceEntry d e`.
+/// `addInstanceEntry d e`: the change logged for the entry's class (`.add val priority
+/// synthOrder`), then [`add_imported_instance_entry`].
+pub fn add_instance_entry(d: Instances, e: Entry) -> Instances {
+    let change = lean_types::lean::core_m::InstanceChange::add(
+        e.val().clone(),
+        e.priority().clone(),
+        e.synth_order().clone(),
+    );
+    let d = instances_log_change(d, instance_entry_key_class(&e), change);
+    add_imported_instance_entry(d, e)
+}
+
+/// `addImportedInstanceEntry d e`: an imported instance, which is no change.
 ///
 /// As compiled code reuses the matched structure (`reset`/`reuse`), the fields move out of an
 /// exclusive `d` and back, so the discrimination tree and the maps are updated in place (a shared
 /// `d` is copied first, one level). Cloning a field out instead leaves it shared, and every
 /// insertion then copies the root map and the path below it.
-pub fn add_instance_entry(d: Instances, e: Entry) -> Instances {
-    // v4.37 logs the change into `classChanges` and keeps the names in a `DeclKeyedMap`.
+pub fn add_imported_instance_entry(d: Instances, e: Entry) -> Instances {
     {
         let mut o = d.into_obj();
         {
@@ -558,8 +651,13 @@ pub fn add_instance_entry(d: Instances, e: Entry) -> Instances {
             );
             c.set(0, tree.into_obj());
             if let Some(n) = e.global_name_q().get().cloned() {
-                let names =
-                    PersistentHashMap::<Name, Entry>::from_obj(c.take(1)).insert(n.clone(), e);
+                let names = crate::env::decl_keyed_map::insert(
+                    lean_types::lean::decl_keyed_map::DeclKeyedMap::<Name, Entry>::from_obj(
+                        c.take(1),
+                    ),
+                    n.clone(),
+                    e,
+                );
                 c.set(1, names.into_obj());
                 let erased = PersistentHashSet::<Name>::from_obj(c.take(2)).erase(&n);
                 c.set(2, erased.into_obj());
@@ -569,14 +667,21 @@ pub fn add_instance_entry(d: Instances, e: Entry) -> Instances {
     }
 }
 
-/// `Instances.eraseCore d declName`.
+/// `Instances.eraseCore d declName`: the erasure logged for the class of the entry it had (if
+/// any), then the name erased.
 pub fn instances_erase_core(d: Instances, decl_name: Name) -> Instances {
-    {
-        let erased = erased_set(&d).insert(decl_name.clone());
-        let names = instance_names(&d).erase(&decl_name);
-        d.with_erased(lean_obj::Value::into_obj(erased))
-            .with_instance_names(lean_obj::Value::into_obj(names))
-    }
+    let d = match find_instance_name(&d, &decl_name) {
+        Some(e) => instances_log_change(
+            d,
+            instance_entry_key_class(&e),
+            lean_types::lean::core_m::InstanceChange::erase(decl_name.clone()),
+        ),
+        None => d,
+    };
+    let erased = erased_set(&d).insert(decl_name.clone());
+    let names = crate::env::decl_keyed_map::erase(instance_names(&d).clone(), &decl_name);
+    d.with_erased(lean_obj::Value::into_obj(erased))
+        .with_instance_names(names)
 }
 
 /// `addDefaultInstanceEntry d e`: the priority into the (descending) priority set, and
@@ -616,9 +721,7 @@ pub fn is_instance_core(
     env: &lean_types::lean::environment::LeanEnvironment,
     decl_name: &Name,
 ) -> bool {
-    // v4.37's instance names are a `DeclKeyedMap`: `isInstanceCore` is held there.
-
-    instance_names(&instances_state(env)).contains(decl_name)
+    crate::env::decl_keyed_map::contains(instance_names(&instances_state(env)), decl_name)
 }
 
 /// `addDefaultInstance declName prio`: the class at the head of the declaration's type (inside
@@ -724,6 +827,28 @@ pub mod exports {
 
     // The instance table's accessors.
 
+    #[lean_obj::lean_export("Lean.Meta.addImportedInstanceEntry")]
+    pub fn add_imported_instance_entry(d: super::Instances, e: super::Entry) -> super::Instances {
+        super::add_imported_instance_entry(d, e)
+    }
+    #[lean_obj::lean_export("Lean.Meta.InstanceEntry.keyClass")]
+    pub fn instance_entry_key_class(e: &super::Entry) -> Name {
+        super::instance_entry_key_class(e)
+    }
+    #[lean_obj::lean_export("Lean.Meta.Instances.getClassChanges")]
+    pub fn instances_get_class_changes(
+        d: &super::Instances,
+        class_name: &Name,
+    ) -> lean_types::List<lean_types::lean::core_m::InstanceChange> {
+        super::instances_get_class_changes(d, class_name)
+    }
+    #[lean_obj::lean_export("Lean.Meta.getInstanceClassChanges")]
+    pub fn get_instance_class_changes(
+        env: &lean_types::lean::environment::LeanEnvironment,
+        class_name: &Name,
+    ) -> lean_types::List<lean_types::lean::core_m::InstanceChange> {
+        super::get_instance_class_changes(env, class_name)
+    }
     #[lean_obj::lean_export("Lean.Meta.addInstanceEntry")]
     pub fn add_instance_entry(d: super::Instances, e: super::Entry) -> super::Instances {
         super::add_instance_entry(d, e)
@@ -771,9 +896,9 @@ pub mod exports {
     ) -> MetaResult<lean_types::Option<Nat>> {
         use crate::core::rt::core_m::CoreOps as _;
         use lean_types::lean::meta::instances::InstanceEntryApi as _;
-        let names = super::instance_names(&super::instances_state(&c.env()));
+        let d = super::instances_state(&c.env());
         Ok(lean_types::Option::from_option(
-            names.find(decl_name).map(|e| e.priority().clone()),
+            super::find_instance_name(&d, decl_name).map(|e| e.priority().clone()),
         ))
     }
 
@@ -786,11 +911,9 @@ pub mod exports {
     > {
         use crate::core::rt::core_m::CoreOps as _;
         use lean_types::lean::meta::instances::InstanceEntryApi as _;
-        let names = super::instance_names(&super::instances_state(&c.env()));
+        let d = super::instances_state(&c.env());
         Ok(lean_types::Option::from_option(
-            names
-                .find(decl_name)
-                .map(|e| lean_types::Boxed::new(e.attr_kind())),
+            super::find_instance_name(&d, decl_name).map(|e| lean_types::Boxed::new(e.attr_kind())),
         ))
     }
 
