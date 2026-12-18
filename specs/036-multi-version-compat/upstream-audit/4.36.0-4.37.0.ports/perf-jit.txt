@@ -1,5 +1,7 @@
 # port-drift 4.36.0 -> 4.37.0 (spec 036 FR5), perf-jit lane's ledger (Meta.Tactic.Grind, Meta.Match,
-# Lean.Attributes' automation attributes and slean-init's Init.Grind): the ported declarations
+# Lean.Attributes, slean-init's Init.Grind, and the unowned entries elaborator core routed: AddDecl,
+# Replay, LibrarySuggestions, EnvLinter, ReducibilityAttrs, Exception, MethodSpecs, Util.Path,
+# Parser): the ported declarations
 # whose Lean source v4.37.0 changed or removed that this lane accounted for, one `<decl>  # <how>`
 # a line, sorted by declaration: re-ported (name the commit), or checked to compute as before (say
 # why). Drafted with `cargo xtask port-drift --blame f36a5fe7a`, every NOT TOUCHED line checked by
@@ -16,6 +18,12 @@ Lean.Grind.CommRing.Poly.simpM?  # re-ported in db3bef2af (Grind CommRing (v4.37
 Lean.Grind.CommRing.Poly.toExpr  # re-ported in 446d37e5b (slean-init: Init.Grind.Ring.CommSolver's v4.37 Poly.length and Power/Mon)
 Lean.Grind.CommRing.Poly.toPolyQ  # computes as before: its own text is unchanged; v4.37 removes `Expr.toPolyQ` (not ported) and adds noncomputable kernel-reduction twins (`Poly.toPolyQ_k`, …)
 Lean.Grind.grindLintCheck  # computes as before: only its comments changed in 4.37.0
+Lean.Kernel.Environment.addDecl  # re-ported in 4173ce5fa (kernelMaxRecDepth: maxRecDepth, or 0 when it does not fit a USize; named so in 0e2b556b2)
+Lean.Kernel.Environment.replay  # re-ported in 4173ce5fa (v4.37: the engine sides DEC-4 Wave 1 (9bb3a625a) kept at v4.36, back at )
+Lean.LibrarySuggestions.currentFile  # computes as before: only its comments changed in 4.37.0
+Lean.LibrarySuggestions.random  # re-ported in 28a71fae1 (env.constants.map₁ folded in its tries' order: the v4.37 side of a version macro, kept)
+Lean.Linter.EnvLinter.getAllDecls  # re-ported in 1ad571259 (v4.37 port: realizeConst replays with doCheck, ConstMap.map₁ is Imported)
+Lean.Linter.EnvLinter.getDeclsInPackage  # re-ported in 1ad571259 (v4.37 port: realizeConst replays with doCheck, ConstMap.map₁ is Imported)
 Lean.Meta.Grind.Action.assertNext  # re-ported in 71e94f7a5 (Grind (v4.37 port): CollectParams' E-matching rounds, Anchor's local var)
 Lean.Meta.Grind.Action.group  # re-ported in 71e94f7a5 (Grind (v4.37 port): CollectParams' E-matching rounds, Anchor's local var)
 Lean.Meta.Grind.Action.intro  # re-ported in 71e94f7a5 (Grind (v4.37 port): CollectParams' E-matching rounds, Anchor's local var)
@@ -127,10 +135,33 @@ Lean.Meta.Grind.registerNormTheorems  # re-ported in 71e94f7a5 (Grind (v4.37 por
 Lean.Meta.Grind.registerSolverExtension  # re-ported in fe6ce5bec (Grind (v4.37 port): Types' goal stack, hoisted declarations, solver fram)
 Lean.Meta.Grind.simpForall  # computes as before: only its comments changed in 4.37.0
 Lean.Meta.Grind.tryToProveFalse  # re-ported in b274acdd3 (match conditions on v4.37, behind a version macro; its v4.37 side kept in 28a71fae1)
+Lean.Meta.Match.genMatchCongrEqnsImpl  # re-ported in 6fc5789d2 (slean-lean (Meta.Match.MatchEqs, Meta.StringLitProof, v4.37 port): Strin)
+Lean.Meta.Match.getEquationsForImpl  # re-ported in 6fc5789d2 (slean-lean (Meta.Match.MatchEqs, Meta.StringLitProof, v4.37 port): Strin)
+Lean.Meta.Match.proveCondEqThm  # re-ported in 6fc5789d2 (slean-lean (Meta.Match.MatchEqs, Meta.StringLitProof, v4.37 port): Strin)
+Lean.Meta.Match.simpH  # re-ported in 78295c181 (slean-lean (Meta.Match.SimpH, SolveOverlap, v4.37 port): distinct float )
+Lean.Meta.Match.simpH?  # computes as before: only its comments changed in 4.37.0
+Lean.Meta.Match.withCleanLCtxFor  # re-ported in 1de607299 (v4.37 port: type class resolution's shared cache tier and per-class inst)
+Lean.Meta.MatcherApp.transform  # re-ported in 28a71fae1 and f4d85252c (splitter alternatives' hasUnitThunk, on the MetaM and the monad-generic paths)
+Lean.Meta.mkStringLitNeProof  # re-ported in 6fc5789d2 (slean-lean (Meta.Match.MatchEqs, Meta.StringLitProof, v4.37 port): Strin)
+Lean.Meta.rwMatcher  # re-ported in f4d85252c (slean-lean (Meta.Match.Rewrite, MatcherApp.Transform, v4.37 port): HEq f)
 Lean.ParametricAttribute.getParamFromExt?  # computes as before: v4.37's `findByName? entries decl` is the same first-match linear search as 4.36's `entries.find? (·.1 == decl)`
 Lean.Parser.Tactic.grind  # computes as before: only its comments changed in 4.37.0
 Lean.Parser.Tactic.grindParam  # re-ported in ece586500 (v4.37: `grindErase <|> grindLemmaMin <|> atomic(anchor) <|> grindLemma`)
 Lean.TagAttribute.hasTag  # computes as before: v4.37's `containsSortedName entries decl` is `entries.binSearchContains decl Name.quickLt` (its docstring), 4.36's call
+Lean.findOLean  # re-ported in d5e363856 (the root cache keeps a fresh heap copy of the package name, v4.37's Runtime.deepCopy pkg)
+Lean.getReducibilityStatusCore  # computes as before: v4.37's findSortedByName? is the same binary search by Name.quickCmp as the port's, over entries exported sorted by Name.quickLt
+Lean.mkUnknownIdentifierMessageCore  # re-ported in 056233950 (getModuleIdxFor? asked of env.setExporting false, behind a version macro)
+_private.Lean.AddDecl.0.Lean.Environment.addDeclAux  # re-ported in 4173ce5fa (kernelMaxRecDepth: maxRecDepth, or 0 when it does not fit a USize; named so in 0e2b556b2)
+_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants  # re-ported in 28a71fae1 (env.constants.map₁ folded in its tries' order: the v4.37 side of a version macro, kept)
+_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.processValue  # re-ported in 653656a51 (slean-lean (Meta.Match, v4.37 port): float value patterns unified by nor)
+_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.getEquationsForImpl.go  # re-ported in 6fc5789d2 (slean-lean (Meta.Match.MatchEqs, Meta.StringLitProof, v4.37 port): Strin)
+_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.isMatchCongrEqName?  # re-ported in 6fc5789d2 (slean-lean (Meta.Match.MatchEqs, Meta.StringLitProof, v4.37 port): Strin)
+_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.applySubst  # computes as before: only its comments changed in 4.37.0
+_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.processNextEq  # re-ported in 78295c181 (closeIfDistinctFloatLits)
+_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.substRHS  # computes as before: only its comments changed in 4.37.0
+_private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.trySubstVarsAndContradiction  # computes as before: only its comments changed in 4.37.0
+_private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.injectionAny  # re-ported in 78295c181 (slean-lean (Meta.Match.SimpH, SolveOverlap, v4.37 port): distinct float )
+_private.Lean.Meta.MethodSpecs.0.Lean.isSpecThmNameFor  # re-ported in 0e2b556b2 (slean-lean (v4.37 port): isSpecThmNameFor asks getStructureInfo?, FunInf)
 _private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.processNewDiseqCommRing  # re-ported in e7cc96ba2 (Grind CommRing, Linear (v4.37 port): panic positions at v4.37's lines)
 _private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.processNewDiseqCommSemiring  # re-ported in db3bef2af (Grind CommRing (v4.37 port): findSimp?, simpM?, casts, characteristic 1,)
 _private.Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr.0.Lean.Meta.Grind.Arith.CommRing.processNewDiseqNonCommRing  # re-ported in db3bef2af (Grind CommRing (v4.37 port): findSimp?, simpM?, casts, characteristic 1,)
