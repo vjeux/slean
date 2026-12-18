@@ -489,6 +489,33 @@ pub struct MCtx {
     /// Inside a computation Meta does not make (what Meta's cache holds, worked out again): its
     /// telescopes take no names ([`MCtx::skip_name`]).
     pub(crate) silent: u32,
+    /// Inside a computation Meta makes on a miss of one of its caches ([`lean_miss`]): the depth,
+    /// and the names the outermost ones took.
+    pub(crate) miss_depth: u32,
+    pub(crate) miss_names: u64,
+    /// `isOffset?`'s `matchesInstance` answers of the question (instance, Lean's instance,
+    /// configuration key): the answer and the names it took outside Meta's cache misses
+    /// ([`offset::matches_instance`]).
+    pub(crate) match_memo: FxHashMap<(ExprId, ExprId, u64), (bool, u64)>,
+}
+
+/// Runs `f`, a computation Meta makes on a miss of its `inferType` or `funInfo` cache: the
+/// names it takes are counted ([`MCtx::miss_names`]) for answers replayed once its results are
+/// in the cache.
+pub(crate) fn lean_miss<C: ArenaCtx, T>(
+    chk: &mut Checker<'_, C>,
+    f: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
+) -> R<T> {
+    let depth = chk.ctx.mctx().miss_depth;
+    let idx = chk.ctx.mctx().ngen.idx;
+    chk.ctx.mctx_mut().miss_depth = depth + 1;
+    let r = f(chk);
+    let m = chk.ctx.mctx_mut();
+    m.miss_depth = depth;
+    if depth == 0 {
+        m.miss_names += m.ngen.idx - idx;
+    }
+    r
 }
 
 /// Meta's `NameGenerator`: `_uniq.N` names in `mkFreshId` order.

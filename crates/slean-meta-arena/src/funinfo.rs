@@ -86,7 +86,9 @@ pub(crate) fn fun_info<C: ArenaCtx>(
         if cfg.transparency < Transparency::Default {
             cfg.transparency = Transparency::Default;
         }
-        let full = C::with_config(chk, cfg, |chk| fun_info_at(chk, f, n, true))?;
+        let full = crate::lean_miss(chk, |chk| {
+            C::with_config(chk, cfg, |chk| fun_info_at(chk, f, n, true))
+        })?;
         chk.ctx.mctx_mut().lean_fun_info_seen.insert(lkey);
         C::lean_fun_info_insert(chk, f, n, &full);
         let infos: std::rc::Rc<[ParamInfo]> = full.params.iter().map(|p| p.info).collect();

@@ -19,9 +19,10 @@ names the generator hands out too (`defeq-shadow-names`), unifies functions (`is
 `mkFreshFVarId`), reduces matches (`reduceMatcher?`'s `inferType auxApp` and alternatives'
 telescope) and elaborates polymorphic operators (`getFunInfoNArgs` of a function with universe
 metavariables, on a miss of Meta's cache), a coercion to a function (`CoeFun`'s telescope, whose
-`outParam` binder's `isClass?` takes a name) and an `Int` sum against an offset (`isOffset?`'s
+`outParam` binder's `isClass?` takes a name) and `Int` sums against offsets (`isOffset?`'s
 `matchesInstance`, Meta's `isDefEq` of `instHAdd Int _` with `instHAdd Nat _`, which opens
-binders): the engine takes Meta's names. (The reference prints no shadow counts.)
+binders, asked again within one unification and answered from the question's memo): the engine
+takes Meta's names. (The reference prints no shadow counts.)
 -/
 
 def dir : System.FilePath := "defeq_shadow_agree_dir"
@@ -137,6 +138,13 @@ instance : CoeFun Fn (fun _ => Nat → Nat) := ⟨Fn.f⟩
 example (x : Fn) : x 3 = x.f 3 := rfl
 
 example (x : Nat) (h : ∀ n : Nat, (n : Int) + 1 > 0) : (x : Int) + 1 > 0 := h _
+
+example (x y : Nat) (h : ∀ n m : Nat, (n : Int) + 1 + ((m : Int) + 1) > 0) :
+    (x : Int) + 1 + ((y : Int) + 1) > 0 := h _ _
+
+example (x y : Nat)
+    (h : ∀ n m : Nat, ((n : Int) + 1) * ((m : Int) + 1) = ((m : Int) + 1) * ((n : Int) + 1)) :
+    ((x : Int) + 1) * ((y : Int) + 1) = ((y : Int) + 1) * ((x : Int) + 1) := h _ _
 "
 
 /-- The shadows' counts on standard error: their lines reporting a differing question. -/

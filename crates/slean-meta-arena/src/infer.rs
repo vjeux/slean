@@ -412,7 +412,7 @@ fn check_cache<C: ArenaCtx>(
     if chk.ctx.follows_lean_caches() && chk.ctx.mctx().silent == 0 && takes_names(chk, e) {
         let key = (chk.ctx.lean_config_key(), e);
         if !chk.ctx.mctx().lean_infer_seen.contains(&key) && !C::lean_infer_cached(chk, e) {
-            let r = k(chk)?;
+            let r = crate::lean_miss(chk, k)?;
             if !chk.st.expr(r).has_mvar() {
                 chk.ctx.mctx_mut().lean_infer_seen.insert(key);
                 C::lean_infer_insert(chk, e, r);
