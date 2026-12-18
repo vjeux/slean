@@ -956,6 +956,7 @@ pub fn parse_builder(
 
 // ----- `GenericFormat.parse` (private `parser`, `DateBuilder.insert` and `DateBuilder.build`)
 
+use super::date_time::{int_obj, int_of};
 use lean_types::lean_std::time::date_time::DateTime;
 use lean_types::lean_std::time::zoned::time_zone::{TimeZone, TimeZoneApi as _};
 
@@ -990,7 +991,7 @@ impl DateBuilder {
     }
 
     fn int(&self, tag: usize) -> Option<i128> {
-        self.get(tag).map(int128)
+        self.get(tag).map(int_of)
     }
 
     /// `DateBuilder.build builder aw dateformat` (`aw`: `.only tz` when given, else `.any`): the
@@ -1048,7 +1049,7 @@ impl DateBuilder {
             }
         } else if let Some(sigma) = self.get(3) {
             // D: the ordinal `Sigma.mk _ ordinal`
-            of_year_ordinal(calendar_year.unwrap_or(0), int128(field(sigma, 1)))
+            of_year_ordinal(calendar_year.unwrap_or(0), int_of(field(sigma, 1)))
         } else {
             match (calendar_year, based_year) {
                 (None, Some(y)) => {
@@ -1131,7 +1132,7 @@ impl DateBuilder {
 fn offset_of_zone_id(id: &str) -> Option<i128> {
     let (i, _) = optional(id, 0, |s, i| pstring(s, i, "GMT")).ok()?;
     let (j, offset) = parse_offset(id, i, Reason::Yes, Reason::Optional, true).ok()?;
-    (j == id.len()).then(|| int128(&offset))
+    (j == id.len()).then(|| int_of(&offset))
 }
 
 /// `PlainDate.ofYearMonthDay? year month day`: the date, when `day` fits the month.
@@ -1171,8 +1172,8 @@ fn week_year_of(cfg: &Config, (y, m, d): (i128, i128, i128)) -> i128 {
 fn of_week_date(cfg: &Config, year: i128, week: i128, weekday: i64) -> Option<(i128, i128, i128)> {
     let start = super::format::start_of_week_based_year(year as i64, cfg.first_day(), cfg.min_days);
     let day_of_week = (weekday - cfg.first_day()).rem_euclid(7);
-    let (y, m, d) = super::calendar::civil_from_days(start + (week as i64 - 1) * 7 + day_of_week);
-    let date = (i128::from(y), i128::from(m), i128::from(d));
+    let date =
+        super::calendar::civil_from_days((start + (week as i64 - 1) * 7 + day_of_week).into());
     (week_year_of(cfg, date) == year).then_some(date)
 }
 
@@ -1188,24 +1189,6 @@ fn of_week_year_month_day(
         let date = of_year_month_day(y, m, d)?;
         (week_year_of(cfg, date) == year).then_some(date)
     })
-}
-
-fn int128(o: &Obj) -> i128 {
-    let i = Int::cast_ref(o);
-    i.to_i64()
-        .map_or_else(|| i.to_string().parse().unwrap_or(0), i128::from)
-}
-
-fn int_obj(v: i128) -> Obj {
-    if let Ok(v) = i64::try_from(v) {
-        return Int::from_i64(v).into_obj();
-    }
-    // beyond 64 bits: in base 2^62
-    let base = 1i128 << 62;
-    Int::cast_ref(&int_obj(v.div_euclid(base)))
-        .mul(&Int::from_i64(base as i64))
-        .add(&Int::from_i64(v.rem_euclid(base) as i64))
-        .into_obj()
 }
 
 /// `GenericFormat.parse format input` (`aw`: the format's awareness, `.only tz` or `.any`), run:

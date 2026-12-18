@@ -835,8 +835,8 @@ fn recurring_timezone_at(rule: &RecurringRule, secs: i128) -> TimeZone {
         return std_tz;
     };
     // `PlainDate.ofEpochDay (Day.Offset.ofSeconds secs)`'s year (`ediv`)
-    let (year, _, _) = super::calendar::civil_from_days(secs.div_euclid(86_400) as i64);
-    let year = Int::from_i64(year);
+    let (year, _, _) = super::calendar::civil_from_days(secs.div_euclid(86_400));
+    let year = Int::cast_ref(&super::date_time::int_obj(year)).clone();
     let at = |r: &TransitionRule, wall: &Offset| {
         int_of(super::zoned::transition_utc_seconds(r.clone(), year.clone(), wall).as_obj())
     };

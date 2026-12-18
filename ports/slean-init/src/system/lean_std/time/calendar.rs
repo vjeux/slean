@@ -148,7 +148,7 @@ pub fn wall_time_sub_duration(t: &WallTime, d: &Duration) -> WallTime {
 
 /// `PlainDate.ofEpochDay days` (Date/PlainDate.lean: Howard Hinnant's `civil_from_days`, its
 /// divisions `tdiv`): the year, month and day `days` after 1970-01-01.
-pub(crate) fn civil_from_days(days: i64) -> (i64, i64, i64) {
+pub(crate) fn civil_from_days(days: i128) -> (i128, i128, i128) {
     let z = days + 719_468;
     let era = (if z >= 0 { z } else { z - 146_096 }) / 146_097;
     let doe = z - era * 146_097;
@@ -165,8 +165,8 @@ pub(crate) fn civil_from_days(days: i64) -> (i64, i64, i64) {
 fn date_plus(date: PlainDate, days: i64) -> PlainDate {
     let c = date.as_obj().ctor().expect("a PlainDate");
     let i = |k: usize| Int::cast_ref(c.field(k)).to_i64().unwrap_or(0);
-    let (y, m, d) = civil_from_days(super::format::to_epoch_day(i(0), i(1), i(2)) + days);
-    let int = |v: i64| Int::from_i64(v).into_obj();
+    let (y, m, d) = civil_from_days((super::format::to_epoch_day(i(0), i(1), i(2)) + days).into());
+    let int = super::date_time::int_obj;
     PlainDate::from_obj(Obj::new_ctor(0, [int(y), int(m), int(d)], 0).finish())
 }
 
@@ -596,8 +596,11 @@ mod tests {
         assert_eq!(civil_from_days(-1), (1969, 12, 31));
         assert_eq!(civil_from_days(11_016), (2000, 2, 29));
         for days in [-800_000i64, -1, 0, 59, 365, 11_016, 20_000, 800_000] {
-            let (y, m, d) = civil_from_days(days);
-            assert_eq!(super::super::format::to_epoch_day(y, m, d), days);
+            let (y, m, d) = civil_from_days(days.into());
+            assert_eq!(
+                super::super::format::to_epoch_day(y as i64, m as i64, d as i64),
+                days
+            );
         }
         let date = |y: i64, m: i64, d: i64| {
             let int = |v: i64| Int::from_i64(v).into_obj();
