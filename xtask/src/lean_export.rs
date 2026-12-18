@@ -215,6 +215,11 @@ fn derived_module_file(root: &Path, path: &str) -> Result<PathBuf, String> {
         })
 }
 
+/// `abi-verify --keep-going`: a derived line's item that instantiates nothing is recorded here
+/// (and its crate checked on without it) instead of failing the scan.
+pub(crate) static DERIVED_FAILURES: std::sync::Mutex<Option<Vec<String>>> =
+    std::sync::Mutex::new(None);
+
 /// spec 016: the functions a `derived ::lean_types::m::{"Lean.T", ..}` line's items'
 /// instantiation macros write where the table sits (the crate root): each item's
 /// `derived::instantiation` expanded at this crate's runtime (and the line's `in "Lean.M"`, the
@@ -253,9 +258,23 @@ fn instantiated_items(
             continue;
         }
         let err = |e: String| format!("derived {path}: {lean}'s instantiation: {e}");
-        let mac = lean_abi::derived::instantiation(item)
-            .map_err(|e| err(e.to_string()))?
-            .ok_or_else(|| err("the item derives no function".into()))?;
+        let mac = match lean_abi::derived::instantiation(item) {
+            Ok(Some(mac)) => mac,
+            Ok(None) | Err(_) => {
+                let e = match lean_abi::derived::instantiation(item) {
+                    Err(e) => err(e.to_string()),
+                    _ => err("the item derives no function".into()),
+                };
+                match DERIVED_FAILURES.lock().unwrap().as_mut() {
+                    Some(failures) => {
+                        failures.push(e);
+                        found.push(lean);
+                        continue;
+                    }
+                    None => return Err(e),
+                }
+            }
+        };
         let mac: syn::ItemMacro = syn::parse2(mac).map_err(|e| err(e.to_string()))?;
         let m = crate::mbe::parse_macro_rules(mac.mac.tokens).map_err(err)?;
         let expanded = crate::mbe::expand(&m, &input)
