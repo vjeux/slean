@@ -7,24 +7,16 @@
 //! goes through `Shared`.
 
 use lean_obj::closure::Closure;
-use lean_obj::{LString, Nat, Obj, Shared, Value};
+use lean_obj::{Nat, Obj, Shared, Value};
 use lean_types::Prod;
 use lean_types::init::prelude::Name;
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
 use lean_types::prelude::*;
 
-/// `Lake.<s>`: the extension's `decl_name%`.
-fn lake_name(s: &str) -> Name {
-    Name::str(
-        Name::str(Name::anonymous(), LString::new("Lake")),
-        LString::new(s),
-    )
-}
-
 /// `registerEnvExtension mkInitial` with the defaults spelled out: no `replay?`,
-/// `asyncMode := .mainOnly`, `name := decl_name%`, `trackGen := false`, `logWrites := false`.
-fn register(mk_initial: Closure, name: &str) -> Result<Obj, IoError> {
+/// `asyncMode := .mainOnly`.
+fn register(mk_initial: Closure) -> Result<Obj, IoError> {
     slean_lean::env::environment::register_env_extension(
         Shared::new(mk_initial.into_obj()).into_inner(),
         lean_types::Option::none(),
@@ -42,10 +34,9 @@ fn register(mk_initial: Closure, name: &str) -> Result<Obj, IoError> {
 )]
 pub fn init_fn_name_ext() -> Result<Obj, IoError> {
     let initial = Prod::<Nat, Name>::new(Nat::small(0), Name::anonymous());
-    register(
-        name_ext_mk_initial(Shared::new(initial.into_obj()).into_inner()),
-        "nameExt",
-    )
+    register(name_ext_mk_initial(
+        Shared::new(initial.into_obj()).into_inner(),
+    ))
 }
 
 /// `builtin_initialize dirExt : EnvExtension (Option System.FilePath) ← registerEnvExtension
@@ -56,7 +47,7 @@ pub fn init_fn_name_ext() -> Result<Obj, IoError> {
     boxed
 )]
 pub fn init_fn_dir_ext() -> Result<Obj, IoError> {
-    register(dir_ext_mk_initial(Obj::boxed(0)), "dirExt")
+    register(dir_ext_mk_initial(Obj::boxed(0)))
 }
 
 /// `builtin_initialize optsExt : EnvExtension (Option (NameMap String)) ← registerEnvExtension
@@ -67,7 +58,7 @@ pub fn init_fn_dir_ext() -> Result<Obj, IoError> {
     boxed
 )]
 pub fn init_fn_opts_ext() -> Result<Obj, IoError> {
-    register(opts_ext_mk_initial(Obj::boxed(0)), "optsExt")
+    register(opts_ext_mk_initial(Obj::boxed(0)))
 }
 
 /// nameExt's `initFn._lam_0`: `pure initial`, the IO action's result (`EST.Out.ok initial`).
