@@ -387,12 +387,6 @@ pub fn rel_lake_dir(_pkg: &Obj) -> FilePath {
     FilePath::mk(LString::new(".lake"))
 }
 
-/// `Lake.Package.relLakeDir._redArg`: `.lake`, whatever the package.
-#[lean_obj::lean_export("Lake.Package.relLakeDir._redArg", world, boxed)]
-pub fn rel_lake_dir_red_arg() -> FilePath {
-    FilePath::mk(LString::new(".lake"))
-}
-
 /// `Lake.Package.buildArchiveFile`: the build archive in the Lake directory.
 #[lean_obj::lean_export("Lake.Package.buildArchiveFile")]
 pub fn build_archive_file(pkg: Obj) -> FilePath {

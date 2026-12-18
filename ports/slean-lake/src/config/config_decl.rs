@@ -295,16 +295,11 @@ pub fn by_rfl_auto_param() -> Obj {
 }
 
 lean_obj::import! {
-    pap fn partial_key_pap() -> lean_obj::closure::Closure = "l_Lake_instCoeOutKConfigDeclPartialBuildKey___redArg___lam__0___boxed" / 1;
+    pap fn partial_key_pap() -> lean_obj::closure::Closure = "l_Lake_instCoeOutKConfigDeclPartialBuildKey___lam__0___boxed" / 1;
 }
 
 /// `instance : CoeOut (KConfigDecl k) PartialBuildKey` (`.packageTarget .anonymous decl.name`).
-#[lean_obj::lean_export(
-    "Lake.instCoeOutKConfigDeclPartialBuildKey",
-    boxed,
-    red_arg(void),
-    red_arg_boxed
-)]
+#[lean_obj::lean_export("Lake.instCoeOutKConfigDeclPartialBuildKey", boxed)]
 pub fn inst_coe_out_partial_build_key(
     _k: &lean_types::init::prelude::Name,
 ) -> lean_types::init::coe::CoeOut<Obj> {
@@ -312,7 +307,7 @@ pub fn inst_coe_out_partial_build_key(
 }
 
 /// Its coercion: `BuildKey.packageTarget .anonymous decl.name` (constructor 3).
-#[lean_obj::lean_export("Lake.instCoeOutKConfigDeclPartialBuildKey._redArg._lam_0", boxed)]
+#[lean_obj::lean_export("Lake.instCoeOutKConfigDeclPartialBuildKey._lam_0", boxed)]
 pub fn inst_coe_out_partial_build_key_lam_0(decl: &Obj) -> Obj {
     let n = decl.ctor().expect("a config declaration").field(1).clone();
     Obj::new_ctor(3, [Obj::boxed(0), n], 0).finish()

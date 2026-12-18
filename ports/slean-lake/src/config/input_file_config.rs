@@ -26,20 +26,20 @@ lean_obj::import! {
     pap fn file_path_modify() -> lean_obj::closure::Closure = "l_Lake_InputFileConfig_path___proj___lam__2" / 2;
     pap fn file_path_default(name: Obj) -> lean_obj::closure::Closure = "l_Lake_InputFileConfig_path___proj___lam__3___boxed" / 2;
     /// `filter`'s default (`Pattern.star`: every path), a closed term.
-    fn dir_filter_default_value(cfg: &Obj) -> Obj = "l_Lake_InputDirConfig_filter___proj___redArg___lam__3";
+    fn dir_filter_default_value(cfg: &Obj) -> Obj = "l_Lake_InputDirConfig_filter___proj___lam__3";
 }
 
 config_proj_fn! {
-    /// `Lake.InputDirConfig.filter._proj._redArg`: the field's `ConfigProj`.
-    #[lean_obj::lean_export("Lake.InputDirConfig.filter._proj._redArg", world, boxed)] dir_filter_proj_red_arg: dir_filter_get = "l_Lake_InputDirConfig_filter___proj___redArg___lam__0___boxed", dir_filter_set = "l_Lake_InputDirConfig_filter___proj___redArg___lam__1", dir_filter_modify = "l_Lake_InputDirConfig_filter___proj___redArg___lam__2", dir_filter_default = "l_Lake_InputDirConfig_filter___proj___redArg___lam__3___boxed";
+    /// `Lake.InputDirConfig.filter._proj name`: the field's `ConfigProj`.
+    #[lean_obj::lean_export("Lake.InputDirConfig.filter._proj", boxed)] dir_filter_proj(_name: &Name): dir_filter_get = "l_Lake_InputDirConfig_filter___proj___lam__0___boxed", dir_filter_set = "l_Lake_InputDirConfig_filter___proj___lam__1", dir_filter_modify = "l_Lake_InputDirConfig_filter___proj___lam__2", dir_filter_default = "l_Lake_InputDirConfig_filter___proj___lam__3___boxed";
 }
 config_proj_fn! {
-    /// `Lake.InputDirConfig.text._proj._redArg`: the field's `ConfigProj`.
-    #[lean_obj::lean_export("Lake.InputDirConfig.text._proj._redArg", world, boxed)] dir_text_proj_red_arg: dir_text_get = "l_Lake_InputDirConfig_text___proj___redArg___lam__0___boxed", dir_text_set = "l_Lake_InputDirConfig_text___proj___redArg___lam__1___boxed", dir_text_modify = "l_Lake_InputDirConfig_text___proj___redArg___lam__2", dir_text_default = "l_Lake_InputDirConfig_text___proj___redArg___lam__3___boxed";
+    /// `Lake.InputDirConfig.text._proj name`: the field's `ConfigProj`.
+    #[lean_obj::lean_export("Lake.InputDirConfig.text._proj", boxed)] dir_text_proj(_name: &Name): dir_text_get = "l_Lake_InputDirConfig_text___proj___lam__0___boxed", dir_text_set = "l_Lake_InputDirConfig_text___proj___lam__1___boxed", dir_text_modify = "l_Lake_InputDirConfig_text___proj___lam__2", dir_text_default = "l_Lake_InputDirConfig_text___proj___lam__3___boxed";
 }
 config_proj_fn! {
-    /// `Lake.InputFileConfig.text._proj._redArg`: the field's `ConfigProj`.
-    #[lean_obj::lean_export("Lake.InputFileConfig.text._proj._redArg", world, boxed)] file_text_proj_red_arg: file_text_get = "l_Lake_InputFileConfig_text___proj___redArg___lam__0___boxed", file_text_set = "l_Lake_InputFileConfig_text___proj___redArg___lam__1___boxed", file_text_modify = "l_Lake_InputFileConfig_text___proj___redArg___lam__2", file_text_default = "l_Lake_InputFileConfig_text___proj___redArg___lam__3___boxed";
+    /// `Lake.InputFileConfig.text._proj name`: the field's `ConfigProj`.
+    #[lean_obj::lean_export("Lake.InputFileConfig.text._proj", boxed)] file_text_proj(_name: &Name): file_text_get = "l_Lake_InputFileConfig_text___proj___lam__0___boxed", file_text_set = "l_Lake_InputFileConfig_text___proj___lam__1___boxed", file_text_modify = "l_Lake_InputFileConfig_text___proj___lam__2", file_text_default = "l_Lake_InputFileConfig_text___proj___lam__3___boxed";
 }
 
 /// `Lake.InputDirConfig.path._proj name`: its default (`name.toString (escape := false)`)
@@ -66,26 +66,16 @@ pub fn file_path_proj(name: Name) -> Obj {
     )
 }
 
-/// `Lake.InputDirConfig.filter.instConfigField name`: [`dir_filter_proj_red_arg`].
-#[lean_obj::lean_export(
-    "Lake.InputDirConfig.filter.instConfigField",
-    boxed,
-    red_arg(void),
-    red_arg_boxed
-)]
-pub fn dir_filter_inst_config_field(_name: &Name) -> Obj {
-    dir_filter_proj_red_arg()
+/// `Lake.InputDirConfig.filter.instConfigField name`: [`dir_filter_proj`].
+#[lean_obj::lean_export("Lake.InputDirConfig.filter.instConfigField", boxed)]
+pub fn dir_filter_inst_config_field(name: &Name) -> Obj {
+    dir_filter_proj(name)
 }
 
-/// `Lake.InputDirConfig.text.instConfigField name`: [`dir_text_proj_red_arg`].
-#[lean_obj::lean_export(
-    "Lake.InputDirConfig.text.instConfigField",
-    boxed,
-    red_arg(void),
-    red_arg_boxed
-)]
-pub fn dir_text_inst_config_field(_name: &Name) -> Obj {
-    dir_text_proj_red_arg()
+/// `Lake.InputDirConfig.text.instConfigField name`: [`dir_text_proj`].
+#[lean_obj::lean_export("Lake.InputDirConfig.text.instConfigField", boxed)]
+pub fn dir_text_inst_config_field(name: &Name) -> Obj {
+    dir_text_proj(name)
 }
 
 /// `Lake.InputDirConfig.path.instConfigField name`: [`dir_path_proj`].
@@ -94,15 +84,10 @@ pub fn dir_path_inst_config_field(name: Name) -> Obj {
     dir_path_proj(name)
 }
 
-/// `Lake.InputFileConfig.text.instConfigField name`: [`file_text_proj_red_arg`].
-#[lean_obj::lean_export(
-    "Lake.InputFileConfig.text.instConfigField",
-    boxed,
-    red_arg(void),
-    red_arg_boxed
-)]
-pub fn file_text_inst_config_field(_name: &Name) -> Obj {
-    file_text_proj_red_arg()
+/// `Lake.InputFileConfig.text.instConfigField name`: [`file_text_proj`].
+#[lean_obj::lean_export("Lake.InputFileConfig.text.instConfigField", boxed)]
+pub fn file_text_inst_config_field(name: &Name) -> Obj {
+    file_text_proj(name)
 }
 
 /// `Lake.InputFileConfig.path.instConfigField name`: [`file_path_proj`].
@@ -128,8 +113,7 @@ pub fn file_inst_empty_collection(name: Name) -> EmptyCollection<Obj> {
     EmptyCollection::from_obj(Obj::new_ctor(0, [path], 1).u8(0, 0).finish())
 }
 
-/// The input file and directory configurations' field closures (`_proj` / `_proj._redArg`'s
-/// `_lam_0` get, `_lam_1` set, `_lam_2` modify, `_lam_3` default), exported for the paps above (an
+/// The input file and directory configurations' field closures (`_proj`'s `_lam_0` get, `_lam_1` set, `_lam_2` modify, `_lam_3` default), exported for the paps above (an
 /// image's closure finds its function by symbol): `InputFileConfig` holds `path` (object 0) and
 /// `text` (byte 0), `InputDirConfig` `path` (object 0), `filter` (object 1) and `text` (byte 0).
 pub mod input_config_lams {
@@ -138,10 +122,10 @@ pub mod input_config_lams {
     use lean_types::init::prelude::Name;
 
     obj_field_lams!("InputDirConfig.path": #[lean_obj::lean_export("Lake.InputDirConfig.path._proj._lam_0", boxed)] dir_path_get, #[lean_obj::lean_export("Lake.InputDirConfig.path._proj._lam_1")] dir_path_set, #[lean_obj::lean_export("Lake.InputDirConfig.path._proj._lam_2")] dir_path_modify = 0);
-    obj_field_lams!("InputDirConfig.filter": #[lean_obj::lean_export("Lake.InputDirConfig.filter._proj._redArg._lam_0", boxed)] dir_filter_get, #[lean_obj::lean_export("Lake.InputDirConfig.filter._proj._redArg._lam_1")] dir_filter_set, #[lean_obj::lean_export("Lake.InputDirConfig.filter._proj._redArg._lam_2")] dir_filter_modify = 1);
-    u8_field_lams!("InputDirConfig.text": #[lean_obj::lean_export("Lake.InputDirConfig.text._proj._redArg._lam_0", boxed)] dir_text_get, #[lean_obj::lean_export("Lake.InputDirConfig.text._proj._redArg._lam_1", boxed)] dir_text_set, #[lean_obj::lean_export("Lake.InputDirConfig.text._proj._redArg._lam_2")] dir_text_modify = 0);
+    obj_field_lams!("InputDirConfig.filter": #[lean_obj::lean_export("Lake.InputDirConfig.filter._proj._lam_0", boxed)] dir_filter_get, #[lean_obj::lean_export("Lake.InputDirConfig.filter._proj._lam_1")] dir_filter_set, #[lean_obj::lean_export("Lake.InputDirConfig.filter._proj._lam_2")] dir_filter_modify = 1);
+    u8_field_lams!("InputDirConfig.text": #[lean_obj::lean_export("Lake.InputDirConfig.text._proj._lam_0", boxed)] dir_text_get, #[lean_obj::lean_export("Lake.InputDirConfig.text._proj._lam_1", boxed)] dir_text_set, #[lean_obj::lean_export("Lake.InputDirConfig.text._proj._lam_2")] dir_text_modify = 0);
     obj_field_lams!("InputFileConfig.path": #[lean_obj::lean_export("Lake.InputFileConfig.path._proj._lam_0", boxed)] file_path_get, #[lean_obj::lean_export("Lake.InputFileConfig.path._proj._lam_1")] file_path_set, #[lean_obj::lean_export("Lake.InputFileConfig.path._proj._lam_2")] file_path_modify = 0);
-    u8_field_lams!("InputFileConfig.text": #[lean_obj::lean_export("Lake.InputFileConfig.text._proj._redArg._lam_0", boxed)] file_text_get, #[lean_obj::lean_export("Lake.InputFileConfig.text._proj._redArg._lam_1", boxed)] file_text_set, #[lean_obj::lean_export("Lake.InputFileConfig.text._proj._redArg._lam_2")] file_text_modify = 0);
+    u8_field_lams!("InputFileConfig.text": #[lean_obj::lean_export("Lake.InputFileConfig.text._proj._lam_0", boxed)] file_text_get, #[lean_obj::lean_export("Lake.InputFileConfig.text._proj._lam_1", boxed)] file_text_set, #[lean_obj::lean_export("Lake.InputFileConfig.text._proj._lam_2")] file_text_modify = 0);
 
     /// `path`'s default, both configurations' (`name.toString (escape := false)`, over the
     /// target's name).
@@ -153,14 +137,14 @@ pub mod input_config_lams {
     }
 
     /// `InputDirConfig.filter`'s default (`Pattern.star`: every path).
-    #[lean_obj::lean_export("Lake.InputDirConfig.filter._proj._redArg._lam_3", boxed)]
+    #[lean_obj::lean_export("Lake.InputDirConfig.filter._proj._lam_3", boxed)]
     pub fn dir_filter_default(_cfg: &Obj) -> Obj {
-        crate::config::pattern::pattern_star_red_arg()
+        crate::config::pattern::pattern_star()
     }
 
     /// `text`'s default, both configurations' (`false`).
-    #[lean_obj::lean_export("Lake.InputFileConfig.text._proj._redArg._lam_3", boxed)]
-    #[lean_obj::lean_export("Lake.InputDirConfig.text._proj._redArg._lam_3", boxed)]
+    #[lean_obj::lean_export("Lake.InputFileConfig.text._proj._lam_3", boxed)]
+    #[lean_obj::lean_export("Lake.InputDirConfig.text._proj._lam_3", boxed)]
     pub fn text_default(_cfg: &Obj) -> u8 {
         0
     }

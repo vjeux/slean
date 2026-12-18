@@ -145,8 +145,8 @@ lean_obj::import! {
     pap fn json_apply_pap(f: Obj) -> Closure = "l_Lake_instQueryJsonList___redArg___lam__0" / 2;
     pap fn json_list_pap(f: Obj) -> Closure = "l_Lake_instQueryJsonList___redArg___lam__1" / 2;
     pap fn json_array_pap(f: Obj) -> Closure = "l_Lake_instQueryJsonArray___redArg___lam__1" / 2;
-    pap fn query_text_none_pap() -> Closure = "l_Lake_instQueryText___redArg___lam__0___boxed" / 1;
-    pap fn query_json_none_pap() -> Closure = "l_Lake_instQueryJson___redArg___lam__0___boxed" / 1;
+    pap fn query_text_none_pap() -> Closure = "l_Lake_instQueryText___lam__0___boxed" / 1;
+    pap fn query_json_none_pap() -> Closure = "l_Lake_instQueryJson___lam__0___boxed" / 1;
     pap fn pp_module_header_pap() -> Closure = "l_Lake_ppModuleHeader___boxed" / 1;
 }
 
@@ -219,14 +219,14 @@ pub fn json_array(f: Obj, items: Obj) -> Obj {
     json_arr(&f, items.iter().cloned())
 }
 
-/// `Lake.instQueryText._redArg._lam_0`: `fun _ => ""`.
-#[lean_obj::lean_export("Lake.instQueryText._redArg._lam_0", boxed)]
+/// `Lake.instQueryText._lam_0`: `fun _ => ""`.
+#[lean_obj::lean_export("Lake.instQueryText._lam_0", boxed)]
 pub fn query_text_none(_a: &Obj) -> Obj {
     LString::new("").into_obj()
 }
 
-/// `Lake.instQueryJson._redArg._lam_0`: `fun _ => .null`.
-#[lean_obj::lean_export("Lake.instQueryJson._redArg._lam_0", boxed)]
+/// `Lake.instQueryJson._lam_0`: `fun _ => .null`.
+#[lean_obj::lean_export("Lake.instQueryJson._lam_0", boxed)]
 pub fn query_json_none(_a: &Obj) -> Obj {
     Obj::boxed(0)
 }
@@ -290,13 +290,13 @@ pub fn inst_query_json_of_to_json(
 }
 
 /// `instance : QueryText α := ⟨fun _ => ""⟩`.
-#[lean_obj::lean_export("Lake.instQueryText", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lake.instQueryText", erased = [0])]
 pub fn inst_query_text() -> Obj {
     query_text_none_pap().into_obj()
 }
 
 /// `instance : QueryJson α := ⟨fun _ => .null⟩`.
-#[lean_obj::lean_export("Lake.instQueryJson", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lake.instQueryJson", erased = [0])]
 pub fn inst_query_json() -> Obj {
     query_json_none_pap().into_obj()
 }

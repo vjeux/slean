@@ -167,18 +167,6 @@ pub fn pattern_matches_red_arg(a: Obj, p: Obj) -> u8 {
     u8::from(pattern_matches(a, p))
 }
 
-/// `Lake.PatternDescr.empty._redArg`: [`pattern_descr_empty`] without the erased types.
-#[lean_obj::lean_export("Lake.PatternDescr.empty._redArg", world, boxed)]
-pub fn pattern_descr_empty_red_arg() -> Obj {
-    pattern_descr_empty()
-}
-
-/// `Lake.PatternDescr.star._redArg`: [`pattern_descr_star`] without the erased types.
-#[lean_obj::lean_export("Lake.PatternDescr.star._redArg", world, boxed)]
-pub fn pattern_descr_star_red_arg() -> Obj {
-    pattern_descr_star()
-}
-
 // ----- The module's closed terms, built in Rust (spec 002 FR16).
 
 lean_obj::import! {
@@ -190,7 +178,7 @@ lean_obj::import! {
     pap fn path_pat_descr_matches_pap() -> lean_obj::closure::Closure = "l_Lake_PathPatDescr_matches___boxed" / 2;
     pap fn str_pat_descr_matches_pap() -> lean_obj::closure::Closure = "l_Lake_StrPatDescr_matches___boxed" / 2;
     pap fn flip_pap(alpha: Obj, beta: Obj, phi: Obj, f: Obj) -> lean_obj::closure::Closure = "l_flip" / 6;
-    pap fn default_filter_pap() -> lean_obj::closure::Closure = "l_Lake_instInhabitedPattern_default__1___redArg___lam__0___boxed" / 1;
+    pap fn default_filter_pap() -> lean_obj::closure::Closure = "l_Lake_instInhabitedPattern_default__1___lam__0___boxed" / 1;
 }
 
 fn name1(s: &str) -> Obj {
@@ -296,9 +284,9 @@ pub fn inst_coe_array_string_str_pat_descr_lam_0(xs: Obj) -> Obj {
     Obj::new_ctor(0, [xs], 0).finish()
 }
 
-/// `Lake.instInhabitedPattern.default_1._redArg._lam_0`: the default filter (`default`:
+/// `Lake.instInhabitedPattern.default_1._lam_0`: the default filter (`default`:
 /// `false`).
-#[lean_obj::lean_export("Lake.instInhabitedPattern.default_1._redArg._lam_0", boxed)]
+#[lean_obj::lean_export("Lake.instInhabitedPattern.default_1._lam_0", boxed)]
 pub fn inst_inhabited_pattern_default_1_lam_0(_a: &Obj) -> u8 {
     0
 }
@@ -348,14 +336,14 @@ pub fn str_pat_beq(s: LString) -> Obj {
     Obj::new_ctor(0, [filter.into_obj(), name1("beq"), some], 0).finish()
 }
 
-/// `Lake.Pattern.star._redArg._lam_0`: `star`'s filter, `fun _ => true`.
-#[lean_obj::lean_export("Lake.Pattern.star._redArg._lam_0", boxed)]
+/// `Lake.Pattern.star._lam_0`: `star`'s filter, `fun _ => true`.
+#[lean_obj::lean_export("Lake.Pattern.star._lam_0", boxed)]
 pub fn pattern_star_lam_0(_a: &Obj) -> u8 {
     1
 }
 
 lean_obj::import! {
-    pap fn pattern_star_filter() -> Closure = "l_Lake_Pattern_star___redArg___lam__0___boxed" / 1;
+    pap fn pattern_star_filter() -> Closure = "l_Lake_Pattern_star___lam__0___boxed" / 1;
 }
 
 /// `Lake.Pattern.star`, a closed term built once (spec 002 FR16).
@@ -371,28 +359,23 @@ static PATTERN_STAR: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
     .finish()
 });
 
-/// `Lake.Pattern.star._redArg`: `{filter := fun _ => true, descr? := some .star, name := `star}`.
-#[lean_obj::lean_export("Lake.Pattern.star._redArg", world, boxed)]
-pub fn pattern_star_red_arg() -> Obj {
-    PATTERN_STAR.get().clone()
-}
-
-/// `Lake.Pattern.star`: [`pattern_star_red_arg`], whatever the types.
+/// `Lake.Pattern.star`: `{filter := fun _ => true, descr? := some .star, name := `star}`, whatever
+/// the types.
 #[lean_obj::lean_export("Lake.Pattern.star", erased = [0, 1])]
 pub fn pattern_star() -> Obj {
-    pattern_star_red_arg()
+    PATTERN_STAR.get().clone()
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
-    use lean_obj::cst::ctor;
+    use lean_obj::cst::{boxed, ctor};
     lean_obj::import! {
-        fn f_l_lake_instinhabitedpattern_default_1_redarg() -> lean_obj::Obj = "l_Lake_instInhabitedPattern_default__1___redArg";
+        fn f_l_lake_instinhabitedpattern_default_1(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_instInhabitedPattern_default__1";
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedPathPatDescr", module = "Lake.Config.Pattern")] pub c_l_lake_instinhabitedpathpatdescr "Lake.instInhabitedPathPatDescr" = { c_l_lake_instinhabitedpathpatdescr_default() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lake.instInhabitedPathPatDescr.default", module = "Lake.Config.Pattern")] pub c_l_lake_instinhabitedpathpatdescr_default "Lake.instInhabitedPathPatDescr.default" = {
-        let v248_x_1 = f_l_lake_instinhabitedpattern_default_1_redarg();
+        let v248_x_1 = f_l_lake_instinhabitedpattern_default_1(boxed(0), boxed(0));
         ctor(0, [v248_x_1.clone()], 0).finish()
     } }
 }

@@ -305,12 +305,6 @@ pub fn mk_link_args(objs: &Obj, libs: &Obj, link_deps: u8, state: Obj) -> Obj {
     })
 }
 
-/// `Lake.OptDataKind.anonymous._redArg`.
-#[lean_obj::lean_export("Lake.OptDataKind.anonymous._redArg", world, boxed)]
-pub fn anonymous() -> Obj {
-    data::anonymous()
-}
-
 /// `Lake.OptDataKind.isAnonymous._redArg`.
 #[lean_obj::lean_export("Lake.OptDataKind.isAnonymous._redArg", boxed)]
 pub fn is_anonymous(k: &Obj) -> u8 {

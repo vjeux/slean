@@ -31,7 +31,6 @@ pub use crate::build::red_args::add_platform_trace as add_platform_trace_red;
 pub use crate::build::red_args::add_pure_trace as add_pure_trace_red;
 pub use crate::build::red_args::add_sub_trace as add_sub_trace_red;
 pub use crate::build::red_args::add_trace as add_trace_red;
-pub use crate::build::red_args::anonymous as opt_data_kind_anonymous_red;
 pub use crate::build::red_args::build_file_after_dep as build_file_after_dep_red;
 pub use crate::build::red_args::build_info_fetch as build_info_fetch_red;
 pub use crate::build::red_args::build_key_fetch as build_key_fetch_red;

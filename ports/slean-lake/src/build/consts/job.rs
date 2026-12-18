@@ -143,13 +143,13 @@ lean_obj::import! {
 }
 
 /// `Lake.instCoeOutJobOpaqueJob`: `⟨Job.toOpaque⟩`.
-#[lean_obj::lean_export("Lake.instCoeOutJobOpaqueJob", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lake.instCoeOutJobOpaqueJob", erased = [0])]
 pub fn inst_coe_out_job_opaque_job() -> Obj {
     job_to_opaque_pap(Obj::boxed(0)).into_obj()
 }
 
 /// `Lake.instCoeOutJobTaskOpaqueJobTask`: `⟨JobTask.toOpaque⟩`.
-#[lean_obj::lean_export("Lake.instCoeOutJobTaskOpaqueJobTask", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lake.instCoeOutJobTaskOpaqueJobTask", erased = [0])]
 pub fn inst_coe_out_job_task_opaque_job_task() -> Obj {
     job_task_to_opaque_pap(Obj::boxed(0)).into_obj()
 }
@@ -169,7 +169,7 @@ static JOB_DEFAULT: LeanLazy<Obj> = LeanLazy::new(|| {
 });
 
 /// `Lake.instInhabitedJob`: `⟨{task := default, caption := default, kind := .anonymous}⟩`.
-#[lean_obj::lean_export("Lake.instInhabitedJob", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lake.instInhabitedJob", erased = [0])]
 pub fn inst_inhabited_job() -> Obj {
     JOB_DEFAULT.get().clone()
 }

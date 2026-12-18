@@ -513,12 +513,6 @@ pub fn root_modules(lib: Obj) -> LArray<Obj> {
     LArray::from_vec(v)
 }
 
-/// `Lake.ModuleMap.empty._redArg`: [`module_map_empty`] without the erased type.
-#[lean_obj::lean_export("Lake.ModuleMap.empty._redArg", world, boxed)]
-pub fn module_map_empty_red_arg() -> Obj {
-    module_map_empty()
-}
-
 // ----- The module's closed terms, built in Rust (spec 002 FR16).
 
 lean_obj::import! {
