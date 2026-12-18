@@ -621,18 +621,17 @@ pub mod exports {
     pub fn mk_pprod_mk(m: &mut MetaM<'_>, e1: Expr, e2: Expr) -> R<Expr> {
         super::mk_pprod_mk(m, &e1, &e2)
     }
-    /// `t` is borrowed in v4.37's compiled signature (as in `mkPProdSnd`) and owned before.
-    #[lean_obj::lean_export("Lean.Meta.mkPProdFst", types(x0 = "lean_types::lean::expr::Expr"))]
-    pub fn mk_pprod_fst(t: impl std::borrow::Borrow<Expr>, e: Expr) -> Expr {
-        super::mk_pprod_fst(t.borrow(), &e)
+    #[lean_obj::lean_export("Lean.Meta.mkPProdFst", boxed)]
+    pub fn mk_pprod_fst(t: &Expr, e: Expr) -> Expr {
+        super::mk_pprod_fst(t, &e)
     }
     #[lean_obj::lean_export("Lean.Meta.mkPProdFstM", boxed)]
     pub fn mk_pprod_fst_m(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
         super::mk_pprod_fst_m(m, &e)
     }
-    #[lean_obj::lean_export("Lean.Meta.mkPProdSnd", types(x0 = "lean_types::lean::expr::Expr"))]
-    pub fn mk_pprod_snd(t: impl std::borrow::Borrow<Expr>, e: Expr) -> Expr {
-        super::mk_pprod_snd(t.borrow(), &e)
+    #[lean_obj::lean_export("Lean.Meta.mkPProdSnd", boxed)]
+    pub fn mk_pprod_snd(t: &Expr, e: Expr) -> Expr {
+        super::mk_pprod_snd(t, &e)
     }
     #[lean_obj::lean_export("Lean.Meta.mkPProdSndM", boxed)]
     pub fn mk_pprod_snd_m(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {

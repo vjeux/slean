@@ -2444,7 +2444,7 @@ pub mod exports {
                     let info = lean_types::lean::declaration::ConstantInfo::cast_ref(&caps[0]);
                     let v = crate::env::environment::instantiate_value_level_params_bang(
                         info,
-                        us.clone(),
+                        us,
                         true,
                     );
                     lean_types::Option::some(v).into_obj()
@@ -2588,22 +2588,22 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.reduceShiftLeft", boxed)]
     pub fn reduce_shift_left_e(
         m: &mut MetaM<'_>,
-        a: &Expr,
-        b: &Expr,
+        a: Expr,
+        b: Expr,
     ) -> MetaResult<lean_types::Option<Expr>> {
         Ok(lean_types::Option::from_option(super::reduce_shift_left(
-            m, a, b,
+            m, &a, &b,
         )?))
     }
 
     #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.isMajorProof", boxed)]
     pub fn is_major_proof_e(
         m: &mut MetaM<'_>,
-        rec_val: &RecursorVal,
+        rec_val: RecursorVal,
         rec_lvls: &List<Level>,
-        major: &Expr,
+        major: Expr,
     ) -> MetaResult<bool> {
-        super::is_major_proof(m, rec_val, rec_lvls, major)
+        super::is_major_proof(m, &rec_val, rec_lvls, &major)
     }
 
     #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.isWFRec", boxed)]

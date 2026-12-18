@@ -249,7 +249,7 @@ pub fn private_prefix_q(n: &Name) -> lean_types::Option<Name> {
 
 /// `Lean.isHasNotBit? e` (direct Rust call).
 pub fn is_has_not_bit_q(e: &Expr) -> lean_types::Option<Expr> {
-    crate::meta::small_utils::exports::is_has_not_bit_q(e.clone())
+    crate::meta::small_utils::exports::is_has_not_bit_q(e)
 }
 
 /// `Lean.Expr.isFalse e` (direct Rust call).

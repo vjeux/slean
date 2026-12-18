@@ -923,12 +923,12 @@ pub mod exports {
 
     // The instance table's accessors.
 
-    #[lean_obj::lean_export("Lean.Meta.InstanceModuleSummary.ofEntries", boxed)]
+    #[lean_obj::lean_export("Lean.Meta.InstanceModuleSummary.ofEntries")]
     pub fn instance_module_summary_of_entries(
         env: lean_types::lean::environment::LeanEnvironment,
-        es: &LArray<super::Entry>,
+        es: LArray<super::Entry>,
     ) -> lean_types::lean::meta::instances::InstanceModuleSummary {
-        super::instance_module_summary_of_entries(&env, es)
+        super::instance_module_summary_of_entries(&env, &es)
     }
 
     /// `InstanceModuleSummary.addImported d mods` (`ImportM`).
@@ -956,23 +956,23 @@ pub mod exports {
     pub fn add_imported_instance_entry(d: super::Instances, e: super::Entry) -> super::Instances {
         super::add_imported_instance_entry(d, e)
     }
-    #[lean_obj::lean_export("Lean.Meta.InstanceEntry.keyClass")]
+    #[lean_obj::lean_export("Lean.Meta.InstanceEntry.keyClass", boxed)]
     pub fn instance_entry_key_class(e: &super::Entry) -> Name {
         super::instance_entry_key_class(e)
     }
-    #[lean_obj::lean_export("Lean.Meta.Instances.getClassChanges")]
+    #[lean_obj::lean_export("Lean.Meta.Instances.getClassChanges", boxed)]
     pub fn instances_get_class_changes(
         d: &super::Instances,
         class_name: &Name,
     ) -> lean_types::List<lean_types::lean::core_m::InstanceChange> {
         super::instances_get_class_changes(d, class_name)
     }
-    #[lean_obj::lean_export("Lean.Meta.getInstanceClassChanges")]
+    #[lean_obj::lean_export("Lean.Meta.getInstanceClassChanges", boxed)]
     pub fn get_instance_class_changes(
-        env: &lean_types::lean::environment::LeanEnvironment,
+        env: lean_types::lean::environment::LeanEnvironment,
         class_name: &Name,
     ) -> lean_types::List<lean_types::lean::core_m::InstanceChange> {
-        super::get_instance_class_changes(env, class_name)
+        super::get_instance_class_changes(&env, class_name)
     }
     #[lean_obj::lean_export("Lean.Meta.addInstanceEntry")]
     pub fn add_instance_entry(d: super::Instances, e: super::Entry) -> super::Instances {

@@ -1203,8 +1203,8 @@ pub mod exports {
         super::is_non_zero_nat_value(m, e)
     }
     #[lean_obj::lean_export("Lean.Meta.isIntValue", boxed)]
-    pub fn is_int_value(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-        super::is_int_value(m, e)
+    pub fn is_int_value(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
+        super::is_int_value(m, &e)
     }
     #[lean_obj::lean_export("Lean.Meta.getCharValue?", boxed)]
     pub fn get_char_value_q(

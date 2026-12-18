@@ -1803,57 +1803,33 @@ pub fn is_safe_definition(env: LeanEnvironment, n: Name) -> bool {
 pub fn get_module_idx_q(env: &LeanEnvironment, m: &Name) -> LOption<Nat> {
     LOption::from_option(header_ref(env).module_name2_idx().get(m).cloned())
 }
-/// `ConstantVal.instantiateTypeLevelParams c ls` (v4.37's compiled form borrows both).
-#[lean_obj::lean_export(
-    "Lean.ConstantVal.instantiateTypeLevelParams",
-    types(
-        x0 = "lean_types::lean::declaration::ConstantVal",
-        x1 = "lean_types::List<lean_types::lean::level::Level>"
-    )
-)]
-pub fn constant_val_instantiate_type_level_params(
-    c: impl std::borrow::Borrow<ConstantVal>,
-    ls: impl std::borrow::Borrow<List<Level>>,
-) -> Expr {
-    instantiate_val_type(c.borrow(), ls.borrow())
+/// `ConstantVal.instantiateTypeLevelParams c ls` (both borrowed).
+#[lean_obj::lean_export("Lean.ConstantVal.instantiateTypeLevelParams", boxed)]
+pub fn constant_val_instantiate_type_level_params(c: &ConstantVal, ls: &List<Level>) -> Expr {
+    instantiate_val_type(c, ls)
 }
 fn instantiate_val_type(c: &ConstantVal, ls: &List<Level>) -> Expr {
     instantiate_level_params_call(c.r#type(), c.level_params(), ls)
 }
-/// `Expr.instantiateLevelParams e ps us` through Lean's compiled function, which borrows the
-/// lists from v4.37 (where it calls the native `lean_expr_instantiate_level_params`).
+/// `Expr.instantiateLevelParams e ps us`.
 pub fn instantiate_level_params_call(e: &Expr, ps: &List<Name>, us: &List<Level>) -> Expr {
     crate::meta::level_params::exports::instantiate_level_params(e, ps.clone(), us.clone())
 }
 /// `ConstantInfo.instantiateTypeLevelParams c ls`.
-#[lean_obj::lean_export(
-    "Lean.ConstantInfo.instantiateTypeLevelParams",
-    boxed,
-    types(x1 = "lean_types::List<lean_types::lean::level::Level>")
-)]
-pub fn instantiate_type_level_params(
-    c: &ConstantInfo,
-    ls: impl std::borrow::Borrow<List<Level>>,
-) -> Expr {
-    instantiate_val_type(
-        &crate::data::vocab::declaration::to_constant_val(c),
-        ls.borrow(),
-    )
+#[lean_obj::lean_export("Lean.ConstantInfo.instantiateTypeLevelParams", boxed)]
+pub fn instantiate_type_level_params(c: &ConstantInfo, ls: &List<Level>) -> Expr {
+    instantiate_val_type(&crate::data::vocab::declaration::to_constant_val(c), ls)
 }
 /// `ConstantInfo.instantiateValueLevelParams! c ls allowOpaque`: no value panics in `value!`.
-#[lean_obj::lean_export(
-    "Lean.ConstantInfo.instantiateValueLevelParams!",
-    boxed,
-    types(x1 = "lean_types::List<lean_types::lean::level::Level>")
-)]
+#[lean_obj::lean_export("Lean.ConstantInfo.instantiateValueLevelParams!", boxed)]
 pub fn instantiate_value_level_params_bang(
     c: &ConstantInfo,
-    ls: impl std::borrow::Borrow<List<Level>>,
+    ls: &List<Level>,
     allow_opaque: bool,
 ) -> Expr {
     let v = crate::data::vocab::declaration::value_bang(c, allow_opaque);
     let cv = crate::data::vocab::declaration::to_constant_val(c);
-    instantiate_level_params_call(&v, cv.level_params(), ls.borrow())
+    instantiate_level_params_call(&v, cv.level_params(), ls)
 }
 
 // ----- Definition heights -----

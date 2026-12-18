@@ -984,7 +984,7 @@ pub mod exports {
 
     /// `isCongrReservedNameSuffix s`: `isHCongrReservedNameSuffix s || s == congrSimpSuffix`.
     #[lean_obj::lean_export("Lean.Meta.isCongrReservedNameSuffix", boxed)]
-    pub fn is_congr_reserved_name_suffix(s: &lean_obj::LString) -> bool {
+    pub fn is_congr_reserved_name_suffix(s: lean_obj::LString) -> bool {
         super::is_hcongr_reserved_name_suffix(s.as_str()) || s.as_str() == "congr_simp"
     }
     use super::*;

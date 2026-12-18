@@ -362,7 +362,7 @@ pub fn constr_to_prop(
     c: &Name,
 ) -> R<(Shape, Expr)> {
     let info = get_const_info(m, c)?;
-    let ty = crate::env::environment::instantiate_type_level_params(&info, univs.clone());
+    let ty = crate::env::environment::instantiate_type_level_params(&info, univs);
     let np = params.len();
     let params_arr = LArray::from_vec(params.to_vec());
     let ty2 = m.forall_telescope_reducing_aux(ty, Some(np), false, false, |_, fvars, body| {
@@ -1139,22 +1139,20 @@ pub mod exports {
         let v: Vec<Obj> = l.iter().cloned().collect();
         List::from_vec(super::init(&v))
     }
-    /// `univs` is borrowed in v4.37's compiled signature and owned before.
     #[lean_obj::lean_export(
         "_private.Lean.Meta.MkIffOfInductiveProp.0.Lean.Meta.constrToProp",
-        boxed,
-        types(x0 = "lean_types::List<lean_types::lean::level::Level>")
+        boxed
     )]
     pub fn constr_to_prop(
         m: &mut MetaM<'_>,
-        univs: impl std::borrow::Borrow<List<Level>>,
+        univs: &List<Level>,
         params: List<Expr>,
         idxs: List<Expr>,
         c: Name,
     ) -> R<Prod<LShape, Expr>> {
         let ps: Vec<Expr> = params.iter().cloned().collect();
         let is: Vec<Expr> = idxs.iter().cloned().collect();
-        let (s, e) = super::constr_to_prop(m, univs.borrow(), &ps, &is, &c)?;
+        let (s, e) = super::constr_to_prop(m, univs, &ps, &is, &c)?;
         Ok(Prod::new(shape_to_lean(&s), e))
     }
     #[lean_obj::lean_export(

@@ -464,17 +464,10 @@ pub mod exports {
         ctor_elim_name(&ind_name)
     }
 
-    /// `indName` is borrowed by v4.36's compiled signature and owned by v4.37's.
-    #[lean_obj::lean_export(
-        "Lean.mkConstructorElimName",
-        boxed,
-        types(x0 = "&lean_types::init::prelude::Name")
-    )]
-    pub fn mk_constructor_elim_name(
-        ind_name: impl std::borrow::Borrow<Name>,
-        con_name: Name,
-    ) -> Name {
-        crate::meta_match::constructions::constructor_elim_name(ind_name.borrow(), &con_name)
+    /// `mkConstructorElimName indName conName` (both owned).
+    #[lean_obj::lean_export("Lean.mkConstructorElimName")]
+    pub fn mk_constructor_elim_name(ind_name: Name, con_name: Name) -> Name {
+        crate::meta_match::constructions::constructor_elim_name(&ind_name, &con_name)
     }
 
     #[lean_obj::lean_export("Lean.mkCtorElim", boxed)]
@@ -518,15 +511,10 @@ pub mod private_entries {
         })
     }
     /// `asPrivateAs n1 n2`: `n1`'s user name under `n2`'s private prefix, if any.
-    /// `n₂` is borrowed by v4.36's compiled signature and owned by v4.37's.
-    #[lean_obj::lean_export(
-        "_private.Lean.Meta.Constructions.CtorElim.0.Lean.asPrivateAs",
-        boxed,
-        types(x1 = "&lean_types::init::prelude::Name")
-    )]
-    pub fn as_private_as_e(n1: Name, n2: impl std::borrow::Borrow<Name>) -> Name {
+    #[lean_obj::lean_export("_private.Lean.Meta.Constructions.CtorElim.0.Lean.asPrivateAs")]
+    pub fn as_private_as_e(n1: Name, n2: Name) -> Name {
         let user = crate::core::private_name::private_to_user_name(n1);
-        match crate::core::private_name::private_prefix_q(n2.borrow()).get() {
+        match crate::core::private_name::private_prefix_q(&n2).get() {
             Some(p) => slean_init::core_data::init::prelude::name_append_core(p, user),
             None => user,
         }

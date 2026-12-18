@@ -1420,7 +1420,7 @@ pub fn elab_value_of(
             Ok(
                 crate::env::environment::instantiate_value_level_params_bang(
                     &cinfo,
-                    us.clone(),
+                    us,
                     false,
                 ),
             )

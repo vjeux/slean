@@ -666,12 +666,13 @@ pub fn add_imported_globals(
 /// `addImportedFn descr as`: the state `descr.importGlobals as` builds from the imported global
 /// entries, the scoped ones collected by namespace (each through `ofOLeanEntry` on that state, in
 /// `ImportM`), then `finalizeImport`; one state on the stack.
-#[lean_obj::lean_export("Lean.ScopedEnvExtension.addImportedFn", erased = [0, 1, 2], io, boxed, red_arg(x3, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.ScopedEnvExtension.addImportedFn", erased = [0, 1, 2], io, boxed, red_arg(x3, x4, x5 borrowed, void), red_arg_boxed)]
 pub fn add_imported_fn(
     descr: Descr,
-    as_: &LArray<LArray<Entry<Obj>>>,
+    as_: LArray<LArray<Entry<Obj>>>,
     ctx: &lean_types::lean::environment::Context,
 ) -> Result<Stack, lean_types::init::system::io_error::Error> {
+    let as_ = &as_;
     // spec 017 FR23: a pure extension's scoped entries now (a pass over the entries), its state
     // (every global entry added) on first use; scope operations copy states without reading it
     let lazy_mode = crate::env::lazy_import::mode();

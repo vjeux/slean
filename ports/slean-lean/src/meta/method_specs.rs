@@ -751,7 +751,7 @@ pub mod exports {
         "_private.Lean.Meta.MethodSpecs.0.Lean.isSpecThmLikeSuffixCandidate",
         boxed
     )]
-    pub fn is_spec_thm_like_suffix_candidate(s: &LString) -> bool {
+    pub fn is_spec_thm_like_suffix_candidate(s: LString) -> bool {
         let s = s.as_str();
         s.ends_with("_spec") || s.contains("_spec_")
     }

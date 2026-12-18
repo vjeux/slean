@@ -469,7 +469,8 @@ pub fn is_empty<K: DeclKey, V: Value>(d: &DeclKeyedMap<K, V>) -> bool {
 /// `ImportedDeclKeyedMap.sortOwned es`.
 #[lean_obj::lean_export(
     "Lean.ImportedDeclKeyedMap.sortOwned",
-    erased = [0, 1]
+    erased = [0, 1],
+    red_arg(x2, x3, x4)
 )]
 pub fn sort_owned_entry(
     beq: BEq<Obj>,
@@ -493,7 +494,8 @@ pub fn sort_owned_entry(
 /// `ImportedDeclKeyedMap.ofModules consts owned foreign`.
 #[lean_obj::lean_export(
     "Lean.ImportedDeclKeyedMap.ofModules",
-    erased = [0, 1]
+    erased = [0, 1],
+    red_arg(x2, x3, x4, x5, x6, x7)
 )]
 pub fn of_modules_entry(
     beq: BEq<Obj>,
@@ -523,7 +525,8 @@ pub fn of_modules_entry(
 #[lean_obj::lean_export(
     "Lean.ImportedDeclKeyedMap.find?",
     erased = [0, 1],
-    boxed
+    boxed,
+    red_arg(x2, x3, x4, x5, x6 borrowed, x7), red_arg_boxed
 )]
 pub fn imported_find_entry(
     beq: BEq<Obj>,
@@ -541,7 +544,8 @@ pub fn imported_find_entry(
 #[lean_obj::lean_export(
     "Lean.ImportedDeclKeyedMap.contains",
     erased = [0, 1],
-    boxed
+    boxed,
+    red_arg(x2, x3, x4, x5, x6 borrowed, x7), red_arg_boxed
 )]
 pub fn imported_contains_entry(
     beq: BEq<Obj>,
@@ -558,7 +562,8 @@ pub fn imported_contains_entry(
 /// `DeclKeyedMap.find? m k`.
 #[lean_obj::lean_export(
     "Lean.DeclKeyedMap.find?",
-    erased = [0, 1]
+    erased = [0, 1],
+    red_arg(x2, x3, x4, x5, x6, x7)
 )]
 pub fn find_entry(
     beq: BEq<Obj>,
@@ -576,7 +581,8 @@ pub fn find_entry(
 #[lean_obj::lean_export(
     "Lean.DeclKeyedMap.contains",
     erased = [0, 1],
-    boxed
+    boxed,
+    red_arg(x2, x3, x4, x5, x6, x7), red_arg_boxed
 )]
 pub fn contains_entry(
     beq: BEq<Obj>,
@@ -593,7 +599,8 @@ pub fn contains_entry(
 /// `DeclKeyedMap.insert m k v`.
 #[lean_obj::lean_export(
     "Lean.DeclKeyedMap.insert",
-    erased = [0, 1]
+    erased = [0, 1],
+    red_arg(x2, x3, x4, x5, x6)
 )]
 pub fn insert_entry(beq: BEq<Obj>, hash: Hashable<Obj>, m: Map, k: Obj, v: Obj) -> Map {
     let ops = Instances {
@@ -606,7 +613,8 @@ pub fn insert_entry(beq: BEq<Obj>, hash: Hashable<Obj>, m: Map, k: Obj, v: Obj) 
 /// `DeclKeyedMap.erase m k`.
 #[lean_obj::lean_export(
     "Lean.DeclKeyedMap.erase",
-    erased = [0, 1]
+    erased = [0, 1],
+    red_arg(x2, x3, x4, x5, x6, x7)
 )]
 pub fn erase_entry(
     beq: BEq<Obj>,
@@ -624,7 +632,8 @@ pub fn erase_entry(
 #[lean_obj::lean_export(
     "Lean.DeclKeyedMap.isEmpty",
     erased = [0, 1],
-    boxed
+    boxed,
+    red_arg(x2, x3, x4, x5), red_arg_boxed
 )]
 pub fn is_empty_entry(beq: BEq<Obj>, hash: Hashable<Obj>, default: Obj, d: Map) -> bool {
     // `foldM` hashes and compares only.
@@ -636,7 +645,8 @@ pub fn is_empty_entry(beq: BEq<Obj>, hash: Hashable<Obj>, default: Obj, d: Map) 
 /// `DeclKeyedMap.toList d`.
 #[lean_obj::lean_export(
     "Lean.DeclKeyedMap.toList",
-    erased = [0, 1]
+    erased = [0, 1],
+    red_arg(x2, x3, x4, x5)
 )]
 pub fn to_list_entry(
     beq: BEq<Obj>,
@@ -684,26 +694,27 @@ pub fn empty<K: Value, V: Value>() -> DeclKeyedMap<K, V> {
 #[lean_obj::lean_export(
     "Lean.instInhabitedImportedDeclKeyedMap.default",
     erased = [0, 1],
-    boxed
+    boxed,
+    red_arg(void), red_arg_boxed
 )]
 pub fn inst_inhabited_imported_default(_beq: &Obj, _hash: &Obj) -> Imported {
     empty_imported()
 }
 
 /// `Lean.instInhabitedImportedDeclKeyedMap`: the empty map.
-#[lean_obj::lean_export("Lean.instInhabitedImportedDeclKeyedMap", erased = [0, 1], boxed)]
+#[lean_obj::lean_export("Lean.instInhabitedImportedDeclKeyedMap", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
 pub fn inst_inhabited_imported(_beq: &Obj, _hash: &Obj) -> Imported {
     empty_imported()
 }
 
 /// `Lean.instInhabitedDeclKeyedMap.default`: the empty map.
-#[lean_obj::lean_export("Lean.instInhabitedDeclKeyedMap.default", erased = [0, 1], boxed)]
+#[lean_obj::lean_export("Lean.instInhabitedDeclKeyedMap.default", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
 pub fn inst_inhabited_default(_beq: &Obj, _hash: &Obj) -> Map {
     empty()
 }
 
 /// `Lean.instInhabitedDeclKeyedMap`: the empty map.
-#[lean_obj::lean_export("Lean.instInhabitedDeclKeyedMap", erased = [0, 1], boxed)]
+#[lean_obj::lean_export("Lean.instInhabitedDeclKeyedMap", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
 pub fn inst_inhabited(_beq: &Obj, _hash: &Obj) -> Map {
     empty()
 }

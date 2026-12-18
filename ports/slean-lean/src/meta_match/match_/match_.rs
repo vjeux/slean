@@ -766,7 +766,7 @@ fn solve_cnstrs_go(m: &mut MetaM<'_>, mvar_id: &MVarId, alt: Alt, st: &mut State
 
 /// `isCtorIdxHasNotBit? e`: `x` of a `ctorIdx x ≠ k`-style hypothesis.
 fn is_ctor_idx_has_not_bit_q(e: &Expr) -> Option<FVarId> {
-    let app = crate::meta::small_utils::exports::is_has_not_bit_q(e.clone())
+    let app = crate::meta::small_utils::exports::is_has_not_bit_q(e)
         .get()?
         .clone();
     if !is_app(&app) {

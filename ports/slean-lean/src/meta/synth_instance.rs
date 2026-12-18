@@ -1655,8 +1655,9 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Meta.SynthInstance.Instance.getVal", boxed)]
     pub fn instance_get_val(
         m: &mut MetaM<'_>,
-        inst: &lean_types::lean::meta::synth_instance::Instance,
+        inst: lean_types::lean::meta::synth_instance::Instance,
     ) -> MetaResult<Expr> {
+        let inst = &inst;
         use lean_types::lean::meta::synth_instance::InstanceApi as _;
         super::Instance {
             val: inst.val().clone(),
