@@ -1113,7 +1113,11 @@ pub fn register_simple_scoped_env_extension_with_summaries(
     // `--incr-header-save` snapshot, an import image) can save it by symbol. A Rust closure's
     // boxed state is an external object, which the compactor refuses, and both the descriptor and
     // the summary extension are reachable from the environment.
-    let summary_name = Name::str(descr.name().clone(), LString::new("moduleSummary"));
+    // `descr.name ++ `moduleSummary`: `Name.append`, before the macro scopes of a hygienic name.
+    let summary_name = slean_init::core_data::init::prelude::name_append(
+        descr.name().clone(),
+        Name::str(Name::anonymous(), LString::new("moduleSummary")),
+    );
     let import_globals = with_summaries_import_globals_pap(
         summary_name.clone().into_obj(),
         add_imported,
