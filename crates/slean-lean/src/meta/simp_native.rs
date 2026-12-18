@@ -475,13 +475,64 @@ impl SimpHost for MetaCtx {
             .any(|t| crate::simp::simp_theorems::is_let_decl_to_unfold(t, &id))
     }
 
-    fn simp_has_congr_theorems(chk: &mut slean_kernel::Checker<'_, Self>, n: NameId) -> bool {
+    fn simp_congr_simp_const(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        n: NameId,
+    ) -> Option<(NameId, Vec<u8>)> {
+        use lean_types::lean::env_extension::MapDeclarationExtensionApi as _;
+        use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+        let name = chk.ctx.name_obj(&chk.st, n);
+        let thm = Name::str(name, lean_obj::LString::new("congr_simp"));
+        let env = chk.ctx.env.clone();
+        if !crate::env::environment::contains_on_branch(&env, &thm) {
+            return None;
+        }
+        let ext = crate::lean_globals::lean::meta::congr_theorems::CONGR_KINDS_EXT.get();
+        let async_mode = ext
+            .to_persistent_env_extension()
+            .to_env_extension()
+            .async_mode()
+            .clone();
+        let inhabited = lean_types::init::prelude::Inhabited::mk(lean_obj::LArray::new());
+        let kinds = crate::env::env_extension::map_find(
+            inhabited,
+            ext,
+            env,
+            thm.clone(),
+            &async_mode,
+            lean_types::lean::environment::OLeanLevel::from_repr(0),
+        );
+        let kinds: lean_obj::LArray<
+            lean_types::Boxed<lean_types::lean::meta::congr_theorems::CongrArgKind>,
+        > = kinds.get().cloned()?;
+        let ks = kinds
+            .iter()
+            .map(|k| k.as_obj().unbox().unwrap_or(usize::MAX) as u8)
+            .collect();
+        Some((chk.ctx.name_id(&mut chk.st, &thm), ks))
+    }
+
+    fn simp_congr_theorems(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        n: NameId,
+    ) -> Vec<slean_meta_arena::simp::CongrThm> {
+        use lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheoremApi as _;
         let name = chk.ctx.name_obj(&chk.st, n);
         let c = seed(chk).congr.clone();
-        crate::simp::simp_congr_theorems::get(&c, &name)
+        let thms: Vec<_> = crate::simp::simp_congr_theorems::get(&c, &name)
             .iter()
-            .next()
-            .is_some()
+            .cloned()
+            .collect();
+        thms.into_iter()
+            .map(|t| slean_meta_arena::simp::CongrThm {
+                name: chk.ctx.name_id(&mut chk.st, t.theorem_name()),
+                hypotheses_pos: t
+                    .hypotheses_pos()
+                    .iter()
+                    .map(|p| p.to_u64().unwrap_or(u64::MAX) as u32)
+                    .collect(),
+            })
+            .collect()
     }
 
     fn simproc_array_count(chk: &mut slean_kernel::Checker<'_, Self>) -> usize {

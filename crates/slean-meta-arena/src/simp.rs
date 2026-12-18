@@ -146,8 +146,13 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// `thms.isLetDeclToUnfold x` (any tree's).
     fn simp_let_decl_to_unfold(chk: &mut Checker<'_, Self>, x: ExprId) -> bool;
 
-    /// Whether `getSimpCongrTheorems` has theorems for `n`.
-    fn simp_has_congr_theorems(chk: &mut Checker<'_, Self>, n: NameId) -> bool;
+    /// `(← getSimpCongrTheorems).get n`: the `@[congr]` theorems for `n`, in their order.
+    fn simp_congr_theorems(chk: &mut Checker<'_, Self>, n: NameId) -> Vec<CongrThm>;
+
+    /// `mkCongrSimpForConst? n`'s theorem when the environment has it (`n.congr_simp` on the
+    /// current branch): its name and its recorded argument kinds (`congrKindsExt`, as
+    /// `CongrArgKind` constructor indices). `None`: Lean would make it (an environment change).
+    fn simp_congr_simp_const(chk: &mut Checker<'_, Self>, n: NameId) -> Option<(NameId, Vec<u8>)>;
 
     /// The number of `Simprocs` in the context's array, none when the `simprocs` option is off.
     fn simproc_array_count(chk: &mut Checker<'_, Self>) -> usize;
@@ -217,6 +222,16 @@ enum Step {
     Visit(Res),
     Done(Res),
     Continue(Option<Res>),
+}
+
+/// A `@[congr]` theorem (`SimpCongrTheorem`): its name and its hypotheses' positions among its
+/// arguments.
+#[derive(Clone, Debug)]
+pub struct CongrThm {
+    /// `theoremName`
+    pub name: NameId,
+    /// `hypothesesPos`
+    pub hypotheses_pos: Vec<u32>,
 }
 
 /// One `simp` call's state (`Simp.State`) and context.
@@ -1321,18 +1336,241 @@ fn is_char_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
 /// `congr e`
 fn congr<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
     let f = chk.st.app_head(e);
-    if let ExprView::Const(c, _) = chk.st.expr_view(f)
-        && C::simp_has_congr_theorems(chk, c)
-    {
-        return decline("simp: @[congr] theorems");
+    if let ExprView::Const(c, _) = chk.st.expr_view(f) {
+        for thm in C::simp_congr_theorems(chk, c) {
+            if let Some(r) = try_simp_congr_theorem(chk, s, &thm, e)? {
+                return Ok(r);
+            }
+        }
     }
     congr_default(chk, s, e)
 }
 
+/// `trySimpCongrTheorem? c e` (Lean/Meta/Tactic/Simp/Main.lean): under `withNewMCtxDepth` and
+/// `withParent e`, the theorem's left-hand side unified with `e` (its extra arguments apart), each
+/// hypothesis processed, the arguments synthesized, `congrArgs` of the extra arguments.
+fn try_simp_congr_theorem<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    c: &CongrThm,
+    e: ExprId,
+) -> R<Option<Res>> {
+    let (depth, level_depth) = {
+        let m = chk.ctx.mctx();
+        (m.depth, m.level_assign_depth)
+    };
+    {
+        let m = chk.ctx.mctx_mut();
+        m.depth = depth + 1;
+        m.level_assign_depth = depth + 1;
+    }
+    let parent = s.parent.replace(e);
+    let r = (|| {
+        // `mkConstWithFreshMVarLevels c.theoremName`
+        let Some(info) = chk.find_or_load_const(c.name) else {
+            return decline("simp: a @[congr] theorem's constant");
+        };
+        let n = info.cval().level_params.len();
+        let us: Vec<LevelId> = (0..n)
+            .map(|_| chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st))
+            .collect();
+        let ls = chk.st.intern_levels(&us);
+        let thm = chk.st.mk_const(c.name, ls);
+        let thm_ty = crate::infer::infer_type(chk, thm)?;
+        if has_binder_name_hint(chk, thm_ty) {
+            return decline("simp: a @[congr] theorem's binder name hint");
+        }
+        let (xs, bis, ty) = forall_meta_telescope_reducing(chk, thm_ty)?;
+        if c.hypotheses_pos.iter().any(|&p| p as usize >= xs.len()) {
+            return Ok(None);
+        }
+        let is_iff = is_app_of(chk, ty, "Iff");
+        let (ExprView::App(tf, rhs), true) = (chk.st.expr_view(ty), true) else {
+            return decline("simp: a @[congr] theorem that is not a relation");
+        };
+        let ExprView::App(_, lhs) = chk.st.expr_view(tf) else {
+            return decline("simp: a @[congr] theorem that is not a relation");
+        };
+        let num_args = spine(chk, lhs).1.len();
+        let (ef, eargs) = spine(chk, e);
+        let (e1, extra) = if eargs.len() > num_args {
+            (
+                chk.st.mk_apps(ef, &eargs[..num_args]),
+                eargs[num_args..].to_vec(),
+            )
+        } else {
+            (e, Vec::new())
+        };
+        if !with_meta_cfg(chk, s, |chk| crate::defeq::is_def_eq(chk, lhs, e1))? {
+            return Ok(None);
+        }
+        let mut modified = false;
+        for &i in &c.hypotheses_pos {
+            let h = xs[i as usize];
+            let h_ty = crate::infer::infer_type(chk, h)?;
+            let h_ty = inst(chk, h_ty);
+            match process_congr_hypothesis(chk, s, h, h_ty)? {
+                Some(true) => modified = true,
+                Some(false) => {}
+                // `catch _ => return none`
+                None => return Ok(None),
+            }
+        }
+        if !modified {
+            return Ok(None);
+        }
+        if !synthesize_args(chk, s, &xs, &bis)? {
+            return Ok(None);
+        }
+        let e_new = inst(chk, rhs);
+        let p = chk.st.mk_apps(thm, &xs);
+        let mut proof = inst(chk, p);
+        if is_iff {
+            proof = mk_app_m(chk, "propext", &[proof])?;
+        }
+        if has_assignable_mvar(chk, proof) || has_assignable_mvar(chk, e_new) {
+            return Ok(None);
+        }
+        let r = Res {
+            expr: e_new,
+            proof: Some(proof),
+            cache: true,
+        };
+        congr_args(chk, s, r, &extra).map(Some)
+    })();
+    s.parent = parent;
+    let m = chk.ctx.mctx_mut();
+    m.depth = depth;
+    m.level_assign_depth = level_depth;
+    r
+}
+
+/// `processCongrHypothesis h hType`: whether it made progress, `None` where Lean throws (the
+/// theorem then does not apply: its caller catches it).
+fn process_congr_hypothesis<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    h: ExprId,
+    h_ty: ExprId,
+) -> R<Option<bool>> {
+    let open = chk.ctx.mctx().open_locals.len();
+    // `forallTelescopeReducing hType`: its variables' `isClass?` as Lean's (the call's resolutions
+    // run outside a search's local instances).
+    let r = crate::synth::telescope_reducing(chk, h_ty, false, None, |chk, xs, body| {
+        // The variables are in the local context of the metavariables made under them.
+        for &x in xs {
+            let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
+            chk.ctx.mctx_mut().open_locals.push(c);
+        }
+        with_new_lemmas(chk, s, |chk, s| {
+            let ExprView::App(bf, rhs) = chk.st.expr_view(body) else {
+                return decline("simp: a congruence hypothesis that is not a relation");
+            };
+            let ExprView::App(_, lhs) = chk.st.expr_view(bf) else {
+                return decline("simp: a congruence hypothesis that is not a relation");
+            };
+            let lhs = inst(chk, lhs);
+            let r = simp(chk, s, lhs)?;
+            let (m, zs) = spine(chk, rhs);
+            let val = crate::synth::mk_lambda_fvars(chk, &zs, r.expr, false)?;
+            if !with_meta_cfg(chk, s, |chk| crate::defeq::is_def_eq(chk, m, val))? {
+                return Ok(None);
+            }
+            let mut proof = get_proof(chk, r)?;
+            if is_app_of(chk, body, "Iff") {
+                // `mkIffOfEq proof`
+                proof = if is_app_of_arity(chk, proof, "propext", 3) {
+                    let ExprView::App(_, a) = chk.st.expr_view(proof) else {
+                        unreachable!("an application")
+                    };
+                    a
+                } else {
+                    mk_app_m(chk, "Iff.of_eq", &[proof])?
+                };
+            }
+            let l = crate::synth::mk_lambda_fvars(chk, xs, proof, false)?;
+            if !crate::defeq::is_def_eq(chk, h, l)? {
+                return Ok(None);
+            }
+            Ok(Some(
+                r.proof.is_some() || (!xs.is_empty() && !crate::defeq::eqv(chk, lhs, r.expr)),
+            ))
+        })
+    });
+    chk.ctx.mctx_mut().open_locals.truncate(open);
+    r
+}
+
+/// `congrArgs r args` (Lean/Meta/Tactic/Simp/Types.lean)
+fn congr_args<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    r: Res,
+    args: &[ExprId],
+) -> R<Res> {
+    if args.is_empty() {
+        return Ok(r);
+    }
+    let infos = crate::funinfo::full_fun_info(chk, r.expr, args.len())?;
+    let mut r = r;
+    for (i, &a) in args.iter().enumerate() {
+        r = match infos.params.get(i) {
+            Some(info) if info.info.is_instance && (!s.cfg.instances || s.cfg.ground) => {
+                mk_congr_fun_res(chk, r, a)?
+            }
+            Some(info) if !info.has_fwd_deps => {
+                let ra = simp(chk, s, a)?;
+                mk_congr_res(chk, r, ra)?
+            }
+            _ => {
+                if fn_type_is_arrow(chk, r.expr)? {
+                    let ra = simp(chk, s, a)?;
+                    mk_congr_res(chk, r, ra)?
+                } else {
+                    let a2 = dsimp(chk, s, a)?;
+                    mk_congr_fun_res(chk, r, a2)?
+                }
+            }
+        };
+    }
+    Ok(r)
+}
+
+/// `mkCongrFun r a` (Types.lean)
+fn mk_congr_fun_res<C: SimpHost>(chk: &mut Checker<'_, C>, r: Res, a: ExprId) -> R<Res> {
+    let e = chk.st.mk_app(r.expr, a);
+    match r.proof {
+        None => Ok(Res::of(e)),
+        Some(h) => Ok(Res {
+            expr: e,
+            proof: Some(mk_congr_fun(chk, h, a)?),
+            cache: true,
+        }),
+    }
+}
+
+/// `mkCongr r₁ r₂` (Types.lean)
+fn mk_congr_res<C: SimpHost>(chk: &mut Checker<'_, C>, r1: Res, r2: Res) -> R<Res> {
+    let e = chk.st.mk_app(r1.expr, r2.expr);
+    let p = match (r1.proof, r2.proof) {
+        (None, None) => return Ok(Res::of(e)),
+        (Some(h), None) => mk_congr_fun(chk, h, r2.expr)?,
+        (None, Some(h)) => mk_congr_arg(chk, r1.expr, h)?,
+        (Some(h1), Some(h2)) => mk_congr_meta(chk, h1, h2)?,
+    };
+    Ok(Res {
+        expr: e,
+        proof: Some(p),
+        cache: true,
+    })
+}
+
 /// `congrDefault e`
 fn congr_default<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
-    if auto_congr_theorem_needed(chk, e)? {
-        return decline("simp: an automatically generated congruence theorem");
+    if let Some(r) = try_auto_congr_theorem(chk, s, e)? {
+        // `result.mkEqTrans (← visitFn result.expr)`
+        let r2 = visit_fn(chk, s, r.expr)?;
+        return res_trans(chk, r, r2);
     }
     // `withParent e <| simpAppUsingCongr e`
     let parent = s.parent.replace(e);
@@ -1341,51 +1579,85 @@ fn congr_default<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId)
     r
 }
 
-/// Whether `tryAutoCongrTheorem? e` would use a congruence theorem: `mkCongrSimp? f` is not
-/// `none`. Its `none` (all argument kinds `fixed` or `eq`, or a matcher) is the engine's to
-/// follow: `congrCache` records it.
-fn auto_congr_theorem_needed<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
-    let f = chk.st.app_head(e);
+/// `visitFn e` (Lean/Meta/Tactic/Simp/Main.lean): the head simplified, `congrFun` over the
+/// arguments.
+fn visit_fn<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
+    let (f, args) = spine(chk, e);
+    let f_new = simp(chk, s, f)?;
+    if crate::defeq::eqv(chk, f_new.expr, f) {
+        return Ok(Res::of(e));
+    }
+    let e_new = chk.st.mk_apps(f_new.expr, &args);
+    let Some(mut proof) = f_new.proof else {
+        return Ok(Res::of(e_new));
+    };
+    for &a in &args {
+        proof = mk_congr_fun(chk, proof, a)?;
+    }
+    Ok(Res {
+        expr: e_new,
+        proof: Some(proof),
+        cache: true,
+    })
+}
+
+/// A congruence theorem's argument kind (`CongrArgKind`), as `getCongrSimpKinds` gives them.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum CongrKind {
+    Fixed,
+    Eq,
+    Cast,
+    SubsingletonInst,
+}
+
+impl CongrKind {
+    /// Its `CongrArgKind` constructor index.
+    fn index(self) -> u8 {
+        match self {
+            CongrKind::Fixed => 0,
+            CongrKind::Eq => 2,
+            CongrKind::Cast => 3,
+            CongrKind::SubsingletonInst => 5,
+        }
+    }
+}
+
+/// `mkCongrSimp? f`'s argument kinds (`getFunInfo f`, then `getCongrSimpKinds f info`), or
+/// `None` where it gives no theorem: a matcher, or every argument `fixed` or `eq` (the engine
+/// follows `congrCache`'s record of it).
+fn congr_simp_kinds<C: SimpHost>(chk: &mut Checker<'_, C>, f: ExprId) -> R<Option<Vec<CongrKind>>> {
     if let ExprView::Const(c, _) = chk.st.expr_view(f)
         && C::is_matcher(chk, c)
     {
-        return Ok(false);
+        return Ok(None);
     }
-    // `getFunInfo f`, then `getCongrSimpKinds f info`.
     let info = crate::funinfo::full_fun_info(chk, f, usize::MAX)?;
     if let ExprView::Const(c, _) = chk.st.expr_view(f)
         && C::is_class_constructor(chk, c)
     {
         return decline("simp: a class constructor's congruence");
     }
-    #[derive(Clone, Copy, PartialEq, Eq)]
-    enum Kind {
-        Fixed,
-        Eq,
-        Cast,
-        SubsingletonInst,
-    }
     let n = info.params.len();
-    let mut kinds: Vec<Kind> = Vec::with_capacity(n);
+    let mut kinds: Vec<CongrKind> = Vec::with_capacity(n);
     for i in 0..n {
         let p = &info.params[i];
         let k = if info.result_deps.contains(&(i as u32)) {
-            Kind::Fixed
+            CongrKind::Fixed
         } else if p.info.is_prop {
-            Kind::Cast
+            CongrKind::Cast
         } else if p.info.is_instance {
             // `shouldUseSubsingletonInst info result i`
             let sub = p.is_dec_inst
                 && p.back_deps
                     .iter()
-                    .any(|&j| kinds.get(j as usize) == Some(&Kind::Eq));
+                    .any(|&j| kinds.get(j as usize) == Some(&CongrKind::Eq));
             if sub {
-                Kind::SubsingletonInst
+                CongrKind::SubsingletonInst
             } else {
-                Kind::Fixed
+                CongrKind::Fixed
             }
         } else {
-            Kind::Eq
+            CongrKind::Eq
         };
         kinds.push(k);
     }
@@ -1393,19 +1665,222 @@ fn auto_congr_theorem_needed<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -
     for i in 0..n {
         for j in i + 1..n {
             if info.params[j].back_deps.contains(&(i as u32))
-                && matches!(kinds[j], Kind::Eq | Kind::Fixed)
+                && matches!(kinds[j], CongrKind::Eq | CongrKind::Fixed)
             {
-                kinds[i] = Kind::Fixed;
+                kinds[i] = CongrKind::Fixed;
                 break;
             }
         }
     }
-    if kinds.iter().all(|k| matches!(k, Kind::Fixed | Kind::Eq)) {
+    if kinds
+        .iter()
+        .all(|k| matches!(k, CongrKind::Fixed | CongrKind::Eq))
+    {
         C::simp_congr_cache_none(chk, f);
-        Ok(false)
+        Ok(None)
     } else {
-        Ok(true)
+        Ok(Some(kinds))
     }
+}
+
+/// `tryAutoCongrTheorem? e` (Lean/Meta/Tactic/Simp/Types.lean), with `mkCongrSimp?`'s theorem
+/// for a constant the environment already has (`congrConsts`; making one, or
+/// `mkCongrSimpCore?`, declines).
+fn try_auto_congr_theorem<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+) -> R<Option<Res>> {
+    let (f, args) = spine(chk, e);
+    let Some(kinds) = congr_simp_kinds(chk, f)? else {
+        return Ok(None);
+    };
+    if !s.cfg.congr_consts {
+        return decline("simp: an automatically generated congruence theorem (mkCongrSimpCore?)");
+    }
+    let ExprView::Const(c, us) = chk.st.expr_view(f) else {
+        return decline("simp: an automatically generated congruence theorem (mkCongrSimpCore?)");
+    };
+    let Some((thm_name, thm_kinds)) = C::simp_congr_simp_const(chk, c) else {
+        return decline("simp: an automatically generated congruence theorem to make");
+    };
+    if thm_kinds != kinds.iter().map(|k| k.index()).collect::<Vec<_>>() {
+        return decline("simp: an automatically generated congruence theorem (mkCongrSimpCore?)");
+    }
+    let proof0 = chk.st.mk_const(thm_name, us);
+    let mut ty = crate::infer::infer_type(chk, proof0)?;
+    if kinds.len() != args.len() {
+        return Ok(None);
+    }
+    let infos = crate::funinfo::full_fun_info(chk, f, args.len())?;
+    let (mut simplified, mut has_proof, mut has_cast) = (false, false, false);
+    let mut args_new: Vec<ExprId> = Vec::with_capacity(args.len());
+    let mut arg_results: Vec<Res> = Vec::new();
+    for (i, (&a, &k)) in args.iter().zip(&kinds).enumerate() {
+        if s.cfg.ground && infos.params.get(i).is_some_and(|p| p.info.is_instance) {
+            args_new.push(a);
+            continue;
+        }
+        match k {
+            CongrKind::Fixed => {
+                let a2 = dsimp(chk, s, a)?;
+                if !crate::defeq::eqv(chk, a, a2) {
+                    simplified = true;
+                }
+                args_new.push(a2);
+            }
+            CongrKind::Cast => {
+                has_cast = true;
+                args_new.push(a);
+            }
+            CongrKind::SubsingletonInst => args_new.push(a),
+            CongrKind::Eq => {
+                let r = simp(chk, s, a)?;
+                if r.proof.is_some() {
+                    has_proof = true;
+                }
+                if !crate::defeq::eqv(chk, a, r.expr) {
+                    simplified = true;
+                }
+                args_new.push(r.expr);
+                arg_results.push(r);
+            }
+        }
+    }
+    if !simplified {
+        return Ok(Some(Res::of(e)));
+    }
+    if !has_proof && !has_cast {
+        return Ok(Some(Res::of(chk.st.mk_apps(f, &args_new))));
+    }
+    let body = |chk: &Checker<'_, C>, t: ExprId| -> R<ExprId> {
+        match chk.st.expr_view(t) {
+            ExprView::Pi(_, _, b, _) => Ok(b),
+            _ => decline("simp: a congruence theorem's type"),
+        }
+    };
+    let mut proof = proof0;
+    let mut subst: Vec<ExprId> = Vec::new();
+    let mut j = 0;
+    for ((&a, &a_new), &k) in args.iter().zip(&args_new).zip(&kinds) {
+        proof = chk.st.mk_app(proof, a);
+        ty = body(chk, ty)?;
+        match k {
+            CongrKind::Fixed => subst.push(a_new),
+            CongrKind::Cast => subst.push(a),
+            CongrKind::SubsingletonInst => {
+                subst.push(a);
+                let ExprView::Pi(_, d, _, _) = chk.st.expr_view(ty) else {
+                    return decline("simp: a congruence theorem's type");
+                };
+                let cls_new = chk.instantiate_rev(d, &subst);
+                let at = crate::infer::infer_type(chk, a)?;
+                let inst_new = if crate::defeq::is_def_eq(chk, at, cls_new)? {
+                    a
+                } else {
+                    // The native resolution runs at the call's local context: under one of the
+                    // call's binders, a class with free variables declines.
+                    if !chk.ctx.mctx().open_locals.is_empty() && chk.st.expr(cls_new).has_fvar() {
+                        return decline("simp: an instance to synthesize under the call's binders");
+                    }
+                    match C::simp_synth_instance(chk, cls_new)? {
+                        Some(v) => v,
+                        None => return Ok(None),
+                    }
+                };
+                proof = chk.st.mk_app(proof, inst_new);
+                subst.push(inst_new);
+                ty = body(chk, ty)?;
+            }
+            CongrKind::Eq => {
+                subst.push(a);
+                let r = arg_results[j];
+                j += 1;
+                let ap = get_proof_prime(chk, a, r)?;
+                proof = chk.st.mk_apps(proof, &[r.expr, ap]);
+                subst.push(r.expr);
+                subst.push(ap);
+                let t1 = body(chk, ty)?;
+                ty = body(chk, t1)?;
+            }
+        }
+    }
+    let t = chk.instantiate_rev(ty, &subst);
+    let Some((_, _, rhs)) = eq_q(chk, t) else {
+        return decline("simp: a congruence theorem that is not an equation");
+    };
+    let rhs = if has_cast {
+        remove_unnecessary_casts(chk, rhs)
+    } else {
+        rhs
+    };
+    Ok(Some(if has_proof {
+        Res {
+            expr: rhs,
+            proof: Some(proof),
+            cache: true,
+        }
+    } else {
+        Res::of(rhs)
+    }))
+}
+
+/// `Result.getProof' source r` (Types.lean): the proof, `Eq.refl r.expr` when the terms are
+/// definitionally equal at the call's transparency, else that reflexivity under an `id` type hint
+/// (`mkExpectedTypeHint`).
+fn get_proof_prime<C: SimpHost>(chk: &mut Checker<'_, C>, source: ExprId, r: Res) -> R<ExprId> {
+    if let Some(p) = r.proof {
+        return Ok(p);
+    }
+    if crate::defeq::is_def_eq(chk, source, r.expr)? {
+        return mk_eq_refl(chk, r.expr);
+    }
+    let refl = mk_eq_refl(chk, r.expr)?;
+    // `mkEq source r.expr`
+    let ty = crate::infer::infer_type(chk, source)?;
+    let u = get_level(chk, ty)?;
+    let eqn = name(chk, "Eq");
+    let ls = chk.st.intern_levels(&[u]);
+    let eqc = chk.st.mk_const(eqn, ls);
+    let eq = chk.st.mk_apps(eqc, &[ty, source, r.expr]);
+    // `mkExpectedTypeHint refl eq`: `@id eq refl`
+    let v = get_level(chk, eq)?;
+    let idn = name(chk, "id");
+    let ls = chk.st.intern_levels(&[v]);
+    let idc = chk.st.mk_const(idn, ls);
+    Ok(chk.st.mk_apps(idc, &[eq, refl]))
+}
+
+/// `removeUnnecessaryCasts e` (Types.lean): each argument that is `Eq.rec`/`Eq.ndrec` (six
+/// arguments) of an `Eq.refl` proof replaced by its cast term, repeatedly.
+fn remove_unnecessary_casts<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
+    let (f, mut args) = spine(chk, e);
+    let mut modified = false;
+    for i in 0..args.len() {
+        let mut a = args[i];
+        while is_dummy_eq_rec(chk, a) {
+            let (_, ra) = spine(chk, a);
+            a = ra[3];
+            modified = true;
+        }
+        args[i] = a;
+    }
+    if modified {
+        chk.st.mk_apps(f, &args)
+    } else {
+        e
+    }
+}
+
+/// `isDummyEqRec e`: `Eq.rec`/`Eq.ndrec` of six arguments whose last is an `Eq.refl` application.
+fn is_dummy_eq_rec<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
+    if !(is_app_of_arity(chk, e, "Eq.rec", 6) || is_app_of_arity(chk, e, "Eq.ndrec", 6)) {
+        return false;
+    }
+    let ExprView::App(_, last) = chk.st.expr_view(e) else {
+        return false;
+    };
+    is_app_of(chk, last, "Eq.refl")
 }
 
 /// `simpAppUsingCongr e`

@@ -7,7 +7,9 @@ through applications (`congrArg`/`congrFun` and their fusions) and under `∀` (
 under `fun` (`simpLambda`:
 `funext` by `mkAppM`, whose metavariables take names), `dsimp` at the arguments the
 other arguments depend on (each binder of a dependent type opens a variable: `withLocalDecl`), a
-structure projection of a constructor (`reduceProjFn?`), an auxiliary recursor on a
+structure projection of a constructor (`reduceProjFn?`), a `@[congr]` theorem (`trySimpCongrTheorem?`: `ite_congr`'s
+hypotheses under their binders, a user's with a `∀`), an automatically generated congruence theorem the
+environment has (`ite.congr_simp`: a `Decidable` instance as `subsingletonInst`), an auxiliary recursor on a
 constructor (`reduceRecMatcher?`: `PSigma.casesOn` unfolded, its recursor reduced), a constant to
 unfold alone (`unfoldPartialApp`: its value), a `fun` of two binders applied
 (`reduceStep`'s `betaRev`: each argument to its own binder), the cache found by a term under
@@ -62,6 +64,16 @@ example (a b : Prop) (hb : b) : a → b ∧ True := by
 example (n m : Nat) (h : n < n.succ) :
     (PSigma.casesOn (motive := fun _ => Nat) (⟨n, m⟩ : (_ : Nat) ×' Nat) fun a _ => a) < n.succ := by
   simp only [h]
+
+example (a b : Nat) (p : Prop) [Decidable p] : (if p then a + 0 else b) = (if p then a else b) := by
+  simp
+
+def foo (n : Nat) (f : Nat → Nat) : Nat := f n
+
+@[congr] theorem foo_congr {n m : Nat} {f g : Nat → Nat} (h₁ : n = m) (h₂ : ∀ x, f x = g x) :
+    foo n f = foo m g := by subst h₁; simp [foo, h₂]
+
+example (a : Nat) : foo (a + 0) (fun x => x + 0) = foo a (fun x => x) := by simp
 
 def incr : Nat → Nat := fun x => x + 1
 
