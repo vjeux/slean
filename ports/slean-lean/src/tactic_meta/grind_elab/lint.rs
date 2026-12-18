@@ -237,6 +237,11 @@ pub fn elab_grind_lint_skip(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
                         id.clone(),
                         lean_types::Option::none(),
                     )?;
+                crate::tactic_meta::grind_elab::param::check_deprecated_at(
+                    m.inner_mut(),
+                    id,
+                    &decl_name,
+                )?;
                 check_e_match_theorem(m.inner_mut().inner_mut(), decl_name.clone())?;
                 if name_set_contains(&ext_get_state(&ext, env_of(m)), &decl_name) {
                     return crate::tactic::meta::tactic::util::throw_error(
@@ -285,6 +290,11 @@ pub fn elab_grind_lint_mute(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
                     id.clone(),
                     lean_types::Option::none(),
                 )?;
+            crate::tactic_meta::grind_elab::param::check_deprecated_at(
+                m.inner_mut(),
+                id,
+                &decl_name,
+            )?;
             check_e_match_theorem(m.inner_mut().inner_mut(), decl_name.clone())?;
             if name_set_contains(&ext_get_state(&ext, env_of(m)), &decl_name) {
                 return crate::tactic::meta::tactic::util::throw_error(
@@ -303,8 +313,8 @@ pub fn elab_grind_lint_mute(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
 }
 
 /// `defaultConfig`: `#grind_lint`'s configuration, `{}` (Grind.Config's declared defaults, its
-/// derived `Inhabited` value) with fewer splits, no lookahead or model-based theory combination,
-/// and more E-matching rounds and instances.
+/// derived `Inhabited` value) with no case-split branches, no lookahead or model-based theory
+/// combination, and more E-matching rounds and instances.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.defaultConfig",
     module = "Lean.Elab.Tactic.Grind.Lint"
@@ -312,7 +322,7 @@ pub fn elab_grind_lint_mute(c: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
 pub fn default_config() -> lean_types::init::grind::config::Config {
     use lean_types::init::grind::config::ConfigApi as _;
     super::main_::default_config()
-        .with_splits(Nat::small(0))
+        .with_branches(Nat::small(0))
         .with_lookahead(false)
         .with_mbtc(false)
         .with_ematch(Nat::small(20))
