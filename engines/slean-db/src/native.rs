@@ -379,14 +379,18 @@ fn pending() -> &'static std::sync::Mutex<Pending> {
 }
 
 /// The size and modification time of the module part file held natively at `path`
-/// ([`held_part`]): the part's size when `need_size` (0 otherwise, nothing decoded), and the
-/// modification time of the file holding it (the store, or the module's own `.slean`).
+/// ([`held_part`]), when its module holds that part ([`holds_part`]): the part's size when
+/// `need_size` (0 otherwise, nothing decoded), and the modification time of the file holding it
+/// (the store, or the module's own `.slean`).
 pub fn held_part_meta(
     path: &Path,
     need_size: bool,
     search: &dyn Fn() -> Vec<PathBuf>,
 ) -> Option<(u64, std::time::SystemTime)> {
     let (held, module, suffix) = held_part(path, search)?;
+    if !holds_part(&held, &module, suffix) {
+        return None;
+    }
     let mtime = std::fs::metadata(held.path()).ok()?.modified().ok()?;
     if !need_size {
         return Some((0, mtime));
@@ -394,6 +398,27 @@ pub fn held_part_meta(
     let files = module_files(&held, &module, search).ok()?;
     let size = files.iter().find(|(s, _)| *s == suffix)?.1.len() as u64;
     Some((size, mtime))
+}
+
+/// Whether the module `name` held at `held` holds its part `suffix`, nothing decoded (spec 017
+/// FR45): a module pack's part rows say (a module whose compilation is postponed holds no `.ir`,
+/// which `leanir` writes beside it, and Lake rebuilds it when that file is gone), else the store's
+/// table of part hashes; a file recording neither holds every part.
+fn holds_part(held: &Held, name: &str, suffix: &str) -> bool {
+    if let Held::Own(p) = held
+        && let Ok(bytes) = crate::map_file(p)
+        && slean_pack::raw::is_pack(bytes.as_ref())
+    {
+        return slean_pack::raw::Pack::open(Arc::new(bytes))
+            .ok()
+            .and_then(|pack| slean_pack::adapter::part_infos(&pack).ok())
+            .is_some_and(|infos| {
+                infos
+                    .iter()
+                    .any(|i| slean_pack::adapter::part_suffix(i.level) == Some(suffix))
+            });
+    }
+    part_hashes(held, name).is_none_or(|hs| hs.iter().any(|(s, _)| *s == suffix))
 }
 
 /// (b) of [`find`]: the module's own `.slean` beside its `.olean` path `olean`, which the caller has

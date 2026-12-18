@@ -184,6 +184,26 @@ fn an_own_module_pack_part_reads_as_its_file() {
     let _ = std::fs::remove_dir_all(&tmp);
 }
 
+/// spec 017 FR45: a module pack written without its IR (its compilation postponed:
+/// `leanir` writes the `.ir` beside it) holds no `.ir` file, so that Lake rebuilds the IR when that
+/// file is gone; its `.olean` is held, nothing decoded.
+#[test]
+fn a_module_pack_without_its_ir_holds_no_ir_file() {
+    let stock = lib_lean();
+    let tmp = std::env::temp_dir().join(format!("slean-db-held-noir-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&tmp);
+    let dir = tmp.join("lib");
+    std::fs::create_dir_all(dir.join("Init")).unwrap();
+    let img = slean_olean::image::Image::open_module(&stock.join("Init/Coe.olean")).unwrap();
+    let pack = slean_pack::adapter::module_pack("Init.Coe", &img, None, Vec::new()).unwrap();
+    std::fs::write(dir.join("Init/Coe.slean"), pack).unwrap();
+    let search = || vec![dir.clone()];
+    assert!(held_part_meta(&dir.join("Init/Coe.olean"), false, &search).is_some());
+    assert!(held_part_meta(&dir.join("Init/Coe.ir"), false, &search).is_none());
+    assert!(held_part_meta(&dir.join("Init/Coe.ir.sig"), false, &search).is_none());
+    let _ = std::fs::remove_dir_all(&tmp);
+}
+
 /// spec 017 FR45, FR44: a part held in its module's own `.slean` exists, with the `.slean`'s
 /// modification time, without the module being decoded (not a `.slean` at all there still
 /// answers): `System.FilePath.pathExists` asks only this. Its size decodes the module (refused for
