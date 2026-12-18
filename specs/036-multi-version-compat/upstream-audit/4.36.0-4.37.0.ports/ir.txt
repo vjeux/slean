@@ -3,5 +3,5 @@
 # sorted by declaration: re-ported (name the commit), or checked to compute as before (say why).
 # Each lane keeps its own file here (`<lane>.txt`); `cargo xtask port-drift --strict` fails on a
 # declaration two files list.
-_private.Lean.Compiler.InitAttr.0.Lean.runInitAttrForMod  # re-ported in 63e38ad9e (noNative, IO Bool)
-_private.Lean.Compiler.InitAttr.0.Lean.runInitAttrs  # re-ported in 63e38ad9e (builds noNative)
+_private.Lean.Compiler.InitAttr.0.Lean.runInitAttrForMod  # re-ported in d82be5102 (noNative, IO Bool)
+_private.Lean.Compiler.InitAttr.0.Lean.runInitAttrs  # re-ported in d82be5102 (builds noNative)
