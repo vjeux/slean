@@ -296,13 +296,14 @@ pub fn elab_package_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
             str_lit("\"2025-09-18\""),
             q.atom(")"),
         ]);
+        // v4.33.1's `deprecated` attribute: `"deprecated" (ident)? (str)? ("(since := " str ")")?`
+        // (Init/Notation.lean; no `deprecatedTypeChanged` slot before the `since` clause).
         let deprecated = q.node(
             &name("Lean.deprecated"),
             vec![
                 q.atom("deprecated"),
                 empty.clone(),
                 q.null(vec![str_lit("\"Use `__name__` instead.\"")]),
-                empty.clone(),
                 since,
             ],
         );
