@@ -5,6 +5,8 @@
 
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::names::name;
+use crate::core::rt::views::ExprExt as _;
+use crate::meta::basic::MetaOps as _;
 use lean_obj::LArray;
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{

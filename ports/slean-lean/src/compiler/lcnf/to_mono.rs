@@ -323,14 +323,15 @@ impl ToMono {
                             decl_name.clone(),
                             Name::str(Name::anonymous(), LString::new("_redArg")),
                         );
-                        if call_name.key_eq(&red_arg_name) && ret_fv.key_eq(ld.fvar_id()) {
+                        if call_name == &red_arg_name && ret_fv == ld.fvar_id() {
                             let mut out = Vec::new();
                             let mut arg_idx = 0usize;
                             for red_arg in call_args.iter() {
                                 if let ArgView::Fvar { fvar_id } = red_arg.view() {
-                                    while arg_idx < params.len()
-                                        && !params[arg_idx].fvar_id().key_eq(fvar_id)
-                                    {
+                                    while let Some(p) = params.get(arg_idx) {
+                                        if p.fvar_id() == fvar_id {
+                                            break;
+                                        }
                                         arg_idx += 1;
                                     }
                                     out.push(self.arg(&arg_at(arg_idx)));

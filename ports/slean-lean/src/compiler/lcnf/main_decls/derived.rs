@@ -2,10 +2,14 @@
 //! FR17, spec 016): `instBEqPostponedCompileDecls` and its `beq` helper.
 
 use lean_obj::Value as _;
+use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::main::{
     PostponedCompileDecls, PostponedCompileDeclsApi as _,
 };
-use lean_types::lean::data::kv_map::{DataValue, KVMapApi as _};
+use lean_types::lean::data::kv_map::DataValue;
+use lean_types::lean::data::options::OptionsApi as _;
+use lean_types::lean_std::data::tree_map::basic::TreeMap;
+use slean_rt::containers::tree_map::TreeMapExt as _;
 
 /// `Lean.Compiler.LCNF.instBEqPostponedCompileDecls`.
 #[lean_obj::lean_export(
@@ -40,27 +44,26 @@ pub fn lean_compiler_lcnf_inst_beq_postponed_compile_decls_beq<
         return false;
     }
     for (na, nb) in a.decl_names().iter().zip(b.decl_names().iter()) {
-        if !na.key_eq(nb) {
+        if na != nb {
             return false;
         }
     }
-    let ma = a.options().entries();
-    let mb = b.options().entries();
-    if ma.len() != mb.len() {
+    let ma = TreeMap::<Name, DataValue>::cast_ref(a.options().map());
+    let mb = TreeMap::<Name, DataValue>::cast_ref(b.options().map());
+    if ma.size() != mb.size() {
         return false;
     }
-    for (k, va) in ma.iter() {
-        let Some(vb) = mb.get(slean_rt::containers::name::quick_cmp, k) else {
-            return false;
-        };
-        if !lean_types::derive::BEq::<crate::data::derive_rt::Rt>::beq(
-            DataValue::cast_ref(va.as_obj()),
-            DataValue::cast_ref(vb.as_obj()),
-        ) {
+    ma.foldl(true, |eq, k, va| {
+        if !eq {
             return false;
         }
-    }
-    true
+        match mb.get(slean_rt::containers::name::quick_cmp, k) {
+            Some(vb) => lean_types::lean::data::kv_map::lean_inst_beq_data_value_beq::<
+                crate::data::derive_rt::Rt,
+            >(va, vb),
+            None => false,
+        }
+    })
 }
 
 lean_obj::import! {

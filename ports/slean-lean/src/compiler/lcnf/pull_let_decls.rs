@@ -143,7 +143,7 @@ impl Pull<'_> {
             CodeView::Cases { cases } => {
                 // v4.34.1: nothing is pulled out of a `cases` on `Decidable`.
                 let decidable = Name::str(Name::anonymous(), LString::new("Decidable"));
-                if cases.type_name().key_eq(&decidable) {
+                if cases.type_name() == &decidable {
                     return Ok(code.clone());
                 }
                 let alts = cases.alts().clone();

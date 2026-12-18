@@ -332,10 +332,11 @@ pub fn resume_compilation(
     );
     let opts =
         crate::data::data::options::set_bool(opts, name(&["compiler", "postponeCompile"]), false);
-    let erase =
-        lean_obj::closure::Closure::from_fn_with(vec![decl_names.into_obj()], 1, |caps, a| {
-            resume_compilation_lam_1(&caps[0], a[0].clone())
-        });
+    let erase = lean_obj::closure::Closure::from_fn_with(
+        vec![decl_names.clone().into_obj()],
+        1,
+        |caps, a| resume_compilation_lam_1(&caps[0], a[0].clone()),
+    );
     let ext2 = ext.clone();
     m.modify_env(move |env| {
         crate::env::env_extension::simple_modify_state(ext2, env, erase.into_obj())

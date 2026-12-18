@@ -1406,13 +1406,13 @@ struct CacheKeyOps;
 
 impl slean_rt::containers::key::KeyOps for CacheKeyOps {
     fn hash(&self, k: &Obj) -> u64 {
-        lean_types::derive::Hashable::<crate::data::derive_rt::Rt>::hash(
+        ::lean_types::lean::compiler::lcnf::to_lcnf::lean_compiler_lcnf_to_lcnf_inst_hashable_cache_key_hash::<crate::data::derive_rt::Rt>(
             lean_types::lean::compiler::lcnf::to_lcnf::CacheKey::cast_ref(k),
         )
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
         use lean_types::lean::compiler::lcnf::to_lcnf::CacheKey;
-        lean_types::derive::BEq::<crate::data::derive_rt::Rt>::beq(
+        ::lean_types::lean::compiler::lcnf::to_lcnf::lean_compiler_lcnf_to_lcnf_inst_beq_cache_key_beq::<crate::data::derive_rt::Rt>(
             CacheKey::cast_ref(a),
             CacheKey::cast_ref(b),
         )
@@ -1478,7 +1478,7 @@ pub fn visit_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
             m.ctx().expected_type().clone(),
             m.ctx().ignore_noncomputable(),
         );
-        let h = ::lean_types::lean::compiler::lcnf::to_lcnf::private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_hashable_cache_key_hash::<crate::data::derive_rt::Rt>(&key);
+        let h = ::lean_types::lean::compiler::lcnf::to_lcnf::lean_compiler_lcnf_to_lcnf_inst_hashable_cache_key_hash::<crate::data::derive_rt::Rt>(&key);
         let hit = m.with_state(|s| {
             raw::find_entry_aux(&CacheKeyOps, s.cache(), h, key.obj())
                 .map(|(_, v)| Arg::from_obj(v.clone()))
