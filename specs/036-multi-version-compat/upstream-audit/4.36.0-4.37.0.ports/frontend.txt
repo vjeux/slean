@@ -74,6 +74,7 @@ Lean.Server.FileWorker.computeDeltaLspSemanticTokens  # re-ported in 191061bf8 (
 Lean.Server.FileWorker.dbgShowTokens  # re-ported in 191061bf8 (modifiers shown)
 Lean.Server.FileWorker.handleFoldingRange  # re-ported in 0629e59f4 (proof folding ranges from DeclValueInfo leaves; waitCmdStxs, waitPartialInfoTrees)
 Lean.Server.FileWorker.handleOverlappingSemanticTokens  # computes as before: only its sort's patterns gained the tokens' new `modifiers` field
+Lean.Server.Ilean  # computes as before: only the `version` field's default changed (5 -> 6), which its derived FromJson/ToJson do not read; slean's .ilean writer (slean-lean elab/frontend.rs) writes 6
 Lean.Server.Watchdog.startLoadingReferences  # re-ported in 28a71fae1 (an .ilean reached twice by real path loaded once; memory-backed .ileans are not read, DIFFERENCES.md)
 Lean.docStringRange  # computes as before: v4.37 only made it public (it lost `private`); its body is unchanged
 Lean.parseVersoDocString  # computes as before: its only changed helper, docStringRange, lost `private` and nothing else
