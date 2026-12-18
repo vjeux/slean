@@ -12,7 +12,7 @@
 //! `pkgName`, `relPkgDir`, `pkgDir`, `relConfigFile`, `configFile`, `configLang?`,
 //! `relManifestFile`, `packageOverrides`, `lakeOpts`, `leanOpts`, `scope`, `remoteUrl`) and the
 //! bytes `reconfigure`, `updateDeps`, `updateToolchain`; a `BuildConfig` `toLogConfig`,
-//! `outputsFile?`, `outputsIdx`, `leanOptOverrides`, `macosxDeploymentTarget?` and the bytes
+//! `outputsFile?`, `outputsIdx`, `leanOptOverrides`, `macosxDeploymentTarget?`, `maxRevs` and the bytes
 //! `oldMode`, `trustHash`, `noBuild`, `failFast`, `verbosity`, `showSuccess`; a `LogConfig` `out`
 //! and the bytes `failLv`, `outLv`, `ansiMode`. `OutStream`: 0 `stdout`, 1 `stderr`; `LogLevel`:
 //! 0 `trace` … 3 `error`; `Verbosity`: 0 `quiet`, 1 `normal`, 2 `verbose`; `AnsiMode`: 0 `auto`,
@@ -1124,9 +1124,18 @@ fn mk_build_config(opts: &Obj, out: u8, show_success: bool, outputs_pkg: Option<
         use slean_rt::containers::TreeMapExt;
         lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::empty().into_obj()
     };
+    // v4.37: `maxRevs := opts.maxRevs`, the sixth object field.
+    let max_revs = field(opts, lo::MAX_REVS).clone();
     Obj::new_ctor(
         0,
-        [log_cfg, outputs_file, outputs_idx, overrides, none()],
+        [
+            log_cfg,
+            outputs_file,
+            outputs_idx,
+            overrides,
+            none(),
+            max_revs,
+        ],
         6,
     )
     .u8(0, byte(opts, lob::OLD_MODE))
@@ -3781,9 +3790,9 @@ fn repr_lake_install(x: Obj) -> Obj {
 
 lean_obj::import! {
     /// `Lake.Check.runComparator` (IO UInt32)
-    fn check_run_comparator_c(config: &Obj, challenge: Obj, solution: Obj, paranoid: bool, no_sandbox: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runComparator";
+    fn check_run_comparator_c(config: &Obj, challenge: Obj, solution: Obj, paranoid: bool, no_sandbox: bool, json: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runComparator";
     /// `Lake.Check.runCheck` (IO UInt32)
-    fn check_run_check_c(from_export: Obj, paranoid: bool, no_sandbox: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runCheck";
+    fn check_run_check_c(from_export: Obj, paranoid: bool, no_sandbox: bool, json: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runCheck";
     /// `Lake.CacheService.uploadService key artifactEndpoint revisionEndpoint`
     fn cache_upload_service_c(key: LString, art: LString, rev: LString) -> Obj = "l_Lake_CacheService_uploadService";
     /// `Lake.CacheService.downloadService artifactEndpoint revisionEndpoint service?`
@@ -3798,25 +3807,25 @@ fn check_run_comparator(
     solution: Obj,
     paranoid: bool,
     no_sandbox: bool,
-    _json: bool,
+    json: bool,
     lean: Obj,
     lake: &Obj,
     ws_dir: FilePath,
 ) -> Result<u32, IoError> {
     check_run_comparator_c(
-        config, challenge, solution, paranoid, no_sandbox, lean, lake, ws_dir,
+        config, challenge, solution, paranoid, no_sandbox, json, lean, lake, ws_dir,
     )
 }
 fn check_run_check(
     from_export: Obj,
     paranoid: bool,
     no_sandbox: bool,
-    _json: bool,
+    json: bool,
     lean: Obj,
     lake: &Obj,
     ws_dir: FilePath,
 ) -> Result<u32, IoError> {
-    check_run_check_c(from_export, paranoid, no_sandbox, lean, lake, ws_dir)
+    check_run_check_c(from_export, paranoid, no_sandbox, json, lean, lake, ws_dir)
 }
 fn cache_upload_service(key: LString, art: LString, rev: LString) -> Obj {
     cache_upload_service_c(key, art, rev)
