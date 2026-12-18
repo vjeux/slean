@@ -33,6 +33,7 @@ mod kbench;
 mod lake_archive_check;
 mod lake_cdn_check;
 mod lake_custom_check;
+mod lake_plan_check;
 mod lake_precompile_check;
 mod lake_slean_check;
 mod lander;
@@ -139,6 +140,7 @@ fn usage() -> String {
         pantograph::USAGE,
         lake_cdn_check::USAGE,
         lake_slean_check::USAGE,
+        lake_plan_check::USAGE,
         lake_precompile_check::USAGE,
         dead_code::USAGE,
         nightly::USAGE,
@@ -219,6 +221,7 @@ fn main() {
         Some("pantograph") => pantograph::run_cmd(args),
         Some("lake-cdn-check") => lake_cdn_check::run_cmd(args),
         Some("lake-custom-check") => lake_custom_check::run_cmd(args),
+        Some("lake-plan-check") => lake_plan_check::run_cmd(args),
         Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
         Some("dead-code") => dead_code::run_cmd(args),
