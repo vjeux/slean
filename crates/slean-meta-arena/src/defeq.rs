@@ -497,7 +497,9 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
         };
         let d1 = instantiate_rev(chk, d1, &fvars);
         let d2 = instantiate_rev(chk, d2, &fvars);
-        // `mkFreshFVarId`; `lctx.mkLocalDecl fvarId n d₁` (default binder info).
+        // `mkFreshFVarId` (a name of the generator); `lctx.mkLocalDecl fvarId n d₁` (default
+        // binder info).
+        chk.ctx.mctx_mut().skip_name();
         let x = chk.mk_local_decl(n, d1, BinderInfo::Default);
         fvars.push(x);
         ds2.push(d2);
@@ -945,7 +947,8 @@ pub fn get_stuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Opt
                                     return Ok(Some(m));
                                 }
                             }
-                            let infos = fun_info(chk, f, args.len())?;
+                            // `getFunInfo f`: every parameter (no bound).
+                            let infos = fun_info(chk, f, usize::MAX)?;
                             for (p, &a) in infos.iter().zip(&args) {
                                 if p.bi == BinderInfo::Default
                                     && let Some(m) = get_stuck_mvar(chk, a)?

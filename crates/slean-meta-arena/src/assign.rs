@@ -774,10 +774,11 @@ fn check_types_for_instance_typed<C: ArenaCtx>(
     if !C::with_config(chk, higher, |chk| is_expr_def_eq_aux(chk, mty, vty))? {
         return Ok(false);
     }
-    // `forallTelescope mvarType`: a fresh free variable per binder.
+    // `forallTelescope mvarType`: a fresh free variable (a name of the generator) per binder.
     let mut ty = mty;
     let mut xs = Vec::new();
     while let ExprView::Pi(n, dom, body, bi) = chk.st.expr_view(ty) {
+        chk.ctx.mctx_mut().skip_name();
         let x = chk.mk_local_decl(n, dom, bi);
         xs.push(x);
         ty = chk.instantiate_body(body, x);
@@ -869,6 +870,7 @@ pub(crate) fn forall_bounded_telescope<C: ArenaCtx>(
         let ExprView::Pi(name, d, b, bi) = chk.st.expr_view(t) else {
             unreachable!()
         };
+        chk.ctx.mctx_mut().skip_name();
         let x = chk.mk_local_decl(name, d, bi);
         xs.push(x);
         t = chk.instantiate_body(b, x);

@@ -226,10 +226,13 @@ pub(crate) fn get_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<
 
 /// `inferForallType e`
 fn infer_forall_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
-    // `forallTelescope`: a fresh free variable per binder.
+    // `forallTelescope`: a fresh free variable (a name of the generator) per binder.
     let mut xs = Vec::new();
     let mut t = e;
     while let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(t) {
+        if chk.ctx.follows_lean_caches() {
+            chk.ctx.mctx_mut().skip_name();
+        }
         let x = chk.mk_local_decl(n, d, bi);
         xs.push(x);
         t = chk.instantiate_body(b, x);
@@ -253,12 +256,18 @@ fn infer_lambda_type<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Expr
     loop {
         match chk.st.expr_view(t) {
             ExprView::Lam(n, d, b, bi) => {
+                if chk.ctx.follows_lean_caches() {
+                    chk.ctx.mctx_mut().skip_name();
+                }
                 let x = chk.mk_local_decl(n, d, bi);
                 xs.push(x);
                 nondep.push(false);
                 t = chk.instantiate_body(b, x);
             }
             ExprView::Let(n, ty, v, b, nd) => {
+                if chk.ctx.follows_lean_caches() {
+                    chk.ctx.mctx_mut().skip_name();
+                }
                 let x = chk.mk_let_decl(n, ty, v);
                 xs.push(x);
                 nondep.push(nd);
@@ -389,6 +398,59 @@ fn check_cache<C: ArenaCtx>(
     if chk.st.expr(e).has_mvar() {
         return k(chk);
     }
+    // A telescope's inference takes the generator's names (`mkFreshFVarId`) when Meta computes
+    // it, on a miss of Meta's cache (`checkInferTypeCache`): a hit there takes none, the type
+    // worked out from the engine's own caches or again without names.
+    if chk.ctx.follows_lean_caches() && chk.ctx.mctx().silent == 0 && takes_names(chk, e) {
+        let key = (chk.ctx.lean_config_key(), e);
+        if !chk.ctx.mctx().lean_infer_seen.contains(&key) && !C::lean_infer_cached(chk, e) {
+            let r = k(chk)?;
+            if !chk.st.expr(r).has_mvar() {
+                chk.ctx.mctx_mut().lean_infer_seen.insert(key);
+                C::lean_infer_insert(chk, e, r);
+                chk.ctx.mctx_mut().infer_done.insert(e, r);
+            }
+            return Ok(r);
+        }
+        chk.ctx.mctx_mut().silent += 1;
+        let r = engine_cache(chk, e, k);
+        chk.ctx.mctx_mut().silent -= 1;
+        return r;
+    }
+    engine_cache(chk, e, k)
+}
+
+/// Whether Meta's inference of `e` opens a telescope (`inferForallType`, `inferLambdaType`, or an
+/// application of a `fun` or `let`, `inferAppType`'s `inferType f`).
+fn takes_names<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bool {
+    let mut h = e;
+    while let ExprView::App(f, _) = chk.st.expr_view(h) {
+        h = f;
+    }
+    matches!(
+        chk.st.expr_view(h),
+        ExprView::Pi(..) | ExprView::Lam(..) | ExprView::Let(..)
+    )
+}
+
+/// The generator's names `reduceMatcher?` takes before it reduces `aux` (the matcher's value
+/// applied to its prefix): `inferType auxApp`, then `forallBoundedTelescope auxAppType numAlts`
+/// (Lean v4.36.0 `src/Lean/Meta/WHNF.lean`), where the engine follows Meta's caches.
+pub fn matcher_names<C: ArenaCtx>(chk: &mut Checker<'_, C>, aux: ExprId, num_alts: usize) -> R<()> {
+    if !chk.ctx.follows_lean_caches() || chk.ctx.mctx().silent > 0 {
+        return Ok(());
+    }
+    let ty = infer_type(chk, aux)?;
+    crate::assign::forall_bounded_telescope(chk, ty, num_alts)?;
+    Ok(())
+}
+
+/// The engine's own `inferType` caches: the question's, then the session's for a closed term.
+fn engine_cache<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    k: impl FnOnce(&mut Checker<'_, C>) -> R<ExprId>,
+) -> R<ExprId> {
     if let Some(&ty) = chk.ctx.mctx().infer_done.get(&e) {
         return Ok(ty);
     }

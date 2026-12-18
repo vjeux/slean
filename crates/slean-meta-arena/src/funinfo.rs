@@ -3,7 +3,7 @@
 
 use crate::{ArenaCtx, Transparency};
 use slean_kernel::{Checker, R};
-use slean_term::{BinderInfo, ExprId, ExprView, Terms as _};
+use slean_term::{BinderInfo, ExprId, ExprView, Terms as _, TermsMut as _};
 
 /// The part of Meta's `ParamInfo` definitional equality reads.
 #[derive(Clone, Copy, Debug)]
@@ -38,10 +38,73 @@ pub(crate) fn default_whnf<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> 
     C::with_config(chk, cfg, |chk| chk.whnf(e))
 }
 
-/// `getFunInfoNArgs f n`: one entry per parameter of `f`'s type up to `n` (fewer when the type
-/// has fewer binders after `whnf`), cached by the transparency, `f` and `n` for the question
-/// and, for a closed function, for the session ([`ArenaCtx::fun_info_memo`]).
+/// Meta's whole `FunInfo` (`getFunInfoAux`), what its cache files.
+pub struct FullFunInfo {
+    /// One per parameter.
+    pub params: Vec<FullParamInfo>,
+    /// `resultDeps`
+    pub result_deps: Vec<u32>,
+}
+
+/// Meta's whole `ParamInfo`.
+pub struct FullParamInfo {
+    /// What definitional equality reads.
+    pub info: ParamInfo,
+    /// `hasFwdDeps`
+    pub has_fwd_deps: bool,
+    /// `backDeps`
+    pub back_deps: Vec<u32>,
+    /// `isDecInst`
+    pub is_dec_inst: bool,
+}
+
+/// `getFunInfoNArgs f n`, `getFunInfo f` for `n` = `usize::MAX` (`checkFunInfoCache`): where
+/// the engine follows Meta's caches
+/// ([`ArenaCtx::follows_lean_caches`]), Meta computes `f`'s information in the question's context
+/// on a miss of its own cache, its telescopes taking the generator's names, unless `f` is a
+/// constant without universe metavariables, whose information `realizeValue` computes elsewhere:
+/// the engine computes it there in full, files it for Meta's cache, and takes the same names.
 pub(crate) fn fun_info<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    f: ExprId,
+    n: usize,
+) -> R<std::rc::Rc<[ParamInfo]>> {
+    if !chk.ctx.follows_lean_caches() || chk.ctx.mctx().silent > 0 {
+        return engine_fun_info(chk, f, n);
+    }
+    let realized = match chk.st.expr_view(f) {
+        ExprView::Const(c, _) => !chk.st.expr(f).has_level_mvar() && C::realizes_values(chk, c),
+        _ => false,
+    };
+    let lkey = (chk.ctx.lean_config_key(), f, n as u32);
+    if !realized
+        && !chk.ctx.mctx().lean_fun_info_seen.contains(&lkey)
+        && !C::lean_fun_info_cached(chk, f, n)
+    {
+        let mut cfg = chk.ctx.config();
+        let key = (cfg.transparency, f, n as u32);
+        if cfg.transparency < Transparency::Default {
+            cfg.transparency = Transparency::Default;
+        }
+        let full = C::with_config(chk, cfg, |chk| fun_info_at(chk, f, n, true))?;
+        chk.ctx.mctx_mut().lean_fun_info_seen.insert(lkey);
+        C::lean_fun_info_insert(chk, f, n, &full);
+        let infos: std::rc::Rc<[ParamInfo]> = full.params.iter().map(|p| p.info).collect();
+        chk.ctx.mctx_mut().fun_info_done.insert(key, infos.clone());
+        return Ok(infos);
+    }
+    // What Meta's cache (or `realizeValue`) holds: worked out without names.
+    chk.ctx.mctx_mut().silent += 1;
+    let r = engine_fun_info(chk, f, n);
+    chk.ctx.mctx_mut().silent -= 1;
+    r
+}
+
+/// `getFunInfoNArgs f n` from the engine's own caches: one entry per parameter of `f`'s type up
+/// to `n` (fewer when the type has fewer binders after `whnf`), cached by the transparency, `f`
+/// and `n` for the question and, for a closed function, for the session
+/// ([`ArenaCtx::fun_info_memo`]).
+fn engine_fun_info<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     f: ExprId,
     n: usize,
@@ -61,7 +124,11 @@ pub(crate) fn fun_info<C: ArenaCtx>(
         cfg.transparency = Transparency::Default;
     }
     let infos: std::rc::Rc<[ParamInfo]> =
-        C::with_config(chk, cfg, |chk| fun_info_at(chk, f, n))?.into();
+        C::with_config(chk, cfg, |chk| fun_info_at(chk, f, n, false))?
+            .params
+            .into_iter()
+            .map(|p| p.info)
+            .collect();
     if closed {
         C::fun_info_memo_insert(chk, key, infos.clone());
     }
@@ -70,8 +137,15 @@ pub(crate) fn fun_info<C: ArenaCtx>(
 }
 
 /// `getFunInfoAux`: the telescope (`forallBoundedTelescope fnType n`), then per parameter
-/// `isClass?` and `isProp`.
-fn fun_info_at<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize) -> R<Vec<ParamInfo>> {
+/// `isClass?` and `isProp`; `full`, Meta's own computation: its telescopes take the generator's
+/// names (`mkFreshFVarId`), and the rest of Meta's `FunInfo` is worked out too (`isDecInst`'s
+/// `forallTelescopeReducing`, the dependencies).
+fn fun_info_at<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    f: ExprId,
+    n: usize,
+    full: bool,
+) -> R<FullFunInfo> {
     let mut ty = crate::infer::infer_type(chk, f)?;
     let mut fvars: Vec<ExprId> = Vec::new();
     let mut params: Vec<(ExprId, BinderInfo)> = Vec::new();
@@ -86,24 +160,51 @@ fn fun_info_at<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize) -> R<
         let ExprView::Pi(name, dom, body, bi) = chk.st.expr_view(ty) else {
             unreachable!()
         };
+        if full {
+            chk.ctx.mctx_mut().skip_name();
+        }
         let x = chk.mk_local_decl(name, dom, bi);
         fvars.push(x);
         params.push((dom, bi));
         ty = chk.instantiate_body(body, x);
     }
-    let mut infos: Vec<ParamInfo> = Vec::with_capacity(params.len());
+    let decidable = full.then(|| {
+        chk.st
+            .mk_name_str(slean_term::NameId::ANONYMOUS, "Decidable")
+    });
+    let mut infos: Vec<FullParamInfo> = Vec::with_capacity(params.len());
     let mut ho: Vec<ExprId> = Vec::new();
     for &(dom, bi) in &params {
         let dep_ho_out = !ho.is_empty() && mentions_any(chk, dom, &ho);
         let class = crate::synth::is_class(chk, dom)?;
         let is_instance = class.is_some() && bi != BinderInfo::Default;
+        let back_deps = if full {
+            collect_deps(chk, &fvars, dom)
+        } else {
+            Vec::new()
+        };
+        update_has_fwd_deps(&mut infos, &back_deps);
         let is_prop = is_prop_type(chk, dom)?;
-        infos.push(ParamInfo {
-            bi,
-            is_prop,
-            is_instance,
-            ho_out: false,
-            dep_ho_out,
+        // `forallTelescopeReducing decl.type fun _ type => return type.isAppOf ``Decidable`.
+        let is_dec_inst = match decidable {
+            Some(d) => crate::synth::telescope_reducing(chk, dom, false, None, |chk, _, body| {
+                let mut args = Vec::new();
+                let h = chk.st.app_spine(body, &mut args);
+                Ok(matches!(chk.st.expr_view(h), ExprView::Const(c, _) if c == d))
+            })?,
+            None => false,
+        };
+        infos.push(FullParamInfo {
+            info: ParamInfo {
+                bi,
+                is_prop,
+                is_instance,
+                ho_out: false,
+                dep_ho_out,
+            },
+            has_fwd_deps: false,
+            back_deps,
+            is_dec_inst,
         });
         if is_instance && let Some(c) = class {
             if let Some(pos) = C::out_param_positions(chk, c)
@@ -119,7 +220,7 @@ fn fun_info_at<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize) -> R<
                         let at = crate::infer::infer_type(chk, a)?;
                         let at = chk.whnf(at)?;
                         if matches!(chk.st.expr_view(at), ExprView::Pi(..)) {
-                            infos[idx].ho_out = true;
+                            infos[idx].info.ho_out = true;
                             if !ho.contains(&a) {
                                 ho.push(a);
                             }
@@ -129,7 +230,62 @@ fn fun_info_at<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId, n: usize) -> R<
             }
         }
     }
-    Ok(infos)
+    let result_deps = if full {
+        collect_deps(chk, &fvars, ty)
+    } else {
+        Vec::new()
+    };
+    update_has_fwd_deps(&mut infos, &result_deps);
+    Ok(FullFunInfo {
+        params: infos,
+        result_deps,
+    })
+}
+
+/// `collectDeps fvars e`: the positions of the variables of `fvars` that `e` mentions, in order.
+fn collect_deps<C: ArenaCtx>(chk: &Checker<'_, C>, fvars: &[ExprId], e: ExprId) -> Vec<u32> {
+    let mut deps: Vec<u32> = Vec::new();
+    let mut stack = vec![e];
+    while let Some(x) = stack.pop() {
+        if !chk.st.expr(x).has_fvar() {
+            continue;
+        }
+        match chk.st.expr_view(x) {
+            ExprView::FVar(_) => {
+                if let Some(i) = fvars.iter().position(|&v| v == x)
+                    && !deps.contains(&(i as u32))
+                {
+                    deps.push(i as u32);
+                }
+            }
+            ExprView::App(g, a) => {
+                stack.push(a);
+                stack.push(g);
+            }
+            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
+                stack.push(b);
+                stack.push(t);
+            }
+            ExprView::Let(_, t, v, b, _) => {
+                stack.push(b);
+                stack.push(v);
+                stack.push(t);
+            }
+            ExprView::MData(_, y) | ExprView::Proj(_, _, y) => stack.push(y),
+            _ => {}
+        }
+    }
+    deps.sort_unstable();
+    deps
+}
+
+/// `updateHasFwdDeps pinfo backDeps`
+fn update_has_fwd_deps(infos: &mut [FullParamInfo], back_deps: &[u32]) {
+    for &i in back_deps {
+        if let Some(p) = infos.get_mut(i as usize) {
+            p.has_fwd_deps = true;
+        }
+    }
 }
 
 /// Whether `e` mentions one of the free variables `xs`.

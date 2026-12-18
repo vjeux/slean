@@ -480,6 +480,15 @@ pub struct MCtx {
     /// object, the same set).
     scopes: Vec<(std::rc::Rc<[u32]>, std::rc::Rc<FxHashSet<u32>>)>,
     instance_typed: FxHashSet<ExprId>,
+    /// The `inferType` results Meta's cache gets during the question (configuration key, term):
+    /// a later inference of the term hits there ([`ArenaCtx::lean_infer_cached`]).
+    pub(crate) lean_infer_seen: FxHashSet<(u64, ExprId)>,
+    /// The `getFunInfoNArgs` results Meta's cache gets during the question (configuration key,
+    /// function, arguments) ([`ArenaCtx::lean_fun_info_cached`]).
+    pub(crate) lean_fun_info_seen: FxHashSet<(u64, ExprId, u32)>,
+    /// Inside a computation Meta does not make (what Meta's cache holds, worked out again): its
+    /// telescopes take no names ([`MCtx::skip_name`]).
+    pub(crate) silent: u32,
 }
 
 /// Meta's `NameGenerator`: `_uniq.N` names in `mkFreshId` order.
@@ -797,6 +806,9 @@ impl MCtx {
     /// The name `mkFreshFVarId` takes from the generator for a free variable the checker numbers
     /// itself: the names after it are Meta's.
     pub fn skip_name(&mut self) {
+        if self.silent > 0 {
+            return;
+        }
         name_site(self.ngen.idx);
         self.ngen.idx += 1;
     }
@@ -1026,6 +1038,50 @@ pub trait ArenaCtx: ReduceCtx {
 
     /// Records an `inferType` result for a closed term ([`ArenaCtx::infer_memo`]).
     fn infer_memo_insert(_chk: &mut Checker<'_, Self>, _key: (u32, ExprId), _ty: ExprId) {}
+
+    /// Whether the engine follows Meta's own caches (`Meta.Cache.inferType`), whose misses take
+    /// the generator's names (a telescope's `mkFreshFVarId`): where it does not, its own caches
+    /// decide and its telescopes take none.
+    fn follows_lean_caches(&self) -> bool {
+        false
+    }
+
+    /// Whether Meta's `inferType` cache holds `e` under the current configuration
+    /// (`checkInferTypeCache`'s lookup), as the question found it.
+    fn lean_infer_cached(_chk: &mut Checker<'_, Self>, _e: ExprId) -> bool {
+        false
+    }
+
+    /// Records that Meta's `inferType` cache gets `e ↦ ty` under the current configuration
+    /// (`modifyInferTypeCache`), with the question's answer.
+    fn lean_infer_insert(_chk: &mut Checker<'_, Self>, _e: ExprId, _ty: ExprId) {}
+
+    /// The key Meta's caches file a result under in the current configuration (`configKey`).
+    fn lean_config_key(&self) -> u64 {
+        self.config().lean_key()
+    }
+
+    /// Whether `realizeValue` computes values for `c` in a context of its own
+    /// (`areRealizationsEnabledForConst`): its names are not the question's.
+    fn realizes_values(_chk: &mut Checker<'_, Self>, _c: NameId) -> bool {
+        true
+    }
+
+    /// Whether Meta's `getFunInfoNArgs` cache holds `f` with `n` arguments under the current
+    /// configuration (`checkFunInfoCache`'s lookup), as the question found it.
+    fn lean_fun_info_cached(_chk: &mut Checker<'_, Self>, _f: ExprId, _n: usize) -> bool {
+        false
+    }
+
+    /// Records that Meta's `getFunInfoNArgs` cache gets `info` for `f` with `n` arguments under
+    /// the current configuration, with the question's answer.
+    fn lean_fun_info_insert(
+        _chk: &mut Checker<'_, Self>,
+        _f: ExprId,
+        _n: usize,
+        _info: &funinfo::FullFunInfo,
+    ) {
+    }
 
     /// The constants the `Nat` offset and literal reductions look at ([`offset`]), interned by an
     /// earlier question on this store (`None`: made again).

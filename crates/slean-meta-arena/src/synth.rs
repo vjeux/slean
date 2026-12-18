@@ -337,7 +337,7 @@ pub fn forall_telescope_reducing<C: SynthHost, T>(
 }
 
 /// `forallTelescopeReducingAux type none k (cleanupAnnotations := false) whnfType`.
-fn telescope_reducing<C: ArenaCtx, T>(
+pub(crate) fn telescope_reducing<C: ArenaCtx, T>(
     chk: &mut Checker<'_, C>,
     ty: ExprId,
     whnf_type: bool,

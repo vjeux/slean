@@ -14,8 +14,12 @@ declines). A second file, under the `whnf` shadow too, unfolds a reducible
 definition applied with `beta := false` (`deltaBetaDefinition` beta-reduces the value applied to
 the arguments: `outParam (α → Sort u)` is a forall to `getFunInfo`), and assigns `?m : Fin n`,
 `n` a `let` variable, under `zetaDelta := false` once `n` met there (the types are compared
-under `withImplicitConfig`, which unfolds `n`). (The reference prints no
-shadow counts.)
+under `withImplicitConfig`, which unfolds `n`). A third file, with the shadow comparing the
+names the generator hands out too (`defeq-shadow-names`), unifies functions (`isDefEqBinding`'s
+`mkFreshFVarId`), reduces matches (`reduceMatcher?`'s `inferType auxApp` and alternatives'
+telescope) and elaborates polymorphic operators (`getFunInfoNArgs` of a function with universe
+metavariables, on a miss of Meta's cache): the engine takes Meta's names. (The reference prints
+no shadow counts.)
 -/
 
 def dir : System.FilePath := "defeq_shadow_agree_dir"
@@ -99,6 +103,31 @@ open Lean Meta in
     IO.println (← withConfig (fun c => { c with zetaDelta := false }) (isDefEq lhs rhs))
 "
 
+def srcNames : String := "
+example : (fun (x : Nat) => x + 0) = (fun y => y) := rfl
+
+example (f : Nat → Nat) : (fun x => f x) = f := rfl
+
+def g : Nat → Nat
+  | 0 => 1
+  | n + 1 => g n
+
+example : g 3 = 1 := rfl
+
+example {α : Type _} [Add α] (a b : α) : a + b = a + b := rfl
+
+theorem t1 {α : Type _} [Mul α] (a b : α) (h : a * b = b * a) : b * a = a * b := h.symm
+
+example (xs : List Nat) : (xs.map fun x => x + 1).length = xs.length := by simp
+
+example : ∀ (n : Nat), n + 0 = n := fun n => rfl
+
+def h2 (p : Nat × Nat) : Nat := match p with
+  | (a, b) => a + b
+
+example : h2 (1, 2) = 3 := rfl
+"
+
 /-- The shadows' counts on standard error: their lines reporting a differing question. -/
 def differing (err : String) : List String :=
   (err.splitOn "\n").filter fun l =>
@@ -122,3 +151,4 @@ def check (name : String) (text : String) (dbg : String) : IO Unit := do
   IO.FS.createDirAll dir
   check "Agree.lean" src "defeq-shadow"
   check "AgreeMeta.lean" srcMeta "defeq-shadow,whnf-shadow"
+  check "AgreeNames.lean" srcNames "defeq-shadow,defeq-shadow-names"

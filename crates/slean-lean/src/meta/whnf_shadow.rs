@@ -67,6 +67,19 @@ pub fn defeq_enabled() -> bool {
     *ON.get_or_init(|| slean_config::debug("defeq-shadow"))
 }
 
+/// Whether the `isDefEq` shadow also compares the names the generator handed out
+/// (`SLEAN_DEBUG=defeq-shadow-names`): a question where the engine takes other names than
+/// Meta's differs.
+fn defeq_names_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| slean_config::debug("defeq-shadow-names"))
+}
+
+thread_local! {
+    /// The name generator's index once Meta answered the question the shadow redoes.
+    static META_NGEN_AFTER: Cell<u64> = const { Cell::new(0) };
+}
+
 /// What a foreign free variable's declaration says of its unfolding ([`MetaCtx::zeta_delta_fvar`]).
 #[derive(Clone, Copy, Debug)]
 enum ZetaFVar {
@@ -420,6 +433,9 @@ struct MetaCtx {
     /// What a question other than a resolution keeps to run `synthPending` natively
     /// ([`synth_shadow::synth_pending_outside`]).
     pub(crate) synth_seed: Option<Box<synth_shadow::SynthSeed>>,
+    /// Meta's own caches as the question found them, and what it leaves there
+    /// ([`meta_tiers::MetaTiers`]).
+    pub(crate) meta_tiers: Option<Box<meta_tiers::MetaTiers>>,
 }
 
 /// Lean's `TransparencyMode` as the native engine's.
@@ -644,6 +660,44 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         ty: ExprId,
     ) {
         chk.ctx.infer_memo.borrow_mut().insert(key, ty);
+    }
+
+    fn follows_lean_caches(&self) -> bool {
+        self.meta_tiers.is_some()
+    }
+
+    fn lean_infer_cached(chk: &mut slean_kernel::Checker<'_, Self>, e: ExprId) -> bool {
+        meta_tiers::lean_infer_cached(chk, e)
+    }
+
+    fn lean_infer_insert(chk: &mut slean_kernel::Checker<'_, Self>, e: ExprId, ty: ExprId) {
+        meta_tiers::lean_infer_insert(chk, e, ty)
+    }
+
+    fn lean_config_key(&self) -> u64 {
+        meta_tiers::config_key(self)
+    }
+
+    fn realizes_values(chk: &mut slean_kernel::Checker<'_, Self>, c: NameId) -> bool {
+        let n = chk.ctx.name_obj(&chk.st, c);
+        crate::env::environment::are_realizations_enabled_for_const(&chk.ctx.env, &n)
+    }
+
+    fn lean_fun_info_cached(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        f: ExprId,
+        n: usize,
+    ) -> bool {
+        meta_tiers::lean_fun_info_cached(chk, f, n)
+    }
+
+    fn lean_fun_info_insert(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        f: ExprId,
+        n: usize,
+        info: &slean_meta_arena::funinfo::FullFunInfo,
+    ) {
+        meta_tiers::lean_fun_info_insert(chk, f, n, info)
     }
 
     fn fun_info_memo_insert(
@@ -1913,6 +1967,9 @@ pub(crate) struct ImportedMemo {
     facts: FxHashMap<NameId, std::rc::Rc<ConstFacts>>,
     matchers: FxHashMap<(NameId, slean_term::LevelsId), (ExprId, ExprId)>,
     sunfold_values: FxHashMap<(NameId, slean_term::LevelsId), ExprId>,
+    /// Lean's terms for the arena's closed terms ([`encode`]): a matcher's value, a function a
+    /// cache key names, encoded once.
+    encoded: FxHashMap<ExprId, Expr>,
 }
 
 /// The constant `c`'s [`ConstFacts`], asked of the environment once for the session (for the
@@ -2265,6 +2322,10 @@ fn reduce_matcher_core(
     };
     let t = chk.ctx.transparency;
     let at_matcher = chk.ctx.at_matcher || matches!(t, T::Reducible | T::Instances | T::Implicit);
+    // `auxApp`: the value applied to the prefix; Meta infers its type and opens its alternatives'
+    // telescope, taking the generator's names.
+    let aux = chk.st.mk_apps(cval, &args[..prefix]);
+    slean_meta_arena::infer::matcher_names(chk, aux, num_alts)?;
     // The value with its alternatives' variables already in place ([`MatcherBody`]): applied
     // to the prefix, only the `casesOn` tree's spine is instantiated.
     if let Some(body) = matcher_body(chk, cval, prefix, num_alts) {
@@ -2280,8 +2341,6 @@ fn reduce_matcher_core(
         }
         return Ok(Matched::Stuck(r));
     }
-    // `auxApp`: the value applied to the prefix.
-    let aux = chk.st.mk_apps(cval, &args[..prefix]);
     // `inferType auxApp` (`inferAppType`): the type's first `prefix` binders instantiated by the
     // prefix at once, and where the type is not a forall (a `let` in the matcher's type, from a
     // `let γ := Σ n, β n` its discriminant's type names) the arguments so far instantiated and
@@ -2630,14 +2689,18 @@ pub fn is_def_eq(
             Some(Promotion::Answer(b, wb)) => {
                 synth_shadow::record_search_deps(m.inner_mut(), reads)?;
                 synth_shadow::LeanTiers::flush_kept(m)?;
-                if let Some(wb) = wb {
-                    apply_write_back(m, wb);
+                meta_tiers::MetaTiers::flush_kept(m);
+                match wb {
+                    Some(wb) => apply_write_back(m, wb),
+                    None => advance_ngen(m, NATIVE_NGEN.with(|c| c.get())),
                 }
                 return Ok(b);
             }
             Some(Promotion::Stuck) => {
                 synth_shadow::record_search_deps(m.inner_mut(), reads)?;
                 synth_shadow::LeanTiers::flush_kept(m)?;
+                meta_tiers::MetaTiers::flush_kept(m);
+                advance_ngen(m, NATIVE_NGEN.with(|c| c.get()));
                 return crate::meta::basic_misc::throw_is_def_eq_stuck();
             }
             Some(Promotion::Fallback(_)) | None => {}
@@ -2649,10 +2712,12 @@ pub fn is_def_eq(
     }
     let before = mvars.then(|| m.mctx());
     let ngen = current_ngen(m);
+    meta_tiers::MetaTiers::before(m);
     let (ti, si) = (t.clone(), s.clone());
     let t0 = std::time::Instant::now();
     let r = f(m, t, s);
     let obj_ns = t0.elapsed().as_nanos() as u64;
+    META_NGEN_AFTER.with(|c| c.set(current_ngen(m).1));
     if let Ok(b) = &r {
         let b = *b;
         slean_record::unrecorded(|| {
@@ -2749,16 +2814,27 @@ fn apply_write_back(m: &mut MetaM<'_>, wb: WriteBack) {
     for (id, v) in wb.lassigned {
         crate::meta::imports::assign_level_mvar(m, id, v);
     }
-    let after = current_ngen(m).1;
-    if wb.ngen > after {
-        m.inner_mut().state().update(|s| {
-            let g = s.ngen().clone().with_idx(lean_obj::Nat::from_u64(wb.ngen));
-            s.with_ngen(g)
-        });
-    }
+    advance_ngen(m, wb.ngen);
     // The context the write-back produced: the next question may start from the engine's
     // context when Meta's is still this one.
     WRITTEN_MCTX.with(|w| *w.borrow_mut() = Some(m.mctx().as_obj().clone()));
+}
+
+/// Meta's name generator past the names the engine took (`mkFreshFVarId`, `mkFreshExprMVar`):
+/// Lean keeps them whatever the answer, a failed `checkpointDefEq` restoring no name generator
+/// (`Core.restore`).
+fn advance_ngen(m: &mut MetaM<'_>, idx: u64) {
+    if idx > current_ngen(m).1 {
+        m.inner_mut().state().update(|s| {
+            let g = s.ngen().clone().with_idx(lean_obj::Nat::from_u64(idx));
+            s.with_ngen(g)
+        });
+    }
+}
+
+thread_local! {
+    /// The name generator's index after the last promoted question ([`advance_ngen`]).
+    static NATIVE_NGEN: Cell<u64> = const { Cell::new(0) };
 }
 
 thread_local! {
@@ -2786,7 +2862,8 @@ fn write_back(
         let TExprView::MVar(n) = chk.st.expr_view(d.term) else {
             return Err("a metavariable that is not one");
         };
-        let ty = encode(chk, dec, d.ty, &mut memo).ok_or("a type the encoding cannot express")?;
+        let ty =
+            encode(chk, Some(dec), d.ty, &mut memo).ok_or("a type the encoding cannot express")?;
         let kind = match d.kind {
             slean_meta_arena::MVarKind::Natural => K::Natural,
             slean_meta_arena::MVarKind::Synthetic => K::Synthetic,
@@ -2813,7 +2890,8 @@ fn write_back(
         let (Some(v), TExprView::MVar(n)) = (a.value(m), chk.st.expr_view(m)) else {
             return Err("an assignment the trail lost");
         };
-        let v = encode(chk, dec, v, &mut memo).ok_or("a value the encoding cannot express")?;
+        let v =
+            encode(chk, Some(dec), v, &mut memo).ok_or("a value the encoding cannot express")?;
         assigned.push((
             lean_types::lean::expr::MVarId::mk(chk.ctx.name_obj(&chk.st, n)),
             v,
@@ -2853,17 +2931,24 @@ fn write_back(
 /// name). `None`: a variable of the checker's, or metadata the decoder did not keep whole.
 fn encode(
     chk: &slean_kernel::Checker<'_, MetaCtx>,
-    dec: &Dec,
+    dec: Option<&Dec>,
     e: ExprId,
     memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Option<Expr> {
     use lean_types::lean::expr::{
         BinderInfo as LBI, ExprApi as _, Literal, LiteralApi as _, MVarIdApi as _,
     };
-    if let Some(o) = dec.rev.get(&e) {
+    if let Some(o) = dec.and_then(|d| d.rev.get(&e)) {
         return Some(<Expr as Value>::from_obj(o.clone()));
     }
     if let Some(x) = memo.get(&e) {
+        return Some(x.clone());
+    }
+    let closed = {
+        let x = chk.st.expr(e);
+        !x.has_fvar() && !x.has_mvar()
+    };
+    if closed && let Some(x) = chk.ctx.imported.borrow().encoded.get(&e) {
         return Some(x.clone());
     }
     let bi = |b: TBinderInfo| match b {
@@ -2924,6 +3009,9 @@ fn encode(
         ),
     };
     memo.insert(e, r.clone());
+    if closed {
+        chk.ctx.imported.borrow_mut().encoded.insert(e, r.clone());
+    }
     Some(r)
 }
 
@@ -3152,6 +3240,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         spare_caches: Vec::new(),
         synth: None,
         synth_seed: None,
+        meta_tiers: None,
     }
 }
 
@@ -3223,6 +3312,9 @@ fn shadow_at(
     // The context after the call: what Meta assigned.
     let after = m.mctx();
     let mctx = mctx.unwrap_or_else(|| after.clone());
+    // Meta's own caches, which decide the names the engine's telescopes take.
+    meta_tiers::MetaTiers::drop_kept();
+    ctx.meta_tiers = Some(meta_tiers::MetaTiers::question(m));
     // A metavariable the engine assigns by `synthPending` is resolved natively in its context.
     ctx.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
         mctx: mctx.clone(),
@@ -3250,6 +3342,7 @@ fn shadow_at(
     let mut enter_ns = 0;
     // What the question's resolutions leave in Meta's resolution cache.
     let mut lean_out: Option<Box<synth_shadow::LeanTiers>> = None;
+    let mut meta_out: Option<Box<meta_tiers::MetaTiers>> = None;
     let mut t_exit = None;
     // The arena and the decoder's records, kept between questions on one store, used in place
     // (a question never starts another on its thread: one that would is skipped).
@@ -3305,6 +3398,7 @@ fn shadow_at(
                     timed,
                 );
                 lean_out = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.take());
+                meta_out = chk.ctx.meta_tiers.take();
                 *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
                 session_kept = chk.ctx.session_kept;
                 *kept_caches = Some(keep_caches(chk));
@@ -3332,6 +3426,18 @@ fn shadow_at(
         )
     {
         l.keep();
+    }
+    // So do the entries its inferences leave in Meta's own caches.
+    if let Some(t) = meta_out
+        && matches!(
+            &outcome,
+            Outcome::Native {
+                promotion: Promotion::Answer(..) | Promotion::Stuck,
+                ..
+            }
+        )
+    {
+        t.keep();
     }
     let exit_ns = t_exit.map_or(0, |t| t.elapsed().as_nanos() as u64);
     let (outcome, promotion) = match outcome {
@@ -3798,6 +3904,7 @@ fn shadow_question_on(
         {
             use slean_meta_arena::ArenaCtx as _;
             NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
+            NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
         }
         // not a Lean exception: the native engine's.
         let promotion = match res {
@@ -3821,8 +3928,30 @@ fn shadow_question_on(
     }
     if let Want::Bool(_, real) = want {
         // Meta's steps on the checker (slean-meta-arena), assigning.
+        let ngen0 = {
+            use slean_meta_arena::ArenaCtx as _;
+            chk.ctx.mctx().ngen.idx
+        };
         let res = slean_meta_arena::defeq::is_def_eq(chk, id, rid);
         let native_ns = t1.elapsed().as_nanos() as u64;
+        // The names each one took from the generator, which started at the same index.
+        let (meta_names, engine_names) = {
+            use slean_meta_arena::ArenaCtx as _;
+            (
+                META_NGEN_AFTER.with(|c| c.get()).wrapping_sub(ngen0),
+                chk.ctx.mctx().ngen.idx - ngen0,
+            )
+        };
+        if defeq_names_enabled() && res.is_ok() && meta_names != engine_names {
+            let sample = samples.then(|| {
+                format!(
+                    "IN {} =?= {} | NAMES Meta +{meta_names} native +{engine_names}",
+                    clip(chk.pp(id)),
+                    clip(chk.pp(rid))
+                )
+            });
+            return Outcome::Differ { decode_ns, sample };
+        }
         // Both true with metavariables: each one decoded unassigned has the same value on
         // both sides afterwards (none, or equal up to metadata maps once instantiated).
         // The engine's steps on a differing question, redone from the decoded context.
@@ -5192,3 +5321,6 @@ fn assignment_differs(
 
 #[path = "synth_shadow.rs"]
 pub(crate) mod synth_shadow;
+
+#[path = "meta_tiers.rs"]
+pub(crate) mod meta_tiers;
