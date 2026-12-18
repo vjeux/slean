@@ -885,6 +885,7 @@ pub fn auto_try_hook() -> Linter {
         |m, caps, mut args| {
             let stx = Syntax::from_obj(args.pop().expect("one argument"));
             crate::elab::linter::basic::with_set_option_in(m, &caps[0], stx)
+                .map(|()| Obj::boxed(0))
                 .map_err(Value::into_obj)
         },
     );

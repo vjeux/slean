@@ -978,14 +978,13 @@ pub fn register_builtin_bool_option_deprecated(
     text: Option<&str>,
 ) -> Result<LeanOption<Obj>, IoError> {
     use lean_types::lean::data::options::{OptionDeprecation, OptionDeprecationApi as _};
-    // `OptionDeprecation.newName?` arrived in v4.34 (Lean/Data/Options.lean).
+    // v4.33.1's `OptionDeprecation` (no `newName?`, which arrived in v4.34: Lean/Data/Options.lean).
     let deprecation = OptionDeprecation::mk(
         LString::new(since),
         match text {
             Some(t) => LOption::some(LString::new(t)),
             None => LOption::none(),
         },
-        LOption::none(),
     );
     let decl = OptionDecl::mk(
         name.clone(),

@@ -238,7 +238,6 @@ pub fn lift_command_elab_m_core(core: &mut CoreM<'_>, cmd: Obj, throw_on_error: 
         info,
         trace_state,
         LArray::new(),
-        lean_types::Option::none(),
     );
     let (r, cs) = Layer::run(&cmd_ctx, cmd_state, core.inner_mut().reborrow(), |m2| {
         let mut m3 = m2.reborrow();

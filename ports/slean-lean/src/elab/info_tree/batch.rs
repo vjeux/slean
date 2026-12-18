@@ -251,7 +251,7 @@ impl CommandPolicy {
     };
 }
 
-/// Metadata for each of Lean 4.36's 20 built-in command linters.
+/// Metadata for each of Lean v4.33.1's built-in command linters.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum BuiltinLinter {
     AutoTry,
@@ -291,7 +291,7 @@ fn private_name(mod_parts: &[&str], decl_parts: &[&str]) -> Name {
     n
 }
 
-static BUILTIN_LINTER_KINDS: [BuiltinLinter; 24] = {
+static BUILTIN_LINTER_KINDS: [BuiltinLinter; 23] = {
     use BuiltinLinter::*;
     [
         AutoTry,
