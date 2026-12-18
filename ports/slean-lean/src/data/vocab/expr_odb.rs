@@ -11,15 +11,15 @@ use slean_rt::containers::name::quick_cmp;
 use slean_rt::containers::tree_set::TreeSetExt;
 
 lean_obj::import! {
-    fn uint64_of_big_nat(n: &Nat) -> u64 = "lean_uint64_of_big_nat";
     fn string_hash(s: &LString) -> u64 = "lean_string_hash";
 }
 
-/// `UInt64.ofNat n` (`hash` of a `Nat`).
+/// `Literal.natHash n` (`lean_nat_hash`, v4.37): `n.toUInt64` below 2^64, else a hash of all its
+/// bits (`lean_nat_big_hash`), where `hash n` is `n % 2^64`.
 fn nat_hash(n: &Nat) -> u64 {
     match n.to_u64() {
         Some(v) => v,
-        None => uint64_of_big_nat(n),
+        None => slean_rt::nat::big_hash(n),
     }
 }
 
