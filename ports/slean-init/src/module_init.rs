@@ -2147,7 +2147,6 @@ lean_obj::lean_module_init! {
             exported l_Lean_Parser_Tactic_grind,
             exported l_Lean_Parser_Tactic_grindTrace,
             exported l_Lean_Parser_Tactic_sym,
-            exported l_Lean_Parser_Tactic_grindNorm,
             exported l_Lean_Parser_Tactic_cutsat,
             exported l_Lean_Parser_Tactic_lia,
             exported l_Lean_Parser_Tactic_grind__order,
@@ -3034,8 +3033,8 @@ lean_obj::lean_module_init! {
             "Init.Control.Lawful.Basic",
             "Init.Control.StateRef",
             "Std.Do.Triple.SpecLemmas",
-            "Std.WP.Tactic",
             "Std.Tactic.Do.ProofMode",
+            "Init.Grind.Interactive",
         ];
         meta_steps [
             exported l_Lean_Parser_Tactic_mrenameI,
@@ -3053,10 +3052,17 @@ lean_obj::lean_module_init! {
             exported l_Lean_Parser_Category_mintroPat,
             exported l_Lean_Parser_Tactic_mintroPat_u2200__,
             exported l_Lean_Parser_Category_mrevertPat,
+            exported l_Lean_Parser_Tactic_invariantDotAlt,
+            exported l_Lean_Parser_Tactic_invariantCaseAlt,
+            exported l_Lean_Parser_Tactic_invariantAlts,
+            exported l_Lean_Parser_Tactic_frameAlt,
             exported l_Lean_Parser_Tactic_vcAlt,
             exported l_Lean_Parser_Tactic_vcAlts,
             exported l_Lean_Parser_Tactic_mvcgen,
             exported l_Lean_Parser_Tactic_mvcgenHint,
+            exported l_Lean_Parser_Category_vcgenDischarge,
+            exported l_Lean_Parser_Tactic_vcgen,
+            exported l_Lean_Parser_Tactic_Grind_vcgen,
         ];
     }
     "Std.Time" {
@@ -3501,18 +3507,6 @@ lean_obj::lean_module_init! {
             exported l_Std_Time_TimeZone_instInhabitedZoneRules_default,
             exported l_Std_Time_TimeZone_instInhabitedZoneRules,
             exported l_Std_Time_TimeZone_ZoneRules_UTC,
-        ];
-    }
-    "Std.WP.Tactic" {
-        imports ["Init.Grind.Interactive", "Init.NotationExtra"];
-        meta_steps [
-            exported l_Lean_Parser_Tactic_invariantDotAlt,
-            exported l_Lean_Parser_Tactic_invariantCaseAlt,
-            exported l_Lean_Parser_Tactic_invariantAlts,
-            exported l_Lean_Parser_Tactic_frameAlt,
-            exported l_Lean_Parser_Category_vcgenDischarge,
-            exported l_Lean_Parser_Tactic_vcgen,
-            exported l_Lean_Parser_Tactic_Grind_vcgen,
         ];
     }
 }

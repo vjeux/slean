@@ -404,25 +404,6 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindhom_closed_0 "Lean.Parser.Attr.grindHom._closed_0" = { s("grindHom") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindhom_closed_3 "Lean.Parser.Attr.grindHom._closed_3" = { let x_1 = 0u8; let x_2 = s("hom"); ctor(6, [x_2.clone()], 1).u8(0, x_1).finish() } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindHomFallback", module = "Init.Grind.Attr")] pub c_l_lean_parser_attr_grindhomfallback "Lean.Parser.Attr.grindHomFallback" = {
-        let v1493_x_1 = 0u8;
-        let v1493_x_2 = s("fallback");
-        let v1494_x_1 = ctor(6, [v1493_x_2.clone()], 1).u8(0, v1493_x_1).finish();
-        let v1491_x_1 = c_l_lean_parser_attr_grindgen_closed_7();
-        let v1491_x_2 = c_l_lean_parser_attr_grindhom_closed_3();
-        let v1491_x_3 = c_l_lean_parser_attr_grindgen_closed_4();
-        let v1494_x_2 = ctor(2, [v1491_x_3.clone(), v1491_x_2.clone(), v1491_x_1.clone()], 0).finish();
-        let v1494_x_3 = c_l_lean_parser_attr_grindgen_closed_4();
-        let v1495_x_1 = ctor(2, [v1494_x_3.clone(), v1494_x_2.clone(), v1494_x_1.clone()], 0).finish();
-        let v1490_x_1 = c_l_lean_parser_attr_grindhomfallback_closed_0();
-        let v1490_x_2 = c_l_lean_parser_attr_grindgen_closed_1();
-        let v1490_x_3 = c_l_lean_parser_resetgrindattrs_closed_1();
-        let v1490_x_4 = c_l_lean_parser_resetgrindattrs_closed_0();
-        let v1495_x_2 = f_l_lean_name_mkstr4(v1490_x_4.clone(), v1490_x_3.clone(), v1490_x_2.clone(), v1490_x_1.clone());
-        let v1495_x_3 = c_l_lean_parser_attr_grindhomfallback_closed_0();
-        ctor(9, [v1495_x_3.clone(), v1495_x_2.clone(), v1495_x_1.clone()], 0).finish()
-    } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grindhomfallback_closed_0 "Lean.Parser.Attr.grindHomFallback._closed_0" = { s("grindHomFallback") } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grindHomPred", module = "Init.Grind.Attr")] pub c_l_lean_parser_attr_grindhompred "Lean.Parser.Attr.grindHomPred" = {
         let v1498_x_1 = 0u8;
         let v1498_x_2 = s("hom_pred");
