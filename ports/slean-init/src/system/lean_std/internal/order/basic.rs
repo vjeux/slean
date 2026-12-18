@@ -73,4 +73,204 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Order.instCompleteLatticeProp", module = "Std.Internal.Order.Basic")] pub c_l_std_internal_order_instcompletelatticeprop "Std.Internal.Order.instCompleteLatticeProp" = { boxed(0) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Order.instPartialOrderProp", module = "Std.Internal.Order.Basic")] pub c_l_std_internal_order_instpartialorderprop "Std.Internal.Order.instPartialOrderProp" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Order.term_⇨_", module = "Std.Internal.Order.Basic")] pub c_l_lean_order_term_u21e8 "Lean.Order.«term_⇨_»" = {
+        let x_1 = c_l_lean_order_term_u21e8_00_closed_6();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u21e8_00_closed_0 "Lean.Order.«term_⇨_»._closed_0" = {
+        let x_1 = s("term_⇨_");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u21e8_00_closed_1 "Lean.Order.«term_⇨_»._closed_1" = {
+        let x_1 = c_l_lean_order_term_u21e8_00_closed_0();
+        let x_2 = c_l_lean_order_term_u22a4_closed_1();
+        let x_3 = c_l_lean_order_term_u22a4_closed_0();
+        let x_4 = f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone());
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u21e8_00_closed_2 "Lean.Order.«term_⇨_»._closed_2" = {
+        let x_1 = s(" ⇨ ");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u21e8_00_closed_3 "Lean.Order.«term_⇨_»._closed_3" = {
+        let x_1 = c_l_lean_order_term_u21e8_00_closed_2();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u21e8_00_closed_4 "Lean.Order.«term_⇨_»._closed_4" = {
+        let x_1 = boxed(60);
+        let x_2 = c_l_lean_order_term_u2293_00_closed_7();
+        let x_3 = ctor(7, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u21e8_00_closed_5 "Lean.Order.«term_⇨_»._closed_5" = {
+        let x_1 = c_l_lean_order_term_u21e8_00_closed_4();
+        let x_2 = c_l_lean_order_term_u21e8_00_closed_3();
+        let x_3 = c_l_lean_order_term_u2293_00_closed_3();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u21e8_00_closed_6 "Lean.Order.«term_⇨_»._closed_6" = {
+        let x_1 = c_l_lean_order_term_u21e8_00_closed_5();
+        let x_2 = boxed(61);
+        let x_3 = boxed(60);
+        let x_4 = c_l_lean_order_term_u21e8_00_closed_1();
+        let x_5 = ctor(4, [x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_5
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Order.term_⊓_", module = "Std.Internal.Order.Basic")] pub c_l_lean_order_term_u2293 "Lean.Order.«term_⊓_»" = {
+        let x_1 = c_l_lean_order_term_u2293_00_closed_10();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u2293_00_closed_0 "Lean.Order.«term_⊓_»._closed_0" = {
+        let x_1 = s("term_⊓_");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u2293_00_closed_1 "Lean.Order.«term_⊓_»._closed_1" = {
+        let x_1 = c_l_lean_order_term_u2293_00_closed_0();
+        let x_2 = c_l_lean_order_term_u22a4_closed_1();
+        let x_3 = c_l_lean_order_term_u22a4_closed_0();
+        let x_4 = f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone());
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u2293_00_closed_10 "Lean.Order.«term_⊓_»._closed_10" = {
+        let x_1 = c_l_lean_order_term_u2293_00_closed_9();
+        let x_2 = boxed(70);
+        let x_3 = c_l_lean_order_term_u2293_00_closed_1();
+        let x_4 = ctor(4, [x_3.clone(), x_2.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u2293_00_closed_2 "Lean.Order.«term_⊓_»._closed_2" = {
+        let x_1 = s("andthen");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u2293_00_closed_4 "Lean.Order.«term_⊓_»._closed_4" = {
+        let x_1 = s(" ⊓ ");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u2293_00_closed_5 "Lean.Order.«term_⊓_»._closed_5" = {
+        let x_1 = c_l_lean_order_term_u2293_00_closed_4();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u2293_00_closed_6 "Lean.Order.«term_⊓_»._closed_6" = {
+        let x_1 = s("term");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u2293_00_closed_7 "Lean.Order.«term_⊓_»._closed_7" = {
+        let x_1 = c_l_lean_order_term_u2293_00_closed_6();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u2293_00_closed_8 "Lean.Order.«term_⊓_»._closed_8" = {
+        let x_1 = boxed(71);
+        let x_2 = c_l_lean_order_term_u2293_00_closed_7();
+        let x_3 = ctor(7, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u2293_00_closed_9 "Lean.Order.«term_⊓_»._closed_9" = {
+        let x_1 = c_l_lean_order_term_u2293_00_closed_8();
+        let x_2 = c_l_lean_order_term_u2293_00_closed_5();
+        let x_3 = c_l_lean_order_term_u2293_00_closed_3();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Order.term_⊔_", module = "Std.Internal.Order.Basic")] pub c_l_lean_order_term_u2294 "Lean.Order.«term_⊔_»" = {
+        let x_1 = c_l_lean_order_term_u2294_00_closed_6();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u2294_00_closed_0 "Lean.Order.«term_⊔_»._closed_0" = {
+        let x_1 = s("term_⊔_");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u2294_00_closed_1 "Lean.Order.«term_⊔_»._closed_1" = {
+        let x_1 = c_l_lean_order_term_u2294_00_closed_0();
+        let x_2 = c_l_lean_order_term_u22a4_closed_1();
+        let x_3 = c_l_lean_order_term_u22a4_closed_0();
+        let x_4 = f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone());
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u2294_00_closed_2 "Lean.Order.«term_⊔_»._closed_2" = {
+        let x_1 = s(" ⊔ ");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u2294_00_closed_3 "Lean.Order.«term_⊔_»._closed_3" = {
+        let x_1 = c_l_lean_order_term_u2294_00_closed_2();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u2294_00_closed_4 "Lean.Order.«term_⊔_»._closed_4" = {
+        let x_1 = boxed(66);
+        let x_2 = c_l_lean_order_term_u2293_00_closed_7();
+        let x_3 = ctor(7, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u2294_00_closed_5 "Lean.Order.«term_⊔_»._closed_5" = {
+        let x_1 = c_l_lean_order_term_u2294_00_closed_4();
+        let x_2 = c_l_lean_order_term_u2294_00_closed_3();
+        let x_3 = c_l_lean_order_term_u2293_00_closed_3();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u2294_00_closed_6 "Lean.Order.«term_⊔_»._closed_6" = {
+        let x_1 = c_l_lean_order_term_u2294_00_closed_5();
+        let x_2 = boxed(65);
+        let x_3 = c_l_lean_order_term_u2294_00_closed_1();
+        let x_4 = ctor(4, [x_3.clone(), x_2.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Order.term⌜_⌝", module = "Std.Internal.Order.Basic")] pub c_l_lean_order_term_u231c_u231d "Lean.Order.«term⌜_⌝»" = {
+        let x_1 = c_l_lean_order_term_u231c_u231d_closed_8();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u231c_u231d_closed_0 "Lean.Order.«term⌜_⌝»._closed_0" = {
+        let x_1 = s("term⌜_⌝");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u231c_u231d_closed_1 "Lean.Order.«term⌜_⌝»._closed_1" = {
+        let x_1 = c_l_lean_order_term_u231c_u231d_closed_0();
+        let x_2 = c_l_lean_order_term_u22a4_closed_1();
+        let x_3 = c_l_lean_order_term_u22a4_closed_0();
+        let x_4 = f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone());
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u231c_u231d_closed_2 "Lean.Order.«term⌜_⌝»._closed_2" = {
+        let x_1 = s("⌜");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u231c_u231d_closed_3 "Lean.Order.«term⌜_⌝»._closed_3" = {
+        let x_1 = c_l_lean_order_term_u231c_u231d_closed_2();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u231c_u231d_closed_4 "Lean.Order.«term⌜_⌝»._closed_4" = {
+        let x_1 = c_l_lean_order_term_u2a05_x2c_00_closed_8();
+        let x_2 = c_l_lean_order_term_u231c_u231d_closed_3();
+        let x_3 = c_l_lean_order_term_u2293_00_closed_3();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u231c_u231d_closed_5 "Lean.Order.«term⌜_⌝»._closed_5" = {
+        let x_1 = s("⌝");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u231c_u231d_closed_6 "Lean.Order.«term⌜_⌝»._closed_6" = {
+        let x_1 = c_l_lean_order_term_u231c_u231d_closed_5();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u231c_u231d_closed_7 "Lean.Order.«term⌜_⌝»._closed_7" = {
+        let x_1 = c_l_lean_order_term_u231c_u231d_closed_6();
+        let x_2 = c_l_lean_order_term_u231c_u231d_closed_4();
+        let x_3 = c_l_lean_order_term_u2293_00_closed_3();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u231c_u231d_closed_8 "Lean.Order.«term⌜_⌝»._closed_8" = {
+        let x_1 = c_l_lean_order_term_u231c_u231d_closed_7();
+        let x_2 = boxed(1024);
+        let x_3 = c_l_lean_order_term_u231c_u231d_closed_1();
+        let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
 }

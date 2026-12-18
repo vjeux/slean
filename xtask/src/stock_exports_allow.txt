@@ -545,10 +545,6 @@ l___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_instMonadFVarSubst
 l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_CtorFieldInfo_instToFormat  # pending port: Lean.Compiler.LCNF.ToImpureType (IR)
 l_Lean_instBEqInstanceChange  # pending port: Lean.CoreM (elaborator core)
 l___private_Lean_CoreM_0__Lean_supportedRecursors  # pending port: Lean.CoreM (elaborator core)
-l___private_Lean_Data_Html_CharRef_0__Lean_Html_namedCharRefData  # pending port: Lean.Data.Html.CharRef (md-foundations)
-l_Lean_Elab_Html_htmlCmd  # pending port: Lean.Data.Html.Elab (md-foundations)
-l___private_Lean_Data_Html_Spec_0__Lean_Html_voidElements  # pending port: Lean.Data.Html.Spec (md-foundations)
-l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_elementWith_expected  # pending port: Lean.Data.Html.Syntax (md-foundations)
 l_Lean_Json_json_x2d____1  # pending port: Lean.Data.Json.Elab (frontend)
 l_Lean_Json_json_x5b___x5d  # pending port: Lean.Data.Json.Elab (frontend)
 l_Lean_Json_json_x7b___x7d  # pending port: Lean.Data.Json.Elab (frontend)
@@ -1049,10 +1045,6 @@ l_Std_Http_Internal_Test_r505  # computed by the executable's or plugin's shim (
 l_Std_Http_Internal_instTransportClient  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Transport
 l_Std_Http_Internal_instTransportServer  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Transport
 l_Std_Http_instTransportClient  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Transport
-l_Lean_Order_term___u21e8__  # pending port: Std.Internal.Order.Basic (md-foundations)
-l_Lean_Order_term___u2293__  # pending port: Std.Internal.Order.Basic (md-foundations)
-l_Lean_Order_term___u2294__  # pending port: Std.Internal.Order.Basic (md-foundations)
-l_Lean_Order_term_u231c___u231d  # pending port: Std.Internal.Order.Basic (md-foundations)
 l___private_Std_Internal_UV_Signal_0__Std_Internal_UV_SignalImpl  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Internal.UV.Signal
 l___private_Std_Internal_UV_TCP_0__Std_Internal_UV_TCP_SocketImpl  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Internal.UV.TCP
 l___private_Std_Internal_UV_Timer_0__Std_Internal_UV_TimerImpl  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Internal.UV.Timer
@@ -1093,17 +1085,6 @@ l_Lean_Parser_Tactic_mcasesPat_x28___x29  # pending port: Std.Tactic.Do.Syntax (
 l_Lean_Parser_Tactic_mrefinePat_u231c___u231d  # pending port: Std.Tactic.Do.Syntax (perf-jit)
 l_Lean_Parser_Tactic_mrefinePat_u27e8___u27e9  # pending port: Std.Tactic.Do.Syntax (perf-jit)
 l_Lean_Parser_Tactic_mrefinePat_x28___x29  # pending port: Std.Tactic.Do.Syntax (perf-jit)
-l_Std_Time_termDate_x28___x29  # pending port: Std.Time.Notation (md-foundations)
-l_Std_Time_termDatetime_x28___x29  # pending port: Std.Time.Notation (md-foundations)
-l_Std_Time_termOffset_x28___x29  # pending port: Std.Time.Notation (md-foundations)
-l_Std_Time_termTime_x28___x29  # pending port: Std.Time.Notation (md-foundations)
-l_Std_Time_termTimezone_x28___x29  # pending port: Std.Time.Notation (md-foundations)
-l_Std_Time_termZoned_x28___x29  # pending port: Std.Time.Notation (md-foundations)
-l_Std_Time_termZoned_x28___x2c___x29  # pending port: Std.Time.Notation (md-foundations)
-l_Std_Time_termDatespec_x28___x29  # pending port: Std.Time.Notation.Spec (md-foundations)
-l_Std_Time_termDatespec_x28___x2c___x29  # pending port: Std.Time.Notation.Spec (md-foundations)
-l___private_Std_Time_Zoned_Database_TzIf_0__Std_Time_TimeZone_TZif_termInt32  # pending port: Std.Time.Zoned.Database.TzIf (md-foundations)
-l___private_Std_Time_Zoned_Database_TzIf_0__Std_Time_TimeZone_TZif_termInt64  # pending port: Std.Time.Zoned.Database.TzIf (md-foundations)
 l_Std_WP_termEStack_u27e8___u27e9  # pending port: Std.WP.EStack (perf-jit)
 l_Std_WP_termEstack_u27e8___u27e9  # pending port: Std.WP.EStack (perf-jit)
 l_Std_WP_Id_instWPMonad  # pending port: Std.WP.Monad.Instances (perf-jit)

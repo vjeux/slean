@@ -177,7 +177,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { pub(crate) c_l_std_sat_aig_cache_empty_auto_1_closed_2 "Std.Sat.AIG.Cache.empty._auto_1._closed_2" = { s("Tactic") } }
     lean_obj::lean_const! { pub(crate) c_l_std_sat_aig_cache_empty_auto_1_closed_5 "Std.Sat.AIG.Cache.empty._auto_1._closed_5" = { let _x_1 = nat(0); obj(lean_obj::LArray::<lean_obj::Obj>::new()) } }
     lean_obj::lean_const! { pub(crate) c_l_std_sat_aig_cache_empty_auto_1_closed_9 "Std.Sat.AIG.Cache.empty._auto_1._closed_9" = { let x_1 = s("null"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Sat.AIG.«term⟦_,_,_⟧»", module = "Std.Sat.AIG.Basic")] pub c_l_std_sat_aig_term_u27e6_x2c_x2c_u27e7 "Std.Sat.AIG.«term⟦_,_,_⟧»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Sat.AIG.term⟦_,_,_⟧", module = "Std.Sat.AIG.Basic")] pub c_l_std_sat_aig_term_u27e6_x2c_x2c_u27e7 "Std.Sat.AIG.«term⟦_,_,_⟧»" = {
         let x_1 = c_l_std_sat_aig_term_u27e6_x2c_x2c_u27e7_closed_5();
         x_1
     } }
@@ -221,7 +221,7 @@ pub mod lean_consts {
         let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
         x_4
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Sat.AIG.«term⟦_,_⟧»", module = "Std.Sat.AIG.Basic")] pub c_l_std_sat_aig_term_u27e6_x2c_u27e7 "Std.Sat.AIG.«term⟦_,_⟧»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Sat.AIG.term⟦_,_⟧", module = "Std.Sat.AIG.Basic")] pub c_l_std_sat_aig_term_u27e6_x2c_u27e7 "Std.Sat.AIG.«term⟦_,_⟧»" = {
         let x_1 = c_l_std_sat_aig_term_u27e6_x2c_u27e7_closed_20();
         x_1
     } }

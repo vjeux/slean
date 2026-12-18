@@ -34,8 +34,9 @@ fn is_non_character_u(c: u32) -> bool {
     (0xFDD0..=0xFDEF).contains(&c) || (c & 0xFFFE == 0xFFFE && c <= 0x10FFFF)
 }
 
-/// `namedCharRefData`: the table of HTML named character references, separated by spaces.
-static NAMED_CHAR_REF_DATA: &str = "AElig Æ \
+/// `namedCharRefData`: the table of HTML named character references, separated by spaces (a
+/// `const`, so that `const-check` reads `lean_consts`' copy of the global from it).
+const NAMED_CHAR_REF_DATA: &str = "AElig Æ \
 AMP & \
 Aacute Á \
 Abreve Ă \
@@ -3038,6 +3039,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
         pap fn p_l_lean_insttoexprhtml_toexpr_0() -> lean_obj::closure::Closure = "l_Lean_instToExprHtml_toExpr" / 1;
     }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.CharRef.0.Lean.Html.namedCharRefData", module = "Lean.Data.Html.CharRef")] pub c_l_private_lean_data_html_charref_0_lean_html_namedcharrefdata "_private.Lean.Data.Html.CharRef.0.Lean.Html.namedCharRefData" = { s(super::NAMED_CHAR_REF_DATA) } }
     lean_obj::lean_const! { pub(crate) c_l_lean_instimpl_closed_2_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_148 "Lean.instImpl._closed_2._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.148" = {
         let x_1 = s("Html");
         let x_2 = s("Lean");
@@ -3052,6 +3054,98 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instTypeNameHtml", module = "Lean.Data.Html.Basic")] pub c_l_lean_insttypenamehtml "Lean.instTypeNameHtml" = { c_l_lean_instimpl_closed_2_00_x40_lean_data_html_basic_2686543190_hygctx_hyg_148() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.148", module = "Lean.Data.Html.Basic")] pub c_lean_instimpl_lean_data_html_basic_2686543190_hygctx_hyg_148 "Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.148" = { lean_obj::Value::into_obj(crate::data::names::printed_name("Lean.Html")) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Spec.0.Lean.Html.voidElements", module = "Lean.Data.Html.Spec")] pub c_l_private_lean_data_html_spec_0_lean_html_voidelements "_private.Lean.Data.Html.Spec.0.Lean.Html.voidElements" = {
+        let x_1 = c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_14();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_0 "_private.Lean.Data.Html.Spec.0.Lean.Html.voidElements._closed_0" = {
+        let x_1 = s("area");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_1 "_private.Lean.Data.Html.Spec.0.Lean.Html.voidElements._closed_1" = {
+        let x_1 = s("base");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_10 "_private.Lean.Data.Html.Spec.0.Lean.Html.voidElements._closed_10" = {
+        let x_1 = s("param");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_11 "_private.Lean.Data.Html.Spec.0.Lean.Html.voidElements._closed_11" = {
+        let x_1 = s("source");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_12 "_private.Lean.Data.Html.Spec.0.Lean.Html.voidElements._closed_12" = {
+        let x_1 = s("track");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_13 "_private.Lean.Data.Html.Spec.0.Lean.Html.voidElements._closed_13" = {
+        let x_1 = s("wbr");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_14 "_private.Lean.Data.Html.Spec.0.Lean.Html.voidElements._closed_14" = {
+        let x_1 = c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_13();
+        let x_2 = c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_12();
+        let x_3 = c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_11();
+        let x_4 = c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_10();
+        let x_5 = c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_9();
+        let x_6 = c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_8();
+        let x_7 = c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_7();
+        let x_8 = c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_6();
+        let x_9 = c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_5();
+        let x_10 = c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_4();
+        let x_11 = c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_3();
+        let x_12 = c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_2();
+        let x_13 = c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_1();
+        let x_14 = c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_0();
+        let x_16 = obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let x_17 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_16.clone()).push(x_14.clone()));
+        let x_18 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_17.clone()).push(x_13.clone()));
+        let x_19 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_18.clone()).push(x_12.clone()));
+        let x_20 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_19.clone()).push(x_11.clone()));
+        let x_21 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_20.clone()).push(x_10.clone()));
+        let x_22 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_21.clone()).push(x_9.clone()));
+        let x_23 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_22.clone()).push(x_8.clone()));
+        let x_24 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_23.clone()).push(x_7.clone()));
+        let x_25 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_24.clone()).push(x_6.clone()));
+        let x_26 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_25.clone()).push(x_5.clone()));
+        let x_27 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_26.clone()).push(x_4.clone()));
+        let x_28 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_27.clone()).push(x_3.clone()));
+        let x_29 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_28.clone()).push(x_2.clone()));
+        let x_30 = obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_29.clone()).push(x_1.clone()));
+        x_30
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_2 "_private.Lean.Data.Html.Spec.0.Lean.Html.voidElements._closed_2" = {
+        let x_1 = s("br");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_3 "_private.Lean.Data.Html.Spec.0.Lean.Html.voidElements._closed_3" = {
+        let x_1 = s("col");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_4 "_private.Lean.Data.Html.Spec.0.Lean.Html.voidElements._closed_4" = {
+        let x_1 = s("embed");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_5 "_private.Lean.Data.Html.Spec.0.Lean.Html.voidElements._closed_5" = {
+        let x_1 = s("hr");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_6 "_private.Lean.Data.Html.Spec.0.Lean.Html.voidElements._closed_6" = {
+        let x_1 = s("img");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_7 "_private.Lean.Data.Html.Spec.0.Lean.Html.voidElements._closed_7" = {
+        let x_1 = s("input");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_8 "_private.Lean.Data.Html.Spec.0.Lean.Html.voidElements._closed_8" = {
+        let x_1 = s("link");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_data_html_spec_0_lean_html_voidelements_closed_9 "_private.Lean.Data.Html.Spec.0.Lean.Html.voidElements._closed_9" = {
+        let x_1 = s("meta");
+        x_1
+    } }
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

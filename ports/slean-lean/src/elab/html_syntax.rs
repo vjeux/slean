@@ -2145,6 +2145,40 @@ pub mod lean_consts {
         let x_1 = 123u32;
         boxed(x_1 as usize)
     } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.elementWith.expected", module = "Lean.Data.Html.Syntax")] pub c_l_private_lean_data_html_syntax_0_lean_html_syntax_elementwith_expected "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.elementWith.expected" = {
+        let x_1 = c_l_private_lean_data_html_syntax_0_lean_html_syntax_elementwith_expected_closed_5();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_data_html_syntax_0_lean_html_syntax_elementwith_expected_closed_0 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.elementWith.expected._closed_0" = {
+        let x_1 = s("attribute");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_data_html_syntax_0_lean_html_syntax_elementwith_expected_closed_1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.elementWith.expected._closed_1" = {
+        let x_1 = s("'/>'");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_data_html_syntax_0_lean_html_syntax_elementwith_expected_closed_2 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.elementWith.expected._closed_2" = {
+        let x_1 = s("'>'");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_data_html_syntax_0_lean_html_syntax_elementwith_expected_closed_3 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.elementWith.expected._closed_3" = {
+        let x_1 = boxed(0);
+        let x_2 = c_l_private_lean_data_html_syntax_0_lean_html_syntax_elementwith_expected_closed_2();
+        let x_3 = ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_data_html_syntax_0_lean_html_syntax_elementwith_expected_closed_4 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.elementWith.expected._closed_4" = {
+        let x_1 = c_l_private_lean_data_html_syntax_0_lean_html_syntax_elementwith_expected_closed_3();
+        let x_2 = c_l_private_lean_data_html_syntax_0_lean_html_syntax_elementwith_expected_closed_1();
+        let x_3 = ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_private_lean_data_html_syntax_0_lean_html_syntax_elementwith_expected_closed_5 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.elementWith.expected._closed_5" = {
+        let x_1 = c_l_private_lean_data_html_syntax_0_lean_html_syntax_elementwith_expected_closed_4();
+        let x_2 = c_l_private_lean_data_html_syntax_0_lean_html_syntax_elementwith_expected_closed_0();
+        let x_3 = ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
