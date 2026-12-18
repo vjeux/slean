@@ -238,7 +238,7 @@ fn references_task_states_and_directory_entries() {
     use slean_init::system::init::system::st;
     init();
     let r = lean_types::externs::init::system::st::prim_mk_ref::<Obj, Obj>(Obj::boxed(1));
-    st::prim_ref_set(&r, Obj::boxed(2));
+    lean_types::externs::init::system::st::r_ref_set(&r, Obj::boxed(2));
     assert_eq!(
         lean_types::externs::init::system::st::r_ref_get_(&r).unbox(),
         Some(2)
