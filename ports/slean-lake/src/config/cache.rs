@@ -383,10 +383,7 @@ pub fn read_outputs_q(cache: Obj, scope: LString, input_hash: u64, log: Obj) -> 
             match parsed {
                 Ok(out) => Ok(LOption::from_option(out).into_obj()),
                 Err(e) => {
-                    log.push(
-                        crate::util::elog::WARNING,
-                        &format!("{ps}: invalid JSON: {e}"),
-                    );
+                    log.push(WARNING, &format!("{ps}: invalid JSON: {e}"));
                     Ok(LOption::<Obj>::none().into_obj())
                 }
             }
@@ -709,15 +706,6 @@ pub fn revision_url(rev: &LString, s: Obj, scope: Obj, platform: Obj, toolchain:
     LString::new(&url)
 }
 
-/// `Lake.CacheService.tmpPath path`: `path.tmp`.
-#[lean_obj::lean_export("_private.Lake.Config.Cache.0.Lake.CacheService.tmpPath")]
-pub fn tmp_path(p: FilePath) -> FilePath {
-    path(crate::config::module::add_extension(
-        p.to_string().as_str(),
-        "tmp",
-    ))
-}
-
 // ----- Cache maps (`Std.HashMap Hash CacheMap.Entry`, updated with lean-containers into the
 // structure Lean's insertion builds) and cache references. An entry holds its output data and
 // a byte, `platformIndependent`.
@@ -778,21 +766,14 @@ pub fn cache_ref_get_q(h: u64, cache: &Obj) -> LOption<Json> {
 // `kind` byte (0 `get`, 1 `put`); a `TransferState` `numSuccesses` and the `didError` byte.
 
 use crate::load::resolve::{Lio, Logger, join_rel};
+use crate::util::elog::WARNING;
 use lean_obj::LArray;
-use lean_types::Prod;
 use lean_types::containers::BoxedApi;
 use lean_types::containers::ProdApi;
 use lean_types::init::prelude::{Except, ExceptApi, ExceptView};
 use lean_types::init::system::io::{
     Child, ChildApi, OutputApi, SpawnArgs, Stdio, StdioConfig, StdioConfigApi,
 };
-
-const WARNING: u8 = 2;
-
-lean_obj::import! {
-    /// `Lake.Hash.ofByteArray`.
-    fn hash_of_byte_array(bytes: &lean_types::ByteArray) -> u64 = "l_Lake_Hash_ofByteArray";
-}
 
 /// A `Nat` object.
 fn nat_obj(n: u64) -> Obj {
@@ -1820,15 +1801,13 @@ fn handle_failure_in(
         url.as_str()
     );
     if kind == 0 {
-        let tmp = tmp_path(p.clone());
         // Response bodies of 404s are ignored.
         if !matches!(code, Ok(c) if *c == Nat::from_u64(404)) {
             if let Ok(size) = obj_get(out, "size_download", json_nat) {
                 if size > Nat::from_u64(0) {
                     if let Ok(ty) = obj_get(out, "content_type", json_get_str) {
                         if ty.as_str() != artifact_content_type().as_str() {
-                            if let Ok(resp) = slean_init::system::init::system::io::read_file(&tmp)
-                            {
+                            if let Ok(resp) = slean_init::system::init::system::io::read_file(p) {
                                 msg = format!("{msg}\nunexpected response:\n{}", resp.as_str());
                             }
                         }
@@ -1836,6 +1815,7 @@ fn handle_failure_in(
                 }
             }
         }
+        lg.io(crate::util::io::remove_file_if_exists(p))?;
     } else if let Ok(size) = obj_get(out, "size_download", json_nat) {
         if size > Nat::from_u64(0) {
             // `size.toUSize`: wraps past the word size.
@@ -1855,7 +1835,7 @@ fn handle_failure_in(
 }
 
 /// `monitorTransfer.handleFailure info code? out line` (private): the failed transfer's error,
-/// with the response when it is not an artifact.
+/// with the response when it is not an artifact (a failed download's file removed).
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
     "_private.Lake.Config.Cache.0.Lake.CacheService.monitorTransfer.handleFailure",
@@ -1866,7 +1846,7 @@ fn handle_failure_in(
 pub fn monitor_transfer_handle_failure(
     cfg: Obj,
     h_out: &Obj,
-    info: Obj,
+    info: &Obj,
     code: Except<LString, Nat>,
     out: &Raw<LString, Json>,
     line: LString,
@@ -1882,7 +1862,7 @@ pub fn monitor_transfer_handle_failure(
         &lg,
         &cfg,
         h_out,
-        &info,
+        info,
         &code,
         out,
         line.as_str(),
@@ -1890,133 +1870,43 @@ pub fn monitor_transfer_handle_failure(
     .map(|()| Obj::boxed(0))
 }
 
-/// `monitorTransfer.handleTransfer` in a running `LoggerIO` port, on the state `s`.
-#[allow(clippy::too_many_arguments)]
-fn handle_transfer_in(
-    lg: &Logger<'_>,
-    cfg: &Obj,
-    h_out: &Obj,
-    info: &Obj,
-    code: &Nat,
-    out: &Obj,
-    line: &str,
-    s: &mut TransferState,
-) -> Lio<()> {
+/// A completed transfer (status 200 or 201) in `monitorTransfer`, on the state `s`: a download is
+/// checked against its hash (a mismatched file removed) and copied to its extra paths. Failing
+/// I/O fails the whole monitor, as Lake's (`StateT TransferState LoggerIO`) does.
+fn transfer_completed(lg: &Logger<'_>, cfg: &Obj, info: &Obj, s: &mut TransferState) -> Lio<()> {
     let (kind, scope, _, _) = config_parts(cfg);
     let (url, hash, p, extra_paths) = info_parts(info);
+    let action = if kind == 0 { "downloaded" } else { "uploaded" };
+    lg.info(&format!(
+        "{}: {action} artifact {}\n  local path: {}\n  remote URL: {}",
+        scope_name(scope),
+        hash_str(hash),
+        p.to_string().as_str(),
+        url.as_str()
+    ));
     if kind != 0 {
-        lg.info(&format!(
-            "{}: uploaded artifact {}\n  local path: {}\n  remote URL: {}",
-            scope_name(scope),
-            hash_str(hash),
-            p.to_string().as_str(),
-            url.as_str()
-        ));
         s.succeeded();
         return Ok(());
     }
-    let log_download = || {
-        lg.info(&format!(
-            "{}: downloaded artifact {}\n  local path: {}\n  remote URL: {}",
-            scope_name(scope),
-            hash_str(hash),
-            p.to_string().as_str(),
-            url.as_str()
-        ))
-    };
-    let tmp = tmp_path(p.clone());
-    match slean_init::system::init::system::io::read_bin_file(&tmp) {
-        Ok(contents) => {
-            log_download();
-            let actual = hash_of_byte_array(&contents);
-            if actual != hash {
-                lg.log(
-                    crate::util::elog::ERROR,
-                    &format!(
-                        "{}: downloaded artifact hash mismatch, got {}",
-                        tmp.to_string().as_str(),
-                        hash_str(actual)
-                    ),
-                );
-                s.did_error = true;
-            } else if let Err(e) = lean_types::externs::init::system::io::rename(&tmp, p) {
-                let e = slean_init::system::init::system::io_error::to_string(e);
-                lg.log(
-                    crate::util::elog::ERROR,
-                    &format!(
-                        "{}: failed to persist temporary artifact: {}",
-                        p.to_string().as_str(),
-                        e.as_str()
-                    ),
-                );
-                s.did_error = true;
-            } else {
-                // No intra-cache hard links (they break permissions and pruning): copies.
-                for extra in extra_paths.iter() {
-                    if let Err(e) =
-                        slean_init::system::init::system::io::write_bin_file(extra, &contents)
-                    {
-                        let e = slean_init::system::init::system::io_error::to_string(e);
-                        lg.log(
-                            crate::util::elog::ERROR,
-                            &format!(
-                                "{}: failed to copy artifact: {}",
-                                extra.to_string().as_str(),
-                                e.as_str()
-                            ),
-                        );
-                        s.did_error = true;
-                    }
-                }
-                s.succeeded();
-            }
-            Ok(())
+    let actual = lg.io(crate::build::trace::compute_file_hash(p, false))?;
+    if actual != hash {
+        lg.log(
+            crate::util::elog::ERROR,
+            &format!(
+                "{}: downloaded artifact hash mismatch, got {}",
+                p.to_string().as_str(),
+                hash_str(actual)
+            ),
+        );
+        lg.io(lean_types::externs::init::system::io::remove_file(p))?;
+        s.did_error = true;
+    } else {
+        if !extra_paths.is_empty() {
+            lg.io(create_extra_paths(p, extra_paths))?;
         }
-        Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => {
-            handle_failure_in(lg, cfg, h_out, info, &Ok(code.clone()), out, line)?;
-            s.did_error = true;
-            Ok(())
-        }
-        Err(e) => {
-            log_download();
-            let e = slean_init::system::init::system::io_error::to_string(e);
-            lg.log(
-                crate::util::elog::ERROR,
-                &format!(
-                    "{}: failed to read downloaded artifact: {}",
-                    tmp.to_string().as_str(),
-                    e.as_str()
-                ),
-            );
-            s.did_error = true;
-            Ok(())
-        }
+        s.succeeded();
     }
-}
-
-/// `monitorTransfer.handleTransfer info code out line` (private, `StateT TransferState
-/// LoggerIO`): a completed transfer (a download checked against its hash and moved into place).
-#[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export(
-    "_private.Lake.Config.Cache.0.Lake.CacheService.monitorTransfer.handleTransfer",
-    io,
-    boxed
-)]
-pub fn monitor_transfer_handle_transfer(
-    cfg: Obj,
-    h_out: &Obj,
-    info: Obj,
-    code: Nat,
-    out: &Raw<LString, Json>,
-    line: LString,
-    s: Obj,
-    logger: &Obj,
-) -> Result<Prod<Obj, Obj>, Obj> {
-    let lg = Logger(logger);
-    let out = out.as_obj();
-    let mut st = TransferState::of(&s);
-    let r = handle_transfer_in(&lg, &cfg, h_out, &info, &code, out, line.as_str(), &mut st);
-    lio_ret(r).map(|()| Prod::new(Obj::boxed(0), st.into_obj()))
+    Ok(())
 }
 
 /// `monitorTransfer` in a running `LoggerIO` port: each curl report line until a blank one.
@@ -2048,23 +1938,15 @@ fn monitor_in(
                     s.did_error = true;
                     continue;
                 };
-                // `.ok none` or `.ok (some 0)`.
-                let exit_ok = obj_get_q(&out, "exitcode", json_nat)
-                    .is_ok_and(|c| c.is_none_or(|c| c.is_zero()));
-                if exit_ok {
-                    match obj_get(&out, "http_code", json_nat) {
-                        Ok(code) if code == Nat::from_u64(200) || code == Nat::from_u64(201) => {
-                            handle_transfer_in(lg, cfg, h_out, &info, &code, &out, line, &mut s)?;
-                        }
-                        code => {
-                            handle_failure_in(lg, cfg, h_out, &info, &code, &out, line)?;
-                            s.did_error = true;
-                        }
+                // Lake v4.33.1 reads no `exitcode`: the status code alone decides.
+                match obj_get(&out, "http_code", json_nat) {
+                    Ok(code) if code == Nat::from_u64(200) || code == Nat::from_u64(201) => {
+                        transfer_completed(lg, cfg, &info, &mut s)?;
                     }
-                } else {
-                    let code = obj_get(&out, "http_code", json_nat);
-                    handle_failure_in(lg, cfg, h_out, &info, &code, &out, line)?;
-                    s.did_error = true;
+                    code => {
+                        handle_failure_in(lg, cfg, h_out, &info, &code, &out, line)?;
+                        s.did_error = true;
+                    }
                 }
             }
             Err(e) => {
@@ -2123,10 +2005,8 @@ fn transfer_in(lg: &Logger<'_>, cfg: &Obj) -> Lio<()> {
         let args: Vec<String> = if kind == 0 {
             for info in infos.iter() {
                 let (url, _, p, _) = info_parts(info);
-                let tmp = tmp_path(p.clone());
-                lg.io(crate::util::io::remove_file_if_exists(&tmp))?;
                 put(format!("url = {}", q(url.as_str())))?;
-                put(format!("-o {}", q(tmp.to_string().as_str())))?;
+                put(format!("-o {}", q(p.to_string().as_str())))?;
             }
             lg.io(lean_types::externs::init::system::io::flush(h))?;
             strs(&[
@@ -2190,14 +2070,14 @@ fn transfer_in(lg: &Logger<'_>, cfg: &Obj) -> Lio<()> {
         let stdout = lg.io(slean_init::system::init::system::io::handle_read_to_end(
             child.stdout(),
         ))?;
-        let mut did_error = s.did_error;
+        // Lake v4.33.1 logs these errors but fails on the monitor's `didError` alone: missing
+        // successes or curl's exit code do not fail the transfer by themselves.
         if s.num_successes < Nat::from_u64(infos.len() as u64) {
             let action = if kind == 0 { "download" } else { "upload" };
             lg.log(
                 crate::util::elog::ERROR,
                 &format!("{}: failed to {action} some artifacts", scope_name(scope)),
             );
-            did_error = true;
         }
         if !stdout.as_str().is_empty() {
             lg.warning(&format!(
@@ -2211,9 +2091,8 @@ fn transfer_in(lg: &Logger<'_>, cfg: &Obj) -> Lio<()> {
                 crate::util::elog::ERROR,
                 &format!("{}: curl exited with code {rc}", scope_name(scope)),
             );
-            did_error = true;
         }
-        if did_error { Err(()) } else { Ok(()) }
+        if s.did_error { Err(()) } else { Ok(()) }
     })
 }
 
@@ -2230,17 +2109,15 @@ pub fn transfer_artifacts(cfg: Obj, logger: &Obj) -> Result<Obj, Obj> {
     lio_ret(transfer_in(&lg, &cfg)).map(|()| Obj::boxed(0))
 }
 
-/// `downloadArtifacts.createExtraPaths path extraPaths` (private): copies of the artifact.
+/// `createExtraPaths path extraPaths` (private): copies of the artifact (no intra-cache hard
+/// links, which break permissions and pruning).
 #[lean_obj::lean_export(
-    "_private.Lake.Config.Cache.0.Lake.CacheService.downloadArtifacts.createExtraPaths",
+    "_private.Lake.Config.Cache.0.Lake.CacheService.createExtraPaths",
     io,
     boxed,
     types(ret = "()")
 )]
-pub fn download_artifacts_create_extra_paths(
-    p: &FilePath,
-    extra_paths: &LArray<FilePath>,
-) -> Result<Obj, IoError> {
+pub fn create_extra_paths(p: &FilePath, extra_paths: &LArray<FilePath>) -> Result<Obj, IoError> {
     let contents = slean_init::system::init::system::io::read_bin_file(p)?;
     for extra in extra_paths.iter() {
         slean_init::system::init::system::io::write_bin_file(extra, &contents)?;
@@ -2424,7 +2301,7 @@ fn download_artifacts_in(
         let keep = if extras.is_empty() {
             !slean_init::system::init::system::io::path_exists(p)
         } else {
-            match download_artifacts_create_extra_paths(p, extras) {
+            match create_extra_paths(p, extras) {
                 Ok(_) => false,
                 Err(e) if matches!(e.view(), IoErrorView::NoFileOrDirectory { .. }) => true,
                 Err(e) => {
