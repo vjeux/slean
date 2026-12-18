@@ -464,20 +464,11 @@ fn map_fields(
         let value = match c.field(1).ctor() {
             Some(v) => {
                 let val = <lean_types::lean::expr::Expr as Value>::from_obj(v.field(0).clone());
-                // `withOptions (pp.mvars.set · false)` (a violation report when recording deps).
-                let recording = lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx());
+                // `withOptions (pp.mvars.set · false)`.
                 let stx = crate::meta::synth_instance::with_options_unrestricted_meta(
                     m,
                     move |opts| {
-                        if recording {
-                            crate::env::globals::core_report_violation(opts)
-                        } else {
-                            crate::data::data::options::set_bool(
-                                opts,
-                                name(&["pp", "mvars"]),
-                                false,
-                            )
-                        }
+                        crate::data::data::options::set_bool(opts, name(&["pp", "mvars"]), false)
                     },
                     &|m| {
                         let empty = <lean_types::lean_std::data::tree_map::basic::TreeMap<

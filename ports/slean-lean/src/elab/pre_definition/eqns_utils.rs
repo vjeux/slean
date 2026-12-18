@@ -61,9 +61,8 @@ pub fn try_contradiction(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool>
     crate::tactic::meta::tactic::contradiction::exports::contradiction_core(m, mvar_id, config)
 }
 
-/// `withOptions f x` at `MetaM` (`CoreM`'s: the options, their flags and `maxRecDepth`, the
-/// kernel's diagnostics switched to match; the violation report when the core context records its
-/// dependencies).
+/// `withOptions f x` at `MetaM` (`CoreM`'s: the options, `diag` and `maxRecDepth` from them, the
+/// kernel's diagnostics switched to match).
 fn with_options_meta<T>(
     m: &mut MetaM<'_>,
     f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options
@@ -71,17 +70,6 @@ fn with_options_meta<T>(
     x: impl FnOnce(&mut MetaM<'_>) -> T,
 ) -> T {
     use crate::core::rt::CoreOps;
-    use lean_types::lean::core_m::ContextApi as _;
-    let recording = lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx());
-    let f: Box<
-        dyn FnOnce(
-            lean_types::lean::data::options::Options,
-        ) -> lean_types::lean::data::options::Options,
-    > = if recording {
-        Box::new(crate::core::rt::compat::report_violation)
-    } else {
-        Box::new(f)
-    };
     let ctx = m
         .inner_mut()
         .with_options_unrestricted(f, |core| core.ctx().clone());

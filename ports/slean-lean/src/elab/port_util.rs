@@ -269,26 +269,15 @@ pub(crate) fn meta_modify_env(
     m.state().update(|s| s.with_cache(empty));
 }
 
-/// `withOptions f x` in `TermElabM` (`MonadWithOptions CoreM` lifted): `Core.withOptionsUnrestricted`
-/// (options, their flags and `maxRecDepth`, the kernel's diagnostics switched to match), or the
-/// violation report when the core context records its dependencies.
+/// `withOptions f x` in `TermElabM` (`MonadWithOptions CoreM` lifted): the options, `diag` and
+/// `maxRecDepth` from them, the kernel's diagnostics switched to match.
 pub(crate) fn with_options_t<T>(
     m: &mut TermM<'_>,
     f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
     x: impl FnOnce(&mut TermM<'_>) -> T,
 ) -> T {
     use crate::core::rt::CoreOps;
-    let recording = lean_types::compat::core_ctx_is_recording_deps(m.inner().inner().ctx());
-    let f: Box<
-        dyn FnOnce(
-            lean_types::lean::data::options::Options,
-        ) -> lean_types::lean::data::options::Options,
-    > = if recording {
-        Box::new(crate::core::rt::compat::report_violation)
-    } else {
-        Box::new(f)
-    };
-    // the context `withOptionsUnrestricted` would run `x` in (its environment update happens now)
+    // the context `withOptions` runs `x` in (its environment update happens now)
     let ctx = m
         .inner_mut()
         .inner_mut()

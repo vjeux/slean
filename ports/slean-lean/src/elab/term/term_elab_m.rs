@@ -7335,23 +7335,11 @@ pub fn with_restore_or_save_full<A: Clone>(
         // Core
         let (a, core_saved) = match &reusable {
             Some((val, state)) => {
-                use lean_types::init::prelude::InhabitedApi as _;
-                if lean_types::compat::core_ctx_is_recording_deps(m.inner().inner().ctx()) {
-                    let _: lean_obj::Nat = lean_types::externs::init::prelude::panic_core(
-                        &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
-                        LString::new(
-                            "PANIC at Lean.Core.withRestoreOrSaveFull Lean.CoreM:559:4: assertion violation: !( __do_lift._@.Lean.CoreM.805701171._hygCtx._hyg.57.0 ).isRecordingDeps\n    ",
-                        ),
-                    );
-                    return Err(crate::lean_globals::lean::exception::INST_INHABITED_EXCEPTION
-                        .get()
-                        .default()
-                        .clone());
-                }
                 let saved: CoreSavedState = state.meta().core().clone();
                 let to_state = saved.to_state().clone();
                 m.inner_mut().inner_mut().state().update(|_| to_state);
-                let _ = slean_init::system::init::system::io::add_heartbeats(saved.passed_heartbeats());
+                let _ =
+                    slean_init::system::init::system::io::add_heartbeats(saved.passed_heartbeats());
                 (val.clone(), saved)
             }
             None => {

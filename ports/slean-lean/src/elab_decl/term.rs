@@ -439,25 +439,14 @@ pub(crate) fn with_exporting<T: Value>(
     crate::elab::mutual_def::with_exporting_term(m, is_exporting, |m| x(m))
 }
 
-/// `withOptions f x` in `TermElabM` (`MonadWithOptions CoreM` lifted: the options, their flags and
-/// `maxRecDepth`, the kernel's diagnostics switched to match; or the violation report when the
-/// core context records its dependencies).
+/// `withOptions f x` in `TermElabM` (`MonadWithOptions CoreM` lifted: the options, `diag` and
+/// `maxRecDepth` from them, the kernel's diagnostics switched to match).
 pub(crate) fn with_options<T>(
     m: &mut TermM<'_>,
     f: impl FnOnce(lean_types::lean::data::options::Options) -> lean_types::lean::data::options::Options,
     x: impl FnOnce(&mut TermM<'_>) -> T,
 ) -> T {
     use crate::core::rt::CoreOps;
-    let recording = lean_types::compat::core_ctx_is_recording_deps(m.inner().inner().ctx());
-    let f: Box<
-        dyn FnOnce(
-            lean_types::lean::data::options::Options,
-        ) -> lean_types::lean::data::options::Options,
-    > = if recording {
-        Box::new(crate::core::rt::compat::report_violation)
-    } else {
-        Box::new(f)
-    };
     let ctx = m
         .inner_mut()
         .inner_mut()
