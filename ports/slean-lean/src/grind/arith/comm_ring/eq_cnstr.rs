@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/EqCnstr.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/EqCnstr.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the ring solver's Gröbner basis procedure —
 //! equations and disequalities, their simplification by the basis, superposition, the basis and
 //! queue, implied equalities, the Rabinowitsch transformation of field disequalities, and the
@@ -14,18 +14,21 @@
 //! Safe code over lean-types handles; entries from
 //! export!.
 
+use super::arith_insts::RingArith;
 use super::non_comm::{
     get_term_non_comm_ring_id_q, get_term_non_comm_semiring_id_q, nc_get_ring, nc_get_ring_state,
-    nc_get_semiring_state,
+    nc_get_semiring, nc_get_semiring_state,
 };
 use super::proof::{
     diseq_cnstr_set_unsat, eq_cnstr_set_unsat, get_multiplier, propagate_eq,
-    set_non_comm_ring_diseq_unsat, set_non_comm_semiring_diseq_unsat, set_semiring_diseq_unsat,
+    set_char_one_diseq_unsat, set_non_comm_ring_diseq_unsat, set_non_comm_semiring_diseq_unsat,
+    set_semiring_diseq_unsat,
 };
 use super::reify::reify_q;
 use super::ring_m::{
-    check_coeff_dvd, check_max_degree, check_max_steps, get_comm_ring, get_comm_ring_state,
-    get_prime, get_term_ring_id_q, has_char, inc_steps, is_field, is_queue_empty, no_zero_divisors,
+    char_one_inst_q, check_coeff_dvd, check_max_degree, check_max_steps, get_comm_ring,
+    get_comm_ring_state, get_prime, get_term_ring_id_q, has_char, inc_steps, is_field,
+    is_queue_empty, no_zero_divisors,
 };
 use super::semiring_m::expr_denote_as_ring_expr as denote_as_ring_expr;
 use super::semiring_m::{get_comm_semiring, get_semiring_state, get_term_semiring_id_q};
@@ -109,6 +112,7 @@ name! {
     CLS_DEBUG_CHECK = "grind.debug.ring.check",
     DISEQ_TO_EQ = "Lean.Grind.CommRing.diseq_to_eq",
     DISEQ0_TO_EQ = "Lean.Grind.CommRing.diseq0_to_eq",
+    INST_IS_CHAR_P_Q = "Lean.Grind.Ring.OfSemiring.instIsCharPQOfAddRightCancel",
 }
 
 const MODULE: &str = "Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr";
@@ -306,22 +310,34 @@ fn to_semiring_expr_q(
 }
 
 /// `Mon.findSimp? k m`: an equation of the basis whose leading monomial divides `m` (and, with
-/// `checkCoeffDvd` in a ring with zero divisors, whose leading coefficient divides `k`).
+/// `checkCoeffDvd` in a ring with zero divisors, whose leading coefficient is at most `|k|` in
+/// absolute value). Among them, the first of those whose leading coefficient divides `k`, then
+/// of those with the fewest terms.
 #[lean_obj::lean_export("Lean.Grind.CommRing.Mon.findSimp?", boxed)]
 pub fn mon_find_simp_q(m: &mut RingM<'_>, k: &Int, mon: &Mon) -> Res<LOption<EqCnstr>> {
-    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
-    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
     let check_coeff = check_coeff_dvd(m)?;
     let no_zero_div = no_zero_divisors(m)?;
+    let mut best: Option<(EqCnstr, bool)> = None;
     let basis = get_comm_ring_state(m)?.basis().clone();
     for c in basis.iter() {
-        if (!check_coeff || no_zero_div || k.emod(&poly_lc(c.p())) == zero())
-            && poly_divides(c.p(), mon)
+        let lc = poly_lc(c.p());
+        // `c.p.lc ∣ k` (`Int.decidableDvd`: `k % c.p.lc = 0`).
+        let dvd = k.emod(&lc) == zero();
+        if (!check_coeff || no_zero_div || lc.nat_abs() <= k.nat_abs()) && poly_divides(c.p(), mon)
         {
-            return Ok(LOption::some(c.clone()));
+            let better = match &best {
+                None => true,
+                Some((b, b_dvd)) => {
+                    (dvd && !b_dvd)
+                        || (dvd == *b_dvd && poly_num_terms(c.p()) < poly_num_terms(b.p()))
+                }
+            };
+            if better {
+                best = Some((c.clone(), dvd));
+            }
         }
     }
-    Ok(LOption::none())
+    Ok(LOption::from_option(best.map(|(c, _)| c)))
 }
 
 /// `Poly.findSimp? p`: an equation of the basis whose leading monomial divides a monomial of `p`.
@@ -930,6 +946,10 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
     }
     if let Some(ring_id) = in_same_ring_q(g, &a, &b)?.get().cloned() {
         ring_m_run(g, ring_id, |m| {
+            // Equations carry no information in a ring of characteristic `1`.
+            if char_one_inst_q(&mut RingArith(m))?.is_some() {
+                return Ok(());
+            }
             trace_goal_lazy!(
                 goal(m),
                 CLS_ASSERT.get(),
@@ -983,6 +1003,9 @@ pub fn process_new_eq(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<()> {
             let rhs = denote_as_ring_expr(s, sb.clone(), gb)?;
             let ring_id = get_comm_semiring(s)?.ring_id().clone();
             ring_m_run(s.inner_mut(), ring_id, |m| {
+                if char_one_inst_q(&mut RingArith(m))?.is_some() {
+                    return Ok(());
+                }
                 let Some(ra) = reify_q(m, lhs, false)?.get().cloned() else {
                     return Ok(());
                 };
@@ -1119,9 +1142,19 @@ fn mk_not_eq(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<Expr> {
     boxed
 )]
 pub fn process_new_diseq_comm_ring(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<()> {
-    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
-    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
     trace_goal_lazy!(goal(m), CLS_ASSERT.get(), m!(mk_not_eq(goal(m), &a, &b)?));
+    if let Some(char_inst) = char_one_inst_q(&mut RingArith(m))? {
+        let ring = get_comm_ring(m)?.to_ring().clone();
+        return set_char_one_diseq_unsat(
+            goal(m),
+            ring.u().clone(),
+            ring.r#type().clone(),
+            ring.semiring_inst().clone(),
+            char_inst,
+            a,
+            b,
+        );
+    }
     let Some(ra) = ring_to_ring_expr_q(m, &a)? else {
         return Ok(());
     };
@@ -1160,8 +1193,34 @@ pub fn process_new_diseq_comm_ring(m: &mut RingM<'_>, a: Expr, b: Expr) -> Res<(
     boxed
 )]
 pub fn process_new_diseq_comm_semiring(s: &mut SemiringM<'_>, a: Expr, b: Expr) -> Res<()> {
-    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
-    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
+    let semiring = get_comm_semiring(s)?;
+    let ring_id = semiring.ring_id().clone();
+    if let Some(q_char_inst) = ring_m_run(s.inner_mut(), ring_id, |m| {
+        char_one_inst_q(&mut RingArith(m))
+    })? {
+        // `let_expr Grind.Ring.OfSemiring.instIsCharPQOfAddRightCancel _ _ semiringInst _ charInst`
+        let Some(args) =
+            crate::sym::expr_match::safe::app_args(&q_char_inst, INST_IS_CHAR_P_Q.get(), 5)
+        else {
+            return crate::grind::handles::throw_error(
+                s.inner_mut(),
+                m!(
+                    "`grind` internal error, unexpected `IsCharP` instance",
+                    indent_expr(&q_char_inst)
+                ),
+            );
+        };
+        let sr = semiring.to_semiring();
+        return set_char_one_diseq_unsat(
+            s.inner_mut(),
+            sr.u().clone(),
+            sr.r#type().clone(),
+            args[2].clone(),
+            args[4].clone(),
+            a,
+            b,
+        );
+    }
     if crate::sym::arith::functions::get_add_right_cancel_inst_q(
         &mut super::arith_insts::SemiringArith(s),
     )?
@@ -1254,8 +1313,18 @@ pub fn process_new_diseq_comm_semiring(s: &mut SemiringM<'_>, a: Expr, b: Expr) 
     boxed
 )]
 pub fn process_new_diseq_non_comm_ring(n: &mut NonCommRingM<'_>, a: Expr, b: Expr) -> Res<()> {
-    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
-    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
+    if let Some(char_inst) = char_one_inst_q(&mut super::arith_insts::NcRingArith(n))? {
+        let ring = nc_get_ring(n)?;
+        return set_char_one_diseq_unsat(
+            n.inner_mut(),
+            ring.u().clone(),
+            ring.r#type().clone(),
+            ring.semiring_inst().clone(),
+            char_inst,
+            a,
+            b,
+        );
+    }
     let st = nc_get_ring_state(n)?;
     let Some(ra) = to_ring_expr_q(n.inner_mut(), &st, &a)? else {
         return Ok(());
@@ -1288,8 +1357,20 @@ pub fn process_new_diseq_non_comm_semiring(
     a: Expr,
     b: Expr,
 ) -> Res<()> {
-    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
-    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
+    let semiring = nc_get_semiring(n)?;
+    if let Some(ci) = semiring.char_inst_q().get()
+        && *ci.snd() == Nat::small(1)
+    {
+        return set_char_one_diseq_unsat(
+            n.inner_mut(),
+            semiring.u().clone(),
+            semiring.r#type().clone(),
+            semiring.semiring_inst().clone(),
+            ci.fst().clone(),
+            a,
+            b,
+        );
+    }
     let st = nc_get_semiring_state(n)?;
     let Some(sa) = to_semiring_expr_q(n.inner_mut(), &st, &a)? else {
         return Ok(());

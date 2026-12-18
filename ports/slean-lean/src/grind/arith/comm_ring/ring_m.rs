@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/RingM.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/RingM.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0), in part: the ring solver's step and degree
 //! limits, `RingM`'s ring records and solver states, the ring of each term, and the monad-generic
 //! `nonzeroChar?` (through its instances' `bind`/`pure` and `getRing`). The other generic helpers
@@ -149,6 +149,18 @@ pub fn get_term_ring_id_q(g: &mut GoalM<'_>, e: &Expr) -> Res<LOption<Nat>> {
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.noZeroDivisorsInst?", boxed)]
 pub fn no_zero_divisors_inst_q(m: &mut RingM<'_>) -> Res<LOption<Expr>> {
     Ok(get_comm_ring(m)?.no_zero_div_inst_q().clone())
+}
+
+/// `charOneInst? [Monad m] [MonadRing m]` (Lean v4.37.0): the ring's `IsCharP` instance when its
+/// characteristic is `1`. Such a ring is trivial, and its polynomials violate the invariant that
+/// coefficients are nonzero modulo the characteristic, so the solver must not process them.
+pub fn char_one_inst_q<'a>(d: &mut impl crate::sym::arith::monad::ArithM<'a>) -> Res<Option<Expr>> {
+    use lean_types::lean::meta::sym::arith::types::RingApi as _;
+    let ring = d.get_ring()?;
+    Ok(match ring.char_inst_q().get() {
+        Some(ci) if *ci.snd() == Nat::small(1) => Some(ci.fst().clone()),
+        _ => None,
+    })
 }
 
 /// `noZeroDivisors`.

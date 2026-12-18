@@ -1,7 +1,8 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/Internalize.lean`
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/Internalize.lean`
 //! (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0): the ring solver's internalization
 //! hook — the terms of a (semi)ring reified and recorded, the facts about numeral and atom
-//! inverses in fields, and the `PowIdentity` equations of new variables.
+//! inverses in fields, the `PowIdentity` equations of new variables, and the facts relating a
+//! ring's casts from `Nat` and `Int`.
 //!
 //! `Sym.Arith`'s generic `isNegInst`, `denoteNum`, `getInvFn` and `getMulFn` stay Lean's: the
 //! ports call the compiled specializations at `RingM` (calls-aux.txt).
@@ -9,8 +10,11 @@
 //! Safe code over lean-types handles; entries from
 //! export!.
 
+use super::arith_insts::{NcRingArith, RingArith};
 use super::eq_cnstr::pre;
-use super::non_comm::{set_term_non_comm_ring_id, set_term_non_comm_semiring_id};
+use super::non_comm::{
+    nc_get_ring_state, set_term_non_comm_ring_id, set_term_non_comm_semiring_id,
+};
 use super::reify::{ncreify_q, ncsreify_q, reify_q, sreify_q};
 use super::ring_id::{
     get_comm_ring_id, get_comm_semiring_id, get_non_comm_ring_id, get_non_comm_semiring_id,
@@ -20,6 +24,7 @@ use super::ring_m::{
 };
 use super::semiring_m::set_term_semiring_id;
 use super::types::{
+    CompatRingState as RingState, comm_ring_state_to_ring, comm_ring_state_with_to_ring,
     modify_comm_ring_state, modify_nc_ring_state, modify_nc_semiring_state, modify_semiring_state,
     non_comm_ring_m_run, non_comm_semiring_m_run, ring_m_run, semiring_m_run,
 };
@@ -36,6 +41,8 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::expr::Expr;
+use lean_types::lean::level::Level;
+use lean_types::lean::meta::sym::arith::types::Ring;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::monad::{GoalM, RingM};
 use lean_types::prelude::*;
@@ -59,6 +66,8 @@ name! {
     LT = "LT.lt",
     NAT = "Nat",
     INT = "Int",
+    INST_NAT_CAST_INT = "instNatCastInt",
+    INT_CAST_NAT_CAST = "Lean.Grind.Ring.intCast_natCast",
     INV_ZERO = "Lean.Grind.Field.inv_zero",
     INV_INT_EQ = "Lean.Grind.CommRing.inv_int_eq",
     INV_ZERO_EQ_C = "Lean.Grind.CommRing.inv_zero_eqC",
@@ -93,19 +102,22 @@ fn is_const(e: &Expr, n: &lean_types::init::prelude::Name) -> bool {
     match_app(e, n, 0).is_some()
 }
 
-/// `getType? e` (private): the type of a `CommRing` operation. One walk of `e`'s spine serves
-/// every alternative of the `match_expr` (each `match_app` walked it again: the internalizer asks
-/// this of every term).
+/// `getType? e` (private): the type of a `CommRing` operation, a binary one only when it is
+/// homogeneous (`homoType?`). One walk of `e`'s spine serves every alternative of the
+/// `match_expr` (each `match_app` walked it again: the internalizer asks this of every term).
 pub fn get_type_q(e: &Expr) -> LOption<Expr> {
+    let homo = |a: &Expr, b: &Expr, c: &Expr| {
+        LOption::from_option(crate::sym::arith::classify::homo_type_q(a, b, c))
+    };
     let s = crate::meta::expr_match::safe::SpineRef::of(e);
     for op in [HADD.get(), HSUB.get(), HMUL.get()] {
         if let Some(a) = s.app_of(op, 6) {
-            return LOption::some(a[0].clone());
+            return homo(a[0], a[1], a[2]);
         }
     }
     if let Some(a) = s.app_of(HSMUL.get(), 6) {
         if is_const(a[0], NAT.get()) || is_const(a[0], INT.get()) {
-            return LOption::some(a[1].clone());
+            return homo(a[1], a[1], a[2]);
         }
         return LOption::none();
     }
@@ -113,7 +125,7 @@ pub fn get_type_q(e: &Expr) -> LOption<Expr> {
         if !is_const(a[1], NAT.get()) {
             return LOption::none();
         }
-        return LOption::some(a[0].clone());
+        return homo(a[0], a[0], a[2]);
     }
     for (op, n) in [
         (NEG.get(), 3),
@@ -128,12 +140,12 @@ pub fn get_type_q(e: &Expr) -> LOption<Expr> {
     LOption::none()
 }
 
-/// The export of `getType?` (the term owned).
+/// The export of `getType?`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.getType?"
 )]
-pub fn entry_get_type_q(e: Expr) -> LOption<Expr> {
-    get_type_q(&e)
+pub fn entry_get_type_q(e: &Expr) -> LOption<Expr> {
+    get_type_q(e)
 }
 
 /// `isForbiddenParent parent?` (private): a parent that is itself an operation the solver
@@ -402,6 +414,162 @@ pub fn process_pow_identity_vars(m: &mut RingM<'_>) -> Res<()> {
     Ok(())
 }
 
+/// The `GoalM` lift and `MonadRingState` of the monads `processCast` runs at: `RingM` (its ring
+/// state is its commutative ring state's) and `NonCommRingM`.
+trait CastM<'a>: crate::sym::arith::monad::ArithM<'a> {
+    fn goal_m(&mut self) -> &mut GoalM<'a>;
+    fn get_ring_state(&mut self) -> Res<RingState>;
+    fn modify_ring_state(&mut self, f: impl FnOnce(RingState) -> RingState);
+}
+
+impl<'b, 'a> CastM<'a> for RingArith<'b, 'a> {
+    fn goal_m(&mut self) -> &mut GoalM<'a> {
+        self.0.inner_mut()
+    }
+    fn get_ring_state(&mut self) -> Res<RingState> {
+        Ok(comm_ring_state_to_ring(&get_comm_ring_state(self.0)?).clone())
+    }
+    fn modify_ring_state(&mut self, f: impl FnOnce(RingState) -> RingState) {
+        modify_comm_ring_state(self.0, |s| {
+            let rs = comm_ring_state_to_ring(&s).clone();
+            comm_ring_state_with_to_ring(s, f(rs))
+        });
+    }
+}
+
+impl<'b, 'a> CastM<'a> for NcRingArith<'b, 'a> {
+    fn goal_m(&mut self) -> &mut GoalM<'a> {
+        self.0.inner_mut()
+    }
+    fn get_ring_state(&mut self) -> Res<RingState> {
+        nc_get_ring_state(self.0)
+    }
+    fn modify_ring_state(&mut self, f: impl FnOnce(RingState) -> RingState) {
+        modify_nc_ring_state(self.0, f);
+    }
+}
+
+/// `pushNatCastFact ring intCastFn e` (private): `((a : Int) : α) = ↑a` for `e := ↑a`, asserted
+/// without preprocessing (the normalizer rewrites `((a : Int) : α)` to `↑a`).
+fn push_nat_cast_fact(g: &mut GoalM<'_>, ring: &Ring, int_cast_fn: &Expr, e: &Expr) -> Res<()> {
+    let Some(a) = match_app(e, NAT_CAST.get(), 3) else {
+        return Ok(());
+    };
+    let a = a[2].clone();
+    let nat_cast_int = apps(
+        Expr::r#const(NAT_CAST.get().clone(), List::from_vec(vec![Level::zero()])),
+        [
+            Expr::r#const(INT.get().clone(), List::nil()),
+            Expr::r#const(INST_NAT_CAST_INT.get().clone(), List::nil()),
+            a.clone(),
+        ],
+    );
+    let eq = mk_eq(
+        meta(g),
+        Expr::app(int_cast_fn.clone(), nat_cast_int),
+        e.clone(),
+    )?;
+    let expected = pre(g, eq)?;
+    let proof = apps(
+        cnst(INT_CAST_NAT_CAST.get(), ring.u()),
+        [ring.r#type().clone(), ring.ring_inst().clone(), a],
+    );
+    let h = mk_expected_prop_hint(proof, expected.clone());
+    let generation = crate::grind::goal_types::get_generation(g, e)?;
+    crate::grind::goal_types::push_new_fact_core(g, expected, h, generation).map(|_| ())
+}
+
+/// `processCast e` (private): a ring has two casts, and congruence relates only applications of
+/// the same function, so `((a : Int) : α) = ↑a` is asserted for each cast `↑a` of a non-numeral
+/// from `Nat`, once the ring also has a cast `↑m` of a non-numeral from `Int` (it relates nothing
+/// else before). The casts from `Nat` seen before that are kept in `natCasts`.
+fn process_cast<'a>(d: &mut impl CastM<'a>, e: &Expr) -> Res<()> {
+    if let Some(args) = match_app(e, NAT_CAST.get(), 3) {
+        let (inst, a) = (&args[1], &args[2]);
+        if crate::sym::lit_values::is_nat_value(a) {
+            return Ok(());
+        }
+        let key = ExprPtr::mk(e.clone());
+        if PersistentHashSet::<ExprPtr>::cast_ref(d.get_ring_state()?.nat_cast_set()).contains(&key)
+        {
+            return Ok(());
+        }
+        let nat_cast_fn = crate::sym::arith::functions::get_nat_cast_fn(d)?;
+        if !crate::data::vocab::expr::app_arg_bang(&nat_cast_fn).ptr_eq(inst) {
+            return Ok(());
+        }
+        d.modify_ring_state(|s| {
+            let set = PersistentHashSet::<ExprPtr>::cast_ref(s.nat_cast_set())
+                .clone()
+                .insert(key);
+            s.with_nat_cast_set(set.into_obj())
+        });
+        if d.get_ring_state()?.has_int_cast() {
+            let ring = d.get_ring()?;
+            let int_cast_fn = crate::sym::arith::functions::get_int_cast_fn(d)?;
+            push_nat_cast_fact(d.goal_m(), &ring, &int_cast_fn, e)
+        } else {
+            let e = e.clone();
+            d.modify_ring_state(|s| {
+                let casts = PersistentArray::<Expr>::cast_ref(s.nat_casts())
+                    .clone()
+                    .push(e);
+                s.with_nat_casts(casts.into_obj())
+            });
+            Ok(())
+        }
+    } else if let Some(args) = match_app(e, INT_CAST.get(), 3) {
+        let (inst, m) = (&args[1], &args[2]);
+        if d.get_ring_state()?.has_int_cast() {
+            return Ok(());
+        }
+        if crate::sym::lit_values::get_int_value(m).is_some() {
+            return Ok(());
+        }
+        let int_cast_fn = crate::sym::arith::functions::get_int_cast_fn(d)?;
+        if !crate::data::vocab::expr::app_arg_bang(&int_cast_fn).ptr_eq(inst) {
+            return Ok(());
+        }
+        let nat_casts = PersistentArray::<Expr>::cast_ref(d.get_ring_state()?.nat_casts()).clone();
+        d.modify_ring_state(|s| {
+            s.with_has_int_cast(true)
+                .with_nat_casts(PersistentArray::<Expr>::empty().into_obj())
+        });
+        let ring = d.get_ring()?;
+        let int_cast_fn = crate::sym::arith::functions::get_int_cast_fn(d)?;
+        for i in 0..PersistentArrayExt::size(&nat_casts) {
+            let Some(e) = nat_casts.get(i).cloned() else {
+                break;
+            };
+            push_nat_cast_fact(d.goal_m(), &ring, &int_cast_fn, &e)?;
+        }
+        Ok(())
+    } else {
+        Ok(())
+    }
+}
+
+/// `internalizeCast e` (private): `processCast e` when `e` is a cast into a ring other than `Int`.
+fn internalize_cast(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
+    let alpha = if let Some(args) = match_app(e, NAT_CAST.get(), 3) {
+        args[0].clone()
+    } else if let Some(args) = match_app(e, INT_CAST.get(), 3) {
+        args[0].clone()
+    } else {
+        return Ok(());
+    };
+    if crate::data::vocab::expr::is_const_of(&alpha, INT.get()) {
+        return Ok(());
+    }
+    if let Some(ring_id) = get_comm_ring_id(g, alpha.clone())?.get().cloned() {
+        ring_m_run(g, ring_id, |m| process_cast(&mut RingArith(m), e))
+    } else if let Some(ring_id) = get_non_comm_ring_id(g, alpha)?.get().cloned() {
+        non_comm_ring_m_run(g, ring_id, |n| process_cast(&mut NcRingArith(n), e))
+    } else {
+        Ok(())
+    }
+}
+
 /// `internalizeInv e` (private): `true` when `e` is a term `a⁻¹`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.internalizeInv",
@@ -423,8 +591,6 @@ pub fn internalize_inv(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
 /// `internalize e parent?`: the ring solver's internalization hook.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.internalize", boxed)]
 pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()> {
-    // v4.37 holds CommRing's ports and its solver extension's registration (ports-compat.txt), so
-    // this port does not run there (no `if_ge_4_37!` dispatch needed).
     if !config(g).ring() {
         return Ok(());
     }
@@ -434,6 +600,7 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
     if internalize_inv(g, e.clone())? {
         return Ok(());
     }
+    internalize_cast(g, &e)?;
     let Some(ty) = get_type_q(&e).get().cloned() else {
         return Ok(());
     };

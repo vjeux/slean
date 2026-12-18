@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/SafePoly.lean`: the
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/SafePoly.lean`: the
 //! ring's polynomial operations in `RingM`, run through `Sym.Arith`'s `PolyM` (slean-sym's port)
 //! under the ring's nonzero characteristic: `toPolyM?`, `mulConstM`, `mulMonM`, `mulM`,
 //! `combineM`, S-polynomials (`spolM`), simplification by a polynomial (`simpM?`), and the
@@ -14,7 +14,7 @@ use crate::sym::arith::safe_poly as sym_poly;
 use crate::sym::arith::safe_poly::{PolyConfig, PolyConfigApi};
 use lean_obj::{Int, Nat};
 use lean_types::init::grind::ring::comm_solver::{
-    Mon, MonApi, MonView, Poly, PolyApi, PolyView, Power, PowerApi,
+    Mon, MonApi, MonView, Poly, PolyApi, PolyView, PowerApi,
 };
 use lean_types::lean::meta::sym::arith::poly::{SPolResult, SPolResultApi};
 use lean_types::lean::meta::sym::arith::types::{CommRingApi, RingApi};
@@ -246,9 +246,8 @@ fn simp_go(
         return Ok(None);
     };
     let (k1p, m1, rest1) = (k1p.clone(), m1.clone(), rest1.clone());
-    if crate::sym::arith::poly::mon_divides(m2, &m1)
-        && (!check_coeff || emod(&k1p, k2p) == Int::from_i64(0))
-    {
+    let divides = crate::sym::arith::poly::mon_divides(m2, &m1);
+    if divides && (!check_coeff || emod(&k1p, k2p) == Int::from_i64(0)) {
         let mm2 = crate::sym::arith::poly::entry_mon_div(m1.clone(), m2.clone());
         let g = gcd_nat_abs(&k1p, k2p);
         let k1 = ediv(k2p, &g);
@@ -257,6 +256,21 @@ fn simp_go(
         let b = poly_mul_const_m(m, rest1, &k1)?;
         let p = poly_combine_m(m, &a, &b)?;
         return Ok(Some(SimpResult::mk(p, k1, k2, mm2)));
+    }
+    if divides && k2p.nat_abs() < k1p.nat_abs() {
+        // `checkCoeff` holds and `k₂' ∤ k₁'`, so `r ≠ 0`: a Euclidean remainder step, with the
+        // truncated quotient and remainder (`Int.tdiv`, `Int.tmod`).
+        let mm2 = crate::sym::arith::poly::entry_mon_div(m1.clone(), m2.clone());
+        let k2 = k1p.div(k2p).neg();
+        let r = k1p.modulo(k2p);
+        let a = poly_mul_mon_m(m, p2.clone(), &k2, mm2.clone())?;
+        let p = poly_combine_m(m, &a, &rest1)?;
+        return Ok(Some(SimpResult::mk(
+            Poly::add(r, m1, p),
+            Int::from_i64(1),
+            k2,
+            mm2,
+        )));
     }
     let Some(r) = simp_go(m, &rest1, k2p, m2, p2, check_coeff)? else {
         return Ok(None);
@@ -274,7 +288,10 @@ fn simp_go(
 }
 
 /// `Poly.simpM? p₁ p₂`: `p₁` simplified by `p₂ = 0` at its first monomial `p₂`'s leading one
-/// divides.
+/// divides. With `checkCoeffDvd` (and zero divisors), `p₁` is never multiplied by a constant
+/// `≠ ±1`: the monomial is eliminated when `p₂`'s leading coefficient divides its coefficient, a
+/// Euclidean remainder step leaves the truncated remainder when that coefficient is larger in
+/// absolute value, and the monomial is skipped otherwise.
 pub fn poly_simp_m_q(m: &mut RingM<'_>, p1: &Poly, p2: &Poly) -> Res<LOption<SimpResult>> {
     let PolyView::Add {
         k: k2p,
@@ -295,9 +312,6 @@ pub fn poly_simp_m_q(m: &mut RingM<'_>, p1: &Poly, p2: &Poly) -> Res<LOption<Sim
         check_coeff,
     )?))
 }
-
-#[allow(dead_code)]
-fn _unused(_: Power) {}
 
 // C entry signatures (owned arguments where the compiled code passes them owned).
 
@@ -335,7 +349,5 @@ pub fn entry_poly_find_inv_numeral_var_q(
 /// `Poly.simpM?`'s C entry signature.
 #[lean_obj::lean_export("Lean.Grind.CommRing.Poly.simpM?", boxed)]
 pub fn entry_poly_simp_m_q(m: &mut RingM<'_>, p1: Poly, p2: Poly) -> Res<LOption<SimpResult>> {
-    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
-    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
     poly_simp_m_q(m, &p1, &p2)
 }

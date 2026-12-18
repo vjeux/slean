@@ -1,6 +1,6 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/PP.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/PP.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the ring solver's state as trace messages
-//! (basis and disequalities per ring) and the step-threshold note.
+//! (basis and disequalities per ring) and whether its step threshold was reached.
 //!
 //! The private `M := StateT RingInfo MetaM` is threaded explicitly (`ppBasis?`, `ppDiseqs?` and
 //! `ppRing?` are not exported: their glue has no handle for that monad); its `Sym.Arith` instances
@@ -31,7 +31,6 @@ crate::name! {
     BASIS = "basis",
     DISEQS = "diseqs",
     RING = "ring",
-    LIMIT = "limit",
     TRACE_ELEM = "_",
 }
 
@@ -189,13 +188,13 @@ pub fn pp_q(
     })
 }
 
-/// `addThresholdMessage goal c msgs`: the note that the ring step limit was reached.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.addThresholdMessage", io, boxed)]
-pub fn add_threshold_message(
+/// `ringStepsReached goal c` (Lean v4.37.0): the ring solver used up its `ringSteps` in `goal`
+/// (`getThresholdsReached` reports it).
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.ringStepsReached", io, boxed)]
+pub fn ring_steps_reached(
     goal: &Goal,
-    c: Config,
-    msgs: LArray<MessageData>,
-) -> Result<LArray<MessageData>, lean_types::init::system::io_error::Error> {
+    c: &Config,
+) -> Result<bool, lean_types::init::system::io_error::Error> {
     let ext = crate::lean_globals::lean::meta::tactic::grind::arith::comm_ring::types::RING_EXT
         .get()
         .clone();
@@ -205,20 +204,7 @@ pub fn add_threshold_message(
             goal,
         )?,
     );
-    if s.steps() >= c.ring_steps() {
-        let msg = m!(
-            "maximum number of ring steps has been reached, threshold: `(ringSteps := ",
-            crate::core::rt::message::of_text(&c.ring_steps().to_string()),
-            ")`"
-        );
-        Ok(msgs.push(MessageData::trace(
-            trace_data(LIMIT.get()),
-            msg,
-            LArray::new(),
-        )))
-    } else {
-        Ok(msgs)
-    }
+    Ok(s.steps() >= c.ring_steps())
 }
 
 /// The export of `push`.

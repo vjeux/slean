@@ -8,8 +8,7 @@
 //! them (`MonadRing.lean`'s and `MonadSemiring.lean`'s generic instances).
 
 use crate::grind::arith::comm_ring::types::{
-    CompatCommRingStateApi as _, CompatRingStateApi as _, comm_ring_state_to_ring,
-    comm_ring_state_vars, comm_ring_state_with_to_ring,
+    comm_ring_state_to_ring, comm_ring_state_vars, comm_ring_state_with_to_ring,
 };
 use crate::grind::arith::comm_ring::{non_comm, ring_m, semiring_m};
 use crate::grind::handles::Res;
