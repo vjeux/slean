@@ -5461,6 +5461,84 @@ pub fn run(args: &Args) -> Result<(), String> {
         ws_wrong.is_empty(),
         ws_wrong.join("\n"),
     );
+    // 83. A worker's later run sees none of what an earlier run's elaboration changed (spec 031
+    // FR66): `Def`'s `#eval` sets the IO.Ref that `Counter`'s `initialize` makes to 1; `Use`,
+    // which imports `Def` (so the covering rule lets it run after `Def` in the same worker), still
+    // finds it at 0, as a `lean` of its own does. Driven request by request, in this order. Red
+    // first: "elaboration state leaked: 1" (tests/pkg/lazy_parser on v4.37: `Use` counted the
+    // evaluation of a parser that `Def`'s elaboration forced).
+    let es = scratch.join("elab-state");
+    let _ = std::fs::remove_dir_all(&es);
+    self::write(
+        &es.join("lakefile.toml"),
+        "name = \"w\"\n[[lean_lib]]\nname = \"Counter\"\n[[lean_lib]]\nname = \"Def\"\n\
+         [[lean_lib]]\nname = \"Use\"\n",
+    )?;
+    self::write(&es.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(
+        &es.join("Counter.lean"),
+        "initialize counter : IO.Ref Nat ← IO.mkRef 0\n",
+    )?;
+    self::write(
+        &es.join("Def.lean"),
+        "import Counter\n\n#eval counter.set 1\n",
+    )?;
+    self::write(
+        &es.join("Use.lean"),
+        "import Def\n\n#eval show IO Unit from do\n  let n ← counter.get\n  \
+         unless n == 0 do throw <| IO.userError s!\"elaboration state leaked: {n}\"\n",
+    )?;
+    let mut es_wrong = Vec::new();
+    for m in ["Def", "Use"] {
+        let o = run_in(
+            &es,
+            &lake,
+            &["setup-file", &format!("{m}.lean")],
+            &native_env,
+        )?;
+        if o.code != 0 {
+            es_wrong.push(format!("lake setup-file {m}.lean: {}{}", o.out, o.err));
+        }
+        self::write(&es.join(format!("{m}.setup.json")), &o.out)?;
+    }
+    if es_wrong.is_empty() {
+        // The control: `Use` in a `lean` of its own.
+        let mut own = vec!["env".to_string(), lean.to_string_lossy().into_owned()];
+        own.extend(argv("Use"));
+        let own: Vec<&str> = own.iter().map(String::as_str).collect();
+        let alone = run_in(&es, &lake, &own, &native_env)?;
+        if alone.code != 0 {
+            es_wrong.push(format!("Use in its own lean: {}{}", alone.out, alone.err));
+        }
+        match lake_worker_session(&lake, &lean, &es, &native_env, &[argv("Def"), argv("Use")]) {
+            Ok(answers) => {
+                if answers.len() != 2 {
+                    es_wrong.push(format!("{} answers to 2 requests", answers.len()));
+                }
+                for (m, a) in ["Def", "Use"].iter().zip(&answers) {
+                    match a {
+                        WorkerAnswer::Ran { exit: 0, .. } => {}
+                        WorkerAnswer::Ran {
+                            exit,
+                            stdout,
+                            stderr,
+                        } => es_wrong
+                            .push(format!("{m} in the worker: exit {exit}\n{stdout}{stderr}")),
+                        WorkerAnswer::Declined(why) => {
+                            es_wrong.push(format!("{m} declined by the worker: {why}"))
+                        }
+                    }
+                }
+            }
+            Err(e) => es_wrong.push(e),
+        }
+    }
+    step(
+        83,
+        "a worker's run keeps no earlier run's elaboration (FR66)",
+        es_wrong.is_empty(),
+        es_wrong.join("\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {
