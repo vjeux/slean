@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/ArgsPacker.lean` (Copyright Lean FRO, Apache 2.0) on
+//! Port of Lean v4.37.0's `src/Lean/Meta/ArgsPacker.lean` (Copyright Lean FRO, Apache 2.0) on
 //! SAFETY.md's safe API: packing the arguments of (mutually) recursive functions into one
 //! `PSigma` of `PSum`s for well-founded recursion, and unpacking, currying and uncurrying them.
 //! `ArgsPacker` is a trivial structure, so its value is `varNamess` itself. `curryParam` and
@@ -455,9 +455,8 @@ pub mod unary {
 pub mod mutual {
     use super::*;
 
-    /// `Mutual.packType ds`. From v4.37 on, the `PSum`s form a balanced binary tree, so the nesting
-    /// depth is logarithmic in the number of functions; up to three functions it is the same
-    /// `t₁ ⊕' t₂ ⊕' t₃` as the right-nested chain of v4.36.
+    /// `Mutual.packType ds`: the `PSum`s form a balanced binary tree, so the nesting depth is
+    /// logarithmic in the number of functions (`t₁ ⊕' t₂ ⊕' t₃` for up to three).
     pub fn pack_type(m: &mut MetaM<'_>, ds: &[Expr]) -> R<Expr> {
         {
             if ds.len() <= 1 {
@@ -470,9 +469,8 @@ pub mod mutual {
         }
     }
 
-    /// `numLeft n` (private, v4.37): the number of functions in the left subtree of a tree of
-    /// `n ≥ 2` functions.
-    #[allow(dead_code)] // v4.37's balanced tree only
+    /// `numLeft n` (private): the number of functions in the left subtree of a tree of `n ≥ 2`
+    /// functions.
     fn num_left(n: usize) -> usize {
         n / 2
     }
@@ -508,43 +506,7 @@ pub mod mutual {
         fidx: usize,
         arg: &Expr,
     ) -> R<Expr> {
-        fn go(
-            m: &mut MetaM<'_>,
-            num_funcs: usize,
-            fidx: usize,
-            arg: &Expr,
-            i: usize,
-            ty: &Expr,
-        ) -> R<Expr> {
-            if i >= num_funcs.saturating_sub(1) {
-                return Ok(arg.clone());
-            }
-            let t = whnf_d(m, ty.clone())?;
-            let f = t.get_app_fn().clone();
-            let args = t.get_app_args();
-            if args.len() != 2 {
-                return Ok(panic_expr(
-                    "Lean.Meta.ArgsPacker.Mutual.pack.go",
-                    276,
-                    8,
-                    "assertion violation: args.size == 2\n        ",
-                ));
-            }
-            if i == fidx {
-                Ok(app_n(
-                    konst(N_PSUM_INL.get(), const_levels(&f)),
-                    &[args[0].clone(), args[1].clone(), arg.clone()],
-                ))
-            } else {
-                let r = go(m, num_funcs, fidx, arg, i + 1, &args[1])?;
-                Ok(app_n(
-                    konst(N_PSUM_INR.get(), const_levels(&f)),
-                    &[args[0].clone(), args[1].clone(), r],
-                ))
-            }
-        }
         {
-            let _ = go;
             if num_funcs <= 1 {
                 return Ok(arg.clone());
             }
@@ -603,47 +565,10 @@ pub mod mutual {
         let u = forall_bounded_telescope(m, types[0].clone(), Some(1), |m, _, body| {
             crate::meta::infer_type::get_level(m, &body)
         })?;
-        fn go(m: &mut MetaM<'_>, types: &[Expr], u: &Level, x: &Expr, i: usize) -> R<Expr> {
-            if i < types.len() - 1 {
-                let xt = m.infer_type(x.clone())?;
-                let x_type = whnf_d(m, xt)?;
-                if !crate::data::vocab::expr::is_app_of_arity(&x_type, N_PSUM.get(), Nat::small(2))
-                {
-                    return Ok(panic_expr(
-                        "Lean.Meta.ArgsPacker.Mutual.mkCodomain.go",
-                        318,
-                        6,
-                        "assertion violation: xType.isAppOfArity ``PSum 2\n      ",
-                    ));
-                }
-                let x_args = x_type.get_app_args();
-                let us = List::cons(Level::succ(u.clone()), const_levels(x_type.get_app_fn()));
-                let cases_on = app_n(konst(N_PSUM_CASES_ON.get(), us), &x_args);
-                let motive = lambda_fvars(m, &[x.clone()], Expr::sort(u.clone()))?;
-                let cases_on = Expr::app(Expr::app(cases_on, motive), x.clone());
-                let n1 = mk_fresh_user_name(m, N__X.get())?;
-                let minor1 = with_local_decl_d(m, n1, x_args[0].clone(), |m, x| {
-                    let b = instantiate1(&binding_body(&types[i]), &x);
-                    lambda_fvars(m, &[x], b)
-                })?;
-                let n2 = mk_fresh_user_name(m, N__X.get())?;
-                let minor2 = with_local_decl_d(m, n2, x_args[1].clone(), |m, x| {
-                    let r = go(m, types, u, &x, i + 1)?;
-                    lambda_fvars(m, &[x], r)
-                })?;
-                Ok(Expr::app(Expr::app(cases_on, minor1), minor2))
-            } else {
-                Ok(instantiate1(&binding_body(&types[i]), x))
-            }
-        }
-        {
-            let _ = go;
-            go_balanced(m, &u, types, x)
-        }
+        go_balanced(m, &u, types, x)
     }
 
-    /// v4.37's `mkCodomain.go u types x`: the case splits follow the balanced `PSum` tree.
-    #[allow(dead_code)] // v4.37 only
+    /// `mkCodomain.go u types x`: the case splits follow the balanced `PSum` tree.
     fn go_balanced(m: &mut MetaM<'_>, u: &Level, types: &[Expr], x: &Expr) -> R<Expr> {
         if types.len() <= 1 {
             return Ok(instantiate1(&binding_body(&types[0]), x));
@@ -673,10 +598,9 @@ pub mod mutual {
         Ok(mk_cases_on(u, &x_type, x, minor1, minor2))
     }
 
-    /// v4.37's `mkCodomain.mkCasesOn u xType x minor1 minor2`: the case split on `x : A ⊕' B`
+    /// `mkCodomain.mkCasesOn u xType x minor1 minor2`: the case split on `x : A ⊕' B`
     /// into `minor1 : A → Sort u` and `minor2 : B → Sort u`, omitted when both branches have the
     /// same type, which does not depend on the branch's argument.
-    #[allow(dead_code)] // v4.37 only
     fn mk_cases_on(u: &Level, x_type: &Expr, x: &Expr, minor1: Expr, minor2: Expr) -> Expr {
         let r1 = binding_body(&minor1);
         if r1.loose_bvar_range() == 0
@@ -759,15 +683,9 @@ pub mod mutual {
         mk_arrow(m, domain, codomain)
     }
 
-    /// `casesOn x codomain alts` (private). From v4.37 on, the case splits follow the balanced `PSum`
-    /// tree.
+    /// `casesOn x codomain alts` (private): `PSum.casesOn` on `x`, each half of `alts` in a branch
+    /// (the balanced `PSum` tree).
     fn cases_on(m: &mut MetaM<'_>, x: &Expr, codomain: &Expr, alts: &[Expr]) -> R<Expr> {
-        cases_on_balanced(m, x, codomain, alts)
-    }
-
-    /// v4.37's `casesOn x codomain alts`: `PSum.casesOn` on `x`, each half of `alts` in a branch.
-    #[allow(dead_code)] // v4.37 only
-    fn cases_on_balanced(m: &mut MetaM<'_>, x: &Expr, codomain: &Expr, alts: &[Expr]) -> R<Expr> {
         if alts.is_empty() {
             return throw(m, m!("Mutual.casesOn: no alternatives"));
         }
@@ -790,7 +708,7 @@ pub mod mutual {
             with_local_decl_d(m, n, d.clone(), |m, y| {
                 let c = app_n(konst(ctor, us.clone()), &[a.clone(), b.clone(), y.clone()]);
                 let codomain2 = beta(&motive, &[c]);
-                let r = cases_on_balanced(m, &y, &codomain2, alts)?;
+                let r = cases_on(m, &y, &codomain2, alts)?;
                 lambda_fvars(m, &[y], r)
             })
         };
@@ -801,44 +719,6 @@ pub mod mutual {
             konst(N_PSUM_CASES_ON.get(), List::cons(u, us.clone())),
             &[a.clone(), b.clone(), motive.clone(), x.clone(), alt1, alt2],
         ))
-    }
-
-    /// v4.36's `casesOn x codomain alts`: the right-nested chain.
-    #[allow(dead_code)] // up to v4.36
-    fn cases_on_chain(m: &mut MetaM<'_>, x: &Expr, codomain: &Expr, alts: &[Expr]) -> R<Expr> {
-        match alts {
-            [] => throw(m, m!("Mutual.casesOn: no alternatives")),
-            [alt] => Ok(beta(alt, &[x.clone()])),
-            [alt1, rest @ ..] => {
-                let t = m.infer_type(x.clone())?;
-                let Some(ab) = crate::meta::expr_match::safe::app_args_m(m, &t, N_PSUM.get(), 2)
-                else {
-                    return throw(m, m!("Mutual.casesOn: Expected PSum type, got ", t));
-                };
-                let (a, b) = (ab[0].clone(), ab[1].clone());
-                let u = crate::meta::infer_type::get_level(m, codomain)?;
-                let us = const_levels(t.get_app_fn());
-                let motive = lambda_fvars(m, &[x.clone()], codomain.clone())?;
-                let alt2 = if let [alt] = rest {
-                    alt.clone()
-                } else {
-                    let n = mk_fresh_user_name(m, N__X.get())?;
-                    with_local_decl_d(m, n, b.clone(), |m, y| {
-                        let inr = app_n(
-                            konst(N_PSUM_INR.get(), us.clone()),
-                            &[a.clone(), b.clone(), y.clone()],
-                        );
-                        let codomain2 = beta(&motive, &[inr]);
-                        let r = cases_on_chain(m, &y, &codomain2, rest)?;
-                        lambda_fvars(m, &[y], r)
-                    })?
-                };
-                Ok(app_n(
-                    konst(N_PSUM_CASES_ON.get(), List::cons(u, us)),
-                    &[a, b, motive, x.clone(), alt1.clone(), alt2],
-                ))
-            }
-        }
     }
 
     /// `Mutual.uncurryWithType resultType es`.
@@ -957,12 +837,8 @@ pub fn uncurry_with_type(
 
 /// `ArgsPacker.uncurryND argsPacker es`.
 pub fn uncurry_nd(m: &mut MetaM<'_>, vn: &[Vec<Name>], es: &[Expr]) -> R<Expr> {
-    // v4.37 packs the arguments in a balanced tree of `PSum`s (Lean/Meta/ArgsPacker.lean): every
-    // ArgsPacker port is held there, and Rust callers reach the compiled original.
-    {
-        let un = zip_unary_uncurry(m, vn, es)?;
-        mutual::uncurry_nd(m, &un)
-    }
+    let un = zip_unary_uncurry(m, vn, es)?;
+    mutual::uncurry_nd(m, &un)
 }
 
 /// `ArgsPacker.curryProj argsPacker e i`.
@@ -1171,8 +1047,8 @@ pub mod exports {
         unary::uncurry(m, &names(&var_names), &e)
     }
     #[lean_obj::lean_export("Lean.Meta.ArgsPacker.Mutual.packType", boxed)]
-    pub fn mutual_pack_type(m: &mut MetaM<'_>, ds: LArray<Expr>) -> R<Expr> {
-        mutual::pack_type(m, &v(&ds))
+    pub fn mutual_pack_type(m: &mut MetaM<'_>, ds: &LArray<Expr>) -> R<Expr> {
+        mutual::pack_type(m, &v(ds))
     }
     #[lean_obj::lean_export("Lean.Meta.ArgsPacker.Mutual.pack", boxed)]
     pub fn mutual_pack(
@@ -1184,10 +1060,10 @@ pub mod exports {
     ) -> R<Expr> {
         mutual::pack(m, n(num_funcs), &domain, n(fidx), &arg)
     }
-    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.Mutual.unpack", boxed)]
-    pub fn mutual_unpack(num_funcs: &Nat, e: Expr) -> lean_types::Option<Prod<Nat, Expr>> {
+    #[lean_obj::lean_export("Lean.Meta.ArgsPacker.Mutual.unpack")]
+    pub fn mutual_unpack(num_funcs: Nat, e: Expr) -> lean_types::Option<Prod<Nat, Expr>> {
         lean_types::Option::from_option(
-            mutual::unpack(n(num_funcs), &e).map(|(i, e)| Prod::new(Nat::small(i), e)),
+            mutual::unpack(n(&num_funcs), &e).map(|(i, e)| Prod::new(Nat::small(i), e)),
         )
     }
     #[lean_obj::lean_export("Lean.Meta.ArgsPacker.Mutual.mkCodomain", boxed)]
