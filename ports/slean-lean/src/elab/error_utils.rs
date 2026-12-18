@@ -7,7 +7,9 @@ use lean_obj::closure::Closure;
 use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::List;
 use lean_types::init::prelude::Append;
-use lean_types::lean::elab::error_utils::{HasOxfordStrings, HasPluralDefaults};
+use lean_types::lean::elab::error_utils::{
+    HasOxfordStrings, HasOxfordStringsApi as _, HasPluralDefaults, HasPluralDefaultsApi as _,
+};
 use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
 

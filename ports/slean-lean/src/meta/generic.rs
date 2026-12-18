@@ -2251,7 +2251,10 @@ pub fn instances_erase(
 ) -> Obj {
     use slean_rt::containers::PersistentHashMapExt as _;
     let erased = crate::meta::instances::instances_erase_core(d.clone(), decl_name.clone());
-    let check = if crate::meta::instances::instance_names(&d).contains(&decl_name) {
+    let check = if crate::env::decl_keyed_map::contains(
+        crate::meta::instances::instance_names(&d),
+        &decl_name,
+    ) {
         monad_pure(&monad, Obj::boxed(0))
     } else {
         let msg = crate::m!(
