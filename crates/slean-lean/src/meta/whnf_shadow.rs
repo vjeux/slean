@@ -2248,20 +2248,32 @@ fn reduce_matcher_core(
     }
     // `auxApp`: the value applied to the prefix.
     let aux = chk.st.mk_apps(cval, &args[..prefix]);
-    // `inferType auxApp`: the type's first `prefix` binders instantiated by the prefix at once.
+    // `inferType auxApp` (`inferAppType`): the type's first `prefix` binders instantiated by the
+    // prefix at once, and where the type is not a forall (a `let` in the matcher's type, from a
+    // `let γ := Σ n, β n` its discriminant's type names) the arguments so far instantiated and
+    // the type put in weak head normal form.
     let mut ty = cty;
-    let mut peeled = 0;
-    while peeled < prefix {
-        let TExprView::Pi(_, _, b, _) = chk.st.expr_view(ty) else {
-            break;
-        };
-        ty = b;
-        peeled += 1;
+    let (mut j, mut i) = (0, 0);
+    while i < prefix {
+        if let TExprView::Pi(_, _, b, _) = chk.st.expr_view(ty) {
+            ty = b;
+            i += 1;
+            continue;
+        }
+        let pending = chk.instantiate_rev(ty, &args[j..i]);
+        let cfg = slean_meta_arena::defeq::infer_type_config(
+            <MetaCtx as slean_meta_arena::ArenaCtx>::config(&chk.ctx),
+        );
+        let w = <MetaCtx as slean_meta_arena::ArenaCtx>::with_config(chk, cfg, |chk| {
+            chk.whnf(pending)
+        })?;
+        if !matches!(chk.st.expr_view(w), TExprView::Pi(..)) {
+            return Ok(Matched::Not);
+        }
+        ty = w;
+        j = i;
     }
-    if peeled < prefix {
-        return Ok(Matched::Not);
-    }
-    let ty = chk.instantiate_rev(ty, &args[..prefix]);
+    let ty = chk.instantiate_rev(ty, &args[j..prefix]);
     // `forallBoundedTelescope auxAppType numAlts`: each alternative's type instantiated by the
     // ones opened before it.
     let mut rest = ty;

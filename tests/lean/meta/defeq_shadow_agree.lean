@@ -7,7 +7,8 @@ with its fields in declaration order (`toCtorWhenStructure`'s `mkProjFn`), and a
 `synthPending`, then the match again), two matchers with the same value compared
 (`unfoldDefinition?`'s `.const` case unfolds a matcher alone), and an inaccessible pattern's
 `succ _` under an index `n + 1` (a constant under metadata, applied: `isOffset?`'s `match_expr`
-sees through it, `appFnCleanup`). A second file, under the `whnf` shadow too, unfolds a reducible
+sees through it, `appFnCleanup`), and a `let` variable defined by a match on a `let`-bound type
+(the matcher's type has the `let`: `inferType auxApp` reduces it, `reduceMatcher?`). A second file, under the `whnf` shadow too, unfolds a reducible
 definition applied with `beta := false` (`deltaBetaDefinition` beta-reduces the value applied to
 the arguments: `outParam (α → Sort u)` is a forall to `getFunInfo`). (The reference prints no
 shadow counts.)
@@ -53,6 +54,13 @@ def Fin2'.insertPerm : ∀ {n}, Fin2' n → Fin2' n → Fin2' n
     match insertPerm i j with
     | .fz => .fz
     | .fs k => .fs (.fs k)
+
+theorem sigma_let_match {ι α : Type} {β : ι → Type} (f : ∀ n, β n → α)
+    (P : (∀ n, β n → α) → Prop) (h : P f) : True := by
+  let γ := Σ n, β n
+  let F : γ → α := fun ⟨n, x⟩ ↦ f n x
+  have : P (fun n x => F ⟨n, x⟩) := h
+  trivial
 
 #check @zip_hint
 "

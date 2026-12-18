@@ -86,7 +86,7 @@ pub(crate) fn implicit_config(mut cfg: Config) -> Config {
 }
 
 /// `withInferTypeConfig`'s configuration.
-pub(crate) fn infer_type_config(mut cfg: Config) -> Config {
+pub fn infer_type_config(mut cfg: Config) -> Config {
     if cfg.transparency < Transparency::Default {
         cfg.transparency = Transparency::Default;
     }
