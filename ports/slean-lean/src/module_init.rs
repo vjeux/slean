@@ -5128,7 +5128,6 @@ lean_obj::lean_module_init! {
             "Lean.Elab.Tactic.Grind.DSimprocDSLBuiltin",
             "Lean.Elab.Tactic.Grind.RegisterSymDSimp",
             "Lean.Elab.Tactic.Grind.BVDecide",
-            "Lean.Elab.Tactic.Grind.Norm",
         ];
     }
     "Lean.Elab.Tactic.Grind.Anchor" {
@@ -5328,12 +5327,6 @@ lean_obj::lean_module_init! {
             builtin l___private_Lean_Elab_Tactic_Grind_Main_0__Lean_Elab_Tactic_evalOrder___regBuiltin_Lean_Elab_Tactic_evalOrder__1 "Lean.Elab.Tactic.evalOrder" Declare,
             builtin l___private_Lean_Elab_Tactic_Grind_Main_0__Lean_Elab_Tactic_evalLinarith___regBuiltin_Lean_Elab_Tactic_evalLinarith__1 "Lean.Elab.Tactic.evalLinarith" Declare,
             builtin l___private_Lean_Elab_Tactic_Grind_Main_0__Lean_Elab_Tactic_evalGrobner___regBuiltin_Lean_Elab_Tactic_evalGrobner__1 "Lean.Elab.Tactic.evalGrobner" Declare,
-        ];
-    }
-    "Lean.Elab.Tactic.Grind.Norm" {
-        imports ["Lean.Elab.Tactic.Grind.Config"];
-        steps [
-            builtin l___private_Lean_Elab_Tactic_Grind_Norm_0__Lean_Elab_Tactic_evalGrindNorm___regBuiltin___private_Lean_Elab_Tactic_Grind_Norm_0__Lean_Elab_Tactic_evalGrindNorm__1 "_private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.evalGrindNorm" Declare,
         ];
     }
     "Lean.Elab.Tactic.Grind.Param" {

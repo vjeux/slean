@@ -2585,7 +2585,6 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::elab::tactic::bv_decide::{"Lean.Elab.Tactic.BVDecide.BVTrace.TraceAction"} in "Lean.Elab.Tactic.BVDecide";
     derived ::lean_types::lean::elab::tactic::conv::pattern::{"Lean.Elab.Tactic.Conv.PatternMatchState"} in "Lean.Elab.Tactic.Conv.Pattern";
     derived ::lean_types::lean::elab::tactic::grind::basic::{"Lean.Elab.Tactic.Grind.DSimpArgs", "Lean.Elab.Tactic.Grind.DSimpCacheKey", "Lean.Elab.Tactic.Grind.ExtraTheorem", "Lean.Elab.Tactic.Grind.LiftActionCoreResult", "Lean.Elab.Tactic.Grind.SimpCacheKey"} in "Lean.Elab.Tactic.Grind.Basic";
-    derived ::lean_types::lean::elab::tactic::grind::norm::{"_private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.NormMode"} in "Lean.Elab.Tactic.Grind.Norm";
     derived ::lean_types::lean::elab::tactic::guard::{"Lean.Elab.Tactic.GuardExpr.MatchKind"} in "Lean.Elab.Tactic.Guard";
     derived ::lean_types::lean::elab::tactic::induction::{"Lean.Elab.Tactic.ElimApp.Alt"} in "Lean.Elab.Tactic.Induction";
     derived ::lean_types::lean::elab::tactic::location::{"Lean.Elab.Tactic.Location"} in "Lean.Elab.Tactic.Location";
