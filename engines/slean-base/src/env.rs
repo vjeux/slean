@@ -142,6 +142,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
 /// spec 007 FR4: the areas of `SLEAN_LOG`.
 pub const LOG_AREAS: &[Entry] = &[
     e(
+        "incr",
+        "A run with `--incr-load`: the edit's commands, whether the commands after them were spliced from the snapshot or why not, and how each extension the edited commands changed was written in either run (spec 043 FR1).",
+    ),
+    e(
         "zygote",
         "The worker zygote and fork server: each worker's file whose imports it built ahead from their packs (spec 042 FR3), with the number of modules and the time; in a fork server run's `lean`, the CPU time and peak memory of the process forked for it (spec 042 FR4).",
     ),

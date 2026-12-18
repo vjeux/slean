@@ -119,12 +119,13 @@ pub fn save_allowed() -> bool {
     }
 }
 
-/// spec 043 FR4: writes `<incr_file>.rec`, the text the run processed and its commands'
-/// recordings, beside the snapshot `--incr-save` wrote.
-pub fn save(incr_file: &str, text: &str, snap: &HeaderParsedSnapshot) {
+/// spec 043 FR4: the text the run processed and its commands' recordings, as bytes for the
+/// snapshot `--incr-save` writes: they go in its region, beside the snapshot ([`wrap_root`]), not
+/// in a file of their own.
+pub fn encode(text: &str, snap: &HeaderParsedSnapshot) -> Option<Vec<u8>> {
     let Some(recs) = recordings(text, snap) else {
         log("save: no commands, no recordings");
-        return;
+        return None;
     };
     let mut out = Vec::with_capacity(text.len() + 64 * recs.len());
     out.extend_from_slice(MAGIC);
@@ -135,18 +136,69 @@ pub fn save(incr_file: &str, text: &str, snap: &HeaderParsedSnapshot) {
         out.extend_from_slice(&pos.to_le_bytes());
         r.encode(&mut out);
     }
-    let path = format!("{incr_file}.rec");
-    match std::fs::write(&path, &out) {
-        Ok(()) => log(&format!("saved {} recordings to {path}", recs.len())),
-        Err(e) => log(&format!("could not write {path}: {e}")),
+    log(&format!(
+        "saved {} recordings with the snapshot",
+        recs.len()
+    ));
+    Some(out)
+}
+
+/// The tag of a snapshot region's root that holds the recordings ([`wrap_root`]).
+const ROOT_TAG: &str = "slean-incr-recordings-1";
+
+/// The root a snapshot region is saved with: Lean's `IncrSnapshot` `snapshot` and, when there are
+/// any, the recordings `bytes` ([`encode`]), as `(snapshot, (ROOT_TAG, bytes))`.
+pub fn wrap_root(snapshot: Obj, bytes: Option<Vec<u8>>) -> Obj {
+    match bytes {
+        None => snapshot,
+        Some(b) => lean_types::Prod::<Obj, Obj>::new(
+            snapshot,
+            lean_types::Prod::<lean_obj::LString, lean_obj::LByteArray>::new(
+                lean_obj::LString::new(ROOT_TAG),
+                lean_obj::LByteArray::from_slice(&b),
+            )
+            .into_obj(),
+        )
+        .into_obj(),
     }
 }
 
-/// The text and the recordings `<incr_file>.rec` holds.
-fn load(incr_file: &str) -> Option<(String, HashMap<u64, Recording>)> {
-    let bytes = std::fs::read(format!("{incr_file}.rec")).ok()?;
+/// The `IncrSnapshot` of a snapshot region's root, its recordings kept for [`arm`] when it has
+/// any ([`wrap_root`]). An `IncrSnapshot`'s second field is an array of numbers, never a pair
+/// whose first field is a string.
+pub fn unwrap_root(root: Obj) -> Obj {
+    let wrapped = root.ctor().and_then(|c| {
+        let [snapshot, tagged] = c.fields() else {
+            return None;
+        };
+        let t = tagged.ctor()?;
+        let [tag, bytes] = t.fields() else {
+            return None;
+        };
+        if !tag.is_string() {
+            return None;
+        }
+        let tag = lean_obj::LString::cast_ref(tag);
+        (tag.as_str() == ROOT_TAG).then(|| (snapshot.clone(), bytes.clone()))
+    });
+    match wrapped {
+        Some((snapshot, bytes)) => {
+            let b = lean_obj::LByteArray::cast_ref(&bytes).as_slice().to_vec();
+            *LOADED.lock().unwrap_or_else(|e| e.into_inner()) = Some(b);
+            snapshot
+        }
+        None => root,
+    }
+}
+
+/// The recordings of the snapshot `--incr-load` read ([`unwrap_root`]).
+static LOADED: Mutex<Option<Vec<u8>>> = Mutex::new(None);
+
+/// The text and the recordings the loaded snapshot holds.
+fn load() -> Option<(String, HashMap<u64, Recording>)> {
+    let bytes = LOADED.lock().unwrap_or_else(|e| e.into_inner()).take()?;
     let mut input = bytes.strip_prefix(MAGIC.as_slice())?;
-    let mut u64_ = |input: &mut &[u8]| -> Option<u64> {
+    let u64_ = |input: &mut &[u8]| -> Option<u64> {
         let (b, rest) = input.split_first_chunk::<8>()?;
         *input = rest;
         Some(u64::from_le_bytes(*b))
@@ -187,11 +239,11 @@ struct Armed {
 
 static ARMED: Mutex<Option<Armed>> = Mutex::new(None);
 
-/// spec 043 FR1: arms the cut-off of a run loading the snapshot `incr_file` (`old_snap`, mapped
-/// in) to process `new_text`, when its recordings are there and the edit has later commands.
-pub fn arm(incr_file: &str, old_snap: &HeaderParsedSnapshot, new_text: &str, ilean: bool) {
-    let Some((old_text, recs)) = load(incr_file) else {
-        log("no recordings beside the snapshot: no cut-off");
+/// spec 043 FR1: arms the cut-off of a run that loaded the snapshot `old_snap` to process
+/// `new_text`, when the snapshot holds its recordings and the edit has later commands.
+pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str, ilean: bool) {
+    let Some((old_text, recs)) = load() else {
+        log("no recordings in the snapshot: no cut-off");
         return;
     };
     let Some(e) = fast::edit(&old_text, new_text) else {

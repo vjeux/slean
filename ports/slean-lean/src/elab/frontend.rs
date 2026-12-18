@@ -520,7 +520,10 @@ pub fn load_incr_snapshot(
     }
     // The snapshot region itself references every loaded dep region.
     let r = region_imports::compacted_region_read(&fname, &LArray::from_vec(dep_regions))?;
-    Ok(Value::from_obj(r.fst().clone()))
+    // spec 043 FR4: a slean snapshot's root also holds its commands' recordings.
+    Ok(Value::from_obj(crate::reuse::batch::unwrap_root(
+        r.fst().clone(),
+    )))
 }
 
 /// `runFrontend`'s `unsafe loadIncrSnapshot incrFile` (its `_unsafe_1`).
@@ -575,14 +578,14 @@ pub fn run_frontend_unsafe_7() -> Obj {
 pub fn run_frontend_unsafe_12(
     env: &lean_types::lean::environment::LeanEnvironment,
     incr_file: &FilePath,
-    to_save: &lean_types::lean::elab::frontend::IncrSnapshot,
+    to_save: &Obj,
 ) -> Result<Obj, IoError> {
     let key = Name::str(Name::anonymous(), LString::new("_snap"));
     let regions = crate::env::environment::header(env).regions().clone();
     region_imports::compacted_region_save(
         incr_file,
         &key,
-        to_save.as_obj(),
+        to_save,
         &regions,
         LOption::<Obj>::none().into_obj(),
         1,
@@ -775,12 +778,7 @@ pub fn run_frontend(
                 run_frontend_unsafe_7();
             }
             // spec 043 FR1: the cut-off after the edit, with the recordings beside the snapshot.
-            crate::reuse::batch::arm(
-                incr_file.to_string().as_str(),
-                &snap,
-                &input_text,
-                ilean_file_name_q.get().is_some(),
-            );
+            crate::reuse::batch::arm(&snap, &input_text, ilean_file_name_q.get().is_some());
             LOption::some(snap)
         }
         None => LOption::none(),
@@ -876,33 +874,37 @@ pub fn run_frontend(
         );
     }
     // Saves `snapToSave` wrapped with the init-mod indices used on load, and the `.deps` helper.
-    let save_snap =
-        |incr_file: &FilePath, snap_to_save: HeaderParsedSnapshot| -> Result<(), IoError> {
-            let to_save = lean_types::lean::elab::frontend::IncrSnapshot::mk(
-                snap_to_save,
-                crate::compiler_ir::compiler::init_attr::get_regular_init_attr_mod_idxs(&env),
-            );
-            let compactor = run_frontend_unsafe_12(&env, incr_file, &to_save)?;
-            let module_arts =
-                regions_to_module_artifacts(crate::env::environment::header(&env).regions());
-            let json = crate::data::data::json_from_to::array_to_json(
-                ::lean_obj::retype(
-                    crate::lean_globals::lean::setup::INST_TO_JSON_MODULE_ARTIFACTS
-                        .get()
-                        .clone(),
-                ),
-                ::lean_obj::retype(module_arts),
-            );
-            slean_init::system::init::system::io::write_file(
-                &slean_init::system::init::system::file_path::add_extension(
-                    incr_file.clone(),
-                    &LString::new("deps"),
-                ),
-                &crate::data::data::json::compress(json),
-            )?;
-            lean_types::externs::init::system::io::forget(compactor);
-            Ok(())
-        };
+    let save_snap = |incr_file: &FilePath,
+                     snap_to_save: HeaderParsedSnapshot,
+                     recordings: Option<Vec<u8>>|
+     -> Result<(), IoError> {
+        let to_save = lean_types::lean::elab::frontend::IncrSnapshot::mk(
+            snap_to_save,
+            crate::compiler_ir::compiler::init_attr::get_regular_init_attr_mod_idxs(&env),
+        );
+        // spec 043 FR4: the commands' recordings in the region, beside the snapshot.
+        let root = crate::reuse::batch::wrap_root(to_save.into_obj(), recordings);
+        let compactor = run_frontend_unsafe_12(&env, incr_file, &root)?;
+        let module_arts =
+            regions_to_module_artifacts(crate::env::environment::header(&env).regions());
+        let json = crate::data::data::json_from_to::array_to_json(
+            ::lean_obj::retype(
+                crate::lean_globals::lean::setup::INST_TO_JSON_MODULE_ARTIFACTS
+                    .get()
+                    .clone(),
+            ),
+            ::lean_obj::retype(module_arts),
+        );
+        slean_init::system::init::system::io::write_file(
+            &slean_init::system::init::system::file_path::add_extension(
+                incr_file.clone(),
+                &LString::new("deps"),
+            ),
+            &crate::data::data::json::compress(json),
+        )?;
+        lean_types::externs::init::system::io::forget(compactor);
+        Ok(())
+    };
     // save full incremental snapshot for next invocation (spec 043: not after a splice whose
     // commands the edit moved)
     if let Some(incr_file) = incr_save_file_name_q.get()
@@ -915,15 +917,15 @@ pub fn run_frontend(
             ),
             snap.clone().into_obj(),
         ));
-        save_snap(incr_file, snap.clone())?;
-        // spec 043 FR4: the commands' recordings beside it.
-        crate::reuse::batch::save(incr_file.to_string().as_str(), &input_text, &snap);
+        let recordings = crate::reuse::batch::encode(&input_text, &snap);
+        save_snap(incr_file, snap.clone(), recordings)?;
     }
     // save header-only snapshot (skips elaborated command bodies)
     if let Some(incr_file) = incr_header_save_file_name_q.get() {
         save_snap(
             incr_file,
             crate::elab::language::lean::main::truncate_to_header(snap.clone()),
+            None,
         )?;
     }
     // stats should be displayed even if there are (non-import) errors

@@ -152,10 +152,18 @@ fn same(a: &Obj, b: &Obj) -> bool {
     if a.ptr_eq(b) {
         return true;
     }
-    matches!(
-        Walk::new(BUDGET).closures().force_thunks().diff(a, b),
-        Some(None)
-    )
+    let equal = |x: &Obj, y: &Obj| {
+        matches!(
+            Walk::new(BUDGET).closures().force_thunks().diff(x, y),
+            Some(None)
+        )
+    };
+    // Both ways: the diff digests `x` against `y`'s nodes by path, and a node of `x` that `y`
+    // holds at another path counts as a move. Two equal states built by the same `Thunk.map` on a
+    // shared state (Batteries' `NameMapExtension`, one run's thunk forced when the snapshot was
+    // saved and the other's by the walk: Mathlib's `ToDual.translations` after a proof edit in
+    // Order/Basic) differ one way and not the other.
+    equal(a, b) || equal(b, a)
 }
 
 /// spec 031 FR99: whether two scope stacks are the same up to the source positions of the syntax
@@ -373,6 +381,14 @@ pub fn changes(
             dedup_changed = true;
             continue;
         }
+        // A state the edited commands wrote by adding entries alone, in both runs, the same
+        // entries in the same order: the same state, though its structural comparison may say
+        // otherwise (spec 043): it walks past the budget on a state holding every imported entry
+        // (Batteries' `NameMapExtension`: a thunk over the imports' arrays, Mathlib's
+        // `ToDual.translations`), or meets one run's thunk forced and the other's not.
+        if entries_alike(ext_fp, old_rec, new_rec) {
+            continue;
+        }
         changed.names.insert(ext_fp, ext_name.clone());
         let mut keys = changed_keys(ext_fp, old_rec, new_rec);
         // An extension read by declaration name: its states tell which keys differ when no
@@ -402,6 +418,26 @@ pub fn changes(
         names_moved,
         dedup_changed,
     })
+}
+
+/// Whether both recordings wrote the extension `ext` by adding entries only (no other write), and
+/// the same entries (by their structural fingerprints, spec 031 FR90), in the same order.
+fn entries_alike(ext: Fp, old: Option<&Recording>, new: Option<&Recording>) -> bool {
+    let (Some(o), Some(n)) = (old, new) else {
+        return false;
+    };
+    if o.opaque.contains(&ext) || n.opaque.contains(&ext) {
+        return false;
+    }
+    let entries = |r: &Recording| -> Vec<Fp> {
+        r.entries
+            .iter()
+            .filter(|(e, _)| *e == ext)
+            .map(|(_, f)| *f)
+            .collect()
+    };
+    let (a, b) = (entries(o), entries(n));
+    !a.is_empty() && a == b
 }
 
 /// What the edited command changed against the previous run.
