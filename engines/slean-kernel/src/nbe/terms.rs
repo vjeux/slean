@@ -218,9 +218,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         r
     }
 
-    /// The rejection `msg`: in a query, with Lean's exception (spec 014 FR29, FR31), the detail
-    /// `make` gives with terms read back, in the local context of the binders it names; else the
-    /// message alone.
+    /// The rejection `msg`: in a query or a declaration's check, with Lean's exception (spec 014
+    /// FR29, FR31), the detail `make` gives with terms read back, in the local context of the binders
+    /// it names; else (or where a term cannot be read back) the message alone.
     #[cold]
     #[inline(never)]
     pub(super) fn query_reject<T>(
@@ -272,19 +272,13 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             } else {
                 Some(self.term_of(d.val, rb)?)
             };
-            let name = self
-                .local_names
-                .get(&i)
-                .copied()
-                .unwrap_or(NameId::ANONYMOUS);
-            let bi = self.local_bis.get(&i).copied().unwrap_or_default();
             decls.insert(
                 i,
                 crate::tc::LocalDecl {
-                    name,
+                    name: d.name,
                     ty,
                     value,
-                    bi,
+                    bi: d.bi,
                 },
             );
         }
@@ -341,13 +335,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             let d = self.lctx[i as usize];
             let ty = self.term_of(d.ty, rb)?;
             let val = self.term_of(d.val, rb)?;
-            let name = self
-                .local_names
-                .get(&i)
-                .copied()
-                .unwrap_or(NameId::ANONYMOUS);
             let body = crate::expr::abstract_fvars(&mut self.st, t, &[fv]);
-            t = self.st.mk_let(name, ty, val, body, false);
+            t = self.st.mk_let(d.name, ty, val, body, false);
         }
         Ok(t)
     }
@@ -367,20 +356,19 @@ pub(super) enum FnType {
 impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
 {
-    /// Under a query, the name and binder info of the binder `binder` (a `Lam` or `Pi` term)
-    /// whose variable is the local `x`, for the local context of an exception.
+    /// The name and binder info of the binder `binder` (a `Lam` or `Pi` term) whose variable is the
+    /// local `x`, kept in its declaration for the local context of an exception (spec 014 FR31).
     #[inline]
     pub(super) fn note_binder(&mut self, x: V, binder: ExprId) {
-        if self.exceptions {
-            let b = self.ex(binder);
-            let i = self.node(x).a;
-            self.local_names.insert(i, b.binder_name());
-            self.local_bis.insert(i, b.binder_info());
-        }
+        let b = self.ex(binder);
+        let i = self.node(x).a as usize;
+        let d = &mut self.lctx[i];
+        d.name = b.binder_name();
+        d.bi = b.binder_info();
     }
 
     /// Whether `err` is the rejection `msg` of this check itself, with no exception of Lean's
-    /// built yet, in a query.
+    /// built yet, where the check builds them (a query, a declaration's check, an inductive block's).
     pub(super) fn plain(&self, err: &crate::tc::KernelError, msg: &str) -> bool {
         self.query_rb.is_some()
             && err.failure == crate::tc::Failure::Reject
@@ -403,6 +391,40 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         self.query_reject("type expected", |k, rb| {
             Ok(crate::tc::Detail::TypeExpected(k.term_in(t, env, sub, rb)?))
+        })
+    }
+
+    /// `err`, or, for the value `t` that is not a type (as Lean's kernel infers or reduces the
+    /// term it stands for), Lean's `typeExpected` on its term.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn type_expected_value<T>(
+        &mut self,
+        err: Box<crate::tc::KernelError>,
+        t: V,
+    ) -> R<T> {
+        if !self.plain(&err, "type expected") {
+            return Err(err);
+        }
+        self.query_reject("type expected", |k, rb| {
+            Ok(crate::tc::Detail::TypeExpected(k.term_of(t, rb)?))
+        })
+    }
+
+    /// `err`, or, for the application value `app` whose function's type is not a function's,
+    /// Lean's `funExpected` on its term.
+    #[cold]
+    #[inline(never)]
+    pub(super) fn fun_expected_value<T>(
+        &mut self,
+        err: Box<crate::tc::KernelError>,
+        app: V,
+    ) -> R<T> {
+        if !self.plain(&err, "function expected") {
+            return Err(err);
+        }
+        self.query_reject("function expected", |k, rb| {
+            Ok(crate::tc::Detail::FunExpected(k.term_of(app, rb)?))
         })
     }
 

@@ -271,6 +271,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         self.lctx.push(LocalDecl {
             ty: self.w.dummy,
             val: V::NONE,
+            name: NameId::ANONYMOUS,
+            bi: BinderInfo::Default,
         });
         self.in_scope.push(true);
         self.mk_fvar(i)

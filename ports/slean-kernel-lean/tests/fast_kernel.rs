@@ -34,6 +34,7 @@ const NAT_TINY: &str = "fast_kernel_nat_tiny.lean";
 const DEPTH: &str = "fast_kernel_depth.lean";
 const SORRY: &str = "fast_kernel_sorry.lean";
 const NATIVE: &str = "fast_kernel_native.lean";
+const INNER_EXCEPTIONS: &str = "fast_kernel_inner_exceptions.lean";
 
 /// spec 014 FR15: a numeral of some 2 M bits in a declaration's terms is decoded for the fast
 /// kernel from its limbs: both kernels accept the two theorems over it, and the fast kernel's
@@ -325,7 +326,7 @@ fn an_environment_of_other_imports_starts_afresh() {
     assert!(!out.contains("accepted"), "{out}");
 }
 
-/// spec 014 FR15 (the kernel soundness audit, Dec 14; Lean v4.34.1's `type_checker.cpp` has it
+/// spec 014 FR15 (the kernel soundness audit, Dec 14; Lean v4.33.1's `type_checker.cpp` has it
 /// too): `Bool.true` is the constant of no universe levels. An export that declares a
 /// `Bool.true.{u}` does not prove `Bool.true.{1}` by `Bool.true.mk.{0}`: a kernel whose shortcut
 /// for proofs by reflection compared the names alone (as the reference kernel's did) takes
@@ -517,12 +518,12 @@ fn data(name: &str) -> PathBuf {
 /// The output Lean's test suite expects of its test at `path`: its `.out.expected`, else none.
 fn lean_test_expected(path: &std::path::Path) -> String {
     let mut p = path.as_os_str().to_owned();
-    // Lean v4.34.1's tests keep their expected output in `<file>.out.expected`.
+    // Lean v4.33.1's tests keep their expected output in `<file>.out.expected`.
     p.push(".out.expected");
     std::fs::read_to_string(p).unwrap_or_default()
 }
 
-/// Lean's own output on the test file `file`: `<stem>.expected` beside it, stock Lean v4.34.1's, run
+/// Lean's own output on the test file `file`: `<stem>.expected` beside it, stock Lean v4.33.1's, run
 /// as [`run`] runs slean (from the file's directory, on its name), with the test's environment.
 fn expected(file: &str) -> String {
     let p = data(file).with_extension("expected");
@@ -809,7 +810,7 @@ fn the_fast_kernel_forgets_freed_regions() {
         eprintln!("skipped: no target/slean-toolchain/bin/leanchecker");
         return;
     }
-    // Lean v4.34.1's leanchecker finds its library by running `lean --print-prefix`
+    // Lean v4.33.1's leanchecker finds its library by running `lean --print-prefix`
     // (`findSysroot`): the toolchain's `lean` goes first on PATH.
     let bin = lean.parent().expect("the toolchain's bin").to_path_buf();
     let path = std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(
@@ -1028,7 +1029,7 @@ fn numerals_are_bounded_as_lean_bounds_them() {
 /// every numeral as Lean's kernel does, a small one included (one written in a declaration, the
 /// results of `Nat.succ`, `Nat.add`, `Nat.sub` and `Nat.mul`), and the variable is read as Lean
 /// reads it (`strtoull`): white space and a sign before the digits are taken, anything after them
-/// leaves the default, a negative number wraps around. Stock Lean v4.34.1's output under each value.
+/// leaves the default, a negative number wraps around. Stock Lean v4.33.1's output under each value.
 #[test]
 fn small_numerals_are_bounded_as_lean_bounds_them() {
     let Some(lean) = lean() else {
@@ -1141,6 +1142,31 @@ fn native_reduction_runs_the_constant_s_compiled_code() {
         run(
             &lean,
             NATIVE,
+            &[("SLEAN_TUNE", "par-kernel-workers=0".into())]
+        ),
+        expected
+    );
+}
+
+/// spec 014 FR31: the exceptions Lean's kernel throws on the terms it checks carry its terms and
+/// local context on `addDecl`, with speculative checks and without. This covers an argument of
+/// another type (closed, under a binder, under a `let`, a dependent function's type, a shadowed
+/// variable's `x✝`), an application of a non-function, a binder's and a `let`'s type that is not
+/// a type, a projection past the fields and a `let` value of another type. Each prints as stock
+/// Lean v4.33.1 prints it, and a program sees the exception's kind. Until this, those rejections
+/// printed only the header line (`(kernel) application type mismatch`).
+#[test]
+fn an_exception_on_the_checked_terms_prints_lean_s_terms() {
+    let Some(lean) = lean() else {
+        eprintln!("skipped: no target/slean-toolchain/bin/lean (`cargo xtask slean`)");
+        return;
+    };
+    let expected = expected(INNER_EXCEPTIONS);
+    assert_eq!(run(&lean, INNER_EXCEPTIONS, &[]), expected);
+    assert_eq!(
+        run(
+            &lean,
+            INNER_EXCEPTIONS,
             &[("SLEAN_TUNE", "par-kernel-workers=0".into())]
         ),
         expected

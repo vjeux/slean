@@ -165,6 +165,10 @@ pub(crate) struct LocalDecl {
     pub ty: V,
     /// The value of a `let` variable, or `V::NONE`.
     pub val: V,
+    /// The name and binder info of the binder or `let` that opened it last, for the local context
+    /// of an exception (spec 014 FR31) and the `let`s of a query's answer.
+    pub name: NameId,
+    pub bi: BinderInfo,
 }
 
 /// A level substitution: the parameters (as `Param` levels) and their values.
