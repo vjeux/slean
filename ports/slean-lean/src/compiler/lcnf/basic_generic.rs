@@ -42,7 +42,7 @@ pub fn purity_with_assert_purity(
         inhabited.as_obj().clone(),
         "Lean.Compiler.LCNF.Purity.withAssertPurity",
         "Lean.Compiler.LCNF.Basic",
-        61,
+        60,
         4,
         &format!(
             "Purity should be {} but is {}, this is a bug",

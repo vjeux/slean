@@ -489,18 +489,18 @@ pub mod attribute_entries {
 type IoError = lean_types::init::system::io_error::Error;
 
 lean_obj::import! {
-    pap fn parser_compiler_hook(empty: Obj, ctx: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_ParserCompiler_registerParserCompiler___redArg___lam__1___boxed" / 8;
+    pap fn parser_compiler_hook(ctx: Obj) -> lean_obj::closure::Closure =
+        "l_Lean_ParserCompiler_registerParserCompiler___redArg___lam__1___boxed" / 7;
     pap fn combinator_add_entry() -> lean_obj::closure::Closure =
-        "l_Lean_ParserCompiler_registerCombinatorAttribute___lam__2" / 2;
+        "l_Lean_ParserCompiler_registerCombinatorAttribute___lam__1" / 2;
     pap fn combinator_to_array() -> lean_obj::closure::Closure =
-        "l_Lean_ParserCompiler_registerCombinatorAttribute___lam__1" / 1;
+        "l_Lean_ParserCompiler_registerCombinatorAttribute___lam__0" / 1;
     pap fn combinator_add_imported(empty: Obj) -> lean_obj::closure::Closure =
         "l_Lean_mkStateFromImportedEntries___at___00Lean_ParserCompiler_registerCombinatorAttribute_spec__1___boxed" / 2;
     pap fn combinator_attr_add(ext: Obj) -> lean_obj::closure::Closure =
         "l_Lean_ParserCompiler_registerCombinatorAttribute___lam__3___boxed" / 7;
     pap fn combinator_attr_erase(name: Name) -> lean_obj::closure::Closure =
-        "l_Lean_ParserCompiler_registerCombinatorAttribute___lam__0___boxed" / 5;
+        "l_Lean_ParserCompiler_registerCombinatorAttribute___lam__2___boxed" / 5;
 }
 
 /// `registerParserCompiler ctx` (src/Lean/ParserCompiler.lean): the parser-attribute hook
@@ -509,7 +509,7 @@ lean_obj::import! {
 pub fn register_parser_compiler(ctx: Ctx) -> Result<(), IoError> {
     // `ParserAttributeHook` is represented by its only field, `postAdd`
     let hook = lean_types::lean::parser::extension::ParserAttributeHook::from_obj(
-        parser_compiler_hook(Obj::boxed(1), ctx.into_obj()).into_obj(),
+        parser_compiler_hook(ctx.into_obj()).into_obj(),
     );
     crate::parser::safe::extension::alias_entries::register_parser_attribute_hook(hook)
 }
@@ -647,16 +647,16 @@ pub mod combinator_lams {
         (Name::cast_ref(c.field(0)).clone(), c.field(1).clone())
     }
 
-    /// `registerCombinatorAttribute._lam_2`, the extension's `addEntryFn`: `fun s p => s.insert
+    /// `registerCombinatorAttribute._lam_1`, the extension's `addEntryFn`: `fun s p => s.insert
     /// p.1 p.2` (a `NameMap Name`).
-    #[lean_obj::lean_export("Lean.ParserCompiler.registerCombinatorAttribute._lam_2")]
+    #[lean_obj::lean_export("Lean.ParserCompiler.registerCombinatorAttribute._lam_1")]
     pub fn add_entry_lam_2(s: Obj, p: Obj) -> Obj {
         let (k, v) = entry(&p);
         crate::data::data::name_map::basic::name_map_insert(s, k, v).into_obj()
     }
 
-    /// `registerCombinatorAttribute._lam_1`, the extension's `toArrayFn`: `fun es => es.toArray`.
-    #[lean_obj::lean_export("Lean.ParserCompiler.registerCombinatorAttribute._lam_1")]
+    /// `registerCombinatorAttribute._lam_0`, the extension's `toArrayFn`: `fun es => es.toArray`.
+    #[lean_obj::lean_export("Lean.ParserCompiler.registerCombinatorAttribute._lam_0")]
     pub fn to_array_lam_1(es: Obj) -> Obj {
         let es = lean_types::List::<Obj>::from_obj(es);
         lean_obj::LArray::from_vec(es.iter().cloned().collect()).into_obj()
@@ -681,10 +681,10 @@ pub mod combinator_lams {
         s
     }
 
-    /// `registerCombinatorAttribute._lam_0`, the attribute's `erase` (`AttributeImpl`'s default):
+    /// `registerCombinatorAttribute._lam_2`, the attribute's `erase` (`AttributeImpl`'s default):
     /// ``throwError "Attribute `[{name}]` cannot be erased"``.
     #[lean_obj::lean_export(
-        "Lean.ParserCompiler.registerCombinatorAttribute._lam_0",
+        "Lean.ParserCompiler.registerCombinatorAttribute._lam_2",
         via = "Lean.Core.CoreM",
         boxed
     )]
@@ -881,7 +881,6 @@ fn eval_const_check_core(
 )]
 pub fn register_parser_compiler_lam_1(
     m: &mut lean_types::monad::CoreM<'_>,
-    _x: Obj,
     ctx: Obj,
     cat_name: Obj,
     const_name: Obj,

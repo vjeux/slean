@@ -472,7 +472,7 @@ fn purity_str(p: Purity) -> &'static str {
 fn assert_purity(is: Purity, should: Purity) {
     if is as u8 != should as u8 {
         let msg = format!(
-            "PANIC at Lean.Compiler.LCNF.Purity.withAssertPurity Lean.Compiler.LCNF.Basic:61:4: Purity should be {} but is {}, this is a bug",
+            "PANIC at Lean.Compiler.LCNF.Purity.withAssertPurity Lean.Compiler.LCNF.Basic:60:4: Purity should be {} but is {}, this is a bug",
             purity_str(should),
             purity_str(is)
         );

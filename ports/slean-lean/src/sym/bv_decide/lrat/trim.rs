@@ -138,7 +138,7 @@ impl M {
             }
             ActionView::Del { .. } => {
                 crate::sym::sym_m::lean_panic(
-                    "PANIC at _private.Lean.Meta.Tactic.BVDecide.LRAT.Trim.0.Lean.Meta.Tactic.BVDecide.LRAT.trim.M.mapStep Lean.Meta.Tactic.BVDecide.LRAT.Trim:169:15: unreachable code has been reached",
+                    "PANIC at _private.Lean.Meta.Tactic.BVDecide.LRAT.Trim.0.Lean.Meta.Tactic.BVDecide.LRAT.trim.M.mapStep Lean.Meta.Tactic.BVDecide.LRAT.Trim:164:15: unreachable code has been reached",
                 );
                 IntAction::del(LArray::from_vec(Vec::new()))
             }

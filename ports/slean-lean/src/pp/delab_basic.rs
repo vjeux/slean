@@ -1528,7 +1528,7 @@ pub fn delab_core<T>(
                             let msg = slean_init::system::init::util::mk_panic_message_with_decl(
                                 &LString::new("Lean.PrettyPrinter.Delaborator.Basic"),
                                 &LString::new("Lean.PrettyPrinter.delabCore"),
-                                Nat::small(536),
+                                Nat::small(533),
                                 Nat::small(18),
                                 &LString::new("unreachable code has been reached"),
                             );

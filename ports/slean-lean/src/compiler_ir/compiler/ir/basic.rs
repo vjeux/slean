@@ -384,7 +384,7 @@ fn reshape_aux_rs(mut a: LArray<FnBody>, mut i: usize, mut b: FnBody) -> FnBody 
                 FnBody::unreachable(),
                 "Array.swapAt!",
                 "Init.Data.Array.Basic",
-                463,
+                438,
                 4,
                 &format!("index {i} out of bounds"),
             )

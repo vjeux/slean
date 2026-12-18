@@ -3011,10 +3011,10 @@ pub fn rpeu_mk_initial_lam(initial: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(s.into_obj()))
 }
 
-/// `registerPersistentEnvExtensionUnsafe`'s replay wrapper (`_lam_2`, given the descriptor's
+/// `registerPersistentEnvExtensionUnsafe`'s replay wrapper (`_lam_1`, given the descriptor's
 /// `replay`): `fun oldState newState newConsts s => { s with state := replay oldState.state
 /// newState.state newConsts s.state }`.
-#[lean_obj::lean_export("Lean.registerPersistentEnvExtensionUnsafe._redArg._lam_2")]
+#[lean_obj::lean_export("Lean.registerPersistentEnvExtensionUnsafe._redArg._lam_1")]
 pub fn rpeu_replay_lam(replay: Obj, old: Obj, new: Obj, consts: Obj, s: Obj) -> Obj {
     use lean_types::lean::environment::{
         PersistentEnvExtensionState, PersistentEnvExtensionStateApi,
@@ -3037,7 +3037,7 @@ lean_obj::import! {
     pap fn rpeu_mk_initial_lam_pap() -> Closure =
         "l_Lean_registerPersistentEnvExtensionUnsafe___redArg___lam__0___boxed" / 2;
     pap fn rpeu_replay_lam_pap(replay: Obj) -> Closure =
-        "l_Lean_registerPersistentEnvExtensionUnsafe___redArg___lam__2" / 5;
+        "l_Lean_registerPersistentEnvExtensionUnsafe___redArg___lam__1" / 5;
 }
 
 // ---- `modifyCheckedAsync` and its callers (`Kernel.resetDiag`, `setMainModule`) ----
@@ -3412,16 +3412,34 @@ pub fn ees_lam_0(st: &Obj, _s: &Obj) -> Obj {
     st.clone()
 }
 
-// ---- `addConstAsync` (its task maps over paps of its exported lambdas) ----
+// ---- `addConstAsync` (transient elaboration task closures) ----
 
-lean_obj::import! {
-    pap fn aca_exts_pap(env: Obj) -> Closure = "l_Lean_Environment_addConstAsync___lam__0___boxed" / 2;
-    pap fn aca_all_realizations_pap(env: Obj) -> Closure = "l_Lean_Environment_addConstAsync___lam__1___boxed" / 2;
-    pap fn aca_sig_pap(n: Obj, kind: Obj) -> Closure = "l_Lean_Environment_addConstAsync___lam__2___boxed" / 3;
-    pap fn aca_private_info_pap(n: Obj, kind: Obj) -> Closure = "l_Lean_Environment_addConstAsync___lam__3___boxed" / 3;
-    pap fn aca_private_nested_pap(inst: Obj) -> Closure = "l_Lean_Environment_addConstAsync___lam__4" / 2;
-    pap fn aca_public_nested_pap(inst: Obj) -> Closure = "l_Lean_Environment_addConstAsync___lam__5" / 2;
-    pap fn aca_exported_info_pap(n: Obj, kind: Obj) -> Closure = "l_Lean_Environment_addConstAsync___lam__6___boxed" / 3;
+fn aca_exts_pap(env: Obj) -> Closure {
+    Closure::from_fn_with(vec![env], 1, |c, a| aca_lam_0(&c[0], &a[0]))
+}
+fn aca_all_realizations_pap(env: Obj) -> Closure {
+    Closure::from_fn_with(vec![env], 1, |c, a| aca_lam_1(&c[0], a[0].clone()))
+}
+fn aca_sig_pap(n: Obj, kind: Obj) -> Closure {
+    Closure::from_fn_with(vec![n, kind], 1, |c, a| {
+        aca_lam_2(c[0].clone(), c[1].unbox().unwrap_or(0) as u8, &a[0])
+    })
+}
+fn aca_private_info_pap(n: Obj, kind: Obj) -> Closure {
+    Closure::from_fn_with(vec![n, kind], 1, |c, a| {
+        aca_lam_3(c[0].clone(), c[1].unbox().unwrap_or(0) as u8, &a[0])
+    })
+}
+fn aca_private_nested_pap(inst: Obj) -> Closure {
+    Closure::from_fn_with(vec![inst], 1, |c, a| aca_lam_4(c[0].clone(), a[0].clone()))
+}
+fn aca_public_nested_pap(inst: Obj) -> Closure {
+    Closure::from_fn_with(vec![inst], 1, |c, a| aca_lam_5(c[0].clone(), a[0].clone()))
+}
+fn aca_exported_info_pap(n: Obj, kind: Obj) -> Closure {
+    Closure::from_fn_with(vec![n, kind], 1, |c, a| {
+        aca_lam_6(c[0].clone(), c[1].unbox().unwrap_or(0) as u8, &a[0])
+    })
 }
 
 lean_obj::global! {
@@ -3447,9 +3465,7 @@ fn kind_of_u8(k: u8) -> ConstantKind {
     }
 }
 
-/// `addConstAsync`'s `allRealizations` (`_lam_1`, given the environment): the committed
-/// realizations, or the environment's.
-#[lean_obj::lean_export("Lean.Environment.addConstAsync._lam_1", boxed)]
+/// `addConstAsync`'s `allRealizations`.
 pub fn aca_lam_1(env: &Obj, r: Obj) -> Obj {
     match LOption::<Obj>::from_obj(r).get() {
         Some(r) => lean_obj::LTask::pure(r.clone()).into_obj(),
@@ -3460,9 +3476,7 @@ pub fn aca_lam_1(env: &Obj, r: Obj) -> Obj {
     }
 }
 
-/// `addConstAsync`'s `exts?` (`_lam_0`, given the environment): the committed extension states,
-/// or the environment's own.
-#[lean_obj::lean_export("Lean.Environment.addConstAsync._lam_0", boxed)]
+/// `addConstAsync`'s `exts?`.
 pub fn aca_lam_0(env: &Obj, v: &Obj) -> Obj {
     use lean_types::lean::environment::ConstPromiseValApi;
     match LOption::<lean_types::lean::environment::ConstPromiseVal>::cast_ref(v).get() {
@@ -3476,8 +3490,7 @@ pub fn aca_lam_0(env: &Obj, v: &Obj) -> Obj {
     }
 }
 
-/// `addConstAsync`'s private `constInfo` (`_lam_3`, given the name and kind).
-#[lean_obj::lean_export("Lean.Environment.addConstAsync._lam_3", boxed)]
+/// `addConstAsync`'s private `constInfo`.
 pub fn aca_lam_3(n: Obj, kind: u8, v: &Obj) -> Obj {
     use lean_types::lean::environment::ConstPromiseValApi;
     match LOption::<lean_types::lean::environment::ConstPromiseVal>::cast_ref(v).get() {
@@ -3486,8 +3499,7 @@ pub fn aca_lam_3(n: Obj, kind: u8, v: &Obj) -> Obj {
     }
 }
 
-/// `addConstAsync`'s `sig` (`_lam_2`, given the name and kind).
-#[lean_obj::lean_export("Lean.Environment.addConstAsync._lam_2", boxed)]
+/// `addConstAsync`'s `sig`.
 pub fn aca_lam_2(n: Obj, kind: u8, v: &Obj) -> Obj {
     match LOption::<Obj>::cast_ref(v).get() {
         Some(sig) => sig.clone(),
@@ -3499,8 +3511,7 @@ pub fn aca_lam_2(n: Obj, kind: u8, v: &Obj) -> Obj {
     }
 }
 
-/// `addConstAsync`'s public nested constants (`_lam_5`, given the `TypeName` instance).
-#[lean_obj::lean_export("Lean.Environment.addConstAsync._lam_5")]
+/// `addConstAsync`'s public nested constants.
 pub fn aca_lam_5(inst: Obj, v: Obj) -> Obj {
     use lean_types::lean::environment::{ConstPromiseValApi, VisibilityMapApi};
     let c = match LOption::<lean_types::lean::environment::ConstPromiseVal>::from_obj(v).get() {
@@ -3513,8 +3524,7 @@ pub fn aca_lam_5(inst: Obj, v: Obj) -> Obj {
     lean_types::Prod::<Obj, Obj>::new(inst, c).into_obj()
 }
 
-/// `addConstAsync`'s private nested constants (`_lam_4`, given the `TypeName` instance).
-#[lean_obj::lean_export("Lean.Environment.addConstAsync._lam_4")]
+/// `addConstAsync`'s private nested constants.
 pub fn aca_lam_4(inst: Obj, v: Obj) -> Obj {
     use lean_types::lean::environment::{ConstPromiseValApi, VisibilityMapApi};
     let c = match LOption::<lean_types::lean::environment::ConstPromiseVal>::from_obj(v).get() {
@@ -3527,8 +3537,7 @@ pub fn aca_lam_4(inst: Obj, v: Obj) -> Obj {
     lean_types::Prod::<Obj, Obj>::new(inst, c).into_obj()
 }
 
-/// `addConstAsync`'s exported `constInfo` (`_lam_6`, given the name and exported kind).
-#[lean_obj::lean_export("Lean.Environment.addConstAsync._lam_6", boxed)]
+/// `addConstAsync`'s exported `constInfo`.
 pub fn aca_lam_6(n: Obj, kind: u8, v: &Obj) -> Obj {
     use lean_types::lean::environment::ConstPromiseValApi;
     match LOption::<lean_types::lean::environment::ConstPromiseVal>::cast_ref(v).get() {
@@ -5003,16 +5012,34 @@ pub fn replay_kernel_port(
 
 // ----- `Environment.replayConsts` (Lean source: src/Lean/Environment.lean) -----
 
-lean_obj::import! {
-    pap fn rcs_lam_0_pap(consts: Obj) -> Closure = "l_Lean_Environment_replayConsts___lam__0" / 2;
-    pap fn rcs_lam_3_pap(
-        skip: Obj,
-        exts: Obj,
-        consts: Obj,
-        new_checked: Obj,
-        prio: Obj,
-        old_checked: Obj,
-    ) -> Closure = "l_Lean_Environment_replayConsts___lam__3___boxed" / 7;
+fn rcs_lam_0_pap(consts: Obj) -> Closure {
+    Closure::from_fn_with(vec![consts], 1, |c, a| {
+        rcs_lam_0(c[0].clone(), a[0].clone())
+    })
+}
+fn rcs_lam_3_pap(
+    skip: Obj,
+    exts: Obj,
+    consts: Obj,
+    new_checked: Obj,
+    prio: Obj,
+    old_checked: Obj,
+) -> Closure {
+    Closure::from_fn_with(
+        vec![skip, exts, consts, new_checked, prio, old_checked],
+        1,
+        |c, a| {
+            rcs_lam_3(
+                c[0].unbox().unwrap_or(0) as u8,
+                c[1].clone(),
+                c[2].clone(),
+                c[3].clone(),
+                c[4].clone(),
+                c[5].clone(),
+                a[0].clone(),
+            )
+        },
+    )
 }
 
 /// The constants `new` added over `old`, oldest first (`revList.take (new.size - old.size)
@@ -5091,19 +5118,43 @@ pub fn replay_consts(
         .with_all_realizations(Task::from_obj(all))
 }
 
-// `replayConsts`'s lambdas (its tasks' closures stay paps of their exported symbols)
+// `replayConsts`'s transient task closures.
 
-lean_obj::import! {
-    pap fn rcs_lam_1_pap(skip: Obj, old: Obj, exts: Obj, consts: Obj, kenv: Obj) -> Closure =
-        "l_Lean_Environment_replayConsts___lam__1___boxed" / 6;
-    pap fn rcs_lam_2_pap(
-        skip: Obj,
-        exts: Obj,
-        consts: Obj,
-        kenv: Obj,
-        new_checked: Obj,
-        prio: Obj,
-    ) -> Closure = "l_Lean_Environment_replayConsts___lam__2___boxed" / 7;
+fn rcs_lam_1_pap(skip: Obj, old: Obj, exts: Obj, consts: Obj, kenv: Obj) -> Closure {
+    Closure::from_fn_with(vec![skip, old, exts, consts, kenv], 1, |c, a| {
+        rcs_lam_1(
+            c[0].unbox().unwrap_or(0) as u8,
+            &c[1],
+            &c[2],
+            c[3].clone(),
+            c[4].clone(),
+            &a[0],
+        )
+    })
+}
+fn rcs_lam_2_pap(
+    skip: Obj,
+    exts: Obj,
+    consts: Obj,
+    kenv: Obj,
+    new_checked: Obj,
+    prio: Obj,
+) -> Closure {
+    Closure::from_fn_with(
+        vec![skip, exts, consts, kenv, new_checked, prio],
+        1,
+        |c, a| {
+            rcs_lam_2(
+                c[0].unbox().unwrap_or(0) as u8,
+                c[1].clone(),
+                c[2].clone(),
+                c[3].clone(),
+                c[4].clone(),
+                c[5].clone(),
+                a[0].clone(),
+            )
+        },
+    )
 }
 
 fn rcs_prio(prio: &Obj) -> u32 {
@@ -5112,9 +5163,8 @@ fn rcs_prio(prio: &Obj) -> u32 {
         .map_or(u32::MAX, |p| p.min(u32::MAX as u64) as u32)
 }
 
-/// `replayConsts`'s `allRealizations` step (`_lam_0`): each new private constant recorded as a
+/// `replayConsts`'s `allRealizations` step: each new private constant recorded as a
 /// realization under its name.
-#[lean_obj::lean_export("Lean.Environment.replayConsts._lam_0")]
 pub fn rcs_lam_0(consts: Obj, all: Obj) -> Obj {
     let consts = List::<AsyncConst>::from_obj(consts);
     let mut all = TreeMap::<Name, AsyncConst>::from_obj(all);
@@ -5124,9 +5174,7 @@ pub fn rcs_lam_0(consts: Obj, all: Obj) -> Obj {
     all.into_obj()
 }
 
-/// Its kernel replay (`_lam_1`): `replayKernel oldKEnv newKEnv exts consts kenv |>.toOption.getD
-/// kenv`.
-#[lean_obj::lean_export("Lean.Environment.replayConsts._lam_1", boxed)]
+/// Its kernel replay: `replayKernel oldKEnv newKEnv exts consts kenv |>.toOption.getD kenv`.
 pub fn rcs_lam_1(skip: u8, old: &Obj, exts: &Obj, consts: Obj, kenv: Obj, new: &Obj) -> Obj {
     use lean_types::init::prelude::ExceptView;
     let r = replay_kernel_port(
@@ -5143,9 +5191,7 @@ pub fn rcs_lam_1(skip: u8, old: &Obj, exts: &Obj, consts: Obj, kenv: Obj, new: &
     }
 }
 
-/// `oldEnv.checked.bind`'s step (`_lam_2`, given the old kernel environment): `newEnv.checked.map`
-/// of the replay.
-#[lean_obj::lean_export("Lean.Environment.replayConsts._lam_2", boxed)]
+/// `oldEnv.checked.bind`'s step: `newEnv.checked.map` of the replay.
 pub fn rcs_lam_2(
     skip: u8,
     exts: Obj,
@@ -5165,9 +5211,7 @@ pub fn rcs_lam_2(
     )
 }
 
-/// `dest.checked.bind`'s step (`_lam_3`, given the destination's kernel environment):
-/// `oldEnv.checked.bind (sync := true)` of `_lam_2`.
-#[lean_obj::lean_export("Lean.Environment.replayConsts._lam_3", boxed)]
+/// `dest.checked.bind`'s step: `oldEnv.checked.bind (sync := true)`.
 pub fn rcs_lam_3(
     skip: u8,
     exts: Obj,

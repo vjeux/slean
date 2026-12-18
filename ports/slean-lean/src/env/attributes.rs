@@ -1079,8 +1079,8 @@ pub fn rta_export_entries_lam(env: Obj, es: Obj) -> Obj {
     OLeanEntries::<LArray<Name>>::mk(exported.clone(), exported, LArray::from_vec(all)).into_obj()
 }
 
-/// `registerTagAttribute`'s `erase` (`_lam_4`, given the attribute's name).
-#[lean_obj::lean_export("Lean.registerTagAttribute._lam_4", via = "Lean.Core.CoreM", boxed)]
+/// `registerTagAttribute`'s `erase` (`_lam_6`, given the attribute's name).
+#[lean_obj::lean_export("Lean.registerTagAttribute._lam_6", via = "Lean.Core.CoreM", boxed)]
 pub fn rta_erase_lam(
     m: &mut lean_types::monad::CoreM<'_>,
     name: Obj,
@@ -1089,16 +1089,16 @@ pub fn rta_erase_lam(
     throw_cannot_be_erased(m, &Name::from_obj(name))
 }
 
-/// `registerTagAttribute`'s `addImportedFn` (`_lam_5`, given `{}`; an `ImportM` action returning
+/// `registerTagAttribute`'s `addImportedFn` (`_lam_4`, given `{}`; an `ImportM` action returning
 /// its `EST.Out` cell): `fun _ _ => pure {}`.
-#[lean_obj::lean_export("Lean.registerTagAttribute._lam_5", world, boxed)]
+#[lean_obj::lean_export("Lean.registerTagAttribute._lam_4", world, boxed)]
 pub fn rta_add_imported_lam(empty: Obj, _as: &Obj, _ctx: &Obj) -> Obj {
     lean_obj::closure::est_out(Ok(empty))
 }
 
-/// `registerTagAttribute`'s `mkInitial` (`_lam_6`, given `{}`; an `IO` action returning its
+/// `registerTagAttribute`'s `mkInitial` (`_lam_5`, given `{}`; an `IO` action returning its
 /// `EST.Out` cell): `pure {}`.
-#[lean_obj::lean_export("Lean.registerTagAttribute._lam_6", world, boxed)]
+#[lean_obj::lean_export("Lean.registerTagAttribute._lam_5", world, boxed)]
 pub fn rta_mk_initial_lam(empty: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(empty))
 }
@@ -1167,11 +1167,11 @@ lean_obj::import! {
     pap fn rta_export_entries_lam_pap() -> lean_obj::closure::Closure =
         "l_Lean_registerTagAttribute___lam__3" / 2;
     pap fn rta_erase_lam_pap(name: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_registerTagAttribute___lam__4___boxed" / 5;
+        "l_Lean_registerTagAttribute___lam__6___boxed" / 5;
     pap fn rta_add_imported_lam_pap(empty: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_registerTagAttribute___lam__5___boxed" / 4;
+        "l_Lean_registerTagAttribute___lam__4___boxed" / 4;
     pap fn rta_mk_initial_lam_pap(empty: Obj) -> lean_obj::closure::Closure =
-        "l_Lean_registerTagAttribute___lam__6___boxed" / 2;
+        "l_Lean_registerTagAttribute___lam__5___boxed" / 2;
     pap fn rta_add_lam_pap(validate: Obj, ext: Obj, name: Obj) -> lean_obj::closure::Closure =
         "l_Lean_registerTagAttribute___lam__7___boxed" / 9;
     pap fn rta_name_set_insert_pap() -> lean_obj::closure::Closure = "l_Lean_NameSet_insert" / 2;

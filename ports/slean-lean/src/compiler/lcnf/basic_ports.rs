@@ -1079,7 +1079,7 @@ pub mod entries {
                 )),
                 "Lean.Compiler.LCNF.Code.toCodeDecl!",
                 MODULE,
-                495,
+                486,
                 9,
                 "unreachable code has been reached",
             ),
@@ -1274,7 +1274,7 @@ pub mod entries {
             LitValue::nat(Nat::small(0)),
             "Lean.Compiler.LCNF.LitValue.impureTypeScalarNumLit",
             "Lean.Compiler.LCNF.Basic",
-            103,
+            102,
             9,
             &format!(
                 "Provided invalid type to impureTypeScalarNumLit: {}",
@@ -1481,7 +1481,7 @@ pub mod entries {
             ),
             "Lean.Compiler.LCNF.Decl.castPurity!",
             MODULE,
-            1061,
+            1052,
             4,
             &format!(
                 "Purity {} does not match {}, this is a bug",
@@ -1973,7 +1973,7 @@ pub mod entries {
             ),
             "Lean.Compiler.LCNF.Cases.extractAlt!",
             MODULE,
-            821,
+            812,
             4,
             "unreachable code has been reached",
         )

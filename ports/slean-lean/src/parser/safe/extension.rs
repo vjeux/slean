@@ -2623,20 +2623,23 @@ pub mod resolve_entries {
     }
 }
 
-lean_obj::import! {
-    pap fn eval_inside_quot_fn(f: lean_obj::closure::Closure, decl_name: Name) -> lean_obj::closure::Closure =
-        "l_Lean_Parser_evalInsideQuot___lam__1" / 4;
-}
-
 /// `evalInsideQuot declName p` (src/Lean/Parser/Extension.lean): `withFn` of the function that,
 /// inside a quotation and with `internal.parseQuotWithCurrentStage` set, runs the current stage's
-/// `declName` (its lambda, still Lean's, a native closure here).
+/// `declName`.
 #[lean_obj::lean_export("Lean.Parser.evalInsideQuot")]
 pub fn eval_inside_quot(decl_name: Name, p: Parser) -> Parser {
     use lean_obj::Value as _;
-    let f = eval_inside_quot_fn(
-        lean_obj::closure::Closure::from_obj(p.r#fn().clone()),
-        decl_name,
+    let f = lean_obj::closure::Closure::from_fn_with(
+        vec![p.r#fn().clone(), decl_name.into_obj()],
+        2,
+        |caps, args| {
+            eval_inside_quot_lam_1(
+                caps[0].clone(),
+                caps[1].clone(),
+                args[0].clone(),
+                args[1].clone(),
+            )
+        },
     );
     p.with_fn(f.into_obj())
 }
@@ -2994,12 +2997,7 @@ static PARSE_QUOT_WITH_CURRENT_STAGE: lean_obj::LeanLazy<Name> =
 static INTERPRETER_PREFER_NATIVE: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| b::name(&["interpreter", "prefer_native"]));
 
-/// Port entry of `evalInsideQuot._lam_1` (aux decl), the function `evalInsideQuot declName p`
-/// gives the parser: inside a quotation, unless suppressed, with
-/// `internal.parseQuotWithCurrentStage` (default false) set and `declName` in the environment,
-/// `declName` evaluated in the current stage (`evalParserConst`, falling back to `f`) under
-/// `interpreter.prefer_native := false`; else `f`.
-#[lean_obj::lean_export("Lean.Parser.evalInsideQuot._lam_1")]
+/// Body of `evalInsideQuot declName p`.
 pub fn eval_inside_quot_lam_1(f: Obj, decl_name: Obj, c: Obj, s: Obj) -> Obj {
     use lean_types::lean::parser::types::{
         CacheableParserContextApi as _, ParserContextCoreApi as _, ParserModuleContextApi as _,

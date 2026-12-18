@@ -2094,7 +2094,44 @@ pub mod inaccessible {
     lean_obj::import! {
         pap fn lam_0_pap(env: Obj, n: Obj, pure: Obj, f: Obj, t: Obj) -> Closure = "l_Lean_isInaccessiblePrivateName___redArg___lam__0___boxed" / 6;
         pap fn lam_1_pap(env: Obj, n: Obj, pure: Obj, t: Obj, monad: Obj, menv: Obj, mopts: Obj, mlog: Obj, amc: Obj, bind: Obj, f: Obj) -> Closure = "l_Lean_isInaccessiblePrivateName___redArg___lam__1___boxed" / 12;
-        pap fn lam_2_pap(n: Obj, pure: Obj, t: Obj, monad: Obj, menv: Obj, mopts: Obj, mlog: Obj, amc: Obj, bind: Obj, f: Obj, inst_bool: Obj) -> Closure = "l_Lean_isInaccessiblePrivateName___redArg___lam__2___boxed" / 12;
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn lam_2_pap(
+        n: Obj,
+        pure: Obj,
+        t: Obj,
+        monad: Obj,
+        menv: Obj,
+        mopts: Obj,
+        mlog: Obj,
+        amc: Obj,
+        bind: Obj,
+        f: Obj,
+        inst_bool: Obj,
+    ) -> Closure {
+        Closure::from_fn_with(
+            vec![
+                n, pure, t, monad, menv, mopts, mlog, amc, bind, f, inst_bool,
+            ],
+            1,
+            |c, a| {
+                lambdas::iipn_lam_2(
+                    c[0].clone(),
+                    c[1].clone(),
+                    c[2].unbox().unwrap_or(0) as u8,
+                    c[3].clone(),
+                    c[4].clone(),
+                    c[5].clone(),
+                    c[6].clone(),
+                    c[7].clone(),
+                    c[8].clone(),
+                    c[9].unbox().unwrap_or(0) as u8,
+                    c[10].clone(),
+                    a[0].clone(),
+                )
+            },
+        )
     }
 
     fn pure_bool(pure: &Obj, b: bool) -> Obj {
@@ -2220,7 +2257,6 @@ pub mod inaccessible {
         }
         /// After `getEnv`: `ResolveName.backward.privateInPublic.getM`.
         #[allow(clippy::too_many_arguments)]
-        #[lean_obj::lean_export("Lean.isInaccessiblePrivateName._redArg._lam_2", boxed)]
         pub fn iipn_lam_2(
             n: Obj,
             pure: Obj,
