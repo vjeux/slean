@@ -1,6 +1,7 @@
 //! Lean/LabelAttribute.lean: "label" attributes, which only record the declarations they tag in a
 //! scoped extension (`registerLabelAttr`, `register_label_attr`), and the lookup `labelled`. The
-//! closures the extension and the attribute hold are paps of this module's exported lambdas.
+//! extension's callbacks are Rust closures; the attribute's are paps of this module's exported
+//! lambdas.
 
 use crate::env::attributes::register_builtin_attribute;
 use crate::env::core_m_ops::core_modify_env;
@@ -16,7 +17,6 @@ use lean_types::lean::attributes::{
 };
 use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi};
 use lean_types::lean::exception::{Exception, MonadError};
-use lean_types::lean::scoped_env_extension::SimpleScopedEnvExtensionDescrApi;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 
@@ -31,9 +31,6 @@ fn async_mode(ext: &ScopedExt) -> lean_types::lean::environment::AsyncMode {
 }
 
 lean_obj::import! {
-    pap fn mk_label_ext_lam_0_pap() -> Closure = "l_Lean_mkLabelExt___lam__0___boxed" / 2;
-    pap fn mk_label_ext_lam_1_pap() -> Closure = "l_Lean_mkLabelExt___lam__1" / 2;
-    pap fn mk_label_ext_lam_2_pap() -> Closure = "l_Lean_mkLabelExt___lam__2___boxed" / 1;
     pap fn mk_label_attr_lam_0_pap(ext: Obj) -> Closure = "l_Lean_mkLabelAttr___lam__0___boxed" / 7;
     pap fn mk_label_attr_lam_1_pap(s: Obj, decl: Obj) -> Closure = "l_Lean_mkLabelAttr___lam__1___boxed" / 3;
     pap fn mk_label_attr_lam_2_pap(ext: Obj, inst: Obj) -> Closure = "l_Lean_mkLabelAttr___lam__2___boxed" / 6;
@@ -44,16 +41,14 @@ fn inhabited_array() -> Inhabited<Obj> {
     Inhabited::<Obj>::from_obj(LArray::<Obj>::new().into_obj())
 }
 
-/// `mkLabelExt`'s `exportEntry?` (`_lam_0`): `fun _ a => .uniform (some a)`.
-#[lean_obj::lean_export("Lean.mkLabelExt._lam_0", boxed)]
-pub fn mk_label_ext_lam_0(_env: &Obj, a: Obj) -> Obj {
+/// `mkLabelExt`'s `exportEntry?`: `fun _ a => .uniform (some a)`.
+fn label_ext_export_entry(a: Obj) -> Obj {
     let some = lean_types::Option::<Obj>::some(a);
     OLeanEntries::<lean_types::Option<Obj>>::mk(some.clone(), some.clone(), some).into_obj()
 }
 
-/// `mkLabelExt`'s `addEntry` (`_lam_1`): `fun d e => if d.contains e then d else d.push e`.
-#[lean_obj::lean_export("Lean.mkLabelExt._lam_1")]
-pub fn mk_label_ext_lam_1(d: Obj, e: Obj) -> Obj {
+/// `mkLabelExt`'s `addEntry`: `fun d e => if d.contains e then d else d.push e`.
+fn label_ext_add_entry(d: Obj, e: Obj) -> Obj {
     let d = LArray::<Name>::from_obj(d);
     let e = Name::from_obj(e);
     if d.iter().any(|n| n == &e) {
@@ -63,21 +58,26 @@ pub fn mk_label_ext_lam_1(d: Obj, e: Obj) -> Obj {
     }
 }
 
-/// `mkLabelExt`'s `finalizeImport` (`_lam_2`): `id`.
-#[lean_obj::lean_export("Lean.mkLabelExt._lam_2", boxed)]
-pub fn mk_label_ext_lam_2(s: &Obj) -> Obj {
-    s.clone()
-}
-
-/// `mkLabelExt name`: a simple scoped extension tracking an array of names.
+/// `mkLabelExt name`: a simple scoped extension tracking an array of names. Its callbacks are
+/// Rust closures, not paps of the compiled lambdas, whose numbering is per Lean version.
 #[lean_obj::lean_export("Lean.mkLabelExt", io, boxed)]
 pub fn mk_label_ext(name: Name) -> Result<Obj, IoError> {
+    let add_entry = Closure::from_fn(2, |args| {
+        let mut args = args.into_iter();
+        let d = args.next().expect("the state");
+        label_ext_add_entry(d, args.next().expect("the entry"))
+    });
+    // `finalizeImport := id`
+    let finalize_import = Closure::from_fn(1, |args| args.into_iter().next().expect("the state"));
+    let export_entry = Closure::from_fn(2, |args| {
+        label_ext_export_entry(args.into_iter().nth(1).expect("the entry"))
+    });
     let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         name,
-        mk_label_ext_lam_1_pap().into_obj(),
+        add_entry.into_obj(),
         LArray::<Obj>::new().into_obj(),
-        mk_label_ext_lam_2_pap().into_obj(),
-        mk_label_ext_lam_0_pap().into_obj(),
+        finalize_import.into_obj(),
+        export_entry.into_obj(),
         false,
         false,
         lean_types::Option::none(),

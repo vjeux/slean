@@ -359,8 +359,7 @@ pub fn clz_fast(w: &Nat, x: &BitVec) -> BitVec {
 /// `BitVec.clz.log2Aux fuel lo hi n`: the binary search for the highest set bit of `n` within
 /// `[lo, hi)`, `fuel` bounding `hi - lo` (what kernel reduction of `clz` computes).
 #[lean_obj::lean_export("BitVec.clz.log2Aux", boxed)]
-pub fn clz_log2_aux(fuel: &Nat, lo: &Nat, hi: &Nat, n: &Nat) -> Nat {
-    let (mut fuel, mut lo, mut hi) = (fuel.clone(), lo.clone(), hi.clone());
+pub fn clz_log2_aux(mut fuel: Nat, mut lo: Nat, mut hi: Nat, n: &Nat) -> Nat {
     loop {
         if fuel.is_zero() || hi <= lo.add(&nat(1)) {
             return lo;
@@ -551,7 +550,7 @@ mod tests {
                 } else {
                     u64::from(w) - (64 - u64::from(x.leading_zeros()))
                 };
-                assert_eq!(v(&clz(&n, &bx)), lz & m, "clz {w} {x}");
+                assert_eq!(v(&clz_fast(&n, &bx)), lz & m, "clz {w} {x}");
                 assert_eq!(v(&cpop(n.clone(), &bx)), u64::from(x.count_ones()) & m);
                 for i in 0..10u64 {
                     assert_eq!(get_lsb_d(&n, &bx, &nat(i)), i < 64 && (x >> i) & 1 == 1);
@@ -603,8 +602,8 @@ mod tests {
         assert_eq!(val(&neg(&w, &x)), &top);
         assert_eq!(val(&add(&w, &x, &x)), &nat(0));
         assert_eq!(bit_len(val(&all_ones(&w))), 130);
-        assert_eq!(v(&clz(&w, &x)), 0);
-        assert_eq!(v(&clz(&w, &bv(1))), 129);
+        assert_eq!(v(&clz_fast(&w, &x)), 0);
+        assert_eq!(v(&clz_fast(&w, &bv(1))), 129);
         assert_eq!(v(&cpop(w.clone(), &all_ones(&w))), 130);
         assert_eq!(val(&shift_left(&w, &bv(1), &nat(129))), &top);
         assert_eq!(v(&shift_left(&w, &bv(1), &nat(130))), 0);

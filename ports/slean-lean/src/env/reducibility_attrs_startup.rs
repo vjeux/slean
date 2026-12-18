@@ -64,16 +64,6 @@ lean_obj::import! {
         "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__0_00___x40_Lean_ReducibilityAttrs_562565324____hygCtx___hyg_2____boxed" / 5;
 }
 
-lean_obj::import! {
-    // reducibilityExtraExt (3383261721)
-    pap fn rxe_entry_decl_pap() -> Closure =
-        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__0_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2____boxed" / 1;
-    pap fn rxe_export_entry_pap() -> Closure =
-        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__1_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2____boxed" / 2;
-    pap fn rxe_add_entry_pap() -> Closure =
-        "l___private_Lean_ReducibilityAttrs_0__Lean_initFn___lam__2_00___x40_Lean_ReducibilityAttrs_3383261721____hygCtx___hyg_2_" / 2;
-}
-
 // ----- reducibilityCoreExt -----
 
 type CoreState = TreeMap<Name, Obj>;
@@ -92,8 +82,7 @@ static CORE_EMPTY: LeanLazy<Obj> = LeanLazy::new(|| shared(CoreState::empty().in
 pub fn init_fn_reducibility_core_ext() -> Result<Obj, IoError> {
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
-        PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
-        PersistentEnvExtensionDescrCoreApi as _,
+        PersistentEnvExtensionDescrApi as _,
     };
     let init = CORE_EMPTY.get().clone();
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
@@ -241,46 +230,45 @@ fn sorted_by_name(mut es: Vec<Obj>) -> LArray<Obj> {
     boxed
 )]
 pub fn init_fn_reducibility_extra_ext() -> Result<Obj, IoError> {
-    use lean_types::lean::scoped_env_extension::{
-        SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
-    };
+    // the callbacks: Rust closures, not paps of the compiled lambdas, whose numbering is per
+    // Lean version
+    let add_entry = Closure::from_fn(2, |args| {
+        let mut args = args.into_iter();
+        let d = args.next().expect("the state");
+        rxe_add_entry(d, args.next().expect("the entry"))
+    });
+    let export_entry = Closure::from_fn(2, |args| {
+        rxe_export_entry(args.into_iter().nth(1).expect("the entry"))
+    });
+    let entry_decl = Closure::from_fn(1, |args| {
+        rxe_entry_decl(&args.into_iter().next().expect("the entry"))
+    });
     let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         name(&["reducibilityExtra"]),
-        shared(rxe_add_entry_pap()).into_obj(),
+        shared(add_entry.into_obj()),
         shared(SMap::<Name, Obj>::empty().into_obj()),
         shared(rxe_switch_pap()).into_obj(),
-        shared(rxe_export_entry_pap()).into_obj(),
+        shared(export_entry.into_obj()),
         false,
         true,
-        lean_types::Option::some(shared(rxe_entry_decl_pap()).into_obj()),
+        lean_types::Option::some(shared(entry_decl.into_obj())),
     );
     crate::env::scoped_env_extension::register_simple_scoped_env_extension(shared(descr))
 }
 
-/// `entryDecl? := some (·.1)` (`_lam_0`).
-#[lean_obj::lean_export(
-    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_0._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2",
-    boxed
-)]
-pub fn rxe_entry_decl_l(p: &Obj) -> Obj {
+/// `entryDecl? := some (·.1)`.
+fn rxe_entry_decl(p: &Obj) -> Obj {
     Prod::<Name, Obj>::cast_ref(p).fst().clone().into_obj()
 }
 
-/// `exportEntry?`'s default (`_lam_1`): `fun _ a => .uniform (some a)`.
-#[lean_obj::lean_export(
-    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_1._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2",
-    boxed
-)]
-pub fn rxe_export_entry_l(_env: &Obj, a: Obj) -> Obj {
+/// `exportEntry?`'s default: `fun _ a => .uniform (some a)`.
+fn rxe_export_entry(a: Obj) -> Obj {
     let some = lean_types::Option::<Obj>::some(a);
     OLeanEntries::<lean_types::Option<Obj>>::mk(some.clone(), some.clone(), some).into_obj()
 }
 
-/// `addEntry := fun d (declName, status) => d.insert declName status` (`_lam_2`).
-#[lean_obj::lean_export(
-    "_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_2._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2"
-)]
-pub fn rxe_add_entry_l(d: Obj, p: Obj) -> Obj {
+/// `addEntry := fun d (declName, status) => d.insert declName status`.
+fn rxe_add_entry(d: Obj, p: Obj) -> Obj {
     let p = Prod::<Name, Obj>::from_obj(p);
     SMap::<Name, Obj>::from_obj(d)
         .insert(p.fst().clone(), p.snd().clone())

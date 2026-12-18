@@ -165,13 +165,14 @@ pub fn slice_pos_nextn(s: &Slice, p: SlicePos, n: Nat) -> SlicePos {
 
 /// `String.Slice.compare s t` (src/Init/Data/String/Slice/Basic.lean): the common prefix's bytes
 /// compared (`Pattern.Internal.memcmpSliceCompare`), then the sizes: their bytes,
-/// lexicographically; as `Ordering`'s index.
-#[lean_obj::lean_export("String.Slice.compare", boxed)]
-pub fn slice_compare(s: &Slice, t: &Slice) -> u8 {
+/// lexicographically.
+#[lean_obj::lean_export("String.Slice.compare", boxed, ret_repr = u8)]
+pub fn slice_compare(s: &Slice, t: &Slice) -> lean_types::init::data::ord::basic::Ordering {
+    use lean_types::init::data::ord::basic::Ordering;
     match bytes(s).cmp(bytes(t)) {
-        std::cmp::Ordering::Less => 0,
-        std::cmp::Ordering::Equal => 1,
-        std::cmp::Ordering::Greater => 2,
+        std::cmp::Ordering::Less => Ordering::Lt,
+        std::cmp::Ordering::Equal => Ordering::Eq,
+        std::cmp::Ordering::Greater => Ordering::Gt,
     }
 }
 

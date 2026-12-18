@@ -665,14 +665,6 @@ pub fn parse_num(size: &Nat, it: It) -> ParseResult<Nat, It> {
     lean_obj::retype(result(&it, r.map(|(j, n)| (j, n.into_obj()))))
 }
 
-/// `parseNum`'s digit parser (`satisfy Char.isDigit`, `parseNum._lam_0`).
-#[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseNum._lam_0")]
-pub fn parse_num_digit(it: Obj) -> Obj {
-    let it = It::from_obj(it);
-    let r = digit(it.fst().as_str(), offset(&it));
-    result(&it, r.map(|(j, c)| (j, Obj::boxed(c as usize)))).into_obj()
-}
-
 /// `parseFlexibleNum size` (private).
 #[lean_obj::lean_export("_private.Std.Time.Format.Basic.0.Std.Time.parseFlexibleNum", boxed)]
 pub fn parse_flexible_num(size: &Nat, it: It) -> ParseResult<Nat, It> {

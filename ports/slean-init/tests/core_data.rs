@@ -4290,11 +4290,11 @@ fn swapped_init_modules_functions_compute_as_their_sources_do() {
     };
     let i = |v: i64| Int::from_i64(v);
     // 12 = 3 * 2^2: `ofOdd 3 (-2)`; 0 is `zero`.
-    assert_eq!(parts(&dy::dyadic_of_int(i(12))), Some((3, -2)));
-    assert_eq!(parts(&dy::dyadic_of_int(i(0))), None);
+    assert_eq!(parts(&dy::dyadic_of_int(&i(12))), Some((3, -2)));
+    assert_eq!(parts(&dy::dyadic_of_int(&i(0))), None);
     // 1 + 1/2 = 3/2: `ofOdd 3 1`; 3/2 - 3/2 = 0; (3/2) * (3/2) = 9/4.
-    let half = dy::dyadic_shift_right(dy::dyadic_of_int(i(1)), &i(1));
-    let three_halves = dy::dyadic_add(dy::dyadic_of_int(i(1)), half);
+    let half = dy::dyadic_shift_right(dy::dyadic_of_int(&i(1)), &i(1));
+    let three_halves = dy::dyadic_add(dy::dyadic_of_int(&i(1)), half);
     assert_eq!(parts(&three_halves), Some((3, 1)));
     assert_eq!(
         parts(&dy::dyadic_sub(three_halves.clone(), three_halves.clone())),
@@ -4318,11 +4318,11 @@ fn swapped_init_modules_functions_compute_as_their_sources_do() {
         Some((3, -2))
     );
     // 1/2 + 1/4 = 3/4 (different precisions), 6 + 1/2 = 13/2.
-    let quarter = dy::dyadic_shift_right(dy::dyadic_of_int(i(1)), &i(2));
-    let h = dy::dyadic_shift_right(dy::dyadic_of_int(i(1)), &i(1));
+    let quarter = dy::dyadic_shift_right(dy::dyadic_of_int(&i(1)), &i(2));
+    let h = dy::dyadic_shift_right(dy::dyadic_of_int(&i(1)), &i(1));
     assert_eq!(parts(&dy::dyadic_add(h.clone(), quarter)), Some((3, 2)));
     assert_eq!(
-        parts(&dy::dyadic_add(dy::dyadic_of_int(i(6)), h)),
+        parts(&dy::dyadic_add(dy::dyadic_of_int(&i(6)), h)),
         Some((13, 1))
     );
     // Characters around the surrogates.

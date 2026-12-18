@@ -56,21 +56,16 @@ pub fn mul(l1: LinearCombo, l2: LinearCombo) -> LinearCombo {
     sub(add(smul(l1, &c2), smul(l2, &c1)), k)
 }
 
-/// `instToString`'s `toString lc` (`Lean.Omega.LinearCombo.instToString._lam_1`,
-/// src/Init/Omega/LinearCombo.lean): the constant (the file's private `ToString Int`: its decimal
-/// digits, `-` first when negative), then `f` (`fun ⟨c, i⟩ => s!" + {c} * x{i+1}"`) on each
-/// coefficient and its index, joined.
-#[lean_obj::lean_export("Lean.Omega.LinearCombo.instToString._lam_1")]
-pub fn inst_to_string_lam_1(f: lean_obj::Obj, lc: lean_obj::Obj) -> lean_obj::Obj {
-    use lean_obj::Value as _;
-    let lc = LinearCombo::from_obj(lc);
+/// `instance : ToString LinearCombo` (src/Init/Omega/LinearCombo.lean): the constant, then
+/// `" + {c} * x{i+1}"` for each coefficient `c` at index `i` (v4.37 folds them with
+/// `String.Internal.append`; the text is v4.36's). Integers print as the file's private
+/// `ToString Int`: decimal digits, `-` first when negative.
+pub fn to_string(lc: &LinearCombo) -> lean_obj::LString {
     let mut s = lc.r#const().to_string();
     for (i, c) in lc.coeffs().iter().enumerate() {
-        let pair = lean_types::Prod::new(c.clone(), Nat::small(i));
-        let piece = lean_obj::closure::Closure::cast_ref(&f).apply1(pair.into_obj());
-        s.push_str(lean_obj::LString::from_obj(piece).as_str());
+        s.push_str(&format!(" + {c} * x{}", i + 1));
     }
-    lean_obj::LString::new(&s).into_obj()
+    lean_obj::LString::new(&s)
 }
 
 /// `instance : HMul Int LinearCombo LinearCombo := ⟨fun i lc => lc.smul i⟩` (`_lam_0`; spec 002
@@ -81,17 +76,6 @@ pub fn inst_hmul_int_lam(i: &lean_obj::Obj, lc: lean_obj::Obj) -> lean_obj::Obj 
     smul(LinearCombo::from_obj(lc), Int::cast_ref(i)).into_obj()
 }
 
-/// `instToString`'s term of a coefficient and its index (`_private_1._lam_0`):
-/// `s!" + {c} * x{i+1}"` (the file's private `ToString Int`: decimal, `-` first).
-#[lean_obj::lean_export("Lean.Omega.LinearCombo.instToString._private_1._lam_0", boxed)]
-pub fn inst_to_string_term_lam(x: &lean_obj::Obj) -> lean_obj::Obj {
-    use lean_obj::Value as _;
-    let p = lean_types::Prod::<Int, Nat>::cast_ref(x);
-    use lean_types::ProdApi as _;
-    let s = format!(" + {} * x{}", p.fst(), p.snd().add(&Nat::small(1)));
-    lean_obj::LString::new(&s).into_obj()
-}
-
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
@@ -100,8 +84,6 @@ pub mod lean_consts {
         fn f_lean_nat_to_int(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_nat_to_int";
         pap fn p_l_lean_omega_linearcombo_add_0() -> lean_obj::closure::Closure = "l_Lean_Omega_LinearCombo_add" / 2;
         pap fn p_l_lean_omega_linearcombo_insthmulint_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Omega_LinearCombo_instHMulInt___lam__0___boxed" / 2;
-        pap fn p_l_lean_omega_linearcombo_insttostring_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Omega_LinearCombo_instToString___lam__1" / 2;
-        pap fn p_l_lean_omega_linearcombo_insttostring_private_1_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Omega_LinearCombo_instToString___private__1___lam__0___boxed" / 1;
         pap fn p_l_lean_omega_linearcombo_neg_0() -> lean_obj::closure::Closure = "l_Lean_Omega_LinearCombo_neg" / 1;
         pap fn p_l_lean_omega_linearcombo_sub_0() -> lean_obj::closure::Closure = "l_Lean_Omega_LinearCombo_sub" / 2;
     }
@@ -116,8 +98,12 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.LinearCombo.instNeg", module = "Init.Omega.LinearCombo")] pub c_l_lean_omega_linearcombo_instneg "Lean.Omega.LinearCombo.instNeg" = { obj(p_l_lean_omega_linearcombo_neg_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.LinearCombo.instSub", module = "Init.Omega.LinearCombo")] pub c_l_lean_omega_linearcombo_instsub "Lean.Omega.LinearCombo.instSub" = { obj(p_l_lean_omega_linearcombo_sub_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Omega.LinearCombo.instToString", module = "Init.Omega.LinearCombo")] pub c_l_lean_omega_linearcombo_insttostring "Lean.Omega.LinearCombo.instToString" = {
-        let v1338_x_1 = obj(p_l_lean_omega_linearcombo_insttostring_private_1_lam_0_boxed_0());
-        obj(p_l_lean_omega_linearcombo_insttostring_lam_1_1(v1338_x_1.clone()))
+        // its `toString`, a Rust closure: the compiled lambdas' numbering is per Lean version
+        obj(lean_obj::closure::Closure::from_fn(1, |args| {
+            use lean_obj::Value as _;
+            let lc = args.into_iter().next().expect("the linear combination");
+            super::to_string(&super::LinearCombo::from_obj(lc)).into_obj()
+        }))
     } }
 }
 

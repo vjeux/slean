@@ -278,13 +278,9 @@ lean_obj::import! {
     pap fn init_fn_erase(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__1___boxed" / 5;
 }
 
-/// `ext`'s `exportEntry?` (the `ext` initFn's `_lam_0`): the descriptor's default, the entry at
-/// every `.olean` level (`OLeanEntries.mk (some e) (some e) (some e)`).
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_0._@.Lean.Compiler.CSimpAttr.309491121._hygCtx._hyg.2",
-    boxed
-)]
-pub fn ext_init_fn_lam_0(_s: &Obj, e: Obj) -> Obj {
+/// `ext`'s `exportEntry?`: the descriptor's default, the entry at every `.olean` level
+/// (`OLeanEntries.mk (some e) (some e) (some e)`).
+fn ext_export_entry(e: Obj) -> Obj {
     use lean_types::containers::OptionApi as _;
     use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
     let s = lean_types::Option::<Obj>::some(e);
@@ -292,11 +288,8 @@ pub fn ext_init_fn_lam_0(_s: &Obj, e: Obj) -> Obj {
 }
 
 /// `ext`'s `addEntry := fun { map, thmNames } e => { map := map.insert e.fromDeclName e, thmNames
-/// := thmNames.insert e.thmName }` (the `ext` initFn's `_lam_1`).
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_1._@.Lean.Compiler.CSimpAttr.309491121._hygCtx._hyg.2"
-)]
-pub fn ext_init_fn_lam_1(s: Obj, e: Obj) -> Obj {
+/// := thmNames.insert e.thmName }`.
+fn ext_add_entry(s: Obj, e: Obj) -> Obj {
     use lean_types::lean::compiler::c_simp_attr::EntryApi as _;
     let s = State::from_obj(s);
     let e = Entry::from_obj(e);
@@ -321,16 +314,24 @@ pub fn ext_init_fn_lam_1(s: Obj, e: Obj) -> Obj {
 pub fn ext_init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::containers::OptionApi as _;
 
+    let add_entry = lean_obj::closure::Closure::from_fn(2, |args| {
+        let mut args = args.into_iter();
+        let s = args.next().expect("the state");
+        ext_add_entry(s, args.next().expect("the entry"))
+    });
+    let export_entry = lean_obj::closure::Closure::from_fn(2, |args| {
+        ext_export_entry(args.into_iter().nth(1).expect("the entry"))
+    });
     let initial = crate::lean_globals::lean::compiler::c_simp_attr::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone()
         .into_obj();
     let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         crate::core::rt::names::name(&["Lean", "Compiler", "CSimp", "ext"]),
-        ext_add_entry().into_obj(),
+        add_entry.into_obj(),
         initial,
         ext_finalize_import().into_obj(),
-        ext_export_entry().into_obj(),
+        export_entry.into_obj(),
         false,
         false,
         lean_types::Option::none(),
@@ -340,9 +341,7 @@ pub fn ext_init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
 }
 
 lean_obj::import! {
-    pap fn ext_add_entry() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__1_00___x40_Lean_Compiler_CSimpAttr_309491121____hygCtx___hyg_2_" / 2;
     pap fn ext_finalize_import() -> lean_obj::closure::Closure = "l_Lean_Compiler_CSimp_State_switch" / 1;
-    pap fn ext_export_entry() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__0_00___x40_Lean_Compiler_CSimpAttr_309491121____hygCtx___hyg_2____boxed" / 2;
 }
 
 /// `Lean.Compiler.CSimp.replaceConstant? env e`: when `e` is a constant some `@[csimp]` theorem

@@ -40,18 +40,18 @@ fn parts(x: &Dyadic) -> Option<(Int, Int)> {
 
 /// `Dyadic.ofIntWithPrec i prec`: `i * 2^(-prec)`, `i`'s trailing zeros moved into the precision.
 #[lean_obj::lean_export("Dyadic.ofIntWithPrec", boxed)]
-pub fn dyadic_of_int_with_prec(i: Int, prec: &Int) -> Dyadic {
-    if i == Int::from_i64(0) {
+pub fn dyadic_of_int_with_prec(i: &Int, prec: &Int) -> Dyadic {
+    if *i == Int::from_i64(0) {
         return Dyadic::zero();
     }
-    let tz = trailing_zeros(&i);
+    let tz = trailing_zeros(i);
     let n = i.ediv(&Int::of_nat(&Nat::small(1).shiftl(&tz)));
     of_odd(n, prec.sub(&Int::of_nat(&tz)))
 }
 
-/// `Dyadic.ofInt i`: `ofIntWithPrec i 0`.
-#[lean_obj::lean_export("Dyadic.ofInt")]
-pub fn dyadic_of_int(i: Int) -> Dyadic {
+/// `Dyadic.ofInt i`: `ofIntWithPrec i 0` (`i` borrowed, as v4.37's compiler infers).
+#[lean_obj::lean_export("Dyadic.ofInt", boxed)]
+pub fn dyadic_of_int(i: &Int) -> Dyadic {
     dyadic_of_int_with_prec(i, &Int::from_i64(0))
 }
 
@@ -65,7 +65,7 @@ pub fn dyadic_add(x: Dyadic, y: Dyadic) -> Dyadic {
     let d = k1.sub(&k2);
     let zero = Int::from_i64(0);
     if d == zero {
-        dyadic_of_int_with_prec(n1.add(&n2), &k1)
+        dyadic_of_int_with_prec(&n1.add(&n2), &k1)
     } else if d > zero {
         of_odd(n1.add(&shl(&n2, &d.to_nat())), k1)
     } else {
@@ -88,7 +88,7 @@ pub fn dyadic_pow(x: Dyadic, i: Nat) -> Dyadic {
     match parts(&x) {
         None => {
             if i == Nat::small(0) {
-                dyadic_of_int(Int::from_i64(1))
+                dyadic_of_int(&Int::from_i64(1))
             } else {
                 Dyadic::zero()
             }
@@ -144,7 +144,7 @@ pub fn dyadic_shift_right(x: Dyadic, i: &Int) -> Dyadic {
 /// `instance : NatCast Dyadic := ⟨fun x => ofInt x⟩` (`_lam_0`).
 #[lean_obj::lean_export("Dyadic.instNatCast._lam_0")]
 pub fn dyadic_nat_cast_lam(x: Obj) -> Obj {
-    dyadic_of_int(Int::of_nat(&Nat::from_obj(x))).into_obj()
+    dyadic_of_int(&Int::of_nat(&Nat::from_obj(x))).into_obj()
 }
 
 /// `instance : HShiftLeft Dyadic Nat Dyadic := ⟨fun x y => x <<< (y : Int)⟩` (`_lam_0`).
@@ -172,7 +172,7 @@ pub mod lean_consts {
         pap fn p_l_dyadic_instnatcast_lam_0_0() -> lean_obj::closure::Closure = "l_Dyadic_instNatCast___lam__0" / 1;
         pap fn p_l_dyadic_mul_boxed_0() -> lean_obj::closure::Closure = "l_Dyadic_mul___boxed" / 2;
         pap fn p_l_dyadic_neg_0() -> lean_obj::closure::Closure = "l_Dyadic_neg" / 1;
-        pap fn p_l_dyadic_ofint_0() -> lean_obj::closure::Closure = "l_Dyadic_ofInt" / 1;
+        pap fn p_l_dyadic_ofint_0() -> lean_obj::closure::Closure = "l_Dyadic_ofInt___boxed" / 1;
         pap fn p_l_dyadic_pow_0() -> lean_obj::closure::Closure = "l_Dyadic_pow" / 2;
         pap fn p_l_dyadic_shiftleft_boxed_0() -> lean_obj::closure::Closure = "l_Dyadic_shiftLeft___boxed" / 2;
         pap fn p_l_dyadic_shiftright_boxed_0() -> lean_obj::closure::Closure = "l_Dyadic_shiftRight___boxed" / 2;
