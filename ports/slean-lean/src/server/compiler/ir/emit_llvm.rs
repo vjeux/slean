@@ -2103,8 +2103,7 @@ impl M {
         };
         if xs.len() != ps.len() {
             return Err(
-                "Invalid goto, mismatched sizes between arguments and formal parameters."
-                    .to_string(),
+                "Invalid goto, mismatched sizes between arguments, formal parameters.".to_string(),
             );
         }
         for (p, x) in ps.iter().zip(xs.iter()) {

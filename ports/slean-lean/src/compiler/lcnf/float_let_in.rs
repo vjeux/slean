@@ -626,19 +626,7 @@ pub mod monad_entries {
         let lean_list: Vec<CodeDecl> = b.ctx().decls().iter().cloned().collect();
         let in_order = decls_in_order(b.ctx());
         let decided = initial_decisions(b.inner_mut(), &in_order, &cs)?;
-        let type_name = cs.type_name();
-        let is = |a: &str, n: &str| {
-            type_name.key_eq(&Name::str(
-                Name::str(Name::anonymous(), LString::new(a)),
-                LString::new(n),
-            ))
-        };
-        // `Std.HashMap.ofList` (default capacity) on the `ST.Out`/`EST.Out` path.
-        let mut map: DecisionMap = if is("EST", "Out") || is("ST", "Out") {
-            HashMapExt::empty()
-        } else {
-            HashMapExt::with_capacity(lean_list.len())
-        };
+        let mut map: DecisionMap = HashMapExt::with_capacity(lean_list.len());
         for d in &lean_list {
             let f = code_decl_fvar_id(d);
             let v = decided.get(&FKey(f.clone())).expect("decided").to_lean();

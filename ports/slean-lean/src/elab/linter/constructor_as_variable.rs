@@ -102,11 +102,9 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> R<()> {
         v.push(t.clone());
         v
     });
-    // `warnings` in insertion order (a range at most once), `constRanges` as a set.
+    // `warnings` in insertion order (a range at most once).
     let mut warnings: Vec<((usize, usize), Syntax, Name, Name)> = Vec::new();
     let mut warned: std::collections::HashSet<(usize, usize)> = std::collections::HashSet::new();
-    let mut const_ranges: std::collections::HashSet<(usize, usize)> =
-        std::collections::HashSet::new();
     for tree in &trees {
         crate::elab::linter::info_util::visit_m_post(tree, None, &mut |ci, info, _| -> R<()> {
             let InfoView::OfTermInfo { i: ti } = info.view() else {
@@ -213,18 +211,6 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> R<()> {
                     }
                     Ok(())
                 }
-                ExprView::Const { .. } => {
-                    let Some(range) = info_range(&stx) else {
-                        return Ok(());
-                    };
-                    if !is_original_head(&stx) {
-                        return Ok(());
-                    }
-                    if ti.is_binder() {
-                        const_ranges.insert(range);
-                    }
-                    Ok(())
-                }
                 _ => Ok(()),
             }
         })?;
@@ -232,10 +218,7 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> R<()> {
     // `toArray.qsort (·.1.start < ·.1.start)`: the ranges are distinct identifier ranges, whose
     // starts are distinct.
     warnings.sort_by_key(|w| w.0.0);
-    for (range, decl_stx, user_name, ctor_name) in warnings {
-        if const_ranges.contains(&range) {
-            continue;
-        }
+    for (_range, decl_stx, user_name, ctor_name) in warnings {
         let msg = MessageData::compose(
             cat(vec![
                 s("Local variable '"),

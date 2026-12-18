@@ -212,8 +212,12 @@ pub mod entries {
         via = "Lean.Elab.Command.CommandElabM",
         boxed
     )]
-    pub fn lam_0(m: &mut CommandM<'_>, inst: &Obj, stx: Obj) -> Result<Obj, Exception> {
-        run(m, inst, &Syntax::from_obj(stx))?;
+    pub fn lam_0(m: &mut CommandM<'_>, stx: Obj) -> Result<Obj, Exception> {
+        let inst = crate::lean_globals::lean::parser::extension::INST_INHABITED_STATE_DEFAULT
+            .get()
+            .clone()
+            .into_obj();
+        run(m, &inst, &Syntax::from_obj(stx))?;
         Ok(Obj::boxed(0))
     }
 }

@@ -86,7 +86,7 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> Result<(), Exception> {
             Some((_, _, prev)) => {
                 if mask.len() != prev.len() {
                     let msg = [
-                        s("Simp argument mask size mismatch: "),
+                        s("Simp argument mask size mismatch}: "),
                         nat_msg(prev.len()),
                         s(" vs. "),
                         nat_msg(mask.len()),

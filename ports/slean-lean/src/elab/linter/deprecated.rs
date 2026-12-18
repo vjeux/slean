@@ -8,8 +8,8 @@
 
 use crate::core::rt::log::log_warning;
 use crate::core::rt::names::name;
-use lean_obj::{LString, Nat, Obj};
-use lean_types::init::prelude::{Name, NameApi, NameView};
+use lean_obj::{LString, Nat};
+use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::MetaM;
@@ -73,10 +73,11 @@ fn note(msg: MessageData) -> MessageData {
     crate::data::vocab::message::message_note(msg)
 }
 
-/// `checkDeprecated declName allowSuggestion`: the deprecation warning for a reference to a
-/// deprecated constant (with its replacement, how its type, namespace or visibility differs, and a
-/// replacement hint), unless `linter.deprecated` is off.
-pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, allow_suggestion: bool) -> R<()> {
+/// `checkDeprecated declName` (v4.34.1): the deprecation warning for a reference to a
+/// deprecated constant (with its replacement, how its type, namespace or visibility differs),
+/// unless `linter.deprecated` is off.
+pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name) -> R<()> {
+    use crate::meta::basic::MetaOps;
     use lean_types::lean::linter::deprecated::DeprecationEntryApi;
     let lo = crate::core::rt::log::get_linter_options(m);
     if !crate::elab::linter::init::get_linter_value(&name(&["linter", "deprecated"]), true, &lo) {
@@ -118,10 +119,16 @@ pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, allow_suggestion: bo
                 let Some(new_decl) = found_new.get().cloned() else {
                     break 'build;
                 };
-                let defeq = are_types_reducibly_def_eq(m, &old_decl, &new_decl)?;
+                let old_ty = crate::data::vocab::declaration::ci_type(&old_decl);
+                let new_ty = crate::data::vocab::declaration::ci_type(&new_decl);
+                let defeq = m.with_reducible(|m| {
+                    crate::meta::meta_basic::is_expr_def_eq_guarded(
+                        m,
+                        old_ty.clone(),
+                        new_ty.clone(),
+                    )
+                })?;
                 if !defeq {
-                    let new_ty = crate::data::vocab::declaration::ci_type(&new_decl);
-                    let old_ty = crate::data::vocab::declaration::ci_type(&old_decl);
                     msg = MessageData::compose(
                         msg,
                         note(cat(vec![
@@ -185,11 +192,6 @@ pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, allow_suggestion: bo
                         );
                     }
                 }
-                if allow_suggestion && defeq {
-                    if let Some(h) = mk_deprecation_hint_q(m, &decl_name, &new_name)? {
-                        msg = MessageData::compose(msg, h);
-                    }
-                }
             }
             msg
         }
@@ -236,171 +238,12 @@ pub mod entries {
     }
     /// `checkDeprecated`.
     #[lean_obj::lean_export("Lean.Linter.checkDeprecated", boxed)]
-    pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name, allow_suggestion: bool) -> R<()> {
-        super::check_deprecated(m, decl_name, allow_suggestion)
+    pub fn check_deprecated(m: &mut MetaM<'_>, decl_name: Name) -> R<()> {
+        super::check_deprecated(m, decl_name)
     }
 }
 
 #[allow(dead_code)]
 fn _nat(n: usize) -> Nat {
     Nat::small(n)
-}
-
-// ----- `areTypesReduciblyDefEq` and `mkDeprecationHint?`.
-
-use lean_types::init::prelude::Syntax;
-
-/// A `MessageData.hint` suggestion: the text, its message, the code action's title, at `span`.
-pub(crate) fn hint_suggestion(
-    text: LString,
-    message: Option<MessageData>,
-    title: Option<Obj>,
-    span: Option<Syntax>,
-    diff_granularity: lean_types::lean::meta::hint::DiffGranularity,
-) -> lean_types::lean::meta::hint::Suggestion {
-    use lean_types::lean::meta::hint::{Suggestion, SuggestionApi};
-    use lean_types::lean::meta::try_this::{SuggestionApi as _, SuggestionText, SuggestionTextApi};
-    fn opt<T: lean_obj::Value>(o: Option<T>) -> lean_types::Option<T> {
-        match o {
-            Some(v) => lean_types::Option::some(v),
-            None => lean_types::Option::none(),
-        }
-    }
-    let try_this = lean_types::lean::meta::try_this::Suggestion::mk(
-        SuggestionText::string(text),
-        lean_types::Option::none(),
-        lean_types::Option::none(),
-        lean_types::Option::none(),
-        opt(message),
-        opt(title),
-    );
-    Suggestion::mk(
-        try_this,
-        opt(span),
-        lean_types::Option::none(),
-        diff_granularity,
-    )
-}
-
-/// `areTypesReduciblyDefEq decl₁ decl₂` (private): the two types, over the same fresh universe
-/// parameters, reducibly definitionally equal.
-pub fn are_types_reducibly_def_eq(
-    m: &mut MetaM<'_>,
-    d1: &lean_types::lean::declaration::ConstantInfo,
-    d2: &lean_types::lean::declaration::ConstantInfo,
-) -> R<bool> {
-    use crate::meta::basic::MetaOps;
-    if crate::data::vocab::declaration::num_level_params(d1)
-        != crate::data::vocab::declaration::num_level_params(d2)
-    {
-        return Ok(false);
-    }
-    let base = name(&["_deprecated"]);
-    let levels: Vec<lean_types::lean::level::Level> =
-        crate::data::vocab::declaration::level_params(d1)
-            .iter()
-            .enumerate()
-            .map(|(i, _)| {
-                lean_types::lean::level::Level::param(Name::num(base.clone(), Nat::small(i)))
-            })
-            .collect();
-    let levels: lean_types::List<lean_types::lean::level::Level> =
-        lean_types::ListApi::from_vec(levels);
-    let t1 = crate::env::environment::instantiate_type_level_params(d1, levels.clone());
-    let t2 = crate::env::environment::instantiate_type_level_params(d2, levels);
-    m.with_reducible(|m| crate::meta::meta_basic::is_expr_def_eq_guarded(m, t1, t2))
-}
-
-/// `mkDeprecationHint? declName newName` (private): a hint replacing the reference (an identifier
-/// written as `declName` and resolving to it alone) by `newName` as it can be written here.
-pub fn mk_deprecation_hint_q(
-    m: &mut MetaM<'_>,
-    decl_name: &Name,
-    new_name: &Name,
-) -> R<Option<MessageData>> {
-    use crate::core::rt::core_m::CoreOps;
-    use lean_types::init::prelude::SyntaxView;
-    let r = m.inner_mut().ref_();
-    let SyntaxView::Ident { val: written, .. } = r.view() else {
-        return Ok(None);
-    };
-    let written = written.clone();
-    if slean_init::core_data::init::prelude::name_has_macro_scopes(&written) {
-        return Ok(None);
-    }
-    if crate::data::vocab::syntax::get_range_q(&r, true)
-        .get()
-        .is_none()
-    {
-        return Ok(None);
-    }
-    let res = crate::env::resolve_name::direct::resolve_global_name(m, &written, true)?;
-    let only = res.iter().count() == 1
-        && res
-            .iter()
-            .next()
-            .is_some_and(|p| *p.fst() == *decl_name && p.snd().iter().next().is_none());
-    if !only {
-        return Ok(None);
-    }
-    let Some(replacement) =
-        crate::env::resolve_name::direct::unresolve_name_global_avoiding_locals_q(
-            m, new_name, false,
-        )?
-    else {
-        return Ok(None);
-    };
-    let text =
-        slean_init::core_data::init::data::to_string::name::name_to_string(replacement, true);
-    let sugg = hint_suggestion(
-        text,
-        None,
-        None,
-        None,
-        lean_types::lean::meta::hint::DiffGranularity::Auto,
-    );
-    let hint = crate::meta::hint::message_data_hint(
-        m.inner_mut(),
-        s("Replace the deprecated name:"),
-        &lean_obj::LArray::from_vec(vec![sugg]),
-        Some(r),
-        lean_types::Option::none(),
-        false,
-    )?;
-    Ok(Some(hint))
-}
-
-/// Port entries of `areTypesReduciblyDefEq` and `mkDeprecationHint?`.
-pub mod hint_entries {
-    use super::*;
-
-    /// `areTypesReduciblyDefEq decl₁ decl₂`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Linter.Deprecated.0.Lean.Linter.areTypesReduciblyDefEq",
-        boxed
-    )]
-    pub fn are_types_reducibly_def_eq(
-        m: &mut MetaM<'_>,
-        d1: &lean_types::lean::declaration::ConstantInfo,
-        d2: &lean_types::lean::declaration::ConstantInfo,
-    ) -> R<bool> {
-        super::are_types_reducibly_def_eq(m, d1, d2)
-    }
-    /// `mkDeprecationHint? declName newName`.
-    #[lean_obj::lean_export(
-        "_private.Lean.Linter.Deprecated.0.Lean.Linter.mkDeprecationHint?",
-        boxed
-    )]
-    pub fn mk_deprecation_hint_q(
-        m: &mut MetaM<'_>,
-        decl_name: Name,
-        new_name: Name,
-    ) -> R<lean_types::Option<MessageData>> {
-        Ok(
-            match super::mk_deprecation_hint_q(m, &decl_name, &new_name)? {
-                Some(h) => lean_types::Option::some(h),
-                None => lean_types::Option::none(),
-            },
-        )
-    }
 }

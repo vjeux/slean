@@ -795,7 +795,7 @@ pub fn run_frontend(
     else {
         return Ok(LOption::none());
     };
-    let mut env = cmd_state.env().clone();
+    let env = cmd_state.env().clone();
     let final_opts = ::lean_obj::retype::<_, lean_types::lean::elab::command::scope::Scope>(
         slean_init::core_data::init::data::list::basic_aux::list_head_bang(
             ::lean_obj::retype_ref(
@@ -806,36 +806,6 @@ pub fn run_frontend(
     )
     .opts()
     .clone();
-    // `for task in cmdState.codeQualityEntryTasks do`
-    let tasks: LArray<Obj> = {
-        let mut acc = LArray::<Obj>::new();
-        for t in cmd_state.code_quality_entry_tasks().iter() {
-            acc = acc.push(t.clone().into_obj());
-        }
-        acc
-    };
-    for task in tasks.iter() {
-        // `entries ++ task.get`, the entries taken by value so that they grow in place
-        let f = lean_obj::closure::Closure::from_fn_with(vec![task.clone()], 1, |caps, args| {
-            let mut entries =
-                LArray::<Obj>::from_obj(args.into_iter().next().expect("the entries"));
-            let more = lean_types::Task::<LArray<Obj>>::cast_ref(&caps[0]).get();
-            for e in more.iter() {
-                entries = entries.push(e.clone());
-            }
-            entries.into_obj()
-        });
-        let ext: lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj> =
-            Value::from_obj(code_quality::CODE_QUALITY_LOG_EXT.get().clone());
-        let async_mode = ext.to_env_extension().async_mode().clone();
-        env = crate::env::environment::persistent_modify_state(
-            ext,
-            env,
-            f.into_obj(),
-            &async_mode,
-            Name::anonymous(),
-        );
-    }
     // Saves `snapToSave` wrapped with the init-mod indices used on load, and the `.deps` helper.
     let save_snap =
         |incr_file: &FilePath, snap_to_save: HeaderParsedSnapshot| -> Result<(), IoError> {
@@ -1015,13 +985,6 @@ pub fn run_frontend(
     // no point in freeing the snapshot graph and all referenced data this close to process exit
     lean_types::externs::init::system::io::forget(snaps);
     Ok(LOption::some(env))
-}
-
-mod code_quality {
-    lean_obj::global! {
-        /// `Lean.Linter.codeQualityLogExt`.
-        pub static CODE_QUALITY_LOG_EXT: lean_obj::Obj = "l_Lean_Linter_codeQualityLogExt";
-    }
 }
 
 // ---- Frontend.FrontendM (`ReaderT Frontend.Context (StateRefT Frontend.State IO)`) ----

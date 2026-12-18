@@ -58,7 +58,7 @@ fn visit<A>(
             let Some(c) = ctx.get() else {
                 panic_at(
                     "Lean.Elab.InfoTree.Util",
-                    "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.visitM.go",
+                    "_private.Lean.Server.InfoUtils.0.Lean.Elab.InfoTree.visitM.go",
                     65,
                     21,
                     "unexpected context-free info tree node",
@@ -177,7 +177,7 @@ pub fn fold_info(f: Obj, init: Obj, t: InfoTree) -> Obj {
 }
 
 /// `InfoTree.foldInfo.go f ctx? a t` (private in Lean).
-#[lean_obj::lean_export("_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.foldInfo.go", erased = [0], red_arg(x1, x2, x3, x4))]
+#[lean_obj::lean_export("_private.Lean.Server.InfoUtils.0.Lean.Elab.InfoTree.foldInfo.go", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn fold_info_go(f: Obj, ctx: LOption<ContextInfo>, a: Obj, t: InfoTree) -> Obj {
     let f = Closure::cast_ref(&f);
     fold_info_with(
@@ -195,7 +195,7 @@ pub fn fold_info_tree(init: Obj, f: Obj, t: InfoTree) -> Obj {
 }
 
 /// `InfoTree.foldInfoTree.go f ctx? a t` (private in Lean).
-#[lean_obj::lean_export("_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.foldInfoTree.go", erased = [0], red_arg(x1, x2, x3, x4))]
+#[lean_obj::lean_export("_private.Lean.Server.InfoUtils.0.Lean.Elab.InfoTree.foldInfoTree.go", erased = [0], red_arg(x1, x2, x3, x4))]
 pub fn fold_info_tree_go(f: Obj, ctx: LOption<ContextInfo>, a: Obj, t: InfoTree) -> Obj {
     let f = Closure::cast_ref(&f);
     fold_info_with(
@@ -534,7 +534,7 @@ pub fn term_goal_at_q(t: InfoTree, hover_pos: PosRaw) -> LOption<InfoWithCtx> {
 /// `InfoTree.goalsAt?.isByBlock stx` (private in Lean): a `by` token, or a node of two arguments
 /// whose first is one.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.goalsAt?.isByBlock",
+    "_private.Lean.Server.InfoUtils.0.Lean.Elab.InfoTree.goalsAt?.isByBlock",
     boxed
 )]
 pub fn is_by_block(stx: Syntax) -> bool {
@@ -550,7 +550,7 @@ pub fn is_by_block(stx: Syntax) -> bool {
 /// below `t` (through macro expansions, not into `by` blocks) ending after `hoverPos`, other than
 /// the tactic at `pos`/`tailPos` itself.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.goalsAt?.hasNestedTactic",
+    "_private.Lean.Server.InfoUtils.0.Lean.Elab.InfoTree.goalsAt?.hasNestedTactic",
     boxed
 )]
 pub fn has_nested_tactic(
@@ -864,7 +864,7 @@ fn lean_block(f: Format) -> Format {
 
 /// `Info.fmtHover?.fmtModule? decl` (private in Lean): `*import M*` for the module declaring `decl`.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.Info.fmtHover?.fmtModule?",
+    "_private.Lean.Server.InfoUtils.0.Lean.Elab.Info.fmtHover?.fmtModule?",
     boxed
 )]
 pub fn fmt_module_q(m: &mut MetaM<'_>, decl: Name) -> Result<LOption<Format>, Exception> {
@@ -880,7 +880,7 @@ pub fn fmt_module_q(m: &mut MetaM<'_>, decl: Name) -> Result<LOption<Format>, Ex
 
 /// `Info.fmtHover?.isAtomicFormat f` (private in Lean): a text under groups, nests and tags.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.Info.fmtHover?.isAtomicFormat",
+    "_private.Lean.Server.InfoUtils.0.Lean.Elab.Info.fmtHover?.isAtomicFormat",
     boxed
 )]
 pub fn is_atomic_format(f: &Format) -> bool {
@@ -897,7 +897,7 @@ pub fn is_atomic_format(f: &Format) -> bool {
 /// term shown when displayable, a user-named variable or atomic), with the module of a constant;
 /// a field's `name : type`.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.Info.fmtHover?.fmtTermAndModule?",
+    "_private.Lean.Server.InfoUtils.0.Lean.Elab.Info.fmtHover?.fmtTermAndModule?",
     boxed
 )]
 pub fn fmt_term_and_module_q(
@@ -1149,7 +1149,7 @@ fn pure_some(to_pure: Obj) -> Obj {
 }
 
 /// `InfoTree.visitM.go preNode postNode ctx? t` at any monad.
-#[lean_obj::lean_export("_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.visitM.go", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
+#[lean_obj::lean_export("_private.Lean.Server.InfoUtils.0.Lean.Elab.InfoTree.visitM.go", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn visit_m_go(
     inst: lean_types::init::prelude::Monad<Obj>,
     pre: Obj,
@@ -1172,7 +1172,7 @@ pub fn visit_m_go(
             let default = m_pure(&d.to_pure, Obj::boxed(0));
             return panic_at(
                 "Lean.Elab.InfoTree.Util",
-                "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.visitM.go",
+                "_private.Lean.Server.InfoUtils.0.Lean.Elab.InfoTree.visitM.go",
                 65,
                 21,
                 "unexpected context-free info tree node",
@@ -1377,7 +1377,7 @@ pub fn deepest_nodes_m(inst: lean_types::init::prelude::Monad<Obj>, p: Obj, t: I
 }
 
 /// `InfoTree.foldInfoM.go f ctx? a t` at any monad.
-#[lean_obj::lean_export("_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.foldInfoM.go", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
+#[lean_obj::lean_export("_private.Lean.Server.InfoUtils.0.Lean.Elab.InfoTree.foldInfoM.go", erased = [0, 1], red_arg(x2, x3, x4, x5, x6))]
 pub fn fold_info_m_go(
     inst: lean_types::init::prelude::Monad<Obj>,
     f: Obj,

@@ -1,7 +1,5 @@
-//! Startup code of `Lean.Linter.Deprecated` (`src/Lean/Linter/Deprecated.lean`): `builtin_initialize
-//! deprecatedAttr : ParametricAttribute DeprecationEntry ← …`, its `initFn` (the attribute's
-//! `getParam`/`afterSet`/`filterExport` lambdas are the ports of deprecated_attr_lams.rs, as paps).
-//! Ported by kernel perf (the all-Rust finish line's init steps).
+//! Port of Lean v4.34.1's `src/Lean/Linter/Deprecated.lean` (`builtin_initialize
+//! deprecatedAttr : ParametricAttribute DeprecationEntry ← registerParametricAttribute { … }`).
 
 use crate::core::rt::names::name;
 use lean_obj::closure::Closure;
@@ -9,23 +7,11 @@ use lean_obj::{LString, Obj, Value as _};
 
 type IoResult<T> = Result<T, lean_types::init::system::io_error::Error>;
 
-lean_obj::import! {
-    /// `initFn._lam_0`, a closure `getParam` takes.
-    pap fn lam_0_pap() -> Closure = "l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__0_00___x40_Lean_Linter_Deprecated_1425340232____hygCtx___hyg_2____boxed" / 1;
-    /// `afterSet` (`initFn._lam_1`).
-    pap fn after_set_pap() -> Closure = "l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__1_00___x40_Lean_Linter_Deprecated_1425340232____hygCtx___hyg_2____boxed" / 5;
-    /// `filterExport` (`initFn._lam_2`, over `false`).
-    pap fn filter_export_pap(b: Obj) -> Closure = "l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__2_00___x40_Lean_Linter_Deprecated_1425340232____hygCtx___hyg_2____boxed" / 4;
-    /// `getParam` (`initFn._lam_3`, over its seven captured values).
-    pap fn get_param_pap(lean: Obj, deprecated: Obj, lam_0: Obj, b: Obj, empty: Obj, default_entry: Obj, ext: Obj) -> Closure = "l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__3_00___x40_Lean_Linter_Deprecated_1425340232____hygCtx___hyg_2____boxed" / 12;
-}
-
-/// `builtin_initialize deprecatedAttr : ParametricAttribute DeprecationEntry ← let ext ←
-/// registerParametricAttributeExt `Lean.Linter.deprecatedAttr (preserveOrder := false);
-/// registerParametricAttributeForExt (ext := ext) { name := `deprecated, descr := "mark
-/// declaration as deprecated", getParam := … }`: its `initFn`, built as the compiled one is.
+/// `builtin_initialize deprecatedAttr : ParametricAttribute DeprecationEntry ←
+/// registerParametricAttribute { name := `deprecated, descr := "mark declaration as deprecated",
+/// getParam := … }` (v4.34.1).
 #[lean_obj::lean_export(
-    "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.1425340232._hygCtx._hyg.2",
+    "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.2338762012._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -34,27 +20,26 @@ pub fn init_fn_deprecated_attr() -> IoResult<Obj> {
         AttributeApplicationTime, AttributeImplCore, AttributeImplCoreApi as _,
         ParametricAttributeImpl, ParametricAttributeImplApi as _,
     };
-    let attr_decl = name(&["Lean", "Linter", "deprecatedAttr"]);
-    let filter_export = filter_export_pap(Obj::boxed(0)).into_obj();
-    let ext = crate::env::attributes::register_parametric_attribute_ext(
-        attr_decl.clone(),
-        false,
-        filter_export.clone(),
-    )?;
-    let default_entry = ::lean_types::lean::linter::deprecated::lean_linter_inst_inhabited_deprecation_entry_default::<crate::data::derive_rt::Rt>();
-    // `NameMap.empty`, a tree map's leaf.
-    let empty = Obj::boxed(1);
-    let get_param = get_param_pap(
-        LString::new("Lean").into_obj(),
-        LString::new("deprecated").into_obj(),
-        lam_0_pap().into_obj(),
-        Obj::boxed(0),
-        empty,
-        default_entry.into_obj(),
-        ext.clone().into_obj(),
-    );
+    let get_param = Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(2, |c, args| {
+        crate::elab::linter::deprecated_attr_lams::deprecated_get_param(
+            c,
+            args[0].clone(),
+            args[1].clone(),
+        )
+        .map_err(lean_obj::Value::into_obj)
+    });
+    let after_set =
+        Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(2, |_, _| Ok(Obj::boxed(0)));
+    let filter_export = Closure::from_fn(3, |args| {
+        let b = crate::env::environment::contains(
+            lean_types::lean::environment::LeanEnvironment::from_obj(args[0].clone()),
+            lean_types::init::prelude::Name::from_obj(args[1].clone()),
+            false,
+        );
+        Obj::boxed(usize::from(b))
+    });
     let core = AttributeImplCore::mk(
-        attr_decl,
+        name(&["Lean", "Linter", "deprecatedAttr"]),
         name(&["deprecated"]),
         LString::new("mark declaration as deprecated"),
         AttributeApplicationTime::AfterTypeChecking,
@@ -62,10 +47,9 @@ pub fn init_fn_deprecated_attr() -> IoResult<Obj> {
     let r#impl = ParametricAttributeImpl::<Obj>::mk(
         core,
         get_param.into_obj(),
-        after_set_pap().into_obj(),
+        after_set.into_obj(),
         false,
-        filter_export,
+        filter_export.into_obj(),
     );
-    crate::env::attributes::register_parametric_attribute_for_ext(r#impl, ext)
-        .map(lean_obj::Value::into_obj)
+    crate::env::attributes::register_parametric_attribute(r#impl).map(lean_obj::Value::into_obj)
 }

@@ -178,8 +178,8 @@ lean_obj::import! {
     pap fn index_linter_lam() -> lean_obj::closure::Closure = "l_Lean_Linter_List_indexLinter___lam__0___boxed" / 4;
     pap fn list_variables_linter_lam() -> lean_obj::closure::Closure =
         "l_Lean_Linter_List_listVariablesLinter___lam__0___boxed" / 4;
-    pap fn unreachable_tactic_lam(inst: lean_obj::Obj) -> lean_obj::closure::Closure =
-        "l_Lean_Linter_Extra_UnreachableTactic_unreachableTacticLinter___lam__0___boxed" / 5;
+    pap fn unreachable_tactic_lam() -> lean_obj::closure::Closure =
+        "l_Lean_Linter_Extra_UnreachableTactic_unreachableTacticLinter___lam__0___boxed" / 4;
 }
 
 // spec 036 FR4: `Lean.Linter.InternalModule` was added in v4.34.
@@ -327,8 +327,8 @@ pub fn unused_decidable_in_type_linter() -> lean_types::lean::elab::command::Lin
 // The unused-variables and `omit` linters: `run` is a closure of the ported lambda over the
 // argument compiled code fixes (the linter-sets state's default, `omit`'s syntax predicate).
 lean_obj::import! {
-    pap fn unused_variables_run(inst: lean_obj::Obj) -> lean_obj::closure::Closure =
-        "l_Lean_Linter_UnusedVariables_unusedVariables___lam__0___boxed" / 5;
+    pap fn unused_variables_run() -> lean_obj::closure::Closure =
+        "l_Lean_Linter_UnusedVariables_unusedVariables___lam__0___boxed" / 4;
     pap fn omit_pred() -> lean_obj::closure::Closure = "l_Lean_Linter_omit___lam__0___boxed" / 1;
     pap fn omit_run(pred: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Linter_omit___lam__1___boxed" / 5;
 }
@@ -346,7 +346,7 @@ lean_obj::global! {
 )]
 pub fn unused_variables() -> lean_types::lean::elab::command::Linter {
     linter(
-        unused_variables_run(INST_INHABITED_LINTER_SETS_STATE_DEFAULT.get().clone()),
+        unused_variables_run(),
         "Lean.Linter.UnusedVariables.unusedVariables",
     )
 }
@@ -366,11 +366,8 @@ pub fn omit() -> lean_types::lean::elab::command::Linter {
     module = "Lean.Linter.Extra.UnreachableTactic"
 )]
 pub fn unreachable_tactic_linter() -> lean_types::lean::elab::command::Linter {
-    let inst = crate::lean_globals::lean::parser::extension::INST_INHABITED_STATE_DEFAULT
-        .get()
-        .clone();
     linter(
-        with_set_option_in(unreachable_tactic_lam(lean_obj::Value::into_obj(inst))),
+        with_set_option_in(unreachable_tactic_lam()),
         "Lean.Linter.Extra.UnreachableTactic.unreachableTacticLinter",
     )
 }

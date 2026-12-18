@@ -1085,9 +1085,11 @@ pub mod run_entries {
     )]
     pub fn lam_0(
         m: &mut lean_types::monad::CommandM<'_>,
-        inst: Obj,
         cmd_stx: Obj,
     ) -> Result<Obj, lean_types::lean::exception::Exception> {
+        let inst = crate::elab::linter::constants::INST_INHABITED_LINTER_SETS_STATE_DEFAULT
+            .get()
+            .clone();
         run(m, &inst, &Syntax::from_obj(cmd_stx))?;
         Ok(Obj::boxed(0))
     }

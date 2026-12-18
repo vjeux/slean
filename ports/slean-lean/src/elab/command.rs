@@ -2196,7 +2196,6 @@ pub fn mk_state(
         ),
         lean_obj::LArray::new(),
         lean_types::Option::none(),
-        lean_obj::LArray::new(),
     )
 }
 

@@ -280,7 +280,7 @@ fn deprecated_arg_init_fn_name() -> Name {
 }
 
 lean_obj::import! {
-    pap fn deprecated_arg_add_pap(c0: lean_obj::Obj, c1: lean_obj::Obj, c2: lean_obj::Obj, c3: lean_obj::Obj, c4: lean_obj::Obj, c5: lean_obj::Obj, c6: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__1_00___x40_Lean_Elab_DeprecatedArg_3249530483____hygCtx___hyg_2____boxed" / 13;
+    pap fn deprecated_arg_add_pap(c0: lean_obj::Obj, c1: lean_obj::Obj, c2: lean_obj::Obj, c3: lean_obj::Obj, c4: lean_obj::Obj, c5: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__1_00___x40_Lean_Elab_DeprecatedArg_3249530483____hygCtx___hyg_2____boxed" / 12;
     pap fn deprecated_arg_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__2_00___x40_Lean_Elab_DeprecatedArg_3249530483____hygCtx___hyg_2____boxed" / 5;
 }
 
@@ -297,7 +297,6 @@ pub fn init_fn_deprecated_arg_attr() -> Result<Obj, IoError> {
     let attr = name(&["deprecated_arg"]);
     // The compiled closure's captures (its closed terms); the port reads none of them.
     let add = deprecated_arg_add_pap(
-        Obj::boxed(0),
         Obj::boxed(0),
         Obj::boxed(0),
         Obj::boxed(0),
@@ -343,8 +342,7 @@ pub fn deprecated_arg_add(
     _c2: Obj,
     _c3: Obj,
     _c4: Obj,
-    _c5: Obj,
-    _c6: &Obj,
+    _c5: &Obj,
     decl: Obj,
     stx: Obj,
     _kind: u8,
