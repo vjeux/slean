@@ -67,6 +67,18 @@ pub fn defeq_enabled() -> bool {
     *ON.get_or_init(|| slean_config::debug("defeq-shadow"))
 }
 
+/// What a foreign free variable's declaration says of its unfolding ([`MetaCtx::zeta_delta_fvar`]).
+#[derive(Clone, Copy, Debug)]
+enum ZetaFVar {
+    /// A `let` (not a `have`): it unfolds with `zetaDelta`, and always when it is an
+    /// implementation detail or in `zetaDeltaSet`.
+    Let(bool),
+    /// Another declaration: it never unfolds.
+    Not,
+    /// No declaration known: it follows `zetaDelta`.
+    Unknown,
+}
+
 /// Which call a shadow redoes.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Class {
@@ -366,7 +378,7 @@ struct MetaCtx {
     /// Whether a variable of Meta's local context reduces to its value
     /// ([`slean_kernel::ctx::ReduceCtx::zeta_delta_fvar`]), and whether that value has
     /// metavariables, by number.
-    zeta_fvars: RefCell<FxHashMap<u32, (bool, bool)>>,
+    zeta_fvars: RefCell<FxHashMap<u32, (ZetaFVar, bool)>>,
     /// A `let` variable whose value has metavariables was unfolded: no reduction fact is cached
     /// for the rest of the question ([`slean_kernel::ctx::ReduceCtx::caches_reliable`]).
     mvar_lets: Cell<bool>,
@@ -1035,8 +1047,12 @@ impl ReduceCtx for MetaCtx {
             return self.zeta_delta;
         }
         let k = fv.0 & !FOREIGN_FVAR;
+        // What the variable's declaration decides, whatever the configuration (which changes
+        // within a question, `withInferTypeConfig` among others): `Some(always)` for a `let`
+        // (`always` when an implementation detail or in `zetaDeltaSet`), `None` for another
+        // declaration; an unknown variable follows `zetaDelta`.
         let known = self.zeta_fvars.borrow().get(&k).copied();
-        let (b, mvars) = match known {
+        let (zeta, mvars) = match known {
             Some(x) => x,
             None => {
                 let x = match self.fvar_objs.get(k as usize) {
@@ -1049,26 +1065,31 @@ impl ReduceCtx for MetaCtx {
                                     value,
                                     ..
                                 } => (
-                                    self.zeta_delta
-                                        || crate::data::vocab::local_context::is_implementation_detail(
+                                    ZetaFVar::Let(
+                                        crate::data::vocab::local_context::is_implementation_detail(
                                             d,
-                                        )
-                                        || crate::meta::imports::fvar_id_set_contains(
+                                        ) || crate::meta::imports::fvar_id_set_contains(
                                             &self.zeta_delta_set,
                                             id,
                                         ),
+                                    ),
                                     value.has_expr_mvar(),
                                 ),
-                                _ => (false, false),
+                                _ => (ZetaFVar::Not, false),
                             },
-                            None => (self.zeta_delta, true),
+                            None => (ZetaFVar::Unknown, true),
                         }
                     }
-                    None => (self.zeta_delta, true),
+                    None => (ZetaFVar::Unknown, true),
                 };
                 self.zeta_fvars.borrow_mut().insert(k, x);
                 x
             }
+        };
+        let b = match zeta {
+            ZetaFVar::Let(always) => always || self.zeta_delta,
+            ZetaFVar::Not => false,
+            ZetaFVar::Unknown => self.zeta_delta,
         };
         // Its value's metavariables may be assigned later in the question: what it reduces to
         // is cached no more ([`slean_kernel::ctx::ReduceCtx::caches_reliable`]).
