@@ -28,8 +28,6 @@ lean-types = { path = "../lean-types" }
 slean-base = { path = "../../engines/slean-base" }
 # spec 017 FR46: a module held natively is read as `lean`'s imports read it (`readModuleDataPartsOfMod`).
 slean-db = { path = "../../engines/slean-db" }
-# `leanchecker --from-export` reads lean4export files with LeanExport's reader (ported there).
-slean-leanexport = { path = "../slean-leanexport" }
 # LeanChecker links Lake (its manifest): slean-lake defines the ported Lake modules.
 slean-lake = { path = "../slean-lake" }
 # spec 014 FR16: the checks on the fast kernel: the closure decoded by
@@ -52,7 +50,7 @@ slean-rt = { path = "../../engines/slean-rt", features = ["abi"] }
 [features]
 # slean-rt as the runtime: the frontend is linked into the pure-Rust binary (spec 002 FR28/FR29).
 slean-runtime = ["slean-rt/lean-lib"]
-# slean-rt's memory checking debug mode (`cargo xtask slean --memcheck`), as for `slean-leanexport`:
+# slean-rt's memory checking debug mode (`cargo xtask slean --memcheck`):
 # `cargo xtask slean` builds every toolchain package with the same features.
 memcheck = ["slean-runtime", "slean-rt/memcheck", "slean-ir/memcheck"]
 # memcheck with AddressSanitizer (`cargo xtask slean --asan`).

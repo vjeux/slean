@@ -1,8 +1,8 @@
-//! Port of lean4 `src/LeanChecker.lean` (v4.36.0; Copyright (c) 2023 Kim Morrison, Apache 2.0):
+//! Port of lean4 `src/LeanChecker.lean` (v4.34.1; Copyright (c) 2023 Kim Morrison, Apache 2.0):
 //! `leanchecker`'s driver. It replays a module's constants through the kernel, either into the
 //! environment of the module's imports (`replayFromImports`, every target module in its own
 //! task) or, with `--fresh`, every constant the module sees into an empty environment
-//! (`replayFromFresh`); `--from-export` replays a lean4export file instead (`checkExport`).
+//! (`replayFromFresh`).
 //! slean's `leanchecker` binary calls [`main`] from its own Rust `main` (src/main.rs).
 //!
 //! Safe code over lean-types handles, calling the Rust ports; the few declarations with no port
@@ -33,12 +33,8 @@ fn kernel_replay(
     slean_lean::env::replay::kernel_replay(&new_constants, env)
 }
 lean_obj::import! {
-    /// `Lean.Kernel.Environment.find? env n` (exported as `lean_environment_find`).
-    fn kernel_find(env: KernelEnvironment, n: Name) -> LOption<ConstantInfo> = "lean_environment_find";
     /// `Lake.Manifest.load? file`.
     fn manifest_load_q(file: FilePath) -> Result<LOption<Obj>, IoError> = "l_Lake_Manifest_load_x3f";
-    /// `IO.FS.Handle.mk fn mode`.
-    fn handle_mk(path: &FilePath, mode: u8) -> Result<Obj, IoError> = "lean_io_prim_handle_mk";
 }
 
 lean_obj::global! {
@@ -49,8 +45,6 @@ lean_obj::global! {
 /// `OLeanLevel.server`, `OLeanLevel.private`.
 const OLEAN_SERVER: u8 = 1;
 const OLEAN_PRIVATE: u8 = 2;
-/// `IO.FS.Mode.read`.
-const MODE_READ: u8 = 0;
 
 fn user_error(msg: String) -> IoError {
     IoError::user_error(LString::new(&msg))
@@ -92,14 +86,6 @@ fn io_eprintln(s: &str) -> Result<(), IoError> {
         ::lean_obj::retype(string_inst()),
         ::lean_obj::retype(LString::new(s)),
     )?;
-    Ok(())
-}
-
-/// `println msg silent`: `msg` on stdout unless `silent`.
-pub fn println(msg: &str, silent: bool) -> Result<(), IoError> {
-    if !silent {
-        io_println(msg)?;
-    }
     Ok(())
 }
 
@@ -259,97 +245,6 @@ fn list_str(xs: &[String]) -> String {
     format!("[{}]", xs.join(", "))
 }
 
-/// `checkExport args silent`: the lean4export file `args` names replayed into an empty kernel
-/// environment (the quotient constants aside), then the quotient constants compared with the
-/// file's.
-pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
-    let [export_file] = args else {
-        return Err(user_error(format!(
-            "Exactly one export file expected but got: {}",
-            list_str(args)
-        )));
-    };
-    let handle = handle_mk(&path(export_file), MODE_READ)?;
-
-    // slean-leanexport's port by its Rust path, so the crate is linked (by its C symbol, the
-    // reference resolved only against the compiled LeanExport object)
-    let export_env = slean_leanexport::parse::parse_stream(
-        slean_init::system::init::system::io::of_handle(handle),
-    )?;
-    let env = slean_lean::env::environment::mk_empty_environment(0)?;
-    let mut kernel_env = slean_lean::env::environment::to_kernel_env(env);
-    let orig_const_map: HashMap<Name, ConstantInfo> = {
-        use lean_types::lean_export::parse::ExportedEnvApi;
-        export_env.const_map().clone()
-    };
-    let quot = |s: &str| {
-        Name::str(
-            Name::str(Name::anonymous(), LString::new("Quot")),
-            LString::new(s),
-        )
-    };
-    let quot_targets = [quot("mk"), quot("lift"), quot("ind")];
-    let mut kernel_const_map = orig_const_map.clone();
-    for t in &quot_targets {
-        kernel_const_map = kernel_const_map.erase(t);
-    }
-    // `try kernelEnv ← kernelEnv.replay …; println … catch e => …`.
-    let accepted = (|| -> Result<KernelEnvironment, IoError> {
-        let k = kernel_replay(kernel_const_map, kernel_env.clone())?;
-        println("Lean default kernel accepts the solution", silent)?;
-        Ok(k)
-    })();
-    match accepted {
-        Ok(k) => kernel_env = k,
-        Err(e) => {
-            let msg = slean_init::system::init::system::io_error::to_string(e);
-            println(
-                &format!("Lean default kernel rejects the solution: {}", msg.as_str()),
-                silent,
-            )?;
-            return Ok(1);
-        }
-    }
-    let post_check = || -> Result<(), IoError> {
-        let mut verify = vec![Name::str(Name::anonymous(), LString::new("Quot"))];
-        verify.extend(quot_targets.iter().cloned());
-        for target in verify {
-            if let Some(info) = HashMapExt::get(&orig_const_map, &target) {
-                let Some(info2) = kernel_find(kernel_env.clone(), target.clone())
-                    .get()
-                    .cloned()
-                else {
-                    return Err(user_error(format!(
-                        "Could not find quotient constant in final kernel env: {}",
-                        name_str(&target)
-                    )));
-                };
-                if !::lean_types::lean::declaration::lean_inst_beq_constant_info_beq::<
-                    ::slean_lean::data::derive_rt::Rt,
-                >(info, &info2)
-                {
-                    return Err(user_error(format!(
-                        "Quotient constant mismatch on: {}",
-                        name_str(&target)
-                    )));
-                }
-            }
-        }
-        Ok(())
-    };
-    match post_check() {
-        Ok(()) => Ok(0),
-        Err(e) => {
-            let msg = slean_init::system::init::system::io_error::to_string(e);
-            println(
-                &format!("Quotient post-check rejects the solution: {}", msg.as_str()),
-                silent,
-            )?;
-            Ok(1)
-        }
-    }
-}
-
 /// `IO.asTask (replayFromImports m)`: the replay on a dedicated task.
 fn replay_task(m: &Name) -> lean_types::Task<Except<IoError, Obj>> {
     let act = Closure::from_fn_with(vec![m.clone().into_obj()], 1, |caps, _args| {
@@ -432,15 +327,9 @@ fn mod_name_of(n: &Name) -> Option<Vec<String>> {
     Some(parts)
 }
 
-/// `checkOlean args fresh verbose silent`: the modules `args` name (prefixes, unless `fresh`;
-/// the current package without arguments) replayed, each in its own task (one module, replayed
-/// from scratch, under `fresh`).
-pub fn check_olean(
-    args: &[String],
-    fresh: bool,
-    verbose: bool,
-    silent: bool,
-) -> Result<u32, IoError> {
+/// `main`'s check: the modules `args` name (prefixes, unless `fresh`; the current package without
+/// arguments) replayed, each in its own task (one module, replayed from scratch, under `fresh`).
+pub fn check_olean(args: &[String], fresh: bool, verbose: bool) -> Result<u32, IoError> {
     let sysroot = slean_lean::data::util::path::find_sysroot(LString::new("lean"))?;
     slean_lean::data::util::path::init_search_path(sysroot, List::nil())?;
     let targets: Vec<Name> = if args.is_empty() {
@@ -499,14 +388,14 @@ pub fn check_olean(
         if fast_path(&sp, &target_modules, true) {
             for m in &target_modules {
                 if verbose {
-                    println(&format!("replaying {} with --fresh", name_str(m)), silent)?;
+                    io_println(&format!("replaying {} with --fresh", name_str(m)))?;
                 }
             }
             return Ok(0);
         }
         for m in &target_modules {
             if verbose {
-                println(&format!("replaying {} with --fresh", name_str(m)), silent)?;
+                io_println(&format!("replaying {} with --fresh", name_str(m)))?;
             }
             replay_from_fresh(m.clone())?;
         }
@@ -514,7 +403,7 @@ pub fn check_olean(
         if fast_path(&sp, &target_modules, false) {
             for m in &target_modules {
                 if verbose {
-                    println(&format!("replaying {}", name_str(m)), silent)?;
+                    io_println(&format!("replaying {}", name_str(m)))?;
                 }
             }
             return Ok(0);
@@ -525,7 +414,7 @@ pub fn check_olean(
             .collect();
         for (m, t) in tasks {
             if verbose {
-                println(&format!("replaying {}", name_str(&m)), silent)?;
+                io_println(&format!("replaying {}", name_str(&m)))?;
             }
             if let ExceptView::Error { a0: e } = t.get().view() {
                 io_eprintln(&format!("leanchecker found a problem in {}", name_str(&m)))?;
@@ -536,8 +425,7 @@ pub fn check_olean(
     Ok(0)
 }
 
-/// `main args`: `leanchecker [-v|--verbose] [--fresh] [--silent] [modules…]`, or
-/// `leanchecker --from-export [--silent] <file>`.
+/// `main args`: `leanchecker [-v|--verbose] [--fresh] [modules…]`.
 pub fn main(args: List<LString>) -> Result<u32, IoError> {
     // spec 014 FR16: the fast kernel checks without the `addDecl` bridge; a replay goes through
     // `addDecl` (the fast kernel there too, its rejections reported as Lean's kernel reports them).
@@ -546,40 +434,7 @@ pub fn main(args: List<LString>) -> Result<u32, IoError> {
         .map(|s| s.as_str().to_string())
         .partition(|s| s.starts_with('-'));
     let has = |f: &str| flags.iter().any(|x| x == f);
-    let load_export = has("--from-export");
-    let silent = has("--silent");
-    if load_export {
-        check_export(&args, silent)
-    } else {
-        let verbose = has("-v") || has("--verbose");
-        let fresh = has("--fresh");
-        check_olean(&args, fresh, verbose, silent)
-    }
-}
-
-/// `finalizeImport s imports opts trustLevel leakEnv loadExts level isModule loadIRSig`, called
-/// the version's way: from v4.37 the compiled function takes the import state owned.
-#[allow(clippy::too_many_arguments)]
-fn finalize_import(
-    s: &ImportState,
-    imports: lean_obj::LArray<lean_types::lean::setup::Import>,
-    opts: lean_types::lean::data::options::Options,
-    trust_level: u32,
-    leak_env: bool,
-    load_exts: bool,
-    level: u8,
-    is_module: bool,
-    load_ir_sig: bool,
-) -> Result<lean_types::lean::environment::LeanEnvironment, IoError> {
-    slean_lean::env::module_data::finalize_import(
-        s,
-        imports,
-        opts,
-        trust_level,
-        leak_env,
-        load_exts,
-        lean_types::lean::environment::OLeanLevel::from_repr(level),
-        is_module,
-        load_ir_sig,
-    )
+    let verbose = has("-v") || has("--verbose");
+    let fresh = has("--fresh");
+    check_olean(&args, fresh, verbose)
 }

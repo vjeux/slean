@@ -11,7 +11,7 @@ pub struct AxiomVal {
 }
 
 #[lean_obj::lean_enum("Lean.ConstantInfo")]
-#[derive(LeanBEq, LeanInhabited)]
+#[derive(LeanInhabited)]
 #[lean(default = <ConstantInfo as ConstantInfoApi>::axiom_info(<AxiomVal as crate::derive::Inhabited>::default_value()))]
 pub enum ConstantInfo {
     AxiomInfo { val: AxiomVal },
@@ -112,7 +112,7 @@ pub struct InductiveType {
 }
 
 #[lean_obj::lean_struct("Lean.InductiveVal")]
-#[derive(LeanBEq, LeanInhabited)]
+#[derive(LeanInhabited)]
 #[lean(default = <InductiveVal as InductiveValApi>::mk(<ConstantVal as crate::derive::Inhabited>::default_value(), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), lean_obj::Nat::from_u64(0), false, false, false))]
 pub struct InductiveVal {
     to_constant_val: ConstantVal,
@@ -137,7 +137,7 @@ pub struct OpaqueVal {
 }
 
 #[lean_obj::lean_enum("Lean.QuotKind")]
-#[derive(LeanBEq, LeanInhabited)]
+#[derive(LeanInhabited)]
 #[lean(default = crate::lean::declaration::QuotKind::Type)]
 pub enum QuotKind {
     Type,
@@ -147,7 +147,7 @@ pub enum QuotKind {
 }
 
 #[lean_obj::lean_struct("Lean.QuotVal")]
-#[derive(LeanBEq, LeanInhabited)]
+#[derive(LeanInhabited)]
 #[lean(default = <QuotVal as QuotValApi>::mk(<ConstantVal as crate::derive::Inhabited>::default_value(), <QuotKind as crate::derive::Inhabited>::default_value()))]
 pub struct QuotVal {
     to_constant_val: ConstantVal,
