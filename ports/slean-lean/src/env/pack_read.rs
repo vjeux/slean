@@ -68,6 +68,8 @@ struct Memo {
     level_lists: HashMap<u32, List<Level>>,
     mdatas: HashMap<u32, KVMap>,
     syntax: HashMap<u32, Syntax>,
+    /// Whether a name of the pack is one of [`DEFERRED_EXTS`], by id.
+    deferred_names: HashMap<u32, bool>,
 }
 
 impl Memo {
@@ -84,6 +86,114 @@ impl Memo {
         self.mdatas.into_values().for_each(std::mem::forget);
         self.syntax.into_values().for_each(std::mem::forget);
     }
+}
+
+/// spec 017 FR59: the extensions whose imported entries Lean reads only through
+/// `getModuleEntries` (their `addImportedFn` reads none): the compiler's declarations and
+/// signatures, declaration ranges and docstrings. A pack-held module's entries of them are built
+/// when first read, not at import (Mathlib's closure: 445 MB of its 677 MB of entries, core's
+/// 516 MB of 606 MB, that an import built and few runs read).
+const DEFERRED_EXTS: [&str; 5] = [
+    "Lean.Compiler.LCNF.baseExt",
+    "Lean.Compiler.LCNF.monoExt",
+    "Lean.Compiler.LCNF.impureSigExt",
+    "Lean.declRangeExt",
+    "Lean.docStringExt",
+];
+
+/// [`DEFERRED_EXTS`] as names.
+fn deferred_ext_names() -> Vec<Name> {
+    static NAMES: std::sync::OnceLock<Vec<lean_obj::Persistent<Name>>> = std::sync::OnceLock::new();
+    NAMES
+        .get_or_init(|| {
+            DEFERRED_EXTS
+                .iter()
+                .filter_map(|s| {
+                    let n = s.split('.').fold(c::name_anonymous(), |p, comp| {
+                        c::name_str(p, LString::new(comp))
+                    });
+                    n.as_obj().mark_persistent();
+                    lean_obj::Persistent::of(&n)
+                })
+                .collect()
+        })
+        .iter()
+        .map(lean_obj::Persistent::to_owned)
+        .collect()
+}
+
+/// A module's deferred entries of one extension: the pack, its content id then, and the row of
+/// the entries array.
+struct Deferred {
+    path: PathBuf,
+    id: [u8; 32],
+    row: u32,
+}
+
+/// The deferred entries, by their marker's address, and those built since.
+fn deferred_table() -> &'static std::sync::RwLock<HashMap<usize, Deferred>> {
+    static T: std::sync::OnceLock<std::sync::RwLock<HashMap<usize, Deferred>>> =
+        std::sync::OnceLock::new();
+    T.get_or_init(Default::default)
+}
+
+/// Whether this process deferred any entries: a process importing no pack never looks.
+static ANY_DEFERRED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn built_table() -> &'static std::sync::Mutex<HashMap<usize, lean_obj::Persistent<LArray<Obj>>>> {
+    static T: std::sync::OnceLock<
+        std::sync::Mutex<HashMap<usize, lean_obj::Persistent<LArray<Obj>>>>,
+    > = std::sync::OnceLock::new();
+    T.get_or_init(Default::default)
+}
+
+/// spec 017 FR59: whether `entries` (an imported entries array, empty) stands for a pack-held
+/// module's deferred entries.
+pub fn is_deferred_marker(entries: &LArray<Obj>) -> bool {
+    entries.is_empty()
+        && ANY_DEFERRED.load(std::sync::atomic::Ordering::Acquire)
+        && deferred_table()
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains_key(&entries.as_obj().addr())
+}
+
+/// spec 017 FR59: the entries `entries` stands for when it is a deferred marker, built from their
+/// pack once a process (persistent, shared by its threads); `None` for any other array, or when
+/// the pack changed since its import (the module's entries then read as none).
+pub fn deferred_entries(entries: &LArray<Obj>) -> Option<LArray<Obj>> {
+    if !entries.is_empty() || !ANY_DEFERRED.load(std::sync::atomic::Ordering::Acquire) {
+        return None;
+    }
+    let key = entries.as_obj().addr();
+    let (path, id, row) = {
+        let t = deferred_table().read().unwrap_or_else(|e| e.into_inner());
+        let d = t.get(&key)?;
+        (d.path.clone(), d.id, d.row)
+    };
+    if let Some(b) = built_table()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&key)
+    {
+        return Some(b.to_owned());
+    }
+    // A pack of its own for the build (its memo is this call's): a build of the importing
+    // thread's packs may be under way.
+    let held = PackMat::load(&path).ok()?;
+    if held.pack.content_id != id {
+        return None;
+    }
+    let built = held.with(|b| b.value(row)).ok()?;
+    built.mark_persistent();
+    held.memo.into_inner().forget();
+    let arr = LArray::<Obj>::from_obj(built);
+    let kept = lean_obj::Persistent::of(&arr)?;
+    built_table()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(key, kept);
+    Some(arr)
 }
 
 /// A memo table: this thread's own ([`Lazy`]), or shared by a zygote's build threads
@@ -456,7 +566,7 @@ impl PackMat {
                     extra.push(b.name(n)?);
                 }
                 let imports = b.value(p.imports)?;
-                let entries = b.value(p.entries)?;
+                let entries = b.entries(p.entries, &self.path, self.pack.content_id)?;
                 let md = lean_types::compat::module_data_mk(
                     p.is_module,
                     LArray::from_obj(imports),
@@ -783,6 +893,70 @@ impl Builder<'_> {
             slean_term::NatValue::Small(n) => Nat::from_u64(n),
             slean_term::NatValue::Big(id) => self.big_nat(id.0)?,
         })
+    }
+
+    /// spec 017 FR59: a part's `entries` (`Array (Name × Array EnvExtensionEntry)`), each pair built
+    /// but the entries of a [`DEFERRED_EXTS`] extension: a fresh empty array stands for them,
+    /// recorded with the row that holds them, built when first read ([`deferred_entries`]).
+    fn entries(&mut self, row: u32, path: &Path, id: [u8; 32]) -> Result<Obj, Error> {
+        let values = self.pack.values()?;
+        let arr = values.get(row)?;
+        if arr.kind != value_kind::ARRAY {
+            return self.value(row);
+        }
+        let mut out = Vec::with_capacity(arr.len());
+        for f in arr.fields() {
+            let f = f?;
+            let Ref::Value(pv) = f else {
+                out.push(self.obj(f)?);
+                continue;
+            };
+            let pair = values.get(pv)?;
+            let mut fs = pair.fields();
+            let deferred = match (pair.kind == value_kind::CTOR, fs.next(), fs.next()) {
+                (true, Some(Ok(Ref::Name(n))), Some(Ok(Ref::Value(es)))) if self.deferred(n)? => {
+                    Some((n, es))
+                }
+                _ => None,
+            };
+            match deferred {
+                Some((n, es)) => {
+                    let marker = LArray::<Obj>::new();
+                    marker.as_obj().mark_persistent();
+                    ANY_DEFERRED.store(true, std::sync::atomic::Ordering::Release);
+                    deferred_table()
+                        .write()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .insert(
+                            marker.as_obj().addr(),
+                            Deferred {
+                                path: path.to_path_buf(),
+                                id,
+                                row: es,
+                            },
+                        );
+                    out.push(Prod::new(self.name(n)?, marker).into_obj());
+                }
+                None => out.push(self.value(pv)?),
+            }
+        }
+        Ok(LArray::from_vec(out).into_obj())
+    }
+
+    /// Whether name `n` of the pack is one of [`DEFERRED_EXTS`] (memoized by id).
+    fn deferred(&mut self, n: u32) -> Result<bool, Error> {
+        if let Some(&d) = self.m.deferred_names.get(&n) {
+            return Ok(d);
+        }
+        let mut d = false;
+        for want in deferred_ext_names() {
+            if name_is(&self.tt, n, &want)? {
+                d = true;
+                break;
+            }
+        }
+        self.m.deferred_names.insert(n, d);
+        Ok(d)
     }
 
     /// Name `id`, its unbuilt prefixes first.

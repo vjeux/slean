@@ -26,7 +26,7 @@ const SOURCES: [(&str, &str); 2] = [
     ),
     (
         "P",
-        "def double (n : Nat) : Nat := 2 * n\n\ntheorem double_two : double 2 = 4 := rfl\n\ninstance : Inhabited Bool := ⟨true⟩\n",
+        "/-- Twice n. -/\ndef double (n : Nat) : Nat := 2 * n\n\ntheorem double_two : double 2 = 4 := rfl\n\ninstance : Inhabited Bool := ⟨true⟩\n",
     ),
 ];
 
@@ -340,9 +340,11 @@ fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
     std::fs::write(lib.join("Pkg.slean"), pkg).map_err(|e| e.to_string())?;
     let user = dir.join("pkg-user");
     std::fs::create_dir_all(&user).map_err(|e| e.to_string())?;
+    // spec 017 FR59: P's docstring and declaration ranges, entries the package pack's import
+    // defers, read when asked for.
     std::fs::write(
         user.join("Use.lean"),
-        "import M\nimport P\n#check answer\n#eval answer + double 2\n",
+        "import Lean\nimport M\nimport P\n#check answer\n#eval answer + double 2\nopen Lean in\n#eval show MetaM Unit from do\n  IO.println s!\"doc: {(← findDocString? (← getEnv) ``double)}\"\n  IO.println s!\"range: {(← findDeclarationRanges? ``double).isSome}\"\n",
     )
     .map_err(|e| e.to_string())?;
     let o = Command::new(lean)
@@ -354,14 +356,21 @@ fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
         .output()
         .map_err(|e| format!("{}: {e}", lean.display()))?;
     let out = String::from_utf8_lossy(&o.stdout);
-    if !o.status.success() || !out.contains("answer ") || !out.contains("46") {
+    if !o.status.success()
+        || !out.contains("answer ")
+        || !out.contains("46")
+        || !out.contains("doc: (some (Twice n.")
+        || !out.contains("range: true")
+    {
         return Err(format!(
             "import from a package pack: {}\n{out}{}",
             o.status,
             String::from_utf8_lossy(&o.stderr)
         ));
     }
-    println!("ok: a file importing M and P reads them from the package pack pkg/Pkg.slean alone");
+    println!(
+        "ok: a file importing M and P reads them from the package pack pkg/Pkg.slean alone, P's docstring and ranges when asked for"
+    );
     // spec 017 FR56: the interpreter environment of P (and of the core it imports, from the
     // toolchain's files) reads P's IR and attributes from the package pack's rows.
     let core = lean

@@ -532,8 +532,9 @@ pub fn set_imported_entries(
         let entries = e.snd().clone();
         // spec 017 FR27: an empty array leaves the slot's shared empty array (`replicate`'s), so that
         // reading the module's entries later (`[init]`'s scan of every module, also on an image
-        // hit) reads no object mapped from the module's file.
-        if entries.is_empty() {
+        // hit) reads no object mapped from the module's file; but one standing for a pack-held
+        // module's deferred entries (spec 017 FR59) is placed.
+        if entries.is_empty() && !crate::env::pack_read::is_deferred_marker(&entries) {
             return states;
         }
         crate::env::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
@@ -643,7 +644,7 @@ fn set_imported_entries_from(
             .get(entry_idx)
             .expect("an index of the extensions");
         let entries = e.snd().clone();
-        if entries.is_empty() {
+        if entries.is_empty() && !crate::env::pack_read::is_deferred_marker(&entries) {
             return states;
         }
         crate::env::environment::modify_state_impl_port(d.to_env_extension(), states, |s| {
