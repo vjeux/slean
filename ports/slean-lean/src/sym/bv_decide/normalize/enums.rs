@@ -1,27 +1,33 @@
-//! Port of the first-order parts of Lean v4.35.0's
-//! `src/Lean/Meta/Tactic/BVDecide/Normalize/Enums.lean` (Copyright (c) 2025 Lean FRO, LLC,
-//! Apache 2.0): the enum translation's names (`getBitVecSize`, `declName.suffix` for each
-//! translation) and its simprocs (`enumToBitVecCtor`, `enumEqToBitVecEq`). The realizers (`realizeConst` continuations), `mkCondChain` and
-//! `enumCases` (closure arguments) and `enumsPass` stay Lean's.
+//! Port of Lean v4.33.1's `src/Lean/Meta/Tactic/BVDecide/Normalize/Enums.lean` (Copyright (c)
+//! 2025 Lean FRO, LLC, Apache 2.0): the pre processing pass for enum inductive types. It realizes
+//! mappings from the enum inductives of the goal to sufficiently large `BitVec`s (with their
+//! equality and bound lemmas, and `cond` chains for their supported matches), rewrites with them,
+//! constant folds the mappings of constructors (`enumToBitVecCtor`), and bounds the mappings'
+//! values where the enum's size is not a power of two (`enumsPass.postprocess`). The reserved-name
+//! predicate and action that realize the lemmas on demand are in `sym/meta_startup.rs`.
 
 use crate::core::rt::trace::MetaStack;
-use lean_obj::{LArray, LString, Nat};
+use crate::meta::basic::MetaOps;
+use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::{Expr, ExprView};
-use lean_types::lean::meta::sym::simp::simp_m::{Result as R, ResultApi};
-use lean_types::lean_std::data::hash_map::basic::HashMap;
-use lean_types::monad::SimpM;
+use lean_types::lean::expr::{Expr, ExprView, MVarId};
+use lean_types::lean::meta::tactic::bv_decide::normalize::basic::TypeAnalysisApi;
+use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, OriginApi, SimpTheorems};
+use lean_types::lean::meta::tactic::simp::types::{Simprocs, Step, StepApi};
+use lean_types::lean_std::data::hash_set::basic::HashSet;
+use lean_types::monad::PreProcessM;
 use lean_types::prelude::*;
-use slean_rt::containers::HashMapExt;
+use slean_rt::containers::{HashMapExt, HashSetExt};
 
 type Res<T> = Result<T, Exception>;
 
 crate::name! {
-    EQ = "Eq",
     BITVEC_OF_NAT = "BitVec.ofNat",
+    ITE = "ite",
+    ENUM_TO_BIT_VEC_CTOR = "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecCtor",
 }
 
 const ENUM_TO_BIT_VEC_SUFFIX: &str = "enumToBitVec";
@@ -44,100 +50,7 @@ fn realized_name(decl_name: &Name, suffix: &str) -> Name {
     Name::str(decl_name.clone(), LString::new(suffix))
 }
 
-/// `enumToBitVecCtor e`: `T.enumToBitVec T.ctor` as the constructor's index.
-pub fn enum_to_bit_vec_ctor(d: &mut SimpM<'_>, e: &Expr) -> Res<R> {
-    let rfl = || R::rfl(false, false);
-    let ExprView::App { r#fn, arg } = e.view() else {
-        return Ok(rfl());
-    };
-    let ExprView::Const { decl_name: f, .. } = r#fn.view() else {
-        return Ok(rfl());
-    };
-    let ExprView::Const { decl_name: a, .. } = arg.view() else {
-        return Ok(rfl());
-    };
-    let NameView::Str { pre: p, str: s } = f.view() else {
-        return Ok(rfl());
-    };
-    if s.as_str() != ENUM_TO_BIT_VEC_SUFFIX {
-        return Ok(rfl());
-    }
-    let p = p.clone();
-    if !super::procs::is_enum_type(d.meta_m_mut(), &p)? {
-        return Ok(rfl());
-    }
-    let info = crate::core::rt::monad_env::get_const_info(d.meta_m_mut(), p.clone())?;
-    let ConstantInfoView::InductInfo { val } = info.view() else {
-        // `unreachable!` at `SimpM`: the panic, then `SimpM`'s `default` (`throwError "<default>"`).
-        return crate::sym::simp::simp_m::panic_default(
-            d,
-            "PANIC at _private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecCtor Lean.Meta.Tactic.BVDecide.Normalize.Enums:392:51: unreachable code has been reached",
-        );
-    };
-    let ctors: Vec<Name> = val.ctors().iter().cloned().collect();
-    let Some(idx) = ctors
-        .iter()
-        .position(|c| lean_types::externs::init::prelude::name_beq(c, a))
-    else {
-        return Ok(rfl());
-    };
-    let bv_size = get_bit_vec_size(&Nat::from_u64(ctors.len() as u64));
-    let v = Nat::from_u64(idx as u64).modulo(&slean_rt::nat::pow(&Nat::small(2), &bv_size));
-    let lit = Expr::app(
-        Expr::app(
-            Expr::r#const(BITVEC_OF_NAT.get().clone(), lean_types::List::nil()),
-            crate::data::vocab::expr::mk_nat_lit(bv_size),
-        ),
-        crate::data::vocab::expr::mk_nat_lit(v),
-    );
-    let ground = crate::sym::sym_m::share(d.inner_mut().inner_mut(), lit)?;
-    let proof = crate::meta::app_builder::exports::mk_eq_refl(d.meta_m_mut(), ground.clone())?;
-    Ok(R::step(ground, proof, true, false))
-}
-
-/// `enumEqToBitVecEq index e`: an equation of enums as one of their translations.
-pub fn enum_eq_to_bit_vec_eq(
-    d: &mut SimpM<'_>,
-    index: &HashMap<Name, lean_types::lean::meta::tactic::bv_decide::normalize::enums::EnumInfo>,
-    e: &Expr,
-) -> Res<R> {
-    let rfl = || R::rfl(false, false);
-    let (h, args) = crate::sym::expr_match::safe::spine(e);
-    let Some(a) = crate::sym::expr_match::safe::app_of(&h, &args, EQ.get(), 3) else {
-        return Ok(rfl());
-    };
-    let (alpha, lhs, rhs) = (a[0].clone(), a[1].clone(), a[2].clone());
-    let head = crate::data::vocab::expr::get_app_fn_prime(&alpha);
-    let ExprView::Const { decl_name: ty, .. } = head.view() else {
-        return Ok(rfl());
-    };
-    let Some(info) = index.get(ty) else {
-        return Ok(rfl());
-    };
-    let info = info.clone();
-    let m = d.meta_m_mut();
-    let lhs_bv = crate::meta::app_builder::exports::mk_app_m(
-        m,
-        info.to_bit_vec().clone(),
-        LArray::from_vec(vec![lhs.clone()]),
-    )?;
-    let rhs_bv = crate::meta::app_builder::exports::mk_app_m(
-        m,
-        info.to_bit_vec().clone(),
-        LArray::from_vec(vec![rhs.clone()]),
-    )?;
-    let expr2 = crate::meta::app_builder::exports::mk_eq(m, lhs_bv, rhs_bv)?;
-    let lemma = crate::meta::app_builder::exports::mk_app_m(
-        m,
-        info.to_bit_vec_lemma().clone(),
-        LArray::from_vec(vec![lhs, rhs]),
-    )?;
-    let proof = crate::meta::app_builder::exports::mk_prop_ext(m, lemma)?;
-    let expr2 = crate::sym::sym_m::share(d.inner_mut().inner_mut(), expr2)?;
-    Ok(R::step(expr2, proof, false, false))
-}
-
-// ----- The realizers, `mkCondChain`, `enumCases`, `enumsPass` (Enums.lean:41-544)
+// ----- The realizers, `mkCondChain` and `enumCases` (Enums.lean:40-344)
 
 crate::name! {
     BIT_VEC = "BitVec",
@@ -155,7 +68,6 @@ crate::name! {
     BINDER_A = "a",
     BINDER_H = "h",
     BINDER_INVERSE = "inverse",
-    TRACE_BV = "Meta.Tactic.bv",
 }
 
 /// The module and private prefix of the panic messages.
@@ -435,7 +347,7 @@ fn enum_to_bit_vec_body(m: &mut MetaM<'_>, decl_name: &Name, name: &Name) -> Res
         return crate::meta::imports::throw_error_meta(m, msg);
     };
     let inductive_info = inductive_info.clone();
-    if !super::procs::is_enum_type(m, decl_name)? {
+    if !crate::meta_match::constructions::no_confusion::is_enum_type(m, decl_name)? {
         let msg = MessageData::compose(
             crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
             of_str(" is not an enum inductive."),
@@ -555,7 +467,7 @@ pub fn get_eq_iff_enum_to_bit_vec_eq_for(m: &mut MetaM<'_>, decl_name: &Name) ->
 fn eq_iff_body(m: &mut MetaM<'_>, decl_name: &Name, name: &Name) -> Res<()> {
     use crate::meta::basic::MetaOps;
     use lean_types::lean::declaration::InductiveValApi;
-    let inductive_info = induct_info_or_panic(m, decl_name, "getEqIffEnumToBitVecEqFor", 128, 60)?;
+    let inductive_info = induct_info_or_panic(m, decl_name, "getEqIffEnumToBitVecEqFor", 122, 60)?;
     let level_param_names = inductive_info.to_constant_val().level_params().clone();
     let level_params = level_params_of(&level_param_names);
     let enum_to_bit_vec =
@@ -650,7 +562,7 @@ pub fn get_enum_to_bit_vec_le_for(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Na
 
 fn le_body(m: &mut MetaM<'_>, decl_name: &Name, name: &Name) -> Res<()> {
     use lean_types::lean::declaration::InductiveValApi;
-    let inductive_info = induct_info_or_panic(m, decl_name, "getEnumToBitVecLeFor", 187, 60)?;
+    let inductive_info = induct_info_or_panic(m, decl_name, "getEnumToBitVecLeFor", 181, 60)?;
     let level_param_names = inductive_info.to_constant_val().level_params().clone();
     let level_params = level_params_of(&level_param_names);
     let enum_to_bit_vec =
@@ -744,7 +656,7 @@ pub fn handle_simple_enum(
 ) -> Res<lean_types::lean::declaration::Declaration> {
     use lean_obj::Value as _;
     use lean_types::lean::declaration::{ConstructorValApi, InductiveValApi};
-    let (level_param_names, u, discr_type) = matcher_shape(m, decl_name, "handleSimpleEnum", 242)?;
+    let (level_param_names, u, discr_type) = matcher_shape(m, decl_name, "handleSimpleEnum", 236)?;
     let level_params = level_params_of(&level_param_names);
     let induct_name = inductive_info.to_constant_val().name().clone();
     let (ty, value) = with_local_decl_d(m, BINDER_A.get(), Expr::sort(u), |m, a| {
@@ -828,7 +740,7 @@ pub fn handle_enum_with_default(
 ) -> Res<lean_types::lean::declaration::Declaration> {
     use lean_types::lean::declaration::{ConstructorValApi, InductiveValApi};
     let (level_param_names, u, discr_type) =
-        matcher_shape(m, decl_name, "handleEnumWithDefault", 282)?;
+        matcher_shape(m, decl_name, "handleEnumWithDefault", 276)?;
     let level_params = level_params_of(&level_param_names);
     let induct_name = inductive_info.to_constant_val().name().clone();
     let (ty, value) = with_local_decl_d(m, BINDER_A.get(), Expr::sort(u), |m, a| {
@@ -971,7 +883,7 @@ pub fn get_match_eq_cond_for_aux(
 /// `getMatchEqCondFor declName`: the theorem of a supported match, else an error.
 pub fn get_match_eq_cond_for(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Name> {
     use crate::core::rt::message::{MessageData, of_str};
-    if let Some(kind) = super::procs::is_supported_match(m, decl_name)? {
+    if let Some(kind) = super::type_analysis::is_supported_match(m, decl_name)? {
         return get_match_eq_cond_for_aux(m, decl_name, &kind);
     }
     let msg = MessageData::compose(
@@ -986,265 +898,254 @@ pub fn get_match_eq_cond_for(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Name> {
     crate::meta::imports::throw_error_meta(m, msg)
 }
 
-type PreM<'a> = lean_types::monad::PreProcessM<'a>;
-
-fn meta<'b, 'a>(m: &'b mut PreM<'a>) -> &'b mut MetaM<'a> {
-    m.meta_m_mut()
+/// `enumToBitVecCtor e`: `EnumInductive.enumToBitVec x` with `x` a constructor, constant folded
+/// to the constructor's index as a `BitVec`.
+pub fn enum_to_bit_vec_ctor(m: &mut lean_types::monad::MetaSimpM<'_>, e: &Expr) -> Res<Step> {
+    let cont = || Step::r#continue(lean_types::Option::none());
+    let ExprView::App { r#fn, arg } = e.view() else {
+        return Ok(cont());
+    };
+    let ExprView::Const { decl_name: f, .. } = r#fn.view() else {
+        return Ok(cont());
+    };
+    let ExprView::Const { decl_name: arg, .. } = arg.view() else {
+        return Ok(cont());
+    };
+    let NameView::Str { pre: p, str: s } = f.view() else {
+        return Ok(cont());
+    };
+    if s.as_str() != ENUM_TO_BIT_VEC_SUFFIX {
+        return Ok(cont());
+    }
+    let p = p.clone();
+    if !crate::meta_match::constructions::no_confusion::is_enum_type(m.meta_m_mut(), &p)? {
+        return Ok(cont());
+    }
+    let info = crate::core::rt::monad_env::get_const_info(m.meta_m_mut(), p.clone())?;
+    let ConstantInfoView::InductInfo {
+        val: inductive_info,
+    } = info.view()
+    else {
+        return crate::meta::imports::panic_meta(
+            m.meta_m_mut(),
+            &format!("{PRIVATE}.enumToBitVecCtor"),
+            MODULE,
+            386,
+            51,
+            UNREACHABLE,
+        );
+    };
+    use lean_types::lean::declaration::InductiveValApi as _;
+    let ctors: Vec<Name> = inductive_info.ctors().iter().cloned().collect();
+    let Some(ctor_idx) = ctors
+        .iter()
+        .position(|c| lean_types::externs::init::prelude::name_beq(c, arg))
+    else {
+        return Ok(cont());
+    };
+    let bv_size = get_bit_vec_size(&Nat::from_u64(ctors.len() as u64));
+    let expr = bit_vec_expr(&bv_size, &Nat::from_u64(ctor_idx as u64));
+    Ok(Step::done(crate::simp::types::mk_result(expr, None, true)))
 }
 
-/// A Lean simproc from a Rust one over `caps`.
-fn simproc(
-    caps: Vec<lean_obj::Obj>,
-    f: fn(&mut SimpM<'_>, &[lean_obj::Obj], &Expr) -> Res<R>,
-) -> lean_obj::Obj {
-    use lean_obj::Value as _;
-    lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::SimpFamily>(
-        caps,
-        1,
-        move |d, caps, mut args| {
-            let e = Expr::from_obj(args.pop().expect("one argument"));
-            f(d, caps, &e)
-                .map(lean_obj::Value::into_obj)
-                .map_err(lean_obj::Value::into_obj)
-        },
+lean_obj::import! {
+    /// `enumToBitVecCtor` as a `Simp.Simproc` closure.
+    pap fn enum_to_bit_vec_ctor_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_BVDecide_Normalize_Enums_0__Lean_Meta_Tactic_BVDecide_Normalize_enumToBitVecCtor___boxed" / 9;
+}
+
+/// The names of a `Std.HashSet Name`, in its iteration order.
+fn names_of(set: &HashSet<Name>) -> Vec<Name> {
+    set.fold(Vec::new(), |mut v, n| {
+        v.push(n.clone());
+        v
+    })
+}
+
+/// `thms.addTheorem (.decl lemma) (mkConst lemma)`.
+fn add_lemma(
+    m: &mut MetaM<'_>,
+    thms: LArray<SimpTheorems>,
+    lemma: Name,
+) -> Res<LArray<SimpTheorems>> {
+    crate::simp::simp_theorems::simp_theorems_array_add_theorem(
+        m,
+        thms,
+        Origin::decl(lemma.clone(), true, false),
+        Expr::r#const(lemma, lean_types::List::nil()),
+        crate::lean_globals::lean::meta::tactic::simp::simp_theorems::SIMP_GLOBAL_CONFIG
+            .get()
+            .clone(),
     )
-    .into_obj()
 }
 
-/// `enumsPass.run'`: the realized translations and lemmas of the interesting enums and matchers,
-/// the hypotheses simplified with them, then the domain bounds (`postprocess`).
-pub fn enums_run(m: &mut PreM<'_>) -> Res<bool> {
-    use lean_obj::Value as _;
-    use lean_types::lean::meta::sym::simp::simp_m::{Config, ConfigApi, Methods, MethodsApi};
-    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-        PreProcessContextApi, PreProcessStateApi, TypeAnalysisApi,
-    };
-    use lean_types::lean::meta::tactic::bv_decide::normalize::enums::{EnumInfo, EnumInfoApi};
-    use lean_types::lean_std::data::hash_set::basic::HashSet;
-    use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
-    use slean_rt::containers::HashSetExt;
-    let goal = m.with_state(|s| super::basic::target_mvar_id(s.target()));
-    super::basic::with_mvar_context(m, &goal, |m| {
-        let analysis = m.with_state(|s| s.type_analysis().clone());
-        let interesting_enums = analysis.interesting_enums().clone();
-        // invariant: if there is no interesting enums there also can't be interesting matchers
-        if interesting_enums.is_empty() {
-            return Ok(false);
-        }
-        let types: Vec<Name> = interesting_enums.fold(Vec::new(), |mut v, n| {
-            v.push(n.clone());
+/// `enumsPass.run' goal`: in the goal's context (`enumsPass._lam_0`).
+pub fn enums_run(m: &mut PreProcessM<'_>, goal: MVarId) -> Res<Option<MVarId>> {
+    let g = goal.clone();
+    super::basic::with_mvar_context(m, &g, |m| enums_run_body(m, goal))
+}
+
+/// `enumsPass.run'`'s body: the hypotheses simplified with the realized translations of the
+/// interesting enums and matchers, then `postprocess`; `none` once the goal is closed.
+fn enums_run_body(m: &mut PreProcessM<'_>, goal: MVarId) -> Res<Option<MVarId>> {
+    use lean_types::init::meta_types::SimpConfigApi as _;
+    use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi as _;
+    let analysis = super::basic::get_type_analysis(m);
+    let interesting_enums = analysis.interesting_enums().clone();
+    // invariant: if there is no interesting enums there also can't be interesting matchers
+    if interesting_enums.is_empty() {
+        return Ok(Some(goal));
+    }
+    let mut simprocs: Simprocs =
+        crate::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_SIMPROCS_DEFAULT
+            .get()
+            .clone();
+    let mut relevant_lemmas: LArray<SimpTheorems> = LArray::new();
+    for ty in names_of(&interesting_enums) {
+        let lemma = get_eq_iff_enum_to_bit_vec_eq_for(m.meta_m_mut(), &ty)?;
+        relevant_lemmas = add_lemma(m.meta_m_mut(), relevant_lemmas, lemma)?;
+        let enum_to_bit_vec = get_enum_to_bit_vec_for(m.meta_m_mut(), &ty)?;
+        use lean_types::lean::meta::discr_tree::types::{Key, KeyApi as _};
+        let path = LArray::from_vec(vec![
+            Key::r#const(enum_to_bit_vec.clone(), Nat::small(1)),
+            Key::star(),
+        ]);
+        simprocs = crate::simp::simproc::simprocs_add_core(
+            simprocs,
+            path,
+            ENUM_TO_BIT_VEC_CTOR.get().clone(),
+            true,
+            lean_types::init::core::Sum::inl(enum_to_bit_vec_ctor_pap().into_obj()),
+        );
+        let path = super::apply_control_flow::mk_apply_unary_control_discr_path(
+            ty.clone(),
+            Nat::small(0),
+            enum_to_bit_vec.clone(),
+            ITE.get().clone(),
+            Nat::small(5),
+        );
+        simprocs = super::structures::add_apply_ite_simproc(simprocs, path);
+        let path = super::apply_control_flow::mk_apply_unary_control_discr_path(
+            ty.clone(),
+            Nat::small(0),
+            enum_to_bit_vec,
+            COND.get().clone(),
+            Nat::small(4),
+        );
+        simprocs = super::structures::add_apply_cond_simproc(simprocs, path);
+    }
+    let matchers = analysis
+        .interesting_matchers()
+        .fold(Vec::new(), |mut v, k, kind| {
+            v.push((k.clone(), kind.clone()));
             v
         });
-        let mut relevant_lemmas = super::basic::empty_theorems();
-        let mut to_bit_vec_fns: HashSet<Name> = HashSet::empty();
-        let mut enum_index: HashMap<Name, EnumInfo> = HashMap::empty();
-        for ty in &types {
-            let lemma = get_eq_iff_enum_to_bit_vec_eq_for(meta(m), ty)?;
-            let enum_to_bit_vec = get_enum_to_bit_vec_for(meta(m), ty)?;
-            enum_index =
-                enum_index.insert(ty.clone(), EnumInfo::mk(enum_to_bit_vec.clone(), lemma));
-            to_bit_vec_fns = to_bit_vec_fns.insert(enum_to_bit_vec);
-        }
-        let matchers = analysis
-            .interesting_matchers()
-            .fold(Vec::new(), |mut v, k, kind| {
-                v.push((k.clone(), kind.clone()));
-                v
-            });
-        for (matcher, kind) in &matchers {
-            let lemma = get_match_eq_cond_for_aux(meta(m), matcher, kind)?;
-            let thm = crate::sym::simp::theorems::entry_mk_theorem_from_decl(meta(m), lemma)?;
-            relevant_lemmas = crate::sym::simp::theorems::theorems_insert(relevant_lemmas, thm);
-        }
-        let methods: Methods = default_methods();
-        let fns = to_bit_vec_fns.into_obj();
-        let ite = simproc(vec![fns.clone()], |d, caps, e| {
-            super::procs::apply_ite_simproc(d, HashSet::<Name>::cast_ref(&caps[0]), e)
-        });
-        let cond = simproc(vec![fns], |d, caps, e| {
-            super::procs::apply_cond_simproc(d, HashSet::<Name>::cast_ref(&caps[0]), e)
-        });
-        // `>>` is right-associative (`syntax:60 term:61 " >> " term:60`).
-        let pre = super::basic::simproc_and_then(
-            methods.pre().clone(),
-            super::basic::simproc_and_then(ite, cond),
-        );
-        let enum_eq = simproc(vec![enum_index.into_obj()], |d, caps, e| {
-            enum_eq_to_bit_vec_eq(d, HashMap::<Name, EnumInfo>::cast_ref(&caps[0]), e)
-        });
-        let ctor = simproc(Vec::new(), |d, _, e| enum_to_bit_vec_ctor(d, e));
-        let post = super::basic::simproc_and_then(
-            methods.post().clone(),
-            super::basic::simproc_and_then(
-                super::basic::theorems_rewrite_simproc(relevant_lemmas),
-                super::basic::simproc_and_then(enum_eq, ctor),
-            ),
-        );
-        let mut methods = methods.with_pre(pre).with_post(post);
-        // Desugaring matches could have potentially revealed new opportunities to do stuff with
-        // structures. Thus we must also re run lemmas that handle structure projections in the
-        // presence of control flow.
-        let cfg = m.ctx().config().clone();
-        methods = super::type_analysis::add_default_type_analysis_lemmas(m, methods)?;
-        if cfg.structures() {
-            methods =
-                crate::sym::bv_decide::normalize::structures::entry_add_structure_simp_lemmas(
-                    m, methods,
-                )?;
-        }
-        // same for fixed integers
-        if cfg.fixed_int() {
-            methods = super::int_to_bit_vec::add_int_to_bit_vec_lemmas(m, &goal, methods)?;
-        }
-        let cfg = m.ctx().config().clone();
-        let config = Config::mk(cfg.max_steps().clone(), Nat::small(2));
-        if super::basic::map_simp_hyps(m, &methods, &config)? {
-            return Ok(true);
-        }
-        postprocess(m, &goal)?;
-        Ok(false)
-    })
-}
-
-/// `{}`: `Sym.Simp.Methods` whose procedures return `.rfl`.
-fn default_methods() -> lean_types::lean::meta::sym::simp::simp_m::Methods {
-    use lean_types::lean::meta::sym::simp::simp_m::{Methods, MethodsApi};
-    let rfl = || simproc(Vec::new(), |_, _, _| Ok(R::rfl(false, false)));
-    Methods::mk(rfl(), rfl())
-}
-
-/// `PreProcessM.pushHyp hyp`.
-fn push_hyp(
-    m: &mut PreM<'_>,
-    hyp: lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp,
-) -> Res<()> {
-    use crate::core::rt::message::{MessageData, of_expr, of_str};
-    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{HypApi, PreProcessStateApi};
-    let t = hyp.r#type().clone();
-    crate::core::rt::trace::trace(m, TRACE_BV.get(), || {
-        MessageData::compose(of_str("Learned hypothesis: "), of_expr(&t))
-    })?;
-    m.state().update(|s| {
-        let hyps = s.hypotheses().clone().push(hyp);
-        s.with_hypotheses(hyps)
-    });
-    Ok(())
-}
-
-/// `Expr.forEachWhere`'s pointer cache (`ForEachExprWhere.cacheSize` slots).
-const FOR_EACH_CACHE_SIZE: usize = 8192 - 1;
-
-/// `enumsPass.postprocess goal`: for each `T.enumToBitVec v` in the hypotheses whose enum `T` has
-/// a domain that is not a power of two, the hypothesis `T.enumToBitVec v ≤ domainSize - 1`.
-pub fn postprocess(m: &mut PreM<'_>, goal: &lean_types::lean::expr::MVarId) -> Res<()> {
-    use lean_obj::Value as _;
-    use lean_types::lean::declaration::InductiveValApi;
-    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-        Hyp, HypApi, HypSource, HypSourceApi, PreProcessStateApi, TypeAnalysisApi,
+    for (matcher, kind) in &matchers {
+        let lemma = get_match_eq_cond_for_aux(m.meta_m_mut(), matcher, kind)?;
+        relevant_lemmas = add_lemma(m.meta_m_mut(), relevant_lemmas, lemma)?;
+    }
+    // Desugaring matches could have potentially revealed new opportunities to do stuff with
+    // structures. Thus we must also re run lemmas that handle structure projections in the
+    // presence of control flow.
+    let cfg = super::basic::get_config(m);
+    relevant_lemmas = super::type_analysis::add_default_type_analysis_lemmas(m, relevant_lemmas)?;
+    if cfg.structures() {
+        (simprocs, relevant_lemmas) =
+            super::structures::add_structure_simp_lemmas(m, simprocs, relevant_lemmas)?;
+    }
+    // same for fixed integers
+    if cfg.fixed_int() {
+        let thms = crate::simp::simp_theorems::exports::simp_extension_get_theorems(
+            m.meta_m_mut().inner_mut(),
+            crate::lean_globals::lean::meta::tactic::bv_decide::attr::META_INT_TO_BIT_VEC_EXT.get(),
+        )?;
+        relevant_lemmas = relevant_lemmas.push(thms);
+    }
+    let config = slean_init::lean_globals::init::meta_types::INST_INHABITED_CONFIG_DEFAULT
+        .get()
+        .clone()
+        .with_fail_if_unchanged(false)
+        // leanprover/lean4/pull/7509
+        .with_implicit_def_eq_proofs(false)
+        .with_max_steps(cfg.max_steps().clone())
+        .with_instances(true);
+    let congr_theorems = crate::simp::simp_congr_theorems::exports::get_simp_congr_theorems_core(
+        m.meta_m_mut().inner_mut(),
+    )?;
+    let simp_ctx = crate::simp::types::mk_context(
+        m.meta_m_mut(),
+        config,
+        relevant_lemmas,
+        congr_theorems,
+        crate::data::data::options::empty(),
+    );
+    let hyps = crate::meta::tactic_util::get_prop_hyps(m.meta_m_mut())?;
+    let (result, _) = crate::simp::main::simp_goal(
+        m.meta_m_mut(),
+        goal,
+        simp_ctx,
+        LArray::new().push(simprocs),
+        lean_types::Option::none(),
+        true,
+        LArray::from_vec(hyps),
+        crate::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+            .get()
+            .clone(),
+    )?;
+    let Some((_, new_goal)) = result else {
+        return Ok(None);
     };
-    use lean_types::lean_std::data::hash_set::basic::HashSet;
-    use slean_rt::containers::HashSetExt;
-    super::basic::with_mvar_context(m, goal, |m| {
-        let analysis = m.with_state(|s| s.type_analysis().clone());
-        let enums = analysis.interesting_enums().fold(Vec::new(), |mut v, n| {
-            v.push(n.clone());
-            v
-        });
-        let mut relevant_index: HashSet<Name> = HashSet::empty();
-        for e in &enums {
-            let info = get_const_info_induct(meta(m), e)?;
-            let domain_size = info.ctors().iter().count() as u64;
-            if domain_size.is_power_of_two() {
-                continue;
-            }
-            relevant_index = relevant_index.insert(e.clone());
-        }
-        // The pointers `seen` holds, and the expressions themselves (kept alive).
-        let mut seen: std::collections::HashSet<usize> = std::collections::HashSet::new();
-        let mut seen_keep: Vec<Expr> = Vec::new();
-        let hyps: Vec<Hyp> = m.with_state(|s| s.hypotheses().iter().cloned().collect());
-        for hyp in hyps {
-            // `hyp.type.forEachWhere (stopWhenVisited := true) filter processor`
-            let mut visited: Vec<Option<Expr>> = vec![None; FOR_EACH_CACHE_SIZE];
-            let mut checked: HashSet<Expr> = HashSet::empty();
-            let mut todo = vec![hyp.r#type().clone()];
-            while let Some(e) = todo.pop() {
-                let h = e.as_obj().addr();
-                let slot = h % FOR_EACH_CACHE_SIZE;
-                if visited[slot]
-                    .as_ref()
-                    .is_some_and(|k| k.as_obj().addr() == h)
-                {
-                    continue;
-                }
-                visited[slot] = Some(e.clone());
-                if is_enum_to_bit_vec_app(&e) {
-                    if !checked.contains(&e) {
-                        checked = checked.insert(e.clone());
-                        // `processor e`
-                        if !seen.contains(&h) {
-                            let (enum_type, val) = enum_to_bit_vec_arg(m, &e)?;
-                            {
-                                if relevant_index.contains(&enum_type) {
-                                    let le = get_enum_to_bit_vec_le_for(meta(m), &enum_type)?;
-                                    let v = mk_app_m(meta(m), &le, vec![val])?;
-                                    let sym = m.inner_mut().inner_mut().inner_mut();
-                                    let value = crate::sym::sym_m::share(sym, v)?;
-                                    let ty =
-                                        crate::sym::infer_type::infer_type(sym, value.clone())?;
-                                    push_hyp(
-                                        m,
-                                        Hyp::mk(
-                                            Name::anonymous(),
-                                            ty,
-                                            value,
-                                            HypSource::enum_domain(enum_type),
-                                        ),
-                                    )?;
-                                    seen.insert(h);
-                                    seen_keep.push(e.clone());
-                                }
-                            }
-                        }
-                        continue;
+    postprocess(m.meta_m_mut(), new_goal).map(Some)
+}
+
+/// `enumsPass.postprocess goal |>.run' {}`: for each `T.enumToBitVec v` in the hypotheses (once
+/// per term, over all of them: `seen`, besides `forEachWhere`'s own cache), the hypothesis
+/// `T.enumToBitVec v ≤ domainSize - 1` asserted.
+pub fn postprocess(m: &mut MetaM<'_>, goal: MVarId) -> Res<MVarId> {
+    let g = goal.clone();
+    m.with_mvar_context(&g, |m| {
+        // `PostProcessState`: the bound hypotheses, and the terms they bound.
+        let mut hyps: Vec<crate::meta::meta_tactic::assert::Hypothesis> = Vec::new();
+        let mut seen: HashSet<Expr> = HashSet::empty();
+        for hyp in crate::meta::tactic_util::get_prop_hyps(m)? {
+            let ty = crate::meta::meta_basic::exports::fvar_id_get_type(m, hyp)?;
+            let ty = m.instantiate_mvars(ty);
+            crate::data::util::for_each_expr_where::for_each_where(
+                &ty,
+                is_enum_to_bit_vec_app,
+                |e| {
+                    // It is important that we maintain our own cache here in addition to the one
+                    // of `forEachWhere`: two hypotheses could contain the same term, and its
+                    // bound must not be duplicated.
+                    if seen.contains(e) {
+                        return Ok(());
                     }
-                }
-                // The children, visited left to right (pushed in reverse).
-                match e.view() {
-                    ExprView::ForallE {
-                        binder_type, body, ..
-                    }
-                    | ExprView::Lam {
-                        binder_type, body, ..
-                    } => {
-                        todo.push(body.clone());
-                        todo.push(binder_type.clone());
-                    }
-                    ExprView::LetE {
-                        r#type,
+                    let (enum_type, val) = enum_to_bit_vec_arg(m, e)?;
+                    let le = get_enum_to_bit_vec_le_for(m, &enum_type)?;
+                    let value = mk_app_m(m, &le, vec![val])?;
+                    let ty = m.infer_type(value.clone())?;
+                    hyps.push(crate::meta::meta_tactic::assert::Hypothesis {
+                        user_name: Name::anonymous(),
+                        ty,
                         value,
-                        body,
-                        ..
-                    } => {
-                        todo.push(body.clone());
-                        todo.push(value.clone());
-                        todo.push(r#type.clone());
-                    }
-                    ExprView::App { r#fn, arg } => {
-                        todo.push(arg.clone());
-                        todo.push(r#fn.clone());
-                    }
-                    ExprView::Mdata { expr, .. } => todo.push(expr.clone()),
-                    ExprView::Proj { r#struct, .. } => todo.push(r#struct.clone()),
-                    _ => {}
-                }
-            }
+                        binder_info: lean_types::lean::expr::BinderInfo::Default,
+                        kind: lean_types::lean::local_context::LocalDeclKind::Default,
+                    });
+                    seen = std::mem::replace(&mut seen, HashSet::empty()).insert(e.clone());
+                    Ok(())
+                },
+                true,
+            )?;
         }
-        Ok(())
+        if hyps.is_empty() {
+            Ok(goal)
+        } else {
+            let (_, goal) = crate::meta::meta_tactic::assert::assert_hypotheses(m, &goal, &hyps)?;
+            Ok(goal)
+        }
     })
 }
 
-/// `filter e`: `e` is `T.enumToBitVec _` without loose bound variables.
+/// `postprocess`' `filter e`: `e` is `T.enumToBitVec _` without loose bound variables.
 fn is_enum_to_bit_vec_app(e: &Expr) -> bool {
     let ExprView::App { r#fn, .. } = e.view() else {
         return false;
@@ -1258,8 +1159,8 @@ fn is_enum_to_bit_vec_app(e: &Expr) -> bool {
     s.as_str() == ENUM_TO_BIT_VEC_SUFFIX && !crate::data::vocab::expr::has_loose_bvars(e)
 }
 
-/// `let .app (.const (.str enumType _) ..) val := e | unreachable!`.
-fn enum_to_bit_vec_arg(m: &mut PreM<'_>, e: &Expr) -> Res<(Name, Expr)> {
+/// `postprocess`' `let .app (.const (.str enumType _) ..) val := e | unreachable!`.
+fn enum_to_bit_vec_arg(m: &mut MetaM<'_>, e: &Expr) -> Res<(Name, Expr)> {
     let parts = match e.view() {
         ExprView::App { r#fn, arg } => match r#fn.view() {
             ExprView::Const { decl_name, .. } => match decl_name.view() {
@@ -1273,41 +1174,13 @@ fn enum_to_bit_vec_arg(m: &mut PreM<'_>, e: &Expr) -> Res<(Name, Expr)> {
     match parts {
         Some(parts) => Ok(parts),
         None => crate::meta::imports::panic_meta(
-            meta(m),
+            m,
             &format!("{PRIVATE}.enumsPass.postprocess"),
             MODULE,
-            503,
+            481,
             58,
             UNREACHABLE,
         ),
-    }
-}
-
-/// `getConstInfoInduct constName`.
-fn get_const_info_induct(
-    m: &mut MetaM<'_>,
-    n: &Name,
-) -> Res<lean_types::lean::declaration::InductiveVal> {
-    use crate::core::rt::message::{MessageData, of_str};
-    let found = crate::env::environment::find_q(env_of(m), n.clone(), false)
-        .get()
-        .cloned();
-    let info = found.and_then(|i| match i.view() {
-        ConstantInfoView::InductInfo { val } => Some(val.clone()),
-        _ => None,
-    });
-    match info {
-        Some(val) => Ok(val),
-        None => {
-            let msg = MessageData::compose(
-                MessageData::compose(
-                    of_str("`"),
-                    crate::data::vocab::message_format::of_const_name_port(n.clone(), false),
-                ),
-                of_str("` is not an inductive type"),
-            );
-            crate::meta::imports::throw_error_meta(m, msg)
-        }
     }
 }
 
@@ -1325,20 +1198,11 @@ pub fn entry_get_bit_vec_size(domain_size: &Nat) -> Nat {
 /// `enumToBitVecCtor e`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumToBitVecCtor",
+    monad = MetaSimpM,
     boxed
 )]
-pub fn entry_enum_to_bit_vec_ctor(d: &mut SimpM<'_>, e: Expr) -> Res<R> {
-    enum_to_bit_vec_ctor(d, &e)
-}
-
-/// `enumEqToBitVecEq index e`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumEqToBitVecEq", boxed, red_arg(x0 borrowed, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn entry_enum_eq_to_bit_vec_eq(
-    d: &mut SimpM<'_>,
-    index: &HashMap<Name, lean_types::lean::meta::tactic::bv_decide::normalize::enums::EnumInfo>,
-    e: Expr,
-) -> Res<R> {
-    enum_eq_to_bit_vec_eq(d, index, &e)
+pub fn entry_enum_to_bit_vec_ctor(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<Step> {
+    enum_to_bit_vec_ctor(m, &e)
 }
 
 /// `enumToBitVecSuffix`.
@@ -1458,14 +1322,27 @@ pub fn entry_get_match_eq_cond_for(m: &mut MetaM<'_>, decl_name: Name) -> Res<Na
     get_match_eq_cond_for(m, &decl_name)
 }
 
-/// `enumsPass._lam_5`: `enumsPass.run'`.
+/// `enumsPass._lam_1`: `enumsPass.run'`, the function its constant's closure runs.
 #[lean_obj::lean_export(
-    "Lean.Meta.Tactic.BVDecide.Normalize.enumsPass._lam_5",
+    "Lean.Meta.Tactic.BVDecide.Normalize.enumsPass._lam_1",
     via = "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM",
     boxed
 )]
-pub fn entry_enums_run(m: &mut PreM<'_>) -> Res<lean_obj::Obj> {
-    Ok(lean_obj::Obj::boxed(enums_run(m)? as usize))
+pub fn entry_enums_run(m: &mut PreProcessM<'_>, goal: MVarId) -> Res<lean_types::Option<MVarId>> {
+    Ok(lean_types::Option::from_option(enums_run(m, goal)?))
+}
+
+/// `enumsPass._lam_0 goal`: `enumsPass.run'`'s body in the goal's context.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.enumsPass._lam_0",
+    via = "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM",
+    boxed
+)]
+pub fn entry_enums_run_body(
+    m: &mut PreProcessM<'_>,
+    goal: MVarId,
+) -> Res<lean_types::Option<MVarId>> {
+    Ok(lean_types::Option::from_option(enums_run_body(m, goal)?))
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
@@ -1474,12 +1351,12 @@ pub mod lean_consts {
     use lean_obj::cst::{ctor, obj, s};
     lean_obj::import! {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
-        pap fn p_l_lean_meta_tactic_bvdecide_normalize_enumspass_lam_5_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_enumsPass___lam__5___boxed" / 12;
+        pap fn p_l_lean_meta_tactic_bvdecide_normalize_enumspass_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_enumsPass___lam__1___boxed" / 8;
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.enumsPass", module = "Lean.Meta.Tactic.BVDecide.Normalize.Enums")] pub c_l_lean_meta_tactic_bvdecide_normalize_enumspass "Lean.Meta.Tactic.BVDecide.Normalize.enumsPass" = {
-        let v1159_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_enumspass_lam_5_boxed_0());
-        let v1158_x_1 = s("enums");
-        let v1159_x_2 = f_l_lean_name_mkstr1(v1158_x_1.clone());
-        ctor(0, [v1159_x_2.clone(), v1159_x_1.clone()], 0).finish()
+        let v_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_enumspass_lam_1_boxed_0());
+        let v_name = s("enums");
+        let v_x_2 = f_l_lean_name_mkstr1(v_name.clone());
+        ctor(0, [v_x_2.clone(), v_x_1.clone()], 0).finish()
     } }
 }

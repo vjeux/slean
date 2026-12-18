@@ -1415,9 +1415,7 @@ pub use crate::lean::meta::tactic::bv_decide::normalize::basic::MatchKindApi as 
 pub use crate::lean::meta::tactic::bv_decide::normalize::basic::PassApi as _;
 pub use crate::lean::meta::tactic::bv_decide::normalize::basic::PreProcessStateApi as _;
 pub use crate::lean::meta::tactic::bv_decide::normalize::basic::TypeAnalysisApi as _;
-pub use crate::lean::meta::tactic::bv_decide::normalize::enums::EnumInfoApi as _;
 pub use crate::lean::meta::tactic::bv_decide::normalize::int_to_bit_vec::SizeStateApi as _;
-pub use crate::lean::meta::tactic::bv_decide::normalize::structures::ProjInfoApi as _;
 pub use crate::lean::meta::tactic::bv_decide::prover::basic::ReflectionResultApi as _;
 pub use crate::lean::meta::tactic::bv_decide::reflect::basic::AtomApi as _;
 pub use crate::lean::meta::tactic::bv_decide::reflect::basic::ContextApi as _;
