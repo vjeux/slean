@@ -3,7 +3,6 @@
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
 #[lean_obj::lean_struct("Std.Time.PlainDateTime")]
-#[derive(LeanRepr)]
 pub struct PlainDateTime {
     date: crate::lean_std::time::date::plain_date::PlainDate,
     time: crate::lean_std::time::time::plain_time::PlainTime,

@@ -3,12 +3,6 @@
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
 #[lean_obj::lean_struct("Std.Time.PlainTime")]
-#[derive(LeanRepr)]
-#[lean(borrowed(Repr))]
-#[lean(reprfield = "hour", get = hour, inst = "Std.Time.Hour.instReprOrdinal")]
-#[lean(reprfield = "minute", get = minute, inst = "Std.Time.Minute.instReprOrdinal")]
-#[lean(reprfield = "second", get = second, inst = "Std.Time.Second.instReprOrdinal true")]
-#[lean(reprfield = "nanosecond", get = nanosecond, inst = "Std.Time.Nanosecond.instReprOrdinal")]
 pub struct PlainTime {
     hour: lean_obj::Obj,
     minute: lean_obj::Obj,

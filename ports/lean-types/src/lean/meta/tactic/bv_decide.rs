@@ -7,6 +7,7 @@ pub mod kinds {}
 
 pub mod attr;
 pub mod counterexample;
+pub mod epr;
 pub mod external;
 pub mod lrat;
 pub mod main;

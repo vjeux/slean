@@ -28,6 +28,8 @@ pub struct ContextView<'a> {
     pub option_flags: u16,
     /// `suppressElabErrors`
     pub suppress_elab_errors: bool,
+    /// `checkDeprecated`
+    pub check_deprecated: crate::lean::core_m::DeprecationCheck,
     /// `isRecordingDeps`
     pub is_recording_deps: bool,
     #[doc(hidden)]
@@ -39,7 +41,7 @@ impl lean_obj::Kind for kinds::Context {
     fn view(o: &lean_obj::Obj) -> ContextView<'_> {
         let c = o
             .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 4))
+            .filter(|c| c.tag() == 0 && c.has_shape(3, 5))
             .unwrap_or_else(|| panic!("Context: not a Context: {o:?}"));
         ContextView {
             to_cold: <crate::lean::core_m::Cold as lean_obj::Value>::cast_ref(c.field(0)),
@@ -47,12 +49,13 @@ impl lean_obj::Kind for kinds::Context {
             r#ref: <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(2)),
             option_flags: c.u16(0),
             suppress_elab_errors: c.u8(2) != 0,
-            is_recording_deps: c.u8(3) != 0,
+            check_deprecated: crate::lean::core_m::DeprecationCheck::from_repr(c.u8(3)),
+            is_recording_deps: c.u8(4) != 0,
             _p: core::marker::PhantomData,
         }
     }
     fn matches(o: &lean_obj::Obj) -> bool {
-        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 4))
+        o.ctor().is_some_and(|c| c.tag() == 0 && c.has_shape(3, 5))
     }
 }
 
@@ -68,6 +71,7 @@ pub trait ContextApi: Sized {
         r#ref: crate::init::prelude::Syntax,
         option_flags: u16,
         suppress_elab_errors: bool,
+        check_deprecated: crate::lean::core_m::DeprecationCheck,
         is_recording_deps: bool,
     ) -> Self;
     /// `toCold`
@@ -90,6 +94,10 @@ pub trait ContextApi: Sized {
     fn suppress_elab_errors(&self) -> bool;
     /// `{ self with suppressElabErrors := v }`
     fn with_suppress_elab_errors(self, v: bool) -> Self;
+    /// `checkDeprecated`
+    fn check_deprecated(&self) -> crate::lean::core_m::DeprecationCheck;
+    /// `{ self with checkDeprecated := v }`
+    fn with_check_deprecated(self, v: crate::lean::core_m::DeprecationCheck) -> Self;
     /// `isRecordingDeps`
     fn is_recording_deps(&self) -> bool;
     /// `{ self with isRecordingDeps := v }`
@@ -103,6 +111,7 @@ impl ContextApi for Context {
         r#ref: crate::init::prelude::Syntax,
         option_flags: u16,
         suppress_elab_errors: bool,
+        check_deprecated: crate::lean::core_m::DeprecationCheck,
         is_recording_deps: bool,
     ) -> Self {
         lean_obj::Lean::from_obj(
@@ -113,11 +122,12 @@ impl ContextApi for Context {
                     lean_obj::Value::into_obj(curr_rec_depth),
                     lean_obj::Value::into_obj(r#ref),
                 ],
-                4,
+                5,
             )
             .u16(0, option_flags)
             .u8(2, suppress_elab_errors as u8)
-            .u8(3, is_recording_deps as u8)
+            .u8(3, check_deprecated as u8)
+            .u8(4, is_recording_deps as u8)
             .finish(),
         )
     }
@@ -125,7 +135,7 @@ impl ContextApi for Context {
         let c = self
             .obj()
             .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 4))
+            .filter(|c| c.tag() == 0 && c.has_shape(3, 5))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::lean::core_m::Cold as lean_obj::Value>::cast_ref(c.field(0))
     }
@@ -141,7 +151,7 @@ impl ContextApi for Context {
         let c = self
             .obj()
             .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 4))
+            .filter(|c| c.tag() == 0 && c.has_shape(3, 5))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <lean_obj::Nat as lean_obj::Value>::cast_ref(c.field(1))
     }
@@ -157,7 +167,7 @@ impl ContextApi for Context {
         let c = self
             .obj()
             .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 4))
+            .filter(|c| c.tag() == 0 && c.has_shape(3, 5))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         <crate::init::prelude::Syntax as lean_obj::Value>::cast_ref(c.field(2))
     }
@@ -173,7 +183,7 @@ impl ContextApi for Context {
         let c = self
             .obj()
             .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 4))
+            .filter(|c| c.tag() == 0 && c.has_shape(3, 5))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         c.u16(0)
     }
@@ -189,7 +199,7 @@ impl ContextApi for Context {
         let c = self
             .obj()
             .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 4))
+            .filter(|c| c.tag() == 0 && c.has_shape(3, 5))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
         c.u8(2) != 0
     }
@@ -201,19 +211,35 @@ impl ContextApi for Context {
         }
         lean_obj::Lean::from_obj(o)
     }
+    fn check_deprecated(&self) -> crate::lean::core_m::DeprecationCheck {
+        let c = self
+            .obj()
+            .ctor()
+            .filter(|c| c.tag() == 0 && c.has_shape(3, 5))
+            .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
+        crate::lean::core_m::DeprecationCheck::from_repr(c.u8(3))
+    }
+    fn with_check_deprecated(self, v: crate::lean::core_m::DeprecationCheck) -> Self {
+        let mut o = self.into_obj();
+        {
+            let mut m = o.make_mut().expect("a constructor");
+            m.set_u8(3, v as u8);
+        }
+        lean_obj::Lean::from_obj(o)
+    }
     fn is_recording_deps(&self) -> bool {
         let c = self
             .obj()
             .ctor()
-            .filter(|c| c.tag() == 0 && c.has_shape(3, 4))
+            .filter(|c| c.tag() == 0 && c.has_shape(3, 5))
             .unwrap_or_else(|| panic!("Context: not a Context: {:?}", self.obj()));
-        c.u8(3) != 0
+        c.u8(4) != 0
     }
     fn with_is_recording_deps(self, v: bool) -> Self {
         let mut o = self.into_obj();
         {
             let mut m = o.make_mut().expect("a constructor");
-            m.set_u8(3, v as u8);
+            m.set_u8(4, v as u8);
         }
         lean_obj::Lean::from_obj(o)
     }
@@ -235,6 +261,14 @@ pub struct Cold {
     cancel_tk_q: crate::Option<crate::init::system::cancel_token::CancelToken>,
     inherited_trace_options:
         crate::lean_std::data::hash_set::basic::HashSet<crate::init::prelude::Name>,
+}
+
+#[lean_obj::lean_enum("Lean.Core.DeprecationCheck")]
+#[lean(skip(Elim))]
+pub enum DeprecationCheck {
+    All,
+    UserWritten,
+    None,
 }
 
 #[lean_obj::lean_struct("Lean.Core.SavedState")]
@@ -268,6 +302,20 @@ pub struct DeclNameGenerator {
     parent_idxs: crate::List<lean_obj::Nat>,
 }
 
+#[lean_obj::lean_enum("Lean.InstanceChange")]
+#[derive(LeanBEq)]
+#[lean(skip(BEq), skip(Elim))]
+pub enum InstanceChange {
+    Add {
+        val: crate::lean::expr::Expr,
+        priority: lean_obj::Nat,
+        synth_order: lean_obj::LArray<lean_obj::Nat>,
+    },
+    Erase {
+        decl_name: crate::init::prelude::Name,
+    },
+}
+
 #[lean_obj::lean_struct("Lean.MonadDeclNameGenerator")]
 pub struct MonadDeclNameGenerator<T0> {
     get_decl_n_gen: T0,
@@ -279,7 +327,7 @@ pub type OptionFlags = u16;
 
 #[lean_obj::lean_struct("Lean.RecordedDeps")]
 #[derive(LeanInhabited)]
-#[lean(default = <RecordedDeps as RecordedDepsApi>::mk(lean_obj::LArray::from_vec(vec![]), <crate::lean::data::options::Options as crate::lean::data::options::OptionsApi>::mk(lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), false), lean_obj::LArray::from_vec(vec![]), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0)))]
+#[lean(default = <RecordedDeps as RecordedDepsApi>::mk(lean_obj::LArray::from_vec(vec![]), <crate::lean::data::options::Options as crate::lean::data::options::OptionsApi>::mk(lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), false), lean_obj::LArray::from_vec(vec![]), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![])))]
 pub struct RecordedDeps {
     options: lean_obj::LArray<crate::init::prelude::Name>,
     base: crate::lean::data::options::Options,
@@ -287,6 +335,9 @@ pub struct RecordedDeps {
     base_tracked_gen: lean_obj::Nat,
     base_change_log_pos: lean_obj::Nat,
     base_const_gen: lean_obj::Nat,
+    local_inst_classes: lean_obj::LArray<crate::init::prelude::Name>,
+    inst_class_changes:
+        lean_obj::LArray<crate::Prod<crate::init::prelude::Name, crate::List<InstanceChange>>>,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
@@ -297,6 +348,7 @@ pub mod kinds {
     pub struct SavedState;
     pub struct State;
     pub struct DeclNameGenerator;
+    pub struct InstanceChange;
     pub struct MonadDeclNameGenerator<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct RecordedDeps;
 }

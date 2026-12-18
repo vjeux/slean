@@ -5,6 +5,7 @@
 #[lean_obj::lean_struct("Lean.Meta.Grind.Params")]
 pub struct Params {
     config: crate::init::grind::config::Config,
+    identity: crate::init::prelude::Name,
     extensions: lean_obj::LArray<crate::lean::meta::tactic::grind::extension::ExtensionState>,
     extra: lean_obj::Obj,
     extra_inj: lean_obj::Obj,
@@ -15,10 +16,12 @@ pub struct Params {
     #[lean("anchorRefs?")]
     anchor_refs_q:
         crate::Option<lean_obj::LArray<crate::lean::meta::tactic::grind::types::AnchorRef>>,
+    interactive: bool,
 }
 
 #[lean_obj::lean_struct("Lean.Meta.Grind.Result")]
 pub struct Result {
+    identity: crate::init::prelude::Name,
     #[lean("failure?")]
     failure_q: crate::Option<crate::lean::meta::tactic::grind::types::Goal>,
     issues: crate::List<crate::lean::message::MessageData>,
@@ -28,6 +31,7 @@ pub struct Result {
     split_diags: lean_obj::Obj,
     ematch_diags: lean_obj::Obj,
     rings: lean_obj::LArray<crate::lean::meta::sym::arith::types::CommRing>,
+    num_branches: lean_obj::Nat,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

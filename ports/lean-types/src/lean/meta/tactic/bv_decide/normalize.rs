@@ -12,6 +12,7 @@ pub mod basic;
 pub mod collect_hyps;
 pub mod embedded_constraint;
 pub mod enums;
+pub mod hyp;
 pub mod int_to_bit_vec;
 pub mod reduction;
 pub mod rewrite;

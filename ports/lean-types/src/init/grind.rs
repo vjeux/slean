@@ -19,7 +19,6 @@ pub mod lemmas;
 pub mod lint;
 pub mod module;
 pub mod norm;
-pub mod offset;
 pub mod order;
 pub mod ordered;
 pub mod pp;

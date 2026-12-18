@@ -2,9 +2,10 @@
 //! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
-#[lean_obj::lean_struct("Lean.Meta.Sym.DSimp.EvalStepConfig", trivial)]
+#[lean_obj::lean_struct("Lean.Meta.Sym.DSimp.EvalStepConfig")]
 pub struct EvalStepConfig {
     max_exponent: lean_obj::Nat,
+    max_shift_left: lean_obj::Nat,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

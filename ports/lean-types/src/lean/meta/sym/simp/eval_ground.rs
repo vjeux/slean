@@ -5,6 +5,7 @@
 #[lean_obj::lean_struct("Lean.Meta.Sym.Simp.EvalStepConfig")]
 pub struct EvalStepConfig {
     max_exponent: lean_obj::Nat,
+    max_shift_left: lean_obj::Nat,
     bit_vec_of_nat: bool,
 }
 

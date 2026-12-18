@@ -201,14 +201,10 @@ pub struct Diagnostics {
     ctor = "_private.Lean.Environment.0.Lean.Kernel.Environment.mk"
 )]
 pub struct KernelEnvironment {
-    constants: crate::lean::data::s_map::SMap<
-        crate::init::prelude::Name,
-        crate::lean::declaration::ConstantInfo,
-    >,
+    constants: crate::lean::const_map::ConstMap,
     quot_init: bool,
     diagnostics: Diagnostics,
-    const2_mod_idx:
-        crate::lean_std::data::hash_map::basic::HashMap<crate::init::prelude::Name, lean_obj::Nat>,
+    imported_extra_consts: crate::lean::const_trie::ImportedConsts<lean_obj::Obj>,
     extensions: lean_obj::LArray<lean_obj::Obj>,
     ir_base_exts: lean_obj::LArray<lean_obj::Obj>,
     ext_gens: lean_obj::LArray<lean_obj::Nat>,
@@ -292,7 +288,7 @@ pub enum Exception {
 
 #[lean_obj::lean_struct("Lean.ModuleData")]
 #[derive(LeanInhabited)]
-#[lean(default = <ModuleData as ModuleDataApi>::mk(false, <lean_obj::LArray<crate::lean::setup::Import>>::new(), <lean_obj::LArray<crate::init::prelude::Name>>::new(), <lean_obj::LArray<crate::lean::declaration::ConstantInfo>>::new(), <lean_obj::LArray<crate::init::prelude::Name>>::new(), <lean_obj::LArray<crate::Prod<crate::init::prelude::Name, lean_obj::LArray<lean_obj::Obj>>>>::new()))]
+#[lean(default = <ModuleData as ModuleDataApi>::mk(false, <lean_obj::LArray<crate::lean::setup::Import>>::new(), <lean_obj::LArray<crate::init::prelude::Name>>::new(), <lean_obj::LArray<crate::lean::declaration::ConstantInfo>>::new(), <lean_obj::LArray<crate::init::prelude::Name>>::new(), <lean_obj::LArray<crate::Prod<crate::init::prelude::Name, lean_obj::LArray<lean_obj::Obj>>>>::new(), <crate::Option<crate::lean::const_trie::ConstTrie<crate::lean::declaration::ConstantInfo>> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::const_trie::ConstTrie<lean_obj::Obj>> as crate::OptionApi<_>>::none()))]
 pub struct ModuleData {
     is_module: bool,
     imports: lean_obj::LArray<crate::lean::setup::Import>,
@@ -301,6 +297,11 @@ pub struct ModuleData {
     extra_const_names: lean_obj::LArray<crate::init::prelude::Name>,
     entries:
         lean_obj::LArray<crate::Prod<crate::init::prelude::Name, lean_obj::LArray<lean_obj::Obj>>>,
+    #[lean("constTrie?")]
+    const_trie_q:
+        crate::Option<crate::lean::const_trie::ConstTrie<crate::lean::declaration::ConstantInfo>>,
+    #[lean("extraConstTrie?")]
+    extra_const_trie_q: crate::Option<crate::lean::const_trie::ConstTrie<lean_obj::Obj>>,
 }
 
 #[lean_obj::lean_struct("Lean.MonadEnv")]
@@ -372,7 +373,7 @@ pub struct AsyncConst {
 
 #[lean_obj::lean_struct("_private.Lean.Environment.0.Lean.AsyncConsts")]
 #[derive(LeanInhabited)]
-#[lean(inst(Inhabited = "Lean.instInhabitedAsyncConsts"))]
+#[lean(inst(Inhabited = "Lean.instInhabitedAsyncConsts"), no_inst(Inhabited))]
 #[lean(default = <AsyncConsts as AsyncConstsApi>::mk(lean_obj::Nat::from_u64(0), <crate::List<AsyncConst> as crate::ListApi<_>>::nil(), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), lean_obj::Value::into_obj(<crate::lean::data::prefix_tree::PrefixTreeNode<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::prefix_tree::PrefixTreeNodeApi<lean_obj::Obj, lean_obj::Obj>>::mk(<crate::Option<lean_obj::Obj> as crate::OptionApi<_>>::none(), <crate::lean_std::data::tree_map::raw::basic::Raw<lean_obj::Obj, crate::lean::data::prefix_tree::PrefixTreeNode<lean_obj::Obj, lean_obj::Obj>> as crate::lean_std::data::tree_map::raw::basic::RawApi<lean_obj::Obj, crate::lean::data::prefix_tree::PrefixTreeNode<lean_obj::Obj, lean_obj::Obj>>>::mk(<crate::lean_std::data::d_tree_map::raw::basic::Raw<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::raw::basic::RawApi<lean_obj::Obj, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()))))))]
 pub struct AsyncConsts {
     size: lean_obj::Nat,

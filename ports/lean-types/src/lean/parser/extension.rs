@@ -49,6 +49,7 @@ pub enum Entry {
 
 #[lean_obj::lean_enum("Lean.Parser.ParserExtension.OLeanEntry")]
 #[derive(LeanInhabited)]
+#[lean(skip(Elim))]
 #[lean(default = <OLeanEntry as OLeanEntryApi>::token(lean_obj::LString::new("")))]
 pub enum OLeanEntry {
     Token {
@@ -66,13 +67,15 @@ pub enum OLeanEntry {
     Parser {
         cat_name: crate::init::prelude::Name,
         decl_name: crate::init::prelude::Name,
+        leading: bool,
+        first_tokens: crate::lean::parser::types::FirstTokens,
         prio: lean_obj::Nat,
     },
 }
 
 #[lean_obj::lean_struct("Lean.Parser.ParserExtension.State")]
 #[derive(LeanInhabited)]
-#[lean(default = <State as StateApi>::mk(<crate::lean::data::trie::Trie<lean_obj::LString> as crate::lean::data::trie::TrieApi<lean_obj::LString>>::leaf(<crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none()), <crate::lean::data::persistent_hash_map::PersistentHashMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean::data::persistent_hash_map::PersistentHashMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<crate::init::prelude::Name, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<crate::init::prelude::Name, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<crate::init::prelude::Name, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, lean_obj::Obj>>>::null(); 32]))), <crate::lean::data::persistent_hash_map::PersistentHashMap<crate::init::prelude::Name, crate::lean::parser::basic::ParserCategory> as crate::lean::data::persistent_hash_map::PersistentHashMapApi<crate::init::prelude::Name, crate::lean::parser::basic::ParserCategory>>::mk(<crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, crate::lean::parser::basic::ParserCategory> as crate::lean::data::persistent_hash_map::NodeApi<crate::init::prelude::Name, crate::lean::parser::basic::ParserCategory>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<crate::init::prelude::Name, crate::lean::parser::basic::ParserCategory, crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, crate::lean::parser::basic::ParserCategory>> as crate::lean::data::persistent_hash_map::EntryApi<crate::init::prelude::Name, crate::lean::parser::basic::ParserCategory, crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, crate::lean::parser::basic::ParserCategory>>>::null(); 32])))))]
+#[lean(default = <State as StateApi>::mk(<crate::lean::data::trie::Trie<lean_obj::LString> as crate::lean::data::trie::TrieApi<lean_obj::LString>>::leaf(<crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none()), <crate::lean::data::persistent_hash_map::PersistentHashMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean::data::persistent_hash_map::PersistentHashMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<crate::init::prelude::Name, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<crate::init::prelude::Name, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<crate::init::prelude::Name, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, lean_obj::Obj>>>::null(); 32]))), <crate::lean::data::persistent_hash_map::PersistentHashMap<crate::init::prelude::Name, crate::lean::parser::basic::ParserCategory> as crate::lean::data::persistent_hash_map::PersistentHashMapApi<crate::init::prelude::Name, crate::lean::parser::basic::ParserCategory>>::mk(<crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, crate::lean::parser::basic::ParserCategory> as crate::lean::data::persistent_hash_map::NodeApi<crate::init::prelude::Name, crate::lean::parser::basic::ParserCategory>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<crate::init::prelude::Name, crate::lean::parser::basic::ParserCategory, crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, crate::lean::parser::basic::ParserCategory>> as crate::lean::data::persistent_hash_map::EntryApi<crate::init::prelude::Name, crate::lean::parser::basic::ParserCategory, crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, crate::lean::parser::basic::ParserCategory>>>::null(); 32]))), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf())))]
 pub struct State {
     tokens: crate::lean::data::trie::Trie<lean_obj::LString>,
     kinds: crate::lean::data::persistent_hash_map::PersistentHashMap<
@@ -83,6 +86,7 @@ pub struct State {
         crate::init::prelude::Name,
         crate::lean::parser::basic::ParserCategory,
     >,
+    aliases: lean_obj::Obj,
 }
 
 #[lean_obj::lean_enum("Lean.Parser.ParserResolution")]

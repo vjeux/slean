@@ -23,6 +23,15 @@ pub struct CacheOutput {
     scope_q: crate::Option<CacheServiceScope>,
 }
 
+#[lean_obj::lean_enum("Lake.CacheServiceKind")]
+#[derive(LeanInhabited)]
+#[lean(skip(Inhabited), skip(Elim))]
+#[lean(default = crate::lake::config::cache::CacheServiceKind::Reservoir)]
+pub enum CacheServiceKind {
+    Reservoir,
+    S3,
+}
+
 #[lean_obj::lean_struct(
     "Lake.CacheServiceName",
     ctor = "_private.Lake.Config.Cache.0.Lake.CacheServiceName.mk",
@@ -42,7 +51,9 @@ pub struct CacheServiceScope {
 }
 
 #[lean_obj::lean_enum("_private.Lake.Config.Cache.0.Lake.CacheServiceScopeImpl")]
+#[lean(skip(Elim))]
 pub enum CacheServiceScopeImpl {
+    None,
     Str { s: lean_obj::LString },
     Repo { s: lean_obj::LString },
 }

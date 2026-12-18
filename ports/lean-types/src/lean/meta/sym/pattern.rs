@@ -36,11 +36,13 @@ pub struct DefEqMContext {
 }
 
 #[lean_obj::lean_enum("_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.MkPreResultResult")]
+#[lean(skip(Elim))]
 pub enum MkPreResultResult {
     Failed,
     Success {
         mvars_to_check_type: lean_obj::LArray<crate::lean::expr::MVarId>,
         inst_m_vars: lean_obj::LArray<crate::lean::expr::MVarId>,
+        new_m_vars: lean_obj::LArray<crate::lean::expr::MVarId>,
     },
 }
 

@@ -12,12 +12,16 @@ pub enum CancellationReason {
     Custom { msg: lean_obj::LString },
 }
 
-#[lean_obj::lean_struct("Std.CancellationToken", trivial)]
+#[lean_obj::lean_struct(
+    "Std.CancellationToken",
+    ctor = "_private.Std.Sync.CancellationToken.0.Std.CancellationToken.mk",
+    trivial
+)]
 pub struct CancellationToken {
     state: crate::lean_std::sync::mutex::Mutex<State>,
 }
 
-#[lean_obj::lean_enum("Std.CancellationToken.Consumer")]
+#[lean_obj::lean_enum("_private.Std.Sync.CancellationToken.0.Std.CancellationToken.Consumer")]
 #[lean(skip(Elim))]
 pub enum Consumer {
     Normal {
@@ -28,7 +32,7 @@ pub enum Consumer {
     },
 }
 
-#[lean_obj::lean_struct("Std.CancellationToken.State")]
+#[lean_obj::lean_struct("_private.Std.Sync.CancellationToken.0.Std.CancellationToken.State")]
 pub struct State {
     reason: crate::Option<CancellationReason>,
     consumers: crate::init::data::queue::Queue<Consumer>,

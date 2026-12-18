@@ -106,4 +106,10 @@ lean_obj::import! {
     /// `Lean.Parser.instBEqParserCacheKey.beq`
     #[slot]
     pub fn l_Lean_Parser_instBEqParserCacheKey_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Parser_instBEqParserCacheKey_beq";
+    /// `Lean.Server.FileWorker.instHashableAbsoluteLspSemanticToken.hash`
+    #[slot]
+    pub fn l_Lean_Server_FileWorker_instHashableAbsoluteLspSemanticToken_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Server_FileWorker_instHashableAbsoluteLspSemanticToken_hash";
+    /// `Lean.Server.FileWorker.instBEqAbsoluteLspSemanticToken.beq`
+    #[slot]
+    pub fn l_Lean_Server_FileWorker_instBEqAbsoluteLspSemanticToken_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Server_FileWorker_instBEqAbsoluteLspSemanticToken_beq";
 }

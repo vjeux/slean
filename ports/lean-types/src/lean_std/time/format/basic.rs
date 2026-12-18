@@ -33,15 +33,6 @@ pub struct GenericFormat {
     string: crate::List<FormatPart>,
 }
 
-#[lean_obj::lean_enum("_private.Std.Time.Format.Basic.0.Std.Time.Reason")]
-#[derive(LeanBEq)]
-#[lean(skip(Elim))]
-pub enum Reason {
-    Yes,
-    No,
-    Optional,
-}
-
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Awareness;

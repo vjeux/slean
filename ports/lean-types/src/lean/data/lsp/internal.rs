@@ -99,7 +99,6 @@ pub struct LeanQueryModuleParams {
 #[lean_obj::lean_struct("Lean.Lsp.LeanQueryModuleResponse", trivial)]
 #[derive(LeanToJson, LeanFromJson, LeanInhabited)]
 #[lean(default = <LeanQueryModuleResponse as LeanQueryModuleResponseApi>::mk(<lean_obj::LArray<lean_obj::LArray<LeanIdentifier>>>::new()))]
-#[lean(field = "queryResults", get = query_results, ty = lean_obj::LArray<lean_obj::LArray<LeanIdentifier>>)]
 pub struct LeanQueryModuleResponse {
     query_results: lean_obj::LArray<lean_obj::LArray<LeanIdentifier>>,
 }
@@ -134,19 +133,6 @@ pub enum RefIdent {
     Fvar {
         module_name: lean_obj::LString,
         id: lean_obj::LString,
-    },
-}
-
-#[lean_obj::lean_enum("Lean.Lsp.RefIdent.RefIdentJsonRepr")]
-#[derive(LeanToJson, LeanFromJson)]
-pub enum RefIdentJsonRepr {
-    C {
-        m: lean_obj::LString,
-        n: lean_obj::LString,
-    },
-    F {
-        m: lean_obj::LString,
-        i: lean_obj::LString,
     },
 }
 
@@ -197,7 +183,6 @@ pub mod kinds {
     pub struct LeanStaleDependencyParams;
     pub struct OpenNamespace;
     pub struct RefIdent;
-    pub struct RefIdentJsonRepr;
     pub struct RefInfo;
     pub struct Location;
 }

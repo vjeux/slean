@@ -55,6 +55,15 @@
     proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.cegarRounds",
     of = "cegarRounds"
 )]
+#[lean(proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.epr", of = "epr")]
+#[lean(
+    proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.eprSymBreak",
+    of = "eprSymBreak"
+)]
+#[lean(
+    proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.eprProjections",
+    of = "eprProjections"
+)]
 #[lean(arg = timeout, ty = lean_obj::Nat)]
 #[lean(arg = trim_proofs, ty = bool)]
 #[lean(arg = binary_proofs, ty = bool)]
@@ -70,6 +79,9 @@
 #[lean(arg = solver_mode, ty = SolverMode)]
 #[lean(arg = uf, ty = bool)]
 #[lean(arg = cegar_rounds, ty = lean_obj::Nat)]
+#[lean(arg = epr, ty = bool)]
+#[lean(arg = epr_sym_break, ty = EprSymBreak)]
+#[lean(arg = epr_projections, ty = bool)]
 #[lean(struct_ctor = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.mk")]
 #[lean(dflt_arg = lean_obj::Nat::from_u64(10))]
 #[lean(dflt_arg = true)]
@@ -85,7 +97,10 @@
 #[lean(dflt_arg = false)]
 #[lean(dflt_arg = crate::lean_std::tactic::bv_decide::syntax::SolverMode::Proof)]
 #[lean(dflt_arg = false)]
-#[lean(dflt_arg = lean_obj::Nat::from_u64(64))]
+#[lean(dflt_arg = lean_obj::Nat::from_u64(1000))]
+#[lean(dflt_arg = false)]
+#[lean(dflt_arg = crate::lean_std::tactic::bv_decide::syntax::EprSymBreak::Simple)]
+#[lean(dflt_arg = true)]
 pub struct BVDecideConfig {
     timeout: lean_obj::Nat,
     trim_proofs: bool,
@@ -103,6 +118,19 @@ pub struct BVDecideConfig {
     solver_mode: SolverMode,
     uf: bool,
     cegar_rounds: lean_obj::Nat,
+    epr: bool,
+    #[lean(scalar = u8)]
+    epr_sym_break: EprSymBreak,
+    epr_projections: bool,
+}
+
+#[lean_obj::lean_enum("Lean.Elab.Tactic.BVDecide.EprSymBreak")]
+#[derive(LeanConfig)]
+#[lean(skip(Elim))]
+pub enum EprSymBreak {
+    Off,
+    Simple,
+    Full,
 }
 
 #[lean_obj::lean_enum("Lean.Elab.Tactic.BVDecide.SolverMode")]

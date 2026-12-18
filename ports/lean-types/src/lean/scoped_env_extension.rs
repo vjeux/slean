@@ -19,6 +19,7 @@ pub struct ScopedEnvExtensionDescr<T0, T1, T2> {
     of_o_lean_entry: lean_obj::Obj,
     to_o_lean_entry: lean_obj::Obj,
     add_entry: lean_obj::Obj,
+    add_imported_entry: lean_obj::Obj,
     finalize_import: lean_obj::Obj,
     #[lean("exportEntry?")]
     export_entry_q: lean_obj::Obj,
@@ -26,6 +27,7 @@ pub struct ScopedEnvExtensionDescr<T0, T1, T2> {
     log_writes: bool,
     #[lean("entryDecl?")]
     entry_decl_q: crate::Option<lean_obj::Obj>,
+    import_globals: lean_obj::Obj,
 }
 
 #[lean_obj::lean_enum("Lean.ScopedEnvExtension.Entry")]
@@ -59,6 +61,7 @@ pub struct StateStack<T0, T1, T2> {
 pub struct SimpleScopedEnvExtensionDescr<T0, T1> {
     name: crate::init::prelude::Name,
     add_entry: lean_obj::Obj,
+    add_imported_entry: lean_obj::Obj,
     initial: T1,
     finalize_import: lean_obj::Obj,
     #[lean("exportEntry?")]
@@ -67,6 +70,7 @@ pub struct SimpleScopedEnvExtensionDescr<T0, T1> {
     log_writes: bool,
     #[lean("entryDecl?")]
     entry_decl_q: crate::Option<lean_obj::Obj>,
+    import_globals: lean_obj::Obj,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

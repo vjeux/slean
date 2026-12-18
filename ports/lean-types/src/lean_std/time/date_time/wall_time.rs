@@ -7,8 +7,6 @@
     ctor = "_private.Std.Time.DateTime.WallTime.0.Std.Time.WallTime.mk",
     trivial
 )]
-#[derive(LeanRepr)]
-#[lean(reprfield = "val", get = val, inst = "Std.Time.instReprDuration_1")]
 pub struct WallTime {
     val: crate::lean_std::time::duration::Duration,
 }

@@ -20,6 +20,15 @@ pub enum BodyState {
         >,
         remaining: lean_obj::Nat,
     },
+    Trailers {
+        ext: lean_obj::LArray<
+            crate::Prod<
+                crate::lean_std::http::data::chunk::ExtensionName,
+                crate::Option<crate::lean_std::http::data::chunk::ExtensionValue>,
+            >,
+        >,
+        count: lean_obj::Nat,
+    },
     CloseDelimited,
 }
 
@@ -35,9 +44,6 @@ pub enum State {
     Pending,
     Complete,
     Closed,
-    Failed {
-        error: crate::lean_std::http::protocol::h1::error::Error,
-    },
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

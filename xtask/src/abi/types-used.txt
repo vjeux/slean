@@ -119,6 +119,7 @@ Lean.AuxParentProjectionInfo
 Lean.AxiomVal
 Lean.BaseMessage
 Lean.BinderInfo
+Lean.BudgetedCache
 Lean.Cadical.Internal.Status
 Lean.Cadical.Solver
 Lean.Cadical.State
@@ -1022,6 +1023,8 @@ Lean.Macro.Methods
 Lean.Macro.State
 Lean.MacroScopesView
 Lean.MapDeclarationExtension
+Lean.Markdown.InlineSource
+Lean.Markdown.Lines
 Lean.MessageData
 Lean.MessageDataContext
 Lean.MessageLog
@@ -1399,6 +1402,7 @@ Lean.Meta.Sym.FinValue
 Lean.Meta.Sym.Internal.MonadShareCommon
 Lean.Meta.Sym.IntrosResult
 Lean.Meta.Sym.MatchUnifyResult
+Lean.Meta.Sym.ObjectPtr
 Lean.Meta.Sym.Offset
 Lean.Meta.Sym.Pattern
 Lean.Meta.Sym.ProofInstArgInfo
@@ -1867,6 +1871,7 @@ Std.Format.FlattenBehavior
 Std.Format.MonadPrettyFormat
 Std.HashMap
 Std.HashSet
+Std.Internal.MultiMap
 Std.Internal.Parsec.Error
 Std.Internal.Parsec.Input
 Std.Internal.Parsec.ParseResult

@@ -19,6 +19,8 @@ pub struct PackageConfig {
     release_repo: crate::Option<lean_obj::LString>,
     build_archive: crate::Option<lean_obj::LString>,
     prefer_release_build: bool,
+    #[lean("downloadCacheService?")]
+    download_cache_service_q: crate::Option<lean_obj::LString>,
     test_driver: lean_obj::LString,
     test_driver_args: lean_obj::LArray<lean_obj::LString>,
     lint_driver: lean_obj::LString,

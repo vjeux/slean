@@ -3,21 +3,23 @@
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
 #[lean_obj::lean_struct("Lean.Server.FileWorker.AbsoluteLspSemanticToken")]
-#[derive(LeanToJson, LeanFromJson, LeanBEq, LeanHashable)]
+#[derive(LeanHashable)]
 pub struct AbsoluteLspSemanticToken {
     pos: crate::lean::data::lsp::basic_aux::Position,
     tail_pos: crate::lean::data::lsp::basic_aux::Position,
     #[lean(scalar = u8)]
     r#type: crate::lean::data::lsp::language_features::SemanticTokenType,
     priority: lean_obj::Nat,
+    modifiers: crate::lean::data::lsp::language_features::SemanticTokenModifiers,
 }
 
 #[lean_obj::lean_struct("Lean.Server.FileWorker.LeanSemanticToken")]
 pub struct LeanSemanticToken {
-    stx: crate::init::prelude::Syntax,
+    range: crate::lean::syntax::Range,
     #[lean(scalar = u8)]
     r#type: crate::lean::data::lsp::language_features::SemanticTokenType,
     priority: lean_obj::Nat,
+    modifiers: crate::lean::data::lsp::language_features::SemanticTokenModifiers,
 }
 
 #[lean_obj::lean_enum("Lean.Server.FileWorker.SemanticTokensState", structure)]
@@ -32,7 +34,10 @@ pub enum SemanticTokensState {
     "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState"
 )]
 #[derive(LeanInhabited)]
-#[lean(inst(Inhabited = "Lean.Server.FileWorker.instInhabitedHandleOverlapState"))]
+#[lean(
+    inst(Inhabited = "Lean.Server.FileWorker.instInhabitedHandleOverlapState"),
+    no_inst(Inhabited)
+)]
 #[lean(default = <HandleOverlapState as HandleOverlapStateApi>::mk(<lean_obj::LArray<AbsoluteLspSemanticToken>>::new(), <crate::Option<AbsoluteLspSemanticToken> as crate::OptionApi<_>>::none(), <crate::List<AbsoluteLspSemanticToken> as crate::ListApi<_>>::nil()))]
 pub struct HandleOverlapState {
     non_overlapping: lean_obj::LArray<AbsoluteLspSemanticToken>,
@@ -41,16 +46,13 @@ pub struct HandleOverlapState {
     surrounding: crate::List<AbsoluteLspSemanticToken>,
 }
 
-/// `Hash`/`Eq` of [`AbsoluteLspSemanticToken`] from Lean's derived instances, lean-derive's (spec 016).
+/// `Hash`/`Eq` of [`AbsoluteLspSemanticToken`] from Lean's instances (spec 016).
 impl lean_obj::HashEq for kinds::AbsoluteLspSemanticToken {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
-        crate::derive::Hashable::hash(<AbsoluteLspSemanticToken as lean_obj::Value>::cast_ref(o))
+        lean_glue::instances::l_Lean_Server_FileWorker_instHashableAbsoluteLspSemanticToken_hash(o)
     }
     fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
-        crate::derive::BEq::beq(
-            <AbsoluteLspSemanticToken as lean_obj::Value>::cast_ref(a),
-            <AbsoluteLspSemanticToken as lean_obj::Value>::cast_ref(b),
-        )
+        lean_glue::instances::l_Lean_Server_FileWorker_instBEqAbsoluteLspSemanticToken_beq(a, b)
     }
 }
 

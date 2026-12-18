@@ -4,11 +4,13 @@
 
 #[lean_obj::lean_struct("Lean.Meta.Grind.Arith.Cutsat.VarInfo")]
 #[derive(LeanInhabited)]
-#[lean(default = <VarInfo as VarInfoApi>::mk(lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0)))]
+#[lean(default = <VarInfo as VarInfoApi>::mk(lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0), lean_obj::Nat::from_u64(0)))]
 pub struct VarInfo {
     max_lower_coeff: lean_obj::Nat,
     max_upper_coeff: lean_obj::Nat,
     max_dvd_coeff: lean_obj::Nat,
+    min_coeff: lean_obj::Nat,
+    penalty: lean_obj::Nat,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

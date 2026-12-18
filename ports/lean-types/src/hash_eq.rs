@@ -84,6 +84,18 @@ impl HashEq for crate::lean::meta::sym::expr_ptr::kinds::ExprPtr {
     }
 }
 
+/// `Lean.Meta.Sym.ObjectPtr` (Lean/Meta/Sym/ObjectPtr.lean, new in v4.37), represented by its
+/// value: `hash k = (ptrAddrUnsafe k.value >>> 3).toUInt64` and `k₁ == k₂` is `ptrEq` of the
+/// values, ported as [`ExprPtr`](crate::lean::meta::sym::expr_ptr::ExprPtr)'s.
+impl HashEq for crate::lean::meta::sym::object_ptr::kinds::ObjectPtr {
+    fn lean_hash(o: &Obj) -> u64 {
+        (o.addr() >> 3) as u64
+    }
+    fn lean_beq(a: &Obj, b: &Obj) -> bool {
+        a.ptr_eq(b)
+    }
+}
+
 #[allow(dead_code)]
 fn _uses(_: &LString, _: &Nat) {}
 
@@ -355,4 +367,42 @@ native_hash_eq! {
     crate::lean::meta::basic::kinds::DefEqCacheKey => crate::lean::meta::basic::DefEqCacheKey,
     crate::lean::meta::discr_tree::types::kinds::Key => crate::lean::meta::discr_tree::types::Key,
     crate::lean::meta::tactic::simp::simp_theorems::kinds::Origin => crate::lean::meta::tactic::simp::simp_theorems::Origin,
+}
+
+/// `Lean.Meta.Grind.HoistKey` (Lean/Meta/Tactic/Grind/Types.lean, new in v4.37), `deriving BEq,
+/// Hashable`: Lean's derived `Hashable` mixes the constructor's index with each field's hash
+/// (`ptr obj ↦ mixHash 0 (hash obj)`, `ctx atoms ↦ mixHash 1 (hash atoms)`, an array hashing as
+/// `as.foldl (fun r a => mixHash r (hash a)) 7`), and its derived `BEq` compares the same
+/// constructor's fields (`ObjectPtr`'s pointer equality, `Array.isEqv` with `Expr.eqv`), ported
+/// here over the fields' own `HashEq`.
+impl HashEq for crate::lean::meta::tactic::grind::types::kinds::HoistKey {
+    fn lean_hash(o: &Obj) -> u64 {
+        use crate::lean::meta::sym::object_ptr::kinds::ObjectPtr;
+        use crate::lean::meta::tactic::grind::types::{HoistKey, HoistKeyView};
+        match HoistKey::cast_ref(o).view() {
+            HoistKeyView::Ptr { obj_ } => mix_hash(0, <ObjectPtr as HashEq>::lean_hash(obj_.obj())),
+            HoistKeyView::Ctx { atoms } => mix_hash(
+                1,
+                atoms.iter().fold(7u64, |r, a| {
+                    mix_hash(r, <expr_kinds::Expr as HashEq>::lean_hash(a.obj()))
+                }),
+            ),
+        }
+    }
+    fn lean_beq(a: &Obj, b: &Obj) -> bool {
+        use crate::lean::meta::sym::object_ptr::kinds::ObjectPtr;
+        use crate::lean::meta::tactic::grind::types::{HoistKey, HoistKeyView};
+        match (HoistKey::cast_ref(a).view(), HoistKey::cast_ref(b).view()) {
+            (HoistKeyView::Ptr { obj_: x }, HoistKeyView::Ptr { obj_: y }) => {
+                <ObjectPtr as HashEq>::lean_beq(x.obj(), y.obj())
+            }
+            (HoistKeyView::Ctx { atoms: x }, HoistKeyView::Ctx { atoms: y }) => {
+                x.len() == y.len()
+                    && x.iter()
+                        .zip(y.iter())
+                        .all(|(p, q)| <expr_kinds::Expr as HashEq>::lean_beq(p.obj(), q.obj()))
+            }
+            _ => false,
+        }
+    }
 }

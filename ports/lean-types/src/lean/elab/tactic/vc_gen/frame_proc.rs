@@ -51,6 +51,8 @@ pub struct FrameProc {
     mk_op_app_m: lean_obj::Obj,
     mk_resource_ty: lean_obj::Obj,
     proc: lean_obj::Obj,
+    #[lean("framesThm?")]
+    frames_thm_q: crate::Option<crate::init::prelude::Name>,
 }
 
 #[lean_obj::lean_struct("Lean.Elab.Tactic.VCGen.FrameProcs", trivial)]

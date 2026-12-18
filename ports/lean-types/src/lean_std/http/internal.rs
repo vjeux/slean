@@ -8,6 +8,6 @@ pub mod kinds {}
 pub mod char;
 pub mod chunked_buffer;
 pub mod encode;
-pub mod index_multi_map;
 pub mod lower_case;
+pub mod multi_map;
 pub mod string;

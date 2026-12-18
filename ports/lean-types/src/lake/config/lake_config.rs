@@ -4,37 +4,33 @@
 
 #[lean_obj::lean_struct("Lake.CacheConfig")]
 #[derive(LeanInhabited)]
-#[lean(default = <CacheConfig as CacheConfigApi>::mk(lean_obj::LString::new(""), lean_obj::LString::new(""), lean_obj::LArray::from_vec(vec![])))]
+#[lean(default = <CacheConfig as CacheConfigApi>::mk(lean_obj::LString::new(""), lean_obj::LString::new(""), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf())))]
 pub struct CacheConfig {
     default_service: lean_obj::LString,
     default_upload_service: lean_obj::LString,
-    services: lean_obj::LArray<CacheServiceConfig>,
+    services: lean_obj::Obj,
 }
 
-#[lean_obj::lean_struct("Lake.CacheServiceConfig")]
+#[lean_obj::lean_struct("Lake.CacheServiceReservoirConfig", trivial)]
 #[derive(LeanInhabited)]
-#[lean(default = <CacheServiceConfig as CacheServiceConfigApi>::mk(lean_obj::LString::new(""), crate::lake::config::lake_config::CacheServiceKind::Undef, lean_obj::LString::new(""), lean_obj::LString::new(""), lean_obj::LString::new("")))]
-pub struct CacheServiceConfig {
-    name: lean_obj::LString,
-    #[lean(scalar = u8)]
-    kind: CacheServiceKind,
+#[lean(default = <CacheServiceReservoirConfig as CacheServiceReservoirConfigApi>::mk(lean_obj::LString::new("")))]
+pub struct CacheServiceReservoirConfig {
     api_endpoint: lean_obj::LString,
+}
+
+#[lean_obj::lean_struct("Lake.CacheServiceS3Config")]
+#[derive(LeanInhabited)]
+#[lean(skip(Inhabited))]
+#[lean(default = <CacheServiceS3Config as CacheServiceS3ConfigApi>::mk(lean_obj::LString::new(""), lean_obj::LString::new(""), true))]
+pub struct CacheServiceS3Config {
     artifact_endpoint: lean_obj::LString,
     revision_endpoint: lean_obj::LString,
-}
-
-#[lean_obj::lean_enum("Lake.CacheServiceKind")]
-#[derive(LeanInhabited)]
-#[lean(default = crate::lake::config::lake_config::CacheServiceKind::Undef)]
-pub enum CacheServiceKind {
-    Undef,
-    Reservoir,
-    S3,
+    has_package_scopes: bool,
 }
 
 #[lean_obj::lean_struct("Lake.LakeConfig", trivial)]
 #[derive(LeanInhabited)]
-#[lean(default = <LakeConfig as LakeConfigApi>::mk(<CacheConfig as CacheConfigApi>::mk(lean_obj::LString::new(""), lean_obj::LString::new(""), lean_obj::LArray::from_vec(vec![]))))]
+#[lean(default = <LakeConfig as LakeConfigApi>::mk(<CacheConfig as CacheConfigApi>::mk(lean_obj::LString::new(""), lean_obj::LString::new(""), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()))))]
 pub struct LakeConfig {
     cache: CacheConfig,
 }
@@ -42,6 +38,7 @@ pub struct LakeConfig {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct CacheConfig;
-    pub struct CacheServiceConfig;
+    pub struct CacheServiceReservoirConfig;
+    pub struct CacheServiceS3Config;
     pub struct LakeConfig;
 }

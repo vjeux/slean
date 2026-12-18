@@ -2,23 +2,17 @@
 //! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
-#[lean_obj::lean_struct(
-    "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypes",
-    trivial
-)]
-pub struct EqnTypes {
-    types: lean_obj::LArray<crate::lean::expr::Expr>,
-}
-
-#[lean_obj::lean_struct("_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypesKey")]
+#[lean_obj::lean_struct("_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.MatchToSplit")]
 #[derive(LeanBEq, LeanHashable)]
-pub struct EqnTypesKey {
+#[lean(skip(BEq), skip(Hashable))]
+pub struct MatchToSplit {
     decl_name: crate::init::prelude::Name,
-    decl_names: lean_obj::LArray<crate::init::prelude::Name>,
+    levels: lean_obj::LArray<crate::lean::level::Level>,
+    params: lean_obj::LArray<crate::lean::expr::Expr>,
+    discrs: lean_obj::LArray<crate::lean::expr::Expr>,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    pub struct EqnTypes;
-    pub struct EqnTypesKey;
+    pub struct MatchToSplit;
 }

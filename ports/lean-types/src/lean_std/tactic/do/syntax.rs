@@ -18,6 +18,15 @@
     proj = "Lean.Elab.Tactic.Do.VCGen.Config.internalize",
     of = "internalize"
 )]
+#[lean(proj = "Lean.Elab.Tactic.Do.VCGen.Config.simp", of = "simp")]
+#[lean(
+    proj = "Lean.Elab.Tactic.Do.VCGen.Config.simpMaxSteps",
+    of = "simpMaxSteps"
+)]
+#[lean(
+    proj = "Lean.Elab.Tactic.Do.VCGen.Config.simpMaxDischargeDepth",
+    of = "simpMaxDischargeDepth"
+)]
 #[lean(arg = trivial, ty = bool)]
 #[lean(arg = leave, ty = bool)]
 #[lean(arg = elim_lets, ty = bool)]
@@ -26,6 +35,9 @@
 #[lean(arg = error_on_missing_spec, ty = bool)]
 #[lean(arg = debug, ty = bool)]
 #[lean(arg = internalize, ty = bool)]
+#[lean(arg = simp, ty = bool)]
+#[lean(arg = simp_max_steps, ty = lean_obj::Nat)]
+#[lean(arg = simp_max_discharge_depth, ty = lean_obj::Nat)]
 #[lean(struct_ctor = "Lean.Elab.Tactic.Do.VCGen.Config.mk")]
 #[lean(dflt_arg = true)]
 #[lean(dflt_arg = true)]
@@ -35,6 +47,9 @@
 #[lean(dflt_arg = true)]
 #[lean(dflt_arg = false)]
 #[lean(dflt_arg = true)]
+#[lean(dflt_arg = true)]
+#[lean(dflt_arg = lean_obj::Nat::from_u64(100000))]
+#[lean(dflt_arg = lean_obj::Nat::from_u64(2))]
 pub struct Config {
     trivial: bool,
     leave: bool,
@@ -44,6 +59,9 @@ pub struct Config {
     error_on_missing_spec: bool,
     debug: bool,
     internalize: bool,
+    simp: bool,
+    simp_max_steps: lean_obj::Nat,
+    simp_max_discharge_depth: lean_obj::Nat,
 }
 
 #[lean_obj::lean_enum("Lean.Parser.Tactic.MCasesPat")]

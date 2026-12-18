@@ -14,6 +14,7 @@ pub mod frame_proc;
 pub mod frame_proc_attr;
 pub mod frontend;
 pub mod lattice_op;
+pub mod r_intro_attr;
 pub mod reduce;
 pub mod rule_cache;
 pub mod rule_construction;

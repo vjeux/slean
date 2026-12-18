@@ -10,7 +10,7 @@
 #[lean(reprfield = "mtime", get = mtime)]
 pub struct BuildTrace {
     caption: lean_obj::LString,
-    inputs: lean_obj::LArray<BuildTrace>,
+    inputs: crate::List<BuildTrace>,
     hash: u64,
     mtime: crate::init::system::io::SystemTime,
 }

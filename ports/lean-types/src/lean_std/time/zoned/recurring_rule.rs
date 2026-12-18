@@ -3,7 +3,6 @@
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
 #[lean_obj::lean_struct("Std.Time.TimeZone.DaylightSavingRule")]
-#[derive(LeanRepr)]
 pub struct DaylightSavingRule {
     name: lean_obj::LString,
     offset: crate::lean_std::time::zoned::time_zone::Offset,
@@ -13,7 +12,6 @@ pub struct DaylightSavingRule {
 }
 
 #[lean_obj::lean_struct("Std.Time.TimeZone.RecurringRule")]
-#[derive(LeanRepr)]
 pub struct RecurringRule {
     std_name: lean_obj::LString,
     std_offset: crate::lean_std::time::zoned::time_zone::Offset,
@@ -21,20 +19,13 @@ pub struct RecurringRule {
 }
 
 #[lean_obj::lean_struct("Std.Time.TimeZone.TransitionRule")]
-#[derive(LeanRepr)]
-#[lean(reprfield = "spec", get = spec)]
-#[lean(reprfield = "time", get = time, inst = "Std.Time.Second.instReprOffset")]
 pub struct TransitionRule {
     spec: TransitionSpec,
     time: crate::lean_std::time::internal::unit_val::UnitVal,
 }
 
 #[lean_obj::lean_enum("Std.Time.TimeZone.TransitionSpec")]
-#[derive(LeanRepr)]
 #[lean(skip(Elim))]
-#[lean(reprctor = "Std.Time.TimeZone.TransitionSpec.mwd", variant = Mwd, args(month = "Std.Time.Month.instReprOrdinal", week = "Std.Time.Week.Aligned.instReprOrdinal", day = "Std.Time.Weekday.instReprOrdinal"))]
-#[lean(reprctor = "Std.Time.TimeZone.TransitionSpec.julian", variant = Julian, args(day = "Std.Time.Internal.Bounded.instRepr int:1 int:365"))]
-#[lean(reprctor = "Std.Time.TimeZone.TransitionSpec.julian0", variant = Julian0, args(day = "Std.Time.Internal.Bounded.instRepr int:0 int:365"))]
 pub enum TransitionSpec {
     Mwd {
         month: lean_obj::Obj,

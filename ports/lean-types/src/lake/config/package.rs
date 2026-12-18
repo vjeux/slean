@@ -27,6 +27,7 @@ pub struct Package {
     target_decls: lean_obj::LArray<crate::lake::config::config_decl::PConfigDecl>,
     target_decl_map: lean_obj::Obj,
     default_targets: lean_obj::LArray<crate::init::prelude::Name>,
+    cache_services: lean_obj::Obj,
     scripts: lean_obj::Obj,
     default_scripts: lean_obj::LArray<crate::lake::config::script::Script>,
     post_update_hooks: lean_obj::LArray<lean_obj::Obj>,

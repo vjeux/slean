@@ -76,7 +76,6 @@ pub struct Context {
     tac_snap_q: crate::Option<crate::lean::language::basic::SnapshotBundle<TacticParsedSnapshot>>,
     save_rec_app_syntax: bool,
     holes_as_synthetic_opaque: bool,
-    check_deprecated: bool,
     fixed_term_elabs: lean_obj::LArray<lean_obj::Obj>,
 }
 
@@ -163,6 +162,8 @@ pub struct SavedContext {
     err_to_sorry: bool,
     level_names: crate::List<crate::init::prelude::Name>,
     fixed_term_elabs: lean_obj::LArray<lean_obj::Obj>,
+    #[lean(scalar = u8)]
+    check_deprecated: crate::lean::core_m::DeprecationCheck,
 }
 
 #[lean_obj::lean_struct("Lean.Elab.Term.SavedState")]
@@ -173,7 +174,7 @@ pub struct TermSavedState {
 
 #[lean_obj::lean_struct("Lean.Elab.Term.State")]
 #[derive(LeanInhabited)]
-#[lean(default = <TermState as TermStateApi>::mk(<crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), <crate::List<crate::lean::expr::MVarId> as crate::ListApi<_>>::nil(), <crate::List<MVarErrorInfo> as crate::ListApi<_>>::nil(), <crate::List<LevelMVarErrorInfo> as crate::ListApi<_>>::nil(), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), <crate::List<LetRecToLift> as crate::ListApi<_>>::nil()))]
+#[lean(default = <TermState as TermStateApi>::mk(<crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), <crate::List<crate::lean::expr::MVarId> as crate::ListApi<_>>::nil(), <crate::List<MVarErrorInfo> as crate::ListApi<_>>::nil(), <crate::List<LevelMVarErrorInfo> as crate::ListApi<_>>::nil(), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), <crate::List<LetRecToLift> as crate::ListApi<_>>::nil(), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf())))]
 pub struct TermState {
     level_names: crate::List<crate::init::prelude::Name>,
     synthetic_m_vars: lean_obj::Obj,
@@ -182,6 +183,8 @@ pub struct TermState {
     level_m_var_error_infos: crate::List<LevelMVarErrorInfo>,
     mvar_arg_names: lean_obj::Obj,
     let_recs_to_lift: crate::List<LetRecToLift>,
+    #[lean("stuckTCMVars")]
+    stuck_tcm_vars: lean_obj::Obj,
 }
 
 #[lean_obj::lean_struct("Lean.Elab.Term.SyntheticMVarDecl")]

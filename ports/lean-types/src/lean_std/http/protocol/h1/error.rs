@@ -12,6 +12,8 @@ pub enum Error {
     EntityTooLarge,
     UriTooLong,
     UnsupportedVersion,
+    UnsupportedTransferCoding,
+    UnsupportedMethod,
     InvalidChunk,
     ConnectionClosed,
     BadMessage,

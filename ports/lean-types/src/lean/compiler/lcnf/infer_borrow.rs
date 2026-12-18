@@ -10,6 +10,7 @@ pub struct Ctx {
 }
 
 #[lean_obj::lean_enum("_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason")]
+#[lean(skip(Elim))]
 pub enum OwnReason {
     ResetReuse {
         result_f_var: crate::lean::expr::FVarId,
@@ -27,6 +28,9 @@ pub enum OwnReason {
         result_f_var: crate::lean::expr::FVarId,
     },
     FunctionCallResult {
+        result_f_var: crate::lean::expr::FVarId,
+    },
+    LiteralResult {
         result_f_var: crate::lean::expr::FVarId,
     },
     FunctionCallArg {

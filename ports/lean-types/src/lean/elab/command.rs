@@ -20,6 +20,8 @@ pub struct Context {
     #[lean("cancelTk?")]
     cancel_tk_q: crate::Option<crate::init::system::cancel_token::CancelToken>,
     suppress_elab_errors: bool,
+    #[lean(scalar = u8)]
+    check_deprecated: crate::lean::core_m::DeprecationCheck,
 }
 
 #[lean_obj::lean_struct("Lean.Elab.Command.Linter")]

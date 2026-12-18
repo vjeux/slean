@@ -279,6 +279,17 @@ fn add_imported_globals(mk_initial: Obj, of_o_lean_entry: Obj, add_imported_entr
     ))
 }
 
+lean_obj::import! {
+    pap fn add_imported_globals_pap(
+        sigma: Obj,
+        alpha: Obj,
+        beta: Obj,
+        mk_initial: Obj,
+        of_o_lean_entry: Obj,
+        add_imported_entry: Obj,
+    ) -> lean_obj::closure::Closure = "l_Lean_ScopedEnvExtension_addImportedGlobals___boxed" / 9;
+}
+
 /// Construct `Lean.Environment` (drops v4.36 dep-recording fields in <= v4.35; spec 036 FR4).
 #[allow(clippy::too_many_arguments)]
 #[inline]

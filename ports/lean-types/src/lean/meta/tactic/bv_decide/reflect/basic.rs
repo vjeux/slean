@@ -11,8 +11,13 @@ pub struct Atom {
 
 #[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.Context")]
 pub struct Context {
-    hypotheses: lean_obj::LArray<crate::lean::meta::tactic::bv_decide::normalize::basic::Hyp>,
+    hypotheses: lean_obj::LArray<crate::lean::meta::tactic::bv_decide::normalize::hyp::Hyp>,
     config: crate::lean_std::tactic::bv_decide::syntax::BVDecideConfig,
+}
+
+#[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.EprState", trivial)]
+pub struct EprState {
+    problem: crate::lean::meta::tactic::bv_decide::epr::basic::EprBvProblem,
 }
 
 #[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.FunAtom")]
@@ -57,9 +62,7 @@ pub struct ReifiedBVExpr {
 
 #[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.ReifiedBVLogical")]
 pub struct ReifiedBVLogical {
-    bv_expr: crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<
-        crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred,
-    >,
+    bv_expr: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr,
     original_expr: crate::lean::expr::Expr,
     #[lean("evalsAtAtoms'")]
     evals_at_atoms_prime: lean_obj::Obj,
@@ -77,9 +80,7 @@ pub struct ReifiedBVPred {
 
 #[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.SatAtBVLogical")]
 pub struct SatAtBVLogical {
-    bv_expr: crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<
-        crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred,
-    >,
+    bv_expr: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr,
     sat_at_atoms: lean_obj::Obj,
     expr: crate::lean::expr::Expr,
 }
@@ -104,15 +105,17 @@ pub struct State {
     theory_state: TheoryState,
 }
 
-#[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.TheoryState", trivial)]
+#[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.TheoryState")]
 pub struct TheoryState {
     fun_state: FunState,
+    epr_state: EprState,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Atom;
     pub struct Context;
+    pub struct EprState;
     pub struct FunAtom;
     pub struct FunState;
     pub struct LemmaState;

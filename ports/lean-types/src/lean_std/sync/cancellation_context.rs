@@ -14,13 +14,13 @@ pub struct CancellationContext {
     parent_q: crate::Option<crate::Boxed<u64>>,
 }
 
-#[lean_obj::lean_struct("Std.CancellationContext.State")]
+#[lean_obj::lean_struct("_private.Std.Sync.CancellationContext.0.Std.CancellationContext.State")]
 pub struct State {
     tokens: crate::lean_std::data::tree_map::basic::TreeMap<
         crate::Boxed<u64>,
         crate::Prod<
             crate::lean_std::sync::cancellation_token::CancellationToken,
-            lean_obj::LArray<crate::Boxed<u64>>,
+            crate::lean_std::data::tree_set::basic::TreeSet<crate::Boxed<u64>>,
         >,
     >,
     id: u64,

@@ -1,4 +1,4 @@
-//! Lean module `Std.Tactic.BVDecide.Bitblast.BoolExpr`: its structures and inductive types as Rust items (spec 016):
+//! Lean module `Lean.Meta.Tactic.BVDecide.EPR`: its structures and inductive types as Rust items (spec 016):
 //! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
@@ -6,3 +6,6 @@
 pub mod kinds {}
 
 pub mod basic;
+pub mod bit_vec;
+pub mod inst_sets;
+pub mod pass;

@@ -84,6 +84,7 @@ pub enum Host {
     Ipv6 {
         ipv6: crate::lean_std::net::addr::IPv6Addr,
     },
+    Empty,
 }
 
 #[lean_obj::lean_struct("Std.Http.URI.Origin")]

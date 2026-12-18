@@ -22,7 +22,11 @@ pub struct BackwardRules {
 pub struct Context {
     backward_rules: BackwardRules,
     frame_procs: crate::lean::elab::tactic::vc_gen::frame_proc::FrameProcs,
-    hyp_simp_methods: crate::Option<crate::lean::meta::sym::simp::simp_m::Methods>,
+    rintros: crate::lean::meta::discr_tree::types::DiscrTree<
+        crate::lean::elab::tactic::vc_gen::r_intro_attr::RIntroEntry,
+    >,
+    simp_methods: crate::Option<crate::lean::meta::sym::simp::simp_m::Methods>,
+    simp_config: crate::lean::meta::sym::simp::simp_m::Config,
     #[lean("useJP")]
     use_jp: bool,
     error_on_missing_spec: bool,
@@ -53,15 +57,36 @@ pub struct FrameEntry {
     retired: bool,
 }
 
+#[lean_obj::lean_struct("Lean.Elab.Tactic.VCGen.JoinPoint")]
+#[derive(LeanInhabited)]
+#[lean(skip(Inhabited))]
+#[lean(default = <JoinPoint as JoinPointApi>::mk(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::MVarId as crate::derive::Inhabited>::default_value(), <crate::lean::expr::MVarId as crate::derive::Inhabited>::default_value(), lean_obj::Nat::from_u64(0)))]
+pub struct JoinPoint {
+    spec: crate::lean::expr::Expr,
+    top: crate::lean::expr::Expr,
+    hyp: crate::lean::expr::MVarId,
+    rhs_goal: crate::lean::expr::MVarId,
+    num_states: lean_obj::Nat,
+}
+
+#[lean_obj::lean_struct("Lean.Elab.Tactic.VCGen.Jump")]
+#[derive(LeanInhabited)]
+#[lean(skip(Inhabited))]
+#[lean(default = <Jump as JumpApi>::mk(<crate::lean::expr::MVarId as crate::derive::Inhabited>::default_value(), <lean_obj::LArray<crate::lean::expr::Expr>>::new()))]
+pub struct Jump {
+    proof: crate::lean::expr::MVarId,
+    args: lean_obj::LArray<crate::lean::expr::Expr>,
+}
+
 #[lean_obj::lean_struct("Lean.Elab.Tactic.VCGen.Scope")]
 #[derive(LeanInhabited)]
-#[lean(default = <Scope as ScopeApi>::mk(<crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems as crate::derive::Inhabited>::default_value(), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), <crate::Option<crate::lean::expr::FVarId> as crate::OptionApi<_>>::none(), lean_obj::Nat::from_u64(0)))]
+#[lean(default = <Scope as ScopeApi>::mk(<crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems as crate::derive::Inhabited>::default_value(), <crate::Option<crate::lean::expr::FVarId> as crate::OptionApi<_>>::none(), lean_obj::Nat::from_u64(0), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf())))]
 pub struct Scope {
     specs: crate::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems,
-    jps: lean_obj::Obj,
     #[lean("lastLiftedPre?")]
     last_lifted_pre_q: crate::Option<crate::lean::expr::FVarId>,
     next_decl_idx: lean_obj::Nat,
+    join_points: lean_obj::Obj,
 }
 
 #[lean_obj::lean_struct("Lean.Elab.Tactic.VCGen.State")]
@@ -88,6 +113,10 @@ pub struct State {
         crate::Prod<crate::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>,
         crate::lean::elab::tactic::vc_gen::frame_proc::FrameBackwardRule,
     >,
+    rintro_backward_rule_cache: crate::lean_std::data::hash_map::basic::HashMap<
+        crate::init::prelude::Name,
+        crate::lean::meta::sym::apply::BackwardRule,
+    >,
     #[lean("frameDB")]
     frame_db: FrameDB,
     invariants: lean_obj::LArray<crate::lean::expr::MVarId>,
@@ -95,6 +124,10 @@ pub struct State {
     simp_state: crate::lean::meta::sym::simp::simp_m::State,
     fuel: crate::lean::elab::tactic::r#do::vc_gen::basic::Fuel,
     inline_handled_invariants: crate::lean_std::data::hash_set::basic::HashSet<lean_obj::Nat>,
+    pending_join_points: crate::lean_std::data::hash_map::basic::HashMap<
+        crate::lean::expr::MVarId,
+        crate::Prod<JoinPoint, lean_obj::LArray<Jump>>,
+    >,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
@@ -103,6 +136,8 @@ pub mod kinds {
     pub struct Context;
     pub struct FrameDB;
     pub struct FrameEntry;
+    pub struct JoinPoint;
+    pub struct Jump;
     pub struct Scope;
     pub struct State;
 }

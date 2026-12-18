@@ -29,6 +29,10 @@ pub struct State {
         crate::init::grind::ring::comm_solver::Expr,
         crate::lean::expr::Expr,
     >,
+    ppoly_decls: crate::lean_std::data::hash_map::basic::HashMap<
+        crate::Prod<crate::init::grind::ring::comm_solver::Poly, lean_obj::Nat>,
+        crate::lean::expr::Expr,
+    >,
 }
 
 #[lean_obj::lean_struct(

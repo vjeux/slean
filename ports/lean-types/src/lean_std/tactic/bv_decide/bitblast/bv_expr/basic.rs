@@ -368,6 +368,152 @@ pub struct PackedBitVec {
     bv: crate::init::prelude::BitVec,
 }
 
+/// The constructors of [`BVLogicalExpr`] (`Std.Tactic.BVDecide.BVLogicalExpr`), fields borrowed.
+pub enum BVLogicalExprView<'a> {
+    /// `Std.Tactic.BVDecide.BVLogicalExpr.literal`
+    Literal {
+        a0: &'a crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred,
+    },
+    /// `Std.Tactic.BVDecide.BVLogicalExpr.const`
+    Const { a0: bool },
+    /// `Std.Tactic.BVDecide.BVLogicalExpr.not`
+    Not {
+        a0: &'a crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr,
+    },
+    /// `Std.Tactic.BVDecide.BVLogicalExpr.gate`
+    Gate {
+        a0: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::Gate,
+        a1: &'a crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr,
+        a2: &'a crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr,
+    },
+    /// `Std.Tactic.BVDecide.BVLogicalExpr.ite`
+    Ite {
+        a0: &'a crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr,
+        a1: &'a crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr,
+        a2: &'a crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr,
+    },
+    #[doc(hidden)]
+    _Phantom(core::convert::Infallible, core::marker::PhantomData<&'a ()>),
+}
+
+impl lean_obj::Kind for kinds::BVLogicalExpr {
+    type View<'a> = BVLogicalExprView<'a>;
+    #[allow(unreachable_code)]
+    fn view(o: &lean_obj::Obj) -> BVLogicalExprView<'_> {
+        if let Some(i) = o.unbox() {
+            return match i {
+                _ => panic!("BVLogicalExpr: invalid boxed constructor {i}"),
+            };
+        }
+        let c = o
+            .ctor()
+            .unwrap_or_else(|| panic!("BVLogicalExpr: not a constructor: {o:?}"));
+        match c.tag() {
+            0 if c.has_shape(1, 8) => BVLogicalExprView::Literal { a0: <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred as lean_obj::Value>::cast_ref(c.field(0)) },
+            1 if c.has_shape(0, 9) => BVLogicalExprView::Const { a0: c.u8(8) != 0 },
+            2 if c.has_shape(1, 8) => BVLogicalExprView::Not { a0: <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr as lean_obj::Value>::cast_ref(c.field(0)) },
+            3 if c.has_shape(2, 9) => BVLogicalExprView::Gate { a0: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::Gate::from_repr(c.u8(8)), a1: <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr as lean_obj::Value>::cast_ref(c.field(0)), a2: <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr as lean_obj::Value>::cast_ref(c.field(1)) },
+            4 if c.has_shape(3, 8) => BVLogicalExprView::Ite { a0: <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr as lean_obj::Value>::cast_ref(c.field(0)), a1: <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr as lean_obj::Value>::cast_ref(c.field(1)), a2: <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr as lean_obj::Value>::cast_ref(c.field(2)) },
+            t => panic!("BVLogicalExpr: constructor {t} with {} fields", c.num_objs()),
+        }
+    }
+    fn matches(o: &lean_obj::Obj) -> bool {
+        match o.unbox() {
+            Some(i) => [].contains(&i),
+            None => o.ctor().is_some_and(|c| match c.tag() {
+                0 => c.has_shape(1, 8),
+                1 => c.has_shape(0, 9),
+                2 => c.has_shape(1, 8),
+                3 => c.has_shape(2, 9),
+                4 => c.has_shape(3, 8),
+                _ => false,
+            }),
+        }
+    }
+}
+
+/// `Std.Tactic.BVDecide.BVLogicalExpr`
+pub type BVLogicalExpr = lean_obj::Lean<kinds::BVLogicalExpr>;
+
+/// Constructors of [`BVLogicalExpr`].
+pub trait BVLogicalExprApi: Sized {
+    /// `Std.Tactic.BVDecide.BVLogicalExpr.literal`
+    fn literal(a0: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred) -> Self;
+    /// `Std.Tactic.BVDecide.BVLogicalExpr.const`
+    fn r#const(a0: bool) -> Self;
+    /// `Std.Tactic.BVDecide.BVLogicalExpr.not`
+    fn not(a0: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr)
+    -> Self;
+    /// `Std.Tactic.BVDecide.BVLogicalExpr.gate`
+    fn gate(
+        a0: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::Gate,
+        a1: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr,
+        a2: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr,
+    ) -> Self;
+    /// `Std.Tactic.BVDecide.BVLogicalExpr.ite`
+    fn ite(
+        a0: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr,
+        a1: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr,
+        a2: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr,
+    ) -> Self;
+    fn hash_code(&self) -> u64;
+}
+
+impl BVLogicalExprApi for BVLogicalExpr {
+    fn literal(a0: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred) -> Self {
+        lean_obj::Lean::from_obj(
+            lean_glue::overrides::l_Std_Tactic_BVDecide_BVLogicalExpr_literal___override(
+                lean_obj::Value::into_obj(a0),
+            ),
+        )
+    }
+    fn r#const(a0: bool) -> Self {
+        lean_obj::Lean::from_obj(
+            lean_glue::overrides::l_Std_Tactic_BVDecide_BVLogicalExpr_const___override(a0),
+        )
+    }
+    fn not(
+        a0: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr,
+    ) -> Self {
+        lean_obj::Lean::from_obj(
+            lean_glue::overrides::l_Std_Tactic_BVDecide_BVLogicalExpr_not___override(
+                lean_obj::Value::into_obj(a0),
+            ),
+        )
+    }
+    fn gate(
+        a0: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::Gate,
+        a1: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr,
+        a2: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr,
+    ) -> Self {
+        lean_obj::Lean::from_obj(
+            lean_glue::overrides::l_Std_Tactic_BVDecide_BVLogicalExpr_gate___override(
+                a0 as u8,
+                lean_obj::Value::into_obj(a1),
+                lean_obj::Value::into_obj(a2),
+            ),
+        )
+    }
+    fn ite(
+        a0: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr,
+        a1: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr,
+        a2: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr,
+    ) -> Self {
+        lean_obj::Lean::from_obj(
+            lean_glue::overrides::l_Std_Tactic_BVDecide_BVLogicalExpr_ite___override(
+                lean_obj::Value::into_obj(a0),
+                lean_obj::Value::into_obj(a1),
+                lean_obj::Value::into_obj(a2),
+            ),
+        )
+    }
+    #[inline]
+    fn hash_code(&self) -> u64 {
+        let c = self.obj().ctor().expect("BVLogicalExpr: a constructor");
+        c.u64(0)
+    }
+}
+
 #[lean_obj::lean_enum("Std.Tactic.BVDecide.BVPred")]
 #[lean(skip(Elim))]
 pub enum BVPred {
@@ -398,11 +544,30 @@ pub enum BVUnOp {
     Cpop,
 }
 
+#[lean_obj::lean_enum("Std.Tactic.BVDecide.Gate")]
+#[derive(LeanHashable)]
+#[lean(skip(Hashable), skip(Elim))]
+pub enum Gate {
+    And,
+    Xor,
+    Beq,
+    Or,
+}
+
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct BVBit;
     pub struct BVExpr;
     pub struct PackedBitVec;
+    #[derive(lean_obj_macros::Inhabited)]
+    #[lean(default = <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr as crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExprApi>::r#const(false))]
+    #[lean(name = "Std.Tactic.BVDecide.BVLogicalExpr", rust = crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr, inductive)]
+    #[lean(ctor = "literal", variant = Literal, mk = <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr as crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExprApi>::literal(a0), fields(a0: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred = _))]
+    #[lean(ctor = "const", variant = Const, mk = <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr as crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExprApi>::r#const(a0), fields(a0: bool = _))]
+    #[lean(ctor = "not", variant = Not, mk = <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr as crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExprApi>::not(a0), fields(a0: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr = _))]
+    #[lean(ctor = "gate", variant = Gate, mk = <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr as crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExprApi>::gate(a0, a1, a2), fields(a0: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::Gate = _, a1: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr = _, a2: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr = _))]
+    #[lean(ctor = "ite", variant = Ite, mk = <crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr as crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExprApi>::ite(a0, a1, a2), fields(a0: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr = _, a1: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr = _, a2: crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr = _))]
+    pub struct BVLogicalExpr;
     pub struct BVPred;
     pub struct BVUnOp;
 }

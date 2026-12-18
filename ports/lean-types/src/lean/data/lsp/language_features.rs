@@ -268,10 +268,12 @@ pub struct FoldingRange {
 }
 
 #[lean_obj::lean_enum("Lean.Lsp.FoldingRangeKind")]
+#[lean(skip(Elim))]
 pub enum FoldingRangeKind {
     Comment,
     Imports,
     Region,
+    Proof,
 }
 
 #[lean_obj::lean_struct("Lean.Lsp.FoldingRangeParams", trivial)]
@@ -502,7 +504,8 @@ pub struct ResolvableCompletionList {
 }
 
 #[lean_obj::lean_enum("Lean.Lsp.SemanticTokenModifier")]
-#[derive(LeanToJson, LeanFromJson)]
+#[derive(LeanToJson, LeanFromJson, LeanBEq, LeanHashable, LeanRepr)]
+#[lean(skip(BEq), skip(Hashable), skip(Repr), skip(Elim))]
 pub enum SemanticTokenModifier {
     Declaration,
     Definition,
@@ -514,10 +517,25 @@ pub enum SemanticTokenModifier {
     Modification,
     Documentation,
     DefaultLibrary,
+    MarkupBold,
+    MarkupItalic,
+    MarkupSyntax,
+}
+
+#[lean_obj::lean_struct(
+    "Lean.Lsp.SemanticTokenModifiers",
+    ctor = "_private.Lean.Data.Lsp.LanguageFeatures.0.Lean.Lsp.SemanticTokenModifiers.mk",
+    trivial
+)]
+#[derive(LeanHashable, LeanInhabited, LeanDecidableEq)]
+#[lean(default = <SemanticTokenModifiers as SemanticTokenModifiersApi>::mk(lean_obj::Nat::from_u64(0)))]
+pub struct SemanticTokenModifiers {
+    to_bits: lean_obj::Nat,
 }
 
 #[lean_obj::lean_enum("Lean.Lsp.SemanticTokenType")]
 #[derive(LeanToJson, LeanFromJson, LeanBEq, LeanHashable)]
+#[lean(skip(Elim))]
 pub enum SemanticTokenType {
     Keyword,
     Variable,
@@ -543,6 +561,14 @@ pub enum SemanticTokenType {
     Operator,
     Decorator,
     LeanSorryLike,
+    MarkupText,
+    MarkupHeading,
+    MarkupQuote,
+    MarkupList,
+    MarkupInlineCode,
+    MarkupCodeBlock,
+    MarkupUrl,
+    MarkupCrossReference,
 }
 
 #[lean_obj::lean_struct("Lean.Lsp.SemanticTokens")]
@@ -962,6 +988,7 @@ pub mod kinds {
     pub struct ResolvableCompletionItem;
     pub struct ResolvableCompletionItemData;
     pub struct ResolvableCompletionList;
+    pub struct SemanticTokenModifiers;
     pub struct SemanticTokens;
     pub struct SemanticTokensLegend;
     pub struct SemanticTokensOptions;

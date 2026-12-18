@@ -39,6 +39,7 @@ pub enum Result {
 pub struct State {
     num_steps: lean_obj::Nat,
     cache: lean_obj::Obj,
+    transient_cache: lean_obj::Obj,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

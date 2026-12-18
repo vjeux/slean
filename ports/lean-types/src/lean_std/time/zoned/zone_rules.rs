@@ -3,7 +3,6 @@
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
 #[lean_obj::lean_struct("Std.Time.TimeZone.LocalTimeType")]
-#[derive(LeanRepr)]
 pub struct LocalTimeType {
     gmt_offset: crate::lean_std::time::zoned::time_zone::Offset,
     is_dst: bool,
@@ -25,9 +24,6 @@ pub enum StdWall {
 }
 
 #[lean_obj::lean_struct("Std.Time.TimeZone.Transition")]
-#[derive(LeanRepr)]
-#[lean(reprfield = "time", get = time, inst = "Std.Time.Second.instReprOffset")]
-#[lean(reprfield = "localTimeType", get = local_time_type)]
 pub struct Transition {
     time: crate::lean_std::time::internal::unit_val::UnitVal,
     local_time_type: LocalTimeType,
@@ -43,7 +39,6 @@ pub enum UTLocal {
 }
 
 #[lean_obj::lean_struct("Std.Time.TimeZone.ZoneRules")]
-#[derive(LeanRepr)]
 pub struct ZoneRules {
     initial_local_time_type: LocalTimeType,
     transitions: lean_obj::LArray<Transition>,

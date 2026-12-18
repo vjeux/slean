@@ -4,12 +4,13 @@
 
 #[lean_obj::lean_struct("Lean.Grind.Config")]
 #[derive(LeanBEq, LeanInhabited, LeanConfig)]
-#[lean(default = <Config as ConfigApi>::mk(false, false, false, false, false, lean_obj::Nat::from_u64(9), lean_obj::Nat::from_u64(5), lean_obj::Nat::from_u64(8), lean_obj::Nat::from_u64(8), lean_obj::Nat::from_u64(1000), true, true, true, false, false, lean_obj::Nat::from_u64(1000), true, false, true, true, true, true, true, false, true, true, true, false, true, lean_obj::Nat::from_u64(100000), lean_obj::Nat::from_u64(1024), true, true, lean_obj::Nat::from_u64(10000), true, true, lean_obj::Nat::from_u64(1000), lean_obj::Nat::from_u64(1048576), true, true, true, lean_obj::Nat::from_u64(10), lean_obj::Nat::from_u64(50), true, false, true, true, <crate::Option<lean_obj::Nat> as crate::OptionApi<_>>::none()))]
+#[lean(default = <Config as ConfigApi>::mk(false, false, false, false, false, lean_obj::Nat::from_u64(1024), lean_obj::Nat::from_u64(9), lean_obj::Nat::from_u64(5), lean_obj::Nat::from_u64(8), lean_obj::Nat::from_u64(8), lean_obj::Nat::from_u64(1000), true, true, true, false, false, lean_obj::Nat::from_u64(1000), true, false, true, true, true, false, true, false, true, true, true, false, lean_obj::Nat::from_u64(0), true, lean_obj::Nat::from_u64(100000), lean_obj::Nat::from_u64(1024), true, true, lean_obj::Nat::from_u64(10000), lean_obj::Nat::from_u64(8), lean_obj::Nat::from_u64(16), true, true, lean_obj::Nat::from_u64(1000), lean_obj::Nat::from_u64(1048576), true, true, true, lean_obj::Nat::from_u64(10), lean_obj::Nat::from_u64(50), true, false, true, true, <crate::Option<lean_obj::Nat> as crate::OptionApi<_>>::none()))]
 #[lean(proj = "Lean.Grind.Config.trace", of = "trace")]
 #[lean(proj = "Lean.Grind.Config.markInstances", of = "markInstances")]
 #[lean(proj = "Lean.Grind.Config.lax", of = "lax")]
 #[lean(proj = "Lean.Grind.Config.suggestions", of = "suggestions")]
 #[lean(proj = "Lean.Grind.Config.locals", of = "locals")]
+#[lean(proj = "Lean.Grind.Config.branches", of = "branches")]
 #[lean(proj = "Lean.Grind.Config.splits", of = "splits")]
 #[lean(proj = "Lean.Grind.Config.ematch", of = "ematch")]
 #[lean(proj = "Lean.Grind.Config.gen", of = "gen")]
@@ -33,12 +34,15 @@
 #[lean(proj = "Lean.Grind.Config.zetaDelta", of = "zetaDelta")]
 #[lean(proj = "Lean.Grind.Config.zeta", of = "zeta")]
 #[lean(proj = "Lean.Grind.Config.distrib", of = "distrib")]
+#[lean(proj = "Lean.Grind.Config.maxChar", of = "maxChar")]
 #[lean(proj = "Lean.Grind.Config.ring", of = "ring")]
 #[lean(proj = "Lean.Grind.Config.ringSteps", of = "ringSteps")]
 #[lean(proj = "Lean.Grind.Config.ringMaxDegree", of = "ringMaxDegree")]
 #[lean(proj = "Lean.Grind.Config.linarith", of = "linarith")]
 #[lean(proj = "Lean.Grind.Config.lia", of = "lia")]
 #[lean(proj = "Lean.Grind.Config.liaSteps", of = "liaSteps")]
+#[lean(proj = "Lean.Grind.Config.liaReorders", of = "liaReorders")]
+#[lean(proj = "Lean.Grind.Config.liaReorderCases", of = "liaReorderCases")]
 #[lean(proj = "Lean.Grind.Config.hom", of = "hom")]
 #[lean(proj = "Lean.Grind.Config.ac", of = "ac")]
 #[lean(proj = "Lean.Grind.Config.acSteps", of = "acSteps")]
@@ -58,6 +62,7 @@
 #[lean(arg = lax, ty = bool)]
 #[lean(arg = suggestions, ty = bool)]
 #[lean(arg = locals, ty = bool)]
+#[lean(arg = branches, ty = lean_obj::Nat)]
 #[lean(arg = splits, ty = lean_obj::Nat)]
 #[lean(arg = ematch, ty = lean_obj::Nat)]
 #[lean(arg = r#gen, ty = lean_obj::Nat)]
@@ -81,12 +86,15 @@
 #[lean(arg = zeta_delta, ty = bool)]
 #[lean(arg = zeta, ty = bool)]
 #[lean(arg = distrib, ty = bool)]
+#[lean(arg = max_char, ty = lean_obj::Nat)]
 #[lean(arg = ring, ty = bool)]
 #[lean(arg = ring_steps, ty = lean_obj::Nat)]
 #[lean(arg = ring_max_degree, ty = lean_obj::Nat)]
 #[lean(arg = linarith, ty = bool)]
 #[lean(arg = lia, ty = bool)]
 #[lean(arg = lia_steps, ty = lean_obj::Nat)]
+#[lean(arg = lia_reorders, ty = lean_obj::Nat)]
+#[lean(arg = lia_reorder_cases, ty = lean_obj::Nat)]
 #[lean(arg = hom, ty = bool)]
 #[lean(arg = ac, ty = bool)]
 #[lean(arg = ac_steps, ty = lean_obj::Nat)]
@@ -108,6 +116,7 @@ pub struct Config {
     lax: bool,
     suggestions: bool,
     locals: bool,
+    branches: lean_obj::Nat,
     splits: lean_obj::Nat,
     ematch: lean_obj::Nat,
     r#gen: lean_obj::Nat,
@@ -131,12 +140,15 @@ pub struct Config {
     zeta_delta: bool,
     zeta: bool,
     distrib: bool,
+    max_char: lean_obj::Nat,
     ring: bool,
     ring_steps: lean_obj::Nat,
     ring_max_degree: lean_obj::Nat,
     linarith: bool,
     lia: bool,
     lia_steps: lean_obj::Nat,
+    lia_reorders: lean_obj::Nat,
+    lia_reorder_cases: lean_obj::Nat,
     hom: bool,
     ac: bool,
     ac_steps: lean_obj::Nat,

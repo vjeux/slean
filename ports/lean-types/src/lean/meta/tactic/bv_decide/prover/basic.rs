@@ -6,7 +6,7 @@
 pub struct ReflectionResult {
     sat_expr: crate::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical,
     unused_hypotheses: crate::lean_std::data::hash_set::basic::HashSet<
-        crate::lean::meta::tactic::bv_decide::normalize::basic::Hyp,
+        crate::lean::meta::tactic::bv_decide::normalize::hyp::Hyp,
     >,
 }
 

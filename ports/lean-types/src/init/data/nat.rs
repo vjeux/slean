@@ -12,6 +12,7 @@ pub mod control;
 pub mod coprime;
 pub mod div;
 pub mod dvd;
+pub mod extended_gcd;
 pub mod fold;
 pub mod gcd;
 pub mod internal;

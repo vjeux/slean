@@ -6,6 +6,7 @@
 pub struct Context {
     options: crate::lean::data::options::Options,
     table: crate::lean::data::trie::Trie<lean_obj::LString>,
+    cat: crate::init::prelude::Name,
 }
 
 #[lean_obj::lean_struct("Lean.PrettyPrinter.Formatter.State")]

@@ -21,6 +21,7 @@ pub enum Key {
 }
 
 #[lean_obj::lean_enum("Lean.Meta.DiscrTree.Trie")]
+#[lean(skip(Elim))]
 pub enum Trie<T0> {
     Chain {
         key: Key,
@@ -29,6 +30,14 @@ pub enum Trie<T0> {
     Node {
         vs: lean_obj::LArray<T0>,
         children: lean_obj::LArray<crate::Prod<Key, Trie<T0>>>,
+    },
+    Lazy {
+        t: crate::Thunk<Trie<T0>>,
+    },
+    Suffix {
+        keys: lean_obj::LArray<Key>,
+        i: lean_obj::Nat,
+        v: T0,
     },
 }
 
