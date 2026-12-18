@@ -23,6 +23,11 @@ use slean_leanobj::fx::FxHashSet;
 use std::collections::{HashMap, HashSet};
 
 crate::static_name! {
+    N_OF_NAT_OF_NAT = "OfNat.ofNat";
+    N_OF_SCIENTIFIC_OF_SCIENTIFIC = "OfScientific.ofScientific";
+    N_NEG_NEG = "Neg.neg";
+    N_FLOAT = "Float";
+    N_FLOAT32 = "Float32";
     C_IS_DEF_EQ = "Meta.isDefEq";
     C_ETA_STRUCT = "Meta.isDefEq.eta.struct";
     C_TRANSPARENCY = "Meta.isDefEq.transparency";
@@ -330,8 +335,11 @@ pub fn is_abstracted_unassigned_mvar(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<
 }
 
 /// `isDefEqEtaStruct a b`.
+/// `isDefEqEtaStruct a b`: structure eta for `b` a constructor application (of a non-recursive
+/// structure) and `a` not one, field by field through `a`'s projections; a partially applied `b`
+/// is compared with both sides applied to the remaining binders of its type
+/// (`expandIfNeeded`).
 fn is_def_eq_eta_struct(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<bool> {
-    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     {
         let Some((ctor_val, us)) = match_const_ctor(m, b.get_app_fn()) else {
             return Ok(false);
@@ -343,21 +351,9 @@ fn is_def_eq_eta_struct(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<boo
             return Ok(false);
         }
         let num_params = nat_usize(ctor_val.num_params());
-        if num_params + nat_usize(ctor_val.num_fields()) != b.get_app_num_args() {
-            trace(m, C_ETA_STRUCT.get(), |_| {
-                Ok(m!(
-                    "failed, insufficient number of arguments at",
-                    indent_expr(b)
-                ))
-            })?;
-            return Ok(false);
-        }
         if !crate::env::structure::is_non_rec_structure(m.env(), ctor_val.induct().clone()) {
             trace(m, C_ETA_STRUCT.get(), |_| {
-                Ok(m!(
-                    "failed, type is not a non-recursive structure",
-                    indent_expr(b)
-                ))
+                Ok(m!("failed, type is not a structure", indent_expr(b)))
             })?;
             return Ok(false);
         }
@@ -366,7 +362,7 @@ fn is_def_eq_eta_struct(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<boo
         if !m.is_def_eq(ta, tb)? {
             return Ok(false);
         }
-        crate::meta::meta_basic::checkpoint_def_eq(m, true, |m| {
+        let compare = |m: &mut MetaM<'_>, a: &Expr, b: &Expr| -> MetaResult<bool> {
             let args = b.get_app_args();
             let params = &args[..num_params];
             for (i, arg) in args.iter().enumerate().skip(num_params) {
@@ -405,8 +401,62 @@ fn is_def_eq_eta_struct(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<boo
                 }
             }
             Ok(true)
+        };
+        crate::meta::meta_basic::checkpoint_def_eq(m, true, |m| {
+            // `expandIfNeeded`: `b`'s type is its constructor's remaining binders (no whnf
+            // needed), so applying both sides to them completes `b`.
+            if num_params + nat_usize(ctor_val.num_fields()) == b.get_app_num_args() {
+                return compare(m, a, b);
+            }
+            let b_type = m.infer_type(b.clone())?;
+            m.forall_telescope(b_type, false, |m, xs, _| {
+                let a2 = mk_app_n(a.clone(), xs);
+                let b2 = mk_app_n(b.clone(), xs);
+                compare(m, &a2, &b2)
+            })
         })
     }
+}
+
+/// `isFloatLitCandidate e`: a cheap syntactic filter for [`is_def_eq_float_lit`]: an
+/// `OfNat.ofNat`, `OfScientific.ofScientific` or `Neg.neg` application at type `Float` or
+/// `Float32`.
+fn is_float_lit_candidate(e: &Expr) -> bool {
+    if !matches!(e.view(), ExprView::App { .. }) {
+        return false;
+    }
+    let head_ok = [&N_OF_NAT_OF_NAT, &N_OF_SCIENTIFIC_OF_SCIENTIFIC, &N_NEG_NEG]
+        .iter()
+        .any(|n| crate::data::vocab::expr::is_app_of(e, n.get()));
+    if !head_ok {
+        return false;
+    }
+    // `e.getArg! 0`
+    let args = e.get_app_args();
+    let Some(ty) = args.first() else {
+        return false;
+    };
+    crate::data::vocab::expr::is_const_of(ty, N_FLOAT.get())
+        || crate::data::vocab::expr::is_const_of(ty, N_FLOAT32.get())
+}
+
+/// `isDefEqFloatLit s t`: `Float`/`Float32` literals (e.g. `5 =?= 1.0`) decided by comparing their
+/// values, as lazy delta reduction would unfold the float model on both sides in lockstep; equal
+/// values are defeq only at default transparency or above.
+fn is_def_eq_float_lit(m: &mut MetaM<'_>, s: &Expr, t: &Expr) -> MetaResult<LBool> {
+    if !(is_float_lit_candidate(s) && is_float_lit_candidate(t)) {
+        return Ok(LBool::Undef);
+    }
+    let Some(eq) = crate::meta::lit_values::float_lit_values_eq_q(m, s, t)? else {
+        return Ok(LBool::Undef);
+    };
+    if !eq {
+        return Ok(LBool::False);
+    }
+    Ok(match m.transparency() {
+        TransparencyMode::Default | TransparencyMode::All => LBool::True,
+        _ => LBool::Undef,
+    })
 }
 
 /// `isDefEqEta a b`.
@@ -3333,7 +3383,6 @@ fn is_def_eq_app_fallback(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<b
 
 /// `isExprDefEqExpensive t s`.
 fn is_expr_def_eq_expensive(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<bool> {
-    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     {
         let r = is_def_eq_eta(m, t, s)?;
         when_undef_do(m, r, |m| {
@@ -3351,28 +3400,36 @@ fn is_expr_def_eq_expensive(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult
                 when_undef_do(m, r, |m| {
                     let r = lbool_of_u8(crate::meta::offset::is_def_eq_offset(m, t, s)?);
                     when_undef_do(m, r, |m| {
-                        let r = is_def_eq_delta(m, t, s)?;
+                        let r = is_def_eq_float_lit(m, t, s)?;
                         when_undef_do(m, r, |m| {
-                            if is_def_eq_eta_struct(m, t, s)? || is_def_eq_eta_struct(m, s, t)? {
-                                return Ok(true);
-                            }
-                            if t.is_const() && s.is_const() {
-                                if const_name(t) == const_name(s) {
-                                    is_list_level_def_eq_aux(m, &const_levels(t), &const_levels(s))
-                                } else {
-                                    Ok(false)
-                                }
-                            } else if matches!(t.view(), ExprView::App { .. })
-                                && matches!(s.view(), ExprView::App { .. })
-                            {
-                                if is_def_eq_app(m, t, s)? {
+                            let r = is_def_eq_delta(m, t, s)?;
+                            when_undef_do(m, r, |m| {
+                                if is_def_eq_eta_struct(m, t, s)? || is_def_eq_eta_struct(m, s, t)?
+                                {
                                     return Ok(true);
                                 }
-                                is_def_eq_app_fallback(m, t, s)
-                            } else {
-                                let r = is_def_eq_late_special_cases(m, t, s)?;
-                                when_undef_do(m, r, |m| is_def_eq_on_failure(m, t, s))
-                            }
+                                if t.is_const() && s.is_const() {
+                                    if const_name(t) == const_name(s) {
+                                        is_list_level_def_eq_aux(
+                                            m,
+                                            &const_levels(t),
+                                            &const_levels(s),
+                                        )
+                                    } else {
+                                        Ok(false)
+                                    }
+                                } else if matches!(t.view(), ExprView::App { .. })
+                                    && matches!(s.view(), ExprView::App { .. })
+                                {
+                                    if is_def_eq_app(m, t, s)? {
+                                        return Ok(true);
+                                    }
+                                    is_def_eq_app_fallback(m, t, s)
+                                } else {
+                                    let r = is_def_eq_late_special_cases(m, t, s)?;
+                                    when_undef_do(m, r, |m| is_def_eq_on_failure(m, t, s))
+                                }
+                            })
                         })
                     })
                 })
