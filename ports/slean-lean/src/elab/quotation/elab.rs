@@ -11,9 +11,7 @@
 
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::core::{Sum, SumApi as _, SumView};
-use lean_types::init::prelude::{
-    MacroScopesViewApi as _, Name, NameView, SourceInfo, Syntax, SyntaxView, TSyntax,
-};
+use lean_types::init::prelude::{Name, NameView, SourceInfo, Syntax, SyntaxView, TSyntax};
 use lean_types::lean::elab::quotation::{HeadCheck, HeadCheckView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
@@ -119,30 +117,6 @@ pub fn get_sep_from_splice(splice: &Syntax) -> LString {
             4,
             "unreachable code has been reached",
         ))
-    }
-}
-
-/// `resolveSectionVariable sectionVars id`: the section variable `id` (or a prefix of it, the
-/// rest as projections) names, with `id`'s macro scopes.
-pub fn resolve_section_variable(section_vars: &Obj, id: Name) -> List<Prod<Name, List<LString>>> {
-    let view = slean_init::core_data::init::prelude::extract_macro_scopes(id);
-    let vars = TreeMap::<Name, Name>::cast_ref(section_vars);
-    let mut cur = view.name().clone();
-    let mut projs: Vec<LString> = Vec::new();
-    loop {
-        let NameView::Str { pre, str: s } = cur.view() else {
-            return List::nil();
-        };
-        let (pre, s) = (pre.clone(), s.clone());
-        let id = slean_init::core_data::init::prelude::macro_scopes_view_review(
-            view.clone().with_name(cur.clone()),
-        );
-        if let Some(new_id) = vars.get(slean_rt::containers::name::quick_cmp, &id) {
-            let projs = List::from_vec(projs.into_iter().rev().collect());
-            return List::from_vec(vec![Prod::new(new_id.clone(), projs)]);
-        }
-        projs.push(s);
-        cur = pre;
     }
 }
 
@@ -656,42 +630,6 @@ pub mod entries {
         let es: Vec<Syntax> = es.iter().cloned().collect();
         Ok(super::mk_tuple(m, &es))
     }
-    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.resolveSectionVariable", boxed)]
-    pub fn resolve_section_variable(
-        section_vars: &Obj,
-        id: Name,
-    ) -> List<Prod<Name, List<LString>>> {
-        super::resolve_section_variable(section_vars, id)
-    }
-    /// `resolveSectionVariable.loop`: from `id` (with `projs` already split off) up.
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.resolveSectionVariable.loop",
-        boxed
-    )]
-    pub fn resolve_section_variable_loop(
-        section_vars: &Obj,
-        extraction_result: &lean_types::init::prelude::MacroScopesView,
-        id: Name,
-        projs: List<LString>,
-    ) -> List<Prod<Name, List<LString>>> {
-        let vars = TreeMap::<Name, Name>::cast_ref(section_vars);
-        let mut cur = id;
-        let mut projs: Vec<LString> = projs.iter().cloned().collect();
-        loop {
-            let NameView::Str { pre, str: s } = cur.view() else {
-                return List::nil();
-            };
-            let (pre, s) = (pre.clone(), s.clone());
-            let id = slean_init::core_data::init::prelude::macro_scopes_view_review(
-                extraction_result.clone().with_name(cur.clone()),
-            );
-            if let Some(new_id) = vars.get(slean_rt::containers::name::quick_cmp, &id) {
-                return List::from_vec(vec![Prod::new(new_id.clone(), List::from_vec(projs))]);
-            }
-            projs.insert(0, s);
-            cur = pre;
-        }
-    }
     #[lean_obj::lean_export(
         "Lean.Elab.Term.Quotation.ArrayStxBuilder.empty",
         module = "Lean.Elab.Quotation"
@@ -1200,7 +1138,10 @@ pub fn quote_syntax(m: &mut TermM<'_>, stx: &Syntax) -> R<Syntax> {
             let consts = resolve_global_name(m, val.clone(), true)?;
             let section_vars = {
                 use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
-                resolve_section_variable(m.ctx().section_vars(), val.clone())
+                crate::elab::quotation::util::resolve_section_variable(
+                    m.ctx().section_vars(),
+                    val.clone(),
+                )
             };
             let namespaces = resolve_namespace_core(m, val.clone())?;
             let mut pre: Vec<lean_types::init::prelude::Preresolved> = Vec::new();

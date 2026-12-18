@@ -807,14 +807,10 @@ pub mod expr_entries {
     use super::*;
     use lean_types::lean::data::kv_map::DataValue;
 
-    /// `EvalExpr.evalBoolExprCore` (`e` borrowed from v4.37, spec 036 FR4).
-    #[lean_obj::lean_export(
-        "Lean.Elab.ConfigEval.EvalExpr.evalBoolExprCore",
-        boxed,
-        types(x0 = "lean_types::lean::expr::Expr")
-    )]
-    pub fn eval_bool_expr_core(_m: &mut MetaM<'_>, e: impl std::borrow::Borrow<Expr>) -> R<bool> {
-        super::eval_bool_expr_core(e.borrow())
+    /// `EvalExpr.evalBoolExprCore`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalExpr.evalBoolExprCore", boxed)]
+    pub fn eval_bool_expr_core(_m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
+        super::eval_bool_expr_core(e)
     }
     /// `EvalExpr.evalBoolExpr`.
     #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalExpr.evalBoolExpr", boxed)]
@@ -876,14 +872,14 @@ pub mod expr_entries {
     pub fn eval_name_expr(m: &mut MetaM<'_>, e: Expr) -> R<Name> {
         super::eval_name_expr(m, &e)
     }
-    /// `EvalExpr.evalOptionExprCore` (`e` borrowed from v4.37, spec 036 FR4).
-    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalExpr.evalOptionExprCore", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed, types(x2 = "lean_types::lean::expr::Expr"))]
+    /// `EvalExpr.evalOptionExprCore`.
+    #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalExpr.evalOptionExprCore", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
     pub fn eval_option_expr_core(
         m: &mut MetaM<'_>,
         ev: Obj,
-        e: impl std::borrow::Borrow<Expr>,
+        e: &Expr,
     ) -> R<lean_types::Option<Obj>> {
-        super::eval_option_expr_core(m, &ev, e.borrow()).map(lean_types::Option::from_obj)
+        super::eval_option_expr_core(m, &ev, e).map(lean_types::Option::from_obj)
     }
     /// `EvalExpr.evalOptionExpr`.
     #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalExpr.evalOptionExpr", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]

@@ -290,7 +290,7 @@ pub fn precheck_ident(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
             );
             let skip = synthetic
                 || is_quot_local(m.ctx().quot_l_ctx(), val.clone())
-                || crate::elab::quotation::elab::resolve_section_variable(
+                || crate::elab::quotation::util::resolve_section_variable(
                     m.inner().ctx().section_vars(),
                     val.clone(),
                 )

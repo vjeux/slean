@@ -693,7 +693,8 @@ pub fn is_deprecated_decl_syntax(cmd: &Syntax) -> bool {
 
 /// The export of `isDeprecatedDeclSyntax`.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.isDeprecatedDeclSyntax"
+    "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.isDeprecatedDeclSyntax",
+    boxed
 )]
 pub fn entry_is_deprecated_decl_syntax(cmd: Syntax) -> bool {
     is_deprecated_decl_syntax(&cmd)

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Quotation/Util.lean` (Copyright (c) 2020 Sebastian
+//! Port of Lean v4.37.0's `src/Lean/Elab/Quotation/Util.lean` (Copyright (c) 2020 Sebastian
 //! Ullrich, Apache 2.0): the pattern variables of syntax patterns.
 
 use crate::elab::quot::{arg, is_of_kind, matches_null, name};
@@ -120,5 +120,79 @@ pub fn get_antiquot_kind_spec_q(antiquot: &Syntax) -> LOption<Syntax> {
         LOption::none()
     } else {
         LOption::some(n)
+    }
+}
+
+/// `resolveSectionVariable sectionVars id`: the section variable `id` (or a prefix of it, the
+/// rest as projections) names, with `id`'s macro scopes (v4.37 moved it here from Quotation.lean).
+pub fn resolve_section_variable(
+    section_vars: &lean_obj::Obj,
+    id: Name,
+) -> lean_types::List<lean_types::Prod<Name, lean_types::List<LString>>> {
+    use lean_types::ListApi as _;
+    let view = slean_init::core_data::init::prelude::extract_macro_scopes(id);
+    resolve_section_variable_loop(
+        section_vars,
+        &view,
+        lean_types::init::prelude::MacroScopesViewApi::name(&view).clone(),
+        lean_types::List::nil(),
+    )
+}
+
+/// `resolveSectionVariable.loop`: from `id` (with `projs` already split off) up, `id` given the
+/// extraction's macro scopes.
+fn resolve_section_variable_loop(
+    section_vars: &lean_obj::Obj,
+    extraction_result: &lean_types::init::prelude::MacroScopesView,
+    id: Name,
+    projs: lean_types::List<LString>,
+) -> lean_types::List<lean_types::Prod<Name, lean_types::List<LString>>> {
+    use lean_types::init::prelude::{MacroScopesViewApi as _, NameView};
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    use lean_types::{List, ListApi as _, Prod, ProdApi as _};
+    use slean_rt::containers::TreeMapExt as _;
+    let vars = <TreeMap<Name, Name> as lean_obj::Value>::cast_ref(section_vars);
+    let mut cur = id;
+    let mut projs: Vec<LString> = projs.iter().cloned().collect();
+    loop {
+        let NameView::Str { pre, str: s } = cur.view() else {
+            return List::nil();
+        };
+        let (pre, s) = (pre.clone(), s.clone());
+        let id = slean_init::core_data::init::prelude::macro_scopes_view_review(
+            extraction_result.clone().with_name(cur.clone()),
+        );
+        if let Some(new_id) = vars.get(slean_rt::containers::name::quick_cmp, &id) {
+            return List::from_vec(vec![Prod::new(new_id.clone(), List::from_vec(projs))]);
+        }
+        projs.insert(0, s);
+        cur = pre;
+    }
+}
+
+/// Port entries of `resolveSectionVariable`.
+pub mod section_variable_entries {
+    use super::*;
+
+    #[lean_obj::lean_export("Lean.Elab.Term.Quotation.resolveSectionVariable", boxed)]
+    pub fn resolve_section_variable(
+        section_vars: &lean_obj::Obj,
+        id: Name,
+    ) -> lean_types::List<lean_types::Prod<Name, lean_types::List<LString>>> {
+        super::resolve_section_variable(section_vars, id)
+    }
+
+    /// `resolveSectionVariable.loop`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Quotation.Util.0.Lean.Elab.Term.Quotation.resolveSectionVariable.loop",
+        boxed
+    )]
+    pub fn resolve_section_variable_loop(
+        section_vars: &lean_obj::Obj,
+        extraction_result: &lean_types::init::prelude::MacroScopesView,
+        id: Name,
+        projs: lean_types::List<LString>,
+    ) -> lean_types::List<lean_types::Prod<Name, lean_types::List<LString>>> {
+        super::resolve_section_variable_loop(section_vars, extraction_result, id, projs)
     }
 }

@@ -391,24 +391,18 @@ pub fn elab_str_lit(
     }
 }
 
-/// `mkFreshTypeMVarFor expectedType?`: a fresh synthetic type metavariable, unified with the
-/// expected type when there is one.
-#[lean_obj::lean_export("_private.Lean.Elab.BuiltinTerm.0.Lean.Elab.Term.mkFreshTypeMVarFor", boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
-pub fn mk_fresh_type_mvar_for(m: &mut TermM<'_>, expected_type_q: LOption<Expr>) -> Result<Expr> {
+/// `mkLitTypeFor expectedType?` (private): the expected type when there is one, else a fresh
+/// synthetic type metavariable.
+pub fn mk_lit_type_for(m: &mut TermM<'_>, expected_type_q: LOption<Expr>) -> Result<Expr> {
     use lean_types::lean::metavar_context::MetavarKind;
-    let type_mvar = crate::meta::meta_basic::exports::mk_fresh_type_mvar(
-        m.inner_mut(),
-        MetavarKind::Synthetic,
-        Name::anonymous(),
-    )?;
-    if let Some(expected_type) = expected_type_q.get() {
-        crate::meta::meta_basic::exports::is_expr_def_eq(
+    match expected_type_q.get() {
+        Some(expected_type) => Ok(expected_type.clone()),
+        None => crate::meta::meta_basic::exports::mk_fresh_type_mvar(
             m.inner_mut(),
-            expected_type.clone(),
-            type_mvar.clone(),
-        )?;
+            MetavarKind::Synthetic,
+            Name::anonymous(),
+        ),
     }
-    Ok(type_mvar)
 }
 
 fn nat_msg(n: &Nat) -> MessageData {
@@ -416,7 +410,8 @@ fn nat_msg(n: &Nat) -> MessageData {
     crate::data::vocab::message::message_of_format(Format::text(LString::new(&n.to_string())))
 }
 
-/// `elabNumLit`: `OfNat.ofNat (α := ?α) n ?inst`, with `?α` a fresh type metavariable.
+/// `elabNumLit`: `OfNat.ofNat (α := α) n ?inst`, `α` the expected type, else a fresh type
+/// metavariable (`mkLitTypeFor`).
 #[lean_obj::builtin_term_elab(
     "num",
     decl = "Lean.Elab.Term.elabNumLit",
@@ -436,8 +431,8 @@ pub fn elab_num_lit(
     else {
         return throw_ill_formed(m);
     };
-    let type_mvar = mk_fresh_type_mvar_for(m, expected_type_q.clone())?;
-    let u = match crate::meta::dec_level::exports::get_dec_level(m.inner_mut(), type_mvar.clone()) {
+    let ty = mk_lit_type_for(m, expected_type_q.clone())?;
+    let u = match crate::meta::dec_level::exports::get_dec_level(m.inner_mut(), ty.clone()) {
         Ok(u) => u,
         Err(ex) => {
             if crate::env::exception::is_interrupt(&ex)
@@ -486,23 +481,20 @@ pub fn elab_num_lit(
                 ),
                 text("` cannot be used in a context where the expected type is"),
             ),
-            crate::data::vocab::message_format::indent_expr_port(type_mvar.clone()),
+            crate::data::vocab::message_format::indent_expr_port(ty.clone()),
         ),
         text("\ndue to the absence of the instance above"),
     );
     let us = lean_types::List::from_vec(vec![u]);
     let lit = crate::data::vocab::expr::mk_raw_nat_lit(val);
     let inst_type = Expr::app(
-        Expr::app(
-            Expr::r#const(OF_NAT.get().clone(), us.clone()),
-            type_mvar.clone(),
-        ),
+        Expr::app(Expr::r#const(OF_NAT.get().clone(), us.clone()), ty.clone()),
         lit.clone(),
     );
     let mvar = tem::mk_inst_mvar(m, inst_type, LOption::some(extra_msg))?;
     let r = Expr::app(
         Expr::app(
-            Expr::app(Expr::r#const(OF_NAT_OF_NAT.get().clone(), us), type_mvar),
+            Expr::app(Expr::r#const(OF_NAT_OF_NAT.get().clone(), us), ty),
             lit,
         ),
         mvar.clone(),
@@ -559,14 +551,14 @@ pub fn elab_scientific_lit(
     };
     let mantissa = p.fst().clone();
     let (sign, exponent) = (p.snd().fst().get(), p.snd().snd().clone());
-    let type_mvar = mk_fresh_type_mvar_for(m, expected_type_q)?;
-    let u = crate::meta::dec_level::exports::get_dec_level(m.inner_mut(), type_mvar.clone())?;
+    let ty = mk_lit_type_for(m, expected_type_q)?;
+    let u = crate::meta::dec_level::exports::get_dec_level(m.inner_mut(), ty.clone())?;
     let us = lean_types::List::from_vec(vec![u]);
     let mvar = tem::mk_inst_mvar(
         m,
         Expr::app(
             Expr::r#const(OF_SCIENTIFIC.get().clone(), us.clone()),
-            type_mvar.clone(),
+            ty.clone(),
         ),
         LOption::none(),
     )?;
@@ -580,7 +572,7 @@ pub fn elab_scientific_lit(
     );
     let r = crate::data::vocab::expr::mk_app5(
         Expr::r#const(OF_SCIENTIFIC_OF_SCIENTIFIC.get().clone(), us),
-        type_mvar,
+        ty,
         mvar.clone(),
         crate::data::vocab::expr::mk_raw_nat_lit(mantissa),
         sign_e,
