@@ -134,25 +134,34 @@ pub trait SynthHost: ArenaCtx {
     /// `synthInstance.canonInstances`, read as `getRecordedOption` reads it.
     fn canon_instances(chk: &mut Checker<'_, Self>) -> bool;
 
+    /// The key `getInstances`' memos keep `ty`'s candidates under (`None`: not kept): the type
+    /// up to what `getUnify` reads of it.
+    fn instances_key(chk: &mut Checker<'_, Self>, ty: ExprId) -> Option<ExprId>;
+
     /// The global instance index's candidates for `ty` (`getUnify` of the instance discrimination
-    /// tree, in its order).
-    fn global_instances(chk: &mut Checker<'_, Self>, ty: ExprId) -> R<Vec<InstanceEntry>>;
+    /// tree, in its order), kept under `key` ([`SynthHost::instances_key`]).
+    fn global_instances(
+        chk: &mut Checker<'_, Self>,
+        ty: ExprId,
+        key: Option<ExprId>,
+    ) -> R<Vec<InstanceEntry>>;
 
     /// Whether `getInstances` leaves the instance `name` out: erased (`getErasedInstances`), or
     /// not visible to an environment that is exporting.
     fn instance_hidden(chk: &mut Checker<'_, Self>, name: NameId) -> bool;
 
-    /// `getInstances`' global candidates (sorted, the hidden ones left out) for a
-    /// metavariable-free type, kept while they hold (`None`: none kept, as while exporting).
+    /// `getInstances`' global candidates (sorted, the hidden ones left out) for the types of the
+    /// key `key` ([`SynthHost::instances_key`]), kept while they hold (`None`: none kept, as while
+    /// exporting).
     fn instances_memo_get(
         chk: &mut Checker<'_, Self>,
-        ty: ExprId,
+        key: ExprId,
     ) -> Option<std::rc::Rc<[GlobalInstance]>>;
 
-    /// Keeps `getInstances`' global candidates for the metavariable-free type `ty`.
+    /// Keeps `getInstances`' global candidates for the types of the key `key`.
     fn instances_memo_put(
         chk: &mut Checker<'_, Self>,
-        ty: ExprId,
+        key: ExprId,
         v: std::rc::Rc<[GlobalInstance]>,
     );
 
@@ -788,16 +797,12 @@ fn instances_of<C: SynthHost>(
     locals: Vec<(NameId, ExprId)>,
 ) -> R<Vec<Instance>> {
     {
-        let closed = !chk.st.expr(ty).has_mvar();
-        let kept = if closed {
-            C::instances_memo_get(chk, ty)
-        } else {
-            None
-        };
+        let key = C::instances_key(chk, ty);
+        let kept = key.and_then(|k| C::instances_memo_get(chk, k));
         let globals = match kept {
             Some(g) => g,
             None => {
-                let mut entries = C::global_instances(chk, ty)?;
+                let mut entries = C::global_instances(chk, ty, key)?;
                 // `insertionSort fun e₁ e₂ => e₁.priority < e₂.priority`: stable.
                 for i in 1..entries.len() {
                     let mut j = i;
@@ -818,8 +823,8 @@ fn instances_of<C: SynthHost>(
                     });
                 }
                 let g: std::rc::Rc<[GlobalInstance]> = g.into();
-                if closed {
-                    C::instances_memo_put(chk, ty, g.clone());
+                if let Some(k) = key {
+                    C::instances_memo_put(chk, k, g.clone());
                 }
                 g
             }
