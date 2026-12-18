@@ -1810,7 +1810,8 @@ fn enqueue(non_module: bool, import_all: bool, needs_meta: bool, input: &Obj, q:
 
 /// `fetchTransImportArts directImports directArts nonModule` within a port: the direct
 /// artifacts extended with every transitively reachable module's import artifacts (all of them
-/// under `import all` or when already private), meta and all visits tracked apart.
+/// under `import all`). A module already present is visited again only to widen a plain
+/// public-module entry (`.server` present, no `.private`) under `import all` or a new meta need.
 #[allow(clippy::too_many_arguments)]
 fn trans_import_arts(
     direct_imports: &LArray<Obj>,
@@ -1840,7 +1841,6 @@ fn trans_import_arts(
         slean_rt::containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b))
     };
     let mut s = direct_arts;
-    let mut all_visited = std::collections::BTreeSet::new();
     let mut meta_visited = std::collections::BTreeSet::new();
     while let Some(Entry {
         m,
@@ -1849,30 +1849,24 @@ fn trans_import_arts(
     }) = q.pop()
     {
         let name = Name::cast_ref(field(&m, 1)).clone();
-        let do_all = import_all && !all_visited.contains(&ModKey(name.clone()));
-        let do_meta = needs_meta && !meta_visited.contains(&ModKey(name.clone()));
-        let existing = slean_rt::containers::tree_map::raw::get_entry(&cmp, &s, name.as_obj())
-            .map(|(_, v)| v.clone());
-        if let Some(arts) = &existing {
-            if !(olean_part(arts, 1) && (do_all || do_meta)) {
+        if let Some((_, arts)) =
+            slean_rt::containers::tree_map::raw::get_entry(&cmp, &s, name.as_obj())
+        {
+            let needs_meta = needs_meta && !meta_visited.contains(&ModKey(name.clone()));
+            if !((import_all || needs_meta) && olean_part(arts, 1) && !olean_part(arts, 2)) {
                 continue;
             }
         }
-        if import_all {
-            all_visited.insert(ModKey(name.clone()));
-        }
-        if needs_meta {
-            meta_visited.insert(ModKey(name.clone()));
-        }
-        let want_all = all_visited.contains(&ModKey(name.clone()))
-            || existing.as_ref().is_some_and(|a| olean_part(a, 2));
         let (info, l) = fetch_await_m(infos::module_export_info(m.clone()), log)?;
-        let arts = if want_all {
+        let arts = if import_all {
             field(&info, 4).clone()
         } else {
             field(&info, 1).clone()
         };
-        s = slean_rt::containers::tree_map::raw::insert(&cmp, s, name.into_obj(), arts);
+        s = slean_rt::containers::tree_map::raw::insert(&cmp, s, name.clone().into_obj(), arts);
+        if import_all || needs_meta {
+            meta_visited.insert(ModKey(name));
+        }
         let (input, l) = fetch_await_m(infos::input(m.clone()), l)?;
         log = l;
         enqueue(non_module, import_all, needs_meta, &input, &mut q);
@@ -4469,9 +4463,9 @@ fn server_setup_body(
 
 /// `setupEditedModule mod header`: like `recFetchPreSetup`, for an edited header: the library's
 /// extra dependencies, the header's import information, its import libraries (transitive imports
-/// when precompiling them, else the precompiled ones), the package's extern libraries when
-/// precompiling imports, and the module's dynlibs and plugins; then the setup with the server
-/// options.
+/// when the module is precompiled, else the precompiled ones), the package's extern libraries
+/// when the module is precompiled, and the module's dynlibs and plugins; then the setup with the
+/// module's options (`leanOptions`).
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.setupEditedModule", world, boxed)]
 pub fn setup_edited_module(
@@ -4606,7 +4600,7 @@ pub fn setup_edited_module(
             let m = ms.get();
             let p = field(field(m, 0), 0).clone();
             let package = crate::config::package::id_q(p).into_obj();
-            let options = md::module_server_options(m).into_obj();
+            let options = md::module_lean_options(m).into_obj();
             server_setup_body(
                 jm,
                 field(m, 1).clone(),
