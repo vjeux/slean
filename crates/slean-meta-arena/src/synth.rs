@@ -1789,8 +1789,10 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
         };
         main(chk, t, max)
     })();
-    // The state before moved back in (the search's dropped): no copy.
+    // The state before moved back in (the search's dropped, its metavariables with it): no copy.
+    let made = saved.created();
     chk.ctx.mctx_mut().exchange(saved);
+    chk.ctx.mctx_mut().forget_created(made);
     mctx(chk).depth = depth;
     let reads = chk.ctx.recorded_reads();
     chk.ctx.set_recorded_reads(outer_reads | reads);

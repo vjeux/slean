@@ -502,6 +502,33 @@ pub struct Snap {
     ltrail: Vec<LevelId>,
     mvar_counter: u64,
     instance_typed: FxHashSet<ExprId>,
+    created: Created,
+}
+
+/// How many metavariables and universe metavariables the engine had made ([`MCtx::created_mvars`]):
+/// a restored context forgets the ones made since (Meta's `SavedState.restore` puts the whole
+/// `MetavarContext` back, its declarations and `mvarCounter` with it), so that the question's
+/// write-back declares only the ones Meta would have.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Created {
+    mvars: usize,
+    levels: usize,
+}
+
+impl Snap {
+    /// How many metavariables the engine had made when the snapshot was taken.
+    pub fn created(&self) -> Created {
+        self.created
+    }
+}
+
+/// A point [`MCtx::rollback`] goes back to.
+#[derive(Clone, Copy, Debug)]
+pub struct Checkpoint {
+    etrail: usize,
+    ltrail: usize,
+    mvar_counter: u64,
+    created: Created,
 }
 
 impl MCtx {
@@ -713,7 +740,23 @@ impl MCtx {
             ltrail: self.ltrail.clone(),
             mvar_counter: self.mvar_counter,
             instance_typed: self.instance_typed.clone(),
+            created: self.created_mark(),
         }
+    }
+
+    /// How many metavariables the engine has made so far ([`MCtx::forget_created`]).
+    pub fn created_mark(&self) -> Created {
+        Created {
+            mvars: self.created.len(),
+            levels: self.created_levels.len(),
+        }
+    }
+
+    /// Forgets the metavariables made since `mark`: their declarations stay (nothing mentions
+    /// them), but the question no longer counts them as made.
+    pub fn forget_created(&mut self, mark: Created) {
+        self.created.truncate(mark.mvars);
+        self.created_levels.truncate(mark.levels);
     }
 
     /// Goes back to `snap` (made by [`MCtx::snapshot`] on this context).
@@ -724,6 +767,7 @@ impl MCtx {
         self.ltrail = snap.ltrail.clone();
         self.mvar_counter = snap.mvar_counter;
         self.instance_typed = snap.instance_typed.clone();
+        self.forget_created(snap.created);
     }
 
     /// Puts `snap`'s state in place and answers the current one ([`MCtx::restore`] and
@@ -736,6 +780,9 @@ impl MCtx {
             ltrail: std::mem::replace(&mut self.ltrail, snap.ltrail),
             mvar_counter: std::mem::replace(&mut self.mvar_counter, snap.mvar_counter),
             instance_typed: std::mem::replace(&mut self.instance_typed, snap.instance_typed),
+            // The search's nodes go back and forth between contexts: what was made is
+            // forgotten where the search ends ([`MCtx::forget_created`]).
+            created: self.created_mark(),
         }
     }
 
@@ -829,19 +876,25 @@ impl MCtx {
     }
 
     /// A point [`MCtx::rollback`] goes back to (Meta's `checkpointDefEq` saves the context).
-    pub fn checkpoint(&self) -> usize {
-        (self.etrail.len() << 32) | self.ltrail.len()
+    pub fn checkpoint(&self) -> Checkpoint {
+        Checkpoint {
+            etrail: self.etrail.len(),
+            ltrail: self.ltrail.len(),
+            mvar_counter: self.mvar_counter,
+            created: self.created_mark(),
+        }
     }
 
-    /// Unassigns what was assigned since `checkpoint` returned `cp`.
-    pub fn rollback(&mut self, cp: usize) {
-        let (e, l) = (cp >> 32, cp & 0xffff_ffff);
-        for m in self.etrail.drain(e..) {
+    /// Goes back to `cp`: what was assigned since unassigned, what was made since forgotten.
+    pub fn rollback(&mut self, cp: Checkpoint) {
+        for m in self.etrail.drain(cp.etrail..) {
             self.evalue.remove(&m);
         }
-        for m in self.ltrail.drain(l..) {
+        for m in self.ltrail.drain(cp.ltrail..) {
             self.lvalue.remove(&m);
         }
+        self.mvar_counter = cp.mvar_counter;
+        self.forget_created(cp.created);
     }
 
     fn assign(&mut self, m: ExprId, v: ExprId) {
