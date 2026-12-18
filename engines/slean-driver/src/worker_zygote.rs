@@ -80,6 +80,9 @@ struct Zygote {
     /// spec 042 FR4: in a fork server's pristine zygote, the import parent of each header (its
     /// imports' names) and its socket. The pristine zygote imports nothing itself.
     parents: Option<std::collections::HashMap<Vec<String>, Parent>>,
+    /// In a pristine zygote, the headers asked for once: a header gets its import parent when it
+    /// is asked again.
+    seen: std::collections::HashSet<Vec<String>>,
     /// The number the next import parent's socket is named with.
     next_parent: usize,
     /// In an import parent, the pristine zygote's socket: where a run goes back to when the
@@ -140,6 +143,7 @@ fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String>
         sigchld,
         workers: Vec::new(),
         parents: idle.map(|_| std::collections::HashMap::new()),
+        seen: std::collections::HashSet::new(),
         next_parent: 0,
         pristine: None,
         retired: false,
@@ -260,7 +264,12 @@ impl Zygote {
         }
         // spec 042 FR2: a worker's import, made here too for the workers forked afterwards.
         if let Some(path) = req.get("preload").and_then(|v| v.as_str()) {
-            preload(Path::new(path));
+            // spec 042 FR4: a fork server's pristine zygote imports nothing: the run it forked for
+            // a header's first run makes its import itself, and the header's import parent, if it
+            // is asked again, makes it then.
+            if self.parents.is_none() {
+                preload(Path::new(path));
+            }
             return None;
         }
         let args: Option<Vec<String>> = req.get("args").and_then(|a| {
@@ -314,7 +323,19 @@ impl Zygote {
                 .find_map(|u| file_of_arg(u, Path::new(cwd)))
                 .and_then(|f| slean_lean::env::pack_read::header_key(&f));
             match key {
-                Some(key) => return self.to_import_parent(conn, key),
+                // A header asked for the first time gets no import parent: its run is forked from
+                // here and makes its import itself (on the parts built ahead above), which ends
+                // with it. A cold `lake build`'s modules each have a header of their own, and an
+                // import parent kept for one run held its import for nothing (perf-jit's batteries
+                // build at -j 12 kept 21 of them, 4.2 GB of its 6.3 GB peak); a header asked again
+                // (an edited file's, a server's next run) gets one, which its later runs share.
+                Some(key)
+                    if self.parents.as_ref().is_some_and(|p| p.contains_key(&key))
+                        || !self.seen.insert(key.clone()) =>
+                {
+                    return self.to_import_parent(conn, key);
+                }
+                Some(_) => {}
                 None => {
                     answer(
                         &conn,
