@@ -113,6 +113,9 @@ fn pair(a: V, b: V) -> (u32, u32) {
 /// opaque constant before unfolding them.
 const ABBREV_PROBE: u64 = 1024;
 
+/// Steps of Lean's lazy delta reduction replayed for its refusals, at most (spec 014 FR42).
+const REPLAY_STEPS: u32 = 32;
+
 /// Steps for comparing the arguments of two applications of the same regular definition
 /// before reducing either side ([`Vk::def_eq_core`]).
 const EARLY_PROBE: u64 = 16384;
@@ -336,6 +339,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                         if !self.open(t) && !self.open(s) {
                             self.refuse_as_lean(t)?;
                             self.refuse_as_lean(s)?;
+                            if !matches!(h, ReducibilityHints::Regular(_)) {
+                                self.refuse_unfolded_as_lean(t, s)?;
+                            }
                         }
                         return Ok(true);
                     }
@@ -756,6 +762,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                             let (t0, s0) = (*t_n, *s_n);
                             let r = self.probe(ABBREV_PROBE, |k| k.def_eq_args(t0, s0))?;
                             if r == Some(true) {
+                                self.refuse_unfolded_as_lean(t0, s0)?;
                                 return Ok(Status::Equal);
                             }
                             self.deq_fail.insert(key, ());
@@ -789,6 +796,93 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             self.probe(ABBREV_PROBE, |k| k.reduce_nat(v))?;
         }
         Ok(())
+    }
+
+    /// spec 014 FR42: Lean's kernel compares the arguments of a common head first only for a regular
+    /// definition. It unfolds both sides of a common abbreviation (a projection function such as
+    /// `HPow.hPow`), and the unfolding can reach a built-in `Nat` operation, which it evaluates and
+    /// can refuse. Where this kernel settled such a comparison by the arguments, and a side holds a
+    /// numeral as large as Lean's limits refuse in an operation ([`Self::holds_big_nat`]), Lean's
+    /// lazy delta reduction is replayed on a small budget ([`Self::replay_lazy_delta`]) for its
+    /// refusals only.
+    fn refuse_unfolded_as_lean(&mut self, t: V, s: V) -> R<()> {
+        if self.open(t) || self.open(s) || !(self.holds_big_nat(t, 3) || self.holds_big_nat(s, 3)) {
+            return Ok(());
+        }
+        self.probe(ABBREV_PROBE, |k| k.replay_lazy_delta(t, s))?;
+        Ok(())
+    }
+
+    /// Lean's `lazy_delta_reduction` of closed `t` and `s` (src/kernel/type_checker.cpp), for at
+    /// most [`REPLAY_STEPS`] steps and without this kernel's shortcuts: a side that applies a built-in
+    /// `Nat` operation is evaluated at the top of each step ([`Self::refuse_as_lean`]); otherwise the
+    /// side of the greater height unfolds, or both, after their arguments for a common regular head.
+    /// It ends when the two sides meet, or where Lean's would leave lazy delta reduction.
+    fn replay_lazy_delta(&mut self, mut t: V, mut s: V) -> R<()> {
+        for _ in 0..REPLAY_STEPS {
+            if self.quick(t, s)? == Some(true) {
+                return Ok(());
+            }
+            for v in [t, s] {
+                if self.is_refusable_nat_op_app(v) {
+                    return self.refuse_as_lean(v);
+                }
+            }
+            match (
+                self.delta_info(t).map(|(_, h)| h),
+                self.delta_info(s).map(|(_, h)| h),
+            ) {
+                (None, None) => return Ok(()),
+                (Some(_), None) => match self.unfold_proj_app(s)? {
+                    Some(u) => s = u,
+                    None => t = self.unfold_whnf_core(t)?,
+                },
+                (None, Some(_)) => match self.unfold_proj_app(t)? {
+                    Some(u) => t = u,
+                    None => s = self.unfold_whnf_core(s)?,
+                },
+                (Some(ht), Some(hs)) => {
+                    let c = compare_hints(ht, hs);
+                    if c < 0 {
+                        t = self.unfold_whnf_core(t)?;
+                    } else if c > 0 {
+                        s = self.unfold_whnf_core(s)?;
+                    } else {
+                        if let (Some((ct, _, _)), Some((cs, _, _))) =
+                            (self.const_head(t), self.const_head(s))
+                            && ct == cs
+                            && matches!(ht, ReducibilityHints::Regular(_))
+                            && self.def_eq_args(t, s)?
+                        {
+                            return Ok(());
+                        }
+                        t = self.unfold_whnf_core(t)?;
+                        s = self.unfold_whnf_core(s)?;
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Whether `v`, or an argument of it to `depth` applications, is a `Nat` literal that Lean's
+    /// limits can refuse in an operation: a `Nat.pow` count from `LEAN_NAT_MAX_SIZE` / 8 (its result
+    /// too large) or 2^32, or one of more than half `LEAN_NAT_MAX_SIZE` bytes (a product too large).
+    fn holds_big_nat(&self, v: V, depth: u32) -> bool {
+        let max = crate::tc::nat_max_size();
+        match self.tag(v) {
+            // A literal from 2^64 on is past every count.
+            Tag::NatBig => true,
+            Tag::Nat => {
+                let count = (max / 8).min(1 << 32) as u64;
+                self.nat_small(v).is_some_and(|x| x >= count) || crate::tc::WORD_NAT_BYTES > max / 2
+            }
+            Tag::App if depth > 0 => {
+                let (_, k) = self.head(v);
+                (0..k).any(|i| self.holds_big_nat(self.arg(v, i), depth - 1))
+            }
+            _ => false,
+        }
     }
 
     /// `lazy_delta_reduction`; updates both sides even when it returns `None`.
@@ -1393,8 +1487,9 @@ mod tests {
     }
 
     /// spec 014 FR42: a comparison settled by its arguments (the early argument probe, FR34's
-    /// argument probe) or by the other side's unfolding (FR34's wait) still refuses a `Nat.pow`
-    /// or `Nat.shiftLeft` whose count Lean's kernel refuses to evaluate (Lean v4.37's
+    /// argument probe, lazy delta's probe of an abbreviation's arguments) or by the other side's
+    /// unfolding (FR34's wait) still refuses a `Nat.pow` or `Nat.shiftLeft` whose count Lean's
+    /// kernel refuses to evaluate, also one an abbreviation unfolds to (Lean v4.37's
     /// tests/elab/bitvec_huge_width), and accepts the same shapes with a small count.
     #[test]
     fn a_comparison_by_arguments_refuses_what_lean_s_evaluation_refuses() {
@@ -1419,6 +1514,11 @@ mod tests {
                 n(&mut b, NameId::ANONYMOUS, "big"),
                 n(&mut b, NameId::ANONYMOUS, "small"),
                 n(&mut b, NameId::ANONYMOUS, "x"),
+            );
+            let (pow_a, id_r, id_r2) = (
+                n(&mut b, NameId::ANONYMOUS, "powA"),
+                n(&mut b, NameId::ANONYMOUS, "idR"),
+                n(&mut b, NameId::ANONYMOUS, "idR2"),
             );
             let one = b.mk_succ(LevelId::ZERO);
             let ty = b.mk_sort(one);
@@ -1450,6 +1550,17 @@ mod tests {
             let nine_plus_one = b.mk_apps(c_add, &[l9, l1]);
             let pow_huge = b.mk_apps(c_pow, &[l2, huge]);
             let pow_ten = b.mk_apps(c_pow, &[l2, l10]);
+            // `fun x y => Nat.pow x y` and `fun x => x`.
+            let pow_body = {
+                let (v1, v0) = (b.mk_bvar(1), b.mk_bvar(0));
+                let p = b.mk_apps(c_pow, &[v1, v0]);
+                let l = b.mk_lam(x, e_nat, p, d);
+                b.mk_lam(x, e_nat, l, d)
+            };
+            let id_body = {
+                let v0 = b.mk_bvar(0);
+                b.mk_lam(x, e_nat, v0, d)
+            };
             let cval = |name, ty| ConstantVal {
                 name,
                 level_params: vec![],
@@ -1497,7 +1608,27 @@ mod tests {
                 })),
                 def(big, e_nat, pow_huge, 2),
                 def(small, e_nat, pow_ten, 2),
+                // An abbreviation, as `HPow.hPow` is: Lean's kernel unfolds it without comparing
+                // its arguments.
+                ExportDecl::Constant(ConstantInfo::Defn(DefinitionVal {
+                    cval: cval(pow_a, nat2),
+                    value: pow_body,
+                    hints: ReducibilityHints::Abbrev,
+                    safety: DefinitionSafety::Safe,
+                    all: vec![pow_a],
+                })),
+                def(id_r, nat_nat, id_body, 1),
+                def(id_r2, nat_nat, id_body, 1),
             ];
+            let (c_pow_a, c_id_r, c_id_r2) = (
+                b.mk_const(pow_a, LevelsId::EMPTY),
+                b.mk_const(id_r, LevelsId::EMPTY),
+                b.mk_const(id_r2, LevelsId::EMPTY),
+            );
+            let pow_a_huge = b.mk_apps(c_pow_a, &[l2, huge]);
+            let pow_a_ten = b.mk_apps(c_pow_a, &[l2, l10]);
+            let pow_a_sum_huge = b.mk_apps(c_pow_a, &[one_plus_one, huge]);
+            let pow_a_sum_ten = b.mk_apps(c_pow_a, &[one_plus_one, l10]);
             let e_big = b.mk_const(big, LevelsId::EMPTY);
             let e_small = b.mk_const(small, LevelsId::EMPTY);
             // (left, right, whether Lean's kernel refuses to evaluate a side)
@@ -1520,8 +1651,24 @@ mod tests {
                 (pow_huge, e_big, true),
                 (e_big, pow_huge, true),
                 (pow_ten, e_small, false),
+                // The early argument probe on an abbreviation: `powA (1 + 1) 4294967296 =?= powA 2
+                // 4294967296`, where Lean's kernel unfolds both sides to `Nat.pow`.
+                (pow_a_sum_huge, pow_a_huge, true),
+                (pow_a_sum_ten, pow_a_ten, false),
+                // Lazy delta's probe of an abbreviation's arguments, once `idR` and `idR2` unfolded.
+                (
+                    b.mk_app(c_id_r, pow_a_sum_huge),
+                    b.mk_app(c_id_r2, pow_a_huge),
+                    true,
+                ),
+                (
+                    b.mk_app(c_id_r, pow_a_sum_ten),
+                    b.mk_app(c_id_r2, pow_a_ten),
+                    false,
+                ),
                 // The same term on both sides: Lean's kernel does not evaluate it either.
                 (pow_huge, pow_huge, false),
+                (pow_a_huge, pow_a_huge, false),
             ];
             (decls, cases)
         };
