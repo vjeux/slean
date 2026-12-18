@@ -590,8 +590,6 @@ fn with_core_ctx<R>(
 /// macro stack, error recovery, fixed elaborators, options, open declarations and level names).
 #[lean_obj::lean_export("Lean.Elab.Term.withSavedContext", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn with_saved_context(m: &mut TermM<'_>, saved_ctx: SavedContext, x: Obj) -> TermResult<Obj> {
-    // version-diff 4.35..4.36 (V4_36): `Core.Context.setOptions` updates the option flags from
-    // v4.36 (`lean_types::compat`).
     with_saved_context_r(m, &saved_ctx, |m| run(m, &x))
 }
 

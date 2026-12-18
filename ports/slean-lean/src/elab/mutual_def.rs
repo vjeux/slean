@@ -2896,8 +2896,6 @@ pub fn term_elab_mutual_def(
     sc: lean_types::lean::elab::command::scope::Scope,
     views: LArray<DefView>,
 ) -> Result<()> {
-    // version-diff 4.35..4.36 (V4_36): the original kind of a public theorem is recorded from v4.36
-    // in elab_mutual_def_elab_async (`if_ge_4_36!`).
     // Held on v4.37 (it records each body's `DeclValueInfo` there): Rust callers reach the compiled
     // original.
     {
