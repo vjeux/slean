@@ -3,7 +3,7 @@
 //! script, an executable or, for tests, a library), `lean` on a file, and packing, unpacking and
 //! uploading a package's build archive. Lake code is not under a heartbeat budget.
 //!
-//! Layouts: a `Package` holds `baseName` (1), `buildArchive` (21) among its 24 fields; a `LogIO`
+//! Layouts: a `Package` holds `baseName` (1), `buildArchive` (22) among its 25 fields; a `LogIO`
 //! result is an `EResult` (see `crate::util::elog`); `LakeT IO` takes the `Lake.Context`, which
 //! is the workspace (an `Opaque` single-field structure).
 
@@ -101,7 +101,7 @@ pub fn upload_release(pkg: Obj, tag: LString, log: Obj) -> Obj {
         &format!(
             "uploading {}:{}",
             tag.as_str(),
-            LString::cast_ref(field(&pkg, 21)).as_str()
+            LString::cast_ref(field(&pkg, 22)).as_str()
         ),
     );
     let mut args: Vec<LString> = [
@@ -261,7 +261,7 @@ enum Driver {
 /// The driver `driver` of `pkg` (a script, then an executable, then, when `lib`, a library).
 fn find_driver(pkg: &Obj, driver: &LString, lib: bool) -> Option<Driver> {
     let n = Name::from_obj(string_to_name(driver.clone()));
-    let script = name_map_find_q(Obj::boxed(0), field(pkg, 18), &n);
+    let script = name_map_find_q(Obj::boxed(0), field(pkg, 19), &n);
     if let Some(s) = LOption::<Obj>::cast_ref(&script).get() {
         return Some(Driver::Script(s.clone()));
     }
@@ -353,7 +353,7 @@ pub fn package_test(
     ctx: &Obj,
 ) -> Result<u32, IoError> {
     let cfg_args = pkg_test_driver_args(&pkg);
-    let driver = LString::cast_ref(field(&pkg, 22)).clone();
+    let driver = LString::cast_ref(field(&pkg, 23)).clone();
     run_driver(pkg, "test", driver, cfg_args, args, build_config, ctx)
 }
 
@@ -366,7 +366,7 @@ pub fn package_lint(
     ctx: &Obj,
 ) -> Result<u32, IoError> {
     let cfg_args = pkg_lint_driver_args(&pkg);
-    let driver = LString::cast_ref(field(&pkg, 23)).clone();
+    let driver = LString::cast_ref(field(&pkg, 24)).clone();
     run_driver(pkg, "lint", driver, cfg_args, args, build_config, ctx)
 }
 

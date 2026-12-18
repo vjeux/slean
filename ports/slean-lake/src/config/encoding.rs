@@ -11,6 +11,12 @@ use lean_obj::Obj;
 
 lean_obj::import! {
     fn array_inst_beq(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Array_instBEq";
+    fn lake_cache_service_reservoir_config_api_endpoint_inst_config_field(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_CacheServiceReservoirConfig_apiEndpoint_instConfigField";
+    fn lake_cache_service_reservoir_config_inst_empty_collection(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_CacheServiceReservoirConfig_instEmptyCollection";
+    fn lake_cache_service_s3_config_artifact_endpoint_inst_config_field(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_CacheServiceS3Config_artifactEndpoint_instConfigField";
+    fn lake_cache_service_s3_config_has_package_scopes_inst_config_field(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_CacheServiceS3Config_hasPackageScopes_instConfigField";
+    fn lake_cache_service_s3_config_inst_empty_collection(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_CacheServiceS3Config_instEmptyCollection";
+    fn lake_cache_service_s3_config_revision_endpoint_inst_config_field(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_CacheServiceS3Config_revisionEndpoint_instConfigField";
     fn lake_input_dir_config_filter_inst_config_field(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_InputDirConfig_filter_instConfigField";
     fn lake_input_dir_config_inst_empty_collection(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_InputDirConfig_instEmptyCollection";
     fn lake_input_dir_config_path_inst_config_field(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_InputDirConfig_path_instConfigField";
@@ -49,6 +55,8 @@ lean_obj::import! {
     fn lake_package_config_builtin_lint_q_inst_config_field(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_PackageConfig_builtinLint_x3f_instConfigField";
     fn lake_package_config_checks_inst_config_field(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_PackageConfig_checks_instConfigField";
     fn lake_package_config_description_inst_config_field(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_PackageConfig_description_instConfigField";
+    fn lake_package_config_download_cache_service_inst_config_field(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_PackageConfig_downloadCacheService_instConfigField";
+    fn lake_package_config_download_cache_service_q_inst_config_field(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_PackageConfig_downloadCacheService_x3f_instConfigField";
     fn lake_package_config_enable_artifact_cache_inst_config_field(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_PackageConfig_enableArtifactCache_instConfigField";
     fn lake_package_config_enable_artifact_cache_q_inst_config_field(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_PackageConfig_enableArtifactCache_x3f_instConfigField";
     fn lake_package_config_extra_dep_targets_inst_config_field(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_PackageConfig_extraDepTargets_instConfigField";
@@ -123,14 +131,6 @@ lean_obj::global! {
     pub static LAKE_CACHE_CONFIG_INST_DECODE_TOML: lean_obj::Obj = "l_Lake_CacheConfig_instDecodeToml";
     pub static LAKE_CACHE_CONFIG_INST_EMPTY_COLLECTION: lean_obj::Obj = "l_Lake_CacheConfig_instEmptyCollection";
     pub static LAKE_CACHE_CONFIG_SERVICE_INST_CONFIG_FIELD: lean_obj::Obj = "l_Lake_CacheConfig_service_instConfigField";
-    pub static LAKE_CACHE_SERVICE_CONFIG_API_ENDPOINT_INST_CONFIG_FIELD: lean_obj::Obj = "l_Lake_CacheServiceConfig_apiEndpoint_instConfigField";
-    pub static LAKE_CACHE_SERVICE_CONFIG_ARTIFACT_ENDPOINT_INST_CONFIG_FIELD: lean_obj::Obj = "l_Lake_CacheServiceConfig_artifactEndpoint_instConfigField";
-    pub static LAKE_CACHE_SERVICE_CONFIG_INST_DECODE_TOML: lean_obj::Obj = "l_Lake_CacheServiceConfig_instDecodeToml";
-    pub static LAKE_CACHE_SERVICE_CONFIG_INST_EMPTY_COLLECTION: lean_obj::Obj = "l_Lake_CacheServiceConfig_instEmptyCollection";
-    pub static LAKE_CACHE_SERVICE_CONFIG_KIND_INST_CONFIG_FIELD: lean_obj::Obj = "l_Lake_CacheServiceConfig_kind_instConfigField";
-    pub static LAKE_CACHE_SERVICE_CONFIG_NAME_INST_CONFIG_FIELD: lean_obj::Obj = "l_Lake_CacheServiceConfig_name_instConfigField";
-    pub static LAKE_CACHE_SERVICE_CONFIG_REVISION_ENDPOINT_INST_CONFIG_FIELD: lean_obj::Obj = "l_Lake_CacheServiceConfig_revisionEndpoint_instConfigField";
-    pub static LAKE_CACHE_SERVICE_CONFIG_TYPE_INST_CONFIG_FIELD: lean_obj::Obj = "l_Lake_CacheServiceConfig_type_instConfigField";
     pub static LAKE_LAKE_CONFIG_CACHE_INST_CONFIG_FIELD: lean_obj::Obj = "l_Lake_LakeConfig_cache_instConfigField";
     pub static LAKE_LAKE_CONFIG_INST_EMPTY_COLLECTION: lean_obj::Obj = "l_Lake_LakeConfig_instEmptyCollection";
     pub static LAKE_LEAN_CONFIG_ALLOW_NON_MODULES_INST_CONFIG_FIELD: lean_obj::Obj = "l_Lake_LeanConfig_allowNonModules_instConfigField";
@@ -162,7 +162,7 @@ lean_obj::global! {
     pub static LAKE_INST_DECODE_TOML_ARRAY_LEAN_OPTION: lean_obj::Obj = "l_Lake_instDecodeTomlArrayLeanOption";
     pub static LAKE_INST_DECODE_TOML_BACKEND: lean_obj::Obj = "l_Lake_instDecodeTomlBackend";
     pub static LAKE_INST_DECODE_TOML_BUILD_TYPE: lean_obj::Obj = "l_Lake_instDecodeTomlBuildType";
-    pub static LAKE_INST_DECODE_TOML_CACHE_SERVICE_KIND: lean_obj::Obj = "l_Lake_instDecodeTomlCacheServiceKind";
+    pub static LAKE_INST_DECODE_TOML_CACHE_SERVICE_MAP: lean_obj::Obj = "l_Lake_instDecodeTomlCacheServiceMap";
     pub static LAKE_INST_DECODE_TOML_PARTIAL_BUILD_KEY: lean_obj::Obj = "l_Lake_instDecodeTomlPartialBuildKey";
     pub static LAKE_INST_DECODE_TOML_PATH_PAT_DESCR: lean_obj::Obj = "l_Lake_instDecodeTomlPathPatDescr";
     pub static LAKE_INST_DECODE_TOML_STD_VER: lean_obj::Obj = "l_Lake_instDecodeTomlStdVer";
@@ -199,55 +199,55 @@ lean_obj::global! {
     pub static TOML_ENC_INST_TO_TOML_Q_PATH_PAT_DESCR: lean_obj::Obj = "l___private_Lake_CLI_Translate_Toml_0__Lake_instToToml_x3fPathPatDescr";
 }
 
-/// `Lake.CacheServiceConfig`'s Lean fields, TOML table and TOML decoder (spec 016).
+/// `Lake.CacheServiceS3Config`'s TOML decoder (v4.37, `gen_service_toml_decoders%`; one
+/// parameter, the service's name).
 #[allow(dead_code)]
 #[derive(lean_obj_macros::LakeConfig)]
-#[lake(export, config = "Lake.CacheServiceConfig")]
-#[lake(decode_toml(t: lean_obj::Obj, es: lean_obj::LArray<lean_obj::Obj>))]
-#[lake(empty = LAKE_CACHE_SERVICE_CONFIG_INST_EMPTY_COLLECTION)]
-struct CacheServiceConfig {
+#[lake(export(decode_toml(boxed)), config = "Lake.CacheServiceS3Config")]
+#[lake(decode_toml(x_1: &lean_obj::Obj, t: lean_obj::Obj, es: lean_obj::LArray<lean_obj::Obj>))]
+#[lake(empty = lake_cache_service_s3_config_inst_empty_collection(&x_1.clone()))]
+struct CacheServiceS3Config {
     #[lake(
         decode = set(
             dec = LAKE_TOML_VALUE_INST_DECODE_TOML_STRING,
-            field = LAKE_CACHE_SERVICE_CONFIG_NAME_INST_CONFIG_FIELD,
-        ),
-    )]
-    name: (),
-    #[lake(
-        decode = set(
-            dec = LAKE_INST_DECODE_TOML_CACHE_SERVICE_KIND,
-            field = LAKE_CACHE_SERVICE_CONFIG_KIND_INST_CONFIG_FIELD,
-        ),
-    )]
-    kind: (),
-    #[lake(
-        decode = set(
-            dec = LAKE_INST_DECODE_TOML_CACHE_SERVICE_KIND,
-            field = LAKE_CACHE_SERVICE_CONFIG_TYPE_INST_CONFIG_FIELD,
-        ),
-    )]
-    r#type: (),
-    #[lake(
-        decode = set(
-            dec = LAKE_TOML_VALUE_INST_DECODE_TOML_STRING,
-            field = LAKE_CACHE_SERVICE_CONFIG_API_ENDPOINT_INST_CONFIG_FIELD,
-        ),
-    )]
-    api_endpoint: (),
-    #[lake(
-        decode = set(
-            dec = LAKE_TOML_VALUE_INST_DECODE_TOML_STRING,
-            field = LAKE_CACHE_SERVICE_CONFIG_ARTIFACT_ENDPOINT_INST_CONFIG_FIELD,
+            field = lake_cache_service_s3_config_artifact_endpoint_inst_config_field(&x_1.clone()),
         ),
     )]
     artifact_endpoint: (),
     #[lake(
         decode = set(
             dec = LAKE_TOML_VALUE_INST_DECODE_TOML_STRING,
-            field = LAKE_CACHE_SERVICE_CONFIG_REVISION_ENDPOINT_INST_CONFIG_FIELD,
+            field = lake_cache_service_s3_config_revision_endpoint_inst_config_field(&x_1.clone()),
         ),
     )]
     revision_endpoint: (),
+    #[lake(
+        decode = set(
+            dec = LAKE_TOML_VALUE_INST_DECODE_TOML_BOOL,
+            field = lake_cache_service_s3_config_has_package_scopes_inst_config_field(&x_1.clone()),
+        ),
+    )]
+    has_package_scopes: (),
+}
+
+/// `Lake.CacheServiceReservoirConfig`'s TOML decoder (v4.37, `gen_service_toml_decoders%`; one
+/// parameter, the service's name).
+#[allow(dead_code)]
+#[derive(lean_obj_macros::LakeConfig)]
+#[lake(
+    export(decode_toml(boxed)),
+    config = "Lake.CacheServiceReservoirConfig"
+)]
+#[lake(decode_toml(x_1: &lean_obj::Obj, t: lean_obj::Obj, es: lean_obj::LArray<lean_obj::Obj>))]
+#[lake(empty = lake_cache_service_reservoir_config_inst_empty_collection(&x_1.clone()))]
+struct CacheServiceReservoirConfig {
+    #[lake(
+        decode = set(
+            dec = LAKE_TOML_VALUE_INST_DECODE_TOML_STRING,
+            field = lake_cache_service_reservoir_config_api_endpoint_inst_config_field(&x_1.clone()),
+        ),
+    )]
+    api_endpoint: (),
 }
 
 /// `Lake.CacheConfig`'s Lean fields, TOML table and TOML decoder (spec 016).
@@ -273,10 +273,7 @@ struct CacheConfig {
     default_upload_service: (),
     #[lake(
         decode = set(
-            dec = lake_toml_value_inst_decode_toml_array(
-                _,
-                LAKE_CACHE_SERVICE_CONFIG_INST_DECODE_TOML,
-            ),
+            dec = LAKE_INST_DECODE_TOML_CACHE_SERVICE_MAP,
             field = LAKE_CACHE_CONFIG_SERVICE_INST_CONFIG_FIELD,
         ),
     )]
@@ -3182,6 +3179,43 @@ struct PackageConfig {
     prefer_release_build: (),
     #[lake(
         get = rt::field(&cfg, 12),
+        decl = opt(enc = lean_enc_inst_to_lean_of_quote(
+            _,
+            &rt::name("term"),
+            &lean_inst_quote_of_coe_htctt_syntax_cons_syntax_node_kind_nil(
+                _,
+                &LEAN_STR_LIT_KIND,
+                &rt::name("term"),
+                LEAN_INST_QUOTE_STRING_STR_LIT_KIND,
+                inst_coe_htct_of_coe_htc(
+                    _,
+                    _,
+                    inst_coe_htc_of_coe_otc(
+                        _,
+                        _,
+                        inst_coe_otc_of_coe_tc(
+                            _,
+                            _,
+                            inst_coe_tc_of_coe_1(_, _, LEAN_T_SYNTAX_INST_COE_STR_LIT_TERM),
+                        ),
+                    ),
+                ),
+            ),
+        )),
+        toml = smart(
+            inst = lake_toml_table_inst_smart_insert_option_of_to_toml(_, LAKE_INST_TO_TOML_STRING),
+        ),
+        decode = set(
+            dec = lake_inst_decode_toml_option(_, LAKE_TOML_VALUE_INST_DECODE_TOML_STRING),
+            field = lake_package_config_download_cache_service_inst_config_field(
+                &x_1.clone(),
+                &x_2.clone(),
+            ),
+        ),
+    )]
+    download_cache_service: (),
+    #[lake(
+        get = rt::field(&cfg, 13),
         field = lake_package_config_test_driver_inst_config_field(&x_1.clone(), &x_2.clone()),
         decl = d(
             enc = lean_enc_inst_to_lean_of_quote(
@@ -3228,7 +3262,7 @@ struct PackageConfig {
     )]
     test_driver: (),
     #[lake(
-        get = rt::field(&cfg, 13),
+        get = rt::field(&cfg, 14),
         field = lake_package_config_test_driver_args_inst_config_field(&x_1.clone(), &x_2.clone()),
         decl = d(
             enc = lean_enc_inst_to_lean_array_mk_str1(
@@ -3285,7 +3319,7 @@ struct PackageConfig {
     )]
     test_driver_args: (),
     #[lake(
-        get = rt::field(&cfg, 14),
+        get = rt::field(&cfg, 15),
         field = lake_package_config_lint_driver_inst_config_field(&x_1.clone(), &x_2.clone()),
         decl = d(
             enc = lean_enc_inst_to_lean_of_quote(
@@ -3332,7 +3366,7 @@ struct PackageConfig {
     )]
     lint_driver: (),
     #[lake(
-        get = rt::field(&cfg, 15),
+        get = rt::field(&cfg, 16),
         field = lake_package_config_lint_driver_args_inst_config_field(&x_1.clone(), &x_2.clone()),
         decl = d(
             enc = lean_enc_inst_to_lean_array_mk_str1(
@@ -3389,7 +3423,7 @@ struct PackageConfig {
     )]
     lint_driver_args: (),
     #[lake(
-        get = rt::field(&cfg, 16),
+        get = rt::field(&cfg, 17),
         field = lake_package_config_version_inst_config_field(&x_1.clone(), &x_2.clone()),
         decl = d(
             enc = LEAN_ENC_INST_TO_LEAN_LEAN_VER_MK_STR1,
@@ -3414,7 +3448,7 @@ struct PackageConfig {
     )]
     version: (),
     #[lake(
-        get = rt::field(&cfg, 17),
+        get = rt::field(&cfg, 18),
         decl = to_lean_opt(
             enc = lean_enc_inst_to_lean_q_pattern_of_pattern_descr(
                 _,
@@ -3444,7 +3478,7 @@ struct PackageConfig {
     )]
     version_tags: (),
     #[lake(
-        get = rt::field(&cfg, 18),
+        get = rt::field(&cfg, 19),
         field = lake_package_config_description_inst_config_field(&x_1.clone(), &x_2.clone()),
         decl = d(
             enc = lean_enc_inst_to_lean_of_quote(
@@ -3491,7 +3525,7 @@ struct PackageConfig {
     )]
     description: (),
     #[lake(
-        get = rt::field(&cfg, 19),
+        get = rt::field(&cfg, 20),
         field = lake_package_config_keywords_inst_config_field(&x_1.clone(), &x_2.clone()),
         decl = d(
             enc = lean_enc_inst_to_lean_array_mk_str1(
@@ -3548,7 +3582,7 @@ struct PackageConfig {
     )]
     keywords: (),
     #[lake(
-        get = rt::field(&cfg, 20),
+        get = rt::field(&cfg, 21),
         field = lake_package_config_homepage_inst_config_field(&x_1.clone(), &x_2.clone()),
         decl = d(
             enc = lean_enc_inst_to_lean_of_quote(
@@ -3595,7 +3629,7 @@ struct PackageConfig {
     )]
     homepage: (),
     #[lake(
-        get = rt::field(&cfg, 21),
+        get = rt::field(&cfg, 22),
         field = lake_package_config_license_inst_config_field(&x_1.clone(), &x_2.clone()),
         decl = d(
             enc = lean_enc_inst_to_lean_of_quote(
@@ -3642,7 +3676,7 @@ struct PackageConfig {
     )]
     license: (),
     #[lake(
-        get = rt::field(&cfg, 22),
+        get = rt::field(&cfg, 23),
         field = lake_package_config_license_files_inst_config_field(&x_1.clone(), &x_2.clone()),
         decl = d(
             enc = lean_enc_inst_to_lean_array_mk_str1(_, LEAN_ENC_INST_TO_LEAN_FILE_PATH_MK_STR1),
@@ -3662,7 +3696,7 @@ struct PackageConfig {
     )]
     license_files: (),
     #[lake(
-        get = rt::field(&cfg, 23),
+        get = rt::field(&cfg, 24),
         field = lake_package_config_readme_file_inst_config_field(&x_1.clone(), &x_2.clone()),
         decl = d(
             enc = LEAN_ENC_INST_TO_LEAN_FILE_PATH_MK_STR1,
@@ -3700,21 +3734,6 @@ struct PackageConfig {
     )]
     reservoir: (),
     #[lake(
-        get = rt::field(&cfg, 24),
-        decl = opt(enc = LEAN_ENC_INST_TO_LEAN_BOOL_MK_STR1),
-        toml = smart(
-            inst = lake_toml_table_inst_smart_insert_option_of_to_toml(_, LAKE_INST_TO_TOML_BOOL),
-        ),
-        decode = set(
-            dec = lake_inst_decode_toml_option(_, LAKE_TOML_VALUE_INST_DECODE_TOML_BOOL),
-            field = lake_package_config_enable_artifact_cache_q_inst_config_field(
-                &x_1.clone(),
-                &x_2.clone(),
-            ),
-        ),
-    )]
-    enable_artifact_cache_q: (),
-    #[lake(
         get = rt::field(&cfg, 25),
         decl = opt(enc = LEAN_ENC_INST_TO_LEAN_BOOL_MK_STR1),
         toml = smart(
@@ -3722,13 +3741,28 @@ struct PackageConfig {
         ),
         decode = set(
             dec = lake_inst_decode_toml_option(_, LAKE_TOML_VALUE_INST_DECODE_TOML_BOOL),
-            field = lake_package_config_restore_all_artifacts_q_inst_config_field(
+            field = lake_package_config_enable_artifact_cache_inst_config_field(
                 &x_1.clone(),
                 &x_2.clone(),
             ),
         ),
     )]
-    restore_all_artifacts_q: (),
+    enable_artifact_cache: (),
+    #[lake(
+        get = rt::field(&cfg, 26),
+        decl = opt(enc = LEAN_ENC_INST_TO_LEAN_BOOL_MK_STR1),
+        toml = smart(
+            inst = lake_toml_table_inst_smart_insert_option_of_to_toml(_, LAKE_INST_TO_TOML_BOOL),
+        ),
+        decode = set(
+            dec = lake_inst_decode_toml_option(_, LAKE_TOML_VALUE_INST_DECODE_TOML_BOOL),
+            field = lake_package_config_restore_all_artifacts_inst_config_field(
+                &x_1.clone(),
+                &x_2.clone(),
+            ),
+        ),
+    )]
+    restore_all_artifacts: (),
     #[lake(
         get = rt::scalar_u8(&cfg, 4),
         field =
@@ -3769,20 +3803,19 @@ struct PackageConfig {
     )]
     allow_import_all: (),
     #[lake(
-        get = rt::field(&cfg, 26),
+        get = rt::field(&cfg, 27),
         decl = opt(enc = LEAN_ENC_INST_TO_LEAN_BOOL_MK_STR1),
         toml = smart(
             inst = lake_toml_table_inst_smart_insert_option_of_to_toml(_, LAKE_INST_TO_TOML_BOOL),
         ),
         decode = set(
             dec = lake_inst_decode_toml_option(_, LAKE_TOML_VALUE_INST_DECODE_TOML_BOOL),
-            field =
-                lake_package_config_builtin_lint_q_inst_config_field(&x_1.clone(), &x_2.clone()),
+            field = lake_package_config_builtin_lint_inst_config_field(&x_1.clone(), &x_2.clone()),
         ),
     )]
-    builtin_lint_q: (),
+    builtin_lint: (),
     #[lake(
-        get = rt::field(&cfg, 27),
+        get = rt::field(&cfg, 28),
         field = lake_package_config_checks_inst_config_field(&x_1.clone(), &x_2.clone()),
         decl = d(
             enc = lean_enc_inst_to_lean_array_mk_str1(
@@ -4573,29 +4606,40 @@ struct PackageConfig {
     test_runner: (),
     #[lake(
         decode = set(
-            dec = lake_inst_decode_toml_option(_, LAKE_TOML_VALUE_INST_DECODE_TOML_BOOL),
-            field = lake_package_config_enable_artifact_cache_inst_config_field(
+            dec = lake_inst_decode_toml_option(_, LAKE_TOML_VALUE_INST_DECODE_TOML_STRING),
+            field = lake_package_config_download_cache_service_q_inst_config_field(
                 &x_1.clone(),
                 &x_2.clone(),
             ),
         ),
     )]
-    enable_artifact_cache: (),
+    download_cache_service_q: (),
     #[lake(
         decode = set(
             dec = lake_inst_decode_toml_option(_, LAKE_TOML_VALUE_INST_DECODE_TOML_BOOL),
-            field = lake_package_config_restore_all_artifacts_inst_config_field(
+            field = lake_package_config_enable_artifact_cache_q_inst_config_field(
                 &x_1.clone(),
                 &x_2.clone(),
             ),
         ),
     )]
-    restore_all_artifacts: (),
+    enable_artifact_cache_q: (),
     #[lake(
         decode = set(
             dec = lake_inst_decode_toml_option(_, LAKE_TOML_VALUE_INST_DECODE_TOML_BOOL),
-            field = lake_package_config_builtin_lint_inst_config_field(&x_1.clone(), &x_2.clone()),
+            field = lake_package_config_restore_all_artifacts_q_inst_config_field(
+                &x_1.clone(),
+                &x_2.clone(),
+            ),
         ),
     )]
-    builtin_lint: (),
+    restore_all_artifacts_q: (),
+    #[lake(
+        decode = set(
+            dec = lake_inst_decode_toml_option(_, LAKE_TOML_VALUE_INST_DECODE_TOML_BOOL),
+            field =
+                lake_package_config_builtin_lint_q_inst_config_field(&x_1.clone(), &x_2.clone()),
+        ),
+    )]
+    builtin_lint_q: (),
 }

@@ -37,55 +37,60 @@ pub fn package_decl_name(decl: &Obj) -> Name {
     Name::cast_ref(decl.ctor().expect("a PackageDecl").field(1)).clone()
 }
 
-/// `Lake.PackageConfig._fields`: its own fields (aliases not canonical), then those of its
-/// parents `WorkspaceConfig` and `LeanConfig`, each followed by the parent projection.
+/// `Lake.PackageConfig._fields`: its own fields (each its name, real name and whether it is
+/// canonical; v4.37's `x @ y, z` makes `y` canonical, so `downloadCacheService`,
+/// `enableArtifactCache`, `restoreAllArtifacts` and `builtinLint` are, their `?` field's
+/// aliases), then those of its parents `WorkspaceConfig` and `LeanConfig`, each followed by the
+/// parent projection.
 #[lean_obj::lean_export("Lake.PackageConfig._fields", module = "Lake.Config.PackageConfig")]
 pub fn package_config_fields() -> Obj {
     let own = [
-        ("bootstrap", "bootstrap"),
-        ("extraDepTargets", "extraDepTargets"),
-        ("precompileModules", "precompileModules"),
-        ("moreGlobalServerArgs", "moreGlobalServerArgs"),
-        ("moreServerArgs", "moreGlobalServerArgs"),
-        ("srcDir", "srcDir"),
-        ("buildDir", "buildDir"),
-        ("leanLibDir", "leanLibDir"),
-        ("nativeLibDir", "nativeLibDir"),
-        ("binDir", "binDir"),
-        ("irDir", "irDir"),
-        ("releaseRepo", "releaseRepo"),
-        ("releaseRepo?", "releaseRepo"),
-        ("buildArchive", "buildArchive"),
-        ("buildArchive?", "buildArchive"),
-        ("preferReleaseBuild", "preferReleaseBuild"),
-        ("testDriver", "testDriver"),
-        ("testRunner", "testDriver"),
-        ("testDriverArgs", "testDriverArgs"),
-        ("lintDriver", "lintDriver"),
-        ("lintDriverArgs", "lintDriverArgs"),
-        ("version", "version"),
-        ("versionTags", "versionTags"),
-        ("description", "description"),
-        ("keywords", "keywords"),
-        ("homepage", "homepage"),
-        ("license", "license"),
-        ("licenseFiles", "licenseFiles"),
-        ("readmeFile", "readmeFile"),
-        ("reservoir", "reservoir"),
-        ("enableArtifactCache?", "enableArtifactCache?"),
-        ("enableArtifactCache", "enableArtifactCache?"),
-        ("restoreAllArtifacts?", "restoreAllArtifacts?"),
-        ("restoreAllArtifacts", "restoreAllArtifacts?"),
-        ("libPrefixOnWindows", "libPrefixOnWindows"),
-        ("allowImportAll", "allowImportAll"),
-        ("builtinLint?", "builtinLint?"),
-        ("builtinLint", "builtinLint?"),
-        ("checks", "checks"),
-        ("fixedToolchain", "fixedToolchain"),
+        ("bootstrap", "bootstrap", true),
+        ("extraDepTargets", "extraDepTargets", true),
+        ("precompileModules", "precompileModules", true),
+        ("moreGlobalServerArgs", "moreGlobalServerArgs", true),
+        ("moreServerArgs", "moreGlobalServerArgs", false),
+        ("srcDir", "srcDir", true),
+        ("buildDir", "buildDir", true),
+        ("leanLibDir", "leanLibDir", true),
+        ("nativeLibDir", "nativeLibDir", true),
+        ("binDir", "binDir", true),
+        ("irDir", "irDir", true),
+        ("releaseRepo", "releaseRepo", true),
+        ("releaseRepo?", "releaseRepo", false),
+        ("buildArchive", "buildArchive", true),
+        ("buildArchive?", "buildArchive", false),
+        ("preferReleaseBuild", "preferReleaseBuild", true),
+        ("downloadCacheService", "downloadCacheService?", true),
+        ("downloadCacheService?", "downloadCacheService?", false),
+        ("testDriver", "testDriver", true),
+        ("testRunner", "testDriver", false),
+        ("testDriverArgs", "testDriverArgs", true),
+        ("lintDriver", "lintDriver", true),
+        ("lintDriverArgs", "lintDriverArgs", true),
+        ("version", "version", true),
+        ("versionTags", "versionTags", true),
+        ("description", "description", true),
+        ("keywords", "keywords", true),
+        ("homepage", "homepage", true),
+        ("license", "license", true),
+        ("licenseFiles", "licenseFiles", true),
+        ("readmeFile", "readmeFile", true),
+        ("reservoir", "reservoir", true),
+        ("enableArtifactCache", "enableArtifactCache?", true),
+        ("enableArtifactCache?", "enableArtifactCache?", false),
+        ("restoreAllArtifacts", "restoreAllArtifacts?", true),
+        ("restoreAllArtifacts?", "restoreAllArtifacts?", false),
+        ("libPrefixOnWindows", "libPrefixOnWindows", true),
+        ("allowImportAll", "allowImportAll", true),
+        ("builtinLint", "builtinLint?", true),
+        ("builtinLint?", "builtinLint?", false),
+        ("checks", "checks", true),
+        ("fixedToolchain", "fixedToolchain", true),
     ];
     let mut fields: Vec<Obj> = own
         .iter()
-        .map(|(name, real)| config_field_info(name, real, name == real, false))
+        .map(|(name, real, canonical)| config_field_info(name, real, *canonical, false))
         .collect();
     // `WorkspaceConfig`'s one field
     fields.extend(canonical_fields(&["packagesDir"]));
@@ -161,6 +166,10 @@ config_proj_fn! {
 config_proj_fn! {
     /// `Lake.PackageConfig.description._proj._redArg`: the field's `ConfigProj` (`configuration`).
     #[lean_obj::lean_export("Lake.PackageConfig.description._proj._redArg", world, boxed)] description_proj_red_arg: description_get = "l_Lake_PackageConfig_description___proj___redArg___lam__0___boxed", description_set = "l_Lake_PackageConfig_description___proj___redArg___lam__1", description_modify = "l_Lake_PackageConfig_description___proj___redArg___lam__2", description_default = "l_Lake_PackageConfig_testDriver___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.downloadCacheService?._proj._redArg` (v4.37): the field's `ConfigProj` (`configuration`).
+    #[lean_obj::lean_export("Lake.PackageConfig.downloadCacheService?._proj._redArg", world, boxed)] download_cache_service_q_proj_red_arg: download_cache_service_q_get = "l_Lake_PackageConfig_downloadCacheService_x3f___proj___redArg___lam__0___boxed", download_cache_service_q_set = "l_Lake_PackageConfig_downloadCacheService_x3f___proj___redArg___lam__1", download_cache_service_q_modify = "l_Lake_PackageConfig_downloadCacheService_x3f___proj___redArg___lam__2", download_cache_service_q_default = "l_Lake_PackageConfig_releaseRepo___proj___redArg___lam__3___boxed";
 }
 config_proj_fn! {
     /// `Lake.PackageConfig.enableArtifactCache?._proj._redArg`: the field's `ConfigProj` (`configuration`).
@@ -308,6 +317,10 @@ package_inst_config_field! {
     #[lean_obj::lean_export("Lake.PackageConfig.checks.instConfigField", boxed, red_arg(void), red_arg_boxed)] checks_inst_config_field = checks_proj_red_arg;
     /// `Lake.PackageConfig.description.instConfigField`.
     #[lean_obj::lean_export("Lake.PackageConfig.description.instConfigField", boxed, red_arg(void), red_arg_boxed)] description_inst_config_field = description_proj_red_arg;
+    /// `Lake.PackageConfig.downloadCacheService.instConfigField` (v4.37).
+    #[lean_obj::lean_export("Lake.PackageConfig.downloadCacheService.instConfigField", boxed, red_arg(void), red_arg_boxed)] download_cache_service_inst_config_field = download_cache_service_q_proj_red_arg;
+    /// `Lake.PackageConfig.downloadCacheService?.instConfigField` (v4.37).
+    #[lean_obj::lean_export("Lake.PackageConfig.downloadCacheService?.instConfigField", boxed, red_arg(void), red_arg_boxed)] download_cache_service_q_inst_config_field = download_cache_service_q_proj_red_arg;
     /// `Lake.PackageConfig.enableArtifactCache.instConfigField`.
     #[lean_obj::lean_export("Lake.PackageConfig.enableArtifactCache.instConfigField", boxed, red_arg(void), red_arg_boxed)] enable_artifact_cache_inst_config_field = enable_artifact_cache_q_proj_red_arg;
     /// `Lake.PackageConfig.enableArtifactCache?.instConfigField`.
@@ -426,7 +439,7 @@ pub fn default_lean_config() -> Obj {
 
 /// The `PackageConfig` fields' closures (`_proj._redArg._lam_0` get, `_lam_1` set, `_lam_2`
 /// modify, `_lam_3` default), exported for the `_proj` paps (an image's closure finds its
-/// function by symbol): objects `toWorkspaceConfig` 0 … `checks` 27, bytes `bootstrap` 0 …
+/// function by symbol): objects `toWorkspaceConfig` 0 … `checks` 28 (v4.37), bytes `bootstrap` 0 …
 /// `fixedToolchain` 6.
 pub mod package_config_lams {
     use crate::config::lean_config::{obj_field_lams, u8_field_lams};
@@ -444,22 +457,23 @@ pub mod package_config_lams {
     obj_field_lams!("PackageConfig.irDir": #[lean_obj::lean_export("Lake.PackageConfig.irDir._proj._redArg._lam_0", boxed)] ir_dir_get, #[lean_obj::lean_export("Lake.PackageConfig.irDir._proj._redArg._lam_1")] ir_dir_set, #[lean_obj::lean_export("Lake.PackageConfig.irDir._proj._redArg._lam_2")] ir_dir_modify = 9);
     obj_field_lams!("PackageConfig.releaseRepo": #[lean_obj::lean_export("Lake.PackageConfig.releaseRepo._proj._redArg._lam_0", boxed)] release_repo_get, #[lean_obj::lean_export("Lake.PackageConfig.releaseRepo._proj._redArg._lam_1")] release_repo_set, #[lean_obj::lean_export("Lake.PackageConfig.releaseRepo._proj._redArg._lam_2")] release_repo_modify = 10);
     obj_field_lams!("PackageConfig.buildArchive": #[lean_obj::lean_export("Lake.PackageConfig.buildArchive._proj._redArg._lam_0", boxed)] build_archive_get, #[lean_obj::lean_export("Lake.PackageConfig.buildArchive._proj._redArg._lam_1")] build_archive_set, #[lean_obj::lean_export("Lake.PackageConfig.buildArchive._proj._redArg._lam_2")] build_archive_modify = 11);
-    obj_field_lams!("PackageConfig.testDriver": #[lean_obj::lean_export("Lake.PackageConfig.testDriver._proj._redArg._lam_0", boxed)] test_driver_get, #[lean_obj::lean_export("Lake.PackageConfig.testDriver._proj._redArg._lam_1")] test_driver_set, #[lean_obj::lean_export("Lake.PackageConfig.testDriver._proj._redArg._lam_2")] test_driver_modify = 12);
-    obj_field_lams!("PackageConfig.testDriverArgs": #[lean_obj::lean_export("Lake.PackageConfig.testDriverArgs._proj._redArg._lam_0", boxed)] test_driver_args_get, #[lean_obj::lean_export("Lake.PackageConfig.testDriverArgs._proj._redArg._lam_1")] test_driver_args_set, #[lean_obj::lean_export("Lake.PackageConfig.testDriverArgs._proj._redArg._lam_2")] test_driver_args_modify = 13);
-    obj_field_lams!("PackageConfig.lintDriver": #[lean_obj::lean_export("Lake.PackageConfig.lintDriver._proj._redArg._lam_0", boxed)] lint_driver_get, #[lean_obj::lean_export("Lake.PackageConfig.lintDriver._proj._redArg._lam_1")] lint_driver_set, #[lean_obj::lean_export("Lake.PackageConfig.lintDriver._proj._redArg._lam_2")] lint_driver_modify = 14);
-    obj_field_lams!("PackageConfig.lintDriverArgs": #[lean_obj::lean_export("Lake.PackageConfig.lintDriverArgs._proj._redArg._lam_0", boxed)] lint_driver_args_get, #[lean_obj::lean_export("Lake.PackageConfig.lintDriverArgs._proj._redArg._lam_1")] lint_driver_args_set, #[lean_obj::lean_export("Lake.PackageConfig.lintDriverArgs._proj._redArg._lam_2")] lint_driver_args_modify = 15);
-    obj_field_lams!("PackageConfig.version": #[lean_obj::lean_export("Lake.PackageConfig.version._proj._redArg._lam_0", boxed)] version_get, #[lean_obj::lean_export("Lake.PackageConfig.version._proj._redArg._lam_1")] version_set, #[lean_obj::lean_export("Lake.PackageConfig.version._proj._redArg._lam_2")] version_modify = 16);
-    obj_field_lams!("PackageConfig.versionTags": #[lean_obj::lean_export("Lake.PackageConfig.versionTags._proj._redArg._lam_0", boxed)] version_tags_get, #[lean_obj::lean_export("Lake.PackageConfig.versionTags._proj._redArg._lam_1")] version_tags_set, #[lean_obj::lean_export("Lake.PackageConfig.versionTags._proj._redArg._lam_2")] version_tags_modify = 17);
-    obj_field_lams!("PackageConfig.description": #[lean_obj::lean_export("Lake.PackageConfig.description._proj._redArg._lam_0", boxed)] description_get, #[lean_obj::lean_export("Lake.PackageConfig.description._proj._redArg._lam_1")] description_set, #[lean_obj::lean_export("Lake.PackageConfig.description._proj._redArg._lam_2")] description_modify = 18);
-    obj_field_lams!("PackageConfig.keywords": #[lean_obj::lean_export("Lake.PackageConfig.keywords._proj._redArg._lam_0", boxed)] keywords_get, #[lean_obj::lean_export("Lake.PackageConfig.keywords._proj._redArg._lam_1")] keywords_set, #[lean_obj::lean_export("Lake.PackageConfig.keywords._proj._redArg._lam_2")] keywords_modify = 19);
-    obj_field_lams!("PackageConfig.homepage": #[lean_obj::lean_export("Lake.PackageConfig.homepage._proj._redArg._lam_0", boxed)] homepage_get, #[lean_obj::lean_export("Lake.PackageConfig.homepage._proj._redArg._lam_1")] homepage_set, #[lean_obj::lean_export("Lake.PackageConfig.homepage._proj._redArg._lam_2")] homepage_modify = 20);
-    obj_field_lams!("PackageConfig.license": #[lean_obj::lean_export("Lake.PackageConfig.license._proj._redArg._lam_0", boxed)] license_get, #[lean_obj::lean_export("Lake.PackageConfig.license._proj._redArg._lam_1")] license_set, #[lean_obj::lean_export("Lake.PackageConfig.license._proj._redArg._lam_2")] license_modify = 21);
-    obj_field_lams!("PackageConfig.licenseFiles": #[lean_obj::lean_export("Lake.PackageConfig.licenseFiles._proj._redArg._lam_0", boxed)] license_files_get, #[lean_obj::lean_export("Lake.PackageConfig.licenseFiles._proj._redArg._lam_1")] license_files_set, #[lean_obj::lean_export("Lake.PackageConfig.licenseFiles._proj._redArg._lam_2")] license_files_modify = 22);
-    obj_field_lams!("PackageConfig.readmeFile": #[lean_obj::lean_export("Lake.PackageConfig.readmeFile._proj._redArg._lam_0", boxed)] readme_file_get, #[lean_obj::lean_export("Lake.PackageConfig.readmeFile._proj._redArg._lam_1")] readme_file_set, #[lean_obj::lean_export("Lake.PackageConfig.readmeFile._proj._redArg._lam_2")] readme_file_modify = 23);
-    obj_field_lams!("PackageConfig.enableArtifactCache?": #[lean_obj::lean_export("Lake.PackageConfig.enableArtifactCache?._proj._redArg._lam_0", boxed)] enable_artifact_cache_q_get, #[lean_obj::lean_export("Lake.PackageConfig.enableArtifactCache?._proj._redArg._lam_1")] enable_artifact_cache_q_set, #[lean_obj::lean_export("Lake.PackageConfig.enableArtifactCache?._proj._redArg._lam_2")] enable_artifact_cache_q_modify = 24);
-    obj_field_lams!("PackageConfig.restoreAllArtifacts?": #[lean_obj::lean_export("Lake.PackageConfig.restoreAllArtifacts?._proj._redArg._lam_0", boxed)] restore_all_artifacts_q_get, #[lean_obj::lean_export("Lake.PackageConfig.restoreAllArtifacts?._proj._redArg._lam_1")] restore_all_artifacts_q_set, #[lean_obj::lean_export("Lake.PackageConfig.restoreAllArtifacts?._proj._redArg._lam_2")] restore_all_artifacts_q_modify = 25);
-    obj_field_lams!("PackageConfig.builtinLint?": #[lean_obj::lean_export("Lake.PackageConfig.builtinLint?._proj._redArg._lam_0", boxed)] builtin_lint_q_get, #[lean_obj::lean_export("Lake.PackageConfig.builtinLint?._proj._redArg._lam_1")] builtin_lint_q_set, #[lean_obj::lean_export("Lake.PackageConfig.builtinLint?._proj._redArg._lam_2")] builtin_lint_q_modify = 26);
-    obj_field_lams!("PackageConfig.checks": #[lean_obj::lean_export("Lake.PackageConfig.checks._proj._redArg._lam_0", boxed)] checks_get, #[lean_obj::lean_export("Lake.PackageConfig.checks._proj._redArg._lam_1")] checks_set, #[lean_obj::lean_export("Lake.PackageConfig.checks._proj._redArg._lam_2")] checks_modify = 27);
+    obj_field_lams!("PackageConfig.downloadCacheService?": #[lean_obj::lean_export("Lake.PackageConfig.downloadCacheService?._proj._redArg._lam_0", boxed)] download_cache_service_q_get, #[lean_obj::lean_export("Lake.PackageConfig.downloadCacheService?._proj._redArg._lam_1")] download_cache_service_q_set, #[lean_obj::lean_export("Lake.PackageConfig.downloadCacheService?._proj._redArg._lam_2")] download_cache_service_q_modify = 12);
+    obj_field_lams!("PackageConfig.testDriver": #[lean_obj::lean_export("Lake.PackageConfig.testDriver._proj._redArg._lam_0", boxed)] test_driver_get, #[lean_obj::lean_export("Lake.PackageConfig.testDriver._proj._redArg._lam_1")] test_driver_set, #[lean_obj::lean_export("Lake.PackageConfig.testDriver._proj._redArg._lam_2")] test_driver_modify = 13);
+    obj_field_lams!("PackageConfig.testDriverArgs": #[lean_obj::lean_export("Lake.PackageConfig.testDriverArgs._proj._redArg._lam_0", boxed)] test_driver_args_get, #[lean_obj::lean_export("Lake.PackageConfig.testDriverArgs._proj._redArg._lam_1")] test_driver_args_set, #[lean_obj::lean_export("Lake.PackageConfig.testDriverArgs._proj._redArg._lam_2")] test_driver_args_modify = 14);
+    obj_field_lams!("PackageConfig.lintDriver": #[lean_obj::lean_export("Lake.PackageConfig.lintDriver._proj._redArg._lam_0", boxed)] lint_driver_get, #[lean_obj::lean_export("Lake.PackageConfig.lintDriver._proj._redArg._lam_1")] lint_driver_set, #[lean_obj::lean_export("Lake.PackageConfig.lintDriver._proj._redArg._lam_2")] lint_driver_modify = 15);
+    obj_field_lams!("PackageConfig.lintDriverArgs": #[lean_obj::lean_export("Lake.PackageConfig.lintDriverArgs._proj._redArg._lam_0", boxed)] lint_driver_args_get, #[lean_obj::lean_export("Lake.PackageConfig.lintDriverArgs._proj._redArg._lam_1")] lint_driver_args_set, #[lean_obj::lean_export("Lake.PackageConfig.lintDriverArgs._proj._redArg._lam_2")] lint_driver_args_modify = 16);
+    obj_field_lams!("PackageConfig.version": #[lean_obj::lean_export("Lake.PackageConfig.version._proj._redArg._lam_0", boxed)] version_get, #[lean_obj::lean_export("Lake.PackageConfig.version._proj._redArg._lam_1")] version_set, #[lean_obj::lean_export("Lake.PackageConfig.version._proj._redArg._lam_2")] version_modify = 17);
+    obj_field_lams!("PackageConfig.versionTags": #[lean_obj::lean_export("Lake.PackageConfig.versionTags._proj._redArg._lam_0", boxed)] version_tags_get, #[lean_obj::lean_export("Lake.PackageConfig.versionTags._proj._redArg._lam_1")] version_tags_set, #[lean_obj::lean_export("Lake.PackageConfig.versionTags._proj._redArg._lam_2")] version_tags_modify = 18);
+    obj_field_lams!("PackageConfig.description": #[lean_obj::lean_export("Lake.PackageConfig.description._proj._redArg._lam_0", boxed)] description_get, #[lean_obj::lean_export("Lake.PackageConfig.description._proj._redArg._lam_1")] description_set, #[lean_obj::lean_export("Lake.PackageConfig.description._proj._redArg._lam_2")] description_modify = 19);
+    obj_field_lams!("PackageConfig.keywords": #[lean_obj::lean_export("Lake.PackageConfig.keywords._proj._redArg._lam_0", boxed)] keywords_get, #[lean_obj::lean_export("Lake.PackageConfig.keywords._proj._redArg._lam_1")] keywords_set, #[lean_obj::lean_export("Lake.PackageConfig.keywords._proj._redArg._lam_2")] keywords_modify = 20);
+    obj_field_lams!("PackageConfig.homepage": #[lean_obj::lean_export("Lake.PackageConfig.homepage._proj._redArg._lam_0", boxed)] homepage_get, #[lean_obj::lean_export("Lake.PackageConfig.homepage._proj._redArg._lam_1")] homepage_set, #[lean_obj::lean_export("Lake.PackageConfig.homepage._proj._redArg._lam_2")] homepage_modify = 21);
+    obj_field_lams!("PackageConfig.license": #[lean_obj::lean_export("Lake.PackageConfig.license._proj._redArg._lam_0", boxed)] license_get, #[lean_obj::lean_export("Lake.PackageConfig.license._proj._redArg._lam_1")] license_set, #[lean_obj::lean_export("Lake.PackageConfig.license._proj._redArg._lam_2")] license_modify = 22);
+    obj_field_lams!("PackageConfig.licenseFiles": #[lean_obj::lean_export("Lake.PackageConfig.licenseFiles._proj._redArg._lam_0", boxed)] license_files_get, #[lean_obj::lean_export("Lake.PackageConfig.licenseFiles._proj._redArg._lam_1")] license_files_set, #[lean_obj::lean_export("Lake.PackageConfig.licenseFiles._proj._redArg._lam_2")] license_files_modify = 23);
+    obj_field_lams!("PackageConfig.readmeFile": #[lean_obj::lean_export("Lake.PackageConfig.readmeFile._proj._redArg._lam_0", boxed)] readme_file_get, #[lean_obj::lean_export("Lake.PackageConfig.readmeFile._proj._redArg._lam_1")] readme_file_set, #[lean_obj::lean_export("Lake.PackageConfig.readmeFile._proj._redArg._lam_2")] readme_file_modify = 24);
+    obj_field_lams!("PackageConfig.enableArtifactCache?": #[lean_obj::lean_export("Lake.PackageConfig.enableArtifactCache?._proj._redArg._lam_0", boxed)] enable_artifact_cache_q_get, #[lean_obj::lean_export("Lake.PackageConfig.enableArtifactCache?._proj._redArg._lam_1")] enable_artifact_cache_q_set, #[lean_obj::lean_export("Lake.PackageConfig.enableArtifactCache?._proj._redArg._lam_2")] enable_artifact_cache_q_modify = 25);
+    obj_field_lams!("PackageConfig.restoreAllArtifacts?": #[lean_obj::lean_export("Lake.PackageConfig.restoreAllArtifacts?._proj._redArg._lam_0", boxed)] restore_all_artifacts_q_get, #[lean_obj::lean_export("Lake.PackageConfig.restoreAllArtifacts?._proj._redArg._lam_1")] restore_all_artifacts_q_set, #[lean_obj::lean_export("Lake.PackageConfig.restoreAllArtifacts?._proj._redArg._lam_2")] restore_all_artifacts_q_modify = 26);
+    obj_field_lams!("PackageConfig.builtinLint?": #[lean_obj::lean_export("Lake.PackageConfig.builtinLint?._proj._redArg._lam_0", boxed)] builtin_lint_q_get, #[lean_obj::lean_export("Lake.PackageConfig.builtinLint?._proj._redArg._lam_1")] builtin_lint_q_set, #[lean_obj::lean_export("Lake.PackageConfig.builtinLint?._proj._redArg._lam_2")] builtin_lint_q_modify = 27);
+    obj_field_lams!("PackageConfig.checks": #[lean_obj::lean_export("Lake.PackageConfig.checks._proj._redArg._lam_0", boxed)] checks_get, #[lean_obj::lean_export("Lake.PackageConfig.checks._proj._redArg._lam_1")] checks_set, #[lean_obj::lean_export("Lake.PackageConfig.checks._proj._redArg._lam_2")] checks_modify = 28);
     u8_field_lams!("PackageConfig.bootstrap": #[lean_obj::lean_export("Lake.PackageConfig.bootstrap._proj._redArg._lam_0", boxed)] bootstrap_get, #[lean_obj::lean_export("Lake.PackageConfig.bootstrap._proj._redArg._lam_1", boxed)] bootstrap_set, #[lean_obj::lean_export("Lake.PackageConfig.bootstrap._proj._redArg._lam_2")] bootstrap_modify = 0);
     u8_field_lams!("PackageConfig.precompileModules": #[lean_obj::lean_export("Lake.PackageConfig.precompileModules._proj._redArg._lam_0", boxed)] precompile_modules_get, #[lean_obj::lean_export("Lake.PackageConfig.precompileModules._proj._redArg._lam_1", boxed)] precompile_modules_set, #[lean_obj::lean_export("Lake.PackageConfig.precompileModules._proj._redArg._lam_2")] precompile_modules_modify = 1);
     u8_field_lams!("PackageConfig.preferReleaseBuild": #[lean_obj::lean_export("Lake.PackageConfig.preferReleaseBuild._proj._redArg._lam_0", boxed)] prefer_release_build_get, #[lean_obj::lean_export("Lake.PackageConfig.preferReleaseBuild._proj._redArg._lam_1", boxed)] prefer_release_build_set, #[lean_obj::lean_export("Lake.PackageConfig.preferReleaseBuild._proj._redArg._lam_2")] prefer_release_build_modify = 2);

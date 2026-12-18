@@ -628,11 +628,8 @@ fn lake_long_option(c: &mut Cli, o: &str) -> R<()> {
             if let Some(e) = validate_repo_q(repo.as_str()) {
                 return error(e);
             }
-            // `CacheServiceScope.ofRepo`: constructor 1.
-            c.set_field(
-                lo::SCOPE,
-                some(Obj::new_ctor(1, [repo.into_obj()], 0).finish()),
-            );
+            // `CacheServiceScope.ofRepo` (v4.37: `⟨.repo fullName⟩`)
+            c.set_field(lo::SCOPE, some(crate::config::cache::scope_of_repo(repo)));
         }
         "--platform" => {
             let p = take_opt_arg(c, "--platform", "cache platform")?;
@@ -1590,7 +1587,7 @@ fn lake_check_test_cmd(c: &mut Cli) -> R<()> {
     let cfg = c.load_config()?;
     let pkg = c.load_package(cfg)?;
     no_args_rem(c, |_| {
-        exit(if lstr(field(&pkg, 22)).is_empty() {
+        exit(if lstr(field(&pkg, 23)).is_empty() {
             1
         } else {
             0
@@ -1604,9 +1601,9 @@ fn lake_check_lint_cmd(c: &mut Cli) -> R<()> {
     let cfg = c.load_config()?;
     let pkg = c.load_package(cfg)?;
     no_args_rem(c, |_| {
-        // `config.builtinLint? == some true` (`PackageConfig` field 26).
-        let builtin = opt(field(field(&pkg, 6), 26)).is_some_and(|b| b.unbox() == Some(1));
-        let has_lint = !lstr(field(&pkg, 23)).is_empty() || builtin;
+        // `config.builtinLint? == some true` (`PackageConfig` field 27).
+        let builtin = opt(field(field(&pkg, 6), 27)).is_some_and(|b| b.unbox() == Some(1));
+        let has_lint = !lstr(field(&pkg, 24)).is_empty() || builtin;
         exit(if has_lint { 0 } else { 1 })
     })
 }
@@ -1915,8 +1912,8 @@ fn lake_version_tags_cmd(c: &mut Cli) -> R<()> {
         let pkg = c.load_package(cfg)?;
         let dir = FilePath::cast_ref(field(&pkg, 4)).clone();
         let tags = git_repo_get_tags(dir);
-        // `pkg.versionTags`: the configuration's (`PackageConfig` field 17).
-        let pat = field(field(&pkg, 6), 17).clone();
+        // `pkg.versionTags`: the configuration's (`PackageConfig` field 18).
+        let pat = field(field(&pkg, 6), 18).clone();
         // `GitRepo.getTags`: a `List String`.
         for t in List::<LString>::cast_ref(&tags).iter() {
             if crate::config::pattern::pattern_matches(t.clone().into_obj(), pat.clone()) {
@@ -2238,8 +2235,8 @@ fn parse_script_spec(ws: &Obj, spec: &str) -> R<Obj> {
         [pkg, script_name] => {
             let pkg = cli_ex(parse_package_spec(ws, LString::new(pkg)))?;
             let n = string_to_legal_or_simple_name(LString::new(script_name));
-            // `pkg.scripts` (field 18)
-            crate::config::config_target::name_map_get(field(&pkg, 18), &n)
+            // `pkg.scripts` (field 19)
+            crate::config::config_target::name_map_get(field(&pkg, 19), &n)
                 .cloned()
                 .ok_or_else(unknown)
         }
@@ -2253,10 +2250,10 @@ fn lake_script_list_cmd(c: &mut Cli) -> R<()> {
     let cfg = c.load_config()?;
     no_args_rem(c, |c| {
         let ws = c.load_workspace(cfg)?;
-        // `ws.packages` (field 4), each package's `scripts` (field 18)
+        // `ws.packages` (field 4), each package's `scripts` (field 19)
         for pkg in LArray::<Obj>::cast_ref(field(&ws, 4)).iter() {
             let mut scripts = Vec::new();
-            name_map_values(field(pkg, 18), &mut scripts);
+            name_map_values(field(pkg, 19), &mut scripts);
             for s in scripts {
                 println(lstr(field(&s, 0)))?;
             }
@@ -2283,7 +2280,7 @@ fn lake_script_run_cmd(c: &mut Cli) -> R<()> {
         .next()
         .expect("the root package")
         .clone();
-    for script in LArray::<Obj>::cast_ref(field(&root, 19)).iter() {
+    for script in LArray::<Obj>::cast_ref(field(&root, 20)).iter() {
         let rc = io(script_run(List::nil(), script.clone(), &ws))?;
         // `exitIfErrorCode`
         let rc = rc.unbox().expect("an exit code") as u32;
@@ -2346,7 +2343,7 @@ fn lake_reservoir_config_cmd(c: &mut Cli) -> R<()> {
         let repo_tags = git_repo_get_tags(dir.clone());
         // `pkg.licenseFiles`: the configuration's, normalized and under the package directory.
         let mut license_files = Vec::new();
-        for f in LArray::<FilePath>::cast_ref(field(config, 22)).iter() {
+        for f in LArray::<FilePath>::cast_ref(field(config, 23)).iter() {
             let f = normalize(f.clone());
             let f = crate::util::file_path::join_relative_port(dir.clone(), normalize(f));
             if path_exists(&crate::util::file_path::join_relative_port(
@@ -2357,7 +2354,7 @@ fn lake_reservoir_config_cmd(c: &mut Cli) -> R<()> {
             }
         }
         // `pkg.readmeFile` exists: `pkg.relReadmeFile`.
-        let rel_readme = normalize(FilePath::cast_ref(field(config, 23)).clone());
+        let rel_readme = normalize(FilePath::cast_ref(field(config, 24)).clone());
         let readme = if path_exists(&crate::util::file_path::join_relative_port(
             dir.clone(),
             rel_readme.clone(),
@@ -2366,7 +2363,7 @@ fn lake_reservoir_config_cmd(c: &mut Cli) -> R<()> {
         } else {
             none()
         };
-        let pat = field(config, 17).clone();
+        let pat = field(config, 18).clone();
         let tags: Vec<LString> = List::<LString>::cast_ref(&repo_tags)
             .iter()
             .filter(|t| {
@@ -2382,14 +2379,14 @@ fn lake_reservoir_config_cmd(c: &mut Cli) -> R<()> {
             0,
             [
                 name.into_obj(),
-                field(config, 16).clone(),
+                field(config, 17).clone(),
                 str_list(&tags),
-                field(config, 18).clone(),
                 field(config, 19).clone(),
                 field(config, 20).clone(),
+                field(config, 21).clone(),
                 // `platformIndependent`, the `LeanConfig`'s (field 10)
                 field(field(config, 1), 10).clone(),
-                field(config, 21).clone(),
+                field(config, 22).clone(),
                 LArray::from_vec(license_files).into_obj(),
                 readme,
                 reservoir_config_current_schema_version(),
@@ -2418,16 +2415,28 @@ lean_obj::import! {
     fn load_lake_config(env: Obj, log: Obj) -> Obj = "l_Lake_loadLakeConfig";
 }
 
-/// `Lake.lake.cache.services` (private): the configured cache services' names.
+/// `Lake.lake.cache.services` (private): the names of the cache services the workspace's
+/// configurations (system and packages: `collectCacheServices`) configure, else, without a
+/// workspace configuration, those of the system Lake configuration (v4.37).
 fn lake_cache_services_cmd(c: &mut Cli) -> R<()> {
     process_options(c)?;
     no_args_rem(c, |c| {
-        let env = compute_env(&c.opts)?;
-        let cfg = c.log_io(|log| load_lake_config(env, log))?;
-        // `cfg.config.cache.services` (`cache` is a trivial structure)
-        let services = field(field(&cfg, 0), 2);
-        for s in LArray::<Obj>::cast_ref(services).iter() {
-            println(lstr(field(s, 0)))?;
+        let cfg = c.load_config()?;
+        // `cfg.configFile` (field 8)
+        if config_file_exists(FilePath::cast_ref(field(&cfg, 8)).clone()) {
+            let ws = c.load_workspace(cfg)?;
+            for name in collect_cache_services(&ws) {
+                println(&name)?;
+            }
+        } else {
+            let env = field(&cfg, 0).clone();
+            let lake_cfg = c.log_io(|log| load_lake_config(env, log))?;
+            // `cfg.cacheServices` (field 3)
+            let mut names = Vec::new();
+            name_map_keys(field(&lake_cfg, 3), &mut names);
+            for name in &names {
+                println(&name_plain(name))?;
+            }
         }
         Ok(())
     })
@@ -2572,7 +2581,7 @@ fn run_builtin_lint(opts: &Obj, ws: &Obj, specified: Vec<Name>) -> R<u32> {
     let args = field(opts, lo::BUILTIN_LINT);
     // `(ws.root.config.checks ++ args.checks)` without duplicates
     let mut checks: Vec<Name> = Vec::new();
-    let all = LArray::<Name>::cast_ref(field(field(&root, 6), 27))
+    let all = LArray::<Name>::cast_ref(field(field(&root, 6), 28))
         .iter()
         .chain(LArray::<Name>::cast_ref(field(args, blint::CHECKS)).iter());
     for c in all {
@@ -2650,9 +2659,9 @@ fn lake_lint_cmd(c: &mut Cli) -> R<()> {
     let cfg = c.load_config()?;
     let ws = c.load_workspace(cfg)?;
     let root = crate::config::workspace::root(&ws);
-    let has_driver = !lstr(field(&root, 23)).is_empty() && byte(&opts, lob::BUILTIN_ONLY) == 0;
+    let has_driver = !lstr(field(&root, 24)).is_empty() && byte(&opts, lob::BUILTIN_ONLY) == 0;
     // `ws.root.config.builtinLint? == some true`
-    let pkg_builtin = opt(field(field(&root, 6), 26)).and_then(|b| b.unbox()) == Some(1);
+    let pkg_builtin = opt(field(field(&root, 6), 27)).and_then(|b| b.unbox()) == Some(1);
     let do_builtin = byte(&opts, lob::RUN_BUILTIN_LINT) != 0 || pkg_builtin;
     let mut exit_code: u32 = 0;
     if do_builtin {
@@ -2692,33 +2701,181 @@ lean_obj::import! {
     fn cache_write_map(cache: Obj, scope: Obj, map: &Obj, service: Obj, remote_scope: Obj, overwrite: u8) -> Result<Obj, IoError> = "l_Lake_Cache_writeMap";
 }
 
-/// `Lake.lake.cache.serviceNotFound service configuredServices` (private).
-fn service_not_found(service: &str, configured: &LArray<Obj>) -> String {
-    let msg = format!("service `{service}` not found in system configuration");
-    if configured.is_empty() {
-        format!("{msg}; no services configured")
+/// The keys of a `NameMap` (a `Std.TreeMap`: `Impl.inner size k v l r`; `Impl.leaf` is a
+/// scalar) in order.
+fn name_map_keys(m: &Obj, out: &mut Vec<Name>) {
+    if let Some(c) = m.ctor() {
+        name_map_keys(c.field(3), out);
+        out.push(Name::cast_ref(c.field(1)).clone());
+        name_map_keys(c.field(4), out);
+    }
+}
+
+/// `name.toString (escape := false)`.
+fn name_plain(n: &Name) -> String {
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), false)
+        .as_str()
+        .to_string()
+}
+
+/// `Name.mkSimple s`.
+fn simple_name(s: &str) -> Name {
+    <Name as lean_types::init::prelude::NameApi>::str(
+        <Name as lean_types::init::prelude::NameApi>::anonymous(),
+        LString::new(s),
+    )
+}
+
+/// `Lake.lake.cache.findUploadCacheService.serviceNotFound cfg service` (private, v4.37): the
+/// services of the Lake configuration's `cache.service` entries (the default Reservoir service,
+/// which does not support uploads, is not suggested).
+fn upload_service_not_found(lake_cfg: &Obj, service: &str) -> String {
+    // `cfg.config.cache.services` (`LakeConfig` is a trivial structure: its `CacheConfig`)
+    let mut names = Vec::new();
+    name_map_keys(field(field(lake_cfg, 0), 2), &mut names);
+    if names.is_empty() {
+        format!("service not found `{service}`; no upload services configured")
     } else {
-        let mut msg = format!("{msg}; configured services:\n");
-        for s in configured.iter() {
-            msg.push_str(&format!("  {}", lstr(field(s, 0))));
+        let mut msg = format!("service not found `{service}`; available services:");
+        for name in &names {
+            msg.push_str(&format!("\n  {}", name_plain(name)));
         }
         msg
     }
 }
 
-/// `ws.findCacheService? service`: the Lake configuration's service of that name.
-fn ws_find_cache_service(ws: &Obj, service: &str) -> Option<Obj> {
-    let name = <Name as lean_types::init::prelude::NameApi>::str(
-        <Name as lean_types::init::prelude::NameApi>::anonymous(),
-        LString::new(service),
-    );
-    // `ws.lakeConfig.cacheServices` (fields 1, 3)
-    crate::config::config_target::name_map_get(field(field(ws, 1), 3), &name).cloned()
+/// `Lake.lake.cache.findUploadCacheService cfg service` (private, v4.37, `LoggerIO`): the
+/// loaded Lake configuration's service of that name.
+fn find_upload_cache_service(lake_cfg: &Obj, service: &str, lg: &Obj) -> Result<Obj, Obj> {
+    // `cfg.cacheServices` (field 3)
+    match crate::config::config_target::name_map_get(field(lake_cfg, 3), &simple_name(service)) {
+        Some(s) => Ok(s.clone()),
+        None => logger_error(lg, &upload_service_not_found(lake_cfg, service)),
+    }
 }
 
-/// `ws.lakeConfig.config.cache.services`.
-fn ws_configured_services(ws: &Obj) -> &LArray<Obj> {
-    LArray::<Obj>::cast_ref(field(field(field(ws, 1), 0), 2))
+/// `Lake.lake.cache.collectCacheServices ws` (private, v4.37): the names of the services the
+/// system Lake configuration and then each package configure, a package's marked with it, in
+/// that order (an `OrdNameMap`: the first entry of a name wins).
+fn collect_cache_services(ws: &Obj) -> Vec<String> {
+    // `RBArray.insert`: nothing when the key is present.
+    fn insert(keys: &mut Vec<Name>, vals: &mut Vec<String>, k: Name, v: String) {
+        if !keys
+            .iter()
+            .any(|x| lean_types::externs::init::prelude::name_beq(x, &k))
+        {
+            keys.push(k);
+            vals.push(v);
+        }
+    }
+    let (mut keys, mut vals) = (Vec::new(), Vec::new());
+    // `ws.lakeConfig.cacheServices` (fields 1, 3)
+    let mut names = Vec::new();
+    name_map_keys(field(field(ws, 1), 3), &mut names);
+    for name in names {
+        let v = name_plain(&name);
+        insert(&mut keys, &mut vals, name, v);
+    }
+    for pkg in LArray::<Obj>::cast_ref(field(ws, 4)).iter() {
+        // `pkg.cacheServices` (field 18)
+        let mut names = Vec::new();
+        name_map_keys(field(pkg, 18), &mut names);
+        let pretty = crate::config::package::pretty_name(pkg.clone());
+        for name in names {
+            let v = format!("{} (from {})", name_plain(&name), pretty.as_str());
+            insert(&mut keys, &mut vals, name, v);
+        }
+    }
+    vals
+}
+
+/// `Lake.lake.cache.serviceNotFound ws service` (private, v4.37).
+fn service_not_found(ws: &Obj, service: &str) -> String {
+    let mut msg = format!("service not found `{service}`; configured services:");
+    for name in collect_cache_services(ws) {
+        msg.push_str(&format!("\n  {name}"));
+    }
+    msg
+}
+
+/// `Lake.Workspace.findCacheService ws service` (private, v4.37, `LoggerIO`): the service of that
+/// name (`findCacheService?`).
+fn ws_find_cache_service(ws: &Obj, service: &str, lg: &Obj) -> Result<Obj, Obj> {
+    match crate::config::config_target::find_cache_service_q(ws, LString::new(service)).get() {
+        Some(s) => Ok(s.clone()),
+        None => logger_error(lg, &service_not_found(ws, service)),
+    }
+}
+
+/// `Lake.lake.cache.validateScopeCore service scope` (private, v4.37, `LoggerIO`): a service with
+/// package scopes needs a scope; one without takes none.
+fn validate_scope_core(service: &Obj, scope: &Obj, lg: &Obj) -> Result<(), Obj> {
+    if crate::config::cache::cache_service_has_package_scopes(service) {
+        if crate::config::cache::scope_is_none(scope) {
+            return logger_error(lg, "service requires `--scope` or `--repo` to be set");
+        }
+    } else if !crate::config::cache::scope_is_none(scope) {
+        return logger_error(lg, "service does not support `--scope` or `--repo`");
+    }
+    Ok(())
+}
+
+/// `Lake.Workspace.validateCacheService ws service scope?` (private, v4.37, `LoggerIO`).
+fn ws_validate_cache_service(
+    ws: &Obj,
+    service: &str,
+    scope_q: Option<&Obj>,
+    lg: &Obj,
+) -> Result<(), Obj> {
+    let service = ws_find_cache_service(ws, service, lg)?;
+    let scope = scope_q
+        .cloned()
+        .unwrap_or_else(crate::config::cache::scope_none);
+    validate_scope_core(&service, &scope, lg)
+}
+
+/// `Lake.lake.cache.validateScope service scope?` (private, v4.37, `LoggerIO`): the scope (none
+/// when unset), validated.
+fn validate_scope(service: &Obj, scope_q: Option<&Obj>, lg: &Obj) -> Result<Obj, Obj> {
+    let scope = scope_q
+        .cloned()
+        .unwrap_or_else(crate::config::cache::scope_none);
+    validate_scope_core(service, &scope, lg)?;
+    Ok(scope)
+}
+
+/// `Lake.lake.cache.validatePkgScope pkg service scope?` (private, v4.37, `LoggerIO`): for a
+/// Reservoir service, the `--repo` scope or else the package's Reservoir scope; otherwise
+/// `validateScope`.
+fn validate_pkg_scope(
+    pkg: &Obj,
+    service: &Obj,
+    scope_q: Option<&Obj>,
+    lg: &Obj,
+) -> Result<Obj, Obj> {
+    if !crate::config::cache::cache_service_is_reservoir(service) {
+        return validate_scope(service, scope_q, lg);
+    }
+    if let Some(scope) = scope_q {
+        if !crate::config::cache::scope_is_repo(scope) {
+            // `--scope` with Reservoir would download a different package's artifacts.
+            return logger_error(
+                lg,
+                "to use `cache get` with `--scope`, a custom endpoint must be set (not Reservoir); if you instead want to download artifacts for a fork of the package, use `--repo`",
+            );
+        }
+        return Ok(scope.clone());
+    }
+    match crate::config::package::reservoir_scope_q(pkg.clone()).get() {
+        Some(s) => Ok(s.clone()),
+        None => {
+            let pretty = crate::config::package::pretty_name(pkg.clone());
+            logger_error(
+                lg,
+                crate::config::cache::internal_package_not_reservoir(pretty).as_str(),
+            )
+        }
+    }
 }
 
 /// `Lake.lake.cache.add` (private): a mappings file added to the local cache.
@@ -2734,21 +2891,21 @@ fn lake_cache_add_cmd(c: &mut Cli) -> R<()> {
             None => crate::config::workspace::root(&ws),
         };
         let local_scope = crate::config::package::cache_scope(pkg.clone());
-        let scope = opt(field(&opts, lo::SCOPE)).cloned();
+        let scope_q = opt(field(&opts, lo::SCOPE)).cloned();
         let service = opt(field(&opts, lo::SERVICE)).map(|s| lstr(s).to_string());
-        if scope.is_some() && service.is_none() {
+        if scope_q.is_some() && service.is_none() {
             return error("`--scope` and `--repo` require `--service`");
         }
         let service_q = match &service {
             None => none(),
             Some(s) => {
-                if ws_find_cache_service(&ws, s).is_none() {
-                    return error(&service_not_found(s, ws_configured_services(&ws)));
-                }
+                c.logger_io(|lg| ws_validate_cache_service(&ws, s, scope_q.as_ref(), lg))?;
                 // `CacheServiceName.ofString` (a trivial structure: the string)
                 some(LString::new(s).into_obj())
             }
         };
+        // `opts.scope?.getD .none`, coerced to `some`
+        let scope = scope_q.unwrap_or_else(crate::config::cache::scope_none);
         let file_obj = LString::new(file.as_str()).into_obj();
         let map = c.log_io(|log| cache_map_load(file_obj, Obj::boxed(0), log))?;
         let overwrite =
@@ -2758,7 +2915,7 @@ fn lake_cache_add_cmd(c: &mut Cli) -> R<()> {
             local_scope.into_obj(),
             &map,
             service_q,
-            field(&opts, lo::SCOPE).clone(),
+            some(scope),
             overwrite,
         ))
         .map(drop)
@@ -2817,32 +2974,35 @@ fn upload_invalid_endpoint_config(
 }
 
 /// `Lake.lake.cache.computeUploadService service? lakeEnv lakeCfg` (private): the service
-/// named, else the one the environment configures, else the default upload service.
-fn compute_upload_service(service: Option<&Obj>, lake_env: &Obj, lake_cfg: &Obj) -> R<Obj> {
-    const NO_KEY: &str =
+/// named, else the one the environment configures, else the default upload service; never a
+/// Reservoir service (v4.37).
+fn compute_upload_service(
+    c: &Cli,
+    service: Option<&Obj>,
+    lake_env: &Obj,
+    lake_cfg: &Obj,
+) -> R<Obj> {
+    // `computeUploadService.unsupportedReservoirService` (v4.37)
+    const UNSUPPORTED_RESERVOIR_SERVICE: &str = "Reservoir services do not support uploads";
+    // `computeUploadService.missingLakeCacheKey` (v4.37)
+    const MISSING_LAKE_CACHE_KEY: &str =
         "uploads require an authentication key configured through `LAKE_CACHE_KEY`";
+    // `computeUploadService.noDefaultService` (v4.37)
+    const NO_DEFAULT_SERVICE: &str =
+        "no default upload service configured; the `--service` option must be set";
     // `lakeEnv.cacheKey?`, `cacheArtifactEndpoint?`, `cacheRevisionEndpoint?`
     let key = opt(field(lake_env, 11));
     let art = opt(field(lake_env, 12));
     let rev = opt(field(lake_env, 13));
     if let Some(service) = service {
-        let name = <Name as lean_types::init::prelude::NameApi>::str(
-            <Name as lean_types::init::prelude::NameApi>::anonymous(),
-            LString::cast_ref(service).clone(),
-        );
-        // `lakeCfg.cacheServices` (field 3)
-        let Some(svc) = crate::config::config_target::name_map_get(field(lake_cfg, 3), &name)
-        else {
-            let configured = LArray::<Obj>::cast_ref(field(field(lake_cfg, 0), 2));
-            return error(&service_not_found(lstr(service), configured));
-        };
+        let svc = c.logger_io(|lg| find_upload_cache_service(lake_cfg, lstr(service), lg))?;
+        if crate::config::cache::cache_service_is_reservoir(&svc) {
+            return error(UNSUPPORTED_RESERVOIR_SERVICE);
+        }
         let Some(key) = key else {
-            return error(NO_KEY);
+            return error(MISSING_LAKE_CACHE_KEY);
         };
-        return Ok(cache_service_with_key(
-            svc.clone(),
-            LString::cast_ref(key).clone(),
-        ));
+        return Ok(cache_service_with_key(svc, LString::cast_ref(key).clone()));
     }
     match (key, art, rev) {
         (Some(key), Some(art), Some(rev)) => Ok(cache_upload_service(
@@ -2852,16 +3012,19 @@ fn compute_upload_service(service: Option<&Obj>, lake_env: &Obj, lake_cfg: &Obj)
         )),
         (key, None, None) => match opt(field(lake_cfg, 2)) {
             // `lakeCfg.defaultCacheUploadService?`
-            Some(svc) => match key {
-                Some(key) => Ok(cache_service_with_key(
-                    svc.clone(),
-                    LString::cast_ref(key).clone(),
-                )),
-                None => error(NO_KEY),
-            },
-            None => {
-                error("no default upload service configured; the `--service` option must be set")
+            Some(svc) => {
+                if crate::config::cache::cache_service_is_reservoir(svc) {
+                    return error(UNSUPPORTED_RESERVOIR_SERVICE);
+                }
+                match key {
+                    Some(key) => Ok(cache_service_with_key(
+                        svc.clone(),
+                        LString::cast_ref(key).clone(),
+                    )),
+                    None => error(MISSING_LAKE_CACHE_KEY),
+                }
             }
+            None => error(NO_DEFAULT_SERVICE),
         },
         (key, art, rev) => error(&upload_invalid_endpoint_config(key, art, rev)),
     }
@@ -2945,39 +3108,12 @@ lean_obj::global! {
     pub static CACHE_TOOLCHAIN_NONE: Obj = "l_Lake_CacheToolchain_none";
 }
 
-/// `Lake.lake.cache.cacheToolchain pkg toolchain` (private): none for a package with a fixed
-/// toolchain or a bootstrapping one.
-fn cache_toolchain(pkg: &Obj, toolchain: Obj) -> Obj {
-    let config = field(pkg, 6);
-    // `fixedToolchain` (byte 6), `bootstrap` (byte 0)
-    if byte(config, 6) != 0 || byte(config, 0) != 0 {
-        CACHE_TOOLCHAIN_NONE.get().clone()
-    } else {
-        toolchain
-    }
-}
-
-/// `Lake.lake.cache.cachePlatform pkg platform` (private): none for a platform-independent
-/// package.
-fn cache_platform(pkg: &Obj, platform: Obj) -> Obj {
-    // `pkg.isPlatformIndependent`: the `LeanConfig`'s `platformIndependent == some true`
-    let pi = opt(field(field(field(pkg, 6), 1), 10)).and_then(|b| b.unbox()) == Some(1);
-    if pi {
-        CACHE_PLATFORM_NONE.get().clone()
-    } else {
-        platform
-    }
-}
-
 /// `Lake.lake.cache.put` (private): a mappings file's artifacts and the mappings uploaded for
 /// the package's HEAD revision.
 fn lake_cache_put_cmd(c: &mut Cli) -> R<()> {
     process_options(c)?;
     let file = take_arg(c, "mappings")?;
     let opts = c.opts().clone();
-    let Some(scope) = opt(field(&opts, lo::SCOPE)).cloned() else {
-        return error("the `--scope` or `--repo` option must be set");
-    };
     if opt(field(&opts, lo::REV)).is_some() {
         return error(
             "the `--rev` option is not supported for `cache put`; to upload artifacts for different revisions, use the staging workflow, e.g., `lake cache stage` and `lake cache put-staged`",
@@ -2993,14 +3129,19 @@ fn lake_cache_put_cmd(c: &mut Cli) -> R<()> {
         let platform = opt(field(&opts, lo::PLATFORM))
             .cloned()
             .unwrap_or_else(|| CACHE_PLATFORM_SYSTEM.get().clone());
-        let platform = cache_platform(&pkg, platform);
+        let platform = crate::config::package::internal_cache_platform(pkg.clone(), &platform);
         // `ws.lakeEnv.cacheToolchain` (field 19)
         let toolchain = opt(field(&opts, lo::TOOLCHAIN))
             .cloned()
             .unwrap_or_else(|| field(field(&ws, 0), 19).clone());
-        let toolchain = cache_toolchain(&pkg, toolchain);
-        let service =
-            compute_upload_service(opt(field(&opts, lo::SERVICE)), field(&ws, 0), field(&ws, 1))?;
+        let toolchain = crate::config::package::internal_cache_toolchain(&pkg, &toolchain);
+        let service = compute_upload_service(
+            c,
+            opt(field(&opts, lo::SERVICE)),
+            field(&ws, 0),
+            field(&ws, 1),
+        )?;
+        let scope = c.logger_io(|lg| validate_scope(&service, opt(field(&opts, lo::SCOPE)), lg))?;
         let rev = compute_package_rev(c, FilePath::cast_ref(field(&pkg, 4)))?;
         let art_dir = crate::config::cache::artifact_dir(field(&ws, 2).clone());
         let outputs = path(file.as_str());
@@ -3107,21 +3248,21 @@ fn lake_cache_unstage_cmd(c: &mut Cli) -> R<()> {
             None => crate::config::workspace::root(&ws),
         };
         let local_scope = crate::config::package::cache_scope(pkg);
-        let scope = opt(field(&opts, lo::SCOPE)).cloned();
+        let scope_q = opt(field(&opts, lo::SCOPE)).cloned();
         let service = opt(field(&opts, lo::SERVICE)).map(|s| lstr(s).to_string());
-        if scope.is_some() && service.is_none() {
+        if scope_q.is_some() && service.is_none() {
             return error("`--scope` and `--repo` require `--service`");
         }
         let service_q = match &service {
             None => none(),
             Some(s) => {
-                if ws_find_cache_service(&ws, s).is_none() {
-                    return error(&service_not_found(s, ws_configured_services(&ws)));
-                }
+                c.logger_io(|lg| ws_validate_cache_service(&ws, s, scope_q.as_ref(), lg))?;
                 // `CacheServiceName.ofString` (a trivial structure: the string)
                 some(LString::new(s).into_obj())
             }
         };
+        // `opts.scope?.getD .none`, coerced to `some`
+        let scope = scope_q.unwrap_or_else(crate::config::cache::scope_none);
         let outputs = crate::util::file_path::join_relative_port(
             staging_dir.clone(),
             path(STAGING_OUTPUTS_FILE),
@@ -3173,7 +3314,7 @@ fn lake_cache_unstage_cmd(c: &mut Cli) -> R<()> {
             local_scope.into_obj(),
             &map,
             service_q,
-            field(&opts, lo::SCOPE).clone(),
+            some(scope),
             u8::from(overwrite),
         ))
         .map(drop)
@@ -3189,9 +3330,6 @@ fn lake_cache_put_staged_cmd(c: &mut Cli) -> R<()> {
     let Some(rev) = opt(field(&opts, lo::REV)).cloned() else {
         return error("the `--rev` option must be set");
     };
-    let Some(scope) = opt(field(&opts, lo::SCOPE)).cloned() else {
-        return error("the `--scope` or `--repo` option must be set");
-    };
     if opt(field(&opts, lo::PACKAGE)).is_some() {
         return error("the `--package` option does nothing for `cache put-staged`");
     }
@@ -3205,7 +3343,9 @@ fn lake_cache_put_staged_cmd(c: &mut Cli) -> R<()> {
         let toolchain = opt(field(&opts, lo::TOOLCHAIN))
             .cloned()
             .unwrap_or_else(|| CACHE_TOOLCHAIN_NONE.get().clone());
-        let service = compute_upload_service(opt(field(&opts, lo::SERVICE)), &lake_env, &lake_cfg)?;
+        let service =
+            compute_upload_service(c, opt(field(&opts, lo::SERVICE)), &lake_env, &lake_cfg)?;
+        let scope = c.logger_io(|lg| validate_scope(&service, opt(field(&opts, lo::SCOPE)), lg))?;
         let outputs = crate::util::file_path::join_relative_port(
             staging_dir.clone(),
             path(STAGING_OUTPUTS_FILE),
@@ -3236,12 +3376,6 @@ lean_obj::import! {
     fn ws_cache_toolchain(ws: &Obj) -> Obj = "l_Lake_Workspace_cacheToolchain";
     /// `Lake.CacheService.name?`
     fn cache_service_name_q(service: &Obj) -> Obj = "l_Lake_CacheService_name_x3f";
-    /// `Lake.CacheService.isReservoir`
-    fn cache_service_is_reservoir(service: &Obj) -> bool = "l_Lake_CacheService_isReservoir";
-    /// `Lake.CacheServiceScope.isRepo`
-    fn cache_scope_is_repo(scope: &Obj) -> bool = "l_Lake_CacheServiceScope_isRepo";
-    /// `Lake.CacheServiceScope.toString`
-    fn cache_scope_to_string(scope: &Obj) -> LString = "l_Lake_CacheServiceScope_toString";
     /// `Lake.CacheService.downloadArtifacts descrs cache service scope force` (LoggerIO)
     fn cache_download_artifacts(descrs: &Obj, cache: Obj, service: Obj, scope: Obj, force: bool, logger: &Obj) -> Result<Obj, Obj> = "l_Lake_CacheService_downloadArtifacts";
     /// `Lake.CacheService.downloadRevisionOutputs? rev cache service localScope remoteScope
@@ -3295,8 +3429,8 @@ fn fetch_outputs(
     lg: &Obj,
 ) -> Result<Obj, Obj> {
     let empty = || LArray::<Obj>::new().into_obj();
-    let platform = cache_platform(pkg, platform);
-    let toolchain = cache_toolchain(pkg, toolchain);
+    let platform = crate::config::package::internal_cache_platform(pkg.clone(), &platform);
+    let toolchain = crate::config::package::internal_cache_toolchain(pkg, &toolchain);
     let force = byte(opts, lob::FORCE_DOWNLOAD) != 0;
     // `GitRepo.mk pkg.dir`
     let repo = field(pkg, 4).clone();
@@ -3313,7 +3447,6 @@ fn fetch_outputs(
             lg,
         )
     };
-    let scope_str = cache_scope_to_string(remote_scope);
     let map = if let Some(rev) = opt(field(opts, lo::REV)) {
         let rev = log_to_logger(
             lg,
@@ -3323,26 +3456,20 @@ fn fetch_outputs(
         match opt(&download(rev.clone())?) {
             Some(m) => m.clone(),
             None => {
-                return logger_error(
-                    lg,
-                    &format!(
-                        "{}: outputs not found for revision {}",
-                        scope_str.as_str(),
-                        rev.as_str()
-                    ),
+                let msg = crate::config::cache::internal_no_outputs_for_rev(
+                    service.clone(),
+                    remote_scope,
+                    &rev,
                 );
+                return logger_error(lg, msg.as_str());
             }
         }
     } else {
         if git_repo_has_diff(repo.clone()) {
-            logger_log(
-                lg,
-                WARNING,
-                &format!(
-                    "{}: package has changes; only artifacts for committed code will be downloaded",
-                    package_pretty_name(pkg.clone()).as_str()
-                ),
-            );
+            let msg = crate::config::cache::internal_package_has_changes(package_pretty_name(
+                pkg.clone(),
+            ));
+            logger_log(lg, WARNING, msg.as_str());
             if byte(opts, lob::FAIL_LV) <= WARNING {
                 return Err(Obj::boxed(0));
             }
@@ -3360,16 +3487,13 @@ fn fetch_outputs(
         match found {
             Some(m) => m,
             None => {
-                let n64 = n.to_u64();
-                let revisions = if n64 == Some(0) || n64.is_some_and(|n| (revs.len() as u64) < n) {
-                    "for any revision".to_string()
-                } else {
-                    format!("in {} revisions from HEAD", n)
-                };
-                return logger_error(
-                    lg,
-                    &format!("{}: no outputs found {revisions}", scope_str.as_str()),
+                let msg = crate::config::cache::internal_no_outputs(
+                    service.clone(),
+                    remote_scope,
+                    n,
+                    &revs,
                 );
+                return logger_error(lg, msg.as_str());
             }
         }
     };
@@ -3398,14 +3522,63 @@ fn fetch_outputs(
     Ok(Obj::boxed(0))
 }
 
-/// `ws.findCacheService? service` or the not-found error (in either monad's error).
-fn find_service_or_msg(ws: &Obj, service: &str) -> Result<Obj, String> {
-    ws_find_cache_service(ws, service)
-        .ok_or_else(|| service_not_found(service, ws_configured_services(ws)))
+/// `Lake.lake.cache.get.computeDownloadService? ws opts` (private, v4.37, `LoggerIO`): the
+/// service named, else the one the environment configures (deprecated), else none.
+fn get_compute_download_service_q(ws: &Obj, opts: &Obj, lg: &Obj) -> Result<Option<Obj>, Obj> {
+    if let Some(s) = opt(field(opts, lo::SERVICE)) {
+        return ws_find_cache_service(ws, lstr(s), lg).map(Some);
+    }
+    let lake_env = field(ws, 0);
+    match (opt(field(lake_env, 12)), opt(field(lake_env, 13))) {
+        (Some(art), Some(rev)) => {
+            logger_log(lg, WARNING, ENDPOINT_DEPRECATION);
+            if byte(opts, lob::MAPPINGS_ONLY) != 0 {
+                return logger_error(
+                    lg,
+                    "`--mappings-only` requires services to be configured\n            via the Lake system configuration (not environment variables)",
+                );
+            }
+            // `ws.lakeEnv.cacheService?` (field 14)
+            Ok(Some(cache_download_service(
+                LString::cast_ref(art).clone(),
+                LString::cast_ref(rev).clone(),
+                field(lake_env, 14).clone(),
+            )))
+        }
+        (None, None) => Ok(None),
+        (Some(art), None) => {
+            logger_log(lg, WARNING, ENDPOINT_DEPRECATION);
+            logger_error(lg, &get_invalid_endpoint_config(lstr(art), ""))
+        }
+        (None, Some(rev)) => {
+            logger_log(lg, WARNING, ENDPOINT_DEPRECATION);
+            logger_error(lg, &get_invalid_endpoint_config("", lstr(rev)))
+        }
+    }
 }
 
-/// `Lake.lake.cache.get` (private): artifacts downloaded for a mappings file, or for the
-/// package's (or every Reservoir dependency's) revision.
+/// `Lake.lake.cache.get.computeDownloadArtsService ws opts` (private, v4.37, `LoggerIO`): the
+/// service named, else the artifact endpoint the environment configures (deprecated), else
+/// the workspace's default service.
+fn get_compute_download_arts_service(ws: &Obj, opts: &Obj, lg: &Obj) -> Result<Obj, Obj> {
+    if let Some(s) = opt(field(opts, lo::SERVICE)) {
+        return ws_find_cache_service(ws, lstr(s), lg);
+    }
+    let lake_env = field(ws, 0);
+    if let Some(art) = opt(field(lake_env, 12)) {
+        logger_log(lg, WARNING, ENDPOINT_DEPRECATION);
+        // `ws.lakeEnv.cacheService?` (field 14)
+        return Ok(cache_download_arts_service(
+            LString::cast_ref(art).clone(),
+            field(lake_env, 14).clone(),
+        ));
+    }
+    Ok(ws_default_cache_service(ws))
+}
+
+/// `Lake.lake.cache.get` (private): artifacts downloaded for a mappings file, for one package's
+/// revision, or for every package of the workspace (v4.37: each package's own download service,
+/// else Reservoir).
 fn lake_cache_get_cmd(c: &mut Cli) -> R<()> {
     process_options(c)?;
     let opts = c.opts().clone();
@@ -3426,9 +3599,9 @@ fn lake_cache_get_cmd(c: &mut Cli) -> R<()> {
             ))?),
             None => None,
         };
-        let lake_env = field(&ws, 0).clone();
         let fail_on_warning = byte(&opts, lob::FAIL_LV) <= WARNING;
         let force = byte(&opts, lob::FORCE_DOWNLOAD) != 0;
+        let scope_q = opt(field(&opts, lo::SCOPE)).cloned();
         if let Some(file) = mappings {
             return c
                 .logger_io(|lg| {
@@ -3454,24 +3627,8 @@ fn lake_cache_get_cmd(c: &mut Cli) -> R<()> {
                             return Err(Obj::boxed(0));
                         }
                     }
-                    let Some(remote_scope) = opt(field(&opts, lo::SCOPE)).cloned() else {
-                        return logger_error(
-                            lg,
-                            "to use `cache get` with a mappings file, `--scope` or `--repo` must be set",
-                        );
-                    };
-                    let service = if let Some(s) = opt(field(&opts, lo::SERVICE)) {
-                        match find_service_or_msg(&ws, lstr(s)) {
-                            Ok(s) => s,
-                            Err(msg) => return logger_error(lg, &msg),
-                        }
-                    } else if let Some(art) = opt(field(&lake_env, 12)) {
-                        logger_log(lg, WARNING, ENDPOINT_DEPRECATION);
-                        // `ws.lakeEnv.cacheService?` (field 14)
-                        cache_download_arts_service(LString::cast_ref(art).clone(), field(&lake_env, 14).clone())
-                    } else {
-                        ws_default_cache_service(&ws)
-                    };
+                    let service = get_compute_download_arts_service(&ws, &opts, lg)?;
+                    let remote_scope = validate_scope(&service, scope_q.as_ref(), lg)?;
                     let map = log_to_logger(
                         lg,
                         cache_map_load(path(file.as_str()).into_obj(), Obj::boxed(0), LArray::<Obj>::new().into_obj()),
@@ -3502,47 +3659,43 @@ fn lake_cache_get_cmd(c: &mut Cli) -> R<()> {
         let toolchain = opt(field(&opts, lo::TOOLCHAIN))
             .cloned()
             .unwrap_or_else(|| ws_cache_toolchain(&ws));
-        let service = if let Some(s) = opt(field(&opts, lo::SERVICE)) {
-            match find_service_or_msg(&ws, lstr(s)) {
-                Ok(s) => s,
-                Err(msg) => return error(&msg),
-            }
-        } else {
-            match (opt(field(&lake_env, 12)), opt(field(&lake_env, 13))) {
-                (Some(art), Some(rev)) => {
-                    log_warning(ENDPOINT_DEPRECATION);
-                    if byte(&opts, lob::MAPPINGS_ONLY) != 0 {
-                        return error(
-                            "`--mappings-only` requires services to be configured\n              via the Lake system configuration (not environment variables)",
-                        );
+        let service_q = c.logger_io(|lg| get_compute_download_service_q(&ws, &opts, lg))?;
+        if scope_q.is_some() || pkg_q.is_some() {
+            // single-package `cache get`
+            let service = match service_q {
+                Some(s) => s,
+                None => match &pkg_q {
+                    Some(pkg) if scope_q.is_none() => {
+                        match crate::config::package::download_cache_service_q(pkg.clone())
+                            .get()
+                            .cloned()
+                        {
+                            Some(name) => {
+                                let service = c.logger_io(|lg| {
+                                    ws_find_cache_service(&ws, name.as_str(), lg)
+                                })?;
+                                if crate::config::cache::cache_service_has_package_scopes(&service)
+                                    && !crate::config::cache::cache_service_is_reservoir(&service)
+                                {
+                                    let msg =
+                                        crate::config::cache::internal_package_service_requires_scope(
+                                            package_pretty_name(pkg.clone()),
+                                            &name,
+                                        );
+                                    return error(msg.as_str());
+                                }
+                                service
+                            }
+                            None => ws_default_cache_service(&ws),
+                        }
                     }
-                    cache_download_service(
-                        LString::cast_ref(art).clone(),
-                        LString::cast_ref(rev).clone(),
-                        field(&lake_env, 14).clone(),
-                    )
-                }
-                (None, None) => ws_default_cache_service(&ws),
-                (Some(art), None) => {
-                    log_warning(ENDPOINT_DEPRECATION);
-                    return error(&get_invalid_endpoint_config(lstr(art), ""));
-                }
-                (None, Some(rev)) => {
-                    log_warning(ENDPOINT_DEPRECATION);
-                    return error(&get_invalid_endpoint_config("", lstr(rev)));
-                }
-            }
-        };
-        if let Some(remote_scope) = opt(field(&opts, lo::SCOPE)).cloned() {
-            if !cache_scope_is_repo(&remote_scope) && cache_service_is_reservoir(&service) {
-                // `--scope` with Reservoir would download a different package's artifacts.
-                return error(
-                    "to use `cache get` with `--scope`, a custom endpoint must be set (not Reservoir); if you instead want to download artifacts for a fork of the package, use `--repo`",
-                );
-            }
+                    _ => ws_default_cache_service(&ws),
+                },
+            };
             let pkg = pkg_q.unwrap_or_else(|| crate::config::workspace::root(&ws));
             return c
                 .logger_io(|lg| {
+                    let remote_scope = validate_pkg_scope(&pkg, &service, scope_q.as_ref(), lg)?;
                     fetch_outputs(
                         &cache,
                         &service,
@@ -3557,54 +3710,68 @@ fn lake_cache_get_cmd(c: &mut Cli) -> R<()> {
                 })
                 .map(drop);
         }
-        if !cache_service_is_reservoir(&service) {
-            return error(
-                "to use `cache get` with a custom endpoint, the `--scope` or `--repo` option must be set",
-            );
-        }
-        if let Some(pkg) = pkg_q {
-            let Some(remote_scope) = opt(&package_reservoir_scope_q(pkg.clone())).cloned() else {
-                return error(&format!(
-                    "{}: not a Reservoir dependency and no `--scope` or `--repo` set",
-                    package_pretty_name(pkg).as_str()
-                ));
-            };
-            return c
-                .logger_io(|lg| {
-                    fetch_outputs(
-                        &cache,
-                        &service,
-                        &pkg,
-                        &remote_scope,
-                        &opts,
-                        platform,
-                        toolchain,
-                        overwrite,
-                        lg,
-                    )
-                })
-                .map(drop);
-        }
+        // multi-package `cache get`
         if opt(field(&opts, lo::REV)).is_some() {
-            return error(
-                "the `--rev` option is not supported for a multi-package Reservoir `cache get`",
-            );
+            return error("the `--rev` option is not supported for a multi-package `cache get`");
         }
-        // Every dependency (the root, package 0, is skipped).
+        let reservoir = match &service_q {
+            Some(s) => crate::config::cache::cache_service_is_reservoir(s),
+            None => {
+                crate::config::cache::cache_service_is_reservoir(&ws_default_cache_service(&ws))
+            }
+        };
+        if !reservoir {
+            return error("multi-package `cache get` requires a Reservoir service");
+        }
+        // Every package, the root (package 0) included.
         let ok = c.logger_io(|lg| {
             let mut ok = true;
-            for pkg in LArray::<Obj>::cast_ref(field(&ws, 4)).iter().skip(1) {
-                let Some(remote_scope) = opt(&package_reservoir_scope_q(pkg.clone())).cloned()
-                else {
-                    logger_log(
-                        lg,
-                        INFO,
-                        &format!(
-                            "{}: skipping non-Reservoir dependency",
-                            package_pretty_name(pkg.clone()).as_str()
-                        ),
-                    );
-                    continue;
+            for pkg in LArray::<Obj>::cast_ref(field(&ws, 4)).iter() {
+                let service = if let Some(s) = &service_q {
+                    s.clone()
+                } else if let Some(name) =
+                    crate::config::package::download_cache_service_q(pkg.clone())
+                        .get()
+                        .cloned()
+                {
+                    // `try … catch _ => return false`
+                    let Ok(service) = ws_find_cache_service(&ws, name.as_str(), lg) else {
+                        ok = false;
+                        continue;
+                    };
+                    if crate::config::cache::cache_service_has_package_scopes(&service)
+                        && !crate::config::cache::cache_service_is_reservoir(&service)
+                    {
+                        let msg = crate::config::cache::internal_package_service_requires_scope(
+                            package_pretty_name(pkg.clone()),
+                            &name,
+                        );
+                        logger_log(lg, WARNING, msg.as_str());
+                        if fail_on_warning {
+                            ok = false;
+                        }
+                        continue;
+                    }
+                    service
+                } else {
+                    ws_default_cache_service(&ws)
+                };
+                let remote_scope = if crate::config::cache::cache_service_is_reservoir(&service) {
+                    let Some(remote_scope) = opt(&package_reservoir_scope_q(pkg.clone())).cloned()
+                    else {
+                        logger_log(
+                            lg,
+                            INFO,
+                            &format!(
+                                "{}: skipping non-Reservoir package without its own cache service",
+                                package_pretty_name(pkg.clone()).as_str()
+                            ),
+                        );
+                        continue;
+                    };
+                    remote_scope
+                } else {
+                    crate::config::cache::scope_none()
                 };
                 if fetch_outputs(
                     &cache,
@@ -3625,7 +3792,7 @@ fn lake_cache_get_cmd(c: &mut Cli) -> R<()> {
             Ok(ok)
         })?;
         if !ok {
-            return error("failed to download artifacts for some dependencies");
+            return error("failed to download artifacts for some packages");
         }
         Ok(())
     })
@@ -3793,12 +3960,13 @@ lean_obj::import! {
     fn check_run_comparator_c(config: &Obj, challenge: Obj, solution: Obj, paranoid: bool, no_sandbox: bool, json: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runComparator";
     /// `Lake.Check.runCheck` (IO UInt32)
     fn check_run_check_c(from_export: Obj, paranoid: bool, no_sandbox: bool, json: bool, lean: Obj, lake: &Obj, ws_dir: FilePath) -> Result<u32, IoError> = "l_Lake_Check_runCheck";
-    /// `Lake.CacheService.uploadService key artifactEndpoint revisionEndpoint`
-    fn cache_upload_service_c(key: LString, art: LString, rev: LString) -> Obj = "l_Lake_CacheService_uploadService";
-    /// `Lake.CacheService.downloadService artifactEndpoint revisionEndpoint service?`
-    fn cache_download_service_c(art: LString, rev: LString, service: Obj) -> Obj = "l_Lake_CacheService_downloadService";
-    /// `Lake.CacheService.downloadArtsService artifactEndpoint service?`
-    fn cache_download_arts_service_c(art: LString, service: Obj) -> Obj = "l_Lake_CacheService_downloadArtsService";
+    /// `Lake.CacheService.uploadService key artifactEndpoint revisionEndpoint hasPackageScopes`
+    fn cache_upload_service_c(key: LString, art: LString, rev: LString, has_package_scopes: bool) -> Obj = "l_Lake_CacheService_uploadService";
+    /// `Lake.CacheService.downloadService artifactEndpoint revisionEndpoint service?
+    /// hasPackageScopes`
+    fn cache_download_service_c(art: LString, rev: LString, service: Obj, has_package_scopes: bool) -> Obj = "l_Lake_CacheService_downloadService";
+    /// `Lake.CacheService.downloadArtsService artifactEndpoint service? hasPackageScopes`
+    fn cache_download_arts_service_c(art: LString, service: Obj, has_package_scopes: bool) -> Obj = "l_Lake_CacheService_downloadArtsService";
 }
 #[allow(clippy::too_many_arguments)]
 fn check_run_comparator(
@@ -3828,13 +3996,13 @@ fn check_run_check(
     check_run_check_c(from_export, paranoid, no_sandbox, json, lean, lake, ws_dir)
 }
 fn cache_upload_service(key: LString, art: LString, rev: LString) -> Obj {
-    cache_upload_service_c(key, art, rev)
+    cache_upload_service_c(key, art, rev, true)
 }
 fn cache_download_service(art: LString, rev: LString, service: Obj) -> Obj {
-    cache_download_service_c(art, rev, service)
+    cache_download_service_c(art, rev, service, true)
 }
 fn cache_download_arts_service(art: LString, service: Obj) -> Obj {
-    cache_download_arts_service_c(art, service)
+    cache_download_arts_service_c(art, service, true)
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

@@ -539,6 +539,28 @@ pub fn extern_lib_command() -> ParserDescr {
     )
 }
 
+/// `Lake.DSL.cacheServiceCommand` (v4.37).
+#[lean_obj::lean_export("Lake.DSL.cacheServiceCommand", module = "Lake.DSL.Syntax")]
+pub fn cache_service_command() -> ParserDescr {
+    pd::node(
+        "Lake.DSL.cacheServiceCommand",
+        1022,
+        pd::and_then(
+            pd::and_then(
+                pd::and_then(
+                    pd::and_then(
+                        pd::optional(pd::constant("docComment")),
+                        pd::optional(pd::parser("Lean.Parser.Term.attributes")),
+                    ),
+                    pd::symbol("cache_service "),
+                ),
+                pd::optional(ident_or_str()),
+            ),
+            pd::constant("declVal"),
+        ),
+    )
+}
+
 /// `Lake.DSL.verLit`.
 #[lean_obj::lean_export("Lake.DSL.verLit", module = "Lake.DSL.Syntax")]
 pub fn ver_lit() -> ParserDescr {
@@ -985,6 +1007,7 @@ pub mod lean_consts {
     lean_obj::import! {
         pap fn p_l_lake_dsl_instcoepackagecommandcommand_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_DSL_instCoePackageCommandCommand___lam__0___boxed" / 1;
     }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instCoeCacheServiceCommandCommand", module = "Lake.DSL.Syntax")] pub c_l_lake_dsl_instcoecacheservicecommandcommand "Lake.DSL.instCoeCacheServiceCommandCommand" = { c_l_lake_dsl_instcoepackagecommandcommand_closed_0() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instCoeInputDirCommandCommand", module = "Lake.DSL.Syntax")] pub c_l_lake_dsl_instcoeinputdircommandcommand "Lake.DSL.instCoeInputDirCommandCommand" = { c_l_lake_dsl_instcoepackagecommandcommand_closed_0() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instCoeInputFileCommandCommand", module = "Lake.DSL.Syntax")] pub c_l_lake_dsl_instcoeinputfilecommandcommand "Lake.DSL.instCoeInputFileCommandCommand" = { c_l_lake_dsl_instcoepackagecommandcommand_closed_0() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lake.DSL.instCoeLeanExeCommandCommand", module = "Lake.DSL.Syntax")] pub c_l_lake_dsl_instcoeleanexecommandcommand "Lake.DSL.instCoeLeanExeCommandCommand" = { c_l_lake_dsl_instcoepackagecommandcommand_closed_0() } }

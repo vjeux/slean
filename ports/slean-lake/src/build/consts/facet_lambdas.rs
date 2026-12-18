@@ -741,8 +741,8 @@ pub fn lean_lib_static_export_fetch_lam_0(
     crate::build::library::lean_lib_rec_build_static(lib, true, fetch, pkg, stack, store, ctx, log)
 }
 
-// ----- The package's build-archive facets (`mkOptBuildArchiveFacetConfig`,
-// `mkBuildArchiveFacetConfig`).
+// ----- The package's build-cache facets (`mkOptBuildCacheFacetConfig`,
+// `mkOptBuildArchiveFacetConfig`, `mkBuildCacheFacetConfig`).
 
 fn name_str(n: &Obj) -> String {
     use lean_obj::Value;
@@ -767,13 +767,23 @@ fn state_parts(r: &Obj) -> (u8, Obj, Obj) {
     (c.tag(), c.field(0).clone(), c.field(1).clone())
 }
 
-/// `mkOptBuildArchiveFacetConfig archiveFile getUrl headers`: an optional job (registered with
-/// the package's caption) that runs asynchronously `try let url ← getUrl pkg;
-/// pkg.fetchBuildArchive url (archiveFile pkg) headers; return true catch _ => updateAction
-/// .fetch; return false`.
+/// What an optional build-cache facet's job fetches (v4.37's `mkOptBuildCacheFacetConfig fetch`):
+/// a build archive (`mkOptBuildArchiveFacetConfig`: the Reservoir barrel or the GitHub release)
+/// or the package's artifact cache (`Package.fetchArtifactCache`).
+#[derive(Clone, Copy)]
+enum OptBuildCache {
+    Barrel,
+    Release,
+    ArtifactCache,
+}
+
+/// `mkOptBuildCacheFacetConfig fetch`: an optional job (registered with the package's caption)
+/// that runs asynchronously `try fetch pkg; return true catch _ => updateAction .fetch; return
+/// false`. A build archive's `fetch` is `let url ← getUrl pkg; pkg.fetchBuildArchive url
+/// (archiveFile pkg) headers` (`mkOptBuildArchiveFacetConfig archiveFile getUrl headers`).
 #[allow(clippy::too_many_arguments)]
-fn opt_build_archive(
-    barrel: bool,
+fn opt_build_cache(
+    kind: OptBuildCache,
     headers: Obj,
     facet: Obj,
     dk: Obj,
@@ -803,62 +813,82 @@ fn opt_build_archive(
             &args[4],
         );
         let p = ps.get().clone();
-        let r = if barrel {
-            crate::build::package::package_get_barrel_url(
-                p.clone(),
-                fetch,
-                pkg,
-                stack,
-                store,
-                ctx,
-                args[5].clone(),
-            )
-        } else {
-            crate::build::package::package_get_release_url(
-                p.clone(),
-                fetch,
-                pkg,
-                stack,
-                store,
-                ctx,
-                args[5].clone(),
-            )
-        };
-        let (tag, url, s) = state_parts(&r);
-        let s = if tag == 0 {
-            let file = if barrel {
-                crate::config::package::barrel_file(p.clone())
-            } else {
-                crate::config::package::build_archive_file(p.clone())
-            };
-            let headers = lean_obj::LArray::<LString>::cast_ref(hs.get());
-            let r = crate::build::package::package_fetch_build_archive(
-                p,
-                LString::from_obj(url),
-                file,
-                headers,
-                fetch,
-                pkg,
-                stack,
-                store,
-                ctx,
-                s,
-            );
-            let (tag, _, s) = state_parts(&r);
-            if tag == 0 {
-                return Obj::new_ctor(0, [Obj::boxed(1), s], 0).finish();
+        // The fetch's final state, `Ok` when it succeeded.
+        let fetched = match kind {
+            OptBuildCache::ArtifactCache => {
+                let r = crate::build::package::package_fetch_artifact_cache(
+                    p,
+                    fetch.clone(),
+                    pkg,
+                    stack,
+                    store,
+                    ctx,
+                    args[5].clone(),
+                );
+                let (tag, _, s) = state_parts(&r);
+                if tag == 0 { Ok(s) } else { Err(s) }
             }
-            s
-        } else {
-            s
+            OptBuildCache::Barrel | OptBuildCache::Release => {
+                let barrel = matches!(kind, OptBuildCache::Barrel);
+                let r = if barrel {
+                    crate::build::package::package_get_barrel_url(
+                        p.clone(),
+                        fetch,
+                        pkg,
+                        stack,
+                        store,
+                        ctx,
+                        args[5].clone(),
+                    )
+                } else {
+                    crate::build::package::package_get_release_url(
+                        p.clone(),
+                        fetch,
+                        pkg,
+                        stack,
+                        store,
+                        ctx,
+                        args[5].clone(),
+                    )
+                };
+                let (tag, url, s) = state_parts(&r);
+                if tag == 0 {
+                    let file = if barrel {
+                        crate::config::package::barrel_file(p.clone())
+                    } else {
+                        crate::config::package::build_archive_file(p.clone())
+                    };
+                    let headers = lean_obj::LArray::<LString>::cast_ref(hs.get());
+                    let r = crate::build::package::package_fetch_build_archive(
+                        p,
+                        LString::from_obj(url),
+                        file,
+                        headers,
+                        fetch,
+                        pkg,
+                        stack,
+                        store,
+                        ctx,
+                        s,
+                    );
+                    let (tag, _, s) = state_parts(&r);
+                    if tag == 0 { Ok(s) } else { Err(s) }
+                } else {
+                    Err(s)
+                }
+            }
         };
-        // `catch _ => updateAction .fetch; return false`.
-        let mut s = s;
-        let action = s.ctor().expect("a JobState").u8(0);
-        s.make_mut()
-            .expect("a JobState")
-            .set_u8(0, crate::build::job_basic::job_action_merge(action, 4));
-        Obj::new_ctor(0, [Obj::boxed(0), s], 0).finish()
+        match fetched {
+            Ok(s) => Obj::new_ctor(0, [Obj::boxed(1), s], 0).finish(),
+            // `catch _ => updateAction .fetch; return false`.
+            Err(mut s) => {
+                let action = s.ctor().expect("a JobState").u8(0);
+                s.make_mut()
+                    .expect("a JobState")
+                    .set_u8(0, crate::build::job_basic::job_action_merge(action, 4));
+                Obj::new_ctor(0, [Obj::boxed(0), s], 0).finish()
+            }
+        }
     })
     .into_obj();
     let (bs, dks) = (
@@ -908,8 +938,18 @@ pub fn package_opt_barrel_fetch_lam_2(
     ctx: &Obj,
     log: Obj,
 ) -> Obj {
-    opt_build_archive(
-        true, headers, facet, dk, p, fetch, pkg, stack, store, ctx, log,
+    opt_build_cache(
+        OptBuildCache::Barrel,
+        headers,
+        facet,
+        dk,
+        p,
+        fetch,
+        pkg,
+        stack,
+        store,
+        ctx,
+        log,
     )
 }
 
@@ -930,14 +970,54 @@ pub fn package_opt_github_release_fetch_lam_2(
     ctx: &Obj,
     log: Obj,
 ) -> Obj {
-    opt_build_archive(
-        false, headers, facet, dk, p, fetch, pkg, stack, store, ctx, log,
+    opt_build_cache(
+        OptBuildCache::Release,
+        headers,
+        facet,
+        dk,
+        p,
+        fetch,
+        pkg,
+        stack,
+        store,
+        ctx,
+        log,
     )
 }
 
-/// `mkBuildArchiveFacetConfig optFacet what`: a job (registered with the package's caption)
-/// that fetches the optional facet and fails with `failed to fetch <what><details>` when it
-/// did not succeed.
+/// `Lake.Package.optArtifactCacheFacetConfig._lam_2` (v4.37): `mkOptBuildCacheFacetConfig
+/// fetchArtifactCache`.
+#[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Package.optArtifactCacheFacetConfig._lam_2", world, boxed)]
+pub fn package_opt_artifact_cache_fetch_lam_2(
+    facet: Obj,
+    dk: Obj,
+    p: Obj,
+    fetch: Obj,
+    pkg: &Obj,
+    stack: &Obj,
+    store: &Obj,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    opt_build_cache(
+        OptBuildCache::ArtifactCache,
+        Obj::boxed(0),
+        facet,
+        dk,
+        p,
+        fetch,
+        pkg,
+        stack,
+        store,
+        ctx,
+        log,
+    )
+}
+
+/// `mkBuildCacheFacetConfig optFacet what` (v4.37; `mkBuildArchiveFacetConfig` before): a job
+/// (registered with the package's caption) that fetches the optional facet and fails with
+/// `failed to fetch <what><details>` when it did not succeed.
 #[allow(clippy::too_many_arguments)]
 fn build_archive(
     what: &'static str,
@@ -1043,7 +1123,7 @@ fn build_archive(
     )
 }
 
-/// `Lake.Package.buildCacheFacetConfig._lam_2`: `mkBuildArchiveFacetConfig optBuildCacheFacet
+/// `Lake.Package.buildCacheFacetConfig._lam_2`: `mkBuildCacheFacetConfig optBuildCacheFacet
 /// "build cache"`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lake.Package.buildCacheFacetConfig._lam_2", world, boxed)]
@@ -1074,7 +1154,38 @@ pub fn package_build_cache_fetch_lam_2(
     )
 }
 
-/// `Lake.Package.barrelFacetConfig._lam_2`: `mkBuildArchiveFacetConfig optReservoirBarrelFacet
+/// `Lake.Package.artifactCacheFacetConfig._lam_2` (v4.37): `mkBuildCacheFacetConfig
+/// optArtifactCacheFacet "artifact cache"`.
+#[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lake.Package.artifactCacheFacetConfig._lam_2", world, boxed)]
+pub fn package_artifact_cache_fetch_lam_2(
+    opt: Obj,
+    facet: Obj,
+    dk: Obj,
+    p: Obj,
+    fetch: Obj,
+    pkg: &Obj,
+    stack: &Obj,
+    store: &Obj,
+    ctx: &Obj,
+    log: Obj,
+) -> Obj {
+    build_archive(
+        "artifact cache",
+        opt,
+        facet,
+        dk,
+        p,
+        fetch,
+        pkg,
+        stack,
+        store,
+        ctx,
+        log,
+    )
+}
+
+/// `Lake.Package.barrelFacetConfig._lam_2`: `mkBuildCacheFacetConfig optReservoirBarrelFacet
 /// "Reservoir build"`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lake.Package.barrelFacetConfig._lam_2", world, boxed)]
@@ -1105,7 +1216,7 @@ pub fn package_barrel_fetch_lam_2(
     )
 }
 
-/// `Lake.Package.gitHubReleaseFacetConfig._lam_2`: `mkBuildArchiveFacetConfig
+/// `Lake.Package.gitHubReleaseFacetConfig._lam_2`: `mkBuildCacheFacetConfig
 /// optGitHubReleaseFacet "GitHub release"`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lake.Package.gitHubReleaseFacetConfig._lam_2", world, boxed)]

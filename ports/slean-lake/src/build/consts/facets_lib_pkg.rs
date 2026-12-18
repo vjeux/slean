@@ -49,6 +49,10 @@ lean_obj::global! {
     pub static PKG_OPT_BUILD_CACHE: Obj = "l_Lake_Package_optBuildCacheFacet";
     /// `Lake.Package.buildCacheFacet`.
     pub static PKG_BUILD_CACHE: Obj = "l_Lake_Package_buildCacheFacet";
+    /// `Lake.Package.optArtifactCacheFacet` (v4.37).
+    pub static PKG_OPT_ARTIFACT_CACHE: Obj = "l_Lake_Package_optArtifactCacheFacet";
+    /// `Lake.Package.artifactCacheFacet` (v4.37).
+    pub static PKG_ARTIFACT_CACHE: Obj = "l_Lake_Package_artifactCacheFacet";
     /// `Lake.Package.optReservoirBarrelFacet`.
     pub static PKG_OPT_BARREL: Obj = "l_Lake_Package_optReservoirBarrelFacet";
     /// `Lake.Package.reservoirBarrelFacet`.
@@ -74,6 +78,8 @@ lean_obj::import! {
     pap fn pkg_fetch_opt_build_cache_core() -> Closure = "l___private_Lake_Build_Package_0__Lake_Package_fetchOptBuildCacheCore___boxed" / 8;
     pap fn pkg_rec_build_extra_dep_targets() -> Closure = "l___private_Lake_Build_Package_0__Lake_Package_recBuildExtraDepTargets___boxed" / 8;
     pap fn pkg_build_cache_fetch(opt: Obj, facet: Obj, kind: Obj) -> Closure = "l_Lake_Package_buildCacheFacetConfig___lam__2___boxed" / 11;
+    pap fn pkg_opt_artifact_cache_fetch(facet: Obj, kind: Obj) -> Closure = "l_Lake_Package_optArtifactCacheFacetConfig___lam__2___boxed" / 10;
+    pap fn pkg_artifact_cache_fetch(opt: Obj, facet: Obj, kind: Obj) -> Closure = "l_Lake_Package_artifactCacheFacetConfig___lam__2___boxed" / 11;
     pap fn pkg_opt_barrel_fetch(headers: Obj, facet: Obj, kind: Obj) -> Closure = "l_Lake_Package_optBarrelFacetConfig___lam__2___boxed" / 11;
     pap fn pkg_barrel_fetch(opt: Obj, facet: Obj, kind: Obj) -> Closure = "l_Lake_Package_barrelFacetConfig___lam__2___boxed" / 11;
     pap fn pkg_opt_github_release_fetch(empty: Obj, facet: Obj, kind: Obj, zero: Obj) -> Closure = "l_Lake_Package_optGitHubReleaseFacetConfig___lam__2___boxed" / 12;
@@ -189,6 +195,14 @@ configs! {
     /// `Lake.Package.buildCacheFacetConfig`.
     #[lean_obj::lean_export("Lake.Package.buildCacheFacetConfig", module = "Lake.Build.Package")] package_build_cache_facet_config / PKG_BUILD_CACHE_CONFIG =
         facet_config(g(&PACKAGE_KEYWORD), c(pkg_build_cache_fetch(g(&PKG_OPT_BUILD_CACHE), g(&PKG_BUILD_CACHE), g(&DATA_KIND_UNIT))), g(&DATA_KIND_UNIT), c(pkg_format_unit()), true, true);
+    /// `Lake.Package.optArtifactCacheFacetConfig` (v4.37): `mkOptBuildCacheFacetConfig
+    /// fetchArtifactCache`.
+    #[lean_obj::lean_export("Lake.Package.optArtifactCacheFacetConfig", module = "Lake.Build.Package")] package_opt_artifact_cache_facet_config / PKG_OPT_ARTIFACT_CACHE_CONFIG =
+        facet_config(g(&PACKAGE_KEYWORD), c(pkg_opt_artifact_cache_fetch(g(&PKG_OPT_ARTIFACT_CACHE), g(&DATA_KIND_BOOL))), g(&DATA_KIND_BOOL), c(pkg_format_bool()), true, true);
+    /// `Lake.Package.artifactCacheFacetConfig` (v4.37): `mkBuildCacheFacetConfig
+    /// optArtifactCacheFacet "artifact cache"`.
+    #[lean_obj::lean_export("Lake.Package.artifactCacheFacetConfig", module = "Lake.Build.Package")] package_artifact_cache_facet_config / PKG_ARTIFACT_CACHE_CONFIG =
+        facet_config(g(&PACKAGE_KEYWORD), c(pkg_artifact_cache_fetch(g(&PKG_OPT_ARTIFACT_CACHE), g(&PKG_ARTIFACT_CACHE), g(&DATA_KIND_UNIT))), g(&DATA_KIND_UNIT), c(pkg_format_unit()), true, true);
     /// `Lake.Package.optBarrelFacetConfig`.
     #[lean_obj::lean_export("Lake.Package.optBarrelFacetConfig", module = "Lake.Build.Package")] package_opt_barrel_facet_config / PKG_OPT_BARREL_CONFIG =
         facet_config(g(&PACKAGE_KEYWORD), c(pkg_opt_barrel_fetch(g(&RESERVOIR_LAKE_HEADERS), g(&PKG_OPT_BARREL), g(&DATA_KIND_BOOL))), g(&DATA_KIND_BOOL), c(pkg_format_bool()), true, true);
@@ -251,6 +265,8 @@ static PKG_MAP: LeanLazy<Obj> = LeanLazy::new(|| {
         (&PKG_EXTRA_DEP, &PKG_EXTRA_DEP_CONFIG),
         (&PKG_OPT_BUILD_CACHE, &PKG_OPT_BUILD_CACHE_CONFIG),
         (&PKG_BUILD_CACHE, &PKG_BUILD_CACHE_CONFIG),
+        (&PKG_OPT_ARTIFACT_CACHE, &PKG_OPT_ARTIFACT_CACHE_CONFIG),
+        (&PKG_ARTIFACT_CACHE, &PKG_ARTIFACT_CACHE_CONFIG),
         (&PKG_OPT_BARREL, &PKG_OPT_BARREL_CONFIG),
         (&PKG_BARREL, &PKG_BARREL_CONFIG),
         (&PKG_OPT_GITHUB_RELEASE, &PKG_OPT_GITHUB_RELEASE_CONFIG),

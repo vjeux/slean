@@ -2408,6 +2408,29 @@ pub fn logger_io_run_q(x: Obj) -> lean_types::Prod<lean_types::Option<Obj>, Obj>
     logger_io_capture_log(x)
 }
 
+/// `LoggerIO.toLogIO` of a Rust `LoggerIO` computation `f` (given the logger) on the log `log`:
+/// the compiled `EResult` (see [`logger_io_to_log_io`]).
+pub(crate) fn to_log_io_with(log: Obj, f: impl FnOnce(&Obj) -> Result<Obj, Obj>) -> Obj {
+    let start = Nat::from_u64(LArray::<Obj>::cast_ref(&log).len() as u64).into_obj();
+    let r: lean_types::init::system::st::Ref<Obj, Obj> =
+        lean_types::externs::init::system::st::prim_mk_ref(log);
+    let res = f(&capture_k_pap(r.clone().into_obj()).into_obj());
+    let log = lean_types::externs::init::system::st::r_ref_get_(&r);
+    match res {
+        Ok(a) => Obj::new_ctor(0, [a, log], 0).finish(),
+        Err(_) => Obj::new_ctor(1, [start, log], 0).finish(),
+    }
+}
+
+/// `Lake.LoggerIO.toLogIO self` (v4.37): the action run in `LogIO`, with a logger that appends
+/// its entries to the log; a failure fails at the log's position from before the action.
+#[lean_obj::lean_export("Lake.LoggerIO.toLogIO", erased = [0], world, boxed, red_arg(x1, x2, void), red_arg_boxed)]
+pub fn logger_io_to_log_io(x: Obj, log: Obj) -> Obj {
+    to_log_io_with(log, |logger| {
+        lean_obj::closure::decode_est_out(apply(&x, vec![logger.clone(), Obj::boxed(0)]))
+    })
+}
+
 /// `Lake.LoggerIO.run?' self logger`: the action's value with the given logger.
 #[lean_obj::lean_export("Lake.LoggerIO.run?'", erased = [0], world, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn logger_io_run_q_prime(x: Obj, logger: Obj) -> lean_types::Option<Obj> {

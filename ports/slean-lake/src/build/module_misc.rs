@@ -367,7 +367,7 @@ pub fn import_info_nil(n: Name) -> Obj {
 #[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.Package.discriminant")]
 pub fn discriminant(pkg: Obj) -> LString {
     let pretty = crate::config::package::pretty_name(pkg.clone());
-    let version = field(field(&pkg, 6), 16);
+    let version = field(field(&pkg, 6), 17);
     let shown = crate::util::version::std_ver_to_string(version.clone());
     if is_default_std_ver(version) {
         pretty

@@ -556,7 +556,7 @@ pub fn workspace_find_target_decl_q(n: &Name, ws: &Obj) -> LOption<Obj> {
 /// `Lake.Workspace.findScript? script self`: the first package's script of that name.
 #[lean_obj::lean_export("Lake.Workspace.findScript?", boxed)]
 pub fn workspace_find_script_q(script: &Name, ws: &Obj) -> LOption<Obj> {
-    find_some_pkg(ws, |p| name_map_get(field(p, 18), script).cloned())
+    find_some_pkg(ws, |p| name_map_get(field(p, 19), script).cloned())
 }
 
 /// `Lake.Workspace.isLocalModule mod self`.
@@ -583,12 +583,21 @@ pub fn find_package_q(n: Name, ws: Obj) -> LOption<Obj> {
     find_package_by_key_q(n, ws)
 }
 
-/// `Lake.Workspace.findCacheService? ws service`: the configured service of that name.
-#[lean_obj::lean_export("Lake.Workspace.findCacheService?", boxed)]
+/// `Lake.Workspace.findCacheService? ws service` (v4.37): the service of that name the system
+/// Lake configuration's `cache.service` entries configure, else the first package's
+/// (`cache_service` entries; `Package.cacheServices` is field 18).
 pub fn find_cache_service_q(ws: &Obj, service: LString) -> LOption<Obj> {
-    let services = field(field(ws, 1), 3);
     let key = Name::str(Name::anonymous(), service);
-    LOption::from_option(name_map_get(services, &key).cloned())
+    if let Some(s) = name_map_get(field(field(ws, 1), 3), &key) {
+        return LOption::some(s.clone());
+    }
+    find_some_pkg(ws, |p| name_map_get(field(p, 18), &key).cloned())
+}
+
+/// `Lake.Workspace.findCacheService?` itself (v4.37 takes the workspace owned).
+#[lean_obj::lean_export("Lake.Workspace.findCacheService?")]
+pub fn find_cache_service_q_owned(ws: Obj, service: LString) -> LOption<Obj> {
+    find_cache_service_q(&ws, service)
 }
 
 /// `Lake.Workspace.findFacetConfig? name self`.

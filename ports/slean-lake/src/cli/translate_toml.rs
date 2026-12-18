@@ -340,8 +340,8 @@ pub fn package_mk_toml_config(pkg: Obj, t: Obj) -> Obj {
     let mut cfg = c.field(6).copy_ctor().expect("a PackageConfig");
     {
         let mut m = cfg.make_mut().expect("a PackageConfig");
-        m.set(12, c.field(22).clone());
-        m.set(14, c.field(23).clone());
+        m.set(13, c.field(23).clone());
+        m.set(15, c.field(24).clone());
     }
     let mut t = package_config_to_toml(Name::cast_ref(c.field(3)).clone(), cfg, t);
     let default_targets = LArray::<Name>::cast_ref(c.field(17));

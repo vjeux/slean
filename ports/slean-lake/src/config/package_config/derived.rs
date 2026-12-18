@@ -143,9 +143,9 @@ static K_L_LAKE_INSTINHABITEDPACKAGECONFIG_DEFAULT___REDARG___CLOSED__8: lean_ob
     let x_17: lean_obj::Obj = G_L_LAKE_DEFAULTPACKAGESDIR.get().clone();
     let mut x_18: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_17.clone(), x_16.clone(), x_14.clone(), x_14.clone(),
         x_13.clone(), x_12.clone(), x_11.clone(), x_10.clone(), x_9.clone(), x_8.clone(), x_7.clone(), x_7.clone(),
-        x_6.clone(), x_14.clone(), x_6.clone(), x_14.clone(), x_5.clone(), x_4.clone(), x_6.clone(), x_14.clone(),
-        x_6.clone(), x_6.clone(), x_3.clone(), x_2.clone(), x_7.clone(), x_7.clone(), x_7.clone(), x_14.clone()],
-        7).finish();
+        x_7.clone(), x_6.clone(), x_14.clone(), x_6.clone(), x_14.clone(), x_5.clone(), x_4.clone(), x_6.clone(),
+        x_14.clone(), x_6.clone(), x_6.clone(), x_3.clone(), x_2.clone(), x_7.clone(), x_7.clone(), x_7.clone(),
+        x_14.clone()], 7).finish();
     x_18.make_mut().expect("a new constructor").set_u8(0, x_15);
     x_18.make_mut().expect("a new constructor").set_u8(1, x_15);
     x_18.make_mut().expect("a new constructor").set_u8(2, x_15);

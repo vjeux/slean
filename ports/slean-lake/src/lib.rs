@@ -86,8 +86,9 @@ lean_obj::lean_ports! {
     unreferenced "_private.Lake.Build.Module.0.Lake.instToOutputJsonModuleOutputArtifacts" = "oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/";
     unreferenced "_private.Lake.Build.Module.0.Lake.Module.fetchOLeanCore" = "oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/";
     unreferenced "_private.Lake.Build.Module.0.Lake.Module.fetchIRArtCore" = "oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/";
-    unreferenced "_private.Lake.Build.Package.0.Lake.Package.mkOptBuildArchiveFacetConfig" = "oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/";
-    unreferenced "_private.Lake.Build.Package.0.Lake.Package.mkBuildArchiveFacetConfig" = "oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/";
+    unreferenced "_private.Lake.Build.Package.0.Lake.mkOptBuildCacheFacetConfig" = "v4.37 IR: no declaration outside its own family references it (the facet configs' closed terms close over their `_lam_2`s); its symbols occur only in Lake/Build/Package.ir";
+    unreferenced "_private.Lake.Build.Package.0.Lake.mkOptBuildArchiveFacetConfig" = "v4.37 IR: no declaration outside its own family references it (the facet configs' closed terms close over their `_lam_2`s); its symbols occur only in Lake/Build/Package.ir";
+    unreferenced "_private.Lake.Build.Package.0.Lake.mkBuildCacheFacetConfig" = "v4.37 IR: no declaration outside its own family references it (the facet configs' closed terms close over their `_lam_2`s); its symbols occur only in Lake/Build/Package.ir";
     unreferenced "Lake.recFetch" = "oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/";
     unreferenced "Lake.recFetchAcyclic" = "oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/";
     unreferenced "Lake.recFetchMemoize" = "oracle refscan 0037d543: refscan --module --all finds no reference; an all-occurrence grep finds its symbols only in its own module and no Rust caller outside gen/";
@@ -263,8 +264,6 @@ lean_obj::lean_ports! {
     unreferenced "_private.Lake.CLI.Main.0.Lake.parseLangSpec" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.CLI.Main.0.Lake.parseTemplateLangSpec" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.CLI.Main.0.Lake.lake.cache.serviceNotFound" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lake.CLI.Main.0.Lake.lake.cache.cacheToolchain" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
-    unreferenced "_private.Lake.CLI.Main.0.Lake.lake.cache.cachePlatform" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.CLI.Main.0.Lake.lake.cache.endpointDeprecation" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.CLI.Main.0.Lake.lake.cache.get" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lake.CLI.Main.0.Lake.lake.cache.computeUploadService" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
@@ -368,7 +367,6 @@ lean_obj::lean_ports! {
     unreferenced "Lake.CacheServiceKind.ctorElim._redArg" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "Lake.CacheServiceKind.reservoir.elim._redArg" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "Lake.CacheServiceKind.s3.elim._redArg" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lake.CacheServiceKind.undef.elim._redArg" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "Lake.ConfigLang.ctorElim._redArg" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "Lake.ConfigLang.lean.elim._redArg" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
     unreferenced "Lake.ConfigLang.toml.elim._redArg" = "oracle refscan 897f378b: no reference in slean or Mathlib's compiled code";
@@ -681,7 +679,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lake::config::dynlib::{"Lake.Dynlib"} in "Lake.Config.Dynlib";
     derived ::lean_types::lake::config::glob::{"Lake.Glob"} in "Lake.Config.Glob";
     derived ::lean_types::lake::config::install_path::{"Lake.ElanInstall", "Lake.LakeInstall", "Lake.LeanInstall"} in "Lake.Config.InstallPath";
-    derived ::lean_types::lake::config::lake_config::{"Lake.CacheConfig", "Lake.CacheServiceConfig", "Lake.CacheServiceKind", "Lake.LakeConfig"} in "Lake.Config.LakeConfig";
+    derived ::lean_types::lake::config::lake_config::{"Lake.CacheConfig", "Lake.LakeConfig"} in "Lake.Config.LakeConfig";
     derived ::lean_types::lake::config::lang::{"Lake.ConfigLang"} in "Lake.Config.Lang";
     derived ::lean_types::lake::config::lean_config::{"Lake.Backend", "Lake.BuildType", "Lake.LeanConfig"} in "Lake.Config.LeanConfig";
     derived ::lean_types::lake::config::out_format::{"Lake.OutFormat"} in "Lake.Config.OutFormat";

@@ -64,6 +64,8 @@ facets! {
     #[lean_obj::lean_export("Lake.Module.linkInfoNoExportFacet", module = "Lake.Build.Facets")] module_link_info_no_export_facet = ["module", "linkInfoNoExport"];
     #[lean_obj::lean_export("Lake.Package.optBuildCacheFacet", module = "Lake.Build.Facets")] package_opt_build_cache_facet = ["package", "optCache"];
     #[lean_obj::lean_export("Lake.Package.buildCacheFacet", module = "Lake.Build.Facets")] package_build_cache_facet = ["package", "cache"];
+    #[lean_obj::lean_export("Lake.Package.optArtifactCacheFacet", module = "Lake.Build.Facets")] package_opt_artifact_cache_facet = ["package", "optArtifactCache"];
+    #[lean_obj::lean_export("Lake.Package.artifactCacheFacet", module = "Lake.Build.Facets")] package_artifact_cache_facet = ["package", "artifactCache"];
     #[lean_obj::lean_export("Lake.Package.optReservoirBarrelFacet", module = "Lake.Build.Facets")] package_opt_reservoir_barrel_facet = ["package", "optBarrel"];
     #[lean_obj::lean_export("Lake.Package.reservoirBarrelFacet", module = "Lake.Build.Facets")] package_reservoir_barrel_facet = ["package", "barrel"];
     #[lean_obj::lean_export("Lake.Package.optGitHubReleaseFacet", module = "Lake.Build.Facets")] package_opt_git_hub_release_facet = ["package", "optRelease"];

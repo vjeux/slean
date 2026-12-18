@@ -905,8 +905,8 @@ pub fn package_mk_lean_config(pkg: Obj) -> TSyntax {
     let mut pkg_config = c.field(6).copy_ctor().expect("a PackageConfig");
     {
         let mut m = pkg_config.make_mut().expect("a PackageConfig");
-        m.set(12, c.field(22).clone());
-        m.set(14, c.field(23).clone());
+        m.set(13, c.field(23).clone());
+        m.set(15, c.field(24).clone());
     }
     let mut default_targets = slean_lean::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
         .get()

@@ -253,7 +253,7 @@ lean_obj::global! {
 }
 
 /// `Package.fetchOptBuildCacheCore self`: the GitHub release when the package prefers it, else
-/// the Reservoir barrel.
+/// its artifact cache when it names a download cache service (v4.37), else the Reservoir barrel.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
     "_private.Lake.Build.Package.0.Lake.Package.fetchOptBuildCacheCore",
@@ -271,6 +271,11 @@ pub fn package_fetch_opt_build_cache_core(
 ) -> Obj {
     let info = if crate::config::package::prefer_release_build(&this) {
         infos::package_opt_git_hub_release(this)
+    } else if crate::config::package::download_cache_service_q(this.clone())
+        .get()
+        .is_some()
+    {
+        infos::package_opt_artifact_cache(this)
     } else {
         infos::package_opt_reservoir_barrel(this)
     };
@@ -278,8 +283,9 @@ pub fn package_fetch_opt_build_cache_core(
 }
 
 /// `Package.maybeFetchBuildCache self`: the package's optional build cache when the cache is on,
-/// its build directory is missing, and it prefers a release build or is a `leanprover`
-/// (-community) package under a known Elan toolchain; else a finished `true`.
+/// its build directory is missing, and it names a download cache service under a writable
+/// artifact cache (v4.37), prefers a release build, or is a `leanprover` (-community) package
+/// under a known Elan toolchain; else a finished `true`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
     "_private.Lake.Build.Package.0.Lake.Package.maybeFetchBuildCache",
@@ -301,11 +307,19 @@ pub fn package_maybe_fetch_build_cache(
         && !slean_init::system::init::system::io::path_exists(&crate::config::package::build_dir(
             this.clone(),
         ))
-        && (crate::config::package::prefer_release_build(&this) || {
-            let scope = LString::cast_ref(field(&this, 10)).as_str().to_string();
-            (scope == "leanprover" || scope == "leanprover-community")
-                && !LString::cast_ref(field(&env, 19)).as_str().is_empty()
-        });
+        && ((crate::config::package::download_cache_service_q(this.clone())
+            .get()
+            .is_some()
+            && crate::config::monad::package_is_artifact_cache_writable_lam_0(
+                &this,
+                field(ctx, 1),
+            ) != 0)
+            || crate::config::package::prefer_release_build(&this)
+            || {
+                let scope = LString::cast_ref(field(&this, 10)).as_str().to_string();
+                (scope == "leanprover" || scope == "leanprover-community")
+                    && !LString::cast_ref(field(&env, 19)).as_str().is_empty()
+            });
     if should {
         build_info_fetch(
             infos::package_opt_build_cache(this),
@@ -356,11 +370,13 @@ fn opt_facet_details(this: &Obj, facet: &Name, ctx: &Obj) -> String {
 
 lean_obj::global! {
     pub static OPT_GIT_HUB_RELEASE_FACET: Name = "l_Lake_Package_optGitHubReleaseFacet";
+    pub static OPT_ARTIFACT_CACHE_FACET: Name = "l_Lake_Package_optArtifactCacheFacet";
     pub static OPT_RESERVOIR_BARREL_FACET: Name = "l_Lake_Package_optReservoirBarrelFacet";
 }
 
 /// `Package.maybeFetchBuildCacheWithWarning self`: the build cache job, mapped to a warning (a
-/// GitHub release) or a verbose entry (a Reservoir build) when it failed.
+/// GitHub release) or a verbose entry (an artifact cache, v4.37, or a Reservoir build) when it
+/// failed.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
     "_private.Lake.Build.Package.0.Lake.Package.maybeFetchBuildCacheWithWarning",
@@ -391,6 +407,15 @@ pub fn package_maybe_fetch_build_cache_with_warning(
                 m.log.push(
                     2,
                     &format!("building from source; failed to fetch GitHub release{d}"),
+                );
+            } else if crate::config::package::download_cache_service_q(this.clone())
+                .get()
+                .is_some()
+            {
+                let d = opt_facet_details(this, OPT_ARTIFACT_CACHE_FACET.get(), m.ctx);
+                m.log.push(
+                    crate::util::elog::TRACE,
+                    &format!("building from source; failed to fetch artifact cache{d}"),
                 );
             } else {
                 let d = opt_facet_details(this, OPT_RESERVOIR_BARREL_FACET.get(), m.ctx);
@@ -569,6 +594,129 @@ pub fn package_get_barrel_url(
     jm.finish(r)
 }
 
+/// `Package.fetchArtifactCache pkg` within a job (v4.37): the package's output mappings for its
+/// HEAD revision, else the latest of its recent revisions (up to the build's `maxRevs`) that has
+/// them, downloaded from its `downloadCacheService` (an unscoped S3 service, or a Reservoir
+/// service under the package's Reservoir scope) and written to the Lake cache, overwriting
+/// nothing.
+fn fetch_artifact_cache_in(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    p: &Obj,
+) -> Result<(), crate::util::elog::Failed> {
+    use crate::config::cache;
+    let Some(service_name) = crate::config::package::download_cache_service_q(p.clone())
+        .get()
+        .cloned()
+    else {
+        return Err(jm.log.error(
+            "package has no associated cache service; if you are the maintainer, set `downloadCacheService` on the package",
+        ));
+    };
+    let ws = field(jm.ctx, 1).clone();
+    let Some(service) =
+        crate::config::config_target::find_cache_service_q(&ws, service_name.clone())
+            .get()
+            .cloned()
+    else {
+        return Err(jm.log.error(&format!(
+            "package's cache service not found `{}`; check with the maintainer about how to configure the service",
+            service_name.as_str()
+        )));
+    };
+    let pretty = crate::config::package::pretty_name(p.clone());
+    if cache::cache_service_has_package_scopes(&service)
+        && !cache::cache_service_is_reservoir(&service)
+    {
+        let msg = cache::internal_package_service_requires_scope(pretty, &service_name);
+        return Err(jm.log.error(msg.as_str()));
+    }
+    // `getLakeCache`: the workspace's `lakeCache` (field 2).
+    let lake_cache = field(&ws, 2).clone();
+    let platform =
+        crate::config::package::internal_cache_platform(p.clone(), &cache::cache_platform_system());
+    let toolchain = crate::config::package::internal_cache_toolchain(
+        p,
+        &crate::config::workspace::cache_toolchain(&ws),
+    );
+    let remote_scope = if cache::cache_service_is_reservoir(&service) {
+        match crate::config::package::reservoir_scope_q(p.clone()).get() {
+            Some(s) => s.clone(),
+            None => {
+                let msg = cache::internal_package_not_reservoir(pretty);
+                return Err(jm.log.error(msg.as_str()));
+            }
+        }
+    } else {
+        cache::scope_none()
+    };
+    let repo = git_repo(p);
+    if crate::util::git::has_diff(repo.clone()) {
+        let msg = cache::internal_package_has_changes(pretty);
+        jm.log.push(2, msg.as_str());
+    }
+    // `getMaxRevs`: the build configuration's `maxRevs` (object 5).
+    let max_revs = Nat::cast_ref(field(field(jm.ctx, 0), 5)).clone();
+    let r = crate::util::git::get_head_revisions(repo, max_revs.clone(), jm.log.take());
+    let revs = LArray::<LString>::from_obj(crate::build::common::adopt_log(jm, r)?);
+    let scope = crate::config::package::cache_scope(p.clone());
+    // `LoggerIO.toLogIO <| revs.findSomeM? fun rev => service.downloadRevisionOutputs? rev cache
+    // pkg.cacheScope remoteScope platform toolchain`
+    let r = crate::util::log::to_log_io_with(jm.log.take(), |logger| {
+        for rev in revs.iter() {
+            let map = cache::download_revision_outputs_q(
+                rev.clone(),
+                lake_cache.clone(),
+                service.clone(),
+                scope.clone(),
+                remote_scope.clone(),
+                &platform,
+                &toolchain,
+                false,
+                logger,
+            )?;
+            if map.get().is_some() {
+                return Ok(map.into_obj());
+            }
+        }
+        Ok(LOption::<Obj>::none().into_obj())
+    });
+    let map = crate::build::common::adopt_log(jm, r)?;
+    let Some(map) = LOption::<Obj>::cast_ref(&map).get().cloned() else {
+        let msg = cache::internal_no_outputs(service, &remote_scope, max_revs, &revs);
+        return Err(jm.log.error(msg.as_str()));
+    };
+    let r = cache::write_map(
+        lake_cache,
+        scope,
+        cache::CacheMap::cast_ref(&map),
+        cache::cache_service_name_q(&service),
+        LOption::some(remote_scope),
+        false,
+    );
+    jm.log.io(r).map(drop)
+}
+
+/// `Package.fetchArtifactCache pkg` (private, v4.37).
+#[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export(
+    "_private.Lake.Build.Package.0.Lake.Package.fetchArtifactCache",
+    world,
+    boxed
+)]
+pub fn package_fetch_artifact_cache(
+    p: Obj,
+    fetch: Obj,
+    pkg: &LOption<Obj>,
+    stack: &Obj,
+    store: &Store,
+    ctx: &Obj,
+    state: Obj,
+) -> Obj {
+    let mut jm = crate::build::job_m::JobM::of(&fetch, pkg, stack, store, ctx, state);
+    let r = fetch_artifact_cache_in(&mut jm, &p).map(|()| Obj::boxed(0));
+    jm.finish(r)
+}
+
 /// `Package.getReleaseUrl self` within a job: the GitHub release download URL of the build
 /// archive for the tag at HEAD, from the release repository, the remote URL, or the repository's
 /// filtered `origin` URL.
@@ -601,7 +749,7 @@ fn release_url_in(
             .log
             .error(&format!("no release tag found for revision{rev}")));
     };
-    let archive = LString::cast_ref(pkg_field(p, 21)).clone();
+    let archive = LString::cast_ref(pkg_field(p, 22)).clone();
     Ok(LString::new(&format!(
         "{}/releases/download/{}/{}",
         repo_url.as_str(),

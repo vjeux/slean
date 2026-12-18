@@ -1,5 +1,5 @@
 //! Startup code of `Lake.DSL.AttributesCore` (`src/lake/Lake/DSL/AttributesCore.lean`, Copyright
-//! (c) 2021 Mac Malone, Apache 2.0): the `initFn`s of its seventeen `builtin_initialize`
+//! (c) 2021 Mac Malone, Apache 2.0): the `initFn`s of its eighteen `builtin_initialize`
 //! declarations, each `registerOrderedTagAttribute name descr validate` with `ref := decl_name%`
 //! (the module's compiled initializer stores each result in its `Lake.<x>Attr` global), and the
 //! lambdas they register: the default `validate` (`fun _ => pure ()`), `getEnv`, and the four
@@ -83,6 +83,20 @@ pub fn init_fn_post_update() -> Result<Obj, IoError> {
         "post_update",
         "mark a definition as a Lake package post-update hook",
         "postUpdateAttr",
+    )
+}
+
+/// `cacheServiceAttr`'s `initFn` (v4.37).
+#[lean_obj::lean_export(
+    "_private.Lake.DSL.AttributesCore.0.Lake.initFn._@.Lake.DSL.AttributesCore.4165920059._hygCtx._hyg.2",
+    io,
+    boxed
+)]
+pub fn init_fn_cache_service() -> Result<Obj, IoError> {
+    plain(
+        "cache_service",
+        "mark a definition as a Lake cache service",
+        "cacheServiceAttr",
     )
 }
 
