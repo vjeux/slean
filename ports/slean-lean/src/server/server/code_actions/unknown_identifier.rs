@@ -321,7 +321,7 @@ pub fn compute_queries(
     use lean_types::lean::server::completion::completion_utils::ContextualizedCompletionInfoApi as _;
     let core = doc.to_editable_document_core();
     let text = core.meta().text().clone();
-    let found = crate::elab::language::lean::util::find_cmd_data_at_pos(
+    let found = crate::server::server::requests::find::find_cmd_data_at_pos_task(
         core.init_snap().clone(),
         text.clone(),
         requested_pos.clone(),
@@ -434,12 +434,15 @@ fn fold_infos_in_range(
     init: lean_obj::Obj,
     f: lean_obj::Obj,
 ) -> lean_types::Task<lean_obj::Obj> {
-    crate::elab::language::lean::util::snapshot_tree_fold_infos_in_range(
+    use lean_types::lean::server::server_task::ServerTaskApi;
+    crate::server::server::requests::find::snapshot_tree_fold_infos_in_range(
         tree,
         requested_range,
         init,
         f,
     )
+    .task()
+    .clone()
 }
 
 /// `toSnapshotTree doc.initSnap` (a `HeaderParsedSnapshot`).
@@ -535,7 +538,7 @@ pub fn wait_unknown_identifier_ranges(
     use slean_rt::containers::PersistentArrayExt as _;
     let core = doc.to_editable_document_core();
     let text = core.meta().text().clone();
-    let found = crate::elab::language::lean::util::find_cmd_parsed_snap(
+    let found = crate::server::server::requests::find::find_cmd_parsed_snap_task(
         core.init_snap().clone(),
         text.clone(),
         requested_range.start().clone(),
@@ -544,12 +547,16 @@ pub fn wait_unknown_identifier_ranges(
         return (Vec::new(), false);
     };
     let tree = to_snapshot_tree_elab(parsed_snap.elab_snap().clone().into_obj());
-    let msg_log = crate::elab::language::lean::util::snapshot_tree_collect_messages_in_range(
-        tree.clone(),
-        requested_range.clone(),
-    )
-    .get()
-    .clone();
+    let msg_log = {
+        use lean_types::lean::server::server_task::ServerTaskApi;
+        crate::server::server::requests::find::snapshot_tree_collect_messages_in_range(
+            tree.clone(),
+            requested_range.clone(),
+        )
+        .task()
+        .get()
+        .clone()
+    };
     let mut ranges = msg_log.unreported().foldl(Vec::new(), |mut v, msg| {
         if let Some(r) = unknown_identifier_range(&text, msg)
             && crate::data::vocab::syntax::range_overlaps(&r, requested_range, true, true)

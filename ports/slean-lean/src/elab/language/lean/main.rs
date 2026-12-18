@@ -1415,7 +1415,7 @@ fn tree_task_of<T: Value>(
         )
         .into_obj()
     });
-    let task = crate::elab::language::lean::util::map_sync(promise_result(prom).into_obj(), f);
+    let task = crate::server::server::requests::find::map_sync(promise_result(prom).into_obj(), f);
     snapshot_task(
         some_stx(stx),
         crate::elab::language::basic::default_reporting_range(&some_stx(stx)),

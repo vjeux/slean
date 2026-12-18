@@ -387,7 +387,7 @@ pub fn visit_post(
             }
             None => {
                 let msg = slean_init::system::init::util::mk_panic_message_with_decl(
-                    &LString::new("Lean.Elab.InfoTree.Util"),
+                    &LString::new("Lean.Server.InfoUtils"),
                     &LString::new("Lean.Elab.InfoTree.visitM.go"),
                     Nat::small(65),
                     Nat::small(21),

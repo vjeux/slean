@@ -1,10 +1,13 @@
-//! Port of Lean v4.35.0's `src/Lean/Language/Lean/Util.lean` (Copyright (c) 2023 Lean FRO,
-//! Apache 2.0): queries over a Lean snapshot tree by position — `FileMap`'s range tests (an end
-//! of range at the end of the file counts as included), `SnapshotTree.foldSnaps` and the info
-//! tree, info and message folds over it, and the command snapshot and info tree at a position.
+//! Port of the snapshot queries of Lean v4.34.1's `src/Lean/Server/Requests.lean` (Copyright (c)
+//! 2022 Microsoft Corporation, Apache 2.0): queries over a Lean snapshot tree by position —
+//! `FileMap`'s range tests (an end of range at the end of the file counts as included),
+//! `SnapshotTree.foldSnaps` and the info tree, info and message folds over it, and
+//! `RequestM.findCmdParsedSnap`/`findCmdDataAtPos`/`findInfoTreeAtPos`, the command snapshot and
+//! info tree of a document at a position.
 //!
-//! Tasks are Lean tasks: `Task.bind`/`Task.map` with `sync := true` through lean.h's
-//! `lean_task_bind_core`/`lean_task_map_core` at the default priority, `Task.pure` through
+//! Tasks are `ServerTask`s (a trivial structure over a Lean task): `bindCheap`/`mapCheap` are
+//! `Task.bind`/`Task.map` with `sync := true` through lean.h's
+//! `lean_task_bind_core`/`lean_task_map_core` at the default priority, `.pure` through
 //! `LTask::pure`. The continuations and the folds' callbacks are closures over captured Lean
 //! values (`Closure::from_fn_with`, spec 003 FR13), as they run on other threads. Safe code over
 //! lean-types handles; its C entries are generated (by its `#[lean_export]` attributes).
@@ -21,7 +24,10 @@ use lean_types::lean::language::lean::types::{
     CommandParsedSnapshot, HeaderParsedSnapshot, HeaderProcessedSnapshot,
 };
 use lean_types::lean::message::MessageLog;
+use lean_types::lean::server::file_worker::utils::{EditableDocument, EditableDocumentApi};
 use lean_types::lean::server::requests::{Control, ControlView};
+use lean_types::lean::server::server_task::ServerTask;
+use lean_types::lean::server::utils::DocumentMetaApi;
 use lean_types::lean::syntax::Range;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
@@ -115,10 +121,8 @@ pub fn file_map_range_includes_requested_range(
 /// accumulator threaded through; `f`'s `Control` says whether to stop, and whether to fold a
 /// task's children. A task of the final accumulator.
 #[lean_obj::lean_export("Lean.Language.SnapshotTree.foldSnaps", erased = [0], red_arg(x1, x2, x3))]
-pub fn snapshot_tree_fold_snaps(tree: SnapshotTree, init: Obj, f: Obj) -> lean_types::Task<Obj> {
-    // version-diff 4.34..4.35 (V4_35): v4.34 runs the same traversal on `ServerTask`s with
-    // `bindCheap`, which v4.35 spells as `Task.bind (sync := true)`.
-    lean_types::Task::from_obj(fold_snaps(&tree, init, f))
+pub fn snapshot_tree_fold_snaps(tree: SnapshotTree, init: Obj, f: Obj) -> ServerTask<Obj> {
+    ServerTask::from_obj(fold_snaps(&tree, init, f))
 }
 
 /// [`snapshot_tree_fold_snaps`], untyped.
@@ -134,13 +138,13 @@ fn fold_snaps(tree: &SnapshotTree, init: Obj, f: Obj) -> Obj {
 
 /// `foldSnaps.traverseTree acc tree`: the fold over `tree`'s children, a task of the
 /// accumulator and whether the fold is done.
-#[lean_obj::lean_export("_private.Lean.Language.Lean.Util.0.Lean.Language.SnapshotTree.foldSnaps.traverseTree", erased = [0], red_arg(x1, x2, x3))]
+#[lean_obj::lean_export("_private.Lean.Server.Requests.0.Lean.Language.SnapshotTree.foldSnaps.traverseTree", erased = [0], red_arg(x1, x2, x3))]
 pub fn snapshot_tree_fold_snaps_traverse_tree(
     f: Obj,
     acc: Obj,
     tree: SnapshotTree,
-) -> lean_types::Task<Prod<Obj, lean_types::Boxed<bool>>> {
-    lean_types::Task::from_obj(traverse_tree(&f, acc, &tree))
+) -> ServerTask<Prod<Obj, lean_types::Boxed<bool>>> {
+    ServerTask::from_obj(traverse_tree(&f, acc, &tree))
 }
 
 /// [`snapshot_tree_fold_snaps_traverse_tree`], untyped.
@@ -150,13 +154,13 @@ fn traverse_tree(f: &Obj, acc: Obj, tree: &SnapshotTree) -> Obj {
 }
 
 /// `foldSnaps.traverseChildren acc children`.
-#[lean_obj::lean_export("_private.Lean.Language.Lean.Util.0.Lean.Language.SnapshotTree.foldSnaps.traverseChildren", erased = [0], red_arg(x1, x2, x3))]
+#[lean_obj::lean_export("_private.Lean.Server.Requests.0.Lean.Language.SnapshotTree.foldSnaps.traverseChildren", erased = [0], red_arg(x1, x2, x3))]
 pub fn snapshot_tree_fold_snaps_traverse_children(
     f: Obj,
     acc: Obj,
     children: List<SnapshotTask<SnapshotTree>>,
-) -> lean_types::Task<Prod<Obj, lean_types::Boxed<bool>>> {
-    lean_types::Task::from_obj(traverse_children(&f, acc, &children))
+) -> ServerTask<Prod<Obj, lean_types::Boxed<bool>>> {
+    ServerTask::from_obj(traverse_children(&f, acc, &children))
 }
 
 /// [`snapshot_tree_fold_snaps_traverse_children`], untyped.
@@ -241,10 +245,8 @@ pub fn snapshot_tree_find_info_tree_at_pos(
     tree: SnapshotTree,
     hover_pos: PosRaw,
     include_stop: bool,
-) -> lean_types::Task<LOption<InfoTree>> {
-    // version-diff 4.34..4.35 (V4_35): v4.34 maps a `ServerTask` with `mapCheap`, which
-    // v4.35 spells as `Task.map (sync := true)`.
-    lean_types::Task::from_obj(find_info_tree_in(&text, &tree, &hover_pos, include_stop))
+) -> ServerTask<LOption<InfoTree>> {
+    ServerTask::from_obj(find_info_tree_in(&text, &tree, &hover_pos, include_stop))
 }
 
 /// [`snapshot_tree_find_info_tree_at_pos`], untyped.
@@ -305,9 +307,7 @@ pub fn snapshot_tree_fold_infos_in_range(
     requested_range: Range,
     init: Obj,
     f: Obj,
-) -> lean_types::Task<Obj> {
-    // version-diff 4.34..4.35 (V4_35): v4.34 maps a `ServerTask` with `mapCheap`, which
-    // v4.35 spells as `Task.map (sync := true)`.
+) -> ServerTask<Obj> {
     let tree = &tree;
     let g = Closure::from_fn_with(
         vec![requested_range.clone().into_obj(), f],
@@ -367,7 +367,7 @@ pub fn snapshot_tree_fold_infos_in_range(
             )
         },
     );
-    lean_types::Task::from_obj(fold_snaps(tree, init, g.into_obj()))
+    ServerTask::from_obj(fold_snaps(tree, init, g.into_obj()))
 }
 
 /// `SnapshotTree.collectMessagesInRange tree requestedRange`: the messages of the snapshot
@@ -376,9 +376,7 @@ pub fn snapshot_tree_fold_infos_in_range(
 pub fn snapshot_tree_collect_messages_in_range(
     tree: SnapshotTree,
     requested_range: Range,
-) -> lean_types::Task<MessageLog> {
-    // version-diff 4.34..4.35 (V4_35): v4.34 maps a `ServerTask` with `mapCheap`,
-    // which v4.35 spells as `Task.map (sync := true)`.
+) -> ServerTask<MessageLog> {
     let tree = &tree;
     let f = Closure::from_fn_with(vec![requested_range.clone().into_obj()], 2, |caps, args| {
         let requested_range = Range::cast_ref(&caps[0]);
@@ -407,15 +405,29 @@ pub fn snapshot_tree_collect_messages_in_range(
         .get()
         .clone()
         .into_obj();
-    lean_types::Task::from_obj(fold_snaps(tree, empty, f.into_obj()))
+    ServerTask::from_obj(fold_snaps(tree, empty, f.into_obj()))
 }
 
-/// `findCmdParsedSnap.containsHoverPos cmdParsed`.
+/// The document's text, `doc.meta.text`.
+fn doc_text(doc: &EditableDocument) -> FileMap {
+    doc.to_editable_document_core().meta().text().clone()
+}
+
+/// `findCmdParsedSnap.containsHoverPos cmdParsed` (over `doc.meta.text`).
 #[lean_obj::lean_export(
-    "_private.Lean.Language.Lean.Util.0.Lean.Language.Lean.findCmdParsedSnap.containsHoverPos",
+    "_private.Lean.Server.Requests.0.Lean.Server.RequestM.findCmdParsedSnap.containsHoverPos",
     boxed
 )]
-pub fn find_cmd_parsed_snap_contains_hover_pos(
+pub fn find_cmd_parsed_snap_contains_hover_pos_export(
+    doc: &EditableDocument,
+    hover_pos: &PosRaw,
+    cmd_parsed: &CommandParsedSnapshot,
+) -> bool {
+    find_cmd_parsed_snap_contains_hover_pos(&doc_text(doc), hover_pos, cmd_parsed)
+}
+
+/// [`find_cmd_parsed_snap_contains_hover_pos_export`] over the document's text.
+fn find_cmd_parsed_snap_contains_hover_pos(
     text: &FileMap,
     hover_pos: &PosRaw,
     cmd_parsed: &CommandParsedSnapshot,
@@ -428,7 +440,7 @@ pub fn find_cmd_parsed_snap_contains_hover_pos(
 
 /// `findCmdParsedSnap.isAfterHoverPos cmdParsed`.
 #[lean_obj::lean_export(
-    "_private.Lean.Language.Lean.Util.0.Lean.Language.Lean.findCmdParsedSnap.isAfterHoverPos",
+    "_private.Lean.Server.Requests.0.Lean.Server.RequestM.findCmdParsedSnap.isAfterHoverPos",
     boxed
 )]
 pub fn find_cmd_parsed_snap_is_after_hover_pos(
@@ -444,14 +456,14 @@ pub fn find_cmd_parsed_snap_is_after_hover_pos(
 /// `findCmdParsedSnap.go cmdParsed`: this command's snapshot when it contains the position,
 /// nothing once past it, else the next command's (waiting on its task).
 #[lean_obj::lean_export(
-    "_private.Lean.Language.Lean.Util.0.Lean.Language.Lean.findCmdParsedSnap.go"
+    "_private.Lean.Server.Requests.0.Lean.Server.RequestM.findCmdParsedSnap.go"
 )]
 pub fn find_cmd_parsed_snap_go(
-    text: FileMap,
+    doc: EditableDocument,
     hover_pos: PosRaw,
     cmd_parsed: CommandParsedSnapshot,
-) -> lean_types::Task<LOption<CommandParsedSnapshot>> {
-    lean_types::Task::from_obj(go(&text, &hover_pos, &cmd_parsed))
+) -> ServerTask<LOption<CommandParsedSnapshot>> {
+    ServerTask::from_obj(go(&doc_text(&doc), &hover_pos, &cmd_parsed))
 }
 
 /// [`find_cmd_parsed_snap_go`], untyped.
@@ -483,10 +495,23 @@ fn go_closure(text: &FileMap, hover_pos: &PosRaw) -> Closure {
     )
 }
 
-/// `findCmdParsedSnap initSnap text hoverPos`: the first command snapshot containing
-/// `hoverPos`, asynchronously.
-#[lean_obj::lean_export("Lean.Language.Lean.findCmdParsedSnap")]
+/// `RequestM.findCmdParsedSnap doc hoverPos`: the first command snapshot containing `hoverPos`,
+/// asynchronously.
+#[lean_obj::lean_export("Lean.Server.RequestM.findCmdParsedSnap")]
 pub fn find_cmd_parsed_snap(
+    doc: EditableDocument,
+    hover_pos: PosRaw,
+) -> ServerTask<LOption<CommandParsedSnapshot>> {
+    let core = doc.to_editable_document_core();
+    ServerTask::from_obj(cmd_parsed_snap(
+        core.init_snap(),
+        core.meta().text(),
+        &hover_pos,
+    ))
+}
+
+/// [`find_cmd_parsed_snap`] over a document's header snapshot and text, as a task.
+pub fn find_cmd_parsed_snap_task(
     init_snap: HeaderParsedSnapshot,
     text: FileMap,
     hover_pos: PosRaw,
@@ -518,11 +543,26 @@ fn cmd_parsed_snap(init_snap: &HeaderParsedSnapshot, text: &FileMap, hover_pos: 
     )
 }
 
-/// `findCmdDataAtPos initSnap text hoverPos includeStop`: the syntax and info tree of the first
+/// `RequestM.findCmdDataAtPos doc hoverPos includeStop`: the syntax and info tree of the first
 /// command snapshot task containing `hoverPos` (the info tree possibly of a nested snapshot,
 /// else the command's own), asynchronously.
-#[lean_obj::lean_export("Lean.Language.Lean.findCmdDataAtPos", boxed)]
+#[lean_obj::lean_export("Lean.Server.RequestM.findCmdDataAtPos", boxed)]
 pub fn find_cmd_data_at_pos(
+    doc: EditableDocument,
+    hover_pos: PosRaw,
+    include_stop: bool,
+) -> ServerTask<LOption<Prod<Syntax, InfoTree>>> {
+    let core = doc.to_editable_document_core();
+    ServerTask::from_obj(cmd_data_at_pos(
+        core.init_snap(),
+        core.meta().text(),
+        &hover_pos,
+        include_stop,
+    ))
+}
+
+/// [`find_cmd_data_at_pos`] over a document's header snapshot and text, as a task.
+pub fn find_cmd_data_at_pos_task(
     init_snap: HeaderParsedSnapshot,
     text: FileMap,
     hover_pos: PosRaw,
@@ -616,9 +656,9 @@ fn find_cmd_data_at_pos_info_tree(
         .into_obj(),
         None => slean_init::system::init::util::panic_with_pos_with_decl(
             &lean_types::init::prelude::Inhabited::mk(LOption::<Obj>::none().into_obj()),
-            &lean_obj::LString::new("Lean.Language.Lean.Util"),
-            &lean_obj::LString::new("Lean.Language.Lean.findCmdDataAtPos"),
-            Nat::small(199),
+            &lean_obj::LString::new("Lean.Server.Requests"),
+            &lean_obj::LString::new("Lean.Server.RequestM.findCmdDataAtPos"),
+            Nat::small(420),
             Nat::small(8),
             &lean_obj::LString::new("assertion violation: s.infoTree?.isSome\n        "),
         )
@@ -626,10 +666,28 @@ fn find_cmd_data_at_pos_info_tree(
     }
 }
 
-/// `findInfoTreeAtPos initSnap text hoverPos includeStop`: the info tree of
+/// `RequestM.findInfoTreeAtPos doc hoverPos includeStop`: the info tree of
 /// [`find_cmd_data_at_pos`], asynchronously.
-#[lean_obj::lean_export("Lean.Language.Lean.findInfoTreeAtPos", boxed)]
+#[lean_obj::lean_export("Lean.Server.RequestM.findInfoTreeAtPos", boxed)]
 pub fn find_info_tree_at_pos(
+    doc: EditableDocument,
+    hover_pos: PosRaw,
+    include_stop: bool,
+) -> ServerTask<LOption<InfoTree>> {
+    let core = doc.to_editable_document_core();
+    ServerTask::from_obj(
+        find_info_tree_at_pos_task(
+            core.init_snap().clone(),
+            core.meta().text().clone(),
+            hover_pos,
+            include_stop,
+        )
+        .into_obj(),
+    )
+}
+
+/// [`find_info_tree_at_pos`] over a document's header snapshot and text, as a task.
+pub fn find_info_tree_at_pos_task(
     init_snap: HeaderParsedSnapshot,
     text: FileMap,
     hover_pos: PosRaw,

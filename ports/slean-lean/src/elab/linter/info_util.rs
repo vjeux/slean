@@ -1,5 +1,5 @@
 //! Ports of the generic info-tree helpers of Lean v4.35.0 the linters run, at the types they use:
-//! `InfoTree.visitM'` (src/Lean/Elab/InfoTree/Util.lean) with a pre-node function, and
+//! `InfoTree.visitM'` (src/Lean/Server/InfoUtils.lean) with a pre-node function, and
 //! `Dynamic.get?` (src/Init/Dynamic.lean).
 
 #![forbid(unsafe_code)]
@@ -48,10 +48,8 @@ pub fn visit_m<E>(
             }
             None => {
                 let msg = slean_init::system::init::util::mk_panic_message_with_decl(
-                    &LString::new("Lean.Elab.InfoTree.Util"),
-                    &LString::new(
-                        "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.visitM.go",
-                    ),
+                    &LString::new("Lean.Server.InfoUtils"),
+                    &LString::new("_private.Lean.Server.InfoUtils.0.Lean.Elab.InfoTree.visitM.go"),
                     Nat::small(65),
                     Nat::small(21),
                     &LString::new("unexpected context-free info tree node"),
@@ -127,7 +125,7 @@ pub fn syntax_find(
     None
 }
 
-/// `t.collectNodesBottomUp p` from the context `ctx` (src/Lean/Elab/InfoTree/Util.lean): `p` runs
+/// `t.collectNodesBottomUp p` from the context `ctx` (src/Lean/Server/InfoUtils.lean): `p` runs
 /// on every node under a context after its children, given their results in order, concatenated;
 /// `None` for a hole or a context-free node (which panics, as Lean's `visitM` does).
 pub fn collect_nodes_bottom_up<T>(

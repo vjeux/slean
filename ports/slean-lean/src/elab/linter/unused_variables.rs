@@ -183,7 +183,7 @@ fn go<'a>(
     }
 }
 
-/// `InfoTree.visitM'` with the pass's `preNode` (Lean/Elab/InfoTree/Util.lean: InfoTree.visitM).
+/// `InfoTree.visitM'` with the pass's `preNode` (Lean/Server/InfoUtils.lean: InfoTree.visitM).
 fn visit(cx: &Cx, st: &mut Refs, t: &InfoTree, ctx: Option<ContextInfo>, ignored: bool) {
     match t.view() {
         InfoTreeView::Context { i, t } => {
@@ -204,10 +204,8 @@ fn visit(cx: &Cx, st: &mut Refs, t: &InfoTree, ctx: Option<ContextInfo>, ignored
             }
             None => {
                 let msg = slean_init::system::init::util::mk_panic_message_with_decl(
-                    &LString::new("Lean.Elab.InfoTree.Util"),
-                    &LString::new(
-                        "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.visitM.go",
-                    ),
+                    &LString::new("Lean.Server.InfoUtils"),
+                    &LString::new("_private.Lean.Server.InfoUtils.0.Lean.Elab.InfoTree.visitM.go"),
                     Nat::small(65),
                     Nat::small(21),
                     &LString::new("unexpected context-free info tree node"),
@@ -316,10 +314,8 @@ fn collect_macro_expansions_go(
             }
             None => {
                 let msg = slean_init::system::init::util::mk_panic_message_with_decl(
-                    &LString::new("Lean.Elab.InfoTree.Util"),
-                    &LString::new(
-                        "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.visitM.go",
-                    ),
+                    &LString::new("Lean.Server.InfoUtils"),
+                    &LString::new("_private.Lean.Server.InfoUtils.0.Lean.Elab.InfoTree.visitM.go"),
                     Nat::small(65),
                     Nat::small(21),
                     &LString::new("unexpected context-free info tree node"),

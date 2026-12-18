@@ -364,7 +364,7 @@ pub fn get_widgets(
     let doc = rc.doc().clone();
     let filemap = doc.to_editable_document_core().meta().text().clone();
     let utf8 = crate::data::data::lsp_utf16::lsp_pos_to_utf8_pos(&filemap, pos.clone());
-    let task = crate::elab::language::lean::util::find_info_tree_at_pos(
+    let task = crate::server::server::requests::find::find_info_tree_at_pos_task(
         doc.to_editable_document_core().init_snap().clone(),
         filemap.clone(),
         utf8,

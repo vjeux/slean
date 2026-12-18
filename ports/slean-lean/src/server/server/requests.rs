@@ -1575,3 +1575,4 @@ pub fn request_m_read_doc(
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
 #[path = "requests/derived.rs"]
 pub mod derived;
+pub mod find;

@@ -282,7 +282,7 @@ pub fn capture(
 
     // The environment the command started from, to elaborate candidates without the
     // declaration being proved (spec 032 FR8).
-    let cmd = crate::elab::language::lean::util::find_cmd_parsed_snap(
+    let cmd = crate::server::server::requests::find::find_cmd_parsed_snap_task(
         core.init_snap().clone(),
         text.clone(),
         pos,
@@ -443,7 +443,7 @@ fn term_sorry_at(
     deadline: Option<Instant>,
     cancelled: &dyn Fn() -> bool,
 ) -> Result<Option<(ContextInfo, LocalContext, Target)>, CaptureError> {
-    let data = crate::elab::language::lean::util::find_cmd_data_at_pos(
+    let data = crate::server::server::requests::find::find_cmd_data_at_pos_task(
         core.init_snap().clone(),
         text.clone(),
         pos.clone(),

@@ -849,7 +849,7 @@ pub mod handlers {
     #[lean_obj::lean_export("Lean.Server.FileWorker.findCompletionCmdDataAtPos")]
     pub fn find_completion_cmd_data_at_pos(doc: EditableDocument, pos: PosRaw) -> Obj {
         let core = doc.to_editable_document_core();
-        crate::elab::language::lean::util::find_cmd_data_at_pos(
+        crate::server::server::requests::find::find_cmd_data_at_pos_task(
             core.init_snap().clone(),
             core.meta().text().clone(),
             pos,
@@ -1133,7 +1133,7 @@ pub mod handlers {
         let text = core.meta().text().clone();
         let position = p.to_text_document_position_params().position().clone();
         let hover_pos = crate::data::data::lsp_utf16::lsp_pos_to_utf8_pos(&text, position.clone());
-        let task = crate::elab::language::lean::util::find_info_tree_at_pos(
+        let task = crate::server::server::requests::find::find_info_tree_at_pos_task(
             core.init_snap().clone(),
             text.clone(),
             hover_pos.clone(),
@@ -1300,7 +1300,7 @@ pub mod handlers {
             &text,
             p.to_text_document_position_params().position().clone(),
         );
-        let task = crate::elab::language::lean::util::find_cmd_data_at_pos(
+        let task = crate::server::server::requests::find::find_cmd_data_at_pos_task(
             core.init_snap().clone(),
             text.clone(),
             requested_pos.clone(),
@@ -1335,7 +1335,7 @@ pub mod handlers {
         use crate::server::server::server_task as st;
         let core = doc.to_editable_document_core();
         let text = core.meta().text().clone();
-        let parsed = crate::elab::language::lean::util::find_cmd_parsed_snap(
+        let parsed = crate::server::server::requests::find::find_cmd_parsed_snap_task(
             core.init_snap().clone(),
             text.clone(),
             hover_pos.clone(),
@@ -1359,12 +1359,13 @@ pub mod handlers {
                 let snap: SnapshotTask<SnapshotTree> = Value::from_obj(snap);
                 find_goals_fold_step(snap, old_goals, text.get(), hover_pos.get()).into_obj()
             });
-            let t: Task<Obj> = crate::elab::language::lean::util::snapshot_tree_fold_snaps(
-                tree,
-                List::<Obj>::nil().into_obj(),
-                fold.into_obj(),
-            );
-            // `t.asServerTask.mapCheap fun | [] => none | goals => goals`
+            let t: ServerTask<Obj> =
+                crate::server::server::requests::find::snapshot_tree_fold_snaps(
+                    tree,
+                    List::<Obj>::nil().into_obj(),
+                    fold.into_obj(),
+                );
+            // `t.mapCheap fun | [] => none | goals => goals`
             let g = crate::server::support::closure_fn(1, |args| {
                 let goals: List<Obj> = Value::from_obj(support::arg1(args));
                 if goals.is_nil() {
@@ -1373,7 +1374,7 @@ pub mod handlers {
                     LOption::some(goals.into_obj()).into_obj()
                 }
             });
-            st::map_cheap(g.into_obj(), ServerTask::mk(t)).into_obj()
+            st::map_cheap(g.into_obj(), t).into_obj()
         });
         st::bind_costly(
             ServerTask::mk(Value::from_obj(parsed.into_obj())),
@@ -1400,7 +1401,7 @@ pub mod handlers {
         };
         let snap_range = SyntaxRange::mk(pos.clone(), trailing_pos.clone());
         let has_no_trailing_whitespace = tail_pos.byte_idx() == trailing_pos.byte_idx();
-        if !crate::elab::language::lean::util::file_map_range_contains_hover_pos(
+        if !crate::server::server::requests::find::file_map_range_contains_hover_pos(
             text,
             &snap_range,
             hover_pos,
@@ -1431,7 +1432,7 @@ pub mod handlers {
             );
             let optimal_snap_range = SyntaxRange::mk(pos.get().clone(), tail_pos.get().clone());
             let is_optimal_goal_set =
-                crate::elab::language::lean::util::file_map_range_contains_hover_pos(
+                crate::server::server::requests::find::file_map_range_contains_hover_pos(
                     text.get(),
                     &optimal_snap_range,
                     hover_pos.get(),

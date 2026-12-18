@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Elab/InfoTree/Util.lean` (Copyright Wojciech Nawrocki, Apache
+//! Port of Lean v4.34.1's `src/Lean/Server/InfoUtils.lean` (Copyright Wojciech Nawrocki, Apache
 //! 2.0): info-tree traversals (visits, folds, deepest nodes), positions of info nodes, hover and
 //! goal queries, in safe Rust over lean-types (SAFETY.md tier 3).
 //!
@@ -57,7 +57,7 @@ fn visit<A>(
         InfoTreeView::Node { i, children } => {
             let Some(c) = ctx.get() else {
                 panic_at(
-                    "Lean.Elab.InfoTree.Util",
+                    "Lean.Server.InfoUtils",
                     "_private.Lean.Server.InfoUtils.0.Lean.Elab.InfoTree.visitM.go",
                     65,
                     21,
@@ -1053,19 +1053,13 @@ mod ord_paps {
 
 /// `instOrdHoverableInfoPrio : Ord HoverableInfoPrio` (a one-method class: the instance is its
 /// `compare`).
-#[lean_obj::lean_export(
-    "Lean.Elab.instOrdHoverableInfoPrio",
-    module = "Lean.Elab.InfoTree.Util"
-)]
+#[lean_obj::lean_export("Lean.Elab.instOrdHoverableInfoPrio", module = "Lean.Server.InfoUtils")]
 pub fn inst_ord_hoverable_info_prio() -> Obj {
     ord_paps::compare().into_obj()
 }
 
 /// `instLEHoverableInfoPrio := leOfOrd`: a `Prop`-valued class, erased.
-#[lean_obj::lean_export(
-    "Lean.Elab.instLEHoverableInfoPrio",
-    module = "Lean.Elab.InfoTree.Util"
-)]
+#[lean_obj::lean_export("Lean.Elab.instLEHoverableInfoPrio", module = "Lean.Server.InfoUtils")]
 pub fn inst_le_hoverable_info_prio() -> Obj {
     Obj::boxed(0)
 }
@@ -1093,10 +1087,7 @@ mod max_paps {
 }
 
 /// `instMaxHoverableInfoPrio : Max HoverableInfoPrio`.
-#[lean_obj::lean_export(
-    "Lean.Elab.instMaxHoverableInfoPrio",
-    module = "Lean.Elab.InfoTree.Util"
-)]
+#[lean_obj::lean_export("Lean.Elab.instMaxHoverableInfoPrio", module = "Lean.Server.InfoUtils")]
 pub fn inst_max_hoverable_info_prio() -> Obj {
     max_paps::max().into_obj()
 }
@@ -1171,7 +1162,7 @@ pub fn visit_m_go(
         let Some(c) = ctx.get().cloned() else {
             let default = m_pure(&d.to_pure, Obj::boxed(0));
             return panic_at(
-                "Lean.Elab.InfoTree.Util",
+                "Lean.Server.InfoUtils",
                 "_private.Lean.Server.InfoUtils.0.Lean.Elab.InfoTree.visitM.go",
                 65,
                 21,

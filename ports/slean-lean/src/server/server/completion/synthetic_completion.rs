@@ -159,7 +159,7 @@ fn find_best_visit<T: Clone>(
                 let _: Nat = lean_types::externs::init::prelude::panic_core(
                     &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
                     LString::new(
-                        "PANIC at Lean.Elab.InfoTree.visitM.go Lean.Elab.InfoTree.Util:65:21: unexpected context-free info tree node",
+                        "PANIC at Lean.Elab.InfoTree.visitM.go Lean.Server.InfoUtils:65:21: unexpected context-free info tree node",
                     ),
                 );
                 return None;
