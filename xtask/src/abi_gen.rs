@@ -927,7 +927,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
     // With `--module-init` too: the tables are written for every port the IR backs.
     let keep_going = args.iter().any(|a| a == "--keep-going");
     if keep_going {
-        *crate::lean_export::DEFERRED_FAILURES.lock().unwrap() = Some(Vec::new());
+        crate::lean_export::defer_failures();
     }
     // `--keep-going`'s failures so far, reported together at the end.
     let mut failures: Vec<String> = Vec::new();
@@ -1031,7 +1031,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             eprintln!("abi-verify: {n} import! items match the IR");
         } else {
             fail(format!(
-                "abi-verify: {} import! argument(s) whose ownership is not the IR's (spec 016):\n  {}",
+                "abi-verify: {} import! item(s) that do not match the IR (spec 016 FR16):\n  {}",
                 errors.len(),
                 errors.join("\n  ")
             ))?;
@@ -1657,12 +1657,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             fail(e)?;
         }
         // The crate's ports the IR cannot back (`--keep-going` only).
-        let derived = crate::lean_export::DEFERRED_FAILURES
-            .lock()
-            .unwrap()
-            .as_mut()
-            .map(std::mem::take)
-            .unwrap_or_default();
+        let derived = crate::lean_export::take_deferred();
         if !derived.is_empty() {
             fail(format!(
                 "{mode}: {}: {} port(s) the IR cannot back:\n  {}",
@@ -2174,6 +2169,30 @@ fn verify_lean_types(sysroot: &std::path::Path, keep_going: bool) -> Result<(), 
             }
             r => r?,
         }
+    }
+    // spec 016 FR15: a file of `#[lean_struct]`/`#[lean_enum]` items that no module of the IR
+    // leads to is never compared (a module the version renamed or does not have yet): its items'
+    // layouts would go unchecked. A package the toolchain does not ship at all (LeanExport before
+    // v4.35) is left out.
+    let visited: std::collections::HashSet<PathBuf> = tdb
+        .modules
+        .iter()
+        .filter_map(|m| crate::lean_types_check::migrated_file(m))
+        .collect();
+    for (file, first) in crate::lean_types_check::unvisited_item_files(
+        std::path::Path::new("ports/lean-types/src"),
+        &visited,
+        |package| lib_has_root(&lib, package),
+    ) {
+        let e = format!(
+            "abi-verify: {}: items ({first}, …) of a module the IR does not have",
+            file.display()
+        );
+        if !keep_going {
+            return Err(e);
+        }
+        eprintln!("{e}");
+        failures.push(file.display().to_string());
     }
     if !failures.is_empty() {
         return Err(format!(

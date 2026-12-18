@@ -236,7 +236,9 @@ pub fn port_items(
     // module may read one while the module initializes.
     let mut ordered: Vec<&Port> = ports.iter().collect();
     ordered.sort_by_key(|p| !p.rust.starts_with("derived::"));
-    for p in ordered {
+    // `--keep-going`: a port refused before any of its items is written is recorded and skipped
+    // (`crate::lean_export::defer`), so that the module's other ports are still checked.
+    'ports: for p in ordered {
         let Some(&d) = by_name.get(&p.lean) else {
             // spec 016: a constant for a closed term EmitC boxes (`._boxed_const_N`, in a
             // module's `lean_consts`) is no IR declaration on some Lean versions (v4.37): its global
@@ -247,18 +249,11 @@ pub fn port_items(
                 symbols.push(sym);
                 continue;
             }
-            let e = format!("{}: not a compiled declaration of {module}", p.lean);
-            match crate::lean_export::DEFERRED_FAILURES
-                .lock()
-                .unwrap()
-                .as_mut()
-            {
-                Some(failures) => {
-                    failures.push(e);
-                    continue;
-                }
-                None => return Err(e),
-            }
+            crate::lean_export::defer(format!(
+                "{}: not a compiled declaration of {module}",
+                p.lean
+            ))?;
+            continue;
         };
         let native = matches!(d, Decl::Extern { .. });
         // A constant: its value defined in Rust, stored into the C-visible global at init.
@@ -266,8 +261,13 @@ pub fn port_items(
             let sym = c_name(d.name());
             if d.result_type().is_scalar() {
                 // spec 016: a scalar constant, stored as its C type.
-                let t = super::skeleton::c_type(d.result_type())
-                    .ok_or_else(|| format!("{}: a scalar constant of no C type", p.lean))?;
+                let Some(t) = super::skeleton::c_type(d.result_type()) else {
+                    crate::lean_export::defer(format!(
+                        "{}: a scalar constant of no C type",
+                        p.lean
+                    ))?;
+                    continue;
+                };
                 let _ = writeln!(code, "    global {sym}: {t} = {};", rust_path(&p.rust));
                 symbols.push(sym);
                 continue;
@@ -279,13 +279,20 @@ pub fn port_items(
         let Some(rec) = tdb.record(&p.lean).filter(|_| !p.ir) else {
             // A compiler-made declaration (`_lam_N`, ...): typed from its IR signature alone.
             if native {
-                return Err(format!(
+                crate::lean_export::defer(format!(
                     "{}: an @[extern] declaration with no constant",
                     p.lean
-                ));
+                ))?;
+                continue;
             }
             let (params, ret, via) =
-                ir_only_signature(&p.lean, d.params(), d.result_type(), p.via.as_deref())?;
+                match ir_only_signature(&p.lean, d.params(), d.result_type(), p.via.as_deref()) {
+                    Ok(s) => s,
+                    Err(e) => {
+                        crate::lean_export::defer(e)?;
+                        continue;
+                    }
+                };
             let sym = c_name(d.name());
             let _ = writeln!(
                 code,
@@ -308,14 +315,20 @@ pub fn port_items(
             continue;
         };
         if p.via.is_some() {
-            return Err(format!(
+            crate::lean_export::defer(format!(
                 "{}: `(via ...)` is for declarations with no constant; this one has a type",
                 p.lean
-            ));
+            ))?;
+            continue;
         }
         let ty = slean_term::ExprId(tdb.db.consts()[rec as usize].ty);
-        let sig = signature(tdb, st, ty, d.params().len())
-            .ok_or_else(|| format!("{}: its type does not unfold to its IR parameters", p.lean))?;
+        let Some(sig) = signature(tdb, st, ty, d.params().len()) else {
+            crate::lean_export::defer(format!(
+                "{}: its type does not unfold to its IR parameters",
+                p.lean
+            ))?;
+            continue;
+        };
         let arity = d.params().len() as u32;
         let monad = sig.monad_name(tdb);
         let slots = sig
@@ -359,10 +372,13 @@ pub fn port_items(
                 t => {
                     let rt = super::skeleton::fit(tdb.rust_type_in(st, sp.ty, sp.depth, arity), t);
                     match rt {
-                        RustTy::Erased => format!(
-                            "_ {}",
-                            c_type(t).ok_or_else(|| format!("{}: IR type {t:?}", p.lean))?
-                        ),
+                        RustTy::Erased => match c_type(t) {
+                            Some(c) => format!("_ {c}"),
+                            None => {
+                                crate::lean_export::defer(format!("{}: IR type {t:?}", p.lean))?;
+                                continue 'ports;
+                            }
+                        },
                         _ => match scalar_kind(&rt) {
                             Some(s) => s,
                             None => {
@@ -402,10 +418,11 @@ pub fn port_items(
             let Some(slean_ir::types::ExternEntry::Standard(_, csym)) =
                 slean_ir::jit::c_extern_entry(ext)
             else {
-                return Err(format!(
+                crate::lean_export::defer(format!(
                     "{}: an @[extern] declaration without a standard C symbol",
                     p.lean
-                ));
+                ))?;
+                continue;
             };
             // spec 016: the boxed form compiled code has for every `@[extern]` declaration
             // with parameters (`ExplicitBoxing.requiresBoxedVersion`), built in Rust over the
