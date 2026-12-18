@@ -127,9 +127,10 @@ void lean_notify_assert(const char * fileName, int line, const char * condition)
 #define LeanExternal    254
 #define LeanReserved    255
 
-// The number of object fields must be storable in `m_other:8`.
+// v4.35.0: `LEAN_MAX_CTOR_FIELDS = 256` and `LEAN_MAX_CTOR_SCALARS_SIZE = 1024`.
+#define LEAN_MAX_CTOR_FIELDS 256
 #define LEAN_MAX_CTOR_NUM_OBJS 255
-#define LEAN_MAX_CTOR_SCALARS_SIZE 1023
+#define LEAN_MAX_CTOR_SCALARS_SIZE 1024
 
 static inline bool lean_is_big_object_tag(uint8_t tag) {
     return tag == LeanArray || tag == LeanStructArray || tag == LeanScalarArray || tag == LeanString;
@@ -3709,6 +3710,10 @@ static inline uint64_t lean_expr_data(lean_obj_arg expr) {
 #elif defined(__GNUC__) && !defined(__CLANG__)
 #pragma GCC diagnostic ignored "-Wunused-parameter"
 #endif
+
+static inline lean_obj_res lean_get_max_ctor_fields(lean_obj_arg _unit) {
+    return lean_box(LEAN_MAX_CTOR_FIELDS);
+}
 
 static inline lean_obj_res lean_get_max_ctor_num_objs(lean_obj_arg _unit) {
     return lean_box(LEAN_MAX_CTOR_NUM_OBJS);

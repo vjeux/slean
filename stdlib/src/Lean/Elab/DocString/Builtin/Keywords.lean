@@ -6,12 +6,10 @@ Author: David Thrane Christiansen
 
 module
 prelude
-public import Lean.Elab.DocString.Builtin.Parsing
 public import Lean.Elab.DocString.Builtin.Scopes
 public import Lean.Elab.DocString.Builtin.Postponed
 public meta import Lean.Elab.DocString.Builtin.Postponed
 public import Lean.DocString.Syntax
-public import Lean.DocString.View
 public import Lean.Elab.InfoTree
 public import Lean.Parser
 import Init.Omega
@@ -20,6 +18,7 @@ import Init.Omega
 namespace Lean.Doc
 open Lean Elab Term
 open Lean.Parser
+open scoped Lean.Doc.Syntax
 
 set_option linter.missingDocs true
 
@@ -30,6 +29,15 @@ public structure Data.Atom where
   /-- The syntax category -/
   category : Name
 deriving TypeName
+
+
+def onlyCode [Monad m] [MonadError m] (xs : TSyntaxArray `inline) : m StrLit := do
+  if h : xs.size = 1 then
+    match xs[0] with
+    | `(inline|code($s)) => return s
+    | other => throwErrorAt other "Expected code"
+  else
+    throwError "Expected precisely 1 code argument"
 
 
 /--
@@ -317,8 +325,8 @@ def withAtoms (cat : Name) (atoms : List String) : TermElabM (Array Name) := do
 
 def kwImpl (cat : Ident := mkIdent .anonymous) (of : Ident := mkIdent .anonymous)
     (suggest : Bool)
-    (s : VersoCode) : TermElabM (Inline ElabInline) := do
-  let atoms := s.getVersoCode |>.split Char.isWhitespace |>.toStringList
+    (s : StrLit) : TermElabM (Inline ElabInline) := do
+  let atoms := s.getString |>.split Char.isWhitespace |>.toStringList
   let env ← getEnv
   let parsers := Lean.Parser.parserExtension.getState env
   let cat' := cat.getId
@@ -359,15 +367,15 @@ def kwImpl (cat : Ident := mkIdent .anonymous) (of : Ident := mkIdent .anonymous
         else m!"Specify the category or syntax kind:"
 
     let range? :=
-      match InlineView.of ⟨← getRef⟩ with
-      | some (.role { name, args, content := #[_], .. }) =>
+      match ← getRef with
+      | `(inline|role{$name $args*}[$_]) =>
         (mkNullNode (#[name] ++ args)).getRange?
       | _ => none
 
     let hint ← makeHint hintText (ofSuggs ++ catSuggs)
 
     logErrorAt s m!"Multiple syntax entries found with atoms `{" ".intercalate atoms}`: {choices}{hint.getD m!""}"
-    return .code s.getVersoCode
+    return .code s.getString
   else
     let (catName, k) := candidates[0]
     addConstInfo s k
@@ -376,7 +384,7 @@ def kwImpl (cat : Ident := mkIdent .anonymous) (of : Ident := mkIdent .anonymous
       if let some h ← makeHint m!"Specify the syntax kind:" #[s!" (of := {k'})"] then
         logInfo h
 
-    return .custom (Data.Atom.mk k catName) #[.code s.getVersoCode]
+    return .custom (Data.Atom.mk k catName) #[.code s.getString]
 where
   categorySuggestions (c candidates) := Id.run do
     if c.isAnonymous then
@@ -396,8 +404,8 @@ where
     else return #[]
   makeHint (hintText) (suggestions : Array String) : TermElabM (Option MessageData) := do
     let range? :=
-      match InlineView.of ⟨← getRef⟩ with
-      | some (.role { name, args, content := #[_], .. }) =>
+      match ← getRef with
+      | `(inline|role{$name $args*}[$_]) =>
         (mkNullNode (#[name] ++ args)).getRange?
       | _ => none
     if let some ⟨b, e⟩ := range? then
@@ -422,13 +430,13 @@ Use `kw?` to receive a suggestion of a specific kind, and `kw!` to disable the c
 -/
 @[builtin_doc_role]
 public def kw (cat : Ident := mkIdent .anonymous) (of : Ident := mkIdent .anonymous)
-    (xs : TSyntaxArray ``Parser.inline) : DocM (Inline ElabInline) := do
+    (xs : TSyntaxArray `inline) : DocM (Inline ElabInline) := do
   let s ← onlyCode xs
   kwImpl (cat := cat) (of := of) false s
 
 @[inherit_doc kw, builtin_doc_role]
 public def kw? (cat : Ident := mkIdent .anonymous) (of : Ident := mkIdent .anonymous)
-    (xs : TSyntaxArray ``Parser.inline) : DocM (Inline ElabInline) := do
+    (xs : TSyntaxArray `inline) : DocM (Inline ElabInline) := do
   let s ← onlyCode xs
   kwImpl (cat := cat) (of := of) true s
 
@@ -452,24 +460,24 @@ builtin_initialize DeferredCheck.addBuiltinHandler ``PostponedKind checkKindExis
 
 @[inherit_doc kw, builtin_doc_role]
 public def kw! (of : Option Ident := none) (scope : DocScope := .local)
-    (xs : TSyntaxArray ``Parser.inline) : DocM (Inline ElabInline) := do
+    (xs : TSyntaxArray `inline) : DocM (Inline ElabInline) := do
   let s ← onlyCode xs
   let some of' := of
     | let h ←
-        if let some (.role { name, .. }) := InlineView.of ⟨← getRef⟩ then
+        if let `(inline|role{$n $_*}[$_*]) ← getRef then
           let kwName ← unresolveNameGlobalAvoidingLocals ``kw
-          let kwSuggestionsName ← unresolveNameGlobalAvoidingLocals ``kw?
+          let kw?Name ← unresolveNameGlobalAvoidingLocals ``kw?
           let ss := #[
             { suggestion := s!"{kwName}",
               postInfo? := some "for automatic resolution" },
-            { suggestion := s!"{kwSuggestionsName}",
+            { suggestion := s!"{kw?Name}",
               postInfo? := some "for automatic resolution with suggestions" }
           ]
-          m!"Use one of the other keyword roles.".hint ss (ref? := name)
+          m!"Use one of the other keyword roles.".hint ss (ref? := n)
         else pure m!""
       logErrorAt s m!"No syntax kind specified. The named argument `of` is required for \
         `{.ofConstName `Lean.Doc.kw!}`.{h}"
-      return .code s.getVersoCode
+      return .code s.getString
   match scope with
   | .local =>
     let k ← realizeGlobalConstNoOverloadWithInfo of'
@@ -478,16 +486,16 @@ public def kw! (of : Option Ident := none) (scope : DocScope := .local)
     unless parsers.kinds.contains k do
       logErrorAt s m!"Not a syntax kind: `{.ofConstName k}`"
   | .import xs =>
-    return .deferred (← addDeferredCheck (.mk (PostponedKind.mk of'.getId)) xs (← getRef)) #[.code s.getVersoCode]
+    return .deferred (← addDeferredCheck (.mk (PostponedKind.mk of'.getId)) xs (← getRef)) #[.code s.getString]
 
-  pure <| .code s.getVersoCode
+  pure <| .code s.getString
 
 /--
 Suggests the `kw` role, if applicable.
 -/
 @[builtin_doc_code_suggestions]
-public def suggestKw (code : VersoCode) : DocM (Array CodeSuggestion) := do
-  let atoms := code.getVersoCode |>.split Char.isWhitespace |>.toStringList
+public def suggestKw (code : StrLit) : DocM (Array CodeSuggestion) := do
+  let atoms := code.getString |>.split Char.isWhitespace |>.toStringList
   let env ← getEnv
   let parsers := Lean.Parser.parserExtension.getState env
   let cats := parsers.categories.toArray

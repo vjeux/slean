@@ -15,6 +15,8 @@ import Std.Tactic.Do
 
 namespace Std.Tactic.BVDecide.LRAT.Internal
 
+set_option mvcgen.warning false
+
 open Std.Sat Std.Do
 
 public inductive PropagateResult where

@@ -25,7 +25,6 @@ open Simp
 
 builtin_initialize registerTraceClass `Meta.Tactic.sat
 builtin_initialize registerTraceClass `Meta.Tactic.bv
-builtin_initialize registerTraceClass `Meta.Tactic.bv.uf
 
 register_builtin_option sat.solver : String := {
   defValue := ""
@@ -42,7 +41,7 @@ register_builtin_option sat.solver : String := {
 declare_config_elab elabBVDecideConfig Lean.Elab.Tactic.BVDecide.BVDecideConfig
 
 open Elab.Tactic.BVDecide in
-def isPotentialTypeAnalysisType (cfg : BVDecideConfig) (declName : Name) : CoreM Bool := do
+public def isPotentialTypeAnalysisType (cfg : BVDecideConfig) (declName : Name) : CoreM Bool := do
   if ← pure cfg.enums <&&> isEnumType declName then
     return true
   let env ← getEnv

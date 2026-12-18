@@ -147,12 +147,8 @@ pub unsafe extern "C-unwind" fn lean_uv_timer_mk(timeout: u64, repeating: u8) ->
         let t = Box::into_raw(Box::new(TimerObj {
             uv: Timer::new(),
             promise: null_mut(),
-            // a repeat period of 0 would make a one-shot timer
-            timeout: if repeating && timeout == 0 {
-                1
-            } else {
-                timeout
-            },
+            // v4.35.0 passes `timeout` directly as repeat (0 acts as one-shot; audit row 119).
+            timeout,
             repeating,
             state: State::Initial,
         }));
@@ -265,20 +261,27 @@ pub unsafe extern "C-unwind" fn lean_uv_timer_stop(obj: b_lean_obj_arg) -> lean_
     unsafe {
         let timer = obj_of(obj);
         let mut promise = null_mut();
+        let mut had_loop_ref = false;
         {
             let g = Guard::new();
+            // v4.35.0: `stop` drops the promise in any state (audit row 120).
             if (*timer).state == State::Running {
                 g.lp().timer_stop(timer as *mut Timer);
+                had_loop_ref = !(*timer).promise.is_null();
+            }
+            if !(*timer).promise.is_null() {
                 promise = (*timer).promise;
                 (*timer).promise = null_mut();
-                (*timer).state = State::Finished;
             }
+            (*timer).state = State::Finished;
         }
         // Released after the state change and outside the lock, since dropping the last reference
         // runs continuations inline, which may re-enter this handle.
         if !promise.is_null() {
             lean_dec(promise);
-            // The loop holds a reference only while a promise is pending.
+        }
+        if had_loop_ref {
+            // The loop holds a reference only while running with a pending promise.
             lean_dec(obj);
         }
         lean_io_result_mk_ok(lean_box(0))

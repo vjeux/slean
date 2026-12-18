@@ -22,8 +22,7 @@ namespace ToIR
 structure BuilderState where
   vars : Std.HashMap FVarId Arg := {}
   joinPoints : Std.HashMap FVarId JoinPointId := {}
-  nextVarId : Nat := 1
-  nextJpId : Nat := 1
+  nextId : Nat := 1
 
 abbrev M := StateRefT BuilderState CoreM
 
@@ -38,15 +37,15 @@ def getJoinPointValue (fvarId : FVarId) : M JoinPointId := do
 
 def bindVar (fvarId : FVarId) : M VarId := do
   modifyGet fun s =>
-    let varId := { idx := s.nextVarId }
+    let varId := { idx := s.nextId }
     ⟨varId, { s with vars := s.vars.insertIfNew fvarId (.var varId),
-                     nextVarId := s.nextVarId + 1 }⟩
+                     nextId := s.nextId + 1 }⟩
 
 def bindJoinPoint (fvarId : FVarId) : M JoinPointId := do
   modifyGet fun s =>
-    let joinPointId := { idx := s.nextJpId }
+    let joinPointId := { idx := s.nextId }
     ⟨joinPointId, { s with joinPoints := s.joinPoints.insertIfNew fvarId joinPointId,
-                           nextJpId := s.nextJpId + 1 }⟩
+                           nextId := s.nextId + 1 }⟩
 
 def bindErased (fvarId : FVarId) : M Unit := do
   modify fun s => { s with vars := s.vars.insertIfNew fvarId .erased }
@@ -192,9 +191,7 @@ def lowerDecl (d : LCNF.Decl .impure) : M (Option Decl) := do
   match d.value with
   | .code code =>
     let body ← lowerCode code
-    let maxJp := (← get).nextJpId - 1
-    let maxVar := (← get).nextVarId - 1
-    pure <| some <| .fdecl d.name params resultType body { maxJp , maxVar }
+    pure <| some <| .fdecl d.name params resultType body {}
   | .extern externAttrData =>
     if externAttrData.entries.isEmpty then
       -- TODO: This matches the behavior of the old compiler, but we should

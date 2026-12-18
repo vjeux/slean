@@ -566,28 +566,28 @@ pub fn reference_sysroot() -> Result<std::path::PathBuf, String> {
         return Ok(std::path::PathBuf::from(p));
     }
     let home = std::env::var_os("HOME").ok_or("set LEAN_SYSROOT")?;
-    let p = std::path::PathBuf::from(home).join(".elan/toolchains/leanprover--lean4---v4.36.0");
+    let p = std::path::PathBuf::from(home).join(".elan/toolchains/leanprover--lean4---v4.35.0");
     if p.join("lib").join("lean").is_dir() {
         Ok(p)
     } else {
         Err(format!(
-            "Lean v4.36.0 not found at {} (set LEAN_SYSROOT)",
+            "Lean v4.35.0 not found at {} (set LEAN_SYSROOT)",
             p.display()
         ))
     }
 }
 
-/// Lean v4.36.0's toolchain, the reference the tools compare against: `LEAN_SYSROOT`, else elan's
+/// Lean v4.35.0's toolchain, the reference the tools compare against: `LEAN_SYSROOT`, else elan's
 /// install of it.
 pub fn lean_sysroot() -> Result<PathBuf, String> {
     std::env::var_os("LEAN_SYSROOT")
         .map(PathBuf::from)
         .or_else(|| {
             std::env::var_os("HOME")
-                .map(|h| Path::new(&h).join(".elan/toolchains/leanprover--lean4---v4.36.0"))
+                .map(|h| Path::new(&h).join(".elan/toolchains/leanprover--lean4---v4.35.0"))
         })
         .filter(|p| p.is_dir())
-        .ok_or_else(|| "set LEAN_SYSROOT to Lean v4.36.0's toolchain".to_string())
+        .ok_or_else(|| "set LEAN_SYSROOT to Lean v4.35.0's toolchain".to_string())
 }
 /// The directories holding workspace crates: `crates/` before the Dec 2026 consolidation,
 /// `engines/` and `ports/` after it (whichever exist), relative to the repository root.

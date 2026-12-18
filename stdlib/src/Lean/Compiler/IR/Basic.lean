@@ -348,8 +348,6 @@ def reshape (bs : Array FnBody) (term : FnBody) : FnBody :=
 structure DeclInfo where
   /-- If `some <blame>`, then declaration depends on `<blame>` which uses a `sorry` axiom. -/
   sorryDep? : Option Name := none
-  maxJp : Nat
-  maxVar : Nat
 
 inductive Decl where
   | fdecl  (f : FunId) (xs : Array Param) (type : IRType) (body : FnBody) (info : DeclInfo)
@@ -376,7 +374,7 @@ def isExtern : Decl → Bool
 
 def getInfo : Decl → DeclInfo
   | .fdecl (info := info) .. => info
-  | _ => { maxJp := 0, maxVar := 0 }
+  | _ => {}
 
 def updateBody! (d : Decl) (bNew : FnBody) : Decl :=
   match d with
@@ -387,7 +385,7 @@ end Decl
 
 -- Hack: we use this declaration as a stub for declarations annotated with `implemented_by` or `init`
 def mkDummyExternDecl (f : FunId) (xs : Array Param) (ty : IRType) : Decl :=
-  Decl.fdecl f xs ty FnBody.unreachable { maxJp := 0, maxVar := 0 }
+  Decl.fdecl f xs ty FnBody.unreachable {}
 
 /-- Set of variable and join point names -/
 abbrev IndexSet := Std.TreeSet Index
@@ -398,53 +396,61 @@ def mkIndexSet (idx : Index) : IndexSet :=
 inductive LocalContextEntry where
   | param     : IRType → LocalContextEntry
   | localVar  : IRType → Expr → LocalContextEntry
+  | joinPoint : Array Param → FnBody → LocalContextEntry
 
-structure LocalContext where
-  vars : Std.TreeMap Index LocalContextEntry := {}
-  jps : Std.TreeMap Index (Array Param × FnBody) := {}
+abbrev LocalContext := Std.TreeMap Index LocalContextEntry
 
 def LocalContext.addLocal (ctx : LocalContext) (x : VarId) (t : IRType) (v : Expr) : LocalContext :=
-  { ctx with vars := ctx.vars.insert x.idx (LocalContextEntry.localVar t v) }
+  ctx.insert x.idx (LocalContextEntry.localVar t v)
 
 def LocalContext.addJP (ctx : LocalContext) (j : JoinPointId) (xs : Array Param) (b : FnBody) : LocalContext :=
-  { ctx with jps := ctx.jps.insert j.idx (xs, b) }
+  ctx.insert j.idx (LocalContextEntry.joinPoint xs b)
 
 def LocalContext.addParam (ctx : LocalContext) (p : Param) : LocalContext :=
-  { ctx with vars := ctx.vars.insert p.x.idx (LocalContextEntry.param p.ty) }
+  ctx.insert p.x.idx (LocalContextEntry.param p.ty)
 
 def LocalContext.addParams (ctx : LocalContext) (ps : Array Param) : LocalContext :=
   ps.foldl LocalContext.addParam ctx
 
-def LocalContext.isJP (ctx : LocalContext) (j : JoinPointId) : Bool :=
-  ctx.jps.contains j.idx
+def LocalContext.isJP (ctx : LocalContext) (idx : Index) : Bool :=
+  match ctx.get? idx with
+  | some (LocalContextEntry.joinPoint _ _) => true
+  | _     => false
 
 def LocalContext.getJPBody (ctx : LocalContext) (j : JoinPointId) : Option FnBody :=
-  ctx.jps.get? j.idx |>.map (·.2)
+  match ctx.get? j.idx with
+  | some (LocalContextEntry.joinPoint _ b) => some b
+  | _     => none
 
 def LocalContext.getJPParams (ctx : LocalContext) (j : JoinPointId) : Option (Array Param) :=
-  ctx.jps.get? j.idx |>.map (·.1)
+  match ctx.get? j.idx with
+  | some (LocalContextEntry.joinPoint ys _) => some ys
+  | _     => none
 
-def LocalContext.isParam (ctx : LocalContext) (x : VarId) : Bool :=
-  match ctx.vars.get? x.idx with
+def LocalContext.isParam (ctx : LocalContext) (idx : Index) : Bool :=
+  match ctx.get? idx with
   | some (LocalContextEntry.param _) => true
   | _     => false
 
-def LocalContext.isLocalVar (ctx : LocalContext) (x : VarId) : Bool :=
-  match ctx.vars.get? x.idx with
+def LocalContext.isLocalVar (ctx : LocalContext) (idx : Index) : Bool :=
+  match ctx.get? idx with
   | some (LocalContextEntry.localVar _ _) => true
   | _     => false
 
+def LocalContext.contains (ctx : LocalContext) (idx : Index) : Bool :=
+  Std.TreeMap.contains ctx idx
+
 def LocalContext.eraseJoinPointDecl (ctx : LocalContext) (j : JoinPointId) : LocalContext :=
-  { ctx with jps := ctx.jps.erase j.idx }
+  ctx.erase j.idx
 
 def LocalContext.getType (ctx : LocalContext) (x : VarId) : Option IRType :=
-  match ctx.vars.get? x.idx with
+  match ctx.get? x.idx with
   | some (LocalContextEntry.param t) => some t
   | some (LocalContextEntry.localVar t _) => some t
   | _     => none
 
 def LocalContext.getValue (ctx : LocalContext) (x : VarId) : Option Expr :=
-  match ctx.vars.get? x.idx with
+  match ctx.get? x.idx with
   | some (LocalContextEntry.localVar _ v) => some v
   | _     => none
 

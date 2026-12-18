@@ -31,7 +31,6 @@ import Lake.CLI.Actions
 import Lake.CLI.Translate
 import Lake.CLI.Serve
 public import Lake.CLI.BuiltinLint
-import Lake.CLI.Samply
 import Init.Data.String.Modify
 
 -- # CLI
@@ -97,8 +96,6 @@ public structure LakeOptions where
   runBuiltinLint : Bool := false
   /-- Whether `lake lint` should skip the lint driver (via `--builtin-only`). -/
   builtinOnly : Bool := false
-  samplyRaw : Bool := false
-  samplyNoServe : Bool := false
 
 def LakeOptions.outLv (opts : LakeOptions) : LogLevel :=
   opts.outLv?.getD opts.verbosity.minLogLv
@@ -291,13 +288,6 @@ def parseLintersSpec (spec : String) : CliM PUnit := do
     { opts with runBuiltinLint := true, builtinLint.linterOverrides :=
         opts.builtinLint.linterOverrides ++ entries }
 
-def setShakeAddDownstream (opt : String) (isExported : Bool) : CliM PUnit := do
-  let mod ← takeOptArg opt "module to add"
-  if (← getThe LakeOptions).shake.addDownstream?.isSome then
-    error "at most one of `--add-downstream` and `--add-public-downstream` can be used, and only once"
-  modifyThe LakeOptions fun opts =>
-    {opts with shake.addDownstream? := some { module := mod.toName, isExported }}
-
 def lakeLongOption : (opt : String) → CliM PUnit
 | "--quiet"       => modifyThe LakeOptions ({· with verbosity := .quiet})
 | "--verbose"     => modifyThe LakeOptions ({· with verbosity := .verbose})
@@ -408,9 +398,6 @@ def lakeLongOption : (opt : String) → CliM PUnit
                 builtinLint.checks := opts.builtinLint.checks ++ checks,
                 builtinLint.mode := .codeQuality }
 
--- Samply options
-| "--raw" => modifyThe LakeOptions ({· with samplyRaw := true})
-| "--no-serve" => modifyThe LakeOptions ({· with samplyNoServe := true})
 -- Shared options
 | "--force" => modifyThe LakeOptions ({· with shake.force := true})
 -- Shake options
@@ -426,8 +413,6 @@ def lakeLongOption : (opt : String) → CliM PUnit
   let mod ← takeOptArg "--only" "minimize only this module"
   modifyThe LakeOptions fun opts =>
     {opts with shake.onlyMods := opts.shake.onlyMods.push mod.toName}
-| "--add-downstream" => setShakeAddDownstream "--add-downstream" (isExported := false)
-| "--add-public-downstream" => setShakeAddDownstream "--add-public-downstream" (isExported := true)
 -- Check and comparator options
 | "--config" => do
   let file ← takeOptArg "--config" "path"
@@ -660,7 +645,7 @@ where
       let descrs ← map.collectOutputDescrs
       service.downloadArtifacts descrs cache remoteScope opts.forceDownload
 
-def computeUploadService
+private def computeUploadService
   (service? : Option String) (lakeEnv : Env) (lakeCfg : LoadedLakeConfig)
 : CliStateM CacheService := do
   if let some service := service? then
@@ -690,7 +675,7 @@ where
     \n  LAKE_CACHE_REVISION_ENDPOINT={revisionEndpoint?.getD ""}\n\
     To upload, these environment variables must be set to non-empty strings."
 
-def computePackageRev (pkgDir : FilePath) : CliStateM String := do
+private def computePackageRev (pkgDir : FilePath) : CliStateM String := do
   let repo := GitRepo.mk pkgDir
   if (← repo.hasDiff) then
     logWarning s!"package has changes; \
@@ -699,7 +684,7 @@ def computePackageRev (pkgDir : FilePath) : CliStateM String := do
       exit 1
   repo.getHeadRevision
 
-def putCore
+private def putCore
   (rev : GitRev)  (outputs : FilePath) (artDir : FilePath)
   (service : CacheService) (scope : CacheServiceScope)
   (platform := CachePlatform.none) (toolchain := CacheToolchain.none)
@@ -764,7 +749,7 @@ protected def add : CliM PUnit := do
   let overwrite := opts.overwrite?.getD true
   ws.lakeCache.writeMap localScope map service? opts.scope? overwrite
 
-def stagingOutputsFile := "outputs.jsonl"
+private def stagingOutputsFile := "outputs.jsonl"
 
 protected def stage : CliM PUnit := do
   processOptions lakeOption
@@ -1111,7 +1096,7 @@ protected def checkTest : CliM PUnit := do
   let pkg ← loadPackage (← mkLoadConfig (← getThe LakeOptions))
   noArgsRem do exit <| if pkg.testDriver.isEmpty then 1 else 0
 
-def runBuiltinLint
+private def runBuiltinLint
     (opts : LakeOptions) (ws : Workspace) (specifiedMods : Array Lean.Name)
     : CliM UInt32 := do
   let mods := if specifiedMods.isEmpty then ws.defaultTargetRoots else specifiedMods
@@ -1297,17 +1282,6 @@ protected def exe : CliM PUnit := do
   let exeFile ← ws.runBuild exe.fetch (mkBuildConfig opts)
   exit <| ← (Lake.env exeFile.toString args.toArray).run <| mkLakeContext ws
 
-protected def samply : CliM PUnit := do
-  processOptions lakeOption
-  let opts ← getThe LakeOptions
-  let exeSpec ← takeArg "executable target"
-  let config ← mkLoadConfig opts
-  let ws ← loadWorkspace config
-  let exe ← parseExeTargetSpec ws exeSpec
-  let exeFile ← ws.runBuild exe.fetch {mkBuildConfig opts with outputsFile? := none}
-  discard <| Samply.run exeFile.toString opts.subArgs.toArray (opts.outputsFile?.map (·.toString))
-    (raw := opts.samplyRaw) (serve := !opts.samplyNoServe) (env := ws.augmentedEnvVars)
-
 protected def lean : CliM PUnit := do
   processOptions lakeOption
   let leanFile ← takeArg "Lean file"
@@ -1429,7 +1403,6 @@ def lakeCli : (cmd : String) → CliM PUnit
 | "serve"               => lake.serve
 | "env"                 => lake.env
 | "exe" | "exec"        => lake.exe
-| "samply"              => lake.samply
 | "lean"                => lake.lean
 | "translate-config"    => lake.translateConfig
 | "reservoir-config"    => lake.reservoirConfig

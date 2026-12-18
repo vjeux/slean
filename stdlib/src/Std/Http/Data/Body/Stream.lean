@@ -13,7 +13,7 @@ public import Std.Http.Data.Response
 public import Std.Http.Data.Chunk
 public import Std.Http.Data.Body.Basic
 public import Std.Http.Data.Body.Any
-public import Init.Data.ByteArray.Basic
+public import Init.Data.ByteArray
 
 public section
 
@@ -401,32 +401,42 @@ def recvSelector (stream : Stream) : Selector (Option Chunk) where
 Iterates over chunks until the channel closes.
 -/
 @[inline]
-protected def forIn
+protected partial def forIn
     {β : Type} (stream : Stream) (acc : β)
-    (step : Chunk → β → Async (ForInStep β)) : Async β :=
-  EAsync.forIn acc fun _ acc => do
+    (step : Chunk → β → Async (ForInStep β)) : Async β := do
+
+  let rec @[specialize] loop (stream : Stream) (acc : β) : Async β := do
     if let some chunk ← stream.recv then
-      step chunk acc
+      match ← step chunk acc with
+      | .done res => return res
+      | .yield res => loop stream res
     else
-      return .done acc
+      return acc
+
+  loop stream acc
 
 /--
 Context-aware iteration over chunks until the channel closes.
 -/
 @[inline]
-protected def forIn'
+protected partial def forIn'
     {β : Type} (stream : Stream) (acc : β)
-    (step : Chunk → β → ContextAsync (ForInStep β)) : ContextAsync β :=
-  ContextAsync.forIn acc fun _ acc => do
+    (step : Chunk → β → ContextAsync (ForInStep β)) : ContextAsync β := do
+
+  let rec @[specialize] loop (stream : Stream) (acc : β) : ContextAsync β := do
     let data ← Selectable.one #[
       .case stream.recvSelector pure,
       .case (← ContextAsync.doneSelector) (fun _ => pure none),
     ]
 
     if let some chunk := data then
-      step chunk acc
+      match ← step chunk acc with
+      | .done res => return res
+      | .yield res => loop stream res
     else
-      return .done acc
+      return acc
+
+  loop stream acc
 
 /--
 Abstracts over how the next chunk is received, allowing `readAll` to work in both `Async`

@@ -80,10 +80,6 @@ The promise resolves when some data is available or an error occurs. If the sock
 has not been previously bound with `bind`, it is automatically bound to `0.0.0.0`
 (all interfaces) with a random port.
 Furthermore calling this function in parallel with `recvSelector` is not supported.
-
-A datagram larger than `size` is discarded in its entirety, and this throws an
-`IO.Error.resourceExhausted` instead of returning a truncated prefix. The socket stays usable, so a
-receive loop should catch the error per datagram.
 -/
 @[inline]
 def recv (s : Socket) (size : UInt64) : Async (ByteArray × Option SocketAddress) :=
@@ -95,8 +91,6 @@ and provides that data. If the socket has not been previously bound with `bind`,
 automatically bound to `0.0.0.0` (all interfaces) with a random port.
 Calling this function does starts the data wait, only when it's used with `Selectable.one` or `combine`.
 It must not be called in parallel with `recv`.
-
-Fails with an `IO.Error.resourceExhausted` if the datagram is larger than `size`, like `recv`.
 -/
 def recvSelector (s : Socket) (size : UInt64) : Selector (ByteArray × Option SocketAddress) :=
  {
@@ -104,7 +98,8 @@ def recvSelector (s : Socket) (size : UInt64) : Selector (ByteArray × Option So
       let readableWaiter ← s.native.waitReadable
 
       if ← readableWaiter.isResolved then
-        let res ← s.recv size
+        -- We know that this read should not block
+        let res ← (s.recv size).block
         return some res
       else
         s.native.cancelRecv
@@ -121,8 +116,9 @@ def recvSelector (s : Socket) (size : UInt64) : Selector (ByteArray × Option So
           let win promise := do
             try
               discard <| IO.ofExcept res
-              let readPromise ← s.native.recv size
-              discard <| BaseIO.mapTask (t := AsyncTask.ofPromise readPromise) promise.resolve
+              -- We know that this read should not block
+              let res ← (s.recv size).block
+              promise.resolve (.ok res)
             catch e =>
               promise.resolve (.error e)
           waiter.race lose win

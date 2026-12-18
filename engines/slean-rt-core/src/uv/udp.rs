@@ -267,13 +267,9 @@ unsafe fn recv_cb(u: *mut Udp, nread: isize, addr: *const super::net_os::SockAdd
         let arr = (*s).byte_array;
         (*s).promise_read = null_mut();
         (*s).byte_array = null_mut();
-        if nread >= 0 && flags & UV_UDP_PARTIAL != 0 {
-            lean_dec(arr);
-            promise_resolve(
-                mk_except_err(crate::io::lean_decode_uv_error(UV_EMSGSIZE, null_mut())),
-                promise,
-            );
-        } else if nread >= 0 {
+        // v4.35.0 returns truncated datagrams as data rather than `EMSGSIZE` (audit row 114).
+        let _ = (flags, UV_UDP_PARTIAL, UV_EMSGSIZE);
+        if nread >= 0 {
             let arr = fit_read_buffer(arr, nread as usize);
             let addr_obj = if addr.is_null() {
                 lean_box(0)

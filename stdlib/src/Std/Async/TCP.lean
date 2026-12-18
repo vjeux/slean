@@ -27,15 +27,6 @@ structure Server where
     native : Internal.UV.TCP.Socket
 
 /--
-The keep-alive delay in seconds, which has to fit in a `UInt32`.
--/
-private def keepAliveDelay (delay : Std.Time.Second.Offset) : IO UInt32 := do
-  let seconds := delay.val.toNat
-  if seconds < UInt32.size then
-    return seconds.toUInt32
-  throw <| IO.userError s!"keep-alive delay of {seconds} s is too large"
-
-/--
 Represents a TCP client socket, used to connect to a server.
 -/
 structure Client where
@@ -95,18 +86,21 @@ def acceptSelector (s : TCP.Socket.Server) : Selector Client :=
       s.tryAccept
 
     registerFn waiter := do
-      let ready ← s.native.waitAcceptable
+      let task ← s.native.accept
 
       -- If we get cancelled the promise will be dropped so prepare for that
-      IO.chainTask (t := ready.result?) fun
-        | none => pure ()
+      IO.chainTask (t := task.result?) fun res => do
+        match res with
+        | none => return ()
         | some res =>
-          waiter.race (lose := pure ()) fun promise => do
-            -- A connection is pending, so this accept does not wait.
-            match ← (do IO.ofExcept res; s.tryAccept).toBaseIO with
-            | .ok (some client) => promise.resolve (.ok client)
-            | .ok none => promise.resolve (.error (.userError "the pending connection was accepted concurrently"))
-            | .error e => promise.resolve (.error e)
+          let lose := return ()
+          let win promise := do
+            try
+              let result ← IO.ofExcept res
+              promise.resolve (.ok (Client.ofNative result))
+            catch e =>
+              promise.resolve (.error e)
+          waiter.race lose win
 
     unregisterFn := s.native.cancelAccept
   }
@@ -129,8 +123,8 @@ def noDelay (s : Server) : IO Unit :=
 Enables TCP keep-alive for all client sockets accepted by this server socket.
 -/
 @[inline]
-def keepAlive (s : Server) (enable : Bool) (delay : Std.Time.Second.Offset) (_ : delay.val ≥ 1 := by decide) : IO Unit := do
-  s.native.keepAlive enable.toInt8 (← keepAliveDelay delay)
+def keepAlive (s : Server) (enable : Bool) (delay : Std.Time.Second.Offset) (_ : delay.val ≥ 1 := by decide) : IO Unit :=
+  s.native.keepAlive enable.toInt8 delay.val.toNat.toUInt32
 
 end Server
 
@@ -194,7 +188,8 @@ def recvSelector (s : TCP.Socket.Client) (size : UInt64) : Selector (Option Byte
       let readableWaiter ← s.native.waitReadable
 
       if ← readableWaiter.isResolved then
-        let res ← s.recv? size
+        -- We know that this read should not block
+        let res ← (s.recv? size).block
         return some res
       else
         s.native.cancelRecv
@@ -212,8 +207,9 @@ def recvSelector (s : TCP.Socket.Client) (size : UInt64) : Selector (Option Byte
           let win promise := do
             try
               discard <| IO.ofExcept res
-              let readPromise ← s.native.recv? size
-              discard <| BaseIO.mapTask (t := AsyncTask.ofPromise readPromise) promise.resolve
+              -- We know that this read should not block
+              let res ← (s.recv? size).block
+              promise.resolve (.ok res)
             catch e =>
               promise.resolve (.error e)
           waiter.race lose win
@@ -253,8 +249,8 @@ def noDelay (s : Client) : IO Unit :=
 Enables TCP keep-alive with a specified delay for the client socket.
 -/
 @[inline]
-def keepAlive (s : Client) (enable : Bool) (delay : Std.Time.Second.Offset) (_ : delay.val ≥ 0 := by decide) : IO Unit := do
-  s.native.keepAlive enable.toInt8 (← keepAliveDelay delay)
+def keepAlive (s : Client) (enable : Bool) (delay : Std.Time.Second.Offset) (_ : delay.val ≥ 0 := by decide) : IO Unit :=
+  s.native.keepAlive enable.toInt8 delay.val.toNat.toUInt32
 
 end Client
 end Socket

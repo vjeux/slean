@@ -576,7 +576,7 @@ private def mkGeneralizedPatternEqProof (lhs : Expr) (rhs : Expr) (origin : Orig
 where
   checkEqvToLhs? (rhs : Expr) : GoalM (Option Expr) := withoutModifyingState do
     internalize rhs (← getGeneration lhs)
-    processToDo
+    processNewFacts
     if (← isEqv lhs rhs) then
       if heq then
         return some (← mkHEqProof lhs rhs)
@@ -995,8 +995,12 @@ def ematch' (extraThms : Array EMatchTheorem := #[]) : GoalM (Bool × InstanceMa
     (← get).ematch.numInstances != numInstances
     ||
     (← get).ematch.numDelayedInstances != numDelayedInstances
-  -- Matching offset patterns and activating guards internalizes terms, which queues work.
-  processToDo
+  if (← get).ematch.numDelayedInstances != numDelayedInstances then
+    /-
+    **Note**: If delayed instances were produced, new guards may have been internalized,
+    and we may have pending facts to process.
+    -/
+    processNewFacts
   if (← getConfig).markInstances then
     modifyThe Grind.State fun s => { s with instanceMap := s.instanceMap.insertMany map.toArray }
   return (progress, map)

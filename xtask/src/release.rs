@@ -61,7 +61,7 @@ pub const USAGE: &str =
       (FR11).
 ";
 
-pub const LEAN_VERSION: &str = "4.36.0";
+pub const LEAN_VERSION: &str = "4.35.0";
 pub const DEFAULT_REPO: &str = slean_db::cdn::SLEAN_REPO;
 pub const SLEAN_BINARIES: [&str; 6] = [
     "lean",
@@ -1001,7 +1001,7 @@ fn build(args: &Args) -> Result<(), String> {
         // release its core was compared with byte for byte.
         "stock": if stock_free { None } else { stock_version.clone() },
         "core_compared_with": if stock_free { stock_version.clone() } else { None },
-        "lean_source": crate::lean_src::SOURCE_TARBALL_4_36_0.sha256,
+        "lean_source": crate::lean_src::SOURCE_TARBALL_4_35_0.sha256,
         "core_from_source": stock_free,
         "bundled_cc": bundled_cc,
         "core_store": core,

@@ -32,7 +32,6 @@ nativeLibDir = "lib/lean"
 moreLeanArgs = ["-Dinterpreter.prefer_native=false", "-Dpp.rawOnError=true"]
 moreLeancArgs = ["-I", {include}]
 leanOptions.linter.coreInternal = true
-leanOptions.linter.redundantVisibility = true
 
 [[lean_lib]]
 name = "Init"
@@ -707,7 +706,7 @@ mod tests {
         // spec 035 FR11: the static archives are `libInit.a`, `libStd.a` on Windows too.
         assert!(t.contains("\nlibPrefixOnWindows = true\n"), "{t}");
         assert!(t.contains("srcDir = \"/s/src\"") && t.contains("buildDir = \"/b\""));
-        assert!(t.contains("leanOptions.linter.redundantVisibility = true"));
+        assert!(!t.contains("redundantVisibility"), "{t}");
         // spec 035 FR11: a Windows path's separators are escaped, so that the TOML holds the path
         // (`"D:\a"` would read as an invalid escape).
         let w = super::lakefile(

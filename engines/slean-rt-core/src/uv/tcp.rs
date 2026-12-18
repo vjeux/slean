@@ -96,24 +96,13 @@ unsafe fn obj_of(o: b_lean_obj_arg) -> *mut TcpObj {
     unsafe { lean_get_external_data(o) as *mut TcpObj }
 }
 
-/// `nullptr` if `size` is a valid receive buffer size (libuv would report an empty buffer as
-/// `UV_ENOBUFS`, which reads as a resource shortage).
+/// v4.35.0 does not reject receive buffer size 0 synchronously (libuv reports `UV_ENOBUFS`
+/// asynchronously once data arrives; audit rows 108, 115).
 ///
 /// # Safety
 /// The runtime's allocator is set up.
-pub(crate) unsafe fn recv_size_error(size: u64) -> Option<lean_obj_res> {
-    if size != 0 {
-        return None;
-    }
-    // SAFETY: the runtime's allocator is set up.
-    unsafe {
-        Some(lean_io_result_mk_error(
-            crate::io::lean_mk_io_error_invalid_argument(
-                libc::EINVAL as u32,
-                crate::string::mk_string("receive buffer size must be positive"),
-            ),
-        ))
-    }
+pub(crate) unsafe fn recv_size_error(_size: u64) -> Option<lean_obj_res> {
+    None
 }
 
 pub(crate) unsafe fn send_bufs_error(_data: b_lean_obj_arg) -> Option<lean_obj_res> {
@@ -632,14 +621,9 @@ unsafe fn not_listening_error() -> lean_obj_res {
 /// # Safety
 /// The runtime's allocator is set up.
 unsafe fn parallel_accept_error() -> lean_obj_res {
-    unsafe {
-        lean_io_result_mk_error(crate::io::lean_mk_io_error_other_error(
-            libc::EALREADY as u32,
-            crate::string::mk_string(
-                "parallel accept is not allowed! consider binding multiple sockets to the same address and accepting on them instead",
-            ),
-        ))
-    }
+    // v4.35.0: `decode_uv_error(UV_EALREADY, msg)` drops `msg` ("connection already in progress";
+    // audit row 111).
+    io_result_mk_uv_error(stream::UV_EALREADY)
 }
 
 /// `Std.Internal.UV.TCP.Socket.accept (socket : @& Socket) : IO (IO.Promise (Except IO.Error Socket))`
@@ -659,12 +643,14 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_accept(socket: b_lean_obj_arg) -> le
             if !(*s).promise_accept.is_null() {
                 return parallel_accept_error();
             }
-            if !(*s).listening {
-                return not_listening_error();
-            }
+            // v4.35.0 does not reject a non-listening socket synchronously (audit row 110).
             client = tcp_new();
             promise = mk_mt_promise();
-            r = stream::accept(s as *mut Tcp, obj_of(client) as *mut Tcp);
+            r = if !(*s).listening {
+                stream::UV_EAGAIN
+            } else {
+                stream::accept(s as *mut Tcp, obj_of(client) as *mut Tcp)
+            };
             // `accept` takes the queued connection unless there is none, even when it fails
             if r != stream::UV_EAGAIN && (*s).pending_connections > 0 {
                 (*s).pending_connections -= 1;
@@ -704,8 +690,9 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_try_accept(socket: b_lean_obj_arg) -
             if !(*s).promise_accept.is_null() {
                 return parallel_accept_error();
             }
+            // v4.35.0 returns `none` on a non-listening socket (audit row 110).
             if !(*s).listening {
-                return not_listening_error();
+                return lean_io_result_mk_ok(mk_except_ok(lean_box(0)));
             }
             client = tcp_new();
             r = stream::accept(s as *mut Tcp, obj_of(client) as *mut Tcp);
@@ -939,14 +926,15 @@ pub unsafe extern "C-unwind" fn lean_uv_tcp_nodelay(socket: b_lean_obj_arg) -> l
     }
 }
 
-/// `Std.Internal.UV.TCP.Socket.keepAlive (socket : @& Socket) (enable : Int8) (delay : UInt32) : IO Unit`
+/// `Std.Internal.UV.TCP.Socket.keepAlive (socket : @& Socket) (enable : Int32) (delay : UInt32) : IO Unit`
+/// (v4.35.0: `int32_t enable`; audit row 112).
 ///
 /// # Safety
 /// `socket` is a live TCP socket object (borrowed).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_tcp_keepalive(
     socket: b_lean_obj_arg,
-    enable: u8,
+    enable: i32,
     delay: u32,
 ) -> lean_obj_res {
     unsafe {

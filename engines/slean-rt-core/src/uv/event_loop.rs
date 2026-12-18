@@ -248,12 +248,15 @@ fn run(ev: &EventLoop) {
 /// # Safety
 /// `options` is a live `Std.Internal.UV.Loop.Options` (borrowed; owned up to v4.35).
 #[abi]
+/// `Std.Internal.UV.Loop.configure (options : Options) : BaseIO Unit` (v4.35.0: owned `options`,
+/// raw `Unit` return; audit row 97).
 pub unsafe extern "C-unwind" fn lean_uv_event_loop_configure(
-    options: b_lean_obj_arg,
+    options: lean_obj_arg,
 ) -> lean_obj_res {
     unsafe {
         let _accum = lean_ctor_get_uint8(options, 0) != 0;
         let block = lean_ctor_get_uint8(options, 1) != 0;
+        lean_dec(options);
         {
             let g = Guard::new();
             // UV_METRICS_IDLE_TIME only enables idle-time accounting, which nothing reads
@@ -261,24 +264,17 @@ pub unsafe extern "C-unwind" fn lean_uv_event_loop_configure(
                 g.lp().block_sigprof = true;
             }
         }
-        lean_io_result_mk_ok(lean_box(0))
+        lean_box(0)
     }
 }
 
-/// `Std.Internal.UV.Loop.alive : BaseIO Bool`: whether the loop has work other than the waker.
+/// `Std.Internal.UV.Loop.alive : BaseIO Bool` (v4.35.0: the loop's own `uv_async_t` waker stays
+/// referenced, so `uv_loop_alive` is always true; audit row 98).
 ///
 /// # Safety
 /// None beyond the runtime's (Lean's `BaseIO` ABI).
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_event_loop_alive() -> u8 {
-    let g = Guard::new();
-    let ev = global();
-    // SAFETY: the guard holds the loop's lock; the waker is the loop's own handle.
-    unsafe {
-        let lp = g.lp();
-        lp.handle_unref(ev.waker.get() as *mut super::ev::Handle);
-        let alive = lp.alive();
-        lp.handle_ref(ev.waker.get() as *mut super::ev::Handle);
-        alive as u8
-    }
+    let _g = Guard::new();
+    1
 }

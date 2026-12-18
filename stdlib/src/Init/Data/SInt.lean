@@ -13,4 +13,9 @@ public import Init.Data.SInt.Lemmas
 public import Init.Data.SInt.Bitwise
 public import Init.Data.SInt.IntToBitVec
 public import Init.Data.SInt.Package
-public import Init.Data.SInt.Decidable
+
+public section
+
+/-!
+This module contains the definitions and basic theory about signed fixed width integer types.
+-/

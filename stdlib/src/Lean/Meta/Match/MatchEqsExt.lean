@@ -32,24 +32,13 @@ structure MatchEqnsExtState where
 builtin_initialize matchEqnsExt : EnvExtension MatchEqnsExtState ←
   -- Using `local` allows us to use the extension in `realizeConst` without specifying `replay?`.
   -- The resulting state can still be accessed on the generated declarations using `.asyncEnv`;
-  -- see below.
-  registerEnvExtension (pure {}) (asyncMode := .local) (logWrites := true)
+  -- see below
+  registerEnvExtension (pure {}) (asyncMode := .local)
 
 def registerMatchEqns (matchDeclName : Name) (matchEqns : MatchEqns) : CoreM Unit := do
-  -- unlogged: as for `registerEqnThms`
-  modifyEnv fun env => matchEqnsExt.modifyState (log := .unlogged) env fun { map, eqns } => {
+  modifyEnv fun env => matchEqnsExt.modifyState env fun { map, eqns } => {
     eqns := matchEqns.eqnNames.foldl (init := eqns) fun eqns eqn => eqns.insert eqn
-    -- Write-once, as for `MapDeclarationExtension.insert`. Re-registration with the same equations
-    -- is idempotent.
-    map :=
-      have : Inhabited _ := ⟨map⟩
-      match map.find? matchDeclName with
-      | some prev =>
-        if prev.eqnNames != matchEqns.eqnNames then
-          panic! s!"match equations for `{matchDeclName}` are already registered"
-        else
-          map
-      | none => map.insert matchDeclName matchEqns
+    map := map.insert matchDeclName matchEqns
   }
 
 /-

@@ -14,7 +14,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 
 /// The exact Lean release this branch targets (spec 036 DEC-3, DEC-4).
-pub const DEFAULT_LEAN_VERSION: &str = "4.36.0";
+pub const DEFAULT_LEAN_VERSION: &str = "4.35.0";
 
 /// Pinned upstream GitHub source tarball for a Lean release (spec 036 FR7, DEC-3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -136,9 +136,9 @@ pub fn default_cache_root() -> Result<PathBuf, String> {
 /// ([`STDLIB_DIGEST`]). They are read from there; nothing is downloaded.
 pub const STDLIB: &str = "stdlib";
 
-/// [`tree_digest`] of `stdlib/`: Lean v4.36.0's files, as its source tarball (SHA-256
-/// 9057b59c…) holds them. A vendored tree with any other byte is not Lean's.
-pub const STDLIB_DIGEST: &str = "8e4caf785dfe7c16d2a01205413cb23ca4ed2e6b8fa9499156e043cb29f359a2";
+/// [`tree_digest`] of `stdlib/`: Lean v4.35.0's files, as its source tarball (SHA-256
+/// 6747b099…) holds them. A vendored tree with any other byte is not Lean's.
+pub const STDLIB_DIGEST: &str = "da5b3af70c314682e412c52275ef1c9e9288d0692f03f73edb66c00900622815";
 
 /// The SHA-256 of a tree's files (`files`: each path relative to the tree's root, `/`-separated, and
 /// its bytes), in path order: each path, a NUL byte, the length of its bytes (8 bytes, little
@@ -533,7 +533,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let raw_version = args.value("lean-version");
     let pin = match raw_version {
         Some(v) => source_tarball_for(v)?,
-        None => SOURCE_TARBALL_4_36_0,
+        None => SOURCE_TARBALL_4_35_0,
     };
     let cache_root = match args.value("cache-dir") {
         Some(d) => PathBuf::from(d),

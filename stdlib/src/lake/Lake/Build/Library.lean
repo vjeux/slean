@@ -24,7 +24,7 @@ namespace Lake
 
 /-! ## Build Lean & Static Lib -/
 
-structure ModuleCollection where
+private structure ModuleCollection where
   mods : Array Module := #[]
   modSet : ModuleSet := ∅
   hasErrors : Bool := false
@@ -64,27 +64,16 @@ where
 def LeanLib.modulesFacetConfig : LibraryFacetConfig modulesFacet :=
   mkFacetJobConfig LeanLib.recCollectLocalModules (buildable := false)
 
-def LeanLib.recBuildElabArts (self : LeanLib) : FetchM (Job Unit) := do
+def LeanLib.recBuildLean
+  (self : LeanLib) : FetchM (Job Unit)
+:= do
   let mods ← (← self.modules.fetch).await
   mods.foldlM (init := Job.nil) fun job mod => do
-    return job.mix <| ← mod.elabArts.fetch
-
-/-- The `LibraryFacetConfig` for the builtin `elabArtsFacet`. -/
-public def LeanLib.elabArtsFacetConfig : LibraryFacetConfig elabArtsFacet :=
-  mkFacetJobConfig recBuildElabArts
-
-def LeanLib.recBuildIRArts (self : LeanLib) : FetchM (Job Unit) := do
-  let mods ← (← self.modules.fetch).await
-  mods.foldlM (init := Job.nil) fun job mod => do
-    return job.mix <| ← mod.irArts.fetch
-
-/-- The `LibraryFacetConfig` for the builtin `irArtsFacet`. -/
-public def LeanLib.irArtsFacetConfig : LibraryFacetConfig irArtsFacet :=
-  mkFacetJobConfig recBuildIRArts
+    return job.mix <| ← mod.leanArts.fetch
 
 /-- The `LibraryFacetConfig` for the builtin `leanArtsFacet`. -/
 public def LeanLib.leanArtsFacetConfig : LibraryFacetConfig leanArtsFacet :=
-  mkFacetJobConfig (memoize := false) (·.irArts.fetch)
+  mkFacetJobConfig LeanLib.recBuildLean
 
 @[specialize] def LeanLib.recBuildStatic
   (self : LeanLib) (shouldExport : Bool) : FetchM (Job FilePath)
@@ -202,8 +191,6 @@ public def LeanLib.initFacetConfigs : DNameMap LeanLibFacetConfig :=
   DNameMap.empty
   |>.insert defaultFacet defaultFacetConfig
   |>.insert modulesFacet modulesFacetConfig
-  |>.insert elabArtsFacet elabArtsFacetConfig
-  |>.insert irArtsFacet irArtsFacetConfig
   |>.insert leanArtsFacet leanArtsFacetConfig
   |>.insert staticFacet staticFacetConfig
   |>.insert staticExportFacet staticExportFacetConfig

@@ -4,7 +4,10 @@
 //! which makes slean the runtime (otherwise these names bind to whichever runtime is linked).
 
 lean_obj::export! {
-    native fn lean_string_to_utf8(s: lean_obj::LString) -> lean_obj::LByteArray = crate::string::to_utf8;
+    native fn lean_string_to_utf8(s: &lean_obj::LString) -> lean_obj::LByteArray = crate::string::to_utf8_borrowed;
+    native fn lean_string_data(s: lean_obj::LString) -> lean_types::List<lean_types::Boxed<u32>> = crate::string::data;
+    native fn lean_decode_lossy_utf8(a: &lean_obj::LByteArray) -> lean_obj::LString = crate::string::decode_lossy_utf8;
+    native fn lean_get_max_ctor_fields(u: lean_obj::Obj) -> lean_obj::Nat = crate::string::get_max_ctor_fields;
     native fn lean_slice_dec_lt(a: &lean_types::init::data::string::defs::Slice, b: &lean_types::init::data::string::defs::Slice) -> bool = crate::string::slice_dec_lt;
 }
 

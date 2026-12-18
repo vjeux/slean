@@ -1166,11 +1166,11 @@ pub fn lean_strict_and(b1: u8, b2: u8) -> u8 {
     (b1 != 0 && b2 != 0) as u8
 }
 pub const LEAN_VERSION_MAJOR: usize = 4;
-pub const LEAN_VERSION_MINOR: usize = 36;
+pub const LEAN_VERSION_MINOR: usize = 35;
 pub const LEAN_VERSION_PATCH: usize = 0;
 pub const LEAN_VERSION_IS_RELEASE: u8 = 1;
 pub const LEAN_SPECIAL_VERSION_DESC: &str = "";
-pub const LEAN_MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.36.0/";
+pub const LEAN_MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.35.0/";
 #[cfg(all(target_arch = "x86_64", target_os = "linux"))]
 pub const LEAN_PLATFORM_TARGET: &str = "x86_64-unknown-linux-gnu";
 #[cfg(all(target_arch = "aarch64", target_os = "linux"))]

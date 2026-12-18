@@ -125,7 +125,7 @@ public def removeFunctorPostfixInCtor : Name → Name :=
   fun | Name.str p s => Name.str (removeFunctorPostfix p) s
       | _ => panic! "UnexpectedName"
 
-def rewriteGoalUsingEq (goal : MVarId) (eq : Expr) (symm : Bool := false) : MetaM MVarId := do
+private def rewriteGoalUsingEq (goal : MVarId) (eq : Expr) (symm : Bool := false) : MetaM MVarId := do
   let rewriteResult ← goal.rewrite (←goal.getType) eq symm
   goal.replaceTargetEq rewriteResult.eNew rewriteResult.eqProof
 
@@ -147,7 +147,7 @@ def rewriteGoalUsingEq (goal : MVarId) (eq : Expr) (symm : Bool := false) : Meta
     infSeq.functor_unfold (α : Type) (r : α → α → Prop) (a✝ : α) : infSeq α r a✝ = infSeq._functor α r (infSeq α r) a✝
   ```
 -/
-def generateEqLemmas (infos : Array InductiveVal) : MetaM Unit := do
+private def generateEqLemmas (infos : Array InductiveVal) : MetaM Unit := do
   let levels := infos[0]!.levelParams.map mkLevelParam
   for info in infos do
     let res ← forallTelescopeReducing info.type fun args _ => do
@@ -200,7 +200,7 @@ def generateEqLemmas (infos : Array InductiveVal) : MetaM Unit := do
   3. Converts to existential form using the equivalence lemma
   4. Applies the unfolding rule to get the final constructor form
 -/
-def generateCoinductiveConstructor (infos : Array InductiveVal) (ctorSyntax : Syntax)
+private def generateCoinductiveConstructor (infos : Array InductiveVal) (ctorSyntax : Syntax)
     (numParams : Nat) (name : Name) (ctor : ConstructorVal) : TermElabM Unit := do
   trace[Elab.coinductive] "Generating constructor: {removeFunctorPostfixInCtor ctor.name}"
   let numPreds := infos.size
@@ -283,7 +283,7 @@ def generateCoinductiveConstructor (infos : Array InductiveVal) (ctorSyntax : Sy
   predicates, generates their constructors that correspond to the
   constructors given in the original syntax.
 -/
-def generateCoinductiveConstructors (numParams : Nat) (infos : Array InductiveVal)
+private def generateCoinductiveConstructors (numParams : Nat) (infos : Array InductiveVal)
     (coinductiveElabData : Array CoinductiveElabData) : TermElabM Unit := do
   for indType in infos, e in coinductiveElabData do
     for ctor in indType.ctors, ctorSyntax in e.ctorSyntax do
@@ -295,7 +295,7 @@ def generateCoinductiveConstructors (numParams : Nat) (infos : Array InductiveVa
   These eliminators allow pattern matching on coinductive predicates,
   enabling case analysis in proofs.
 -/
-def mkCasesOnCoinductive (infos : Array InductiveVal) : MetaM Unit := do
+private def mkCasesOnCoinductive (infos : Array InductiveVal) : MetaM Unit := do
   let levels := infos[0]!.levelParams.map mkLevelParam
   let allCtors := infos.flatMap (·.ctors.toArray)
 

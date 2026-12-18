@@ -135,9 +135,31 @@ pub fn from_utf8_unchecked(a: LByteArray) -> LString {
     from_valid(a.as_slice())
 }
 
-/// `lean_decode_lossy_utf8` (<= v4.35 `Lean.Shell.lean` / `runtime/object.cpp`, spec 036 FR3).
+/// `lean_decode_lossy_utf8` (v4.35.0 `Lean.Shell.lean` / `runtime/object.cpp`, spec 036 FR3):
+/// matches `lean_mk_string_lossy_recover` — where decoding fails at a byte, that byte and every
+/// continuation byte (`0x80..=0xBF`) immediately after it become one `�` (U+FFFD).
 pub fn decode_lossy_utf8(a: &LByteArray) -> LString {
-    LString::new(&String::from_utf8_lossy(a.as_slice()))
+    let b = a.as_slice();
+    let mut out = String::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        match std::str::from_utf8(&b[i..]) {
+            Ok(s) => {
+                out.push_str(s);
+                break;
+            }
+            Err(e) => {
+                let valid = e.valid_up_to();
+                out.push_str(std::str::from_utf8(&b[i..i + valid]).unwrap_or_default());
+                out.push('\u{FFFD}');
+                i += valid + 1;
+                while i < b.len() && b[i] & 0xC0 == 0x80 {
+                    i += 1;
+                }
+            }
+        }
+    }
+    LString::new(&out)
 }
 
 /// `lean_get_max_ctor_fields` (<= v4.35, `LEAN_MAX_CTOR_FIELDS = 256`, spec 036 FR3).

@@ -381,12 +381,12 @@ fn toolchain_dir() -> Result<PathBuf, String> {
         return Ok(PathBuf::from(p));
     }
     let home = std::env::var("HOME").map_err(|e| e.to_string())?;
-    let p = PathBuf::from(home).join(".elan/toolchains/leanprover--lean4---v4.36.0");
+    let p = PathBuf::from(home).join(".elan/toolchains/leanprover--lean4---v4.35.0");
     if p.join("bin/lean").exists() {
         Ok(p)
     } else {
         Err(format!(
-            "Lean v4.36.0 not found at {} (set LEAN_SYSROOT)",
+            "Lean v4.35.0 not found at {} (set LEAN_SYSROOT)",
             p.display()
         ))
     }

@@ -71,7 +71,6 @@ partial def addSmartUnfoldingDef
   else
     withEnableInfoTree false do
       let preDefSUnfold ← addSmartUnfoldingDefAux preDef recArgPos
-      -- `structuralRecursion` has already abstracted the nested proofs in `preDef.value`
-      addNonRec docCtx preDefSUnfold (cleanupValue := true) (abstractProofs := false)
+      addNonRec docCtx preDefSUnfold (cleanupValue := true)
 
 end Lean.Elab.Structural

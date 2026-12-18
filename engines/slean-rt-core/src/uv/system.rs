@@ -3,9 +3,11 @@
 //! is safe Rust over `crate::frame` (`#[abi(frame)]`, spec 003 FR19).
 
 use super::sys;
-use super::{UV_E2BIG, UV_EINVAL, UV_ENOENT};
+use super::{UV_E2BIG, UV_ENOENT};
 use crate::abi;
 use crate::frame::{Borrowed, Owned};
+
+const UV_ENOBUFS: i32 = -libc::ENOBUFS;
 
 /// An `IO` result of a string (or of a libuv error).
 fn ok_string(r: Result<Vec<u8>, i32>) -> Owned {
@@ -91,10 +93,14 @@ pub fn lean_uv_cpu_info() -> Owned {
     Owned::io_ok(Owned::array(infos))
 }
 
-/// `Std.Internal.UV.System.cwd : IO String`
+/// `Std.Internal.UV.System.cwd : IO String` (v4.35.0 returns `UV_ENOBUFS` for paths >= 4096 bytes;
+/// audit row 104).
 #[abi(frame)]
 pub fn lean_uv_cwd() -> Owned {
-    ok_string(sys::cwd())
+    match sys::cwd() {
+        Ok(s) if s.len() >= 4096 => Owned::io_uv_error(UV_ENOBUFS, None),
+        res => ok_string(res),
+    }
 }
 
 /// `Std.Internal.UV.System.chdir : @& String → IO Unit`
@@ -109,16 +115,26 @@ pub fn lean_uv_chdir(path: Borrowed<'_>) -> Owned {
     }
 }
 
-/// `Std.Internal.UV.System.osHomedir : IO String`
+/// `Std.Internal.UV.System.osHomedir : IO String` (v4.35.0 returns `UV_ENOBUFS` >= 4096 bytes;
+/// audit row 104).
 #[abi(frame)]
 pub fn lean_uv_os_homedir() -> Owned {
-    ok_string(sys::homedir())
+    match sys::homedir() {
+        Ok(s) if s.len() >= 4096 => Owned::io_uv_error(UV_ENOBUFS, None),
+        res => ok_string(res),
+    }
 }
 
-/// `Std.Internal.UV.System.osTmpdir : IO String`
+/// `Std.Internal.UV.System.osTmpdir : IO String` (v4.35.0 returns `UV_ENOBUFS` >= 4096 bytes;
+/// audit row 104).
 #[abi(frame)]
 pub fn lean_uv_os_tmpdir() -> Owned {
-    ok_string(Ok(sys::tmpdir()))
+    let s = sys::tmpdir();
+    if s.len() >= 4096 {
+        Owned::io_uv_error(UV_ENOBUFS, None)
+    } else {
+        ok_string(Ok(s))
+    }
 }
 
 /// `Std.Internal.UV.System.osGetPasswd : IO PasswdInfo`
@@ -232,12 +248,10 @@ pub fn lean_uv_os_getpriority(pid: u64) -> Owned {
     }
 }
 
-/// `Std.Internal.UV.System.osSetPriority : UInt64 → Int64 → IO Unit`
+/// `Std.Internal.UV.System.osSetPriority : UInt64 → Int64 → IO Unit` (v4.35.0 truncates `priority`
+/// to `c_int`; audit row 105).
 #[abi(frame)]
 pub fn lean_uv_os_setpriority(pid: u64, priority: i64) -> Owned {
-    if priority < i32::MIN as i64 || priority > i32::MAX as i64 {
-        return Owned::io_uv_error(UV_EINVAL, None);
-    }
     ok_unit(sys::setpriority(pid as i32, priority as i32))
 }
 

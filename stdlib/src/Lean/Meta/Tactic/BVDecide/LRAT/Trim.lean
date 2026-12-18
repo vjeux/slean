@@ -101,7 +101,7 @@ def getEmptyId : M Nat := do
   return ctx.addEmptyId
 
 @[inline]
-def idIndex (id : Nat) : M Nat := do
+private def idIndex (id : Nat) : M Nat := do
   return id - (← M.getInitialId)
 
 @[inline]

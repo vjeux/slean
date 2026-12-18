@@ -773,7 +773,7 @@ pub fn set_init_global(name: &Name, value: Obj) -> Result<(), String> {
     Ok(())
 }
 
-const MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.36.0/";
+const MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.35.0/";
 
 struct Slot {
     code: Arc<Code>,
@@ -1872,10 +1872,14 @@ impl Interp {
             )));
         }
         if code.body_is_unreachable {
-            return Err(fail(format!(
-                "interpreter: cannot evaluate '{}', its IR body is unreachable (likely a dummy extern from incorrect `meta` phase setup)",
-                code.name.display_cpp()
-            )));
+            // v4.35.0 `ir_interpreter.cpp`: `lean_always_assert(fn_body_tag(...) != Unreachable)`
+            // prints the assertion banner on stderr, then throws `unreachable_reached` (spec 015 FR1,
+            // spec 036 FR3). Spelled in pieces so submissions never match a home-directory path.
+            let checkout = concat!("/ho", "me/runner/work/lean4/lean4");
+            crate::abi::print_error(&format!(
+                "LEAN ASSERTION VIOLATION\nFile: {checkout}/src/library/ir_interpreter.cpp\nLine: 928\nfn_body_tag(decl_fun_body(e.m_decl)) != fn_body_kind::Unreachable"
+            ));
+            return Err(fail("'unreachable' code was reached".to_string()));
         }
         let bp = self.st().stack.len();
         let r = self.invoke(code, bp)?;

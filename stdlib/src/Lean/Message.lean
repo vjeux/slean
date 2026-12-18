@@ -811,17 +811,15 @@ instance (m n) [MonadLift m n] [AddMessageContext m] : AddMessageContext n where
   addMessageContext := fun msg => liftM (addMessageContext msg : m _)
 
 def addMessageContextPartial {m} [Monad m] [MonadEnv m] [MonadOptions m] (msgData : MessageData) : m MessageData := do
-  -- unrestricted: message rendering only, which may read any extension
-  let env := (← getEnv).setRecordingDeps false
-  let opts ← getOptionsUnrestricted
+  let env ← getEnv
+  let opts ← getOptions
   return MessageData.withContext { env := env, mctx := {}, lctx := {}, opts := opts } msgData
 
 def addMessageContextFull {m} [Monad m] [MonadEnv m] [MonadMCtx m] [MonadLCtx m] [MonadOptions m] (msgData : MessageData) : m MessageData := do
-  let env := (← getEnv).setRecordingDeps false
+  let env ← getEnv
   let mctx ← getMCtx
   let lctx ← getLCtx
-  -- unrestricted: message rendering only
-  let opts ← getOptionsUnrestricted
+  let opts ← getOptions
   return MessageData.withContext { env := env, mctx := mctx, lctx := lctx, opts := opts } msgData
 
 class ToMessageData (α : Type) where
@@ -864,8 +862,7 @@ def toMessageList (msgs : Array MessageData) : MessageData :=
 namespace Kernel.Exception
 
 private def mkCtx (env : Environment) (lctx : LocalContext) (opts : Options) (msg : MessageData) : MessageData :=
-  MessageData.withContext
-    { env := .ofKernelEnv env, mctx := {}, lctx := lctx, opts } msg
+  MessageData.withContext { env := .ofKernelEnv env, mctx := {}, lctx := lctx, opts := opts } msg
 
 def toMessageData (e : Kernel.Exception) (opts : Options) : MessageData :=
   match e with

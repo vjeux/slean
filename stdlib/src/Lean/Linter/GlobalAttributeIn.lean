@@ -13,7 +13,7 @@ public import Lean.Linter.Basic
 namespace Lean.Linter
 open Elab.Command
 
-structure TopDownSkipQuot where
+private structure TopDownSkipQuot where
   stx : Syntax
 
 def topDownSkipQuot (stx : Syntax) : TopDownSkipQuot := ⟨stx⟩

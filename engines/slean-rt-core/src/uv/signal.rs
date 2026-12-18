@@ -100,17 +100,15 @@ unsafe fn promise_is_finished(s: *mut SignalObj) -> bool {
 /// # Safety
 /// Called by the loop, with its lock held, for a started signal whose `data` is its live Lean
 /// object.
-unsafe fn handle_signal_event(h: *mut Signal, _signum: c_int) {
+unsafe fn handle_signal_event(h: *mut Signal, signum: c_int) {
     unsafe {
         let obj = (*h).handle.data as *mut lean_object;
         let s = obj_of(obj);
-        // read before `lean_dec(obj)` below may free the signal
-        let signum = (*s).lean_signum;
+        // v4.35.0 resolves with the OS signal number passed to the libuv callback (audit row 100),
+        // drops repeating signals when no promise is pending (row 101), and stops one-shot signals.
+        let _ = (*s).lean_signum;
         if (*s).repeating {
-            if promise_is_finished(s) {
-                // kept for the next `next`, so that a signal between two waits is not lost
-                (*s).received = true;
-            } else {
+            if !promise_is_finished(s) {
                 // resolving runs `(sync := true)` continuations inline, which may `cancel` or `stop`
                 // the signal and release the field's reference
                 let promise = (*s).promise;
@@ -121,22 +119,16 @@ unsafe fn handle_signal_event(h: *mut Signal, _signum: c_int) {
         } else {
             signal_ev::signal_stop(&mut *super::event_loop::loop_ptr(), h);
             (*s).state = State::Finished;
-            // without a pending promise the loop holds no reference
             let loop_ref = !(*s).promise.is_null();
-            if !loop_ref {
-                // kept for the next `next`, so that a signal after a `cancel` is not lost
-                (*s).promise = mk_mt_promise();
-            }
-            let promise = (*s).promise;
-            lean_inc(promise);
             if loop_ref {
+                let promise = (*s).promise;
+                lean_inc(promise);
                 lean_dec(obj);
+                if !promise_is_resolved(promise) {
+                    promise_resolve(lean_box(signum as u32 as usize), promise);
+                }
+                lean_dec(promise);
             }
-            // the signal may be freed by now
-            if !promise_is_resolved(promise) {
-                promise_resolve(lean_box(signum as u32 as usize), promise);
-            }
-            lean_dec(promise);
         }
     }
 }
@@ -263,13 +255,7 @@ pub unsafe extern "C-unwind" fn lean_uv_signal_next(obj: b_lean_obj_arg) -> lean
                                 lean_inc(obj);
                             }
                             (*s).promise = mk_mt_promise();
-                            if (*s).received {
-                                (*s).received = false;
-                                promise_resolve(
-                                    lean_box((*s).lean_signum as u32 as usize),
-                                    (*s).promise,
-                                );
-                            }
+                            let _ = (*s).received;
                         }
                         promise = (*s).promise;
                         lean_inc(promise);
@@ -347,11 +333,16 @@ pub unsafe extern "C-unwind" fn lean_uv_signal_cancel(obj: b_lean_obj_arg) -> le
         let s = obj_of(obj);
         let mut promise = null_mut();
         {
-            let _g = Guard::new();
-            // the signal keeps listening, so one that arrives before the next `next` is not lost
+            let g = Guard::new();
+            // v4.35.0: one-shot `cancel` calls `uv_signal_stop` and resets to `Initial` so the
+            // next `next` restarts the handler (audit row 102).
             if (*s).state == State::Running && !(*s).promise.is_null() {
                 promise = (*s).promise;
                 (*s).promise = null_mut();
+                if !(*s).repeating {
+                    signal_ev::signal_stop(g.lp(), s as *mut Signal);
+                    (*s).state = State::Initial;
+                }
             }
         }
         if !promise.is_null() {

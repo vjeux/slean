@@ -2802,7 +2802,7 @@ fn default_version_symbols(
     out: &mut std::collections::BTreeSet<String>,
 ) {
     use proc_macro2::TokenTree;
-    let default_minor: u32 = 36;
+    let default_minor: u32 = 35;
     let toks: Vec<TokenTree> = tokens.into_iter().collect();
     let mut i = 0;
     while i < toks.len() {
