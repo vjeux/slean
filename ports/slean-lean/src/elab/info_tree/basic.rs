@@ -527,12 +527,10 @@ pub fn info_set_stx(stx: Syntax, i: Info) -> Info {
 }
 
 /// `InfoTree.addTrailing? trailing t`: `trailing` added to the syntax of every node it is adjacent
-/// to (children are visited even when their parent's syntax does not change), or `none` when
-/// nothing changed.
+/// to (children are visited even when their parent's syntax does not change, with the node's own
+/// trailing, if any, passed down), or `none` when nothing changed.
 #[lean_obj::lean_export("Lean.Elab.InfoTree.addTrailing?")]
 pub fn add_trailing_q(trailing: SubstringRaw, t: InfoTree) -> LOption<InfoTree> {
-    // version-diff 4.33..4.34 (V4_34): the trailing position passed down is gated
-    // (`if_else_ge_4_34!`).
     LOption::from_option(add_trailing(&trailing, &t))
 }
 
@@ -543,10 +541,17 @@ fn add_trailing(trailing: &SubstringRaw, t: &InfoTree) -> Option<InfoTree> {
         }
         InfoTreeView::Node { i: info, children } => {
             let stx = crate::data::vocab::syntax::add_trailing_q(info_stx(info), trailing.clone());
+            // `(stx?.getD info.stx).getTrailing?.getD trailing`
+            let child_trailing = slean_init::core_data::init::meta::defs::syntax_get_trailing_q(
+                stx.get().unwrap_or(&info_stx(info)),
+            )
+            .get()
+            .cloned()
+            .unwrap_or_else(|| trailing.clone());
             let mut changes = Vec::new();
             let mut idx = 0u64;
             pa_for_each(children, |c| {
-                if let Some(c) = add_trailing(trailing, c) {
+                if let Some(c) = add_trailing(&child_trailing, c) {
                     changes.push((idx, c));
                 }
                 idx += 1;
