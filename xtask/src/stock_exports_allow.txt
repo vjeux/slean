@@ -3,10 +3,14 @@
 # `<symbol>  # <reason>`. `cargo xtask stock-exports` fails on a gap not listed here and on a
 # listed symbol that is no longer a gap.
 #
-# The constants below were the gaps of the toolchain at fad366d33 (Dec 18): compiled programs read
-# them as NULL until they are ported (`cargo xtask const-check --emit` transcribes a module's from
-# its IR). Each names its module and, in parentheses, the lane it is routed to (grep yours);
-# delete a line when its port lands.
+# The constants below were the gaps of the toolchain at fad366d33 (Dec 18), of two kinds (spec 035
+# FR10):
+# - `pending port: <Module> (<lane>)`: a constant of a module slean ports, which compiled programs
+#   read as NULL until its port exports it (`cargo xtask const-check --emit` transcribes a module's
+#   from its IR); grep your lane, and delete a line when its port lands.
+# - `computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): <Module>`: a
+#   constant of a no-op module, which the shim of the program or plugin reading it defines and
+#   computes when that module's initializer runs; it stays listed.
 lean_alloc_mpz  # GMP-only (lean.h's LEAN_USE_GMP API); slean's runtime has no mpz objects (runtime)
 lean_extract_mpz_value  # GMP-only (lean.h's LEAN_USE_GMP API); slean's runtime has no mpz objects (runtime)
 l_Lean_Parser_Category_binderPred  # pending port: Init.BinderPredicates (IR)
@@ -663,66 +667,66 @@ l_Lean_Widget_instFromJsonRpcEncodablePacket_00___x40_Lean_Widget_UserWidget_327
 l_Lean_Widget_instFromJsonRpcEncodablePacket_00___x40_Lean_Widget_UserWidget_629054736____hygCtx___hyg_15_  # pending port: Lean.Widget.UserWidget (frontend)
 l_Lean_Widget_instToJsonRpcEncodablePacket_00___x40_Lean_Widget_UserWidget_3273022877____hygCtx___hyg_48_  # pending port: Lean.Widget.UserWidget (frontend)
 l_Lean_Widget_instToJsonRpcEncodablePacket_00___x40_Lean_Widget_UserWidget_629054736____hygCtx___hyg_38_  # pending port: Lean.Widget.UserWidget (frontend)
-l_Std_Async_Async_instMonadAsyncAsyncTask  # pending port: Std.Async.Basic (md-foundations)
-l_Std_Async_Async_instMonadAwaitAsyncTask  # pending port: Std.Async.Basic (md-foundations)
-l_Std_Async_Async_instMonadAwaitPromise  # pending port: Std.Async.Basic (md-foundations)
-l_Std_Async_BaseAsync_instFunctor  # pending port: Std.Async.Basic (md-foundations)
-l_Std_Async_BaseAsync_instMonad  # pending port: Std.Async.Basic (md-foundations)
-l_Std_Async_BaseAsync_instMonadAsyncTask  # pending port: Std.Async.Basic (md-foundations)
-l_Std_Async_BaseAsync_instMonadAwaitTask  # pending port: Std.Async.Basic (md-foundations)
-l_Std_Async_BaseAsync_instMonadFinally  # pending port: Std.Async.Basic (md-foundations)
-l_Std_Async_BaseAsync_instMonadLiftBaseIO  # pending port: Std.Async.Basic (md-foundations)
-l_Std_Async_EAsync_instMonadAsyncAsyncTaskError  # pending port: Std.Async.Basic (md-foundations)
-l_Std_Async_EAsync_instMonadAwaitAsyncTaskError  # pending port: Std.Async.Basic (md-foundations)
-l_Std_Async_MaybeTask_instFunctor  # pending port: Std.Async.Basic (md-foundations)
-l_Std_Async_MaybeTask_instMonad  # pending port: Std.Async.Basic (md-foundations)
-l_Std_Async_ContextAsync_instForInLoopUnit  # pending port: Std.Async.ContextAsync (md-foundations)
-l_Std_Async_ContextAsync_instFunctor  # pending port: Std.Async.ContextAsync (md-foundations)
-l_Std_Async_ContextAsync_instMonad  # pending port: Std.Async.ContextAsync (md-foundations)
-l_Std_Async_ContextAsync_instMonadAsyncAsyncTask  # pending port: Std.Async.ContextAsync (md-foundations)
-l_Std_Async_ContextAsync_instMonadAwaitAsyncTask  # pending port: Std.Async.ContextAsync (md-foundations)
-l_Std_Async_ContextAsync_instMonadExceptError  # pending port: Std.Async.ContextAsync (md-foundations)
-l_Std_Async_ContextAsync_instMonadFinally  # pending port: Std.Async.ContextAsync (md-foundations)
-l_Std_Async_ContextAsync_instMonadLiftBaseIO  # pending port: Std.Async.ContextAsync (md-foundations)
-l_Std_Async_ContextAsync_instMonadLiftIO  # pending port: Std.Async.ContextAsync (md-foundations)
-l_Std_IO_Process_instInhabitedPId  # pending port: Std.Async.Process (md-foundations)
-l_Std_IO_Process_instInhabitedPId_default  # pending port: Std.Async.Process (md-foundations)
-l_Std_IO_Process_instInhabitedResourceUsageStats  # pending port: Std.Async.Process (md-foundations)
-l_Std_IO_Process_instInhabitedResourceUsageStats_default  # pending port: Std.Async.Process (md-foundations)
-l_Std_IO_Process_instOrdPId  # pending port: Std.Async.Process (md-foundations)
-l_Std_IO_Process_instReprPId  # pending port: Std.Async.Process (md-foundations)
-l_Std_IO_Process_instReprResourceUsageStats  # pending port: Std.Async.Process (md-foundations)
-l_Std_Async_instBEqSignal  # pending port: Std.Async.Signal (md-foundations)
-l_Std_Async_instReprSignal  # pending port: Std.Async.Signal (md-foundations)
-l_Std_Async_System_instInhabitedCPUInfo  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instInhabitedCPUInfo_default  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instInhabitedCPUTimes  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instInhabitedCPUTimes_default  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instInhabitedEnvironment  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instInhabitedEnvironment_default  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instInhabitedGroupId  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instInhabitedGroupId_default  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instInhabitedGroupInfo  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instInhabitedGroupInfo_default  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instInhabitedOSInfo  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instInhabitedOSInfo_default  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instInhabitedSystemUser  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instInhabitedSystemUser_default  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instInhabitedUserId  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instInhabitedUserId_default  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instOrdGroupId  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instOrdUserId  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instReprCPUInfo  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instReprCPUTimes  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instReprEnvironment  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instReprGroupId  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instReprGroupInfo  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instReprOSInfo  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instReprSystemUser  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_System_instReprUserId  # pending port: Std.Async.System (md-foundations)
-l_Std_Async_TCP_Socket_Client_keepAlive___auto__1  # pending port: Std.Async.TCP (md-foundations)
-l_Std_Async_TCP_Socket_Server_keepAlive___auto__1  # pending port: Std.Async.TCP (md-foundations)
-l_Std_Async_Interval_mk___auto__1  # pending port: Std.Async.Timer (md-foundations)
+l_Std_Async_Async_instMonadAsyncAsyncTask  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Basic
+l_Std_Async_Async_instMonadAwaitAsyncTask  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Basic
+l_Std_Async_Async_instMonadAwaitPromise  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Basic
+l_Std_Async_BaseAsync_instFunctor  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Basic
+l_Std_Async_BaseAsync_instMonad  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Basic
+l_Std_Async_BaseAsync_instMonadAsyncTask  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Basic
+l_Std_Async_BaseAsync_instMonadAwaitTask  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Basic
+l_Std_Async_BaseAsync_instMonadFinally  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Basic
+l_Std_Async_BaseAsync_instMonadLiftBaseIO  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Basic
+l_Std_Async_EAsync_instMonadAsyncAsyncTaskError  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Basic
+l_Std_Async_EAsync_instMonadAwaitAsyncTaskError  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Basic
+l_Std_Async_MaybeTask_instFunctor  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Basic
+l_Std_Async_MaybeTask_instMonad  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Basic
+l_Std_Async_ContextAsync_instForInLoopUnit  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.ContextAsync
+l_Std_Async_ContextAsync_instFunctor  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.ContextAsync
+l_Std_Async_ContextAsync_instMonad  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.ContextAsync
+l_Std_Async_ContextAsync_instMonadAsyncAsyncTask  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.ContextAsync
+l_Std_Async_ContextAsync_instMonadAwaitAsyncTask  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.ContextAsync
+l_Std_Async_ContextAsync_instMonadExceptError  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.ContextAsync
+l_Std_Async_ContextAsync_instMonadFinally  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.ContextAsync
+l_Std_Async_ContextAsync_instMonadLiftBaseIO  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.ContextAsync
+l_Std_Async_ContextAsync_instMonadLiftIO  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.ContextAsync
+l_Std_IO_Process_instInhabitedPId  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Process
+l_Std_IO_Process_instInhabitedPId_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Process
+l_Std_IO_Process_instInhabitedResourceUsageStats  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Process
+l_Std_IO_Process_instInhabitedResourceUsageStats_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Process
+l_Std_IO_Process_instOrdPId  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Process
+l_Std_IO_Process_instReprPId  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Process
+l_Std_IO_Process_instReprResourceUsageStats  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Process
+l_Std_Async_instBEqSignal  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Signal
+l_Std_Async_instReprSignal  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Signal
+l_Std_Async_System_instInhabitedCPUInfo  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instInhabitedCPUInfo_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instInhabitedCPUTimes  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instInhabitedCPUTimes_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instInhabitedEnvironment  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instInhabitedEnvironment_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instInhabitedGroupId  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instInhabitedGroupId_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instInhabitedGroupInfo  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instInhabitedGroupInfo_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instInhabitedOSInfo  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instInhabitedOSInfo_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instInhabitedSystemUser  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instInhabitedSystemUser_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instInhabitedUserId  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instInhabitedUserId_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instOrdGroupId  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instOrdUserId  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instReprCPUInfo  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instReprCPUTimes  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instReprEnvironment  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instReprGroupId  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instReprGroupInfo  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instReprOSInfo  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instReprSystemUser  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_System_instReprUserId  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.System
+l_Std_Async_TCP_Socket_Client_keepAlive___auto__1  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.TCP
+l_Std_Async_TCP_Socket_Server_keepAlive___auto__1  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.TCP
+l_Std_Async_Interval_mk___auto__1  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Async.Timer
 l_ByteSlice_empty  # pending port: Std.Data.ByteSlice (perf-jit)
 l_ByteSlice_instBEq  # pending port: Std.Data.ByteSlice (perf-jit)
 l_ByteSlice_instEmptyCollection  # pending port: Std.Data.ByteSlice (perf-jit)
@@ -795,314 +799,314 @@ l_Std_Do_Option_instWP  # pending port: Std.Do.WP.Basic (perf-jit)
 l_Std_Do_termWp_u27e6___x3a___u27e7  # pending port: Std.Do.WP.Basic (perf-jit)
 l_Std_Do_Id_instWPMonad  # pending port: Std.Do.WP.Monad (perf-jit)
 l_Std_Do_Option_instWPMonad  # pending port: Std.Do.WP.Monad (perf-jit)
-l_Std_Http_Body_instAny  # pending port: Std.Http.Data.Body.Any (md-foundations)
-l_Std_Http_Body_instFromByteArrayByteArray  # pending port: Std.Http.Data.Body.Basic (md-foundations)
-l_Std_Http_Body_instFromByteArrayString  # pending port: Std.Http.Data.Body.Basic (md-foundations)
-l_Std_Http_Body_instToByteArrayByteArray  # pending port: Std.Http.Data.Body.Basic (md-foundations)
-l_Std_Http_Body_instToByteArrayString  # pending port: Std.Http.Data.Body.Basic (md-foundations)
-l_Std_Http_Body_instBEqEmpty  # pending port: Std.Http.Data.Body.Empty (md-foundations)
-l_Std_Http_Body_instCoeAsyncResponseEmptyContextAsyncAny  # pending port: Std.Http.Data.Body.Empty (md-foundations)
-l_Std_Http_Body_instCoeContextAsyncResponseEmptyAny  # pending port: Std.Http.Data.Body.Empty (md-foundations)
-l_Std_Http_Body_instCoeEmptyAny  # pending port: Std.Http.Data.Body.Empty (md-foundations)
-l_Std_Http_Body_instCoeResponseEmptyAny  # pending port: Std.Http.Data.Body.Empty (md-foundations)
-l_Std_Http_Body_instEmpty  # pending port: Std.Http.Data.Body.Empty (md-foundations)
-l_Std_Http_Body_instInhabitedEmpty  # pending port: Std.Http.Data.Body.Empty (md-foundations)
-l_Std_Http_Body_instInhabitedEmpty_default  # pending port: Std.Http.Data.Body.Empty (md-foundations)
-l_Std_Http_Body_instReplayableEmpty  # pending port: Std.Http.Data.Body.Empty (md-foundations)
-l_Std_Http_Body_instCoeAsyncResponseFullContextAsyncAny  # pending port: Std.Http.Data.Body.Full (md-foundations)
-l_Std_Http_Body_instCoeContextAsyncResponseFullAny  # pending port: Std.Http.Data.Body.Full (md-foundations)
-l_Std_Http_Body_instCoeFullAny  # pending port: Std.Http.Data.Body.Full (md-foundations)
-l_Std_Http_Body_instCoeResponseFullAny  # pending port: Std.Http.Data.Body.Full (md-foundations)
-l_Std_Http_Body_instFull  # pending port: Std.Http.Data.Body.Full (md-foundations)
-l_Std_Http_Body_instReplayableFull  # pending port: Std.Http.Data.Body.Full (md-foundations)
-l___private_Std_Http_Data_Body_Full_0__Std_Http_Body_Full_instBEqState  # pending port: Std.Http.Data.Body.Full (md-foundations)
-l_Std_Http_Body_instBEqLength  # pending port: Std.Http.Data.Body.Length (md-foundations)
-l_Std_Http_Body_instReprLength  # pending port: Std.Http.Data.Body.Length (md-foundations)
-l_Std_Http_Body_Stream_instNextChunkAsync  # pending port: Std.Http.Data.Body.Stream (md-foundations)
-l_Std_Http_Body_Stream_instNextChunkContextAsync  # pending port: Std.Http.Data.Body.Stream (md-foundations)
-l_Std_Http_Body_instCoeAsyncResponseStreamContextAsyncAny  # pending port: Std.Http.Data.Body.Stream (md-foundations)
-l_Std_Http_Body_instCoeContextAsyncResponseStreamAny  # pending port: Std.Http.Data.Body.Stream (md-foundations)
-l_Std_Http_Body_instCoeResponseStreamAny  # pending port: Std.Http.Data.Body.Stream (md-foundations)
-l_Std_Http_Body_instCoeStreamAny  # pending port: Std.Http.Data.Body.Stream (md-foundations)
-l_Std_Http_Body_instForInAsyncStreamChunk  # pending port: Std.Http.Data.Body.Stream (md-foundations)
-l_Std_Http_Body_instForInContextAsyncStreamChunk  # pending port: Std.Http.Data.Body.Stream (md-foundations)
-l_Std_Http_Body_instImpl_00___x40_Std_Http_Data_Body_Stream_2871211244____hygCtx___hyg_19_  # pending port: Std.Http.Data.Body.Stream (md-foundations)
-l_Std_Http_Body_instStream  # pending port: Std.Http.Data.Body.Stream (md-foundations)
-l_Std_Http_Body_instTypeNameStream  # pending port: Std.Http.Data.Body.Stream (md-foundations)
-l_Std_Http_Chunk_ExtensionName_isValidExtensionName___autoParam  # pending port: Std.Http.Data.Chunk (md-foundations)
-l_Std_Http_Chunk_ExtensionValue_instInhabited  # pending port: Std.Http.Data.Chunk (md-foundations)
-l_Std_Http_Chunk_ExtensionValue_instToString  # pending port: Std.Http.Data.Chunk (md-foundations)
-l_Std_Http_Chunk_ExtensionValue_isValidExtensionValue___autoParam  # pending port: Std.Http.Data.Chunk (md-foundations)
-l_Std_Http_Chunk_empty  # pending port: Std.Http.Data.Chunk (md-foundations)
-l_Std_Http_Chunk_instBEqExtensionName  # pending port: Std.Http.Data.Chunk (md-foundations)
-l_Std_Http_Chunk_instBEqExtensionValue  # pending port: Std.Http.Data.Chunk (md-foundations)
-l_Std_Http_Chunk_instEncodeV11  # pending port: Std.Http.Data.Chunk (md-foundations)
-l_Std_Http_Chunk_instHashableExtensionName  # pending port: Std.Http.Data.Chunk (md-foundations)
-l_Std_Http_Chunk_instInhabitedExtensionName  # pending port: Std.Http.Data.Chunk (md-foundations)
-l_Std_Http_Chunk_instReprExtensionName  # pending port: Std.Http.Data.Chunk (md-foundations)
-l_Std_Http_Chunk_instReprExtensionValue  # pending port: Std.Http.Data.Chunk (md-foundations)
-l_Std_Http_Chunk_instToStringExtensionName  # pending port: Std.Http.Data.Chunk (md-foundations)
-l_Std_Http_Trailer_empty  # pending port: Std.Http.Data.Chunk (md-foundations)
-l_Std_Http_Trailer_instEncodeV11  # pending port: Std.Http.Data.Chunk (md-foundations)
-l_Std_Http_instInhabitedChunk  # pending port: Std.Http.Data.Chunk (md-foundations)
-l_Std_Http_instInhabitedChunk_default  # pending port: Std.Http.Data.Chunk (md-foundations)
-l_Std_Http_instInhabitedTrailer  # pending port: Std.Http.Data.Chunk (md-foundations)
-l_Std_Http_instInhabitedTrailer_default  # pending port: Std.Http.Data.Chunk (md-foundations)
-l_Std_Http_Extensions_empty  # pending port: Std.Http.Data.Extensions (md-foundations)
-l_Std_Http_instInhabitedExtensions  # pending port: Std.Http.Data.Extensions (md-foundations)
-l_Std_Http_instInhabitedExtensions_default  # pending port: Std.Http.Data.Extensions (md-foundations)
-l_Std_Http_Headers_empty  # pending port: Std.Http.Data.Headers (md-foundations)
-l_Std_Http_Headers_instEmptyCollection  # pending port: Std.Http.Data.Headers (md-foundations)
-l_Std_Http_Headers_instEncodeV11  # pending port: Std.Http.Data.Headers (md-foundations)
-l_Std_Http_Headers_instInsertProdNameValue  # pending port: Std.Http.Data.Headers (md-foundations)
-l_Std_Http_Headers_instSingletonProdNameValue  # pending port: Std.Http.Data.Headers (md-foundations)
-l_Std_Http_Headers_instToString  # pending port: Std.Http.Data.Headers (md-foundations)
-l_Std_Http_Headers_instUnion  # pending port: Std.Http.Data.Headers (md-foundations)
-l_Std_Http_instInhabitedHeaders  # pending port: Std.Http.Data.Headers (md-foundations)
-l_Std_Http_instInhabitedHeaders_default  # pending port: Std.Http.Data.Headers (md-foundations)
-l_Std_Http_instMembershipNameHeaders  # pending port: Std.Http.Data.Headers (md-foundations)
-l_Std_Http_instReprHeaders  # pending port: Std.Http.Data.Headers (md-foundations)
-l_Std_Http_Header_Connection_inst  # pending port: Std.Http.Data.Headers.Basic (md-foundations)
-l_Std_Http_Header_ContentLength_inst  # pending port: Std.Http.Data.Headers.Basic (md-foundations)
-l_Std_Http_Header_Expect_inst  # pending port: Std.Http.Data.Headers.Basic (md-foundations)
-l_Std_Http_Header_Host_inst  # pending port: Std.Http.Data.Headers.Basic (md-foundations)
-l_Std_Http_Header_TransferEncoding_inst  # pending port: Std.Http.Data.Headers.Basic (md-foundations)
-l_Std_Http_Header_instBEqContentLength  # pending port: Std.Http.Data.Headers.Basic (md-foundations)
-l_Std_Http_Header_instBEqExpect  # pending port: Std.Http.Data.Headers.Basic (md-foundations)
-l_Std_Http_Header_instBEqHost  # pending port: Std.Http.Data.Headers.Basic (md-foundations)
-l_Std_Http_Header_instReprConnection  # pending port: Std.Http.Data.Headers.Basic (md-foundations)
-l_Std_Http_Header_instReprContentLength  # pending port: Std.Http.Data.Headers.Basic (md-foundations)
-l_Std_Http_Header_instReprExpect  # pending port: Std.Http.Data.Headers.Basic (md-foundations)
-l_Std_Http_Header_instReprHost  # pending port: Std.Http.Data.Headers.Basic (md-foundations)
-l_Std_Http_Header_instReprTransferEncoding  # pending port: Std.Http.Data.Headers.Basic (md-foundations)
-l_Std_Http_Header_Name_accept  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_authorization  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_connection  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_contentEncoding  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_contentLanguage  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_contentLength  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_contentLocation  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_contentType  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_cookie  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_date  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_expect  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_host  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_ifModifiedSince  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_ifNoneMatch  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_instBEq  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_instEncodeV11  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_instHashable  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_instInhabited  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_instToString  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_isLowerCase___autoParam  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_isValidHeaderValue___autoParam  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_keepAlive  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_lastModified  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_location  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_origin  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_proxyAuthorization  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_referer  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_server  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_setCookie  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_transferEncoding  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Name_userAgent  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_instReprName  # pending port: Std.Http.Data.Headers.Name (md-foundations)
-l_Std_Http_Header_Value_instEncodeV11  # pending port: Std.Http.Data.Headers.Value (md-foundations)
-l_Std_Http_Header_Value_instToString  # pending port: Std.Http.Data.Headers.Value (md-foundations)
-l_Std_Http_Header_Value_isValidHeaderValue___autoParam  # pending port: Std.Http.Data.Headers.Value (md-foundations)
-l_Std_Http_Header_instBEqValue  # pending port: Std.Http.Data.Headers.Value (md-foundations)
-l_Std_Http_Header_instHashableValue  # pending port: Std.Http.Data.Headers.Value (md-foundations)
-l_Std_Http_Header_instInhabitedValue  # pending port: Std.Http.Data.Headers.Value (md-foundations)
-l_Std_Http_Header_instReprValue  # pending port: Std.Http.Data.Headers.Value (md-foundations)
-l_Std_Http_Method_all  # pending port: Std.Http.Data.Method (md-foundations)
-l_Std_Http_Method_instEncodeV11  # pending port: Std.Http.Data.Method (md-foundations)
-l_Std_Http_Method_instToString  # pending port: Std.Http.Data.Method (md-foundations)
-l_Std_Http_instBEqMethod  # pending port: Std.Http.Data.Method (md-foundations)
-l_Std_Http_instInhabitedMethod  # pending port: Std.Http.Data.Method (md-foundations)
-l_Std_Http_instInhabitedMethod_default  # pending port: Std.Http.Data.Method (md-foundations)
-l_Std_Http_instReprMethod  # pending port: Std.Http.Data.Method (md-foundations)
-l_Std_Http_Request_instEncodeV11Head  # pending port: Std.Http.Data.Request (md-foundations)
-l_Std_Http_Request_instInhabitedHead  # pending port: Std.Http.Data.Request (md-foundations)
-l_Std_Http_Request_instInhabitedHead_default  # pending port: Std.Http.Data.Request (md-foundations)
-l_Std_Http_Request_instReprHead  # pending port: Std.Http.Data.Request (md-foundations)
-l_Std_Http_Request_instToStringHead  # pending port: Std.Http.Data.Request (md-foundations)
-l_Std_Http_Request_new  # pending port: Std.Http.Data.Request (md-foundations)
-l_Std_Http_Response_Builder_new  # pending port: Std.Http.Data.Response (md-foundations)
-l_Std_Http_Response_accepted  # pending port: Std.Http.Data.Response (md-foundations)
-l_Std_Http_Response_badRequest  # pending port: Std.Http.Data.Response (md-foundations)
-l_Std_Http_Response_conflict  # pending port: Std.Http.Data.Response (md-foundations)
-l_Std_Http_Response_created  # pending port: Std.Http.Data.Response (md-foundations)
-l_Std_Http_Response_forbidden  # pending port: Std.Http.Data.Response (md-foundations)
-l_Std_Http_Response_instEncodeV11Head  # pending port: Std.Http.Data.Response (md-foundations)
-l_Std_Http_Response_instInhabitedHead  # pending port: Std.Http.Data.Response (md-foundations)
-l_Std_Http_Response_instInhabitedHead_default  # pending port: Std.Http.Data.Response (md-foundations)
-l_Std_Http_Response_instReprHead  # pending port: Std.Http.Data.Response (md-foundations)
-l_Std_Http_Response_instToStringHead  # pending port: Std.Http.Data.Response (md-foundations)
-l_Std_Http_Response_internalServerError  # pending port: Std.Http.Data.Response (md-foundations)
-l_Std_Http_Response_new  # pending port: Std.Http.Data.Response (md-foundations)
-l_Std_Http_Response_notFound  # pending port: Std.Http.Data.Response (md-foundations)
-l_Std_Http_Response_ok  # pending port: Std.Http.Data.Response (md-foundations)
-l_Std_Http_Response_serviceUnavailable  # pending port: Std.Http.Data.Response (md-foundations)
-l_Std_Http_Response_unauthorized  # pending port: Std.Http.Data.Response (md-foundations)
-l_Std_Http_CustomStatus_validCode___autoParam  # pending port: Std.Http.Data.Status (md-foundations)
-l_Std_Http_CustomStatus_validReasonPhrase___autoParam  # pending port: Std.Http.Data.Status (md-foundations)
-l_Std_Http_CustomStatus_validUnknown___autoParam  # pending port: Std.Http.Data.Status (md-foundations)
-l_Std_Http_Status_instEncodeV11  # pending port: Std.Http.Data.Status (md-foundations)
-l_Std_Http_Status_instToString  # pending port: Std.Http.Data.Status (md-foundations)
-l_Std_Http_instBEqCustomStatus  # pending port: Std.Http.Data.Status (md-foundations)
-l_Std_Http_instBEqStatus  # pending port: Std.Http.Data.Status (md-foundations)
-l_Std_Http_instInhabitedCustomStatus  # pending port: Std.Http.Data.Status (md-foundations)
-l_Std_Http_instInhabitedStatus  # pending port: Std.Http.Data.Status (md-foundations)
-l_Std_Http_instInhabitedStatus_default  # pending port: Std.Http.Data.Status (md-foundations)
-l_Std_Http_instReprCustomStatus  # pending port: Std.Http.Data.Status (md-foundations)
-l_Std_Http_instReprStatus  # pending port: Std.Http.Data.Status (md-foundations)
-l_Std_Http_instToStringCustomStatus  # pending port: Std.Http.Data.Status (md-foundations)
-l_Std_Http_RequestTarget_instEncodeV11  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_RequestTarget_instToString  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_Builder_empty  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_Query_empty  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_Query_instEmptyCollection  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_Query_instInsertProdString  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_Query_instSingletonProdString  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_Query_instToString  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instBEqAuthority  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instBEqHost  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instBEqOrigin  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instBEqPath  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instBEqQuery  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instBEqRelativeRef  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instBEqUserInfo  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instInhabitedAuthority  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instInhabitedAuthority_default  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instInhabitedBuilder  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instInhabitedBuilder_default  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instInhabitedHost  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instInhabitedHost_default  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instInhabitedPath  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instInhabitedPath_default  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instInhabitedPort  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instInhabitedPort_default  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instInhabitedQuery  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instInhabitedQuery___aux__1  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instInhabitedRelativeRef  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instInhabitedRelativeRef_default  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instInhabitedScheme  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instInhabitedUserInfo  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instInhabitedUserInfo_default  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instReprAuthority  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instReprHost  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instReprOrigin  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instReprPath  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instReprPort  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instReprQuery  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instReprRelativeRef  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instReprUserInfo  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instToStringAuthority  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instToStringHost  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_URI_instToStringPath  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_instBEqURI  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_instInhabitedRequestTarget  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_instInhabitedRequestTarget_default  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_instInhabitedURI  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_instInhabitedURIReference  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_instInhabitedURIReference_default  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_instInhabitedURI_default  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_instReprRequestTarget  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_instReprURI  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_instReprURIReference  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_instToStringRelativeRef  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_instToStringURI  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_instToStringURIReference  # pending port: Std.Http.Data.URI.Basic (md-foundations)
-l_Std_Http_Version_instToString  # pending port: Std.Http.Data.Version (md-foundations)
-l_Std_Http_instBEqVersion  # pending port: Std.Http.Data.Version (md-foundations)
-l_Std_Http_instInhabitedVersion  # pending port: Std.Http.Data.Version (md-foundations)
-l_Std_Http_instInhabitedVersion_default  # pending port: Std.Http.Data.Version (md-foundations)
-l_Std_Http_instReprVersion  # pending port: Std.Http.Data.Version (md-foundations)
-l_Std_Http_Internal_ChunkedBuffer_empty  # pending port: Std.Http.Internal.ChunkedBuffer (md-foundations)
-l_Std_Http_Internal_ChunkedBuffer_instEmptyCollection  # pending port: Std.Http.Internal.ChunkedBuffer (md-foundations)
-l_Std_Http_Internal_ChunkedBuffer_instInhabited  # pending port: Std.Http.Internal.ChunkedBuffer (md-foundations)
-l_Std_Http_Internal_instEncodeV11Char  # pending port: Std.Http.Internal.Encode (md-foundations)
-l_Std_Http_Internal_instEncodeV11Nat  # pending port: Std.Http.Internal.Encode (md-foundations)
-l_Std_Http_Internal_instEncodeV11String  # pending port: Std.Http.Internal.Encode (md-foundations)
-l_Std_Http_Internal_instEncodeV11Version  # pending port: Std.Http.Internal.Encode (md-foundations)
-l___private_Std_Http_Protocol_H1_0__Std_Http_Protocol_H1_Machine_framingMismatchError  # pending port: Std.Http.Protocol.H1 (md-foundations)
-l_Std_Http_Protocol_H1_instBEqError  # pending port: Std.Http.Protocol.H1.Error (md-foundations)
-l_Std_Http_Protocol_H1_instReprError  # pending port: Std.Http.Protocol.H1.Error (md-foundations)
-l_Std_Http_Protocol_H1_instToStringError  # pending port: Std.Http.Protocol.H1.Error (md-foundations)
-l_Std_Http_Protocol_H1_instBEqDirection  # pending port: Std.Http.Protocol.H1.Message (md-foundations)
-l___private_Std_Http_Protocol_H1_Parser_0__Std_Http_Protocol_H1_knownMethods  # pending port: Std.Http.Protocol.H1.Parser (md-foundations)
-l_Std_Http_Protocol_H1_Reader_instBEqBodyState  # pending port: Std.Http.Protocol.H1.Reader (md-foundations)
-l_Std_Http_Protocol_H1_Reader_instInhabitedBodyState  # pending port: Std.Http.Protocol.H1.Reader (md-foundations)
-l_Std_Http_Protocol_H1_Reader_instInhabitedBodyState_default  # pending port: Std.Http.Protocol.H1.Reader (md-foundations)
-l_Std_Http_Protocol_H1_Reader_instReprBodyState  # pending port: Std.Http.Protocol.H1.Reader (md-foundations)
-l_Std_Http_Protocol_H1_instInhabitedRedirectBodyAction  # pending port: Std.Http.Protocol.H1.Redirect (md-foundations)
-l_Std_Http_Protocol_H1_instInhabitedRedirectBodyAction_default  # pending port: Std.Http.Protocol.H1.Redirect (md-foundations)
-l_Std_Http_Protocol_H1_instInhabitedRedirectOutcome  # pending port: Std.Http.Protocol.H1.Redirect (md-foundations)
-l_Std_Http_Protocol_H1_instInhabitedRedirectOutcome_default  # pending port: Std.Http.Protocol.H1.Redirect (md-foundations)
-l_Std_Http_Protocol_H1_instReprRedirectBodyAction  # pending port: Std.Http.Protocol.H1.Redirect (md-foundations)
-l_Std_Http_Protocol_H1_instReprRedirectPlan  # pending port: Std.Http.Protocol.H1.Redirect (md-foundations)
-l___private_Std_Http_Protocol_H1_Redirect_0__Std_Http_Protocol_H1_RedirectPlan_clientProxyHeaders  # pending port: Std.Http.Protocol.H1.Redirect (md-foundations)
-l___private_Std_Http_Protocol_H1_Redirect_0__Std_Http_Protocol_H1_RedirectPlan_connectionHeaders  # pending port: Std.Http.Protocol.H1.Redirect (md-foundations)
-l___private_Std_Http_Protocol_H1_Redirect_0__Std_Http_Protocol_H1_RedirectPlan_originHeaders  # pending port: Std.Http.Protocol.H1.Redirect (md-foundations)
-l___private_Std_Http_Protocol_H1_Redirect_0__Std_Http_Protocol_H1_RedirectPlan_resourceSpecificHeaders  # pending port: Std.Http.Protocol.H1.Redirect (md-foundations)
-l___private_Std_Http_Protocol_H1_Redirect_0__Std_Http_Protocol_H1_RedirectPlan_validatingHeaders  # pending port: Std.Http.Protocol.H1.Redirect (md-foundations)
-l_Std_Http_Protocol_H1_Writer_instBEqState  # pending port: Std.Http.Protocol.H1.Writer (md-foundations)
-l_Std_Http_Protocol_H1_Writer_instInhabitedState  # pending port: Std.Http.Protocol.H1.Writer (md-foundations)
-l_Std_Http_Protocol_H1_Writer_instInhabitedState_default  # pending port: Std.Http.Protocol.H1.Writer (md-foundations)
-l_Std_Http_Protocol_H1_Writer_instReprState  # pending port: Std.Http.Protocol.H1.Writer (md-foundations)
-l_Std_Http_Server_instImpl_00___x40_Std_Http_Server_Connection_3058719504____hygCtx___hyg_8_  # pending port: Std.Http.Server.Connection (md-foundations)
-l_Std_Http_Server_instToStringRemoteAddr  # pending port: Std.Http.Server.Connection (md-foundations)
-l_Std_Http_Server_instTypeNameRemoteAddr  # pending port: Std.Http.Server.Connection (md-foundations)
-l_Std_Http_Server_instHandlerStatelessHandler  # pending port: Std.Http.Server.Handler (md-foundations)
-l_Std_Http_Internal_Test_chunkEnd  # pending port: Std.Http.Test.Helpers (md-foundations)
-l_Std_Http_Internal_Test_defaultConfig  # pending port: Std.Http.Test.Helpers (md-foundations)
-l_Std_Http_Internal_Test_instHandlerTestHandler  # pending port: Std.Http.Test.Helpers (md-foundations)
-l_Std_Http_Internal_Test_r400  # pending port: Std.Http.Test.Helpers (md-foundations)
-l_Std_Http_Internal_Test_r408  # pending port: Std.Http.Test.Helpers (md-foundations)
-l_Std_Http_Internal_Test_r413  # pending port: Std.Http.Test.Helpers (md-foundations)
-l_Std_Http_Internal_Test_r417  # pending port: Std.Http.Test.Helpers (md-foundations)
-l_Std_Http_Internal_Test_r431  # pending port: Std.Http.Test.Helpers (md-foundations)
-l_Std_Http_Internal_Test_r501  # pending port: Std.Http.Test.Helpers (md-foundations)
-l_Std_Http_Internal_Test_r505  # pending port: Std.Http.Test.Helpers (md-foundations)
-l_Std_Http_Internal_instTransportClient  # pending port: Std.Http.Transport (md-foundations)
-l_Std_Http_Internal_instTransportServer  # pending port: Std.Http.Transport (md-foundations)
-l_Std_Http_instTransportClient  # pending port: Std.Http.Transport (md-foundations)
+l_Std_Http_Body_instAny  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Any
+l_Std_Http_Body_instFromByteArrayByteArray  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Basic
+l_Std_Http_Body_instFromByteArrayString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Basic
+l_Std_Http_Body_instToByteArrayByteArray  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Basic
+l_Std_Http_Body_instToByteArrayString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Basic
+l_Std_Http_Body_instBEqEmpty  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Empty
+l_Std_Http_Body_instCoeAsyncResponseEmptyContextAsyncAny  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Empty
+l_Std_Http_Body_instCoeContextAsyncResponseEmptyAny  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Empty
+l_Std_Http_Body_instCoeEmptyAny  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Empty
+l_Std_Http_Body_instCoeResponseEmptyAny  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Empty
+l_Std_Http_Body_instEmpty  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Empty
+l_Std_Http_Body_instInhabitedEmpty  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Empty
+l_Std_Http_Body_instInhabitedEmpty_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Empty
+l_Std_Http_Body_instReplayableEmpty  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Empty
+l_Std_Http_Body_instCoeAsyncResponseFullContextAsyncAny  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Full
+l_Std_Http_Body_instCoeContextAsyncResponseFullAny  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Full
+l_Std_Http_Body_instCoeFullAny  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Full
+l_Std_Http_Body_instCoeResponseFullAny  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Full
+l_Std_Http_Body_instFull  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Full
+l_Std_Http_Body_instReplayableFull  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Full
+l___private_Std_Http_Data_Body_Full_0__Std_Http_Body_Full_instBEqState  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Full
+l_Std_Http_Body_instBEqLength  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Length
+l_Std_Http_Body_instReprLength  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Length
+l_Std_Http_Body_Stream_instNextChunkAsync  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Stream
+l_Std_Http_Body_Stream_instNextChunkContextAsync  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Stream
+l_Std_Http_Body_instCoeAsyncResponseStreamContextAsyncAny  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Stream
+l_Std_Http_Body_instCoeContextAsyncResponseStreamAny  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Stream
+l_Std_Http_Body_instCoeResponseStreamAny  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Stream
+l_Std_Http_Body_instCoeStreamAny  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Stream
+l_Std_Http_Body_instForInAsyncStreamChunk  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Stream
+l_Std_Http_Body_instForInContextAsyncStreamChunk  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Stream
+l_Std_Http_Body_instImpl_00___x40_Std_Http_Data_Body_Stream_2871211244____hygCtx___hyg_19_  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Stream
+l_Std_Http_Body_instStream  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Stream
+l_Std_Http_Body_instTypeNameStream  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Body.Stream
+l_Std_Http_Chunk_ExtensionName_isValidExtensionName___autoParam  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Chunk
+l_Std_Http_Chunk_ExtensionValue_instInhabited  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Chunk
+l_Std_Http_Chunk_ExtensionValue_instToString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Chunk
+l_Std_Http_Chunk_ExtensionValue_isValidExtensionValue___autoParam  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Chunk
+l_Std_Http_Chunk_empty  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Chunk
+l_Std_Http_Chunk_instBEqExtensionName  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Chunk
+l_Std_Http_Chunk_instBEqExtensionValue  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Chunk
+l_Std_Http_Chunk_instEncodeV11  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Chunk
+l_Std_Http_Chunk_instHashableExtensionName  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Chunk
+l_Std_Http_Chunk_instInhabitedExtensionName  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Chunk
+l_Std_Http_Chunk_instReprExtensionName  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Chunk
+l_Std_Http_Chunk_instReprExtensionValue  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Chunk
+l_Std_Http_Chunk_instToStringExtensionName  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Chunk
+l_Std_Http_Trailer_empty  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Chunk
+l_Std_Http_Trailer_instEncodeV11  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Chunk
+l_Std_Http_instInhabitedChunk  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Chunk
+l_Std_Http_instInhabitedChunk_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Chunk
+l_Std_Http_instInhabitedTrailer  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Chunk
+l_Std_Http_instInhabitedTrailer_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Chunk
+l_Std_Http_Extensions_empty  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Extensions
+l_Std_Http_instInhabitedExtensions  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Extensions
+l_Std_Http_instInhabitedExtensions_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Extensions
+l_Std_Http_Headers_empty  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers
+l_Std_Http_Headers_instEmptyCollection  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers
+l_Std_Http_Headers_instEncodeV11  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers
+l_Std_Http_Headers_instInsertProdNameValue  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers
+l_Std_Http_Headers_instSingletonProdNameValue  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers
+l_Std_Http_Headers_instToString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers
+l_Std_Http_Headers_instUnion  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers
+l_Std_Http_instInhabitedHeaders  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers
+l_Std_Http_instInhabitedHeaders_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers
+l_Std_Http_instMembershipNameHeaders  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers
+l_Std_Http_instReprHeaders  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers
+l_Std_Http_Header_Connection_inst  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Basic
+l_Std_Http_Header_ContentLength_inst  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Basic
+l_Std_Http_Header_Expect_inst  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Basic
+l_Std_Http_Header_Host_inst  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Basic
+l_Std_Http_Header_TransferEncoding_inst  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Basic
+l_Std_Http_Header_instBEqContentLength  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Basic
+l_Std_Http_Header_instBEqExpect  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Basic
+l_Std_Http_Header_instBEqHost  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Basic
+l_Std_Http_Header_instReprConnection  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Basic
+l_Std_Http_Header_instReprContentLength  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Basic
+l_Std_Http_Header_instReprExpect  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Basic
+l_Std_Http_Header_instReprHost  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Basic
+l_Std_Http_Header_instReprTransferEncoding  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Basic
+l_Std_Http_Header_Name_accept  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_authorization  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_connection  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_contentEncoding  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_contentLanguage  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_contentLength  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_contentLocation  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_contentType  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_cookie  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_date  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_expect  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_host  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_ifModifiedSince  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_ifNoneMatch  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_instBEq  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_instEncodeV11  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_instHashable  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_instInhabited  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_instToString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_isLowerCase___autoParam  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_isValidHeaderValue___autoParam  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_keepAlive  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_lastModified  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_location  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_origin  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_proxyAuthorization  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_referer  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_server  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_setCookie  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_transferEncoding  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Name_userAgent  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_instReprName  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Name
+l_Std_Http_Header_Value_instEncodeV11  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Value
+l_Std_Http_Header_Value_instToString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Value
+l_Std_Http_Header_Value_isValidHeaderValue___autoParam  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Value
+l_Std_Http_Header_instBEqValue  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Value
+l_Std_Http_Header_instHashableValue  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Value
+l_Std_Http_Header_instInhabitedValue  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Value
+l_Std_Http_Header_instReprValue  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Headers.Value
+l_Std_Http_Method_all  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Method
+l_Std_Http_Method_instEncodeV11  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Method
+l_Std_Http_Method_instToString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Method
+l_Std_Http_instBEqMethod  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Method
+l_Std_Http_instInhabitedMethod  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Method
+l_Std_Http_instInhabitedMethod_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Method
+l_Std_Http_instReprMethod  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Method
+l_Std_Http_Request_instEncodeV11Head  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Request
+l_Std_Http_Request_instInhabitedHead  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Request
+l_Std_Http_Request_instInhabitedHead_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Request
+l_Std_Http_Request_instReprHead  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Request
+l_Std_Http_Request_instToStringHead  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Request
+l_Std_Http_Request_new  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Request
+l_Std_Http_Response_Builder_new  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Response
+l_Std_Http_Response_accepted  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Response
+l_Std_Http_Response_badRequest  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Response
+l_Std_Http_Response_conflict  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Response
+l_Std_Http_Response_created  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Response
+l_Std_Http_Response_forbidden  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Response
+l_Std_Http_Response_instEncodeV11Head  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Response
+l_Std_Http_Response_instInhabitedHead  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Response
+l_Std_Http_Response_instInhabitedHead_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Response
+l_Std_Http_Response_instReprHead  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Response
+l_Std_Http_Response_instToStringHead  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Response
+l_Std_Http_Response_internalServerError  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Response
+l_Std_Http_Response_new  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Response
+l_Std_Http_Response_notFound  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Response
+l_Std_Http_Response_ok  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Response
+l_Std_Http_Response_serviceUnavailable  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Response
+l_Std_Http_Response_unauthorized  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Response
+l_Std_Http_CustomStatus_validCode___autoParam  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Status
+l_Std_Http_CustomStatus_validReasonPhrase___autoParam  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Status
+l_Std_Http_CustomStatus_validUnknown___autoParam  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Status
+l_Std_Http_Status_instEncodeV11  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Status
+l_Std_Http_Status_instToString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Status
+l_Std_Http_instBEqCustomStatus  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Status
+l_Std_Http_instBEqStatus  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Status
+l_Std_Http_instInhabitedCustomStatus  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Status
+l_Std_Http_instInhabitedStatus  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Status
+l_Std_Http_instInhabitedStatus_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Status
+l_Std_Http_instReprCustomStatus  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Status
+l_Std_Http_instReprStatus  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Status
+l_Std_Http_instToStringCustomStatus  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Status
+l_Std_Http_RequestTarget_instEncodeV11  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_RequestTarget_instToString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_Builder_empty  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_Query_empty  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_Query_instEmptyCollection  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_Query_instInsertProdString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_Query_instSingletonProdString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_Query_instToString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instBEqAuthority  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instBEqHost  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instBEqOrigin  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instBEqPath  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instBEqQuery  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instBEqRelativeRef  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instBEqUserInfo  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instInhabitedAuthority  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instInhabitedAuthority_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instInhabitedBuilder  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instInhabitedBuilder_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instInhabitedHost  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instInhabitedHost_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instInhabitedPath  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instInhabitedPath_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instInhabitedPort  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instInhabitedPort_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instInhabitedQuery  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instInhabitedQuery___aux__1  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instInhabitedRelativeRef  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instInhabitedRelativeRef_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instInhabitedScheme  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instInhabitedUserInfo  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instInhabitedUserInfo_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instReprAuthority  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instReprHost  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instReprOrigin  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instReprPath  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instReprPort  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instReprQuery  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instReprRelativeRef  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instReprUserInfo  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instToStringAuthority  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instToStringHost  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_URI_instToStringPath  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_instBEqURI  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_instInhabitedRequestTarget  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_instInhabitedRequestTarget_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_instInhabitedURI  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_instInhabitedURIReference  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_instInhabitedURIReference_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_instInhabitedURI_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_instReprRequestTarget  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_instReprURI  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_instReprURIReference  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_instToStringRelativeRef  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_instToStringURI  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_instToStringURIReference  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.URI.Basic
+l_Std_Http_Version_instToString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Version
+l_Std_Http_instBEqVersion  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Version
+l_Std_Http_instInhabitedVersion  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Version
+l_Std_Http_instInhabitedVersion_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Version
+l_Std_Http_instReprVersion  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Data.Version
+l_Std_Http_Internal_ChunkedBuffer_empty  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Internal.ChunkedBuffer
+l_Std_Http_Internal_ChunkedBuffer_instEmptyCollection  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Internal.ChunkedBuffer
+l_Std_Http_Internal_ChunkedBuffer_instInhabited  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Internal.ChunkedBuffer
+l_Std_Http_Internal_instEncodeV11Char  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Internal.Encode
+l_Std_Http_Internal_instEncodeV11Nat  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Internal.Encode
+l_Std_Http_Internal_instEncodeV11String  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Internal.Encode
+l_Std_Http_Internal_instEncodeV11Version  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Internal.Encode
+l___private_Std_Http_Protocol_H1_0__Std_Http_Protocol_H1_Machine_framingMismatchError  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1
+l_Std_Http_Protocol_H1_instBEqError  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Error
+l_Std_Http_Protocol_H1_instReprError  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Error
+l_Std_Http_Protocol_H1_instToStringError  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Error
+l_Std_Http_Protocol_H1_instBEqDirection  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Message
+l___private_Std_Http_Protocol_H1_Parser_0__Std_Http_Protocol_H1_knownMethods  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Parser
+l_Std_Http_Protocol_H1_Reader_instBEqBodyState  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Reader
+l_Std_Http_Protocol_H1_Reader_instInhabitedBodyState  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Reader
+l_Std_Http_Protocol_H1_Reader_instInhabitedBodyState_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Reader
+l_Std_Http_Protocol_H1_Reader_instReprBodyState  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Reader
+l_Std_Http_Protocol_H1_instInhabitedRedirectBodyAction  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Redirect
+l_Std_Http_Protocol_H1_instInhabitedRedirectBodyAction_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Redirect
+l_Std_Http_Protocol_H1_instInhabitedRedirectOutcome  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Redirect
+l_Std_Http_Protocol_H1_instInhabitedRedirectOutcome_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Redirect
+l_Std_Http_Protocol_H1_instReprRedirectBodyAction  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Redirect
+l_Std_Http_Protocol_H1_instReprRedirectPlan  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Redirect
+l___private_Std_Http_Protocol_H1_Redirect_0__Std_Http_Protocol_H1_RedirectPlan_clientProxyHeaders  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Redirect
+l___private_Std_Http_Protocol_H1_Redirect_0__Std_Http_Protocol_H1_RedirectPlan_connectionHeaders  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Redirect
+l___private_Std_Http_Protocol_H1_Redirect_0__Std_Http_Protocol_H1_RedirectPlan_originHeaders  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Redirect
+l___private_Std_Http_Protocol_H1_Redirect_0__Std_Http_Protocol_H1_RedirectPlan_resourceSpecificHeaders  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Redirect
+l___private_Std_Http_Protocol_H1_Redirect_0__Std_Http_Protocol_H1_RedirectPlan_validatingHeaders  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Redirect
+l_Std_Http_Protocol_H1_Writer_instBEqState  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Writer
+l_Std_Http_Protocol_H1_Writer_instInhabitedState  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Writer
+l_Std_Http_Protocol_H1_Writer_instInhabitedState_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Writer
+l_Std_Http_Protocol_H1_Writer_instReprState  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Protocol.H1.Writer
+l_Std_Http_Server_instImpl_00___x40_Std_Http_Server_Connection_3058719504____hygCtx___hyg_8_  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Server.Connection
+l_Std_Http_Server_instToStringRemoteAddr  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Server.Connection
+l_Std_Http_Server_instTypeNameRemoteAddr  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Server.Connection
+l_Std_Http_Server_instHandlerStatelessHandler  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Server.Handler
+l_Std_Http_Internal_Test_chunkEnd  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Test.Helpers
+l_Std_Http_Internal_Test_defaultConfig  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Test.Helpers
+l_Std_Http_Internal_Test_instHandlerTestHandler  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Test.Helpers
+l_Std_Http_Internal_Test_r400  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Test.Helpers
+l_Std_Http_Internal_Test_r408  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Test.Helpers
+l_Std_Http_Internal_Test_r413  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Test.Helpers
+l_Std_Http_Internal_Test_r417  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Test.Helpers
+l_Std_Http_Internal_Test_r431  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Test.Helpers
+l_Std_Http_Internal_Test_r501  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Test.Helpers
+l_Std_Http_Internal_Test_r505  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Test.Helpers
+l_Std_Http_Internal_instTransportClient  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Transport
+l_Std_Http_Internal_instTransportServer  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Transport
+l_Std_Http_instTransportClient  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Http.Transport
 l_Lean_Order_term___u21e8__  # pending port: Std.Internal.Order.Basic (md-foundations)
 l_Lean_Order_term___u2293__  # pending port: Std.Internal.Order.Basic (md-foundations)
 l_Lean_Order_term___u2294__  # pending port: Std.Internal.Order.Basic (md-foundations)
 l_Lean_Order_term_u231c___u231d  # pending port: Std.Internal.Order.Basic (md-foundations)
-l___private_Std_Internal_UV_Signal_0__Std_Internal_UV_SignalImpl  # pending port: Std.Internal.UV.Signal (md-foundations)
-l___private_Std_Internal_UV_TCP_0__Std_Internal_UV_TCP_SocketImpl  # pending port: Std.Internal.UV.TCP (md-foundations)
-l___private_Std_Internal_UV_Timer_0__Std_Internal_UV_TimerImpl  # pending port: Std.Internal.UV.Timer (md-foundations)
-l___private_Std_Internal_UV_UDP_0__Std_Internal_UV_UDP_SocketImpl  # pending port: Std.Internal.UV.UDP (md-foundations)
-l_Std_Net_IPAddr_instToString  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_IPv4Addr_instCoeIPAddr  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_IPv4Addr_instToString  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_IPv6Addr_instCoeIPAddr  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_IPv6Addr_instToString  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_SocketAddressV4_instCoeSocketAddress  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_SocketAddressV4_instToString  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_SocketAddressV6_instCoeSocketAddress  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_SocketAddressV6_instToString  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_SocketAddress_instToString  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_instInhabitedAddressFamily  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_instInhabitedAddressFamily_default  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_instInhabitedIPAddr  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_instInhabitedIPAddr_default  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_instInhabitedIPv4Addr  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_instInhabitedIPv4Addr_default  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_instInhabitedIPv6Addr  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_instInhabitedIPv6Addr_default  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_instInhabitedInterfaceAddress  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_instInhabitedInterfaceAddress_default  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_instInhabitedMACAddr  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_instInhabitedMACAddr_default  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_instInhabitedSocketAddress  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_instInhabitedSocketAddressV4  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_instInhabitedSocketAddressV4_default  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_instInhabitedSocketAddressV6  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_instInhabitedSocketAddressV6_default  # pending port: Std.Net.Addr (md-foundations)
-l_Std_Net_instInhabitedSocketAddress_default  # pending port: Std.Net.Addr (md-foundations)
+l___private_Std_Internal_UV_Signal_0__Std_Internal_UV_SignalImpl  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Internal.UV.Signal
+l___private_Std_Internal_UV_TCP_0__Std_Internal_UV_TCP_SocketImpl  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Internal.UV.TCP
+l___private_Std_Internal_UV_Timer_0__Std_Internal_UV_TimerImpl  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Internal.UV.Timer
+l___private_Std_Internal_UV_UDP_0__Std_Internal_UV_UDP_SocketImpl  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Internal.UV.UDP
+l_Std_Net_IPAddr_instToString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_IPv4Addr_instCoeIPAddr  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_IPv4Addr_instToString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_IPv6Addr_instCoeIPAddr  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_IPv6Addr_instToString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_SocketAddressV4_instCoeSocketAddress  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_SocketAddressV4_instToString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_SocketAddressV6_instCoeSocketAddress  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_SocketAddressV6_instToString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_SocketAddress_instToString  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_instInhabitedAddressFamily  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_instInhabitedAddressFamily_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_instInhabitedIPAddr  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_instInhabitedIPAddr_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_instInhabitedIPv4Addr  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_instInhabitedIPv4Addr_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_instInhabitedIPv6Addr  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_instInhabitedIPv6Addr_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_instInhabitedInterfaceAddress  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_instInhabitedInterfaceAddress_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_instInhabitedMACAddr  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_instInhabitedMACAddr_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_instInhabitedSocketAddress  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_instInhabitedSocketAddressV4  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_instInhabitedSocketAddressV4_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_instInhabitedSocketAddressV6  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_instInhabitedSocketAddressV6_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
+l_Std_Net_instInhabitedSocketAddress_default  # computed by the executable's or plugin's shim (spec 035 FR10, d10c747bb): Std.Net.Addr
 l_Std_Tactic_BVDecide_BVExpr_instHashableKey  # pending port: Std.Tactic.BVDecide.Bitblast.BVExpr.Circuit.Impl.Expr (perf-jit)
 l___private_Std_Tactic_BVDecide_EPR_BitVec_0__Std_Tactic_BVDecide_EPR_BitVec_commandDeclare__bv__pred__  # pending port: Std.Tactic.BVDecide.EPR.BitVec (perf-jit)
 l___private_Std_Tactic_BVDecide_EPR_BitVec_0__Std_Tactic_BVDecide_EPR_BitVec_commandDeclare__bv__preds__  # pending port: Std.Tactic.BVDecide.EPR.BitVec (perf-jit)
