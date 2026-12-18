@@ -1,4 +1,4 @@
-//! Ports of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Model.lean` and
+//! Ports of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Model.lean` and
 //! `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/MBTC.lean` (Copyright Amazon.com, Inc. or its affiliates, Apache 2.0), in part: the values
 //! cutsat assigns to terms (`embeddingArg?`, `getAssignment?`, `getModelValue?` and their
 //! helpers, `getCutsatAssignment?` reading the solver state from the goal), `mkModel` and the term
@@ -62,9 +62,9 @@ fn last_arg_of(e: &Expr, f: &lean_types::init::prelude::Name, n: usize) -> Optio
 
 /// `embeddingArg? e`: `a` when `e` is one embedding step (`Fin.val a`, `BitVec.toNat a`,
 /// `BitVec.toInt a`, `a.toBitVec`).
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.embeddingArg?")]
-pub fn embedding_arg_q(e: Expr) -> LOption<Expr> {
-    LOption::from_option(embedding_arg(&e))
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.embeddingArg?", boxed)]
+pub fn embedding_arg_q(e: &Expr) -> LOption<Expr> {
+    LOption::from_option(embedding_arg(e))
 }
 
 fn embedding_arg(e: &Expr) -> Option<Expr> {
@@ -281,49 +281,42 @@ pub fn has_theory_var(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
     )
 }
 
-/// `isNonlinearTerm e` (private): a multiplication, division or modulo by a non-literal.
+/// `isNonlinearTerm.isNumeral e` (private): `isIntValue e <||> isNatValue e`.
+fn is_numeral(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
+    Ok(crate::meta::lit_values::is_int_value(meta(g), e)?
+        || crate::meta::lit_values::is_nat_value(meta(g), e)?)
+}
+
+/// `isNonlinearTerm e` (private): a multiplication, division or modulo by a non-numeral.
 fn is_nonlinear_term(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
     let (head, args) = spine(e);
     if let Some([_, _, _, _, a, b]) = app_of(&head, &args, HMUL.get(), 6) {
         let (a, b) = (a.clone(), b.clone());
-        // `getIntValue? a <|> getIntValue? b` is `Meta.orElse`: `b` only when `a`'s call throws (the
-        // state restored first; interrupts and runtime exceptions rethrown), not when it is `none`.
-        let saved = crate::meta::basic_state::exports::save_state(meta(g))?;
-        let r = match crate::meta::lit_values::exports::get_int_value_q(meta(g), a) {
-            Ok(r) => r,
-            Err(ex)
-                if crate::env::exception::is_interrupt(&ex)
-                    || crate::env::core_m::is_runtime(ex.clone()) =>
-            {
-                return Err(ex);
-            }
-            Err(_) => {
-                crate::meta::basic_state::exports::saved_state_restore(meta(g), saved)?;
-                crate::meta::lit_values::exports::get_int_value_q(meta(g), b)?
-            }
-        };
-        return Ok(r.get().is_none());
+        return Ok(!is_numeral(g, &a)? && !is_numeral(g, &b)?);
     }
     for f in [HDIV.get(), HMOD.get()] {
         if let Some([_, _, _, _, _, b]) = app_of(&head, &args, f, 6) {
             let b = b.clone();
-            return Ok(
-                crate::meta::lit_values::exports::get_int_value_q(meta(g), b)?
-                    .get()
-                    .is_none(),
-            );
+            return Ok(!is_numeral(g, &b)?);
         }
     }
     Ok(false)
 }
 
 /// `isInterpreted e` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.isInterpreted", boxed, red_arg(x0, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn is_interpreted(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    if is_interpreted_term(&e) {
-        return Ok(!is_nonlinear_term(g, &e)?);
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.isInterpreted", boxed, red_arg(x0 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+pub fn is_interpreted(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
+    // cutsat interprets `NatCast.natCast` only into the types it supports (e.g., not into
+    // `ZMod n`), and never interprets `IntCast.intCast`, which is not in `isInterpretedTerm`.
+    let (head, args) = spine(e);
+    if let Some([ty, _, _]) = app_of(&head, &args, NAT_CAST.get(), 3) {
+        let ty = ty.clone();
+        return crate::grind::arith::cutsat::util::is_supported_type(g, ty);
     }
-    let mut f = &e;
+    if is_interpreted_term(e) {
+        return Ok(!is_nonlinear_term(g, e)?);
+    }
+    let mut f = e;
     while let ExprView::App { r#fn, .. } = f.view() {
         f = r#fn;
     }
@@ -352,10 +345,11 @@ pub fn eq_assignment(g: &mut GoalM<'_>, a: Expr, b: Expr) -> Res<bool> {
 
 /// `natCastToInt?`'s C entry signature.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Model.0.Lean.Meta.Grind.Arith.Cutsat.natCastToInt?"
+    "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Model.0.Lean.Meta.Grind.Arith.Cutsat.natCastToInt?",
+    boxed
 )]
-pub fn entry_nat_cast_to_int_q(e: Expr) -> LOption<Expr> {
-    LOption::from_option(nat_cast_to_int(&e))
+pub fn entry_nat_cast_to_int_q(e: &Expr) -> LOption<Expr> {
+    LOption::from_option(nat_cast_to_int(e))
 }
 
 crate::name! {
@@ -466,6 +460,16 @@ pub fn get_cutsat_assignment_q(goal: &Goal, node: &ENode) -> Res<LOption<Rat>> {
     else {
         return Ok(LOption::none());
     };
+    // The constraints of an inactive variable are not asserted, so its assignment is meaningless.
+    let active = crate::grind::arith::cutsat::util::at(
+        <lean_types::lean::data::persistent_array::PersistentArray<lean_types::Boxed<bool>> as lean_obj::Value>::cast_ref(
+            s.active(),
+        ),
+        crate::grind::arith::cutsat::util::idx(&x),
+    );
+    if !active.get() {
+        return Ok(LOption::none());
+    }
     let a = crate::grind::arith::cutsat::util::assignment(&s);
     match x.to_small().and_then(|i| a.get(i).cloned()) {
         Some(v) => Ok(LOption::some(v)),
@@ -512,7 +516,7 @@ pub fn entry_get_assignment_ext_q(g: &mut GoalM<'_>, e: Expr) -> Res<LOption<Rat
 }
 
 /// `isNonlinearTerm`'s C entry signature.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.isNonlinearTerm", boxed, red_arg(x0, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn entry_is_nonlinear_term(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    is_nonlinear_term(g, &e)
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.MBTC.0.Lean.Meta.Grind.Arith.Cutsat.isNonlinearTerm", boxed, red_arg(x0 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+pub fn entry_is_nonlinear_term(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
+    is_nonlinear_term(g, e)
 }

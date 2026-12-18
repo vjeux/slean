@@ -17,7 +17,7 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{LeCnstr, LeCnstrProof};
+use lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProof;
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
@@ -231,8 +231,8 @@ fn neg_var_poly(x: Nat) -> Poly {
 /// `assertNatCast e x`: when `e` is `↑a` (`instNatCastInt`, `a` not a numeral or a defined
 /// `Nat` variable), asserts `-x ≤ 0`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.assertNatCast", boxed)]
-pub fn assert_nat_cast(g: &mut GoalM<'_>, e: Expr, x: Nat) -> Res<()> {
-    let (head, args) = spine(&e);
+pub fn assert_nat_cast(g: &mut GoalM<'_>, e: &Expr, x: Nat) -> Res<()> {
+    let (head, args) = spine(e);
     let Some([_, inst, a]) = app_of(&head, &args, NAT_CAST.get(), 3) else {
         return Ok(());
     };
@@ -249,7 +249,7 @@ pub fn assert_nat_cast(g: &mut GoalM<'_>, e: Expr, x: Nat) -> Res<()> {
         return Ok(());
     }
     mk_nat_var(g, a.clone())?;
-    let c = LeCnstr::mk(neg_var_poly(x), LeCnstrProof::of_nat_nonneg(a.clone()));
+    let c = super::types::le_cnstr(neg_var_poly(x), LeCnstrProof::of_nat_nonneg(a.clone()));
     crate::grind::arith::cutsat::le_cnstr::assert(g, c)?;
     Ok(())
 }
@@ -369,7 +369,7 @@ pub fn assert_nonneg(g: &mut GoalM<'_>, e: Expr, x: Nat) -> Res<()> {
         return Ok(());
     };
     let h = apps(konst(NONNEG_TO_POLY.get()), [e, h]);
-    let c = LeCnstr::mk(neg_var_poly(x), LeCnstrProof::bound(h));
+    let c = super::types::le_cnstr(neg_var_poly(x), LeCnstrProof::bound(h));
     crate::grind::arith::cutsat::le_cnstr::assert(g, c)?;
     Ok(())
 }

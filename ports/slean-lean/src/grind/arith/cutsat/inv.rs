@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Inv.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/Inv.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat's state invariants, checked by
 //! `assert!`. A violation prints Lean's panic message (the compiled code's literal) and throws
 //! the default exception, as the panic's `default` action does.
@@ -240,7 +240,16 @@ pub fn check_vars(g: &mut GoalM<'_>) -> Res<()> {
         DECL,
         83,
         2,
-        "s.vars.size == num\n\n",
+        "s.vars.size == num\n  ",
+    )?;
+    check(
+        PersistentArrayExt::size(PersistentArray::<lean_types::Boxed<bool>>::cast_ref(
+            s.active(),
+        )) == PersistentArrayExt::size(vs),
+        DECL,
+        84,
+        2,
+        "s.active.size == s.vars.size\n\n",
     )
 }
 
@@ -253,7 +262,7 @@ pub fn check_elim_eqs(g: &mut GoalM<'_>) -> Res<()> {
     check(
         PersistentArrayExt::size(&eqs) == PersistentArrayExt::size(vars(&s)),
         DECL,
-        87,
+        88,
         2,
         "s.elimEqs.size == s.vars.size\n  ",
     )?;
@@ -266,25 +275,25 @@ pub fn check_elim_eqs(g: &mut GoalM<'_>) -> Res<()> {
     for (x, c) in all.iter().enumerate() {
         if let Some(c) = c.get() {
             let x = Nat::small(x);
-            check(poly_is_sorted(c.p()), DECL, 91, 6, "c.p.isSorted\n      ")?;
+            check(poly_is_sorted(c.p()), DECL, 92, 6, "c.p.isSorted\n      ")?;
             check(
                 poly_check_coeffs(c.p()),
                 DECL,
-                92,
+                93,
                 6,
                 "c.p.checkCoeffs\n      ",
             )?;
             check(
                 stack.iter().any(|y| *y == x),
                 DECL,
-                93,
+                94,
                 6,
                 "s.elimStack.contains x\n      ",
             )?;
             check(
                 poly_ops::coeff(c.p(), &x) != int(0),
                 DECL,
-                94,
+                95,
                 6,
                 "c.p.coeff x != 0\n    ",
             )?;
@@ -302,7 +311,7 @@ pub fn check_elim_stack(g: &mut GoalM<'_>) -> Res<()> {
         check(
             elim,
             "Lean.Meta.Grind.Arith.Cutsat.checkElimStack",
-            99,
+            100,
             4,
             "( __do_lift._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.Inv.109525974._hygCtx._hyg.26.0 )\n\n",
         )?;
@@ -318,7 +327,7 @@ pub fn check_diseq_cnstrs(g: &mut GoalM<'_>) -> Res<()> {
     check(
         PersistentArrayExt::size(vars(&s)) == PersistentArrayExt::size(&diseqs),
         "Lean.Meta.Grind.Arith.Cutsat.checkDiseqCnstrs",
-        103,
+        104,
         2,
         "s.vars.size == s.diseqs.size\n  ",
     )?;
