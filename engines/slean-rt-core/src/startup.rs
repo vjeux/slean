@@ -398,37 +398,6 @@ impl WinGetopt {
 /// How long `initialize_impl` took in this process (the `initialization` line of `--profile`).
 static INIT_TIME: std::sync::OnceLock<std::time::Duration> = std::sync::OnceLock::new();
 
-/// How many file descriptors [`reserve_fd_table`] sizes a process's table for.
-pub const RESERVED_FDS: c_int = 1024;
-
-/// spec 010 FR49: sizes the calling process's file-descriptor table for [`RESERVED_FDS`]
-/// descriptors; called while the process has one thread (first in slean's driver, and in the
-/// child of each runtime fork, whose table is only as large as its open descriptors need). Linux
-/// grows a table that threads share only after an RCU grace period (`expand_fdtable`'s
-/// `synchronize_rcu`), which a loaded machine stretches to seconds: an import opens its 65th
-/// descriptor (the region archives slean-olean keeps open) after the runtime's threads started,
-/// and a five-line file took 4 to 22 s instead of 0.3 s at a load of 400 on 192 CPUs. With one
-/// thread the growth is an allocation. Past the soft limit of open files, it does nothing.
-#[cfg(target_os = "linux")]
-pub fn reserve_fd_table() {
-    for fd in [2, 1, 0] {
-        // SAFETY: `fcntl(F_DUPFD_CLOEXEC)` duplicates `fd`, if open, into the lowest free
-        // descriptor at or above `RESERVED_FDS - 1`, growing the table to hold it; the duplicate,
-        // which nothing else knows, is closed at once.
-        let done = unsafe {
-            let dup = libc::fcntl(fd, libc::F_DUPFD_CLOEXEC, RESERVED_FDS - 1);
-            dup >= 0 && libc::close(dup) == 0
-        };
-        if done {
-            break;
-        }
-    }
-}
-
-/// spec 010 FR49: elsewhere a table grows without waiting for other threads.
-#[cfg(not(target_os = "linux"))]
-pub fn reserve_fd_table() {}
-
 /// spec 010 FR33: `lean_main`'s first half, and a fork server's setup: the runtime and the
 /// packages initialized, the search path read from `LEAN_PATH`, initializers' execution enabled
 /// and the thread stack default read from the environment. No command line is read and no task

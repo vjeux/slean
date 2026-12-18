@@ -1,7 +1,7 @@
 //! spec 010 FR49: a process's descriptor table is sized while it has one thread.
 #![cfg(target_os = "linux")]
 
-use slean_rt_core::startup::{RESERVED_FDS, reserve_fd_table};
+use slean_rt_core::init::{RESERVED_FDS, reserve_fd_table};
 
 /// The process's descriptor table size (`FDSize` in /proc/self/status: the descriptors its table
 /// holds, not the open ones).
