@@ -463,7 +463,7 @@ pub mod exports {
     ) -> lean_types::lean::meta::basic::UnfoldCache {
         super::unfold_cache_insert(c, k, v)
     }
-    #[lean_obj::lean_export("Lean.Meta.unfoldCacheLimit")]
+    #[lean_obj::lean_export("Lean.Meta.unfoldCacheLimit", module = "Lean.Meta.Basic")]
     pub fn unfold_cache_limit() -> lean_obj::Nat {
         lean_obj::Nat::small(super::UNFOLD_CACHE_LIMIT)
     }

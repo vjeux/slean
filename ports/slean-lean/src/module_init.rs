@@ -9499,6 +9499,14 @@ lean_obj::lean_module_init! {
     "Lean.Meta.Tactic.Grind.Arith.Cutsat.Norm" {
         imports ["Lean.Meta.Tactic.Grind.Arith.Cutsat.Util"];
     }
+    "Lean.Meta.Tactic.Grind.Arith.Cutsat.OrHull" {
+        imports [
+            "Lean.Meta.Tactic.Grind.Arith.Cutsat.Types",
+            "Lean.Meta.Tactic.Grind.Arith.Cutsat.Util",
+            "Lean.Meta.Tactic.Grind.Arith.Cutsat.Nat",
+            "Lean.Meta.Tactic.Grind.Arith.Cutsat.Norm",
+        ];
+    }
     "Lean.Meta.Tactic.Grind.Arith.Cutsat.ReorderVars" {
         imports [
             "Lean.Meta.Tactic.Grind.Arith.Cutsat.Types",
