@@ -25,7 +25,6 @@ pub struct CacheOutput {
 
 #[lean_obj::lean_enum("Lake.CacheServiceKind")]
 #[derive(LeanInhabited)]
-#[lean(skip(Inhabited), skip(Elim))]
 #[lean(default = crate::lake::config::cache::CacheServiceKind::Reservoir)]
 pub enum CacheServiceKind {
     Reservoir,

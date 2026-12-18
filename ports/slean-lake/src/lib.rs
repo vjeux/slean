@@ -674,7 +674,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lake::cli::main::{"_private.Lake.CLI.Main.0.Lake.lake.ReservoirConfig"} in "Lake.CLI.Main";
     derived ::lean_types::lake::cli::shake::{"_private.Lake.CLI.Shake.0.Lake.Shake.Bitset", "_private.Lake.CLI.Shake.0.Lake.Shake.Needs", "_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind"} in "Lake.CLI.Shake";
     derived ::lean_types::lake::config::artifact::{"Lake.Artifact", "Lake.ArtifactDescr"} in "Lake.Config.Artifact";
-    derived ::lean_types::lake::config::cache::{"Lake.Cache", "Lake.CacheOutput", "_private.Lake.Config.Cache.0.Lake.CacheServiceScopeImpl"} in "Lake.Config.Cache";
+    derived ::lean_types::lake::config::cache::{"Lake.Cache", "Lake.CacheOutput", "Lake.CacheServiceKind", "_private.Lake.Config.Cache.0.Lake.CacheServiceScopeImpl"} in "Lake.Config.Cache";
     derived ::lean_types::lake::config::dependency::{"Lake.Dependency", "Lake.DependencySrc", "Lake.InputVer"} in "Lake.Config.Dependency";
     derived ::lean_types::lake::config::dynlib::{"Lake.Dynlib"} in "Lake.Config.Dynlib";
     derived ::lean_types::lake::config::glob::{"Lake.Glob"} in "Lake.Config.Glob";

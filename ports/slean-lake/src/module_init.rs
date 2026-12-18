@@ -262,7 +262,9 @@ lean_obj::lean_module_init! {
             exported l_Lake_Package_transDepsFacetConfig,
             exported l_Lake_Package_optBuildCacheFacetConfig,
             exported l_Lake_Package_extraDepFacetConfig,
+            exported l_Lake_Package_optArtifactCacheFacetConfig,
             exported l_Lake_Package_buildCacheFacetConfig,
+            exported l_Lake_Package_artifactCacheFacetConfig,
             exported l_Lake_Package_optBarrelFacetConfig,
             exported l_Lake_Package_barrelFacetConfig,
             exported l_Lake_Package_optGitHubReleaseFacetConfig,
@@ -292,7 +294,7 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lake.Build.Store" {
-        imports ["Lake.Util.Store", "Lake.Build.Job.Basic"];
+        imports ["Lake.Util.Store", "Lake.Build.Job.Basic", "Std.Sync.Mutex"];
         steps [exported l_Lake_BuildStore_empty];
     }
     "Lake.Build.Target" {
@@ -364,15 +366,15 @@ lean_obj::lean_module_init! {
             "Lake.Check.Compare",
             "Lake.Config.InstallPath",
             "Lake.Util.Exit",
-            "Lean.Data.Json.FromToJson",
+            "Lake.Util.Version",
             "Lean.Environment",
             "Lean.Replay",
             "Std.Internal.UV.System",
         ];
         steps [
+            exported l___private_Lake_CLI_Check_0__Lake_Check_runReporting___redArg___boxed__const__1,
+            exported l___private_Lake_CLI_Check_0__Lake_Check_runReporting___redArg___boxed__const__2,
             exported l___private_Lake_CLI_Check_0__Lake_Check_cannotRun___boxed__const__1,
-            exported l_Lake_Check_runComparator___boxed__const__1,
-            exported l_Lake_Check_runComparator___lam__0___closed__0___boxed__const__1,
         ];
     }
     "Lake.CLI.Error" {
@@ -498,6 +500,7 @@ lean_obj::lean_module_init! {
             "Lake.Config.LeanExeConfig",
             "Lake.Config.InputFileConfig",
             "Lake.Config.PackageConfig",
+            "Lake.Config.LakeConfig",
         ];
     }
     "Lake.Check.Axioms" {
@@ -529,10 +532,15 @@ lean_obj::lean_module_init! {
             "Lake.Build.Actions",
             "Lake.Util.Reservoir",
             "Init.Grind",
+            "Init.Data.String.Lemmas.SliceOrder",
         ];
         steps [
+            exported l_Lake_CacheServiceScope_none,
             exported l_Lake_CachePlatform_system,
+            exported l_Lake_instInhabitedCacheServiceKind_default,
+            exported l_Lake_instInhabitedCacheServiceKind,
             exported l___private_Lake_Config_Cache_0__Lake_CacheService_TransferDict_empty,
+            exported l___private_Lake_Config_Cache_0__Lake_CacheService_transferAttempts,
         ];
     }
     "Lake.Config.ConfigDecl" {
@@ -639,11 +647,10 @@ lean_obj::lean_module_init! {
         runtime ["Lake.Config.Cache", "Lake.Config.MetaClasses"];
         meta ["Lake.Config.Meta"];
         steps [
-            exported l_Lake_instInhabitedCacheServiceKind_default,
-            exported l_Lake_instInhabitedCacheServiceKind,
-            exported l_Lake_CacheServiceConfig___fields,
-            exported l_Lake_CacheServiceConfig_instConfigFields,
-            exported l_Lake_CacheServiceConfig_instConfigInfo,
+            exported l_Lake_CacheServiceS3Config___fields,
+            exported l_Lake_CacheServiceS3Config_instConfigInfo,
+            exported l_Lake_CacheServiceReservoirConfig___fields,
+            exported l_Lake_CacheServiceReservoirConfig_instConfigInfo,
             exported l_Lake_CacheConfig___fields,
             exported l_Lake_CacheConfig_instConfigFields,
             exported l_Lake_CacheConfig_instConfigInfo,
@@ -747,6 +754,7 @@ lean_obj::lean_module_init! {
             "Lake.Config.ConfigDecl",
             "Lake.Config.Dependency",
             "Lake.Config.PackageConfig",
+            "Lake.Config.LakeConfig",
             "Lake.Util.OrdHashSet",
         ];
         meta ["Lake.Util.OpaqueType"];
@@ -798,7 +806,6 @@ lean_obj::lean_module_init! {
             "Lake.Config.ExternLib",
             "Lake.Config.FacetConfig",
             "Lake.Config.TargetConfig",
-            "Lake.Config.LakeConfig",
         ];
         meta ["Lake.Util.OpaqueType"];
     }
@@ -817,6 +824,7 @@ lean_obj::lean_module_init! {
     "Lake.DSL" {
         imports [
             "Lake.DSL.Attributes",
+            "Lake.DSL.CacheService",
             "Lake.DSL.Config",
             "Lake.DSL.Key",
             "Lake.DSL.Meta",
@@ -839,6 +847,7 @@ lean_obj::lean_module_init! {
             l_Lake_packageAttr,
             l_Lake_packageDepAttr,
             l_Lake_postUpdateAttr,
+            l_Lake_cacheServiceAttr,
             l_Lake_scriptAttr,
             l_Lake_defaultScriptAttr,
             l_Lake_leanLibAttr,
@@ -858,6 +867,7 @@ lean_obj::lean_module_init! {
             init l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3272526623____hygCtx___hyg_2_ -> l_Lake_packageAttr,
             init l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_2767938986____hygCtx___hyg_2_ -> l_Lake_packageDepAttr,
             init l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_1620868245____hygCtx___hyg_2_ -> l_Lake_postUpdateAttr,
+            init l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_4165920059____hygCtx___hyg_2_ -> l_Lake_cacheServiceAttr,
             init l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3623187058____hygCtx___hyg_2_ -> l_Lake_scriptAttr,
             init l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_2501670873____hygCtx___hyg_2_ -> l_Lake_defaultScriptAttr,
             init l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_1207319905____hygCtx___hyg_2_ -> l_Lake_leanLibAttr,
@@ -872,6 +882,12 @@ lean_obj::lean_module_init! {
             init l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_3793002438____hygCtx___hyg_2_ -> l_Lake_moduleFacetAttr,
             init l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_1817870049____hygCtx___hyg_2_ -> l_Lake_packageFacetAttr,
             init l___private_Lake_DSL_AttributesCore_0__Lake_initFn_00___x40_Lake_DSL_AttributesCore_1787873690____hygCtx___hyg_2_ -> l_Lake_libraryFacetAttr,
+        ];
+    }
+    "Lake.DSL.CacheService" {
+        imports ["Lake.DSL.Syntax", "Lake.Config.Cache"];
+        steps [
+            builtin l___private_Lake_DSL_CacheService_0__Lake_DSL_elabCacheServiceCommand___regBuiltin___private_Lake_DSL_CacheService_0__Lake_DSL_elabCacheServiceCommand__1 "_private.Lake.DSL.CacheService.0.Lake.DSL.elabCacheServiceCommand" Declare,
         ];
     }
     "Lake.DSL.Config" {
@@ -946,6 +962,7 @@ lean_obj::lean_module_init! {
             exported l_Lake_DSL_inputDirCommand,
             exported l_Lake_DSL_externLibDeclSpec,
             exported l_Lake_DSL_externLibCommand,
+            exported l_Lake_DSL_cacheServiceCommand,
             exported l_Lake_DSL_scriptDeclSpec,
             exported l_Lake_DSL_scriptDecl,
         ];
@@ -1094,7 +1111,6 @@ lean_obj::lean_module_init! {
         ];
         steps [
             exported l___private_Lake_Load_Toml_0__Lake_CacheConfig_instConfigTomlInfo,
-            exported l___private_Lake_Load_Toml_0__Lake_CacheServiceConfig_instConfigTomlInfo,
             exported l___private_Lake_Load_Toml_0__Lake_LakeConfig_instConfigTomlInfo,
             exported l___private_Lake_Load_Toml_0__Lake_LeanConfig_instConfigTomlInfo,
             exported l___private_Lake_Load_Toml_0__Lake_WorkspaceConfig_instConfigTomlInfo,
@@ -1354,7 +1370,7 @@ lean_obj::lean_module_init! {
         imports ["Lake.Util.JsonObject"];
     }
     "Lake.Util.Store" {
-        imports ["Init.Prelude"];
+        imports ["Init.Notation"];
     }
     "Lake.Util.StoreInsts" {
         imports [
