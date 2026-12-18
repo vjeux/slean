@@ -3406,45 +3406,6 @@ pub fn type_matches_base_name(m: &mut MetaM<'_>, ty: Expr, base_name: &Name) -> 
     )
 }
 
-/// `addChoiceResolutionInfo choiceStx chosenAltIdx r`: a successful candidate records which
-/// alternative of the choice node it stems from (when info trees are enabled).
-#[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.addChoiceResolutionInfo")]
-pub fn add_choice_resolution_info(choice_stx: Syntax, chosen_alt_idx: Nat, r: Obj) -> Obj {
-    let _ = (&choice_stx, &chosen_alt_idx);
-
-    {
-        use lean_types::lean::core_m::{SavedStateApi as _, StateApi as _};
-        use lean_types::lean::elab::info_tree::types::{
-            ChoiceResolutionInfo, ChoiceResolutionInfoApi, Info, InfoApi, InfoStateApi, InfoTree,
-            InfoTreeApi,
-        };
-        use lean_types::lean::elab::term::term_elab_m::TermSavedStateApi;
-        use lean_types::lean::meta::basic::SavedStateApi as _;
-        let Some((e, s)) = term_result_ok(&r) else {
-            return r;
-        };
-        let meta = s.meta().clone();
-        let core = meta.core().clone();
-        let st = core.to_state().clone();
-        let info_state = st.info_state().clone();
-        if !info_state.enabled() {
-            return r;
-        }
-        let tree = InfoTree::node(
-            Info::of_choice_resolution_info(ChoiceResolutionInfo::mk(choice_stx, chosen_alt_idx)),
-            ::lean_obj::retype(crate::data::data::persistent_array::empty()),
-        );
-        let trees = crate::data::data::persistent_array::push(info_state.trees().clone(), tree);
-        let st = st.with_info_state(info_state.with_trees(trees));
-        let s = s.with_meta(meta.with_core(core.with_to_state(st)));
-        use lean_types::init::prelude::{Result as EResult, ResultApi};
-        EResult::<Exception, lean_types::lean::elab::term::term_elab_m::TermSavedState, Expr>::ok(
-            e, s,
-        )
-    }
-    .into_obj()
-}
-
 /// `elabExplicit`: `@f`: an identifier, projection or dotted identifier elaborated as an atom
 /// (with explicit arguments); any other term elaborated without implicit lambdas.
 #[lean_obj::builtin_term_elab(
@@ -3885,8 +3846,6 @@ pub fn elab_app_aux(
     ellipsis: bool,
     expected_type_q: LOption<Expr>,
 ) -> Result<Expr> {
-    // version-diff 4.35..4.36 (V4_36): the `ChoiceResolutionInfo` filter exists from v4.36
-    // (`if_else_ge_4_36!` where the trees are kept).
     use lean_types::lean::core_m::ContextApi as _;
     use lean_types::lean::elab::info_tree::types::{
         ChoiceInfo, ElabInfo, ElabInfoApi, Info, InfoApi,
@@ -3929,14 +3888,12 @@ pub fn elab_app_aux(
     let r#ref = m.inner().inner().ctx().r#ref().clone();
     let anonymous = <Name as lean_types::init::prelude::NameApi>::anonymous();
     let (et, f3) = (expected_type_q, f);
-    // version-diff 4.34..4.35 (V4_35): before v4.35 the interpretations' info trees are not kept
-    // (no `ofChoiceInfo` node).
-    let keep_trees = true;
+    // Retain `InfoTree` subtrees in an `.ofChoiceInfo` node in case of ambiguity.
     let body = move |m: &mut TermM<'_>| -> Result<Expr> {
         let mut msgs = Vec::new();
         for success in successes.iter() {
             let (tree_q, msg) = ambiguous_candidate_info(m, success, &et)?;
-            if let Some(tree) = tree_q.filter(|_| keep_trees) {
+            if let Some(tree) = tree_q {
                 crate::elab::info_tree::main::push_info_tree(m, tree);
             }
             msgs.push(msg);
@@ -3963,9 +3920,6 @@ pub fn elab_app_aux(
         )?;
         unreachable!("throwErrorAt returns no value")
     };
-    if !keep_trees {
-        return body(m);
-    }
     crate::elab::info_tree::main::with_info_context(m, body, move |_m| {
         Ok(Info::of_choice_info(ChoiceInfo::from_obj(
             ElabInfo::mk(anonymous, r#ref).into_obj(),
@@ -3974,8 +3928,8 @@ pub fn elab_app_aux(
 }
 
 /// One successful interpretation of an ambiguous application: its message `e : type` and its info
-/// trees (choice resolutions dropped) under a context and partial-term node, computed in the
-/// candidate's state without keeping it.
+/// trees (all of them) under a context and partial-term node, computed in the candidate's state
+/// without keeping it.
 fn ambiguous_candidate_info(
     m: &mut TermM<'_>,
     success: &Obj,
@@ -3988,8 +3942,8 @@ fn ambiguous_candidate_info(
     use lean_types::lean::core_m::{ContextApi as _, SavedStateApi as _, StateApi as _};
     use lean_types::lean::elab::info_tree::types::{
         CommandContextInfo, CommandContextInfoApi, ElabInfo, ElabInfoApi, Info, InfoApi,
-        InfoStateApi as _, InfoTree, InfoTreeApi, InfoTreeView, InfoView, PartialContextInfo,
-        PartialContextInfoApi, PartialTermInfo, PartialTermInfoApi,
+        InfoStateApi as _, InfoTree, InfoTreeApi, PartialContextInfo, PartialContextInfoApi,
+        PartialTermInfo, PartialTermInfoApi,
     };
     use lean_types::lean::elab::term::term_elab_m::{TermSavedState, TermSavedStateApi as _};
     use lean_types::lean::meta::basic::SavedStateApi as _;
@@ -4014,20 +3968,9 @@ fn ambiguous_candidate_info(
             crate::data::vocab::message_format::of_expr_port(ty),
         );
         let msg = crate::elab::term::term_elab_m::add_message_context_full(m.inner_mut(), msg);
-        let all = crate::data::data::persistent_array::to_array(
-            s.meta().core().to_state().info_state().trees(),
-        );
-        let kept: Vec<InfoTree> = all
-            .iter()
-            .filter(|t| {
-                let _ = t;
-
-                    !matches!(t.view(), InfoTreeView::Node { i, .. } if matches!(i.view(), InfoView::OfChoiceResolutionInfo { .. }))
-
-            })
-            .cloned()
-            .collect();
-        if kept.is_empty() {
+        // `if let some tree := s.meta.core.infoState.trees[0]? then … s.meta.core.infoState.trees`
+        let trees = s.meta().core().to_state().info_state().trees().clone();
+        if slean_rt::containers::persistent_array::PersistentArrayExt::size(&trees) == 0 {
             return Ok((None, msg));
         }
         let cold = m.inner().inner().ctx().to_cold().clone();
@@ -4059,9 +4002,7 @@ fn ambiguous_candidate_info(
                 lctx,
                 expected_type_q.clone(),
             )),
-            lean_obj::retype(crate::data::data::persistent_array::list_to_p_array(
-                lean_obj::retype(List::from_vec(kept)),
-            )),
+            trees,
         );
         Ok((
             Some(InfoTree::context(
@@ -6697,10 +6638,6 @@ pub fn elab_app_fn(
     overloaded: bool,
     acc: LArray<Obj>,
 ) -> Result<LArray<Obj>> {
-    // version-diff 4.35..4.36 (V4_36): add_choice_resolution_info records the choice from v4.36 only
-    // (`if_else_ge_4_36!`).
-    // Held on v4.37 (deprecated fields and dotted identifiers are reported there): Rust callers reach
-    // the compiled original.
     {
         use lean_types::OptionApi as _;
         use lean_types::lean::elab::term::term_elab_m::{ContextApi as _, LValApi as _};
@@ -6708,7 +6645,8 @@ pub fn elab_app_fn(
             &slean_init::core_data::init::prelude::syntax_get_kind(f.clone()),
             K_CHOICE.get(),
         ) {
-            // Choice nodes elaborate with `errToSorry := false`.
+            // Choice nodes elaborate with `errToSorry := false`:
+            // `f.getArgs.foldlM (init := acc) fun acc f => elabAppFn f … true acc`.
             let ctx = m.ctx().clone().with_err_to_sorry(false);
             return m.with_ctx(&ctx, |m| {
                 let mut acc = acc;
@@ -6716,8 +6654,7 @@ pub fn elab_app_fn(
                     .iter()
                     .cloned()
                     .collect();
-                for (idx, alt) in alts.into_iter().enumerate() {
-                    let start = acc.len();
+                for alt in alts {
                     acc = elab_app_fn(
                         m,
                         alt,
@@ -6730,16 +6667,6 @@ pub fn elab_app_fn(
                         true,
                         acc,
                     )?;
-                    // Record which alternative each new candidate stems from.
-                    let mut v: Vec<Obj> = acc.iter().cloned().collect();
-                    for c in v.iter_mut().skip(start) {
-                        *c = add_choice_resolution_info(
-                            f.clone(),
-                            Nat::from_u64(idx as u64),
-                            c.clone(),
-                        );
-                    }
-                    acc = LArray::from_vec(v);
                 }
                 Ok(acc)
             });

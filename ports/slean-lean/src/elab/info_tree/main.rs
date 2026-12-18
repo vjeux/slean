@@ -119,7 +119,7 @@ pub fn push_info_tree<M: InfoTreeM>(m: &mut M, t: InfoTree) {
 /// `pushInfoLeaf t`.
 pub fn push_info_leaf<M: InfoTreeM>(m: &mut M, t: Info) {
     // spec 023 FR8: in non-LSP batch mode, skip LSP-only leaves (`CompletionInfo`,
-    // `ChoiceResolutionInfo`, `ErrorNameInfo`, `UserWidgetInfo`) that no linter or `.ilean` reads.
+    // `ErrorNameInfo`, `UserWidgetInfo`) that no linter or `.ilean` reads.
     if crate::elab::info_tree::batch::elide_lsp_only_leaves()
         && crate::elab::info_tree::batch::is_lsp_only_leaf(&t)
     {
@@ -612,31 +612,6 @@ pub fn doc_info_format(
     )
 }
 
-/// `ChoiceResolutionInfo.format ctx info`.
-
-#[lean_obj::lean_export("Lean.Elab.ChoiceResolutionInfo.format")]
-pub fn choice_resolution_info_format(
-    ctx: lean_types::lean::elab::info_tree::types::ContextInfo,
-    info: lean_types::lean::elab::info_tree::types::ChoiceResolutionInfo,
-) -> Format {
-    use lean_types::lean::elab::info_tree::types::ChoiceResolutionInfoApi as _;
-    let stx = info.stx().clone();
-    let idx = info.chosen_alt_idx().clone();
-    let n = slean_init::core_data::init::prelude::syntax_get_num_args(&stx);
-    let kind = slean_init::core_data::init::prelude::syntax_get_kind(
-        slean_init::core_data::init::prelude::syntax_get_arg(&stx, &idx),
-    );
-    let f = fapp(
-        fapp(
-            fapp(ftext("[ChoiceResolution] alternative "), fnat(&idx)),
-            ftext(" of "),
-        ),
-        fnat(&n),
-    );
-    let f = fapp(fapp(fapp(f, ftext(" (")), fname(kind)), ftext(") @ "));
-    fapp(f, format_stx_range(ctx, &stx))
-}
-
 /// `FVarAliasInfo.format info`.
 #[lean_obj::lean_export("Lean.Elab.FVarAliasInfo.format")]
 pub fn fvar_alias_info_format(
@@ -755,10 +730,7 @@ pub fn info_format(
         V::OfChoiceInfo { i } => Ok(choice_info_format(ctx, i.clone())),
         V::OfDocInfo { i } => Ok(doc_info_format(ctx, i.clone())),
         V::OfDocElabInfo { i } => Ok(doc_elab_info_format(ctx, i.clone())),
-        _ => match info.view() {
-            V::OfChoiceResolutionInfo { i } => Ok(choice_resolution_info_format(ctx, i.clone())),
-            _ => unreachable!("Info has eighteen constructors"),
-        },
+        _ => unreachable!("Info has seventeen constructors"),
     }
 }
 
@@ -1734,19 +1706,8 @@ pub fn context_info_run_core_m(
     );
     let empty_cache_map =
         || lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
-    let recorded_deps: lean_obj::Obj = {
-        lean_types::compat::recorded_deps_mk(
-            lean_obj::LArray::new(),
-            crate::lean_globals::lean::data::options::EMPTY
-                .get()
-                .clone(),
-            lean_obj::LArray::new(),
-            Nat::from_u64(0),
-            Nat::from_u64(0),
-            Nat::from_u64(0),
-        )
-        .into_obj()
-    };
+    // v4.35.0's `Core.State` has no `recordedDeps` (`core_state_mk` ignores the argument).
+    let recorded_deps: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let st = lean_types::compat::core_state_mk(
         env,
         slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE.get().add(&Nat::from_u64(1)),

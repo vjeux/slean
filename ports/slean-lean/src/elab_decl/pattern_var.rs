@@ -9,7 +9,6 @@ use lean_obj::{LArray, LString, Nat, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax, TSyntaxApi};
 use lean_types::lean::declaration::{ConstantInfoView, ConstructorValApi};
 use lean_types::lean::elab::arg::{Arg, ArgView, NamedArg, NamedArgApi};
-use lean_types::lean::elab::info_tree::types::Info;
 use lean_types::lean::elab::match_alt_view::{MatchAltView, MatchAltViewApi};
 use lean_types::lean::elab::pattern_var::{Context, ContextApi, State, StateApi};
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
@@ -30,7 +29,6 @@ fn empty_state() -> State {
 
     State::mk(
         lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
-        LArray::new(),
         LArray::new(),
     )
 }
@@ -429,8 +427,7 @@ pub fn main(m: &mut M<'_>, k: &List<Name>, alt: MatchAltView) -> R<MatchAltView>
     Ok(alt.with_patterns(LArray::from_vec(patterns)))
 }
 
-/// `collectPatternVars alt`: the alternative's pattern variables and the updated alternative; the
-/// `choice` nodes the collector resolved are recorded in the info tree.
+/// `collectPatternVars alt`: the alternative's pattern variables and the updated alternative.
 #[lean_obj::lean_export("Lean.Elab.Term.collectPatternVars", boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn collect_pattern_vars(
     m: &mut TermM<'_>,
@@ -441,14 +438,6 @@ pub fn collect_pattern_vars(
         main(&mut sm.reborrow(), k, alt)
     });
     let alt = r?;
-
-    for info in s.choice_resolutions().iter() {
-        crate::elab::info_tree::main::push_info_leaf(
-            m,
-            Info::of_choice_resolution_info(info.clone()),
-        );
-    }
-
     Ok(Prod::new(s.vars().clone(), alt))
 }
 
@@ -589,8 +578,6 @@ fn set_arg(stx: Syntax, i: u64, a: Syntax) -> Syntax {
 /// pattern elaborator expects (holes as inaccessible terms, constructor applications completed).
 #[lean_obj::lean_export("Lean.Elab.Term.CollectPatternVars.collect", monad = CollectPatternVarsM, boxed)]
 pub fn collect(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
-    // version-diff 4.35..4.36 (V4_36): a `choice` node with a `structInst` alternative, see
-    // collect_choice (`if_else_ge_4_36!`).
     use crate::core::rt::CoreOps;
     use lean_types::lean::core_m::{
         ColdApi, ContextApi as CoreContextApi, StateApi as CoreStateApi,
@@ -748,27 +735,20 @@ fn collect_core(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
     collect_struct_inst(m, stx)
 }
 
-/// `collect` on a `choice` node: the `structInst` alternative when there is one, else every
-/// alternative, which must bind the same pattern variables.
+/// `collect` on a `choice` node: its `structInst` alternatives when it has some (a hack against
+/// Mathlib's set notation `{a, b}`), else every alternative; the alternatives must bind the same
+/// pattern variables, and the result is a `choice` node of the collected alternatives.
 fn collect_choice(m: &mut M<'_>, stx: Syntax) -> R<Syntax> {
-    let args: Vec<Syntax> = args(&stx).iter().cloned().collect();
-    if let Some(idx) = args.iter().position(|a| is_of_kind(a, K_STRUCT_INST.get())) {
-        use lean_types::lean::elab::info_tree::types::{
-            ChoiceResolutionInfo, ChoiceResolutionInfoApi,
-        };
-        let s2 = stx.clone();
-        m.state().update(|s| {
-            let crs = s
-                .choice_resolutions()
-                .clone()
-                .push(ChoiceResolutionInfo::mk(s2, Nat::from_u64(idx as u64)));
-            s.with_choice_resolutions(crs)
-        });
-
-        // version-diff 4.35..4.36 (V4_36): before v4.36 the `choice` node keeps only its
-        // `structInst` alternative, collected as the one alternative of a `choice` node.
-        return collect(m, args[idx].clone());
-    }
+    let args: Vec<Syntax> = {
+        let args: Vec<Syntax> = args(&stx).iter().cloned().collect();
+        if args.iter().any(|a| is_of_kind(a, K_STRUCT_INST.get())) {
+            args.into_iter()
+                .filter(|a| is_of_kind(a, K_STRUCT_INST.get()))
+                .collect()
+        } else {
+            args
+        }
+    };
     let state_saved = m.get_state();
     let first = args.first().cloned().unwrap_or_else(Syntax::missing);
     let arg0 = collect(m, first)?;

@@ -362,8 +362,6 @@ pub fn push_info_child(t: InfoTree, child: InfoTree) -> InfoTree {
 /// `Info.toElabInfo?`.
 #[lean_obj::lean_export("Lean.Elab.Info.toElabInfo?")]
 pub fn to_elab_info_q(i: Info) -> LOption<ElabInfo> {
-    // version-diff 4.35..4.36 (V4_36): `ofChoiceResolutionInfo` exists from v4.36 only: no other
-    // behavior.
     let e = match i.view() {
         InfoView::OfTacticInfo { i } => Some(i.to_elab_info()),
         InfoView::OfTermInfo { i } => Some(i.to_elab_info()),
@@ -412,10 +410,7 @@ pub fn info_stx(i: &Info) -> Syntax {
         InfoView::OfChoiceInfo { i } => i.to_elab_info().stx().clone(),
         InfoView::OfDocInfo { i } => i.to_elab_info().stx().clone(),
         InfoView::OfDocElabInfo { i } => i.to_elab_info().stx().clone(),
-        _ => match i.view() {
-            InfoView::OfChoiceResolutionInfo { i } => i.stx().clone(),
-            _ => unreachable!(),
-        },
+        _ => unreachable!(),
     }
 }
 
@@ -527,12 +522,7 @@ pub fn info_set_stx(stx: Syntax, i: Info) -> Info {
             i.clone()
                 .with_to_elab_info(elab_with_stx(i.to_elab_info(), stx)),
         ),
-        _ => match i.view() {
-            InfoView::OfChoiceResolutionInfo { i } => {
-                Info::of_choice_resolution_info(i.clone().with_stx(stx))
-            }
-            _ => unreachable!(),
-        },
+        _ => unreachable!(),
     }
 }
 

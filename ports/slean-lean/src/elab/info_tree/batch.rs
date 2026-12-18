@@ -12,8 +12,8 @@
 //!    linter is disabled in the current scope's `Options` (e.g. `-Dlinter.all=false` or
 //!    `set_option linter.all false`).
 //! 2. **Slim default batch mode** (even with default linters ON and `-i <file>.ilean` ON):
-//!    - Elides LSP-only leaves (`CompletionInfo`, `ChoiceResolutionInfo`, `ErrorNameInfo`,
-//!      `UserWidgetInfo`), which zero linters and zero `.ilean` readers inspect.
+//!    - Elides LSP-only leaves (`CompletionInfo`, `ErrorNameInfo`, `UserWidgetInfo`), which zero
+//!      linters and zero `.ilean` readers inspect.
 //!    - Elides `TacticInfo`'s `mctxBefore`, `goalsBefore`, and `goalsAfter` snapshots when no
 //!      tactic-before-state linter (`linter.tacticCheckInstances`,
 //!      `linter.extra.unnecessarySeqFocus`, `autoTry.*`) or custom linter is active — keeping
@@ -203,8 +203,8 @@ pub fn apply_command_policy(policy: CommandPolicy, auto_elided: bool) -> Command
     }
 }
 
-/// Whether LSP-only info leaves (`CompletionInfo`, `ChoiceResolutionInfo`, `ErrorNameInfo`,
-/// `UserWidgetInfo`) may be skipped on this thread right now.
+/// Whether LSP-only info leaves (`CompletionInfo`, `ErrorNameInfo`, `UserWidgetInfo`) may be
+/// skipped on this thread right now.
 #[inline]
 pub fn elide_lsp_only_leaves() -> bool {
     BATCH_ACTIVE.load(Ordering::Relaxed) > 0
@@ -215,12 +215,12 @@ pub fn elide_lsp_only_leaves() -> bool {
 /// Whether `Info` is an LSP-only leaf that no built-in linter and no `.ilean` builder inspects.
 #[inline]
 pub fn is_lsp_only_leaf(info: &Info) -> bool {
-    match info.view() {
+    matches!(
+        info.view(),
         InfoView::OfCompletionInfo { .. }
-        | InfoView::OfErrorNameInfo { .. }
-        | InfoView::OfUserWidgetInfo { .. } => true,
-        _ => matches!(info.view(), InfoView::OfChoiceResolutionInfo { .. }),
-    }
+            | InfoView::OfErrorNameInfo { .. }
+            | InfoView::OfUserWidgetInfo { .. }
+    )
 }
 
 /// Whether `TacticInfo`'s `mctxBefore`, `goalsBefore`, and `goalsAfter` snapshots may be elided

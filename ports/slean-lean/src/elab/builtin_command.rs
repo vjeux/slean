@@ -651,39 +651,31 @@ pub fn elab_exit(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     Ok(())
 }
 
-/// `elabChoiceAux choiceStx i`: the first alternative from `i` on whose elaborator accepts it
-/// (recorded as the choice node's resolution).
+/// `elabChoiceAux cmds i`: the first of `cmds` from `i` on whose elaborator accepts it.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.elabChoiceAux",
     boxed
 )]
-pub fn elab_choice_aux(m: &mut CommandM<'_>, choice_stx: Syntax, i: Nat) -> CommandResult<()> {
-    if !(i < slean_init::core_data::init::prelude::syntax_get_num_args(&choice_stx)) {
+pub fn elab_choice_aux(
+    m: &mut CommandM<'_>,
+    cmds: &lean_obj::LArray<Syntax>,
+    i: Nat,
+) -> CommandResult<()> {
+    // `if h : i < cmds.size then … else throwUnsupportedSyntax`
+    let Some(cmd) = i
+        .to_u64()
+        .and_then(|k| usize::try_from(k).ok())
+        .and_then(|k| cmds.get(k))
+        .cloned()
+    else {
         return Err(crate::elab::exception::unsupported_syntax_exception());
-    }
-    let r = (|| -> CommandResult<()> {
-        crate::elab::command::elab_command(
-            m,
-            slean_init::core_data::init::prelude::syntax_get_arg(&choice_stx, &i),
-        )?;
-
-        use lean_types::lean::elab::info_tree::types::{
-            ChoiceResolutionInfo, ChoiceResolutionInfoApi, Info, InfoApi,
-        };
-        let info = Info::of_choice_resolution_info(ChoiceResolutionInfo::mk(
-            choice_stx.clone(),
-            i.clone(),
-        ));
-        crate::elab::info_tree::main::push_info_leaf(m, info);
-
-        Ok(())
-    })();
-    match r {
+    };
+    match crate::elab::command::elab_command(m, cmd) {
         Ok(()) => Ok(()),
         // `catchInternalId unsupportedSyntaxExceptionId`.
         Err(ex) => {
             if crate::elab::exception::is_unsupported_syntax_exception(&ex) {
-                elab_choice_aux(m, choice_stx, i.add(&Nat::from_u64(1)))
+                elab_choice_aux(m, cmds, i.add(&Nat::from_u64(1)))
             } else {
                 Err(ex)
             }
@@ -700,8 +692,9 @@ pub fn elab_choice_aux(m: &mut CommandM<'_>, choice_stx: Syntax, i: Nat) -> Comm
     selection = "119:35-119:45"
 )]
 #[lean_obj::lean_export("Lean.Elab.Command.elabChoice", boxed)]
-pub fn elab_choice(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
-    elab_choice_aux(m, stx, Nat::from_u64(0))
+pub fn elab_choice(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
+    let cmds = slean_init::core_data::init::prelude::syntax_get_args(stx);
+    elab_choice_aux(m, &cmds, Nat::from_u64(0))
 }
 
 /// `throwNoScope`: the error for `end` with no open scope.
