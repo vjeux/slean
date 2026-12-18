@@ -395,6 +395,64 @@ impl<K: Pooled> Drop for LazySeen<K> {
     }
 }
 
+thread_local! {
+    static MEMO_POOL: std::cell::RefCell<Vec<FxHashMap<ExprId, ExprId>>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// A rebuilding traversal's memo (a term visited, its result), made only after its first
+/// visits as [`LazySeen`]'s record is, from a pool of the thread's emptied memos: a memo made for
+/// each traversal hashed every node of a small one and grew and rehashed again in a large one
+/// (`inst` and `instantiate_level_params`: 2.3% of Mathlib's Data/Matrix/Basic). A term visited
+/// twice before the memo exists is rebuilt twice, to the same term.
+pub(crate) struct LazyMemo {
+    visits: u32,
+    memo: Option<FxHashMap<ExprId, ExprId>>,
+}
+
+impl LazyMemo {
+    pub(crate) fn new() -> Self {
+        LazyMemo {
+            visits: 0,
+            memo: None,
+        }
+    }
+
+    /// The result recorded for `e`.
+    #[inline]
+    pub(crate) fn get(&self, e: ExprId) -> Option<ExprId> {
+        self.memo.as_ref().and_then(|m| m.get(&e).copied())
+    }
+
+    /// Records `r` as `e`'s result, once the first visits are past.
+    #[inline]
+    pub(crate) fn insert(&mut self, e: ExprId, r: ExprId) {
+        self.visits += 1;
+        if self.visits <= LazySeen::<ExprId>::UNRECORDED {
+            return;
+        }
+        self.memo
+            .get_or_insert_with(|| MEMO_POOL.with(|p| p.borrow_mut().pop()).unwrap_or_default())
+            .insert(e, r);
+    }
+}
+
+impl Drop for LazyMemo {
+    fn drop(&mut self) {
+        if let Some(mut m) = self.memo.take()
+            && m.capacity() <= LazySeen::<ExprId>::POOLED_ROOM
+        {
+            m.clear();
+            MEMO_POOL.with(|p| {
+                let mut p = p.borrow_mut();
+                if p.len() < LazySeen::<ExprId>::POOLED {
+                    p.push(m);
+                }
+            });
+        }
+    }
+}
+
 /// An unassigned expression metavariable of a question.
 #[derive(Clone, Debug)]
 pub struct MVarDecl {
@@ -1288,19 +1346,16 @@ pub fn inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
     if chk.ctx.mctx().nothing_assigned() {
         return e;
     }
-    let mut memo = FxHashMap::default();
-    inst_rec(chk, e, &mut memo)
+    inst_rec(chk, e, &mut LazyMemo::new())
 }
 
-fn inst_rec<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    e: ExprId,
-    memo: &mut FxHashMap<ExprId, ExprId>,
-) -> ExprId {
+/// `inst_rec`'s term: `e` itself when nothing under it changed (`instantiateMVars` keeps an
+/// unchanged term as it is, `updateApp!` and the like), else interned from its new children.
+fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut LazyMemo) -> ExprId {
     if !chk.st.expr(e).has_mvar() {
         return e;
     }
-    if let Some(&r) = memo.get(&e) {
+    if let Some(r) = memo.get(e) {
         return r;
     }
     let r = match chk.st.expr_view(e) {
@@ -1325,38 +1380,76 @@ fn inst_rec<C: ArenaCtx>(
         ExprView::App(..) => {
             let mut args = Vec::new();
             let f = chk.st.app_spine(e, &mut args);
-            let args: Vec<ExprId> = args.iter().map(|&a| inst_rec(chk, a, memo)).collect();
+            let new_args: Vec<ExprId> = args.iter().map(|&a| inst_rec(chk, a, memo)).collect();
             if let Some(v) = chk.ctx.mctx().value(f) {
                 let v = inst_rec(chk, v, memo);
-                beta_rev(chk, v, &args, true)
+                beta_rev(chk, v, &new_args, true)
             } else {
-                let f = inst_rec(chk, f, memo);
-                chk.st.mk_apps(f, &args)
+                let f2 = inst_rec(chk, f, memo);
+                // The spine's applications before the first argument that changed are kept.
+                let kept = if f2 == f {
+                    args.iter()
+                        .zip(&new_args)
+                        .take_while(|(a, b)| a == b)
+                        .count()
+                } else {
+                    0
+                };
+                if kept == args.len() {
+                    e
+                } else {
+                    let head = if kept == 0 {
+                        f2
+                    } else {
+                        let mut h = e;
+                        for _ in kept..args.len() {
+                            h = chk.st.expr(h).app_fn();
+                        }
+                        h
+                    };
+                    chk.st.mk_apps(head, &new_args[kept..])
+                }
             }
         }
         ExprView::Lam(n, t, b, bi) => {
-            let (t, b) = (inst_rec(chk, t, memo), inst_rec(chk, b, memo));
-            chk.st.mk_lam(n, t, b, bi)
+            let (t2, b2) = (inst_rec(chk, t, memo), inst_rec(chk, b, memo));
+            if (t2, b2) == (t, b) {
+                e
+            } else {
+                chk.st.mk_lam(n, t2, b2, bi)
+            }
         }
         ExprView::Pi(n, t, b, bi) => {
-            let (t, b) = (inst_rec(chk, t, memo), inst_rec(chk, b, memo));
-            chk.st.mk_pi(n, t, b, bi)
+            let (t2, b2) = (inst_rec(chk, t, memo), inst_rec(chk, b, memo));
+            if (t2, b2) == (t, b) {
+                e
+            } else {
+                chk.st.mk_pi(n, t2, b2, bi)
+            }
         }
         ExprView::Let(n, t, v, b, nd) => {
-            let (t, v, b) = (
+            let (t2, v2, b2) = (
                 inst_rec(chk, t, memo),
                 inst_rec(chk, v, memo),
                 inst_rec(chk, b, memo),
             );
-            chk.st.mk_let(n, t, v, b, nd)
+            if (t2, v2, b2) == (t, v, b) {
+                e
+            } else {
+                chk.st.mk_let(n, t2, v2, b2, nd)
+            }
         }
         ExprView::MData(m, x) => {
-            let x = inst_rec(chk, x, memo);
-            chk.st.mk_mdata(m, x)
+            let x2 = inst_rec(chk, x, memo);
+            if x2 == x { e } else { chk.st.mk_mdata(m, x2) }
         }
         ExprView::Proj(sn, i, x) => {
-            let x = inst_rec(chk, x, memo);
-            chk.st.mk_proj(sn, i, x)
+            let x2 = inst_rec(chk, x, memo);
+            if x2 == x {
+                e
+            } else {
+                chk.st.mk_proj(sn, i, x2)
+            }
         }
         _ => e,
     };

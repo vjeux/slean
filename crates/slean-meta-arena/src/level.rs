@@ -4,7 +4,6 @@
 //! metavariable (`solveSelfMax`, `decLevel?` of one) or postpone a constraint declines.
 
 use crate::{ArenaCtx, decline, inst_level};
-use rustc_hash::FxHashMap;
 use slean_kernel::{Checker, R};
 use slean_term::{
     ExprId, ExprView, LevelId, LevelView, NameId, NameView, Terms as _, TermsMut as _,
@@ -225,7 +224,8 @@ pub(crate) fn instantiate_params<C: ArenaCtx>(
 }
 
 /// `Expr.instantiateLevelParams e ps ls` (`instantiateLevelParamsCore`): the universes of
-/// every sort and constant with a parameter by [`instantiate_params`].
+/// every sort and constant with a parameter by [`instantiate_params`]. A term whose universes do
+/// not change is kept as it is (`update*!`).
 pub(crate) fn instantiate_level_params<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
@@ -237,18 +237,18 @@ pub(crate) fn instantiate_level_params<C: ArenaCtx>(
         e: ExprId,
         ps: &[NameId],
         ls: &[LevelId],
-        memo: &mut FxHashMap<ExprId, ExprId>,
+        memo: &mut crate::LazyMemo,
     ) -> ExprId {
         if !chk.st.expr(e).has_level_param() {
             return e;
         }
-        if let Some(&r) = memo.get(&e) {
+        if let Some(r) = memo.get(e) {
             return r;
         }
         let r = match chk.st.expr_view(e) {
             ExprView::Sort(l) => {
                 let l2 = instantiate_params(chk, l, ps, ls);
-                chk.st.mk_sort(l2)
+                if l2 == l { e } else { chk.st.mk_sort(l2) }
             }
             ExprView::Const(c, us) => {
                 let v: Vec<LevelId> = chk.st.levels(us).to_vec();
@@ -256,36 +256,60 @@ pub(crate) fn instantiate_level_params<C: ArenaCtx>(
                     .iter()
                     .map(|&l| instantiate_params(chk, l, ps, ls))
                     .collect();
-                let us = chk.st.intern_levels(&w);
-                chk.st.mk_const(c, us)
+                if w == v {
+                    e
+                } else {
+                    let us = chk.st.intern_levels(&w);
+                    chk.st.mk_const(c, us)
+                }
             }
             ExprView::App(f, a) => {
-                let (f, a) = (go(chk, f, ps, ls, memo), go(chk, a, ps, ls, memo));
-                chk.st.mk_app(f, a)
+                let (f2, a2) = (go(chk, f, ps, ls, memo), go(chk, a, ps, ls, memo));
+                if (f2, a2) == (f, a) {
+                    e
+                } else {
+                    chk.st.mk_app(f2, a2)
+                }
             }
             ExprView::Lam(n, t, b, bi) => {
-                let (t, b) = (go(chk, t, ps, ls, memo), go(chk, b, ps, ls, memo));
-                chk.st.mk_lam(n, t, b, bi)
+                let (t2, b2) = (go(chk, t, ps, ls, memo), go(chk, b, ps, ls, memo));
+                if (t2, b2) == (t, b) {
+                    e
+                } else {
+                    chk.st.mk_lam(n, t2, b2, bi)
+                }
             }
             ExprView::Pi(n, t, b, bi) => {
-                let (t, b) = (go(chk, t, ps, ls, memo), go(chk, b, ps, ls, memo));
-                chk.st.mk_pi(n, t, b, bi)
+                let (t2, b2) = (go(chk, t, ps, ls, memo), go(chk, b, ps, ls, memo));
+                if (t2, b2) == (t, b) {
+                    e
+                } else {
+                    chk.st.mk_pi(n, t2, b2, bi)
+                }
             }
             ExprView::Let(n, t, v, b, nd) => {
-                let (t, v, b) = (
+                let (t2, v2, b2) = (
                     go(chk, t, ps, ls, memo),
                     go(chk, v, ps, ls, memo),
                     go(chk, b, ps, ls, memo),
                 );
-                chk.st.mk_let(n, t, v, b, nd)
+                if (t2, v2, b2) == (t, v, b) {
+                    e
+                } else {
+                    chk.st.mk_let(n, t2, v2, b2, nd)
+                }
             }
             ExprView::MData(m, x) => {
-                let x = go(chk, x, ps, ls, memo);
-                chk.st.mk_mdata(m, x)
+                let x2 = go(chk, x, ps, ls, memo);
+                if x2 == x { e } else { chk.st.mk_mdata(m, x2) }
             }
             ExprView::Proj(sn, i, x) => {
-                let x = go(chk, x, ps, ls, memo);
-                chk.st.mk_proj(sn, i, x)
+                let x2 = go(chk, x, ps, ls, memo);
+                if x2 == x {
+                    e
+                } else {
+                    chk.st.mk_proj(sn, i, x2)
+                }
             }
             _ => e,
         };
@@ -295,7 +319,7 @@ pub(crate) fn instantiate_level_params<C: ArenaCtx>(
     if ps.is_empty() || ls.is_empty() {
         return e;
     }
-    go(chk, e, ps, ls, &mut FxHashMap::default())
+    go(chk, e, ps, ls, &mut crate::LazyMemo::new())
 }
 
 /// `mkLevelIMax' u v` (the kernel's [`slean_kernel::mk_level_imax_prime`]).
