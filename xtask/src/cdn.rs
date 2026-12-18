@@ -693,10 +693,21 @@ fn plan(
     if !remote.release {
         actions.push(Action::CreateRelease {
             title: format!("slean-cdn {}", channel.tag()),
-            notes: format!(
-                "Prebuilt slean databases for Lean {} ({}), database format {}, value store layout {}, channel revision {} (spec 035). Fetched by slean; see index.json.",
-                channel.lean_version, channel.lean_githash, channel.format, channel.layout, channel.revision
-            ),
+            notes: if channel.pack != 0 {
+                format!(
+                    "Prebuilt slean package packs for Lean {} ({}), pack revision {}, channel revision {} (spec 035 FR22). Fetched by slean; see index.json.",
+                    channel.lean_version, channel.lean_githash, channel.pack, channel.revision
+                )
+            } else {
+                format!(
+                    "Prebuilt slean databases for Lean {} ({}), database format {}, value store layout {}, channel revision {} (spec 035). Fetched by slean; see index.json.",
+                    channel.lean_version,
+                    channel.lean_githash,
+                    channel.format,
+                    channel.layout,
+                    channel.revision
+                )
+            },
         });
     }
     let mut grew = remote.index.is_none();
