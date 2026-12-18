@@ -2634,6 +2634,7 @@ pub fn with_persistent_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
             }
             None => (false, frozen.local(), None),
         };
+        meta_locals_follow_overlay(kept);
         let mut chk = slean_kernel::Checker::with_ctx_on(st, &known.env, ctx, seed);
         chk.set_loader(&loading);
         let room =
@@ -3453,6 +3454,23 @@ mod tests {
         adopt_imports(&mut known, Obj::boxed(2));
         assert_eq!(known.next_serial, 0, "other imports: afresh");
     }
+
+    /// spec 014 FR15: the Meta checker's loaded constants are named by its overlay's ids: a check on
+    /// an emptied overlay drops those of the overlay before (a later session looked them up in the
+    /// new overlay, out of its bounds), a check on the kept overlay keeps them.
+    #[test]
+    fn an_emptied_overlay_drops_the_constants_loaded_on_the_one_before() {
+        let local = (NameId(0x8000_002c), Obj::boxed(0));
+        META_LOCALS.with(|v| v.borrow_mut().push(local.clone()));
+        meta_locals_follow_overlay(true);
+        assert_eq!(take_meta_locals().len(), 1, "the kept overlay keeps them");
+        META_LOCALS.with(|v| v.borrow_mut().push(local));
+        meta_locals_follow_overlay(false);
+        assert!(
+            take_meta_locals().is_empty(),
+            "an emptied overlay drops them"
+        );
+    }
 }
 
 thread_local! {
@@ -3460,6 +3478,16 @@ thread_local! {
     /// objects they were decoded from.
     static META_LOCALS: std::cell::RefCell<Vec<(NameId, Obj)>> =
         const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The constants [`take_meta_locals`] gives are named by the overlay's ids: a check on an emptied
+/// overlay (another store's, or none kept) drops those of the overlay before, which a session
+/// continued later would otherwise look up in the new one (a check that leaves before taking them,
+/// a declined question, hands them on).
+fn meta_locals_follow_overlay(kept: bool) {
+    if !kept {
+        META_LOCALS.with(|v| v.borrow_mut().clear());
+    }
 }
 
 /// This file's constants (and constants' values) the Meta checker loaded on this thread since
