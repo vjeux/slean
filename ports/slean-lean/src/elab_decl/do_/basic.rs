@@ -3213,11 +3213,11 @@ pub mod lean_consts {
         pap fn p_l_lean_core_instmonadcorem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__0___boxed" / 5;
         pap fn p_l_lean_core_instmonadcorem_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__1___boxed" / 7;
         pap fn p_l_lean_elab_do_instinhabiteddoelemcont_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Do_instInhabitedDoElemCont_default___lam__0___boxed" / 8;
-        pap fn p_l_lean_elab_do_instinhabiteddoops_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Do_instInhabitedDoOps_default___lam__0___boxed" / 10;
-        pap fn p_l_lean_elab_do_instinhabiteddoops_default_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Do_instInhabitedDoOps_default___lam__1___boxed" / 12;
-        pap fn p_l_lean_elab_do_instinhabiteddoops_default_lam_2_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Do_instInhabitedDoOps_default___lam__2" / 1;
-        pap fn p_l_lean_elab_do_instinhabiteddoops_default_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Do_instInhabitedDoOps_default___lam__3___boxed" / 8;
-        pap fn p_l_lean_elab_do_instinhabiteddoops_default_lam_4_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Do_instInhabitedDoOps_default___lam__4___boxed" / 9;
+        pap fn p_l_lean_elab_do_instinhabiteddoops_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Do_instInhabitedDoOps_default___lam__0___boxed" / 9;
+        pap fn p_l_lean_elab_do_instinhabiteddoops_default_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Do_instInhabitedDoOps_default___lam__1___boxed" / 8;
+        pap fn p_l_lean_elab_do_instinhabiteddoops_default_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Do_instInhabitedDoOps_default___lam__2___boxed" / 1;
+        pap fn p_l_lean_elab_do_instinhabiteddoops_default_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Do_instInhabitedDoOps_default___lam__3___boxed" / 12;
+        pap fn p_l_lean_elab_do_instinhabiteddoops_default_lam_4_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Do_instInhabitedDoOps_default___lam__4___boxed" / 10;
         pap fn p_l_lean_elab_do_insttomessagedatamutvar_lam_0_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Do_instToMessageDataMutVar___lam__0" / 3;
         pap fn p_l_lean_meta_instmonadlctxmetam_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instMonadLCtxMetaM___lam__0___boxed" / 5;
         pap fn p_l_lean_meta_instmonadmetam_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instMonadMetaM___lam__0___boxed" / 7;
@@ -3250,17 +3250,17 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedDoOps", module = "Lean.Elab.Do.Basic")] pub c_l_lean_elab_do_instinhabiteddoops "Lean.Elab.Do.instInhabitedDoOps" = { c_l_lean_elab_do_instinhabiteddoops_default() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedDoOps.default", module = "Lean.Elab.Do.Basic")] pub c_l_lean_elab_do_instinhabiteddoops_default "Lean.Elab.Do.instInhabitedDoOps.default" = {
-        let v324_x_1 = c_l_lean_elab_do_instinhabiteddoops_default_closed_4();
-        let v324_x_2 = obj(p_l_lean_elab_do_instinhabiteddoops_default_lam_3_boxed_0());
-        let v324_x_3 = obj(p_l_lean_elab_do_instinhabiteddoops_default_lam_2_0());
-        let v324_x_4 = obj(p_l_lean_elab_do_instinhabiteddoops_default_lam_1_boxed_0());
-        let v324_x_5 = obj(p_l_lean_elab_do_instinhabiteddoops_default_lam_0_boxed_0());
+        let v324_x_1 = c_l_lean_elab_do_instinhabiteddoops_default_closed_0();
+        let v324_x_2 = obj(p_l_lean_elab_do_instinhabiteddoops_default_lam_1_boxed_0());
+        let v324_x_3 = obj(p_l_lean_elab_do_instinhabiteddoops_default_lam_2_boxed_0());
+        let v324_x_4 = obj(p_l_lean_elab_do_instinhabiteddoops_default_lam_3_boxed_0());
+        let v324_x_5 = obj(p_l_lean_elab_do_instinhabiteddoops_default_lam_4_boxed_0());
         ctor(0, [v324_x_5.clone(), v324_x_4.clone(), v324_x_3.clone(), v324_x_2.clone(), v324_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_elab_do_instinhabiteddoops_default_closed_4 "Lean.Elab.Do.instInhabitedDoOps.default._closed_4" = { obj(p_l_lean_elab_do_instinhabiteddoops_default_lam_4_boxed_0()) } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_elab_do_instinhabiteddoops_default_closed_0 "Lean.Elab.Do.instInhabitedDoOps.default._closed_0" = { obj(p_l_lean_elab_do_instinhabiteddoops_default_lam_0_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedReturnCont", module = "Lean.Elab.Do.Basic")] pub c_l_lean_elab_do_instinhabitedreturncont "Lean.Elab.Do.instInhabitedReturnCont" = { c_l_lean_elab_do_instinhabitedreturncont_default() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Do.instInhabitedReturnCont.default", module = "Lean.Elab.Do.Basic")] pub c_l_lean_elab_do_instinhabitedreturncont_default "Lean.Elab.Do.instInhabitedReturnCont.default" = {
-        let v325_x_1 = c_l_lean_elab_do_instinhabiteddoops_default_closed_4();
+        let v325_x_1 = c_l_lean_elab_do_instinhabiteddoops_default_closed_0();
         let v325_x_2 = c_l_lean_elab_do_instinhabiteddoelemcont_default_closed_3();
         ctor(0, [v325_x_2.clone(), v325_x_1.clone()], 0).finish()
     } }
