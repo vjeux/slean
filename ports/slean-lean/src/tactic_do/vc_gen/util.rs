@@ -42,47 +42,6 @@ tactic_do_name! {
     EQ_REFL = "Eq.refl",
 }
 
-/// `synthInstanceOpt? cls xs`: the class application `@cls x₁ … xₙ` completed to an instance,
-/// with all of the class's arguments.
-pub fn synth_instance_opt_q(
-    m: &mut MetaM<'_>,
-    cls: &Name,
-    xs: &[Option<Expr>],
-) -> MetaResult<Option<(Vec<Expr>, Expr)>> {
-    m.with_new_mctx_depth(false, |m| {
-        let c = calls::mk_const_with_fresh_mvar_levels(m, cls.clone())?;
-        let c_ty = m.infer_type(c.clone())?;
-        let (args, _, _) = calls::forall_meta_telescope_reducing(m, c_ty, None)?;
-        if xs.len() > args.len() {
-            return throw_error(
-                m,
-                m!(
-                    "synthInstanceOpt?: too many arguments for `",
-                    cls.clone(),
-                    "`"
-                ),
-            );
-        }
-        for (arg, x) in args.iter().zip(xs.iter()) {
-            if let Some(x) = x
-                && !m.is_def_eq(arg.clone(), x.clone())?
-            {
-                return Ok(None);
-            }
-        }
-        let Some(inst) = calls::synth_instance_q(m, crate::tactic_do::util::mk_app_n(c, &args))?
-        else {
-            return Ok(None);
-        };
-        let args: Vec<Expr> = args.into_iter().map(|a| m.instantiate_mvars(a)).collect();
-        let inst = m.instantiate_mvars(inst);
-        if inst.has_expr_mvar() || args.iter().any(|a| a.has_expr_mvar()) {
-            return Ok(None);
-        }
-        Ok(Some((args, inst)))
-    })
-}
-
 /// `goal.replaceTargetDefEqFast targetNew`: `goal` assigned a fresh synthetic opaque goal for the
 /// definitionally equal `targetNew`.
 pub fn replace_target_def_eq_fast(
@@ -491,6 +450,7 @@ pub fn simp_goal_telescope(
 /// The generated entries' signatures (their `#[lean_export]` attributes).
 pub mod exports {
     use super::*;
+    use lean_types::Option as LOption;
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.processHypotheses", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     pub fn process_hypotheses(
@@ -509,21 +469,6 @@ pub mod exports {
         crate::tactic_do::util::init();
         super::simp_goal_telescope(v, &goal)
     }
-    use lean_types::{Option as LOption, Prod};
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.synthInstanceOpt?", boxed)]
-    pub fn synth_instance_opt_q(
-        m: &mut MetaM<'_>,
-        cls: Name,
-        xs: LArray<LOption<Expr>>,
-    ) -> MetaResult<LOption<Prod<LArray<Expr>, Expr>>> {
-        let xs: Vec<Option<Expr>> = xs.iter().map(|x| x.get().cloned()).collect();
-        Ok(LOption::from_option(
-            super::synth_instance_opt_q(m, &cls, &xs)?
-                .map(|(a, i)| Prod::new(LArray::from_vec(a), i)),
-        ))
-    }
-
     #[lean_obj::lean_export("Lean.MVarId.replaceTargetDefEqFast", boxed)]
     pub fn replace_target_def_eq_fast(
         m: &mut MetaM<'_>,

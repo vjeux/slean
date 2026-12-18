@@ -4742,7 +4742,6 @@ lean_obj::lean_module_init! {
             "Init.Prelude",
             "Init.Tactics",
             "Lean.Meta.Basic",
-            "Lean.Meta.Match.MatcherInfo",
             "Init.Internal.Order.Basic",
             "Std.Internal.Order.OfProp",
             "Std.Internal.Order.PreservesSup",
@@ -4767,8 +4766,6 @@ lean_obj::lean_module_init! {
         steps [
             builtin l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_expandDefContract___regBuiltin_Lean_Elab_Tactic_Do_expandDefContract__1 "Lean.Elab.Tactic.Do.expandDefContract" Declare,
             builtin l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_expandDefContract___regBuiltin_Lean_Elab_Tactic_Do_expandDefContract_docString__3 "Lean.Elab.Tactic.Do.expandDefContract" DocString,
-            builtin l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_elabContractEPosts___regBuiltin_Lean_Elab_Tactic_Do_elabContractEPosts__1 "Lean.Elab.Tactic.Do.elabContractEPosts" Declare,
-            builtin l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_elabContractEPosts___regBuiltin_Lean_Elab_Tactic_Do_elabContractEPosts_docString__3 "Lean.Elab.Tactic.Do.elabContractEPosts" DocString,
             builtin l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_elabContractNotice___regBuiltin_Lean_Elab_Tactic_Do_elabContractNotice__1 "Lean.Elab.Tactic.Do.elabContractNotice" Declare,
             builtin l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_elabContractNotice___regBuiltin_Lean_Elab_Tactic_Do_elabContractNotice_docString__3 "Lean.Elab.Tactic.Do.elabContractNotice" DocString,
             builtin l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_elabDoAssertion___regBuiltin_Lean_Elab_Tactic_Do_elabDoAssertion__1 "Lean.Elab.Tactic.Do.elabDoAssertion" Declare,
@@ -5004,7 +5001,7 @@ lean_obj::lean_module_init! {
         steps [
             init l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_initFn_00___x40_Lean_Elab_Tactic_Do_VCGen_Basic_540456248____hygCtx___hyg_2_,
             init l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_initFn_00___x40_Lean_Elab_Tactic_Do_VCGen_Basic_4153898153____hygCtx___hyg_2_,
-            init l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_initFn_00___x40_Lean_Elab_Tactic_Do_VCGen_Basic_1636623291____hygCtx___hyg_4_ -> l_Lean_Elab_Tactic_Do_mvcgen_warning,
+            init l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_initFn_00___x40_Lean_Elab_Tactic_Do_VCGen_Basic_848192991____hygCtx___hyg_4_ -> l_Lean_Elab_Tactic_Do_mvcgen_warning,
             exported l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_instEvalExprConfig,
         ];
     }
@@ -5907,9 +5904,6 @@ lean_obj::lean_module_init! {
     "Lean.Elab.Tactic.VCGen.Entails" {
         imports ["Lean.Elab.Tactic.VCGen.Context", "Lean.Elab.Tactic.VCGen.RuleCache"];
     }
-    "Lean.Elab.Tactic.VCGen.ExcessArgsFrame" {
-        imports ["Lean.Meta.Basic", "Lean.Meta.AppBuilder", "Std.Internal.Order.Heyting"];
-    }
     "Lean.Elab.Tactic.VCGen.FrameProc" {
         imports [
             "Lean.Elab.Tactic.VCGen.WPApp",
@@ -5951,9 +5945,7 @@ lean_obj::lean_module_init! {
         imports [
             "Lean.Meta.Sym.Apply",
             "Std.Internal.Order.Heyting",
-            "Std.Internal.Order.FrameClosure",
             "Lean.Meta.Sym.Simp.Rewrite",
-            "Lean.Elab.Tactic.VCGen.ExcessArgsFrame",
         ];
         steps [exported l_Lean_Elab_Tactic_VCGen_latticeOps];
     }
@@ -5973,8 +5965,6 @@ lean_obj::lean_module_init! {
             "Lean.Elab.Tactic.Do.VCGen.Split",
             "Lean.Elab.Tactic.VCGen.Context",
             "Lean.Elab.Tactic.VCGen.Reduce",
-            "Lean.Elab.Tactic.VCGen.Util",
-            "Lean.Elab.Tactic.VCGen.ExcessArgsFrame",
         ];
         meta [
             "Init.Internal.Order.Basic",

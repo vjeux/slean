@@ -1,6 +1,7 @@
-//! `Lean.Elab.Tactic.Do.ConjunctivePre` (`Lean/Elab/Tactic/Do/ConjunctivePre.lean`): whether a
-//! `@[spec]` theorem's precondition is conjunctive in its schematic postconditions, so `vcgen`
-//! applies it directly, without frame inference.
+//! Port of Lean v4.35.0's `Lean.Elab.Tactic.Do.ConjunctivePre`
+//! (`Lean/Elab/Tactic/Do/ConjunctivePre.lean`): whether a `@[spec]` theorem's precondition is
+//! conjunctive in its schematic postconditions, so `vcgen` applies it directly, without frame
+//! inference.
 
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
@@ -8,9 +9,7 @@ use crate::tactic_do::util::name_eq;
 use crate::tactic_do_name;
 use lean_obj::Nat;
 use lean_types::init::prelude::Name;
-use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
-use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
@@ -23,11 +22,6 @@ tactic_do_name! {
     IINF = "Lean.Order.iInf",
     HIMP = "Lean.Order.himp",
     PROD_FST = "Prod.fst",
-    PROD_SND = "Prod.snd",
-    PROD_MK = "Prod.mk",
-    ITE = "ite",
-    DITE = "dite",
-    COND = "cond",
     BINDER_NAME_HINT = "binderNameHint",
 }
 
@@ -99,112 +93,78 @@ pub fn occurs_mvar(mvar_ids: &[MVarId], e: &Expr) -> bool {
     go(mvar_ids, e)
 }
 
-/// `conjunctiveArgs? env c`: the arity of a conjunctive head and the positions of its
-/// conjunctive arguments.
-pub fn conjunctive_args_q(env: &LeanEnvironment, c: &Name) -> Option<(usize, Vec<usize>)> {
-    conjunctive_args_opt_env_q(Some(env), c)
-}
-
-pub fn conjunctive_args_opt_env_q(
-    env: Option<&LeanEnvironment>,
-    c: &Name,
-) -> Option<(usize, Vec<usize>)> {
-    let table: [(&Name, usize, &[usize]); 12] = [
-        (MEET.get(), 4, &[2, 3]),
-        (AND.get(), 2, &[0, 1]),
-        (IINF.get(), 4, &[3]),
-        (HIMP.get(), 4, &[3]),
-        (WP.get(), 10, &[8, 9]),
-        (PROD_FST.get(), 3, &[2]),
-        (PROD_SND.get(), 3, &[2]),
-        (PROD_MK.get(), 4, &[2, 3]),
-        (ITE.get(), 5, &[3, 4]),
-        (DITE.get(), 5, &[3, 4]),
-        (COND.get(), 4, &[2, 3]),
-        // `binderNameHint v b e` is definitionally `e`.
-        (BINDER_NAME_HINT.get(), 6, &[5]),
-    ];
-    for (n, arity, conj) in table.iter() {
-        if name_eq(n, c) {
-            return Some((*arity, conj.to_vec()));
-        }
-    }
-    let env = env?;
-    let info = crate::meta_match::match_::matcher_info::env_entries::get_matcher_info_core_q(
-        env.clone(),
-        c.clone(),
-    );
-    let info = info.get()?;
-    let num_params = nat_usize(info.num_params());
-    let num_discrs = nat_usize(info.num_discrs());
-    let num_alts = info.alt_infos().len();
-    let first_alt = num_params + 1 + num_discrs;
-    Some((
-        num_params + 1 + num_discrs + num_alts,
-        (first_alt..first_alt + num_alts).collect(),
-    ))
-}
-
-fn nat_usize(n: &Nat) -> usize {
-    n.to_small().unwrap_or(usize::MAX)
-}
-
-/// `isConjunctiveIn env qs e`: whether every occurrence of `qs` in `e` lies in a conjunctive
-/// context.
-pub fn is_conjunctive_in(env: &LeanEnvironment, qs: &[MVarId], e: &Expr) -> bool {
-    is_conjunctive_in_opt_env(Some(env), qs, e)
-}
-
-pub fn is_conjunctive_in_opt_env(env: Option<&LeanEnvironment>, qs: &[MVarId], e: &Expr) -> bool {
+/// `isConjunctiveIn qs e` (v4.35.0): whether `e` is conjunctive in the metavariables `qs`, as a
+/// sufficient syntactic condition: every occurrence lies in a `wp` postcondition or exception
+/// postcondition, a `⊓`/`∧`/`⨅` operand, a `⇨` consequent, a `Prod.fst` projection, an
+/// application `Q a⋯` (`qs`-free arguments), or under a `λ` (`qs`-free binder type).
+pub fn is_conjunctive_in(qs: &[MVarId], e: &Expr) -> bool {
     if !occurs_mvar(qs, e) {
         return true;
     }
     match e.view() {
-        ExprView::Mdata { expr, .. } => is_conjunctive_in_opt_env(env, qs, expr),
+        ExprView::Mdata { expr, .. } => is_conjunctive_in(qs, expr),
         ExprView::Lam {
             binder_type, body, ..
-        }
-        | ExprView::ForallE {
-            binder_type, body, ..
-        } => !occurs_mvar(qs, binder_type) && is_conjunctive_in_opt_env(env, qs, body),
-        _ => {
-            let args = crate::tactic_do::util::get_app_args(e);
-            match crate::tactic_do::util::get_app_fn(e).view() {
-                ExprView::Mvar { mvar_id } => {
-                    qs.iter().any(|m| m == mvar_id) && args.iter().all(|a| !occurs_mvar(qs, a))
-                }
-                ExprView::Const { decl_name, .. } => {
-                    match conjunctive_args_opt_env_q(env, decl_name) {
-                        Some((arity, conj)) => {
-                            arity <= args.len()
-                                && (0..args.len()).all(|i| {
-                                    if conj.contains(&i) {
-                                        is_conjunctive_in_opt_env(env, qs, &args[i])
-                                    } else {
-                                        !occurs_mvar(qs, &args[i])
-                                    }
-                                })
-                        }
-                        None => false,
-                    }
-                }
-                _ => false,
+        } => !occurs_mvar(qs, binder_type) && is_conjunctive_in(qs, body),
+        _ => match crate::tactic_do::util::get_app_fn(e).view() {
+            ExprView::Mvar { mvar_id } => {
+                qs.iter().any(|m| m == mvar_id)
+                    && crate::tactic_do::util::get_app_args(e)
+                        .iter()
+                        .all(|a| !occurs_mvar(qs, a))
             }
-        }
+            // `binderNameHint v b e` is definitionally `e` (`e.getArg! 5`).
+            ExprView::Const { decl_name, .. } if name_eq(decl_name, BINDER_NAME_HINT.get()) => {
+                let n = crate::tactic_do::util::get_app_args(e).len();
+                let body =
+                    crate::data::vocab::expr_odb::get_arg_bang(e, &Nat::small(5), &Nat::small(n));
+                is_conjunctive_in(qs, &body)
+            }
+            // `Prod.fst` is a `⊓`-morphism: its exception-stack argument stays in a `⊓`-context,
+            // the rest must be `qs`-free.
+            ExprView::Const { decl_name, .. } if name_eq(decl_name, PROD_FST.get()) => {
+                let args = crate::tactic_do::util::get_app_args(e);
+                match args.get(2) {
+                    Some(s) => {
+                        is_conjunctive_in(qs, s)
+                            && (0..args.len()).all(|i| i == 2 || !occurs_mvar(qs, &args[i]))
+                    }
+                    None => false,
+                }
+            }
+            _ => {
+                if let Some(a) = match_expr(e, MEET.get(), 4) {
+                    is_conjunctive_in(qs, &a[2]) && is_conjunctive_in(qs, &a[3])
+                } else if let Some(a) = match_expr(e, IINF.get(), 4) {
+                    is_conjunctive_in(qs, &a[3])
+                } else if let Some(a) = match_expr(e, AND.get(), 2) {
+                    is_conjunctive_in(qs, &a[0]) && is_conjunctive_in(qs, &a[1])
+                } else if let Some(a) = match_expr(e, HIMP.get(), 4) {
+                    !occurs_mvar(qs, &a[2]) && is_conjunctive_in(qs, &a[3])
+                } else if let Some(a) = match_expr(e, WP.get(), 10) {
+                    !occurs_mvar(qs, &a[7])
+                        && is_conjunctive_in(qs, &a[8])
+                        && is_conjunctive_in(qs, &a[9])
+                } else {
+                    false
+                }
+            }
+        },
     }
 }
 
-/// `isConjunctiveInPosts concl binders`: whether the precondition of the spec
-/// `∀ binders, concl` is conjunctive in its schematic postconditions.
+/// `isConjunctiveInPosts concl binders`: whether the spec's precondition is conjunctive in its
+/// schematic postconditions (`Q` and/or `E`): each occurs only in conjunctive contexts, and in no
+/// premise nor in the program.
 pub fn is_conjunctive_in_posts(
     m: &mut MetaM<'_>,
     concl: &Expr,
     binders: &[Expr],
 ) -> MetaResult<bool> {
-    let Some((pre, prog, post, eposts)) = spec_components_q(concl) else {
+    let Some((pre, prog, post, epost)) = spec_components_q(concl) else {
         return Ok(false);
     };
-    let qs: Vec<MVarId> = [post, eposts]
+    let qs: Vec<MVarId> = [post, epost]
         .iter()
         .filter_map(|e| match crate::data::vocab::expr3::eta(e.clone()).view() {
             ExprView::Mvar { mvar_id } => Some(mvar_id.clone()),
@@ -223,8 +183,7 @@ pub fn is_conjunctive_in_posts(
             return Ok(false);
         }
     }
-    let env = m.env();
-    Ok(is_conjunctive_in(&env, &qs, &pre))
+    Ok(is_conjunctive_in(&qs, &pre))
 }
 
 /// The generated entries' signatures (their `#[lean_export]` attributes).
@@ -243,10 +202,10 @@ pub mod exports {
         use lean_types::ProdApi;
         crate::tactic_do::util::init();
         lean_types::Option::from_option(super::spec_components_q(&concl).map(
-            |(pre, prog, post, eposts)| {
+            |(pre, prog, post, epost)| {
                 lean_types::Prod::new(
                     pre,
-                    lean_types::Prod::new(prog, lean_types::Prod::new(post, eposts)),
+                    lean_types::Prod::new(prog, lean_types::Prod::new(post, epost)),
                 )
             },
         ))
@@ -263,30 +222,13 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.ConjunctivePre.0.Lean.Elab.Tactic.VCGen.SpecAttr.conjunctiveArgs?"
-    )]
-    pub fn conjunctive_args_q(
-        env: LeanEnvironment,
-        c: Name,
-    ) -> lean_types::Option<lean_types::Prod<Nat, lean_types::List<Nat>>> {
-        use lean_types::ProdApi;
-        crate::tactic_do::util::init();
-        lean_types::Option::from_option(super::conjunctive_args_q(&env, &c).map(|(arity, conj)| {
-            lean_types::Prod::new(
-                Nat::small(arity),
-                lean_types::List::from_vec(conj.into_iter().map(Nat::small).collect()),
-            )
-        }))
-    }
-
-    #[lean_obj::lean_export(
         "_private.Lean.Elab.Tactic.Do.ConjunctivePre.0.Lean.Elab.Tactic.VCGen.SpecAttr.isConjunctiveIn",
         boxed
     )]
-    pub fn is_conjunctive_in(env: LeanEnvironment, qs: LArray<MVarId>, e: Expr) -> bool {
+    pub fn is_conjunctive_in(qs: LArray<MVarId>, e: Expr) -> bool {
         crate::tactic_do::util::init();
         let qs: Vec<MVarId> = qs.iter().cloned().collect();
-        super::is_conjunctive_in(&env, &qs, &e)
+        super::is_conjunctive_in(&qs, &e)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.isConjunctiveInPosts", boxed)]

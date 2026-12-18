@@ -61,7 +61,7 @@ tactic_do_name! {
     PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
     TOP = "Lean.Order.top",
     OF_TOP_LE_PROP = "Lean.Order.of_top_le_prop",
-    LE_PROP_OF_RIGHT = "Lean.Order.le_prop_of_right",
+    LE_OF_RIGHT = "Lean.Order.le_of_right",
     STD_WP_WP = "Std.WP.WP.wp",
     MEET = "Lean.Order.meet",
     OF_PROP = "Lean.Order.CompleteLattice.ofProp",
@@ -352,7 +352,7 @@ pub fn lifted_hyp_q(
         };
         let prf = calls::mk_app_m(
             meta_v(v),
-            LE_PROP_OF_RIGHT.get(),
+            LE_OF_RIGHT.get(),
             &[pre.clone(), rhs.clone(), decl_to_expr(&hyp)],
         )?;
         calls::assign(meta_v(v), goal, prf);

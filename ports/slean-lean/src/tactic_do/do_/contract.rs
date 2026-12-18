@@ -1,9 +1,8 @@
-//! `Lean.Elab.Tactic.Do.Contract` (`Lean/Elab/Tactic/Do/Contract.lean`): `def` contracts
-//! (`given`/`requires`/`ensures`/`throws` clauses) and the `assert` do-element.
+//! Port of Lean v4.35.0's `Lean.Elab.Tactic.Do.Contract` (`Lean/Elab/Tactic/Do/Contract.lean`):
+//! `def` contracts (`given`/`requires`/`ensures` clauses) and the `assert` do-element.
 //!
 //! Stays compiled: the macros `expandDefContract` and `extractSpecSection` (`MacroM` has no
-//! handle), `elabContractEPosts` and `simpOnlyWith` (they run `Meta.simp` with its default
-//! `Stats`), and `elabDoAssertion` (a `DoElab`).
+//! handle) and `elabDoAssertion` (a `DoElab`).
 
 use crate::m;
 use crate::tactic_do::util::{arg, get_args, is_of_kind, null_kind, set_arg};
@@ -122,148 +121,23 @@ pub fn mk_contract_notice(val: &Syntax) -> Syntax {
 }
 
 /// `elabContractNotice`: warns about the experimental status of each contract clause the notice
-/// carries.
+/// carries (v4.35.0: each `optional` clause node, its keyword the clause's first atom).
 pub fn elab_contract_notice(c: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
-    let mut groups = get_args(stx);
-    groups.pop();
-    for group in groups {
-        for clause in get_args(&group) {
-            let kw = arg(&clause, 0);
-            let msg = m!(
-                "`",
-                crate::data::vocab::message_format::string_to_message_data_port(get_atom_val(&kw)),
-                "` clause"
-            );
-            warn_intrinsic_experimental(c, &kw, msg)?;
+    let mut clauses = get_args(stx);
+    clauses.pop();
+    for clause in clauses {
+        if is_none(&clause) {
+            continue;
         }
+        let kw = arg(&arg(&clause, 0), 0);
+        let msg = m!(
+            "`",
+            crate::data::vocab::message_format::string_to_message_data_port(get_atom_val(&kw)),
+            "` clause"
+        );
+        warn_intrinsic_experimental(c, &kw, msg)?;
     }
     Ok(())
-}
-
-tactic_do_name! {
-    EPOST_SLOT_SET = "Std.WP.EPostSlot.set",
-    PROD_FST_BOT = "Lean.Order.Prod.fst_bot",
-    PROD_SND_BOT = "Lean.Order.Prod.snd_bot",
-    ESTACK_END_BOT_EQ = "Std.WP.EStackEnd.bot_eq",
-}
-
-/// `simpOnlyWith names e`: `Meta.simp` on `e` with exactly the lemmas `names`.
-pub fn simp_only_with(
-    m: &mut lean_types::monad::TermM<'_>,
-    names: &[Name],
-    e: &Expr,
-) -> Result<Expr, Exception> {
-    use lean_types::ProdApi;
-    use lean_types::lean::meta::tactic::simp::types::ResultApi as SimpResultApi;
-    let mut thms =
-        crate::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT
-            .get()
-            .clone();
-    for n in names {
-        thms = crate::simp::simp_theorems::exports::add_const(
-            m.inner_mut(),
-            thms,
-            n.clone(),
-            true,
-            false,
-            lean_obj::Nat::small(1000),
-        )?;
-    }
-    let congr = crate::simp::simp_congr_theorems::exports::get_simp_congr_theorems_core(
-        m.inner_mut().inner_mut(),
-    )?;
-    let ctx = crate::simp::types::exports::mk_context(
-        m.inner_mut(),
-        slean_init::lean_globals::init::meta_types::INST_INHABITED_CONFIG_DEFAULT
-            .get()
-            .clone(),
-        LArray::from_vec(vec![thms]),
-        congr,
-        crate::lean_globals::lean::data::options::EMPTY
-            .get()
-            .clone(),
-    )?;
-    let r = crate::simp::main::exports::meta_simp(
-        m.inner_mut(),
-        e.clone(),
-        ctx,
-        LArray::new(),
-        lean_types::Option::none(),
-        &crate::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
-            .get()
-            .clone(),
-    )?;
-    Ok(r.fst().expr().clone())
-}
-
-/// `elabContractEPosts`: `contract_eposts% e` elaborated with its `EPostSlot.set` applications
-/// unfolded and the projections of `⊥` simplified (`e` itself when nothing unfolds).
-pub fn elab_contract_e_posts(
-    m: &mut lean_types::monad::TermM<'_>,
-    stx: &Syntax,
-    expected_type_q: Option<&Expr>,
-) -> Result<Expr, Exception> {
-    use crate::meta::basic::MetaOps;
-    use lean_obj::Value;
-    use lean_obj::closure::Closure;
-    use lean_types::monad::TermFamily;
-    crate::elab::term::term_elab_m::try_postpone_if_none_or_mvar(
-        m,
-        lean_types::Option::from_option(expected_type_q.cloned()),
-    )?;
-    if let Some(et) = expected_type_q {
-        let et = m.inner_mut().instantiate_mvars(et.clone());
-        if crate::data::vocab::expr::has_expr_mvar(&et) {
-            crate::elab::term::term_elab_m::try_postpone(m)?;
-        }
-    }
-    let (arg1, exp) = (arg(stx, 1), expected_type_q.cloned());
-    let k = Closure::from_monadic_fn_local::<TermFamily>(0, move |m, _| {
-        crate::elab::term::term_elab_m::elab_term(
-            m,
-            arg1.clone(),
-            lean_types::Option::from_option(exp.clone()),
-            true,
-            true,
-        )
-        .map(Value::into_obj)
-        .map_err(Value::into_obj)
-    });
-    let e: Expr = ::lean_obj::retype(crate::elab::synthetic_m_vars::with_synthesize_imp(
-        m,
-        k.into_obj(),
-        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
-    )?);
-    let e = m.inner_mut().instantiate_mvars(e);
-    // `Meta.transform e (post := …)`: MetaM's transform (the post step reads only MetaM).
-    let e2 = crate::meta::transform::transform(
-        m.inner_mut(),
-        &e,
-        &mut crate::meta::transform::meta_continue,
-        &mut |m, e| {
-            if crate::data::vocab::expr::is_app_of(e, EPOST_SLOT_SET.get()) {
-                let r = crate::meta::whnf::exports::unfold_proj_inst_q(m, e.clone())?;
-                if let Some(e2) = r.get() {
-                    return Ok(crate::meta::transform::Step::Visit(e2.clone()));
-                }
-            }
-            Ok(crate::meta::transform::Step::Continue(None))
-        },
-        false,
-        false,
-    )?;
-    if slean_leanobj::expr_eq::expr_eqv(&e2, &e) {
-        return Ok(e);
-    }
-    simp_only_with(
-        m,
-        &[
-            PROD_FST_BOT.get().clone(),
-            PROD_SND_BOT.get().clone(),
-            ESTACK_END_BOT_EQ.get().clone(),
-        ],
-        &e2,
-    )
 }
 
 crate::tactic_do_name! {
@@ -469,18 +343,12 @@ crate::tactic_do_name! {
     KIND_CONTRACT_DECL_VAL = "Lean.Parser.Command.contractDeclVal",
     KIND_REQUIRES_CLAUSE = "Lean.Parser.Command.requiresClause",
     KIND_ENSURES_CLAUSE = "Lean.Parser.Command.ensuresClause",
-    KIND_THROWS_CLAUSE = "Lean.Parser.Command.throwsClause",
     KIND_BASIC_FUN_C = "Lean.Parser.Term.basicFun",
     KIND_FUN_C = "Lean.Parser.Term.fun",
     KIND_APP_C = "Lean.Parser.Term.app",
-    KIND_PAREN_C = "Lean.Parser.Term.paren",
-    KIND_HYGIENIC_LPAREN = "Lean.Parser.Term.hygienicLParen",
-    KIND_HYGIENE_INFO = "hygieneInfo",
     KIND_HOLE_C = "Lean.Parser.Term.hole",
     KIND_TOP = "Lean.Order.term⊤",
-    KIND_BOT = "Lean.Order.term⊥",
-    KIND_CONTRACT_E_POSTS = "Lean.Parser.Term.contractEPosts",
-    KIND_TRIPLE_EXCEPT_POST = "Std.WP.tripleExceptPost",
+    KIND_TRIPLE_NOTATION = "Std.WP.tripleNotation",
     KIND_TACTIC_SKIP = "Lean.Parser.Tactic.skip",
     KIND_TACTIC_PAREN_C = "Lean.Parser.Tactic.paren",
     KIND_CMD_IN = "Lean.Parser.Command.in",
@@ -517,13 +385,9 @@ crate::tactic_do_name! {
     KIND_TERMINATION_SUFFIX = "Lean.Parser.Termination.suffix",
     KIND_NULL_C = "null",
     NAME_STD_WP_TRIPLE = "Std.WP.Triple",
-    NAME_EPOST_SLOT_SET = "Std.WP.EPostSlot.set",
     NAME_SPEC_SUFFIX = "spec",
     NAME_NS_STD_WP = "Std.WP",
     NAME_NS_LEAN_ORDER = "Lean.Order",
-    NAME_NS_LEAN_ELAB_TACTIC_DO = "Lean.Elab.Tactic.Do",
-    NAME_NS_LEAN_PARSER_COMMAND = "Lean.Parser.Command",
-    NAME_NS_LEAN = "Lean",
 }
 
 /// The `MacroM` quotation context: `getRef`'s source info and identifiers with the context's
@@ -579,7 +443,7 @@ impl<'c> MacroQuot<'c> {
     }
 }
 
-/// `expandDefContract stx` (the `def … given … requires … ensures … throws …` macro): the plain
+/// `expandDefContract stx` (the `def … given … requires … ensures …` macro): the plain
 /// `def` plus the `vcgen`-proved `@[spec] theorem f.spec`, after the contract notice.
 pub fn expand_def_contract(
     stx: &Syntax,
@@ -611,15 +475,16 @@ pub fn expand_def_contract(
     let given = arg(&val, 0);
     let requires = arg(&val, 1);
     let ensures = arg(&val, 2);
-    let throws = arg(&val, 3);
-    if is_none(&given)
-        && is_none(&requires)
-        && is_none(&ensures)
-        && slean_init::core_data::init::prelude::syntax_get_num_args(&throws).to_small() == Some(0)
-    {
-        return (Err(unsupported()), st);
+    // Without clauses, the contract-carrying value is replaced by its inner `declVal`.
+    if is_none(&given) && is_none(&requires) && is_none(&ensures) {
+        let out = slean_init::core_data::init::syntax::syntax_set_arg(
+            stx.clone(),
+            &n(1),
+            slean_init::core_data::init::syntax::syntax_set_arg(decl.clone(), &n(3), arg(&val, 3)),
+        );
+        return (Ok(out), st);
     }
-    let (spec_step_q, stripped_val) = match extract_spec_section(arg(&val, 4), ctx) {
+    let (spec_step_q, stripped_val) = match extract_spec_section(arg(&val, 3), ctx) {
         Ok(r) => r,
         Err(e) => return (Err(e), st),
     };
@@ -643,17 +508,15 @@ pub fn expand_def_contract(
             given.clone()
         } else if !is_none(&requires) {
             requires.clone()
-        } else if !is_none(&ensures) {
-            ensures.clone()
         } else {
-            throws.clone()
+            ensures.clone()
         };
         let r = slean_init::core_data::init::prelude::replace_ref(&at, ctx.r#ref());
         return (
             Err(MacroException::error(
                 r,
                 lean_obj::LString::new(
-                    "`given`/`requires`/`ensures`/`throws` contracts elaborate to a `vcgen`-proved specification theorem; add `import Std.WP` to use them.",
+                    "`given`/`requires`/`ensures` contracts elaborate to a `vcgen`-proved specification theorem; add `import Std.WP` to use them.",
                 ),
             )),
             st,
@@ -743,72 +606,9 @@ pub fn expand_def_contract(
         }
         q.fun_basic(f)
     };
-    // `throwsStx.getArgs.foldrM (init := ← `(⊥))`: each clause's `set` application at the clause.
-    let mut eposts = q.node(KIND_BOT.get(), vec![q.atom("⊥")]);
-    let clauses: Vec<Syntax> = slean_init::core_data::init::prelude::syntax_get_args(&throws)
-        .iter()
-        .cloned()
-        .collect();
-    for clause in clauses.iter().rev() {
-        if !slean_init::core_data::init::prelude::syntax_is_of_kind(
-            clause.clone(),
-            KIND_THROWS_CLAUSE.get(),
-        ) {
-            return (Err(unsupported()), st);
-        }
-        let f = arg(clause, 1);
-        if !slean_init::core_data::init::prelude::syntax_is_of_kind(
-            f.clone(),
-            KIND_BASIC_FUN_C.get(),
-        ) {
-            return (Err(unsupported()), st);
-        }
-        let cref = slean_init::core_data::init::prelude::replace_ref(clause, ctx.r#ref());
-        let cq = MacroQuot::new(ctx, &cref);
-        let opens = [
-            NAME_NS_LEAN_ELAB_TACTIC_DO.get(),
-            NAME_NS_LEAN_ORDER.get(),
-            NAME_NS_STD_WP.get(),
-            NAME_NS_LEAN_PARSER_COMMAND.get(),
-            NAME_NS_LEAN.get(),
-        ]
-        .iter()
-        .map(|ns| Preresolved::namespace((*ns).clone()))
-        .collect();
-        let hyg = cq.node(
-            KIND_HYGIENE_INFO.get(),
-            vec![cq.ident("", &Name::anonymous(), opens)],
-        );
-        let lparen = cq.node(KIND_HYGIENIC_LPAREN.get(), vec![cq.atom("("), hyg]);
-        let paren = cq.node(
-            KIND_PAREN_C.get(),
-            vec![lparen, cq.fun_basic(f), cq.atom(")")],
-        );
-        eposts = cq.node(
-            KIND_APP_C.get(),
-            vec![
-                slean_init::core_data::init::meta::defs::mk_c_ident(
-                    NAME_EPOST_SLOT_SET.get().clone(),
-                )
-                .raw()
-                .clone(),
-                cq.null(vec![paren, eposts]),
-            ],
-        );
-    }
-    let none = lean_types::init::prelude::SourceInfo::none();
-    let gadget = Syntax::node(
-        none.clone(),
-        KIND_CONTRACT_E_POSTS.get().clone(),
-        lean_obj::LArray::from_vec(vec![
-            slean_init::core_data::init::prelude::mk_atom(lean_obj::LString::new(
-                "contract_eposts%",
-            )),
-            eposts,
-        ]),
-    );
+    // `⦃ $pre ⦄ $fId $args* ⦃ $post ⦄` (`Std.WP.tripleNotation`, no `(m := …)` ascription).
     let triple = q.node(
-        KIND_TRIPLE_EXCEPT_POST.get(),
+        KIND_TRIPLE_NOTATION.get(),
         vec![
             q.atom("⦃"),
             pre,
@@ -817,11 +617,10 @@ pub fn expand_def_contract(
             q.node(KIND_APP_C.get(), vec![f_id.clone(), q.null(args)]),
             q.atom("⦃"),
             post,
-            q.atom(";"),
-            gadget,
             q.atom("⦄"),
         ],
     );
+    let none = lean_types::init::prelude::SourceInfo::none();
     let f_str = slean_init::core_data::init::data::to_string::name::name_to_string(f_name, true);
     let msg_str = format!(
         "unproved verification conditions for the contract of `{}{}",
@@ -1026,14 +825,14 @@ pub mod exports {
 
     use super::*;
 
-    /// Expand a `def` carrying `given`/`requires`/`ensures`/`throws` clauses into the plain `def`
-    /// plus a spec theorem `@[spec] theorem f.spec : ∀ xs, ⦃P⦄ f args ⦃fun b => Q; E⦄` proved by
-    /// `vcgen`. A `where finally | spec => steps` section supplies `grind`-mode steps for the
-    /// verification conditions `finish` leaves open.
+    /// Expand a `def` carrying `given`/`requires`/`ensures` clauses into the plain `def` plus a spec
+    /// theorem `@[spec] theorem f.spec : ∀ xs, ⦃P⦄ f args ⦃fun b => Q⦄` proved by `vcgen`. A
+    /// `where finally | spec => steps` section supplies `grind`-mode steps for the verification conditions
+    /// `finish` leaves open.
     #[lean_obj::builtin_macro(
         "Lean.Parser.Command.declaration",
         decl = "Lean.Elab.Tactic.Do.expandDefContract",
-        lean_src = "Lean/Elab/Tactic/Do/Contract.lean:92",
+        lean_src = "Lean/Elab/Tactic/Do/Contract.lean:91",
         doc
     )]
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.expandDefContract", boxed)]
@@ -1079,42 +878,10 @@ pub mod exports {
         }
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.Contract.0.Lean.Elab.Tactic.Do.simpOnlyWith",
-        boxed
-    )]
-    pub fn simp_only_with(
-        m: &mut lean_types::monad::TermM<'_>,
-        names: &LArray<Name>,
-        e: Expr,
-    ) -> Result<Expr, Exception> {
-        crate::tactic_do::util::init();
-        let names: Vec<Name> = names.iter().cloned().collect();
-        super::simp_only_with(m, &names, &e)
-    }
-
-    /// Elaborating `contract_eposts% e` unfolds the `EPostSlot.set` applications and `⊥` in `e`, e.g.
-    /// to an `estack⟨...⟩` expression. Used in the expansion of `throws` clauses to yield simpler specs.
-    #[lean_obj::builtin_term_elab(
-        "Lean.Parser.Term.contractEPosts",
-        decl = "Lean.Elab.Tactic.Do.elabContractEPosts",
-        lean_src = "Lean/Elab/Tactic/Do/Contract.lean:196",
-        doc
-    )]
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.elabContractEPosts", boxed)]
-    pub fn elab_contract_e_posts(
-        m: &mut lean_types::monad::TermM<'_>,
-        stx: &Syntax,
-        expected_type_q: lean_types::Option<Expr>,
-    ) -> Result<Expr, Exception> {
-        crate::tactic_do::util::init();
-        super::elab_contract_e_posts(m, stx, expected_type_q.get())
-    }
-
     #[lean_obj::builtin_do_elem_elab(
         "Lean.Parser.Term.doAssertion",
         decl = "Lean.Elab.Tactic.Do.elabDoAssertion",
-        lean_src = "Lean/Elab/Tactic/Do/Contract.lean:230"
+        lean_src = "Lean/Elab/Tactic/Do/Contract.lean:167"
     )]
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.elabDoAssertion", boxed)]
     pub fn elab_do_assertion(
@@ -1180,12 +947,11 @@ pub mod exports {
         super::mk_contract_notice(val)
     }
 
-    /// Report the experimental status of each contract clause the notice carries, in a slight
-    /// command-level misuse of a `contractDeclVal` node. Does not change the environment.
+    /// Report the experimental status of each contract clause the notice carries.
     #[lean_obj::builtin_command_elab(
         "Lean.Parser.Command.contractDeclVal",
         decl = "Lean.Elab.Tactic.Do.elabContractNotice",
-        lean_src = "Lean/Elab/Tactic/Do/Contract.lean:220",
+        lean_src = "Lean/Elab/Tactic/Do/Contract.lean:159",
         doc
     )]
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.elabContractNotice", boxed)]

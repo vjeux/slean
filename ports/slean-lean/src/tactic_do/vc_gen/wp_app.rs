@@ -42,8 +42,8 @@ pub fn pred(info: &WPApp) -> Expr {
     arg(info, 2)
 }
 
-/// `WPApp.EPosts info`.
-pub fn eposts(info: &WPApp) -> Expr {
+/// `WPApp.EPred info` (the exception postcondition type).
+pub fn e_pred(info: &WPApp) -> Expr {
     arg(info, 3)
 }
 
@@ -120,9 +120,9 @@ pub mod exports {
         super::pred(info)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.EPosts", boxed)]
-    pub fn eposts(info: &WPApp) -> Expr {
-        super::eposts(info)
+    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.EPred", boxed)]
+    pub fn e_pred(info: &WPApp) -> Expr {
+        super::e_pred(info)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.WPApp.instWP", boxed)]

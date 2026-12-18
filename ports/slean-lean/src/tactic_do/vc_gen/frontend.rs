@@ -5,7 +5,6 @@
 //! `TermElabM` state: `runTacticM`, `mkContext`, `parseInvariantMap`, `elabFrameDB`,
 //! `elabUntilPattern`, `elabVCGen`, …) and the `Sym.Simp` method builders.
 
-use super::util::synth_instance_opt_q;
 use super::wp_app::{is_wp_app_q, prog_ty};
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
@@ -21,14 +20,26 @@ tactic_do_name! {
     TRIPLE = "Std.WP.Triple",
 }
 
-/// `isWPMonad m`: whether `m` carries a `WPMonad m _ _` instance.
+/// `isWPMonad m` (v4.35.0): whether `m` carries a `WPMonad m _ _` instance: `WPMonad` applied to
+/// fresh metavariables, the first unified with `m`, then instance search (at default transparency,
+/// failures read as `false`).
 pub fn is_wp_monad(m: &mut MetaM<'_>, mo: &Expr) -> MetaResult<bool> {
+    use crate::tactic::calls;
     m.with_transparency(
         lean_types::init::meta_types::TransparencyMode::Default,
         |m| {
             lean_obj::except::try_catch(
                 m,
-                |m| Ok(synth_instance_opt_q(m, WP_MONAD.get(), &[Some(mo.clone())])?.is_some()),
+                |m| {
+                    let wpm = calls::mk_const_with_fresh_mvar_levels(m, WP_MONAD.get().clone())?;
+                    let ty = m.infer_type(wpm.clone())?;
+                    let (args, _, _) = calls::forall_meta_telescope_reducing(m, ty, None)?;
+                    if !m.is_def_eq(args[0].clone(), mo.clone())? {
+                        return Ok(false);
+                    }
+                    let app = crate::tactic_do::util::mk_app_n(wpm, &args);
+                    Ok(calls::synth_instance_q(m, app)?.is_some())
+                },
                 |_, _| Ok(false),
             )
         },
@@ -546,7 +557,7 @@ pub fn elab_sym_simp_parts(
         )
     });
     let pre = simproc_and_then(simp_control, arrow);
-    let cfg = EvalStepConfig::mk(lean_obj::Nat::small(255), true);
+    let cfg = EvalStepConfig::mk(lean_obj::Nat::small(255));
     let eval_ground: SimprocFn = std::rc::Rc::new(move |d, e| {
         crate::sym::simp::eval_ground::eval_ground(d, cfg.max_exponent(), e)
     });
@@ -560,7 +571,7 @@ pub fn elab_sym_simp_parts(
                 lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
             lean_types::lean::meta::discr_tree::types::DiscrTree::mk(lean_obj::Value::from_obj(lean_obj::Value::into_obj(root)))
         };
-        let mut thms = Theorems::mk(empty_tree(), empty_tree());
+        let mut thms = Theorems::mk(empty_tree());
         for thm in extra_thms {
             thms = crate::sym::simp::theorems::theorems_insert(thms, thm);
         }
@@ -1452,7 +1463,6 @@ fn grind_config_no_clean() -> lean_types::init::grind::config::Config {
         true,
         true,
         true,
-        false,
         true,
         n(100000),
         n(1024),

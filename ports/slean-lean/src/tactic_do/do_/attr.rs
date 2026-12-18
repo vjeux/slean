@@ -2140,7 +2140,7 @@ pub mod lean_consts {
         let v446_x_6 = boxed(1);
         let v453_x_2 = obj(p_l_lean_elab_tactic_do_specattr_mkspecattr_lam_1_boxed_6(v446_x_6.clone(), v446_x_5.clone(), v446_x_4.clone(), v446_x_3.clone(), v446_x_2.clone(), v446_x_1.clone()));
         let v452_x_1 = 1u8;
-        let v452_x_2 = s("Marks Hoare triple specifications and simp theorems for use with `vcgen`");
+        let v452_x_2 = s("Marks Hoare triple specifications and simp theorems for use with `mvcgen` tactics");
         let v452_x_3 = c_l_lean_elab_tactic_do_specattr_mkspecattr_closed_5();
         let v448_x_1 = s("mkSpecAttr");
         let v448_x_2 = s("SpecAttr");

@@ -1,13 +1,11 @@
-//! `Lean.Elab.Tactic.VCGen.RuleConstruction` (`Lean/Elab/Tactic/VCGen/RuleConstruction.lean`):
+//! Port of Lean v4.35.0's `Lean.Elab.Tactic.VCGen.RuleConstruction` (`Lean/Elab/Tactic/VCGen/RuleConstruction.lean`):
 //! backward rules built from spec theorems and frame operators, with no knowledge of `VCGenM`.
 //!
 //! Stays compiled: `mkBackwardRuleForSplit` (over the monad-generic `SplitInfo.withAbstract` and
 //! `splitWith`).
 
-use super::excess_args_frame as eaf;
 use super::spec_db::spec_theorem_instantiate;
-use super::util::synth_instance_opt_q;
-use super::wp_app::{eposts as wp_eposts, inst_wp, pred, prog_ty, strip_args_n, value};
+use super::wp_app::{e_pred as wp_e_pred, inst_wp, pred, prog_ty, strip_args_n, value};
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
@@ -30,7 +28,6 @@ use lean_types::lean::expr::{Expr, ExprApi, ExprView};
 use lean_types::lean::meta::basic::{AbstractMVarsResult, AbstractMVarsResultApi};
 use lean_types::lean::meta::sym::apply::{BackwardRule, BackwardRuleApi};
 use lean_types::lean::meta::sym::pattern::PatternApi;
-use lean_types::lean::proj_fns::ProjectionFunctionInfoApi;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
@@ -40,7 +37,6 @@ tactic_do_name! {
     S = "s",
     PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
     PARTIAL_ORDER_REL_TRANS = "Lean.Order.PartialOrder.rel_trans",
-    PARTIAL_ORDER_REL_REFL = "Lean.Order.PartialOrder.rel_refl",
     PROD_MK = "Prod.mk",
     PROD = "Prod",
     PROD_FST = "Prod.fst",
@@ -49,27 +45,22 @@ tactic_do_name! {
     PROD_MK_LE_SND = "Lean.Order.Prod.mk_le_snd",
     PUNIT = "PUnit",
     UNIT_UNIT_LE = "Lean.Order.Unit.unit_le",
-    TO_ESTACK = "Std.WP.ToEStack",
-    TO_ESTACK_TO_ESTACK = "Std.WP.ToEStack.toEStack",
-    TO_ESTACK_LE_OF_TO_ESTACK_LE = "Std.WP.ToEStack.le_of_toEStack_le",
-    EPOSTS_IMPL = "epostsImpl",
+    EPOST_IMPL = "epostImpl",
     POST = "Post",
     POST_IMPL = "postImpl",
-    EPOSTS = "EPosts",
+    E_PRED = "EPred",
     PRE = "Pre",
     VC = "vc",
     BOT = "Lean.Order.bot",
-    WP_MONOTONE_POST_LE = "Std.WP.WP.wp_monotone_post_le",
-    WP_MONOTONE_BOT_LE = "Std.WP.WP.wp_monotone_bot_le",
-    WP_MONOTONE_EPOST_LE = "Std.WP.WP.wp_monotone_epost_le",
+    WP_CONSEQUENCE_LE = "Std.WP.WP.wp_consequence_le",
+    WP_ECONS_BOT_LE = "Std.WP.WP.wp_econs_bot_le",
+    WP_ECONS_LE = "Std.WP.WP.wp_econs_le",
     EQ = "Eq",
     Q = "Q",
     E = "E",
     WP_LE_WP_OF_EQ = "Std.WP.wp_le_wp_of_eq",
     STD_WP_WP = "Std.WP.WP.wp",
-    MEET = "Lean.Order.meet",
-    LE_MEET = "Lean.Order.le_meet",
-    MEET_OP_WP_UPPER_ADJOINT_LE_WP = "Std.WP.meet_op_wp_upperAdjoint_le_wp",
+    FRAMES_OP_WP_UPPER_ADJOINT_LE_WP = "Std.WP.WP.Frames.op_wp_upperAdjoint_le_wp",
 }
 
 /// `mkFreshExprMVar ty (userName := n)` (natural).
@@ -181,27 +172,6 @@ pub fn mk_post_pointwise_premise(
     })
 }
 
-/// `reduceProjOfCtor e`: a projection of a constructor application reduced.
-pub fn reduce_proj_of_ctor(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
-    let ExprView::Const { decl_name: fn_, .. } = get_app_fn(e).view() else {
-        return Ok(e.clone());
-    };
-    let info = crate::core::proj_fns::get_projection_fn_info_q(m.env(), fn_.clone());
-    let Some(info) = info.get() else {
-        return Ok(e.clone());
-    };
-    let args = get_app_args(e);
-    let np = info.num_params().to_small().unwrap_or(usize::MAX);
-    let Some(s) = args.get(np) else {
-        return Ok(e.clone());
-    };
-    let f = crate::meta::whnf::exports::project_core_q(m, consume_mdata(s), info.i())?;
-    let Some(f) = f.get().cloned() else {
-        return Ok(e.clone());
-    };
-    Ok(calls::head_beta(mk_app_n(f, &args[np + 1..])))
-}
-
 /// `forallTelescope ehTy fun xs _ => xs.drop 1 |>.mapM inferType`.
 fn state_types_of(m: &mut MetaM<'_>, eh_ty: &Expr) -> MetaResult<Vec<Expr>> {
     m.forall_telescope(eh_ty.clone(), false, |m, xs, _| {
@@ -213,49 +183,55 @@ fn state_types_of(m: &mut MetaM<'_>, eh_ty: &Expr) -> MetaResult<Vec<Expr>> {
     })
 }
 
-/// `decomposeProdRel EPosts epostsSpec epostsAbstract stateArgNames`: `epostsSpec ⊑
-/// epostsAbstract` decomposed into per-component proofs.
+/// `decomposeProdRel EPred epostSpec epostAbstract stateArgNames` (v4.35.0): `epostSpec ⊑
+/// epostAbstract` decomposed into per-component proofs (`Prod.mk_le`, `Unit.unit_le`), a single
+/// `?epostImpl` for any other exception postcondition type.
 pub fn decompose_prod_rel(
     m: &mut MetaM<'_>,
-    eposts_ty: &Expr,
-    eposts_spec: &Expr,
-    eposts_abstract: &Expr,
+    e_pred: &Expr,
+    epost_spec: &Expr,
+    epost_abstract: &Expr,
     state_arg_names: &[Name],
 ) -> MetaResult<Expr> {
-    let es = crate::meta::offset::instantiate_mvars_if_mvar_app(m, eposts_spec);
+    let es = crate::meta::offset::instantiate_mvars_if_mvar_app(m, epost_spec);
     if let Some(args) = match_expr(&es, PROD_MK.get(), 4) {
         let (eh_ty, et_ty, head, tail) = (&args[0], &args[1], &args[2], &args[3]);
-        let abs_head = calls::mk_app_m(m, PROD_FST.get(), &[eposts_abstract.clone()])?;
-        let abs_tail = calls::mk_app_m(m, PROD_SND.get(), &[eposts_abstract.clone()])?;
+        let abs_head = calls::mk_app_m(m, PROD_FST.get(), &[epost_abstract.clone()])?;
+        let abs_tail = calls::mk_app_m(m, PROD_SND.get(), &[epost_abstract.clone()])?;
         let h_tail = decompose_prod_rel(m, et_ty, tail, &abs_tail, state_arg_names)?;
-        let head = reduce_proj_of_ctor(m, head)?;
         if let ExprView::Mvar { mvar_id } = head.view() {
             calls::assign(m, mvar_id, abs_head);
             return calls::mk_app_m(
                 m,
                 PROD_MK_LE_SND.get(),
-                &[tail.clone(), eposts_abstract.clone(), h_tail],
+                &[tail.clone(), epost_abstract.clone(), h_tail],
             );
         }
         let ss_types = state_types_of(m, eh_ty)?;
         let head_ty = m.infer_type(head.clone())?;
         let h_head_ty =
-            mk_post_pointwise_premise(m, &head, &abs_head, &head_ty, &ss_types, state_arg_names)?;
-        let h_head = fresh_mvar(m, h_head_ty, EPOSTS_IMPL.get())?;
+            mk_post_pointwise_premise(m, head, &abs_head, &head_ty, &ss_types, state_arg_names)?;
+        let h_head = fresh_mvar(m, h_head_ty, EPOST_IMPL.get())?;
         return calls::mk_app_m(
             m,
             PROD_MK_LE.get(),
-            &[head, tail.clone(), eposts_abstract.clone(), h_head, h_tail],
+            &[
+                head.clone(),
+                tail.clone(),
+                epost_abstract.clone(),
+                h_head,
+                h_tail,
+            ],
         );
     }
-    let eposts_ty = consume_mdata(eposts_ty);
-    let et = crate::meta::offset::instantiate_mvars_if_mvar_app(m, &eposts_ty);
+    let e_pred = consume_mdata(e_pred);
+    let et = crate::meta::offset::instantiate_mvars_if_mvar_app(m, &e_pred);
     if let Some(args) = match_expr(&et, PROD.get(), 2) {
         let (eh_ty, et_ty) = (&args[0], &args[1]);
-        let spec_head = calls::mk_app_m(m, PROD_FST.get(), &[eposts_spec.clone()])?;
-        let spec_tail = calls::mk_app_m(m, PROD_SND.get(), &[eposts_spec.clone()])?;
-        let abs_head = calls::mk_app_m(m, PROD_FST.get(), &[eposts_abstract.clone()])?;
-        let abs_tail = calls::mk_app_m(m, PROD_SND.get(), &[eposts_abstract.clone()])?;
+        let spec_head = calls::mk_app_m(m, PROD_FST.get(), &[epost_spec.clone()])?;
+        let spec_tail = calls::mk_app_m(m, PROD_SND.get(), &[epost_spec.clone()])?;
+        let abs_head = calls::mk_app_m(m, PROD_FST.get(), &[epost_abstract.clone()])?;
+        let abs_tail = calls::mk_app_m(m, PROD_SND.get(), &[epost_abstract.clone()])?;
         let head_ty = m.infer_type(spec_head.clone())?;
         let ss_types = state_types_of(m, eh_ty)?;
         let h_head_ty = mk_post_pointwise_premise(
@@ -266,79 +242,21 @@ pub fn decompose_prod_rel(
             &ss_types,
             state_arg_names,
         )?;
-        let h_head = fresh_mvar(m, h_head_ty, EPOSTS_IMPL.get())?;
+        let h_head = fresh_mvar(m, h_head_ty, EPOST_IMPL.get())?;
         let h_tail = decompose_prod_rel(m, et_ty, &spec_tail, &abs_tail, state_arg_names)?;
         return calls::mk_app_m(
             m,
             PROD_MK_LE.get(),
-            &[
-                spec_head,
-                spec_tail,
-                eposts_abstract.clone(),
-                h_head,
-                h_tail,
-            ],
+            &[spec_head, spec_tail, epost_abstract.clone(), h_head, h_tail],
         );
     }
-    let eposts_r = m.whnf_r(eposts_ty.clone())?;
-    if crate::tactic_do::util::is_const_of(&eposts_r, PUNIT.get()) {
-        return calls::mk_app_m(m, UNIT_UNIT_LE.get(), &[eposts_abstract.clone()]);
+    // The terminator is reducibly `PUnit`, under any of its names.
+    let e_pred_r = m.whnf_r(e_pred)?;
+    if crate::tactic_do::util::is_const_of(&e_pred_r, PUNIT.get()) {
+        return calls::mk_app_m(m, UNIT_UNIT_LE.get(), &[epost_abstract.clone()]);
     }
-    if matches!(eposts_r.view(), ExprView::ForallE { .. }) {
-        let ss_types = state_types_of(m, &eposts_r)?;
-        let h_ty = mk_post_pointwise_premise(
-            m,
-            eposts_spec,
-            eposts_abstract,
-            &eposts_r,
-            &ss_types,
-            state_arg_names,
-        )?;
-        let h = fresh_mvar(m, h_ty, EPOSTS_IMPL.get())?;
-        let rel = mk_rel(m, eposts_spec.clone(), eposts_abstract.clone())?;
-        return calls::mk_expected_type_hint(m, h, rel);
-    }
-    if let Some((args, inst)) =
-        synth_instance_opt_q(m, TO_ESTACK.get(), &[Some(eposts_ty.clone())])?
-    {
-        let mut args = args;
-        args.push(inst);
-        let some_args: Vec<LOption<Expr>> = args.iter().cloned().map(LOption::some).collect();
-        let to_estack = crate::meta::app_builder::exports::mk_app_opt_m(
-            m,
-            TO_ESTACK_TO_ESTACK.get().clone(),
-            LArray::from_vec(some_args.clone()),
-        )?;
-        let stack_spec = Expr::app(to_estack.clone(), eposts_spec.clone());
-        let stack_abstract = Expr::app(to_estack, eposts_abstract.clone());
-        let unfolded = crate::meta::whnf::exports::unfold_proj_inst_q(m, stack_spec.clone())?
-            .get()
-            .cloned()
-            .unwrap_or(stack_spec);
-        let h = decompose_prod_rel(
-            m,
-            &args.get(1).cloned().unwrap_or_else(calls::default_expr),
-            &unfolded,
-            &stack_abstract,
-            state_arg_names,
-        )?;
-        let mut all = some_args;
-        all.push(LOption::some(eposts_spec.clone()));
-        all.push(LOption::some(eposts_abstract.clone()));
-        all.push(LOption::some(h));
-        return m.with_transparency(
-            lean_types::init::meta_types::TransparencyMode::Default,
-            |m| {
-                crate::meta::app_builder::exports::mk_app_opt_m(
-                    m,
-                    TO_ESTACK_LE_OF_TO_ESTACK_LE.get().clone(),
-                    LArray::from_vec(all),
-                )
-            },
-        );
-    }
-    let h_ty = mk_rel(m, eposts_spec.clone(), eposts_abstract.clone())?;
-    fresh_mvar(m, h_ty, EPOSTS_IMPL.get())
+    let h_ty = mk_rel(m, epost_spec.clone(), epost_abstract.clone())?;
+    fresh_mvar(m, h_ty, EPOST_IMPL.get())
 }
 
 /// `info.args.take 7`.
@@ -346,26 +264,24 @@ fn wp_args7(info: &WPApp) -> Vec<Expr> {
     info.args().iter().take(7).cloned().collect()
 }
 
-/// `mkSpecBackwardProof info pre prog postSpec epostsSpec specProof ss ssTypes stateArgNames`:
-/// the abstracted proof of the backward rule an instantiated spec theorem gives.
+/// `mkSpecBackwardProof pre prog postSpec epostSpec specProof EPred ss ssTypes stateArgNames`
+/// (v4.35.0): the abstracted proof of the backward rule an instantiated spec theorem gives (the
+/// `WP.wp_consequence_le`/`wp_econs_le`/`wp_econs_bot_le` steps through `mkAppM`).
 #[allow(clippy::too_many_arguments)]
 pub fn mk_spec_backward_proof(
     m: &mut MetaM<'_>,
-    info: &WPApp,
     pre: &Expr,
     prog: &Expr,
     post_spec: &Expr,
-    eposts_spec: &Expr,
+    epost_spec: &Expr,
     spec_proof: &Expr,
+    e_pred: &Expr,
     ss: &[Expr],
     ss_types: &[Expr],
     state_arg_names: &[Name],
 ) -> MetaResult<AbstractMVarsResult> {
-    let wp_args = wp_args7(info);
-    let levels = crate::tactic_do::util::const_levels(info.head());
-    let wp_lemma = |n: &Name| mk_app_n(Expr::r#const(n.clone(), levels.clone()), &wp_args);
     let mut post_abstract = consume_mdata(post_spec);
-    let mut eposts_abstract = consume_mdata(eposts_spec);
+    let mut epost_abstract = consume_mdata(epost_spec);
     let mut spec_applied = spec_proof.clone();
 
     // abstract concrete `post` if it is not already abstract
@@ -383,24 +299,24 @@ pub fn mk_spec_backward_proof(
         let hpost = fresh_mvar(m, hpost_ty, POST_IMPL.get())?;
         let rel_ty = mk_rel(m, post_spec.clone(), post_abstract.clone())?;
         let hpost_rel = calls::mk_expected_type_hint(m, hpost, rel_ty)?;
-        spec_applied = mk_app_n(
-            wp_lemma(WP_MONOTONE_POST_LE.get()),
+        spec_applied = calls::mk_app_m(
+            m,
+            WP_CONSEQUENCE_LE.get(),
             &[
                 prog.clone(),
                 post_spec.clone(),
                 post_abstract.clone(),
-                eposts_spec.clone(),
+                epost_spec.clone(),
                 hpost_rel,
-                pre.clone(),
                 spec_applied,
             ],
-        );
+        )?;
     }
 
-    // abstract concrete `eposts` if it is not already abstract
-    if !matches!(eposts_abstract.view(), ExprView::Mvar { .. }) {
-        let eposts_ty = m.infer_type(eposts_spec.clone())?;
-        eposts_abstract = fresh_mvar(m, eposts_ty.clone(), EPOSTS.get())?;
+    // abstract concrete `epost` if it is not already abstract
+    if !matches!(epost_abstract.view(), ExprView::Mvar { .. }) {
+        let epost_ty = m.infer_type(epost_spec.clone())?;
+        epost_abstract = fresh_mvar(m, epost_ty.clone(), E_PRED.get())?;
         let is_bot = m.with_new_mctx_depth(false, |m| {
             lean_obj::except::try_catch(
                 m,
@@ -408,53 +324,48 @@ pub fn mk_spec_backward_proof(
                     let bot = crate::meta::app_builder::exports::mk_app_opt_m(
                         m,
                         BOT.get().clone(),
-                        LArray::from_vec(vec![LOption::some(eposts_ty.clone()), LOption::none()]),
+                        LArray::from_vec(vec![LOption::some(epost_ty.clone()), LOption::none()]),
                     )?;
-                    calls::is_def_eq_guarded(m, eposts_spec.clone(), bot)
+                    calls::is_def_eq_guarded(m, epost_spec.clone(), bot)
                 },
                 |_, _| Ok(false),
             )
         })?;
         if is_bot {
-            spec_applied = mk_app_n(
-                wp_lemma(WP_MONOTONE_BOT_LE.get()),
-                &[
-                    prog.clone(),
-                    post_abstract.clone(),
-                    eposts_abstract.clone(),
-                    pre.clone(),
-                    spec_applied,
-                ],
-            );
-        } else {
-            let heposts = decompose_prod_rel(
+            spec_applied = calls::mk_app_m(
                 m,
-                &wp_eposts(info),
-                eposts_spec,
-                &eposts_abstract,
-                state_arg_names,
-            )?;
-            spec_applied = mk_app_n(
-                wp_lemma(WP_MONOTONE_EPOST_LE.get()),
+                WP_ECONS_BOT_LE.get(),
                 &[
                     prog.clone(),
                     post_abstract.clone(),
-                    eposts_spec.clone(),
-                    eposts_abstract.clone(),
-                    heposts,
-                    pre.clone(),
+                    epost_abstract.clone(),
                     spec_applied,
                 ],
-            );
+            )?;
+        } else {
+            let hepost =
+                decompose_prod_rel(m, e_pred, epost_spec, &epost_abstract, state_arg_names)?;
+            spec_applied = calls::mk_app_m(
+                m,
+                WP_ECONS_LE.get(),
+                &[
+                    prog.clone(),
+                    post_abstract.clone(),
+                    epost_spec.clone(),
+                    epost_abstract.clone(),
+                    hepost,
+                    spec_applied,
+                ],
+            )?;
         }
     }
 
     let pre_applied = crate::tactic_do::util::beta(pre.clone(), ss);
     spec_applied = mk_app_n(spec_applied, ss);
-    let mut wp_ty_args = wp_args.clone();
-    wp_ty_args.extend([prog.clone(), post_abstract, eposts_abstract]);
+    // `mkAppM ``Std.WP.wp <| #[prog, postAbstract, epostAbstract] ++ ss`
+    let mut wp_ty_args = vec![prog.clone(), post_abstract, epost_abstract];
     wp_ty_args.extend(ss.iter().cloned());
-    let wp_ty = mk_app_n(info.head().clone(), &wp_ty_args);
+    let wp_ty = calls::mk_app_m(m, STD_WP_WP.get(), &wp_ty_args)?;
     let spec_applied_ty = mk_rel(m, pre_applied.clone(), wp_ty)?;
     spec_applied = calls::mk_expected_type_hint(m, spec_applied, spec_applied_ty)?;
     let pre_applied_ty = m.infer_type(pre_applied.clone())?;
@@ -492,14 +403,14 @@ pub fn eq_spec_to_wp_q(
     }
     let arrow = crate::env::core_m_ops::mk_arrow(m.inner_mut(), value(info), pred(info))?;
     let post = fresh_mvar(m, arrow, Q.get())?;
-    let eposts = fresh_mvar(m, wp_eposts(info), E.get())?;
+    let epost = fresh_mvar(m, wp_e_pred(info), E.get())?;
     let mut xs: Vec<LOption<Expr>> = wp_args7(info).into_iter().map(LOption::some).collect();
     xs.extend([
         LOption::none(),
         LOption::none(),
         LOption::some(eq_prf.clone()),
         LOption::some(post),
-        LOption::some(eposts),
+        LOption::some(epost),
     ]);
     let spec_proof = crate::meta::app_builder::exports::mk_app_opt_m(
         m,
@@ -544,7 +455,7 @@ pub fn try_mk_backward_rule_from_spec(
     let Some(wp) = match_expr(&rhs, STD_WP_WP.get(), 10) else {
         return throw_error(m, m!("target not a wp application ", rhs.clone()));
     };
-    let (inst_wp2, prog, post_spec, eposts_spec) =
+    let (inst_wp2, prog, post_spec, epost_spec) =
         (wp[6].clone(), wp[7].clone(), wp[8].clone(), wp[9].clone());
     let iw = inst_wp(info);
     let ok = m.with_transparency(
@@ -567,12 +478,12 @@ pub fn try_mk_backward_rule_from_spec(
     }
     let res = mk_spec_backward_proof(
         m,
-        info,
         &pre,
         &prog,
         &post_spec,
-        &eposts_spec,
+        &epost_spec,
         &spec_proof,
+        &wp_e_pred(info),
         &ss,
         &ss_types,
         state_arg_names,
@@ -649,13 +560,15 @@ pub fn analyze_frame_rule(
     })
 }
 
-/// `mkFrameBackwardRule fp info`: the frame backward rule for `fp`'s operator, built from
-/// `meet_op_wp_upperAdjoint_le_wp`.
+/// `mkFrameBackwardRule fp info` (v4.35.0): the frame backward rule for `fp`'s operator, from the
+/// frame spec `WP.Frames.op_wp_upperAdjoint_le_wp` with the program type and the operator pinned:
+/// `tryMkBackwardRuleFromSpec` turns its unassigned metavariables into rule parameters.
 pub fn mk_frame_backward_rule(
     m: &mut MetaM<'_>,
     fp: &FrameProc,
     info: &WPApp,
 ) -> MetaResult<FrameBackwardRule> {
+    use lean_types::lean::core_m::ContextApi as _;
     // `fp.mkOpAppM info`
     let mk_op = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(
         lean_obj::Value::into_obj(fp.mk_op_app_m().clone()),
@@ -665,83 +578,45 @@ pub fn mk_frame_backward_rule(
         .map(Expr::from_obj)
         .map_err(lean_types::lean::exception::Exception::from_obj)?;
     let mut xs_opt: Vec<LOption<Expr>> = wp_args7(info).into_iter().map(LOption::some).collect();
-    xs_opt.extend([
-        LOption::none(),
-        LOption::some(op),
-        LOption::none(),
-        LOption::none(),
-    ]);
-    let thm = crate::meta::app_builder::exports::mk_app_opt_m(
+    xs_opt.extend([LOption::none(), LOption::some(op.clone()), LOption::none()]);
+    let spec_proof = crate::meta::app_builder::exports::mk_app_opt_m(
         m,
-        MEET_OP_WP_UPPER_ADJOINT_LE_WP.get().clone(),
+        FRAMES_OP_WP_UPPER_ADJOINT_LE_WP.get().clone(),
         LArray::from_vec(xs_opt),
     )?;
-    let thm_ty = m.infer_type(thm.clone())?;
-    let thm_ty = m.instantiate_mvars(thm_ty);
-    let (xs, _, concl) = calls::forall_meta_telescope(m, thm_ty)?;
-    let Some(rel) = match_expr(&concl, PARTIAL_ORDER_REL.get(), 4) else {
+    // `mkSpecTheoremFromStx (← getRef) specProof` (the default priority).
+    let r = m.inner().ctx().r#ref().clone();
+    let Some(spec_thm) = crate::tactic_do::do_::attr::mk_spec_theorem_from_stx(
+        m,
+        &r,
+        &spec_proof,
+        &Nat::small(1000),
+    )?
+    else {
         return throw_error(
             m,
             m!(
-                "frame: unexpected frame rule conclusion",
-                crate::core::rt::message::indent_expr(&concl)
+                "frame: could not build the frame spec for operator",
+                crate::core::rt::message::indent_expr(&op)
             ),
         );
     };
-    let (lhs, wp) = (rel[2].clone(), rel[3].clone());
-    let Some(meet) = match_expr(&lhs, MEET.get(), 4) else {
+    let Some(rule) = try_mk_backward_rule_from_spec(m, &spec_thm, info, &[])? else {
         return throw_error(
             m,
             m!(
-                "frame: unexpected frame rule precondition",
-                crate::core::rt::message::indent_expr(&lhs)
+                "frame: could not build the frame rule for operator",
+                crate::core::rt::message::indent_expr(&op)
             ),
         );
     };
-    let (guard, op_app) = (meet[2].clone(), meet[3].clone());
-    let mut ss = Vec::new();
-    for s in info.excess_args().iter() {
-        let ty = m.infer_type(s.clone())?;
-        ss.push(fresh_mvar(m, ty, S.get())?);
-    }
-    let info_ty = m.infer_type(info.expr().clone())?;
-    let pre = fresh_mvar(m, info_ty, PRE.get())?;
-    let hsplit_ty = mk_rel(m, pre.clone(), mk_app_n(op_app.clone(), &ss))?;
-    let hsplit = fresh_mvar(m, hsplit_ty, VC.get())?;
-    let ss_frame = eaf::new(m, &pre, &ss)?;
-    calls::assign(m, &mvar_id_bang(&guard), eaf::frame(&ss_frame));
-    let hop = eaf::abstract_(m, &ss_frame, &op_app, &ss, &hsplit)?;
-    let g = eaf::frame(&ss_frame);
-    let refl = crate::meta::app_builder::exports::mk_app_opt_m(
-        m,
-        PARTIAL_ORDER_REL_REFL.get().clone(),
-        LArray::from_vec(vec![
-            LOption::none(),
-            LOption::none(),
-            LOption::some(g.clone()),
-        ]),
-    )?;
-    let hmeet = calls::mk_app_m(m, LE_MEET.get(), &[g.clone(), g, op_app, refl, hop])?;
-    let trans = calls::mk_app_m(
-        m,
-        PARTIAL_ORDER_REL_TRANS.get(),
-        &[hmeet, mk_app_n(thm, &xs)],
-    )?;
-    let prf = eaf::instantiate(m, &ss_frame, &wp, &ss, &trans)?;
-    let prf = m.instantiate_mvars(prf);
-    let res = crate::meta::abstract_mvars::exports::abstract_mvars(m, prf, true)?;
-    let rule = mk_backward_rule_from_expr(
-        m,
-        res.expr(),
-        &List::from_vec(res.param_names().iter().cloned().collect()),
-    )?;
     analyze_frame_rule(m, &rule, fp.op_head(), info.excess_args().len())
 }
 
 tactic_do_name! {
     S_SPLIT = "s",
     POST_SPLIT = "Post",
-    EPOSTS_SPLIT = "EPosts",
+    E_PRED_SPLIT = "EPred",
     PRE_SPLIT = "Pre",
     H_SPLIT = "h",
     X_SPLIT = "x",
@@ -825,8 +700,8 @@ fn split_rule_body(
         with_local_decl_d(m, POST_SPLIT.get().clone(), post_ty, |m, post| {
             with_local_decl_d(
                 m,
-                EPOSTS_SPLIT.get().clone(),
-                wp_eposts(info),
+                E_PRED_SPLIT.get().clone(),
+                wp_e_pred(info),
                 |m, eposts| {
                     let mk_wp = |prog: &Expr| -> Expr {
                         let mut args: Vec<Expr> = info.args().iter().take(7).cloned().collect();
@@ -1044,26 +919,18 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.RuleConstruction.0.Lean.Elab.Tactic.VCGen.reduceProjOfCtor",
-        boxed
-    )]
-    pub fn reduce_proj_of_ctor(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-        super::reduce_proj_of_ctor(m, &e)
-    }
-
-    #[lean_obj::lean_export(
         "_private.Lean.Elab.Tactic.VCGen.RuleConstruction.0.Lean.Elab.Tactic.VCGen.decomposeProdRel",
         boxed
     )]
     pub fn decompose_prod_rel(
         m: &mut MetaM<'_>,
-        eposts_ty: &Expr,
-        eposts_spec: Expr,
-        eposts_abstract: Expr,
+        e_pred: &Expr,
+        epost_spec: Expr,
+        epost_abstract: Expr,
         state_arg_names: LArray<Name>,
     ) -> MetaResult<Expr> {
         let names: Vec<Name> = state_arg_names.iter().cloned().collect();
-        super::decompose_prod_rel(m, eposts_ty, &eposts_spec, &eposts_abstract, &names)
+        super::decompose_prod_rel(m, e_pred, &epost_spec, &epost_abstract, &names)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1073,12 +940,12 @@ pub mod exports {
     )]
     pub fn mk_spec_backward_proof(
         m: &mut MetaM<'_>,
-        info: WPApp,
         pre: Expr,
         prog: Expr,
         post_spec: Expr,
-        eposts_spec: Expr,
+        epost_spec: Expr,
         spec_proof: Expr,
+        e_pred: &Expr,
         ss: LArray<Expr>,
         ss_types: LArray<Expr>,
         state_arg_names: LArray<Name>,
@@ -1088,12 +955,12 @@ pub mod exports {
         let names: Vec<Name> = state_arg_names.iter().cloned().collect();
         super::mk_spec_backward_proof(
             m,
-            &info,
             &pre,
             &prog,
             &post_spec,
-            &eposts_spec,
+            &epost_spec,
             &spec_proof,
+            e_pred,
             &ss,
             &ss_types,
             &names,
@@ -1120,13 +987,13 @@ pub mod exports {
     pub fn try_mk_backward_rule_from_spec(
         m: &mut MetaM<'_>,
         spec_thm: VCGenSpecAttrSpecTheorem,
-        info: WPApp,
+        info: &WPApp,
         state_arg_names: LArray<Name>,
     ) -> MetaResult<LOption<BackwardRule>> {
         crate::tactic_do::util::init();
         let names: Vec<Name> = state_arg_names.iter().cloned().collect();
         Ok(LOption::from_option(super::try_mk_backward_rule_from_spec(
-            m, &spec_thm, &info, &names,
+            m, &spec_thm, info, &names,
         )?))
     }
 

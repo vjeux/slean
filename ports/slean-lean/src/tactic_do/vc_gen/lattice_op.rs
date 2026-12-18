@@ -1,10 +1,9 @@
-//! `Lean.Elab.Tactic.VCGen.LatticeOp` (`Lean/Elab/Tactic/VCGen/LatticeOp.lean`): the lattice
-//! connective splits of `vcgen`.
+//! Port of Lean v4.35.0's `Lean.Elab.Tactic.VCGen.LatticeOp`
+//! (`Lean/Elab/Tactic/VCGen/LatticeOp.lean`): the lattice connective splits of `vcgen`.
 //!
 //! Stays compiled: the `LatticeOp` constants and tables (closed terms), `mkLatticeTerminals`
 //! (over a `Std.HashMap`), `saturateLatticeOp` (`Sym.Simp` rewriting) and `mkLatticeOpRule`.
 
-use super::excess_args_frame as eaf;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
@@ -20,68 +19,74 @@ use lean_types::prelude::*;
 tactic_do_name! {
     BOT = "Lean.Order.bot",
     TOP = "Lean.Order.top",
-    FRAME_OP_PROD = "Lean.Order.FrameOp.prod",
-    UPPER_ADJOINT = "Lean.Order.PreservesSup.upperAdjoint",
     PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
     EQ_MP = "Eq.mp",
+    OF_PROP = "Lean.Order.CompleteLattice.ofProp",
+    MEET_C = "Lean.Order.meet",
+    LE_APPLY_OF_POINT_MEET_LE = "Lean.Order.le_apply_of_point_meet_le",
+    U = "u",
 }
 
-/// `projectsRewritableOperand rhs`: whether the `fst`/`snd` rewrites decompose the projected
-/// operand.
-pub fn projects_rewritable_operand(rhs: &Expr) -> bool {
-    let Some(eposts) = get_app_args(rhs).get(2).cloned() else {
-        return false;
-    };
-    match get_app_fn(&eposts).view() {
-        ExprView::Const { decl_name, .. } => {
-            let n = decl_name;
-            if crate::tactic_do::util::name_eq(n, BOT.get())
-                || crate::tactic_do::util::name_eq(n, TOP.get())
-                || crate::tactic_do::util::name_eq(n, FRAME_OP_PROD.get())
-            {
-                true
-            } else if crate::tactic_do::util::name_eq(n, UPPER_ADJOINT.get()) {
-                get_app_args(&eposts)
-                    .get(2)
-                    .is_some_and(|a| is_app_of(a, FRAME_OP_PROD.get()))
-            } else {
-                false
-            }
-        }
-        _ => false,
-    }
+/// `projectsBotOrTop rhs` (v4.35.0): whether a projection application `@Prod.fst/snd eh et epost
+/// x₁ … xₙ` projects a `⊥`/`⊤` tuple, the only operand the `fst`/`snd` rewrites reduce.
+pub fn projects_bot_or_top(rhs: &Expr) -> bool {
+    get_app_args(rhs)
+        .get(2)
+        .is_some_and(|epost| is_app_of(epost, BOT.get()) || is_app_of(epost, TOP.get()))
 }
 
-/// `mkExcessArgsFrameApply introThm opAs pre ss`: the terminal `introThm` applied to
-/// `frame ⊑ opAs`, turned into a proof of `pre ⊑ opAs s₁ … sₙ`.
-pub fn mk_excess_args_frame_apply(
+/// `mkPointFrameApply introThm opAs pre ss` (v4.35.0): the state chain `ss` of `pre ⊑ opAs s₁ … sₙ`
+/// point-framed (the innermost argument peeled through `le_apply_of_point_meet_le`, the
+/// precondition gated to `fun u => ⌜u = sₙ⌝ ⊓ pre`) down to `gate ⊑ opAs`, where the terminal
+/// `introThm` applies, its operand subgoals left as premises.
+pub fn mk_point_frame_apply(
     m: &mut MetaM<'_>,
     intro_thm: &Name,
     op_as: &Expr,
     pre: &Expr,
     ss: &[Expr],
 ) -> MetaResult<Expr> {
-    let info = eaf::new(m, pre, ss)?;
-    let intro_rule = calls::mk_const_with_fresh_mvar_levels(m, intro_thm.clone())?;
-    let ty = m.infer_type(intro_rule.clone())?;
-    let (xs, _, body) = calls::forall_meta_telescope(m, ty)?;
-    let target = calls::mk_app_m(
-        m,
-        PARTIAL_ORDER_REL.get(),
-        &[eaf::frame(&info), op_as.clone()],
-    )?;
-    if !m.is_def_eq(body, target.clone())? {
-        return throw_error(
+    let Some((s, init)) = ss.split_last() else {
+        let intro_rule = calls::mk_const_with_fresh_mvar_levels(m, intro_thm.clone())?;
+        let ty = m.infer_type(intro_rule.clone())?;
+        let (xs, _, body) = calls::forall_meta_telescope(m, ty)?;
+        let target = calls::mk_app_m(m, PARTIAL_ORDER_REL.get(), &[pre.clone(), op_as.clone()])?;
+        if !m.is_def_eq(body, target.clone())? {
+            return throw_error(
+                m,
+                m!(
+                    "lattice terminal ",
+                    intro_thm.clone(),
+                    " does not conclude ",
+                    target
+                ),
+            );
+        }
+        return Ok(mk_app_n(intro_rule, &xs));
+    };
+    let q = mk_app_n(op_as.clone(), init);
+    let pre_ty = m.infer_type(pre.clone())?;
+    let s_ty = m.infer_type(s.clone())?;
+    let gate = crate::tactic_do::util::with_local_decl_d(m, U.get().clone(), s_ty, |m, u| {
+        let eq = calls::mk_eq(m, u.clone(), s.clone())?;
+        let ofp = crate::meta::app_builder::exports::mk_app_opt_m(
             m,
-            m!(
-                "lattice terminal ",
-                intro_thm.clone(),
-                " does not conclude ",
-                target
-            ),
-        );
-    }
-    eaf::instantiate(m, &info, op_as, ss, &mk_app_n(intro_rule, &xs))
+            OF_PROP.get().clone(),
+            lean_obj::LArray::from_vec(vec![
+                lean_types::Option::some(pre_ty.clone()),
+                lean_types::Option::none(),
+                lean_types::Option::some(eq),
+            ]),
+        )?;
+        let meet = calls::mk_app_m(m, MEET_C.get(), &[ofp, pre.clone()])?;
+        calls::mk_lambda_fvars(m, std::slice::from_ref(&u), meet)
+    })?;
+    let h = mk_point_frame_apply(m, intro_thm, op_as, &gate, init)?;
+    calls::mk_app_m(
+        m,
+        LE_APPLY_OF_POINT_MEET_LE.get(),
+        &[s.clone(), pre.clone(), q, h],
+    )
 }
 
 /// `mkLatticeTerminals names`: the terminal lemmas keyed by the head constant of their
@@ -95,7 +100,7 @@ pub fn mk_lattice_terminals(
     for n in names {
         let c = calls::mk_const_with_fresh_mvar_levels(m, n.clone())?;
         let ty = m.infer_type(c)?;
-        let (_, _, concl) = calls::forall_meta_telescope(m, ty)?;
+        let (_, _, concl) = calls::forall_meta_telescope_reducing(m, ty, None)?;
         let concl = m.instantiate_mvars(concl);
         let r = crate::data::util::recognizers::app4_q(&concl, PARTIAL_ORDER_REL.get());
         let Some(p) = r.get() else {
@@ -158,7 +163,7 @@ pub fn saturate_lattice_op(
         > = lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
         DiscrTree::mk(Value::from_obj(root.into_obj()))
     };
-    let mut thms = Theorems::mk(empty_tree(), empty_tree());
+    let mut thms = Theorems::mk(empty_tree());
     for n in rewrites {
         let thm = crate::sym::simp::theorems::mk_theorem_from_decl(super::handles::meta_s(s), n)?;
         thms = crate::sym::simp::theorems::theorems_insert(thms, thm);
@@ -302,7 +307,7 @@ pub fn mk_lattice_op_rule(
             let rargs = get_app_args(&reduced);
             let n = (*rhs_arg_count).min(rargs.len());
             let op_as = mk_app_n(get_app_fn(&reduced).clone(), &rargs[..n]);
-            Some(mk_excess_args_frame_apply(
+            Some(mk_point_frame_apply(
                 m,
                 term_lemma,
                 &op_as,
@@ -360,12 +365,8 @@ lean_obj::import! {
     /// `fun _ => true`, the default `LatticeOp.applies?` (its lambda is ported below, so the
     /// closure is over the Rust function: an instance's closures are compactable).
     pap fn applies_always_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_VCGen_LatticeOp_meet___lam__0___boxed" / 1;
-    /// `LatticeOp.exists`'s `applies?`.
-    pap fn exists_applies_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_VCGen_LatticeOp_exists___lam__0___boxed" / 1;
-    /// `LatticeOp.iSup`'s `applies?`.
-    pap fn i_sup_applies_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_VCGen_LatticeOp_iSup___lam__0___boxed" / 1;
-    /// `projectsRewritableOperand`, `LatticeOp.fst`'s and `LatticeOp.snd`'s `applies?`.
-    pap fn projects_rewritable_operand_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_LatticeOp_0__Lean_Elab_Tactic_VCGen_projectsRewritableOperand___boxed" / 1;
+    /// `projectsBotOrTop`, `LatticeOp.fst`'s and `LatticeOp.snd`'s `applies?`.
+    pap fn projects_bot_or_top_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_LatticeOp_0__Lean_Elab_Tactic_VCGen_projectsBotOrTop___boxed" / 1;
 }
 
 /// `fun _ => true`, the default `LatticeOp.applies?`.
@@ -390,28 +391,6 @@ fn mk_lattice_op(
     )
 }
 
-/// `LatticeOp.exists`'s `applies?`: an existential over a proposition (`Exists.{0}`).
-fn exists_applies(rhs: &Expr) -> bool {
-    match crate::tactic_do::util::get_app_fn(rhs).view() {
-        ExprView::Const { us, .. } => {
-            let us: Vec<_> = us.iter().collect();
-            us.len() == 1 && matches!(us[0].view(), lean_types::lean::level::LevelView::Zero)
-        }
-        _ => false,
-    }
-}
-
-/// `LatticeOp.iSup`'s `applies?`: a supremum indexed by a proposition (`iSup.{_, 0}`).
-fn i_sup_applies(rhs: &Expr) -> bool {
-    match crate::tactic_do::util::get_app_fn(rhs).view() {
-        ExprView::Const { us, .. } => {
-            let us: Vec<_> = us.iter().collect();
-            us.len() == 2 && matches!(us[1].view(), lean_types::lean::level::LevelView::Zero)
-        }
-        _ => false,
-    }
-}
-
 type LOp = lean_types::lean::elab::tactic::vc_gen::lattice_op::LatticeOp;
 
 static LATTICE_OP_MEET: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
@@ -428,7 +407,7 @@ static LATTICE_OP_HIMP: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
         "Lean.Order.himp",
         2,
         &["Lean.Order.himp_apply"],
-        Some("Lean.Order.le_himp_of_meet_le_left"),
+        Some("Lean.Order.le_himp"),
         APPLIES_ALWAYS.get().clone(),
     )
 });
@@ -437,7 +416,7 @@ static LATTICE_OP_OF_PROP: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| 
         "Lean.Order.CompleteLattice.ofProp",
         2,
         &["Lean.Order.CompleteLattice.ofProp_apply"],
-        Some("Lean.Order.CompleteLattice.top_le_ofProp"),
+        Some("Lean.Order.top_le_ofProp"),
         APPLIES_ALWAYS.get().clone(),
     )
 });
@@ -450,32 +429,11 @@ static LATTICE_OP_TOP: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
         APPLIES_ALWAYS.get().clone(),
     )
 });
-static LATTICE_OP_AND: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
-    mk_lattice_op(
-        "And",
-        0,
-        &[],
-        Some("Lean.Order.le_and"),
-        APPLIES_ALWAYS.get().clone(),
-    )
-});
-static LATTICE_OP_EXISTS: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
-    mk_lattice_op(
-        "Exists",
-        1,
-        &[],
-        Some("Lean.Order.le_exists_prop"),
-        lean_obj::Value::into_obj(exists_applies_pap()),
-    )
-});
 static LATTICE_OP_UPPER_ADJOINT: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
         "Lean.Order.PreservesSup.upperAdjoint",
         2,
-        &[
-            "Lean.Order.FrameOp.upperAdjoint_pointwise_apply",
-            "Lean.Order.FrameOp.upperAdjoint_ignore",
-        ],
+        &[],
         Some("Lean.Order.PreservesSup.le_upperAdjoint"),
         APPLIES_ALWAYS.get().clone(),
     )
@@ -489,17 +447,8 @@ static LATTICE_OP_I_INF: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
         APPLIES_ALWAYS.get().clone(),
     )
 });
-static LATTICE_OP_I_SUP: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
-    mk_lattice_op(
-        "Lean.Order.iSup",
-        3,
-        &["Lean.Order.iSup_apply"],
-        Some("Lean.Order.le_iSup_prop"),
-        lean_obj::Value::into_obj(i_sup_applies_pap()),
-    )
-});
-static PROJECTS_REWRITABLE_OPERAND: lean_obj::LeanLazy<lean_obj::Obj> =
-    lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(projects_rewritable_operand_pap()));
+static PROJECTS_BOT_OR_TOP: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(projects_bot_or_top_pap()));
 static LATTICE_OP_FST: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
     mk_lattice_op(
         "Prod.fst",
@@ -509,13 +458,9 @@ static LATTICE_OP_FST: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
             "Lean.Order.Prod.fst_top",
             "Lean.Order.bot_apply",
             "Lean.Order.top_apply",
-            "Lean.Order.FrameOp.prod_fst",
-            "Lean.Order.FrameOp.pointwise_apply",
-            "Lean.Order.FrameOp.ignore_apply",
-            "Lean.Order.FrameOp.upperAdjoint_prod_fst",
         ],
         None,
-        PROJECTS_REWRITABLE_OPERAND.get().clone(),
+        PROJECTS_BOT_OR_TOP.get().clone(),
     )
 });
 static LATTICE_OP_SND: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
@@ -527,13 +472,9 @@ static LATTICE_OP_SND: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
             "Lean.Order.Prod.snd_top",
             "Lean.Order.bot_apply",
             "Lean.Order.top_apply",
-            "Lean.Order.FrameOp.prod_snd",
-            "Lean.Order.FrameOp.pointwise_apply",
-            "Lean.Order.FrameOp.ignore_apply",
-            "Lean.Order.FrameOp.upperAdjoint_prod_snd",
         ],
         None,
-        PROJECTS_REWRITABLE_OPERAND.get().clone(),
+        PROJECTS_BOT_OR_TOP.get().clone(),
     )
 });
 
@@ -569,22 +510,6 @@ pub fn lattice_op_of_prop() -> LOp {
 pub fn lattice_op_top() -> LOp {
     LATTICE_OP_TOP.get().clone()
 }
-/// `LatticeOp.and`.
-#[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.LatticeOp.and",
-    module = "Lean.Elab.Tactic.VCGen.LatticeOp"
-)]
-pub fn lattice_op_and() -> LOp {
-    LATTICE_OP_AND.get().clone()
-}
-/// `LatticeOp.exists`.
-#[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.LatticeOp.exists",
-    module = "Lean.Elab.Tactic.VCGen.LatticeOp"
-)]
-pub fn lattice_op_exists() -> LOp {
-    LATTICE_OP_EXISTS.get().clone()
-}
 /// `LatticeOp.upperAdjoint`.
 #[lean_obj::lean_export(
     "Lean.Elab.Tactic.VCGen.LatticeOp.upperAdjoint",
@@ -600,14 +525,6 @@ pub fn lattice_op_upper_adjoint() -> LOp {
 )]
 pub fn lattice_op_i_inf() -> LOp {
     LATTICE_OP_I_INF.get().clone()
-}
-/// `LatticeOp.iSup`.
-#[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.LatticeOp.iSup",
-    module = "Lean.Elab.Tactic.VCGen.LatticeOp"
-)]
-pub fn lattice_op_i_sup() -> LOp {
-    LATTICE_OP_I_SUP.get().clone()
 }
 /// `LatticeOp.fst`.
 #[lean_obj::lean_export(
@@ -633,11 +550,8 @@ static BUILTIN_LATTICE_OPS_V: lean_obj::LeanLazy<lean_obj::LArray<LOp>> =
             lattice_op_himp(),
             lattice_op_of_prop(),
             lattice_op_top(),
-            lattice_op_and(),
-            lattice_op_exists(),
             lattice_op_upper_adjoint(),
             lattice_op_i_inf(),
-            lattice_op_i_sup(),
             lattice_op_fst(),
             lattice_op_snd(),
         ])
@@ -681,22 +595,6 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.LatticeOp.meet._lam_0", boxed)]
     pub fn applies_always(_rhs: &lean_obj::Obj) -> u8 {
         1
-    }
-
-    /// `LatticeOp.exists._lam_0`.
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.LatticeOp.exists._lam_0", boxed)]
-    pub fn exists_applies(rhs: &lean_obj::Obj) -> u8 {
-        u8::from(super::exists_applies(&<Expr as lean_obj::Value>::from_obj(
-            rhs.clone(),
-        )))
-    }
-
-    /// `LatticeOp.iSup._lam_0`.
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.LatticeOp.iSup._lam_0", boxed)]
-    pub fn i_sup_applies(rhs: &lean_obj::Obj) -> u8 {
-        u8::from(super::i_sup_applies(&<Expr as lean_obj::Value>::from_obj(
-            rhs.clone(),
-        )))
     }
 
     #[lean_obj::lean_export(
@@ -753,18 +651,18 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.LatticeOp.0.Lean.Elab.Tactic.VCGen.projectsRewritableOperand",
+        "_private.Lean.Elab.Tactic.VCGen.LatticeOp.0.Lean.Elab.Tactic.VCGen.projectsBotOrTop",
         boxed
     )]
-    pub fn projects_rewritable_operand(rhs: Expr) -> bool {
-        super::projects_rewritable_operand(&rhs)
+    pub fn projects_bot_or_top(rhs: Expr) -> bool {
+        super::projects_bot_or_top(&rhs)
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.LatticeOp.0.Lean.Elab.Tactic.VCGen.mkExcessArgsFrameApply",
+        "_private.Lean.Elab.Tactic.VCGen.LatticeOp.0.Lean.Elab.Tactic.VCGen.mkPointFrameApply",
         boxed
     )]
-    pub fn mk_excess_args_frame_apply(
+    pub fn mk_point_frame_apply(
         m: &mut MetaM<'_>,
         intro_thm: Name,
         op_as: Expr,
@@ -772,6 +670,6 @@ pub mod exports {
         ss: lean_types::List<Expr>,
     ) -> MetaResult<Expr> {
         let ss: Vec<Expr> = ss.iter().cloned().collect();
-        super::mk_excess_args_frame_apply(m, &intro_thm, &op_as, &pre, &ss)
+        super::mk_point_frame_apply(m, &intro_thm, &op_as, &pre, &ss)
     }
 }

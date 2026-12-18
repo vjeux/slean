@@ -5,7 +5,6 @@ pub mod binder_name;
 pub mod context;
 pub mod driver;
 pub mod entails;
-pub mod excess_args_frame;
 pub mod frame_proc;
 pub mod frame_proc_attr;
 pub mod frontend;

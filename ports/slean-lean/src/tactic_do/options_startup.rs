@@ -5,7 +5,7 @@
 // src/Lean/Elab/Tactic/Do/VCGen/Basic.lean
 crate::builtin_options! {
     namespace "Lean.Elab.Tactic.Do";
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.initFn._@.Lean.Elab.Tactic.Do.VCGen.Basic.1636623291._hygCtx._hyg.4", io, boxed)] init_fn_mvcgen_warning = "mvcgen.warning": Bool = true,
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.initFn._@.Lean.Elab.Tactic.Do.VCGen.Basic.848192991._hygCtx._hyg.4", io, boxed)] init_fn_mvcgen_warning = "mvcgen.warning": Bool = true,
         "this option has no effect; `mvcgen` reports a deprecation warning controlled by `linter.deprecated.syntax`";
 }
 
