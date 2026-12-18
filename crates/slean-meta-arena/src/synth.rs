@@ -1519,7 +1519,12 @@ pub fn main_cached<C: SynthHost>(
     ty: ExprId,
     max_result_size: usize,
 ) -> R<Option<AbstractResult>> {
+    // The native cache's key: the question's key type preprocessed as a nested query's is. Lean
+    // computed the question's key before it (its telescope took the generator's names there):
+    // this one takes none.
+    let idx = mctx(chk).ngen.idx;
     let (_, key, _) = preprocess(chk, key_ty)?;
+    mctx(chk).ngen.idx = idx;
     // Only an answer without metavariables holds for later questions ([`synth_instance`]).
     let insts = C::local_instances(chk).clone();
     if chk.st.expr(key).has_mvar() || mentions_checker_fvar(chk, key, &insts) {
