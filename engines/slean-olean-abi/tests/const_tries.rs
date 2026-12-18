@@ -66,7 +66,7 @@ fn parts(base: &Path) -> Vec<PathBuf> {
 
 #[test]
 fn v4_37_const_tries_find_every_constant() {
-    use lean_containers::const_trie::trie_find;
+    use slean_rt::containers::const_trie::trie_find;
     init();
     let mut files = Vec::new();
     oleans(&lib_lean().join("Init"), &mut files);
@@ -135,4 +135,78 @@ fn v4_37_const_tries_find_every_constant() {
         files.len()
     );
     assert!(found > 10_000, "only {found} constants checked");
+}
+
+/// Whether two constant prefix trees (`ConstTrie α` objects) are the same tree: each node's
+/// shape (`leaf`, `inner`, `node`), key (`Name` equality), value (the same object) and children,
+/// in order.
+fn same_trie(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
+    use slean_rt::containers::key::Key as _;
+    let children = |t: &lean_obj::Obj| -> Vec<lean_obj::Obj> {
+        let c = t.ctor().expect("a ConstTrie");
+        match c.tag() {
+            0 => Vec::new(),
+            1 => LArray::<lean_obj::Obj>::cast_ref(c.field(1))
+                .as_slice()
+                .to_vec(),
+            _ => LArray::<lean_obj::Obj>::cast_ref(c.field(2))
+                .as_slice()
+                .to_vec(),
+        }
+    };
+    let (ca, cb) = (
+        a.ctor().expect("a ConstTrie"),
+        b.ctor().expect("a ConstTrie"),
+    );
+    let (xs, ys) = (children(a), children(b));
+    ca.tag() == cb.tag()
+        && Name::cast_ref(ca.field(0)).key_eq(Name::cast_ref(cb.field(0)))
+        && (ca.tag() == 1 || ca.field(1).ptr_eq(cb.field(1)))
+        && xs.len() == ys.len()
+        && xs.iter().zip(&ys).all(|(x, y)| same_trie(x, y))
+}
+
+/// spec 017 FR2: slean's `ConstTrie.ofArrays` and `ofNames` build, from a part's constant names
+/// and constants, the very trees stock Lean v4.37 stored in it (`ModuleData.setupTries`): the same
+/// nodes, keys and values, each node's children in the same order (Lean's `qsort` by key hash,
+/// equal hashes included), for every part of every `Init` module.
+#[test]
+fn v4_37_const_tries_are_built_as_lean_builds_them() {
+    use slean_lean::env::const_trie::{of_arrays, of_names};
+    init();
+    let mut files = Vec::new();
+    oleans(&lib_lean().join("Init"), &mut files);
+    assert!(!files.is_empty(), "no Init .olean files under LEAN_SYSROOT");
+    let mut parts_checked = 0usize;
+    for f in &files {
+        let names: Vec<FilePath> = parts(f)
+            .iter()
+            .map(|p| FilePath::mk(LString::new(p.to_str().unwrap())))
+            .collect();
+        let read = slean_lean::env::module_data::read_module_data_parts(&LArray::from_vec(names))
+            .unwrap_or_else(|e| panic!("{}: {:?}", f.display(), e.as_obj()));
+        for part in read.iter() {
+            let md = part.fst();
+            let objs = |a: &lean_obj::Obj| LArray::<lean_obj::Obj>::cast_ref(a).as_slice().to_vec();
+            let built = of_arrays(
+                &objs(md.const_names().as_obj()),
+                &objs(md.constants().as_obj()),
+            );
+            let stored = md.const_trie_q().get().expect("constTrie?");
+            assert!(
+                same_trie(&built, stored.as_obj()),
+                "{}: constTrie?",
+                f.display()
+            );
+            let built = of_names(&objs(md.extra_const_names().as_obj()));
+            let stored = md.extra_const_trie_q().get().expect("extraConstTrie?");
+            assert!(
+                same_trie(&built, stored.as_obj()),
+                "{}: extraConstTrie?",
+                f.display()
+            );
+            parts_checked += 1;
+        }
+    }
+    assert!(parts_checked > 100, "only {parts_checked} parts checked");
 }
