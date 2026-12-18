@@ -1,0 +1,4 @@
+# port-drift 4.36.0 -> 4.37.0 (spec 036 FR5), runtime lane's ledger: the ported declarations whose
+# Lean source v4.37.0 changed or removed that this lane accounted for, one `<decl>  # <how>` a line,
+# sorted by declaration: re-ported (name the commit), or checked to compute as before (say why).
+Lean.openSSLVersion  # checked to compute as before: v4.37 only adds its docstring (still `openSSLVersionFn ()`, slean-rt-core's lean_openssl_version); its new sibling Lean.openSSLLinkedVersion was ported in 98fb9d180 (Lean.Runtime's module initializer back in slean-lean's table)
