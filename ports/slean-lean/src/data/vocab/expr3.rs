@@ -476,6 +476,18 @@ static NAT_INST_HPOW: Lazy<Expr> = Lazy::new(|| {
         vec![get(&closed::C_NAT), get(&closed::C_NAT), pow],
     )
 });
+static NAT_INST_HDIV: Lazy<Expr> = Lazy::new(|| {
+    apps(
+        get(&C_INST_HDIV_0),
+        vec![get(&closed::C_NAT), cl("Nat.instDiv", &[])],
+    )
+});
+static NAT_INST_HMOD: Lazy<Expr> = Lazy::new(|| {
+    apps(
+        get(&C_INST_HMOD_0),
+        vec![get(&closed::C_NAT), cl("Nat.instMod", &[])],
+    )
+});
 fn nat_binop(op: &'static Lazy<Expr>, inst: &'static Lazy<Expr>) -> Expr {
     let n = get(&closed::C_NAT);
     apps(get(op), vec![n.clone(), n.clone(), n, get(inst)])
@@ -484,6 +496,8 @@ static NAT_ADD_FN: Lazy<Expr> = Lazy::new(|| nat_binop(&C_HADD_000, &NAT_INST_HA
 static NAT_SUB_FN: Lazy<Expr> = Lazy::new(|| nat_binop(&C_HSUB_000, &NAT_INST_HSUB));
 static NAT_MUL_FN: Lazy<Expr> = Lazy::new(|| nat_binop(&C_HMUL_000, &NAT_INST_HMUL));
 static NAT_POW_FN: Lazy<Expr> = Lazy::new(|| nat_binop(&C_HPOW_000, &NAT_INST_HPOW));
+static NAT_DIV_FN: Lazy<Expr> = Lazy::new(|| nat_binop(&C_HDIV_000, &NAT_INST_HDIV));
+static NAT_MOD_FN: Lazy<Expr> = Lazy::new(|| nat_binop(&C_HMOD_000, &NAT_INST_HMOD));
 static NAT_LE_PRED: Lazy<Expr> = Lazy::new(|| {
     apps(
         get(&C_LE_0),
@@ -512,6 +526,16 @@ pub fn mk_nat_sub(a: Expr, b: Expr) -> Expr {
 #[lean_obj::lean_export("Lean.mkNatMul")]
 pub fn mk_nat_mul(a: Expr, b: Expr) -> Expr {
     apps(get(&NAT_MUL_FN), vec![a, b])
+}
+/// `mkNatDiv a b` (Lean v4.37.0).
+#[lean_obj::lean_export("Lean.mkNatDiv")]
+pub fn mk_nat_div(a: Expr, b: Expr) -> Expr {
+    apps(get(&NAT_DIV_FN), vec![a, b])
+}
+/// `mkNatMod a b` (Lean v4.37.0).
+#[lean_obj::lean_export("Lean.mkNatMod")]
+pub fn mk_nat_mod(a: Expr, b: Expr) -> Expr {
+    apps(get(&NAT_MOD_FN), vec![a, b])
 }
 /// `mkNatPow a b`.
 #[lean_obj::lean_export("Lean.mkNatPow")]
