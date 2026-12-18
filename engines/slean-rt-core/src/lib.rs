@@ -43,6 +43,7 @@ pub mod memcheck;
 pub mod mutex;
 pub mod nat;
 pub mod object;
+pub mod observe;
 pub(crate) mod os;
 #[cfg(windows)]
 pub use os::process_symbol_table;

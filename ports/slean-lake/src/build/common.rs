@@ -1565,11 +1565,17 @@ pub fn resolve_artifact_output(
 /// `pkg.isArtifactCacheWritable`/`isArtifactCacheReadable` (`dflt`): the package's
 /// `enableArtifactCache?`, else the workspace's, else `dflt`.
 fn artifact_cache_enabled(m: &JobM<'_>, pkg: &Obj, dflt: bool) -> bool {
+    artifact_cache_configured(m, pkg).unwrap_or(dflt)
+}
+
+/// The package's `enableArtifactCache?`, else the workspace's (its configuration's, else
+/// `LAKE_ARTIFACT_CACHE`); `None` when neither is set (spec 031 FR105).
+pub(crate) fn artifact_cache_configured(m: &JobM<'_>, pkg: &Obj) -> Option<bool> {
     use lean_types::containers::BoxedApi;
     let ws = m.ctx.ctor().expect("a BuildContext").field(1).clone();
     let p = crate::config::package::enable_artifact_cache_q(pkg);
     let w = crate::config::workspace::enable_artifact_cache_q(&ws);
-    p.get().or(w.get()).map_or(dflt, |b| b.get())
+    p.get().or(w.get()).map(|b| b.get())
 }
 
 /// `ResolveOutputs.resolveOutputs out` (the instance's function) run in the port, its failure

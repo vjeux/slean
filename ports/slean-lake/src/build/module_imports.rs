@@ -2976,17 +2976,32 @@ fn build_lean_in(
                 7,
             ))
             .clone();
-            let r = crate::build::actions::compile_lean_module(
-                src,
-                rel,
-                lean_types::lean::setup::ModuleSetup::from_obj(setup.clone()),
-                crate::config::module::setup_file(m.clone()),
-                lean_types::lean::setup::ModuleArtifacts::from_obj(arts.into_obj()),
-                LArray::from_vec(largs.into_iter().map(LString::from_obj).collect()),
-                lean_path,
-                lean,
-                jm.log.take(),
-            );
+            // spec 031 FR105: with no artifact cache setting, the run records what it observes
+            // of the workspace, for the choice to share the module with the package's other
+            // checkouts.
+            let p = field(field(m, 0), 0).clone();
+            let observe = (crate::build::common::artifact_cache_configured(&jm, &p).is_none()
+                && crate::build::path_free::enabled())
+            .then(|| {
+                crate::config::workspace::dir(&ws)
+                    .to_string()
+                    .as_str()
+                    .to_string()
+            });
+            let log = jm.log.take();
+            let r = crate::build::path_free::observing_in(observe, || {
+                crate::build::actions::compile_lean_module(
+                    src,
+                    rel,
+                    lean_types::lean::setup::ModuleSetup::from_obj(setup.clone()),
+                    crate::config::module::setup_file(m.clone()),
+                    lean_types::lean::setup::ModuleArtifacts::from_obj(arts.into_obj()),
+                    LArray::from_vec(largs.into_iter().map(LString::from_obj).collect()),
+                    lean_path,
+                    lean,
+                    log,
+                )
+            });
             let c = r.ctor().expect("an EResult");
             jm.log = crate::util::elog::Log::of(c.field(1).clone());
             if c.tag() != 0 {
@@ -3412,7 +3427,11 @@ fn fetch_from_cache(
     use crate::config::module as md;
     let input_hash = crate::build::trace::fields(jm.trace()).3;
     let p = field(field(m, 0), 0).clone();
-    if crate::build::native_slean::enabled()
+    // spec 031 FR105: an entry another checkout saved is restored only when this workspace holds
+    // the files its build read, with the content it read.
+    let cache_ok = crate::build::path_free::reads_match(jm, &p, input_hash);
+    if cache_ok
+        && crate::build::native_slean::enabled()
         && let Some(st) = restore_native_in(jm, m, presetup, &saved, input_hash, &p)?
     {
         return Ok(st);
@@ -3422,7 +3441,10 @@ fn fetch_from_cache(
         jm, &inst, input_hash, &saved, &p,
     )? {
         Some(a) => Some(a),
-        None => crate::build::common::get_artifacts_using_cache_in(jm, &inst, input_hash, &p)?,
+        None if cache_ok => {
+            crate::build::common::get_artifacts_using_cache_in(jm, &inst, input_hash, &p)?
+        }
+        None => None,
     };
     let Some(outs) = got else {
         return Ok(FetchState::Incomplete(saved, None));
@@ -3653,7 +3675,25 @@ fn elab_fetch_core(
                         let arts = compute_artifacts_in(jm, m, is_module, postpone)?;
                         Ok(with_ltar(arts, &ltar))
                     } else {
-                        build_lean_in(jm, m, presetup)
+                        let pos = jm.log.pos();
+                        let arts = build_lean_in(jm, m, presetup)?;
+                        // spec 031 FR105: with no artifact cache setting, a module whose build
+                        // observed no path is saved for the package's other checkouts.
+                        if crate::build::common::artifact_cache_configured(jm, &p).is_none()
+                            && crate::build::path_free::enabled()
+                            && let Some(reads) =
+                                crate::build::path_free::shareable(jm, m, presetup, pos)
+                        {
+                            let restore = crate::build::common::restore_all_artifacts(jm, &p);
+                            let arts =
+                                cache_output_artifacts_in(jm, m, is_module, restore, postpone)?;
+                            let arts = with_ltar(arts, &ltar);
+                            write_outputs(jm, m, dep_hash, &arts)?;
+                            crate::build::path_free::write_reads(jm, &p, dep_hash, &reads);
+                            Ok(arts)
+                        } else {
+                            Ok(arts)
+                        }
                     }
                 }
             }

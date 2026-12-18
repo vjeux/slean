@@ -463,6 +463,16 @@ pub fn compile_lean_module(
             if let Some(f) = &natives_env {
                 env.push(("SLEAN_INTERNAL_NATIVE_IMPORTS", f.clone()));
             }
+            // spec 031 FR105: the run records what it observes of the workspace, for the choice
+            // to share the module with the package's other checkouts (a record left by an earlier
+            // run removed first).
+            if let Some(root) = crate::build::path_free::observing() {
+                let _ = std::fs::remove_file(slean_rt::observe::result_file(
+                    std::path::Path::new(&root),
+                    std::path::Path::new(s(&lean_file).as_str()),
+                ));
+                env.push((slean_rt::observe::VAR, root));
+            }
             let spawn_args = spawn(&s(&lean), args.clone(), env.clone());
             // spec 031 FR66: in a worker (logged as the command it stands for);
             // as a new process otherwise, or when the worker leaves it.

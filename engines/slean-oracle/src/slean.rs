@@ -194,8 +194,14 @@ pub const ENV_SLOTS: usize = 24;
 /// by default in batch builds), so that every parity run elaborates from scratch and a cached
 /// proof never stands in for one the run would build; and the CDN off (`SLEAN_CDN=0`; spec 006
 /// FR9, spec 035 DEC-15 turn it on by default), so that no run fetches objects over the network
-/// and every run builds what it checks (the coordinator, Dec 13).
-pub const PARITY_DEFAULTS: &[(&str, &str)] = &[("SLEAN_CDN", "0"), ("SLEAN_PROOF_CACHE", "0")];
+/// and every run builds what it checks (the coordinator, Dec 13); and Lake's sharing of modules
+/// across checkouts off (`SLEAN_LAKE_SHARE=0`; spec 031 FR105 turns it on by default), so that a
+/// test's build restores no module another test's built, and prints what stock Lake prints.
+pub const PARITY_DEFAULTS: &[(&str, &str)] = &[
+    ("SLEAN_CDN", "0"),
+    ("SLEAN_PROOF_CACHE", "0"),
+    ("SLEAN_LAKE_SHARE", "0"),
+];
 
 /// The padding variables a side with `own` variables of its own gets (at least 0).
 pub fn padding_slots(own: usize) -> usize {

@@ -1299,6 +1299,7 @@ dependencies = [
  "lean-obj",
  "lean-obj-macros",
  "lean-types",
+ "memchr",
  "serde_json",
  "slean-base",
  "slean-cadical",

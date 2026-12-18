@@ -690,12 +690,16 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_mk(
     filename: b_lean_obj_arg,
     mode: u8,
 ) -> lean_obj_res {
-    // SAFETY: IO3: a checked path and C string literal modes; the opened descriptor becomes a
-    // stream owned by a fresh handle (IO2).
+    // SAFETY: IO3: a checked path (its bytes, NUL-terminated, live with the borrow) and C string
+    // literal modes; the opened descriptor becomes a stream owned by a fresh handle (IO2).
     unsafe {
         let Some(fname) = c_path(filename) else {
             return embedded_nul_error(filename);
         };
+        // spec 031 FR105: a file read by a lake worker's run.
+        if mode == 0 || mode == 3 {
+            crate::observe::open_read(core::ffi::CStr::from_ptr(fname).to_bytes());
+        }
         #[cfg(unix)]
         let (fd, fp_mode) = {
             let flags = libc::O_CLOEXEC
@@ -1229,7 +1233,11 @@ pub fn lean_io_getenv(var: Borrowed<'_>) -> Owned {
         return Owned::none();
     }
     match std::env::var_os(path_str(name).as_ref()) {
-        Some(v) => Owned::some(Owned::string(v.as_encoded_bytes())),
+        Some(v) => {
+            // spec 031 FR105: a value a lake worker's run got.
+            crate::observe::value(&String::from_utf8_lossy(name), v.as_encoded_bytes());
+            Owned::some(Owned::string(v.as_encoded_bytes()))
+        }
         None => Owned::none(),
     }
 }
@@ -1409,6 +1417,8 @@ pub fn lean_io_app_path() -> Owned {
 
 #[abi(frame)]
 pub fn lean_io_current_dir() -> Owned {
+    // spec 031 FR105: a lake worker's run asked where it runs.
+    crate::observe::current_dir();
     match std::env::current_dir() {
         Ok(p) => Owned::io_ok(Owned::string(p.as_os_str().as_encoded_bytes())),
         Err(_) => Owned::io_user_error("failed to retrieve current working directory"),
@@ -1503,6 +1513,8 @@ pub fn lean_io_realpath(filename: Owned) -> Owned {
                 let s = real.to_string_lossy().into_owned();
                 std::path::PathBuf::from(s.strip_prefix(r"\\?\").unwrap_or(&s))
             };
+            // spec 031 FR105: a value a lake worker's run got.
+            crate::observe::value("realPath", real.as_os_str().as_encoded_bytes());
             Owned::io_ok(Owned::string(real.as_os_str().as_encoded_bytes()))
         }
         Err(_) => Owned::io_file_not_found(name),
@@ -1516,6 +1528,8 @@ pub fn lean_io_read_dir(dirname: Borrowed<'_>) -> Owned {
         Ok(path) => path,
         Err(e) => return e,
     };
+    // spec 031 FR105: a directory a lake worker's run listed reads its entries.
+    crate::observe::open_read(dirname.str_bytes().unwrap_or_default());
     // `opendir`/`readdir` on Unix, without `.` and `..` (std's `read_dir`)
     let rd = match std::fs::read_dir(path.as_ref()) {
         Ok(rd) => rd,

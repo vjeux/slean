@@ -66,6 +66,14 @@ impl Log {
             .any(|e| e.ctor().is_some_and(|c| c.u8(0) == ERROR))
     }
 
+    /// Whether an entry from `pos` on is above trace level (an info, a warning or an error).
+    pub(crate) fn above_trace_from(&self, pos: usize) -> bool {
+        self.entries()
+            .iter()
+            .skip(pos)
+            .any(|e| e.ctor().is_some_and(|c| c.u8(0) > TRACE))
+    }
+
     /// `ELog.error msg`: log the error, fail at the position before it.
     pub(crate) fn error(&mut self, message: &str) -> Failed {
         let pos = self.pos();

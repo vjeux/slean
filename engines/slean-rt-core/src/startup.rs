@@ -479,9 +479,27 @@ pub unsafe extern "C-unwind" fn lean_main(argc: c_int, argv: *mut *mut c_char) -
     }
 }
 
-/// `lean_main` after `init_fork_server`: the options of `argv` parsed into the shell's options, the
-/// end of initialization, the task manager, and the shell run on the remaining arguments.
+/// `lean_main` after `init_fork_server` ([`shell_run`]), with what the run observes of the
+/// workspace recorded when Lake asked (spec 031 FR105: `SLEAN_INTERNAL_OBSERVE`).
 unsafe fn shell(argc: c_int, argv: *mut *mut c_char) -> c_int {
+    // SAFETY: `argv` holds `argc` C strings, read before the option parser reorders them.
+    let args: Vec<String> = (1..argc.max(1) as usize)
+        .map(|i| {
+            unsafe { core::ffi::CStr::from_ptr(*argv.add(i)) }
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    crate::observe::arm_from_env(&args);
+    // SAFETY: as `shell_run` requires, passed through.
+    let rc = unsafe { shell_run(argc, argv) };
+    crate::observe::finish();
+    rc
+}
+
+/// The options of `argv` parsed into the shell's options, the end of initialization, the task
+/// manager, and the shell run on the remaining arguments.
+unsafe fn shell_run(argc: c_int, argv: *mut *mut c_char) -> c_int {
     // SAFETY: `argv` holds `argc` C strings (the C library's option parser may reorder them);
     // every Lean result is consumed and the shell options' references balanced around each
     // borrowing call.

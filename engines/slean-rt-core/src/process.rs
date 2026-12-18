@@ -555,6 +555,11 @@ pub unsafe extern "C-unwind" fn lean_io_process_spawn(args: lean_obj_arg) -> lea
         if modes[0] == INHERIT {
             libc::fflush(crate::io::stdio_out());
         }
+        // spec 031 FR105: a process a lake worker's run spawned.
+        crate::observe::spawn(
+            crate::io::c_path(lean_ctor_get(args, 1))
+                .map_or(&[][..], |p| core::ffi::CStr::from_ptr(p).to_bytes()),
+        );
         let r = spawn(
             lean_ctor_get(args, 1),
             lean_ctor_get(args, 2),

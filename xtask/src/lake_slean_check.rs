@@ -90,11 +90,13 @@ fn run_in(dir: &Path, exe: &Path, args: &[&str], env: &[(&str, &str)]) -> Result
     let o = Command::new(exe)
         .args(args)
         .current_dir(dir)
-        // No CDN (spec 035 FR16: on by default): these checks build everything themselves; and no
+        // No CDN (spec 035 FR16: on by default): these checks build everything themselves; no
         // proof-term cache (spec 017 DEC-8), whose hits and misses would make builds compared here
-        // differ (spec 040 FR54's parity defaults).
+        // differ; and no sharing of modules across checkouts (spec 031 FR105), with which one
+        // step's workspace would restore what another's built (spec 040 FR54's parity defaults).
         .env("SLEAN_CDN", "0")
         .env("SLEAN_PROOF_CACHE", "0")
+        .env("SLEAN_LAKE_SHARE", "0")
         .env_remove("SLEAN_OLEAN")
         .env_remove("SLEAN_OFF")
         .envs(env.iter().copied())
@@ -5610,6 +5612,76 @@ pub fn run(args: &Args) -> Result<(), String> {
         "modules forked from the fork server (FR66)",
         fs_wrong.is_empty(),
         fs_wrong.join("\n"),
+    );
+    // 85. With no artifact cache setting, a module whose build observed nothing of the workspace
+    // is saved in Lake's artifact cache, and another checkout of the package restores it rather
+    // than build it (spec 031 FR105). `A` (plain) and `D` (whose elaboration reads the
+    // workspace's `data.txt`) are restored in a second checkout. `C`, whose elaboration asks for
+    // the current directory, is built again. In a third checkout whose `data.txt` differs, `D` is
+    // built again.
+    let share = scratch.join("share");
+    let _ = std::fs::remove_dir_all(&share);
+    let share_cache = share.join("lake-cache").to_string_lossy().into_owned();
+    let mut share_wrong = Vec::new();
+    for side in ["one", "two", "three"] {
+        let d = share.join(side);
+        self::write(
+            &d.join("lakefile.toml"),
+            "name = \"w\"\ndefaultTargets = [\"A\", \"C\", \"D\"]\n[[lean_lib]]\nname = \"A\"\n[[lean_lib]]\nname = \"C\"\n[[lean_lib]]\nname = \"D\"\n",
+        )?;
+        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("A.lean"), "def a : Nat := 1\n")?;
+        self::write(
+            &d.join("C.lean"),
+            "import Lean\nopen Lean Elab Term in\nelab \"cwd%\" : term => do\n  let _ ← IO.currentDir\n  return mkNatLit 0\n\ndef c : Nat := cwd%\n",
+        )?;
+        self::write(
+            &d.join("D.lean"),
+            "import Lean\nopen Lean Elab Term in\nelab \"data%\" : term => do\n  let s ← IO.FS.readFile \"data.txt\"\n  return mkNatLit s.length\n\ndef d : Nat := data%\n",
+        )?;
+        self::write(
+            &d.join("data.txt"),
+            if side == "three" {
+                "changed\n"
+            } else {
+                "same\n"
+            },
+        )?;
+    }
+    let share_env = [
+        ("LAKE_CACHE_DIR", share_cache.as_str()),
+        ("SLEAN_LAKE_SHARE", "1"),
+        olean_env[1],
+    ];
+    let built = |out: &str, m: &str| {
+        out.lines()
+            .any(|l| l.contains(&format!("Built {m} (")) || l.ends_with(&format!("Built {m}")))
+    };
+    for (side, expect) in [
+        ("one", [true, true, true]),
+        ("two", [false, true, false]),
+        ("three", [false, true, true]),
+    ] {
+        let r = run_in(&share.join(side), &lake, &["build"], &share_env)?;
+        if r.code != 0 {
+            share_wrong.push(format!("{side}: exit {}\n{}{}", r.code, r.out, r.err));
+            break;
+        }
+        let out = format!("{}{}", r.out, r.err);
+        for (m, e) in ["A", "C", "D"].into_iter().zip(expect) {
+            if built(&out, m) != e {
+                share_wrong.push(format!(
+                    "{side}: {m} {}\n{out}",
+                    if e { "was not built" } else { "was built" }
+                ));
+            }
+        }
+    }
+    step(
+        85,
+        "a module that observed no path is shared across checkouts (FR105)",
+        share_wrong.is_empty(),
+        share_wrong.join("\n"),
     );
     if failures.is_empty() {
         Ok(())

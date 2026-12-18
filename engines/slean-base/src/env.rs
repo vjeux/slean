@@ -42,6 +42,10 @@ pub const USER_VARS: &[Entry] = &[
         "Prebuilt dependencies from slean's CDN: a channel, or `0` for none.",
     ),
     e(
+        "SLEAN_LAKE_SHARE",
+        "Lake's sharing of the modules it builds with a package's other checkouts (spec 031 FR105): `0` saves and restores none.",
+    ),
+    e(
         "SLEAN_OLEAN",
         "`1`: read and write `.olean` files as Lean does, rather than slean's native stores.",
     ),
@@ -80,6 +84,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
     e(
         "SLEAN_INTERNAL_WORKER_ZYGOTE",
         "The language server's worker zygote's socket, which the watchdog gives the workers it spawns: such a `lean --worker` asks the zygote for a forked worker (spec 042 FR1).",
+    ),
+    e(
+        "SLEAN_INTERNAL_OBSERVE",
+        "The workspace's directory, which Lake gives a module's `lean` for the run to record what it observes of it and leave the record under the workspace's build directory (spec 031 FR105).",
     ),
     e(
         "SLEAN_INTERNAL_NO_FORK_SERVER",
@@ -248,6 +256,10 @@ pub const LOG_AREAS: &[Entry] = &[
     e(
         "lake-worker",
         "How `lean --lake-worker` took each request (spec 031 FR66): `run <module file>` in place, `restart <module file> <module>` (its imports lack that module, whose initializers an earlier run ran: spec 011 FR32's covering rule; `?` when its imports are unknown), or `decline <module file> <why>`.",
+    ),
+    e(
+        "lake-share",
+        "Why `lake build` saves each module it built in Lake's artifact cache for the package's other checkouts, or keeps it (spec 031 FR105): `share <source>` or `keep <source> (<why>)`; and in a lake worker's runs, what each observed of the workspace: `currentDir`, `<variable or realPath> <value>`, `read <file>`, `spawn <command>`. A run's own standard error is its module's, so send this area to a file (`SLEAN_LOG=lake-share=<file>`).",
     ),
     e(
         "region-stats",
