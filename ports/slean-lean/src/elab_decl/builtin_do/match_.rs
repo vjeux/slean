@@ -437,19 +437,10 @@ pub fn elab_match_alts(
     alts: LArray<MatchAltView>,
     dec: DoElemCont,
 ) -> R<Prod<Expr, Prod<LArray<AltLHS>, LArray<Expr>>>> {
-    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     {
-        let expand = Closure::from_fn_local(2, move |args| {
-            let ctx = lean_types::init::prelude::Context::cast_ref(&args[0]);
-            let st = lean_types::init::prelude::State::from_obj(args[1].clone());
-            // `DoMatchAltView := Term.MatchAltView ``doSeq`
-            let k = List::from_vec(vec![name_of(&["Lean", "Parser", "Term", "doSeq"])]);
-            crate::elab::match_elab::expand_macros_in_patterns(&k, alts.clone(), ctx, st).into_obj()
-        });
-        let alts = LArray::<MatchAltView>::from_obj(crate::elab::util::lift_macro_m(
-            m,
-            &expand.into_obj(),
-        )?);
+        // `DoMatchAltView := Term.MatchAltView ``doSeq`
+        let k = List::from_vec(vec![name_of(&["Lean", "Parser", "Term", "doSeq"])]);
+        let alts = crate::elab::match_elab::expand_macros_in_patterns(dm::term(m), &k, alts)?;
         let gamma = dm::ctx(m).do_block_result_type().clone();
         let m_gamma = mk_monad_app(m, gamma)?;
         let match_type = mk_dep_match_motive(dm::term(m), &discrs, m_gamma)?;
