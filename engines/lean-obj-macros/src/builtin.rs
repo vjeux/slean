@@ -67,6 +67,10 @@ struct Args {
     /// `doc`: the function's `///` lines are the builtin's doc string (Lean registers one only
     /// for a declaration with a doc comment).
     doc: bool,
+    /// Optional trailing suffix appended to `doc` (e.g. `doc_end = "\n"` or `doc_end = " "`),
+    /// preserving the raw trailing whitespace Lean <= v4.35.0 keeps before `-/` without fighting
+    /// rustfmt on `///` lines (spec 002 FR19, spec 036 FR5).
+    doc_end: Option<LitStr>,
     /// A simproc's discrimination-tree keys, space-separated (`builtin_simproc`, `builtin_dsimproc`,
     /// `builtin_cbv_simproc`).
     keys: Option<LitStr>,
@@ -112,6 +116,7 @@ impl Parse for Args {
         };
         let (mut decl, mut lean_src, mut range, mut selection) = (None, None, None, None);
         let (mut doc, mut pre, mut up, mut down) = (false, false, false, false);
+        let mut doc_end = None;
         let mut trailing = false;
         let (mut keys, mut sets, mut phase, mut prio, mut value) = (None, None, None, None, None);
         let mut ordinal = None;
@@ -146,6 +151,7 @@ impl Parse for Args {
                 "lean_src" => lean_src = Some(v),
                 "range" => range = Some(v),
                 "selection" => selection = Some(v),
+                "doc_end" => doc_end = Some(v),
                 "keys" => keys = Some(v),
                 "sets" => sets = Some(v),
                 "phase" => phase = Some(v),
@@ -170,6 +176,9 @@ impl Parse for Args {
         if range.is_some() != selection.is_some() {
             return Err(input.error("`range` and `selection` go together"));
         }
+        if doc_end.is_some() && !doc {
+            return Err(input.error("`doc_end` requires `doc`"));
+        }
         Ok(Args {
             key,
             decl: need(decl, "decl")?,
@@ -177,6 +186,7 @@ impl Parse for Args {
             range,
             selection,
             doc,
+            doc_end,
             keys,
             sets,
             pre,
@@ -612,12 +622,15 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
         }
     };
     let doc = if args.doc {
-        let doc = doc_string(&f).ok_or_else(|| {
+        let mut doc = doc_string(&f).ok_or_else(|| {
             syn::Error::new(
                 proc_macro2::Span::call_site(),
                 "`doc`: the function's `///` lines are the doc string, and it has none",
             )
         })?;
+        if let Some(end) = &args.doc_end {
+            doc.push_str(&end.value());
+        }
         // Lean's doc, not the function's: rustdoc must not read it (its code blocks would be
         // doctests).
         f.attrs.retain(|a| !a.path().is_ident("doc"));
@@ -1087,5 +1100,60 @@ mod tests {
             fn f() {}
         };
         assert_eq!(doc_string(&f).as_deref(), Some("Foo `bar`,\n\n indented."));
+    }
+
+    /// spec 002 FR19, spec 036 FR5: `doc_end` appends trailing whitespace (such as v4.35.0's
+    /// trailing `"\n"` or `" "` before `-/`) without requiring `#[doc = "... "]` workarounds, and
+    /// is rejected without `doc`.
+    #[test]
+    fn doc_end_appends_trailing_whitespace() {
+        let item = quote!(
+            /// Change the main goal.
+            pub fn eval_change() {}
+        );
+        let with_space = expand(
+            "builtin_doc",
+            quote!(
+                decl = "Lean.Elab.Tactic.evalChange",
+                lean_src = "Lean/Elab/Tactic/Basic.lean:1",
+                doc,
+                doc_end = " "
+            ),
+            item.clone(),
+        )
+        .unwrap()
+        .to_string();
+        assert!(
+            with_space.contains("\"Change the main goal. \""),
+            "{with_space}"
+        );
+        let with_nl = expand(
+            "builtin_doc",
+            quote!(
+                decl = "Lean.Elab.Tactic.evalChange",
+                lean_src = "Lean/Elab/Tactic/Basic.lean:1",
+                doc,
+                doc_end = "\n"
+            ),
+            item.clone(),
+        )
+        .unwrap()
+        .to_string();
+        assert!(
+            with_nl.contains("\"Change the main goal.\\n\""),
+            "{with_nl}"
+        );
+        assert!(
+            expand(
+                "builtin_doc",
+                quote!(
+                    decl = "Lean.Elab.Tactic.evalChange",
+                    lean_src = "Lean/Elab/Tactic/Basic.lean:1",
+                    doc_end = " "
+                ),
+                item,
+            )
+            .is_err()
+        );
     }
 }
