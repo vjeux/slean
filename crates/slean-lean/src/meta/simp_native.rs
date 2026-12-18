@@ -946,14 +946,26 @@ pub(crate) fn shadow(
                     },
                     None => None,
                 };
+                // The local context's variables, decoded.
+                let mut scope_fvars: rustc_hash::FxHashSet<slean_term::ExprId> =
+                    rustc_hash::FxHashSet::default();
+                for x in &lctx_fvars {
+                    if let Some(f) = dec.expr(&mut chk.st, x.as_obj()) {
+                        scope_fvars.insert(f);
+                    }
+                }
                 // The cache the call starts with, decoded (its entries answer as in Lean).
                 let mut cache = Vec::with_capacity(before.cache.len());
                 for (k, v) in &before.cache {
-                    // A key the question cannot decode (a variable of an earlier call's binder,
-                    // a metavariable not in this context) matches no term of this call.
+                    // A key the question cannot decode, or with a variable not in this local
+                    // context (an earlier call's binder: its id is never made again), matches no
+                    // term of this call.
                     let Some(dk) = dec.expr(&mut chk.st, k.as_obj()) else {
                         continue;
                     };
+                    if !fvars_within(chk, dk, &scope_fvars) {
+                        continue;
+                    }
                     let Some(dv) = dec.expr(&mut chk.st, v.expr().as_obj()) else {
                         return Out::Skipped("decoding the cache");
                     };
@@ -964,6 +976,11 @@ pub(crate) fn shadow(
                         },
                         None => None,
                     };
+                    if !fvars_within(chk, dv, &scope_fvars)
+                        || dp.is_some_and(|p| !fvars_within(chk, p, &scope_fvars))
+                    {
+                        return Out::Skipped("a cached result with a variable out of scope");
+                    }
                     cache.push((dk, dv, dp, v.cache()));
                 }
                 let mut roots = vec![id, rid];
@@ -973,11 +990,7 @@ pub(crate) fn shadow(
                     roots.push(v);
                     roots.extend(p);
                 }
-                for x in &lctx_fvars {
-                    if let Some(f) = dec.expr(&mut chk.st, x.as_obj()) {
-                        roots.push(f);
-                    }
-                }
+                roots.extend(scope_fvars.iter().copied());
                 if dec.collect(&mut chk.st, &roots).is_none() {
                     return Out::Skipped("collecting the context");
                 }
@@ -1174,4 +1187,34 @@ pub(crate) fn shadow(
         }
         Out::Skipped(why) => *c.skipped.entry(why).or_insert(0) += 1,
     });
+}
+
+/// Whether every free variable of `e` is one of `scope`'s.
+fn fvars_within(
+    chk: &slean_kernel::Checker<'_, MetaCtx>,
+    e: slean_term::ExprId,
+    scope: &rustc_hash::FxHashSet<slean_term::ExprId>,
+) -> bool {
+    let mut seen: rustc_hash::FxHashSet<slean_term::ExprId> = rustc_hash::FxHashSet::default();
+    let mut todo = vec![e];
+    while let Some(x) = todo.pop() {
+        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
+            continue;
+        }
+        match chk.st.expr_view(x) {
+            slean_term::ExprView::FVar(_) => {
+                if !scope.contains(&x) {
+                    return false;
+                }
+            }
+            slean_term::ExprView::App(f, a) => todo.extend([f, a]),
+            slean_term::ExprView::Lam(_, t, b, _) | slean_term::ExprView::Pi(_, t, b, _) => {
+                todo.extend([t, b])
+            }
+            slean_term::ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
+            slean_term::ExprView::MData(_, y) | slean_term::ExprView::Proj(_, _, y) => todo.push(y),
+            _ => {}
+        }
+    }
+    true
 }
