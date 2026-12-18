@@ -381,6 +381,18 @@ impl Owned {
         }))
     }
 
+    /// An `IO` unsupported-operation error with the `errno` `code` and the message `msg`.
+    #[cfg(windows)]
+    pub fn io_unsupported_operation(code: i32, msg: &str) -> Owned {
+        // SAFETY: the error takes the fresh message.
+        Owned::io_error(Owned(unsafe {
+            crate::io::lean_mk_io_error_unsupported_operation(
+                code as u32,
+                crate::string::mk_string(msg),
+            )
+        }))
+    }
+
     /// A scalar `n` (`lean_box`).
     pub fn boxed(n: usize) -> Owned {
         Owned(lean_box(n))

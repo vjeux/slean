@@ -305,8 +305,8 @@ unsafe fn check_string_linearity(s: b_lean_obj_arg) {
     unsafe {
         if lean_string_is_marked_linear(s) && std::env::var_os("LEAN_ABORT_ON_NONLINEAR").is_some()
         {
-            lean_internal_panic(
-                c"string marked by `String.markLinear` was used non-linearly".as_ptr(),
+            crate::object::nonlinear_panic(
+                b"string marked by `String.markLinear` was used non-linearly",
             );
         }
     }

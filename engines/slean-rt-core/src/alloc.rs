@@ -1834,6 +1834,27 @@ fn malloc_use() -> Option<MallocUse> {
     None
 }
 
+/// `lean_alloc_memory` (Lean v4.37's object.cpp): `sz` bytes as `lean_alloc_object` takes them (this
+/// heap up to `MEDIUM_MAX`, the C library past it; 8-byte aligned), so `lean_dealloc` frees
+/// either; out of memory aborts.
+///
+/// # Safety
+/// None beyond allocator initialization.
+#[abi]
+pub unsafe extern "C-unwind" fn lean_alloc_memory(sz: usize) -> *mut libc::c_void {
+    raw_alloc(sz) as *mut libc::c_void
+}
+
+/// `lean_dealloc` (Lean v4.37): frees `sz` bytes from `lean_alloc_memory` or `lean_alloc_object`.
+///
+/// # Safety
+/// `o` came from `lean_alloc_memory` or `lean_alloc_object` with `sz` bytes.
+#[abi]
+pub unsafe extern "C-unwind" fn lean_dealloc(o: *mut libc::c_void, sz: usize) {
+    // SAFETY: I5: `o` came from one of them with `sz` bytes (the caller's contract).
+    unsafe { dealloc(o as *mut lean_object, sz) }
+}
+
 pub(crate) fn register_segment(seg: usize) {
     SEGMENT_COUNT.fetch_add(1, Ordering::Relaxed);
     let mut head = SEGMENTS.lock();

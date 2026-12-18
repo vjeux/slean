@@ -1455,6 +1455,7 @@ dependencies = [
  "lean-types",
  "slean-base",
  "slean-rt-core",
+ "slean-term",
 ]
 
 [[package]]

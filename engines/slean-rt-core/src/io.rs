@@ -1,6 +1,6 @@
 //! IO primitives: standard streams, file handles, errors, environment, time, randomness.
 //! Ported from `src/runtime/io.cpp` (Lean 4, Apache 2.0). Handles wrap C `FILE*` streams, as in
-//! Lean, so buffering behaves identically. Error messages are libuv 1.48.0's `uv_strerror` texts
+//! Lean, so buffering behaves identically. Error messages are libuv 1.53.0's `uv_strerror` texts
 //! (the libuv version Lean v4.36.0 bundles).
 
 use crate::abi;
@@ -75,7 +75,7 @@ unsafe extern "C-unwind" {
     fn lean_mk_io_error_resource_vanished(e: u32, d: lean_obj_arg) -> lean_obj_res;
     fn lean_mk_io_error_time_expired(e: u32, d: lean_obj_arg) -> lean_obj_res;
     fn lean_mk_io_error_unsatisfied_constraints(e: u32, d: lean_obj_arg) -> lean_obj_res;
-    fn lean_mk_io_error_unsupported_operation(e: u32, d: lean_obj_arg) -> lean_obj_res;
+    pub(crate) fn lean_mk_io_error_unsupported_operation(e: u32, d: lean_obj_arg) -> lean_obj_res;
     pub(crate) fn lean_mk_io_user_error(s: lean_obj_arg) -> lean_obj_res;
 }
 
@@ -180,7 +180,7 @@ pub extern "C-unwind" fn slean_io_set_initializing(on: u8) {
 // ---------------------------------------------------------------------------------------------
 // Errors
 
-/// libuv 1.48.0 `uv_strerror` messages, by (negated) errno.
+/// libuv 1.53.0 `uv_strerror` messages, by (negated) errno.
 fn uv_strerror(code: c_int) -> String {
     use libc::*;
     let msg = match -code {
@@ -204,6 +204,7 @@ fn uv_strerror(code: c_int) -> String {
         EHOSTUNREACH => "host is unreachable",
         EINTR => "interrupted system call",
         EINVAL => "invalid argument",
+        ENOEXEC => "exec format error",
         EIO => "i/o error",
         EISCONN => "socket is already connected",
         EISDIR => "illegal operation on a directory",
@@ -274,7 +275,8 @@ fn uv_strerror(code: c_int) -> String {
     msg.to_string()
 }
 
-/// Translates an `errno` value into the libuv error code (`lean_crt_to_uv_err`, libuv 1.48.0).
+/// Translates an `errno` value into the libuv error code (`lean_crt_to_uv_err`, libuv 1.53.0:
+/// `ENOEXEC` is its own code, `UV_ENOEXEC`, since libuv 1.50).
 fn crt_to_uv_err(err: c_int) -> c_int {
     use libc::*;
     match err {
@@ -291,7 +293,6 @@ fn crt_to_uv_err(err: c_int) -> c_int {
         ENOSTR => -EINVAL,
         ETIME => -ETIMEDOUT,
         ENOMSG => -ENODATA,
-        ENOEXEC => -EINVAL,
         _ => -err,
     }
 }
@@ -317,7 +318,8 @@ unsafe fn decode_uv_error_impl(code: c_int, posix: c_int, fname: b_lean_obj_arg)
         };
         match -code {
             EINTR => lean_mk_io_error_interrupted(f_or_empty(), e, details),
-            ELOOP | ENAMETOOLONG | EDESTADDRREQ | EBADF | EINVAL | EILSEQ | ENOTCONN | ENOTSOCK => {
+            ELOOP | ENAMETOOLONG | EDESTADDRREQ | EBADF | EINVAL | EILSEQ | ENOTCONN | ENOTSOCK
+            | ENOEXEC => {
                 if has_f {
                     lean_mk_io_error_invalid_argument_file(f(), e, details)
                 } else {
@@ -621,6 +623,19 @@ pub(crate) unsafe fn initialize_io() {
     // SAFETY: IO1: once, at runtime initialization, before any reader: registers the handle class
     // and builds the three default streams (made persistent) from the C library's streams.
     unsafe {
+        // io.cpp: each closed standard stream connected to the null device, so that no descriptor
+        // opened later (the event loop's, a file) takes its number and is read, written and passed
+        // to children as that stream
+        #[cfg(unix)]
+        for fd in 0..=2 {
+            if libc::fcntl(fd, libc::F_GETFD) == -1 && errno() == libc::EBADF {
+                // the lowest free descriptor is `fd`, unless another thread opens one meanwhile
+                let null_fd = libc::open(c"/dev/null".as_ptr(), libc::O_RDWR);
+                if null_fd > 2 {
+                    libc::close(null_fd);
+                }
+            }
+        }
         IO_HANDLE_CLASS =
             lean_register_external_class(Some(io_handle_finalizer), Some(io_handle_foreach));
         STREAM_STDOUT = lean_stream_of_handle(io_wrap_handle(stdio_out()));
@@ -754,7 +769,10 @@ pub unsafe extern "C-unwind" fn lean_io_prim_handle_mk(
         #[cfg(windows)]
         let fp = _fdopen(fd, fp_mode.as_ptr());
         if fp.is_null() {
-            io_error_errno(filename)
+            let r = io_error_errno(filename);
+            // the descriptor `fdopen` could not wrap is closed
+            libc::close(fd);
+            r
         } else {
             lean_io_result_mk_ok(io_wrap_handle(fp))
         }
@@ -1205,6 +1223,10 @@ pub fn lean_io_getenv(var: Borrowed<'_>) -> Owned {
     if name.contains(&0) {
         return Owned::none();
     }
+    // io.cpp `getEnv`: a name that cannot be a variable's has none
+    if !is_env_var_name(name) {
+        return Owned::none();
+    }
     match std::env::var_os(path_str(name).as_ref()) {
         Some(v) => Owned::some(Owned::string(v.as_encoded_bytes())),
         None => Owned::none(),
@@ -1633,6 +1655,7 @@ pub fn lean_io_rename(from: Borrowed<'_>, to: Borrowed<'_>) -> Owned {
 }
 
 /// The error of a failed rename of `from` to `to`, from `errno`: about "`from` and/or `to`".
+#[cfg(not(windows))]
 unsafe fn rename_error(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_obj_res {
     // SAFETY: caller guarantees `from` and `to` are valid borrowed Lean `String` objects.
     unsafe {
@@ -1672,25 +1695,43 @@ pub unsafe fn rename_if_new(from: b_lean_obj_arg, to: b_lean_obj_arg) -> lean_ob
         ) == 0;
         #[cfg(target_os = "macos")]
         let ok = libc::renameatx_np(libc::AT_FDCWD, f, libc::AT_FDCWD, t, libc::RENAME_EXCL) == 0;
+        // io.cpp: on Windows a user error naming both paths and Windows' error code
         #[cfg(target_os = "windows")]
-        let ok = {
+        {
             let _ = (f, t);
             use windows_sys::Win32::Foundation::GetLastError;
             use windows_sys::Win32::Storage::FileSystem::MoveFileExW;
-            let fw = utf16_path(lean_string_bytes(from));
-            let tw = utf16_path(lean_string_bytes(to));
+            let (fb, tb) = (lean_string_bytes(from), lean_string_bytes(to));
+            let (fw, tw) = (utf16_path(fb), utf16_path(tb));
             if MoveFileExW(fw.as_ptr(), tw.as_ptr(), 0) != 0 {
-                true
-            } else {
-                *crate::os::errno_location() = win32_to_errno(GetLastError());
-                false
+                return lean_io_result_mk_ok(lean_box(0));
             }
-        };
-        if ok {
-            return lean_io_result_mk_ok(lean_box(0));
+            let msg = format!(
+                "failed to rename '{}' to '{}': {}",
+                String::from_utf8_lossy(fb),
+                String::from_utf8_lossy(tb),
+                GetLastError()
+            );
+            io_result_mk_error_str(&msg)
         }
-        rename_error(from, to)
+        #[cfg(not(target_os = "windows"))]
+        {
+            if ok {
+                return lean_io_result_mk_ok(lean_box(0));
+            }
+            rename_error(from, to)
+        }
     }
+}
+
+/// `IO.FS.renameIfNew` (v4.37): [`rename_if_new`].
+#[abi]
+pub unsafe extern "C-unwind" fn lean_io_rename_if_new(
+    from: b_lean_obj_arg,
+    to: b_lean_obj_arg,
+) -> lean_obj_res {
+    // SAFETY: Lean's C ABI guarantees `from` and `to` are valid borrowed `String` objects.
+    unsafe { rename_if_new(from, to) }
 }
 
 /// `hardLink (orig link : @& FilePath) : IO Unit`
@@ -1748,11 +1789,15 @@ fn win_temp_candidate() -> std::path::PathBuf {
     std::env::temp_dir().join(format!("tmp.{:08x}", (hash >> 16) as u32))
 }
 
-/// Whether `name` can name an environment variable (io.cpp's `is_env_var_name`, Lean v4.37): not
-/// empty, without `=`.
-pub fn is_env_var_name(name: &core::ffi::CStr) -> bool {
-    let b = name.to_bytes();
-    !b.is_empty() && !b.contains(&b'=')
+/// Whether `name` can name an environment variable (io.cpp's `is_env_var_name`): not empty, and
+/// without `=` (on Windows, after its first character: the hidden variables such as `=C:`).
+pub fn is_env_var_name(name: &[u8]) -> bool {
+    let rest = if cfg!(windows) {
+        name.get(1..).unwrap_or_default()
+    } else {
+        name
+    };
+    !name.is_empty() && !rest.contains(&b'=')
 }
 
 /// `createTempFile : IO (Handle × FilePath)`
@@ -1777,6 +1822,13 @@ pub unsafe extern "C-unwind" fn lean_io_create_tempfile() -> lean_obj_res {
                 ));
             }
             let fp = libc::fdopen(fd, c"r+".as_ptr());
+            // a descriptor `fdopen` cannot wrap is closed, its file removed
+            if fp.is_null() {
+                let e = errno();
+                libc::close(fd);
+                libc::unlink(path.as_ptr() as *const c_char);
+                return lean_io_result_mk_error(lean_decode_io_error(e, core::ptr::null_mut()));
+            }
             let pair = lean_alloc_ctor(0, 2, 0);
             lean_ctor_set(pair, 0, io_wrap_handle(fp));
             lean_ctor_set(
@@ -2245,6 +2297,27 @@ pub unsafe fn deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
             *slot = new_o;
         }
         lean_io_result_mk_ok(root)
+    }
+}
+
+/// `IO.Runtime.deepCopy` (v4.37): [`deep_copy`].
+///
+/// # Safety
+/// `o` is a live object (borrowed).
+#[abi]
+pub unsafe extern "C-unwind" fn lean_runtime_deep_copy(o: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: `o` is a live borrowed object per the C ABI contract.
+    unsafe { deep_copy(o) }
+}
+
+#[cfg(test)]
+mod uv_error_tests {
+    /// spec 036 FR3: under libuv 1.53 (v4.37) `ENOEXEC` is its own libuv error, an invalid
+    /// argument whose details are "exec format error" (libuv 1.48 decoded it as `EINVAL`).
+    #[test]
+    fn enoexec_is_its_own_libuv_error() {
+        assert_eq!(super::crt_to_uv_err(libc::ENOEXEC), -libc::ENOEXEC);
+        assert_eq!(super::uv_strerror(-libc::ENOEXEC), "exec format error");
     }
 }
 

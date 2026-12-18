@@ -227,14 +227,27 @@ fn print_backtrace(force_stderr: bool) {
     panic_eprintln(b"(stack trace unavailable)", force_stderr);
 }
 
+/// `lean_panic_print_backtrace` (object.cpp): "backtrace:" and the stack, unless
+/// `LEAN_BACKTRACE=0`.
+fn panic_print_backtrace(force_stderr: bool) {
+    let bt = std::env::var_os("LEAN_BACKTRACE");
+    if bt.as_deref() != Some(std::ffi::OsStr::new("0")) {
+        panic_eprintln(b"backtrace:", force_stderr);
+        print_backtrace(force_stderr);
+    }
+}
+
+/// An object marked linear (`markLinear`) used non-linearly under `LEAN_ABORT_ON_NONLINEAR`
+/// (object.cpp): the backtrace on stderr first, then the internal panic `msg`.
+pub fn nonlinear_panic(msg: &[u8]) -> ! {
+    panic_print_backtrace(true);
+    internal_panic(msg)
+}
+
 fn lean_panic_impl(msg: &[u8], force_stderr: bool) {
     if PANIC_MESSAGES.load(Ordering::Relaxed) {
         panic_eprintln(msg, force_stderr);
-        let bt = std::env::var_os("LEAN_BACKTRACE");
-        if bt.as_deref() != Some(std::ffi::OsStr::new("0")) {
-            panic_eprintln(b"backtrace:", force_stderr);
-            print_backtrace(force_stderr);
-        }
+        panic_print_backtrace(force_stderr);
     }
     abort_on_panic();
     if EXIT_ON_PANIC.load(Ordering::Relaxed) {
@@ -823,6 +836,16 @@ pub unsafe extern "C-unwind" fn lean_thunk_get_core(t: b_lean_obj_arg) -> b_lean
             .m_closure
             .swap(core::ptr::null_mut(), Ordering::SeqCst);
         if !c.is_null() {
+            // object.cpp (#15890): which thread first forces a shared thunk depends on scheduling, so
+            // its evaluation counts toward no thread's heartbeats; and its value is marked
+            // multi-threaded only when the thunk is shared by the time it is stored (marking the
+            // thunk later marks its value too)
+            let shared = !is_unshared(t);
+            let heartbeats = if shared {
+                crate::alloc::get_num_heartbeats()
+            } else {
+                0
+            };
             let r = lean_apply_1(c, lean_box(0));
             let rc = lean_internal_get_rc(t);
             if rc <= 0 && lean_is_never_freed(t) {
@@ -832,8 +855,11 @@ pub unsafe extern "C-unwind" fn lean_thunk_get_core(t: b_lean_obj_arg) -> b_lean
                 // multi-threaded, so that the threads reading it touch no count (marked, each of
                 // their references costs an atomic operation)
                 freeze_persistent(r);
-            } else {
+            } else if !is_unshared(t) {
                 lean_mark_mt(r);
+            }
+            if shared {
+                crate::alloc::set_heartbeats(heartbeats);
             }
             (*th).m_value.store(r, Ordering::SeqCst);
             r
@@ -924,7 +950,7 @@ pub unsafe extern "C-unwind" fn lean_copy_expand_array_nonlinear(
     // SAFETY: as `lean_copy_expand_array`, whose arguments these are.
     unsafe {
         if lean_array_is_marked_linear(a) && should_abort_on_nonlinearity() {
-            internal_panic(b"array marked by `Array.markLinear` was used non-linearly");
+            nonlinear_panic(b"array marked by `Array.markLinear` was used non-linearly");
         }
         lean_copy_expand_array(a, expand)
     }
@@ -981,11 +1007,14 @@ pub unsafe extern "C-unwind" fn lean_copy_sarray_nonlinear(
     // SAFETY: as `lean_copy_sarray`, whose arguments these are.
     unsafe {
         if lean_sarray_is_marked_linear(a) && should_abort_on_nonlinearity() {
-            internal_panic(b"scalar array marked by `markLinear` was used non-linearly");
+            nonlinear_panic(b"scalar array marked by `markLinear` was used non-linearly");
         }
         lean_copy_sarray(a, cap)
     }
 }
+
+// spec 036 FR4: v4.33's and v4.34's lean.h call these from their inline `ByteArray`/`FloatArray`
+// updates (v4.35 inlined them as `lean_copy_sarray(a, lean_sarray_capacity(a))`).
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_sarray_ensure_capacity(
@@ -1408,6 +1437,9 @@ pub unsafe extern "C-unwind" fn lean_st_ref_put(
 }
 
 // spec 036 FR4: v4.33's and v4.34's `ST.Prim.Ref.set` is this extern (v4.35 defines `Ref.set` in
+// Lean, over `swap`). As their src/runtime/io.cpp does, it stores `a` without waiting for a taken
+// slot (their `Ref.modify` code sets a value it has taken) and releases the value it replaces.
+
 #[abi]
 pub unsafe extern "C-unwind" fn lean_st_ref_swap(
     r: b_lean_obj_arg,

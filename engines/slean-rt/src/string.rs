@@ -372,7 +372,7 @@ pub fn utf8_set(s: LString, i: &Nat, c: u32) -> LString {
         && s.is_marked_linear()
         && std::env::var_os("LEAN_ABORT_ON_NONLINEAR").is_some()
     {
-        slean_rt_core::object::internal_panic(
+        slean_rt_core::object::nonlinear_panic(
             b"string marked by `String.markLinear` was used non-linearly",
         );
     }

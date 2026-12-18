@@ -145,13 +145,22 @@ pub fn lean_uv_ntop_v4(a: Borrowed<'_>) -> Owned {
     Owned::string(text.as_bytes())
 }
 
-/// `Std.Net.IPV6Addr.ofString (s : @& String) : Option IPV6Addr`
+/// `Std.Net.IPV6Addr.ofString (s : @& String) : Option IPV6Addr` ([`ipv6_of_string`]).
 #[abi(frame)]
 pub fn lean_uv_pton_v6(s: Borrowed<'_>) -> Owned {
-    match s.c_str().map(|c| inet::uv_inet_pton6(c.to_bytes())) {
-        Some(Ok(b)) => Owned::some(bytes_to_ipv6(&b)),
-        _ => Owned::none(),
+    match s.c_str().and_then(|c| ipv6_of_string(c.to_bytes())) {
+        Some(a) => Owned::some(bytes_to_ipv6(&a)),
+        None => Owned::none(),
     }
+}
+
+/// The address `s` writes, none for a string with a zone index (`%eth0`, uv/net_addr.cpp: libuv
+/// would drop it and parse the rest).
+fn ipv6_of_string(s: &[u8]) -> Option<[u8; 16]> {
+    if s.contains(&b'%') {
+        return None;
+    }
+    inet::uv_inet_pton6(s).ok()
 }
 
 /// `Std.Net.IPV6Addr.toString (addr : @& IPV6Addr) : String`
@@ -189,4 +198,15 @@ pub fn lean_uv_interface_addresses() -> Owned {
         })
         .collect();
     Owned::io_ok(Owned::array(ifaces))
+}
+
+#[cfg(test)]
+mod tests {
+    /// spec 036 FR3: v4.37's `IPv6Addr.ofString` refuses a zone index, which libuv would drop.
+    #[test]
+    fn ipv6_addresses_with_a_zone_index_are_refused() {
+        assert!(super::ipv6_of_string(b"fe80::1").is_some());
+        assert!(super::ipv6_of_string(b"fe80::1%eth0").is_none());
+        assert!(super::ipv6_of_string(b"fe80::1%").is_none());
+    }
 }

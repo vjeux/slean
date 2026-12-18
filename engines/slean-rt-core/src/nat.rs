@@ -1331,6 +1331,11 @@ mod tests {
 // Rust code that calls them by these names.
 
 unsafe extern "C-unwind" {
+    /// `Literal.natHash` of a big number (Lean v4.37; lean.h's `lean_nat_hash`).
+    pub fn lean_nat_big_hash(a: b_lean_obj_arg) -> u64;
+}
+
+unsafe extern "C-unwind" {
     pub fn lean_big_usize_to_nat(n: usize) -> lean_obj_res;
     pub fn lean_big_uint64_to_nat(n: u64) -> lean_obj_res;
     pub fn lean_nat_big_succ(a: b_lean_obj_arg) -> lean_obj_res;

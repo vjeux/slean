@@ -3,7 +3,7 @@
 //! is safe Rust over `crate::frame` (`#[abi(frame)]`, spec 003 FR19).
 
 use super::sys;
-use super::{UV_E2BIG, UV_EINVAL, UV_ENOENT};
+use super::{UV_E2BIG, UV_ENOENT};
 use crate::abi;
 use crate::frame::{Borrowed, Owned};
 
@@ -128,10 +128,9 @@ pub fn lean_uv_os_get_passwd() -> Owned {
         Ok(p) => p,
         Err(e) => return Owned::io_uv_error(e, None),
     };
-    // Lean tests the uid for both ids
-    let known = p.uid != u64::MAX;
+    // uv/system.cpp: each id is `none` when libuv reports it unknown (`-1`)
     let opt = |v: u64| {
-        if known {
+        if v != u64::MAX {
             Owned::some(Owned::uint64(v))
         } else {
             Owned::none()
@@ -152,6 +151,7 @@ pub fn lean_uv_os_get_passwd() -> Owned {
 }
 
 /// The group `gid` as `osGetGroup` returns it.
+#[cfg(not(windows))]
 fn get_group(gid: sys::Gid) -> Owned {
     let g = match sys::get_group(gid) {
         Ok(g) => g,
@@ -167,10 +167,27 @@ fn get_group(gid: sys::Gid) -> Owned {
     Owned::io_ok(Owned::some(info))
 }
 
-/// `Std.Internal.UV.System.osGetGroup : UInt64 → IO (Option GroupInfo)`
+/// `Std.Internal.UV.System.osGetGroup : Nat → IO (Option GroupInfo)` (`lean_uv_os_get_group`, Lean
+/// v4.37's uv/system.cpp): an id past a group id's range is an error, checked before converting
+/// (which would wrap it around to another group).
+pub fn get_group_of_nat(gid: Borrowed<'_>) -> Owned {
+    // uv/system.cpp: no group lookup on Windows, whatever the id
+    #[cfg(windows)]
+    {
+        let _ = gid;
+        Owned::io_unsupported_operation(libc::ENOTSUP, "group lookup is not supported on Windows")
+    }
+    #[cfg(not(windows))]
+    match gid.small_nat() {
+        Some(g) if g <= sys::Gid::MAX as usize => get_group(g as sys::Gid),
+        _ => Owned::io_invalid_argument("group id out of range"),
+    }
+}
+
+/// `Std.Internal.UV.System.osGetGroup : Nat → IO (Option GroupInfo)` (v4.37): [`get_group_of_nat`].
 #[abi(frame)]
-pub fn lean_uv_os_get_group(gid: u64) -> Owned {
-    get_group(gid as sys::Gid)
+pub fn lean_uv_os_get_group(gid: Borrowed<'_>) -> Owned {
+    get_group_of_nat(gid)
 }
 
 /// `Std.Internal.UV.System.osEnviron : IO (Array (String × String))`
@@ -189,6 +206,10 @@ pub fn lean_uv_os_getenv(name: Borrowed<'_>) -> Owned {
     let Some(n) = name.c_str() else {
         return Owned::io_ok(Owned::none());
     };
+    // uv/system.cpp: a name that cannot be a variable's has none
+    if !crate::io::is_env_var_name(n.to_bytes()) {
+        return Owned::io_ok(Owned::none());
+    }
     match sys::getenv(n) {
         Ok(v) => Owned::io_ok(Owned::some(Owned::string(&v))),
         Err(e) if e == UV_ENOENT => Owned::io_ok(Owned::none()),
@@ -223,9 +244,18 @@ pub fn lean_uv_os_gethostname() -> Owned {
     ok_string(sys::gethostname())
 }
 
+/// uv/system.cpp: a process id past `pid_t`'s range is refused (not truncated to another
+/// process's).
+fn pid_range_error(pid: u64) -> Option<Owned> {
+    (pid > sys::Pid::MAX as u64).then(|| Owned::io_invalid_argument("process id out of range"))
+}
+
 /// `Std.Internal.UV.System.osGetPriority : UInt64 → IO Int64`
 #[abi(frame)]
 pub fn lean_uv_os_getpriority(pid: u64) -> Owned {
+    if let Some(e) = pid_range_error(pid) {
+        return e;
+    }
     match sys::getpriority(pid as i32) {
         Ok(p) => ok_u64(p as i64 as u64),
         Err(e) => Owned::io_uv_error(e, None),
@@ -235,8 +265,11 @@ pub fn lean_uv_os_getpriority(pid: u64) -> Owned {
 /// `Std.Internal.UV.System.osSetPriority : UInt64 → Int64 → IO Unit`
 #[abi(frame)]
 pub fn lean_uv_os_setpriority(pid: u64, priority: i64) -> Owned {
+    if let Some(e) = pid_range_error(pid) {
+        return e;
+    }
     if priority < i32::MIN as i64 || priority > i32::MAX as i64 {
-        return Owned::io_uv_error(UV_EINVAL, None);
+        return Owned::io_invalid_argument("priority out of range");
     }
     ok_unit(sys::setpriority(pid as i32, priority as i32))
 }
