@@ -562,6 +562,7 @@ Lean.Elab.Term.CoeExpansionTrace
 Lean.Elab.Term.CollectPatternVars.Context
 Lean.Elab.Term.CollectPatternVars.State
 Lean.Elab.Term.Context
+Lean.Elab.Term.DeclValueInfo
 Lean.Elab.Term.Discr
 Lean.Elab.Term.Do.Alt
 Lean.Elab.Term.Do.AltExpr

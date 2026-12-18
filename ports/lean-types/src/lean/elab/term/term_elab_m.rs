@@ -187,6 +187,13 @@ pub struct TermState {
     stuck_tcm_vars: lean_obj::Obj,
 }
 
+#[lean_obj::lean_struct("Lean.Elab.Term.DeclValueInfo")]
+pub struct DeclValueInfo {
+    decl_name: crate::init::prelude::Name,
+    header_ref: crate::init::prelude::Syntax,
+    is_proof: bool,
+}
+
 #[lean_obj::lean_struct("Lean.Elab.Term.SyntheticMVarDecl")]
 #[derive(LeanInhabited)]
 #[lean(default = <SyntheticMVarDecl as SyntheticMVarDeclApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <SyntheticMVarKind as crate::derive::Inhabited>::default_value()))]
@@ -263,6 +270,7 @@ pub mod kinds {
     pub struct SavedContext;
     pub struct TermSavedState;
     pub struct TermState;
+    pub struct DeclValueInfo;
     pub struct SyntheticMVarDecl;
     pub struct SyntheticMVarKind;
     pub struct TacticMVarKind;

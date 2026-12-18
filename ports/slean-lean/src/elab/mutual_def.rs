@@ -2902,10 +2902,6 @@ pub fn term_elab_mutual_def(
     sc: lean_types::lean::elab::command::scope::Scope,
     views: LArray<DefView>,
 ) -> Result<()> {
-    // version-diff 4.35..4.36 (V4_36): the original kind of a public theorem is recorded from v4.36
-    // in elab_mutual_def_elab_async (`if_ge_4_36!`).
-    // Held on v4.37 (it records each body's `DeclValueInfo` there): Rust callers reach the compiled
-    // original.
     {
         if !is_example(&views) {
             return elab_mutual_def_go(m, vars, sc, views);
@@ -2944,8 +2940,6 @@ pub fn elab_mutual_def_go(
     sc: lean_types::lean::elab::command::scope::Scope,
     views: LArray<DefView>,
 ) -> Result<()> {
-    // version-diff 4.36..4.37 (V4_37): held there, reached only from term_elab_mutual_def below its v4.37
-    // forward to the compiled original.
     use lean_types::lean::core_m::{ColdApi, ContextApi as CoreContextApi};
     use lean_types::lean::elab::decl_modifiers::{
         ComputeKind, ExpandDeclIdResultApi, ModifiersApi,
@@ -3055,6 +3049,32 @@ fn elab_mutual_def_go_body(
         tac_promises,
     )?;
     let headers = level_m_var_to_param_headers(m, views, headers)?;
+    // `for header in headers do pushInfoLeaf (.ofCustomInfo { stx := header.value, value := .mk
+    // ({ header with isProof := ← isProp header.type } : DeclValueInfo) })`
+    for header in headers.iter() {
+        use lean_types::init::dynamic::TypeNameApi as _;
+        use lean_types::lean::elab::def_view::DefViewApi as _;
+        use lean_types::lean::elab::info_tree::types::{
+            CustomInfo, CustomInfoApi as _, Info, InfoApi as _,
+        };
+        use lean_types::lean::elab::term::term_elab_m::{DeclValueInfo, DeclValueInfoApi as _};
+        let is_proof =
+            crate::meta::infer_type::exports::is_prop(m.inner_mut(), header_type(header))?;
+        let view = header.to_def_view();
+        let info = DeclValueInfo::mk(
+            header.to_def_view_elab_header_data().decl_name().clone(),
+            view.header_ref().clone(),
+            is_proof,
+        );
+        let type_name = lean_types::init::dynamic::TypeName::<lean_obj::Obj>::mk(
+            name_of(&["Lean", "Elab", "Term", "DeclValueInfo"]).into_obj(),
+        );
+        let value = slean_init::system::init::dynamic::mk_impl(type_name, info.into_obj());
+        crate::elab::info_tree::main::push_info_leaf(
+            m,
+            Info::of_custom_info(CustomInfo::mk(view.value().clone(), value)),
+        );
+    }
     // data instances default to `[instance_reducible]`
     let reducibility_attrs = [
         name_of(&["reducible"]),
