@@ -49,11 +49,9 @@ pub fn with_remote(remote: LString, rev: &LString) -> LString {
 // ----- Repository operations (`GitRepo` is its directory, a one-field structure). `LogIO` ones
 // take the log and return the `EResult` (crate::util::elog).
 
-use crate::util::elog::{Failed, INFO, Log, TRACE, trim_ascii};
+use crate::util::elog::{Failed, Log, trim_ascii};
 use crate::util::git_prefetch;
-use crate::util::proc::{
-    capture_proc_opt, capture_proc_prime_in, log_output, proc_in, raw_proc_in, spawn_args,
-};
+use crate::util::proc::{capture_proc_opt, capture_proc_prime_in, proc_in, spawn_args};
 use lean_obj::{LArray, Obj, Value};
 use lean_types::List;
 use lean_types::containers::ListApi;
@@ -134,14 +132,6 @@ fn test(repo: &FilePath, args: &[&str]) -> bool {
     crate::util::proc::test_proc(git(repo, args))
 }
 
-/// `GitRepo.testExecGit args`: whether it succeeded, its output logged (verbosely when it did).
-fn test_exec_in(log: &mut Log, repo: &FilePath, args: &[&str]) -> Result<bool, Failed> {
-    let out = raw_proc_in(log, &git(repo, args), false, &LOption::none())?;
-    let ok = out.exit_code() == 0;
-    log_output(log, &out, if ok { TRACE } else { INFO });
-    Ok(ok)
-}
-
 fn strings(args: &LArray<LString>) -> Vec<String> {
     args.iter().map(|a| a.as_str().to_string()).collect()
 }
@@ -156,13 +146,6 @@ fn with_args<T>(args: &LArray<LString>, f: impl FnOnce(&[&str]) -> T) -> T {
 #[lean_obj::lean_export("Lake.GitRepo.dirExists", world, boxed)]
 pub fn dir_exists(repo: &Obj) -> bool {
     slean_init::system::init::system::io::is_dir(dir(repo))
-}
-
-/// `Lake.GitRepo.gitExists`: whether `dir/.git` exists.
-#[lean_obj::lean_export("Lake.GitRepo.gitExists", world, boxed)]
-pub fn git_exists(repo: Obj) -> bool {
-    let p = crate::config::module::join(&s(dir(&repo)), ".git");
-    slean_init::system::init::system::io::path_exists(&FilePath::mk(LString::new(&p)))
 }
 
 /// `Lake.GitRepo.captureGit args repo`.
@@ -220,8 +203,6 @@ exec_ports! {
     #[lean_obj::lean_export("Lake.GitRepo.quietInit", world, boxed)] quiet_init => ["init", "-q"];
     /// `Lake.GitRepo.bareInit`: `git init --bare -q`.
     #[lean_obj::lean_export("Lake.GitRepo.bareInit", world, boxed)] bare_init => ["init", "--bare", "-q"];
-    /// `Lake.GitRepo.gcAuto`: `git gc --auto`.
-    #[lean_obj::lean_export("Lake.GitRepo.gcAuto", world, boxed)] gc_auto => ["gc", "--auto"];
     /// `Lake.GitRepo.clean`: `git clean -xf`.
     #[lean_obj::lean_export("Lake.GitRepo.clean", world, boxed)] clean => ["clean", "-xf"];
 }
@@ -324,7 +305,7 @@ pub fn get_head_revision(repo: Obj, log: Obj) -> Obj {
 }
 
 /// `Lake.GitRepo.fetchRevision? repo remote rev`: the fetched commit, or nothing when the fetch
-/// fails.
+/// fails (`testGit`: its output not logged).
 #[lean_obj::lean_export("Lake.GitRepo.fetchRevision?", world, boxed)]
 pub fn fetch_revision_q(repo: Obj, remote: LString, rev: LString, log: Obj) -> Obj {
     run(log, |log| {
@@ -333,11 +314,12 @@ pub fn fetch_revision_q(repo: Obj, remote: LString, rev: LString, log: Obj) -> O
             "fetch",
             "--tags",
             "--force",
+            "--refetch",
             "--filter=tree:0",
             remote.as_str(),
             rev.as_str(),
         ];
-        if test_exec_in(log, repo, &args)? {
+        if test(repo, &args) {
             match resolve_opt(repo, "FETCH_HEAD") {
                 Some(r) => Ok(LOption::some(LString::new(&r)).into_obj()),
                 None => Err(log.error(&format!(
@@ -485,14 +467,6 @@ pub fn set_remote_url(remote: LString, url: LString, repo: Obj, log: Obj) -> Obj
     })
 }
 
-/// `Lake.GitRepo.pruneRemote remote repo`.
-#[lean_obj::lean_export("Lake.GitRepo.pruneRemote", world, boxed)]
-pub fn prune_remote(remote: LString, repo: Obj, log: Obj) -> Obj {
-    run(log, |log| {
-        exec_in(log, dir(&repo), &["remote", "prune", remote.as_str()]).map(|()| unit())
-    })
-}
-
 /// `Lake.GitRepo.hasNoDiff`: `git diff --exit-code HEAD` succeeds.
 #[lean_obj::lean_export("Lake.GitRepo.hasNoDiff", world, boxed)]
 pub fn has_no_diff(repo: Obj) -> bool {
@@ -529,16 +503,6 @@ pub fn rev_fetch_head() -> LString {
 #[lean_obj::lean_export("Lake.GitRepo.cwd", module = "Lake.Util.Git")]
 pub fn repo_cwd() -> Obj {
     lean_types::init::system::file_path::FilePath::mk(LString::new(".")).into_obj()
-}
-
-/// `_private.Lake.Util.Git.0.Lake.GitRepo.testExecGit args repo`: whether git succeeds, its
-/// output logged (verbose on success, info on failure).
-#[lean_obj::lean_export("_private.Lake.Util.Git.0.Lake.GitRepo.testExecGit", world, boxed)]
-pub fn test_exec_git(args: LArray<LString>, repo: Obj, log: Obj) -> Obj {
-    run(log, |log| {
-        let ok = with_args(&args, |a| test_exec_in(log, dir(&repo), a))?;
-        Ok(Obj::boxed(u64::from(ok) as usize))
-    })
 }
 
 /// `Lake.GitRepo.getHeadRevision? repo`.
