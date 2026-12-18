@@ -403,6 +403,87 @@ fn fresh_objects_round_trip() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// spec 017 FR22: a snapshot saved by a process whose code sat elsewhere (another address layout,
+/// as each run of slean gets) is read with its closures' code moved: for a zero-sized Rust
+/// closure (lean-obj's `Closure::zst`), both its trampoline and the entry address its first fixed
+/// argument holds, boxed, so the closure read back runs its own code (`--incr-load` crashed on the
+/// parser's closures before).
+#[test]
+fn a_relocated_rust_closure_runs_its_own_code() {
+    init();
+    let dir = temp_dir("zst");
+    // SAFETY: builds objects with slean-rt and lean-obj and passes them through the externs.
+    unsafe {
+        let clo = lean_obj::closure::Closure::from_fn(1, |args: Vec<lean_obj::Obj>| {
+            let n = args[0].unbox().expect("a scalar");
+            lean_obj::Obj::boxed(n + 1)
+        });
+        let raw = lean_obj::ffi::into_raw(clo);
+        let fun = lean_closure_fun(raw) as usize;
+        assert!(lean_obj::closure::is_unboxed_trampoline(fun));
+        let entry = lean_closure_get(raw, 0) as usize;
+        let key = mk_name("Zst.Snapshot");
+        let deps = mk_array(&[]);
+        let f = dir.join("zst.olean");
+        let fname = mk_str(f.to_str().unwrap());
+        let handle = io_value(lean_compacted_region_save(
+            fname,
+            key,
+            raw,
+            deps,
+            lean_box(0),
+            1,
+        ))
+        .unwrap();
+        lean_dec(handle);
+        // The same snapshot as saved with the code `shift` bytes lower: the closure table's code
+        // address, the boxed entry address and every library base of the library table moved
+        // down by it.
+        let shift: usize = 0x10_0000;
+        let mut bytes = std::fs::read(&f).unwrap();
+        assert_eq!(bytes[5], 3, "format v3");
+        let word = |b: &[u8], o: usize| u64::from_le_bytes(b[o..o + 8].try_into().unwrap());
+        let half = |b: &[u8], o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap());
+        let data_off = slean_olean::header::HEADER_SIZE + 8;
+        let data_end = data_off + word(&bytes, slean_olean::header::HEADER_SIZE) as usize;
+        assert_eq!(half(&bytes, data_end), 1, "one closure");
+        let fun_at = data_off + word(&bytes, data_end + 4) as usize;
+        assert_eq!(word(&bytes, fun_at) as usize, fun);
+        assert_eq!(word(&bytes, fun_at + 16) as usize, entry, "the boxed entry");
+        bytes[fun_at..fun_at + 8].copy_from_slice(&((fun - shift) as u64).to_le_bytes());
+        bytes[fun_at + 16..fun_at + 24]
+            .copy_from_slice(&((entry - 2 * shift) as u64).to_le_bytes());
+        // The library table, after the closure count and its one offset.
+        let mut p = data_end + 12;
+        let libs = half(&bytes, p);
+        p += 4;
+        for _ in 0..libs {
+            let base = word(&bytes, p) as usize;
+            bytes[p..p + 8].copy_from_slice(&((base - shift) as u64).to_le_bytes());
+            p += 12 + half(&bytes, p + 8) as usize;
+        }
+        let moved = dir.join("moved.olean");
+        std::fs::write(&moved, &bytes).unwrap();
+        let l = slean_olean_abi::reader::read_file_with(
+            moved.to_str().unwrap(),
+            vec![],
+            slean_olean_abi::validate::Policy::IMAGE,
+        )
+        .unwrap();
+        let root = l.root;
+        assert_eq!(lean_closure_fun(root) as usize, fun);
+        assert_eq!(lean_closure_get(root, 0) as usize, entry);
+        lean_inc(root);
+        assert_eq!(lean_apply_1(root, lean_box(41)), lean_box(42));
+        slean_olean_abi::reader::release(l.buffer, l.size, l.is_mmap);
+        lean_dec(raw);
+        lean_dec(fname);
+        lean_dec(deps);
+        lean_dec(key);
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 /// spec 003 FR15: an external object whose value gives a replacement is written as that
 /// replacement, once however often the graph reaches it (in a constructor and in an array here),
 /// and an external whose value gives none is refused.
