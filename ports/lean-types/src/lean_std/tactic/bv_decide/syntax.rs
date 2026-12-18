@@ -129,6 +129,7 @@ pub struct BVDecideConfig {
 #[lean(arg = to_bv_decide_config, ty = BVDecideConfig)]
 #[lean(struct_ctor = "Lean.Elab.Tactic.BVDecide.EprConfig.mk")]
 pub struct EprConfig {
+    #[lean("toBVDecideConfig")]
     to_bv_decide_config: BVDecideConfig,
 }
 

@@ -532,3 +532,41 @@ pub mod logical_inhabited {
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.instInhabitedBVLogicalExpr", module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic")] pub c_l_std_tactic_bvdecide_instinhabitedbvlogicalexpr "Std.Tactic.BVDecide.instInhabitedBVLogicalExpr" = { c_l_std_tactic_bvdecide_instinhabitedbvlogicalexpr_default() } }
 }
+
+/// `BVLogicalExpr.instHashable._lam_0 e`: the cached hash (the computed field `hashCode`).
+#[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.instHashable._lam_0", boxed)]
+pub fn bv_logical_expr_hash(e: &BVLogicalExpr) -> u64 {
+    e.hash_code()
+}
+
+/// `instHashableGate.hash g` (derived): the constructor's index.
+#[lean_obj::lean_export("Std.Tactic.BVDecide.instHashableGate.hash", boxed, repr(x0 = u8))]
+pub fn hash_gate(g: Gate) -> u64 {
+    lean_types::derive::Hashable::hash(&g)
+}
+
+lean_obj::import! {
+    /// `BVLogicalExpr.instHashable._lam_0`, as the instance holds it.
+    pap fn bv_logical_expr_hash_pap() -> lean_obj::closure::Closure =
+        "l_Std_Tactic_BVDecide_BVLogicalExpr_instHashable___lam__0___boxed" / 1;
+    /// `BVLogicalExpr.toString`, as `instToString` holds it.
+    pap fn bv_logical_expr_to_string_pap() -> lean_obj::closure::Closure =
+        "l_Std_Tactic_BVDecide_BVLogicalExpr_toString" / 1;
+    /// `instHashableGate.hash`, as the instance holds it.
+    pap fn hash_gate_pap() -> lean_obj::closure::Closure =
+        "l_Std_Tactic_BVDecide_instHashableGate_hash___boxed" / 1;
+}
+
+/// The instances v4.37 compiles to static closures: `BVLogicalExpr`'s `Hashable` and `ToString`
+/// and `Gate`'s `Hashable`.
+pub mod static_instances {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.instHashable", module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic")] pub c_l_std_tactic_bvdecide_bvlogicalexpr_insthashable "Std.Tactic.BVDecide.BVLogicalExpr.instHashable" = {
+        lean_obj::Value::into_obj(super::bv_logical_expr_hash_pap())
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.BVLogicalExpr.instToString", module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic")] pub c_l_std_tactic_bvdecide_bvlogicalexpr_insttostring "Std.Tactic.BVDecide.BVLogicalExpr.instToString" = {
+        lean_obj::Value::into_obj(super::bv_logical_expr_to_string_pap())
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Tactic.BVDecide.instHashableGate", module = "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic")] pub c_l_std_tactic_bvdecide_insthashablegate "Std.Tactic.BVDecide.instHashableGate" = {
+        lean_obj::Value::into_obj(super::hash_gate_pap())
+    } }
+}
