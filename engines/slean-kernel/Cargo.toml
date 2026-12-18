@@ -31,6 +31,8 @@ blake3 = { workspace = true }
 slean-olean = { path = "../slean-olean" }
 # slean-kcheck
 slean-db = { path = "../slean-db" }
+# `--pack`: a pack's declarations, its expression rows read in place (spec 017 DEC-9).
+slean-pack = { path = "../slean-pack" }
 # `--olean --cold-proofs`: the closure decoded on a pool of its own.
 rayon = { workspace = true }
 # `corpus`: the Step 3 call corpus's JSON lines and numerals.

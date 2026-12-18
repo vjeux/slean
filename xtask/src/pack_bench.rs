@@ -17,7 +17,7 @@ use std::process::{Command, Stdio};
 use std::time::Instant;
 
 pub const USAGE: &str =
-    "  pack-bench --mathlib DIR [--runs N] [--work DIR] [--only 1,...,9] [--configs stock,...]
+    "  pack-bench --mathlib DIR [--runs N] [--work DIR] [--only 1,...,10] [--configs stock,...]
       [--slean-release A]
       spec 017 DEC-9: the slean pack's benchmark of every use case (vjeux, Dec 17): scenarios
       (2) warm `import Lean` / `import Mathlib`, (3) a one-file `lean -o` (write cost, size,
@@ -34,7 +34,11 @@ pub const USAGE: &str =
       once on Mathlib files (a parallel build's workers; 4, 5 and 9 with slean's proof-term
       cache off); (8) a no-op `lake build`, then one
       after a 1-file edit, in a project requiring Mathlib (its packages copied from DIR, with
-      DIR's workspace's lake-manifest.json); (9) 100 proof checks in one `lean`.
+      DIR's workspace's lake-manifest.json); (9) 100 proof checks in one `lean`; (10) the
+      kernel checking every declaration of the core and of Mathlib's closure, standalone (stock:
+      `leanchecker --fresh`; slean: `kcheck --olean` over the `.olean` files; the pack: `kcheck
+      --olean --pack` over the core's package pack and a package pack of Mathlib's whole
+      closure, its expression rows read in place), on RAYON_NUM_THREADS threads (default 24).
 ";
 
 /// One measured run.
@@ -251,6 +255,34 @@ fn convert_in_child(from: &Path, to: &Path) -> Result<(), String> {
     }
 }
 
+/// `cargo xtask pack-package DIR OUT` in a child process (its memory never this process's), then
+/// the module packs under `DIR` removed: `OUT` alone holds the modules.
+fn package_in_child(dir: &Path, out: &Path) -> Result<(), String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let tmp = out.with_extension("tmp");
+    let s = Command::new(exe)
+        .arg("pack-package")
+        .arg(dir)
+        .arg(&tmp)
+        .status()
+        .map_err(|e| format!("pack-package: {e}"))?;
+    if !s.success() {
+        return Err(format!("pack-package {}: {s}", dir.display()));
+    }
+    let mut stack = vec![dir.to_path_buf()];
+    while let Some(d) = stack.pop() {
+        for e in std::fs::read_dir(&d).map_err(|e| e.to_string())?.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                stack.push(p);
+            } else if p.extension().is_some_and(|x| x == "slean") {
+                std::fs::remove_file(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+            }
+        }
+    }
+    std::fs::rename(&tmp, out).map_err(|e| format!("{}: {e}", out.display()))
+}
+
 /// The packages of a Lake workspace's `.lake/packages`, mathlib last, each `lib/lean` dir.
 fn package_libs(packages: &Path) -> Vec<(String, PathBuf)> {
     let mut out = Vec::new();
@@ -332,11 +364,15 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     // as module packs; every package's library as module packs.
     let pack_tc = work.join("pack-toolchain");
     let pack_libs = work.join("pack-libs");
-    if !pack_tc.join("lib/lean/Init.slean").is_file() {
+    // spec 017 FR53, FR54: the core as one package pack (`lib/lean/core.slean`), each package's
+    // library as its own (`<pkg>.package.slean`): module packs converted, merged, then removed.
+    if !pack_tc.join("lib/lean/core.slean").is_file() {
         let _ = std::fs::remove_dir_all(&pack_tc);
         let src_lib =
             std::fs::canonicalize(slean_tc.join("lib/lean")).map_err(|e| e.to_string())?;
-        convert_in_child(&src_lib, &pack_tc.join("lib/lean"))?;
+        let lib = pack_tc.join("lib/lean");
+        convert_in_child(&src_lib, &lib)?;
+        package_in_child(&lib, &lib.join("core.slean"))?;
     }
     // The binary is slean's current one, copied each run.
     std::fs::create_dir_all(pack_tc.join("bin")).map_err(|e| e.to_string())?;
@@ -346,8 +382,11 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     std::fs::copy(&bin, pack_tc.join("bin/lean")).map_err(|e| e.to_string())?;
     for (n, lib) in &libs {
         let dest = pack_libs.join(n);
-        if !dest.is_dir() {
+        let pkg = dest.join(format!("{n}.package.slean"));
+        if !pkg.is_file() {
+            let _ = std::fs::remove_dir_all(&dest);
             convert_in_child(lib, &dest)?;
+            package_in_child(&dest, &pkg)?;
         }
     }
     let olean_path: Vec<PathBuf> = libs.iter().map(|(_, l)| l.clone()).collect();
@@ -376,7 +415,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             missing: (!slean_tc.join("bin/lean").exists()).then(|| "run cargo xtask slean".into()),
         },
         Config {
-            name: "pack (P1, eager)",
+            name: "pack (package packs)",
             lean: pack_tc.join("bin/lean"),
             lean_path: pack_path.clone(),
             env: cache("pack"),
@@ -555,6 +594,11 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     if want("9") {
         table.push_str(&scenario_9(&work, &row, runs)?);
+    }
+    if want("10") {
+        table.push_str(&scenario_10(
+            &work, &configs, &row, &stock_tc, &slean_tc, &pack_tc, &libs,
+        )?);
     }
     if want("7") {
         // Foreign `.olean` files read cold: a fresh cache directory, so slean walks every region
@@ -1029,6 +1073,113 @@ fn scenario_9(
             })
         },
     ))
+}
+
+/// Scenario 10 (spec 017 FR55): the kernel checking every declaration of the core (`Lake`'s
+/// closure) and of Mathlib's closure, standalone, on RAYON_NUM_THREADS threads (default 24):
+/// stock's `leanchecker --fresh` (one thread: its replay), slean's `kcheck --olean` over the
+/// `.olean` files, and the pack's `kcheck --olean --pack` over the core's package pack and over
+/// one package pack of Mathlib's whole closure (made once under the work directory), whose
+/// expression rows the kernel reads in place.
+#[allow(clippy::too_many_arguments)]
+fn scenario_10(
+    work: &Path,
+    configs: &[Config],
+    row: &dyn Fn(&str, &dyn Fn(&Config) -> Result<Run, String>) -> String,
+    stock_tc: &Path,
+    slean_tc: &Path,
+    pack_tc: &Path,
+    libs: &[(String, PathBuf)],
+) -> Result<String, String> {
+    let threads = std::env::var("RAYON_NUM_THREADS").unwrap_or_else(|_| "24".into());
+    let d = work.join("s10");
+    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    // The pack toolchain's `kcheck`: its `lean`, run under that name.
+    let kcheck = pack_tc.join("bin/kcheck");
+    if !kcheck.exists() {
+        std::os::unix::fs::symlink("lean", &kcheck).map_err(|e| e.to_string())?;
+    }
+    let closure = work.join("closure.slean");
+    if configs
+        .iter()
+        .any(|c| c.name.starts_with("pack") && c.missing.is_none())
+        && !closure.is_file()
+    {
+        let mods = work.join("closure-modules");
+        let _ = std::fs::remove_dir_all(&mods);
+        let core = std::fs::canonicalize(slean_tc.join("lib/lean")).map_err(|e| e.to_string())?;
+        convert_in_child(&core, &mods)?;
+        for (_, lib) in libs {
+            convert_in_child(lib, &mods)?;
+        }
+        package_in_child(&mods, &closure)?;
+        std::fs::remove_dir_all(&mods).map_err(|e| e.to_string())?;
+    }
+    let stock_lib = stock_tc.join("lib/lean");
+    let slean_lib = std::fs::canonicalize(slean_tc.join("lib/lean")).map_err(|e| e.to_string())?;
+    let lean_path = |dirs: &[&Path]| -> Result<Vec<(String, String)>, String> {
+        let lp = std::env::join_paths(dirs).map_err(|e| e.to_string())?;
+        Ok(vec![(
+            "LEAN_PATH".into(),
+            lp.to_string_lossy().into_owned(),
+        )])
+    };
+    let mut out = String::new();
+    for (label, module, roots, pack) in [
+        (
+            "10. kernel check, the core",
+            "Lake",
+            "Init,Std,Lean,Lake",
+            pack_tc.join("lib/lean/core.slean"),
+        ),
+        (
+            "10. kernel check, Mathlib's closure",
+            "Mathlib",
+            "Mathlib",
+            closure.clone(),
+        ),
+    ] {
+        out.push_str(&row(label, &|c| {
+            if c.name == "stock" {
+                let mut dirs: Vec<&Path> = vec![&stock_lib];
+                if module == "Mathlib" {
+                    dirs.extend(libs.iter().map(|(_, l)| l.as_path()));
+                }
+                measure_program(
+                    c.name,
+                    &stock_tc.join("bin/leanchecker"),
+                    &d,
+                    &["--fresh".into(), module.into()],
+                    &lean_path(&dirs)?,
+                )
+            } else if c.name.starts_with("pack") {
+                measure_program(
+                    c.name,
+                    &kcheck,
+                    &d,
+                    &[
+                        "--olean".into(),
+                        format!("--pack={}", pack.display()),
+                        "-j".into(),
+                        threads.clone(),
+                    ],
+                    &[],
+                )
+            } else {
+                let mut args = vec![
+                    "--olean".into(),
+                    format!("--roots={roots}"),
+                    slean_lib.to_string_lossy().into_owned(),
+                ];
+                if module == "Mathlib" {
+                    args.extend(libs.iter().map(|(_, l)| l.to_string_lossy().into_owned()));
+                }
+                args.extend(["-j".into(), threads.clone()]);
+                measure_program(c.name, &c.lean.with_file_name("kcheck"), &d, &args, &[])
+            }
+        }));
+    }
+    Ok(out)
 }
 
 /// The Lake binary of a configuration: its `lean`'s.

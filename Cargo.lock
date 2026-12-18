@@ -1267,6 +1267,7 @@ dependencies = [
  "slean-base",
  "slean-db",
  "slean-olean",
+ "slean-pack",
  "slean-rt-core",
  "slean-term",
  "smallvec",
