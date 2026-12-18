@@ -756,13 +756,19 @@ pub fn mk_replacement_hint(m: &mut MetaM<'_>, r: &Syntax, replacement: LString) 
     )
 }
 
-/// The `.custom` hint maker of a field reference `r` to `const_name` (`checkDeprecatedField`'s and
-/// `ConfigItem.addConstInfo`'s lambdas): given the replacement's name, a hint replacing the field
-/// by the replacement's last component when it is in the same namespace, else nothing.
-pub fn same_namespace_field_hint(r: &Syntax, const_name: &Name) -> lean_obj::closure::Closure {
+/// The `.custom` hint maker of a reference `r` to `const_name` by its last component
+/// (`checkDeprecatedField`'s, `ConfigItem.addConstInfo`'s, `normalizeField`'s and
+/// `checkDeprecatedInNamespace`'s lambdas): given the replacement's name, a hint replacing `r` by
+/// `pfx` and the replacement's last component when it is in the same namespace, else nothing.
+pub fn same_namespace_field_hint(
+    r: &Syntax,
+    const_name: &Name,
+    pfx: &str,
+) -> lean_obj::closure::Closure {
     let caps = vec![
         lean_obj::Value::into_obj(const_name.clone()),
         lean_obj::Value::into_obj(r.clone()),
+        lean_obj::Value::into_obj(LString::new(pfx)),
     ];
     lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
         caps,
@@ -770,11 +776,17 @@ pub fn same_namespace_field_hint(r: &Syntax, const_name: &Name) -> lean_obj::clo
         |m, caps, args| {
             let const_name = <Name as lean_obj::Value>::cast_ref(&caps[0]);
             let r = <Syntax as lean_obj::Value>::cast_ref(&caps[1]);
+            let pfx = <LString as lean_obj::Value>::cast_ref(&caps[2]);
             let new_name = Name::from_obj(args[0].clone());
             let msg = if crate::data::data::name::get_prefix(&new_name)
                 == crate::data::data::name::get_prefix(const_name)
             {
-                mk_replacement_hint(m, r, crate::data::data::name::get_string_bang(&new_name))
+                let last = crate::data::data::name::get_string_bang(&new_name);
+                mk_replacement_hint(
+                    m,
+                    r,
+                    LString::new(&format!("{}{}", pfx.as_str(), last.as_str())),
+                )
             } else {
                 Ok(crate::lean_globals::lean::message::NIL.get().clone())
             };

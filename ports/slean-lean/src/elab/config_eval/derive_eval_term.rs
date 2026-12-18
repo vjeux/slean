@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/ConfigEval/DeriveEvalTerm.lean` (Copyright Lean FRO,
+//! Port of Lean v4.37.0's `src/Lean/Elab/ConfigEval/DeriveEvalTerm.lean` (Copyright Lean FRO,
 //! LLC, Apache 2.0) on lean-obj's safe API: the runtime helpers of derived `EvalTerm` instances
 //! (constructor-name resolution, `withSimpleEvalStx`, the argument-count check).
 
@@ -59,6 +59,20 @@ fn info_enabled(m: &TermM<'_>) -> bool {
     m.get_info_state().enabled()
 }
 
+/// `checkDeprecatedInNamespace ref pfx n` (private): `n` reported if it is deprecated; when the
+/// replacement is in the same namespace, the hint replaces `ref` by `pfx` followed by the
+/// replacement's last component.
+pub fn check_deprecated_in_namespace(m: &mut TermM<'_>, r: &Syntax, pfx: &str, n: &Name) -> R<()> {
+    use lean_types::lean::linter::deprecated::{DeprecationHint, DeprecationHintApi as _};
+    let mk = crate::elab::linter::deprecated::same_namespace_field_hint(r, n, pfx);
+    crate::elab::linter::deprecated::check_deprecated_at(
+        m.inner_mut(),
+        r,
+        n,
+        DeprecationHint::custom(mk.into_obj()),
+    )
+}
+
 /// `resolveAtomicNameForConstNamespace c id` (private): `s` when `id` resolves to `c.s`.
 pub fn resolve_atomic_name_for_const_namespace(
     m: &mut TermM<'_>,
@@ -80,10 +94,7 @@ pub fn resolve_atomic_name_for_const_namespace(
                         lean_types::Option::<Expr>::none().into_obj(),
                     )?;
                 }
-                // v4.37: `checkDeprecatedInNamespace id "" n'`.
-                {
-                    let _ = n2;
-                };
+                check_deprecated_in_namespace(m, id, "", &n2)?;
                 return Ok(s.clone());
             }
         }
@@ -93,8 +104,15 @@ pub fn resolve_atomic_name_for_const_namespace(
         id.clone(),
         lean_types::Option::<Expr>::none().into_obj(),
     )?;
-    // v4.37: `Linter.checkDeprecatedAt id n`.
-
+    {
+        use lean_types::lean::linter::deprecated::{DeprecationHint, DeprecationHintApi as _};
+        crate::elab::linter::deprecated::check_deprecated_at(
+            m.inner_mut(),
+            id,
+            &n,
+            DeprecationHint::ident(),
+        )?;
+    }
     if !slean_init::core_data::init::prelude::name_has_macro_scopes(&n) && get_prefix(&n) == *c {
         if let NameView::Str { str: s, .. } = n.view() {
             return Ok(s.clone());
@@ -103,8 +121,8 @@ pub fn resolve_atomic_name_for_const_namespace(
     unsupported()
 }
 
-/// `resolveDottedAtomicNameForConstNamespace c dotId id` (private): `.s` resolved in namespace `c`.
-/// `dotId` is the whole `.s`, where v4.37 reports a deprecated constant (unused up to v4.36).
+/// `resolveDottedAtomicNameForConstNamespace c dotId id` (private): `.s` resolved in namespace `c`;
+/// a deprecated constant is reported at the whole `.s`, `dotId`.
 pub fn resolve_dotted_atomic_name_for_const_namespace(
     m: &mut TermM<'_>,
     c: &Name,
@@ -144,10 +162,7 @@ pub fn resolve_dotted_atomic_name_for_const_namespace(
                 lean_types::Option::<Expr>::none().into_obj(),
             )?;
         }
-        // v4.37: `checkDeprecatedInNamespace dotId "." n'`.
-        {
-            let _ = (dot_id, n2);
-        };
+        check_deprecated_in_namespace(m, dot_id, ".", &n2)?;
         Ok(s)
     } else {
         let id2 = slean_init::core_data::init::meta::defs::mk_ident_from(id, n2, false)
@@ -269,10 +284,25 @@ pub mod entries {
     pub fn resolve_dotted_atomic_name_for_const_namespace(
         m: &mut TermM<'_>,
         c: Name,
+        dot_id: Syntax,
         id: lean_types::init::prelude::TSyntax,
     ) -> R<LString> {
-        // Registered up to v4.36 only (held on v4.37, where it also takes `dotId`).
-        super::resolve_dotted_atomic_name_for_const_namespace(m, &c, id.raw(), id.raw())
+        super::resolve_dotted_atomic_name_for_const_namespace(m, &c, &dot_id, id.raw())
+    }
+    /// `checkDeprecatedInNamespace ref pfx n` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.ConfigEval.DeriveEvalTerm.0.Lean.Elab.ConfigEval.EvalTerm.checkDeprecatedInNamespace",
+        boxed,
+        red_arg(x0, x1, x2, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void),
+        red_arg_boxed
+    )]
+    pub fn check_deprecated_in_namespace(
+        m: &mut TermM<'_>,
+        r: Syntax,
+        pfx: LString,
+        n: Name,
+    ) -> R<()> {
+        super::check_deprecated_in_namespace(m, &r, pfx.as_str(), &n)
     }
     /// `EvalTerm.withSimpleEvalStx` (its type argument erased).
     #[lean_obj::lean_export("Lean.Elab.ConfigEval.EvalTerm.withSimpleEvalStx", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]

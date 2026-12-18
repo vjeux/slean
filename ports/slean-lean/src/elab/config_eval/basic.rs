@@ -213,7 +213,7 @@ pub fn add_const_info(m: &mut TermM<'_>, item: &ConfigItem, proj_fn: &Name) -> R
             }
             use lean_types::lean::linter::deprecated::{DeprecationHint, DeprecationHintApi as _};
             let r = root(item);
-            let mk = crate::elab::linter::deprecated::same_namespace_field_hint(&r, proj_fn);
+            let mk = crate::elab::linter::deprecated::same_namespace_field_hint(&r, proj_fn, "");
             crate::elab::linter::deprecated::check_deprecated_at(
                 m.inner_mut(),
                 &r,

@@ -2749,7 +2749,7 @@ fn add_proj_term_info_default(m: &mut TermM<'_>, stx: Syntax, e: Expr) -> Result
 /// the field `ref`, reported if it is deprecated; when the replacement is in the same namespace,
 /// the hint offers to replace the field by it.
 pub fn check_deprecated_field(m: &mut TermM<'_>, r: &Syntax, const_name: &Name) -> Result<()> {
-    let mk = crate::elab::linter::deprecated::same_namespace_field_hint(r, const_name);
+    let mk = crate::elab::linter::deprecated::same_namespace_field_hint(r, const_name, "");
     crate::elab::term::term_elab_m::with_ref(m, r, |m| {
         use lean_types::lean::linter::deprecated::{DeprecationHint, DeprecationHintApi as _};
         crate::elab::term::term_elab_m::check_deprecated_core(

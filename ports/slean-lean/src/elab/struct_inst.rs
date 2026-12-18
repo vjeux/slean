@@ -1313,7 +1313,7 @@ pub fn normalize_field(
                             DeprecationHint, DeprecationHintApi as _,
                         };
                         let mk = crate::elab::linter::deprecated::same_namespace_field_hint(
-                            &ident, &proj_fn,
+                            &ident, &proj_fn, "",
                         );
                         crate::elab::linter::deprecated::check_deprecated_at(
                             m,
