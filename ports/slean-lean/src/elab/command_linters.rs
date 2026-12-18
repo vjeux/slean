@@ -1026,26 +1026,25 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     {
         return Ok(());
     }
-    // v4.34 collects no code-quality entries (v4.35's `codeQualityEntriesPromise?`).
-    let cq_promise: Option<Promise<LArray<CodeQualityLogEntry>>> =
-        Some(lean_types::externs::init::system::promise::new());
-    let cq_opt = || match &cq_promise {
-        Some(p) => lean_types::Option::some(p.clone()),
-        None => lean_types::Option::none(),
-    };
+    let cq_promise: Promise<LArray<CodeQualityLogEntry>> =
+        lean_types::externs::init::system::promise::new();
     if !elab_async(m)? {
         // Blocks only when `Elab.async` is switched off in the middle of a file.
         let prev_q = m.with_state(|s| s.prev_linter_states().clone());
         let prev = prev_linter_states_task(&prev_q).get().clone();
         let post_st = without_modifying_env(m, |m| {
-            run_stateful_linters(m, stx.clone(), prev, lean_types::Option::none(), cq_opt())
+            run_stateful_linters(
+                m,
+                stx.clone(),
+                prev,
+                lean_types::Option::none(),
+                lean_types::Option::some(cq_promise.clone()),
+            )
         })?;
         m.state().update(|s| {
             s.with_prev_linter_states(lean_types::Option::some(lean_types::Task::pure(post_st)))
         });
-        if let Some(p) = &cq_promise {
-            push_code_quality_task(m, promise_result_d(p, LArray::new()));
-        }
+        push_code_quality_task(m, promise_result_d(&cq_promise, LArray::new()));
         return Ok(());
     }
     let tree = linted_tree(m, DESC);
@@ -1065,7 +1064,7 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
             tree.into_obj(),
             stx.into_obj(),
             info_promise.clone().into_obj(),
-            cq_opt().into_obj(),
+            cq_promise.clone().into_obj(),
             state_promise.into_obj(),
         ],
         1,
@@ -1079,7 +1078,7 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
                 Syntax::from_obj(caps[1].clone()),
                 p.fst().clone(),
                 lean_types::Option::some(Value::from_obj(caps[2].clone())),
-                Value::from_obj(caps[3].clone()),
+                lean_types::Option::some(Value::from_obj(caps[3].clone())),
             )
             .map_err(Value::into_obj)?;
             let _ = lean_types::externs::init::system::promise::resolve(
@@ -1152,9 +1151,7 @@ pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         snapshot_task(lean_types::Option::some(cancel_tk), task),
     )?;
     add_info_hole(m, &info_promise)?;
-    if let Some(p) = &cq_promise {
-        push_code_quality_task(m, promise_result_d(p, LArray::new()));
-    }
+    push_code_quality_task(m, promise_result_d(&cq_promise, LArray::new()));
     Ok(())
 }
 

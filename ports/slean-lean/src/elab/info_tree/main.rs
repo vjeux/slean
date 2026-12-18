@@ -1657,7 +1657,7 @@ pub fn context_info_run_core_m(
 ) -> core::result::Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
     use lean_types::ProdApi as _;
-    use lean_types::lean::core_m::{CacheApi as _, ColdApi as _, DeclNameGeneratorApi as _};
+    use lean_types::lean::core_m::{CacheApi as _, DeclNameGeneratorApi as _};
     use lean_types::lean::elab::info_tree::types::{
         CommandContextInfoApi as _, ContextInfoApi as _,
     };

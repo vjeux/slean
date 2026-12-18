@@ -299,7 +299,6 @@ pub fn add_declaration_ranges<M: EnvFileMapM>(
     decl_name: Name,
     ranges: lean_types::lean::data::declaration_range::DeclarationRanges,
 ) {
-    use lean_types::lean::environment::AsyncModeApi;
     if lean_types::externs::init::prelude::name_beq(&decl_name, &Name::anonymous()) {
         return;
     }

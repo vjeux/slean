@@ -989,11 +989,6 @@ pub mod entries {
     ) -> R<()> {
         super::print_induct(m, &id, &level_params, &num_params, &ty, ctors, is_unsafe)
     }
-    /// `<= v4.34` trampoline for `printRecursor` (before `sigOnly` was added in v4.35; spec 036 FR4).
-    #[allow(dead_code)]
-    pub fn print_recursor_v434(m: &mut CommandM<'_>, rec_info: RecursorVal) -> R<()> {
-        super::print_recursor(m, false, &rec_info)
-    }
     #[lean_obj::lean_export("_private.Lean.Elab.Print.0.Lean.Elab.Command.printRecursor", boxed)]
     pub fn print_recursor(m: &mut CommandM<'_>, sig_only: bool, rec_info: RecursorVal) -> R<()> {
         super::print_recursor(m, sig_only, &rec_info)

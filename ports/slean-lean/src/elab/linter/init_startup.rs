@@ -210,8 +210,7 @@ pub fn init_fn_linter_sets_ext() -> Result<
     use lean_types::OptionApi as _;
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
-        PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
-        PersistentEnvExtensionDescrCoreApi as _,
+        PersistentEnvExtensionDescrApi as _,
     };
     let r = crate::elab::linter::init::BUILTIN_LINTER_SETS_REF
         .get()

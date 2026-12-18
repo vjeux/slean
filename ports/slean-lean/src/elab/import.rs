@@ -996,30 +996,6 @@ type NameSet = TreeSet<Name>;
 /// origHeaderStx?`: a warning for each import of a deprecated module, unless the linter is off,
 /// the `module` keyword says `-- deprecated_module: ignore` (all) or the import does (that one).
 #[allow(clippy::too_many_arguments)]
-/// `<= v4.34` borrowed `start_pos` trampoline for `checkDeprecatedImports` (spec 036 FR4).
-#[allow(dead_code, clippy::too_many_arguments)]
-pub fn check_deprecated_imports_v434(
-    env: &LeanEnvironment,
-    imports: &LArray<Import>,
-    opts: Options,
-    input_ctx: InputContext,
-    start_pos: &PosRaw,
-    messages: MessageLog,
-    header_stx: LOption<TSyntax>,
-    orig_header_stx: LOption<TSyntax>,
-) -> MessageLog {
-    check_deprecated_imports(
-        env,
-        imports,
-        opts,
-        input_ctx,
-        start_pos.clone(),
-        messages,
-        header_stx,
-        orig_header_stx,
-    )
-}
-
 #[lean_obj::lean_export("Lean.Elab.checkDeprecatedImports", boxed)]
 pub fn check_deprecated_imports(
     env: &LeanEnvironment,
@@ -1237,42 +1213,6 @@ pub fn check_module_name_portability(
 /// `processHeaderCore startPos imports isModule opts messages inputCtx trustLevel plugins leakEnv
 /// mainModule package? arts headerStx? origHeaderStx?`: the imported environment (an empty one,
 /// with an error, when importing fails) and the header's messages.
-/// `<= v4.34` borrowed `start_pos` trampoline for `processHeaderCore` (spec 036 FR4).
-#[allow(dead_code, clippy::too_many_arguments)]
-pub fn process_header_core_v434(
-    start_pos: &PosRaw,
-    imports: LArray<Import>,
-    is_module: bool,
-    opts: Options,
-    messages: MessageLog,
-    input_ctx: InputContext,
-    trust_level: u32,
-    plugins: LArray<Plugin>,
-    leak_env: bool,
-    main_module: Name,
-    package: LOption<LString>,
-    arts: Obj,
-    header_stx: LOption<TSyntax>,
-    orig_header_stx: LOption<TSyntax>,
-) -> Result<Prod<LeanEnvironment, MessageLog>, IoError> {
-    process_header_core(
-        start_pos.clone(),
-        imports,
-        is_module,
-        opts,
-        messages,
-        input_ctx,
-        trust_level,
-        plugins,
-        leak_env,
-        main_module,
-        package,
-        arts,
-        header_stx,
-        orig_header_stx,
-    )
-}
-
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lean.Elab.processHeaderCore", io, boxed)]
 pub fn process_header_core(

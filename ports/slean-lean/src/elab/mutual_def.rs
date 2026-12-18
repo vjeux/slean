@@ -970,9 +970,6 @@ pub fn decl_val_to_termination_hint(
         arg(&arg(&decl_val, 0), 1)
     } else {
         // `TerminationHints.none`
-        use lean_types::lean::elab::pre_definition::termination_hint::{
-            TerminationHints, TerminationHintsApi,
-        };
         return Ok(crate::elab::pre_definition::termination_hint::termination_hints_none());
     };
     crate::elab::pre_definition::termination_hint::elab_termination_hints_t(m, stx)

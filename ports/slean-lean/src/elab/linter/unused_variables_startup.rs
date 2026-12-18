@@ -497,8 +497,7 @@ pub fn init_fn_ignore_fns_ext() -> IoResult<Obj> {
     use lean_types::containers::OptionApi as _;
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
-        PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
-        PersistentEnvExtensionDescrCoreApi as _,
+        PersistentEnvExtensionDescrApi as _,
     };
     let builtin_ref = crate::elab::linter::unused_variables::BUILTIN_IGNORE_FNS_REF
         .get()

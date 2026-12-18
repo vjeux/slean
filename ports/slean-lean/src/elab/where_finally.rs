@@ -8,7 +8,6 @@ use lean_types::lean::elab::where_finally::WhereFinallyView;
 use lean_types::lean::exception::MonadError;
 use lean_types::lean::message::MessageData;
 use lean_types::prelude::*;
-use slean_init::core_data::init::prelude::syntax_is_missing as is_missing;
 
 /// `WhereFinallyView.none := { ref := .missing, tactic := ⟨.missing⟩ }`
 #[lean_obj::lean_export("Lean.Elab.WhereFinallyView.none", module = "Lean.Elab.WhereFinally")]

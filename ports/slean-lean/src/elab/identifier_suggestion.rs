@@ -14,7 +14,7 @@ use lean_types::lean::environment::{
     AsyncMode, AsyncModeApi as _, EnvExtensionApi as _, LeanEnvironment, OLeanEntries,
     OLeanEntriesApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
     PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi as _,
-    PersistentEnvExtensionDescrCoreApi as _, PersistentEnvExtensionStateApi as _,
+    PersistentEnvExtensionStateApi as _,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::monad::CoreM;
