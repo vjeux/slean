@@ -133,7 +133,6 @@ impl RpcTypeName for crate::lean::message::MessageData {
 impl RpcTypeName for crate::lean::elab::info_tree::util::InfoWithCtx {
     const TYPE: RpcRefType = RpcRefType::InfoWithCtx;
 }
-
 impl RpcTypeName for crate::lean::elab::info_tree::types::ContextInfo {
     const TYPE: RpcRefType = RpcRefType::ContextInfo;
 }

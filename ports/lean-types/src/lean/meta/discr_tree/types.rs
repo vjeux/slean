@@ -20,16 +20,15 @@ pub enum Key {
     Proj(crate::init::prelude::Name, lean_obj::Nat, lean_obj::Nat),
 }
 
-#[lean_obj::lean_enum("Lean.Meta.DiscrTree.Trie")]
-pub enum Trie<T0> {
-    Chain {
-        key: Key,
-        child: Trie<T0>,
-    },
-    Node {
-        vs: lean_obj::LArray<T0>,
-        children: lean_obj::LArray<crate::Prod<Key, Trie<T0>>>,
-    },
+#[lean_obj::lean_struct("Lean.Meta.DiscrTree.Trie", ctor = "Lean.Meta.DiscrTree.Trie.node")]
+pub struct Trie<T0> {
+    vs: lean_obj::LArray<T0>,
+    children: lean_obj::LArray<
+        crate::Prod<
+            crate::lean::meta::discr_tree::types::Key,
+            crate::lean::meta::discr_tree::types::Trie<T0>,
+        >,
+    >,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

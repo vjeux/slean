@@ -64,7 +64,6 @@ pub struct MetavarContext {
         crate::lean::expr::MVarId,
         lean_obj::Obj,
     >,
-    synth_norm_memo: SynthNormMemoSlot,
 }
 
 #[lean_obj::lean_struct("Lean.MetavarContext.MkBinding.Context")]

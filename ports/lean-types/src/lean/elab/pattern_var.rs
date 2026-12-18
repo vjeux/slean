@@ -23,11 +23,10 @@ pub struct Context {
 
 #[lean_obj::lean_struct("Lean.Elab.Term.CollectPatternVars.State")]
 #[derive(LeanInhabited)]
-#[lean(default = <State as StateApi>::mk(<crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name> as crate::lean_std::data::tree_set::basic::TreeSetApi<crate::init::prelude::Name>>::mk(<crate::lean_std::data::tree_map::basic::TreeMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::tree_map::basic::TreeMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::basic::DTreeMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_tree_map::basic::DTreeMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::internal::def::Impl<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<crate::init::prelude::Name, lean_obj::Obj>>::leaf()))), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![])))]
+#[lean(default = <crate::lean::elab::pattern_var::State as crate::lean::elab::pattern_var::StateApi>::mk(<crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name> as crate::lean_std::data::tree_set::basic::TreeSetApi<crate::init::prelude::Name>>::mk(<crate::lean_std::data::tree_map::basic::TreeMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::tree_map::basic::TreeMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::basic::DTreeMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_tree_map::basic::DTreeMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::internal::def::Impl<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<crate::init::prelude::Name, lean_obj::Obj>>::leaf()))), lean_obj::LArray::from_vec(vec![])))]
 pub struct State {
     found: crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name>,
     vars: lean_obj::LArray<crate::init::prelude::Syntax>,
-    choice_resolutions: lean_obj::LArray<crate::lean::elab::info_tree::types::ChoiceResolutionInfo>,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

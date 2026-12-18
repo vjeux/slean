@@ -9,10 +9,9 @@ pub struct Atom {
     synthetic: bool,
 }
 
-#[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.Context")]
+#[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.Context", trivial)]
 pub struct Context {
     hypotheses: lean_obj::LArray<crate::lean::meta::tactic::bv_decide::normalize::basic::Hyp>,
-    config: crate::lean_std::tactic::bv_decide::syntax::BVDecideConfig,
 }
 
 #[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.FunAtom")]
@@ -90,18 +89,11 @@ pub struct State {
         crate::lean::meta::sym::expr_ptr::ExprPtr,
         Atom,
     >,
-    atoms_assignment_expr_cache: crate::Option<crate::lean::expr::Expr>,
-    atoms_assignment_map_cache: crate::Option<
-        crate::lean_std::data::hash_map::basic::HashMap<
-            lean_obj::Nat,
-            crate::Prod<lean_obj::Nat, crate::Prod<crate::lean::expr::Expr, crate::Boxed<bool>>>,
-        >,
-    >,
+    atoms_assignment_cache: crate::Option<crate::lean::expr::Expr>,
     evals_at_cache: crate::lean_std::data::hash_map::basic::HashMap<
         crate::lean::meta::sym::expr_ptr::ExprPtr,
         crate::Option<crate::lean::expr::Expr>,
     >,
-    theory_state: TheoryState,
 }
 
 #[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.TheoryState", trivial)]

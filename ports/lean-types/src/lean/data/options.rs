@@ -2,10 +2,9 @@
 //! `#[lean_struct]`/`#[lean_enum]` lay out each constructor from its fields' types, and
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
-#[lean_obj::lean_struct("Lean.MonadOptions")]
+#[lean_obj::lean_struct("Lean.MonadOptions", trivial)]
 pub struct MonadOptions<T0> {
     get_options: T0,
-    get_options_unrestricted: T0,
 }
 
 #[lean_obj::lean_struct("Lean.MonadWithOptions", trivial)]

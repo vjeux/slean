@@ -22,10 +22,6 @@ pub struct ScopedEnvExtensionDescr<T0, T1, T2> {
     finalize_import: lean_obj::Obj,
     #[lean("exportEntry?")]
     export_entry_q: lean_obj::Obj,
-    track_gen: bool,
-    log_writes: bool,
-    #[lean("entryDecl?")]
-    entry_decl_q: crate::Option<lean_obj::Obj>,
 }
 
 #[lean_obj::lean_enum("Lean.ScopedEnvExtension.Entry")]
@@ -44,8 +40,6 @@ pub struct State<T0> {
     state: T0,
     active_scopes: crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name>,
     delimits_local: bool,
-    scope_changed: bool,
-    scope_changed_decls: lean_obj::LArray<crate::init::prelude::Name>,
 }
 
 #[lean_obj::lean_struct("Lean.ScopedEnvExtension.StateStack")]
@@ -63,10 +57,6 @@ pub struct SimpleScopedEnvExtensionDescr<T0, T1> {
     finalize_import: lean_obj::Obj,
     #[lean("exportEntry?")]
     export_entry_q: lean_obj::Obj,
-    track_gen: bool,
-    log_writes: bool,
-    #[lean("entryDecl?")]
-    entry_decl_q: crate::Option<lean_obj::Obj>,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

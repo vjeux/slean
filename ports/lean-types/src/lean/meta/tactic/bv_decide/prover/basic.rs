@@ -4,10 +4,14 @@
 
 #[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.ReflectionResult")]
 pub struct ReflectionResult {
-    sat_expr: crate::lean::meta::tactic::bv_decide::reflect::basic::SatAtBVLogical,
+    bv_expr: crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<
+        crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred,
+    >,
+    prove_false: lean_obj::Obj,
     unused_hypotheses: crate::lean_std::data::hash_set::basic::HashSet<
         crate::lean::meta::tactic::bv_decide::normalize::basic::Hyp,
     >,
+    expr: crate::lean::expr::Expr,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

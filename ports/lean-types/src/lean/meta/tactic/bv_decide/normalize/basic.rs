@@ -22,12 +22,19 @@ pub struct Hyp {
 #[derive(LeanBEq, LeanHashable, LeanInhabited)]
 #[lean(default = <HypSource as HypSourceApi>::lctx(<crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value()))]
 pub enum HypSource {
-    Lctx { fvar: crate::lean::expr::FVarId },
-    EnumDomain { n: crate::init::prelude::Name },
-    StructureProjection { e: crate::lean::expr::Expr },
-    AndFlattened { s: HypSource },
+    Lctx {
+        fvar: crate::lean::expr::FVarId,
+    },
+    EnumDomain {
+        n: crate::init::prelude::Name,
+    },
+    StructureProjection {
+        e: crate::lean::expr::Expr,
+    },
+    AndFlattened {
+        s: crate::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
+    },
     Grind,
-    Cegar,
 }
 
 #[lean_obj::lean_enum("Lean.Meta.Tactic.BVDecide.Normalize.MatchKind")]
@@ -64,7 +71,6 @@ pub struct Pass {
 pub struct PreProcessContext {
     config: crate::lean_std::tactic::bv_decide::syntax::BVDecideConfig,
     mode: Mode,
-    keep_caches: bool,
 }
 
 #[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.Normalize.PreProcessState")]

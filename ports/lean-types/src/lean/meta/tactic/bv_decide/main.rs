@@ -4,7 +4,7 @@
 
 #[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.Result", trivial)]
 pub struct Result {
-    cegar_cert: crate::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarCert,
+    lrat_cert: crate::Option<lean_obj::LString>,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

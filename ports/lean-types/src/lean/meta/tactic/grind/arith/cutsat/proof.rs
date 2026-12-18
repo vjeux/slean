@@ -41,9 +41,11 @@ pub enum MulEqProof {
     "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.ProofM.Context"
 )]
 pub struct Context {
-    ctxs: lean_obj::LArray<crate::lean::expr::Expr>,
-    epoch: lean_obj::Nat,
+    ctx: crate::lean::expr::Expr,
+    #[lean("ctx'")]
+    ctx_prime: crate::lean::expr::Expr,
     ring_ctx: crate::lean::expr::Expr,
+    unordered: bool,
 }
 
 #[lean_obj::lean_struct(
@@ -52,7 +54,29 @@ pub struct Context {
 pub struct State {
     cache:
         crate::lean_std::data::hash_map::basic::HashMap<crate::Boxed<u64>, crate::lean::expr::Expr>,
-    decls: lean_obj::LArray<EpochDecls>,
+    var_decls:
+        crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, crate::lean::expr::Expr>,
+    poly_decls: crate::lean_std::data::hash_map::basic::HashMap<
+        crate::init::data::int::linear::Poly,
+        crate::lean::expr::Expr,
+    >,
+    expr_decls: crate::lean_std::data::hash_map::basic::HashMap<
+        crate::init::data::int::linear::Expr,
+        crate::lean::expr::Expr,
+    >,
+    #[lean("varDecls'")]
+    var_decls_prime:
+        crate::lean_std::data::hash_map::basic::HashMap<lean_obj::Nat, crate::lean::expr::Expr>,
+    #[lean("polyDecls'")]
+    poly_decls_prime: crate::lean_std::data::hash_map::basic::HashMap<
+        crate::init::data::int::linear::Poly,
+        crate::lean::expr::Expr,
+    >,
+    #[lean("exprDecls'")]
+    expr_decls_prime: crate::lean_std::data::hash_map::basic::HashMap<
+        crate::init::data::int::linear::Expr,
+        crate::lean::expr::Expr,
+    >,
     ring_poly_decls: crate::lean_std::data::hash_map::basic::HashMap<
         crate::init::grind::ring::comm_solver::Poly,
         crate::lean::expr::Expr,

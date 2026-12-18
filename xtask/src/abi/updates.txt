@@ -7,7 +7,6 @@ Lean.Core.Cache.instLevelType
 Lean.Core.Cache.instLevelValue
 Lean.Core.State.cache
 Lean.Core.State.messages
-Lean.Core.State.recordedDeps
 Lean.Environment.base
 Lean.Kernel.Environment.extensions
 Lean.MessageLog.reported
@@ -18,8 +17,6 @@ Lean.Core.State.env
 Lean.Core.State.infoState
 Lean.Core.State.traceState
 Lean.MessageLog.loggedKinds
-Lean.Kernel.Environment.extGens
-Lean.Kernel.Environment.trackedGen
 Lean.Environment.asyncConstsMap
 _private.Lean.Environment.0.Lean.VisibilityMap.public
 Lean.AttributeExtensionState.map

@@ -7,10 +7,10 @@
 )]
 #[derive(LeanInhabited)]
 #[lean(inst(Inhabited = "Lean.Compiler.LCNF.instInhabitedDerivedValInfo"))]
-#[lean(default = <DerivedValInfo as DerivedValInfoApi>::mk(<lean_obj::LArray<crate::lean::expr::FVarId>>::new(), <crate::List<crate::lean::expr::FVarId> as crate::ListApi<_>>::nil()))]
+#[lean(default = <crate::lean::compiler::lcnf::explicit_rc::DerivedValInfo as crate::lean::compiler::lcnf::explicit_rc::DerivedValInfoApi>::mk(<lean_obj::LArray<crate::lean::expr::FVarId>>::new(), <crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId> as crate::lean_std::data::hash_set::basic::HashSetApi<crate::lean::expr::FVarId>>::mk(<crate::lean_std::data::hash_map::basic::HashMap<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::hash_map::basic::HashMapApi<crate::lean::expr::FVarId, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::basic::DHashMap<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::d_hash_map::basic::DHashMapApi<crate::lean::expr::FVarId, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::raw_def::Raw<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::d_hash_map::raw_def::RawApi<crate::lean::expr::FVarId, lean_obj::Obj>>::mk(lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![<crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocListApi<crate::lean::expr::FVarId, lean_obj::Obj>>::nil(); 16])))))))]
 pub struct DerivedValInfo {
     parents: lean_obj::LArray<crate::lean::expr::FVarId>,
-    children: crate::List<crate::lean::expr::FVarId>,
+    children: crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>,
 }
 
 #[lean_obj::lean_struct("_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.LiveVars")]

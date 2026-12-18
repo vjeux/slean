@@ -11,10 +11,12 @@ pub enum TraceAction {
     Decide,
 }
 
-#[lean_obj::lean_struct("Lean.Elab.Tactic.BVDecide.BVTrace.TraceResult")]
-pub struct TraceResult {
-    lemmas: lean_obj::LArray<crate::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarHyp>,
-    action: TraceAction,
+#[lean_obj::lean_enum("Lean.Elab.Tactic.BVDecide.BVTrace.TraceResult")]
+pub enum TraceResult {
+    Normalize,
+    Check {
+        path: crate::init::system::file_path::FilePath,
+    },
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

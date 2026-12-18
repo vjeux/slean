@@ -18,10 +18,12 @@ pub const OPTION_FLAG_DIAG: u16 = 0x200;
 #[inline]
 pub fn env_header_module_name(header: &EnvironmentHeader, idx: usize) -> Name {
     {
+        use crate::lean::environment::EffectiveImportApi as _;
+        use crate::lean::setup::ImportApi as _;
         header
-            .module_names()
+            .modules()
             .get(idx)
-            .cloned()
+            .map(|m| m.to_import().module().clone())
             .unwrap_or_else(Name::anonymous)
     }
 }
@@ -29,14 +31,22 @@ pub fn env_header_module_name(header: &EnvironmentHeader, idx: usize) -> Name {
 /// `header.moduleNames` as an `Array Name` (spec 036 FR4).
 #[inline]
 pub fn env_header_module_names(header: &EnvironmentHeader) -> LArray<Name> {
-    header.module_names().clone()
+    {
+        use crate::lean::environment::EffectiveImportApi as _;
+        use crate::lean::setup::ImportApi as _;
+        let mut out = LArray::with_capacity(header.modules().len());
+        for m in header.modules().iter() {
+            out = out.push(m.to_import().module().clone());
+        }
+        out
+    }
 }
 
 /// `ctx.diag` (<= v4.35) or `(ctx.optionFlags &&& OptionFlags.diag) != 0` (>= v4.36)
 /// (spec 036 FR4).
 #[inline]
 pub fn core_ctx_is_diag(ctx: &CoreContext) -> bool {
-    ctx.option_flags() & OPTION_FLAG_DIAG != 0
+    ctx.diag()
 }
 
 /// Update `Core.Context`'s cold subobject and diagnostics flag/option-flags in one call
@@ -87,7 +97,7 @@ pub fn core_ctx_with_cold_and_diag(
 ) -> CoreContext {
     let _ = (diag, option_flags);
 
-    ctx.with_to_cold(cold).with_option_flags(option_flags)
+    ctx.with_to_cold(cold).with_diag(diag)
 }
 
 /// Construct `Lean.MonadOptions` (unboxed 1-field `getOptions` in <= v4.35, boxed 2-field
@@ -96,13 +106,13 @@ pub fn core_ctx_with_cold_and_diag(
 pub fn monad_options_mk(get_options: Obj, get_options_unrestricted: Obj) -> MonadOptions<Obj> {
     let _ = &get_options_unrestricted;
 
-    MonadOptions::mk(get_options, get_options_unrestricted)
+    MonadOptions::mk(get_options)
 }
 
 /// `inst.getOptionsUnrestricted` (>= v4.36) or `inst.getOptions` (<= v4.35) (spec 036 FR4).
 #[inline]
 pub fn monad_options_get_unrestricted(inst: &MonadOptions<Obj>) -> &Obj {
-    inst.get_options_unrestricted()
+    inst.get_options()
 }
 
 /// Construct `Lean.SimplePersistentEnvExtensionDescr` (drops `log_writes` in <= v4.35; spec 036 FR4).
@@ -131,7 +141,6 @@ pub fn simple_persistent_env_ext_descr_mk<T0: lean_obj::Value, T1: lean_obj::Val
         export_entries_fn_ex_q,
         async_mode,
         replay_q,
-        log_writes,
     )
 }
 
@@ -169,8 +178,6 @@ pub fn persistent_env_ext_descr_core_mk<
         stats_fn,
         async_mode,
         replay_q,
-        track_gen,
-        log_writes,
     )
 }
 
@@ -187,13 +194,7 @@ pub fn scoped_state_mk<T0: lean_obj::Value>(
     use crate::lean::scoped_env_extension::{State, StateApi as _};
     let _ = (scope_changed, &scope_changed_decls);
 
-    State::mk(
-        state,
-        active_scopes,
-        delimits_local,
-        scope_changed,
-        scope_changed_decls,
-    )
+    State::mk(state, active_scopes, delimits_local)
 }
 
 /// Construct `Lean.SimpleScopedEnvExtension.Descr` (drops `track_gen`, `log_writes`, `entry_decl_q`
@@ -215,16 +216,7 @@ pub fn simple_scoped_env_ext_descr_mk<T0: lean_obj::Value, T1: lean_obj::Value>(
     };
     let _ = (track_gen, log_writes, &entry_decl_q);
 
-    SimpleScopedEnvExtensionDescr::mk(
-        name,
-        add_entry,
-        initial,
-        finalize_import,
-        export_entry_q,
-        track_gen,
-        log_writes,
-        entry_decl_q,
-    )
+    SimpleScopedEnvExtensionDescr::mk(name, add_entry, initial, finalize_import, export_entry_q)
 }
 
 /// v4.37's default `SimpleScopedEnvExtension.Descr.importGlobals`, `addImportedGlobals (pure
@@ -308,12 +300,6 @@ pub fn lean_env_mk(
         local_realization_ctx_map,
         all_realizations,
         is_exporting,
-        is_recording_deps,
-        synth_cache_raw_q,
-        lean_obj::Value::from_obj(decl_change_log),
-        recording_const_gen,
-        const_added_gens,
-        const_gen,
     )
 }
 
@@ -346,9 +332,6 @@ pub fn scoped_env_ext_descr_mk<T0: lean_obj::Value, T1: lean_obj::Value, T2: lea
         add_entry,
         finalize_import,
         export_entry_q,
-        track_gen,
-        log_writes,
-        entry_decl_q,
     )
 }
 
@@ -367,9 +350,7 @@ pub fn env_ext_mk<T0: lean_obj::Value>(
     use crate::lean::environment::{EnvExtension, EnvExtensionApi as _};
     let _ = (&name, &gen_idx_q, log_writes);
 
-    EnvExtension::mk(
-        idx, mk_initial, async_mode, replay_q, name, gen_idx_q, log_writes,
-    )
+    EnvExtension::mk(idx, mk_initial, async_mode, replay_q)
 }
 
 /// Construct `Lean.EnvironmentHeader` (drops `module_names` in <= v4.35; spec 036 FR4).
@@ -396,7 +377,6 @@ pub fn env_header_mk(
         imports,
         regions,
         modules,
-        module_names,
         module_name2_idx,
         import_all_modules,
         module_data,
@@ -436,29 +416,6 @@ pub fn module_parser_state_leading_start(
         use crate::init::prelude::PosRawApi as _;
         crate::init::prelude::PosRaw::mk(lean_obj::Nat::small(0))
     })
-}
-
-/// `{ options, base, extGens, baseTrackedGen, baseChangeLogPos, baseConstGen : RecordedDeps }`:
-/// v4.37's `localInstClasses` and `instClassChanges` at their defaults `#[]` (spec 036 FR4).
-#[inline]
-pub fn recorded_deps_mk(
-    options: LArray<Name>,
-    base: crate::lean::data::options::Options,
-    ext_gens: LArray<crate::Prod<lean_obj::Nat, lean_obj::Nat>>,
-    base_tracked_gen: lean_obj::Nat,
-    base_change_log_pos: lean_obj::Nat,
-    base_const_gen: lean_obj::Nat,
-) -> crate::lean::core_m::RecordedDeps {
-    use crate::lean::core_m::{RecordedDeps, RecordedDepsApi as _};
-
-    RecordedDeps::mk(
-        options,
-        base,
-        ext_gens,
-        base_tracked_gen,
-        base_change_log_pos,
-        base_const_gen,
-    )
 }
 
 /// Construct `Lean.ModuleData` from the fields every version has; v4.37's prefix trees
@@ -510,8 +467,6 @@ pub fn kernel_env_mk(
         const2_mod_idx,
         extensions,
         ir_base_exts,
-        ext_gens,
-        tracked_gen,
         header,
     )
 }
@@ -523,10 +478,7 @@ pub fn env_ext_log_writes<T0: lean_obj::Value>(
 ) -> bool {
     let _ = ext;
 
-    {
-        use crate::lean::environment::EnvExtensionApi as _;
-        ext.log_writes()
-    }
+    false
 }
 
 /// `ext.name` (>= v4.36) or `Name.anonymous` (<= v4.35) (spec 036 FR4).
@@ -534,10 +486,7 @@ pub fn env_ext_log_writes<T0: lean_obj::Value>(
 pub fn env_ext_name<T0: lean_obj::Value>(ext: &crate::lean::environment::EnvExtension<T0>) -> Name {
     let _ = ext;
 
-    {
-        use crate::lean::environment::EnvExtensionApi as _;
-        ext.name().clone()
-    }
+    Name::anonymous()
 }
 
 /// `ctx.isRecordingDeps` (>= v4.36) or `false` (<= v4.35) (spec 036 FR4).
@@ -545,20 +494,17 @@ pub fn env_ext_name<T0: lean_obj::Value>(ext: &crate::lean::environment::EnvExte
 pub fn core_ctx_is_recording_deps(ctx: &CoreContext) -> bool {
     let _ = ctx;
 
-    ctx.is_recording_deps()
+    false
 }
 
 /// Version-neutral `Lean.EnvExtension.WriteLog`: real `WriteLog` on >= v4.36, zero-sized `()` on
 /// <= v4.35 (spec 036 FR4).
-pub type CompatWriteLog = crate::lean::environment::WriteLog;
+pub type CompatWriteLog = ();
 
 /// `WriteLog.missing` (>= v4.36) or `()` (<= v4.35) (spec 036 FR4).
 #[inline]
 pub fn write_log_missing() -> CompatWriteLog {
-    {
-        use crate::lean::environment::{WriteLog, WriteLogApi as _};
-        WriteLog::missing()
-    }
+    ()
 }
 
 /// `WriteLog.decl declName` (>= v4.36) or `()` (<= v4.35) (spec 036 FR4).
@@ -566,19 +512,13 @@ pub fn write_log_missing() -> CompatWriteLog {
 pub fn write_log_decl(decl_name: Name) -> CompatWriteLog {
     let _ = &decl_name;
 
-    {
-        use crate::lean::environment::{WriteLog, WriteLogApi as _};
-        WriteLog::decl(decl_name)
-    }
+    ()
 }
 
 /// `WriteLog.unlogged` (>= v4.36) or `()` (<= v4.35) (spec 036 FR4).
 #[inline]
 pub fn write_log_unlogged() -> CompatWriteLog {
-    {
-        use crate::lean::environment::{WriteLog, WriteLogApi as _};
-        WriteLog::unlogged()
-    }
+    ()
 }
 
 /// Construct `Lean.Core.Context` (`option_flags` + `is_recording_deps` on >= v4.36, `diag` on
@@ -599,16 +539,15 @@ pub fn core_ctx_mk(
         to_cold,
         curr_rec_depth,
         r#ref,
-        option_flags,
+        option_flags & OPTION_FLAG_DIAG != 0,
         suppress_elab_errors,
-        is_recording_deps,
     )
 }
 
 /// Update `Core.Context` options flags (>= v4.36) or `diag` bool (<= v4.35) (spec 036 FR4).
 #[inline]
 pub fn core_ctx_with_option_flags(ctx: CoreContext, option_flags: u16) -> CoreContext {
-    ctx.with_option_flags(option_flags)
+    ctx.with_diag(option_flags & OPTION_FLAG_DIAG != 0)
 }
 
 /// Version-neutral view of `Lean.Meta.DiscrTree.Trie` (`node` only in <= v4.35; `chain` +
@@ -636,11 +575,10 @@ pub fn discr_trie_view<T0: lean_obj::Value>(
     t: &crate::lean::meta::discr_tree::types::Trie<T0>,
 ) -> CompatTrieView<'_, T0> {
     {
-        use crate::lean::meta::discr_tree::types::TrieView;
-        match t.view() {
-            TrieView::Chain { key, child } => CompatTrieView::Chain { key, child },
-            TrieView::Node { vs, children } => CompatTrieView::Node { vs, children },
-            TrieView::_Phantom(..) => unreachable!(),
+        use crate::lean::meta::discr_tree::types::TrieApi as _;
+        CompatTrieView::Node {
+            vs: t.vs(),
+            children: t.children(),
         }
     }
 }
@@ -659,7 +597,7 @@ pub fn discr_trie_node<T0: lean_obj::Value>(
 ) -> crate::lean::meta::discr_tree::types::Trie<T0> {
     use crate::lean::meta::discr_tree::types::{Trie, TrieApi as _};
 
-    Trie::node(vs, children)
+    Trie::mk(vs, children)
 }
 
 /// Construct `DiscrTree.Trie.chain key child` (>= v4.36) or a 1-child `Trie.node` (<= v4.35)
@@ -671,7 +609,13 @@ pub fn discr_trie_chain<T0: lean_obj::Value>(
 ) -> crate::lean::meta::discr_tree::types::Trie<T0> {
     use crate::lean::meta::discr_tree::types::{Trie, TrieApi as _};
 
-    Trie::chain(key, child)
+    {
+        use crate::ProdApi as _;
+        Trie::mk(
+            LArray::new(),
+            LArray::from_vec(vec![crate::Prod::new(key, child)]),
+        )
+    }
 }
 
 /// Construct `Lean.IR.DeclInfo` (unboxed 1-field `sorry_dep_q` in <= v4.35, boxed 3-field
@@ -686,7 +630,7 @@ pub fn ir_decl_info_mk(
     use crate::lean::compiler::ir::basic::{DeclInfo, DeclInfoApi as _};
     let _ = (&max_jp, &max_var);
 
-    DeclInfo::mk(sorry_dep_q, max_jp, max_var)
+    DeclInfo::mk(sorry_dep_q)
 }
 
 /// `{ info with sorryDep? := v }` across `<= v4.35` (unboxed 1-field) and `>= v4.36` (3-field)
@@ -700,7 +644,7 @@ pub fn ir_decl_info_with_sorry_dep_q(
     use crate::lean::compiler::ir::basic::{DeclInfo, DeclInfoApi as _};
     let _ = &info;
 
-    info.with_sorry_dep_q(sorry_dep_q)
+    crate::lean::compiler::ir::basic::DeclInfo::mk(sorry_dep_q)
 }
 
 /// Construct `Lean.Core.State` (drops `recorded_deps` in <= v4.35; spec 036 FR4).
@@ -730,7 +674,6 @@ pub fn core_state_mk(
         aux_decl_n_gen,
         trace_state,
         cache,
-        lean_obj::Value::from_obj(recorded_deps),
         messages,
         info_state,
         snapshot_tasks,

@@ -7,10 +7,7 @@ pub enum ArrowPropResult {
     False,
     True,
     Undef,
-    Bvar {
-        idx: lean_obj::Nat,
-        num_args: lean_obj::Nat,
-    },
+    Bvar { idx: lean_obj::Nat },
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

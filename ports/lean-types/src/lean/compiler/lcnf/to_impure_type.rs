@@ -20,11 +20,6 @@ pub enum CtorFieldInfo {
         r#type: crate::lean::expr::Expr,
     },
     Void,
-    Spilled {
-        depth: lean_obj::Nat,
-        i: lean_obj::Nat,
-        r#type: crate::lean::expr::Expr,
-    },
 }
 
 #[lean_obj::lean_struct("Lean.Compiler.LCNF.CtorLayout")]

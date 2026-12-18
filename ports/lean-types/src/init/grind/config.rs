@@ -4,7 +4,7 @@
 
 #[lean_obj::lean_struct("Lean.Grind.Config")]
 #[derive(LeanBEq, LeanInhabited, LeanConfig)]
-#[lean(default = <Config as ConfigApi>::mk(false, false, false, false, false, lean_obj::Nat::from_u64(9), lean_obj::Nat::from_u64(5), lean_obj::Nat::from_u64(8), lean_obj::Nat::from_u64(8), lean_obj::Nat::from_u64(1000), true, true, true, false, false, lean_obj::Nat::from_u64(1000), true, false, true, true, true, true, true, false, true, true, true, false, true, lean_obj::Nat::from_u64(100000), lean_obj::Nat::from_u64(1024), true, true, lean_obj::Nat::from_u64(10000), true, true, lean_obj::Nat::from_u64(1000), lean_obj::Nat::from_u64(1048576), true, true, true, lean_obj::Nat::from_u64(10), lean_obj::Nat::from_u64(50), true, false, true, true, <crate::Option<lean_obj::Nat> as crate::OptionApi<_>>::none()))]
+#[lean(default = <crate::init::grind::config::Config as crate::init::grind::config::ConfigApi>::mk(false, false, false, false, false, lean_obj::Nat::from_u64(9), lean_obj::Nat::from_u64(5), lean_obj::Nat::from_u64(8), lean_obj::Nat::from_u64(8), lean_obj::Nat::from_u64(1000), true, true, true, false, false, lean_obj::Nat::from_u64(1000), true, false, true, true, true, true, true, false, true, true, true, true, lean_obj::Nat::from_u64(100000), lean_obj::Nat::from_u64(1024), true, true, lean_obj::Nat::from_u64(10000), true, true, lean_obj::Nat::from_u64(1000), lean_obj::Nat::from_u64(1048576), true, true, true, lean_obj::Nat::from_u64(10), lean_obj::Nat::from_u64(50), true, false, true, true, <crate::Option<lean_obj::Nat> as crate::OptionApi<_>>::none()))]
 #[lean(proj = "Lean.Grind.Config.trace", of = "trace")]
 #[lean(proj = "Lean.Grind.Config.markInstances", of = "markInstances")]
 #[lean(proj = "Lean.Grind.Config.lax", of = "lax")]
@@ -32,7 +32,6 @@
 #[lean(proj = "Lean.Grind.Config.mbtc", of = "mbtc")]
 #[lean(proj = "Lean.Grind.Config.zetaDelta", of = "zetaDelta")]
 #[lean(proj = "Lean.Grind.Config.zeta", of = "zeta")]
-#[lean(proj = "Lean.Grind.Config.distrib", of = "distrib")]
 #[lean(proj = "Lean.Grind.Config.ring", of = "ring")]
 #[lean(proj = "Lean.Grind.Config.ringSteps", of = "ringSteps")]
 #[lean(proj = "Lean.Grind.Config.ringMaxDegree", of = "ringMaxDegree")]
@@ -80,7 +79,6 @@
 #[lean(arg = mbtc, ty = bool)]
 #[lean(arg = zeta_delta, ty = bool)]
 #[lean(arg = zeta, ty = bool)]
-#[lean(arg = distrib, ty = bool)]
 #[lean(arg = ring, ty = bool)]
 #[lean(arg = ring_steps, ty = lean_obj::Nat)]
 #[lean(arg = ring_max_degree, ty = lean_obj::Nat)]
@@ -130,7 +128,6 @@ pub struct Config {
     mbtc: bool,
     zeta_delta: bool,
     zeta: bool,
-    distrib: bool,
     ring: bool,
     ring_steps: lean_obj::Nat,
     ring_max_degree: lean_obj::Nat,

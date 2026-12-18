@@ -31,7 +31,6 @@ pub struct Context {
 pub struct DSimpArgs {
     fvar_ids: lean_obj::LArray<crate::lean::expr::FVarId>,
     zeta_delta_all: bool,
-    decl_names: lean_obj::LArray<crate::init::prelude::Name>,
 }
 
 #[lean_obj::lean_struct("Lean.Elab.Tactic.Grind.DSimpCacheKey")]

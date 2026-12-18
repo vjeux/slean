@@ -75,7 +75,6 @@ pub struct SymState {
     share: crate::lean::meta::sym::alpha_share_common::AlphaShareCommonState,
     max_f_var: lean_obj::Obj,
     proof_inst_info: lean_obj::Obj,
-    proof_inst_info_f_var: lean_obj::Obj,
     infer_type: lean_obj::Obj,
     get_level: lean_obj::Obj,
     congr_info: lean_obj::Obj,

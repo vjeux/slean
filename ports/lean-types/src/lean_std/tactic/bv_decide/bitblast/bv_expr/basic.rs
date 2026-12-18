@@ -16,7 +16,6 @@ pub enum BVBinOp {
 }
 
 #[lean_obj::lean_enum("Std.Tactic.BVDecide.BVBinPred")]
-#[derive(LeanHashable)]
 #[lean(skip(Elim))]
 pub enum BVBinPred {
     Eq,
@@ -361,8 +360,6 @@ impl BVExprApi for BVExpr {
 }
 
 #[lean_obj::lean_struct("Std.Tactic.BVDecide.BVExpr.PackedBitVec")]
-#[derive(LeanInhabited)]
-#[lean(default = <PackedBitVec as PackedBitVecApi>::mk(lean_obj::Nat::from_u64(0), <crate::init::prelude::BitVec as crate::init::prelude::BitVecApi>::mk(<crate::init::prelude::Fin as crate::init::prelude::FinApi>::mk(lean_obj::Nat::from_u64(0)))))]
 pub struct PackedBitVec {
     w: lean_obj::Nat,
     bv: crate::init::prelude::BitVec,

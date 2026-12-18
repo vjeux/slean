@@ -14,7 +14,6 @@ pub struct CounterExample {
             crate::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec,
         >,
     >,
-    function_atoms: lean_obj::LArray<crate::lean::expr::Expr>,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

@@ -50,11 +50,6 @@
     proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.solverMode",
     of = "solverMode"
 )]
-#[lean(proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.uf", of = "uf")]
-#[lean(
-    proj = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.cegarRounds",
-    of = "cegarRounds"
-)]
 #[lean(arg = timeout, ty = lean_obj::Nat)]
 #[lean(arg = trim_proofs, ty = bool)]
 #[lean(arg = binary_proofs, ty = bool)]
@@ -68,8 +63,6 @@
 #[lean(arg = max_steps, ty = lean_obj::Nat)]
 #[lean(arg = short_circuit, ty = bool)]
 #[lean(arg = solver_mode, ty = SolverMode)]
-#[lean(arg = uf, ty = bool)]
-#[lean(arg = cegar_rounds, ty = lean_obj::Nat)]
 #[lean(struct_ctor = "Lean.Elab.Tactic.BVDecide.BVDecideConfig.mk")]
 #[lean(dflt_arg = lean_obj::Nat::from_u64(10))]
 #[lean(dflt_arg = true)]
@@ -84,8 +77,6 @@
 #[lean(dflt_arg = lean_obj::Nat::from_u64(100000))]
 #[lean(dflt_arg = false)]
 #[lean(dflt_arg = crate::lean_std::tactic::bv_decide::syntax::SolverMode::Proof)]
-#[lean(dflt_arg = false)]
-#[lean(dflt_arg = lean_obj::Nat::from_u64(64))]
 pub struct BVDecideConfig {
     timeout: lean_obj::Nat,
     trim_proofs: bool,
@@ -101,8 +92,6 @@ pub struct BVDecideConfig {
     short_circuit: bool,
     #[lean(scalar = u8)]
     solver_mode: SolverMode,
-    uf: bool,
-    cegar_rounds: lean_obj::Nat,
 }
 
 #[lean_obj::lean_enum("Lean.Elab.Tactic.BVDecide.SolverMode")]

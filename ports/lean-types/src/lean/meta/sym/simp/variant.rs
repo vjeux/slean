@@ -4,14 +4,12 @@
 
 #[lean_obj::lean_struct("Lean.Meta.Sym.Simp.SymSimpVariant")]
 #[derive(LeanInhabited)]
-#[lean(default = <SymSimpVariant as SymSimpVariantApi>::mk(<crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none(), <crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none(), <crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none(), <crate::lean::meta::sym::simp::simp_m::Config as crate::lean::meta::sym::simp::simp_m::ConfigApi>::mk(lean_obj::Nat::from_u64(100000), lean_obj::Nat::from_u64(2))))]
+#[lean(default = <crate::lean::meta::sym::simp::variant::SymSimpVariant as crate::lean::meta::sym::simp::variant::SymSimpVariantApi>::mk(<crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none(), <crate::Option<crate::init::prelude::Syntax> as crate::OptionApi<_>>::none(), <crate::lean::meta::sym::simp::simp_m::Config as crate::lean::meta::sym::simp::simp_m::ConfigApi>::mk(lean_obj::Nat::from_u64(100000), lean_obj::Nat::from_u64(2))))]
 pub struct SymSimpVariant {
     #[lean("pre?")]
     pre_q: crate::Option<crate::init::prelude::Syntax>,
     #[lean("post?")]
     post_q: crate::Option<crate::init::prelude::Syntax>,
-    #[lean("discharger?")]
-    discharger_q: crate::Option<crate::init::prelude::Syntax>,
     config: crate::lean::meta::sym::simp::simp_m::Config,
 }
 

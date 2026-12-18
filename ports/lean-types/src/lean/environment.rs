@@ -62,10 +62,6 @@ pub struct EnvExtension<T0> {
     async_mode: AsyncMode,
     #[lean("replay?")]
     replay_q: crate::Option<lean_obj::Obj>,
-    name: crate::init::prelude::Name,
-    #[lean("genIdx?")]
-    gen_idx_q: crate::Option<lean_obj::Nat>,
-    log_writes: bool,
 }
 
 #[lean_obj::lean_enum("Lean.EnvExtension.AsyncMode")]
@@ -107,13 +103,6 @@ pub struct LeanEnvironment {
     local_realization_ctx_map: lean_obj::Obj,
     all_realizations: crate::Task<lean_obj::Obj>,
     is_exporting: bool,
-    is_recording_deps: bool,
-    #[lean("synthCacheRaw?")]
-    synth_cache_raw_q: crate::Option<crate::init::core::NonScalar>,
-    decl_change_log: DeclChangeLog,
-    recording_const_gen: lean_obj::Nat,
-    const_added_gens: lean_obj::Obj,
-    const_gen: lean_obj::Nat,
 }
 
 #[lean_obj::lean_struct(
@@ -163,7 +152,6 @@ pub struct EnvironmentHeader {
     imports: lean_obj::LArray<crate::lean::setup::Import>,
     regions: lean_obj::LArray<crate::lean::compacted_region::CompactedRegion>,
     modules: lean_obj::LArray<EffectiveImport>,
-    module_names: lean_obj::LArray<crate::init::prelude::Name>,
     module_name2_idx:
         crate::lean_std::data::hash_map::basic::HashMap<crate::init::prelude::Name, lean_obj::Nat>,
     import_all_modules: lean_obj::LArray<EffectiveImport>,
@@ -211,8 +199,6 @@ pub struct KernelEnvironment {
         crate::lean_std::data::hash_map::basic::HashMap<crate::init::prelude::Name, lean_obj::Nat>,
     extensions: lean_obj::LArray<lean_obj::Obj>,
     ir_base_exts: lean_obj::LArray<lean_obj::Obj>,
-    ext_gens: lean_obj::LArray<lean_obj::Nat>,
-    tracked_gen: lean_obj::Nat,
     header: EnvironmentHeader,
 }
 
@@ -351,8 +337,6 @@ pub struct PersistentEnvExtensionDescrCore<T0, T1, T2> {
     async_mode: AsyncMode,
     #[lean("replay?")]
     replay_q: crate::Option<lean_obj::Obj>,
-    track_gen: bool,
-    log_writes: bool,
 }
 
 #[lean_obj::lean_struct("Lean.PersistentEnvExtensionState")]

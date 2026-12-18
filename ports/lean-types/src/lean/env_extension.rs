@@ -22,7 +22,6 @@ pub struct SimplePersistentEnvExtensionDescr<T0, T1> {
     async_mode: crate::lean::environment::AsyncMode,
     #[lean("replay?")]
     replay_q: crate::Option<lean_obj::Obj>,
-    log_writes: bool,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

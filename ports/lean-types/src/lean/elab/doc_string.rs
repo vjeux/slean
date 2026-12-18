@@ -84,12 +84,6 @@ pub enum ArgSpec {
         name: crate::init::prelude::Name,
         default: bool,
     },
-    #[lean(fn = view_)]
-    View {
-        name: crate::init::prelude::Name,
-        r#type: crate::lean::expr::Expr,
-        get: crate::init::prelude::Name,
-    },
 }
 
 #[lean_obj::lean_struct("_private.Lean.Elab.DocString.0.Lean.Doc.ElabFootnote", trivial)]

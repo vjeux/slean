@@ -27,7 +27,6 @@ pub struct Result {
     simp: crate::lean::meta::tactic::simp::types::Stats,
     split_diags: lean_obj::Obj,
     ematch_diags: lean_obj::Obj,
-    rings: lean_obj::LArray<crate::lean::meta::sym::arith::types::CommRing>,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).

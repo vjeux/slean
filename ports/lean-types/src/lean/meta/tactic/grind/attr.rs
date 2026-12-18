@@ -24,9 +24,7 @@ pub enum AttrKind {
         inv: bool,
     },
     Unfold,
-    Homo {
-        fallback: bool,
-    },
+    Homo,
     HomoPred,
 }
 

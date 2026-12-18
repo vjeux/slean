@@ -29,11 +29,6 @@ pub struct CommandParsedSnapshot {
 pub struct CommandResultSnapshot {
     to_snapshot: crate::lean::language::basic::Snapshot,
     cmd_state: crate::lean::elab::command::State,
-    code_quality_entry_tasks: lean_obj::LArray<
-        crate::Task<
-            lean_obj::LArray<crate::lean::linter::persistent_lint_log::CodeQualityLogEntry>,
-        >,
-    >,
 }
 
 #[lean_obj::lean_struct("Lean.Language.Lean.HeaderParsedSnapshot")]

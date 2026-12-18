@@ -49,12 +49,10 @@ pub enum Decl {
     },
 }
 
-#[lean_obj::lean_struct("Lean.IR.DeclInfo")]
+#[lean_obj::lean_struct("Lean.IR.DeclInfo", trivial)]
 pub struct DeclInfo {
     #[lean("sorryDep?")]
     sorry_dep_q: crate::Option<crate::init::prelude::Name>,
-    max_jp: lean_obj::Nat,
-    max_var: lean_obj::Nat,
 }
 
 #[lean_obj::lean_enum("Lean.IR.Expr")]
@@ -245,6 +243,7 @@ pub struct LocalContext {
 pub enum LocalContextEntry {
     Param(IRType),
     LocalVar(IRType, Expr),
+    JoinPoint(lean_obj::LArray<Param>, FnBody),
 }
 
 #[lean_obj::lean_struct("Lean.IR.Param")]

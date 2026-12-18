@@ -10,8 +10,6 @@ pub struct CancellationContext {
     state: crate::lean_std::sync::mutex::Mutex<State>,
     token: crate::lean_std::sync::cancellation_token::CancellationToken,
     id: u64,
-    #[lean("parent?")]
-    parent_q: crate::Option<crate::Boxed<u64>>,
 }
 
 #[lean_obj::lean_struct("Std.CancellationContext.State")]

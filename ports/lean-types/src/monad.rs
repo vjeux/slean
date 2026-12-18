@@ -298,7 +298,6 @@ pub type VCGenM<'a> = Layer<
     crate::lean::elab::tactic::vc_gen::context::State,
     GrindM<'a>,
 >;
-
 /// [`VCGenM`]'s family.
 pub struct VCGenFamily;
 impl lean_obj::closure::MonadFamily for VCGenFamily {
@@ -425,25 +424,13 @@ pub type SimpM<'a> = ReaderLayer<
 /// the context is a structure of one `Bool` (`insideType`), compiled unboxed (`u8`).
 pub type CanonM<'a> = lean_obj::monad::ScalarReaderLayer<u8, SymM<'a>>;
 
-/// `PolyM := ReaderT PolyConfig (OptionT SymM)` (`Lean/Meta/Sym/Arith/SafePoly.lean`, kernel-perf
-/// track): the `OptionT` layer adds no argument, its `Option` is the result.
-pub type PolyM<'a> = ReaderLayer<'a, meta::sym::arith::safe_poly::PolyConfig, SymM<'a>>;
-
 /// `DefEqM := ReaderT DefEqM.Context SymM` (`Lean/Meta/Sym/Pattern.lean`, kernel-perf track):
 /// `isDefEqMainImpl`, the `lean_sym_def_eq` export `isDefEqMain`'s `@[extern]` names.
 pub type DefEqM<'a> = ReaderLayer<'a, meta::sym::pattern::DefEqMContext, SymM<'a>>;
 
-/// `NormM := ReaderT NormM.Context (StateRefT NormM.State SymM)` (`Lean/Meta/Sym/Arith/Norm.lean`,
-/// kernel-perf track): the state's maps are keyed by pointer, so it is restored, not compared.
-pub type NormM<'a> =
-    Layer<'a, meta::sym::arith::norm::Context, meta::sym::arith::norm::State, SymM<'a>>;
-
 pub struct DSimpFamily;
 pub struct SimpFamily;
 pub struct CanonFamily;
-
-pub struct PolyFamily;
-pub struct NormFamily;
 
 // `ReifyM`: `ReaderT Context (StateRefT State Grind.GrindM)` in >= v4.36,
 // `ReaderT Context (StateRefT State Sym.SymM)` in v4.35, `StateRefT State MetaM` in <= v4.34
@@ -453,21 +440,11 @@ pub type ReifyM<'a> = Layer<
     'a,
     meta::tactic::bv_decide::reflect::basic::Context,
     meta::tactic::bv_decide::reflect::basic::State,
-    GrindM<'a>,
+    SymM<'a>,
 >;
-
 /// `LemmaM := StateRefT LemmaState ReifyM` (same file): pointer-keyed caches, restored.
 pub type LemmaM<'a> =
     StateLayer<'a, meta::tactic::bv_decide::reflect::basic::LemmaState, ReifyM<'a>>;
-
-/// `CegarM := ReaderT CegarM.Context (StateRefT CegarM.State LemmaM)`
-/// (`Lean/Meta/Tactic/BVDecide/Prover/Cegar/Basic.lean`): its state holds the solver, restored.
-pub type CegarM<'a> = Layer<
-    'a,
-    meta::tactic::bv_decide::prover::cegar::basic::Context,
-    meta::tactic::bv_decide::prover::cegar::basic::State,
-    LemmaM<'a>,
->;
 
 // `SimprocM` and `PreProcessM`: >= v4.35 (`BVDecide.Normalize.{Simproc.OpCache,Basic.PreProcessContext}`);
 // placeholder `Obj` on <= v4.34 (spec 036 FR4).
@@ -480,7 +457,6 @@ pub type PreProcessM<'a> = Layer<
     meta::tactic::bv_decide::normalize::basic::PreProcessState,
     GrindM<'a>,
 >;
-
 /// `AnalysisM := ReaderT Context PreProcessM` (`Normalize/TypeAnalysis.lean`, a private abbrev):
 /// the context is a structure of one `Bool` (`restricted`), compiled unboxed (`u8`).
 pub type AnalysisM<'a> = lean_obj::monad::ScalarReaderLayer<u8, PreProcessM<'a>>;
@@ -493,13 +469,6 @@ impl lean_obj::closure::MonadFamily for SimpFamily {
 }
 impl lean_obj::closure::MonadFamily for CanonFamily {
     type Handle<'a> = CanonM<'a>;
-}
-
-impl lean_obj::closure::MonadFamily for PolyFamily {
-    type Handle<'a> = PolyM<'a>;
-}
-impl lean_obj::closure::MonadFamily for NormFamily {
-    type Handle<'a> = NormM<'a>;
 }
 
 impl lean_obj::closure::MonadFamily for SymFamily {
@@ -890,20 +859,6 @@ pub type BelowDeclsM<'a> =
 pub struct BelowDeclsFamily;
 impl lean_obj::closure::MonadFamily for BelowDeclsFamily {
     type Handle<'a> = BelowDeclsM<'a>;
-}
-
-/// `WithPtrEq.M := ReaderT Context (StateRefT (Std.HashSet Expr) MetaM)`
-/// (`Lean/Compiler/LCNF/WithPtrEq.lean`; meta-match): the checked inductive applications.
-pub type WithPtrEqM<'a> = Layer<
-    'a,
-    crate::lean::compiler::lcnf::with_ptr_eq::Context,
-    crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::Expr>,
-    MetaM<'a>,
->;
-/// [`WithPtrEqM`]'s family.
-pub struct WithPtrEqFamily;
-impl lean_obj::closure::MonadFamily for WithPtrEqFamily {
-    type Handle<'a> = WithPtrEqM<'a>;
 }
 
 /// `Match.SimpH.M := StateRefT State MetaM` (`Lean/Meta/Match/SimpH.lean`; meta-match).
