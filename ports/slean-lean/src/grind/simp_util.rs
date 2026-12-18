@@ -169,7 +169,7 @@ fn mdiscr(m: &mut MetaSimpM<'_>, x: &Expr) -> Expr {
 /// `p = False` simplified.
 #[lean_obj::builtin_simproc(
     decl = "Lean.Meta.Grind.simpEq",
-    lean_src = "Lean/Meta/Tactic/Grind/SimpUtil.lean:40",
+    lean_src = "Lean/Meta/Tactic/Grind/SimpUtil.lean:52",
     keys = "c:Eq:3 * * *",
     sets = ""
 )]
@@ -224,7 +224,7 @@ pub fn simp_eq(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
 /// `simpDIte e`: a `dite` whose branches ignore their hypothesis as an `ite`.
 #[lean_obj::builtin_simproc(
     decl = "Lean.Meta.Grind.simpDIte",
-    lean_src = "Lean/Meta/Tactic/Grind/SimpUtil.lean:67",
+    lean_src = "Lean/Meta/Tactic/Grind/SimpUtil.lean:79",
     keys = "c:dite:5 * * * * *",
     sets = ""
 )]
@@ -279,7 +279,7 @@ fn has_loose_bvars(e: &Expr) -> bool {
 /// `pushNot e`: a negation pushed into its proposition.
 #[lean_obj::builtin_simproc(
     decl = "Lean.Meta.Grind.pushNot",
-    lean_src = "Lean/Meta/Tactic/Grind/SimpUtil.lean:77",
+    lean_src = "Lean/Meta/Tactic/Grind/SimpUtil.lean:89",
     keys = "c:Not:1 *",
     sets = ""
 )]
@@ -417,7 +417,7 @@ pub fn push_not(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
 /// `simpOr e`: `True`/`False` disjuncts, right association, and universal disjuncts moved first.
 #[lean_obj::builtin_simproc(
     decl = "Lean.Meta.Grind.simpOr",
-    lean_src = "Lean/Meta/Tactic/Grind/SimpUtil.lean:115",
+    lean_src = "Lean/Meta/Tactic/Grind/SimpUtil.lean:127",
     keys = "c:Or:2 * *",
     sets = ""
 )]
@@ -468,7 +468,7 @@ pub fn simp_or(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
 /// `reduceCtorEqCheap e`: an equality between applications of distinct constructors is `False`.
 #[lean_obj::builtin_simproc(
     decl = "Lean.Meta.Grind.reduceCtorEqCheap",
-    lean_src = "Lean/Meta/Tactic/Grind/SimpUtil.lean:132",
+    lean_src = "Lean/Meta/Tactic/Grind/SimpUtil.lean:144",
     keys = "c:Eq:3 * * *",
     sets = ""
 )]
@@ -518,7 +518,7 @@ pub fn reduce_ctor_eq_cheap(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
 /// `unfoldReducibleSimproc e` (a `dsimproc`): `Sym.unfoldReducibleStep e`.
 #[lean_obj::builtin_dsimproc(
     decl = "Lean.Meta.Grind.unfoldReducibleSimproc",
-    lean_src = "Lean/Meta/Tactic/Grind/SimpUtil.lean:140",
+    lean_src = "Lean/Meta/Tactic/Grind/SimpUtil.lean:152",
     keys = "*",
     sets = ""
 )]

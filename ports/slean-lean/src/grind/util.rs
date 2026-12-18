@@ -406,7 +406,7 @@ pub fn replace_pre_match_cond(
 /// `reducePreMatchCond`'s C entry signature.
 #[lean_obj::builtin_dsimproc(
     decl = "Lean.Meta.Grind.reducePreMatchCond",
-    lean_src = "Lean/Meta/Tactic/Grind/Util.lean:163",
+    lean_src = "Lean/Meta/Tactic/Grind/Util.lean:167",
     keys = "c:Lean.Grind.PreMatchCond:1 *",
     sets = ""
 )]
