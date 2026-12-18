@@ -7001,3 +7001,126 @@ pub(crate) fn map_later_list_entries(
         })
     }))
 }
+
+/// spec 043 FR3: `final_` with the entry list of the simple persistent extension at `idx` (a list
+/// of the module's entries, newest first, each added only when not there yet: Lean's
+/// `extraModUses`) as a run would have built it whose edited commands added `new_after`'s entries
+/// (from `before`) where the snapshot's run added `old_after`'s: the later commands' entries that
+/// the edited commands now add are dropped from where those commands added them (they would not
+/// add them again). `Err` when the edited commands no longer add an entry they added (a later
+/// command may have tried to add it, unrecorded), or a list does not end with the earlier one's.
+/// The state's set (the duplicates' test) is left as it was: nothing reads it once the last
+/// command ran, and the exported entries are the list.
+pub(crate) fn patch_dedup_list(
+    final_: LeanEnvironment,
+    before: &LeanEnvironment,
+    old_after: &LeanEnvironment,
+    new_after: &LeanEnvironment,
+    idx: usize,
+    same: &dyn Fn(&Obj, &Obj) -> bool,
+) -> Result<LeanEnvironment, String> {
+    /// The entries of `l` before the list `stop` (by identity), newest first.
+    fn prefix(l: &List<Obj>, stop: &Obj) -> Result<Vec<Obj>, String> {
+        let mut out = Vec::new();
+        let mut l = l.clone();
+        loop {
+            if l.as_obj().ptr_eq(stop) {
+                return Ok(out);
+            }
+            let next = match l.view() {
+                lean_types::containers::ListView::Nil => {
+                    return Err("the extension's list does not end with the earlier one's".into());
+                }
+                lean_types::containers::ListView::Cons { head, tail } => {
+                    out.push(head.clone());
+                    tail.clone()
+                }
+            };
+            l = next;
+        }
+    }
+    let list = |s: &Obj| -> List<Obj> {
+        let st = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(s);
+        lean_types::Prod::<List<Obj>, Obj>::cast_ref(st.state())
+            .fst()
+            .clone()
+    };
+    let patch = |fs: Obj, bs: &Obj, os: &Obj, ns: &Obj| -> Result<Obj, String> {
+        let (lb, lk, nk, ln) = (list(bs), list(os), list(ns), list(&fs));
+        let old_adds = prefix(&lk, lb.as_obj())?;
+        let new_adds = prefix(&nk, lb.as_obj())?;
+        if !old_adds.iter().all(|o| new_adds.iter().any(|n| same(o, n))) {
+            return Err("the edited commands no longer add an entry they added".into());
+        }
+        let added: Vec<&Obj> = new_adds
+            .iter()
+            .filter(|n| !old_adds.iter().any(|o| same(o, n)))
+            .collect();
+        let later = prefix(&ln, lk.as_obj())?;
+        let mut l = nk.clone();
+        for e in later.into_iter().rev() {
+            if !added.iter().any(|a| same(a, &e)) {
+                l = List::cons(e, l);
+            }
+        }
+        let st = PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&fs).clone();
+        let set = lean_types::Prod::<List<Obj>, Obj>::cast_ref(st.state())
+            .snd()
+            .clone();
+        Ok(st
+            .with_state(lean_types::Prod::new(l, set).into_obj())
+            .into_obj())
+    };
+    let at = |exts: &LArray<Obj>| -> Option<Obj> {
+        let s = exts.get(idx)?.clone();
+        Some(crate::env::lazy_import::force(idx, s))
+    };
+    let mut env = final_;
+    if let (Some(fs), Some(bs), Some(os), Some(ns)) = (
+        at(env.base().private().extensions()),
+        at(before.base().private().extensions()),
+        at(old_after.base().private().extensions()),
+        at(new_after.base().private().extensions()),
+    ) && !(os.ptr_eq(&bs) && ns.ptr_eq(&bs))
+    {
+        let patched = patch(fs, &bs, &os, &ns)?;
+        env = env.update_base(|b| {
+            b.update_private(|k| {
+                k.update_extensions(|mut exts| {
+                    {
+                        let mut a = exts.make_mut();
+                        a.set(idx, patched);
+                    }
+                    exts
+                })
+            })
+        });
+    }
+    let checked = |e: &LeanEnvironment| e.checked().try_get().cloned();
+    let (Some(fk), Some(bk), Some(ok), Some(nk)) = (
+        checked(&env),
+        checked(before),
+        checked(old_after),
+        checked(new_after),
+    ) else {
+        return Err("a checked environment is still being computed".into());
+    };
+    if let (Some(fs), Some(bs), Some(os), Some(ns)) = (
+        at(fk.extensions()),
+        at(bk.extensions()),
+        at(ok.extensions()),
+        at(nk.extensions()),
+    ) && !(os.ptr_eq(&bs) && ns.ptr_eq(&bs))
+    {
+        let patched = patch(fs, &bs, &os, &ns)?;
+        let k = fk.update_extensions(|mut exts| {
+            {
+                let mut a = exts.make_mut();
+                a.set(idx, patched);
+            }
+            exts
+        });
+        env = env.with_checked(Task::pure(k));
+    }
+    Ok(env)
+}

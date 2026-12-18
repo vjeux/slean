@@ -142,6 +142,11 @@ fn fingerprint(o: &Obj) -> Option<u128> {
     Walk::new(BUDGET).closures().force_thunks().fingerprint(o)
 }
 
+/// [`same`], for the batch cut-off's patches (spec 043).
+pub(crate) fn same_obj(a: &Obj, b: &Obj) -> bool {
+    same(a, b)
+}
+
 /// Whether two objects are structurally equal (within the budget).
 fn same(a: &Obj, b: &Obj) -> bool {
     if a.ptr_eq(b) {

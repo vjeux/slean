@@ -364,9 +364,6 @@ fn splice(a: &Armed, new_state: &CmdState) -> Result<CommandParsedSnapshot, Stri
     if effects.names_moved {
         return Err("a name generator moved (later auxiliary names would differ)".into());
     }
-    if effects.dedup_changed {
-        return Err("extraModUses changed".into());
-    }
     let old_final = oc.state_after(last);
     // The quotation contexts the edited commands took instead of the snapshot's: kept apart from
     // every later command's (spec 031 FR99's check), they are patched into the final state.
@@ -444,6 +441,22 @@ fn splice(a: &Armed, new_state: &CmdState) -> Result<CommandParsedSnapshot, Stri
                 shift_module_doc(d, dl)
             })?;
         }
+    }
+    // The modules the edited commands now use beyond the imports' own (`extraModUses`), in the
+    // place a run without the snapshot gives them.
+    if effects.dedup_changed {
+        let idx = ext_named("_private.Lean.ExtraModUses.0.Lean.extraModUses")
+            .as_ref()
+            .and_then(ext_idx)
+            .ok_or("no extraModUses")?;
+        env = crate::env::environment::patch_dedup_list(
+            env,
+            oc.state_before(i).env(),
+            oc.state_before(j).env(),
+            new_state.env(),
+            idx,
+            &rl::same_obj,
+        )?;
     }
     let quot_ctxts = patched_quot_ctxts(&oc.state_before(j), new_state, &old_final);
     let final_state = old_final.with_env(env).with_used_quot_ctxts(quot_ctxts);
