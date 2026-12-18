@@ -3560,7 +3560,7 @@ pub mod specs {
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
-    use lean_obj::cst::{boxed, ctor, nat, obj};
+    use lean_obj::cst::{ctor, nat, obj};
     lean_obj::import! {
         fn f_l_lean_persistenthashmap_mkemptyentriesarray_redarg() -> lean_obj::Obj = "l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg";
         pap fn p_l_lean_instbeqlocalinstance_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instBEqLocalInstance___lam__0___boxed" / 2;
@@ -3569,11 +3569,10 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instBEqLocalInstance", module = "Lean.MetavarContext")] pub c_l_lean_instbeqlocalinstance "Lean.instBEqLocalInstance" = { obj(p_l_lean_instbeqlocalinstance_lam_0_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instHashableLocalInstance", module = "Lean.MetavarContext")] pub c_l_lean_insthashablelocalinstance "Lean.instHashableLocalInstance" = { obj(p_l_lean_insthashablelocalinstance_lam_0_boxed_0()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.instInhabitedMetavarContext", module = "Lean.MetavarContext")] pub c_l_lean_instinhabitedmetavarcontext "Lean.instInhabitedMetavarContext" = {
-        let v744_x_1 = boxed(0);
         let v743_x_1 = f_l_lean_persistenthashmap_mkemptyentriesarray_redarg();
         let v744_x_2 = ctor(0, [v743_x_1.clone()], 0).finish();
         let v744_x_3 = nat(0);
-        ctor(0, [v744_x_3.clone(), v744_x_3.clone(), v744_x_3.clone(), v744_x_3.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_1.clone()], 0).finish()
+        ctor(0, [v744_x_3.clone(), v744_x_3.clone(), v744_x_3.clone(), v744_x_3.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone()], 0).finish()
     } }
 }
 
