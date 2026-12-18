@@ -19,7 +19,7 @@ use lean_types::lean::level::Level;
 use lean_types::lean::meta::sym::simp::simp_m::{Result as R, ResultApi};
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::hash_set::basic::HashSet;
-use lean_types::monad::{DSimpM, MetaM, SimpM};
+use lean_types::monad::{MetaM, SimpM};
 use lean_types::prelude::*;
 use slean_rt::containers::HashMapExt;
 use slean_rt::containers::HashSetExt;

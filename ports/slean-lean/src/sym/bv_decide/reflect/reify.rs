@@ -1,15 +1,14 @@
-//! Port of Lean v4.36.0's bv_decide reflection (Copyright (c) 2024 Lean FRO, LLC, Apache 2.0):
+//! Port of Lean v4.35.0's bv_decide reflection (Copyright (c) 2024 Lean FRO, LLC, Apache 2.0):
 //! `src/Lean/Meta/Tactic/BVDecide/Reflect/{ReifiedBVExpr, ReifiedBVPred, ReifiedBVLogical,
 //! ReifiedLemmas, SatAtBVLogical, Reify}.lean`, with `Reflect/Basic.lean`'s `evalsAtAtoms`
 //! caches and `LemmaM.with*Cache`.
 //!
 //! The reified terms carry lazy proofs (`ReifyM (Option Expr)` / `ReifyM Expr` actions): built
 //! here as Rust closures through lean-obj's `ReifyFamily` handles, run with `Closure::call`
-//! whoever built them. `checkFunAtom` (uninterpreted-function atoms, `uf := true` only) stays
-//! Lean's, called compiled.
+//! whoever built them.
 
 use super::basic::{
-    lemma_add_lemma, lookup, mk_bool_atom_wrapper, simplify_binary_proof, simplify_binary_proof_q,
+    lemma_add_lemma, lookup, simplify_binary_proof, simplify_binary_proof_q,
     simplify_ternary_proof, with_bv_expr_cache, with_bv_logical_cache, with_bv_pred_cache,
 };
 use crate::core::rt::trace::MetaStack;
@@ -42,7 +41,6 @@ type Logic = BoolExpr<BVPred>;
 
 crate::name! {
     BITVEC_OF_BOOL = "BitVec.ofBool",
-    META_TACTIC_BV = "Meta.Tactic.bv",
     BEQ_BEQ = "BEq.beq",
     BITVEC = "BitVec",
     BOOL = "Bool",
@@ -237,9 +235,9 @@ fn run_sat(m: &mut ReifyM<'_>, clo: &Obj) -> Res<Expr> {
     }
 }
 
-/// `ReifyM.atomsAssignmentExpr` (compiled).
+/// `M.atomsAssignment`.
 fn atoms_assignment_expr(m: &mut ReifyM<'_>) -> Res<Expr> {
-    crate::sym::bv_decide::reflect::basic::atoms_assignment_expr(m)
+    crate::sym::bv_decide::reflect::basic::atoms_assignment(m)
 }
 
 /// The `evalsAtAtoms` cache shared by the three reified kinds (Reflect/Basic.lean).
@@ -250,11 +248,11 @@ fn evals_at_atoms(m: &mut ReifyM<'_>, original: &Expr, proof: &Obj) -> Res<Optio
     }
     let p = run_proof(m, proof)?;
     let entry = opt(p.clone());
-    // In place: the cache (a `Std.HashMap`, field 3 on >= v4.36, field 2 on <= v4.35) taken out of the exclusive state.
+    // In place: the cache (a `Std.HashMap`, field 2) taken out of the exclusive state.
     m.state().update(|s| {
         crate::core::rt::fields::modify_field_as(
             s,
-            3,
+            2,
             |s| s.evals_at_cache(),
             |c| c.insert(key, entry),
         )
@@ -868,22 +866,6 @@ pub fn prove_false(m: &mut ReifyM<'_>, x: &SatAtBVLogical, h: &Expr) -> Res<Expr
 
 // ----- Reify.lean
 
-/// `isValidBitVecAtom e`: the width of a fixed-width bitvector term.
-pub fn is_valid_bit_vec_atom(m: &mut ReifyM<'_>, e: &Expr) -> Res<Option<Nat>> {
-    let ty = crate::sym::infer_type::infer_type(sym(m), e.clone())?;
-    let t = crate::sym::instantiate_mvars_s::instantiate_mvars_s(sym(m), ty)?;
-    let Some(a) = le(&t, BITVEC.get(), 1) else {
-        return Ok(None);
-    };
-    Ok(get_nat_value(&a[0]))
-}
-
-/// `isValidBoolAtom e`.
-pub fn is_valid_bool_atom(m: &mut ReifyM<'_>, e: &Expr) -> Res<bool> {
-    let ty = crate::sym::infer_type::infer_type(sym(m), e.clone())?;
-    Ok(crate::data::vocab::expr::is_const_of(&ty, BOOL.get()))
-}
-
 fn check_system(m: &mut LemmaM<'_>) -> Res<()> {
     crate::env::core_m_ops::check_system(
         m.meta_m_mut().inner_mut(),
@@ -892,76 +874,51 @@ fn check_system(m: &mut LemmaM<'_>) -> Res<()> {
     Ok(())
 }
 
-/// `registerAtom e width synthetic`: the atom's reified variable; its sub-atoms (for
-/// uninterpreted functions) are reified as well.
-pub fn register_atom(
-    m: &mut LemmaM<'_>,
-    e: &Expr,
-    width: &Nat,
-    synthetic: bool,
-) -> Res<ReifiedBVExpr> {
-    // checkTheoryAtom
-    let sub_atoms: Vec<Expr> = if synthetic || super::basic::is_atom(m.inner_mut(), e) {
-        Vec::new()
-    } else {
-        match crate::sym::bv_decide::reflect::reify::entry_check_fun_atom(m, e.clone())?.get() {
-            Some(subs) => subs.iter().cloned().collect(),
-            None => Vec::new(),
-        }
-    };
-    let ident = lookup(m.inner_mut(), e, width, synthetic)?;
-    let expr = share(
-        m.inner_mut(),
-        app(c(BVEXPR_VAR.get()), &[&nat(width), &nat(&ident)]),
-    )?;
-    let reified = ReifiedBVExpr::mk(
+/// `ReifiedBVExpr.mkAtom e width synthetic`: `e` registered as an atom of `width`, its reified
+/// variable (whose proof holds definitionally).
+pub fn mk_atom(m: &mut ReifyM<'_>, e: &Expr, width: &Nat, synthetic: bool) -> Res<ReifiedBVExpr> {
+    let ident = lookup(m, e, width, synthetic)?;
+    let expr = share(m, app(c(BVEXPR_VAR.get()), &[&nat(width), &nat(&ident)]))?;
+    Ok(ReifiedBVExpr::mk(
         width.clone(),
         BVExpr::var(width.clone(), ident),
         expr.clone(),
         pure_none(),
         expr,
-    );
-    for sub in sub_atoms {
-        if super::basic::is_atom(m.inner_mut(), &sub) {
-            continue;
-        }
-        let wrapped = mk_bool_atom_wrapper(sym(m.inner_mut()), &sub)?;
-        if super::basic::is_atom(m.inner_mut(), &wrapped) {
-            continue;
-        }
-        if is_valid_bit_vec_atom(m.inner_mut(), &sub)?.is_some() {
-            bv_expr_of(m, &sub)?;
-        } else if is_valid_bool_atom(m.inner_mut(), &sub)? {
-            logical_of(m, &sub)?;
-        }
-    }
-    Ok(reified)
+    ))
 }
 
-/// `ReifiedBVExpr.bitVecAtom e synthetic`.
-pub fn bit_vec_atom(m: &mut LemmaM<'_>, e: &Expr, synthetic: bool) -> Res<Option<ReifiedBVExpr>> {
-    let Some(width) = is_valid_bit_vec_atom(m.inner_mut(), e)? else {
+/// `ReifiedBVExpr.bitVecAtom x synthetic`: `x` as an atom when its type is a fixed-width
+/// `BitVec`.
+pub fn bit_vec_atom(m: &mut ReifyM<'_>, x: &Expr, synthetic: bool) -> Res<Option<ReifiedBVExpr>> {
+    let ty = crate::sym::infer_type::infer_type(sym(m), x.clone())?;
+    let t = crate::sym::instantiate_mvars_s::instantiate_mvars_s(sym(m), ty)?;
+    let Some(a) = le(&t, BITVEC.get(), 1) else {
         return Ok(None);
     };
-    Ok(Some(register_atom(m, e, &width, synthetic)?))
+    let Some(width) = get_nat_value(&a[0]) else {
+        return Ok(None);
+    };
+    Ok(Some(mk_atom(m, x, &width, synthetic)?))
 }
 
-/// `ReifiedBVPred.boolAtom e`: a Boolean atom `t` as `(BitVec.ofBool t).getLsbD 0`.
-pub fn pred_bool_atom(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<ReifiedBVPred>> {
-    if !is_valid_bool_atom(m.inner_mut(), e)? {
+/// `ReifiedBVPred.boolAtom origExpr`: a Boolean atom `t` as `(BitVec.ofBool t).getLsbD 0`.
+pub fn pred_bool_atom(m: &mut ReifyM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVPred>> {
+    let ty = crate::sym::infer_type::infer_type(sym(m), orig_expr.clone())?;
+    if le(&ty, BOOL.get(), 0).is_none() {
         return Ok(None);
     }
-    let atom_expr = mk_bool_atom_wrapper(sym(m.inner_mut()), e)?;
-    let atom = register_atom(m, &atom_expr, &Nat::small(1), false)?;
+    let atom_expr = share(m, Expr::app(c(BITVEC_OF_BOOL.get()), orig_expr.clone()))?;
+    let atom = mk_atom(m, &atom_expr, &Nat::small(1), false)?;
     let bv_pred = BVPred::get_lsb_d(Nat::small(1), atom.bv_expr().clone(), Nat::small(0));
     let expr = share(
-        m.inner_mut(),
+        m,
         app(
             c(BVPRED_GETLSBD.get()),
             &[&nat_u(1), atom.expr(), &nat_u(0)],
         ),
     )?;
-    let (a2, e2) = (atom.clone(), e.clone());
+    let (a2, e2) = (atom.clone(), orig_expr.clone());
     let proof = proof_closure(move |m| {
         let atom_eval = bv_expr_mk_eval_expr(m, a2.width(), a2.expr())?;
         let atom_proof =
@@ -971,15 +928,20 @@ pub fn pred_bool_atom(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<ReifiedBVPred>
             &[&e2, &atom_eval, &atom_proof],
         )))
     });
-    Ok(Some(ReifiedBVPred::mk(bv_pred, e.clone(), proof, expr)))
+    Ok(Some(ReifiedBVPred::mk(
+        bv_pred,
+        orig_expr.clone(),
+        proof,
+        expr,
+    )))
 }
 
 /// `ReifiedBVLogical.boolAtom t`.
-pub fn logical_bool_atom(m: &mut LemmaM<'_>, t: &Expr) -> Res<Option<ReifiedBVLogical>> {
+pub fn logical_bool_atom(m: &mut ReifyM<'_>, t: &Expr) -> Res<Option<ReifiedBVLogical>> {
     let Some(pred) = pred_bool_atom(m, t)? else {
         return Ok(None);
     };
-    Ok(Some(of_pred(m.inner_mut(), &pred)?))
+    Ok(Some(of_pred(m, &pred)?))
 }
 
 /// `ReifiedBVExpr.of origExpr`: reify a bitvector term, or abstract it as an atom.
@@ -991,7 +953,7 @@ pub fn bv_expr_of(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVE
 fn expr_go_or_atom(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVExpr>> {
     with_bv_expr_cache(m, orig_expr, |m, e| match expr_go(m, e)? {
         Some(r) => Ok(Some(r)),
-        None => bit_vec_atom(m, e, false),
+        None => bit_vec_atom(m.inner_mut(), e, false),
     })
 }
 
@@ -1545,7 +1507,7 @@ fn expr_go(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVExpr>> {
     }
     if let Some(a) = le(&t, P_COND.get(), 4) {
         let (discr_expr, lhs_expr, rhs_expr) = (&a[1], &a[2], &a[3]);
-        let Some(atom) = bit_vec_atom(m, orig_expr, true)? else {
+        let Some(atom) = bit_vec_atom(m.inner_mut(), orig_expr, true)? else {
             return Ok(None);
         };
         let Some(discr) = logical_of(m, discr_expr)? else {
@@ -1590,7 +1552,7 @@ fn expr_go(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVExpr>> {
 /// `ReifiedBVExpr.of.goBvLit x`.
 fn go_bv_lit(m: &mut LemmaM<'_>, x: &Expr) -> Res<Option<ReifiedBVExpr>> {
     let Some(v) = get_bitvec_value(x) else {
-        return bit_vec_atom(m, x, false);
+        return bit_vec_atom(m.inner_mut(), x, false);
     };
     Ok(Some(mk_bv_const(m.inner_mut(), v.n(), v.val())?))
 }
@@ -1599,7 +1561,7 @@ fn go_bv_lit(m: &mut LemmaM<'_>, x: &Expr) -> Res<Option<ReifiedBVExpr>> {
 pub fn pred_of(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVPred>> {
     with_bv_pred_cache(m, orig_expr, |m, e| match pred_go(m, e)? {
         Some(p) => Ok(Some(p)),
-        None => pred_bool_atom(m, e),
+        None => pred_bool_atom(m.inner_mut(), e),
     })
 }
 
@@ -1668,7 +1630,7 @@ pub fn logical_of(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVL
 fn logical_go_or_atom(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVLogical>> {
     with_bv_logical_cache(m, orig_expr, |m, e| match logical_go(m, e)? {
         Some(b) => Ok(Some(b)),
-        None => logical_bool_atom(m, e),
+        None => logical_bool_atom(m.inner_mut(), e),
     })
 }
 
@@ -1799,26 +1761,25 @@ pub fn entry_bv_logical_evals_at_atoms(
     Ok(lopt(bv_logical_evals_at_atoms(m, &r)?))
 }
 
-/// `isValidBitVecAtom e`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.isValidBitVecAtom", boxed, red_arg(x0, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn entry_is_valid_bit_vec_atom(m: &mut ReifyM<'_>, e: Expr) -> Res<lean_types::Option<Nat>> {
-    Ok(lopt(is_valid_bit_vec_atom(m, &e)?))
-}
-
-/// `isValidBoolAtom e`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.isValidBoolAtom", boxed, red_arg(x0, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-pub fn entry_is_valid_bool_atom(m: &mut ReifyM<'_>, e: Expr) -> Res<bool> {
-    is_valid_bool_atom(m, &e)
-}
-
 /// `ReifiedBVExpr.bitVecAtom e synthetic`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.bitVecAtom", boxed)]
 pub fn entry_bit_vec_atom(
-    m: &mut LemmaM<'_>,
+    m: &mut ReifyM<'_>,
     e: Expr,
     synthetic: bool,
 ) -> Res<lean_types::Option<ReifiedBVExpr>> {
     Ok(lopt(bit_vec_atom(m, &e, synthetic)?))
+}
+
+/// `ReifiedBVExpr.mkAtom e width synthetic`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.mkAtom", boxed)]
+pub fn entry_mk_atom(
+    m: &mut ReifyM<'_>,
+    e: Expr,
+    width: Nat,
+    synthetic: bool,
+) -> Res<ReifiedBVExpr> {
+    mk_atom(m, &e, &width, synthetic)
 }
 
 /// `ReifiedBVExpr.of origExpr`.
@@ -1830,7 +1791,7 @@ pub fn entry_bv_expr_of(m: &mut LemmaM<'_>, e: Expr) -> Res<lean_types::Option<R
 /// `ReifiedBVLogical.boolAtom t`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.boolAtom", boxed)]
 pub fn entry_logical_bool_atom(
-    m: &mut LemmaM<'_>,
+    m: &mut ReifyM<'_>,
     t: Expr,
 ) -> Res<lean_types::Option<ReifiedBVLogical>> {
     Ok(lopt(logical_bool_atom(m, &t)?))
@@ -1844,7 +1805,7 @@ pub fn entry_logical_of(m: &mut LemmaM<'_>, e: Expr) -> Res<lean_types::Option<R
 
 /// `ReifiedBVPred.boolAtom e`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVPred.boolAtom", boxed)]
-pub fn entry_pred_bool_atom(m: &mut LemmaM<'_>, e: Expr) -> Res<lean_types::Option<ReifiedBVPred>> {
+pub fn entry_pred_bool_atom(m: &mut ReifyM<'_>, e: Expr) -> Res<lean_types::Option<ReifiedBVPred>> {
     Ok(lopt(pred_bool_atom(m, &e)?))
 }
 
@@ -2095,20 +2056,6 @@ pub fn entry_prove_false(m: &mut ReifyM<'_>, x: SatAtBVLogical, h: Expr) -> Res<
     prove_false(m, &x, &h)
 }
 
-/// `registerAtom e width synthetic`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.registerAtom",
-    boxed
-)]
-pub fn entry_register_atom(
-    m: &mut LemmaM<'_>,
-    e: Expr,
-    width: Nat,
-    synthetic: bool,
-) -> Res<ReifiedBVExpr> {
-    register_atom(m, &e, &width, synthetic)
-}
-
 /// `ReifiedBVExpr.of.binaryCongrProof lhs rhs lhsExpr rhsExpr congrThm`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.of.binaryCongrProof",
@@ -2277,264 +2224,4 @@ pub fn entry_pred_binary_reflection(
 )]
 pub fn entry_pred_go(m: &mut LemmaM<'_>, e: Expr) -> Res<lean_types::Option<ReifiedBVPred>> {
     Ok(lopt(pred_go(m, &e)?))
-}
-
-// ----- Reify.lean: uninterpreted function atoms
-
-use lean_types::lean::message::MessageData;
-
-/// `checkFunAtom.unwrapBoolAtom e`: the argument of a `BitVec.ofBool` wrapper, and whether there
-/// was one.
-fn unwrap_bool_atom(m: &mut ReifyM<'_>, e: &Expr) -> (Expr, bool) {
-    let e2 = crate::meta::offset::instantiate_mvars_if_mvar_app(super::basic::reify_meta(m), e);
-    let e2 = crate::data::vocab::expr2::cleanup_annotations(e2);
-    if let ExprView::App { arg, .. } = e2.view() {
-        // `e.appFnCleanup`: the function of the (cleaned-up) application itself.
-        let f = crate::data::vocab::expr::app_fn_cleanup(e2.clone());
-        if crate::data::vocab::expr::is_const_of(&f, BITVEC_OF_BOOL.get()) {
-            return (arg.clone(), true);
-        }
-    }
-    (e.clone(), false)
-}
-
-/// `checkFunAtom.getCongrMask fn args`: which arguments congruence may rewrite, when `fn` has
-/// first-order congruence information.
-fn get_congr_mask(m: &mut ReifyM<'_>, f: &Expr, args: &[Expr]) -> Res<Option<Vec<bool>>> {
-    use lean_types::lean::meta::sym::sym_m::CongrInfoView;
-    let info = crate::sym::simp::congr_info::get_congr_info(sym(m), f.clone())?;
-    let size = |n: &Nat| n.to_u64().map_or(usize::MAX, |n| n as usize);
-    Ok(match info.view() {
-        CongrInfoView::None | CongrInfoView::CongrTheorem { .. } => None,
-        CongrInfoView::FixedPrefix {
-            prefix_size,
-            suffix_size,
-        } => {
-            let (p, s) = (size(prefix_size), size(suffix_size));
-            let mut mask = vec![false; p];
-            mask.extend(std::iter::repeat_n(true, s));
-            mask.extend(std::iter::repeat_n(
-                false,
-                args.len().saturating_sub(s).saturating_sub(p),
-            ));
-            Some(mask)
-        }
-        CongrInfoView::Interlaced { rewritable } => {
-            let mut mask: Vec<bool> = rewritable.iter().map(|b| b.view()).collect();
-            let extra = args.len().saturating_sub(mask.len());
-            mask.extend(std::iter::repeat_n(false, extra));
-            Some(mask)
-        }
-        CongrInfoView::_Phantom(n, _) => match n {},
-    })
-}
-
-/// `withLocalDeclsDND decls k` at `MetaM`: one anonymous default local per type, in order.
-fn with_local_decls_dnd<R>(
-    m: &mut lean_types::monad::MetaM<'_>,
-    types: &[Expr],
-    acc: &mut Vec<Expr>,
-    k: &mut dyn FnMut(&mut lean_types::monad::MetaM<'_>, &[Expr]) -> Res<R>,
-) -> Res<R> {
-    if acc.len() < types.len() {
-        let ty = types[acc.len()].clone();
-        crate::meta::scoped::with_local_decl_imp(
-            m,
-            Name::anonymous(),
-            lean_types::lean::expr::BinderInfo::Default,
-            ty,
-            0,
-            |m, x| {
-                acc.push(x);
-                let r = with_local_decls_dnd(m, types, acc, k);
-                acc.pop();
-                r
-            },
-        )
-    } else {
-        let xs = acc.clone();
-        k(m, &xs)
-    }
-}
-
-/// `checkFunAtom.getFunctionPattern funAtom mask`: `fun xs => fn args` with the masked arguments
-/// abstracted.
-fn get_function_pattern(m: &mut ReifyM<'_>, fun_atom: &Expr, mask: &[bool]) -> Res<Expr> {
-    let f = crate::data::vocab::expr::get_app_fn(fun_atom);
-    let args: Vec<Expr> = crate::data::vocab::expr::get_app_args(fun_atom.clone())
-        .iter()
-        .cloned()
-        .collect();
-    if args.len() != mask.len() {
-        let msg = slean_init::system::init::util::mk_panic_message_with_decl(
-            &lean_obj::LString::new("Lean.Meta.Tactic.BVDecide.Reflect.Reify"),
-            &lean_obj::LString::new(
-                "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.checkFunAtom.getFunctionPattern",
-            ),
-            Nat::small(89),
-            Nat::small(6),
-            &lean_obj::LString::new("assertion violation: args.size == mask.size\n      "),
-        );
-        let none = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
-        let _ = slean_init::core_data::init::prelude::panic(&none, msg);
-    }
-    let mut decls = Vec::new();
-    for (arg, mk) in args.iter().zip(mask.iter()) {
-        if *mk {
-            decls.push(crate::sym::infer_type::infer_type(sym(m), arg.clone())?);
-        }
-    }
-    let pattern = {
-        let mut k = |meta: &mut lean_types::monad::MetaM<'_>, vars: &[Expr]| -> Res<Expr> {
-            let mut new_args = Vec::with_capacity(args.len());
-            let mut seen = 0;
-            for (arg, mk) in args.iter().zip(mask.iter()) {
-                if *mk {
-                    new_args.push(vars[seen].clone());
-                    seen += 1;
-                } else {
-                    new_args.push(arg.clone());
-                }
-            }
-            let expr = crate::data::vocab::expr::mk_app_n(f.clone(), &LArray::from_vec(new_args));
-            crate::meta::binding::mk_lambda_fvars(
-                meta,
-                &LArray::from_vec(vars.to_vec()),
-                expr,
-                false,
-                true,
-                false,
-                true,
-                lean_types::lean::expr::BinderInfo::Implicit,
-            )
-        };
-        with_local_decls_dnd(super::basic::reify_meta(m), &decls, &mut Vec::new(), &mut k)?
-    };
-    share(m, pattern)
-}
-
-/// `checkFunAtom e`: with `+uf`, a function application over interpreted arguments registered as
-/// a function atom (its pattern and congruence mask kept for the CEGAR UF solver); its masked
-/// arguments, to reify as atoms themselves.
-pub fn check_fun_atom(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<Vec<Expr>>> {
-    { check_fun_atom_ge_4_36(m, e) }
-}
-
-fn check_fun_atom_ge_4_36(m: &mut LemmaM<'_>, e: &Expr) -> Res<Option<Vec<Expr>>> {
-    use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
-        ContextApi, FunAtom, FunAtomApi, FunStateApi, TheoryStateApi,
-    };
-    use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
-    if !m.inner_mut().ctx().config().uf() {
-        return Ok(None);
-    }
-    let (e, is_bool_atom) = unwrap_bool_atom(m.inner_mut(), e);
-    {
-        let e = e.clone();
-        crate::core::rt::trace::trace(m, META_TACTIC_BV.get(), move || {
-            MessageData::compose(
-                crate::data::vocab::message_format::string_to_message_data_port(
-                    lean_obj::LString::new("Checking for fun atom "),
-                ),
-                crate::data::vocab::message_format::of_expr_port(e),
-            )
-        })?;
-    }
-    let f = crate::data::vocab::expr::get_app_fn(&e);
-    let args: Vec<Expr> = crate::data::vocab::expr::get_app_args(e.clone())
-        .iter()
-        .cloned()
-        .collect();
-    if args.is_empty() {
-        return Ok(None);
-    }
-    let mut interpreted = Vec::with_capacity(args.len());
-    for arg in &args {
-        let b = is_valid_bit_vec_atom(m.inner_mut(), arg)?.is_some()
-            || is_valid_bool_atom(m.inner_mut(), arg)?;
-        interpreted.push(b);
-    }
-    if interpreted.iter().all(|b| !*b) {
-        return Ok(None);
-    }
-    let Some(congr_mask) = get_congr_mask(m.inner_mut(), &f, &args)? else {
-        return Ok(None);
-    };
-    let interpreted: Vec<bool> = interpreted
-        .iter()
-        .zip(congr_mask.iter())
-        .map(|(l, r)| *l && *r)
-        .collect();
-    if interpreted.iter().all(|b| !*b) {
-        return Ok(None);
-    }
-    let fun_pattern = get_function_pattern(m.inner_mut(), &e, &interpreted)?;
-    let mask = LArray::from_vec(
-        interpreted
-            .iter()
-            .map(|b| lean_types::Boxed::new(*b))
-            .collect(),
-    );
-    {
-        let (e, mask, pattern) = (e.clone(), mask.clone(), fun_pattern.clone());
-        super::basic::modify_theory_state(m.inner_mut(), move |ts| {
-            let fs = ts.fun_state().clone();
-            let atoms = fs.atoms().clone().push(FunAtom::mk(e, is_bool_atom));
-            let masks = fs.masks().clone().push(mask);
-            let patterns = fs.patterns().clone().push(pattern);
-            lean_types::lean::meta::tactic::bv_decide::reflect::basic::TheoryState::mk(
-                fs.with_atoms(atoms)
-                    .with_masks(masks)
-                    .with_patterns(patterns),
-            )
-        });
-    }
-    {
-        let (e, mask) = (e.clone(), interpreted.clone());
-        crate::core::rt::trace::trace(m, META_TACTIC_BV.get(), move || {
-            let items: Vec<MessageData> = mask
-                .iter()
-                .map(|b| {
-                    crate::core::rt::message::of_text_string(lean_obj::LString::new(if *b {
-                        "true"
-                    } else {
-                        "false"
-                    }))
-                })
-                .collect();
-            MessageData::compose(
-                MessageData::compose(
-                    MessageData::compose(
-                        crate::data::vocab::message_format::string_to_message_data_port(
-                            lean_obj::LString::new("Registered fun atom: "),
-                        ),
-                        crate::data::vocab::message_format::of_expr_port(e),
-                    ),
-                    crate::data::vocab::message_format::string_to_message_data_port(
-                        lean_obj::LString::new(", mask: "),
-                    ),
-                ),
-                crate::data::vocab::message::message_of_list(lean_types::List::from_vec(items)),
-            )
-        })?;
-    }
-    Ok(Some(
-        args.iter()
-            .zip(interpreted.iter())
-            .filter(|(_, b)| **b)
-            .map(|(a, _)| a.clone())
-            .collect(),
-    ))
-}
-
-/// `checkFunAtom e`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.checkFunAtom",
-    boxed
-)]
-pub fn entry_check_fun_atom(m: &mut LemmaM<'_>, e: Expr) -> Res<lean_types::Option<LArray<Expr>>> {
-    Ok(match check_fun_atom(m, &e)? {
-        Some(subs) => lean_types::Option::some(LArray::from_vec(subs)),
-        None => lean_types::Option::none(),
-    })
 }
