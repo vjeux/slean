@@ -21,13 +21,16 @@ def thmStr (e : SimpTheorem) : String :=
 
 partial def dumpTrie (k : Key) (t : Trie SimpTheorem) (depth : Nat) (out : IO.FS.Stream) : IO Unit := do
   let pad := String.ofList (List.replicate depth ' ')
-  match t with
+  -- Lean v4.37's tries also have `lazy` (merged module roots) and `suffix` nodes: `Trie.force`
+  -- views a node as the `chain` or `node` it stands for.
+  match t.force.1 with
   | .node vs cs =>
     out.putStrLn s!"{pad}{keyStr k} {(vs.map thmStr).toList}"
     for (k', c) in cs do dumpTrie k' c (depth + 1) out
   | .chain k' c =>
     out.putStrLn s!"{pad}{keyStr k} []"
     dumpTrie k' c (depth + 1) out
+  | .lazy _ | .suffix .. => unreachable!
 
 #eval show CoreM Unit from do
   let env ← getEnv
