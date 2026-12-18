@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/LeCnstr.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/Cutsat/LeCnstr.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): cutsat's inequalities `p ≤ 0`: normalization,
 //! substitution of eliminated variables, equalities found from opposite bounds, refinement with
 //! disequalities, storage as bounds, and the inequalities the core propagates.
@@ -8,15 +8,14 @@
 
 use super::nat::nat_to_int;
 use super::norm::to_linear_expr;
+use super::types::{eq_cnstr, le_cnstr};
 use super::util::poly_norm_comm_ring_q as norm_comm_ring_q;
 use super::util::{
     at, eq_pp, gcd_coeffs_prime, get, get_var, idx, inconsistent, le_is_trivial, le_is_unsat,
     le_pp, le_satisfied, modify, poly_find_var_to_subst, poly_is_sorted, poly_update_occs,
     reset_assignment_from,
 };
-use super::var::to_poly;
-use crate::core::rt::message::indent_expr;
-use crate::grind::handles::{Res, config, meta, report_issue, trace, with_inc_rec_depth};
+use crate::grind::handles::{Res, config, meta, trace, with_inc_rec_depth};
 use crate::m;
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
@@ -42,6 +41,7 @@ name! {
     CLS_UNSAT = "grind.lia.assert.unsat",
     CLS_TRIVIAL = "grind.lia.assert.trivial",
     CLS_STORE = "grind.lia.assert.store",
+    CLS_NORM = "grind.debug.lia.norm",
     LE = "LE.le",
     NAT = "Nat",
     INT = "Int",
@@ -62,11 +62,11 @@ pub fn norm(c: LeCnstr) -> LeCnstr {
     let c = if poly_is_sorted(c.p()) {
         c
     } else {
-        LeCnstr::mk(poly_ops::poly_norm(c.p().clone()), LeCnstrProof::norm(c))
+        le_cnstr(poly_ops::poly_norm(c.p().clone()), LeCnstrProof::norm(c))
     };
     let k = gcd_coeffs_prime(c.p());
     if k != Nat::small(1) {
-        LeCnstr::mk(
+        le_cnstr(
             poly_ops::div(&k.to_int(), c.p().clone()),
             LeCnstrProof::div_coeffs(c),
         )
@@ -99,7 +99,7 @@ pub fn apply_eq(
         let p2 = le_pp(g, c2.clone())?;
         Ok(m!(v, ", ", p1, ", ", p2))
     })?;
-    Ok(LeCnstr::mk(p, LeCnstrProof::subst(x, c1, c2)))
+    Ok(le_cnstr(p, LeCnstrProof::subst(x, c1, c2)))
 }
 
 /// `LeCnstr.applySubsts c`: every eliminated variable of `c` substituted.
@@ -201,7 +201,7 @@ fn find_eq(g: &mut GoalM<'_>, c: &LeCnstr) -> Res<bool> {
         return Ok(false);
     };
     erase(g, c2.clone())?;
-    let eq = EqCnstr::mk(c.p().clone(), EqCnstrProof::of_le_ge(c.clone(), c2));
+    let eq = eq_cnstr(c.p().clone(), EqCnstrProof::of_le_ge(c.clone(), c2));
     trace(g, CLS_EQ.get(), |g| {
         let pp = eq_pp(g, eq.clone())?;
         Ok(m!("new eq: ", pp))
@@ -238,7 +238,7 @@ fn refine_with_diseq(g: &mut GoalM<'_>, c: LeCnstr) -> Res<LeCnstr> {
             });
             s.with_diseqs(d.into_obj())
         });
-        c = LeCnstr::mk(
+        c = le_cnstr(
             poly_ops::add_const(c.p().clone(), &int(1)),
             LeCnstrProof::of_le_diseq(c, c2),
         );
@@ -271,6 +271,7 @@ pub fn assert(g: &mut GoalM<'_>, c: LeCnstr) -> Res<()> {
         return Ok(());
     }
     let c = refine_with_diseq(g, c)?;
+    let c = super::util::le_mark_stored(g, c)?;
     trace(g, CLS_STORE.get(), |g| le_pp(g, c.clone()))?;
     poly_update_occs(g, c.p().clone())?;
     let c2 = c.clone();
@@ -289,41 +290,6 @@ pub fn assert(g: &mut GoalM<'_>, c: LeCnstr) -> Res<()> {
     Ok(())
 }
 
-/// `reportNonNormalized e` (private).
-fn report_non_normalized(g: &mut GoalM<'_>, e: &Expr) -> Res<()> {
-    report_issue(
-        g,
-        m!(
-            "unexpected non normalized inequality constraint found",
-            indent_expr(e)
-        ),
-    )
-}
-
-/// `toPolyLe? e` (private): `p` when `e` is `a ≤ 0` on `Int` with `a`'s polynomial `p`.
-fn to_poly_le_q(g: &mut GoalM<'_>, e: &Expr) -> Res<Option<Poly>> {
-    let ei = crate::grind::handles::instantiate_mvars(meta(g), e.clone());
-    let (head, args) = spine(&ei);
-    let Some([_, inst, a, b]) = app_of(&head, &args, LE.get(), 4) else {
-        return Ok(None);
-    };
-    if !crate::meta::inst_testers::exports::int_s_is_inst_l_e_int(meta(g), inst.clone())? {
-        return Ok(None);
-    }
-    let Some(k) = crate::meta::lit_values::exports::get_int_value_q(meta(g), b.clone())?
-        .get()
-        .cloned()
-    else {
-        report_non_normalized(g, e)?;
-        return Ok(None);
-    };
-    if k != int(0) {
-        report_non_normalized(g, e)?;
-        return Ok(None);
-    }
-    Ok(Some(to_poly(g, a.clone())?))
-}
-
 /// `LeCnstr.assertCore c` (private): asserted after normalizing a nonlinear polynomial with the
 /// `CommRing` solver.
 fn assert_core(g: &mut GoalM<'_>, c: LeCnstr) -> Res<()> {
@@ -331,25 +297,57 @@ fn assert_core(g: &mut GoalM<'_>, c: LeCnstr) -> Res<()> {
         Some(r) => {
             let (re, rest) = (r.fst().clone(), r.snd().clone());
             let (rp, p) = (rest.fst().clone(), rest.snd().clone());
-            assert(g, LeCnstr::mk(p, LeCnstrProof::comm_ring_norm(c, re, rp)))
+            assert(g, le_cnstr(p, LeCnstrProof::comm_ring_norm(c, re, rp)))
         }
         None => assert(g, c),
     }
 }
 
-/// `propagateIntLe e eqTrue`: the core says `e` (an `Int` inequality) is true or false.
+/// `propagateIntLe e eqTrue`: the core says `e` (an `Int` inequality) is true or false. The
+/// preprocessor normalizes inequalities to `a ≤ 0` with `a` in normal form (`toPoly?`); one in a
+/// dependent position may not be, and is normalized here.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.propagateIntLe", boxed)]
 pub fn propagate_int_le(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
-    let Some(p) = to_poly_le_q(g, &e)? else {
+    let ei = crate::meta::offset::instantiate_mvars_if_mvar_app(meta(g), &e);
+    let (head, args) = spine(&ei);
+    let Some([_, inst, a, b]) = app_of(&head, &args, LE.get(), 4) else {
         return Ok(());
     };
-    let c = if eq_true {
-        LeCnstr::mk(p, LeCnstrProof::core(e))
+    let (inst, a, b) = (inst.clone(), a.clone(), b.clone());
+    if !crate::meta::inst_testers::exports::int_s_is_inst_l_e_int(meta(g), inst)? {
+        return Ok(());
+    }
+    let b_zero = matches!(
+        crate::meta::lit_values::exports::get_int_value_q(meta(g), b.clone())?.get(),
+        Some(k) if *k == int(0)
+    );
+    if b_zero && let Some(p) = super::var::to_poly_q(g, a.clone())?.get().cloned() {
+        trace(g, CLS_NORM.get(), |_| Ok(m!("normalized: ", e.clone())))?;
+        let c = if eq_true {
+            le_cnstr(p, LeCnstrProof::core(e))
+        } else {
+            let p2 = poly_ops::add_const(poly_ops::mul(p.clone(), &int(-1)), &int(1));
+            le_cnstr(p2, LeCnstrProof::core_neg(e, p))
+        };
+        return assert_core(g, c);
+    }
+    trace(g, CLS_NORM.get(), |_| Ok(m!("not normalized: ", e.clone())))?;
+    let generation = crate::grind::goal_types::get_generation(g, &e)?;
+    let lhs = to_linear_expr(g, a, generation.clone())?;
+    let rhs = to_linear_expr(g, b, generation)?;
+    let p = poly_ops::expr_norm(&lean_types::init::data::int::linear::Expr::sub(
+        lhs.clone(),
+        rhs.clone(),
+    ));
+    let p = if eq_true {
+        p
     } else {
-        let p2 = poly_ops::add_const(poly_ops::mul(p.clone(), &int(-1)), &int(1));
-        LeCnstr::mk(p2, LeCnstrProof::core_neg(e, p))
+        poly_ops::add_const(poly_ops::mul(p, &int(-1)), &int(1))
     };
-    assert_core(g, c)
+    assert_core(
+        g,
+        le_cnstr(p, LeCnstrProof::core_expr(e, eq_true, lhs, rhs)),
+    )
 }
 
 fn konst(n: &Name) -> Expr {
@@ -393,7 +391,7 @@ pub fn propagate_nat_le(g: &mut GoalM<'_>, e: Expr, eq_true: bool) -> Res<()> {
         lhs.clone(),
         rhs.clone(),
     ));
-    let c = LeCnstr::mk(p, LeCnstrProof::core_to_int(e, eq_true, thm, lhs, rhs));
+    let c = le_cnstr(p, LeCnstrProof::core_to_int(e, eq_true, thm, lhs, rhs));
     assert_core(g, c)
 }
 
