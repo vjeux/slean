@@ -1311,7 +1311,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                         }
                         Step::Init(_) => true,
                     });
-                    if init_gaps && !(computed || all_rust) {
+                    if !(computed || all_rust) {
                         let gaps: Vec<String> = schedule
                             .iter()
                             .filter_map(|s| match s {
@@ -1328,7 +1328,18 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                                 _ => None,
                             })
                             .collect();
-                        eprintln!("init-gaps: {module}: {} ({})", gaps.len(), gaps.join(", "));
+                        if init_gaps {
+                            eprintln!("init-gaps: {module}: {} ({})", gaps.len(), gaps.join(", "));
+                        }
+                        // spec 016, spec 036 FR5: a module whose initializer reads a computed
+                        // constant with no Rust gets no table row, so none of its initializers
+                        // (extensions, options, attributes) would run: a failure, never a silent
+                        // omission.
+                        fail(format!(
+                            "{mode}: {module}: its initializer is left out of the table: {} computed constant(s) it reads have no Rust (port each): {}",
+                            gaps.len(),
+                            gaps.join(", ")
+                        ))?;
                     }
                     if computed || all_rust {
                         // spec 016: a closed term the port leaves to the original (only ported
