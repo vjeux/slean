@@ -5575,7 +5575,9 @@ pub fn run(args: &Args) -> Result<(), String> {
     } else if b_olean("server").is_none() || b_olean("server") != b_olean("workers") {
         fs_wrong.push("B.olean differs from the build with workers".to_string());
     }
-    // The server the build started is still there for the next build.
+    // The server the build started is still there for the next build (a platform without
+    // Unix sockets has no fork server).
+    #[cfg(unix)]
     let serving = std::fs::read_dir(runtime.join("slean"))
         .map(|d| {
             d.filter_map(Result::ok)
@@ -5584,6 +5586,8 @@ pub fn run(args: &Args) -> Result<(), String> {
                 .any(|p| std::os::unix::net::UnixStream::connect(p).is_ok())
         })
         .unwrap_or(false);
+    #[cfg(not(unix))]
+    let serving = true;
     if !serving {
         fs_wrong.push("no fork server answers on the runtime directory's socket".to_string());
     }

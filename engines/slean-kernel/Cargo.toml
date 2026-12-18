@@ -22,12 +22,9 @@ num-traits = { workspace = true }
 num-integer = { workspace = true }
 slean-base = { path = "../slean-base" }
 slean-term = { path = "../slean-term" }
-
-[target.'cfg(target_os = "linux")'.dependencies]
-libc = { workspace = true }
 # `--digest`: the store digest (spec 014 FR5).
 blake3 = { workspace = true }
-# slean-kcheck
+# slean-kcheck (`slean check --olean`, which every platform's `slean` runs).
 slean-olean = { path = "../slean-olean" }
 # slean-kcheck
 slean-db = { path = "../slean-db" }
@@ -37,6 +34,9 @@ slean-pack = { path = "../slean-pack" }
 rayon = { workspace = true }
 # `corpus`: the Step 3 call corpus's JSON lines and numerals.
 serde_json = { workspace = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = { workspace = true }
 
 # The feature `rt-heap`'s global allocator (`main.rs`).
 slean-rt-core = { path = "../slean-rt-core", optional = true }

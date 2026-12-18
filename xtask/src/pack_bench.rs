@@ -1205,7 +1205,7 @@ fn scenario_10(
     // The pack toolchain's `kcheck`: its `lean`, run under that name.
     let kcheck = pack_tc.join("bin/kcheck");
     if !kcheck.exists() {
-        std::os::unix::fs::symlink("lean", &kcheck).map_err(|e| e.to_string())?;
+        crate::util::symlink_any(Path::new("lean"), &kcheck).map_err(|e| e.to_string())?;
     }
     let closure = work.join("closure.slean");
     if configs
