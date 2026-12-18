@@ -1,9 +1,12 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean` (Copyright Amazon.com, Inc. or its affiliates,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean` (Copyright Amazon.com, Inc. or its affiliates,
 //! Apache 2.0): folding of `BitVec n` literals. The operations
-//! themselves are Init's compiled `BitVec` functions, so their semantics are exactly Lean's.
+//! themselves are Init's compiled `BitVec` functions, so their semantics are exactly Lean's. A
+//! result whose width is past `isSafeBitVecWidth` is not evaluated, nor is a left shift that
+//! `checkShiftLeft` rejects.
 
 use super::util::eval_prop_step;
 use super::*;
+use crate::env::safe_exponentiation::is_safe_bit_vec_width;
 use lean_obj::closure::Closure;
 use lean_types::init::prelude::BitVec;
 use slean_init::arith::init::data::bit_vec::{basic as bv, basic_aux as bva};
@@ -193,6 +196,9 @@ fn reduce_extend(
     let Some(n) = nat_value(m, &app_fn_arg(e))? else {
         return Ok(dcontinue());
     };
+    if !is_safe_bit_vec_width(&n) {
+        return Ok(dcontinue());
+    }
     let r = op(&w, &n, &v);
     Ok(TransformStep::done(to_expr_prime(m, &n, &r)?))
 }
@@ -232,6 +238,30 @@ fn reduce_shift(
         return Ok(dcontinue());
     };
     let r = op(&n, &v, &i);
+    Ok(TransformStep::done(to_expr_prime(m, &n, &r)?))
+}
+
+/// `reduceShiftLeftCore declName arity e`: the left shift of a literal by a natural number
+/// literal, unless `checkShiftLeft` rejects it.
+fn reduce_shift_left_core(
+    m: &mut SimpM<'_>,
+    e: &Expr,
+    decl: &Name,
+    arity: usize,
+) -> R<TransformStep> {
+    if !is_app_of_arity(e, decl, arity) {
+        return Ok(dcontinue());
+    }
+    let Some((n, v)) = from_expr(m, &app_fn_arg(e))? else {
+        return Ok(dcontinue());
+    };
+    let Some(i) = nat_value(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
+        return Ok(dcontinue());
+    };
+    if !check_shift_left(m, &to_nat(&v), &i)? {
+        return Ok(dcontinue());
+    }
+    let r = bv::shift_left(&n, &v, &i);
     Ok(TransformStep::done(to_expr_prime(m, &n, &r)?))
 }
 
@@ -560,19 +590,14 @@ pub mod exports {
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceGetElem",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:196",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:209",
         keys = "c:GetElem.getElem:8 c:BitVec:1 * * * * * * * *",
         sets = "simp seval"
     )]
-    #[lean_obj::lean_export("BitVec.reduceGetElem", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed, types(x0 = "lean_types::lean::expr::Expr"))]
-    pub fn reduce_get_elem(
-        m: &mut SimpM<'_>,
-        e: impl std::borrow::Borrow<Expr>,
-    ) -> R<TransformStep> {
-        // `e` is borrowed by v4.37's compiled signature and owned before.
-        let e: &Expr = e.borrow();
+    #[lean_obj::lean_export("BitVec.reduceGetElem", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+    pub fn reduce_get_elem(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         // `let_expr getElem _coll _idx _elem _valid _inst v i _h := e`.
-        let Some(args) = match_expr(&e, N_GET_ELEM.get(), 8) else {
+        let Some(args) = match_expr(e, N_GET_ELEM.get(), 8) else {
             return Ok(dcontinue());
         };
         let Some((n, v)) = from_expr(m, &args[5])? else {
@@ -585,13 +610,13 @@ pub mod exports {
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceShiftLeft",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:205",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:218",
         keys = "c:BitVec.shiftLeft:3 * * *",
         sets = "simp seval"
     )]
     #[lean_obj::lean_export("BitVec.reduceShiftLeft", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_shift_left(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_shift(m, e, N_SHIFT_LEFT.get(), 3, bv::shift_left)
+        reduce_shift_left_core(m, e, N_SHIFT_LEFT.get(), 3)
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceUShiftRight",
@@ -617,13 +642,13 @@ pub mod exports {
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceHShiftLeft",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:217",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:230",
         keys = "c:HShiftLeft.hShiftLeft:6 * * c:BitVec:1 * * * *",
         sets = "simp seval"
     )]
     #[lean_obj::lean_export("BitVec.reduceHShiftLeft", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_h_shift_left(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_shift(m, e, N_HSHL.get(), 6, bv::shift_left)
+        reduce_shift_left_core(m, e, N_HSHL.get(), 6)
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceHShiftLeft'",
@@ -677,7 +702,7 @@ pub mod exports {
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceAppend",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:242",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:255",
         keys = "c:HAppend.hAppend:6 * * c:BitVec:1 * * * *",
         sets = "simp seval"
     )]
@@ -692,12 +717,16 @@ pub mod exports {
         let Some((n2, v2)) = from_expr(m, &args[5])? else {
             return Ok(dcontinue());
         };
+        let w = n1.add(&n2);
+        if !is_safe_bit_vec_width(&w) {
+            return Ok(dcontinue());
+        }
         let r = bv::append(&n1, &n2, &v1, &v2);
-        Ok(TransformStep::done(to_expr_prime(m, &n1.add(&n2), &r)?))
+        Ok(TransformStep::done(to_expr_prime(m, &w, &r)?))
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceCast",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:250",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:264",
         keys = "c:cast:4 * * * *",
         sets = "simp seval"
     )]
@@ -712,6 +741,9 @@ pub mod exports {
         let Some(w) = nat_value(m, &args[1])? else {
             return Ok(dcontinue());
         };
+        if !is_safe_bit_vec_width(&w) {
+            return Ok(dcontinue());
+        }
         let r = of_nat_val(crate::meta::lit_values::bit_vec_of_nat(&w, &to_nat(&v)));
         Ok(TransformStep::done(to_expr_prime(m, &w, &r)?))
     }
@@ -753,7 +785,7 @@ pub mod exports {
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceOfInt",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:272",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:287",
         keys = "c:BitVec.ofInt:2 * *",
         sets = "simp seval"
     )]
@@ -768,12 +800,15 @@ pub mod exports {
         let Some(i) = crate::meta::lit_values::get_int_value_q(m.meta_m(), &args[1])? else {
             return Ok(dcontinue());
         };
+        if !is_safe_bit_vec_width(&n) {
+            return Ok(dcontinue());
+        }
         let r = bv::of_int(&n, &i);
         Ok(TransformStep::done(to_expr_prime(m, &n, &r)?))
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceOfNatClamp",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:280",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:296",
         keys = "c:BitVec.ofNatClamp:2 * *",
         sets = "simp seval"
     )]
@@ -788,12 +823,15 @@ pub mod exports {
         let Some(n) = nat_value(m, &args[1])? else {
             return Ok(dcontinue());
         };
+        if !is_safe_bit_vec_width(&w) {
+            return Ok(dcontinue());
+        }
         let r = bva::of_nat_clamp(&w, &n);
         Ok(TransformStep::done(to_expr_prime(m, &w, &r)?))
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceOfNat",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:288",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:305",
         keys = "c:BitVec.ofNat:2 * *",
         sets = "simp seval"
     )]
@@ -806,6 +844,9 @@ pub mod exports {
             return Ok(dcontinue());
         };
         if let Some(n) = nat_value(m, &args[0])? {
+            if !is_safe_bit_vec_width(&n) {
+                return Ok(dcontinue());
+            }
             let bvv = crate::meta::lit_values::bit_vec_of_nat(&n, &v);
             if bvv == v && bit_vec_of_nat_config(m) {
                 return Ok(dcontinue());
@@ -970,7 +1011,7 @@ pub mod exports {
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceSetWidth'",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:368",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:386",
         keys = "c:BitVec.setWidth':4 * * * *",
         sets = "simp seval"
     )]
@@ -985,7 +1026,7 @@ pub mod exports {
         let Some(w) = nat_value(m, &args[1])? else {
             return Ok(dcontinue());
         };
-        if n > w {
+        if n > w || !is_safe_bit_vec_width(&w) {
             return Ok(dcontinue());
         }
         let r = bv::set_width_prime(&n, &w, &v);
@@ -993,7 +1034,7 @@ pub mod exports {
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceShiftLeftZeroExtend",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:379",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:398",
         keys = "c:BitVec.shiftLeftZeroExtend:3 * * *",
         sets = "simp seval"
     )]
@@ -1008,12 +1049,19 @@ pub mod exports {
         let Some(k) = nat_value(m, &args[2])? else {
             return Ok(dcontinue());
         };
+        if !check_shift_left(m, &to_nat(&v), &k)? {
+            return Ok(dcontinue());
+        }
+        let w = n.add(&k);
+        if !is_safe_bit_vec_width(&w) {
+            return Ok(dcontinue());
+        }
         let r = bv::shift_left_zero_extend(&n, &v, &k);
-        Ok(TransformStep::done(to_expr_prime(m, &n.add(&k), &r)?))
+        Ok(TransformStep::done(to_expr_prime(m, &w, &r)?))
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceExtractLsb'",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:387",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:409",
         keys = "c:BitVec.extractLsb':4 * * * *",
         sets = "simp seval"
     )]
@@ -1031,12 +1079,15 @@ pub mod exports {
         let Some(len) = nat_value(m, &args[2])? else {
             return Ok(dcontinue());
         };
+        if !is_safe_bit_vec_width(&len) {
+            return Ok(dcontinue());
+        }
         let r = bv::extract_lsb_prime(&n, &start, &len, &v);
         Ok(TransformStep::done(to_expr_prime(m, &len, &r)?))
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceExtractLsb",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:396",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:419",
         keys = "c:BitVec.extractLsb:4 * * * *",
         sets = "simp seval"
     )]
@@ -1054,13 +1105,16 @@ pub mod exports {
         let Some(lo) = nat_value(m, &args[2])? else {
             return Ok(dcontinue());
         };
-        let r = bv::extract_lsb(&n, &hi, &lo, &v);
         let w = hi.sub(&lo).add(&Nat::small(1));
+        if !is_safe_bit_vec_width(&w) {
+            return Ok(dcontinue());
+        }
+        let r = bv::extract_lsb(&n, &hi, &lo, &v);
         Ok(TransformStep::done(to_expr_prime(m, &w, &r)?))
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceReplicate",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:405",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:429",
         keys = "c:BitVec.replicate:3 * * *",
         sets = "simp seval"
     )]
@@ -1075,12 +1129,16 @@ pub mod exports {
         let Some(i) = nat_value(m, &args[1])? else {
             return Ok(dcontinue());
         };
+        let w = n.mul(&i);
+        if !is_safe_bit_vec_width(&w) {
+            return Ok(dcontinue());
+        }
         let r = bv::replicate(&n, &i, &v);
-        Ok(TransformStep::done(to_expr_prime(m, &n.mul(&i), &r)?))
+        Ok(TransformStep::done(to_expr_prime(m, &w, &r)?))
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceSetWidth",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:413",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:438",
         keys = "c:BitVec.setWidth:3 * * *",
         sets = "simp seval"
     )]
@@ -1090,7 +1148,7 @@ pub mod exports {
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceZeroExtend",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:417",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:442",
         keys = "c:BitVec.setWidth:3 * * *",
         sets = "simp seval"
     )]
@@ -1100,7 +1158,7 @@ pub mod exports {
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceSignExtend",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:421",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:446",
         keys = "c:BitVec.signExtend:3 * * *",
         sets = "simp seval"
     )]
@@ -1112,7 +1170,7 @@ pub mod exports {
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceAllOnes",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:425",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:450",
         keys = "c:BitVec.allOnes:1 *",
         sets = "simp seval"
     )]
@@ -1124,12 +1182,15 @@ pub mod exports {
         let Some(n) = nat_value(m, &args[0])? else {
             return Ok(dcontinue());
         };
+        if !is_safe_bit_vec_width(&n) {
+            return Ok(dcontinue());
+        }
         let r = bv::all_ones(&n);
         Ok(TransformStep::done(to_expr_prime(m, &n, &r)?))
     }
     #[lean_obj::builtin_dsimproc(
         decl = "BitVec.reduceBitVecOfFin",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:431",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/BitVec.lean:457",
         keys = "c:BitVec.ofFin:2 * *",
         sets = "simp seval"
     )]
@@ -1144,6 +1205,9 @@ pub mod exports {
         let Some((_, v)) = crate::meta::lit_values::get_fin_value_q(m.meta_m(), &args[1])? else {
             return Ok(dcontinue());
         };
+        if !is_safe_bit_vec_width(&w) {
+            return Ok(dcontinue());
+        }
         let r = of_nat_val(crate::meta::lit_values::bit_vec_of_nat(&w, &v));
         Ok(TransformStep::done(to_expr_prime(m, &w, &r)?))
     }

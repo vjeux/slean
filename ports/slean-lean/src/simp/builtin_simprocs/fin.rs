@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/Fin.lean` (Copyright Amazon.com, Inc. or its affiliates,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/Fin.lean` (Copyright Amazon.com, Inc. or its affiliates,
 //! Apache 2.0): folding of `Fin n` literals (arithmetic modulo `n`, bitwise
 //! operations, `npow`, comparisons, the casts and `Fin.mk`/`Fin.ofNat`/`Fin.pred`).
 
@@ -254,16 +254,14 @@ pub mod exports {
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Fin.reducePow",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Fin.lean:83",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Fin.lean:84",
         keys = "c:HPow.hPow:6 c:Fin:1 * * c:Fin:1 * * * *",
         sets = "simp seval"
     )]
-    #[lean_obj::lean_export("Fin.reducePow", monad = MetaSimpM, boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed, types(x0 = "lean_types::lean::expr::Expr"))]
-    pub fn reduce_pow(m: &mut SimpM<'_>, e: impl std::borrow::Borrow<Expr>) -> R<TransformStep> {
-        // `e` is borrowed by v4.37's compiled signature and owned before.
-        let e: &Expr = e.borrow();
+    #[lean_obj::lean_export("Fin.reducePow", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+    pub fn reduce_pow(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         // `let_expr HPow.hPow _ _ _ _ a k := e`.
-        let Some(args) = match_expr(&e, N_HPOW.get(), 6) else {
+        let Some(args) = match_expr(e, N_HPOW.get(), 6) else {
             return Ok(dcontinue());
         };
         let Some((n, v)) = from_expr(m, &args[4])? else {
@@ -309,13 +307,28 @@ pub mod exports {
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Fin.reduceShiftLeft",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Fin.lean:97",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Fin.lean:98",
         keys = "c:HShiftLeft.hShiftLeft:6 * * c:Fin:1 * * * *",
         sets = "simp seval"
     )]
-    #[lean_obj::lean_export("Fin.reduceShiftLeft", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("Fin.reduceShiftLeft", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_shift_left(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_bin(m, e, N_HSHL.get(), |n, a, b| nat_shift_left(a, b).modulo(n))
+        if !is_app_of_arity(e, N_HSHL.get(), 6) {
+            return Ok(dcontinue());
+        }
+        let Some((n1, v1)) = from_expr(m, &app_fn_arg(e))? else {
+            return Ok(dcontinue());
+        };
+        let Some((n2, v2)) = from_expr(m, &crate::data::vocab::expr::app_arg_bang(e))? else {
+            return Ok(dcontinue());
+        };
+        if n1 != n2 || !check_shift_left(m, &v1, &v2)? {
+            return Ok(dcontinue());
+        }
+        Ok(TransformStep::done(to_expr(
+            &n1,
+            nat_shift_left(&v1, &v2).modulo(&n1),
+        )))
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Fin.reduceShiftRight",

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean` (Copyright Amazon.com,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): the `Nat` simprocs that fold arithmetic, bitwise
 //! operations, shifts, `log2`, comparisons and `==`/`!=` on numerals (`Nat.reduceAdd`,
 //! `Nat.reduceLT`, …), the offset simprocs (`reduceEqDiff`, `reduceLeDiff`, `reduceSubDiff`, …) and
@@ -222,6 +222,7 @@ crate::static_name! {
     N_EQ_ADD_GT = "Nat.Simproc.eq_add_gt";
     N_ADD_EQ_ADD_LE = "Nat.Simproc.add_eq_add_le";
     N_ADD_EQ_ADD_GE = "Nat.Simproc.add_eq_add_ge";
+    N_ADD_EQ_ADD_CANCEL = "Nat.Simproc.add_eq_add_cancel";
     N_BEQ_FALSE_OF_EQ_FALSE = "Nat.Simproc.beqFalseOfEqFalse";
     N_BEQ_EQ_OF_EQ_EQ = "Nat.Simproc.beqEqOfEqEq";
     N_BNE_TRUE_OF_EQ_FALSE = "Nat.Simproc.bneTrueOfEqFalse";
@@ -232,11 +233,14 @@ crate::static_name! {
     N_LE_ADD_GE = "Nat.Simproc.le_add_ge";
     N_ADD_LE_ADD_LE = "Nat.Simproc.add_le_add_le";
     N_ADD_LE_ADD_GE = "Nat.Simproc.add_le_add_ge";
+    N_ADD_LE_ADD_CANCEL = "Nat.Simproc.add_le_add_cancel";
     N_ADD_SUB_LE = "Nat.Simproc.add_sub_le";
+    N_ADD_SUB_CANCEL = "Nat.Simproc.add_sub_cancel";
     N_ADD_SUB_ASSOC = "Nat.add_sub_assoc";
     N_SUB_ADD_EQ_COMM = "Nat.Simproc.sub_add_eq_comm";
     N_ADD_SUB_ADD_LE = "Nat.Simproc.add_sub_add_le";
     N_ADD_SUB_ADD_GE = "Nat.Simproc.add_sub_add_ge";
+    N_ADD_SUB_ADD_CANCEL = "Nat.Simproc.add_sub_add_cancel";
 }
 
 fn nat_ty() -> Expr {
@@ -515,12 +519,18 @@ fn reduce_nat_eq_expr(m: &mut SimpM<'_>, x: &Expr, y: &Expr) -> R<Option<EqResul
             }
         }
         (NatOffset::Offset(xb, xo, xn), NatOffset::Offset(yb, yo, yn)) => {
-            if xn <= yn {
-                let zb = if xn == yn {
-                    yb.clone()
-                } else {
-                    mk_add_nat(yb.clone(), nat_lit(yn.sub(&xn)))
-                };
+            if xn == yn {
+                // `xo` and `yo` are the same literal. Not `add_eq_add_le`: the kernel would check
+                // `yb + (yo - xo) =?= yb`, and it may unfold `yb` instead of `+`.
+                let (xb2, yb2) = (xb.clone(), yb.clone());
+                apply_eq_lemma(
+                    m,
+                    move |p| EqResult::Eq(xb2, yb2, p),
+                    N_ADD_EQ_ADD_CANCEL.get(),
+                    &[xb, yb, xo],
+                )
+            } else if xn < yn {
+                let zb = mk_add_nat(yb.clone(), nat_lit(yn.sub(&xn)));
                 let le = mk_of_decide_eq_true(m, mk_le_nat(xo.clone(), yo.clone()))?;
                 let xb2 = xb.clone();
                 apply_eq_lemma(
@@ -590,13 +600,12 @@ fn reduce_lt_le(m: &mut SimpM<'_>, nm: &Name, arity: usize, is_lt: bool, e: &Exp
             }
         }
         (NatOffset::Offset(xb, xo, xn), NatOffset::Offset(yb, yo, yn)) => {
-            if xn <= yn {
-                let rhs = if xn == yn {
-                    yb.clone()
-                } else {
-                    mk_add_nat(yb.clone(), nat_lit(yn.sub(&xn)))
-                };
-                let fin = mk_le_nat(xb.clone(), rhs);
+            if xn == yn {
+                // See `reduceNatEqExpr`.
+                let fin = mk_le_nat(xb.clone(), yb.clone());
+                apply_simproc_const(m, fin, N_ADD_LE_ADD_CANCEL.get(), &[xb, yb, xo])
+            } else if xn < yn {
+                let fin = mk_le_nat(xb.clone(), mk_add_nat(yb.clone(), nat_lit(yn.sub(&xn))));
                 let le = mk_of_decide_eq_true(m, mk_le_nat(xo.clone(), yo.clone()))?;
                 apply_simproc_const(m, fin, N_ADD_LE_ADD_LE.get(), &[xb, yb, xo, yo, le])
             } else {
@@ -760,12 +769,10 @@ pub mod exports {
         keys = "c:HPow.hPow:6 c:Nat:0 * c:Nat:0 * * *",
         sets = "simp seval"
     )]
-    #[lean_obj::lean_export("Nat.reducePow", monad = MetaSimpM, boxed, red_arg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed, types(x0 = "lean_types::lean::expr::Expr"))]
-    pub fn reduce_pow(m: &mut SimpM<'_>, e: impl std::borrow::Borrow<Expr>) -> R<TransformStep> {
-        // `e` is borrowed by v4.37's compiled signature and owned before.
-        let e: &Expr = e.borrow();
+    #[lean_obj::lean_export("Nat.reducePow", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+    pub fn reduce_pow(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         // `let_expr HPow.hPow _ _ _ _ n m := e`: no `instantiateMVarsIfMVarApp`.
-        let Some(args) = match_expr(&e, N_HPOW.get(), 6) else {
+        let Some(args) = match_expr(e, N_HPOW.get(), 6) else {
             return Ok(dcontinue());
         };
         let Some(n) = from_expr(m, &args[4])? else {
@@ -810,14 +817,9 @@ pub mod exports {
         keys = "c:Nat.powMod:3 * * *",
         sets = "simp seval"
     )]
-    #[lean_obj::lean_export("Nat.reducePowMod", monad = MetaSimpM, boxed, red_arg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed, types(x0 = "lean_types::lean::expr::Expr"))]
-    pub fn reduce_pow_mod(
-        m: &mut SimpM<'_>,
-        e: impl std::borrow::Borrow<Expr>,
-    ) -> R<TransformStep> {
-        // `e` is borrowed by v4.37's compiled signature and owned before.
-        let e: &Expr = e.borrow();
-        let Some(args) = match_expr(&e, N_POW_MOD.get(), 3) else {
+    #[lean_obj::lean_export("Nat.reducePowMod", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+    pub fn reduce_pow_mod(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        let Some(args) = match_expr(e, N_POW_MOD.get(), 3) else {
             return Ok(dcontinue());
         };
         let Some(b) = from_expr(m, &args[0])? else {
@@ -882,9 +884,24 @@ pub mod exports {
         keys = "c:HShiftLeft.hShiftLeft:6 * * c:Nat:0 * * *",
         sets = "simp seval"
     )]
-    #[lean_obj::lean_export("Nat.reduceShiftLeft", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("Nat.reduceShiftLeft", monad = MetaSimpM, boxed, red_arg(x0 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn reduce_shift_left(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
-        reduce_bin(m, e, N_HSHL.get(), 6, nat_shift_left)
+        // `let_expr HShiftLeft.hShiftLeft _ _ _ _ n m := e`.
+        let Some(args) = match_expr(e, N_HSHL.get(), 6) else {
+            return Ok(dcontinue());
+        };
+        let Some(n) = from_expr(m, &args[4])? else {
+            return Ok(dcontinue());
+        };
+        let Some(k) = from_expr(m, &args[5])? else {
+            return Ok(dcontinue());
+        };
+        if !check_shift_left(m, &n, &k)? {
+            return Ok(dcontinue());
+        }
+        Ok(TransformStep::done(crate::data::vocab::expr::mk_nat_lit(
+            nat_shift_left(&n, &k),
+        )))
     }
     #[lean_obj::builtin_dsimproc(
         decl = "Nat.reduceShiftRight",
@@ -899,7 +916,7 @@ pub mod exports {
     /// `Nat.reduceEqDiff`.
     #[lean_obj::builtin_simproc(
         decl = "Nat.reduceEqDiff",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:268",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:277",
         keys = "c:Eq:3 c:Nat:0 * *",
         sets = "simp seval"
     )]
@@ -943,7 +960,7 @@ pub mod exports {
     /// `Nat.reduceBeqDiff`.
     #[lean_obj::builtin_simproc(
         decl = "Nat.reduceBeqDiff",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:290",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:299",
         keys = "c:BEq.beq:4 c:Nat:0 * * *",
         sets = "simp seval"
     )]
@@ -977,7 +994,7 @@ pub mod exports {
     /// `Nat.reduceBneDiff`.
     #[lean_obj::builtin_simproc(
         decl = "Nat.reduceBneDiff",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:308",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:317",
         keys = "c:bne:4 c:Nat:0 * * *",
         sets = "simp seval"
     )]
@@ -1011,7 +1028,7 @@ pub mod exports {
     /// `Nat.reduceLeDiff`.
     #[lean_obj::builtin_simproc(
         decl = "Nat.reduceLeDiff",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:362",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:374",
         keys = "c:LE.le:4 c:Nat:0 * * *",
         sets = "simp seval"
     )]
@@ -1022,7 +1039,7 @@ pub mod exports {
     /// `Nat.reduceSubDiff`.
     #[lean_obj::builtin_simproc(
         decl = "Nat.reduceSubDiff",
-        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:365",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Nat.lean:377",
         keys = "c:HSub.hSub:6 c:Nat:0 c:Nat:0 c:Nat:0 * * *",
         sets = "simp seval"
     )]
@@ -1046,12 +1063,11 @@ pub mod exports {
                 Ok(Step::done(mk_result(fin, Some(proof), true)))
             }
             (NatOffset::Offset(pb, po, pn), NatOffset::Const(n)) => {
-                if pn <= n {
-                    let fin = if pn == n {
-                        pb.clone()
-                    } else {
-                        mk_sub_nat(pb.clone(), nat_lit(n.sub(&pn)))
-                    };
+                if pn == n {
+                    // See `reduceNatEqExpr`.
+                    apply_simproc_const(m, pb.clone(), N_ADD_SUB_CANCEL.get(), &[pb, po])
+                } else if pn < n {
+                    let fin = mk_sub_nat(pb.clone(), nat_lit(n.sub(&pn)));
                     let le = mk_of_decide_eq_true(m, mk_le_nat(po.clone(), q.clone()))?;
                     apply_simproc_const(m, fin, N_ADD_SUB_LE.get(), &[pb, po, q, le])
                 } else {
@@ -1065,13 +1081,12 @@ pub mod exports {
                 apply_simproc_const(m, fin, N_SUB_ADD_EQ_COMM.get(), &[p, nb, no])
             }
             (NatOffset::Offset(pb, po, pn), NatOffset::Offset(nb, no, nn)) => {
-                if pn <= nn {
-                    let rhs = if pn == nn {
-                        nb.clone()
-                    } else {
-                        mk_add_nat(nb.clone(), nat_lit(nn.sub(&pn)))
-                    };
-                    let fin = mk_sub_nat(pb.clone(), rhs);
+                if pn == nn {
+                    // See `reduceNatEqExpr`.
+                    let fin = mk_sub_nat(pb.clone(), nb.clone());
+                    apply_simproc_const(m, fin, N_ADD_SUB_ADD_CANCEL.get(), &[pb, nb, po])
+                } else if pn < nn {
+                    let fin = mk_sub_nat(pb.clone(), mk_add_nat(nb.clone(), nat_lit(nn.sub(&pn))));
                     let le = mk_of_decide_eq_true(m, mk_le_nat(po.clone(), no.clone()))?;
                     apply_simproc_const(m, fin, N_ADD_SUB_ADD_LE.get(), &[pb, nb, po, no, le])
                 } else {

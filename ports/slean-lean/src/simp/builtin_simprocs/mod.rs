@@ -91,6 +91,15 @@ fn app_fn_arg(e: &Expr) -> Expr {
     crate::data::vocab::expr::app_arg_bang(&crate::data::vocab::expr::app_fn_bang(e))
 }
 
+/// `checkShiftLeft a i (warning := (← Simp.getConfig).warnExponents)`
+/// (Lean/Util/SafeExponentiation.lean): whether `a <<< i` is safe to evaluate. It warns when it is
+/// not and the configuration asks for exponent warnings.
+fn check_shift_left(m: &mut SimpM<'_>, a: &Nat, i: &Nat) -> R<bool> {
+    use lean_types::init::meta_types::SimpConfigApi as _;
+    let warning = m.simp_ctx().config().warn_exponents();
+    crate::env::safe_exponentiation::check_shift_left(m.meta_m().inner_mut(), a, i.clone(), warning)
+}
+
 /// The syntax of a `macro "<sym>" typeName:ident : command` declaring a family of simprocs
 /// (spec 002 FR16: built here, not copied): `ParserDescr.node `Lean.<kind> 1022
 /// (.binary `andthen (.symbol "<sym>") (.const `ident))`.
