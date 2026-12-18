@@ -11,7 +11,6 @@ lean_obj::lean_module_init! {
             "Lake.Util.Proc",
             "Lake.Util.FilePath",
             "Lake.Util.IO",
-            "Lake.Util.Url",
             "Lean.CoreM",
             "Lean.Compiler.Options",
         ];
@@ -342,7 +341,6 @@ lean_obj::lean_module_init! {
             "Lean.Linter.PersistentLintLog",
             "Lean.Elab.DocString.Builtin.Postponed",
             "Lake.Config.Workspace",
-            "Lean.Linter.CodeQuality",
         ];
         steps [
             exported l_Lake_BuiltinLint_instInhabitedExceptionRecord_default,
@@ -484,6 +482,7 @@ lean_obj::lean_module_init! {
             "Lake.Config.Artifact",
             "Lake.Config.InstallPath",
             "Lake.Build.Actions",
+            "Lake.Util.Url",
             "Lake.Util.Reservoir",
         ];
         steps [
@@ -786,7 +785,7 @@ lean_obj::lean_module_init! {
     "Lake.DSL.Attributes" {
         imports ["Lake.DSL.AttributesCore"];
         steps [
-            init l___private_Lake_DSL_Attributes_0__Lake_initFn_00___x40_Lake_DSL_Attributes_945171751____hygCtx___hyg_2_,
+            init l___private_Lake_DSL_Attributes_0__Lake_initFn_00___x40_Lake_DSL_Attributes_4284851756____hygCtx___hyg_2_,
         ];
     }
     "Lake.DSL.AttributesCore" {
