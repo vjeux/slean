@@ -7,7 +7,9 @@ through applications (`congrArg`/`congrFun` and their fusions) and under `∀` (
 under `fun` (`simpLambda`:
 `funext` by `mkAppM`, whose metavariables take names), `dsimp` at the arguments the
 other arguments depend on (each binder of a dependent type opens a variable: `withLocalDecl`), a
-structure projection of a constructor (`reduceProjFn?`), a `fun` of two binders applied
+structure projection of a constructor (`reduceProjFn?`), an auxiliary recursor on a
+constructor (`reduceRecMatcher?`: `PSigma.casesOn` unfolded, its recursor reduced), a constant to
+unfold alone (`unfoldPartialApp`: its value), a `fun` of two binders applied
 (`reduceStep`'s `betaRev`: each argument to its own binder), the cache found by a term under
 other binder names (`Expr.eqv` keys: the cached result keeps its own names), a definition to unfold
 (`unfoldDeclToUnfold?`: `unfoldDefinitionAny?`, a partial application left alone; smart
@@ -51,12 +53,20 @@ example (a b : Nat) (h : a + 2 * b = 0) : (fun x y => x + 2 * y) a b = 0 := by s
 
 example (f : Nat → Nat) (h : ∀ x, f x = x) : ∀ x : Nat, f (f x) = x := by
   simp only [h]
-  intro x
-  rfl
+  exact fun _ => trivial
 
 example (a b : Prop) (hb : b) : a → b ∧ True := by
   simp only [and_true]
   exact fun _ => hb
+
+example (n m : Nat) (h : n < n.succ) :
+    (PSigma.casesOn (motive := fun _ => Nat) (⟨n, m⟩ : (_ : Nat) ×' Nat) fun a _ => a) < n.succ := by
+  simp only [h]
+
+def incr : Nat → Nat := fun x => x + 1
+
+example : incr = fun x => x + 1 := by
+  simp (config := { unfoldPartialApp := true }) only [incr]
 
 example {m : Type → Type} [Monad m] [LawfulMonad m] (f : Nat → Nat → m Nat) (x : Nat)
     (l : List Nat) (mb : m Nat)

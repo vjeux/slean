@@ -1574,11 +1574,14 @@ fn reduce_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
                 return Ok(r);
             }
         }
+        // `reduceRecMatcher? e`: a matcher's application, a recursor's or a quotient's on a
+        // constructor, an auxiliary recursor (`casesOn`, ...) or `noConfusion` unfolded: Meta's
+        // `whnfCore` reductions the kernel does not know.
         if cfg.iota
-            && let ExprView::Const(c, _) = chk.st.expr_view(f)
-            && (C::is_matcher(chk, c) || is_rec_like(chk, c))
+            && matches!(chk.st.expr_view(e), ExprView::App(..))
+            && let Some(r) = C::reduce_app(chk, e)?
         {
-            return decline("simp: reduceRecMatcher?");
+            return Ok(r);
         }
         if let ExprView::Let(..) = chk.st.expr_view(e) {
             return decline("simp: let");
@@ -1588,15 +1591,6 @@ fn reduce_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
             None => fold_raw_nat_lit(chk, e),
         }
     })
-}
-
-/// Whether `c` is a recursor or a quotient's, which `reduceRecMatcher?` may reduce.
-fn is_rec_like<C: SimpHost>(chk: &mut Checker<'_, C>, c: NameId) -> bool {
-    matches!(
-        chk.find_or_load_const(c).as_deref(),
-        Some(slean_term::decl::ConstantInfo::Rec(_))
-            | Some(slean_term::decl::ConstantInfo::Quot(_))
-    )
 }
 
 /// `reduce e`
@@ -1647,9 +1641,24 @@ fn unfold<C: SimpHost>(chk: &mut Checker<'_, C>, cfg: &SimpConfig, e: ExprId) ->
             return Ok(None);
         }
     }
-    // `unfoldDefinitionAny? e`: the head unfolded whatever the transparency, smart unfolding's
-    // matcher reduced at the call's own (`withReducible` in `Simp.main`).
-    let r = C::with_ignore_transparency(chk, |chk| crate::defeq::unfold_definition(chk, e))?;
+    let r = if args.is_empty() {
+        // `unfoldDefinitionAny?` of a constant alone: none with a smart unfolding body, else its
+        // value at its universe levels (`deltaDefinition`).
+        if C::simp_smart_unfolding(chk, fname) {
+            None
+        } else if matches!(
+            chk.find_or_load_const(fname).as_deref(),
+            Some(slean_term::decl::ConstantInfo::Thm(_))
+        ) {
+            return decline("simp: unfolding a theorem");
+        } else {
+            chk.unfold_head_definition(e)
+        }
+    } else {
+        // `unfoldDefinitionAny? e`: the head unfolded whatever the transparency, smart
+        // unfolding's matcher reduced at the call's own (`withReducible` in `Simp.main`).
+        C::with_ignore_transparency(chk, |chk| crate::defeq::unfold_definition(chk, e))?
+    };
     if r.is_some() {
         // `recordSimpTheorem (.decl fName)`
         C::simp_record_decl(chk, fname);
