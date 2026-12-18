@@ -1865,8 +1865,10 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
     }
     let outer_reads = chk.ctx.recorded_reads();
     chk.ctx.set_recorded_reads(0);
-    // `withNewMCtxDepth (allowLevelAssignments := true)`: a deeper context, restored after.
-    let saved = snapshot(chk);
+    // `withNewMCtxDepth (allowLevelAssignments := true)`: a deeper context, restored after. The
+    // context so far is frozen meanwhile ([`MCtx::freeze`]): the search's snapshots copy only what
+    // it assigns.
+    let frozen = mctx(chk).freeze();
     let depth = chk.ctx.mctx().depth;
     mctx(chk).depth = depth + 1;
     let r = (|| {
@@ -1878,9 +1880,7 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
         main(chk, t, max)
     })();
     // The state before moved back in (the search's dropped, its metavariables with it): no copy.
-    let made = saved.created();
-    chk.ctx.mctx_mut().exchange(saved);
-    chk.ctx.mctx_mut().forget_created(made);
+    mctx(chk).thaw(frozen);
     mctx(chk).depth = depth;
     let reads = chk.ctx.recorded_reads();
     chk.ctx.set_recorded_reads(outer_reads | reads);

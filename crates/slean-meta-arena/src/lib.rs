@@ -541,6 +541,12 @@ pub struct MCtx {
     /// The engine's instance-typed marks, in order ([`MCtx::rollback`] undoes a suffix, as
     /// `checkpointDefEq` restores `instanceTypedMVars` with the rest of the context).
     itrail: Vec<ITrail>,
+    /// What the engine had assigned and marked outside the innermost new depth
+    /// ([`MCtx::freeze`]), the fields above holding only what was done since: it does not change
+    /// while the depth lasts, so a snapshot taken there copies only the search's own work.
+    frozen: Option<Box<Layer>>,
+    /// How many layers are frozen (a snapshot belongs to the depth it was taken at).
+    layers: u32,
     /// The `inferType` results Meta's cache gets during the question (configuration key, term):
     /// a later inference of the term hits there ([`ArenaCtx::lean_infer_cached`]).
     pub(crate) lean_infer_seen: FxHashSet<(u64, ExprId)>,
@@ -609,6 +615,7 @@ pub struct Snap {
     instance_typed: FxHashSet<ExprId>,
     itrail: Vec<ITrail>,
     created: Created,
+    layers: u32,
 }
 
 /// One instance-typed mark of the engine ([`MCtx::mark_instance_typed`]): whether it added the
@@ -619,6 +626,37 @@ struct ITrail {
     added: bool,
     flagged: bool,
 }
+
+/// A frozen layer of an [`MCtx`] ([`MCtx::freeze`]): what the engine had assigned and marked
+/// when a new depth began, and the layers below it.
+#[derive(Debug)]
+struct Layer {
+    evalue: FxHashMap<ExprId, ExprId>,
+    lvalue: FxHashMap<LevelId, LevelId>,
+    etrail: Vec<ExprId>,
+    ltrail: Vec<LevelId>,
+    instance_typed: FxHashSet<ExprId>,
+    itrail: Vec<ITrail>,
+    /// Whether this layer or one below has an expression (a universe) assignment.
+    any_expr: bool,
+    any_level: bool,
+    below: Option<Box<Layer>>,
+}
+
+/// What [`MCtx::thaw`] puts back: the counter and the made metavariables of the context the
+/// depth began in, and that context itself when it was small enough to copy ([`FREEZE_MIN`]).
+#[derive(Debug)]
+#[must_use]
+pub struct Frozen {
+    mvar_counter: u64,
+    created: Created,
+    copy: Option<Snap>,
+}
+
+/// The fewest assignments and marks [`MCtx::freeze`] puts in a layer: a smaller context is copied
+/// (the snapshots at the new depth copy it too, cheaply), since reading through a layer costs a
+/// lookup at the depth one probe more.
+const FREEZE_MIN: usize = 32;
 
 /// How many metavariables and universe metavariables the engine had made ([`MCtx::created_mvars`]):
 /// a restored context forgets the ones made since (Meta's `SavedState.restore` puts the whole
@@ -679,11 +717,13 @@ impl MCtx {
 
     /// The metavariables the engine assigned (not the base), in order.
     pub fn engine_assigned(&self) -> &[ExprId] {
+        debug_assert!(self.frozen.is_none(), "read at a frozen depth");
         &self.etrail
     }
 
     /// The universe metavariables the engine assigned (not the base), in order.
     pub fn engine_assigned_levels(&self) -> &[LevelId] {
+        debug_assert!(self.frozen.is_none(), "read at a frozen depth");
         &self.ltrail
     }
 
@@ -813,18 +853,36 @@ impl MCtx {
 
     /// Metavariable `e`'s value: what the engine assigned, or the base.
     pub fn value(&self, e: ExprId) -> Option<ExprId> {
-        self.evalue
-            .get(&e)
-            .or_else(|| self.base_evalue.get(&e))
-            .copied()
+        if let Some(&v) = self.evalue.get(&e) {
+            return Some(v);
+        }
+        let mut l = self.frozen.as_deref();
+        while let Some(f) = l
+            && f.any_expr
+        {
+            if let Some(&v) = f.evalue.get(&e) {
+                return Some(v);
+            }
+            l = f.below.as_deref();
+        }
+        self.base_evalue.get(&e).copied()
     }
 
     /// Universe metavariable `l`'s value: what the engine assigned, or the base.
     pub fn level_value(&self, l: LevelId) -> Option<LevelId> {
-        self.lvalue
-            .get(&l)
-            .or_else(|| self.base_lvalue.get(&l))
-            .copied()
+        if let Some(&v) = self.lvalue.get(&l) {
+            return Some(v);
+        }
+        let mut f = self.frozen.as_deref();
+        while let Some(layer) = f
+            && layer.any_level
+        {
+            if let Some(&v) = layer.lvalue.get(&l) {
+                return Some(v);
+            }
+            f = layer.below.as_deref();
+        }
+        self.base_lvalue.get(&l).copied()
     }
 
     /// Whether nothing is assigned.
@@ -833,15 +891,22 @@ impl MCtx {
             && self.lvalue.is_empty()
             && self.base_evalue.is_empty()
             && self.base_lvalue.is_empty()
+            && self
+                .frozen
+                .as_deref()
+                .is_none_or(|f| !f.any_expr && !f.any_level)
     }
 
     /// Whether no universe metavariable is assigned.
     fn no_level_assigned(&self) -> bool {
-        self.lvalue.is_empty() && self.base_lvalue.is_empty()
+        self.lvalue.is_empty()
+            && self.base_lvalue.is_empty()
+            && self.frozen.as_deref().is_none_or(|f| !f.any_level)
     }
 
     /// The assigned expression metavariables, oldest first.
     pub fn assigned(&self) -> &[ExprId] {
+        debug_assert!(self.frozen.is_none(), "read at a frozen depth");
         &self.etrail
     }
 
@@ -858,6 +923,7 @@ impl MCtx {
             instance_typed: self.instance_typed.clone(),
             itrail: self.itrail.clone(),
             created: self.created_mark(),
+            layers: self.layers,
         }
     }
 
@@ -878,6 +944,7 @@ impl MCtx {
 
     /// Goes back to `snap` (made by [`MCtx::snapshot`] on this context).
     pub fn restore(&mut self, snap: &Snap) {
+        debug_assert_eq!(snap.layers, self.layers, "a snapshot of another depth");
         self.evalue = snap.evalue.clone();
         self.lvalue = snap.lvalue.clone();
         self.etrail = snap.etrail.clone();
@@ -891,6 +958,7 @@ impl MCtx {
     /// Puts `snap`'s state in place and answers the current one ([`MCtx::restore`] and
     /// [`MCtx::snapshot`] at once, without copying either).
     pub fn exchange(&mut self, snap: Snap) -> Snap {
+        debug_assert_eq!(snap.layers, self.layers, "a snapshot of another depth");
         Snap {
             evalue: std::mem::replace(&mut self.evalue, snap.evalue),
             lvalue: std::mem::replace(&mut self.lvalue, snap.lvalue),
@@ -902,7 +970,71 @@ impl MCtx {
             // The search's nodes go back and forth between contexts: what was made is
             // forgotten where the search ends ([`MCtx::forget_created`]).
             created: self.created_mark(),
+            layers: self.layers,
         }
+    }
+
+    /// `withNewMCtxDepth`'s start: what the engine has assigned and marked so far goes in a
+    /// frozen layer, which nothing changes until [`MCtx::thaw`] puts it back, and the context goes
+    /// on from nothing assigned over it (the counter and the made metavariables carry on). The
+    /// snapshots taken at the new depth (a resolution's nodes) then copy only what was assigned
+    /// there, instead of everything the question had assigned. A context with fewer than
+    /// [`FREEZE_MIN`] assignments and marks is copied instead.
+    pub fn freeze(&mut self) -> Frozen {
+        let (mvar_counter, created) = (self.mvar_counter, self.created_mark());
+        if self.etrail.len() + self.ltrail.len() + self.itrail.len() < FREEZE_MIN {
+            return Frozen {
+                mvar_counter,
+                created,
+                copy: Some(self.snapshot()),
+            };
+        }
+        let below = self.frozen.take();
+        let (below_expr, below_level) = below
+            .as_deref()
+            .map_or((false, false), |f| (f.any_expr, f.any_level));
+        let layer = Layer {
+            any_expr: below_expr || !self.evalue.is_empty(),
+            any_level: below_level || !self.lvalue.is_empty(),
+            evalue: std::mem::take(&mut self.evalue),
+            lvalue: std::mem::take(&mut self.lvalue),
+            etrail: std::mem::take(&mut self.etrail),
+            ltrail: std::mem::take(&mut self.ltrail),
+            instance_typed: std::mem::take(&mut self.instance_typed),
+            itrail: std::mem::take(&mut self.itrail),
+            below,
+        };
+        self.frozen = Some(Box::new(layer));
+        self.layers += 1;
+        Frozen {
+            mvar_counter,
+            created,
+            copy: None,
+        }
+    }
+
+    /// `withNewMCtxDepth`'s end: the context [`MCtx::freeze`] froze put back as it was (what was
+    /// assigned and marked since dropped, the counter back), and the metavariables made since
+    /// forgotten ([`MCtx::forget_created`]).
+    pub fn thaw(&mut self, frozen: Frozen) {
+        match frozen.copy {
+            Some(copy) => {
+                self.exchange(copy);
+            }
+            None => {
+                let layer = *self.frozen.take().expect("a frozen layer");
+                self.evalue = layer.evalue;
+                self.lvalue = layer.lvalue;
+                self.etrail = layer.etrail;
+                self.ltrail = layer.ltrail;
+                self.instance_typed = layer.instance_typed;
+                self.itrail = layer.itrail;
+                self.frozen = layer.below;
+                self.layers -= 1;
+            }
+        }
+        self.mvar_counter = frozen.mvar_counter;
+        self.forget_created(frozen.created);
     }
 
     /// A fresh name from the generator (`mkFreshId`).
@@ -1016,12 +1148,19 @@ impl MCtx {
 
     /// The metavariables the engine marked instance-typed (`markAsInstanceTyped`).
     pub fn engine_instance_typed(&self) -> impl Iterator<Item = ExprId> + '_ {
+        debug_assert!(self.frozen.is_none(), "read at a frozen depth");
         self.instance_typed.iter().copied()
     }
 
     /// `MVarId.markAsInstanceTyped`
     pub fn mark_instance_typed(&mut self, m: ExprId) {
-        let added = self.instance_typed.insert(m);
+        let mut l = self.frozen.as_deref();
+        let mut held = false;
+        while let Some(f) = l {
+            held |= f.instance_typed.contains(&m);
+            l = f.below.as_deref();
+        }
+        let added = !held && self.instance_typed.insert(m);
         let flagged = match self.by_term.get(&m) {
             Some(&i) if !self.mvars[i].instance_typed => {
                 self.mvars[i].instance_typed = true;
@@ -1614,5 +1753,60 @@ mod tests {
         assert!(a.decl(m1).is_some_and(|d| d.instance_typed));
         assert!(a.decl(m2).is_some_and(|d| !d.instance_typed));
         assert_eq!(a.engine_instance_typed().collect::<Vec<_>>(), vec![m1]);
+    }
+
+    /// spec 020 FR10: `withNewMCtxDepth` (a nested resolution) puts back the metavariable context
+    /// it began with. At the frozen depth the earlier assignments and marks are read through,
+    /// what is assigned goes on its own (a snapshot taken there holds only that), and thawing
+    /// drops it, puts the counter back and forgets the metavariables made there, the name
+    /// generator going on.
+    #[test]
+    fn a_frozen_depth_reads_through_and_thaws_to_the_context_it_froze() {
+        // Small enough to copy, then large enough for a layer.
+        for before in [1, FREEZE_MIN] {
+            let base = slean_term::Store::new().freeze();
+            let mut st = base.local();
+            let prefix = st.mk_name_from_dotted("_uniq");
+            let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
+            a.ngen = NameGen { prefix, idx: 1 };
+            let ty = st.mk_sort(LevelId::ZERO);
+            let lctx: std::rc::Rc<[u32]> = std::rc::Rc::from(Vec::new());
+            let mut mk = |a: &mut MCtx| {
+                a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), 0)
+            };
+            let outer: Vec<ExprId> = (0..before).map(|_| mk(&mut a)).collect();
+            let m2 = mk(&mut a);
+            for &m in &outer {
+                a.assign(m, ty);
+            }
+            a.mark_instance_typed(outer[0]);
+            let counter = a.mvar_counter;
+            let frozen = a.freeze();
+            assert_eq!(a.value(outer[0]), Some(ty));
+            assert!(!a.nothing_assigned());
+            let m3 = mk(&mut a);
+            a.assign(m2, m3);
+            a.mark_instance_typed(outer[0]);
+            let snap = a.snapshot();
+            if before == FREEZE_MIN {
+                // At a frozen depth a snapshot holds only what was assigned there.
+                assert_eq!((snap.evalue.len(), snap.etrail.len()), (1, 1));
+                assert!(snap.itrail.is_empty());
+            }
+            a.assign(m3, ty);
+            a.restore(&snap);
+            assert_eq!((a.value(m2), a.value(m3)), (Some(m3), None));
+            let idx = a.ngen.idx;
+            a.thaw(frozen);
+            assert_eq!((a.value(outer[0]), a.value(m2)), (Some(ty), None));
+            assert_eq!(a.engine_assigned(), &outer[..]);
+            assert_eq!(
+                a.engine_instance_typed().collect::<Vec<_>>(),
+                vec![outer[0]]
+            );
+            assert_eq!(a.mvar_counter, counter);
+            assert_eq!(a.created_mvars().count(), before + 1);
+            assert_eq!(a.ngen.idx, idx);
+        }
     }
 }
