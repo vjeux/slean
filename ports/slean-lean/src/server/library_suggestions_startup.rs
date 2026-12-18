@@ -441,10 +441,10 @@ pub fn init_fn_trigger_deny_list_ext() -> Result<Obj, IoError> {
     )
 }
 
-/// SineQuaNon.lean:98, `builtin_initialize sineQuaNonTriggersRef : SharedCache … ← IO.mkRef none`:
-/// its `initFn`.
+/// SineQuaNon.lean:115, `builtin_initialize sineQuaNonTriggersRef : IO.Ref (Option (NameMap (List
+/// (Name × Float)))) ← IO.mkRef none`: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._@.Lean.LibrarySuggestions.SineQuaNon.2990577130._hygCtx._hyg.2",
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._@.Lean.LibrarySuggestions.SineQuaNon.228879371._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -452,6 +452,168 @@ pub fn init_fn_sine_qua_non_triggers_ref() -> Result<Obj, IoError> {
     Ok(lean_obj::monad::LeanRef::<Obj>::alloc(Obj::boxed(0))
         .as_obj()
         .clone())
+}
+
+crate::static_name! {
+    SINE_QUE_NON = "sineQueNon";
+}
+
+lean_obj::import! {
+    /// `sineQuaNonExt`'s `exportEntriesFn` (`fun _ => #[]`, `initFn._lam_0`).
+    pap fn snq_export_entries_fn() -> Closure = "l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_initFn___lam__0_00___x40_Lean_LibrarySuggestions_SineQuaNon_1269941458____hygCtx___hyg_2____boxed" / 1;
+    /// Its `statsFn` (`initFn._lam_1`).
+    pap fn snq_stats_fn() -> Closure = "l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_initFn___lam__1_00___x40_Lean_LibrarySuggestions_SineQuaNon_1269941458____hygCtx___hyg_2____boxed" / 1;
+    /// `do return #[← prepareTriggers names maxTolerance]` (`initFn._lam_2`, over the names, the
+    /// boxed tolerance and the array's capacity).
+    pap fn snq_prepare_action(names: Obj, max_tolerance: Obj, capacity: Obj) -> Closure = "l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_initFn___lam__2_00___x40_Lean_LibrarySuggestions_SineQuaNon_1269941458____hygCtx___hyg_2____boxed" / 8;
+    /// Its `exportEntriesFnEx` (`initFn._lam_3`).
+    pap fn snq_export_entries_fn_ex() -> Closure = "l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_initFn___lam__3_00___x40_Lean_LibrarySuggestions_SineQuaNon_1269941458____hygCtx___hyg_2____boxed" / 2;
+    /// Its `addEntryFn` (`nofun`, `initFn._lam_4`).
+    pap fn snq_add_entry_fn() -> Closure = "l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_initFn___lam__4_00___x40_Lean_LibrarySuggestions_SineQuaNon_1269941458____hygCtx___hyg_2____boxed" / 2;
+    /// Its `addImportedFn` (`fun mapss _ => pure mapss`, `initFn._lam_5`).
+    pap fn snq_add_imported_fn() -> Closure = "l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_initFn___lam__5_00___x40_Lean_LibrarySuggestions_SineQuaNon_1269941458____hygCtx___hyg_2____boxed" / 3;
+    /// Its `mkInitial` (`pure ∅`, `initFn._lam_6`, over the hoisted `#[]`).
+    pap fn snq_mk_initial(initial: Obj) -> Closure = "l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_initFn___lam__6_00___x40_Lean_LibrarySuggestions_SineQuaNon_1269941458____hygCtx___hyg_2____boxed" / 2;
+    /// The runtime's `unreachable code` abort.
+    fn lean_internal_panic_unreachable() -> Obj = "lean_internal_panic_unreachable";
+}
+
+/// SineQuaNon.lean:101, `builtin_initialize sineQuaNonExt : PersistentEnvExtension (NameMap (List
+/// (Name × Float))) Empty (Array (Array (NameMap (List (Name × Float))))) ←
+/// registerPersistentEnvExtension {…}`: its `initFn`. The extension stores the triggers of each
+/// module's theorems at export and keeps the imported maps as they are.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._@.Lean.LibrarySuggestions.SineQuaNon.1269941458._hygCtx._hyg.2",
+    io,
+    boxed
+)]
+pub fn init_fn_sine_qua_non_ext() -> Result<Obj, IoError> {
+    use lean_types::lean::environment::{
+        AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
+        PersistentEnvExtensionDescrApi as _,
+    };
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+        SINE_QUE_NON.get().clone(),
+        snq_mk_initial(LArray::<Obj>::new().into_obj()).into_obj(),
+        snq_add_imported_fn().into_obj(),
+        snq_add_entry_fn().into_obj(),
+        snq_export_entries_fn_ex().into_obj(),
+        snq_stats_fn().into_obj(),
+        AsyncMode::main_only(),
+        lean_types::Option::none(),
+    );
+    let descr =
+        PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, snq_export_entries_fn().into_obj());
+    // `Inhabited σ`, unused by the registration (the compiled `_redArg` drops it).
+    let inhabited =
+        lean_types::init::prelude::Inhabited::<Obj>::from_obj(LArray::<Obj>::new().into_obj());
+    crate::env::environment::register_persistent_env_extension_unsafe(
+        &inhabited,
+        lean_obj::Shared::new(descr).into_inner(),
+    )
+    .map(Value::into_obj)
+}
+
+/// `exportEntriesFn := fun _ => #[]`, the field's default (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._lam_0._@.Lean.LibrarySuggestions.SineQuaNon.1269941458._hygCtx._hyg.2",
+    boxed
+)]
+pub fn snq_init_fn_lam_0(_s: &Obj) -> Obj {
+    LArray::<Obj>::new().into_obj()
+}
+
+/// `statsFn := fun _ => "sine qua non premise selection extension"` (`initFn._lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._lam_1._@.Lean.LibrarySuggestions.SineQuaNon.1269941458._hygCtx._hyg.2",
+    boxed
+)]
+pub fn snq_init_fn_lam_1(_s: &Obj) -> Obj {
+    lean_types::init::data::format::basic::Format::text(LString::new(
+        "sine qua non premise selection extension",
+    ))
+    .into_obj()
+}
+
+/// `do return #[← prepareTriggers names maxTolerance]` (`initFn._lam_2`; `capacity` is the
+/// array's, 1).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._lam_2._@.Lean.LibrarySuggestions.SineQuaNon.1269941458._hygCtx._hyg.2",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
+pub fn snq_init_fn_lam_2(
+    m: &mut lean_types::monad::MetaM<'_>,
+    names: &LArray<Name>,
+    max_tolerance: f64,
+    _capacity: &lean_obj::Nat,
+) -> Result<LArray<Obj>, Exception> {
+    let map = super::library_suggestions::sine_qua_non::prepare_triggers(m, names, max_tolerance)?;
+    Ok(LArray::from_vec(vec![map]))
+}
+
+/// `exportEntriesFnEx := fun env _ => unsafe .uniform (env.unsafeRunMetaM do return #[←
+/// prepareTriggers (env.constants.map₂.toArray.map (·.1))])`: the triggers of the module's own
+/// theorems at every level (`initFn._lam_3`).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._lam_3._@.Lean.LibrarySuggestions.SineQuaNon.1269941458._hygCtx._hyg.2",
+    boxed
+)]
+pub fn snq_init_fn_lam_3(env: lean_types::lean::environment::LeanEnvironment, _s: &Obj) -> Obj {
+    use lean_types::lean::data::s_map::SMapApi as _;
+    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
+    let constants = crate::env::environment::constants(env.clone());
+    // `env.constants.map₂.toArray.map (·.1)`: the module's own constants, in the trie's order.
+    let names: Vec<Name> = slean_rt::containers::phash_map::foldl_obj(
+        constants.map2(),
+        Vec::new(),
+        |mut v, n: &Name, _: &Obj| {
+            v.push(n.clone());
+            v
+        },
+    );
+    let action = snq_prepare_action(
+        LArray::from_vec(names).into_obj(),
+        lean_obj::Value::into_obj(lean_types::Boxed::<f64>::new(3.0)),
+        lean_obj::Nat::small(1).into_obj(),
+    );
+    let ents = LArray::<Obj>::from_obj(
+        super::library_suggestions::symbol_frequency::unsafe_run_meta_m(
+            &LArray::<Obj>::new().into_obj(),
+            env,
+            action.into_obj(),
+        ),
+    );
+    OLeanEntries::<LArray<Obj>>::mk(ents.clone(), ents.clone(), ents).into_obj()
+}
+
+/// `addEntryFn := nofun`: no entry exists (`Empty`, `initFn._lam_4`).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._lam_4._@.Lean.LibrarySuggestions.SineQuaNon.1269941458._hygCtx._hyg.2",
+    boxed
+)]
+pub fn snq_init_fn_lam_4(_s: &Obj, _e: u8) -> Obj {
+    lean_internal_panic_unreachable()
+}
+
+/// `addImportedFn := fun mapss _ => pure mapss` (`initFn._lam_5`).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._lam_5._@.Lean.LibrarySuggestions.SineQuaNon.1269941458._hygCtx._hyg.2",
+    world,
+    boxed
+)]
+pub fn snq_init_fn_lam_5(mapss: Obj, _ctx: &Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(mapss))
+}
+
+/// `mkInitial := pure ∅` (`initFn._lam_6`, over the hoisted `#[]`).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._lam_6._@.Lean.LibrarySuggestions.SineQuaNon.1269941458._hygCtx._hyg.2",
+    world,
+    boxed
+)]
+pub fn snq_init_fn_lam_6(initial: Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(initial))
 }
 
 /// `triggerDenyListExt`'s `toArrayFn` (`fun es => es.toArray`, `_lam_0`).

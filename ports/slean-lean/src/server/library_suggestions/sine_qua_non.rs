@@ -1,7 +1,8 @@
 //! Port of `Lean.LibrarySuggestions.SineQuaNon` (`src/Lean/LibrarySuggestions/SineQuaNon.lean`): the
-//! "Sine Qua Non" premise selection algorithm (Hodor and Voronkov): each imported theorem is
-//! triggered by its approximately least frequent symbols; the trigger index is built on first use
-//! (outside the heartbeat budget) and cached for the process, its cache an `IO.Ref` made here.
+//! "Sine Qua Non" premise selection algorithm (Hodor and Voronkov), Lean v4.34.1: each theorem is
+//! triggered by its approximately least frequent symbols. Each module's `.olean` records the
+//! triggers of its own theorems (`sineQuaNonExt`, filled at export); the imported maps are combined
+//! on first use and cached in `sineQuaNonTriggersRef`.
 
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::Name;
@@ -33,29 +34,9 @@ fn trigger_deny_list(env: &lean_types::lean::environment::LeanEnvironment) -> Na
     Value::from_obj(super::basic::simple_ext_state(ext, env))
 }
 
-/// `triggersOf frequency denyList consts maxTolerance`: the constants not on the deny list whose
-/// (nonzero) frequency is within `maxTolerance` of the least frequent one's, with their frequency
-/// relative to it.
-fn triggers_of_with(
-    frequency: &dyn Fn(&Name) -> Nat,
-    deny_list: &NameSet,
-    consts: &[Name],
-    max_tolerance: f64,
-) -> Vec<(Name, f64)> {
-    let frequencies: Vec<(Name, f64)> = consts
-        .iter()
-        .filter_map(|n| {
-            if deny_list.contains(quick, n) {
-                return None;
-            }
-            let f = frequency(n);
-            if f.is_zero() {
-                None
-            } else {
-                Some((n.clone(), nat_to_float(&f)))
-            }
-        })
-        .collect();
+/// `triggerSymbols`' tail: the constants whose (nonzero) frequency is within `maxTolerance` of the
+/// least frequent one's, with their frequency relative to it.
+fn within_tolerance(frequencies: Vec<(Name, f64)>, max_tolerance: f64) -> Vec<(Name, f64)> {
     let Some(first) = frequencies.first() else {
         return vec![];
     };
@@ -91,52 +72,9 @@ fn pairs_array(v: Vec<(Name, f64)>) -> LArray<lean_types::Prod<Name, lean_types:
     )
 }
 
-/// `Lean.LibrarySuggestions.SineQuaNon.triggersOf frequency denyList consts maxTolerance`.
-#[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggersOf",
-    boxed
-)]
-pub fn triggers_of(
-    frequency: Obj,
-    deny_list: &TreeSet<Name>,
-    consts: &LArray<Name>,
-    max_tolerance: f64,
-) -> LArray<lean_types::Prod<Name, lean_types::Boxed<f64>>> {
-    let f = lean_obj::closure::Closure::from_obj(frequency);
-    let consts: Vec<Name> = consts.iter().cloned().collect();
-    pairs_array(triggers_of_with(
-        &|n| Nat::from_obj(f.apply1(n.clone().into_obj())),
-        deny_list,
-        &consts,
-        max_tolerance,
-    ))
-}
-
-/// `Lean.LibrarySuggestions.SineQuaNon.triggerSymbolsUsing frequency denyList ci maxTolerance`.
-#[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggerSymbolsUsing",
-    boxed
-)]
-pub fn trigger_symbols_using(
-    m: &mut MetaM<'_>,
-    frequency: Obj,
-    deny_list: &TreeSet<Name>,
-    ci: &ConstantInfo,
-    max_tolerance: f64,
-) -> R<LArray<lean_types::Prod<Name, lean_types::Boxed<f64>>>> {
-    let consts = super::basic::relevant_constants(m, crate::data::vocab::declaration::ci_type(ci))?;
-    Ok(triggers_of(frequency, deny_list, &consts, max_tolerance))
-}
-
-fn frequency_lookup(
-    map: &lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Nat>,
-) -> impl Fn(&Name) -> Nat + '_ {
-    use slean_rt::containers::TreeMapExt as _;
-    move |n| map.get(quick, n).cloned().unwrap_or_else(|| Nat::small(0))
-}
-
-/// `Lean.LibrarySuggestions.SineQuaNon.triggerSymbols ci maxTolerance`: `ci`'s triggers, from the
-/// library's symbol frequencies.
+/// `Lean.LibrarySuggestions.SineQuaNon.triggerSymbols ci maxTolerance`: the relevant constants of
+/// `ci`'s type (not on the deny list) that are approximately least frequent among them, in the
+/// library and the current module, with their frequency relative to the least frequent one.
 #[lean_obj::lean_export(
     "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggerSymbols",
     boxed
@@ -146,99 +84,268 @@ pub fn trigger_symbols(
     ci: &ConstantInfo,
     max_tolerance: f64,
 ) -> R<LArray<lean_types::Prod<Name, lean_types::Boxed<f64>>>> {
+    Ok(pairs_array(trigger_symbols_of(m, ci, max_tolerance)?))
+}
+
+fn trigger_symbols_of(
+    m: &mut MetaM<'_>,
+    ci: &ConstantInfo,
+    max_tolerance: f64,
+) -> R<Vec<(Name, f64)>> {
     use crate::meta::basic::MetaOps as _;
-    let frequency = super::symbol_frequency::symbol_frequency_map(m.core_mut())?;
     let deny_list = trigger_deny_list(&m.env());
-    let consts: Vec<Name> =
-        super::basic::relevant_constants(m, crate::data::vocab::declaration::ci_type(ci))?
-            .iter()
-            .cloned()
-            .collect();
-    Ok(pairs_array(triggers_of_with(
-        &frequency_lookup(&frequency),
-        &deny_list,
-        &consts,
-        max_tolerance,
-    )))
+    let consts = super::basic::relevant_constants(m, crate::data::vocab::declaration::ci_type(ci))?;
+    let mut frequencies = Vec::new();
+    for n in consts.iter() {
+        if deny_list.contains(quick, n) {
+            continue;
+        }
+        // `(← symbolFrequency n) + (← localSymbolFrequency n)`.
+        let f = super::symbol_frequency::symbol_frequency(m.core_mut(), n)?
+            .add(&super::symbol_frequency::local_symbol_frequency(m, n)?);
+        if !f.is_zero() {
+            frequencies.push((n.clone(), nat_to_float(&f)));
+        }
+    }
+    Ok(within_tolerance(frequencies, max_tolerance))
 }
 
 type TriggerMap = Obj; // `NameMap (List (Name × Float))`
+type Triggered = lean_types::List<lean_types::Prod<Name, lean_types::Boxed<f64>>>;
 
-/// `Lean.LibrarySuggestions.SineQuaNon.prepareTriggers maxTolerance`: the theorems each symbol
-/// triggers, by tolerance (equal tolerances: later in `env.constants.map₁`'s order first).
+/// `l.orderedInsert (fun x y => x.2 ≤ y.2) (decl, tolerance)`: before the first entry whose
+/// tolerance is at least `tolerance`.
+fn insert_by_tolerance(l: &Triggered, decl: Name, tolerance: f64) -> Triggered {
+    let mut out: Vec<lean_types::Prod<Name, lean_types::Boxed<f64>>> = Vec::new();
+    let mut entry = Some(lean_types::Prod::new(
+        decl,
+        lean_types::Boxed::<f64>::new(tolerance),
+    ));
+    for p in l.iter() {
+        if entry.is_some() && tolerance <= p.snd().get() {
+            out.extend(entry.take());
+        }
+        out.push(p.clone());
+    }
+    out.extend(entry);
+    lean_types::List::from_vec(out)
+}
+
+/// `List.orderedInsert r a l` (private to this module): `a` before the first `b` of `l` with
+/// `r a b`.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.List.orderedInsert",
+    erased = [0],
+    red_arg(x1, x2, x3)
+)]
+pub fn ordered_insert(r: Obj, a: Obj, l: lean_types::List<Obj>) -> lean_types::List<Obj> {
+    let r = lean_obj::closure::Closure::from_obj(r);
+    let mut out: Vec<Obj> = Vec::new();
+    let mut a = Some(a);
+    for b in l.iter() {
+        if let Some(x) = &a
+            && r.apply2(x.clone(), b.clone()).unbox() == Some(1)
+        {
+            out.extend(a.take());
+        }
+        out.push(b.clone());
+    }
+    out.extend(a);
+    lean_types::List::from_vec(out)
+}
+
+/// `List.orderedInsert._auto_3`: the tactic of the auto-param `r`, `by exact (· ≤ ·)`, as
+/// `declareTacticSyntax` stores it (no source information, atoms by `mkAtom`).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.List.orderedInsert._auto_3",
+    module = "Lean.LibrarySuggestions.SineQuaNon"
+)]
+pub fn ordered_insert_auto_3() -> lean_types::init::prelude::Syntax {
+    use crate::compiler::lcnf::basic::{auto_kind, auto_tactic_seq};
+    use lean_types::init::prelude::{SourceInfo, Syntax};
+    let atom = |s: &str| Syntax::atom(SourceInfo::none(), lean_obj::LString::new(s));
+    let node = |kind: &[&str], args: Vec<Syntax>| {
+        Syntax::node(SourceInfo::none(), auto_kind(kind), LArray::from_vec(args))
+    };
+    // `hygieneInfo` with an anonymous identifier.
+    let hygiene = node(
+        &["hygieneInfo"],
+        vec![Syntax::ident(
+            SourceInfo::none(),
+            slean_init::core_data::init::prelude::string_to_raw_substring_prime(
+                lean_obj::LString::new("[anonymous]"),
+            ),
+            Name::anonymous(),
+            lean_types::List::nil(),
+        )],
+    );
+    let cdot = node(
+        &["Lean", "Parser", "Term", "cdot"],
+        vec![atom("·"), hygiene.clone()],
+    );
+    let le = node(&["term_≤_"], vec![cdot.clone(), atom("≤"), cdot]);
+    let lparen = node(
+        &["Lean", "Parser", "Term", "hygienicLParen"],
+        vec![atom("("), hygiene],
+    );
+    let paren = node(
+        &["Lean", "Parser", "Term", "paren"],
+        vec![lparen, le, atom(")")],
+    );
+    auto_tactic_seq(node(
+        &["Lean", "Parser", "Tactic", "exact"],
+        vec![atom("exact"), paren],
+    ))
+}
+
+/// `insertTrigger._lam_0`: `fun x y => x.2 ≤ y.2` on `Name × Float` pairs.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.insertTrigger._lam_0",
+    boxed
+)]
+pub fn insert_trigger_lam_0(x: &Obj, y: &Obj) -> bool {
+    let tolerance = |o: &Obj| {
+        lean_types::Prod::<Name, lean_types::Boxed<f64>>::cast_ref(o)
+            .snd()
+            .get()
+    };
+    tolerance(x) <= tolerance(y)
+}
+
+/// `Lean.LibrarySuggestions.SineQuaNon.insertTrigger map trigger decl tolerance`: `decl` added to
+/// `trigger`'s theorems, by tolerance.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.insertTrigger",
+    boxed
+)]
+pub fn insert_trigger(map: TriggerMap, trigger: Name, decl: Name, tolerance: f64) -> TriggerMap {
+    let current = theorems_list(&map, &trigger);
+    let updated = insert_by_tolerance(&current, decl, tolerance);
+    raw::insert(&quick_obj, map, trigger.into_obj(), updated.into_obj())
+}
+
+/// `map.getD trigger []`.
+fn theorems_list(map: &TriggerMap, trigger: &Name) -> Triggered {
+    match raw::get_entry(&quick_obj, map, trigger.as_obj()) {
+        Some((_, v)) => Triggered::from_obj(v.clone()),
+        None => lean_types::List::nil(),
+    }
+}
+
+/// `Lean.LibrarySuggestions.SineQuaNon.prepareTriggers names maxTolerance`: the theorems each
+/// symbol triggers among `names` (theorems that are not denied premises), by tolerance.
 #[lean_obj::lean_export(
     "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.prepareTriggers",
     boxed
 )]
-pub fn prepare_triggers(c: &mut CoreM<'_>, max_tolerance: f64) -> R<TriggerMap> {
-    use crate::core::rt::core_m::CoreOps as _;
-    let consts = super::symbol_frequency::imported_relevant_constants(c)?;
-    let frequency = super::symbol_frequency::symbol_frequency_map(c)?;
-    let deny_list = trigger_deny_list(&c.env());
-    let lookup = frequency_lookup(&frequency);
-    // `buckets : NameMap (Array (Nat × Name × Float))`.
-    let mut buckets: Obj = raw::empty();
-    let mut entries: Vec<Vec<(usize, Name, f64)>> = Vec::new();
-    for (i, p) in consts.iter().enumerate() {
-        let relevant: Vec<Name> = p.snd().iter().cloned().collect();
-        for (trigger, tolerance) in triggers_of_with(&lookup, &deny_list, &relevant, max_tolerance)
-        {
-            // `buckets.alter trigger fun entries? => some ((entries?.getD #[]).push (i, name, tolerance))`.
-            let k = trigger.clone().into_obj();
-            let idx = match raw::get_entry(&quick_obj, &buckets, &k) {
-                Some((_, v)) => v.unbox().expect("a bucket index"),
-                None => {
-                    entries.push(Vec::new());
-                    let idx = entries.len() - 1;
-                    buckets = raw::insert(&quick_obj, buckets, k, Obj::boxed(idx));
-                    idx
-                }
-            };
-            entries[idx].push((i, p.fst().clone(), tolerance));
+pub fn prepare_triggers(
+    m: &mut MetaM<'_>,
+    names: &LArray<Name>,
+    max_tolerance: f64,
+) -> R<TriggerMap> {
+    use crate::meta::basic::MetaOps as _;
+    let env = m.env();
+    let names: Vec<Name> = names
+        .iter()
+        .filter(|n| {
+            !super::basic::is_denied_premise(env.clone(), (*n).clone(), false)
+                && crate::core::original_const_kind::was_originally_theorem(
+                    env.clone(),
+                    (*n).clone(),
+                )
+        })
+        .cloned()
+        .collect();
+    let mut map: TriggerMap = raw::empty();
+    for name in names {
+        // `getConstInfo name`.
+        let env = m.env();
+        let Some(ci) = crate::env::environment::find_q(env, name.clone(), false)
+            .get()
+            .cloned()
+        else {
+            return crate::meta::imports::throw_unknown_constant(m, name);
+        };
+        for (trigger, tolerance) in trigger_symbols_of(m, &ci, max_tolerance)? {
+            map = insert_trigger(map, trigger, name.clone(), tolerance);
         }
-    }
-    let mut map: Obj = raw::empty();
-    let buckets_in_order: Vec<(Obj, usize)> = raw::foldl(&buckets, Vec::new(), |mut v, k, x| {
-        v.push((k.clone(), x.unbox().expect("a bucket index")));
-        v
-    });
-    for (trigger, idx) in buckets_in_order {
-        let mut sorted = std::mem::take(&mut entries[idx]);
-        crate::server::support::qsort(
-            &mut sorted,
-            &mut |a: &(usize, Name, f64), b: &(usize, Name, f64)| {
-                a.2 < b.2 || (a.2 == b.2 && a.0 > b.0)
-            },
-        );
-        let list = lean_types::List::from_vec(
-            sorted
-                .into_iter()
-                .map(|(_, n, t)| {
-                    lean_types::Prod::<Name, lean_types::Boxed<f64>>::new(
-                        n,
-                        lean_types::Boxed::<f64>::new(t),
-                    )
-                })
-                .collect(),
-        );
-        map = raw::insert(&quick_obj, map, trigger, list.into_obj());
     }
     Ok(map)
 }
 
-/// `Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggerMap`: the imported constants' triggers,
-/// computed and cached on first use.
+/// `Lean.LibrarySuggestions.SineQuaNon.combineTriggers map₁ map₂`: the sorted union of the
+/// triggered theorems of each symbol (`map₂`'s inserted into `map₁`'s).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.combineTriggers"
+)]
+pub fn combine_triggers(map1: TriggerMap, map2: TriggerMap) -> TriggerMap {
+    let entries: Vec<(Obj, Obj)> = raw::foldl(&map2, Vec::new(), |mut v, k, x| {
+        v.push((k.clone(), x.clone()));
+        v
+    });
+    let mut map = map1.clone();
+    for (trigger, decls2) in entries {
+        // `map₁.find? trigger`: the first map, not the one being built.
+        let combined = match raw::get_entry(&quick_obj, &map1, &trigger) {
+            None => decls2,
+            Some((_, decls1)) => Triggered::from_obj(decls2)
+                .iter()
+                .fold(Triggered::from_obj(decls1.clone()), |acc, p| {
+                    insert_by_tolerance(&acc, p.fst().clone(), p.snd().get())
+                })
+                .into_obj(),
+        };
+        map = raw::insert(&quick_obj, map, trigger, combined);
+    }
+    map
+}
+
+/// `sineQuaNonExt.getState env`: the imported modules' trigger maps, module by module.
+fn imported_trigger_maps(
+    env: &lean_types::lean::environment::LeanEnvironment,
+) -> LArray<LArray<Obj>> {
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
+    };
+    let ext = crate::lean_globals::lean::library_suggestions::sine_qua_non::SINE_QUA_NON_EXT.get();
+    let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext);
+    let async_mode = ext.to_env_extension().async_mode().clone();
+    LArray::from_obj(crate::env::environment::persistent_get_state(
+        lean_types::init::prelude::Inhabited::<Obj>::from_obj(LArray::<Obj>::new().into_obj()),
+        ext,
+        env.clone(),
+        &async_mode,
+        Name::anonymous(),
+    ))
+}
+
+/// `Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggerMap`: the "sine qua non" triggers of the
+/// imported constants, combined from the imported modules' maps on first use and then cached.
 #[lean_obj::lean_export(
     "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggerMap",
-    boxed
+    boxed,
+    red_arg(x1 borrowed, void),
+    red_arg_boxed
 )]
 pub fn sine_qua_non_trigger_map(c: &mut CoreM<'_>) -> R<TriggerMap> {
-    super::symbol_frequency::get_or_compute(
-        c,
+    use crate::core::rt::core_m::CoreOps as _;
+    let r = lean_obj::monad::LeanRef::<Obj>::new(
         crate::lean_globals::lean::library_suggestions::sine_qua_non::SINE_QUA_NON_TRIGGERS_REF
-            .get(),
-        &|c| super::symbol_frequency::with_uncounted_heartbeats(c, |c| prepare_triggers(c, 3.0)),
+            .get()
+            .clone(),
     )
+    .expect("an IO.Ref");
+    if let Some(map) = lean_types::Option::<Obj>::from_obj(r.get()).get() {
+        return Ok(map.clone());
+    }
+    let mut map: TriggerMap = raw::empty();
+    for maps in imported_trigger_maps(&c.env()).iter() {
+        for m in maps.iter() {
+            map = combine_triggers(map, m.clone());
+        }
+    }
+    r.set(lean_types::Option::some(map.clone()).into_obj());
+    Ok(map)
 }
 
 fn theorems_of(map: &Obj, trigger: &Name) -> Vec<(Name, f64)> {
@@ -255,7 +362,12 @@ fn theorems_of(map: &Obj, trigger: &Name) -> Vec<(Name, f64)> {
 
 /// `Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTheorems trigger`: the theorems `trigger`
 /// triggers, with their tolerances.
-#[lean_obj::lean_export("Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTheorems", boxed)]
+#[lean_obj::lean_export(
+    "Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTheorems",
+    boxed,
+    red_arg(x0 borrowed, x2 borrowed, void),
+    red_arg_boxed
+)]
 pub fn sine_qua_non_theorems(
     c: &mut CoreM<'_>,
     trigger: &Name,
@@ -273,7 +385,9 @@ pub fn sine_qua_non_theorems(
 /// tolerance under each.
 #[lean_obj::lean_export(
     "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggersFor",
-    boxed
+    boxed,
+    red_arg(x0 borrowed, x2 borrowed, void),
+    red_arg_boxed
 )]
 pub fn sine_qua_non_triggers_for(
     c: &mut CoreM<'_>,
@@ -297,7 +411,7 @@ pub fn sine_qua_non_triggers_for(
 }
 
 /// `Lean.LibrarySuggestions.SineQuaNon.frequencyScore n frequencyWeight`: `1 + w * log2 (f + 1)`.
-#[lean_obj::lean_export("_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.frequencyScore", boxed, red_arg(x0 borrowed, x1, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.frequencyScore", boxed, red_arg(x0 borrowed, x1, x5 borrowed, void), red_arg_boxed)]
 pub fn frequency_score(m: &mut MetaM<'_>, n: &Name, frequency_weight: f64) -> R<f64> {
     use crate::meta::basic::MetaOps as _;
     let f = super::symbol_frequency::symbol_frequency(m.core_mut(), n)?;

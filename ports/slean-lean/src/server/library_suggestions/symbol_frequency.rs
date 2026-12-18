@@ -1,13 +1,16 @@
-//! Port of `Lean.LibrarySuggestions.SymbolFrequency` (`src/Lean/LibrarySuggestions/SymbolFrequency.lean`):
-//! the relevant constants of the imported theorems and their symbol frequencies, computed on
-//! first use in parallel tasks outside the heartbeat budget and cached for the process, in the
-//! module's own `SharedCache` references (`importedRelevantConstantsRef`, `symbolFrequencyMapRef`).
+//! Port of `Lean.LibrarySuggestions.SymbolFrequency`
+//! (`src/Lean/LibrarySuggestions/SymbolFrequency.lean`, Lean v4.34.1): symbol frequencies kept in a
+//! persistent environment extension. A module's `.olean` records how often each constant occurs in
+//! the statements of the module's own theorems (`symbolFrequencyExt`, filled at export). The
+//! imported records are added up on first use and cached in `symbolFrequencyMapRef`; the current
+//! module's own map is cached in `localSymbolFrequencyMapRef`.
 
-use crate::core::rt::core_m::CoreOps as _;
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{LArray, Nat, Obj, Shared, Value};
-use lean_types::init::prelude::Name;
+use lean_types::init::prelude::{Inhabited, Name};
+use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::exception::Exception;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::monad::{CoreM, MetaM};
@@ -16,154 +19,213 @@ use slean_rt::containers::TreeMapExt as _;
 
 type R<T> = Result<T, Exception>;
 type LOption<T> = lean_types::Option<T>;
+/// `NameMap Nat`.
+type FrequencyMap = TreeMap<Name, Nat>;
 
-/// A `SharedCache` reference (a `builtin_initialize` global, persistent).
+crate::static_name! {
+    SYMBOL_FREQUENCY = "symbolFrequency";
+}
+
+lean_obj::import! {
+    /// `symbolFrequencyExt`'s `exportEntriesFn` (`fun _ => #[]`, `initFn._lam_0`).
+    pap fn export_entries_fn() -> Closure = "l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_initFn___lam__0_00___x40_Lean_LibrarySuggestions_SymbolFrequency_3575993952____hygCtx___hyg_2____boxed" / 1;
+    /// Its `statsFn` (`initFn._lam_1`).
+    pap fn stats_fn() -> Closure = "l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_initFn___lam__1_00___x40_Lean_LibrarySuggestions_SymbolFrequency_3575993952____hygCtx___hyg_2____boxed" / 1;
+    /// `do return #[← cachedLocalSymbolFrequencyMap]` (`initFn._lam_2`).
+    pap fn local_maps_action() -> Closure = "l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_initFn___lam__2_00___x40_Lean_LibrarySuggestions_SymbolFrequency_3575993952____hygCtx___hyg_2____boxed" / 5;
+    /// Its `exportEntriesFnEx` (`initFn._lam_3`, over [`local_maps_action`]).
+    pap fn export_entries_fn_ex(action: Obj) -> Closure = "l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_initFn___lam__3_00___x40_Lean_LibrarySuggestions_SymbolFrequency_3575993952____hygCtx___hyg_2____boxed" / 3;
+    /// Its `addEntryFn` (`nofun`, `initFn._lam_4`).
+    pap fn add_entry_fn() -> Closure = "l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_initFn___lam__4_00___x40_Lean_LibrarySuggestions_SymbolFrequency_3575993952____hygCtx___hyg_2____boxed" / 2;
+    /// Its `addImportedFn` (`fun mapss _ => pure mapss`, `initFn._lam_5`).
+    pap fn add_imported_fn() -> Closure = "l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_initFn___lam__5_00___x40_Lean_LibrarySuggestions_SymbolFrequency_3575993952____hygCtx___hyg_2____boxed" / 3;
+    /// Its `mkInitial` (`pure ∅`, `initFn._lam_6`, over the hoisted `#[]`).
+    pap fn mk_initial(initial: Obj) -> Closure = "l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_initFn___lam__6_00___x40_Lean_LibrarySuggestions_SymbolFrequency_3575993952____hygCtx___hyg_2____boxed" / 2;
+    /// The runtime's `unreachable code` abort.
+    fn lean_internal_panic_unreachable() -> Obj = "lean_internal_panic_unreachable";
+}
+
+fn quick(a: &Name, b: &Name) -> std::cmp::Ordering {
+    slean_rt::containers::name::quick_cmp(a, b)
+}
+
+/// `map.getD n 0`.
+fn get_d(map: &FrequencyMap, n: &Name) -> Nat {
+    map.get(quick, n).cloned().unwrap_or_else(|| Nat::small(0))
+}
+
+/// `map.insert n (map.getD n 0 + c)`, which is also `map.alter n fun i? => some (i?.getD 0 + c)`.
+fn add_count(map: FrequencyMap, n: &Name, c: &Nat) -> FrequencyMap {
+    let count = get_d(&map, n).add(c);
+    map.insert(quick, n.clone(), count)
+}
+
+/// A `builtin_initialize` reference (`IO.Ref (Option (NameMap Nat))`).
 fn cache_ref(r: &Obj) -> LeanRef<Obj> {
     LeanRef::new(r.clone()).expect("an IO.Ref")
 }
 
-fn interrupt() -> Exception {
-    use lean_types::lean::exception::ExceptionApi as _;
-    let id = crate::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
+/// The map cached in `r`, if any.
+fn cached(r: &Obj) -> Option<FrequencyMap> {
+    LOption::<FrequencyMap>::from_obj(cache_ref(r).get())
         .get()
-        .clone();
-    Exception::internal(id, Value::from_obj(Obj::boxed(0)))
+        .cloned()
 }
 
-/// `withUncountedHeartbeats x`: `x` without a heartbeat limit, the heartbeat counter restored
-/// afterwards; cancellation still checked first.
-pub(super) fn with_uncounted_heartbeats<T>(
-    c: &mut CoreM<'_>,
-    x: impl FnOnce(&mut CoreM<'_>) -> R<T>,
-) -> R<T> {
-    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    c.check_system("library suggestion initialization")?;
-    let heartbeats = lean_types::externs::init::system::io::get_num_heartbeats();
-    let ctx = c.ctx();
-    let cold = ctx.to_cold().clone().with_max_heartbeats(Nat::small(0));
-    let inner = crate::core::rt::core_m::copy_of(ctx).with_to_cold(cold);
-    let r = c.with_ctx(&inner, x);
-    lean_types::externs::init::system::io::set_num_heartbeats(heartbeats);
-    r
+/// Caches `map` in `r` (`r.set (some map)`).
+fn cache(r: &Obj, map: &FrequencyMap) {
+    cache_ref(r).set(LOption::some(map.clone()).into_obj());
 }
 
-/// A `BaseIO Unit` action from a Rust function (its world argument ignored).
-fn base_io(f: impl Fn() + Send + Sync + 'static) -> Obj {
-    crate::server::support::closure_fn(1, move |_| {
-        f();
-        Obj::boxed(0)
-    })
-    .into_obj()
-}
-
-/// `waitInterruptibly t`: `t`'s value, or an interrupt as soon as the caller is cancelled.
-fn wait_interruptibly(c: &mut CoreM<'_>, t: lean_types::Task<LOption<Obj>>) -> R<LOption<Obj>> {
-    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    if slean_init::system::init::system::io::has_finished(::lean_obj::retype_ref(&t)) {
-        return Ok(t.get().clone());
-    }
-    let Some(tk) = c.ctx().to_cold().cancel_tk_q().get().cloned() else {
-        return Ok(lean_types::externs::init::system::io::io_wait(t));
-    };
-    let result = lean_types::externs::init::system::promise::new::<LOption<LOption<Obj>>>();
-    // The callbacks run on other threads: what they capture is marked multi-threaded first.
-    let r1 = Shared::new(result.clone());
-    slean_init::system::init::system::cancel_token::on_set(
-        &tk,
-        base_io(move || {
-            lean_types::externs::init::system::promise::resolve(LOption::none(), r1.get());
-        }),
-    );
-    let r2 = Shared::new(result.clone());
-    let k = crate::server::support::closure_fn(2, move |a| {
-        lean_types::externs::init::system::promise::resolve(
-            LOption::some(LOption::<Obj>::from_obj(a[0].clone())),
-            r2.get(),
-        );
-        Obj::boxed(0)
-    });
-    slean_init::system::init::system::io::base_io_chain_task(
-        ::lean_obj::retype(t),
-        k.into_obj(),
-        Nat::small(0),
-        true,
-    );
-    // `IO.wait (result.resultD none)`.
-    match lean_types::externs::init::system::io::io_wait(
-        lean_types::externs::init::system::promise::result_q(&result),
-    )
-    .get()
-    .and_then(|v| v.get().cloned())
-    {
-        Some(r) => Ok(r),
-        None => Err(interrupt()),
-    }
-}
-
-/// `SharedCache.getOrCompute cache x`: the cached value, else `x`'s, computed once at a time
-/// (concurrent callers wait for the first one's); a computation that fails or is interrupted is
-/// not cached, and its waiters compute the value themselves.
-pub(super) fn get_or_compute(
-    c: &mut CoreM<'_>,
-    cache: &Obj,
-    x: &dyn Fn(&mut CoreM<'_>) -> R<Obj>,
-) -> R<Obj> {
-    loop {
-        let r = cache_ref(cache);
-        let p = lean_types::externs::init::system::promise::new::<LOption<Obj>>();
-        // `cache.modifyGet`: the running task, or ours (`promise.resultD none`) installed.
-        let mut running: Option<lean_types::Task<LOption<Obj>>> = None;
-        let mine = lean_types::externs::init::system::io::base_io_map_task::<
-            LOption<LOption<Obj>>,
-            LOption<Obj>,
-        >(
-            crate::server::support::closure_fn(2, |a| {
-                LOption::<LOption<Obj>>::from_obj(a[0].clone())
-                    .get()
-                    .cloned()
-                    .unwrap_or_else(LOption::none)
-                    .into_obj()
-            })
-            .into_obj(),
-            lean_types::externs::init::system::promise::result_q(&p),
-            Nat::small(0),
-            true,
-        );
-        r.modify(|cur| {
-            match LOption::<lean_types::Task<LOption<Obj>>>::from_obj(cur.clone()).get() {
-                Some(t) => {
-                    running = Some(t.clone());
-                    cur
-                }
-                None => LOption::some(lean_types::Task::<LOption<Obj>>::from_obj(mine.into_obj()))
-                    .into_obj(),
-            }
+/// `Lean.LibrarySuggestions.localSymbolFrequencyMap`: for each constant, the number of the current
+/// module's theorems (not denied premises) whose statement mentions it, ignoring instance arguments
+/// and proofs.
+#[lean_obj::lean_export("Lean.LibrarySuggestions.localSymbolFrequencyMap", boxed)]
+pub fn local_symbol_frequency_map(m: &mut MetaM<'_>) -> R<FrequencyMap> {
+    use crate::meta::basic::MetaOps as _;
+    use lean_types::lean::data::s_map::SMapApi as _;
+    let env = m.env();
+    let constants = crate::env::environment::constants(env.clone());
+    // `env.constants.map₂.foldlM`: the module's own constants, in the trie's order.
+    let local: Vec<(Name, lean_types::lean::declaration::ConstantInfo)> =
+        slean_rt::containers::phash_map::foldl_obj(constants.map2(), Vec::new(), |mut v, n, ci| {
+            v.push((
+                Name::clone(n),
+                lean_types::lean::declaration::ConstantInfo::clone(ci),
+            ));
+            v
         });
-        if let Some(t) = running {
-            if let Some(v) = wait_interruptibly(c, t)?.get() {
-                return Ok(v.clone());
-            }
+    let one = Nat::small(1);
+    let mut acc = FrequencyMap::empty();
+    for (n, ci) in local {
+        if super::basic::is_denied_premise(env.clone(), n.clone(), false)
+            || !crate::core::original_const_kind::was_originally_theorem(env.clone(), n)
+        {
             continue;
         }
-        let out = x(c);
-        if let Ok(v) = &out {
-            r.set(
-                LOption::some(lean_types::Task::<LOption<Obj>>::pure(LOption::some(
-                    v.clone(),
-                )))
-                .into_obj(),
-            );
-            lean_types::externs::init::system::promise::resolve(LOption::some(v.clone()), &p);
-        }
-        if !slean_init::system::init::system::promise::is_resolved(::lean_obj::retype_ref(&p)) {
-            r.set(Obj::boxed(0));
-            lean_types::externs::init::system::promise::resolve(LOption::none(), &p);
-        }
-        return out;
+        // `ci.type.foldRelevantConstants (init := acc) fun n' acc => return acc.alter n' fun i? =>
+        // some (i?.getD 0 + 1)`.
+        let r = super::basic::fold_relevant_constants_with(
+            m,
+            crate::data::vocab::declaration::ci_type(&ci),
+            acc.into_obj(),
+            &mut |_, c, acc| Ok(add_count(FrequencyMap::from_obj(acc), &c, &one).into_obj()),
+        )?;
+        acc = FrequencyMap::from_obj(r);
     }
+    Ok(acc)
 }
 
-/// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
+/// `cachedLocalSymbolFrequencyMap`: [`local_symbol_frequency_map`], computed on first use and then
+/// cached (it is meant for export, once every declaration is elaborated).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.cachedLocalSymbolFrequencyMap",
+    boxed
+)]
+pub fn cached_local_symbol_frequency_map(m: &mut MetaM<'_>) -> R<FrequencyMap> {
+    let r = crate::lean_globals::lean::library_suggestions::symbol_frequency::LOCAL_SYMBOL_FREQUENCY_MAP_REF.get();
+    if let Some(map) = cached(r) {
+        return Ok(map);
+    }
+    let map = local_symbol_frequency_map(m)?;
+    cache(r, &map);
+    Ok(map)
+}
+
+/// `Lean.LibrarySuggestions.localSymbolFrequency n`: `n`'s count in the cached local map, else 0.
+#[lean_obj::lean_export("Lean.LibrarySuggestions.localSymbolFrequency", boxed)]
+pub fn local_symbol_frequency(m: &mut MetaM<'_>, n: &Name) -> R<Nat> {
+    Ok(get_d(&cached_local_symbol_frequency_map(m)?, n))
+}
+
+/// `(← cachedLocalSymbolFrequencyMap).getD n 0`'s lookup, specialized in `localSymbolFrequency`
+/// (`SineQuaNon` calls it too): `m`'s value at `k` (`Name.quickCmp`), else `default`.
+#[lean_obj::lean_export(
+    "Std.DTreeMap.Internal.Impl.Const.getD._at_.Lean.LibrarySuggestions.localSymbolFrequency.spec_0._redArg",
+    boxed
+)]
+pub fn local_frequency_get_d(m: &Obj, k: &Obj, default: &Obj) -> Obj {
+    frequency_get_d(m, k, default)
+}
+
+/// `m.getD k default` on a `NameMap`.
+fn frequency_get_d(m: &Obj, k: &Obj, default: &Obj) -> Obj {
+    let cmp = |a: &Obj, b: &Obj| quick(Name::cast_ref(a), Name::cast_ref(b));
+    slean_rt::containers::tree_map::raw::get_entry(&cmp, m, k)
+        .map_or_else(|| default.clone(), |(_, v)| v.clone())
+}
+
+/// `Core.Context` of `unsafeRunMetaM`: `{ fileName := "symbolFrequency", fileMap := default,
+/// maxHeartbeats := 0 }`, every other field its default.
+fn run_context() -> lean_types::lean::core_m::Context {
+    use lean_types::lean::core_m::{Context, ContextApi as _};
+    Context::mk(
+        lean_obj::LString::new("symbolFrequency"),
+        crate::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
+            .get()
+            .clone(),
+        crate::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
+        Nat::small(0),
+        Nat::small(1000),
+        lean_types::init::prelude::Syntax::missing(),
+        Name::anonymous(),
+        lean_types::List::nil(),
+        Nat::small(0),
+        Nat::small(0),
+        Name::anonymous(),
+        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            .get()
+            .clone(),
+        false,
+        LOption::none(),
+        false,
+        crate::data::data::name_map::basic::name_hash_set_empty(),
+    )
+}
+
+/// `Core.State` of `unsafeRunMetaM`: `{ env }`, every other field its default.
+fn run_state(env: LeanEnvironment) -> lean_types::lean::core_m::State {
+    use lean_types::lean::core_m::{
+        Cache, CacheApi as _, DeclNameGeneratorApi as _, StateApi as _,
+    };
+    use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
+    use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};
+    use lean_types::lean::util::trace::{TraceState, TraceStateApi as _};
+    use slean_rt::containers::PersistentHashMapExt as _;
+    use slean_rt::containers::persistent_array::PersistentArrayExt as _;
+    lean_types::lean::core_m::State::mk(
+        env,
+        slean_init::lean_globals::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+            .get()
+            .add(&Nat::small(1)),
+        lean_types::init::meta_types::NameGenerator::mk(
+            Name::str(Name::anonymous(), lean_obj::LString::new("_uniq")),
+            Nat::small(1),
+        ),
+        lean_types::lean::core_m::DeclNameGenerator::mk(
+            Name::anonymous(),
+            Nat::small(1),
+            lean_types::List::nil(),
+        ),
+        TraceState::mk(
+            0,
+            lean_types::lean::data::persistent_array::PersistentArray::empty(),
+        ),
+        Cache::mk(PersistentHashMap::empty(), PersistentHashMap::empty()),
+        crate::lean_globals::lean::message::EMPTY.get().clone(),
+        InfoState::mk(
+            true,
+            PersistentHashMap::empty(),
+            PersistentHashMap::empty(),
+            lean_types::lean::data::persistent_array::PersistentArray::empty(),
+        ),
+        LArray::new(),
+    )
+}
+
+/// `Meta.MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
 fn run_meta<T>(core: &mut CoreM<'_>, f: impl FnOnce(&mut MetaM<'_>) -> R<T>) -> R<T> {
     use lean_obj::monad::MonadHandle as _;
     let ctx = crate::lean_globals::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
@@ -179,206 +241,253 @@ fn run_meta<T>(core: &mut CoreM<'_>, f: impl FnOnce(&mut MetaM<'_>) -> R<T>) -> 
     r
 }
 
-/// `Lean.LibrarySuggestions.importedRelevantConstants`: the relevant constants of each imported
-/// theorem library suggestions consider, in `env.constants.map₁`'s order, computed in parallel
-/// tasks (one chunk per hardware thread) and cached.
+/// `env.unsafeRunMetaM x` (private, its `_redArg` form; `SineQuaNon` calls it too): the `MetaM`
+/// action `x` run with nothing but `env`, outside the exporting scope and without a heartbeat
+/// limit. On an error it panics with the error's message and returns `inst`'s default.
 #[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstants",
-    boxed
+    "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.Environment.unsafeRunMetaM",
+    erased = [0],
+    boxed,
+    red_arg(x1 borrowed, x2, x3),
+    red_arg_boxed
 )]
-pub fn imported_relevant_constants(
-    c: &mut CoreM<'_>,
-) -> R<LArray<lean_types::Prod<Name, LArray<Name>>>> {
-    let r = get_or_compute(c, crate::lean_globals::lean::library_suggestions::symbol_frequency::IMPORTED_RELEVANT_CONSTANTS_REF.get(), &|c| {
-        with_uncounted_heartbeats(c, |c| {
-            compute_imported_relevant_constants(c).map(Value::into_obj)
-        })
-    })?;
-    Ok(Value::from_obj(r))
-}
-
-fn compute_imported_relevant_constants(
-    c: &mut CoreM<'_>,
-) -> R<LArray<lean_types::Prod<Name, LArray<Name>>>> {
-    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    let env = c.env();
-    let constants = crate::env::environment::constants(env.clone());
-    // `env.constants.map₁.keysArray.filter`; from v4.37 `env.constants.map₁.foldl (fun cs n _ =>
-    // cs.push n) #[] |>.filter` (the imported constants in their tries' order).
-    let keys: Vec<Name> = {
-        use lean_types::lean::data::s_map::SMapApi as _;
-        slean_rt::containers::hash_map::raw::fold(
-            constants.map1().as_obj(),
-            Vec::new(),
-            |mut v, k, _| {
-                v.push(Name::cast_ref(k).clone());
-                v
-            },
-        )
-    };
-    let names: Vec<Name> = keys
-        .into_iter()
-        .filter(|n| {
-            !super::basic::is_denied_premise(env.clone(), n.clone(), false)
-                && crate::core::original_const_kind::was_originally_theorem(env.clone(), n.clone())
-        })
-        .collect();
-    let cancel_tk = c.ctx().to_cold().cancel_tk_q().clone();
-    let tk_for_chunks = Shared::new(cancel_tk.clone());
-    let visit_chunk = crate::server::support::closure_monadic_fn::<lean_types::monad::CoreFamily>(
-        1,
-        move |c, args| {
-            let chunk = LArray::<Name>::from_obj(args[0].clone());
-            let tk = tk_for_chunks.get().clone();
+pub fn unsafe_run_meta_m(inst: &Obj, env: LeanEnvironment, x: Obj) -> Obj {
+    let action =
+        Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>([x], 0, |c, caps, _| {
             run_meta(c, |m| {
                 crate::meta::abstract_nested_proofs::without_exporting(m, |m| {
-                    let mut types = Vec::with_capacity(chunk.len());
-                    for n in chunk.iter() {
-                        // `getConstInfo name`.
-                        let env = crate::meta::basic::MetaOps::env(m);
-                        let Some(ci) = crate::env::environment::find_q(env, n.clone(), false)
-                            .get()
-                            .cloned()
-                        else {
-                            return crate::meta::imports::throw_unknown_constant(m, n.clone());
-                        };
-                        types.push(crate::data::vocab::declaration::ci_type(&ci));
-                    }
-                    let consts = super::basic::relevant_constants_of_each_unsafe(
-                        m,
-                        &LArray::from_vec(types),
-                        &tk,
-                    )?;
-                    let pairs: Vec<lean_types::Prod<Name, LArray<Name>>> = chunk
-                        .iter()
-                        .cloned()
-                        .zip(consts.iter().cloned())
-                        .map(|(n, cs)| lean_types::Prod::new(n, cs))
-                        .collect();
-                    Ok(LArray::from_vec(pairs).into_obj())
+                    Closure::cast_ref(&caps[0])
+                        .call(m, Vec::new())
+                        .map_err(Exception::from_obj)
                 })
             })
             .map_err(Value::into_obj)
-        },
+        });
+    match crate::env::core_m_ops::core_m_run_prime(action.into_obj(), run_context(), run_state(env))
+    {
+        Ok(a) => a,
+        Err(ex) => run_failed(inst, ex), // not a Lean exception: `unsafeEIO`'s final `Except`
+    }
+}
+
+/// `unsafeRunMetaM`'s error case: `panic! (← unsafeIO ex.toMessageData.toString)` (a message's
+/// `toString` cannot fail), then `inst`'s default.
+fn run_failed(inst: &Obj, ex: Exception) -> Obj {
+    let msg = crate::core::rt::imports::message_data_to_string(
+        crate::core::rt::imports::exception_to_message_data(ex),
     );
-    // Chunks bound the size of each task's `MetaM` caches; more chunks repeat more work.
-    let n_tasks =
-        (lean_types::externs::init::system::platform::get_hardware_concurrency(Obj::boxed(0))
-            as usize)
-            .max(1);
-    let chunk_size = names.len().div_ceil(n_tasks).max(1);
-    let mut tasks = Vec::new();
-    for i in 0..n_tasks {
-        let lo = (i * chunk_size).min(names.len());
-        let hi = ((i + 1) * chunk_size).min(names.len());
-        if lo >= hi {
-            continue;
-        }
-        let chunk = LArray::from_vec(names[lo..hi].to_vec());
-        // `Core.wrapAsync visitChunk none`, then `EIO.asTask (act chunk)`.
-        let act =
-            crate::env::core_m_ops::wrap_async(c, visit_chunk.clone().into_obj(), LOption::none())?;
-        let applied = Closure::from_obj(act).apply1(chunk.into_obj());
-        tasks.push(lean_obj::retype::<
-            _,
-            lean_types::Task<lean_types::init::prelude::Except<Exception, Obj>>,
-        >(slean_init::system::init::system::io::eio_as_task(
-            applied,
-            Nat::small(0),
-        )));
-    }
-    let mut consts: Vec<lean_types::Prod<Name, LArray<Name>>> = Vec::with_capacity(names.len());
-    for t in tasks {
-        use lean_types::init::prelude::ExceptView;
-        match lean_types::externs::init::system::io::io_wait(t).view() {
-            ExceptView::Ok { a0 } => consts.extend(
-                LArray::<lean_types::Prod<Name, LArray<Name>>>::from_obj(a0.clone())
-                    .iter()
-                    .cloned(),
-            ),
-            ExceptView::Error { a0 } => return Err(a0.clone()),
-            _ => unreachable!(),
-        }
-    }
-    let _ = cancel_tk;
-    Ok(LArray::from_vec(consts))
+    let msg = slean_init::system::init::util::mk_panic_message_with_decl(
+        &lean_obj::LString::new("Lean.LibrarySuggestions.SymbolFrequency"),
+        &lean_obj::LString::new(
+            "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.Environment.unsafeRunMetaM",
+        ),
+        Nat::small(75),
+        Nat::small(24),
+        &msg,
+    );
+    slean_init::core_data::init::prelude::panic(Inhabited::<Obj>::cast_ref(inst), msg)
 }
 
-/// `Lean.LibrarySuggestions.symbolFrequencyMap`: how many imported theorem statements each constant
-/// is relevant to, computed and cached on first use.
-#[lean_obj::lean_export("Lean.LibrarySuggestions.symbolFrequencyMap", boxed)]
-pub fn symbol_frequency_map(c: &mut CoreM<'_>) -> R<TreeMap<Name, Nat>> {
-    let r = get_or_compute(
-        c,
-        crate::lean_globals::lean::library_suggestions::symbol_frequency::SYMBOL_FREQUENCY_MAP_REF
-            .get(),
-        &|c| {
-            with_uncounted_heartbeats(c, |c| {
-                let consts = imported_relevant_constants(c)?;
-                let cmp = |a: &Name, b: &Name| slean_rt::containers::name::quick_cmp(a, b);
-                let mut acc = TreeMap::<Name, Nat>::empty();
-                for p in consts.iter() {
-                    for n in p.snd().iter() {
-                        // `acc.alter n fun count => some (count.getD 0 + 1)`.
-                        let count = acc.get(cmp, n).cloned().unwrap_or_else(|| Nat::small(0));
-                        acc = acc.insert(cmp, n.clone(), count.add(&Nat::small(1)));
-                    }
-                }
-                Ok(acc.into_obj())
-            })
-        },
-    )?;
-    Ok(Value::from_obj(r))
-}
-
-/// `Lean.LibrarySuggestions.symbolFrequency n`: `n`'s count in `symbolFrequencyMap`, else 0.
-#[lean_obj::lean_export("Lean.LibrarySuggestions.symbolFrequency", boxed)]
-pub fn symbol_frequency(c: &mut CoreM<'_>, n: &Name) -> R<Nat> {
-    let map = symbol_frequency_map(c)?;
-    Ok(map
-        .get(
-            |a: &Name, b: &Name| slean_rt::containers::name::quick_cmp(a, b),
-            n,
-        )
-        .cloned()
-        .unwrap_or_else(|| Nat::small(0)))
-}
-
-/// Runs the `CoreM` action `x` (a closure over the handle's context and state).
-fn run_action(c: &mut CoreM<'_>, x: &Obj) -> R<Obj> {
-    lean_obj::closure::Closure::from_obj(x.clone())
-        .call(c, Vec::new())
-        .map_err(Exception::from_obj)
-}
-
-/// `withUncountedHeartbeats x` (private; compiled code calls it with its action): `x` without a
-/// heartbeat limit, the heartbeat counter restored after.
-#[lean_obj::lean_export("_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.withUncountedHeartbeats", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
-pub fn with_uncounted_heartbeats_export(c: &mut CoreM<'_>, x: Obj) -> R<Obj> {
-    with_uncounted_heartbeats(c, |c| run_action(c, &x))
-}
-
-/// `SharedCache.getOrCompute cache x` (private, its `_redArg` form): the cached value, else `x`'s,
-/// computed once while concurrent callers wait.
+/// `builtin_initialize localSymbolFrequencyMapRef : IO.Ref (Option (NameMap Nat)) ← IO.mkRef none`
+/// (SymbolFrequency.lean:39).
 #[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.SharedCache.getOrCompute._redArg",
-    via = "Lean.Core.CoreM",
+    "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.SymbolFrequency.224017424._hygCtx._hyg.2",
+    io,
     boxed
 )]
-pub fn get_or_compute_export(c: &mut CoreM<'_>, cache: &Obj, x: Obj) -> R<Obj> {
-    get_or_compute(c, cache, &|c| run_action(c, &x))
+pub fn init_fn_local_symbol_frequency_map_ref() -> Result<Obj, IoError> {
+    Ok(LeanRef::<Obj>::alloc(Obj::boxed(0)).as_obj().clone())
 }
 
-/// `(symbolFrequencyMap).getD n 0`'s lookup, specialized in `symbolFrequency`: `m`'s value at
-/// `k` (`Name.quickCmp`), else `default`.
+/// `builtin_initialize symbolFrequencyMapRef : IO.Ref (Option (NameMap Nat)) ← IO.mkRef none`
+/// (SymbolFrequency.lean:105).
 #[lean_obj::lean_export(
-    "Std.DTreeMap.Internal.Impl.Const.getD._at_.Lean.LibrarySuggestions.symbolFrequency.spec_0._redArg",
+    "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.SymbolFrequency.2997076389._hygCtx._hyg.2",
+    io,
     boxed
 )]
-pub fn frequency_get_d(m: &Obj, k: &Obj, default: &Obj) -> Obj {
-    let cmp = |a: &Obj, b: &Obj| {
-        slean_rt::containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b))
+pub fn init_fn_symbol_frequency_map_ref() -> Result<Obj, IoError> {
+    Ok(LeanRef::<Obj>::alloc(Obj::boxed(0)).as_obj().clone())
+}
+
+/// `builtin_initialize symbolFrequencyExt : PersistentEnvExtension (NameMap Nat) Empty (Array (Array
+/// (NameMap Nat))) ← registerPersistentEnvExtension {…}` (SymbolFrequency.lean:89): its `initFn`.
+/// The extension stores each module's local map at export and keeps the imported ones as they are.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.SymbolFrequency.3575993952._hygCtx._hyg.2",
+    io,
+    boxed
+)]
+pub fn init_fn_symbol_frequency_ext() -> Result<Obj, IoError> {
+    use lean_types::lean::environment::{
+        AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
+        PersistentEnvExtensionDescrApi as _,
     };
-    slean_rt::containers::tree_map::raw::get_entry(&cmp, m, k)
-        .map_or_else(|| default.clone(), |(_, v)| v.clone())
+    let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
+        SYMBOL_FREQUENCY.get().clone(),
+        mk_initial(LArray::<Obj>::new().into_obj()).into_obj(),
+        add_imported_fn().into_obj(),
+        add_entry_fn().into_obj(),
+        export_entries_fn_ex(local_maps_action().into_obj()).into_obj(),
+        stats_fn().into_obj(),
+        AsyncMode::main_only(),
+        LOption::none(),
+    );
+    let descr =
+        PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, export_entries_fn().into_obj());
+    // `Inhabited σ`, unused by the registration (the compiled `_redArg` drops it).
+    let inhabited = Inhabited::<Obj>::from_obj(LArray::<Obj>::new().into_obj());
+    crate::env::environment::register_persistent_env_extension_unsafe(
+        &inhabited,
+        Shared::new(descr).into_inner(),
+    )
+    .map(Value::into_obj)
+}
+
+/// `exportEntriesFn := fun _ => #[]`, the field's default (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.initFn._lam_0._@.Lean.LibrarySuggestions.SymbolFrequency.3575993952._hygCtx._hyg.2",
+    boxed
+)]
+pub fn init_fn_lam_0(_s: &Obj) -> Obj {
+    LArray::<Obj>::new().into_obj()
+}
+
+/// `statsFn := fun _ => "symbol frequency extension"` (`initFn._lam_1`).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.initFn._lam_1._@.Lean.LibrarySuggestions.SymbolFrequency.3575993952._hygCtx._hyg.2",
+    boxed
+)]
+pub fn init_fn_lam_1(_s: &Obj) -> Obj {
+    lean_types::init::data::format::basic::Format::text(lean_obj::LString::new(
+        "symbol frequency extension",
+    ))
+    .into_obj()
+}
+
+/// `do return #[← cachedLocalSymbolFrequencyMap]` (`initFn._lam_2`).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.initFn._lam_2._@.Lean.LibrarySuggestions.SymbolFrequency.3575993952._hygCtx._hyg.2",
+    via = "Lean.Meta.MetaM",
+    boxed
+)]
+pub fn init_fn_lam_2(m: &mut MetaM<'_>) -> R<LArray<FrequencyMap>> {
+    Ok(LArray::from_vec(vec![cached_local_symbol_frequency_map(
+        m,
+    )?]))
+}
+
+/// `exportEntriesFnEx := fun env _ => unsafe .uniform (env.unsafeRunMetaM do return #[←
+/// cachedLocalSymbolFrequencyMap])`: the module's local map at every level (`initFn._lam_3`).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.initFn._lam_3._@.Lean.LibrarySuggestions.SymbolFrequency.3575993952._hygCtx._hyg.2",
+    boxed
+)]
+pub fn init_fn_lam_3(action: Obj, env: LeanEnvironment, _s: &Obj) -> Obj {
+    uniform_entries(unsafe_run_meta_m(
+        &LArray::<Obj>::new().into_obj(),
+        env,
+        action,
+    ))
+}
+
+/// `.uniform ents`: the same entries exported, for the server and private.
+fn uniform_entries(ents: Obj) -> Obj {
+    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
+    let a = LArray::<Obj>::from_obj(ents);
+    OLeanEntries::<LArray<Obj>>::mk(a.clone(), a.clone(), a).into_obj()
+}
+
+/// `addEntryFn := nofun`: no entry exists (`Empty`, `initFn._lam_4`).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.initFn._lam_4._@.Lean.LibrarySuggestions.SymbolFrequency.3575993952._hygCtx._hyg.2",
+    boxed
+)]
+pub fn init_fn_lam_4(_s: &Obj, _e: u8) -> Obj {
+    lean_internal_panic_unreachable()
+}
+
+/// `addImportedFn := fun mapss _ => pure mapss` (`initFn._lam_5`).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.initFn._lam_5._@.Lean.LibrarySuggestions.SymbolFrequency.3575993952._hygCtx._hyg.2",
+    world,
+    boxed
+)]
+pub fn init_fn_lam_5(mapss: Obj, _ctx: &Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(mapss))
+}
+
+/// `mkInitial := pure ∅` (`initFn._lam_6`, over the hoisted `#[]`).
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.initFn._lam_6._@.Lean.LibrarySuggestions.SymbolFrequency.3575993952._hygCtx._hyg.2",
+    world,
+    boxed
+)]
+pub fn init_fn_lam_6(initial: Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(initial))
+}
+
+/// `symbolFrequencyExt.getState env`: the imported modules' maps, module by module.
+fn imported_maps(env: &LeanEnvironment) -> LArray<LArray<FrequencyMap>> {
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
+    };
+    let ext =
+        crate::lean_globals::lean::library_suggestions::symbol_frequency::SYMBOL_FREQUENCY_EXT
+            .get();
+    let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext);
+    let async_mode = ext.to_env_extension().async_mode().clone();
+    LArray::from_obj(crate::env::environment::persistent_get_state(
+        Inhabited::<Obj>::from_obj(LArray::<Obj>::new().into_obj()),
+        ext,
+        env.clone(),
+        &async_mode,
+        Name::anonymous(),
+    ))
+}
+
+/// `instZeroNameMapNat`, the module's local `Zero (NameMap Nat)`: `⟨∅⟩`.
+#[lean_obj::lean_export(
+    "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.instZeroNameMapNat",
+    module = "Lean.LibrarySuggestions.SymbolFrequency"
+)]
+pub fn inst_zero_name_map_nat() -> FrequencyMap {
+    FrequencyMap::empty()
+}
+
+/// `Lean.LibrarySuggestions.symbolFrequencyMap`: the sum of the imported modules' maps (`x + y`
+/// adds `y`'s counts into `x`, in `y`'s order), computed on first use and then cached.
+#[lean_obj::lean_export(
+    "Lean.LibrarySuggestions.symbolFrequencyMap",
+    boxed,
+    red_arg(x1 borrowed, void),
+    red_arg_boxed
+)]
+pub fn symbol_frequency_map(c: &mut CoreM<'_>) -> R<FrequencyMap> {
+    use crate::core::rt::core_m::CoreOps as _;
+    let r =
+        crate::lean_globals::lean::library_suggestions::symbol_frequency::SYMBOL_FREQUENCY_MAP_REF
+            .get();
+    if let Some(map) = cached(r) {
+        return Ok(map);
+    }
+    let mut acc = FrequencyMap::empty();
+    for maps in imported_maps(&c.env()).iter() {
+        for map in maps.iter() {
+            acc = map.foldl(acc, |acc, n, count| add_count(acc, n, count));
+        }
+    }
+    cache(r, &acc);
+    Ok(acc)
+}
+
+/// `Lean.LibrarySuggestions.symbolFrequency n`: `n`'s count in [`symbol_frequency_map`], else 0.
+#[lean_obj::lean_export(
+    "Lean.LibrarySuggestions.symbolFrequency",
+    boxed,
+    red_arg(x0 borrowed, x2 borrowed, void),
+    red_arg_boxed
+)]
+pub fn symbol_frequency(c: &mut CoreM<'_>, n: &Name) -> R<Nat> {
+    Ok(get_d(&symbol_frequency_map(c)?, n))
 }

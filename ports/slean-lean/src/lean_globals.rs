@@ -1734,6 +1734,8 @@ pub mod lean {
         }
         pub mod sine_qua_non {
             lean_obj::global! {
+                /// `_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonExt`
+                pub static SINE_QUA_NON_EXT: lean_obj::Obj = "l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_sineQuaNonExt";
                 /// `_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggersRef`
                 pub static SINE_QUA_NON_TRIGGERS_REF: lean_obj::Obj = "l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_sineQuaNonTriggersRef";
                 /// `_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggerDenyListExt`
@@ -1742,8 +1744,10 @@ pub mod lean {
         }
         pub mod symbol_frequency {
             lean_obj::global! {
-                /// `_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.importedRelevantConstantsRef`
-                pub static IMPORTED_RELEVANT_CONSTANTS_REF: lean_obj::Obj = "l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstantsRef";
+                /// `_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.localSymbolFrequencyMapRef`
+                pub static LOCAL_SYMBOL_FREQUENCY_MAP_REF: lean_obj::Obj = "l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_localSymbolFrequencyMapRef";
+                /// `_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.symbolFrequencyExt`
+                pub static SYMBOL_FREQUENCY_EXT: lean_obj::Obj = "l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_symbolFrequencyExt";
                 /// `_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.symbolFrequencyMapRef`
                 pub static SYMBOL_FREQUENCY_MAP_REF: lean_obj::Obj = "l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_symbolFrequencyMapRef";
             }

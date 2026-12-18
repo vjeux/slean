@@ -150,6 +150,17 @@ pub fn fold_unsafe(m: &mut MetaM<'_>, e: Expr, init: Obj, f: Obj) -> R<Obj> {
     fold(m, &mut st, &mut cb, e, init)
 }
 
+/// `e.foldRelevantConstants (init := init) f` for a Rust `f` (the fold of [`fold_unsafe`]).
+pub(super) fn fold_relevant_constants_with(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    init: Obj,
+    f: &mut Callback<'_>,
+) -> R<Obj> {
+    let mut st = State::default();
+    fold(m, &mut st, f, e, init)
+}
+
 /// `Lean.Expr.relevantConstants e`: the constants of `e`, once each, instance arguments and proofs
 /// skipped.
 #[lean_obj::lean_export("Lean.Expr.relevantConstants", boxed)]
@@ -1025,22 +1036,22 @@ pub fn library_suggestions_default_closed_1_boxed_const_1() -> lean_obj::Obj {
     boxed_float(1.5)
 }
 
-/// `SineQuaNon.triggersOf._closed_0._boxed_const_1`: `default : Float` (`UInt64.toFloat 0`),
+/// `SineQuaNon.triggerSymbols._closed_0._boxed_const_1`: `default : Float` (`UInt64.toFloat 0`),
 /// boxed.
 #[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggersOf._closed_0._boxed_const_1",
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.triggerSymbols._closed_0._boxed_const_1",
     module = "Lean.LibrarySuggestions.SineQuaNon"
 )]
-pub fn sine_qua_non_triggers_of_closed_0_boxed_const_1() -> lean_obj::Obj {
+pub fn trigger_symbols_closed_0_boxed_const_1() -> lean_obj::Obj {
     boxed_float(0.0)
 }
 
-/// `SineQuaNon.sineQuaNonTriggerMap._closed_1._boxed_const_1`: `Float.ofScientific 30 true 1`
-/// (`3.0`), boxed.
+/// `SineQuaNon.sineQuaNonExt.unsafe_3._boxed_const_1`: `Float.ofScientific 30 true 1` (`3.0`, the
+/// default tolerance), boxed.
 #[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggerMap._closed_1._boxed_const_1",
+    "_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonExt.unsafe_3._boxed_const_1",
     module = "Lean.LibrarySuggestions.SineQuaNon"
 )]
-pub fn sine_qua_non_trigger_map_closed_1_boxed_const_1() -> lean_obj::Obj {
+pub fn sine_qua_non_ext_unsafe_3_boxed_const_1() -> lean_obj::Obj {
     boxed_float(3.0)
 }

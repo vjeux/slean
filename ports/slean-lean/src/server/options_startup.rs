@@ -41,30 +41,6 @@ pub fn init_fn_trace_class_mepo() -> Result<lean_obj::Obj, lean_types::init::sys
     )
 }
 
-/// `builtin_initialize symbolFrequencyMapRef : SharedCache (NameMap Nat) ← IO.mkRef none`
-/// (src/Lean/LibrarySuggestions/SymbolFrequency.lean:36).
-#[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.SymbolFrequency.2647866048._hygCtx._hyg.2",
-    io,
-    boxed
-)]
-pub fn init_fn_symbol_frequency_map_ref()
--> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    mk_ref(lean_obj::Obj::boxed(0))
-}
-
-/// `builtin_initialize importedRelevantConstantsRef : SharedCache (Array (Name × Array Name)) ←
-/// IO.mkRef none` (src/Lean/LibrarySuggestions/SymbolFrequency.lean:32).
-#[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.SymbolFrequency.1417651138._hygCtx._hyg.2",
-    io,
-    boxed
-)]
-pub fn init_fn_imported_relevant_constants_ref()
--> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    mk_ref(lean_obj::Obj::boxed(0))
-}
-
 /// `private builtin_initialize importsLoadedRef : IO.Ref Bool ← IO.mkRef false`
 /// (src/Lean/Server/FileWorker.lean:368).
 #[lean_obj::lean_export(
