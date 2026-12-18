@@ -524,6 +524,8 @@ struct RustEval<'a> {
     scope: &'a FileScope,
     prefix: &'a str,
     depth: usize,
+    /// `let f = c_constant;` bindings, called later as `f()`.
+    aliases: HashMap<String, String>,
 }
 
 impl<'a> RustEval<'a> {
@@ -534,6 +536,7 @@ impl<'a> RustEval<'a> {
             scope: &side.scopes[&k.file],
             prefix,
             depth,
+            aliases: HashMap::new(),
         }
     }
 
@@ -557,6 +560,16 @@ impl<'a> RustEval<'a> {
                     let syn::Pat::Ident(p) = &l.pat else {
                         return Term::Opaque("let pattern".into());
                     };
+                    if let Some(i) = &l.init
+                        && let syn::Expr::Path(fp) = &*i.expr
+                        && let Some(seg) = fp.path.segments.last()
+                        && (self.side.consts.contains_key(&seg.ident.to_string())
+                            || self.scope.imports.contains_key(&seg.ident.to_string()))
+                    {
+                        self.aliases
+                            .insert(p.ident.to_string(), seg.ident.to_string());
+                        continue;
+                    }
                     let v = match &l.init {
                         Some(i) => self.expr(&i.expr, env),
                         None => Term::Opaque("let without value".into()),
@@ -612,16 +625,39 @@ impl<'a> RustEval<'a> {
             }
             syn::Expr::Macro(m) if m.mac.path.is_ident("vec") => {
                 // `vec![a, b]` and `vec![x; n]`.
-                if let Ok(arr) = syn::parse2::<syn::ExprArray>(quote::quote!([#m.mac.tokens])) {
+                let toks = &m.mac.tokens;
+                if let Ok(arr) = syn::parse2::<syn::ExprArray>(quote::quote!([#toks])) {
                     return Term::Array(arr.elems.iter().map(|e| self.expr(e, env)).collect());
                 }
-                if let Ok(rep) = syn::parse2::<syn::ExprRepeat>(quote::quote!([#m.mac.tokens]))
-                    && let Some(n) = Self::lit_u64(&rep.len)
+                if let Ok(rep) = syn::parse2::<syn::ExprRepeat>(quote::quote!([#toks]))
+                    && let Term::Num(n) = self.expr(&rep.len, env)
+                    && let Ok(n) = n.parse::<usize>()
+                    && n <= 4096
                 {
                     let v = self.expr(&rep.expr, env);
-                    return Term::Array(vec![v; n as usize]);
+                    return Term::Array(vec![v; n]);
                 }
                 Term::Opaque("vec!".into())
+            }
+            syn::Expr::Binary(b) => {
+                let (l, r) = (self.expr(&b.left, env), self.expr(&b.right, env));
+                let (Term::Num(l), Term::Num(r)) = (&l, &r) else {
+                    return Term::Opaque("binary operation".into());
+                };
+                let (Ok(l), Ok(r)) = (l.parse::<u128>(), r.parse::<u128>()) else {
+                    return Term::Opaque("binary operands".into());
+                };
+                let v = match b.op {
+                    syn::BinOp::Shl(_) if r < 128 => l.checked_shl(r as u32),
+                    syn::BinOp::Mul(_) => l.checked_mul(r),
+                    syn::BinOp::Add(_) => l.checked_add(r),
+                    syn::BinOp::Sub(_) => l.checked_sub(r),
+                    _ => None,
+                };
+                v.map_or_else(
+                    || Term::Opaque("binary operation".into()),
+                    |v| Term::Num(v.to_string()),
+                )
             }
             syn::Expr::Array(arr) => {
                 Term::Array(arr.elems.iter().map(|e| self.expr(e, env)).collect())
@@ -630,7 +666,7 @@ impl<'a> RustEval<'a> {
                 let method = m.method.to_string();
                 match method.as_str() {
                     "finish" | "clone" | "into_obj" | "into" | "to_owned" | "ctor" | "expect"
-                    | "unwrap" => self.expr(&m.receiver, env),
+                    | "unwrap" | "to_u64" => self.expr(&m.receiver, env),
                     "field" if m.args.len() == 1 => {
                         let recv = self.expr(&m.receiver, env);
                         match (Self::lit_u64(&m.args[0]), recv) {
@@ -713,6 +749,7 @@ impl<'a> RustEval<'a> {
             .map(|s| s.ident.to_string())
             .collect();
         let name = segs.last().cloned().unwrap_or_default();
+        let name = self.aliases.get(&name).cloned().unwrap_or(name);
         let parent = segs.len().checked_sub(2).map(|i| segs[i].as_str());
         let args: Vec<&syn::Expr> = c.args.iter().collect();
         match (parent, name.as_str()) {
@@ -743,9 +780,22 @@ impl<'a> RustEval<'a> {
                     |n| Term::Num(n.to_string()),
                 ),
             (_, "s") | (Some("LString"), "new") if args.len() == 1 => self.expr(args[0], env),
-            (_, "obj" | "into_obj" | "from_obj" | "cast") if args.len() == 1 => {
+            (_, "obj" | "into_obj" | "from_obj" | "cast" | "cast_ref" | "into_boxed")
+                if args.len() == 1 =>
+            {
                 self.expr(args[0], env)
             }
+            // lean-types' `Option.some`, and `Expr.const` (its cached-data override).
+            (_, "some") if args.len() == 1 => Term::Ctor {
+                tag: 1,
+                fields: vec![self.expr(args[0], env)],
+                scalar_size: 0,
+                scalars: BTreeMap::new(),
+            },
+            (Some("ExprApi" | "Expr"), "r#const") if args.len() == 2 => Term::Call(
+                "l_Lean_Expr_const___override".into(),
+                args.iter().map(|a| self.expr(a, env)).collect(),
+            ),
             (Some("Name"), "anonymous") => Term::Name(Vec::new()),
             // `Nat::from_limbs(&[l₀, l₁])`: `l₀ + 2⁶⁴ l₁`.
             (Some("Nat"), "from_limbs") if args.len() == 1 => {
@@ -819,7 +869,10 @@ impl<'a> RustEval<'a> {
 // ---- The IR side ---------------------------------------------------------------------------
 
 /// The `@[extern]` functions of every module, by Lean name: their C symbols.
-fn extern_symbols(lib: &Path) -> HashMap<String, String> {
+/// Every module's `@[extern]` functions by Lean name (their C symbols), and its constants (the
+/// declarations without parameters) by C symbol: the module's `.ir` file and the Lean name.
+#[allow(clippy::type_complexity)]
+fn ir_index(lib: &Path) -> (HashMap<String, String>, HashMap<String, (PathBuf, String)>) {
     fn ir_files(dir: &Path, out: &mut Vec<PathBuf>) {
         let Ok(rd) = std::fs::read_dir(dir) else {
             return;
@@ -833,28 +886,55 @@ fn extern_symbols(lib: &Path) -> HashMap<String, String> {
             }
         }
     }
+    enum Entry {
+        Extern(String, String),
+        Constant(String, PathBuf, String),
+    }
     let mut files = Vec::new();
     ir_files(lib, &mut files);
-    files
+    let entries: Vec<Entry> = files
         .par_iter()
         .flat_map_iter(|f| {
             let mut out = Vec::new();
             if let Ok(ir) = slean_ir::load::read_ir_file(f) {
+                let prefix = slean_ir::name::package_symbol_prefix(ir.package.as_deref());
                 for d in ir.decls {
-                    if let slean_ir::types::Decl::Extern { name, ext, .. } = d {
-                        let sym = ext.iter().find_map(|e| match e {
-                            slean_ir::types::ExternEntry::Standard(_, s) => Some(s.clone()),
-                            _ => None,
-                        });
-                        if let Some(sym) = sym {
-                            out.push((name.to_string(), sym));
+                    match d {
+                        slean_ir::types::Decl::Extern { name, ext, .. } => {
+                            let sym = ext.iter().find_map(|e| match e {
+                                slean_ir::types::ExternEntry::Standard(_, s) => Some(s.clone()),
+                                _ => None,
+                            });
+                            if let Some(sym) = sym {
+                                out.push(Entry::Extern(name.to_string(), sym));
+                            }
                         }
+                        slean_ir::types::Decl::Fdecl { name, params, .. } if params.is_empty() => {
+                            out.push(Entry::Constant(
+                                name.mangle(&prefix),
+                                f.clone(),
+                                name.to_string(),
+                            ));
+                        }
+                        _ => {}
                     }
                 }
             }
             out
         })
-        .collect()
+        .collect();
+    let (mut externs, mut constants) = (HashMap::new(), HashMap::new());
+    for e in entries {
+        match e {
+            Entry::Extern(n, s) => {
+                externs.insert(n, s);
+            }
+            Entry::Constant(s, f, n) => {
+                constants.insert(s, (f, n));
+            }
+        }
+    }
+    (externs, constants)
 }
 
 struct IrEval<'a> {
@@ -1076,7 +1156,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .iter()
         .map(|(ident, k)| (symbol(&k.lean, "l_"), ident.clone()))
         .collect();
-    let externs = extern_symbols(&lib);
+    let (externs, ir_constants) = ir_index(&lib);
 
     // The root constants (not `_closed_N`), by module.
     let mut by_module: BTreeMap<String, Vec<&str>> = BTreeMap::new();
@@ -1171,8 +1251,25 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 )
             };
             let mut ir_resolve = |sym: &str| -> Option<Term> {
-                let n = ir_eval.by_symbol.get(sym)?.clone();
-                ir_eval.constant(&n).map(Term::normalize)
+                if let Some(n) = ir_eval.by_symbol.get(sym).cloned() {
+                    return ir_eval.constant(&n).map(Term::normalize);
+                }
+                // A constant of another module.
+                let (file, n) = ir_constants.get(sym)?;
+                let other = slean_ir::load::read_ir_file(file).ok()?;
+                let mut other_eval = IrEval {
+                    decls: other
+                        .decls
+                        .iter()
+                        .map(|d| (d.name().to_string(), d))
+                        .collect(),
+                    fenv: &fenv,
+                    by_symbol: HashMap::new(),
+                    externs: &externs,
+                    prefix: slean_ir::name::package_symbol_prefix(other.package.as_deref()),
+                    depth: 0,
+                };
+                other_eval.constant(n).map(Term::normalize)
             };
             let d = Compare {
                 rust_resolve: &mut rust_resolve,
@@ -1238,6 +1335,7 @@ mod tests {
             scope: &scope,
             prefix: "l_",
             depth: 0,
+            aliases: HashMap::new(),
         }
         .expr(&e, &mut HashMap::new())
         .normalize()
