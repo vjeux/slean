@@ -1,81 +1,148 @@
-//! Port of `shortCircuitPass`'s body from Lean v4.35.0's
-//! `src/Lean/Meta/Tactic/BVDecide/Normalize/ShortCircuit.lean` (Copyright (c) 2024 Lean FRO, LLC,
-//! Apache 2.0): the hypotheses simplified with `shortCircuitProc` as the post-procedure. The
-//! compiled pass passes the default simproc closure (`fun _ => return .rfl`, the `pre` of
-//! `{ post := shortCircuitProc }`) to its body (`shortCircuitPass._lam_1`).
+//! Port of Lean v4.33.1's `src/Lean/Meta/Tactic/BVDecide/Normalize/ShortCircuit.lean` (Copyright
+//! (c) 2025 Tobias Grosser, Apache 2.0): the short-circuiting pass, which rewrites the
+//! hypotheses once with `mul_beq_mul_short_circuit_left` and `_right` (`x1 * y == x2 * y` to
+//! `!(!x1 == x2 && !x1 * y == x2 * y)`), so that the solver can avoid bitblasting the products.
 
-use crate::sym::bv_decide::normalize::basic::{map_simp_hyps, target_mvar_id, with_mvar_context};
-use lean_obj::closure::Closure;
-use lean_obj::{Nat, Obj, Value};
+use crate::sym::bv_decide::normalize::basic;
+use lean_obj::{LArray, LString, Nat};
+use lean_types::List;
+use lean_types::init::meta_types::SimpConfig;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::Expr;
-use lean_types::lean::meta::sym::simp::simp_m::{Config, ConfigApi, Methods, MethodsApi};
-use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    PreProcessContextApi, PreProcessStateApi,
-};
-use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi;
-use lean_types::monad::{PreProcessM, SimpFamily};
+use lean_types::lean::expr::{Expr, MVarId};
+use lean_types::lean::level::Level;
+use lean_types::lean::meta::basic::ConfigWithKey;
+use lean_types::lean::meta::tactic::bv_decide::normalize::basic::Pass;
+use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, SimpTheorems};
+use lean_types::monad::PreProcessM;
+use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-/// `{ post := shortCircuitProc }`, with `pre` the default simproc closure.
-fn short_circuit_methods(pre: Obj) -> Methods {
-    let post = Closure::from_monadic_fn::<SimpFamily>(1, |d, mut args| {
-        let e = Expr::from_obj(args.pop().expect("one argument"));
-        crate::sym::bv_decide::normalize::procs::short_circuit_proc(d, &e)
-            .map(Value::into_obj)
-            .map_err(Value::into_obj)
-    });
-    Methods::mk(pre, post.into_obj())
+crate::static_name! {
+    N_MUL_BEQ_MUL_SHORT_CIRCUIT_LEFT = "Std.Tactic.BVDecide.Normalize.BitVec.mul_beq_mul_short_circuit_left";
+    N_MUL_BEQ_MUL_SHORT_CIRCUIT_RIGHT = "Std.Tactic.BVDecide.Normalize.BitVec.mul_beq_mul_short_circuit_right";
 }
 
-/// `shortCircuitPass.run'` with `pre` the default simproc closure.
-pub fn short_circuit_run(m: &mut PreProcessM<'_>, pre: Obj) -> Res<bool> {
-    let cfg = m.ctx().config().clone();
-    let config = Config::mk(cfg.max_steps().clone(), Nat::small(2));
-    let methods = short_circuit_methods(pre);
-    let g = m.with_state(|s| target_mvar_id(s.target()));
-    with_mvar_context(m, &g, |m| map_simp_hyps(m, &methods, &config))
+/// `shortCircuitPass.run' goal` (`_lam_1`): its body in the goal's context.
+pub fn short_circuit_pass_run(m: &mut PreProcessM<'_>, goal: MVarId) -> Res<Option<MVarId>> {
+    basic::with_mvar_context(m, &goal.clone(), |m| short_circuit_pass_lam_0(m, goal))
 }
 
-/// `shortCircuitPass._lam_1 f`.
+/// `shortCircuitPass.run'`'s body (`_lam_0`): the hypotheses simplified in one pass with the two
+/// short-circuit theorems (`zetaDelta`, the configured step bound, no failure when nothing
+/// changes); `none` when that closed the goal.
+fn short_circuit_pass_lam_0(m: &mut PreProcessM<'_>, goal: MVarId) -> Res<Option<MVarId>> {
+    let mut theorems: LArray<SimpTheorems> = LArray::new();
+    for name in [
+        N_MUL_BEQ_MUL_SHORT_CIRCUIT_LEFT.get(),
+        N_MUL_BEQ_MUL_SHORT_CIRCUIT_RIGHT.get(),
+    ] {
+        theorems = crate::simp::simp_theorems::simp_theorems_array_add_theorem(
+            basic::meta(m),
+            theorems,
+            Origin::decl(name.clone(), true, false),
+            Expr::r#const(name.clone(), List::nil()),
+            crate::lean_globals::lean::meta::tactic::simp::simp_theorems::SIMP_GLOBAL_CONFIG
+                .get()
+                .clone(),
+        )?;
+    }
+    let max_steps = basic::get_config(m).max_steps().clone();
+    let config = <SimpConfig as lean_types::derive::Inhabited>::default_value()
+        .with_fail_if_unchanged(false)
+        .with_zeta_delta(true)
+        .with_single_pass(true)
+        .with_max_steps(max_steps);
+    let congr_theorems = crate::simp::simp_congr_theorems::exports::get_simp_congr_theorems_core(
+        basic::meta(m).inner_mut(),
+    )?;
+    let simp_ctx = crate::simp::types::mk_context(
+        basic::meta(m),
+        config,
+        theorems,
+        congr_theorems,
+        crate::lean_globals::lean::data::options::EMPTY
+            .get()
+            .clone(),
+    );
+    let hyps: LArray<_> =
+        LArray::from_vec(crate::meta::tactic_util::get_prop_hyps(basic::meta(m))?);
+    let stats = crate::lean_globals::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+        .get()
+        .clone();
+    let (result, _) = crate::simp::main::simp_goal(
+        basic::meta(m),
+        goal,
+        simp_ctx,
+        LArray::new(),
+        lean_types::Option::none(),
+        true,
+        hyps,
+        stats,
+    )?;
+    Ok(result.map(|(_, new_goal)| new_goal))
+}
+
+// ---- C entries (the compiled signatures' argument forms)
+
+/// `shortCircuitPass._lam_1 goal`: the pass's `run'`.
 #[lean_obj::lean_export(
     "Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass._lam_1",
     via = "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM",
     boxed
 )]
-pub fn entry_short_circuit_run(m: &mut PreProcessM<'_>, pre: Obj) -> Res<Obj> {
-    Ok(Obj::boxed(short_circuit_run(m, pre)? as usize))
+pub fn entry_short_circuit_pass_lam_1(
+    m: &mut PreProcessM<'_>,
+    goal: MVarId,
+) -> Res<lean_types::Option<MVarId>> {
+    Ok(lean_types::Option::from_option(short_circuit_pass_run(
+        m, goal,
+    )?))
 }
 
-/// `shortCircuitPass._lam_0`: `Sym.Simp.Methods`' default `pre`/`post`, `fun _ => return .rfl`.
+/// `shortCircuitPass._lam_0 … goal`: the body, given the closed terms its compiled caller passes
+/// (the empty theorem array, the left theorem's origin and constant, `simpGlobalConfig`, the
+/// right theorem's name components, `true`, `false`, no universe levels and the array capacity
+/// `0`), which it builds itself.
+#[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
     "Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass._lam_0",
-    via = "Lean.Meta.Sym.Simp.SimpM",
+    via = "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM",
     boxed
 )]
-pub fn short_circuit_pass_lam_0(
-    _m: &mut lean_types::monad::SimpM<'_>,
-    _e: &lean_obj::Obj,
-) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
-    use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultApi as _};
-    Ok(lean_obj::Value::into_obj(SResult::rfl(false, false)))
+pub fn entry_short_circuit_pass_lam_0(
+    m: &mut PreProcessM<'_>,
+    _theorems: LArray<SimpTheorems>,
+    _left_origin: Origin,
+    _left: Expr,
+    _config: ConfigWithKey,
+    _std: LString,
+    _tactic: LString,
+    _bv_decide: LString,
+    _normalize: LString,
+    _bit_vec: LString,
+    _tt: bool,
+    _ff: bool,
+    _us: List<Level>,
+    _capacity: Nat,
+    goal: MVarId,
+) -> Res<lean_types::Option<MVarId>> {
+    Ok(lean_types::Option::from_option(short_circuit_pass_lam_0(
+        m, goal,
+    )?))
 }
 
-/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
-/// use, and kept persistent.
-pub mod lean_consts {
-    use lean_obj::cst::{ctor, obj, s};
-    lean_obj::import! {
-        fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
-        pap fn p_l_lean_meta_tactic_bvdecide_normalize_shortcircuitpass_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_shortCircuitPass___lam__0___boxed" / 11;
-        pap fn p_l_lean_meta_tactic_bvdecide_normalize_shortcircuitpass_lam_1_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_shortCircuitPass___lam__1___boxed" / 13;
-    }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass", module = "Lean.Meta.Tactic.BVDecide.Normalize.ShortCircuit")] pub c_l_lean_meta_tactic_bvdecide_normalize_shortcircuitpass "Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass" = {
-        let v1170_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_shortcircuitpass_lam_0_boxed_0());
-        let v1173_x_1 = obj(p_l_lean_meta_tactic_bvdecide_normalize_shortcircuitpass_lam_1_boxed_1(v1170_x_1.clone()));
-        let v1172_x_1 = s("shortCircuitPass");
-        let v1173_x_2 = f_l_lean_name_mkstr1(v1172_x_1.clone());
-        ctor(0, [v1173_x_2.clone(), v1173_x_1.clone()], 0).finish()
-    } }
+lean_obj::import! {
+    /// `shortCircuitPass._lam_1`, the pass's `run'`.
+    pap fn short_circuit_pass_run_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Tactic_BVDecide_Normalize_shortCircuitPass___lam__1___boxed" / 8;
+}
+
+/// `shortCircuitPass`: `{ name := `shortCircuitPass, run' }`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass",
+    module = "Lean.Meta.Tactic.BVDecide.Normalize.ShortCircuit"
+)]
+pub fn short_circuit_pass() -> Pass {
+    basic::mk_pass("shortCircuitPass", short_circuit_pass_run_pap())
 }

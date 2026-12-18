@@ -191,6 +191,9 @@ StateRefT Lean.CollectFVars.State Lean.Meta.MetaM	CollectFVarsM	5	c-c-c
 # `StateRefT (Array NewDecl) MetaM` (mkBelowMatcher.convertToBelow).
 StateRefT Lean.Meta.Match.State Lean.Meta.MetaM	MatchM	5	c-c-c
 StateRefT (Array _private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.NewDecl) Lean.Meta.MetaM	BelowDeclsM	5	c-c-c
+# The and-flattening pass's unnamed `StateRefT AndFlattenState MetaM` (Lean v4.33.1's
+# Lean/Meta/Tactic/BVDecide/Normalize/AndFlatten.lean: processGoal, processFVar, splitAnds, trySplit).
+StateRefT _private.Lean.Meta.Tactic.BVDecide.Normalize.AndFlatten.0.Lean.Meta.Tactic.BVDecide.Normalize.AndFlattenState Lean.Meta.MetaM	AndFlattenM	5	c-c-c
 # `SimpH.M := StateRefT State MetaM` (meta-match: Lean/Meta/Match/SimpH.lean).
 _private.Lean.Meta.Match.SimpH.0.Lean.Meta.Match.SimpH.M	SimpHM	5	c-c-c
 # `StateRefT CollectUsedDeclsState CoreM` (LCNF.EmitUtil's collectUsedDecls.go/visitCode; the

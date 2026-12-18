@@ -855,6 +855,16 @@ impl lean_obj::closure::MonadFamily for BelowDeclsFamily {
     type Handle<'a> = BelowDeclsM<'a>;
 }
 
+/// The and-flattening pass's unnamed `StateRefT AndFlattenState MetaM` (Lean v4.33.1's
+/// `Lean/Meta/Tactic/BVDecide/Normalize/AndFlatten.lean`: `processGoal`, `processFVar`,
+/// `splitAnds`, `trySplit`; keyed `StateRefT <AndFlattenState> Lean.Meta.MetaM` in
+/// import-handles.txt, spec 016).
+pub type AndFlattenM<'a> = StateLayer<
+    'a,
+    crate::lean::meta::tactic::bv_decide::normalize::and_flatten::AndFlattenState,
+    MetaM<'a>,
+>;
+
 /// `Match.SimpH.M := StateRefT State MetaM` (`Lean/Meta/Match/SimpH.lean`; meta-match).
 pub type SimpHM<'a> = StateLayer<'a, crate::lean::meta::r#match::simp_h::State, MetaM<'a>>;
 /// `StateRefT CollectUsedDeclsState CoreM` (`Lean/Compiler/LCNF/EmitUtil.lean`'s

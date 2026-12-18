@@ -1,9 +1,12 @@
 //! Ports of `Lean.Meta.Tactic.BVDecide.Normalize`, Lean v4.33.1's
 //! `src/Lean/Meta/Tactic/BVDecide/Normalize/`.
 
+pub mod ac;
+pub mod and_flatten;
 pub mod apply_control_flow;
 pub mod basic;
 pub mod int_to_bit_vec;
+pub mod short_circuit;
 pub mod simproc;
 pub mod type_analysis;
 
