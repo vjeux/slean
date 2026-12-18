@@ -367,8 +367,9 @@ fn ensure(a: Obj, es: Obj) -> Obj {
     }
 }
 
-/// `decodeArray vs` with `dec`: each element in order (`mergeErrors`: after a failure the
-/// remaining elements are not decoded).
+/// `decodeArray vs` with `dec` (v4.37): every element decoded in order, the failures' errors kept
+/// (`tryDecodeD`), then `ensureDecode`: a failure if the error array is not empty, errors from
+/// before included.
 fn decode_array(vs: &Obj, es: Obj, dec: &dyn Fn(Obj, Obj) -> Obj) -> Obj {
     let mut out: Vec<Obj> = vec![];
     let mut es = es;
@@ -378,10 +379,10 @@ fn decode_array(vs: &Obj, es: Obj, dec: &dyn Fn(Obj, Obj) -> Obj) -> Obj {
                 out.push(a);
                 es = e;
             }
-            Err(e) => return fail(errors_of(&e)),
+            Err(e) => es = errors_of(&e),
         }
     }
-    ok(LArray::from_vec(out).into_obj(), es)
+    ensure(LArray::from_vec(out).into_obj(), es)
 }
 
 fn value_tag(v: &Obj) -> u8 {
@@ -459,7 +460,8 @@ fn lean_option_decode_toml_o(v: Obj, es: Obj) -> Obj {
 }
 
 /// The options under a table's key `k` (nested tables extend the key), pushed onto `acc` in
-/// order; `false` once a value failed (`mergeErrors` decodes nothing after a failure).
+/// order; `false` once a value failed (v4.37's `mergeErrors` still decodes the values after a
+/// failure, for their errors, but keeps none of them).
 fn lean_options_aux(v: &Obj, k: Obj, acc: &mut Vec<Obj>, es: &mut Obj, ok_so_far: &mut bool) {
     if value_tag(v) == V_TABLE {
         for p in LArray::<Obj>::cast_ref(field(field(v, 1), 0)).iter() {
@@ -473,12 +475,11 @@ fn lean_options_aux(v: &Obj, k: Obj, acc: &mut Vec<Obj>, es: &mut Obj, ok_so_far
         }
         return;
     }
-    if !*ok_so_far {
-        return;
-    }
     match bind(lean_option_value_decode_toml_o(v.clone(), es.clone())) {
         Ok((a, e)) => {
-            acc.push(Obj::new_ctor(0, [k, a], 0).finish());
+            if *ok_so_far {
+                acc.push(Obj::new_ctor(0, [k, a], 0).finish());
+            }
             *es = e;
         }
         Err(e) => {
@@ -1212,7 +1213,7 @@ fn load_toml_config_go(cfg: &Obj, log: &mut Log) -> Result<Obj, Failed> {
         table.clone(),
         lean_obj::LArray::from_obj(es),
     ));
-    let (test_driver, lint_driver) = (field(&config, 12).clone(), field(&config, 14).clone());
+    let (test_driver, lint_driver) = (field(&config, 13).clone(), field(&config, 15).clone());
     let pkg_decl = Obj::new_ctor(0, [base_name, key_name.clone(), orig_name, config], 0).finish();
     let (targets, es) = decoded(decode_target_decls(
         key_name,
@@ -1230,11 +1231,20 @@ fn load_toml_config_go(cfg: &Obj, log: &mut Log) -> Result<Obj, Failed> {
         .iter()
         .map(|s| string_to_legal_or_simple_name(LString::cast_ref(s).clone()))
         .collect();
+    // `table.tryDecodeD `cache_service {}` (v4.37; `{}`: `mkNameMap`'s `box(1)`)
+    let (cache_services, es) = table_try_decode_d(
+        &table,
+        "cache_service",
+        lake_mk_name_map(Obj::boxed(0)),
+        es,
+        &cache_service_map_decode_toml_o,
+    );
     let (dep_configs, es) = table_try_decode_d(&table, "require", empty(), es, &|v, es| {
         array_value(v, es, &dependency_value)
     });
     let errs = LArray::<Obj>::from_obj(es);
     if errs.is_empty() {
+        // A `LakefileConfig` (v4.37: `cacheServices` at 6).
         return Ok(Obj::new_ctor(
             0,
             [
@@ -1244,6 +1254,7 @@ fn load_toml_config_go(cfg: &Obj, log: &mut Log) -> Result<Obj, Failed> {
                 target_decls,
                 target_decl_map,
                 LArray::from_vec(default_targets).into_obj(),
+                cache_services,
                 Obj::boxed(1),
                 empty(),
                 empty(),
@@ -1291,27 +1302,21 @@ fn simple_name(s: &str) -> Name {
     Name::from_obj(crate::cli::encode_rt::name(s))
 }
 
-/// `CacheServiceName.reservoir` (`⟨"reservoir"⟩`, a one-field structure: its string), as the
-/// `name?` that `CacheService.reservoirService` defaults to.
-fn reservoir_name() -> LOption<Obj> {
-    LOption::some(LString::new("reservoir").into_obj())
+/// `Lake.Env.reservoirService lakeEnv` (private, v4.37): the Reservoir service of the
+/// environment's API URL, named `reservoir` (`CacheServiceName.reservoir`, a one-field
+/// structure: its string).
+fn env_reservoir_service_o(env: &Obj) -> Obj {
+    let api = LString::cast_ref(field(env, 3)).clone();
+    crate::config::cache::reservoir_service(
+        api,
+        LOption::some(LString::new("reservoir").into_obj()),
+    )
 }
 
-/// A `CacheServiceConfig` (`name`, `apiEndpoint`, `artifactEndpoint`, `revisionEndpoint`, then
-/// `kind`'s byte: 0 `undef`, 1 `reservoir`, 2 `s3`).
-fn cache_service_config(name: &str, kind: u8, api: LString) -> Obj {
-    Obj::new_ctor(
-        0,
-        [
-            LString::new(name).into_obj(),
-            api.into_obj(),
-            LString::new("").into_obj(),
-            LString::new("").into_obj(),
-        ],
-        1,
-    )
-    .u8(0, kind)
-    .finish()
+/// `Lake.Env.reservoirService lakeEnv` (private, v4.37).
+#[lean_obj::lean_export("_private.Lake.Load.Toml.0.Lake.Env.reservoirService", boxed)]
+pub fn env_reservoir_service(env: &Obj) -> Obj {
+    env_reservoir_service_o(env)
 }
 
 /// `{config, defaultCacheService, defaultCacheUploadService?, cacheServices} : LoadedLakeConfig`.
@@ -1319,38 +1324,39 @@ fn loaded_lake_config(config: Obj, default: Obj, upload: LOption<Obj>, services:
     Obj::new_ctor(0, [config, default, upload.into_obj(), services], 0).finish()
 }
 
-/// `LoadedLakeConfig.mkDefault lakeEnv` (`Lake/Load/Toml.lean`): the default reservoir service,
-/// the configuration's only one. `LakeConfig` has one field, `cache`, so at runtime it is its
-/// `CacheConfig` (`defaultService`, `defaultUploadService`, `services`).
-fn loaded_lake_config_mk_default(env: &Obj) -> Obj {
-    let api = LString::cast_ref(field(env, 3)).clone();
-    let default = crate::config::cache::reservoir_service(api.clone(), reservoir_name());
-    let config = Obj::new_ctor(
-        0,
-        [
-            LString::new("").into_obj(),
-            LString::new("").into_obj(),
-            LArray::from_vec(vec![cache_service_config("reservoir", 1, api)]).into_obj(),
-        ],
-        0,
-    )
-    .finish();
-    // `{}`: the empty NameMap is `mkNameMap`'s `box(1)` (`Impl.leaf`), never `box(0)`, which
-    // compiled code reads as a tree node.
-    let services = lake_name_map_insert(
-        Obj::boxed(0),
+/// `{name ↦ service}` added to a `CacheServiceMap` (`NameMap.insert`).
+fn services_insert(services: Obj, name: &str, service: Obj) -> Obj {
+    lake_name_map_insert(Obj::boxed(0), services, simple_name(name), service)
+}
+
+/// `LoadedLakeConfig.mkDefault lakeEnv` (private, v4.37): `{cacheServices, defaultCacheService}`,
+/// the environment's Reservoir service the only one, under `reservoir`; `config` is `∅`
+/// (`LakeConfig` has one field, `cache`, so at runtime it is its `CacheConfig`: `""`, `""` and
+/// no services).
+fn loaded_lake_config_mk_default_o(env: &Obj) -> Obj {
+    let default = env_reservoir_service_o(env);
+    // `NameMap.empty`: `mkNameMap`'s `box(1)` (`Impl.leaf`).
+    let services = services_insert(
         lake_mk_name_map(Obj::boxed(0)),
-        simple_name("reservoir"),
+        "reservoir",
         default.clone(),
     );
+    let config = crate::config::lake_config::inst_inhabited_cache_config();
     loaded_lake_config(config, default, LOption::none(), services)
 }
 
+/// `LoadedLakeConfig.mkDefault lakeEnv` (private, v4.37).
+#[lean_obj::lean_export("_private.Lake.Load.Toml.0.Lake.LoadedLakeConfig.mkDefault", boxed)]
+pub fn loaded_lake_config_mk_default(env: &Obj) -> Obj {
+    loaded_lake_config_mk_default_o(env)
+}
+
 /// `Lake.loadLakeConfigCore path lakeEnv` (private), a `LogIO` computation: the system Lake
-/// configuration read and decoded (the generated `LakeConfig.decodeToml`, spec 016), its
-/// cache services validated into a map, the default and upload services chosen, and the default
-/// reservoir service added unless one is named `reservoir`.
-fn load_lake_config_core(path: Obj, env: &Obj, log: Obj) -> Obj {
+/// configuration read and decoded (the generated `LakeConfig.decodeToml`, spec 016; v4.37 decodes
+/// its cache services into a `CacheServiceMap` there), the default and upload services chosen,
+/// and the environment's Reservoir service added unless one is named `reservoir`.
+#[lean_obj::lean_export("_private.Lake.Load.Toml.0.Lake.loadLakeConfigCore", world, boxed)]
+pub fn load_lake_config_core(path: Obj, env: &Obj, log: Obj) -> Obj {
     let mut log = Log::of(log);
     let r = load_lake_config_core_go(path, env, &mut log);
     log.finish(r)
@@ -1383,57 +1389,14 @@ fn load_lake_config_core_go(path: Obj, env: &Obj, log: &mut Log) -> Result<Obj, 
     if !errs.is_empty() {
         return decode_errors(log, &ictx, &errs);
     }
-    let api_url = LString::cast_ref(field(env, 3)).clone();
-    let default_service =
-        crate::config::cache::reservoir_service(api_url.clone(), reservoir_name());
-    // `{}`: the empty NameMap, `mkNameMap`'s box(1).
-    let mut services = lake_mk_name_map(Obj::boxed(0));
-    for cfg in LArray::<Obj>::cast_ref(field(&config, 2)).iter() {
-        let name = LString::cast_ref(field(cfg, 0)).clone();
-        let validate = |log: &mut Log, key: &str, url: &Obj| -> Result<LString, Failed> {
-            let url = LString::cast_ref(url);
-            let s = url.as_str();
-            if s.is_empty() {
-                return Err(log.error(&format!(
-                    "cache service `{}` is missing field `{key}`",
-                    name.as_str()
-                )));
-            }
-            Ok(match s.strip_suffix('/') {
-                Some(t) => LString::new(t),
-                None => url.clone(),
-            })
-        };
-        let service = match cfg.ctor().expect("a CacheServiceConfig").u8(0) {
-            1 => {
-                let api = validate(log, "apiEndpoint", field(cfg, 1))?;
-                crate::config::cache::reservoir_service(api, LOption::some(name.clone().into_obj()))
-            }
-            2 => {
-                let art = validate(log, "artifactEndpoint", field(cfg, 2))?;
-                let rev = validate(log, "revisionEndpoint", field(cfg, 3))?;
-                crate::config::cache::download_service(
-                    art,
-                    rev,
-                    LOption::some(name.clone().into_obj()),
-                )
-            }
-            _ => {
-                return Err(log.error(&format!(
-                    "cache service `{}` is missing field `kind`",
-                    name.as_str()
-                )));
-            }
-        };
-        services =
-            lake_name_map_insert(Obj::boxed(0), services, simple_name(name.as_str()), service);
-    }
+    let services = field(&config, 2).clone();
+    let default_reservoir_service = env_reservoir_service_o(env);
     let find = |services: &Obj, n: &str| {
         option(lake_name_map_find(Obj::boxed(0), services, &simple_name(n)))
     };
     let default_name = LString::cast_ref(field(&config, 0)).clone();
     let default_cache_service = if default_name.as_str().is_empty() {
-        find(&services, "reservoir").unwrap_or_else(|| default_service.clone())
+        find(&services, "reservoir").unwrap_or_else(|| default_reservoir_service.clone())
     } else {
         match find(&services, default_name.as_str()) {
             Some(s) => s,
@@ -1459,41 +1422,238 @@ fn load_lake_config_core_go(path: Obj, env: &Obj, log: &mut Log) -> Result<Obj, 
             }
         }
     };
-    if find(&services, "reservoir").is_some() {
-        return Ok(loaded_lake_config(
-            config,
-            default_cache_service,
-            upload,
-            services,
-        ));
-    }
-    let services = lake_name_map_insert(
-        Obj::boxed(0),
-        services,
-        simple_name("reservoir"),
-        default_service,
-    );
-    let mut all: Vec<Obj> = LArray::<Obj>::cast_ref(field(&config, 2))
-        .iter()
-        .cloned()
-        .collect();
-    all.push(cache_service_config("reservoir", 1, api_url));
-    let config = Obj::new_ctor(
-        0,
-        [
-            field(&config, 0).clone(),
-            field(&config, 1).clone(),
-            LArray::from_vec(all).into_obj(),
-        ],
-        0,
-    )
-    .finish();
+    let services = if find(&services, "reservoir").is_some() {
+        services
+    } else {
+        services_insert(services, "reservoir", default_reservoir_service)
+    };
     Ok(loaded_lake_config(
         config,
         default_cache_service,
         upload,
         services,
     ))
+}
+
+// ----- Cache service decoders (v4.37): a `cache_service` table is an S3 or Reservoir service
+// configuration (both parametric in the service's name), a `CacheServiceMap` an array of them.
+
+/// `t.decode k ref` (`EDecodeM`): the key's value decoded (`decodeKeyval`), a missing key the
+/// error "missing required key: <k>" at `ref`.
+fn table_decode(t: &Obj, k: &Obj, r: &Obj, es: Obj, dec: &dyn Fn(Obj, Obj) -> Obj) -> Obj {
+    match table_find(t, k) {
+        None => throw_at(
+            r.clone(),
+            &format!("missing required key: {}", pp_key(k.clone()).as_str()),
+            es,
+        ),
+        Some(v) => decode_keyval(k, v, es, dec),
+    }
+}
+
+/// `CacheService.decodeTomlCore`'s `validateUrl name key url` (`DecodeM`): an empty URL is the
+/// error "cache service `{name}` is missing required key `{key}`" at `ref` (the URL kept); else
+/// the URL without one trailing `/`.
+fn validate_url(name: &str, key: &str, url: &LString, r: &Obj, es: Obj) -> (LString, Obj) {
+    let s = url.as_str();
+    if s.is_empty() {
+        let msg = format!("cache service `{name}` is missing required key `{key}`");
+        return (url.clone(), log_decode_error_at(es, r.clone(), &msg));
+    }
+    match s.strip_suffix('/') {
+        Some(t) => (LString::new(t), es),
+        None => (url.clone(), es),
+    }
+}
+
+/// `Lake.CacheService.decodeTomlCore name t ref` (v4.37): the service a `cache_service` table
+/// describes, of the kind its `type` names (else its required `kind`): a Reservoir service of its
+/// `apiEndpoint`, or an S3 download service of its `artifactEndpoint`, `revisionEndpoint` and
+/// `hasPackageScopes`, named `name`. The configuration's decode errors and empty endpoints fail
+/// it (`ensureDecode`: errors from before included).
+fn cache_service_decode_toml_core_o(name: LString, t: Obj, r: Obj, es: Obj) -> Obj {
+    // `(← t.decode? `type).getDM do t.decode `kind ref`
+    let (kind, es) = match bind(table_decode_opt(
+        &t,
+        &name_lit("type"),
+        es,
+        &cache_service_kind_decode_toml_o,
+    )) {
+        Err(e) => return e,
+        Ok((k, es)) => match LOption::<Obj>::cast_ref(&k).get() {
+            Some(k) => (k.clone(), es),
+            None => match bind(table_decode(
+                &t,
+                &name_lit("kind"),
+                &r,
+                es,
+                &cache_service_kind_decode_toml_o,
+            )) {
+                Err(e) => return e,
+                Ok(p) => p,
+            },
+        },
+    };
+    let service_name = || LOption::some(name.clone().into_obj());
+    let name_obj = name.clone().into_obj();
+    // `CacheServiceKind`: 0 `reservoir`, 1 `s3`.
+    if kind.unbox() == Some(0) {
+        let (cfg, es) = decoded(
+            crate::config::encoding::cache_service_reservoir_config_decode_toml(
+                &name_obj,
+                t,
+                LArray::from_obj(es),
+            ),
+        );
+        // A `CacheServiceReservoirConfig` is its `apiEndpoint`.
+        let (api, es) = validate_url(
+            name.as_str(),
+            "apiEndpoint",
+            LString::cast_ref(&cfg),
+            &r,
+            es,
+        );
+        ensure(
+            crate::config::cache::reservoir_service(api, service_name()),
+            es,
+        )
+    } else {
+        let (cfg, es) = decoded(
+            crate::config::encoding::cache_service_s3_config_decode_toml(
+                &name_obj,
+                t,
+                LArray::from_obj(es),
+            ),
+        );
+        let c = cfg.ctor().expect("a CacheServiceS3Config");
+        let (art, es) = validate_url(
+            name.as_str(),
+            "artifactEndpoint",
+            LString::cast_ref(c.field(0)),
+            &r,
+            es,
+        );
+        let (rev, es) = validate_url(
+            name.as_str(),
+            "revisionEndpoint",
+            LString::cast_ref(c.field(1)),
+            &r,
+            es,
+        );
+        let scopes = c.u8(0) != 0;
+        ensure(
+            crate::config::cache::download_service(art, rev, service_name(), scopes),
+            es,
+        )
+    }
+}
+
+/// `Lake.CacheService.decodeTomlCore name t ref` (v4.37).
+#[lean_obj::lean_export("Lake.CacheService.decodeTomlCore")]
+pub fn cache_service_decode_toml_core(name: LString, t: Obj, r: Syntax, es: Es) -> Res<Obj> {
+    res(cache_service_decode_toml_core_o(
+        name,
+        t,
+        r.into_obj(),
+        es.into_obj(),
+    ))
+}
+
+/// `Lake.CacheService.decodeToml t ref` (v4.37): the table's required `name`, then its service.
+fn cache_service_decode_toml_o(t: Obj, r: Obj, es: Obj) -> Obj {
+    match bind(table_decode(&t, &name_lit("name"), &r, es, &decode_string)) {
+        Err(e) => e,
+        Ok((name, es)) => cache_service_decode_toml_core_o(LString::from_obj(name), t, r, es),
+    }
+}
+
+/// `Lake.CacheService.decodeToml t ref` (v4.37).
+#[lean_obj::lean_export("Lake.CacheService.decodeToml")]
+pub fn cache_service_decode_toml(t: Obj, r: Syntax, es: Es) -> Res<Obj> {
+    res(cache_service_decode_toml_o(t, r.into_obj(), es.into_obj()))
+}
+
+/// `instance : DecodeToml CacheService`'s method (`instDecodeTomlCacheService._lam_0`, v4.37):
+/// the value's table decoded at the value.
+fn cache_service_value(v: Obj, es: Obj) -> Obj {
+    let r = value_ref(&v);
+    match bind(decode_table(v, es)) {
+        Ok((t, es)) => cache_service_decode_toml_o(t, r, es),
+        Err(e) => e,
+    }
+}
+
+/// `Lake.instDecodeTomlCacheService._lam_0 v` (v4.37).
+#[lean_obj::lean_export("Lake.instDecodeTomlCacheService._lam_0")]
+pub fn inst_decode_toml_cache_service_lam_0(v: Obj, es: Es) -> Res<Obj> {
+    res(cache_service_value(v, es.into_obj()))
+}
+
+/// `Lake.CacheServiceMap.decodeToml v` (v4.37): an array of `cache_service` tables, each one's
+/// service under its `name` (a later one of the same name replaces it); a table that fails is
+/// left out with its errors kept, and then the whole fails (`ensureDecode`).
+fn cache_service_map_decode_toml_o(v: Obj, es: Obj) -> Obj {
+    let (vs, mut es) = match bind(decode_value_array(v, es)) {
+        Err(e) => return e,
+        Ok(p) => p,
+    };
+    // `∅`: `mkNameMap`'s `box(1)`.
+    let mut map = lake_mk_name_map(Obj::boxed(0));
+    for v in LArray::<Obj>::cast_ref(&vs).iter() {
+        let r = value_ref(v);
+        let step = match bind(decode_table(v.clone(), es)) {
+            Err(e) => Err(e),
+            Ok((t, es)) => {
+                match bind(table_decode(&t, &name_lit("name"), &r, es, &decode_string)) {
+                    Err(e) => Err(e),
+                    Ok((name, es)) => {
+                        let name = LString::from_obj(name);
+                        match bind(cache_service_decode_toml_core_o(name.clone(), t, r, es)) {
+                            Err(e) => Err(e),
+                            Ok((service, es)) => {
+                                Ok((services_insert(map.clone(), name.as_str(), service), es))
+                            }
+                        }
+                    }
+                }
+            }
+        };
+        match step {
+            Ok((m, e)) => {
+                map = m;
+                es = e;
+            }
+            // `tryDecodeD map`: the map as it was, the errors kept.
+            Err(e) => es = errors_of(&e),
+        }
+    }
+    ensure(map, es)
+}
+
+/// `Lake.CacheServiceMap.decodeToml v` (v4.37).
+#[lean_obj::lean_export("Lake.CacheServiceMap.decodeToml")]
+pub fn cache_service_map_decode_toml(v: Obj, es: Es) -> Res<Obj> {
+    res(cache_service_map_decode_toml_o(v, es.into_obj()))
+}
+
+lean_obj::import! {
+    pap fn s3_config_decode_toml_pap(name: Obj) -> lean_obj::closure::Closure = "l_Lake_CacheServiceS3Config_decodeToml___boxed" / 3;
+    pap fn reservoir_config_decode_toml_pap(name: Obj) -> lean_obj::closure::Closure = "l_Lake_CacheServiceReservoirConfig_decodeToml___boxed" / 3;
+    pap fn decode_table_value_pap(alpha: Obj, decode: Obj) -> lean_obj::closure::Closure = "l_Lake_decodeTableValue" / 4;
+}
+
+/// `Lake.CacheServiceS3Config.instDecodeToml name` (v4.37): its decoder of a table value.
+#[lean_obj::lean_export("Lake.CacheServiceS3Config.instDecodeToml")]
+pub fn cache_service_s3_config_inst_decode_toml(name: Obj) -> Obj {
+    let dec = s3_config_decode_toml_pap(name).into_obj();
+    decode_table_value_pap(Obj::boxed(0), dec).into_obj()
+}
+
+/// `Lake.CacheServiceReservoirConfig.instDecodeToml name` (v4.37): its decoder of a table value.
+#[lean_obj::lean_export("Lake.CacheServiceReservoirConfig.instDecodeToml")]
+pub fn cache_service_reservoir_config_inst_decode_toml(name: Obj) -> Obj {
+    let dec = reservoir_config_decode_toml_pap(name).into_obj();
+    decode_table_value_pap(Obj::boxed(0), dec).into_obj()
 }
 
 // ----- The ports' typed signatures
@@ -1750,6 +1910,19 @@ pub fn inst_decode_toml_dependency() -> Obj {
 #[lean_obj::lean_export("Lake.instDecodeTomlCacheServiceKind", module = "Lake.Load.Toml")]
 pub fn inst_decode_toml_cache_service_kind() -> Obj {
     decoder(cache_service_kind_decode_toml_o)
+}
+
+/// `instance : DecodeToml CacheService := ⟨fun v => do CacheService.decodeToml (← v.decodeTable)
+/// v.ref⟩` (v4.37).
+#[lean_obj::lean_export("Lake.instDecodeTomlCacheService", module = "Lake.Load.Toml")]
+pub fn inst_decode_toml_cache_service() -> Obj {
+    decoder(cache_service_value)
+}
+
+/// `instance : DecodeToml CacheServiceMap := ⟨CacheServiceMap.decodeToml⟩` (v4.37).
+#[lean_obj::lean_export("Lake.instDecodeTomlCacheServiceMap", module = "Lake.Load.Toml")]
+pub fn inst_decode_toml_cache_service_map() -> Obj {
+    decoder(cache_service_map_decode_toml_o)
 }
 
 // ----- What the generated configuration decoders (`gen/decoders.rs`, the generated constants'
@@ -2076,8 +2249,7 @@ pub mod lean_consts {
         pap fn p_l_lake_backend_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_Backend_decodeToml" / 2;
         pap fn p_l_lake_buildtype_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_BuildType_decodeToml" / 2;
         pap fn p_l_lake_cacheconfig_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_CacheConfig_decodeToml" / 2;
-        pap fn p_l_lake_cacheserviceconfig_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_CacheServiceConfig_decodeToml" / 2;
-        pap fn p_l_lake_cacheservicekind_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_CacheServiceKind_decodeToml" / 2;
+        pap fn p_l_lake_cacheservicemap_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_CacheServiceMap_decodeToml" / 2;
         pap fn p_l_lake_decodefieldcore_boxed_5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_decodeFieldCore___boxed" / 9;
         pap fn p_l_lake_decodeleanoptions_0() -> lean_obj::closure::Closure = "l_Lake_decodeLeanOptions" / 2;
         pap fn p_l_lake_decodetablevalue_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_decodeTableValue" / 4;
@@ -2096,11 +2268,6 @@ pub mod lean_consts {
         pub static G_L_LAKE_CACHECONFIG_DEFAULTSERVICE_PROJ: lean_obj::Obj = "l_Lake_CacheConfig_defaultService___proj";
         pub static G_L_LAKE_CACHECONFIG_DEFAULTUPLOADSERVICE_PROJ: lean_obj::Obj = "l_Lake_CacheConfig_defaultUploadService___proj";
         pub static G_L_LAKE_CACHECONFIG_SERVICES_PROJ: lean_obj::Obj = "l_Lake_CacheConfig_services___proj";
-        pub static G_L_LAKE_CACHESERVICECONFIG_APIENDPOINT_PROJ: lean_obj::Obj = "l_Lake_CacheServiceConfig_apiEndpoint___proj";
-        pub static G_L_LAKE_CACHESERVICECONFIG_ARTIFACTENDPOINT_PROJ: lean_obj::Obj = "l_Lake_CacheServiceConfig_artifactEndpoint___proj";
-        pub static G_L_LAKE_CACHESERVICECONFIG_KIND_PROJ: lean_obj::Obj = "l_Lake_CacheServiceConfig_kind___proj";
-        pub static G_L_LAKE_CACHESERVICECONFIG_NAME_PROJ: lean_obj::Obj = "l_Lake_CacheServiceConfig_name___proj";
-        pub static G_L_LAKE_CACHESERVICECONFIG_REVISIONENDPOINT_PROJ: lean_obj::Obj = "l_Lake_CacheServiceConfig_revisionEndpoint___proj";
         pub static G_L_LAKE_LAKECONFIG_CACHE_PROJ: lean_obj::Obj = "l_Lake_LakeConfig_cache___proj";
         pub static G_L_LAKE_LEANCONFIG_ALLOWNONMODULES_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_allowNonModules___proj";
         pub static G_L_LAKE_LEANCONFIG_BACKEND_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_backend___proj";
@@ -2126,10 +2293,6 @@ pub mod lean_consts {
         let v4_x_1 = obj(p_l_lake_cacheconfig_decodetoml_0());
         obj(p_l_lake_decodetablevalue_2(boxed(0), v4_x_1.clone()))
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.CacheServiceConfig.instDecodeToml", module = "Lake.Load.Toml")] pub c_l_lake_cacheserviceconfig_instdecodetoml "Lake.CacheServiceConfig.instDecodeToml" = {
-        let v6_x_1 = obj(p_l_lake_cacheserviceconfig_decodetoml_0());
-        obj(p_l_lake_decodetablevalue_2(boxed(0), v6_x_1.clone()))
-    } }
     lean_obj::lean_const! { pub(crate) c_l_lake_dependencysrc_decodetoml_closed_7 "Lake.DependencySrc.decodeToml._closed_7" = { let x_1 = s("type"); f_l_lean_name_mkstr1(x_1.clone()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lake.LakeConfig.instDecodeToml", module = "Lake.Load.Toml")] pub c_l_lake_lakeconfig_instdecodetoml "Lake.LakeConfig.instDecodeToml" = {
         let v265_x_1 = obj(p_l_lake_lakeconfig_decodetoml_0());
@@ -2147,20 +2310,19 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo", module = "Lake.Load.Toml")] pub c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo" = {
         let v418_x_1 = boxed(1);
         let v417_x_1 = G_L_LAKE_CACHECONFIG_DEFAULTSERVICE_PROJ.get().clone();
-        let v417_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
+        let v417_x_2 = c_l_private_lake_load_toml_0_lake_cacheservices3config_instconfigtomlinfo_redarg_closed_11();
         let v417_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_6();
         let v418_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v417_x_3.clone(), v417_x_2.clone(), v417_x_1.clone()));
         let v418_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_6();
         let v411_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v418_x_3.clone(), v418_x_2.clone(), v418_x_1.clone());
         let v419_x_1 = G_L_LAKE_CACHECONFIG_DEFAULTUPLOADSERVICE_PROJ.get().clone();
-        let v419_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
+        let v419_x_2 = c_l_private_lake_load_toml_0_lake_cacheservices3config_instconfigtomlinfo_redarg_closed_11();
         let v419_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_4();
         let v411_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v419_x_3.clone(), v419_x_2.clone(), v419_x_1.clone()));
         let v411_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_4();
         let v414_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v411_x_3.clone(), v411_x_2.clone(), v411_x_1.clone());
         let v413_x_1 = G_L_LAKE_CACHECONFIG_SERVICES_PROJ.get().clone();
-        let v409_x_1 = c_l_lake_cacheserviceconfig_instdecodetoml();
-        let v412_x_1 = obj(p_l_lake_toml_value_decodearray_2(boxed(0), v409_x_1.clone()));
+        let v412_x_1 = obj(p_l_lake_cacheservicemap_decodetoml_0());
         let v413_x_2 = obj(p_l_lake_decodetoml_2(boxed(0), v412_x_1.clone()));
         let v413_x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_2();
         let v414_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v413_x_3.clone(), v413_x_2.clone(), v413_x_1.clone()));
@@ -2179,70 +2341,11 @@ pub mod lean_consts {
         let x_1 = s("defaultService");
         f_l_lean_name_mkstr1(x_1.clone())
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo", module = "Lake.Load.Toml")] pub c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo" = {
-        let v422_x_1 = boxed(1);
-        let v421_x_1 = G_L_LAKE_CACHESERVICECONFIG_NAME_PROJ.get().clone();
-        let v421_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
-        let v421_x_3 = c_l_lake_leanoption_decodetoml_closed_5();
-        let v422_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v421_x_3.clone(), v421_x_2.clone(), v421_x_1.clone()));
-        let v422_x_3 = c_l_lake_leanoption_decodetoml_closed_5();
-        let v424_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v422_x_3.clone(), v422_x_2.clone(), v422_x_1.clone());
-        let v423_x_1 = G_L_LAKE_CACHESERVICECONFIG_KIND_PROJ.get().clone();
-        let v423_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_12();
-        let v423_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_8();
-        let v424_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v423_x_3.clone(), v423_x_2.clone(), v423_x_1.clone()));
-        let v424_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_8();
-        let v426_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v424_x_3.clone(), v424_x_2.clone(), v424_x_1.clone());
-        let v425_x_1 = G_L_LAKE_CACHESERVICECONFIG_KIND_PROJ.get().clone();
-        let v425_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_12();
-        let v425_x_3 = c_l_lake_dependencysrc_decodetoml_closed_7();
-        let v426_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v425_x_3.clone(), v425_x_2.clone(), v425_x_1.clone()));
-        let v426_x_3 = c_l_lake_dependencysrc_decodetoml_closed_7();
-        let v428_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v426_x_3.clone(), v426_x_2.clone(), v426_x_1.clone());
-        let v427_x_1 = G_L_LAKE_CACHESERVICECONFIG_APIENDPOINT_PROJ.get().clone();
-        let v427_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
-        let v427_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_6();
-        let v428_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v427_x_3.clone(), v427_x_2.clone(), v427_x_1.clone()));
-        let v428_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_6();
-        let v430_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v428_x_3.clone(), v428_x_2.clone(), v428_x_1.clone());
-        let v429_x_1 = G_L_LAKE_CACHESERVICECONFIG_ARTIFACTENDPOINT_PROJ.get().clone();
-        let v429_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
-        let v429_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_4();
-        let v430_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v429_x_3.clone(), v429_x_2.clone(), v429_x_1.clone()));
-        let v430_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_4();
-        let v432_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v430_x_3.clone(), v430_x_2.clone(), v430_x_1.clone());
-        let v431_x_1 = G_L_LAKE_CACHESERVICECONFIG_REVISIONENDPOINT_PROJ.get().clone();
-        let v431_x_2 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
-        let v431_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_2();
-        let v432_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v431_x_3.clone(), v431_x_2.clone(), v431_x_1.clone()));
-        let v432_x_3 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_2();
-        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v432_x_3.clone(), v432_x_2.clone(), v432_x_1.clone())
-    } }
-    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_0 "_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_0" = {
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_cacheservices3config_instconfigtomlinfo_redarg_closed_1 "_private.Lake.Load.Toml.0.Lake.CacheServiceS3Config.instConfigTomlInfo._redArg._closed_1" = {
         obj(p_l_lake_toml_value_decodestring_0())
     } }
-    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_12 "_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_12" = {
-        let x_1 = obj(p_l_lake_cacheservicekind_decodetoml_0());
-        obj(p_l_lake_decodetoml_2(boxed(0), x_1.clone()))
-    } }
-    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_2 "_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_2" = {
-        let x_1 = s("revisionEndpoint");
-        f_l_lean_name_mkstr1(x_1.clone())
-    } }
-    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_4 "_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_4" = {
-        let x_1 = s("artifactEndpoint");
-        f_l_lean_name_mkstr1(x_1.clone())
-    } }
-    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_6 "_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_6" = {
-        let x_1 = s("apiEndpoint");
-        f_l_lean_name_mkstr1(x_1.clone())
-    } }
-    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_8 "_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_8" = {
-        let x_1 = s("kind");
-        f_l_lean_name_mkstr1(x_1.clone())
-    } }
-    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9 "_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_9" = {
-        let x_1 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_0();
+    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_cacheservices3config_instconfigtomlinfo_redarg_closed_11 "_private.Lake.Load.Toml.0.Lake.CacheServiceS3Config.instConfigTomlInfo._redArg._closed_11" = {
+        let x_1 = c_l_private_lake_load_toml_0_lake_cacheservices3config_instconfigtomlinfo_redarg_closed_1();
         obj(p_l_lake_decodetoml_2(boxed(0), x_1.clone()))
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.Load.Toml.0.Lake.LakeConfig.instConfigTomlInfo", module = "Lake.Load.Toml")] pub c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo "_private.Lake.Load.Toml.0.Lake.LakeConfig.instConfigTomlInfo" = {
@@ -2442,7 +2545,7 @@ pub mod lean_consts {
         obj(p_l_lake_decodetoml_2(boxed(0), x_1.clone()))
     } }
     lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_46" = {
-        let v452_x_1 = c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_0();
+        let v452_x_1 = c_l_private_lake_load_toml_0_lake_cacheservices3config_instconfigtomlinfo_redarg_closed_1();
         let x_1 = obj(p_l_lake_toml_value_decodearray_2(boxed(0), v452_x_1.clone()));
         obj(p_l_lake_decodetoml_2(boxed(0), x_1.clone()))
     } }

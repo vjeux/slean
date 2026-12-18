@@ -72,8 +72,10 @@ lean_obj::global! {
 }
 
 lean_obj::global! {
+    pub static PACKAGE_ARTIFACT_CACHE: Name = "l_Lake_Package_artifactCacheFacet";
     pub static PACKAGE_EXTRA_DEP: Name = "l_Lake_Package_extraDepFacet";
     pub static PACKAGE_GIT_HUB_RELEASE: Name = "l_Lake_Package_gitHubReleaseFacet";
+    pub static PACKAGE_OPT_ARTIFACT_CACHE: Name = "l_Lake_Package_optArtifactCacheFacet";
     pub static PACKAGE_OPT_BUILD_CACHE: Name = "l_Lake_Package_optBuildCacheFacet";
     pub static PACKAGE_OPT_GIT_HUB_RELEASE: Name = "l_Lake_Package_optGitHubReleaseFacet";
     pub static PACKAGE_OPT_RESERVOIR_BARREL: Name = "l_Lake_Package_optReservoirBarrelFacet";
@@ -146,7 +148,9 @@ facet_infos!(module_key, MODULE_KEYWORD.get().clone();
 );
 
 facet_infos!(package_key, PACKAGE_KEYWORD.get().clone();
+    #[lean_obj::lean_export("Lake.Package.artifactCache")] package_artifact_cache => PACKAGE_ARTIFACT_CACHE,
     #[lean_obj::lean_export("Lake.Package.buildCache")] package_build_cache => PACKAGE_BUILD_CACHE, #[lean_obj::lean_export("Lake.Package.extraDep")] package_extra_dep => PACKAGE_EXTRA_DEP,
+    #[lean_obj::lean_export("Lake.Package.optArtifactCache")] package_opt_artifact_cache => PACKAGE_OPT_ARTIFACT_CACHE,
     #[lean_obj::lean_export("Lake.Package.gitHubRelease")] package_git_hub_release => PACKAGE_GIT_HUB_RELEASE,
     #[lean_obj::lean_export("Lake.Package.optBuildCache")] package_opt_build_cache => PACKAGE_OPT_BUILD_CACHE,
     #[lean_obj::lean_export("Lake.Package.optGitHubRelease")] package_opt_git_hub_release => PACKAGE_OPT_GIT_HUB_RELEASE,

@@ -134,12 +134,13 @@ pub fn is_root(pkg: &Obj) -> bool {
 // ----- The package's configuration as `Package` accessors.
 //
 // A `Package` holds `wsIdx`, `baseName`, `keyName`, `origName`, `dir` (4), `relDir`, `config`
-// (6), …, `scope` (10), `remoteUrl` (11), …, `buildArchive` (21). Its `PackageConfig` holds
-// `toLeanConfig` (1), `extraDepTargets` (2), `moreGlobalServerArgs` (3), `buildDir` (5),
-// `nativeLibDir` (7), `releaseRepo` (10), `testDriverArgs` (13), `lintDriverArgs` (15),
-// `version` (16), `versionTags` (17), `description` (18), `keywords` (19), `homepage` (20),
-// `license` (21), `licenseFiles` (22), `readmeFile` (23), `enableArtifactCache?` (24) and
-// `restoreAllArtifacts?` (25), then the bytes `bootstrap`, `precompileModules`,
+// (6), …, `scope` (10), `remoteUrl` (11), …, `cacheServices` (18, v4.37), …, `buildArchive`
+// (22). Its `PackageConfig` holds `toLeanConfig` (1), `extraDepTargets` (2),
+// `moreGlobalServerArgs` (3), `buildDir` (5), `nativeLibDir` (7), `releaseRepo` (10),
+// `downloadCacheService?` (12, v4.37), `testDriverArgs` (14), `lintDriverArgs` (16), `version`
+// (17), `versionTags` (18), `description` (19), `keywords` (20), `homepage` (21), `license`
+// (22), `licenseFiles` (23), `readmeFile` (24), `enableArtifactCache?` (25) and
+// `restoreAllArtifacts?` (26), then the bytes `bootstrap`, `precompileModules`,
 // `preferReleaseBuild`, `reservoir`, `libPrefixOnWindows`, `allowImportAll` and
 // `fixedToolchain`. Its `LeanConfig` holds `leanOptions`, `moreLeanArgs`, `weakLeanArgs`,
 // `moreLeancArgs`, `moreServerOptions`, `weakLeancArgs`, `moreLinkObjs`, `moreLinkLibs`,
@@ -160,7 +161,7 @@ lean_obj::import! {
     fn lean_options_append_array(self0: LeanOptions, opts1: &LArray<Obj>) -> LeanOptions = "l_Lean_LeanOptions_appendArray";
 }
 
-const PKG_OBJECTS: usize = 28;
+const PKG_OBJECTS: usize = 29;
 const LEAN_OBJECTS: usize = 13;
 
 fn cfg(pkg: &Obj) -> &Obj {
@@ -203,31 +204,31 @@ macro_rules! cfg_fields {
 
 cfg_fields! {
     /// `Lake.Package.description`.
-    #[lean_obj::lean_export("Lake.Package.description", boxed)] description -> LString = cfg(18);
+    #[lean_obj::lean_export("Lake.Package.description", boxed)] description -> LString = cfg(19);
     /// `Lake.Package.homepage`.
-    #[lean_obj::lean_export("Lake.Package.homepage", boxed)] homepage -> LString = cfg(20);
+    #[lean_obj::lean_export("Lake.Package.homepage", boxed)] homepage -> LString = cfg(21);
     /// `Lake.Package.license`.
-    #[lean_obj::lean_export("Lake.Package.license", boxed)] license -> LString = cfg(21);
+    #[lean_obj::lean_export("Lake.Package.license", boxed)] license -> LString = cfg(22);
     /// `Lake.Package.keywords`.
-    #[lean_obj::lean_export("Lake.Package.keywords", boxed)] keywords -> LArray<LString> = cfg(19);
+    #[lean_obj::lean_export("Lake.Package.keywords", boxed)] keywords -> LArray<LString> = cfg(20);
     /// `Lake.Package.extraDepTargets`.
     #[lean_obj::lean_export("Lake.Package.extraDepTargets", boxed)] extra_dep_targets -> LArray<Name> = cfg(2);
     /// `Lake.Package.moreGlobalServerArgs`.
     #[lean_obj::lean_export("Lake.Package.moreGlobalServerArgs", boxed)] more_global_server_args -> LArray<LString> = cfg(3);
     /// `Lake.Package.testDriverArgs`.
-    #[lean_obj::lean_export("Lake.Package.testDriverArgs", boxed)] test_driver_args -> LArray<LString> = cfg(13);
+    #[lean_obj::lean_export("Lake.Package.testDriverArgs", boxed)] test_driver_args -> LArray<LString> = cfg(14);
     /// `Lake.Package.lintDriverArgs`.
-    #[lean_obj::lean_export("Lake.Package.lintDriverArgs", boxed)] lint_driver_args -> LArray<LString> = cfg(15);
+    #[lean_obj::lean_export("Lake.Package.lintDriverArgs", boxed)] lint_driver_args -> LArray<LString> = cfg(16);
     /// `Lake.Package.version`.
-    #[lean_obj::lean_export("Lake.Package.version", boxed)] version -> Obj = cfg(16);
+    #[lean_obj::lean_export("Lake.Package.version", boxed)] version -> Obj = cfg(17);
     /// `Lake.Package.versionTags`.
-    #[lean_obj::lean_export("Lake.Package.versionTags", boxed)] version_tags -> Obj = cfg(17);
+    #[lean_obj::lean_export("Lake.Package.versionTags", boxed)] version_tags -> Obj = cfg(18);
     /// `Lake.Package.releaseRepo?`.
     #[lean_obj::lean_export("Lake.Package.releaseRepo?", boxed)] release_repo_q -> LOption<LString> = cfg(10);
     /// `Lake.Package.enableArtifactCache?`.
-    #[lean_obj::lean_export("Lake.Package.enableArtifactCache?", boxed)] enable_artifact_cache_q -> LOption<Boxed<bool>> = cfg(24);
+    #[lean_obj::lean_export("Lake.Package.enableArtifactCache?", boxed)] enable_artifact_cache_q -> LOption<Boxed<bool>> = cfg(25);
     /// `Lake.Package.restoreAllArtifacts?`.
-    #[lean_obj::lean_export("Lake.Package.restoreAllArtifacts?", boxed)] restore_all_artifacts_q -> LOption<Boxed<bool>> = cfg(25);
+    #[lean_obj::lean_export("Lake.Package.restoreAllArtifacts?", boxed)] restore_all_artifacts_q -> LOption<Boxed<bool>> = cfg(26);
     /// `Lake.Package.moreLeanArgs`.
     #[lean_obj::lean_export("Lake.Package.moreLeanArgs", boxed)] more_lean_args -> LArray<LString> = lean_cfg(1);
     /// `Lake.Package.weakLeanArgs`.
@@ -300,6 +301,35 @@ pub fn backend(pkg: &Obj) -> u8 {
 #[lean_obj::lean_export("Lake.Package.isPlatformIndependent", boxed)]
 pub fn is_platform_independent(pkg: Obj) -> bool {
     platform_independent(&pkg).get().is_some_and(|b| b.get())
+}
+
+/// `Lake.Package.downloadCacheService?` (v4.37): the package's `downloadCacheService?`
+/// configuration (a `CacheServiceName` is its string).
+#[lean_obj::lean_export("Lake.Package.downloadCacheService?")]
+pub fn download_cache_service_q(pkg: Obj) -> LOption<LString> {
+    LOption::<LString>::cast_ref(field(cfg(&pkg), 12)).clone()
+}
+
+/// `Lake.Internal.cacheToolchain pkg toolchain` (v4.37, for internal use): none for a package
+/// with a fixed toolchain or a bootstrapped one, else `toolchain`.
+#[lean_obj::lean_export("Lake.Internal.cacheToolchain", boxed)]
+pub fn internal_cache_toolchain(pkg: &Obj, toolchain: &Obj) -> Obj {
+    if fixed_toolchain(pkg) || bootstrap(pkg) {
+        crate::config::cache::cache_toolchain_none()
+    } else {
+        toolchain.clone()
+    }
+}
+
+/// `Lake.Internal.cachePlatform pkg platform` (v4.37, for internal use): none for a
+/// platform-independent package, else `platform`.
+#[lean_obj::lean_export("Lake.Internal.cachePlatform", boxed)]
+pub fn internal_cache_platform(pkg: Obj, platform: &Obj) -> Obj {
+    if is_platform_independent(pkg) {
+        crate::config::cache::cache_platform_none()
+    } else {
+        platform.clone()
+    }
 }
 
 /// `Lake.Package.leanOptions`: the configuration's options as `LeanOptions`.
@@ -399,7 +429,7 @@ pub fn rel_lake_dir_red_arg() -> FilePath {
 /// `Lake.Package.buildArchiveFile`: the build archive in the Lake directory.
 #[lean_obj::lean_export("Lake.Package.buildArchiveFile")]
 pub fn build_archive_file(pkg: Obj) -> FilePath {
-    let archive = LString::cast_ref(field(&pkg, 21)).as_str().to_string();
+    let archive = LString::cast_ref(field(&pkg, 22)).as_str().to_string();
     under(lake_dir(pkg), &archive)
 }
 
@@ -436,7 +466,7 @@ pub fn shared_lib_dir(pkg: Obj) -> FilePath {
 /// `Lake.Package.relLicenseFiles`: the configured license files, normalized.
 #[lean_obj::lean_export("Lake.Package.relLicenseFiles")]
 pub fn rel_license_files(pkg: Obj) -> LArray<FilePath> {
-    let files = LArray::<FilePath>::cast_ref(field(cfg(&pkg), 22));
+    let files = LArray::<FilePath>::cast_ref(field(cfg(&pkg), 23));
     LArray::from_vec(files.iter().map(|f| normalize(f.clone())).collect())
 }
 
@@ -455,7 +485,7 @@ pub fn license_files(pkg: Obj) -> LArray<FilePath> {
 /// `Lake.Package.relReadmeFile`: the configured readme, normalized.
 #[lean_obj::lean_export("Lake.Package.relReadmeFile")]
 pub fn rel_readme_file(pkg: Obj) -> FilePath {
-    normalize(fp(field(cfg(&pkg), 23)))
+    normalize(fp(field(cfg(&pkg), 24)))
 }
 
 /// `Lake.Package.readmeFile`: the readme in the package directory.
@@ -526,7 +556,7 @@ pub fn inst_inhabited_package() -> Obj {
             LString::new(&format!("[anonymous]-{}.tar.gz", target.as_str())).into_obj()
         }
     };
-    let (test_driver, lint_driver) = (c.field(12).clone(), c.field(14).clone());
+    let (test_driver, lint_driver) = (c.field(13).clone(), c.field(15).clone());
     let anon = || Obj::boxed(0);
     let empty = || LString::new("").into_obj();
     let arr = || LArray::<Obj>::new().into_obj();
@@ -548,9 +578,10 @@ pub fn inst_inhabited_package() -> Obj {
         arr(),
         arr(),
         arr(),
-        // `targetDeclMap` and `scripts`: empty maps, the tree's `leaf`
+        // `targetDeclMap`, `cacheServices` (v4.37) and `scripts`: empty maps, the tree's `leaf`
         Obj::boxed(1),
         arr(),
+        Obj::boxed(1),
         Obj::boxed(1),
         arr(),
         arr(),
@@ -710,9 +741,9 @@ pub mod lean_consts {
         let x_10 = x_6.clone();
         let x_11 = x_6.clone();
         let x_12 = x_19.clone();
-        let x_13 = x_5.ctor().expect("a constructor object").field(12).clone();
-        let x_14 = x_5.ctor().expect("a constructor object").field(14).clone();
-        ctor(0, [x_1.clone(), x_2.clone(), x_3.clone(), x_2.clone(), x_4.clone(), x_4.clone(), x_5.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_8.clone(), x_9.clone(), x_7.clone(), x_11.clone(), x_10.clone(), x_12.clone(), x_13.clone(), x_14.clone()], 0).finish()
+        let x_13 = x_5.ctor().expect("a constructor object").field(13).clone();
+        let x_14 = x_5.ctor().expect("a constructor object").field(15).clone();
+        ctor(0, [x_1.clone(), x_2.clone(), x_3.clone(), x_2.clone(), x_4.clone(), x_4.clone(), x_5.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_8.clone(), x_9.clone(), x_7.clone(), x_7.clone(), x_11.clone(), x_10.clone(), x_12.clone(), x_13.clone(), x_14.clone()], 0).finish()
         }
         _ => {
         let x_20 = c_l_lake_instinhabitedpackage_default_closed_9();
@@ -722,9 +753,9 @@ pub mod lean_consts {
         let x_10 = x_6.clone();
         let x_11 = x_6.clone();
         let x_12 = x_20.clone();
-        let x_13 = x_5.ctor().expect("a constructor object").field(12).clone();
-        let x_14 = x_5.ctor().expect("a constructor object").field(14).clone();
-        ctor(0, [x_1.clone(), x_2.clone(), x_3.clone(), x_2.clone(), x_4.clone(), x_4.clone(), x_5.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_8.clone(), x_9.clone(), x_7.clone(), x_11.clone(), x_10.clone(), x_12.clone(), x_13.clone(), x_14.clone()], 0).finish()
+        let x_13 = x_5.ctor().expect("a constructor object").field(13).clone();
+        let x_14 = x_5.ctor().expect("a constructor object").field(15).clone();
+        ctor(0, [x_1.clone(), x_2.clone(), x_3.clone(), x_2.clone(), x_4.clone(), x_4.clone(), x_5.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_8.clone(), x_9.clone(), x_7.clone(), x_7.clone(), x_11.clone(), x_10.clone(), x_12.clone(), x_13.clone(), x_14.clone()], 0).finish()
         }
         }
         }
@@ -742,9 +773,9 @@ pub mod lean_consts {
         let x_10 = x_6.clone();
         let x_11 = x_6.clone();
         let x_12 = x_19.clone();
-        let x_13 = x_5.ctor().expect("a constructor object").field(12).clone();
-        let x_14 = x_5.ctor().expect("a constructor object").field(14).clone();
-        ctor(0, [x_1.clone(), x_2.clone(), x_3.clone(), x_2.clone(), x_4.clone(), x_4.clone(), x_5.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_8.clone(), x_9.clone(), x_7.clone(), x_11.clone(), x_10.clone(), x_12.clone(), x_13.clone(), x_14.clone()], 0).finish()
+        let x_13 = x_5.ctor().expect("a constructor object").field(13).clone();
+        let x_14 = x_5.ctor().expect("a constructor object").field(15).clone();
+        ctor(0, [x_1.clone(), x_2.clone(), x_3.clone(), x_2.clone(), x_4.clone(), x_4.clone(), x_5.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_8.clone(), x_9.clone(), x_7.clone(), x_7.clone(), x_11.clone(), x_10.clone(), x_12.clone(), x_13.clone(), x_14.clone()], 0).finish()
         }
         _ => {
         let x_20 = c_l_lake_instinhabitedpackage_default_closed_9();
@@ -754,9 +785,9 @@ pub mod lean_consts {
         let x_10 = x_6.clone();
         let x_11 = x_6.clone();
         let x_12 = x_20.clone();
-        let x_13 = x_5.ctor().expect("a constructor object").field(12).clone();
-        let x_14 = x_5.ctor().expect("a constructor object").field(14).clone();
-        ctor(0, [x_1.clone(), x_2.clone(), x_3.clone(), x_2.clone(), x_4.clone(), x_4.clone(), x_5.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_8.clone(), x_9.clone(), x_7.clone(), x_11.clone(), x_10.clone(), x_12.clone(), x_13.clone(), x_14.clone()], 0).finish()
+        let x_13 = x_5.ctor().expect("a constructor object").field(13).clone();
+        let x_14 = x_5.ctor().expect("a constructor object").field(15).clone();
+        ctor(0, [x_1.clone(), x_2.clone(), x_3.clone(), x_2.clone(), x_4.clone(), x_4.clone(), x_5.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_4.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_6.clone(), x_8.clone(), x_9.clone(), x_7.clone(), x_7.clone(), x_11.clone(), x_10.clone(), x_12.clone(), x_13.clone(), x_14.clone()], 0).finish()
         }
         }
         }

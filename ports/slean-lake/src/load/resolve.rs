@@ -10,7 +10,7 @@
 //! `lakeConfig`, `lakeCache`, `lakeArgs?`, `packages`, `packageMap`, `facetConfigs` (0–6). A
 //! `Package` holds `wsIdx` (0), `baseName` (1), `keyName` (2), `dir` (4), `relDir` (5), `config`
 //! (6), `relConfigFile` (8), `relManifestFile` (9), `depConfigs` (12), `depIdxs` (13), `depPkgs`
-//! (14) and `postUpdateHooks` (20) among its 24 fields. A `Dependency`: `name`, `scope`,
+//! (14) and `postUpdateHooks` (21) among its 25 fields. A `Dependency`: `name`, `scope`,
 //! `version`, `src?`, `opts`; its `src?`, a `DependencySrc`: 0 `path dir` (+ `copy`), 1 `git url
 //! rev? subDir?`. A `MaterializedDep`: `pkgDir`, `relPkgDir`, `remoteUrl`, `manifest?` (an
 //! `Except IO.Error Manifest`), `manifestEntry`. A `PackageEntry`: `name`, `scope`,
@@ -1098,7 +1098,7 @@ fn write_manifest(ws: &Obj, entries: &Obj) -> Result<(), IoError> {
 /// `Lake.Package.runPostUpdateHooks pkg`, in `LakeT LoggerIO` (`ctx` is the `Lake.Context`): each
 /// hook runs in `LakeT LogIO`, its log replayed.
 fn run_post_update_hooks(lg: &Logger, pkg: &Obj, ctx: &Obj) -> Lio<()> {
-    let hooks = array(field(pkg, 20));
+    let hooks = array(field(pkg, 21));
     if hooks.is_empty() {
         return Ok(());
     }

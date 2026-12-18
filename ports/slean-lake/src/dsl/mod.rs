@@ -3,6 +3,7 @@
 
 pub mod attributes;
 pub mod attributes_core;
+pub mod cache_service;
 pub mod config;
 pub mod decl_util;
 pub mod extensions;

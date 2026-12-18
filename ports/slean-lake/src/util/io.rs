@@ -99,6 +99,69 @@ pub fn write_bin_file_if_new(
     Ok(())
 }
 
+/// `Lake.publishFileIfNew src dst` (private, v4.37): `src` atomically renamed to `dst`
+/// (`IO.FS.renameIfNew`); when `dst` exists, it is left unchanged and `src` removed (a failed
+/// removal ignored).
+#[lean_obj::lean_export("_private.Lake.Util.IO.0.Lake.publishFileIfNew", io, boxed)]
+pub fn publish_file_if_new(src: &FilePath, dst: &FilePath) -> Result<(), IoError> {
+    match lean_types::externs::init::system::io::rename_if_new(src, dst) {
+        Ok(_) => Ok(()),
+        Err(e) => {
+            if !slean_init::system::init::system::io::path_exists(dst) {
+                return Err(e);
+            }
+            drop(lean_types::externs::init::system::io::remove_file(src));
+            Ok(())
+        }
+    }
+}
+
+/// `IO.FS.Mode.readWrite`.
+const READ_WRITE: u8 = 3;
+
+/// `Lake.writeBinFileAtomicIfNew path content` (v4.37): the file at `path` with all of `content`,
+/// in one atomic operation: written under its lock to `path.part.tmp` (created if new), which is
+/// then renamed to `path` without replacing it. An existing `path` is left as is.
+#[lean_obj::lean_export("Lake.writeBinFileAtomicIfNew", io, boxed)]
+pub fn write_bin_file_atomic_if_new(
+    path: FilePath,
+    content: &lean_types::ByteArray,
+) -> Result<(), IoError> {
+    use lean_types::externs::init::system::io as prim;
+    let tmp = FilePath::mk(LString::new(&crate::util::path_ops::add_extension(
+        path.to_string().as_str(),
+        "part.tmp",
+    )));
+    // `try discard <| IO.FS.Handle.mk tmpFile .writeNew catch _ => pure ()`
+    drop(prim::mk(&tmp, WRITE_NEW));
+    let h = prim::mk(&tmp, READ_WRITE)?;
+    prim::lock(&h, true)?;
+    if slean_init::system::init::system::io::path_exists(&path) {
+        drop(h);
+        // `try IO.FS.removeFile tmpFile catch _ => pure ()`
+        drop(prim::remove_file(&tmp));
+        return Ok(());
+    }
+    prim::rewind(&h)?;
+    // A racing rename may leave this handle on `path`: no write when it already holds the content
+    // (`(← h.readBinToEnd.toBaseIO).toOption.any (· == content)`).
+    let same = slean_init::system::init::system::io::read_bin_to_end(&h).is_ok_and(|b| {
+        lean_obj::LByteArray::cast_ref(b.obj()).as_slice()
+            == lean_obj::LByteArray::cast_ref(content.obj()).as_slice()
+    });
+    if !same {
+        prim::rewind(&h)?;
+        // A nonatomic write under the lock.
+        prim::truncate(&h)?;
+        prim::write(&h, content)?;
+        prim::flush(&h)?;
+    }
+    // The handle (and its lock) is released before the rename, as the compiled code does.
+    drop(h);
+    // Never a replacing rename: `tmp` could be an empty file a racing rename and write left.
+    publish_file_if_new(&tmp, &path)
+}
+
 fn not_found(e: &IoError) -> bool {
     matches!(e.view(), IoErrorView::NoFileOrDirectory { .. })
 }
