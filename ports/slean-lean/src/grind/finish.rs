@@ -78,7 +78,9 @@ fn loop_(n: Nat, x: Obj) -> Obj {
 /// `branches` threshold; then `kp goal`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Finish.0.Lean.Meta.Grind.Action.resetBranches",
-    boxed
+    boxed,
+    red_arg(x0, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void),
+    red_arg_boxed
 )]
 pub fn reset_branches(m: &mut GrindM<'_>, goal: Goal, _kna: &Obj, kp: Obj) -> Res<ActionResult> {
     use lean_types::lean::meta::tactic::grind::types::GrindStateApi as _;

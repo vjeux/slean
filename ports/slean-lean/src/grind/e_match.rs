@@ -1005,8 +1005,8 @@ pub fn entry_main(m: &mut EMatchM<'_>, p: Expr, cnstrs: List<Cnstr>) -> Res<()> 
     "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.matchEqBwdPat",
     boxed
 )]
-pub fn entry_match_eq_bwd_pat(m: &mut EMatchM<'_>, p: Expr) -> Res<()> {
-    match_eq_bwd_pat(m, &p)
+pub fn entry_match_eq_bwd_pat(m: &mut EMatchM<'_>, p: &Expr) -> Res<()> {
+    match_eq_bwd_pat(m, p)
 }
 /// `instantiateGroundTheorem`'s C entry signature.
 #[lean_obj::lean_export("Lean.Meta.Grind.EMatch.instantiateGroundTheorem", boxed)]

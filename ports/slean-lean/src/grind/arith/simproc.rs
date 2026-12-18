@@ -122,9 +122,9 @@ pub fn mk_semiring_thm(m: &mut MetaM<'_>, decl_name: Name, alpha: Expr) -> Res<L
     keys = "c:HPow.hPow:6 * * * * * *",
     sets = ""
 )]
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.expandPow01", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-pub fn expand_pow01(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
-    let (h, a) = spine(&e);
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.expandPow01", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+pub fn expand_pow01(m: &mut MetaSimpM<'_>, e: &Expr) -> Res<Step> {
+    let (h, a) = spine(e);
     let Some([alpha, nat, alpha2, _, x, k]) = app_of(&h, &a, HPOW.get(), 6) else {
         return Ok(step_continue());
     };
@@ -516,9 +516,9 @@ pub fn norm_int_of_nat_inst(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep
     keys = "c:NatCast.natCast:3 * * *",
     sets = ""
 )]
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.normNatCastNum", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-pub fn norm_nat_cast_num(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
-    let (f, a) = spine(&e);
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.normNatCastNum", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+pub fn norm_nat_cast_num(m: &mut MetaSimpM<'_>, e: &Expr) -> Res<Step> {
+    let (f, a) = spine(e);
     let Some([alpha, _, x]) = app_of(&f, &a, NAT_CAST.get(), 3) else {
         return Ok(step_continue());
     };
@@ -546,9 +546,9 @@ pub fn norm_nat_cast_num(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     keys = "c:IntCast.intCast:3 * * *",
     sets = ""
 )]
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.normIntCastNum", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-pub fn norm_int_cast_num(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
-    let (f, a) = spine(&e);
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.normIntCastNum", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+pub fn norm_int_cast_num(m: &mut MetaSimpM<'_>, e: &Expr) -> Res<Step> {
+    let (f, a) = spine(e);
     let Some([alpha, _, x]) = app_of(&f, &a, INT_CAST.get(), 3) else {
         return Ok(step_continue());
     };

@@ -371,8 +371,8 @@ pub fn entry_is_unsupported_semiring_q(g: &mut GoalM<'_>, ty: Expr) -> Res<LOpti
     "_private.Lean.Meta.Tactic.Grind.Arith.Propagate.0.Lean.Meta.Grind.Arith.isOfNat?",
     boxed
 )]
-pub fn entry_is_of_nat_q(m: &mut MetaM<'_>, a: Expr) -> Res<LOption<Nat>> {
-    is_of_nat_q(m, &a)
+pub fn entry_is_of_nat_q(m: &mut MetaM<'_>, a: &Expr) -> Res<LOption<Nat>> {
+    is_of_nat_q(m, a)
 }
 
 /// `propagateNatBinOp`'s C entry signature (`op` a Lean function on naturals).

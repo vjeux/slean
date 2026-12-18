@@ -32,6 +32,7 @@ name! {
 
 /// `isMatchCondCandidate e`: a `∀`-chain of closed-left-hand-side equations (or binders the
 /// rest depends on) ending in `False`.
+#[lean_obj::lean_export("Lean.Meta.Grind.isMatchCondCandidate", boxed)]
 pub fn is_match_cond_candidate(e: &Expr) -> bool {
     fn go(e: &Expr) -> bool {
         if let ExprView::ForallE {
@@ -152,12 +153,6 @@ fn with_new_eqs<R>(
         k(m, eqs, refls)
     }
     lp(m, targets, targets_new, 0, Vec::new(), Vec::new(), k)
-}
-
-/// `isMatchCondCandidate`'s C entry signature (`e` owned).
-#[lean_obj::lean_export("Lean.Meta.Grind.isMatchCondCandidate", boxed)]
-pub fn entry_is_match_cond_candidate(e: Expr) -> bool {
-    is_match_cond_candidate(&e)
 }
 
 /// `addMatchCondsToAlt`'s C entry signature.

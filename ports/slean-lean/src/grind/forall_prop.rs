@@ -767,9 +767,9 @@ pub fn simp_forall(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<SSt
     keys = "c:Exists:2 * *",
     sets = ""
 )]
-#[lean_obj::lean_export("Lean.Meta.Grind.simpExists", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
-pub fn simp_exists(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<SStep> {
-    let (h, args) = spine(&e);
+#[lean_obj::lean_export("Lean.Meta.Grind.simpExists", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+pub fn simp_exists(m: &mut lean_types::monad::MetaSimpM<'_>, e: &Expr) -> Res<SStep> {
+    let (h, args) = spine(e);
     let Some([alpha, f]) = app_of(&h, &args, EXISTS.get(), 2) else {
         return Ok(sp_continue());
     };

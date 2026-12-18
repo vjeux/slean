@@ -101,9 +101,9 @@ fn simp_meta<'b, 'a>(d: &'b mut SimpM<'a>) -> &'b mut lean_types::monad::MetaM<'
 }
 
 /// `andMaskSimproc e` (private): `x &&& c` with `c` a mask of ones (and zeros) as `%`/`/`/`*`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.andMaskSimproc", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn and_mask_simproc(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
-    let Some(args) = app_of(&e, HAND_HAND.get(), 6) else {
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.andMaskSimproc", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+pub fn and_mask_simproc(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
+    let Some(args) = app_of(e, HAND_HAND.get(), 6) else {
         return Ok(rfl());
     };
     let (alpha, inst, a, b) = (&args[0], &args[3], &args[4], &args[5]);
@@ -179,9 +179,9 @@ pub fn and_mask_simproc(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 }
 
 /// `mulLargeCoeffSimproc e` (private): `(c * x) % m` with `c < m < 2c` as `(m - ((m - c) * x) % m) % m`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.mulLargeCoeffSimproc", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn mul_large_coeff_simproc(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
-    let Some(args) = app_of(&e, HMOD_HMOD.get(), 6) else {
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.mulLargeCoeffSimproc", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+pub fn mul_large_coeff_simproc(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
+    let Some(args) = app_of(e, HMOD_HMOD.get(), 6) else {
         return Ok(rfl());
     };
     let (alpha, inst_mod, p, m_e) = (&args[0], &args[3], &args[4], &args[5]);

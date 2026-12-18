@@ -371,10 +371,11 @@ fn get_type_q(e: &Expr) -> Option<Expr> {
 
 /// `getType?`'s C entry signature.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Internalize.0.Lean.Meta.Grind.Arith.Linear.getType?"
+    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Internalize.0.Lean.Meta.Grind.Arith.Linear.getType?",
+    boxed
 )]
-pub fn entry_get_type_q(e: Expr) -> LOption<Expr> {
-    LOption::from_option(get_type_q(&e))
+pub fn entry_get_type_q(e: &Expr) -> LOption<Expr> {
+    LOption::from_option(get_type_q(e))
 }
 
 /// `isForbiddenParent parent?` (private): no parent, an arithmetic one, an order atom, `/`, `%`
@@ -383,7 +384,7 @@ pub fn entry_get_type_q(e: Expr) -> LOption<Expr> {
     "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Internalize.0.Lean.Meta.Grind.Arith.Linear.isForbiddenParent",
     boxed
 )]
-pub fn is_forbidden_parent(parent: LOption<Expr>) -> bool {
+pub fn is_forbidden_parent(parent: &LOption<Expr>) -> bool {
     let Some(p) = parent.get() else {
         return true;
     };
@@ -405,7 +406,7 @@ fn is_numeral(e: &Expr) -> bool {
         return is_numeral(a);
     }
     if let Some([_, n, _]) = app_of(&head, &args, OF_NAT.get(), 3) {
-        return crate::grind::arith::util::is_nat_num(n.clone());
+        return crate::grind::arith::util::is_nat_num(n);
     }
     false
 }
@@ -479,11 +480,11 @@ pub fn mark_vars(m: &mut LinearM<'_>, e: Expr) -> Res<()> {
 
 /// `internalize e parent?`: linarith's internalization hook.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Linear.internalize", boxed)]
-pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()> {
+pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: &LOption<Expr>) -> Res<()> {
     if !config(g).linarith() {
         return Ok(());
     }
-    if crate::grind::arith::util::is_int_module_virtual_parent(&parent) {
+    if crate::grind::arith::util::is_int_module_virtual_parent(parent) {
         return Ok(());
     }
     let Some(ty) = get_type_q(&e) else {

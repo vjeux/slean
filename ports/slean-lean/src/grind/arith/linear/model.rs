@@ -86,10 +86,11 @@ fn to_q(e: &Expr) -> Option<Expr> {
 
 /// `toQ?`'s C entry signature.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Model.0.Lean.Meta.Grind.Arith.Linear.toQ?"
+    "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Model.0.Lean.Meta.Grind.Arith.Linear.toQ?",
+    boxed
 )]
-pub fn entry_to_q_q(e: Expr) -> LOption<Expr> {
-    LOption::from_option(to_q(&e))
+pub fn entry_to_q_q(e: &Expr) -> LOption<Expr> {
+    LOption::from_option(to_q(e))
 }
 
 /// `evalTermAt?.go e`: `e`'s value from the model and the structure's operations; `None` is
@@ -311,14 +312,14 @@ pub fn has_theory_var(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Arith.Linear.MBTC.0.Lean.Meta.Grind.Arith.Linear.isInterpreted",
     boxed,
-    red_arg(x0, void),
+    red_arg(x0 borrowed, void),
     red_arg_boxed
 )]
-pub fn is_interpreted(_g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
-    if is_interpreted_term(&e) {
+pub fn is_interpreted(_g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
+    if is_interpreted_term(e) {
         return Ok(true);
     }
-    let mut f = &e;
+    let mut f = e;
     while let ExprView::App { r#fn, .. } = f.view() {
         f = r#fn;
     }

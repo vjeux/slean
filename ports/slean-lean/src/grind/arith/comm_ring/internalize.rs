@@ -142,7 +142,8 @@ pub fn get_type_q(e: &Expr) -> LOption<Expr> {
 
 /// The export of `getType?`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.getType?"
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.getType?",
+    boxed
 )]
 pub fn entry_get_type_q(e: &Expr) -> LOption<Expr> {
     get_type_q(e)
@@ -150,6 +151,10 @@ pub fn entry_get_type_q(e: &Expr) -> LOption<Expr> {
 
 /// `isForbiddenParent parent?` (private): a parent that is itself an operation the solver
 /// handles, or a division or modulus.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.isForbiddenParent",
+    boxed
+)]
 pub fn is_forbidden_parent(parent: &LOption<Expr>) -> bool {
     let Some(parent) = parent.get() else {
         return false;
@@ -160,30 +165,16 @@ pub fn is_forbidden_parent(parent: &LOption<Expr>) -> bool {
     match_app(parent, HDIV.get(), 6).is_some() || match_app(parent, HMOD.get(), 6).is_some()
 }
 
-/// The export of `isForbiddenParent`.
+/// `isIneqParent parent?` (private): `a ≤ b` or `a < b`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.isForbiddenParent",
+    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.isIneqParent",
     boxed
 )]
-pub fn entry_is_forbidden_parent(parent: LOption<Expr>) -> bool {
-    is_forbidden_parent(&parent)
-}
-
-/// `isIneqParent parent?` (private): `a ≤ b` or `a < b`.
 pub fn is_ineq_parent(parent: &LOption<Expr>) -> bool {
     let Some(parent) = parent.get() else {
         return false;
     };
     match_app(parent, LE.get(), 4).is_some() || match_app(parent, LT.get(), 4).is_some()
-}
-
-/// The export of `isIneqParent`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Internalize.0.Lean.Meta.Grind.Arith.CommRing.isIneqParent",
-    boxed
-)]
-pub fn entry_is_ineq_parent(parent: LOption<Expr>) -> bool {
-    is_ineq_parent(&parent)
 }
 
 /// `toInt? e` (private): `k` when `e` is the numeral `denoteInt k` (`OfNat.ofNat _ n _`, or
@@ -590,11 +581,11 @@ pub fn internalize_inv(g: &mut GoalM<'_>, e: Expr) -> Res<bool> {
 
 /// `internalize e parent?`: the ring solver's internalization hook.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.internalize", boxed)]
-pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()> {
+pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: &LOption<Expr>) -> Res<()> {
     if !config(g).ring() {
         return Ok(());
     }
-    if is_int_module_virtual_parent(&parent) {
+    if is_int_module_virtual_parent(parent) {
         return Ok(());
     }
     if internalize_inv(g, e.clone())? {
@@ -604,11 +595,10 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: LOption<Expr>) -> Res<()>
     let Some(ty) = get_type_q(&e).get().cloned() else {
         return Ok(());
     };
-    if is_forbidden_parent(&parent) {
+    if is_forbidden_parent(parent) {
         return Ok(());
     }
-    if is_ineq_parent(&parent) && crate::grind::arith::cutsat::util::is_cutsat_type(g, ty.clone())?
-    {
+    if is_ineq_parent(parent) && crate::grind::arith::cutsat::util::is_cutsat_type(g, ty.clone())? {
         return Ok(());
     }
     if let Some(ring_id) = get_comm_ring_id(g, ty.clone())?.get().cloned() {

@@ -92,8 +92,8 @@ fn get_bang(o: &LOption<Expr>) -> Res<Expr> {
 pub fn get_type_q(e: &Expr) -> Option<Expr> {
     let (head, args) = spine(e);
     if let Some([alpha, lhs, rhs]) = app_of(&head, &args, EQ.get(), 3) {
-        return if crate::grind::arith::util::is_arith_term(lhs.clone())
-            || crate::grind::arith::util::is_arith_term(rhs.clone())
+        return if crate::grind::arith::util::is_arith_term(lhs)
+            || crate::grind::arith::util::is_arith_term(rhs)
         {
             Some(alpha.clone())
         } else {
@@ -128,8 +128,8 @@ pub fn entry_get_type_q(e: &Expr) -> LOption<Expr> {
     "_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.isForbiddenParent",
     boxed
 )]
-pub fn is_forbidden_parent(parent: LOption<Expr>) -> bool {
-    if crate::grind::arith::util::is_int_module_virtual_parent(&parent) {
+pub fn is_forbidden_parent(parent: &LOption<Expr>) -> bool {
+    if crate::grind::arith::util::is_int_module_virtual_parent(parent) {
         return true;
     }
     let Some(p) = parent.get() else {
@@ -318,7 +318,10 @@ pub fn entry_to_nat_term_q(e: &Expr) -> LOption<Expr> {
 /// `mkNode.getOriginal? e`: the original of an auxiliary term, recording a natural cast of an
 /// internalized term on the way, else the `Nat` term `natToInt` translated to `e`
 /// (`getNatTerm?`).
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.mkNode.getOriginal?", boxed, red_arg(x0, x1 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Order.Internalize.0.Lean.Meta.Grind.Order.mkNode.getOriginal?",
+    boxed
+)]
 pub fn get_original_q(m: &mut OrderM<'_>, e: Expr) -> Res<LOption<Expr>> {
     let s = get_prime(m.inner_mut())?;
     if let Some(p) = PersistentHashMap::<ExprPtr, Prod<Expr, Expr>>::cast_ref(s.term_map_inv())
@@ -665,7 +668,7 @@ pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: &LOption<Expr>) -> Res<()
     let Some(alpha) = get_type_q(&e) else {
         return Ok(());
     };
-    if is_forbidden_parent(parent.clone()) {
+    if is_forbidden_parent(parent) {
         return Ok(());
     }
     let r = adapt(g, alpha, e)?;
@@ -791,8 +794,8 @@ pub fn mk_comm_ring_cnstr_q(
 ) -> Res<LOption<Cnstr<Expr>>> {
     use crate::grind::arith::comm_ring::arith_insts::RingArith;
     use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
-    if !crate::grind::arith::util::is_arith_term(lhs.clone())
-        && !crate::grind::arith::util::is_arith_term(rhs.clone())
+    if !crate::grind::arith::util::is_arith_term(&lhs)
+        && !crate::grind::arith::util::is_arith_term(&rhs)
     {
         return non_arith_cnstr(&mut RingArith(m), &s, kind, lhs, rhs);
     }
@@ -876,8 +879,8 @@ pub fn mk_non_comm_ring_cnstr_q(
 ) -> Res<LOption<Cnstr<Expr>>> {
     use crate::grind::arith::comm_ring::arith_insts::NcRingArith;
     use lean_types::init::grind::ring::comm_solver::Expr as RingExpr;
-    if !crate::grind::arith::util::is_arith_term(lhs.clone())
-        && !crate::grind::arith::util::is_arith_term(rhs.clone())
+    if !crate::grind::arith::util::is_arith_term(&lhs)
+        && !crate::grind::arith::util::is_arith_term(&rhs)
     {
         return non_arith_cnstr(&mut NcRingArith(m), &s, kind, lhs, rhs);
     }

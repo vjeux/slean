@@ -241,11 +241,10 @@ crate::name! {
 
 /// `isInterpretedTerm e`: `e` is a numeral or an application of an arithmetic, cast, `ite`/`dite`
 /// or `BitVec` conversion head the models interpret.
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isInterpretedTerm", boxed)]
 pub fn is_interpreted_term(e: &Expr) -> bool {
     use lean_types::lean::expr::ExprView;
-    if crate::grind::arith::util::is_nat_num(e.clone())
-        || crate::grind::arith::util::is_int_num(e.clone())
-    {
+    if crate::grind::arith::util::is_nat_num(e) || crate::grind::arith::util::is_int_num(e) {
         return true;
     }
     // `Expr.isAppOf` (any arity) and `isIte` / `isDIte` (`isAppOfArity _ 5`).
@@ -292,13 +291,6 @@ pub fn is_interpreted_term(e: &Expr) -> bool {
         return decl_name == IT_BV_TONAT.get() || decl_name == IT_BV_TOINT.get();
     }
     false
-}
-
-/// `isInterpretedTerm`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Arith.isInterpretedTerm", boxed)]
-pub fn entry_is_interpreted_term(e: Expr) -> bool {
-    let e = &e;
-    is_interpreted_term(e)
 }
 
 /// `traceModel traceClass model`: one `x := v` trace per assignment (`quoteIfArithTerm x`; the

@@ -14,7 +14,7 @@ struct LinearCtx;
 
 impl crate::grind::mbtc::MbtcCtx for LinearCtx {
     fn is_interpreted(&self, g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
-        model::is_interpreted(g, e.clone())
+        model::is_interpreted(g, e)
     }
     fn has_theory_var(&self, g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
         model::has_theory_var(g, e.clone())
