@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Grind/Theorems.lean` (Copyright Amazon.com,
+//! Port of Lean v4.33.1's `src/Lean/Meta/Tactic/Grind/Theorems.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): collections of E-matching and injectivity theorems
 //! indexed by symbol and by origin. The `MetaM` functions (getProofWithFreshMVarLevels,
 //! Theorems.eraseDecl, getProofForDecl) and the derived instances stay Lean's.
@@ -195,12 +195,12 @@ fn retrieve_in(s: Theorems<Obj>, sym: &Name) -> (Theorems<Obj>, Option<List<Obj>
     (s, Some(thms))
 }
 
-/// Whether `TheoremsArray.retrieve? s sym` finds theorems (some element has a non-empty list
-/// under `sym`).
+/// Whether `TheoremsArray.retrieve? s sym` finds theorems (some element has an entry under
+/// `sym`).
 pub fn array_retrieve_finds(s: &Obj, sym: &Name) -> bool {
     LArray::<Theorems<Obj>>::cast_ref(s)
         .iter()
-        .any(|t| smap(t).find(sym).is_some_and(|l| !l.is_nil()))
+        .any(|t| smap(t).find(sym).is_some())
 }
 
 /// `Theorems.find s origin`: the theorems of `origin`.
@@ -224,25 +224,24 @@ fn append(l1: &List<Obj>, l2: List<Obj>) -> List<Obj> {
     front.into_iter().rev().fold(l2, |l, x| List::cons(x, l))
 }
 
-/// `TheoremsArray.retrieve? s sym`: the theorems under `sym` in every element, removed.
+/// `TheoremsArray.retrieve? s sym`: the theorems under `sym` in the first element that has an
+/// entry for it, removed from that element.
 #[lean_obj::lean_export("Lean.Meta.Grind.TheoremsArray.retrieve?", erased = [0], red_arg(x1, x2))]
 pub fn array_retrieve_q(s: Obj, sym: Name) -> LOption<Prod<List<Obj>, Obj>> {
     let mut arr = LArray::<Theorems<Obj>>::from_obj(s);
-    let mut result = List::nil();
-    {
-        let mut m = arr.make_mut();
-        for i in 0..m.len() {
-            let (t, thms) = retrieve_in(m.take(i), &sym);
-            m.set(i, t);
-            if let Some(thms) = thms {
-                result = append(&result, thms);
-            }
-        }
-    }
-    if result.is_nil() {
+    let Some(i) = arr.iter().position(|t| smap(t).find(&sym).is_some()) else {
         return LOption::none();
+    };
+    let thms = {
+        let mut m = arr.make_mut();
+        let (t, thms) = retrieve_in(m.take(i), &sym);
+        m.set(i, t);
+        thms
+    };
+    match thms {
+        Some(thms) => LOption::some(Prod::new(thms, arr.into_obj())),
+        None => unreachable!("the element has an entry under `sym`"),
     }
-    LOption::some(Prod::new(result, arr.into_obj()))
 }
 
 /// `TheoremsArray.insert s thm`: into the first element (a new one when `s` is empty).

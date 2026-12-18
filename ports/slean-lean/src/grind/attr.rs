@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Meta/Tactic/Grind/Attr.lean`: `getAttrKindCore` (the
+//! Port of Lean v4.33.1's `src/Lean/Meta/Tactic/Grind/Attr.lean`: `getAttrKindCore` (the
 //! `grind` attribute modifier's kind, the quotation patterns of `Parser.Attr.grindMod` as the
 //! compiled match checks them: the modifier's node kind, then its optional arguments' null nodes)
 //! and `getAttrKindFromOpt`. The tactic-meta track adds the extension queries and updates
@@ -43,8 +43,6 @@ crate::name! {
     K_FUN_CC = "Lean.Parser.Attr.grindFunCC",
     K_NORM = "Lean.Parser.Attr.grindNorm",
     K_UNFOLD = "Lean.Parser.Attr.grindUnfold",
-    K_HOM = "Lean.Parser.Attr.grindHom",
-    K_HOM_PRED = "Lean.Parser.Attr.grindHomPred",
     K_SYM = "Lean.Parser.Attr.grindSym",
     K_SIMP_POST = "Lean.Parser.Tactic.simpPost",
     K_SIMP_PRE = "Lean.Parser.Tactic.simpPre",
@@ -183,12 +181,6 @@ pub fn get_attr_kind_core(m: &mut CoreM<'_>, stx: &Syntax) -> Res<AttrKind> {
     }
     if of_kind(&x, K_UNFOLD.get()) {
         return Ok(AttrKind::unfold());
-    }
-    if of_kind(&x, K_HOM.get()) {
-        return Ok(AttrKind::homo());
-    }
-    if of_kind(&x, K_HOM_PRED.get()) {
-        return Ok(AttrKind::homo_pred());
     }
     if of_kind(&x, K_SYM.get()) {
         let prio = arg(&x, 1);
@@ -564,8 +556,8 @@ pub fn get_extension_q(
 
 /// The `add` handler of the attributes `mkGrindAttr` registers (`mkGrindAttr._lam_2`, its body
 /// under `MetaM.run'` and `withoutExporting`; tactic-meta track): the attribute's modifier
-/// dispatched to the extension (or, for `symbol`, `norm`, `unfold`, `homo` and `homo_pred`, which
-/// only the default `[grind]` attribute takes, to their own stores).
+/// dispatched to the extension (or, for `symbol`, `norm` and `unfold`, which only the default
+/// `[grind]` attribute takes, to their own stores).
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._lam_2",
@@ -656,24 +648,6 @@ pub fn entry_lam_add(
                     m!("cannot mark declaration to be unfolded by `grind`"),
                 );
             }
-            unit()
-        }
-        AttrKindView::Homo => {
-            only_default(m, "homomorphism rules")?;
-            crate::grind::homo::add_homo_attr(
-                m,
-                decl_name,
-                lean_types::lean::attributes::AttributeKind::from_repr(attr_kind),
-            )?;
-            unit()
-        }
-        AttrKindView::HomoPred => {
-            only_default(m, "homomorphism predicates")?;
-            crate::grind::homo::add_homo_pred_attr(
-                m,
-                decl_name,
-                lean_types::lean::attributes::AttributeKind::from_repr(attr_kind),
-            )?;
             unit()
         }
         AttrKindView::Cases { eager } => {

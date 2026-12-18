@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Propagate.lean` (Copyright Microsoft
+//! Port of Lean v4.33.1's `src/Lean/Meta/Tactic/Grind/Propagate.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0): grind's builtin propagators for the logical connectives, `Eq`,
 //! `HEq`, `BEq.beq`, `EqMatch`, `ite`/`dite`, `decide` and the `Bool` connectives. Their
 //! registrations stay Lean's initializers, which bind the ported functions.
@@ -35,8 +35,8 @@ name! {
     BOOL_OR = "Bool.or",
     BOOL_NOT = "Bool.not",
     EQ_FALSE = "eq_false",
-    ITE_EQ_LEFT_OF_EQ_TRUE = "ite_eq_left_of_eq_true",
-    ITE_EQ_RIGHT_OF_EQ_FALSE = "ite_eq_right_of_eq_false",
+    ITE_COND_EQ_TRUE = "ite_cond_eq_true",
+    ITE_COND_EQ_FALSE = "ite_cond_eq_false",
     AND_EQ_OF_EQ_TRUE_LEFT = "Lean.Grind.and_eq_of_eq_true_left",
     AND_EQ_OF_EQ_TRUE_RIGHT = "Lean.Grind.and_eq_of_eq_true_right",
     AND_EQ_OF_EQ_FALSE_LEFT = "Lean.Grind.and_eq_of_eq_false_left",
@@ -872,12 +872,7 @@ pub fn propagate_ite(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         let rhs = arg_bang(&args, 3)?;
         let hc = crate::grind::goal_types::mk_eq_true_proof(g, cond)?;
         let h = Expr::app(
-            app_range(
-                cu(ITE_EQ_LEFT_OF_EQ_TRUE.get(), const_levels(&f)),
-                0,
-                5,
-                &args,
-            ),
+            app_range(cu(ITE_COND_EQ_TRUE.get(), const_levels(&f)), 0, 5, &args),
             hc,
         );
         apply_congr_fun(g, &e, rhs, h, 5, &args, true)?;
@@ -885,12 +880,7 @@ pub fn propagate_ite(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
         let rhs = arg_bang(&args, 4)?;
         let hc = crate::grind::goal_types::mk_eq_false_proof(g, cond)?;
         let h = Expr::app(
-            app_range(
-                cu(ITE_EQ_RIGHT_OF_EQ_FALSE.get(), const_levels(&f)),
-                0,
-                5,
-                &args,
-            ),
+            app_range(cu(ITE_COND_EQ_FALSE.get(), const_levels(&f)), 0, 5, &args),
             hc,
         );
         apply_congr_fun(g, &e, rhs, h, 5, &args, true)?;

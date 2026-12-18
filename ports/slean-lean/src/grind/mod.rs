@@ -1,4 +1,4 @@
-//! Rust ports of Lean v4.34.1's `grind` tactic (`src/Lean/Meta/Tactic/Grind`, then
+//! Rust ports of Lean v4.33.1's `grind` tactic (`src/Lean/Meta/Tactic/Grind`, then
 //! `src/Lean/Elab/Tactic/Grind`), one Rust module per Lean module (kernel track).
 //! Module paths mirror Lean's below `Lean.Meta.Tactic.Grind`: the port of
 //! `Lean.Meta.Tactic.Grind.Arith.Types` is [`arith::types`]. Safe code on lean-types' handles; the
@@ -12,7 +12,6 @@ pub mod grind_ac_order_startup;
 pub mod grind_arith_startup;
 pub mod grind_attr_startup;
 pub mod grind_module_trace_startup;
-pub mod homo_startup;
 pub mod init_globals;
 /// slean-meta's ports called directly (perf).
 pub mod meta_calls;
@@ -65,7 +64,6 @@ pub mod goal_limits;
 pub mod goal_types;
 pub mod grind_m;
 pub mod handles;
-pub mod homo;
 pub mod inhabited;
 pub mod injection;
 pub mod injective;

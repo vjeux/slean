@@ -1,9 +1,9 @@
-//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Grind.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.33.1's `src/Lean/Meta/Sym/Grind.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0), its `SymM` goal operations on grind goals (`Goal.introN`,
 //! `Goal.intros`, `Goal.apply`),
 //!
-//! and its `GrindM` ones (`mkGoal`, `Goal.internalize(All)`, `Goal.grind`, the `grind`
-//! discharger of `Sym.simp`), `Goal.simp` and `Goal.assumption`. Safe code over lean-types
+//! and its `GrindM` ones (`mkGoal`, `Goal.internalize(All)`, `Goal.grind`), `Goal.simp` and
+//! `Goal.assumption`. Safe code over lean-types
 //! handles; its C entries are generated (by its `#[lean_export]` attributes).
 
 use crate::sym::apply::backward_rule_apply;
@@ -110,31 +110,10 @@ pub fn entry_goal_apply(s: &mut SymM<'_>, goal: Goal, rule: BackwardRule) -> Res
 
 // ----- GrindM, SimpM and MetaM goal operations
 
-use lean_obj::monad::{Layer, MonadHandle as _, ReaderLayer};
-use lean_obj::{Obj, Value as _};
 use lean_types::lean::expr::{Expr, MVarId};
 use lean_types::lean::meta::sym::grind::{GrindResult, SimpGoalResult};
-use lean_types::lean::meta::sym::simp::discharger::DischargeResult;
 use lean_types::lean::meta::sym::simp::simp_m::{Config as SimpConfig, Methods as SimpMethods};
-use lean_types::lean::meta::tactic::grind::types::{Context as GrindContext, GrindState};
-use lean_types::monad::{GrindM, MetaM, SimpM};
-
-// spec 036 FR4: `Grind.mkSymSimpDischarger` is held on <= v4.35 (`slean-sym/ports-compat.txt`)
-// and does not exist on v4.33.
-
-mod grind_imports {
-    lean_obj::import! {
-        /// `Grind.mkSymSimpDischarger goal methods ctx s` (private): the discharger closure, as
-        /// compiled `Goal.mkSymSimpDischarger` builds it.
-        pub pap fn mk_sym_simp_discharger(
-            goal: lean_types::lean::meta::tactic::grind::types::Goal,
-            methods: lean_obj::Obj,
-            ctx: lean_types::lean::meta::tactic::grind::types::Context,
-            s: lean_types::lean::meta::tactic::grind::types::GrindState
-        ) -> lean_obj::closure::Closure =
-            "l___private_Lean_Meta_Sym_Grind_0__Lean_Meta_Grind_mkSymSimpDischarger___boxed" / 15;
-    }
-}
+use lean_types::monad::{GrindM, MetaM};
 
 /// The `SymM` layer of a `GrindM` handle.
 fn grind_sym<'b, 'a>(g: &'b mut GrindM<'a>) -> &'b mut SymM<'a> {
@@ -198,100 +177,6 @@ pub fn goal_grind(g: &mut GrindM<'_>, goal: Goal) -> Res<GrindResult> {
         Some(failure) => GrindResult::failed(failure.clone()),
         None => GrindResult::closed(),
     })
-}
-
-/// `goal.dischargeSymSimp e` (private): `e` proved by `grind` from `goal`'s state, its remaining
-/// hypotheses internalized first; context-dependent either way, and the issues it reported
-/// dropped (`try ... finally` restoring `Sym.State.issues`).
-pub fn goal_discharge_sym_simp(g: &mut GrindM<'_>, goal: Goal, e: Expr) -> Res<DischargeResult> {
-    let e = crate::sym::instantiate_mvars_s::instantiate_mvars_s(grind_sym(g), e)?;
-    let saved_issues = grind_sym(g).with_state(|st| st.issues().clone());
-    let r = (|| {
-        let mvar = crate::meta::meta_basic::mk_fresh_expr_mvar(
-            grind_sym(g).inner_mut(),
-            Some(e),
-            2, // MetavarKind.syntheticOpaque
-            Name::anonymous(),
-        );
-        let mvar_id = match mvar.view() {
-            lean_types::lean::expr::ExprView::Mvar { mvar_id } => mvar_id.clone(),
-            _ => unreachable!("mkFreshExprMVar returns a metavariable"),
-        };
-        let goal = goal.with_mvar_id(mvar_id);
-        let goal = goal_internalize(g, goal, None)?;
-        if crate::grind::finish::solve(g, goal)?.get().is_some() {
-            Ok(DischargeResult::failed(true))
-        } else {
-            let proof = instantiate_mvars(grind_sym(g).inner_mut(), mvar);
-            Ok(DischargeResult::solved(proof, true))
-        }
-    })();
-    grind_sym(g)
-        .state()
-        .update(move |st| st.with_issues(saved_issues));
-    r
-}
-
-/// `Grind.mkSymSimpDischarger goal methods ctx s e` (private): `goal.dischargeSymSimp e` run in
-/// `GrindM` with `methods` and `ctx` over a copy of `s`, on the ambient `SymM` state; the grind
-/// state it ends with is dropped.
-pub fn mk_sym_simp_discharger(
-    m: &mut SimpM<'_>,
-    goal: Goal,
-    methods: &lean_types::lean::meta::tactic::grind::types::Methods,
-    ctx: &GrindContext,
-    s: GrindState,
-    e: Expr,
-) -> Res<DischargeResult> {
-    let sym = m.inner_mut().inner_mut();
-    let (r, _) = Layer::run(ctx, s, sym.reborrow(), |gl| {
-        let mut g = ReaderLayer::new(methods, gl.reborrow());
-        goal_discharge_sym_simp(&mut g, goal, e)
-    });
-    r
-}
-
-/// `goal.mkSymSimpDischarger`: the `grind` discharger of `Sym.simp` over the current methods,
-/// context and state.
-
-pub fn goal_mk_sym_simp_discharger(g: &mut GrindM<'_>, goal: Goal) -> Res<Obj> {
-    let methods = g.ctx().clone().into_obj();
-    let ctx = g.inner().ctx().clone();
-    let s = g.inner().with_state(|st| st.clone());
-    Ok(grind_imports::mk_sym_simp_discharger(goal, methods, ctx, s).into_obj())
-}
-
-/// `goal.mkSymSimpDischarger`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Goal.mkSymSimpDischarger", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
-pub fn entry_goal_mk_sym_simp_discharger(g: &mut GrindM<'_>, goal: Goal) -> Res<Obj> {
-    goal_mk_sym_simp_discharger(g, goal)
-}
-
-/// `Grind.mkSymSimpDischarger goal methods ctx s e` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Grind.0.Lean.Meta.Grind.mkSymSimpDischarger", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x3, x4, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
-pub fn entry_mk_sym_simp_discharger(
-    m: &mut SimpM<'_>,
-    goal: Goal,
-    methods: &Obj,
-    ctx: &GrindContext,
-    s: GrindState,
-    e: Expr,
-) -> Res<DischargeResult> {
-    let methods = lean_types::lean::meta::tactic::grind::types::Methods::cast_ref(methods);
-    mk_sym_simp_discharger(m, goal, methods, ctx, s, e)
-}
-
-/// `goal.dischargeSymSimp e` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Grind.0.Lean.Meta.Grind.Goal.dischargeSymSimp",
-    boxed
-)]
-pub fn entry_goal_discharge_sym_simp(
-    g: &mut GrindM<'_>,
-    goal: Goal,
-    e: Expr,
-) -> Res<DischargeResult> {
-    goal_discharge_sym_simp(g, goal, e)
 }
 
 /// `mkGoal mvarId`.

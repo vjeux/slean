@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Elab/Tactic/Grind/Main.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.33.1's `src/Lean/Elab/Tactic/Grind/Main.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0), first part: `checkTerminalAsSorry` and the `grind` syntax helpers
 //! (`only`, the parameter list, the `+suggestions`/`+locals` filter).
 //!
@@ -1444,7 +1444,7 @@ pub fn eval_grind_trace(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
 }
 
 /// `elabResetGrindAttrs`: `reset_grind_attrs%`, grind's `cases` types, injectivity and
-/// E-matching theorems and the homomorphism extensions emptied (symbol priorities kept).
+/// E-matching theorems emptied (symbol priorities kept).
 #[lean_obj::builtin_command_elab(
     "Lean.Parser.resetGrindAttrs",
     decl = "Lean.Elab.Tactic.elabResetGrindAttrs",
@@ -1480,38 +1480,6 @@ pub fn elab_reset_grind_attrs(c: &mut lean_types::monad::CommandM<'_>, _stx: &Sy
                     f.into_obj(),
                 )
             });
-            // The homomorphism extensions emptied (`homoExt`, `homoPredExt`, `homoSourceTypesExt`).
-            use crate::lean_globals::lean::meta::tactic::grind::homo as homo_globals;
-            let empties: [(&Obj, Obj); 3] = [
-                (
-                    homo_globals::HOMO_EXT.get(),
-                    crate::lean_globals::lean::meta::sym::simp::theorems::INST_INHABITED_THEOREMS_DEFAULT
-                        .get()
-                        .clone()
-                        .into_obj(),
-                ),
-                (homo_globals::HOMO_PRED_EXT.get(), Obj::boxed(1)),
-                (
-                    homo_globals::HOMO_SOURCE_TYPES_EXT.get(),
-                    crate::lean_globals::lean::data::name_map::basic::NAME_SET_EMPTY
-                        .get()
-                        .clone()
-                        .into_obj(),
-                ),
-            ];
-            for (ext, empty) in empties {
-                let ext = ext.clone();
-                crate::meta::imports::meta_modify_env(m.inner_mut(), |env| {
-                    let f = lean_obj::closure::Closure::from_fn_with([empty], 1, |caps, _| {
-                        caps[0].clone()
-                    });
-                    crate::env::scoped_env_extension::modify_state(
-                        ::lean_obj::Value::from_obj(ext),
-                        env,
-                        f.into_obj(),
-                    )
-                });
-            }
             Ok(Obj::boxed(0))
         },
     );

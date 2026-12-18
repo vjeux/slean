@@ -1190,7 +1190,6 @@ Lean.Meta.Grind.Goal
 Lean.Meta.Grind.GoalState
 Lean.Meta.Grind.GrindResult
 Lean.Meta.Grind.HasAnchor
-Lean.Meta.Grind.HomoPredTheorem
 Lean.Meta.Grind.Injective.State
 Lean.Meta.Grind.InjectiveInfo
 Lean.Meta.Grind.InjectiveTheorem

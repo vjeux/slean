@@ -1553,7 +1553,6 @@ pub use crate::lean::meta::tactic::grind::extension::ExtensionStateApi as _;
 pub use crate::lean::meta::tactic::grind::extension::InjectiveTheoremApi as _;
 pub use crate::lean::meta::tactic::grind::extension::SymbolPrioritiesApi as _;
 pub use crate::lean::meta::tactic::grind::filter::FilterApi as _;
-pub use crate::lean::meta::tactic::grind::homo::HomoPredTheoremApi as _;
 pub use crate::lean::meta::tactic::grind::intro::IntroResultApi as _;
 pub use crate::lean::meta::tactic::grind::main::ParamsApi as _;
 pub use crate::lean::meta::tactic::grind::main::ResultApi as _;
