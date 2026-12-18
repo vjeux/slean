@@ -13,7 +13,7 @@ use std::path::PathBuf;
 
 pub const USAGE: &str =
     "  perf [--corpus C] [--filter S] [--runs N] [--slean BIN] [--no-write] [...]
-      Measure instructions and wall time of slean against the reference Lean v4.36.0 on the
+      Measure instructions and wall time of slean against the reference Lean v4.37.0 on the
       oracle's items (default: lean-bench), and write perf/results/<date>-<commit>.json and
       the table perf/README.md. `cargo xtask perf --help` lists the options.
 ";

@@ -1870,7 +1870,7 @@ mod tests {
     /// slean-version's own feature and slean-init stay in).
     #[test]
     fn the_versions_check_compiles_what_the_toolchain_builds() {
-        let a = version_check_args("4.36.0");
+        let a = version_check_args("4.37.0");
         let packages: Vec<&str> = a
             .windows(2)
             .filter(|w| w[0] == "-p")

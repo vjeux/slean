@@ -3,7 +3,7 @@ name: macbench
 # slean-kcheck's speed on Apple Silicon (vjeux, Dec 15: "Can we optimize for mac too?"). By hand
 # only: Actions, "Run workflow", or `gh workflow run macbench.yml --ref main -f head=REF -f
 # base=REF`. Builds slean-kcheck at `head` (default: the run's ref) and, if given, at `base`,
-# checks the Lean v4.36.0 toolchain's own .olean files with them (`slean check --olean`), timed
+# checks the Lean v4.37.0 toolchain's own .olean files with them (`slean check --olean`), timed
 # in alternation so that both see the same runner, then profiles one check of `head` with macOS's
 # `sample`. Reports in the job summary; the whole profile is an artifact. Nothing is written to
 # the repository.
@@ -59,11 +59,11 @@ jobs:
       - run: rustup component add llvm-tools
       - run: curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
       - run: sh /tmp/elan-init.sh -y --default-toolchain none
-      - run: ~/.elan/bin/elan toolchain install leanprover/lean4:v4.36.0
+      - run: ~/.elan/bin/elan toolchain install leanprover/lean4:v4.37.0
       - run: sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize && sw_vers
       - name: Build
         run: |
-          L=$HOME/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean
+          L=$HOME/.elan/toolchains/leanprover--lean4---v4.37.0/lib/lean
           # Each side is built in a worktree of its own commit: a release build into the one target
           # directory (a side builds again only what differs), a dist or pgo build by
           # `xtask kbench-build --kcheck` in the worktree's own.
@@ -86,7 +86,7 @@ jobs:
           if [ -n "$BASE_REF" ]; then build base "$(resolve "$BASE_REF")" "$BASE_BUILD"; fi
       - name: Timings
         run: |
-          L=$HOME/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean
+          L=$HOME/.elan/toolchains/leanprover--lean4---v4.37.0/lib/lean
           sides="head"
           if [ -n "$BASE_REF" ]; then sides="base head"; fi
           # With two sides, odd runs time base first and even runs head first: the second of two
@@ -112,7 +112,7 @@ jobs:
           done
       - name: Profile
         run: |
-          L=$HOME/.elan/toolchains/leanprover--lean4---v4.36.0/lib/lean
+          L=$HOME/.elan/toolchains/leanprover--lean4---v4.37.0/lib/lean
           /tmp/kcheck-head check --olean --roots=Init "$L" -j 1 > /dev/null &
           pid=$!
           sleep 2

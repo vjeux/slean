@@ -15,7 +15,7 @@ on:
       lean_version:
         description: "The tag's Lean version, for example 4.35.0"
         required: true
-        default: "4.36.0"
+        default: "4.37.0"
       commit:
         description: "The commit to build (the release draft's); empty: the run's ref"
         required: false
@@ -45,7 +45,7 @@ jobs:
     # UCRT, x86_64-pc-windows-gnullvm).
     runs-on: ${{ matrix.platform == 'darwin_aarch64' && 'macos-15' || matrix.platform == 'darwin' && 'macos-15-intel' || matrix.platform == 'linux_aarch64' && 'ubuntu-24.04-arm' || matrix.platform == 'windows' && 'windows-latest' || 'ubuntu-24.04' }}
     # GitHub's limit is 6 hours: slean's optimized build on a runner's few cores takes most of it,
-    # and a Lean version other than 4.36.0 first builds Lean itself (cached per version/compiler).
+    # and a Lean version other than 4.37.0 (this branch's) first builds Lean itself (cached per version/compiler).
     timeout-minutes: 355
     env:
       CARGO_INCREMENTAL: 0
@@ -149,10 +149,10 @@ jobs:
           llvm-strip --version
           zstd --version
       # PGO trains on curated files of Lean's tests/elab (`xtask slean --pgo`): Lean's sources at the
-      # version's tag (target/lean4 for 4.36.0, target/lean4-<minor> for another version).
-      - if: runner.os != 'Windows' && env.PROFILE == 'pgo' && inputs.lean_version == '4.36.0'
+      # version's tag (target/lean4 for 4.37.0, target/lean4-<minor> for another version).
+      - if: runner.os != 'Windows' && env.PROFILE == 'pgo' && inputs.lean_version == '4.37.0'
         run: rm -rf target/lean4 && git clone --depth 1 --branch "v$LEAN" https://github.com/leanprover/lean4 target/lean4
-      - if: runner.os != 'Windows' && env.PROFILE == 'pgo' && inputs.lean_version != '4.36.0'
+      - if: runner.os != 'Windows' && env.PROFILE == 'pgo' && inputs.lean_version != '4.37.0'
         run: rm -rf "target/lean4-${LEAN%.*}" && git clone --depth 1 --branch "v$LEAN" https://github.com/leanprover/lean4 "target/lean4-${LEAN%.*}"
       # Zero stock Lean, zero elan, zero bootstrap across all 5 platforms (spec 004 FR31, spec 035 FR4, DEC-9).
       - if: runner.os != 'Windows'

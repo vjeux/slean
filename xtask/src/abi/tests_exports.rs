@@ -10,7 +10,7 @@ use crate::abi::types::TypeDb;
 #[test]
 fn extern_declarations_become_native_entries() {
     let sysroot =
-        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.36.0 toolchain");
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.37.0 toolchain");
     let search = vec![std::path::Path::new(&sysroot).join("lib").join("lean")];
     let mut tdb = TypeDb::load(&search[0]).expect("the toolchain's .olean files load");
     // The views' names, as `abi-gen --exports` computes them (collisions get their namespace).
@@ -82,7 +82,7 @@ fn extern_declarations_become_native_entries() {
 #[test]
 fn red_args_read_the_used_parameters_when_the_call_was_inlined() {
     let sysroot =
-        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.36.0 toolchain");
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.37.0 toolchain");
     let search = vec![std::path::Path::new(&sysroot).join("lib").join("lean")];
     let ir = crate::abi::calls::module_ir(&search, "Lean.Meta.Tactic.Grind.Types")
         .expect("its IR loads");
@@ -110,7 +110,7 @@ fn red_args_read_the_used_parameters_when_the_call_was_inlined() {
 #[test]
 fn scalar_constants_are_global_ports_of_their_c_type() {
     let sysroot =
-        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.36.0 toolchain");
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.37.0 toolchain");
     let search = vec![std::path::Path::new(&sysroot).join("lib").join("lean")];
     let mut tdb = TypeDb::load(&search[0]).expect("the toolchain's .olean files load");
     let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
@@ -154,7 +154,7 @@ fn scalar_constants_are_global_ports_of_their_c_type() {
 #[test]
 fn export_names_box_under_the_mangled_name() {
     let sysroot =
-        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.36.0 toolchain");
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.37.0 toolchain");
     let search = vec![std::path::Path::new(&sysroot).join("lib").join("lean")];
     let mut tdb = TypeDb::load(&search[0]).expect("the toolchain's .olean files load");
     let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));

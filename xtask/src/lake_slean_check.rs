@@ -1,4 +1,4 @@
-//! `cargo xtask lake-slean-check`: slean's `lake` (ports/slean-lake) against stock Lake v4.36.0,
+//! `cargo xtask lake-slean-check`: slean's `lake` (ports/slean-lake) against stock Lake v4.37.0 (the branch's release),
 //! `.slean` module files included (spec 031 FR84, FR46; spec 017 FR45).
 
 use crate::util::{Args, repo_root};
@@ -13,7 +13,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 
 pub const USAGE: &str = "  lake-slean-check [--slean BIN]
       Checks slean's `lake` (ports/slean-lake, the one Lake: spec 031 FR84) against stock Lake
-      v4.36.0 (FR46) on generated workspaces: `.slean` module files built as `.olean` ones are
+      v4.37.0 (FR46) on generated workspaces: `.slean` module files built as `.olean` ones are
       (spec 017 FR45: the same reports, traces, replays and rebuilds; `SLEAN_OLEAN=1` and
       `--olean` writing `.olean` files; module archives), and, each with stock Lake's output,
       exit code and files: failing and warning builds, ANSI mode, log levels, a root without
@@ -55,7 +55,7 @@ fn without_durations(o: &Outcome, dir: &Path) -> (i32, String, String) {
     (o.code, cut(&o.out), cut(&o.err))
 }
 
-/// Stock Lake v4.36.0, the reference these checks compare slean's native path with ("Lake's
+/// Stock Lake v4.37.0 (the branch's release), the reference these checks compare slean's native path with ("Lake's
 /// own"): the reference toolchain's `lake` (`LEAN_SYSROOT`, else elan's copy), which slean-lake's
 /// port of Lake stood in for before its deletion. It runs with its own toolchain's `lean`.
 fn reference_lake() -> Result<PathBuf, String> {
@@ -181,6 +181,11 @@ fn as_slean_toolchain(s: &str, stock: &Path, slean: &Path) -> String {
     s
 }
 
+/// The `lean-toolchain` of the generated workspaces: the branch's release.
+fn toolchain_file() -> String {
+    format!("{}\n", slean_base::lean_release::TOOLCHAIN)
+}
+
 fn write(path: &Path, text: &str) -> Result<(), String> {
     if let Some(d) = path.parent() {
         std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
@@ -233,7 +238,7 @@ fn tree_files(dir: &Path, label: &str) -> Result<Vec<(String, Vec<u8>)>, String>
 
 /// The workspace: `foo`, requiring `bar` by path.
 fn fixture(root: &Path) -> Result<PathBuf, String> {
-    let toolchain = "leanprover/lean4:v4.36.0\n";
+    let toolchain = &toolchain_file();
     let bar = root.join("bar");
     write(&bar.join("lean-toolchain"), toolchain)?;
     write(
@@ -1728,7 +1733,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             Err(format!("git {}: {s}", args.join(" ")))
         }
     };
-    let toolchain_line = "leanprover/lean4:v4.36.0\n";
+    let toolchain_line = &toolchain_file();
     let repo = |name: &str, files: &[(&str, &str)]| -> Result<PathBuf, String> {
         let d = upd.join(name);
         for (f, text) in files {
@@ -1884,7 +1889,13 @@ pub fn run(args: &Args) -> Result<(), String> {
         "lakefile.lean root, verbose",
         &["update", "-v"],
     )?;
-    self::write(&b.join("lean-toolchain"), "leanprover/lean4:v4.37.0\n")?;
+    // a newer release than the branch's
+    let newer = format!(
+        "leanprover/lean4:v{}.{}.0\n",
+        slean_base::lean_release::MAJOR,
+        slean_base::lean_release::MINOR + 1
+    );
+    self::write(&b.join("lean-toolchain"), &newer)?;
     git_env(&b, &["commit", "-qam", "toolchain"])?;
     upd_check(&mut upd_wrong, (&wn, &wo), "newer toolchain", &["update"])?;
     step(
@@ -2676,7 +2687,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         er_wrong.join("\n\n"),
     );
     // 40. `lake resolve-deps` natively (spec 031 FR11: `loadWorkspace`), against Lake's own in a
-    // copy of the same workspace (step 39's packages, b's toolchain back to v4.36): without a
+    // copy of the same workspace (step 39's packages, b's toolchain back to the branch's release): without a
     // manifest (an update), from the manifest with the dependencies removed (cloned at their
     // locked revisions), a no-op, an extra argument, requirements whose revision changed (the
     // manifest's out-of-date warnings), `-U` (an update, deprecated) and a requirement missing
@@ -3123,7 +3134,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     // A package repository: a commit per tag, each tag's commit returned.
     let rsv_repo = |name: &str, tags: &[&str]| -> Result<(PathBuf, Vec<String>), String> {
         let d = rsv.join("repos").join(name);
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("lean-toolchain"), &toolchain_file())?;
         rsv_git(&d, &["init", "-q"])?;
         let mut shas = Vec::new();
         for (i, t) in tags.iter().enumerate() {
@@ -3143,7 +3154,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         Ok((d, shas))
     };
     let (dep_repo, dep_shas) = rsv_repo("dep", &["v1", "v2"])?;
-    let (math_repo, _) = rsv_repo("mathlib", &["v4.36.0"])?;
+    let (math_repo, _) = rsv_repo("mathlib", &[slean_base::lean_release::TAG])?;
     let pkg_json = |name: &str, scope: &str, repo: &Path| -> String {
         format!(
             "{{\"data\": {{\"name\": \"{name}\", \"fullName\": \"{scope}/{name}\", \"sources\": [{{\"type\": \"git\", \"gitUrl\": \"{}\", \"host\": \"github\", \"repoUrl\": \"https://github.com/{scope}/{name}\", \"defaultBranch\": \"master\"}}]}}}}",
@@ -3328,7 +3339,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
             if !cfg_file.is_empty() {
                 self::write(&d.join(cfg_file), cfg)?;
-                self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+                self::write(&d.join("lean-toolchain"), &toolchain_file())?;
             }
             let mut env = vec![
                 native_env[0],
@@ -3434,7 +3445,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         for side in ["n", "o"] {
             let d = ovr.join(case).join(side);
             self::write(&d.join("lakefile.toml"), cfg)?;
-            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+            self::write(&d.join("lean-toolchain"), &toolchain_file())?;
             for (f, text) in files {
                 self::write(&d.join(f), text)?;
             }
@@ -3491,7 +3502,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &d.join("Main.lean"),
             "def main : IO Unit := IO.println \"hi\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("lean-toolchain"), &toolchain_file())?;
     }
     let (an, ao) = (anyc.join("n"), anyc.join("o"));
     for args in [
@@ -4116,7 +4127,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     // info, the Lean one used), `-f` with and without an extension, a missing one, an unsupported
     // extension, a missing `-d` directory, a decoding error, `-R` on a `lakefile.lean` root, and
     // `resolve-deps` with an argument: each the same output, exit code and manifest as Lake's own;
-    // and a TOML syntax error as stock Lake v4.36.0 prints it (spec 031 FR84: slean-lake freed the
+    // and a TOML syntax error as stock Lake v4.37.0 prints it (as v4.36.0 did) (spec 031 FR84: slean-lake freed the
     // input context of a parse error once too often, and crashed).
     let rc = scratch.join("root-config");
     let _ = std::fs::remove_dir_all(&rc);
@@ -4177,7 +4188,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         let mut seen = Vec::new();
         for side in ["n", "o"] {
             let d = rc.join(case).join(side);
-            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+            self::write(&d.join("lean-toolchain"), &toolchain_file())?;
             for (f, text) in files {
                 self::write(&d.join(f), text)?;
             }
@@ -4201,9 +4212,9 @@ pub fn run(args: &Args) -> Result<(), String> {
             ));
         }
     }
-    // A TOML syntax error: stock Lake v4.36.0's output, a trailing blank line included.
+    // A TOML syntax error: stock Lake v4.37.0's output (v4.36.0's too), a trailing blank line included.
     let syn = rc.join("syntax-error");
-    self::write(&syn.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(&syn.join("lean-toolchain"), &toolchain_file())?;
     self::write(&syn.join("lakefile.toml"), "name = \"x\n")?;
     let r = run_in(&syn, &lake, &["update"], &[native_env[0]])?;
     let want = "error: lakefile.toml:1:9: error: unexpected '\n'; expected string\n\n";
@@ -4236,7 +4247,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         )?;
         self::write(&d.join("A.lean"), "def a := 1\n")?;
         self::write(&d.join("B.lean"), "import A\ndef b := a\n")?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("lean-toolchain"), &toolchain_file())?;
     }
     self::write(&sfa.join("none").join("X.lean"), "def x := 1\n")?;
     let header = "{\"isModule\":false,\"imports\":[{\"module\":\"A\",\"importAll\":false,\"isExported\":true,\"isMeta\":false}]}";
@@ -4354,7 +4365,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &d.join("lakefile.toml"),
             "name = \"test\"\n\n[[lean_lib]]\nname = \"Test\"\n\n[[require]]\nname = \"depA\"\npath = \"depA\"\n\n[[require]]\nname = \"depB\"\npath = \"depB\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("lean-toolchain"), &toolchain_file())?;
         for (dep, diff, similar) in [("depA", "foo", "A"), ("depB", "bar", "B")] {
             let p = d.join(dep);
             self::write(
@@ -4472,7 +4483,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         )?;
         self::write(&d.join("A").join("B.lean"), "def b := 2\n")?;
         self::write(&d.join("A.lean"), "import A.B\ndef a := b\n")?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("lean-toolchain"), &toolchain_file())?;
     }
     let listing = |d: &Path| -> String {
         let mut out = Vec::new();
@@ -4649,7 +4660,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         let mut seen = Vec::new();
         for side in ["n", "o"] {
             let d = rf.join(label.replace(' ', "-")).join(side);
-            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+            self::write(&d.join("lean-toolchain"), &toolchain_file())?;
             self::write(&d.join("A.lean"), "import Dep\ndef a := d\n")?;
             self::write(
                 &d.join("dep").join("lakefile.toml"),
@@ -4759,7 +4770,7 @@ pub fn run(args: &Args) -> Result<(), String> {
         let mut seen = Vec::new();
         for side in ["n", "o"] {
             let d = wl.join(label.replace(' ', "-")).join(side);
-            self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+            self::write(&d.join("lean-toolchain"), &toolchain_file())?;
             self::write(&d.join("A.lean"), "def a := 1\n")?;
             self::write(
                 &d.join("foo").join("lakefile.toml"),
@@ -4796,7 +4807,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     }
     // Lean's tests/lake/tests/15435: `needs = ["a:exe"]` and the target `a`, through the loader.
     let nd = wl.join("needs-exe");
-    self::write(&nd.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(&nd.join("lean-toolchain"), &toolchain_file())?;
     self::write(
         &nd.join("lakefile.lean"),
         "import Lake\nopen Lake DSL\npackage test\nlean_exe a where\n  root := `A\nlean_lib NeedsElided where\n  needs := #[`@/a:exe]\n",
@@ -4841,7 +4852,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &d.join("lakefile.lean"),
             "import Lake\nopen Lake DSL\n\npackage test\n\nlean_lib Lib where\n  globs := #[`Lib.+]\n\nlean_exe X\nlean_exe X1\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("lean-toolchain"), &toolchain_file())?;
         self::write(&d.join("Lib").join("B.lean"), "import Lib.Bogus\n")?;
         self::write(&d.join("Lib").join("B1.lean"), "import Lib.B\n")?;
         self::write(&d.join("X.lean"), "import Lib.Bogus\n")?;
@@ -4851,7 +4862,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &t.join("lakefile.toml"),
             "name = \"w\"\n[[lean_lib]]\nname = \"Lib\"\nglobs = [\"Lib.+\"]\n[[lean_lib]]\nname = \"Challenge\"\nglobs = [\"Challenge.+\"]\n",
         )?;
-        self::write(&t.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&t.join("lean-toolchain"), &toolchain_file())?;
         self::write(&t.join("Lib").join("B.lean"), "import Lib.Bogus\n")?;
         // (Lean's tests/lake/tests/challenge-numeric-namespace: a name that needs escaping.)
         self::write(
@@ -4936,7 +4947,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &d.join("lakefile.toml"),
             "name = \"w\"\n[[lean_lib]]\nname = \"Test\"\n[[lean_exe]]\nname = \"test\"\nroot = \"Main\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("lean-toolchain"), &toolchain_file())?;
         self::write(&d.join("Test").join("A.lean"), "def a := 1\n")?;
         self::write(&d.join("Test.lean"), "import Test.A\ndef t := a\n")?;
         self::write(
@@ -5013,7 +5024,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &d.join("lakefile.toml"),
             "name = \"w\"\n[[lean_lib]]\nname = \"Lib\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("lean-toolchain"), &toolchain_file())?;
         self::write(&d.join("Lib").join("A.lean"), "def a := 1\n")?;
         self::write(&d.join("Lib.lean"), "import Lib.A\ndef b := a\n")?;
         self::write(&d.join("Ext.lean"), "import Lib\n")?;
@@ -5062,7 +5073,7 @@ pub fn run(args: &Args) -> Result<(), String> {
             &d.join("lakefile.toml"),
             "name = \"w\"\n[leanOptions]\nexperimental.module = true\ncompiler.postponeCompile = true\n[[lean_lib]]\nname = \"A\"\n[[lean_exe]]\nname = \"e\"\nroot = \"Main\"\n",
         )?;
-        self::write(&d.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&d.join("lean-toolchain"), &toolchain_file())?;
         self::write(
             &d.join("A").join("B.lean"),
             "module\npublic def b : Nat := 2\n",
@@ -5197,14 +5208,14 @@ pub fn run(args: &Args) -> Result<(), String> {
             &t.join("lakefile.toml"),
             "name = \"w\"\n[[lean_lib]]\nname = \"A\"\n",
         )?;
-        self::write(&t.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&t.join("lean-toolchain"), &toolchain_file())?;
         self::write(&t.join("A.lean"), "def a := 1\n")?;
         let l = li.join(side).join("lean");
         self::write(
             &l.join("lakefile.lean"),
             "import Lake\nopen Lake DSL\npackage w\nlean_lib A\n",
         )?;
-        self::write(&l.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+        self::write(&l.join("lean-toolchain"), &toolchain_file())?;
         self::write(&l.join("A.lean"), "def a := 1\n")?;
     }
     let li_cases: Vec<(&str, Vec<&str>, bool)> = vec![

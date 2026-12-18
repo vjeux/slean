@@ -559,35 +559,37 @@ mod cache_home_tests {
     }
 }
 
-/// Lean v4.36.0's toolchain, the reference the checks compare against: `$LEAN_SYSROOT`, else elan's
-/// copy.
+/// The toolchain of the branch's Lean release (`slean_base::lean_release`), the reference the
+/// checks compare against: `$LEAN_SYSROOT`, else elan's copy.
 pub fn reference_sysroot() -> Result<std::path::PathBuf, String> {
     if let Some(p) = std::env::var_os("LEAN_SYSROOT") {
         return Ok(std::path::PathBuf::from(p));
     }
-    let home = std::env::var_os("HOME").ok_or("set LEAN_SYSROOT")?;
-    let p = std::path::PathBuf::from(home).join(".elan/toolchains/leanprover--lean4---v4.36.0");
+    let p = crate::stdlib::official_toolchain_path().ok_or("set LEAN_SYSROOT")?;
     if p.join("lib").join("lean").is_dir() {
         Ok(p)
     } else {
         Err(format!(
-            "Lean v4.36.0 not found at {} (set LEAN_SYSROOT)",
+            "Lean {} not found at {} (set LEAN_SYSROOT)",
+            slean_base::lean_release::TAG,
             p.display()
         ))
     }
 }
 
-/// Lean v4.36.0's toolchain, the reference the tools compare against: `LEAN_SYSROOT`, else elan's
-/// install of it.
+/// The toolchain of the branch's Lean release, the reference the tools compare against:
+/// `LEAN_SYSROOT`, else elan's install of it.
 pub fn lean_sysroot() -> Result<PathBuf, String> {
     std::env::var_os("LEAN_SYSROOT")
         .map(PathBuf::from)
-        .or_else(|| {
-            std::env::var_os("HOME")
-                .map(|h| Path::new(&h).join(".elan/toolchains/leanprover--lean4---v4.36.0"))
-        })
+        .or_else(crate::stdlib::official_toolchain_path)
         .filter(|p| p.is_dir())
-        .ok_or_else(|| "set LEAN_SYSROOT to Lean v4.36.0's toolchain".to_string())
+        .ok_or_else(|| {
+            format!(
+                "set LEAN_SYSROOT to Lean {}'s toolchain",
+                slean_base::lean_release::TAG
+            )
+        })
 }
 /// The directories holding workspace crates: `crates/` before the Dec 2026 consolidation,
 /// `engines/` and `ports/` after it (whichever exist), relative to the repository root.

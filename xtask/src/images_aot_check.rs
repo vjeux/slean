@@ -81,7 +81,7 @@ fn check(toolchain: &Path, dir: &Path) -> Result<(), String> {
     write(&project.join("lakefile.toml"), LAKEFILE)?;
     write(
         &project.join("lean-toolchain"),
-        "leanprover/lean4:v4.36.0\n",
+        &format!("{}\n", slean_base::lean_release::TOOLCHAIN),
     )?;
     write(&project.join("Foo.lean"), FOO)?;
     write(&project.join("Foo/A.lean"), FOO_A)?;

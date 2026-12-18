@@ -13,7 +13,7 @@ pub const USAGE: &str =
     "  core-modules --toolchain DIR [--reference DIR] [--against DIR] [--json FILE]
       A toolchain whose library was built from source (`xtask slean --library-from-source`)
       checked module by module (spec 040 FR63): every core module of the stock release
-      (--reference, default elan's v4.36.0) against the toolchain's own `.slean`, as modules
+      (--reference, default elan's v4.37.0, the branch's release) against the toolchain's own `.slean`, as modules
       (`slean_olean::equiv`: the same declarations but for theorem proofs); with --against,
       the `.slean` files of two such toolchains byte for byte (determinism). Exits 1 on any
       missing, extra or different module.
@@ -207,8 +207,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     );
     let reference = match args.value("reference") {
         Some(r) => PathBuf::from(r),
-        None => crate::stdlib::official_toolchain()
-            .ok_or("no stock v4.36.0 toolchain installed (pass --reference)")?,
+        None => crate::stdlib::official_toolchain().ok_or_else(|| {
+            format!(
+                "no stock {} toolchain installed (pass --reference)",
+                slean_base::lean_release::TAG
+            )
+        })?,
     };
     let lib = toolchain.join("lib/lean");
     let stock = stock_modules(&reference.join("lib/lean"));

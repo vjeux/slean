@@ -17,7 +17,7 @@ pub const USAGE: &str = "\
              [--problems FILE|DIR [--problems-n N] [--clients K]] [--candidate-only] [--json FILE]
              [--keep DIR]
       spec 034 FR6: the reference REPL (DIR's .lake/build/bin/repl, built with TC, default elan's
-      v4.36.0) against the candidate (default `<repo>/target/slean-toolchain/bin/lean repl`) on
+      v4.37.0) against the candidate (default `<repo>/target/slean-toolchain/bin/lean repl`) on
       sessions over the Mathlib project DIR (its LEAN_PATH from TC's `lake env`): `import
       Mathlib` alone, then 60 theorems on its environment, then 30 tactics on one proof state,
       each sequential (the client waits for each response) and pipelined (the requests after

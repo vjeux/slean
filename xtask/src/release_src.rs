@@ -211,7 +211,7 @@ fn write(to: &Path, text: &str) -> Result<(), String> {
 
 /// spec 035 FR4, DEC-9: slean's own headers, which a release of the default Lean version carries as its
 /// `include/lean` (`engines/slean-rt/include/lean`, what slean's own C is compiled against): `lean.h`,
-/// Lean v4.36.0's object layout, tags and inline functions allocating through slean-rt, with no
+/// Lean v4.37.0's object layout (the branch's release), tags and inline functions allocating through slean-rt, with no
 /// mimalloc, its `config.h` and `version.h`, and Lean's `lean_gmp.h` and `lean_libuv.h` as they are.
 /// The other Lean versions' releases take Lean's, filled in from its sources.
 pub const SLEAN_HEADERS: [(&str, &[u8]); 5] = [
@@ -827,15 +827,15 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// spec 035 FR4: Lean v4.36.0's `version.h.in` and `config.h.in` filled in for Linux are the
-    /// files of Lean's own v4.36.0 Linux release, byte for byte; a release candidate gets its special
+    /// spec 035 FR4: Lean v4.37.0's `version.h.in` and `config.h.in` filled in for Linux are the
+    /// files of Lean's own v4.37.0 Linux release, byte for byte; a release candidate gets its special
     /// description, and a placeholder the module does not know fails.
     #[test]
     fn headers_are_filled_in_as_leans_release_build_does() {
         let version_in = "#pragma once\n#define LEAN_VERSION_MAJOR @LEAN_VERSION_MAJOR@\n#define LEAN_VERSION_MINOR @LEAN_VERSION_MINOR@\n#define LEAN_VERSION_PATCH @LEAN_VERSION_PATCH@\n#define LEAN_VERSION_IS_RELEASE @LEAN_VERSION_IS_RELEASE@\n\n// Additional version description like \"nightly-2018-03-11\"\n#define LEAN_SPECIAL_VERSION_DESC \"@LEAN_SPECIAL_VERSION_DESC@\"\n\n#define LEAN_VERSION_STRING \"@LEAN_VERSION_STRING@\"\n\n#define LEAN_PLATFORM_TARGET \"@LEAN_PLATFORM_TARGET@\"\n\n#define LEAN_MANUAL_ROOT \"@LEAN_MANUAL_ROOT@\"\n";
-        let stock = "#pragma once\n#define LEAN_VERSION_MAJOR 4\n#define LEAN_VERSION_MINOR 36\n#define LEAN_VERSION_PATCH 0\n#define LEAN_VERSION_IS_RELEASE 1\n\n// Additional version description like \"nightly-2018-03-11\"\n#define LEAN_SPECIAL_VERSION_DESC \"\"\n\n#define LEAN_VERSION_STRING \"4.36.0\"\n\n#define LEAN_PLATFORM_TARGET \"x86_64-unknown-linux-gnu\"\n\n#define LEAN_MANUAL_ROOT \"https://lean-lang.org/doc/reference/4.36.0/\"\n";
+        let stock = "#pragma once\n#define LEAN_VERSION_MAJOR 4\n#define LEAN_VERSION_MINOR 37\n#define LEAN_VERSION_PATCH 0\n#define LEAN_VERSION_IS_RELEASE 1\n\n// Additional version description like \"nightly-2018-03-11\"\n#define LEAN_SPECIAL_VERSION_DESC \"\"\n\n#define LEAN_VERSION_STRING \"4.37.0\"\n\n#define LEAN_PLATFORM_TARGET \"x86_64-unknown-linux-gnu\"\n\n#define LEAN_MANUAL_ROOT \"https://lean-lang.org/doc/reference/4.37.0/\"\n";
         assert_eq!(
-            version_h(version_in, "4.36.0", Platform::Linux).unwrap(),
+            version_h(version_in, "4.37.0", Platform::Linux).unwrap(),
             stock
         );
         let rc = version_h(version_in, "4.37.0-rc2", Platform::DarwinAarch64).unwrap();
@@ -848,7 +848,7 @@ mod tests {
             "{rc}"
         );
         assert!(rc.contains("\"arm64-apple-darwin\""), "{rc}");
-        assert!(version_h(version_in, "4.36", Platform::Linux).is_err());
+        assert!(version_h(version_in, "4.37", Platform::Linux).is_err());
         let config_in =
             "#pragma once\n#include <lean/version.h>\n\n@LEAN_MIMALLOC@\n@LEAN_IS_STAGE0@\n";
         assert_eq!(
@@ -928,23 +928,25 @@ mod tests {
                 bytes
             );
         }
-        // spec 036 FR3: `slean_version_h` matches the checked-in v4.36.0 header byte for byte and
-        // activates v4.37.0+ header gates without hard-coding minor 36.
+        // spec 036 FR3: `slean_version_h` of the branch's release (`slean_base::lean_release`) is the
+        // checked-in header byte for byte, and another release's names that release.
         assert_eq!(
-            slean_version_h("4.36.0").unwrap().as_bytes(),
+            slean_version_h(slean_base::lean_release::VERSION)
+                .unwrap()
+                .as_bytes(),
             SLEAN_HEADERS[2].1
         );
-        let v37 = slean_version_h("4.37.0").unwrap();
-        assert!(v37.contains("#define LEAN_VERSION_MINOR 37"), "{v37}");
+        let v35 = slean_version_h("4.35.0").unwrap();
+        assert!(v35.contains("#define LEAN_VERSION_MINOR 35"), "{v35}");
         assert!(
-            v37.contains("#define LEAN_VERSION_STRING \"4.37.0\""),
-            "{v37}"
+            v35.contains("#define LEAN_VERSION_STRING \"4.35.0\""),
+            "{v35}"
         );
         assert!(
-            v37.contains(
-                "#define LEAN_MANUAL_ROOT \"https://lean-lang.org/doc/reference/4.37.0/\""
+            v35.contains(
+                "#define LEAN_MANUAL_ROOT \"https://lean-lang.org/doc/reference/4.35.0/\""
             ),
-            "{v37}"
+            "{v35}"
         );
         let text = |i: usize| String::from_utf8_lossy(SLEAN_HEADERS[i].1).to_string();
         assert!(!text(0).contains("#include <lean/mimalloc.h>"));

@@ -14,7 +14,7 @@ pub const USAGE: &str = "  snapshot test [--slean BIN] [--lean REF] [--keep DIR]
       ping/capture/branch/release through `lean --server`, parallel and sequential branches,
       child snapshots, circular proofs, heartbeat and wall-clock limits, eviction and release,
       malformed requests, and every candidate spliced back into the file and checked by the
-      reference Lean (REF, default elan's v4.36.0) agreeing with the snapshot's verdict. BIN
+      reference Lean (REF, default elan's v4.37.0, the branch's release) agreeing with the snapshot's verdict. BIN
       defaults to target/slean-toolchain/bin/lean.
   snapshot bench --file F.lean --candidates C.txt [--slean BIN] [--lean REF] [--mathlib DIR]
       [--lean-path P] [--jobs N (default 8)] [--warmup W (default 2)] [--soak N] [--snapshot-only] [--json OUT]

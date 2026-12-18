@@ -1,5 +1,5 @@
 //! `cargo xtask release` (spec 035): slean's release archives, the toolchains `elan` installs as
-//! `vjeux/slean:v4.36.0-slean.<major>.<minor>.<patch>`, built and verified on our own machines
+//! `vjeux/slean:v4.37.0-slean.<major>.<minor>.<patch>`, built and verified on our own machines
 //! (or by the manual `release` workflow on GitHub's runners, DEC-7) and published only from ours.
 //!
 //! `build` stages a self-contained toolchain and writes it as a `.tar.zst` archive with its
@@ -21,13 +21,13 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 pub const USAGE: &str =
-    "  release build --tag v4.36.0-slean.X.Y.Z [--profile pgo|release] [--toolchain DIR] [--stock DIR]
+    "  release build --tag v4.37.0-slean.X.Y.Z [--profile pgo|release] [--toolchain DIR] [--stock DIR]
                 [--out DIR] [--jobs N]
-      Packages slean for elan (spec 035): the stock Lean v4.36.0 toolchain (--stock, default
+      Packages slean for elan (spec 035): the stock Lean v4.37.0 toolchain (--stock, default
       elan's) with every file materialized (no hard links, no symlink leaving its directory),
       slean's lean, lake, leanc, leanchecker, leanexport and leanir in place of Lean's (symbol
       tables stripped) and slean-release.json, written as
-      OUT/slean-4.36.0-slean.X.Y.Z-<elan target>.tar.zst and its .sha256 (OUT: target/slean-release).
+      OUT/slean-4.37.0-slean.X.Y.Z-<elan target>.tar.zst and its .sha256 (OUT: target/slean-release).
       The binaries come from --toolchain (a release-profile toolchain), else from a build run here
       (`xtask slean --pgo`, or `--lto` for --profile release) with the build machine's paths
       remapped out of them. Never runs gh.
@@ -61,7 +61,8 @@ pub const USAGE: &str =
       (FR11).
 ";
 
-pub const LEAN_VERSION: &str = "4.36.0";
+/// The Lean release this branch packages (spec 036 FR6): `slean_base::lean_release`'s.
+pub const LEAN_VERSION: &str = slean_base::lean_release::VERSION;
 pub const DEFAULT_REPO: &str = slean_db::cdn::SLEAN_REPO;
 pub const SLEAN_BINARIES: [&str; 6] = [
     "lean",
@@ -788,7 +789,7 @@ fn machine_dirs() -> Vec<PathBuf> {
 fn build(args: &Args) -> Result<(), String> {
     let tag = Tag::parse(
         args.value("tag")
-            .ok_or("release build: --tag v4.36.0-slean.X.Y.Z is required")?,
+            .ok_or("release build: --tag v4.37.0-slean.X.Y.Z is required")?,
     )?;
     let platform = Platform::host().ok_or("release build: this machine has no elan target")?;
     let profile = args.value("profile").unwrap_or("pgo");
@@ -1012,6 +1013,7 @@ fn build(args: &Args) -> Result<(), String> {
         ],
     )?;
     let clean = util::source_key(&root)? == source && uncommitted.is_empty();
+    let lean_source_sha256 = crate::lean_src::source_tarball_for(&tag.lean)?.sha256;
     let manifest = serde_json::json!({
         "tag": tag.name(),
         "lean_version": tag.lean,
@@ -1026,7 +1028,7 @@ fn build(args: &Args) -> Result<(), String> {
         // release its core was compared with byte for byte.
         "stock": if stock_free { None } else { stock_version.clone() },
         "core_compared_with": if stock_free { stock_version.clone() } else { None },
-        "lean_source": crate::lean_src::SOURCE_TARBALL_4_36_0.sha256,
+        "lean_source": lean_source_sha256,
         "core_from_source": stock_free,
         "bundled_cc": bundled_cc,
         "core_store": core,
@@ -4002,7 +4004,7 @@ mod tests {
     }
 
     fn tag1() -> Tag {
-        Tag::parse("v4.36.0-slean.1.0.0").unwrap()
+        Tag::parse("v4.37.0-slean.1.0.0").unwrap()
     }
 
     /// spec 035 FR5: on macOS the smoke checks run under a profile that denies every hidden directory,
@@ -4234,30 +4236,30 @@ mod tests {
         }
         assert_eq!(
             (t.lean.as_str(), t.version, t.name()),
-            ("4.36.0", [1, 0, 0], "v4.36.0-slean.1.0.0".to_string())
+            ("4.37.0", [1, 0, 0], "v4.37.0-slean.1.0.0".to_string())
         );
-        let t = Tag::parse("v4.36.0-slean.0.12.3").unwrap();
+        let t = Tag::parse("v4.37.0-slean.0.12.3").unwrap();
         assert_eq!(
             (t.version, t.slean_version()),
             ([0, 12, 3], "0.12.3".to_string())
         );
         for bad in [
-            "v4.36.0-slean.1",
-            "v4.36.0-slean.12",
-            "v4.36.0-slean.1.0",
-            "v4.36.0-slean.1.0.0.0",
-            "v4.36.0-slean.01.0.0",
-            "v4.36.0-slean.1.a.0",
-            "v4.36.0-slean.1..0",
-            "v4.36.0-slean.1.0.0-rc1",
-            "4.36.0-slean.1.0.0",
-            "v4.36.0",
-            "v4.36-slean.1.0.0",
-            "v4.36.0-slean.",
-            "v4.36.0-rc-slean.1.0.0",
-            "v4.36.0-rc01-slean.1.0.0",
-            "v4.36.0-beta1-slean.1.0.0",
-            "v04.36.0-slean.1.0.0",
+            "v4.37.0-slean.1",
+            "v4.37.0-slean.12",
+            "v4.37.0-slean.1.0",
+            "v4.37.0-slean.1.0.0.0",
+            "v4.37.0-slean.01.0.0",
+            "v4.37.0-slean.1.a.0",
+            "v4.37.0-slean.1..0",
+            "v4.37.0-slean.1.0.0-rc1",
+            "4.37.0-slean.1.0.0",
+            "v4.37.0",
+            "v4.37-slean.1.0.0",
+            "v4.37.0-slean.",
+            "v4.37.0-rc-slean.1.0.0",
+            "v4.37.0-rc01-slean.1.0.0",
+            "v4.37.0-beta1-slean.1.0.0",
+            "v04.37.0-slean.1.0.0",
         ] {
             assert!(Tag::parse(bad).is_err(), "{bad}");
         }
@@ -4270,11 +4272,11 @@ mod tests {
         let t = tag1();
         assert_eq!(
             t.archive(Platform::Linux),
-            "slean-4.36.0-slean.1.0.0-linux.tar.zst"
+            "slean-4.37.0-slean.1.0.0-linux.tar.zst"
         );
         assert_eq!(
             t.archive(Platform::DarwinAarch64),
-            "slean-4.36.0-slean.1.0.0-darwin_aarch64.tar.zst"
+            "slean-4.37.0-slean.1.0.0-darwin_aarch64.tar.zst"
         );
         let assets = vec![
             SUMS.to_string(),
@@ -4298,9 +4300,9 @@ mod tests {
         for p in Platform::ALL {
             assert_eq!(parse_archive_name(&t.archive(p)), Some((t.clone(), p)));
         }
-        assert_eq!(parse_archive_name("lean-4.36.0-linux.tar.zst"), None);
+        assert_eq!(parse_archive_name("lean-4.37.0-linux.tar.zst"), None);
         assert_eq!(
-            parse_archive_name("slean-4.36.0-slean.1.0.0-linux.tar.gz"),
+            parse_archive_name("slean-4.37.0-slean.1.0.0-linux.tar.gz"),
             None
         );
     }
@@ -4352,7 +4354,7 @@ mod tests {
         assert!(yml.contains("SDKROOT=$(xcrun --show-sdk-path)"));
         assert!(yml.contains("if: runner.os != 'Windows' && env.PROFILE == 'pgo'"));
         assert!(yml.contains(
-            "if: runner.os != 'Windows' && env.PROFILE == 'pgo' && inputs.lean_version == '4.36.0'"
+            "if: runner.os != 'Windows' && env.PROFILE == 'pgo' && inputs.lean_version == '4.37.0'"
         ));
         assert!(yml.contains("mountpoint -q /mnt"));
         assert!(yml.contains("target/slean-release/slean-install-*"));
@@ -4978,7 +4980,7 @@ mod tests {
         let mut remote = Remote::default();
         let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c).unwrap();
         assert!(
-            matches!(&acts[..], [Action::CreateDraft { notes, .. }] if notes.contains(&format!("{DEFAULT_REPO}:v4.36.0-slean.1.0.0")) && !notes.contains(":stable"))
+            matches!(&acts[..], [Action::CreateDraft { notes, .. }] if notes.contains(&format!("{DEFAULT_REPO}:v4.37.0-slean.1.0.0")) && !notes.contains(":stable"))
         );
         apply(&mut remote, &t, &acts, "");
         let sums_file = PathBuf::from("/tmp/x/SHA256SUMS");
@@ -5203,7 +5205,7 @@ mod tests {
             let argv = gh_argv(a, DEFAULT_REPO, &t);
             assert_eq!(
                 &argv[..3],
-                ["release", argv[1].as_str(), "v4.36.0-slean.1.0.0"]
+                ["release", argv[1].as_str(), "v4.37.0-slean.1.0.0"]
             );
             assert!(["create", "upload", "edit"].contains(&argv[1].as_str()));
             assert!(argv.iter().any(|s| s == DEFAULT_REPO));
@@ -5225,7 +5227,7 @@ mod tests {
             [
                 "release",
                 "upload",
-                "v4.36.0-slean.1.0.0",
+                "v4.37.0-slean.1.0.0",
                 "/o/SHA256SUMS",
                 "--clobber",
                 "--repo",

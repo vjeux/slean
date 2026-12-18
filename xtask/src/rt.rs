@@ -1,7 +1,7 @@
 //! `cargo xtask rt-tests`: Lean's compiled tests (`tests/compile`, `tests/compile_bench`) linked
 //! against slean-rt.
 //!
-//! For each test, as Lean's `tests/compile/run_test.sh` does: the reference `lean` (v4.36.0)
+//! For each test, as Lean's `tests/compile/run_test.sh` does: the reference `lean` (v4.37.0, the branch's release)
 //! compiles the file to C, the C is compiled against slean's `lean.h` and linked with Lean's
 //! prebuilt `libInit.a`/`libStd.a` and slean-rt, and the binary's output (stdout and stderr
 //! together) and exit code are checked against the expected ones. `--runtime lean` links Lean's own
@@ -17,7 +17,7 @@ use crate::util::{Args, par_map, repo_root};
 pub const USAGE: &str =
     "  rt-tests --lean-src <lean4 checkout> [--pile compile|compile_bench | --dir DIR] [--filter TEXT]
            [--runtime slean|lean] [--bench] [--jobs N] [--verbose] [--keep DIR] [--update-expected]
-      Compile each test of a Lean test pile with Lean v4.36.0 to C, link it with slean-rt
+      Compile each test of a Lean test pile with Lean v4.37.0 to C, link it with slean-rt
       (or Lean's own runtime with --runtime lean) and Lean's prebuilt Init/Std, and check its
       output and exit code like Lean's suite. --bench uses the benchmark sizes. --dir runs the
       .lean files of another directory (slean-rt's own: engines/slean-rt/tests/lean).
@@ -380,13 +380,13 @@ fn toolchain_dir() -> Result<PathBuf, String> {
     if let Ok(p) = std::env::var("LEAN_SYSROOT") {
         return Ok(PathBuf::from(p));
     }
-    let home = std::env::var("HOME").map_err(|e| e.to_string())?;
-    let p = PathBuf::from(home).join(".elan/toolchains/leanprover--lean4---v4.36.0");
+    let p = crate::stdlib::official_toolchain_path().ok_or("set LEAN_SYSROOT")?;
     if p.join("bin/lean").exists() {
         Ok(p)
     } else {
         Err(format!(
-            "Lean v4.36.0 not found at {} (set LEAN_SYSROOT)",
+            "Lean {} not found at {} (set LEAN_SYSROOT)",
+            slean_base::lean_release::TAG,
             p.display()
         ))
     }
@@ -559,7 +559,7 @@ fn run_hook(ctx: &Ctx, test: &Path, suffix: &str) -> Result<(), String> {
 pub const BENCH_USAGE: &str =
     "  rt-bench --lean-src <lean4 checkout> [--pile compile_bench] [--filter TEXT] [--runs N] [--keep DIR]
       Benchmark sizes of a Lean test pile, each program built twice from the same C (same
-      clang and flags): linked with Lean v4.36.0's runtime and with slean-rt. Runs both
+      clang and flags): linked with Lean v4.37.0's runtime and with slean-rt. Runs both
       interleaved N times (default 5) and reports median wall times and the ratio.
 ";
 

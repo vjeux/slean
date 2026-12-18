@@ -9,7 +9,7 @@ use std::process::Command;
 
 pub const USAGE: &str = "  compiler-diff [--slean <lean>] [--reference <lean>] [--module M]... [--file F.lean]... [--sample N] [--jobs N] [--out DIR]
       The compiler's output bar (spec 023 FR69): compiles Lean modules with the reference `lean`
-      (default: elan's v4.36.0) and with slean (default target/slean-toolchain/bin/lean), each
+      (default: elan's v4.37.0, the branch's release) and with slean (default target/slean-toolchain/bin/lean), each
       with the reference's lib/lean as LEAN_PATH, and compares every file the two runs write
       (.olean, .olean.server, .olean.private, .ilean, .ir, .ir.sig, .c) byte for byte. --module
       names a module of the reference toolchain's sources (src/lean) and --file a Lean file
@@ -194,8 +194,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .and_then(Path::parent)
             .map(Path::to_path_buf)
             .ok_or_else(|| format!("--reference {r}: not <toolchain>/bin/lean"))?,
-        None => crate::stdlib::official_toolchain()
-            .ok_or("no reference toolchain: install elan's Lean v4.36.0 or pass --reference")?,
+        None => crate::stdlib::official_toolchain().ok_or_else(|| {
+            format!(
+                "no reference toolchain: install elan's Lean {} or pass --reference",
+                slean_base::lean_release::TAG
+            )
+        })?,
     };
     let reference = toolchain.join("bin/lean");
     let slean = args

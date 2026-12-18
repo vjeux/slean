@@ -10,7 +10,7 @@ pub const USAGE: &str =
     "  ir-tests --lean-src <lean4 checkout> [--pile compile] [--filter TEXT] [--jobs N] [--no-native] [--jit] [--aot] [--hot] [--verbose]
       Run the interpreted half of a Lean test pile (default tests/compile: each test's `main`
       under `lean --run`) with slean-ir instead of Lean's interpreter, against the expected
-      outputs. Lean v4.36.0 elaborates the tests ($LEAN_SYSROOT or `lean --print-prefix`).
+      outputs. Lean v4.37.0 elaborates the tests ($LEAN_SYSROOT or `lean --print-prefix`).
       --no-native interprets everything but externs and initializers (prefer_native false).
       --jit compiles each test's own functions with Cranelift before running them; --aot
       compiles each test's module to a shared library first (slean-ir aot --file) and runs

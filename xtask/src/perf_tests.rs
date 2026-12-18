@@ -41,9 +41,11 @@ fn min_of(a: Option<u64>, b: Option<u64>) -> Option<u64> {
     }
 }
 
+/// Elan's `lean` of the branch's Lean release.
 fn reference_lean() -> PathBuf {
-    let home = std::env::var("HOME").unwrap_or_default();
-    PathBuf::from(home).join(".elan/toolchains/leanprover--lean4---v4.36.0/bin/lean")
+    crate::stdlib::official_toolchain_path()
+        .unwrap_or_default()
+        .join("bin/lean")
 }
 
 /// `bin file` in `dir` under `perf stat`, its count written to `out`: the instructions, or

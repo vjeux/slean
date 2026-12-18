@@ -88,10 +88,10 @@ pub const USAGE: &str =
       `cargo build -p slean-cli --bin slean` (the `gate` profile, or `release` with --lto): the
       multi-call binary (spec 004 FR26), every tool in one, linked with no compiled Lean code at
       all (spec 002 FR28/FR29: no libInit.a, libStd.a or `.ir`; the initializers pure Rust needs
-      none of resolve to a no-op). Lean v4.36.0 only (spec 036 FR9). Then a toolchain directory target/slean-toolchain (bin/lean = slean;
+      none of resolve to a no-op). Lean v4.37.0 only (spec 036 FR9). Then a toolchain directory target/slean-toolchain (bin/lean = slean;
       bin/lake, bin/leanc, bin/leanexport, bin/leanchecker, bin/leanir and bin/kcheck symbolic
       links to it; the rest from
-      --toolchain-base, default elan's v4.36.0 release if installed, else the Lean build)
+      --toolchain-base, default elan's v4.37.0 release if installed, else the Lean build)
       for `elan toolchain link slean target/slean-toolchain`. bin/cadical is one of its links
       too (CaDiCaL's command-line App, spec 028 DEC-3). --library-from-source builds Lean's
       library (Init, Std, Lean, LeanExport, Lake, LakeMain, LeanChecker, LeanIR, Leanc) from
@@ -926,8 +926,9 @@ fn llvm_profdata(root: &Path) -> Result<PathBuf, String> {
     }
 }
 
-/// Elan's install of the official Lean v4.36.0 release, if present.
-pub(crate) fn official_toolchain() -> Option<PathBuf> {
+/// Where elan installs the official Lean release this branch implements (`leanprover--lean4---v4.37.0`
+/// under `$ELAN_HOME/toolchains`), whether or not it is there.
+pub(crate) fn official_toolchain_path() -> Option<PathBuf> {
     let elan = std::env::var_os("ELAN_HOME")
         .map(PathBuf::from)
         .or_else(|| {
@@ -935,15 +936,20 @@ pub(crate) fn official_toolchain() -> Option<PathBuf> {
                 .or_else(|| std::env::var_os("USERPROFILE"))
                 .map(|h| PathBuf::from(h).join(".elan"))
         })?;
+    Some(elan.join("toolchains").join(format!(
+        "leanprover--lean4---v{}",
+        crate::lean_src::DEFAULT_LEAN_VERSION
+    )))
+}
+
+/// Elan's install of the official Lean release this branch implements, if present.
+pub(crate) fn official_toolchain() -> Option<PathBuf> {
     let lean_bin = if cfg!(windows) {
         "bin/lean.exe"
     } else {
         "bin/lean"
     };
-    let dir = elan.join("toolchains").join(format!(
-        "leanprover--lean4---v{}",
-        crate::lean_src::DEFAULT_LEAN_VERSION
-    ));
+    let dir = official_toolchain_path()?;
     dir.join(lean_bin).exists().then_some(dir)
 }
 

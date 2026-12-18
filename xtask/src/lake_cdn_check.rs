@@ -162,7 +162,7 @@ pub fn run(args: &Args) -> Result<(), String> {
     };
     let scratch = repo_root().join("target/lake-cdn-check");
     let _ = std::fs::remove_dir_all(&scratch);
-    let lean_toolchain = "leanprover/lean4:v4.36.0\n";
+    let lean_toolchain = &format!("{}\n", slean_base::lean_release::TOOLCHAIN);
     // The dependency: a git repository of two modules.
     let dep = scratch.join("dep");
     write(&dep.join("lean-toolchain"), lean_toolchain)?;

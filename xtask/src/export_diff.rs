@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 pub const USAGE: &str = "  export-diff [--slean <leanexport>] [--slean-prefix 'ARGS…'] [--reference <leanexport>] [--case 'ARGS…']... [--mathlib] [--out DIR]
       spec 014 FR11: runs slean's leanexport (default target/slean-toolchain/bin/leanexport) and
-      the reference's (default elan's v4.36.0) on each case and compares their outputs byte for
+      the reference's (default elan's v4.37.0, the branch's release) on each case and compares their outputs byte for
       byte (stdout, the export, and stderr, its panics), with each side's wall time and peak
       memory. --slean-prefix: arguments before each case's on the slean side (`--slean
       target/slean-toolchain/bin/lean --slean-prefix export` compares `slean export`, which finds
@@ -162,8 +162,9 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         .value("reference")
         .map(PathBuf::from)
         .unwrap_or_else(|| {
-            PathBuf::from(std::env::var("HOME").unwrap_or_default())
-                .join(".elan/toolchains/leanprover--lean4---v4.36.0/bin/leanexport")
+            crate::stdlib::official_toolchain_path()
+                .unwrap_or_default()
+                .join("bin/leanexport")
         });
     let out = args.value("out").map(PathBuf::from).unwrap_or_else(|| {
         std::env::temp_dir().join(format!("slean-export-diff-{}", std::process::id()))

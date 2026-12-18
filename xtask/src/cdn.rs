@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 pub const USAGE: &str =
     "  cdn publish --repo OWNER/REPO --object PROJECT=FILE [--object ...] [--dry-run]
       Publishes each .slean database FILE (`slean-db build --values`, then `pack`) as PROJECT
-      (`lean`, `mathlib@v4.36.0`) on its channel's release of the CDN repository (spec 035):
+      (`lean`, `mathlib@v4.37.0`) on its channel's release of the CDN repository (spec 035):
       creates the release if it is missing (never the latest release), uploads the objects,
       named by their BLAKE3-256 digest, that it lacks, then the channel's index.json. Refuses to
       change the object a published project names. --lake-files attaches the project's Lake files
@@ -828,8 +828,8 @@ mod tests {
 
     fn channel() -> Channel {
         Channel {
-            lean_version: "4.36.0".into(),
-            lean_githash: "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9".into(),
+            lean_version: slean_base::lean_release::VERSION.into(),
+            lean_githash: slean_base::lean_release::GITHASH.into(),
             format: 6,
             layout: 1,
             revision: 0,
@@ -964,7 +964,10 @@ mod tests {
             plan(&published, &ch, std::slice::from_ref(&lean), &[]).unwrap(),
             []
         );
-        let mathlib = (entry("mathlib@v4.36.0", 'b'), PathBuf::from("/x/m.slean"));
+        let mathlib = (
+            entry(&format!("mathlib@{}", slean_base::lean_release::TAG), 'b'),
+            PathBuf::from("/x/m.slean"),
+        );
         let more = plan(&published, &ch, &[lean.clone(), mathlib.clone()], &[]).unwrap();
         assert_eq!(more.len(), 2, "{more:?}");
         assert!(matches!(&more[0], Action::Upload { name, .. } if *name == mathlib.0.file_name()));

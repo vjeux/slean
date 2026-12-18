@@ -8,7 +8,7 @@ use crate::abi::types::TypeDb;
 #[test]
 fn hot_views_are_inline() {
     let sysroot =
-        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.36.0 toolchain");
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.37.0 toolchain");
     let lib = std::path::Path::new(&sysroot).join("lib").join("lean");
     let mut tdb = TypeDb::load(&lib).expect("the toolchain's .olean files load");
     let (views, _) = tdb.emit_safe_views(&|m: &str| m == "Lean.Expr");
@@ -31,7 +31,7 @@ fn hot_views_are_inline() {
 #[test]
 fn in_place_updates_on_request() {
     let sysroot =
-        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.36.0 toolchain");
+        std::env::var_os("LEAN_SYSROOT").expect("LEAN_SYSROOT names the Lean v4.37.0 toolchain");
     let lib = std::path::Path::new(&sysroot).join("lib").join("lean");
     let mut tdb = TypeDb::load(&lib).expect("the toolchain's .olean files load");
     tdb.updates = ["Lean.Core.Cache.instLevelType".to_string()]

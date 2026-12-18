@@ -21,7 +21,7 @@ pub const USAGE: &str = "\
             [--sessions DIR]
             [--out DIR] [--timeout SECS]
       spec 034 FR5: every input through the reference REPL (DIR, a leanprover-community/repl
-      checkout built by `lake build` with TC, default elan's v4.36.0, on PATH) and the
+      checkout built by `lake build` with TC, default elan's v4.37.0, on PATH) and the
       candidate (default `<repo>/target/slean-toolchain/bin/lean repl`, its toolchain first on
       PATH), outputs compared byte for byte: the reference suite (DIR/test/*.in, run in DIR),
       the generated inputs (each in a fresh directory), pickles written by each side and read by

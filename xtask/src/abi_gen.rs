@@ -105,7 +105,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         if raw[i] == "--library-dir" {
             let d = raw
                 .get(i + 1)
-                .ok_or("--library-dir requires a directory (e.g. target/slean-library/4.36)")?;
+                .ok_or("--library-dir requires a directory (e.g. target/slean-library/4.37)")?;
             library_dir_flag = Some(PathBuf::from(d));
             i += 2;
             continue;
@@ -568,7 +568,7 @@ fn scan_inputs(
         .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
         .collect();
     let source = serde_json::json!({
-        "lean": "v4.36.0",
+        "lean": slean_base::lean_release::TAG,
         "mathlib_commit": rev,
         "libraries": libraries,
         "command": format!("cargo xtask abi-gen {command} --mathlib <mathlib4 at mathlib_commit>"),
