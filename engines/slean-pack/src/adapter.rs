@@ -1160,6 +1160,10 @@ pub fn module_names(pack: &Pack) -> Result<Vec<String>> {
 }
 
 /// Name `id` of `tt`, its components unescaped and joined by dots.
+pub fn name_string(tt: &TermTables<'_>, id: u32) -> Result<String> {
+    dotted_name(tt, id)
+}
+
 fn dotted_name(tt: &TermTables<'_>, id: u32) -> Result<String> {
     let mut comps = Vec::new();
     let mut n = id;
