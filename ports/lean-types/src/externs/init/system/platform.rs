@@ -5,8 +5,6 @@ lean_obj::import! {
     pub fn get_is_windows(a0: lean_obj::Obj) -> bool = "lean_system_platform_windows";
     /// `System.Platform.getIsEmscripten`
     pub fn get_is_emscripten(a0: lean_obj::Obj) -> bool = "lean_system_platform_emscripten";
-    /// `System.Platform.getIsLinux`
-    pub fn get_is_linux(a0: lean_obj::Obj) -> bool = "lean_system_platform_linux";
     /// `System.Platform.getIsOSX`
     pub fn get_is_osx(a0: lean_obj::Obj) -> bool = "lean_system_platform_osx";
 }
