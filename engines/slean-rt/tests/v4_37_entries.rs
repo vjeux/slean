@@ -260,6 +260,26 @@ fn os_get_group_refuses_an_id_out_of_range() {
     }
 }
 
+/// spec 036 FR3: v4.37's `osGetGroup` borrows its `Nat` (`@& Nat`, uv/system.cpp's `b_obj_arg`;
+/// v4.36 took a `UInt64`), through the C entry the module table's `osGetGroup._boxed` calls: a big
+/// number keeps its reference count, and is out of range.
+#[test]
+fn os_get_group_borrows_its_nat() {
+    use slean_rt_core::lean::*;
+    // SAFETY: `big` is owned here (one extra reference lent to the call, which borrows it); the
+    // result is owned, inspected and released.
+    unsafe {
+        let big = lean_usize_to_nat(usize::MAX);
+        assert!(!lean_is_scalar(big));
+        let rc = (*big).m_rc;
+        let r = slean_rt_core::uv::system::lean_uv_os_get_group(big);
+        assert!(!lean_io_result_is_ok(r), "out of range");
+        lean_dec(r);
+        assert_eq!((*big).m_rc, rc, "the Nat borrowed");
+        lean_dec(big);
+    }
+}
+
 /// spec 036 FR3: v4.37's `getEnv` names: not empty, without `=`.
 #[test]
 fn env_var_names() {
@@ -574,5 +594,30 @@ fn bundled_library_versions_are_the_release_s() {
             lean_unbox(slean_rt_core::init::lean_openssl_version(lean_box(0))),
             ssl
         );
+    }
+}
+
+/// spec 036 FR3: v4.37's `Child.pid` borrows its child (`@&`; v4.36's declaration passed it owned
+/// while the C function, in both versions, borrows it): the child keeps its reference count through
+/// the call, and the pid is the started process's.
+#[test]
+fn child_pid_borrows_its_child() {
+    use slean_rt_core::lean::*;
+    // SAFETY: the spawn result is owned; the child it holds gets one extra reference for the borrow,
+    // released after the checks; the wait's result is owned and released.
+    unsafe {
+        let r = slean_rt_core::process::lean_io_process_spawn(spawn_args("true", &[], None));
+        assert!(lean_io_result_is_ok(r));
+        let child = lean_io_result_get_value(r);
+        lean_inc(child);
+        let rc = (*child).m_rc;
+        let pid = slean_rt_core::process::lean_io_process_child_pid(lean_box(0), child);
+        assert!(pid > 0);
+        assert_eq!((*child).m_rc, rc, "the child borrowed");
+        let w = slean_rt_core::process::lean_io_process_child_wait(lean_box(0), child);
+        assert!(lean_io_result_is_ok(w));
+        lean_dec(w);
+        lean_dec(child);
+        lean_dec(r);
     }
 }
