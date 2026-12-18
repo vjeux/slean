@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/DSimp/Rewrite.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.37.0's `src/Lean/Meta/Sym/DSimp/Rewrite.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): rewriting with `rfl` theorems in `dsimp` (`rewrite thms`),
 //! each candidate matched by its pattern.
 //!
@@ -170,21 +170,41 @@ pub fn entry_rewrite_with(d: &mut DSimpM<'_>, thm: Theorem, e: Expr) -> Res<DRes
 
 // ----- `Decls`: the `rfl`-theorems and definitions a `Sym.dsimp` call is given.
 
-/// `decls.add declName`: a theorem proved by `rfl` added to the theorems; a definition's
-/// equational theorems proved by `rfl`, and the definition itself among those to unfold when
-/// `Meta.simp` unfolds it (`Simp.unfoldEvenWithEqns`).
-pub fn decls_add(
-    m: &mut lean_types::monad::MetaM<'_>,
+/// `Decls.addEntry decls entry`: a theorem added to the theorems, a declaration to those to
+/// unfold.
+pub fn decls_add_entry(
     decls: lean_types::lean::meta::sym::d_simp::rewrite::Decls,
-    decl_name: &lean_types::init::prelude::Name,
-) -> Res<lean_types::lean::meta::sym::d_simp::rewrite::Decls> {
-    use crate::sym::simp::theorems::{
-        get_simp_theorem_names, mk_theorem_from_decl, theorems_insert,
-    };
-    use lean_types::lean::environment::AsyncConstantInfoApi;
-    use lean_types::lean::meta::sym::d_simp::rewrite::{Decls, DeclsApi};
-    use lean_types::lean::meta::sym::simp::theorems::DeclTheoremNamesApi;
+    entry: &lean_types::lean::meta::sym::d_simp::rewrite::Entry,
+) -> lean_types::lean::meta::sym::d_simp::rewrite::Decls {
+    use lean_types::lean::meta::sym::d_simp::rewrite::{DeclsApi, EntryView};
     use slean_rt::containers::TreeSetExt;
+    match entry.view() {
+        EntryView::Thm { thm } => {
+            let thms =
+                crate::sym::simp::theorems::theorems_insert(decls.thms().clone(), thm.clone());
+            decls.with_thms(thms)
+        }
+        EntryView::Unfold { decl_name } => {
+            let to_unfold = decls
+                .to_unfold()
+                .clone()
+                .insert(slean_rt::containers::name::quick_cmp, decl_name.clone());
+            decls.with_to_unfold(to_unfold)
+        }
+    }
+}
+
+/// `Decls.mkEntries declName`: the entries `declName` contributes. A theorem must be proved by
+/// `rfl`; a definition contributes its equational theorems proved by `rfl`, and itself to unfold
+/// when `Meta.simp` unfolds it (`Simp.unfoldEvenWithEqns`).
+pub fn decls_mk_entries(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: &lean_types::init::prelude::Name,
+) -> Res<Vec<lean_types::lean::meta::sym::d_simp::rewrite::Entry>> {
+    use crate::sym::simp::theorems::{get_simp_theorem_names, mk_theorem_from_decl};
+    use lean_types::lean::environment::AsyncConstantInfoApi;
+    use lean_types::lean::meta::sym::d_simp::rewrite::{Entry, EntryApi};
+    use lean_types::lean::meta::sym::simp::theorems::DeclTheoremNamesApi;
     let info = crate::core::rt::monad_env::get_async_const_info(m, decl_name.clone(), false)?;
     let ty = info.sig().get().r#type().clone();
     if crate::meta::infer_type::exports::is_prop(m, ty)? {
@@ -202,27 +222,34 @@ pub fn decls_add(
             );
             return crate::meta::imports::throw_error_meta(m, msg);
         }
-        let thm = mk_theorem_from_decl(m, decl_name)?;
-        let thms = theorems_insert(decls.thms().clone(), thm);
-        return Ok(decls.with_thms(thms));
+        return Ok(vec![Entry::thm(mk_theorem_from_decl(m, decl_name)?)]);
     }
     let names = get_simp_theorem_names(m, decl_name)?;
     // A reducible definition contributes nothing: the `Sym` preprocessing unfolds it.
     if names.thms().is_empty() {
-        return Ok(decls);
+        return Ok(Vec::new());
     }
-    let mut thms = decls.thms().clone();
+    let mut entries = Vec::new();
     for name in names.thms().iter() {
         if crate::simp::simp_theorems::exports::is_rfl_theorem(m.inner_mut(), name.clone())? {
-            thms = theorems_insert(thms, mk_theorem_from_decl(m, name)?);
+            entries.push(Entry::thm(mk_theorem_from_decl(m, name)?));
         }
     }
-    let mut to_unfold = decls.to_unfold().clone();
     if crate::simp::simp_theorems::exports::unfold_even_with_eqns(m.inner_mut(), decl_name.clone())?
     {
-        to_unfold = to_unfold.insert(slean_rt::containers::name::quick_cmp, decl_name.clone());
+        entries.push(Entry::unfold(decl_name.clone()));
     }
-    Ok(Decls::mk(thms, to_unfold))
+    Ok(entries)
+}
+
+/// `decls.add declName`: `Decls.mkEntries declName` added in order (`Decls.addEntry`).
+pub fn decls_add(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decls: lean_types::lean::meta::sym::d_simp::rewrite::Decls,
+    decl_name: &lean_types::init::prelude::Name,
+) -> Res<lean_types::lean::meta::sym::d_simp::rewrite::Decls> {
+    let entries = decls_mk_entries(m, decl_name)?;
+    Ok(entries.iter().fold(decls, decls_add_entry))
 }
 
 /// `Decls.ofNames declNames`: the declarations added in order to the empty `Decls`.
@@ -265,6 +292,24 @@ pub fn decls_to_dsimproc(
         return p(d, e);
     }
     crate::sym::d_simp::dsimproc::and_then_with(d, p, |d, e| rewrite(d, decls.thms(), e), e)
+}
+
+/// `Decls.addEntry decls entry`.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.Decls.addEntry", boxed)]
+pub fn entry_decls_add_entry(
+    decls: lean_types::lean::meta::sym::d_simp::rewrite::Decls,
+    entry: &lean_types::lean::meta::sym::d_simp::rewrite::Entry,
+) -> lean_types::lean::meta::sym::d_simp::rewrite::Decls {
+    decls_add_entry(decls, entry)
+}
+
+/// `Decls.mkEntries declName`.
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.Decls.mkEntries", boxed)]
+pub fn entry_decls_mk_entries(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: lean_types::init::prelude::Name,
+) -> Res<LArray<lean_types::lean::meta::sym::d_simp::rewrite::Entry>> {
+    decls_mk_entries(m, &decl_name).map(LArray::from_vec)
 }
 
 /// `decls.add declName`.
