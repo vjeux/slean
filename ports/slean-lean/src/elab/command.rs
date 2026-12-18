@@ -203,19 +203,6 @@ pub fn with_macro_expansion(
 static NO_ELAB: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| crate::elab::options::name_of(&["no_elab"]));
 
-/// `Command.withoutCheckDeprecated x`: `x` with the command context's `checkDeprecated := .none`.
-pub fn without_check_deprecated<T>(
-    m: &mut CommandM<'_>,
-    x: impl FnOnce(&mut CommandM<'_>) -> CommandResult<T>,
-) -> CommandResult<T> {
-    use lean_types::lean::elab::command::ContextApi as _;
-    let ctx = m
-        .ctx()
-        .clone()
-        .with_check_deprecated(lean_types::lean::core_m::DeprecationCheck::None);
-    m.with_ctx(&ctx, x)
-}
-
 /// `checkDeprecatedCommand stx` (private): `checkDeprecatedSyntax stx` (with the command
 /// context's macro stack) when `stx`'s kind is deprecated. It runs inside the command's info tree
 /// context, as the warning may come with a code action.
