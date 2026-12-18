@@ -1925,7 +1925,6 @@ crate::name! {
     ADD_RIGHT_CANCEL_IFF = "Lean.Grind.AddRightCancel.add_right_cancel_iff",
     INST_HADD = "instHAdd",
     TO_ADD = "Lean.Grind.Semiring.toAdd",
-    HADD = "HAdd.hAdd",
     TO_ORDERED_ADD = "Lean.Grind.OrderedRing.toOrderedAdd",
     ADD_LE_LEFT_IFF = "Lean.Grind.OrderedAdd.add_le_left_iff",
     ADD_LT_LEFT_IFF = "Lean.Grind.OrderedAdd.add_lt_left_iff",
