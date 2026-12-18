@@ -1114,7 +1114,7 @@ lean_obj::import! {
     pap fn module_facet_fetch(facet: Obj, f: Obj, kind: Obj) -> lean_obj::closure::Closure = "l_Lake_DSL_mkModuleFacetDecl___redArg___lam__0___boxed" / 11;
     pap fn package_facet_fetch(facet: Obj, f: Obj, kind: Obj) -> lean_obj::closure::Closure = "l_Lake_DSL_mkPackageFacetDecl___redArg___lam__0___boxed" / 11;
     pap fn library_facet_fetch(facet: Obj, f: Obj, kind: Obj) -> lean_obj::closure::Closure = "l_Lake_DSL_mkLibraryFacetDecl___redArg___lam__0___boxed" / 11;
-    pap fn target_fetch(target: Obj, f: Obj, kind: Obj) -> lean_obj::closure::Closure = "l_Lake_DSL_mkTargetDecl___redArg___lam__0___boxed" / 11;
+    pap fn target_fetch(f: Obj, kind: Obj, target: Obj) -> lean_obj::closure::Closure = "l_Lake_DSL_mkTargetDecl___redArg___lam__0___boxed" / 11;
     pap fn format_query(erased: Obj, inst: Obj) -> lean_obj::closure::Closure = "l_Lake_formatQuery___boxed" / 4;
     pap fn extern_lib_get_path() -> lean_obj::closure::Closure = "l_Lake_DSL_mkExternLibDecl___redArg___lam__0___boxed" / 1;
 }
@@ -1237,14 +1237,14 @@ pub fn library_facet_fetch_lam(
     register_fetch(kind, info, &f, lib, fetch, pkg, stack, store, ctx, log)
 }
 
-/// `mkTargetDecl._redArg._lam_0 target f kind pkg`: `withRegisterJob (pkg.target target
-/// |>.key.toSimpleString) (f pkg)`.
+/// `mkTargetDecl._redArg._lam_0 f kind target pkg` (v4.34.1's capture order): `withRegisterJob
+/// (pkg.target target |>.key.toSimpleString) (f pkg)`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lake.DSL.mkTargetDecl._redArg._lam_0", world, boxed)]
 pub fn target_fetch_lam(
-    target: Obj,
     f: Obj,
     kind: Obj,
+    target: Obj,
     p: Obj,
     fetch: Obj,
     pkg: &Obj,
@@ -1327,7 +1327,7 @@ pub fn mk_library_facet_decl(facet: Name, kind: Obj, fq: Obj, f: Obj) -> Obj {
 #[lean_obj::lean_export("Lake.DSL.mkTargetDecl", erased = [0, 5], red_arg(x1, x2, x3, x4, x6))]
 pub fn mk_target_decl(pkg_name: Name, target: Name, kind: Obj, fq: Obj, f: Obj) -> Obj {
     use lean_types::init::prelude::NameApi as _;
-    let fetch = target_fetch(target.clone().into_obj(), f, kind);
+    let fetch = target_fetch(f, kind, target.clone().into_obj());
     let cfg = Obj::new_ctor(
         0,
         [fetch.into_obj(), format_query(Obj::boxed(0), fq).into_obj()],

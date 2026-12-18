@@ -1573,7 +1573,7 @@ lean_obj::import! {
     pap fn e_take_and_run_k1_pap(pure: Obj, a: Obj) -> lean_obj::closure::Closure = "l_Lake_ELogT_takeAndRun___redArg___lam__1" / 3;
     pap fn e_take_and_run_k2_pap(pure: Obj, set: Obj, bind: Obj, exc: Obj) -> lean_obj::closure::Closure = "l_Lake_ELogT_takeAndRun___redArg___lam__2" / 5;
     pap fn e_take_and_run_k3_pap(x: Obj, lift: Obj, bind: Obj, k: Obj) -> lean_obj::closure::Closure = "l_Lake_ELogT_takeAndRun___redArg___lam__3" / 5;
-    pap fn e_replay_k0_pap(m_app: Obj, pure: Obj, zero: Obj, seq_right: Obj, monad: Obj, step: Obj, fail_k: Obj, step2: Obj) -> lean_obj::closure::Closure = "l_Lake_ELogT_replayLog___redArg___lam__0___boxed" / 9;
+    pap fn e_replay_k0_pap(pure: Obj, zero: Obj, m_app: Obj, seq_right: Obj, monad: Obj, step: Obj, fail_k: Obj, step2: Obj) -> lean_obj::closure::Closure = "l_Lake_ELogT_replayLog___redArg___lam__0___boxed" / 9;
     pap fn e_replay_k3_pap(pure: Obj, a: Obj) -> lean_obj::closure::Closure = "l_Lake_ELogT_replayLog___redArg___lam__3" / 3;
     pap fn e_replay_q_k0_pap(a: Obj, pure: Obj) -> lean_obj::closure::Closure = "l_Lake_ELogT_replayLog_x3f___redArg___lam__0" / 3;
     pap fn e_replay_q_k1_pap(pure: Obj, zero: Obj, seq_right: Obj, monad: Obj, step: Obj, none_k: Obj, step2: Obj) -> lean_obj::closure::Closure = "l_Lake_ELogT_replayLog_x3f___redArg___lam__1___boxed" / 8;
@@ -1909,9 +1909,9 @@ pub fn elog_t_replay_log(
         vec![Obj::boxed(0), apply(&x, vec![log_empty()])],
     );
     let k = e_replay_k0_pap(
-        m.applicative,
         alt_pure,
         Obj::boxed(0),
+        m.applicative,
         seq_right,
         monad.into_obj(),
         step.clone(),
@@ -1922,13 +1922,14 @@ pub fn elog_t_replay_log(
     bind_with(&m.bind, r, k)
 }
 
-/// `Lake.ELogT.replayLog._redArg._lam_0`: the log replayed, then `pure a` or `failure`.
+/// `Lake.ELogT.replayLog._redArg._lam_0`: the log replayed, then `pure a` or `failure` (its
+/// captures in v4.34.1's order: `pure`, the replay's start index, the monad's applicative, ...).
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lake.ELogT.replayLog._redArg._lam_0", boxed)]
 pub fn elog_t_replay_log_lam_0(
-    m_app: Obj,
     pure: Obj,
     _zero: &Obj,
+    m_app: Obj,
     seq_right: Obj,
     monad: Obj,
     step: Obj,

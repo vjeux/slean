@@ -228,7 +228,7 @@ pub fn capture_proc(args: SpawnArgs, log: Obj) -> Obj {
 // ----- `logOutput` (monad-generic)
 
 lean_obj::import! {
-    pap fn log_output_lam_0_pap(stderr: Obj, log: Obj, pure: Obj) -> lean_obj::closure::Closure = "l_Lake_logOutput___redArg___lam__0" / 4;
+    pap fn log_output_lam_0_pap(stderr: Obj, log: Obj, monad: Obj) -> lean_obj::closure::Closure = "l_Lake_logOutput___redArg___lam__0" / 4;
     pap fn log_output_lam_1_pap(k: Obj) -> lean_obj::closure::Closure = "l_Lake_logOutput___redArg___lam__1" / 2;
 }
 
@@ -251,10 +251,9 @@ pub fn log_output_m(
 ) -> Obj {
     let out = out.into_obj();
     let m = monad.into_obj();
-    let pure = lo_field(&lo_field(&m, 0), 1);
     let bind = lo_field(&m, 1);
     let (stdout, stderr) = (lo_field(&out, 0), lo_field(&out, 1));
-    let k = log_output_lam_0_pap(stderr, log.clone(), pure).into_obj();
+    let k = log_output_lam_0_pap(stderr, log.clone(), m).into_obj();
     let s = LString::cast_ref(&stdout).as_str();
     if s.is_empty() {
         return lo_app(&k, vec![Obj::boxed(0)]);
@@ -272,11 +271,13 @@ pub fn log_output_m(
     )
 }
 
-/// `Lake.logOutput._redArg._lam_0 stderr log pure _`: stderr logged unless empty.
+/// `Lake.logOutput._redArg._lam_0 stderr log monad _`: stderr logged unless empty (v4.34.1's
+/// closure captures the `Monad` instance and reads its `pure` when stderr is empty).
 #[lean_obj::lean_export("Lake.logOutput._redArg._lam_0")]
-pub fn log_output_lam_0(stderr: Obj, log: Obj, pure: Obj, _u: Obj) -> Obj {
+pub fn log_output_lam_0(stderr: Obj, log: Obj, monad: Obj, _u: Obj) -> Obj {
     let s = LString::cast_ref(&stderr).as_str();
     if s.is_empty() {
+        let pure = lo_field(&lo_field(&monad, 0), 1);
         return lo_app(&pure, vec![Obj::boxed(0), Obj::boxed(0)]);
     }
     lo_app(
