@@ -66,6 +66,14 @@ pub trait ReduceCtx: Sized {
         None
     }
 
+    /// Called where the weak head normal form stops at the metavariable `m` with no value
+    /// ([`ReduceCtx::mvar_value`]): an error ends the reduction (a context that cannot tell
+    /// what Meta's `whnfCore` would do with `m`). Asked only with [`ReduceCtx::MVARS`].
+    #[inline(always)]
+    fn stuck_mvar(&mut self, _m: ExprId) -> R<()> {
+        Ok(())
+    }
+
     /// The declaration of a free variable with [`FOREIGN_FVAR`]. Asked only with
     /// [`ReduceCtx::FOREIGN_FVARS`].
     #[inline(always)]

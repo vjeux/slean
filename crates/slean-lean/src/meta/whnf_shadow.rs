@@ -310,6 +310,8 @@ struct MetaCtx {
     /// a declaration decoded for an earlier question may mention metavariables this one did
     /// not read (a local instance's universe metavariable, assigned in Meta's context).
     pub(crate) collected_fvars: FxHashSet<u32>,
+    /// The delayed-assigned metavariables the question met ([`Dec::register_mvar`]).
+    delayed_mvars: FxHashSet<ExprId>,
     zeta: bool,
     zeta_delta: bool,
     /// What decides delta: Meta's transparency over the environment's reducibility statuses
@@ -1012,6 +1014,17 @@ impl ReduceCtx for MetaCtx {
 
     fn mvar_type(&mut self, _st: &mut Local<'_>, m: ExprId) -> Option<ExprId> {
         self.arena.decl(m).map(|d| d.ty)
+    }
+
+    fn stuck_mvar(&mut self, m: ExprId) -> slean_kernel::R<()> {
+        // Meta's `whnfCore` may expand a delayed-assigned metavariable (`whnfDelayedAssigned?`),
+        // which the question declares nothing for ([`Dec::register_mvar`]).
+        if self.delayed_mvars.contains(&m) {
+            return slean_meta_arena::decline(
+                "whnfDelayedAssigned?: a delayed-assigned metavariable",
+            );
+        }
+        Ok(())
     }
 
     fn zeta_delta_fvar(&self, fv: FVarId) -> bool {
@@ -3076,6 +3089,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
     MetaCtx {
         fvars: Vec::new(),
         collected_fvars: FxHashSet::default(),
+        delayed_mvars: FxHashSet::default(),
         zeta: acfg.zeta,
         zeta_delta: acfg.zeta_delta,
         env: m.with_env_ref(|e| e.clone()),
@@ -3918,6 +3932,7 @@ fn lend_fvars(chk: &mut slean_kernel::Checker<'_, MetaCtx>, dec: &mut Dec) {
     chk.ctx.fvars = std::mem::take(&mut dec.fvar_decls);
     chk.ctx.fvar_objs = std::mem::take(&mut dec.fvar_objs);
     chk.ctx.collected_fvars = std::mem::take(&mut dec.collected_fvars);
+    chk.ctx.delayed_mvars = std::mem::take(&mut dec.delayed);
 }
 
 /// The free variables lent to the context for a question, back to the decoder (the matcher's
@@ -4336,6 +4351,8 @@ struct Dec {
     /// registered: the only ones the engine may read the declaration of
     /// ([`MetaCtx::foreign_local_decl`]).
     pub(crate) collected_fvars: FxHashSet<u32>,
+    /// The question's delayed-assigned metavariables ([`MetaCtx::stuck_mvar`]).
+    delayed: FxHashSet<ExprId>,
     seen_levels: FxHashSet<LevelId>,
     /// What each free variable's declaration reaches, transitively through the declarations of
     /// the variables it names: its metavariables and universe-metavariable levels, for the local
@@ -4403,6 +4420,7 @@ impl Dec {
             rev: FxHashMap::default(),
             seen: FxHashSet::default(),
             collected_fvars: FxHashSet::default(),
+            delayed: FxHashSet::default(),
             seen_levels: FxHashSet::default(),
             fvar_closures: FxHashMap::default(),
             kv_slots: FxHashMap::default(),
@@ -4426,6 +4444,7 @@ impl Dec {
         self.seen.clear();
         self.seen_levels.clear();
         self.collected_fvars.clear();
+        self.delayed.clear();
     }
 
     /// Registers for the question what the decoded terms `roots` mention, reading the question's
@@ -4569,6 +4588,7 @@ impl Dec {
             return Some(());
         };
         if crate::meta::meta_basic::mctx_delayed_assignment(&mctx, &id).is_some() {
+            self.delayed.insert(e);
             return Some(());
         }
         let Some(d) = crate::meta::meta_basic::mctx_find_decl(&mctx, &id) else {

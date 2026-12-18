@@ -1995,10 +1995,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             | ExprView::NatBig(_)
             | ExprView::Str(_) => return Ok(e),
             ExprView::MVar(_) => {
-                if C::MVARS
-                    && let Some(v) = self.ctx.mvar_value(&mut self.st, e)
-                {
-                    return self.whnf_core(v, cheap_rec, cheap_proj);
+                if C::MVARS {
+                    if let Some(v) = self.ctx.mvar_value(&mut self.st, e) {
+                        return self.whnf_core(v, cheap_rec, cheap_proj);
+                    }
+                    self.ctx.stuck_mvar(e)?;
                 }
                 return Ok(e);
             }
@@ -2117,10 +2118,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             | ExprView::NatBig(_)
             | ExprView::Str(_) => return Ok(e),
             ExprView::MVar(_) => {
-                if C::MVARS
-                    && let Some(v) = self.ctx.mvar_value(&mut self.st, e)
-                {
-                    return self.whnf(v);
+                if C::MVARS {
+                    if let Some(v) = self.ctx.mvar_value(&mut self.st, e) {
+                        return self.whnf(v);
+                    }
+                    self.ctx.stuck_mvar(e)?;
                 }
                 return Ok(e);
             }

@@ -7,8 +7,10 @@ with its fields in declaration order (`toCtorWhenStructure`'s `mkProjFn`), and a
 `synthPending`, then the match again), two matchers with the same value compared
 (`unfoldDefinition?`'s `.const` case unfolds a matcher alone), and an inaccessible pattern's
 `succ _` under an index `n + 1` (a constant under metadata, applied: `isOffset?`'s `match_expr`
-sees through it, `appFnCleanup`), and a `let` variable defined by a match on a `let`-bound type
-(the matcher's type has the `let`: `inferType auxApp` reduces it, `reduceMatcher?`). A second file, under the `whnf` shadow too, unfolds a reducible
+sees through it, `appFnCleanup`), a `let` variable defined by a match on a `let`-bound type
+(the matcher's type has the `let`: `inferType auxApp` reduces it, `reduceMatcher?`), and a `let`
+variable whose value is a delayed-assigned metavariable (`whnfDelayedAssigned?`: the engine
+declines). A second file, under the `whnf` shadow too, unfolds a reducible
 definition applied with `beta := false` (`deltaBetaDefinition` beta-reduces the value applied to
 the arguments: `outParam (α → Sort u)` is a forall to `getFunInfo`). (The reference prints no
 shadow counts.)
@@ -62,6 +64,11 @@ theorem sigma_let_match {ι α : Type} {β : ι → Type} (f : ∀ n, β n → �
   have : P (fun n x => F ⟨n, x⟩) := h
   trivial
 
+theorem cond_let_rec (P : Nat → Prop) (h : P 1) : True := by
+  let g_min : Nat → Bool := fun n => Nat.rec true (fun _ _ => false) n
+  have : P (cond (g_min 0) 1 0) := h
+  trivial
+
 #check @zip_hint
 "
 
@@ -74,7 +81,7 @@ abbrev MyId (α : Sort u) : Sort u := α
 open Lean Meta in
 #eval show MetaM Unit from do
   let nn ← mkArrow (mkConst ``Nat) (mkConst ``Nat)
-  let t := mkApp (mkConst ``MyId [levelOne]) nn
+  let t := mkApp (mkConst ``MyId [Level.one]) nn
   let r ← withConfig (fun c => { c with beta := false }) (whnf t)
   IO.println r.isForall
 "
