@@ -28,10 +28,9 @@ pub const SECTION_ALIGN: usize = 64;
 pub enum Profile {
     /// One module, as `lean -o` writes it: its levels in exported, server, private order.
     Module = 0,
-    /// A library merged and deduplicated, with name indexes, layered on its dependencies.
+    /// A library merged and deduplicated, with name indexes, self-contained (DEC-9: no layering, no
+    /// startup snapshots).
     Package = 1,
-    /// A package pack plus extension-state snapshots for one exact import closure.
-    Startup = 2,
 }
 
 /// How a section's bytes are stored.
@@ -76,14 +75,10 @@ pub enum SectionKind {
     Const = 6,
     /// Modules: [`ModuleRow`]s.
     Module = 7,
-    /// The name index of the constants (package and startup packs).
+    /// The name index of the modules and the constants (package packs).
     Index = 8,
     /// The name index of the IR declarations.
     IrIndex = 9,
-    /// Import closures of the snapshots (startup packs).
-    Closure = 10,
-    /// Extension-state snapshots (startup packs).
-    Snap = 11,
     /// Universe levels: slean-term's 24-byte `LevelNode` rows.
     Level = 12,
     /// Expressions: slean-term's 24-byte `ExprNode` rows.

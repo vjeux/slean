@@ -197,7 +197,7 @@ vjeux, Dec 17, 2026, approving the storage RFC and its four decisions: "Okay, pl
 Lean's own object graph (absolute `lean_object*` pointers, a fixed ABI) can therefore never be mapped from disk. Objects are built in memory, so the format makes building only what is used cheap. DEC-7's measured cost, about 300 CPU-s and 5 GB per worker for `import Mathlib`, came from decoding every object eagerly.
 
 **The design.** A slean pack is a header, a directory, and typed tables of fixed-size rows:
-- **Tables.** Strings; names, levels and expressions (hash-consed, in slean-term's node layout, so the arena maps them as its frozen base with no copy); id lists and big naturals; closure-free values (extension entries, IR, imports); typed constants; modules. Package packs add name indexes; startup packs add closures and snapshots.
+- **Tables.** Strings; names, levels and expressions (hash-consed, in slean-term's node layout, so the arena maps them as its frozen base with no copy); id lists and big naturals; closure-free values (extension entries, IR, imports); typed constants; modules. Package packs add name indexes.
 - **Three rules hold the whole safety model:**
   1. a reference is a row index, checked where it is read;
   2. rows are written children first, so a reference within a table always points to an earlier row;
@@ -209,7 +209,7 @@ Lean's own object graph (absolute `lean_object*` pointers, a fixed ABI) can ther
 **The four decisions, approved:**
 1. **Adopt the slean pack** (typed fixed-width id tables, zero raw pointers on disk) as slean's one format.
 2. **The Lean core ships compact** in the release archive and is unpacked once, on first use, into the toolchain's own directory. There is one raw copy per installed toolchain, and none per HOME.
-3. **Startup snapshots** of the extension states for the standard closures (Init, Lean, Lake, Mathlib) ship inside the package packs, as data only (closures are refused). Other closures compute their states at import.
+3. **Startup snapshots** of the extension states for the standard closures (Init, Lean, Lake, Mathlib) ship inside the package packs, as data only (closures are refused). Other closures compute their states at import. **Dropped on measurement, Dec 17** (perf-db, perf-kernel): with every extension's import timed in slean's `finalizePersistentExtensions` (warm `import Mathlib`, no import image), computing every state at import costs 0.68-0.94 s (10.3-12.3 G instructions:u for the whole import) and today's lazy states 0.51-0.56 s (9.35 G); of the 376 states (63 MB, 820K objects, 501K of them closures), the parser, attribute and delaborator tables hold closures and would be rebuilt anyway (the parser's alone 0.21 s), and `[init]` runs as code (0.15 s), so a data-only snapshot replaces at most about 0.9 G instructions (0.2-0.4 s), which lazy states already mostly skip, for a profile of its own (closure and snapshot sections, exact-closure matching, a writer). A pack has two profiles, module and package.
 4. **Package packs are layered** on their dependencies' packs by content id: one id space for the arena, and the core stored once. **Dropped on measurement, Dec 17** (perf-db, perf-kernel): the core and every package of Mathlib v4.36.0 merged into one package pack (11,726 module packs, 5,647 MB) make 4,077 MB raw and 534.6 MB compact; as separate packs (the core's 1,003.7 MB and the packages' 3,108.5 MB) they make 4,112 MB and about 530 MB. What packages share with the core and with each other is 35 MB (0.85%), which does not pay for base resolution in every reader and in the compact unpack's derived pass, and no reader needs objects shared across packs (the materializer builds a module's objects from its own pack's rows). Each package is one self-contained package pack.
 
 **Rejected alternatives:**
@@ -218,12 +218,12 @@ Lean's own object graph (absolute `lean_object*` pointers, a fixed ABI) can ther
 
 **Ownership.**
 - perf-kernel leads: the raw format and its reader, the phase 0 measurements, the module pack (`lean -o`), the lazy `Obj` materializer and the slean-term bridge.
-- perf-db owns the compact codec, the package and startup pack builders, and the release, CDN and installer migration.
+- perf-db owns the compact codec, the package pack builder, and the release, CDN and installer migration.
 
 **Phases.** Phase 0 measures sizes, round trips and import cost on the core and Mathlib before any production code. Each later phase deletes what it replaces:
 - **P1, module packs:** the per-module value store, and slean's own `.olean` parts.
 - **P2, package packs:** the region archives, the region cache, the core's value store and the installer's fill.
-- **P3, startup packs:** the import images.
+- **P3, startup packs:** dropped with decision 3; the import images go once imports read package packs (P2), the language server's zygote sharing what a worker's import builds (spec 042).
 - **P4, CDN packs:** the store deltas and slean-db's file tiers.
 
 DEC-7's region cache is superseded once P2 lands.

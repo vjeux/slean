@@ -100,8 +100,6 @@ fn section_kind(k: u16) -> Option<SectionKind> {
         7 => Module,
         8 => Index,
         9 => IrIndex,
-        10 => Closure,
-        11 => Snap,
         12 => Level,
         13 => Expr,
         14 => Str,
