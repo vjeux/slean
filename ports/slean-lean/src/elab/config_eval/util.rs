@@ -380,8 +380,6 @@ pub fn with_class_inst_deps(
     extra_deps: &Obj,
     mk_cmd: &Obj,
 ) -> R<()> {
-    // Held on v4.37 (it elaborates the generated commands under `withoutCheckDeprecated` there):
-    // Rust callers reach the compiled original.
     {
         use lean_obj::closure::Closure;
         use lean_types::monad::TermFamily;
@@ -445,7 +443,10 @@ pub fn with_class_inst_deps(
             });
             let cmd: lean_types::init::prelude::Syntax =
                 ::lean_obj::retype(crate::elab::command::lift_term_elab_m(m, cmd.into_obj())?);
-            crate::elab::command::elab_command(m, cmd)?;
+            // The generated code may refer to deprecated fields and constructors.
+            crate::elab::command::without_check_deprecated(m, |m| {
+                crate::elab::command::elab_command(m, cmd)
+            })?;
             let (cn, t2) = (class_name.clone(), ty2.clone());
             crate::elab::syntax::cmd_trace(m, &trace_cls(), || {
                 m!(

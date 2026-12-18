@@ -993,8 +993,9 @@ pub fn add_source_fields(
     Ok(fields)
 }
 
-/// `expandFields structName fieldViews recover`: the normalized field views grouped by field
-/// (nested fields merged, parent fields spread to their own fields), whether errors were logged.
+/// `expandFields structName fieldViews recover allOptional`: the normalized field views grouped by
+/// field (nested fields merged, parent fields spread to their own fields), whether errors were
+/// logged (see `normalizeField` for `allOptional`).
 #[lean_obj::lean_export(
     "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.expandFields",
     boxed
@@ -1004,9 +1005,8 @@ pub fn expand_fields(
     struct_name: Name,
     field_views: &lean_obj::LArray<lean_types::lean::elab::struct_inst::FieldView>,
     recover: bool,
+    all_optional: bool,
 ) -> Result<lean_types::Prod<lean_types::Boxed<bool>, Obj>> {
-    // version-diff 4.36..4.37 (V4_37): held there, reached only from elab_struct_inst_view below its v4.37
-    // forward to the compiled original.
     use crate::data::data::name_map::basic::{
         name_map_find_q_as as find_q, name_map_insert_as as name_map_insert,
     };
@@ -1035,6 +1035,7 @@ pub fn expand_fields(
                 m,
                 struct_name.clone(),
                 field_view.clone(),
+                all_optional,
             )?;
             let lhs: Vec<lean_types::lean::elab::struct_inst::FieldLHS> =
                 fv.lhs().iter().cloned().collect();
@@ -1173,9 +1174,10 @@ pub fn expand_fields(
     ))
 }
 
-/// `normalizeField structName fieldView`: the head of the field's left-hand side as a field name
-/// (an index resolved, nonterminal parent projections consumed) or a parent field, with field
-/// completion info; an error for a non-field.
+/// `normalizeField structName fieldView allOptional`: the head of the field's left-hand side as a
+/// field name (an index resolved, nonterminal parent projections consumed) or a parent field, with
+/// field completion info; an error for a non-field. A deprecated field is reported only when it
+/// can be omitted (`allOptional`, or it has a default value or an autoParam).
 #[lean_obj::lean_export(
     "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.normalizeField",
     boxed
@@ -1184,9 +1186,8 @@ pub fn normalize_field(
     m: &mut lean_types::monad::MetaM<'_>,
     struct_name: Name,
     field_view: lean_types::lean::elab::struct_inst::FieldView,
+    all_optional: bool,
 ) -> Result<lean_types::lean::elab::struct_inst::FieldView> {
-    // version-diff 4.36..4.37 (V4_37): held there, reached only from elab_struct_inst_view below its v4.37
-    // forward to the compiled original.
     use lean_types::ListApi;
     use lean_types::init::data::format::basic::{Format, FormatApi};
     use lean_types::lean::core_m::StateApi as _;
@@ -1279,10 +1280,48 @@ pub fn normalize_field(
                     }
                     struct_name = parent_name;
                     field_view = field_view.with_lhs(rest);
-                } else if crate::env::structure::find_field_q(env, struct_name.clone(), &name)
-                    .get()
-                    .is_some()
+                } else if let Some(field_struct_name) =
+                    crate::env::structure::find_field_q(env.clone(), struct_name.clone(), &name)
+                        .get()
+                        .cloned()
                 {
+                    let optional = all_optional
+                        || crate::env::structure::get_effective_default_fn_for_field_q(
+                            env.clone(),
+                            struct_name.clone(),
+                            name.clone(),
+                        )
+                        .get()
+                        .is_some()
+                        || crate::env::structure::get_auto_param_fn_for_field_q(
+                            env.clone(),
+                            struct_name.clone(),
+                            name.clone(),
+                        )
+                        .get()
+                        .is_some();
+                    if let Some(proj_fn) = crate::env::structure::get_proj_fn_for_field_q(
+                        env.clone(),
+                        field_struct_name,
+                        name.clone(),
+                    )
+                    .get()
+                    .cloned()
+                        && optional
+                    {
+                        use lean_types::lean::linter::deprecated::{
+                            DeprecationHint, DeprecationHintApi as _,
+                        };
+                        let mk = crate::elab::linter::deprecated::same_namespace_field_hint(
+                            &ident, &proj_fn,
+                        );
+                        crate::elab::linter::deprecated::check_deprecated_at(
+                            m,
+                            &ident,
+                            &proj_fn,
+                            DeprecationHint::custom(lean_obj::Value::into_obj(mk)),
+                        )?;
+                    }
                     return Ok(field_view);
                 } else {
                     let parts = [
@@ -1522,9 +1561,6 @@ pub fn elab_struct_inst_view(
     struct_name: Name,
     struct_type_q: LOption<Expr>,
 ) -> Result<Expr> {
-    // spec 036 FR4: v4.37 checks deprecated structure fields in `elabStructInstView` (held there):
-    // Rust callers reach its compiled original.
-
     use lean_obj::monad::MonadHandle as _;
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::declaration::{ConstantValApi as _, ConstructorValApi as _};
@@ -1556,8 +1592,18 @@ pub fn elab_struct_inst_view(
                 .map(|_| unreachable!("throwError returns no value"));
         }
         let hdr = mk_ctor_header(m, ctor_val, struct_type_q)?;
+        // With sources or `..`, any field may be omitted. Patterns only read fields.
+        let all_optional = !s.sources().explicit().is_empty()
+            || s.sources().implicit().get().is_some()
+            || m.ctx().in_pattern();
         let recover = m.ctx().err_to_sorry();
-        let expanded = expand_fields(m.inner_mut(), struct_name.clone(), s.fields(), recover)?;
+        let expanded = expand_fields(
+            m.inner_mut(),
+            struct_name.clone(),
+            s.fields(),
+            recover,
+            all_optional,
+        )?;
         let fields = add_source_fields(
             m.inner_mut(),
             struct_name.clone(),

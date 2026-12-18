@@ -271,8 +271,8 @@ pub fn mk_no_implicit_lambda_annotation(r#type: Expr) -> Expr {
     }
 }
 
-/// `withoutCheckDeprecated x`: up to v4.36 the term context's `checkDeprecated := false`; v4.37
-/// moved the switch to Core's context, `checkDeprecated := .none` (Lean/Elab/Term/TermElabM.lean).
+/// `withoutCheckDeprecated x`: `x` with Core's `checkDeprecated := .none`
+/// (Lean/Elab/Term/TermElabM.lean).
 pub fn without_check_deprecated<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> T) -> T {
     {
         use lean_types::lean::core_m::ContextApi as _;

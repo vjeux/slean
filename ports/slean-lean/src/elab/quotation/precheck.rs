@@ -219,13 +219,49 @@ pub fn is_section_variable(m: &TermM<'_>, e: &Expr) -> bool {
     fvars.foldl(false, |found, _, v| found || v == e)
 }
 
-/// `precheckIdent stx`: a preresolved identifier, a global (recorded in the info tree), a local
-/// of the quotation, or (with `quotPrecheck.allowSectionVars`) a section variable; anything else
-/// is reported.
+/// `isQuotLocal quotLCtx n` (private): whether `n` is a variable bound in the quotation, possibly
+/// followed by field projections (the macro scopes belong to the variable, as in
+/// `resolveGlobalName`).
+pub fn is_quot_local(
+    quot_l_ctx: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+    n: Name,
+) -> bool {
+    let view = slean_init::core_data::init::prelude::extract_macro_scopes(n);
+    is_quot_local_loop(quot_l_ctx, &view, view.name().clone())
+}
+
+/// `isQuotLocal.loop quotLCtx view n`: `n` or one of its string prefixes, with `view`'s macro
+/// scopes, is in `quotLCtx`.
+pub fn is_quot_local_loop(
+    quot_l_ctx: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+    view: &lean_types::init::prelude::MacroScopesView,
+    n: Name,
+) -> bool {
+    use lean_types::init::prelude::MacroScopesViewApi as _;
+    let mut cur = n;
+    loop {
+        let lean_types::init::prelude::NameView::Str { pre, .. } = cur.view() else {
+            return false;
+        };
+        let pre = pre.clone();
+        let candidate = slean_init::core_data::init::prelude::macro_scopes_view_review(
+            view.clone().with_name(cur.clone()),
+        );
+        if quot_l_ctx.contains(slean_rt::containers::name::quick_cmp, &candidate) {
+            return true;
+        }
+        cur = pre;
+    }
+}
+
+/// `precheckIdent stx`: a preresolved identifier, a global (recorded in the info tree; a
+/// deprecated one reported, unless the identifier was produced by a macro or names a variable),
+/// a local of the quotation, or (with `quotPrecheck.allowSectionVars`) a section variable;
+/// anything else is reported.
 pub fn precheck_ident(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
-    // version-diff 4.36..4.37 (V4_37): a builtin quotation precheck: its table entry is the C symbol,
-    // held on v4.37, so v4.37 runs its compiled original.
     use lean_obj::except::LeanException as _;
+    use lean_types::init::prelude::SourceInfoView;
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
     let SyntaxView::Ident {
         val, preresolved, ..
     } = stx.view()
@@ -242,12 +278,51 @@ pub fn precheck_ident(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
         &val,
     )?;
     if globals.iter().next().is_some() {
+        // As in `precheck`, identifiers produced by macro expansion are reported when elaborating
+        // the quotation's result, which also resolves overloads. Section variables shadow
+        // constants there, see `quoteSyntax`.
+        let consts: Vec<_> = globals.iter().cloned().collect();
+        if let [c] = consts.as_slice() {
+            let (decl_name, fields) = (c.fst().clone(), c.snd().clone());
+            let synthetic = matches!(
+                slean_init::core_data::init::prelude::syntax_get_head_info(stx).view(),
+                SourceInfoView::Synthetic { .. }
+            );
+            let skip = synthetic
+                || is_quot_local(m.ctx().quot_l_ctx(), val.clone())
+                || crate::elab::quotation::elab::resolve_section_variable(
+                    m.inner().ctx().section_vars(),
+                    val.clone(),
+                )
+                .iter()
+                .next()
+                .is_some();
+            if !skip {
+                // Report at the constant's part of the identifier, excluding field notation, as in
+                // `elabAppFnId`
+                let n_fields = lean_types::Option::some(lean_obj::Nat::small(fields.len()));
+                let comps = crate::data::vocab::syntax::ident_components(stx.clone(), &n_fields);
+                let head = Syntax::from_obj(
+                    slean_init::core_data::init::data::list::basic_aux::list_head_bang(
+                        &lean_types::init::prelude::Inhabited::mk(Syntax::missing().into_obj()),
+                        ::lean_obj::retype_ref(&comps),
+                    ),
+                );
+                with_ref(m, &head, |m| {
+                    use lean_types::lean::linter::deprecated::{
+                        DeprecationHint, DeprecationHintApi as _,
+                    };
+                    crate::elab::term::term_elab_m::check_deprecated_core(
+                        m.inner_mut(),
+                        decl_name.clone(),
+                        DeprecationHint::ident(),
+                    )
+                })?;
+            }
+        }
         return Ok(());
     }
-    if m.ctx()
-        .quot_l_ctx()
-        .contains(slean_rt::containers::name::quick_cmp, &val)
-    {
+    if is_quot_local(m.ctx().quot_l_ctx(), val.clone()) {
         return Ok(());
     }
     let rs = match crate::elab::term::term_elab_m::resolve_name(
@@ -470,6 +545,29 @@ pub mod entries {
     #[lean_obj::lean_export("_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.isSectionVariable", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
     pub fn is_section_variable(m: &mut TermM<'_>, e: &Expr) -> R<bool> {
         Ok(super::is_section_variable(m, e))
+    }
+    /// `isQuotLocal quotLCtx n` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.isQuotLocal",
+        boxed
+    )]
+    pub fn is_quot_local(
+        quot_l_ctx: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+        n: Name,
+    ) -> bool {
+        super::is_quot_local(quot_l_ctx, n)
+    }
+    /// `isQuotLocal.loop quotLCtx view n` (private).
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.isQuotLocal.loop",
+        boxed
+    )]
+    pub fn is_quot_local_loop(
+        quot_l_ctx: &lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+        view: &lean_types::init::prelude::MacroScopesView,
+        n: Name,
+    ) -> bool {
+        super::is_quot_local_loop(quot_l_ctx, view, n)
     }
     #[lean_obj::builtin_quot_precheck(
         "ident",

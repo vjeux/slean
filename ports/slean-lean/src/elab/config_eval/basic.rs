@@ -196,16 +196,29 @@ fn env_contains(m: &TermM<'_>, n: &Name) -> bool {
     crate::env::environment::contains(env, n.clone(), true)
 }
 
-/// `ConfigItem.addConstInfo item projFn`: hover information for the root (when `projFn` exists).
+/// `ConfigItem.addConstInfo item projFn`: when `projFn` exists, hover information for the root
+/// (with info trees on) and `projFn` reported if it is deprecated, the hint offering its
+/// replacement's last component when it is in the same namespace.
 pub fn add_const_info(m: &mut TermM<'_>, item: &ConfigItem, proj_fn: &Name) -> R<()> {
-    // Held on v4.37 (it reports deprecated fields there): Rust callers reach the compiled original.
     {
-        if info_enabled(m) && env_contains(m, proj_fn) {
-            crate::elab::info_tree::main::add_const_info(
-                m.inner_mut().inner_mut(),
-                &root(item),
+        // in case we are in Lean prelude
+        if env_contains(m, proj_fn) {
+            if info_enabled(m) {
+                crate::elab::info_tree::main::add_const_info(
+                    m.inner_mut().inner_mut(),
+                    &root(item),
+                    proj_fn,
+                    None,
+                )?;
+            }
+            use lean_types::lean::linter::deprecated::{DeprecationHint, DeprecationHintApi as _};
+            let r = root(item);
+            let mk = crate::elab::linter::deprecated::same_namespace_field_hint(&r, proj_fn);
+            crate::elab::linter::deprecated::check_deprecated_at(
+                m.inner_mut(),
+                &r,
                 proj_fn,
-                None,
+                DeprecationHint::custom(lean_obj::Value::into_obj(mk)),
             )?;
         }
         Ok(())

@@ -847,9 +847,6 @@ fn macro_action(
 /// metavariables synthesized with postponement.
 #[lean_obj::lean_export("_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.toTree", boxed)]
 pub fn to_tree(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
-    // spec 036 FR4: v4.37 reports deprecated syntax on macro-expanded operands in `Op.toTree`
-    // (held there): Rust callers reach its compiled original.
-
     let result = to_tree_go(m, s)?;
     // `synthesizeSyntheticMVars (postpone := .yes)`
     crate::elab::synthetic_m_vars::synthesize_synthetic_mvars(
@@ -860,13 +857,9 @@ pub fn to_tree(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
     Ok(result)
 }
 
-/// `toTree.go s`.
 /// `toTree.go s` (in `toTree`'s `where`).
 #[lean_obj::lean_export("_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.toTree.go", boxed)]
 pub fn to_tree_go(m: &mut TermM<'_>, s: Syntax) -> Result<Tree> {
-    // spec 036 FR4: `toTree.processBinOp` / `processUnOp` are ported and recurse into `to_tree_go`,
-    // which is held on v4.37 (`expandMacroReportingDeprecated?` + `withDeprecationContextForSyntax`).
-
     use crate::elab::port_util::{arg, is_of_kind};
     let term = |k: &str| name_of(&["Lean", "Parser", "Term", k]);
     if is_of_kind(&s, &term("binop")) {

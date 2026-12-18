@@ -756,6 +756,34 @@ pub fn mk_replacement_hint(m: &mut MetaM<'_>, r: &Syntax, replacement: LString) 
     )
 }
 
+/// The `.custom` hint maker of a field reference `r` to `const_name` (`checkDeprecatedField`'s and
+/// `ConfigItem.addConstInfo`'s lambdas): given the replacement's name, a hint replacing the field
+/// by the replacement's last component when it is in the same namespace, else nothing.
+pub fn same_namespace_field_hint(r: &Syntax, const_name: &Name) -> lean_obj::closure::Closure {
+    let caps = vec![
+        lean_obj::Value::into_obj(const_name.clone()),
+        lean_obj::Value::into_obj(r.clone()),
+    ];
+    lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        caps,
+        1,
+        |m, caps, args| {
+            let const_name = <Name as lean_obj::Value>::cast_ref(&caps[0]);
+            let r = <Syntax as lean_obj::Value>::cast_ref(&caps[1]);
+            let new_name = Name::from_obj(args[0].clone());
+            let msg = if crate::data::data::name::get_prefix(&new_name)
+                == crate::data::data::name::get_prefix(const_name)
+            {
+                mk_replacement_hint(m, r, crate::data::data::name::get_string_bang(&new_name))
+            } else {
+                Ok(crate::lean_globals::lean::message::NIL.get().clone())
+            };
+            msg.map(lean_obj::Value::into_obj)
+                .map_err(lean_obj::Value::into_obj)
+        },
+    )
+}
+
 /// `mkIdentHint declName newName`: `DeprecationHint.ident`'s hint, offering to replace the current
 /// ref, an identifier written as a name that resolves to `declName` alone, by the shortest name
 /// that resolves to `newName`; nothing otherwise.

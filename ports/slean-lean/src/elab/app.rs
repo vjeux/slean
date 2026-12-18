@@ -2745,6 +2745,89 @@ fn add_proj_term_info_default(m: &mut TermM<'_>, stx: Syntax, e: Expr) -> Result
     )
 }
 
+/// `checkDeprecatedField ref constName` (private): `constName`, used through field notation at
+/// the field `ref`, reported if it is deprecated; when the replacement is in the same namespace,
+/// the hint offers to replace the field by it.
+pub fn check_deprecated_field(m: &mut TermM<'_>, r: &Syntax, const_name: &Name) -> Result<()> {
+    let mk = crate::elab::linter::deprecated::same_namespace_field_hint(r, const_name);
+    crate::elab::term::term_elab_m::with_ref(m, r, |m| {
+        use lean_types::lean::linter::deprecated::{DeprecationHint, DeprecationHintApi as _};
+        crate::elab::term::term_elab_m::check_deprecated_core(
+            m,
+            const_name.clone(),
+            DeprecationHint::custom(mk.into_obj()),
+        )
+    })
+}
+
+/// `checkDeprecatedDotIdent ref e` (private): the constant `e` resolved from the leading-dot
+/// identifier `ref` reported if it is deprecated; the hint offers a leading-dot identifier for
+/// the replacement when it is in the same namespace, else its shortest name.
+pub fn check_deprecated_dot_ident(m: &mut TermM<'_>, r: &Syntax, e: &Expr) -> Result<()> {
+    let f = crate::data::vocab::expr::get_app_fn(e);
+    let lean_types::lean::expr::ExprView::Const { decl_name, .. } = f.view() else {
+        return Ok(());
+    };
+    let decl_name = decl_name.clone();
+    let caps = vec![decl_name.clone().into_obj(), r.clone().into_obj()];
+    let mk =
+        Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(caps, 1, |m, caps, args| {
+            let decl_name = Name::cast_ref(&caps[0]);
+            let r = Syntax::cast_ref(&caps[1]);
+            let new_name = Name::from_obj(args[0].clone());
+            let msg = (|| {
+                if crate::data::data::name::get_prefix(&new_name)
+                    == crate::data::data::name::get_prefix(decl_name)
+                {
+                    let field = crate::data::data::name::get_string_bang(&new_name);
+                    return crate::elab::linter::deprecated::mk_replacement_hint(
+                        m,
+                        r,
+                        LString::new(&format!(".{}", field.as_str())),
+                    );
+                }
+                match crate::env::resolve_name::direct::unresolve_name_global_avoiding_locals_q(
+                    m, &new_name, false,
+                )? {
+                    Some(replacement) => crate::elab::linter::deprecated::mk_replacement_hint(
+                        m,
+                        r,
+                        slean_init::core_data::init::data::to_string::name::name_to_string(
+                            replacement,
+                            true,
+                        ),
+                    ),
+                    None => Ok(crate::lean_globals::lean::message::NIL.get().clone()),
+                }
+            })();
+            msg.map(Value::into_obj).map_err(|e| e.into_obj())
+        });
+    crate::elab::term::term_elab_m::with_ref(m, r, |m| {
+        use lean_types::lean::linter::deprecated::{DeprecationHint, DeprecationHintApi as _};
+        crate::elab::term::term_elab_m::check_deprecated_core(
+            m,
+            decl_name,
+            DeprecationHint::custom(mk.into_obj()),
+        )
+    })
+}
+
+/// Port entries of the field and leading-dot deprecation checks.
+pub mod deprecated_entries {
+    use super::*;
+
+    /// `checkDeprecatedField ref constName` (private).
+    #[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.checkDeprecatedField", boxed, red_arg(x0, x1, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+    pub fn check_deprecated_field(m: &mut TermM<'_>, r: Syntax, const_name: Name) -> Result<()> {
+        super::check_deprecated_field(m, &r, &const_name)
+    }
+    /// `checkDeprecatedDotIdent ref e` (private).
+    #[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.checkDeprecatedDotIdent", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+    pub fn check_deprecated_dot_ident(m: &mut TermM<'_>, r: Syntax, e: &Expr) -> Result<()> {
+        super::check_deprecated_dot_ident(m, &r, e)
+    }
+}
+
 /// `elabAppLValsAux.loop namedArgs args expectedType? explicit ellipsis f lvals`: the field
 /// accesses applied one by one, then the arguments.
 #[allow(clippy::too_many_arguments)]
@@ -2759,8 +2842,6 @@ pub fn elab_app_lvals_aux_loop(
     f: Expr,
     lvals: List<LVal>,
 ) -> Result<Expr> {
-    // Held on v4.37 (deprecated projections are reported there): Rust callers reach the compiled
-    // original of `elabAppLValsAux`, whose loop this is.
     {
         use lean_types::ProdApi;
         use lean_types::lean::core_m::StateApi as _;
@@ -2854,9 +2935,13 @@ pub fn elab_app_lvals_aux_loop(
                             .map(|_| unreachable!("throwError returns no value"));
                     }
                     let levels = levels.clone();
+                    let pf = proj_fn_name.clone();
                     let proj_fn = crate::elab::term::term_elab_m::with_ref(m, &lref, |m| {
-                        crate::elab::term::term_elab_m::mk_const(m, proj_fn_name, levels)
+                        crate::elab::term::term_elab_m::without_check_deprecated(m, |m| {
+                            crate::elab::term::term_elab_m::mk_const(m, pf, levels)
+                        })
                     })?;
+                    check_deprecated_field(m, &lref, &proj_fn_name)?;
                     let proj_fn = add_proj_term_info_default(m, lref, proj_fn)?;
                     let induct = crate::elab::term::term_elab_m::get_const_info_induct(
                         m,
@@ -2908,8 +2993,11 @@ pub fn elab_app_lvals_aux_loop(
                     };
                     let (cn, lv) = (const_name.clone(), levels.clone());
                     let proj_fn = crate::elab::term::term_elab_m::with_ref(m, &lref, |m| {
-                        crate::elab::term::term_elab_m::mk_const(m, cn, lv)
+                        crate::elab::term::term_elab_m::without_check_deprecated(m, |m| {
+                            crate::elab::term::term_elab_m::mk_const(m, cn, lv)
+                        })
                     })?;
+                    check_deprecated_field(m, &lref, const_name)?;
                     let proj_fn = add_proj_term_info_default(m, lref, proj_fn)?;
                     if last {
                         let r = crate::elab::app::add_lval_arg(
@@ -3070,8 +3158,9 @@ pub fn elab_explicit_univs(
 }
 
 /// `elabAppFnResolutions fRef fns lvals namedArgs args expectedType? explicit ellipsis overloaded
-/// acc forceTermInfo`: one `observing` candidate per resolution of the function's name, its
-/// trailing name components turned into field accesses.
+/// acc forceTermInfo isDotIdent`: one `observing` candidate per resolution of the function's name,
+/// its trailing name components turned into field accesses (a leading-dot identifier's
+/// deprecation reported by `checkDeprecatedDotIdent`).
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFnResolutions", boxed)]
 pub fn elab_app_fn_resolutions(
@@ -3095,9 +3184,8 @@ pub fn elab_app_fn_resolutions(
     overloaded: bool,
     acc: LArray<Obj>,
     force_term_info: bool,
+    is_dot_ident: bool,
 ) -> Result<LArray<Obj>> {
-    // version-diff 4.36..4.37 (V4_37): held there, reached only from elab_app_fn below its v4.37 forward
-    // to the compiled original.
     use lean_types::ProdApi;
     use lean_types::lean::elab::term::term_elab_m::{ContextApi as _, LValApi};
     let n_fns = fns.iter().count();
@@ -3145,7 +3233,11 @@ pub fn elab_app_fn_resolutions(
             let x =
                 Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _| {
                     (|| -> Result<Obj> {
-                        crate::elab::term::term_elab_m::check_deprecated(m, &f_ident, &f)?;
+                        if is_dot_ident {
+                            check_deprecated_dot_ident(m, &f_ident, &f)?;
+                        } else {
+                            crate::elab::term::term_elab_m::check_deprecated(m, &f_ident, &f)?;
+                        }
                         let f = crate::elab::term::term_elab_m::add_term_info(
                             m,
                             f_ident.clone(),
@@ -3345,6 +3437,7 @@ pub fn elab_app_fn_id(
         ellipsis,
         overloaded,
         acc,
+        false,
         false,
     )
 }
@@ -6736,8 +6829,6 @@ pub fn elab_app_fn(
 ) -> Result<LArray<Obj>> {
     // version-diff 4.35..4.36 (V4_36): add_choice_resolution_info records the choice from v4.36 only
     // (`if_else_ge_4_36!`).
-    // Held on v4.37 (deprecated fields and dotted identifiers are reported there): Rust callers reach
-    // the compiled original.
     {
         use lean_types::OptionApi as _;
         use lean_types::lean::elab::term::term_elab_m::{ContextApi as _, LValApi as _};
@@ -6916,6 +7007,7 @@ pub fn elab_app_fn(
                     ellipsis,
                     overloaded,
                     acc,
+                    true,
                     true,
                 )
             }

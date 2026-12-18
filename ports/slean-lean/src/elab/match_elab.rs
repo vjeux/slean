@@ -2307,7 +2307,6 @@ pub fn elab_match_aux(
     match_opt_motive: Syntax,
     expected_type: Expr,
 ) -> Result<Expr> {
-    // Held on v4.37 (its Lean source changed there): Rust callers reach the compiled original.
     {
         use lean_types::BoxedApi;
         use lean_types::lean::meta::r#match::basic::MatcherResultApi;
@@ -2568,11 +2567,12 @@ pub fn elab_match_core(
 /// function.
 #[lean_obj::lean_export("Lean.Elab.Term.isPatternVar", boxed)]
 pub fn is_pattern_var(m: &mut TermM<'_>, stx: Syntax) -> Result<bool> {
-    // Held on v4.37 (it resolves the identifier under `withoutCheckDeprecated` there): Rust callers
-    // reach the compiled original.
     {
         use lean_types::lean::declaration::ConstantInfoView;
-        match tem::resolve_id_q(m, stx.clone(), LString::new("pattern"), false)?.get() {
+        let f = tem::without_check_deprecated(m, |m| {
+            tem::resolve_id_q(m, stx.clone(), LString::new("pattern"), false)
+        })?;
+        match f.get() {
             None => Ok(is_atomic_ident(&stx)),
             Some(f) => match f.view() {
                 ExprView::Const { decl_name, .. } => {
