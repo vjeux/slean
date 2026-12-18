@@ -66,7 +66,7 @@ fn binding_body_bang(e: &Expr) -> Expr {
     match e.view() {
         ExprView::ForallE { body, .. } | ExprView::Lam { body, .. } => body.clone(),
         _ => {
-            lean_panic("PANIC at Lean.Expr.bindingBody! Lean.Expr:1036:22: binding expected");
+            lean_panic("PANIC at Lean.Expr.bindingBody! Lean.Expr:1037:23: binding expected");
             Expr::bvar(Nat::small(0))
         }
     }
@@ -79,7 +79,7 @@ fn binding_domain_bang(e: &Expr) -> Expr {
             binder_type.clone()
         }
         _ => {
-            lean_panic("PANIC at Lean.Expr.bindingDomain! Lean.Expr:1031:22: binding expected");
+            lean_panic("PANIC at Lean.Expr.bindingDomain! Lean.Expr:1032:23: binding expected");
             Expr::bvar(Nat::small(0))
         }
     }
@@ -90,7 +90,7 @@ fn app_fn_bang(e: &Expr) -> Expr {
     match e.view() {
         ExprView::App { r#fn, .. } => r#fn.clone(),
         _ => {
-            lean_panic("PANIC at Lean.Expr.appFn! Lean.Expr:931:14: application expected");
+            lean_panic("PANIC at Lean.Expr.appFn! Lean.Expr:932:15: application expected");
             Expr::bvar(Nat::small(0))
         }
     }
@@ -260,7 +260,7 @@ pub fn simp_over_applied(
                     ..
                 } = w.view()
                 else {
-                    return unreachable_simp(d, "simpOverApplied.visit", 139, 55);
+                    return unreachable_simp(d, "simpOverApplied.visit", 127, 55);
                 };
                 if !crate::data::vocab::expr::has_loose_bvars(beta) {
                     if crate::meta::infer_type::is_prop(meta(d), alpha)? {
@@ -286,7 +286,7 @@ pub fn simp_over_applied(
                     }
                 }
             }
-            _ => unreachable_simp(d, "simpOverApplied.visit", 151, 13),
+            _ => unreachable_simp(d, "simpOverApplied.visit", 139, 13),
         }
     }
     visit(d, e, num_args, simp_fn)
@@ -319,7 +319,7 @@ pub fn propagate_over_applied(
                     ResultView::_Phantom(..) => unreachable!(),
                 }
             }
-            _ => unreachable_simp(d, "propagateOverApplied.visit", 188, 13),
+            _ => unreachable_simp(d, "propagateOverApplied.visit", 176, 13),
         }
     }
     visit(d, e, num_args, simp_fn)
@@ -350,7 +350,7 @@ fn get_fn_type(s: &mut SymM<'_>, e: &Expr, n: usize) -> Res<Expr> {
     let ty = get_fn_type(s, &app_fn_bang(e), n - 1)?;
     let w = whnf_to_forall(s, &ty)?;
     let ExprView::ForallE { body, .. } = w.view() else {
-        return unreachable_sym(s, "getFnType", 219, 47);
+        return unreachable_sym(s, "getFnType", 207, 47);
     };
     Ok(body.clone())
 }
@@ -388,7 +388,7 @@ fn fixed_prefix_go(d: &mut SimpM<'_>, i: usize, e: &Expr) -> Res<(SResult, Expr)
         return Ok((rfl(), default()));
     }
     let ExprView::App { r#fn: f, arg: a } = e.view() else {
-        return unreachable_simp(d, "simpFixedPrefix.go", 266, 26);
+        return unreachable_simp(d, "simpFixedPrefix.go", 254, 26);
     };
     let (f, a) = (f.clone(), a.clone());
     let (hf, f_type) = fixed_prefix_go(d, i - 1, &f)?;
@@ -423,7 +423,7 @@ fn fixed_prefix_go(d: &mut SimpM<'_>, i: usize, e: &Expr) -> Res<(SResult, Expr)
                 ..
             } = w.view()
             else {
-                return unreachable_simp(d, "simpFixedPrefix.go", 273, 52);
+                return unreachable_simp(d, "simpFixedPrefix.go", 261, 52);
             };
             let e2 = mk_app_s(sym(d), f2.clone(), a.clone())?;
             let u = get_level(sym(d), alpha.clone())?;
@@ -454,7 +454,7 @@ fn fixed_prefix_go(d: &mut SimpM<'_>, i: usize, e: &Expr) -> Res<(SResult, Expr)
                 ..
             } = w.view()
             else {
-                return unreachable_simp(d, "simpFixedPrefix.go", 281, 52);
+                return unreachable_simp(d, "simpFixedPrefix.go", 269, 52);
             };
             let e2 = mk_app_s(sym(d), f.clone(), a2.clone())?;
             let u = get_level(sym(d), alpha.clone())?;
@@ -486,7 +486,7 @@ fn fixed_prefix_go(d: &mut SimpM<'_>, i: usize, e: &Expr) -> Res<(SResult, Expr)
                 ..
             } = w.view()
             else {
-                return unreachable_simp(d, "simpFixedPrefix.go", 288, 52);
+                return unreachable_simp(d, "simpFixedPrefix.go", 276, 52);
             };
             let e2 = mk_app_s(sym(d), f2.clone(), a2.clone())?;
             let u = get_level(sym(d), alpha.clone())?;
@@ -541,7 +541,7 @@ fn interlaced_go(
         return Ok(rfl());
     }
     let ExprView::App { r#fn: f, arg: a } = e.view() else {
-        return unreachable_simp(d, "simpInterlaced.go", 324, 13);
+        return unreachable_simp(d, "simpInterlaced.go", 312, 13);
     };
     let fr = interlaced_go(d, rewritable, i - 1, f)?;
     let rw = rewritable.get(i - 1).is_some_and(|b| b.get());
@@ -701,7 +701,7 @@ fn simp_eq_args(
                         has_inst,
                     )
                 }
-                _ => unreachable_simp(d, "simpUsingCongrThm.simpEqArgs", 445, 13),
+                _ => unreachable_simp(d, "simpUsingCongrThm.simpEqArgs", 433, 13),
             }
         }
         _ => {
@@ -837,12 +837,12 @@ fn mk_non_rfl_result(
                 ty = binding_body_bang(&binding_body_bang(&ty));
                 j += 1;
             }
-            _ => return unreachable_simp(d, "simpUsingCongrThm", 417, 13),
+            _ => return unreachable_simp(d, "simpUsingCongrThm", 405, 13),
         }
     }
     let (fty, targs) = spine(&ty);
     let Some([_, _, rhs]) = app_of(&fty, &targs, EQ.get(), 3) else {
-        return unreachable_simp(d, "simpUsingCongrThm", 418, 34);
+        return unreachable_simp(d, "simpUsingCongrThm", 406, 34);
     };
     let rhs = slean_leanobj::instantiate::instantiate_rev(rhs, &LArray::from_vec(subst));
     let has_cast = arg_kinds.iter().any(|k| k.get() == CongrArgKind::Cast);
@@ -889,7 +889,7 @@ pub fn simp_app_arg_range(d: &mut SimpM<'_>, e: &Expr, start: usize, stop: usize
     if start >= stop {
         return crate::sym::simp::simp_m::panic_default(
             d,
-            "PANIC at Lean.Meta.Sym.Simp.simpAppArgRange Lean.Meta.Sym.Simp.App:488:2: assertion violation: start < stop\n  ",
+            "PANIC at Lean.Meta.Sym.Simp.simpAppArgRange Lean.Meta.Sym.Simp.App:476:2: assertion violation: start < stop\n  ",
         );
     }
     if num_args < start {
@@ -907,7 +907,7 @@ fn arg_range_visit(d: &mut SimpM<'_>, e: &Expr, i: usize, stop: usize) -> Res<SR
     }
     let i = i - 1;
     let ExprView::App { r#fn: f, arg: a } = e.view() else {
-        return unreachable_simp(d, "simpAppArgRange.visit", 513, 11);
+        return unreachable_simp(d, "simpAppArgRange.visit", 501, 11);
     };
     let fr = arg_range_visit(d, f, i, stop)?;
     // `skip`: the argument kept, the function's result propagated.
@@ -934,7 +934,7 @@ fn arg_range_visit(d: &mut SimpM<'_>, e: &Expr, i: usize, stop: usize) -> Res<SR
             ..
         } = w.view()
         else {
-            return unreachable_simp(d, "simpAppArgRange.visit", 505, 55);
+            return unreachable_simp(d, "simpAppArgRange.visit", 493, 55);
         };
         if !crate::data::vocab::expr::has_loose_bvars(beta) {
             if crate::meta::infer_type::is_prop(meta(d), alpha)? {

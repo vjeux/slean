@@ -842,7 +842,7 @@ pub fn eval_bv_trace(
     })?;
     // `match trace.lratCert with | none => return .normalize | some .. => …`
     {
-        use lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarCertApi;
+        use lean_types::lean::meta::tactic::bv_decide::main::ResultApi;
         if trace.lrat_cert().get().is_none() {
             return Ok(TraceResult::normalize());
         }

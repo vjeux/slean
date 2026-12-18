@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/Attr.lean` (Copyright (c) 2024 Lean FRO,
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/BVDecide/Attr.lean` (Copyright (c) 2024 Lean FRO,
 //! LLC, Apache 2.0): which types the structure and enum analysis may be restricted to, and the
 //! `types [T₁, …, Tₙ]` clause of the `bv_decide` family of tactics.
 //!

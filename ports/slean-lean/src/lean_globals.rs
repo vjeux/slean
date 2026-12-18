@@ -2305,16 +2305,6 @@ pub mod lean {
                         }
                     }
                 }
-                pub mod prover {
-                    pub mod cegar {
-                        pub mod basic {
-                            lean_obj::global! {
-                                /// `Lean.Meta.Tactic.BVDecide.CegarCert.solvedWithPreProcessing`
-                                pub static SOLVED_WITH_PRE_PROCESSING: lean_types::lean::meta::tactic::bv_decide::prover::cegar::basic::CegarCert = "l_Lean_Meta_Tactic_BVDecide_CegarCert_solvedWithPreProcessing";
-                            }
-                        }
-                    }
-                }
             }
             pub mod cbv {
                 pub mod cbv_eval_ext {

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/Counterexample.lean` (Copyright (c) 2024
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/BVDecide/Counterexample.lean` (Copyright (c) 2024
 //! Lean FRO, LLC, Apache 2.0): reading a SAT assignment back as bitvector values of the atoms, and
 //! explaining a counterexample (uninterpreted symbols, unused relevant hypotheses).
 //!
@@ -7,7 +7,6 @@
 //! their iteration order reaches the message. Safe code over lean-types handles;
 //! its C entries are generated (by its `#[lean_export]` attributes).
 
-use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::message::{MessageData, of_str};
 use crate::meta::basic::MetaOps;
 use lean_obj::{HashEq, Int, LArray, Nat, Obj, Value};
@@ -19,9 +18,8 @@ use lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
-use lean_types::lean_std::sat::aig::basic::{AIG, DeclView};
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
-    BVBit, PackedBitVec, PackedBitVecApi,
+    BVBit, BVBitApi, PackedBitVec, PackedBitVecApi,
 };
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
@@ -37,50 +35,76 @@ fn pow2(k: &Nat) -> Nat {
 
 type Res<T> = Result<T, Exception>;
 
+/// The reflection's atoms: atom number ↦ (width, expression, synthetic).
+pub type AtomsAssignment = HashMap<Nat, Prod<Nat, Prod<Expr, Boxed<bool>>>>;
+
 /// `BitVec.ofNat w n`: `n` modulo `2^w`.
 fn bitvec_of_nat(w: &Nat, n: &Nat) -> BitVec {
     let m = pow2(w);
     BitVec::mk(Fin::mk(n.modulo(&m)))
 }
 
-/// `reconstructCounterExample aig assignment atomsAssignment`: each atom's value (its bits read
-/// from the assignment, a bit past the assignment's end true, as CaDiCaL sets it), then the atoms
-/// with no bit in the AIG as zero.
-pub fn reconstruct_counter_example(
-    aig: &AIG<BVBit>,
-    assignment: &LArray<Prod<Boxed<bool>, Nat>>,
-    atoms: &HashMap<Nat, Prod<Nat, Prod<Expr, Boxed<bool>>>>,
-) -> LArray<Prod<Expr, Prod<Boxed<bool>, PackedBitVec>>> {
-    let bits = aig
-        .decls()
-        .iter()
-        .enumerate()
-        .filter_map(|(idx, decl)| match decl.view() {
-            DeclView::Atom { idx: bit_var } => {
-                Some((idx, bit_var.var().clone(), bit_var.idx().val().clone()))
-            }
-            _ => None,
-        });
-    reconstruct_counter_example_of_bits(bits, assignment, atoms)
+/// `Hashable BVBit` and `BEq BVBit` (Std's derived instances), for the `Std.HashMap BVBit Nat`
+/// that maps an atom's bit to its CNF variable.
+pub(crate) struct BVBitOps;
+
+impl KeyOps for BVBitOps {
+    fn hash(&self, k: &Obj) -> u64 {
+        lean_types::derive_hand::bv_bit_hash(BVBit::cast_ref(k))
+    }
+    fn eq(&self, a: &Obj, b: &Obj) -> bool {
+        lean_types::derive_hand::bv_bit_dec_eq(BVBit::cast_ref(a), BVBit::cast_ref(b))
+    }
 }
 
-/// `reconstructCounterExample` over the AIG's atoms given as `(node index, variable, bit)` in node
-/// order (perf-sat, spec 028 FR9: the flat bitblaster's AIG feeds it; agreed with tactics).
-pub fn reconstruct_counter_example_of_bits(
-    bits: impl Iterator<Item = (usize, Nat, Nat)>,
+/// `atomsAssignment[k]!`: the atom's width, expression and synthetic flag, or `get!`'s panic and
+/// `default`.
+fn atom_entry(atoms: &AtomsAssignment, k: &Nat) -> (Nat, Expr, bool) {
+    match atoms.get(k) {
+        Some(p) => (p.fst().clone(), p.snd().fst().clone(), p.snd().snd().get()),
+        None => {
+            crate::sym::sym_m::lean_panic(
+                "PANIC at Std.DHashMap.Internal.AssocList.get! Std.Data.DHashMap.Internal.AssocList.Basic:163:11: key is not present in hash table",
+            );
+            (Nat::small(0), Expr::bvar(Nat::small(0)), false)
+        }
+    }
+}
+
+/// `reconstructCounterExample var2Cnf assignment aigSize atomsAssignment`: the value of each
+/// non-synthetic atom, its bits read from the assignment at their CNF variable past the AIG's
+/// nodes (a bit past the assignment's end true, as CaDiCaL sets it). `var2Cnf` is the
+/// `Std.HashMap BVBit Nat` of `relabelNat'`, read in its fold order (`filter`, then `toArray`).
+pub fn reconstruct_counter_example(
+    var2cnf: &Obj,
     assignment: &LArray<Prod<Boxed<bool>, Nat>>,
-    atoms: &HashMap<Nat, Prod<Nat, Prod<Expr, Boxed<bool>>>>,
-) -> LArray<Prod<Expr, Prod<Boxed<bool>, PackedBitVec>>> {
+    aig_size: &Nat,
+    atoms: &AtomsAssignment,
+) -> LArray<Prod<Expr, PackedBitVec>> {
     type BitMap = TreeMap<Nat, Boxed<bool>>;
     let cmp = |a: &Nat, b: &Nat| a.cmp(b);
+    let bits: Vec<(BVBit, Nat)> = hraw::fold(var2cnf, Vec::new(), |mut v, k, n| {
+        v.push((BVBit::cast_ref(k).clone(), Nat::cast_ref(n).clone()));
+        v
+    });
     let mut sparse: HashMap<Nat, BitMap> = HashMap::empty();
-    for (idx, var, bit) in bits {
-        let var_set = assignment.get(idx).map_or(true, |p| p.fst().get());
-        let bit_map = sparse.get(&var).cloned().unwrap_or_else(BitMap::empty);
-        let bit_map = bit_map.insert(cmp, bit, Boxed::new(var_set));
-        sparse = sparse.insert(var, bit_map);
+    for (bit, cnf_var) in bits {
+        let (_, _, synthetic) = atom_entry(atoms, bit.var());
+        if synthetic {
+            continue;
+        }
+        let idx = cnf_var.add(aig_size);
+        let var_set = idx
+            .to_u64()
+            .and_then(|i| assignment.get(i as usize))
+            .map_or(true, |p| p.fst().get());
+        let bit_var = bit.var().clone();
+        let bit_map = sparse.get(&bit_var).cloned().unwrap_or_else(BitMap::empty);
+        let bit_idx = Nat::cast_ref(bit.idx().as_obj()).clone();
+        let bit_map = bit_map.insert(cmp, bit_idx, Boxed::new(var_set));
+        sparse = sparse.insert(bit_var, bit_map);
     }
-    let mut final_map: Vec<Prod<Expr, Prod<Boxed<bool>, PackedBitVec>>> = Vec::new();
+    let mut final_map: Vec<Prod<Expr, PackedBitVec>> = Vec::new();
     let entries: Vec<(Nat, BitMap)> = sparse.fold(Vec::new(), |mut v, k, m| {
         v.push((k.clone(), m.clone()));
         v
@@ -95,7 +119,7 @@ pub fn reconstruct_counter_example_of_bits(
         for (bit_idx, bit_value) in bits {
             if bit_idx != current {
                 crate::sym::sym_m::lean_panic(
-                    "PANIC at Lean.Meta.Tactic.BVDecide.reconstructCounterExample Lean.Meta.Tactic.BVDecide.Counterexample:61:6: assertion violation: bitIdx == currentBit\n      ",
+                    "PANIC at Lean.Meta.Tactic.BVDecide.reconstructCounterExample Lean.Meta.Tactic.BVDecide.Counterexample:67:6: assertion violation: bitIdx == currentBit\n      ",
                 );
                 // The panic's `ForInStep` default, `.done (0, 0)`, ends the loop.
                 value = Nat::small(0);
@@ -107,39 +131,9 @@ pub fn reconstruct_counter_example_of_bits(
             }
             current = current.add(&Nat::small(1));
         }
-        let (atom_expr, synthetic) = match atoms.get(&bv_var) {
-            Some(p) => (p.snd().fst().clone(), p.snd().snd().get()),
-            None => {
-                crate::sym::sym_m::lean_panic(
-                    "PANIC at Std.DHashMap.Internal.AssocList.get! Std.Data.DHashMap.Internal.AssocList.Basic:163:11: key is not present in hash table",
-                );
-                (Expr::bvar(Nat::small(0)), false)
-            }
-        };
+        let (_, atom_expr, _) = atom_entry(atoms, &bv_var);
         let packed = PackedBitVec::mk(current.clone(), bitvec_of_nat(&current, &value));
-        final_map.push(Prod::new(
-            atom_expr,
-            Prod::new(Boxed::new(synthetic), packed),
-        ));
-    }
-    let rest: Vec<(Nat, Nat, Expr, bool)> = atoms.fold(Vec::new(), |mut v, k, p| {
-        v.push((
-            k.clone(),
-            p.fst().clone(),
-            p.snd().fst().clone(),
-            p.snd().snd().get(),
-        ));
-        v
-    });
-    for (atom_id, width, atom_expr, synthetic) in rest {
-        if sparse.contains(&atom_id) {
-            continue;
-        }
-        let packed = PackedBitVec::mk(width.clone(), bitvec_of_nat(&width, &Nat::small(0)));
-        final_map.push(Prod::new(
-            atom_expr,
-            Prod::new(Boxed::new(synthetic), packed),
-        ));
+        final_map.push(Prod::new(atom_expr, packed));
     }
     LArray::from_vec(final_map)
 }
@@ -172,8 +166,6 @@ fn set_to_list(s: &Obj) -> Vec<Obj> {
 /// `Diagnosis`.
 struct Diagnosis {
     uninterpreted_symbols: HashSet<Expr>,
-    function_symbols: Vec<Expr>,
-    function_symbol_set: HashSet<Expr>,
     unused_relevant_hypotheses: Obj,
     derived_equations: Vec<(Expr, Expr)>,
 }
@@ -391,25 +383,17 @@ fn transform_equation(m: &mut MetaM<'_>, var: &Expr, value: &PackedBitVec) -> Re
     Ok((var.clone(), bitvec_to_expr(&w, &n)))
 }
 
-/// `DiagnosisM.diagnose`: the derived equations, the function and uninterpreted symbols, and the
-/// unused hypotheses that mention a free variable of the counterexample. Its state is the plain
-/// Rust `Diagnosis`: `DiagnosisM.run`, `DiagnosisM.unusedHyps`, `DiagnosisM.equations`,
-/// `DiagnosisM.addUninterpretedSymbol`, `DiagnosisM.addFunctionSymbol`,
-/// `DiagnosisM.isFunctionSymbol`, `DiagnosisM.addUnusedRelevantHypothesis`,
+/// `DiagnosisM.diagnose`: the derived equations, the uninterpreted symbols, and the unused
+/// hypotheses that mention a free variable of the counterexample. Its state is the plain Rust
+/// `Diagnosis`: `DiagnosisM.run`, `DiagnosisM.unusedHyps`, `DiagnosisM.equations`,
+/// `DiagnosisM.addUninterpretedSymbol`, `DiagnosisM.addUnusedRelevantHypothesis`,
 /// `DiagnosisM.addDerivedEquation` and `DiagnosisM.checkRelevantHypsUsed` are inline here.
 fn diagnose(m: &mut MetaM<'_>, cex: &CounterExample) -> Res<Diagnosis> {
     let mut d = Diagnosis {
         uninterpreted_symbols: HashSet::empty(),
-        function_symbols: Vec::new(),
-        function_symbol_set: HashSet::empty(),
         unused_relevant_hypotheses: HashSet::<Expr>::empty().into_obj(),
         derived_equations: Vec::new(),
     };
-
-    for fa in cex.function_atoms().iter() {
-        d.function_symbol_set = d.function_symbol_set.insert(fa.clone());
-        d.function_symbols.push(fa.clone());
-    }
 
     for eq in cex.equations().iter() {
         let (var, value) = transform_equation(m, eq.fst(), eq.snd())?;
@@ -426,12 +410,7 @@ fn diagnose(m: &mut MetaM<'_>, cex: &CounterExample) -> Res<Diagnosis> {
                     }
                 }
             }
-            _ => {
-                if d.function_symbol_set.contains(&var) {
-                    continue;
-                }
-                d.uninterpreted_symbols = d.uninterpreted_symbols.insert(var.clone());
-            }
+            _ => d.uninterpreted_symbols = d.uninterpreted_symbols.insert(var.clone()),
         }
     }
     Ok(d)
@@ -454,9 +433,8 @@ fn explain(
 }
 
 /// `explainCounterExampleQuality counterExample`: the counterexample's message, its
-/// assignment preceded by what makes it spurious, if anything (`theoryExplainers` =
-/// `functionExplainer`, `spuriousExplainers` = `uninterpretedExplainer` and
-/// `unusedRelevantHypothesesExplainer`, inline).
+/// assignment preceded by what makes it spurious, if anything (`explainers` =
+/// `uninterpretedExplainer` and `unusedRelevantHypothesesExplainer`, inline).
 pub fn explain_counter_example_quality(
     m: &mut MetaM<'_>,
     cex: &CounterExample,
@@ -467,13 +445,6 @@ pub fn explain_counter_example_quality(
         let e = e.clone();
         Box::new(move |pre| MessageData::compose(pre, crate::core::rt::message::of_expr(&e)))
     };
-    // `functionExplainer`.
-    let theory: Vec<MessageData> = explain(
-        "The prover used the following expressions as uninterpreted functions:",
-        d.function_symbols.iter().map(of_expr).collect(),
-    )
-    .into_iter()
-    .collect();
     // `uninterpretedExplainer`, `unusedRelevantHypothesesExplainer`.
     let uninterpreted: Vec<Expr> = set_to_list(d.uninterpreted_symbols.obj())
         .iter()
@@ -499,7 +470,7 @@ pub fn explain_counter_example_quality(
                 })
             })
             .collect();
-    let spurious: Vec<MessageData> = [
+    let explanations: Vec<MessageData> = [
         explain(
             "It abstracted the following unsupported expressions as opaque variables:",
             uninterpreted.iter().map(of_expr).collect(),
@@ -512,19 +483,8 @@ pub fn explain_counter_example_quality(
     .into_iter()
     .flatten()
     .collect();
-    let bullets = |xs: &[MessageData]| {
-        xs.iter().fold(of_str(""), |acc, e| {
-            MessageData::compose(
-                MessageData::compose(MessageData::compose(acc, of_str("- ")), e.clone()),
-                of_str("\n"),
-            )
-        })
-    };
     let mut err = of_str("");
-    if !theory.is_empty() {
-        err = MessageData::compose(err, bullets(&theory));
-    }
-    if spurious.is_empty() {
+    if explanations.is_empty() {
         err = MessageData::compose(
             err,
             of_str("The prover found a counterexample, consider the following assignment:\n"),
@@ -534,7 +494,13 @@ pub fn explain_counter_example_quality(
             err,
             of_str("The prover found a potentially spurious counterexample:\n"),
         );
-        err = MessageData::compose(err, bullets(&spurious));
+        let bullets = explanations.iter().fold(of_str(""), |acc, e| {
+            MessageData::compose(
+                MessageData::compose(MessageData::compose(acc, of_str("- ")), e.clone()),
+                of_str("\n"),
+            )
+        });
+        err = MessageData::compose(err, bullets);
         err = MessageData::compose(err, of_str("Consider the following assignment:\n"));
     }
     for (var, value) in d.derived_equations {
@@ -552,14 +518,15 @@ pub fn explain_counter_example_quality(
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `reconstructCounterExample aig assignment atomsAssignment`.
+/// `reconstructCounterExample var2Cnf assignment aigSize atomsAssignment`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.reconstructCounterExample", boxed)]
 pub fn entry_reconstruct_counter_example(
-    aig: AIG<BVBit>,
+    var2cnf: Obj,
     assignment: &LArray<Prod<Boxed<bool>, Nat>>,
-    atoms: &HashMap<Nat, Prod<Nat, Prod<Expr, Boxed<bool>>>>,
-) -> LArray<Prod<Expr, Prod<Boxed<bool>, PackedBitVec>>> {
-    reconstruct_counter_example(&aig, assignment, atoms)
+    aig_size: &Nat,
+    atoms: &AtomsAssignment,
+) -> LArray<Prod<Expr, PackedBitVec>> {
+    reconstruct_counter_example(&var2cnf, assignment, aig_size, atoms)
 }
 
 /// `explainCounterExampleQuality counterExample`.

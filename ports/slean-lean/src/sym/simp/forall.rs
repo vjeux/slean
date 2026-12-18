@@ -590,10 +590,10 @@ fn binding_parts(e: &Expr) -> (Expr, Expr) {
         } => (binder_type.clone(), body.clone()),
         _ => {
             crate::sym::sym_m::lean_panic(
-                "PANIC at Lean.Expr.bindingDomain! Lean.Expr:1031:22: binding expected",
+                "PANIC at Lean.Expr.bindingDomain! Lean.Expr:1032:23: binding expected",
             );
             crate::sym::sym_m::lean_panic(
-                "PANIC at Lean.Expr.bindingBody! Lean.Expr:1036:22: binding expected",
+                "PANIC at Lean.Expr.bindingBody! Lean.Expr:1037:23: binding expected",
             );
             (Expr::bvar(Nat::small(0)), Expr::bvar(Nat::small(0)))
         }

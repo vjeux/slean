@@ -1,12 +1,11 @@
-//! `BVBit`'s and `PackedBitVec`'s instances as bv_decide passes them (Std/Tactic/BVDecide/Bitblast/
-//! BVExpr/Basic.lean's `deriving Hashable, DecidableEq` and `ToString BVBit`): slean-init's Rust
-//! from v4.36 (spec 002 FR29: no compiled instance), Std's compiled ones before (spec 036 FR4:
-//! slean-init's sat ports are v4.36's).
+//! `BVBit`'s instances as bv_decide passes them (Std/Tactic/BVDecide/Bitblast/BVExpr/Basic.lean's
+//! `deriving Hashable, DecidableEq` and `ToString BVBit`, Lean v4.35.0): slean-init's Rust
+//! (spec 002 FR29: no compiled instance).
 
 use lean_obj::closure::Closure;
 use lean_types::init::data::to_string::basic::ToString;
 use lean_types::init::prelude::Hashable;
-use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{BVBit, PackedBitVec};
+use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVBit;
 
 use slean_init::sat::lean_std::tactic::bv_decide::bitblast::bv_expr::basic as bv;
 
@@ -23,20 +22,4 @@ pub fn hashable_bv_bit() -> Hashable<BVBit> {
 /// `instToStringBVBit`.
 pub fn to_string_bv_bit() -> ToString<BVBit> {
     lean_obj::Value::from_obj(bv::inst_to_string_bv_bit())
-}
-
-/// `hash p` (the derived `Hashable PackedBitVec`).
-pub fn packed_bit_vec_hash(p: &PackedBitVec) -> u64 {
-    bv::packed_bit_vec_hash(p)
-}
-
-/// `x == y` (the derived `DecidableEq PackedBitVec`).
-pub fn packed_bit_vec_eq(x: &PackedBitVec, y: &PackedBitVec) -> bool {
-    bv::packed_bit_vec_eq(x, y)
-}
-
-/// `instInhabitedPackedBitVec`: the derived default, `⟨0#0⟩`.
-pub fn inhabited_packed_bit_vec() -> lean_types::init::prelude::Inhabited<PackedBitVec> {
-    use lean_types::derive::Inhabited as _;
-    lean_obj::Value::from_obj(lean_obj::Value::into_obj(PackedBitVec::default_value()))
 }

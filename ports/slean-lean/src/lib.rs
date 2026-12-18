@@ -1475,9 +1475,8 @@ lean_obj::lean_ports! {
     unreferenced "Lean.Meta.Sym.Arith.isPowInst" = "refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Sym.Arith.isIntCastInst" = "refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Meta.Sym.Arith.isNatCastInst" = "refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Meta.Tactic.BVDecide.ReifyM.modifyTheoryState" = "runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
-    unreferenced "Lean.Meta.Tactic.BVDecide.ReifyM.simplifyTernaryProof" = "runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
-    unreferenced "Lean.Meta.Tactic.BVDecide.ReifyM.getHyps" = "runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
+    unreferenced "Lean.Meta.Tactic.BVDecide.M.simplifyTernaryProof" = "runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
+    unreferenced "Lean.Meta.Tactic.BVDecide.M.getHyps" = "runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
     unreferenced "Lean.Meta.Tactic.BVDecide.LemmaM.withBVExprCache" = "runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
     unreferenced "Lean.Meta.Tactic.BVDecide.LemmaM.withBVPredCache" = "runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust";
     unreferenced "Lean.Meta.Tactic.BVDecide.LemmaM.withBVLogicalCache" = "runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust";

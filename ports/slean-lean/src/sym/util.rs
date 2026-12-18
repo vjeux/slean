@@ -33,7 +33,7 @@ pub fn preprocess_expr(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
     if !s.ctx().config().enforce_unfold_reducible() {
         return panic_default(
             s,
-            "PANIC at Lean.Meta.Sym.preprocessExpr Lean.Meta.Sym.Util:36:2: assertion violation: (← getConfig).enforceUnfoldReducible\n  ",
+            "PANIC at Lean.Meta.Sym.preprocessExpr Lean.Meta.Sym.Util:20:2: assertion violation: ( __do_lift._@.Lean.Meta.Sym.Util.949373316._hygCtx._hyg.9.0 ).enforceUnfoldReducible\n  ",
         );
     }
     let e = s.inner_mut().instantiate_mvars(e);

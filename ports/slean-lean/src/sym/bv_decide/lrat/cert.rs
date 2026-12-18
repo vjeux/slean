@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/BVDecide/LRAT/Cert.lean` (Copyright (c) 2024 Lean
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/BVDecide/LRAT/Cert.lean` (Copyright (c) 2024 Lean
 //! FRO, LLC, Apache 2.0): loading the SAT solver's LRAT certificate (parsed, optionally
 //! trimmed) and printing it back.
 //!

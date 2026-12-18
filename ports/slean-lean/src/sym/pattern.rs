@@ -122,15 +122,8 @@ fn level_mvar_is_assigned(m: &mut MetaM<'_>, id: &LevelMVarId) -> bool {
 /// `isLevelMVarAssignable mvarId`: its depth is at least the context's level-assignment depth.
 fn is_level_mvar_assignable(m: &mut MetaM<'_>, id: &LevelMVarId) -> bool {
     let mctx = m.mctx();
-    match mctx.l_decls().find(id) {
-        Some(decl) => decl.depth() >= mctx.level_assign_depth(),
-        None => {
-            lean_panic(
-                "PANIC at Lean.MetavarContext.getLevelDecl Lean.MetavarContext:494:14: unknown metavariable",
-            );
-            Nat::small(0) >= *mctx.level_assign_depth()
-        }
-    }
+    let decl = crate::data::vocab::metavar_context::get_level_decl(&mctx, id.clone());
+    decl.depth() >= mctx.level_assign_depth()
 }
 
 /// `hasAssignedLevelMVar u`.
@@ -1769,7 +1762,7 @@ fn mvar_id_bang(e: &Expr) -> MVarId {
     match e.view() {
         ExprView::Mvar { mvar_id } => mvar_id.clone(),
         _ => {
-            lean_panic("PANIC at Lean.Expr.mvarId! Lean.Expr:1021:14: mvar expected");
+            lean_panic("PANIC at Lean.Expr.mvarId! Lean.Expr:1022:14: mvar expected");
             MVarId::mk(Name::anonymous())
         }
     }
