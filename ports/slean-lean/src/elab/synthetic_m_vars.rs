@@ -416,6 +416,108 @@ pub(crate) mod typed {
     }
 }
 
+/// `isStuckTCUnchanged instMVar` (private): `instMVar` got stuck before (`stuckTCMVars`) and none
+/// of the metavariables its goal was blocked on, nor itself, has been assigned since.
+fn is_stuck_tc_unchanged(m: &mut TermM<'_>, inst_mvar: &MVarId) -> TermResult<bool> {
+    use lean_types::lean::elab::term::term_elab_m::TermStateApi as _;
+    use lean_types::lean::metavar_context::MetavarContextApi as _;
+    use lean_types::{Prod, ProdApi as _};
+    use slean_rt::containers::phash_map::PersistentHashMapExt as _;
+    let Some(entry) = m.with_state(|s| {
+        crate::elab::term::term_elab_m::tree_get(s.stuck_tcm_vars(), inst_mvar.as_obj(), |a, b| {
+            slean_rt::containers::name::quick_cmp(
+                lean_types::init::prelude::Name::cast_ref(a),
+                lean_types::init::prelude::Name::cast_ref(b),
+            )
+        })
+        .cloned()
+    }) else {
+        return Ok(false);
+    };
+    let entry = Prod::<
+        lean_obj::LArray<MVarId>,
+        lean_obj::LArray<lean_types::lean::level::LevelMVarId>,
+    >::from_obj(entry);
+    let (mvar_ids, level_mvar_ids) = (entry.fst().clone(), entry.snd().clone());
+    let assigned = |m: &TermM<'_>, id: &MVarId| {
+        m.inner()
+            .with_state(|s| crate::meta::meta_basic::mctx_expr_assignment(s.mctx(), id).is_some())
+    };
+    if assigned(m, inst_mvar) {
+        return Ok(false);
+    }
+    for id in mvar_ids.iter() {
+        let delayed = m
+            .inner()
+            .with_state(|s| s.mctx().d_assignment().contains(id));
+        if assigned(m, id) || delayed {
+            return Ok(false);
+        }
+    }
+    for l in level_mvar_ids.iter() {
+        if m.inner()
+            .with_state(|s| s.mctx().l_assignment().contains(l))
+        {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+/// `recordStuckTC instMVar` (private), in `instMVar`'s context: the metavariables its goal is
+/// blocked on, recorded in `stuckTCMVars` when they are the only input that can change (the
+/// instance metavariable unassigned, failures not ignored, no local instance type with
+/// metavariables).
+fn record_stuck_tc(m: &mut TermM<'_>, inst_mvar: &MVarId) -> TermResult<()> {
+    use crate::meta::basic::MetaOps as _;
+    use lean_types::lean::elab::term::term_elab_m::{ContextApi as _, TermStateApi as _};
+    use lean_types::lean::meta::basic::ContextApi as _;
+    use lean_types::lean::metavar_context::LocalInstanceApi as _;
+    let id = inst_mvar.clone();
+    crate::elab::term::term_elab_m::with_mvar_context(m, &id.clone(), move |m| {
+        let assigned = m
+            .inner()
+            .with_state(|s| crate::meta::meta_basic::mctx_expr_assignment(s.mctx(), &id).is_some());
+        if assigned || m.ctx().ignore_tc_failures() {
+            return Ok(());
+        }
+        let local_insts = m.inner().context().local_instances().clone();
+        for li in local_insts.iter() {
+            let ty =
+                crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), li.fvar().clone())?;
+            if crate::data::vocab::expr::has_mvar(&m.inner_mut().instantiate_mvars(ty)) {
+                return Ok(());
+            }
+        }
+        let ty = crate::meta::tactic_util::exports::get_type(m.inner_mut(), id.clone())?;
+        let ty = m.inner_mut().instantiate_mvars(ty);
+        let mvar_ids = crate::meta::collect_mvars::get_mvars(m.inner_mut(), &ty)?;
+        let level_mvar_ids = {
+            use lean_types::lean::util::collect_level_m_vars::StateApi as _;
+            // `collectLevelMVars {} type`
+            crate::data::util::collect_level_mvars::collect_level_mvars(
+                lean_types::lean::util::collect_level_m_vars::State::from_obj(
+                    crate::data::util::collect_level_mvars::inst_inhabited_state(),
+                ),
+                ty,
+            )
+            .result()
+            .clone()
+        };
+        let value =
+            lean_types::Prod::new(lean_obj::LArray::from_vec(mvar_ids), level_mvar_ids).into_obj();
+        m.state().update(|s| {
+            let map = crate::data::vocab::expr_odb::spec_entries::dtree_insert_mvar_id(
+                id.clone().into_obj(),
+                value,
+                s.stuck_tcm_vars().clone(),
+            );
+            s.with_stuck_tcm_vars(map)
+        });
+        Ok(())
+    })
+}
+
 /// `markAsResolved mvarId`: `mvarId` removed from the synthetic metavariables.
 #[lean_obj::lean_export("_private.Lean.Elab.SyntheticMVars.0.Lean.Elab.Term.markAsResolved", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
 pub fn mark_as_resolved(m: &mut TermM<'_>, mvar_id: &MVarId) -> TermResult<()> {
@@ -1241,9 +1343,6 @@ pub fn synthesize_synthetic_mvar(
     postpone_on_error: bool,
     run_tactics: bool,
 ) -> TermResult<bool> {
-    // spec 036 FR4: v4.37 caches stuck typeclass MVars (`isStuckTCUnchanged` / `recordStuckTC`)
-    // in `synthesizeSyntheticMVar` (held there): Rust callers reach its compiled original.
-
     use lean_types::lean::elab::term::term_elab_m::SyntheticMVarDeclApi;
     let Some(decl) = crate::elab::term::term_elab_m::get_synthetic_mvar_decl_q(m, &mvar_id)?
         .get()
@@ -1255,7 +1354,14 @@ pub fn synthesize_synthetic_mvar(
     let kind = decl.kind().clone();
     crate::elab::term::term_elab_m::with_ref(m, &stx.clone(), move |m| match kind.view() {
         SyntheticMVarKindView::TypeClass { extra_error_msg_q } => {
-            synthesize_pending_inst_mvar(m, mvar_id, extra_error_msg_q.clone())
+            if is_stuck_tc_unchanged(m, &mvar_id)? {
+                return Ok(false);
+            }
+            if synthesize_pending_inst_mvar(m, mvar_id.clone(), extra_error_msg_q.clone())? {
+                return Ok(true);
+            }
+            record_stuck_tc(m, &mvar_id)?;
+            Ok(false)
         }
         SyntheticMVarKindView::Coe {
             expected_type, e, ..

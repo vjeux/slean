@@ -2570,13 +2570,18 @@ pub mod exports {
         super::to_ctor_when_structure(m, &rec_val, major)
     }
 
-    #[lean_obj::lean_export("Lean.Meta.getStructuralRecArgPos?", boxed)]
+    #[lean_obj::lean_export(
+        "Lean.Meta.getStructuralRecArgPos?",
+        boxed,
+        red_arg(x0, x2 borrowed, void),
+        red_arg_boxed
+    )]
     pub fn get_structural_rec_arg_pos_q_e(
         c: &mut crate::core::rt::core_m::CoreM<'_>,
-        decl_name: &Name,
+        decl_name: Name,
     ) -> MetaResult<lean_types::Option<Nat>> {
         Ok(lean_types::Option::from_option(
-            super::get_structural_rec_arg_pos_q(c, decl_name),
+            super::get_structural_rec_arg_pos_q(c, &decl_name),
         ))
     }
 
