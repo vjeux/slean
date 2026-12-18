@@ -19,8 +19,10 @@ use crate::reuse::{fast, lean as rl};
 use lean_obj::{Obj, Shared, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
+use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::elab::command::State as CmdState;
 use lean_types::lean::environment::EnvExtension;
+use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::language::basic::SnapshotTask;
 use lean_types::lean::language::lean::types::{
     CommandParsedSnapshot, CommandResultSnapshot, HeaderParsedSnapshot,
@@ -539,6 +541,20 @@ fn splice(
             names.push(n.clone());
         }
     }
+    // spec 043 FR5, until the kernel tells the theorems it unfolds: a later declaration's check
+    // that reduced an edited proof (the old one) could fail with the new.
+    for n in &names {
+        let c = crate::env::environment::find_q(new_state.env().clone(), n.clone(), true);
+        if let Some(c) = c.get()
+            && let ConstantInfoView::ThmInfo { val } = c.view()
+            && proof_may_reduce(new_state.env(), val.to_constant_val().r#type())
+        {
+            return Err(format!(
+                "{}'s proof is of a proposition whose recursor reduces only on a constructor (a later check may have reduced it)",
+                name_string(n)
+            ));
+        }
+    }
     let mut env = crate::env::environment::replace_local_constants(
         old_final.env().clone(),
         new_state.env(),
@@ -685,6 +701,55 @@ fn patched_quot_ctxts(
             s.insert(quick_cmp, k.clone())
         }
     })
+}
+
+/// spec 043 FR5, until the kernel reports what it unfolds: whether a later declaration's kernel
+/// check may unfold a theorem of type `ty`, reducing its proof: `ty` concludes in an inductive
+/// proposition whose recursor the kernel reduces only on a constructor, one with a single
+/// constructor that has fields, and indices (`Acc`). A structure's recursor reduces by eta (`And`,
+/// `Iff`, `WellFounded`), a single constructor's without fields K-like (`Eq`, `HEq`, `True`), and
+/// an inductive proposition with several constructors eliminates only into propositions, whose
+/// proofs a check never reduces.
+fn proof_may_reduce(env: &lean_types::lean::environment::LeanEnvironment, ty: &Expr) -> bool {
+    use lean_types::lean::declaration::{ConstructorValApi as _, InductiveValApi as _};
+    let mut e = ty.clone();
+    loop {
+        let next = match e.view() {
+            ExprView::ForallE { body, .. } => body.clone(),
+            ExprView::Mdata { expr, .. } => expr.clone(),
+            _ => break,
+        };
+        e = next;
+    }
+    loop {
+        let next = match e.view() {
+            ExprView::App { r#fn, .. } => r#fn.clone(),
+            _ => break,
+        };
+        e = next;
+    }
+    let ExprView::Const { decl_name, .. } = e.view() else {
+        return false;
+    };
+    let find = |n: &lean_types::init::prelude::Name| {
+        crate::env::environment::find_q(env.clone(), n.clone(), true)
+            .get()
+            .cloned()
+    };
+    let Some(ind) = find(decl_name) else {
+        return false;
+    };
+    let ConstantInfoView::InductInfo { val } = ind.view() else {
+        return false;
+    };
+    let ctors: Vec<_> = val.ctors().iter().cloned().collect();
+    if ctors.len() != 1 || val.num_indices().to_u64() == Some(0) {
+        return false;
+    }
+    match find(&ctors[0]).as_ref().map(|c| c.view()) {
+        Some(ConstantInfoView::CtorInfo { val }) => val.num_fields().to_u64() != Some(0),
+        _ => true,
+    }
 }
 
 /// Report text without each message's `file:line:column: ` (and `-line:column`) prefix.
