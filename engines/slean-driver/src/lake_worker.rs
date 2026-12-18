@@ -18,8 +18,9 @@
 //! `{"id": N, "declined": WHY}`, and the build runs `lean` itself. Declined: a request whose `env`
 //! names a variable the worker's environment (the build's, from when the build started it) holds
 //! otherwise (the runtime read `LEAN_PATH` once, at its setup), and a command line with an option
-//! that changes the process rather than the run ([`PROCESS_WIDE`]: plugins and dynamic libraries
-//! stay loaded, the thread stack is the process's). A run that ends the process (`IO.Process.exit`)
+//! that changes the process rather than the run ([`crate::worker_decline::PROCESS_WIDE`]: plugins and dynamic libraries
+//! stay loaded, the thread stack is the process's) or whose setup file (`--setup FILE`, which Lake
+//! passes the plugins and dynamic libraries in) loads some ([`crate::worker_decline::declined`]). A run that ends the process (`IO.Process.exit`)
 //! ends the worker: the build runs the module again in a `lean` of its own. The worker ends at the
 //! end of its input.
 
@@ -119,20 +120,6 @@ struct Ran {
     stderr: Vec<u8>,
 }
 
-/// Options that change the process rather than one run: such a request is declined.
-const PROCESS_WIDE: &[&str] = &[
-    "--plugin",
-    "--load-dynlib",
-    "--tstack",
-    "-s",
-    "--server",
-    "--worker",
-    "-W",
-    "-S",
-    "--run",
-    "--stdin",
-];
-
 /// Runs the request `req` here; `Err` declines it.
 fn serve(req: &Json) -> Result<Ran, String> {
     let strings = |v: Option<&Json>| -> Option<Vec<String>> {
@@ -152,12 +139,8 @@ fn serve(req: &Json) -> Result<Ran, String> {
             return Err(format!("{name} differs from the worker's"));
         }
     }
-    if let Some(a) = argv.iter().find(|a| {
-        PROCESS_WIDE
-            .iter()
-            .any(|o| a == o || a.strip_prefix(o).is_some_and(|r| r.starts_with('=')))
-    }) {
-        return Err(format!("{a} changes the process"));
+    if let Some(why) = crate::worker_decline::declined(&argv, std::path::Path::new(cwd)) {
+        return Err(why);
     }
     let capture = |name: &str| {
         nix::sys::memfd::memfd_create(name, nix::sys::memfd::MFdFlags::MFD_CLOEXEC)
