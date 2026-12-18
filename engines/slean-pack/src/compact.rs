@@ -415,6 +415,8 @@ fn stream_count(kind: SectionKind) -> usize {
         K::Value => 4,
         K::ValueRefs => 7,
         K::Const => 8,
+        // Derived from the module and constant rows and the IR parts: rebuilt at unpack.
+        K::Index | K::IrIndex => 0,
         _ => 1,
     }
 }
@@ -1002,6 +1004,20 @@ pub fn encode(raw: &Pack, level: i32) -> Result<Vec<u8>> {
                         .ok_or_else(|| Error::NotExact("references without their values".into()))?,
                 )?,
                 K::Const => encode_consts(b, s.rows)?,
+                K::Index => {
+                    let of = |k: K| entry(k).map_or(&[][..], |e| &bytes[e.range.clone()]);
+                    let want = crate::index::index_bytes(of(K::Name), of(K::Module), of(K::Const))?;
+                    if want != b {
+                        return Err(Error::NotExact("an index that is not its rows'".into()));
+                    }
+                    Vec::new()
+                }
+                K::IrIndex => {
+                    if crate::index::ir_index_of(raw)? != b {
+                        return Err(Error::NotExact("an IR index that is not its parts'".into()));
+                    }
+                    Vec::new()
+                }
                 _ => vec![b.to_vec()],
             };
             debug_assert_eq!(streams.len(), stream_count(s.kind));
@@ -1508,7 +1524,7 @@ pub fn decode(b: &[u8]) -> Result<Vec<u8>> {
             let Some(o) = parts[i].take() else { continue };
             let st = &streams[i];
             match s.kind {
-                K::Name | K::Level | K::Expr => parts[i] = Some(o),
+                K::Name | K::Level | K::Expr | K::Index | K::IrIndex => parts[i] = Some(o),
                 K::Str => decode_offsets(st, s.rows, 1, "strings", o)?,
                 K::Levels => decode_offsets(st, s.rows, 1, "level lists", o)?,
                 K::Nat => decode_offsets(st, s.rows, 1, "naturals", o)?,
@@ -1546,6 +1562,24 @@ pub fn decode(b: &[u8]) -> Result<Vec<u8>> {
         )?;
     } else if terms.0.is_some() || terms.1.is_some() || terms.2.is_some() {
         return Err(corrupt("a term table without the others"));
+    }
+    if let Some(xi) = find(K::Index) {
+        let of = |k: K| find(k).map_or(&[][..], |i| &out[offsets[i]..offsets[i] + lens[i]]);
+        let idx = crate::index::index_bytes(of(K::Name), of(K::Module), of(K::Const))?;
+        if idx.len() != lens[xi] {
+            return Err(corrupt("an index of another length than its section's"));
+        }
+        out[offsets[xi]..offsets[xi] + lens[xi]].copy_from_slice(&idx);
+    }
+    if let Some(xi) = find(K::IrIndex) {
+        // Through the raw reader: the pack is whole but for this section (still zero).
+        let shared = Arc::new(out);
+        let idx = crate::index::ir_index_of(&Pack::open(shared.clone())?)?;
+        out = Arc::try_unwrap(shared).map_err(|_| corrupt("the pack is still read"))?;
+        if idx.len() != lens[xi] {
+            return Err(corrupt("an IR index of another length than its section's"));
+        }
+        out[offsets[xi]..offsets[xi] + lens[xi]].copy_from_slice(&idx);
     }
     drop(streams);
     let hashes = write::section_hashes(offsets.iter().zip(&lens).map(|(&o, &l)| &out[o..o + l]));
@@ -1797,6 +1831,19 @@ mod tests {
             ..Default::default()
         });
         sections.extend(write::decl_sections(&d));
+        let of = |k: SectionKind| {
+            sections
+                .iter()
+                .find(|s| s.kind == k)
+                .map_or(&[][..], |s| s.bytes.as_slice())
+        };
+        let index = crate::index::index_section(
+            of(SectionKind::Name),
+            of(SectionKind::Module),
+            of(SectionKind::Const),
+        )
+        .unwrap();
+        sections.push(index);
         let _ = f.expr(proj);
         write::to_bytes(Profile::Package, "lean v4.36.0", &sections).0
     }

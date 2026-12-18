@@ -90,6 +90,9 @@ pub struct PartInfo {
     pub extra: u32,
     /// Its constants: `[start, end)` of the constant table.
     pub consts: (u32, u32),
+    /// The module row it belongs to (0 in a module pack; a package pack holds its modules'
+    /// parts in order).
+    pub module: u32,
 }
 
 fn put_str(b: &mut Vec<u8>, s: &str) {
@@ -106,7 +109,9 @@ pub(crate) fn parts_section(parts: &[PartInfo]) -> Section {
         b.push(p.flags);
         b.push(p.is_module as u8);
         b.extend_from_slice(&p.base_addr.to_le_bytes());
-        for w in [p.imports, p.entries, p.extra, p.consts.0, p.consts.1] {
+        for w in [
+            p.imports, p.entries, p.extra, p.consts.0, p.consts.1, p.module,
+        ] {
             b.extend_from_slice(&w.to_le_bytes());
         }
         put_str(&mut b, &p.lean_version);
@@ -134,12 +139,12 @@ pub fn part_infos(pack: &Pack) -> Result<Vec<PartInfo>> {
     };
     let mut out = Vec::new();
     for _ in 0..n {
-        let h = take(32)?;
+        let h = take(36)?;
         let (level, version, flags, is_module) = (h[0], h[1], h[2], h[3] != 0);
         let base_addr = u64::from_le_bytes(h[4..12].try_into().expect("8 bytes"));
         let w =
             |i: usize| u32::from_le_bytes(h[12 + 4 * i..16 + 4 * i].try_into().expect("4 bytes"));
-        let (imports, entries, extra, c0, c1) = (w(0), w(1), w(2), w(3), w(4));
+        let (imports, entries, extra, c0, c1, module) = (w(0), w(1), w(2), w(3), w(4), w(5));
         let mut s = || -> Result<String> {
             let len = u32::from_le_bytes(take(4)?.try_into().expect("4 bytes")) as usize;
             String::from_utf8(take(len)?.to_vec()).map_err(|_| bad())
@@ -158,6 +163,7 @@ pub fn part_infos(pack: &Pack) -> Result<Vec<PartInfo>> {
             entries,
             extra,
             consts: (c0, c1),
+            module,
         });
     }
     Ok(out)
@@ -646,6 +652,7 @@ fn encode_chain(
             entries,
             extra,
             consts: (start, end),
+            module,
         });
     }
     Ok(out)
@@ -1002,13 +1009,26 @@ fn const_info(
     })
 }
 
-/// The module's part files, in order (data parts, then IR parts), as Lean writes them.
+/// The part files of every module of `pack`, in order (each module's data parts, then its IR
+/// parts), as Lean writes them.
 pub fn module_files(pack: &Pack) -> Result<Vec<(PartInfo, Vec<u8>)>> {
+    files_of(pack, &|_| true)
+}
+
+/// [`module_files`] of one module of `pack` (its module row): what its own module pack gives back.
+pub fn module_files_of(pack: &Pack, module: u32) -> Result<Vec<(PartInfo, Vec<u8>)>> {
+    files_of(pack, &|p| p.module == module)
+}
+
+fn files_of(pack: &Pack, select: &dyn Fn(&PartInfo) -> bool) -> Result<Vec<(PartInfo, Vec<u8>)>> {
     let tt = TermTables::of(pack)?;
     let store = Store::new();
     let mut b = store.builder();
     tt.thaw(&mut b)?;
-    let parts = part_infos(pack)?;
+    let parts: Vec<PartInfo> = part_infos(pack)?
+        .into_iter()
+        .filter(|p| select(p))
+        .collect();
     let consts = pack.consts()?;
     let lists = pack.lists()?;
     let values = pack.values()?;

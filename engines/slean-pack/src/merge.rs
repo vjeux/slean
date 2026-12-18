@@ -8,11 +8,12 @@
 
 use crate::adapter::{self, Error, PartInfo, part_infos};
 use crate::format::*;
+use crate::index::Last;
 use crate::raw::{Error as PackError, Pack};
 use crate::tables::{DeclTables, ListTable, ValueTable};
 use crate::terms::{TermMap, TermTables};
 use crate::write;
-use slean_term::Store;
+use slean_term::{NameId, NameView, Store, Terms};
 
 type Result<T> = std::result::Result<T, Error>;
 
@@ -176,6 +177,7 @@ pub fn package(modules: &[&Pack]) -> Result<Vec<u8>> {
                 entries: opt(&m.values, SectionKind::Value, q.entries)?,
                 extra: opt(&m.lists, SectionKind::List, q.extra)?,
                 consts: m.range(q.consts),
+                module: q.module + m.modules,
                 ..q
             });
         }
@@ -188,6 +190,58 @@ pub fn package(modules: &[&Pack]) -> Result<Vec<u8>> {
     sections.push(write::list_section(&lists));
     sections.extend(write::decl_sections(&decls));
     sections.push(adapter::parts_section(&parts));
+    let of = |k: SectionKind| {
+        sections
+            .iter()
+            .find(|s| s.kind == k)
+            .map_or(&[][..], |s| s.bytes.as_slice())
+    };
+    let index = crate::index::index_section(
+        of(SectionKind::Name),
+        of(SectionKind::Module),
+        of(SectionKind::Const),
+    )?;
+    sections.push(index);
+    let ir = crate::index::ir_index_bytes(
+        parts
+            .iter()
+            .filter(|p| p.level >= Level::Ir as u8 && p.entries != NONE)
+            .map(|p| p.entries),
+        &|v| {
+            let r = values.rows.get(v as usize).ok_or(PackError::Row {
+                table: SectionKind::Value,
+                id: v as u64,
+                len: values.rows.len() as u64,
+            })?;
+            values.refs[r.refs_at as usize..r.refs_at as usize + r.count as usize]
+                .iter()
+                .map(|&w| {
+                    Ref::decode(w).ok_or(PackError::Ref {
+                        table: SectionKind::Value,
+                        id: v as u64,
+                        word: w,
+                    })
+                })
+                .collect()
+        },
+        &|n| {
+            let last = |n: u32| -> std::result::Result<Last<'_>, PackError> {
+                Ok(match frozen.name(NameId(n)).view() {
+                    NameView::Anonymous => Last::Anonymous,
+                    NameView::Str(p, s) => Last::Str(p.0, frozen.str(s)),
+                    NameView::Num(p, _) => Last::Num(p.0),
+                })
+            };
+            crate::index::is_name(n, &crate::index::DECL_MAP_EXT, &last).unwrap_or(false)
+        },
+        &|n| Ok(frozen.name(NameId(n)).hash()),
+    )?;
+    sections.push(write::Section {
+        kind: SectionKind::IrIndex,
+        level: 0,
+        rows: u32::from_le_bytes(ir[..4].try_into().expect("4 bytes")) as u64,
+        bytes: ir,
+    });
     let toolchain = parts.first().map_or("", |p| p.lean_version.as_str());
     Ok(write::to_bytes(Profile::Package, toolchain, &sections).0)
 }

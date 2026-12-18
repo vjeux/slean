@@ -82,3 +82,29 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     Ok(())
 }
+
+pub const UNPACK_USAGE: &str = "  pack-unpack COMPACT OUT
+      spec 017 FR52: the raw pack a compact pack encodes (its derived fields recomputed, its content
+      id checked), written to OUT.
+";
+
+pub fn unpack(mut args: impl Iterator<Item = String>) -> Result<(), String> {
+    let (Some(from), Some(to)) = (
+        args.next().map(PathBuf::from),
+        args.next().map(PathBuf::from),
+    ) else {
+        return Err(format!("pack-unpack: COMPACT and OUT\n{UNPACK_USAGE}"));
+    };
+    let bytes = std::fs::read(&from).map_err(|e| format!("{}: {e}", from.display()))?;
+    let t = Instant::now();
+    let raw = compact::decode(&bytes).map_err(|e| format!("{}: {e}", from.display()))?;
+    let took = t.elapsed();
+    std::fs::write(&to, &raw).map_err(|e| format!("{}: {e}", to.display()))?;
+    println!(
+        "pack-unpack: {:.1} MB into {:.1} MB in {:.2} s",
+        bytes.len() as f64 / 1e6,
+        raw.len() as f64 / 1e6,
+        took.as_secs_f64()
+    );
+    Ok(())
+}

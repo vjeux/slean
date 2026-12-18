@@ -11,7 +11,7 @@
 /// The first 8 bytes of every pack.
 pub const MAGIC: [u8; 8] = *b"SLEANPK\x01";
 /// The format revision this crate reads and writes.
-pub const REVISION: u32 = 1;
+pub const REVISION: u32 = 2;
 /// The header's length.
 pub const HEADER_LEN: usize = 128;
 /// One base entry's length: content id (32) and the base's row counts of the shared tables.
