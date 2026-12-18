@@ -1200,21 +1200,24 @@ pub fn test_toolchain(
     src: Option<&Path>,
 ) -> Result<PathBuf, String> {
     let mut k = KeyBuilder::new("test-toolchain");
-    // 7: slean's side takes slean's own `lib` when slean's toolchain has one (spec 035 FR10). 6:
-    // slean's side links every tool of slean's multi-call binary (spec 040 FR53). 5: slean's
+    // 8: merge slean's `lib/lean` & `include/lean` with the reference's C++/LLVM runtime files so
+    // a `--no-stock` toolchain's staged `bin/clang` still finds `lib/libc++.so.1` and `include/lean/lean.h`
+    // is slean's. 7: slean's side takes slean's own `lib` when slean's toolchain has one (spec 035 FR10).
+    // 6: slean's side links every tool of slean's multi-call binary (spec 040 FR53). 5: slean's
     // linked lake is a relative link, as shipped. 4: one directory per binary.
-    k.u64(7).str(&ctx.reference.dir.to_string_lossy());
+    k.u64(8).str(&ctx.reference.dir.to_string_lossy());
     // spec 035 FR10: slean's toolchain carries Lean's libraries of its own (its `libleanshared`,
     // under the stock shared names: `libLake_shared.so` a link to it; for the default Lean version
     // `libslean_rt_static.a` and no stock C++ library), which slean's tools load and link programs
     // against: slean's side uses that `lib` (the stock one, linked, for a bare binary).
-    let slean_lib = slean
-        .and_then(|sl| sl.bin.parent().and_then(Path::parent))
-        .map(|root| root.join("lib"))
-        .filter(|lib| {
-            std::fs::read_link(lib.join("lean").join("libLake_shared.so"))
-                .is_ok_and(|t| t == Path::new("libleanshared.so"))
-        });
+    let slean_root = slean.and_then(|sl| sl.bin.parent().and_then(Path::parent));
+    let slean_lib = slean_root.map(|root| root.join("lib")).filter(|lib| {
+        std::fs::read_link(lib.join("lean").join("libLake_shared.so"))
+            .is_ok_and(|t| t == Path::new("libleanshared.so"))
+    });
+    let slean_include_lean = slean_root
+        .map(|root| root.join("include").join("lean"))
+        .filter(|inc| inc.join("lean.h").is_file());
     k.str(
         &slean_lib
             .as_ref()
@@ -1243,11 +1246,48 @@ pub fn test_toolchain(
         if name == "bin" || (name == "src" && src.is_some()) {
             continue;
         }
-        let from = match &slean_lib {
-            Some(lib) if name == "lib" => lib.clone(),
-            _ => e.path(),
-        };
-        crate::fetch::symlink_any(&from, &dir.join(&name)).map_err(|e| e.to_string())?;
+        if name == "lib"
+            && let Some(lib) = &slean_lib
+        {
+            let dst_lib = dir.join("lib");
+            std::fs::create_dir_all(&dst_lib).map_err(|e| e.to_string())?;
+            crate::fetch::symlink_any(&lib.join("lean"), &dst_lib.join("lean"))
+                .map_err(|e| e.to_string())?;
+            for le in std::fs::read_dir(e.path()).map_err(|e| e.to_string())? {
+                let le = le.map_err(|e| e.to_string())?;
+                let lname = le.file_name();
+                if lname == "lean" {
+                    continue;
+                }
+                let src_entry = if lib.join(&lname).exists() {
+                    lib.join(&lname)
+                } else {
+                    le.path()
+                };
+                crate::fetch::symlink_any(&src_entry, &dst_lib.join(&lname))
+                    .map_err(|e| e.to_string())?;
+            }
+            continue;
+        }
+        if name == "include"
+            && let Some(inc_lean) = &slean_include_lean
+        {
+            let dst_inc = dir.join("include");
+            std::fs::create_dir_all(&dst_inc).map_err(|e| e.to_string())?;
+            crate::fetch::symlink_any(inc_lean, &dst_inc.join("lean"))
+                .map_err(|e| e.to_string())?;
+            for ie in std::fs::read_dir(e.path()).map_err(|e| e.to_string())? {
+                let ie = ie.map_err(|e| e.to_string())?;
+                let iname = ie.file_name();
+                if iname == "lean" {
+                    continue;
+                }
+                crate::fetch::symlink_any(&ie.path(), &dst_inc.join(&iname))
+                    .map_err(|e| e.to_string())?;
+            }
+            continue;
+        }
+        crate::fetch::symlink_any(&e.path(), &dir.join(&name)).map_err(|e| e.to_string())?;
     }
     if let Some(src) = src {
         std::fs::create_dir_all(dir.join("src")).map_err(|e| e.to_string())?;

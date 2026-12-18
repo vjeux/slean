@@ -1361,13 +1361,26 @@ pub fn parse_imports(
     Ok(Prod::new(imports, Prod::new(pos, messages.clone())))
 }
 
-/// `printImports input fileName?`: each import's .olean file, one per line.
+/// `printImports input fileName?`: each import's .olean file, one per line (or its `.slean`
+/// file when a zero-stock `--no-stock` library holds only `.slean`, so `leanmake` / `make`
+/// prerequisites exist on disk, spec 017 FR44).
 #[lean_obj::lean_export("Lean.Elab.printImports", io, boxed, types(ret = "()"))]
 pub fn print_imports(input: LString, file_name: LOption<LString>) -> Result<Obj, IoError> {
     let deps = parse_imports(input, file_name)?;
     for dep in deps.fst().iter() {
         let fname = crate::data::util::path::find_olean(dep.module().clone())?;
-        crate::elab::parse_imports_fast::println(fname.to_string().clone())?;
+        let s = fname.to_string().as_str();
+        let out = if !std::path::Path::new(s).exists() {
+            let slean = std::path::Path::new(s).with_extension("slean");
+            if slean.exists() {
+                LString::new(&slean.to_string_lossy())
+            } else {
+                fname.to_string().clone()
+            }
+        } else {
+            fname.to_string().clone()
+        };
+        crate::elab::parse_imports_fast::println(out)?;
     }
     Ok(Obj::boxed(0))
 }
