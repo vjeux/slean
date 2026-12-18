@@ -15,7 +15,7 @@ pub fn category_json() -> lean_obj::Obj {
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
-    use lean_obj::cst::{ctor, nat, s};
+    use lean_obj::cst::{boxed, ctor, nat, s};
     lean_obj::import! {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
@@ -162,5 +162,211 @@ pub mod lean_consts {
         let v848_x_3 = c_l_lean_json_json_quot_closed_0();
         let v852_x_3 = f_l_lean_name_mkstr3(v848_x_3.clone(), v848_x_2.clone(), v848_x_1.clone());
         ctor(3, [v852_x_3.clone(), v852_x_2.clone(), v852_x_1.clone()], 0).finish()
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Json.json-__1", module = "Lean.Data.Json.Elab")] pub c_l_lean_json_json_x2d_1 "Lean.Json.«json-__1»" = {
+        let x_1 = c_l_lean_json_json_x2d_1_closed_6();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x2d_1_closed_0 "Lean.Json.«json-__1»._closed_0" = {
+        let x_1 = s("json-__1");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x2d_1_closed_1 "Lean.Json.«json-__1»._closed_1" = {
+        let x_1 = c_l_lean_json_json_x2d_1_closed_0();
+        let x_2 = c_l_lean_json_jsonnull_closed_0();
+        let x_3 = c_l_lean_json_json_quot_closed_0();
+        let x_4 = f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone());
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x2d_1_closed_2 "Lean.Json.«json-__1»._closed_2" = {
+        let x_1 = s("scientific");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x2d_1_closed_3 "Lean.Json.«json-__1»._closed_3" = {
+        let x_1 = c_l_lean_json_json_x2d_1_closed_2();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x2d_1_closed_4 "Lean.Json.«json-__1»._closed_4" = {
+        let x_1 = c_l_lean_json_json_x2d_1_closed_3();
+        let x_2 = ctor(0, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x2d_1_closed_5 "Lean.Json.«json-__1»._closed_5" = {
+        let x_1 = c_l_lean_json_json_x2d_1_closed_4();
+        let x_2 = c_l_lean_json_json_x2d_00_closed_6();
+        let x_3 = c_l_lean_json_json_quot_closed_8();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x2d_1_closed_6 "Lean.Json.«json-__1»._closed_6" = {
+        let x_1 = c_l_lean_json_json_x2d_1_closed_5();
+        let x_2 = boxed(1022);
+        let x_3 = c_l_lean_json_json_x2d_1_closed_1();
+        let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x2d_00_closed_2 "Lean.Json.«json-_»._closed_2" = {
+        let x_1 = s("optional");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x2d_00_closed_3 "Lean.Json.«json-_»._closed_3" = {
+        let x_1 = c_l_lean_json_json_x2d_00_closed_2();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x2d_00_closed_4 "Lean.Json.«json-_»._closed_4" = {
+        let x_1 = s("-");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x2d_00_closed_5 "Lean.Json.«json-_»._closed_5" = {
+        let x_1 = c_l_lean_json_json_x2d_00_closed_4();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x2d_00_closed_6 "Lean.Json.«json-_»._closed_6" = {
+        let x_1 = c_l_lean_json_json_x2d_00_closed_5();
+        let x_2 = c_l_lean_json_json_x2d_00_closed_3();
+        let x_3 = ctor(1, [x_2.clone(), x_1.clone()], 0).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Json.json[_]", module = "Lean.Data.Json.Elab")] pub c_l_lean_json_json_x5b_x5d "Lean.Json.«json[_]»" = {
+        let x_1 = c_l_lean_json_json_x5b_x5d_closed_12();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x5b_x5d_closed_0 "Lean.Json.«json[_]»._closed_0" = {
+        let x_1 = s("json[_]");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x5b_x5d_closed_1 "Lean.Json.«json[_]»._closed_1" = {
+        let x_1 = c_l_lean_json_json_x5b_x5d_closed_0();
+        let x_2 = c_l_lean_json_jsonnull_closed_0();
+        let x_3 = c_l_lean_json_json_quot_closed_0();
+        let x_4 = f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone());
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x5b_x5d_closed_10 "Lean.Json.«json[_]»._closed_10" = {
+        let x_1 = c_l_lean_json_json_x5b_x5d_closed_9();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x5b_x5d_closed_11 "Lean.Json.«json[_]»._closed_11" = {
+        let x_1 = c_l_lean_json_json_x5b_x5d_closed_10();
+        let x_2 = c_l_lean_json_json_x5b_x5d_closed_8();
+        let x_3 = c_l_lean_json_json_quot_closed_8();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x5b_x5d_closed_12 "Lean.Json.«json[_]»._closed_12" = {
+        let x_1 = c_l_lean_json_json_x5b_x5d_closed_11();
+        let x_2 = boxed(1024);
+        let x_3 = c_l_lean_json_json_x5b_x5d_closed_1();
+        let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x5b_x5d_closed_2 "Lean.Json.«json[_]»._closed_2" = {
+        let x_1 = s("[");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x5b_x5d_closed_3 "Lean.Json.«json[_]»._closed_3" = {
+        let x_1 = 0u8;
+        let x_2 = c_l_lean_json_json_x5b_x5d_closed_2();
+        let x_3 = ctor(6, [x_2.clone()], 1).u8(0, x_1).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x5b_x5d_closed_4 "Lean.Json.«json[_]»._closed_4" = {
+        let x_1 = s(",");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x5b_x5d_closed_5 "Lean.Json.«json[_]»._closed_5" = {
+        let x_1 = s(", ");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x5b_x5d_closed_6 "Lean.Json.«json[_]»._closed_6" = {
+        let x_1 = c_l_lean_json_json_x5b_x5d_closed_5();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x5b_x5d_closed_7 "Lean.Json.«json[_]»._closed_7" = {
+        let x_1 = 0u8;
+        let x_2 = c_l_lean_json_json_x5b_x5d_closed_6();
+        let x_3 = c_l_lean_json_json_x5b_x5d_closed_4();
+        let x_4 = c_l_lean_json_json_quot_closed_12();
+        let x_5 = ctor(10, [x_4.clone(), x_3.clone(), x_2.clone()], 1).u8(0, x_1).finish();
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x5b_x5d_closed_8 "Lean.Json.«json[_]»._closed_8" = {
+        let x_1 = c_l_lean_json_json_x5b_x5d_closed_7();
+        let x_2 = c_l_lean_json_json_x5b_x5d_closed_3();
+        let x_3 = c_l_lean_json_json_quot_closed_8();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x5b_x5d_closed_9 "Lean.Json.«json[_]»._closed_9" = {
+        let x_1 = s("]");
+        x_1
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Json.json{_}", module = "Lean.Data.Json.Elab")] pub c_l_lean_json_json_x7b_x7d "Lean.Json.«json{_}»" = {
+        let x_1 = c_l_lean_json_json_x7b_x7d_closed_9();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x7b_x7d_closed_0 "Lean.Json.«json{_}»._closed_0" = {
+        let x_1 = s("json{_}");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x7b_x7d_closed_1 "Lean.Json.«json{_}»._closed_1" = {
+        let x_1 = c_l_lean_json_json_x7b_x7d_closed_0();
+        let x_2 = c_l_lean_json_jsonnull_closed_0();
+        let x_3 = c_l_lean_json_json_quot_closed_0();
+        let x_4 = f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone());
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x7b_x7d_closed_2 "Lean.Json.«json{_}»._closed_2" = {
+        let x_1 = s("{");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x7b_x7d_closed_3 "Lean.Json.«json{_}»._closed_3" = {
+        let x_1 = 0u8;
+        let x_2 = c_l_lean_json_json_x7b_x7d_closed_2();
+        let x_3 = ctor(6, [x_2.clone()], 1).u8(0, x_1).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x7b_x7d_closed_4 "Lean.Json.«json{_}»._closed_4" = {
+        let x_1 = 0u8;
+        let x_2 = c_l_lean_json_json_x5b_x5d_closed_6();
+        let x_3 = c_l_lean_json_json_x5b_x5d_closed_4();
+        let x_4 = c_l_lean_json_jsonfield();
+        let x_5 = ctor(10, [x_4.clone(), x_3.clone(), x_2.clone()], 1).u8(0, x_1).finish();
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x7b_x7d_closed_5 "Lean.Json.«json{_}»._closed_5" = {
+        let x_1 = c_l_lean_json_json_x7b_x7d_closed_4();
+        let x_2 = c_l_lean_json_json_x7b_x7d_closed_3();
+        let x_3 = c_l_lean_json_json_quot_closed_8();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x7b_x7d_closed_6 "Lean.Json.«json{_}»._closed_6" = {
+        let x_1 = s("}");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x7b_x7d_closed_7 "Lean.Json.«json{_}»._closed_7" = {
+        let x_1 = c_l_lean_json_json_x7b_x7d_closed_6();
+        let x_2 = ctor(5, [x_1.clone()], 0).finish();
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x7b_x7d_closed_8 "Lean.Json.«json{_}»._closed_8" = {
+        let x_1 = c_l_lean_json_json_x7b_x7d_closed_7();
+        let x_2 = c_l_lean_json_json_x7b_x7d_closed_5();
+        let x_3 = c_l_lean_json_json_quot_closed_8();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_json_json_x7b_x7d_closed_9 "Lean.Json.«json{_}»._closed_9" = {
+        let x_1 = c_l_lean_json_json_x7b_x7d_closed_8();
+        let x_2 = boxed(1024);
+        let x_3 = c_l_lean_json_json_x7b_x7d_closed_1();
+        let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
     } }
 }

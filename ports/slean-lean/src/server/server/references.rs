@@ -1591,3 +1591,17 @@ pub mod combine {
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
 #[path = "references/derived.rs"]
 pub mod derived;
+
+/// This module's closed constants (spec 016): compiled Rust, each computed once, on first
+/// use, and kept persistent.
+pub mod lean_consts {
+    use lean_obj::cst::s;
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Server.Ilean.compactedExt", module = "Lean.Server.References")] pub c_l_lean_server_ilean_compactedext "Lean.Server.Ilean.compactedExt" = {
+        let x_1 = c_l_lean_server_ilean_compactedext_closed_0();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_server_ilean_compactedext_closed_0 "Lean.Server.Ilean.compactedExt._closed_0" = {
+        let x_1 = s("ilean.mmap");
+        x_1
+    } }
+}
