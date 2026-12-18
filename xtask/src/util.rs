@@ -636,13 +636,6 @@ pub fn crate_dir(root: &Path, name: impl AsRef<Path>) -> PathBuf {
     root.join("crates").join(name)
 }
 
-/// [`walk`] over every crate root.
-pub fn walk_crates(root: &Path, out: &mut Vec<PathBuf>) {
-    for r in crate_roots(root) {
-        walk(&r, out);
-    }
-}
-
 /// A repository path with its crate root (`crates/`, `engines/` or `ports/`) taken off.
 pub fn strip_crate_root(p: &str) -> Option<&str> {
     CRATE_ROOTS
