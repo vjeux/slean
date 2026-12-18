@@ -542,6 +542,14 @@ impl SimpHost for MetaCtx {
         s.used.push(OriginRef(i as u32));
     }
 
+    fn simp_used_mark(chk: &mut slean_kernel::Checker<'_, Self>) -> usize {
+        seed(chk).used.len()
+    }
+
+    fn simp_used_rollback(chk: &mut slean_kernel::Checker<'_, Self>, mark: usize) {
+        seed(chk).used.truncate(mark);
+    }
+
     fn simp_record(chk: &mut slean_kernel::Checker<'_, Self>, o: OriginRef) {
         seed(chk).used.push(o);
     }

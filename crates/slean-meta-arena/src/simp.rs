@@ -167,6 +167,12 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// `recordSimpTheorem o`
     fn simp_record(chk: &mut Checker<'_, Self>, o: OriginRef);
 
+    /// The state's `usedTheorems`, to be put back with [`SimpHost::simp_used_rollback`].
+    fn simp_used_mark(chk: &mut Checker<'_, Self>) -> usize;
+
+    /// `usedTheorems` as it was at `mark` (a discharger that failed records nothing).
+    fn simp_used_rollback(chk: &mut Checker<'_, Self>, mark: usize);
+
     /// The `simp` state's `congrCache` entry for `f`: `mkCongrSimp?` caches its `none`.
     fn simp_congr_cache_none(chk: &mut Checker<'_, Self>, f: ExprId);
 
@@ -238,6 +244,8 @@ pub struct Simp {
     /// `currRecDepth` of the call, and the most.
     depth: u64,
     max_depth: u64,
+    /// `dischargeDepth`: the discharger calls this one is nested in (`withIncDischargeDepth`).
+    discharge_depth: u32,
     /// `parent?`: the term whose arguments (`simpAppUsingCongr`) or body (`simpLambda`) are
     /// being simplified (`withParent`), which `simpArith` reads.
     parent: Option<ExprId>,
@@ -264,6 +272,7 @@ impl Simp {
             well_behaved_discharge: true,
             depth: 0,
             max_depth: u64::MAX,
+            discharge_depth: 0,
             parent: None,
         }
     }
@@ -1965,10 +1974,11 @@ fn try_theorem_core<C: SimpHost>(
     add_extra_args(chk, r, &extra).map(Some)
 }
 
-/// `synthesizeArgs thmId bis xs`: the engine supports only arguments unification assigned.
+/// `synthesizeArgs thmId bis xs`: instance arguments by the native resolution, propositions by the
+/// default discharger (`discharge?'`).
 fn synthesize_args<C: SimpHost>(
     chk: &mut Checker<'_, C>,
-    _s: &mut Simp,
+    s: &mut Simp,
     xs: &[ExprId],
     bis: &[slean_term::BinderInfo],
 ) -> R<bool> {
@@ -1987,12 +1997,137 @@ fn synthesize_args<C: SimpHost>(
             if crate::synth::is_class(chk, ty)?.is_some() && synthesize_instance(chk, x, ty)? {
                 continue;
             }
-            if crate::infer::is_prop(chk, ty)? {
-                return decline("simp: a hypothesis for the discharger");
+            if crate::infer::is_prop(chk, ty)? && !discharge_prime(chk, s, x, ty)? {
+                return Ok(false);
             }
         }
     }
     Ok(true)
+}
+
+/// `discharge?' thmId x type`: past `maxDischargeDepth` nothing; else `dischargeDefault? type`
+/// one level deeper (`withIncDischargeDepth`), the cache as it was after (`withPreservedCache`:
+/// what the discharger cached is dropped), its proof assigned to `x` by `isDefEq`; a failure puts
+/// `usedTheorems` back.
+fn discharge_prime<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    x: ExprId,
+    ty: ExprId,
+) -> R<bool> {
+    // `UInt32.ofNatClamp config.maxDischargeDepth`
+    let max = u32::try_from(s.cfg.max_discharge_depth).unwrap_or(u32::MAX);
+    if s.discharge_depth >= max {
+        return Ok(false);
+    }
+    let used = C::simp_used_mark(chk);
+    let mark = s.cache_order.len();
+    s.discharge_depth += 1;
+    let r = discharge_default(chk, s, ty);
+    s.discharge_depth -= 1;
+    // `withPreservedCache`: the entries the discharger added go (an entry is inserted once: the
+    // cache is read before a term is simplified).
+    for e in s.cache_order.split_off(mark) {
+        let k = eqv_key(chk, s, e);
+        s.cache.remove(&k);
+    }
+    match r? {
+        Some(proof) if crate::defeq::is_def_eq(chk, x, proof)? => Ok(true),
+        _ => {
+            C::simp_used_rollback(chk, used);
+            Ok(false)
+        }
+    }
+}
+
+/// `isEqnThmHypothesis e`: `∀ …, False` whose domains are equations or dependent.
+fn is_eqn_thm_hypothesis<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
+    if !matches!(chk.st.expr_view(e), ExprView::Pi(..)) {
+        return false;
+    }
+    let mut t = e;
+    while let ExprView::Pi(_, d, b, _) = chk.st.expr_view(t) {
+        let ok = is_app_of_arity(chk, d, "Eq", 3)
+            || is_app_of_arity(chk, d, "HEq", 4)
+            || has_loose_bvar0(chk, b, 0);
+        if !ok {
+            return false;
+        }
+        t = b;
+    }
+    // `e.isFalse`
+    let t = crate::simp_arith::cleanup_annotations(chk, t);
+    let f = name(chk, "False");
+    matches!(chk.st.expr_view(t), ExprView::Const(c, _) if c == f)
+}
+
+/// `e.hasLooseBVar i`
+fn has_loose_bvar0<C: SimpHost>(chk: &Checker<'_, C>, e: ExprId, i: u32) -> bool {
+    if chk.st.expr(e).loose_bvar_range() <= i {
+        return false;
+    }
+    match chk.st.expr_view(e) {
+        ExprView::BVar(j) => j == i,
+        ExprView::App(f, a) => has_loose_bvar0(chk, f, i) || has_loose_bvar0(chk, a, i),
+        ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _) => {
+            has_loose_bvar0(chk, d, i) || has_loose_bvar0(chk, b, i + 1)
+        }
+        ExprView::Let(_, t, v, b, _) => {
+            has_loose_bvar0(chk, t, i)
+                || has_loose_bvar0(chk, v, i)
+                || has_loose_bvar0(chk, b, i + 1)
+        }
+        ExprView::MData(_, x) | ExprView::Proj(_, _, x) => has_loose_bvar0(chk, x, i),
+        _ => false,
+    }
+}
+
+/// `dischargeDefault? e`: an equation theorem's hypothesis (`dischargeUsingAssumption?`,
+/// `dischargeEqnThmHypothesis?`) is declined; else `e` simplified, then `dischargeRfl` of the
+/// result (declined under binders: its `forallTelescope` takes names) or, at `True`,
+/// `mkOfEqTrue` of its proof.
+fn discharge_default<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+) -> R<Option<ExprId>> {
+    let e = crate::simp_arith::cleanup_annotations(chk, e);
+    if is_eqn_thm_hypothesis(chk, e) {
+        return decline("simp: discharging an equation theorem's hypothesis");
+    }
+    let r = simp(chk, s, e)?;
+    // `dischargeRfl r.expr`
+    if matches!(chk.st.expr_view(r.expr), ExprView::Pi(..)) {
+        return decline("simp: dischargeRfl under binders");
+    }
+    if let Some((t, a, b)) = eq_q(chk, r.expr) {
+        let mvar_head = |chk: &Checker<'_, C>, x: ExprId| {
+            matches!(chk.st.expr_view(chk.st.app_head(x)), ExprView::MVar(_))
+        };
+        if mvar_head(chk, a) || mvar_head(chk, b) {
+            let meta_cfg = s.meta_cfg;
+            if with_cfg(chk, meta_cfg, |chk| crate::defeq::is_def_eq(chk, a, b))? {
+                let u = get_level(chk, t)?;
+                let rfl = mk_const(chk, "rfl", &[u]);
+                let p = chk.st.mk_apps(rfl, &[t, a]);
+                let h = get_proof(chk, r)?;
+                let mpr = mk_const(chk, "Eq.mpr", &[LevelId::ZERO]);
+                return Ok(Some(chk.st.mk_apps(mpr, &[e, r.expr, h, p])));
+            }
+        }
+    }
+    // `r.expr.isTrue`
+    let t = crate::simp_arith::cleanup_annotations(chk, r.expr);
+    let tru = name(chk, "True");
+    if !matches!(chk.st.expr_view(t), ExprView::Const(c, _) if c == tru) {
+        return Ok(None);
+    }
+    let h = get_proof(chk, r)?;
+    // `mkOfEqTrue h`: `eq_true _ h` gives `h` back, else `mkAppM ``of_eq_true #[h]`.
+    if let Some(a) = crate::simp_arith::match_app_meta(chk, h, "eq_true", 2) {
+        return Ok(Some(a[1]));
+    }
+    mk_app_m(chk, "of_eq_true", &[h]).map(Some)
 }
 
 /// `synthesizeArgs.synthesizeInstance x type`: `trySynthInstance type`, then
