@@ -1837,10 +1837,16 @@ pub fn eval_instantiate_elab_thm(
     use lean_types::lean::meta::tactic::grind::main::ParamsApi;
     use lean_types::lean::meta::tactic::grind::theorems::{Origin, OriginApi};
     use lean_types::lean::meta::tactic::grind::types::EMatchStateApi;
+    let id_stx = id.clone();
     let decl_name = crate::elab::info_tree::main::realize_global_const_no_overload_with_info_entry(
         crate::tactic_meta::grind_elab::runtime::core(t),
         id,
         lean_types::Option::none(),
+    )?;
+    crate::tactic_meta::grind_elab::param::check_deprecated_at_unless_defn(
+        meta(t),
+        &id_stx,
+        &decl_name,
     )?;
     let kind = match md {
         Some(md) => crate::grind::attr::entry_get_attr_kind_core(
@@ -1883,13 +1889,18 @@ pub fn eval_instantiate_elab_thm(
         AttrKindView::Infer => {
             let goal = get_main_goal(t)?;
             let em = goal.to_goal_state().ematch().clone();
-            let thms = lean_obj::retype::<_, lean_types::List<EMatchTheorem>>(
+            // Registered theorems are reused only if they match the requested `!` modifier.
+            let thms: Vec<EMatchTheorem> = lean_obj::retype::<_, lean_types::List<EMatchTheorem>>(
                 crate::grind::theorems::array_find(
                     lean_obj::Value::as_obj(em.thm_map()),
                     &Origin::decl(decl_name.clone()),
                 ),
-            );
-            if matches!(thms.view(), ListView::Nil) {
+            )
+            .iter()
+            .filter(|thm| thm.min_indexable() == min_indexable)
+            .cloned()
+            .collect();
+            if thms.is_empty() {
                 eval_instantiate_elab_e_match_theorem(
                     t,
                     decl_name,
@@ -1897,7 +1908,7 @@ pub fn eval_instantiate_elab_thm(
                     min_indexable,
                 )
             } else {
-                Ok(lean_obj::LArray::from_vec(thms.iter().cloned().collect()))
+                Ok(lean_obj::LArray::from_vec(thms))
             }
         }
         _ => throw_error(t, m!("invalid modifier")),
