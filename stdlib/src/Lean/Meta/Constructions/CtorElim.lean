@@ -217,7 +217,8 @@ public def mkCtorElim (indName : Name) : MetaM Unit := do
   unless indVal.numCtors > 1 do return
   -- Do not do anything unless its a type and can elim to type
   if (← isPropFormerType indVal.type) then return
-  unless (← isLargeEliminating indName) do return
+  let recInfo ← getConstInfo (mkRecName indName)
+  unless recInfo.levelParams.length > indVal.levelParams.length do return
 
   -- Expose if indName is not private
   withExporting (isExporting := ! isPrivateName indName) do

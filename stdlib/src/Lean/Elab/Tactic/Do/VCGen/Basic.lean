@@ -22,8 +22,7 @@ builtin_initialize registerTraceClass `Elab.Tactic.Do.vcgen.split
 
 register_builtin_option mvcgen.warning : Bool := {
   defValue := true
-  descr    := "this option has no effect; `mvcgen` reports a deprecation warning controlled by \
-`linter.deprecated.syntax`"
+  descr    := "disable `mvcgen` usage warning"
 }
 
 inductive Fuel where

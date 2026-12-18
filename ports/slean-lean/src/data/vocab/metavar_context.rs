@@ -3445,7 +3445,7 @@ pub mod lean_consts {
         let v743_x_1 = f_l_lean_persistenthashmap_mkemptyentriesarray_redarg();
         let v744_x_2 = ctor(0, [v743_x_1.clone()], 0).finish();
         let v744_x_3 = nat(0);
-        ctor(0, [v744_x_3.clone(), v744_x_3.clone(), v744_x_3.clone(), v744_x_3.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone()], 0).finish()
+        ctor(0, [v744_x_3.clone(), v744_x_3.clone(), v744_x_3.clone(), v744_x_3.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone(), v744_x_2.clone()], 0).finish()
     } }
 }
 

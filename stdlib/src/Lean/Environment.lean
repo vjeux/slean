@@ -583,7 +583,10 @@ structure Environment where
   private asyncConstsMap : VisibilityMap AsyncConsts := default
   /-- Information about this asynchronous branch of the environment, if any. -/
   private asyncCtx?   : Option AsyncContext := none
-  /-- Realized values belonging to imported declarations. Initialized by `finalizeImport`. -/
+  /--
+  Realized values belonging to imported declarations. Must be initialized by calling
+  `enableRealizationsForImports`.
+  -/
   private importRealizationCtx? : Option RealizationContext
   /--
   Realized values belonging to local declarations. This is a map from local declarations, which
@@ -636,10 +639,9 @@ def allImportedModuleNames (env : Environment) : Array Name :=
 private def asyncConsts (env : Environment) : AsyncConsts :=
   env.asyncConstsMap.get env
 
-/--
-Constructs an elaboration environment from a given kernel environment's constants. All constants are
-accessible in both the private and public scope. All other data is empty.
--/
+-- Used only when the kernel calls into the interpreter, and in `Lean.Kernel.Exception.mkCtx`. In
+-- both cases, the environment should be temporary and not leak into elaboration.
+@[export lean_elab_environment_of_kernel_env]
 def ofKernelEnv (env : Kernel.Environment) : Environment :=
   { base.private := env, base.public := env, importRealizationCtx? := none }
 
@@ -773,11 +775,7 @@ private opaque isReservedName (env : Environment) (name : Name) : Bool
 /-- `findAsync?` after `base` access -/
 private def findAsyncCore? (env : Environment) (n : Name) (skipRealize := false) :
     Option AsyncConstantInfo := do
-  if let some c := env.findAsyncConst? n (skipRealize := skipRealize) then
-    return c.constInfo
-  -- Also query local kernel map eventually; this should only be needed on `ofKernelEnv` results as
-  -- after importing, the `base` local map is and stays empty.
-  return .ofConstantInfo (← env.base.get env |>.constants.map₂.find? n)
+  env.findAsyncConst? n (skipRealize := skipRealize) |>.map (·.constInfo)
 
 /-- Like `findAsyncCore?`; allocating tasks is (currently?) too costly to do always. -/
 private def findTaskCore (env : Environment) (n : Name) (skipRealize := false) :
@@ -796,8 +794,9 @@ private def findTaskCore (env : Environment) (n : Name) (skipRealize := false) :
         if let some c := allRealizations.find? n then
           return c.constInfo
         none
-    -- see `findAsyncCore?`
-    .pure <| .ofConstantInfo <$> (env.base.get env |>.constants.map₂.find? n)
+    -- Not in the kernel environment nor in the name prefix of a known environment branch: undefined
+    -- by `addDeclCore` invariant.
+    .pure none
 
 /--
 Looks up the given declaration name in the environment, avoiding forcing any in-progress elaboration

@@ -7,7 +7,7 @@ module
 
 prelude
 public import Lean.Elab.Command
-public import Lean.Elab.InfoTree.Util
+public import Lean.Server.InfoUtils
 import Lean.Linter.Init
 import all Lean.Elab.Term.TermElabM
 

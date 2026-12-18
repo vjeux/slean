@@ -14,7 +14,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 
 /// The exact Lean release this branch targets (spec 036 DEC-3, DEC-4).
-pub const DEFAULT_LEAN_VERSION: &str = "4.35.0";
+pub const DEFAULT_LEAN_VERSION: &str = "4.34.1";
 
 /// Pinned upstream GitHub source tarball for a Lean release (spec 036 FR7, DEC-3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -533,7 +533,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let raw_version = args.value("lean-version");
     let pin = match raw_version {
         Some(v) => source_tarball_for(v)?,
-        None => SOURCE_TARBALL_4_35_0,
+        None => SOURCE_TARBALL_4_34_1,
     };
     let cache_root = match args.value("cache-dir") {
         Some(d) => PathBuf::from(d),

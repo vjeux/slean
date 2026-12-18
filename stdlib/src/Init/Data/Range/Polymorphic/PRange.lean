@@ -144,52 +144,48 @@ notation for {lean}`Rii.mk`.
 structure Rii (α : Type u)
 deriving DecidableEq
 
--- The range notations bind looser than arithmetic operators such as `+` and `*`, so that
--- `a + 1...2 * b` is `(a + 1)...(2 * b)`, but tighter than relations such as `=` and `∈`, so that
--- `x ∈ a...b` is `x ∈ (a...b)`. They are non-associative. The forms without a lower bound have
--- precedence `max` so that they can be used as function arguments without parentheses, like `¬p`.
 /-- `a...*` is the range of elements greater than or equal to {lit}`a`. See also {name}`Std.Rci`. -/
-syntax:51 (term:52 "...*") : term
+syntax:max (term "...*") : term
 /-- `*...*` is the range that is unbounded in both directions. See also {lean}`Std.Rii`. -/
 syntax:max ("*...*") : term
 /-- `a<...*` is the range of elements greater than {lit}`a`. See also {lean}`Std.Roi`. -/
-syntax:51 (term:52 "<...*") : term
+syntax:max (term "<...*") : term
 /--
 `a...<b` is the range of elements greater than or equal to {lit}`a` and less than {lit}`b`.
 See also {lean}`Std.Rco`.
 -/
-syntax:51 (term:52 "...<" term:52) : term
+syntax:max (term "...<" term) : term
 /--
 `a...b` is the range of elements greater than or equal to {lit}`a` and less than {lit}`b`.
 See also {lean}`Std.Rco`.
 -/
-syntax:51 (term:52 "..." term:52) : term
+syntax:max (term "..." term) : term
 /-- `*...<b` is the range of elements less than {lit}`b`. See also {lean}`Std.Rio`. -/
-syntax:max ("*...<" term:52) : term
+syntax:max ("*...<" term) : term
 /-- `*...b` is the range of elements less than {lit}`b`. See also {lean}`Std.Rio`. -/
-syntax:max ("*..." term:52) : term
+syntax:max ("*..." term) : term
 /--
 `a<...<b` is the range of elements greater than {lit}`a` and less than {lit}`b`.
 See also {lean}`Std.Roo`.
 -/
-syntax:51 (term:52 "<...<" term:52) : term
+syntax:max (term "<...<" term) : term
 /--
 `a<...b` is the range of elements greater than {lit}`a` and less than {lit}`b`.
 See also {lean}`Std.Roo`.
 -/
-syntax:51 (term:52 "<..." term:52) : term
+syntax:max (term "<..." term) : term
 /--
 `a...=b` is the range of elements greater than or equal to {lit}`a` and less than or equal to
 {lit}`b`. See also {lean}`Std.Rcc`.
 -/
-syntax:51 (term:52 "...=" term:52) : term
+syntax:max (term "...=" term) : term
 /-- `*...=b` is the range of elements less than or equal to {lit}`b`. See also {lean}`Std.Ric`. -/
-syntax:max ("*...=" term:52) : term
+syntax:max ("*...=" term) : term
 /--
 `a<...=b` is the range of elements greater than {lit}`a` and less than or equal to {lit}`b`.
 See also {lean}`Std.Roc`.
 -/
-syntax:51 (term:52 "<...=" term:52) : term
+syntax:max (term "<...=" term) : term
 
 macro_rules
   | `($a...=$b) => ``(Rcc.mk $a $b)

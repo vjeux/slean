@@ -40,4 +40,4 @@ pub struct RegionView {
 pub const FLAGS: u8 = slean_olean::header::FLAG_GMP;
 
 /// Lean's short version string, written into headers (`get_short_version_string`).
-pub const LEAN_SHORT_VERSION: &str = "4.35.0";
+pub const LEAN_SHORT_VERSION: &str = "4.34.1";

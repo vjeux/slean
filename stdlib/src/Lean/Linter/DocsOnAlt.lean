@@ -10,7 +10,7 @@ import Lean.Parser.Syntax
 public import Lean.Data.Options
 import Lean.Elab.Command
 import Lean.Linter.Init
-import Lean.Elab.InfoTree.Util
+import Lean.Server.InfoUtils
 
 public section
 

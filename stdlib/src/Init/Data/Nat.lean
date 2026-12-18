@@ -19,7 +19,6 @@ public import Init.Data.Nat.Log2
 public import Init.Data.Nat.Power2
 public import Init.Data.Nat.Internal
 public import Init.Data.Nat.Internal
-public import Init.Data.Nat.PowMod
 public import Init.Data.Nat.Lemmas
 public import Init.Data.Nat.Mod
 public import Init.Data.Nat.Lcm
@@ -29,4 +28,3 @@ public import Init.Data.Nat.Fold
 public import Init.Data.Nat.Order
 public import Init.Data.Nat.ToString
 public import Init.Data.Nat.Sqrt
-public import Init.Data.Nat.Package

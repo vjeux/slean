@@ -21,8 +21,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub const URL: &str = "https://github.com/leanprover/lean4";
-/// Tag `v4.35.0`.
-pub const REV: &str = "eb6cafb7290e8bd5f2937522d8d804f58f02bafc";
+/// Tag `v4.34.1`.
+pub const REV: &str = "5045d0056413266e57c625dcd7c365b10e377c52";
 /// Tag `v4.33.1` (spec 036 FR5 Layer 3 Milestone 3).
 pub const REV_4_33: &str = "819816b2e0a3bf405af45ae5c7af2491d8f5bee6";
 /// Tag `v4.34.1` (spec 036 FR5 Layer 3 Milestone 3).

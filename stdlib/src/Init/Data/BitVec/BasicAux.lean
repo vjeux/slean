@@ -27,6 +27,8 @@ instance instOfNat : OfNat (BitVec n) i where ofNat := .ofNat n i
 /-- Return the bound in terms of toNat. -/
 theorem isLt (x : BitVec w) : x.toNat < 2^w := x.toFin.isLt
 
+grind_pattern isLt => x.toNat, 2^w
+
 /--
 Converts a natural number to a bitvector of width `w`, returning the largest representable value
 if the number is too large.

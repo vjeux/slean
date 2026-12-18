@@ -1166,8 +1166,8 @@ pub fn lean_strict_and(b1: u8, b2: u8) -> u8 {
     (b1 != 0 && b2 != 0) as u8
 }
 pub const LEAN_VERSION_MAJOR: usize = 4;
-pub const LEAN_VERSION_MINOR: usize = 35;
-pub const LEAN_VERSION_PATCH: usize = 0;
+pub const LEAN_VERSION_MINOR: usize = 34;
+pub const LEAN_VERSION_PATCH: usize = 1;
 pub const LEAN_VERSION_IS_RELEASE: u8 = 1;
 pub const LEAN_SPECIAL_VERSION_DESC: &str = "";
 pub const LEAN_MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.35.0/";

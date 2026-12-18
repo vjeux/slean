@@ -41,7 +41,7 @@ public def reductionPass : Pass where
 
     let goal ← PreProcessM.getTargetMVarId
     goal.withContext do
-      PreProcessM.dsimpHyps .reduction methods config
+      PreProcessM.mapDSimpHyps methods config
 
 end Normalize
 end Lean.Meta.Tactic.BVDecide

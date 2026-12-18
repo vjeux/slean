@@ -192,7 +192,7 @@ static K_L_LEAN_ADDMESSAGECONTEXTPARTIAL___AT___00LEAN_THROWERROR___AT___00LEAN_
     let x_2: lean_obj::Obj = K_L_LEAN_ADDMESSAGECONTEXTPARTIAL___AT___00LEAN_THROWERROR___AT___00LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT_SPEC__0_SPEC__0___CLOSED__1.get().clone();
     let x_3: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_4: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_3.clone(), x_3.clone(), x_3.clone(), x_3.clone(), x_2.clone(),
-        x_2.clone(), x_2.clone(), x_2.clone(), x_2.clone(), x_2.clone(), x_2.clone()], 0).finish();
+        x_2.clone(), x_2.clone(), x_2.clone(), x_2.clone(), x_2.clone()], 0).finish();
     x_4
 });
 /// `Lean.addMessageContextPartial._at_.Lean.throwError._at_.Lean.instInhabitedAttributeImpl.default.spec_0.spec_0._closed_3`, a closed term the lambdas read, built once.

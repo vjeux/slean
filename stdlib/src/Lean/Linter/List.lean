@@ -7,7 +7,7 @@ module
 
 prelude
 public import Lean.Linter.Basic
-public import Lean.Elab.InfoTree.Util
+public import Lean.Server.InfoUtils
 import Lean.Linter.Init
 
 public section

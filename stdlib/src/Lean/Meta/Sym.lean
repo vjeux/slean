@@ -16,8 +16,6 @@ public import Lean.Meta.Sym.InstantiateS
 public import Lean.Meta.Sym.IsClass
 public import Lean.Meta.Sym.Intro
 public import Lean.Meta.Sym.InstantiateMVarsS
-public import Lean.Meta.Sym.LiftLet
-public import Lean.Meta.Sym.LetToHave
 public import Lean.Meta.Sym.ProofInstInfo
 public import Lean.Meta.Sym.AbstractS
 public import Lean.Meta.Sym.Pattern

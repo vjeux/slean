@@ -1007,7 +1007,7 @@ pub fn export(
             lookup("Quot.ind"),
         ],
     };
-    ex.emit(|o| w::meta(o, "4.35.0", &env.githash))?;
+    ex.emit(|o| w::meta(o, "4.34.1", &env.githash))?;
     let all: Vec<NameId> = match constants {
         Some(cs) => cs.to_vec(),
         None => env
