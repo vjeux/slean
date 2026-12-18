@@ -86,7 +86,6 @@ pub fn mk_params(
     let norm_procs = crate::grind::simp_util::get_simprocs(m)?;
     let sym_prios = crate::grind::e_match_theorem::get_global_symbol_priorities(m.inner_mut())?;
     let empty = || PersistentArray::<Obj>::empty().into_obj();
-    // v4.37 added `identity := `grind` and `interactive := false` (spec 036 FR4).
     Ok(Params::mk(
         config.clone(),
         {

@@ -790,7 +790,7 @@ fn add_body(
 // ----- `normSymExt`: the `Sym.simp` normalization theorems -----
 
 use lean_types::lean::meta::tactic::grind::attr::{
-    NormSymEntry, NormSymEntryApi as _, NormSymEntryView, NormSymTheorems, NormSymTheoremsApi as _,
+    NormSymEntry, NormSymEntryView, NormSymTheorems,
 };
 
 /// `NormSymTheorems.addEntry s e`: `e`'s theorem inserted into `pre` or `post`, or its entry added

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Action.lean`: the actions grind's search
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Action.lean`: the actions grind's search
 //! runs at every step (`terminalAction`, `solverAction`, the `mbtc` action) and their helpers
 //! (`saveStateIfTracing`, `closeWith`, `concatTactic`, with `src/Lean/Meta/Tactic/Grind/Types.lean`'s `Grind.saveState` and
 //! `GoalM.run`). The continuations and the solvers' checks are Lean closures; `checkSeqAt`
@@ -107,8 +107,9 @@ pub fn concat_tactic(m: &mut GrindM<'_>, r: ActionResult, mk: &Obj) -> Res<Actio
     Ok(r)
 }
 
-/// `recordIfNeeded s? goal r mkTac` (v4.37): when `r` closed the goal with `seq`, `mkTac` joins
-/// the script only if `seq` cannot close `goal` from the saved state `s?` without it.
+/// `recordIfNeeded s? goal r mkTac`: when `r` closed the goal with `seq`, `mkTac` joins the script
+/// only if `seq` cannot close `goal` from the saved state `s?` without it (an unnecessary step may
+/// fail to replay once non-chronological backtracking prunes the `cases` step that enabled it).
 fn record_if_needed(
     m: &mut GrindM<'_>,
     saved: &Option<SavedState>,
@@ -130,8 +131,8 @@ fn record_if_needed(
 }
 
 /// `terminalAction check mkTac goal kna kp`: `check` run on the goal; `mkTac` is in the script
-/// when it closed the goal, and from v4.37 also when it made progress the rest of the script
-/// needs (`recordIfNeeded`).
+/// when it closed the goal, or when it made progress the rest of the script needs
+/// (`recordIfNeeded`).
 pub fn terminal_action(
     m: &mut GrindM<'_>,
     check: &Obj,
@@ -155,7 +156,6 @@ pub fn terminal_action(
             let r = call_k(m, kp, goal2)?;
             record_if_needed(m, &saved, goal0, r, |m| call_mk(m, mk_tac))
         } else {
-            let _ = (&saved, &goal0);
             call_k(m, kp, goal2)
         }
     } else {
@@ -240,32 +240,16 @@ pub fn solver_action(
             .map_err(Exception::from_obj)?;
         Ok(check_result_of(lean_types::Boxed::<u8>::cast_ref(&r).get()))
     })?;
-    // v4.37 handles `.progress` as `.propagated`: the progress may be used by later steps even if
-    // no fact was propagated.
-    let result = match result {
-        CheckResult::Progress => CheckResult::Propagated,
-        r => r,
-    };
     match result {
         CheckResult::None => call_k(m, kna, goal2),
-        CheckResult::Progress => call_k(m, kp, goal2),
-        CheckResult::Propagated => {
+        CheckResult::Progress | CheckResult::Propagated => {
             let ((), goal3) = goal_m_run(m, goal2, crate::grind::core::process_to_do)?;
             if inconsistent(&goal3) {
                 close_with(m, mk_tac)
             } else if tracing(m)? {
+                // The progress may be used by later steps even if no fact was propagated.
                 let r = call_k(m, kp, goal3)?;
-                if let ActionResultView::Closed { seq } = r.view() {
-                    let seq = seq.clone();
-                    if check_seq_at(m, &saved, goal, seq.clone())? {
-                        Ok(ActionResult::closed(seq))
-                    } else {
-                        let tac = call_mk(m, mk_tac)?;
-                        Ok(ActionResult::closed(List::cons(tac, seq)))
-                    }
-                } else {
-                    Ok(r)
-                }
+                record_if_needed(m, &saved, goal, r, |m| call_mk(m, mk_tac))
             } else {
                 call_k(m, kp, goal3)
             }
@@ -302,17 +286,7 @@ pub fn mbtc(m: &mut GrindM<'_>, goal: Goal, kna: &Obj, kp: &Obj) -> Res<ActionRe
         return call_k(m, kp, goal2);
     }
     let r = call_k(m, kp, goal2)?;
-    if let ActionResultView::Closed { seq } = r.view() {
-        let seq = seq.clone();
-        if check_seq_at(m, &saved, goal, seq.clone())? {
-            Ok(ActionResult::closed(seq))
-        } else {
-            let tac = mbtc_syntax(m);
-            Ok(ActionResult::closed(List::cons(tac, seq)))
-        }
-    } else {
-        Ok(r)
-    }
+    record_if_needed(m, &saved, goal, r, |m| Ok(mbtc_syntax(m)))
 }
 
 // C entry signatures (the closures owned, as the compiled code passes them).
@@ -345,7 +319,6 @@ pub fn entry_terminal_action(
     kna: Obj,
     kp: Obj,
 ) -> Res<ActionResult> {
-    // v4.37's change is gated in `terminal_action` (`if_else_ge_4_37!`).
     terminal_action(m, &check, &mk_tac, goal, &kna, &kp)
 }
 
@@ -359,14 +332,12 @@ pub fn entry_solver_action(
     kna: Obj,
     kp: Obj,
 ) -> Res<ActionResult> {
-    // v4.37's change is gated in `solver_action` (`if_else_ge_4_37!`).
     solver_action(m, &check, &mk_tac, goal, &kna, &kp)
 }
 
 /// `Action.mbtc`'s C entry signature.
 #[lean_obj::lean_export("Lean.Meta.Grind.Action.mbtc", boxed)]
 pub fn entry_mbtc(m: &mut GrindM<'_>, goal: Goal, kna: Obj, kp: Obj) -> Res<ActionResult> {
-    // v4.37's `recordIfNeeded` is the match `mbtc` makes (no `if_ge_4_37!` needed).
     mbtc(m, goal, &kna, &kp)
 }
 
@@ -477,8 +448,8 @@ pub fn mk_grind_paren(m: &mut lean_types::monad::CoreM<'_>, s: List<TSyntax>) ->
     )
 }
 
-/// `Action.group goal kna kp`: when tracing, a closed script becomes the single `· …` step. From
-/// v4.37 an empty script stays empty: the goal was closed without any tactic.
+/// `Action.group goal kna kp`: when tracing, a closed script becomes the single `· …` step; an
+/// empty script stays empty (the goal was closed without any tactic: the user never sees it).
 pub fn group(m: &mut GrindM<'_>, goal: Goal, kp: &Obj) -> Res<ActionResult> {
     let r = call_k(m, kp, goal)?;
     if !tracing(m)? {
@@ -526,7 +497,6 @@ pub fn entry_mk_grind_paren(
 /// `Action.group`'s C entry signature (`kna` unused).
 #[lean_obj::lean_export("Lean.Meta.Grind.Action.group", boxed, red_arg(x0, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn entry_group(m: &mut GrindM<'_>, goal: Goal, _kna: &Obj, kp: Obj) -> Res<ActionResult> {
-    // v4.37's change is gated in `group` (`if_else_ge_4_37!`).
     group(m, goal, &kp)
 }
 

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/MBTC.lean`: model-based theory
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/MBTC.lean`: model-based theory
 //! combination. For two applications whose `i`-th arguments have theory variables with equal
 //! assignments (and the same masked shape), the equality of the arguments becomes a case split.
 //!
@@ -8,7 +8,6 @@
 //!
 //! Safe code over the `GoalM` handle, lean-types views and lean-containers; entries from export!.
 
-// v4.37 builds leave out this module's functions that only held ports reach (spec 036 FR4).
 use crate::grind::handles::{Res, config, meta};
 use crate::m;
 use crate::name;
@@ -22,7 +21,7 @@ use lean_types::lean::meta::tactic::grind::mbtc::{
     Context as MbtcContext, ContextApi as MbtcContextApi,
 };
 use lean_types::lean::meta::tactic::grind::types::{
-    GoalApi, GoalStateApi, SplitInfo, SplitInfoApi, SplitInfoView, SplitSource, SplitStateApi,
+    GoalApi, GoalStateApi, SplitInfo, SplitInfoApi, SplitInfoView, SplitSource,
 };
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;

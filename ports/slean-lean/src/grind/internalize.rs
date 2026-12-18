@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Internalize.lean`, in part: the
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Internalize.lean`, in part: the
 //! internalization of terms into the E-graph (`internalizeImpl`, Lean's `lean_grind_internalize`,
 //! with its argument walk and the function-congruence traversal), the application index
 //! (`updateIndicesFound`, `updateAppMap`), case-split candidates (`checkAndAddSplitCandidate`,
@@ -36,7 +36,7 @@ use lean_types::lean::head_index::{HeadIndex, HeadIndexApi};
 use lean_types::lean::level::Level;
 use lean_types::lean::meta::tactic::grind::types::{SplitArg, SplitInfo, SplitInfoApi};
 use lean_types::lean::meta::whnf::ReduceMatcherResultView;
-use lean_types::monad::{GoalM, GrindM, MetaM};
+use lean_types::monad::{GoalM, GrindM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption, Prod};
 use slean_rt::containers::Key;

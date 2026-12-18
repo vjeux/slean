@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, in part: the E-graph's node
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, in part: the E-graph's node
 //! accessors (`getENode?`, roots, next pointers, generations, equivalence tests), the queue of
 //! equalities and facts to process, parent sets, node creation and the inconsistency flag.
 //!

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Util.lean` (Copyright Microsoft
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Util.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0), part one: the goal transformations grind's preprocessing applies,
 //! the `MatchCond`/`ite`/binary-operator recognizers, `eraseIrrelevantMData`,
 //! `replacePreMatchCond` and the `reducePreMatchCond` dsimproc, and (tactic-meta track)

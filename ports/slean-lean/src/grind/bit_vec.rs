@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/BitVec.lean`: the bit-vector constant
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/BitVec.lean`: the bit-vector constant
 //! folding propagators. When the arguments of a bit-vector operation are literals in their
 //! equivalence classes, the operation's value (computed with the compiled `BitVec` functions) is
 //! internalized and asserted equal to the application, through `Grind.eval_congr₁`/`eval_congr₂`.
@@ -267,13 +267,12 @@ fn unary_bv(
     })
 }
 
-/// v4.37's `isSafeBitVecWidth w` guard of the evaluating propagators (`true` before v4.37).
+/// `isSafeBitVecWidth w`: the guard of the propagators that build a literal of width `w`.
 fn safe_width(w: &Nat) -> bool {
     crate::env::safe_exponentiation::is_safe_bit_vec_width(w)
 }
 
-/// v4.37's `checkShiftLeft v.toNat i` guard of left shifts (`true` before v4.37 and for the other
-/// shifts).
+/// `checkShiftLeft v.toNat i`: the guard of left shifts (`true` for the other shifts).
 fn safe_left_shift(g: &mut GoalM<'_>, is_left_shift: bool, v: &BitVec, i: &Nat) -> Res<bool> {
     {
         if !is_left_shift {
@@ -469,7 +468,7 @@ pub fn propagate_bv_not(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 )]
 #[lean_obj::lean_export("Lean.Meta.Grind.propagateBVClz", boxed)]
 pub fn propagate_bv_clz(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    // v4.37's `BitVec.clz` is noncomputable; compiled code runs `BitVec.clzFast` (`@[csimp]`).
+    // `BitVec.clz` is noncomputable; compiled code runs `BitVec.clzFast` (`@[csimp]`).
     unary_bv(g, &e, CLZ.get(), 2, |n, v| bv::clz_fast(n, v))
 }
 
@@ -562,7 +561,6 @@ pub fn propagate_bv_to_int(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 )]
 #[lean_obj::lean_export("Lean.Meta.Grind.propagateBVOfNat", boxed)]
 pub fn propagate_bv_of_nat(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    // v4.37's `isSafeBitVecWidth` guard is `safe_width` (`if_else_ge_4_37!`).
     if !is_app_of_arity(&e, OF_NAT.get(), 2) {
         return Ok(());
     }
@@ -590,7 +588,6 @@ pub fn propagate_bv_of_nat(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 )]
 #[lean_obj::lean_export("Lean.Meta.Grind.propagateBVOfInt", boxed)]
 pub fn propagate_bv_of_int(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    // v4.37's `isSafeBitVecWidth` guard is `safe_width` (`if_else_ge_4_37!`).
     if !is_app_of_arity(&e, OF_INT.get(), 2) {
         return Ok(());
     }
@@ -644,7 +641,6 @@ pub fn propagate_bv_sign_extend(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 )]
 #[lean_obj::lean_export("Lean.Meta.Grind.propagateBVExtractLsb'", boxed)]
 pub fn propagate_bv_extract_lsb_prime(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    // v4.37's `isSafeBitVecWidth` guard is `safe_width` (`if_else_ge_4_37!`).
     extract_bv(
         g,
         &e,
@@ -663,7 +659,6 @@ pub fn propagate_bv_extract_lsb_prime(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 )]
 #[lean_obj::lean_export("Lean.Meta.Grind.propagateBVExtractLsb", boxed)]
 pub fn propagate_bv_extract_lsb(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    // v4.37's `isSafeBitVecWidth` guard is `safe_width` (`if_else_ge_4_37!`).
     extract_bv(
         g,
         &e,
@@ -687,7 +682,6 @@ pub fn propagate_bv_extract_lsb(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 )]
 #[lean_obj::lean_export("Lean.Meta.Grind.propagateBVReplicate", boxed)]
 pub fn propagate_bv_replicate(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    // v4.37's `isSafeBitVecWidth` guard is `safe_width` (`if_else_ge_4_37!`).
     if !is_app_of_arity(&e, REPLICATE.get(), 3) {
         return Ok(());
     }
@@ -751,7 +745,6 @@ pub fn propagate_bv_xor(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 )]
 #[lean_obj::lean_export("Lean.Meta.Grind.propagateBVAppend", boxed)]
 pub fn propagate_bv_append(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    // v4.37's `isSafeBitVecWidth` guard is `safe_width` (`if_else_ge_4_37!`).
     if !is_app_of_arity(&e, HAPPEND.get(), 6) {
         return Ok(());
     }
@@ -783,7 +776,6 @@ pub fn propagate_bv_append(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 )]
 #[lean_obj::lean_export("Lean.Meta.Grind.propagateBVShiftLeft", boxed)]
 pub fn propagate_bv_shift_left(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    // v4.37's `checkShiftLeft` guard is `safe_left_shift` (`if_else_ge_4_37!`).
     shift_bv(g, &e, SHIFT_LEFT.get(), 3, true, |n, v, i| {
         bv::shift_left(n, v, i)
     })
@@ -854,7 +846,6 @@ pub fn propagate_bv_rotate_right(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 )]
 #[lean_obj::lean_export("Lean.Meta.Grind.propagateBVHShiftLeft", boxed)]
 pub fn propagate_bv_h_shift_left(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
-    // v4.37's `checkShiftLeft` guard is `safe_left_shift` (`if_else_ge_4_37!`).
     h_shift_bv(g, &e, HSHIFT_LEFT.get(), true, |n, v, i| {
         bv::shift_left(n, v, i)
     })

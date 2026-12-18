@@ -1,11 +1,10 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Main.lean`, the result report:
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Main.lean`, the result report:
 //! `countersToMessageData`, `splitDiagInfoToMessageData`, `mkGlobalDiag`, `Result.hasFailed` and
 //! `Result.toMessageData` (the message of a failed `grind`, with the issues and the diagnostics
 //! in verbose mode). `mkEMatchDiagMessages` (EMatchDiagnostics.lean) stays Lean's.
 //!
 //! Safe code over MetaM and lean-types views; entries from export!.
 
-// v4.37 builds leave out this module's functions that only held ports reach (spec 036 FR4).
 use crate::core::rt::message::{of_str, of_text};
 use crate::grind::handles::Res;
 use crate::m;

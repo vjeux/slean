@@ -7,11 +7,8 @@
 #![forbid(unsafe_code)]
 #![allow(non_upper_case_globals)]
 
-/// Lean v4.37's `Solvers` and literal kinds (their changed declarations, ported).
+/// `Types.lean`'s goal stack, hoisted declarations, proof summaries and local variable anchors.
 pub mod hoist;
-
-// spec 036: every port is held on <= v4.35 (ports-compat.txt), the compiled originals run there, and
-// the modules below are built from v4.36. On v4.37 only cutsat and the drifted ports are held.
 
 pub mod ematch_theorem_startup;
 pub mod grind_ac_order_startup;
@@ -94,8 +91,6 @@ pub mod match_cond;
 pub mod match_discr_only;
 pub mod mbtc;
 pub mod methods;
-
-// spec 036 FR4: NormSym was reworked in v4.37 (its theorems moved to Attr): held there.
 
 pub mod norm_sym;
 

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, the goal's limits and
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, the goal's limits and
 //! bookkeeping: the instance, split and E-matching counters against their configured bounds, the
 //! local-declaration cursor, the trace tag of the goal being worked on, and the queue of new raw
 //! facts.

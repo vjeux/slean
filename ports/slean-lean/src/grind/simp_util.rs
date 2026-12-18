@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/SimpUtil.lean`, part one: the legacy
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/SimpUtil.lean`, part one: the legacy
 //! normalizer's simprocs on `Meta.Simp` (`simpEq` with `isBoolEqTarget`, `simpDIte`, `pushNot`,
 //! `simpOr`, `reduceCtorEqCheap`, `unfoldReducibleSimproc`), and the normalizer's set-up: `getNormTheorems`,
 //! `getSimprocs` and (tactic-meta track) `getSimpContext`. `registerNormTheorems` stays Lean's.
@@ -694,7 +694,6 @@ pub fn register_norm_theorems(
     pre_decl_names: &lean_obj::LArray<Name>,
     post_decl_names: &lean_obj::LArray<Name>,
 ) -> Res<()> {
-    use lean_obj::Value as _;
     use lean_types::lean::meta::tactic::grind::attr::{NormSymEntry, NormSymEntryApi as _};
     use lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheoremsApi as _;
     let norm_ext = crate::lean_globals::lean::meta::tactic::grind::attr::NORM_EXT.get();

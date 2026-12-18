@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Inv.lean` (Copyright Microsoft
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Inv.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0): the E-graph's invariant checks run under `grind.debug`
 //! (`checkEqc`, `checkParents`, `checkPtrEqImpliesStructEq`, `checkProofs`,
 //! `checkCongrTable`, `checkInvariants`).
@@ -463,7 +463,6 @@ pub fn goal_check_invariants(
     boxed
 )]
 pub fn entry_check_eqc(g: &mut GoalM<'_>, root: ENode) -> Res<()> {
-    // v4.37's change is gated in `check_eqc` (`if_else_ge_4_37!`).
     let root = &root;
     check_eqc(g, root)
 }
@@ -480,7 +479,6 @@ pub fn entry_check_child(g: &mut GoalM<'_>, e: &Expr, child: &Expr) -> Res<bool>
     boxed
 )]
 pub fn entry_check_match_cond_parent(g: &mut GoalM<'_>, e: &Expr, parent: Expr) -> Res<bool> {
-    // v4.37's change is gated in `check_match_cond_parent` (`if_ge_4_37!`).
     let parent = &parent;
     check_match_cond_parent(g, e, parent)
 }

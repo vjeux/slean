@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Intro.lean`, part one: `isAlreadyNorm?`,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Intro.lean`, part one: `isAlreadyNorm?`,
 //! `preprocessHypothesis`, `mkBaseName`, `mkCleanName` and `intro1`. `introNext`, the
 //! hypothesis assertion and the `intro`/`assert` actions stay Lean's (and call these).
 //!
@@ -324,7 +324,7 @@ fn intro1(g: &mut GoalM<'_>) -> Res<FVarId> {
     let (fvar_id, mvar_id) = (r.fst().clone(), r.snd().clone());
     g.state().update(move |s| s.with_mvar_id(mvar_id));
 
-    crate::grind::anchor::register_fvar_anchor(g, &fvar_id)?;
+    crate::grind::hoist::register_fvar_anchor(g, fvar_id.clone())?;
 
     Ok(fvar_id)
 }
@@ -355,7 +355,6 @@ pub fn entry_mk_clean_name(g: &mut GoalM<'_>, name: Name, ty: Expr) -> Res<Name>
     boxed
 )]
 pub fn entry_intro1(g: &mut GoalM<'_>) -> Res<FVarId> {
-    // v4.37's change is gated in `intro1` (`if_ge_4_37!`).
     intro1(g)
 }
 
@@ -461,7 +460,7 @@ fn intro_next_step(
             let tag = crate::meta::tactic_util::exports::get_tag(meta(g), mvar_id.clone())?;
             let fvar_id = meta(g).mk_fresh_fvar_id();
 
-            crate::grind::anchor::register_fvar_anchor(g, &fvar_id)?;
+            crate::grind::hoist::register_fvar_anchor(g, fvar_id.clone())?;
 
             let fvar = Expr::fvar(fvar_id.clone());
             let r = preprocess_hypothesis(g, p.clone())?;
@@ -631,7 +630,6 @@ pub fn entry_intro_next(
     goal: lean_types::lean::meta::tactic::grind::types::Goal,
     generation: Nat,
 ) -> Res<IntroResult> {
-    // v4.37's `registerFVarAnchor` is gated in `intro_next_step` (`if_ge_4_37!`).
     intro_next(m, goal, &generation)
 }
 
@@ -805,7 +803,7 @@ fn apply_cases_q(
                     .with_mvar_id(id.clone())
                     .with_to_goal_state(gs.with_ematch(em));
 
-                crate::grind::anchor::goal_set_intro_base(
+                crate::grind::hoist::goal_set_intro_base(
                     sub,
                     crate::grind::anchor::mix_hash(anchor, i as u64),
                 )
@@ -951,7 +949,7 @@ fn assert_at(
             let a = with_goal_context(m, &goal.clone(), |m| {
                 crate::grind::anchor::get_anchor(m, prop.clone())
             })?;
-            crate::grind::anchor::goal_set_intro_base(goal.with_mvar_id(id), a)
+            crate::grind::hoist::goal_set_intro_base(goal.with_mvar_id(id), a)
         };
         return crate::grind::action::intros(m, generation, new_goal, kna, kp);
     }

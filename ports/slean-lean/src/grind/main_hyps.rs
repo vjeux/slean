@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Main.lean`, the hypotheses' processing:
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Main.lean`, the hypotheses' processing:
 //! `processHypotheses` (when `Config.revert := false`, the local declarations from
 //! `goal.nextDeclIdx` preprocessed and added to the goal, at most `num?` of them) and
 //! `assertExtra` (the extra facts and theorems of the parameters).

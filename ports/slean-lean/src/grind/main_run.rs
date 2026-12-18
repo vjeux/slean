@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Main.lean`, the driver: `main` (the
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Main.lean`, the driver: `main` (the
 //! `grind` run on a goal, under the profiler's `grind` category), `GrindM.runAtGoal`,
 //! `checkUnusedActivations`, `collectUsedOrigins`, `mkResult`, `traceEMatchDiagsCompact` and
 //! `GrindM.run` (the context of the parameters and the empty state, run in `SymM`; its `{}`
@@ -6,7 +6,6 @@
 //!
 //! Safe code over the `MetaM` / `GrindM` handles and lean-types views.
 
-// v4.37 builds leave out this module's functions that only held ports reach (spec 036 FR4).
 use crate::grind::handles::Res;
 use crate::meta::basic::MetaOps;
 use lean_obj::closure::Closure;

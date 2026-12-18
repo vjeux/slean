@@ -259,7 +259,6 @@ fn empty_sym_simp_state() -> lean_types::lean::meta::sym::simp::simp_m::State {
 /// `{}` of `Sym.DSimp.State`.
 fn empty_sym_d_simp_state() -> lean_types::lean::meta::sym::d_simp::d_simp_m::State {
     use lean_types::lean::meta::sym::d_simp::d_simp_m::{State, StateApi};
-    // v4.37 added `transientCache` (spec 036 FR4).
 
     State::mk(
         lean_obj::Nat::small(0),

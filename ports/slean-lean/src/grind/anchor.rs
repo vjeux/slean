@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Anchor.lean` (Copyright Lean FRO, LLC,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Anchor.lean` (Copyright Lean FRO, LLC,
 //! Apache 2.0), part one: the anchors (stable hashes) grind uses to name terms, cached in the
 //! grind state, and `AnchorRef.matches`. `getNumDigitsForAnchors` (over a `HasAnchor` instance)
 //! and the anchor syntax builders stay Lean's.
@@ -58,8 +58,7 @@ fn meta_of<'b, 'a>(g: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {
     g.inner_mut().inner_mut().inner_mut()
 }
 
-/// `getAnchor e`: `e`'s anchor, cached in the grind state. From v4.37, `0` when anchors are
-/// disabled (`Context.anchors`).
+/// `getAnchor e`: `e`'s anchor, or `0` when anchors are disabled (`Context.anchors`).
 #[lean_obj::lean_export("Lean.Meta.Grind.getAnchor", boxed)]
 pub fn get_anchor(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
     use lean_types::lean::meta::tactic::grind::types::ContextApi as _;
@@ -70,8 +69,13 @@ pub fn get_anchor(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
     get_anchor_core(g, e)
 }
 
-/// `getAnchorCore e` (v4.37's name; v4.36's `getAnchor` body).
-fn get_anchor_core(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
+/// `getAnchorCore e`: `e`'s anchor (a stable hash code: local variables by their `fvarAnchors`
+/// entry), cached in the grind state.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Anchor.0.Lean.Meta.Grind.getAnchorCore",
+    boxed
+)]
+pub fn get_anchor_core(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
     let key = ExprPtr::mk(e.clone());
     let cached = g
         .inner_mut()
@@ -92,8 +96,25 @@ fn get_anchor_core(g: &mut GrindM<'_>, e: Expr) -> Res<u64> {
             }
         }
         ExprView::Fvar { fvar_id } => {
-            let decl = meta_of(g).get_fvar_decl(fvar_id)?;
-            hash_name(&crate::data::vocab::local_context::user_name(&decl))
+            let known = g.inner_mut().with_state(|s| {
+                PersistentHashMap::<lean_types::lean::expr::FVarId, Boxed<u64>>::cast_ref(
+                    s.fvar_anchors(),
+                )
+                .find(fvar_id)
+                .map(|b| b.get())
+            });
+            match known {
+                Some(a) => a,
+                None => {
+                    // A variable not introduced through `registerFVarAnchor`, e.g., by a `grind`
+                    // tactic.
+                    let decl = meta_of(g).get_fvar_decl(fvar_id)?;
+                    slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                        &crate::data::vocab::local_context::user_name(&decl),
+                    )
+                    .key_hash()
+                }
+            }
         }
         ExprView::Mdata { expr, .. } => get_anchor_core(g, expr.clone())?,
         // `.letE n v t b _`: the binder pattern names the type `v` and the value `t`.
@@ -230,48 +251,4 @@ pub fn inst_has_anchor_expr_with_anchor() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| anchor_paps::has_anchor_lam().into_obj());
     V.get().clone()
-}
-
-/// `registerFVarAnchor fvarId` (Types.lean, v4.37): the anchor of a local variable just
-/// introduced in the current goal, `mixHash introBase (hash numIntros)` (when anchors are enabled).
-pub fn register_fvar_anchor(
-    g: &mut lean_types::monad::GoalM<'_>,
-    fvar_id: &lean_types::lean::expr::FVarId,
-) -> Res<()> {
-    use lean_types::lean::meta::tactic::grind::types::{
-        ContextApi as _, GoalApi as _, GoalStateApi as _,
-    };
-    if !crate::grind::handles::grind_ctx(g).anchors() {
-        return Ok(());
-    }
-    let (intro_base, num_intros) = g.with_state(|goal| {
-        let gs = goal.to_goal_state();
-        (gs.intro_base(), gs.num_intros().clone())
-    });
-    let anchor = mix_hash(intro_base, nat_hash(&num_intros));
-    let next = num_intros.add(&Nat::small(1));
-    crate::grind::goal_types::modify_goal_state(g, |gs| gs.update(|s| s.with_num_intros(next)));
-    let key = fvar_id.clone();
-    g.inner_mut().inner_mut().state().update(|s| {
-        let m = PersistentHashMap::<lean_types::lean::expr::FVarId, Boxed<u64>>::from_obj(
-            s.fvar_anchors().clone(),
-        )
-        .insert(key, Boxed::new(anchor));
-        s.with_fvar_anchors(m.into_obj())
-    });
-    Ok(())
-}
-
-/// `Goal.setIntroBase goal base` (v4.37): the provenance of the variables introduced next.
-pub fn goal_set_intro_base(
-    goal: lean_types::lean::meta::tactic::grind::types::Goal,
-    base: u64,
-) -> lean_types::lean::meta::tactic::grind::types::Goal {
-    use lean_types::lean::meta::tactic::grind::types::{GoalApi as _, GoalStateApi as _};
-    let gs = goal
-        .to_goal_state()
-        .clone()
-        .with_intro_base(base)
-        .with_num_intros(Nat::small(0));
-    goal.with_to_goal_state(gs)
 }

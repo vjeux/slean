@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/PP.lean`: the goal printers. The E-node
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/PP.lean`: the goal printers. The E-node
 //! printers (`Goal.ppENodeRef`, `ppENodeRef`, `ppENodeDeclValue`, `ppENodeDecl`), `Goal.ppState`,
 //! `ppGoals`, `ppExprArray`, the support-term filter (`isArithOfCastLike`, `isSupportApp`),
 //! `ppEqc`, and the diagnostics report (`ppEqcs`, the E-matching patterns, cutsat's assignment
@@ -11,7 +11,6 @@
 //!
 //! Safe code over MetaM and lean-types views; entries from export!.
 
-// v4.37 builds leave out this module's functions that only held ports reach (spec 036 FR4).
 use crate::core::rt::message::{of_expr, of_str};
 use crate::grind::handles::Res;
 use crate::m;
