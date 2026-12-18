@@ -821,7 +821,7 @@ pub fn simp_app_arg_range(d: &mut SimpM<'_>, e: &Expr, start: usize, stop: usize
     if start >= stop {
         return crate::sym::simp::simp_m::panic_default(
             d,
-            "PANIC at Lean.Meta.Sym.Simp.simpAppArgRange Lean.Meta.Sym.Simp.App:476:2: assertion violation: start < stop\n  ",
+            "PANIC at Lean.Meta.Sym.Simp.simpAppArgRange Lean.Meta.Sym.Simp.App:472:2: assertion violation: start < stop\n  ",
         );
     }
     if num_args < start {

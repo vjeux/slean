@@ -474,7 +474,7 @@ fn process(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Expr, e: &Expr) -> Res<bool>
             || check_mvar(s, u, p, e)?),
         ExprView::LetE { .. } => crate::sym::sym_m::panic_default(
             s,
-            "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.process Lean.Meta.Sym.Pattern:558:16: unreachable code has been reached",
+            "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.process Lean.Meta.Sym.Pattern:535:16: unreachable code has been reached",
         ),
         ExprView::_Phantom(..) => unreachable!(),
     }
@@ -548,7 +548,7 @@ fn process_offset(s: &mut SymM<'_>, u: &mut Unify<'_>, p: &Offset, e: &Offset) -
     match (offset_parts(p), offset_parts(e)) {
         ((None, _), (None, _)) => crate::sym::sym_m::panic_default(
             s,
-            "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.process.processOffset Lean.Meta.Sym.Pattern:578:24: unreachable code has been reached",
+            "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.process.processOffset Lean.Meta.Sym.Pattern:555:24: unreachable code has been reached",
         ),
         ((None, k1), (Some(e), k2)) => {
             if k1 < k2 {
@@ -1246,7 +1246,7 @@ fn is_def_eq_main(s: &mut SymM<'_>, d: &DefEq, t: &Expr, v: &Expr) -> Res<bool> 
         (ExprView::Bvar { .. }, _) | (_, ExprView::Bvar { .. }) => {
             crate::sym::sym_m::panic_default(
                 s,
-                "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.isDefEqMainImpl Lean.Meta.Sym.Pattern:1037:31: unreachable code has been reached",
+                "PANIC at _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.isDefEqMainImpl Lean.Meta.Sym.Pattern:969:31: unreachable code has been reached",
             )
         }
         (ExprView::Proj { .. }, _) | (_, ExprView::Proj { .. }) => {

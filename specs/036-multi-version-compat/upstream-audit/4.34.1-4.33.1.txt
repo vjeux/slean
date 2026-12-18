@@ -1,0 +1,44 @@
+# upstream-audit 4.34.1 -> 4.33.1 (spec 036 FR5): `<class> <path>` or `<class> <dir>/`, a file's most
+# specific line deciding its class. The lean-4.33.1 branch starts from lean-4.34.1's tree: `cargo xtask
+# upstream-audit --from 4.34.1 --to 4.33.1 [--strict]` checks that every file the two release tarballs
+# differ in matches a line. Verified at 34,519/34,519 #[lean_export] + 6,491/6,491 import! abi-verify,
+# 2,485/2,485 zero-stock --library-from-source stdlib build (226 s), 266/266 lean-tests-smoke, & full
+# oracle lean-tests on v4.33.1.
+
+# The bootstrap snapshot: slean builds from Rust alone (spec 006 FR2, DEC-7).
+stage0-na stage0/
+
+# Upstream's tests: `oracle lean-tests` runs v4.33.1's own suite against stock v4.33.1.
+test-suite tests/
+
+# Documentation, CI, editor settings, ownership and maintainer scripts: not the toolchain's behavior.
+docs-ci-na .claude/
+docs-ci-na .github/
+docs-ci-na CMakeLists.txt
+docs-ci-na CMakePresets.json
+docs-ci-na CODEOWNERS
+docs-ci-na releases_drafts/
+docs-ci-na script/
+
+# The Lean sources (400 .lean files): stdlib/ is vendored byte-for-byte v4.33.1 (c6560f085, digest 491c2884...);
+# All v4.34.1 -> v4.33.1 Lean/Init/Std/Lake diffs ported across ports/slean-init, ports/lean-types,
+# ports/slean-lean, ports/slean-lake, ports/slean-frontend, ports/slean-sat-lean; verified by
+# abi-verify (34,519 exports + 6,491 imports), 2,485/2,485 zero-stock stdlib, & oracle lean-tests.
+ported src/
+
+# src/'s non-Lean C++, headers and build templates between v4.34.1 and v4.33.1 (audited file by file):
+docs-ci-na src/CMakeLists.txt  # slean builds with cargo
+ported src/include/lean/lean.h  # engines/slean-rt/include/lean/lean.h + version.h (4.33.1); diff is mimalloc/sticky-rc comment-only
+engine-gated src/initialize/init.cpp  # engines/slean-rt-core/src/init.rs: LEAN_GITHASH 819816b2, idempotent init
+docs-ci-na src/lakefile.toml.in  # xtask/src/library_src.rs generates bootstrap lakefile (479ed764e: no linter.coreInternal)
+ported src/library/instantiate_mvars.cpp  # ports/slean-lean/src/data/vocab/metavar_context.rs (no new externs)
+ported src/library/ir_interpreter.cpp  # engines/slean-ir interpreter (run_init world arg)
+ported src/library/module.cpp  # engines/slean-olean / slean-olean-abi (LEAN_SHORT_VERSION 4.33.1)
+engine-gated src/runtime/init_module.cpp  # engines/slean-rt-core/src/init.rs
+engine-gated src/runtime/io.cpp  # engines/slean-rt-core/src/io.rs (Windows CRT errno mapping only)
+engine-gated src/runtime/object.cpp  # engines/slean-rt-core/src/object.rs (sticky rc comments/helper refactor)
+ported src/runtime/platform.cpp  # ce2f0de5b & 18693e0bd: dropped lean_system_platform_linux / getIsLinux
+engine-gated src/runtime/sharecommon.cpp  # engines/slean-rt-core/src/sharecommon.rs
+engine-gated src/runtime/thread.cpp  # engines/slean-rt-core/src/thread.rs (Windows thread creation cleanup only)
+docs-ci-na src/stdlib.make.in  # slean builds stdlib from source via xtask/src/library_src.rs
+docs-ci-na src/stdlib_flags.h  # CMake-only stdlib flag list
