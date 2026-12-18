@@ -1571,11 +1571,11 @@ fn is_const_named(e: &Expr, n: &Name) -> bool {
 /// `internalize e parent?`: `Int`, `Nat` and `ToInt` terms, and the sides of an equality over a
 /// `ToInt` type (a finite type: all its terms must be internalized).
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.Cutsat.internalize", boxed)]
-pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent: &LOption<Expr>) -> Res<()> {
+pub fn internalize(g: &mut GoalM<'_>, e: Expr, parent_q: LOption<Expr>) -> Res<()> {
     if !config(g).lia() {
         return Ok(());
     }
-    let parent = parent.get();
+    let parent = parent_q.get();
     if let Some((k, ty)) = get_kind_and_type(g, &e)? {
         if is_const_named(&ty, INT.get()) {
             internalize_int_term(g, &e, &ty, parent, k)

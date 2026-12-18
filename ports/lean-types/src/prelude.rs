@@ -1611,7 +1611,6 @@ pub use crate::lean::meta::tactic::grind::types::SplitInfoApi as _;
 pub use crate::lean::meta::tactic::grind::types::SplitSourceApi as _;
 pub use crate::lean::meta::tactic::grind::types::SplitStateApi as _;
 pub use crate::lean::meta::tactic::grind::types::TheoremGuardApi as _;
-pub use crate::lean::meta::tactic::grind::types::ToProcessElementApi as _;
 pub use crate::lean::meta::tactic::grind::types::UnitLikeStateApi as _;
 pub use crate::lean::meta::tactic::grind::var_rename::VarRenameApi as _;
 pub use crate::lean::meta::tactic::induction::AltVarNamesApi as _;

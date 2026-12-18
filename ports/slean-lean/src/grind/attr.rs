@@ -574,13 +574,13 @@ pub fn get_extension_q(
 )]
 pub fn entry_lam_add(
     m: &mut lean_types::monad::MetaM<'_>,
-    decl_name: lean_obj::Obj,
-    _lifted_false: u8,
-    attr_kind: u8,
     stx: lean_obj::Obj,
     ext: lean_obj::Obj,
+    decl_name: lean_obj::Obj,
+    attr_kind: u8,
     show_info: u8,
     min_indexable: u8,
+    _lifted_false: u8,
     attr_name: lean_obj::Obj,
 ) -> Res<lean_obj::Obj> {
     use lean_types::OptionApi as _;
@@ -807,9 +807,9 @@ use lean_obj::Value as _;
 
 lean_obj::import! {
     /// `mkGrindAttr`'s `erase` handler (`_lam_1`, exported below) over its captures.
-    pap fn erase_handler(ext: lean_obj::Obj, empty: lean_obj::Obj, show_info: lean_obj::Obj, attr_name: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr___lam__1___boxed" / 8;
+    pap fn erase_handler(empty: lean_obj::Obj, ext: lean_obj::Obj, show_info: lean_obj::Obj, attr_name: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr___lam__1___boxed" / 8;
     /// `mkGrindAttr`'s `add` handler (`_lam_3`, exported below) over its captures.
-    pap fn add_handler(ext: lean_obj::Obj, show_info: lean_obj::Obj, min_indexable: lean_obj::Obj, attr_name: lean_obj::Obj, empty: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr___lam__3___boxed" / 11;
+    pap fn add_handler(empty: lean_obj::Obj, ext: lean_obj::Obj, show_info: lean_obj::Obj, min_indexable: lean_obj::Obj, attr_name: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr___lam__3___boxed" / 11;
 }
 
 /// `MetaM.run' x` from an attribute handler's `AttrM` (Lean's default `Meta.Context` and
@@ -872,8 +872,8 @@ pub fn mk_grind_attr_lam_0(
 )]
 pub fn mk_grind_attr_lam_1(
     c: &mut CoreM<'_>,
-    ext: lean_obj::Obj,
     _empty: lean_obj::Obj,
+    ext: lean_obj::Obj,
     show_info: u8,
     attr_name: lean_obj::Obj,
     decl_name: lean_obj::Obj,
@@ -906,11 +906,11 @@ pub fn mk_grind_attr_lam_1(
 )]
 pub fn mk_grind_attr_lam_3(
     c: &mut CoreM<'_>,
+    _empty: lean_obj::Obj,
     ext: lean_obj::Obj,
     show_info: u8,
     min_indexable: u8,
     attr_name: lean_obj::Obj,
-    _empty: lean_obj::Obj,
     decl_name: lean_obj::Obj,
     stx: lean_obj::Obj,
     attr_kind: u8,
@@ -924,13 +924,13 @@ pub fn mk_grind_attr_lam_3(
         crate::meta::imports::without_exporting(m, |m| {
             entry_lam_add(
                 m,
-                decl_name,
-                0,
-                attr_kind,
                 stx,
                 ext,
+                decl_name,
+                attr_kind,
                 show_info,
                 min_indexable,
+                0,
                 attr_name,
             )
         })
@@ -963,17 +963,17 @@ pub fn mk_grind_attr(
     let empty = || lean_obj::Obj::boxed(1);
     let b = |v: bool| lean_obj::Obj::boxed(v as usize);
     let erase = erase_handler(
-        ext.clone(),
         empty(),
+        ext.clone(),
         b(show_info),
         attr_name.clone().into_obj(),
     );
     let add = add_handler(
+        empty(),
         ext,
         b(show_info),
         b(min_indexable),
         attr_name.clone().into_obj(),
-        empty(),
     );
     let name = match (min_indexable, show_info) {
         (false, false) => attr_name.clone(),

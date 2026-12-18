@@ -412,34 +412,6 @@ pub struct TheoremGuard {
     check: bool,
 }
 
-#[lean_obj::lean_enum("Lean.Meta.Grind.ToProcessElement")]
-pub enum ToProcessElement {
-    Eq {
-        lhs: crate::lean::expr::Expr,
-        rhs: crate::lean::expr::Expr,
-        proof: crate::lean::expr::Expr,
-        is_h_eq: bool,
-    },
-    Fact {
-        prop: crate::lean::expr::Expr,
-        proof: crate::lean::expr::Expr,
-        generation: lean_obj::Nat,
-    },
-    PropagateUp {
-        e: crate::lean::expr::Expr,
-    },
-    SolverEq {
-        solver_id: lean_obj::Nat,
-        lhs: crate::lean::expr::Expr,
-        rhs: crate::lean::expr::Expr,
-    },
-    SolverDiseq {
-        solver_id: lean_obj::Nat,
-        lhs: crate::lean::expr::Expr,
-        rhs: crate::lean::expr::Expr,
-    },
-}
-
 #[lean_obj::lean_struct("Lean.Meta.Grind.UnitLike.State", trivial)]
 #[derive(LeanInhabited)]
 #[lean(default = <UnitLikeState as UnitLikeStateApi>::mk(lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32])))))]
@@ -563,7 +535,6 @@ pub mod kinds {
     pub struct SplitSource;
     pub struct GrindState;
     pub struct TheoremGuard;
-    pub struct ToProcessElement;
     pub struct UnitLikeState;
     pub struct PendingSolverPropagationsData;
 }

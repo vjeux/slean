@@ -257,9 +257,7 @@ fn is_cutsat_type(g: &mut GoalM<'_>, ty: &Expr) -> Res<bool> {
 /// `isCutsatType`'s C entry signature.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Arith.Linear.StructId.0.Lean.Meta.Grind.Arith.Linear.isCutsatType",
-    boxed,
-    red_arg(x0, x3 borrowed, x8 borrowed, void),
-    red_arg_boxed
+    boxed
 )]
 pub fn entry_is_cutsat_type(g: &mut GoalM<'_>, ty: Expr) -> Res<bool> {
     is_cutsat_type(g, &ty)
