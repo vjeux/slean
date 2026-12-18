@@ -1820,6 +1820,50 @@ lean_obj::lean_module_init! {
             exported l_Lean_Lsp_FileSystemWatcher_delete,
         ];
     }
+    "Lean.Data.Markdown.InlineSource" {
+        imports [
+            "Init.Data.Array.Basic",
+            "Init.NotationExtra",
+            "Init.Omega",
+            "Init.Data.List.BasicAux",
+            "Init.Data.List.Control",
+            "Init.BinderPredicates",
+            "Init.Grind.Annotated",
+            "Init.TacticsExtra",
+            "Init.Grind.Util",
+            "Init.Data.Array.Lemmas",
+            "Init.Data.List.Nat.Range",
+            "Init.WFExtrinsicFix",
+            "Init.Data.String.OrderInstances",
+            "Lean.Data.Markdown.Lines",
+        ];
+    }
+    "Lean.Data.Markdown.Lines" {
+        imports ["Init.Data.String.Subslice", "Init.Data.String.FindPos"];
+    }
+    "Lean.Data.Markdown.Text" {
+        imports [
+            "Init.Prelude",
+            "Init.Core",
+            "Init.NotationExtra",
+            "Init.Data.String.Basic",
+            "Init.Data.String.Slice.Basic",
+            "Init.Data.String.Length",
+            "Init.Data.String.Subslice",
+            "Lean.Data.Html.CharRef",
+        ];
+        globals [l_Lean_Markdown_characterReference_x3f___closed__1___boxed__const__1];
+        steps [
+            constant l_Lean_Markdown_characterReference_x3f___closed__1___boxed__const__1 "Lean.Markdown.characterReference?._closed_1._boxed_const_1" box u32 35,
+            exported l___private_Lean_Data_Markdown_Text_0__Lean_Markdown_maxCharacterReferenceLength,
+        ];
+    }
+    "Lean.Data.Markdown.Unicode.CaseFolding" {
+        imports ["Init.Data.String.Basic"];
+    }
+    "Lean.Data.Markdown.Unicode.CharacterClasses" {
+        imports ["Init.Data.Char.Basic"];
+    }
     "Lean.Data.Name" {
         imports [
             "Init.Data.Ord.Basic",
