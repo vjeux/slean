@@ -522,12 +522,14 @@ fn is_def_eq_binding<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId
         chk.ctx.mctx_mut().open_locals.push(c);
     }
     let r = (|| {
-        // `isDefEqBindingDomain`
+        // `isDefEqBindingDomain`: each domain against `b`'s, then its `isClass?` (whose telescope
+        // takes the generator's names) before the next.
         for (i, &x) in fvars.iter().enumerate() {
             let ty = chk.local_decl(x).expect("a binder's variable").ty;
             if !is_expr_def_eq_aux(chk, ty, ds2[i])? {
                 return Ok(false);
             }
+            crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
         }
         let e1 = instantiate_rev(chk, e1, &fvars);
         let e2 = instantiate_rev(chk, e2, &fvars);

@@ -24,7 +24,9 @@ metavariables, on a miss of Meta's cache), a coercion to a function (`CoeFun`'s 
 binders, asked again within one unification and answered from the question's memo), and two
 compositions with different arguments (`Function.comp`'s body `f (g x)` is simple for
 `isNonTrivialRegular`, so `tryHeuristic` is skipped and lazy delta reduction unfolds both sides,
-whose `fun`s `isDefEqBinding` compares): the engine takes Meta's names. (The reference prints no shadow counts.)
+whose `fun`s `isDefEqBinding` compares), and two `∀`s with a `DecidableEq α` binder (each
+domain's `isClass?` in `isDefEqBindingDomain`: `DecidableEq` unfolds to a telescope): the engine
+takes Meta's names. (The reference prints no shadow counts.)
 -/
 
 def dir : System.FilePath := "defeq_shadow_agree_dir"
@@ -150,6 +152,9 @@ example (x y : Nat)
 
 example (h : Nat → Nat → Nat) (g : Nat → Nat) :
     Function.comp (h (2 + 2)) g = Function.comp (h 4) g := rfl
+
+example (h : ∀ {α : Type} [DecidableEq α] (a : α), a = a ∧ True) :
+    ∀ {α : Type} [DecidableEq α] (a : α), a = a ∧ id True := h
 "
 
 /-- The shadows' counts on standard error: their lines reporting a differing question. -/
