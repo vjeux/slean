@@ -271,7 +271,9 @@ fn lower_proj(
 pub fn lit_value_impure_type(v: &LitValue) -> Expr {
     match v.view() {
         LitValueView::Nat { val } => {
-            let bound = 1u64 << 32;
+            // `if Nat.isPossibleRef n then tobject else tagged`: a literal past `2^31 - 1` may be
+            // allocated
+            let bound = 1u64 << 31;
             if *val < Nat::from_u64(bound) {
                 ty(TAGGED_N.get())
             } else {

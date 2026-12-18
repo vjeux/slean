@@ -835,45 +835,45 @@ pub unsafe extern "C-unwind" fn lean_eval_main(env: Obj, opts: Obj, args: Obj) -
     }
 }
 
-/// `runInit (env : @& Environment) (opts : @& Options) (decl initDecl : @& Name) : IO Unit`, whose C
-/// entry point took a trailing unused world argument until v4.37 (spec 036 FR3): the function is
-/// written once, with or without it.
-macro_rules! lean_run_init {
-    ($($world:ident: $world_ty:ty)?) => {
-        /// `runInit (env : @& Environment) (opts : @& Options) (decl initDecl : @& Name) : IO Unit`.
-        ///
-        /// # Safety
-        /// Called by Lean's compiled code with valid borrowed objects.
-        #[unsafe(no_mangle)]
-        pub unsafe extern "C-unwind" fn lean_run_init(
-            env: Obj,
-            opts: Obj,
-            decl: Obj,
-            init_decl: Obj,
-            $($world: $world_ty,)?
-        ) -> Obj {
-            // SAFETY: valid borrowed arguments (Lean's C++ entry point's signature); the result is
-            // an owned IO result.
-            unsafe {
-                let (dp, ip) = (decl as RawLean, init_decl as RawLean);
-                let (d, i) = (
-                    lean_obj::ffi::borrow::<LObj>(&dp),
-                    lean_obj::ffi::borrow::<LObj>(&ip),
-                );
-                match catch(|| Ok((name_id(d), name_id(i)))) {
-                    Ok((decl, init_decl)) => {
-                        with_lean_env(env, opts, decl, |i| interp::run_init(i, decl, init_decl))
-                    }
-                    Err(msg) => abi::lean_io_result_mk_error(abi::lean_mk_io_user_error(
-                        abi::mk_string(&msg),
-                    )),
-                }
+/// `runInit (env : @& Environment) (opts : @& Options) (decl initDecl : @& Name) : IO Unit`: v4.37's
+/// C entry point, with no trailing world argument (spec 036 FR3).
+///
+/// # Safety
+/// Called by Lean's compiled code with valid borrowed objects.
+#[unsafe(no_mangle)]
+pub unsafe extern "C-unwind" fn lean_run_init(
+    env: Obj,
+    opts: Obj,
+    decl: Obj,
+    init_decl: Obj,
+) -> Obj {
+    // SAFETY: valid borrowed arguments (Lean's C++ entry point's signature); the result is an owned
+    // IO result.
+    unsafe {
+        let (dp, ip) = (decl as RawLean, init_decl as RawLean);
+        let (d, i) = (
+            lean_obj::ffi::borrow::<LObj>(&dp),
+            lean_obj::ffi::borrow::<LObj>(&ip),
+        );
+        match catch(|| Ok((name_id(d), name_id(i)))) {
+            Ok((decl, init_decl)) => {
+                with_lean_env(env, opts, decl, |i| interp::run_init(i, decl, init_decl))
+            }
+            Err(msg) => {
+                abi::lean_io_result_mk_error(abi::lean_mk_io_user_error(abi::mk_string(&msg)))
             }
         }
-    };
+    }
 }
 
-lean_run_init!(_world: Obj);
+/// `markNonNativeModule (mod : @& Name) : BaseIO Unit` (v4.37): `runInitAttrs` records that an
+/// imported module has no native code, so that C++'s interpreter skips native symbol lookups for
+/// its declarations until the next library is loaded. A hint only, which slean-ir does without:
+/// its native lookups cache their misses.
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn lean_mark_non_native_module(_module: Obj) -> Obj {
+    abi::lean_box(0)
+}
 
 /// `runModInitCore (sym : @& String) : IO Bool`: runs the native initializer `sym` if this
 /// process has it.
@@ -926,8 +926,15 @@ pub fn entry_points() -> [*const (); 7] {
 mod version_abi_tests {
     use super::*;
 
+    /// spec 036 FR3: v4.37's `lean_run_init` takes no trailing world argument, as the target
+    /// Lean's C++ entry point, and its `lean_mark_non_native_module` (called by `runInitAttrs`) is
+    /// exported and returns `()`.
     #[test]
-    fn run_init_entry_point_signature() {
-        let _: unsafe extern "C-unwind" fn(Obj, Obj, Obj, Obj, Obj) -> Obj = lean_run_init;
+    fn run_init_entry_points_match_v4_37() {
+        let _: unsafe extern "C-unwind" fn(Obj, Obj, Obj, Obj) -> Obj = lean_run_init;
+        assert_eq!(
+            lean_mark_non_native_module(abi::lean_box(7)),
+            abi::lean_box(0)
+        );
     }
 }

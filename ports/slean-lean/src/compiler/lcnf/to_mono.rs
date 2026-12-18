@@ -703,11 +703,13 @@ impl ToMono {
         if name_is1(t, "Int") {
             return self.cases_int(m, c);
         }
+        // `casesUIntToMono`: v4.37 lowers `cases` on `USize` the same way (lean4#16205)
         for (s, n) in [
             ("UInt8", uint8_name as fn() -> Name),
             ("UInt16", uint16_name),
             ("UInt32", uint32_name),
             ("UInt64", uint64_name),
+            ("USize", usize_name),
         ] {
             if name_is1(t, s) {
                 let f = Name::str(n(), LString::new("toBitVec"));

@@ -592,7 +592,9 @@ fn to_lcnf_type_go(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
             r#struct,
         } if *type_name == name(&["Subtype"]) && *idx == Nat::small(0) => match r#struct.view() {
             // v4.37 moved `Void` to `ST.Internal.Void`.
-            ExprView::App { r#fn, .. } if is_const0(r#fn, &["Void", "nonemptyType"]) => {
+            ExprView::App { r#fn, .. }
+                if is_const0(r#fn, &["ST", "Internal", "Void", "nonemptyType"]) =>
+            {
                 Ok(konst(&["lcVoid"]))
             }
             _ => Ok(any_expr()),

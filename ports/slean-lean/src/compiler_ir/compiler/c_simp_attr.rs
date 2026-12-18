@@ -108,8 +108,48 @@ pub fn is_constant_replacement(
     }
 }
 
+crate::builtin_options! {
+    namespace "Lean";
+    #[lean_obj::lean_export("_private.Lean.Compiler.CSimpAttr.0.Lean.initFn._@.Lean.Compiler.CSimpAttr.1038069392._hygCtx._hyg.4", io, boxed)] init_fn_linter_csimp_noncomputable = "linter.csimpNoncomputable": Bool = false,
+        "enable the `csimpNoncomputable` linter, which warns when a `@[csimp]` theorem replaces a definition that is not marked `noncomputable`.";
+}
+
+crate::static_name! {
+    LINTER_CSIMP_NONCOMPUTABLE_N = "linter.csimpNoncomputable";
+}
+
+/// `lintComputable fromDeclName` (src/Lean/Compiler/CSimpAttr.lean): with
+/// `linter.csimpNoncomputable` on, the warning that a definition a `@[csimp]` theorem replaces is
+/// not `noncomputable`, so code compiled before the theorem may still call it. Recursors and
+/// structure projections, which cannot be `noncomputable`, are exempt.
+fn lint_computable(m: &mut lean_types::monad::CoreM<'_>, from_decl_name: &Name) -> Res<()> {
+    use crate::core::rt::core_m::CoreOps as _;
+    use crate::core::rt::log::LogM as _;
+    let opt = LINTER_CSIMP_NONCOMPUTABLE_N.get();
+    let opts = crate::core::rt::log::get_linter_options(m);
+    if !crate::elab::linter::init::get_linter_value(opt, false, &opts) {
+        return Ok(());
+    }
+    let env = m.env();
+    if crate::compiler_ir::compiler::noncomputable_attr::is_noncomputable_by_default(
+        env.clone(),
+        from_decl_name.clone(),
+    ) || crate::env::monad_env::is_rec_core(env.clone(), from_decl_name.clone())
+        || crate::core::proj_fns::is_projection_fn(env, from_decl_name.clone())
+    {
+        return Ok(());
+    }
+    let msg = crate::m!(
+        "`",
+        crate::data::vocab::message_format::of_const_name_port(from_decl_name.clone(), false),
+        "` is replaced by a `@[csimp]` theorem but is not marked `noncomputable`, so code compiled before this theorem may still use the slow definition."
+    );
+    let r = m.log_ref();
+    crate::core::rt::log::log_lint(m, opt, &r, msg)
+}
+
 /// `CSimp.add declName kind`: a constant-replacement theorem's entry added to `ext` (`ext.add`:
-/// `addCore` at the current namespace), else the attribute's error.
+/// `addCore` at the current namespace) after `lintComputable`, else the attribute's error.
 #[lean_obj::lean_export("Lean.Compiler.CSimp.add", boxed, repr(x1 = u8))]
 pub fn add(
     m: &mut lean_types::monad::CoreM<'_>,
@@ -127,6 +167,7 @@ pub fn add(
             ),
         );
     };
+    lint_computable(m, entry.from_decl_name())?;
     let ns = m.context().to_cold().curr_namespace().clone();
     let ext = ScopedEnvExtension::<Obj, Obj, Obj>::cast_ref(
         crate::lean_globals::lean::compiler::c_simp_attr::EXT.get(),
@@ -163,11 +204,7 @@ pub fn init_fn_lam_0(
         decl.clone(),
         kind,
     )?;
-    // v4.37's `CSimp.add` also runs `lintComputable` (the `linter.csimpNoncomputable` warning on
-    // a replaced definition that is not `noncomputable`); it is held there, so the attribute
-    // calls the compiled original.
-
-    add_v4_37(m, decl, kind as u8)?;
+    add(m, decl, kind)?;
 
     Ok(Obj::boxed(0))
 }

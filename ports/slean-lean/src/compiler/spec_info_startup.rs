@@ -47,9 +47,6 @@ fn empty_spec_state() -> Obj {
 )]
 pub fn init_fn_spec_extension() -> Result<Obj, IoError> {
     use lean_types::containers::OptionApi as _;
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let replay = replay_of_filter(
         Obj::boxed(0),

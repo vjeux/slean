@@ -11,7 +11,6 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::{CoreM, MetaM};
 use lean_types::prelude::*;
-use slean_rt::containers::smap::SMapExt;
 
 type Res<T> = Result<T, Exception>;
 
@@ -510,10 +509,14 @@ fn with_at_least_max_rec_depth<R>(
         .max_rec_depth()
         .to_u64()
         .map_or(usize::MAX, |n| n as usize);
+    // a `maxRecDepth` of 0 (no limit) stays 0, and one already at least `max` stays as it is
+    if cur == 0 || max <= cur {
+        return x(m);
+    }
     let cold = ctx
         .to_cold()
         .clone()
-        .with_max_rec_depth(lean_obj::Nat::from_u64(max.max(cur) as u64));
+        .with_max_rec_depth(lean_obj::Nat::from_u64(max as u64));
     let ctx = ctx.with_to_cold(cold);
     let mut m2 = m.map_inner(|core| core.reborrow_with_ctx(&ctx));
     x(&mut m2)

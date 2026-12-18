@@ -27,6 +27,22 @@ pub fn is_noncomputable(env: LeanEnvironment, decl_name: Name, async_mode: &Asyn
     )
 }
 
+/// `isNoncomputable env declName` at its default `asyncMode`,
+/// `noncomputableExt.toEnvExtension.asyncMode`.
+pub fn is_noncomputable_by_default(env: LeanEnvironment, decl_name: Name) -> bool {
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    let ext = crate::lean_globals::lean::compiler::noncomputable_attr::NONCOMPUTABLE_EXT
+        .get()
+        .downcast::<lean_types::lean::environment::kinds::PersistentEnvExtension<
+            lean_obj::Obj,
+            lean_obj::Obj,
+            lean_obj::Obj,
+        >>()
+        .expect("noncomputableExt is a PersistentEnvExtension");
+    let async_mode = ext.to_env_extension().async_mode().clone();
+    is_noncomputable(env, decl_name, &async_mode)
+}
+
 crate::static_name! {
     LEAN_NONCOMPUTABLE_EXT = "Lean.noncomputableExt";
 }

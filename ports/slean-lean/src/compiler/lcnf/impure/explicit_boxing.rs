@@ -468,7 +468,9 @@ impl Box {
             LetValueView::Erased => ty(TAGGED_N.get()),
             LetValueView::Lit { value: l } => match l.view() {
                 LitValueView::Nat { val } => {
-                    let tagged = val <= crate::lean_globals::lean::runtime::MAX_SMALL_NAT.get();
+                    // `if Nat.isPossibleRef n then currentType else tagged`: a literal past
+                    // `2^31 - 1` may be allocated
+                    let tagged = *val <= Nat::from_u64((1 << 31) - 1);
                     if tagged {
                         ty(TAGGED_N.get())
                     } else {

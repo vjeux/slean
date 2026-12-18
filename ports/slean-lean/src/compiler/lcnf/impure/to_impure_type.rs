@@ -627,9 +627,8 @@ lean_obj::global! {
 
 crate::static_name! {
     SUBTYPE_N = "Subtype";
-    VOID_NONEMPTY_TYPE_N = "Void.nonemptyType";
     // v4.37 moved `Void` to `ST.Internal.Void`.
-    VOID_NONEMPTY_TYPE_N_V4_37 = "ST.Internal.Void.nonemptyType";
+    VOID_NONEMPTY_TYPE_N = "ST.Internal.Void.nonemptyType";
 }
 
 /// This module's name and `setCtorLayout.fillCache`'s, for its `unreachable!` panics.

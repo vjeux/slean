@@ -512,6 +512,11 @@ impl Infer {
                     self.own_arg(m, &Reason::PartialApplication(zc()), a)?;
                 }
             }
+            // `.lit val => if val.isPossibleRef then ownFVar z (.literalResult z)`: nothing releases
+            // a literal a jump passes to a borrowed join point parameter.
+            LetValueView::Lit { value } if lit_value_is_possible_ref(value) => {
+                self.own_fvar(m, z, Reason::LiteralResult(zc()))?;
+            }
             _ => {}
         }
         Ok(())
