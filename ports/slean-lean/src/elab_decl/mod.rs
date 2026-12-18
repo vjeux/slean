@@ -24,9 +24,7 @@ pub(crate) mod util;
 pub mod util_commands;
 
 // Lean's `do`-notation elaborator (`src/Lean/Elab/Do`, `src/Lean/Elab/BuiltinDo`), merged from the
-// former slean-elab-do crate (spec 016). spec 036 FR4: v4.33/v4.34 run their compiled `do`
-// elaborator whole (abi-gen exports none of its ports there: v4.35 reworked it), so these modules
-// are only built from v4.35.
+// former slean-elab-do crate (spec 016).
 
 pub mod dm;
 pub mod quote;

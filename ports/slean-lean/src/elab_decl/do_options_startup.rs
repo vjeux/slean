@@ -5,8 +5,8 @@
 // src/Lean/Elab/Do/Basic.lean
 crate::builtin_options! {
     namespace "Lean.Elab.Do";
-    #[lean_obj::lean_export("_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.initFn._@.Lean.Elab.Do.Basic.1863261354._hygCtx._hyg.4", io, boxed)] init_fn_experimental_intrinsic = "experimental.intrinsic": Bool = false,
-        "acknowledge that the intrinsic verification syntax (the contract clauses of a `def`, the `assert` element, and the `invariant` and `decreasing` clauses of a loop) is experimental and subject to change; `true` silences the warning that each of these forms reports";
+    #[lean_obj::lean_export("_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.initFn._@.Lean.Elab.Do.Basic.2994259266._hygCtx._hyg.4", io, boxed)] init_fn_experimental_intrinsic = "experimental.intrinsic": Bool = false,
+        "acknowledge that the intrinsic verification syntax (the contract clauses of a `def`, the `assert` element, and the `invariant` clause of a loop) is experimental and subject to change; `true` silences the warning that each of these forms reports";
 }
 
 // src/Lean/Elab/Do/Switch.lean

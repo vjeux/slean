@@ -1,8 +1,6 @@
-//! Port of Lean v4.35.0's `src/Lean/Elab/BuiltinDo/For.lean` (Copyright (c) 2025 Lean FRO LLC,
-//! Apache 2.0; author Sebastian Graf): `for x in xs do body` as `forIn`. `expandDoFor` and the
-//! loop-annotation machinery (`invariant`/`decreasing` clauses and their gadgets) build syntax by
-//! quotation and stay compiled; a loop with an annotation is handed to the compiled `elabDoFor`
-//! before any effect.
+//! Port of Lean v4.34.1's `src/Lean/Elab/BuiltinDo/For.lean` (Copyright (c) 2025 Lean FRO LLC,
+//! Apache 2.0; author Sebastian Graf): `for x in xs do body` as `forIn`, `expandDoFor` (several
+//! collections, or a pattern) and the `invariant` clause's `forInWithInvariant` gadget.
 
 use crate::elab_decl::dm::{self, DoElabM, R, do_fn, name_of, text};
 use crate::elab_decl::do_::basic::{
@@ -10,8 +8,8 @@ use crate::elab_decl::do_::basic::{
     do_elem_cont_continue_with_unit, do_elem_cont_ensure_unit_at, elab_do_seq, enter_loop_body_r,
     fvar_id_bang, get_fvar_from_user_name, get_id, get_return_cont, infer_type, mk_bind_app,
     mk_fresh_expr_mvar, mk_fresh_user_name, mk_lambda_fvars, mk_monad_app, mk_pure_app,
-    mut_var_get_id, mut_var_state_value, reassigns_contains, term_throw_error,
-    throw_unsupported_syntax, with_do_block_result_type_r,
+    mut_var_get_id, reassigns_contains, term_throw_error, throw_unsupported_syntax,
+    with_do_block_result_type_r,
 };
 use crate::elab_decl::do_::infer_control_info::infer_control_info_seq;
 use crate::elab_decl::do_::pattern_var::is_kind;
@@ -98,24 +96,31 @@ fn use_loop_mut_vars(m: &mut TermM<'_>, l: &Loop, e: Option<Expr>) -> R<Vec<Expr
         defs.push(return_var);
     }
     for x in &l.loop_mut_vars {
-        let f = crate::meta::basic_misc::exports::get_fvar_from_user_name(
+        let defn = crate::meta::basic_misc::exports::get_local_decl_from_user_name(
             m.inner_mut(),
             mut_var_get_id(x),
         )?;
+        let v = crate::elab_decl::do_::basic::decl_to_expr(&defn);
         crate::elab::term::term_elab_m::add_term_info_prime(
             m,
             raw(x.ident()),
-            f,
+            v.clone(),
             LOption::none(),
             LOption::none(),
             Name::anonymous(),
             false,
             false,
         )?;
-        let v = mut_var_state_value(m.inner_mut(), x)?;
         // ForIn forces the mut tuple into the universe mi.u: that of the do block result type.
-        let ty = crate::meta::infer_type::exports::infer_type_imp(m.inner_mut(), v.clone())?;
-        let u = crate::meta::dec_level::exports::get_dec_level(m.inner_mut(), ty)?;
+        // If we don't do this, then we are stuck on solving constraints such as
+        //   `max ?u.46 ?u.47 =?= max (max ?u.22 ?u.46) ?u.47`
+        // It's important we do this as a separate isLevelDefEq check on the decremented level
+        // because otherwise (`ensureHasType (mkSort mi.u.succ)`) we are stuck on constraints like
+        //   `max (?u+1) (?v+1) =?= ?u+1`
+        let u = crate::meta::dec_level::exports::get_dec_level(
+            m.inner_mut(),
+            crate::elab_decl::do_::basic::decl_type(&defn),
+        )?;
         crate::meta::meta_basic::exports::is_level_def_eq(m.inner_mut(), u, l.mi.u().clone())?;
         defs.push(v);
     }
@@ -143,11 +148,7 @@ fn loop_tuple(m: &mut TermM<'_>, l: &Loop, e: Option<Expr>) -> R<(Expr, Expr)> {
 )]
 #[lean_obj::lean_export("Lean.Elab.Do.elabDoFor", boxed)]
 pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
-    // version-diff 4.33..4.34 (V4_34): v4.34 adds the experimental `invariant` clause (DIFFERENCES.md).
-    // version-diff 4.34..4.35 (V4_35): v4.35 reworks the experimental loop clauses (`doLoopInvariant`
-    // for `doForInvariant`, `decreasing`); other loops elaborate the same (DIFFERENCES.md).
-    // `(doFor| for%$tk $[$h? : ]? $x:ident in $xs $[$inv?:doLoopInvariant]?
-    //    $[$dec?:doLoopDecreasing]? do $body)`
+    // `(doFor| for%$tk $[$h? : ]? $x:ident in $xs $[$inv?:doForInvariant]? do $body)`
     let s = raw(&stx);
     let decls = arg(&s, 1);
     let decl = arg(&decls, 0);
@@ -160,27 +161,12 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
     {
         return throw_unsupported_syntax();
     }
-    // `$[$inv?:doLoopInvariant]? $[$dec?:doLoopDecreasing]?`
-    let opt_clause = |o: Syntax, k: &'static LeanLazy<Name>| -> Result<Option<Syntax>, ()> {
-        if is_none(&o) {
-            Ok(None)
-        } else if matches_null(&o, 1) && is_kind(&arg(&o, 0), k) {
-            Ok(Some(arg(&o, 0)))
-        } else {
-            Err(())
-        }
-    };
-    let (Ok(inv_q), Ok(dec_q)) = (
-        opt_clause(arg(&s, 2), &GK_DO_LOOP_INVARIANT),
-        opt_clause(arg(&s, 3), &GK_DO_LOOP_DECREASING),
-    ) else {
+    // `$[$inv?:doForInvariant]?`
+    let Ok(inv_q) = m_opt_kind(&arg(&s, 2), &K_DO_FOR_INVARIANT) else {
         return throw_unsupported_syntax();
     };
     if let Some(inv_clause) = &inv_q {
         warn_intrinsic_experimental(m, &arg(inv_clause, 0), text("`invariant` clause"))?;
-    }
-    if let Some(dec_clause) = &dec_q {
-        warn_intrinsic_experimental(m, &arg(dec_clause, 0), text("`decreasing` clause"))?;
     }
     let tk = arg(&s, 0);
     let h_q = if is_none(&opt_h) {
@@ -190,7 +176,7 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
     };
     let x = t(arg(&decl, 1));
     let xs_stx = arg(&decl, 3);
-    let body_stx = t(arg(&s, 5));
+    let body_stx = t(arg(&s, 4));
     let dec = do_elem_cont_ensure_unit_at(m, dec, &tk)?;
     check_mut_vars_for_shadowing(m, &LArray::new().push(x.clone()))?;
     let u_alpha = crate::meta::meta_basic::exports::mk_fresh_level_mvar(dm::meta(m))?;
@@ -403,53 +389,22 @@ pub fn elab_do_for(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
             mk_lambda_fvars(m, &larray(fvars), b)
         })
     })?;
-    let mut for_in = crate::data::vocab::expr::mk_app(app, body.clone());
-    // A loop over `Lean.Loop` is what `repeat` and `while` expand to, and it is the only one whose
-    // termination the program has to state.
-    if inv_q.is_some() || dec_q.is_some() {
-        let lmv = larray(loop_mut_vars.clone());
-        let state_pat = mk_state_pat(m, &lmv, info.returns_early())?;
-        let erased = larray(
-            loop_mut_vars
-                .iter()
-                .filter(|x| x.erased())
-                .cloned()
-                .collect(),
-        );
-        let g = ForInApp::mk(
+    let for_in = match &inv_q {
+        None => crate::data::vocab::expr::mk_app(app, body),
+        Some(inv_clause) => mk_for_in_with_invariant(
+            m,
+            inv_clause.clone(),
+            &LOption::from_option(h_q.clone()),
             xs.clone(),
+            alpha.clone(),
             pre_s.clone(),
             body,
             sigma.clone(),
-            state_pat,
-            erased,
-        );
-        let rho_i = {
-            use crate::meta::basic::MetaOps;
-            dm::meta(m).instantiate_mvars(rho.clone())
-        };
-        if crate::data::vocab::expr::is_const_of(&rho_i, &name_of(&["Lean", "Loop"])) {
-            let (iq, dq) = (
-                LOption::from_option(inv_q.clone().map(t)),
-                LOption::from_option(dec_q.clone().map(t)),
-            );
-            if let Some(e) = mk_for_in_loop_gadget(m, g, iq, dq)?.get() {
-                for_in = e.clone();
-            }
-        } else if let Some(dec_clause) = &dec_q {
-            return crate::elab_decl::do_::basic::throw_error_at(
-                m,
-                dec_clause,
-                text(
-                    "A `for` loop terminates with the collection it iterates; `decreasing` states the termination measure of a `repeat` or `while` loop.",
-                ),
-            );
-        } else if let Some(inv_clause) = &inv_q {
-            let hq = LOption::from_option(h_q.clone().map(t));
-            for_in =
-                mk_for_in_pure_with_invariant(m, g, t(inv_clause.clone()), &hq, alpha.clone())?;
-        }
-    }
+            &larray(loop_mut_vars.clone()),
+            info.returns_early(),
+            mi.clone(),
+        )?,
+    };
     let gamma = dm::ctx(m).do_block_result_type().clone();
     let rest = dm::with_local_decl_d(m, s_name, sigma.clone(), |m, post_s| {
         let (dec4, orc, ret_name, mi4, gamma4, lmv_empty) = (
@@ -528,10 +483,8 @@ type MacroResult = lean_types::init::prelude::Result<
     Syntax,
 >;
 
-static K_DO_LOOP_INVARIANT: LeanLazy<Name> =
-    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "doLoopInvariant"]));
-static K_DO_LOOP_DECREASING: LeanLazy<Name> =
-    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "doLoopDecreasing"]));
+static K_DO_FOR_INVARIANT: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "doForInvariant"]));
 static K_IDENT_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["ident"]));
 static K_HOLE_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "hole"]));
 static K_SEQ_INDENT: LeanLazy<Name> =
@@ -632,9 +585,6 @@ pub fn expand_do_for(
     ctx: &lean_types::init::prelude::Context,
     st: lean_types::init::prelude::State,
 ) -> MacroResult {
-    // version-diff 4.33..4.34 (V4_34): v4.34 adds the experimental `invariant` clause (DIFFERENCES.md).
-    // version-diff 4.34..4.35 (V4_35): v4.35 reworks the experimental loop clauses (`doLoopInvariant`
-    // for `doForInvariant`, `decreasing`); other loops elaborate the same (DIFFERENCES.md).
     use lean_types::init::prelude::{ContextApi as _, ExceptionApi, ResultApi};
     let unsupported = |st| {
         MacroResult::error(
@@ -651,15 +601,12 @@ pub fn expand_do_for(
     if !is_kind(&stx, &K_DO_FOR) {
         return unsupported(st);
     }
-    let (Ok(inv), Ok(dec)) = (
-        m_opt_kind(&arg(&stx, 2), &K_DO_LOOP_INVARIANT),
-        m_opt_kind(&arg(&stx, 3), &K_DO_LOOP_DECREASING),
-    ) else {
+    let Ok(inv) = m_opt_kind(&arg(&stx, 2), &K_DO_FOR_INVARIANT) else {
         return unsupported(st);
     };
     let decls_node = arg(&stx, 1);
-    // `(doFor| for $[$_ : ]? $_:ident in $_ $[$_inv:doLoopInvariant]? $[$_dec:doLoopDecreasing]? do $_)`:
-    // the target form of the expander, handled by `elabDoFor`.
+    // `(doFor| for $[$_ : ]? $_:ident in $_ $[$_inv:doForInvariant]? do $_)`: the target form of
+    // the expander, handled by `elabDoFor`.
     if m_null(&decls_node, 1) {
         if let Some((_, p, _)) = match_for_decl(&arg(&decls_node, 0)) {
             if is_kind(&p, &K_IDENT_KIND) {
@@ -667,9 +614,9 @@ pub fn expand_do_for(
             }
         }
     }
-    // `(doFor| for%$tk $decls:doForDecl,* $[$inv:doLoopInvariant]? $[$dec:doLoopDecreasing]? do $body)`
+    // `(doFor| for%$tk $decls:doForDecl,* $[$inv:doForInvariant]? do $body)`
     let tk = arg(&stx, 0);
-    let mut body = arg(&stx, 5);
+    let mut body = arg(&stx, 4);
     let decls: Vec<Syntax> = slean_init::core_data::init::prelude::syntax_get_args(&decls_node)
         .iter()
         .step_by(2)
@@ -893,7 +840,7 @@ pub fn expand_do_for(
         );
         body = q.node(K_SEQ_INDENT.get(), vec![q.null(vec![q_item(&q, mat)])]);
     }
-    // `(doSeqItem| for%$tk $[$h? : ]? $x:ident in $xs $[$inv:doLoopInvariant]? $[$dec:doLoopDecreasing]? do $body)`
+    // `(doSeqItem| for%$tk $[$h? : ]? $x:ident in $xs $[$inv:doForInvariant]? do $body)`
     let h_part = match h_q {
         Some(h) => q.null(vec![h, q.atom(":")]),
         None => q.null(vec![]),
@@ -907,7 +854,6 @@ pub fn expand_do_for(
                 tk_atom(&tk, "for"),
                 q.null(vec![for_decl]),
                 q.null(inv.into_iter().collect()),
-                q.null(dec.into_iter().collect()),
                 q.atom("do"),
                 body,
             ],
@@ -918,9 +864,8 @@ pub fn expand_do_for(
     MacroResult::ok(q.node(K_DO_NESTED.get(), vec![q.atom("do"), seq]), st)
 }
 
-// ---- Loop annotations: the `invariant` and `decreasing` clauses' `vcgen` gadgets. ----
+// ---- The `invariant` clause's `vcgen` gadget. ----
 
-use lean_types::lean::elab::builtin_do::r#for::{ForInApp, ForInAppApi};
 use lean_types::lean::message::MessageData;
 
 macro_rules! fkinds {
@@ -929,25 +874,12 @@ macro_rules! fkinds {
     };
 }
 fkinds! {
-    GK_DO_LOOP_INVARIANT = ["Lean", "Parser", "Term", "doLoopInvariant"];
-    GK_DO_LOOP_DECREASING = ["Lean", "Parser", "Term", "doLoopDecreasing"];
     GK_BASIC_FUN = ["Lean", "Parser", "Term", "basicFun"];
     GK_TYPE_SPEC = ["Lean", "Parser", "Term", "typeSpec"];
     GK_HOLE = ["Lean", "Parser", "Term", "hole"];
     GK_FUN = ["Lean", "Parser", "Term", "fun"];
     GK_APP = ["Lean", "Parser", "Term", "app"];
-    GK_ARROW = ["Lean", "Parser", "Term", "arrow"];
     GK_ANON_CTOR = ["Lean", "Parser", "Term", "anonymousCtor"];
-    GK_TERM_OPEN = ["Lean", "Parser", "Term", "open"];
-    GK_OPEN_SCOPED = ["Lean", "Parser", "Command", "openScoped"];
-    GK_LET = ["Lean", "Parser", "Term", "let"];
-    GK_LET_CONFIG = ["Lean", "Parser", "Term", "letConfig"];
-    GK_LET_POS_OPT = ["Lean", "Parser", "Term", "letPosOpt"];
-    GK_LET_OPTS = ["Lean", "Parser", "Term", "letOpts"];
-    GK_LET_OPT_ZETA = ["Lean", "Parser", "Term", "letOptZeta"];
-    GK_LET_DECL = ["Lean", "Parser", "Term", "letDecl"];
-    GK_LET_ID_DECL = ["Lean", "Parser", "Term", "letIdDecl"];
-    GK_LET_ID = ["Lean", "Parser", "Term", "letId"];
     GK_MATCH = ["Lean", "Parser", "Term", "match"];
     GK_MATCH_DISCR = ["Lean", "Parser", "Term", "matchDiscr"];
     GK_MATCH_ALTS = ["Lean", "Parser", "Term", "matchAlts"];
@@ -1042,328 +974,34 @@ pub fn check_pure_for_in(
     })
 }
 
-/// `assertionLanguage?` (private): the assertion language `WPMonad` computes for the block's monad.
+/// `mkForInWithInvariant invClause h? xs α preS body σ loopMutVars returnsEarly mi` (private):
+/// the already-elaborated loop rebuilt as a `forInWithInvariant` call carrying the `invariant`
+/// clause: `ForIn.forInWithInvariant`, or `ForIn'.forInWithInvariant'` for a membership-proof
+/// binder (`for h : x in xs`). The mut tuple's layout is `[return?, mutVars…, unit?]`, so the
+/// invariant can name the loop's mutable variables directly; the early-return slot becomes a
+/// wildcard. Binders past the first two bind the arguments of the assertion itself.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.assertionLanguage?",
+    "_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.mkForInWithInvariant",
     boxed
 )]
-pub fn assertion_language_q(m: &mut DoElabM<'_>) -> R<LOption<Expr>> {
-    let wp = name_of(&["Std", "WP", "WPMonad"]);
-    if !env_contains(m, &wp) {
-        return Ok(LOption::none());
-    }
-    let wp_monad =
-        crate::meta::meta_basic::exports::mk_const_with_fresh_mvar_levels(dm::meta(m), wp)?;
-    let ty = infer_type(m, wp_monad.clone())?;
-    let r = crate::meta::meta_telescope::exports::forall_meta_telescope(
-        dm::meta(m),
-        ty,
-        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
-    )?;
-    let args: Vec<Expr> = r.view().0.iter().cloned().collect();
-    let Some(mm) = args.first().cloned() else {
-        return Ok(LOption::none());
-    };
-    let monad = dm::ctx(m).monad_info().m().clone();
-    if !crate::meta::meta_basic::exports::is_expr_def_eq(dm::meta(m), mm, monad)? {
-        return Ok(LOption::none());
-    }
-    let app = crate::data::vocab::expr::mk_app_n(wp_monad, &larray(args.clone()));
-    let inst = crate::meta::synth_instance::exports::try_synth_instance(
-        dm::meta(m),
-        app,
-        LOption::none(),
-    )?;
-    if !matches!(
-        inst.view(),
-        lean_types::lean::data::l_option::LOptionView::Some { .. }
-    ) {
-        return Ok(LOption::none());
-    }
-    let Some(pred) = args.get(1).cloned() else {
-        return Ok(LOption::none());
-    };
-    let pred = {
-        use crate::meta::basic::MetaOps;
-        dm::meta(m).instantiate_mvars(pred)
-    };
-    Ok(if crate::data::vocab::expr::has_expr_mvar(&pred) {
-        LOption::none()
-    } else {
-        LOption::some(pred)
-    })
-}
-
-/// `checkAssertionBinders ref what binders pred?` (private).
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.checkAssertionBinders",
-    boxed
-)]
-pub fn check_assertion_binders(
+#[allow(clippy::too_many_arguments)]
+pub fn mk_for_in_with_invariant(
     m: &mut DoElabM<'_>,
-    r: &Syntax,
-    what: lean_obj::LString,
-    binders: Nat,
-    pred_q: LOption<Expr>,
-) -> R<()> {
-    let binders = binders.to_u64().unwrap_or(u64::MAX);
-    if binders == 0 {
-        return Ok(());
-    }
-    let Some(pred) = pred_q.get() else {
-        return Ok(());
-    };
-    let arity = crate::data::vocab::expr2::get_forall_arity(pred.clone())
-        .to_u64()
-        .unwrap_or(u64::MAX);
-    if binders > arity {
-        let nat = |n: u64| text(&n.to_string());
-        let takes = if arity == 1 {
-            text("one argument")
-        } else {
-            dm::msg(vec![nat(arity), text(" arguments")])
-        };
-        let has = if binders == 1 {
-            text("one binder")
-        } else {
-            dm::msg(vec![nat(binders), text(" binders")])
-        };
-        let msg = dm::msg(vec![
-            text("The "),
-            crate::data::vocab::message_format::string_to_message_data_port(what),
-            text(" of a loop in this monad takes "),
-            takes,
-            text(", and this clause has "),
-            has,
-            text(". The loop's mutable variables are named without binding them."),
-        ]);
-        return crate::elab_decl::do_::basic::throw_error_at(m, r, msg);
-    }
-    Ok(())
-}
-
-/// `mkAssertionFun binders body pred?` (private): `fun binders => body`, ascribed with the
-/// assertion language's argument types.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.mkAssertionFun",
-    boxed
-)]
-pub fn mk_assertion_fun(
-    m: &mut DoElabM<'_>,
-    binders: &lean_obj::Obj,
-    body: TSyntax,
-    pred_q: &LOption<Expr>,
-) -> R<TSyntax> {
-    let bs: Vec<Syntax> = LArray::<Syntax>::cast_ref(binders)
-        .iter()
-        .cloned()
-        .collect();
-    if bs.is_empty() {
-        return Ok(body);
-    }
-    let q = Q::of_core(dm::core_ctx(m));
-    let f = q_fun(&q, bs.clone(), raw(&body));
-    let Some(pred) = pred_q.get() else {
-        return Ok(t(f));
-    };
-    let mut tys = Vec::new();
-    let mut pred = pred.clone();
-    for _ in &bs {
-        let (d, b) = match pred.view() {
-            lean_types::lean::expr::ExprView::ForallE {
-                binder_type, body, ..
-            } => (binder_type.clone(), body.clone()),
-            _ => return Ok(t(f)),
-        };
-        tys.push(expr_to_syntax(m, d)?);
-        pred = b;
-    }
-    let q = Q::of_core(dm::core_ctx(m));
-    // `tys.foldrM (init := ← `(_)) fun ty acc => `($ty → $acc)`
-    let mut acc = hole(&q);
-    for ty in tys.into_iter().rev() {
-        acc = q.node(GK_ARROW.get(), vec![ty, q.atom("→"), acc]);
-    }
-    // `(($f : $ty))`
-    Ok(t(q.type_ascription(f, acc, FOR_NS)))
-}
-
-/// `mkStatePat loopMutVars returnsEarly` (private): the pattern of the state tuple
-/// `[return?, mutVars…, unit?]`.
-#[lean_obj::lean_export("_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.mkStatePat", boxed)]
-pub fn mk_state_pat(
-    m: &mut DoElabM<'_>,
+    inv_clause: Syntax,
+    h_q: &LOption<Syntax>,
+    xs: Expr,
+    alpha: Expr,
+    pre_s: Expr,
+    body: Expr,
+    sigma: Expr,
     loop_mut_vars: &LArray<MutVar>,
     returns_early: bool,
-) -> R<TSyntax> {
-    let q = Q::of_core(dm::core_ctx(m));
-    let mut binders = Vec::new();
-    if returns_early {
-        binders.push(hole(&q));
-    }
-    for mv in loop_mut_vars.iter() {
-        binders.push(raw(mv.ident()));
-    }
-    if returns_early && loop_mut_vars.len() == 0 {
-        binders.push(hole(&q));
-    }
-    Ok(t(match binders.len() {
-        0 => hole(&q),
-        1 => binders.pop().unwrap(),
-        _ => {
-            // `(⟨$binders,*⟩)`
-            let mut sep = Vec::new();
-            for (i, b) in binders.into_iter().enumerate() {
-                if i > 0 {
-                    sep.push(slean_init::core_data::init::prelude::mk_atom(
-                        lean_obj::LString::new(","),
-                    ));
-                }
-                sep.push(b);
-            }
-            q.node(
-                GK_ANON_CTOR.get(),
-                vec![q.atom("⟨"), q.null(sep), q.atom("⟩")],
-            )
-        }
-    }))
-}
-
-/// `ForInApp.wrapErasedProjs g e` (private): `let +zeta x := Erased.out x; e` per erased variable.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.ForInApp.wrapErasedProjs",
-    boxed
-)]
-pub fn for_in_app_wrap_erased_projs(m: &mut DoElabM<'_>, g: &ForInApp, e: TSyntax) -> R<TSyntax> {
-    let mut e = raw(&e);
-    for mv in g.erased_mut_vars().iter() {
-        let q = Q::of_core(dm::core_ctx(m));
-        let id = raw(mv.ident());
-        let cfg = q.node(
-            GK_LET_CONFIG.get(),
-            vec![q.null(vec![q.node(
-                GK_LET_POS_OPT.get(),
-                vec![
-                    q.atom("+"),
-                    q.node(
-                        GK_LET_OPTS.get(),
-                        vec![q.node(GK_LET_OPT_ZETA.get(), vec![q.atom("zeta")])],
-                    ),
-                ],
-            )])],
-        );
-        let out = q.ident(
-            "Erased.out",
-            name_of(&["Erased", "out"]),
-            vec![pre_decl("Erased.out")],
-        );
-        let decl = q.node(
-            GK_LET_ID_DECL.get(),
-            vec![
-                q.node(GK_LET_ID.get(), vec![id.clone()]),
-                q.null(vec![]),
-                q.null(vec![]),
-                q.atom(":="),
-                q_app(&q, out, vec![id]),
-            ],
-        );
-        e = q.node(
-            GK_LET.get(),
-            vec![
-                q.atom("let"),
-                cfg,
-                q.node(GK_LET_DECL.get(), vec![decl]),
-                q.atom(";"),
-                e,
-            ],
-        );
-    }
-    Ok(t(e))
-}
-
-/// `ForInApp.mkStateFun g e` (private): `fun statePat => e`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.ForInApp.mkStateFun",
-    boxed
-)]
-pub fn for_in_app_mk_state_fun(m: &mut DoElabM<'_>, g: ForInApp, e: TSyntax) -> R<TSyntax> {
-    let body = raw(&for_in_app_wrap_erased_projs(m, &g, e)?);
-    let q = Q::of_core(dm::core_ctx(m));
-    Ok(t(q_fun(&q, vec![raw(g.state_pat())], body)))
-}
-
-/// `ForInApp.mkCall g ref gadget annotations` (private): the elaborated gadget application.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.ForInApp.mkCall",
-    boxed
-)]
-pub fn for_in_app_mk_call(
-    m: &mut DoElabM<'_>,
-    g: ForInApp,
-    r: &Syntax,
-    gadget: Name,
-    annotations: &LArray<TSyntax>,
+    mi: MonadInfo,
 ) -> R<Expr> {
-    if !env_contains(m, &gadget) {
-        return crate::elab_decl::do_::basic::throw_error_at(
-            m,
-            r,
-            text(
-                "a loop annotation elaborates to a `vcgen` gadget; add `import Std.WP` to use it.",
-            ),
-        );
-    }
-    let xs = expr_to_syntax(m, g.xs().clone())?;
-    let init = expr_to_syntax(m, g.init().clone())?;
-    let body = expr_to_syntax(m, g.body().clone())?;
-    let q = Q::of_core(dm::core_ctx(m));
-    let ns = |s: &str| {
-        q.ident(
-            s,
-            crate::elab_decl::quote::name_of_dotted(s),
-            vec![crate::elab_decl::quote::pre_ns(s)],
-        )
-    };
-    let scoped = q.node(
-        GK_OPEN_SCOPED.get(),
-        vec![
-            q.atom("scoped"),
-            q.null(vec![ns("Std.WP"), ns("Lean.Order")]),
-        ],
-    );
-    let mut args = vec![xs, init, body];
-    args.extend(annotations.iter().map(raw));
-    let app = q_app(&q, mk_ident(gadget), args);
-    let call = q.node(
-        GK_TERM_OPEN.get(),
-        vec![q.atom("open"), scoped, q.atom("in"), app],
-    );
-    let ty =
-        crate::data::vocab::expr::mk_app(dm::ctx(m).monad_info().m().clone(), g.u3c3().clone());
-    crate::elab::term::term_elab_m::elab_term_ensuring_type(
-        dm::term(m),
-        call,
-        LOption::some(ty),
-        true,
-        false,
-        LOption::none(),
-    )
-}
-
-/// `destructInvariant invClause` (private): the clause's binders and body.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.destructInvariant",
-    boxed
-)]
-pub fn destruct_invariant(
-    m: &mut DoElabM<'_>,
-    inv_clause: TSyntax,
-) -> R<lean_types::Prod<lean_obj::Obj, TSyntax>> {
-    use lean_types::ProdApi;
-    let s = raw(&inv_clause);
-    let f = arg(&s, 1);
-    // `(doLoopInvariant| invariant $_* : $ty => $_)`
-    if is_kind(&s, &GK_DO_LOOP_INVARIANT)
+    let ic = &inv_clause;
+    let f = arg(ic, 1);
+    // `(doForInvariant| invariant $_* : $ty => $_)`
+    if is_kind(ic, &K_DO_FOR_INVARIANT)
         && is_kind(&f, &GK_BASIC_FUN)
         && matches_null(&arg(&f, 1), 1)
         && is_kind(&arg(&arg(&f, 1), 0), &GK_TYPE_SPEC)
@@ -1377,189 +1015,127 @@ pub fn destruct_invariant(
             ),
         );
     }
-    // `(doLoopInvariant| invariant $binders* => $body)`
-    if !(is_kind(&s, &GK_DO_LOOP_INVARIANT)
+    // `(doForInvariant| invariant $binders* => $invBody)`
+    if !(is_kind(ic, &K_DO_FOR_INVARIANT)
         && is_kind(&f, &GK_BASIC_FUN)
         && matches_null(&arg(&f, 1), 0))
     {
         return throw_unsupported_syntax();
     }
-    let binders = slean_init::core_data::init::prelude::syntax_get_args(&arg(&f, 0));
-    Ok(lean_types::Prod::new(binders.into_obj(), t(arg(&f, 3))))
-}
-
-/// `mkForInPureWithInvariant g invClause h? α` (private): the loop as a
-/// `forInPureWithInvariant(')` call carrying the `invariant` clause.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.mkForInPureWithInvariant",
-    boxed
-)]
-pub fn mk_for_in_pure_with_invariant(
-    m: &mut DoElabM<'_>,
-    g: ForInApp,
-    inv_clause: TSyntax,
-    h_q: &LOption<TSyntax>,
-    alpha: Expr,
-) -> R<Expr> {
-    let p = destruct_invariant(m, inv_clause.clone())?;
-    let (binders, inv_body) = (
-        LArray::<Syntax>::cast_ref(&p.view().0).clone(),
-        p.view().1.clone(),
-    );
-    let ic = raw(&inv_clause);
-    let mi = dm::ctx(m).monad_info().clone();
-    let h_syn: LOption<Syntax> = LOption::from_option(h_q.get().map(raw));
-    check_pure_for_in(m, &ic, &h_syn, g.xs().clone(), alpha, mi)?;
-    let bs: Vec<Syntax> = binders.iter().cloned().collect();
-    if bs.len() < 2 {
+    let binders: Vec<Syntax> = slean_init::core_data::init::prelude::syntax_get_args(&arg(&f, 0))
+        .iter()
+        .cloned()
+        .collect();
+    let inv_body = arg(&f, 3);
+    check_pure_for_in(m, ic, h_q, xs.clone(), alpha, mi.clone())?;
+    if binders.len() < 2 {
         return crate::elab_decl::do_::basic::throw_error_at(
             m,
-            &ic,
+            ic,
             text(
                 "The `invariant` clause takes at least two binders: the elements consumed so far and the elements remaining.",
             ),
         );
     }
-    let loop_binders = bs[..2].to_vec();
-    let assertion_binders = larray(bs[2..].to_vec());
-    let pred_q = assertion_language_q(m)?;
-    check_assertion_binders(
-        m,
-        &ic,
-        lean_obj::LString::new("invariant"),
-        Nat::small(assertion_binders.len()),
-        pred_q.clone(),
-    )?;
-    let inv_body = mk_assertion_fun(m, assertion_binders.as_obj(), inv_body, &pred_q)?;
-    let sf = raw(&for_in_app_mk_state_fun(m, g.clone(), inv_body)?);
+    let loop_binders = binders[..2].to_vec();
+    let assertion_binders = binders[2..].to_vec();
     let q = Q::of_core(dm::core_ctx(m));
-    let inv_lam = t(q_fun(&q, loop_binders, sf));
-    let gadget = if h_q.get().is_some() {
-        name_of(&["Std", "WP", "Gadget", "forInPureWithInvariant'"])
+    let inv_body = if assertion_binders.is_empty() {
+        inv_body
     } else {
-        name_of(&["Std", "WP", "Gadget", "forInPureWithInvariant"])
+        q_fun(&q, assertion_binders, inv_body)
     };
-    for_in_app_mk_call(m, g, &ic, gadget, &larray(vec![inv_lam]))
-}
-
-/// `mkForInLoopGadget g inv? dec?` (private): the loop of a `repeat` as the gadget call carrying
-/// its annotations.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.BuiltinDo.For.0.Lean.Elab.Do.mkForInLoopGadget",
-    boxed
-)]
-pub fn mk_for_in_loop_gadget(
-    m: &mut DoElabM<'_>,
-    g: ForInApp,
-    inv_q: LOption<TSyntax>,
-    dec_q: LOption<TSyntax>,
-) -> R<LOption<Expr>> {
-    let pred_q = assertion_language_q(m)?;
-    let inv_arg = match inv_q.get() {
-        None => None,
-        Some(inv_clause) => {
-            let p = destruct_invariant(m, inv_clause.clone())?;
-            let (binders, inv_body) = (
-                LArray::<Syntax>::cast_ref(&p.view().0).clone(),
-                p.view().1.clone(),
-            );
-            let bs: Vec<Syntax> = binders.iter().cloned().collect();
-            let exit_binder = bs.first().cloned().unwrap_or_else(Syntax::missing);
-            let assertion_binders = larray(bs.get(1..).map(|s| s.to_vec()).unwrap_or_default());
-            let ic = raw(inv_clause);
-            check_assertion_binders(
-                m,
-                &ic,
-                lean_obj::LString::new("invariant"),
-                Nat::small(assertion_binders.len()),
-                pred_q.clone(),
-            )?;
-            let inv_body = mk_assertion_fun(m, assertion_binders.as_obj(), inv_body, &pred_q)?;
-            let n = mk_fresh_user_name(m, name_of(&["__exit"]))?;
-            let exit_var = raw(&slean_init::core_data::init::meta::defs::mk_ident_from(
-                &ic, n, false,
-            ));
-            let inv_body = if is_kind(&exit_binder, &GK_HOLE) {
-                inv_body
-            } else {
-                // `(match $exitVar:ident with | $exitPat => $invBody)`
-                let q = Q::of_core(dm::core_ctx(m));
-                let alt = q.node(
-                    GK_MATCH_ALT.get(),
-                    vec![
-                        q.atom("|"),
-                        q.null(vec![q.null(vec![exit_binder])]),
-                        q.atom("=>"),
-                        raw(&inv_body),
-                    ],
-                );
-                t(q.node(
-                    GK_MATCH.get(),
-                    vec![
-                        q.atom("match"),
-                        q.null(vec![]),
-                        q.null(vec![]),
-                        q.null(vec![q.node(
-                            GK_MATCH_DISCR.get(),
-                            vec![q.null(vec![]), exit_var.clone()],
-                        )]),
-                        q.atom("with"),
-                        q.node(GK_MATCH_ALTS.get(), vec![q.null(vec![alt])]),
-                    ],
-                ))
-            };
-            // `($(mkIdent ``Std.WP.WhileInvariant.mk) fun $exitVar:ident $(g.statePat) => …)`
-            let body = raw(&for_in_app_wrap_erased_projs(m, &g, inv_body)?);
-            let q = Q::of_core(dm::core_ctx(m));
-            let f = q_fun(&q, vec![exit_var, raw(g.state_pat())], body);
-            let wim = q_app(
-                &q,
-                mk_ident(name_of(&["Std", "WP", "WhileInvariant", "mk"])),
-                vec![f],
-            );
-            Some((ic, t(wim)))
-        }
-    };
-    let var_arg = match dec_q.get() {
-        None => None,
-        Some(dec_clause) => {
-            let s = raw(dec_clause);
-            if !is_kind(&s, &GK_DO_LOOP_DECREASING) {
-                return throw_unsupported_syntax();
+    let hole_stx = hole(&q);
+    let mut mut_binders: Vec<Syntax> = Vec::new();
+    if returns_early {
+        mut_binders.push(hole_stx.clone());
+    }
+    for mv in loop_mut_vars.iter() {
+        mut_binders.push(raw(mv.ident()));
+    }
+    if returns_early && loop_mut_vars.len() == 0 {
+        mut_binders.push(hole_stx.clone());
+    }
+    let mut_tuple_pat = match mut_binders.len() {
+        0 => hole(&q),
+        1 => mut_binders.pop().expect("one binder"),
+        _ => {
+            // `(⟨$mutBinders,*⟩)`
+            let mut sep = Vec::new();
+            for (i, b) in mut_binders.into_iter().enumerate() {
+                if i > 0 {
+                    sep.push(slean_init::core_data::init::prelude::mk_atom(
+                        lean_obj::LString::new(","),
+                    ));
+                }
+                sep.push(b);
             }
-            let a = arg(&s, 1);
-            // `(doLoopDecreasing| decreasing $binders* => $body)` / `(doLoopDecreasing| decreasing $measure:term)`
-            let (binders, body) = if is_kind(&a, &GK_BASIC_FUN) && matches_null(&arg(&a, 1), 0) {
-                (
-                    slean_init::core_data::init::prelude::syntax_get_args(&arg(&a, 0)),
-                    arg(&a, 3),
-                )
-            } else {
-                (LArray::new(), a)
-            };
-            check_assertion_binders(
-                m,
-                &s,
-                lean_obj::LString::new("measure"),
-                Nat::small(binders.len()),
-                pred_q.clone(),
-            )?;
-            let f = mk_assertion_fun(m, binders.as_obj(), t(body), &pred_q)?;
-            Some((s, for_in_app_mk_state_fun(m, g.clone(), f)?))
+            q.node(
+                GK_ANON_CTOR.get(),
+                vec![q.atom("⟨"), q.null(sep), q.atom("⟩")],
+            )
         }
     };
-    let (r, gadget, annotations) = match (inv_arg, var_arg) {
-        (Some((r, inv)), Some((_, var))) => (r, "forInLoopWithInvariantAndVariant", vec![inv, var]),
-        (Some((r, inv)), None) => (r, "forInLoopWithInvariant", vec![inv]),
-        (None, Some((r, var))) => (r, "forInLoopWithVariant", vec![var]),
-        (None, None) => return Ok(LOption::none()),
+    let n = mk_fresh_user_name(m, name_of(&["__s"]))?;
+    let mut_tuple_binder = raw(&slean_init::core_data::init::meta::defs::mk_ident_from(
+        ic, n, false,
+    ));
+    // `(fun $loopBinders* $mutTupleBinder:ident =>
+    //    match $mutTupleBinder:ident with | $mutTuplePat => $invBody)`
+    let q = Q::of_core(dm::core_ctx(m));
+    let alt = q.node(
+        GK_MATCH_ALT.get(),
+        vec![
+            q.atom("|"),
+            q.null(vec![q.null(vec![mut_tuple_pat])]),
+            q.atom("=>"),
+            inv_body,
+        ],
+    );
+    let mat = q.node(
+        GK_MATCH.get(),
+        vec![
+            q.atom("match"),
+            q.null(vec![]),
+            q.null(vec![]),
+            q.null(vec![q.node(
+                GK_MATCH_DISCR.get(),
+                vec![q.null(vec![]), mut_tuple_binder.clone()],
+            )]),
+            q.atom("with"),
+            q.node(GK_MATCH_ALTS.get(), vec![q.null(vec![alt])]),
+        ],
+    );
+    let mut lam_binders = loop_binders;
+    lam_binders.push(mut_tuple_binder);
+    let inv_lam = q_fun(&q, lam_binders, mat);
+    // The `forInWithInvariant` gadgets live downstream of this module, so they are referenced by an
+    // unresolved name that resolves in the user's context (which imports the metatheory).
+    let gadget = if h_q.get().is_some() {
+        name_of(&["Std", "Internal", "Do", "ForIn'", "forInWithInvariant'"])
+    } else {
+        name_of(&["Std", "Internal", "Do", "ForIn", "forInWithInvariant"])
     };
-    let e = for_in_app_mk_call(
-        m,
-        g,
-        &r,
-        name_of(&["Std", "WP", "Gadget", gadget]),
-        &larray(annotations),
-    )?;
-    Ok(LOption::some(e))
+    if !env_contains(m, &gadget) {
+        return crate::elab_decl::do_::basic::throw_error_at(
+            m,
+            ic,
+            text(
+                "the `invariant` clause elaborates to a `vcgen` gadget; add `import Std.Internal.Do` to use it.",
+            ),
+        );
+    }
+    let xs = expr_to_syntax(m, xs)?;
+    let pre_s = expr_to_syntax(m, pre_s)?;
+    let body = expr_to_syntax(m, body)?;
+    let q = Q::of_core(dm::core_ctx(m));
+    let call = q_app(&q, mk_ident(gadget), vec![xs, pre_s, body, inv_lam]);
+    crate::elab::term::term_elab_m::elab_term_ensuring_type(
+        dm::term(m),
+        call,
+        LOption::some(crate::data::vocab::expr::mk_app(mi.m().clone(), sigma)),
+        true,
+        true,
+        LOption::none(),
+    )
 }

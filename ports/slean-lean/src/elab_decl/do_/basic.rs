@@ -345,13 +345,11 @@ pub fn mk_bind_app(m: &mut DoElabM<'_>, alpha: Expr, beta: Expr, e: Expr, k: Exp
     )?))
 }
 
-/// `declareMutVar x erased k`: `k` with `x` registered as a `mut` variable.
-#[lean_obj::lean_export("Lean.Elab.Do.declareMutVar", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn declare_mut_var(m: &mut DoElabM<'_>, x: TSyntax, erased: bool, k: Obj) -> R<Obj> {
-    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
-    // mutable variables elaborate the same (DIFFERENCES.md).
+/// `declareMutVar x k`: `k` with `x` registered as a `mut` variable.
+#[lean_obj::lean_export("Lean.Elab.Do.declareMutVar", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+pub fn declare_mut_var(m: &mut DoElabM<'_>, x: TSyntax, k: Obj) -> R<Obj> {
     let fvar = get_fvar_from_user_name(m, get_id(&x))?;
-    let mut_var = MutVar::mk(x.clone(), fvar_id_bang(&fvar), erased);
+    let mut_var = MutVar::mk(x.clone(), fvar_id_bang(&fvar));
     dm::with_do_ctx_map(
         m,
         |ctx| {
@@ -363,11 +361,9 @@ pub fn declare_mut_var(m: &mut DoElabM<'_>, x: TSyntax, erased: bool, k: Obj) ->
     )
 }
 
-/// `declareMutVars xs erased k`: `k` with `xs` registered as `mut` variables.
-#[lean_obj::lean_export("Lean.Elab.Do.declareMutVars", erased = [0], boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn declare_mut_vars(m: &mut DoElabM<'_>, xs: LArray<TSyntax>, erased: bool, k: Obj) -> R<Obj> {
-    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
-    // mutable variables elaborate the same (DIFFERENCES.md).
+/// `declareMutVars xs k`: `k` with `xs` registered as `mut` variables.
+#[lean_obj::lean_export("Lean.Elab.Do.declareMutVars", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+pub fn declare_mut_vars(m: &mut DoElabM<'_>, xs: LArray<TSyntax>, k: Obj) -> R<Obj> {
     let mut fvars = Vec::with_capacity(xs.len());
     for x in xs.iter() {
         fvars.push(get_fvar_from_user_name(m, get_id(x))?);
@@ -375,7 +371,7 @@ pub fn declare_mut_vars(m: &mut DoElabM<'_>, xs: LArray<TSyntax>, erased: bool, 
     let new_mut_vars: Vec<MutVar> = xs
         .iter()
         .zip(fvars.iter())
-        .map(|(x, fvar)| MutVar::mk(x.clone(), fvar_id_bang(fvar), erased))
+        .map(|(x, fvar)| MutVar::mk(x.clone(), fvar_id_bang(fvar)))
         .collect();
     dm::with_do_ctx_map(
         m,
@@ -394,37 +390,31 @@ pub fn declare_mut_vars(m: &mut DoElabM<'_>, xs: LArray<TSyntax>, erased: bool, 
     )
 }
 
-/// `declareMutVar? mutTk? x erased k`: `declareMutVar` when the `mut` token is present.
-#[lean_obj::lean_export("Lean.Elab.Do.declareMutVar?", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+/// `declareMutVar? mutTk? x k`: `declareMutVar` when the `mut` token is present.
+#[lean_obj::lean_export("Lean.Elab.Do.declareMutVar?", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn declare_mut_var_q(
     m: &mut DoElabM<'_>,
     mut_tk_q: &LOption<Syntax>,
     x: TSyntax,
-    erased: bool,
     k: Obj,
 ) -> R<Obj> {
-    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
-    // mutable variables elaborate the same (DIFFERENCES.md).
     if mut_tk_q.get().is_some() {
-        declare_mut_var(m, x, erased, k)
+        declare_mut_var(m, x, k)
     } else {
         dm::run(m, &k, vec![])
     }
 }
 
-/// `declareMutVars? mutTk? xs erased k`: `declareMutVars` when the `mut` token is present.
-#[lean_obj::lean_export("Lean.Elab.Do.declareMutVars?", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+/// `declareMutVars? mutTk? xs k`: `declareMutVars` when the `mut` token is present.
+#[lean_obj::lean_export("Lean.Elab.Do.declareMutVars?", erased = [0], boxed, red_arg(x1 borrowed, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn declare_mut_vars_q(
     m: &mut DoElabM<'_>,
     mut_tk_q: &LOption<Syntax>,
     xs: LArray<TSyntax>,
-    erased: bool,
     k: Obj,
 ) -> R<Obj> {
-    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
-    // mutable variables elaborate the same (DIFFERENCES.md).
     if mut_tk_q.get().is_some() {
-        declare_mut_vars(m, xs, erased, k)
+        declare_mut_vars(m, xs, k)
     } else {
         dm::run(m, &k, vec![])
     }
@@ -885,146 +875,6 @@ pub(crate) fn fvar_id_eq(a: &FVarId, b: &FVarId) -> bool {
     dm::name_eq(a.name(), b.name())
 }
 
-static ERASED: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Erased"]));
-
-/// `withErasedProj x k info`: `x` bound to the `.out` of its carried `Erased` binding while `k`
-/// runs, then substituted away.
-#[lean_obj::lean_export("Lean.Elab.Do.withErasedProj", boxed)]
-pub fn with_erased_proj(m: &mut DoElabM<'_>, x: TSyntax, k: Obj, info: bool) -> R<Expr> {
-    with_erased_proj_r(m, x, info, |m| Ok(Expr::from_obj(dm::run(m, &k, vec![])?)))
-}
-
-pub(crate) fn with_erased_proj_r(
-    m: &mut DoElabM<'_>,
-    x: TSyntax,
-    info: bool,
-    k: impl FnOnce(&mut DoElabM<'_>) -> R<Expr>,
-) -> R<Expr> {
-    let carried = get_local_decl_from_user_name(m, get_id(&x))?;
-    let carried_ty = decl_type(&carried);
-    // `let_expr c@Erased t ← carried.type | throwError …`
-    let ty = crate::meta::scoped::exports::instantiate_mvars_if_mvar_app(
-        dm::meta(m),
-        carried_ty.clone(),
-    )?;
-    let d = crate::data::vocab::expr2::cleanup_annotations(ty);
-    let matched = match d.view() {
-        ExprView::App { r#fn, arg } => {
-            let c = crate::data::vocab::expr2::cleanup_annotations(r#fn.clone());
-            if crate::data::vocab::expr::is_const_of(&c, ERASED.get()) {
-                Some((c, arg.clone()))
-            } else {
-                None
-            }
-        }
-        _ => None,
-    };
-    let Some((c, t)) = matched else {
-        let msg = msg(vec![
-            text("the carried binding of erased variable `"),
-            crate::data::vocab::message::message_of_name(get_id(&x)),
-            text("` has type"),
-            crate::data::vocab::message_format::indent_expr_port(carried_ty),
-            text("\ninstead of an `Erased` type"),
-        ]);
-        return throw_error(m, msg);
-    };
-    let out_val = crate::data::vocab::expr::mk_app2(
-        crate::data::vocab::expr::mk_const(
-            name_of(&["Erased", "out"]),
-            crate::data::vocab::expr::const_levels_bang(&c),
-        ),
-        t.clone(),
-        decl_to_expr(&carried),
-    );
-    let out_val2 = out_val.clone();
-    dm::with_let_decl(m, get_id(&x), t, out_val, true, 0, move |m, xv| {
-        if info {
-            add_local_var_info(m, x.clone(), xv.clone())?;
-        }
-        // Uses of `x` resolve to the projection, so alias it to the variable's base binding for
-        // find-references and rename.
-        let base_id = match find_mut_var_q(m, &get_id(&x))?.get() {
-            Some(mv) => mv.base_id().clone(),
-            None => crate::data::vocab::local_context::fvar_id(&carried),
-        };
-        let alias = FVarAliasInfo::mk(get_id(&x), fvar_id_bang(&xv), base_id);
-        crate::elab::info_tree::main::push_info_leaf(m, Info::of_f_var_alias_info(alias));
-        let body = k(m)?;
-        let abs = abstract_m(m, body, &LArray::new().push(xv))?;
-        Ok(slean_leanobj::instantiate::instantiate1(&abs, &out_val2))
-    })
-}
-
-/// `withErasedProjs mutVars k info`: `withErasedProj` for each erased variable of `mutVars`,
-/// the first outermost (`foldr`).
-#[lean_obj::lean_export("Lean.Elab.Do.withErasedProjs", boxed)]
-pub fn with_erased_projs(
-    m: &mut DoElabM<'_>,
-    mut_vars: &LArray<MutVar>,
-    k: Obj,
-    info: bool,
-) -> R<Expr> {
-    let erased: Vec<MutVar> = mut_vars.iter().filter(|mv| mv.erased()).cloned().collect();
-    with_erased_projs_r(m, &erased, info, &|m| {
-        Ok(Expr::from_obj(dm::run(m, &k, vec![])?))
-    })
-}
-
-pub(crate) fn with_erased_projs_r(
-    m: &mut DoElabM<'_>,
-    erased: &[MutVar],
-    info: bool,
-    k: &dyn Fn(&mut DoElabM<'_>) -> R<Expr>,
-) -> R<Expr> {
-    match erased.split_first() {
-        None => k(m),
-        Some((mv, rest)) => with_erased_proj_r(m, mv.ident().clone(), info, |m| {
-            with_erased_projs_r(m, rest, info, k)
-        }),
-    }
-}
-
-/// `mkErasedMkApp e`: `Erased.mk e`.
-#[lean_obj::lean_export("Lean.Elab.Do.mkErasedMkApp", boxed)]
-pub fn mk_erased_mk_app(m: &mut lean_types::monad::MetaM<'_>, e: Expr) -> R<Expr> {
-    let t = crate::meta::infer_type::exports::infer_type_imp(m, e.clone())?;
-    let u = crate::meta::infer_type::exports::get_level(m, t.clone())?;
-    Ok(crate::data::vocab::expr::mk_app2(
-        crate::data::vocab::expr::mk_const(name_of(&["Erased", "mk"]), List::from_vec(vec![u])),
-        t,
-        e,
-    ))
-}
-
-/// `MutVar.stateType mv`: the type of `mv`'s slot in runtime state.
-#[lean_obj::lean_export("Lean.Elab.Do.MutVar.stateType", boxed)]
-pub fn mut_var_state_type(m: &mut lean_types::monad::MetaM<'_>, mv: &MutVar) -> R<Expr> {
-    let d = crate::meta::basic_misc::exports::get_local_decl_from_user_name(m, mut_var_get_id(mv))?;
-    let t = decl_type(&d);
-    if mv.erased() {
-        let u = crate::meta::infer_type::exports::get_level(m, t.clone())?;
-        Ok(crate::data::vocab::expr::mk_app(
-            crate::data::vocab::expr::mk_const(ERASED.get().clone(), List::from_vec(vec![u])),
-            t,
-        ))
-    } else {
-        Ok(t)
-    }
-}
-
-/// `MutVar.stateValue mv`: the current value of `mv` as packed into runtime state.
-#[lean_obj::lean_export("Lean.Elab.Do.MutVar.stateValue", boxed)]
-pub fn mut_var_state_value(m: &mut lean_types::monad::MetaM<'_>, mv: &MutVar) -> R<Expr> {
-    let d = crate::meta::basic_misc::exports::get_local_decl_from_user_name(m, mut_var_get_id(mv))?;
-    let v = decl_to_expr(&d);
-    if mv.erased() {
-        mk_erased_mk_app(m, v)
-    } else {
-        Ok(v)
-    }
-}
-
 /// `bindMutVarsFromTuple vars tupleVar k`: `vars` bound to the fields of the tuple `tupleVar`
 /// while `k` runs.
 #[lean_obj::lean_export("Lean.Elab.Do.bindMutVarsFromTuple", boxed)]
@@ -1034,8 +884,6 @@ pub fn bind_mut_vars_from_tuple(
     tuple_var: FVarId,
     k: Obj,
 ) -> R<Expr> {
-    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
-    // mutable variables elaborate the same (DIFFERENCES.md).
     bind_mut_vars_from_tuple_r(
         m,
         vars,
@@ -1053,38 +901,26 @@ pub(crate) fn bind_mut_vars_from_tuple_r(
     tuple_var: FVarId,
     k: ExprK,
 ) -> R<Expr> {
-    let erased_vars: Vec<MutVar> = dm::ctx(m)
-        .mut_vars()
-        .iter()
-        .filter(|mv| mv.erased() && vars.iter().any(|v| dm::name_eq(v, &mut_var_get_id(mv))))
-        .cloned()
-        .collect();
-    // Like the erased rebindings themselves, the projections contribute only aliases here.
-    let k2 = k.clone();
-    let k: ExprK = std::rc::Rc::new(move |m: &mut DoElabM<'_>| {
-        with_erased_projs_r(m, &erased_vars, false, &*k2)
-    });
     let tuple_ty =
         crate::meta::meta_basic::exports::fvar_id_get_type(dm::meta(m), tuple_var.clone())?;
     let vars: Vec<Name> = vars.iter().cloned().collect();
     bind_mut_vars_from_tuple_go_r(m, &vars, tuple_var, tuple_ty, Vec::new(), k)
 }
 
-/// `bindMutVarsFromTuple.go vars tupleVar tupleTy letFVars k`.
+/// `bindMutVarsFromTuple.go vars tupleVar tupleTy letFVars`, `k` captured from
+/// `bindMutVarsFromTuple` (the compiled function takes it first).
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.bindMutVarsFromTuple.go",
     boxed
 )]
 pub fn bind_mut_vars_from_tuple_go(
     m: &mut DoElabM<'_>,
+    k: Obj,
     vars: List<Name>,
     tuple_var: FVarId,
     tuple_ty: Expr,
     let_fvars: LArray<Expr>,
-    k: Obj,
 ) -> R<Expr> {
-    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
-    // mutable variables elaborate the same (DIFFERENCES.md).
     let vars: Vec<Name> = vars.iter().cloned().collect();
     let k: ExprK =
         std::rc::Rc::new(move |m: &mut DoElabM<'_>| Ok(Expr::from_obj(dm::run(m, &k, vec![])?)));
@@ -1340,8 +1176,6 @@ pub fn do_elem_cont_with_duplicable_cont(
     caller_info: ControlInfo,
     caller: Obj,
 ) -> R<Expr> {
-    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
-    // mutable variables elaborate the same (DIFFERENCES.md).
     with_duplicable_cont_r(
         m,
         nondup_dec,
@@ -1372,12 +1206,13 @@ pub(crate) fn with_duplicable_cont_r(
         .filter(|mv| reassigns_contains(&caller_info, &mut_var_get_id(mv)))
         .cloned()
         .collect();
+    let mut_var_names: Vec<Name> = mut_vars.iter().map(mut_var_get_id).collect();
     let join_name = mk_fresh_user_name(m, name_of(&["__do_jp"]))?;
-    // An erased variable's join parameter carries the `Erased` value; its projection rebinds below.
-    let mut mut_types = Vec::with_capacity(mut_vars.len());
-    for mv in &mut_vars {
-        mut_types.push(mut_var_state_type(dm::meta(m), mv)?);
+    let mut mut_decls = Vec::with_capacity(mut_var_names.len());
+    for n in &mut_var_names {
+        mut_decls.push(get_local_decl_from_user_name(m, n.clone())?);
     }
+    let mut_types: Vec<Expr> = mut_decls.iter().map(decl_type).collect();
     let arrows = crate::env::core_m_ops::mk_arrow_n(
         dm::core(m),
         &larray(mut_types.clone()),
@@ -1408,9 +1243,9 @@ pub(crate) fn with_duplicable_cont_r(
                 let result = get_fvar_from_user_name(m, rn.clone())?;
                 let mut e = crate::data::vocab::expr::mk_app(jp_p, result);
                 for x in &mvs {
-                    let f = get_fvar_from_user_name(m, mut_var_get_id(x))?;
-                    add_term_info_prime(m, Syntax::from_obj(x.ident().clone().into_obj()), f)?;
-                    let v = mut_var_state_value(dm::meta(m), x)?;
+                    let new_x = get_fvar_from_user_name(m, mut_var_get_id(x))?;
+                    add_term_info_prime(m, Syntax::from_obj(x.ident().clone().into_obj()), new_x)?;
+                    let v = get_fvar_from_user_name(m, mut_var_get_id(x))?;
                     e = crate::data::vocab::expr::mk_app(e, v);
                 }
                 Ok(e.into_obj())
@@ -1434,10 +1269,14 @@ pub(crate) fn with_duplicable_cont_r(
                     nondup_dec.result_name().clone(),
                     nondup_dec.result_type().clone(),
                     |m, r| {
-                        let infos: Vec<(Name, Expr)> = mut_vars
+                        let infos: Vec<(Name, Expr)> = mut_decls
                             .iter()
-                            .zip(mut_types.iter())
-                            .map(|(mv, t)| (mut_var_get_id(mv), t.clone()))
+                            .map(|d| {
+                                (
+                                    crate::data::vocab::local_context::user_name(d),
+                                    decl_type(d),
+                                )
+                            })
                             .collect();
                         dm::with_local_decls_dnd(m, infos, |m, muts| {
                             for (x, new_x) in mut_vars.iter().zip(muts.iter()) {
@@ -1451,12 +1290,7 @@ pub(crate) fn with_duplicable_cont_r(
                                 nondup_dec.clone(),
                                 &caller_info,
                             );
-                            let erased: Vec<MutVar> =
-                                mut_vars.iter().filter(|mv| mv.erased()).cloned().collect();
-                            let dk = dead.k().clone();
-                            let e = with_erased_projs_r(m, &erased, true, &move |m| {
-                                Ok(Expr::from_obj(dm::run(m, &dk, vec![])?))
-                            })?;
+                            let e = Expr::from_obj(dm::run(m, dead.k(), vec![])?);
                             let mut xs = vec![r.clone()];
                             xs.extend(muts.iter().cloned());
                             mk_lambda_fvars(m, &larray(xs), e)

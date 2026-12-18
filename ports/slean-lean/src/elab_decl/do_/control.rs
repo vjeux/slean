@@ -5,10 +5,10 @@
 
 use crate::elab_decl::dm::{self, DoElabM, R, do_fn, msg, name_of, text};
 use crate::elab_decl::do_::basic::{
-    ExprK, add_term_info_prime, bind_mut_vars_from_tuple_r, get_break_cont, get_continue_cont,
-    get_fvar_from_user_name, get_return_cont, infer_type, is_def_eq, mk_fresh_result_type_n,
-    mk_fresh_user_name, mk_lambda_fvars, mk_monad_app, mut_var_get_id, mut_var_state_type,
-    mut_var_state_value, reassigns_contains, throw_error,
+    ExprK, add_term_info_prime, bind_mut_vars_from_tuple_r, decl_to_expr, decl_type,
+    get_break_cont, get_continue_cont, get_fvar_from_user_name, get_local_decl_from_user_name,
+    get_return_cont, infer_type, is_def_eq, mk_fresh_result_type_n, mk_fresh_user_name,
+    mk_lambda_fvars, mk_monad_app, mut_var_get_id, reassigns_contains, throw_error,
 };
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LeanLazy, Obj, Value};
@@ -125,8 +125,6 @@ pub fn control_stack_state_t(
     sigma: Expr,
     base: ControlStack,
 ) -> ControlStack {
-    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
-    // mutable variables elaborate the same (DIFFERENCES.md).
     let (b, s) = (base.clone(), sigma.clone());
     let description = Closure::from_fn_local(1, move |_| {
         msg(vec![
@@ -155,9 +153,9 @@ pub fn control_stack_state_t(
         let e = Expr::from_obj(args[0].clone());
         let mut mut_exprs = Vec::with_capacity(ms.len());
         for x in ms.iter() {
-            let f = get_fvar_from_user_name(m, mut_var_get_id(x))?;
-            add_term_info_prime(m, x.ident().clone(), f)?;
-            mut_exprs.push(mut_var_state_value(dm::meta(m), x)?);
+            let defn = get_local_decl_from_user_name(m, mut_var_get_id(x))?;
+            add_term_info_prime(m, x.ident().clone(), decl_to_expr(&defn))?;
+            mut_exprs.push(decl_to_expr(&defn));
         }
         let r = crate::meta::prod_n::exports::mk_prod_mk_n(
             dm::meta(m),
@@ -243,11 +241,10 @@ pub fn control_stack_state_t_get_sigma(
     base_monad_info: MonadInfo,
     muts: LArray<MutVar>,
 ) -> R<Expr> {
-    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
-    // mutable variables elaborate the same (DIFFERENCES.md).
+    // `mutVarNames.mapM (LocalDecl.type <$> getLocalDeclFromUserName ·)`
     let mut tys = Vec::with_capacity(muts.len());
-    for mv in muts.iter() {
-        tys.push(mut_var_state_type(dm::meta(m), mv)?);
+    for n in control_stack_state_t_mut_var_names(muts).iter() {
+        tys.push(decl_type(&get_local_decl_from_user_name(m, n.clone())?));
     }
     crate::meta::prod_n::exports::mk_prod_n(dm::meta(m), larray(tys), base_monad_info.u().clone())
 }
@@ -741,8 +738,6 @@ pub fn effect_forwarder_of_cont(
     info: &ControlInfo,
     dec: DoElemCont,
 ) -> R<EffectForwarder> {
-    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
-    // mutable variables elaborate the same (DIFFERENCES.md).
     let mi = dm::ctx(m).monad_info().clone();
     let reassigned: Vec<MutVar> = dm::ctx(m)
         .mut_vars()
@@ -750,10 +745,11 @@ pub fn effect_forwarder_of_cont(
         .filter(|mv| reassigns_contains(info, &mut_var_get_id(mv)))
         .cloned()
         .collect();
+    let reassigned_names: Vec<Name> = reassigned.iter().map(mut_var_get_id).collect();
     let rho = get_return_cont(m)?.result_type().clone();
-    let mut tys = Vec::with_capacity(reassigned.len());
-    for mv in &reassigned {
-        tys.push(mut_var_state_type(dm::meta(m), mv)?);
+    let mut tys = Vec::with_capacity(reassigned_names.len());
+    for n in &reassigned_names {
+        tys.push(decl_type(&get_local_decl_from_user_name(m, n.clone())?));
     }
     let sigma = crate::meta::prod_n::exports::mk_prod_n(dm::meta(m), larray(tys), mi.u().clone())?;
     let need_early_return = info.returns_early();

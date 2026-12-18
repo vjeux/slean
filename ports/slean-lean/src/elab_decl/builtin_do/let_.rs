@@ -1,15 +1,14 @@
 //! Port of Lean v4.35.0's `src/Lean/Elab/BuiltinDo/Let.lean` (Copyright (c) 2025 Lean FRO LLC,
 //! Apache 2.0; author Sebastian Graf): `let`, `have`, reassignment, `let … ←`, `let … | …`,
-//! `let rec` and `erased` elements (the quotations build their syntax through [`crate::elab_decl::quote`]).
+//! and `let rec` elements (the quotations build their syntax through [`crate::elab_decl::quote`]).
 
 use crate::elab_decl::builtin_do::basic::elab_do_id_decl;
 use crate::elab_decl::dm::{self, DoElabM, R, name_of, text};
 use crate::elab_decl::do_::basic::{
     abstract_m, add_local_var_info, arg, check_mut_vars_for_shadowing, declare_mut_var_q,
-    declare_mut_vars_q, do_elem_cont_continue_with_unit, do_elem_cont_ensure_unit_at,
-    find_mut_var_q, get_id, mk_fresh_user_name, mk_lambda_fvars, mk_let_fvars, mk_monad_app,
-    register_mut_var_alias, throw_error, throw_error_at, throw_unless_mut_vars_declared,
-    throw_unsupported_syntax, with_erased_proj_r,
+    declare_mut_vars_q, do_elem_cont_continue_with_unit, do_elem_cont_ensure_unit_at, get_id,
+    mk_fresh_user_name, mk_lambda_fvars, mk_let_fvars, mk_monad_app, register_mut_var_alias,
+    throw_error, throw_error_at, throw_unless_mut_vars_declared, throw_unsupported_syntax,
 };
 use crate::elab_decl::do_::pattern_var::{get_let_decl_vars, is_kind};
 use crate::elab_decl::quote::{Q, pre_decl, pre_ns, tk_atom};
@@ -17,9 +16,7 @@ use lean_obj::{LArray, LeanLazy, Nat, Obj, Value};
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
 use lean_types::lean::elab::binders::{LetConfig, LetConfigApi, LetIdDeclViewApi};
 use lean_types::lean::elab::builtin_do::r#let::{LetOrReassign, LetOrReassignView};
-use lean_types::lean::elab::r#do::basic::{
-    ContextApi, DoElemCont, DoElemContApi, DoElemContKind, MutVarApi,
-};
+use lean_types::lean::elab::r#do::basic::{ContextApi, DoElemCont, DoElemContApi, DoElemContKind};
 use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
 use lean_types::{Option as LOption, OptionApi, Prod};
@@ -69,42 +66,9 @@ fn optional(s: &Syntax, n: usize, i: u64) -> Result<Option<Syntax>, ()> {
 /// `LetOrReassign.getLetMutTk? letOrReassign`.
 #[lean_obj::lean_export("Lean.Elab.Do.LetOrReassign.getLetMutTk?", boxed)]
 pub fn let_or_reassign_get_let_mut_tk_q(let_or_reassign: &LetOrReassign) -> LOption<Syntax> {
-    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
-    // mutable variables elaborate the same (DIFFERENCES.md).
     match let_or_reassign.view() {
-        LetOrReassignView::Let { mut_tk_q, .. } => mut_tk_q.clone(),
+        LetOrReassignView::Let { mut_tk_q } => mut_tk_q.clone(),
         _ => LOption::none(),
-    }
-}
-
-/// `LetOrReassign.isErasedDecl letOrReassign`.
-#[lean_obj::lean_export("Lean.Elab.Do.LetOrReassign.isErasedDecl", boxed)]
-pub fn let_or_reassign_is_erased_decl(let_or_reassign: &LetOrReassign) -> bool {
-    match let_or_reassign.view() {
-        LetOrReassignView::Let { erased, .. } => erased,
-        _ => false,
-    }
-}
-
-/// `isErased letOrReassign vars`: the declaration binds an erased variable.
-#[lean_obj::lean_export("Lean.Elab.Do.isErased", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, void), red_arg_boxed)]
-pub fn is_erased(
-    m: &mut DoElabM<'_>,
-    let_or_reassign: &LetOrReassign,
-    vars: &LArray<TSyntax>,
-) -> R<bool> {
-    match let_or_reassign.view() {
-        LetOrReassignView::Let { erased, .. } => Ok(erased),
-        LetOrReassignView::Reassign => {
-            let Some(v) = vars.iter().next() else {
-                return Ok(false);
-            };
-            match find_mut_var_q(m, &get_id(v))?.get() {
-                Some(mv) => Ok(mv.erased()),
-                None => Ok(false),
-            }
-        }
-        _ => Ok(false),
     }
 }
 
@@ -115,31 +79,8 @@ pub fn let_or_reassign_check_mut_vars(
     let_or_reassign: &LetOrReassign,
     vars: &LArray<TSyntax>,
 ) -> R<()> {
-    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
-    // mutable variables elaborate the same (DIFFERENCES.md).
     match let_or_reassign.view() {
-        LetOrReassignView::Reassign => {
-            throw_unless_mut_vars_declared(m, vars)?;
-            // Reassigning an erased variable wraps its value, which only the single-variable form
-            // can do.
-            if vars.len() != 1 {
-                for v in vars.iter() {
-                    let erased = match find_mut_var_q(m, &get_id(v))?.get() {
-                        Some(mv) => mv.erased(),
-                        None => false,
-                    };
-                    if erased {
-                        let msg = dm::msg(vec![
-                            text("an erased variable takes a plain reassignment, as in `"),
-                            crate::data::vocab::message::message_of_name(get_id(v)),
-                            text(" := e`"),
-                        ]);
-                        return throw_error_at(m, v, msg);
-                    }
-                }
-            }
-            Ok(())
-        }
+        LetOrReassignView::Reassign => throw_unless_mut_vars_declared(m, vars),
         _ => check_mut_vars_for_shadowing(m, vars),
     }
 }
@@ -159,8 +100,45 @@ pub fn let_or_reassign_register_reassign_alias_info(
     Ok(())
 }
 
+/// `elabDoLetOrReassignWith hint letOrReassign vars k elabBody`: `k` with `vars` declared
+/// (`let mut`) or reassigned, elaborated through syntax by `elabBody` (`doElabToSyntax`). The
+/// caller checks the variables (`letOrReassign.checkMutVars vars`).
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoLetOrReassignWith", boxed)]
+pub fn elab_do_let_or_reassign_with(
+    m: &mut DoElabM<'_>,
+    hint: lean_types::lean::message::MessageData,
+    let_or_reassign: LetOrReassign,
+    vars: LArray<TSyntax>,
+    k: Obj,
+    elab_body: Obj,
+) -> R<Expr> {
+    let mut_tk_q = let_or_reassign_get_let_mut_tk_q(&let_or_reassign);
+    let elab_cont = move |m: &mut DoElabM<'_>| {
+        let (l2, v2, k2) = (let_or_reassign.clone(), vars.clone(), k.clone());
+        let body = dm::do_fn(0, move |m, _| {
+            let_or_reassign_register_reassign_alias_info(m, &l2, &v2)?;
+            dm::run(m, &k2, vec![])
+        });
+        Ok(Expr::from_obj(declare_mut_vars_q(
+            m,
+            &mut_tk_q,
+            vars.clone(),
+            body.into_obj(),
+        )?))
+    };
+    Ok(Expr::from_obj(
+        crate::elab_decl::do_::basic::do_elab_to_syntax_r(
+            m,
+            hint,
+            elab_cont,
+            move |m, body| dm::run(m, &elab_body, vec![body.into_obj()]),
+            &Syntax::missing(),
+        )?,
+    ))
+}
+
 /// `elabWithReassignments letOrReassign vars k`: `k` with `vars` declared (`let mut`) or
-/// reassigned, erased variables projected.
+/// reassigned.
 #[lean_obj::lean_export("Lean.Elab.Do.elabWithReassignments", boxed)]
 pub fn elab_with_reassignments(
     m: &mut DoElabM<'_>,
@@ -168,8 +146,6 @@ pub fn elab_with_reassignments(
     vars: LArray<TSyntax>,
     k: Obj,
 ) -> R<Expr> {
-    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
-    // mutable variables elaborate the same (DIFFERENCES.md).
     elab_with_reassignments_r(
         m,
         let_or_reassign,
@@ -185,40 +161,24 @@ pub(crate) fn elab_with_reassignments_r(
     k: crate::elab_decl::do_::basic::ExprK,
 ) -> R<Expr> {
     let mut_tk_q = let_or_reassign_get_let_mut_tk_q(&let_or_reassign);
-    let erased_decl = let_or_reassign_is_erased_decl(&let_or_reassign);
     let (l2, v2) = (let_or_reassign.clone(), vars.clone());
     let body = dm::do_fn(0, move |m, _| {
         let_or_reassign_register_reassign_alias_info(m, &l2, &v2)?;
-        if is_erased(m, &l2, &v2)? {
-            // `vars.foldr (init := k) withErasedProj`
-            let vs: Vec<TSyntax> = v2.iter().cloned().collect();
-            Ok(erased_projs(m, &vs, &k)?.into_obj())
-        } else {
-            Ok(k(m)?.into_obj())
-        }
+        Ok(k(m)?.into_obj())
     });
     Ok(Expr::from_obj(declare_mut_vars_q(
         m,
         &mut_tk_q,
         vars,
-        erased_decl,
         body.into_obj(),
     )?))
 }
 
-fn erased_projs(
-    m: &mut DoElabM<'_>,
-    vs: &[TSyntax],
-    k: &crate::elab_decl::do_::basic::ExprK,
-) -> R<Expr> {
-    match vs.split_first() {
-        None => k(m),
-        Some((v, rest)) => with_erased_proj_r(m, v.clone(), true, |m| erased_projs(m, rest, k)),
-    }
-}
-
 /// `checkLetConfigInDo config` (private).
-#[lean_obj::lean_export("_private.Lean.Elab.BuiltinDo.Let.0.Lean.Elab.Do.checkLetConfigInDo", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.BuiltinDo.Let.0.Lean.Elab.Do.checkLetConfigInDo",
+    boxed
+)]
 pub fn check_let_config_in_do(m: &mut DoElabM<'_>, config: &LetConfig) -> R<()> {
     if config.postpone_value() {
         return throw_error(m, text("`+postponeValue` is not supported in `do` blocks"));
@@ -240,20 +200,12 @@ pub fn elab_do_let_or_reassign(
     tk: Syntax,
     dec: DoElemCont,
 ) -> R<Expr> {
-    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
-    // mutable variables elaborate the same (DIFFERENCES.md).
     check_let_config_in_do(m, &config)?;
     let vars = get_let_decl_vars(dm::term(m), decl.clone())?;
     let_or_reassign_check_mut_vars(m, &let_or_reassign, &vars)?;
     let dec = do_elem_cont_ensure_unit_at(m, dec, &tk)?;
-    let is_erased_ = is_erased(m, &let_or_reassign, &vars)?;
     // Some decl preprocessing on the patterns and expected types:
     let decl = push_type_into_reassignment(dm::term(m), &let_or_reassign, decl)?;
-    let decl = if is_erased_ {
-        wrap_erased_decl(m, decl)?
-    } else {
-        decl
-    };
     let gamma = dm::ctx(m).do_block_result_type().clone();
     let m_gamma = mk_monad_app(m, gamma)?;
     let d = raw(&decl);
@@ -562,71 +514,71 @@ pub fn elab_do_let_or_reassign(
             ])
         })?;
     }
-    let cont_k = {
-        let dec = dec.clone();
-        std::rc::Rc::new(move |m: &mut DoElabM<'_>| do_elem_cont_continue_with_unit(m, dec.clone()))
-            as crate::elab_decl::do_::basic::ExprK
-    };
     dm::with_let_decl(m, id_name, ty, val.clone(), nondep, kind, |m, x| {
         add_local_var_info(m, id.clone(), x.clone())?;
-        match config.eq_q().get() {
-            None => {
-                let body = elab_with_reassignments_r(
-                    m,
-                    let_or_reassign.clone(),
-                    vars.clone(),
-                    cont_k.clone(),
-                )?;
-                if config.zeta() {
-                    let abs = abstract_m(m, body, &LArray::new().push(x))?;
-                    Ok(slean_leanobj::instantiate::instantiate1(&abs, &val))
-                } else {
-                    mk_let_fvars(m, &LArray::new().push(x), body, config.used_only(), false)
-                }
-            }
-            Some(h) => {
-                let h = h.clone();
-                let h_ty =
-                    crate::meta::app_builder::exports::mk_eq(dm::meta(m), x.clone(), val.clone())?;
-                let refl = crate::meta::app_builder::exports::mk_eq_refl(dm::meta(m), x.clone())?;
-                dm::with_let_decl(m, get_id(&h), h_ty, refl, true, 0, |m, h_p| {
-                    add_local_var_info(m, h.clone(), h_p.clone())?;
-                    let body = elab_with_reassignments_r(
-                        m,
-                        let_or_reassign.clone(),
-                        vars.clone(),
-                        cont_k.clone(),
-                    )?;
-                    if config.zeta() {
-                        let abs = abstract_m(m, body, &LArray::new().push(x.clone()).push(h_p))?;
-                        let refl_val = crate::meta::app_builder::exports::mk_eq_refl(
-                            dm::meta(m),
-                            val.clone(),
-                        )?;
-                        Ok(slean_leanobj::instantiate::instantiate_rev(
-                            &abs,
-                            &LArray::new().push(val.clone()).push(refl_val),
-                        ))
-                    } else if nondep {
-                        let f = mk_lambda_fvars(m, &LArray::new().push(x.clone()).push(h_p), body)?;
-                        let refl_val = crate::meta::app_builder::exports::mk_eq_refl(
-                            dm::meta(m),
-                            val.clone(),
-                        )?;
-                        Ok(crate::data::vocab::expr::mk_app2(f, val.clone(), refl_val))
-                    } else {
-                        mk_let_fvars(
-                            m,
-                            &LArray::new().push(x.clone()).push(h_p),
-                            body,
-                            config.used_only(),
-                            false,
-                        )
-                    }
-                })
+        let (config, dec, val) = (config.clone(), dec.clone(), val.clone());
+        let body_k: crate::elab_decl::do_::basic::ExprK =
+            std::rc::Rc::new(move |m: &mut DoElabM<'_>| {
+                elab_do_let_id_decl_body(m, &config, &dec, &x, &val, nondep)
+            });
+        elab_with_reassignments_r(m, let_or_reassign.clone(), vars.clone(), body_k)
+    })
+}
+
+/// The body of `elabDoLetOrReassign`'s `letIdDecl` case, inside `elabWithReassignments`:
+/// `match config.eq? with …` over the `let` binding `x := val`.
+fn elab_do_let_id_decl_body(
+    m: &mut DoElabM<'_>,
+    config: &LetConfig,
+    dec: &DoElemCont,
+    x: &Expr,
+    val: &Expr,
+    nondep: bool,
+) -> R<Expr> {
+    let x = x.clone();
+    match config.eq_q().get() {
+        None => {
+            let body = do_elem_cont_continue_with_unit(m, dec.clone())?;
+            if config.zeta() {
+                let abs = abstract_m(m, body, &LArray::new().push(x))?;
+                Ok(slean_leanobj::instantiate::instantiate1(&abs, val))
+            } else {
+                mk_let_fvars(m, &LArray::new().push(x), body, config.used_only(), false)
             }
         }
-    })
+        Some(h) => {
+            let h = h.clone();
+            let h_ty =
+                crate::meta::app_builder::exports::mk_eq(dm::meta(m), x.clone(), val.clone())?;
+            let refl = crate::meta::app_builder::exports::mk_eq_refl(dm::meta(m), x.clone())?;
+            dm::with_let_decl(m, get_id(&h), h_ty, refl, true, 0, |m, h_p| {
+                add_local_var_info(m, h.clone(), h_p.clone())?;
+                let body = do_elem_cont_continue_with_unit(m, dec.clone())?;
+                if config.zeta() {
+                    let abs = abstract_m(m, body, &LArray::new().push(x.clone()).push(h_p))?;
+                    let refl_val =
+                        crate::meta::app_builder::exports::mk_eq_refl(dm::meta(m), val.clone())?;
+                    Ok(slean_leanobj::instantiate::instantiate_rev(
+                        &abs,
+                        &LArray::new().push(val.clone()).push(refl_val),
+                    ))
+                } else if nondep {
+                    let f = mk_lambda_fvars(m, &LArray::new().push(x.clone()).push(h_p), body)?;
+                    let refl_val =
+                        crate::meta::app_builder::exports::mk_eq_refl(dm::meta(m), val.clone())?;
+                    Ok(crate::data::vocab::expr::mk_app2(f, val.clone(), refl_val))
+                } else {
+                    mk_let_fvars(
+                        m,
+                        &LArray::new().push(x.clone()).push(h_p),
+                        body,
+                        config.used_only(),
+                        false,
+                    )
+                }
+            })
+        }
+    }
 }
 
 /// `getLetConfigAndCheckMut letConfigStx mutTk? initConfig` (private).
@@ -666,8 +618,6 @@ fn let_config(nondep: bool) -> LetConfig {
 )]
 #[lean_obj::lean_export("Lean.Elab.Do.elabDoLet", boxed)]
 pub fn elab_do_let(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
-    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
-    // mutable variables elaborate the same (DIFFERENCES.md).
     // `(doLet| let%$tk $[mut%$mutTk?]? $config:letConfig $decl:letDecl)`
     let s = raw(&stx);
     if !(is_kind(&s, &K_DO_LET)
@@ -683,7 +633,7 @@ pub fn elab_do_let(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr
     let mut_tk_q = LOption::from_option(mut_tk_q);
     let config = get_let_config_and_check_mut(m, t(arg(&s, 2)), &mut_tk_q, let_config(false))?;
     let l = <LetOrReassign as lean_types::lean::elab::builtin_do::r#let::LetOrReassignApi>::r#let(
-        mut_tk_q, false,
+        mut_tk_q,
     );
     elab_do_let_or_reassign(m, config, l, t(arg(&s, 3)), tk, dec)
 }
@@ -710,36 +660,17 @@ pub fn elab_do_have(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Exp
     elab_do_let_or_reassign(m, config, l, t(arg(&s, 2)), tk, dec)
 }
 
-/// `elabDoLetArrow`: `let $[mut]? $cfg x ← e` and `let _ ← e`; other pattern binds reach the
-/// compiled original.
-#[lean_obj::builtin_do_elem_elab(
-    "Lean.Parser.Term.doLetArrow",
-    decl = "Lean.Elab.Do.elabDoLetArrow",
-    lean_src = "Lean/Elab/BuiltinDo/Let.lean:257"
-)]
-#[lean_obj::lean_export("Lean.Elab.Do.elabDoLetArrow", boxed)]
-pub fn elab_do_let_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
-    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
-    // mutable variables elaborate the same (DIFFERENCES.md).
-    // `(doLetArrow| let%$tk $[mut%$mutTk?]? $cfg:letConfig $decl)`
-    let s = raw(&stx);
-    if !(is_kind(&s, &K_DO_LET_ARROW) && is_kind(&arg(&s, 2), &K_LET_CONFIG)) {
-        return throw_unsupported_syntax();
-    }
-    let Ok(mut_tk_q) = optional(&arg(&s, 1), 1, 0) else {
-        return throw_unsupported_syntax();
-    };
-    let (tk, cfg, decl) = (arg(&s, 0), arg(&s, 2), arg(&s, 3));
-    let mut_tk_q = LOption::from_option(mut_tk_q);
-    let config = get_let_config_and_check_mut(m, t(cfg.clone()), &mut_tk_q, let_config(false))?;
-    check_let_config_in_do(m, &config)?;
-    if config.nondep() || config.used_only() || config.zeta() || config.eq_q().get().is_some() {
-        return throw_error_at(
-            m,
-            &cfg,
-            text("configuration options are not supported with `←`"),
-        );
-    }
+/// `elabDoArrow letOrReassign stx tk dec`: the `doIdDecl` or `doPatDecl` of a `let … ← e`
+/// (`letOrReassign = .let mutTk?`) or a reassignment `x ← e` (`.reassign`).
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoArrow", boxed)]
+pub fn elab_do_arrow(
+    m: &mut DoElabM<'_>,
+    let_or_reassign: LetOrReassign,
+    stx: TSyntax,
+    tk: &Syntax,
+    dec: DoElemCont,
+) -> R<Expr> {
+    let decl = raw(&stx);
     // `(doIdDecl| $x:ident $[: $xType?]? ← $rhs)`
     if is_kind(&decl, &K_DO_ID_DECL) && is_kind(&arg(&decl, 0), &K_IDENT) {
         let Ok(x_type_q) = opt_type(&arg(&decl, 1)) else {
@@ -747,8 +678,26 @@ pub fn elab_do_let_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> 
         };
         let x = t(arg(&decl, 0));
         let rhs = t(arg(&decl, 3));
-        check_mut_vars_for_shadowing(m, &LArray::new().push(x.clone()))?;
-        let dec = do_elem_cont_ensure_unit_at(m, dec, &tk)?;
+        let_or_reassign_check_mut_vars(m, &let_or_reassign, &LArray::new().push(x.clone()))?;
+        let dec = do_elem_cont_ensure_unit_at(m, dec, tk)?;
+        // For plain variable reassignment, we know the expected type of the reassigned variable
+        // and propagate it eagerly via type ascription if the user hasn't provided one
+        // themselves:
+        let x_type_q = match (let_or_reassign.view(), x_type_q) {
+            (LetOrReassignView::Reassign, None) => {
+                let decl =
+                    crate::elab_decl::do_::basic::get_local_decl_from_user_name(m, get_id(&x))?;
+                Some(Syntax::from_obj(
+                    crate::elab::term::term_elab_m::expr_to_syntax(
+                        dm::term(m),
+                        crate::elab_decl::do_::basic::decl_type(&decl),
+                    )?
+                    .into_obj(),
+                ))
+            }
+            (_, x_type_q) => x_type_q,
+        };
+        let mut_tk_q = let_or_reassign_get_let_mut_tk_q(&let_or_reassign);
         let kind = dec.kind();
         let (x2, d2) = (x.clone(), dec.clone());
         let k = dm::do_fn(0, move |m, _| {
@@ -756,7 +705,7 @@ pub fn elab_do_let_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> 
             let inner = dm::do_fn(0, move |m, _| {
                 Ok(do_elem_cont_continue_with_unit(m, d3.clone())?.into_obj())
             });
-            declare_mut_var_q(m, &mut_tk_q, x2.clone(), false, inner.into_obj())
+            declare_mut_var_q(m, &mut_tk_q, x2.clone(), inner.into_obj())
         });
         return elab_do_id_decl(
             m,
@@ -780,7 +729,7 @@ pub fn elab_do_let_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> 
         let pattern = arg(&arg(&decl, 0), 0);
         let n = mk_fresh_user_name(m, name_of(&["__x"]))?;
         let x = slean_init::core_data::init::meta::defs::mk_ident_from(&pattern, n, false);
-        let dec = do_elem_cont_ensure_unit_at(m, dec, &tk)?;
+        let dec = do_elem_cont_ensure_unit_at(m, dec, tk)?;
         let kind = dec.kind();
         let d2 = dec.clone();
         let k = dm::do_fn(0, move |m, _| {
@@ -788,14 +737,13 @@ pub fn elab_do_let_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> 
         });
         return elab_do_id_decl(m, x, pat_type_q, rhs, k.into_obj(), kind);
     }
-    // No `ensureUnitAt` here: the else form swallows the rest of the block into `rest?`, so the
-    // element keeps `dec`'s result type.
     // `(doPatDecl| $pattern:term $[: $patType?]? ← $rhs $[| $otherwise? $(rest?)?]?)`
     let pattern = arg(&decl, 0);
     let tail = arg(&decl, 4);
     let (otherwise_q, rest_q) = if slean_init::core_data::init::meta::defs::syntax_is_none(&tail) {
         (None, None)
     } else if matches_null(&tail, 3) {
+        // `let rest? := rest?.join`
         let rest = slean_init::core_data::init::prelude::syntax_get_optional_q(&arg(&tail, 2));
         (Some(arg(&tail, 1)), rest.get().cloned())
     } else {
@@ -806,21 +754,32 @@ pub fn elab_do_let_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> 
     let x2 = raw(&x);
     let k = dm::do_fn(0, move |m, _| {
         let q = Q::of_core(dm::core_ctx(m));
-        let mut_node = q.null(
-            mut_tk_q
-                .get()
-                .map(|tk| vec![tk_atom(tk, "mut")])
-                .unwrap_or_default(),
-        );
-        let config = q.node(K_LET_CONFIG.get(), vec![q.null(vec![])]);
-        let elem = match &otherwise_q {
+        let config = || q.node(K_LET_CONFIG.get(), vec![q.null(vec![])]);
+        let let_pat_decl = || {
+            q.node(
+                K_LET_PAT_DECL.get(),
+                vec![
+                    pattern.clone(),
+                    q.null(vec![]),
+                    q.null(vec![]),
+                    q.atom(":="),
+                    x2.clone(),
+                ],
+            )
+        };
+        let elem = match (let_or_reassign.view(), &otherwise_q) {
             // `(doElem| let $[mut%$mutTk?]? $pattern:term := $x | $otherwise $(rest?)?)`
-            Some(otherwise) => q.node(
+            (LetOrReassignView::Let { mut_tk_q }, Some(otherwise)) => q.node(
                 K_DO_LET_ELSE.get(),
                 vec![
                     q.atom("let"),
-                    mut_node,
-                    config,
+                    q.null(
+                        mut_tk_q
+                            .get()
+                            .map(|tk| vec![tk_atom(tk, "mut")])
+                            .unwrap_or_default(),
+                    ),
+                    config(),
                     pattern.clone(),
                     q.atom(":="),
                     x2.clone(),
@@ -830,34 +789,48 @@ pub fn elab_do_let_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> 
                 ],
             ),
             // `(doElem| let $[mut%$mutTk?]? $pattern:term := $x)`
-            None => q.node(
+            (LetOrReassignView::Let { mut_tk_q }, None) => q.node(
                 K_DO_LET.get(),
                 vec![
                     q.atom("let"),
-                    mut_node,
-                    config,
-                    q.node(
-                        K_LET_DECL.get(),
-                        vec![q.node(
-                            K_LET_PAT_DECL.get(),
-                            vec![
-                                pattern.clone(),
-                                q.null(vec![]),
-                                q.null(vec![]),
-                                q.atom(":="),
-                                x2.clone(),
-                            ],
-                        )],
+                    q.null(
+                        mut_tk_q
+                            .get()
+                            .map(|tk| vec![tk_atom(tk, "mut")])
+                            .unwrap_or_default(),
                     ),
+                    config(),
+                    q.node(K_LET_DECL.get(), vec![let_pat_decl()]),
                 ],
             ),
+            (LetOrReassignView::Have, Some(_)) => return throw_unsupported_syntax(),
+            // `(doElem| have $pattern:term := $x)`
+            (LetOrReassignView::Have, None) => q.node(
+                K_DO_HAVE.get(),
+                vec![
+                    q.atom("have"),
+                    config(),
+                    q.node(K_LET_DECL.get(), vec![let_pat_decl()]),
+                ],
+            ),
+            (LetOrReassignView::Reassign, _) => {
+                // otherwise? is always `none`, because there is no `doReassignElse`
+                if rest_q.is_some() {
+                    return crate::elab_decl::do_::basic::throw_error(
+                        m,
+                        text("reassignment with `|` (i.e., \"else clause\") is not supported"),
+                    );
+                }
+                // `(doElem| $pattern:term := $x)`
+                q.node(K_DO_REASSIGN.get(), vec![let_pat_decl()])
+            }
+            (LetOrReassignView::_Phantom(..), _) => unreachable!(),
         };
         Ok(crate::elab_decl::do_::basic::elab_do_elem(m, t(elem), dec.clone(), true)?.into_obj())
     });
-    // Unlike the two forms above, this `elabDoIdDecl` call passes no `kind` (Let.lean:278), so
-    // its continuation is `elabDoIdDecl`'s default `.nonDuplicable`: an `if` or `match` on the
-    // right-hand side shares it through a `__do_jp` join point instead of copying it into each
-    // branch.
+    // This `elabDoIdDecl` call passes no `kind`, so its continuation is `elabDoIdDecl`'s default
+    // `.nonDuplicable`: an `if` or `match` on the right-hand side shares it through a `__do_jp`
+    // join point instead of copying it into each branch.
     elab_do_id_decl(
         m,
         x,
@@ -866,6 +839,39 @@ pub fn elab_do_let_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> 
         k.into_obj(),
         DoElemContKind::NonDuplicable,
     )
+}
+
+/// `elabDoLetArrow`: `let $[mut]? $cfg decl` with a `←` declaration.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doLetArrow",
+    decl = "Lean.Elab.Do.elabDoLetArrow",
+    lean_src = "Lean/Elab/BuiltinDo/Let.lean:257"
+)]
+#[lean_obj::lean_export("Lean.Elab.Do.elabDoLetArrow", boxed)]
+pub fn elab_do_let_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
+    // `(doLetArrow| let%$tk $[mut%$mutTk?]? $cfg:letConfig $decl)`
+    let s = raw(&stx);
+    if !(is_kind(&s, &K_DO_LET_ARROW) && is_kind(&arg(&s, 2), &K_LET_CONFIG)) {
+        return throw_unsupported_syntax();
+    }
+    let Ok(mut_tk_q) = optional(&arg(&s, 1), 1, 0) else {
+        return throw_unsupported_syntax();
+    };
+    let (tk, cfg, decl) = (arg(&s, 0), arg(&s, 2), arg(&s, 3));
+    let mut_tk_q = LOption::from_option(mut_tk_q);
+    let config = get_let_config_and_check_mut(m, t(cfg.clone()), &mut_tk_q, let_config(false))?;
+    check_let_config_in_do(m, &config)?;
+    if config.nondep() || config.used_only() || config.zeta() || config.eq_q().get().is_some() {
+        return throw_error_at(
+            m,
+            &cfg,
+            text("configuration options are not supported with `←`"),
+        );
+    }
+    let l = <LetOrReassign as lean_types::lean::elab::builtin_do::r#let::LetOrReassignApi>::r#let(
+        mut_tk_q,
+    );
+    elab_do_arrow(m, l, t(decl), &tk, dec)
 }
 
 // ---- Quotation-built declarations (`crate::elab_decl::quote`). ----
@@ -1066,42 +1072,6 @@ pub fn push_type_into_reassignment(
     impossible(m, &d)
 }
 
-/// `wrapErasedDecl decl` (private): an erased binding `x : t := e` as
-/// `x : Erased t := Erased.mk e`.
-#[lean_obj::lean_export(
-    "_private.Lean.Elab.BuiltinDo.Let.0.Lean.Elab.Do.wrapErasedDecl",
-    boxed
-)]
-pub fn wrap_erased_decl(m: &mut DoElabM<'_>, decl: TSyntax) -> R<TSyntax> {
-    let Some((x, t_q, e)) = match_let_id_decl(&raw(&decl)) else {
-        return throw_unsupported_syntax();
-    };
-    let q = Q::of_core(dm::core_ctx(m));
-    let erased_mk = || {
-        q.ident(
-            "Erased.mk",
-            name_of(&["Erased", "mk"]),
-            vec![pre_decl("Erased.mk")],
-        )
-    };
-    let new = match t_q {
-        // `(letDecl| $x:ident : Erased $t := Erased.mk ($e : $t))`
-        Some(t_) => {
-            let erased = q.ident(
-                "Erased",
-                name_of(&["Erased"]),
-                vec![pre_decl("Erased"), pre_ns("Erased")],
-            );
-            let ty = q_app(&q, erased, vec![t_.clone()]);
-            let value = q_app(&q, erased_mk(), vec![q.type_ascription(e, t_, LET_NS)]);
-            q_let_id_decl(&q, x, Some(ty), value)
-        }
-        // `(letDecl| $x:ident := Erased.mk $e)`
-        None => q_let_id_decl(&q, x, None, q_app(&q, erased_mk(), vec![e])),
-    };
-    Ok(t(q.node(K_LET_DECL.get(), vec![new])))
-}
-
 static K_DO_LET_ELSE: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "doLetElse"]));
 static K_DO_REASSIGN: LeanLazy<Name> =
@@ -1274,8 +1244,6 @@ fn q_pure_unit_seq(q: &Q) -> Syntax {
 )]
 #[lean_obj::lean_export("Lean.Elab.Do.elabDoLetElse", boxed)]
 pub fn elab_do_let_else(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
-    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
-    // mutable variables elaborate the same (DIFFERENCES.md).
     use lean_types::lean::elab::builtin_do::r#let::LetOrReassignApi;
     // `(doLetElse| let $[mut%$mutTk?]? $cfg:letConfig $pattern := $rhs | $otherwise $(body?)?)`
     let s = raw(&stx);
@@ -1292,7 +1260,7 @@ pub fn elab_do_let_else(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R
     let mut_tk_q = LOption::from_option(mut_tk_q);
     let config = get_let_config_and_check_mut(m, t(cfg), &mut_tk_q, let_config(false))?;
     check_let_config_in_do(m, &config)?;
-    let let_or_reassign = LetOrReassign::r#let(mut_tk_q.clone(), false);
+    let let_or_reassign = LetOrReassign::r#let(mut_tk_q.clone());
     let vars =
         crate::elab_decl::do_::pattern_var::get_pattern_vars_ex(dm::term(m), t(pattern.clone()))?;
     let_or_reassign_check_mut_vars(m, &let_or_reassign, &vars)?;
@@ -1371,262 +1339,15 @@ pub fn elab_do_let_else(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R
 )]
 #[lean_obj::lean_export("Lean.Elab.Do.elabDoReassignArrow", boxed)]
 pub fn elab_do_reassign_arrow(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
-    // version-diff 4.34..4.35 (V4_35): v4.35 adds the experimental `erased` mutable variables; other
-    // mutable variables elaborate the same (DIFFERENCES.md).
+    use lean_types::lean::elab::builtin_do::r#let::LetOrReassignApi;
     let s = raw(&stx);
     if !is_kind(&s, &K_DO_REASSIGN_ARROW) {
         return throw_unsupported_syntax();
     }
-    let d = arg(&s, 0);
-    // `(doReassignArrow| $x:ident $[: $t?]? ← $rhs)`
-    if is_kind(&d, &K_DO_ID_DECL) && is_kind(&arg(&d, 0), &K_IDENT) {
-        let Ok(t_q) = opt_type(&arg(&d, 1)) else {
-            return throw_unsupported_syntax();
-        };
-        let (x, rhs) = (arg(&d, 0), arg(&d, 3));
-        crate::elab_decl::do_::basic::throw_unless_mut_var_declared(m, &t(x.clone()))?;
-        // Pin the variable's declared type on the bind, so a type error blames the action.
-        let ty = match t_q {
-            Some(ty) => ty,
-            None => {
-                let id = slean_init::core_data::init::prelude::syntax_get_id(&x);
-                let ld = crate::meta::basic_misc::exports::get_local_decl_from_user_name(
-                    dm::meta(m),
-                    id,
-                )?;
-                let ty = crate::data::vocab::local_context::ty(&ld);
-                Syntax::from_obj(
-                    crate::elab::term::term_elab_m::expr_to_syntax(dm::term(m), ty)?.into_obj(),
-                )
-            }
-        };
-        let n = mk_fresh_user_name(m, name_of(&["__x"]))?;
-        let y = slean_init::core_data::init::meta::defs::mk_ident_from(&x, n, false);
-        // `(doElem| $x:ident := $y)`
-        let q = Q::of_core(dm::core_ctx(m));
-        let elem = q.node(
-            K_DO_REASSIGN.get(),
-            vec![q.node(
-                K_LET_ID_DECL_NO_BINDERS.get(),
-                vec![
-                    q.node(K_LET_ID.get(), vec![x]),
-                    q.null(vec![]),
-                    q.null(vec![]),
-                    q.atom(":="),
-                    raw(&y),
-                ],
-            )],
-        );
-        let kind = dec.kind();
-        let k = dm::do_fn(0, move |m, _| {
-            Ok(
-                crate::elab_decl::do_::basic::elab_do_elem(m, t(elem.clone()), dec.clone(), true)?
-                    .into_obj(),
-            )
-        });
-        return elab_do_id_decl(m, y, LOption::some(t(ty)), t(rhs), k.into_obj(), kind);
+    let decl = arg(&s, 0);
+    // `(doReassignArrow| $decl:doIdDecl)` and `(doReassignArrow| $decl:doPatDecl)`
+    if is_kind(&decl, &K_DO_ID_DECL) || is_kind(&decl, &K_DO_PAT_DECL) {
+        return elab_do_arrow(m, LetOrReassign::reassign(), t(decl.clone()), &decl, dec);
     }
-    // `(doReassignArrow| $pat:term $[: $t?]? ← $rhs $[| $otherwise? $(rest?)?]?)`
-    if !is_kind(&d, &K_DO_PAT_DECL) {
-        return throw_unsupported_syntax();
-    }
-    let Ok(t_q) = opt_type(&arg(&d, 1)) else {
-        return throw_unsupported_syntax();
-    };
-    let (pat, rhs, tail) = (arg(&d, 0), arg(&d, 3), arg(&d, 4));
-    let (otherwise_none, rest_none) =
-        if slean_init::core_data::init::meta::defs::syntax_is_none(&tail) {
-            (true, true)
-        } else if matches_null(&tail, 3) {
-            (
-                false,
-                slean_init::core_data::init::prelude::syntax_get_optional_q(&arg(&tail, 2))
-                    .get()
-                    .is_none(),
-            )
-        } else {
-            return throw_unsupported_syntax();
-        };
-    if !(otherwise_none && rest_none) {
-        return crate::elab_decl::do_::basic::throw_error(
-            m,
-            text("reassignment with `|` (i.e., \"else clause\") is not supported"),
-        );
-    }
-    let n = mk_fresh_user_name(m, name_of(&["__x"]))?;
-    let y = slean_init::core_data::init::meta::defs::mk_ident_from(&pat, n, false);
-    // `(doElem| $pat:term := $y)`
-    let q = Q::of_core(dm::core_ctx(m));
-    let elem = q.node(
-        K_DO_REASSIGN.get(),
-        vec![q.node(
-            K_LET_PAT_DECL.get(),
-            vec![pat, q.null(vec![]), q.null(vec![]), q.atom(":="), raw(&y)],
-        )],
-    );
-    let kind = dec.kind();
-    let k = dm::do_fn(0, move |m, _| {
-        Ok(
-            crate::elab_decl::do_::basic::elab_do_elem(m, t(elem.clone()), dec.clone(), true)?
-                .into_obj(),
-        )
-    });
-    elab_do_id_decl(
-        m,
-        y,
-        LOption::from_option(t_q.map(t)),
-        t(rhs),
-        k.into_obj(),
-        kind,
-    )
-}
-
-static K_DO_ERASED: LeanLazy<Name> =
-    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "doErased"]));
-static K_DO_ERASED_ARROW: LeanLazy<Name> =
-    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "doErasedArrow"]));
-
-/// `elabDoErased`: `erased $[mut]? x $[: t]? := e`, a verification-only `let`.
-#[lean_obj::builtin_do_elem_elab(
-    "Lean.Parser.Term.doErased",
-    decl = "Lean.Elab.Do.elabDoErased",
-    lean_src = "Lean/Elab/BuiltinDo/Let.lean:198"
-)]
-#[lean_obj::lean_export("Lean.Elab.Do.elabDoErased", boxed)]
-pub fn elab_do_erased(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<Expr> {
-    use lean_types::lean::elab::builtin_do::r#let::LetOrReassignApi;
-    // `(doErased| erased%$tk $[mut%$mutTk?]? $x:ident $[: $t?]? := $e)`
-    let s = raw(&stx);
-    if !is_kind(&s, &K_DO_ERASED) {
-        return throw_unsupported_syntax();
-    }
-    let tk = arg(&s, 0);
-    let Ok(mut_tk_q) = optional(&arg(&s, 1), 1, 0) else {
-        return throw_unsupported_syntax();
-    };
-    let d = arg(&s, 2);
-    let x = arg(&arg(&d, 0), 0);
-    if !(is_kind(&d, &K_LET_ID_DECL_NO_BINDERS)
-        && is_kind(&arg(&d, 0), &K_LET_ID)
-        && is_kind(&x, &K_IDENT)
-        && matches_null(&arg(&d, 1), 0))
-    {
-        return throw_unsupported_syntax();
-    }
-    let Ok(t_q) = opt_type(&arg(&d, 2)) else {
-        return throw_unsupported_syntax();
-    };
-    // `(letDecl| $x:ident $[: $t?]? := $e)`
-    let q = Q::of_core(dm::core_ctx(m));
-    let decl = q.node(
-        K_LET_DECL.get(),
-        vec![q_let_id_decl(&q, x, t_q, arg(&d, 4))],
-    );
-    let lr = LetOrReassign::r#let(LOption::from_option(mut_tk_q), true);
-    elab_do_let_or_reassign(m, let_config(false), lr, t(decl), tk, dec)
-}
-
-/// `expandDoErasedArrow`: `erased $[mut]? x $[: t]? ← rhs` is
-/// `do let y $[: t]? ← rhs; erased $[mut]? x := y`.
-#[lean_obj::builtin_macro(
-    "Lean.Parser.Term.doErasedArrow",
-    decl = "Lean.Elab.Do.expandDoErasedArrow",
-    lean_src = "Lean/Elab/BuiltinDo/Let.lean:202"
-)]
-#[lean_obj::lean_export("Lean.Elab.Do.expandDoErasedArrow", boxed)]
-pub fn expand_do_erased_arrow(
-    stx: Syntax,
-    ctx: &lean_types::init::prelude::Context,
-    st: lean_types::init::prelude::State,
-) -> lean_types::init::prelude::Result<
-    lean_types::init::prelude::Exception,
-    lean_types::init::prelude::State,
-    Syntax,
-> {
-    use lean_types::init::prelude::{ExceptionApi, ResultApi};
-    type MR = lean_types::init::prelude::Result<
-        lean_types::init::prelude::Exception,
-        lean_types::init::prelude::State,
-        Syntax,
-    >;
-    let unsupported = |st| {
-        MR::error(
-            lean_types::init::prelude::Exception::unsupported_syntax(),
-            st,
-        )
-    };
-    // `(doErasedArrow| erased%$tk $[mut%$mutTk?]? $x:ident $[: $t?]? ← $rhs)`
-    if !is_kind(&stx, &K_DO_ERASED_ARROW) {
-        return unsupported(st);
-    }
-    let tk = arg(&stx, 0);
-    let Ok(mut_tk_q) = optional(&arg(&stx, 1), 1, 0) else {
-        return unsupported(st);
-    };
-    let d = arg(&stx, 2);
-    let x = arg(&d, 0);
-    if !(is_kind(&d, &K_DO_ID_DECL) && is_kind(&x, &K_IDENT)) {
-        return unsupported(st);
-    }
-    let Ok(t_q) = opt_type(&arg(&d, 1)) else {
-        return unsupported(st);
-    };
-    let rhs = arg(&d, 3);
-    let q = Q::of_macro(ctx);
-    // `mkIdentFrom x (← MonadQuotation.addMacroScope `__x)`
-    let y_name = {
-        use lean_types::init::prelude::ContextApi as _;
-        slean_init::core_data::init::prelude::add_macro_scope(
-            ctx.quot_context().clone(),
-            name_of(&["__x"]),
-            ctx.curr_macro_scope().clone(),
-        )
-    };
-    let y = raw(&slean_init::core_data::init::meta::defs::mk_ident_from(
-        &x, y_name, false,
-    ));
-    let config = || q.node(K_LET_CONFIG.get(), vec![q.null(vec![])]);
-    // `(doElem| let $y:ident $[: $t?]? ← $rhs)`
-    let let_elem = q.node(
-        K_DO_LET_ARROW.get(),
-        vec![
-            q.atom("let"),
-            q.null(vec![]),
-            config(),
-            q.node(
-                K_DO_ID_DECL.get(),
-                vec![y.clone(), q_opt_type(&q, t_q), q.atom("←"), rhs],
-            ),
-        ],
-    );
-    // `⟨(← `(doErased| erased%$tk $[mut%$mutTk?]? $x:ident := $y)).raw⟩`
-    let erased_elem = q.node(
-        K_DO_ERASED.get(),
-        vec![
-            tk_atom(&tk, "erased"),
-            q.null(mut_tk_q.iter().map(|t| tk_atom(t, "mut")).collect()),
-            q.node(
-                K_LET_ID_DECL_NO_BINDERS.get(),
-                vec![
-                    q.node(K_LET_ID.get(), vec![x]),
-                    q.null(vec![]),
-                    q.null(vec![]),
-                    q.atom(":="),
-                    y,
-                ],
-            ),
-        ],
-    );
-    // `(doElem| do $letElem:doElem; $erasedElem:doElem)`
-    let seq = q.node(
-        K_DO_SEQ_INDENT.get(),
-        vec![q.null(vec![
-            q.node(
-                K_DO_SEQ_ITEM.get(),
-                vec![let_elem, q.null(vec![q.atom(";")])],
-            ),
-            q.node(K_DO_SEQ_ITEM.get(), vec![erased_elem, q.null(vec![])]),
-        ])],
-    );
-    MR::ok(q.node(K_DO_NESTED.get(), vec![q.atom("do"), seq]), st)
+    throw_unsupported_syntax()
 }

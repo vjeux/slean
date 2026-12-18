@@ -50,7 +50,6 @@ pub fn try_elab_forward_app_q(
     e: TSyntax,
     dec: DoElemCont,
 ) -> R<LOption<Expr>> {
-    use lean_types::BoxedApi;
     use lean_types::lean::elab::r#do::forward_syntax::ForwardArgApi;
     let Some(p) = crate::elab_decl::do_::forward_syntax::forward_match_app_q(e)
         .get()
@@ -93,51 +92,10 @@ pub fn try_elab_forward_app_q(
     let body_info =
         crate::elab_decl::do_::infer_control_info::of_seq(dm::term(m), fwd_arg.body().clone())?;
     let forwarder = crate::elab_decl::do_::control::effect_forwarder_of_cont(m, &body_info, dec)?;
-    // `controlAtTermElabM fun runInBase => do …`
-    // version-diff 4.34..4.35 (V4_35): v4.34 elaborates the binders as written, with no expected
-    // type: no slot type and no check for patterns.
-    let raw_binders: LArray<Syntax> = fwd_arg.binders().iter().fold(LArray::new(), |a, b| {
+    // `controlAtTermElabM fun runInBase => do …`: the binders as written, with no expected type.
+    let binders: LArray<Syntax> = fwd_arg.binders().iter().fold(LArray::new(), |a, b| {
         a.push(Syntax::from_obj(b.clone().into_obj()))
     });
-    let (binders, slot_type_q) = if true {
-        // The binders take their types from the wrapper's body slot.
-        let ty = crate::meta::infer_type::exports::infer_type_imp(dm::meta(m), forwarded.clone())?;
-        let slot_type = crate::elab::term::term_elab_m::instantiate_mvars_spec(dm::term(m), ty)?;
-        // `(← `(_))`
-        let hole = {
-            let q = Q::of_core(dm::core_ctx(m));
-            q.node(K_HOLE.get(), vec![q.atom("_")])
-        };
-        let binders = raw_binders;
-        let x = lean_obj::closure::Closure::from_fn_local(2, move |args| {
-            crate::elab::binders::expand_fun_binders(
-                &binders,
-                hole.clone(),
-                lean_types::init::prelude::Context::cast_ref(&args[0]),
-                lean_types::init::prelude::State::from_obj(args[1].clone()),
-            )
-            .into_obj()
-        });
-        let r = lean_types::Prod::<LArray<Syntax>, lean_types::Prod<Syntax, lean_types::Boxed<bool>>>::from_obj(
-            crate::elab::util::lift_macro_m(dm::term(m), &x.into_obj())?,
-        );
-        let (binders, rest) = r.view();
-        let is_pattern = rest.view().1.get();
-        if is_pattern {
-            return crate::elab_decl::do_::basic::term_throw_error(
-                dm::term(m),
-                text(
-                    "A `do←` binder must be a variable. Bind a variable and `match` on it in the body.",
-                ),
-            );
-        }
-        (
-            binders.clone(),
-            LOption::some(::lean_obj::retype(slot_type)),
-        )
-    } else {
-        (raw_binders, LOption::none())
-    };
     let ctx = dm::ctx(m).clone();
     let (fw, body) = (forwarder.clone(), fwd_arg.body().clone());
     let k = dm::term_fn(ctx, 2, move |m, args| {
@@ -153,7 +111,7 @@ pub fn try_elab_forward_app_q(
     let lifted_body: Expr = ::lean_obj::retype(crate::elab::binders::elab_fun_binders(
         dm::term(m),
         &binders,
-        slot_type_q,
+        LOption::none(),
         k.into_obj(),
     )?);
     let mvar_id = crate::data::vocab::expr::mvar_id_bang(&forwarded);
@@ -175,8 +133,6 @@ static K_SYNTHETIC_HOLE: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
     lean_obj::LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "syntheticHole"]));
 static K_APP: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
     lean_obj::LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "app"]));
-static K_HOLE: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
-    lean_obj::LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "hole"]));
 
 /// `validateForwarder headApp forwarded probeExpr`: `headApp ?forwarded` has the shape `do←`
 /// needs (its result type `m α` for an unassigned `α`, matching the forwarded slot's, and `α`

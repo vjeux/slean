@@ -1616,8 +1616,6 @@ static K_DO_SKIP: LeanLazy<Name> =
 /// before any effect (a macro that expands to one reaches it through the recursive call).
 #[lean_obj::lean_export("Lean.Elab.Term.Do.ToCodeBlock.doSeqToCode", owned_slots = [5], boxed)]
 pub fn do_seq_to_code(m: &mut ToCodeBlockM<'_>, do_elems: List<Syntax>) -> R<CodeBlock> {
-    // version-diff 4.34..4.35 (V4_35): v4.35 reworks the experimental loop clauses (`doLoopInvariant`
-    // for `doForInvariant`, `decreasing`); other loops elaborate the same (DIFFERENCES.md).
     let elems: Vec<Syntax> = do_elems.iter().cloned().collect();
     let Some((do_elem, rest)) = elems.split_first() else {
         return Ok(CodeBlock::from_obj(tcb_lift_macro(m, |c, st| {
@@ -1718,12 +1716,7 @@ fn do_elem_to_code(
     } else if name_is(&k, &K_DO_UNLESS) {
         do_unless_to_code(m, &do_elem, do_elems)
     } else if name_is(&k, &K_DO_REPEAT) {
-        if !(slean_init::core_data::init::meta::defs::syntax_is_none(&arg(&do_elem, 1))
-            && slean_init::core_data::init::meta::defs::syntax_is_none(&arg(&do_elem, 2)))
-        {
-            return crate::elab_decl::do_::basic::throw_unsupported_syntax();
-        }
-        let seq = arg(&do_elem, 3);
+        let seq = arg(&do_elem, 1);
         // `(doElem| for _ in Loop.mk do $seq)`
         let q = crate::elab_decl::quote::Q::of_core(m.inner().inner().inner().ctx());
         let decl = q.node(
@@ -1740,7 +1733,6 @@ fn do_elem_to_code(
             vec![
                 q.atom("for"),
                 q.null(vec![decl]),
-                q.null(vec![]),
                 q.null(vec![]),
                 q.atom("do"),
                 seq,
@@ -4398,16 +4390,6 @@ pub fn do_for_to_code(
     do_for: Syntax,
     do_elems: List<Syntax>,
 ) -> R<CodeBlock> {
-    // version-diff 4.33..4.34 (V4_34): v4.34 adds the experimental `invariant` clause (DIFFERENCES.md).
-    // version-diff 4.34..4.35 (V4_35): v4.35 reworks the experimental loop clauses (`doLoopInvariant`
-    // for `doForInvariant`, `decreasing`); other loops elaborate the same (DIFFERENCES.md).
-    // The `invariant` and `decreasing` clauses elaborate to `vcgen` gadgets, which only the new
-    // `do` elaborator builds.
-    if !(slean_init::core_data::init::meta::defs::syntax_is_none(&arg(&do_for, 2))
-        && slean_init::core_data::init::meta::defs::syntax_is_none(&arg(&do_for, 3)))
-    {
-        return crate::elab_decl::do_::basic::throw_unsupported_syntax();
-    }
     let decls: Vec<Syntax> =
         slean_init::core_data::init::meta::defs::syntax_get_sep_args(&arg(&do_for, 1))
             .iter()
@@ -4426,7 +4408,7 @@ pub fn do_for_to_code(
         let (y, ys) = (arg(&decl, 1), arg(&decl, 3));
         let mut rest_decls = decls.clone();
         rest_decls.remove(1);
-        let body = arg(&do_for, 5);
+        let body = arg(&do_for, 4);
         return tcb_with_fresh_macro_scope(m, move |m| {
             // `withRef ys `(@Std.toStream _ _ _ $ys)`
             let to_stream_app = tcb_with_ref(m, &ys, |m| {
@@ -4554,7 +4536,6 @@ pub fn do_for_to_code(
                     q.atom("for"),
                     q.null(sep),
                     q.null(vec![]),
-                    q.null(vec![]),
                     q.atom("do"),
                     q_seq_items(&q, vec![(mtch, false)]),
                 ],
@@ -4575,7 +4556,7 @@ pub fn do_for_to_code(
         let vars = get_pattern_vars_ex(m.inner_mut(), x.clone())?;
         tcb_with_ref(m, &x, |m| check_not_shadowing_mutable(m, &vars))?;
         let xs = arg(&d0, 3);
-        let for_elems = get_do_seq_elems(arg(&do_for, 5));
+        let for_elems = get_do_seq_elems(arg(&do_for, 4));
         let fe = for_elems.clone();
         let body_fn = Closure::from_monadic_fn_local::<lean_types::monad::ToCodeBlockFamily>(
             0,

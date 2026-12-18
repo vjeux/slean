@@ -169,7 +169,6 @@ kinds! {
     K_DO_LET_REC = ["Lean", "Parser", "Term", "doLetRec"];
     K_DO_LET_ELSE = ["Lean", "Parser", "Term", "doLetElse"];
     K_DO_LET_ARROW = ["Lean", "Parser", "Term", "doLetArrow"];
-    K_DO_ERASED = ["Lean", "Parser", "Term", "doErased"];
     K_DO_REASSIGN = ["Lean", "Parser", "Term", "doReassign"];
     K_DO_REASSIGN_ARROW = ["Lean", "Parser", "Term", "doReassignArrow"];
     K_DO_MATCH = ["Lean", "Parser", "Term", "doMatch"];
@@ -199,8 +198,7 @@ kinds! {
     K_GENERALIZING_PARAM = ["Lean", "Parser", "Term", "generalizingParam"];
     K_MATCH_ALTS = ["Lean", "Parser", "Term", "matchAlts"];
     K_MATCH_ALT = ["Lean", "Parser", "Term", "matchAlt"];
-    K_DO_LOOP_INVARIANT = ["Lean", "Parser", "Term", "doLoopInvariant"];
-    K_DO_LOOP_DECREASING = ["Lean", "Parser", "Term", "doLoopDecreasing"];
+    K_DO_FOR_INVARIANT = ["Lean", "Parser", "Term", "doForInvariant"];
     K_DO_FOR_DECL = ["Lean", "Parser", "Term", "doForDecl"];
     K_DO_FINALLY = ["Lean", "Parser", "Term", "doFinally"];
     K_DO_CATCH = ["Lean", "Parser", "Term", "doCatch"];
@@ -280,9 +278,6 @@ fn match_alt_rhs(alt: &Syntax) -> Option<Syntax> {
 /// `InferControlInfo.ofElem stx`: the control information of a `do` element.
 #[lean_obj::lean_export("Lean.Elab.Do.InferControlInfo.ofElem", boxed)]
 pub fn of_elem(m: &mut TermM<'_>, stx: TSyntax) -> R<ControlInfo> {
-    // version-diff 4.33..4.34 (V4_34): v4.34 adds the experimental `invariant` clause (DIFFERENCES.md).
-    // version-diff 4.34..4.35 (V4_35): v4.35 reworks the experimental loop clauses (`doLoopInvariant`
-    // for `doForInvariant`, `decreasing`); other loops elaborate the same (DIFFERENCES.md).
     let s = Syntax::from_obj(stx.clone().into_obj());
     let env = term_env(m);
     let (env2, s2) = (env.clone(), s.clone());
@@ -419,13 +414,6 @@ fn of_elem_match(m: &mut TermM<'_>, s: &Syntax) -> R<Option<ControlInfo>> {
         }
         return Ok(None);
     }
-    if is(&K_DO_ERASED) {
-        // `(doErased| erased $[mut]? $_)`
-        if opt_n(&sarg(s, 1), 1).is_some() {
-            return pure();
-        }
-        return Ok(None);
-    }
     if is(&K_DO_REASSIGN) {
         let d = sarg(s, 0);
         // `(doElem| $decl:letIdDeclNoBinders)`
@@ -508,7 +496,7 @@ fn of_elem_match(m: &mut TermM<'_>, s: &Syntax) -> R<Option<ControlInfo>> {
         return Ok(Some(control_info_alternative(default_info(), e)));
     }
     if is(&K_DO_FOR) {
-        // `(doElem| for $[$[$_ :]? $_ in $_],* $[$_:doLoopInvariant]? $[$_:doLoopDecreasing]? do $bodySeq)`
+        // `(doElem| for $[$[$_ :]? $_ in $_],* $[$_:doForInvariant]? do $bodySeq)`
         for d in slean_init::core_data::init::prelude::syntax_get_args(&sarg(s, 1))
             .iter()
             .step_by(2)
@@ -517,12 +505,10 @@ fn of_elem_match(m: &mut TermM<'_>, s: &Syntax) -> R<Option<ControlInfo>> {
                 return Ok(None);
             }
         }
-        if opt_kind(&sarg(s, 2), &K_DO_LOOP_INVARIANT).is_none()
-            || opt_kind(&sarg(s, 3), &K_DO_LOOP_DECREASING).is_none()
-        {
+        if opt_kind(&sarg(s, 2), &K_DO_FOR_INVARIANT).is_none() {
             return Ok(None);
         }
-        let info = of_seq(m, ts(sarg(s, 5)))?;
+        let info = of_seq(m, ts(sarg(s, 4)))?;
         // keep only reassigns and returnsEarly
         return Ok(Some(
             info.with_num_regular_exits(Nat::small(1))
@@ -532,13 +518,8 @@ fn of_elem_match(m: &mut TermM<'_>, s: &Syntax) -> R<Option<ControlInfo>> {
         ));
     }
     if is(&K_DO_REPEAT) {
-        // `(doRepeat| repeat $[$_:doLoopInvariant]? $[$_:doLoopDecreasing]? $bodySeq)`
-        if opt_kind(&sarg(s, 1), &K_DO_LOOP_INVARIANT).is_none()
-            || opt_kind(&sarg(s, 2), &K_DO_LOOP_DECREASING).is_none()
-        {
-            return Ok(None);
-        }
-        let info = of_seq(m, ts(sarg(s, 3)))?;
+        // `(doRepeat| repeat $bodySeq)`
+        let info = of_seq(m, ts(sarg(s, 1)))?;
         let breaks = info.breaks();
         return Ok(Some(
             info.with_num_regular_exits(Nat::small(if breaks { 1 } else { 0 }))
