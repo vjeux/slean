@@ -10,8 +10,9 @@ use crate::archive::FileId;
 use crate::libs::loaded_libs;
 use crate::validate::{Dep, Policy, Starts, object_starts, validate};
 use slean_rt::lean::*;
+use std::ffi::CStr;
 #[cfg(unix)]
-use std::ffi::{CStr, CString};
+use std::ffi::CString;
 use std::sync::OnceLock;
 
 /// `olean_header`'s size: slean-olean's.
