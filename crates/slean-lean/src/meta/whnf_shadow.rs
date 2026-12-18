@@ -1176,6 +1176,10 @@ impl ReduceCtx for MetaCtx {
         self.arena.replay_names(n);
     }
 
+    fn lean_cached_names(&mut self, n: u32) {
+        self.arena.lean_cached_names(n);
+    }
+
     fn foreign_local_decl(&self, fv: FVarId) -> Option<LocalDecl> {
         let k = fv.0 & !FOREIGN_FVAR;
         if k >= PLACEHOLDER_FVAR {
@@ -2912,7 +2916,13 @@ fn write_back(
         ));
     }
     let mut assigned = Vec::new();
+    // Once each, with its value now (a metavariable is on the trail again when its value was
+    // replaced by its instantiation, `MCtx::compress`).
+    let mut written: slean_meta_arena::FxHashSet<ExprId> = Default::default();
     for &m in a.engine_assigned() {
+        if !written.insert(m) {
+            continue;
+        }
         let (Some(v), TExprView::MVar(n)) = (a.value(m), chk.st.expr_view(m)) else {
             return Err("an assignment the trail lost");
         };
@@ -2924,7 +2934,11 @@ fn write_back(
         ));
     }
     let mut lassigned = Vec::new();
+    let mut lwritten: slean_meta_arena::FxHashSet<LevelId> = Default::default();
     for &l in a.engine_assigned_levels() {
+        if !lwritten.insert(l) {
+            continue;
+        }
         let (Some(v), TLevelView::MVar(n)) = (a.level_value(l), chk.st.level_view(l)) else {
             return Err("a universe assignment the trail lost");
         };

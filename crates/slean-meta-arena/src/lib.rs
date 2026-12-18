@@ -508,10 +508,14 @@ pub struct MCtx {
     /// What the engine assigned.
     evalue: FxHashMap<ExprId, ExprId>,
     lvalue: FxHashMap<LevelId, LevelId>,
-    /// The metavariables the engine assigned, in order: [`MCtx::rollback`] unassigns a suffix
-    /// (the base is not on it).
+    /// The metavariables the engine assigned, in order, and those whose values its
+    /// `instantiateMVars` replaced by their instantiation ([`MCtx::compress`], a base one's
+    /// included): [`MCtx::rollback`] undoes a suffix, each entry putting back the value it
+    /// replaced (`eprev`, `None`: none of the engine's at this depth).
     etrail: Vec<ExprId>,
+    eprev: Vec<Option<ExprId>>,
     ltrail: Vec<LevelId>,
+    lprev: Vec<Option<LevelId>>,
     /// Meta's name generator (`Core.State.ngen`): global to the question, never rolled back
     /// nor restored with a snapshot (names are never reused across branches).
     pub ngen: NameGen,
@@ -610,7 +614,9 @@ pub struct Snap {
     evalue: FxHashMap<ExprId, ExprId>,
     lvalue: FxHashMap<LevelId, LevelId>,
     etrail: Vec<ExprId>,
+    eprev: Vec<Option<ExprId>>,
     ltrail: Vec<LevelId>,
+    lprev: Vec<Option<LevelId>>,
     mvar_counter: u64,
     instance_typed: FxHashSet<ExprId>,
     itrail: Vec<ITrail>,
@@ -634,7 +640,9 @@ struct Layer {
     evalue: FxHashMap<ExprId, ExprId>,
     lvalue: FxHashMap<LevelId, LevelId>,
     etrail: Vec<ExprId>,
+    eprev: Vec<Option<ExprId>>,
     ltrail: Vec<LevelId>,
+    lprev: Vec<Option<LevelId>>,
     instance_typed: FxHashSet<ExprId>,
     itrail: Vec<ITrail>,
     /// Whether this layer or one below has an expression (a universe) assignment.
@@ -918,7 +926,9 @@ impl MCtx {
             evalue: self.evalue.clone(),
             lvalue: self.lvalue.clone(),
             etrail: self.etrail.clone(),
+            eprev: self.eprev.clone(),
             ltrail: self.ltrail.clone(),
+            lprev: self.lprev.clone(),
             mvar_counter: self.mvar_counter,
             instance_typed: self.instance_typed.clone(),
             itrail: self.itrail.clone(),
@@ -948,7 +958,9 @@ impl MCtx {
         self.evalue = snap.evalue.clone();
         self.lvalue = snap.lvalue.clone();
         self.etrail = snap.etrail.clone();
+        self.eprev = snap.eprev.clone();
         self.ltrail = snap.ltrail.clone();
+        self.lprev = snap.lprev.clone();
         self.mvar_counter = snap.mvar_counter;
         self.instance_typed = snap.instance_typed.clone();
         self.itrail = snap.itrail.clone();
@@ -963,7 +975,9 @@ impl MCtx {
             evalue: std::mem::replace(&mut self.evalue, snap.evalue),
             lvalue: std::mem::replace(&mut self.lvalue, snap.lvalue),
             etrail: std::mem::replace(&mut self.etrail, snap.etrail),
+            eprev: std::mem::replace(&mut self.eprev, snap.eprev),
             ltrail: std::mem::replace(&mut self.ltrail, snap.ltrail),
+            lprev: std::mem::replace(&mut self.lprev, snap.lprev),
             mvar_counter: std::mem::replace(&mut self.mvar_counter, snap.mvar_counter),
             instance_typed: std::mem::replace(&mut self.instance_typed, snap.instance_typed),
             itrail: std::mem::replace(&mut self.itrail, snap.itrail),
@@ -999,7 +1013,9 @@ impl MCtx {
             evalue: std::mem::take(&mut self.evalue),
             lvalue: std::mem::take(&mut self.lvalue),
             etrail: std::mem::take(&mut self.etrail),
+            eprev: std::mem::take(&mut self.eprev),
             ltrail: std::mem::take(&mut self.ltrail),
+            lprev: std::mem::take(&mut self.lprev),
             instance_typed: std::mem::take(&mut self.instance_typed),
             itrail: std::mem::take(&mut self.itrail),
             below,
@@ -1026,7 +1042,9 @@ impl MCtx {
                 self.evalue = layer.evalue;
                 self.lvalue = layer.lvalue;
                 self.etrail = layer.etrail;
+                self.eprev = layer.eprev;
                 self.ltrail = layer.ltrail;
+                self.lprev = layer.lprev;
                 self.instance_typed = layer.instance_typed;
                 self.itrail = layer.itrail;
                 self.frozen = layer.below;
@@ -1060,6 +1078,15 @@ impl MCtx {
     pub fn replay_names(&mut self, n: u32) {
         for _ in 0..n {
             self.skip_name();
+        }
+    }
+
+    /// The `n` names a computation took whose result Meta's own cache keeps, counted as taken on
+    /// a miss of Meta's caches ([`MCtx::miss_names`]) where names count:
+    /// [`slean_kernel::ctx::ReduceCtx::lean_cached_names`].
+    pub fn lean_cached_names(&mut self, n: u32) {
+        if self.miss_depth == 0 && self.silent == 0 {
+            self.miss_names += u64::from(n);
         }
     }
 
@@ -1209,11 +1236,24 @@ impl MCtx {
     /// Goes back to `cp`: what was assigned since unassigned, what was marked instance-typed since
     /// unmarked, what was made since forgotten.
     pub fn rollback(&mut self, cp: Checkpoint) {
-        for m in self.etrail.drain(cp.etrail..) {
-            self.evalue.remove(&m);
+        // Newest first: a replaced value comes back before the assignment it replaced goes.
+        while self.etrail.len() > cp.etrail {
+            let (m, prev) = (self.etrail.pop(), self.eprev.pop());
+            if let Some(m) = m {
+                match prev.flatten() {
+                    Some(v) => self.evalue.insert(m, v),
+                    None => self.evalue.remove(&m),
+                };
+            }
         }
-        for m in self.ltrail.drain(cp.ltrail..) {
-            self.lvalue.remove(&m);
+        while self.ltrail.len() > cp.ltrail {
+            let (l, prev) = (self.ltrail.pop(), self.lprev.pop());
+            if let Some(l) = l {
+                match prev.flatten() {
+                    Some(v) => self.lvalue.insert(l, v),
+                    None => self.lvalue.remove(&l),
+                };
+            }
         }
         for t in self.itrail.drain(cp.itrail..).rev() {
             if t.added {
@@ -1233,12 +1273,31 @@ impl MCtx {
         debug_assert!(self.value(m).is_none());
         self.evalue.insert(m, v);
         self.etrail.push(m);
+        self.eprev.push(None);
     }
 
     fn assign_level(&mut self, m: LevelId, v: LevelId) {
         debug_assert!(self.level_value(m).is_none());
         self.lvalue.insert(m, v);
         self.ltrail.push(m);
+        self.lprev.push(None);
+    }
+
+    /// The assigned metavariable `m`'s value replaced by its instantiation `v`, as
+    /// `instantiateMVars` saves it (C++ `instantiate_mvars`, "to make sure we don't repeat the
+    /// work"): a later `whnfCore` of `m` reads `v`. Undone by [`MCtx::rollback`], dropped with
+    /// the depth or the snapshot it was made at, and written back with the assignments.
+    fn compress(&mut self, m: ExprId, v: ExprId) {
+        let prev = self.evalue.insert(m, v);
+        self.etrail.push(m);
+        self.eprev.push(prev);
+    }
+
+    /// [`MCtx::compress`] for the universe metavariable `l`.
+    fn compress_level(&mut self, l: LevelId, v: LevelId) {
+        let prev = self.lvalue.insert(l, v);
+        self.ltrail.push(l);
+        self.lprev.push(prev);
     }
 
     fn level_assignable(&self, l: LevelId) -> bool {
@@ -1528,7 +1587,13 @@ pub fn inst_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId 
     // child changed, a `max` or `imax` then through the kernel's `mk_max`/`mk_imax`.
     match chk.st.level_view(l) {
         LevelView::MVar(_) => match chk.ctx.mctx().level_value(l) {
-            Some(v) => inst_level(chk, v),
+            Some(v) => {
+                let w = inst_level(chk, v);
+                if w != v {
+                    chk.ctx.mctx_mut().compress_level(l, w);
+                }
+                w
+            }
             None => l,
         },
         LevelView::Succ(a) => {
@@ -1691,7 +1756,13 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut LazyMem
     }
     let r = match chk.st.expr_view(e) {
         ExprView::MVar(_) => match chk.ctx.mctx().value(e) {
-            Some(v) => inst_rec(chk, v, memo),
+            Some(v) => {
+                let w = inst_rec(chk, v, memo);
+                if w != v {
+                    chk.ctx.mctx_mut().compress(e, w);
+                }
+                w
+            }
             None => e,
         },
         ExprView::Sort(l) => {
@@ -1733,8 +1804,11 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut LazyMem
                 }
             }
             if let Some(v) = chk.ctx.mctx().value(f) {
-                let v = inst_rec(chk, v, memo);
-                beta_rev(chk, v, &args, true)
+                let w = inst_rec(chk, v, memo);
+                if w != v {
+                    chk.ctx.mctx_mut().compress(f, w);
+                }
+                beta_rev(chk, w, &args, true)
             } else {
                 let f2 = inst_rec(chk, f, memo);
                 // The spine's applications before the first argument that changed are kept.
@@ -1941,5 +2015,41 @@ mod tests {
             assert_eq!(a.created_mvars().count(), before + 1);
             assert_eq!(a.ngen.idx, idx);
         }
+    }
+
+    /// spec 027 FR17: `instantiateMVars` saves an assigned metavariable's instantiated value as
+    /// its value (C++ `instantiate_mvars`), a base one's too. A rollback puts back the value it
+    /// replaced (newest first, before the assignment it replaced goes), a frozen depth's
+    /// replacement goes with the depth, and the write-back's trail names the metavariable.
+    #[test]
+    fn a_saved_instantiation_is_undone_with_the_checkpoint_and_the_depth() {
+        let base = slean_term::Store::new().freeze();
+        let mut st = base.local();
+        let prefix = st.mk_name_from_dotted("_uniq");
+        let ty = st.mk_sort(LevelId::ZERO);
+        let lctx: std::rc::Rc<[u32]> = std::rc::Rc::from(Vec::new());
+        let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
+        a.ngen = NameGen { prefix, idx: 1 };
+        let mut mk =
+            |a: &mut MCtx| a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), 0);
+        let (m, n, k) = (mk(&mut a), mk(&mut a), mk(&mut a));
+        // `?m := ?n`, then `?n := Sort 0`: instantiating `?m` saves `Sort 0` as its value.
+        a.assign(m, n);
+        let cp = a.checkpoint();
+        a.assign(n, ty);
+        a.compress(m, ty);
+        assert_eq!((a.value(m), a.value(n)), (Some(ty), Some(ty)));
+        assert_eq!(a.engine_assigned(), &[m, n, m][..]);
+        a.rollback(cp);
+        assert_eq!((a.value(m), a.value(n)), (Some(n), None));
+        assert_eq!(a.engine_assigned(), &[m][..]);
+        // A base value replaced at a frozen depth: read there, gone when the depth ends.
+        let mut b = MCtx::new(0, 0, Vec::new(), Vec::new(), [(k, n)], []);
+        let frozen = b.freeze();
+        b.compress(k, ty);
+        assert_eq!(b.value(k), Some(ty));
+        b.thaw(frozen);
+        assert_eq!(b.value(k), Some(n));
+        assert!(b.engine_assigned().is_empty());
     }
 }

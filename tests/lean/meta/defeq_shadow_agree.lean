@@ -30,8 +30,13 @@ inequalities and equations between sums of variables associated differently
 (`x ≤ (a + b) + 1 =?= x ≤ a + (b + 1)`: `Nat.add`'s smart unfolding reduces the same matches over
 free variables again, whose `whnfCore` and `whnf` Meta does not cache, each `reduceMatcher?`
 taking its alternatives' telescope; the checker's cached reductions take those names again,
-`ReduceCtx::replay_names`): the engine takes Meta's names. Positive control: with the checker's
-cached reductions taking no names, the sums' questions differ. (The reference prints no shadow
+`ReduceCtx::replay_names`). A fourth file, importing `Lean` and under the names check too,
+compares a metavariable assigned `Box ?n` with `Box ?n` once `?n` is assigned a variable `α` and
+its universe another universe metavariable (`isDefEqQuickOther`'s `instantiateMVars` saves
+`Box α` as its value, so the `whnfCore` after reads that and the applications are compared,
+`getFunInfoNArgs` taking a name on a miss of Meta's cache): the engine takes Meta's names.
+Positive controls: with the checker's cached reductions taking no names, the sums' questions
+differ; with instantiations saving nothing, the `Box` one does. (The reference prints no shadow
 counts.)
 -/
 
@@ -169,6 +174,25 @@ example (h : ∀ {α : Type} [DecidableEq α] (a : α), a = a ∧ True) :
     ∀ {α : Type} [DecidableEq α] (a : α), a = a ∧ id True := h
 "
 
+def srcNamesMeta : String := "import Lean
+
+structure Box (α : Type u) where
+  val : α
+
+open Lean Meta in
+#eval show MetaM Unit from do
+  let v ← mkFreshLevelMVar
+  withLocalDeclD `α (mkSort (.succ v)) fun α => do
+    let u ← mkFreshLevelMVar
+    let n ← mkFreshExprMVar (mkSort (.succ u))
+    let m ← mkFreshExprMVar (mkSort (.succ u))
+    let b := mkApp (.const ``Box [u]) n
+    let r1 ← isDefEq m b
+    let r2 ← isDefEq n α
+    let r3 ← isDefEq m b
+    IO.println (r1, r2, r3)
+"
+
 /-- The shadows' counts on standard error: their lines reporting a differing question. -/
 def differing (err : String) : List String :=
   (err.splitOn "\n").filter fun l =>
@@ -193,3 +217,4 @@ def check (name : String) (text : String) (dbg : String) : IO Unit := do
   check "Agree.lean" src "defeq-shadow"
   check "AgreeMeta.lean" srcMeta "defeq-shadow,whnf-shadow"
   check "AgreeNames.lean" srcNames "defeq-shadow,defeq-shadow-names"
+  check "AgreeNamesMeta.lean" srcNamesMeta "defeq-shadow,defeq-shadow-names"

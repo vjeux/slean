@@ -175,6 +175,12 @@ pub trait ReduceCtx: Sized {
     #[inline(always)]
     fn replay_names(&mut self, _n: u32) {}
 
+    /// The `n` names a computation took whose result Meta keeps in its own cache (`whnf` of a
+    /// term without free variables): counted as taken on a miss of Meta's caches, so that a
+    /// computation around it does not take them again ([`Self::name_counter`]).
+    #[inline(always)]
+    fn lean_cached_names(&mut self, _n: u32) {}
+
     /// A reduction of the application `e`, whose head `whnf_core` left unchanged and is no
     /// `fun`, that the context knows and the kernel does not (Meta's matchers, auxiliary
     /// definitions, delayed assignments), tried before the recursor and quotient rules.

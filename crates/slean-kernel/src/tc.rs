@@ -2180,11 +2180,22 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let r = self.whnf_loop(e);
         self.depth -= 1;
         let r = r?;
+        let names = self.names_since(before);
         if cacheable
             && self.ctx.caches_reliable()
-            && let Some(names) = self.names_since(before)
+            && let Some(names) = names
         {
             self.whnf_cache.insert(e.raw(), (r, names));
+        }
+        // Meta keeps this result in its own cache (a term without free variables or expression
+        // metavariables, `useWHNFCache`): a computation around it that Meta makes again finds it
+        // there, taking none of its names.
+        if cacheable
+            && !self.st.expr(e).has_fvar()
+            && let Some(names) = names
+            && names != 0
+        {
+            self.ctx.lean_cached_names(names);
         }
         Ok(r)
     }
