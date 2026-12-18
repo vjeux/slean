@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Order/Assert.lean` (Copyright Amazon.com,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Order/Assert.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): the order solver's graph of weighted edges `u -(k)-> v`
 //! (`u ≤ v + k`, strict for `<`), its all-pairs shortest-path closure, unsatisfiable cycles, and
 //! the truth values and equalities it propagates to the core.
@@ -185,7 +185,7 @@ pub fn set_proof(m: &mut OrderM<'_>, u: Nat, v: Nat, p: ProofInfo) -> Res<()> {
     Ok(())
 }
 
-/// `forEachTargetOf u f`'s edges: those out of `u` (`(← getStruct).targets[u]!`), read once.
+/// The edges out of `u` (`(← getStruct).targets[u]!`), read once.
 fn targets_of(m: &mut OrderM<'_>, u: &Nat) -> Res<Vec<(Nat, Weight)>> {
     let s = get_struct(m)?;
     match u.to_small().and_then(|i| targets(&s).get(i).cloned()) {
@@ -196,7 +196,7 @@ fn targets_of(m: &mut OrderM<'_>, u: &Nat) -> Res<Vec<(Nat, Weight)>> {
     }
 }
 
-/// `forEachSourceOf u f`'s edges: those into `u` (`(← getStruct).sources[u]!`), read once.
+/// The edges into `u` (`(← getStruct).sources[u]!`), read once.
 fn sources_of(m: &mut OrderM<'_>, u: &Nat) -> Res<Vec<(Nat, Weight)>> {
     let s = get_struct(m)?;
     match u.to_small().and_then(|i| sources(&s).get(i).cloned()) {
@@ -610,16 +610,14 @@ pub fn update_if_shorter(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight, w: &Nat)
     Ok(())
 }
 
-/// `addEdge.update`: the paths through the new edge `u -(k)-> v`.
-#[allow(unreachable_code)]
+/// `addEdge.update`: the paths through the new edge `u -(k)-> v`. A new edge shortening the path
+/// from `i` to `j` also shortens the paths from `i` to `v` and from `u` to `j`, so only the sources
+/// of `u` and the targets of `v` whose distance improves are combined.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.addEdge.update",
     boxed
 )]
 pub fn update(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight) -> Res<()> {
-    // v4.37: only the targets of `v` and the sources of `u` whose distance improves are combined
-    // (a new edge shortening `i → j` also shortens `i → v` and `u → j`).
-
     let mut ts = Vec::new();
     for (j, k2) in targets_of(m, &v)? {
         if is_shorter(m, &u, &j, &weight_add(&k, &k2))? {
@@ -647,24 +645,12 @@ pub fn update(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight) -> Res<()> {
             )?;
         }
     }
-    return Ok(());
-
-    for (j, k2) in targets_of(m, &v)? {
-        update_if_shorter(m, u.clone(), j, weight_add(&k, &k2), &v)?;
-    }
-    for (i, k1) in sources_of(m, &u)? {
-        update_if_shorter(m, i.clone(), v.clone(), weight_add(&k1, &k), &u)?;
-        for (j, k2) in targets_of(m, &v)? {
-            update_if_shorter(m, i.clone(), j, weight_add(&weight_add(&k1, &k), &k2), &v)?;
-        }
-    }
     Ok(())
 }
 
 /// `addEdge u v k h`: the edge `u -(k)-> v` justified by `h`.
 #[lean_obj::lean_export("Lean.Meta.Grind.Order.addEdge", boxed)]
 pub fn add_edge(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight, h: Expr) -> Res<()> {
-    // v4.37 changed only `update` (gated there: `if_ge_4_37!`).
     if crate::grind::goal_types::is_inconsistent(m.inner_mut())? {
         return Ok(());
     }
@@ -979,7 +965,7 @@ fn _level(_: Level) {}
 #[lean_obj::builtin_grind_propagator(
     "LE.le",
     decl = "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.propagateLE",
-    lean_src = "Lean/Meta/Tactic/Grind/Order/Assert.lean:369",
+    lean_src = "Lean/Meta/Tactic/Grind/Order/Assert.lean:375",
     down
 )]
 #[lean_obj::lean_export(
@@ -994,7 +980,7 @@ pub fn propagate_le(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 #[lean_obj::builtin_grind_propagator(
     "LT.lt",
     decl = "_private.Lean.Meta.Tactic.Grind.Order.Assert.0.Lean.Meta.Grind.Order.propagateLT",
-    lean_src = "Lean/Meta/Tactic/Grind/Order/Assert.lean:370",
+    lean_src = "Lean/Meta/Tactic/Grind/Order/Assert.lean:376",
     down
 )]
 #[lean_obj::lean_export(
