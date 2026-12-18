@@ -31,10 +31,11 @@ pub const USAGE: &str = "  const-check [--crate C] [--filter TEXT] [--strict] [-
       it cannot read, and the constants the IR does not have. --crate keeps one crate, --filter
       the constants whose Lean name contains TEXT, --strict fails on any mismatch or missing
       constant, --quiet leaves out the bodies not read (pre-push runs --strict --quiet).
-  const-check --emit <Module> <decl>...
-      Print the `lean_consts` module of the named constants of <Module> and every closed term of
-      the module they reach, transcribed from the IR as `lean_const!` items (the constants a
-      compiled program reads that no Rust computes yet).
+  const-check --emit <Module> <decl>... [--into FILE]
+      Print the `lean_consts` module of the named constants of <Module> (Lean names or C symbols)
+      and every closed term of the module they reach, transcribed from the IR as `lean_const!`
+      items (the constants a compiled program reads that no Rust computes yet). --into adds to
+      FILE's `lean_consts` module the items, imports and globals it lacks.
 ";
 
 /// A canonical closed term.
@@ -1219,7 +1220,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .collect();
         let sysroot = crate::abi_gen::resolve_sysroot()?;
         let lib = sysroot.join("lib").join("lean");
-        print!("{}", crate::const_emit::emit(&lib, module, &decls)?);
+        let into = flag("--into");
+        let text = into
+            .as_ref()
+            .and_then(|f| std::fs::read_to_string(f).ok())
+            .unwrap_or_default();
+        let emitted = crate::const_emit::emit(&lib, module, &decls, &text)?;
+        match into {
+            // Into a port's file: its `lean_consts` module gets what it lacks.
+            Some(file) => std::fs::write(&file, emitted.merge_into(&text)?)
+                .map_err(|e| format!("{file}: {e}"))?,
+            None => print!("{}", emitted.module()),
+        }
         return Ok(());
     }
     let only = flag("--crate");

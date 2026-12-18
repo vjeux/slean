@@ -63,6 +63,10 @@ fn scalar_suffix(ty: &IrType) -> Option<&'static str> {
 }
 
 struct Emitter<'a> {
+    /// Rust names taken, by the Lean constant each stands for (the target file's and this run's),
+    /// and the Rust name given to each Lean constant.
+    taken: HashMap<String, String>,
+    idents: HashMap<String, String>,
     prefix: String,
     /// The module's declarations by Lean name.
     decls: HashMap<String, &'a Decl>,
@@ -80,8 +84,24 @@ impl Emitter<'_> {
         matches!(self.decls.get(n), Some(Decl::Fdecl { params, .. }) if params.is_empty())
     }
 
-    fn const_ident(&self, n: &slean_ir::name::Name) -> String {
-        format!("c_{}", snake(&n.mangle(&self.prefix)))
+    /// The Rust name of the constant `n`: its C symbol's (see [`snake`]), with a numeric suffix
+    /// when another constant already has it (`termEStack⟨_⟩` and `termEstack⟨_⟩` differ only in
+    /// case); the target file's own item when it has one for `n`.
+    fn const_ident(&mut self, n: &slean_ir::name::Name) -> String {
+        let key = n.display_cpp();
+        if let Some(i) = self.idents.get(&key) {
+            return i.clone();
+        }
+        let base = format!("c_{}", snake(&n.mangle(&self.prefix)));
+        let mut ident = base.clone();
+        let mut k = 2;
+        while self.taken.get(&ident).is_some_and(|owner| *owner != key) {
+            ident = format!("{base}_{k}");
+            k += 1;
+        }
+        self.taken.insert(ident.clone(), key.clone());
+        self.idents.insert(key, ident.clone());
+        ident
     }
 
     fn arg(&mut self, a: &Arg) -> String {
@@ -92,6 +112,35 @@ impl Emitter<'_> {
                 "boxed(0)".into()
             }
         }
+    }
+
+    /// A partial application of `f` to `args`: its `pap fn` import (the C symbol, `f`'s arity;
+    /// a `pap` takes boxed objects only) and the closure.
+    fn pap(&mut self, f: &slean_ir::name::Name, args: &[Arg]) -> Result<String, String> {
+        use slean_ir::interp::Env as _;
+        let decl = self
+            .fenv
+            .decl(f)
+            .ok_or_else(|| format!("{f}: not in the IR"))??;
+        let arity = decl.params().len();
+        let sym = self
+            .fenv
+            .export_name(f)
+            .unwrap_or_else(|| f.mangle(&self.prefix));
+        let ident = format!("p_{}_{}", snake(&sym), args.len());
+        let sig: Vec<String> = (0..args.len())
+            .map(|k| format!("a{k}: lean_obj::Obj"))
+            .collect();
+        self.imports.insert(
+            ident.clone(),
+            format!(
+                "pap fn {ident}({}) -> lean_obj::closure::Closure = {sym:?} / {arity};",
+                sig.join(", ")
+            ),
+        );
+        self.helpers.insert("obj");
+        let call: Vec<String> = args.iter().map(|a| self.arg(a)).collect();
+        Ok(format!("obj({ident}({}))", call.join(", ")))
     }
 
     /// A call of `f` with `args`: its `import!` (the C symbol, the IR's parameter types; an
@@ -239,6 +288,7 @@ impl Emitter<'_> {
                     );
                     format!("{ident}.get().clone()")
                 }
+                Expr::Pap(f, args) => self.pap(f, args)?,
                 Expr::Fap(f, args) => match f.to_string().as_str() {
                     "Array.push" if args.len() == 3 => {
                         self.helpers.insert("obj");
@@ -287,7 +337,35 @@ impl Emitter<'_> {
 }
 
 /// The `lean_consts` module of `module`'s constants `roots` and the closed terms they reach.
-pub(crate) fn emit(lib: &Path, module: &str, roots: &[String]) -> Result<String, String> {
+/// The `lean_const!` items of a port's file by Rust name: the Lean constant each stands for.
+fn file_items(file: &str) -> HashMap<String, String> {
+    let mut out = HashMap::new();
+    for (i, _) in file.match_indices(" c_") {
+        let head = &file[..i];
+        if !(head.ends_with("pub") || head.ends_with("pub(crate)")) {
+            continue;
+        }
+        let rest = &file[i + 1..];
+        let end = rest
+            .find(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+            .unwrap_or(rest.len());
+        let (ident, after) = rest.split_at(end);
+        if let Some(q) = after.strip_prefix(" \"")
+            && let Some(close) = q.find('"')
+        {
+            out.insert(ident.to_string(), q[..close].to_string());
+        }
+    }
+    out
+}
+
+/// `existing`: the text of the port's file the items go into, whose items keep their names.
+pub(crate) fn emit(
+    lib: &Path,
+    module: &str,
+    roots: &[String],
+    existing: &str,
+) -> Result<Emitted, String> {
     let path: std::path::PathBuf = module.split('.').collect();
     let ir = slean_ir::load::read_ir_file(&lib.join(path).with_extension("ir"))
         .map_err(|e| format!("{module}: {e}"))?;
@@ -304,9 +382,20 @@ pub(crate) fn emit(lib: &Path, module: &str, roots: &[String]) -> Result<String,
         imports: BTreeMap::new(),
         globals: BTreeMap::new(),
         helpers: BTreeSet::new(),
+        taken: file_items(existing),
+        idents: HashMap::new(),
     };
-    // The constants to write: the roots and the module's constants they reach.
-    let mut todo: Vec<String> = roots.to_vec();
+    // The constants to write: the roots (Lean names, or C symbols as stock-exports lists them)
+    // and the module's constants they reach.
+    let by_symbol: HashMap<String, String> = e
+        .decls
+        .values()
+        .map(|d| (d.name().mangle(&e.prefix), d.name().to_string()))
+        .collect();
+    let mut todo: Vec<String> = roots
+        .iter()
+        .map(|r| by_symbol.get(r).cloned().unwrap_or_else(|| r.clone()))
+        .collect();
     let mut seen = BTreeSet::new();
     while let Some(n) = todo.pop() {
         if !e.is_local_constant(&n) {
@@ -326,48 +415,180 @@ pub(crate) fn emit(lib: &Path, module: &str, roots: &[String]) -> Result<String,
                 .filter(|c| e.is_local_constant(c)),
         );
     }
-    let mut items = String::new();
+    // Names first, in order, so that suffixes do not depend on the order bodies refer to them.
+    for n in &seen {
+        if let Some(d) = e.decls.get(n).copied() {
+            e.const_ident(d.name());
+        }
+    }
+    let mut items = Vec::new();
     for n in &seen {
         let Some(Decl::Fdecl { name, body, .. }) = e.decls.get(n).copied() else {
             continue;
         };
         let text = e.body(n, body)?;
         let ident = e.const_ident(name);
+        // The name as the ports write it: components joined by `.`, none escaped.
+        let lean = name.display_cpp();
         let head = if n.contains("._closed_") {
             format!("pub(crate) {ident}")
         } else {
-            format!("#[lean_obj::lean_export({n:?}, module = {module:?})] pub {ident}")
+            format!("#[lean_obj::lean_export({lean:?}, module = {module:?})] pub {ident}")
         };
-        write!(
-            items,
-            "    lean_obj::lean_const! {{ {head} {n:?} = {{\n{text}    }} }}\n"
-        )
-        .unwrap();
+        items.push((
+            lean.clone(),
+            format!("    lean_obj::lean_const! {{ {head} {lean:?} = {{\n{text}    }} }}\n"),
+        ));
     }
-    let mut out = String::from(
-        "/// This module's closed constants (spec 016): compiled Rust, each computed once, on first\n/// use, and kept persistent.\npub mod lean_consts {\n",
-    );
-    if !e.helpers.is_empty() {
-        let h: Vec<&str> = e.helpers.iter().copied().collect();
-        writeln!(out, "    use lean_obj::cst::{{{}}};", h.join(", ")).unwrap();
-    }
-    if !e.imports.is_empty() {
-        out.push_str("    lean_obj::import! {\n");
-        for l in e.imports.values() {
-            writeln!(out, "        {l}").unwrap();
+    Ok(Emitted {
+        helpers: e.helpers,
+        imports: e.imports,
+        globals: e.globals,
+        items,
+    })
+}
+
+/// A module's `lean_consts` items: the `cst` helpers they use, their `import!` and `global!` lines
+/// by Rust name, and the items by Rust name.
+pub(crate) struct Emitted {
+    helpers: BTreeSet<&'static str>,
+    imports: BTreeMap<String, String>,
+    globals: BTreeMap<String, String>,
+    /// The items by the Lean constant each stands for.
+    items: Vec<(String, String)>,
+}
+
+impl Emitted {
+    /// The `lean_consts` module of the items.
+    pub(crate) fn module(&self) -> String {
+        let mut out = String::from(
+            "/// This module's closed constants (spec 016): compiled Rust, each computed once, on first\n/// use, and kept persistent.\npub mod lean_consts {\n",
+        );
+        if !self.helpers.is_empty() {
+            let h: Vec<&str> = self.helpers.iter().copied().collect();
+            writeln!(out, "    use lean_obj::cst::{{{}}};", h.join(", ")).unwrap();
         }
-        out.push_str("    }\n");
-    }
-    if !e.globals.is_empty() {
-        out.push_str("    lean_obj::global! {\n");
-        for l in e.globals.values() {
-            writeln!(out, "        {l}").unwrap();
+        for (mac, lines) in [("import", &self.imports), ("global", &self.globals)] {
+            if !lines.is_empty() {
+                writeln!(out, "    lean_obj::{mac}! {{").unwrap();
+                for l in lines.values() {
+                    writeln!(out, "        {l}").unwrap();
+                }
+                out.push_str("    }\n");
+            }
         }
-        out.push_str("    }\n");
+        for (_, item) in &self.items {
+            out.push_str(item);
+        }
+        out.push_str("}\n");
+        out
     }
-    out.push_str(&items);
-    out.push_str("}\n");
-    Ok(out)
+
+    /// `file`'s text with the items its `lean_consts` module lacks added to it (the module
+    /// written whole when it has none): its `use lean_obj::cst` line, `import!` and `global!`
+    /// blocks extended, the new items before its closing brace. An item, import or global the
+    /// module already has by Rust name is kept as it is.
+    pub(crate) fn merge_into(&self, file: &str) -> Result<String, String> {
+        let parsed = syn::parse_file(file).map_err(|e| format!("{e}"))?;
+        let Some((m, content)) = parsed.items.iter().find_map(|i| match i {
+            syn::Item::Mod(m) if m.ident == "lean_consts" => {
+                m.content.as_ref().map(|(_, items)| (m, items))
+            }
+            _ => None,
+        }) else {
+            return Ok(format!("{}\n{}", file.trim_end(), self.module()));
+        };
+        let lines: Vec<&str> = file.lines().collect();
+        // 1-based lines of the module's braces (its span starts at its doc comment).
+        let Some((brace, _)) = &m.content else {
+            return Err("lean_consts: a module without a body".into());
+        };
+        let (open, close) = (
+            brace.span.open().start().line,
+            brace.span.close().start().line,
+        );
+        let text = lines[open - 1..close].join("\n");
+        let owned: BTreeSet<String> = file_items(file).into_values().collect();
+        let defined = |ident: &str| {
+            text.contains(&format!("pub {ident} "))
+                || text.contains(&format!("pub(crate) {ident} "))
+                || text.contains(&format!("fn {ident}("))
+                || text.contains(&format!("static {ident}:"))
+        };
+        // Insertions by line (0-based index to insert before), applied from the end.
+        let mut inserts: Vec<(usize, String)> = Vec::new();
+        let mut replace: Option<(usize, String)> = None;
+        let mut helpers: BTreeSet<String> = self.helpers.iter().map(|h| h.to_string()).collect();
+        let mut use_line = None;
+        for (i, l) in lines.iter().enumerate().take(close).skip(open) {
+            if let Some(rest) = l.trim().strip_prefix("use lean_obj::cst::") {
+                let names = rest
+                    .trim_end_matches(';')
+                    .trim_matches(|c| c == '{' || c == '}');
+                helpers.extend(
+                    names
+                        .split(',')
+                        .map(|n| n.trim().to_string())
+                        .filter(|n| !n.is_empty()),
+                );
+                use_line = Some(i);
+            }
+        }
+        let use_text = format!(
+            "    use lean_obj::cst::{{{}}};",
+            helpers.iter().cloned().collect::<Vec<_>>().join(", ")
+        );
+        match use_line {
+            Some(i) => replace = Some((i, use_text)),
+            None => inserts.push((open, use_text)),
+        }
+        for (mac, new) in [("import", &self.imports), ("global", &self.globals)] {
+            let missing: Vec<&String> = new
+                .iter()
+                .filter(|(ident, _)| !defined(ident))
+                .map(|(_, l)| l)
+                .collect();
+            if missing.is_empty() {
+                continue;
+            }
+            let block = content.iter().find_map(|i| match i {
+                syn::Item::Macro(mm)
+                    if mm.mac.path.segments.last().is_some_and(|s| s.ident == mac) =>
+                {
+                    Some(mm.mac.delimiter.span().close().start().line)
+                }
+                _ => None,
+            });
+            let body: String = missing
+                .iter()
+                .map(|l| format!("        {l}"))
+                .collect::<Vec<_>>()
+                .join("\n");
+            match block {
+                Some(end) => inserts.push((end - 1, body)),
+                None => inserts.push((open, format!("    lean_obj::{mac}! {{\n{body}\n    }}"))),
+            }
+        }
+        let new_items: String = self
+            .items
+            .iter()
+            .filter(|(name, _)| !owned.contains(name.as_str()))
+            .map(|(_, item)| item.trim_end().to_string())
+            .collect::<Vec<_>>()
+            .join("\n");
+        if !new_items.is_empty() {
+            inserts.push((close - 1, new_items));
+        }
+        let mut out: Vec<String> = lines.iter().map(|l| l.to_string()).collect();
+        if let Some((i, t)) = replace {
+            out[i] = t;
+        }
+        inserts.sort_by(|a, b| b.0.cmp(&a.0));
+        for (at, t) in inserts {
+            out.insert(at, t);
+        }
+        Ok(out.join("\n") + "\n")
+    }
 }
 
 #[cfg(test)]
