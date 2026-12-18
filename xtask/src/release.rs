@@ -44,7 +44,8 @@ pub const USAGE: &str =
                   --finalize [--platforms linux,darwin_aarch64] |
                   --attach-late ARCHIVE,BOOTSTRAPPER) [--dry-run]
       Drives TAG's GitHub release through gh, refusing whatever would change a published release
-      or replace an asset: --draft creates the draft at REV (default HEAD, on origin/main);
+      or replace an asset: --draft creates the draft at REV (default HEAD, on origin/main, or
+      on origin/lean-<version> for another Lean version's tag);
       --attach uploads a verified, clean archive of the draft's commit for a platform it lacks and
       records its SHA-256 in the notes; --finalize uploads SHA256SUMS and publishes the draft as
       the latest release once every platform is attached. --attach-late gives a published release
@@ -331,6 +332,18 @@ impl Platform {
             _ => None,
         }
     }
+}
+
+/// spec 035 FR2, spec 036 FR6: the branches a release's commit may be on: origin/main, and for a
+/// release of another Lean version than main's, that version's branch (`origin/lean-<version>`,
+/// main merged into it with its version's changes; a release candidate's is its release's).
+fn release_homes(tag: &Tag) -> Vec<String> {
+    let mut homes = vec!["origin/main".to_string()];
+    if tag.lean != LEAN_VERSION {
+        let release = tag.lean.split("-rc").next().unwrap_or(&tag.lean);
+        homes.push(format!("origin/lean-{release}"));
+    }
+    homes
 }
 
 /// A release tag, `v<lean version>-slean.<major>.<minor>.<patch>` (spec 035 FR2, DEC-1).
@@ -3643,13 +3656,18 @@ fn publish(args: &Args) -> Result<(), String> {
                 &format!("{}^{{commit}}", args.value("commit").unwrap_or("HEAD")),
             ],
         )?;
-        git(
-            &root,
-            &["merge-base", "--is-ancestor", &commit, "origin/main"],
-        )
-        .map_err(|_| {
-            format!("{commit} is not on origin/main: a release names a published commit")
-        })?;
+        // A release names a published commit: on origin/main, or for another Lean version's
+        // release, on that version's branch.
+        let homes = release_homes(&tag);
+        if !homes
+            .iter()
+            .any(|h| git(&root, &["merge-base", "--is-ancestor", &commit, h]).is_ok())
+        {
+            return Err(format!(
+                "{commit} is not on {}: a release names a published commit",
+                homes.join(" or ")
+            ));
+        }
         plan_draft(&remote, &tag, repo, &commit)?
     } else if args.has("attach") {
         let a = Attachment::load(Path::new(args.value("attach").ok_or("--attach ARCHIVE")?))?;
@@ -4014,6 +4032,26 @@ mod tests {
         );
         assert_eq!(warm.map(|b| b.rss_mib), Some(WARM_IMPORT_BAR.rss_mib));
         let _ = std::fs::remove_dir_all(&tc);
+    }
+
+    /// spec 035 FR2, spec 036 FR6: a release's commit is on origin/main, or for another Lean
+    /// version's release, on that version's branch (`v4.34.1-slean.1.6.0` from `lean-4.34.1`,
+    /// Dec 18); main's own version has no branch of its own.
+    #[test]
+    fn a_release_s_commit_is_on_main_or_its_lean_s_branch() {
+        let homes = |t: &str| release_homes(&Tag::parse(t).unwrap());
+        assert_eq!(
+            homes(&format!("v{LEAN_VERSION}-slean.1.6.0")),
+            ["origin/main"]
+        );
+        assert_eq!(
+            homes("v4.34.1-slean.1.6.0"),
+            ["origin/main", "origin/lean-4.34.1"]
+        );
+        assert_eq!(
+            homes("v4.37.0-rc2-slean.1.6.0"),
+            ["origin/main", "origin/lean-4.37.0"]
+        );
     }
 
     /// spec 035 FR2 (DEC-1): tags are `v<lean version>-slean.<major>.<minor>.<patch>`, three

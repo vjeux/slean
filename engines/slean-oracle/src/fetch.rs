@@ -96,6 +96,27 @@ pub fn copy_tree(src: &Path, dest: &Path, skip: &[&str]) -> Result<(), String> {
     Ok(())
 }
 
+/// spec 040 FR53: `src`'s tree made again at `dest` with hard links to its files (copies where a
+/// hard link cannot be made, as across file systems), its directories real and its symbolic links
+/// the same links: a test that copies the tree gets files, not links out of its copy.
+pub fn link_tree(src: &Path, dest: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(dest).map_err(|e| format!("{}: {e}", dest.display()))?;
+    for e in std::fs::read_dir(src).map_err(|e| format!("{}: {e}", src.display()))? {
+        let e = e.map_err(|e| e.to_string())?;
+        let (from, to) = (e.path(), dest.join(e.file_name()));
+        let ft = e.file_type().map_err(|e| e.to_string())?;
+        if ft.is_symlink() {
+            let target = std::fs::read_link(&from).map_err(|e| e.to_string())?;
+            symlink_any(&target, &to).map_err(|e| format!("{}: {e}", to.display()))?;
+        } else if ft.is_dir() {
+            link_tree(&from, &to)?;
+        } else if std::fs::hard_link(&from, &to).is_err() {
+            std::fs::copy(&from, &to).map_err(|e| format!("{}: {e}", to.display()))?;
+        }
+    }
+    Ok(())
+}
+
 /// Removes a directory tree if it exists.
 pub fn remove_tree(p: &Path) -> Result<(), String> {
     if p.symlink_metadata().is_ok() {
@@ -135,4 +156,42 @@ pub fn files_under(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::MetadataExt;
+
+    /// spec 040 FR53: a tree made again of hard links holds real directories and the same files
+    /// (one inode each), and its relative links still point inside it, so that a copy of it is
+    /// self-contained (Lean's tests/pkg/lean-beam copies `lib/lean-beam`). Positive control: a
+    /// symbolic link to the source directory, which `cp -R` copies as the link itself, is not.
+    #[test]
+    fn a_linked_tree_holds_files_not_links_out() {
+        let root = std::env::temp_dir().join(format!("slean-link-tree-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let src = root.join("src");
+        std::fs::create_dir_all(src.join("sub")).unwrap();
+        std::fs::write(src.join("lib.so"), b"elf").unwrap();
+        std::fs::write(src.join("sub").join("data"), b"x").unwrap();
+        std::os::unix::fs::symlink("lib.so", src.join("lib.so.1")).unwrap();
+        let dest = root.join("dest");
+        link_tree(&src, &dest).unwrap();
+        assert!(!dest.symlink_metadata().unwrap().file_type().is_symlink());
+        assert!(dest.join("sub").symlink_metadata().unwrap().is_dir());
+        assert_eq!(
+            std::fs::metadata(src.join("lib.so")).unwrap().ino(),
+            std::fs::metadata(dest.join("lib.so")).unwrap().ino()
+        );
+        assert_eq!(
+            std::fs::read_link(dest.join("lib.so.1")).unwrap(),
+            Path::new("lib.so")
+        );
+        assert_eq!(std::fs::read(dest.join("sub").join("data")).unwrap(), b"x");
+        let linked = root.join("linked");
+        symlink_any(&src, &linked).unwrap();
+        assert!(linked.symlink_metadata().unwrap().file_type().is_symlink());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }
