@@ -34,10 +34,6 @@ const fn e(name: &'static str, doc: &'static str) -> Entry {
 /// spec 007 FR3: the variables a user may set, each documented.
 pub const USER_VARS: &[Entry] = &[
     e(
-        "SLEAN_INCR",
-        "`1`: Lake keeps each workspace module's elaboration snapshot once it is built again (in the cache's `incr/`), and the next build of that module elaborates only the commands its edit changed (spec 043 FR8).",
-    ),
-    e(
         "SLEAN_PROOF_CACHE",
         "The proof-term cache of batch elaboration: `0` keeps none, a directory moves it.",
     ),
@@ -302,7 +298,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "incr-max-bytes",
-        "The size the elaboration snapshots' directory (`incr/`, `SLEAN_INCR`) is kept under (default 2 GiB; spec 043 FR8).",
+        "The size the elaboration snapshots' directory (`incr/`, the workspace modules' snapshots Lake keeps) is kept under (default 2 GiB; spec 043 FR8).",
     ),
     e(
         "image-max-bytes",

@@ -660,8 +660,8 @@ fn refresh_incr_snapshot(
 
 /// spec 043 FR8: the cache directory of the elaboration snapshot of the module `lean_file`
 /// (`$XDG_CACHE_HOME/slean/incr/<file>-<imports>/`, kept under its share of the caches' budget,
-/// spec 007 FR9), when `SLEAN_INCR=1`, the file is the workspace's own (not under
-/// `.lake/packages/`) and was built before (`rebuilt`: an edit; a first build saves nothing).
+/// spec 007 FR9), when the file is the workspace's own (not under `.lake/packages/`), was built
+/// before (`rebuilt`: an edit; a first build saves nothing) and the build is not a CI job's.
 /// Its name holds what the snapshot's header saw: the `lean` binary, the module's setup (its
 /// options, its direct imports' files) and each direct import's build trace (its inputs' hash, its
 /// own imports' included, and its outputs' hashes), so a build whose imports changed finds no
@@ -673,10 +673,8 @@ fn incr_snapshot_dir(
     setup_text: &str,
     rebuilt: bool,
 ) -> Option<std::path::PathBuf> {
-    if std::env::var_os("SLEAN_INCR").is_none_or(|v| v != "1")
-        || !rebuilt
-        || lean_file.contains("/.lake/packages/")
-    {
+    // A CI job's build (`CI` set, as CI services set it) leaves no process behind it.
+    if !rebuilt || lean_file.contains("/.lake/packages/") || std::env::var_os("CI").is_some() {
         return None;
     }
     let root = slean_base::cache_dir("incr")?;
