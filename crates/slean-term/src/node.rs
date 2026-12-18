@@ -528,7 +528,13 @@ impl ExprNode {
     /// their buckets from the low bits and their tags from the high ones).
     #[inline(always)]
     pub fn hash(&self) -> u64 {
-        u64::from(self.hf & ((1 << HASH_BITS) - 1)).wrapping_mul(0x9e37_79b9_7f4a_7c15)
+        u64::from(self.hash_bits()).wrapping_mul(0x9e37_79b9_7f4a_7c15)
+    }
+
+    /// The hash bits the node keeps (what [`ExprNode::hash`] spreads).
+    #[inline(always)]
+    pub(crate) fn hash_bits(&self) -> u32 {
+        self.hf & ((1 << HASH_BITS) - 1)
     }
 
     /// One more than the largest loose bound variable index (0 if closed); `u32::MAX` for
