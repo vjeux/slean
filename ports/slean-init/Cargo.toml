@@ -14,6 +14,8 @@ lean-types = { path = "../lean-types" }
 # The not-yet-ported Init and Std code a port still calls.
 # The export glue's runtime entry points and swap machinery (`lean_obj::export!`).
 slean-rt = { path = "../../engines/slean-rt" }
+# `System.FilePath.pathExists`'s existence check (`slean_rt_core::io::path_exists`).
+slean-rt-core = { path = "../../engines/slean-rt-core" }
 slean-base = { path = "../../engines/slean-base" }
 # perf-sat: slean-sat's circuits, which `BVPred.bitblast` runs on Lean's AIG, and slean-sat-lean's
 # reader of `BVExpr`s into its arenas (spec 028 FR9).

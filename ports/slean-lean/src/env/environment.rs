@@ -559,7 +559,10 @@ pub fn get_module_entries(
         Some((i, s)) => crate::env::lazy_import::force(i, s.clone()),
         None => get_state_impl_panic(&default_persistent_state(&inst)),
     };
-    imported_entries(&state, m).unwrap_or_else(array_get_panic)
+    let entries = imported_entries(&state, m).unwrap_or_else(array_get_panic);
+    // spec 017 FR59: a pack-held module's entries of an extension read only through here, built
+    // when first read.
+    crate::env::pack_read::deferred_entries(&entries).unwrap_or(entries)
 }
 /// `PersistentEnvExtension.getModuleIREntries ext env m`: the interpreter's, `#[]` past the end.
 #[lean_obj::lean_export("Lean.PersistentEnvExtension.getModuleIREntries", erased = [0, 1, 2], boxed, red_arg(x3, x4 borrowed, x5 borrowed, x6 borrowed), red_arg_boxed)]
@@ -2419,11 +2422,31 @@ pub fn initializing_module() -> Option<u64> {
 /// kept by their rank, stably, orders them as a fresh process importing `env`'s modules registers
 /// them: the builtin entries, then each module's in `env`'s order, each module's in its order.
 pub fn closure_rank(env: &LeanEnvironment) -> impl Fn(Option<u64>) -> Option<usize> + use<> {
-    let ranks = module_ranks(env);
-    move |tag| match tag {
-        None => Some(0),
-        Some(h) => ranks.get(&h).map(|i| i + 1),
+    // In process scope every entry is seen, in registration order (the builtin entries, which the
+    // binary's initialization registers before any import, then every module's).
+    let ranks = (!process_scope()).then(|| module_ranks(env));
+    move |tag| match (tag, &ranks) {
+        (None, _) => Some(0),
+        (Some(_), None) => Some(1),
+        (Some(h), Some(ranks)) => ranks.get(&h).map(|i| i + 1),
     }
+}
+
+/// spec 011 FR32: whether the registries' scope is the process rather than each environment's
+/// imports ([`set_process_scope`]).
+static PROCESS_SCOPE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// spec 011 FR32: the registries initializers fill are seen whole by every environment of this
+/// process, in registration order, as Lean's process-global ones are: a REPL session, which the
+/// reference REPL runs in one process, sees what its earlier commands' imports registered in its
+/// later environments (its later headers' environments included).
+pub fn set_process_scope() {
+    PROCESS_SCOPE.store(true, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether [`set_process_scope`] was called.
+fn process_scope() -> bool {
+    PROCESS_SCOPE.load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// `env`'s modules by the hash of their names, with their indices, kept for the latest
@@ -2644,10 +2667,10 @@ impl KeyedTags {
     }
 
     /// Whether `env` sees `key`: one the builtin initialization registered (or a key never noted),
-    /// or one a module of `env`'s imports registered. One lookup for a builtin key, and none while
+    /// or one a module of `env`'s imports registered (any key in process scope). One lookup for a builtin key, and none while
     /// no module registered a key; nothing allocated.
     pub fn visible(&self, env: &LeanEnvironment, key: &Name) -> bool {
-        if !self.any.load(std::sync::atomic::Ordering::Acquire) {
+        if !self.any.load(std::sync::atomic::Ordering::Acquire) || process_scope() {
             return true;
         }
         let keys = self.keys.read().unwrap_or_else(|e| e.into_inner());
@@ -2866,17 +2889,24 @@ pub fn persistent_extensions_visible(env: &LeanEnvironment, len: usize) -> Optio
     if defined.iter().all(Option::is_none) && builtins.iter().all(Option::is_none) {
         return None;
     }
-    let ranks = if defined.iter().any(Option::is_some) {
+    let ranks = if !process_scope() && defined.iter().any(Option::is_some) {
         Some(module_ranks(env))
     } else {
         None
     };
+    let in_process = process_scope();
     visible_persistent_order(
         &defined,
         &builtins,
         len,
         crate::module_init::builtin_init_rank,
-        |h| ranks.as_ref().and_then(|r| r.get(&h).copied()),
+        |h| {
+            if in_process {
+                Some(0)
+            } else {
+                ranks.as_ref().and_then(|r| r.get(&h).copied())
+            }
+        },
     )
 }
 

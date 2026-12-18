@@ -21,7 +21,7 @@ use std::ffi::c_char;
 #[cfg(target_os = "linux")]
 use std::ffi::c_int;
 use std::ffi::{CStr, c_void};
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 use std::sync::OnceLock;
 
 /// `RTLD_DEFAULT`, the handle `dlsym` searches the process's global symbols with: null with
@@ -223,11 +223,27 @@ pub fn lookup(_name: &[u8]) -> Option<usize> {
 }
 
 /// spec 011 FR33 (Windows): the Lean-ABI symbols of slean's own image (the executable, or
-/// libleanshared.dll), by run-time address and name: slean-rt-core's in-process table
-/// (`slean_win_syms`, spec 035 FR11), which [`dlsym_addr`] searches by name.
+/// libleanshared.dll), each by run-time address and name, and whether it lies in a writable data
+/// section (an object global's slot, FR34): slean-rt-core's in-process table (`slean_win_syms`,
+/// spec 035 FR11), which [`dlsym_addr`] searches by name, read once.
 #[cfg(windows)]
-pub fn own_symbols() -> Vec<(usize, String)> {
-    slean_rt::process_symbol_table()
+pub fn own_symbols() -> &'static [(usize, String, bool)] {
+    static T: OnceLock<Vec<(usize, String, bool)>> = OnceLock::new();
+    T.get_or_init(slean_rt::process_symbol_table)
+}
+
+/// spec 011 FR34: the word the 8-byte slot at `addr` holds now (an object global's, or a scalar
+/// one's), read atomically (a concurrent store to the global is no data race).
+///
+/// # Safety
+/// `addr` is 8-aligned in a data section of an image the process keeps loaded (the page holding it
+/// is mapped and readable, and an aligned word never crosses a page).
+pub unsafe fn slot_word(addr: usize) -> usize {
+    // SAFETY: the caller's contract: `addr` is an aligned word of a mapped, readable data page.
+    unsafe {
+        (*(addr as *const core::sync::atomic::AtomicUsize))
+            .load(std::sync::atomic::Ordering::Acquire)
+    }
 }
 
 /// Whether [`lookup`] has the GNU hash table of slean's own object (Linux ELF only).

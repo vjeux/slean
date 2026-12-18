@@ -1,8 +1,10 @@
-//! `slean check --olean (--roots=A,B <search dir>... | --db=PATH) [--modules=X,Y] [-j THREADS] [--cold-proofs] [--progress SECS] [--stats]`:
+//! `slean check --olean (--roots=A,B <search dir>... | --db=PATH | --pack=PATH) [--modules=X,Y] [-j THREADS] [--cold-proofs] [--progress SECS] [--stats]`:
 //! re-verify every declaration of the .olean files of an import closure with slean's kernel
 //! (with `--modules`, only the declarations of those modules; the others are trusted). With
 //! `--db`, the declarations are a slean-db database's: its mapped store, and its proofs loaded
-//! one theorem at a time (spec 014 FR12), so the check holds only the proofs in flight.
+//! one theorem at a time (spec 014 FR12), so the check holds only the proofs in flight. With
+//! `--pack`, the declarations are a self-contained pack's (spec 017 DEC-9): its expression rows
+//! read in place as the store's expressions, neither copied nor interned.
 //!
 //! The constants are decoded from the .olean files (slean-olean), grouped into declaration
 //! records in an order where each refers only to earlier ones, and checked in parallel. Unlike
@@ -198,6 +200,7 @@ pub fn main(args: &[String]) -> i32 {
     let mut stats = false;
     let mut only: Option<Vec<slean_olean::closure::ModName>> = None;
     let mut db_path: Option<PathBuf> = None;
+    let mut pack_path: Option<PathBuf> = None;
     let mut cold_proofs = false;
     let mut progress: Option<u64> = None;
     let mut it = args.iter();
@@ -223,6 +226,9 @@ pub fn main(args: &[String]) -> i32 {
                 roots.extend(s["--roots=".len()..].split(',').map(mod_name));
             }
             s if s.starts_with("--db=") => db_path = Some(PathBuf::from(&s["--db=".len()..])),
+            s if s.starts_with("--pack=") => {
+                pack_path = Some(PathBuf::from(&s["--pack=".len()..]));
+            }
             s if s.starts_with("--modules=") => {
                 only = Some(s["--modules=".len()..].split(',').map(mod_name).collect());
             }
@@ -240,6 +246,7 @@ pub fn main(args: &[String]) -> i32 {
     let input;
     let db;
     let db_decls;
+    let pack_decls;
     let (store, decls, module_of, module_names, duplicates, values): (
         &slean_term::Frozen,
         &[ExportDecl],
@@ -249,7 +256,24 @@ pub fn main(args: &[String]) -> i32 {
         Option<crate::TheoremSource>,
     );
     let (t_open, t_decode);
-    if let Some(path) = &db_path {
+    if let Some(path) = &pack_path {
+        t_open = t0.elapsed();
+        let t1 = Instant::now();
+        pack_decls = match pack_input(path, threads) {
+            Ok(p) => p,
+            Err(e) => {
+                println!("rejected: {e}");
+                return 1;
+            }
+        };
+        t_decode = t1.elapsed();
+        store = &pack_decls.store;
+        decls = &pack_decls.decls;
+        module_of = &pack_decls.module_of;
+        module_names = pack_decls.module_names.clone();
+        duplicates = pack_decls.duplicates;
+        values = None;
+    } else if let Some(path) = &db_path {
         let mut d = match slean_db::Db::open(path) {
             Ok(d) => d,
             Err(e) => {
@@ -286,7 +310,9 @@ pub fn main(args: &[String]) -> i32 {
         values = Some(db_decls.values.clone());
     } else {
         if roots.is_empty() || dirs.is_empty() {
-            return usage("--roots and at least one search directory, or --db, are required");
+            return usage(
+                "--roots and at least one search directory, or --db, or --pack, are required",
+            );
         }
         closure = std::sync::Arc::new(
             match open_closure(&slean_db::native::search_path(dirs), &roots) {
@@ -456,6 +482,157 @@ pub fn main(args: &[String]) -> i32 {
 
 /// The kernel input of a slean-db database (spec 014 FR12): the declarations of every module,
 /// whose terms are the database's mapped store, and the theorem values it keeps apart.
+/// spec 017 DEC-9 (`xtask pack-bench` row 10): a self-contained pack's declarations: its
+/// expression rows read in place as the store's expressions (neither copied nor interned:
+/// slean-term's `Store::freeze_over_expr_rows`), its other term tables interned in id order, and
+/// each module's constants (its last data part's, which declares every one) grouped in an order
+/// where each module comes after the modules it imports.
+struct PackInput {
+    store: slean_term::Frozen,
+    decls: Vec<ExportDecl>,
+    module_of: Vec<u32>,
+    module_names: Vec<String>,
+    duplicates: usize,
+}
+
+/// A mapped pack file, as the pack's bytes.
+struct Mapped(slean_olean::archive::ReadOnlyMap);
+
+impl AsRef<[u8]> for Mapped {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+fn pack_input(path: &std::path::Path, threads: usize) -> Result<PackInput, String> {
+    use rayon::prelude::*;
+    use slean_pack::format::{Ref, SectionKind};
+    use slean_term::Terms as _;
+    let e = |x: &dyn std::fmt::Display| format!("{}: {x}", path.display());
+    let map = slean_olean::archive::map_readonly(path).ok_or_else(|| e(&"cannot be mapped"))?;
+    let bytes: slean_pack::raw::Backing = std::sync::Arc::new(Mapped(map));
+    let pack = slean_pack::raw::Pack::open(bytes.clone()).map_err(|x| e(&x))?;
+    let tt = slean_pack::terms::TermTables::of(&pack).map_err(|x| e(&x))?;
+    let side = slean_term::Store::new();
+    tt.thaw_side(&mut side.builder()).map_err(|x| e(&x))?;
+    let (rows, n) = pack.section(SectionKind::Expr).map_err(|x| e(&x))?;
+    let at = rows.as_ptr() as usize - pack.bytes().as_ptr() as usize;
+    let n = u32::try_from(n).map_err(|_| e(&"too many expressions"))?;
+    let store = side
+        .freeze_over_expr_rows(bytes.clone(), at..at + rows.len(), n, threads)
+        .map_err(|x| e(&x))?;
+
+    let parts = slean_pack::adapter::part_infos(&pack).map_err(|x| e(&x))?;
+    let modules = pack.modules().map_err(|x| e(&x))?;
+    let values = pack.values().map_err(|x| e(&x))?;
+    let nm = modules.len() as usize;
+    let mut names = Vec::with_capacity(nm);
+    let mut row_of: rustc_hash::FxHashMap<u32, u32> = Default::default();
+    for row in 0..nm as u32 {
+        let name = modules.get(row).map_err(|x| e(&x))?.name;
+        row_of.insert(name, row);
+        names.push(name);
+    }
+    // Each module's last data part: its private level, or its only part.
+    let mut last: Vec<Option<&slean_pack::adapter::PartInfo>> = vec![None; nm];
+    for p in parts.iter().filter(|p| p.level < 3) {
+        let slot = last
+            .get_mut(p.module as usize)
+            .ok_or_else(|| e(&"a part of no module"))?;
+        if slot.is_none_or(|q| q.level < p.level) {
+            *slot = Some(p);
+        }
+    }
+    let imports = |m: usize| -> Result<Vec<u32>, String> {
+        let Some(p) = last[m] else {
+            return Ok(Vec::new());
+        };
+        let arr = values.get(p.imports).map_err(|x| e(&x))?;
+        let mut out = Vec::new();
+        for f in arr.fields() {
+            let Ref::Value(v) = f.map_err(|x| e(&x))? else {
+                return Err(e(&"an import that is not an `Import`"));
+            };
+            let Ref::Name(n) = values.get(v).and_then(|i| i.field(0)).map_err(|x| e(&x))? else {
+                return Err(e(&"an import without a module name"));
+            };
+            match row_of.get(&n) {
+                Some(&r) => out.push(r),
+                None => {
+                    return Err(e(&format!(
+                        "not self-contained: {} imports {}, which the pack does not hold",
+                        store.name_to_string(slean_term::NameId(names[m])),
+                        store.name_to_string(slean_term::NameId(n))
+                    )));
+                }
+            }
+        }
+        Ok(out)
+    };
+    // The modules after the modules they import.
+    let mut order = Vec::with_capacity(nm);
+    let mut state = vec![0u8; nm];
+    for root in 0..nm {
+        if state[root] != 0 {
+            continue;
+        }
+        state[root] = 1;
+        let mut stack = vec![(root, imports(root)?, 0usize)];
+        while let Some((m, deps, i)) = stack.last_mut() {
+            if let Some(&d) = deps.get(*i) {
+                *i += 1;
+                match state[d as usize] {
+                    0 => {
+                        state[d as usize] = 1;
+                        let ds = imports(d as usize)?;
+                        stack.push((d as usize, ds, 0));
+                    }
+                    1 => return Err(e(&"an import cycle")),
+                    _ => {}
+                }
+            } else {
+                state[*m] = 2;
+                order.push(*m);
+                stack.pop();
+            }
+        }
+    }
+    let consts = pack.consts().map_err(|x| e(&x))?;
+    let lists = pack.lists().map_err(|x| e(&x))?;
+    let infos: Vec<Vec<slean_term::decl::ConstantInfo>> = order
+        .par_iter()
+        .map(|&m| {
+            let Some(p) = last[m] else {
+                return Ok(Vec::new());
+            };
+            (p.consts.0..p.consts.1)
+                .map(|i| {
+                    let row = consts.get(i).map_err(|x| e(&x))?;
+                    let ci = slean_pack::adapter::const_info(&row, &lists, &values)
+                        .map_err(|x| e(&x))?;
+                    slean_olean::decls::to_kernel(&ci).map_err(|x| e(&x))
+                })
+                .collect()
+        })
+        .collect::<Result<_, String>>()?;
+    let slean_olean::decls::OrderedDecls {
+        decls,
+        module_of,
+        duplicates,
+    } = slean_olean::decls::order_decls(&store, &infos, &|_, _, _| {}).map_err(|x| e(&x))?;
+    let module_names = order
+        .iter()
+        .map(|&m| store.name_to_string(slean_term::NameId(names[m])))
+        .collect();
+    Ok(PackInput {
+        store,
+        decls,
+        module_of,
+        module_names,
+        duplicates: duplicates.len(),
+    })
+}
+
 struct DbInput {
     decls: Vec<ExportDecl>,
     module_of: Vec<u32>,

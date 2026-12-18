@@ -404,6 +404,82 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
         pres.len() == 2 && pres.iter().all(|r| r["ok"] == true) && perr.contains("1 worker(s)"),
         format!("{pres:?} {perr}"),
     );
+    // FR2 (spec 011 FR32): a header whose imports lack a module whose initializers ran in the worker
+    // (an earlier group's) is checked in a new worker. `use` imports only `Base`, whose `initialize`
+    // makes an `IO.Ref`; after the `import Decl` group (`Decl`'s `initialize` pushes to it) it still
+    // finds it empty, as `lean` on the file alone does. Red first: "leaked: #[1]".
+    let idir = dir.join("inits");
+    let pkg = idir.join("pkg");
+    std::fs::create_dir_all(&pkg).map_err(|e| e.to_string())?;
+    let sources = [
+        (
+            "Base",
+            "initialize ref : IO.Ref (Array Nat) ← IO.mkRef #[]\n",
+        ),
+        ("Decl", "import Base\n\ninitialize ref.modify (·.push 1)\n"),
+        (
+            "Opt",
+            "import Lean\n\nregister_option smoke.opt : Bool := { defValue := false, descr := \"\" }\n",
+        ),
+    ];
+    for (m, src) in sources {
+        std::fs::write(pkg.join(format!("{m}.lean")), src).map_err(|e| e.to_string())?;
+        let o = std::process::Command::new(&slean)
+            .args([format!("{m}.lean"), "-o".into(), format!("{m}.olean")])
+            .current_dir(&pkg)
+            .env("LEAN_PATH", &pkg)
+            .env_remove("LEAN_SYSROOT")
+            .output()
+            .map_err(|e| format!("{}: {e}", slean.display()))?;
+        if !o.status.success() {
+            return Err(format!(
+                "compiling {m}.lean: {}{}",
+                String::from_utf8_lossy(&o.stdout),
+                String::from_utf8_lossy(&o.stderr)
+            ));
+        }
+    }
+    let inits = vec![
+        (
+            "decl".to_string(),
+            "import Decl\n#eval (1 : Nat)\n".to_string(),
+        ),
+        (
+            "use".to_string(),
+            "import Base\n#eval show IO Unit from do\n  let xs ← ref.get\n  \
+             unless xs.isEmpty do throw <| IO.userError s!\"leaked: {xs}\"\n"
+                .to_string(),
+        ),
+    ];
+    let (ires, _, ierr) = run_batch(&slean, &idir, &inits, &[], Some(&pkg.to_string_lossy()))?;
+    check(
+        "a header lacking an earlier group's initialized module is checked in a new worker".into(),
+        ires.len() == 2 && ires.iter().all(|r| r["ok"] == true) && ierr.contains("2 worker(s)"),
+        format!("{ires:?} {ierr}"),
+    );
+    // spec 011 FR32: a module whose initializers only fill a registry slean scopes per import
+    // closure (`Opt`'s `register_option`) leaves nothing a header without it sees: the next group
+    // stays in the worker.
+    let scoped = vec![
+        (
+            "opt".to_string(),
+            "import Opt\n#eval (1 : Nat)\n".to_string(),
+        ),
+        (
+            "base".to_string(),
+            "import Base\n#eval show IO Unit from do\n  let xs ← ref.get\n  \
+             unless xs.isEmpty do throw <| IO.userError s!\"leaked: {xs}\"\n"
+                .to_string(),
+        ),
+    ];
+    let sdir = idir.join("scoped");
+    std::fs::create_dir_all(&sdir).map_err(|e| e.to_string())?;
+    let (sres, _, serr) = run_batch(&slean, &sdir, &scoped, &[], Some(&pkg.to_string_lossy()))?;
+    check(
+        "a header lacking a module that only filled scoped registries stays in the worker".into(),
+        sres.len() == 2 && sres.iter().all(|r| r["ok"] == true) && serr.contains("1 worker(s)"),
+        format!("{sres:?} {serr}"),
+    );
     // FR11: a worker over `--memory-limit-mb` is stopped; the file that took it there fails, the
     // others run again.
     let mdir = dir.join("memory");

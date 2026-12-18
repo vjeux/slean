@@ -3,7 +3,13 @@
 
 use crate::Obj;
 
-pub use slean_rt::init_snapshot::{producing, start};
+pub use slean_rt::init_snapshot::{producing, start, watching_writes};
+
+/// spec 011 FR32: writes to the reference cell `cell` count in no watch
+/// (`slean_rt::init_snapshot::exempt`): a registry slean scopes per import closure.
+pub fn exempt(cell: &Obj) {
+    slean_rt::init_snapshot::exempt(cell.addr());
+}
 
 /// What a recording saw (`slean_rt::init_snapshot::Recorded`).
 pub struct Recorded {

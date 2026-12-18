@@ -1195,6 +1195,37 @@ fn lake_init_cmd(c: &mut Cli) -> R<()> {
     })
 }
 
+/// spec 015 FR37: what starts a workspace's ahead-of-time library update in the background
+/// (slean-driver's `aot::auto_update`, which the driver's `lake` sets before Lake runs).
+static AOT_UPDATE: std::sync::OnceLock<fn(&std::path::Path)> = std::sync::OnceLock::new();
+
+/// Sets what starts a workspace's ahead-of-time library update in the background (spec 015 FR37).
+pub fn set_aot_update(f: fn(&std::path::Path)) {
+    let _ = AOT_UPDATE.set(f);
+}
+
+/// spec 015 FR37: the ahead-of-time library update of the workspace at `dir` started in the
+/// background (when its imports were just built or fetched, or the server starts on them).
+fn aot_update(dir: &std::path::Path) {
+    if let Some(f) = AOT_UPDATE.get() {
+        f(dir);
+    }
+}
+
+/// The directory of the loaded workspace `ws`.
+fn workspace_dir(ws: &Obj) -> std::path::PathBuf {
+    std::path::PathBuf::from(crate::config::workspace::dir(ws).to_string().as_str())
+}
+
+/// The workspace directory the options name (`-d`, else the current directory).
+fn root_dir_of(opts: &Obj) -> std::path::PathBuf {
+    std::path::PathBuf::from(
+        FilePath::cast_ref(field(opts, lo::ROOT_DIR))
+            .to_string()
+            .as_str(),
+    )
+}
+
 /// spec 031 FR84, spec 035 FR16: before a build (not under `--no-build`), the prebuilt
 /// dependencies the CDN serves (`SLEAN_CDN`, unless `--no-cdn`) installed into the loaded
 /// workspace's dependency packages that were never built here; any failure leaves the build to
@@ -1221,7 +1252,9 @@ fn lake_build_cmd(c: &mut Cli) -> R<()> {
     let config = c.load_config()?;
     let ws = c.load_workspace(config)?;
     cdn_fill(&opts, &ws);
-    lake_build_loaded(c, &opts, &ws)
+    lake_build_loaded(c, &opts, &ws)?;
+    aot_update(&workspace_dir(&ws));
+    Ok(())
 }
 
 /// `Lake.lake.build` once the workspace is loaded: its targets parsed and built.
@@ -1438,12 +1471,16 @@ fn lake_setup_file_cmd(c: &mut Cli) -> R<()> {
                 }
             }
         };
-        exit(crate::cli::serve::setup_file_entry(
+        let rc = crate::cli::serve::setup_file_entry(
             load_config,
             FilePath::mk(file),
             lean_types::Option::from_obj(header),
             build_cfg,
-        ))
+        );
+        if rc == 0 {
+            aot_update(&root_dir_of(&opts));
+        }
+        exit(rc)
     })
 }
 
@@ -1587,6 +1624,7 @@ fn lake_serve_cmd(c: &mut Cli) -> R<()> {
     let args = LArray::from_vec(list_vec(field(&opts, lo::SUB_ARGS)));
     let config = c.load_config()?;
     no_args_rem(c, |_| {
+        aot_update(&root_dir_of(&opts));
         let rc = io(serve(config, &args))?;
         exit(rc)
     })
@@ -1644,6 +1682,10 @@ fn lake_exe_cmd(c: &mut Cli) -> R<()> {
     let ctx = mk_lake_context(&ws);
     let cmd = FilePath::cast_ref(&exe_file).to_string().clone();
     let rc = io(lake_env(cmd, args.into_obj(), &ctx))?;
+    // What the executable fetched or built (Mathlib's `cache get`).
+    if rc == 0 {
+        aot_update(&workspace_dir(&ws));
+    }
     exit(rc)
 }
 

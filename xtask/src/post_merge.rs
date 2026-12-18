@@ -8,7 +8,7 @@ use std::process::Command;
 
 pub const USAGE: &str =
     "  post-merge [--mathlib-hours H] [--versions-hours H] [--no-versions] [--version-tests V]
-      [--no-version-tests] [--no-bisect] [--no-perf] [-j N]
+      [--no-version-tests] [--no-bisect] [--no-perf] [-j N] [--mathlib-jobs N] [--mathlib-lake-workers]
       One post-merge cycle on origin/main (spec 004 FR6, DEC-6), in this tree: fetches, checks out
       main, builds the toolchain (incremental), runs every lean-tests item (`oracle lean-tests
       --landing-gate --full-corpus`: the standing declines only, the selftests, startup). Failures
@@ -17,7 +17,8 @@ pub const USAGE: &str =
       hours (default 4) it also runs mathlib-modules --strict. Each cycle measures lean-bench's
       PERF_ITEMS (instructions:u and peak RSS) against the previous cycle and bisects an item over
       +5% instructions or +10% peak RSS (`--no-perf` skips it). Exits 1 on new failures or
-      regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap). Every
+      regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
+      `--mathlib-lake-workers` runs its slean side in `lean --lake-worker` processes (spec 040 FR86). Every
       H hours (default 2) it also checks that the other supported Lean versions (OTHER_VERSIONS)
       still compile (`--no-versions` skips it), and each cycle runs one of them's lean-tests in
       rotation (`--version-tests V` runs V, `--no-version-tests` none). State in
@@ -51,6 +52,10 @@ struct State {
     /// failure passed there.
     #[serde(default)]
     last_tested: Option<String>,
+    /// spec 040 FR45: the tests that passed on the kernel's error wording alone at the last tested
+    /// head (spec 001 DEC-6).
+    #[serde(default)]
+    wording_exempt: Vec<String>,
 }
 
 /// spec 004 FR6: the lean-tests line's verdict: the tests' own (a startup gate failing is reported
@@ -98,6 +103,20 @@ fn git(root: &Path, args: &[&str]) -> Result<String, String> {
 /// cap): every `oracle` run of the cycle gets `-j N`, or keeps its own `-j` when that is lower.
 static JOBS: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
 
+/// spec 004 FR6: the Mathlib pass's own cap (`post-merge --mathlib-jobs N`; default the `-j` cap): a
+/// Mathlib module peaks at 1.7 GiB at the 99th percentile (Dec 17), far under lean-tests' heaviest
+/// items, so a shared box can run more of them than its standing cap.
+static MATHLIB_JOBS: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+
+/// The value of `flag N` in `args` (a positive number), if given.
+fn count_arg(args: &[String], flag: &str) -> Option<usize> {
+    args.iter()
+        .position(|a| a == flag)
+        .and_then(|i| args.get(i + 1))
+        .and_then(|s| s.parse::<usize>().ok())
+        .filter(|j| *j > 0)
+}
+
 /// `args` of an `xtask` run with the jobs cap applied (only to `oracle` runs).
 pub fn with_jobs(args: &[&str], cap: Option<usize>) -> Vec<String> {
     let mut a: Vec<String> = args.iter().map(|s| s.to_string()).collect();
@@ -118,7 +137,12 @@ pub fn with_jobs(args: &[&str], cap: Option<usize>) -> Vec<String> {
 }
 
 fn xtask(root: &Path, args: &[&str]) -> Result<bool, String> {
-    let args = with_jobs(args, JOBS.get().copied());
+    xtask_capped(root, args, JOBS.get().copied())
+}
+
+/// [`xtask`] with the jobs cap given.
+fn xtask_capped(root: &Path, args: &[&str], cap: Option<usize>) -> Result<bool, String> {
+    let args = with_jobs(args, cap);
     let st = Command::new("cargo")
         .arg("xtask")
         .args(&args)
@@ -169,6 +193,51 @@ pub fn failing_in(v: &serde_json::Value) -> Vec<String> {
                 .collect()
         })
         .unwrap_or_default()
+}
+
+/// spec 040 FR45: the items of a report's JSON that passed on the kernel's error wording alone
+/// (their detail starts with [`slean_oracle::normalize::KERNEL_WORDING`]), each with `prefix`.
+pub fn wording_exempt_in(v: &serde_json::Value, prefix: &str) -> Vec<String> {
+    v["results"]
+        .as_array()
+        .map(|xs| {
+            xs.iter()
+                .filter(|x| x["status"].as_str() == Some("pass"))
+                .filter(|x| {
+                    x["detail"]
+                        .as_str()
+                        .is_some_and(|d| d.starts_with(slean_oracle::normalize::KERNEL_WORDING))
+                })
+                .filter_map(|x| x["id"].as_str().map(|id| format!("{prefix}{id}")))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// spec 040 FR45: the cycle's line on the tests passing on the kernel's wording alone: how many,
+/// and those new since the last tested head (a wording regression), else those that left.
+pub fn wording_line(head: &str, now: &[String], before: &[String]) -> String {
+    let new: Vec<&str> = now
+        .iter()
+        .filter(|i| !before.contains(i))
+        .map(String::as_str)
+        .collect();
+    let left: Vec<&str> = before
+        .iter()
+        .filter(|i| !now.contains(i))
+        .map(String::as_str)
+        .collect();
+    let mut line = format!(
+        "post-merge: {head}: {} test(s) pass on the kernel's error wording alone (spec 040 FR45, spec 001 DEC-6)",
+        now.len()
+    );
+    if !new.is_empty() {
+        line.push_str(&format!("; NEW since the last cycle: {}", new.join(", ")));
+    }
+    if !left.is_empty() {
+        line.push_str(&format!("; now matching stock: {}", left.join(", ")));
+    }
+    line
 }
 
 /// The failures not failing at the last run (new since then).
@@ -395,14 +464,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args: Vec<String> = args.collect();
     let root = crate::util::repo_root();
     let work = crate::oracle::work_dir(None);
-    if let Some(j) = args
-        .iter()
-        .position(|a| a == "-j" || a == "--jobs")
-        .and_then(|i| args.get(i + 1))
-        .and_then(|s| s.parse::<usize>().ok())
-        .filter(|j| *j > 0)
-    {
+    if let Some(j) = count_arg(&args, "-j").or_else(|| count_arg(&args, "--jobs")) {
         let _ = JOBS.set(j);
+    }
+    if let Some(j) = count_arg(&args, "--mathlib-jobs") {
+        let _ = MATHLIB_JOBS.set(j);
     }
     let hours: u64 = args
         .iter()
@@ -519,6 +585,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             "post-merge: {head}: the landing gate failed beyond its tests (its errors above: a startup gate or the selftests)"
         );
     }
+    // spec 040 FR45 (spec 001 DEC-6): the tests passing on the kernel's error wording alone, counted
+    // each cycle so that a wording regression shows without failing anything.
+    if tests_ran {
+        let json = |p: &Path| -> serde_json::Value {
+            serde_json::from_str(&std::fs::read_to_string(p).unwrap_or_default())
+                .unwrap_or_default()
+        };
+        let mut wording = wording_exempt_in(&json(&report), "");
+        wording.extend(wording_exempt_in(&json(&st_report), SLEAN_TESTS_PREFIX));
+        println!("{}", wording_line(&head, &wording, &state.wording_exempt));
+        state.wording_exempt = wording;
+    }
     // Each culprit with the new failures it caused (spec 004 FR6).
     let mut groups: Vec<(String, Vec<String>)> = vec![];
     if !fresh.is_empty()
@@ -597,18 +675,20 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let mm_report = state_path().with_file_name("post-merge-mathlib.json");
         let mm_report_s = mm_report.to_string_lossy().to_string();
         let _ = std::fs::remove_file(&mm_report);
-        let mm = xtask(
-            &root,
-            &[
-                "oracle",
-                "mathlib-modules",
-                "-j",
-                "128",
-                "--strict",
-                "--json",
-                &mm_report_s,
-            ],
-        )?;
+        let mut mm_args = vec![
+            "oracle",
+            "mathlib-modules",
+            "-j",
+            "128",
+            "--strict",
+            "--json",
+            &mm_report_s,
+        ];
+        // spec 040 FR86: `--mathlib-lake-workers` runs the slean side in `lean --lake-worker` processes.
+        if args.iter().any(|a| a == "--mathlib-lake-workers") {
+            mm_args.push("--lake-workers");
+        }
+        let mm = xtask_capped(&root, &mm_args, MATHLIB_JOBS.get().or(JOBS.get()).copied())?;
         let mm_failing = failing_items(&mm_report);
         println!(
             "post-merge: {head}: mathlib-modules {} in {} s ({} failing)",
@@ -668,48 +748,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     proof_cache.unwrap_or(Ok(String::new())).map(|_| ())
 }
 
-/// spec 004 FR6 (layer 2): `version`'s lean-tests: its toolchain built from its stock Lean
-/// (`cargo xtask slean --lean-version V`, target/slean-toolchain-<minor>), then
-/// `oracle lean-tests --lean-version V --strict` against that version's reference. The failing
-/// tests, or why the run could not tell.
-fn version_lean_tests(root: &Path, version: &str) -> Result<Vec<String>, String> {
-    let run = |args: &[&str]| -> Result<bool, String> {
-        let args = with_jobs(args, JOBS.get().copied());
-        Command::new("cargo")
-            .arg("xtask")
-            .args(&args)
-            .current_dir(root)
-            .env_remove("LEAN_SYSROOT")
-            .status()
-            .map(|s| s.success())
-            .map_err(|e| format!("cargo xtask {}: {e}", args.join(" ")))
-    };
-    if !run(&["slean", "--lean-version", version])? {
-        return Err(format!(
-            "its toolchain does not build (`cargo xtask slean --lean-version {version}`)"
-        ));
-    }
-    let report = state_path().with_file_name(format!("post-merge-lean-tests-{version}.json"));
-    let report_s = report.to_string_lossy().to_string();
-    let _ = std::fs::remove_file(&report);
-    run(&[
-        "oracle",
-        "lean-tests",
-        "--lean-version",
-        version,
-        "--strict",
-        "--no-latest",
-        "--json",
-        &report_s,
-    ])?;
-    if !report.is_file() {
-        return Err("its run wrote no report".into());
-    }
-    Ok(failing_items(&report))
-}
-
 /// The layer-2 report line: a version's lean-tests, its failures and the new ones (none on its
 /// first run, which records the baseline).
+#[cfg(test)]
 pub fn version_tests_line(
     head: &str,
     version: &str,
@@ -1786,6 +1827,56 @@ mod tests {
         assert_eq!(
             with_jobs(&["oracle", "mathlib-modules", "-j", "128"], None),
             s(&["oracle", "mathlib-modules", "-j", "128"])
+        );
+    }
+
+    /// spec 040 FR45 (spec 001 DEC-6): the tests passing on the kernel's wording alone are read
+    /// from a report by their detail, and the cycle's line names those new since the last cycle and
+    /// those now matching stock. Positive controls: a failing item, and a pass on the kernel's
+    /// counters alone, are not counted.
+    #[test]
+    fn the_tests_passing_on_kernel_wording_alone_are_counted() {
+        let w = slean_oracle::normalize::KERNEL_WORDING;
+        let report = serde_json::json!({"results": [
+            {"id": "tests/elab/a.lean", "status": "pass", "detail": format!("{w} (spec 040 FR45): x")},
+            {"id": "tests/elab/b.lean", "status": "pass", "detail": "the kernel's diagnostics counters differ"},
+            {"id": "tests/elab/c.lean", "status": "fail", "detail": format!("{w}: y")},
+            {"id": "tests/elab/d.lean", "status": "pass", "detail": ""},
+        ]});
+        assert_eq!(wording_exempt_in(&report, ""), ["tests/elab/a.lean"]);
+        assert_eq!(
+            wording_exempt_in(&report, SLEAN_TESTS_PREFIX),
+            ["slean-tests:tests/elab/a.lean"]
+        );
+        let now = ["x".to_string(), "y".to_string()];
+        let line = wording_line("abc", &now, &["y".to_string(), "z".to_string()]);
+        assert!(
+            line.contains("2 test(s) pass on the kernel's error wording alone"),
+            "{line}"
+        );
+        assert!(line.contains("NEW since the last cycle: x"), "{line}");
+        assert!(line.contains("now matching stock: z"), "{line}");
+        let same = wording_line("abc", &now, &now);
+        assert!(
+            !same.contains("NEW") && !same.contains("matching"),
+            "{same}"
+        );
+    }
+
+    /// spec 004 FR6: `--mathlib-jobs N` is read apart from `-j N` (the Mathlib pass's own cap); a
+    /// missing, zero or unparsable count is none (positive controls).
+    #[test]
+    fn the_mathlib_pass_has_its_own_cap() {
+        let s = |v: &[&str]| v.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        let a = s(&["-j", "24", "--mathlib-jobs", "48"]);
+        assert_eq!(count_arg(&a, "-j"), Some(24));
+        assert_eq!(count_arg(&a, "--mathlib-jobs"), Some(48));
+        assert_eq!(count_arg(&s(&["-j", "0"]), "-j"), None);
+        assert_eq!(count_arg(&s(&["--mathlib-jobs"]), "--mathlib-jobs"), None);
+        assert_eq!(count_arg(&s(&["-j", "x"]), "-j"), None);
+        assert_eq!(
+            with_jobs(&["oracle", "mathlib-modules", "-j", "128"], Some(48)),
+            s(&["oracle", "mathlib-modules", "-j", "48"])
         );
     }
 

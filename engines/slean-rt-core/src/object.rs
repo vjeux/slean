@@ -202,8 +202,37 @@ fn panic_eprintln(line: &[u8], force_stderr: bool) {
     }
 }
 
+/// A demangler of backtrace lines, `lean_demangle_bt_line_cstr`'s (the `@[export]` of
+/// `Lean.Compiler.NameDemangling`, which slean-lean ports and registers at startup): the line with
+/// its symbol made readable (`String.Slice.pos! [boxed]+0x8b`), `None` when it holds no Lean
+/// symbol.
+pub type BacktraceDemangler = fn(&str) -> Option<String>;
+
+static BACKTRACE_DEMANGLER: std::sync::OnceLock<BacktraceDemangler> = std::sync::OnceLock::new();
+
+/// Sets the [`BacktraceDemangler`] a panic's backtrace goes through (once; later calls do nothing).
+pub fn set_backtrace_demangler(demangle: BacktraceDemangler) {
+    let _ = BACKTRACE_DEMANGLER.set(demangle);
+}
+
+/// One frame as object.cpp's `print_backtrace` prints it: through the demangler unless
+/// `raw` (`LEAN_BACKTRACE_RAW` set), else as `backtrace_symbols` wrote it (also when the demangler
+/// finds no Lean symbol, its `""`).
+pub fn backtrace_line(line: &[u8], raw: bool) -> std::borrow::Cow<'_, [u8]> {
+    if !raw
+        && let Some(demangle) = BACKTRACE_DEMANGLER.get()
+        && let Some(d) = demangle(&String::from_utf8_lossy(line))
+        && !d.is_empty()
+    {
+        return std::borrow::Cow::Owned(d.into_bytes());
+    }
+    std::borrow::Cow::Borrowed(line)
+}
+
+/// object.cpp's `print_backtrace`, where it has one (`__GLIBC__ || __APPLE__`): the native stack's
+/// frames, each through [`backtrace_line`].
 fn print_backtrace(force_stderr: bool) {
-    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    #[cfg(any(all(target_os = "linux", target_env = "gnu"), target_os = "macos"))]
     // SAFETY: `backtrace` fills at most `buf.len()` frames; `backtrace_symbols` returns null or
     // one malloc'd block of `n` NUL-terminated strings, read then freed once.
     unsafe {
@@ -211,11 +240,10 @@ fn print_backtrace(force_stderr: bool) {
         let n = libc::backtrace(buf.as_mut_ptr(), buf.len() as i32);
         let symbols = libc::backtrace_symbols(buf.as_ptr(), n);
         if !symbols.is_null() {
+            let raw = std::env::var_os("LEAN_BACKTRACE_RAW").is_some();
             for i in 0..n as usize {
-                panic_eprintln(
-                    core::ffi::CStr::from_ptr(*symbols.add(i)).to_bytes(),
-                    force_stderr,
-                );
+                let line = core::ffi::CStr::from_ptr(*symbols.add(i)).to_bytes();
+                panic_eprintln(&backtrace_line(line, raw), force_stderr);
             }
             libc::free(symbols as *mut c_void);
             if n as usize == buf.len() {
@@ -223,7 +251,7 @@ fn print_backtrace(force_stderr: bool) {
             }
         }
     }
-    #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+    #[cfg(not(any(all(target_os = "linux", target_env = "gnu"), target_os = "macos")))]
     panic_eprintln(b"(stack trace unavailable)", force_stderr);
 }
 

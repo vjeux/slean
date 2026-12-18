@@ -164,6 +164,40 @@ impl Obj {
         }
     }
 
+    /// Marks the object and everything it reaches persistent (`lean_mark_persistent`): its count
+    /// is never updated again and it is never freed, so any thread may share it as is (spec 017
+    /// DEC-9: a pack's objects, built once a process and kept). Objects already persistent end
+    /// the walk, so marking an object whose children are persistent visits it alone.
+    pub fn mark_persistent(&self) {
+        if !self.is_scalar() {
+            // SAFETY: a live object `self` holds a reference to; a persistent object is only
+            // never counted nor freed, which every holder of a reference to it tolerates.
+            unsafe { slean_rt::lean::lean_mark_persistent(self.ptr) }
+        }
+    }
+
+    /// A new constructor object of `tag` with the owned `fields` and the scalar area `scalars`
+    /// (its exact bytes, padding included): an object read back from storage whole, its shape
+    /// known only when it is read (spec 017 DEC-9: a pack's value rows).
+    pub fn new_ctor_from(tag: u8, fields: Vec<Obj>, scalars: &[u8]) -> Obj {
+        assert!(tag <= LeanMaxCtorTag && fields.len() < 256 && scalars.len() < 4096);
+        // SAFETY: the allocation has room for the fields and the scalars; each field slot takes
+        // over one owned reference; the scalar area is written whole.
+        unsafe {
+            let o = lean_alloc_ctor(tag as u32, fields.len() as u32, scalars.len() as u32);
+            let fs = lean_ctor_obj_cptr(o);
+            for (i, f) in fields.into_iter().enumerate() {
+                *fs.add(i) = f.into_raw();
+            }
+            std::ptr::copy_nonoverlapping(
+                scalars.as_ptr(),
+                lean_ctor_scalar_cptr(o),
+                scalars.len(),
+            );
+            Obj::from_raw(o)
+        }
+    }
+
     /// The constructor object for in-place update: `self` itself when this handle holds its only
     /// reference, single- or multi-threaded (a count of 1 or -1, Lean's `is_likely_unshared`),
     /// else a copy (fields retained, scalars copied) that replaces `self`. `None` for a

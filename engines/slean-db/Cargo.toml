@@ -11,6 +11,8 @@ blake3 = { workspace = true }
 slean-base = { path = "../slean-base" }
 slean-term = { path = "../slean-term" }
 slean-olean = { path = "../slean-olean" }
+# spec 017 DEC-9: a module's own `.slean` written by `lean -o` is a module pack.
+slean-pack = { path = "../slean-pack" }
 memmap2 = { workspace = true }
 rayon = { workspace = true }
 rustc-hash = { workspace = true }

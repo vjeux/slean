@@ -807,8 +807,8 @@ fn exported_table() -> Result<&'static std::collections::HashMap<u64, String>, S
         #[cfg(windows)]
         {
             let t: std::collections::HashMap<u64, String> = lean_obj::dynsym::own_symbols()
-                .into_iter()
-                .map(|(a, n)| (a as u64, n))
+                .iter()
+                .map(|(a, n, _)| (*a as u64, n.clone()))
                 .collect();
             if t.is_empty() {
                 return Err("no in-process symbol table (slean_win_symtab_all)".to_string());
@@ -849,13 +849,16 @@ fn exported_code(f: usize) -> bool {
 /// library loaded after the first read, or whose file cannot be read (dyld's shared cache), goes to
 /// `dladdr`.
 #[cfg(target_os = "macos")]
-struct MachoTable {
+pub(crate) struct MachoTable {
     functions: std::collections::HashMap<u64, String>,
     ranges: Vec<(u64, u64)>,
+    /// spec 011 FR34: the exported data symbols named `l_…` of the images read, by run-time
+    /// address ([`verify::MachoExports::data`]).
+    pub(crate) data: Vec<(u64, String)>,
 }
 
 #[cfg(target_os = "macos")]
-fn macho_table() -> &'static MachoTable {
+pub(crate) fn macho_table() -> &'static MachoTable {
     static T: std::sync::OnceLock<MachoTable> = std::sync::OnceLock::new();
     T.get_or_init(|| {
         let cputype = if cfg!(target_arch = "aarch64") {
@@ -866,6 +869,7 @@ fn macho_table() -> &'static MachoTable {
         let mut t = MachoTable {
             functions: Default::default(),
             ranges: Vec::new(),
+            data: Vec::new(),
         };
         for lib in loaded_libs() {
             let Ok(e) = verify::macho_exported_functions(Path::new(&lib.id), cputype) else {
@@ -875,6 +879,8 @@ fn macho_table() -> &'static MachoTable {
             t.ranges.push((base, base + e.text_size));
             t.functions
                 .extend(e.functions.into_iter().map(|(off, n)| (base + off, n)));
+            t.data
+                .extend(e.data.into_iter().map(|(off, n)| (base + off, n)));
         }
         t
     })
@@ -2093,7 +2099,12 @@ pub unsafe extern "C" fn slean_import_image_save(
         // spec 011 FR19: what the imports' initializers changed, recorded for this image (if any)
         let state = init_state::take_pending();
         let saved = (|| {
-            if !saving(std::env::var_os("SLEAN_IMAGES").as_deref()) || skipped_under_lake() {
+            if !saving(std::env::var_os("SLEAN_IMAGES").as_deref())
+                || skipped_under_lake()
+                // spec 017 FR54: a module a pack built (a region of no bytes) lives on the heap: an
+                // image would compact the whole import again (`import Mathlib`: minutes)
+                || dep_regions(regions).iter().any(|r| r.size == 0)
+            {
                 return None;
             }
             let dir = image_dir()?;
@@ -3537,13 +3548,21 @@ mod save_follows_tests {
 static PREKEY: std::sync::Mutex<Option<(String, Vec<String>)>> = std::sync::Mutex::new(None);
 
 /// spec 011 FR26: the rest of an import's pre-key, after its imports, options, trust level, flags
-/// and Lake's artifacts: the search path, and the binary and its libraries (each by identity).
+/// and Lake's artifacts: the search path, and the binary and its libraries (each by identity),
+/// and the ahead-of-time libraries the search path has (spec 015 FR37: decided only as modules are
+/// read, which a hit before the walk skips, so a library that appeared or was relinked since an
+/// image was saved must miss it).
 fn prekey_tail(d: &mut Digest, search: &[String]) -> String {
     d.u64(search.len() as u64);
     for s in search {
         d.bytes(s.as_bytes());
     }
     d.binary(&sorted_lib_ids(loaded_libs().into_iter().map(|l| l.id)));
+    let aot = slean_ir::jit::aot::registered_library_files();
+    d.u64(aot.len() as u64);
+    for f in &aot {
+        d.bytes(f.as_bytes());
+    }
     d.finish()
 }
 
@@ -3620,6 +3639,16 @@ pub unsafe extern "C" fn slean_import_image_fast(
                 log_event_why("fast-reject", &m.key, &why);
                 return None;
             }
+            // spec 015 FR37: the ahead-of-time libraries the saving process had loaded (the
+            // record's libraries), which the image's closures point into, loaded before it maps as
+            // the walk would have loaded them.
+            let recorded: Vec<&Path> = m
+                .files
+                .iter()
+                .filter_map(|f| std::str::from_utf8(f).ok().map(Path::new))
+                .collect();
+            slean_ir::jit::aot::note_libraries(&recorded);
+            load_aot_libraries();
             let release = |done: &[&manifest::Region]| {
                 for r in done {
                     let p = std::str::from_utf8(m.region_path(r)).unwrap_or_default();
@@ -3721,26 +3750,43 @@ pub unsafe extern "C" fn slean_import_image_note_extend(
     // field 0 is its file name and field 1 its root, its third scalar its root's offset in its
     // buffer and the byte at 40 whether it is mapped (slean-olean-abi's `mk_compacted_region`).
     unsafe {
-        let made = (|| -> Option<String> {
-            if !saving(std::env::var_os("SLEAN_IMAGES").as_deref()) || skipped_under_lake() {
-                return None;
+        // the base image's key, which the log lines name
+        let fp = CStr::from_ptr(lean_string_cstr(base_key) as *const std::ffi::c_char)
+            .to_str()
+            .map(str::to_owned);
+        let made = (|| -> Result<String, String> {
+            let fp = fp
+                .clone()
+                .map_err(|_| "a base key that is not UTF-8".to_string())?;
+            if !saving(std::env::var_os("SLEAN_IMAGES").as_deref()) {
+                return Err("images are not saved".into());
             }
-            let dir = image_dir()?;
-            let (pk, search) = PREKEY.lock().unwrap_or_else(|e| e.into_inner()).clone()?;
-            let key = verify::load_key()?;
-            let fp = CStr::from_ptr(lean_string_cstr(base_key) as *const std::ffi::c_char)
-                .to_str()
-                .ok()?
-                .to_owned();
+            if skipped_under_lake() {
+                return Err("under Lake".into());
+            }
+            // spec 017 FR54: a module a pack built (a region of no bytes) lives on the heap: an
+            // image would compact the whole import again (`import Mathlib`: minutes)
+            if dep_regions(regions).iter().any(|r| r.size == 0) {
+                return Err("a module a pack built".into());
+            }
+            let dir = image_dir().ok_or_else(|| "no image directory".to_string())?;
+            let (pk, search) = PREKEY
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone()
+                .ok_or_else(|| "the import computed no pre-key".to_string())?;
+            let key = verify::load_key().ok_or_else(|| "no image key".to_string())?;
             let views = dep_regions(regions);
             let names = lean_obj::ffi::borrow(&module_names);
-            let shape_r = import_shape(names, lean_obj::ffi::borrow(&regions), &views)?;
+            let shape_r = import_shape(names, lean_obj::ffi::borrow(&regions), &views)
+                .ok_or_else(|| "a module name without a string root".to_string())?;
             // the files of the regions (a region cache entry's is its path, not a file of these)
             let n = lean_array_size(regions);
             let mut files: Vec<key_files::KeyFile> = Vec::new();
             let mut seen: std::collections::HashSet<Vec<u8>> = Default::default();
             for (path, _) in &shape_r.regions {
-                let p = std::str::from_utf8(path).ok()?;
+                let p = std::str::from_utf8(path)
+                    .map_err(|_| "a region path that is not UTF-8".to_string())?;
                 if !slean_olean_abi::archive::content_addressed(p) && seen.insert(path.clone()) {
                     files.push(key_files::KeyFile {
                         path: path.clone(),
@@ -3750,7 +3796,7 @@ pub unsafe extern "C" fn slean_import_image_note_extend(
                     });
                 }
             }
-            let m = manifest_of(&fp, &files, &shape_r, &search).ok()?;
+            let m = manifest_of(&fp, &files, &shape_r, &search)?;
             // the identity of each file when the walk read it validated (`map_vouched`'s contract)
             let ids: Vec<Option<slean_olean_abi::archive::FileId>> = m
                 .files
@@ -3762,7 +3808,7 @@ pub unsafe extern "C" fn slean_import_image_note_extend(
                 })
                 .collect();
             if ids.iter().any(Option::is_none) {
-                return None;
+                return Err("a file the process did not read validated".into());
             }
             let roots = (0..n)
                 .map(|i| {
@@ -3777,7 +3823,11 @@ pub unsafe extern "C" fn slean_import_image_note_extend(
             let bytes =
                 std::slice::from_raw_parts(lean_sarray_cptr(shape), lean_sarray_size(shape))
                     .to_vec();
-            let import_key = EXTENDED.lock().unwrap_or_else(|e| e.into_inner()).take()?;
+            let import_key = EXTENDED
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .take()
+                .ok_or_else(|| "no extended import's key".to_string())?;
             let e = manifest::Extend {
                 m,
                 import_key,
@@ -3787,14 +3837,18 @@ pub unsafe extern "C" fn slean_import_image_note_extend(
                 shape: bytes,
             };
             manifest::write_extend(&dir, &pk, &e, &key);
-            Some(fp)
+            Ok(fp)
         })();
         match made {
-            Some(fp) => {
+            Ok(fp) => {
                 log_event("extend-manifest", &fp);
                 1
             }
-            None => 0,
+            // spec 011 FR31: why no run of the import can extend the base without the walk
+            Err(why) => {
+                log_event_why("extend-manifest-skip", fp.as_deref().unwrap_or("?"), &why);
+                0
+            }
         }
     }
 }
@@ -3825,11 +3879,19 @@ pub unsafe extern "C" fn slean_import_image_fast_extend() -> lean_obj_res {
             let dir = image_dir()?;
             let (pk, search) = PREKEY.lock().unwrap_or_else(|e| e.into_inner()).clone()?;
             let key = verify::load_key()?;
-            let e = manifest::read_extend(&dir, &pk, &key)?;
+            let Some(e) = manifest::read_extend(&dir, &pk, &key) else {
+                // spec 011 FR31: an extended import's manifest that is there but does not read
+                // (its seal, its encoding) is named; none at all is the common case and is not
+                if manifest::extend_path(&dir, &pk).exists() {
+                    log_event_why("fast-extend-reject", &pk, "its manifest does not read");
+                }
+                return None;
+            };
             let m = &e.m;
             let img = dir.join(format!("{}.img", m.key));
             let reject = |why: &str| log_event_why("fast-extend-reject", &m.key, why);
             if !img.exists() {
+                reject("its base image is gone");
                 return None;
             }
             // the import's key recurs: its walk saves its own image (FR12), which a fast hit then maps

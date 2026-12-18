@@ -863,9 +863,6 @@ pub(crate) enum Export {
     Module(Box<Module>),
     EntryPoints(Vec<Ident>),
     Natives(Option<Ident>, Vec<Native>, Vec<Port>),
-    /// `pending <name>;` and one module's pending ports (`# pending` in `ports.txt`, spec 016
-    /// FR27).
-    Pending(Ident, Vec<Port>, Vec<(Ident, Option<CTy>, Path)>),
 }
 
 impl Parse for Export {
@@ -875,34 +872,6 @@ impl Parse for Export {
             let ms = idents(input)?;
             input.parse::<Token![;]>()?;
             return Ok(Export::EntryPoints(ms));
-        }
-        if peek_kw(input, "pending") {
-            input.parse::<Ident>()?;
-            let name: Ident = input.parse()?;
-            input.parse::<Token![;]>()?;
-            let mut ports = Vec::new();
-            let mut globals = Vec::new();
-            while !input.is_empty() {
-                if peek_kw(input, "global") {
-                    // A pending ported constant: its value's type is checked (spec 016); its
-                    // glue is the module's initializer, which a pending port does not swap.
-                    input.parse::<Ident>()?;
-                    let symbol: Ident = input.parse()?;
-                    let scalar = if input.peek(Token![:]) {
-                        input.parse::<Token![:]>()?;
-                        Some(parse_cty(input)?)
-                    } else {
-                        None
-                    };
-                    input.parse::<Token![=]>()?;
-                    let path: Path = input.parse()?;
-                    input.parse::<Token![;]>()?;
-                    globals.push((symbol, scalar, path));
-                } else {
-                    ports.push(input.parse()?);
-                }
-            }
-            return Ok(Export::Pending(name, ports, globals));
         }
         let name = if peek_kw(input, "natives") {
             input.parse::<Ident>()?;
@@ -1236,15 +1205,10 @@ fn slot(port: &Port) -> Option<(Tokens, Tokens)> {
     Some((def, fields))
 }
 
-/// A pending port's entry (spec 016): the body an exported entry runs (its arguments bound,
-/// the Rust function called, the result encoded), type-checked inside a plain function that has no
-/// symbol of its own, is never swapped in and never runs. It is the module's `index`th pending
-/// entry, named `pending_entry_<index>` (its C symbol is not a Rust function name).
-fn expand_pending(port: &Port, index: usize) -> syn::Result<Tokens> {
-    expand_pending_named(port, &format_ident!("pending_entry_{}", index))
-}
-
-/// A pending port's entry named `name` (spec 016; a pending `#[lean_export]`'s, FR67).
+/// A pending port's entry (a `#[lean_export(.., pending = "..")]`, spec 016 FR6): the body
+/// an exported entry runs (its arguments bound, the Rust function called, the result encoded),
+/// type-checked inside a plain function `name` that has no symbol of its own, is never swapped in
+/// and never runs.
 pub(crate) fn expand_pending_named(port: &Port, name: &Ident) -> syn::Result<Tokens> {
     let mut cps = Vec::new();
     let mut args = Vec::new();
@@ -1784,38 +1748,6 @@ fn expand_native(n: &Native) -> syn::Result<Tokens> {
 pub(crate) fn expand(e: &Export) -> syn::Result<Tokens> {
     match e {
         Export::Module(m) => expand_module(m),
-        Export::Pending(name, ports, globals) => {
-            let mut fns = ports
-                .iter()
-                .enumerate()
-                .map(|(i, p)| expand_pending(p, i))
-                .collect::<syn::Result<Vec<_>>>()?;
-            // spec 016: a pending constant's Rust value type-checked as the C global's.
-            for (i, (symbol, scalar, path)) in globals.iter().enumerate() {
-                let f = format_ident!("pending_global_{}", i);
-                let what = format!("The pending constant `{symbol}`'s value, type-checked.");
-                let ty = match scalar {
-                    Some(c) => c.tokens(),
-                    None => quote!(::lean_obj::Obj),
-                };
-                let value = match scalar {
-                    Some(_) => quote!(#path()),
-                    None => quote!(::lean_obj::Value::into_obj(#path())),
-                };
-                fns.push(quote! {
-                    #[doc = #what]
-                    pub fn #f() {
-                        let _rust = move || -> #ty { #value };
-                    }
-                });
-            }
-            Ok(quote! {
-                #[doc = "This module's pending ports (`# pending` in `ports.txt`): the glue of their entries, type-checked but neither exported nor swapped in (spec 016)."]
-                pub mod #name {
-                    #(#fns)*
-                }
-            })
-        }
         Export::Natives(name, ns, hooks) => {
             let mut out = Tokens::new();
             let mut syms = Vec::new();

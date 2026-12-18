@@ -235,6 +235,7 @@ lean_obj::lean_module_init! {
             "Init.Control.Except",
             "Init.Control.Option",
             "Init.GetElem",
+            "Init.Data.List.ToArrayImpl",
             "Init.Data.Array.Set",
         ];
         meta ["Init.MetaTypes"];
@@ -785,6 +786,9 @@ lean_obj::lean_module_init! {
             "Init.Grind.Annotated",
             "Init.TacticsExtra",
         ];
+    }
+    "Init.Data.List.ToArrayImpl" {
+        imports ["Init.Prelude", "Init.Data.List.Basic"];
     }
     "Init.Data.Nat.Basic" {
         imports ["Init.Core", "Init.Grind.Tactics"];

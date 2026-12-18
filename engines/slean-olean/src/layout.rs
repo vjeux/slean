@@ -28,6 +28,7 @@ pub struct Layout {
 /// (`lean_set_non_heap_header`), so a bignum of 64 KiB or more (8,189 GMP limbs: `2 ^ 2 ^ 19`)
 /// holds it there modulo 2^16. Nothing past those fields is read: whether the object fits in
 /// what holds it is the caller's to check.
+#[inline]
 pub fn layout(b: &[u8], gmp: bool) -> Result<Layout, String> {
     let h = b.get(..8).ok_or("a truncated object header")?;
     let cs_sz = u16::from_le_bytes([h[4], h[5]]) as usize;

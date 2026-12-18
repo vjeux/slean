@@ -2388,45 +2388,38 @@ fn import_sites_of(
     }
 }
 
+/// Every `import!` item of `items`, wherever it sits: at an item, a statement or an expression
+/// position, in a function body's nested blocks and closures, in an `impl`'s or a trait's
+/// functions, in inline modules, and in an item macro the default version compiles (`if_ge_4_35! {
+/// … }`). An import nested in a block was missed once (v4.37's `simpArith` pap in a bare block left
+/// by a version macro, with v4.36's arity).
 fn walk_imports(
     items: &[syn::Item],
     file: &Path,
     out: &mut Vec<ImportSite>,
     errors: &mut Vec<String>,
 ) {
-    for item in items {
-        match item {
-            syn::Item::Macro(m) if is_import_macro(&m.mac.path) => {
-                import_sites_of(m.mac.tokens.clone(), file, out, errors)
+    struct Imports<'a> {
+        file: &'a Path,
+        out: &'a mut Vec<ImportSite>,
+        errors: &'a mut Vec<String>,
+    }
+    impl<'ast> syn::visit::Visit<'ast> for Imports<'_> {
+        fn visit_macro(&mut self, m: &'ast syn::Macro) {
+            if is_import_macro(&m.path) {
+                import_sites_of(m.tokens.clone(), self.file, self.out, self.errors);
+            } else if on_default_version(&m.path)
+                && let Ok(f) = syn::parse2::<syn::File>(m.tokens.clone())
+            {
+                // A macro of items (`if_ge_4_35! { … }`, `lean_items! { … }`), when the default
+                // version compiles it.
+                syn::visit::visit_file(self, &f);
             }
-            syn::Item::Macro(m) => {
-                // A macro of items (`if_ge_4_35! { … }`), when the default version compiles it.
-                if on_default_version(&m.mac.path)
-                    && let Ok(f) = syn::parse2::<syn::File>(m.mac.tokens.clone())
-                {
-                    walk_imports(&f.items, file, out, errors);
-                }
-            }
-            syn::Item::Mod(m) => {
-                if let Some((_, items)) = &m.content {
-                    walk_imports(items, file, out, errors);
-                }
-            }
-            syn::Item::Fn(f) => {
-                for s in &f.block.stmts {
-                    match s {
-                        syn::Stmt::Item(i) => {
-                            walk_imports(std::slice::from_ref(i), file, out, errors)
-                        }
-                        syn::Stmt::Macro(m) if is_import_macro(&m.mac.path) => {
-                            import_sites_of(m.mac.tokens.clone(), file, out, errors)
-                        }
-                        _ => {}
-                    }
-                }
-            }
-            _ => {}
         }
+    }
+    let mut v = Imports { file, out, errors };
+    for item in items {
+        syn::visit::Visit::visit_item(&mut v, item);
     }
 }
 
@@ -2976,6 +2969,63 @@ mod tests {
         assert_eq!(
             import_mismatches(&Err(3), &[obj(false), obj(false), obj(false), obj(false)]),
             ["pap of arity 3, but it takes 4 C arguments"]
+        );
+    }
+
+    /// spec 016 FR16: every `import!` of a file is checked, wherever it sits: at the top, in a
+    /// function's nested block (where v4.37's `simpArith` pap, with v4.36's arity 14 for the IR's
+    /// 15, went unchecked), in a closure, in an `impl`'s function and in an item macro the default
+    /// version compiles; not in one it does not compile. Positive control: the nested pap's wrong
+    /// arity is reported.
+    #[test]
+    fn imports_are_checked_wherever_they_sit() {
+        use slean_ir::types::IrType;
+        let src = r#"
+            lean_obj::import! { pap fn top() -> Closure = "l_top" / 1; }
+            fn f(d: Obj) -> Closure {
+                let _ = &d;
+                {
+                    lean_obj::import! { pap fn p(d: Obj) -> Closure = "l_nested___boxed" / 14; }
+                    p(d)
+                }
+            }
+            fn g() -> Obj {
+                let h = || {
+                    lean_obj::import! { fn c(x: Obj) -> Obj = "l_in_closure"; }
+                    c(Obj::boxed(0))
+                };
+                h()
+            }
+            struct S;
+            impl S {
+                fn m() {
+                    lean_obj::import! { fn i(x: &Obj) -> Obj = "l_in_impl"; }
+                }
+            }
+            if_ge_4_35! { lean_obj::import! { fn v(x: Obj) -> Obj = "l_gated"; } }
+            if_ge_4_99! { lean_obj::import! { fn w(x: Obj) -> Obj = "l_newer"; } }
+        "#;
+        let parsed = syn::parse_file(src).unwrap();
+        let (mut sites, mut errors) = (Vec::new(), Vec::new());
+        walk_imports(&parsed.items, Path::new("f.rs"), &mut sites, &mut errors);
+        assert!(errors.is_empty(), "{errors:?}");
+        let symbols: Vec<&str> = sites.iter().map(|s| s.symbol.as_str()).collect();
+        assert_eq!(
+            symbols,
+            [
+                "l_top",
+                "l_nested___boxed",
+                "l_in_closure",
+                "l_in_impl",
+                "l_gated"
+            ]
+        );
+        let nested = &sites[1];
+        assert_eq!(nested.passed, Err(14));
+        let params = vec![(IrType::Object, false); 15];
+        assert_eq!(
+            import_mismatches(&nested.passed, &params),
+            ["pap of arity 14, but it takes 15 C arguments"]
         );
     }
 

@@ -47,10 +47,10 @@ struct FlatEnv<'a> {
 
 impl NodeEnv for FlatEnv<'_> {
     #[inline(always)]
-    fn e(&self, e: ExprId) -> &ExprNode {
+    fn e(&self, e: ExprId) -> ExprNode {
         // SAFETY: `bulk_finish_exprs` only builds nodes whose children are earlier
         // ids, inside the block.
-        unsafe { &*self.base.add(e.0 as usize) }
+        unsafe { *self.base.add(e.0 as usize) }
     }
     #[inline(always)]
     fn name_hash(&self, n: NameId) -> u64 {

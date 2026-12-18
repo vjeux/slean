@@ -66,6 +66,10 @@ struct State {
     any_waiters: u32,
     /// spec 010 FR37: the idle standard workers waiting for a task, the most recently idle last.
     idle_stack: Vec<std::sync::Arc<Park>>,
+    /// spec 010 FR47: the workers [`blocking`] lends now, at most `std_workers_limit`.
+    lent: u32,
+    /// The standard workers the manager was made with (`LEAN_NUM_THREADS`).
+    std_workers_limit: u32,
 }
 
 /// spec 010 FR37: an idle standard worker's own wait: the task that wakes it sets `woken` (under
@@ -182,6 +186,19 @@ fn threads() -> Option<usize> {
         .ok()
 }
 
+/// How [`fork_runtime`]'s error starts when another thread lives (a pool of another library, the
+/// decoding threads of a region cache fill): a process that cannot fork again, which another
+/// process must take over ([`fork_refused_for_threads`]).
+const FORK_REFUSED_FOR_THREADS: &str = "fork_runtime:";
+
+/// Whether `err`, an error of [`fork_runtime`], refused the fork because another thread lives: a
+/// fork server hands its request to a process of its own that has none (a lake worker's
+/// pristine process forks one anew, spec 031 FR66).
+pub fn fork_refused_for_threads(err: &str) -> bool {
+    err.strip_prefix(FORK_REFUSED_FOR_THREADS)
+        .is_some_and(|r| r.ends_with("known to hold nothing"))
+}
+
 /// spec 010 FR27: forks a process that goes on running Lean code, tasks included, from a parent
 /// whose task manager is quiet: no task queued or running, every worker parked
 /// ([`with_workers_parked`]), and no thread alive but those, the caller and `lean_main`'s blocked
@@ -203,7 +220,7 @@ pub fn fork_runtime() -> Result<libc::pid_t, String> {
             && n != known
         {
             return Err(format!(
-                "fork_runtime: {n} threads, of which {known} are known to hold nothing"
+                "{FORK_REFUSED_FOR_THREADS} {n} threads, of which {known} are known to hold nothing"
             ));
         }
         // what the process buffered is written once, by the parent, not again by the child
@@ -762,13 +779,7 @@ impl TaskManager {
                 );
             }
             if in_pool {
-                let st = self.st();
-                st.max_std_workers += 1;
-                if st.idle_std_workers == 0 {
-                    self.spawn_worker();
-                } else {
-                    Self::wake_one(st, &self.queue_cv);
-                }
+                self.lend_worker(&mut lock);
             }
             // Registered under the lock and parked without it: the resolution (under the lock, after
             // the value is stored) unparks this thread, and an unpark before the park only makes
@@ -786,9 +797,31 @@ impl TaskManager {
                     .retain(|(task, thread)| *task != t as usize || thread.id() != id);
             }
             if in_pool {
-                self.st().max_std_workers -= 1;
+                self.take_back_worker(&mut lock);
             }
         }
+    }
+
+    /// One more standard worker may run while the pool task on this thread waits (`wait_for`,
+    /// [`blocking`]): an idle one is woken, or a new one started, for the queued tasks.
+    unsafe fn lend_worker(&'static self, _lock: &mut Lock) {
+        // SAFETY: T1: called with the lock held.
+        unsafe {
+            let st = self.st();
+            st.max_std_workers += 1;
+            if st.idle_std_workers == 0 {
+                self.spawn_worker();
+            } else {
+                Self::wake_one(st, &self.queue_cv);
+            }
+        }
+    }
+
+    /// The wait of [`TaskManager::lend_worker`] is over: the workers are throttled back to the
+    /// maximum as they finish their tasks.
+    unsafe fn take_back_worker(&self, _lock: &mut Lock) {
+        // SAFETY: T1: called with the lock held.
+        unsafe { self.st().max_std_workers -= 1 };
     }
 
     unsafe fn wait_any(&'static self, task_list: lean_obj_arg) -> *mut lean_object {
@@ -910,6 +943,8 @@ pub extern "C-unwind" fn lean_init_task_manager_using(num_workers: u32) {
             waiters: Vec::new(),
             any_waiters: 0,
             idle_stack: Vec::new(),
+            lent: 0,
+            std_workers_limit: num_workers,
         }),
         shutting_down: AtomicBool::new(false),
         queue_cv: Condvar::new(),
@@ -936,6 +971,7 @@ pub fn init_or_resize_task_manager(num_workers: u32) -> bool {
             st.std_workers.len() - st.idle_std_workers as usize + st.num_dedicated_workers as usize;
         if busy == 0 {
             st.max_std_workers = num_workers;
+            st.std_workers_limit = num_workers;
         }
     }
     true
@@ -1444,6 +1480,52 @@ pub unsafe extern "C-unwind" fn lean_io_cancel(t: b_lean_obj_arg) -> lean_obj_re
 pub unsafe extern "C-unwind" fn lean_io_get_task_state(t: b_lean_obj_arg) -> u8 {
     // SAFETY: the borrowed task passes on borrowed.
     unsafe { lean_io_get_task_state_core(t) }
+}
+
+/// spec 010 FR47: runs `f`, which waits outside the task manager (for a child process, a pipe, a
+/// lock), on this thread. When this thread runs one of the manager's pool tasks, another standard
+/// worker runs the queued tasks meanwhile, as while a pool task waits for another task
+/// (`Task.get`): otherwise `f` holds one of the `LEAN_NUM_THREADS` workers the queued tasks need.
+/// At most `LEAN_NUM_THREADS` workers are lent at once: past that, `f` holds its worker (a worker
+/// lent to every waiting task made a thread for each: slean's Lake, its jobs waiting for process
+/// slots, reached 24,000 threads and 19 GB in 3 s on a package of 24,000 jobs). Elsewhere (no task
+/// manager, the main thread, a dedicated task), `f` just runs.
+pub fn blocking<R>(f: impl FnOnce() -> R) -> R {
+    let Some(tm) = tm() else {
+        return f();
+    };
+    let cur = CURRENT_TASK.with(|c| c.get());
+    // SAFETY: T5: the task running on this thread keeps its imp while it runs.
+    if cur.is_null() || unsafe { (*imp_of(cur)).m_prio } > LEAN_MAX_PRIO {
+        return f();
+    }
+    /// Takes the lent worker back when `f` returns or unwinds.
+    struct Lent(&'static TaskManager);
+    impl Drop for Lent {
+        fn drop(&mut self) {
+            let mut lock = Lock::new(&self.0.mutex);
+            // SAFETY: T1: with the lock held.
+            unsafe {
+                self.0.st().lent -= 1;
+                self.0.take_back_worker(&mut lock);
+            }
+        }
+    }
+    let lent = {
+        let mut lock = Lock::new(&tm.mutex);
+        // SAFETY: T1: with the lock held.
+        unsafe {
+            let st = tm.st();
+            let lend = st.lent < st.std_workers_limit;
+            if lend {
+                st.lent += 1;
+                tm.lend_worker(&mut lock);
+            }
+            lend
+        }
+    };
+    let _lent = lent.then(|| Lent(tm));
+    f()
 }
 
 #[abi]
