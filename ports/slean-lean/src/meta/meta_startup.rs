@@ -1110,7 +1110,7 @@ lean_obj::import! {
     pap fn instance_add_imported_entry_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_addImportedInstanceEntry" / 2;
     pap fn instance_finalize_import_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Instances_3357444920____hygCtx___hyg_2____boxed" / 1;
     pap fn instance_export_entry_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Instances_0__Lean_Meta_initFn___lam__2_00___x40_Lean_Meta_Instances_3357444920____hygCtx___hyg_2____boxed" / 2;
-    pap fn instance_summary_of_entries_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_InstanceModuleSummary_ofEntries___boxed" / 2;
+    pap fn instance_summary_of_entries_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_InstanceModuleSummary_ofEntries" / 2;
     pap fn instance_summary_add_imported_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_InstanceModuleSummary_addImported___boxed" / 4;
 }
 
