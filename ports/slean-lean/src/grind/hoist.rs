@@ -35,6 +35,19 @@ type FVarIdSet = TreeSet<FVarId>;
 type FVarAnchors =
     lean_types::lean::data::persistent_hash_map::PersistentHashMap<FVarId, Boxed<u64>>;
 
+/// `instBEqHoistKey.beq` (Types.lean, `deriving BEq`): the same constructor's fields equal
+/// (lean-types' `HashEq` for `HoistKey`, which `Std.HashMap HoistKey _` uses).
+#[lean_obj::lean_export("Lean.Meta.Grind.instBEqHoistKey.beq", boxed)]
+pub fn hoist_key_beq(a: &HoistKey, b: &HoistKey) -> bool {
+    a.key_eq(b)
+}
+
+/// `instHashableHoistKey.hash` (Types.lean, `deriving Hashable`), as lean-types' `HashEq`.
+#[lean_obj::lean_export("Lean.Meta.Grind.instHashableHoistKey.hash", boxed)]
+pub fn hoist_key_hash(k: &HoistKey) -> u64 {
+    k.key_hash()
+}
+
 /// `Name.quickCmp ·.name ·.name`, `FVarIdSet`'s order.
 fn fvar_cmp(a: &FVarId, b: &FVarId) -> Ordering {
     slean_rt::containers::name::quick_cmp(a.name(), b.name())
