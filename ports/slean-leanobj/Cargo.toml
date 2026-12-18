@@ -15,8 +15,6 @@ lean-obj = { path = "../../engines/lean-obj" }
 lean-types = { path = "../lean-types" }
 # Read-recording keys (`fingerprint`): BLAKE3-128 as slean-db's database computes them.
 slean-record = { path = "../../engines/slean-record" }
-# `mixHash32` (`lean_uint32_mix_hash`), the application hash of Lean v4.37's `Expr.Data` (spec 036 FR3).
-slean-term = { path = "../../engines/slean-term" }
 
 [dev-dependencies]
 # Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
