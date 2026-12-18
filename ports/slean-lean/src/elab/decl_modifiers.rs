@@ -92,8 +92,7 @@ pub fn modifiers_is_noncomputable(m: &Modifiers) -> bool {
 /// `Modifiers.addAttr modifiers attr`: `attr` last.
 #[lean_obj::lean_export("Lean.Elab.Modifiers.addAttr")]
 pub fn modifiers_add_attr(modifiers: Modifiers, attr: Attribute) -> Modifiers {
-    let attrs = modifiers.attrs().clone().push(attr);
-    modifiers.with_attrs(attrs)
+    modifiers.update_attrs(|attrs| attrs.push(attr))
 }
 
 /// `Modifiers.addFirstAttr modifiers attr`: `attr` first.

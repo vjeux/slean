@@ -1240,10 +1240,10 @@ pub fn frontend_process_command(m: &mut FrontendM<'_>) -> Result<bool, IoError> 
         r.snd().fst().clone(),
         r.snd().snd().clone(),
     );
-    m.state().update(|s| {
-        let commands = s.commands().clone().push(cmd.clone());
-        s.with_commands(commands)
-    });
+    // The commands taken out of the state: the push reuses the array (a copy per command made
+    // processing a file quadratic).
+    m.state()
+        .update(|s| s.update_commands(|commands| commands.push(cmd.clone())));
     frontend_set_parser_state(m, ps)?;
     frontend_set_messages(m, messages)?;
     frontend_elab_command_at_frontend(m, cmd.clone())?;

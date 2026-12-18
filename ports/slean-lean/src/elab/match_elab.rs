@@ -1116,9 +1116,10 @@ pub fn add_var(m: &mut ToDepElimPatternM<'_>, e: Expr) -> Result<()> {
     )?;
     let seen = m.with_state(|s| s.pattern_vars().iter().any(|x| expr_eqv(x, &e)));
     if !seen {
+        // `State` is represented by its only field, taken by value: the push reuses the array.
         m.state().update(|s| {
-            let vars = s.pattern_vars().clone().push(e);
-            ToDepElimPatternState::mk(vars)
+            let vars: LArray<Expr> = ::lean_obj::retype(s);
+            ToDepElimPatternState::mk(vars.push(e))
         });
     }
     Ok(())
@@ -1148,8 +1149,8 @@ pub fn process_var(m: &mut ToDepElimPatternM<'_>, e: Expr) -> Result<Expr> {
         )?;
     }
     m.state().update(|s| {
-        let vars = s.pattern_vars().clone().push(e2);
-        ToDepElimPatternState::mk(vars)
+        let vars: LArray<Expr> = ::lean_obj::retype(s);
+        ToDepElimPatternState::mk(vars.push(e2))
     });
     Ok(e)
 }
@@ -1392,10 +1393,7 @@ pub fn visit(m: &mut TopSortM<'_>, pattern_vars: &LArray<Expr>, e: Expr) -> Resu
                         mvar_id,
                     )?;
                     visit(m, pattern_vars, decl.r#type().clone())?;
-                    m.state().update(|s| {
-                        let r = s.result().clone().push(e);
-                        s.with_result(r)
-                    });
+                    m.state().update(|s| s.update_result(|r| r.push(e)));
                 }
                 Ok(())
             } else {
@@ -1418,10 +1416,7 @@ pub fn visit(m: &mut TopSortM<'_>, pattern_vars: &LArray<Expr>, e: Expr) -> Resu
                         fvar_id,
                     )?;
                     visit(m, pattern_vars, ty)?;
-                    m.state().update(|s| {
-                        let r = s.result().clone().push(e);
-                        s.with_result(r)
-                    });
+                    m.state().update(|s| s.update_result(|r| r.push(e)));
                 }
             }
             Ok(())

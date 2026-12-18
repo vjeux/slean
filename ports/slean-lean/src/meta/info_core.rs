@@ -25,11 +25,8 @@ pub fn push_info_leaf_core(m: &mut CoreM<'_>, info: Info) {
         info,
         lean_types::lean::data::persistent_array::PersistentArray::empty(),
     );
-    m.state().update(|s| {
-        let is: InfoState = s.info_state().clone();
-        let trees = is.trees().clone().push(leaf);
-        s.with_info_state(is.with_trees(trees))
-    });
+    m.state()
+        .update(|s| s.update_info_state(|is| is.update_trees(|trees| trees.push(leaf))));
 }
 
 /// `addConstInfo stx n expectedType?` in `CoreM`: a term info leaf for the constant at its own

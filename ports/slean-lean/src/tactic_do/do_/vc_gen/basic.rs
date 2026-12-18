@@ -101,15 +101,11 @@ pub fn add_sub_goal_as_vc(v: &mut DoVCGenM<'_>, goal: &MVarId) -> MetaResult<()>
     calls::set_kind(v.inner_mut(), goal, MetavarKind::SyntheticOpaque);
     let env = v.inner_mut().env();
     if crate::tactic_do::do_::attr::exports::is_spec_invariant_type(env, &ty) {
-        v.state().update(|s| {
-            let invs = s.invariants().clone().push(goal.clone());
-            s.with_invariants(invs)
-        });
+        v.state()
+            .update(|s| s.update_invariants(|invs| invs.push(goal.clone())));
     } else {
-        v.state().update(|s| {
-            let vcs = s.vcs().clone().push(goal.clone());
-            s.with_vcs(vcs)
-        });
+        v.state()
+            .update(|s| s.update_vcs(|vcs| vcs.push(goal.clone())));
     }
     Ok(())
 }

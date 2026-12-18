@@ -69,10 +69,8 @@ fn command_log_message(
     let naming = NamingContext::mk(scope.curr_namespace().clone(), scope.open_decls().clone());
     let data = MessageData::with_naming_context(naming, msg.data().clone());
     let msg = msg.with_data(data);
-    m.state().update(|s| {
-        let log = s.messages().clone();
-        s.with_messages(crate::data::vocab::message::add(msg, log))
-    });
+    m.state()
+        .update(|s| s.update_messages(|log| crate::data::vocab::message::add(msg, log)));
     Ok(())
 }
 

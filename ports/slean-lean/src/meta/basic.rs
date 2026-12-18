@@ -462,12 +462,14 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         }
         let mut out = None;
         self.state().update(|s| {
-            // `instantiateMVarsCore (← getMCtx) e`, then `modifyMCtx fun _ => mctx`.
-            let mctx = s.mctx().clone();
-            let r = lean::instantiate_mvars_core(mctx, e);
-            let (e, mctx) = (r.fst().clone(), r.snd().clone());
-            out = Some(e);
-            s.with_mctx(mctx)
+            // `instantiateMVarsCore (← getMCtx) e`, then `modifyMCtx fun _ => mctx`: the context
+            // taken out of the state, so its assignments are updated in place.
+            s.update_mctx(|mctx| {
+                let r = lean::instantiate_mvars_core(mctx, e);
+                let (e, mctx) = (r.fst().clone(), r.snd().clone());
+                out = Some(e);
+                mctx
+            })
         });
         out.expect("set by the update")
     }
