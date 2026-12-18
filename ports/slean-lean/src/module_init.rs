@@ -4562,6 +4562,9 @@ lean_obj::lean_module_init! {
             builtin l___private_Lean_Elab_Tactic_Do_Contract_0__Lean_Elab_Tactic_Do_elabDoAssertion___regBuiltin_Lean_Elab_Tactic_Do_elabDoAssertion__1 "Lean.Elab.Tactic.Do.elabDoAssertion" Declare,
         ];
     }
+    "Lean.Elab.Tactic.Do.Internal" {
+        imports ["Lean.Elab.Tactic.Do.Internal.VCGen"];
+    }
     "Lean.Elab.Tactic.Do.Internal.VCGen" {
         imports [
             "Lean.Elab.Tactic.Do.Internal.VCGen.Reduce",
@@ -8256,13 +8259,7 @@ lean_obj::lean_module_init! {
     }
     "Lean.Meta.Tactic.BVDecide.LRAT.Cert" {
         imports [
-            "Init.Data.Nat.Order",
-            "Init.Data.Hashable",
-            "Init.Data.ToString.Name",
-            "Std.Tactic.BVDecide.LRAT.Internal.Clause",
-            "Init.GrindInstances.ToInt",
-            "Init.Data.Array.Range",
-            "Std.Tactic.BVDecide.LRAT.Internal.LRATChecker",
+            "Std.Tactic.BVDecide.LRAT.Checker",
             "Lean.CoreM",
             "Init.Simproc",
             "Lean.Meta.Tactic.BVDecide.LRAT.Trim",

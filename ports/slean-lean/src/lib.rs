@@ -92,7 +92,9 @@ lean_obj::lean_ports! {
     module "Lean.Elab.Tactic.Grind";
     module "Lean.Elab.Tactic.Do.ProofMode";
     module "Lean.Elab.Tactic.Do";
+    module "Lean.Elab.Tactic.Do.Internal";
     module "Lean.Elab.Tactic.Do.Internal.VCGen";
+    module "Lean.Meta.Tactic.Grind.Arith.Cutsat.ToIntInfo";
     module "Lean.Meta.Tactic.Grind.Arith.CommRing.DenoteExpr";
     module "Lean.Meta.Tactic.Grind.Arith.CommRing.MonadRing";
     module "Lean.Meta.Tactic.Grind.Arith.CommRing.MonadSemiring";
