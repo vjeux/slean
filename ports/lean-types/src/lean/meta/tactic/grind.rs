@@ -48,7 +48,6 @@ pub mod mark_nested_subsingletons;
 pub mod match_cond;
 pub mod match_discr_only;
 pub mod mbtc;
-pub mod norm_sym;
 pub mod norm_sym_procs;
 pub mod normalizer;
 pub mod order;

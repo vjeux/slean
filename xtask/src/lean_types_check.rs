@@ -25,6 +25,55 @@ fn module_file(root: &Path, rel: &str) -> PathBuf {
     root.join(parts.join("/") + ".rs")
 }
 
+/// Every file under `root` holding `#[lean_struct]`/`#[lean_enum]` items, with the Lean name of
+/// its first item, in path order.
+pub fn item_files(root: &Path) -> Vec<(PathBuf, String)> {
+    fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return;
+        };
+        for e in entries.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                walk(&p, out);
+            } else if p.extension().is_some_and(|x| x == "rs") {
+                out.push(p);
+            }
+        }
+    }
+    let mut files = Vec::new();
+    walk(root, &mut files);
+    files.sort();
+    files
+        .into_iter()
+        .filter_map(|f| {
+            let text = std::fs::read_to_string(&f).ok()?;
+            let at = ["#[lean_obj::lean_struct(\"", "#[lean_obj::lean_enum(\""]
+                .iter()
+                .filter_map(|m| text.find(m).map(|i| i + m.len()))
+                .min()?;
+            let name = text[at..].split('"').next()?.to_string();
+            Some((f, name))
+        })
+        .collect()
+}
+
+/// spec 016 FR15: the files under `root` of `#[lean_struct]`/`#[lean_enum]` items (each with its
+/// first item's Lean name) that are none of `visited`, the files the IR's modules lead to, and
+/// whose package (the first item's first component) `ships` says the toolchain has.
+pub fn unvisited_item_files(
+    root: &Path,
+    visited: &std::collections::HashSet<PathBuf>,
+    ships: impl Fn(&str) -> bool,
+) -> Vec<(PathBuf, String)> {
+    item_files(root)
+        .into_iter()
+        .filter(|(f, first)| {
+            !visited.contains(f) && ships(first.split('.').next().unwrap_or_default())
+        })
+        .collect()
+}
+
 /// The hand-written file of a migrated Lean module, if it was migrated (spec 016):
 /// `ports/lean-types/src/<path>.rs`, which `abi-gen --safe` leaves the module to.
 pub fn migrated_file(module: &str) -> Option<PathBuf> {
@@ -376,6 +425,42 @@ fn repr_size(r: &str) -> Option<u8> {
 
 #[cfg(test)]
 mod tests {
+
+    /// spec 016 FR15: the lean-types files of items no module of the IR leads to are found (each
+    /// with its first item), but not a visited file, a file of no items, or a file of a package the
+    /// toolchain does not ship. Before, such a file was never compared with anything.
+    #[test]
+    fn item_files_no_module_leads_to_are_found() {
+        let root =
+            std::env::temp_dir().join(format!("slean-lean-types-files-{}", std::process::id()));
+        let write = |rel: &str, text: &str| {
+            let p = root.join(rel);
+            std::fs::create_dir_all(p.parent().expect("a directory")).expect("the directory");
+            std::fs::write(&p, text).expect("the file");
+            p
+        };
+        let visited = write(
+            "lean/kept.rs",
+            "#[lean_obj::lean_struct(\"Lean.Kept\")]\npub struct Kept {}\n",
+        );
+        let gone = write(
+            "lean/gone.rs",
+            "pub use x::Y;\n#[lean_obj::lean_enum(\"Lean.Gone.Mode\")]\npub enum Mode { A }\n#[lean_obj::lean_struct(\"Lean.Gone.S\")]\npub struct S {}\n",
+        );
+        write("lean/plain.rs", "pub fn f() {}\n");
+        write(
+            "lean_export/parse.rs",
+            "#[lean_obj::lean_struct(\"LeanExport.Parse.S\")]\npub struct S {}\n",
+        );
+        let found = unvisited_item_files(
+            &root,
+            &std::collections::HashSet::from([visited]),
+            |package| package != "LeanExport",
+        );
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(found, [(gone, "Lean.Gone.Mode".to_string())]);
+    }
+
     use super::*;
 
     /// spec 016: an item derives only the instances its kind marker's `#[derive(..)]` (abi-gen's
