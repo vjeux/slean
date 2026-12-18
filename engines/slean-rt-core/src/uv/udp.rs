@@ -3,8 +3,8 @@
 
 use super::event_loop::Guard;
 use super::net_addr::{ip_addr_to_bytes, sockaddr_to_socket_address, socket_address_to_sockaddr};
-use super::tcp::{fit_read_buffer, recv_size_error};
-use super::udp_ev::{self, UV_EMSGSIZE, UV_UDP_PARTIAL, Udp, UdpSend};
+use super::tcp::fit_read_buffer;
+use super::udp_ev::{self, Udp, UdpSend};
 use super::{
     io_result_mk_uv_error, mk_except_err, mk_except_ok, mk_mt_promise, mk_option_some,
     promise_resolve, resolve_with_code,
@@ -189,10 +189,6 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_send(
             resolve_with_code(0, promise);
             return lean_io_result_mk_ok(promise);
         }
-        if let Some(e) = super::tcp::send_bufs_error(data) {
-            lean_dec(data);
-            return e;
-        }
         let bufs: Vec<(*const u8, usize)> = (0..n)
             .map(|i| {
                 let b = lean_array_get_core(data, i);
@@ -254,7 +250,7 @@ unsafe fn recv_alloc(u: *mut Udp, _suggested: usize) -> (*mut u8, usize) {
 /// # Safety
 /// Called by the loop, with its lock held, for a receiving socket whose `data` is its live Lean
 /// object with a pending buffer and promise; `addr` is null or the sender's socket address.
-unsafe fn recv_cb(u: *mut Udp, nread: isize, addr: *const super::net_os::SockAddr, flags: u32) {
+unsafe fn recv_cb(u: *mut Udp, nread: isize, addr: *const super::net_os::SockAddr, _flags: u32) {
     // SAFETY: invoked by the event loop with its lock held and a live UDP handle.
     unsafe {
         if nread == 0 && addr.is_null() {
@@ -267,8 +263,7 @@ unsafe fn recv_cb(u: *mut Udp, nread: isize, addr: *const super::net_os::SockAdd
         let arr = (*s).byte_array;
         (*s).promise_read = null_mut();
         (*s).byte_array = null_mut();
-        // v4.35.0 returns truncated datagrams as data rather than `EMSGSIZE` (audit row 114).
-        let _ = (flags, UV_UDP_PARTIAL, UV_EMSGSIZE);
+        // v4.35.0 returns truncated datagrams (`UV_UDP_PARTIAL`) as data (audit row 114).
         if nread >= 0 {
             let arr = fit_read_buffer(arr, nread as usize);
             let addr_obj = if addr.is_null() {
@@ -313,9 +308,6 @@ pub unsafe extern "C-unwind" fn lean_uv_udp_recv(
             let _g = Guard::new();
             if !(*s).promise_read.is_null() {
                 return io_result_mk_uv_error(super::stream::UV_EALREADY);
-            }
-            if let Some(e) = recv_size_error(size) {
-                return e;
             }
             arr = lean_alloc_sarray(1, 0, size as usize);
             promise = mk_mt_promise();

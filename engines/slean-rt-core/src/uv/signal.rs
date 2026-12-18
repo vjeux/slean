@@ -28,11 +28,7 @@ struct SignalObj {
     uv: Signal,
     promise: *mut lean_object,
     signum: c_int,
-    /// `signum` in the encoding of `Signal.toInt32`, reported to waiters.
-    lean_signum: c_int,
     repeating: bool,
-    /// A repeating signal arrived while no promise was pending.
-    received: bool,
     state: State,
 }
 
@@ -106,7 +102,6 @@ unsafe fn handle_signal_event(h: *mut Signal, signum: c_int) {
         let s = obj_of(obj);
         // v4.35.0 resolves with the OS signal number passed to the libuv callback (audit row 100),
         // drops repeating signals when no promise is pending (row 101), and stops one-shot signals.
-        let _ = (*s).lean_signum;
         if (*s).repeating {
             if !promise_is_finished(s) {
                 // resolving runs `(sync := true)` continuations inline, which may `cancel` or `stop`
@@ -184,14 +179,11 @@ fn signum_of(lean: c_int) -> c_int {
 #[abi]
 pub unsafe extern "C-unwind" fn lean_uv_signal_mk(signum: u32, repeating: u8) -> lean_obj_res {
     unsafe {
-        let lean_signum = signum as i32;
         let s = Box::into_raw(Box::new(SignalObj {
             uv: Signal::new(),
             promise: null_mut(),
-            signum: signum_of(lean_signum),
-            lean_signum,
+            signum: signum_of(signum as i32),
             repeating: repeating != 0,
-            received: false,
             state: State::Initial,
         }));
         let r = {
@@ -255,7 +247,6 @@ pub unsafe extern "C-unwind" fn lean_uv_signal_next(obj: b_lean_obj_arg) -> lean
                                 lean_inc(obj);
                             }
                             (*s).promise = mk_mt_promise();
-                            let _ = (*s).received;
                         }
                         promise = (*s).promise;
                         lean_inc(promise);
