@@ -262,26 +262,26 @@ fn write_store(
     Ok(())
 }
 
-pub const STORE_TOOLCHAIN_USAGE: &str = "  slean-store-toolchain [--toolchain DIR] [--out DIR]
-      spec 017 FR44: OUT (default target/slean-store-toolchain), the toolchain DIR (default
-      target/slean-toolchain) with its Lean core held as released (spec 035 FR8): its files hard
-      links to DIR's (copies across file systems), lib/lean's module files replaced by one
-      .store.slean, checked to hydrate to them (about 13 GB of memory and a minute and a half).
-      `oracle lean-tests --slean OUT/bin/lean` then runs the corpus with every core import read
-      natively.
+pub const PACK_TOOLCHAIN_USAGE: &str = "  slean-pack-toolchain [--toolchain DIR] [--out DIR]
+      spec 035 FR8, spec 017 FR53: OUT (default target/slean-pack-toolchain), the toolchain DIR
+      (default target/slean-toolchain) with its Lean core held as released: its files hard links
+      to DIR's (copies across file systems), lib/lean's module files replaced by one package
+      pack, lib/lean/core.slean, compact as the release ships it (about 3.3 GB of memory and two
+      minutes). `oracle lean-tests --slean OUT/bin/lean` then runs the corpus with every core
+      import read from it, its first run making it raw.
 ";
 
-pub fn store_toolchain(mut args: impl Iterator<Item = String>) -> Result<(), String> {
+pub fn pack_toolchain(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let root = crate::util::repo_root();
     let mut from = root.join("target/slean-toolchain");
-    let mut out = root.join("target/slean-store-toolchain");
+    let mut out = root.join("target/slean-pack-toolchain");
     while let Some(a) = args.next() {
         match a.as_str() {
             "--toolchain" => from = PathBuf::from(args.next().ok_or("--toolchain DIR")?),
             "--out" => out = PathBuf::from(args.next().ok_or("--out DIR")?),
             _ => {
                 return Err(format!(
-                    "slean-store-toolchain: unknown argument {a}\n{STORE_TOOLCHAIN_USAGE}"
+                    "slean-pack-toolchain: unknown argument {a}\n{PACK_TOOLCHAIN_USAGE}"
                 ));
             }
         }
@@ -295,15 +295,16 @@ pub fn store_toolchain(mut args: impl Iterator<Item = String>) -> Result<(), Str
     let _ = std::fs::remove_dir_all(&out);
     mirror(&from, &out)?;
     let started = std::time::Instant::now();
-    let c = crate::release::core_store(&out)?;
+    let c = crate::release::core_pack(&out, None)?;
     println!(
-        "slean-store-toolchain: {}: {} modules' {} files ({} bytes) replaced by a {}-byte store in \
-         {:.0} s",
+        "slean-pack-toolchain: {}: {} modules' files ({} MB) replaced by {} ({} MB raw, {} MB \
+         compact) in {:.0} s",
         out.display(),
         c.modules,
-        c.files,
-        c.bytes,
-        c.store,
+        c.files / 1_000_000,
+        slean_pack::install::CORE,
+        c.raw / 1_000_000,
+        c.compact / 1_000_000,
         started.elapsed().as_secs_f64()
     );
     Ok(())

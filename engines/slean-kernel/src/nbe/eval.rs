@@ -6,7 +6,7 @@ use slean_term::*;
 
 use super::Vk;
 use super::value::*;
-use crate::tc::{R, reject};
+use crate::error::{R, reject};
 
 /// Entries of the direct-mapped memo of open evaluations. Lossy: a value is recomputed
 /// (into the same hash-consed value) when its entry was taken by another.

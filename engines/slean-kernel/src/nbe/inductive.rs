@@ -1,5 +1,6 @@
 //! Inductive types: checking a (mutual, nested) inductive declaration and generating
-//! its constructors and recursors.
+//! its constructors and recursors, on the block checker ([`super::block::BlockTc`], spec 014 FR9),
+//! and checking an inductive block as an export states it.
 //!
 //! A port of Lean 4's `src/kernel/inductive.cpp` (v4.36.0): `add_inductive_fn`,
 //! `elim_nested_inductive_fn`, `check_uniform_ind_occs` and the restoration of nested
@@ -11,111 +12,10 @@ use rustc_hash::FxHashMap;
 use slean_term::decl::*;
 use slean_term::*;
 
+use super::block::BlockTc;
+use crate::error::{R, reject};
 use crate::expr::*;
 use crate::level::LevelOps;
-use crate::tc::{R, reject};
-
-/// The type checker an inductive block is checked with (spec 014 FR9): Lean's `type_checker` as
-/// `add_inductive_fn` and `elim_nested_inductive_fn` use it, over the terms of a store overlay, with
-/// a local context of its own and the block's constants visible as they are declared. The
-/// evaluation-based kernel's ([`crate::nbe::BlockTc`]).
-pub(crate) trait IndTc<'a> {
-    /// The terms.
-    fn st(&mut self) -> &mut Local<'a>;
-    /// The terms and the well-known names.
-    fn st_names(&mut self) -> (&mut Local<'a>, &crate::names::Names);
-    /// The well-known names.
-    fn names(&self) -> &crate::names::Names;
-    /// `whnf`.
-    fn whnf(&mut self, e: ExprId) -> R<ExprId>;
-    /// `infer_type`.
-    fn infer(&mut self, e: ExprId) -> R<ExprId>;
-    /// `check`: `e`'s type, `e` checked with `lparams` the universe parameters it may name.
-    fn check(&mut self, e: ExprId, lparams: &[NameId]) -> R<ExprId>;
-    /// `is_def_eq`.
-    fn is_def_eq(&mut self, a: ExprId, b: ExprId) -> R<bool>;
-    /// `ensure_sort` of `e`, the type of `s` (Lean's `typeExpected` names `s`, spec 014 FR31).
-    fn ensure_sort_for(&mut self, e: ExprId, s: ExprId) -> R<ExprId>;
-    /// A new free variable.
-    fn mk_local_decl(&mut self, name: NameId, ty: ExprId, bi: BinderInfo) -> ExprId;
-    /// The declaration of the free variable `fvar`.
-    fn local_decl(&self, fvar: ExprId) -> Option<crate::tc::LocalDecl>;
-    /// The free variables in the local context of the exceptions that follow, Lean's kernel's
-    /// at that point (spec 014 FR31): the block's parameters, and what `push_ambient` adds.
-    fn set_ambient(&mut self, fvars: &[ExprId]);
-    /// Adds `fvar` to the local context of the exceptions that follow.
-    fn push_ambient(&mut self, fvar: ExprId);
-    /// The constant named `n`, loaded if need be: one of the block's declared so far, or one
-    /// declared before the block.
-    fn find_const(&mut self, n: NameId) -> R<Option<Rc<ConstantInfo>>>;
-    /// Whether a constant named `n` is declared anywhere, before the block or after it (a
-    /// constant the loader holds is declared, spec 014 FR20).
-    fn declared_anywhere(&mut self, n: NameId) -> R<bool>;
-    /// Declares one of the block's constants: the checks that follow see it.
-    fn declare(&mut self, info: ConstantInfo);
-    /// The block's constants declared so far, forgotten (an auxiliary block's, which the
-    /// restored constants replace).
-    fn take_declared(&mut self) -> FxHashMap<NameId, Rc<ConstantInfo>>;
-    /// The safety mode of the checks that follow (an unsafe block's may use unsafe constants);
-    /// the one it replaces.
-    fn set_safety(&mut self, s: DefinitionSafety) -> DefinitionSafety;
-    /// Forgets what the checks so far found: facts about constants the block replaces (its
-    /// auxiliary types and constructors for nested occurrences) must not survive them.
-    fn forget(&mut self);
-    /// The rejection `msg` with Lean's exception `detail`, in the local context of the
-    /// ambient variables, the block's constants declared so far in its environment.
-    fn rejection(&self, msg: String, detail: crate::tc::Detail) -> Box<crate::tc::KernelError>;
-
-    /// `ensure_type`: the sort of the type of `e`.
-    fn ensure_type(&mut self, e: ExprId) -> R<ExprId> {
-        let t = self.infer(e)?;
-        self.ensure_sort_for(t, e)
-    }
-
-    /// The constant named `n`, or Lean's `unknownConstant`.
-    fn get_const(&mut self, n: NameId) -> R<Rc<ConstantInfo>> {
-        match self.find_const(n)? {
-            Some(c) => Ok(c),
-            None => {
-                let msg = format!("unknown constant '{}'", self.st().name_to_string(n));
-                Err(self.rejection(msg, crate::tc::Detail::UnknownConstant(n)))
-            }
-        }
-    }
-
-    /// `local_ctx::mk_binding`: abstracts `fvars` out of `b`, as `Pi`s (or `fun`s) and `let`s
-    /// for `let` variables.
-    fn mk_binding(&mut self, fvars: &[ExprId], b: ExprId, lambda: bool) -> ExprId {
-        let mut r = abstract_fvars(self.st(), b, fvars);
-        let mut i = fvars.len();
-        while i > 0 {
-            i -= 1;
-            let decl = self
-                .local_decl(fvars[i])
-                .expect("a free variable of this checker");
-            let ty = abstract_fvars(self.st(), decl.ty, &fvars[..i]);
-            r = match decl.value {
-                Some(v) => {
-                    let v = abstract_fvars(self.st(), v, &fvars[..i]);
-                    self.st().mk_let(decl.name, ty, v, r, false)
-                }
-                None if lambda => self.st().mk_lam(decl.name, ty, r, decl.bi),
-                None => self.st().mk_pi(decl.name, ty, r, decl.bi),
-            };
-        }
-        r
-    }
-
-    /// `mk_pi` over the free variables `fvars`.
-    fn mk_pi(&mut self, fvars: &[ExprId], e: ExprId) -> ExprId {
-        self.mk_binding(fvars, e, false)
-    }
-
-    /// `mk_lambda` over the free variables `fvars`.
-    fn mk_lambda(&mut self, fvars: &[ExprId], e: ExprId) -> ExprId {
-        self.mk_binding(fvars, e, true)
-    }
-}
 
 /// A constructor of an inductive declaration.
 #[derive(Clone, Debug)]
@@ -286,43 +186,53 @@ pub(crate) fn is_prefix_of<T: Terms>(st: &T, p: NameId, mut n: NameId) -> bool {
 
 /// `check_name`: the name must not be declared yet, nor be the anonymous name, the checkers'
 /// placeholder (spec 014 FR20).
-pub(crate) fn check_name(tc: &mut dyn IndTc<'_>, n: NameId) -> R<()> {
+pub(crate) fn check_name<const FLAT: bool, L: crate::loader::EnvLoader>(
+    tc: &mut BlockTc<'_, '_, FLAT, L>,
+    n: NameId,
+) -> R<()> {
     crate::builtins::check_not_anonymous(n)?;
     if tc.declared_anywhere(n)? {
         let msg = format!(
             "constant has already been declared '{}'",
             tc.st().name_to_string(n)
         );
-        return Err(tc.rejection(msg, crate::tc::Detail::AlreadyDeclared(n)));
+        return Err(tc.rejection(msg, crate::error::Detail::AlreadyDeclared(n)));
     }
     Ok(())
 }
 
 /// `check_no_metavar_no_fvar`
-pub(crate) fn check_no_mvar_no_fvar(tc: &mut dyn IndTc<'_>, n: NameId, e: ExprId) -> R<()> {
+pub(crate) fn check_no_mvar_no_fvar<const FLAT: bool, L: crate::loader::EnvLoader>(
+    tc: &mut BlockTc<'_, '_, FLAT, L>,
+    n: NameId,
+    e: ExprId,
+) -> R<()> {
     let node = *tc.st().expr(e);
     if node.has_mvar() {
         let msg = format!(
             "declaration has metavariables '{}'",
             tc.st().name_to_string(n)
         );
-        return Err(tc.rejection(msg, crate::tc::Detail::DeclHasMVars(n, e)));
+        return Err(tc.rejection(msg, crate::error::Detail::DeclHasMVars(n, e)));
     }
     if node.has_fvar() {
         let msg = format!(
             "declaration has free variables '{}'",
             tc.st().name_to_string(n)
         );
-        return Err(tc.rejection(msg, crate::tc::Detail::DeclHasFVars(n, e)));
+        return Err(tc.rejection(msg, crate::error::Detail::DeclHasFVars(n, e)));
     }
     Ok(())
 }
 
 /// `check_duplicated_univ_params`
-pub(crate) fn check_duplicated_univ_params(tc: &mut dyn IndTc<'_>, ls: &[NameId]) -> R<()> {
+pub(crate) fn check_duplicated_univ_params<const FLAT: bool, L: crate::loader::EnvLoader>(
+    tc: &mut BlockTc<'_, '_, FLAT, L>,
+    ls: &[NameId],
+) -> R<()> {
     for (i, p) in ls.iter().enumerate() {
         if ls[i + 1..].contains(p) {
-            return crate::tc::reject_other(format!(
+            return crate::error::reject_other(format!(
                 "failed to add declaration to environment, duplicate universe level parameter: '{}'",
                 tc.st().name_to_string(*p)
             ));
@@ -331,7 +241,11 @@ pub(crate) fn check_duplicated_univ_params(tc: &mut dyn IndTc<'_>, ls: &[NameId]
     Ok(())
 }
 
-fn check_no_nested_aux(tc: &mut dyn IndTc<'_>, n: NameId, e: ExprId) -> R<()> {
+fn check_no_nested_aux<const FLAT: bool, L: crate::loader::EnvLoader>(
+    tc: &mut BlockTc<'_, '_, FLAT, L>,
+    n: NameId,
+    e: ExprId,
+) -> R<()> {
     let nested = tc.names().nested;
     let st = tc.st();
     if find(&*st, e, &mut |_, node| match node.view() {
@@ -339,7 +253,7 @@ fn check_no_nested_aux(tc: &mut dyn IndTc<'_>, n: NameId, e: ExprId) -> R<()> {
         ExprView::Proj(s, _, _) => is_prefix_of(&*st, nested, s),
         _ => false,
     }) {
-        return crate::tc::reject_other(format!(
+        return crate::error::reject_other(format!(
             "invalid declaration '{}', it uses the reserved prefix '_nested'",
             st.name_to_string(n)
         ));
@@ -347,7 +261,10 @@ fn check_no_nested_aux(tc: &mut dyn IndTc<'_>, n: NameId, e: ExprId) -> R<()> {
     Ok(())
 }
 
-fn check_uniform_ind_occs(tc: &mut dyn IndTc<'_>, d: &IndDecl) -> R<()> {
+fn check_uniform_ind_occs<const FLAT: bool, L: crate::loader::EnvLoader>(
+    tc: &mut BlockTc<'_, '_, FLAT, L>,
+    d: &IndDecl,
+) -> R<()> {
     let st = tc.st();
     let nparams = d.nparams as usize;
     let lvls: Vec<LevelId> = d.lparams.iter().map(|&p| st.mk_param(p)).collect();
@@ -379,7 +296,7 @@ fn check_uniform_ind_occs(tc: &mut dyn IndTc<'_>, d: &IndDecl) -> R<()> {
                         ok = st.expr_view(a) == ExprView::BVar(offset - 1 - i as u32);
                     }
                     if !ok {
-                        return crate::tc::reject_other(format!(
+                        return crate::error::reject_other(format!(
                             "invalid occurrence of datatype '{}' being declared: it must be applied to the parameters and universe levels of the mutual declaration",
                             st.name_to_string(fc)
                         ));
@@ -412,7 +329,10 @@ fn check_uniform_ind_occs(tc: &mut dyn IndTc<'_>, d: &IndDecl) -> R<()> {
 }
 
 /// Declares `info` after `check_name`.
-fn add_to_overlay(tc: &mut dyn IndTc<'_>, info: ConstantInfo) -> R<()> {
+fn add_to_overlay<const FLAT: bool, L: crate::loader::EnvLoader>(
+    tc: &mut BlockTc<'_, '_, FLAT, L>,
+    info: ConstantInfo,
+) -> R<()> {
     check_name(tc, info.name())?;
     tc.declare(info);
     Ok(())
@@ -422,7 +342,10 @@ fn add_to_overlay(tc: &mut dyn IndTc<'_>, info: ConstantInfo) -> R<()> {
 /// constructors, recursors, in that order), declared to `tc` as it goes (`add_inductive`,
 /// src/kernel/inductive.cpp). With nested occurrences, the auxiliary block's constants are
 /// replaced by the restored ones.
-pub(crate) fn add_inductive(tc: &mut dyn IndTc<'_>, d: &IndDecl) -> R<Vec<ConstantInfo>> {
+pub(crate) fn add_inductive<const FLAT: bool, L: crate::loader::EnvLoader>(
+    tc: &mut BlockTc<'_, '_, FLAT, L>,
+    d: &IndDecl,
+) -> R<Vec<ConstantInfo>> {
     tc.set_ambient(&[]);
     for t in &d.types {
         check_no_mvar_no_fvar(tc, t.name, t.ty)?;
@@ -473,49 +396,51 @@ pub(crate) fn add_inductive(tc: &mut dyn IndTc<'_>, d: &IndDecl) -> R<Vec<Consta
     }
     let mut out = Vec::new();
     let mut new_rec_names = Vec::new();
-    let process_rec =
-        |tc: &mut dyn IndTc<'_>, out: &mut Vec<ConstantInfo>, rec_name: NameId| -> R<()> {
-            let new_rec_name = aux_rec_map.get(&rec_name).copied().unwrap_or(rec_name);
-            let Some(info) = aux_get(rec_name) else {
-                return reject("failed to restore nested inductive types, missing recursor");
-            };
-            let ConstantInfo::Rec(rv) = &*info else {
-                return reject("failed to restore nested inductive types, recursor expected");
-            };
-            let new_ty = res.restore_nested(tc, rv.cval.ty, &aux_env, &aux_rec_map)?;
-            let mut rules = Vec::new();
-            for rule in &rv.rules {
-                let rhs = res.restore_nested(tc, rule.rhs, &aux_env, &aux_rec_map)?;
-                let ctor = if new_rec_name != rec_name {
-                    res.restore_constructor_name(tc, &aux_env, rule.ctor)?
-                } else {
-                    rule.ctor
-                };
-                rules.push(RecursorRule {
-                    ctor,
-                    nfields: rule.nfields,
-                    rhs,
-                });
-            }
-            let ci = ConstantInfo::Rec(RecursorVal {
-                cval: ConstantVal {
-                    name: new_rec_name,
-                    level_params: rv.cval.level_params.clone(),
-                    ty: new_ty,
-                },
-                all: all_ind_names.clone(),
-                num_params: rv.num_params,
-                num_indices: rv.num_indices,
-                num_motives: rv.num_motives,
-                num_minors: rv.num_minors,
-                rules,
-                k: rv.k,
-                is_unsafe: rv.is_unsafe,
-            });
-            add_to_overlay(tc, ci.clone())?;
-            out.push(ci);
-            Ok(())
+    let process_rec = |tc: &mut BlockTc<'_, '_, FLAT, L>,
+                       out: &mut Vec<ConstantInfo>,
+                       rec_name: NameId|
+     -> R<()> {
+        let new_rec_name = aux_rec_map.get(&rec_name).copied().unwrap_or(rec_name);
+        let Some(info) = aux_get(rec_name) else {
+            return reject("failed to restore nested inductive types, missing recursor");
         };
+        let ConstantInfo::Rec(rv) = &*info else {
+            return reject("failed to restore nested inductive types, recursor expected");
+        };
+        let new_ty = res.restore_nested(tc, rv.cval.ty, &aux_env, &aux_rec_map)?;
+        let mut rules = Vec::new();
+        for rule in &rv.rules {
+            let rhs = res.restore_nested(tc, rule.rhs, &aux_env, &aux_rec_map)?;
+            let ctor = if new_rec_name != rec_name {
+                res.restore_constructor_name(tc, &aux_env, rule.ctor)?
+            } else {
+                rule.ctor
+            };
+            rules.push(RecursorRule {
+                ctor,
+                nfields: rule.nfields,
+                rhs,
+            });
+        }
+        let ci = ConstantInfo::Rec(RecursorVal {
+            cval: ConstantVal {
+                name: new_rec_name,
+                level_params: rv.cval.level_params.clone(),
+                ty: new_ty,
+            },
+            all: all_ind_names.clone(),
+            num_params: rv.num_params,
+            num_indices: rv.num_indices,
+            num_motives: rv.num_motives,
+            num_minors: rv.num_minors,
+            rules,
+            k: rv.k,
+            is_unsafe: rv.is_unsafe,
+        });
+        add_to_overlay(tc, ci.clone())?;
+        out.push(ci);
+        Ok(())
+    };
     let mut ctor_out = Vec::new();
     for t in &d.types {
         let Some(info) = aux_get(t.name) else {
@@ -642,7 +567,10 @@ impl<'d> AddInductive<'d> {
         }
     }
 
-    fn run(mut self, tc: &mut dyn IndTc<'_>) -> R<Vec<ConstantInfo>> {
+    fn run<const FLAT: bool, L: crate::loader::EnvLoader>(
+        mut self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+    ) -> R<Vec<ConstantInfo>> {
         check_duplicated_univ_params(tc, &self.d.lparams)?;
         self.check_inductive_types(tc)?;
         self.declare_inductive_types(tc)?;
@@ -656,9 +584,9 @@ impl<'d> AddInductive<'d> {
         Ok(self.out)
     }
 
-    fn mk_local_decl(
+    fn mk_local_decl<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
-        tc: &mut dyn IndTc<'_>,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
         n: NameId,
         t: ExprId,
         bi: BinderInfo,
@@ -673,25 +601,39 @@ impl<'d> AddInductive<'d> {
         fv
     }
 
-    fn mk_local_decl_for(&self, tc: &mut dyn IndTc<'_>, t: ExprId) -> ExprId {
+    fn mk_local_decl_for<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+        t: ExprId,
+    ) -> ExprId {
         let ExprView::Pi(n, d, _, bi) = tc.st().expr_view(t) else {
             unreachable!("pi expected")
         };
         self.mk_local_decl(tc, n, d, bi)
     }
 
-    fn param_type(&self, tc: &mut dyn IndTc<'_>, i: usize) -> ExprId {
+    fn param_type<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+        i: usize,
+    ) -> ExprId {
         tc.local_decl(self.params[i]).expect("parameter").ty
     }
 
-    fn pi_parts(tc: &mut dyn IndTc<'_>, t: ExprId) -> Option<(ExprId, ExprId)> {
+    fn pi_parts<const FLAT: bool, L: crate::loader::EnvLoader>(
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+        t: ExprId,
+    ) -> Option<(ExprId, ExprId)> {
         match tc.st().expr_view(t) {
             ExprView::Pi(_, d, b, _) => Some((d, b)),
             _ => None,
         }
     }
 
-    fn check_inductive_types(&mut self, tc: &mut dyn IndTc<'_>) -> R<()> {
+    fn check_inductive_types<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &mut self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+    ) -> R<()> {
         self.levels = self
             .d
             .lparams
@@ -720,7 +662,7 @@ impl<'d> AddInductive<'d> {
                     } else {
                         let pt = self.param_type(tc, i);
                         if !tc.is_def_eq(dom, pt)? {
-                            return crate::tc::reject_other(
+                            return crate::error::reject_other(
                                 "parameters of all inductive datatypes must match",
                             );
                         }
@@ -735,7 +677,7 @@ impl<'d> AddInductive<'d> {
                 ty = tc.whnf(ty)?;
             }
             if i != self.nparams {
-                return crate::tc::reject_other(
+                return crate::error::reject_other(
                     "number of parameters mismatch in inductive datatype declaration",
                 );
             }
@@ -748,7 +690,7 @@ impl<'d> AddInductive<'d> {
                 self.is_not_zero = tc.st().is_not_zero(l);
             } else {
                 if !tc.st().level_equiv(l, self.result_level) {
-                    return crate::tc::reject_other(
+                    return crate::error::reject_other(
                         "mutually inductive types must live in the same universe",
                     );
                 }
@@ -760,7 +702,11 @@ impl<'d> AddInductive<'d> {
         Ok(())
     }
 
-    fn has_ind_occ(&self, tc: &mut dyn IndTc<'_>, t: ExprId) -> bool {
+    fn has_ind_occ<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+        t: ExprId,
+    ) -> bool {
         let names = &self.ind_names;
         find(
             tc.st(),
@@ -769,7 +715,10 @@ impl<'d> AddInductive<'d> {
         )
     }
 
-    fn is_rec(&self, tc: &mut dyn IndTc<'_>) -> bool {
+    fn is_rec<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+    ) -> bool {
         for it in &self.d.types {
             for c in &it.ctors {
                 let mut t = c.ty;
@@ -784,7 +733,10 @@ impl<'d> AddInductive<'d> {
         false
     }
 
-    fn is_reflexive(&self, tc: &mut dyn IndTc<'_>) -> bool {
+    fn is_reflexive<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+    ) -> bool {
         for it in &self.d.types {
             for c in &it.ctors {
                 let mut t = c.ty;
@@ -800,7 +752,10 @@ impl<'d> AddInductive<'d> {
         false
     }
 
-    fn declare_inductive_types(&mut self, tc: &mut dyn IndTc<'_>) -> R<()> {
+    fn declare_inductive_types<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &mut self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+    ) -> R<()> {
         let rec = self.is_rec(tc);
         let reflexive = self.is_reflexive(tc);
         for (idx, it) in self.d.types.iter().enumerate() {
@@ -825,7 +780,12 @@ impl<'d> AddInductive<'d> {
         Ok(())
     }
 
-    fn is_valid_ind_app_idx(&self, tc: &mut dyn IndTc<'_>, t: ExprId, i: usize) -> bool {
+    fn is_valid_ind_app_idx<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+        t: ExprId,
+        i: usize,
+    ) -> bool {
         let mut args = Vec::new();
         let f = tc.st().app_spine(t, &mut args);
         if f != self.ind_consts[i] || args.len() != self.nparams + self.nindices[i] as usize {
@@ -844,11 +804,19 @@ impl<'d> AddInductive<'d> {
         true
     }
 
-    fn is_valid_ind_app(&self, tc: &mut dyn IndTc<'_>, t: ExprId) -> Option<usize> {
+    fn is_valid_ind_app<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+        t: ExprId,
+    ) -> Option<usize> {
         (0..self.d.types.len()).find(|&i| self.is_valid_ind_app_idx(tc, t, i))
     }
 
-    fn is_rec_argument(&self, tc: &mut dyn IndTc<'_>, t: ExprId) -> R<Option<usize>> {
+    fn is_rec_argument<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+        t: ExprId,
+    ) -> R<Option<usize>> {
         let mut t = tc.whnf(t)?;
         while let Some((_, b)) = Self::pi_parts(tc, t) {
             let l = self.mk_local_decl_for(tc, t);
@@ -858,9 +826,9 @@ impl<'d> AddInductive<'d> {
         Ok(self.is_valid_ind_app(tc, t))
     }
 
-    fn check_positivity(
+    fn check_positivity<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
-        tc: &mut dyn IndTc<'_>,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
         t: ExprId,
         cname: NameId,
         arg_idx: usize,
@@ -870,7 +838,7 @@ impl<'d> AddInductive<'d> {
             Ok(())
         } else if let Some((d, b)) = Self::pi_parts(tc, t) {
             if self.has_ind_occ(tc, d) {
-                return crate::tc::reject_other(format!(
+                return crate::error::reject_other(format!(
                     "arg #{} of '{}' has a non positive occurrence of the datatypes being declared",
                     arg_idx + 1,
                     tc.st().name_to_string(cname)
@@ -882,7 +850,7 @@ impl<'d> AddInductive<'d> {
         } else if self.is_valid_ind_app(tc, t).is_some() {
             Ok(())
         } else {
-            crate::tc::reject_other(format!(
+            crate::error::reject_other(format!(
                 "arg #{} of '{}' contains a non valid occurrence of the datatypes being declared",
                 arg_idx + 1,
                 tc.st().name_to_string(cname)
@@ -890,12 +858,15 @@ impl<'d> AddInductive<'d> {
         }
     }
 
-    fn check_constructors(&mut self, tc: &mut dyn IndTc<'_>) -> R<()> {
+    fn check_constructors<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &mut self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+    ) -> R<()> {
         for (idx, it) in self.d.types.iter().enumerate() {
             let mut found: Vec<NameId> = Vec::new();
             for c in it.ctors.iter() {
                 if found.contains(&c.name) {
-                    return crate::tc::reject_other(format!(
+                    return crate::error::reject_other(format!(
                         "duplicate constructor name '{}'",
                         tc.st().name_to_string(c.name)
                     ));
@@ -912,7 +883,7 @@ impl<'d> AddInductive<'d> {
                     if i < self.nparams {
                         let pt = self.param_type(tc, i);
                         if !tc.is_def_eq(d, pt)? {
-                            return crate::tc::reject_other(format!(
+                            return crate::error::reject_other(format!(
                                 "arg #{} of '{}' does not match inductive datatypes parameters'",
                                 i + 1,
                                 tc.st().name_to_string(c.name)
@@ -927,7 +898,7 @@ impl<'d> AddInductive<'d> {
                         // A field may be larger than the type only in `Prop`.
                         let impredicative = tc.st().normalizes_to_zero(self.result_level);
                         if !(tc.st().level_geq(self.result_level, sl) || impredicative) {
-                            return crate::tc::reject_other(format!(
+                            return crate::error::reject_other(format!(
                                 "universe level of type_of(arg #{}) of '{}' is too big for the corresponding inductive datatype",
                                 i + 1,
                                 tc.st().name_to_string(c.name)
@@ -942,7 +913,7 @@ impl<'d> AddInductive<'d> {
                     i += 1;
                 }
                 if !self.is_valid_ind_app_idx(tc, t, idx) {
-                    return crate::tc::reject_other(format!(
+                    return crate::error::reject_other(format!(
                         "invalid return type for '{}'",
                         tc.st().name_to_string(c.name)
                     ));
@@ -952,7 +923,10 @@ impl<'d> AddInductive<'d> {
         Ok(())
     }
 
-    fn declare_constructors(&mut self, tc: &mut dyn IndTc<'_>) -> R<()> {
+    fn declare_constructors<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &mut self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+    ) -> R<()> {
         for it in &self.d.types {
             for (cidx, c) in it.ctors.iter().enumerate() {
                 let mut arity = 0;
@@ -980,7 +954,10 @@ impl<'d> AddInductive<'d> {
         Ok(())
     }
 
-    fn elim_only_at_universe_zero(&self, tc: &mut dyn IndTc<'_>) -> R<bool> {
+    fn elim_only_at_universe_zero<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+    ) -> R<bool> {
         if self.is_not_zero {
             return Ok(false);
         }
@@ -1016,7 +993,10 @@ impl<'d> AddInductive<'d> {
         Ok(to_check.iter().any(|a| !result_args.contains(a)))
     }
 
-    fn init_elim_level(&mut self, tc: &mut dyn IndTc<'_>) -> R<()> {
+    fn init_elim_level<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &mut self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+    ) -> R<()> {
         if self.elim_only_at_universe_zero(tc)? {
             self.elim_level = LevelId::ZERO;
         } else {
@@ -1033,7 +1013,10 @@ impl<'d> AddInductive<'d> {
         Ok(())
     }
 
-    fn init_k_target(&mut self, tc: &mut dyn IndTc<'_>) {
+    fn init_k_target<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &mut self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+    ) {
         self.k_target = self.d.types.len() == 1
             && tc.st().normalizes_to_zero(self.result_level)
             && self.d.types[0].ctors.len() == 1;
@@ -1053,7 +1036,11 @@ impl<'d> AddInductive<'d> {
         }
     }
 
-    fn get_i_indices(&self, tc: &mut dyn IndTc<'_>, t: ExprId) -> R<(usize, Vec<ExprId>)> {
+    fn get_i_indices<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+        t: ExprId,
+    ) -> R<(usize, Vec<ExprId>)> {
         let Some(r) = self.is_valid_ind_app(tc, t) else {
             return reject("ill-formed inductive datatype");
         };
@@ -1064,9 +1051,9 @@ impl<'d> AddInductive<'d> {
 
     /// The fields of a constructor as fresh locals, the recursive ones, and the result
     /// type with parameters and fields instantiated.
-    fn ctor_fields(
+    fn ctor_fields<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
-        tc: &mut dyn IndTc<'_>,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
         ty: ExprId,
         want_rec: bool,
     ) -> R<(Vec<ExprId>, Vec<ExprId>, ExprId)> {
@@ -1091,9 +1078,9 @@ impl<'d> AddInductive<'d> {
     }
 
     /// For a recursive field `u_i`: its own binders and the indices of its result type.
-    fn rec_field(
+    fn rec_field<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
-        tc: &mut dyn IndTc<'_>,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
         u_i: ExprId,
     ) -> R<(Vec<ExprId>, usize, Vec<ExprId>)> {
         let t = tc.infer(u_i)?;
@@ -1109,7 +1096,10 @@ impl<'d> AddInductive<'d> {
         Ok((xs, it_idx, it_indices))
     }
 
-    fn mk_rec_infos(&mut self, tc: &mut dyn IndTc<'_>) -> R<()> {
+    fn mk_rec_infos<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &mut self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+    ) -> R<()> {
         let ntypes = self.d.types.len();
         for d_idx in 0..ntypes {
             let mut t = tc.whnf(self.d.types[d_idx].ty)?;
@@ -1179,7 +1169,10 @@ impl<'d> AddInductive<'d> {
         Ok(())
     }
 
-    fn rec_levels(&self, tc: &mut dyn IndTc<'_>) -> LevelsId {
+    fn rec_levels<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+    ) -> LevelsId {
         let mut ls = Vec::new();
         if self.elim_param.is_some() {
             ls.push(self.elim_level);
@@ -1207,9 +1200,9 @@ impl<'d> AddInductive<'d> {
         (cs, minors)
     }
 
-    fn mk_rec_rules(
+    fn mk_rec_rules<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
-        tc: &mut dyn IndTc<'_>,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
         d_idx: usize,
         cs: &[ExprId],
         minors: &[ExprId],
@@ -1251,7 +1244,10 @@ impl<'d> AddInductive<'d> {
         Ok(rules)
     }
 
-    fn declare_recursors(&mut self, tc: &mut dyn IndTc<'_>) -> R<()> {
+    fn declare_recursors<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &mut self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+    ) -> R<()> {
         let (cs, minors) = self.cs_and_minors();
         let mut minor_idx = 0;
         for d_idx in 0..self.d.types.len() {
@@ -1291,7 +1287,10 @@ impl<'d> AddInductive<'d> {
         Ok(())
     }
 
-    fn check_recursors(&mut self, tc: &mut dyn IndTc<'_>) -> R<()> {
+    fn check_recursors<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &mut self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+    ) -> R<()> {
         let (cs, minors) = self.cs_and_minors();
         let rec_lps = self.rec_lparams();
         let rec_lvls = self.rec_levels(tc);
@@ -1318,7 +1317,7 @@ impl<'d> AddInductive<'d> {
                 let reduct = tc.whnf(lhs)?;
                 let actual = tc.infer(reduct)?;
                 if !tc.is_def_eq(actual, expected)? {
-                    return crate::tc::reject_other(format!(
+                    return crate::error::reject_other(format!(
                         "generated recursor computation rule for '{}' is not type-preserving",
                         tc.st().name_to_string(c.name)
                     ));
@@ -1350,7 +1349,10 @@ struct ElimState<'d> {
 }
 
 impl ElimNested {
-    fn run(tc: &mut dyn IndTc<'_>, d: &IndDecl) -> R<ElimNested> {
+    fn run<const FLAT: bool, L: crate::loader::EnvLoader>(
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+        d: &IndDecl,
+    ) -> R<ElimNested> {
         let lv: Vec<LevelId> = d.lparams.iter().map(|&p| tc.st().mk_param(p)).collect();
         let lvls = tc.st().intern_levels(&lv);
         let mut s = ElimState {
@@ -1362,7 +1364,7 @@ impl ElimNested {
             next_idx: 1,
         };
         if s.new_types.is_empty() {
-            return crate::tc::reject_other(
+            return crate::error::reject_other(
                 "invalid empty (mutual) inductive datatype declaration, it must contain at least one inductive type.",
             );
         }
@@ -1415,9 +1417,9 @@ impl ElimNested {
         Some((self.nested_of(cv.induct)?, cv.induct))
     }
 
-    fn restore_constructor_name(
+    fn restore_constructor_name<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
-        tc: &mut dyn IndTc<'_>,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
         aux_env: &FxHashMap<NameId, Rc<ConstantInfo>>,
         cname: NameId,
     ) -> R<NameId> {
@@ -1435,9 +1437,9 @@ impl ElimNested {
         Ok(replace_prefix(tc.st(), cname, aux_i, i_name))
     }
 
-    fn restore_nested(
+    fn restore_nested<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
-        tc: &mut dyn IndTc<'_>,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
         mut e: ExprId,
         aux_env: &FxHashMap<NameId, Rc<ConstantInfo>>,
         rec_map: &FxHashMap<NameId, NameId>,
@@ -1448,7 +1450,7 @@ impl ElimNested {
             let (n, d, b, bi) = match tc.st().expr_view(e) {
                 ExprView::Pi(n, d, b, bi) | ExprView::Lam(n, d, b, bi) => (n, d, b, bi),
                 _ => {
-                    return crate::tc::reject_other(
+                    return crate::error::reject_other(
                         "failed to restore nested inductive types, fewer binders than parameters",
                     );
                 }
@@ -1458,7 +1460,7 @@ impl ElimNested {
             e = instantiate1(tc.st(), b, fv);
         }
         let np = self.params.len();
-        let mut err: Option<Box<crate::tc::KernelError>> = None;
+        let mut err: Option<Box<crate::error::KernelError>> = None;
         let params = self.params.clone();
         let e2 = replace(tc.st(), e, 0, &mut |st, t, _| {
             if err.is_some() {
@@ -1476,8 +1478,8 @@ impl ElimNested {
             };
             if let Some(nested) = self.nested_of(fc) {
                 if args.len() < np {
-                    err = Some(Box::new(crate::tc::KernelError {
-                            failure: crate::tc::Failure::Reject,
+                    err = Some(Box::new(crate::error::KernelError {
+                            failure: crate::error::Failure::Reject,
                             msg: "failed to restore nested inductive types, auxiliary type is not applied to all parameters".into(),
                             detail: None,
                         }));
@@ -1489,8 +1491,8 @@ impl ElimNested {
             }
             if let Some((nested, aux_i)) = self.get_nested_if_aux_constructor(aux_env, fc) {
                 if args.len() < np {
-                    err = Some(Box::new(crate::tc::KernelError {
-                            failure: crate::tc::Failure::Reject,
+                    err = Some(Box::new(crate::error::KernelError {
+                            failure: crate::error::Failure::Reject,
                             msg: "failed to restore nested inductive types, auxiliary constructor is not applied to all parameters".into(),
                             detail: None,
                         }));
@@ -1501,8 +1503,8 @@ impl ElimNested {
                 let mut i_args = Vec::new();
                 let i = st.app_spine(new_nested, &mut i_args);
                 let ExprView::Const(i_name, i_ls) = st.expr_view(i) else {
-                    err = Some(Box::new(crate::tc::KernelError {
-                            failure: crate::tc::Failure::Reject,
+                    err = Some(Box::new(crate::error::KernelError {
+                            failure: crate::error::Failure::Reject,
                             msg: "failed to restore nested inductive types, nested occurrence is not an inductive type application".into(),
                             detail: None,
                         }));
@@ -1527,15 +1529,15 @@ impl ElimNested {
 }
 
 impl ElimState<'_> {
-    fn get_params(
+    fn get_params<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
-        tc: &mut dyn IndTc<'_>,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
         mut ty: ExprId,
         params: &mut Vec<ExprId>,
     ) -> R<ExprId> {
         for _ in 0..self.d.nparams {
             let ExprView::Pi(n, d, b, bi) = tc.st().expr_view(ty) else {
-                return crate::tc::reject_other(
+                return crate::error::reject_other(
                     "invalid inductive datatype declaration, incorrect number of parameters",
                 );
             };
@@ -1546,12 +1548,21 @@ impl ElimState<'_> {
         Ok(ty)
     }
 
-    fn replace_params(&self, tc: &mut dyn IndTc<'_>, e: ExprId, as_: &[ExprId]) -> ExprId {
+    fn replace_params<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+        e: ExprId,
+        as_: &[ExprId],
+    ) -> ExprId {
         let ab = abstract_fvars(tc.st(), e, as_);
         instantiate_rev(tc.st(), ab, &self.params)
     }
 
-    fn mk_unique_name(&mut self, tc: &mut dyn IndTc<'_>, n: NameId) -> NameId {
+    fn mk_unique_name<const FLAT: bool, L: crate::loader::EnvLoader>(
+        &mut self,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
+        n: NameId,
+    ) -> NameId {
         loop {
             let r = append_index_after(tc.st(), n, self.next_idx);
             self.next_idx += 1;
@@ -1562,9 +1573,9 @@ impl ElimState<'_> {
         }
     }
 
-    fn instantiate_pi_params(
+    fn instantiate_pi_params<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
-        tc: &mut dyn IndTc<'_>,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
         mut e: ExprId,
         args: &[ExprId],
     ) -> R<ExprId> {
@@ -1572,7 +1583,7 @@ impl ElimState<'_> {
             match tc.st().expr_view(e) {
                 ExprView::Pi(_, _, b, _) => e = b,
                 _ => {
-                    return crate::tc::reject_other(
+                    return crate::error::reject_other(
                         "invalid nested inductive datatype, ill-formed declaration",
                     );
                 }
@@ -1581,9 +1592,9 @@ impl ElimState<'_> {
         Ok(instantiate_rev(tc.st(), e, args))
     }
 
-    fn is_nested_inductive_app(
+    fn is_nested_inductive_app<const FLAT: bool, L: crate::loader::EnvLoader>(
         &self,
-        tc: &mut dyn IndTc<'_>,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
         e: ExprId,
     ) -> R<Option<InductiveVal>> {
         if tc.st().expr(e).kind() != ExprKind::App {
@@ -1621,7 +1632,7 @@ impl ElimState<'_> {
             return Ok(None);
         }
         if loose {
-            return crate::tc::reject_other(format!(
+            return crate::error::reject_other(format!(
                 "invalid nested inductive datatype '{}', nested inductive datatypes parameters cannot contain local variables.",
                 tc.st().name_to_string(fc)
             ));
@@ -1629,9 +1640,9 @@ impl ElimState<'_> {
         Ok(Some(iv))
     }
 
-    fn replace_if_nested(
+    fn replace_if_nested<const FLAT: bool, L: crate::loader::EnvLoader>(
         &mut self,
-        tc: &mut dyn IndTc<'_>,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
         as_: &[ExprId],
         e: ExprId,
     ) -> R<Option<ExprId>> {
@@ -1706,9 +1717,9 @@ impl ElimState<'_> {
         }
     }
 
-    fn replace_all_nested(
+    fn replace_all_nested<const FLAT: bool, L: crate::loader::EnvLoader>(
         &mut self,
-        tc: &mut dyn IndTc<'_>,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
         as_: &[ExprId],
         e: ExprId,
     ) -> R<ExprId> {
@@ -1717,9 +1728,9 @@ impl ElimState<'_> {
         self.replace_nested_rec(tc, as_, e, &mut cache)
     }
 
-    fn replace_nested_rec(
+    fn replace_nested_rec<const FLAT: bool, L: crate::loader::EnvLoader>(
         &mut self,
-        tc: &mut dyn IndTc<'_>,
+        tc: &mut BlockTc<'_, '_, FLAT, L>,
         as_: &[ExprId],
         e: ExprId,
         cache: &mut FxHashMap<u32, ExprId>,
@@ -1801,5 +1812,121 @@ mod name_tests {
         let x1 = b.mk_name_num(x, 1);
         let r = append_after(&mut b, x1, "_ih");
         assert_eq!(b.name_to_string(r), "x.1._ih");
+    }
+}
+
+/// Checks an inductive block as an export states it: the block's types and constructors are
+/// checked as Lean's kernel does, and every constant the kernel generates must equal (up to binder
+/// names and binder infos) the one the export states, with no extra constants.
+pub(crate) fn check_inductive_block<const FLAT: bool, L: crate::loader::EnvLoader>(
+    tc: &mut BlockTc<'_, '_, FLAT, L>,
+    types: &[InductiveVal],
+    ctors: &[ConstructorVal],
+    recs: &[RecursorVal],
+) -> R<()> {
+    let Some(first) = types.first() else {
+        return reject("invalid empty (mutual) inductive datatype declaration");
+    };
+    let mut used = vec![false; ctors.len()];
+    let mut itypes = Vec::new();
+    for t in types {
+        let mut ics = Vec::new();
+        for &cn in &t.ctors {
+            let Some(k) = ctors.iter().position(|c| c.cval.name == cn) else {
+                return reject(format!(
+                    "missing constructor '{}'",
+                    tc.st().name_to_string(cn)
+                ));
+            };
+            if used[k] {
+                return reject("constructor listed twice");
+            }
+            used[k] = true;
+            ics.push(IndCtor {
+                name: cn,
+                ty: ctors[k].cval.ty,
+            });
+        }
+        itypes.push(IndType {
+            name: t.cval.name,
+            ty: t.cval.ty,
+            ctors: ics,
+        });
+    }
+    if used.iter().any(|u| !u) {
+        return reject("a constructor does not belong to any inductive type of its block");
+    }
+    let decl = IndDecl {
+        lparams: first.cval.level_params.clone(),
+        nparams: first.num_params,
+        types: itypes,
+        is_unsafe: first.is_unsafe,
+    };
+    let generated = add_inductive(tc, &decl)?;
+    let mut exported: Vec<ConstantInfo> = Vec::new();
+    exported.extend(types.iter().cloned().map(ConstantInfo::Induct));
+    exported.extend(ctors.iter().cloned().map(ConstantInfo::Ctor));
+    exported.extend(recs.iter().cloned().map(ConstantInfo::Rec));
+    if generated.len() != exported.len() {
+        return reject("the inductive block does not have the constants the kernel generates");
+    }
+    let st = tc.st();
+    for g in &generated {
+        let Some(e) = exported.iter().find(|e| e.name() == g.name()) else {
+            return reject(format!(
+                "the export lacks the generated constant '{}'",
+                st.name_to_string(g.name())
+            ));
+        };
+        if !same_constant(&*st, g, e) {
+            return reject(format!(
+                "the exported '{}' differs from the one the kernel generates",
+                st.name_to_string(g.name())
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn same_cval<T: Terms>(st: &T, a: &ConstantVal, b: &ConstantVal) -> bool {
+    a.name == b.name && a.level_params == b.level_params && expr_eqv(st, a.ty, b.ty)
+}
+
+fn same_constant<T: Terms>(st: &T, g: &ConstantInfo, e: &ConstantInfo) -> bool {
+    match (g, e) {
+        (ConstantInfo::Induct(a), ConstantInfo::Induct(b)) => {
+            same_cval(st, &a.cval, &b.cval)
+                && a.num_params == b.num_params
+                && a.num_indices == b.num_indices
+                && a.all == b.all
+                && a.ctors == b.ctors
+                && a.num_nested == b.num_nested
+                && a.is_rec == b.is_rec
+                && a.is_unsafe == b.is_unsafe
+                && a.is_reflexive == b.is_reflexive
+        }
+        (ConstantInfo::Ctor(a), ConstantInfo::Ctor(b)) => {
+            same_cval(st, &a.cval, &b.cval)
+                && a.induct == b.induct
+                && a.cidx == b.cidx
+                && a.num_params == b.num_params
+                && a.num_fields == b.num_fields
+                && a.is_unsafe == b.is_unsafe
+        }
+        (ConstantInfo::Rec(a), ConstantInfo::Rec(b)) => {
+            same_cval(st, &a.cval, &b.cval)
+                && a.all == b.all
+                && a.num_params == b.num_params
+                && a.num_indices == b.num_indices
+                && a.num_motives == b.num_motives
+                && a.num_minors == b.num_minors
+                && a.k == b.k
+                && a.is_unsafe == b.is_unsafe
+                && a.rules.len() == b.rules.len()
+                && a.rules.iter().zip(&b.rules).all(|(x, y)| {
+                    x.ctor == y.ctor && x.nfields == y.nfields && expr_eqv(st, x.rhs, y.rhs)
+                })
+        }
+        _ => false,
     }
 }

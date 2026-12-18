@@ -14,7 +14,7 @@
 //! `instances` transparency unfold `abbrev` definitions only.
 
 use crate::ctx::{FOREIGN_FVAR, ReduceCtx};
-use crate::tc::LocalDecl;
+use crate::error::LocalDecl;
 use crate::{Checker, Env, Failure};
 use rustc_hash::FxHashMap;
 use serde_json::Value;

@@ -643,8 +643,8 @@ fn and_block(
     ex: &slean_olean::ndjson::Export,
     k: usize,
     break_ctor: bool,
-) -> slean_kernel::inductive::IndDecl {
-    use slean_kernel::inductive::{IndCtor, IndDecl, IndType};
+) -> slean_kernel::nbe::inductive::IndDecl {
+    use slean_kernel::nbe::inductive::{IndCtor, IndDecl, IndType};
     let ExportDecl::Inductive {
         types: ind_types,
         ctors,

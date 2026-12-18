@@ -7,7 +7,7 @@ use slean_term::*;
 use super::Vk;
 use super::terms::FnType;
 use super::value::*;
-use crate::tc::{R, reject};
+use crate::error::{R, reject};
 
 /// Entries of the direct-mapped cache in front of the memos of inference.
 pub(super) const INFER_CACHE: usize = 1 << 13;
@@ -370,7 +370,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                         return self.query_reject(&msg, |k, rb| {
                             let given = k.term_of(vt, rb)?;
                             let expected = k.term_of(tv, rb)?;
-                            Ok(crate::tc::Detail::LetTypeMismatch(n, given, expected))
+                            Ok(crate::error::Detail::LetTypeMismatch(n, given, expected))
                         });
                     }
                     // The body is checked with the variable free and bound to its value, as
@@ -396,11 +396,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             }
             // `infer_lit`: a numeral's size is checked as it enters the kernel, a small one's too.
             ExprView::NatSmall(_) => {
-                self.check_nat_size(crate::tc::WORD_NAT_BYTES)?;
+                self.check_nat_size(crate::limits::WORD_NAT_BYTES)?;
                 self.lit_type(true, infer_only)
             }
             ExprView::NatBig(id) => {
-                self.check_nat_size(crate::tc::nat_bytes(self.st.nat(id)))?;
+                self.check_nat_size(crate::limits::nat_bytes(self.st.nat(id)))?;
                 self.lit_type(true, infer_only)
             }
             ExprView::Str(_) => self.lit_type(false, infer_only),
@@ -410,10 +410,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let xt = self.infer(x, env, sub, infer_only)?;
                 let xv = self.eval(x, env, sub)?;
                 match self.proj_type(s, i, xv, xt) {
-                    Err(err) if self.plain(&err, "invalid projection") => self
-                        .query_reject("invalid projection", |k, rb| {
-                            Ok(crate::tc::Detail::InvalidProj(k.term_in(e, env, sub, rb)?))
-                        }),
+                    Err(err) if self.plain(&err, "invalid projection") => {
+                        self.query_reject("invalid projection", |k, rb| {
+                            Ok(crate::error::Detail::InvalidProj(
+                                k.term_in(e, env, sub, rb)?,
+                            ))
+                        })
+                    }
                     r => r,
                 }
             }

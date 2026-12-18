@@ -19,7 +19,7 @@
 
 use super::Vk;
 use super::value::{Tag, V};
-use crate::tc::R;
+use crate::error::R;
 use rustc_hash::FxHashMap;
 use slean_term::*;
 use std::sync::Arc;

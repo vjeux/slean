@@ -7,7 +7,7 @@ use lean_types::init::prelude::{Name, NameApi as _};
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
 use lean_types::prelude::*;
 use slean_lean::env::native_slean::deps_file;
-use slean_lean::env::pack_read::{holder_of, is_package_pack, package_modules};
+use slean_lean::env::pack_read::{holder_of, is_package_pack, package_modules, part_holder};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -66,6 +66,21 @@ fn a_package_pack_s_modules_are_its_directory_s() {
     let prelude = dir.join("Init/Prelude.olean");
     assert_eq!(holder_of(&prelude), Some(core.clone()));
     assert_eq!(holder_of(&dir.join("Init/Data.olean")), None);
+    // spec 017 FR45: each part file the module has is served from the pack (`pathExists`,
+    // `IO.FS.metadata`), and only those.
+    let lib = PathBuf::from(std::env::var_os("LEAN_SYSROOT").unwrap()).join("lib/lean");
+    for suffix in [
+        ".olean",
+        ".olean.server",
+        ".olean.private",
+        ".ir.sig",
+        ".ir",
+    ] {
+        let has = lib.join(format!("Init/Prelude{suffix}")).is_file();
+        let served = part_holder(&dir.join(format!("Init/Prelude{suffix}")));
+        assert_eq!(served, has.then(|| core.clone()), "Init/Prelude{suffix}");
+    }
+    assert_eq!(part_holder(&dir.join("Init/Data.olean")), None);
     let named = deps_file(&name("Init.Prelude"), &fp(&prelude));
     assert_eq!(named.to_string().as_str(), core.to_string_lossy());
     // `findAllWithExt sp "olean"`: the pack's modules at their `.olean` paths, the pack none.

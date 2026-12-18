@@ -1214,6 +1214,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "slean-db",
+ "slean-pack",
  "tar",
  "zstd",
 ]
