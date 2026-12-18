@@ -111,6 +111,65 @@ fn fork_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
             break;
         }
     }
+    // spec 042 FR4: at most 4 import parents a server: two runs each of six headers, in the second
+    // environment (whose server is live: the later ones' runs ran by themselves at the cap), each
+    // header's second run forking its import parent.
+    let headers = [
+        "Init.Data.List.Basic",
+        "Init.Data.Array.Basic",
+        "Init.Data.String.Basic",
+        "Init.Data.Nat.Basic",
+        "Init.Data.Option.Basic",
+        "Init.Data.Fin.Basic",
+    ];
+    for (k, h) in headers.iter().enumerate() {
+        if result.is_err() {
+            break;
+        }
+        std::fs::write(
+            work.join(format!("P{k}.lean")),
+            format!("import {h}\n#eval 20 + 22\n"),
+        )
+        .map_err(|e| e.to_string())?;
+        for _ in 0..2 {
+            let o = Command::new(lean)
+                .arg(format!("P{k}.lean"))
+                .current_dir(&work)
+                .env("XDG_RUNTIME_DIR", &runtime)
+                .env("FORK_SERVER_CAP_CHECK", "1")
+                .env_remove("SLEAN_INTERNAL_NO_FORK_SERVER")
+                .env_remove("SLEAN_TUNE")
+                .output()
+                .map_err(|e| format!("{}: {e}", lean.display()))?;
+            if !o.status.success() || !String::from_utf8_lossy(&o.stdout).contains("42") {
+                result = Err(format!(
+                    "import parent cap: P{k}.lean: {}\n{}",
+                    o.status,
+                    String::from_utf8_lossy(&o.stderr)
+                ));
+                break;
+            }
+        }
+    }
+    let parents = std::fs::read_dir(&servers)
+        .map(|rd| {
+            rd.flatten()
+                .filter(|e| {
+                    let n = e.file_name().to_string_lossy().into_owned();
+                    n.strip_prefix("fork-")
+                        .and_then(|n| n.strip_suffix(".sock"))
+                        .and_then(|n| n.split_once('-'))
+                        .is_some_and(|(h, i)| h.len() == 16 && i.parse::<u32>().is_ok())
+                        && std::os::unix::net::UnixStream::connect(e.path()).is_ok()
+                })
+                .count()
+        })
+        .unwrap_or(0);
+    if result.is_ok() && parents != 4 {
+        result = Err(format!(
+            "import parent cap: {parents} import parents live after two runs each of six headers"
+        ));
+    }
     for s in live() {
         if let Ok(mut c) = std::os::unix::net::UnixStream::connect(&s) {
             let _ = writeln!(c, "{{\"shutdown\": true}}");
@@ -120,7 +179,9 @@ fn fork_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
     }
     let _ = std::fs::remove_dir_all(&runtime);
     result?;
-    println!("ok: runs of 10 environments kept 2 fork servers live, every run answered");
+    println!(
+        "ok: runs of 10 environments kept 2 fork servers live, every run answered; 6 headers kept 4 import parents"
+    );
     Ok(())
 }
 

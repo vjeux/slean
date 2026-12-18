@@ -113,8 +113,14 @@ struct Parent {
 }
 
 /// spec 042 FR4: the most import parents a fork server keeps (each holds its header's import: a
-/// Mathlib header's 0.3 GB of its own, the rest shared with the pristine zygote).
-const MAX_PARENTS: usize = 16;
+/// Mathlib header's 0.3 GB of its own, the rest shared with the pristine zygote). leap-bench, Dec
+/// 18: at 16 a server, repeated builds of batteries in two worktrees kept 38 idle processes and
+/// 4.2 GiB of anonymous memory; a header edited again and again needs one.
+const MAX_PARENTS: usize = 4;
+
+/// spec 042 FR4: how long an import parent is kept without a run (its pristine zygote is kept
+/// `fork_server::IDLE_S`): long enough for the next edit of the file whose header it imported.
+const PARENT_IDLE: std::time::Duration = std::time::Duration::from_secs(300);
 
 fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String> {
     // The watchdog that started the zygote: the zygote ends once it is gone.
@@ -203,6 +209,14 @@ fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String>
             let parents_gone = z.parents.as_ref().is_none_or(|ps| {
                 ps.values()
                     .all(|p| nix::sys::signal::kill(p.pid, None).is_err())
+            });
+            // An import parent (its pristine zygote's socket known) for at most `PARENT_IDLE`.
+            let idle = idle.map(|i| {
+                if z.pristine.is_some() {
+                    i.min(PARENT_IDLE)
+                } else {
+                    i
+                }
             });
             let done = match idle {
                 None => nix::unistd::getppid() != parent,
