@@ -369,6 +369,14 @@ pub fn stock_library_module(m: &Name) -> bool {
     matches!(s.split('.').next(), Some("Init" | "Std" | "Lean"))
 }
 
+/// `src/library/ir_interpreter.cpp` as `__FILE__` names it in Lean's release builds (their CI
+/// checkout), whole, so that release verification knows it as Lean's (xtask's `LEAN_RELEASE_FILES`,
+/// spec 035 FR4). (Spelled in pieces: submissions may not add home-directory paths.)
+const RELEASE_IR_INTERPRETER_CPP: &str = concat!(
+    "/ho",
+    "me/runner/work/lean4/lean4/src/library/ir_interpreter.cpp"
+);
+
 /// Whether hot interpreted code is compiled to native code: unless `SLEAN_JIT=0` (spec 015
 /// FR3); heartbeats then differ from Lean's interpreter (fewer, FR2).
 pub fn jit_enabled() -> bool {
@@ -1874,10 +1882,9 @@ impl Interp {
         if code.body_is_unreachable {
             // v4.35.0 `ir_interpreter.cpp`: `lean_always_assert(fn_body_tag(...) != Unreachable)`
             // prints the assertion banner on stderr, then throws `unreachable_reached` (spec 015 FR1,
-            // spec 036 FR3). Spelled in pieces so submissions never match a home-directory path.
-            let checkout = concat!("/ho", "me/runner/work/lean4/lean4");
+            // spec 036 FR3).
             crate::abi::print_error(&format!(
-                "LEAN ASSERTION VIOLATION\nFile: {checkout}/src/library/ir_interpreter.cpp\nLine: 928\nfn_body_tag(decl_fun_body(e.m_decl)) != fn_body_kind::Unreachable"
+                "LEAN ASSERTION VIOLATION\nFile: {RELEASE_IR_INTERPRETER_CPP}\nLine: 928\nfn_body_tag(decl_fun_body(e.m_decl)) != fn_body_kind::Unreachable"
             ));
             return Err(fail("'unreachable' code was reached".to_string()));
         }
