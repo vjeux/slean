@@ -1469,7 +1469,7 @@ pub(crate) fn resolve_artifact_in(
                     Err(e) => {
                         let e = slean_init::system::init::system::io_error::to_string(e);
                         Err(m.log.error(&format!(
-                            "download succeeded, but artifact failed to resolve: {}",
+                            "downloaded succeeded, but artifact failed to resolve: {}",
                             e.as_str()
                         )))
                     }

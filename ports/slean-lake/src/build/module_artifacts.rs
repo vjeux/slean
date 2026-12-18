@@ -152,7 +152,7 @@ pub fn module_output_descrs_from_json_q(
             )?,
         };
         let Some(olean) = o.first().cloned() else {
-            return Err(LString::new("expected at least one 'o' (.olean) hash"));
+            return Err(LString::new("expected a least one 'o' (.olean) hash"));
         };
         // `obj.get? "m" : Option Bool` (a JSON `null` is `none`).
         let m = match get("m") {

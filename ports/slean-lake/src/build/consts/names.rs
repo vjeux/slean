@@ -66,6 +66,4 @@ names! {
     #[lean_obj::lean_export("Lake.Package.depsFacet", module = "Lake.Build.Infos")] package_deps_facet = "package"."deps";
     /// `Lake.Package.transDepsFacet`: `` `package.transDeps ``.
     #[lean_obj::lean_export("Lake.Package.transDepsFacet", module = "Lake.Build.Infos")] package_trans_deps_facet = "package"."transDeps";
-    /// `Lake.Package.defaultModulesFacet`: `` `package.defaultModules ``.
-    #[lean_obj::lean_export("Lake.Package.defaultModulesFacet", module = "Lake.Build.Infos")] package_default_modules_facet = "package"."defaultModules";
 }

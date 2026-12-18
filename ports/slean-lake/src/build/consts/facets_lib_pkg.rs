@@ -41,8 +41,6 @@ lean_obj::global! {
     pub static PKG_DEPS: Obj = "l_Lake_Package_depsFacet";
     /// `Lake.Package.transDepsFacet`.
     pub static PKG_TRANS_DEPS: Obj = "l_Lake_Package_transDepsFacet";
-    /// `Lake.Package.defaultModulesFacet`.
-    pub static PKG_DEFAULT_MODULES: Obj = "l_Lake_Package_defaultModulesFacet";
     /// `Lake.Package.extraDepFacet`.
     pub static PKG_EXTRA_DEP: Obj = "l_Lake_Package_extraDepFacet";
     /// `Lake.Package.optBuildCacheFacet`.
@@ -68,7 +66,6 @@ lean_obj::import! {
     pap fn lib_rec_build_default_facets() -> Closure = "l___private_Lake_Build_Library_0__Lake_LeanLib_recBuildDefaultFacets___boxed" / 8;
 
     pap fn pkg_rec_fetch_deps() -> Closure = "l___private_Lake_Build_Package_0__Lake_Package_recFetchDeps___boxed" / 8;
-    pap fn pkg_rec_collect_default_modules() -> Closure = "l___private_Lake_Build_Package_0__Lake_Package_recCollectDefaultModules___boxed" / 8;
     pap fn pkg_rec_compute_trans_deps() -> Closure = "l___private_Lake_Build_Package_0__Lake_Package_recComputeTransDeps___boxed" / 8;
     pap fn pkg_fetch_opt_build_cache_core() -> Closure = "l___private_Lake_Build_Package_0__Lake_Package_fetchOptBuildCacheCore___boxed" / 8;
     pap fn pkg_rec_build_extra_dep_targets() -> Closure = "l___private_Lake_Build_Package_0__Lake_Package_recBuildExtraDepTargets___boxed" / 8;
@@ -163,9 +160,6 @@ configs! {
     /// `Lake.Package.transDepsFacetConfig`.
     #[lean_obj::lean_export("Lake.Package.transDepsFacetConfig", module = "Lake.Build.Package")] package_trans_deps_facet_config / PKG_TRANS_DEPS_CONFIG =
         facet_config(g(&PACKAGE_KEYWORD), c(pkg_rec_compute_trans_deps()), Obj::boxed(0), c(pkg_format_deps()), false, true);
-    /// `Lake.Package.defaultModulesFacetConfig`.
-    #[lean_obj::lean_export("Lake.Package.defaultModulesFacetConfig", module = "Lake.Build.Package")] package_default_modules_facet_config / PKG_DEFAULT_MODULES_CONFIG =
-        facet_config(g(&PACKAGE_KEYWORD), c(pkg_rec_collect_default_modules()), Obj::boxed(0), c(pkg_format_default_modules()), false, true);
     /// `Lake.Package.optBuildCacheFacetConfig`.
     #[lean_obj::lean_export("Lake.Package.optBuildCacheFacetConfig", module = "Lake.Build.Package")] package_opt_build_cache_facet_config / PKG_OPT_BUILD_CACHE_CONFIG =
         facet_config(g(&PACKAGE_KEYWORD), c(pkg_fetch_opt_build_cache_core()), g(&DATA_KIND_BOOL), c(pkg_format_bool()), true, true);
@@ -226,7 +220,6 @@ static PKG_MAP: LeanLazy<Obj> = LeanLazy::new(|| {
     for (k, v) in [
         (&PKG_DEPS, &PKG_DEPS_CONFIG),
         (&PKG_TRANS_DEPS, &PKG_TRANS_DEPS_CONFIG),
-        (&PKG_DEFAULT_MODULES, &PKG_DEFAULT_MODULES_CONFIG),
         (&PKG_EXTRA_DEP, &PKG_EXTRA_DEP_CONFIG),
         (&PKG_OPT_BUILD_CACHE, &PKG_OPT_BUILD_CACHE_CONFIG),
         (&PKG_BUILD_CACHE, &PKG_BUILD_CACHE_CONFIG),
@@ -280,11 +273,6 @@ fn lib_format_dynlib() -> Closure {
 /// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).
 fn pkg_format_deps() -> Closure {
     super::format_query::deps()
-}
-
-/// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).
-fn pkg_format_default_modules() -> Closure {
-    super::format_query::modules()
 }
 
 /// `formatQuery` at the facet's output type, in Rust (build/consts/format_query.rs).

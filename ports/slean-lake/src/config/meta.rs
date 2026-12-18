@@ -811,7 +811,7 @@ fn field_view(stx: Syntax, ctx: &Obj, state: Obj) -> M<FieldView> {
     // `$ids,*`: the identifiers without their separators
     let ids: Vec<Syntax> = quote::args(&ids).into_iter().step_by(2).collect();
     let Some(id) = id_q.or_else(|| ids.first().cloned()) else {
-        return throw("expected at least one field name", ctx, state);
+        return throw("expected a least one field name", ctx, state);
     };
     let ctx = &MacroCtx(ctx).with_ref(&id);
     let Some(val) = val_q else {

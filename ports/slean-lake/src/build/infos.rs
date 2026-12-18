@@ -177,7 +177,6 @@ lean_obj::global! {
     pub static LEAN_LIB_MODULES: Name = "l_Lake_LeanLib_modulesFacet";
     pub static PACKAGE_DEPS: Name = "l_Lake_Package_depsFacet";
     pub static PACKAGE_TRANS_DEPS: Name = "l_Lake_Package_transDepsFacet";
-    pub static PACKAGE_DEFAULT_MODULES: Name = "l_Lake_Package_defaultModulesFacet";
 }
 
 facet_infos!(module_key, MODULE_KEYWORD.get().clone();
@@ -190,7 +189,6 @@ facet_infos!(target_key, lean_lib_kind(); #[lean_obj::lean_export("Lake.LeanLib.
 
 facet_infos!(package_key, PACKAGE_KEYWORD.get().clone();
     #[lean_obj::lean_export("Lake.Package.deps")] package_deps => PACKAGE_DEPS, #[lean_obj::lean_export("Lake.Package.transDeps")] trans_deps => PACKAGE_TRANS_DEPS,
-    #[lean_obj::lean_export("Lake.Package.defaultModules")] default_modules => PACKAGE_DEFAULT_MODULES,
 );
 
 /// `Lake.Module.key`: `.packageModule pkg.keyName name`.
