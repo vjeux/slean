@@ -343,9 +343,9 @@ pub mod lams {
         via = "Lean.Meta.MetaM",
         boxed
     )]
-    pub fn restore_state(m: &mut MetaM<'_>, s: Obj) -> MetaResult<Obj> {
-        let s = lean_types::lean::meta::basic::SavedState::from_obj(s);
-        crate::meta::basic_state::saved_state_restore(m, &s)?;
+    pub fn restore_state(m: &mut MetaM<'_>, s: &Obj) -> MetaResult<Obj> {
+        let s = <lean_types::lean::meta::basic::SavedState as lean_obj::Value>::cast_ref(s);
+        crate::meta::basic_state::saved_state_restore(m, s)?;
         Ok(Obj::boxed(0))
     }
 }

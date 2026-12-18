@@ -1245,7 +1245,7 @@ fn expr_go(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVExpr>> {
         ),
     ];
     if le(&t, P_BITVEC_OF_NAT.get(), 2).is_some() {
-        return go_bv_lit(m, orig_expr);
+        return go_bv_lit(m.inner_mut(), orig_expr);
     }
     for (head, op, congr) in bin {
         if let Some(a) = le(&t, head, 6) {
@@ -1550,11 +1550,11 @@ fn expr_go(m: &mut LemmaM<'_>, orig_expr: &Expr) -> Res<Option<ReifiedBVExpr>> {
 }
 
 /// `ReifiedBVExpr.of.goBvLit x`.
-fn go_bv_lit(m: &mut LemmaM<'_>, x: &Expr) -> Res<Option<ReifiedBVExpr>> {
+fn go_bv_lit(m: &mut ReifyM<'_>, x: &Expr) -> Res<Option<ReifiedBVExpr>> {
     let Some(v) = get_bitvec_value(x) else {
-        return bit_vec_atom(m.inner_mut(), x, false);
+        return bit_vec_atom(m, x, false);
     };
-    Ok(Some(mk_bv_const(m.inner_mut(), v.n(), v.val())?))
+    Ok(Some(mk_bv_const(m, v.n(), v.val())?))
 }
 
 /// `ReifiedBVPred.of origExpr`.
@@ -1816,7 +1816,7 @@ pub fn entry_pred_of(m: &mut LemmaM<'_>, e: Expr) -> Res<lean_types::Option<Reif
 }
 
 /// `ReifiedBVExpr.getNatOrBvValue? ty expr`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.getNatOrBvValue?", boxed, red_arg(x0, x1, x10 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.getNatOrBvValue?", boxed, red_arg(x0, x1, x7 borrowed, void), red_arg_boxed)]
 pub fn entry_get_nat_or_bv_value_q(
     m: &mut ReifyM<'_>,
     ty: Expr,
@@ -1826,7 +1826,7 @@ pub fn entry_get_nat_or_bv_value_q(
 }
 
 /// `ReifiedBVExpr.mkBVConst val` (`val : BitVec w`).
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.mkBVConst", boxed, red_arg(x0, x1, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.mkBVConst", boxed, red_arg(x0, x1, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_bv_const(
     m: &mut ReifyM<'_>,
     w: Nat,
@@ -1848,7 +1848,7 @@ pub fn entry_bv_expr_mk_eval_expr(m: &mut ReifyM<'_>, w: Nat, expr: Expr) -> Res
 }
 
 /// `ReifiedBVPred.mkBinPred lhs rhs lhsExpr rhsExpr pred origExpr`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVPred.mkBinPred", boxed, red_arg(x0, x1, x2, x3, x4, x5, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, void), red_arg_boxed, repr(x4 = u8))]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVPred.mkBinPred", boxed, red_arg(x0, x1, x2, x3, x4, x5, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed, repr(x4 = u8))]
 pub fn entry_mk_bin_pred(
     m: &mut ReifyM<'_>,
     lhs: ReifiedBVExpr,
@@ -1864,7 +1864,7 @@ pub fn entry_mk_bin_pred(
 }
 
 /// `ReifiedBVPred.mkGetLsbD sub subExpr idx origExpr`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVPred.mkGetLsbD", boxed, red_arg(x0, x1, x2, x3, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVPred.mkGetLsbD", boxed, red_arg(x0, x1, x2, x3, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_get_lsb_d(
     m: &mut ReifyM<'_>,
     sub: ReifiedBVExpr,
@@ -1876,7 +1876,7 @@ pub fn entry_mk_get_lsb_d(
 }
 
 /// `ReifiedBVLogical.mkBoolConst val`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkBoolConst", boxed, red_arg(x0, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkBoolConst", boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_bool_const(m: &mut ReifyM<'_>, val: bool) -> Res<ReifiedBVLogical> {
     mk_bool_const(m, val)
 }
@@ -1888,7 +1888,7 @@ pub fn entry_logical_mk_eval_expr(m: &mut ReifyM<'_>, expr: Expr) -> Res<Expr> {
 }
 
 /// `ReifiedBVLogical.mkGate lhs rhs lhsExpr rhsExpr gate origExpr`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkGate", boxed, red_arg(x0, x1, x2, x3, x4, x5, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, void), red_arg_boxed, repr(x4 = u8))]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkGate", boxed, red_arg(x0, x1, x2, x3, x4, x5, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed, repr(x4 = u8))]
 pub fn entry_mk_gate(
     m: &mut ReifyM<'_>,
     lhs: ReifiedBVLogical,
@@ -1903,7 +1903,7 @@ pub fn entry_mk_gate(
 
 /// `ReifiedBVLogical.mkIte discr lhs rhs discrExpr lhsExpr rhsExpr origExpr`.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkIte", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, x17 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkIte", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_ite(
     m: &mut ReifyM<'_>,
     discr: ReifiedBVLogical,
@@ -1927,7 +1927,7 @@ pub fn entry_mk_ite(
 }
 
 /// `ReifiedBVLogical.mkNot sub subExpr origExpr`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkNot", boxed, red_arg(x0, x1, x2, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.mkNot", boxed, red_arg(x0, x1, x2, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_not(
     m: &mut ReifyM<'_>,
     sub: ReifiedBVLogical,
@@ -1950,14 +1950,14 @@ pub fn entry_logical_mk_trans(x: Expr, y: Expr, z: Expr, hxy: Expr, hyz: Expr) -
 }
 
 /// `ReifiedBVLogical.ofPred bvPred`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.ofPred", boxed, red_arg(x0, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVLogical.ofPred", boxed, red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
 pub fn entry_of_pred(m: &mut ReifyM<'_>, p: ReifiedBVPred) -> Res<ReifiedBVLogical> {
     of_pred(m, &p)
 }
 
 /// `addCondLemmas discr atom lhs rhs discrExpr atomExpr lhsExpr rhsExpr`.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.addCondLemmas", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x7, x8 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, x17 borrowed, x18 borrowed, x19 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.addCondLemmas", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x7, x8 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, void), red_arg_boxed)]
 pub fn entry_add_cond_lemmas(
     m: &mut LemmaM<'_>,
     discr: ReifiedBVLogical,
@@ -1984,7 +1984,7 @@ pub fn entry_add_cond_lemmas(
 
 /// `addCondLemmas.mkCondTrueLemma discr atom lhs discrExpr atomExpr lhsExpr rhsExpr`.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Reflect.ReifiedLemmas.0.Lean.Meta.Tactic.BVDecide.addCondLemmas.mkCondTrueLemma", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, x17 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Reflect.ReifiedLemmas.0.Lean.Meta.Tactic.BVDecide.addCondLemmas.mkCondTrueLemma", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_cond_true_lemma(
     m: &mut ReifyM<'_>,
     discr: ReifiedBVLogical,
@@ -2010,7 +2010,7 @@ pub fn entry_mk_cond_true_lemma(
 
 /// `addCondLemmas.mkCondFalseLemma discr atom rhs discrExpr atomExpr lhsExpr rhsExpr`.
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Reflect.ReifiedLemmas.0.Lean.Meta.Tactic.BVDecide.addCondLemmas.mkCondFalseLemma", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x12 borrowed, x13 borrowed, x14 borrowed, x15 borrowed, x16 borrowed, x17 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Reflect.ReifiedLemmas.0.Lean.Meta.Tactic.BVDecide.addCondLemmas.mkCondFalseLemma", boxed, red_arg(x0, x1, x2, x3, x4, x5, x6, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed)]
 pub fn entry_mk_cond_false_lemma(
     m: &mut ReifyM<'_>,
     discr: ReifiedBVLogical,
@@ -2035,7 +2035,7 @@ pub fn entry_mk_cond_false_lemma(
 }
 
 /// `SatAtBVLogical.and x y`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.SatAtBVLogical.and", boxed, red_arg(x0, x1, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.SatAtBVLogical.and", boxed, red_arg(x0, x1, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn entry_sat_and(
     m: &mut ReifyM<'_>,
     x: SatAtBVLogical,
@@ -2103,7 +2103,7 @@ pub fn entry_expr_go(m: &mut LemmaM<'_>, e: Expr) -> Res<lean_types::Option<Reif
     "_private.Lean.Meta.Tactic.BVDecide.Reflect.Reify.0.Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.of.goBvLit",
     boxed
 )]
-pub fn entry_go_bv_lit(m: &mut LemmaM<'_>, x: Expr) -> Res<lean_types::Option<ReifiedBVExpr>> {
+pub fn entry_go_bv_lit(m: &mut ReifyM<'_>, x: Expr) -> Res<lean_types::Option<ReifiedBVExpr>> {
     Ok(lopt(go_bv_lit(m, &x)?))
 }
 

@@ -1316,7 +1316,7 @@ fn term_or_else<T>(
             {
                 Err(ex)
             } else {
-                crate::meta::basic_state::exports::saved_state_restore(m.inner_mut(), s)?;
+                crate::meta::basic_state::exports::saved_state_restore(m.inner_mut(), &s)?;
                 y(m)
             }
         }

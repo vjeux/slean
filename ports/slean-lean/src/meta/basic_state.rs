@@ -327,9 +327,9 @@ pub mod exports {
     pub fn save_state(m: &mut MetaM<'_>) -> MetaResult<SavedState> {
         super::save_state(m)
     }
-    #[lean_obj::lean_export("Lean.Meta.SavedState.restore", boxed, red_arg(x0, x2 borrowed, x4 borrowed, void), red_arg_boxed)]
-    pub fn saved_state_restore(m: &mut MetaM<'_>, b: SavedState) -> MetaResult<()> {
-        super::saved_state_restore(m, &b)
+    #[lean_obj::lean_export("Lean.Meta.SavedState.restore", boxed, red_arg(x0 borrowed, x2 borrowed, x4 borrowed, void), red_arg_boxed)]
+    pub fn saved_state_restore(m: &mut MetaM<'_>, b: &SavedState) -> MetaResult<()> {
+        super::saved_state_restore(m, b)
     }
 
     #[lean_obj::lean_export("Lean.Meta.TransparencyMode.toUInt64", boxed, repr(x0 = u8))]
@@ -463,7 +463,7 @@ pub mod exports {
         super::reset_def_eq_perm_caches(m);
         Ok(())
     }
-    #[lean_obj::lean_export("Lean.Meta.resetSynthInstanceCache", boxed, red_arg(x1 borrowed, x3 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Meta.resetSynthInstanceCache", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn reset_synth_instance_cache(m: &mut MetaM<'_>) -> MetaResult<()> {
         super::reset_synth_instance_cache(m);
         Ok(())

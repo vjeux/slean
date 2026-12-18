@@ -2824,7 +2824,7 @@ pub fn saved_state_restore(
         .inner()
         .inner()
         .with_state(|st| (st.trace_state().clone(), st.info_state().clone()));
-    crate::meta::basic_state::exports::saved_state_restore(m.inner_mut(), s.meta().clone())?;
+    crate::meta::basic_state::exports::saved_state_restore(m.inner_mut(), s.meta())?;
     m.state().set(s.elab().clone());
     m.inner_mut()
         .inner_mut()

@@ -32,7 +32,7 @@ fn run_meta_m(ctx: Obj, x: Closure) -> Obj {
         |m, caps, _| without_context(Closure::cast_ref(&caps[0]).call(m, Vec::new())),
     );
     let r = crate::meta::basic_misc::exports::pp_context_run_meta_m(
-        PPContext::from_obj(ctx),
+        &PPContext::from_obj(ctx),
         action.into_obj(),
     );
     lean_obj::closure::est_out(r.map_err(lean_obj::Value::into_obj))
@@ -46,7 +46,7 @@ fn run_core_m(ctx: Obj, x: Closure) -> Obj {
         |m, caps, _| without_context(Closure::cast_ref(&caps[0]).call(m, Vec::new())),
     );
     let r = crate::meta::basic_misc::exports::pp_context_run_core_m(
-        PPContext::from_obj(ctx),
+        &PPContext::from_obj(ctx),
         action.into_obj(),
     );
     lean_obj::closure::est_out(r.map_err(lean_obj::Value::into_obj))

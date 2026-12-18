@@ -1383,7 +1383,6 @@ pub mod exports {
     }
 
     /// `Expr.instantiateBetaRevRange e start stop args`.
-    #[lean_obj::lean_export("Lean.Expr.instantiateBetaRevRange", boxed)]
     pub fn instantiate_beta_rev_range(
         e: Expr,
         start: &Nat,
@@ -1392,5 +1391,16 @@ pub mod exports {
     ) -> Expr {
         let n = |x: &Nat| x.to_small().unwrap_or(usize::MAX);
         super::instantiate_beta_rev_range(&e, n(start), n(stop), args)
+    }
+
+    /// `Expr.instantiateBetaRevRange e start stop args` (the compiled signature's forms).
+    #[lean_obj::lean_export("Lean.Expr.instantiateBetaRevRange", boxed)]
+    pub fn entry_instantiate_beta_rev_range(
+        e: Expr,
+        start: &Nat,
+        stop: Nat,
+        args: &LArray<Expr>,
+    ) -> Expr {
+        instantiate_beta_rev_range(e, start, &stop, args)
     }
 }

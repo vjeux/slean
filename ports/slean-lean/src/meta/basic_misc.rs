@@ -1124,19 +1124,19 @@ pub mod exports {
         super::instantiate_mvars_profiling(m, e)
     }
 
-    #[lean_obj::lean_export("Lean.PPContext.runCoreM", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.PPContext.runCoreM", erased = [0], io, boxed, red_arg(x1 borrowed, x2, void), red_arg_boxed)]
     pub fn pp_context_run_core_m(
-        pp: lean_types::lean::data::pp_context::PPContext,
+        pp: &lean_types::lean::data::pp_context::PPContext,
         x: lean_obj::Obj,
     ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-        super::pp_context_run_core_m(&pp, x)
+        super::pp_context_run_core_m(pp, x)
     }
-    #[lean_obj::lean_export("Lean.PPContext.runMetaM", erased = [0], io, boxed, red_arg(x1, x2, void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.PPContext.runMetaM", erased = [0], io, boxed, red_arg(x1 borrowed, x2, void), red_arg_boxed)]
     pub fn pp_context_run_meta_m(
-        pp: lean_types::lean::data::pp_context::PPContext,
+        pp: &lean_types::lean::data::pp_context::PPContext,
         x: lean_obj::Obj,
     ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-        super::pp_context_run_meta_m(&pp, x)
+        super::pp_context_run_meta_m(pp, x)
     }
 
     #[lean_obj::lean_export("Lean.MessageData.ofLazyM")]
@@ -1147,8 +1147,8 @@ pub mod exports {
         super::message_data_of_lazy_m(f, es)
     }
     #[lean_obj::lean_export("Lean.MessageData.ofLazyM._lam_0", world, boxed)]
-    pub fn of_lazy_m_lam_0(f: lean_obj::Obj, ppctx: lean_obj::Obj) -> lean_obj::Obj {
-        super::of_lazy_m_lam_0(f, ppctx)
+    pub fn of_lazy_m_lam_0(f: lean_obj::Obj, ppctx: &lean_obj::Obj) -> lean_obj::Obj {
+        super::of_lazy_m_lam_0(f, ppctx.clone())
     }
     #[lean_obj::lean_export("Lean.MessageData.ofLazyM._lam_1", boxed)]
     pub fn of_lazy_m_lam_1(es: &lean_obj::Obj, mctx: lean_obj::Obj) -> u8 {

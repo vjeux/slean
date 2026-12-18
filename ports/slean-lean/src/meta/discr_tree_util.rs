@@ -146,9 +146,9 @@ pub mod exports {
     pub fn node_values(t: &T) -> LArray<Obj> {
         super::node_values(t)
     }
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.nodeChildren", erased = [0], red_arg(x1))]
-    pub fn node_children(t: T) -> Children {
-        super::node_children(&t)
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.nodeChildren", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
+    pub fn node_children(t: &T) -> Children {
+        super::node_children(t)
     }
     #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.isEmptyNode", erased = [0], boxed, red_arg(x1 borrowed), red_arg_boxed)]
     pub fn is_empty_node(t: &T) -> bool {

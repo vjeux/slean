@@ -49,7 +49,7 @@ pub fn of_list(m: &mut MetaM<'_>, l: Vec<Obj>) -> R<Obj> {
             let run = |m: &mut MetaM<'_>| -> R<Obj> {
                 crate::meta::basic_state::exports::saved_state_restore(
                     m,
-                    SavedState::cast_ref(&caps[0]).clone(),
+                    SavedState::cast_ref(&caps[0]),
                 )?;
                 let r = lean_types::init::system::st::Ref::<Obj, lean_types::List<Obj>>::cast_ref(
                     &caps[1],
@@ -87,7 +87,7 @@ pub fn filter_map_m_next(m: &mut MetaM<'_>, f: &Obj, l: &Obj) -> R<Obj> {
         let Some((v, s)) = next(m, l)? else {
             return Ok(none());
         };
-        crate::meta::basic_state::exports::saved_state_restore(m, s)?;
+        crate::meta::basic_state::exports::saved_state_restore(m, &s)?;
         let r = Closure::cast_ref(f)
             .clone()
             .call(m, vec![v])
@@ -105,7 +105,7 @@ pub fn head(m: &mut MetaM<'_>, l: &Obj) -> R<Obj> {
     match next(m, l)? {
         None => crate::meta::imports::throw_error_meta(m, crate::m!("failed")),
         Some((x, s)) => {
-            crate::meta::basic_state::exports::saved_state_restore(m, s)?;
+            crate::meta::basic_state::exports::saved_state_restore(m, &s)?;
             Ok(x)
         }
     }

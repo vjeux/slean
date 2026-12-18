@@ -1340,11 +1340,11 @@ fn saved_local_context_run_with<T>(
         slc.saved_local_context().clone(),
         slc.saved_local_instances().clone(),
         |m| -> Res<T> {
-            crate::meta::basic_state::exports::saved_state_restore(m, slc.saved_state().clone())?;
+            crate::meta::basic_state::exports::saved_state_restore(m, slc.saved_state())?;
             k(m)
         },
     );
-    crate::meta::basic_state::exports::saved_state_restore(m, s)?;
+    crate::meta::basic_state::exports::saved_state_restore(m, &s)?;
     r
 }
 
@@ -1956,7 +1956,7 @@ pub fn collect_rec_calls(
             },
         )
     })();
-    crate::meta::basic_state::exports::saved_state_restore(m, s)?;
+    crate::meta::basic_state::exports::saved_state_restore(m, &s)?;
     r
 }
 

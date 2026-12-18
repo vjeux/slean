@@ -479,7 +479,7 @@ pub fn mk_spec_context(
                     {
                         return Err(e);
                     }
-                    crate::meta::basic_state::exports::saved_state_restore(meta_t(t), saved)?;
+                    crate::meta::basic_state::exports::saved_state_restore(meta_t(t), &saved)?;
                     crate::elab::builtin_notation::elab_cdot_function_alias_q(
                         term_t(t),
                         TSyntax::mk(term.clone()),

@@ -882,7 +882,7 @@ pub fn entry_assert_all(m: &mut GrindM<'_>, goal: Goal, _kna: &Obj, kp: Obj) -> 
 /// `SavedState.restore b` (`Types.lean`): the meta state restored and the grind state set back.
 pub fn saved_state_restore(m: &mut GrindM<'_>, b: &SavedState) -> Res<()> {
     use lean_types::lean::meta::tactic::grind::types::SavedStateApi;
-    crate::meta::basic_state::exports::saved_state_restore(grind_meta(m), b.meta().clone())?;
+    crate::meta::basic_state::exports::saved_state_restore(grind_meta(m), b.meta())?;
     m.inner_mut().state().set(b.grind().clone());
     Ok(())
 }

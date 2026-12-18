@@ -298,7 +298,7 @@ fn is_nonlinear_term(g: &mut GoalM<'_>, e: &Expr) -> Res<bool> {
                 return Err(ex);
             }
             Err(_) => {
-                crate::meta::basic_state::exports::saved_state_restore(meta(g), saved)?;
+                crate::meta::basic_state::exports::saved_state_restore(meta(g), &saved)?;
                 crate::meta::lit_values::exports::get_int_value_q(meta(g), b)?
             }
         };

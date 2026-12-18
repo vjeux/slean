@@ -822,7 +822,7 @@ pub fn mk_context(
                     if is_runtime_like(&e) {
                         return Err(e);
                     }
-                    crate::meta::basic_state::exports::saved_state_restore(m.inner_mut(), saved)?;
+                    crate::meta::basic_state::exports::saved_state_restore(m.inner_mut(), &saved)?;
                     crate::elab::builtin_notation::elab_cdot_function_alias_q(
                         m,
                         TSyntax::mk(term.clone()),
