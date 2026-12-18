@@ -108,6 +108,8 @@ eval_expr! {
     try_config: lean_types::init::r#try::Config;
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprBVDecideConfig.evalExpr", boxed)]
     bv_decide_config: lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprEprConfig.evalExpr", boxed)]
+    epr_config: lean_types::lean_std::tactic::bv_decide::syntax::EprConfig;
 }
 
 eval_expr_enum! {
@@ -119,6 +121,8 @@ eval_expr_enum! {
     transparency_mode: lean_types::init::meta_types::TransparencyMode;
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode.evalExpr", boxed, ret_repr = u8)]
     solver_mode: lean_types::lean_std::tactic::bv_decide::syntax::SolverMode;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprEprSymBreak.evalExpr", boxed, ret_repr = u8)]
+    epr_sym_break: lean_types::lean_std::tactic::bv_decide::syntax::EprSymBreak;
 }
 
 eval_expr_flag! {
@@ -139,6 +143,8 @@ eval_term! {
     transparency_mode_term: lean_types::init::meta_types::TransparencyMode;
     #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode.evalTerm", boxed, types(x0 = "lean_types::init::prelude::TSyntax"))]
     solver_mode_term: lean_types::lean_std::tactic::bv_decide::syntax::SolverMode;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermEprSymBreak.evalTerm", boxed, types(x0 = "lean_types::init::prelude::TSyntax"))]
+    epr_sym_break_term: lean_types::lean_std::tactic::bv_decide::syntax::EprSymBreak;
 }
 
 lean_obj::import! {

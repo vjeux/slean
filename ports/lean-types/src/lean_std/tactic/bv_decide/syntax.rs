@@ -124,6 +124,14 @@ pub struct BVDecideConfig {
     epr_projections: bool,
 }
 
+#[lean_obj::lean_struct("Lean.Elab.Tactic.BVDecide.EprConfig", trivial)]
+#[derive(LeanConfig)]
+#[lean(arg = to_bv_decide_config, ty = BVDecideConfig)]
+#[lean(struct_ctor = "Lean.Elab.Tactic.BVDecide.EprConfig.mk")]
+pub struct EprConfig {
+    to_bv_decide_config: BVDecideConfig,
+}
+
 #[lean_obj::lean_enum("Lean.Elab.Tactic.BVDecide.EprSymBreak")]
 #[derive(LeanConfig)]
 #[lean(skip(Elim))]
@@ -145,4 +153,5 @@ pub enum SolverMode {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct BVDecideConfig;
+    pub struct EprConfig;
 }

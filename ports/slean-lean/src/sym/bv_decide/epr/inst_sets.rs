@@ -44,12 +44,6 @@ fn idx(n: &Nat) -> usize {
     n.to_u64().map_or(usize::MAX, |n| n as usize)
 }
 
-fn get_panic() {
-    crate::sym::sym_m::lean_panic(
-        "PANIC at Std.DHashMap.Internal.AssocList.get! Std.Data.DHashMap.Internal.AssocList.Basic:163:11: key is not present in hash table",
-    );
-}
-
 /// `toBvAuxArg? e`: the `x` of `toBvAux elems h x`.
 pub fn to_bv_aux_arg_q(e: &Expr) -> Option<Expr> {
     if crate::data::vocab::expr::is_app_of_arity(e, TO_BV_AUX.get(), Nat::small(5)) {

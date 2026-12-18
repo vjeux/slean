@@ -467,6 +467,8 @@ Lean.Elab.SyntaxDeprecationEntry
 Lean.Elab.Tactic.BVDecide.BVDecideConfig
 Lean.Elab.Tactic.BVDecide.BVTrace.TraceAction
 Lean.Elab.Tactic.BVDecide.BVTrace.TraceResult
+Lean.Elab.Tactic.BVDecide.EprConfig
+Lean.Elab.Tactic.BVDecide.EprSymBreak
 Lean.Elab.Tactic.BVDecide.SolverMode
 Lean.Elab.Tactic.ConfigItemView
 Lean.Elab.Tactic.Context

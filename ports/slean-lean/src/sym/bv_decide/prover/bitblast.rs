@@ -559,18 +559,6 @@ fn lift_io_lemma<T>(
     })
 }
 
-/// `toReflectionProof` (`pub(crate)` for `compat_entries`).
-pub(crate) fn to_reflection_proof_compat(
-    m: &mut lean_types::monad::MetaM<'_>,
-    cert: &LString,
-    ctx: &TacticContext,
-    rr: &ReflectionResult,
-) -> Res<Expr> {
-    to_reflection_proof(m, cert, ctx, rr)
-}
-
-/// `lratBitblaster` for <= v4.35 (`MetaM`, returning `Prover.Basic.Result LratCert`).
-
 /// `lratBitblaster ctx goal reflectionResult`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.lratBitblaster", boxed)]
 pub fn entry_lrat_bitblaster(
