@@ -10,7 +10,8 @@ pub const USAGE: &str = "  abi-gen --module-init [--crate NAME]...
       spec 016: rewrites what the IR decides for the attributed crates (each named crate):
       their module-initializer tables (src/module_init.rs), their generated attributes' ABI
       arguments, and ports/slean-init/gen/noop-initializers.txt. `cargo xtask abi-verify`
-      checks the same, and lean-types' items against the IR, writing nothing.
+      checks the same, and lean-types' items against the IR, writing nothing; with
+      `--keep-going` it reports every group of mismatches before failing.
   abi-gen --stats TYPE... [--lean-version V]
       Prints the layout data read from Lean's .olean files ($LEAN_SYSROOT or elan's toolchain
       for --lean-version) and the Rust type of each field of the named types.
@@ -285,11 +286,20 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         return Ok(());
     }
     if args.iter().any(|a| a == "--verify" || a == "--module-init") {
-        module_tables(&args, &sysroot)?;
-        if args.iter().any(|a| a == "--verify") {
-            verify_lean_types(&sysroot)?;
+        let tables = module_tables(&args, &sysroot);
+        if !args.iter().any(|a| a == "--verify") {
+            return tables;
         }
-        return Ok(());
+        // `--keep-going` runs lean-types' check after failed tables, to report both.
+        if tables.is_err() && !args.iter().any(|a| a == "--keep-going") {
+            return tables;
+        }
+        let types = verify_lean_types(&sysroot, args.iter().any(|a| a == "--keep-going"));
+        return match (tables, types) {
+            (Err(a), Err(b)) => Err(format!("{a}\n{b}")),
+            (Err(e), Ok(())) | (Ok(()), Err(e)) => Err(e),
+            (Ok(()), Ok(())) => Ok(()),
+        };
     }
     if args.iter().any(|a| a == "--sig") {
         let search = vec![sysroot.join("lib").join("lean")];
@@ -809,7 +819,9 @@ pub(crate) const DERIVED_SECTION: Section = Section {
 ///   arguments and [`NOOP_INITIALIZERS`].
 ///
 /// `--init-gaps` also prints, for each module whose compiled initializer runs, the computed
-/// constants that have no Rust behind them (spec 016's condition).
+/// constants that have no Rust behind them (spec 016's condition). `--keep-going` (with
+/// `--verify`) reports every import!'s and every crate's mismatches before failing, instead of
+/// stopping at the first group (a Lean version bump's whole worklist, spec 036 FR5).
 fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), String> {
     use std::collections::{BTreeMap, BTreeSet};
     use std::fmt::Write as _;
@@ -821,6 +833,18 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
         .collect();
     let module_init = args.iter().any(|a| a == "--module-init");
     let mode = if module_init { "abi-gen" } else { "abi-verify" };
+    let keep_going = !module_init && args.iter().any(|a| a == "--keep-going");
+    // `--keep-going`'s failures so far, reported together at the end.
+    let mut failures: Vec<String> = Vec::new();
+    let mut fail = |e: String| -> Result<(), String> {
+        if keep_going {
+            eprintln!("{e}");
+            failures.push(e);
+            Ok(())
+        } else {
+            Err(e)
+        }
+    };
     let init_gaps = args.iter().any(|a| a == "--init-gaps");
     let mut crates = Vec::new();
     for e in crate::util::read_crate_dirs(std::path::Path::new(".")).map_err(|e| e.to_string())? {
@@ -908,556 +932,599 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
     if !module_init {
         let (n, errors) =
             crate::lean_export::check_imports(std::path::Path::new("."), &env, &search)?;
-        if !errors.is_empty() {
-            return Err(format!(
+        if errors.is_empty() {
+            eprintln!("abi-verify: {n} import! items match the IR");
+        } else {
+            fail(format!(
                 "abi-verify: {} import! argument(s) whose ownership is not the IR's (spec 016):\n  {}",
                 errors.len(),
                 errors.join("\n  ")
-            ));
+            ))?;
         }
-        eprintln!("abi-verify: {n} import! items match the IR");
     }
     for dir in crates {
-        let tc = std::time::Instant::now();
-        let text = crate::lean_export::ports_text(&dir).map_err(|e| e.to_string())?;
-        // spec 016: the crate's ports are its functions' #[lean_export] attributes, each
-        // checked here against the IR.
-        let src = crate::lean_export::scan(&dir)?;
-        // spec 004 FR20: a table mark one of the crate's attributes contradicts.
-        let stale = crate::lean_export::stale_marks(&src);
-        if !stale.is_empty() {
-            return Err(format!(
-                "{mode}: {}: {} lean_ports! mark(s) contradict an attribute (spec 004 FR20):\n  {}",
-                dir.display(),
-                stale.len(),
-                stale.join("\n  ")
-            ));
-        }
-        // spec 002 FR5: the constants whose #[lean_export] defines their global (and whose
-        // module's initializer stores it): no `global` line and no init step of the module table.
-        let attributed_constants: std::collections::HashSet<String> = src
-            .exports()
-            .filter(|f| {
-                let a = f.args();
-                f.sig.inputs.is_empty() && a.erased.is_empty() && !a.io && !a.world
-            })
-            .map(|f| f.args().symbol())
-            .collect();
-        let mut check = crate::lean_export::Check::default();
-        // spec 016: the declarations this crate records unreferenced keep no forward.
-        let dead = unreferenced_symbols(&text);
-        let krate = dir
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let ports = crate::abi::calls::exports::read_ports(&text)?;
-        let mut by_module: BTreeMap<String, Vec<crate::abi::calls::exports::Port>> =
-            BTreeMap::new();
-        let mut pending_by_module: BTreeMap<String, Vec<crate::abi::calls::exports::Port>> =
-            BTreeMap::new();
-        let mut module_only: BTreeSet<String> = BTreeSet::new();
-        let find_rec = |lean: &str| -> Option<u32> {
-            let (mut name, scopes) = made_in(lean);
-            loop {
-                let full = match scopes {
-                    Some(s) => format!("{name}._@.{s}"),
-                    None => name.to_string(),
-                };
-                if let Some(r) = tdb.record(&full) {
-                    return Some(r);
-                }
-                match name.rsplit_once('.') {
-                    Some((pre, last)) if last.starts_with('_') => name = pre,
-                    _ => return None,
-                }
-            }
-        };
-        for p in ports {
-            // spec 016: `M = module` swaps module `M` whole with no ported function (a module
-            // of imports only, such as `Lean`): its block forwards every required symbol.
-            if crate::abi::calls::exports::is_module_only(&p) {
-                crate::abi::calls::module_ir(&search, &p.lean)
-                    .map_err(|e| format!("{}: `{} = module`: {e}", dir.display(), p.lean))?;
-                module_only.insert(p.lean.clone());
-                by_module.entry(p.lean.clone()).or_default();
-                continue;
-            }
-            // A compiler-made declaration (`X._lam_N`, ...) has no constant: its module is that of the
-            // nearest constant it is named under (a hygienic name's macro scopes, `X._lam_N._@.M._hyg.N`,
-            // kept after its stripped components). A specialization `f._at_.g.spec_N…` is made in
-            // `g`'s module (LCNF's Specialize names it after the declaration it specializes in).
-            let Some(rec) = find_rec(&p.lean) else {
+        // `--keep-going`: a crate whose check fails is reported, and the next one checked.
+        let checked = (|| -> Result<(), String> {
+            let tc = std::time::Instant::now();
+            let text = crate::lean_export::ports_text(&dir).map_err(|e| e.to_string())?;
+            // spec 016: the crate's ports are its functions' #[lean_export] attributes, each
+            // checked here against the IR.
+            let src = crate::lean_export::scan(&dir)?;
+            // spec 004 FR20: a table mark one of the crate's attributes contradicts.
+            let stale = crate::lean_export::stale_marks(&src);
+            if !stale.is_empty() {
                 return Err(format!(
-                    "{}: a #[lean_export] names no constant {}",
+                    "{mode}: {}: {} lean_ports! mark(s) contradict an attribute (spec 004 FR20):\n  {}",
                     dir.display(),
-                    p.lean
+                    stale.len(),
+                    stale.join("\n  ")
                 ));
-            };
-            let module = tdb
-                .db
-                .module_name(tdb.db.consts()[rec as usize].module)
-                .to_string();
-            if p.pending {
-                pending_by_module.entry(module).or_default().push(p);
-            } else {
-                by_module.entry(module).or_default().push(p);
             }
-        }
-        let mut out = String::new();
-        // spec 016: compiler-made functions slean's Rust names that no port provides.
-        let mut unported: Vec<String> = Vec::new();
-        for (module, ports) in &by_module {
-            let ir = crate::abi::calls::module_ir(&search, module)?;
-            let sched = crate::abi::calls::init_schedule(&search, module)?;
-            // Each port's C symbols, and whether a port is not an `@[extern]` declaration's.
-            let (all_module_symbols, had_non_native_ports) = {
-                use slean_ir::interp::Env as _;
-                let ir_by_name: std::collections::HashMap<String, &slean_ir::types::Decl> =
-                    ir.decls.iter().map(|d| (d.name().to_string(), d)).collect();
-                let mut all_syms = Vec::with_capacity(ports.len() * 2);
-                let mut non_native = false;
-                for p in ports {
-                    let decl = ir_by_name.get(&p.lean).copied().or_else(|| {
-                        let n = slean_ir::name::Name::from_dotted(&p.lean);
-                        ir.decls.iter().find(|d| d.name() == &n)
-                    });
-                    let is_extern = matches!(decl, Some(slean_ir::types::Decl::Extern { .. }));
-                    if !is_extern && !p.pending {
-                        non_native = true;
+            // spec 002 FR5: the constants whose #[lean_export] defines their global (and whose
+            // module's initializer stores it): no `global` line and no init step of the module table.
+            let attributed_constants: std::collections::HashSet<String> = src
+                .exports()
+                .filter(|f| {
+                    let a = f.args();
+                    f.sig.inputs.is_empty() && a.erased.is_empty() && !a.io && !a.world
+                })
+                .map(|f| f.args().symbol())
+                .collect();
+            let mut check = crate::lean_export::Check::default();
+            // spec 016: the declarations this crate records unreferenced keep no forward.
+            let dead = unreferenced_symbols(&text);
+            let krate = dir
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let ports = crate::abi::calls::exports::read_ports(&text)?;
+            let mut by_module: BTreeMap<String, Vec<crate::abi::calls::exports::Port>> =
+                BTreeMap::new();
+            let mut pending_by_module: BTreeMap<String, Vec<crate::abi::calls::exports::Port>> =
+                BTreeMap::new();
+            let mut module_only: BTreeSet<String> = BTreeSet::new();
+            let find_rec = |lean: &str| -> Option<u32> {
+                let (mut name, scopes) = made_in(lean);
+                loop {
+                    let full = match scopes {
+                        Some(s) => format!("{name}._@.{s}"),
+                        None => name.to_string(),
+                    };
+                    if let Some(r) = tdb.record(&full) {
+                        return Some(r);
                     }
-                    if let Some(d) = decl {
-                        let s = env
-                            .export_name(d.name())
-                            .unwrap_or_else(|| env.symbol_stem(d.name()));
-                        all_syms.push(format!("{s}___boxed"));
-                        all_syms.push(s);
+                    match name.rsplit_once('.') {
+                        Some((pre, last)) if last.starts_with('_') => name = pre,
+                        _ => return None,
                     }
                 }
-                (all_syms, non_native)
             };
-            let pi = crate::abi::calls::exports::port_items(
-                &tdb, &env, &mut st, module, &ir.decls, ports,
-            )?;
-            if !pi.natives.is_empty() {
-                // spec 016: the `@[extern]` declarations Rust defines are their attributes'
-                // glue (`symbol = "<C symbol>"`), checked here; the module tables have no place for
-                // any other.
-                let natives = crate::lean_export::check_natives(&pi.natives, &src, &mut check);
-                if !natives.is_empty() {
+            // `--keep-going`: the ports naming no constant or module of the IR, reported together.
+            let mut missing: Vec<String> = Vec::new();
+            for p in ports {
+                // spec 016: `M = module` swaps module `M` whole with no ported function (a module
+                // of imports only, such as `Lean`): its block forwards every required symbol.
+                if crate::abi::calls::exports::is_module_only(&p) {
+                    if let Err(e) = crate::abi::calls::module_ir(&search, &p.lean) {
+                        let e = format!("{}: `{} = module`: {e}", dir.display(), p.lean);
+                        if !keep_going {
+                            return Err(e);
+                        }
+                        missing.push(e);
+                        continue;
+                    }
+                    module_only.insert(p.lean.clone());
+                    by_module.entry(p.lean.clone()).or_default();
+                    continue;
+                }
+                // A compiler-made declaration (`X._lam_N`, ...) has no constant: its module is that of the
+                // nearest constant it is named under (a hygienic name's macro scopes, `X._lam_N._@.M._hyg.N`,
+                // kept after its stripped components). A specialization `f._at_.g.spec_N…` is made in
+                // `g`'s module (LCNF's Specialize names it after the declaration it specializes in).
+                let Some(rec) = find_rec(&p.lean) else {
+                    let e = format!(
+                        "{}: a #[lean_export] names no constant {}",
+                        dir.display(),
+                        p.lean
+                    );
+                    if !keep_going {
+                        return Err(e);
+                    }
+                    missing.push(e);
+                    continue;
+                };
+                let module = tdb
+                    .db
+                    .module_name(tdb.db.consts()[rec as usize].module)
+                    .to_string();
+                if p.pending {
+                    pending_by_module.entry(module).or_default().push(p);
+                } else {
+                    by_module.entry(module).or_default().push(p);
+                }
+            }
+            if !missing.is_empty() {
+                fail(format!(
+                    "{mode}: {}: {} port(s) name no constant or module of the IR:\n  {}",
+                    dir.display(),
+                    missing.len(),
+                    missing.join("\n  ")
+                ))?;
+            }
+            let mut out = String::new();
+            // spec 016: compiler-made functions slean's Rust names that no port provides.
+            let mut unported: Vec<String> = Vec::new();
+            for (module, ports) in &by_module {
+                let ir = crate::abi::calls::module_ir(&search, module)?;
+                let sched = crate::abi::calls::init_schedule(&search, module)?;
+                // Each port's C symbols, and whether a port is not an `@[extern]` declaration's.
+                let (all_module_symbols, had_non_native_ports) = {
+                    use slean_ir::interp::Env as _;
+                    let ir_by_name: std::collections::HashMap<String, &slean_ir::types::Decl> =
+                        ir.decls.iter().map(|d| (d.name().to_string(), d)).collect();
+                    let mut all_syms = Vec::with_capacity(ports.len() * 2);
+                    let mut non_native = false;
+                    for p in ports {
+                        let decl = ir_by_name.get(&p.lean).copied().or_else(|| {
+                            let n = slean_ir::name::Name::from_dotted(&p.lean);
+                            ir.decls.iter().find(|d| d.name() == &n)
+                        });
+                        let is_extern = matches!(decl, Some(slean_ir::types::Decl::Extern { .. }));
+                        if !is_extern && !p.pending {
+                            non_native = true;
+                        }
+                        if let Some(d) = decl {
+                            let s = env
+                                .export_name(d.name())
+                                .unwrap_or_else(|| env.symbol_stem(d.name()));
+                            all_syms.push(format!("{s}___boxed"));
+                            all_syms.push(s);
+                        }
+                    }
+                    (all_syms, non_native)
+                };
+                let pi = crate::abi::calls::exports::port_items(
+                    &tdb, &env, &mut st, module, &ir.decls, ports,
+                )?;
+                if !pi.natives.is_empty() {
+                    // spec 016: the `@[extern]` declarations Rust defines are their attributes'
+                    // glue (`symbol = "<C symbol>"`), checked here; the module tables have no place for
+                    // any other.
+                    let natives = crate::lean_export::check_natives(&pi.natives, &src, &mut check);
+                    if !natives.is_empty() {
+                        return Err(format!(
+                            "{mode}: {}: {module}: `@[extern]` declaration(s) Rust defines without their #[lean_export(.., symbol = \"<C symbol>\")] attribute (spec 016):\n{natives}",
+                            dir.display()
+                        ));
+                    }
+                }
+                let (items, symbols) = (pi.code, pi.symbols);
+                if items.is_empty() && !module_only.contains(module) && !had_non_native_ports {
+                    // Every port is an `@[extern]`: the module itself is not swapped.
+                    continue;
+                }
+                let mut skip: BTreeSet<String> = symbols.iter().cloned().collect();
+                skip.extend(all_module_symbols.iter().cloned());
+                let import_order = import_orders
+                    .get(module.as_str())
+                    .cloned()
+                    .unwrap_or_default();
+                // spec 002 FR29: a module of Init's or Std's keeps its compiled original linked, so its
+                // block forwards every required symbol to it, required as the release's own objects
+                // say (its member of `lib/lean/libInit.a` or `libStd.a`).
+                let parts = if let Some(pkg) = init_std_package(module) {
+                    if init_std_objs.is_none() {
+                        init_std_objs = Some(init_std_objects(&stock)?);
+                    }
+                    let objs = init_std_objs.as_ref().expect("just set");
+                    crate::ir_skeleton::skeleton_parts(
+                        module,
+                        &ir,
+                        &env,
+                        &objs.dirs[pkg],
+                        &objs.referenced,
+                        &skip,
+                        &import_order,
+                    )?
+                } else {
+                    crate::ir_skeleton::skeleton_parts_from_ir(
+                        &ir,
+                        &env,
+                        &skip,
+                        &import_order,
+                        &lean_h_inline,
+                        &sched,
+                    )
+                };
+                if !parts.todo.is_empty() {
                     return Err(format!(
-                        "{mode}: {}: {module}: `@[extern]` declaration(s) Rust defines without their #[lean_export(.., symbol = \"<C symbol>\")] attribute (spec 016):\n{natives}",
-                        dir.display()
+                        "{module}: required symbols the forwarders cannot express: {}",
+                        parts.todo.join("; ")
                     ));
                 }
-            }
-            let (items, symbols) = (pi.code, pi.symbols);
-            if items.is_empty() && !module_only.contains(module) && !had_non_native_ports {
-                // Every port is an `@[extern]`: the module itself is not swapped.
-                continue;
-            }
-            let mut skip: BTreeSet<String> = symbols.iter().cloned().collect();
-            skip.extend(all_module_symbols.iter().cloned());
-            let import_order = import_orders
-                .get(module.as_str())
-                .cloned()
-                .unwrap_or_default();
-            // spec 002 FR29: a module of Init's or Std's keeps its compiled original linked, so its
-            // block forwards every required symbol to it, required as the release's own objects
-            // say (its member of `lib/lean/libInit.a` or `libStd.a`).
-            let parts = if let Some(pkg) = init_std_package(module) {
-                if init_std_objs.is_none() {
-                    init_std_objs = Some(init_std_objects(&stock)?);
-                }
-                let objs = init_std_objs.as_ref().expect("just set");
-                crate::ir_skeleton::skeleton_parts(
-                    module,
-                    &ir,
-                    &env,
-                    &objs.dirs[pkg],
-                    &objs.referenced,
-                    &skip,
-                    &import_order,
-                )?
-            } else {
-                crate::ir_skeleton::skeleton_parts_from_ir(
-                    &ir,
-                    &env,
-                    &skip,
-                    &import_order,
-                    &lean_h_inline,
-                    &sched,
-                )
-            };
-            if !parts.todo.is_empty() {
-                return Err(format!(
-                    "{module}: required symbols the forwarders cannot express: {}",
-                    parts.todo.join("; ")
-                ));
-            }
-            let name = module.replace('.', "_").to_lowercase();
-            let init = module.replace('.', "_");
-            let _ = writeln!(out, "lean_obj::export! {{");
-            let _ = writeln!(out, "    module {name} = \"{module}\";");
-            let _ = writeln!(
-                out,
-                "    initializers runtime_initialize_{init}, meta_initialize_{init}, initialize_{init};"
-            );
-            let _ = writeln!(out, "    imports [");
-            for m in &init_chains.flatten(&parts.imports, false) {
-                let _ = writeln!(out, "        {m}: runtime_initialize_{m}, initialize_{m};");
-            }
-            let _ = writeln!(out, "    ];");
-            let phase = |l: &[String]| {
-                l.iter()
-                    .map(|m| format!("runtime_initialize_{m}"))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            };
-            let _ = writeln!(
-                out,
-                "    phases runtime [{}] meta [{}];",
-                phase(&init_chains.flatten(&parts.phase_runtime, true)),
-                phase(&init_chains.flatten(&parts.phase_meta, true))
-            );
-            let _ = writeln!(out, "    forward [");
-            // spec 016: a declaration recorded unreferenced keeps no forward, unless the link
-            // references its symbol (a compiled original of another module still calls it).
-            // spec 002 FR28: no original is linked at all, so a forward of a declaration's `l_`
-            // symbol is kept only when Rust names it (link-check's pure-Rust worklist); any other
-            // would only shadow the declaration from the interpreter, which runs its IR instead.
-            // An `@[export]` name (`lean_string_intercalate`) stays.
-            for (s, params, ret, comment) in parts
-                .fns
-                .iter()
-                .filter(|f| !dead_forward(&f.0, &dead))
-                .filter(|f| !f.0.starts_with("l_") || rust_named.contains(&f.0))
-            {
+                let name = module.replace('.', "_").to_lowercase();
+                let init = module.replace('.', "_");
+                let _ = writeln!(out, "lean_obj::export! {{");
+                let _ = writeln!(out, "    module {name} = \"{module}\";");
                 let _ = writeln!(
                     out,
-                    "        {s}({}) -> {ret}; // {comment}",
-                    params.join(", ")
+                    "    initializers runtime_initialize_{init}, meta_initialize_{init}, initialize_{init};"
                 );
-            }
-            let _ = writeln!(out, "    ];");
-            if !parts.extern_boxed.is_empty() {
-                // spec 016: the boxed forms of `@[extern]` declarations, over their C symbols.
-                let _ = writeln!(out, "    extern_boxed [");
-                for (b, c, ps, r, comment) in &parts.extern_boxed {
-                    let ps: Vec<String> = ps
-                        .iter()
-                        .map(|(t, borrowed)| {
-                            if *borrowed {
-                                format!("{t} borrowed")
-                            } else {
-                                t.to_string()
-                            }
-                        })
-                        .collect();
+                let _ = writeln!(out, "    imports [");
+                for m in &init_chains.flatten(&parts.imports, false) {
+                    let _ = writeln!(out, "        {m}: runtime_initialize_{m}, initialize_{m};");
+                }
+                let _ = writeln!(out, "    ];");
+                let phase = |l: &[String]| {
+                    l.iter()
+                        .map(|m| format!("runtime_initialize_{m}"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                };
+                let _ = writeln!(
+                    out,
+                    "    phases runtime [{}] meta [{}];",
+                    phase(&init_chains.flatten(&parts.phase_runtime, true)),
+                    phase(&init_chains.flatten(&parts.phase_meta, true))
+                );
+                let _ = writeln!(out, "    forward [");
+                // spec 016: a declaration recorded unreferenced keeps no forward, unless the link
+                // references its symbol (a compiled original of another module still calls it).
+                // spec 002 FR28: no original is linked at all, so a forward of a declaration's `l_`
+                // symbol is kept only when Rust names it (link-check's pure-Rust worklist); any other
+                // would only shadow the declaration from the interpreter, which runs its IR instead.
+                // An `@[export]` name (`lean_string_intercalate`) stays.
+                for (s, params, ret, comment) in parts
+                    .fns
+                    .iter()
+                    .filter(|f| !dead_forward(&f.0, &dead))
+                    .filter(|f| !f.0.starts_with("l_") || rust_named.contains(&f.0))
+                {
                     let _ = writeln!(
                         out,
-                        "        {b} = {c}({}) -> {r}; // {comment}",
-                        ps.join(", ")
+                        "        {s}({}) -> {ret}; // {comment}",
+                        params.join(", ")
                     );
                 }
                 let _ = writeln!(out, "    ];");
-            }
-            let _ = writeln!(out, "    aliases [{}];", parts.aliases.join(", "));
-            let _ = writeln!(out, "    globals [{}];", parts.globals.join(", "));
-            let _ = writeln!(
-                out,
-                "    scalar_globals [{}];",
-                parts
-                    .scalars
-                    .iter()
-                    .map(|(g, t)| format!("{g}: {t}"))
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            );
-            // init!: a module with a ported constant that its compiled initializer computes (and
-            // would register) initializes through `init!` steps instead (spec 002 FR5), and so does
-            // a module whose every computed constant has Rust behind it (FR37).
-            let ported: BTreeSet<&str> = items
-                .lines()
-                .filter_map(|l| l.trim().strip_prefix("global "))
-                .filter_map(|r| r.split(' ').next())
-                // A scalar global's port reads `global <sym>: u8 = …`.
-                .map(|s| s.trim_end_matches(':'))
-                .collect();
-            // spec 016: the scalar constants ported in Rust, with their C types (no longer
-            // among the scalar globals copied from the original).
-            let ported_scalars: std::collections::BTreeMap<&str, &str> = items
-                .lines()
-                .filter_map(|l| l.trim().strip_prefix("global "))
-                .filter_map(|r| {
-                    let (sym, rest) = r.split_once(": ")?;
-                    Some((sym, rest.split(' ').next()?))
-                })
-                .collect();
-            {
-                use crate::abi::calls::Step;
-                use slean_ir::interp::Env as _;
-                let schedule = crate::abi::calls::init_schedule(&search, module)?;
-                let c = |n: &slean_ir::name::Name| {
-                    env.export_name(n).unwrap_or_else(|| env.symbol_stem(n))
-                };
-                // spec 002 FR5: the steps only when one of the module's own init entries reads a
-                // ported computed constant (its function's IR, through the module's functions).
-                // Other modules reach the Rust globals through the swapped symbols, so a module
-                // whose registrations read none runs its compiled initializer, with the Rust values
-                // stored after it and no constant interpreted.
-                let ported_consts: std::collections::HashSet<slean_ir::name::Name> = schedule
-                    .iter()
-                    .filter_map(|s| match s {
-                        Step::Constant { name, .. } if ported.contains(c(name).as_str()) => {
-                            Some(name.clone())
-                        }
-                        _ => None,
+                if !parts.extern_boxed.is_empty() {
+                    // spec 016: the boxed forms of `@[extern]` declarations, over their C symbols.
+                    let _ = writeln!(out, "    extern_boxed [");
+                    for (b, c, ps, r, comment) in &parts.extern_boxed {
+                        let ps: Vec<String> = ps
+                            .iter()
+                            .map(|(t, borrowed)| {
+                                if *borrowed {
+                                    format!("{t} borrowed")
+                                } else {
+                                    t.to_string()
+                                }
+                            })
+                            .collect();
+                        let _ = writeln!(
+                            out,
+                            "        {b} = {c}({}) -> {r}; // {comment}",
+                            ps.join(", ")
+                        );
+                    }
+                    let _ = writeln!(out, "    ];");
+                }
+                let _ = writeln!(out, "    aliases [{}];", parts.aliases.join(", "));
+                let _ = writeln!(out, "    globals [{}];", parts.globals.join(", "));
+                let _ = writeln!(
+                    out,
+                    "    scalar_globals [{}];",
+                    parts
+                        .scalars
+                        .iter()
+                        .map(|(g, t)| format!("{g}: {t}"))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                );
+                // init!: a module with a ported constant that its compiled initializer computes (and
+                // would register) initializes through `init!` steps instead (spec 002 FR5), and so does
+                // a module whose every computed constant has Rust behind it (FR37).
+                let ported: BTreeSet<&str> = items
+                    .lines()
+                    .filter_map(|l| l.trim().strip_prefix("global "))
+                    .filter_map(|r| r.split(' ').next())
+                    // A scalar global's port reads `global <sym>: u8 = …`.
+                    .map(|s| s.trim_end_matches(':'))
+                    .collect();
+                // spec 016: the scalar constants ported in Rust, with their C types (no longer
+                // among the scalar globals copied from the original).
+                let ported_scalars: std::collections::BTreeMap<&str, &str> = items
+                    .lines()
+                    .filter_map(|l| l.trim().strip_prefix("global "))
+                    .filter_map(|r| {
+                        let (sym, rest) = r.split_once(": ")?;
+                        Some((sym, rest.split(' ').next()?))
                     })
                     .collect();
-                let by_name: std::collections::HashMap<
-                    &slean_ir::name::Name,
-                    &slean_ir::types::Decl,
-                > = ir.decls.iter().map(|d| (d.name(), d)).collect();
-                let reads_ported = |root: &slean_ir::name::Name| {
-                    let mut seen = std::collections::HashSet::new();
-                    let mut stack = vec![root.clone()];
-                    while let Some(n) = stack.pop() {
-                        if ported_consts.contains(&n) {
-                            return true;
-                        }
-                        if !seen.insert(n.clone()) {
-                            continue;
-                        }
-                        if let Some(slean_ir::types::Decl::Fdecl { body, .. }) = by_name.get(&n) {
-                            let mut out = Vec::new();
-                            body.callees(&mut out);
-                            stack.extend(out);
-                        }
-                    }
-                    false
-                };
-                let computed = !ported_consts.is_empty()
-                    && schedule.iter().any(|s| match s {
-                        Step::Init(e) => reads_ported(e.init_fn.as_ref().unwrap_or(&e.decl)),
-                        Step::Constant { .. } => false,
-                    });
-                // spec 016: init! with no interpreter once every computed constant has Rust
-                // behind it (a global port or a boxed literal; no step at all included): the init
-                // entries call their functions through their symbols, ported or not.
-                let all_rust = schedule.iter().all(|s| match s {
-                    Step::Constant { name, .. } => {
-                        ported.contains(c(name).as_str())
-                            || by_name.get(name).copied().and_then(boxed_literal).is_some()
-                    }
-                    Step::Init(_) => true,
-                });
-                if init_gaps && !(computed || all_rust) {
-                    let gaps: Vec<String> = schedule
+                {
+                    use crate::abi::calls::Step;
+                    use slean_ir::interp::Env as _;
+                    let schedule = crate::abi::calls::init_schedule(&search, module)?;
+                    let c = |n: &slean_ir::name::Name| {
+                        env.export_name(n).unwrap_or_else(|| env.symbol_stem(n))
+                    };
+                    // spec 002 FR5: the steps only when one of the module's own init entries reads a
+                    // ported computed constant (its function's IR, through the module's functions).
+                    // Other modules reach the Rust globals through the swapped symbols, so a module
+                    // whose registrations read none runs its compiled initializer, with the Rust values
+                    // stored after it and no constant interpreted.
+                    let ported_consts: std::collections::HashSet<slean_ir::name::Name> = schedule
                         .iter()
                         .filter_map(|s| match s {
-                            Step::Constant { name, .. }
-                                if !ported.contains(c(name).as_str())
-                                    && by_name
-                                        .get(name)
-                                        .copied()
-                                        .and_then(boxed_literal)
-                                        .is_none() =>
-                            {
-                                Some(name.to_string())
+                            Step::Constant { name, .. } if ported.contains(c(name).as_str()) => {
+                                Some(name.clone())
                             }
                             _ => None,
                         })
                         .collect();
-                    eprintln!("init-gaps: {module}: {} ({})", gaps.len(), gaps.join(", "));
-                }
-                if computed || all_rust {
-                    // spec 016: a closed term the port leaves to the original (only ported
-                    // code reads it) gets no step either.
-                    let defined = |sym: &str| {
-                        ported.contains(sym)
-                            || parts.globals.iter().any(|g| g == sym)
-                            || parts.aliases.iter().any(|a| a == sym)
-                            || parts.scalars.iter().any(|(s, _)| s == sym)
-                    };
-                    let render = |meta: bool| -> Result<String, String> {
-                        let mut steps = Vec::new();
-                        for s in schedule
-                            .iter()
-                            .filter(|s| s.meta() == meta)
-                            .filter(|s| match s {
-                                Step::Constant { name, .. } => {
-                                    let sym = c(name);
-                                    defined(sym.as_str()) || attributed_constants.contains(&sym)
-                                }
-                                Step::Init(_) => true,
-                            })
-                        {
-                            steps.push(match s {
-                                Step::Init(e) => {
-                                    // Lean's own modules are compiled as builtin: every entry
-                                    // runs (LCNF/EmitC.lean's emitDeclInit).
-                                    match &e.init_fn {
-                                        // spec 002 FR5: a global whose #[lean_export] defines it
-                                        // has its entry run, then its own value stored there.
-                                        Some(f) if attributed_constants.contains(&c(&e.decl)) => {
-                                            format!("init {}, exported {}", c(f), c(&e.decl))
-                                        }
-                                        Some(f) => {
-                                            let g = c(&e.decl);
-                                            match parts.scalars.iter().find(|(s, _)| *s == g) {
-                                                Some((_, t)) => format!("init {} -> {g} {t}", c(f)),
-                                                None => format!("init {} -> {g}", c(f)),
-                                            }
-                                        }
-                                        None => match builtin_registration(
-                                            &e.decl.to_string(),
-                                            ir.decls
-                                                .iter()
-                                                .find(|d| d.name() == &e.decl)
-                                                .and_then(declared_registration_callee)
-                                                .as_deref(),
-                                        ) {
-                                            // spec 002 FR19: a builtin attribute's registration, run
-                                            // from the registry when a port carries its attribute.
-                                            Some((decl, kind)) => {
-                                                format!("builtin {} \"{decl}\" {kind}", c(&e.decl))
-                                            }
-                                            None => format!("init {}", c(&e.decl)),
-                                        },
-                                    }
-                                }
-                                // spec 002 FR5: a constant whose #[lean_export] defines its
-                                // global, stored at its place.
-                                Step::Constant { name, .. }
-                                    if attributed_constants.contains(&c(name)) =>
-                                {
-                                    format!("exported {}", c(name))
-                                }
-                                Step::Constant { name, .. } => {
-                                    let sym = c(name);
-                                    let decl = ir.decls.iter().find(|d| d.name() == name);
-                                    let scalar =
-                                        decl.is_some_and(|d| d.result_type().is_scalar());
-                                    if let Some((t, n)) = decl.and_then(boxed_literal) {
-                                        format!("constant {sym} \"{name}\" box {t} {n}")
-                                    } else if scalar {
-                                        let Some(t) = parts
-                                            .scalars
-                                            .iter()
-                                            .find(|(g, _)| *g == sym)
-                                            .map(|(_, t)| t.to_string())
-                                            .or_else(|| {
-                                                ported_scalars
-                                                    .get(sym.as_str())
-                                                    .map(|t| t.to_string())
-                                            })
-                                        else {
-                                            return Err(format!(
-                                                "{module}: init!: the scalar constant {name} is not among the scalar globals"
-                                            ));
-                                        };
-                                        format!("constant {sym} \"{name}\" {t}")
-                                    } else {
-                                        format!("constant {sym} \"{name}\"")
-                                    }
-                                }
-                            });
+                    let by_name: std::collections::HashMap<
+                        &slean_ir::name::Name,
+                        &slean_ir::types::Decl,
+                    > = ir.decls.iter().map(|d| (d.name(), d)).collect();
+                    let reads_ported = |root: &slean_ir::name::Name| {
+                        let mut seen = std::collections::HashSet::new();
+                        let mut stack = vec![root.clone()];
+                        while let Some(n) = stack.pop() {
+                            if ported_consts.contains(&n) {
+                                return true;
+                            }
+                            if !seen.insert(n.clone()) {
+                                continue;
+                            }
+                            if let Some(slean_ir::types::Decl::Fdecl { body, .. }) = by_name.get(&n) {
+                                let mut out = Vec::new();
+                                body.callees(&mut out);
+                                stack.extend(out);
+                            }
                         }
-                        Ok(steps.join(", "))
+                        false
                     };
-                    let _ = writeln!(
-                        out,
-                        "    init_steps runtime [{}] meta [{}];",
-                        render(false)?,
-                        render(true)?
-                    );
+                    let computed = !ported_consts.is_empty()
+                        && schedule.iter().any(|s| match s {
+                            Step::Init(e) => reads_ported(e.init_fn.as_ref().unwrap_or(&e.decl)),
+                            Step::Constant { .. } => false,
+                        });
+                    // spec 016: init! with no interpreter once every computed constant has Rust
+                    // behind it (a global port or a boxed literal; no step at all included): the init
+                    // entries call their functions through their symbols, ported or not.
+                    let all_rust = schedule.iter().all(|s| match s {
+                        Step::Constant { name, .. } => {
+                            ported.contains(c(name).as_str())
+                                || by_name.get(name).copied().and_then(boxed_literal).is_some()
+                        }
+                        Step::Init(_) => true,
+                    });
+                    if init_gaps && !(computed || all_rust) {
+                        let gaps: Vec<String> = schedule
+                            .iter()
+                            .filter_map(|s| match s {
+                                Step::Constant { name, .. }
+                                    if !ported.contains(c(name).as_str())
+                                        && by_name
+                                            .get(name)
+                                            .copied()
+                                            .and_then(boxed_literal)
+                                            .is_none() =>
+                                {
+                                    Some(name.to_string())
+                                }
+                                _ => None,
+                            })
+                            .collect();
+                        eprintln!("init-gaps: {module}: {} ({})", gaps.len(), gaps.join(", "));
+                    }
+                    if computed || all_rust {
+                        // spec 016: a closed term the port leaves to the original (only ported
+                        // code reads it) gets no step either.
+                        let defined = |sym: &str| {
+                            ported.contains(sym)
+                                || parts.globals.iter().any(|g| g == sym)
+                                || parts.aliases.iter().any(|a| a == sym)
+                                || parts.scalars.iter().any(|(s, _)| s == sym)
+                        };
+                        let render = |meta: bool| -> Result<String, String> {
+                            let mut steps = Vec::new();
+                            for s in schedule
+                                .iter()
+                                .filter(|s| s.meta() == meta)
+                                .filter(|s| match s {
+                                    Step::Constant { name, .. } => {
+                                        let sym = c(name);
+                                        defined(sym.as_str()) || attributed_constants.contains(&sym)
+                                    }
+                                    Step::Init(_) => true,
+                                })
+                            {
+                                steps.push(match s {
+                                    Step::Init(e) => {
+                                        // Lean's own modules are compiled as builtin: every entry
+                                        // runs (LCNF/EmitC.lean's emitDeclInit).
+                                        match &e.init_fn {
+                                            // spec 002 FR5: a global whose #[lean_export] defines it
+                                            // has its entry run, then its own value stored there.
+                                            Some(f) if attributed_constants.contains(&c(&e.decl)) => {
+                                                format!("init {}, exported {}", c(f), c(&e.decl))
+                                            }
+                                            Some(f) => {
+                                                let g = c(&e.decl);
+                                                match parts.scalars.iter().find(|(s, _)| *s == g) {
+                                                    Some((_, t)) => format!("init {} -> {g} {t}", c(f)),
+                                                    None => format!("init {} -> {g}", c(f)),
+                                                }
+                                            }
+                                            None => match builtin_registration(
+                                                &e.decl.to_string(),
+                                                ir.decls
+                                                    .iter()
+                                                    .find(|d| d.name() == &e.decl)
+                                                    .and_then(declared_registration_callee)
+                                                    .as_deref(),
+                                            ) {
+                                                // spec 002 FR19: a builtin attribute's registration, run
+                                                // from the registry when a port carries its attribute.
+                                                Some((decl, kind)) => {
+                                                    format!("builtin {} \"{decl}\" {kind}", c(&e.decl))
+                                                }
+                                                None => format!("init {}", c(&e.decl)),
+                                            },
+                                        }
+                                    }
+                                    // spec 002 FR5: a constant whose #[lean_export] defines its
+                                    // global, stored at its place.
+                                    Step::Constant { name, .. }
+                                        if attributed_constants.contains(&c(name)) =>
+                                    {
+                                        format!("exported {}", c(name))
+                                    }
+                                    Step::Constant { name, .. } => {
+                                        let sym = c(name);
+                                        let decl = ir.decls.iter().find(|d| d.name() == name);
+                                        let scalar =
+                                            decl.is_some_and(|d| d.result_type().is_scalar());
+                                        if let Some((t, n)) = decl.and_then(boxed_literal) {
+                                            format!("constant {sym} \"{name}\" box {t} {n}")
+                                        } else if scalar {
+                                            let Some(t) = parts
+                                                .scalars
+                                                .iter()
+                                                .find(|(g, _)| *g == sym)
+                                                .map(|(_, t)| t.to_string())
+                                                .or_else(|| {
+                                                    ported_scalars
+                                                        .get(sym.as_str())
+                                                        .map(|t| t.to_string())
+                                                })
+                                            else {
+                                                return Err(format!(
+                                                    "{module}: init!: the scalar constant {name} is not among the scalar globals"
+                                                ));
+                                            };
+                                            format!("constant {sym} \"{name}\" {t}")
+                                        } else {
+                                            format!("constant {sym} \"{name}\"")
+                                        }
+                                    }
+                                });
+                            }
+                            Ok(steps.join(", "))
+                        };
+                        let _ = writeln!(
+                            out,
+                            "    init_steps runtime [{}] meta [{}];",
+                            render(false)?,
+                            render(true)?
+                        );
+                    }
                 }
-            }
-            out.push_str(&crate::lean_export::check_items(
-                &items, &src, module, &mut check,
-            ));
-            let _ = writeln!(out, "}}\n");
-            // spec 016: a compiler-made function slean's Rust names is a hand-written port
-            // (nothing translates one from its IR).
-            {
-                use slean_ir::interp::Env as _;
-                for d in &ir.decls {
-                    let s = env
-                        .export_name(d.name())
-                        .unwrap_or_else(|| env.symbol_stem(d.name()));
-                    if crate::abi::calls::compiler_made(&s)
-                        && (rust_refs.contains(&s) || rust_refs.contains(&format!("{s}___boxed")))
-                        && !symbols.contains(&s)
-                    {
-                        unported.push(format!("{module}: {}", d.name()));
+                out.push_str(&crate::lean_export::check_items(
+                    &items, &src, module, &mut check,
+                ));
+                let _ = writeln!(out, "}}\n");
+                // spec 016: a compiler-made function slean's Rust names is a hand-written port
+                // (nothing translates one from its IR).
+                {
+                    use slean_ir::interp::Env as _;
+                    for d in &ir.decls {
+                        let s = env
+                            .export_name(d.name())
+                            .unwrap_or_else(|| env.symbol_stem(d.name()));
+                        if crate::abi::calls::compiler_made(&s)
+                            && (rust_refs.contains(&s) || rust_refs.contains(&format!("{s}___boxed")))
+                            && !symbols.contains(&s)
+                        {
+                            unported.push(format!("{module}: {}", d.name()));
+                        }
                     }
                 }
             }
-        }
-        if !unported.is_empty() {
-            return Err(format!(
-                "{mode}: {}: slean's Rust names compiler-made function(s) no port provides (spec 016: port each by hand, or call the public declaration): {}",
-                dir.display(),
-                unported.join(", ")
-            ));
-        }
-        // spec 016: a pending #[lean_export] type-checks its own glue.
-        for (module, ports) in &pending_by_module {
-            let ir = crate::abi::calls::module_ir(&search, module)?;
-            let pi = crate::abi::calls::exports::port_items(
-                &tdb, &env, &mut st, module, &ir.decls, ports,
-            )?;
-            crate::lean_export::check_items(&pi.code, &src, module, &mut check);
-        }
-        // spec 016: a generated function's attribute follows its IR; a hand-written one that
-        // does not is an error.
-        if !check.errors.is_empty() {
-            return Err(format!(
-                "{mode}: {}: {} #[lean_export] attribute(s) do not match the IR (spec 016):\n  {}",
-                dir.display(),
-                check.errors.len(),
-                check.errors.join("\n  ")
-            ));
-        }
-        if module_init {
-            crate::lean_export::set_attributes(&check.fixes)?;
-            write_module_init_table(&dir, &out, &init_chains.module_of_stem)?;
-        } else {
-            eprintln!(
-                "abi-verify: {}: {} #[lean_export] attributes match the IR",
-                dir.display(),
-                src.exports().count()
-            );
-            check_module_init_table(&dir, &out, &init_chains.module_of_stem, &krate)?;
-            if !check.fixes.is_empty() {
+            if !unported.is_empty() {
                 return Err(format!(
-                    "abi-verify: {}: {} generated attribute(s) differ from the IR's (cargo xtask abi-gen --module-init --crate {krate} rewrites them): {}",
+                    "{mode}: {}: slean's Rust names compiler-made function(s) no port provides (spec 016: port each by hand, or call the public declaration): {}",
                     dir.display(),
-                    check.fixes.len(),
-                    check
-                        .fixes
-                        .iter()
-                        .map(|(f, _)| f.args().lean.clone())
-                        .collect::<Vec<_>>()
-                        .join(", ")
+                    unported.join(", ")
                 ));
             }
+            // spec 016: a pending #[lean_export] type-checks its own glue.
+            for (module, ports) in &pending_by_module {
+                let ir = crate::abi::calls::module_ir(&search, module)?;
+                let pi = crate::abi::calls::exports::port_items(
+                    &tdb, &env, &mut st, module, &ir.decls, ports,
+                )?;
+                crate::lean_export::check_items(&pi.code, &src, module, &mut check);
+            }
+            // spec 016: a generated function's attribute follows its IR; a hand-written one that
+            // does not is an error.
+            if !check.errors.is_empty() {
+                fail(format!(
+                    "{mode}: {}: {} #[lean_export] attribute(s) do not match the IR (spec 016):\n  {}",
+                    dir.display(),
+                    check.errors.len(),
+                    check.errors.join("\n  ")
+                ))?;
+                return Ok(());
+            }
+            if module_init {
+                crate::lean_export::set_attributes(&check.fixes)?;
+                write_module_init_table(&dir, &out, &init_chains.module_of_stem)?;
+            } else {
+                eprintln!(
+                    "abi-verify: {}: {} #[lean_export] attributes match the IR",
+                    dir.display(),
+                    src.exports().count()
+                );
+                if let Err(e) =
+                    check_module_init_table(&dir, &out, &init_chains.module_of_stem, &krate)
+                {
+                    fail(e)?;
+                }
+                if !check.fixes.is_empty() {
+                    fail(format!(
+                        "abi-verify: {}: {} generated attribute(s) differ from the IR's (cargo xtask abi-gen --module-init --crate {krate} rewrites them): {}",
+                        dir.display(),
+                        check.fixes.len(),
+                        check
+                            .fixes
+                            .iter()
+                            .map(|(f, _)| f.args().lean.clone())
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ))?;
+                }
+            }
+            stamp(&dir.display().to_string(), tc);
+            Ok(())
+        })();
+        if let Err(e) = checked {
+            fail(e)?;
         }
-        stamp(&dir.display().to_string(), tc);
     }
     // spec 002 FR29: the no-op initializers follow the tables' imports.
     let noop = init_chains.noop_initializers();
     let noop_path = std::path::Path::new(NOOP_INITIALIZERS);
     if std::fs::read_to_string(noop_path).ok().as_deref() != Some(noop.as_str()) {
-        if !module_init {
-            return Err(format!(
+        if module_init {
+            std::fs::write(noop_path, noop).map_err(|e| format!("{NOOP_INITIALIZERS}: {e}"))?;
+        } else {
+            fail(format!(
                 "abi-verify: {NOOP_INITIALIZERS} is not the tables' (cargo xtask abi-gen --module-init rewrites it)"
-            ));
+            ))?;
         }
-        std::fs::write(noop_path, noop).map_err(|e| format!("{NOOP_INITIALIZERS}: {e}"))?;
     }
     stamp("total", t0);
-    Ok(())
+    drop(fail);
+    if failures.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "abi-verify --keep-going: {} group(s) of mismatches (above)",
+            failures.len()
+        ))
+    }
 }
 
 /// spec 016: checks crate `dir`'s module-initializer table against the module tables
@@ -1848,7 +1915,7 @@ pub fn registrations_report(
 /// `#[lean_struct]`/`#[lean_enum]` items in `ports/lean-types/src/<module path>.rs` against the
 /// module's view from its .olean (nothing regenerates them; lean-types' prelude and lean-glue are
 /// hand-maintained too, the compiler checking them).
-fn verify_lean_types(sysroot: &std::path::Path) -> Result<(), String> {
+fn verify_lean_types(sysroot: &std::path::Path, keep_going: bool) -> Result<(), String> {
     let lib = sysroot.join("lib").join("lean");
     let mut tdb = TypeDb::load(&lib)?;
     // The instances Lean's deriving handlers generated, which lean-derive derives (spec 002 FR17).
@@ -1909,11 +1976,13 @@ fn verify_lean_types(sysroot: &std::path::Path) -> Result<(), String> {
         ));
     }
     let mut checked = 0;
+    // `--keep-going`: every module's mismatch, not only the first.
+    let mut failures = Vec::new();
     for m in &tdb.modules {
-        match crate::lean_types_check::migrated_file(m) {
+        let r = match crate::lean_types_check::migrated_file(m) {
             Some(_) => {
-                crate::lean_types_check::verify(m, code.get(m).map_or("", String::as_str))?;
                 checked += 1;
+                crate::lean_types_check::verify(m, code.get(m).map_or("", String::as_str))
             }
             None if code.get(m).is_some_and(|c| {
                 c.contains("lean_structure!")
@@ -1921,12 +1990,25 @@ fn verify_lean_types(sysroot: &std::path::Path) -> Result<(), String> {
                     || c.contains("lean_enum!")
             }) =>
             {
-                return Err(format!(
+                Err(format!(
                     "abi-verify: {m} has types but no file in ports/lean-types/src"
-                ));
+                ))
             }
-            None => {}
+            None => Ok(()),
+        };
+        match r {
+            Err(e) if keep_going => {
+                eprintln!("{e}");
+                failures.push(m.clone());
+            }
+            r => r?,
         }
+    }
+    if !failures.is_empty() {
+        return Err(format!(
+            "abi-verify: ports/lean-types: {} of {checked} modules' items differ from the IR (above)",
+            failures.len()
+        ));
     }
     eprintln!("abi-verify: ports/lean-types: {checked} modules' items match the IR");
     Ok(())
