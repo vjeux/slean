@@ -3237,10 +3237,21 @@ pub fn visible_persistent_order(
 /// when that is every one in registration order.
 pub fn persistent_extensions_visible(env: &LeanEnvironment, len: usize) -> Option<Vec<usize>> {
     let defined = DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    let builtins = BUILTIN_MODULE
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone();
+    // Builtin extensions are put in `initialize_Lean`'s DFS order only in a process that deferred
+    // initializers (`begin_deferral`, spec 031 FR85), whose registrations that order restores.
+    // Elsewhere their registration order is the program's own, which is the order stock writes:
+    // a program that initializes from another root writes its extensions in its own order (v4.37's
+    // `leanir` step lists `LCNF.baseExt` before `deprecatedModuleExt` in its `.ir.sig`, which
+    // `Lean`'s DFS ranks the other way round: lean-tests' tests/lake/tests/moduleCodegen on
+    // lean-4.37.0).
+    let builtins = if slean_leanobj::port::deferred_count() > 0 {
+        BUILTIN_MODULE
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    } else {
+        Vec::new()
+    };
     if defined.iter().all(Option::is_none) && builtins.iter().all(Option::is_none) {
         return None;
     }
