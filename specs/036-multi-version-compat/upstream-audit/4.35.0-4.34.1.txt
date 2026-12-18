@@ -1,0 +1,66 @@
+# upstream-audit 4.35.0 -> 4.34.1 (spec 036 FR5): `<class> <path>` or `<class> <dir>/`, a file's most
+# specific line deciding its class. The lean-4.34.1 branch starts from lean-4.35.0's tree: `cargo xtask
+# upstream-audit --from 4.35.0 --to 4.34.1 [--strict]` checks that every file the two release tarballs
+# differ in matches a line. Verified at 34,707/34,707 #[lean_export] + 6,524/6,524 import! abi-verify,
+# 2,520/2,520 zero-stock --library-from-source stdlib build (238 s), and 4,061/4,061 (0 fail, 0 timeout,
+# 0 error, 3 declined) full oracle lean-tests-4.34.
+
+# The bootstrap snapshot: slean builds from Rust alone (spec 006 FR2, DEC-7).
+stage0-na stage0/
+
+# Upstream's tests: `oracle lean-tests-4.34` runs v4.34.1's own suite against stock v4.34.1 (4,061/4,061).
+test-suite tests/
+
+# Documentation, CI, editor settings, ownership and maintainer scripts: not the toolchain's behavior.
+docs-ci-na .claude/
+docs-ci-na .gitattributes
+docs-ci-na .github/
+docs-ci-na CMakeLists.txt
+docs-ci-na CODEOWNERS
+docs-ci-na doc/
+docs-ci-na script/
+
+# Licenses.
+ported LICENSES  # vendored with stdlib/ (spec 036 FR7, a9afced15)
+
+# The Lean sources (550+ .lean files): stdlib/ is vendored byte-for-byte v4.34.1 (a9afced15, digest e73906fd...);
+# LeanExport/* does not exist in v4.34.1 (guarded in xtask/slean-driver, 8e9548c28).
+# All v4.35.0 -> v4.34.1 Lean/Init/Std/Lake diffs ported across ports/slean-init, ports/lean-types,
+# ports/slean-lean, ports/slean-lake, ports/slean-frontend, ports/slean-sat-lean; verified by
+# abi-verify (34,707 exports + 6,524 imports), 2,520/2,520 zero-stock stdlib, & 4,061/4,061 lean-tests-4.34.
+ported src/
+
+# src/'s non-Lean C++, headers and build templates between v4.35.0 and v4.34.1:
+docs-ci-na src/CMakeLists.txt  # slean builds with cargo
+docs-ci-na src/cmake/Modules/FindLibUV.cmake  # slean links libuv via cargo
+ported src/config.h.in  # slean-rt/include/lean/config.h + xtask release_src.rs
+ported src/include/lean/lean.h  # e5771091b: lean_st_ref_set 2-arg extern & fast inline macro; v4.34.1 ABI
+docs-ci-na src/initialize/CMakeLists.txt
+engine-gated src/initialize/init.cpp  # engines/slean-rt-core/src/init.rs: LEAN_GITHASH 5045d005, v4.34.1 init
+ported src/kernel/environment.cpp  # ports/slean-kernel-lean & engines/slean-kernel synced to v4.34.1 (1ab0d0fbf)
+ported src/kernel/type_checker.cpp  # engines/slean-kernel synced to v4.34.1 (de0bbf0cd)
+docs-ci-na src/lakefile.toml.in  # xtask/src/library_src.rs generates bootstrap lakefile
+ported src/lean.mk.in  # vendored in stdlib/src/lean.mk.in & materialized by xtask/src/release_src.rs
+ported src/library/ir_interpreter.cpp  # engines/slean-ir interpreter + ports/slean-lean/src/compiler_ir
+ported src/library/llvm.cpp  # ports/slean-lean/src/server/compiler/ir/emit_llvm.rs
+docs-ci-na src/runtime/CMakeLists.txt
+engine-gated src/runtime/alloc.cpp  # engines/slean-rt-core/src/alloc.rs (slean custom allocator; no mimalloc)
+engine-gated src/runtime/alloc.h  # engines/slean-rt-core/src/alloc.rs
+engine-gated src/runtime/alloc_tls.h  # removed in v4.34.1; slean uses slean-rt-core allocator
+engine-gated src/runtime/apply.cpp  # engines/slean-rt-core/src/apply.rs
+engine-gated src/runtime/io.cpp  # engines/slean-rt-core/src/io.rs (verified by 4,061/4,061 lean-tests-4.34)
+engine-gated src/runtime/mimalloc.cpp  # removed in v4.34.1; slean never ships mimalloc
+engine-gated src/runtime/mpz.cpp  # engines/slean-rt-core/src/mpz.rs
+engine-gated src/runtime/mpz.h  # engines/slean-rt-core/src/mpz.rs
+ported src/runtime/object.cpp  # e5771091b: real 2-arg #[abi] lean_st_ref_set delegating to lean_st_ref_put
+ported src/runtime/object.h  # engines/slean-rt-core/src/object.rs + lean.h
+engine-gated src/runtime/thread.cpp  # engines/slean-rt-core/src/thread.rs
+engine-gated src/runtime/uv/event_loop.cpp  # engines/slean-rt-core/src/uv/ (verified by async tests in lean-tests-4.34)
+engine-gated src/runtime/uv/signal.cpp  # engines/slean-rt-core/src/uv/
+engine-gated src/runtime/uv/system.cpp  # engines/slean-rt-core/src/uv/
+engine-gated src/runtime/uv/tcp.cpp  # engines/slean-rt-core/src/uv/
+engine-gated src/runtime/uv/tcp.h  # engines/slean-rt-core/src/uv/
+engine-gated src/runtime/uv/timer.cpp  # engines/slean-rt-core/src/uv/
+engine-gated src/runtime/uv/udp.cpp  # engines/slean-rt-core/src/uv/
+docs-ci-na src/stdlib.make.in  # slean builds stdlib from source via xtask/src/library_src.rs
+engine-gated src/util/ffi.cpp  # engines/slean-rt-core/src/ffi.rs
