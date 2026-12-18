@@ -194,6 +194,16 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
                 crate::simp::simproc::add_simproc_builtin_attr(decl, *post, proc).map(drop)
             }
         }
+        BuiltinData::BvNormalizeProcAttr { post, boxed, arity } => {
+            use lean_types::init::core::{Sum, SumApi as _};
+            let f = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();
+            crate::sym::bv_decide::attr::add_bv_normalize_proc_builtin_attr(
+                decl,
+                *post,
+                shared(Sum::inl(f)),
+            )
+            .map(drop)
+        }
         BuiltinData::CbvSimprocDecl { keys, boxed, arity } => {
             let keys = simproc_keys(keys);
             let proc = shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj();

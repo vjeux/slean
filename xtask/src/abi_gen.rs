@@ -750,7 +750,8 @@ fn c_init_calls(text: &str, fname: &str) -> Option<Vec<String>> {
 /// `target/slean/obj`, from `cargo xtask slean`) and the stock toolchain's C++ archives (`LEAN_SYSROOT`).
 /// spec 002 FR19: the registry kind of a hygienic `declare_N` registration, by the function its
 /// init entry calls: a simproc's declaration with its keys (`registerBuiltinSimproc`,
-/// `registerBuiltinDSimproc`) or the attribute adding it to the `simp` or `seval` set; a cbv
+/// `registerBuiltinDSimproc`) or the attribute adding it to the `simp`, `seval` or (Lean v4.33)
+/// `bv_normalize` set; a cbv
 /// simproc's (`registerBuiltinCbvSimproc`, `addCbvSimprocBuiltinAttr`); a grind propagator's, per
 /// direction.
 fn declared_registration_kind(callee: &str) -> Option<&'static str> {
@@ -760,6 +761,7 @@ fn declared_registration_kind(callee: &str) -> Option<&'static str> {
         }
         "Lean.Meta.Simp.addSimprocBuiltinAttr" => "SimprocAttr",
         "Lean.Meta.Simp.addSEvalprocBuiltinAttr" => "SEvalprocAttr",
+        "Lean.Elab.Tactic.BVDecide.Frontend.addBVNormalizeProcBuiltinAttr" => "BvNormalizeProcAttr",
         "Lean.Meta.Tactic.Cbv.registerBuiltinCbvSimproc" => "CbvSimprocDecl",
         "Lean.Meta.Tactic.Cbv.addCbvSimprocBuiltinAttr" => "CbvSimprocAttr",
         "Lean.Meta.Grind.registerBuiltinUpwardPropagator" => "GrindUpPropagator",
@@ -2960,6 +2962,13 @@ mod tests {
         assert_eq!(
             kind(&attr_entry, "Lean.Meta.Simp.addSEvalprocBuiltinAttr"),
             reduce_add("SEvalprocAttr")
+        );
+        assert_eq!(
+            kind(
+                &attr_entry,
+                "Lean.Elab.Tactic.BVDecide.Frontend.addBVNormalizeProcBuiltinAttr"
+            ),
+            reduce_add("BvNormalizeProcAttr")
         );
         assert_eq!(
             kind(

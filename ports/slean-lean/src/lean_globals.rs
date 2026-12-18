@@ -2136,6 +2136,12 @@ pub mod lean {
                     lean_obj::global! {
                         /// `Lean.Meta.Tactic.BVDecide.bvNormalizeExt`
                         pub static BV_NORMALIZE_EXT: lean_obj::Obj = "l_Lean_Meta_Tactic_BVDecide_bvNormalizeExt";
+                        /// `Lean.Meta.Tactic.BVDecide.builtinBVNormalizeSimprocsRef`
+                        pub static BUILTIN_BV_NORMALIZE_SIMPROCS_REF: lean_obj::Obj = "l_Lean_Meta_Tactic_BVDecide_builtinBVNormalizeSimprocsRef";
+                        /// `Lean.Meta.Tactic.BVDecide.bvNormalizeSimprocExt`
+                        pub static BV_NORMALIZE_SIMPROC_EXT: lean_obj::Obj = "l_Lean_Meta_Tactic_BVDecide_bvNormalizeSimprocExt";
+                        /// `Lean.Meta.Tactic.BVDecide.metaIntToBitVecExt`
+                        pub static META_INT_TO_BIT_VEC_EXT: lean_obj::Obj = "l_Lean_Meta_Tactic_BVDecide_metaIntToBitVecExt";
                         /// `Lean.Meta.Tactic.BVDecide.symIntToBitVecExt`
                         pub static SYM_INT_TO_BIT_VEC_EXT: lean_obj::Obj = "l_Lean_Meta_Tactic_BVDecide_symIntToBitVecExt";
                         /// `Lean.Meta.Tactic.BVDecide.sat.solver`
