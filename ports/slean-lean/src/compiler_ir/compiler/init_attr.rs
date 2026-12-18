@@ -569,21 +569,65 @@ pub fn declare_builtin(
     })
 }
 
-/// `runInitAttrForMod env opts mod modIdx` (private, unsafe): the module's native initializer
-/// when the interpreter's process has one (`runModInit`), else, once per module
-/// (`interpretedModInits`), each of its `[init]` declarations, interpreted (`evalConst` of an
-/// `IO Unit` declaration, or `runInit` of its initializer).
+/// `getImportedDeclModule env declName` (private, `@[export lean_get_imported_decl_module]`,
+/// v4.37): the module defining the imported declaration, or `Name.anonymous`. C++'s interpreter
+/// asks it which module a declaration comes from; slean-ir doesn't, but the export is Lean's.
+#[lean_obj::lean_export(
+    "_private.Lean.Compiler.InitAttr.0.Lean.getImportedDeclModule",
+    symbol = "lean_get_imported_decl_module"
+)]
+pub fn get_imported_decl_module(env: LeanEnvironment, decl_name: Name) -> Name {
+    let header = crate::env::environment::header_ref(&env);
+    crate::env::environment::get_module_idx_for_q(&env, &decl_name)
+        .get()
+        .and_then(|idx| idx.to_u64())
+        .and_then(|i| header.module_names().get(i as usize).cloned())
+        .unwrap_or_else(Name::anonymous)
+}
+
+/// `hasNonNativeImport env noNative modIdx` (private, v4.37): whether a direct import of the module
+/// is marked in `noNative`. A module's native initializer calls those of all its direct imports, so
+/// then the module has no native code either.
+fn has_non_native_import(
+    env: &LeanEnvironment,
+    no_native: &LArray<lean_types::Boxed<bool>>,
+    mod_idx: &Nat,
+) -> bool {
+    let header = crate::env::environment::header_ref(env);
+    let Some(data) = mod_idx
+        .to_u64()
+        .and_then(|i| header.module_data().get(i as usize))
+    else {
+        return false;
+    };
+    data.imports().iter().any(|imp| {
+        crate::env::environment::get_module_idx_q(env, imp.module())
+            .get()
+            .and_then(|idx| idx.to_u64())
+            .and_then(|i| no_native.get(i as usize))
+            .is_some_and(|b| b.get())
+    })
+}
+
+/// `runInitAttrForMod env opts mod modIdx noNative` (private, unsafe): the module's native
+/// initializer when the interpreter's process has one (`runModInit`, not even looked up when a
+/// direct import is marked in `noNative`), else, once per module (`interpretedModInits`), each of
+/// its `[init]` declarations, interpreted (`evalConst` of an `IO Unit` declaration, or `runInit`
+/// of its initializer). Returns whether the module has no native code (v4.37), after
+/// `markNonNativeModule`: a hint for C++'s interpreter that slean-ir, which caches its lookups'
+/// misses, has no use for.
 #[lean_obj::lean_export("_private.Lean.Compiler.InitAttr.0.Lean.runInitAttrForMod", io, boxed)]
 pub fn run_init_attr_for_mod(
     env: LeanEnvironment,
     opts: &lean_types::lean::data::options::Options,
     m: lean_types::lean::environment::EffectiveImport,
     mod_idx: &Nat,
-) -> Result<(), IoError> {
+    no_native: &LArray<lean_types::Boxed<bool>>,
+) -> Result<bool, IoError> {
     // spec 011 FR30: the extensions its initializers register are the module's
     let module = m.to_import().module().clone();
     crate::env::environment::running_inits_of(&module, || {
-        run_init_attr_for_mod_inits(env, opts, m, mod_idx)
+        run_init_attr_for_mod_inits(env, opts, m, mod_idx, no_native)
     })
 }
 
@@ -593,7 +637,8 @@ fn run_init_attr_for_mod_inits(
     opts: &lean_types::lean::data::options::Options,
     m: lean_types::lean::environment::EffectiveImport,
     mod_idx: &Nat,
-) -> Result<(), IoError> {
+    no_native: &LArray<lean_types::Boxed<bool>>,
+) -> Result<bool, IoError> {
     use lean_types::Prod;
     use lean_types::init::prelude::{Inhabited, InhabitedApi as _};
     use lean_types::lean_std::data::tree_set::basic::TreeSet;
@@ -604,23 +649,27 @@ fn run_init_attr_for_mod_inits(
     .unwrap_or(false);
     let init_runtime = in_server || m.ir_phases() != IRPhases::Runtime;
     let module = m.to_import().module().clone();
-    let pkg = crate::compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q(
-        &env, mod_idx,
-    );
-    if crate::env::environment::header(&env).is_module() {
-        let runtime = init_runtime && run_mod_init(module.clone(), &pkg, IRPhases::Runtime)?;
-        let comptime = run_mod_init(module.clone(), &pkg, IRPhases::Comptime)?;
-        if runtime || comptime {
-            return Ok(());
+    if !has_non_native_import(&env, no_native, mod_idx) {
+        let pkg =
+            crate::compiler_ir::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q(
+                &env, mod_idx,
+            );
+        if crate::env::environment::header(&env).is_module() {
+            let runtime = init_runtime && run_mod_init(module.clone(), &pkg, IRPhases::Runtime)?;
+            let comptime = run_mod_init(module.clone(), &pkg, IRPhases::Comptime)?;
+            if runtime || comptime {
+                return Ok(false);
+            }
+        } else if run_mod_init(module.clone(), &pkg, IRPhases::All)? {
+            return Ok(false);
         }
-    } else if run_mod_init(module.clone(), &pkg, IRPhases::All)? {
-        return Ok(());
     }
+    // No native code: `markNonNativeModule mod.module` is C++'s interpreter's hint only.
     // `[init]` declarations can have global side effects: each module's run at most once.
     let inits = lean_obj::monad::LeanRef::<TreeSet<Name>>::new(INTERPRETED_MOD_INITS.get().clone())
         .expect("interpretedModInits: an IO.Ref");
     if crate::data::data::name_map::basic::name_set_contains(&inits.get(), &module) {
-        return Ok(());
+        return Ok(true);
     }
     inits.modify(|s| crate::data::data::name_map::basic::name_set_insert(s, module.clone()));
     // `attr.ext.getModuleEntries env modIdx`, then its `.ir` entries not among them.
@@ -684,7 +733,7 @@ fn run_init_attr_for_mod_inits(
         }
         run_init_entry(&env, opts, decl, init_decl)?;
     }
-    Ok(())
+    Ok(true)
 }
 
 /// One `[init]` declaration's run, as [`run_init_attr_for_mod`] runs each of its module's: an `IO Unit`
@@ -771,7 +820,7 @@ pub fn run_init_attrs_for_modules(
     let mods = crate::env::environment::header(&env).modules().clone();
     for idx in mod_idxs.iter() {
         if let Some(m) = idx.to_u64().and_then(|i| mods.get(i as usize)) {
-            run_init_attr_for_mod(env.clone(), opts, m.clone(), idx)?;
+            run_init_attr_for_mod(env.clone(), opts, m.clone(), idx, &LArray::from_vec(vec![]))?;
         }
     }
     Ok(())
@@ -796,8 +845,17 @@ pub fn run_init_attrs(
         )));
     }
     let mods = crate::env::environment::header(&env).modules().clone();
+    // v4.37: each module's result marks it for its importers (`hasNonNativeImport`)
+    let mut no_native = LArray::<lean_types::Boxed<bool>>::with_capacity(mods.len());
     for (i, m) in mods.iter().enumerate() {
-        run_init_attr_for_mod(env.clone(), &opts, m.clone(), &Nat::from_u64(i as u64))?;
+        let none = run_init_attr_for_mod(
+            env.clone(),
+            &opts,
+            m.clone(),
+            &Nat::from_u64(i as u64),
+            &no_native,
+        )?;
+        no_native = no_native.push(lean_types::Boxed::new(none));
     }
     Ok(())
 }
