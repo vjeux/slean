@@ -1606,8 +1606,8 @@ pub fn frozen_get(key: u64) -> Option<LeanEnvironment> {
 
 /// The number of modules `env` imports (`SLEAN_LOG=env-loader`'s lines).
 fn modules_of(env: &LeanEnvironment) -> usize {
-    use lean_types::lean::environment::EnvironmentHeaderApi as _;
-    crate::env::environment::header(env).module_names().len()
+    // `header.moduleNames`, which v4.35.0 computes (`header.modules.map (·.module)`)
+    lean_types::compat::env_header_module_names(&crate::env::environment::header(env)).len()
 }
 
 /// spec 011 FR32 Tier 1: keeps the import `env` this process made (`key`, its arguments'), for the
@@ -1648,7 +1648,8 @@ fn in_memory_base(
     for f in frozen.iter() {
         let b = f.env.get();
         let header = crate::env::environment::header(b);
-        let bnames = header.module_names();
+        // `header.moduleNames`, which v4.35.0 computes (`header.modules.map (·.module)`)
+        let bnames = lean_types::compat::env_header_module_names(&header);
         let nb = bnames.len();
         if nb == 0 || nb > names.len() || best.as_ref().is_some_and(|(_, n)| *n >= nb) {
             continue;

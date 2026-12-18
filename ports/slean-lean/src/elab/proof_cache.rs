@@ -242,7 +242,9 @@ const T_PROJ: u8 = 20;
 /// the source, the path to the object in it, and the object's hash.
 const T_FOREIGN: u8 = 21;
 
-const MAGIC: &[u8] = b"slean-fr6-v6\n";
+/// The entry format and the Lean release in every key and entry file: a cache directory shared
+/// with another release's slean never serves its entries.
+const MAGIC: &[u8] = b"slean-fr6-v6-lean-4.35.0\n";
 const T_TRAILER: u8 = 0xff;
 
 /// What the encoding does not represent: free variables, metavariables, metadata holding
@@ -2886,62 +2888,15 @@ fn constants_of(e: &Expr, out: &mut Vec<Name>, seen: &mut std::collections::Hash
     }
 }
 
-/// The theorems the elaboration added (in `after`, added on this branch after `before`'s last
-/// constant), oldest first: auxiliary lemmas (`mkAuxTheorem`'s `_proof_i`, simp's `_simp_i_j`,
-/// abel's `_abel_i`). Realized reserved names are left to the recorded realizations, which
-/// make them again; any other kind of added declaration (an auxiliary definition, a matcher)
-/// is not stored.
+/// The theorems the elaboration added that an entry must replay (auxiliary lemmas: `mkAuxTheorem`'s
+/// `_proof_i`, simp's `_simp_i_j`, abel's `_abel_i`), oldest first. v4.35.0's `Environment`
+/// records no generation at which each constant was added (v4.36's `constGen`/`constAddedGens`),
+/// so they cannot be listed, and no entry is stored: on v4.35.0 the cache only misses.
 fn added_theorems(
-    before: &lean_types::lean::environment::LeanEnvironment,
-    after: &lean_types::lean::environment::LeanEnvironment,
+    _before: &lean_types::lean::environment::LeanEnvironment,
+    _after: &lean_types::lean::environment::LeanEnvironment,
 ) -> Result<Vec<Aux>, &'static str> {
-    use lean_types::OptionApi as _;
-    use lean_types::lean::declaration::{
-        ConstantInfoView, ConstantValApi as _, TheoremValApi as _,
-    };
-    use lean_types::lean::environment::LeanEnvironmentApi as _;
-    let _ = (before, after);
-    let mut added: Vec<(u64, Name)> = {
-        use lean_obj::Value as _;
-        use slean_rt::containers::phash_map::PersistentHashMapExt as _;
-        let base = before.const_gen().to_u64().unwrap_or(u64::MAX);
-        let map =
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Nat>::cast_ref(
-                after.const_added_gens(),
-            );
-        map.foldl(Vec::new(), |mut acc, k, v| {
-            let g = v.to_u64().unwrap_or(u64::MAX);
-            if g > base {
-                acc.push((g, k.clone()));
-            }
-            acc
-        })
-    };
-    added.sort_by_key(|(g, _)| *g);
-    let mut out = Vec::new();
-    for (_, n) in added {
-        if crate::env::resolve_name::is_reserved_name(after.clone(), n.clone()) {
-            continue;
-        }
-        let info = crate::env::environment::find_q(after.clone(), n.clone(), true);
-        let Some(info) = info.get() else {
-            return Err("skip-aux-unknown");
-        };
-        match info.view() {
-            ConstantInfoView::ThmInfo { val } => {
-                let cv = val.to_constant_val();
-                out.push(Aux::Thm {
-                    name: n.clone(),
-                    lparams: cv.level_params().iter().cloned().collect(),
-                    ty: cv.r#type().clone(),
-                    val: val.value().clone(),
-                    side: thm_side(before, after, &n),
-                });
-            }
-            _ => return Err("skip-aux-kind"),
-        }
-    }
-    Ok(out)
+    Err("skip-no-added-generations")
 }
 
 /// The scratch kernel environment of [`Probe::kernel_precheck`]: `env`'s base plus the

@@ -1540,18 +1540,15 @@ pub fn main(
 }
 
 /// `withInPattern x` in `TermElabM`: `withOptions (·.set `_inPattern true) x` (CoreM's
-/// `withOptions`: the recording check, then `withOptionsUnrestricted`).
+/// `withOptions`: the options, `diag` and `maxRecDepth` set from them, the kernel's diagnostics
+/// switched when `diag` changes).
 fn with_in_pattern<T>(m: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> Result<T>) -> Result<T> {
     use crate::core::rt::CoreOps;
     use crate::core::rt::imports as core_lean;
     static IN_PATTERN: LeanLazy<Name> = LeanLazy::new(|| name_of(&["_inPattern"]));
     let core = m.inner().inner();
     let options = core.options().clone();
-    let options = if core.ctx().is_recording_deps() {
-        crate::env::globals::core_report_violation(options)
-    } else {
-        crate::data::data::options::set_bool(options, IN_PATTERN.get().clone(), true)
-    };
+    let options = crate::data::data::options::set_bool(options, IN_PATTERN.get().clone(), true);
     let flags = core_lean::option_flags_of_options(&options);
     let diag = flags & crate::core::rt::core_m::OPTION_FLAG_DIAG != 0;
     if core_lean::kernel_is_diagnostics_enabled(&m.inner().inner().env()) != diag {

@@ -487,25 +487,19 @@ pub(crate) fn empty_mctx() -> lean_types::lean::metavar_context::MetavarContext 
     use lean_types::lean::metavar_context::{MetavarContext, MetavarContextApi};
     use slean_rt::containers::phash_map::PersistentHashMapExt;
     let zero = || lean_obj::Nat::from_u64(0);
-    // v4.36 alone has the `synthNormMemo` slot; v4.37 dropped it.
-
-    {
-        use lean_types::lean::metavar_context::{SynthNormMemoSlot, SynthNormMemoSlotApi};
-        MetavarContext::mk(
-            zero(),
-            zero(),
-            zero(),
-            zero(),
-            PersistentHashMapExt::empty(),
-            PersistentHashMapExt::empty(),
-            PersistentHashMapExt::empty(),
-            PersistentHashMapExt::empty(),
-            PersistentHashMapExt::empty(),
-            PersistentHashMapExt::empty(),
-            PersistentHashMapExt::empty(),
-            SynthNormMemoSlot::mk(lean_types::Option::none()),
-        )
-    }
+    MetavarContext::mk(
+        zero(),
+        zero(),
+        zero(),
+        zero(),
+        PersistentHashMapExt::empty(),
+        PersistentHashMapExt::empty(),
+        PersistentHashMapExt::empty(),
+        PersistentHashMapExt::empty(),
+        PersistentHashMapExt::empty(),
+        PersistentHashMapExt::empty(),
+        PersistentHashMapExt::empty(),
+    )
 }
 
 /// `throwError msg` in `CommandElabM`: `throw (.error (← getRef) (← addMessageContext msg))`, its

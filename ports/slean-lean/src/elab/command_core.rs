@@ -115,17 +115,8 @@ pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> 
         info.lazy_assignment().clone(),
         ::lean_obj::retype(crate::data::data::persistent_array::empty()),
     );
-    let recorded_deps: Obj = lean_types::compat::recorded_deps_mk(
-        LArray::new(),
-        crate::lean_globals::lean::data::options::EMPTY
-            .get()
-            .clone(),
-        LArray::new(),
-        Nat::small(0),
-        Nat::small(0),
-        Nat::small(0),
-    )
-    .into_obj();
+    // v4.35.0's `Core.State` has no `recordedDeps` (`core_state_mk` ignores the argument).
+    let recorded_deps: Obj = Obj::boxed(0);
     let core_state = lean_types::compat::core_state_mk(
         env,
         s.next_macro_scope().clone(),
