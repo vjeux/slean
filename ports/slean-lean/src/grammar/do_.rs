@@ -720,6 +720,7 @@ pub fn term_nested_action() -> Parser {
 }
 
 /// `Lean.Parser.Term.doForInvariant`
+#[lean_obj::lean_export("Lean.Parser.Term.doForInvariant", module = "Lean.Parser.Do")]
 pub fn term_do_for_invariant() -> Parser {
     crate::parser::safe::entries::with_cache(name(&["Lean", "Parser", "Term", "doForInvariant"]),
         crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new(

@@ -12901,7 +12901,6 @@ lean_obj::lean_module_init! {
     }
     "Lean.Parser.Do" {
         imports ["Lean.Parser.Term"];
-        globals [l_Lean_Parser_Term_doForInvariant];
         steps [
             init l___private_Lean_Parser_Do_0__Lean_Parser_initFn_00___x40_Lean_Parser_Do_3778045372____hygCtx___hyg_2_,
             init l___private_Lean_Parser_Do_0__Lean_Parser_initFn_00___x40_Lean_Parser_Do_1779894534____hygCtx___hyg_2_,
@@ -13003,7 +13002,7 @@ lean_obj::lean_module_init! {
             builtin l___private_Lean_Parser_Do_0__Lean_Parser_Term_doUnless___regBuiltin_Lean_Parser_Term_doUnless_formatter__7 "Lean.Parser.Term.doUnless.formatter" Declare,
             builtin l___private_Lean_Parser_Do_0__Lean_Parser_Term_doUnless___regBuiltin_Lean_Parser_Term_doUnless_parenthesizer__11 "Lean.Parser.Term.doUnless.parenthesizer" Declare,
             exported l_Lean_Parser_Term_doForDecl,
-            constant l_Lean_Parser_Term_doForInvariant "Lean.Parser.Term.doForInvariant",
+            exported l_Lean_Parser_Term_doForInvariant,
             exported l_Lean_Parser_Term_doFor,
             builtin l___private_Lean_Parser_Do_0__Lean_Parser_Term_doFor___regBuiltin_Lean_Parser_Term_doFor__1 "Lean.Parser.Term.doFor" Declare,
             builtin l___private_Lean_Parser_Do_0__Lean_Parser_Term_doFor___regBuiltin_Lean_Parser_Term_doFor_docString__3 "Lean.Parser.Term.doFor" DocString,
