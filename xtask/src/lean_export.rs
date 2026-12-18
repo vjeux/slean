@@ -2453,7 +2453,8 @@ fn walk_imports(
 /// one is no C argument): their number, and each one's ownership, so that no import borrows what
 /// its callee consumes (a double free) or hands over what it only borrows (a leak). A `pap`'s
 /// callee takes `arity` owned objects. Returns how many items were checked (an item whose symbol
-/// no Lean module of `env` declares, a runtime C function, is not) and the mismatches.
+/// no Lean module of `env` declares, a runtime C function, is not) and the mismatches, among
+/// them every item whose symbol is Lean's mangling (`l_…`) of no declaration of `env`.
 pub(crate) fn check_imports(
     root: &Path,
     env: &slean_ir::fileenv::FileEnv,
@@ -2507,6 +2508,17 @@ pub(crate) fn check_imports(
     let mut checked = 0;
     for s in &sites {
         let Some(ps) = params.get(&s.symbol) else {
+            // spec 016 FR16: Lean's mangling (`l_…`, private names included) names a declaration:
+            // one no Lean module declares is a stale import (a `_redArg` form or a lambda the
+            // version no longer compiles), which would otherwise fail only at link time
+            if s.symbol.starts_with("l_") {
+                errors.push(format!(
+                    "{}:{}: import of {}: no Lean module declares it",
+                    s.file.display(),
+                    s.line,
+                    s.symbol
+                ));
+            }
             continue;
         };
         checked += 1;
