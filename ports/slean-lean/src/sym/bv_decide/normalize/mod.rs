@@ -3,7 +3,9 @@
 
 pub mod apply_control_flow;
 pub mod basic;
+pub mod int_to_bit_vec;
 pub mod simproc;
+pub mod type_analysis;
 
 // ----- `Lean/Meta/Tactic/BVDecide/Normalize.lean` (Copyright (c) 2024 Lean FRO, LLC, Apache
 // 2.0): `bv_normalize`, the preprocessing of `bv_decide` (a reduced Bitwuzla preprocessor with
