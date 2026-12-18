@@ -374,11 +374,11 @@ fn empty_state() -> lean_types::lean::meta::tactic::bv_decide::reflect::basic::S
 /// `M.run x hypotheses`: `x` over the hypotheses (their types shared), from the empty state.
 pub fn m_run<R>(
     s: &mut SymM<'_>,
-    hypotheses: &LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp>,
+    hypotheses: &LArray<lean_types::lean::meta::tactic::bv_decide::reflect::basic::Hyp>,
     x: impl FnOnce(&mut ReifyM<'_>) -> Res<R>,
 ) -> Res<R> {
     use lean_obj::monad::{Layer, MonadHandle};
-    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypApi;
+    use lean_types::lean::meta::tactic::bv_decide::reflect::basic::HypApi;
     use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{Context, ContextApi};
     let mut hyps = Vec::with_capacity(hypotheses.len());
     for hyp in hypotheses.iter() {
@@ -465,7 +465,7 @@ fn update_atoms_assignment(m: &mut ReifyM<'_>) -> Res<Expr> {
 pub fn entry_m_run(
     s: &mut SymM<'_>,
     x: lean_obj::Obj,
-    hypotheses: LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp>,
+    hypotheses: LArray<lean_types::lean::meta::tactic::bv_decide::reflect::basic::Hyp>,
 ) -> Res<lean_obj::Obj> {
     m_run(s, &hypotheses, |m| {
         lean_obj::closure::Closure::from_obj(x)
@@ -857,7 +857,7 @@ pub(crate) fn with_bv_logical_cache(
 /// `M.getHyps`: the hypotheses being reflected.
 pub fn get_hyps(
     m: &mut ReifyM<'_>,
-) -> LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp> {
+) -> LArray<lean_types::lean::meta::tactic::bv_decide::reflect::basic::Hyp> {
     use lean_types::lean::meta::tactic::bv_decide::reflect::basic::ContextApi;
     m.ctx().hypotheses().clone()
 }
@@ -897,4 +897,193 @@ pub fn entry_simplify_binary_proof(
     sproof: lean_types::Option<Expr>,
 ) -> lean_types::Option<lean_types::Prod<Expr, Expr>> {
     entry_simplify_binary_proof_prime(mk_refl.clone(), fst, fproof, mk_refl, snd, sproof)
+}
+
+// ---------------------------------------------------------------------------------------------
+// v4.34.1's `Normalize.Hyp`, `HypSource` and `Target` (`Normalize/Basic.lean`), which v4.33.1's
+// Normalize.Basic does not have: their instances and the bridge from v4.33.1's `bvNormalize`,
+// kept for the v4.34.1 Reflect, Prover, Main, Counterexample and frontend code here until their
+// v4.33.1 ports replace it.
+
+use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
+    Hyp, HypApi, HypSource, HypSourceApi, HypSourceView, Target, TargetView,
+};
+
+/// `Target.mvarId target`.
+pub fn target_mvar_id(t: &Target) -> lean_types::lean::expr::MVarId {
+    match t.view() {
+        TargetView::MvarIdTarget { mvar } => mvar.clone(),
+        TargetView::GrindTarget { goal } => {
+            use lean_types::lean::meta::tactic::grind::types::GoalApi;
+            goal.mvar_id().clone()
+        }
+        TargetView::_Phantom(..) => unreachable!(),
+    }
+}
+
+/// `Target.mvarId target`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Target.mvarId", boxed)]
+pub fn entry_target_mvar_id(t: &Target) -> lean_types::lean::expr::MVarId {
+    target_mvar_id(t)
+}
+
+/// The propositions of `goal`'s local context as hypotheses (v4.34.1's `collectTargetHyps` for
+/// an `MVarId` target): name, type (`instantiateMVars`), the free variable, `.lctx`.
+pub fn goal_hyps(
+    m: &mut lean_types::monad::MetaM<'_>,
+    goal: &lean_types::lean::expr::MVarId,
+) -> Res<LArray<Hyp>> {
+    use crate::meta::basic::MetaOps;
+    m.with_mvar_context(goal, |m| {
+        let mut hyps = Vec::new();
+        for fvar in crate::meta::tactic_util::get_prop_hyps(m)? {
+            let name = crate::meta::meta_basic::exports::fvar_id_get_user_name(m, fvar.clone())?;
+            let ty = crate::meta::meta_basic::exports::fvar_id_get_type(m, fvar.clone())?;
+            let ty = m.instantiate_mvars(ty);
+            hyps.push(Hyp::mk(
+                name,
+                ty,
+                Expr::fvar(fvar.clone()),
+                HypSource::lctx(fvar),
+            ));
+        }
+        Ok(LArray::from_vec(hyps))
+    })
+}
+
+/// v4.33.1's `bvNormalize` on the target's goal: `None` when the preprocessing closed it, else
+/// the new goal and its hypotheses.
+pub fn normalize_target(
+    m: &mut lean_types::monad::MetaM<'_>,
+    target: &Target,
+    cfg: &lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig,
+) -> Res<Option<(lean_types::lean::expr::MVarId, LArray<Hyp>)>> {
+    let Some(goal) =
+        crate::sym::bv_decide::normalize::bv_normalize(m, target_mvar_id(target), cfg)?
+    else {
+        return Ok(None);
+    };
+    let hyps = goal_hyps(m, &goal)?;
+    Ok(Some((goal, hyps)))
+}
+
+/// `instToMessageDataHypSource.stripFlatten s`.
+pub fn hyp_source_strip_flatten(s: &HypSource) -> HypSource {
+    let mut s = s.clone();
+    loop {
+        let next = match s.view() {
+            HypSourceView::AndFlattened { s: inner } => inner.clone(),
+            _ => return s,
+        };
+        s = next;
+    }
+}
+
+/// `instToMessageDataHypSource.go s`.
+pub fn hyp_source_msg(s: &HypSource) -> crate::core::rt::message::MessageData {
+    use crate::core::rt::message::{MessageData, of_expr, of_str};
+    let c = MessageData::compose;
+    match s.view() {
+        HypSourceView::Lctx { fvar } => {
+            c(of_str("assumption "), of_expr(&Expr::fvar(fvar.clone())))
+        }
+        HypSourceView::EnumDomain { n } => c(
+            of_str("enum domain size lemma for "),
+            crate::data::vocab::message::message_of_name(n.clone()),
+        ),
+        HypSourceView::StructureProjection { e } => {
+            c(of_str("structure lemma projection: "), of_expr(e))
+        }
+        HypSourceView::AndFlattened { s } => c(
+            of_str("and flattening from "),
+            hyp_source_msg(&hyp_source_strip_flatten(s)),
+        ),
+        HypSourceView::Grind => of_str("grind state"),
+        _ => unreachable!(),
+    }
+}
+
+/// `instToMessageDataHypSource.go s`.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHypSource.go")]
+pub fn entry_hyp_source_msg(s: HypSource) -> crate::core::rt::message::MessageData {
+    hyp_source_msg(&s)
+}
+
+/// `instToMessageDataHypSource.stripFlatten s`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHypSource.stripFlatten",
+    boxed
+)]
+pub fn entry_hyp_source_strip_flatten(s: &HypSource) -> HypSource {
+    hyp_source_strip_flatten(s)
+}
+
+lean_obj::import! {
+    /// `instToMessageDataHypSource.go`, as the instance holds it.
+    pap fn hyp_source_go_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Tactic_BVDecide_Normalize_instToMessageDataHypSource_go" / 1;
+    /// `instBEqHyp._lam_0`.
+    pap fn beq_hyp_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHyp___lam__0___boxed" / 2;
+    /// `instHashableHyp._lam_0`.
+    pap fn hashable_hyp_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHyp___lam__0___boxed" / 1;
+    /// `instToMessageDataHyp._lam_0`.
+    pap fn to_message_data_hyp_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Meta_Tactic_BVDecide_Normalize_instToMessageDataHyp___lam__0" / 1;
+}
+
+/// `instance : ToMessageData HypSource`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHypSource",
+    module = "Lean.Meta.Tactic.BVDecide.Normalize.Basic"
+)]
+pub fn inst_to_message_data_hyp_source() -> lean_obj::Obj {
+    hyp_source_go_pap().into_obj()
+}
+
+/// `instBEqHyp._lam_0`: hypotheses are equal when their types are.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instBEqHyp._lam_0", boxed)]
+pub fn beq_hyp(lhs: &lean_obj::Obj, rhs: &lean_obj::Obj) -> u8 {
+    let (lhs, rhs) = (Hyp::cast_ref(lhs), Hyp::cast_ref(rhs));
+    slean_leanobj::expr_eq::expr_eqv(lhs.r#type(), rhs.r#type()) as u8
+}
+
+/// `instance : BEq Hyp`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.instBEqHyp",
+    module = "Lean.Meta.Tactic.BVDecide.Normalize.Basic"
+)]
+pub fn inst_beq_hyp() -> lean_obj::Obj {
+    beq_hyp_pap().into_obj()
+}
+
+/// `instHashableHyp._lam_0`: the type's hash.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instHashableHyp._lam_0", boxed)]
+pub fn hash_hyp(hyp: &lean_obj::Obj) -> u64 {
+    let hyp = Hyp::cast_ref(hyp);
+    crate::data::vocab::expr::hash(hyp.r#type())
+}
+
+/// `instance : Hashable Hyp`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.instHashableHyp",
+    module = "Lean.Meta.Tactic.BVDecide.Normalize.Basic"
+)]
+pub fn inst_hashable_hyp() -> lean_obj::Obj {
+    hashable_hyp_pap().into_obj()
+}
+
+/// `instToMessageDataHyp._lam_0`: the type.
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHyp._lam_0")]
+pub fn to_message_data_hyp(hyp: lean_obj::Obj) -> crate::core::rt::message::MessageData {
+    crate::core::rt::message::of_expr(Hyp::from_obj(hyp).r#type())
+}
+
+/// `instance : ToMessageData Hyp`.
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.instToMessageDataHyp",
+    module = "Lean.Meta.Tactic.BVDecide.Normalize.Basic"
+)]
+pub fn inst_to_message_data_hyp() -> lean_obj::Obj {
+    to_message_data_hyp_pap().into_obj()
 }
