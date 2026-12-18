@@ -297,6 +297,9 @@ fn mk_forall_fvars<C: ArenaCtx>(
     nondep: &[bool],
     e: ExprId,
 ) -> R<ExprId> {
+    // `abstractRange` runs `elimMVarDeps` on the body, binder types and values: the assigned
+    // expression metavariables instantiated ([`crate::elim_inst`]).
+    let e = crate::elim_inst(chk, e);
     let mut r = chk.abstract_fvars(e, xs);
     for i in (0..xs.len()).rev() {
         let Some(d) = chk.local_decl(xs[i]) else {
@@ -305,7 +308,9 @@ fn mk_forall_fvars<C: ArenaCtx>(
         match d.value {
             Some(v) => {
                 if crate::assign::has_loose_bvar(chk, r, 0) {
-                    let ty = chk.abstract_fvars(d.ty, &xs[..i]);
+                    let ty = crate::elim_inst(chk, d.ty);
+                    let ty = chk.abstract_fvars(ty, &xs[..i]);
+                    let v = crate::elim_inst(chk, v);
                     let v = chk.abstract_fvars(v, &xs[..i]);
                     r = chk.st.mk_let(d.name, ty, v, r, nondep[i]);
                 } else {
@@ -314,6 +319,7 @@ fn mk_forall_fvars<C: ArenaCtx>(
             }
             None => {
                 let ty = crate::assign::head_beta(chk, d.ty);
+                let ty = crate::elim_inst(chk, ty);
                 let ty = chk.abstract_fvars(ty, &xs[..i]);
                 r = chk.st.mk_pi(d.name, ty, r, d.bi);
             }
