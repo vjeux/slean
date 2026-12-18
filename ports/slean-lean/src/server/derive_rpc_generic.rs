@@ -191,7 +191,7 @@ pub fn diagnostic_with_dec(inst: RpcEncodable<Obj>, j: Json, st: &RpcObjectStore
 /// The packet's derived `toJson` (its fields: each `DiagnosticWith` field's JSON, `Option Json`
 /// for an `Option` field): `range`, the options, `message`, the rest.
 #[lean_obj::lean_export(
-    "Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.InteractiveDiagnostic.3833933514._hygCtx._hyg.58",
+    "Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.InteractiveDiagnostic.3833933514._hygCtx._hyg.61",
     boxed
 )]
 pub fn diagnostic_packet_to_json(p: &lean_types::lean::widget::interactive_diagnostic::_2) -> Json {
@@ -329,7 +329,7 @@ pub fn strict_or_lazy_dec(
 
 /// The packet's derived `toJson`: `{"strict": j}` or `{"lazy": j}`.
 #[lean_obj::lean_export(
-    "Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.InteractiveDiagnostic.29703178._hygCtx._hyg.38",
+    "Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.InteractiveDiagnostic.29703178._hygCtx._hyg.41",
     boxed
 )]
 pub fn strict_or_lazy_packet_to_json(

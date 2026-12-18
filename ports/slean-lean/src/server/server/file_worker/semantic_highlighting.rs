@@ -1220,11 +1220,6 @@ impl MarkdownTokens {
     }
 }
 
-lean_obj::import! {
-    fn markdown_parse_document(s: Slice, indent: &Nat, extensions: bool, external_refs: &Obj) -> LArray<Block> =
-        "l_Lean_Markdown_parseDocument";
-}
-
 /// `Lean.Server.FileWorker.collectMarkdownTokens text startPos endPos indent`: the tokens of the
 /// Markdown docstring between `startPos` and `endPos`. Markup syntax (emphasis delimiters, `#`,
 /// `>`, list markers, fences) is `keyword` with the `markupSyntax` modifier, URLs `markupUrl`,
@@ -1262,12 +1257,13 @@ fn markdown_tokens(
         StringPos::mk(start_pos.clone()),
         StringPos::mk(end_pos),
     );
-    use slean_rt::containers::hash_map::HashMapExt as _;
+    // `{}`: `emptyWithCapacity 8` (string keys hash through their instances, so the raw map).
     let external_refs = lean_types::lean_std::data::hash_map::basic::HashMap::<
-        lean_types::init::prelude::Name,
-        Obj,
-    >::empty();
-    let blocks = markdown_parse_document(slice, indent, false, external_refs.as_obj());
+        lean_obj::LString,
+        lean_types::lean::data::markdown::inline::ExternalRef,
+    >::from_obj(slean_rt::containers::hash_map::raw::empty(8));
+    let blocks =
+        crate::data::data::markdown::parser::parse_document(slice, indent, false, &external_refs);
     let mut tokens = MarkdownTokens {
         start: start_pos.byte_idx().clone(),
         out: Vec::new(),
