@@ -1762,7 +1762,7 @@ pub mod startup {
 pub mod lean_consts {
     use lean_obj::cst::{boxed, ctor, obj};
     lean_obj::import! {
-        fn f_l_instmonadeio_redarg() -> lean_obj::Obj = "l_instMonadEIO___redArg";
+        fn f_l_instmonadeio(a0: lean_obj::Obj) -> lean_obj::Obj = "l_instMonadEIO";
         fn f_l_statereft_x27_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
         pap fn p_l_lean_core_instmonadcorem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__0___boxed" / 5;
         pap fn p_l_lean_core_instmonadcorem_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__1___boxed" / 7;
@@ -1876,7 +1876,7 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Doc.partMarkdown._redArg._closed_0._boxed_const_1", module = "Lean.DocString.Markdown")] pub c_l_lean_doc_partmarkdown_redarg_closed_0_boxed_const_1 "Lean.Doc.partMarkdown._redArg._closed_0._boxed_const_1" = { let x_1 = 35u32; boxed(x_1 as usize) } }
     lean_obj::lean_const! { pub(crate) c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_1 "_private.Lean.DocString.Markdown.0.Lean.Doc.inlineMarkdown._redArg._closed_1" = {
-        let x_1 = f_l_instmonadeio_redarg();
+        let x_1 = f_l_instmonadeio(boxed(0));
         f_l_statereft_x27_instmonad_redarg(x_1.clone())
     } }
     lean_obj::lean_const! { pub(crate) c_l_private_lean_docstring_markdown_0_lean_doc_inlinemarkdown_redarg_closed_2 "_private.Lean.DocString.Markdown.0.Lean.Doc.inlineMarkdown._redArg._closed_2" = {

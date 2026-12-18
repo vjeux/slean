@@ -74,7 +74,7 @@ static INHABITED_DELAB: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
 });
 
 /// `instInhabitedDelabM`: `default := throw default` (`.error .missing default`).
-#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.instInhabitedDelabM", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.instInhabitedDelabM", erased = [0])]
 pub fn inst_inhabited_delab_m() -> Obj {
     INHABITED_DELAB.get().clone()
 }

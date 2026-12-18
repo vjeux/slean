@@ -9,13 +9,13 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 
 lean_types::lean_items! {
 /// `Lean.Compiler.LCNF.instInhabitedDeclExt`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedDeclExt", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedDeclExt", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_decl_ext<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDDECLEXT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedSigExt`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedSigExt", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedSigExt", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_sig_ext<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDSIGEXT___CLOSED__0.get().clone();
     x_2

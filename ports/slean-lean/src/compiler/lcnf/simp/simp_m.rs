@@ -562,7 +562,7 @@ pub mod entries {
 pub mod lean_consts {
     use lean_obj::cst::{boxed, ctor, obj};
     lean_obj::import! {
-        fn f_l_instmonadeio_redarg() -> lean_obj::Obj = "l_instMonadEIO___redArg";
+        fn f_l_instmonadeio(a0: lean_obj::Obj) -> lean_obj::Obj = "l_instMonadEIO";
         fn f_l_readert_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_ReaderT_instMonad___redArg";
         fn f_l_statereft_x27_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
         pap fn p_l_lean_compiler_lcnf_instmonadcompilerm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_instMonadCompilerM___lam__0___boxed" / 7;
@@ -578,7 +578,7 @@ pub mod lean_consts {
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.Simp.instMonadSimpM", module = "Lean.Compiler.LCNF.Simp.SimpM")] pub c_l_lean_compiler_lcnf_simp_instmonadsimpm "Lean.Compiler.LCNF.Simp.instMonadSimpM" = {
-        let v82_x_1 = f_l_instmonadeio_redarg();
+        let v82_x_1 = f_l_instmonadeio(boxed(0));
         let x_1 = f_l_statereft_x27_instmonad_redarg(v82_x_1.clone());
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
         let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();

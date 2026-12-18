@@ -27,13 +27,13 @@ pub fn part_cast(x: &Part<Obj, Obj, Obj>) -> Part<Obj, Obj, Obj> {
 }
 
 /// `Inline.empty`: `.concat #[]`.
-#[lean_obj::lean_export("Lean.Doc.Inline.empty", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Doc.Inline.empty", erased = [0])]
 pub fn inline_empty() -> Inline<Obj> {
     Inline::concat(LArray::from_vec(Vec::new()))
 }
 
 /// `Block.empty`: `.concat #[]`.
-#[lean_obj::lean_export("Lean.Doc.Block.empty", erased = [0, 1], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Doc.Block.empty", erased = [0, 1])]
 pub fn block_empty() -> Block<Obj, Obj> {
     Block::concat(LArray::from_vec(Vec::new()))
 }

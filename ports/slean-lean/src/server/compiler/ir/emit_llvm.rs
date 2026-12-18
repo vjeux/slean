@@ -220,7 +220,7 @@ pub struct M {
 
 /// `instInhabitedM`: `default := throw "Error: inhabitant"` (an `M` action: state reference,
 /// context, world).
-#[lean_obj::lean_export("Lean.IR.EmitLLVM.instInhabitedM", erased = [1], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.IR.EmitLLVM.instInhabitedM", erased = [1], boxed)]
 pub fn inst_inhabited_m(_llvmctx: usize) -> lean_types::init::prelude::Inhabited<Obj> {
     use lean_types::init::prelude::{Except, ExceptApi as _};
     let act = crate::server::support::closure_fn(3, |_| {

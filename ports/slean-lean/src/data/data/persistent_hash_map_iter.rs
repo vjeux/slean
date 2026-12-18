@@ -121,7 +121,7 @@ fn step_obj(it: Obj) -> Obj {
 }
 
 /// `instance : Iterator (Zipper α β) Id (α × β)`: its step function, `Zipper.step`.
-#[lean_obj::lean_export("Lean.PersistentHashMap.instIterator", erased = [0, 1], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.PersistentHashMap.instIterator", erased = [0, 1])]
 pub fn inst_iterator() -> Obj {
     crate::data::data::lsp::closure_fn(1, |mut args| step_obj(args.remove(0))).into_obj()
 }
@@ -221,7 +221,7 @@ pub fn zipper_measure(z: Zipper<Obj, Obj>) -> Nat {
 }
 
 /// `instFinitenessRelation` (private): its relation and proofs are erased.
-#[lean_obj::lean_export("_private.Lean.Data.Iterators.Producers.PersistentHashMap.0.Lean.PersistentHashMap.instFinitenessRelation", erased = [0, 1], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("_private.Lean.Data.Iterators.Producers.PersistentHashMap.0.Lean.PersistentHashMap.instFinitenessRelation", erased = [0, 1])]
 pub fn inst_finiteness_relation() -> Obj {
     Obj::boxed(0)
 }

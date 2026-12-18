@@ -7044,7 +7044,7 @@ mod term_monad_paps {
 
     lean_obj::import! {
         pub pap fn reader_t_lift() -> lean_obj::closure::Closure =
-            "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+            "l_ReaderT_instMonadLift___lam__0___boxed" / 3;
     }
 }
 
@@ -7451,8 +7451,8 @@ pub mod lean_consts {
         pap fn p_l_lean_elab_term_usetracesynthmsg_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_useTraceSynthMsg___lam__1___boxed" / 1;
         pap fn p_l_lean_elab_term_usetracesynthmsg_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_useTraceSynthMsg___lam__2___boxed" / 2;
         pap fn p_l_lean_language_snapshottree_transform_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Language_SnapshotTree_transform___boxed" / 2;
-        pap fn p_l_readert_instmonadfunctor_redarg_lam_0_0() -> lean_obj::closure::Closure = "l_ReaderT_instMonadFunctor___redArg___lam__0" / 4;
-        pap fn p_l_readert_instmonadlift_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+        pap fn p_l_readert_instmonadfunctor_redarg_lam_0_0() -> lean_obj::closure::Closure = "l_ReaderT_instMonadFunctor___lam__0" / 4;
+        pap fn p_l_readert_instmonadlift_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___lam__0___boxed" / 3;
         pap fn p_l_statereft_x27_instmonadfunctor_aux_1_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_instMonadFunctor___aux__1___boxed" / 7;
         pap fn p_l_statereft_x27_lift_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_lift___boxed" / 6;
     }

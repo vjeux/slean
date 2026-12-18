@@ -39,7 +39,7 @@ static DEFAULT_EXCEPTION: LeanLazy<Exception> = LeanLazy::new(|| {
 
 /// `instInhabitedCommandElabM : Inhabited (CommandElabM α) := ⟨throw default⟩`: an action
 /// throwing `Exception.error .missing default`.
-#[lean_obj::lean_export("Lean.Elab.Command.instInhabitedCommandElabM", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Elab.Command.instInhabitedCommandElabM", erased = [0])]
 pub fn inst_inhabited_command_elab_m() -> Inhabited<Obj> {
     let act = Closure::from_monadic_fn_with::<CommandFamily>(
         vec![DEFAULT_EXCEPTION.get().clone().into_obj()],
@@ -89,7 +89,7 @@ mod dict_imports {
 
     lean_obj::import! {
         /// `instMonadEIO._redArg`.
-        pub fn inst_monad_eio() -> lean_obj::Obj = "l_instMonadEIO___redArg";
+        pub fn inst_monad_eio(a0: lean_obj::Obj) -> lean_obj::Obj = "l_instMonadEIO";
     }
 
     lean_obj::import! {
@@ -110,8 +110,9 @@ mod dict_imports {
 
 /// `StateRefT' Command.State (EIO Exception)`'s monad, whose functor and applicative operations
 /// `ReaderT` lifts.
-static BASE_MONAD: LeanLazy<Obj> =
-    LeanLazy::new(|| dict_imports::state_ref_inst_monad(dict_imports::inst_monad_eio()));
+static BASE_MONAD: LeanLazy<Obj> = LeanLazy::new(|| {
+    dict_imports::state_ref_inst_monad(dict_imports::inst_monad_eio(lean_obj::Obj::boxed(0)))
+});
 
 /// `instMonadCommandElabM := let i := inferInstanceAs (Monad CommandElabM); { pure := i.pure,
 /// bind := i.bind }`: `ReaderT`'s functor and applicative operations over the base monad, with

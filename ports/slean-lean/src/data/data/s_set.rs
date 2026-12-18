@@ -68,7 +68,7 @@ pub fn list_to_s_set(beq: BEq<Obj>, hash: Hashable<Obj>, es: List<Obj>) -> Obj {
 
 /// `SSet.instInhabited`: `inferInstanceAs (Inhabited (SMap ..))`, the empty map (`SMap`'s `{}`,
 /// a closed term in compiled Lean: built once, persistent).
-#[lean_obj::lean_export("Lean.SSet.instInhabited", erased = [0], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.SSet.instInhabited", erased = [0], boxed)]
 pub fn inst_inhabited(beq: &BEq<Obj>, hash: &Hashable<Obj>) -> Obj {
     static EMPTY: std::sync::OnceLock<lean_obj::Shared<Obj>> = std::sync::OnceLock::new();
     EMPTY
@@ -78,7 +78,7 @@ pub fn inst_inhabited(beq: &BEq<Obj>, hash: &Hashable<Obj>) -> Obj {
 }
 
 /// `SSet.instInhabited._aux_1`, the instance's value.
-#[lean_obj::lean_export("Lean.SSet.instInhabited._aux_1", erased = [0], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.SSet.instInhabited._aux_1", erased = [0], boxed)]
 pub fn inst_inhabited_aux_1(beq: &BEq<Obj>, hash: &Hashable<Obj>) -> Obj {
     inst_inhabited(beq, hash)
 }

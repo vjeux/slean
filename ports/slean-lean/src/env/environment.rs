@@ -4902,7 +4902,7 @@ pub fn ipee_lam_2(_env: &Obj, _s: &Obj) -> Obj {
     .into_obj()
 }
 /// `instInhabitedPersistentEnvExtension`: the default extension, its functions the original's.
-#[lean_obj::lean_export("Lean.instInhabitedPersistentEnvExtension", erased = [0, 1, 2], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.instInhabitedPersistentEnvExtension", erased = [0, 1, 2], boxed)]
 pub fn inst_inhabited_persistent_env_extension(
     _inst: &lean_types::init::prelude::Inhabited<Obj>,
 ) -> lean_types::init::prelude::Inhabited<PersistentEnvExtension<Obj, Obj, Obj>> {

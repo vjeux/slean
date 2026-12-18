@@ -9,14 +9,14 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 
 lean_types::lean_items! {
 /// `Lean.Compiler.LCNF.instInhabitedCacheExtension`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedCacheExtension", erased = [0, 1], boxed, red_arg(void), red_arg_boxed, types(x2 = "&lean_types::init::prelude::BEq<lean_obj::Obj>", x3 = "&lean_types::init::prelude::Hashable<lean_obj::Obj>"))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedCacheExtension", erased = [0, 1], boxed, types(x2 = "&lean_types::init::prelude::BEq<lean_obj::Obj>", x3 = "&lean_types::init::prelude::Hashable<lean_obj::Obj>"))]
 pub fn lean_compiler_lcnf_inst_inhabited_cache_extension<A3: lean_obj::Value, A4: lean_obj::Value>(_x_3: &A3,
         _x_4: &A4) -> lean_obj::Obj {
     let x_5: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDCACHEEXTENSION_DEFAULT___REDARG___CLOSED__0.get().clone();
     x_5
 }
 /// `Lean.Compiler.LCNF.instInhabitedCacheExtension.default`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedCacheExtension.default", erased = [0, 1], boxed, red_arg(void), red_arg_boxed, types(x2 = "&lean_types::init::prelude::BEq<lean_obj::Obj>", x3 = "&lean_types::init::prelude::Hashable<lean_obj::Obj>"))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedCacheExtension.default", erased = [0, 1], boxed, types(x2 = "&lean_types::init::prelude::BEq<lean_obj::Obj>", x3 = "&lean_types::init::prelude::Hashable<lean_obj::Obj>"))]
 pub fn lean_compiler_lcnf_inst_inhabited_cache_extension_default<A3: lean_obj::Value, A4: lean_obj::Value>(_x_3: &A3,
         _x_4: &A4) -> lean_obj::Obj {
     let x_5: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDCACHEEXTENSION_DEFAULT___REDARG___CLOSED__0.get().clone();

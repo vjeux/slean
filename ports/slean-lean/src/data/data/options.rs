@@ -405,9 +405,7 @@ pub fn option_update_bool(opts: Options, name: Name, val: bool) -> Options {
 /// `getEmpty ()` (private): `Options.empty`.
 #[lean_obj::lean_export(
     "_private.Lean.Data.Options.0.Lean.Options.getEmpty",
-    symbol = "lean_options_get_empty",
-    red_arg(void),
-    red_arg_boxed
+    symbol = "lean_options_get_empty"
 )]
 pub fn get_empty(_u: Obj) -> Options {
     empty()

@@ -190,13 +190,13 @@ pub fn mod2_shift(i: usize, shift: usize) -> usize {
     i & shl(1, shift).wrapping_sub(1)
 }
 /// `mkEmptyArray`.
-#[lean_obj::lean_export("Lean.PersistentArray.mkEmptyArray", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.PersistentArray.mkEmptyArray", erased = [0])]
 pub fn mk_empty_array() -> LArray<Obj> {
     LArray::new()
 }
 /// `PersistentArray.empty`: a closed term in Lean, built once here and shared (an update copies
 /// it, as it copies Lean's).
-#[lean_obj::lean_export("Lean.PersistentArray.empty", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.PersistentArray.empty", erased = [0])]
 pub fn empty() -> PArr {
     static EMPTY: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
         PArr::mk(

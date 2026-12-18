@@ -470,7 +470,7 @@ fn map_m_in(inst: &Obj, f: &Obj, t: &Obj) -> Obj {
 }
 
 /// `instance : EmptyCollection (RBNode α β)`: `leaf`.
-#[lean_obj::lean_export("Lean.RBNode.instEmptyCollection", erased = [0, 1], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.RBNode.instEmptyCollection", erased = [0, 1])]
 pub fn inst_empty_collection() -> Obj {
     raw::leaf()
 }
@@ -478,24 +478,24 @@ pub fn inst_empty_collection() -> Obj {
 // ----- RBMap -----
 
 /// `mkRBMap α β cmp`.
-#[lean_obj::lean_export("Lean.mkRBMap", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.mkRBMap", erased = [0, 1], boxed)]
 pub fn mk_rb_map(_cmp: &Obj) -> Obj {
     let _cmp = Closure::cast_ref(_cmp);
     raw::leaf()
 }
 /// `RBMap.empty`.
-#[lean_obj::lean_export("Lean.RBMap.empty", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.RBMap.empty", erased = [0, 1], boxed)]
 pub fn empty(_cmp: &Obj) -> Obj {
     let _cmp = Closure::cast_ref(_cmp);
     raw::leaf()
 }
 /// `instance : EmptyCollection (RBMap α β cmp)`: `RBMap.empty`.
-#[lean_obj::lean_export("Lean.instEmptyCollectionRBMap", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.instEmptyCollectionRBMap", erased = [0, 1], boxed)]
 pub fn inst_empty_collection_rb_map(_cmp: &Obj) -> Obj {
     raw::leaf()
 }
 /// `instance : Inhabited (RBMap α β cmp)`: `∅`.
-#[lean_obj::lean_export("Lean.instInhabitedRBMap", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.instInhabitedRBMap", erased = [0, 1], boxed)]
 pub fn inst_inhabited_rb_map(_cmp: &Obj) -> Obj {
     raw::leaf()
 }

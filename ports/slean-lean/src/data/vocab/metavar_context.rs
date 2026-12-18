@@ -2645,7 +2645,7 @@ pub mod state_insts {
     }
 
     lean_obj::import! {
-        pap fn lift_t_lam_0() -> Closure = "l_instMonadLiftT___redArg___lam__0___boxed" / 2;
+        pap fn lift_t_lam_0() -> Closure = "l_instMonadLiftT___lam__0___boxed" / 2;
     }
 
     /// `instMonadMCtxStateMMetavarContext._closed_9`: `Id`'s monad, rebuilt from its lambdas once
@@ -2692,7 +2692,7 @@ pub mod state_insts {
         STATE_M.get().clone()
     }
     /// `instMonadMCtxStateRefT'MetavarContextST` (its `ω` erased).
-    #[lean_obj::lean_export("Lean.instMonadMCtxStateRefT'MetavarContextST", erased = [0], red_arg(void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.instMonadMCtxStateRefT'MetavarContextST", erased = [0])]
     pub fn inst_monad_mctx_state_ref_st() -> MonadMCtx<Obj> {
         STATE_REF_ST.get().clone()
     }
@@ -2874,9 +2874,9 @@ pub mod mk_binding_insts {
     }
 
     lean_obj::import! {
-        pap fn estate_lam_0() -> Closure = "l_EStateM_instMonad___redArg___lam__0" / 5;
-        pap fn estate_lam_1() -> Closure = "l_EStateM_instMonad___redArg___lam__1" / 5;
-        pap fn estate_lam_2() -> Closure = "l_EStateM_instMonad___redArg___lam__2" / 5;
+        pap fn estate_lam_0() -> Closure = "l_EStateM_instMonad___lam__0" / 5;
+        pap fn estate_lam_1() -> Closure = "l_EStateM_instMonad___lam__1" / 5;
+        pap fn estate_lam_2() -> Closure = "l_EStateM_instMonad___lam__2" / 5;
     }
 
     lean_obj::import! {

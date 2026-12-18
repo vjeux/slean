@@ -323,7 +323,7 @@ lean_obj::import! {
 }
 
 lean_obj::import! {
-    fn inst_monad_except_of_eio() -> Obj = "l_instMonadExceptOfEIO___redArg"();
+    fn inst_monad_except_of_eio(a0: Obj) -> Obj = "l_instMonadExceptOfEIO"(a0);
 }
 
 lean_obj::import! {
@@ -1692,9 +1692,9 @@ pub fn inst_monad_trace_of_monad_lift(
 }
 
 /// `instance : MonadAlwaysExcept ε (EIO ε)`.
-#[lean_obj::lean_export("Lean.instMonadAlwaysExceptEIO", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.instMonadAlwaysExceptEIO", erased = [0])]
 pub fn inst_monad_always_except_eio() -> MonadAlwaysExcept<Obj> {
-    MonadAlwaysExcept::from_obj(inst_monad_except_of_eio())
+    MonadAlwaysExcept::from_obj(inst_monad_except_of_eio(Obj::boxed(0)))
 }
 
 /// `instance [MonadAlwaysExcept ε m] : MonadAlwaysExcept ε (StateT σ m)`.
@@ -1782,7 +1782,7 @@ fn except_ok(res: &Obj) -> Option<Obj> {
 }
 
 /// `instance : ExceptToTraceResult ε Bool`: `.error`, `.ok true` a success, `.ok false` a failure.
-#[lean_obj::lean_export("Lean.instExceptToTraceResultBool", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.instExceptToTraceResultBool", erased = [0])]
 pub fn inst_except_to_trace_result_bool() -> ExceptToTraceResult<Obj, Obj> {
     except_to_trace_result_inst(|res| match except_ok(res) {
         None => TraceResult::Error,
@@ -1793,7 +1793,7 @@ pub fn inst_except_to_trace_result_bool() -> ExceptToTraceResult<Obj, Obj> {
 
 /// `instance : ExceptToTraceResult ε (Option α)`: `.error`, `.ok (some _)` a success, `.ok none` a
 /// failure.
-#[lean_obj::lean_export("Lean.instExceptToTraceResultOption", erased = [0, 1], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.instExceptToTraceResultOption", erased = [0, 1])]
 pub fn inst_except_to_trace_result_option() -> ExceptToTraceResult<Obj, Obj> {
     except_to_trace_result_inst(|res| match except_ok(res) {
         None => TraceResult::Error,
@@ -1804,7 +1804,7 @@ pub fn inst_except_to_trace_result_option() -> ExceptToTraceResult<Obj, Obj> {
 
 /// `instance : ExceptToTraceResult ε Expr`: `.error`, `.ok e` a failure when `e` has a synthetic
 /// sorry, else a success.
-#[lean_obj::lean_export("Lean.instExceptToTraceResultExpr", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.instExceptToTraceResultExpr", erased = [0])]
 pub fn inst_except_to_trace_result_expr() -> ExceptToTraceResult<Obj, Obj> {
     except_to_trace_result_inst(|res| match except_ok(res) {
         None => TraceResult::Error,
@@ -1821,7 +1821,7 @@ pub fn inst_except_to_trace_result_expr() -> ExceptToTraceResult<Obj, Obj> {
 }
 
 /// `instance (priority := low) : ExceptToTraceResult ε α`: `.error`, else a success.
-#[lean_obj::lean_export("Lean.instExceptToTraceResult", erased = [0, 1], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.instExceptToTraceResult", erased = [0, 1])]
 pub fn inst_except_to_trace_result() -> ExceptToTraceResult<Obj, Obj> {
     except_to_trace_result_inst(|res| match except_ok(res) {
         None => TraceResult::Error,

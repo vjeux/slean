@@ -108,7 +108,7 @@ Lean.Meta.Grind.GoalM	GoalM	10	r--r-r-c-c
 # `vcgen`'s `ReaderT Context (StateRefT State GrindM)`: its rule caches are keyed by pointer
 # and its VCs are grind goals, so the state is restored (tactic-do).
 Lean.Elab.Tactic.VCGen.VCGenM	VCGenM	11	-r--r-r-c-c
-Lean.Elab.Tactic.Do.Internal.VCGen.VCGenM	VCGenM	11	-r--r-r-c-c
+Lean.Elab.Tactic.Do.Internal.VCGenM	VCGenM	11	-r--r-r-c-c
 # `ReaderT RingM.Context GoalM`.
 Lean.Meta.Grind.Arith.CommRing.RingM	RingM	11	-r--r-r-c-c
 # `ReaderT Search.Kind (StateRefT Search.State GoalM)`: `s`, a scalar reader's value passed

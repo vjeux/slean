@@ -51,13 +51,13 @@ pub fn lean_inst_inhabited_attribute_impl_default_lam_0(_x_1: &lean_obj::Obj, _x
     x_8
 }
 /// `Lean.instInhabitedEnumAttributes`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.instInhabitedEnumAttributes", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.instInhabitedEnumAttributes", erased = [0])]
 pub fn lean_inst_inhabited_enum_attributes() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDENUMATTRIBUTES_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.instInhabitedEnumAttributes.default`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.instInhabitedEnumAttributes.default", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.instInhabitedEnumAttributes.default", erased = [0])]
 pub fn lean_inst_inhabited_enum_attributes_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDENUMATTRIBUTES_DEFAULT___CLOSED__0.get().clone();
     x_2
@@ -84,13 +84,13 @@ pub fn lean_inst_inhabited_enum_attributes_default_red_arg_lam_2(_x_1: &lean_obj
     x_3
 }
 /// `Lean.instInhabitedParametricAttribute`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.instInhabitedParametricAttribute", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.instInhabitedParametricAttribute", erased = [0])]
 pub fn lean_inst_inhabited_parametric_attribute() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPARAMETRICATTRIBUTE_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.instInhabitedParametricAttribute.default`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.instInhabitedParametricAttribute.default", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.instInhabitedParametricAttribute.default", erased = [0])]
 pub fn lean_inst_inhabited_parametric_attribute_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPARAMETRICATTRIBUTE_DEFAULT___CLOSED__0.get().clone();
     x_2

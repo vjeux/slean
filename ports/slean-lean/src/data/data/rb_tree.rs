@@ -22,13 +22,13 @@ fn keys(t: &Obj) -> Vec<Obj> {
 }
 
 /// `mkRBTree α cmp`.
-#[lean_obj::lean_export("Lean.mkRBTree", erased = [0], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.mkRBTree", erased = [0], boxed)]
 pub fn mk_rb_tree(_cmp: &Obj) -> Obj {
     let _cmp = Closure::cast_ref(_cmp);
     raw::leaf()
 }
 /// `RBTree.empty`.
-#[lean_obj::lean_export("Lean.RBTree.empty", erased = [0], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.RBTree.empty", erased = [0], boxed)]
 pub fn empty(_cmp: &Obj) -> Obj {
     let _cmp = Closure::cast_ref(_cmp);
     raw::leaf()

@@ -1202,7 +1202,7 @@ pub mod m_entries {
     }
 
     /// `instMonadFVarSubstNormalizerM`: `getSubst := read`.
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.instMonadFVarSubstNormalizerM", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8))]
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.instMonadFVarSubstNormalizerM", boxed, repr(x0 = u8))]
     pub fn inst_monad_fvar_subst_normalizer_m(_pu: Purity, _t: bool) -> MFS {
         MFS::from_obj(reader_t_read_pap(e(), e(), inst_monad_compiler_m()).into_obj())
     }

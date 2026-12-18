@@ -219,7 +219,7 @@ pub(crate) fn ignore_acc(f: Closure) -> Closure {
 // ----- PrefixTreeNode -----
 
 /// `PrefixTreeNode.empty`.
-#[lean_obj::lean_export("Lean.PrefixTreeNode.empty", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.PrefixTreeNode.empty", erased = [0, 1], boxed)]
 pub fn node_empty(_cmp: &Obj) -> PNode {
     let _cmp = Closure::cast_ref(_cmp);
     PNode::from_obj(empty_obj())

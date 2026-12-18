@@ -9,7 +9,7 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 
 lean_types::lean_items! {
 /// `Lean.ModuleEnvExtension.instInhabited`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.ModuleEnvExtension.instInhabited", erased = [0], boxed, red_arg(void), red_arg_boxed, types(x1 = "&lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
+#[lean_obj::lean_export("Lean.ModuleEnvExtension.instInhabited", erased = [0], boxed, types(x1 = "&lean_types::init::prelude::Inhabited<lean_obj::Obj>"))]
 pub fn lean_module_env_extension_inst_inhabited<A2: lean_obj::Value>(_x_2: &A2) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LEAN_MODULEENVEXTENSION_INSTINHABITED___CLOSED__0.get().clone();
     x_3

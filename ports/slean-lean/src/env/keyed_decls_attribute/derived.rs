@@ -9,13 +9,13 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 
 lean_types::lean_items! {
 /// `Lean.KeyedDeclsAttribute.instInhabitedDef`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.instInhabitedDef", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.instInhabitedDef", erased = [0])]
 pub fn lean_keyed_decls_attribute_inst_inhabited_def() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_KEYEDDECLSATTRIBUTE_INSTINHABITEDDEF_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.KeyedDeclsAttribute.instInhabitedDef.default`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.instInhabitedDef.default", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.instInhabitedDef.default", erased = [0])]
 pub fn lean_keyed_decls_attribute_inst_inhabited_def_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_KEYEDDECLSATTRIBUTE_INSTINHABITEDDEF_DEFAULT___CLOSED__0.get().clone();
     x_2
@@ -44,13 +44,13 @@ pub fn lean_keyed_decls_attribute_inst_inhabited_def_default_red_arg_lam_0(_x_1:
     x_6
 }
 /// `Lean.KeyedDeclsAttribute.instInhabitedExtensionState`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.instInhabitedExtensionState", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.instInhabitedExtensionState", erased = [0])]
 pub fn lean_keyed_decls_attribute_inst_inhabited_extension_state() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_KEYEDDECLSATTRIBUTE_INSTINHABITEDEXTENSIONSTATE_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.KeyedDeclsAttribute.instInhabitedExtensionState.default`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.instInhabitedExtensionState.default", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.KeyedDeclsAttribute.instInhabitedExtensionState.default", erased = [0])]
 pub fn lean_keyed_decls_attribute_inst_inhabited_extension_state_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_KEYEDDECLSATTRIBUTE_INSTINHABITEDEXTENSIONSTATE_DEFAULT___CLOSED__0.get().clone();
     x_2

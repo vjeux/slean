@@ -9,13 +9,13 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 
 lean_types::lean_items! {
 /// `Lean.Widget.instInhabitedTaggedText`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Widget.instInhabitedTaggedText", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Widget.instInhabitedTaggedText", erased = [0])]
 pub fn lean_widget_inst_inhabited_tagged_text() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_WIDGET_INSTINHABITEDTAGGEDTEXT_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Widget.instInhabitedTaggedText.default`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Widget.instInhabitedTaggedText.default", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Widget.instInhabitedTaggedText.default", erased = [0])]
 pub fn lean_widget_inst_inhabited_tagged_text_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_WIDGET_INSTINHABITEDTAGGEDTEXT_DEFAULT___CLOSED__0.get().clone();
     x_2
@@ -295,10 +295,10 @@ lean_obj::import! {
         a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: usize, a6: usize,
         a7: lean_obj::Obj) -> lean_obj::Obj = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map";
     pap fn pap_l_except_bind_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Except_bind" / 5;
-    pap fn pap_l_except_instmonad_redarg_lam_0_0() -> lean_obj::closure::Closure = "l_Except_instMonad___redArg___lam__0" / 4;
-    pap fn pap_l_except_instmonad_redarg_lam_1_0() -> lean_obj::closure::Closure = "l_Except_instMonad___redArg___lam__1" / 4;
-    pap fn pap_l_except_instmonad_redarg_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Except_instMonad___redArg___lam__2___boxed" / 4;
-    pap fn pap_l_except_instmonad_redarg_lam_3_0() -> lean_obj::closure::Closure = "l_Except_instMonad___redArg___lam__3" / 4;
+    pap fn pap_l_except_instmonad_redarg_lam_0_0() -> lean_obj::closure::Closure = "l_Except_instMonad___lam__0" / 4;
+    pap fn pap_l_except_instmonad_redarg_lam_1_0() -> lean_obj::closure::Closure = "l_Except_instMonad___lam__1" / 4;
+    pap fn pap_l_except_instmonad_redarg_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Except_instMonad___lam__2___boxed" / 4;
+    pap fn pap_l_except_instmonad_redarg_lam_3_0() -> lean_obj::closure::Closure = "l_Except_instMonad___lam__3" / 4;
     pap fn pap_l_except_map_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Except_map" / 5;
     pap fn pap_l_except_pure_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Except_pure" / 3;
     pap fn pap_l_id_instmonad_lam_0_0() -> lean_obj::closure::Closure = "l_Id_instMonad___lam__0" / 4;

@@ -50,7 +50,7 @@ fn beq_fn(beq: &BEq<Obj>) -> impl Fn(&Obj, &Obj) -> bool + '_ {
 }
 
 /// `empty`.
-#[lean_obj::lean_export("Lean.AssocList.empty", erased = [0, 1], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.AssocList.empty", erased = [0, 1])]
 pub fn empty() -> AList {
     AList::from_obj(nil())
 }

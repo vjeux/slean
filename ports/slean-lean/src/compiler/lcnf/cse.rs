@@ -470,10 +470,10 @@ pub mod entries {
 pub mod lean_consts {
     use lean_obj::cst::{boxed, ctor, obj};
     lean_obj::import! {
-        fn f_l_instmonadeio_redarg() -> lean_obj::Obj = "l_instMonadEIO___redArg";
+        fn f_l_instmonadeio(a0: lean_obj::Obj) -> lean_obj::Obj = "l_instMonadEIO";
         fn f_l_statereft_x27_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
-        pap fn p_l_instmonadliftbaseioeio_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMonadLiftBaseIOEIO___redArg___lam__0___boxed" / 3;
-        pap fn p_l_instmonadliftt_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMonadLiftT___redArg___lam__0___boxed" / 2;
+        pap fn p_l_instmonadliftbaseioeio_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMonadLiftBaseIOEIO___lam__0___boxed" / 3;
+        pap fn p_l_instmonadliftt_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMonadLiftT___lam__0___boxed" / 2;
         pap fn p_l_instmonadlifttofmonadlift_redarg_lam_0_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_instMonadLiftTOfMonadLift___redArg___lam__0" / 4;
         pap fn p_l_io_instmonadliftstrealworldbaseio_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_IO_instMonadLiftSTRealWorldBaseIO___lam__0___boxed" / 3;
         pap fn p_l_lean_compiler_lcnf_cse_instmonadfvarsubstmpurefalse_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_CSE_instMonadFVarSubstMPureFalse___lam__0___boxed" / 7;
@@ -489,12 +489,12 @@ pub mod lean_consts {
         pap fn p_l_readert_instapplicativeofmonad_redarg_lam_4_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__4" / 6;
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__0" / 6;
         pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
-        pap fn p_l_readert_instmonadlift_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+        pap fn p_l_readert_instmonadlift_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___lam__0___boxed" / 3;
         pap fn p_l_statereft_x27_get_boxed_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_get___boxed" / 5;
         pap fn p_l_statereft_x27_lift_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_lift___boxed" / 6;
     }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse", module = "Lean.Compiler.LCNF.CSE")] pub c_l_lean_compiler_lcnf_cse_instmonadfvarsubstmpurefalse "Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse" = {
-        let v7_x_1 = f_l_instmonadeio_redarg();
+        let v7_x_1 = f_l_instmonadeio(boxed(0));
         let x_1 = f_l_statereft_x27_instmonad_redarg(v7_x_1.clone());
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
         let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();

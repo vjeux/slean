@@ -1439,8 +1439,8 @@ pub mod exports {
         "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.isFramedPost",
         boxed
     )]
-    pub fn is_framed_post(post: &Expr) -> bool {
-        super::is_framed_post(post)
+    pub fn is_framed_post(post: Expr) -> bool {
+        super::is_framed_post(&post)
     }
 
     #[lean_obj::lean_export(
@@ -1598,7 +1598,10 @@ pub mod exports {
         )?))
     }
 
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.bareWPToLe?", boxed, red_arg(x0, x1, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.bareWPToLe?",
+        boxed
+    )]
     pub fn bare_wp_to_le_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,

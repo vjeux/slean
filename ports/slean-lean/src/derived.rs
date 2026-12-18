@@ -226,13 +226,13 @@ pub fn lean_json_rpc_inst_inhabited_response_default<A2: lean_obj::Value>(x_2: A
     x_3
 }
 /// `Lean.JsonRpc.instInhabitedResponseError`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.JsonRpc.instInhabitedResponseError", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.JsonRpc.instInhabitedResponseError", erased = [0])]
 pub fn lean_json_rpc_inst_inhabited_response_error() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_JSONRPC_INSTINHABITEDRESPONSEERROR_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.JsonRpc.instInhabitedResponseError.default`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.JsonRpc.instInhabitedResponseError.default", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.JsonRpc.instInhabitedResponseError.default", erased = [0])]
 pub fn lean_json_rpc_inst_inhabited_response_error_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_JSONRPC_INSTINHABITEDRESPONSEERROR_DEFAULT___CLOSED__0.get().clone();
     x_2
@@ -355,13 +355,13 @@ static K_L_LEAN_JSONRPC_INSTORDREQUESTID___CLOSED__0: lean_obj::LeanLazy<lean_ob
 
 lean_types::lean_items! {
 /// `Lean.instInhabitedLOption`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.instInhabitedLOption", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.instInhabitedLOption", erased = [0])]
 pub fn lean_inst_inhabited_loption() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
     x_2
 }
 /// `Lean.instInhabitedLOption.default`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.instInhabitedLOption.default", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.instInhabitedLOption.default", erased = [0])]
 pub fn lean_inst_inhabited_loption_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
     x_2
@@ -1365,13 +1365,7 @@ pub fn lean_lsp_completion_item_kind_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8
         "a constructor the case lists") } } _ => unreachable!("a constructor the case lists") }
 }
 /// `Lean.Lsp.CompletionItemTag.ofNat`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export(
-    "Lean.Lsp.CompletionItemTag.ofNat",
-    boxed,
-    red_arg(void),
-    red_arg_boxed,
-    types(x0 = "&lean_obj::Nat")
-)]
+#[lean_obj::lean_export("Lean.Lsp.CompletionItemTag.ofNat", boxed, types(x0 = "&lean_obj::Nat"))]
 pub fn lean_lsp_completion_item_tag_of_nat<A1: lean_obj::Value>(_x_1: &A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
     x_2
@@ -1717,8 +1711,6 @@ pub fn lean_lsp_inst_decidable_eq_completion_item_kind<A1: lean_types::BoxedScal
 #[lean_obj::lean_export(
     "Lean.Lsp.instDecidableEqCompletionItemTag",
     boxed,
-    red_arg(void),
-    red_arg_boxed,
     types(x0 = "lean_types::lean::data::lsp::language_features::CompletionItemTag", x1 = "lean_types::lean::data::lsp::language_features::CompletionItemTag")
 )]
 pub fn lean_lsp_inst_decidable_eq_completion_item_tag<A1: lean_obj::Value, A2: lean_obj::Value>(_x_1: A1,
@@ -1909,61 +1901,61 @@ pub fn lean_lsp_inst_to_json_save_options() -> lean_types::lean::data::json::fro
 
 lean_types::lean_items! {
 /// `Lean.Doc.instInhabitedBlock`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Doc.instInhabitedBlock", erased = [0, 1], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Doc.instInhabitedBlock", erased = [0, 1])]
 pub fn lean_doc_inst_inhabited_block() -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDBLOCK_DEFAULT___CLOSED__0.get().clone();
     x_3
 }
 /// `Lean.Doc.instInhabitedBlock.default`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Doc.instInhabitedBlock.default", erased = [0, 1], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Doc.instInhabitedBlock.default", erased = [0, 1])]
 pub fn lean_doc_inst_inhabited_block_default() -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDBLOCK_DEFAULT___CLOSED__0.get().clone();
     x_3
 }
 /// `Lean.Doc.instInhabitedDescItem`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Doc.instInhabitedDescItem", erased = [0, 1], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Doc.instInhabitedDescItem", erased = [0, 1])]
 pub fn lean_doc_inst_inhabited_desc_item() -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDDESCITEM_DEFAULT___CLOSED__0.get().clone();
     x_3
 }
 /// `Lean.Doc.instInhabitedDescItem.default`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Doc.instInhabitedDescItem.default", erased = [0, 1], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Doc.instInhabitedDescItem.default", erased = [0, 1])]
 pub fn lean_doc_inst_inhabited_desc_item_default() -> lean_obj::Obj {
     let x_3: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDDESCITEM_DEFAULT___CLOSED__0.get().clone();
     x_3
 }
 /// `Lean.Doc.instInhabitedInline`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Doc.instInhabitedInline", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Doc.instInhabitedInline", erased = [0])]
 pub fn lean_doc_inst_inhabited_inline() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDINLINE_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Doc.instInhabitedInline.default`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Doc.instInhabitedInline.default", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Doc.instInhabitedInline.default", erased = [0])]
 pub fn lean_doc_inst_inhabited_inline_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDINLINE_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Doc.instInhabitedListItem`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Doc.instInhabitedListItem", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Doc.instInhabitedListItem", erased = [0])]
 pub fn lean_doc_inst_inhabited_list_item() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDLISTITEM_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Doc.instInhabitedListItem.default`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Doc.instInhabitedListItem.default", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Doc.instInhabitedListItem.default", erased = [0])]
 pub fn lean_doc_inst_inhabited_list_item_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDLISTITEM_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Doc.instInhabitedPart`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Doc.instInhabitedPart", erased = [0, 1, 2], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Doc.instInhabitedPart", erased = [0, 1, 2])]
 pub fn lean_doc_inst_inhabited_part() -> lean_obj::Obj {
     let x_4: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDPART_DEFAULT___CLOSED__0.get().clone();
     x_4
 }
 /// `Lean.Doc.instInhabitedPart.default`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Doc.instInhabitedPart.default", erased = [0, 1, 2], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Doc.instInhabitedPart.default", erased = [0, 1, 2])]
 pub fn lean_doc_inst_inhabited_part_default() -> lean_obj::Obj {
     let x_4: lean_obj::Obj = K_L_LEAN_DOC_INSTINHABITEDPART_DEFAULT___CLOSED__0.get().clone();
     x_4
@@ -2233,8 +2225,6 @@ lean_types::lean_items! {
 #[lean_obj::lean_export(
     "Lean.Elab.Term.instInhabitedMatchAltView",
     boxed,
-    red_arg(void),
-    red_arg_boxed,
     types(x0 = "&lean_types::List<lean_types::init::prelude::Name>")
 )]
 pub fn lean_elab_term_inst_inhabited_match_alt_view<A1: lean_obj::Value>(_x_1: &A1) -> lean_obj::Obj {

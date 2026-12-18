@@ -68,7 +68,7 @@ pub fn pp(o: Origin) -> MessageData {
 }
 
 /// `Theorems.mkEmpty α`: `{}`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Theorems.mkEmpty", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Theorems.mkEmpty", erased = [0])]
 pub fn mk_empty() -> Theorems<Obj> {
     Theorems::mk(
         SMap::empty().into_obj(),
@@ -315,7 +315,7 @@ pub fn get_proof_for_decl(
 
 /// `instEmptyCollectionTheorems` (`Theorems.lean`): `⟨Theorems.mkEmpty α⟩`, a one-field class
 /// (the value itself; `α` erased).
-#[lean_obj::lean_export("Lean.Meta.Grind.instEmptyCollectionTheorems", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.instEmptyCollectionTheorems", erased = [0])]
 pub fn inst_empty_collection_theorems() -> Theorems<Obj> {
     mk_empty()
 }

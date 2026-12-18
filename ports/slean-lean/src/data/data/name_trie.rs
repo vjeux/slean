@@ -101,7 +101,7 @@ pub fn insert(t: Obj, n: &Name, b: Obj) -> Obj {
     super::prefix_tree::insert_obj(&cmp(), t, &list, b)
 }
 /// `NameTrie.empty`.
-#[lean_obj::lean_export("Lean.NameTrie.empty", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.NameTrie.empty", erased = [0])]
 pub fn empty() -> Obj {
     empty_obj()
 }

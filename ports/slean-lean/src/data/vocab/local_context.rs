@@ -396,12 +396,7 @@ fn update_fields(
 }
 
 /// `LocalContext.mkEmpty ()` (`lean_mk_empty_local_ctx`).
-#[lean_obj::lean_export(
-    "Lean.LocalContext.mkEmpty",
-    symbol = "lean_mk_empty_local_ctx",
-    red_arg(void),
-    red_arg_boxed
-)]
+#[lean_obj::lean_export("Lean.LocalContext.mkEmpty", symbol = "lean_mk_empty_local_ctx")]
 pub fn mk_empty(_u: Obj) -> LocalContext {
     mk(
         Map::empty(),

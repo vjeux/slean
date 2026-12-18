@@ -2118,7 +2118,7 @@ fn _trace_used(m: &mut MetaM<'_>) -> MetaResult<()> {
 pub mod lean_consts {
     use lean_obj::cst::{boxed, ctor, obj, s};
     lean_obj::import! {
-        fn f_l_lean_meta_discrtree_empty_redarg() -> lean_obj::Obj = "l_Lean_Meta_DiscrTree_empty___redArg";
+        fn f_l_lean_meta_discrtree_empty(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Meta_DiscrTree_empty";
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr6(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr6";
         fn f_l_lean_persistenthashmap_empty_at_00lean_elab_tactic_do_specattr_instinhabitedspectheorems_default_spec_0(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_PersistentHashMap_empty___at___00Lean_Elab_Tactic_Do_SpecAttr_instInhabitedSpecTheorems_default_spec__0";
@@ -2134,7 +2134,7 @@ pub mod lean_consts {
         pap fn p_l_lean_elab_tactic_vcgen_specattr_spectheorems_insert_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_Internal_SpecAttr_SpecTheorems_insert" / 2;
     }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_tactic_do_specattr_instinhabitedspectheorems_default_closed_0 "Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorems.default._closed_0" = {
-        f_l_lean_meta_discrtree_empty_redarg()
+        f_l_lean_meta_discrtree_empty(boxed(0))
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr", module = "Lean.Elab.Tactic.Do.Attr")] pub c_l_lean_elab_tactic_do_specattr_mkspecattr "Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr" = {
         let v450_x_1 = c_l_lean_elab_tactic_do_specattr_mkspecattr_closed_5();

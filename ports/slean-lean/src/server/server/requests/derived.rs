@@ -9,13 +9,13 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 
 lean_types::lean_items! {
 /// `Lean.Server.instInhabitedServerRequestResponse`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Server.instInhabitedServerRequestResponse", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Server.instInhabitedServerRequestResponse", erased = [0])]
 pub fn lean_server_inst_inhabited_server_request_response() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTINHABITEDSERVERREQUESTRESPONSE_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Server.instInhabitedServerRequestResponse.default`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Server.instInhabitedServerRequestResponse.default", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Server.instInhabitedServerRequestResponse.default", erased = [0])]
 pub fn lean_server_inst_inhabited_server_request_response_default() -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_SERVER_INSTINHABITEDSERVERREQUESTRESPONSE_DEFAULT___CLOSED__0.get().clone();
     x_2

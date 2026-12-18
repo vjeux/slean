@@ -59,7 +59,7 @@ fn child(ts: &LArray<Obj>, idx: usize) -> Obj {
 }
 
 /// `empty`: `leaf none`.
-#[lean_obj::lean_export("Lean.Data.Trie.empty", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Data.Trie.empty", erased = [0])]
 pub fn empty() -> Trie<Obj> {
     Trie::from_obj(leaf(Obj::boxed(0)))
 }

@@ -9,95 +9,95 @@ use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Rep
 
 lean_types::lean_items! {
 /// `Lean.Compiler.LCNF.instInhabitedAlt.default_1`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedAlt.default_1", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedAlt.default_1", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_alt_default_1<P0>(_p0: P0, ) -> lean_types::lean::compiler::lcnf::basic::Alt {
     <lean_types::lean::compiler::lcnf::basic::Alt as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.instInhabitedCases.default_1`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedCases.default_1", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedCases.default_1", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_cases_default_1<P0>(_p0: P0,
         ) -> lean_types::lean::compiler::lcnf::basic::Cases {
     <lean_types::lean::compiler::lcnf::basic::Cases as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.instInhabitedCode.default_1`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedCode.default_1", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedCode.default_1", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_code_default_1<P0>(_p0: P0, ) -> lean_types::lean::compiler::lcnf::basic::Code {
     <lean_types::lean::compiler::lcnf::basic::Code as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.instInhabitedFunDecl.default_1`.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedFunDecl.default_1", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedFunDecl.default_1", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_fun_decl_default_1<P0>(_p0: P0,
         ) -> lean_types::lean::compiler::lcnf::basic::FunDecl {
     <lean_types::lean::compiler::lcnf::basic::FunDecl as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.instInhabitedCases`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedCases", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedCases", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_cases<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDCASES_DEFAULT__1___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedParam`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedParam", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedParam", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_param<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDPARAM_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedLetDecl`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedLetDecl", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedLetDecl", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_let_decl<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDLETDECL_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedDeclValue`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedDeclValue", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedDeclValue", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_decl_value<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDDECLVALUE_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedSignature`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedSignature", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedSignature", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_signature<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDSIGNATURE_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedLetValue`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedLetValue", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedLetValue", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_let_value<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDLETVALUE_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedDecl`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedDecl", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedDecl", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_decl<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDDECL_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedCode`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedCode", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedCode", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_code<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDCODE_DEFAULT__1___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedAlt`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedAlt", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedAlt", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_alt<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDALT_DEFAULT__1___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedCodeDecl`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedCodeDecl", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedCodeDecl", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_code_decl<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDCODEDECL_DEFAULT___CLOSED__0.get().clone();
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedArg`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedArg", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedArg", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_arg<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
     x_2
 }
 /// `Lean.Compiler.LCNF.instInhabitedFunDecl`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedFunDecl", boxed, red_arg(void), red_arg_boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.instInhabitedFunDecl", boxed, repr(x0 = u8), types(x0 = "lean_types::lean::compiler::lcnf::basic::Purity"))]
 pub fn lean_compiler_lcnf_inst_inhabited_fun_decl<A1>(_x_1: A1) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = K_L_LEAN_COMPILER_LCNF_INSTINHABITEDFUNDECL_DEFAULT__1___CLOSED__0.get().clone();
     x_2

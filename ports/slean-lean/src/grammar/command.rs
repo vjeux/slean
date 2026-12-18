@@ -21,7 +21,7 @@ macro_rules! parser_fns {
 
 parser_fns! {
 /// `Lean.Parser.Command.declModifiers`
-#[lean_obj::lean_export("Lean.Parser.Command.declModifiers", boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Parser.Command.declModifiers", boxed)]
 pub fn command_decl_modifiers(inline: bool) -> Parser {
     crate::parser::safe::entries::with_antiquot(crate::parser::safe::entries::mk_antiquot(LString::new("declModifiers"),
         name(&["Lean", "Parser", "Command", "declModifiers"]), true, false), crate::parser::safe::entries::leading_node(

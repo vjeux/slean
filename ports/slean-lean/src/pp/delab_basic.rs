@@ -1682,7 +1682,7 @@ pub fn add_delab_term_info_lam_0(s: Obj, _pp_ctx: &Obj) -> Obj {
 pub mod lean_consts {
     use lean_obj::cst::{boxed, ctor, nat, obj, s};
     lean_obj::import! {
-        fn f_l_instmonadeio_redarg() -> lean_obj::Obj = "l_instMonadEIO___redArg";
+        fn f_l_instmonadeio(a0: lean_obj::Obj) -> lean_obj::Obj = "l_instMonadEIO";
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
         fn f_l_statereft_x27_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
@@ -1718,7 +1718,7 @@ pub mod lean_consts {
         ctor(3, [v1615_x_3.clone(), v1615_x_2.clone(), v1615_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.PrettyPrinter.Delaborator.instAlternativeDelabM", module = "Lean.PrettyPrinter.Delaborator.Basic")] pub c_l_lean_prettyprinter_delaborator_instalternativedelabm "Lean.PrettyPrinter.Delaborator.instAlternativeDelabM" = {
-        let v1634_x_1 = f_l_instmonadeio_redarg();
+        let v1634_x_1 = f_l_instmonadeio(boxed(0));
         let x_1 = f_l_statereft_x27_instmonad_redarg(v1634_x_1.clone());
         let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
         let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();

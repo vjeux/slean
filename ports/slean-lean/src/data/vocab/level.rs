@@ -117,12 +117,7 @@ pub fn mk_level_imax(u: Level, v: Level) -> Level {
     Level::imax(u, v)
 }
 /// `mkLevelZeroEx ()` (`lean_level_mk_zero`).
-#[lean_obj::lean_export(
-    "Lean.mkLevelZeroEx",
-    symbol = "lean_level_mk_zero",
-    red_arg(void),
-    red_arg_boxed
-)]
+#[lean_obj::lean_export("Lean.mkLevelZeroEx", symbol = "lean_level_mk_zero")]
 pub fn mk_level_zero_ex(_u: Obj) -> Level {
     Level::zero()
 }

@@ -1064,9 +1064,9 @@ lean_obj::import! {
 }
 
 lean_obj::import! {
-    pap fn lift_t_refl() -> lean_obj::closure::Closure = "l_instMonadLiftT___redArg___lam__0___boxed" / 2;
-    pap fn lift_base_io_eio() -> lean_obj::closure::Closure = "l_instMonadLiftBaseIOEIO___redArg___lam__0___boxed" / 3;
-    pap fn reader_t_lift() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+    pap fn lift_t_refl() -> lean_obj::closure::Closure = "l_instMonadLiftT___lam__0___boxed" / 2;
+    pap fn lift_base_io_eio() -> lean_obj::closure::Closure = "l_instMonadLiftBaseIOEIO___lam__0___boxed" / 3;
+    pap fn reader_t_lift() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___lam__0___boxed" / 3;
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first

@@ -736,7 +736,7 @@ pub mod param_insts {
         Value::from_obj(f.into_obj())
     }
     /// `instToMessageDataTSyntax`: `MessageData.ofSyntax`.
-    #[lean_obj::lean_export("Lean.instToMessageDataTSyntax", boxed, red_arg(void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.instToMessageDataTSyntax", boxed)]
     pub fn inst_tsyntax(
         _ks: &lean_types::List<lean_types::init::prelude::Name>,
     ) -> ToMd<lean_types::init::prelude::TSyntax> {

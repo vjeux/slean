@@ -46,12 +46,12 @@ fn take(m: Map) -> (Obj, Obj, bool) {
 static EMPTY: lean_obj::LeanLazy<Map> =
     lean_obj::LeanLazy::new(|| mk(hmap::empty(8), pmap::mk_empty_entries(), true));
 /// `empty`: stage 1, both maps empty.
-#[lean_obj::lean_export("Lean.SMap.empty", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.SMap.empty", erased = [0, 1], boxed)]
 pub fn empty(_beq: &BEq<Obj>, _hash: &Hashable<Obj>) -> Map {
     EMPTY.get().clone()
 }
 /// `instInhabited`: `⟨{}⟩`.
-#[lean_obj::lean_export("Lean.SMap.instInhabited", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.SMap.instInhabited", erased = [0, 1], boxed)]
 pub fn inst_inhabited(_beq: &BEq<Obj>, _hash: &Hashable<Obj>) -> Map {
     EMPTY.get().clone()
 }

@@ -18,7 +18,7 @@ type NameMap = TreeMap<Name, Obj>;
 type NameSet = TreeSet<Name>;
 
 /// `mkNameMap α`.
-#[lean_obj::lean_export("Lean.mkNameMap", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.mkNameMap", erased = [0])]
 pub fn mk_name_map() -> Obj {
     NameMap::empty().into_obj()
 }
@@ -221,12 +221,12 @@ pub mod insts {
     static HASH_SET_EMPTY: LeanLazy<HashSet<Name>> = LeanLazy::new(HashSet::empty);
 
     /// `NameMap.instEmptyCollection`: the empty tree.
-    #[lean_obj::lean_export("Lean.NameMap.instEmptyCollection", erased = [0], red_arg(void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.NameMap.instEmptyCollection", erased = [0])]
     pub fn name_map_inst_empty_collection() -> lean_types::init::core::EmptyCollection<Obj> {
         Value::from_obj(TreeMap::<Name, Obj>::empty().into_obj())
     }
     /// `NameMap.instInsertProdName`: `insert (n, a) m := m.insert n a`.
-    #[lean_obj::lean_export("Lean.NameMap.instInsertProdName", erased = [0], red_arg(void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.NameMap.instInsertProdName", erased = [0])]
     pub fn name_map_inst_insert_prod_name() -> lean_types::init::core::Insert<Obj> {
         Value::from_obj(INSERT_PROD.get().clone())
     }
@@ -451,7 +451,7 @@ pub mod for_in {
     }
 
     /// `NameMap.instInhabited`: the empty map.
-    #[lean_obj::lean_export("Lean.NameMap.instInhabited", erased = [0], red_arg(void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.NameMap.instInhabited", erased = [0])]
     pub fn name_map_inst_inhabited() -> lean_types::init::prelude::Inhabited<Obj> {
         use slean_rt::containers::TreeMapExt;
         Value::from_obj(

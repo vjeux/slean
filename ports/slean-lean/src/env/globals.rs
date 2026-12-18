@@ -891,7 +891,7 @@ pub fn core_inhabited_default_l(_ctx: &Obj, _st: &Obj) -> Obj {
 }
 
 /// `instance : Inhabited (CoreM α) where default := fun _ _ => throw default` (a closed term).
-#[lean_obj::lean_export("Lean.Core.instInhabitedCoreM", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Core.instInhabitedCoreM", erased = [0])]
 pub fn core_inst_inhabited_core_m() -> lean_types::init::prelude::Inhabited<Obj> {
     static G: lean_obj::LeanLazy<Obj> =
         lean_obj::LeanLazy::new(|| core_inhabited_default_pap().into_obj());

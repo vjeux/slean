@@ -609,7 +609,7 @@ mod meta_m_paps {
 
     lean_obj::import! {
         pub pap fn reader_t_lift() -> lean_obj::closure::Closure =
-            "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+            "l_ReaderT_instMonadLift___lam__0___boxed" / 3;
     }
 }
 

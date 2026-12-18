@@ -1684,7 +1684,7 @@ pub mod entries_or_else {
 
     /// `instOrElseFormatterM`: `⟨FormatterM.orElse⟩` (one closure for every result type, built
     /// once, spec 002 FR16).
-    #[lean_obj::lean_export("Lean.PrettyPrinter.instOrElseFormatterM", erased = [0], red_arg(void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.PrettyPrinter.instOrElseFormatterM", erased = [0])]
     pub fn inst_or_else_formatter_m() -> Obj {
         INST_OR_ELSE.get().clone()
     }

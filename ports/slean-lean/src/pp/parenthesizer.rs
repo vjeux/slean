@@ -1318,7 +1318,7 @@ pub mod entries_or_else {
 
     /// `instOrElseParenthesizerM`: `⟨ParenthesizerM.orElse⟩` (one closure for every result type,
     /// built once, spec 002 FR16).
-    #[lean_obj::lean_export("Lean.PrettyPrinter.instOrElseParenthesizerM", erased = [0], red_arg(void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.PrettyPrinter.instOrElseParenthesizerM", erased = [0])]
     pub fn inst_or_else_parenthesizer_m() -> Obj {
         INST_OR_ELSE.get().clone()
     }

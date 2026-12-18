@@ -102,12 +102,7 @@ pub mod entries {
     use super::*;
 
     /// `isCompilerRelevantMData`.
-    #[lean_obj::lean_export(
-        "Lean.Compiler.LCNF.isCompilerRelevantMData",
-        boxed,
-        red_arg(void),
-        red_arg_boxed
-    )]
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.isCompilerRelevantMData", boxed)]
     pub fn is_compiler_relevant_mdata(mdata: &KVMap) -> bool {
         super::is_compiler_relevant_mdata(mdata)
     }

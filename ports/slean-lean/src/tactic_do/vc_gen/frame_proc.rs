@@ -289,7 +289,7 @@ pub mod exports {
     #[lean_obj::lean_export(
         "Lean.Elab.Tactic.Do.Internal.VCGen.FrameInferenceInfo.le",
         boxed,
-        red_arg(x0, void),
+        red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void),
         red_arg_boxed
     )]
     pub fn frame_inference_info_le(s: &mut SymM<'_>, i: FrameInferenceInfo) -> MetaResult<Expr> {
@@ -299,7 +299,7 @@ pub mod exports {
     #[lean_obj::lean_export(
         "Lean.Elab.Tactic.Do.Internal.VCGen.FrameInferenceInfo.pre",
         boxed,
-        red_arg(x0, void),
+        red_arg(x0, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void),
         red_arg_boxed
     )]
     pub fn frame_inference_info_pre(s: &mut SymM<'_>, i: FrameInferenceInfo) -> MetaResult<Expr> {
@@ -309,7 +309,7 @@ pub mod exports {
     #[lean_obj::lean_export(
         "Lean.Elab.Tactic.Do.Internal.VCGen.FrameInferenceInfo.mkResidualPre",
         boxed,
-        red_arg(x0 borrowed, void),
+        red_arg(x0 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, void),
         red_arg_boxed
     )]
     pub fn frame_inference_info_mk_residual_pre(

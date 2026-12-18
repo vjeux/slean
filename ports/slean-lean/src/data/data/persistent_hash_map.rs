@@ -107,22 +107,22 @@ pub fn mod2_shift(i: usize, shift: usize) -> usize {
 // ----- Nodes -----
 
 /// `mkEmptyEntriesArray`.
-#[lean_obj::lean_export("Lean.PersistentHashMap.mkEmptyEntriesArray", erased = [0, 1], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.PersistentHashMap.mkEmptyEntriesArray", erased = [0, 1])]
 pub fn mk_empty_entries_array() -> LArray<Obj> {
     raw::mk_empty_entries_array()
 }
 /// `mkEmptyEntries`.
-#[lean_obj::lean_export("Lean.PersistentHashMap.mkEmptyEntries", erased = [0, 1], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.PersistentHashMap.mkEmptyEntries", erased = [0, 1])]
 pub fn mk_empty_entries() -> PNode {
     PNode::from_obj(raw::mk_empty_entries())
 }
 /// `empty`.
-#[lean_obj::lean_export("Lean.PersistentHashMap.empty", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.PersistentHashMap.empty", erased = [0, 1], boxed)]
 pub fn empty(_beq: &BEq<Obj>, _hash: &Hashable<Obj>) -> PMap {
     PMap::from_obj(raw::mk_empty_entries())
 }
 /// `instance : Inhabited (PersistentHashMap α β) := ⟨{}⟩`: the empty map.
-#[lean_obj::lean_export("Lean.PersistentHashMap.instInhabited", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.PersistentHashMap.instInhabited", erased = [0, 1], boxed)]
 pub fn inst_inhabited(beq: &BEq<Obj>, hash: &Hashable<Obj>) -> PMap {
     empty(beq, hash)
 }
