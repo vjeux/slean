@@ -100,6 +100,35 @@ pub(crate) fn expand_ident_or_str_as_ident_s(stx: Syntax) -> Syntax {
     Syntax::missing()
 }
 
+/// `Lake.DSL.expandIdentOrStrAsStrLit stx` (new in v4.37): the string, or the identifier's name
+/// (unescaped) as a string literal at the identifier's position (`missing` for anything else).
+#[lean_obj::lean_export("Lake.DSL.expandIdentOrStrAsStrLit")]
+pub fn expand_ident_or_str_as_str_lit(stx: TSyntax) -> TSyntax {
+    TSyntax::from_obj(expand_ident_or_str_as_str_lit_s(Syntax::from_obj(stx.into_obj())).into_obj())
+}
+
+/// [`expand_ident_or_str_as_str_lit`] on untyped syntax.
+pub(crate) fn expand_ident_or_str_as_str_lit_s(stx: Syntax) -> Syntax {
+    if !quote::is_of_kind(&stx, &name("Lake.DSL.identOrStr")) {
+        return Syntax::missing();
+    }
+    let x = quote::arg(&stx, 0);
+    if quote::is_of_kind(&x, &name("ident")) {
+        let val = slean_init::core_data::init::data::to_string::name::name_to_string(
+            tsyntax_get_id(&x),
+            false,
+        );
+        let info = slean_init::core_data::init::prelude::source_info_from_ref(&x, false);
+        return Syntax::from_obj(
+            slean_init::core_data::init::meta::defs::syntax_mk_str_lit(val, info).into_obj(),
+        );
+    }
+    if quote::is_of_kind(&x, &name("str")) {
+        return x;
+    }
+    Syntax::missing()
+}
+
 /// The `MacroM` context's reference, main module and macro scope (`Macro.Context`'s fields 5, 1
 /// and 2).
 fn macro_quot(ctx: &Obj) -> Quot {
@@ -319,9 +348,8 @@ fn slean_elab_ref(m: &mut CommandM<'_>) -> Syntax {
     m.ctx().r#ref().clone()
 }
 
-/// `Lake.DSL.elabConfig tyName id ty config`: `def $id : $ty where ...` of the configuration's
-/// fields, elaborated as the expansion of `config` (the `where` token keeps its original info,
-/// which field completion needs).
+/// `Lake.DSL.elabConfig tyName id ty config`: the configuration's definition (`mkConfigDef`),
+/// elaborated as the expansion of `config`.
 #[lean_obj::lean_export("Lake.DSL.elabConfig", boxed)]
 pub fn elab_config(
     m: &mut CommandM<'_>,
@@ -344,7 +372,38 @@ pub(crate) fn elab_config_s(
     ty: Syntax,
     config: Syntax,
 ) -> R<Obj> {
-    let bad = |m: &mut CommandM<'_>, config: &Syntax| -> R<Obj> {
+    let cmd = mk_config_def_s(m, ty_name, info, id, ty, config.clone())?;
+    let elab = elab_command_pap(cmd.clone());
+    slean_lean::elab::command::with_macro_expansion(m, config, cmd, elab.into_obj())
+}
+
+/// `Lake.DSL.mkConfigDef tyName id ty config` (new in v4.37, split out of `elabConfig`): `def $id
+/// : $ty where ...` of the configuration's fields (the `where` token keeps its original info,
+/// which field completion needs).
+#[lean_obj::lean_export("Lake.DSL.mkConfigDef", boxed)]
+pub fn mk_config_def(
+    m: &mut CommandM<'_>,
+    ty_name: Name,
+    info: &Obj,
+    id: TSyntax,
+    ty: TSyntax,
+    config: TSyntax,
+) -> R<TSyntax> {
+    let s = |t: TSyntax| Syntax::from_obj(t.into_obj());
+    mk_config_def_s(m, ty_name, info, s(id), s(ty), s(config))
+        .map(|cmd| TSyntax::from_obj(cmd.into_obj()))
+}
+
+/// [`mk_config_def`] on untyped syntax.
+pub(crate) fn mk_config_def_s(
+    m: &mut CommandM<'_>,
+    ty_name: Name,
+    info: &Obj,
+    id: Syntax,
+    ty: Syntax,
+    config: Syntax,
+) -> R<Syntax> {
+    let bad = |m: &mut CommandM<'_>, config: &Syntax| -> R<Syntax> {
         throw_error_at_cmd(m, config, msg("ill-formed configuration syntax"))
     };
     if !quote::is_of_kind(&config, &name("Lake.DSL.optConfig")) {
@@ -425,8 +484,7 @@ pub(crate) fn elab_config_s(
         &name("Lean.Parser.Command.declaration"),
         vec![modifiers, def],
     );
-    let elab = elab_command_pap(cmd.clone());
-    slean_lean::elab::command::with_macro_expansion(m, config, cmd, elab.into_obj())
+    Ok(cmd)
 }
 
 lean_obj::import! {

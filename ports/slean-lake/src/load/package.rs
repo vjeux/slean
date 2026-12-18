@@ -8,9 +8,9 @@
 //! `lakeOpts`, `leanOpts`, `scope`, `remoteUrl` (fields 0–15) and the `reconfigure`,
 //! `updateDeps`, `updateToolchain` bytes; a `LakefileConfig` holds the package declaration (0;
 //! `baseName`, `keyName`, `origName`, `config`), `depConfigs` (1), `targetDecls` (3),
-//! `targetDeclMap` (4), `defaultTargets` (5), `scripts` (6), `defaultScripts` (7),
-//! `postUpdateHooks` (8), `testDriver` (9) and `lintDriver` (10). `ConfigLang`: 0 `lean`,
-//! 1 `toml`.
+//! `targetDeclMap` (4), `defaultTargets` (5), `cacheServices` (6, v4.37), `scripts` (7),
+//! `defaultScripts` (8), `postUpdateHooks` (9), `testDriver` (10) and `lintDriver` (11).
+//! `ConfigLang`: 0 `lean`, 1 `toml`.
 
 #![forbid(unsafe_code)]
 
@@ -52,7 +52,8 @@ fn extension(p: &str) -> Option<&str> {
     }
 }
 
-/// `Lake.mkPackage loadCfg fileCfg wsIdx`.
+/// `Lake.mkPackage loadCfg fileCfg wsIdx` (v4.37: with the configuration file's `cacheServices`,
+/// the package's field 18).
 #[lean_obj::lean_export("Lake.mkPackage", boxed)]
 pub fn mk_package(load_cfg: &Obj, file_cfg: Obj, ws_idx: Nat) -> Obj {
     let decl = field(&file_cfg, 0);
@@ -92,9 +93,10 @@ pub fn mk_package(load_cfg: &Obj, file_cfg: Obj, ws_idx: Nat) -> Obj {
         f(6),
         f(7),
         f(8),
-        archive,
         f(9),
+        archive,
         f(10),
+        f(11),
     ];
     Obj::new_ctor(0, fields, 0).finish()
 }

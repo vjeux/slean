@@ -171,8 +171,9 @@ pub fn decode_value(t: Obj, k: Name, r: Syntax, es: Errors) -> EResult<Unit, Err
 }
 
 /// `Lake.Toml.Table.decodeNameMap dec t`: the table's values, each decoded by the instance (its
-/// `decode` function), into a name map. After the first value that fails to decode, the rest
-/// are not decoded (`mergeErrors` passes an earlier error through).
+/// `decode` function), into a name map. Since v4.37's `mergeErrors`, a value that fails to decode
+/// no longer stops the rest: every value is decoded, its errors collected, and the result fails
+/// if any did.
 #[lean_obj::lean_export("Lake.Toml.Table.decodeNameMap", erased = [0], red_arg(x1, x2, x3))]
 pub fn decode_name_map(dec: Obj, t: Obj, es: Errors) -> EResult<Unit, Errors, Obj> {
     use lean_types::lean_std::data::tree_map::basic::TreeMap;
@@ -180,15 +181,20 @@ pub fn decode_name_map(dec: Obj, t: Obj, es: Errors) -> EResult<Unit, Errors, Ob
     let dec = lean_obj::closure::Closure::cast_ref(&dec);
     let mut map = TreeMap::<Name, Obj>::empty();
     let mut es = es;
+    let mut failed = false;
     for kv in LArray::<Obj>::cast_ref(field(&t, 0)).iter() {
         let k = Name::cast_ref(field(kv, 0)).clone();
         let r = dec.apply2(field(kv, 1).clone(), es.into_obj());
         let c = r.ctor().expect("an EStateM result");
         es = LArray::<Obj>::cast_ref(c.field(1)).clone();
         if c.tag() != 0 {
-            return EResult::error(Unit::unit(), es);
+            failed = true;
+        } else if !failed {
+            map = map.insert(slean_rt::containers::name::quick_cmp, k, c.field(0).clone());
         }
-        map = map.insert(slean_rt::containers::name::quick_cmp, k, c.field(0).clone());
+    }
+    if failed {
+        return EResult::error(Unit::unit(), es);
     }
     EResult::ok(map.into_obj(), es)
 }
@@ -303,15 +309,13 @@ pub fn opt_decode_q(a_q: LOption<Obj>, f: Obj, es: Errors) -> EResult<Obj, Error
     }
 }
 
-/// `Lake.Toml.mergeErrors x₁ x₂ f`: both values under `f`; after an error of `x₁`, `x₂` is not run.
+/// `Lake.Toml.mergeErrors x₁ x₂ f`: both values under `f`; v4.37 also runs `x₂` after an error of
+/// `x₁` (collecting its errors too), failing either way.
 #[lean_obj::lean_export("Lake.Toml.mergeErrors", erased = [0, 1, 2], red_arg(x3, x4, x5, x6))]
 pub fn merge_errors(x1: Obj, x2: Obj, f: Obj, es: Errors) -> EResult<Unit, Errors, Obj> {
     let (t1, a, es) = run(&x1, es);
-    if t1 != 0 {
-        return fail(es);
-    }
     let (t2, b, es) = run(&x2, es);
-    if t2 != 0 {
+    if t1 != 0 || t2 != 0 {
         return fail(es);
     }
     ok(lean_obj::closure::Closure::cast_ref(&f).apply2(a, b), es)
@@ -324,8 +328,10 @@ pub fn throw_decode_error_at(r: Syntax, msg: LString, es: Errors) -> EResult<Uni
     fail(es.push(e))
 }
 
-/// `Lake.Toml.decodeArray vs`: each value decoded and pushed; after the first error, the rest
-/// are not decoded (`mergeErrors`).
+/// `Lake.Toml.decodeArray vs` (v4.37: `ensureDecode <| vs.foldlM fun vs v => tryDecodeD vs do
+/// return vs.push (← dec.decode v)`): every value decoded, those that decode pushed and the others'
+/// errors collected; the result fails if the errors are not empty (earlier ones included, as
+/// `ensureDecode` checks).
 #[lean_obj::lean_export("Lake.Toml.decodeArray", erased = [0], red_arg(x1, x2, x3))]
 pub fn decode_array(dec: Obj, vs: LArray<Obj>, es: Errors) -> EResult<Unit, Errors, LArray<Obj>> {
     let mut out = Vec::with_capacity(vs.len());
@@ -333,12 +339,15 @@ pub fn decode_array(dec: Obj, vs: LArray<Obj>, es: Errors) -> EResult<Unit, Erro
     for v in vs.iter() {
         let (tag, a, es2) = decode_with(&dec, v.clone(), es);
         es = es2;
-        if tag != 0 {
-            return fail(es);
+        if tag == 0 {
+            out.push(a);
         }
-        out.push(a);
     }
-    ok(LArray::from_vec(out), es)
+    if es.is_empty() {
+        ok(LArray::from_vec(out), es)
+    } else {
+        fail(es)
+    }
 }
 
 /// `Lake.decodeToml v` (`DecodeToml.decode`).
