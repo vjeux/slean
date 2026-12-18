@@ -800,8 +800,8 @@ pub fn mk_load_order(
 
 /// `computeModuleDeps impLibs externLibs dynlibs plugins`: the import libraries in load order,
 /// plugins among them added to the plugins and the rest after the extern libraries and dynlibs;
-/// on Linux and macOS, Lake's shared library first among the plugins when anything loads. A
-/// `ModuleDeps` holds `[dynlibs, plugins]`; a `LakeInstall` holds `sharedDynlib` at field 4.
+/// on macOS, Lake's shared library last among the plugins when anything loads (`import Lake`
+/// with precompiled modules). A `ModuleDeps` holds `[dynlibs, plugins]`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("_private.Lake.Build.Module.0.Lake.computeModuleDeps", world, boxed)]
 pub fn compute_module_deps(
@@ -817,34 +817,18 @@ pub fn compute_module_deps(
     log: Obj,
 ) -> Obj {
     let mut log = crate::util::elog::Log::of(log);
-    let r = load_order(imp_libs, &mut log).map(|order| {
-        let mut ds: Vec<Obj> = extern_libs.iter().cloned().collect();
-        ds.extend(dynlibs.iter().cloned());
-        let mut ps: Vec<Obj> = plugins.iter().cloned().collect();
-        // spec 031 FR18: an archive's libraries are in importers' traces, never loaded.
-        for lib in order.into_iter().filter(|l| !archived_lib(l)) {
-            if lib.ctor().expect("a Dynlib").u8(0) != 0 {
-                ps.push(lib);
-            } else {
-                ds.push(lib);
-            }
-        }
-        if (cfg!(target_os = "linux") || cfg!(target_os = "macos"))
-            && !(ps.is_empty() && ds.is_empty())
-        {
-            let lake = field(field(field(ctx, 1), 0), 0);
-            ps.insert(0, field(lake, 4).clone());
-        }
-        Obj::new_ctor(
-            0,
-            [
-                LArray::from_vec(ds).into_obj(),
-                LArray::from_vec(ps).into_obj(),
-            ],
-            0,
-        )
-        .finish()
-    });
+    let r =
+        module_deps(imp_libs, &extern_libs, dynlibs, &plugins, ctx, &mut log).map(|(ds, ps)| {
+            Obj::new_ctor(
+                0,
+                [
+                    LArray::from_vec(ds).into_obj(),
+                    LArray::from_vec(ps).into_obj(),
+                ],
+                0,
+            )
+            .finish()
+        });
     log.finish(r)
 }
 
@@ -1242,7 +1226,7 @@ lean_obj::import! {
     fn lean_options_append_m(a: Obj, b: Obj) -> Obj = "l_Lean_LeanOptions_append";
 }
 
-/// `computeModuleDeps` within a job's log.
+/// `computeModuleDeps` within a job's log (a `LakeInstall` holds `sharedDynlib` at field 4).
 fn module_deps(
     imp_libs: &LArray<Obj>,
     extern_libs: &LArray<Obj>,
@@ -1263,10 +1247,11 @@ fn module_deps(
             ds.push(lib);
         }
     }
-    if (cfg!(target_os = "linux") || cfg!(target_os = "macos")) && !(ps.is_empty() && ds.is_empty())
-    {
+    // On macOS, Lake loads as a plugin for `import Lake` to work with precompiled modules
+    // (lean4#7388).
+    if cfg!(target_os = "macos") && !(ps.is_empty() && ds.is_empty()) {
         let lake = field(field(field(ctx, 1), 0), 0);
-        ps.insert(0, field(lake, 4).clone());
+        ps.push(field(lake, 4).clone());
     }
     Ok((ds, ps))
 }
