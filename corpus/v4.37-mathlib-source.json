@@ -1,0 +1,20 @@
+{
+  "description": "Mathlib-from-source tier of Lean v4.37.0: Mathlib at its v4.37.0 tag, built from its sources on both sides (no Mathlib cache), so that every module's outputs are compared (spec 040 FR64, FR82).",
+  "toolchain": "leanprover/lean4:v4.37.0",
+  "packages": [
+    {
+      "name": "leanprover-community/mathlib4",
+      "url": "https://github.com/leanprover-community/mathlib4",
+      "rev": "b19a33db3379b26e9dd8e640ee93c4f0548fca0a",
+      "category": "math",
+      "targets": [
+        "Mathlib"
+      ],
+      "pinned_toolchain": "leanprover/lean4:v4.37.0",
+      "mathlib": "b19a33db3379b26e9dd8e640ee93c4f0548fca0a",
+      "timeout_s": 43200,
+      "from_source": true,
+      "notes": "The tag v4.37.0, the oracle's `mathlib` corpus revision. Built from source with its dependencies (Batteries, Aesop, Qq, ProofWidgets, Plausible, LeanSearchClient, importGraph); stock Lean v4.37.0's `lake build Mathlib` is 9,211 modules."
+    }
+  ]
+}

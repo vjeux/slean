@@ -27,7 +27,7 @@ run, counts a crash as a failure, and fails a run that checked nothing.
 - **Declined**: an item slean did not attempt (it said `slean: unsupported:`, or it never ran); neither a pass nor a failure.
 - **Package**: a public Git repository at a pinned commit, with an optional workspace subdirectory, build targets, modules to rebuild and environment.
 - **Tier**: a manifest of packages under `corpus/` for the branch's release: `smoke` (`v4.37-tier1.json`, the release's flagship packages); `--manifest` names any other, the other releases' manifests (`v4.36-*.json`, `v4.35-tier1.json`, …) included.
-- **Prepared tree**: the package's checkout after the reference's Lake resolved its dependencies, with Mathlib's cache fetched when Mathlib is a dependency, a slice's module outputs removed, and Lake's compiled configurations removed.
+- **Prepared tree**: the package's checkout after the reference's Lake resolved its dependencies, with Mathlib's cache fetched when Mathlib is a dependency (unless the package builds from its sources only, `from_source`: the `mathlib-source` tier, Mathlib itself, every module built by both sides), a slice's module outputs removed, and Lake's compiled configurations removed.
 - **Outputs**: the files a build created, changed or deleted in its copy of the prepared tree.
 
 ## Requirements

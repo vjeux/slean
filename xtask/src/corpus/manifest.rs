@@ -7,7 +7,10 @@ use std::path::{Path, PathBuf};
 /// The tiers of the branch's release and their manifests, relative to the repository root. The
 /// other Lean versions' manifests under `corpus/` (`v4.36-*`, `v4.35-tier1`, …) pin packages
 /// for their own releases: `--manifest` names them.
-pub const TIERS: &[(&str, &str)] = &[("smoke", "corpus/v4.37-tier1.json")];
+pub const TIERS: &[(&str, &str)] = &[
+    ("smoke", "corpus/v4.37-tier1.json"),
+    ("mathlib-source", "corpus/v4.37-mathlib-source.json"),
+];
 
 /// The toolchain every tier targets: the reference's, the branch's release (spec 001).
 pub const TOOLCHAIN: &str = slean_base::lean_release::TOOLCHAIN;
@@ -60,13 +63,18 @@ pub struct Package {
     /// Timeout of each build, in seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timeout_s: Option<u64>,
+    /// Build from the sources only: a workspace that is Mathlib or depends on it gets no Mathlib
+    /// cache, so both sides build every module (the `mathlib-source` tier: Mathlib's own outputs
+    /// compared, spec 040 FR64).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub from_source: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notes: Option<String>,
 }
 
 impl Package {
-    /// A file name for the package's directories: `owner--repo@<12 hex>` plus the subdirectory
-    /// and, for slices, a hash of the modules rebuilt.
+    /// A file name for the package's directories: `owner--repo@<12 hex>` plus the subdirectory,
+    /// for slices a hash of the modules rebuilt, and `~src` for a build from the sources only.
     pub fn key(&self) -> String {
         let mut k = format!(
             "{}@{}",
@@ -81,6 +89,9 @@ impl Package {
             let h = slean_oracle::hash::bytes(self.rebuild.join("\n").as_bytes()).hex();
             k.push_str("~r");
             k.push_str(&h[..8]);
+        }
+        if self.from_source {
+            k.push_str("~src");
         }
         k
     }
@@ -386,5 +397,8 @@ mod tests {
             p.key()
                 .starts_with("leanprover-community--mathlib4@637fdbb8689a~lib--x_y~r")
         );
+        // spec 040 FR64: a build from the sources only has trees of its own.
+        p.from_source = true;
+        assert!(p.key().ends_with("~src"), "{}", p.key());
     }
 }

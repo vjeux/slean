@@ -400,7 +400,8 @@ pub fn prepare(
         .str(&pkg.rev)
         .str(pkg.subdir.as_deref().unwrap_or(""))
         .str(&pkg.rebuild.join("\n"))
-        .str(&pkg.env.join("\n"));
+        .str(&pkg.env.join("\n"))
+        .str(if pkg.from_source { "from-source" } else { "" });
     if let Some(r) = &retarget {
         k.str("retarget-mathlib").str(r).str(MATHLIB_RELEASE);
     }
@@ -449,7 +450,8 @@ pub fn prepare(
         process::run_checked(&spec, &logs.join(log), &format!("lake {}", args.join(" ")))
     };
     run(&["env", "true"], "prepare-deps.log", &[], 3600)?;
-    let mathlib_cache = needs_mathlib_cache(&ws);
+    // A build from the sources only (the `mathlib-source` tier) fetches no Mathlib cache.
+    let mathlib_cache = needs_mathlib_cache(&ws) && !pkg.from_source;
     let lean_toolchain = std::fs::read_to_string(ws.join("lean-toolchain"))
         .map(|s| s.trim().to_string())
         .unwrap_or_default();
