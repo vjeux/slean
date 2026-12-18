@@ -1092,8 +1092,6 @@ pub fn throw_ctor_expected(m: &mut M<'_>, ident: LOption<Syntax>) -> R<lean_obj:
 }
 
 pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) -> R<T> {
-    // v4.37's `Environment.constants` is a `ConstMap`, whose imported constants (prefix tries)
-    // the ports only look up: held there, Lean's compiled `throwCtorExpected` reports.
     {
         use lean_types::init::data::format::basic::{Format, FormatApi};
         use lean_types::lean::const_map::ConstMapApi;
@@ -1102,7 +1100,6 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
             Suggestion as TrySuggestion, SuggestionApi as TrySuggestionApi,
         };
         use lean_types::lean::meta::try_this::{SuggestionText, SuggestionTextApi};
-        use slean_rt::containers::hash_map::HashMapExt;
         use slean_rt::containers::phash_map::PersistentHashMapExt;
         let message = || {
             crate::data::vocab::message::message_of_format(Format::text(LString::new(
@@ -1135,6 +1132,8 @@ pub(crate) fn throw_ctor_expected_t<T>(m: &mut M<'_>, ident: LOption<Syntax>) ->
             candidates.push(c.clone());
         }
         };
+        // `for (c, _) in env.constants`: `ConstMap.forM`, the imported constants (`map₁`, the
+        // modules' prefix trees, `ImportedConsts.foldl`) then the module's own (`map₂`).
         slean_rt::containers::const_trie::fold(consts.map1().as_obj(), (), |(), c, _| visit(c));
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
             Name,
