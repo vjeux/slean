@@ -24,7 +24,7 @@ docs-ci-na flake.nix
 docs-ci-na script/
 
 # The top-level build configuration (slean builds with cargo).
-gap-open CMakeLists.txt  # CaDiCaL rel-2.1.2 -> rel-3.0.1 (slean-cadical builds 2.1.2; perf-sat) and leantar v0.1.20 -> v0.1.22-pre2 (slean-leantar; oracle)
+gap-open CMakeLists.txt  # leantar v0.1.20 -> v0.1.22-pre2 (slean-leantar; oracle); its CaDiCaL rel-2.1.2 -> rel-3.0.1 is ported: slean-cadical builds 3.0.1 (cadical-sys 0.8.0, 6fff7fc33)
 
 # The Lean sources (710 files): each branch vendors its own (spec 036 FR7); the ported declarations
 # they change or remove (`cargo xtask port-drift`) are re-ported on the branch, so they stay
@@ -34,7 +34,7 @@ gap-open src/
 # src/'s C++, headers and build files, file by file (perf-snapshot's hunk-by-hunk audit against
 # slean; a file with a gap in any hunk is gap-open, its owner named where the audit names one).
 ported src/CMakeLists.txt  # libuv 1.53 (lean_libuv_version, ENOEXEC's own "exec format error": 59c0a6b0c); libleanshared_3: a sixth Windows DLL (xtask win_dll THIN_DLLS, the import library leanc's and Lake's links take, release verify's set) where v4.37's Lake names bin/libleanshared_3.dll, an alias on Linux and macOS, a SONAME stub for plugins; the version minor (version.h); the test tools' tags are not shipped
-gap-open src/cadical.mk  # CaDiCaL 3.0.1; slean-cadical builds 2.1.2 (perf-sat)
+ported src/cadical.mk  # CaDiCaL 3.0.1: slean-cadical builds it (cadical-sys 0.8.0, 6fff7fc33)
 engine-gated src/include/lean/lean.h  # its 4.37 blocks are the header's own LEAN_VERSION_MINOR gates; version.h is generated per release; the -Wconversion pragma is in
 docs-ci-na src/kernel/CMakeLists.txt
 engine-gated src/kernel/abstract.cpp
@@ -73,7 +73,7 @@ engine-gated src/library/ir_interpreter.h  # reset_non_native_modules's declarat
 ported src/library/module.cpp  # slean-olean-abi externs/reader (olean/db): OLEAN_VERSION 4 only (8070b65b9; format 2/3 reads refused, their writing removed), save/read/free without the world argument, the closure offsets and library table reserved at once (format_4_reserves_its_trailer_at_once), the read error texts with mmap_errno, the read's errno and the vm.max_map_count hint (8666627e9)
 engine-gated src/library/print.cpp
 engine-gated src/runtime/CMakeLists.txt  # build-only: uv/process.cpp joins the build
-gap-open src/runtime/cadical.cpp  # lean_cadical_solver_solve_with_terminator and resize are exported (slean-cadical binding.rs); left: CaDiCaL 3.0.1, where slean-cadical builds 2.1.2 (perf-sat)
+ported src/runtime/cadical.cpp  # lean_cadical_solver_solve_with_terminator and resize are exported (slean-cadical binding.rs); CaDiCaL 3.0.1, the solver it drives, is what slean-cadical builds (cadical-sys 0.8.0, 6fff7fc33)
 docs-ci-na src/runtime/compact.cpp
 engine-gated src/runtime/hash.h
 ported src/runtime/interrupt.cpp  # lean_internal_get_default_max_heartbeat takes Unit (slean-rt-core init.rs); the kernel's recursion limit is maxRecDepth times 16, a product past the word unlimited (slean-kernel-lean interrupt.rs rec_depth_limit)
