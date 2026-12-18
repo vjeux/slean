@@ -94,6 +94,18 @@ fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String>
     // The watchdog that started the zygote: the zygote ends once it is gone.
     let parent = nix::unistd::getppid();
     let mut active = std::time::Instant::now();
+    // spec 042 FR4: the open files a forked run may hold are the zygote's limit, which outlives the
+    // shell that started it (perf-db: a server started under `ulimit -n 256` kept it for every
+    // later run): the soft limit raised to the hard one, at most 65,536.
+    {
+        use nix::sys::resource::{Resource, getrlimit, setrlimit};
+        if let Ok((soft, hard)) = getrlimit(Resource::RLIMIT_NOFILE) {
+            let want = hard.min(65_536);
+            if soft < want {
+                let _ = setrlimit(Resource::RLIMIT_NOFILE, want, hard);
+            }
+        }
+    }
     slean_rt::startup::init_fork_server()?;
     // spec 042 FR2: the zygote's imports validate their files on its own thread: worker threads would
     // outlive them and refuse every later fork.

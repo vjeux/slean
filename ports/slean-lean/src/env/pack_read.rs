@@ -328,17 +328,10 @@ impl AsRef<[u8]> for Mapped {
 /// mapping Mathlib's package pack each peaked at 32.8 GB resident, 9.0 GB once they ended); a file
 /// replaced since it was mapped (another inode, size or time) is mapped again.
 fn mapping(path: &Path) -> Result<slean_pack::raw::Backing, IoError> {
-    use std::os::unix::fs::MetadataExt as _;
-    type Maps = HashMap<PathBuf, ((u64, u64, u64, i64, i64), std::sync::Weak<Mapped>)>;
+    type Maps = HashMap<PathBuf, (FileIdentity, std::sync::Weak<Mapped>)>;
     static MAPS: std::sync::Mutex<Option<Maps>> = std::sync::Mutex::new(None);
     let meta = std::fs::metadata(path).map_err(|e| fail(path, &e))?;
-    let identity = (
-        meta.dev(),
-        meta.ino(),
-        meta.len(),
-        meta.mtime(),
-        meta.mtime_nsec(),
-    );
+    let identity = file_identity(&meta);
     let mut maps = MAPS.lock().unwrap_or_else(|e| e.into_inner());
     let maps = maps.get_or_insert_with(HashMap::new);
     if let Some((held, m)) = maps.get(path)
@@ -353,6 +346,21 @@ fn mapping(path: &Path) -> Result<slean_pack::raw::Backing, IoError> {
     let m = Arc::new(Mapped(map));
     maps.insert(path.to_path_buf(), (identity, Arc::downgrade(&m)));
     Ok(m)
+}
+
+/// What tells a file replaced since it was mapped: its device, inode, size and modification time
+/// on Unix, its size and modification time elsewhere.
+type FileIdentity = (u64, u64, u64, Option<std::time::SystemTime>);
+
+fn file_identity(meta: &std::fs::Metadata) -> FileIdentity {
+    #[cfg(unix)]
+    let (dev, ino) = {
+        use std::os::unix::fs::MetadataExt as _;
+        (meta.dev(), meta.ino())
+    };
+    #[cfg(not(unix))]
+    let (dev, ino) = (0, 0);
+    (dev, ino, meta.len(), meta.modified().ok())
 }
 
 fn fail(path: &Path, e: &dyn std::fmt::Display) -> IoError {
