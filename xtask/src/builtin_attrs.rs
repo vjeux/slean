@@ -224,6 +224,11 @@ const KEYED: &[(&str, &str)] = &[
     ),
 ];
 
+/// The keyed attributes' names (`builtin_term_elab`, …).
+pub(crate) fn keyed_attribute_names() -> Vec<&'static str> {
+    KEYED.iter().map(|(_, a)| *a).collect()
+}
+
 /// An argument of a registration call: the global it reads (an attribute, a parser) when it reads
 /// one, and its value.
 type CallArg = (Option<String>, Result<V, String>);

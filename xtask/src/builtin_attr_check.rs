@@ -249,6 +249,17 @@ pub fn check(root: &Path, fix: bool) -> Result<(usize, Vec<String>), String> {
                 format!("{new:?}"),
             )
         };
+        // A keyed attribute or parser the release does not register for the declaration.
+        let keyed_kind = s.attr == "builtin_parser"
+            || crate::builtin_attrs::keyed_attribute_names().contains(&s.attr.as_str());
+        if keyed_kind
+            && !reg.is_some_and(|r| {
+                r.keys.iter().any(|(a, _)| *a == s.attr)
+                    || (s.attr == "builtin_parser" && matches!(r.parser, Some(Ok(_))))
+            })
+        {
+            errors.push(format!("{at}: the release registers no {} for it", s.attr));
+        }
         // The key or category of the attribute's registration.
         if let Some(r) = reg {
             let keys: Vec<&String> = r
