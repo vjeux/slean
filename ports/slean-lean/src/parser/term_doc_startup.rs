@@ -24,8 +24,7 @@ fn register(
     use lean_types::OptionApi as _;
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
-        PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
-        PersistentEnvExtensionDescrCoreApi as _,
+        PersistentEnvExtensionDescrApi as _,
     };
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         crate::core::rt::names::name(name),

@@ -5,10 +5,6 @@
 use crate::meta::basic::{LocalDeclExt, MetaM, MetaOps, TransparencyMode, expr_array};
 use crate::meta::imports::{self as lean, MetaResult};
 
-use lean_types::lean::meta::basic::ExprConfigCacheKey;
-
-use slean_rt::containers::PersistentHashMapExt;
-
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::views::*;
 use crate::m;

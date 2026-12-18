@@ -615,7 +615,6 @@ pub fn init_fn_cbv_simproc_decl_ext()
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, OLeanEntries, OLeanEntriesApi as _,
         PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi as _,
-        PersistentEnvExtensionDescrCoreApi as _,
     };
     use lean_types::lean::meta::discr_tree::types::Key;
     use lean_types::lean::meta::tactic::cbv::cbv_simproc::{

@@ -640,7 +640,6 @@ fn get_nat_option(opt: &lean_types::lean::data::options::Option<Nat>, opts: &Opt
 
 /// `{ fileName, fileMap := default } : Core.Context`, its other fields their defaults.
 fn core_context(file_name: LString) -> lean_types::lean::core_m::Context {
-    use lean_types::lean::core_m::{Cold, ColdApi};
     let options = opts_api::empty();
     let max_heartbeats = crate::env::core_m::get_max_heartbeats(&options);
     let option_flags = crate::env::core_m::option_flags_of_options(&options);

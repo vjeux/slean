@@ -15,15 +15,12 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
-use lean_types::init::meta::defs::{ApplyConfig, ApplyConfigApi as _, ApplyNewGoals};
+use lean_types::init::meta::defs::{ApplyConfig, ApplyNewGoals};
 use lean_types::lean::declaration::{
-    ConstantInfoView, ConstantVal, ConstantValApi as _, Declaration, DeclarationApi as _,
-    DefinitionSafety, DefinitionVal, DefinitionValApi as _, InductiveVal, InductiveValApi as _,
-    ReducibilityHints, ReducibilityHintsApi as _, TheoremVal, TheoremValApi as _,
+    ConstantInfoView, ConstantVal, Declaration, DefinitionSafety, DefinitionVal, InductiveVal,
+    ReducibilityHints, TheoremVal,
 };
-use lean_types::lean::meta::mk_iff_of_inductive_prop::{Shape as LShape, ShapeApi as _};
-use lean_types::lean::meta::tactic::cases::CasesSubgoalApi as _;
-use lean_types::lean::meta::tactic::induction::InductionSubgoalApi as _;
+use lean_types::lean::meta::mk_iff_of_inductive_prop::Shape as LShape;
 use lean_types::lean::metavar_context::MetavarKind;
 
 type R<T> = MetaResult<T>;

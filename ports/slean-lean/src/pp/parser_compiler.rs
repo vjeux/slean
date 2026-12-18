@@ -529,7 +529,6 @@ pub fn register_combinator_attribute(
         AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
         AttributeImplCoreApi as _,
     };
-    use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     use lean_types::lean::parser_compiler::attribute::{
         CombinatorAttribute, CombinatorAttributeApi as _,

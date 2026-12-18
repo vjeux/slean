@@ -955,7 +955,7 @@ fn wa_lam_1_core(
     recording: u8,
     a: Obj,
 ) -> Obj {
-    use lean_types::lean::core_m::{Cold, ColdApi, ContextApi, State, StateApi};
+    use lean_types::lean::core_m::{State, StateApi};
     use lean_types::lean::data::options::{OptionApi, Options};
     let opts = Options::from_obj(opts);
     let decl = crate::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH.get();
@@ -1631,9 +1631,7 @@ pub fn import_m_run_core_m(
     ictx: &lean_types::lean::environment::Context,
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
-    use lean_types::lean::core_m::{
-        Cold, ColdApi, ContextApi, DeclNameGenerator, DeclNameGeneratorApi, StateApi,
-    };
+    use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi};
     use lean_types::lean::data::options::{OptionApi, Options};
     use lean_types::lean::environment::ContextApi as _;
     use lean_types::lean::exception::ExceptionView;

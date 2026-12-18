@@ -2277,9 +2277,7 @@ pub mod inaccessible {
 pub mod local_name {
     use super::*;
     use crate::data::vocab::local_context as ld;
-    use lean_types::init::prelude::{
-        ApplicativeApi, BindApi, MacroScopesView, MacroScopesViewApi, Monad, MonadApi, PureApi,
-    };
+    use lean_types::init::prelude::{ApplicativeApi, BindApi, Monad, MonadApi, PureApi};
     use lean_types::lean::data::options::MonadOptions;
     use lean_types::lean::environment::MonadEnv;
     use lean_types::lean::expr::Expr;
@@ -2883,7 +2881,6 @@ lean_obj::import! {
     boxed
 )]
 pub fn init_fn_alias_extension() -> Result<Obj, lean_types::init::system::io_error::Error> {
-    use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     use lean_types::{OptionApi as _, init::prelude::InhabitedApi as _};
     let name = lean_obj::Shared::new(crate::core::rt::names::name(&["Lean", "aliasExtension"]))

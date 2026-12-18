@@ -725,26 +725,8 @@ fn is_comment_body(n: &Name) -> bool {
     parts == ["commentBody", "Command", "Parser", "Lean"]
 }
 
-fn is_verso_comment_body(n: &Name) -> bool {
-    use lean_types::init::prelude::NameView;
-    let mut parts = Vec::new();
-    let mut n = n;
-    while !matches!(n.view(), NameView::Anonymous) {
-        let next = match n.view() {
-            NameView::Str { pre, str } => {
-                parts.push(str.as_str());
-                pre
-            }
-            _ => return false,
-        };
-        n = next;
-    }
-    parts == ["versoCommentBody", "Command", "Parser", "Lean"]
-}
-
-/// Version-aware extraction of a doc comment's text (`Lean.getDocStringText`):
-/// - `>= v4.36`: `commentBody #[.atom _ text, _]` -> `text`
-/// - `<= v4.35`: `.atom _ val` (or `versoCommentBody #[.atom _ val, ..]`) -> `val` with trailing `"-/"` stripped.
+/// The text of a Markdown doc comment (`Lean.getDocStringText`): its body's
+/// `commentBody #[.atom _ text, _]`.
 pub fn extract_doc_string_text(raw: &Syntax) -> Option<LString> {
     use lean_types::init::prelude::SyntaxView;
     let body = slean_init::core_data::init::prelude::syntax_get_arg(raw, &Nat::from_u64(1));

@@ -328,8 +328,7 @@ pub fn init_fn_exported_axioms_ext() -> Result<
 > {
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
-        PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
-        PersistentEnvExtensionDescrCoreApi as _,
+        PersistentEnvExtensionDescrApi as _,
     };
     let default = generic::INST_INHABITED_STATE.get().clone();
     // `decl_name%`: the extension is private
@@ -426,7 +425,6 @@ pub fn eae_mk_initial_l(default: Obj) -> Obj {
     "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_5._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2"
 )]
 pub fn eae_export_entries_ex_l(_capacity: Obj, env: Obj, s: Obj) -> Obj {
-    use lean_types::lean::data::s_map::SMapApi as _;
     use lean_types::lean::environment::KernelEnvironmentApi as _;
     use slean_rt::containers::PersistentHashMapExt as _;
     let env = LeanEnvironment::from_obj(env);

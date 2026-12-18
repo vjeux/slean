@@ -5,10 +5,10 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use crate::meta::meta_tactic::calls;
 use crate::meta::tactic_util::{check_not_assigned, get_tag, throw_tactic_ex};
-use lean_obj::{LArray, LeanStatic};
+use lean_obj::LeanStatic;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
-use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi, MetavarKind};
+use lean_types::lean::metavar_context::MetavarKind;
 use lean_types::prelude::*;
 
 static NAME_CLEAR: LeanStatic<Name> = LeanStatic::new();
@@ -16,10 +16,6 @@ static NAME_CLEAR: LeanStatic<Name> = LeanStatic::new();
 /// The module's closed terms, built once at initialization.
 pub fn init() {
     NAME_CLEAR.set(crate::meta::meta_tactic::names::simple("clear"));
-}
-
-fn is_fvar_of(e: &Expr, id: &FVarId) -> bool {
-    matches!(e.view(), ExprView::Fvar { fvar_id } if fvar_id == id)
 }
 
 /// `mvarId.clear fvarId`: the goal without `fvarId`, which nothing else may depend on.

@@ -1305,9 +1305,7 @@ pub fn to_poly_c_nc(e: Expr, c: Nat) -> Poly {
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
-pub mod lean_consts {
-    use lean_obj::cst::nat;
-}
+pub mod lean_consts {}
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
 #[path = "comm_solver/derived.rs"]

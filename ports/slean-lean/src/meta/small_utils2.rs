@@ -12,11 +12,9 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::LArray;
 use lean_types::init::meta_types::TransparencyMode as T;
-use lean_types::lean::declaration::{
-    ConstantInfoView, ConstantValApi as _, ConstructorValApi as _,
-};
-use lean_types::lean::exception::{Exception, ExceptionApi as _};
-use lean_types::lean::message::{MessageDataContext, MessageDataContextApi as _};
+use lean_types::lean::declaration::ConstantInfoView;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::message::MessageDataContext;
 use lean_types::lean::metavar_context::MetavarKind;
 
 type R<T> = MetaResult<T>;

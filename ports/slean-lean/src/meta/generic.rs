@@ -2247,7 +2247,6 @@ pub fn instances_erase(
     d: lean_types::lean::meta::instances::Instances,
     decl_name: Name,
 ) -> Obj {
-    use slean_rt::containers::PersistentHashMapExt as _;
     let erased = crate::meta::instances::instances_erase_core(d.clone(), decl_name.clone());
     let check = if crate::env::decl_keyed_map::contains(
         crate::meta::instances::instance_names(&d),

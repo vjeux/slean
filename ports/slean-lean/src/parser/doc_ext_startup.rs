@@ -137,9 +137,7 @@ fn module_doc_ext(
     export: Closure,
 ) -> Result<Obj, IoError> {
     use lean_types::OptionApi as _;
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
+
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
         sh(name),

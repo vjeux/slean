@@ -1470,9 +1470,7 @@ pub fn with_restore_or_save_full<R: Clone>(
     R,
     lean_types::lean::elab::term::term_elab_m::TacticSavedState,
 )> {
-    use lean_types::lean::core_m::{
-        ContextApi as _, SavedState as CoreSavedState, SavedStateApi as _,
-    };
+    use lean_types::lean::core_m::{SavedState as CoreSavedState, SavedStateApi as _};
     use lean_types::lean::elab::term::term_elab_m::{
         ContextApi as _, TacticSavedState, TacticSavedStateApi, TermSavedState, TermSavedStateApi,
     };

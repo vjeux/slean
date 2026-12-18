@@ -336,15 +336,6 @@ pub fn instantiate_mvars_resolving_delayed(m: &mut MetaM<'_>, e: Expr) -> Res<Ex
     Ok(crate::grind::handles::instantiate_mvars(m, e))
 }
 
-/// `ProofInfo.union a b` (private).
-fn proof_info_union(a: &ProofInfo, b: &ProofInfo) -> ProofInfo {
-    ProofInfo::mk(
-        fvar_set_union(b.fvars(), a.fvars()),
-        a.has_sorry() || b.has_sorry(),
-        a.has_unassigned() || b.has_unassigned(),
-    )
-}
-
 /// `s.contains x` of an `FVarIdSet`.
 pub(crate) fn fvar_set_contains(s: &FVarIdSet, x: &FVarId) -> bool {
     s.contains(fvar_cmp, x)

@@ -1577,7 +1577,7 @@ fn with_erased_fvars<T>(
     k: impl FnOnce(&mut TermM<'_>) -> Result<T>,
 ) -> Result<T> {
     use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
-    use lean_types::lean::metavar_context::LocalInstanceApi;
+
     let ctx = m.inner().ctx().clone();
     let mut lctx = ctx.lctx().clone();
     for id in fvar_ids.iter() {
@@ -1714,7 +1714,7 @@ pub fn with_to_clear(
         return run_k(m);
     }
     use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
-    use lean_types::lean::metavar_context::LocalInstanceApi;
+
     let to_clear = crate::meta::basic_misc::exports::sort_fvar_ids(m.inner_mut(), to_clear)?;
     let tc2 = to_clear.clone();
     trace_match(m, move || {

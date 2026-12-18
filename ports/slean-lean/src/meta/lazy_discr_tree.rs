@@ -11,9 +11,8 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::discr_tree::main as dt;
 use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, Nat, Obj};
-use lean_types::expr_data::ExprDataApi as _;
-use lean_types::lean::meta::basic::{FunInfoApi as _, ParamInfo};
-use lean_types::lean::meta::lazy_discr_tree::{Key, KeyApi as _, KeyView};
+use lean_types::lean::meta::basic::ParamInfo;
+use lean_types::lean::meta::lazy_discr_tree::{Key, KeyView};
 use slean_leanobj::statics::mix_hash;
 
 type R<T> = MetaResult<T>;
@@ -983,7 +982,7 @@ use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_types::init::meta_types::NameGenerator;
 use lean_types::lean::core_m::{
-    Cache as CoreCache, Cold, Context as CoreContext, DeclNameGenerator, State as CoreState,
+    Cache as CoreCache, Context as CoreContext, DeclNameGenerator, State as CoreState,
 };
 use lean_types::lean::environment::{AsyncConstantInfo, ModuleData};
 use lean_types::lean::meta::lazy_discr_tree::{

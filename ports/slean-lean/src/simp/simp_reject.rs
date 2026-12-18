@@ -19,7 +19,6 @@ use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView};
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView, FVarId, Literal, LiteralView};
 use lean_types::lean::local_context::LocalDeclView;
 use lean_types::lean::meta::discr_tree::types::Key;
-use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt;
 
 crate::static_name! {

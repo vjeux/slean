@@ -13,11 +13,9 @@ use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::Obj;
 use lean_types::lean::declaration::{
-    AxiomVal, AxiomValApi as _, ConstantVal, ConstantValApi as _, Declaration, DeclarationApi as _,
-    DefinitionSafety, DefinitionVal, DefinitionValApi as _, ReducibilityHints,
-    ReducibilityHintsApi as _,
+    AxiomVal, ConstantVal, Declaration, DefinitionSafety, DefinitionVal, ReducibilityHints,
 };
-use lean_types::lean::meta::native::{NativeEqTrueResult, NativeEqTrueResultApi as _};
+use lean_types::lean::meta::native::NativeEqTrueResult;
 
 type R<T> = MetaResult<T>;
 

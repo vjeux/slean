@@ -10,7 +10,7 @@ use crate::m;
 use crate::meta::basic::MetaOps;
 use lean_obj::{LArray, Nat};
 use lean_types::lean::environment::ConstantKind;
-use lean_types::lean::meta::tactic::simp::simp_theorems::{SimpEntry, SimpEntryApi as _};
+use lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry;
 use lean_types::monad::MetaM;
 
 type R<T> = crate::meta::imports::MetaResult<T>;

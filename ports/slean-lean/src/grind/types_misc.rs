@@ -627,16 +627,6 @@ fn whnf_d(m: &mut MetaM<'_>, e: Expr) -> Res<Expr> {
     crate::meta::imports::whnf_d(m, e)
 }
 
-fn is_const_of(e: &Expr, n: &lean_types::init::prelude::Name) -> bool {
-    matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == n)
-}
-
-/// `(← whnfD type).getAppFn.isConstOf ``Nat`.
-fn whnf_d_is_nat(m: &mut MetaM<'_>, ty: &Expr) -> Res<bool> {
-    let t = whnf_d(m, ty.clone())?;
-    Ok(is_const_of(&get_app_fn(&t), LK_NAT.get()))
-}
-
 /// The natural number of a raw `.lit (.natVal n)`.
 fn nat_lit(e: &Expr) -> Option<Nat> {
     match e.view() {

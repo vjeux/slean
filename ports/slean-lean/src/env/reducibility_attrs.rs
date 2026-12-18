@@ -374,7 +374,7 @@ pub mod handler {
     /// current reference, `mkUnknownIdentifierMessageCore`'s note added when the name is a
     /// private or privately imported declaration, tagged `unknownIdentifierMessageTag`.
     fn throw_unknown_constant_core<T>(m: &mut CoreM<'_>, n: Name) -> CoreResult<T> {
-        use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
+        use lean_types::lean::environment::LeanEnvironmentApi;
         use lean_types::lean::message::MessageDataContextApi;
         let c = const_name_msg(&n);
         let mut msg = MessageData::compose(

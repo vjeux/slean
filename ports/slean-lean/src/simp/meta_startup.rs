@@ -305,7 +305,6 @@ pub fn init_fn_simproc_decl_ext() -> Result<lean_obj::Obj, lean_types::init::sys
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, OLeanEntries, OLeanEntriesApi as _,
         PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi as _,
-        PersistentEnvExtensionDescrCoreApi as _,
     };
     use lean_types::lean::meta::discr_tree::types::Key;
     use lean_types::lean::meta::tactic::simp::simproc::{

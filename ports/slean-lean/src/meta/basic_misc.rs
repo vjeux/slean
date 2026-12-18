@@ -486,7 +486,7 @@ pub fn pp_context_run_core_m(
     x: lean_obj::Obj,
 ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_obj::Value as _;
-    use lean_types::lean::core_m::{CacheApi as _, ColdApi as _, DeclNameGeneratorApi as _};
+    use lean_types::lean::core_m::{CacheApi as _, DeclNameGeneratorApi as _};
     use lean_types::lean::data::pp_context::PPContextApi as _;
     use slean_rt::containers::PersistentHashMapExt as _;
     use slean_rt::containers::persistent_array::PersistentArrayExt as _;

@@ -15,7 +15,7 @@ use lean_types::compat::{
     CompatTrieView as TrieView, discr_trie_chain, discr_trie_force, discr_trie_node,
     discr_trie_view,
 };
-use lean_types::lean::meta::discr_tree::types::{DiscrTree, DiscrTreeApi as _, Key, Trie};
+use lean_types::lean::meta::discr_tree::types::{DiscrTree, Key, Trie};
 use slean_rt::containers::PersistentHashMapExt as _;
 
 type T = Trie<Obj>;

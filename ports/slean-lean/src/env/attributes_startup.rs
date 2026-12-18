@@ -72,7 +72,6 @@ pub fn init_fn_attribute_impl_builder_table_ref() -> Result<Obj, IoError> {
 pub fn init_fn_attribute_extension() -> Result<Obj, IoError> {
     use lean_types::lean::environment::{
         AsyncMode, PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi as _,
-        PersistentEnvExtensionDescrCoreApi as _,
     };
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
         lean_obj::Shared::new(crate::core::rt::names::name(&[

@@ -15,7 +15,6 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{MessageData, MessageDataApi as _};
 use lean_types::monad::{CoreFamily, CoreM};
 use lean_types::prelude::*;
-use slean_rt::containers::PersistentHashMapExt as _;
 
 type R<T> = Result<T, Exception>;
 type IoResult = Result<Obj, lean_types::init::system::io_error::Error>;

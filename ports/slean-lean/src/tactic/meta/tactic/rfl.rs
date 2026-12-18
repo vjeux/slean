@@ -327,7 +327,6 @@ pub mod startup {
     pub fn init_fn_refl_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
         use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
         use lean_types::lean::meta::discr_tree::types::Key;
-        use lean_types::lean::scoped_env_extension::SimpleScopedEnvExtensionDescrApi as _;
         let add_entry = Closure::from_fn(2, |mut args| {
             let e =
                 lean_types::Prod::<Obj, LArray<Key>>::from_obj(args.pop().expect("two arguments"));

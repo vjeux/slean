@@ -625,7 +625,7 @@ pub mod render {
         open_decls: lean_types::List<lean_types::lean::data::open_decl::OpenDecl>,
         cancel_tk_q: LOption<lean_types::init::system::cancel_token::CancelToken>,
     ) -> Result<Obj, IoError> {
-        use lean_types::lean::core_m::{Cache, Cold, DeclNameGenerator};
+        use lean_types::lean::core_m::{Cache, DeclNameGenerator};
         use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
         use slean_rt::containers::{HashSetExt as _, PersistentHashMapExt as _};
         let cold = lean_types::compat::core_cold_mk(
@@ -647,7 +647,7 @@ pub mod render {
             cancel_tk_q,
             lean_types::lean_std::data::hash_set::basic::HashSet::<Name>::empty(),
         );
-        let flags = crate::core::rt::imports::option_flags_of_options(&options);
+        let _flags = crate::core::rt::imports::option_flags_of_options(&options);
         let ctx = lean_types::compat::core_ctx_mk(
             cold,
             Nat::small(0),
@@ -1697,7 +1697,7 @@ pub mod startup {
     fn register(name: &[&str]) -> Result<Obj, IoError> {
         use lean_types::lean::environment::{
             AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
-            PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCoreApi as _,
+            PersistentEnvExtensionDescrApi as _,
         };
         use lean_types::{Option as LOption, OptionApi as _};
         let empty = slean_rt::containers::tree_map::raw::empty();

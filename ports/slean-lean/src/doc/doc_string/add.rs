@@ -741,14 +741,6 @@ fn term_modify_env(
     crate::meta::imports::meta_modify_env(t.inner_mut(), f);
 }
 
-static COMMENT_BODY: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
-    lean_obj::LeanLazy::new(|| {
-        use lean_types::init::prelude::{Name, NameApi as _};
-        ["Lean", "Parser", "Command", "commentBody"]
-            .iter()
-            .fold(Name::anonymous(), |p, s| Name::str(p, ls(s)))
-    });
-
 /// `getDocStringText stx` in `TermElabM` (Lean.DocString.Extension): the comment body's text.
 pub fn get_doc_string_text_term(t: &mut TermM<'_>, stx: &TSyntax) -> R<LString> {
     if let Some(text) = crate::parser::safe::doc_extension::extract_doc_string_text(stx.raw()) {

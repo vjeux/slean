@@ -9,10 +9,10 @@ use crate::core::rt::views::*;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::{Int, LString, Value};
-use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatApi as _, FormatView};
-use lean_types::lean::hygiene::{NameSanitizerState, NameSanitizerStateApi as _};
+use lean_types::init::data::format::basic::{FlattenBehavior, Format, FormatView};
+use lean_types::lean::hygiene::NameSanitizerState;
 use lean_types::lean::local_context::LocalDeclView;
-use lean_types::lean::metavar_context::{MetavarDecl, MetavarDeclApi as _, MetavarKind};
+use lean_types::lean::metavar_context::{MetavarDecl, MetavarKind};
 
 type R<T> = MetaResult<T>;
 

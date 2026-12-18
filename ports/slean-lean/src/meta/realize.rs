@@ -9,13 +9,8 @@ use crate::meta::basic::{MetaM, MetaOps as _};
 use crate::meta::imports::MetaResult;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
-use lean_types::OptionApi as _;
 use lean_types::lean::data::position::Position;
-use lean_types::lean::language::basic::{
-    Diagnostics, DiagnosticsApi as _, Snapshot, SnapshotApi as _, SnapshotTask,
-    SnapshotTaskApi as _, SnapshotTree, SnapshotTreeApi as _,
-};
-use lean_types::lean::message::{BaseMessageApi as _, MessageLogApi as _};
+use lean_types::lean::language::basic::{Diagnostics, Snapshot, SnapshotTask, SnapshotTree};
 
 type Message = lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>;
 
@@ -436,7 +431,7 @@ fn core_state_of(
     env: lean_types::lean::environment::LeanEnvironment,
 ) -> lean_types::lean::core_m::State {
     use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi as _};
-    use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi as _, StateApi as _};
+    use lean_types::lean::core_m::{DeclNameGenerator, DeclNameGeneratorApi as _};
     let recorded_deps = crate::lean_globals::lean::core_m::INST_INHABITED_RECORDED_DEPS_DEFAULT
         .get()
         .clone()

@@ -9,7 +9,7 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::compat::{env_ext_name, write_log_decl, write_log_missing};
+use lean_types::compat::{env_ext_name, write_log_decl};
 use lean_types::init::prelude::{Inhabited, Name};
 use lean_types::lean::env_extension::MapDeclarationExtension;
 use lean_types::lean::environment::{
@@ -732,7 +732,6 @@ pub fn register_simple_persistent_env_extension(
     use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi;
     use lean_types::lean::environment::{
         PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
-        PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi,
     };
     let export_ex_none = descr.export_entries_fn_ex_q().get().is_none();
     let nil = List::<Obj>::nil().into_obj();
@@ -827,9 +826,6 @@ pub fn mk_tag_declaration_extension(
     lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>,
     lean_types::init::system::io_error::Error,
 > {
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi,
-    };
     let replay = replay_of_filter_pap(
         Obj::boxed(0),
         Obj::boxed(0),
@@ -950,7 +946,6 @@ pub fn mk_map_declaration_extension(
 > {
     use lean_types::lean::environment::{
         PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
-        PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi,
     };
     use slean_rt::containers::TreeMapExt;
     let empty = || DeclMap::empty().into_obj();

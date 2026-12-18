@@ -2703,17 +2703,6 @@ fn top_level_quot_hint(stx: &Syntax) -> lean_types::Option<lean_types::Boxed<u64
 /// promise resolved after it (also when it throws), then the linters (not for `#guard_msgs`).
 #[lean_obj::lean_export("Lean.Elab.Command.elabCommandTopLevel", boxed)]
 pub fn elab_command_top_level(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
-    elab_command_top_level_with_cmds(m, stx, lean_obj::LArray::new())
-}
-
-/// `elabCommandTopLevel stx cmds` (`<= v4.35` takes `cmds` for module linters inside
-/// `runLintersAsync`, spec 036 FR4; `>= v4.36` ignores `cmds` here and runs
-/// `runModuleLintersAsync` in `Language.Lean.doElab`).
-pub fn elab_command_top_level_with_cmds(
-    m: &mut CommandM<'_>,
-    stx: Syntax,
-    cmds: lean_obj::LArray<Syntax>,
-) -> CommandResult<()> {
     use lean_types::init::prelude::NameApi as _;
     use lean_types::lean::elab::command::{ContextApi as _, scope::ScopeApi as _};
     use lean_types::monad::CommandFamily;
@@ -2723,9 +2712,8 @@ pub fn elab_command_top_level_with_cmds(
     m.with_ctx(&ctx, |m| {
         let opts = get_scope(m)?.opts().clone();
         let stx2 = stx.clone();
-        let cmds2 = cmds.clone();
         let act = Closure::from_monadic_fn_local::<CommandFamily>(0, move |m, _| {
-            elab_command_top_level_profiled(m, &stx2, &cmds2)
+            elab_command_top_level_profiled(m, &stx2)
                 .map(|()| Obj::boxed(0))
                 .map_err(|e| e.into_obj())
         });
@@ -2735,11 +2723,7 @@ pub fn elab_command_top_level_with_cmds(
 }
 
 /// `elabCommandTopLevel`'s profiled part (its `_lam_4`).
-fn elab_command_top_level_profiled(
-    m: &mut CommandM<'_>,
-    stx: &Syntax,
-    cmds: &lean_obj::LArray<Syntax>,
-) -> CommandResult<()> {
+fn elab_command_top_level_profiled(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     use lean_types::lean::elab::command::{ContextApi as _, scope::ScopeApi as _};
     use lean_types::monad::CommandFamily;
     let opts = get_scope(m)?.opts().clone();
@@ -2749,9 +2733,8 @@ fn elab_command_top_level_profiled(
     m.with_ctx(&ctx, |m| {
         let hint = top_level_quot_hint(stx);
         let stx2 = stx.clone();
-        let cmds2 = cmds.clone();
         let act = Closure::from_monadic_fn_local::<CommandFamily>(0, move |m, _| {
-            elab_command_top_level_body(m, &stx2, &cmds2)
+            elab_command_top_level_body(m, &stx2)
                 .map(|()| Obj::boxed(0))
                 .map_err(|e| e.into_obj())
         });
@@ -2760,11 +2743,7 @@ fn elab_command_top_level_profiled(
 }
 
 /// `elabCommandTopLevel`'s body under the quotation context (its `_lam_3`).
-fn elab_command_top_level_body(
-    m: &mut CommandM<'_>,
-    stx: &Syntax,
-    cmds: &lean_obj::LArray<Syntax>,
-) -> CommandResult<()> {
+fn elab_command_top_level_body(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     use lean_types::OptionApi as _;
     use lean_types::lean::elab::command::{ContextApi as _, StateApi as _};
     use lean_types::lean::elab::info_tree::types::{InfoState, InfoStateApi as _};

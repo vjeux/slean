@@ -10,8 +10,8 @@ use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::{LArray, Nat};
-use lean_types::lean::meta::basic::{FunInfo, FunInfoApi as _, ParamInfoApi as _};
-use lean_types::lean::meta::congr_theorems::{CongrArgKind, CongrTheorem, CongrTheoremApi as _};
+use lean_types::lean::meta::basic::FunInfo;
+use lean_types::lean::meta::congr_theorems::{CongrArgKind, CongrTheorem};
 
 crate::static_name! {
     N_E = "e";

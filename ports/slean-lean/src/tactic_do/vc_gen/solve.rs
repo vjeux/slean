@@ -53,10 +53,6 @@ use lean_types::{List, Option as LOption};
 
 tactic_do_name! {
     OF_NAT_OF_NAT = "OfNat.ofNat",
-    PROD = "Prod",
-    PROD_MK = "Prod.mk",
-    PROD_FORALL = "Prod.forall",
-    IFF_MPR = "Iff.mpr",
     TRIPLE = "Std.WP.Triple",
     PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
     TOP = "Lean.Order.top",
@@ -68,9 +64,6 @@ tactic_do_name! {
     I_SUP = "Lean.Order.iSup",
     TRUE = "True",
     TRUE_LE_OF_TOP_LE = "Lean.Order.true_le_of_top_le",
-    A = "a",
-    B = "b",
-    P = "p",
     TRACE_VCGEN = "Elab.Tactic.Do.vcgen",
     HAVE_VAL_CONGR_PRIME = "have_val_congr'",
 }

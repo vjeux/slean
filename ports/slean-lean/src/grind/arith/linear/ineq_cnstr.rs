@@ -131,12 +131,6 @@ fn ignore(m: &mut LinearM<'_>, e: Expr) {
     });
 }
 
-fn linear_reify(m: &mut LinearM<'_>, e: Expr, skip_var: bool) -> Res<Option<LinExpr>> {
-    Ok(crate::grind::arith::linear::reify::reify_q(m, e, skip_var)?
-        .get()
-        .cloned())
-}
-
 /// The normalized ring constraint `p ≤ 0` (or `< 0`), back as an int-module constraint.
 fn assert_ring_cnstr(
     m: &mut LinearM<'_>,

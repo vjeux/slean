@@ -12,10 +12,8 @@ use crate::m;
 use crate::meta::basic::{MetaM, MetaOps};
 use crate::meta::imports::MetaResult;
 use lean_obj::Nat;
-use lean_types::lean::declaration::{ConstantInfoView, RecursorValApi as _};
-use lean_types::lean::meta::recursor_info::{
-    RecursorInfo, RecursorInfoApi as _, RecursorUnivLevelPos, RecursorUnivLevelPosApi as _,
-};
+use lean_types::lean::declaration::ConstantInfoView;
+use lean_types::lean::meta::recursor_info::{RecursorInfo, RecursorUnivLevelPos};
 use slean_leanobj::fx::FxHashSet;
 
 type R<T> = MetaResult<T>;
