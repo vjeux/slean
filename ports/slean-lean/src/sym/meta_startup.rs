@@ -47,16 +47,6 @@ pub fn init_fn_int_to_bit_vec_meta_simp_attr()
 
 const MATCH_EQ_COND_SUFFIX: &str = "eq_cond_enumToBitVec";
 
-/// Normalize.Enums' candidate filter, `isRealizedName?.isSupportedSuffix s` (v4.37): one of the
-/// suffixes a realized name of the module carries.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.isRealizedName?.isSupportedSuffix",
-    boxed
-)]
-pub fn bv_enums_is_supported_suffix(s: &lean_obj::LString) -> bool {
-    crate::sym::bv_decide::normalize::enums::is_supported_suffix(s.as_str())
-}
-
 /// Normalize.Enums' predicate (`_lam_0`): a realized name of a supported suffix, a match
 /// condition only for a matcher.
 #[lean_obj::lean_export(
