@@ -2401,16 +2401,27 @@ pub mod exports {
         }
     }
 
-    /// `unfoldNestedDIte e` (private, CoreM, WHNF.lean:483): with a `dite` application inside
-    /// (`e.find? (·.isAppOf ``dite)`), each `dite` constant replaced by its value at its
-    /// universe levels (`Core.transform`'s pre-order: a replaced constant is not entered); else
-    /// `e` itself. `getConstInfo ``dite` is slean-core's. The traversals are the runtime's own
-    /// `lean_find_expr`/`lean_replace_expr` (Rust in every slean binary).
+    /// `unfoldNestedDIte e` (private, CoreM, WHNF.lean:520): with a `dite` application inside
+    /// (`e.find? (·.isAppOf ``dite)`), `Core.transform e (pre := …)` replacing each `dite`
+    /// constant by `instantiateValueLevelParams (← getConstInfo ``dite) us` (`.done`: a replaced
+    /// constant is not entered); else `e` itself.
+    ///
+    /// The result must share exactly as Lean's does: `reduceMatcher?` asks `inferType` of the
+    /// unfolded matcher applied to its prefix, `Meta.Cache.inferType` is a `BudgetedCache` whose
+    /// candidate check (`Expr.equalBudgeted`, budget 64) finishes or not depending on how much of
+    /// the two terms is pointer-shared, and a miss mints fresh names (spec 036 FR5, bug-log row
+    /// 109). `Core.transform`'s structural-equality cache rebuilds parents of every subterm that
+    /// came back as an earlier structurally-equal result; a pointer-preserving `replace` kept 99
+    /// of the matcher's 113 nodes where Lean keeps 22, so the cached key was verified within
+    /// budget where Lean's exhausts it, and Lean's 6 fresh ids of `inferType`'s miss were never
+    /// taken. `instantiateValueLevelParams` is Core's, cached by name (one entry per constant),
+    /// as Lean calls it.
     #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.unfoldNestedDIte", boxed)]
     pub fn unfold_nested_d_ite(
         m: &mut lean_types::monad::CoreM<'_>,
         e: Expr,
     ) -> Result<Expr, lean_types::lean::exception::Exception> {
+        use crate::meta::transform::{Step, core_done, core_transform};
         use lean_obj::Value as _;
         use lean_obj::closure::Closure;
         let addr = e.as_obj().addr();
@@ -2436,28 +2447,24 @@ pub mod exports {
             super::no_dite_memo_insert(addr, e.clone(), hb);
             return Ok(e);
         }
-        let info = crate::core::rt::monad_env::get_const_info(m, N_DITE.get().clone())?;
-        let f = Closure::from_fn_with(vec![info.into_obj()], 1, |caps, args| {
-            let sub = Expr::from_obj(args.into_iter().next().expect("the replacement's argument"));
-            match sub.view() {
-                ExprView::Const { decl_name, us } if decl_name == N_DITE.get() => {
-                    let info = lean_types::lean::declaration::ConstantInfo::cast_ref(&caps[0]);
-                    let v = crate::env::environment::instantiate_value_level_params_bang(
-                        info, us, true,
-                    );
-                    lean_types::Option::some(v).into_obj()
-                }
-                _ => lean_types::Option::<Expr>::none().into_obj(),
+        // `Core.transform e fun e => do if let .const ``dite us := e then … return .done e
+        // else return .continue` (the function is `pre`; `post` is the default `.done`).
+        let mut pre = |m: &mut lean_types::monad::CoreM<'_>, sub: &Expr| match sub.view() {
+            ExprView::Const { decl_name, us } if decl_name == N_DITE.get() => {
+                let us = us.clone();
+                let info = crate::core::rt::monad_env::get_const_info(m, N_DITE.get().clone())?;
+                let v =
+                    crate::env::core_m_ops::instantiate_value_level_params(m, &info, us, false)?;
+                Ok(Step::Done(v))
             }
-        });
-        Ok(replace_expr(f.as_obj(), &e))
+            _ => Ok(Step::Continue(None)),
+        };
+        core_transform(m, &e, &mut pre, &mut core_done)
     }
 
     lean_obj::import! {
         /// `Expr.findImpl? p e` (`@[extern "lean_find_expr"]`): `p` and `e` borrowed.
         fn find_expr(p: &lean_obj::Obj, e: &Expr) -> lean_types::Option<Expr> = "lean_find_expr";
-        /// `Expr.replaceImpl f? e` (`@[extern "lean_replace_expr"]`): `f?` and `e` borrowed.
-        fn replace_expr(f: &lean_obj::Obj, e: &Expr) -> Expr = "lean_replace_expr";
     }
 
     /// `whnfEasyCases e k` with `k` a Lean function `Expr → MetaM Expr`.
