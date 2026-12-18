@@ -924,7 +924,7 @@ pub fn register_parser_compiler_lam_1(
 pub mod lean_consts {
     use lean_obj::cst::{boxed, ctor, nat, obj, s};
     lean_obj::import! {
-        fn f_l_lean_instinhabitedenvextension_default_redarg() -> lean_obj::Obj = "l_Lean_instInhabitedEnvExtension_default___redArg";
+        fn f_l_lean_instinhabitedenvextension_default(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instInhabitedEnvExtension_default";
         fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
@@ -945,7 +945,7 @@ pub mod lean_consts {
         let v1523_x_3 = obj(p_l_lean_parsercompiler_instinhabitedcombinatorattribute_default_lam_1_boxed_0());
         let v1523_x_4 = obj(p_l_lean_parsercompiler_instinhabitedcombinatorattribute_default_lam_0_boxed_0());
         let v1523_x_5 = boxed(0);
-        let v1523_x_6 = f_l_lean_instinhabitedenvextension_default_redarg();
+        let v1523_x_6 = f_l_lean_instinhabitedenvextension_default(lean_obj::Obj::boxed(0));
         let v1524_x_1 = ctor(0, [v1523_x_6.clone(), v1523_x_5.clone(), v1523_x_4.clone(), v1523_x_3.clone(), v1523_x_2.clone(), v1523_x_1.clone()], 0).finish();
         let v1524_x_2 = G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT.get().clone();
         ctor(0, [v1524_x_2.clone(), v1524_x_1.clone()], 0).finish()
