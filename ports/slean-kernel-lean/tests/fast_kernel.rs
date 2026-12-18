@@ -808,9 +808,17 @@ fn the_fast_kernel_forgets_freed_regions() {
         eprintln!("skipped: no target/slean-toolchain/bin/leanchecker");
         return;
     }
+    // Lean v4.35.0's leanchecker finds its library by running `lean --print-prefix`
+    // (`findSysroot`): the toolchain's `lean` goes first on PATH.
+    let bin = lean.parent().expect("the toolchain's bin").to_path_buf();
+    let path = std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(
+        &std::env::var_os("PATH").unwrap_or_default(),
+    )))
+    .expect("a PATH");
     for module in ["Init.Prelude", "Init.Core"] {
         let out = Command::new(&checker)
             .arg(module)
+            .env("PATH", &path)
             .output()
             .expect("run leanchecker");
         assert!(
