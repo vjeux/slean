@@ -54,12 +54,19 @@ fn entries_at(oe: &OLeanEntries<Obj>, level: OLeanLevel) -> &Obj {
 }
 
 /// `computeExtEntries env`: each persistent extension's `exportEntriesFn` once, then the
-/// non-empty entry arrays per level.
+/// non-empty entry arrays per level. spec 011 FR32: the extensions in the order a fresh process
+/// importing `env`'s modules registers them, which the `.olean` files list their entries in: a
+/// `lake build` worker (spec 031 FR66) that imported another closure first registered some of
+/// them earlier (a worker that compiled `Mathlib.Order.Defs.PartialOrder`, whose closure has
+/// `Mathlib.Tactic.Translate.ToDual` but not `Mathlib.Tactic.Push.Attr`, then
+/// `Mathlib.Order.BoundedOrder.Basic` listed `ToDual.translations` before `Push.pushExt`).
 #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.computeExtEntries", io, boxed)]
 pub fn compute_ext_entries(env: LeanEnvironment) -> Result<OLeanEntries<Entries>, IoError> {
     let p_exts = persistent_env_extensions();
-    let mut all: Vec<(Name, OLeanEntries<Obj>)> = Vec::with_capacity(p_exts.len());
-    for p_ext in p_exts.iter() {
+    let order = crate::env::environment::persistent_extensions_visible(&env, p_exts.len())
+        .unwrap_or_else(|| (0..p_exts.len()).collect());
+    let mut all: Vec<(Name, OLeanEntries<Obj>)> = Vec::with_capacity(order.len());
+    for p_ext in order.into_iter().filter_map(|i| p_exts.get(i)) {
         let e = p_ext.to_env_extension();
         let mode = match e.async_mode().view() {
             AsyncModeView::Async { .. } => AsyncMode::sync(),
