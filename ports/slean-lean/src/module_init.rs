@@ -1485,19 +1485,7 @@ lean_obj::lean_module_init! {
         ];
     }
     "Lean.Data.Html" {
-        imports [
-            "Lean.Data.Html.Basic",
-            "Lean.Data.Html.CharRef",
-            "Lean.Data.Html.Elab",
-            "Lean.Data.Html.Printer",
-        ];
-        runtime [
-            "Lean.Data.Html.Basic",
-            "Lean.Data.Html.CharRef",
-            "Lean.Data.Html.Elab",
-            "Lean.Data.Html.Printer",
-            "Lean.Data.Html.Syntax",
-        ];
+        imports ["Lean.Data.Html.Basic", "Lean.Data.Html.CharRef", "Lean.Data.Html.Printer"];
     }
     "Lean.Data.Html.Basic" {
         imports [
@@ -1522,61 +1510,11 @@ lean_obj::lean_module_init! {
         ];
         steps [exported l___private_Lean_Data_Html_CharRef_0__Lean_Html_namedCharacterReferences];
     }
-    "Lean.Data.Html.Elab" {
-        imports [
-            "Init.Data.String.Modify",
-            "Lean.Data.Html.Syntax",
-            "Lean.Elab.Term",
-            "Lean.Data.Html.Basic",
-        ];
-        runtime ["Lean.Data.Html.Basic"];
-        meta ["Init.Data.String.Modify", "Lean.Data.Html.Syntax", "Lean.Elab.Term"];
-    }
     "Lean.Data.Html.Printer" {
         imports ["Lean.Data.Html.Basic", "Lean.Data.Html.Spec"];
     }
     "Lean.Data.Html.Spec" {
         imports ["Init.Prelude", "Init.Data.String.Modify", "Init.Data.String.Compare"];
-    }
-    "Lean.Data.Html.Syntax" {
-        imports [
-            "Init.Prelude",
-            "Init.NotationExtra",
-            "Init.Data.Bool",
-            "Lean.Meta.Hint",
-            "Lean.Data.Html.Spec",
-            "Lean.Data.Html.CharRef",
-        ];
-        runtime ["Init.Prelude"];
-        meta [
-            "Init.NotationExtra",
-            "Init.Data.Bool",
-            "Lean.Meta.Hint",
-            "Lean.Data.Html.Spec",
-            "Lean.Data.Html.CharRef",
-        ];
-        steps [
-            exported l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_text_isTextChar___closed__3___boxed__const__1,
-            exported l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_text_isTextChar___closed__2___boxed__const__1,
-            exported l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_text_isTextChar___closed__1___boxed__const__1,
-            exported l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_tagName_isTagNameChar___closed__1___boxed__const__1,
-            exported l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_tagName_isTagNameChar___closed__0___boxed__const__1,
-            exported l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameChar___closed__5___boxed__const__1,
-            exported l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameChar___closed__4___boxed__const__1,
-            exported l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameChar___closed__3___boxed__const__1,
-            exported l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameChar___closed__0___boxed__const__1,
-        ];
-        meta_steps [
-            exported l_Lean_Html_Syntax_text,
-            exported l_Lean_Html_Syntax_comment,
-            exported l_Lean_Html_Syntax_tagName,
-            exported l_Lean_Html_Syntax_attrName,
-            exported l_Lean_Html_Syntax_attrVal,
-            exported l_Lean_Html_Syntax_attr,
-            exported l_Lean_Html_Syntax_content,
-            exported l_Lean_Html_Syntax_element,
-            exported l_Lean_Html_Syntax_html_x25,
-        ];
     }
     "Lean.Data.Iterators" {
         imports ["Lean.Data.Iterators.Producers"];
