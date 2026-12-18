@@ -37,7 +37,11 @@ fn modules(dir: &Path, out: &mut Vec<PathBuf>, others: &mut Vec<PathBuf>) {
 
 /// The module pack of the module whose `.olean` is `olean` (and its module files' size); with
 /// `check`, its files must come back from it.
-fn convert_one(from: &Path, olean: &Path, check: bool) -> Result<(Vec<u8>, u64), String> {
+pub(crate) fn convert_one(
+    from: &Path,
+    olean: &Path,
+    check: bool,
+) -> Result<(Vec<u8>, u64), String> {
     use slean_olean::image::Image;
     let at = |e: &dyn std::fmt::Display| format!("{}: {e}", olean.display());
     let name = olean

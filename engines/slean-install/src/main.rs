@@ -1,6 +1,6 @@
 //! `slean-install [--tag TAG] [--repo OWNER/REPO] [--from URL] [--elan-home DIR] [--force]
-//! [--no-fill]`: installs a slean release for elan (spec 035 FR19), and fills the region cache with
-//! its Lean core (spec 017 DEC-7). Without `--tag`, the latest release.
+//! [--no-fill]`: installs a slean release for elan (spec 035 FR19), and unpacks its Lean core pack
+//! (spec 017 FR52). Without `--tag`, the latest release.
 #![forbid(unsafe_code)]
 
 use std::path::PathBuf;
@@ -12,8 +12,8 @@ fn usage() -> String {
 
 Installs a slean release (default: the latest of {repo}) where elan keeps its toolchains,
 checked against the release's SHA256SUMS. --from takes the assets from another base URL, such as
-file:///path/to/a/copy. It fills the region cache with the toolchain's Lean core, so that its
-first `lean` starts at once; --no-fill leaves that to the first `lean`. Then use it with
+file:///path/to/a/copy. It unpacks the toolchain's Lean core pack (lib/lean/core.slean), so
+that its first `lean` starts at once; --no-fill leaves that to the first `lean`. Then use it with
 `elan default {repo}:TAG`, or name it in a project's lean-toolchain."
     )
 }
@@ -84,15 +84,8 @@ fn run(args: &[String]) -> Result<(), String> {
         ),
         None => println!("{repo}:{tag} is installed in {}", done.dir.display()),
     }
-    if done.core_written {
-        println!("wrote its Lean core into lib/lean");
-    }
-    match done.core_cached {
-        Some(0) => {}
-        Some(n) => println!("filled the region cache with its Lean core ({n} modules)"),
-        None => println!(
-            "no region cache (no writable cache directory): each `lean` decodes the Lean core it imports"
-        ),
+    if done.core_unpacked {
+        println!("unpacked its Lean core (lib/lean/core.slean)");
     }
     println!("use it with `elan default {repo}:{tag}`, or `{repo}:{tag}` in lean-toolchain");
     Ok(())
