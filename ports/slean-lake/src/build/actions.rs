@@ -441,7 +441,6 @@ pub fn compile_lean_module(
                 None => crate::util::proc::raw_proc_in(log, &spawn_args, false, &LOption::none())?,
             };
             use lean_types::init::system::io::OutputApi;
-            let out_log_pos = log.pos();
             let stdout = out.stdout().as_str().to_string();
             if !stdout.is_empty() {
                 let mut txt = String::new();
@@ -484,36 +483,33 @@ pub fn compile_lean_module(
                     &format!("stderr:\n{}", crate::util::elog::trim_ascii(&stderr)),
                 );
             }
-            let has_errors = log.has_error_from(out_log_pos);
+            // Lake v4.33.1 fails on the exit code alone: errors Lean logged with exit code 0 do
+            // not fail the build, and exit code 1 adds its "Lean exited" error to them.
             let code = out.exit_code();
-            if code == 1 && has_errors {
-                Err(Failed(log.pos()))
-            } else if code != 0 || has_errors {
-                Err(log.error(&format!("Lean exited with code {code}")))
-            } else {
-                Ok(Obj::boxed(0))
+            if code != 0 {
+                return Err(log.error(&format!("Lean exited with code {code}")));
             }
+            if postpone && let (Some(ir_file), Some(c_file)) = (art(6), art(7)) {
+                create_parent_dirs(log, &ir_file)?;
+                create_parent_dirs(log, &c_file)?;
+                let ir_args = spawn(
+                    &s(&leanir),
+                    vec![s(&setup_file), s(&ir_file), s(&c_file)],
+                    vec![("LEAN_PATH", search_path(&lean_path))],
+                );
+                if let Err(e) = proc_in(log, &ir_args, false, &LOption::none()) {
+                    if let Some(olean_file) = art(1) {
+                        log.io(crate::util::io::remove_file_if_exists(&olean_file))?;
+                    }
+                    return Err(e);
+                }
+            }
+            Ok(Obj::boxed(0))
         });
         if let Some(f) = &natives_file {
             let _ = std::fs::remove_file(f);
         }
-        ran?;
-        if postpone && let (Some(ir_file), Some(c_file)) = (art(6), art(7)) {
-            create_parent_dirs(log, &ir_file)?;
-            create_parent_dirs(log, &c_file)?;
-            let ir_args = spawn(
-                &s(&leanir),
-                vec![s(&setup_file), s(&ir_file), s(&c_file)],
-                vec![("LEAN_PATH", search_path(&lean_path))],
-            );
-            if let Err(e) = proc_in(log, &ir_args, false, &LOption::none()) {
-                if let Some(olean_file) = art(1) {
-                    let _ = crate::util::io::remove_file_if_exists(&olean_file);
-                }
-                return Err(e);
-            }
-        }
-        Ok(Obj::boxed(0))
+        ran
     })
 }
 
