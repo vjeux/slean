@@ -828,6 +828,14 @@ pub fn add_imported_continued(
     }
     let io = |r: Obj| decode_est_out(r).map_err(IoError::from_obj);
     let mut s = head.state().clone();
+    // v4.37's parser extension state holds the alias table its `mkInitial` reads after the
+    // imported modules' initializers, which the imported parsers take (lazily compiled with it):
+    // the later modules' initializers may have registered aliases since the base's state was made
+    // (tests/pkg/lazy_parser: `bangTok`, registered by an `initialize` of a module a worker's
+    // earlier import made, was missing for a later module's parser).
+    if n == "Lean.Parser.parserExtension" {
+        s = crate::parser::safe::extension::with_current_aliases(s);
+    }
     let mut scoped = base.scoped_entries().clone();
     let of_olean = closure(descr.of_o_lean_entry());
     let r = (|| -> Result<Obj, IoError> {

@@ -1678,6 +1678,18 @@ pub fn parser_extension_mk_initial() -> IoResult<State> {
     ))
 }
 
+/// spec 011 FR31: the parser extension's state `s` with the alias table as it is now, as
+/// `ParserExtension.mkInitial` reads it after an import's initializers: a continued import's later
+/// modules' initializers may have registered aliases since its base's state was made.
+pub fn with_current_aliases(s: Obj) -> Obj {
+    use lean_types::lean::parser::extension::StateApi;
+    match builtin_ref::<Obj>(crate::lean_globals::lean::parser::extension::PARSER_ALIASES_REF.get())
+    {
+        Ok(aliases) => State::from_obj(s).with_aliases(aliases.get()).into_obj(),
+        Err(_) => s,
+    }
+}
+
 /// `updateBuiltinTokens info declName` (private): the parser's tokens added to the builtin token
 /// table (left empty when one is invalid, as `swap {}` leaves it).
 pub fn update_builtin_tokens(info: &ParserInfo, decl_name: &Name) -> IoResult<()> {
