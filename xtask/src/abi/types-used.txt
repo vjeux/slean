@@ -459,7 +459,6 @@ Lean.Elab.Structural.RecArgCandidates
 Lean.Elab.Structural.RecArgInfo
 Lean.Elab.SyntaxDeprecationEntry
 Lean.Elab.Tactic.BVDecide.BVDecideConfig
-Lean.Elab.Tactic.BVDecide.BVTrace.TraceAction
 Lean.Elab.Tactic.BVDecide.BVTrace.TraceResult
 Lean.Elab.Tactic.BVDecide.SolverMode
 Lean.Elab.Tactic.ConfigItemView
@@ -1417,7 +1416,6 @@ Lean.Meta.SynthNormClosureMemo
 Lean.Meta.Tactic.BVDecide.Atom
 Lean.Meta.Tactic.BVDecide.Context
 Lean.Meta.Tactic.BVDecide.CounterExample
-Lean.Meta.Tactic.BVDecide.External.SatOptions
 Lean.Meta.Tactic.BVDecide.External.SolverResult
 Lean.Meta.Tactic.BVDecide.External.TimedOut
 Lean.Meta.Tactic.BVDecide.LemmaState
