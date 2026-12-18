@@ -920,6 +920,7 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
         .map(|w| std::ffi::OsString::from(&w[1]))
         .collect();
     let module_init = args.iter().any(|a| a == "--module-init");
+    let fix_red_arg = args.iter().any(|a| a == "--fix-red-arg");
     let mode = if module_init { "abi-gen" } else { "abi-verify" };
     // With `--module-init` too: the tables are written for every port the IR backs.
     let keep_going = args.iter().any(|a| a == "--keep-going");
@@ -1072,7 +1073,10 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
                 })
                 .map(|f| f.args().symbol())
                 .collect();
-            let mut check = crate::lean_export::Check::default();
+            let mut check = crate::lean_export::Check {
+                fix_red_arg,
+                ..Default::default()
+            };
             // spec 016: the declarations this crate records unreferenced keep no forward.
             let dead = unreferenced_symbols(&text);
             let krate = dir
@@ -1576,6 +1580,14 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             }
             // spec 016: a generated function's attribute follows its IR; a hand-written one that
             // does not is an error.
+            if fix_red_arg && !check.fixes.is_empty() {
+                eprintln!(
+                    "{mode}: {}: rewriting {} red_arg(void) attribute(s)",
+                    dir.display(),
+                    check.fixes.len()
+                );
+                crate::lean_export::set_attributes(&check.fixes)?;
+            }
             if !check.errors.is_empty() {
                 fail(format!(
                     "{mode}: {}: {} #[lean_export] attribute(s) do not match the IR (spec 016):\n  {}",

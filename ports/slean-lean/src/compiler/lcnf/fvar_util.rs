@@ -519,7 +519,7 @@ fn let_value_map_fvar_m(g: &Gen, pu: u8, e: LetValue) -> Obj {
                 g2.pure(
                     crate::compiler::lcnf::basic_ports::entries::let_value_update_reset_imp(
                         lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                        e2.clone(),
+                        &e2,
                         n.clone(),
                         id,
                     )
@@ -555,7 +555,7 @@ fn let_value_map_fvar_m(g: &Gen, pu: u8, e: LetValue) -> Obj {
                 g2.pure(
                     crate::compiler::lcnf::basic_ports::entries::let_value_update_box_imp(
                         lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                        e2.clone(),
+                        &e2,
                         ty.clone(),
                         id,
                     )
@@ -657,7 +657,7 @@ fn code_map_fvar_m(g: &Gen, pu: u8, c: Code) -> Obj {
                     g3.pure(
                         crate::compiler::lcnf::basic_ports::entries::update_let_imp(
                             lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                            c3.clone(),
+                            &c3,
                             d.clone(),
                             Code::from_obj(k2),
                         )
@@ -674,7 +674,7 @@ fn code_map_fvar_m(g: &Gen, pu: u8, c: Code) -> Obj {
                     g3.pure(
                         crate::compiler::lcnf::basic_ports::entries::update_fun_imp(
                             lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                            c3.clone(),
+                            &c3,
                             d.clone(),
                             Code::from_obj(k2),
                         )
@@ -924,7 +924,7 @@ fn code_map_fvar_m(g: &Gen, pu: u8, c: Code) -> Obj {
                     g3.pure(
                         crate::compiler::lcnf::basic_ports::entries::update_del_imp(
                             lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
-                            c3.clone(),
+                            &c3,
                             id.clone(),
                             Code::from_obj(k2),
                         )
@@ -1347,12 +1347,12 @@ pub mod entries {
         opt_go(&mk_gen(erased(), mon, f), &fvar_id, false)
     }
 
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.anyFVar", erased = [0], boxed, red_arg(x1, x2, x3))]
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.anyFVar", erased = [0], boxed, red_arg(x1, x2, x3), red_arg_boxed)]
     pub fn any_fvar(inst: TraverseFVar<Obj>, f: Obj, x: Obj) -> bool {
         any_all_fvar(inst.into_obj(), f, x, true)
     }
 
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.allFVar", erased = [0], boxed, red_arg(x1, x2, x3))]
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.allFVar", erased = [0], boxed, red_arg(x1, x2, x3), red_arg_boxed)]
     pub fn all_fvar(inst: TraverseFVar<Obj>, f: Obj, x: Obj) -> bool {
         any_all_fvar(inst.into_obj(), f, x, false)
     }

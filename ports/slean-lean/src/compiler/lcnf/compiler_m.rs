@@ -465,7 +465,7 @@ pub(crate) fn norm_code_at(
             Pending::Dec(node, f, n, check, persistent, objs) => {
                 up::update_dec_imp(pu, node, f, n, check, persistent, objs, k)
             }
-            Pending::Del(node, f) => up::update_del_imp(pu, node, f, k),
+            Pending::Del(node, f) => up::update_del_imp(pu, &node, f, k),
         };
     }
     Ok(k)

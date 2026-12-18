@@ -143,7 +143,7 @@ pub mod entries {
     }
 
     /// `LetValue.updateConstImp` (lines 252–255).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateConstImp", boxed, red_arg(x1, x2, x3, x4), repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateConstImp", boxed, repr(x0 = u8))]
     pub fn let_value_update_const_imp(
         pu: Purity,
         e: LetValue,
@@ -168,7 +168,7 @@ pub mod entries {
     }
 
     /// `LetValue.updateFVarImp` (lines 259–262).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateFVarImp", boxed, red_arg(x1 borrowed, x2, x3), red_arg_boxed, repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateFVarImp", boxed, repr(x0 = u8))]
     pub fn let_value_update_fvar_imp(
         pu: Purity,
         e: &LetValue,
@@ -188,17 +188,17 @@ pub mod entries {
     }
 
     /// `LetValue.updateResetImp` (lines 266–269).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateResetImp", boxed, red_arg(x1, x2, x3), repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateResetImp", boxed, repr(x0 = u8))]
     pub fn let_value_update_reset_imp(
         pu: Purity,
-        e: LetValue,
+        e: &LetValue,
         n2: Nat,
         fvar_id2: FVarId,
     ) -> LetValue {
         match e.view() {
             LetValueView::Reset { n, var } => {
                 if *n == n2 && var.key_eq(&fvar_id2) {
-                    e
+                    e.clone()
                 } else {
                     LetValue::reset(n2, fvar_id2)
                 }
@@ -208,7 +208,7 @@ pub mod entries {
     }
 
     /// `LetValue.updateReuseImp` (lines 273–281).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateReuseImp", boxed, red_arg(x1, x2, x3, x4, x5), red_arg_boxed, repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateReuseImp", boxed, repr(x0 = u8))]
     pub fn let_value_update_reuse_imp(
         pu: Purity,
         e: LetValue,
@@ -239,7 +239,7 @@ pub mod entries {
     }
 
     /// `LetValue.updateFapImp` (lines 286–289).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateFapImp", boxed, red_arg(x1 borrowed, x2, x3), red_arg_boxed, repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateFapImp", boxed, repr(x0 = u8))]
     pub fn let_value_update_fap_imp(
         pu: Purity,
         e: &LetValue,
@@ -259,7 +259,7 @@ pub mod entries {
     }
 
     /// `LetValue.updatePapImp` (lines 293–296).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updatePapImp", boxed, red_arg(x1 borrowed, x2, x3), red_arg_boxed, repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updatePapImp", boxed, repr(x0 = u8))]
     pub fn let_value_update_pap_imp(
         pu: Purity,
         e: &LetValue,
@@ -279,17 +279,17 @@ pub mod entries {
     }
 
     /// `LetValue.updateBoxImp` (lines 300–303).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateBoxImp", boxed, red_arg(x1, x2, x3), repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateBoxImp", boxed, repr(x0 = u8))]
     pub fn let_value_update_box_imp(
         pu: Purity,
-        e: LetValue,
+        e: &LetValue,
         ty2: Expr,
         fvar_id2: FVarId,
     ) -> LetValue {
         match e.view() {
             LetValueView::Box { ty, fvar_id } => {
                 if same(ty, &ty2) && fvar_id.key_eq(&fvar_id2) {
-                    e
+                    e.clone()
                 } else {
                     LetValue::r#box(ty2, fvar_id2)
                 }
@@ -299,7 +299,7 @@ pub mod entries {
     }
 
     /// `LetValue.updateUnboxImp` (lines 307–310).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateUnboxImp", boxed, red_arg(x1, x2), repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateUnboxImp", boxed, repr(x0 = u8))]
     pub fn let_value_update_unbox_imp(pu: Purity, e: LetValue, fvar_id2: FVarId) -> LetValue {
         match e.view() {
             LetValueView::Unbox { fvar_id } => {
@@ -314,7 +314,7 @@ pub mod entries {
     }
 
     /// `LetValue.updateIsSharedImp` (lines 314–317).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateIsSharedImp", boxed, red_arg(x1, x2), repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateIsSharedImp", boxed, repr(x0 = u8))]
     pub fn let_value_update_is_shared_imp(pu: Purity, e: LetValue, fvar_id2: FVarId) -> LetValue {
         match e.view() {
             LetValueView::IsShared { fvar_id } => {
@@ -329,7 +329,7 @@ pub mod entries {
     }
 
     /// `LetValue.updateArgsImp` (lines 321–330).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateArgsImp", boxed, red_arg(x1, x2), repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.LetValue.updateArgsImp", boxed, repr(x0 = u8))]
     pub fn let_value_update_args_imp(pu: Purity, e: LetValue, args2: LArray<Arg>) -> LetValue {
         let v = match e.view() {
             LetValueView::Const {
@@ -388,7 +388,7 @@ pub mod entries {
     }
 
     /// `updateAltsImp` (lines 604–607).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateAltsImp", boxed, red_arg(x1, x2), repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateAltsImp", boxed, repr(x0 = u8))]
     pub fn update_alts_imp(pu: Purity, c: Code, alts: LArray<Alt>) -> Code {
         match c.view() {
             CodeView::Cases { cases } => {
@@ -403,7 +403,7 @@ pub mod entries {
     }
 
     /// `updateCasesImp` (lines 611–618).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateCasesImp", boxed, red_arg(x1, x2, x3, x4), repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateCasesImp", boxed, repr(x0 = u8))]
     pub fn update_cases_imp(
         pu: Purity,
         c: Code,
@@ -432,12 +432,12 @@ pub mod entries {
     }
 
     /// `updateLetImp` (lines 622–625).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateLetImp", boxed, red_arg(x1, x2, x3), repr(x0 = u8))]
-    pub fn update_let_imp(pu: Purity, c: Code, decl2: LetDecl, k2: Code) -> Code {
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateLetImp", boxed, repr(x0 = u8))]
+    pub fn update_let_imp(pu: Purity, c: &Code, decl2: LetDecl, k2: Code) -> Code {
         match c.view() {
             CodeView::Let { decl, k } => {
                 if same(k, &k2) && same(decl, &decl2) {
-                    c
+                    c.clone()
                 } else {
                     Code::r#let(decl2, k2)
                 }
@@ -448,7 +448,7 @@ pub mod entries {
 
     /// `updateContImp` (lines 629–642): every constructor with a continuation, `fun` and `jp`
     /// included.
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateContImp", boxed, red_arg(x1, x2), repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateContImp", boxed, repr(x0 = u8))]
     pub fn update_cont_imp(pu: Purity, c: Code, k2: Code) -> Code {
         match c.view() {
             CodeView::Let { k, .. }
@@ -480,19 +480,19 @@ pub mod entries {
     }
 
     /// `updateFunImp` (lines 646–650).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateFunImp", boxed, red_arg(x1, x2, x3), repr(x0 = u8))]
-    pub fn update_fun_imp(pu: Purity, c: Code, decl2: FunDecl, k2: Code) -> Code {
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateFunImp", boxed, repr(x0 = u8))]
+    pub fn update_fun_imp(pu: Purity, c: &Code, decl2: FunDecl, k2: Code) -> Code {
         match c.view() {
             CodeView::Fun { decl, k } => {
                 if same(k, &k2) && same(decl, &decl2) {
-                    c
+                    c.clone()
                 } else {
                     Code::fun(decl2, k2)
                 }
             }
             CodeView::Jp { decl, k } => {
                 if same(k, &k2) && same(decl, &decl2) {
-                    c
+                    c.clone()
                 } else {
                     Code::jp(decl2, k2)
                 }
@@ -502,7 +502,7 @@ pub mod entries {
     }
 
     /// `updateReturnImp` (lines 654–657).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateReturnImp", boxed, red_arg(x1, x2), repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateReturnImp", boxed, repr(x0 = u8))]
     pub fn update_return_imp(pu: Purity, c: Code, fvar_id2: FVarId) -> Code {
         match c.view() {
             CodeView::Return { fvar_id } => {
@@ -517,7 +517,7 @@ pub mod entries {
     }
 
     /// `updateJmpImp` (lines 661–664).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateJmpImp", boxed, red_arg(x1 borrowed, x2, x3), red_arg_boxed, repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateJmpImp", boxed, repr(x0 = u8))]
     pub fn update_jmp_imp(pu: Purity, c: &Code, fvar_id2: FVarId, args2: LArray<Arg>) -> Code {
         match c.view() {
             CodeView::Jmp { fvar_id, args } => {
@@ -532,7 +532,7 @@ pub mod entries {
     }
 
     /// `updateUnreachImp` (lines 668–671).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateUnreachImp", boxed, red_arg(x1, x2), repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateUnreachImp", boxed, repr(x0 = u8))]
     pub fn update_unreach_imp(pu: Purity, c: Code, ty2: Expr) -> Code {
         match c.view() {
             CodeView::Unreach { r#type } => {
@@ -547,7 +547,7 @@ pub mod entries {
     }
 
     /// `updateSsetImp` (lines 675–683): the variables compare as objects (`ptrEq`).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateSsetImp", boxed, red_arg(x1, x2, x3, x4, x5, x6, x7), repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateSsetImp", boxed, repr(x0 = u8))]
     pub fn update_sset_imp(
         pu: Purity,
         c: Code,
@@ -584,7 +584,7 @@ pub mod entries {
     }
 
     /// `updateOsetImp` (lines 685–693).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateOsetImp", boxed, red_arg(x1, x2, x3, x4, x5), repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateOsetImp", boxed, repr(x0 = u8))]
     pub fn update_oset_imp(
         pu: Purity,
         c: Code,
@@ -606,7 +606,7 @@ pub mod entries {
     }
 
     /// `updateUsetImp` (lines 701–709).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateUsetImp", boxed, red_arg(x1, x2, x3, x4, x5), repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateUsetImp", boxed, repr(x0 = u8))]
     pub fn update_uset_imp(
         pu: Purity,
         c: Code,
@@ -628,7 +628,7 @@ pub mod entries {
     }
 
     /// `updateSetTagImp` (lines 714–722).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateSetTagImp", boxed, red_arg(x1, x2, x3, x4), repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateSetTagImp", boxed, repr(x0 = u8))]
     pub fn update_set_tag_imp(pu: Purity, c: Code, fvar_id2: FVarId, cidx2: Nat, k2: Code) -> Code {
         match c.view() {
             CodeView::SetTag { fvar_id, cidx, k } => {
@@ -643,7 +643,7 @@ pub mod entries {
     }
 
     /// `updateIncImp` (lines 727–739).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateIncImp", boxed, red_arg(x1, x2, x3, x4, x5, x6), red_arg_boxed, repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateIncImp", boxed, repr(x0 = u8))]
     pub fn update_inc_imp(
         pu: Purity,
         c: Code,
@@ -677,7 +677,7 @@ pub mod entries {
     }
 
     /// `updateDecImp` (lines 744–757).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateDecImp", boxed, red_arg(x1, x2, x3, x4, x5, x6, x7), red_arg_boxed, repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateDecImp", boxed, repr(x0 = u8))]
     pub fn update_dec_imp(
         pu: Purity,
         c: Code,
@@ -714,12 +714,12 @@ pub mod entries {
     }
 
     /// `updateDelImp` (lines 762–770).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateDelImp", boxed, red_arg(x1, x2, x3), repr(x0 = u8))]
-    pub fn update_del_imp(pu: Purity, c: Code, fvar_id2: FVarId, k2: Code) -> Code {
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.updateDelImp", boxed, repr(x0 = u8))]
+    pub fn update_del_imp(pu: Purity, c: &Code, fvar_id2: FVarId, k2: Code) -> Code {
         match c.view() {
             CodeView::Del { fvar_id, k } => {
                 if same(fvar_id, &fvar_id2) && same(k, &k2) {
-                    c
+                    c.clone()
                 } else {
                     Code::del(fvar_id2, k2)
                 }
@@ -1662,11 +1662,11 @@ pub mod entries {
             match c.view() {
                 CodeView::Let { decl, k } => {
                     let d = self.let_decl(decl);
-                    update_let_imp(Purity::Pure, c.clone(), d, self.code(k))
+                    update_let_imp(Purity::Pure, c, d, self.code(k))
                 }
                 CodeView::Jp { decl, k } | CodeView::Fun { decl, k } => {
                     let d = self.fun_decl(decl);
-                    update_fun_imp(Purity::Pure, c.clone(), d, self.code(k))
+                    update_fun_imp(Purity::Pure, c, d, self.code(k))
                 }
                 CodeView::Cases { cases } => update_cases_imp(
                     Purity::Pure,
@@ -1913,7 +1913,7 @@ pub mod entries {
 
     /// `attachCodeDecls.go i code`: the first `i` declarations around `code`, the `i`-th innermost
     /// (callers pass `i ≤ decls.size`).
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.attachCodeDecls.go", boxed, red_arg(x1 borrowed, x2, x3), red_arg_boxed, repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.attachCodeDecls.go", boxed, repr(x0 = u8))]
     pub fn attach_code_decls_go(_pu: Purity, decls: &LArray<CodeDecl>, i: Nat, code: Code) -> Code {
         let i = i
             .to_u64()

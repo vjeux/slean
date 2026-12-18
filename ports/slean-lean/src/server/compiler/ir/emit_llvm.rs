@@ -1228,8 +1228,9 @@ pub fn to_hex_digit(c: &Nat) -> LString {
 
 /// `quoteString s`: a C string literal (`\n`, `\r`, `\t`, `\\`, `\"` escaped, other control
 /// characters as `\xHH`).
-#[lean_obj::lean_export("Lean.IR.EmitLLVM.quoteString", boxed)]
-pub fn quote_string(s: &LString) -> LString {
+#[lean_obj::lean_export("Lean.IR.EmitLLVM.quoteString")]
+pub fn quote_string(s: LString) -> LString {
+    let s = &s;
     let mut q = String::from("\"");
     for c in s.as_str().chars() {
         match c {

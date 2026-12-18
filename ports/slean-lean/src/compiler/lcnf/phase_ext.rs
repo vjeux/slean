@@ -195,7 +195,7 @@ fn find_entry_native<T: Value>(
 }
 
 /// `getDeclCore? env ext declName`
-#[lean_obj::lean_export("Lean.Compiler.LCNF.getDeclCore?", boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed, repr(x0 = u8))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.getDeclCore?", boxed, repr(x0 = u8))]
 pub fn get_decl_core(
     pu: Purity,
     env: LeanEnvironment,
@@ -217,7 +217,7 @@ pub fn get_decl_core(
 }
 
 /// `getSigCore? env ext declName`
-#[lean_obj::lean_export("Lean.Compiler.LCNF.getSigCore?", boxed, red_arg(x1, x2 borrowed, x3), red_arg_boxed, repr(x0 = u8))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.getSigCore?", boxed, repr(x0 = u8))]
 pub fn get_sig_core(
     pu: Purity,
     env: LeanEnvironment,

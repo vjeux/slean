@@ -7,6 +7,7 @@ Lean.PrettyPrinter.FormatterM	crate::monad::FormatterM<'_>	ctx st core.ctx core.
 Lean.PrettyPrinter.ParenthesizerM	crate::monad::ParenthesizerM<'_>	ctx st core.ctx core.st
 Lean.PrettyPrinter.Delaborator.DelabM	crate::monad::DelabM<'_>	ctx st meta.ctx meta.st meta.core.ctx meta.core.st
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.M	crate::monad::ToLcnfM<'_>	ctx st compiler.ctx compiler.st compiler.core.ctx compiler.core.st
+Lean.Compiler.LCNF.ToLCNF.M	crate::monad::ToLcnfM<'_>	ctx st compiler.ctx compiler.st compiler.core.ctx compiler.core.st
 Lean.Elab.Term.TermElabM	crate::monad::TermM<'_>	ctx st meta.ctx meta.st meta.core.ctx meta.core.st
 Lean.Elab.Tactic.TacticM	crate::monad::TacticM<'_>	ctx st term.ctx term.st term.meta.ctx term.meta.st term.meta.core.ctx term.meta.core.st
 Lean.Elab.Term.ElabAppArgs.M	crate::monad::ElabAppArgsM<'_>	ctx st term.ctx term.st term.meta.ctx term.meta.st term.meta.core.ctx term.meta.core.st

@@ -264,7 +264,7 @@ pub fn node_fold_matching_m(
 // ----- PrefixTree -----
 
 /// `PrefixTree.empty`.
-#[lean_obj::lean_export("Lean.PrefixTree.empty", erased = [0, 1], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.PrefixTree.empty", erased = [0, 1], boxed, red_arg(x2 borrowed), red_arg_boxed)]
 pub fn empty(_p: &Obj) -> Obj {
     let _p = Closure::cast_ref(_p);
     empty_obj()

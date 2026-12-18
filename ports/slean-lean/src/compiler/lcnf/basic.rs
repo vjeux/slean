@@ -63,7 +63,7 @@ pub(crate) fn map_mono_m<T: lean_obj::Value, E>(
 }
 
 /// `Lean.Compiler.LCNF.attachCodeDecls`: `code` under `decls`, the last one innermost.
-#[lean_obj::lean_export("Lean.Compiler.LCNF.attachCodeDecls", boxed, red_arg(x1 borrowed, x2), red_arg_boxed, repr(x0 = u8))]
+#[lean_obj::lean_export("Lean.Compiler.LCNF.attachCodeDecls", boxed, repr(x0 = u8))]
 pub fn attach_code_decls(_pu: Purity, decls: &LArray<CodeDecl>, code: Code) -> Code {
     let decls: Vec<CodeDecl> = decls.iter().cloned().collect();
     attach(&decls, code)

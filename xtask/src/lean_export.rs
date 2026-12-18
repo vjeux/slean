@@ -1848,6 +1848,10 @@ pub(crate) struct Check {
     /// The C entries of the attributed `@[extern]` declarations checked since the last module's
     /// items ([`check_natives`]): the next module's `keep [..]` references them.
     pub native_keep: Vec<String>,
+    /// `--fix-red-arg`: strip `red_arg(void)` from hand-written `#[lean_export]` attributes when
+    /// the target Lean IR has no `_redArg` form (v4.34 and earlier, before ReduceArity's dummy
+    /// void parameter).
+    pub fix_red_arg: bool,
 }
 
 /// spec 016: an attributed crate's module items (`port` blocks and `global` lines abi-gen
@@ -1953,6 +1957,22 @@ pub(crate) fn check_items(
         }
         match actual_skeleton(f, f.args()) {
             Ok(Some(actual)) => {
+                if check.fix_red_arg
+                    && f.attr.is_some()
+                    && f.line > 1
+                    && !f.file.ends_with("src/lib.rs")
+                    && expected.red_arg.is_none()
+                    && actual
+                        .red_arg
+                        .as_ref()
+                        .is_some_and(|(_, ps, _)| ps.len() == 1 && ps[0] == "void")
+                {
+                    let mut a = f.args().clone();
+                    a.red_arg = None;
+                    a.red_arg_boxed = false;
+                    check.fixes.push(((*f).clone(), a));
+                    continue;
+                }
                 let d = abi_differences(&expected, &actual);
                 if !d.is_empty() {
                     check.errors.push(format!(

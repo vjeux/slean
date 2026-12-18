@@ -572,7 +572,7 @@ pub mod pure_entries {
     }
 
     /// `mkLambdaM.go params offset m i e`.
-    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToExpr.0.Lean.Compiler.LCNF.ToExpr.mkLambdaM.go", boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4, x5), red_arg_boxed, repr(x0 = u8))]
+    #[lean_obj::lean_export("_private.Lean.Compiler.LCNF.ToExpr.0.Lean.Compiler.LCNF.ToExpr.mkLambdaM.go", boxed, repr(x0 = u8))]
     pub fn mk_lambda_m_go(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         params: &LArray<Param>,
@@ -585,7 +585,7 @@ pub mod pure_entries {
     }
 
     /// `mkLambdaM params e` (`ToExprM`: the offset read, the map threaded).
-    #[lean_obj::lean_export("Lean.Compiler.LCNF.ToExpr.mkLambdaM", boxed, red_arg(x1 borrowed, x2, x3 borrowed, x4), red_arg_boxed, repr(x0 = u8))]
+    #[lean_obj::lean_export("Lean.Compiler.LCNF.ToExpr.mkLambdaM", boxed, repr(x0 = u8))]
     pub fn mk_lambda_m(
         _pu: lean_types::lean::compiler::lcnf::basic::Purity,
         params: &LArray<Param>,

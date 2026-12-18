@@ -1157,15 +1157,15 @@ pub fn cd_lam_0(m: &mut CoreM<'_>, res: &Obj) -> Result<Obj, Exception> {
 #[lean_obj::lean_export("Lean.compileDecls._lam_1", via = "Lean.Core.CoreM", boxed)]
 pub fn cd_lam_1(
     m: &mut CoreM<'_>,
-    res: &Obj,
-    async_env: Obj,
+    res: Obj,
+    async_env: &Obj,
     decls: Obj,
     log_errors: u8,
     _a: &Obj,
 ) -> Result<Obj, Exception> {
-    core_modify_env(m, |_| LeanEnvironment::from_obj(async_env));
+    core_modify_env(m, |_| LeanEnvironment::from_obj(async_env.clone()));
     let r = do_compile(m, LArray::from_obj(decls), log_errors != 0);
-    cd_lam_0(m, res)?;
+    cd_lam_0(m, &res)?;
     r
 }
 

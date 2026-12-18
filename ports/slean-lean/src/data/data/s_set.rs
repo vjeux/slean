@@ -11,7 +11,7 @@ use lean_types::prelude::*;
 type Map = SMap<Obj, Obj>;
 
 /// `empty`.
-#[lean_obj::lean_export("Lean.SSet.empty", erased = [0], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.SSet.empty", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn empty(beq: &BEq<Obj>, hash: &Hashable<Obj>) -> Obj {
     s_map::empty(beq, hash).into_obj()
 }

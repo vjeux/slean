@@ -1072,8 +1072,9 @@ pub fn find_stack_q(root: Syntax, visit: Obj, accept: Obj) -> LOption<Stack> {
 }
 /// `chooseNiceTrailStop trail` (private): the position of the trailing text's first newline, else
 /// its end (`(trail.posOf '\n').offsetBy trail.startPos`).
-#[lean_obj::lean_export("_private.Lean.Syntax.0.Lean.Syntax.chooseNiceTrailStop", boxed)]
-pub fn choose_nice_trail_stop(trailing: &SubstringRaw) -> PosRaw {
+#[lean_obj::lean_export("_private.Lean.Syntax.0.Lean.Syntax.chooseNiceTrailStop")]
+pub fn choose_nice_trail_stop(trailing: SubstringRaw) -> PosRaw {
+    let trailing = &trailing;
     let t = sub_text(trailing);
     let rel = if trailing
         .str()
@@ -1090,7 +1091,7 @@ pub fn choose_nice_trail_stop(trailing: &SubstringRaw) -> PosRaw {
 /// `<= v4.34` owned C-ABI trampoline for `chooseNiceTrailStop` (spec 036 FR4).
 #[allow(dead_code)]
 pub(crate) fn choose_nice_trail_stop_v434(trailing: SubstringRaw) -> PosRaw {
-    choose_nice_trail_stop(&trailing)
+    choose_nice_trail_stop(trailing)
 }
 /// `updateInfo info leadStart trailStop` (private): an original source info's leading text
 /// starting at `leadStart` and its trailing text stopping at `trailStop`; any other info unchanged.
@@ -1126,7 +1127,7 @@ fn update_leading_go(stx: &Syntax, prev: &mut PosRaw) -> Syntax {
         let SourceInfoView::Original { trailing, .. } = info.view() else {
             return None;
         };
-        let stop = choose_nice_trail_stop(trailing);
+        let stop = choose_nice_trail_stop(trailing.clone());
         let info = update_info(info.clone(), prev.clone(), stop.clone());
         *prev = stop;
         Some(info)

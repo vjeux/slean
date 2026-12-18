@@ -21,7 +21,7 @@ fn ops<'a>(beq: &'a BEq<Obj>, hash: &'a Hashable<Obj>) -> Instances<'a> {
 }
 
 /// `empty`.
-#[lean_obj::lean_export("Lean.PersistentHashSet.empty", erased = [0], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.PersistentHashSet.empty", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn empty(_beq: &BEq<Obj>, _hash: &Hashable<Obj>) -> PSet {
     PSet::from_obj(raw::mk_empty_entries())
 }

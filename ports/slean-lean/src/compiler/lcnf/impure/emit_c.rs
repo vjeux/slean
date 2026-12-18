@@ -2168,10 +2168,7 @@ pub fn emit_c(m: &mut CoreM<'_>, mod_name: Name) -> Res<LString> {
 }
 
 /// `Lean.Compiler.LCNF.quoteString`.
-#[lean_obj::lean_export(
-    "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.quoteString",
-    boxed
-)]
-pub fn quote_string_entry(s: &LString) -> LString {
+#[lean_obj::lean_export("_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.quoteString")]
+pub fn quote_string_entry(s: LString) -> LString {
     LString::new(&quote_string(s.as_str()))
 }

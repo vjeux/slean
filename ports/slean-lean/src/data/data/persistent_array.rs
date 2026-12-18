@@ -617,7 +617,7 @@ fn to_list_obj(t: &PArr) -> List<Obj> {
         .fold(List::nil(), |l, x| List::cons(x, l))
 }
 /// `any a p`: in order, stopping at the first `true`.
-#[lean_obj::lean_export("Lean.PersistentArray.any", erased = [0], boxed, red_arg(x1, x2))]
+#[lean_obj::lean_export("Lean.PersistentArray.any", erased = [0], boxed, red_arg(x1, x2), red_arg_boxed)]
 pub fn any(a: PArr, p: Obj) -> bool {
     let p = Closure::from_obj(p);
     elems(&a)
