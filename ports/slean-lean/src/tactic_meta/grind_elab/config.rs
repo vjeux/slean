@@ -1,7 +1,7 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/Config.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.37.0's `src/Lean/Elab/Tactic/Grind/Config.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): `elabGrindConfigCore` (what `declare_term_config_elab` generates
-//! around its item evaluator), the configuration elaborators `make_elab_grind_config` generates,
-//! `elabConfigItems` and `withConfigItems`.
+//! around its item evaluator), `elabDeprecatedSplits`, the configuration elaborators
+//! `make_elab_grind_config` generates, `elabConfigItems` and `withConfigItems`.
 //!
 //! The item evaluator `declare_term_config_elab` derives is config_item.rs's (slean-elab's
 //! config_eval engine); the `evalConfig` closures are taken as `import!` paps of the symbols the
@@ -98,8 +98,37 @@ fn elab_grind_config_core(
     )
 }
 
-/// A `make_elab_grind_config` elaborator: `elabGrindConfigCore cfg { init with } evalConfig
-/// (logExceptions && recover)` (`{ init with }` is `init` itself at runtime).
+/// `elabDeprecatedSplits stx init config` (private): `config`, warned about (`linter.deprecated`)
+/// when it changes `init`'s deprecated `splits`, with `splits := 0` read as `branches := 0`.
+#[lean_obj::lean_export(
+    "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.elabDeprecatedSplits",
+    boxed
+)]
+pub fn elab_deprecated_splits(
+    c: &mut lean_types::monad::CoreM<'_>,
+    stx: Syntax,
+    init: Config,
+    config: Config,
+) -> Res<Config> {
+    use lean_types::init::grind::config::ConfigApi;
+    if config.splits() == init.splits() {
+        return Ok(config);
+    }
+    crate::core::rt::log::log_lint_if(
+        c,
+        crate::lean_globals::lean::linter::deprecated::DEPRECATED.get(),
+        &stx,
+        crate::core::rt::message::of_text("`splits` has been deprecated, use `branches` instead"),
+    )?;
+    if config.splits().is_zero() {
+        return Ok(config.with_branches(lean_obj::Nat::small(0)));
+    }
+    Ok(config)
+}
+
+/// A `make_elab_grind_config` elaborator: `let init : Grind.Config := { init with }` (`init`
+/// itself at runtime), `elabGrindConfigCore cfg init evalConfig (logExceptions && recover)`, then
+/// `elabDeprecatedSplits cfg init`.
 fn elab_config_with(
     t: &mut TacticM<'_>,
     eval_config: lean_obj::closure::Closure,
@@ -108,9 +137,17 @@ fn elab_config_with(
     log_exceptions: bool,
 ) -> Res<Config> {
     use lean_types::lean::elab::tactic::basic::ContextApi as TacticContextApi;
+    let init = Config::from_obj(init);
     let log = log_exceptions && t.ctx().recover();
-    elab_grind_config_core(t.inner_mut(), eval_config.into_obj(), cfg, init, log)
-        .map(Config::from_obj)
+    let config = elab_grind_config_core(
+        t.inner_mut(),
+        eval_config.into_obj(),
+        cfg.clone(),
+        init.clone().into_obj(),
+        log,
+    )
+    .map(Config::from_obj)?;
+    elab_deprecated_splits(t.inner_mut().inner_mut().inner_mut(), cfg, init, config)
 }
 
 /// `elabGrindConfig cfg init logExceptions`.
@@ -210,18 +247,20 @@ pub fn elab_grobner_config(
     )
 }
 
-/// `elabConfigItems init items`: the items applied to `init`, nothing logged.
+/// `elabConfigItems init items`: the items applied to `init`, nothing logged, then
+/// `elabDeprecatedSplits`.
 #[lean_obj::lean_export("Lean.Elab.Tactic.Grind.elabConfigItems", boxed, red_arg(x0, x1, x2 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn elab_config_items(m: &mut TermM<'_>, init: Config, items: LArray<Syntax>) -> Res<Config> {
     let cfg = slean_init::core_data::init::prelude::mk_null_node(items);
-    elab_grind_config_core(
+    let config = elab_grind_config_core(
         m,
         config_paps::eval_grind_config().into_obj(),
-        cfg,
-        init.into_obj(),
+        cfg.clone(),
+        init.clone().into_obj(),
         false,
     )
-    .map(Config::from_obj)
+    .map(Config::from_obj)?;
+    elab_deprecated_splits(m.inner_mut().inner_mut(), cfg, init, config)
 }
 
 /// `elabGrindConfigCore cfg init evalConfig logExceptions` (private).
@@ -236,7 +275,8 @@ pub fn entry_elab_grind_config_core(
     elab_grind_config_core(m, eval_config, cfg, init.into_obj(), log).map(Config::from_obj)
 }
 
-/// `withConfigItems items k`: `k` with the configuration items applied to grind's configuration.
+/// `withConfigItems items k`: `k` with the configuration items applied to grind's configuration,
+/// and the solvers that configuration enables (`Solvers.activeIds`).
 pub fn with_config_items<R>(
     t: &mut GrindTacticM<'_>,
     items: LArray<Syntax>,
@@ -247,8 +287,16 @@ pub fn with_config_items<R>(
     }
     let config = t.ctx().ctx().config().clone();
     let config = elab_config_items(term(t), config, items)?;
+    let active_solvers = crate::tactic_meta::helpers::lift_io_core(
+        crate::tactic_meta::grind_elab::runtime::core(t),
+        crate::grind::types_solvers::solvers_active_ids(&config),
+    )?;
     let c = t.ctx().clone();
-    let gctx = c.ctx().clone().with_config(config);
+    let gctx = c
+        .ctx()
+        .clone()
+        .with_config(config)
+        .with_active_solvers(active_solvers);
     let c = c.with_ctx(gctx);
     with_ctx(t, &c, k)
 }
