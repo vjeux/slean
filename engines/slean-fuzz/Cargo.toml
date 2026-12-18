@@ -18,4 +18,5 @@ lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../../ports/lean-types" }
 
 [dev-dependencies]
+slean-base = { path = "../slean-base" }
 slean-rt = { path = "../slean-rt", features = ["abi"] }

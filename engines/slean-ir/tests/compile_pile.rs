@@ -11,7 +11,7 @@ use std::time::Duration;
 use slean_ir::harness::{Outcome, Tools, run_pile};
 
 fn pile(dir: &str, run_args: &[&str], min_tests: usize) {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.37.0 toolchain");
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
         .join(dir);
@@ -136,7 +136,7 @@ fn run_jit_logged(file: &str, threshold: u32) -> (Outcome, String) {
 
 /// [`run_jit_logged`] with more of `SLEAN_TUNE` (`key=value` items).
 fn run_jit_logged_with(file: &str, threshold: u32, tune: &[&str]) -> (Outcome, String) {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.37.0 toolchain");
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
         .join("jit");

@@ -9,7 +9,7 @@ use slean_ir::decode::{Decoder, LiveObj, View};
 
 fn runtime() -> std::path::PathBuf {
     static INIT: Once = Once::new();
-    let dir = abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = abi::toolchain_dir().expect("Lean v4.37.0 toolchain");
     INIT.call_once(|| {
         abi::load_toolchain(&dir).expect("load libleanshared");
         // SAFETY: the runtime is loaded; initialized once.

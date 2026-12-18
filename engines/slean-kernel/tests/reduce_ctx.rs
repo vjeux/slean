@@ -15,7 +15,7 @@ use slean_term::{
 
 /// `T : Type`, `t : T` and `f : T → T := fun x => x`.
 const EXPORT: &str = concat!(
-    r#"{"meta":{"exporter":{"name":"lean4export","version":"3.1.0"},"format":{"version":"3.1.0"},"lean":{"githash":"611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9","version":"4.36.0"}}}"#,
+    r#"{"meta":{"exporter":{"name":"lean4export","version":"3.1.0"},"format":{"version":"3.1.0"},"lean":{"githash":"8ace68f13a4e75a6379035dc8cb6366221ca8c1d","version":"4.37.0"}}}"#,
     "\n",
     r#"{"in":1,"str":{"pre":0,"str":"T"}}"#,
     "\n",

@@ -12,7 +12,7 @@ use std::process::Command;
 /// extern naming `sqrt`, as `Float.sqrt` does, is still called.
 #[test]
 fn an_extern_naming_a_c_library_function_is_refused() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.37.0 toolchain");
     let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
     let dir = std::env::temp_dir().join(format!("slean-ir-extern-gate-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -82,7 +82,7 @@ fn an_extern_naming_a_c_library_function_is_refused() {
 /// comes first in the process's scope: `main` printed this process's pid instead of 7.
 #[test]
 fn an_export_named_like_a_c_library_function_is_not_bound_to_it() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.37.0 toolchain");
     let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
     let dir = std::env::temp_dir().join(format!("slean-ir-export-gate-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

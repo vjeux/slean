@@ -1166,6 +1166,7 @@ version = "0.0.0"
 dependencies = [
  "lean-obj",
  "lean-types",
+ "slean-base",
  "slean-db",
  "slean-driver",
  "slean-image",
@@ -1481,6 +1482,9 @@ dependencies = [
 [[package]]
 name = "slean-sat"
 version = "0.0.0"
+dependencies = [
+ "slean-base",
+]
 
 [[package]]
 name = "slean-sat-lean"

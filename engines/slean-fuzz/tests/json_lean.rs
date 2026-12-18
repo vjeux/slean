@@ -1,5 +1,5 @@
 //! spec 003 FR18, spec 004: `Json.parse` (slean-data's port of Lean/Data/Json/Parser.lean)
-//! answers every input as stock Lean v4.36.0's does: the same value (printed with
+//! answers every input as stock Lean v4.37.0's does: the same value (printed with
 //! `Json.compress`) or the same error text, its offset included. The inputs are the JSON suite's
 //! seeds, their deterministic mutations (`slean_fuzz::run::input`), and nestings deep enough to
 //! have overflowed a recursive parser's stack; stock Lean (`$LEAN_SYSROOT`, skipped without it)
@@ -34,15 +34,23 @@ def main (args : List String) : IO Unit := do
 
 fn sysroot() -> Option<PathBuf> {
     let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
-        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.36.0's toolchain)");
+        eprintln!(
+            "skipped: no LEAN_SYSROOT ({}'s toolchain)",
+            slean_base::lean_release::TOOLCHAIN
+        );
         return None;
     };
     let out = std::process::Command::new(root.join("bin/lean"))
         .arg("--version")
         .output()
         .ok()?;
-    if !String::from_utf8_lossy(&out.stdout).contains("version 4.36.0,") {
-        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.36.0");
+    if !String::from_utf8_lossy(&out.stdout)
+        .contains(&format!("version {},", slean_base::lean_release::VERSION))
+    {
+        eprintln!(
+            "skipped: LEAN_SYSROOT is not Lean {}",
+            slean_base::lean_release::TAG
+        );
         return None;
     }
     Some(root)

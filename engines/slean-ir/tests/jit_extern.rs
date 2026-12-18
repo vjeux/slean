@@ -24,7 +24,7 @@ fn run(cmd: &mut Command) -> String {
 /// in an ahead-of-time library, and the caller is compiled at its first run.
 #[test]
 fn jit_calls_an_extern_named_as_its_own_symbol_with_every_parameter() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.37.0 toolchain");
     let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
     let dir = std::env::temp_dir().join(format!("slean-ir-jit-extern-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -83,7 +83,7 @@ fn jit_calls_an_extern_named_as_its_own_symbol_with_every_parameter() {
 /// compiled just in time when this process lacks the wrapper (spec 002 FR30's all-Rust binary).
 #[test]
 fn a_user_extern_without_its_wrapper_still_reports_it() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.37.0 toolchain");
     let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
     let dir = std::env::temp_dir().join(format!("slean-ir-user-extern-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

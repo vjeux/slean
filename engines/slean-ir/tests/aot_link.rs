@@ -50,7 +50,7 @@ fn relocations_against_own_symbols(lib: &std::path::Path) -> Vec<String> {
 /// the base, calls the overlay's edited `Tpkg.f`.
 #[test]
 fn aot_libraries_bind_lazily_and_interpose() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.37.0 toolchain");
     let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
     let dir = std::env::temp_dir().join(format!("slean-ir-aot-link-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
@@ -140,7 +140,7 @@ fn aot_libraries_bind_lazily_and_interpose() {
 /// initializer having run.
 #[test]
 fn literals_are_built_at_first_use_without_the_initializer() {
-    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.37.0 toolchain");
     let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
     let dir = std::env::temp_dir().join(format!("slean-ir-aot-lits-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);

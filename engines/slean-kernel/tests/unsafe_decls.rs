@@ -6,7 +6,7 @@
 use slean_kernel::nbe::check_export_nbe;
 use slean_kernel::{CheckOptions, Failure};
 
-const META: &str = r#"{"meta":{"exporter":{"name":"lean4export","version":"3.1.0"},"format":{"version":"3.1.0"},"lean":{"githash":"x","version":"4.36.0"}}}"#;
+const META: &str = r#"{"meta":{"exporter":{"name":"lean4export","version":"3.1.0"},"format":{"version":"3.1.0"},"lean":{"githash":"x","version":"4.37.0"}}}"#;
 
 /// `Type`, an unsafe axiom `T : Type`, and the names and constants `a`, `b` the cases use.
 const BASE: &[&str] = &[

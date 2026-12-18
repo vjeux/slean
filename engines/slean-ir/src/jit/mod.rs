@@ -3481,7 +3481,7 @@ mod extern_boxed_tests {
         // Lean's runtime (the boxing and allocation the compiled code calls), as tests/live.rs
         // loads it: the toolchain's `libleanshared.so`, which `dlopen` loads into this process
         // (spec 035 FR12: no static thread-local storage).
-        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.36.0 toolchain"))
+        abi::load_toolchain(&abi::toolchain_dir().expect("Lean v4.37.0 toolchain"))
             .expect("load libleanshared");
         // The C functions' names are no runtime import (`every_runtime_import_is_listed` reads
         // `lean_` and `slean_` names in this file).

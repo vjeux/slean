@@ -48,7 +48,7 @@ fn lib_lean() -> PathBuf {
         .join("../../target/lean4/build/release/stage1/lib/lean");
     assert!(
         built.join("Init").join("Prelude.olean").exists(),
-        "Lean toolchain not found: set LEAN_SYSROOT, or put `lean` on PATH (`elan toolchain install leanprover/lean4:v4.36.0`)"
+        "Lean toolchain not found: set LEAN_SYSROOT, or put `lean` on PATH (`elan toolchain install leanprover/lean4:v4.37.0`)"
     );
     built
 }

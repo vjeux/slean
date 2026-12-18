@@ -1,6 +1,6 @@
 //! The flat checker against Lean's own compiled `Std.Tactic.BVDecide.LRAT.check`: random checker
 //! inputs (valid refutations, near misses, malformed proofs, numbers beyond 64 bits) run through
-//! both, plus the reference model. Runs Lean v4.36.0's `lean` (`$LEAN_SYSROOT/bin/lean`, or
+//! both, plus the reference model. Runs Lean v4.37.0's `lean` (the branch's release) (`$LEAN_SYSROOT/bin/lean`, or
 //! `SLEAN_SAT_LEAN`), and is skipped without one; `SLEAN_SAT_CASES=100000` runs more cases than
 //! the defaults, which are sized for CI.
 
