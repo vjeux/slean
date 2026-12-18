@@ -670,7 +670,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lake::build::module::{"_private.Lake.Build.Module.0.Lake.ModuleDeps"} in "Lake.Build.Module";
     derived ::lean_types::lake::build::trace::{"Lake.BuildTrace"} in "Lake.Build.Trace";
     derived ::lean_types::lake::cli::builtin_lint::{"Lake.BuiltinLint.Mode", "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.ExceptionRecord"} in "Lake.CLI.BuiltinLint";
-    derived ::lean_types::lake::cli::check::{"Lake.Check.Config", "_private.Lake.CLI.Check.0.Lake.Check.ModuleKind"} in "Lake.CLI.Check";
+    derived ::lean_types::lake::cli::check::{"Lake.Check.CheckReport", "Lake.Check.CompareReport", "Lake.Check.Config", "Lake.Check.Judgement", "Lake.Check.Output", "Lake.Check.Report", "Lake.Check.StepJudgement", "Lake.Check.StepReport", "_private.Lake.CLI.Check.0.Lake.Check.ModuleKind", "_private.Lake.CLI.Check.0.Lake.Check.Step"} in "Lake.CLI.Check";
     derived ::lean_types::lake::cli::error::{"Lake.CliError"} in "Lake.CLI.Error";
     derived ::lean_types::lake::cli::init::{"Lake.InitTemplate"} in "Lake.CLI.Init";
     derived ::lean_types::lake::cli::main::{"_private.Lake.CLI.Main.0.Lake.lake.ReservoirConfig"} in "Lake.CLI.Main";

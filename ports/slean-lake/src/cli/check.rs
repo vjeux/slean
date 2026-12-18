@@ -1,12 +1,14 @@
-//! Port of Lake's `Lake.CLI.Check` (`src/lake/Lake/CLI/Check.lean`): the sandbox in which
+//! Port of Lake's `Lake.CLI.Check` (`src/lake/Lake/CLI/Check.lean`, Lean v4.37.0): the sandbox in which
 //! `lake check` and `lake comparator` build, export and resolve the code they judge (`bwrap`
 //! command lines, the sandboxed runs), its dependency resolution and builds (build agent's
-//! port), and the exports, the kernels, the comparison and the commands (`runComparator`,
-//! `runCheck`). Lake code is not under a heartbeat budget.
+//! port), and the exports, the kernels, the comparison, the steps' reports and the commands
+//! (`runComparator`, `runCheck`). Lake code is not under a heartbeat budget.
 //!
-//! `M` is `ReaderT Context IO`: its functions take the context after their arguments. A `Context`
-//! holds `projectDir` (0), `legalAxioms` (5), `leanPrefix` (6), `whichSandbox` (9: 0 `noSandbox`,
-//! boxed, or 1 `path p`), `whichLake` (10), `lakeHome` (11) and `whichEnvBin` (14), among others.
+//! `M` is `ReaderT Context (StateRefT State IO)`: its functions take the context and the run's
+//! state cell (an `ST.Ref State`), both borrowed, after their arguments. A `Context` holds
+//! `projectDir` (0), `legalAxioms` (5), `leanPrefix` (6), `whichSandbox` (9: 0 `noSandbox`,
+//! boxed, or 1 `path p`), `whichLake` (10), `lakeHome` (11) and `whichEnvBin` (14), among others,
+//! and the byte `json`. A `State` holds `steps` (a `HashMap Step StepReport`) and `output?`.
 //! A `SandboxArgs` holds `cmd`, `args`, `envPass`, `envOverride`, `readablePaths`,
 //! `writablePaths`, `tmpfsPaths`, `cwd?` (fields 0–7) and the `network` byte.
 
@@ -19,6 +21,11 @@ use lean_types::containers::{OptionApi, ProdApi};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::init::system::io::{OutputApi, SpawnArgs, SpawnArgsApi};
 use lean_types::init::system::io_error::{Error as IoError, ErrorApi};
+use lean_types::lake::cli::check::{
+    CheckReport, CheckReportApi, CompareReport, CompareReportApi, Config, Judgement, ModuleKind,
+    Output as StepOutput, OutputApi as StepOutputApi, OutputView as StepOutputView, Report,
+    ReportApi, Step, StepApi, StepJudgement, StepReport, StepReportApi,
+};
 use lean_types::{Option as LOption, Prod};
 
 lean_obj::global! {
@@ -60,14 +67,29 @@ fn project_dir(ctx: &Obj) -> FilePath {
 }
 
 /// `Lake.Check.getProjectDir`.
-#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.getProjectDir", io, boxed)]
-pub fn get_project_dir(ctx: &Obj) -> Result<FilePath, IoError> {
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.getProjectDir",
+    io,
+    boxed,
+    red_arg(x0 borrowed, void),
+    red_arg_boxed
+)]
+pub fn get_project_dir(ctx: &Obj, _st: &Obj) -> Result<FilePath, IoError> {
     Ok(project_dir(ctx))
 }
 
 /// `Lake.Check.getLegalAxioms`.
-#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.getLegalAxioms", io, boxed)]
-pub fn get_legal_axioms(ctx: &Obj) -> Result<LArray<lean_types::init::prelude::Name>, IoError> {
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.getLegalAxioms",
+    io,
+    boxed,
+    red_arg(x0 borrowed, void),
+    red_arg_boxed
+)]
+pub fn get_legal_axioms(
+    ctx: &Obj,
+    _st: &Obj,
+) -> Result<LArray<lean_types::init::prelude::Name>, IoError> {
     Ok(LArray::cast_ref(field(ctx, 5)).clone())
 }
 
@@ -77,8 +99,14 @@ fn lean_prefix(ctx: &Obj) -> FilePath {
 }
 
 /// `Lake.Check.getLeanPrefix`.
-#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.getLeanPrefix", io, boxed)]
-pub fn get_lean_prefix(ctx: &Obj) -> Result<FilePath, IoError> {
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.getLeanPrefix",
+    io,
+    boxed,
+    red_arg(x0 borrowed, void),
+    red_arg_boxed
+)]
+pub fn get_lean_prefix(ctx: &Obj, _st: &Obj) -> Result<FilePath, IoError> {
     Ok(lean_prefix(ctx))
 }
 
@@ -88,9 +116,247 @@ fn lake_home(ctx: &Obj) -> FilePath {
 }
 
 /// `Lake.Check.getLakeHome`.
-#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.getLakeHome", io, boxed)]
-pub fn get_lake_home(ctx: &Obj) -> Result<FilePath, IoError> {
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.getLakeHome",
+    io,
+    boxed,
+    red_arg(x0 borrowed, void),
+    red_arg_boxed
+)]
+pub fn get_lake_home(ctx: &Obj, _st: &Obj) -> Result<FilePath, IoError> {
     Ok(lake_home(ctx))
+}
+
+/// The context's `json` byte: the run prints a JSON report instead of its progress.
+fn json(ctx: &Obj) -> bool {
+    ctx.ctor().expect("a Context").u8(0) != 0
+}
+
+/// `Lake.Check.progress msg`: `msg` printed, unless the run prints a JSON report.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.progress",
+    io,
+    boxed,
+    red_arg(x0, x1 borrowed, void),
+    red_arg_boxed
+)]
+pub fn progress(msg: LString, ctx: &Obj, _st: &Obj) -> Result<(), IoError> {
+    if !json(ctx) {
+        println(msg.as_str())?;
+    }
+    Ok(())
+}
+
+/// `progress msg` on a Rust string.
+fn progress_str(msg: &str, ctx: &Obj) -> Result<(), IoError> {
+    if !json(ctx) {
+        println(msg)?;
+    }
+    Ok(())
+}
+
+/// The run's state cell (`StateRefT State`'s `ST.Ref`).
+fn state_ref(st: &Obj) -> lean_obj::monad::LeanRef<Obj> {
+    lean_obj::monad::LeanRef::new(st.clone()).expect("the run's `ST.Ref State`")
+}
+
+/// `State.mk steps output?`.
+fn mk_state(steps: Obj, output: Option<StepOutput>) -> Obj {
+    let output = match output {
+        Some(o) => LOption::some(o).into_obj(),
+        None => LOption::<StepOutput>::none().into_obj(),
+    };
+    Obj::new_ctor(0, [steps, output], 0).finish()
+}
+
+/// A `State`'s `steps` and `output?`, the state consumed.
+fn state_parts(s: Obj) -> (Obj, Option<StepOutput>) {
+    let steps = field(&s, 0).clone();
+    let output = LOption::<StepOutput>::cast_ref(field(&s, 1)).get().cloned();
+    (steps, output)
+}
+
+/// The key operations of `Step` in a `State`'s `steps`: its derived `Hashable` and `BEq`.
+struct StepOps;
+
+impl slean_rt::containers::key::KeyOps for StepOps {
+    fn hash(&self, k: &Obj) -> u64 {
+        <Step as lean_types::derive::Hashable>::hash(Step::cast_ref(k))
+    }
+    fn eq(&self, a: &Obj, b: &Obj) -> bool {
+        step_beq(Step::cast_ref(a), Step::cast_ref(b))
+    }
+}
+
+/// `instBEqStep.beq` (derived; lean-derive cannot write it, abi-gen's model refuses it): the same
+/// constructor with equal fields.
+fn step_beq(a: &Step, b: &Step) -> bool {
+    use lean_types::lake::cli::check::StepView;
+    match (a.view(), b.view()) {
+        (StepView::ResolveDependencies, StepView::ResolveDependencies)
+        | (StepView::CompareStatements, StepView::CompareStatements)
+        | (StepView::CheckAxioms, StepView::CheckAxioms) => true,
+        (StepView::BuildModule { kind: k1 }, StepView::BuildModule { kind: k2 })
+        | (StepView::ExportModule { kind: k1 }, StepView::ExportModule { kind: k2 }) => k1 == k2,
+        (StepView::Kernel { name: n1 }, StepView::Kernel { name: n2 }) => {
+            n1.as_str() == n2.as_str()
+        }
+        _ => false,
+    }
+}
+
+/// `Lake.Check.State.get s step`: the report of `step`, skipped (with no output) if it never ran.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.State.get", boxed)]
+pub fn state_get(s: &Obj, step: &Step) -> StepReport {
+    match slean_rt::containers::hash_map::raw::find_entry(&StepOps, field(s, 0), step.as_obj()) {
+        Some((_, r)) => StepReport::cast_ref(r).clone(),
+        None => StepReport::mk(StepJudgement::Skipped, StepOutput::str(LString::new(""))),
+    }
+}
+
+/// `Lake.Check.Output.append`: the outputs concatenated, a string joining a process's standard
+/// output.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.Output.append")]
+pub fn output_append(a: StepOutput, b: StepOutput) -> StepOutput {
+    let cat = |x: &LString, y: &LString| LString::new(&format!("{}{}", x.as_str(), y.as_str()));
+    match (a.view(), b.view()) {
+        (StepOutputView::Str { string: x }, StepOutputView::Str { string: y }) => {
+            StepOutput::str(cat(x, y))
+        }
+        (
+            StepOutputView::Proc {
+                stdout: o,
+                stderr: e,
+            },
+            StepOutputView::Proc {
+                stdout: o2,
+                stderr: e2,
+            },
+        ) => StepOutput::proc(cat(o, o2), cat(e, e2)),
+        (
+            StepOutputView::Str { string: x },
+            StepOutputView::Proc {
+                stdout: o,
+                stderr: e,
+            },
+        ) => StepOutput::proc(cat(x, o), e.clone()),
+        (
+            StepOutputView::Proc {
+                stdout: o,
+                stderr: e,
+            },
+            StepOutputView::Str { string: y },
+        ) => StepOutput::proc(cat(o, y), e.clone()),
+    }
+}
+
+/// `Lake.Check.appendOutput output`: `output` added to what the step running now has output so
+/// far.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.appendOutput",
+    io,
+    boxed,
+    red_arg(x0, x2 borrowed, void),
+    red_arg_boxed
+)]
+pub fn append_output(output: StepOutput, _ctx: &Obj, st: &Obj) -> Result<(), IoError> {
+    state_ref(st).modify(|s| {
+        let (steps, prev) = state_parts(s);
+        let next = match prev {
+            None => output,
+            Some(o) => output_append(o, output),
+        };
+        mk_state(steps, Some(next))
+    });
+    Ok(())
+}
+
+/// `Lake.Check.passStderr stderr`: a child's standard error, passed on, or into the step's output
+/// when the run prints a JSON report.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.passStderr", io, boxed)]
+pub fn pass_stderr(stderr: LString, ctx: &Obj, st: &Obj) -> Result<(), IoError> {
+    if json(ctx) {
+        append_output(StepOutput::proc(LString::new(""), stderr), ctx, st)
+    } else {
+        eprint(stderr)
+    }
+}
+
+/// `record step judgement msg`: `step`'s report, its output what the step output, else `msg`;
+/// the output reset.
+fn record_in(st: &Obj, step: Step, judgement: StepJudgement, msg: LString) {
+    state_ref(st).modify(|s| {
+        let (steps, output) = state_parts(s);
+        let output = output.unwrap_or_else(|| StepOutput::str(msg));
+        let report = StepReport::mk(judgement, output);
+        let steps = slean_rt::containers::hash_map::raw::insert(
+            &StepOps,
+            steps,
+            step.into_obj(),
+            report.into_obj(),
+            true,
+        );
+        mk_state(steps, None)
+    });
+}
+
+/// `Lake.Check.record step judgement msg`.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.record",
+    io,
+    boxed,
+    red_arg(x0, x1, x2, x4 borrowed, void),
+    red_arg_boxed
+)]
+pub fn record(
+    step: Step,
+    judgement: u8,
+    msg: LString,
+    _ctx: &Obj,
+    st: &Obj,
+) -> Result<(), IoError> {
+    record_in(st, step, StepJudgement::from_repr(judgement), msg);
+    Ok(())
+}
+
+/// `step s x` on a Rust `x`: recorded as `s`, a success, or a failure with its error (then
+/// thrown).
+fn run_step<T>(s: Step, st: &Obj, x: impl FnOnce() -> Result<T, IoError>) -> Result<T, IoError> {
+    match x() {
+        Ok(a) => {
+            record_in(st, s, StepJudgement::Success, LString::new(""));
+            Ok(a)
+        }
+        Err(e) => {
+            record_in(
+                st,
+                s,
+                StepJudgement::Failure,
+                LString::new(&io_error_str(e.clone())),
+            );
+            Err(e)
+        }
+    }
+}
+
+/// A Lean `M α` run: applied to the context, the state cell and the world.
+fn run_m(x: &Obj, ctx: &Obj, st: &Obj) -> Result<Obj, IoError> {
+    let r =
+        lean_obj::closure::Closure::cast_ref(x).apply(vec![ctx.clone(), st.clone(), Obj::boxed(0)]);
+    lean_obj::closure::decode_est_out(r).map_err(IoError::from_obj)
+}
+
+/// `Lake.Check.step s x`: `x` run as the step `s`.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.step",
+    erased = [0],
+    io,
+    boxed,
+    red_arg(x1, x2, x3 borrowed, x4 borrowed, void),
+    red_arg_boxed
+)]
+pub fn step(s: Step, x: Obj, ctx: &Obj, st: &Obj) -> Result<Obj, IoError> {
+    run_step(s, st, || run_m(&x, ctx, st))
 }
 
 /// `Lake.Check.whichExe exe`: `which exe`'s trimmed answer, nothing when it fails or is empty.
@@ -286,22 +552,28 @@ fn sandbox_spawn(sa: &Obj, ctx: &Obj) -> SpawnArgs {
 }
 
 /// `Lake.Check.sandboxSpawnArgs spawnArgs`.
-#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.sandboxSpawnArgs", io, boxed)]
-pub fn sandbox_spawn_args(sa: Obj, ctx: &Obj) -> Result<SpawnArgs, IoError> {
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.sandboxSpawnArgs",
+    io,
+    boxed,
+    red_arg(x0, x1 borrowed, void),
+    red_arg_boxed
+)]
+pub fn sandbox_spawn_args(sa: Obj, ctx: &Obj, _st: &Obj) -> Result<SpawnArgs, IoError> {
     Ok(sandbox_spawn(&sa, ctx))
 }
 
-/// `Lake.Check.runSandBoxedWithStdout spawnArgs`: the run's output (its stderr passed through),
-/// a non-zero exit an error.
+/// `Lake.Check.runSandBoxedWithStdout spawnArgs`: the run's output (its stderr passed on by
+/// `passStderr`), a non-zero exit an error.
 #[lean_obj::lean_export(
     "_private.Lake.CLI.Check.0.Lake.Check.runSandBoxedWithStdout",
     io,
     boxed
 )]
-pub fn run_sandboxed_with_stdout(sa: Obj, ctx: &Obj) -> Result<LString, IoError> {
+pub fn run_sandboxed_with_stdout(sa: Obj, ctx: &Obj, st: &Obj) -> Result<LString, IoError> {
     let out =
         slean_init::system::init::system::io::output(sandbox_spawn(&sa, ctx), LOption::none())?;
-    eprint(out.stderr().clone())?;
+    pass_stderr(out.stderr().clone(), ctx, st)?;
     if out.exit_code() != 0 {
         return Err(user_error(&format!(
             "Child exited with {}",
@@ -311,23 +583,35 @@ pub fn run_sandboxed_with_stdout(sa: Obj, ctx: &Obj) -> Result<LString, IoError>
     Ok(out.stdout().clone())
 }
 
-fn exit_code(sa: &Obj, ctx: &Obj) -> Result<u32, IoError> {
+/// `runSandBoxedExitCode spawnArgs`: in JSON mode the run's output captured into the step's
+/// (`IO.Process.output`), else let through.
+fn exit_code(sa: &Obj, ctx: &Obj, st: &Obj) -> Result<u32, IoError> {
     let spawn = sandbox_spawn(sa, ctx);
+    if json(ctx) {
+        let out = slean_init::system::init::system::io::output(spawn, LOption::none())?;
+        append_output(
+            StepOutput::proc(out.stdout().clone(), out.stderr().clone()),
+            ctx,
+            st,
+        )?;
+        return Ok(out.exit_code());
+    }
     let cfg = spawn.to_stdio_config().clone();
     let child = lean_types::externs::init::system::io::spawn(spawn)?;
     lean_types::externs::init::system::io::child_wait(&cfg, &child)
 }
 
-/// `Lake.Check.runSandBoxedExitCode spawnArgs`: the run's exit code, its output let through.
+/// `Lake.Check.runSandBoxedExitCode spawnArgs`: the run's exit code, its output recorded either to
+/// stdout or into the JSON report.
 #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.runSandBoxedExitCode", io, boxed)]
-pub fn run_sandboxed_exit_code(sa: Obj, ctx: &Obj) -> Result<u32, IoError> {
-    exit_code(&sa, ctx)
+pub fn run_sandboxed_exit_code(sa: Obj, ctx: &Obj, st: &Obj) -> Result<u32, IoError> {
+    exit_code(&sa, ctx, st)
 }
 
 /// `Lake.Check.runSandBoxed spawnArgs`: a non-zero exit is an error.
 #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.runSandBoxed", io, boxed)]
-pub fn run_sandboxed(sa: Obj, ctx: &Obj) -> Result<(), IoError> {
-    let ret = exit_code(&sa, ctx)?;
+pub fn run_sandboxed(sa: Obj, ctx: &Obj, st: &Obj) -> Result<(), IoError> {
+    let ret = exit_code(&sa, ctx, st)?;
     if ret != 0 {
         return Err(user_error(&format!("Child exited with {ret}")));
     }
@@ -388,52 +672,57 @@ fn grants(ctx: &Obj) -> Vec<FilePath> {
 /// `Lake.Check.safeResolveWorkspace`: `lake env` in the sandbox (with the network), its
 /// `LEAN_PATH` and `PATH`.
 #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.safeResolveWorkspace", io, boxed)]
-pub fn safe_resolve_workspace(ctx: &Obj) -> Result<Prod<LString, LString>, IoError> {
-    println("Resolving dependencies")?;
-    let dot_lake = ensure_dot_lake(ctx)?;
-    let sa = sandbox(
-        path_str(field(ctx, 10)),
-        vec!["env".to_string()],
-        &["PATH", "LEAN_ABORT_ON_PANIC"],
-        &[("LEAN_ABORT_ON_PANIC", "1")],
-        grants(ctx),
-        vec![dot_lake],
-        vec![],
-        true,
-    );
-    let out = run_sandboxed_with_stdout(sa, ctx)?;
-    let (mut lean_path, mut bin_path) = (String::new(), String::new());
-    for line in out.as_str().split('\n') {
-        if let Some(rest) = line.strip_prefix("LEAN_PATH=") {
-            lean_path = rest.to_string();
-        } else if let Some(rest) = line.strip_prefix("PATH=") {
-            bin_path = rest.to_string();
+pub fn safe_resolve_workspace(ctx: &Obj, st: &Obj) -> Result<Prod<LString, LString>, IoError> {
+    run_step(Step::resolve_dependencies(), st, || {
+        progress_str("Resolving dependencies", ctx)?;
+        let dot_lake = ensure_dot_lake(ctx)?;
+        let sa = sandbox(
+            path_str(field(ctx, 10)),
+            vec!["env".to_string()],
+            &["PATH", "LEAN_ABORT_ON_PANIC"],
+            &[("LEAN_ABORT_ON_PANIC", "1")],
+            grants(ctx),
+            vec![dot_lake],
+            vec![],
+            true,
+        );
+        let out = run_sandboxed_with_stdout(sa, ctx, st)?;
+        let (mut lean_path, mut bin_path) = (String::new(), String::new());
+        for line in out.as_str().split('\n') {
+            if let Some(rest) = line.strip_prefix("LEAN_PATH=") {
+                lean_path = rest.to_string();
+            } else if let Some(rest) = line.strip_prefix("PATH=") {
+                bin_path = rest.to_string();
+            }
         }
-    }
-    if lean_path.is_empty() || bin_path.is_empty() {
-        return Err(user_error(
-            "`lake env` did not report the project's search path",
-        ));
-    }
-    Ok(Prod::new(LString::new(&lean_path), LString::new(&bin_path)))
+        if lean_path.is_empty() || bin_path.is_empty() {
+            return Err(user_error(
+                "`lake env` did not report the project's search path",
+            ));
+        }
+        Ok(Prod::new(LString::new(&lean_path), LString::new(&bin_path)))
+    })
 }
 
-/// `Lake.Check.safeResolveDeps`: `lake resolve-deps` in the sandbox (with the network).
+/// `Lake.Check.safeResolveDeps`: `lake resolve-deps` in the sandbox (with the network), as the
+/// step `resolveDependencies`.
 #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.safeResolveDeps", io, boxed)]
-pub fn safe_resolve_deps(ctx: &Obj) -> Result<(), IoError> {
-    println("Resolving dependencies")?;
-    let dot_lake = ensure_dot_lake(ctx)?;
-    let sa = sandbox(
-        path_str(field(ctx, 10)),
-        vec!["resolve-deps".to_string()],
-        &["PATH", "HOME", "LEAN_ABORT_ON_PANIC"],
-        &[("LEAN_ABORT_ON_PANIC", "1")],
-        grants(ctx),
-        vec![dot_lake],
-        vec![],
-        true,
-    );
-    run_sandboxed(sa, ctx)
+pub fn safe_resolve_deps(ctx: &Obj, st: &Obj) -> Result<(), IoError> {
+    run_step(Step::resolve_dependencies(), st, || {
+        progress_str("Resolving dependencies", ctx)?;
+        let dot_lake = ensure_dot_lake(ctx)?;
+        let sa = sandbox(
+            path_str(field(ctx, 10)),
+            vec!["resolve-deps".to_string()],
+            &["PATH", "HOME", "LEAN_ABORT_ON_PANIC"],
+            &[("LEAN_ABORT_ON_PANIC", "1")],
+            grants(ctx),
+            vec![dot_lake],
+            vec![],
+            true,
+        );
+        run_sandboxed(sa, ctx, st)
+    })
 }
 
 fn forbidden_paths() -> Vec<FilePath> {
@@ -442,35 +731,40 @@ fn forbidden_paths() -> Vec<FilePath> {
         .to_vec()
 }
 
-/// `Lake.Check.safeLakeBuild targets`: `lake build targets` in the sandbox (no network).
+/// `Lake.Check.safeLakeBuild kind targets`: `lake build targets` in the sandbox (no network), as
+/// the step `buildModule kind`.
 #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.safeLakeBuild", io, boxed)]
 pub fn safe_lake_build(
+    kind: u8,
     targets: LArray<lean_types::init::prelude::Name>,
     ctx: &Obj,
+    st: &Obj,
 ) -> Result<(), IoError> {
-    let names: Vec<String> = targets
-        .iter()
-        .map(|n| {
-            slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
-                .as_str()
-                .to_string()
-        })
-        .collect();
-    println(&format!("Building {}", names.join(" ")))?;
-    let dot_lake = ensure_dot_lake(ctx)?;
-    let mut args = vec!["build".to_string()];
-    args.extend(names);
-    let sa = sandbox(
-        path_str(field(ctx, 10)),
-        args,
-        &["PATH", "LEAN_ABORT_ON_PANIC"],
-        &[("LEAN_ABORT_ON_PANIC", "1")],
-        grants(ctx),
-        vec![dot_lake],
-        forbidden_paths(),
-        false,
-    );
-    run_sandboxed(sa, ctx)
+    run_step(Step::build_module(ModuleKind::from_repr(kind)), st, || {
+        let names: Vec<String> = targets
+            .iter()
+            .map(|n| {
+                slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
+                    .as_str()
+                    .to_string()
+            })
+            .collect();
+        progress_str(&format!("Building {}", names.join(" ")), ctx)?;
+        let dot_lake = ensure_dot_lake(ctx)?;
+        let mut args = vec!["build".to_string()];
+        args.extend(names);
+        let sa = sandbox(
+            path_str(field(ctx, 10)),
+            args,
+            &["PATH", "LEAN_ABORT_ON_PANIC", "LEAN_NUM_THREADS"],
+            &[("LEAN_ABORT_ON_PANIC", "1")],
+            grants(ctx),
+            vec![dot_lake],
+            forbidden_paths(),
+            false,
+        );
+        run_sandboxed(sa, ctx, st)
+    })
 }
 
 // ----- `lake check` and `lake comparator` themselves (lake-config's port): the module store,
@@ -529,6 +823,9 @@ type Name = lean_types::init::prelude::Name;
 
 /// `TreeMap String (Array String)` (`compare` on strings: their UTF-8 bytes).
 type KernelMap = lean_types::lean_std::data::tree_map::basic::TreeMap<LString, Obj>;
+
+/// `TreeMap String StepReport`: the kernels' reports.
+type ReportMap = lean_types::lean_std::data::tree_map::basic::TreeMap<LString, StepReport>;
 
 fn str_cmp(a: &LString, b: &LString) -> std::cmp::Ordering {
     a.as_str().as_bytes().cmp(b.as_str().as_bytes())
@@ -644,10 +941,11 @@ fn with_temp_file<T>(f: impl FnOnce(&Obj, &FilePath) -> Result<T, IoError>) -> R
 }
 
 /// A Lean `FilePath → M α` applied (`M` is `ReaderT Context IO`).
-fn call_m(f: &Obj, path: FilePath, ctx: &Obj) -> Result<Obj, IoError> {
+fn call_m(f: &Obj, path: FilePath, ctx: &Obj, st: &Obj) -> Result<Obj, IoError> {
     let r = lean_obj::closure::Closure::cast_ref(f).apply(vec![
         path.into_obj(),
         ctx.clone(),
+        st.clone(),
         Obj::boxed(0),
     ]);
     lean_obj::closure::decode_est_out(r).map_err(IoError::from_obj)
@@ -663,45 +961,80 @@ fn parse_export(path: &FilePath) -> Result<Obj, IoError> {
 }
 
 /// `Lake.Check.getExternalKernels`.
-#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.getExternalKernels", io, boxed)]
-pub fn get_external_kernels(ctx: &Obj) -> Result<Obj, IoError> {
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.getExternalKernels",
+    io,
+    boxed,
+    red_arg(x0 borrowed, void),
+    red_arg_boxed
+)]
+pub fn get_external_kernels(ctx: &Obj, _st: &Obj) -> Result<Obj, IoError> {
     Ok(field(ctx, ctx_field::EXTERNAL_KERNELS).clone())
 }
 
 /// `Lake.Check.getTheoremNames`.
-#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.getTheoremNames", io, boxed)]
-pub fn get_theorem_names(ctx: &Obj) -> Result<LArray<Name>, IoError> {
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.getTheoremNames",
+    io,
+    boxed,
+    red_arg(x0 borrowed, void),
+    red_arg_boxed
+)]
+pub fn get_theorem_names(ctx: &Obj, _st: &Obj) -> Result<LArray<Name>, IoError> {
     Ok(names(ctx, ctx_field::THEOREM_NAMES))
 }
 
 /// `Lake.Check.getDefinitionNames`.
-#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.getDefinitionNames", io, boxed)]
-pub fn get_definition_names(ctx: &Obj) -> Result<LArray<Name>, IoError> {
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.getDefinitionNames",
+    io,
+    boxed,
+    red_arg(x0 borrowed, void),
+    red_arg_boxed
+)]
+pub fn get_definition_names(ctx: &Obj, _st: &Obj) -> Result<LArray<Name>, IoError> {
     Ok(names(ctx, ctx_field::DEFINITION_NAMES))
 }
 
 /// `Lake.Check.getChallengeModule`.
-#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.getChallengeModule", io, boxed)]
-pub fn get_challenge_module(ctx: &Obj) -> Result<Name, IoError> {
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.getChallengeModule",
+    io,
+    boxed,
+    red_arg(x0 borrowed, void),
+    red_arg_boxed
+)]
+pub fn get_challenge_module(ctx: &Obj, _st: &Obj) -> Result<Name, IoError> {
     Ok(Name::cast_ref(field(ctx, ctx_field::CHALLENGE_MODULE)).clone())
 }
 
 /// `Lake.Check.getSolutionModule`.
-#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.getSolutionModule", io, boxed)]
-pub fn get_solution_module(ctx: &Obj) -> Result<Name, IoError> {
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.getSolutionModule",
+    io,
+    boxed,
+    red_arg(x0 borrowed, void),
+    red_arg_boxed
+)]
+pub fn get_solution_module(ctx: &Obj, _st: &Obj) -> Result<Name, IoError> {
     Ok(Name::cast_ref(field(ctx, ctx_field::SOLUTION_MODULE)).clone())
 }
 
 /// `Lake.Check.runSandBoxedWithStdoutTo handle spawnArgs`: the run's standard output copied
-/// to `handle`, its standard error passed through, a non-zero exit an error.
+/// to `handle`, its standard error passed on by `passStderr`, a non-zero exit an error.
 #[lean_obj::lean_export(
     "_private.Lake.CLI.Check.0.Lake.Check.runSandBoxedWithStdoutTo",
     io,
     boxed
 )]
-pub fn run_sandboxed_with_stdout_to(handle: Obj, sa: Obj, ctx: &Obj) -> Result<(), IoError> {
+pub fn run_sandboxed_with_stdout_to(
+    handle: Obj,
+    sa: Obj,
+    ctx: &Obj,
+    st: &Obj,
+) -> Result<(), IoError> {
     let (stderr, rc) = piped_output(&handle, sandbox_spawn(&sa, ctx))?;
-    eprint(stderr)?;
+    pass_stderr(stderr, ctx, st)?;
     if rc != 0 {
         return Err(user_error(&format!("Child exited with {rc}")));
     }
@@ -794,40 +1127,45 @@ pub fn forbidden_paths_array() -> LArray<FilePath> {
 /// `withSafeCheckExport f`, `f` a Rust function.
 fn safe_check_export<T>(
     ctx: &Obj,
+    st: &Obj,
     f: impl FnOnce(FilePath) -> Result<T, IoError>,
 ) -> Result<T, IoError> {
     if let Some(check_path) = module_store_get(ctx, MK_CHECK) {
         return f(check_path);
     }
-    println("Building and exporting")?;
+    progress_str("Building and exporting", ctx)?;
     let project_dir = project_dir(ctx);
     with_temp_file(|h, path| {
         let sa = sandbox(
             path_str(field(ctx, ctx_field::WHICH_LAKE)),
             vec!["check".to_string()],
-            &["PATH", "HOME", "LEAN_ABORT_ON_PANIC"],
+            &["PATH", "HOME", "LEAN_ABORT_ON_PANIC", "LEAN_NUM_THREADS"],
             &[("LEAN_ABORT_ON_PANIC", "1"), ("LAKE_CHECK_EXPORT", "1")],
             vec![project_dir.clone(), lean_prefix(ctx), lake_home(ctx)],
             vec![join(&project_dir, ".lake")],
             forbidden_paths(),
             false,
         );
-        run_sandboxed_with_stdout_to(h.clone(), sa, ctx)?;
+        run_step(Step::build_module(ModuleKind::Check), st, || {
+            run_sandboxed_with_stdout_to(h.clone(), sa, ctx, st)
+        })?;
         f(path.clone())
     })
 }
 
 /// `Lake.Check.withSafeCheckExport f`: the export of the check, the module store's or built and
-/// exported by `lake check` in the sandbox (`LAKE_CHECK_EXPORT`).
-#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.withSafeCheckExport", erased = [0], io, boxed, red_arg(x1, x2 borrowed, void), red_arg_boxed)]
-pub fn with_safe_check_export(f: Obj, ctx: &Obj) -> Result<Obj, IoError> {
-    safe_check_export(ctx, |p| call_m(&f, p, ctx))
+/// exported by `lake check` in the sandbox (`LAKE_CHECK_EXPORT`) as the step `buildModule .check`.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.withSafeCheckExport", erased = [0], io, boxed, red_arg(x1, x2 borrowed, x3 borrowed, void), red_arg_boxed)]
+pub fn with_safe_check_export(f: Obj, ctx: &Obj, st: &Obj) -> Result<Obj, IoError> {
+    safe_check_export(ctx, st, |p| call_m(&f, p, ctx, st))
 }
 
-/// `withRunExporter args f`, `f` a Rust function.
+/// `withRunExporter kind args f`, `f` a Rust function.
 fn run_exporter<T>(
+    kind: ModuleKind,
     args: &LArray<LString>,
     ctx: &Obj,
+    st: &Obj,
     f: impl FnOnce(FilePath) -> Result<T, IoError>,
 ) -> Result<T, IoError> {
     let project_dir = project_dir(ctx);
@@ -838,7 +1176,12 @@ fn run_exporter<T>(
         let sa = sandbox(
             exporter.to_string().as_str().to_string(),
             args.iter().map(|a| a.as_str().to_string()).collect(),
-            &["PATH", "LEAN_PATH", "LEAN_ABORT_ON_PANIC"],
+            &[
+                "PATH",
+                "LEAN_PATH",
+                "LEAN_ABORT_ON_PANIC",
+                "LEAN_NUM_THREADS",
+            ],
             &[
                 ("LEAN_ABORT_ON_PANIC", "1"),
                 ("LEAN_PATH", &lean_path),
@@ -854,44 +1197,59 @@ fn run_exporter<T>(
             forbidden_paths(),
             false,
         );
-        run_sandboxed_with_stdout_to(h.clone(), sa, ctx)?;
+        run_step(Step::export_module(kind), st, || {
+            run_sandboxed_with_stdout_to(h.clone(), sa, ctx, st)
+        })?;
         f(path.clone())
     })
 }
 
-/// `Lake.Check.withRunExporter args f`: the bundled exporter run in the sandbox, `f` on its
-/// export.
-#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.withRunExporter", erased = [0], io, boxed, red_arg(x1, x2, x3 borrowed, void), red_arg_boxed)]
-pub fn with_run_exporter(args: LArray<LString>, f: Obj, ctx: &Obj) -> Result<Obj, IoError> {
-    run_exporter(&args, ctx, |p| call_m(&f, p, ctx))
+/// `Lake.Check.withRunExporter kind args f`: the bundled exporter run in the sandbox as the step
+/// `exportModule kind`, `f` on its export.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.withRunExporter", erased = [0], io, boxed, red_arg(x1, x2, x3, x4 borrowed, x5 borrowed, void), red_arg_boxed)]
+pub fn with_run_exporter(
+    kind: u8,
+    args: LArray<LString>,
+    f: Obj,
+    ctx: &Obj,
+    st: &Obj,
+) -> Result<Obj, IoError> {
+    run_exporter(ModuleKind::from_repr(kind), &args, ctx, st, |p| {
+        call_m(&f, p, ctx, st)
+    })
 }
 
-/// `withSafeExport module decls f`, `f` a Rust function.
+/// `withSafeExport kind module decls f`, `f` a Rust function.
 fn safe_export<T>(
+    kind: ModuleKind,
     module: &Name,
     decls: &LArray<Name>,
     ctx: &Obj,
+    st: &Obj,
     f: impl FnOnce(FilePath) -> Result<T, IoError>,
 ) -> Result<T, IoError> {
-    println(&format!(
-        "Exporting {} from {}",
-        names_str(decls),
-        name_str(module)
-    ))?;
+    progress_str(
+        &format!("Exporting {} from {}", names_str(decls), name_str(module)),
+        ctx,
+    )?;
     let mut args = vec![LString::new(&name_str(module)), LString::new("--")];
     args.extend(decls.iter().map(|d| LString::new(&name_str(d))));
-    run_exporter(&LArray::from_vec(args), ctx, f)
+    run_exporter(kind, &LArray::from_vec(args), ctx, st, f)
 }
 
-/// `Lake.Check.withSafeExport module decls f`: the declarations of the module exported.
-#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.withSafeExport", erased = [0], io, boxed, red_arg(x1, x2, x3, x4 borrowed, void), red_arg_boxed)]
+/// `Lake.Check.withSafeExport kind module decls f`: the declarations of the module exported.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.withSafeExport", erased = [0], io, boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn with_safe_export(
+    kind: u8,
     module: Name,
     decls: LArray<Name>,
     f: Obj,
     ctx: &Obj,
+    st: &Obj,
 ) -> Result<Obj, IoError> {
-    safe_export(&module, &decls, ctx, |p| call_m(&f, p, ctx))
+    safe_export(ModuleKind::from_repr(kind), &module, &decls, ctx, st, |p| {
+        call_m(&f, p, ctx, st)
+    })
 }
 
 /// `withSafeBuildAndExport kind module decls f`, `f` a Rust function.
@@ -900,26 +1258,28 @@ fn safe_build_and_export<T>(
     module: &Name,
     decls: &LArray<Name>,
     ctx: &Obj,
+    st: &Obj,
     f: impl FnOnce(FilePath) -> Result<T, IoError>,
 ) -> Result<T, IoError> {
     if let Some(module_path) = module_store_get(ctx, kind) {
         return f(module_path);
     }
-    safe_lake_build(LArray::from_vec(vec![module.clone()]), ctx)?;
-    safe_export(module, decls, ctx, f)
+    safe_lake_build(kind, LArray::from_vec(vec![module.clone()]), ctx, st)?;
+    safe_export(ModuleKind::from_repr(kind), module, decls, ctx, st, f)
 }
 
 /// `Lake.Check.withSafeBuildAndExport kind module decls f`: the module's export, the module
 /// store's or built and exported in the sandbox.
-#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.withSafeBuildAndExport", erased = [0], io, boxed, red_arg(x1, x2, x3, x4, x5 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.withSafeBuildAndExport", erased = [0], io, boxed, red_arg(x1, x2, x3, x4, x5 borrowed, x6 borrowed, void), red_arg_boxed)]
 pub fn with_safe_build_and_export(
     kind: u8,
     module: Name,
     decls: LArray<Name>,
     f: Obj,
     ctx: &Obj,
+    st: &Obj,
 ) -> Result<Obj, IoError> {
-    safe_build_and_export(kind, &module, &decls, ctx, |p| call_m(&f, p, ctx))
+    safe_build_and_export(kind, &module, &decls, ctx, st, |p| call_m(&f, p, ctx, st))
 }
 
 /// `Lake.Check.runExternalKernel.isNanodaKernel kernelName`: a heuristic (`noda` in the name).
@@ -941,17 +1301,19 @@ fn json_nat(n: u64) -> lean_types::lean::data::json::basic::Json {
 }
 
 /// `Lake.Check.runExternalKernel kernelName kernelCommand solutionPath`: the kernel run in the
-/// sandbox on the solution (with a nanoda-like configuration file), why it rejected it.
+/// sandbox on the solution (with a nanoda-like configuration file), its verdict recorded as the
+/// step `kernel kernelName`; why it rejected it.
 #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.runExternalKernel", io, boxed)]
 pub fn run_external_kernel(
     kernel_name: LString,
     kernel_command: LArray<LString>,
     solution_path: FilePath,
     ctx: &Obj,
+    st: &Obj,
 ) -> Result<LOption<LString>, IoError> {
     use lean_types::lean::data::json::basic::{Json, JsonApi};
     let name = kernel_name.as_str().to_string();
-    println(&format!("Running {name} kernel on solution"))?;
+    progress_str(&format!("Running {name} kernel on solution"), ctx)?;
     with_temp_file(|config_handle, config_path| {
         let legal = names(ctx, ctx_field::LEGAL_AXIOMS);
         let axioms: Vec<Json> = legal
@@ -1003,7 +1365,7 @@ pub fn run_external_kernel(
         let mut sa = sandbox(
             kernel_exe.to_string().as_str().to_string(),
             kernel_args,
-            &["LEAN_ABORT_ON_PANIC"],
+            &["LEAN_ABORT_ON_PANIC", "LEAN_NUM_THREADS"],
             &[("LEAN_ABORT_ON_PANIC", "1")],
             vec![
                 config_path.clone(),
@@ -1019,24 +1381,40 @@ pub fn run_external_kernel(
         sa.make_mut()
             .expect("a SandboxArgs")
             .set(7, LOption::some(FilePath::mk(tmp)).into_obj());
+        let kernel_step = || Step::kernel(kernel_name.clone());
         let attempt = || -> Result<Option<String>, IoError> {
-            let ret = run_sandboxed_exit_code(sa, ctx)?;
+            let ret = run_sandboxed_exit_code(sa, ctx, st)?;
             if ret != 0 {
-                println(&format!("{name} kernel rejected the solution"))?;
-                Ok(Some(format!("{name} exited with {ret}")))
+                progress_str(&format!("{name} kernel rejected the solution"), ctx)?;
+                let msg = format!("{name} exited with {ret}");
+                record_in(
+                    st,
+                    kernel_step(),
+                    StepJudgement::Failure,
+                    LString::new(&msg),
+                );
+                Ok(Some(msg))
             } else {
-                println(&format!("{name} kernel accepts the solution"))?;
+                progress_str(&format!("{name} kernel accepts the solution"), ctx)?;
+                record_in(st, kernel_step(), StepJudgement::Success, LString::new(""));
                 Ok(None)
             }
         };
         let r = match attempt() {
             Ok(r) => r,
             Err(e) => {
-                println(&format!("Error while interacting with {name} kernel"))?;
-                Some(format!(
+                progress_str(&format!("Error while interacting with {name} kernel"), ctx)?;
+                let msg = format!(
                     "Error while interacting with {name} kernel: {}",
                     io_error_str(e)
-                ))
+                );
+                record_in(
+                    st,
+                    kernel_step(),
+                    StepJudgement::Failure,
+                    LString::new(&msg),
+                );
+                Some(msg)
             }
         };
         Ok(match r {
@@ -1046,22 +1424,35 @@ pub fn run_external_kernel(
     })
 }
 
+/// `Lake.Check.builtinKernelName`: the name Lean's own kernel reports under.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.builtinKernelName",
+    module = "Lake.CLI.Check"
+)]
+pub fn builtin_kernel_name() -> LString {
+    LString::new("Lean default")
+}
+
 /// `Lake.Check.runBuiltinKernel solutionPath`: `leanchecker` on the export.
 #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.runBuiltinKernel", io, boxed)]
-pub fn run_builtin_kernel(solution_path: FilePath, ctx: &Obj) -> Result<LOption<LString>, IoError> {
+pub fn run_builtin_kernel(
+    solution_path: FilePath,
+    ctx: &Obj,
+    st: &Obj,
+) -> Result<LOption<LString>, IoError> {
     let checker = path_str(field(ctx, ctx_field::WHICH_LEAN_CHECKER));
     let cmd = LArray::from_vec(vec![
         LString::new(&checker),
         LString::new("--silent"),
         LString::new("--from-export"),
     ]);
-    run_external_kernel(LString::new("Lean default"), cmd, solution_path, ctx)
+    run_external_kernel(builtin_kernel_name(), cmd, solution_path, ctx, st)
 }
 
 /// `Lake.Check.runKernels exportPath`: every checker the context names over the export, Lean's
 /// own kernel last; the first rejection thrown.
 #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.runKernels", io, boxed)]
-pub fn run_kernels(export_path: FilePath, ctx: &Obj) -> Result<(), IoError> {
+pub fn run_kernels(export_path: FilePath, ctx: &Obj, st: &Obj) -> Result<(), IoError> {
     use lean_types::containers::ProdApi;
     use slean_rt::containers::TreeMapExt;
     let mut result: Option<LString> = None;
@@ -1071,17 +1462,23 @@ pub fn run_kernels(export_path: FilePath, ctx: &Obj) -> Result<(), IoError> {
         v
     });
     for (name, cmd) in entries {
-        let r = run_external_kernel(name, LArray::from_obj(cmd), export_path.clone(), ctx)?;
+        let r = run_external_kernel(name, LArray::from_obj(cmd), export_path.clone(), ctx, st)?;
         result = result.or(r.get().cloned());
     }
     let bundled =
         LArray::<Prod<LString, LArray<LString>>>::cast_ref(field(ctx, ctx_field::BUNDLED_KERNELS))
             .clone();
     for k in bundled.iter() {
-        let r = run_external_kernel(k.fst().clone(), k.snd().clone(), export_path.clone(), ctx)?;
+        let r = run_external_kernel(
+            k.fst().clone(),
+            k.snd().clone(),
+            export_path.clone(),
+            ctx,
+            st,
+        )?;
         result = result.or(r.get().cloned());
     }
-    let r = run_builtin_kernel(export_path, ctx)?;
+    let r = run_builtin_kernel(export_path, ctx, st)?;
     result = result.or(r.get().cloned());
     match result {
         Some(error) => Err(user_error(error.as_str())),
@@ -1098,7 +1495,7 @@ pub fn run_kernels(export_path: FilePath, ctx: &Obj) -> Result<(), IoError> {
     red_arg(void),
     red_arg_boxed
 )]
-pub fn primitive_targets(_ctx: &Obj) -> Result<LArray<Name>, IoError> {
+pub fn primitive_targets(_ctx: &Obj, _st: &Obj) -> Result<LArray<Name>, IoError> {
     Ok(LArray::from_vec(
         [
             "Nat.add",
@@ -1134,8 +1531,14 @@ pub fn primitive_targets(_ctx: &Obj) -> Result<LArray<Name>, IoError> {
 }
 
 /// `Lake.Check.builtinTargets`: the quotient constants when `Quot.sound` is permitted.
-#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.builtinTargets", io, boxed)]
-pub fn builtin_targets(ctx: &Obj) -> Result<LArray<Name>, IoError> {
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.builtinTargets",
+    io,
+    boxed,
+    red_arg(x0 borrowed, void),
+    red_arg_boxed
+)]
+pub fn builtin_targets(ctx: &Obj, _st: &Obj) -> Result<LArray<Name>, IoError> {
     let legal = names(ctx, ctx_field::LEGAL_AXIOMS);
     let sound = name_lit("Quot.sound");
     let mut additional = Vec::new();
@@ -1145,82 +1548,225 @@ pub fn builtin_targets(ctx: &Obj) -> Result<LArray<Name>, IoError> {
     Ok(LArray::from_vec(additional))
 }
 
-/// `Lake.Check.verifyMatch.verifyCompare`: the solution's statements against the challenge's,
-/// and its axioms.
+/// `Lake.Check.verifyMatch.verifyCompare`: the solution's statements against the challenge's (the
+/// step `compareStatements`, parsing the exports included), and its axioms (`checkAxioms`).
 #[lean_obj::lean_export(
     "_private.Lake.CLI.Check.0.Lake.Check.verifyMatch.verifyCompare",
     io,
     boxed
 )]
 pub fn verify_compare(
-    challenge_path: &FilePath,
-    solution_path: &FilePath,
+    challenge_path: FilePath,
+    solution_path: FilePath,
     ctx: &Obj,
+    st: &Obj,
 ) -> Result<(), IoError> {
-    let challenge = parse_export(challenge_path)?;
-    let solution = parse_export(solution_path)?;
     let theorem_names = names(ctx, ctx_field::THEOREM_NAMES);
     let definition_names = names(ctx, ctx_field::DEFINITION_NAMES);
-    let legal = names(ctx, ctx_field::LEGAL_AXIOMS);
-    let targets: Vec<Name> = theorem_names.iter().chain(legal.iter()).cloned().collect();
-    let targets = LArray::from_vec(targets);
-    let prims = primitive_targets(ctx)?;
-    of_except(compare_at(
-        challenge,
-        solution.clone(),
-        &targets,
-        &definition_names,
-        prims,
-    ))?;
-    of_except(check_axioms(
-        solution,
-        &theorem_names,
-        &definition_names,
-        &legal,
-    ))
+    let solution = run_step(Step::compare_statements(), st, || {
+        let challenge = parse_export(&challenge_path)?;
+        let solution = parse_export(&solution_path)?;
+        let legal = names(ctx, ctx_field::LEGAL_AXIOMS);
+        let targets: Vec<Name> = theorem_names.iter().chain(legal.iter()).cloned().collect();
+        let targets = LArray::from_vec(targets);
+        let prims = primitive_targets(ctx, st)?;
+        of_except(compare_at(
+            challenge,
+            solution.clone(),
+            &targets,
+            &definition_names,
+            prims,
+        ))?;
+        Ok(solution)
+    })?;
+    run_step(Step::check_axioms(), st, || {
+        let legal = names(ctx, ctx_field::LEGAL_AXIOMS);
+        of_except(check_axioms(
+            solution,
+            &theorem_names,
+            &definition_names,
+            &legal,
+        ))
+    })
 }
 
 /// `Lake.Check.verifyMatch challengeExportPath solutionExportPath`: the comparison, then the
 /// kernels on the solution.
 #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.verifyMatch", io, boxed)]
 pub fn verify_match(
-    challenge_path: &FilePath,
+    challenge_path: FilePath,
     solution_path: FilePath,
     ctx: &Obj,
+    st: &Obj,
 ) -> Result<(), IoError> {
-    verify_compare(challenge_path, &solution_path, ctx)?;
-    run_kernels(solution_path, ctx)
+    verify_compare(challenge_path, solution_path.clone(), ctx, st)?;
+    run_kernels(solution_path, ctx, st)
 }
 
 /// `Lake.Check.compareIt`: the challenge and the solution exported, then judged.
 #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.compareIt", io, boxed)]
-pub fn compare_it(ctx: &Obj) -> Result<(), IoError> {
+pub fn compare_it(ctx: &Obj, st: &Obj) -> Result<(), IoError> {
     let mut export_targets: Vec<Name> = Vec::new();
-    export_targets.extend(builtin_targets(ctx)?.iter().cloned());
+    export_targets.extend(builtin_targets(ctx, st)?.iter().cloned());
     export_targets.extend(names(ctx, ctx_field::THEOREM_NAMES).iter().cloned());
     export_targets.extend(names(ctx, ctx_field::LEGAL_AXIOMS).iter().cloned());
-    export_targets.extend(primitive_targets(ctx)?.iter().cloned());
+    export_targets.extend(primitive_targets(ctx, st)?.iter().cloned());
     export_targets.extend(names(ctx, ctx_field::DEFINITION_NAMES).iter().cloned());
     let export_targets = LArray::from_vec(export_targets);
-    let challenge_module = get_challenge_module(ctx)?;
+    let challenge_module = get_challenge_module(ctx, st)?;
     safe_build_and_export(
         MK_CHALLENGE,
         &challenge_module,
         &export_targets,
         ctx,
+        st,
         |cpath| {
-            let solution_module = get_solution_module(ctx)?;
+            let solution_module = get_solution_module(ctx, st)?;
             safe_build_and_export(
                 MK_SOLUTION,
                 &solution_module,
                 &export_targets,
                 ctx,
+                st,
                 |spath| {
-                    verify_match(&cpath, spath, ctx)?;
-                    println("Your solution is okay!")
+                    verify_match(cpath, spath, ctx, st)?;
+                    progress_str("Your solution is okay!", ctx)
                 },
             )
         },
+    )
+}
+
+/// `Lake.Check.State.kernelReports s ctx`: every kernel the run is to check with, including those
+/// it skipped (the external ones, the bundled ones, Lean's own), each with its report.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.State.kernelReports", boxed)]
+pub fn state_kernel_reports(s: &Obj, ctx: Obj) -> ReportMap {
+    use lean_types::containers::ProdApi;
+    use slean_rt::containers::TreeMapExt;
+    let external = KernelMap::from_obj(field(&ctx, ctx_field::EXTERNAL_KERNELS).clone());
+    // `ctx.externalKernels.keys.toArray ++ ctx.bundledKernels.map (·.1) |>.push builtinKernelName`
+    let mut kernels: Vec<LString> = external.foldl(Vec::new(), |mut v, k, _| {
+        v.push(k.clone());
+        v
+    });
+    let bundled =
+        LArray::<Prod<LString, LArray<LString>>>::cast_ref(field(&ctx, ctx_field::BUNDLED_KERNELS));
+    kernels.extend(bundled.iter().map(|k| k.fst().clone()));
+    kernels.push(builtin_kernel_name());
+    kernels
+        .into_iter()
+        .fold(ReportMap::empty(), |reports, name| {
+            let report = state_get(s, &Step::kernel(name.clone()));
+            reports.insert(str_cmp, name, report)
+        })
+}
+
+/// `Lake.Check.State.toCompareReport s ctx config`.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.State.toCompareReport", boxed)]
+pub fn state_to_compare_report(s: &Obj, ctx: Obj, config: Config) -> CompareReport {
+    let get = |step: Step| state_get(s, &step);
+    CompareReport::mk(
+        get(Step::resolve_dependencies()),
+        get(Step::build_module(ModuleKind::Challenge)),
+        get(Step::export_module(ModuleKind::Challenge)),
+        get(Step::build_module(ModuleKind::Solution)),
+        get(Step::export_module(ModuleKind::Solution)),
+        get(Step::compare_statements()),
+        get(Step::check_axioms()),
+        state_kernel_reports(s, ctx),
+        config,
+    )
+}
+
+/// `Lake.Check.State.toCheckReport s ctx`.
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.State.toCheckReport", boxed)]
+pub fn state_to_check_report(s: &Obj, ctx: Obj) -> CheckReport {
+    let get = |step: Step| state_get(s, &step);
+    CheckReport::mk(
+        get(Step::resolve_dependencies()),
+        get(Step::build_module(ModuleKind::Check)),
+        get(Step::check_axioms()),
+        state_kernel_reports(s, ctx),
+    )
+}
+
+/// `Lake.Check.Report.currentVersion`: the version of the layout of `Report`, `0.1.0`.
+#[lean_obj::lean_export("Lake.Check.Report.currentVersion", module = "Lake.CLI.Check")]
+pub fn report_current_version() -> lean_types::lake::util::version::StdVer {
+    use lean_types::lake::util::version::{SemVerCore, SemVerCoreApi, StdVer, StdVerApi};
+    let n = lean_obj::Nat::from_u64;
+    StdVer::mk(SemVerCore::mk(n(0), n(1), n(0)), LString::new(""))
+}
+
+/// `runReporting ctx mkReport x`, `report` the command's report's JSON (`toJson (mkReport s)`)
+/// from the final state: `x` run as the whole run on a new state, its error printed unless the
+/// run prints a JSON report; in JSON mode the `Report` printed (`Json.pretty`, width 80). 0 if
+/// accepted, else 1.
+fn run_reporting(
+    ctx: &Obj,
+    report: impl FnOnce(&Obj) -> lean_types::lean::data::json::basic::Json,
+    x: impl FnOnce(&Obj, &Obj) -> Result<(), IoError>,
+) -> Result<u32, IoError> {
+    let json = json(ctx);
+    // `run.run ctx |>.run {}`
+    let cell = lean_obj::monad::LeanRef::<Obj>::alloc(mk_state(
+        slean_rt::containers::hash_map::raw::empty(8),
+        None,
+    ));
+    let accepted = match x(ctx, cell.as_obj()) {
+        Ok(()) => true,
+        Err(e) => {
+            if !json {
+                eprintln(&format!("error: {}", io_error_str(e)))?;
+            }
+            false
+        }
+    };
+    let state = cell.get();
+    if json {
+        let judgement = if accepted {
+            Judgement::Accepted
+        } else {
+            Judgement::Failure
+        };
+        // `sandboxed := ctx.whichSandbox matches .path _`
+        let sandboxed = field(ctx, 9).ctor().is_some();
+        // `toJson report`, `report` the command's report as JSON already: `Report α`'s derived
+        // instance gives `report`'s field `toJson`, which is the identity on `Json`.
+        let r = Report::<lean_types::lean::data::json::basic::Json>::mk(
+            report_current_version(),
+            judgement,
+            report(&state),
+            sandboxed,
+        );
+        let j = lean_types::derive::ToJson::to_json::<slean_lean::data::derive_rt::Rt>(&r);
+        let text = slean_lean::data::data::json::pretty(j, &lean_obj::Nat::from_u64(80));
+        println(text.as_str())?;
+    }
+    Ok(if accepted { 0 } else { 1 })
+}
+
+/// `Lake.Check.runReporting ctx mkReport x` (`[ToJson α]`, its instance `toJson` itself): `x` run
+/// as the whole run, reported.
+#[lean_obj::lean_export(
+    "_private.Lake.CLI.Check.0.Lake.Check.runReporting",
+    erased = [0],
+    io,
+    boxed,
+    red_arg(x1, x2, x3, x4, void),
+    red_arg_boxed
+)]
+pub fn run_reporting_port(inst: Obj, ctx: Obj, mk_report: Obj, x: Obj) -> Result<u32, IoError> {
+    use lean_obj::closure::Closure;
+    run_reporting(
+        &ctx,
+        |s| {
+            let report = Closure::cast_ref(&mk_report).apply1(s.clone());
+            lean_types::lean::data::json::basic::Json::from_obj(
+                Closure::cast_ref(&inst).apply1(report),
+            )
+        },
+        |ctx, st| run_m(&x, ctx, st).map(drop),
     )
 }
 
@@ -1345,19 +1891,24 @@ fn opt_obj(o: &Obj) -> Option<Obj> {
     LOption::<Obj>::cast_ref(o).get().cloned()
 }
 
-/// `mkContext cmd paranoid inadvisablyNoSandbox lean lake projectDir moduleStore` in Rust: the
-/// context, or the exit code of the error.
+/// `mkContext cmd paranoid inadvisablyNoSandbox json lean lake projectDir moduleStore` in Rust:
+/// the context, or the exit code of the error.
+#[allow(clippy::too_many_arguments)]
 fn context(
     cmd: &str,
     paranoid: bool,
     no_sandbox: bool,
+    json: bool,
     lean: Obj,
     lake: &Obj,
     project_dir: FilePath,
     module_store: Obj,
 ) -> Result<Result<Obj, u32>, IoError> {
     let which_sandbox = if no_sandbox {
-        eprintln("WARNING: Sandbox disabled, this run is not trustworthy.")?;
+        // The JSON report says so instead.
+        if !json {
+            eprintln("WARNING: Sandbox disabled, this run is not trustworthy.")?;
+        }
         Obj::boxed(0)
     } else {
         if !cfg!(target_os = "linux") {
@@ -1426,23 +1977,28 @@ fn context(
         bundled.into_obj(),
         module_store,
     ];
-    Ok(Ok(Obj::new_ctor(0, fields, 0).finish()))
+    // 18 objects, then the `json` byte.
+    Ok(Ok(Obj::new_ctor(0, fields, 1)
+        .u8(0, u8::from(json))
+        .finish()))
 }
 
-/// `Lake.Check.mkContext cmd paranoid inadvisablyNoSandbox lean lake projectDir moduleStore`:
-/// the external tools resolved and the shared context, or why that is not possible.
+/// `Lake.Check.mkContext cmd paranoid inadvisablyNoSandbox json lean lake projectDir
+/// moduleStore`: the external tools resolved and the shared context, or why that is not possible.
+#[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
     "_private.Lake.CLI.Check.0.Lake.Check.mkContext",
     io,
     boxed,
     types(
-        x6 = "lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_types::init::system::file_path::FilePath>"
+        x7 = "lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_types::init::system::file_path::FilePath>"
     )
 )]
 pub fn mk_context<M: Value>(
     cmd: &LString,
     paranoid: bool,
     no_sandbox: bool,
+    json: bool,
     lean: Obj,
     lake: &Obj,
     project_dir: FilePath,
@@ -1453,6 +2009,7 @@ pub fn mk_context<M: Value>(
         cmd.as_str(),
         paranoid,
         no_sandbox,
+        json,
         lean,
         lake,
         project_dir,
@@ -1532,69 +2089,69 @@ pub fn standard_axioms() -> LArray<Name> {
 }
 
 /// `Lake.Check.checkUsedAxioms exported`: the axioms the checked modules rest on reported, any
-/// beyond `standardAxioms` rejected.
-#[lean_obj::lean_export(
-    "_private.Lake.CLI.Check.0.Lake.Check.checkUsedAxioms",
-    io,
-    boxed,
-    red_arg(x0, void),
-    red_arg_boxed
-)]
+/// beyond `standardAxioms` rejected, as the step `checkAxioms` (whose output is the report).
+#[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.checkUsedAxioms", io, boxed)]
 pub fn check_used_axioms(
     exported: lean_types::lean_export::parse::ExportedEnv,
-    _ctx: &Obj,
+    ctx: &Obj,
+    st: &Obj,
 ) -> Result<(), IoError> {
     let exported = lean_obj::Value::into_obj(exported);
-    let used = used_axioms(exported);
-    // `(axiom, user)` pairs.
-    let pairs: Vec<(Name, Name)> = used
-        .iter()
-        .map(|p| {
-            (
-                Name::cast_ref(field(p, 0)).clone(),
-                Name::cast_ref(field(p, 1)).clone(),
-            )
-        })
-        .collect();
-    if pairs.is_empty() {
-        println("Uses no axioms")?;
-    } else {
-        let v: Vec<String> = pairs.iter().map(|(a, _)| name_str(a)).collect();
-        println(&format!("Uses axioms: {}", v.join(", ")))?;
-    }
-    let standard = standard_axioms();
-    let illegal: Vec<String> = pairs
-        .iter()
-        .filter(|(ax, _)| !standard.iter().any(|s| s == ax))
-        .map(|(ax, r)| {
-            format!(
-                "Axiom '{}' is not permitted; it is used by '{}'",
-                name_str(ax),
-                name_str(r)
-            )
-        })
-        .collect();
-    if !illegal.is_empty() {
-        return Err(user_error(&illegal.join("\n")));
-    }
-    Ok(())
+    run_step(Step::check_axioms(), st, || {
+        let used = used_axioms(exported);
+        // `(axiom, user)` pairs.
+        let pairs: Vec<(Name, Name)> = used
+            .iter()
+            .map(|p| {
+                (
+                    Name::cast_ref(field(p, 0)).clone(),
+                    Name::cast_ref(field(p, 1)).clone(),
+                )
+            })
+            .collect();
+        let msg = if pairs.is_empty() {
+            "Uses no axioms".to_string()
+        } else {
+            let v: Vec<String> = pairs.iter().map(|(a, _)| name_str(a)).collect();
+            format!("Uses axioms: {}", v.join(", "))
+        };
+        progress_str(&msg, ctx)?;
+        let standard = standard_axioms();
+        let illegal: Vec<String> = pairs
+            .iter()
+            .filter(|(ax, _)| !standard.iter().any(|s| s == ax))
+            .map(|(ax, r)| {
+                format!(
+                    "Axiom '{}' is not permitted; it is used by '{}'",
+                    name_str(ax),
+                    name_str(r)
+                )
+            })
+            .collect();
+        if !illegal.is_empty() {
+            return Err(user_error(&illegal.join("\n")));
+        }
+        append_output(StepOutput::str(LString::new(&msg)), ctx, st)
+    })
 }
 
-/// `Lake.Check.checkProject`: the module roots checked against the kernels with no challenge.
+/// `Lake.Check.checkProject`: the module roots checked against the kernels with no challenge,
+/// their axioms first.
 #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.checkProject", io, boxed)]
-pub fn check_project(ctx: &Obj) -> Result<(), IoError> {
+pub fn check_project(ctx: &Obj, st: &Obj) -> Result<(), IoError> {
     if module_store_get(ctx, MK_CHECK).is_none() {
-        safe_resolve_deps(ctx)?;
+        safe_resolve_deps(ctx, st)?;
     }
-    safe_check_export(ctx, |export_path| {
-        run_kernels(export_path.clone(), ctx)?;
+    safe_check_export(ctx, st, |export_path| {
         let exported = parse_export(&export_path)?;
-        check_used_axioms(lean_obj::Value::from_obj(exported), ctx)
+        check_used_axioms(lean_obj::Value::from_obj(exported), ctx, st)?;
+        run_kernels(export_path, ctx, st)
     })
 }
 
 /// `Lake.Check.runComparator configFile? challengeFromExport? solutionFromExport? paranoid
-/// inadvisablyNoSandbox lean lake projectDir`: `lake comparator`.
+/// inadvisablyNoSandbox json lean lake projectDir`: `lake comparator`, reported by
+/// `runReporting`.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lake.Check.runComparator", io, boxed)]
 pub fn run_comparator(
@@ -1603,10 +2160,12 @@ pub fn run_comparator(
     solution_from_export: LOption<FilePath>,
     paranoid: bool,
     no_sandbox: bool,
+    json: bool,
     lean: Obj,
     lake: &Obj,
     project_dir: FilePath,
 ) -> Result<u32, IoError> {
+    use slean_rt::containers::TreeMapExt;
     let challenge = challenge_from_export.into_obj();
     let solution = solution_from_export.into_obj();
     let store = match module_store(
@@ -1631,6 +2190,7 @@ pub fn run_comparator(
         "comparator",
         paranoid,
         no_sandbox,
+        json,
         lean,
         lake,
         project_dir,
@@ -1692,6 +2252,24 @@ pub fn run_comparator(
         Err(rc) => return Ok(rc),
         Ok(ks) => ks,
     };
+    // `ownKernels := base.bundledKernels.map (·.1) |>.push builtinKernelName`, the first an
+    // external kernel is named as.
+    {
+        use lean_types::containers::ProdApi;
+        let external = KernelMap::from_obj(kernels.clone());
+        let bundled = LArray::<Prod<LString, LArray<LString>>>::cast_ref(field(
+            &base,
+            ctx_field::BUNDLED_KERNELS,
+        ));
+        let mut own: Vec<LString> = bundled.iter().map(|k| k.fst().clone()).collect();
+        own.push(builtin_kernel_name());
+        if let Some(name) = own.iter().find(|n| external.contains(str_cmp, n)) {
+            return cannot_run_str(&format!(
+                "the external kernel `{}` has the name of a kernel Lake runs itself",
+                name.as_str()
+            ));
+        }
+    }
     let needs_project =
         !(store_get(&store, MK_CHALLENGE).is_some() && store_get(&store, MK_SOLUTION).is_some());
     if needs_project {
@@ -1700,60 +2278,67 @@ pub fn run_comparator(
             return Ok(rc.unbox().expect("an exit code") as u32);
         }
     }
-    let attempt = || -> Result<(), IoError> {
-        let ctx = ctx_with(
-            base,
-            ctx_field::CHALLENGE_MODULE,
-            string_to_name(LString::cast_ref(field(&cfg, 0))).into_obj(),
-        );
-        let ctx = ctx_with(
-            ctx,
-            ctx_field::SOLUTION_MODULE,
-            string_to_name(LString::cast_ref(field(&cfg, 1))).into_obj(),
-        );
-        let ctx = ctx_with(ctx, ctx_field::THEOREM_NAMES, theorem_names.into_obj());
-        let ctx = ctx_with(
-            ctx,
-            ctx_field::DEFINITION_NAMES,
-            definition_names.into_obj(),
-        );
-        let ctx = ctx_with(
-            ctx,
-            ctx_field::LEGAL_AXIOMS,
-            to_names(field(&cfg, 4)).into_obj(),
-        );
-        let ctx = ctx_with(ctx, ctx_field::EXTERNAL_KERNELS, kernels);
-        if needs_project {
-            use lean_types::containers::ProdApi;
-            let paths = safe_resolve_workspace(&ctx)?;
-            let ctx = ctx_with(ctx, ctx_field::LEAN_PATH, paths.fst().clone().into_obj());
-            let ctx = ctx_with(ctx, ctx_field::BIN_PATH, paths.snd().clone().into_obj());
-            compare_it(&ctx)
-        } else {
-            compare_it(&ctx)
-        }
-    };
-    match attempt() {
-        Ok(()) => Ok(0),
-        Err(e) => {
-            eprintln(&format!("error: {}", io_error_str(e)))?;
-            Ok(1)
-        }
-    }
+    let ctx = ctx_with(
+        base,
+        ctx_field::CHALLENGE_MODULE,
+        string_to_name(LString::cast_ref(field(&cfg, 0))).into_obj(),
+    );
+    let ctx = ctx_with(
+        ctx,
+        ctx_field::SOLUTION_MODULE,
+        string_to_name(LString::cast_ref(field(&cfg, 1))).into_obj(),
+    );
+    let ctx = ctx_with(ctx, ctx_field::THEOREM_NAMES, theorem_names.into_obj());
+    let ctx = ctx_with(
+        ctx,
+        ctx_field::DEFINITION_NAMES,
+        definition_names.into_obj(),
+    );
+    let ctx = ctx_with(
+        ctx,
+        ctx_field::LEGAL_AXIOMS,
+        to_names(field(&cfg, 4)).into_obj(),
+    );
+    let ctx = ctx_with(ctx, ctx_field::EXTERNAL_KERNELS, kernels);
+    let config = Config::from_obj(cfg.clone());
+    run_reporting(
+        &ctx,
+        |s| {
+            let r = state_to_compare_report(s, ctx.clone(), config);
+            lean_types::derive::ToJson::to_json::<slean_lean::data::derive_rt::Rt>(&r)
+        },
+        |ctx, st| {
+            if needs_project {
+                use lean_types::containers::ProdApi;
+                let paths = safe_resolve_workspace(ctx, st)?;
+                // `withReader (fun ctx => { ctx with leanPath, binPath }) compareIt`
+                let ctx = ctx_with(
+                    ctx.clone(),
+                    ctx_field::LEAN_PATH,
+                    paths.fst().clone().into_obj(),
+                );
+                let ctx = ctx_with(ctx, ctx_field::BIN_PATH, paths.snd().clone().into_obj());
+                compare_it(&ctx, st)
+            } else {
+                compare_it(ctx, st)
+            }
+        },
+    )
 }
 
 fn project_dir_of(ctx: &Obj) -> FilePath {
     project_dir(ctx)
 }
 
-/// `Lake.Check.runCheck fromExport? paranoid inadvisablyNoSandbox lean lake projectDir`:
+/// `Lake.Check.runCheck fromExport? paranoid inadvisablyNoSandbox json lean lake projectDir`:
 /// `lake check`, the default targets judged by the kernels, with the axioms `standardAxioms`
-/// permits.
+/// permits, reported by `runReporting`.
 #[lean_obj::lean_export("Lake.Check.runCheck", io, boxed)]
 pub fn run_check(
     from_export: LOption<FilePath>,
     paranoid: bool,
     no_sandbox: bool,
+    json: bool,
     lean: Obj,
     lake: &Obj,
     project_dir: FilePath,
@@ -1770,6 +2355,7 @@ pub fn run_check(
         "check",
         paranoid,
         no_sandbox,
+        json,
         lean,
         lake,
         project_dir,
@@ -1784,22 +2370,24 @@ pub fn run_check(
             return Ok(rc.unbox().expect("an exit code") as u32);
         }
     }
+    // Checkers that police axioms themselves are held to the axioms `checkUsedAxioms` permits.
     let ctx = ctx_with(base, ctx_field::LEGAL_AXIOMS, standard_axioms().into_obj());
-    match check_project(&ctx) {
-        Ok(()) => Ok(0),
-        Err(e) => {
-            eprintln(&format!("error: {}", io_error_str(e)))?;
-            Ok(1)
-        }
-    }
+    run_reporting(
+        &ctx,
+        |s| {
+            let r = state_to_check_report(s, ctx.clone());
+            lean_types::derive::ToJson::to_json::<slean_lean::data::derive_rt::Rt>(&r)
+        },
+        check_project,
+    )
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
     use lean_obj::cst::boxed;
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.Check.runComparator._boxed_const_1", module = "Lake.CLI.Check")] pub c_l_lake_check_runcomparator_boxed_const_1 "Lake.Check.runComparator._boxed_const_1" = { let x_1 = 1u32; boxed(x_1 as usize) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lake.Check.runComparator._lam_0._closed_0._boxed_const_1", module = "Lake.CLI.Check")] pub c_l_lake_check_runcomparator_lam_0_closed_0_boxed_const_1 "Lake.Check.runComparator._lam_0._closed_0._boxed_const_1" = { let x_1 = 0u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.runReporting._redArg._boxed_const_1", module = "Lake.CLI.Check")] pub c_l_private_lake_cli_check_0_lake_check_runreporting_redarg_boxed_const_1 "_private.Lake.CLI.Check.0.Lake.Check.runReporting._redArg._boxed_const_1" = { let x_1 = 1u32; boxed(x_1 as usize) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.runReporting._redArg._boxed_const_2", module = "Lake.CLI.Check")] pub c_l_private_lake_cli_check_0_lake_check_runreporting_redarg_boxed_const_2 "_private.Lake.CLI.Check.0.Lake.Check.runReporting._redArg._boxed_const_2" = { let x_1 = 0u32; boxed(x_1 as usize) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.cannotRun._boxed_const_1", module = "Lake.CLI.Check")] pub c_l_private_lake_cli_check_0_lake_check_cannotrun_boxed_const_1 "_private.Lake.CLI.Check.0.Lake.Check.cannotRun._boxed_const_1" = { let x_1 = 2u32; boxed(x_1 as usize) } }
 }
 
