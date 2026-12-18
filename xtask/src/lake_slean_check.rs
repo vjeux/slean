@@ -2081,9 +2081,8 @@ pub fn run(args: &Args) -> Result<(), String> {
                 "cache",
                 "add",
                 ".lake/outputs.jsonl",
-                "--no-overwrite",
-                "--package",
                 "cs",
+                "--no-overwrite",
             ],
         ),
     ];
@@ -2607,7 +2606,6 @@ pub fn run(args: &Args) -> Result<(), String> {
         &["exe", "nope/x"],
         &["exe", "@root/x"],
         &["exe", "a/b/c"],
-        &["cache", "clean", "--package", "x", "--rehash"],
         &["check-build", "--old"],
         &["-d", "nonexist", "env"],
         &["-f", "x.toml", "env"],
@@ -4796,8 +4794,8 @@ pub fn run(args: &Args) -> Result<(), String> {
     // tests/lake/tests/badImport): its job fails with Lake's error reading it, each importer whose
     // import's transitive imports cannot be computed fails with `bad import`, an executable whose
     // root does with `bad imports (see the 'X' job for details)`, `setup-file` of an importer with
-    // `bad import`, and a library target with the job computation's `some modules have bad imports
-    // or could not be read`. Each with stock Lake's output and exit code.
+    // `bad import`, and a library target with the job computation's `some modules have bad
+    // imports`. Each with stock Lake's output and exit code.
     let bi = scratch.join("bad-imports");
     let _ = std::fs::remove_dir_all(&bi);
     let mut bi_wrong = Vec::new();
