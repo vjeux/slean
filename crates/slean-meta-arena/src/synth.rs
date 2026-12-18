@@ -52,22 +52,23 @@ pub struct InstanceEntry {
     pub synth_order: std::rc::Rc<[u32]>,
 }
 
-/// A candidate instance's value.
-#[derive(Clone, Copy, Debug)]
-pub enum InstVal {
-    /// A global instance: its name and number of universe parameters.
-    Global(NameId, u32),
-    /// A local instance's free variable.
-    Local(ExprId),
+/// A global candidate of `getInstances` as the instance index gives it: its constant, its number
+/// of universe parameters and its `synthOrder`.
+#[derive(Clone, Debug)]
+pub struct GlobalInstance {
+    pub name: NameId,
+    pub num_levels: u32,
+    pub synth_order: std::rc::Rc<[u32]>,
 }
 
 /// `Instance`: a candidate and the order in which its instance-implicit arguments are
 /// synthesized (their positions among its arguments).
 #[derive(Clone, Debug)]
 pub struct Instance {
-    /// The candidate: a global instance (its universe levels instantiated at fresh metavariables
-    /// when it is tried: upstream Lean's lazy `getInstances`, lean4#16132), or a local one.
-    pub val: InstVal,
+    /// The candidate: a global instance's constant at fresh universe metavariables (made when
+    /// `getInstances` finds it, as v4.36's does: the names they take count), or a local
+    /// instance's free variable.
+    pub val: ExprId,
     /// `synthOrder`
     pub synth_order: std::rc::Rc<[u32]>,
 }
@@ -94,10 +95,14 @@ pub trait SynthHost: ArenaCtx {
     fn instances_memo_get(
         chk: &mut Checker<'_, Self>,
         ty: ExprId,
-    ) -> Option<std::rc::Rc<[Instance]>>;
+    ) -> Option<std::rc::Rc<[GlobalInstance]>>;
 
     /// Keeps `getInstances`' global candidates for the metavariable-free type `ty`.
-    fn instances_memo_put(chk: &mut Checker<'_, Self>, ty: ExprId, v: std::rc::Rc<[Instance]>);
+    fn instances_memo_put(
+        chk: &mut Checker<'_, Self>,
+        ty: ExprId,
+        v: std::rc::Rc<[GlobalInstance]>,
+    );
 
     /// The question's local instances, in order: each class name and free variable.
     fn local_instances<'c>(chk: &'c mut Checker<'_, Self>) -> &'c mut Vec<(NameId, ExprId)>;
@@ -373,6 +378,8 @@ fn telescope<C: ArenaCtx, T>(
         if let ExprView::Pi(n, d, b, bi) = chk.st.expr_view(t) {
             let d = chk.instantiate_rev(d, &fvars[j..]);
             let x = mk_local_decl(chk, n, d, bi);
+            // `mkFreshFVarId`
+            mctx(chk).skip_name();
             fvars.push(x);
             t = b;
             continue;
@@ -630,6 +637,8 @@ impl Abst {
                 } else {
                     user
                 };
+                // `mkFreshFVarId`
+                mctx(chk).skip_name();
                 let x = mk_local_decl(chk, name, ty, BinderInfo::Default);
                 self.emap.insert(e, x);
                 self.fvars.push(x);
@@ -746,19 +755,31 @@ fn instances_of<C: SynthHost>(
                     if C::instance_hidden(chk, e.name) {
                         continue;
                     }
-                    g.push(Instance {
-                        val: InstVal::Global(e.name, e.num_levels),
+                    g.push(GlobalInstance {
+                        name: e.name,
+                        num_levels: e.num_levels,
                         synth_order: e.synth_order,
                     });
                 }
-                let g: std::rc::Rc<[Instance]> = g.into();
+                let g: std::rc::Rc<[GlobalInstance]> = g.into();
                 if closed {
                     C::instances_memo_put(chk, ty, g.clone());
                 }
                 g
             }
         };
-        let mut out = globals.to_vec();
+        // `e.val.updateConst! (← us.mapM (fun _ => mkFreshLevelMVar))`, for each candidate now.
+        let mut out: Vec<Instance> = Vec::with_capacity(globals.len());
+        for g in globals.iter() {
+            let ls: Vec<LevelId> = (0..g.num_levels)
+                .map(|_| mk_fresh_level_mvar(chk))
+                .collect();
+            let ls = chk.st.intern_levels(&ls);
+            out.push(Instance {
+                val: chk.st.mk_const(g.name, ls),
+                synth_order: g.synth_order.clone(),
+            });
+        }
         for (cls, fvar) in locals {
             if cls != class_name {
                 continue;
@@ -777,7 +798,7 @@ fn instances_of<C: SynthHost>(
                     .into())
             })?;
             out.push(Instance {
-                val: InstVal::Local(fvar),
+                val: fvar,
                 synth_order,
             });
         }
@@ -929,14 +950,7 @@ fn get_subgoals<C: SynthHost>(
     xs: &[ExprId],
     inst: &Instance,
 ) -> R<(Vec<ExprId>, ExprId, ExprId)> {
-    let mut inst_val = match inst.val {
-        InstVal::Global(name, n) => {
-            let ls: Vec<LevelId> = (0..n).map(|_| mk_fresh_level_mvar(chk)).collect();
-            let ls = chk.st.intern_levels(&ls);
-            chk.st.mk_const(name, ls)
-        }
-        InstVal::Local(x) => x,
-    };
+    let mut inst_val = inst.val;
     let mut inst_type = crate::infer::infer_type(chk, inst_val)?;
     let mut mvars: Vec<ExprId> = Vec::new();
     let mut subst: Vec<ExprId> = Vec::new();
@@ -1387,10 +1401,7 @@ impl Synth {
         crate::trace(|| {
             format!(
                 "apply {} to goal {} (ngen {})",
-                match inst.val {
-                    InstVal::Global(n, _) => chk.st.name_to_string(n),
-                    InstVal::Local(x) => chk.pp(x),
-                },
+                chk.pp(inst.val),
                 chk.pp(key),
                 chk.ctx.mctx().ngen.idx
             )

@@ -152,7 +152,7 @@ pub(crate) struct SynthMemo {
     /// they last held ([`SynthHost::instances_memo_get`]).
     instances: slean_meta_arena::FxHashMap<
         ExprId,
-        (std::rc::Rc<[slean_meta_arena::synth::Instance]>, Obj),
+        (std::rc::Rc<[slean_meta_arena::synth::GlobalInstance]>, Obj),
     >,
     /// The nested resolutions' answers ([`SynthHost::nested_cache`]) while `nested_stamp` holds
     /// (by address): kept across questions, as Meta's resolution cache keeps them.
@@ -575,7 +575,7 @@ impl SynthHost for MetaCtx {
     fn instances_memo_get(
         chk: &mut slean_kernel::Checker<'_, Self>,
         ty: ExprId,
-    ) -> Option<std::rc::Rc<[slean_meta_arena::synth::Instance]>> {
+    ) -> Option<std::rc::Rc<[slean_meta_arena::synth::GlobalInstance]>> {
         if state(chk).exporting {
             return None;
         }
@@ -596,7 +596,7 @@ impl SynthHost for MetaCtx {
     fn instances_memo_put(
         chk: &mut slean_kernel::Checker<'_, Self>,
         ty: ExprId,
-        v: std::rc::Rc<[slean_meta_arena::synth::Instance]>,
+        v: std::rc::Rc<[slean_meta_arena::synth::GlobalInstance]>,
     ) {
         let env = chk.ctx.env.as_obj().clone();
         let s = state(chk);

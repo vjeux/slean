@@ -794,6 +794,13 @@ impl MCtx {
         n
     }
 
+    /// The name `mkFreshFVarId` takes from the generator for a free variable the checker numbers
+    /// itself: the names after it are Meta's.
+    pub fn skip_name(&mut self) {
+        name_site(self.ngen.idx);
+        self.ngen.idx += 1;
+    }
+
     /// `mkAuxMVar lctx ty numScopeArgs`: a natural metavariable at the current depth.
     pub(crate) fn mk_fresh_aux_mvar(
         &mut self,
