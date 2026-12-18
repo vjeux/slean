@@ -200,8 +200,6 @@ lean_obj::lean_ports! {
     unreferenced "Lean.mapCoreM._redArg" = "oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.withAtLeastMaxRecDepth" = "oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.withAtLeastMaxRecDepth._redArg" = "oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.withDeclNameForAuxNaming" = "oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.withDeclNameForAuxNaming._redArg" = "oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.withSetOption" = "oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.withSetOption._redArg" = "oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.withSetOptionByName" = "oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code";

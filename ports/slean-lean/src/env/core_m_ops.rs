@@ -1809,6 +1809,88 @@ pub fn mk_aux_decl_name(
     madn_bind(&bind, get_ngen, k.into_obj())
 }
 
+// ----- `withDeclNameForAuxNaming` (Lean source: src/Lean/CoreM.lean) -----
+
+/// `withDeclNameForAuxNaming name x` in any `Monad` with `MonadFinally` and
+/// `MonadDeclNameGenerator`: `x` with the generator's prefix set to `name` and its counter reset,
+/// the generator restored after `x` (`try … finally`); `x` itself when the prefix already is
+/// `name`.
+#[lean_obj::lean_export(
+    "Lean.withDeclNameForAuxNaming",
+    erased = [0, 1],
+    red_arg(x2, x3, x4, x5, x6)
+)]
+pub fn with_decl_name_for_aux_naming(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    finally: lean_types::init::control::except::MonadFinally<Obj>,
+    mngen: lean_types::lean::core_m::MonadDeclNameGenerator<Obj>,
+    name: Name,
+    x: Obj,
+) -> Obj {
+    use lean_types::init::prelude::MonadApi;
+    use lean_types::lean::core_m::MonadDeclNameGeneratorApi;
+    let bind = monad.to_bind().clone().into_obj();
+    let get_ngen = mngen.get_decl_n_gen().clone();
+    // its Lean values are the continuation's captures (spec 003 FR13)
+    let caps = vec![
+        monad.into_obj(),
+        finally.into_obj(),
+        mngen.into_obj(),
+        name.into_obj(),
+        x,
+    ];
+    let k = lean_obj::closure::Closure::from_fn_with(caps, 1, |c, mut args| {
+        with_decl_name_for_aux_naming_k(c, args.remove(0))
+    });
+    madn_bind(&bind, get_ngen, k.into_obj())
+}
+
+/// `withDeclNameForAuxNaming`'s continuation on the current generator `ngen`, its captures
+/// `[Monad, MonadFinally, MonadDeclNameGenerator, name, x]`: `Prod.fst <$> tryFinally'
+/// (setDeclNGen { namePrefix := name } *> x) (fun _ => setDeclNGen ngen)`, as `try … finally`
+/// compiles.
+fn with_decl_name_for_aux_naming_k(c: &[Obj], ngen: Obj) -> Obj {
+    use lean_obj::closure::Closure;
+    use lean_types::init::control::except::{MonadFinally, MonadFinallyApi};
+    use lean_types::init::prelude::{ApplicativeApi, FunctorApi, Monad, MonadApi};
+    use lean_types::lean::core_m::{
+        DeclNameGenerator, DeclNameGeneratorApi, MonadDeclNameGenerator, MonadDeclNameGeneratorApi,
+    };
+    let name = Name::cast_ref(&c[3]);
+    let ngen = DeclNameGenerator::from_obj(ngen);
+    if slean_rt::containers::Key::key_eq(ngen.name_prefix(), name) {
+        return c[4].clone();
+    }
+    let monad = Monad::<Obj>::cast_ref(&c[0]);
+    let set = lean_obj::closure::Closure::cast_ref(
+        MonadDeclNameGenerator::<Obj>::cast_ref(&c[2]).set_decl_n_gen(),
+    );
+    let fresh = DeclNameGenerator::mk(name.clone(), Nat::small(1), List::nil());
+    let then_x = Closure::from_fn_with(vec![c[4].clone()], 1, |c, _| c[0].clone());
+    let body = madn_bind(
+        &monad.to_bind().clone().into_obj(),
+        set.apply1(fresh.into_obj()),
+        then_x.into_obj(),
+    );
+    let finalizer =
+        Closure::from_fn_with(vec![set.apply1(ngen.into_obj())], 1, |c, _| c[0].clone());
+    let tried = Closure::cast_ref(MonadFinally::<Obj>::cast_ref(&c[1]).try_finally_prime()).apply4(
+        Obj::boxed(0),
+        Obj::boxed(0),
+        body,
+        finalizer.into_obj(),
+    );
+    let fst = Closure::from_fn(1, |mut args| {
+        Prod::<Obj, Obj>::from_obj(args.remove(0)).fst().clone()
+    });
+    Closure::cast_ref(monad.to_applicative().to_functor().map()).apply4(
+        Obj::boxed(0),
+        Obj::boxed(0),
+        fst.into_obj(),
+        tried,
+    )
+}
+
 // ----- `CoreM.toIO` (Lean source: src/Lean/CoreM.lean) -----
 
 /// `IO.userError` of a `CoreM` exception as `CoreM.toIO` reports it.

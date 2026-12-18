@@ -1,5 +1,6 @@
-//! `Lean.Meta.Tactic.Split` (`Lean/Meta/Tactic/Split.lean`): splitting a `match`-expression
-//! with its splitter theorem (`applyMatchSplitter`, `splitMatch`), and `splitTarget?` /
+//! `Lean.Meta.Tactic.Split` (Lean v4.37.0's `Lean/Meta/Tactic/Split.lean`): splitting a
+//! `match`-expression with its splitter theorem (`applyMatchSplitterCore`, `applyMatchSplitter`,
+//! `splitMatch`), refining a goal into a matcher's cases (`refineMatch`), and `splitTarget?` /
 //! `splitLocalDecl?` for the `split` tactic.
 //!
 //! The `match` simplification (`getSimpMatchContext`, `simpMatch`, `simpMatchTarget`,
@@ -538,19 +539,24 @@ fn generalize_match_discrs(
     })
 }
 
-/// `applyMatchSplitter mvarId matcherDeclName us params discrs`.
-#[allow(unreachable_code)]
-pub fn apply_match_splitter(
+/// How `applyMatchSplitterCore` makes the discriminants variables: from the goal, the motive's
+/// type and the discriminants, the new variables, the equalities relating them to the terms they
+/// replace, and the new goal.
+type Generalize<'g> = dyn FnMut(&mut MetaM<'_>, &MVarId, &Expr, &[Expr]) -> MetaResult<(Vec<FVarId>, Vec<FVarId>, MVarId)>
+    + 'g;
+
+/// `applyMatchSplitterCore mvarId matcherDeclName us params discrs generalize`: the goal split
+/// into the cases of the splitter of `matcherDeclName`, the discriminants made variables by
+/// `generalize`.
+fn apply_match_splitter_core(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
     matcher_decl_name: &Name,
     us: &[lean_types::lean::level::Level],
     params: &[Expr],
     discrs: &[Expr],
+    generalize: &mut Generalize<'_>,
 ) -> MetaResult<List<MVarId>> {
-    // spec 036 FR4: v4.37 split `applyMatchSplitter` into `applyMatchSplitterCore` and a
-    // generalization strategy; it is held there, so Rust callers reach its compiled original.
-
     let info = crate::meta_match::match_::matcher_info::env_entries::get_matcher_info_core_q(
         m.env().clone(),
         matcher_decl_name.clone(),
@@ -588,12 +594,7 @@ pub fn apply_match_splitter(
     trace(m, TRACE_SPLIT_DEBUG.get(), || {
         m!("applyMatchSplitter\n", goal_msg(mvar_id))
     })?;
-    let (discrs, g) = generalize_match_prop_discrs(m, mvar_id, discrs)?;
-    trace(m, TRACE_SPLIT_DEBUG.get(), || {
-        m!("after generalizeMatchPropDiscrs\n", goal_msg(&g))
-    })?;
-    let (discr_fvar_ids, discr_eqs, g) =
-        generalize_match_discrs(m, &g, matcher_decl_name, &motive_type, &discrs)?;
+    let (discr_fvar_ids, discr_eqs, g) = generalize(m, mvar_id, &motive_type, discrs)?;
     trace(m, TRACE_SPLIT_DEBUG.get(), || {
         m!("after generalizeMatchDiscrs\n", goal_msg(&g))
     })?;
@@ -720,6 +721,120 @@ pub fn apply_match_splitter(
                     let mvar_id = subst_discr_eqs(m, &mvar_id, subst, &discr_eqs)?;
                     out.push(mvar_id);
                 }
+            }
+        }
+        Ok(List::from_vec(out))
+    })
+}
+
+/// `applyMatchSplitter mvarId matcherDeclName us params discrs`: the goal split into the cases of
+/// the splitter of `matcherDeclName`, its discriminants generalized (`generalizeMatchPropDiscrs`,
+/// `generalizeMatchDiscrs`).
+pub fn apply_match_splitter(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    matcher_decl_name: &Name,
+    us: &[lean_types::lean::level::Level],
+    params: &[Expr],
+    discrs: &[Expr],
+) -> MetaResult<List<MVarId>> {
+    apply_match_splitter_core(
+        m,
+        mvar_id,
+        matcher_decl_name,
+        us,
+        params,
+        discrs,
+        &mut |m, mvar_id, motive_type, discrs| {
+            let (discrs, g) = generalize_match_prop_discrs(m, mvar_id, discrs)?;
+            trace(m, TRACE_SPLIT_DEBUG.get(), || {
+                m!("after generalizeMatchPropDiscrs\n", goal_msg(&g))
+            })?;
+            generalize_match_discrs(m, &g, matcher_decl_name, motive_type, &discrs)
+        },
+    )
+}
+
+/// `refineMatch mvarId matcherDeclName us params discrs`: the goal refined into the cases of the
+/// matcher `matcherDeclName` applied to `params` and `discrs`, which need not occur in the
+/// target: computed discriminants are linked to fresh variables by equalities, which specialize
+/// the branches where they can, and the contradictory branches are closed.
+pub fn refine_match(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    matcher_decl_name: &Name,
+    us: &[lean_types::lean::level::Level],
+    params: &[Expr],
+    discrs: &[Expr],
+) -> MetaResult<List<MVarId>> {
+    m.with_mvar_context(mvar_id, |m| {
+        let mvar_ids = apply_match_splitter_core(
+            m,
+            mvar_id,
+            matcher_decl_name,
+            us,
+            params,
+            discrs,
+            &mut |m, g, motive_type, discrs| {
+                m.with_mvar_context(g, |m| {
+                    let mut all_vars = true;
+                    for discr in discrs {
+                        let Some(fvar_id) = fvar_of(discr) else {
+                            all_vars = false;
+                            break;
+                        };
+                        let decl = crate::meta::meta_basic::fvar_id_get_decl(m, &fvar_id)?;
+                        if crate::data::vocab::local_context::is_let(&decl, false) {
+                            all_vars = false;
+                            break;
+                        }
+                    }
+                    if all_vars {
+                        let ids = discrs.iter().filter_map(fvar_of).collect();
+                        return Ok((ids, Vec::new(), g.clone()));
+                    }
+                    let g = crate::tactic::meta::tactic::cases::generalize_targets_eq(
+                        m,
+                        g,
+                        motive_type.clone(),
+                        discrs,
+                    )?;
+                    let (discr_fvar_ids, g) = crate::tactic::meta::tactic::intro::intro_n(
+                        m,
+                        &g,
+                        discrs.len(),
+                        List::nil(),
+                        false,
+                    )?;
+                    let (discr_eqs, g) = crate::tactic::meta::tactic::intro::intro_n(
+                        m,
+                        &g,
+                        discrs.len(),
+                        List::nil(),
+                        false,
+                    )?;
+                    Ok((
+                        discr_fvar_ids.iter().cloned().collect(),
+                        discr_eqs.iter().cloned().collect(),
+                        g,
+                    ))
+                })
+            },
+        )?;
+        // Substitution can expose contradictions in the generalized discriminant equalities (`0 =
+        // n.succ`) or overlap exclusions (`0 = 0 → False`), hypotheses `Cases.unifyEqs?` does not
+        // process.
+        use lean_types::lean::meta::tactic::contradiction::ConfigApi as _;
+        let config = lean_types::lean::meta::tactic::contradiction::Config::mk(
+            false,
+            false,
+            Nat::from_u64(16),
+            true,
+        );
+        let mut out = Vec::new();
+        for g in mvar_ids.iter() {
+            if !crate::tactic::meta::tactic::contradiction::contradiction_core(m, g, &config)? {
+                out.push(g.clone());
             }
         }
         Ok(List::from_vec(out))
@@ -983,7 +1098,7 @@ pub fn get_simp_match_context(
 }
 
 /// `Simp.Methods`' default `post`: `fun e => return .done { expr := e }`.
-fn default_post() -> lean_obj::Obj {
+pub(crate) fn default_post() -> lean_obj::Obj {
     use lean_obj::Value as _;
     use lean_types::lean::meta::tactic::simp::types::{
         Result as SimpResult, ResultApi as _, Step, StepApi as _,
@@ -1010,7 +1125,7 @@ fn default_dpre() -> lean_obj::Obj {
 }
 
 /// `Simp.Methods`' default `dpost`: `fun e => return .done e`.
-fn default_dpost() -> lean_obj::Obj {
+pub(crate) fn default_dpost() -> lean_obj::Obj {
     use lean_obj::Value as _;
     use lean_types::lean::meta::transform::{TransformStep, TransformStepApi as _};
     lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::MetaSimpFamily>(
@@ -1425,6 +1540,22 @@ pub mod exports {
         let params: Vec<_> = params.iter().cloned().collect();
         let discrs: Vec<_> = discrs.iter().cloned().collect();
         super::apply_match_splitter(m, &mvar_id, &matcher_decl_name, &us, &params, &discrs)
+    }
+
+    #[lean_obj::lean_export("Lean.Meta.Split.refineMatch", boxed)]
+    pub fn refine_match(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        matcher_decl_name: Name,
+        us: LArray<lean_types::lean::level::Level>,
+        params: LArray<Expr>,
+        discrs: LArray<Expr>,
+    ) -> MetaResult<List<MVarId>> {
+        crate::tactic::init_ports();
+        let us: Vec<_> = us.iter().cloned().collect();
+        let params: Vec<_> = params.iter().cloned().collect();
+        let discrs: Vec<_> = discrs.iter().cloned().collect();
+        super::refine_match(m, &mvar_id, &matcher_decl_name, &us, &params, &discrs)
     }
 
     #[lean_obj::lean_export("Lean.Meta.splitTarget?", boxed)]

@@ -1,5 +1,5 @@
-//! `Lean.Meta.Tactic.Refl` (`Lean/Meta/Tactic/Refl.lean`): `MVarId.refl` (`Eq.refl`),
-//! `heqOfEq`, `eqOfHEq` and `hrefl`.
+//! `Lean.Meta.Tactic.Refl` (Lean v4.37.0's `Lean/Meta/Tactic/Refl.lean`): `MVarId.refl`
+//! (`Eq.refl`), `reflOrProve`, `heqOfEq`, `eqOfHEq` and `hrefl`.
 
 use crate::core::rt::message::indent_expr;
 use crate::m;
@@ -78,6 +78,34 @@ pub fn refl(m: &mut MetaM<'_>, mvar_id: &MVarId, check: bool) -> MetaResult<()> 
     })
 }
 
+/// `reflOrProve rfl prove`: `rfl`, with no reduction step that needs the constructor of a `String`
+/// literal (`Config.stringLitToCtor`); failing that, `prove`, and when `prove` fails too, `rfl`
+/// without that restriction from the state before `prove` (`prove`'s exception when it fails).
+/// `rfl` must throw when it fails.
+pub fn refl_or_prove(
+    m: &mut MetaM<'_>,
+    rfl: &mut dyn FnMut(&mut MetaM<'_>) -> MetaResult<()>,
+    prove: &mut dyn FnMut(&mut MetaM<'_>) -> MetaResult<()>,
+) -> MetaResult<()> {
+    use crate::core::rt::trace::is_uncatchable;
+    let cfg = m.config().with_string_lit_to_ctor(false);
+    match crate::meta::imports::with_config(m, cfg, |m| rfl(m)) {
+        Err(e) if !is_uncatchable(&e) => {}
+        r => return r,
+    }
+    let s = m.save_state()?;
+    match prove(m) {
+        Err(ex) if !is_uncatchable(&ex) => {
+            m.restore(&s)?;
+            match rfl(m) {
+                Err(e) if !is_uncatchable(&e) => Err(ex),
+                r => r,
+            }
+        }
+        r => r,
+    }
+}
+
 /// `observing? (mvarId.apply (mkConst c [← mkFreshLevelMVar]))`: the new goals, or `none` (and
 /// the state before) when `apply` fails.
 fn observing_apply_const(
@@ -146,6 +174,21 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.MVarId.refl", boxed)]
     pub fn refl(m: &mut MetaM<'_>, mvar_id: MVarId, check: bool) -> MetaResult<()> {
         super::refl(m, &mvar_id, check)
+    }
+
+    #[lean_obj::lean_export("Lean.Meta.reflOrProve", boxed)]
+    pub fn refl_or_prove(
+        m: &mut MetaM<'_>,
+        rfl: lean_obj::Obj,
+        prove: lean_obj::Obj,
+    ) -> MetaResult<()> {
+        let run = |m: &mut MetaM<'_>, k: &lean_obj::Obj| -> MetaResult<()> {
+            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(k)
+                .call(m, Vec::new())
+                .map(|_| ())
+                .map_err(lean_types::lean::exception::Exception::from_obj)
+        };
+        super::refl_or_prove(m, &mut |m| run(m, &rfl), &mut |m| run(m, &prove))
     }
 
     #[lean_obj::lean_export("Lean.MVarId.heqOfEq", boxed)]
