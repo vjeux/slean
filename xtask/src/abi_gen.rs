@@ -2170,6 +2170,30 @@ fn verify_lean_types(sysroot: &std::path::Path, keep_going: bool) -> Result<(), 
             r => r?,
         }
     }
+    // spec 016 FR15: a file of `#[lean_struct]`/`#[lean_enum]` items that no module of the IR
+    // leads to is never compared (a module the version renamed or does not have yet): its items'
+    // layouts would go unchecked. A package the toolchain does not ship at all (LeanExport before
+    // v4.35) is left out.
+    let visited: std::collections::HashSet<PathBuf> = tdb
+        .modules
+        .iter()
+        .filter_map(|m| crate::lean_types_check::migrated_file(m))
+        .collect();
+    for (file, first) in crate::lean_types_check::unvisited_item_files(
+        std::path::Path::new("ports/lean-types/src"),
+        &visited,
+        |package| lib_has_root(&lib, package),
+    ) {
+        let e = format!(
+            "abi-verify: {}: items ({first}, …) of a module the IR does not have",
+            file.display()
+        );
+        if !keep_going {
+            return Err(e);
+        }
+        eprintln!("{e}");
+        failures.push(file.display().to_string());
+    }
     if !failures.is_empty() {
         return Err(format!(
             "abi-verify: ports/lean-types: {} of {checked} modules' items differ from the IR (above)",
