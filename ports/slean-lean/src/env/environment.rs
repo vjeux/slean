@@ -7162,3 +7162,30 @@ pub(crate) fn later_keys(
     }
     out
 }
+
+/// spec 043 FR3: the names of the constants the module itself added to `env`, by their text:
+/// the private base environment's, the asynchronous ones' and the checked environment's local
+/// constants (those an asynchronous theorem's task added, its auxiliary lemmas, are in the last
+/// two only).
+pub(crate) fn local_constant_names(
+    env: &LeanEnvironment,
+) -> std::collections::BTreeMap<String, Name> {
+    let mut out = std::collections::BTreeMap::new();
+    let mut add = |n: &Name| {
+        let k = slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
+            .as_str()
+            .to_string();
+        out.entry(k).or_insert_with(|| n.clone());
+    };
+    let map2 =
+        PersistentHashMap::<Name, ConstantInfo>::cast_ref(env.base().private().constants().map2());
+    map2.foldl((), |(), k, _| add(k));
+    for c in async_consts(env).rev_list().iter() {
+        add(c.const_info().name());
+    }
+    if let Some(k) = env.checked().try_get() {
+        let map2 = PersistentHashMap::<Name, ConstantInfo>::cast_ref(k.constants().map2());
+        map2.foldl((), |(), n, _| add(n));
+    }
+    out
+}

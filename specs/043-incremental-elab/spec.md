@@ -46,21 +46,21 @@ The first version of FR1 (gate build of `wip/incremental-elab`, Dec 18, same mac
 - **FR6 — Edits that change what later commands see.** An edit to a macro, a notation, an attribute (`@[simp]`, `instance`, a `local` or `scoped` one), a definition's body, a theorem's statement, `variable`, `set_option`, `open`, `namespace` or `section`, and blank lines inserted above a declaration, MUST each give FR2's outputs; FR1 then elaborates again every later command that reads what changed.
 - **FR7 — Saving does not slow the build down.** A `lake build` that keeps snapshots (FR8) MUST NOT save one in the build itself: the module's `lean` only loads, and a detached `lean --incr-save` of the text just built runs after it, into the slot the module's `current` file does not name, which it then names (DEC-6). A run that loads a snapshot and saves none MUST elaborate the commands it elaborates with minimal snapshots, as a run without a snapshot does, whatever the loaded commands' options say.
 - **FR8 — Lake.** With `SLEAN_INCR=1`, `lake build` MUST keep a snapshot of each workspace module (not under `.lake/packages/`) built before, in `$XDG_CACHE_HOME/slean/incr/<file>-<imports>/` (never in `.lake/build/`, DEC-5), named by a hash of the `lean` binary, the module's setup and each import's build trace, so that a build whose imports changed finds none, and kept under its budget (spec 007 FR9). A module whose edit changed only proofs is the only one Lake rebuilds: its exported `.olean` level holds no proof (Lean's module system), so its importers' traces are unchanged; the cut-off across files (this spec's phase 2 as first written) is Lean's own.
-- **FR9 — Edits measured.** `cargo xtask incr-bench` MUST edit one proof at the top, middle and bottom of Mathlib's Order/Basic, Algebra/Field/Basic and Data/Matrix/Basic and of FR6's kinds, run `lean -o` without and with `--incr-load` of the unedited file's snapshot, report both wall times, and fail when FR2's outputs differ.
+- **FR9 — Edits checked and measured.** `cargo xtask incr-check` MUST run spec 043's scenarios (tests/incr-edits: the versions of a file, each marked spliced or declined) against runs without a snapshot, every output compared. The timings (proofs edited at the top, middle and bottom of Mathlib's Order/Basic, Algebra/Field/Basic and Data/Matrix/Basic, `lean -o` and `lake build`) belong to vjeux/lean-bench, which holds slean's benchmarks.
 
 ## Verification plan
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | `review: xtask incr-bench (to come with the first prototype): with --incr-load, the edited command elaborated alone, the later commands' replay counted` | review |
-| FR2 | `review: xtask incr-bench compares every output byte for byte against the run without --incr-load, for every edit` | review |
-| FR3 | `review: unit tests of the patch (a theorem's body replaced; declaration ranges moved by lines and bytes; a whole-state change refusing the replay) with the first prototype` | review |
-| FR4 | `review: the recordings stored and loaded back with the snapshot; recording on and off give the same .olean (spec 031 FR94)` | review |
+| FR1 | `xtask incr-check` (tests/incr-edits: each scenario's versions spliced or declined as marked); `versions_split_at_their_markers` (xtask) | integration, unit |
+| FR2 | `xtask incr-check` (every `.olean` part, the `.ilean` and the messages of each version against a run without a snapshot) | integration |
+| FR3 | `xtask incr-check` (proof_edit_moves_lines: lines added, removed and lengthened, later messages, ranges, module docs and `.ilean` references moved; extra_mod_uses; auxiliary_lemma; sorry_later) | integration |
+| FR4 | `xtask incr-check` (the recordings saved in the snapshot's region and loaded back on every version) | integration |
 | FR5 | `review: kernel unfoldings of local theorems recorded as body reads; a later decide or rfl that unfolds the edited theorem elaborated again` | review |
-| FR6 | `review: xtask incr-bench's negative controls, each edit kind of FR6` | review |
+| FR6 | `xtask incr-check` (statement_change, def_body, simp_attr, notation, variable, line_count: declined, outputs the same) | integration |
 | FR7 | `review: lake build after one-proof edits with SLEAN_INCR=1, the background save's slot and pointer; minimal snapshots in a load-only run (the 32-edit matrix: outputs identical, declined runs at clean speed)` | review |
 | FR8 | `review: lake build Mathlib.Data.Matrix.Basic with SLEAN_INCR=1 after one-proof edits: only that module rebuilt, its .slean and .ilean identical to a clean rebuild's` | review |
-| FR9 | `review: xtask incr-bench exists and runs in the nightly` | review |
+| FR9 | `xtask incr-check` | integration |
 
 ## Decision log
 

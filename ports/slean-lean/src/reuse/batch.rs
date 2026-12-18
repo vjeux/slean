@@ -401,12 +401,6 @@ fn splice(
             })
             .collect()
     };
-    // `recordLints` gives a later command's linter message the position of the command's syntax,
-    // read with the new text's file map: the loaded syntax's positions, moved by the edit's bytes,
-    // would give it another.
-    if a.old_len != a.new_len && has_linter_message(&rl::command_tree(&oc.cmds[j])) {
-        return Err("a later command has a linter message and the edit moved its bytes".into());
-    }
     // What the later commands' messages show that moved lines would change: a name carrying a
     // position (a `sorry`'s tag, also in the declaration it is in), a line count.
     if dl != 0 {
@@ -420,10 +414,27 @@ fn splice(
         let mut report = rl::Report::new(&opts, false, &overrides);
         report.tree(&rl::command_tree(&oc.cmds[j]));
         let later_text = report.out;
-        if rl::shows_positions(&later_text) || later_text.contains("declaration uses 'sorry'") {
+        // A later command's text holding `sorry` or `admit`, or its message saying a declaration
+        // uses one (a macro's expansion, `warn.sorry` aside).
+        let later_src = &a.old_text[spans[j].0.min(a.old_text.len())..];
+        let has_word = |w: &str| {
+            later_src.match_indices(w).any(|(i, _)| {
+                let before = later_src[..i].chars().next_back();
+                let after = later_src[i + w.len()..].chars().next();
+                let ident = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
+                !ident(before) && !ident(after)
+            })
+        };
+        if rl::shows_positions(&later_text)
+            || later_text.contains("declaration uses `sorry`")
+            || later_text.contains("declaration uses 'sorry'")
+            || has_word("sorry")
+            || has_word("admit")
+        {
             return Err("lines moved and a later command shows or holds a sorry".into());
         }
-        if rl::shows_line_count(&later_text, &a.old_text) {
+        // Their own positions apart (a short file's line numbers are near its line count).
+        if rl::shows_line_count(&strip_positions(&later_text), &a.old_text) {
             return Err("lines moved and a later message may count the file's lines".into());
         }
     }
@@ -503,9 +514,31 @@ fn splice(
             return Err(format!("the extension {name} changed"));
         }
     }
-    // The constants the edited commands added (the same names in both runs).
+    // The constants the edited commands added, the auxiliary ones their proofs' tasks added
+    // included (`omega`'s `t._proof_1_1`, which the generations of the main environment do not
+    // list): the same names in both runs, or the later commands are not given back.
     let base_gen = oc.state_before(i).env().const_gen().clone();
-    let names = rl::added_after(new_state.env(), &base_gen);
+    let local = |s: &CmdState| crate::env::environment::local_constant_names(s.env());
+    let base = local(&oc.state_before(i));
+    let added =
+        |s: &CmdState| -> std::collections::BTreeMap<String, lean_types::init::prelude::Name> {
+            local(s)
+                .into_iter()
+                .filter(|(k, _)| !base.contains_key(k))
+                .collect()
+        };
+    let (old_added, new_added) = (added(&oc.state_before(j)), added(new_state));
+    if old_added.keys().ne(new_added.keys()) {
+        return Err(
+            "the edited commands' declarations differ (an auxiliary one added or removed)".into(),
+        );
+    }
+    let mut names = rl::added_after(new_state.env(), &base_gen);
+    for (k, n) in &new_added {
+        if !names.iter().any(|m| name_string(m) == *k) {
+            names.push(n.clone());
+        }
+    }
     let mut env = crate::env::environment::replace_local_constants(
         old_final.env().clone(),
         new_state.env(),
@@ -654,18 +687,35 @@ fn patched_quot_ctxts(
     })
 }
 
-/// Whether a node of the tree `t` (its children included) holds a linter message.
-fn has_linter_message(t: &lean_types::lean::language::basic::SnapshotTree) -> bool {
-    use slean_rt::containers::persistent_array::PersistentArrayExt as _;
-    let log = t.element().diagnostics().msg_log().clone();
-    let msgs = crate::data::vocab::message::reported_plus_unreported(log);
-    let linted = msgs.foldl(false, |acc, m| {
-        acc || crate::elab::linter::init::tag_entries::is_linter_message(m.data().clone())
-    });
-    linted
-        || t.children()
-            .iter()
-            .any(|c| has_linter_message(&c.task().get()))
+/// Report text without each message's `file:line:column: ` (and `-line:column`) prefix.
+fn strip_positions(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for line in s.split_inclusive('\n') {
+        // `<file>:<line>:<col>[-<line>:<col>]: `: the prefix ends at the first `: ` after two
+        // `:`-separated numbers.
+        let rest = line
+            .match_indices(": ")
+            .map(|(i, _)| i)
+            .find(|&i| {
+                let head = &line[..i];
+                let tail = head.rsplit(':').take(2).collect::<Vec<_>>();
+                tail.len() == 2
+                    && tail.iter().all(|t| {
+                        let t = t.split('-').next().unwrap_or("");
+                        !t.is_empty() && t.bytes().all(|b| b.is_ascii_digit())
+                    })
+            })
+            .map(|i| &line[i + 2..]);
+        out.push_str(rest.unwrap_or(line));
+    }
+    out
+}
+
+/// A name as text.
+fn name_string(n: &lean_types::init::prelude::Name) -> String {
+    slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
+        .as_str()
+        .to_string()
 }
 
 /// The options of the edited commands' last scope.

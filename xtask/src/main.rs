@@ -26,6 +26,7 @@ mod grammar_gen_init;
 mod grammar_gen_pp;
 mod ide_smoke;
 mod images_aot_check;
+mod incr_check;
 mod ir;
 mod ir_skeleton;
 mod kbench;
@@ -133,6 +134,7 @@ fn usage() -> String {
         ci_watch::USAGE,
         lake_custom_check::USAGE,
         lsp_replay::USAGE,
+        incr_check::USAGE,
         ide_smoke::USAGE,
         module_ab::USAGE,
         lsp_replay::OPEN_USAGE,
@@ -212,6 +214,7 @@ fn main() {
         Some("batch-check") => batch_check::run(args),
         Some("ci-watch") => ci_watch::run(args),
         Some("lsp-replay") => lsp_replay::run_cmd(args),
+        Some("incr-check") => incr_check::run_cmd(args),
         Some("module-ab") => module_ab::run_cmd(args),
         Some("lsp-open") => lsp_replay::open_cmd(args),
         Some("ide-smoke") => ide_smoke::run_cmd(args),
