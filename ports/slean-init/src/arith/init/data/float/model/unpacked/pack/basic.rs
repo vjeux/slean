@@ -1,5 +1,5 @@
 //! `Init.Data.Float.Model.Unpacked.Pack.Basic` (src/Init/Data/Float/Model/Unpacked/Pack/Basic.lean,
-//! Lean v4.36.0): packing an unpacked float into its format's bits.
+//! Lean v4.37.0): packing an unpacked float into its format's bits.
 
 use crate::arith::init::data::bit_vec::basic::{mk, val};
 use crate::arith::init::data::float::model::format::basic::Spec;

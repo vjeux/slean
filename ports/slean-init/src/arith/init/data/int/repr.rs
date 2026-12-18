@@ -1,4 +1,4 @@
-//! `Init.Data.Int.Repr` (src/Init/Data/Int/Repr.lean, Lean v4.36.0): integers in decimal.
+//! `Init.Data.Int.Repr` (src/Init/Data/Int/Repr.lean, Lean v4.37.0): integers in decimal.
 
 use lean_obj::{Int, LString};
 

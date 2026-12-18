@@ -1,4 +1,4 @@
-//! `Init.Data.UInt.BasicAux` (src/Init/Data/UInt/BasicAux.lean, Lean v4.36.0): the conversions of
+//! `Init.Data.UInt.BasicAux` (src/Init/Data/UInt/BasicAux.lean, Lean v4.37.0): the conversions of
 //! the fixed-width unsigned integers from and to natural numbers that are not `@[extern]`
 //! (`toFin`, the clamping `ofNatClamp` and its deprecated `ofNatTruncate`, `Nat.toUIntN`, the
 //! `OfNat` instances), for every width. `USize` is 64 bits wide, as on every platform slean runs.

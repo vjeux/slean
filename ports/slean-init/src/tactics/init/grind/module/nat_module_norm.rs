@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Init/Grind/Module/NatModuleNorm.lean` (Copyright Lean FRO, LLC,
+//! Port of Lean v4.37.0's `src/Init/Grind/Module/NatModuleNorm.lean` (Copyright Lean FRO, LLC,
 //! Apache 2.0): natural-number module expressions as `linarith` linear combinations (the
 //! operations a `NatModule` lacks map to `.nil`).
 

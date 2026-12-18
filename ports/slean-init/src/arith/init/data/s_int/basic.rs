@@ -1,4 +1,4 @@
-//! `Init.Data.SInt.Basic` (src/Init/Data/SInt/Basic.lean, Lean v4.36.0): powers of fixed-width
+//! `Init.Data.SInt.Basic` (src/Init/Data/SInt/Basic.lean, Lean v4.37.0): powers of fixed-width
 //! signed integers, on their two's complement bits (as Lean's ABI passes them).
 //!
 //! `IntN.pow x n` is `n` wrapping multiplications, like `UIntN.pow` (lean4#7887); on the bits

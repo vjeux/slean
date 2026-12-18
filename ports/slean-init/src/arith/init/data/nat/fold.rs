@@ -1,4 +1,4 @@
-//! `Init.Data.Nat.Fold` (src/Init/Data/Nat/Fold.lean, Lean v4.36.0): folding over the naturals
+//! `Init.Data.Nat.Fold` (src/Init/Data/Nat/Fold.lean, Lean v4.37.0): folding over the naturals
 //! below a bound.
 
 use crate::arith::num::nat;

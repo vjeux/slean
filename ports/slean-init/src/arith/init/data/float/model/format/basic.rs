@@ -1,5 +1,5 @@
 //! `Init.Data.Float.Model.Format.Basic` (src/Init/Data/Float/Model/Format/Basic.lean, Lean
-//! v4.36.0): floating-point formats, by the widths of their mantissa and exponent.
+//! v4.37.0): floating-point formats, by the widths of their mantissa and exponent.
 
 use crate::arith::init::data::nat::log2::log2;
 use crate::arith::num::{int, nat, of_nat, two_pow};

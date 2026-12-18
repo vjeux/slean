@@ -1,4 +1,4 @@
-//! `Init.Data.BitVec.Basic` (src/Init/Data/BitVec/Basic.lean, Lean v4.36.0): bit vector
+//! `Init.Data.BitVec.Basic` (src/Init/Data/BitVec/Basic.lean, Lean v4.37.0): bit vector
 //! arithmetic, comparisons, shifts and conversions on a `BitVec w`'s value `toNat < 2 ^ w`.
 //!
 //! Each function computes the value of Lean's definition. Where Lean builds a number only to

@@ -1,5 +1,5 @@
 //! Init/MetaTypes.lean (Lean 4, Apache 2.0): `Simp.neutralConfig` (spec 002 FR29), with the values
-//! of Lean v4.36.0's compiled closed term. (The derived `Inhabited` defaults of `Simp.Config` and
+//! of Lean v4.37.0's compiled closed term. (The derived `Inhabited` defaults of `Simp.Config` and
 //! `NameGenerator` are lean-derive's, spec 002 FR17.)
 
 use lean_obj::{LeanLazy, Nat};

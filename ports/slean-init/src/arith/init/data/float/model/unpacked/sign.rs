@@ -1,5 +1,5 @@
 //! `Init.Data.Float.Model.Unpacked.Sign` (src/Init/Data/Float/Model/Unpacked/Sign.lean, Lean
-//! v4.36.0): the sign of an unpacked float.
+//! v4.37.0): the sign of an unpacked float.
 
 use crate::arith::init::data::bit_vec::basic::mk;
 use crate::arith::num::nat;

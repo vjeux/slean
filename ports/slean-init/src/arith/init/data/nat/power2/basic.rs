@@ -1,4 +1,4 @@
-//! `Init.Data.Nat.Power2.Basic` (src/Init/Data/Nat/Power2/Basic.lean, Lean v4.36.0): the next
+//! `Init.Data.Nat.Power2.Basic` (src/Init/Data/Nat/Power2/Basic.lean, Lean v4.37.0): the next
 //! power of two.
 
 use crate::arith::num::nat;

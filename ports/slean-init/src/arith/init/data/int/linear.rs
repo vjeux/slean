@@ -1,4 +1,4 @@
-//! `Init.Data.Int.Linear` (src/Init/Data/Int/Linear.lean, Lean v4.36.0): the linear integer
+//! `Init.Data.Int.Linear` (src/Init/Data/Int/Linear.lean, Lean v4.37.0): the linear integer
 //! polynomials of `omega`'s and `grind`'s certificates (`Int.Internal.Linear.Poly`: monomials
 //! `k * x_v` by decreasing variable, then a constant) and their normalization.
 //!

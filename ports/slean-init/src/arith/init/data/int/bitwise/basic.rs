@@ -1,4 +1,4 @@
-//! `Init.Data.Int.Bitwise.Basic` (src/Init/Data/Int/Bitwise/Basic.lean, Lean v4.36.0): the
+//! `Init.Data.Int.Bitwise.Basic` (src/Init/Data/Int/Bitwise/Basic.lean, Lean v4.37.0): the
 //! bitwise operations on integers as infinite two's complement bit sequences.
 
 use crate::arith::num::{int, is_neg, of_nat};

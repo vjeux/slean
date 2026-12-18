@@ -1,4 +1,4 @@
-//! `Init.Data.Nat.Basic` (src/Init/Data/Nat/Basic.lean, Lean v4.36.0): iterating a function, and
+//! `Init.Data.Nat.Basic` (src/Init/Data/Nat/Basic.lean, Lean v4.37.0): iterating a function, and
 //! `Nat.blt`.
 
 use crate::arith::num::nat;

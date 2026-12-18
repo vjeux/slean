@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Init/Grind/Ordered/Linarith.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.37.0's `src/Init/Grind/Ordered/Linarith.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): the `linarith` module of `grind`, linear combinations of variables in
 //! normal form (variables in decreasing order, no zero coefficient) and their arithmetic.
 

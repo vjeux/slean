@@ -1,4 +1,4 @@
-//! `Init.Data.Fin.Basic` (src/Init/Data/Fin/Basic.lean, Lean v4.36.0): arithmetic and bitwise
+//! `Init.Data.Fin.Basic` (src/Init/Data/Fin/Basic.lean, Lean v4.37.0): arithmetic and bitwise
 //! operations on `Fin n`, the natural numbers below `n`, each reducing its result modulo `n` as
 //! Lean's definition does (`Fin.div` and `Fin.mod` need no reduction).
 

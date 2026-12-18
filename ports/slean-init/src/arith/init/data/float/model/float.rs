@@ -1,4 +1,4 @@
-//! `Init.Data.Float.Model.Float` (src/Init/Data/Float/Model/Float.lean, Lean v4.36.0): the
+//! `Init.Data.Float.Model.Float` (src/Init/Data/Float/Model/Float.lean, Lean v4.37.0): the
 //! model of `Float`, `binary64` bit patterns.
 
 use crate::arith::init::data::float::model::format::basic::Spec;

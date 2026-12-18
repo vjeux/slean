@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Init/Grind/Ring/CommSolver.lean` (Copyright Amazon.com, Inc. or its
+//! Port of Lean v4.37.0's `src/Init/Grind/Ring/CommSolver.lean` (Copyright Amazon.com, Inc. or its
 //! affiliates, Apache 2.0): the commutative ring solver's monomials and polynomials in normal form
 //! (graded reverse lexicographic order), and the conversion of ring expressions into them. The
 //! certificate checkers and the `_k` variants are noncomputable (the kernel evaluates them); the

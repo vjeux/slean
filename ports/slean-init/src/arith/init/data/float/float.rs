@@ -1,4 +1,4 @@
-//! `Init.Data.Float.Float` (src/Init/Data/Float/Float.lean, Lean v4.36.0): the constants of the
+//! `Init.Data.Float.Float` (src/Init/Data/Float/Float.lean, Lean v4.37.0): the constants of the
 //! module that compiled code reads (`Float.nan`, `Float.inf`, `instInhabitedFloat`) and
 //! `Float.repr`.
 //!

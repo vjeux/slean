@@ -1,4 +1,4 @@
-//! `Init.Data.Int.Basic` (src/Init/Data/Int/Basic.lean, Lean v4.36.0): the numerals of the
+//! `Init.Data.Int.Basic` (src/Init/Data/Int/Basic.lean, Lean v4.37.0): the numerals of the
 //! integers and their natural powers.
 
 use crate::arith::num::int_pow;

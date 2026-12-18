@@ -1,5 +1,5 @@
 //! `Init.Data.Float.Model.Unpacked.Operations.OfNat`
-//! (src/Init/Data/Float/Model/Unpacked/Operations/OfNat.lean, Lean v4.36.0): natural numbers as
+//! (src/Init/Data/Float/Model/Unpacked/Operations/OfNat.lean, Lean v4.37.0): natural numbers as
 //! unpacked floats.
 
 use crate::arith::init::data::float::model::format::basic::Spec;

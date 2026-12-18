@@ -1,4 +1,4 @@
-//! `Init.Data.Int.DivMod.Basic` (src/Init/Data/Int/DivMod/Basic.lean, Lean v4.36.0): the
+//! `Init.Data.Int.DivMod.Basic` (src/Init/Data/Int/DivMod/Basic.lean, Lean v4.37.0): the
 //! flooring division and modulus and the balanced modulus and division.
 
 use crate::arith::num::{int, nat, of_nat, sign, sub_nat_nat};

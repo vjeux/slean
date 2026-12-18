@@ -1,4 +1,4 @@
-//! `Init.Data.BitVec.BasicAux` (src/Init/Data/BitVec/BasicAux.lean, Lean v4.36.0): bit vector
+//! `Init.Data.BitVec.BasicAux` (src/Init/Data/BitVec/BasicAux.lean, Lean v4.37.0): bit vector
 //! addition, subtraction and the clamping conversion from natural numbers.
 
 use crate::arith::init::data::bit_vec::basic::{mk, of_nat, val};

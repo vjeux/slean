@@ -1,4 +1,4 @@
-//! `Init.Data.Rat.Basic` (src/Init/Data/Rat/Basic.lean, Lean v4.36.0): rational numbers in reduced
+//! `Init.Data.Rat.Basic` (src/Init/Data/Rat/Basic.lean, Lean v4.37.0): rational numbers in reduced
 //! form (`num` and `den` coprime, `den > 0`), with Lean's normalizing arithmetic.
 //!
 //! A reduced fraction is unique, so each result is the one Lean's definition builds; the port

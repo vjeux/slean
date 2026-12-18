@@ -1,4 +1,4 @@
-//! `Init.Data.UInt.Basic` (src/Init/Data/UInt/Basic.lean, Lean v4.36.0): powers of fixed-width
+//! `Init.Data.UInt.Basic` (src/Init/Data/UInt/Basic.lean, Lean v4.37.0): powers of fixed-width
 //! unsigned integers.
 //!
 //! Lean defines `UIntN.pow x n` by `n` wrapping multiplications (`x ^ (n + 1) = x ^ n * x`, not

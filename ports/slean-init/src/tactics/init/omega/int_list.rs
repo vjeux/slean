@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Init/Omega/IntList.lean` (Copyright Lean FRO, LLC, Apache 2.0):
+//! Port of Lean v4.37.0's `src/Init/Omega/IntList.lean` (Copyright Lean FRO, LLC, Apache 2.0):
 //! `IntList := List Int` as vectors padded with zeroes, the operations `omega` computes with.
 
 use lean_obj::{Int, Nat};

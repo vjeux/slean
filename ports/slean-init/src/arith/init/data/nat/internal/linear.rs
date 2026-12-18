@@ -1,4 +1,4 @@
-//! `Init.Data.Nat.Internal.Linear` (src/Init/Data/Nat/Internal/Linear.lean, Lean v4.36.0): the
+//! `Init.Data.Nat.Internal.Linear` (src/Init/Data/Nat/Internal/Linear.lean, Lean v4.37.0): the
 //! linear natural-number polynomials of `Nat.Linear`'s `simp` arithmetic normalization
 //! (`Poly := List (Nat × Var)`, monomials `(k, v)` by increasing variable, numerals on the
 //! variable `fixedVar`) and their constraints.

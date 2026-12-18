@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Init/Data/AC.lean` (Copyright Microsoft Corporation, Apache 2.0):
+//! Port of Lean v4.37.0's `src/Init/Data/AC.lean` (Copyright Microsoft Corporation, Apache 2.0):
 //! `ac_rfl`'s normalization of an associative (commutative, idempotent) operation's expression, a
 //! list of variables, and its evaluation back. The operation's properties come from a
 //! `ContextInformation` instance and the evaluation from an `EvalInformation` one: records of

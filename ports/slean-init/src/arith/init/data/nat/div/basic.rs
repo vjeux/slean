@@ -1,4 +1,4 @@
-//! `Init.Data.Nat.Div.Basic` (src/Init/Data/Nat/Div/Basic.lean, Lean v4.36.0): the induction
+//! `Init.Data.Nat.Div.Basic` (src/Init/Data/Nat/Div/Basic.lean, Lean v4.37.0): the induction
 //! principle of division and modulus.
 
 use lean_obj::closure::Closure;

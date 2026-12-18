@@ -1,4 +1,4 @@
-//! `Init.Data.Nat.Bitwise.Basic` (src/Init/Data/Nat/Bitwise/Basic.lean, Lean v4.36.0): bit tests on
+//! `Init.Data.Nat.Bitwise.Basic` (src/Init/Data/Nat/Bitwise/Basic.lean, Lean v4.37.0): bit tests on
 //! natural numbers. (`Nat.shiftLeft` and the other `@[extern]` operations are the runtime's,
 //! lean-obj's `Nat::shiftl` and siblings.)
 

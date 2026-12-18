@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Std/Tactic/Do/Syntax.lean` (Copyright Lean FRO, LLC, Apache 2.0):
+//! Port of Lean v4.37.0's `src/Std/Tactic/Do/Syntax.lean` (Copyright Lean FRO, LLC, Apache 2.0):
 //! `MCasesPat.parse` and `MRefinePat.parse`, the proof mode's patterns read off their syntax
 //! (`mcases`, `mintro`, `mrefine`, `mexists`).
 

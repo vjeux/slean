@@ -1,4 +1,4 @@
-//! `Init.Data.Nat.Internal.SOM` (src/Init/Data/Nat/Internal/SOM.lean, Lean v4.36.0): sums of
+//! `Init.Data.Nat.Internal.SOM` (src/Init/Data/Nat/Internal/SOM.lean, Lean v4.37.0): sums of
 //! monomials, the normal form `ac_nf` and `simp_arith` give `Nat` polynomials.
 
 use crate::arith::init::data::nat::internal::linear::HUGE_FUEL;

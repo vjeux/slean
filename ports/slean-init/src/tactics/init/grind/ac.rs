@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Init/Grind/AC.lean` (Copyright Amazon.com, Inc. or its affiliates,
+//! Port of Lean v4.37.0's `src/Init/Grind/AC.lean` (Copyright Amazon.com, Inc. or its affiliates,
 //! Apache 2.0): `grind`'s associative-commutative solver's expressions and their normal forms,
 //! sequences of variables (`Seq`), sorted, deduplicated or with the unit `0` erased.
 

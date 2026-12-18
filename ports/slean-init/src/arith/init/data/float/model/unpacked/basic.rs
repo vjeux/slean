@@ -1,5 +1,5 @@
 //! `Init.Data.Float.Model.Unpacked.Basic` (src/Init/Data/Float/Model/Unpacked/Basic.lean, Lean
-//! v4.36.0): unpacked floats, whose mantissa and exponent are unbounded.
+//! v4.37.0): unpacked floats, whose mantissa and exponent are unbounded.
 
 use lean_obj::{Int, Nat};
 use lean_types::init::data::float::model::unpacked::basic::{UnpackedFloat, UnpackedFloatView};

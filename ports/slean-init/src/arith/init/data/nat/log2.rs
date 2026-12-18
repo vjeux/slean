@@ -1,4 +1,4 @@
-//! `Init.Data.Nat.Log2` (src/Init/Data/Nat/Log2.lean, Lean v4.36.0): the base-2 logarithm.
+//! `Init.Data.Nat.Log2` (src/Init/Data/Nat/Log2.lean, Lean v4.37.0): the base-2 logarithm.
 //! `Nat.log2` is `@[extern "lean_nat_log2"]`; this is its value for Rust callers, with no
 //! foreign call.
 

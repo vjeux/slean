@@ -1,4 +1,4 @@
-//! `Init.Data.Float.Float32` (src/Init/Data/Float/Float32.lean, Lean v4.36.0): the constants of
+//! `Init.Data.Float.Float32` (src/Init/Data/Float/Float32.lean, Lean v4.37.0): the constants of
 //! the module that compiled code reads (`Float32.nan`, `Float32.inf`, `instInhabitedFloat32`) and
 //! `Float32.repr`, as `Init.Data.Float.Float`'s (`Float32.ofModel` is `lean_float32_of_bits`).
 
