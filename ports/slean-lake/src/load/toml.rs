@@ -813,9 +813,9 @@ fn some(a: Obj) -> Obj {
     LOption::some(a).into_obj()
 }
 
-/// `DependencySrc.path dir copy`.
-fn src_path(dir: Obj, copy: bool) -> Obj {
-    Obj::new_ctor(0, [dir], 1).u8(0, copy as u8).finish()
+/// `DependencySrc.path dir`.
+fn src_path(dir: Obj) -> Obj {
+    Obj::new_ctor(0, [dir], 0).finish()
 }
 
 /// `DependencySrc.git url rev? subDir?`.
@@ -823,12 +823,8 @@ fn src_git(url: Obj, rev: Obj, sub_dir: Obj) -> Obj {
     Obj::new_ctor(1, [url, rev, sub_dir], 0).finish()
 }
 
-fn bool_of(b: &Obj) -> bool {
-    b.unbox().is_some_and(|x| x != 0)
-}
-
-/// `Lake.DependencySrc.decodeToml t ref`: `{type = "path", dir, copy?}` or `{type = "git", url,
-/// rev?, subDir?}`.
+/// `Lake.DependencySrc.decodeToml t ref`: `{type = "path", dir}` or `{type = "git", url, rev?,
+/// subDir?}`.
 fn dependency_src_decode_toml_o(t: Obj, r: Obj, es: Obj) -> Obj {
     let type_key = name_lit("type");
     let Some(type_val) = table_find(&t, &type_key) else {
@@ -843,17 +839,20 @@ fn dependency_src_decode_toml_o(t: Obj, r: Obj, es: Obj) -> Obj {
         Err(e) => return e,
     };
     match LString::cast_ref(&kind).as_str() {
+        // `.path (← t.decode `dir)`: a missing or ill-typed `dir` fails at once.
         "path" => {
-            let (dir, es) = table_try_decode(
-                &t,
-                &name_lit("dir"),
-                &missing(),
-                LString::new("").into_obj(),
-                es,
-                &decode_string,
-            );
-            let (copy, es) = table_try_decode_d(&t, "copy", Obj::boxed(0), es, &decode_bool);
-            ensure(src_path(dir, bool_of(&copy)), es)
+            let dir_key = name_lit("dir");
+            match table_find(&t, &dir_key) {
+                None => throw_at(
+                    missing(),
+                    &format!("missing required key: {}", pp_key(dir_key).as_str()),
+                    es,
+                ),
+                Some(v) => match bind(decode_keyval(&dir_key, v, es, &decode_string)) {
+                    Ok((dir, es)) => ok(src_path(dir), es),
+                    Err(e) => e,
+                },
+            }
         }
         "git" => {
             let (url, es) = table_try_decode(
@@ -912,15 +911,7 @@ fn dependency_decode_toml_o(t: Obj, r: Obj, es: Obj) -> Obj {
             Err(e) => return e,
             Ok((dir, es1)) => {
                 if let Some(dir) = option(dir) {
-                    let copy_key = name_lit("copy");
-                    let r = match table_find(&t, &copy_key) {
-                        None => ok(Obj::boxed(0), es1),
-                        Some(v) => decode_keyval(&copy_key, v, es1, &decode_bool),
-                    };
-                    return match bind(r) {
-                        Ok((copy, es)) => ok(some(src_path(dir, bool_of(&copy))), es),
-                        Err(e) => e,
-                    };
+                    return ok(some(src_path(dir)), es1);
                 }
                 if let Some(g) = table_find(&t, &name_lit("git")) {
                     let gc = g.ctor().expect("a TOML Value");
@@ -1207,8 +1198,8 @@ fn load_toml_config_go(cfg: &Obj, log: &mut Log) -> Result<Obj, Failed> {
     let pretty_name = name_to_string(base_name.clone(), 0);
     // `PackageConfig.decodeToml keyName origName t`, generated (spec 016).
     let (config, es) = decoded(crate::config::encoding::package_config_decode_toml(
-        lean_types::init::prelude::Name::cast_ref(&key_name),
-        lean_types::init::prelude::Name::cast_ref(&orig_name),
+        lean_types::init::prelude::Name::cast_ref(&key_name).clone(),
+        lean_types::init::prelude::Name::cast_ref(&orig_name).clone(),
         table.clone(),
         lean_obj::LArray::from_obj(es),
     ));
@@ -1768,7 +1759,7 @@ lean_obj::import! {
     /// `instDecodeTomlOption`'s decoder, `(some <$> decodeToml ·)`, over the element's instance.
     pap fn decode_toml_option_lam(inst: Obj) -> lean_obj::closure::Closure = "l_Lake_instDecodeTomlOption___redArg___lam__0" / 3;
     /// `instDecodeTomlTarget`'s decoder, `(Target.mk <$> PartialBuildKey.decodeToml ·)`.
-    pap fn decode_toml_target_lam() -> lean_obj::closure::Closure = "l_Lake_instDecodeTomlTarget___redArg___lam__0" / 2;
+    pap fn decode_toml_target_lam() -> lean_obj::closure::Closure = "l_Lake_instDecodeTomlTarget___lam__0" / 2;
     /// `instDecodeTomlPatternOfIsPattern`'s decoder, `Pattern.decodeToml`, over its instances
     /// ([`inst_decode_toml_pattern_lam`]).
     pap fn decode_toml_pattern_lam(is_pattern: Obj, decode: Obj) -> lean_obj::closure::Closure = "l_Lake_instDecodeTomlPatternOfIsPattern___redArg___lam__0" / 4;
@@ -1814,7 +1805,7 @@ pub fn pattern_decode_toml_red_arg(
     let c = v.ctor().expect("a TOML value");
     match c.tag() {
         0 if LString::cast_ref(c.field(1)).as_str() == "*" => {
-            ok(crate::config::pattern::pattern_star_red_arg(), es)
+            ok(crate::config::pattern::pattern_star(), es)
         }
         6 => {
             let r = c.field(0).clone();
@@ -1967,7 +1958,7 @@ pub fn inst_decode_toml_option(inst: Obj) -> Obj {
 }
 
 /// `Lake.instDecodeTomlTarget` (`⟨(Target.mk <$> PartialBuildKey.decodeToml ·)⟩`).
-#[lean_obj::lean_export("Lake.instDecodeTomlTarget", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Lake.instDecodeTomlTarget", erased = [0])]
 pub fn inst_decode_toml_target() -> Obj {
     decode_toml_target_lam().into_obj()
 }
@@ -1993,47 +1984,31 @@ pub fn decode_version_tags(v: Obj, es: Es) -> Res<Obj> {
 }
 
 /// `Lake.instDecodeFieldPackageConfigMkStr1 p n`, the `versionTags` field's decoder:
-/// `decodeFieldCore `versionTags decodeVersionTags`, built once.
-#[lean_obj::lean_export(
-    "Lake.instDecodeFieldPackageConfigMkStr1",
-    boxed,
-    red_arg(void),
-    red_arg_boxed
-)]
-pub fn inst_decode_field_package_config_version_tags(_p: &Name, _n: &Name) -> Obj {
-    static DECODE: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
-        decode_field_core_pap(
-            Obj::boxed(0),
-            Obj::boxed(0),
-            name_lit("versionTags"),
-            decode_version_tags_pap().into_obj(),
-            crate::config::package_config::version_tags_proj_red_arg(),
-        )
-        .into_obj()
-    });
-    DECODE.get().clone()
+/// `decodeFieldCore `versionTags decodeVersionTags` over the field's projection.
+#[lean_obj::lean_export("Lake.instDecodeFieldPackageConfigMkStr1", boxed)]
+pub fn inst_decode_field_package_config_version_tags(p: &Name, n: &Name) -> Obj {
+    decode_field_core_pap(
+        Obj::boxed(0),
+        Obj::boxed(0),
+        name_lit("versionTags"),
+        decode_version_tags_pap().into_obj(),
+        crate::config::package_config::version_tags_proj(p, n),
+    )
+    .into_obj()
 }
 
 /// `Lake.instDecodeFieldLeanLibConfigMkStr1 n`, the `defaultFacets` field's decoder:
-/// `decodeFieldCore `defaultFacets (decodeFacets LeanLib.facetKind)`, built once.
-#[lean_obj::lean_export(
-    "Lake.instDecodeFieldLeanLibConfigMkStr1",
-    boxed,
-    red_arg(void),
-    red_arg_boxed
-)]
-pub fn inst_decode_field_lean_lib_config_default_facets(_n: &Name) -> Obj {
-    static DECODE: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
-        decode_field_core_pap(
-            Obj::boxed(0),
-            Obj::boxed(0),
-            name_lit("defaultFacets"),
-            decode_facets_pap(name_lit("lean_lib")).into_obj(),
-            crate::config::lean_lib_config::default_facets_proj(),
-        )
-        .into_obj()
-    });
-    DECODE.get().clone()
+/// `decodeFieldCore `defaultFacets (decodeFacets LeanLib.facetKind)` over the field's projection.
+#[lean_obj::lean_export("Lake.instDecodeFieldLeanLibConfigMkStr1", boxed)]
+pub fn inst_decode_field_lean_lib_config_default_facets(n: &Name) -> Obj {
+    decode_field_core_pap(
+        Obj::boxed(0),
+        Obj::boxed(0),
+        name_lit("defaultFacets"),
+        decode_facets_pap(name_lit("lean_lib")).into_obj(),
+        crate::config::lean_lib_config::default_facets_proj(n),
+    )
+    .into_obj()
 }
 
 /// `Lake.instDecodeFieldLeanLibConfigMkStr1_1 n`, the `roots` field's decoder: `⟨decodeRoots⟩`.
@@ -2059,9 +2034,9 @@ pub fn inst_decode_toml_option_lam_0(decode: Obj, v: Obj, es: Obj) -> Obj {
 }
 
 /// `instance : DecodeToml (Target α) := ⟨(Target.mk <$> PartialBuildKey.decodeToml ·)⟩`'s method
-/// (Lake/Load/Toml.lean; `instDecodeTomlTarget._redArg._lam_0`): the key decoded; a `Target` has
+/// (Lake/Load/Toml.lean; `instDecodeTomlTarget._lam_0`): the key decoded; a `Target` has
 /// one field, so it is represented as its key.
-#[lean_obj::lean_export("Lake.instDecodeTomlTarget._redArg._lam_0")]
+#[lean_obj::lean_export("Lake.instDecodeTomlTarget._lam_0")]
 pub fn inst_decode_toml_target_lam_0(v: Obj, es: Obj) -> Obj {
     partial_build_key_decode_toml_o(v, es)
 }
@@ -2083,7 +2058,7 @@ pub mod lean_consts {
         pap fn p_l_lake_decodetablevalue_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_decodeTableValue" / 4;
         pap fn p_l_lake_decodetoml_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_decodeToml" / 4;
         pap fn p_l_lake_instdecodetomloption_redarg_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_instDecodeTomlOption___redArg___lam__0" / 3;
-        pap fn p_l_lake_instdecodetomltarget_redarg_lam_0_0() -> lean_obj::closure::Closure = "l_Lake_instDecodeTomlTarget___redArg___lam__0" / 2;
+        pap fn p_l_lake_instdecodetomltarget_lam_0_0() -> lean_obj::closure::Closure = "l_Lake_instDecodeTomlTarget___lam__0" / 2;
         pap fn p_l_lake_lakeconfig_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_LakeConfig_decodeToml" / 2;
         pap fn p_l_lake_leanconfig_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_LeanConfig_decodeToml" / 2;
         pap fn p_l_lake_toml_value_decodearray_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_Toml_Value_decodeArray" / 4;
@@ -2115,7 +2090,6 @@ pub mod lean_consts {
         pub static G_L_LAKE_LEANCONFIG_MORESERVEROPTIONS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_moreServerOptions___proj";
         pub static G_L_LAKE_LEANCONFIG_PLATFORMINDEPENDENT_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_platformIndependent___proj";
         pub static G_L_LAKE_LEANCONFIG_PLUGINS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_plugins___proj";
-        pub static G_L_LAKE_LEANCONFIG_PRECOMPILEIMPORTS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_precompileImports___proj";
         pub static G_L_LAKE_LEANCONFIG_REQUIRESMODULESYSTEM_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_requiresModuleSystem___proj";
         pub static G_L_LAKE_LEANCONFIG_WEAKLEANARGS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_weakLeanArgs___proj";
         pub static G_L_LAKE_LEANCONFIG_WEAKLEANCARGS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_weakLeancArgs___proj";
@@ -2343,18 +2317,12 @@ pub mod lean_consts {
         let v488_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v487_x_3.clone(), v487_x_2.clone(), v487_x_1.clone()));
         let v488_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_15();
         let v490_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v488_x_3.clone(), v488_x_2.clone(), v488_x_1.clone());
-        let v489_x_1 = G_L_LAKE_LEANCONFIG_PRECOMPILEIMPORTS_PROJ.get().clone();
-        let v489_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_72();
-        let v489_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_13();
-        let v490_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v489_x_3.clone(), v489_x_2.clone(), v489_x_1.clone()));
-        let v490_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_13();
-        let v492_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v490_x_3.clone(), v490_x_2.clone(), v490_x_1.clone());
         let v491_x_1 = G_L_LAKE_LEANCONFIG_DYNLIBS_PROJ.get().clone();
         let v491_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_57();
         let v491_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_11();
         let v492_x_2 = obj(p_l_lake_decodefieldcore_boxed_5(boxed(0), boxed(0), v491_x_3.clone(), v491_x_2.clone(), v491_x_1.clone()));
         let v492_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_11();
-        let v494_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v492_x_3.clone(), v492_x_2.clone(), v492_x_1.clone());
+        let v494_x_1 = f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(v492_x_3.clone(), v492_x_2.clone(), v490_x_1.clone());
         let v493_x_1 = G_L_LAKE_LEANCONFIG_PLUGINS_PROJ.get().clone();
         let v493_x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_57();
         let v493_x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_9();
@@ -2379,10 +2347,6 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_11 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_11" = {
         let x_1 = s("dynlibs");
-        f_l_lean_name_mkstr1(x_1.clone())
-    } }
-    lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_13 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_13" = {
-        let x_1 = s("precompileImports");
         f_l_lean_name_mkstr1(x_1.clone())
     } }
     lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_15 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_15" = {
@@ -2451,7 +2415,7 @@ pub mod lean_consts {
         f_l_lean_name_mkstr1(x_1.clone())
     } }
     lean_obj::lean_const! { pub(crate) c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_57 "_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_57" = {
-        let v440_x_1 = obj(p_l_lake_instdecodetomltarget_redarg_lam_0_0());
+        let v440_x_1 = obj(p_l_lake_instdecodetomltarget_lam_0_0());
         let x_1 = obj(p_l_lake_toml_value_decodearray_2(boxed(0), v440_x_1.clone()));
         obj(p_l_lake_decodetoml_2(boxed(0), x_1.clone()))
     } }

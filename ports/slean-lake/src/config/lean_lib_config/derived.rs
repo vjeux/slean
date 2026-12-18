@@ -55,11 +55,10 @@ pub fn lake_inst_inhabited_lean_lib_config_default<A1: lean_obj::Value>(x_1: A1)
     let x_13: lean_obj::Obj = K_L_LAKE_INSTINHABITEDLEANLIBCONFIG_DEFAULT___CLOSED__3.get().clone();
     let x_14: lean_obj::Obj = K_L_LAKE_INSTINHABITEDLEANLIBCONFIG_DEFAULT___CLOSED__4.get().clone();
     let mut x_15: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_3.clone(), x_4.clone(), x_7.clone(), x_10.clone(),
-        x_11.clone(), x_13.clone(), x_13.clone(), x_14.clone(), x_2.clone()], 4).finish();
+        x_11.clone(), x_13.clone(), x_13.clone(), x_14.clone(), x_2.clone()], 3).finish();
     x_15.make_mut().expect("a new constructor").set_u8(0, x_12);
     x_15.make_mut().expect("a new constructor").set_u8(1, x_12);
     x_15.make_mut().expect("a new constructor").set_u8(2, x_12);
-    x_15.make_mut().expect("a new constructor").set_u8(3, x_12);
     x_15
 }
 /// `Lake.instInhabitedLeanLibConfig.default._lam_0`: a derived instance of a parametric type (its IR, straight-line).

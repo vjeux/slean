@@ -59,7 +59,6 @@ pub fn lean_lib_config_fields() -> lean_obj::Obj {
         "libPrefixOnWindows",
         "needs",
         "extraDepTargets",
-        "precompileLibrary",
         "precompileModules",
         "defaultFacets",
         "nativeFacets",
@@ -87,55 +86,50 @@ pub fn lean_lib_config_inst_config_info() -> lean_obj::Obj {
 }
 
 // ----- What `configuration` generates for each field: its `ConfigProj` of get, set, modify and
-// default closures (`<field>._proj`; `_proj._redArg` with the library's name erased, which every
-// field's projection but `roots` ignores), over the exported closures below (see `lean_config`).
+// default closures (`<field>._proj name`, of the library's name, which every field's projection
+// but `roots` ignores), over the exported closures below (see `lean_config`).
 
 use crate::config::lean_config::config_proj_fn;
 
 config_proj_fn! {
-    /// `Lake.LeanLibConfig.srcDir._proj._redArg`.
-    #[lean_obj::lean_export("Lake.LeanLibConfig.srcDir._proj._redArg", world, boxed)] src_dir_proj: src_dir_get = "l_Lake_LeanLibConfig_srcDir___proj___redArg___lam__0___boxed", src_dir_set = "l_Lake_LeanLibConfig_srcDir___proj___redArg___lam__1", src_dir_modify = "l_Lake_LeanLibConfig_srcDir___proj___redArg___lam__2", src_dir_default = "l_Lake_LeanLibConfig_srcDir___proj___redArg___lam__3___boxed";
+    /// `Lake.LeanLibConfig.srcDir._proj name`.
+    #[lean_obj::lean_export("Lake.LeanLibConfig.srcDir._proj", boxed)] src_dir_proj(_name: &Name): src_dir_get = "l_Lake_LeanLibConfig_srcDir___proj___lam__0___boxed", src_dir_set = "l_Lake_LeanLibConfig_srcDir___proj___lam__1", src_dir_modify = "l_Lake_LeanLibConfig_srcDir___proj___lam__2", src_dir_default = "l_Lake_LeanLibConfig_srcDir___proj___lam__3___boxed";
 }
 config_proj_fn! {
-    /// `Lake.LeanLibConfig.globs._proj._redArg`.
-    #[lean_obj::lean_export("Lake.LeanLibConfig.globs._proj._redArg", world, boxed)] globs_proj: globs_get = "l_Lake_LeanLibConfig_globs___proj___redArg___lam__0___boxed", globs_set = "l_Lake_LeanLibConfig_globs___proj___redArg___lam__1", globs_modify = "l_Lake_LeanLibConfig_globs___proj___redArg___lam__2", globs_default = "l_Lake_LeanLibConfig_globs___proj___redArg___lam__3";
+    /// `Lake.LeanLibConfig.globs._proj name`.
+    #[lean_obj::lean_export("Lake.LeanLibConfig.globs._proj", boxed)] globs_proj(_name: &Name): globs_get = "l_Lake_LeanLibConfig_globs___proj___lam__0___boxed", globs_set = "l_Lake_LeanLibConfig_globs___proj___lam__1", globs_modify = "l_Lake_LeanLibConfig_globs___proj___lam__2", globs_default = "l_Lake_LeanLibConfig_globs___proj___lam__3";
 }
 config_proj_fn! {
-    /// `Lake.LeanLibConfig.libName._proj._redArg`.
-    #[lean_obj::lean_export("Lake.LeanLibConfig.libName._proj._redArg", world, boxed)] lib_name_proj: lib_name_get = "l_Lake_LeanLibConfig_libName___proj___redArg___lam__0___boxed", lib_name_set = "l_Lake_LeanLibConfig_libName___proj___redArg___lam__1", lib_name_modify = "l_Lake_LeanLibConfig_libName___proj___redArg___lam__2", lib_name_default = "l_Lake_LeanLibConfig_libName___proj___redArg___lam__3___boxed";
+    /// `Lake.LeanLibConfig.libName._proj name`.
+    #[lean_obj::lean_export("Lake.LeanLibConfig.libName._proj", boxed)] lib_name_proj(_name: &Name): lib_name_get = "l_Lake_LeanLibConfig_libName___proj___lam__0___boxed", lib_name_set = "l_Lake_LeanLibConfig_libName___proj___lam__1", lib_name_modify = "l_Lake_LeanLibConfig_libName___proj___lam__2", lib_name_default = "l_Lake_LeanLibConfig_libName___proj___lam__3___boxed";
 }
 config_proj_fn! {
-    /// `Lake.LeanLibConfig.libPrefixOnWindows._proj._redArg`.
-    #[lean_obj::lean_export("Lake.LeanLibConfig.libPrefixOnWindows._proj._redArg", world, boxed)] lib_prefix_on_windows_proj: lib_prefix_on_windows_get = "l_Lake_LeanLibConfig_libPrefixOnWindows___proj___redArg___lam__0___boxed", lib_prefix_on_windows_set = "l_Lake_LeanLibConfig_libPrefixOnWindows___proj___redArg___lam__1___boxed", lib_prefix_on_windows_modify = "l_Lake_LeanLibConfig_libPrefixOnWindows___proj___redArg___lam__2", lib_prefix_on_windows_default = "l_Lake_LeanLibConfig_libPrefixOnWindows___proj___redArg___lam__3___boxed";
+    /// `Lake.LeanLibConfig.libPrefixOnWindows._proj name`.
+    #[lean_obj::lean_export("Lake.LeanLibConfig.libPrefixOnWindows._proj", boxed)] lib_prefix_on_windows_proj(_name: &Name): lib_prefix_on_windows_get = "l_Lake_LeanLibConfig_libPrefixOnWindows___proj___lam__0___boxed", lib_prefix_on_windows_set = "l_Lake_LeanLibConfig_libPrefixOnWindows___proj___lam__1___boxed", lib_prefix_on_windows_modify = "l_Lake_LeanLibConfig_libPrefixOnWindows___proj___lam__2", lib_prefix_on_windows_default = "l_Lake_LeanLibConfig_libPrefixOnWindows___proj___lam__3___boxed";
 }
 config_proj_fn! {
-    /// `Lake.LeanLibConfig.needs._proj._redArg`.
-    #[lean_obj::lean_export("Lake.LeanLibConfig.needs._proj._redArg", world, boxed)] needs_proj: needs_get = "l_Lake_LeanLibConfig_needs___proj___redArg___lam__0___boxed", needs_set = "l_Lake_LeanLibConfig_needs___proj___redArg___lam__1", needs_modify = "l_Lake_LeanLibConfig_needs___proj___redArg___lam__2", needs_default = "l_Lake_LeanLibConfig_needs___proj___redArg___lam__3___boxed";
+    /// `Lake.LeanLibConfig.needs._proj name`.
+    #[lean_obj::lean_export("Lake.LeanLibConfig.needs._proj", boxed)] needs_proj(_name: &Name): needs_get = "l_Lake_LeanLibConfig_needs___proj___lam__0___boxed", needs_set = "l_Lake_LeanLibConfig_needs___proj___lam__1", needs_modify = "l_Lake_LeanLibConfig_needs___proj___lam__2", needs_default = "l_Lake_LeanLibConfig_needs___proj___lam__3___boxed";
 }
 config_proj_fn! {
-    /// `Lake.LeanLibConfig.extraDepTargets._proj._redArg`.
-    #[lean_obj::lean_export("Lake.LeanLibConfig.extraDepTargets._proj._redArg", world, boxed)] extra_dep_targets_proj: extra_dep_targets_get = "l_Lake_LeanLibConfig_extraDepTargets___proj___redArg___lam__0___boxed", extra_dep_targets_set = "l_Lake_LeanLibConfig_extraDepTargets___proj___redArg___lam__1", extra_dep_targets_modify = "l_Lake_LeanLibConfig_extraDepTargets___proj___redArg___lam__2", extra_dep_targets_default = "l_Lake_LeanLibConfig_extraDepTargets___proj___redArg___lam__3___boxed";
+    /// `Lake.LeanLibConfig.extraDepTargets._proj name`.
+    #[lean_obj::lean_export("Lake.LeanLibConfig.extraDepTargets._proj", boxed)] extra_dep_targets_proj(_name: &Name): extra_dep_targets_get = "l_Lake_LeanLibConfig_extraDepTargets___proj___lam__0___boxed", extra_dep_targets_set = "l_Lake_LeanLibConfig_extraDepTargets___proj___lam__1", extra_dep_targets_modify = "l_Lake_LeanLibConfig_extraDepTargets___proj___lam__2", extra_dep_targets_default = "l_Lake_LeanLibConfig_extraDepTargets___proj___lam__3___boxed";
 }
 config_proj_fn! {
-    /// `Lake.LeanLibConfig.precompileLibrary._proj._redArg` (the flags share
-    /// `libPrefixOnWindows`'s default).
-    #[lean_obj::lean_export("Lake.LeanLibConfig.precompileLibrary._proj._redArg", world, boxed)] precompile_library_proj: precompile_library_get = "l_Lake_LeanLibConfig_precompileLibrary___proj___redArg___lam__0___boxed", precompile_library_set = "l_Lake_LeanLibConfig_precompileLibrary___proj___redArg___lam__1___boxed", precompile_library_modify = "l_Lake_LeanLibConfig_precompileLibrary___proj___redArg___lam__2", precompile_library_default = "l_Lake_LeanLibConfig_libPrefixOnWindows___proj___redArg___lam__3___boxed";
+    /// `Lake.LeanLibConfig.precompileModules._proj name`.
+    #[lean_obj::lean_export("Lake.LeanLibConfig.precompileModules._proj", boxed)] precompile_modules_proj(_name: &Name): precompile_modules_get = "l_Lake_LeanLibConfig_precompileModules___proj___lam__0___boxed", precompile_modules_set = "l_Lake_LeanLibConfig_precompileModules___proj___lam__1___boxed", precompile_modules_modify = "l_Lake_LeanLibConfig_precompileModules___proj___lam__2", precompile_modules_default = "l_Lake_LeanLibConfig_libPrefixOnWindows___proj___lam__3___boxed";
 }
 config_proj_fn! {
-    /// `Lake.LeanLibConfig.precompileModules._proj._redArg`.
-    #[lean_obj::lean_export("Lake.LeanLibConfig.precompileModules._proj._redArg", world, boxed)] precompile_modules_proj: precompile_modules_get = "l_Lake_LeanLibConfig_precompileModules___proj___redArg___lam__0___boxed", precompile_modules_set = "l_Lake_LeanLibConfig_precompileModules___proj___redArg___lam__1___boxed", precompile_modules_modify = "l_Lake_LeanLibConfig_precompileModules___proj___redArg___lam__2", precompile_modules_default = "l_Lake_LeanLibConfig_libPrefixOnWindows___proj___redArg___lam__3___boxed";
+    /// `Lake.LeanLibConfig.defaultFacets._proj name`.
+    #[lean_obj::lean_export("Lake.LeanLibConfig.defaultFacets._proj", boxed)] default_facets_proj(_name: &Name): default_facets_get = "l_Lake_LeanLibConfig_defaultFacets___proj___lam__0___boxed", default_facets_set = "l_Lake_LeanLibConfig_defaultFacets___proj___lam__1", default_facets_modify = "l_Lake_LeanLibConfig_defaultFacets___proj___lam__2", default_facets_default = "l_Lake_LeanLibConfig_defaultFacets___proj___lam__3___boxed";
 }
 config_proj_fn! {
-    /// `Lake.LeanLibConfig.defaultFacets._proj._redArg`.
-    #[lean_obj::lean_export("Lake.LeanLibConfig.defaultFacets._proj._redArg", world, boxed)] default_facets_proj: default_facets_get = "l_Lake_LeanLibConfig_defaultFacets___proj___redArg___lam__0___boxed", default_facets_set = "l_Lake_LeanLibConfig_defaultFacets___proj___redArg___lam__1", default_facets_modify = "l_Lake_LeanLibConfig_defaultFacets___proj___redArg___lam__2", default_facets_default = "l_Lake_LeanLibConfig_defaultFacets___proj___redArg___lam__3___boxed";
+    /// `Lake.LeanLibConfig.allowImportAll._proj name`.
+    #[lean_obj::lean_export("Lake.LeanLibConfig.allowImportAll._proj", boxed)] allow_import_all_proj(_name: &Name): allow_import_all_get = "l_Lake_LeanLibConfig_allowImportAll___proj___lam__0___boxed", allow_import_all_set = "l_Lake_LeanLibConfig_allowImportAll___proj___lam__1___boxed", allow_import_all_modify = "l_Lake_LeanLibConfig_allowImportAll___proj___lam__2", allow_import_all_default = "l_Lake_LeanLibConfig_libPrefixOnWindows___proj___lam__3___boxed";
 }
 config_proj_fn! {
-    /// `Lake.LeanLibConfig.allowImportAll._proj._redArg`.
-    #[lean_obj::lean_export("Lake.LeanLibConfig.allowImportAll._proj._redArg", world, boxed)] allow_import_all_proj: allow_import_all_get = "l_Lake_LeanLibConfig_allowImportAll___proj___redArg___lam__0___boxed", allow_import_all_set = "l_Lake_LeanLibConfig_allowImportAll___proj___redArg___lam__1___boxed", allow_import_all_modify = "l_Lake_LeanLibConfig_allowImportAll___proj___redArg___lam__2", allow_import_all_default = "l_Lake_LeanLibConfig_libPrefixOnWindows___proj___redArg___lam__3___boxed";
-}
-config_proj_fn! {
-    /// `Lake.LeanLibConfig.toLeanConfig._proj._redArg`: the parent configuration.
-    #[lean_obj::lean_export("Lake.LeanLibConfig.toLeanConfig._proj._redArg", world, boxed)] to_lean_config_proj: to_lean_config_get = "l_Lake_LeanLibConfig_toLeanConfig___proj___redArg___lam__0___boxed", to_lean_config_set = "l_Lake_LeanLibConfig_toLeanConfig___proj___redArg___lam__1", to_lean_config_modify = "l_Lake_LeanLibConfig_toLeanConfig___proj___redArg___lam__2", to_lean_config_default = "l_Lake_LeanLibConfig_toLeanConfig___proj___redArg___lam__3___boxed";
+    /// `Lake.LeanLibConfig.toLeanConfig._proj name`: the parent configuration.
+    #[lean_obj::lean_export("Lake.LeanLibConfig.toLeanConfig._proj", boxed)] to_lean_config_proj(_name: &Name): to_lean_config_get = "l_Lake_LeanLibConfig_toLeanConfig___proj___lam__0___boxed", to_lean_config_set = "l_Lake_LeanLibConfig_toLeanConfig___proj___lam__1", to_lean_config_modify = "l_Lake_LeanLibConfig_toLeanConfig___proj___lam__2", to_lean_config_default = "l_Lake_LeanLibConfig_toLeanConfig___proj___lam__3___boxed";
 }
 
 lean_obj::import! {
@@ -158,33 +152,31 @@ pub fn roots_proj(name: Name) -> Obj {
 
 /// The `LeanLibConfig` fields' closures: objects `toLeanConfig` 0, `srcDir` 1, `roots` 2,
 /// `globs` 3, `libName` 4, `needs` 5, `extraDepTargets` 6, `defaultFacets` 7 (`nativeFacets` 8);
-/// bytes `libPrefixOnWindows` 0, `precompileLibrary` 1, `precompileModules` 2,
-/// `allowImportAll` 3.
+/// bytes `libPrefixOnWindows` 0, `precompileModules` 1, `allowImportAll` 2.
 pub mod lean_lib_config_lams {
     use crate::config::lean_config::{obj_field_lams, u8_field_lams};
     use lean_obj::{LArray, LString, Obj, Value};
 
-    obj_field_lams!("LeanLibConfig.toLeanConfig": #[lean_obj::lean_export("Lake.LeanLibConfig.toLeanConfig._proj._redArg._lam_0", boxed)] to_lean_config_get, #[lean_obj::lean_export("Lake.LeanLibConfig.toLeanConfig._proj._redArg._lam_1")] to_lean_config_set, #[lean_obj::lean_export("Lake.LeanLibConfig.toLeanConfig._proj._redArg._lam_2")] to_lean_config_modify = 0);
-    obj_field_lams!("LeanLibConfig.srcDir": #[lean_obj::lean_export("Lake.LeanLibConfig.srcDir._proj._redArg._lam_0", boxed)] src_dir_get, #[lean_obj::lean_export("Lake.LeanLibConfig.srcDir._proj._redArg._lam_1")] src_dir_set, #[lean_obj::lean_export("Lake.LeanLibConfig.srcDir._proj._redArg._lam_2")] src_dir_modify = 1);
+    obj_field_lams!("LeanLibConfig.toLeanConfig": #[lean_obj::lean_export("Lake.LeanLibConfig.toLeanConfig._proj._lam_0", boxed)] to_lean_config_get, #[lean_obj::lean_export("Lake.LeanLibConfig.toLeanConfig._proj._lam_1")] to_lean_config_set, #[lean_obj::lean_export("Lake.LeanLibConfig.toLeanConfig._proj._lam_2")] to_lean_config_modify = 0);
+    obj_field_lams!("LeanLibConfig.srcDir": #[lean_obj::lean_export("Lake.LeanLibConfig.srcDir._proj._lam_0", boxed)] src_dir_get, #[lean_obj::lean_export("Lake.LeanLibConfig.srcDir._proj._lam_1")] src_dir_set, #[lean_obj::lean_export("Lake.LeanLibConfig.srcDir._proj._lam_2")] src_dir_modify = 1);
     obj_field_lams!("LeanLibConfig.roots": #[lean_obj::lean_export("Lake.LeanLibConfig.roots._proj._lam_0", boxed)] roots_get, #[lean_obj::lean_export("Lake.LeanLibConfig.roots._proj._lam_1")] roots_set, #[lean_obj::lean_export("Lake.LeanLibConfig.roots._proj._lam_2")] roots_modify = 2);
-    obj_field_lams!("LeanLibConfig.globs": #[lean_obj::lean_export("Lake.LeanLibConfig.globs._proj._redArg._lam_0", boxed)] globs_get, #[lean_obj::lean_export("Lake.LeanLibConfig.globs._proj._redArg._lam_1")] globs_set, #[lean_obj::lean_export("Lake.LeanLibConfig.globs._proj._redArg._lam_2")] globs_modify = 3);
-    obj_field_lams!("LeanLibConfig.libName": #[lean_obj::lean_export("Lake.LeanLibConfig.libName._proj._redArg._lam_0", boxed)] lib_name_get, #[lean_obj::lean_export("Lake.LeanLibConfig.libName._proj._redArg._lam_1")] lib_name_set, #[lean_obj::lean_export("Lake.LeanLibConfig.libName._proj._redArg._lam_2")] lib_name_modify = 4);
-    obj_field_lams!("LeanLibConfig.needs": #[lean_obj::lean_export("Lake.LeanLibConfig.needs._proj._redArg._lam_0", boxed)] needs_get, #[lean_obj::lean_export("Lake.LeanLibConfig.needs._proj._redArg._lam_1")] needs_set, #[lean_obj::lean_export("Lake.LeanLibConfig.needs._proj._redArg._lam_2")] needs_modify = 5);
-    obj_field_lams!("LeanLibConfig.extraDepTargets": #[lean_obj::lean_export("Lake.LeanLibConfig.extraDepTargets._proj._redArg._lam_0", boxed)] extra_dep_targets_get, #[lean_obj::lean_export("Lake.LeanLibConfig.extraDepTargets._proj._redArg._lam_1")] extra_dep_targets_set, #[lean_obj::lean_export("Lake.LeanLibConfig.extraDepTargets._proj._redArg._lam_2")] extra_dep_targets_modify = 6);
-    obj_field_lams!("LeanLibConfig.defaultFacets": #[lean_obj::lean_export("Lake.LeanLibConfig.defaultFacets._proj._redArg._lam_0", boxed)] default_facets_get, #[lean_obj::lean_export("Lake.LeanLibConfig.defaultFacets._proj._redArg._lam_1")] default_facets_set, #[lean_obj::lean_export("Lake.LeanLibConfig.defaultFacets._proj._redArg._lam_2")] default_facets_modify = 7);
-    u8_field_lams!("LeanLibConfig.libPrefixOnWindows": #[lean_obj::lean_export("Lake.LeanLibConfig.libPrefixOnWindows._proj._redArg._lam_0", boxed)] lib_prefix_on_windows_get, #[lean_obj::lean_export("Lake.LeanLibConfig.libPrefixOnWindows._proj._redArg._lam_1", boxed)] lib_prefix_on_windows_set, #[lean_obj::lean_export("Lake.LeanLibConfig.libPrefixOnWindows._proj._redArg._lam_2")] lib_prefix_on_windows_modify = 0);
-    u8_field_lams!("LeanLibConfig.precompileLibrary": #[lean_obj::lean_export("Lake.LeanLibConfig.precompileLibrary._proj._redArg._lam_0", boxed)] precompile_library_get, #[lean_obj::lean_export("Lake.LeanLibConfig.precompileLibrary._proj._redArg._lam_1", boxed)] precompile_library_set, #[lean_obj::lean_export("Lake.LeanLibConfig.precompileLibrary._proj._redArg._lam_2")] precompile_library_modify = 1);
-    u8_field_lams!("LeanLibConfig.precompileModules": #[lean_obj::lean_export("Lake.LeanLibConfig.precompileModules._proj._redArg._lam_0", boxed)] precompile_modules_get, #[lean_obj::lean_export("Lake.LeanLibConfig.precompileModules._proj._redArg._lam_1", boxed)] precompile_modules_set, #[lean_obj::lean_export("Lake.LeanLibConfig.precompileModules._proj._redArg._lam_2")] precompile_modules_modify = 2);
-    u8_field_lams!("LeanLibConfig.allowImportAll": #[lean_obj::lean_export("Lake.LeanLibConfig.allowImportAll._proj._redArg._lam_0", boxed)] allow_import_all_get, #[lean_obj::lean_export("Lake.LeanLibConfig.allowImportAll._proj._redArg._lam_1", boxed)] allow_import_all_set, #[lean_obj::lean_export("Lake.LeanLibConfig.allowImportAll._proj._redArg._lam_2")] allow_import_all_modify = 3);
+    obj_field_lams!("LeanLibConfig.globs": #[lean_obj::lean_export("Lake.LeanLibConfig.globs._proj._lam_0", boxed)] globs_get, #[lean_obj::lean_export("Lake.LeanLibConfig.globs._proj._lam_1")] globs_set, #[lean_obj::lean_export("Lake.LeanLibConfig.globs._proj._lam_2")] globs_modify = 3);
+    obj_field_lams!("LeanLibConfig.libName": #[lean_obj::lean_export("Lake.LeanLibConfig.libName._proj._lam_0", boxed)] lib_name_get, #[lean_obj::lean_export("Lake.LeanLibConfig.libName._proj._lam_1")] lib_name_set, #[lean_obj::lean_export("Lake.LeanLibConfig.libName._proj._lam_2")] lib_name_modify = 4);
+    obj_field_lams!("LeanLibConfig.needs": #[lean_obj::lean_export("Lake.LeanLibConfig.needs._proj._lam_0", boxed)] needs_get, #[lean_obj::lean_export("Lake.LeanLibConfig.needs._proj._lam_1")] needs_set, #[lean_obj::lean_export("Lake.LeanLibConfig.needs._proj._lam_2")] needs_modify = 5);
+    obj_field_lams!("LeanLibConfig.extraDepTargets": #[lean_obj::lean_export("Lake.LeanLibConfig.extraDepTargets._proj._lam_0", boxed)] extra_dep_targets_get, #[lean_obj::lean_export("Lake.LeanLibConfig.extraDepTargets._proj._lam_1")] extra_dep_targets_set, #[lean_obj::lean_export("Lake.LeanLibConfig.extraDepTargets._proj._lam_2")] extra_dep_targets_modify = 6);
+    obj_field_lams!("LeanLibConfig.defaultFacets": #[lean_obj::lean_export("Lake.LeanLibConfig.defaultFacets._proj._lam_0", boxed)] default_facets_get, #[lean_obj::lean_export("Lake.LeanLibConfig.defaultFacets._proj._lam_1")] default_facets_set, #[lean_obj::lean_export("Lake.LeanLibConfig.defaultFacets._proj._lam_2")] default_facets_modify = 7);
+    u8_field_lams!("LeanLibConfig.libPrefixOnWindows": #[lean_obj::lean_export("Lake.LeanLibConfig.libPrefixOnWindows._proj._lam_0", boxed)] lib_prefix_on_windows_get, #[lean_obj::lean_export("Lake.LeanLibConfig.libPrefixOnWindows._proj._lam_1", boxed)] lib_prefix_on_windows_set, #[lean_obj::lean_export("Lake.LeanLibConfig.libPrefixOnWindows._proj._lam_2")] lib_prefix_on_windows_modify = 0);
+    u8_field_lams!("LeanLibConfig.precompileModules": #[lean_obj::lean_export("Lake.LeanLibConfig.precompileModules._proj._lam_0", boxed)] precompile_modules_get, #[lean_obj::lean_export("Lake.LeanLibConfig.precompileModules._proj._lam_1", boxed)] precompile_modules_set, #[lean_obj::lean_export("Lake.LeanLibConfig.precompileModules._proj._lam_2")] precompile_modules_modify = 1);
+    u8_field_lams!("LeanLibConfig.allowImportAll": #[lean_obj::lean_export("Lake.LeanLibConfig.allowImportAll._proj._lam_0", boxed)] allow_import_all_get, #[lean_obj::lean_export("Lake.LeanLibConfig.allowImportAll._proj._lam_1", boxed)] allow_import_all_set, #[lean_obj::lean_export("Lake.LeanLibConfig.allowImportAll._proj._lam_2")] allow_import_all_modify = 2);
 
     /// `LeanLibConfig.toLeanConfig`'s default: the default `LeanConfig`.
-    #[lean_obj::lean_export("Lake.LeanLibConfig.toLeanConfig._proj._redArg._lam_3", boxed)]
+    #[lean_obj::lean_export("Lake.LeanLibConfig.toLeanConfig._proj._lam_3", boxed)]
     pub fn to_lean_config_default(_cfg: &Obj) -> Obj {
         crate::config::lean_config::inst_inhabited_lean_config()
     }
 
     /// `LeanLibConfig.srcDir`'s default (`"."`).
-    #[lean_obj::lean_export("Lake.LeanLibConfig.srcDir._proj._redArg._lam_3", boxed)]
+    #[lean_obj::lean_export("Lake.LeanLibConfig.srcDir._proj._lam_3", boxed)]
     pub fn src_dir_default(_cfg: &Obj) -> Obj {
         LString::new(".").into_obj()
     }
@@ -196,7 +188,7 @@ pub mod lean_lib_config_lams {
     }
 
     /// `LeanLibConfig.globs`'s default (`roots.map Glob.one`; `Glob.one` is constructor 0).
-    #[lean_obj::lean_export("Lake.LeanLibConfig.globs._proj._redArg._lam_3")]
+    #[lean_obj::lean_export("Lake.LeanLibConfig.globs._proj._lam_3")]
     pub fn globs_default(cfg: Obj) -> Obj {
         let roots = cfg
             .ctor()
@@ -212,31 +204,31 @@ pub mod lean_lib_config_lams {
 
     /// `LeanLibConfig.libName`'s default in the projection (`""`: the name-dependent default is
     /// the structure instance's).
-    #[lean_obj::lean_export("Lake.LeanLibConfig.libName._proj._redArg._lam_3", boxed)]
+    #[lean_obj::lean_export("Lake.LeanLibConfig.libName._proj._lam_3", boxed)]
     pub fn lib_name_default(_cfg: &Obj) -> Obj {
         LString::new("").into_obj()
     }
 
     /// `LeanLibConfig.libPrefixOnWindows`'s default (`false`; also the other flags').
-    #[lean_obj::lean_export("Lake.LeanLibConfig.libPrefixOnWindows._proj._redArg._lam_3", boxed)]
+    #[lean_obj::lean_export("Lake.LeanLibConfig.libPrefixOnWindows._proj._lam_3", boxed)]
     pub fn lib_prefix_on_windows_default(_cfg: &Obj) -> u8 {
         0
     }
 
     /// `LeanLibConfig.needs`'s default (`#[]`).
-    #[lean_obj::lean_export("Lake.LeanLibConfig.needs._proj._redArg._lam_3", boxed)]
+    #[lean_obj::lean_export("Lake.LeanLibConfig.needs._proj._lam_3", boxed)]
     pub fn needs_default(_cfg: &Obj) -> Obj {
         LArray::<Obj>::new().into_obj()
     }
 
     /// `LeanLibConfig.extraDepTargets`'s default (`#[]`).
-    #[lean_obj::lean_export("Lake.LeanLibConfig.extraDepTargets._proj._redArg._lam_3", boxed)]
+    #[lean_obj::lean_export("Lake.LeanLibConfig.extraDepTargets._proj._lam_3", boxed)]
     pub fn extra_dep_targets_default(_cfg: &Obj) -> Obj {
         LArray::<Obj>::new().into_obj()
     }
 
     /// `LeanLibConfig.defaultFacets`'s default (`#[LeanLib.leanArtsFacet]`).
-    #[lean_obj::lean_export("Lake.LeanLibConfig.defaultFacets._proj._redArg._lam_3", boxed)]
+    #[lean_obj::lean_export("Lake.LeanLibConfig.defaultFacets._proj._lam_3", boxed)]
     pub fn default_facets_default(_cfg: &Obj) -> Obj {
         LArray::from_vec(vec![crate::build::facet_names::lean_lib_lean_arts_facet()]).into_obj()
     }
@@ -249,8 +241,8 @@ macro_rules! lib_inst_config_field {
     ($($(#[$doc:meta])* $f:ident = $proj:ident;)*) => {
         $(
             $(#[$doc])*
-            pub fn $f(_name: &Name) -> Obj {
-                $proj()
+            pub fn $f(name: &Name) -> Obj {
+                $proj(name)
             }
         )*
     };
@@ -258,27 +250,25 @@ macro_rules! lib_inst_config_field {
 
 lib_inst_config_field! {
     /// `Lake.LeanLibConfig.allowImportAll.instConfigField`.
-    #[lean_obj::lean_export("Lake.LeanLibConfig.allowImportAll.instConfigField", boxed, red_arg(void), red_arg_boxed)] allow_import_all_inst_config_field = allow_import_all_proj;
+    #[lean_obj::lean_export("Lake.LeanLibConfig.allowImportAll.instConfigField", boxed)] allow_import_all_inst_config_field = allow_import_all_proj;
     /// `Lake.LeanLibConfig.defaultFacets.instConfigField`.
-    #[lean_obj::lean_export("Lake.LeanLibConfig.defaultFacets.instConfigField", boxed, red_arg(void), red_arg_boxed)] default_facets_inst_config_field = default_facets_proj;
+    #[lean_obj::lean_export("Lake.LeanLibConfig.defaultFacets.instConfigField", boxed)] default_facets_inst_config_field = default_facets_proj;
     /// `Lake.LeanLibConfig.extraDepTargets.instConfigField`.
-    #[lean_obj::lean_export("Lake.LeanLibConfig.extraDepTargets.instConfigField", boxed, red_arg(void), red_arg_boxed)] extra_dep_targets_inst_config_field = extra_dep_targets_proj;
+    #[lean_obj::lean_export("Lake.LeanLibConfig.extraDepTargets.instConfigField", boxed)] extra_dep_targets_inst_config_field = extra_dep_targets_proj;
     /// `Lake.LeanLibConfig.globs.instConfigField`.
-    #[lean_obj::lean_export("Lake.LeanLibConfig.globs.instConfigField", boxed, red_arg(void), red_arg_boxed)] globs_inst_config_field = globs_proj;
+    #[lean_obj::lean_export("Lake.LeanLibConfig.globs.instConfigField", boxed)] globs_inst_config_field = globs_proj;
     /// `Lake.LeanLibConfig.libName.instConfigField`.
-    #[lean_obj::lean_export("Lake.LeanLibConfig.libName.instConfigField", boxed, red_arg(void), red_arg_boxed)] lib_name_inst_config_field = lib_name_proj;
+    #[lean_obj::lean_export("Lake.LeanLibConfig.libName.instConfigField", boxed)] lib_name_inst_config_field = lib_name_proj;
     /// `Lake.LeanLibConfig.libPrefixOnWindows.instConfigField`.
-    #[lean_obj::lean_export("Lake.LeanLibConfig.libPrefixOnWindows.instConfigField", boxed, red_arg(void), red_arg_boxed)] lib_prefix_on_windows_inst_config_field = lib_prefix_on_windows_proj;
+    #[lean_obj::lean_export("Lake.LeanLibConfig.libPrefixOnWindows.instConfigField", boxed)] lib_prefix_on_windows_inst_config_field = lib_prefix_on_windows_proj;
     /// `Lake.LeanLibConfig.needs.instConfigField`.
-    #[lean_obj::lean_export("Lake.LeanLibConfig.needs.instConfigField", boxed, red_arg(void), red_arg_boxed)] needs_inst_config_field = needs_proj;
-    /// `Lake.LeanLibConfig.precompileLibrary.instConfigField`.
-    #[lean_obj::lean_export("Lake.LeanLibConfig.precompileLibrary.instConfigField", boxed, red_arg(void), red_arg_boxed)] precompile_library_inst_config_field = precompile_library_proj;
+    #[lean_obj::lean_export("Lake.LeanLibConfig.needs.instConfigField", boxed)] needs_inst_config_field = needs_proj;
     /// `Lake.LeanLibConfig.precompileModules.instConfigField`.
-    #[lean_obj::lean_export("Lake.LeanLibConfig.precompileModules.instConfigField", boxed, red_arg(void), red_arg_boxed)] precompile_modules_inst_config_field = precompile_modules_proj;
+    #[lean_obj::lean_export("Lake.LeanLibConfig.precompileModules.instConfigField", boxed)] precompile_modules_inst_config_field = precompile_modules_proj;
     /// `Lake.LeanLibConfig.srcDir.instConfigField`.
-    #[lean_obj::lean_export("Lake.LeanLibConfig.srcDir.instConfigField", boxed, red_arg(void), red_arg_boxed)] src_dir_inst_config_field = src_dir_proj;
+    #[lean_obj::lean_export("Lake.LeanLibConfig.srcDir.instConfigField", boxed)] src_dir_inst_config_field = src_dir_proj;
     /// `Lake.LeanLibConfig.toLeanConfig.instConfigParent`.
-    #[lean_obj::lean_export("Lake.LeanLibConfig.toLeanConfig.instConfigParent", boxed, red_arg(void), red_arg_boxed)] to_lean_config_inst_config_parent = to_lean_config_proj;
+    #[lean_obj::lean_export("Lake.LeanLibConfig.toLeanConfig.instConfigParent", boxed)] to_lean_config_inst_config_parent = to_lean_config_proj;
 }
 
 /// `Lake.LeanLibConfig.roots.instConfigField name`: [`roots_proj`].

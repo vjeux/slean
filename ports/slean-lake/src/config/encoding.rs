@@ -34,7 +34,6 @@ lean_obj::import! {
     fn lake_lean_lib_config_lib_name_inst_config_field(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_LeanLibConfig_libName_instConfigField";
     fn lake_lean_lib_config_lib_prefix_on_windows_inst_config_field(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_LeanLibConfig_libPrefixOnWindows_instConfigField";
     fn lake_lean_lib_config_needs_inst_config_field(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_LeanLibConfig_needs_instConfigField";
-    fn lake_lean_lib_config_precompile_library_inst_config_field(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_LeanLibConfig_precompileLibrary_instConfigField";
     fn lake_lean_lib_config_precompile_modules_inst_config_field(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_LeanLibConfig_precompileModules_instConfigField";
     fn lake_lean_lib_config_roots_inst_config_field(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_LeanLibConfig_roots_instConfigField";
     fn lake_lean_lib_config_src_dir_inst_config_field(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_LeanLibConfig_srcDir_instConfigField";
@@ -47,7 +46,6 @@ lean_obj::import! {
     fn lake_package_config_build_dir_inst_config_field(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_PackageConfig_buildDir_instConfigField";
     fn lake_package_config_builtin_lint_inst_config_field(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_PackageConfig_builtinLint_instConfigField";
     fn lake_package_config_builtin_lint_q_inst_config_field(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_PackageConfig_builtinLint_x3f_instConfigField";
-    fn lake_package_config_checks_inst_config_field(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_PackageConfig_checks_instConfigField";
     fn lake_package_config_description_inst_config_field(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_PackageConfig_description_instConfigField";
     fn lake_package_config_enable_artifact_cache_inst_config_field(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_PackageConfig_enableArtifactCache_instConfigField";
     fn lake_package_config_enable_artifact_cache_q_inst_config_field(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lake_PackageConfig_enableArtifactCache_x3f_instConfigField";
@@ -148,7 +146,6 @@ lean_obj::global! {
     pub static LAKE_LEAN_CONFIG_MORE_SERVER_OPTIONS_INST_CONFIG_FIELD: lean_obj::Obj = "l_Lake_LeanConfig_moreServerOptions_instConfigField";
     pub static LAKE_LEAN_CONFIG_PLATFORM_INDEPENDENT_INST_CONFIG_FIELD: lean_obj::Obj = "l_Lake_LeanConfig_platformIndependent_instConfigField";
     pub static LAKE_LEAN_CONFIG_PLUGINS_INST_CONFIG_FIELD: lean_obj::Obj = "l_Lake_LeanConfig_plugins_instConfigField";
-    pub static LAKE_LEAN_CONFIG_PRECOMPILE_IMPORTS_INST_CONFIG_FIELD: lean_obj::Obj = "l_Lake_LeanConfig_precompileImports_instConfigField";
     pub static LAKE_LEAN_CONFIG_REQUIRES_MODULE_SYSTEM_INST_CONFIG_FIELD: lean_obj::Obj = "l_Lake_LeanConfig_requiresModuleSystem_instConfigField";
     pub static LAKE_LEAN_CONFIG_WEAK_LEAN_ARGS_INST_CONFIG_FIELD: lean_obj::Obj = "l_Lake_LeanConfig_weakLeanArgs_instConfigField";
     pub static LAKE_LEAN_CONFIG_WEAK_LEANC_ARGS_INST_CONFIG_FIELD: lean_obj::Obj = "l_Lake_LeanConfig_weakLeancArgs_instConfigField";
@@ -745,25 +742,6 @@ struct LeanConfig {
     )]
     platform_independent: (),
     #[lake(
-        get = rt::scalar_u8(&cfg, 2),
-        field = LAKE_LEAN_CONFIG_PRECOMPILE_IMPORTS_INST_CONFIG_FIELD,
-        decl = d(
-            enc = LEAN_ENC_INST_TO_LEAN_BOOL_MK_STR1,
-            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_bool_dec_eq_boxed())),
-        ),
-        toml = d(
-            enc = toml_enc_inst_encode_field_of_to_toml(
-                _,
-                _,
-                &rt::name("precompileImports"),
-                &LAKE_INST_TO_TOML_BOOL,
-            ),
-            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_bool_dec_eq_boxed())),
-        ),
-        decode = set(dec = LAKE_TOML_VALUE_INST_DECODE_TOML_BOOL),
-    )]
-    precompile_imports: (),
-    #[lake(
         get = rt::field(&cfg, 11),
         decl = not_empty(
             enc = lean_enc_inst_to_lean_array_mk_str1(_, lean_enc_inst_to_lean_target_mk_str1(_)),
@@ -798,7 +776,7 @@ struct LeanConfig {
     )]
     plugins: (),
     #[lake(
-        get = rt::scalar_u8(&cfg, 3),
+        get = rt::scalar_u8(&cfg, 2),
         field = LAKE_LEAN_CONFIG_REQUIRES_MODULE_SYSTEM_INST_CONFIG_FIELD,
         decl = d(
             enc = LEAN_ENC_INST_TO_LEAN_BOOL_MK_STR1,
@@ -817,7 +795,7 @@ struct LeanConfig {
     )]
     requires_module_system: (),
     #[lake(
-        get = rt::scalar_u8(&cfg, 4),
+        get = rt::scalar_u8(&cfg, 3),
         field = LAKE_LEAN_CONFIG_ALLOW_NON_MODULES_INST_CONFIG_FIELD,
         decl = d(
             enc = LEAN_ENC_INST_TO_LEAN_BOOL_MK_STR1,
@@ -1026,25 +1004,6 @@ struct LeanLibConfig {
     extra_dep_targets: (),
     #[lake(
         get = rt::scalar_u8(&cfg, 1),
-        field = lake_lean_lib_config_precompile_library_inst_config_field(&x_1.clone()),
-        decl = d(
-            enc = LEAN_ENC_INST_TO_LEAN_BOOL_MK_STR1,
-            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_bool_dec_eq_boxed())),
-        ),
-        toml = d(
-            enc = toml_enc_inst_encode_field_of_to_toml(
-                _,
-                _,
-                &rt::name("precompileLibrary"),
-                &LAKE_INST_TO_TOML_BOOL,
-            ),
-            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_bool_dec_eq_boxed())),
-        ),
-        decode = set(dec = LAKE_TOML_VALUE_INST_DECODE_TOML_BOOL),
-    )]
-    precompile_library: (),
-    #[lake(
-        get = rt::scalar_u8(&cfg, 2),
         field = lake_lean_lib_config_precompile_modules_inst_config_field(&x_1.clone()),
         decl = d(
             enc = LEAN_ENC_INST_TO_LEAN_BOOL_MK_STR1,
@@ -1080,7 +1039,7 @@ struct LeanLibConfig {
     )]
     default_facets: (),
     #[lake(
-        get = rt::scalar_u8(&cfg, 3),
+        get = rt::scalar_u8(&cfg, 2),
         field = lake_lean_lib_config_allow_import_all_inst_config_field(&x_1.clone()),
         decl = d(
             enc = LEAN_ENC_INST_TO_LEAN_BOOL_MK_STR1,
@@ -1626,32 +1585,6 @@ struct LeanLibConfig {
     )]
     platform_independent: (),
     #[lake(
-        get = rt::scalar_u8(&(rt::field(&cfg, 0)), 2),
-        field = lake_inst_config_field_of_config_parent(
-            _,
-            _,
-            &rt::name("precompileImports"),
-            _,
-            lake_lean_lib_config_to_lean_config_inst_config_parent(&x_1.clone()),
-            LAKE_LEAN_CONFIG_PRECOMPILE_IMPORTS_INST_CONFIG_FIELD,
-        ),
-        decl = d(
-            enc = LEAN_ENC_INST_TO_LEAN_BOOL_MK_STR1,
-            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_bool_dec_eq_boxed())),
-        ),
-        toml = d(
-            enc = toml_enc_inst_encode_field_of_to_toml(
-                _,
-                _,
-                &rt::name("precompileImports"),
-                &LAKE_INST_TO_TOML_BOOL,
-            ),
-            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_bool_dec_eq_boxed())),
-        ),
-        decode = set(dec = LAKE_TOML_VALUE_INST_DECODE_TOML_BOOL),
-    )]
-    precompile_imports: (),
-    #[lake(
         get = rt::field(&(rt::field(&cfg, 0)), 11),
         decl = not_empty(
             enc = lean_enc_inst_to_lean_array_mk_str1(_, lean_enc_inst_to_lean_target_mk_str1(_)),
@@ -1700,7 +1633,7 @@ struct LeanLibConfig {
     )]
     plugins: (),
     #[lake(
-        get = rt::scalar_u8(&(rt::field(&cfg, 0)), 3),
+        get = rt::scalar_u8(&(rt::field(&cfg, 0)), 2),
         field = lake_inst_config_field_of_config_parent(
             _,
             _,
@@ -1726,7 +1659,7 @@ struct LeanLibConfig {
     )]
     requires_module_system: (),
     #[lake(
-        get = rt::scalar_u8(&(rt::field(&cfg, 0)), 4),
+        get = rt::scalar_u8(&(rt::field(&cfg, 0)), 3),
         field = lake_inst_config_field_of_config_parent(
             _,
             _,
@@ -2435,32 +2368,6 @@ struct LeanExeConfig {
     )]
     platform_independent: (),
     #[lake(
-        get = rt::scalar_u8(&(rt::field(&cfg, 0)), 2),
-        field = lake_inst_config_field_of_config_parent(
-            _,
-            _,
-            &rt::name("precompileImports"),
-            _,
-            lake_lean_exe_config_to_lean_config_inst_config_parent(&x_1.clone()),
-            LAKE_LEAN_CONFIG_PRECOMPILE_IMPORTS_INST_CONFIG_FIELD,
-        ),
-        decl = d(
-            enc = LEAN_ENC_INST_TO_LEAN_BOOL_MK_STR1,
-            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_bool_dec_eq_boxed())),
-        ),
-        toml = d(
-            enc = toml_enc_inst_encode_field_of_to_toml(
-                _,
-                _,
-                &rt::name("precompileImports"),
-                &LAKE_INST_TO_TOML_BOOL,
-            ),
-            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_bool_dec_eq_boxed())),
-        ),
-        decode = set(dec = LAKE_TOML_VALUE_INST_DECODE_TOML_BOOL),
-    )]
-    precompile_imports: (),
-    #[lake(
         get = rt::field(&(rt::field(&cfg, 0)), 11),
         decl = not_empty(
             enc = lean_enc_inst_to_lean_array_mk_str1(_, lean_enc_inst_to_lean_target_mk_str1(_)),
@@ -2509,7 +2416,7 @@ struct LeanExeConfig {
     )]
     plugins: (),
     #[lake(
-        get = rt::scalar_u8(&(rt::field(&cfg, 0)), 3),
+        get = rt::scalar_u8(&(rt::field(&cfg, 0)), 2),
         field = lake_inst_config_field_of_config_parent(
             _,
             _,
@@ -2535,7 +2442,7 @@ struct LeanExeConfig {
     )]
     requires_module_system: (),
     #[lake(
-        get = rt::scalar_u8(&(rt::field(&cfg, 0)), 4),
+        get = rt::scalar_u8(&(rt::field(&cfg, 0)), 3),
         field = lake_inst_config_field_of_config_parent(
             _,
             _,
@@ -2722,17 +2629,13 @@ struct WorkspaceConfig {
 #[allow(dead_code)]
 #[derive(lean_obj_macros::LakeConfig)]
 #[lake(
-    export(
-        mk_decl_fields(boxed, red_arg(x2, x3)),
-        to_toml(boxed, red_arg(x1, x2, x3)),
-        decode_toml(boxed)
-    ),
+    export(mk_decl_fields(boxed), to_toml(boxed)),
     config = "Lake.PackageConfig"
 )]
 #[lake(mk_decl_fields(x_1: &lean_types::init::prelude::Name, x_2: &lean_types::init::prelude::Name, cfg: Obj, acc: lean_obj::LArray<lean_types::init::prelude::TSyntax>))]
 #[lake(to_toml(x_1: &lean_types::init::prelude::Name, x_2: lean_types::init::prelude::Name, cfg: Obj, acc: Obj))]
 #[lake(named(inst = LAKE_INST_TO_TOML_NAME, value = x_2.clone()))]
-#[lake(decode_toml(x_1: &lean_types::init::prelude::Name, x_2: &lean_types::init::prelude::Name, t: lean_obj::Obj, es: lean_obj::LArray<lean_obj::Obj>))]
+#[lake(decode_toml(x_1: lean_types::init::prelude::Name, x_2: lean_types::init::prelude::Name, t: lean_obj::Obj, es: lean_obj::LArray<lean_obj::Obj>))]
 #[lake(empty = lake_package_config_inst_empty_collection(&x_1.clone(), &x_2.clone()))]
 struct PackageConfig {
     #[lake(
@@ -3608,30 +3511,6 @@ struct PackageConfig {
     )]
     builtin_lint_q: (),
     #[lake(
-        get = rt::field(&cfg, 27),
-        field = lake_package_config_checks_inst_config_field(&x_1.clone(), &x_2.clone()),
-        decl = d(
-            enc = lean_enc_inst_to_lean_array_mk_str1(
-                _,
-                lean_enc_inst_to_lean_of_quote(_, &rt::name("term"), &LEAN_INST_QUOTE_NAME_MK_STR1),
-            ),
-            eq = array_inst_beq(_, LEAN_NAME_INST_BEQ),
-        ),
-        toml = d(
-            enc = toml_enc_inst_encode_field_of_to_toml(
-                _,
-                _,
-                &rt::name("checks"),
-                &lake_inst_to_toml_array(_, LAKE_INST_TO_TOML_NAME),
-            ),
-            eq = array_inst_beq(_, LEAN_NAME_INST_BEQ),
-        ),
-        decode =
-            set(dec =
-                lake_toml_value_inst_decode_toml_array(_, LAKE_TOML_VALUE_INST_DECODE_TOML_NAME)),
-    )]
-    checks: (),
-    #[lake(
         get = rt::scalar_u8(&cfg, 6),
         field = lake_package_config_fixed_toolchain_inst_config_field(&x_1.clone(), &x_2.clone()),
         decl = d(
@@ -4204,32 +4083,6 @@ struct PackageConfig {
     )]
     platform_independent: (),
     #[lake(
-        get = rt::scalar_u8(&(rt::field(&cfg, 1)), 2),
-        field = lake_inst_config_field_of_config_parent(
-            _,
-            _,
-            &rt::name("precompileImports"),
-            _,
-            lake_package_config_to_lean_config_inst_config_parent(&x_1.clone(), &x_2.clone()),
-            LAKE_LEAN_CONFIG_PRECOMPILE_IMPORTS_INST_CONFIG_FIELD,
-        ),
-        decl = d(
-            enc = LEAN_ENC_INST_TO_LEAN_BOOL_MK_STR1,
-            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_bool_dec_eq_boxed())),
-        ),
-        toml = d(
-            enc = toml_enc_inst_encode_field_of_to_toml(
-                _,
-                _,
-                &rt::name("precompileImports"),
-                &LAKE_INST_TO_TOML_BOOL,
-            ),
-            eq = inst_beq_of_decidable_eq(_, lean_obj::Value::into_obj(pap_bool_dec_eq_boxed())),
-        ),
-        decode = set(dec = LAKE_TOML_VALUE_INST_DECODE_TOML_BOOL),
-    )]
-    precompile_imports: (),
-    #[lake(
         get = rt::field(&(rt::field(&cfg, 1)), 11),
         decl = not_empty(
             enc = lean_enc_inst_to_lean_array_mk_str1(_, lean_enc_inst_to_lean_target_mk_str1(_)),
@@ -4278,7 +4131,7 @@ struct PackageConfig {
     )]
     plugins: (),
     #[lake(
-        get = rt::scalar_u8(&(rt::field(&cfg, 1)), 3),
+        get = rt::scalar_u8(&(rt::field(&cfg, 1)), 2),
         field = lake_inst_config_field_of_config_parent(
             _,
             _,
@@ -4304,7 +4157,7 @@ struct PackageConfig {
     )]
     requires_module_system: (),
     #[lake(
-        get = rt::scalar_u8(&(rt::field(&cfg, 1)), 4),
+        get = rt::scalar_u8(&(rt::field(&cfg, 1)), 3),
         field = lake_inst_config_field_of_config_parent(
             _,
             _,
