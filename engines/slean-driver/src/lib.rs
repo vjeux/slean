@@ -170,6 +170,9 @@ fn shim_objects(args: &[String]) -> Result<(), String> {
 
 /// The `slean` binary's `main` (the multi-call `lean`, spec 004 FR26).
 pub fn main() {
+    // spec 010 FR49: the descriptor table sized while the process has one thread (a table its
+    // threads share grows only after an RCU grace period, seconds on a loaded machine)
+    slean_rt::startup::reserve_fd_table();
     // spec 010 FR38: glibc's heap tuned before anything allocates much
     slean_rt::alloc::tune_system_heap();
     // spec 035 FR8: a release whose Lean core is a store writes it into lib/lean on its first run,

@@ -1093,6 +1093,11 @@ pub unsafe fn fork_with_allocator() -> libc::pid_t {
     drop(pool);
     drop(segments);
     drop(abandoned);
+    if pid == 0 {
+        // spec 010 FR49: while the child has one thread, its descriptor table is sized as the
+        // driver sizes a new process's (a fork copies only what the open descriptors need).
+        crate::startup::reserve_fd_table();
+    }
     pid
 }
 
