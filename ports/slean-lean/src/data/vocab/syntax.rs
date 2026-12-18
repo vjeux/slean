@@ -1861,65 +1861,6 @@ pub mod rewrite_m_entries {
     }
 }
 
-/// `stx.eraseQuoteMacroScopes`: the macro scopes that syntax quotations add to identifiers erased
-/// (`rewriteBottomUp`), e.g. so that syntax a quotation built can be suggested as source text. An
-/// identifier created from a name that already had macro scopes, such as an inaccessible name in a
-/// proof state, keeps them: its raw value contains `@`.
-pub fn erase_quote_macro_scopes(
-    stx: &lean_types::init::prelude::Syntax,
-) -> lean_types::init::prelude::Syntax {
-    use lean_types::init::prelude::{Syntax, SyntaxApi as _, SyntaxView};
-    match stx.view() {
-        SyntaxView::Ident {
-            info,
-            raw_val,
-            val,
-            preresolved,
-        } => {
-            if substring_contains(raw_val, '@') {
-                stx.clone()
-            } else {
-                Syntax::ident(
-                    info.clone(),
-                    raw_val.clone(),
-                    slean_init::core_data::init::prelude::name_erase_macro_scopes(val),
-                    preresolved.clone(),
-                )
-            }
-        }
-        SyntaxView::Node { info, kind, args } => Syntax::node(
-            info.clone(),
-            kind.clone(),
-            LArray::from_vec(args.iter().map(erase_quote_macro_scopes).collect()),
-        ),
-        _ => stx.clone(),
-    }
-}
-
-/// `s.contains c` for a raw substring: whether `c` occurs between its two positions.
-fn substring_contains(s: &lean_types::init::prelude::SubstringRaw, c: char) -> bool {
-    let v = s.view();
-    let (b, e) = (
-        v.start_pos.byte_idx().to_u64(),
-        v.stop_pos.byte_idx().to_u64(),
-    );
-    let text = v.str.as_str();
-    match (b, e) {
-        (Some(b), Some(e)) if b < e => text
-            .get(b as usize..(e as usize).min(text.len()))
-            .is_some_and(|t| t.contains(c)),
-        _ => false,
-    }
-}
-
-/// `Syntax.eraseQuoteMacroScopes stx`.
-#[lean_obj::lean_export("Lean.Syntax.eraseQuoteMacroScopes")]
-pub fn erase_quote_macro_scopes_entry(
-    stx: lean_types::init::prelude::Syntax,
-) -> lean_types::init::prelude::Syntax {
-    erase_quote_macro_scopes(&stx)
-}
-
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
 #[path = "syntax/derived.rs"]
 pub mod derived;
