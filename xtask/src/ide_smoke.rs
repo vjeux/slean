@@ -900,6 +900,17 @@ unsafe def main (args : List String) : IO Unit := do
   let data ← mkModuleData env
   IO.println s!\"{data.entries.filterMap fun (n, _) => if n == `orderA || n == `orderB then some n else none}\"
 ";
+/// A module whose `initialize` makes an `IO.Ref` (the covering rule's steps, spec 011 FR32).
+const REF_BASE: &str = "initialize ref : IO.Ref (Array Nat) ← IO.mkRef #[]\n";
+
+/// A module whose `initialize` pushes to [`REF_BASE`]'s reference.
+const REF_DECL: &str = "import RefBase\n\ninitialize ref.modify (·.push 1)\n";
+
+/// A file importing [`REF_DECL`].
+const REF_M: &str = "import RefDecl\n\n#eval (1 : Nat)\n";
+
+/// A file importing only [`REF_BASE`]: an error when the reference holds what [`REF_DECL`] pushed.
+const REF_USE: &str = "import RefBase\n\n#eval show IO Unit from do\n  let xs ← ref.get\n  unless xs.isEmpty do throw <| IO.userError s!\"leaked: {xs}\"\n";
 
 /// spec 011 FR31: a `module` importing Lean privately, whose image becomes a base of
 /// [`FLAGGED_IMPORT`]'s modules.
@@ -1123,6 +1134,53 @@ fn env_session(bin: &Path, dir: &Path, timeout: Duration) -> Vec<Step> {
                 ));
             }
             Ok("the import's module data lists its extensions in its own modules' order".into())
+        },
+    );
+    // spec 011 FR32's covering rule, spec 042 FR2: the language server's worker for a file whose
+    // imports lack a module whose initializers ran in the zygote (for an earlier file's import, which
+    // the zygote made too) runs fresh. `UseRef` imports only `RefBase`, whose `initialize` makes an
+    // `IO.Ref`; after `MRef` (importing `RefDecl`, whose `initialize` pushes to it) was checked, it
+    // still finds it empty, as alone. Red first: "leaked: #[1]".
+    step(
+        &mut steps,
+        "env: a smaller closure in the language server",
+        || {
+            std::fs::write(dir.join("RefBase.lean"), REF_BASE).map_err(|e| e.to_string())?;
+            std::fs::write(dir.join("RefDecl.lean"), REF_DECL).map_err(|e| e.to_string())?;
+            lean(&["-o", "out/RefBase.olean", "RefBase.lean"])?;
+            lean(&["-o", "out/RefDecl.olean", "RefDecl.lean"])?;
+            let env = [("LEAN_PATH".to_string(), out.to_string_lossy().into_owned())];
+            let log = dir.join("server-closures.log");
+            let mut lsp = Lsp::start(bin, &[], dir, &env, Some(&log))?;
+            let mut diags: Vec<(Option<u64>, Value)> = Vec::new();
+            let r = (|| -> Result<Value, String> {
+                let root = format!("file://{}", dir.display());
+                let id = lsp.request(
+                    "initialize",
+                    json!({"processId": null, "rootUri": root, "capabilities": {}}),
+                )?;
+                answer(&mut lsp, id, "", Instant::now() + timeout, &mut diags)?;
+                lsp.notify("initialized", json!({}))?;
+                let mut check = |name: &str, text: &str| -> Result<Value, String> {
+                    let uri = format!("file://{}", dir.join(name).display());
+                    lsp.notify(
+                        "textDocument/didOpen",
+                        json!({"textDocument": {"uri": uri, "languageId": "lean4", "version": 1, "text": text}}),
+                    )?;
+                    wait_version(&mut lsp, &uri, 1, timeout, &mut diags)
+                };
+                check("MRef.lean", REF_M)?;
+                // The zygote makes `MRef`'s import after its worker did.
+                std::thread::sleep(Duration::from_secs(3));
+                check("UseRef.lean", REF_USE)
+            })();
+            let _ = lsp.shutdown(Duration::from_secs(5));
+            let d = r?;
+            let (errors, _, _, _) = severities(&d);
+            if errors != 0 {
+                return Err(format!("UseRef.lean after MRef.lean: {d}"));
+            }
+            Ok("a file importing fewer modules than the zygote's checked fresh".into())
         },
     );
     // spec 011 FR32: `importModules` goes through the environment loader: an import again is the

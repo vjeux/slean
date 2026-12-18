@@ -269,8 +269,32 @@ fn run_worker(args: &[String], cwd: &Path, sock: &Path, zygote: &Path) -> i32 {
     // zygote, which makes it too for the workers it forks afterwards.
     let zygote = zygote.to_path_buf();
     slean_lean::elab::import::set_preload_hook(Box::new(move |args| send_preload(&zygote, args)));
+    // spec 011 FR32: the file's header must hold every module whose initializers ran in the zygote
+    // (an import it made for another file): otherwise the file would see what they did to
+    // process-wide state (a package's `IO.Ref`s), and the worker ends at once for its shim to run
+    // it fresh. Once the header is covered, the shim needs no restart.
+    let sock = sock.to_path_buf();
+    slean_lean::elab::import::set_import_hook(Box::new(move |env| {
+        if slean_lean::compiler_ir::compiler::init_attr::foreign_inits_of(env).is_some() {
+            // At once (`IO.Process.forceExit`): the stream locks `exit`'s flush takes are held by
+            // the thread reading the worker's input, and nothing the worker wrote is owed to its
+            // client.
+            slean_rt::io::lean_io_force_exit(RUN_FRESH);
+        }
+        if let Ok(mut s) = UnixStream::connect(&sock) {
+            let _ = s.write_all(COVERED);
+        }
+    }));
     slean_rt::startup::run_shell(args)
 }
+
+/// The exit code of a worker whose header lacks a module whose initializers ran in the zygote
+/// (spec 011 FR32): its shim runs the worker fresh, its input so far replayed.
+const RUN_FRESH: u8 = 75;
+
+/// The tag of the connection a worker makes to its shim once its header holds every module whose
+/// initializers ran in the zygote: the shim forgets the input it kept for a restart.
+const COVERED: &[u8] = b"c";
 
 fn answer(mut conn: &UnixStream, v: serde_json::Value) {
     let _ = writeln!(conn, "{v}");
@@ -305,7 +329,46 @@ fn shim_with(zygote: &Path, args: &[String]) -> Option<i32> {
     control.read_line(&mut line).ok()?;
     let first: serde_json::Value = serde_json::from_str(&line).ok()?;
     first.get("pid")?.as_i64()?;
-    Some(relay(listener, control))
+    let (status, journal) = relay(listener, control);
+    // spec 011 FR32: a worker whose header the zygote's imports did not let it check ended before
+    // anything but its header's import: it runs again, fresh, on the input it had read.
+    match journal {
+        Some(input) if status == i32::from(RUN_FRESH) => Some(run_fresh(args, &input)),
+        _ => Some(status),
+    }
+}
+
+/// `lean <args>` as a process of its own (not forked from the zygote): `input` first on its
+/// standard input, then the shim's, and its standard output and error the shim's; its exit code.
+fn run_fresh(args: &[String], input: &[u8]) -> i32 {
+    use std::process::{Command, Stdio};
+    let Ok(exe) = std::env::current_exe() else {
+        return 1;
+    };
+    let Ok(mut child) = Command::new(exe)
+        .args(args)
+        .env_remove(ENV)
+        .stdin(Stdio::piped())
+        .spawn()
+    else {
+        return 1;
+    };
+    let Some(mut stdin) = child.stdin.take() else {
+        return 1;
+    };
+    let input = input.to_vec();
+    // The worker's input: what the first one read, then the shim's own, until either ends.
+    std::thread::spawn(move || {
+        if stdin.write_all(&input).is_ok() {
+            let _ = std::io::copy(&mut std::io::stdin().lock(), &mut stdin);
+        }
+    });
+    match child.wait() {
+        Ok(st) => st.code().unwrap_or_else(|| {
+            128 + std::os::unix::process::ExitStatusExt::signal(&st).unwrap_or(9)
+        }),
+        Err(_) => 1,
+    }
 }
 
 /// The shim's socket: next to the zygote's, named after this process.
@@ -325,8 +388,10 @@ impl Drop for RemoveOnDrop {
 
 /// The shim's relay: its stdin to the worker's first connection, that connection to its stdout,
 /// the second to its stderr, until the zygote tells how the worker ended and both connections
-/// are drained; the worker's exit code (128 + its signal when killed).
-fn relay(listener: UnixListener, mut control: BufReader<UnixStream>) -> i32 {
+/// are drained; the worker's exit code (128 + its signal when killed), and the input the worker
+/// read, kept until the worker said its header was covered ([`COVERED`]).
+fn relay(listener: UnixListener, mut control: BufReader<UnixStream>) -> (i32, Option<Vec<u8>>) {
+    let mut journal: Option<Vec<u8>> = Some(Vec::new());
     let mut io: Option<UnixStream> = None;
     let mut err: Option<UnixStream> = None;
     let mut stdin_open = true;
@@ -376,6 +441,7 @@ fn relay(listener: UnixListener, mut control: BufReader<UnixStream>) -> i32 {
                 match &tag {
                     b"o" => io = Some(s),
                     b"e" => err = Some(s),
+                    t if t == COVERED => journal = None,
                     _ => {}
                 }
             }
@@ -426,6 +492,9 @@ fn relay(listener: UnixListener, mut control: BufReader<UnixStream>) -> i32 {
                     let _ = s.shutdown(std::net::Shutdown::Write);
                 }
                 Ok(n) => {
+                    if let Some(j) = journal.as_mut() {
+                        j.extend_from_slice(&buf[..n]);
+                    }
                     if s.write_all(&buf[..n]).is_err() {
                         stdin_open = false;
                     }
@@ -433,7 +502,7 @@ fn relay(listener: UnixListener, mut control: BufReader<UnixStream>) -> i32 {
             }
         }
     }
-    status.unwrap_or(1)
+    (status.unwrap_or(1), journal)
 }
 
 #[cfg(test)]

@@ -147,13 +147,51 @@ pub fn import_modules_persistent(
     )
 }
 
+/// [`import_modules_with_image_core`], its environment then given to the import hook
+/// ([`set_import_hook`]), once.
+pub(crate) fn import_modules_with_image(
+    imports: LArray<Import>,
+    opts: Options,
+    trust_level: u32,
+    plugins: LArray<Plugin>,
+    leak_env: bool,
+    level: u8,
+    arts: Obj,
+) -> Result<LeanEnvironment, IoError> {
+    let env =
+        import_modules_with_image_core(imports, opts, trust_level, plugins, leak_env, level, arts)?;
+    let hook = IMPORT_HOOK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .take();
+    if let Some(hook) = hook {
+        hook(&env);
+    }
+    Ok(env)
+}
+
+/// What a process does with the environment of its next import: a worker forked from the language
+/// server's zygote checks that its header's modules hold every module whose initializers ran in its
+/// process (spec 011 FR32's covering rule, spec 042 FR2).
+pub type ImportHook = Box<dyn FnOnce(&LeanEnvironment) + Send>;
+
+static IMPORT_HOOK: std::sync::Mutex<Option<ImportHook>> = std::sync::Mutex::new(None);
+
+/// spec 011 FR32: `hook` gets the environment of the next import this process makes through the
+/// environment loader, once.
+pub fn set_import_hook(hook: ImportHook) {
+    *IMPORT_HOOK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(hook);
+}
+
 /// `importModulesWithImage imports opts trustLevel plugins leakEnv level arts` (private, from
 /// lean-patches 0040; the level is `OLeanLevel`'s index): `importModules (loadExts := true)`, the
 /// environment mapped back from slean's heap image cache when an identical import was saved
 /// earlier and offered to it otherwise. Only persistent environments (`leakEnv`, with initializer
 /// execution on) are cached; on a hit the imported modules' initializers still run. Every such
 /// import comes here, `importModules`' included (spec 011 FR32).
-pub(crate) fn import_modules_with_image(
+fn import_modules_with_image_core(
     imports: LArray<Import>,
     opts: Options,
     trust_level: u32,
@@ -1718,12 +1756,58 @@ pub fn preload_import(args: Obj) -> Result<bool, IoError> {
     if frozen_get(key).is_some() {
         return Ok(false);
     }
+    // spec 011 FR32: the zygote keeps one line of imports, each holding the modules of every one
+    // before it: an import whose modules lack one whose initializers ran here is not made (the
+    // workers forked afterwards would see what those initializers did; a worker importing it runs
+    // fresh), so that the workers whose imports cover the zygote's still share its imports.
+    let closure = import_closure(&imports, level, &arts)?;
+    if crate::compiler_ir::compiler::init_attr::foreign_inits(&|m| closure.contains(m)).is_some() {
+        return Ok(false);
+    }
     let env =
         import_modules_with_image(imports, opts, trust_level, plugins, leak_env, level, arts)?;
     // Its lazily imported states stay lazy: each worker computes the ones it reads (computing all
     // of Mathlib's here would hold gigabytes no worker reads). Kept by the import (Tier 1).
     env.as_obj().freeze_persistent();
     Ok(true)
+}
+
+/// The modules an import of `imports` at `level` (with the artifacts `arts`) holds, by their names
+/// (`A.B`): `importModulesCore`'s walk of their files, without the import's initializers.
+fn import_closure(
+    imports: &LArray<Import>,
+    level: u8,
+    arts: &Obj,
+) -> Result<std::collections::HashSet<String>, IoError> {
+    use lean_types::lean::environment::ImportStateApi as _;
+    let st = lean_types::externs::init::system::st::prim_mk_ref::<Obj, _>(
+        lean_types::lean::environment::ImportState::mk(
+            slean_rt::containers::HashMapExt::empty(),
+            LArray::new(),
+        ),
+    );
+    crate::env::module_data::import_modules_core(
+        imports,
+        lean_types::lean::environment::OLeanLevel::from_repr(level),
+        arts.clone(),
+        level < 2,
+        false,
+        &st,
+    )?;
+    let s = lean_types::externs::init::system::st::r_ref_get_(&st);
+    let names = s
+        .module_names()
+        .iter()
+        .map(|n| {
+            slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), false)
+                .as_str()
+                .to_string()
+        })
+        .collect();
+    // The files' regions stay mapped for the import that follows, as the loader keeps its walk's.
+    std::mem::forget(s);
+    std::mem::forget(st);
+    Ok(names)
 }
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
