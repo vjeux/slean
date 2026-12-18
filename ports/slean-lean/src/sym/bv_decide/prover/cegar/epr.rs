@@ -1001,9 +1001,7 @@ lean_obj::import! {
 #[lean_obj::lean_export(
     "Lean.throwError._at_.Lean.Meta.Tactic.BVDecide.Cegar.checkEpr.spec_0",
     erased = [0],
-    boxed,
-    red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, void),
-    red_arg_boxed
+    boxed
 )]
 pub fn throw_error_check_epr(m: &mut lean_types::monad::MetaM<'_>, msg: MessageData) -> Res<Obj> {
     crate::meta::imports::throw_error_meta(m, msg)

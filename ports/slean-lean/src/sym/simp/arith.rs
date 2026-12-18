@@ -261,7 +261,7 @@ pub fn entry_simp_arith(
     disch: lean_obj::Obj,
     lhs_only: bool,
     distrib: bool,
-    max_char: lean_types::Option<Nat>,
+    max_char: &lean_types::Option<Nat>,
     e: Expr,
 ) -> Res<SResult> {
     simp_arith(d, disch, lhs_only, distrib, max_char.get().cloned(), e)
@@ -285,8 +285,8 @@ pub fn entry_simp_nat_sub(d: &mut SimpM<'_>, distrib: bool, e: Expr) -> Res<SRes
     "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isRelation",
     boxed
 )]
-pub fn entry_is_relation(e: Expr) -> bool {
-    is_relation(&e)
+pub fn entry_is_relation(e: &Expr) -> bool {
+    is_relation(e)
 }
 
 /// `cacheNormal e cd` (private).
@@ -312,9 +312,12 @@ pub fn entry_post_relation(
 }
 
 /// `isNatAddSucc? e` (private).
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isNatAddSucc?")]
-pub fn entry_is_nat_add_succ_q(e: Expr) -> lean_types::Option<lean_types::Prod<Expr, Nat>> {
-    match is_nat_add_succ_q(&e) {
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isNatAddSucc?",
+    boxed
+)]
+pub fn entry_is_nat_add_succ_q(e: &Expr) -> lean_types::Option<lean_types::Prod<Expr, Nat>> {
+    match is_nat_add_succ_q(e) {
         Some((a, k)) => lean_types::Option::some(lean_types::Prod::new(a, k)),
         None => lean_types::Option::none(),
     }
@@ -325,6 +328,6 @@ pub fn entry_is_nat_add_succ_q(e: Expr) -> lean_types::Option<lean_types::Prod<E
     "_private.Lean.Meta.Sym.Simp.Arith.0.Lean.Meta.Sym.Simp.isNatZero",
     boxed
 )]
-pub fn entry_is_nat_zero(e: Expr) -> bool {
-    is_nat_zero(&e)
+pub fn entry_is_nat_zero(e: &Expr) -> bool {
+    is_nat_zero(e)
 }

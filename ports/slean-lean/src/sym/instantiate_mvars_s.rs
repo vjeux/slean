@@ -94,9 +94,9 @@ pub fn instantiate_assigned_mvar_head_s_q(s: &mut SymM<'_>, e: &Expr) -> Res<Opt
 #[lean_obj::lean_export("Lean.Meta.Sym.instantiateAssignedMVarHeadS?", boxed)]
 pub fn entry_instantiate_assigned_mvar_head_s_q(
     s: &mut SymM<'_>,
-    e: &Expr,
+    e: Expr,
 ) -> Res<lean_types::Option<Expr>> {
     Ok(lean_types::Option::from_option(
-        instantiate_assigned_mvar_head_s_q(s, e)?,
+        instantiate_assigned_mvar_head_s_q(s, &e)?,
     ))
 }

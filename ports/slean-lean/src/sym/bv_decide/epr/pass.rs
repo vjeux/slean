@@ -708,9 +708,13 @@ pub fn epr_detect_run(m: &mut PreProcessM<'_>) -> Res<bool> {
 }
 
 /// `eprDetectPass._lam_0`: the pass's `run'`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.eprDetectPass._lam_0", boxed)]
-pub fn entry_epr_detect_run(m: &mut PreProcessM<'_>) -> Res<bool> {
-    epr_detect_run(m)
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.EPR.eprDetectPass._lam_0",
+    via = "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM",
+    boxed
+)]
+pub fn entry_epr_detect_run(m: &mut PreProcessM<'_>) -> Res<lean_obj::Obj> {
+    Ok(lean_obj::Obj::boxed(epr_detect_run(m)? as usize))
 }
 
 lean_obj::import! {

@@ -515,7 +515,7 @@ pub fn entry_push(b: &mut BvSolverM<'_>, bv_exprs: LArray<BVLogicalExpr>) -> Res
 }
 
 /// `BvSolverM.pop`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.BvSolverM.pop", boxed)]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.BvSolverM.pop", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn entry_pop(b: &mut BvSolverM<'_>) -> Res<()> {
     pop(b);
     Ok(())

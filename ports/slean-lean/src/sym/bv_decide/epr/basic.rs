@@ -118,8 +118,8 @@ pub fn entry_instantiate_parts(
 
 /// `QuantifiedFact.instantiate fact args`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.QuantifiedFact.instantiate", boxed)]
-pub fn entry_instantiate(s: &mut SymM<'_>, fact: &QuantifiedFact, args: &LArray<Expr>) -> Res<Hyp> {
-    instantiate(s, fact, args.as_slice())
+pub fn entry_instantiate(s: &mut SymM<'_>, fact: QuantifiedFact, args: &LArray<Expr>) -> Res<Hyp> {
+    instantiate(s, &fact, args.as_slice())
 }
 
 // ----- `SymM` lifts of the telescopes (`map2MetaM`): the binders opened in `MetaM`, then the

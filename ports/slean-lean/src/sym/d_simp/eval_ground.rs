@@ -1879,7 +1879,7 @@ pub fn eval_ground(
 // ----- C entries (the compiled signatures' argument forms)
 
 /// `evalGround config e`; v4.37's entry borrows `e` (spec 036 FR4).
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.evalGround", boxed, red_arg(x0 borrowed, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.evalGround", boxed, red_arg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_eval_ground(
     d: &mut DSimpM<'_>,
     config: &lean_types::lean::meta::sym::d_simp::eval_ground::EvalStepConfig,
@@ -1900,109 +1900,109 @@ pub fn entry_skip_if_unchanged(e: &Expr, result: &DResult) -> DResult {
 macro_rules! entry3 {
     ($(#[$name_lean:meta])* $name:ident, $f:ident) => {
         #[doc = concat!("`", stringify!($f), " α a b`.")]
-        $(#[$name_lean])* pub fn $name(d: &mut DSimpM<'_>, alpha: Expr, a: Expr, b: Expr) -> Res<DResult> {
-            $f(d, &alpha, &a, &b)
+        $(#[$name_lean])* pub fn $name(d: &mut DSimpM<'_>, alpha: &Expr, a: &Expr, b: &Expr) -> Res<DResult> {
+            $f(d, alpha, a, b)
         }
     };
 }
 macro_rules! entry2 {
     ($(#[$name_lean:meta])* $name:ident, $f:ident) => {
         #[doc = concat!("`", stringify!($f), " a b`.")]
-        $(#[$name_lean])* pub fn $name(d: &mut DSimpM<'_>, a: Expr, b: Expr) -> Res<DResult> {
-            $f(d, &a, &b)
+        $(#[$name_lean])* pub fn $name(d: &mut DSimpM<'_>, a: &Expr, b: &Expr) -> Res<DResult> {
+            $f(d, a, b)
         }
     };
 }
 macro_rules! entry1 {
     ($(#[$name_lean:meta])* $name:ident, $f:ident) => {
         #[doc = concat!("`", stringify!($f), " a`.")]
-        $(#[$name_lean])* pub fn $name(d: &mut DSimpM<'_>, a: Expr) -> Res<DResult> {
-            $f(d, &a)
+        $(#[$name_lean])* pub fn $name(d: &mut DSimpM<'_>, a: &Expr) -> Res<DResult> {
+            $f(d, a)
         }
     };
 }
 entry3!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalAdd", boxed, red_arg(x0, x1, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalAdd", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     entry_eval_add,
     eval_add
 );
 entry3!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalSub", boxed, red_arg(x0, x1, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalSub", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     entry_eval_sub,
     eval_sub
 );
 entry3!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalMul", boxed, red_arg(x0, x1, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalMul", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     entry_eval_mul,
     eval_mul
 );
 entry3!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalMod", boxed, red_arg(x0, x1, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalMod", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     entry_eval_mod,
     eval_mod
 );
 entry3!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalAnd", boxed, red_arg(x0, x1, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalAnd", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     entry_eval_and,
     eval_and
 );
 entry3!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalOr", boxed, red_arg(x0, x1, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalOr", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     entry_eval_or,
     eval_or
 );
 entry3!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalXOr", boxed, red_arg(x0, x1, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalXOr", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     entry_eval_xor,
     eval_xor
 );
 entry3!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBEq", boxed, red_arg(x0, x1, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBEq", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     entry_eval_beq,
     eval_beq
 );
 entry3!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBNe", boxed, red_arg(x0, x1, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBNe", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     entry_eval_bne,
     eval_bne
 );
 entry2!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalNeg", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalNeg", boxed, red_arg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     entry_eval_neg,
     eval_neg
 );
 entry2!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalComplement", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalComplement", boxed, red_arg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     entry_eval_complement,
     eval_complement
 );
 entry2!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInv", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInv", boxed, red_arg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     entry_eval_inv,
     eval_inv
 );
 entry2!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalIntGcd", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalIntGcd", boxed, red_arg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     entry_eval_int_gcd,
     eval_int_gcd
 );
 entry2!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalIntBMod", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalIntBMod", boxed, red_arg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     entry_eval_int_bmod,
     eval_int_bmod
 );
 entry2!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalIntBDiv", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalIntBDiv", boxed, red_arg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     entry_eval_int_bdiv,
     eval_int_bdiv
 );
 entry2!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecAppend", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecAppend", boxed, red_arg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     entry_eval_bitvec_append,
     eval_bitvec_append
 );
 entry2!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecCast", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecCast", boxed, red_arg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     entry_eval_bitvec_cast,
     eval_bitvec_cast
 );
@@ -2018,68 +2018,74 @@ pub fn entry_eval_bitvec_shift_left_zero_extend(
     eval_bitvec_shift_left_zero_extend(d, max_shift_left, a, m)
 }
 entry2!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecReplicate", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecReplicate", boxed, red_arg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     entry_eval_bitvec_replicate,
     eval_bitvec_replicate
 );
 entry2!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfInt", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfInt", boxed, red_arg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     entry_eval_bitvec_of_int,
     eval_bitvec_of_int
 );
 entry2!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfFin", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfFin", boxed, red_arg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     entry_eval_bitvec_of_fin,
     eval_bitvec_of_fin
 );
+/// `evalBitVecOfNat n a` (v4.37: `n` owned, `a` borrowed).
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfNat", boxed, red_arg(x0, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+pub fn entry_eval_bitvec_of_nat(d: &mut DSimpM<'_>, n: Expr, a: &Expr) -> Res<DResult> {
+    eval_bitvec_of_nat(d, &n, a)
+}
 entry2!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfNat", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-    entry_eval_bitvec_of_nat,
-    eval_bitvec_of_nat
-);
-entry2!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfNatClamp", boxed, red_arg(x0, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecOfNatClamp", boxed, red_arg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
     entry_eval_bitvec_of_nat_clamp,
     eval_bitvec_of_nat_clamp
 );
 entry1!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecAllOnes", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecAllOnes", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     entry_eval_bitvec_all_ones,
     eval_bitvec_all_ones
 );
 entry1!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecToNat", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecToNat", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     entry_eval_bitvec_to_nat,
     eval_bitvec_to_nat
 );
 entry1!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecToInt", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecToInt", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     entry_eval_bitvec_to_int,
     eval_bitvec_to_int
 );
 entry1!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecToFin", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecToFin", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     entry_eval_bitvec_to_fin,
     eval_bitvec_to_fin
 );
 
 /// `evalDiv e α a b`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalDiv", boxed, red_arg(x0 borrowed, x1, x2, x3, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
-pub fn entry_eval_div(d: &mut DSimpM<'_>, e: &Expr, alpha: Expr, a: Expr, b: Expr) -> Res<DResult> {
-    eval_div(d, e, &alpha, &a, &b)
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalDiv", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
+pub fn entry_eval_div(
+    d: &mut DSimpM<'_>,
+    e: &Expr,
+    alpha: &Expr,
+    a: &Expr,
+    b: &Expr,
+) -> Res<DResult> {
+    eval_div(d, e, alpha, a, b)
 }
 
 /// `evalPow maxExponent α β a b`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalPow", boxed, red_arg(x0 borrowed, x1, x2, x3, x4, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalPow", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x3 borrowed, x4 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
 pub fn entry_eval_pow(
     d: &mut DSimpM<'_>,
     max_exponent: &Nat,
-    alpha: Expr,
-    beta: Expr,
-    a: Expr,
-    b: Expr,
+    alpha: &Expr,
+    beta: &Expr,
+    a: &Expr,
+    b: &Expr,
 ) -> Res<DResult> {
-    eval_pow(d, max_exponent, &alpha, &beta, &a, &b)
+    eval_pow(d, max_exponent, alpha, beta, a, b)
 }
 
 /// `evalShift left maxShiftLeft α β a b` (v4.37: a left shift bounded by `maxShiftLeft`).
@@ -2097,67 +2103,67 @@ pub fn entry_eval_shift(
 }
 
 /// `evalLog2 a maxExponent`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalLog2", boxed, red_arg(x0, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
-pub fn entry_eval_log2(d: &mut DSimpM<'_>, a: Expr, max_exponent: &Nat) -> Res<DResult> {
-    eval_log2(d, &a, max_exponent)
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalLog2", boxed, red_arg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+pub fn entry_eval_log2(d: &mut DSimpM<'_>, a: &Expr, max_exponent: &Nat) -> Res<DResult> {
+    eval_log2(d, a, max_exponent)
 }
 
 /// `evalBitVecExtractLsb' start len a`.
-#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecExtractLsb'", boxed, red_arg(x0, x1, x2, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalBitVecExtractLsb'", boxed, red_arg(x0 borrowed, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn entry_eval_bitvec_extract_lsb_prime(
     d: &mut DSimpM<'_>,
-    start: Expr,
-    len: Expr,
-    a: Expr,
+    start: &Expr,
+    len: &Expr,
+    a: &Expr,
 ) -> Res<DResult> {
-    eval_bitvec_extract_lsb_prime(d, &start, &len, &a)
+    eval_bitvec_extract_lsb_prime(d, start, len, a)
 }
 
 macro_rules! entry_to_bitvec {
     ($(#[$name_lean:meta])* $name:ident, $ty:expr) => {
         #[doc = concat!("`eval", stringify!($ty), "ToBitVec a`.")]
-        $(#[$name_lean])* pub fn $name(d: &mut DSimpM<'_>, a: Expr) -> Res<DResult> {
-            eval_fixed_to_bitvec(d, $ty, &a)
+        $(#[$name_lean])* pub fn $name(d: &mut DSimpM<'_>, a: &Expr) -> Res<DResult> {
+            eval_fixed_to_bitvec(d, $ty, a)
         }
     };
 }
 entry_to_bitvec!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInt8ToBitVec", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInt8ToBitVec", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     entry_eval_int8_to_bitvec,
     I8
 );
 entry_to_bitvec!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInt16ToBitVec", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInt16ToBitVec", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     entry_eval_int16_to_bitvec,
     I16
 );
 entry_to_bitvec!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInt32ToBitVec", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInt32ToBitVec", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     entry_eval_int32_to_bitvec,
     I32
 );
 entry_to_bitvec!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInt64ToBitVec", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalInt64ToBitVec", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     entry_eval_int64_to_bitvec,
     I64
 );
 entry_to_bitvec!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalUInt8ToBitVec", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalUInt8ToBitVec", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     entry_eval_uint8_to_bitvec,
     U8
 );
 entry_to_bitvec!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalUInt16ToBitVec", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalUInt16ToBitVec", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     entry_eval_uint16_to_bitvec,
     U16
 );
 entry_to_bitvec!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalUInt32ToBitVec", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalUInt32ToBitVec", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     entry_eval_uint32_to_bitvec,
     U32
 );
 entry_to_bitvec!(
-    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalUInt64ToBitVec", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Meta.Sym.DSimp.EvalGround.0.Lean.Meta.Sym.DSimp.evalUInt64ToBitVec", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
     entry_eval_uint64_to_bitvec,
     U64
 );

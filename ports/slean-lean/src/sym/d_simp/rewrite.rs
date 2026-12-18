@@ -295,12 +295,12 @@ pub fn decls_to_dsimproc(
 }
 
 /// `Decls.addEntry decls entry`.
-#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.Decls.addEntry", boxed)]
+#[lean_obj::lean_export("Lean.Meta.Sym.DSimp.Decls.addEntry")]
 pub fn entry_decls_add_entry(
     decls: lean_types::lean::meta::sym::d_simp::rewrite::Decls,
-    entry: &lean_types::lean::meta::sym::d_simp::rewrite::Entry,
+    entry: lean_types::lean::meta::sym::d_simp::rewrite::Entry,
 ) -> lean_types::lean::meta::sym::d_simp::rewrite::Decls {
-    decls_add_entry(decls, entry)
+    decls_add_entry(decls, &entry)
 }
 
 /// `Decls.mkEntries declName`.

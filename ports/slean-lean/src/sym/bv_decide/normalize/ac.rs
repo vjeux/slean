@@ -461,14 +461,14 @@ pub fn entry_op_neutral_element(op: AcOp) -> Expr {
 
 /// `Op.isSameKind op op'`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Op.isSameKind", boxed)]
-pub fn entry_op_is_same_kind(op: &AcOp, e: Expr) -> bool {
-    op_of(op.clone()).is_same_kind(&e)
+pub fn entry_op_is_same_kind(op: &AcOp, e: &Expr) -> bool {
+    op_of(op.clone()).is_same_kind(e)
 }
 
 /// `Op.isSameKind op op'` (the operator unused).
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.Op.isSameKind._redArg", boxed)]
-pub fn entry_op_is_same_kind_red_arg(e: lean_obj::Obj) -> u8 {
-    Op::of_expr_q(&<Expr as lean_obj::Value>::from_obj(e)).is_some() as u8
+pub fn entry_op_is_same_kind_red_arg(e: &lean_obj::Obj) -> u8 {
+    Op::of_expr_q(<Expr as lean_obj::Value>::cast_ref(e)).is_some() as u8
 }
 
 /// `Op.instToMessageData._lam_0 op`: `m!"{toExpr op}"`.

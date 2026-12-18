@@ -176,15 +176,15 @@ pub fn entry_next(uf: &UnionFind, n: &Nat) -> Nat {
 
 /// `UnionFind.find! uf eqc`.
 #[lean_obj::lean_export("Lean.UnionFind.find!")]
-pub fn entry_find(uf: UnionFind, eqc: &Nat) -> lean_types::Prod<UnionFind, Nat> {
-    let (uf, r) = find(uf, idx(eqc));
+pub fn entry_find(uf: UnionFind, eqc: Nat) -> lean_types::Prod<UnionFind, Nat> {
+    let (uf, r) = find(uf, idx(&eqc));
     lean_types::Prod::new(uf, Nat::from_u64(r as u64))
 }
 
 /// `UnionFind.union! uf eqc1 eqc2`.
 #[lean_obj::lean_export("Lean.UnionFind.union!")]
-pub fn entry_union(uf: UnionFind, eqc1: &Nat, eqc2: &Nat) -> UnionFind {
-    union(uf, idx(eqc1), idx(eqc2))
+pub fn entry_union(uf: UnionFind, eqc1: Nat, eqc2: Nat) -> UnionFind {
+    union(uf, idx(&eqc1), idx(&eqc2))
 }
 
 /// `UnionFind.root! uf eqc`.
@@ -197,9 +197,9 @@ pub fn entry_root(uf: &UnionFind, eqc: &Nat) -> Nat {
 #[lean_obj::lean_export("Lean.UnionFind.checkEquiv!")]
 pub fn entry_check_equiv(
     uf: UnionFind,
-    eqc1: &Nat,
-    eqc2: &Nat,
+    eqc1: Nat,
+    eqc2: Nat,
 ) -> lean_types::Prod<UnionFind, lean_types::Boxed<bool>> {
-    let (uf, b) = check_equiv(uf, idx(eqc1), idx(eqc2));
+    let (uf, b) = check_equiv(uf, idx(&eqc1), idx(&eqc2));
     lean_types::Prod::new(uf, lean_types::Boxed::new(b))
 }

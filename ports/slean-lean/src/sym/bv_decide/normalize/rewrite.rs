@@ -331,7 +331,9 @@ fn rewrite_rules_body(
 #[lean_obj::lean_export(
     "Lean.Meta.Tactic.BVDecide.Normalize.withRewriteRules",
     erased = [0],
-    boxed
+    boxed,
+    red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void),
+    red_arg_boxed
 )]
 pub fn entry_with_rewrite_rules(m: &mut PreProcessM<'_>, k: Obj) -> Res<Obj> {
     with_rewrite_rules(m, |m, dm, dc, sm, sc| {
@@ -350,21 +352,26 @@ pub fn entry_with_rewrite_rules(m: &mut PreProcessM<'_>, k: Obj) -> Res<Obj> {
 }
 
 /// `rewriteRulesPass._lam_0 dsimpMethods dsimpConfig simpMethods simpConfig`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_0", boxed)]
+#[lean_obj::lean_export(
+    "Lean.Meta.Tactic.BVDecide.Normalize.rewriteRulesPass._lam_0",
+    via = "Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM",
+    boxed
+)]
 pub fn entry_rewrite_rules_body(
     m: &mut PreProcessM<'_>,
     dsimp_methods: DMethods,
     dsimp_config: DConfig,
     simp_methods: Methods,
     simp_config: Config,
-) -> Res<bool> {
-    rewrite_rules_body(
+) -> Res<lean_obj::Obj> {
+    let r = rewrite_rules_body(
         m,
         &dsimp_methods,
         &dsimp_config,
         &simp_methods,
         &simp_config,
-    )
+    )?;
+    Ok(lean_obj::Obj::boxed(r as usize))
 }
 
 lean_obj::import! {

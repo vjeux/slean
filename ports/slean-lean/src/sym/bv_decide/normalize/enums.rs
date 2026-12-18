@@ -1438,13 +1438,13 @@ pub fn entry_enum_to_bit_vec_ctor(d: &mut SimpM<'_>, e: Expr) -> Res<R> {
 }
 
 /// `enumEqToBitVecEq index e`.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumEqToBitVecEq", boxed, red_arg(x0 borrowed, x1, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("_private.Lean.Meta.Tactic.BVDecide.Normalize.Enums.0.Lean.Meta.Tactic.BVDecide.Normalize.enumEqToBitVecEq", boxed, red_arg(x0 borrowed, x1 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_enum_eq_to_bit_vec_eq(
     d: &mut SimpM<'_>,
     index: &HashMap<Name, lean_types::lean::meta::tactic::bv_decide::normalize::enums::EnumInfo>,
-    e: Expr,
+    e: &Expr,
 ) -> Res<R> {
-    enum_eq_to_bit_vec_eq(d, index, &e)
+    enum_eq_to_bit_vec_eq(d, index, e)
 }
 
 /// `enumToBitVecSuffix`.

@@ -584,7 +584,7 @@ pub fn entry_hyp_apply_dsimp_result(
 }
 
 /// `PreProcessM.simpExpr cacheId methods config e`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.simpExpr", boxed, repr(x0 = u8))]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM.simpExpr", boxed, repr(x0 = u8), red_arg(x0, x1, x2, x3, x5 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed)]
 pub fn entry_simp_expr(
     m: &mut PreProcessM<'_>,
     cache_id: SimpCacheId,

@@ -246,11 +246,11 @@ pub fn theorems_rewrite(d: &mut SimpM<'_>, thms: &Theorems, dis: &Obj, e: &Expr)
 )]
 pub fn entry_mk_value(
     expr: Expr,
-    pattern: Pattern,
+    pattern: &Pattern,
     us: lean_types::List<Level>,
     args: &LArray<Expr>,
 ) -> Expr {
-    mk_value(&expr, &pattern, &us, args)
+    mk_value(&expr, pattern, &us, args)
 }
 
 /// `Theorem.rewrite thm e d`.

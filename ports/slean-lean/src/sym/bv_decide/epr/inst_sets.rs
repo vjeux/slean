@@ -589,23 +589,23 @@ pub fn entry_to_bv_pred_app_arity_q(e: &Expr) -> lean_types::Option<Nat> {
 }
 
 /// `toBvPredApp? e`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.toBvPredApp?", boxed)]
-pub fn entry_to_bv_pred_app_q(e: &Expr) -> lean_types::Option<Prod<Expr, LArray<Expr>>> {
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.toBvPredApp?")]
+pub fn entry_to_bv_pred_app_q(e: Expr) -> lean_types::Option<Prod<Expr, LArray<Expr>>> {
     lean_types::Option::from_option(
-        to_bv_pred_app_q(e).map(|(p, args)| Prod::new(p, LArray::from_vec(args))),
+        to_bv_pred_app_q(&e).map(|(p, args)| Prod::new(p, LArray::from_vec(args))),
     )
 }
 
 /// `InstSets.build problem`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.InstSets.build", boxed)]
-pub fn entry_build(m: &mut MetaM<'_>, problem: &EprBvProblem) -> Res<InstSets> {
-    build(m, problem)
+pub fn entry_build(m: &mut MetaM<'_>, problem: EprBvProblem) -> Res<InstSets> {
+    build(m, &problem)
 }
 
 /// `InstSets.addGround sets e`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.InstSets.addGround", boxed)]
-pub fn entry_add_ground(_m: &mut MetaM<'_>, sets: InstSets, e: &Expr) -> Res<InstSets> {
-    Ok(add_ground(sets, e))
+pub fn entry_add_ground(_m: &mut MetaM<'_>, sets: InstSets, e: Expr) -> Res<InstSets> {
+    Ok(add_ground(sets, &e))
 }
 
 /// `InstSets.traceAnalysis sets`.
@@ -616,6 +616,6 @@ pub fn entry_trace_analysis(m: &mut MetaM<'_>, sets: &InstSets) -> Res<()> {
 
 /// `InstSets.traceSets sets`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.InstSets.traceSets", boxed)]
-pub fn entry_trace_sets(m: &mut MetaM<'_>, sets: &InstSets) -> Res<()> {
-    trace_sets(m, sets)
+pub fn entry_trace_sets(m: &mut MetaM<'_>, sets: InstSets) -> Res<()> {
+    trace_sets(m, &sets)
 }

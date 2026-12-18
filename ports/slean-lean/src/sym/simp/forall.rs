@@ -901,7 +901,8 @@ fn simp_prop_domain(
 /// `simpExistsPropDomain e`: the propositional domain of `∃ a : p₁, q a` simplified, the body
 /// left for the simplifier to visit.
 #[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpExistsPropDomain", boxed)]
-pub fn simp_exists_prop_domain(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+pub fn simp_exists_prop_domain(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
+    let e = e.clone();
     let (ex, args) = spine(&e);
     let Some([_, fn_]) = app_of(&ex, &args, EXISTS.get(), 2) else {
         return Ok(SResult::rfl(false, false));

@@ -1842,13 +1842,13 @@ pub fn entry_pred_of(m: &mut LemmaM<'_>, e: Expr) -> Res<lean_types::Option<Reif
 }
 
 /// `ReifiedBVExpr.getNatOrBvValue? ty expr`.
-#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.getNatOrBvValue?", boxed, red_arg(x0, x1, x10 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.ReifiedBVExpr.getNatOrBvValue?", boxed, red_arg(x0, x1 borrowed, x10 borrowed, void), red_arg_boxed)]
 pub fn entry_get_nat_or_bv_value_q(
     m: &mut ReifyM<'_>,
     ty: Expr,
-    expr: Expr,
+    expr: &Expr,
 ) -> Res<lean_types::Option<Nat>> {
-    Ok(lopt(get_nat_or_bv_value_q(m, &ty, &expr)))
+    Ok(lopt(get_nat_or_bv_value_q(m, &ty, expr)))
 }
 
 /// `ReifiedBVExpr.mkBVConst val` (`val : BitVec w`).

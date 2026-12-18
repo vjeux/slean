@@ -366,6 +366,6 @@ pub fn infer_sorts(m: &mut MetaM<'_>, problem: &EprProblem) -> Res<EprProblem> {
 
 /// `EprProblem.inferSorts eprProblem`.
 #[lean_obj::lean_export("Lean.Meta.Tactic.BVDecide.EPR.EprProblem.inferSorts", boxed)]
-pub fn entry_infer_sorts(m: &mut MetaM<'_>, problem: &EprProblem) -> Res<EprProblem> {
-    infer_sorts(m, problem)
+pub fn entry_infer_sorts(m: &mut MetaM<'_>, problem: EprProblem) -> Res<EprProblem> {
+    infer_sorts(m, &problem)
 }
