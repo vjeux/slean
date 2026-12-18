@@ -10,17 +10,13 @@ use crate::sat::lean_std::sat::aig::{cached_gates, r#if};
 use lean_obj::{Obj, Value};
 use lean_types::init::prelude::Hashable;
 use lean_types::lean_std::sat::aig::basic::{AIG, Entrypoint, EntrypointApi, Ref};
-use lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::{
-    BoolExpr, BoolExprView, Gate,
+use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
+    BVBit, BVLogicalExpr, BVLogicalExprView, Gate,
 };
-use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{BVBit, BVPred};
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::expr::Cache;
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::circuit::r#impl::pred::{
     Return, ReturnApi,
 };
-
-/// `Std.Tactic.BVDecide.BVLogicalExpr`.
-pub type BVLogicalExpr = BoolExpr<BVPred>;
 
 /// `Hashable BVBit` and `DecidableEq BVBit`: the cached builders' instances.
 pub(super) fn instances() -> (Hashable<Obj>, Obj) {
@@ -82,7 +78,7 @@ pub fn go(aig: AIG<BVBit>, expr: BVLogicalExpr, cache: Cache) -> Return {
         // Down to a literal or a constant, the steps on the way pending.
         let mut r: R = loop {
             match expr.view() {
-                BoolExprView::Literal { a0 } => {
+                BVLogicalExprView::Literal { a0 } => {
                     let ret = super::pred::bitblast_pred(aig, a0, cache);
                     let ep = Entrypoint::<BVBit>::from_obj(ret.result().clone());
                     aig = ep.aig().clone();
@@ -90,23 +86,22 @@ pub fn go(aig: AIG<BVBit>, expr: BVLogicalExpr, cache: Cache) -> Return {
                     break R::of(lean_obj::retype_ref(ep.r#ref()));
                 }
                 // `aig.mkConstCached val`: the `false` node, inverted for `true`.
-                BoolExprView::Const { a0 } => break R::constant(a0),
-                BoolExprView::Not { a0 } => {
+                BVLogicalExprView::Const { a0 } => break R::constant(a0),
+                BVLogicalExprView::Not { a0 } => {
                     let e = a0.clone();
                     stack.push(Then::Not);
                     expr = e;
                 }
-                BoolExprView::Ite { a0, a1, a2 } => {
+                BVLogicalExprView::Ite { a0, a1, a2 } => {
                     let (d, l, r) = (a0.clone(), a1.clone(), a2.clone());
                     stack.push(Then::IteLhs(l, r));
                     expr = d;
                 }
-                BoolExprView::Gate { a0, a1, a2 } => {
+                BVLogicalExprView::Gate { a0, a1, a2 } => {
                     let (l, r) = (a1.clone(), a2.clone());
                     stack.push(Then::GateRhs(a0, r));
                     expr = l;
                 }
-                BoolExprView::_Phantom(never, _) => match never {},
             }
         };
         // The pending steps the reference completes, up to one that reads another subexpression.

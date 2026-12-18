@@ -256,24 +256,17 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean_std::sync::channel::{"Std.CloseableChannel.Error"} in "Std.Sync.Channel";
     derived ::lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{"Std.Tactic.BVDecide.BVBinOp", "Std.Tactic.BVDecide.BVBinPred", "Std.Tactic.BVDecide.BVExpr.PackedBitVec", "Std.Tactic.BVDecide.BVUnOp"} in "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic";
     derived ::lean_types::lean_std::tactic::r#do::syntax::{"Lean.Parser.Tactic.MCasesPat", "Lean.Parser.Tactic.MRefinePat"} in "Std.Tactic.Do.Syntax";
-    derived ::lean_types::lean_std::time::date::plain_date::{"Std.Time.PlainDate"} in "Std.Time.Date.PlainDate";
     derived ::lean_types::lean_std::time::date::unit::weekday::{"Std.Time.Weekday"} in "Std.Time.Date.Unit.Weekday";
     derived ::lean_types::lean_std::time::date::unit::year::{"Std.Time.Year.Era"} in "Std.Time.Date.Unit.Year";
-    derived ::lean_types::lean_std::time::date_time::plain_date_time::{"Std.Time.PlainDateTime"} in "Std.Time.DateTime.PlainDateTime";
-    derived ::lean_types::lean_std::time::date_time::timestamp::{"Std.Time.Timestamp"} in "Std.Time.DateTime.Timestamp";
-    derived ::lean_types::lean_std::time::date_time::wall_time::{"Std.Time.WallTime"} in "Std.Time.DateTime.WallTime";
-    derived ::lean_types::lean_std::time::duration::{"Std.Time.Duration"} in "Std.Time.Duration";
-    derived ::lean_types::lean_std::time::format::basic::{"Std.Time.FormatPart", "_private.Std.Time.Format.Basic.0.Std.Time.Reason"} in "Std.Time.Format.Basic";
+    derived ::lean_types::lean_std::time::format::basic::{"Std.Time.FormatPart"} in "Std.Time.Format.Basic";
     derived ::lean_types::lean_std::time::format::date_format::{"Std.Time.DayPeriodSymbols"} in "Std.Time.Format.DateFormat";
     derived ::lean_types::lean_std::time::format::modifier::{"Std.Time.DayPeriod", "Std.Time.ExtendedDayPeriod", "Std.Time.Fraction", "Std.Time.Modifier", "Std.Time.Number", "Std.Time.OffsetO", "Std.Time.OffsetX", "Std.Time.OffsetZ", "Std.Time.Text", "Std.Time.Year", "Std.Time.ZoneId", "Std.Time.ZoneName"} in "Std.Time.Format.Modifier";
     derived ::lean_types::lean_std::time::internal::unit_val::{"Std.Time.Internal.UnitVal"} in "Std.Time.Internal.UnitVal";
     derived ::lean_types::lean_std::time::time::hour_marker::{"Std.Time.HourMarker"} in "Std.Time.Time.HourMarker";
-    derived ::lean_types::lean_std::time::time::plain_time::{"Std.Time.PlainTime"} in "Std.Time.Time.PlainTime";
     derived ::lean_types::lean_std::time::zoned::database::t_zdb::{"Std.Time.Database.TZdb.TZSpec"} in "Std.Time.Zoned.Database.TZdb";
     derived ::lean_types::lean_std::time::zoned::database::tz_if::{"Std.Time.TimeZone.TZif.Header", "Std.Time.TimeZone.TZif.LeapSecond", "Std.Time.TimeZone.TZif.LocalTimeType", "Std.Time.TimeZone.TZif.TZif", "Std.Time.TimeZone.TZif.TZifV1", "Std.Time.TimeZone.TZif.TZifV2"} in "Std.Time.Zoned.Database.TzIf";
-    derived ::lean_types::lean_std::time::zoned::recurring_rule::{"Std.Time.TimeZone.DaylightSavingRule", "Std.Time.TimeZone.RecurringRule", "Std.Time.TimeZone.TransitionRule", "Std.Time.TimeZone.TransitionSpec"} in "Std.Time.Zoned.RecurringRule";
     derived ::lean_types::lean_std::time::zoned::time_zone::{"Std.Time.TimeZone", "Std.Time.TimeZone.Offset"} in "Std.Time.Zoned.TimeZone";
-    derived ::lean_types::lean_std::time::zoned::zone_rules::{"Std.Time.TimeZone.LocalTimeType", "Std.Time.TimeZone.StdWall", "Std.Time.TimeZone.Transition", "Std.Time.TimeZone.UTLocal", "Std.Time.TimeZone.ZoneRules"} in "Std.Time.Zoned.ZoneRules";
+    derived ::lean_types::lean_std::time::zoned::zone_rules::{"Std.Time.TimeZone.StdWall", "Std.Time.TimeZone.UTLocal"} in "Std.Time.Zoned.ZoneRules";
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

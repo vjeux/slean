@@ -1128,6 +1128,7 @@ Lean.Meta.Grind.Arith.CommRing.SemiringM.Context
 Lean.Meta.Grind.Arith.CommRing.SemiringState
 Lean.Meta.Grind.Arith.CommRing.SimpResult
 Lean.Meta.Grind.Arith.CommRing.State
+Lean.Meta.Grind.Arith.Cutsat.Bound
 Lean.Meta.Grind.Arith.Cutsat.Case
 Lean.Meta.Grind.Arith.Cutsat.CaseKind
 Lean.Meta.Grind.Arith.Cutsat.CooperSplit
@@ -1138,6 +1139,7 @@ Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof
 Lean.Meta.Grind.Arith.Cutsat.DvdCnstr
 Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof
 Lean.Meta.Grind.Arith.Cutsat.DvdSolution
+Lean.Meta.Grind.Arith.Cutsat.DvdSolutionResult
 Lean.Meta.Grind.Arith.Cutsat.EqCnstr
 Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof
 Lean.Meta.Grind.Arith.Cutsat.FindIntValResult

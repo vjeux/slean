@@ -1660,7 +1660,9 @@ pub use crate::lean::meta::tactic::grind::arith::cutsat::proof::HoistedFactApi a
 pub use crate::lean::meta::tactic::grind::arith::cutsat::proof::MulEqProofApi as _;
 pub use crate::lean::meta::tactic::grind::arith::cutsat::proof::StateApi as _;
 pub use crate::lean::meta::tactic::grind::arith::cutsat::reorder_vars::VarInfoApi as _;
+pub use crate::lean::meta::tactic::grind::arith::cutsat::search::BoundApi as _;
 pub use crate::lean::meta::tactic::grind::arith::cutsat::search::DvdSolutionApi as _;
+pub use crate::lean::meta::tactic::grind::arith::cutsat::search::DvdSolutionResultApi as _;
 pub use crate::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResultApi as _;
 pub use crate::lean::meta::tactic::grind::arith::cutsat::search_m::CaseApi as _;
 pub use crate::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKindApi as _;

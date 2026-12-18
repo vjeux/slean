@@ -7,16 +7,11 @@
 use lean_obj::Nat;
 use lean_obj::Value;
 use lean_types::init::prelude::{BitVec, BitVecApi, FinApi};
-use lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::{
-    BoolExpr, BoolExprView, Gate,
-};
+pub use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVLogicalExpr;
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
-    BVBinOp, BVBinPred, BVBit, BVBitApi, BVExpr, BVExprView, BVPred, BVPredView, BVUnOp,
-    BVUnOpView, PackedBitVec, PackedBitVecApi,
+    BVBinOp, BVBinPred, BVBit, BVBitApi, BVExpr, BVExprView, BVLogicalExprView, BVPred, BVPredView,
+    BVUnOp, BVUnOpView, Gate, PackedBitVec, PackedBitVecApi,
 };
-
-/// `Std.Tactic.BVDecide.BVLogicalExpr`.
-pub type BVLogicalExpr = BoolExpr<BVPred>;
 
 /// `Nat.toDigits 16 n` as text: lowercase hexadecimal digits, most significant first (`0` for 0).
 fn hex_digits(n: &Nat) -> String {
@@ -184,13 +179,13 @@ pub fn gate_to_string(g: Gate) -> &'static str {
 /// `BoolExpr.toString e` at `BVPred`'s `ToString` (`BVLogicalExpr`'s), appended to `out`.
 fn bv_logical_into(e: &BVLogicalExpr, out: &mut String) {
     match e.view() {
-        BoolExprView::Literal { a0 } => out.push_str(&bv_pred_to_string(a0)),
-        BoolExprView::Const { a0 } => out.push_str(if a0 { "true" } else { "false" }),
-        BoolExprView::Not { a0 } => {
+        BVLogicalExprView::Literal { a0 } => out.push_str(&bv_pred_to_string(a0)),
+        BVLogicalExprView::Const { a0 } => out.push_str(if a0 { "true" } else { "false" }),
+        BVLogicalExprView::Not { a0 } => {
             out.push('!');
             bv_logical_into(a0, out);
         }
-        BoolExprView::Gate { a0, a1, a2 } => {
+        BVLogicalExprView::Gate { a0, a1, a2 } => {
             out.push('(');
             bv_logical_into(a1, out);
             out.push(' ');
@@ -199,7 +194,7 @@ fn bv_logical_into(e: &BVLogicalExpr, out: &mut String) {
             bv_logical_into(a2, out);
             out.push(')');
         }
-        BoolExprView::Ite { a0, a1, a2 } => {
+        BVLogicalExprView::Ite { a0, a1, a2 } => {
             out.push_str("(if ");
             bv_logical_into(a0, out);
             out.push(' ');
@@ -208,7 +203,6 @@ fn bv_logical_into(e: &BVLogicalExpr, out: &mut String) {
             bv_logical_into(a2, out);
             out.push(')');
         }
-        BoolExprView::_Phantom(never, _) => match never {},
     }
 }
 

@@ -13,10 +13,9 @@ use super::bv_expr::basic::BVLogicalExpr;
 use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::init::prelude::{BitVecApi, FinApi};
-use lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::{BoolExprView, Gate};
 use lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{
-    BVBinOp, BVBinPred, BVExpr, BVExprView, BVPred, BVPredView, BVUnOp, BVUnOpView, PackedBitVec,
-    PackedBitVecApi,
+    BVBinOp, BVBinPred, BVExpr, BVExprView, BVLogicalExprView, BVPred, BVPredView, BVUnOp,
+    BVUnOpView, Gate, PackedBitVec, PackedBitVecApi,
 };
 use std::collections::HashMap;
 
@@ -281,10 +280,10 @@ impl Eval {
     /// `BVLogicalExpr.evalEfficientM e`.
     fn logical(&mut self, e: &BVLogicalExpr) -> bool {
         match e.view() {
-            BoolExprView::Literal { a0 } => self.pred(a0),
-            BoolExprView::Const { a0 } => a0,
-            BoolExprView::Not { a0 } => !self.logical(a0),
-            BoolExprView::Gate { a0, a1, a2 } => {
+            BVLogicalExprView::Literal { a0 } => self.pred(a0),
+            BVLogicalExprView::Const { a0 } => a0,
+            BVLogicalExprView::Not { a0 } => !self.logical(a0),
+            BVLogicalExprView::Gate { a0, a1, a2 } => {
                 let x = self.logical(a1);
                 let y = self.logical(a2);
                 match a0 {
@@ -294,14 +293,13 @@ impl Eval {
                     Gate::Or => x || y,
                 }
             }
-            BoolExprView::Ite { a0, a1, a2 } => {
+            BVLogicalExprView::Ite { a0, a1, a2 } => {
                 if self.logical(a0) {
                     self.logical(a1)
                 } else {
                     self.logical(a2)
                 }
             }
-            BoolExprView::_Phantom(never, _) => match never {},
         }
     }
 }
