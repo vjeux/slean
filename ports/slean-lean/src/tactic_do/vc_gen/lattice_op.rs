@@ -1,8 +1,8 @@
-//! Port of Lean v4.34.1's `Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp`
+//! Port of Lean v4.33.1's `Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp`
 //! (`Lean/Elab/Tactic/Do/Internal/VCGen/LatticeOp.lean`): the lattice connective splits of `vcgen`.
 //!
 //! Stays compiled: the `LatticeOp` constants and tables (closed terms), `mkLatticeTerminals`
-//! (over a `Std.HashMap`), `saturateLatticeOp` (`Sym.Simp` rewriting) and `mkLatticeOpRule`.
+//! (over a `Std.HashMap`), `saturateLatticeOp` (`isDefEq` rewriting) and `mkLatticeOpRule`.
 
 use crate::m;
 use crate::meta::basic::MetaOps;
@@ -17,14 +17,13 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
 tactic_do_name! {
-    BOT = "Lean.Order.bot",
-    TOP = "Lean.Order.top",
     PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
     EQ_MP = "Eq.mp",
     OF_PROP = "Lean.Order.CompleteLattice.ofProp",
     MEET_C = "Lean.Order.meet",
     LE_APPLY_OF_POINT_MEET_LE = "Lean.Order.le_apply_of_point_meet_le",
     U = "u",
+    EQ = "Eq",
 }
 
 /// `mkPointFrameApply introThm opAs pre ss`: the state chain `ss` of `pre ⊑ opAs s₁ … sₙ`
@@ -131,114 +130,60 @@ pub fn mk_lattice_terminals(
     Ok(out)
 }
 
-/// `saturateLatticeOp rewrites e fuel`: `e` rewritten at the root with the equations `rewrites`
-/// (over-application handled by `Sym.Simp` matching) until none applies, with the proof
-/// `e = reduced` when a rewrite fired; an error when `fuel` runs out.
+/// `saturateLatticeOp rewrites e fuel`: `e` rewritten at the root with the first applicable
+/// equation of `rewrites` (unification drives the match, so schematic operands are supported;
+/// over-application lifted with `congrFun`) until none applies, with the proof `e = reduced` when a
+/// rewrite fired; an error when `fuel` runs out.
 pub fn saturate_lattice_op(
-    s: &mut lean_types::monad::SymM<'_>,
+    m: &mut MetaM<'_>,
     rewrites: &[Name],
     e: Expr,
     fuel: usize,
 ) -> MetaResult<(Expr, Option<Expr>)> {
-    use lean_obj::Value;
-    use lean_types::lean::meta::discr_tree::types::{DiscrTree, DiscrTreeApi};
-    use lean_types::lean::meta::sym::simp::simp_m::{
-        Methods, MethodsApi, Result as SResult, ResultView,
-    };
-    use lean_types::lean::meta::sym::simp::theorems::{Theorems, TheoremsApi};
-    let empty_tree = || -> DiscrTree<lean_types::lean::meta::sym::simp::theorems::Theorem> {
-        use slean_rt::containers::phash_map::PersistentHashMapExt;
-        // The empty map's layout does not depend on its key type.
-        let root: lean_types::lean::data::persistent_hash_map::PersistentHashMap<
-            Name,
-            lean_obj::Obj,
-        > = lean_types::lean::data::persistent_hash_map::PersistentHashMap::empty();
-        DiscrTree::mk(Value::from_obj(root.into_obj()))
-    };
-    let mut thms = Theorems::mk(empty_tree());
+    if fuel == 0 {
+        return throw_error(
+            m,
+            m!(
+                "lattice saturation did not terminate; a registered `@[frameproc]` rewrite set is likely non-terminating on",
+                crate::data::vocab::message_format::indent_expr_port(e)
+            ),
+        );
+    }
     for n in rewrites {
-        let thm = crate::sym::simp::theorems::mk_theorem_from_decl(super::handles::meta_s(s), n)?;
-        thms = crate::sym::simp::theorems::theorems_insert(thms, thm);
-    }
-    let e0 = crate::sym::sym_m::share_common(s, e)?;
-    // `Simp.Theorems.rewrite thms` (discharger `dischargeNone`) as the step simproc.
-    let thms2 = thms.clone();
-    let step = move |cur: Expr| {
-        let thms3 = thms2.clone();
-        lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::SimpFamily>(
-            0,
-            move |d, _| {
-                let discharge = lean_obj::closure::Closure::from_monadic_fn::<
-                    lean_types::monad::SimpFamily,
-                >(1, |d, args| {
-                    crate::sym::simp::discharger::discharge_none(
-                        d,
-                        &<Expr as Value>::from_obj(args[0].clone()),
-                    )
-                    .map(Value::into_obj)
-                    .map_err(Value::into_obj)
-                });
-                crate::sym::simp::rewrite::entry_theorems_rewrite(
-                    d,
-                    &thms3,
-                    discharge.into_obj(),
-                    cur.clone(),
-                )
-                .map(Value::into_obj)
-                .map_err(Value::into_obj)
-            },
-        )
-    };
-    // The `{}` methods: `pre`/`post` return `.rfl`.
-    let rfl = lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::SimpFamily>(
-        1,
-        |_d, _args| Ok(SResult::rfl(false, false).into_obj()),
-    );
-    let methods = Methods::mk(rfl.clone().into_obj(), rfl.into_obj());
-    let config = crate::lean_globals::lean::meta::sym::simp::simp_m::INST_INHABITED_CONFIG_DEFAULT
-        .get()
-        .clone();
-    let mut cur = e0.clone();
-    let mut proof_q: Option<Expr> = None;
-    let mut fuel = fuel;
-    loop {
-        if fuel == 0 {
-            return throw_error(
-                super::handles::meta_s(s),
-                m!(
-                    "lattice saturation did not terminate; the rewrite set is likely non-terminating on",
-                    crate::data::vocab::message_format::indent_expr_port(cur)
-                ),
-            );
-        }
-        fuel -= 1;
-        let r = crate::sym::simp::simp_m::entry_simp_m_run_prime(
-            s,
-            step(cur.clone()).into_obj(),
-            methods.clone(),
-            config.clone(),
-        )
-        .map(SResult::from_obj)?;
-        match r.view() {
-            ResultView::Step { e_prime, proof, .. } => {
-                let (next, h) = (e_prime.clone(), proof.clone());
-                let proof = match &proof_q {
-                    None => h,
-                    Some(p) => crate::sym::simp::result::mk_eq_trans(
-                        s,
-                        e0.clone(),
-                        cur.clone(),
-                        p.clone(),
-                        next.clone(),
-                        h,
-                    )?,
-                };
-                cur = next;
-                proof_q = Some(proof);
+        let saved = crate::meta::imports::save_state(m)?;
+        let lem_const = calls::mk_const_with_fresh_mvar_levels(m, n.clone())?;
+        let lem_ty = m.infer_type(lem_const.clone())?;
+        let (mvars, _, eq_ty) = calls::forall_meta_telescope_reducing(m, lem_ty, None)?;
+        let eq_ty = m.instantiate_mvars(eq_ty);
+        if let Some((_, lhs, rhs)) = crate::tactic_do::util::app3_q(&eq_ty, EQ.get()) {
+            let k = crate::tactic_do::util::get_app_num_args(&lhs);
+            let e_args = get_app_args(&e);
+            if k <= e_args.len() {
+                let e_prefix = mk_app_n(get_app_fn(&e).clone(), &e_args[..k]);
+                let extra = &e_args[k..];
+                if m.is_def_eq(lhs, e_prefix)? {
+                    // Lift the equation `lhs = rhs` across the over-application `extra` with
+                    // iterated `congrFun`.
+                    let mut step_proof = mk_app_n(lem_const, &mvars);
+                    for a in extra {
+                        step_proof =
+                            crate::meta::app_builder::mk_congr_fun(m, step_proof, a.clone())?;
+                    }
+                    let (reduced, rest_q) =
+                        saturate_lattice_op(m, rewrites, mk_app_n(rhs, extra), fuel - 1)?;
+                    let proof = match rest_q {
+                        None => step_proof,
+                        Some(rest_proof) => {
+                            crate::meta::app_builder::mk_eq_trans(m, step_proof, rest_proof)?
+                        }
+                    };
+                    return Ok((reduced, Some(proof)));
+                }
             }
-            _ => return Ok((cur, proof_q)),
         }
+        crate::meta::imports::saved_state_restore(m, saved)?;
     }
+    Ok((e, None))
 }
 
 /// `mkLatticeOpRule rhs op`: the reusable backward rule decomposing `pre ⊑ op … s⃗` (operands and
@@ -246,7 +191,7 @@ pub fn saturate_lattice_op(
 /// reduced head (state arguments it leaves over-applied framed onto the precondition), or hand
 /// back the saturated entailment as the subgoal.
 pub fn mk_lattice_op_rule(
-    s: &mut lean_types::monad::SymM<'_>,
+    m: &mut MetaM<'_>,
     rhs: &Expr,
     op: &lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::LatticeOp,
 ) -> MetaResult<lean_types::lean::meta::sym::apply::BackwardRule> {
@@ -266,7 +211,7 @@ pub fn mk_lattice_op_rule(
     if let Some(t) = op.terminal_q().get() {
         terminal_names.push(t.clone());
     }
-    let terminals = mk_lattice_terminals(super::handles::meta_s(s), &terminal_names)?;
+    let terminals = mk_lattice_terminals(m, &terminal_names)?;
     let head = get_app_fn(rhs);
     let args = get_app_args(rhs);
     let num_const = op
@@ -276,15 +221,13 @@ pub fn mk_lattice_op_rule(
         .min(args.len());
     let mut vars = Vec::new();
     for a in &args[num_const..] {
-        let m = super::handles::meta_s(s);
         let ty = m.infer_type(a.clone())?;
         vars.push(crate::tactic_do::do_::proof_mode::basic::mk_fresh_expr_mvar(m, ty)?);
     }
     let mut new_args: Vec<Expr> = args[..num_const].to_vec();
     new_args.extend(vars);
     let rhs2 = mk_app_n(head.clone(), &new_args);
-    let (reduced, eq_proof_q) = saturate_lattice_op(s, &rewrites, rhs2.clone(), 256)?;
-    let m = super::handles::meta_s(s);
+    let (reduced, eq_proof_q) = saturate_lattice_op(m, &rewrites, rhs2.clone(), 256)?;
     let pre_ty = m.infer_type(rhs2.clone())?;
     let pre = crate::tactic_do::do_::proof_mode::basic::mk_fresh_expr_mvar(m, pre_ty)?;
     let red_head = match get_app_fn(&reduced).view() {
@@ -314,9 +257,9 @@ pub fn mk_lattice_op_rule(
             return throw_error(
                 m,
                 m!(
-                    "lattice operator `",
+                    "frame operator `",
                     op.head().clone(),
-                    "` neither reduces nor has a registered terminal; its split rule would be the identity"
+                    "` neither reduces nor has a registered terminal; its lattice split rule would be the identity"
                 ),
             );
         }
@@ -413,14 +356,6 @@ static LATTICE_OP_UPPER_ADJOINT: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::n
         Some("Lean.Order.PreservesSup.le_upperAdjoint"),
     )
 });
-static LATTICE_OP_I_INF: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
-    mk_lattice_op(
-        "Lean.Order.iInf",
-        3,
-        &["Lean.Order.iInf_apply"],
-        Some("Lean.Order.le_iInf"),
-    )
-});
 /// `LatticeOp.meet`.
 #[lean_obj::lean_export(
     "Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp.meet",
@@ -461,14 +396,6 @@ pub fn lattice_op_top() -> LOp {
 pub fn lattice_op_upper_adjoint() -> LOp {
     LATTICE_OP_UPPER_ADJOINT.get().clone()
 }
-/// `LatticeOp.iInf`.
-#[lean_obj::lean_export(
-    "Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp.iInf",
-    module = "Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp"
-)]
-pub fn lattice_op_i_inf() -> LOp {
-    LATTICE_OP_I_INF.get().clone()
-}
 static BUILTIN_LATTICE_OPS_V: lean_obj::LeanLazy<lean_obj::LArray<LOp>> =
     lean_obj::LeanLazy::new(|| {
         lean_obj::LArray::from_vec(vec![
@@ -477,7 +404,6 @@ static BUILTIN_LATTICE_OPS_V: lean_obj::LeanLazy<lean_obj::LArray<LOp>> =
             lattice_op_of_prop(),
             lattice_op_top(),
             lattice_op_upper_adjoint(),
-            lattice_op_i_inf(),
         ])
     });
 
@@ -490,25 +416,18 @@ pub fn builtin_lattice_ops() -> lean_obj::LArray<LOp> {
     BUILTIN_LATTICE_OPS_V.get().clone()
 }
 
-static LATTICE_OPS_V: lean_obj::LeanLazy<
-    lean_types::lean_std::data::hash_map::basic::HashMap<Name, LOp>,
-> = lean_obj::LeanLazy::new(|| {
+/// `mkLatticeOpTable frameSplits`: the lattice-split table keyed by operator head, the built-in
+/// connectives inserted over the registered frame operators' splits.
+pub fn mk_lattice_op_table(
+    frame_splits: lean_types::lean_std::data::hash_map::basic::HashMap<Name, LOp>,
+) -> lean_types::lean_std::data::hash_map::basic::HashMap<Name, LOp> {
     use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::LatticeOpApi;
     use slean_rt::containers::hash_map::HashMapExt;
-    let mut t = lean_types::lean_std::data::hash_map::basic::HashMap::empty();
+    let mut t = frame_splits;
     for s in builtin_lattice_ops().iter() {
         t = t.insert(s.head().clone(), s.clone());
     }
     t
-});
-
-/// `latticeOps`: the built-in splits keyed by operator head.
-#[lean_obj::lean_export(
-    "Lean.Elab.Tactic.Do.Internal.VCGen.latticeOps",
-    module = "Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp"
-)]
-pub fn lattice_ops() -> lean_types::lean_std::data::hash_map::basic::HashMap<Name, LOp> {
-    LATTICE_OPS_V.get().clone()
 }
 
 /// The generated entries' signatures (their `#[lean_export]` attributes).
@@ -545,7 +464,7 @@ pub mod exports {
         boxed
     )]
     pub fn saturate_lattice_op(
-        s: &mut lean_types::monad::SymM<'_>,
+        m: &mut MetaM<'_>,
         rewrites: &lean_obj::LArray<Name>,
         e: Expr,
         fuel: lean_obj::Nat,
@@ -554,18 +473,25 @@ pub mod exports {
         crate::tactic_do::util::init();
         let rewrites: Vec<Name> = rewrites.iter().cloned().collect();
         let fuel = fuel.to_small().unwrap_or(usize::MAX);
-        let (r, p) = super::saturate_lattice_op(s, &rewrites, e, fuel)?;
+        let (r, p) = super::saturate_lattice_op(m, &rewrites, e, fuel)?;
         Ok(lean_types::Prod::new(r, lean_types::Option::from_option(p)))
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.mkLatticeOpRule", boxed)]
     pub fn mk_lattice_op_rule(
-        s: &mut lean_types::monad::SymM<'_>,
+        m: &mut MetaM<'_>,
         rhs: Expr,
         op: lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::LatticeOp,
     ) -> MetaResult<lean_types::lean::meta::sym::apply::BackwardRule> {
         crate::tactic_do::util::init();
-        super::mk_lattice_op_rule(s, &rhs, &op)
+        super::mk_lattice_op_rule(m, &rhs, &op)
+    }
+
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.mkLatticeOpTable")]
+    pub fn mk_lattice_op_table(
+        frame_splits: lean_types::lean_std::data::hash_map::basic::HashMap<Name, LOp>,
+    ) -> lean_types::lean_std::data::hash_map::basic::HashMap<Name, LOp> {
+        super::mk_lattice_op_table(frame_splits)
     }
 
     #[lean_obj::lean_export(

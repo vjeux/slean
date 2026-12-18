@@ -571,19 +571,10 @@ pub fn split_with(
             ))
         }
         SplitInfoView::Matcher { matcher_app } => {
-            use lean_types::lean::meta::r#match::matcher_info::DiscrInfoApi;
-            // `match h :` discriminants stay: the alternatives' equality binders mention them.
-            let discr_infos = matcher_app.to_matcher_info().discr_infos().clone();
             let mask: Vec<bool> = matcher_app
                 .discrs()
                 .iter()
-                .enumerate()
-                .map(|(i, d)| {
-                    matches!(d.view(), ExprView::Fvar { .. })
-                        && discr_infos
-                            .get(i)
-                            .is_none_or(|di| di.h_name_q().get().is_none())
-                })
+                .map(|d| matches!(d.view(), ExprView::Fvar { .. }))
                 .collect();
             let masked = |xs: &[Expr]| -> Vec<Expr> {
                 mask.iter()

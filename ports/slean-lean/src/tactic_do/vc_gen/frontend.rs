@@ -8,7 +8,7 @@
 use super::wp_app::{is_wp_app_q, prog_ty};
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
-use crate::tactic_do::util::{app_q4, consume_mdata, get_app_args, get_app_fn, is_const_of};
+use crate::tactic_do::util::{app_q4, get_app_args, get_app_fn, is_const_of};
 use crate::tactic_do_name;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::MetaM;
@@ -51,7 +51,6 @@ pub fn is_wp_monad(m: &mut MetaM<'_>, mo: &Expr) -> MetaResult<bool> {
 pub fn infer_prog_type_q(m: &mut MetaM<'_>, goal_type: &Expr) -> MetaResult<Option<Expr>> {
     m.with_reducible(|m| {
         m.forall_telescope_reducing(goal_type.clone(), false, false, |m, _, body| {
-            let body = consume_mdata(&body);
             let prog_ty_q = if let Some(info) = is_wp_app_q(&body) {
                 Some(prog_ty(&info))
             } else if let Some((_, _, _, rhs)) = app_q4(&body, PARTIAL_ORDER_REL.get()) {
@@ -709,15 +708,12 @@ pub fn mk_context(
         FrameProcs, FrameProcsApi,
     };
     use lean_types::lean::elab::tactic::simp::MkSimpContextResultApi;
-    use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, OriginApi, SimpTheorem};
     use lean_types::lean::meta::tactic::simp::types::ContextApi as SimpContextApi;
     use slean_rt::containers::hash_map::HashMapExt;
     let mut spec_thms: InternalSpecAttrSpecTheorems =
         crate::tactic_do::do_::attr::get_spec_theorems(m.inner_mut().inner_mut());
     let mut simp_stuff: Vec<Syntax> = Vec::new();
-    let mut simp_term_thms: Vec<SimpTheorem> = Vec::new();
     let mut star_arg = false;
-    let explicit_prio = crate::tactic_do::do_::attr::explicit_spec_prio();
     let default_prio = lean_obj::Nat::small(1000);
     let is_runtime_like = |e: &lean_types::lean::exception::Exception| {
         crate::env::exception::is_interrupt(e) || crate::env::core_m::is_runtime(e.clone())
@@ -828,7 +824,7 @@ pub fn mk_context(
                                 crate::tactic_do::do_::attr::mk_spec_theorem_from_const(
                                     m.inner_mut(),
                                     &decl_name,
-                                    &explicit_prio,
+                                    &default_prio,
                                 )
                                 .map(lean_types::Option::from_option)
                             },
@@ -851,7 +847,7 @@ pub fn mk_context(
                                 crate::tactic_do::do_::attr::mk_spec_theorem_from_local(
                                     m.inner_mut(),
                                     &fvar_id,
-                                    &explicit_prio,
+                                    &default_prio,
                                 )
                                 .map(lean_types::Option::from_option)
                             },
@@ -866,52 +862,12 @@ pub fn mk_context(
                     }
                 }
                 _ => {
-                    let term2 = term.clone();
-                    let k = Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(
-                        0,
-                        move |m, _| {
-                            with_ref_term(m, &term2, |m| elab_spec_term(m, &term2))
-                                .map(Value::into_obj)
-                                .map_err(Value::into_obj)
-                        },
-                    );
-                    let thm_q: lean_types::Option<
-                        lean_types::Prod<lean_obj::LArray<lean_types::init::prelude::Name>, Expr>,
-                    > = ::lean_obj::retype(
-                        crate::elab::term::term_elab_m::without_modifying_elab_meta_state_with_info(
-                            m,
-                            Value::into_obj(k),
-                        )?,
-                    );
-                    if let Some(lp) = thm_q.get() {
-                        let (level_params, proof) = (lp.fst().clone(), lp.snd().clone());
-                        match crate::tactic_do::do_::attr::mk_spec_theorem_from_stx(
+                    return with_ref_term(m, &term, |m| {
+                        crate::tactic::meta::tactic::util::throw_error(
                             m.inner_mut(),
-                            &term,
-                            &proof,
-                            &explicit_prio,
-                        )? {
-                            Some(thm) => {
-                                spec_thms = crate::tactic_do::do_::attr::spec_theorems_insert(
-                                    spec_thms, thm,
-                                )
-                            }
-                            None => {
-                                let id = m.inner_mut().mk_fresh_id();
-                                let thms = crate::simp::simp_theorems::exports::mk_simp_theorem_from_expr(
-                                    m.inner_mut(),
-                                    Origin::stx(id, a.clone()),
-                                    level_params,
-                                    proof,
-                                    false,
-                                    true,
-                                    lean_obj::Nat::small(1000),
-                                    crate::lean_globals::lean::meta::tactic::simp::simp_theorems::SIMP_GLOBAL_CONFIG.get().clone(),
-                                )?;
-                                simp_term_thms.extend(thms.iter().cloned());
-                            }
-                        }
-                    }
+                            crate::m!("Could not resolve spec theorem `", term.clone(), "`"),
+                        )
+                    });
                 }
             }
         } else if crate::tactic_do::util::name_eq(&kind, KIND_SIMP_STAR_V.get()) {
@@ -938,19 +894,15 @@ pub fn mk_context(
             Value::into_obj(pure_empty),
         )
     })?;
-    let mut simp_thms = res
+    let simp_thms = res
         .ctx()
         .simp_theorems()
         .iter()
         .next()
         .cloned()
         .unwrap_or_else(|| crate::lean_globals::lean::meta::tactic::simp::simp_theorems::INST_INHABITED_SIMP_THEOREMS_DEFAULT.get().clone());
-    for thm in simp_term_thms {
-        simp_thms = crate::simp::simp_theorems::exports::add_simp_theorem(simp_thms, thm);
-    }
     if star_arg && !ignore_star_arg {
         let fvars = crate::tactic::meta::tactic::util::get_prop_hyps(m.inner_mut())?;
-        let star_prio = crate::tactic_do::do_::attr::star_spec_prio();
         for fvar in fvars.iter() {
             if crate::tactic_do::do_::attr::spec_theorems_is_erased(
                 &spec_thms,
@@ -964,7 +916,7 @@ pub fn mk_context(
                     crate::tactic_do::do_::attr::mk_spec_theorem_from_local(
                         m.inner_mut(),
                         fvar,
-                        &star_prio,
+                        &default_prio,
                     )
                     .map(lean_types::Option::from_option)
                 },
@@ -977,14 +929,18 @@ pub fn mk_context(
     }
     let backward_rules =
         crate::tactic_do::vc_gen::context::exports::mk_backward_rules(m.inner_mut())?;
-    let all_spec_thms = crate::tactic_do::vc_gen::spec_db::exports::add_simp_specs(
+    let all_spec_thms = crate::tactic_do::vc_gen::spec_db::exports::extend_with_simp_specs(
         m.inner_mut(),
         spec_thms,
         &simp_thms,
     )?;
     let ctx = VContext::mk(
         backward_rules,
-        FrameProcs::mk(lean_types::lean_std::data::hash_map::basic::HashMap::empty()),
+        FrameProcs::mk(
+            lean_types::lean_std::data::hash_map::basic::HashMap::empty(),
+            lean_types::lean_std::data::hash_map::basic::HashMap::empty(),
+        ),
+        lean_types::lean_std::data::hash_map::basic::HashMap::empty(),
         lean_types::Option::none(),
         true,
         false,
@@ -1001,49 +957,6 @@ pub fn mk_context(
         lean_obj::Nat::small(0),
     );
     Ok((ctx, scope))
-}
-
-/// The term-argument case of `mkContext`: `term` elaborated (no postponing, stuck instances
-/// ignored); `none` when it has a synthetic `sorry`, else its η-reduced value with its
-/// metavariables abstracted into level parameters.
-fn elab_spec_term(
-    m: &mut lean_types::monad::TermM<'_>,
-    term: &lean_types::init::prelude::Syntax,
-) -> Result<
-    lean_types::Option<lean_types::Prod<lean_obj::LArray<lean_types::init::prelude::Name>, Expr>>,
-    lean_types::lean::exception::Exception,
-> {
-    use lean_types::ProdApi;
-    use lean_types::lean::meta::basic::AbstractMVarsResultApi;
-    let e = crate::elab::term::term_elab_m::elab_term(
-        m,
-        term.clone(),
-        lean_types::Option::none(),
-        true,
-        true,
-    )?;
-    crate::elab::synthetic_m_vars::synthesize_synthetic_mvars(
-        m,
-        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::from_repr(1),
-        true,
-    )?;
-    let e = m.inner_mut().instantiate_mvars(e);
-    if crate::data::util::sorry::has_synthetic_sorry(&e) {
-        return Ok(lean_types::Option::none());
-    }
-    let e = crate::data::vocab::expr3::eta(e);
-    if crate::data::vocab::expr::has_mvar(&e) {
-        let r = crate::meta::abstract_mvars::exports::abstract_mvars(m.inner_mut(), e, true)?;
-        Ok(lean_types::Option::some(lean_types::Prod::new(
-            r.param_names().clone(),
-            r.expr().clone(),
-        )))
-    } else {
-        Ok(lean_types::Option::some(lean_types::Prod::new(
-            lean_obj::LArray::new(),
-            e,
-        )))
-    }
 }
 
 crate::tactic_do_name! {
@@ -1286,6 +1199,9 @@ pub fn parse_args(
             let hyp_simp_methods = elab_simplifying_assumptions(m.inner_mut(), &crate::tactic_do::util::arg(stx, 6))?;
             let ctx = ctx
                 .with_hyp_simp_methods(lean_types::Option::from_option(hyp_simp_methods))
+                .with_lattice_ops(super::lattice_op::mk_lattice_op_table(
+                    frame_procs.lattice_ops().clone(),
+                ))
                 .with_frame_procs(frame_procs)
                 .with_trivial(config.trivial())
                 .with_use_jp(config.jp())

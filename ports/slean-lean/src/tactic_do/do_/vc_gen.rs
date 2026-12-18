@@ -19,10 +19,10 @@ use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::{get_tag, get_type, is_assigned, throw_error};
-use crate::tactic_do::do_::conjunctive_pre::match_expr;
 use crate::tactic_do::do_::proof_mode::m_goal::{
     empty_hyp, mgoal_to_expr, parse_mgoal_q, type_list_length, with_target,
 };
+use crate::tactic_do::util::match_expr;
 use crate::tactic_do::util::{
     beta, beta_rev, const_levels, get_app_args, get_app_fn, is_const_of, mk_app_n,
 };

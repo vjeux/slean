@@ -13,7 +13,7 @@ use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
-use crate::tactic_do::do_::conjunctive_pre::{is_conjunctive_in_posts, match_expr};
+use crate::tactic_do::util::match_expr;
 use crate::tactic_do::util::{
     get_app_args, get_app_fn, is_app_of_arity, is_const_of, mk_app_n, name_eq,
 };
@@ -479,7 +479,7 @@ fn mk_spec_theorem(
 ) -> MetaResult<Option<InternalSpecAttrSpecTheorem>> {
     let (level_params, expr) = spec_proof_get_proof(m, &proof)?;
     let ty = m.instantiate_mvars(ty.clone());
-    let (binders, _, ty) = calls::forall_meta_telescope(m, ty)?;
+    let (_, _, ty) = calls::forall_meta_telescope(m, ty)?;
     // Reduce reducible abbreviations so a proof whose type is an abbreviation like
     // `abbrev s := ⦃P⦄ prog ⦃Q⦄` is recognized as a triple spec.
     let ty = m.whnf_r(ty)?;
@@ -487,12 +487,10 @@ fn mk_spec_theorem(
         return Ok(None);
     }
     let pattern = mk_spec_pattern_from_expr(m, &expr, &level_params)?;
-    let conjunctive_pre = is_conjunctive_in_posts(m, &ty, &binders)?;
     Ok(Some(InternalSpecAttrSpecTheorem::mk(
         pattern,
         proof,
         SpecTheoremKind::triple(),
-        conjunctive_pre,
         prio.clone(),
     )))
 }
@@ -587,20 +585,6 @@ fn collect_domains(ty: &Expr, mut acc: Vec<Expr>) -> Vec<Expr> {
     acc
 }
 
-/// `hasOverlapHypothesis e`: whether some hypothesis of the equation type is an overlap
-/// hypothesis.
-fn has_overlap_hypothesis(e: &Expr) -> bool {
-    match e.view() {
-        ExprView::ForallE {
-            binder_type, body, ..
-        } => {
-            crate::simp::rewrite::exports::is_eqn_thm_hypothesis(binder_type.clone())
-                || has_overlap_hypothesis(body)
-        }
-        _ => false,
-    }
-}
-
 /// The key of an equation: its left-hand side, with the equation's type and right-hand side.
 fn eq_key(m: &mut MetaM<'_>, body: &Expr) -> MetaResult<(Expr, (Expr, Expr))> {
     // `let_expr` (unlike `match_expr`) does not instantiate a metavariable head first.
@@ -634,31 +618,6 @@ pub fn mk_spec_theorem_from_simp_decl_q(
         pattern,
         InternalSpecAttrSpecProof::global(decl_name.clone()),
         SpecTheoremKind::simp(Nat::small(eta_args)),
-        false,
-        prio.clone(),
-    )))
-}
-
-/// `mkSpecTheoremFromSimpExpr? ref proof levelParams prio`.
-pub fn mk_spec_theorem_from_simp_expr_q(
-    m: &mut MetaM<'_>,
-    r: &Syntax,
-    proof: &Expr,
-    level_params: &List<Name>,
-    prio: &Nat,
-) -> MetaResult<Option<InternalSpecAttrSpecTheorem>> {
-    let (pattern, (eq_ty, rhs)) =
-        crate::sym::pattern::mk_pattern_from_expr_with_key(m, proof, level_params, eq_key, false)?;
-    if calls::expr_eqv(pattern.pattern(), &rhs) {
-        return Ok(None);
-    }
-    let (pattern, eta_args) = eta_expand_eq_pattern(&pattern, &eq_ty);
-    let id = m.mk_fresh_id();
-    Ok(Some(InternalSpecAttrSpecTheorem::mk(
-        pattern,
-        InternalSpecAttrSpecProof::stx(id, r.clone(), proof.clone()),
-        SpecTheoremKind::simp(Nat::small(eta_args)),
-        false,
         prio.clone(),
     )))
 }
@@ -963,132 +922,8 @@ pub fn compute_m_var_beta_potential_for_s_pred(
     })
 }
 
-/// `unfoldSpecEqn? declName`: the unfold theorem `declName.eq_def` a definition in a simp set's
-/// `toUnfold` rewrites through; `none` for a recursive definition.
-pub fn unfold_spec_eqn_q(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<Option<Name>> {
-    if crate::meta::completion_name::exports::is_recursive_definition(
-        m.inner_mut(),
-        decl_name.clone(),
-    )? {
-        return Ok(None);
-    }
-    crate::meta::eqns::get_unfold_eqn_for_q(m, decl_name, true)
-}
-
-/// `simpSpecTheorems entries prio`: the spec theorems the simp entries contribute (equations keyed
-/// on their left-hand side at `prio`, skipping overlap-hypothesis equations; a definition to
-/// unfold through `f.eq_def` at priority 0); a malformed entry is traced and skipped.
-pub fn simp_spec_theorems(
-    m: &mut MetaM<'_>,
-    entries: &[lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry],
-    prio: &Nat,
-) -> MetaResult<Vec<InternalSpecAttrSpecTheorem>> {
-    use lean_types::lean::meta::tactic::simp::simp_theorems::{
-        OriginView, SimpEntryView, SimpTheoremApi,
-    };
-    let mut result = Vec::new();
-    for entry in entries {
-        match entry.view() {
-            SimpEntryView::Thm { a0: thm } => match thm.origin().view() {
-                OriginView::Decl { decl_name, .. } => {
-                    let decl_name = decl_name.clone();
-                    let r = lean_obj::except::try_catch(
-                        m,
-                        |m| {
-                            let ty = constant_val(m, &decl_name)?.r#type().clone();
-                            if has_overlap_hypothesis(&ty) {
-                                trace(m, TRACE_SPEC_ATTR.get(), || {
-                                    m!("Skipping overlap-hypothesis equation ", decl_name.clone())
-                                })?;
-                                Ok(None)
-                            } else {
-                                mk_spec_theorem_from_simp_decl_q(m, &decl_name, prio)
-                            }
-                        },
-                        |m, e: lean_types::lean::exception::Exception| {
-                            trace(m, TRACE_SPEC_ATTR.get(), || {
-                                m!(
-                                    "Failed to add simp spec ",
-                                    decl_name.clone(),
-                                    ": ",
-                                    crate::env::exception::to_message_data(e)
-                                )
-                            })?;
-                            Ok(None)
-                        },
-                    )?;
-                    result.extend(r);
-                }
-                OriginView::Stx { .. } => {
-                    let key = crate::simp::simp_theorems::exports::origin_key(thm.origin());
-                    let r = lean_obj::except::try_catch(
-                        m,
-                        |m| {
-                            let ty = m.infer_type(thm.proof().clone())?;
-                            if has_overlap_hypothesis(&ty) {
-                                trace(m, TRACE_SPEC_ATTR.get(), || {
-                                    m!("Skipping overlap-hypothesis equation ", key.clone())
-                                })?;
-                                Ok(None)
-                            } else {
-                                let lps =
-                                    List::from_vec(thm.level_params().iter().cloned().collect());
-                                mk_spec_theorem_from_simp_expr_q(
-                                    m,
-                                    &Syntax::missing(),
-                                    thm.proof(),
-                                    &lps,
-                                    prio,
-                                )
-                            }
-                        },
-                        |m, e: lean_types::lean::exception::Exception| {
-                            trace(m, TRACE_SPEC_ATTR.get(), || {
-                                m!(
-                                    "Failed to add simp spec ",
-                                    key.clone(),
-                                    ": ",
-                                    crate::env::exception::to_message_data(e)
-                                )
-                            })?;
-                            Ok(None)
-                        },
-                    )?;
-                    result.extend(r);
-                }
-                _ => {}
-            },
-            SimpEntryView::ToUnfold { a0: decl_name } => {
-                let decl_name = decl_name.clone();
-                let r = lean_obj::except::try_catch(
-                    m,
-                    |m| match unfold_spec_eqn_q(m, &decl_name)? {
-                        Some(eq_def) => {
-                            mk_spec_theorem_from_simp_decl_q(m, &eq_def, &Nat::small(0))
-                        }
-                        None => Ok(None),
-                    },
-                    |m, e: lean_types::lean::exception::Exception| {
-                        trace(m, TRACE_SPEC_ATTR.get(), || {
-                            m!(
-                                "Failed to add unfold spec ",
-                                decl_name.clone(),
-                                ": ",
-                                crate::env::exception::to_message_data(e)
-                            )
-                        })?;
-                        Ok(None)
-                    },
-                )?;
-                result.extend(r);
-            }
-            SimpEntryView::ToUnfoldThms { .. } => {}
-        }
-    }
-    Ok(result)
-}
-
-/// `specEraseProofs declName`: the spec proofs annotating `declName` contributed, so `[-foo]`
+/// `specEraseProofs declName`: the spec proofs annotating `declName` contributed (the constant
+/// itself, the equation itself, or the equation lemmas of a definition to unfold), so `[-foo]`
 /// erases exactly them.
 pub fn spec_erase_proofs(
     m: &mut MetaM<'_>,
@@ -1102,14 +937,11 @@ pub fn spec_erase_proofs(
     if calls::is_prop(m, info.r#type().clone())? {
         return Ok(vec![InternalSpecAttrSpecProof::global(decl_name.clone())]);
     }
-    if crate::data::vocab::declaration::is_definition(&cinfo) {
-        let entries = crate::simp::simp_theorems::exports::mk_simp_entry_of_decl_to_unfold(
-            m,
-            decl_name.clone(),
-        )?;
-        let entries: Vec<_> = entries.iter().cloned().collect();
-        let thms = simp_spec_theorems(m, &entries, &Nat::small(1000))?;
-        return Ok(thms.iter().map(|t| t.proof().clone()).collect());
+    if let Some(eqns) = crate::meta::eqns::get_eqns_for_q(m, decl_name)? {
+        return Ok(eqns
+            .into_iter()
+            .map(InternalSpecAttrSpecProof::global)
+            .collect());
     }
     Ok(Vec::new())
 }
@@ -1205,8 +1037,8 @@ pub fn add_spec_theorem_from_local(
 }
 
 /// `SpecExtension.addSimpSpecTheoremsFromConst ext declName prio attrKind`: an equational
-/// proposition registered directly; a definition registered through the specs its simp entries
-/// contribute; anything else throws.
+/// proposition registered directly; a definition registered through its equation lemmas
+/// (`getEqnsFor?`); anything else throws.
 pub fn add_simp_spec_theorems_from_const(
     m: &mut MetaM<'_>,
     ext: &lean_obj::Obj,
@@ -1221,14 +1053,11 @@ pub fn add_simp_spec_theorems_from_const(
             spec_ext_add(m, ext, lean_obj::Value::into_obj(thm), attr_kind);
         }
         Ok(())
-    } else if crate::data::vocab::declaration::is_definition(&cinfo) {
-        let entries = crate::simp::simp_theorems::exports::mk_simp_entry_of_decl_to_unfold(
-            m,
-            decl_name.clone(),
-        )?;
-        let entries: Vec<_> = entries.iter().cloned().collect();
-        for thm in simp_spec_theorems(m, &entries, prio)? {
-            spec_ext_add(m, ext, lean_obj::Value::into_obj(thm), attr_kind);
+    } else if let Some(eqns) = crate::meta::eqns::get_eqns_for_q(m, decl_name)? {
+        for eqn in eqns {
+            if let Some(thm) = mk_spec_theorem_from_simp_decl_q(m, &eqn, prio)? {
+                spec_ext_add(m, ext, lean_obj::Value::into_obj(thm), attr_kind);
+            }
         }
         Ok(())
     } else {
@@ -1241,36 +1070,6 @@ pub fn add_simp_spec_theorems_from_const(
             ),
         )
     }
-}
-
-/// `prio high` (`Init/Prelude`'s priority syntax: `high` is 10000).
-const PRIO_HIGH: usize = 10000;
-
-/// `explicitSpecPrio`: `eval_prio high + 3000`, the band of a spec named in `vcgen [...]`.
-#[lean_obj::lean_export(
-    "Lean.Elab.Tactic.Do.Internal.SpecAttr.explicitSpecPrio",
-    module = "Lean.Elab.Tactic.Do.Attr"
-)]
-pub fn explicit_spec_prio() -> Nat {
-    Nat::small(PRIO_HIGH + 3000)
-}
-
-/// `starSpecPrio`: `eval_prio high + 2000`.
-#[lean_obj::lean_export(
-    "Lean.Elab.Tactic.Do.Internal.SpecAttr.starSpecPrio",
-    module = "Lean.Elab.Tactic.Do.Attr"
-)]
-pub fn star_spec_prio() -> Nat {
-    Nat::small(PRIO_HIGH + 2000)
-}
-
-/// `unfoldSpecPrio`: `eval_prio high + 1000`.
-#[lean_obj::lean_export(
-    "Lean.Elab.Tactic.Do.Internal.SpecAttr.unfoldSpecPrio",
-    module = "Lean.Elab.Tactic.Do.Attr"
-)]
-pub fn unfold_spec_prio() -> Nat {
-    Nat::small(PRIO_HIGH + 1000)
 }
 
 static SIMP_S_PRED_CONFIG_V: lean_obj::LeanLazy<lean_types::lean::meta::basic::ConfigWithKey> =
@@ -1492,43 +1291,15 @@ pub fn do_spec_theorems_erase(
     d.with_erased(erased.into_obj())
 }
 
-/// `SpecTheorems.insert d e`: `e` under its pattern, at the highest priority any spec with the same
-/// proof already matching the pattern has (a pattern has no metavariables, so the empty
-/// `MetavarContext` suffices for the match).
+/// `SpecTheorems.insert d e`: `e` under its pattern.
 pub fn spec_theorems_insert(
     d: InternalSpecAttrSpecTheorems,
     e: InternalSpecAttrSpecTheorem,
 ) -> InternalSpecAttrSpecTheorems {
-    use lean_types::lean::meta::sym::pattern::PatternApi;
-    let mctx = crate::lean_globals::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
-        .get()
-        .default()
-        .clone();
     let specs_obj = DiscrTree::<lean_obj::Obj>::from_obj(d.specs().clone().into_obj());
-    let matches = crate::sym::simp::discr_tree::get_match(&mctx, &specs_obj, e.pattern().pattern());
-    let proof_kind_beq = |a: &InternalSpecAttrSpecProof, b: &InternalSpecAttrSpecProof| {
-        <lean_types::lean::elab::tactic::r#do::attr::kinds::InternalSpecAttrSpecProof as lean_obj::HashEq>::lean_beq(a.obj(), b.obj())
-    };
-    let priority = matches.iter().fold(e.priority().clone(), |pr, s| {
-        let s = InternalSpecAttrSpecTheorem::from_obj(s.clone());
-        if proof_kind_beq(s.proof(), e.proof()) {
-            if s.priority() > &pr {
-                s.priority().clone()
-            } else {
-                pr
-            }
-        } else {
-            pr
-        }
-    });
     let pattern = e.pattern().clone();
     let beq = lean_types::init::prelude::BEq::<lean_obj::Obj>::from_obj(inst_beq_spec_theorem());
-    let specs = crate::sym::simp::discr_tree::insert_pattern(
-        beq,
-        specs_obj,
-        pattern,
-        e.with_priority(priority).into_obj(),
-    );
+    let specs = crate::sym::simp::discr_tree::insert_pattern(beq, specs_obj, pattern, e.into_obj());
     d.with_specs(DiscrTree::from_obj(specs.into_obj()))
 }
 
@@ -1813,23 +1584,6 @@ pub mod exports {
         super::compute_m_var_beta_potential_for_s_pred(m, &xs, &sigmas, &e)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.SpecAttr.unfoldSpecEqn?", boxed)]
-    pub fn unfold_spec_eqn_q(m: &mut MetaM<'_>, decl_name: Name) -> MetaResult<LOption<Name>> {
-        crate::tactic_do::util::init();
-        super::unfold_spec_eqn_q(m, &decl_name).map(LOption::from_option)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.SpecAttr.simpSpecTheorems", boxed)]
-    pub fn simp_spec_theorems(
-        m: &mut MetaM<'_>,
-        entries: &LArray<lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry>,
-        prio: Nat,
-    ) -> MetaResult<LArray<InternalSpecAttrSpecTheorem>> {
-        crate::tactic_do::util::init();
-        let entries: Vec<_> = entries.iter().cloned().collect();
-        super::simp_spec_theorems(m, &entries, &prio).map(LArray::from_vec)
-    }
-
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.SpecAttr.specEraseProofs", boxed)]
     pub fn spec_erase_proofs(
         m: &mut MetaM<'_>,
@@ -1956,14 +1710,6 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.Internal.SpecAttr.hasOverlapHypothesis",
-        boxed
-    )]
-    pub fn has_overlap_hypothesis(e: Expr) -> bool {
-        super::has_overlap_hypothesis(&e)
-    }
-
-    #[lean_obj::lean_export(
         "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.Internal.SpecAttr.mkSpecTheorem",
         boxed
     )]
@@ -2087,22 +1833,6 @@ pub mod exports {
     ) -> MetaResult<LOption<InternalSpecAttrSpecTheorem>> {
         Ok(LOption::from_option(
             super::mk_spec_theorem_from_simp_decl_q(m, &decl_name, &prio)?,
-        ))
-    }
-
-    #[lean_obj::lean_export(
-        "Lean.Elab.Tactic.Do.Internal.SpecAttr.mkSpecTheoremFromSimpExpr?",
-        boxed
-    )]
-    pub fn mk_spec_theorem_from_simp_expr_q(
-        m: &mut MetaM<'_>,
-        r: Syntax,
-        proof: Expr,
-        level_params: List<Name>,
-        prio: Nat,
-    ) -> MetaResult<LOption<InternalSpecAttrSpecTheorem>> {
-        Ok(LOption::from_option(
-            super::mk_spec_theorem_from_simp_expr_q(m, &r, &proof, &level_params, &prio)?,
         ))
     }
 }

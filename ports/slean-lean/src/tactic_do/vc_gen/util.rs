@@ -13,7 +13,7 @@ use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::{get_tag, get_type, throw_error};
-use crate::tactic_do::do_::conjunctive_pre::match_expr;
+use crate::tactic_do::util::match_expr;
 use crate::tactic_do::util::{app3_q, is_app_of, mk_const0, mvar_id_bang};
 use crate::tactic_do_name;
 use lean_obj::LArray;

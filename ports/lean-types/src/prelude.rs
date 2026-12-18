@@ -1019,11 +1019,8 @@ pub use crate::lean::elab::tactic::r#do::internal::vc_gen::context::FrameEntryAp
 pub use crate::lean::elab::tactic::r#do::internal::vc_gen::context::ScopeApi as _;
 pub use crate::lean::elab::tactic::r#do::internal::vc_gen::context::StateApi as _;
 pub use crate::lean::elab::tactic::r#do::internal::vc_gen::driver::ResultApi as _;
-pub use crate::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameBackwardRuleApi as _;
-pub use crate::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameInferenceInfoApi as _;
 pub use crate::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProcApi as _;
 pub use crate::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProcsApi as _;
-pub use crate::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameSplitApi as _;
 pub use crate::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::LatticeOpApi as _;
 pub use crate::lean::elab::tactic::r#do::internal::vc_gen::frontend::ParsedArgsApi as _;
 pub use crate::lean::elab::tactic::r#do::internal::vc_gen::solve::SolveResultApi as _;

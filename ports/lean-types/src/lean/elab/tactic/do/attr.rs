@@ -57,12 +57,11 @@ pub enum InternalSpecAttrSpecProof {
 
 #[lean_obj::lean_struct("Lean.Elab.Tactic.Do.Internal.SpecAttr.SpecTheorem")]
 #[derive(LeanInhabited)]
-#[lean(default = <InternalSpecAttrSpecTheorem as InternalSpecAttrSpecTheoremApi>::mk(<crate::lean::meta::sym::pattern::Pattern as crate::derive::Inhabited>::default_value(), <InternalSpecAttrSpecProof as crate::derive::Inhabited>::default_value(), <SpecTheoremKind as crate::derive::Inhabited>::default_value(), false, lean_obj::Nat::from_u64(0)))]
+#[lean(default = <InternalSpecAttrSpecTheorem as InternalSpecAttrSpecTheoremApi>::mk(<crate::lean::meta::sym::pattern::Pattern as crate::derive::Inhabited>::default_value(), <InternalSpecAttrSpecProof as crate::derive::Inhabited>::default_value(), <SpecTheoremKind as crate::derive::Inhabited>::default_value(), lean_obj::Nat::from_u64(0)))]
 pub struct InternalSpecAttrSpecTheorem {
     pattern: crate::lean::meta::sym::pattern::Pattern,
     proof: InternalSpecAttrSpecProof,
     kind: SpecTheoremKind,
-    conjunctive_pre: bool,
     priority: lean_obj::Nat,
 }
 
