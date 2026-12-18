@@ -123,14 +123,10 @@ lean_obj::import! {
     fn tree_map_is_empty(e1: Obj, e2: Obj, cmp: &Obj, m: &Obj) -> u8 = "l_Std_TreeMap_isEmpty";
     /// `Std.TreeMap.toList`
     fn tree_map_to_list(e1: Obj, e2: Obj, cmp: &Obj, m: Obj) -> Obj = "l_Std_TreeMap_toList";
-    /// `Lean.NameSet.insert`
-    fn name_set_insert(s: Obj, k: Name) -> Obj = "l_Lean_NameSet_insert";
     /// `Lean.NameSet.contains`
     fn name_set_contains(s: &Obj, k: &Name) -> u8 = "l_Lean_NameSet_contains";
     /// `Std.TreeSet.isEmpty`
     fn tree_set_is_empty(e: Obj, cmp: &Obj, s: &Obj) -> u8 = "l_Std_TreeSet_isEmpty";
-    /// `Std.TreeSet.toList`
-    fn tree_set_to_list(e: Obj, cmp: &Obj, s: Obj) -> Obj = "l_Std_TreeSet_toList";
 }
 
 // ----- Object access
@@ -636,33 +632,15 @@ fn io_error_string(e: IoError) -> String {
         .to_string()
 }
 
-/// `Lake.reuseManifest ws toUpdate`, in `UpdateT LoggerIO` (`entries` is the state).
+/// `Lake.reuseManifest ws toUpdate`, in `UpdateT LoggerIO` (`entries` is the state): the manifest's
+/// versions of the root's packages that are not to be updated, and the packages directory moved
+/// when its location changed.
 fn reuse_manifest(lg: &Logger, ws: &Obj, to_update: &Obj, entries: &mut Obj) -> Lio<()> {
     let root = ws_root(ws);
     let root_name = pkg_pretty_name(&root);
-    let validate_names = |names: &[Obj]| -> Lio<()> {
-        if !set_is_empty(to_update) {
-            // An empty name set: the empty tree (`NameSet.empty` is a constant, a global).
-            let mut known = mk_name_map(erased());
-            for d in pkg_dep_configs(&root).iter() {
-                known = name_set_insert(known, name(field(d, 0)).clone());
-            }
-            for n in names {
-                known = name_set_insert(known, name(n).clone());
-            }
-            for n in list_items(tree_set_to_list(erased(), &erased(), to_update.clone())) {
-                if !set_contains(&known, &n) {
-                    return lg.error(&format!("unknown package `{}`", name_str_raw(&n)));
-                }
-            }
-        }
-        Ok(())
-    };
     match manifest_load(ws_manifest_file(ws)) {
         Ok(manifest) => {
             let packages: Vec<Obj> = array(field(&manifest, 3)).iter().cloned().collect();
-            let names: Vec<Obj> = packages.iter().map(|e| entry_name(e).clone()).collect();
-            validate_names(&names)?;
             // Reuse manifest versions.
             if !set_is_empty(to_update) {
                 for entry in &packages {
@@ -701,7 +679,6 @@ fn reuse_manifest(lg: &Logger, ws: &Obj, to_update: &Obj, entries: &mut Obj) -> 
             }
         }
         Err(e) if is_no_file_or_directory(&e) => {
-            validate_names(&[])?;
             lg.info(&format!(
                 "{root_name}: no previous manifest, creating one from scratch"
             ));
@@ -1121,16 +1098,16 @@ fn run_post_update_hooks(lg: &Logger, pkg: &Obj, ctx: &Obj) -> Lio<()> {
 #[lean_obj::lean_export("Lake.Workspace.updateAndMaterialize", io, boxed)]
 pub fn update_and_materialize(
     ws: Obj,
-    to_update: TreeSet<Name>,
+    to_update: &TreeSet<Name>,
     lean_opts: Options,
     update_toolchain: bool,
     logger: &Obj,
 ) -> Result<Obj, Obj> {
     let lg = Logger(logger);
-    let (to_update, lean_opts) = (to_update.into_obj(), lean_opts.into_obj());
+    let (to_update, lean_opts) = (to_update.as_obj(), lean_opts.into_obj());
     let r = (|| {
         let (ws, entries) =
-            update_and_materialize_core(&lg, ws, &to_update, &lean_opts, update_toolchain)?;
+            update_and_materialize_core(&lg, ws, to_update, &lean_opts, update_toolchain)?;
         lg.io(write_manifest(&ws, &entries))?;
         // `ws.runLakeT`: the context is the workspace.
         for pkg in ws_packages(&ws).iter() {

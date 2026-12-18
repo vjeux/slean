@@ -606,7 +606,7 @@ mod initialize {
         /// `Lake.GitRepo.quietInit` (LogIO)
         fn quiet_init(repo: FilePath, log: Obj) -> Obj = "l_Lake_GitRepo_quietInit";
         /// `Lake.updateManifest` (LoggerIO)
-        fn update_manifest(cfg: Obj, to_update: Obj, logger: &Obj) -> Result<Obj, Obj> = "l_Lake_updateManifest";
+        fn update_manifest(cfg: Obj, to_update: &Obj, logger: &Obj) -> Result<Obj, Obj> = "l_Lake_updateManifest";
         /// `System.FilePath.pathExists`
         fn path_exists(p: &FilePath) -> u8 = "l_System_FilePath_pathExists";
         /// `System.FilePath.withExtension`
@@ -826,7 +826,7 @@ mod initialize {
             }
             if !offline {
                 let cfg = load_config(env.clone(), dir);
-                lg.ret(update_manifest(cfg, empty_tree(Obj::boxed(0)), lg.0))?;
+                lg.ret(update_manifest(cfg, &empty_tree(Obj::boxed(0)), lg.0))?;
             }
         }
         Ok(())

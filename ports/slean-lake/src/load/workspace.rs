@@ -128,7 +128,7 @@ pub fn load_workspace(config: Obj, logger: &Obj) -> Result<Obj, Obj> {
         let update = |ws: Obj| {
             lg.ret(super::resolve::update_and_materialize(
                 ws,
-                TreeSet::from_obj(dname_map_empty(Obj::boxed(0))),
+                &TreeSet::from_obj(dname_map_empty(Obj::boxed(0))),
                 lean_opts.clone(),
                 update_toolchain,
                 lg.0,
@@ -154,7 +154,7 @@ pub fn load_workspace(config: Obj, logger: &Obj) -> Result<Obj, Obj> {
 
 /// `Lake.updateManifest config toUpdate`: the manifest updated (see `updateAndMaterialize`).
 #[lean_obj::lean_export("Lake.updateManifest", io, boxed, types(ret = "()"))]
-pub fn update_manifest(config: Obj, to_update: TreeSet<Name>, logger: &Obj) -> Result<Obj, Obj> {
+pub fn update_manifest(config: Obj, to_update: &TreeSet<Name>, logger: &Obj) -> Result<Obj, Obj> {
     let lg = Logger(logger);
     let c = config.ctor().expect("a LoadConfig");
     let update_toolchain = c.u8(2) != 0;

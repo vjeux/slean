@@ -829,7 +829,7 @@ lean_obj::import! {
     /// `Lake.parseExeTargetSpec` (Except CliError)
     fn parse_exe_target_spec(ws: &Obj, spec: LString) -> Obj = "l_Lake_parseExeTargetSpec";
     /// `Lake.updateManifest` (LoggerIO)
-    fn update_manifest(cfg: Obj, to_update: Obj, logger: &Obj) -> Result<Obj, Obj> = "l_Lake_updateManifest";
+    fn update_manifest(cfg: Obj, to_update: &Obj, logger: &Obj) -> Result<Obj, Obj> = "l_Lake_updateManifest";
     /// `Lake.Package.pack` (LogIO)
     fn package_pack(pkg: Obj, file: FilePath, log: Obj) -> Obj = "l_Lake_Package_pack";
     /// `Lake.Package.unpack` (LogIO)
@@ -1346,7 +1346,7 @@ fn lake_update_cmd(c: &mut Cli) -> R<()> {
         let n = string_to_legal_or_simple_name(a);
         to_update = to_update.insert(slean_rt::containers::name::quick_cmp, n);
     }
-    c.logger_io(|lg| update_manifest(config, to_update.into_obj(), lg))
+    c.logger_io(|lg| update_manifest(config, to_update.as_obj(), lg))
         .map(drop)
 }
 
