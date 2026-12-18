@@ -246,6 +246,52 @@ fn check(lean: &Path, dir: &Path, tune: Option<&str>) -> Result<(), String> {
             slean_db::native::STORE_FILE
         );
     }
+    // spec 017 FR54: under the pack writer, the modules' packs merged into one package pack, the
+    // only file of a search-path directory: a file importing a module reads it from there.
+    if tune.is_some() {
+        package_import(lean, dir)?;
+    }
+    Ok(())
+}
+
+/// spec 017 FR54: the module packs `MN.slean` and `PN.slean` (modules `M` and `P`, the files
+/// they were compiled from) merged into a package pack `pkg/Pkg.slean`, imported from it alone.
+fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
+    let read = |n: &str| -> Result<slean_pack::raw::Pack, String> {
+        let p = dir.join(format!("{n}.slean"));
+        let b = std::fs::read(&p).map_err(|e| format!("{}: {e}", p.display()))?;
+        slean_pack::raw::Pack::open(std::sync::Arc::new(b))
+            .map_err(|e| format!("{}: {e}", p.display()))
+    };
+    let (m, p) = (read("MN")?, read("PN")?);
+    let pkg = slean_pack::merge::package(&[&m, &p]).map_err(|e| format!("merge: {e}"))?;
+    let lib = dir.join("pkg");
+    std::fs::create_dir_all(&lib).map_err(|e| e.to_string())?;
+    std::fs::write(lib.join("Pkg.slean"), pkg).map_err(|e| e.to_string())?;
+    let user = dir.join("pkg-user");
+    std::fs::create_dir_all(&user).map_err(|e| e.to_string())?;
+    std::fs::write(
+        user.join("Use.lean"),
+        "import M\nimport P\n#check answer\n#eval answer + double 2\n",
+    )
+    .map_err(|e| e.to_string())?;
+    let o = Command::new(lean)
+        .arg("Use.lean")
+        .current_dir(&user)
+        .env("LEAN_PATH", &lib)
+        .env_remove("SLEAN_OLEAN")
+        .env_remove("SLEAN_TUNE")
+        .output()
+        .map_err(|e| format!("{}: {e}", lean.display()))?;
+    let out = String::from_utf8_lossy(&o.stdout);
+    if !o.status.success() || !out.contains("answer ") || !out.contains("46") {
+        return Err(format!(
+            "import from a package pack: {}\n{out}{}",
+            o.status,
+            String::from_utf8_lossy(&o.stderr)
+        ));
+    }
+    println!("ok: a file importing M and P reads them from the package pack pkg/Pkg.slean alone");
     Ok(())
 }
 

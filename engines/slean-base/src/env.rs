@@ -130,6 +130,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
 /// spec 007 FR4: the areas of `SLEAN_LOG`.
 pub const LOG_AREAS: &[Entry] = &[
     e(
+        "zygote",
+        "The worker zygote: each worker's file whose imports it built ahead from their packs (spec 042 FR3), with the number of modules and the time.",
+    ),
+    e(
         "import-census",
         "When an import finishes: the resident memory by kind of mapping (module regions, images, stores, code, heap) and the heap bytes the environment reaches, by constant map, extension state and header; when a module's elaboration finishes (before its files are written): the heap its results reach (the environment, info trees, messages, traces, the rest of the snapshot tree) and the heap they do not.",
     ),

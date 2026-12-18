@@ -164,6 +164,18 @@ impl Obj {
         }
     }
 
+    /// Marks the object and everything it reaches persistent (`lean_mark_persistent`): its count
+    /// is never updated again and it is never freed, so any thread may share it as is (spec 017
+    /// DEC-9: a pack's objects, built once a process and kept). Objects already persistent end
+    /// the walk, so marking an object whose children are persistent visits it alone.
+    pub fn mark_persistent(&self) {
+        if !self.is_scalar() {
+            // SAFETY: a live object `self` holds a reference to; a persistent object is only
+            // never counted nor freed, which every holder of a reference to it tolerates.
+            unsafe { slean_rt::lean::lean_mark_persistent(self.ptr) }
+        }
+    }
+
     /// A new constructor object of `tag` with the owned `fields` and the scalar area `scalars`
     /// (its exact bytes, padding included): an object read back from storage whole, its shape
     /// known only when it is read (spec 017 DEC-9: a pack's value rows).

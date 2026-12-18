@@ -41,6 +41,7 @@ fn search() -> Vec<PathBuf> {
 fn store_holds_root(dir: &str, pkg: &str) -> bool {
     slean_db::native::store_at(&Path::new(dir).join(STORE_FILE), &search)
         .is_some_and(|s| s.roots.contains(pkg))
+        || crate::env::pack_read::package_holds_root(Path::new(dir), pkg)
 }
 
 /// Registers [`store_holds_root`] with slean-data's `findOLean`, [`virtual_file`] with slean-rt
@@ -232,7 +233,11 @@ pub fn read_store(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts,
     // Nothing to do (no string built, no lookup) when no search-path directory has a store, as
     // with a toolchain of `.olean` files: every module of every import comes here.
     static ANY_STORE: OnceLock<bool> = OnceLock::new();
-    let any = *ANY_STORE.get_or_init(|| search().iter().any(|d| d.join(STORE_FILE).is_file()));
+    let any = *ANY_STORE.get_or_init(|| {
+        search().iter().any(|d| {
+            d.join(STORE_FILE).is_file() || !crate::env::pack_read::package_packs(d).is_empty()
+        })
+    });
     if !any {
         return None;
     }
@@ -247,6 +252,17 @@ pub fn read_store(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts,
     let dir = olean
         .as_str()
         .get(..olean.as_str().len().checked_sub(rel + 1)?)?;
+    // spec 017 FR54: a package pack of the directory holding the module, its objects built from
+    // the pack's rows.
+    if let Some(parts) = crate::env::pack_read::read_package(
+        Path::new(dir),
+        m,
+        &Path::new(olean.as_str()).with_extension(""),
+        ir,
+        usize::MAX,
+    ) {
+        return Some(parts);
+    }
     let held = slean_db::native::find_in_store(Path::new(dir), &name, &search)?;
     Some(read_held(
         &held,

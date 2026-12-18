@@ -187,6 +187,25 @@ impl Zygote {
             );
             return None;
         };
+        // spec 042 FR3: the modules the worker's file imports, built ahead from their packs here,
+        // where every later worker shares them (pure data: no environment, no initializer).
+        if let Some(file) = args.last().and_then(|u| file_of_uri(u)) {
+            let t = std::time::Instant::now();
+            match slean_lean::env::pack_read::preload_file(&file) {
+                Ok(n) => slean_base::logln!(
+                    "zygote",
+                    "preloaded {n} modules of {} in {:.2} s",
+                    file.display(),
+                    t.elapsed().as_secs_f64()
+                ),
+                Err(e) => slean_base::logln!(
+                    "zygote",
+                    "preloading {}: {}",
+                    file.display(),
+                    slean_init::system::init::system::io_error::to_string(e).as_str()
+                ),
+            }
+        }
         match slean_rt::task::fork_runtime() {
             Err(e) => {
                 answer(&conn, serde_json::json!({ "declined": e }));
@@ -576,4 +595,27 @@ fn preload(file: &Path) {
     // An import ends with initializers' execution off (`withImporting`): the workers forked
     // afterwards import with it on, as `lean` sets it up.
     slean_lean::data::util::importing_flag::enable_initializers_execution();
+}
+
+/// The local path of a `file://` URI (percent-escapes decoded), as the watchdog names a worker's
+/// file.
+fn file_of_uri(uri: &str) -> Option<PathBuf> {
+    let rest = uri.strip_prefix("file://")?;
+    let bytes = rest.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%'
+            && i + 2 < bytes.len()
+            && let Ok(b) = u8::from_str_radix(std::str::from_utf8(&bytes[i + 1..i + 3]).ok()?, 16)
+        {
+            out.push(b);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    let path = PathBuf::from(String::from_utf8(out).ok()?);
+    path.is_file().then_some(path)
 }
