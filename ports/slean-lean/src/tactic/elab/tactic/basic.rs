@@ -280,7 +280,6 @@ pub fn close_main_goal(
     let msg = m!(
         "attempting to close the goal using",
         indent_expr(&val),
-        // v4.33/v4.34's wording (spec 036).
         "\nthis is often due to an occurs-check failure"
     );
     throw_tactic_ex(meta(t), tac_name, &g, Some(&msg))

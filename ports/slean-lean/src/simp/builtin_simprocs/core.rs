@@ -98,7 +98,6 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("reduceIte", monad = MetaSimpM, boxed)]
     pub fn reduce_ite(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
-        // The lemma names are v4.34's or v4.33's (`if_ge_4_34!`/`if_lt_4_34!` above, spec 036 FR4).
         let Some((us, args)) = let_expr_levels(m, &e, N_ITE.get(), 5) else {
             return Ok(scontinue());
         };
@@ -133,7 +132,6 @@ pub mod exports {
     )]
     #[lean_obj::lean_export("reduceDIte", monad = MetaSimpM, boxed)]
     pub fn reduce_dite(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
-        // The lemma names are v4.34's or v4.33's (`if_ge_4_34!`/`if_lt_4_34!` above, spec 036 FR4).
         let Some((us, args)) = let_expr_levels(m, &e, N_DITE.get(), 5) else {
             return Ok(scontinue());
         };

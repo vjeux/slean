@@ -306,8 +306,6 @@ fn mk_validated_tactic(
 ) -> TacticResult<Option<(TSyntax, MessageData)>> {
     use crate::core::rt::core_m::CoreOps;
     use crate::tactic_meta::quote::{atom, info, node, null_node, tsyntax};
-    // v4.35 factored the two replays into `isValidTactic`; v4.34's `try … catch _` around
-    // `evalTacticWithState` behaves the same (no `if_else_ge_4_35!`).
     if is_valid_tactic(t, initial_state, tac, expected_type)? {
         return Ok(Some((tac.clone(), msg.clone())));
     }

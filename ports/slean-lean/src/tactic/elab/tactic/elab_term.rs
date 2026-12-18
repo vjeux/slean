@@ -64,8 +64,6 @@ pub fn init() {
     NAME_H.set(names::simple("h"));
     OPT_TRACE_ELAB_REUSE.set(dotted(&["trace", "Elab", "reuse"]));
     MSG_SPECIALIZE.set(calls::string_to_message_data(
-        // v4.33-v4.35's wording (spec 036).
-
             "`specialize` requires a term of the form `h x_1 .. x_n` where `h` appears in the local context"
         ,
     ));
@@ -256,7 +254,6 @@ pub fn close_main_goal_using(
                     let msg = m!(
                         "attempting to close the goal using",
                         indent_expr(&val),
-                        // v4.33/v4.34's wording (spec 036).
                         "\nthis is often due to an occurs-check failure"
                     );
                     return throw_tactic_ex(meta(t), tac_name, &mvar_id, Some(&msg));
@@ -457,7 +454,6 @@ pub fn eval_refine_prime(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
 
 /// `evalSpecialize`: `specialize h a₁ ... aₙ`.
 pub fn eval_specialize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    // `MSG_SPECIALIZE` is v4.36's wording or v4.35's (`if_else_ge_4_36!` where it is set).
     with_main_context(t, |t| {
         if !syntax::is_node_of(stx, KIND_SPECIALIZE.get(), 2) {
             return throw_unsupported_syntax();
