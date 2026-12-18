@@ -2099,7 +2099,12 @@ pub unsafe extern "C" fn slean_import_image_save(
         // spec 011 FR19: what the imports' initializers changed, recorded for this image (if any)
         let state = init_state::take_pending();
         let saved = (|| {
-            if !saving(std::env::var_os("SLEAN_IMAGES").as_deref()) || skipped_under_lake() {
+            if !saving(std::env::var_os("SLEAN_IMAGES").as_deref())
+                || skipped_under_lake()
+                // spec 017 FR54: a module a pack built (a region of no bytes) lives on the heap: an
+                // image would compact the whole import again (`import Mathlib`: minutes)
+                || dep_regions(regions).iter().any(|r| r.size == 0)
+            {
                 return None;
             }
             let dir = image_dir()?;
@@ -3728,7 +3733,12 @@ pub unsafe extern "C" fn slean_import_image_note_extend(
     // buffer and the byte at 40 whether it is mapped (slean-olean-abi's `mk_compacted_region`).
     unsafe {
         let made = (|| -> Option<String> {
-            if !saving(std::env::var_os("SLEAN_IMAGES").as_deref()) || skipped_under_lake() {
+            if !saving(std::env::var_os("SLEAN_IMAGES").as_deref())
+                || skipped_under_lake()
+                // spec 017 FR54: a module a pack built (a region of no bytes) lives on the heap: an
+                // image would compact the whole import again (`import Mathlib`: minutes)
+                || dep_regions(regions).iter().any(|r| r.size == 0)
+            {
                 return None;
             }
             let dir = image_dir()?;

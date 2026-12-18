@@ -832,7 +832,7 @@ impl ObjGraph for PackGraph<'_> {
 }
 
 /// The `ConstantInfo` of a constant row, its kind's fields read back from its `extra` row.
-fn const_info(
+pub fn const_info(
     row: &ConstRow,
     lists: &crate::raw::Lists<'_>,
     values: &crate::raw::Values<'_>,

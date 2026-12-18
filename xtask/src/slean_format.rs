@@ -92,6 +92,31 @@ fn compile(
     Ok(())
 }
 
+/// `lean FILE` in `dir`, which is on its search path: its standard output.
+fn run_lean(lean: &Path, dir: &Path, file: &str, tune: Option<&str>) -> Result<String, String> {
+    let mut cmd = Command::new(lean);
+    cmd.arg(file)
+        .current_dir(dir)
+        .env("LEAN_PATH", dir)
+        .env_remove("SLEAN_OLEAN")
+        .env_remove("SLEAN_TUNE");
+    if let Some(t) = tune {
+        cmd.env("SLEAN_TUNE", t);
+    }
+    let o = cmd
+        .output()
+        .map_err(|e| format!("{}: {e}", lean.display()))?;
+    let out = String::from_utf8_lossy(&o.stdout).into_owned();
+    if !o.status.success() {
+        return Err(format!(
+            "lean {file}: {}\n{out}{}",
+            o.status,
+            String::from_utf8_lossy(&o.stderr)
+        ));
+    }
+    Ok(out)
+}
+
 /// The files present among `stem`'s parts in `dir`, with their bytes.
 fn parts_of(dir: &Path, stem: &str) -> Vec<(String, Vec<u8>)> {
     PARTS
@@ -160,6 +185,23 @@ fn check(lean: &Path, dir: &Path, tune: Option<&str>) -> Result<(), String> {
             "ok: {stem}.lean: {native}.slean ({size} B) rebuilds its {} .olean files byte for byte",
             want.len()
         );
+        // spec 017 FR44, FR54: another file imports the module from its `.slean` alone (a module
+        // pack's objects built from its rows, a value store's regions read).
+        let (decl, eval) = if stem == "M" {
+            ("answer", "answer + 1")
+        } else {
+            ("double", "double 2")
+        };
+        std::fs::write(
+            dir.join(format!("Use{native}.lean")),
+            format!("import {native}\n#check {decl}\n#eval {eval}\n"),
+        )
+        .map_err(|e| e.to_string())?;
+        let out = run_lean(lean, dir, &format!("Use{native}.lean"), tune)?;
+        if !out.contains(&format!("{decl} ")) {
+            return Err(format!("import {native}: `#check {decl}` printed {out:?}"));
+        }
+        println!("ok: {stem}.lean: a file importing {native} reads it from {native}.slean");
         // `SLEAN_OLEAN=1` keeps the `.olean` files, for stock Lean.
         let forced = format!("{stem}F");
         compile(lean, dir, stem, &format!("{forced}.slean"), true, tune)?;

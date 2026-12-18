@@ -467,6 +467,12 @@ pub unsafe extern "C" fn slean_compacted_region_read_bytes(
 pub unsafe extern "C" fn lean_compacted_region_free(region: lean_obj_arg) -> lean_obj_res {
     // SAFETY: the function's contract.
     unsafe {
+        // spec 017 DEC-9: a region of no bytes (a module built from a module pack's rows, its
+        // root a counted object of the heap): nothing to release but the structure.
+        if region_size(region) == 0 {
+            lean_dec_ref(region);
+            return lean_io_result_mk_ok(lean_box(0));
+        }
         let buffer = region_buffer(region) as *mut u8;
         let size = region_size(region);
         let is_mmap = lean_ctor_get_uint8(region, 8 * 5) != 0;

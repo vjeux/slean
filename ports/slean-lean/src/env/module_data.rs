@@ -820,6 +820,10 @@ pub fn read_module_data_parts_of_mod(
         return parts;
     }
     if !on_disk(&m_file) {
+        // spec 017 DEC-9: a module held in its own `.slean` written as a module pack.
+        if let Some(parts) = crate::env::native_slean::read_own_pack(&m_file, false) {
+            return parts;
+        }
         // spec 017 FR44: a module held in its own `.slean`, else in another directory's store.
         if let Some(parts) = crate::env::native_slean::read_own(&m, &m_file, false)
             .or_else(|| crate::env::native_slean::read_any_store(&m, &m_file, false))
@@ -970,12 +974,16 @@ pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, Compacted
     let ir_sig_file = crate::data::util::path::file_path_with_extension(&m_file, "ir.sig");
     // spec 017 FR44: a module held in its own `.slean` (its `.olean` missing too), else in another
     // directory's store, the file system itself asked ([`on_disk`]).
-    if !on_disk(&ir_sig_file)
-        && !on_disk(&m_file)
-        && let Some(parts) = crate::env::native_slean::read_own(&m, &m_file, true)
+    if !on_disk(&ir_sig_file) && !on_disk(&m_file) {
+        // spec 017 DEC-9: a module held in its own `.slean` written as a module pack.
+        if let Some(parts) = crate::env::native_slean::read_own_pack(&m_file, true) {
+            return parts;
+        }
+        if let Some(parts) = crate::env::native_slean::read_own(&m, &m_file, true)
             .or_else(|| crate::env::native_slean::read_any_store(&m, &m_file, true))
-    {
-        return parts;
+        {
+            return parts;
+        }
     }
     if !slean_init::system::init::system::io::path_exists(&ir_sig_file) {
         return Ok(LArray::new());
