@@ -3576,6 +3576,8 @@ pub mod lean {
             pub static PRIVATE_IN_PUBLIC: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_ResolveName_backward_privateInPublic";
             /// `Lean.reservedNamePredicatesRef`
             pub static RESERVED_NAME_PREDICATES_REF: lean_obj::Obj = "l_Lean_reservedNamePredicatesRef";
+            /// `_private.Lean.ResolveName.0.Lean.reservedNamePredsRef`
+            pub static RESERVED_NAME_PREDS_REF: lean_obj::Obj = "l___private_Lean_ResolveName_0__Lean_reservedNamePredsRef";
             /// `Lean.ResolveName.backward.privateInPublic.warn`
             pub static WARN: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_ResolveName_backward_privateInPublic_warn";
             /// `Lean.aliasExtension`

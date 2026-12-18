@@ -981,6 +981,12 @@ pub mod exports {
     pub fn is_hcongr_reserved_name_suffix(s: lean_obj::LString) -> bool {
         super::is_hcongr_reserved_name_suffix(s.as_str())
     }
+
+    /// `isCongrReservedNameSuffix s`: `isHCongrReservedNameSuffix s || s == congrSimpSuffix`.
+    #[lean_obj::lean_export("Lean.Meta.isCongrReservedNameSuffix", boxed)]
+    pub fn is_congr_reserved_name_suffix(s: &lean_obj::LString) -> bool {
+        super::is_hcongr_reserved_name_suffix(s.as_str()) || s.as_str() == "congr_simp"
+    }
     use super::*;
     type Kinds = LArray<lean_types::Boxed<CongrArgKind>>;
     fn kinds(v: Vec<CongrArgKind>) -> Kinds {

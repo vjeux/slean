@@ -666,34 +666,36 @@ pub fn get_rev_aliases(env: LeanEnvironment, e: Name) -> List<Name> {
     Map2::cast_ref(st.map2()).foldl(acc, step)
 }
 
-/// `registerReservedNamePredicate p`: appended to `reservedNamePredicatesRef`, only during
-/// initialization (otherwise an IO error). From v4.37 Lean also files each predicate with a filter
-/// on the name's last component (`isCandidate`) in its private `reservedNamePredsRef`, which name
-/// resolution reads: this registration goes through v4.37's own function with a filter every
-/// component passes, so `p` alone decides as before. A port of a v4.37 registration passes its
-/// filter to `register_reserved_name_predicate_with`.
+/// `registerReservedNamePredicate isCandidate isReserved`, only during initialization (otherwise
+/// an IO error): `isReserved` appended to `reservedNamePredicatesRef` (what `isReservedName`
+/// asks), and the pair to the private `reservedNamePredsRef` (`ReservedNamePredicate`:
+/// `isCandidate` filters on a name's last component).
 #[lean_obj::lean_export("Lean.registerReservedNamePredicate", io, boxed, types(ret = "()"))]
 pub fn register_reserved_name_predicate(
-    p: Obj,
+    is_candidate: Obj,
+    is_reserved: Obj,
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
-    return register_reserved_name_predicate_with(always_candidate(), p);
-
-    #[allow(unreachable_code)]
+    use lean_types::lean::resolve_name::{ReservedNamePredicate, ReservedNamePredicateApi as _};
     if !crate::data::util::importing_flag::initializing() {
         use lean_types::init::system::io_error::{Error, ErrorApi as _};
-        let _ = p;
         return Err(Error::user_error(lean_obj::LString::new(
             "failed to register reserved name suffix predicate, this operation can only be performed during initialization",
         )));
     }
-    let r = lean_obj::monad::LeanRef::new(
-        crate::lean_globals::lean::resolve_name::RESERVED_NAME_PREDICATES_REF
-            .get()
-            .clone(),
-    )
-    .expect("reservedNamePredicatesRef: an IO.Ref");
-    let ps = lean_obj::LArray::<Obj>::from_obj(r.get());
-    r.set(ps.push(p).into_obj());
+    let push = |r: Obj, v: Obj| {
+        let r = lean_obj::monad::LeanRef::new(r).expect("an IO.Ref");
+        let ps = lean_obj::LArray::<Obj>::from_obj(r.get());
+        r.set(ps.push(v).into_obj());
+    };
+    use crate::lean_globals::lean::resolve_name as g;
+    push(
+        g::RESERVED_NAME_PREDICATES_REF.get().clone(),
+        is_reserved.clone(),
+    );
+    push(
+        g::RESERVED_NAME_PREDS_REF.get().clone(),
+        ReservedNamePredicate::mk(is_candidate, is_reserved).into_obj(),
+    );
     Ok(Obj::boxed(0))
 }
 

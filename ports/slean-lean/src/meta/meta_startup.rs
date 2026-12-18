@@ -302,7 +302,7 @@ pub fn init_fn_congr_kinds_ext() -> Result<lean_obj::Obj, lean_types::init::syst
 /// CongrTheorems' predicate (`_lam_0`): `.str p s` with `s` an `hcongr_<n>` or `congr_simp`
 /// suffix of a declaration `p` the environment has.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.CongrTheorems.1395845979._hygCtx._hyg.2",
+    "_private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.CongrTheorems.1460259042._hygCtx._hyg.2",
     boxed
 )]
 pub fn congr_theorems_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
@@ -328,9 +328,18 @@ fn congr_theorems_reserved_name_predicate_ref(
         && crate::env::environment::contains(env.clone(), p.clone(), false)
 }
 
-/// CtorIdxHInj's predicate (`_lam_0`): `.str p "hinj"` with `p` a `ctorIdx` declaration.
+/// CtorIdxHInj's candidate filter (`_lam_0`): `(· == "hinj")`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.CtorIdxHInj.3745005406._hygCtx._hyg.2",
+    "_private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.CtorIdxHInj.3092447631._hygCtx._hyg.2",
+    boxed
+)]
+pub fn ctor_idx_hinj_reserved_name_candidate(s: &lean_obj::LString) -> bool {
+    s.as_str() == "hinj"
+}
+
+/// CtorIdxHInj's predicate (`_lam_1`): `.str p "hinj"` with `p` a `ctorIdx` declaration.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.CtorIdxHInj.3092447631._hygCtx._hyg.2",
     boxed
 )]
 pub fn ctor_idx_hinj_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
@@ -366,7 +375,7 @@ fn ctor_idx_hinj_reserved_name_predicate_ref(
 /// Eqns' predicate (`_lam_0`): an equation-like name exactly as `mkEqLikeNameFor` builds it for
 /// its declaration and suffix (the private prefix included).
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Eqns.758090479._hygCtx._hyg.2",
+    "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Eqns.293013915._hygCtx._hyg.2",
     boxed
 )]
 pub fn eqns_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
@@ -394,9 +403,18 @@ fn eqns_reserved_name_predicate_ref(
     }
 }
 
-/// Injective's predicate (`_lam_0`): `.str p "hinj"` with `p` a constructor.
+/// Injective's candidate filter (`_lam_0`): `(· == hinjSuffix)`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Injective.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Injective.2395338317._hygCtx._hyg.2",
+    "_private.Lean.Meta.Injective.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Injective.2160816523._hygCtx._hyg.2",
+    boxed
+)]
+pub fn injective_reserved_name_candidate(s: &lean_obj::LString) -> bool {
+    s.as_str() == "hinj"
+}
+
+/// Injective's predicate (`_lam_1`): `.str p "hinj"` with `p` a constructor.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Injective.0.Lean.Meta.initFn._lam_1._@.Lean.Meta.Injective.2160816523._hygCtx._hyg.2",
     boxed
 )]
 pub fn injective_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
@@ -429,7 +447,7 @@ fn injective_reserved_name_predicate_ref(
 
 /// MethodSpecs' predicate (`_lam_0`): a spec theorem name of an instance.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._lam_0._@.Lean.Meta.MethodSpecs.784571591._hygCtx._hyg.2",
+    "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._lam_0._@.Lean.Meta.MethodSpecs.1656109947._hygCtx._hyg.2",
     boxed
 )]
 pub fn method_specs_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
@@ -451,62 +469,70 @@ fn method_specs_reserved_name_predicate_ref(
     crate::meta::method_specs::is_spec_thm_name_for(env, n).is_some()
 }
 
-// Up to v4.36: v4.37 passes an `isCandidate` filter to `registerReservedNamePredicate` and these
-// initFns are held there (their `_lam_0` is now that filter).
-
-/// CongrTheorems' `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
+/// CongrTheorems' `builtin_initialize registerReservedNamePredicate isCongrReservedNameSuffix …`:
+/// its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.CongrTheorems.1395845979._hygCtx._hyg.2",
+    "_private.Lean.Meta.CongrTheorems.0.Lean.Meta.initFn._@.Lean.Meta.CongrTheorems.1460259042._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")
 )]
 pub fn init_fn_congr_theorems_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_builtin_reserved_name_predicate(congr_theorems_predicate_pap())
+    register_builtin_reserved_name_predicate(
+        is_congr_reserved_name_suffix_pap(),
+        congr_theorems_predicate_pap(),
+    )
 }
 
-/// CtorIdxHInj's `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
+/// CtorIdxHInj's `builtin_initialize registerReservedNamePredicate (· == "hinj") …`: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.initFn._@.Lean.Meta.CtorIdxHInj.3745005406._hygCtx._hyg.2",
+    "_private.Lean.Meta.CtorIdxHInj.0.Lean.Meta.initFn._@.Lean.Meta.CtorIdxHInj.3092447631._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")
 )]
 pub fn init_fn_ctor_idx_hinj_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_builtin_reserved_name_predicate(ctor_idx_hinj_predicate_pap())
+    register_builtin_reserved_name_predicate(
+        ctor_idx_hinj_candidate_pap(),
+        ctor_idx_hinj_predicate_pap(),
+    )
 }
 
-/// Eqns' `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
+/// Eqns' `builtin_initialize registerReservedNamePredicate isEqnLikeSuffix …`: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.758090479._hygCtx._hyg.2",
+    "_private.Lean.Meta.Eqns.0.Lean.Meta.initFn._@.Lean.Meta.Eqns.293013915._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")
 )]
 pub fn init_fn_eqns_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_builtin_reserved_name_predicate(eqns_predicate_pap())
+    register_builtin_reserved_name_predicate(is_eqn_like_suffix_pap(), eqns_predicate_pap())
 }
 
-/// Injective's `builtin_initialize registerReservedNamePredicate …`: its `initFn`.
+/// Injective's `builtin_initialize registerReservedNamePredicate (· == hinjSuffix) …`: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Injective.0.Lean.Meta.initFn._@.Lean.Meta.Injective.2395338317._hygCtx._hyg.2",
+    "_private.Lean.Meta.Injective.0.Lean.Meta.initFn._@.Lean.Meta.Injective.2160816523._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")
 )]
 pub fn init_fn_injective_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_builtin_reserved_name_predicate(injective_predicate_pap())
+    register_builtin_reserved_name_predicate(injective_candidate_pap(), injective_predicate_pap())
 }
 
 lean_obj::import! {
-    pap fn congr_theorems_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_CongrTheorems_1395845979____hygCtx___hyg_2____boxed" / 2;
-    pap fn ctor_idx_hinj_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_CtorIdxHInj_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_CtorIdxHInj_3745005406____hygCtx___hyg_2____boxed" / 2;
-    pap fn eqns_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Eqns_758090479____hygCtx___hyg_2____boxed" / 2;
-    pap fn injective_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Injective_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Injective_2395338317____hygCtx___hyg_2____boxed" / 2;
+    pap fn congr_theorems_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_CongrTheorems_1460259042____hygCtx___hyg_2____boxed" / 2;
+    pap fn is_congr_reserved_name_suffix_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_isCongrReservedNameSuffix___boxed" / 1;
+    pap fn ctor_idx_hinj_candidate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_CtorIdxHInj_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_CtorIdxHInj_3092447631____hygCtx___hyg_2____boxed" / 1;
+    pap fn ctor_idx_hinj_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_CtorIdxHInj_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_CtorIdxHInj_3092447631____hygCtx___hyg_2____boxed" / 2;
+    pap fn eqns_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Eqns_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Eqns_293013915____hygCtx___hyg_2____boxed" / 2;
+    pap fn is_eqn_like_suffix_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_isEqnLikeSuffix___boxed" / 1;
+    pap fn injective_candidate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Injective_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Injective_2160816523____hygCtx___hyg_2____boxed" / 1;
+    pap fn injective_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Injective_0__Lean_Meta_initFn___lam__1_00___x40_Lean_Meta_Injective_2160816523____hygCtx___hyg_2____boxed" / 2;
 }
 
 // ---- Reserved-name actions: they live in a global ref (outside the environment), so they are
@@ -629,18 +655,20 @@ pub fn init_fn_ctor_idx_hinj_reserved_name_action()
     })
 }
 
-// Up to v4.36 (held on v4.37, as the other reserved-name predicates' initFns are).
-
-/// MethodSpecs' `builtin_initialize` of its reserved-name predicate and action: its `initFn`.
+/// MethodSpecs' `builtin_initialize` of its reserved-name predicate (candidates
+/// `isSpecThmLikeSuffixCandidate`) and action: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._@.Lean.Meta.MethodSpecs.784571591._hygCtx._hyg.2",
+    "_private.Lean.Meta.MethodSpecs.0.Lean.initFn._@.Lean.Meta.MethodSpecs.1656109947._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")
 )]
 pub fn init_fn_method_specs_reserved_names()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_builtin_reserved_name_predicate(method_specs_predicate_pap())?;
+    register_builtin_reserved_name_predicate(
+        is_spec_thm_like_suffix_candidate_pap(),
+        method_specs_predicate_pap(),
+    )?;
     register_reserved_name_action(|c, name| {
         let env = crate::core::rt::core_m::CoreOps::env(c);
         match crate::meta::method_specs::is_spec_thm_name_for(&env, &name) {
@@ -719,7 +747,8 @@ pub fn init_fn_eqns_reserved_name_action()
 }
 
 lean_obj::import! {
-    pap fn method_specs_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__0_00___x40_Lean_Meta_MethodSpecs_784571591____hygCtx___hyg_2____boxed" / 2;
+    pap fn method_specs_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_initFn___lam__0_00___x40_Lean_Meta_MethodSpecs_1656109947____hygCtx___hyg_2____boxed" / 2;
+    pap fn is_spec_thm_like_suffix_candidate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_MethodSpecs_0__Lean_isSpecThmLikeSuffixCandidate___boxed" / 1;
 }
 
 /// Coe's `coe_decl` tag attribute's `validate` (`_lam_0`, the default `fun _ => pure ()`).

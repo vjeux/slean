@@ -254,17 +254,15 @@ pub fn register_reserved_name_action(
     .map(|()| lean_obj::Obj::boxed(0))
 }
 
-/// `registerReservedNamePredicate p` for a predicate closure over an exported entry.
-
+/// `registerReservedNamePredicate isCandidate isReserved` for closures over exported entries (the
+/// environment's extension states hold them: never Rust closures).
 pub fn register_reserved_name_predicate(
-    p: lean_obj::closure::Closure,
+    is_candidate: lean_obj::closure::Closure,
+    is_reserved: lean_obj::closure::Closure,
 ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    // v4.37 takes an `isCandidate : String → Bool` filter first (Lean/ResolveName.lean): with
-    // every string a candidate, `p` answers as it did up to v4.36. (The initFns that register
-    // Lean's own predicates are held on v4.37 and pass Lean's filters; see ports-compat.txt.)
-
     crate::env::resolve_name::register_reserved_name_predicate(
-        lean_obj::Shared::new(lean_obj::Value::into_obj(p)).into_inner(),
+        lean_obj::Shared::new(lean_obj::Value::into_obj(is_candidate)).into_inner(),
+        lean_obj::Shared::new(lean_obj::Value::into_obj(is_reserved)).into_inner(),
     )
 }
 
@@ -272,10 +270,18 @@ pub fn register_reserved_name_predicate(
 /// (`crate::env::resolve_name::register_builtin_reserved_name_predicate`), so that name
 /// resolution's memo stays on.
 pub fn register_builtin_reserved_name_predicate(
-    p: lean_obj::closure::Closure,
+    is_candidate: lean_obj::closure::Closure,
+    is_reserved: lean_obj::closure::Closure,
 ) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    crate::env::resolve_name::register_builtin_reserved_name_predicate(lean_obj::Value::as_obj(&p));
-    register_reserved_name_predicate(p)
+    crate::env::resolve_name::register_builtin_reserved_name_predicate(lean_obj::Value::as_obj(
+        &is_reserved,
+    ));
+    register_reserved_name_predicate(is_candidate, is_reserved)
+}
+
+/// Whether `s` is one of `suffixes` (a candidate filter of the form `(· matches "a" | "b")`).
+pub fn is_one_of(s: &lean_obj::LString, suffixes: &[&str]) -> bool {
+    suffixes.contains(&s.as_str())
 }
 
 /// `.str p s`'s parts, if `n` is a string name, borrowed (the reserved-name predicates test every

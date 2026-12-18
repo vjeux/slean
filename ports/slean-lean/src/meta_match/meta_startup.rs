@@ -219,9 +219,19 @@ pub fn init_fn_matcher_like_ext() -> Result<lean_obj::Obj, lean_types::init::sys
 // exported function (its `initFn` lambda's entry, or a declaration's) and the registration a pap
 // of its symbol, never a Rust closure (an external object would keep the heap image from saving).
 
-/// MatchEqs' first predicate (`_lam_0`): `(isMatchEqName? · · |>.isSome)`.
+/// MatchEqs' first candidate filter (`_lam_0`): `fun s => isEqnReservedNameSuffix s || s ==
+/// "splitter"`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._lam_0._@.Lean.Meta.Match.MatchEqs.1597551399._hygCtx._hyg.2",
+    "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._lam_0._@.Lean.Meta.Match.MatchEqs.4022410904._hygCtx._hyg.2",
+    boxed
+)]
+pub fn match_eqs_reserved_name_candidate(s: &lean_obj::LString) -> bool {
+    crate::meta::eqns::is_eqn_reserved_name_suffix(s.as_str()) || s.as_str() == "splitter"
+}
+
+/// MatchEqs' first predicate (`_lam_1`): `(isMatchEqName? · · |>.isSome)`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._lam_1._@.Lean.Meta.Match.MatchEqs.4022410904._hygCtx._hyg.2",
     boxed
 )]
 pub fn match_eqs_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
@@ -236,7 +246,7 @@ pub fn match_eqs_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -
 
 /// MatchEqs' second predicate (`_lam_0`): `(isMatchCongrEqName? · · |>.isSome)`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._lam_0._@.Lean.Meta.Match.MatchEqs.136844199._hygCtx._hyg.2",
+    "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._lam_0._@.Lean.Meta.Match.MatchEqs.4292671531._hygCtx._hyg.2",
     boxed
 )]
 pub fn match_congr_eqs_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::Obj) -> u8 {
@@ -249,54 +259,69 @@ pub fn match_congr_eqs_reserved_name_predicate(env: lean_obj::Obj, n: lean_obj::
     .is_some() as u8
 }
 
-// Up to v4.36: v4.37 passes an `isCandidate` filter to `registerReservedNamePredicate` and these
-// initFns are held there (their `_lam_0` is now that filter).
-
-/// MatchEqs' `builtin_initialize registerReservedNamePredicate (isMatchEqName? · · |>.isSome)`:
-/// its `initFn`.
+/// MatchEqs' `builtin_initialize registerReservedNamePredicate (fun s => isEqnReservedNameSuffix s
+/// || s == "splitter") (isMatchEqName? · · |>.isSome)`: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.1597551399._hygCtx._hyg.2",
+    "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.4022410904._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")
 )]
 pub fn init_fn_match_eqs_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_builtin_reserved_name_predicate(match_eqs_predicate_pap())
+    register_builtin_reserved_name_predicate(match_eqs_candidate_pap(), match_eqs_predicate_pap())
 }
 
-/// MatchEqs' `builtin_initialize registerReservedNamePredicate (isMatchCongrEqName? · ·
-/// |>.isSome)`: its `initFn`.
+/// MatchEqs' `builtin_initialize registerReservedNamePredicate isCongrEqnReservedNameSuffix
+/// (isMatchCongrEqName? · · |>.isSome)`: its `initFn`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.136844199._hygCtx._hyg.2",
+    "_private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.4292671531._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")
 )]
 pub fn init_fn_match_congr_eqs_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_builtin_reserved_name_predicate(match_congr_eqs_predicate_pap())
+    register_builtin_reserved_name_predicate(
+        is_congr_eqn_reserved_name_suffix_pap(),
+        match_congr_eqs_predicate_pap(),
+    )
 }
 
-/// SparseCasesOnEq's `builtin_initialize registerReservedNamePredicate isName` (its private
-/// `isName`, an entry): its `initFn`.
+/// SparseCasesOnEq's candidate filter (`_lam_0`): `(· == "else_eq")`.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Constructions.SparseCasesOnEq.0.Lean.Meta.initFn._@.Lean.Meta.Constructions.SparseCasesOnEq.3147303576._hygCtx._hyg.2",
+    "_private.Lean.Meta.Constructions.SparseCasesOnEq.0.Lean.Meta.initFn._lam_0._@.Lean.Meta.Constructions.SparseCasesOnEq.2164281220._hygCtx._hyg.2",
+    boxed
+)]
+pub fn sparse_cases_on_eq_reserved_name_candidate(s: &lean_obj::LString) -> bool {
+    s.as_str() == "else_eq"
+}
+
+/// SparseCasesOnEq's `builtin_initialize registerReservedNamePredicate (· == "else_eq") isName`
+/// (its private `isName`, an entry): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Constructions.SparseCasesOnEq.0.Lean.Meta.initFn._@.Lean.Meta.Constructions.SparseCasesOnEq.2164281220._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")
 )]
 pub fn init_fn_sparse_cases_on_eq_reserved_name_predicate()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    register_builtin_reserved_name_predicate(sparse_cases_on_eq_is_name_pap())
+    register_builtin_reserved_name_predicate(
+        sparse_cases_on_eq_candidate_pap(),
+        sparse_cases_on_eq_is_name_pap(),
+    )
 }
 
 lean_obj::import! {
-    pap fn match_eqs_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_initFn___lam__0_00___x40_Lean_Meta_Match_MatchEqs_1597551399____hygCtx___hyg_2____boxed" / 2;
-    pap fn match_congr_eqs_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_initFn___lam__0_00___x40_Lean_Meta_Match_MatchEqs_136844199____hygCtx___hyg_2____boxed" / 2;
+    pap fn match_eqs_candidate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_initFn___lam__0_00___x40_Lean_Meta_Match_MatchEqs_4022410904____hygCtx___hyg_2____boxed" / 1;
+    pap fn match_eqs_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_initFn___lam__1_00___x40_Lean_Meta_Match_MatchEqs_4022410904____hygCtx___hyg_2____boxed" / 2;
+    pap fn is_congr_eqn_reserved_name_suffix_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Match_isCongrEqnReservedNameSuffix___boxed" / 1;
+    pap fn match_congr_eqs_predicate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Match_MatchEqs_0__Lean_Meta_Match_initFn___lam__0_00___x40_Lean_Meta_Match_MatchEqs_4292671531____hygCtx___hyg_2____boxed" / 2;
 }
 
 lean_obj::import! {
+    pap fn sparse_cases_on_eq_candidate_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Constructions_SparseCasesOnEq_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Meta_Constructions_SparseCasesOnEq_2164281220____hygCtx___hyg_2____boxed" / 1;
     pap fn sparse_cases_on_eq_is_name_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Constructions_SparseCasesOnEq_0__Lean_Meta_isName___boxed" / 2;
 }
 

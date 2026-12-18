@@ -1646,6 +1646,7 @@ Lean.RecursorRule
 Lean.RecursorVal
 Lean.ReducibilityHints
 Lean.ReducibilityStatus
+Lean.ReservedNamePredicate
 Lean.SMap
 Lean.ScopedEnvExtension
 Lean.ScopedEnvExtension.Descr
