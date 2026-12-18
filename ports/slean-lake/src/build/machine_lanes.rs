@@ -1,0 +1,189 @@
+//! spec 031 FR104: the machine's lanes, shared by the slean `lake build`s running on it at once.
+//!
+//! A build registers by holding one `build-<k>` lock file of the directory
+//! (`$XDG_CACHE_HOME/slean/lake-lanes`) for as long as it runs. Its first module `lean` at a time
+//! runs in a lane of its own; each other one runs holding one of the machine's `lane-<i>` lock
+//! files, and takes one only while the build holds less than its share of them (the machine's
+//! lanes divided among the builds registered) and while the memory available, less what the
+//! build's lanes that started in the last [`RAMP`] will still take, leaves a lane's
+//! [`LANE_RESERVE`] and a [`MARGIN`]. One build alone takes every lane; two builds in two
+//! worktrees take half each, rather than each sizing itself to the whole machine. The operating
+//! system releases a build's locks when it ends, however it ends. Std only.
+
+use std::fs::{File, OpenOptions, TryLockError};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+/// The builds that register at once; one more runs unregistered, counted as one.
+pub const MAX_BUILDS: usize = 64;
+/// The memory a lane is expected to take while it starts (the pages a forked child faults in).
+pub const LANE_RESERVE: u64 = 1280 << 20;
+/// How long a started lane's reserve lasts, decaying linearly as its pages fault in and show in
+/// the memory used.
+pub const RAMP: Duration = Duration::from_secs(10);
+/// The memory admission leaves free beyond a lane's reserve.
+pub const MARGIN: u64 = 1536 << 20;
+/// How long a build's count of the registered builds stays fresh.
+const BUILDS_FRESH: Duration = Duration::from_millis(500);
+/// How long a lane that cannot start waits before it tries again: a lane another build holds
+/// frees without telling this one.
+const POLL: Duration = Duration::from_millis(20);
+
+/// The machine's lanes, as one build sees them.
+pub struct MachineLanes {
+    dir: PathBuf,
+    lanes: usize,
+    available: fn() -> Option<u64>,
+    /// This build's registration: `build-<k>`, locked while the build runs.
+    registration: Option<(usize, File)>,
+    state: Mutex<State>,
+}
+
+struct State {
+    /// Whether the build's own lane runs a module.
+    own: bool,
+    /// How many machine lanes (`lane-<i>`) the build holds.
+    held: usize,
+    /// When the build's running machine lanes started, for the reserve of those still starting.
+    started: Vec<Instant>,
+    /// The builds registered, and when they were counted.
+    builds: Option<(usize, Instant)>,
+}
+
+/// A lane a module's `lean` runs in, until dropped.
+pub enum Lane<'a> {
+    /// The build's own lane.
+    Own(&'a MachineLanes),
+    /// A machine lane: its lock file, locked, and when it started.
+    Machine(&'a MachineLanes, File, Instant),
+}
+
+impl Drop for Lane<'_> {
+    fn drop(&mut self) {
+        match self {
+            Lane::Own(m) => m.state().own = false,
+            Lane::Machine(m, _, at) => {
+                let mut s = m.state();
+                s.held -= 1;
+                if let Some(i) = s.started.iter().position(|t| t == at) {
+                    s.started.swap_remove(i);
+                }
+            }
+        }
+    }
+}
+
+impl MachineLanes {
+    /// The `lanes` lanes of the machine whose builds register in `dir`, this build registered
+    /// among them, the memory available read with `available`; `None` when `dir` cannot be made.
+    pub fn open(dir: &Path, lanes: usize, available: fn() -> Option<u64>) -> Option<MachineLanes> {
+        std::fs::create_dir_all(dir).ok()?;
+        let registration = (0..MAX_BUILDS).find_map(|k| {
+            let f = lock_file(&dir.join(format!("build-{k}")))?;
+            f.try_lock().is_ok().then_some((k, f))
+        });
+        Some(MachineLanes {
+            dir: dir.to_path_buf(),
+            lanes: lanes.max(1),
+            available,
+            registration,
+            state: Mutex::new(State {
+                own: false,
+                held: 0,
+                started: Vec::new(),
+                builds: None,
+            }),
+        })
+    }
+
+    fn state(&self) -> std::sync::MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// A lane for one module's `lean`, once one is free: the build's own, else a machine lane
+    /// within its share and the memory available.
+    pub fn acquire(&self) -> Lane<'_> {
+        loop {
+            if let Some(lane) = self.try_acquire() {
+                return lane;
+            }
+            std::thread::sleep(POLL);
+        }
+    }
+
+    /// [`acquire`](Self::acquire) without waiting.
+    pub fn try_acquire(&self) -> Option<Lane<'_>> {
+        let mut s = self.state();
+        if !s.own {
+            s.own = true;
+            return Some(Lane::Own(self));
+        }
+        let now = Instant::now();
+        let builds = match s.builds {
+            Some((n, at)) if now.duration_since(at) < BUILDS_FRESH => n,
+            _ => {
+                let n = self.count_builds();
+                s.builds = Some((n, now));
+                n
+            }
+        };
+        if s.held >= self.lanes.div_ceil(builds) || !self.admits(&s.started, now) {
+            return None;
+        }
+        let file = (0..self.lanes).find_map(|i| {
+            let f = lock_file(&self.dir.join(format!("lane-{i}")))?;
+            f.try_lock().is_ok().then_some(f)
+        })?;
+        s.held += 1;
+        s.started.push(now);
+        Some(Lane::Machine(self, file, now))
+    }
+
+    /// Whether another lane fits the memory available at `now`: it leaves [`LANE_RESERVE`] and
+    /// [`MARGIN`] beyond what the lanes `started` in the last [`RAMP`] will still take. Unknown
+    /// memory admits.
+    fn admits(&self, started: &[Instant], now: Instant) -> bool {
+        let Some(available) = (self.available)() else {
+            return true;
+        };
+        let pending: u64 = started
+            .iter()
+            .filter_map(|t| RAMP.checked_sub(now.duration_since(*t)))
+            .map(|left| (LANE_RESERVE as f64 * left.as_secs_f64() / RAMP.as_secs_f64()) as u64)
+            .sum();
+        available.saturating_sub(pending) >= LANE_RESERVE + MARGIN
+    }
+
+    /// The builds registered now, this one included (as one when it could not register).
+    pub fn count_builds(&self) -> usize {
+        let own = self.registration.as_ref().map(|(k, _)| *k);
+        let others = (0..MAX_BUILDS)
+            .filter(|k| Some(*k) != own)
+            .filter(|k| {
+                // A file that is missing or opens with an error belongs to no build.
+                OpenOptions::new()
+                    .read(true)
+                    .open(self.dir.join(format!("build-{k}")))
+                    .is_ok_and(|f| matches!(f.try_lock(), Err(TryLockError::WouldBlock)))
+            })
+            .count();
+        others + 1
+    }
+
+    /// How many machine lanes this build holds.
+    pub fn held(&self) -> usize {
+        self.state().held
+    }
+}
+
+/// `path`, opened to be locked (made when missing).
+fn lock_file(path: &Path) -> Option<File> {
+    OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(path)
+        .ok()
+}
