@@ -1,12 +1,6 @@
 //! `Lean.Elab.Tactic.Basic` (`Lean/Elab/Tactic/Basic.lean`): the goal list operations of
 //! `TacticM` (`getMainGoal`, `replaceMainGoal`, `focus`, ...), `admitGoal`, `done`, `tryTactic`,
 //! `tagUntaggedGoals` and `closeMainGoal`, over the `TacticM` layer ([`crate::tactic::runtime`]).
-//!
-//! Not ported yet, so the compiled originals run (as the module's
-//! forwarders once it swaps): `evalTactic` (snapshots, macro expansion, the elaborator
-//! attribute), `run`, the info-tree functions (`mkTacticInfo`, `withTacticInfoContext`,
-//! `saveTacticInfoForToken`), `closeUsingOrAdmit` and the message-log helpers, which need
-//! `logException` at `TacticM`.
 
 use crate::core::rt::message::indent_expr;
 use crate::m;

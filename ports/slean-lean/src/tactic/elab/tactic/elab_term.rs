@@ -2,9 +2,6 @@
 //! tactics (`runTermElab`, `elabTerm`, `elabTermEnsuringType`, `elabTermWithHoles`), closing goals
 //! with them (`closeMainGoalUsing`, `refineCore`), and the tactics built on them: `exact`,
 //! `refine`, `refine'`, `specialize`, `apply`, `with_reducible` and friends.
-//!
-//! Not ported yet (the compiled originals run): `evalConstructor` (it logs a warning, and
-//! logging at `TacticM` is not ported), `elabConstructorConfig`, `evalRename`, `elabAsFVar`.
 
 use crate::core::rt::message::indent_expr;
 use crate::m;

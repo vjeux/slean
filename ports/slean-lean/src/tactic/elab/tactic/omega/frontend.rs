@@ -1,9 +1,5 @@
 //! Port of Lean v4.37.0's `Lean.Elab.Tactic.Omega.Frontend` (Lean/Elab/Tactic/Omega/Frontend.lean):
 //! collecting the facts of an `omega` problem.
-//!
-//! Not ported yet (the compiled originals run, called from here): `asLinearCombo` and its
-//! helpers, `formatErrorMessage`, `splitDisjunction`, `omegaImpl`, `omega`, `omegaTactic` and
-//! `evalOmega`.
 
 use super::ConstName;
 use crate::core::rt::views::ExprExt;

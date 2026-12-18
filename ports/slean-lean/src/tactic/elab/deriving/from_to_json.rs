@@ -1,8 +1,5 @@
 //! Port of Lean v4.37.0's `Lean.Elab.Deriving.FromToJson` (Lean/Elab/Deriving/FromToJson.lean):
 //! the `ToJson` and `FromJson` deriving handlers' code generation.
-//!
-//! Not ported yet (the compiled originals run): `mkToJsonInstanceHandler` and
-//! `mkFromJsonInstanceHandler` (CommandElabM).
 
 use super::util::{self as u, K_APP, K_DECL_ID, K_DECL_MODIFIERS, K_DECLARATION};
 use super::util::{K_DECL_VAL_SIMPLE, K_EXPLICIT, K_EXPLICIT_BINDER, K_LET_CONFIG, K_MATCH_DISCR};

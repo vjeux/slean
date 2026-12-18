@@ -1,7 +1,5 @@
 //! Port of Lean v4.37.0's `Lean.Elab.Deriving.Nonempty` (Lean/Elab/Deriving/Nonempty.lean): the
 //! `Nonempty` deriving handler's instance command.
-//!
-//! Not ported yet (the compiled original runs): `mkNonemptyInstanceHandler` (CommandElabM).
 
 use super::util::{self as u, K_APP, K_ATTR_KIND, K_DECL_MODIFIERS, K_DECL_SIG, K_DECLARATION};
 use super::util::{K_DECL_VAL_SIMPLE, K_EXPLICIT, K_IMPLICIT_BINDER, K_INST_BINDER, K_INSTANCE};

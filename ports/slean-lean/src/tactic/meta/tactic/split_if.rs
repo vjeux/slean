@@ -2,8 +2,7 @@
 //! `match` to split (`findSplit?`), and splitting an `if` in the target or a hypothesis.
 //!
 //! `getSimpContext`, `discharge?` and `mkDischarge?` are the tactic-meta track's (the module moved
-//! from tactics). Not ported yet (the compiled originals run): `getSimpContext'`, the simprocs
-//! `reduceIte'`/`reduceDIte'` and `getSimprocs`.
+//! from tactics).
 
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::trace::trace;

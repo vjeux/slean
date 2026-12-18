@@ -1,7 +1,5 @@
 //! Port of Lean v4.37.0's `Lean.Elab.Deriving.Util` (Lean/Elab/Deriving/Util.lean): the
 //! helpers the deriving handlers share.
-//!
-//! Not ported yet (the compiled original runs): `withoutExposeFromCtors` (CommandElabM).
 
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;

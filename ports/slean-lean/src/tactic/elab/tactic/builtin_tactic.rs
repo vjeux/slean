@@ -2,12 +2,6 @@
 //! tactics that need no tactic-script incrementality: `done`, `rotate_left`/`rotate_right`,
 //! `any_goals`, `choice`, `skip`, `fail_if_success`, `assumption`, `contradiction`, `eq_refl`,
 //! `intros`, `revert`, `clear`, `subst`, `subst_vars`, `left`/`right`, `first` and `fail`.
-//!
-//! Not ported yet (the compiled originals run): the sequence and focusing tactics, which carry
-//! the incremental snapshots (`evalSepTactics`, `evalTacticSeq*`, `evalParen`, `evalFocus`,
-//! `·`, `case`), `all_goals` (it logs), `open`, `set_option`, `intro` (quotation patterns),
-//! `match` intro, `clear_value`, `rename_i`, `subst_eqs`, `trace_state`, `dbg_trace`, `sleep`,
-//! `replace`, `run_tac` and `with_annotate_state`.
 
 use crate::core::rt::message::{indent_d, of_syntax};
 use crate::m;

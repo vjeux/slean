@@ -2,9 +2,7 @@
 //! extensionality theorems (`applyExtTheoremAt`, `apply_ext_theorem`, `extCore`).
 //!
 //! `evalExt` (the `ext` tactic) and the `@[ext]` structure-lemma types (`withExtHyps`, `mkExtType`,
-//! `mkExtIffType`) are the tactic-meta track's. Not ported (the compiled originals run): the
-//! `@[ext]` attribute itself and `realizeExtTheorem`/`realizeExtIffTheorem` (their proofs are
-//! elaborated tactic-block quotations).
+//! `mkExtIffType`) are the tactic-meta track's.
 
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::views::ExprExt;

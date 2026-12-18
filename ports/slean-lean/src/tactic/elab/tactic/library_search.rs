@@ -1,8 +1,6 @@
 //! `Lean.Elab.Tactic.LibrarySearch` (`Lean/Elab/Tactic/LibrarySearch.lean`): `exact?` and
 //! `apply?`.
 //! The `exact?%` term elaborator searches for its expected type and suggests the term.
-//!
-//! Not ported (the compiled original runs): the `declare_config_elab` elaborator.
 
 use crate::m;
 use crate::meta::basic::MetaOps;

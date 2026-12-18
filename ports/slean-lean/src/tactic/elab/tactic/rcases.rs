@@ -1,9 +1,6 @@
 //! `Lean.Elab.Tactic.RCases` (`Lean/Elab/Tactic/RCases.lean`): the `rcases`, `obtain` and
 //! `rintro` tactics. Patterns are parsed into Lean's `RCasesPatt` objects and matched against
 //! hypotheses with `cases`, `subst` and `Quot.ind`.
-//!
-//! Not ported (the compiled originals run): the case-tree pattern builders (`tuple₁`, `alts₁`,
-//! ...) and the `ToMessageData` instance, which nothing here uses.
 
 use crate::core::rt::views::ExprExt;
 use crate::m;

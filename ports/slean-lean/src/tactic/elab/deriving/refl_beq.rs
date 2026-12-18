@@ -1,8 +1,5 @@
 //! Port of Lean v4.37.0's `Lean.Elab.Deriving.ReflBEq` (Lean/Elab/Deriving/ReflBEq.lean): the
 //! `ReflBEq` deriving handler's instance command.
-//!
-//! Not ported yet (the compiled originals run): `mkReflBEqInstance` and
-//! `mkReflBEqInstanceHandler` (CommandElabM).
 
 use super::util::{self as u, K_ATTR_KIND, K_DECL_MODIFIERS, K_DECL_SIG, K_DECLARATION};
 use super::util::{K_INSTANCE, K_TYPE_SPEC};

@@ -1,7 +1,5 @@
 //! `Lean.Meta.Tactic.ExposeNames` (`Lean/Meta/Tactic/ExposeNames.lean`): `MVarId.exposeNames`, a
 //! copy of the goal whose local declarations all have clear, accessible names.
-//!
-//! Not ported yet (the compiled original runs): `withExposedNames`, generic over its action.
 
 use crate::meta::basic::{LocalDeclExt, MetaOps};
 use crate::meta::imports::MetaResult;

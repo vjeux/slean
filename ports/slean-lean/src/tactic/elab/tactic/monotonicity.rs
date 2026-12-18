@@ -1,7 +1,5 @@
 //! `Lean.Elab.Tactic.Monotonicity` (`Lean/Elab/Tactic/Monotonicity.lean`): the `monotonicity`
 //! tactic proving `Lean.Order.monotone` goals for `partial_fixpoint`.
-//!
-//! Not ported (the compiled originals run): the `partial_fixpoint_monotone` attribute.
 
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::trace::trace;

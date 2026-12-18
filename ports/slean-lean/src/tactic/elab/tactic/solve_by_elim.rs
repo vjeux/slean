@@ -1,7 +1,5 @@
 //! `Lean.Elab.Tactic.SolveByElim` (`Lean/Elab/Tactic/SolveByElim.lean`): the `solve_by_elim`,
 //! `apply_assumption` and `apply_rules` tactics.
-//!
-//! Not ported (the compiled originals run): the `declare_config_elab` elaborators.
 
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;

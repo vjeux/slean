@@ -1,7 +1,5 @@
 //! `Lean.Elab.Tactic.Guard` (`Lean/Elab/Tactic/Guard.lean`): the `guard_expr`, `guard_target` and
 //! `guard_hyp` tactics (and their `conv` forms).
-//!
-//! Not ported yet (the compiled originals run): the `#guard_expr` and `#guard` commands.
 
 use crate::core::rt::message::indent_expr;
 use crate::m;

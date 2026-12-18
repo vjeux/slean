@@ -1,8 +1,5 @@
 //! `Lean.Meta.Tactic.Rewrites` (`Lean/Meta/Tactic/Rewrites.lean`): the search behind `rw?`:
 //! candidate rewrites from the hypotheses and the lazy discrimination tree, tried in order.
-//!
-//! Not ported (the compiled originals run): the discrimination tree (`addImport`,
-//! `createModuleTreeRef`, `rwFindDecls`), `rewriteCandidates` and `solveByElim`.
 
 use crate::core::rt::views::ExprExt;
 use crate::meta::basic::MetaOps;

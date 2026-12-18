@@ -1,8 +1,5 @@
 //! Port of Lean v4.37.0's `Lean.Elab.Deriving.LawfulBEq` (Lean/Elab/Deriving/LawfulBEq.lean):
 //! the `LawfulBEq` deriving handler's instance command.
-//!
-//! Not ported yet (the compiled originals run): `mkLawfulBEqInstance` and
-//! `mkLawfulBEqInstanceHandler` (CommandElabM).
 
 use super::refl_beq::{beq_instance_header, by_tactic, instance_cmd, trace_cmds};
 use super::util::{K_APP, K_DECL_VAL_SIMPLE, K_TERMINATION_SUFFIX};

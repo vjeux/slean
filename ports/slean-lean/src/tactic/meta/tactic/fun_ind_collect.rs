@@ -1,8 +1,5 @@
 //! `Lean.Meta.Tactic.FunIndCollect` (`Lean/Meta/Tactic/FunIndCollect.lean`): the calls of a
 //! function in a goal (and its context) that functional induction could be applied to.
-//!
-//! Not ported (the compiled originals run): `SeenCalls.push`/`uniques` on Lean's `SeenCalls`
-//! (used by `try?`'s collector); `collect` keeps its own Rust copy of that state.
 
 use crate::core::rt::views::ExprExt;
 use crate::meta::basic::MetaOps;

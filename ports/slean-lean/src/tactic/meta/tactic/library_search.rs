@@ -1,9 +1,6 @@
 //! `Lean.Meta.Tactic.LibrarySearch` (`Lean/Meta/Tactic/LibrarySearch.lean`): the search behind
 //! `exact?` and `apply?`: candidate lemmas from the lazy discrimination tree, tried in order with
 //! speculation aborted when heartbeats run low.
-//!
-//! Not ported (the compiled originals run): the discrimination tree initialization (`addImport`,
-//! `libSearchFindDecls`, `getStarLemmas`).
 
 use crate::core::rt::trace::{default_trace_result, with_trace_node};
 use crate::m;

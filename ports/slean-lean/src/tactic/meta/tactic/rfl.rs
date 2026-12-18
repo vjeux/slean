@@ -1,7 +1,5 @@
 //! `Lean.Meta.Tactic.Rfl` (`Lean/Meta/Tactic/Rfl.lean`): `MVarId.applyRfl`, the `rfl` tactic at
 //! `MetaM` (`Eq.refl`, `HEq.refl`, or a `@[refl]` lemma for the relation).
-//!
-//! Not ported (the compiled originals run): the `@[refl]` attribute and its extension.
 
 use crate::core::rt::message::indent_expr;
 use crate::m;

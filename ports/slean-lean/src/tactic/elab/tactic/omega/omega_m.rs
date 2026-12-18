@@ -1,9 +1,6 @@
 //! Port of Lean v4.37.0's `Lean.Elab.Tactic.Omega.OmegaM` (Lean/Elab/Tactic/Omega/OmegaM.lean):
 //! the atoms of an `omega` problem, the facts recorded for each new atom, and the ground-term
 //! evaluators.
-//!
-//! Not ported yet (the compiled originals run): `OmegaM.run`, `commitWhen` and
-//! `withoutModifyingState`, which run `OmegaM` closures.
 
 use super::ConstName;
 use crate::core::rt::views::ExprExt;

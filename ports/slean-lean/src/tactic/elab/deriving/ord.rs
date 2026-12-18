@@ -1,8 +1,5 @@
 //! Port of Lean v4.37.0's `Lean.Elab.Deriving.Ord` (Lean/Elab/Deriving/Ord.lean): the `Ord`
 //! deriving handler's code generation.
-//!
-//! Not ported yet (the compiled originals run): `mkOrdInstance` and `mkOrdInstanceHandler`
-//! (CommandElabM).
 
 use super::util::{self as u, K_APP, K_ATTR_KIND, K_DECL_ID, K_DECL_MODIFIERS, K_DECLARATION};
 use super::util::{K_DECL_VAL_SIMPLE, K_EXPLICIT, K_EXPLICIT_BINDER, K_TERMINATION_SUFFIX};

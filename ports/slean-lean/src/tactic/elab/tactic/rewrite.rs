@@ -1,9 +1,6 @@
 //! `Lean.Elab.Tactic.Rewrite` (`Lean/Elab/Tactic/Rewrite.lean`): `rw`/`rewrite`'s elaboration of
 //! one rule (`elabRewrite`, `finishElabRewrite`), its application at the target or a hypothesis,
 //! and `evalRewriteSeq`.
-//!
-//! Not ported yet (the compiled originals run): `foldRWRulesSeq` and `withRWRulesSeq`, which save
-//! tactic info per rule and try equation theorems, and the generated `elabRewriteConfig`.
 
 use crate::core::rt::message::indent_expr;
 use crate::m;

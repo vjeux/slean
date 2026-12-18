@@ -1,7 +1,5 @@
 //! `Lean.Elab.Tactic.Conv.Lets` (`Lean/Elab/Tactic/Conv/Lets.lean`): `lift_lets` and
 //! `let_to_have` in `conv` mode.
-//!
-//! Not ported yet (the compiled original runs): `extract_lets`, which lints unused names.
 
 use crate::tactic::calls;
 use crate::tactic::elab::tactic::basic::{get_main_goal, with_main_context};

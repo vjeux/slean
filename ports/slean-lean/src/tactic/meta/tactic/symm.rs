@@ -1,8 +1,6 @@
 //! `Lean.Meta.Tactic.Symm` (`Lean/Meta/Tactic/Symm.lean`): `@[symm]` lemmas applied to terms and
 //! goals (`Expr.getSymmLems`, `Expr.applySymm`, `MVarId.applySymm`, `MVarId.applySymmAt`,
 //! `MVarId.symmSaturate`).
-//!
-//! Not ported (the compiled originals run): the `@[symm]` attribute and its extension.
 
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::{get_tag, get_type, set_tag, throw_error};

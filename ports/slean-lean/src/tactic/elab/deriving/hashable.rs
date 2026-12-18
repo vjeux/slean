@@ -1,8 +1,5 @@
 //! Port of Lean v4.37.0's `Lean.Elab.Deriving.Hashable` (Lean/Elab/Deriving/Hashable.lean): the
 //! `Hashable` deriving handler's code generation.
-//!
-//! Not ported yet (the compiled original runs): `mkHashableHandler` (CommandElabM), which calls
-//! the functions here.
 
 use super::util::{
     self as u, K_APP, K_DECL_ID, K_DECL_MODIFIERS, K_DECL_VAL_SIMPLE, K_DECLARATION,

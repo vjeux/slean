@@ -1,9 +1,6 @@
 //! `Lean.Meta.Tactic.ElimInfo` (`Lean/Meta/Tactic/ElimInfo.lean`): what `induction` and `cases`
 //! know about an eliminator (`getElimExprInfo`, `getElimInfo`, `addImplicitTargets`,
 //! `mkCustomEliminator`).
-//!
-//! Not ported yet (the compiled originals run): the custom eliminator extension and its
-//! attributes, `getCustomEliminators`, `getCustomEliminator?`.
 
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::trace::trace;

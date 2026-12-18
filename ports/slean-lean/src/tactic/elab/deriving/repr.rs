@@ -1,7 +1,5 @@
 //! Port of Lean v4.37.0's `Lean.Elab.Deriving.Repr` (Lean/Elab/Deriving/Repr.lean): the `Repr`
 //! deriving handler's code generation.
-//!
-//! Not ported yet (the compiled original runs): `mkReprInstanceHandler` (CommandElabM).
 
 use super::util::K_TYPE_SPEC;
 use super::util::{self as u, K_APP, K_ATTR_KIND, K_DECL_ID, K_DECL_MODIFIERS, K_DECLARATION};

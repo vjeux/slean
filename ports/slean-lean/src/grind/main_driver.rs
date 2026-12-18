@@ -1,9 +1,7 @@
 //! Port of Lean v4.37.0's `Lean.Meta.Tactic.Grind.Main` (Lean/Meta/Tactic/Grind/Main.lean), the
 //! `grind` driver: its extension states and parameters.
 //!
-//! `mkMethods` (tactic-meta track) builds its propagators as Rust closures. Not ported yet (the
-//! compiled originals run): `GrindM.run`/`runAtGoal`, `mkGoalCore`, `mkResult`,
-//! `checkUnusedActivations`, `traceEMatchDiagsCompact` and `main`.
+//! `mkMethods` (tactic-meta track) builds its propagators as Rust closures.
 
 use crate::core::rt::core_m::CoreOps as _;
 use lean_obj::{LArray, Obj};
