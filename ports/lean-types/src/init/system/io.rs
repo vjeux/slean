@@ -150,6 +150,13 @@ pub struct Output {
     stderr: lean_obj::LString,
 }
 
+#[lean_obj::lean_struct("IO.Process.BinOutput")]
+pub struct BinOutput {
+    exit_code: u32,
+    stdout: crate::ByteArray,
+    stderr: crate::ByteArray,
+}
+
 #[lean_obj::lean_struct("IO.Process.SpawnArgs")]
 pub struct SpawnArgs {
     to_stdio_config: StdioConfig,
@@ -198,6 +205,7 @@ pub mod kinds {
     pub struct SystemTime;
     pub struct Child;
     pub struct Output;
+    pub struct BinOutput;
     pub struct SpawnArgs;
     pub struct StdioConfig;
 }

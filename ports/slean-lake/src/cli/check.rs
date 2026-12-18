@@ -97,7 +97,7 @@ pub fn get_lake_home(ctx: &Obj) -> Result<FilePath, IoError> {
 #[lean_obj::lean_export("_private.Lake.CLI.Check.0.Lake.Check.whichExe", io, boxed)]
 pub fn which_exe(exe: LString) -> Result<LOption<FilePath>, IoError> {
     let args = spawn_args("which", &[exe.as_str().to_string()], None, vec![]);
-    let Ok(out) = slean_init::system::init::system::io::output(args, &LOption::none()) else {
+    let Ok(out) = slean_init::system::init::system::io::output(args, LOption::none()) else {
         return Ok(LOption::none());
     };
     if out.exit_code() != 0 {
@@ -300,7 +300,7 @@ pub fn sandbox_spawn_args(sa: Obj, ctx: &Obj) -> Result<SpawnArgs, IoError> {
 )]
 pub fn run_sandboxed_with_stdout(sa: Obj, ctx: &Obj) -> Result<LString, IoError> {
     let out =
-        slean_init::system::init::system::io::output(sandbox_spawn(&sa, ctx), &LOption::none())?;
+        slean_init::system::init::system::io::output(sandbox_spawn(&sa, ctx), LOption::none())?;
     eprint(out.stderr().clone())?;
     if out.exit_code() != 0 {
         return Err(user_error(&format!(

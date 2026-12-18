@@ -2282,7 +2282,7 @@ fn fetch_urls_in(lg: &Logger<'_>, url: &str, infos: LArray<Obj>) -> Lio<LArray<O
         lg.verbose(crate::util::proc::mk_cmd_log(spawn.clone()).as_str());
         let out = lg.io(slean_init::system::init::system::io::output(
             spawn,
-            &LOption::none(),
+            LOption::none(),
         ))?;
         let (stdout, stderr) = (out.stdout().as_str(), out.stderr().as_str());
         match json_parse(stdout).and_then(|j| reservoir_urls(&j)) {

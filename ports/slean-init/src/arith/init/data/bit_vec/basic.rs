@@ -343,19 +343,35 @@ pub fn replicate(w: &Nat, i: &Nat, a: &BitVec) -> BitVec {
     mk(r)
 }
 
-/// `BitVec.clz x`: `clzAuxRec x (w - 1)`, the number of zeros above the highest set bit below
-/// `w`: `w - 1 - i` for the highest set bit `i ≤ w - 1`, else `BitVec.ofNat w w` (also for
-/// `w = 0`, where it is `0`).
-#[lean_obj::lean_export("BitVec.clz", boxed)]
-pub fn clz(w: &Nat, x: &BitVec) -> BitVec {
-    // The bits `clzAuxRec` reads: `w - 1` down to 0 (bit 0 alone when `w = 0`).
-    let top = w.sub(&nat(1));
-    let low = mod_two_pow(val(x), &top.add(&nat(1)));
-    let len = bit_len(&low);
-    if len == 0 {
-        of_nat(w, w)
-    } else {
-        of_nat(w, &top.sub(&nat(len - 1)))
+/// `BitVec.clzFast x`, `clz`'s runtime implementation (`@[csimp] clz_eq_clzFast`): `w` for zero,
+/// else `w - (x.toNat.log2 + 1)`, the number of zeros above the highest set bit.
+#[lean_obj::lean_export("BitVec.clzFast", boxed)]
+pub fn clz_fast(w: &Nat, x: &BitVec) -> BitVec {
+    let v = val(x);
+    if v.is_zero() {
+        // `.ofNatLT w _`
+        return mk(w.clone());
+    }
+    // `x.toNat.log2 + 1` is the bit length of `x.toNat`.
+    mk(w.sub(&nat(bit_len(v))))
+}
+
+/// `BitVec.clz.log2Aux fuel lo hi n`: the binary search for the highest set bit of `n` within
+/// `[lo, hi)`, `fuel` bounding `hi - lo` (what kernel reduction of `clz` computes).
+#[lean_obj::lean_export("BitVec.clz.log2Aux", boxed)]
+pub fn clz_log2_aux(fuel: &Nat, lo: &Nat, hi: &Nat, n: &Nat) -> Nat {
+    let (mut fuel, mut lo, mut hi) = (fuel.clone(), lo.clone(), hi.clone());
+    loop {
+        if fuel.is_zero() || hi <= lo.add(&nat(1)) {
+            return lo;
+        }
+        fuel = fuel.sub(&nat(1));
+        let mid = lo.add(&hi).div(&nat(2));
+        if n.shiftr(&mid).is_zero() {
+            hi = mid;
+        } else {
+            lo = mid;
+        }
     }
 }
 

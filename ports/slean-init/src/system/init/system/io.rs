@@ -8,9 +8,9 @@ use lean_types::init::data::to_string::basic::{ToString, ToStringApi as _};
 use lean_types::init::prelude::{Except, ExceptApi as _, ExceptView};
 use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
 use lean_types::init::system::io::{
-    Buffer, BufferApi as _, ChildApi as _, DirEntryApi as _, FileType, MetadataApi as _, Output,
-    OutputApi as _, SpawnArgs, SpawnArgsApi as _, Stdio, StdioConfig, StdioConfigApi as _, Stream,
-    StreamApi as _,
+    BinOutput, BinOutputApi as _, Buffer, BufferApi as _, ChildApi as _, DirEntryApi as _,
+    FileType, MetadataApi as _, Output, OutputApi as _, SpawnArgs, SpawnArgsApi as _, Stdio,
+    StdioConfig, StdioConfigApi as _, Stream, StreamApi as _,
 };
 use lean_types::init::system::io_error::{Error, ErrorView};
 use lean_types::init::system::st::Ref;
@@ -494,71 +494,132 @@ pub fn remove_dir_all(p: &FilePath) -> IoResult<()> {
 /// `Task.Priority.dedicated`.
 const PRIORITY_DEDICATED: u64 = 9;
 
-/// `IO.Process.output args input?`: the process run to completion with its standard output and
-/// error captured (piped), its standard input `input?` (or null).
-#[lean_obj::lean_export("IO.Process.output", io, boxed)]
-pub fn output(args: SpawnArgs, input: &Option<LString>) -> IoResult<Output> {
+/// The value of a task of `IO.asTask`: its result, or its error rethrown.
+fn task_result(t: &Task<Except<Error, Obj>>) -> IoResult<Obj> {
+    match t.get().view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(a0.clone()),
+    }
+}
+
+/// `IO.asTask (prio := .dedicated) act` over a Rust action.
+fn dedicated_task(
+    caps: Vec<Obj>,
+    act: impl Fn(&[Obj]) -> IoResult<Obj> + Send + Sync + 'static,
+) -> Task<Except<Error, Obj>> {
+    let f = Closure::from_fn_with(caps, 1, move |caps, _| {
+        est_out(act(caps).map_err(Value::into_obj))
+    });
+    io_as_task(f.into_obj(), Nat::from_u64(PRIORITY_DEDICATED))
+}
+
+/// `IO.Process.binOutput args input?`: the process run to completion with its exit code and its
+/// standard output and error as bytes, its standard input `input?` (or null). The input is
+/// written on a task of its own while the output is read, so the child need not read all of it
+/// (a write that finds the pipe closed, `resourceVanished` or Windows' `invalidArgument`, is no
+/// error); write and read errors are thrown once the child has exited, in that order.
+#[lean_obj::lean_export("IO.Process.binOutput", io, boxed)]
+pub fn bin_output(args: SpawnArgs, input: Option<ByteArray>) -> IoResult<BinOutput> {
     let piped = |stdin| StdioConfig::mk(stdin, Stdio::Piped, Stdio::Piped);
-    // the configuration of the child once its standard input is taken (or null)
+    // The configuration of the child once its standard input is taken (or null).
     let cfg = piped(Stdio::Null);
-    let child = match input.get() {
+    let (child, written) = match input.get() {
         Some(input) => {
             let args = args.with_to_stdio_config(piped(Stdio::Piped));
             let spawned = lean_types::externs::init::system::io::spawn(args)?;
             let p =
                 lean_types::externs::init::system::io::take_stdin(&piped(Stdio::Piped), spawned)?;
             let (stdin, child) = (p.fst().clone(), p.snd().clone());
-            lean_types::externs::init::system::io::put_str(&stdin, input)?;
-            lean_types::externs::init::system::io::flush(&stdin)?;
-            child
+            // The task holds the only reference to `stdin`, so the child sees the end of its
+            // input when the task finishes.
+            let written = dedicated_task(vec![stdin, input.clone().into_obj()], |caps| {
+                let input = ByteArray::cast_ref(&caps[1]);
+                let r = lean_types::externs::init::system::io::write(&caps[0], input)
+                    .and_then(|_| lean_types::externs::init::system::io::flush(&caps[0]));
+                match r {
+                    Ok(_) => Ok(Obj::boxed(0)),
+                    Err(e) => match e.view() {
+                        ErrorView::ResourceVanished { .. } | ErrorView::InvalidArgument { .. } => {
+                            Ok(Obj::boxed(0))
+                        }
+                        _ => Err(e),
+                    },
+                }
+            });
+            (child, Some(written))
         }
-        None => lean_types::externs::init::system::io::spawn(
-            args.with_to_stdio_config(piped(Stdio::Null)),
-        )?,
+        None => (
+            lean_types::externs::init::system::io::spawn(
+                args.with_to_stdio_config(piped(Stdio::Null)),
+            )?,
+            None,
+        ),
     };
-    // `IO.asTask child.stdout.readToEnd Task.Priority.dedicated`
-    let read_stdout = Closure::from_fn_with(vec![child.stdout().clone()], 1, |caps, _| {
-        est_out(
-            handle_read_to_end(&caps[0])
-                .map(Value::into_obj)
-                .map_err(Value::into_obj),
-        )
+    let stdout = dedicated_task(vec![child.stdout().clone()], |caps| {
+        read_bin_to_end(&caps[0]).map(Value::into_obj)
     });
-    let stdout_task = io_as_task(read_stdout.into_obj(), Nat::from_u64(PRIORITY_DEDICATED));
-    let stderr = handle_read_to_end(child.stderr())?;
+    // `child.stderr.readBinToEnd.toBaseIO`: its error is thrown after the others.
+    let stderr = read_bin_to_end(child.stderr());
     let exit_code = lean_types::externs::init::system::io::child_wait(&cfg, &child)?;
-    let stdout = match stdout_task.get().view() {
-        ExceptView::Ok { a0 } => LString::cast_ref(a0).clone(),
-        ExceptView::Error { a0 } => return Err(a0.clone()),
-    };
-    Ok(Output::mk(exit_code, stdout, stderr))
+    if let Some(written) = &written {
+        task_result(written)?;
+    }
+    let stdout = ByteArray::from_obj(task_result(&stdout)?);
+    Ok(BinOutput::mk(exit_code, stdout, stderr?))
 }
 
-/// `IO.Process.run args input?`: the process's standard output, when it exits with code 0.
+/// `decodeOutput cmd stream bytes` (private): the bytes as UTF-8, else an error naming the
+/// command and the stream.
+#[lean_obj::lean_export("_private.Init.System.IO.0.IO.Process.decodeOutput", io, boxed)]
+pub fn decode_output(cmd: &LString, stream: &LString, bytes: ByteArray) -> IoResult<LString> {
+    from_utf8(bytes).ok_or_else(|| {
+        user_error(format!(
+            "process '{}' wrote non-UTF-8 data to its {}",
+            cmd.as_str(),
+            stream.as_str()
+        ))
+    })
+}
+
+/// `IO.Process.output args input?`: `binOutput` with the input as UTF-8, its standard output and
+/// error decoded (an error if either is not UTF-8).
+#[lean_obj::lean_export("IO.Process.output", io, boxed)]
+pub fn output(args: SpawnArgs, input: Option<LString>) -> IoResult<Output> {
+    let cmd = args.cmd().clone();
+    let out = bin_output(args, utf8_input(input))?;
+    let stdout = decode_output(&cmd, &LString::new("standard output"), out.stdout().clone())?;
+    let stderr = decode_output(&cmd, &LString::new("standard error"), out.stderr().clone())?;
+    Ok(Output::mk(out.exit_code(), stdout, stderr))
+}
+
+/// `input?.map (·.toUTF8)`.
+fn utf8_input(input: Option<LString>) -> Option<ByteArray> {
+    match input.get() {
+        Some(s) => Option::some(lean_types::externs::init::prelude::string_to_byte_array(
+            s.clone(),
+        )),
+        None => Option::none(),
+    }
+}
+
+/// `IO.Process.run args input?`: the process's standard output, decoded, when it exits with code
+/// 0; otherwise an error with its standard error (invalid UTF-8 replaced by `U+FFFD`).
 #[lean_obj::lean_export("IO.Process.run", io, boxed)]
-pub fn run(args: SpawnArgs, input: &Option<LString>) -> IoResult<LString> {
-    let cmd = args.cmd().as_str().to_string();
-    let out = output(args, input)?;
+pub fn run(args: SpawnArgs, input: Option<LString>) -> IoResult<LString> {
+    let cmd = args.cmd().clone();
+    let out = bin_output(args, utf8_input(input))?;
     if out.exit_code() != 0 {
+        let stderr = crate::core_data::init::data::string::lossy::from_utf8_lossy(
+            LByteArray::cast_ref(out.stderr().as_obj()).as_slice(),
+        );
         return Err(user_error(format!(
-            "process '{cmd}' exited with code {}\nstderr:\n{}",
+            "process '{}' exited with code {}\nstderr:\n{}",
+            cmd.as_str(),
             out.exit_code(),
-            out.stderr().as_str()
+            stderr.as_str()
         )));
     }
-    Ok(out.stdout().clone())
-}
-
-/// `IO.Process.output` on >= v4.37, where `input?` is owned (`TObject`) rather than borrowed
-/// (spec 036 FR2).
-pub fn output_v437(args: SpawnArgs, input: Option<LString>) -> IoResult<Output> {
-    output(args, &input)
-}
-
-/// `IO.Process.run` on >= v4.37, where `input?` is owned (`TObject`) rather than borrowed
-/// (spec 036 FR2).
-pub fn run_v437(args: SpawnArgs, input: Option<LString>) -> IoResult<LString> {
-    run(args, &input)
+    decode_output(&cmd, &LString::new("standard output"), out.stdout().clone())
 }
 
 /// A closure of `IO.FS.Stream.ofBuffer`'s over the buffer's reference: one Lean object, since

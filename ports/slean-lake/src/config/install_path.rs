@@ -450,7 +450,7 @@ fn lean_install_get(sysroot: &FilePath, collocated: bool) -> Obj {
         slean_init::core_data::init::meta::defs::githash()
     } else {
         let args = spawn_args(&s(&lean_exe(sysroot.clone())), &["--githash"]);
-        match slean_init::system::init::system::io::output(args, &LOption::none()) {
+        match slean_init::system::init::system::io::output(args, LOption::none()) {
             Ok(out) => LString::new(trim(out.stdout().as_str())),
             Err(_) => LString::new(""),
         }
@@ -523,7 +523,7 @@ fn spawn_args(cmd: &str, args: &[&str]) -> lean_types::init::system::io::SpawnAr
 fn lean_sysroot(lean: &str) -> Option<FilePath> {
     match slean_init::system::init::system::io::output(
         spawn_args(lean, &["--print-prefix"]),
-        &LOption::none(),
+        LOption::none(),
     ) {
         Ok(out) if out.exit_code() == 0 => Some(path(trim(out.stdout().as_str()))),
         _ => None,
@@ -719,7 +719,7 @@ pub fn shared_libs(f: Obj) -> LArray<Obj> {
 )]
 pub fn get_githash(sysroot: FilePath) -> LString {
     let args = spawn_args(&s(&lean_exe(sysroot)), &["--githash"]);
-    match slean_init::system::init::system::io::output(args, &LOption::none()) {
+    match slean_init::system::init::system::io::output(args, LOption::none()) {
         Ok(out) => LString::new(trim(out.stdout().as_str())),
         Err(_) => LString::new(""),
     }

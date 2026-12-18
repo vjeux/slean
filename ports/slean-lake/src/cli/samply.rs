@@ -123,7 +123,7 @@ pub fn require_cmd(cmd: &LString, install_hint: &LString) -> Result<Obj, IoError
         None,
         vec![],
     );
-    let result = slean_init::system::init::system::io::output(args, &LOption::none())?;
+    let result = slean_init::system::init::system::io::output(args, LOption::none())?;
     if result.exit_code() != 0 {
         return user_error(&format!(
             "'{}' not found. {}",
@@ -421,7 +421,7 @@ fn run_proc(cmd: &str, args: Vec<String>, stdin: Option<LString>) -> Result<LStr
     let cfg = StdioConfig::mk(Stdio::Inherit, Stdio::Inherit, Stdio::Inherit);
     slean_init::system::init::system::io::run(
         spawn(cmd, args, LArray::new(), cfg),
-        &LOption::from_option(stdin),
+        LOption::from_option(stdin),
     )
 }
 
