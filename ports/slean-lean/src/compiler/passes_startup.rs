@@ -53,8 +53,7 @@ pub fn init_fn_pass_manager_ext() -> Result<Obj, IoError> {
     use lean_types::containers::OptionApi as _;
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
-        PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
-        PersistentEnvExtensionDescrCoreApi as _,
+        PersistentEnvExtensionDescrApi as _,
     };
     // `mkInitial := return ([], builtinPassManager)`
     let initial = Prod::<Obj, Obj>::new(

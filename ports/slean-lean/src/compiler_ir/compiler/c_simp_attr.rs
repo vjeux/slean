@@ -281,8 +281,6 @@ pub fn ext_init_fn_lam_1(s: Obj, e: Obj) -> Obj {
     boxed
 )]
 pub fn ext_init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
-    use lean_types::containers::OptionApi as _;
-
     let initial = crate::lean_globals::lean::compiler::c_simp_attr::INST_INHABITED_STATE_DEFAULT
         .get()
         .clone()

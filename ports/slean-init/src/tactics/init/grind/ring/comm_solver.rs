@@ -757,9 +757,8 @@ pub fn poly_cancel_var(c: &Int, x: &Nat, p: Poly) -> Poly {
     cancel_var_prime(c, x, p, Poly::num(int(0)))
 }
 
-// spec 036: v4.35.0 declares `Poly.gcdCoeffs`, `Poly.divConst` and `Poly.maxDegreeOf` in
-// `Lean.Meta.Sym.Arith.Poly`, whose port (slean-lean) exports them; these helpers serve the
-// field normalizer below.
+// v4.35.0 declares `Poly.gcdCoeffs` and `Poly.divConst` in `Lean.Meta.Sym.Arith.Poly`, whose port
+// (slean-lean) exports them; grind's ring solver calls these helpers.
 
 /// `Poly.gcdCoeffs.go p acc`: the gcd of `acc` and the coefficients of `p`, stopping at `1`.
 fn gcd_coeffs_go(p: &Poly, acc: Nat) -> Nat {
@@ -795,14 +794,6 @@ pub fn div_const(p: Poly, a: &Int) -> Poly {
         ts.into_iter().map(|(k, m)| (k.ediv(a), m)).collect(),
         Poly::num(c.ediv(a)),
     )
-}
-
-/// `Poly.maxDegreeOf p x`: the largest exponent of `x`.
-pub fn max_degree_of(p: &Poly, x: &Nat) -> Nat {
-    let (ts, _) = terms(p);
-    ts.iter().fold(Nat::small(0), |acc, (_, m)| {
-        std::cmp::max(acc, degree_of(m, x))
-    })
 }
 
 /// `Poly.normEq0 p c`: the terms whose coefficient is divisible by `c` dropped.

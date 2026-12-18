@@ -1052,7 +1052,6 @@ pub mod getters {
     #[lean_obj::lean_export("Lean.Doc.VersoBlock.view")]
     pub fn verso_block_view(stx: TSyntax) -> BlockView {
         super::block_view_of(stx.raw()).unwrap_or_else(|| {
-            use lean_obj::Value as _;
             use lean_types::init::prelude::SyntaxApi as _;
             let m = TSyntax::mk(Syntax::missing());
             BlockView::para(ParaView::mk(m.clone(), m.into_obj()))

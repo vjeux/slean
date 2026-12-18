@@ -3158,7 +3158,6 @@ lean_obj::import! {
     boxed
 )]
 pub fn init_fn_alias_extension() -> Result<Obj, lean_types::init::system::io_error::Error> {
-    use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     use lean_types::{OptionApi as _, init::prelude::InhabitedApi as _};
     let name = lean_obj::Shared::new(crate::core::rt::names::name(&["Lean", "aliasExtension"]))

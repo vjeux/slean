@@ -389,7 +389,6 @@ pub fn module_r(m: &mut DocM<'_>, checked: bool, xs: Obj) -> R<Inl> {
     use lean_types::lean::data::position::FileMapApi;
     use lean_types::lean::doc_string::view::{ArgViewView, InlineViewView, RoleViewApi};
     use lean_types::lean::elab::doc_string::builtin::{ModuleName, ModuleNameApi};
-    use lean_types::lean::environment::EnvironmentHeaderApi;
     use lean_types::lean::meta::hint::SuggestionApi as _;
     names! {
         CHECKED = "checked";

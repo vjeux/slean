@@ -59,9 +59,7 @@ fn list_to_array(l: Obj) -> LArray<Obj> {
 )]
 pub fn init_fn_postponed_compile_decls_ext() -> Result<Obj, IoError> {
     use lean_types::containers::OptionApi as _;
-    use lean_types::lean::env_extension::{
-        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
-    };
+
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let replay = replay_of_filter(
         Obj::boxed(0),

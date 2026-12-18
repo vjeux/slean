@@ -1261,7 +1261,6 @@ pub mod spec_cache_ext_startup {
         use lean_obj::Obj;
         use lean_obj::closure::Closure;
         use lean_types::lean::compiler::lcnf::specialize::CacheEntryApi as _;
-        use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
         use lean_types::lean::environment::{
             AsyncMode, AsyncModeApi as _, OLeanEntries, OLeanEntriesApi as _,
         };

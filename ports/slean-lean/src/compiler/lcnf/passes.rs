@@ -516,7 +516,7 @@ fn mk_unknown_identifier_message_core(
     msg: lean_types::lean::message::MessageData,
     decl_hint: &Name,
 ) -> lean_types::lean::message::MessageData {
-    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
+    use lean_types::lean::environment::LeanEnvironmentApi as _;
     use lean_types::lean::message::MessageData;
     let env = m.env().clone();
     if matches!(

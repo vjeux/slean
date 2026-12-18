@@ -1958,17 +1958,6 @@ impl Emit {
             );
         }
         let env = env_of(m);
-        // v4.33: `main` initializes the runtime (`lean_initialize` when the program uses the `Lean`
-        // package); v4.34 on, each module's initializer does.
-        let uses_lean_api = uses_module_from(&env, LEAN.get());
-        let (init_decl, init_call) = if uses_lean_api {
-            ("void lean_initialize();", "  lean_initialize();")
-        } else {
-            (
-                "void lean_initialize_runtime_module();",
-                "  lean_initialize_runtime_module();",
-            )
-        };
         self.emit_ln("char ** lean_setup_args(int argc, char ** argv);");
         for l in [
             "#if defined(WIN32) || defined(_WIN32)",

@@ -12,7 +12,6 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::doc_string::parser::{OrderedListType, UnorderedListType};
 use lean_types::lean::parser::types::*;
 use lean_types::prelude::*;
-use slean_rt::containers::phash_map::PersistentHashMapExt;
 
 /// A dotted name.
 fn qn(dotted: &str) -> Name {

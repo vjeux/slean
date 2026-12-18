@@ -3011,7 +3011,7 @@ pub fn gen_wrapper(
         ConstantVal, ConstantValApi, Declaration, DeclarationApi, DefinitionSafety, DefinitionVal,
         DefinitionValApi, ReducibilityHints, ReducibilityHintsApi,
     };
-    use lean_types::lean::elab::doc_string::{ArgSpec, ArgSpecApi, ArgSpecView};
+    use lean_types::lean::elab::doc_string::{ArgSpec, ArgSpecApi};
     use lean_types::lean::expr::{Expr, ExprApi};
     let env = t.inner().inner().env();
     let Some(ci) = find_const(env, &decl_name) else {

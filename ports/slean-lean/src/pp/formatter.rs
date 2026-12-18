@@ -1542,46 +1542,11 @@ pub mod alias_lam_entries {
 }
 
 /// `Lean.Parser.Command.commentBody.formatter` (src/Lean/Parser/Term.lean, wired from
-/// slean-grammar): the comment's text printed with the whitespace that separates it from the
-/// closing delimiter (its trailing whitespace in the source, else one space), then a line break.
+/// slean-grammar): `PrettyPrinter.Formatter.visitAtom Name.anonymous`, the comment's text and closer
+/// as one atom.
 #[lean_obj::lean_export("Lean.Parser.Command.commentBody.formatter", boxed, types(ret = "()"))]
 pub fn comment_body_formatter(m: &mut FormatterM<'_>) -> FResult<Obj> {
-    return visit_atom(m, Name::anonymous());
-
-    let k = ["Lean", "Parser", "Command", "commentBody"]
-        .iter()
-        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)));
-    check_kind(m, &k)?;
-    visit_args_with(m, |m| {
-        visit_atom(m, Name::str(Name::anonymous(), LString::new("-/")))?;
-        let stx = get_cur(m);
-        let SyntaxView::Atom { info, val } = stx.view() else {
-            use crate::core::rt::trace::TraceM as _;
-            let msg = MessageData::compose(
-                crate::data::vocab::message_format::string_to_message_data_port(LString::new(
-                    "not an atom: ",
-                )),
-                crate::core::rt::message::of_syntax(&stx),
-            );
-            let r = m.inner().ctx().r#ref().clone();
-            let msg = m.inner_mut().add_message_context(msg)?;
-            return Err(Exception::error(r, msg));
-        };
-        let ws = match info.view() {
-            SourceInfoView::Original { trailing, .. } => {
-                let (b, e) = (
-                    trailing.start_pos().byte_idx().to_small().unwrap_or(0),
-                    trailing.stop_pos().byte_idx().to_small().unwrap_or(0),
-                );
-                trailing.str().as_str().get(b..e).unwrap_or("").to_string()
-            }
-            _ => " ".to_string(),
-        };
-        let tk = LString::new(&format!("{}{ws}", val.as_str()));
-        push_token(m, info.clone(), tk, false)?;
-        go_left(m);
-        push_line(m)
-    })
+    visit_atom(m, Name::anonymous())
 }
 
 // ----- `OneLine.pretty` (src/Lean/PrettyPrinter/Formatter.lean) -----

@@ -430,11 +430,6 @@ pub fn register_rpc_procedure(
         );
     }
     let ext = crate::lean_globals::lean::server::rpc::request_handling::USER_RPC_PROCEDURES.get();
-    let mode = ext
-        .to_persistent_env_extension()
-        .to_env_extension()
-        .async_mode()
-        .clone();
     if crate::core::rt::compat::map_ext_contains(
         slean_init::lean_globals::init::prelude::INST_INHABITED_NAME
             .get()

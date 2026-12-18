@@ -9,9 +9,9 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::extern_attr::ExternAttrData;
 use lean_types::lean::compiler::ir::basic::{
     Alt, AltApi, AltView, Arg, ArgView, CtorInfo, CtorInfoApi, CtorInfoView, Decl, DeclApi,
-    DeclInfo, DeclInfoApi, DeclView, Expr, ExprView, FnBody, FnBodyApi, FnBodyView, IRType,
-    IRTypeApi, IRTypeView, JoinPointId, LitVal, LitValView, LocalContextEntry,
-    LocalContextEntryApi, LocalContextEntryView, Param, ParamApi, VarId,
+    DeclInfo, DeclView, Expr, ExprView, FnBody, FnBodyApi, FnBodyView, IRType, IRTypeApi,
+    IRTypeView, JoinPointId, LitVal, LitValView, LocalContextEntry, LocalContextEntryApi,
+    LocalContextEntryView, Param, ParamApi, VarId,
 };
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;

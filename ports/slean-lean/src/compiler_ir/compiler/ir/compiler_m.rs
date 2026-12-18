@@ -605,7 +605,6 @@ crate::static_name! {
 )]
 pub fn init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
     use lean_types::init::prelude::{Inhabited, InhabitedApi};
-    use lean_types::lean::env_extension::SimplePersistentEnvExtensionDescrApi as _;
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let replay = replay_of_filter(
         Obj::boxed(0),

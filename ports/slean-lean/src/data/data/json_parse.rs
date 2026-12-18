@@ -290,7 +290,7 @@ impl P<'_> {
     fn object_core_from_d(&mut self, kvs: Map, depth: usize) -> R<Map> {
         let mut kvs = kvs;
         loop {
-            let k = self.key(&kvs)?;
+            let k = self.key()?;
             let v = self.any_core_d(depth)?;
             let closed = self.object_sep()?;
             kvs = kvs.insert(cmp, k, v);
@@ -299,13 +299,12 @@ impl P<'_> {
             }
         }
     }
-    /// `objectCore`'s steps before a value: its key (not one of `kvs`'), `:`, whitespace.
-    fn key(&mut self, kvs: &Map) -> R<LString> {
+    /// `objectCore`'s steps before a value: its key, `:`, whitespace.
+    fn key(&mut self) -> R<LString> {
         self.lookahead(|c| c == '"', "\"")?;
         self.pos += 1;
         let k = LString::new(&self.str()?);
         self.ws();
-        // a key given twice: the later value replaces the earlier
         self.lookahead(|c| c == ':', ":")?;
         self.pos += 1;
         self.ws();
@@ -365,7 +364,7 @@ impl P<'_> {
                         let closed = self.object_sep()?;
                         let kvs = kvs.insert(cmp, k, v);
                         if !closed {
-                            let k = self.key(&kvs)?;
+                            let k = self.key()?;
                             open.push(Open::Object(kvs, k));
                             break;
                         }
@@ -406,7 +405,7 @@ impl P<'_> {
                         Map::empty().into_obj(),
                     ))))
                 } else {
-                    Ok(Start::Object(self.key(&Map::empty())?))
+                    Ok(Start::Object(self.key()?))
                 }
             }
             '"' => {

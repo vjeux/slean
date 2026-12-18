@@ -1407,7 +1407,6 @@ fn core_ctx_with_options(
 ) -> lean_types::lean::core_m::Context {
     use crate::core::rt::core_m::CoreOps;
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    let ctx = core.ctx();
     let options = opts;
     let flags = crate::core::rt::imports::option_flags_of_options(&options);
     let diag = flags & crate::core::rt::core_m::OPTION_FLAG_DIAG != 0;

@@ -845,14 +845,8 @@ pub mod writers {
         )
     }
 
-    /// `ext.insert env declName val allowOverwrite`.
-    fn insert<T: Value>(
-        ext: &MapDeclarationExtension<T>,
-        env: Obj,
-        decl: &Name,
-        val: T,
-        allow_overwrite: bool,
-    ) -> Obj {
+    /// `ext.insert env declName val`.
+    fn insert<T: Value>(ext: &MapDeclarationExtension<T>, env: Obj, decl: &Name, val: T) -> Obj {
         crate::core::rt::compat::map_ext_insert(
             ext.clone(),
             LeanEnvironment::from_obj(env),
@@ -1002,13 +996,7 @@ pub mod writers {
                     slean_init::core_data::init::data::string::extra::string_remove_leading_spaces(
                         LString::cast_ref(&k[1]).clone(),
                     );
-                insert(
-                    doc_string_ext(),
-                    args.remove(0),
-                    Name::cast_ref(&k[0]),
-                    doc,
-                    true,
-                )
+                insert(doc_string_ext(), args.remove(0), Name::cast_ref(&k[0]), doc)
             });
             modify_env(c, f)
         })
@@ -1137,7 +1125,6 @@ pub mod writers {
                 args.remove(0),
                 Name::cast_ref(&k[0]),
                 Name::cast_ref(&k[1]).clone(),
-                false,
             )
         })
     }
@@ -1172,7 +1159,6 @@ pub mod writers {
                                 a.remove(0),
                                 Name::cast_ref(&k[0]),
                                 LString::cast_ref(&k[1]).clone(),
-                                false,
                             )
                         })
                     }
@@ -1184,7 +1170,6 @@ pub mod writers {
                                 a.remove(0),
                                 Name::cast_ref(&k[0]),
                                 VersoDocString::cast_ref(&k[1]).clone(),
-                                false,
                             )
                         })
                     }

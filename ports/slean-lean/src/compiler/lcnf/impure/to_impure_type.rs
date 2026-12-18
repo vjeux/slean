@@ -885,7 +885,7 @@ fn fill_cache_layout(
 /// mutual) block, each phase reading only caches an earlier one filled.
 #[lean_obj::lean_export("Lean.Compiler.LCNF.compileInductives", boxed)]
 pub fn compile_inductives(m: &mut CoreM<'_>, type_names: &LArray<Name>) -> Res<()> {
-    use lean_types::lean::declaration::{ConstantValApi as _, InductiveValApi as _};
+    use lean_types::lean::declaration::InductiveValApi as _;
     let names: Vec<Name> = type_names
         .iter()
         .filter(|n| is_induct(&m.env(), n))

@@ -507,7 +507,6 @@ const VISIBILITY_PUBLIC: usize = 1;
 pub fn init_fn_namespaces_ext() -> Result<Obj, IoError> {
     use lean_types::lean::environment::{
         PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi as _,
-        PersistentEnvExtensionDescrCoreApi as _,
     };
     use slean_rt::containers::SMapExt as _;
     let name = ["_private", "Lean", "Namespace"]

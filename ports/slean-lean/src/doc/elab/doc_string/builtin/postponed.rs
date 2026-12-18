@@ -12,8 +12,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 use lean_types::lean::doc_string::deferred_check::{DeferredCheck, DeferredCheckApi};
 use lean_types::lean::environment::{
-    EnvExtensionApi as _, EnvironmentHeaderApi as _, LeanEnvironment,
-    PersistentEnvExtensionApi as _,
+    EnvExtensionApi as _, LeanEnvironment, PersistentEnvExtensionApi as _,
 };
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::MessageData;

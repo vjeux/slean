@@ -581,7 +581,6 @@ pub mod startup {
         use lean_types::lean::environment::{
             AsyncMode, AsyncModeApi as _, OLeanEntries, OLeanEntriesApi as _,
             PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi as _,
-            PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi as _,
         };
         let empty = || Map::empty().into_obj();
         let mk_initial = Closure::from_fn(1, move |_| est_out(Ok(empty())));

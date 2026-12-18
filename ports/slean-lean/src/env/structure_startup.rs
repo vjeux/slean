@@ -56,8 +56,7 @@ static SE_INIT: LeanLazy<Obj> = LeanLazy::new(|| {
 pub fn init_fn_structure_ext() -> Result<Obj, IoError> {
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
-        PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
-        PersistentEnvExtensionDescrCoreApi as _,
+        PersistentEnvExtensionDescrApi as _,
     };
     let init = SE_INIT.get().clone();
     // `decl_name%`: the extension is private

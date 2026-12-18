@@ -751,48 +751,7 @@ impl Simp {
             }
         }
         alts_new.push(Alt::default(max_code));
-        return Ok(LArray::from_vec(alts_new));
-
-        if alts.len() <= 1 {
-            return Ok(alts);
-        }
-        // `chooseRootIdx`.
-        let default_idx = alts
-            .iter()
-            .position(|a| matches!(a.view(), AltView::Default { .. }));
-        let unused_idx = match default_idx {
-            Some(_) => None,
-            None => alts.iter().position(|a| self.has_no_used_params(a)),
-        };
-        let Some(root_idx) = default_idx.or(unused_idx) else {
-            return Ok(alts);
-        };
-        let root = alts.iter().nth(root_idx).expect("in range").clone();
-        let mut different = Vec::new();
-        let mut eqv = Vec::new();
-        for (idx, alt) in alts.iter().enumerate() {
-            if idx == root_idx {
-                continue;
-            }
-            if self.has_no_used_params(alt)
-                && crate::compiler::lcnf::alpha_eqv::code_alpha_eqv(alt_code(alt), alt_code(&root))
-            {
-                eqv.push(alt.clone());
-            } else {
-                different.push(alt.clone());
-            }
-        }
-        if eqv.is_empty() {
-            return Ok(alts);
-        }
-        self.mark_simplified();
-        compiler_m::erase_params(m, Purity::Pure, &alt_params(&root))?;
-        for alt in &eqv {
-            compiler_m::erase_params(m, Purity::Pure, &alt_params(alt))?;
-            compiler_m::erase_code(m, Purity::Pure, alt_code(alt))?;
-        }
-        different.push(Alt::default(alt_code(&root).clone()));
-        Ok(LArray::from_vec(different))
+        Ok(LArray::from_vec(alts_new))
     }
 
     // --- Main.lean

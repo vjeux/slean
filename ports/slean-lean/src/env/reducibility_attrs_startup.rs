@@ -93,8 +93,7 @@ static CORE_EMPTY: LeanLazy<Obj> = LeanLazy::new(|| shared(CoreState::empty().in
 pub fn init_fn_reducibility_core_ext() -> Result<Obj, IoError> {
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
-        PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
-        PersistentEnvExtensionDescrCoreApi as _,
+        PersistentEnvExtensionDescrApi as _,
     };
     let init = CORE_EMPTY.get().clone();
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
@@ -240,9 +239,6 @@ fn sorted_by_name(mut es: Vec<Obj>) -> LArray<Obj> {
     boxed
 )]
 pub fn init_fn_reducibility_extra_ext() -> Result<Obj, IoError> {
-    use lean_types::lean::scoped_env_extension::{
-        SimpleScopedEnvExtensionDescr, SimpleScopedEnvExtensionDescrApi as _,
-    };
     let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         name(&["reducibilityExtra"]),
         shared(rxe_add_entry_pap()).into_obj(),

@@ -137,7 +137,6 @@ pub fn module_registry_lam_2(start: &Obj, xss: &Obj) -> Obj {
 )]
 pub fn init_fn_panel_widgets_ext() -> Result<Obj, IoError> {
     use lean_obj::Value as _;
-    use lean_types::OptionApi as _;
 
     let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         crate::data::data::options::private_name(

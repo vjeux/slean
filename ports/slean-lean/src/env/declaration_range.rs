@@ -5,7 +5,7 @@
 //! captures (`Dict::bind_with`, spec 003 FR13).
 
 use crate::data::monad::Dict;
-use crate::env::env_extension::{map_contains, map_find, map_insert};
+use crate::env::env_extension::{map_find, map_insert};
 use lean_obj::closure::Closure;
 use lean_obj::monad::LeanRef;
 use lean_obj::{Obj, Value};
@@ -13,9 +13,7 @@ use lean_types::init::prelude::{Inhabited, Monad, MonadLiftT, MonadLiftTApi, Nam
 use lean_types::init::system::io_error::Error as IoError;
 use lean_types::lean::data::declaration_range::DeclarationRanges;
 use lean_types::lean::env_extension::MapDeclarationExtension;
-use lean_types::lean::environment::{
-    AsyncMode, LeanEnvironment, MonadEnv, MonadEnvApi, OLeanLevel,
-};
+use lean_types::lean::environment::{LeanEnvironment, MonadEnv, MonadEnvApi, OLeanLevel};
 use lean_types::prelude::*;
 use slean_rt::containers::name::quick_cmp;
 
@@ -88,10 +86,7 @@ pub fn add_declaration_ranges(
         decl_ranges.into_obj(),
     ];
     d.bind_with(get_env, caps, |c, env| {
-        let d = Dict::of(&c[0]);
-        // v4.36 ignores a second write; up to v4.35 the ranges are inserted again (Lean's
-        // `MapDeclarationExtension.insert` overwrote then).
-
+        // the ranges are inserted again over any earlier ones (`MapDeclarationExtension.insert`)
         drop(env);
         let insert = Closure::from_fn_with(vec![c[2].clone(), c[3].clone()], 1, |c, mut args| {
             let env = LeanEnvironment::from_obj(args.remove(0));

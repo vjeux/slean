@@ -1195,7 +1195,6 @@ pub fn register_tag_attribute(
     };
     use lean_types::lean::environment::{
         PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
-        PersistentEnvExtensionDescrCoreApi,
     };
     let empty = || TagSet::empty().into_obj();
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
@@ -1364,7 +1363,6 @@ pub fn register_parametric_attribute_ext(
 ) -> Result<ParamExt, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{
         AsyncMode, PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
-        PersistentEnvExtensionDescrCoreApi,
     };
     let empty = || RPAE_EMPTY_STATE.get().clone();
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(
@@ -1730,7 +1728,6 @@ pub fn register_enum_attributes(
     };
     use lean_types::lean::environment::{
         AsyncMode, PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
-        PersistentEnvExtensionDescrCoreApi,
     };
     let empty = || ParamMap::empty().into_obj();
     let core = lean_types::compat::persistent_env_ext_descr_core_mk::<Obj, Obj, Obj>(

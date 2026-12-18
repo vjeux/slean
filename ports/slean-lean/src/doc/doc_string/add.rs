@@ -10,9 +10,7 @@ use crate::doc::elab::doc_string as ds;
 use crate::doc::elab::doc_string::names;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
-use lean_types::init::prelude::{
-    ExceptApi, PosRaw, PosRawApi, Syntax, SyntaxView, TSyntax, TSyntaxApi,
-};
+use lean_types::init::prelude::{PosRaw, PosRawApi, Syntax, SyntaxView, TSyntax, TSyntaxApi};
 use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
 use lean_types::lean::doc_string::add::{VersoDocResult, VersoDocResultApi};
 

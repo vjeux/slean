@@ -400,7 +400,7 @@ fn modify_state_core_slow(
         let inh = Inhabited::<LeanEnvironment>::from_obj(original.clone().into_obj());
         lean_types::externs::init::prelude::panic_core(&inh, lean_obj::LString::new(&msg))
     };
-    let mut env = original.clone();
+    let env = original.clone();
 
     let in_place = |env: LeanEnvironment| {
         env.update_base(|base| {
@@ -1406,7 +1406,7 @@ pub fn imports(env: &LeanEnvironment) -> LArray<Import> {
 /// `Environment.allImportedModuleNames env`.
 #[lean_obj::lean_export("Lean.Environment.allImportedModuleNames", boxed)]
 pub fn all_imported_module_names(env: &LeanEnvironment) -> LArray<Name> {
-    { module_names_memo(header_ref(env)) }
+    module_names_memo(header_ref(env))
 }
 
 /// `header.moduleNames` on <= v4.35, where it is not a field but `header.modules.map (·.module)`:

@@ -277,8 +277,7 @@ fn mk_ext(phase: Phase, name: Name, decl: bool) -> Result<Obj, IoError> {
     use lean_types::containers::{ListApi as _, OptionApi as _};
     use lean_types::lean::environment::{
         AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
-        PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
-        PersistentEnvExtensionDescrCoreApi as _,
+        PersistentEnvExtensionDescrApi as _,
     };
     use slean_rt::containers::phash_map::PersistentHashMapExt as _;
     // The phase as passed unboxed, and its `toPurity` (`.pure` for base and mono).

@@ -16,7 +16,6 @@ use lean_types::lean::attributes::{
 };
 use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi};
 use lean_types::lean::exception::{Exception, MonadError};
-use lean_types::lean::scoped_env_extension::SimpleScopedEnvExtensionDescrApi;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 
