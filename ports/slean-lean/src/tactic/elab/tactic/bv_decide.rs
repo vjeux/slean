@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/BVDecide.lean` (Copyright (c) 2024 Lean FRO,
+//! Port of Lean v4.35.0's `src/Lean/Elab/Tactic/BVDecide.lean` (Copyright (c) 2024 Lean FRO,
 //! LLC, Apache 2.0): the `bv_decide`, `bv_check` and `bv_normalize` tactics and their frontends.
 //!
 //! `bv_decide?` (`evalBvTraceTactic` with `BVTrace`) and `bv_check`'s tactic (`evalBvCheckTactic`)
@@ -25,9 +25,7 @@ use lean_types::lean::meta::tactic::bv_decide::tactic_context::{TacticContext, T
 use lean_types::lean_std::tactic::bv_decide::syntax::{
     BVDecideConfig, BVDecideConfigApi, SolverMode,
 };
-use lean_types::monad::{
-    CoreM, GrindFamily, MetaFamily, MetaM, PreProcessFamily, ReifyFamily, TacticM, TermM,
-};
+use lean_types::monad::{CoreM, GrindFamily, MetaFamily, MetaM, PreProcessFamily, TacticM, TermM};
 use lean_types::prelude::*;
 
 use crate::core::rt::names::name_dotted;
@@ -48,17 +46,6 @@ fn throw_error_core(m: &mut CoreM<'_>, msg: MessageData) -> Result<Obj, Exceptio
 /// `throwError msg` at `TermElabM`.
 fn throw_error_term(m: &mut TermM<'_>, msg: MessageData) -> Result<Obj, Exception> {
     crate::elab::log::term_throw_error(m, msg)
-}
-
-lean_obj::import! {
-    /// `ReifyM.run x hypotheses cfg` (`x` a Lean closure).
-    fn reify_m_run(g: &mut lean_types::monad::GrindM<'_>, x: Obj, hypotheses: LArray<Hyp>, cfg: BVDecideConfig) -> Result<Obj, Exception> =
-        "l_Lean_Meta_Tactic_BVDecide_ReifyM_run___redArg"(x, hypotheses, cfg, g..9);
-    /// `closeWithBVReflection g unsatProver`.
-    fn close_with_bv_reflection(r: &mut lean_types::monad::ReifyM<'_>, g: MVarId, unsat_prover: Obj) -> Result<Obj, Exception> =
-        "l_Lean_Meta_Tactic_BVDecide_closeWithBVReflection___redArg"(g, unsat_prover, r..11);
-    /// `lratChecker ctx`, an `UnsatProver Unit`.
-    pap fn lrat_checker_pap(ctx: TacticContext) -> Closure = "l_Lean_Meta_Tactic_BVDecide_lratChecker___boxed" / 16;
 }
 
 /// `({} : BVDecideConfig)` (v4.35.0's fields: no `uf`, no `cegarRounds`).
@@ -166,28 +153,20 @@ pub fn bv_check_mk_context(
 }
 
 /// `BVCheck.bvCheck g hypotheses ctx`: the reflected goal closed by the LRAT certificate the
-/// context names.
+/// context names (`M.run (hypotheses := hypotheses) do discard <| closeWithBVReflection g
+/// (lratChecker ctx)`).
 pub fn bv_check(
-    g: &mut lean_types::monad::GrindM<'_>,
+    s: &mut lean_types::monad::SymM<'_>,
     goal: MVarId,
     hypotheses: LArray<Hyp>,
     ctx: TacticContext,
 ) -> TacticResult<()> {
-    {
-        let cfg = ctx.config().clone();
-        let x = Closure::from_monadic_fn_with::<ReifyFamily>(
-            vec![goal.into_obj(), ctx.into_obj()],
-            0,
-            |r, caps, _| {
-                let prover = lrat_checker_pap(TacticContext::from_obj(caps[1].clone())).into_obj();
-                close_with_bv_reflection(r, MVarId::from_obj(caps[0].clone()), prover)
-                    .map(|_| Obj::boxed(0))
-                    .map_err(Value::into_obj)
-            },
-        );
-        reify_m_run(g, x.into_obj(), hypotheses, cfg)?;
-        Ok(())
-    }
+    crate::sym::bv_decide::reflect::basic::m_run(s, &hypotheses, |r| {
+        crate::sym::bv_decide::prover::basic::close_with_bv_reflection(r, &goal, |m, _, rr, _| {
+            crate::sym::bv_decide::prover::bitblast::lrat_checker(m, &ctx, rr)
+        })
+        .map(drop)
+    })
 }
 
 /// `BVCheck.evalBvCheck target ctx warn`: `warn` when the preprocessing alone closes the target,
@@ -219,7 +198,12 @@ pub fn eval_bv_check(
                 crate::sym::bv_decide::normalize::basic::entry_target_mvar_id(s.target())
             });
             let hyps = p.with_state(|s| s.hypotheses().clone());
-            bv_check(p.inner_mut(), goal, hyps, ctx.clone())
+            bv_check(
+                p.inner_mut().inner_mut().inner_mut(),
+                goal,
+                hyps,
+                ctx.clone(),
+            )
         }
     });
     r
@@ -440,12 +424,12 @@ pub mod exports {
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVCheck.bvCheck", boxed)]
     pub fn bv_check(
-        g: &mut lean_types::monad::GrindM<'_>,
+        s: &mut lean_types::monad::SymM<'_>,
         goal: MVarId,
         hypotheses: LArray<Hyp>,
         ctx: TacticContext,
     ) -> TacticResult<()> {
-        super::bv_check(g, goal, hypotheses, ctx)
+        super::bv_check(s, goal, hypotheses, ctx)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.BVCheck.evalBvCheck", boxed)]
@@ -484,7 +468,7 @@ pub mod exports {
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.bvDecide",
         decl = "Lean.Elab.Tactic.BVDecide.evalBvDecide",
-        lean_src = "Lean/Elab/Tactic/BVDecide.lean:199"
+        lean_src = "Lean/Elab/Tactic/BVDecide.lean:190"
     )]
     #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.evalBvDecide", boxed)]
     pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
@@ -495,7 +479,7 @@ pub mod exports {
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.bvNormalize",
         decl = "Lean.Elab.Tactic.BVDecide.evalBVNormalize",
-        lean_src = "Lean/Elab/Tactic/BVDecide.lean:260"
+        lean_src = "Lean/Elab/Tactic/BVDecide.lean:240"
     )]
     #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.evalBVNormalize", boxed)]
     pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
@@ -720,22 +704,12 @@ pub fn eval_bv_check_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
 #[lean_obj::builtin_tactic(
     "Lean.Parser.Tactic.bvCheck",
     decl = "Lean.Elab.Tactic.BVDecide.evalBvCheckTactic",
-    lean_src = "Lean/Elab/Tactic/BVDecide.lean:245"
+    lean_src = "Lean/Elab/Tactic/BVDecide.lean:225"
 )]
 #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.evalBvCheckTactic", boxed)]
 pub fn entry_eval_bv_check_tactic(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
     crate::tactic::init_ports();
     eval_bv_check_tactic(t, &stx)
-}
-
-lean_obj::import! {
-    /// `LRAT.trim proof` (Lean.Meta.Tactic.BVDecide.LRAT.Trim).
-    fn lrat_trim(
-        proof: &LArray<lean_types::lean_std::tactic::bv_decide::lrat::actions::Action<LArray<lean_obj::Int>, lean_obj::Nat>>,
-    ) -> lean_types::init::prelude::Except<
-        LString,
-        LArray<lean_types::lean_std::tactic::bv_decide::lrat::actions::Action<LArray<lean_obj::Int>, lean_obj::Nat>>,
-    > = "l_Lean_Meta_Tactic_BVDecide_LRAT_trim"(proof);
 }
 
 /// `BVTrace.getLratFileName`: `<file>-<declaration>-<line>-<column>.lrat` for the current
@@ -854,7 +828,7 @@ pub fn eval_bv_trace(
             ctx.lrat_path(),
         );
         let proof = lift_io_grind(g, proof)?;
-        let trimmed = match lrat_trim(&proof).view() {
+        let trimmed = match crate::sym::bv_decide::lrat::trim::entry_trim(&proof).view() {
             lean_types::init::prelude::ExceptView::Ok { a0 } => Ok(a0.clone()),
             lean_types::init::prelude::ExceptView::Error { a0 } => Err(
                 slean_init::system::init::system::io_error::user_error(a0.clone()),
@@ -1055,7 +1029,7 @@ fn bv_trace_run(
 #[lean_obj::builtin_tactic(
     "Lean.Parser.Tactic.bvTrace",
     decl = "Lean.Elab.Tactic.BVDecide.evalBvTraceTactic",
-    lean_src = "Lean/Elab/Tactic/BVDecide.lean:213"
+    lean_src = "Lean/Elab/Tactic/BVDecide.lean:204"
 )]
 #[lean_obj::lean_export("Lean.Elab.Tactic.BVDecide.evalBvTraceTactic", boxed)]
 pub fn entry_eval_bv_trace_tactic(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
