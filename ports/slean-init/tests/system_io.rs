@@ -311,3 +311,97 @@ fn eio_actions_convert_and_catch() {
     let untouched = io::inst_monad_except_of_eio_try_catch(ok.into_obj(), handler.into_obj());
     assert_eq!(untouched.unwrap().unbox(), Some(4));
 }
+
+/// Run as a child by [`processes_run_and_report_as_v4_37_does`] (`SLEAN_INIT_TEST_CHILD` set):
+/// writes bytes that are not UTF-8 to its standard error and exits with code 3. Nothing otherwise.
+#[test]
+fn child_writing_invalid_utf8_to_stderr() {
+    if std::env::var_os("SLEAN_INIT_TEST_CHILD").is_some() {
+        use std::io::Write as _;
+        std::io::stderr().write_all(b"\xffbad").unwrap();
+        std::process::exit(3);
+    }
+}
+
+/// `IO.Process.SpawnArgs` for `cmd args` (the streams inherited, as `binOutput` ignores them), the
+/// environment inherited plus `env`.
+fn spawn_args(
+    cmd: &str,
+    args: &[&str],
+    env: &[(&str, &str)],
+) -> lean_types::init::system::io::SpawnArgs {
+    use lean_types::init::system::io::{
+        SpawnArgs, SpawnArgsApi as _, Stdio, StdioConfig, StdioConfigApi as _,
+    };
+    use lean_types::{Prod, ProdApi as _};
+    init();
+    SpawnArgs::mk(
+        StdioConfig::mk(Stdio::Inherit, Stdio::Inherit, Stdio::Inherit),
+        LString::new(cmd),
+        lean_obj::LArray::from_vec(args.iter().map(|a| LString::new(a)).collect()),
+        lean_types::Option::none(),
+        lean_obj::LArray::from_vec(
+            env.iter()
+                .map(|(k, v)| Prod::new(LString::new(k), lean_types::Option::some(LString::new(v))))
+                .collect(),
+        ),
+        true,
+        false,
+    )
+}
+
+/// spec 036 FR3: v4.37's `IO.Process.run` and `IO.Process.output` (through `binOutput` and
+/// `decodeOutput`, Init/System/IO.lean) answer as stock v4.37.0's do, each message checked against
+/// `lean --run` of v4.37.0: a failing command's error carries its exit code and its standard
+/// error (invalid UTF-8 replaced by U+FFFD), output that is not UTF-8 is an error naming the
+/// stream once the child has exited, and the child need not read its input.
+#[test]
+fn processes_run_and_report_as_v4_37_does() {
+    use lean_types::init::system::io::OutputApi as _;
+    let none = lean_types::Option::none;
+    let some = |s: &str| lean_types::Option::some(LString::new(s));
+    let msg = |e| io_error::to_string(e).as_str().to_string();
+    let e = io::run(spawn_args("false", &[], &[]), none()).unwrap_err();
+    assert_eq!(msg(e), "process 'false' exited with code 1\nstderr:\n");
+    let e = io::run(spawn_args("printf", &["\\377"], &[]), none()).unwrap_err();
+    assert_eq!(
+        msg(e),
+        "process 'printf' wrote non-UTF-8 data to its standard output"
+    );
+    let e = io::output(spawn_args("printf", &["a\\377"], &[]), none()).unwrap_err();
+    assert_eq!(
+        msg(e),
+        "process 'printf' wrote non-UTF-8 data to its standard output"
+    );
+    let exe = std::env::current_exe().unwrap();
+    let exe = exe.to_str().unwrap();
+    let child = || {
+        spawn_args(
+            exe,
+            &[
+                "child_writing_invalid_utf8_to_stderr",
+                "--exact",
+                "--nocapture",
+            ],
+            &[("SLEAN_INIT_TEST_CHILD", "1")],
+        )
+    };
+    let e = io::run(child(), none()).unwrap_err();
+    assert_eq!(
+        msg(e),
+        format!("process '{exe}' exited with code 3\nstderr:\n\u{FFFD}bad")
+    );
+    let e = io::output(child(), none()).unwrap_err();
+    assert_eq!(
+        msg(e),
+        format!("process '{exe}' wrote non-UTF-8 data to its standard error")
+    );
+    let s = io::run(spawn_args("true", &[], &[]), some("unread input")).unwrap();
+    assert_eq!(s.as_str(), "");
+    let s = io::run(spawn_args("cat", &[], &[]), some("héllo")).unwrap();
+    assert_eq!(s.as_str(), "héllo");
+    let o = io::output(spawn_args("cat", &["/nonexistent-slean-proc"], &[]), none()).unwrap();
+    assert_eq!(o.exit_code(), 1);
+    assert_eq!(o.stdout().as_str(), "");
+    assert!(o.stderr().as_str().contains("/nonexistent-slean-proc"));
+}
