@@ -618,6 +618,27 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         Some(b) => assemble_toolchain(&built, b, &toolchain_dir)?,
         None => assemble_standalone_toolchain(&built, &toolchain_dir)?,
     };
+    // spec 002 FR29: the link exports every module initializer in all three phases (Windows
+    // binaries look their initializers up in their own symbol table).
+    if !cfg!(windows) {
+        let mut gaps = Vec::new();
+        for p in built
+            .iter()
+            .map(|(p, _)| p.clone())
+            .chain(shared_out.clone())
+        {
+            for g in missing_phase_initializers(&p)? {
+                gaps.push(format!("{}: {g}", p.display()));
+            }
+        }
+        if !gaps.is_empty() {
+            return Err(format!(
+                "spec 002 FR29: {} module initializer(s) exported in some phases only (runModInit looks all three up by name; noop-initializers.txt lists each no-op one's three):\n  {}",
+                gaps.len(),
+                gaps.join("\n  ")
+            ));
+        }
+    }
     // spec 035 FR10: slean's libraries in place of stock Lean's (Linux and macOS): its
     // libleanshared for every Lean version (this link's, or a non-PIC build's PIC one), its static
     // runtime in place of the stock static libraries for the default one.
@@ -1185,6 +1206,59 @@ fn noop_initializer_args(linker: Linker, syms: &[&str], out: &Path) -> Result<Ve
             .chain(syms.iter().map(|s| format!("-Wl,-alias,_{NOOP},_{s}")))
             .collect()),
     }
+}
+
+/// spec 002 FR29: the modules whose initializer the binary or library at `path` exports in some
+/// phases but not all (`runtime_initialize_<M>` without `meta_initialize_<M>`, or either without
+/// `initialize_<M>`), as `M (missing phases)`. Lean's compiled modules define all three, and
+/// `runInitAttrs` looks them up by name (`runModInit`): since v4.37 a module it finds none of in a
+/// phase makes every module importing it non-native, whose `[init]` declarations then run a second
+/// time, interpreted ("Option already exists", "environment extension … has already been used").
+/// A symbol with no `runtime_` form (`initialize_cadical`) is no Lean module's.
+fn missing_phase_initializers(path: &Path) -> Result<Vec<String>, String> {
+    let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let file = object::File::parse(&*data).map_err(|e| format!("{}: {e}", path.display()))?;
+    let macho = matches!(file.format(), object::BinaryFormat::MachO);
+    let names: BTreeSet<String> = object::Object::exports(&file)
+        .map_err(|e| format!("{}: {e}", path.display()))?
+        .filter_map(|e| e.ok())
+        .filter_map(|e| match e.name() {
+            object::read::NameOrOrdinal::Name(n) => std::str::from_utf8(n).ok().map(String::from),
+            object::read::NameOrOrdinal::Ordinal(_) => None,
+        })
+        .map(|n| match n.strip_prefix('_') {
+            Some(rest) if macho => rest.to_string(),
+            _ => n,
+        })
+        .collect();
+    Ok(phase_gaps(&names))
+}
+
+/// [`missing_phase_initializers`] over a set of exported names.
+fn phase_gaps(names: &BTreeSet<String>) -> Vec<String> {
+    let phase =
+        |p: &str| -> BTreeSet<&str> { names.iter().filter_map(|n| n.strip_prefix(p)).collect() };
+    let (all, runtime, meta) = (
+        phase("initialize_"),
+        phase("runtime_initialize_"),
+        phase("meta_initialize_"),
+    );
+    let mut out = Vec::new();
+    for m in runtime.union(&meta) {
+        let missing: Vec<&str> = [
+            ("initialize_", all.contains(m)),
+            ("runtime_initialize_", runtime.contains(m)),
+            ("meta_initialize_", meta.contains(m)),
+        ]
+        .into_iter()
+        .filter(|(_, has)| !has)
+        .map(|(p, _)| p)
+        .collect();
+        if !missing.is_empty() {
+            out.push(format!("{m} (no {})", missing.join(", ")));
+        }
+    }
+    out
 }
 
 /// spec 004 FR31, spec 035 DEC-9: assembles a standalone slean toolchain directory with ZERO stock
@@ -2173,6 +2247,55 @@ mod tests {
         let release_debug = section("release-debug");
         assert!(release_debug.contains("inherits = \"release\""));
         assert!(release_debug.contains("debug = 1"));
+    }
+
+    /// spec 002 FR29: a module whose initializer a link exports in some phases but not all is
+    /// reported with the phases it lacks; a symbol with no `runtime_` form is no module's. On
+    /// Linux, a shared library's exports are read from its dynamic symbols.
+    #[test]
+    fn initializers_missing_a_phase_are_found() {
+        use super::{missing_phase_initializers, phase_gaps};
+        let names: std::collections::BTreeSet<String> = [
+            "initialize_A",
+            "runtime_initialize_A",
+            "meta_initialize_A",
+            "initialize_B",
+            "runtime_initialize_B",
+            "initialize_cadical",
+            "meta_initialize_C",
+        ]
+        .map(String::from)
+        .into();
+        assert_eq!(
+            phase_gaps(&names),
+            [
+                "B (no meta_initialize_)",
+                "C (no initialize_, runtime_initialize_)"
+            ]
+        );
+        #[cfg(target_os = "linux")]
+        {
+            let tmp = std::env::temp_dir().join(format!("slean-phases-{}", std::process::id()));
+            std::fs::create_dir_all(&tmp).unwrap();
+            let c = tmp.join("m.c");
+            std::fs::write(
+                &c,
+                "void initialize_M(void) {}\nvoid runtime_initialize_M(void) {}\n",
+            )
+            .unwrap();
+            let so = tmp.join("libm1.so");
+            let ok = std::process::Command::new("cc")
+                .args(["-shared", "-fPIC", "-o"])
+                .arg(&so)
+                .arg(&c)
+                .status()
+                .expect("cc")
+                .success();
+            assert!(ok);
+            let gaps = missing_phase_initializers(&so).unwrap();
+            let _ = std::fs::remove_dir_all(&tmp);
+            assert_eq!(gaps, ["M (no meta_initialize_)"]);
+        }
     }
 
     /// spec 002 FR29: the initializers pure Rust needs none of resolve to the no-op: an ELF linker
