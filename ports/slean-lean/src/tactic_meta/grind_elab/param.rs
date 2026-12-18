@@ -1,4 +1,4 @@
-//! Port of Lean v4.34.1's `src/Lean/Elab/Tactic/Grind/Param.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.33.1's `src/Lean/Elab/Tactic/Grind/Param.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): `grind` parameters: the `Params` updates for `cases`, `funCC`,
 //! E-matching and injectivity theorems, modifiers, E-matching theorems and facts from
 //! declarations and terms, anchors, the parameter elaborator, the parameters a suggestion must
@@ -933,20 +933,6 @@ pub fn process_param(
                 m.inner_mut(),
                 m!(
                     "normalization theorems should be registered using the `@[grind norm]` attribute"
-                ),
-            );
-        }
-        AttrKindView::Homo { .. } => {
-            return throw_error_meta(
-                m.inner_mut(),
-                m!("homomorphism rules should be registered using the `@[grind hom]` attribute"),
-            );
-        }
-        AttrKindView::HomoPred => {
-            return throw_error_meta(
-                m.inner_mut(),
-                m!(
-                    "homomorphism predicates should be registered using the `@[grind hom_pred]` attribute"
                 ),
             );
         }

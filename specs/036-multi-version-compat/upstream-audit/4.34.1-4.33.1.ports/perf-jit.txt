@@ -1,0 +1,31 @@
+# perf-jit's Grind declarations of the 4.34.1 -> 4.33.1 transition (spec 036 FR5): each ported
+# declaration whose v4.33.1 source differs from v4.34.1's, checked against v4.33.1's source.
+Lean.Parser.Attr.grindMod  # re-emitted from v4.33.1's IR (no hom/hom_pred alternatives)
+Lean.Parser.Attr.grindNorm  # re-emitted from v4.33.1's IR ("← "/"<- " tokens)
+Lean.Parser.Attr.grindHom  # v4.34-only, its port deleted
+Lean.Parser.Attr.grindHomPred  # v4.34-only, its port deleted
+Lean.Parser.Tactic.Grind.grindStep  # re-emitted from v4.33.1's IR (no colGt before "|")
+Lean.Parser.Tactic.Grind.bvNormalize  # v4.34-only, its port deleted
+Lean.Parser.Tactic.Grind.bvDecide  # v4.34-only, its port deleted
+Lean.Parser.Tactic.Grind.bvTrace  # v4.34-only, its port deleted
+Lean.Parser.Tactic.Grind.bvCheck  # v4.34-only, its port deleted
+Lean.Grind.CommSemiring.one_mul._autoParam  # re-emitted from v4.33.1's IR (utf8ByteSize at init)
+Lean.Grind.CommSemiring.mul_zero._autoParam  # re-emitted from v4.33.1's IR (utf8ByteSize at init)
+Lean.Grind.CommSemiring.right_distrib._autoParam  # re-emitted from v4.33.1's IR (utf8ByteSize at init)
+Lean.Elab.Tactic.elabResetGrindAttrs  # re-ported from v4.33.1 (no homomorphism extensions)
+Lean.Meta.Grind.Arith.Cutsat.internalize  # re-ported: internalizeInt follows v4.33.1
+Lean.Meta.Grind.TheoremsArray.retrieve?  # re-ported from v4.33.1 (first element with an entry)
+Lean.Meta.Grind.getAttrKindCore  # re-ported from v4.33.1 (no hom/hom_pred)
+Lean.Meta.Grind.propagateIte  # re-ported from v4.33.1 (ite_cond_eq_true/false)
+Lean.Meta.Grind.tryToProveFalse  # re-ported from v4.33.1 (no isPatternLike, no isEqv shortcut)
+_private.Lean.Meta.Tactic.Grind.MatchCond.0.Lean.Meta.Grind.isPatternLike  # v4.34-only, its port deleted
+_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalInstantiate  # re-ported: no homo kinds
+_private.Lean.Elab.Tactic.Grind.BuiltinTactic.0.Lean.Elab.Tactic.Grind.evalInstantiate.elabThm  # re-ported: no homo kinds
+_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.processParam  # re-ported from v4.33.1 (no homo kinds)
+_private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.processTermParam  # re-ported: no homo kinds
+_private.Lean.Elab.Tactic.Grind.SimprocDSLBuiltin.0.Lean.Elab.Tactic.Grind.elabDischGrind  # v4.34-only, its port deleted
+_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.EqCnstr.toExprProofImpl  # re-ported from v4.33.1 (eq_def, eq_def_norm)
+_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr  # re-ported from v4.33.1 (no homo kinds)
+Lean.Meta.Grind.Goal.mkSymSimpDischarger  # v4.34-only, its port deleted
+_private.Lean.Meta.Sym.Grind.0.Lean.Meta.Grind.mkSymSimpDischarger  # v4.34-only, its port deleted
+_private.Lean.Meta.Sym.Grind.0.Lean.Meta.Grind.Goal.dischargeSymSimp  # v4.34-only, its port deleted
