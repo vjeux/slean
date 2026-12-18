@@ -216,10 +216,11 @@ impl Planes {
     }
 }
 
-/// Runs `f` on each index below `n` on up to `threads` threads.
-fn parallel<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
+/// Runs `f` on each index below `n` on up to `cap` threads (and no more than the machine has).
+fn parallel<T: Send>(n: usize, cap: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
     let threads = std::thread::available_parallelism()
         .map_or(1, usize::from)
+        .min(cap)
         .min(n.max(1));
     let next = AtomicUsize::new(0);
     let mut out: Vec<Option<T>> = (0..n).map(|_| None).collect();
@@ -256,6 +257,11 @@ const CHUNK: usize = 1 << WINDOW_LOG;
 /// stored length (u32 each) and how it is stored, then the chunks' stored bytes in order.
 const CHUNKS: u8 = 2;
 
+/// The most chunks compressed at once: a compressor at the release level holds tables of about
+/// 100 MB, so that one per thread of a many-core machine took the core's encode to a 7.7 GB peak
+/// (a decompressor holds next to nothing: decoding runs on every thread).
+const COMPRESSORS: usize = 16;
+
 /// One chunk compressed at `level`, or kept as it is when zstd does not make it smaller.
 fn compress_one(s: &[u8], level: i32) -> Result<(u8, Vec<u8>)> {
     if s.is_empty() {
@@ -291,7 +297,7 @@ fn pack_sections(sections: &[Vec<Vec<u8>>], level: i32) -> Result<Vec<Vec<u8>>> 
             }
         }
     }
-    let mut done = parallel(jobs.len(), |k| {
+    let mut done = parallel(jobs.len(), COMPRESSORS, |k| {
         let (i, j, ref r) = jobs[k];
         compress_one(&sections[i][j][r.clone()], level)
     })
@@ -485,7 +491,7 @@ fn unpack_sections(pack: &Pack) -> Result<Vec<Vec<Vec<u8>>>> {
             }
         }
     }
-    let done = parallel(jobs.len(), |k| {
+    let done = parallel(jobs.len(), usize::MAX, |k| {
         let (how, ref src, ref dst) = jobs[k];
         let dst = dst.lock().expect("a job").take().expect("each job once");
         decompress_into(how, &bytes[src.clone()], dst)
