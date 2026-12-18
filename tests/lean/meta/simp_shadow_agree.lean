@@ -6,7 +6,8 @@ the default methods (`rewritePre`/`rewritePost`, priorities, `Eq.trans` of the s
 through applications (`congrArg`/`congrFun` and their fusions) and under `fun` (`simpLambda`:
 `funext` by `mkAppM`, whose metavariables take names), `dsimp` at the arguments the
 other arguments depend on (each binder of a dependent type opens a variable: `withLocalDecl`), a
-structure projection of a constructor (`reduceProjFn?`), a definition to unfold
+structure projection of a constructor (`reduceProjFn?`), a `fun` of two binders applied
+(`reduceStep`'s `betaRev`: each argument to its own binder), a definition to unfold
 (`unfoldDeclToUnfold?`: `unfoldDefinitionAny?`, a partial application left alone; smart
 unfolding's match at the call's reducible transparency, so `List.map f []` under a `@[simp] def`
 is rewritten by `List.map_nil` first), a
@@ -43,6 +44,8 @@ example (a : Nat) (h : a + a = 4) : dbl a = 4 := by simp only [dbl, h]
   | x :: xs => 0 < x ∧ allPos xs
 
 example (f : Nat → Nat) : allPos (List.map f []) ↔ True := by simp
+
+example (a b : Nat) (h : a + 2 * b = 0) : (fun x y => x + 2 * y) a b = 0 := by simp only [h]
 
 example (f : (Nat → Nat) → Nat) (h : dbl = fun n => 2 * n) : f dbl = f (fun n => 2 * n) := by
   simp only [h]

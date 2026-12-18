@@ -597,8 +597,7 @@ fn is_refl<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<ExprId> {
 
 /// `Expr.beta f args`
 fn beta<C: SimpHost>(chk: &mut Checker<'_, C>, f: ExprId, args: &[ExprId]) -> ExprId {
-    let rev: Vec<ExprId> = args.iter().rev().copied().collect();
-    crate::beta_rev(chk, f, &rev, false)
+    crate::beta_rev(chk, f, args, false)
 }
 
 /// `congrArg? e`: `@congrArg α β a b f h`'s `(α, f, h)`, or `congrFun`'s as one.
@@ -1422,10 +1421,10 @@ fn reduce_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
     let meta_cfg = s.meta_cfg;
     with_cfg(chk, meta_cfg, |chk| {
         if cfg.beta && matches!(chk.st.expr_view(f), ExprView::Lam(..)) {
-            // `f.isHeadBetaTargetFn false`: a lambda (an `mdata` around one is not).
+            // `f.isHeadBetaTargetFn false`: a lambda (an `mdata` around one is not);
+            // `f.betaRev e.getAppRevArgs`.
             let (f, args) = spine(chk, e);
-            let rev: Vec<ExprId> = args.iter().rev().copied().collect();
-            return Ok(crate::beta_rev(chk, f, &rev, false));
+            return Ok(crate::beta_rev(chk, f, &args, false));
         }
         if cfg.proj {
             if let Some(r) = reduce_proj(chk, e)? {
