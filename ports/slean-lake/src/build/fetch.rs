@@ -171,28 +171,52 @@ fn key_cmp(a: &Obj, b: &Obj) -> Ordering {
     crate::build::key::quick_cmp_ord(a, b)
 }
 
+/// The keys whose jobs fetches are creating, with the address of their build store.
+static CREATING: crate::build::creating::Creating<(usize, String)> =
+    crate::build::creating::Creating::new();
+
 /// `fetchOrCreate key create` in `FetchM`: the store's job of the key, else `create` run and its
 /// job stored. Both store accesses take the reference and put it back (`modifyGet`, `modify`).
+/// A fetch of a key another fetch is creating waits for that job, then takes it from the store
+/// (spec 031 FR103): Lake looks the key up, then creates and stores the job, and two fetches
+/// between the two built the target twice, at once (Arklib's plugin's shared library, linked
+/// three times over itself while a module loaded it).
 #[allow(clippy::too_many_arguments)]
 fn fetch_or_create(key: Obj, create: impl FnOnce(Obj) -> Obj, store: &Store, log: Obj) -> Obj {
+    use crate::build::creating::Got;
     let r = store.as_obj();
-    let map = st_ref_take_f(r);
-    let found = slean_rt::containers::tree_map::raw::get_entry(&key_cmp, &map, &key)
-        .map(|(_, v)| v.clone());
-    let _ = st_ref_put_f(r, map);
-    if let Some(job) = found {
-        return eresult(0, job, log);
+    let me = (
+        r.addr(),
+        crate::build::key::to_string_port(key.clone())
+            .as_str()
+            .to_string(),
+    );
+    let log = std::cell::Cell::new(Some(log));
+    let got = CREATING.find_or_create(
+        me,
+        || {
+            let map = st_ref_take_f(r);
+            let found = slean_rt::containers::tree_map::raw::get_entry(&key_cmp, &map, &key)
+                .map(|(_, v)| v.clone());
+            let _ = st_ref_put_f(r, map);
+            found
+        },
+        || create(log.take().expect("the log")),
+        |res| {
+            let c = res.ctor().expect("an EResult");
+            if c.tag() == 0 {
+                let job = c.field(0).clone();
+                let map = st_ref_take_f(r);
+                let map =
+                    slean_rt::containers::tree_map::raw::insert(&key_cmp, map, key.clone(), job);
+                let _ = st_ref_put_f(r, map);
+            }
+        },
+    );
+    match got {
+        Got::Found(job) => eresult(0, job, log.take().expect("the log")),
+        Got::Created(res) => res,
     }
-    let res = create(log);
-    let c = res.ctor().expect("an EResult");
-    if c.tag() != 0 {
-        return res;
-    }
-    let job = c.field(0).clone();
-    let map = st_ref_take_f(r);
-    let map = slean_rt::containers::tree_map::raw::insert(&key_cmp, map, key, job);
-    let _ = st_ref_put_f(r, map);
-    res
 }
 
 /// `recBuildWithIndex info`: a target's declaration (an opaque target's fetch function,
