@@ -2151,6 +2151,15 @@ pub mod cache {
     /// `maxSharedEntries`: the shared entries (for different local instances) kept under one key.
     const MAX_SHARED_ENTRIES: usize = 64;
 
+    /// `maxSharedEntries`.
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.SynthInstance.0.Lean.Meta.maxSharedEntries",
+        module = "Lean.Meta.SynthInstance"
+    )]
+    fn max_shared_entries() -> lean_obj::Nat {
+        lean_obj::Nat::small(MAX_SHARED_ENTRIES)
+    }
+
     /// `sameOptionAccesses a b`: the same option lookups with the same answers.
     fn same_option_accesses(a: &SynthInstanceCacheEntry, b: &SynthInstanceCacheEntry) -> bool {
         same_names(a.deps().options(), b.deps().options())

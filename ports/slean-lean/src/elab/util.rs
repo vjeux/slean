@@ -2072,6 +2072,35 @@ pub fn mk_elab_attribute_eval_key_entry(
     .map(lean_obj::Value::into_obj)
 }
 
+/// `instMonadMacroAdapterCoreM`'s `getNextMacroScope := return (← get).nextMacroScope` (its
+/// `_lam_0`).
+#[lean_obj::lean_export("Lean.Elab.instMonadMacroAdapterCoreM._lam_0", world, boxed)]
+pub fn inst_monad_macro_adapter_core_m_lam_0(
+    _ctx: &lean_obj::Obj,
+    st: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::core_m::StateApi as _;
+    let next = crate::env::globals::core_state(st)
+        .get()
+        .next_macro_scope()
+        .clone();
+    crate::env::globals::core_ok(next.into_obj())
+}
+
+/// `instMonadMacroAdapterCoreM`'s `setNextMacroScope next := modify fun s => { s with
+/// nextMacroScope := next }` (its `_lam_1`).
+#[lean_obj::lean_export("Lean.Elab.instMonadMacroAdapterCoreM._lam_1", world, boxed)]
+pub fn inst_monad_macro_adapter_core_m_lam_1(
+    next: lean_obj::Obj,
+    _ctx: &lean_obj::Obj,
+    st: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::core_m::StateApi as _;
+    let next = lean_obj::Nat::from_obj(next);
+    crate::env::globals::core_state(st).modify(|s| s.with_next_macro_scope(next));
+    crate::env::globals::core_ok(lean_obj::Obj::boxed(0))
+}
+
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
@@ -2080,7 +2109,18 @@ pub mod lean_consts {
         fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+        pap fn p_l_lean_elab_instmonadmacroadaptercorem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_instMonadMacroAdapterCoreM___lam__0___boxed" / 3;
+        pap fn p_l_lean_elab_instmonadmacroadaptercorem_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_instMonadMacroAdapterCoreM___lam__1___boxed" / 4;
     }
+    lean_obj::global! {
+        pub static G_L_LEAN_CORE_INSTMONADQUOTATIONCOREM: lean_obj::Obj = "l_Lean_Core_instMonadQuotationCoreM";
+    }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.instMonadMacroAdapterCoreM", module = "Lean.Elab.Util")] pub c_l_lean_elab_instmonadmacroadaptercorem "Lean.Elab.instMonadMacroAdapterCoreM" = {
+        let x_1 = obj(p_l_lean_elab_instmonadmacroadaptercorem_lam_1_boxed_0());
+        let x_2 = obj(p_l_lean_elab_instmonadmacroadaptercorem_lam_0_boxed_0());
+        let x_3 = G_L_LEAN_CORE_INSTMONADQUOTATIONCOREM.get().clone();
+        ctor(0, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    } }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_expandoptnamedprio_closed_0 "Lean.Elab.expandOptNamedPrio._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_expandoptnamedprio_closed_1 "Lean.Elab.expandOptNamedPrio._closed_1" = { s("Parser") } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.mkElabAttribute._auto_1", module = "Lean.Elab.Util")] pub c_l_lean_elab_mkelabattribute_auto_1 "Lean.Elab.mkElabAttribute._auto_1" = {

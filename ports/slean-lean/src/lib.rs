@@ -2652,7 +2652,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::message::{"Lean.BaseMessage", "Lean.MessageData", "Lean.MessageLog", "Lean.MessageSeverity", "Lean.SerialMessage", "Lean.TraceResult"} in "Lean.Message";
     derived ::lean_types::lean::meta::ac_lt::{"Lean.Meta.ACLt.ReduceMode"} in "Lean.Meta.ACLt";
     derived ::lean_types::lean::meta::args_packer::basic::{"Lean.Meta.ArgsPacker"} in "Lean.Meta.ArgsPacker.Basic";
-    derived ::lean_types::lean::meta::basic::{"Lean.Meta.AbstractMVarsResult", "Lean.Meta.Cache", "Lean.Meta.Config", "Lean.Meta.Context", "Lean.Meta.DefEqCacheKey", "Lean.Meta.Diagnostics", "Lean.Meta.ExprConfigCacheKey", "Lean.Meta.ExprParamInfo", "Lean.Meta.InfoCacheKey", "Lean.Meta.ParamInfo", "Lean.Meta.PostponedEntry", "Lean.Meta.ProjReductionKind", "Lean.Meta.State"} in "Lean.Meta.Basic";
+    derived ::lean_types::lean::meta::basic::{"Lean.Meta.AbstractMVarsResult", "Lean.Meta.Cache", "Lean.Meta.Config", "Lean.Meta.Context", "Lean.Meta.DefEqCacheKey", "Lean.Meta.Diagnostics", "Lean.Meta.ExprConfigCacheKey", "Lean.Meta.ExprParamInfo", "Lean.Meta.InfoCacheKey", "Lean.Meta.ParamInfo", "Lean.Meta.PostponedEntry", "Lean.Meta.ProjReductionKind", "Lean.Meta.State", "Lean.Meta.SynthInstanceCache", "Lean.Meta.UnfoldCache"} in "Lean.Meta.Basic";
     derived ::lean_types::lean::meta::canonicalizer::{"Lean.Meta.Canonicalizer.ExprVisited"} in "Lean.Meta.Canonicalizer";
     derived ::lean_types::lean::meta::cases_info::{"Lean.CasesAltInfo"} in "Lean.Meta.CasesInfo";
     derived ::lean_types::lean::meta::closure::{"Lean.Meta.Closure.ToProcessElement"} in "Lean.Meta.Closure";

@@ -167,18 +167,6 @@ pub fn quick_cmp_aux(a: &Name, b: &Name) -> LOrdering {
 pub fn quick_lt(n1: &Name, n2: &Name) -> bool {
     name::quick_cmp(n1, n2) == Ordering::Less
 }
-/// `hasNum n`.
-#[lean_obj::lean_export("Lean.Name.hasNum", boxed)]
-pub fn has_num(n: &Name) -> bool {
-    let mut cur = n;
-    loop {
-        match cur.view() {
-            NameView::Anonymous => return false,
-            NameView::Num { .. } => return true,
-            NameView::Str { pre, .. } => cur = pre,
-        }
-    }
-}
 /// The first character of a string is `_` (`String.front`, whose default is not `_`).
 fn starts_underscore(s: &LString) -> bool {
     s.as_str().starts_with('_')

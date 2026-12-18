@@ -1664,9 +1664,25 @@ pub fn syntax_is_name_lit_q(stx: &Syntax) -> LOption<Name> {
 
 // ----- Versions, `Repr Name`, `Quote Name` -----
 
-static GITHASH: LeanLazy<LString> =
-    LeanLazy::new(|| LString::new("611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"));
-static VERSION_STRING: LeanLazy<LString> = LeanLazy::new(|| LString::new("4.36.0"));
+/// `getGithash ()`: the commit of the Lean release the runtime is (`lean_get_githash`).
+static GITHASH: LeanLazy<LString> = LeanLazy::new(|| LString::new(slean_rt::init::LEAN_GITHASH));
+/// `versionString`: `versionStringCore`, then `-` and the special description when there is one,
+/// or `, commit` and the commit when the version is not a release.
+static VERSION_STRING: LeanLazy<LString> = LeanLazy::new(|| {
+    let core = LString::from_obj(lean_consts::c_l_lean_versionstringcore());
+    let desc = LString::from_obj(lean_consts::c_l_lean_version_specialdesc());
+    if !desc.as_str().is_empty() {
+        LString::new(&format!("{}-{}", core.as_str(), desc.as_str()))
+    } else if lean_consts::c_l_lean_version_isrelease() != 0 {
+        core
+    } else {
+        LString::new(&format!(
+            "{}, commit {}",
+            core.as_str(),
+            GITHASH.get().as_str()
+        ))
+    }
+});
 
 /// `Lean.githash`: the commit of the Lean release.
 #[lean_obj::lean_export("Lean.githash", module = "Init.Meta.Defs")]
@@ -1680,8 +1696,10 @@ pub fn version_string() -> LString {
     VERSION_STRING.get().clone()
 }
 
-/// `Lean.Name.hasNum`.
-fn name_has_num(n: &Name) -> bool {
+/// `Lean.Name.hasNum n`: whether a component of `n` is a number (in `Init.Meta.Defs` since Lean
+/// v4.37, before in `Lean.Data.Name`).
+#[lean_obj::lean_export("Lean.Name.hasNum", boxed)]
+pub fn name_has_num(n: &Name) -> bool {
     let mut n = n;
     loop {
         match n.view() {

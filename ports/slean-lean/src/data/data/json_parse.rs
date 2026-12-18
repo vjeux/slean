@@ -790,6 +790,12 @@ pub fn any(it: It) -> PR<Json> {
 /// `Json.Parser.maxDepth`: the deepest nesting of arrays and objects `Json.parse` accepts.
 const MAX_DEPTH: usize = 10000;
 
+/// `Json.Parser.maxDepth`.
+#[lean_obj::lean_export("Lean.Json.Parser.maxDepth", module = "Lean.Data.Json.Parser")]
+pub fn max_depth() -> Nat {
+    Nat::small(MAX_DEPTH)
+}
+
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {

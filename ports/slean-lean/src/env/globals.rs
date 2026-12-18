@@ -608,11 +608,11 @@ fn core_cold(ctx: &Obj) -> &lean_types::lean::core_m::Cold {
     use lean_types::lean::core_m::ContextApi;
     core_ctx(ctx).to_cold()
 }
-fn core_state(st: &Obj) -> lean_obj::monad::LeanRef<CoreState> {
+pub(crate) fn core_state(st: &Obj) -> lean_obj::monad::LeanRef<CoreState> {
     lean_obj::monad::LeanRef::new(st.clone()).expect("CoreM's state: an ST.Ref")
 }
 /// `pure v` in `CoreM`.
-fn core_ok(v: Obj) -> Obj {
+pub(crate) fn core_ok(v: Obj) -> Obj {
     lean_obj::closure::est_out(Ok(v))
 }
 /// `x` under the context `ctx`, on the same state.

@@ -1008,7 +1008,7 @@ fn arrays_match_lean() {
 
 /// spec 002 FR29: `Name.reprPrec` (backquoted names, `mkStr`/`mkNum` applications once a
 /// numeric component is involved, parentheses at application precedence), `Lean.versionString`
-/// and `Lean.githash` give Lean v4.36.0's results.
+/// and `Lean.githash` give Lean v4.37.0's results.
 #[test]
 fn name_repr_and_version_match_lean() {
     let r = |n: Name, prec: usize| render(d::name_repr_prec(n, &Nat::small(prec)));
@@ -1031,10 +1031,10 @@ fn name_repr_and_version_match_lean() {
         r(Name::str(num(num(name(&["a"]), 1), 2), s("q\"")), 0),
         "Lean.Name.mkStr (Lean.Name.mkNum (Lean.Name.mkNum `a 1) 2) \"q\\\"\""
     );
-    assert_eq!(d::version_string().as_str(), "4.36.0");
+    assert_eq!(d::version_string().as_str(), "4.37.0");
     assert_eq!(
         d::githash().as_str(),
-        "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9"
+        "8ace68f13a4e75a6379035dc8cb6366221ca8c1d"
     );
 }
 
