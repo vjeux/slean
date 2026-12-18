@@ -3,15 +3,16 @@
 //! A PE image exports at most 65,535 symbols (its ordinals are 16 bits), and slean's library
 //! exports about four times that: the compiled functions and data of Init, Std, Lean and Lake, the
 //! runtime's C ABI (`lean_*`) and the module initializers. Stock Lean splits its compiled code over
-//! five DLLs. slean keeps all of its code in one, `libleanshared.dll`: the multi-call binary's link
+//! six DLLs. slean keeps all of its code in one, `libleanshared.dll`: the multi-call binary's link
 //! done a second time as a DLL, from the same objects, as on Linux. That DLL exports the data, the C
-//! ABI, the initializers and as many functions as fit. Four thin DLLs under the stock toolchain's
+//! ABI, the initializers and as many functions as fit. Five thin DLLs under the stock toolchain's
 //! other names (`libInit_shared.dll`, `libleanshared_1.dll`, `libleanshared_2.dll`,
-//! `libLake_shared.dll`) export the remaining functions, each a stub that jumps through the main
-//! DLL's symbol table, `slean_win_syms`: the sorted in-process table of slean's Lean-ABI symbols
-//! that the Windows binary already links (spec 035 FR11), which the main DLL exports. One copy of
-//! the code and of the runtime, no thread-local storage across DLLs, and every export a name a
-//! program compiled against Lean finds in one of the five import libraries it links.
+//! `libleanshared_3.dll`, `libLake_shared.dll`) export the remaining functions, each a stub that
+//! jumps through the main DLL's symbol table, `slean_win_syms`: the sorted in-process table of
+//! slean's Lean-ABI symbols that the Windows binary already links (spec 035 FR11), which the main
+//! DLL exports. One copy of the code and of the runtime, no thread-local storage across DLLs, and
+//! every export a name a program compiled against Lean finds in one of the six import libraries it
+//! links.
 //!
 //! Everything here is a pure function of the binary's link arguments, its symbol table and the
 //! symbol table's order, except [`link_set`], which runs the links.
@@ -26,11 +27,14 @@ pub const MAX_EXPORTS: usize = 65_535;
 /// The main DLL: all of slean's code.
 pub const MAIN_DLL: &str = "libleanshared.dll";
 
-/// The thin DLLs, in the order they are filled.
-pub const THIN_DLLS: [&str; 4] = [
+/// The thin DLLs, in the order they are filled: the stock toolchain's other library names, which
+/// its Lake looks for in a toolchain's `bin` (`Lake.leanSharedDynlibs`, `libleanshared_3` since
+/// v4.37) and a program compiled against Lean imports from.
+pub const THIN_DLLS: [&str; 5] = [
     "libInit_shared.dll",
     "libleanshared_1.dll",
     "libleanshared_2.dll",
+    "libleanshared_3.dll",
     "libLake_shared.dll",
 ];
 
@@ -145,8 +149,9 @@ pub fn plan(table: &[String], data: &BTreeSet<String>) -> Result<Plan, String> {
     let left = rest.count();
     if left > 0 {
         return Err(format!(
-            "spec 035 FR10: {left} functions do not fit the five DLLs ({MAX_EXPORTS} exports each): \
-             another thin DLL is needed"
+            "spec 035 FR10: {left} functions do not fit the {} DLLs ({MAX_EXPORTS} exports each): \
+             another thin DLL is needed",
+            THIN_DLLS.len() + 1
         ));
     }
     Ok(Plan { direct, thin })
@@ -169,8 +174,8 @@ pub fn main_def(plan: &Plan) -> String {
     s
 }
 
-/// A thin DLL's module definition: its name, `slean_lib_main` (a stub of its own, so that each of
-/// the five DLLs is recognizably slean's) and its functions.
+/// A thin DLL's module definition: its name, `slean_lib_main` (a stub of its own, so that each DLL
+/// of the set is recognizably slean's) and its functions.
 pub fn thin_def(dll: &str, functions: &[(usize, String)]) -> String {
     let mut s = format!(
         "LIBRARY {dll}\nEXPORTS\n  {} = {THIN_MAIN}\n",
@@ -364,7 +369,8 @@ pub fn response_file(args: &[String]) -> String {
     s
 }
 
-/// The five DLLs and their import libraries, written to `dir` (the main DLL as `main_out`), from
+/// The DLLs ([`MAIN_DLL`] and [`THIN_DLLS`]) and their import libraries, written to `dir` (the main
+/// DLL as `main_out`), from
 /// the binary's link `args` (expanded) run by the C compiler driver `cc`, the binary it wrote
 /// (`exe`, whose symbol table tells data from functions) and the symbol table's names in order
 /// (`table`, the file `build_win_symtab` writes).
@@ -516,8 +522,9 @@ mod tests {
     }
 
     /// spec 035 FR10: functions past the main DLL's room go to the thin DLLs in order, each up to
-    /// 65,535 exports with its own `slean_lib_main`, keeping each function's table index; more
-    /// than the five DLLs hold is an error.
+    /// 65,535 exports with its own `slean_lib_main`, keeping each function's table index; the six
+    /// DLLs (v4.37's `libleanshared_3` among them) hold their room exactly, and one function more
+    /// is an error.
     #[test]
     fn functions_overflow_into_the_thin_dlls_in_order() {
         let n = MAX_EXPORTS * 2;
@@ -525,19 +532,24 @@ mod tests {
         let p = plan(&table, &BTreeSet::new()).unwrap();
         let room = MAX_EXPORTS - MAIN_RESERVE - 2;
         assert_eq!(p.direct.len(), room);
+        assert_eq!(p.thin.len(), THIN_DLLS.len());
         assert_eq!(p.thin[0].len(), MAX_EXPORTS - 1);
         assert_eq!(p.thin[1].len(), n - room - (MAX_EXPORTS - 1));
-        assert!(p.thin[2].is_empty() && p.thin[3].is_empty());
+        assert!(p.thin[2..].iter().all(Vec::is_empty));
         // the table index of each stub is its name's position in the table
         assert!(p.thin.iter().flatten().all(|(i, name)| &table[*i] == name));
-        let too_many: Vec<String> = (0..MAX_EXPORTS * 5 + 1)
-            .map(|i| format!("l_f{i:07}"))
-            .collect();
-        assert!(
-            plan(&too_many, &BTreeSet::new())
-                .unwrap_err()
-                .contains("do not fit")
+        // every DLL full, then one function more
+        let full = room + THIN_DLLS.len() * (MAX_EXPORTS - 1);
+        let table: Vec<String> = (0..=full).map(|i| format!("l_f{i:07}")).collect();
+        let p = plan(&table[..full], &BTreeSet::new()).unwrap();
+        assert!(p.thin.iter().all(|t| t.len() == MAX_EXPORTS - 1));
+        assert_eq!(
+            p.thin[3].first().map(|(_, n)| n.as_str()),
+            Some(table[room + 3 * (MAX_EXPORTS - 1)].as_str()),
+            "libleanshared_3.dll takes the functions after libleanshared_2.dll's"
         );
+        let e = plan(&table, &BTreeSet::new()).unwrap_err();
+        assert!(e.contains("1 functions do not fit the 6 DLLs"), "{e}");
     }
 
     /// spec 035 FR10: the module definitions name each DLL, export `slean_lib_main` from every one

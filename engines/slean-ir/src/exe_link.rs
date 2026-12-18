@@ -29,21 +29,23 @@ const SHARED: &str = if cfg!(target_vendor = "apple") {
     "libleanshared.so"
 };
 
-/// spec 035 FR10 on Windows: slean's five DLLs (in the toolchain's `bin`: the main one holds the
-/// code, the others export the functions it has no room for) and the `-l` flags of their import
-/// libraries (in `lib/lean`), all of which a program importing Lean links: each function is
-/// imported from the one DLL that exports it.
-const WINDOWS_DLLS: [(&str, &str); 5] = [
+/// spec 035 FR10 on Windows: slean's six DLLs (in the toolchain's `bin`: the main one holds the
+/// code, the others export the functions it has no room for, under the stock names v4.37's leanc
+/// links: `-lInit_shared -lleanshared_3 -lleanshared_2 -lleanshared_1 -lleanshared`, and Lake's)
+/// and the `-l` flags of their import libraries (in `lib/lean`), all of which a program importing
+/// Lean links: each function is imported from the one DLL that exports it.
+const WINDOWS_DLLS: [(&str, &str); 6] = [
     ("libleanshared.dll", "-lleanshared"),
     ("libInit_shared.dll", "-lInit_shared"),
     ("libleanshared_1.dll", "-lleanshared_1"),
     ("libleanshared_2.dll", "-lleanshared_2"),
+    ("libleanshared_3.dll", "-lleanshared_3"),
     ("libLake_shared.dll", "-lLake_shared"),
 ];
 
 /// The flags that link a program on slean's shared library, whose toolchain's `lib/lean` is `dir`:
 /// the library, found at run time through the run path; on Windows (`windows`) the import
-/// libraries of all five DLLs, which Windows finds on the `PATH` (the toolchain's `bin`).
+/// libraries of all six DLLs, which Windows finds on the `PATH` (the toolchain's `bin`).
 fn shared_link_flags(dir: &str, windows: bool) -> Vec<String> {
     let mut v = vec!["-L".to_string(), dir.to_string()];
     if windows {
@@ -124,7 +126,7 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
         ));
         v
     } else if cfg!(windows) {
-        // `-lleanshared` alone names one of the five import libraries
+        // `-lleanshared` alone names one of the six import libraries
         let mut v = args.to_vec();
         for (_, l) in WINDOWS_DLLS {
             if !v.iter().any(|a| a == l) {
@@ -552,10 +554,11 @@ mod tests {
     }
 
     /// spec 035 FR10: a program importing Lean links slean's library from the toolchain's
-    /// `lib/lean`, found through the run path; on Windows the import libraries of all five DLLs
-    /// (each function imported from the one DLL that exports it), with no run path.
+    /// `lib/lean`, found through the run path; on Windows the import libraries of all six DLLs
+    /// (each function imported from the one DLL that exports it, v4.37's `libleanshared_3`
+    /// included), with no run path.
     #[test]
-    fn windows_programs_link_all_five_import_libraries() {
+    fn windows_programs_link_all_six_import_libraries() {
         assert_eq!(
             shared_link_flags("/t/lib/lean", false),
             [
@@ -574,6 +577,7 @@ mod tests {
                 "-lInit_shared",
                 "-lleanshared_1",
                 "-lleanshared_2",
+                "-lleanshared_3",
                 "-lLake_shared"
             ]
         );

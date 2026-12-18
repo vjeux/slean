@@ -441,12 +441,14 @@ pub fn cache_dir() -> Option<PathBuf> {
     slean_base::cache_dir("plugin-shims")
 }
 
-/// The shared libraries of Lean's binary that a plugin built against it needs by name.
+/// The shared libraries of Lean's binary that a plugin built against it needs by name (v4.37's
+/// link adds `libleanshared_3`).
 #[cfg(target_os = "linux")]
 pub const LEAN_SONAMES: &[&str] = &[
     "libleanshared.so",
     "libleanshared_1.so",
     "libleanshared_2.so",
+    "libleanshared_3.so",
     "libInit_shared.so",
     "libLake_shared.so",
 ];
@@ -457,6 +459,7 @@ pub const LEAN_SONAMES: &[&str] = &[
     "libleanshared.dylib",
     "libleanshared_1.dylib",
     "libleanshared_2.dylib",
+    "libleanshared_3.dylib",
     "libInit_shared.dylib",
     "libLake_shared.dylib",
 ];
@@ -466,6 +469,7 @@ pub const LEAN_SONAMES: &[&str] = &[
     "libleanshared.dll",
     "libleanshared_1.dll",
     "libleanshared_2.dll",
+    "libleanshared_3.dll",
     "libInit_shared.dll",
     "libLake_shared.dll",
 ];

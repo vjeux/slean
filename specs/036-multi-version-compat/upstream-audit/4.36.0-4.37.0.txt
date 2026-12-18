@@ -33,7 +33,7 @@ gap-open src/
 
 # src/'s C++, headers and build files, file by file (perf-snapshot's hunk-by-hunk audit against
 # slean; a file with a gap in any hunk is gap-open, its owner named where the audit names one).
-gap-open src/CMakeLists.txt  # libuv 1.53 is ported (lean_libuv_version, ENOEXEC's own "exec format error": 59c0a6b0c), the version minor (version.h), the test tools' tags are not shipped; left: libleanshared_3, which v4.37's Lake names on Windows (bin/libleanshared_3.dll) and slean's Windows DLL set lacks (xtask win_dll THIN_DLLS, spec 035 FR10)
+ported src/CMakeLists.txt  # libuv 1.53 (lean_libuv_version, ENOEXEC's own "exec format error": 59c0a6b0c); libleanshared_3: a sixth Windows DLL (xtask win_dll THIN_DLLS, the import library leanc's and Lake's links take, release verify's set) where v4.37's Lake names bin/libleanshared_3.dll, an alias on Linux and macOS, a SONAME stub for plugins; the version minor (version.h); the test tools' tags are not shipped
 gap-open src/cadical.mk  # CaDiCaL 3.0.1; slean-cadical builds 2.1.2 (perf-sat)
 engine-gated src/include/lean/lean.h  # its 4.37 blocks are the header's own LEAN_VERSION_MINOR gates; version.h is generated per release; the -Wconversion pragma is in
 docs-ci-na src/kernel/CMakeLists.txt

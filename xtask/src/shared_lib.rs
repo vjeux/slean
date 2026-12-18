@@ -31,22 +31,25 @@ pub const SONAME: &str = if cfg!(target_vendor = "apple") {
     "libleanshared.so"
 };
 /// spec 035 FR10 on Windows: slean's DLLs, in a toolchain's `bin` (where Windows finds a
-/// program's DLLs, on its `PATH`: Lake's `leanSharedLibDir`): the main DLL, which holds all the
-/// code, and the thin DLLs that export the functions it has no room for ([`crate::win_dll`]).
-pub const WINDOWS_DLLS: [&str; 5] = [
+/// program's DLLs, on its `PATH`: Lake's `leanSharedLibDir`, and where its `leanSharedDynlibs`
+/// looks for them): the main DLL, which holds all the code, and the thin DLLs that export the
+/// functions it has no room for ([`crate::win_dll`]).
+pub const WINDOWS_DLLS: [&str; 6] = [
     crate::win_dll::MAIN_DLL,
     crate::win_dll::THIN_DLLS[0],
     crate::win_dll::THIN_DLLS[1],
     crate::win_dll::THIN_DLLS[2],
     crate::win_dll::THIN_DLLS[3],
+    crate::win_dll::THIN_DLLS[4],
 ];
 /// spec 035 FR10 on Windows: the import libraries of [`WINDOWS_DLLS`], in a toolchain's
 /// `lib/lean`, all of which a program importing Lean links.
-pub const WINDOWS_IMPORT_LIBS: [&str; 5] = [
+pub const WINDOWS_IMPORT_LIBS: [&str; 6] = [
     "libleanshared.dll.a",
     "libInit_shared.dll.a",
     "libleanshared_1.dll.a",
     "libleanshared_2.dll.a",
+    "libleanshared_3.dll.a",
     "libLake_shared.dll.a",
 ];
 /// The binary's entry point (its Rust `main`, which starts Rust's runtime) under the name a
@@ -655,7 +658,7 @@ pub fn check_libs(root: &Path, default_version: bool) -> Result<Vec<String>, Str
     if default_version && !lib.join(RT_STATIC).is_file() {
         bad.push(format!("no lib/lean/{RT_STATIC}"));
     }
-    // A Windows toolchain: the five DLLs in `bin`, each slean's, and their import libraries.
+    // A Windows toolchain: the six DLLs in `bin`, each slean's, and their import libraries.
     if root.join("bin").join(crate::win_dll::MAIN_DLL).exists() {
         for dll in WINDOWS_DLLS {
             let p = root.join("bin").join(dll);
@@ -848,6 +851,53 @@ mod tests {
         assert!(is_windows_set(Path::new("x/libleanshared.dll")));
         assert!(!is_windows_set(Path::new("x/libleanshared.so")));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 035 FR10: every core library the branch's Lake looks for (`Lake.leanSharedDynlibs`,
+    /// read from the vendored `Lake/Config/InstallPath.lean`: v4.37 adds `leanshared_3`) is one of
+    /// slean's: on Windows a DLL of the set in `bin`, with its import library in `lib/lean`; on
+    /// Linux and macOS slean's library or one of its aliases in `lib/lean`.
+    #[test]
+    fn the_windows_set_holds_every_library_lakes_install_path_names() {
+        let src = crate::util::repo_root().join("stdlib/src/lake/Lake/Config/InstallPath.lean");
+        let text = std::fs::read_to_string(&src).unwrap();
+        // `leanSharedDynlibs.libs`: `let lean3 := f "leanshared_3" #[lean2, lean1, init]`
+        let names: Vec<&str> = text
+            .lines()
+            .filter_map(|l| {
+                let rest = l.trim().strip_prefix("let ")?.split_once(":= f \"")?.1;
+                rest.split_once('"').map(|(name, _)| name)
+            })
+            .collect();
+        assert!(
+            names.contains(&"leanshared") && names.contains(&"Init_shared"),
+            "{names:?}"
+        );
+        for name in &names {
+            let dll = format!("lib{name}.dll");
+            assert!(WINDOWS_DLLS.contains(&dll.as_str()), "bin/{dll}");
+            let implib = crate::win_dll::import_library(&dll);
+            assert!(
+                WINDOWS_IMPORT_LIBS.contains(&implib.as_str()),
+                "lib/lean/{implib}"
+            );
+            if !cfg!(windows) {
+                let ext = if cfg!(target_vendor = "apple") {
+                    "dylib"
+                } else {
+                    "so"
+                };
+                let unix = format!("lib{name}.{ext}");
+                assert!(
+                    unix == SONAME || ALIASES.contains(&unix.as_str()),
+                    "lib/lean/{unix}"
+                );
+            }
+        }
+        // each import library is its DLL's
+        for (dll, implib) in WINDOWS_DLLS.iter().zip(WINDOWS_IMPORT_LIBS) {
+            assert_eq!(crate::win_dll::import_library(dll), implib);
+        }
     }
 
     /// spec 035 FR10: the toolchain's `lib/lean` holds slean's library under the stock names, the

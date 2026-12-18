@@ -185,6 +185,31 @@ fn windows_libs_are_sleans(dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// spec 035 FR10 (Windows): that the unpacked toolchain `dir` holds the whole set: each DLL of
+/// [`crate::shared_lib::WINDOWS_DLLS`] in `bin`, where the toolchain's Lake looks for Lean's
+/// libraries (`Lake.leanSharedDynlibs`, `libleanshared_3.dll` among them since v4.37), and each
+/// import library a program links in `lib/lean`.
+fn windows_set_is_complete(dir: &Path) -> Result<(), String> {
+    let missing: Vec<String> = crate::shared_lib::WINDOWS_DLLS
+        .iter()
+        .map(|dll| format!("bin/{dll}"))
+        .chain(
+            crate::shared_lib::WINDOWS_IMPORT_LIBS
+                .iter()
+                .map(|lib| format!("lib/lean/{lib}")),
+        )
+        .filter(|rel| !dir.join(rel).is_file())
+        .collect();
+    if missing.is_empty() {
+        Ok(())
+    } else {
+        Err(format!(
+            "spec 035 FR10: no {} of slean's DLL set",
+            missing.join(", ")
+        ))
+    }
+}
+
 /// spec 035 FR10 (Windows): copies into the release `stage` the toolchain's DLLs that are slean's (each
 /// exports the binary's entry point: `libleanshared.dll`, which holds the code, and the export DLLs
 /// beside it) into `bin`, and its import libraries (`lib/lean/*.dll.a`) into `lib/lean`; returns
@@ -1978,9 +2003,11 @@ fn check_unpacked_with(
             .unwrap_or_else(|| bundles_c_compiler(&tag.lean, platform)),
     )?;
     // spec 035 FR10 (Windows): an archive assembled with no stock toolchain links with slean's own
-    // DLLs alone: none of stock Lean's static libraries, and a DLL of slean's in `bin`.
+    // DLLs alone: none of stock Lean's static libraries, a DLL of slean's in `bin`, and every DLL
+    // of the set where Lake looks for it, with its import library.
     if platform == Platform::Windows && m["stock"].is_null() {
         windows_libs_are_sleans(dir)?;
+        windows_set_is_complete(dir)?;
     }
     if m["tag"] != tag.name()
         || m["platform"] != platform.informal()
@@ -4516,6 +4543,38 @@ mod tests {
         assert!(!is_stock_lib("lib/lean/libleanmanifest.a", true));
         assert!(is_stock_lib("lib/lean/libleanmanifest.a", false));
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// spec 035 FR10 (Windows): verify refuses an archive whose DLL set lacks a DLL the toolchain's
+    /// Lake looks for in `bin` (v4.37's `libleanshared_3.dll`) or its import library in `lib/lean`.
+    #[test]
+    fn a_windows_release_needs_every_dll_of_the_set() {
+        let dir = std::env::temp_dir().join(format!("slean-win-set-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for d in ["bin", "lib/lean"] {
+            std::fs::create_dir_all(dir.join(d)).unwrap();
+        }
+        let (dlls, implibs) = (
+            crate::shared_lib::WINDOWS_DLLS,
+            crate::shared_lib::WINDOWS_IMPORT_LIBS,
+        );
+        for (dll, implib) in dlls.iter().zip(implibs) {
+            if !dll.contains("leanshared_3") {
+                std::fs::write(dir.join("bin").join(dll), b"MZ").unwrap();
+                std::fs::write(dir.join("lib/lean").join(implib), b"!<arch>\n").unwrap();
+            }
+        }
+        let e = windows_set_is_complete(&dir).unwrap_err();
+        assert!(
+            e.contains("no bin/libleanshared_3.dll, lib/lean/libleanshared_3.dll.a of"),
+            "{e}"
+        );
+        std::fs::write(dir.join("bin/libleanshared_3.dll"), b"MZ").unwrap();
+        let e = windows_set_is_complete(&dir).unwrap_err();
+        assert!(e.contains("no lib/lean/libleanshared_3.dll.a of"), "{e}");
+        std::fs::write(dir.join("lib/lean/libleanshared_3.dll.a"), b"!<arch>\n").unwrap();
+        windows_set_is_complete(&dir).unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// spec 035 FR4, FR10, DEC-9: a toolchain linking with slean's own libraries and carrying a library
