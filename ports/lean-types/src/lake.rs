@@ -5,7 +5,6 @@
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {}
 
-pub mod all;
 pub mod build;
 pub mod cli;
 pub mod config;

@@ -6,7 +6,6 @@
 pub mod kinds {}
 
 pub mod basic;
-pub mod decode;
 pub mod find_pos;
 pub mod hashable;
 pub mod intercalate;
@@ -14,7 +13,6 @@ pub mod is_empty;
 pub mod iter;
 pub mod iterate;
 pub mod length;
-pub mod lossy;
 pub mod modify;
 pub mod order;
 pub mod pattern;

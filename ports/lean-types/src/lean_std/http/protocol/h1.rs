@@ -11,5 +11,4 @@ pub mod event;
 pub mod message;
 pub mod parser;
 pub mod reader;
-pub mod redirect;
 pub mod writer;

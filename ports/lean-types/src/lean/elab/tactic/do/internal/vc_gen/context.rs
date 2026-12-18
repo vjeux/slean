@@ -8,20 +8,21 @@ pub struct BackwardRules {
     state_arg_intro: crate::lean::meta::sym::apply::BackwardRule,
     prop_pre_intro: crate::lean::meta::sym::apply::BackwardRule,
     of_prop_pre_intro: crate::lean::meta::sym::apply::BackwardRule,
-    of_prop_meet_pre_intro: crate::lean::meta::sym::apply::BackwardRule,
-    i_sup_pre_intro: crate::lean::meta::sym::apply::BackwardRule,
     true_pre_intro: crate::lean::meta::sym::apply::BackwardRule,
     elim_pre: crate::lean::meta::sym::apply::BackwardRule,
     and_intro: crate::lean::meta::sym::apply::BackwardRule,
     refl: crate::lean::meta::sym::apply::BackwardRule,
     meet_top: crate::lean::meta::sym::apply::BackwardRule,
-    forall_intro: crate::lean::meta::sym::apply::BackwardRule,
 }
 
 #[lean_obj::lean_struct("Lean.Elab.Tactic.Do.Internal.VCGen.Context")]
 pub struct Context {
     backward_rules: BackwardRules,
     frame_procs: crate::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProcs,
+    lattice_ops: crate::lean_std::data::hash_map::basic::HashMap<
+        crate::init::prelude::Name,
+        crate::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::LatticeOp,
+    >,
     hyp_simp_methods: crate::Option<crate::lean::meta::sym::simp::simp_m::Methods>,
     trivial: bool,
     #[lean("useJP")]
@@ -87,7 +88,7 @@ pub struct State {
     >,
     frame_backward_rule_cache: crate::lean_std::data::hash_map::basic::HashMap<
         crate::Prod<crate::lean::meta::sym::expr_ptr::ExprPtr, lean_obj::Nat>,
-        crate::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameBackwardRule,
+        crate::lean::meta::sym::apply::BackwardRule,
     >,
     #[lean("frameDB")]
     frame_db: FrameDB,

@@ -61,23 +61,6 @@ pub struct State {
     snapshot_tasks: lean_obj::LArray<
         crate::lean::language::basic::SnapshotTask<crate::lean::language::basic::SnapshotTree>,
     >,
-    prev_linter_states: crate::Option<crate::Task<lean_obj::LArray<lean_obj::Obj>>>,
-}
-
-#[lean_obj::lean_struct(
-    "Lean.Elab.Command.StatefulLinter",
-    ctor = "_private.Lean.Elab.Command.0.Lean.Elab.Command.StatefulLinter.mk",
-    trivial
-)]
-pub struct StatefulLinter<T0, T1> {
-    idx: lean_obj::Nat,
-}
-
-#[lean_obj::lean_struct("Lean.Elab.Command.StatefulLinterEntry")]
-pub struct StatefulLinterEntry {
-    init: lean_obj::Obj,
-    pre: lean_obj::Obj,
-    post: lean_obj::Obj,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
@@ -88,7 +71,6 @@ pub mod kinds {
     pub struct ModuleLinter;
     pub struct State;
     pub struct StatefulLinter<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
-    pub struct StatefulLinterEntry;
 }
 
 pub mod scope;

@@ -72,7 +72,6 @@ pub mod pre_definition;
 pub mod print;
 pub mod quotation;
 pub mod rec_app_syntax;
-pub mod recall;
 pub mod recommended_spelling;
 pub mod set_option;
 pub mod struct_inst;

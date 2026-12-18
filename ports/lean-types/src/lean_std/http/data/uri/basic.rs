@@ -30,17 +30,15 @@ pub enum RequestTarget {
 #[lean_obj::lean_struct("Std.Http.URI")]
 #[derive(LeanInhabited)]
 #[lean(skip(Inhabited))]
-#[lean(default = <URI as URIApi>::mk(<crate::init::prelude::Subtype<lean_obj::LString, lean_obj::Obj> as crate::init::prelude::SubtypeApi<lean_obj::LString, lean_obj::Obj>>::mk(lean_obj::LString::new("http")), <crate::Option<Authority> as crate::OptionApi<_>>::none(), <Path as crate::derive::Inhabited>::default_value(), <crate::Option<lean_obj::LArray<crate::Prod<crate::lean_std::http::data::uri::encoding::EncodedQueryString, crate::Option<crate::lean_std::http::data::uri::encoding::EncodedQueryString>>>> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none()))]
+#[lean(default = <URI as URIApi>::mk(<crate::init::prelude::Subtype<lean_obj::LString, lean_obj::Obj> as crate::init::prelude::SubtypeApi<lean_obj::LString, lean_obj::Obj>>::mk(lean_obj::LString::new("http")), <crate::Option<Authority> as crate::OptionApi<_>>::none(), <Path as crate::derive::Inhabited>::default_value(), lean_obj::LArray::new(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none()))]
 pub struct URI {
     scheme: crate::init::prelude::Subtype<lean_obj::LString, lean_obj::Obj>,
     authority: crate::Option<Authority>,
     path: Path,
-    query: crate::Option<
-        lean_obj::LArray<
-            crate::Prod<
-                crate::lean_std::http::data::uri::encoding::EncodedQueryString,
-                crate::Option<crate::lean_std::http::data::uri::encoding::EncodedQueryString>,
-            >,
+    query: lean_obj::LArray<
+        crate::Prod<
+            crate::lean_std::http::data::uri::encoding::EncodedQueryString,
+            crate::Option<crate::lean_std::http::data::uri::encoding::EncodedQueryString>,
         >,
     >,
     fragment: crate::Option<lean_obj::LString>,
@@ -86,13 +84,6 @@ pub enum Host {
     },
 }
 
-#[lean_obj::lean_struct("Std.Http.URI.Origin")]
-pub struct Origin {
-    scheme: crate::init::prelude::Subtype<lean_obj::LString, lean_obj::Obj>,
-    host: Host,
-    port: u16,
-}
-
 #[lean_obj::lean_struct("Std.Http.URI.Path")]
 #[derive(LeanInhabited)]
 #[lean(skip(Inhabited))]
@@ -112,37 +103,10 @@ pub enum Port {
     Value { port: u16 },
 }
 
-#[lean_obj::lean_struct("Std.Http.URI.RelativeRef")]
-#[derive(LeanInhabited)]
-#[lean(skip(Inhabited))]
-#[lean(default = <RelativeRef as RelativeRefApi>::mk(<crate::Option<Authority> as crate::OptionApi<_>>::none(), <Path as crate::derive::Inhabited>::default_value(), <crate::Option<lean_obj::LArray<crate::Prod<crate::lean_std::http::data::uri::encoding::EncodedQueryString, crate::Option<crate::lean_std::http::data::uri::encoding::EncodedQueryString>>>> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none()))]
-pub struct RelativeRef {
-    authority: crate::Option<Authority>,
-    path: Path,
-    query: crate::Option<
-        lean_obj::LArray<
-            crate::Prod<
-                crate::lean_std::http::data::uri::encoding::EncodedQueryString,
-                crate::Option<crate::lean_std::http::data::uri::encoding::EncodedQueryString>,
-            >,
-        >,
-    >,
-    fragment: crate::Option<lean_obj::LString>,
-}
-
 #[lean_obj::lean_struct("Std.Http.URI.UserInfo")]
 pub struct UserInfo {
     username: crate::lean_std::http::data::uri::encoding::EncodedString,
     password: crate::Option<crate::lean_std::http::data::uri::encoding::EncodedString>,
-}
-
-#[lean_obj::lean_enum("Std.Http.URIReference")]
-#[derive(LeanInhabited)]
-#[lean(skip(Inhabited), skip(Elim))]
-#[lean(default = <URIReference as URIReferenceApi>::absolute(<URI as crate::derive::Inhabited>::default_value()))]
-pub enum URIReference {
-    Absolute { uri: URI },
-    Relative { r#ref: RelativeRef },
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
@@ -152,10 +116,7 @@ pub mod kinds {
     pub struct Authority;
     pub struct Builder;
     pub struct Host;
-    pub struct Origin;
     pub struct Path;
     pub struct Port;
-    pub struct RelativeRef;
     pub struct UserInfo;
-    pub struct URIReference;
 }

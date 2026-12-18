@@ -10,5 +10,4 @@ pub mod basic;
 pub mod empty;
 pub mod full;
 pub mod length;
-pub mod replayable;
 pub mod stream;

@@ -21,8 +21,6 @@ pub mod log2;
 pub mod min_max;
 pub mod mod_;
 pub mod order;
-pub mod package;
-pub mod pow_mod;
 pub mod power2;
 pub mod simproc;
 pub mod sqrt;

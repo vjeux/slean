@@ -7,9 +7,7 @@ pub mod kinds {}
 
 pub mod basic;
 pub mod bitwise;
-pub mod decidable;
 pub mod float;
 pub mod float32;
 pub mod int_to_bit_vec;
 pub mod lemmas;
-pub mod package;

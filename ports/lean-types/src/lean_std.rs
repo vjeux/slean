@@ -15,4 +15,3 @@ pub mod sat;
 pub mod sync;
 pub mod tactic;
 pub mod time;
-pub mod wp;

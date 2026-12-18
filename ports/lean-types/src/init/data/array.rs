@@ -28,7 +28,6 @@ pub mod min_max;
 pub mod monadic;
 pub mod nat;
 pub mod of_fn;
-pub mod package;
 pub mod perm;
 pub mod q_sort;
 pub mod range;

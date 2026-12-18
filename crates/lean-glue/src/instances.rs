@@ -94,12 +94,6 @@ lean_obj::import! {
     /// `Lean.Meta.instBEqSynthInstanceCacheKey.beq`
     #[slot]
     pub fn l_Lean_Meta_instBEqSynthInstanceCacheKey_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_instBEqSynthInstanceCacheKey_beq";
-    /// `Lean.Meta.Tactic.BVDecide.Normalize.instHashableHyp._lam_0`
-    #[slot]
-    pub fn l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHyp___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHyp___lam__0";
-    /// `Lean.Meta.Tactic.BVDecide.Normalize.instBEqHyp._lam_0`
-    #[slot]
-    pub fn l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHyp___lam__0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHyp___lam__0";
     /// `Lean.Parser.instHashableParserCacheKey._lam_0`
     #[slot]
     pub fn l_Lean_Parser_instHashableParserCacheKey___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_Parser_instHashableParserCacheKey___lam__0";

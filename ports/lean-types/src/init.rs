@@ -24,7 +24,6 @@ pub mod guard;
 pub mod hints;
 pub mod internal;
 pub mod lawful_b_eq_tactics;
-pub mod let_fun;
 pub mod macro_trace;
 pub mod meta;
 pub mod meta_types;

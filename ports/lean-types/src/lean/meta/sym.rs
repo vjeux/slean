@@ -26,7 +26,6 @@ pub mod max_f_var;
 pub mod offset;
 pub mod pattern;
 pub mod proof_inst_info;
-pub mod reduce;
 pub mod replace_s;
 pub mod simp;
 pub mod sym_m;

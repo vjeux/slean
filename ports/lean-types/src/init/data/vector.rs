@@ -22,7 +22,6 @@ pub mod map_idx;
 pub mod monadic;
 pub mod nat;
 pub mod of_fn;
-pub mod package;
 pub mod perm;
 pub mod range;
 pub mod stream;

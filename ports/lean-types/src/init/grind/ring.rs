@@ -10,6 +10,4 @@ pub mod comm_semiring_adapter;
 pub mod comm_solver;
 pub mod envelope;
 pub mod field;
-pub mod field_solver;
-pub mod int_solver;
 pub mod of_scientific;

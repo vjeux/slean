@@ -14,7 +14,6 @@ pub mod byte_array;
 pub mod cast;
 pub mod char;
 pub mod dyadic;
-pub mod erased;
 pub mod fin;
 pub mod float;
 pub mod float_array;

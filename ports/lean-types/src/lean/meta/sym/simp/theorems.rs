@@ -4,13 +4,12 @@
 
 #[lean_obj::lean_struct("Lean.Meta.Sym.Simp.Theorem")]
 #[derive(LeanInhabited)]
-#[lean(default = <crate::lean::meta::sym::simp::theorems::Theorem as crate::lean::meta::sym::simp::theorems::TheoremApi>::mk(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::meta::sym::pattern::Pattern as crate::derive::Inhabited>::default_value(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), false, lean_obj::Nat::from_u64(0)))]
+#[lean(default = <crate::lean::meta::sym::simp::theorems::Theorem as crate::lean::meta::sym::simp::theorems::TheoremApi>::mk(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::meta::sym::pattern::Pattern as crate::derive::Inhabited>::default_value(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), false))]
 pub struct Theorem {
     expr: crate::lean::expr::Expr,
     pattern: crate::lean::meta::sym::pattern::Pattern,
     rhs: crate::lean::expr::Expr,
     perm: bool,
-    rhs_var_mask: lean_obj::Nat,
 }
 
 #[lean_obj::lean_struct("Lean.Meta.Sym.Simp.Theorems", trivial)]

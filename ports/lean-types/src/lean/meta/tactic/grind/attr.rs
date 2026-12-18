@@ -24,8 +24,6 @@ pub enum AttrKind {
         inv: bool,
     },
     Unfold,
-    Homo,
-    HomoPred,
 }
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
