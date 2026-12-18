@@ -4,9 +4,9 @@
 //!
 //! The context is the default one `{fileName, fileMap}` denotes, and the state `{env}`'s, as the
 //! compiled closed constants build them (`cargo xtask abi-gen --ir-resolve Lake.Toml.Load
-//! loadToml`): empty options, no namespace or open declarations, the frontend's first macro scope,
-//! the inherited trace options, and the kernel's diagnostics switched to the (empty) options' as
-//! `CoreM.run` does.
+//! loadToml`): `Core.Context`'s field defaults (empty options, `maxRecDepth` 1000, no namespace or
+//! open declarations, the frontend's first macro scope, no inherited trace options), and the
+//! kernel's diagnostics switched to the (empty) options' as `CoreM.run` does.
 
 #![forbid(unsafe_code)]
 
@@ -134,22 +134,22 @@ pub(crate) fn core_state(env: Obj) -> Obj {
 }
 
 /// `{fileName, fileMap}`: the `Core.Context` of an input, every other field its default.
-pub(crate) fn core_context(file_name: Obj, file_map: Obj) -> Obj {
+pub fn core_context(file_name: Obj, file_map: Obj) -> Obj {
     let options = slean_lean::lean_globals::lean::data::options::EMPTY
         .get()
         .clone();
-    // `maxRecDepth.get {}`: the option's default value.
-    let max_rec_depth = field(
-        slean_lean::lean_globals::lean::util::rec_depth::MAX_REC_DEPTH
-            .get()
-            .as_obj(),
-        1,
-    )
-    .clone();
+    // `maxRecDepth := 1000`: `Core.Context.Cold`'s field default, not the `maxRecDepth` option's
+    // (512, `defaultMaxRecDepth`), which only a frontend reads into its context.
+    let max_rec_depth = Nat::from_u64(1000).into_obj();
     let max_heartbeats = slean_lean::env::core_m::get_max_heartbeats(&options);
     let flags = slean_lean::env::core_m::option_flags_of_options(&options);
-    let inherited =
-        ref_get(slean_lean::lean_globals::lean::util::trace::INHERITED_TRACE_OPTIONS.get());
+    // `inheritedTraceOptions := {}`: the field's default, not the trace classes registered as
+    // inherited at startup (`Lean.inheritedTraceOptions`, which only a frontend reads into its
+    // context).
+    let inherited = {
+        use slean_rt::containers::hash_set::HashSetExt as _;
+        lean_types::lean_std::data::hash_set::basic::HashSet::<Name>::empty().into_obj()
+    };
     let cold = Obj::new_ctor(
         0,
         [

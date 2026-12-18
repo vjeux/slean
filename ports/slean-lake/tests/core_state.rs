@@ -19,3 +19,25 @@ fn toml_core_state_trace_state_has_leans_layout() {
     let ts = TraceState::from_obj(slean_lake::toml::load::empty_trace_state(Obj::boxed(0)));
     assert_eq!(ts.tid(), 0);
 }
+
+/// spec 031 FR25: the `Core.Context` of Lake's TOML loader, builtin lint and translation
+/// (`{fileName, fileMap}`) has `Core.Context.Cold`'s field defaults: `maxRecDepth` 1000 (slean
+/// had the `maxRecDepth` option's 512) and no inherited trace options (slean had the classes
+/// registered as inherited at startup; perf-corpus-lake, Dec 18).
+#[test]
+fn toml_core_context_has_core_contexts_field_defaults() {
+    use lean_obj::Value as _;
+    use lean_types::lean::core_m::{Cold, ColdApi as _, Context, ContextApi as _};
+    use slean_rt::containers::hash_set::HashSetExt as _;
+    let ctx = Context::from_obj(slean_lake::toml::load::core_context(
+        lean_obj::LString::new("lakefile.toml").into_obj(),
+        slean_lean::lean_globals::lean::data::position::INST_INHABITED_FILE_MAP_DEFAULT
+            .get()
+            .clone()
+            .into_obj(),
+    ));
+    let cold: &Cold = ctx.to_cold();
+    assert_eq!(cold.max_rec_depth().to_small(), Some(1000));
+    assert_eq!(cold.inherited_trace_options().size(), 0);
+    assert_eq!(cold.file_name().as_str(), "lakefile.toml");
+}

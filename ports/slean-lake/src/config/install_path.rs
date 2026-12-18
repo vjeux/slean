@@ -484,7 +484,9 @@ fn lean_install_get(sysroot: &FilePath, collocated: bool) -> Obj {
         f[20] = concat(&link, &f[17]);
         return lean_install(f, false);
     }
-    custom(&mut f, &get_env("CC").unwrap_or_else(|| "cc".to_string()));
+    // spec 035 FR4, DEC-9: the host's compiler, `CC` else a `clang` on the path else `cc`
+    // (Lake's `cc`), as `leanc` runs it.
+    custom(&mut f, &slean_ir::leanc::host_cc(&get_env));
     lean_install(f, true)
 }
 
@@ -790,10 +792,8 @@ pub fn set_cc(sysroot: FilePath, i: Obj) -> Obj {
     if slean_init::system::init::system::io::path_exists(&bundled) {
         return with_internal_cc(&sysroot, i, bundled);
     }
-    with_custom_cc(
-        i,
-        LString::new(&get_env("CC").unwrap_or_else(|| "cc".to_string())),
-    )
+    // spec 035 FR4, DEC-9: as `lean_install_get`.
+    with_custom_cc(i, LString::new(&slean_ir::leanc::host_cc(&get_env)))
 }
 
 // ----- The module's closed terms, built in Rust (spec 002 FR16).
