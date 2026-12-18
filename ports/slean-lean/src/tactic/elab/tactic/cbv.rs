@@ -1,11 +1,11 @@
-//! Port of Lean v4.36.0's `Lean.Elab.Tactic.Cbv` (Lean/Elab/Tactic/Cbv.lean): the `cbv` and
+//! Port of Lean v4.33.1's `Lean.Elab.Tactic.Cbv` (Lean/Elab/Tactic/Cbv.lean): the `cbv` and
 //! `decide_cbv` tactics (the reduction itself is Lean.Meta.Tactic.Cbv's).
 
 use crate::meta::basic::MetaOps;
 use crate::tactic::elab::tactic::basic::{
     get_main_goal, lift_meta_finishing_tactic, lift_meta_tactic, with_main_context,
 };
-use crate::tactic::elab::tactic::location::{expand_opt_location, with_location};
+use crate::tactic::elab::tactic::location::expand_opt_location;
 use crate::tactic::runtime::TacticResult;
 use crate::tactic::syntax;
 use lean_obj::LeanStatic;
@@ -13,36 +13,11 @@ use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::data::options::Options;
 use lean_types::lean::elab::tactic::location::LocationView;
-use lean_types::lean::expr::FVarId;
 use lean_types::monad::{MetaM, TacticM};
 use lean_types::prelude::*;
 
 fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
     t.inner_mut().inner_mut()
-}
-
-/// `cbvLocalDecl fvarId`: the type of the hypothesis reduced by `cbv`, in its own `SymM`
-/// session.
-pub fn cbv_local_decl(t: &mut TacticM<'_>, fvar_id: &FVarId) -> TacticResult<()> {
-    lift_meta_tactic(t, |m, g| {
-        let r =
-            crate::tactic_meta::meta::tactic::cbv::main::exports::cbv_hyp(m, g, fvar_id.clone())?;
-        Ok(match r.get() {
-            None => List::nil(),
-            Some(g) => List::cons(g.clone(), List::nil()),
-        })
-    })
-}
-
-/// `cbvTarget`: the goal's target reduced by `cbv`, in its own `SymM` session.
-pub fn cbv_target(t: &mut TacticM<'_>) -> TacticResult<()> {
-    lift_meta_tactic(t, |m, g| {
-        let r = crate::tactic_meta::meta::tactic::cbv::main::exports::cbv_goal(m, g)?;
-        Ok(match r.get() {
-            None => List::nil(),
-            Some(g) => List::cons(g.clone(), List::nil()),
-        })
-    })
 }
 
 /// The usage warning `cbv.warning` enables, at `stx`.
@@ -61,7 +36,8 @@ fn usage_warning(t: &mut TacticM<'_>, stx: &Syntax, msg: &str) -> TacticResult<(
     Ok(())
 }
 
-/// `evalCbv`: `cbv` (at a location).
+/// `evalCbv`: `cbv` (at a location): the selected hypotheses (all non-dependent propositions for
+/// `at *`) and target reduced in one `cbvGoal` call.
 pub fn eval_cbv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     with_main_context(t, |t| {
         usage_warning(
@@ -70,35 +46,34 @@ pub fn eval_cbv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
             "The `cbv` usage warning option is enabled. Disable it by setting `set_option cbv.warning false`.",
         )?;
         let loc = expand_opt_location(&syntax::arg(stx, 1));
-        let wildcard_hyps: Option<Vec<FVarId>> = match loc.view() {
+        let (fvar_ids, simplify_target) = match loc.view() {
+            LocationView::Targets { hypotheses, r#type } => {
+                let hyps: Vec<Syntax> = hypotheses.iter().cloned().collect();
+                (
+                    crate::tactic::elab::tactic::elab_term::get_fvar_ids(t, &hyps)?,
+                    r#type,
+                )
+            }
             LocationView::Wildcard => {
                 let g = get_main_goal(t)?;
-                Some(crate::tactic::meta::tactic::util::get_nondep_prop_hyps(
-                    meta(t),
-                    &g,
-                )?)
-            }
-            _ => None,
-        };
-        with_location(
-            t,
-            &loc,
-            |t, fvar_id| {
-                if let Some(hyps) = &wildcard_hyps {
-                    if !hyps.contains(&fvar_id) {
-                        return Ok(());
-                    }
-                }
-                cbv_local_decl(t, &fvar_id)
-            },
-            cbv_target,
-            |t, _| {
-                crate::tactic::meta::tactic::util::throw_error(
-                    meta(t),
-                    crate::tactic::calls::string_to_message_data("`cbv` failed"),
+                (
+                    crate::tactic::meta::tactic::util::get_nondep_prop_hyps(meta(t), &g)?,
+                    true,
                 )
-            },
-        )
+            }
+        };
+        lift_meta_tactic(t, |m, g| {
+            let r = crate::tactic_meta::meta::tactic::cbv::main::cbv_goal(
+                m,
+                &g,
+                simplify_target,
+                &fvar_ids,
+            )?;
+            Ok(match r {
+                None => List::nil(),
+                Some(g) => List::cons(g, List::nil()),
+            })
+        })
     })
 }
 
@@ -153,22 +128,10 @@ pub fn init() {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Cbv.cbvLocalDecl", boxed)]
-    pub fn cbv_local_decl(t: &mut TacticM<'_>, fvar_id: FVarId) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::cbv_local_decl(t, &fvar_id)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.Cbv.cbvTarget", boxed)]
-    pub fn cbv_target(t: &mut TacticM<'_>) -> TacticResult<()> {
-        crate::tactic::init_ports();
-        super::cbv_target(t)
-    }
-
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.cbv",
         decl = "Lean.Elab.Tactic.Cbv.evalCbv",
-        lean_src = "Lean/Elab/Tactic/Cbv.lean:33"
+        lean_src = "Lean/Elab/Tactic/Cbv.lean:19"
     )]
     #[lean_obj::lean_export("Lean.Elab.Tactic.Cbv.evalCbv", boxed)]
     pub fn eval_cbv(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
@@ -179,7 +142,7 @@ pub mod exports {
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.decide_cbv",
         decl = "Lean.Elab.Tactic.Cbv.evalDecideCbv",
-        lean_src = "Lean/Elab/Tactic/Cbv.lean:48"
+        lean_src = "Lean/Elab/Tactic/Cbv.lean:30"
     )]
     #[lean_obj::lean_export("Lean.Elab.Tactic.Cbv.evalDecideCbv", boxed)]
     pub fn eval_decide_cbv(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {

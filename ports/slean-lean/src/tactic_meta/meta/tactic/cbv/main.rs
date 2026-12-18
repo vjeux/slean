@@ -1,6 +1,7 @@
-//! `Lean.Meta.Tactic.Cbv.Main` (`Lean/Meta/Tactic/Cbv/Main.lean`): the `cbv` evaluator, a pair of
-//! `Sym.Simp` simprocs (`cbvPre`/`cbvPost`) that follow call-by-value evaluation as closely as
-//! possible, and its entry points `cbvEntry`, `cbvGoal`, `cbvHyp` and `cbvDecideGoal`.
+//! Port of Lean v4.33.1's `Lean.Meta.Tactic.Cbv.Main` (`Lean/Meta/Tactic/Cbv/Main.lean`): the
+//! `cbv` evaluator, a pair of `Sym.Simp` simprocs (`cbvPre`/`cbvPost`) that follow call-by-value
+//! evaluation as closely as possible, and its entry points `cbvEntry`, `cbvGoal` (target and
+//! hypotheses) and `cbvDecideGoal`.
 //!
 //! The options `cbv.warning` and `cbv.maxSteps` are registered by the compiled initializer.
 
@@ -47,6 +48,7 @@ crate::name! {
     TRACE_UNFOLD = "Meta.Tactic.cbv.unfold",
     TRACE_REDUCE = "Debug.Meta.Tactic.cbv.reduce",
     CONGR_ARG = "congrArg",
+    EQ_MP = "Eq.mp",
     NAME_X = "x",
 }
 
@@ -288,20 +290,6 @@ pub fn zeta_reduce(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     Ok(SResult::step(new, h, false, false))
 }
 
-/// `peelProjSpine e acc`: for `base.proj₁.….projₙ`, the projections outermost first and `base`.
-pub fn peel_proj_spine(e: &Expr, acc: Vec<Expr>) -> (Vec<Expr>, Expr) {
-    let mut acc = acc;
-    let mut e = e.clone();
-    loop {
-        let next = match e.view() {
-            ExprView::Proj { r#struct, .. } => r#struct.clone(),
-            _ => return (acc, e),
-        };
-        acc.push(e);
-        e = next;
-    }
-}
-
 /// `e.isArrow`.
 fn is_arrow(e: &Expr) -> bool {
     match e.view() {
@@ -317,64 +305,6 @@ fn mk_congr_arg(u: Level, v: Level, args: [Expr; 6]) -> Expr {
         List::cons(u, List::cons(v, List::nil())),
     );
     args.into_iter().fold(c, Expr::app)
-}
-
-/// `trySpineCongrArg e cd`: a last resort for nested dependent projections whose composite is
-/// non-dependent: `congrArg` with the composite projection function.
-pub fn try_spine_congr_arg(d: &mut SimpM<'_>, e: &Expr, cd: bool) -> Res<SResult> {
-    let (projs, base) = peel_proj_spine(e, Vec::new());
-    // A single projection over an unchanged struct was already handled by `handleProj`.
-    if projs.len() < 2 {
-        return Ok(SResult::rfl(true, cd));
-    }
-    let res = simp(d, base.clone())?;
-    let (base2, proof, cd2) = match res.view() {
-        ResultView::Step {
-            e_prime,
-            proof,
-            context_dependent,
-            ..
-        } => (e_prime.clone(), proof.clone(), context_dependent),
-        ResultView::Rfl {
-            context_dependent, ..
-        } => return Ok(SResult::rfl(true, cd || context_dependent)),
-        ResultView::_Phantom(..) => unreachable!(),
-    };
-    let cd = cd || cd2;
-    let mut body = Expr::bvar(Nat::small(0));
-    for p in projs.iter().rev() {
-        let ExprView::Proj { type_name, idx, .. } = p.view() else {
-            unreachable!()
-        };
-        body = Expr::proj(type_name.clone(), idx.clone(), body);
-    }
-    let base_ty = crate::sym::infer_type::infer_type(sym(d), base2.clone())?;
-    let congr_fun = Expr::lam(NAME_X.get().clone(), base_ty, body, BinderInfo::Default);
-    let congr_fun_ty = crate::sym::infer_type::infer_type(sym(d), congr_fun.clone())?;
-    if !is_arrow(&congr_fun_ty) {
-        return Ok(SResult::rfl(true, cd));
-    }
-    let ExprView::ForallE {
-        binder_type: alpha,
-        body: beta,
-        ..
-    } = congr_fun_ty.view()
-    else {
-        unreachable!()
-    };
-    let (alpha, beta) = (alpha.clone(), beta.clone());
-    let u = crate::sym::infer_type::get_level(sym(d), alpha.clone())?;
-    let v = crate::sym::infer_type::get_level(sym(d), beta.clone())?;
-    let new_proof = mk_congr_arg(u, v, [alpha, beta, base, base2.clone(), congr_fun, proof]);
-    let mut new_e = base2;
-    for p in projs.iter().rev() {
-        new_e = crate::sym::alpha_share_builder::update_proj_s(sym(d), p, new_e)?;
-    }
-    if crate::sym::expr_ptr::is_same_expr(&new_e, e) {
-        return Ok(SResult::rfl(true, cd));
-    }
-    // `.step newE newProof cd`: the positional `cd` is the `done` flag.
-    Ok(SResult::step(new_e, new_proof, cd, false))
 }
 
 /// The trace node message of `handleProj`.
@@ -419,7 +349,7 @@ fn reduce_proj_guarded(d: &mut SimpM<'_>, e: Expr) -> Res<Option<Expr>> {
 
 /// `handleProj e`: the struct simplified, then the projection reduced: through `congrArg` when the
 /// projection's type is non-dependent, else by reduction, else (definitionally equal structs) by
-/// `HCongr`; a stuck tower of projections through [`try_spine_congr_arg`].
+/// `HCongr`.
 pub fn handle_proj(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
     let ExprView::Proj {
         type_name,
@@ -445,7 +375,7 @@ pub fn handle_proj(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
                 } => {
                     let p = Expr::proj(type_name.clone(), idx.clone(), strct.clone());
                     let Some(reduced) = reduce_proj_guarded(d, p)? else {
-                        return try_spine_congr_arg(d, e, cd);
+                        return Ok(SResult::rfl(true, cd));
                     };
                     let reduced = share(sym(d), reduced)?;
                     let h = crate::sym::infer_type::mk_eq_refl(sym(d), reduced.clone())?;
@@ -803,45 +733,133 @@ fn with_mvar_context_sym<R>(
     crate::sym::sym_m::with_meta_ctx_sym(s, &ctx, x)
 }
 
-/// `cbvGoalCore mvarId`: the target of a preprocessed goal reduced, within the caller's `SymM`
-/// context; the goal closed when it becomes `True` or by `refl`.
-pub fn cbv_goal_core(s: &mut SymM<'_>, mvar_id: &MVarId) -> Res<Option<MVarId>> {
+/// `mkApp4 (mkConst ``Eq.mp [u]) type type' proof (mkFVar fvarId)`.
+fn mk_eq_mp_fvar(u: Level, ty: &Expr, ty2: &Expr, proof: &Expr, fvar_id: &FVarId) -> Expr {
+    let c = Expr::r#const(EQ_MP.get().clone(), List::cons(u, List::nil()));
+    [
+        ty.clone(),
+        ty2.clone(),
+        proof.clone(),
+        Expr::fvar(fvar_id.clone()),
+    ]
+    .into_iter()
+    .fold(c, Expr::app)
+}
+
+/// `cbvGoalCore mvarId simplifyTarget fvarIdsToSimp`: the selected hypotheses and (when
+/// `simplifyTarget`) the target of a preprocessed goal reduced, within the caller's `SymM` context.
+/// The goal is closed when a hypothesis becomes `False`, the target `True`, or by `refl`;
+/// otherwise the reduced hypotheses are asserted and the old ones cleared.
+pub fn cbv_goal_core(
+    s: &mut SymM<'_>,
+    mvar_id: &MVarId,
+    simplify_target: bool,
+    fvar_ids_to_simp: &[FVarId],
+) -> Res<Option<MVarId>> {
+    use crate::meta::basic::LocalDeclExt;
+    use crate::meta::meta_tactic::assert::{Hypothesis, assert_hypotheses};
     without_share_common_checks(s, |s| {
         let config = simp_config(max_steps(s.inner()));
         with_mvar_context_sym(s, mvar_id, |s| {
             let mut mvar_id_new = mvar_id.clone();
-            let target = crate::tactic::meta::tactic::util::get_type(s.inner_mut(), &mvar_id_new)?;
-            let t0 = target.clone();
-            let result = with_trace_node(
-                s,
-                TRACE_CBV.get(),
-                default_trace_result,
-                |_, r| {
-                    Ok(entry_msg(
-                        |t2| m!("target:", indent_expr(&t0), "\n==>", indent_expr(t2)),
-                        m!("target: no change"),
-                        m!("target: "),
-                        r,
-                    ))
-                },
-                |s| cbv_core(s, &target, config.clone()),
-                false,
-                "",
-            )?;
-            if let ResultView::Step { e_prime, proof, .. } = result.view() {
-                let (t2, proof) = (e_prime.clone(), proof.clone());
-                if crate::data::vocab::expr2::is_true(t2.clone()) {
-                    let pf = crate::meta::app_builder::mk_of_eq_true(s.inner_mut(), proof)?;
-                    crate::tactic::calls::assign(s.inner_mut(), &mvar_id_new, pf);
-                    return Ok(None);
-                }
-                mvar_id_new = crate::tactic::meta::tactic::replace::replace_target_eq(
-                    s.inner_mut(),
-                    &mvar_id_new,
-                    t2,
-                    proof,
+            let mut to_assert: Vec<Hypothesis> = Vec::new();
+            // Process hypotheses.
+            for fvar_id in fvar_ids_to_simp {
+                let local_decl = s.inner_mut().get_fvar_decl(fvar_id)?;
+                let ty = local_decl.type_().clone();
+                let user_name = crate::data::vocab::local_context::user_name(&local_decl);
+                let (ty0, un) = (ty.clone(), user_name.clone());
+                let result = with_trace_node(
+                    s,
+                    TRACE_CBV.get(),
+                    default_trace_result,
+                    |_, r| {
+                        Ok(entry_msg(
+                            |t2| {
+                                m!(
+                                    "hypothesis `",
+                                    &un,
+                                    "`:",
+                                    indent_expr(&ty0),
+                                    "\n==>",
+                                    indent_expr(t2)
+                                )
+                            },
+                            m!("hypothesis `", &un, "`: no change"),
+                            m!("hypothesis `", &un, "`: "),
+                            r,
+                        ))
+                    },
+                    |s| cbv_core(s, &ty, config.clone()),
+                    false,
+                    "",
                 )?;
+                if let ResultView::Step { e_prime, proof, .. } = result.view() {
+                    let (ty2, proof) = (e_prime.clone(), proof.clone());
+                    let u = crate::sym::infer_type::get_level(s, ty.clone())?;
+                    let value = mk_eq_mp_fvar(u, &ty, &ty2, &proof, fvar_id);
+                    if crate::data::vocab::expr2::is_false(ty2.clone()) {
+                        let goal_ty = crate::tactic::meta::tactic::util::get_type(
+                            s.inner_mut(),
+                            &mvar_id_new,
+                        )?;
+                        let pf =
+                            crate::meta::app_builder::mk_false_elim(s.inner_mut(), goal_ty, value)?;
+                        crate::tactic::calls::assign(s.inner_mut(), &mvar_id_new, pf);
+                        return Ok(None);
+                    }
+                    to_assert.push(Hypothesis {
+                        user_name,
+                        ty: ty2,
+                        value,
+                        binder_info: BinderInfo::Default,
+                        kind: lean_types::lean::local_context::LocalDeclKind::Default,
+                    });
+                }
             }
+            // Process the target.
+            if simplify_target {
+                let target =
+                    crate::tactic::meta::tactic::util::get_type(s.inner_mut(), &mvar_id_new)?;
+                let t0 = target.clone();
+                let result = with_trace_node(
+                    s,
+                    TRACE_CBV.get(),
+                    default_trace_result,
+                    |_, r| {
+                        Ok(entry_msg(
+                            |t2| m!("target:", indent_expr(&t0), "\n==>", indent_expr(t2)),
+                            m!("target: no change"),
+                            m!("target: "),
+                            r,
+                        ))
+                    },
+                    |s| cbv_core(s, &target, config.clone()),
+                    false,
+                    "",
+                )?;
+                if let ResultView::Step { e_prime, proof, .. } = result.view() {
+                    let (t2, proof) = (e_prime.clone(), proof.clone());
+                    if crate::data::vocab::expr2::is_true(t2.clone()) {
+                        let pf = crate::meta::app_builder::mk_of_eq_true(s.inner_mut(), proof)?;
+                        crate::tactic::calls::assign(s.inner_mut(), &mvar_id_new, pf);
+                        return Ok(None);
+                    }
+                    mvar_id_new = crate::tactic::meta::tactic::replace::replace_target_eq(
+                        s.inner_mut(),
+                        &mvar_id_new,
+                        t2,
+                        proof,
+                    )?;
+                }
+            }
+            // Assert the new hypotheses and clear the old ones.
+            let (_, g) = assert_hypotheses(s.inner_mut(), &mvar_id_new, &to_assert)?;
+            mvar_id_new = crate::meta::meta_tactic::clear::try_clear_many(
+                s.inner_mut(),
+                &g,
+                fvar_ids_to_simp,
+            )?;
             // Try refl to close equation goals.
             let saved = s.inner_mut().save_state()?;
             let g = mvar_id_new.clone();
@@ -860,85 +878,24 @@ pub fn cbv_goal_core(s: &mut SymM<'_>, mvar_id: &MVarId) -> Res<Option<MVarId>> 
     })
 }
 
-/// `cbvHyp mvarId fvarId`: the type of a hypothesis reduced in its own `SymM` session (as
-/// `conv at h => cbv`); the local context changes only after the session.
-pub fn cbv_hyp(
+/// `cbvGoal mvarId simplifyTarget fvarIdsToSimp`: the goal preprocessed (`Sym.preprocessMVar`),
+/// then [`cbv_goal_core`].
+pub fn cbv_goal(
     m: &mut MetaM<'_>,
     mvar_id: &MVarId,
-    fvar_id: &FVarId,
+    simplify_target: bool,
+    fvar_ids_to_simp: &[FVarId],
 ) -> MetaResult<Option<MVarId>> {
-    use crate::meta::basic::LocalDeclExt;
-    m.with_mvar_context(mvar_id, |m| {
-        let local_decl = m.get_fvar_decl(fvar_id)?;
-        let ty = m.instantiate_mvars(local_decl.type_().clone());
-        let config = simp_config(max_steps(m));
-        let user_name = crate::data::vocab::local_context::user_name(&local_decl);
-        let (ty0, un) = (ty.clone(), user_name.clone());
-        let result = with_trace_node(
-            m,
-            TRACE_CBV.get(),
-            default_trace_result,
-            |_, r| {
-                Ok(entry_msg(
-                    |t2| {
-                        m!(
-                            "hypothesis `",
-                            &un,
-                            "`:",
-                            indent_expr(&ty0),
-                            "\n==>",
-                            indent_expr(t2)
-                        )
-                    },
-                    m!("hypothesis `", &un, "`: no change"),
-                    m!("hypothesis `", &un, "`: "),
-                    r,
-                ))
-            },
-            |m| {
-                let ty = crate::sym::sym_m::entry_unfold_reducible(m, ty.clone())?;
-                sym_m_run(m, move |s| {
-                    without_share_common_checks(s, |s| {
-                        let ty = crate::sym::sym_m::share_common(s, ty.clone())?;
-                        cbv_core(s, &ty, config.clone())
-                    })
-                })
-            },
-            false,
-            "",
-        )?;
-        match result.view() {
-            ResultView::Rfl { .. } => Ok(Some(mvar_id.clone())),
-            ResultView::Step { e_prime, proof, .. } => {
-                let (t2, proof) = (e_prime.clone(), proof.clone());
-                if crate::data::vocab::expr2::is_false(t2.clone()) {
-                    let goal_ty = crate::tactic::meta::tactic::util::get_type(m, mvar_id)?;
-                    let h = crate::meta::app_builder::mk_eq_mp(
-                        m,
-                        proof,
-                        crate::data::vocab::local_context::to_expr(local_decl.clone()),
-                    )?;
-                    let pf = crate::meta::app_builder::mk_false_elim(m, goal_ty, h)?;
-                    crate::tactic::calls::assign(m, mvar_id, pf);
-                    Ok(None)
-                } else {
-                    let r = crate::tactic::meta::tactic::replace::replace_local_decl(
-                        m, mvar_id, fvar_id, t2, proof,
-                    )?;
-                    Ok(Some(r.mvar_id))
-                }
-            }
-            ResultView::_Phantom(..) => unreachable!(),
-        }
-    })
-}
-
-/// `cbvGoal mvarId`: the goal preprocessed (`Sym.preprocessMVar`), then [`cbv_goal_core`].
-pub fn cbv_goal(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<Option<MVarId>> {
     let g = mvar_id.clone();
+    let ids = fvar_ids_to_simp.to_vec();
     let r: LOption<MVarId> = sym_m_run(m, move |s| {
         let g2 = crate::sym::util::preprocess_mvar(s, g.clone())?;
-        Ok(LOption::from_option(cbv_goal_core(s, &g2)?))
+        Ok(LOption::from_option(cbv_goal_core(
+            s,
+            &g2,
+            simplify_target,
+            &ids,
+        )?))
     })?;
     Ok(r.get().cloned())
 }
@@ -1091,15 +1048,6 @@ pub mod exports {
     );
 
     #[lean_obj::lean_export(
-        "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.trySpineCongrArg",
-        boxed
-    )]
-    pub fn try_spine_congr_arg(d: &mut SimpM<'_>, e: Expr, cd: bool) -> Res<SResult> {
-        crate::tactic_meta::init_ports();
-        super::try_spine_congr_arg(d, &e, cd)
-    }
-
-    #[lean_obj::lean_export(
         "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.cbvPre",
         boxed
     )]
@@ -1141,25 +1089,27 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.cbvGoalCore", boxed)]
-    pub fn cbv_goal_core(s: &mut SymM<'_>, mvar_id: MVarId) -> Res<LOption<MVarId>> {
-        crate::tactic_meta::init_ports();
-        super::cbv_goal_core(s, &mvar_id).map(LOption::from_option)
-    }
-
-    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.cbvHyp", boxed)]
-    pub fn cbv_hyp(
-        m: &mut MetaM<'_>,
+    pub fn cbv_goal_core(
+        s: &mut SymM<'_>,
         mvar_id: MVarId,
-        fvar_id: FVarId,
-    ) -> MetaResult<LOption<MVarId>> {
+        simplify_target: bool,
+        fvar_ids_to_simp: LArray<FVarId>,
+    ) -> Res<LOption<MVarId>> {
         crate::tactic_meta::init_ports();
-        super::cbv_hyp(m, &mvar_id, &fvar_id).map(LOption::from_option)
+        let ids: Vec<FVarId> = fvar_ids_to_simp.iter().cloned().collect();
+        super::cbv_goal_core(s, &mvar_id, simplify_target, &ids).map(LOption::from_option)
     }
 
     #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.cbvGoal", boxed)]
-    pub fn cbv_goal(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<LOption<MVarId>> {
+    pub fn cbv_goal(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        simplify_target: bool,
+        fvar_ids_to_simp: LArray<FVarId>,
+    ) -> MetaResult<LOption<MVarId>> {
         crate::tactic_meta::init_ports();
-        super::cbv_goal(m, &mvar_id).map(LOption::from_option)
+        let ids: Vec<FVarId> = fvar_ids_to_simp.iter().cloned().collect();
+        super::cbv_goal(m, &mvar_id, simplify_target, &ids).map(LOption::from_option)
     }
 
     #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.cbvDecideGoal", boxed, types(ret = "()"))]

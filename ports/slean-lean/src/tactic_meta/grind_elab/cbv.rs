@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Tactic/Grind/Cbv.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.33.1's `src/Lean/Elab/Tactic/Grind/Cbv.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): the `sym =>` mode's `cbv` tactic.
 //!
 //! Safe code over lean-types handles; entries from export!.
@@ -26,10 +26,13 @@ pub fn eval_sym_cbv(t: &mut GrindTacticM<'_>, _stx: &Syntax) -> Res<()> {
         let goal = get_main_goal(t)?;
         let mvar_id = goal.mvar_id().clone();
         let result = lift_grind_m(t, move |g| {
-            crate::tactic_meta::meta::tactic::cbv::main::exports::cbv_goal_core(
+            crate::tactic_meta::meta::tactic::cbv::main::cbv_goal_core(
                 g.inner_mut().inner_mut(),
-                mvar_id,
+                &mvar_id,
+                true,
+                &[],
             )
+            .map(lean_types::Option::from_option)
         })?;
         match result.get().cloned() {
             None => replace_main_goal(t, List::nil()),
