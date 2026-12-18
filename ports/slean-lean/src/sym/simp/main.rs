@@ -1,23 +1,21 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/Main.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Simp/Main.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): the structural simplifier's main loop (`simpImpl`, the
-//! `lean_sym_simp` export behind `simp`) and its structural step (`simpStep`).
+//! `lean_sym_simp` export behind `simp`), its structural step (`simpStep`) and its cache
+//! (`cacheResult`).
 //!
 //! Safe code over lean-types handles; its C entries are generated (by its
 //! `#[lean_export]` attributes).
 
 use crate::core::rt::core_m::CoreOps;
-use crate::core::rt::views::ExprExt;
 use crate::name;
 use crate::sym::alpha_share_builder::mk_mdata_s;
-use crate::sym::infer_type::mk_eq_refl;
 use crate::sym::simp::result::mk_eq_trans_result;
 use crate::sym::simp::simp_m::{
-    Cache, Res, cache_result, core, get_config, mk_rfl_result_cd, post, pre,
-    result_is_context_dependent, result_with_context_dependent, simp, sym, throw_error,
-    with_inc_rec_depth,
+    Cache, Res, core, get_config, mk_rfl_result_cd, post, pre, result_is_context_dependent,
+    result_with_context_dependent, simp, sym, throw_error, with_inc_rec_depth,
 };
 use lean_obj::{Nat, Value};
-use lean_types::lean::expr::{Expr, ExprView, LiteralView};
+use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultView};
 use lean_types::monad::SimpM;
@@ -25,41 +23,7 @@ use lean_types::prelude::*;
 use slean_rt::containers::PersistentHashMapExt;
 
 name! {
-    OF_NAT = "OfNat.ofNat",
-    OF_SCIENTIFIC = "OfScientific.ofScientific",
     SIMP_DEBUG_CACHE = "sym.simp.debug.cache",
-}
-
-/// `e.isRawNatLit`.
-fn is_raw_nat_lit(e: &Expr) -> bool {
-    matches!(e.view(), ExprView::Lit { a0 } if matches!(a0.view(), LiteralView::NatVal { .. }))
-}
-
-/// `e.getArg! i` (`default` after the panic).
-fn get_arg_bang(e: &Expr, i: usize) -> Expr {
-    let args = e.get_app_args();
-    match args.get(i) {
-        Some(a) => a.clone(),
-        None => {
-            crate::sym::sym_m::lean_panic("Error: index out of bounds");
-            Expr::bvar(Nat::small(0))
-        }
-    }
-}
-
-/// `isLitApp e`: a numeral application whose arguments are not visited (`OfNat.ofNat _ n _`,
-/// `Char.ofNat n`, `OfScientific.ofScientific _ _ m _ e` with raw literals).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.Main.0.Lean.Meta.Sym.Simp.isLitApp",
-    boxed
-)]
-pub fn is_lit_app(e: &Expr) -> bool {
-    (crate::data::vocab::expr::is_app_of_arity(e, OF_NAT.get(), Nat::small(3))
-        && is_raw_nat_lit(&get_arg_bang(e, 1)))
-        || crate::data::vocab::expr::is_char_lit(e)
-        || (crate::data::vocab::expr::is_app_of_arity(e, OF_SCIENTIFIC.get(), Nat::small(5))
-            && is_raw_nat_lit(&get_arg_bang(e, 2))
-            && is_raw_nat_lit(&get_arg_bang(e, 4)))
 }
 
 /// `simpStep e`: the structural step, on `e`'s children.
@@ -69,21 +33,12 @@ pub fn is_lit_app(e: &Expr) -> bool {
 )]
 pub fn simp_step(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     match e.view() {
-        ExprView::Lit { a0 } => {
-            if let LiteralView::NatVal { val } = a0.view() {
-                let lit = crate::data::vocab::expr::mk_nat_lit(val.clone());
-                let e2 = crate::sym::sym_m::share(sym(d), lit)?;
-                let h = mk_eq_refl(sym(d), e2.clone())?;
-                return Ok(SResult::step(e2, h, false, false));
-            }
-            Ok(SResult::rfl(false, false))
-        }
-        ExprView::Sort { .. }
+        ExprView::Lit { .. }
+        | ExprView::Sort { .. }
         | ExprView::Bvar { .. }
         | ExprView::Const { .. }
-        | ExprView::Fvar { .. } => Ok(SResult::rfl(false, false)),
-        // v4.37 replaces an assigned metavariable head (spec 036 FR4).
-        ExprView::Mvar { .. } => Ok(SResult::rfl(false, false)),
+        | ExprView::Fvar { .. }
+        | ExprView::Mvar { .. } => Ok(SResult::rfl(false, false)),
         ExprView::Proj { .. } => {
             let msg = crate::m!(
                 "unexpected kernel projection term during simplification",
@@ -114,15 +69,68 @@ pub fn simp_step(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         ExprView::Lam { .. } => crate::sym::simp::lambda::simp_lambda(d, e),
         ExprView::ForallE { .. } => crate::sym::simp::forall::simp_forall(d, e),
         ExprView::LetE { .. } => crate::sym::simp::have::simp_let(d, e),
-        ExprView::App { .. } => {
-            if is_lit_app(&e) {
-                Ok(SResult::rfl(false, false))
-            } else {
-                crate::sym::simp::app::simp_app_args(d, &e)
-            }
-        }
+        ExprView::App { .. } => crate::sym::simp::app::simp_app_args(d, &e),
         ExprView::_Phantom(..) => unreachable!(),
     }
+}
+
+/// `cacheResult e r` (private): `r` cached as `e`'s final result, in the transient cache when it
+/// is context-dependent.
+pub fn cache_result(d: &mut SimpM<'_>, e: &Expr, r: SResult) -> SResult {
+    let key = ExprPtr::mk(e.clone());
+    let cd = result_is_context_dependent(&r);
+    d.inner_mut().state().update(|st| {
+        if cd {
+            let c = Cache::from_obj(st.transient_cache().clone()).insert(key, r.clone());
+            st.with_transient_cache(c.into_obj())
+        } else {
+            let c = Cache::from_obj(st.persistent_cache().clone()).insert(key, r.clone());
+            st.with_persistent_cache(c.into_obj())
+        }
+    });
+    r
+}
+
+/// `cacheResult e r` (the compiled signature's argument forms).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Main.0.Lean.Meta.Sym.Simp.cacheResult",
+    boxed
+)]
+pub fn entry_cache_result(d: &mut SimpM<'_>, e: Expr, r: SResult) -> Res<SResult> {
+    Ok(cache_result(d, &e, r))
+}
+
+lean_obj::import! {
+    /// `ST.Prim.Ref.take`.
+    fn st_ref_take(r: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_take";
+    /// `ST.Prim.Ref.set` (the runtime's `lean_st_ref_put`).
+    fn st_ref_put(r: &lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_put";
+}
+
+/// `cacheResult._redArg e r` (private): [`cache_result`] on the `SimpM` state reference alone.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Sym.Simp.Main.0.Lean.Meta.Sym.Simp.cacheResult._redArg",
+    world,
+    boxed
+)]
+pub fn cache_result_red_arg(
+    e: lean_obj::Obj,
+    r: lean_obj::Obj,
+    st: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::meta::sym::simp::simp_m::{State, StateApi};
+    let key = ExprPtr::mk(Expr::from_obj(e));
+    let r = SResult::from_obj(r);
+    let s = State::from_obj(st_ref_take(st));
+    let s = if result_is_context_dependent(&r) {
+        let c = Cache::from_obj(s.transient_cache().clone()).insert(key, r.clone());
+        s.with_transient_cache(c.into_obj())
+    } else {
+        let c = Cache::from_obj(s.persistent_cache().clone()).insert(key, r.clone());
+        s.with_persistent_cache(c.into_obj())
+    };
+    let _ = st_ref_put(st, s.into_obj());
+    lean_obj::closure::est_out(Ok(r.into_obj()))
 }
 
 /// `(simpStep >> post) e₁` (`Simproc.andThen`).

@@ -108,9 +108,10 @@ pub fn simp_nat_rel(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 // ---------------------------------------------------------------------------------------------
 // `simpArith`
 
+use crate::sym::simp::main::cache_result;
 use crate::sym::simp::result::mk_eq_trans_result;
 use crate::sym::simp::simp_m::{
-    cache_result, mk_rfl_result, post, result_is_context_dependent, result_with_context_dependent,
+    mk_rfl_result, post, result_is_context_dependent, result_with_context_dependent,
 };
 use lean_obj::Value as _;
 use lean_types::lean::meta::sym::simp::simp_m::ResultView;

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/ControlFlow.lean` (Copyright Amazon.com,
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Simp/ControlFlow.lean` (Copyright Amazon.com,
 //! Inc. or its affiliates, Apache 2.0): simprocs for `ite`, `dite`, `cond` and `match`
 //! (conditions and discriminants simplified, branches taken when decided).
 //!
@@ -12,7 +12,6 @@ use crate::sym::alpha_share_builder::mk_app_s;
 use crate::sym::expr_match::safe::{app_of, spine};
 use crate::sym::expr_ptr::is_same_expr;
 use crate::sym::infer_type::mk_eq_refl;
-use crate::sym::reduce::reduce_matcher_app_q;
 use crate::sym::simp::app::{propagate_over_applied, simp_app_arg_range};
 use crate::sym::simp::result::result_mark_as_not_done;
 use crate::sym::simp::simp_m::{Res, meta, mk_app_n, mk_const, mk_rfl_result, simp, sym};
@@ -394,12 +393,15 @@ pub fn simp_cond(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 
 /// `simpMatch declName e` (private): a reducible `match` reduced, otherwise its discriminants
 /// simplified.
-#[allow(unreachable_code)]
 pub fn simp_match(d: &mut SimpM<'_>, decl_name: &Name, e: Expr) -> Res<SResult> {
-    // spec 036 FR4: v4.37's simpMatch also reduces matches on literal discriminants with the match
-    // equations; it is held there and Rust callers reach the compiled original.
-
-    if let Some(e2) = reduce_matcher_app_q(sym(d), &e)?.get().cloned() {
+    if let Some(e2) = crate::meta::whnf::exports::reduce_rec_matcher_q(meta(d), &e)?
+        .get()
+        .cloned()
+    {
+        // Iota-reduction may expose kernel `Expr.proj` terms via struct-eta, which the
+        // structural simplifier cannot consume directly.
+        let e2 = crate::sym::sym_m::entry_fold_projs(meta(d), e2)?;
+        let e2 = share(sym(d), e2)?;
         let h = mk_eq_refl(sym(d), e2.clone())?;
         return Ok(SResult::step(e2, h, false, false));
     }
@@ -445,7 +447,8 @@ pub fn simp_control(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     }
 }
 
-/// `reduceControl e`: `simpControl`, not final.
+/// `reduceControl e` (v4.36.0's, absent from v4.35.0): kept only while grind's port still
+/// imports it.
 #[lean_obj::lean_export("Lean.Meta.Sym.Simp.reduceControl", boxed)]
 pub fn reduce_control(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     Ok(result_mark_as_not_done(simp_control(d, e)?))

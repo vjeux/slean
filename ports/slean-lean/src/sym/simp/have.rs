@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/Have.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Simp/Have.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): simplifying `have` telescopes through a parallel
 //! beta-application form (`toBetaApp`, `simpBetaApp`, `toHave`), keeping proofs linear, and
 //! `simpLet`.
@@ -359,9 +359,15 @@ fn to_have_go(
             })
             .collect();
         let ty = consume_forall_n(&t, var_pos.len());
+        // v4.35.0 applies `ys` as reversed arguments (`args[i].betaRev ys`).
         let val = share(
             s,
-            crate::data::vocab::expr2::beta(args[i].clone(), LArray::from_vec(ys)),
+            crate::data::vocab::expr2::beta_rev(
+                args[i].clone(),
+                &LArray::from_vec(ys),
+                false,
+                false,
+            ),
         )?;
         return with_let_decl_sym(s, n, ty, val, true, |s, x| {
             let x = share(s, x)?;

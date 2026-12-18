@@ -258,26 +258,6 @@ pub fn result_with_context_dependent(r: SResult) -> SResult {
     }
 }
 
-/// `cacheResult e r`: `r` cached as `e`'s final result, in the transient cache when it is
-/// context-dependent.
-pub fn cache_result(d: &mut SimpM<'_>, e: &Expr, r: SResult) -> SResult {
-    use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-    use slean_rt::containers::PersistentHashMapExt;
-    let key = ExprPtr::mk(e.clone());
-    // v4.37 also caches the results of terms with metavariables in `transientCache` (spec 036 FR4).
-    let cd = result_is_context_dependent(&r) || false;
-    d.inner_mut().state().update(|st| {
-        if cd {
-            let c = Cache::from_obj(st.transient_cache().clone()).insert(key, r.clone());
-            st.with_transient_cache(c.into_obj())
-        } else {
-            let c = Cache::from_obj(st.persistent_cache().clone()).insert(key, r.clone());
-            st.with_persistent_cache(c.into_obj())
-        }
-    });
-    r
-}
-
 /// `withoutModifyingCache k`: both caches and the funext cache restored after `k`.
 pub fn without_modifying_cache<R>(
     d: &mut SimpM<'_>,
@@ -415,17 +395,95 @@ pub fn lambda_telescope<R>(
     })
 }
 
-/// `cacheResult e r` (the compiled signature's argument forms).
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.cacheResult", boxed)]
-pub fn entry_cache_result(d: &mut SimpM<'_>, e: Expr, r: SResult) -> Res<SResult> {
-    Ok(cache_result(d, &e, r))
+/// `forallBoundedTelescope type (some maxFVars) k` in `SimpM` (`forallTelescopeReducingAux`,
+/// reducing, without annotation cleanup): `k` on the free variables of at most `max_fvars`
+/// leading binders of `type`, put in weak head normal form where they are not syntactic, and
+/// the instantiated rest, in the extended local context.
+pub fn forall_bounded_telescope<R>(
+    d: &mut SimpM<'_>,
+    ty: Expr,
+    max_fvars: usize,
+    k: impl FnOnce(&mut SimpM<'_>, Vec<Expr>, Expr) -> Res<R>,
+) -> Res<R> {
+    use crate::meta::basic::MetaOps;
+    use lean_types::lean::expr::ExprView;
+    if max_fvars == 0 {
+        return k(d, Vec::new(), ty);
+    }
+    let new_ty = meta(d).whnf(ty.clone())?;
+    if !matches!(new_ty.view(), ExprView::ForallE { .. }) {
+        return k(d, Vec::new(), ty);
+    }
+    let lctx = meta(d).lctx().clone();
+    forall_bounded_telescope_process(d, max_fvars, lctx, Vec::new(), 0, new_ty, k)
 }
 
-lean_obj::import! {
-    /// `ST.Prim.Ref.take`.
-    fn st_ref_take_sm(r: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_take";
-    /// `ST.Prim.Ref.set` (the runtime's `lean_st_ref_put`).
-    fn st_ref_put_sm(r: &lean_obj::Obj, a: lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_put";
+/// `forallTelescopeReducingAuxAux.process lctx fvars j type` for [`forall_bounded_telescope`].
+fn forall_bounded_telescope_process<R>(
+    d: &mut SimpM<'_>,
+    max_fvars: usize,
+    mut lctx: lean_types::lean::local_context::LocalContext,
+    mut fvars: Vec<Expr>,
+    j: usize,
+    mut ty: Expr,
+    k: impl FnOnce(&mut SimpM<'_>, Vec<Expr>, Expr) -> Res<R>,
+) -> Res<R> {
+    use crate::meta::basic::MetaOps;
+    use lean_types::lean::expr::ExprView;
+    loop {
+        if let ExprView::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } = ty.view()
+        {
+            if fvars.len() < max_fvars {
+                let dom = crate::meta::imports::instantiate_rev_range_slice(
+                    binder_type,
+                    j,
+                    fvars.len(),
+                    &fvars,
+                );
+                let fvar_id = meta(d).mk_fresh_fvar_id();
+                lctx = crate::data::vocab::local_context::mk_local_decl(
+                    lctx,
+                    fvar_id.clone(),
+                    binder_name.clone(),
+                    dom,
+                    lean_types::lean::expr::BinderInfo::from_repr(binder_info as u8),
+                    lean_types::lean::local_context::LocalDeclKind::from_repr(0),
+                );
+                fvars.push(Expr::fvar(fvar_id));
+                let b = body.clone();
+                ty = b;
+                continue;
+            }
+            let ty = crate::meta::imports::instantiate_rev_range_slice(&ty, j, fvars.len(), &fvars);
+            let ctx = meta(d).ctx().clone().with_lctx(lctx);
+            let fv = fvars.clone();
+            return with_meta_ctx(d, &ctx, move |d| {
+                with_new_local_instances(d, &fv, j, move |d| k(d, fvars, ty))
+            });
+        }
+        let ty = crate::meta::imports::instantiate_rev_range_slice(&ty, j, fvars.len(), &fvars);
+        let ctx = meta(d).ctx().clone().with_lctx(lctx.clone());
+        let fv = fvars.clone();
+        return with_meta_ctx(d, &ctx, move |d| {
+            with_new_local_instances(d, &fv, j, move |d| {
+                if fvars.len() < max_fvars {
+                    let new_ty = meta(d).whnf(ty.clone())?;
+                    if matches!(new_ty.view(), ExprView::ForallE { .. }) {
+                        let n = fvars.len();
+                        return forall_bounded_telescope_process(
+                            d, max_fvars, lctx, fvars, n, new_ty, k,
+                        );
+                    }
+                }
+                k(d, fvars, ty)
+            })
+        });
+    }
 }
 
 /// `getMethods._redArg methodsRef`: the compiler's reduced form of [`get_methods`] (the
@@ -433,34 +491,6 @@ lean_obj::import! {
 #[lean_obj::lean_export("Lean.Meta.Sym.Simp.getMethods._redArg", world, boxed)]
 pub fn get_methods_red_arg(methods_ref: &lean_obj::Obj) -> lean_obj::Obj {
     lean_obj::closure::est_out(Ok(methods_ref.clone()))
-}
-
-/// `cacheResult._redArg e r`: [`cache_result`] on the `SimpM` state reference alone.
-#[lean_obj::lean_export("Lean.Meta.Sym.Simp.cacheResult._redArg", world, boxed)]
-pub fn cache_result_red_arg(
-    e: lean_obj::Obj,
-    r: lean_obj::Obj,
-    st: &lean_obj::Obj,
-) -> lean_obj::Obj {
-    use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-    use lean_types::lean::meta::sym::simp::simp_m::{State, StateApi};
-    use slean_rt::containers::PersistentHashMapExt;
-    let e = Expr::from_obj(e);
-    // v4.37 also caches the results of terms with metavariables in `transientCache` (spec 036 FR4).
-    let has_mvar = false;
-    let key = ExprPtr::mk(e);
-    let r = SResult::from_obj(r);
-    let cd = result_is_context_dependent(&r) || has_mvar;
-    let s = State::from_obj(st_ref_take_sm(st));
-    let s = if cd {
-        let c = Cache::from_obj(s.transient_cache().clone()).insert(key, r.clone());
-        s.with_transient_cache(c.into_obj())
-    } else {
-        let c = Cache::from_obj(s.persistent_cache().clone()).insert(key, r.clone());
-        s.with_persistent_cache(c.into_obj())
-    };
-    let _ = st_ref_put_sm(st, s.into_obj());
-    lean_obj::closure::est_out(Ok(r.into_obj()))
 }
 
 // ----- `MethodsRef` (`MethodsRefPointed`, `Methods.toMethodsRef`, `MethodsRef.toMethods`):

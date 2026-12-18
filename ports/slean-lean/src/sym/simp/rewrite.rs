@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/Rewrite.lean` (Copyright Amazon.com, Inc.
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Simp/Rewrite.lean` (Copyright Amazon.com, Inc.
 //! or its affiliates, Apache 2.0): rewriting with simp theorems in `Sym.simp`, each candidate
 //! matched by its pattern, the hypotheses it leaves discharged by the discharger.
 //!
@@ -186,14 +186,14 @@ fn is_rfl(r: &SResult) -> bool {
 /// `rewriteUsing candidates e d anyCD` (private): the first candidate that rewrites `e`, and
 /// whether any attempt was context dependent (a result after a context-dependent failure is
 /// context dependent too: elsewhere the earlier theorem might apply).
-fn rewrite_using(
-    d: &mut SimpM<'_>,
-    candidates: &LArray<lean_types::Prod<Theorem, Nat>>,
-    e: &Expr,
-    dis: &Obj,
-    any_cd: bool,
-) -> Res<(SResult, bool)> {
-    let mut any_cd = any_cd;
+/// `thms.rewrite d e`: `e` rewritten by the first applicable theorem of `thms`. The context
+/// dependency of every attempted theorem is tracked: if theorem A fails context-dependently and
+/// theorem B succeeds, the result is still context-dependent (in another context A might
+/// succeed with a higher priority and produce a different result).
+pub fn theorems_rewrite(d: &mut SimpM<'_>, thms: &Theorems, dis: &Obj, e: &Expr) -> Res<SResult> {
+    let mut any_cd = false;
+    let mctx = meta(d).mctx();
+    let candidates = crate::sym::simp::theorems::theorems_get_match_with_extra(thms, &mctx, e);
     for c in candidates.iter() {
         let thm = c.fst().clone();
         let num_extra = c.snd().to_u64().map_or(usize::MAX, |v| v as usize);
@@ -209,32 +209,14 @@ fn rewrite_using(
         };
         any_cd = any_cd || result_is_context_dependent(&result);
         if !is_rfl(&result) {
-            let result = if any_cd && !result_is_context_dependent(&result) {
+            return Ok(if any_cd && !result_is_context_dependent(&result) {
                 result_with_context_dependent(result)
             } else {
                 result
-            };
-            return Ok((result, any_cd));
+            });
         }
     }
-    Ok((mk_rfl_result_cd(any_cd), any_cd))
-}
-
-/// `thms.rewrite d e`: `e` rewritten by the first applicable theorem of `thms`, the fallback
-/// theorems only when no other one rewrites it.
-pub fn theorems_rewrite(d: &mut SimpM<'_>, thms: &Theorems, dis: &Obj, e: &Expr) -> Res<SResult> {
-    let mctx = meta(d).mctx();
-    let cands = crate::sym::simp::theorems::theorems_get_match_with_extra(thms, &mctx, e);
-    let (result, any_cd) = rewrite_using(d, &cands, e, dis, false)?;
-    if is_rfl(&result) {
-        if !thms.fallback().root().is_empty() {
-            let mctx = meta(d).mctx();
-            let cands =
-                crate::sym::simp::theorems::theorems_get_fallback_match_with_extra(thms, &mctx, e);
-            return Ok(rewrite_using(d, &cands, e, dis, any_cd)?.0);
-        }
-    }
-    Ok(result)
+    Ok(mk_rfl_result_cd(any_cd))
 }
 
 // ----- entries (the compiled signatures' argument forms)
@@ -266,22 +248,6 @@ pub fn entry_theorem_rewrite(d: &mut SimpM<'_>, thm: Theorem, e: Expr, dis: Obj)
 )]
 pub fn entry_check_perm(m: &mut MetaM<'_>, perm: bool, e: Expr, result: Expr) -> Res<bool> {
     check_perm(m, perm, &e, &result)
-}
-
-/// `rewriteUsing candidates e d anyCD`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Sym.Simp.Rewrite.0.Lean.Meta.Sym.Simp.rewriteUsing",
-    boxed
-)]
-pub fn entry_rewrite_using(
-    d: &mut SimpM<'_>,
-    candidates: &LArray<lean_types::Prod<Theorem, Nat>>,
-    e: Expr,
-    dis: Obj,
-    any_cd: bool,
-) -> Res<lean_types::Prod<SResult, lean_types::Boxed<bool>>> {
-    let (r, cd) = rewrite_using(d, candidates, &e, &dis, any_cd)?;
-    Ok(lean_types::Prod::new(r, lean_types::Boxed::new(cd)))
 }
 
 /// `Theorems.rewrite thms d e`.

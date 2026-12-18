@@ -1,7 +1,7 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/Forall.lean` (Copyright Amazon.com, Inc. or
+//! Port of Lean v4.35.0's `src/Lean/Meta/Sym/Simp/Forall.lean` (Copyright Amazon.com, Inc. or
 //! its affiliates, Apache 2.0): simplifying `∀` telescopes (by a custom congruence theorem
-//! for all binders at once, `mkForallCongrFor`), arrows and arrow telescopes (through `Arrow`,
-//! keeping proofs linear), and propositional domains of `∀` and `∃`.
+//! for all binders at once, `mkForallCongrFor`), and arrows and arrow telescopes (through
+//! `Arrow`, keeping proofs linear).
 //!
 //! `simpArrowTelescope` and `simpForall'` take Rust closures; their compiled entries wrap the
 //! compiled ones they are given. Safe code over lean-types handles;
@@ -9,13 +9,13 @@
 
 use crate::meta::basic::MetaOps;
 use crate::name;
-use crate::sym::abstract_s::{mk_forall_fvars_s, mk_lambda_fvars_s};
+use crate::sym::abstract_s::mk_lambda_fvars_s;
 use crate::sym::alpha_share_builder::{
     mk_app_s, mk_bvar_s, mk_const_s, mk_forall_s, mk_lambda_s, mk_sort_s, update_forall_s,
 };
 use crate::sym::expr_match::safe::{app_of, spine};
 use crate::sym::infer_type::get_level;
-use crate::sym::instantiate_s::{instantiate_rev_s, instantiate_s};
+use crate::sym::instantiate_s::instantiate_s;
 use crate::sym::simp::lambda::{mk_forall_fvars, mk_lambda_fvars};
 use crate::sym::simp::result::result_get_result_expr;
 use crate::sym::simp::simp_m::{
@@ -58,8 +58,6 @@ name! {
     IMPLIES_CONGR_LEFT = "implies_congr_left",
     IMPLIES_CONGR_RIGHT = "implies_congr_right",
     IMPLIES_CONGR = "implies_congr",
-    FORALL_PROP_CONGR_DOM = "forall_prop_congr_dom",
-    FORALL_PROP_DOMAIN_CONGR = "forall_prop_domain_congr",
     EXISTS_PROP_CONGR_DOM = "exists_prop_congr_dom",
     N_P = "p",
     N_Q = "q",
@@ -718,7 +716,8 @@ pub fn mk_prop_domain_cast_s(s: &mut SymM<'_>, p1: Expr, p2: Expr, h: Expr, a: E
     Ok(r)
 }
 
-/// `simpForall' simpArrow simpBody e`.
+/// `simpForall' simpArrow simpBody e`: an arrow by `simpArrow`; a proposition `∀ x₁ … xₙ, b`
+/// (its leading dependent binders) by one congruence step over `simpBody b`.
 pub fn simp_forall_prime(
     d: &mut SimpM<'_>,
     simp_arrow_fn: &mut dyn FnMut(&mut SimpM<'_>, Expr) -> Res<SResult>,
@@ -728,97 +727,52 @@ pub fn simp_forall_prime(
     if crate::data::vocab::expr::is_arrow(e) {
         simp_arrow_fn(d, e.clone())
     } else if crate::meta::infer_type::is_prop(meta(d), e)? {
-        forall_go(d, simp_body, Vec::new(), e.clone(), false)
+        let n = get_forall_telescope_size(&crate::data::vocab::expr::binding_body_bang(e), 1);
+        crate::sym::simp::simp_m::forall_bounded_telescope(d, e.clone(), n, |d, xs, b| {
+            with_fresh_transient_cache(d, |d| {
+                let b = share_common(sym(d), b)?;
+                forall_main(d, simp_body, &xs, &b)
+            })
+        })
     } else {
         Ok(SResult::rfl(false, false))
     }
 }
 
-/// `simpForall'.under xs k`: `k` with a fresh transient cache under binders.
-fn under<R>(d: &mut SimpM<'_>, xs: &[Expr], k: impl FnOnce(&mut SimpM<'_>) -> Res<R>) -> Res<R> {
-    if xs.is_empty() {
-        k(d)
-    } else {
-        with_fresh_transient_cache(d, k)
+/// `simpForall'.getForallTelescopeSize e n`: `n` plus the number of leading binders of `e` its
+/// body depends on.
+fn get_forall_telescope_size(e: &Expr, n: usize) -> usize {
+    let mut e = e;
+    let mut n = n;
+    while let ExprView::ForallE { body, .. } = e.view() {
+        if !slean_leanobj::loose_bvars::has_loose_bvar_at(body, &Nat::small(0)) {
+            break;
+        }
+        n += 1;
+        e = body;
     }
+    n
 }
 
-/// `simpForall'.close xs e`.
-fn close(d: &mut SimpM<'_>, xs: &[Expr], e: &Expr) -> Res<Expr> {
-    // v4.37 calls `instantiateRevS` unconditionally (it returns a closed term as is), spec 036 FR4.
-    if crate::data::vocab::expr::has_loose_bvars(e) {
-        instantiate_rev_s(sym(d), e, &LArray::from_vec(xs.to_vec()))
-    } else {
-        Ok(e.clone())
-    }
-}
-
-/// `simpForall'.go xs e cd`.
-fn forall_go(
+/// `simpForall'.main xs b`: the result for the body `b` of the telescope `xs` as one for
+/// `∀ xs, b`, propagating the body's context dependency.
+fn forall_main(
     d: &mut SimpM<'_>,
     simp_body: &mut dyn FnMut(&mut SimpM<'_>, Expr) -> Res<SResult>,
-    xs: Vec<Expr>,
-    e: Expr,
-    cd: bool,
+    xs: &[Expr],
+    b: &Expr,
 ) -> Res<SResult> {
-    if let ExprView::ForallE {
-        binder_name,
-        binder_type,
-        body,
-        binder_info,
-    } = e.view()
-        && slean_leanobj::loose_bvars::has_loose_bvar_at(body, &Nat::small(0))
-    {
-        let (n, b) = (binder_name.clone(), body.clone());
-        let dom = close(d, &xs, binder_type)?;
-        let mut cd = cd;
-        if crate::meta::infer_type::is_prop(meta(d), &dom)? {
-            let r = under(d, &xs, |d| simp(d, dom.clone()))?;
-            match r.view() {
-                ResultView::Rfl {
-                    context_dependent, ..
-                } => cd = cd || context_dependent,
-                ResultView::Step {
-                    e_prime: d2,
-                    proof: h,
-                    context_dependent,
-                    ..
-                } => {
-                    let e = close(d, &xs, &e)?;
-                    let r2 = simp_prop_domain(d, simp_body, &e, d2.clone(), h.clone())?;
-                    return mk_congr(d, &xs, &e, &r2, cd || context_dependent);
-                }
-                ResultView::_Phantom(..) => unreachable!(),
-            }
-        }
-        return with_local_decl_s(d, n, binder_info, dom, |d, x| {
-            let mut xs = xs;
-            xs.push(x);
-            forall_go(d, simp_body, xs, b, cd)
-        });
-    }
-    let b = close(d, &xs, &e)?;
-    let r = under(d, &xs, |d| simp_body(d, b.clone()))?;
-    mk_congr(d, &xs, &b, &r, cd)
-}
-
-/// `simpForall'.mkCongr xs b r cd₀`: the result `r` for the body `b` of the telescope `xs`
-/// as one for `∀ xs, b`.
-fn mk_congr(d: &mut SimpM<'_>, xs: &[Expr], b: &Expr, r: &SResult, cd0: bool) -> Res<SResult> {
+    let r = simp_body(d, b.clone())?;
     match r.view() {
         ResultView::Rfl {
             context_dependent, ..
-        } => Ok(mk_rfl_result_cd(cd0 || context_dependent)),
+        } => Ok(mk_rfl_result_cd(context_dependent)),
         ResultView::Step {
             e_prime: b2,
             proof: h,
-            done,
             context_dependent,
+            ..
         } => {
-            let cd = cd0 || context_dependent;
-            if xs.is_empty() {
-                return Ok(SResult::step(b2.clone(), h.clone(), done, cd));
-            }
             let xs = LArray::from_vec(xs.to_vec());
             let h = mk_lambda_fvars(meta(d), &xs, h.clone())?;
             let all = mk_forall_fvars(meta(d), &xs, b2.clone())?;
@@ -830,76 +784,15 @@ fn mk_congr(d: &mut SimpM<'_>, xs: &[Expr], b: &Expr, r: &SResult, cd0: bool) ->
                 e2,
                 mk_app_n(hcongr, vec![lb, lb2, h]),
                 false,
-                cd,
+                context_dependent,
             ))
         }
         ResultView::_Phantom(..) => unreachable!(),
     }
 }
 
-/// `simpForall'.simpPropDomain e p₂ h`: `∀ a : p₁, q a` with `h : p₁ = p₂`, the body
-/// simplified under `a : p₂` with `a` cast back.
-fn simp_prop_domain(
-    d: &mut SimpM<'_>,
-    simp_body: &mut dyn FnMut(&mut SimpM<'_>, Expr) -> Res<SResult>,
-    e: &Expr,
-    p2: Expr,
-    h: Expr,
-) -> Res<SResult> {
-    let ExprView::ForallE {
-        binder_name,
-        binder_type,
-        body,
-        binder_info,
-    } = e.view()
-    else {
-        return crate::sym::simp::simp_m::panic_default(
-            d,
-            "PANIC at _private.Lean.Meta.Sym.Simp.Forall.0.Lean.Meta.Sym.Simp.simpForall'.simpPropDomain Lean.Meta.Sym.Simp.Forall:284:37: unreachable code has been reached",
-        );
-    };
-    let (n, p1, body) = (binder_name.clone(), binder_type.clone(), body.clone());
-    let q1 = Expr::lam(n.clone(), p1.clone(), body.clone(), binder_info);
-    with_local_decl_s(d, n, binder_info, p2.clone(), |d, a| {
-        with_fresh_transient_cache(d, |d| {
-            let h2 = mk_prop_domain_cast_s(sym(d), p1.clone(), p2.clone(), h.clone(), a.clone())?;
-            let b = instantiate_s(sym(d), &body, &LArray::from_vec(vec![h2]))?;
-            let r = simp_body(d, b.clone())?;
-            let xa = LArray::from_vec(vec![a.clone()]);
-            match r.view() {
-                ResultView::Rfl {
-                    context_dependent, ..
-                } => {
-                    let e2 = mk_forall_fvars_s(sym(d), &xa, &b)?;
-                    let proof = mk_app_n(
-                        mk_const(FORALL_PROP_CONGR_DOM.get(), vec![]),
-                        vec![p1.clone(), p2.clone(), h.clone(), q1.clone()],
-                    );
-                    Ok(SResult::step(e2, proof, false, context_dependent))
-                }
-                ResultView::Step {
-                    e_prime: b2,
-                    proof: hb,
-                    context_dependent,
-                    ..
-                } => {
-                    let hb = mk_lambda_fvars(meta(d), &xa, hb.clone())?;
-                    let q2 = mk_lambda_fvars(meta(d), &xa, b2.clone())?;
-                    let e2 = mk_forall_fvars_s(sym(d), &xa, b2)?;
-                    let proof = mk_app_n(
-                        mk_const(FORALL_PROP_DOMAIN_CONGR.get(), vec![]),
-                        vec![p1.clone(), p2.clone(), q1.clone(), q2, h.clone(), hb],
-                    );
-                    Ok(SResult::step(e2, proof, false, context_dependent))
-                }
-                ResultView::_Phantom(..) => unreachable!(),
-            }
-        })
-    })
-}
-
-/// `simpExistsPropDomain e`: the propositional domain of `∃ a : p₁, q a` simplified, the body
-/// left for the simplifier to visit.
+/// `simpExistsPropDomain e` (v4.36.0's, absent from v4.35.0): kept only while grind's port still
+/// imports it.
 #[lean_obj::lean_export("Lean.Meta.Sym.Simp.simpExistsPropDomain", boxed)]
 pub fn simp_exists_prop_domain(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let (ex, args) = spine(&e);
