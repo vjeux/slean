@@ -10,10 +10,10 @@
 //!
 //! The declaration's own terms are decoded from the live objects into its checker's overlay
 //! ([`decode_own`], through slean-kernel's `Worker::check_decoded` and
-//! `Checker::add_inductive_decoded`), and go with the check; the constants slean-kernel builds
+//! `Worker::add_inductive_decoded`), and go with the check; the constants slean-kernel builds
 //! terms with ([`BUILTINS`]) into a slean-term store. Every other constant a
 //! check needs is decoded when the check first needs it ([`Loader`], slean-kernel's `EnvLoader`,
-//! for the evaluation-based checker and for the reference port that checks inductive blocks): its
+//! for the evaluation-based checker and for its block checker, which checks inductive blocks): its
 //! type, value and rules into the checker's overlay, the constants they name left for their own
 //! first use. A constant loaded is then decoded into the store for the checks after it:
 //! an imported one for good, one of this file's for the checks whose environment holds the same
@@ -1680,22 +1680,19 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
                         );
                     }
                     if kind == DeclKind::Inductive || quot {
-                        // spec 014 FR9: the port builds what the block generates, the
-                        // evaluation-based checker deciding on copies of the block's terms.
+                        // spec 014 FR9: the worker's block checker builds what the block
+                        // generates, on the evaluation-based kernel.
                         let mut w =
                             slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
                                 frozen, env_ref, buffers, &loading,
                             );
                         w.set_stack_room(room);
-                        // The port has the room it had alone (spec 014 FR31), not the worker's
-                        // margin for a declaration it takes after the evaluation-based checker.
-                        w.port().set_stack_room(room);
                         w.set_limits(
                             crate::interrupt::heartbeat_budget().map(|h| h as u64),
                             Some(crate::interrupt::cancel_requested),
                         );
                         let r = if quot {
-                            w.port().add_quot()
+                            w.add_quot()
                         } else {
                             w.add_inductive_decoded(|local| {
                                 decode_own_into(d, theorems, local, &depth)
@@ -1731,8 +1728,10 @@ fn check_with(known: &mut Known, env: &Environment, d: &LDecl, kind: DeclKind) -
                         decls
                     });
                     if count {
-                        let (counts, st) = w.take_unfolds();
-                        let named = named_counts(st, &counts);
+                        let mut named = Vec::new();
+                        for (counts, st) in w.take_unfolds() {
+                            named.extend(named_counts(st, &counts));
+                        }
                         UNFOLDS.with(|u| *u.borrow_mut() = Some(named));
                     }
                     (r, Some(w.into_buffers()), None)
@@ -2130,7 +2129,7 @@ fn bring_base<B: TermsMut>(
     skip: FxHashSet<NameId>,
 ) -> Result<FxHashSet<NameId>, Verdict> {
     // spec 014 FR15: the constants the declaration names are loaded when its check first needs one
-    // ([`Loader`], inductive blocks' through slean-kernel's reference port): only the constants
+    // ([`Loader`], inductive blocks' through slean-kernel's block checker): only the constants
     // slean-kernel builds terms with, and those earlier checks loaded, are decoded here, without
     // what they name.
     dec.pending.clear();
@@ -2668,26 +2667,21 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
             b
         });
         let (outcome, buffers) = {
-            // spec 014 FR9: the port builds what the block generates, the evaluation-based
-            // checker deciding on copies of the block's terms.
+            // spec 014 FR9: the worker's block checker builds what the block generates, on the
+            // evaluation-based kernel.
             let mut w = slean_kernel::nbe::Worker::<true, false, Loader<'_>>::with_loader(
                 frozen, &known.env, buffers, &loading,
             );
-            // This thread's own stack: a check that needs more declines. The port uses what is
-            // left but a small buffer for its loader's calls into Lean (spec 014 FR31; Lean's
-            // tests/elab_bench/simp_congr checks a large inductive's auxiliary definitions on a
-            // thread with less than the evaluation-based checker's margin left), not the worker's
-            // margin for a declaration it takes after the evaluation-based checker.
+            // This thread's own stack, but a small buffer for the loader's calls into Lean (spec
+            // 014 FR31): a check that needs more declines.
             let room = crate::interrupt::stack_available().saturating_sub(PORT_STACK_MARGIN);
             w.set_stack_room(room);
-            w.port().set_stack_room(room);
             w.set_limits(
                 crate::interrupt::heartbeat_budget().map(|h| h as u64),
                 Some(crate::interrupt::cancel_requested),
             );
-            // Under diagnostics, both checkers count the definitions they unfold (spec 014 FR15).
+            // Under diagnostics, the worker counts the definitions it unfolds (spec 014 FR15).
             if unfolds {
-                w.port().unfolds = Some(FxHashMap::default());
                 w.count_unfolds();
             }
             // The block's metadata, for the generated constants that hold it (a constructor's type
@@ -2706,16 +2700,19 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
                 ind.expect("an inductive block")
             };
             let r = if kind == DeclKind::Quot {
-                w.port().add_quot()
+                w.add_quot()
             } else {
                 w.add_inductive_decoded(decode)
             };
             let mut counts: Option<Vec<(Name, u64)>> = None;
             if unfolds {
-                let (c, st) = w.take_unfolds();
-                counts = Some(named_counts(st, &c));
+                let mut named = Vec::new();
+                for (c, st) in w.take_unfolds() {
+                    named.extend(named_counts(st, &c));
+                }
+                counts = Some(named);
             }
-            let tc = w.port();
+            let st = w.block_terms();
             let r = if let Some(why) = UNSUPPORTED.with(|c| c.get()) {
                 slean_kernel::tc::decline(why)
             } else {
@@ -2723,7 +2720,7 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
             };
             let outcome = match r {
                 Ok(generated) => {
-                    let mut enc = Enc::new(&tc.st);
+                    let mut enc = Enc::new(st);
                     enc.mdatas = std::mem::take(&mut kvs);
                     enc.kvt = Some(&known.kvt);
                     let mut out = env.clone();
@@ -2743,10 +2740,7 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
                         if kind == DeclKind::Quot {
                             out.mark_quot_initialized_pub();
                         }
-                        if let Some(port) = tc.unfolds.take() {
-                            let port: Vec<(NameId, u64)> = port.into_iter().collect();
-                            let mut all = counts.take().unwrap_or_default();
-                            all.extend(named_counts(&tc.st, &port));
+                        if let Some(all) = counts.take() {
                             out = out.set_diag(&with_unfolds(env, &all));
                         }
                         IndOutcome::Added(out)
@@ -2757,7 +2751,7 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
                 Err(e) if e.failure == slean_kernel::Failure::Reject => {
                     let lean = e.detail.as_deref().and_then(|rej| {
                         let parts = (FxHashMap::default(), std::mem::take(&mut kvs), &known.kvt);
-                        encode_rejection(env, Some(d), &tc.st, &e.msg, rej, parts, None)
+                        encode_rejection(env, Some(d), st, &e.msg, rej, parts, None)
                     });
                     IndOutcome::Rejected(
                         lean.unwrap_or_else(|| crate::exception::other(env, &e.msg)),

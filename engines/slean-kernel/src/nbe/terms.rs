@@ -102,7 +102,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 }
                 // The variable of a binder a check opened, in an exception's terms (its local
                 // context holds it, [`Vk::query_reject`]).
-                None if self.query => {
+                None if self.exceptions => {
                     rb.binders.insert(n.a);
                     self.st.mk_fvar(FVarId(LOCAL_FVAR_BASE + n.a))
                 }
@@ -371,7 +371,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// whose variable is the local `x`, for the local context of an exception.
     #[inline]
     pub(super) fn note_binder(&mut self, x: V, binder: ExprId) {
-        if self.query {
+        if self.exceptions {
             let b = self.ex(binder);
             let i = self.node(x).a;
             self.local_names.insert(i, b.binder_name());

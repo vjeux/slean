@@ -377,7 +377,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     // does not evaluate the value (arena perf/let-fold).
                     let v = self.eval(val, env, sub)?;
                     let x = self.open_local(tv, v);
-                    if self.query {
+                    if self.exceptions {
                         self.local_names.insert(self.node(x).a, n);
                     }
                     let env2 = self.push(env, x);

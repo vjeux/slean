@@ -418,36 +418,6 @@ impl<'a> Checker<'a, Kernel> {
         c.set_loader(loading);
         c
     }
-
-    /// The declarations `decode` writes into this checker's overlay (at orders 1.., index 0 never
-    /// checked), checked one after another by the reference port alone: the check whose rejection
-    /// the bridge reports as Lean's kernel does (spec 014 FR31).
-    pub fn check_own_decoded(
-        &mut self,
-        decode: impl FnOnce(&mut Local<'a>) -> Vec<ExportDecl>,
-    ) -> R<()> {
-        let decls = decode(&mut self.st);
-        self.set_own(&decls);
-        let mut r = Ok(());
-        for k in 1..decls.len() {
-            r = crate::check_decl(self, &decls, k);
-            if r.is_err() {
-                break;
-            }
-        }
-        self.clear_own();
-        r
-    }
-
-    /// [`Checker::add_inductive`] of the block `decode` writes into this checker's overlay (its
-    /// terms dropped with the session; spec 014 FR15).
-    pub fn add_inductive_decoded(
-        &mut self,
-        decode: impl FnOnce(&mut Local<'a>) -> crate::inductive::IndDecl,
-    ) -> R<Vec<ConstantInfo>> {
-        let d = decode(&mut self.st);
-        self.add_inductive(&d)
-    }
 }
 
 impl<'a, C: ReduceCtx> Checker<'a, C> {
@@ -647,14 +617,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.failure.clear();
     }
 
-    /// Clears the caches whose entries depend on the declaration being checked.
-    pub fn begin_declaration(&mut self, lparams: Option<Vec<NameId>>, safety: DefinitionSafety) {
-        self.infer_cache[0].clear();
-        self.lparams = lparams;
-        self.safety = safety;
-        self.eager_reduce = false;
-    }
-
     // -----------------------------------------------------------------------------
     // Environment access
     // -----------------------------------------------------------------------------
@@ -790,47 +752,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         match self.st.expr_view(f) {
             ExprView::Const(n, _) => self.ensure(n),
             _ => Ok(()),
-        }
-    }
-
-    /// Holds the declarations `1..` of `decls`, decoded into this session's overlay, as the
-    /// check's own constants, each at its order.
-    pub(crate) fn set_own(&mut self, decls: &[ExportDecl]) {
-        self.own_consts.clear();
-        for (k, d) in decls.iter().enumerate().skip(1) {
-            for c in crate::loader::constants_of(d) {
-                // The anonymous name never resolves (spec 014 FR20, [`crate::Env::add`]).
-                if c.name() != NameId::ANONYMOUS {
-                    self.own_consts.insert(c.name(), (Rc::new(c), k as u32));
-                }
-            }
-        }
-    }
-
-    /// Forgets the own constants of the last [`Checker::set_own`].
-    pub(crate) fn clear_own(&mut self) {
-        self.own_consts.clear();
-    }
-
-    /// The constant named `n` among the check's own constants or the environment's, whatever
-    /// its order.
-    pub(crate) fn own_or_env(&self, n: NameId) -> Option<ConstantInfo> {
-        match self.own_consts.get(&n) {
-            Some((c, _)) => Some((**c).clone()),
-            None => self.env.get(n).map(|e| e.info.clone()),
-        }
-    }
-
-    /// `r` as a verdict: with a loader, a rejection after a lookup no load answered is a
-    /// decline. Clears the mark.
-    pub(crate) fn loaded_verdict<T>(&self, r: R<T>) -> R<T> {
-        let missed = self.missed.replace(false);
-        match r {
-            Err(mut e) if missed && e.failure != Failure::Decline => {
-                e.failure = Failure::Decline;
-                Err(e)
-            }
-            r => r,
         }
     }
 
@@ -1280,23 +1201,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         Ok(())
     }
 
-    /// Where Lean's kernel makes a new `type_checker` (`add_inductive_fn::tc()`, the final checks of
-    /// `add_inductive`), its caches start empty: with unfoldings counted, so do these, and the counts
-    /// under `diagnostics` are Lean's (spec 014 FR15). Otherwise they stay, as they change no verdict.
-    pub fn fresh_for_counts(&mut self) {
-        if self.unfolds.is_none() {
-            return;
-        }
-        for c in &mut self.infer_cache {
-            c.clear();
-        }
-        self.whnf_core_cache.clear();
-        self.whnf_cache.clear();
-        self.unfold_cache.clear();
-        self.success.clear();
-        self.failure.clear();
-    }
-
     /// Declares that the current thread's stack has `bytes` of room left for this
     /// checker; deeper recursion declines instead of overflowing.
     pub fn set_stack_room(&mut self, bytes: usize) {
@@ -1318,15 +1222,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// parameters (`check`).
     pub fn check(&mut self, e: ExprId, lparams: &[NameId]) -> R<ExprId> {
         let saved = self.lparams.replace(lparams.to_vec());
-        let r = self.infer_core(e, false);
-        self.lparams = saved;
-        r
-    }
-
-    /// `check_ignore_undefined_universes` (`Kernel.check`, spec 014 FR29): checks `e` and returns its
-    /// type, with every universe parameter allowed.
-    pub fn check_ignore_undefined_universes(&mut self, e: ExprId) -> R<ExprId> {
-        let saved = self.lparams.take();
         let r = self.infer_core(e, false);
         self.lparams = saved;
         r
@@ -2308,20 +2203,6 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
         let i = mk_val.num_params as usize + idx as usize;
         Ok(args.get(i).copied())
-    }
-
-    /// The result of a check, with a rejection reached after a theorem's value could not be
-    /// loaded (and so was not unfolded) made a decline: Lean's kernel may have unfolded it, and
-    /// leaving a constant folded can only lose definitional equalities (spec 014 FR15).
-    pub(crate) fn settle<T>(&mut self, r: R<T>) -> R<T> {
-        let missing = std::mem::take(&mut self.value_missing);
-        let r = self.loaded_verdict(r);
-        match r {
-            Err(e) if missing && e.failure == Failure::Reject => {
-                decline("the value of a theorem is not available")
-            }
-            r => r,
-        }
     }
 
     /// `is_delta`: the definition or theorem at the head of `e`, if it can be unfolded.

@@ -128,7 +128,13 @@ fn a_check_declines_past_its_step_budget_or_when_cancelled() {
             .spawn(move || {
                 let ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
                 let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
-                let mut w = slean_kernel::nbe::Worker::<false>::new(&ex.store, &env);
+                let holding = slean_kernel::Loading::new(slean_kernel::NoLoader);
+                let mut w = slean_kernel::nbe::Worker::<false>::with_loader(
+                    &ex.store,
+                    &env,
+                    slean_kernel::nbe::Buffers::new(),
+                    &holding,
+                );
                 w.set_stack_room(512 << 20);
                 w.set_limits(steps, cancel);
                 (0..ex.decls.len())
@@ -200,7 +206,13 @@ fn a_term_nested_past_the_stack_is_declined() {
                 let text = deep_chain(n);
                 let ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
                 let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
-                let mut w = slean_kernel::nbe::Worker::<false>::new(&ex.store, &env);
+                let holding = slean_kernel::Loading::new(slean_kernel::NoLoader);
+                let mut w = slean_kernel::nbe::Worker::<false>::with_loader(
+                    &ex.store,
+                    &env,
+                    slean_kernel::nbe::Buffers::new(),
+                    &holding,
+                );
                 w.set_stack_room(64 << 20);
                 (0..ex.decls.len())
                     .map(|k| w.check(&ex.decls, k).map_err(|e| (e.failure, e.msg)))
@@ -231,8 +243,19 @@ fn flat_and_table_reads_give_the_same_verdicts() {
                 let ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
                 assert!(ex.store.expr_table().flat().is_some(), "one block");
                 let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
-                let mut flat = slean_kernel::nbe::Worker::<false, true>::new(&ex.store, &env);
-                let mut table = slean_kernel::nbe::Worker::<false, false>::new(&ex.store, &env);
+                let holding = slean_kernel::Loading::new(slean_kernel::NoLoader);
+                let mut flat = slean_kernel::nbe::Worker::<false, true>::with_loader(
+                    &ex.store,
+                    &env,
+                    slean_kernel::nbe::Buffers::new(),
+                    &holding,
+                );
+                let mut table = slean_kernel::nbe::Worker::<false, false>::with_loader(
+                    &ex.store,
+                    &env,
+                    slean_kernel::nbe::Buffers::new(),
+                    &holding,
+                );
                 flat.set_stack_room(64 << 20);
                 table.set_stack_room(64 << 20);
                 let n = ex.decls.len();

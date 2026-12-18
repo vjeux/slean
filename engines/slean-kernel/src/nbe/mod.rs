@@ -42,6 +42,7 @@ mod closed;
 mod conv;
 mod decl;
 pub(crate) use decl::decl_terms;
+mod block;
 mod derive;
 mod eval;
 mod heavy;
@@ -121,7 +122,7 @@ pub(crate) struct Stats {
     pub def_eq_misses: u64,
     pub unfolds: u64,
     pub sessions: u64,
-    /// Declarations the reference port checked, and the nanoseconds it took.
+    /// Declarations the block checker checked, and the nanoseconds it took.
     pub ref_decls: u64,
     pub ref_ns: u64,
     /// Instantiations of closures, and those answered by the instantiation cache.
@@ -530,24 +531,12 @@ pub(crate) struct Vk<
     /// none): an inductive block's constructor types see its types, not its constructors
     /// or recursors.
     block_types: u32,
-    /// The order of the inductive block the reference port is checking
-    /// ([`crate::inductive::BlockChecker`]).
-    block: u32,
     /// An unsafe or partial definition and the definitions of its block, visible while its
-    /// value is checked (Lean's `add_mutual`; spec 014 FR15).
+    /// value is checked (Lean's `add_mutual`; spec 014 FR15), and the constants an inductive
+    /// block declared so far, while it is checked ([`block::BlockTc`]).
     block_defs: smallvec::SmallVec<[NameId; 4]>,
     /// The safety mode of the declaration being checked: which constants its terms may use.
     safety: DefinitionSafety,
-    /// The safety mode of the inductive block the reference port is checking.
-    block_safety: DefinitionSafety,
-    /// Copies of the reference port's terms in this checker's overlay (spec 014 FR9), made in
-    /// session `copied_in`.
-    copier: crate::copy::Copier,
-    copied_in: u64,
-    /// The block the reference port is checking and the constants it generated, as the port has
-    /// them: where the environment does not hold the block (a loader's check), they are this
-    /// check's own constants, declared again after a session reset.
-    port_block: Option<(crate::inductive::IndDecl, Vec<ConstantInfo>)>,
     /// Bumped by a use of a constant only the declaration's safety mode or block allows: a
     /// check that made one holds for that declaration alone.
     mode_uses: u64,
@@ -672,6 +661,9 @@ pub(crate) struct Vk<
     local_bis: FxHashMap<u32, BinderInfo>,
     /// A query's read-back state while it runs ([`Vk::answer`]), for the terms of its exceptions.
     query_rb: Option<terms::ReadBack>,
+    /// Whether rejections carry Lean's exceptions (spec 014 FR31): in a query, and in an inductive
+    /// block's checks ([`block::BlockTc`]), whose binders' names are kept for them.
+    exceptions: bool,
     /// Bumped when a check depends on the universe parameters in scope.
     scoped: u64,
     /// Lean's `eager_reduce` mode (an argument `eagerReduce _ _` is being checked).
@@ -952,6 +944,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     Vk<'a, OVERLAY, FLAT, L>
 {
     /// A worker for the declarations of `env`, whose terms are in `base`.
+    #[cfg(test)]
     pub fn new(base: &'a Frozen, env: &'a Env) -> Vk<'a, OVERLAY, FLAT, L> {
         Self::with_buffers(base, env, Buffers::new())
     }
@@ -978,7 +971,6 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             env,
             limit: u32::MAX,
             block_types: u32::MAX,
-            block: u32::MAX,
             names,
             vals: b.vals,
             memo: b.memo,
@@ -1042,12 +1034,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             local_names: FxHashMap::default(),
             local_bis: FxHashMap::default(),
             query_rb: None,
+            exceptions: false,
             block_defs: smallvec::SmallVec::new(),
             safety: DefinitionSafety::Safe,
-            block_safety: DefinitionSafety::Safe,
-            copier: crate::copy::Copier::default(),
-            copied_in: u64::MAX,
-            port_block: None,
             mode_uses: 0,
             scoped: 0,
             eager: false,
@@ -1125,14 +1114,22 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             self.st.clear();
         }
         self.names = Names::new(&mut self.st);
-        if L::LOADS {
-            // Loaded constants' terms were overlay terms.
+        if L::LOADS || OVERLAY {
+            // Loaded constants' and own constants' terms were overlay terms.
             self.loaded_consts.clear();
             self.related_done.clear();
             self.own_consts.clear();
         }
         self.start_session();
         self.heavy_release();
+    }
+
+    /// Drops every value and memo, keeping the overlay's terms (an inductive block's, which the
+    /// constants it replaces for its nested occurrences must not be cached across, spec 014 FR9).
+    pub(super) fn forget_values(&mut self) {
+        stat!(self.sessions);
+        self.epoch += 1;
+        self.start_session();
     }
 
     fn start_session(&mut self) {
@@ -1699,7 +1696,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// The constant named `n`, if visible.
     #[inline]
     fn decl(&self, n: NameId) -> Option<&'a ConstantInfo> {
-        if L::LOADS
+        if (L::LOADS || OVERLAY)
             && !self.own_consts.is_empty()
             && let Some(&(c, order)) = self.own_consts.get(&n)
         {
@@ -1746,7 +1743,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
 
     /// Constant `n`, whatever its order: the check's own, the environment's or a loaded one.
     fn decl_any(&self, n: NameId) -> Option<&'a ConstantInfo> {
-        if L::LOADS
+        if (L::LOADS || OVERLAY)
             && let Some(&(c, _)) = self.own_consts.get(&n)
         {
             return Some(c);

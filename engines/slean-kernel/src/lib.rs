@@ -21,7 +21,6 @@
 
 pub mod alloc;
 pub mod builtins;
-mod copy;
 pub mod ctx;
 mod decl;
 pub mod env;
@@ -142,46 +141,6 @@ fn check_quot_names(store: &Frozen, env: &Env) -> Result<(), CheckError> {
         }
     }
     Ok(())
-}
-
-/// Checks declaration `k` of an export with `tc`, whose environment holds the whole
-/// export.
-pub fn check_decl(tc: &mut Checker<'_>, decls: &[ExportDecl], k: usize) -> R<()> {
-    decline_if_too_deep(&tc.st, &decls[k])?;
-    tc.limit = k as u32;
-    match &decls[k] {
-        ExportDecl::Constant(c) => {
-            let mut block = Vec::new();
-            if let ConstantInfo::Defn(d) = c
-                && d.safety != DefinitionSafety::Safe
-            {
-                for &n in &d.all {
-                    if n == d.cval.name {
-                        continue;
-                    }
-                    let Some(m) = tc.own_or_env(n) else {
-                        continue;
-                    };
-                    // Lean adds a mutual block at once (`add_mutual`): definitions of the same
-                    // safety and universe parameters, of that block (spec 014 FR20). Any other name
-                    // of `all` is not of the block: the kernel does not read `all` (Lean's replay
-                    // adds each definition alone), and Mathlib's `compile_inductive` gives its
-                    // partial definitions their inductive types' `all`.
-                    if let ConstantInfo::Defn(md) = &m
-                        && md.safety == d.safety
-                        && md.cval.level_params == d.cval.level_params
-                        && md.all == d.all
-                    {
-                        block.push(m);
-                    }
-                }
-            }
-            tc.check_constant(c, &block)
-        }
-        ExportDecl::Inductive { types, ctors, recs } => {
-            tc.check_inductive_block(types, ctors, recs)
-        }
-    }
 }
 
 /// What [`nbe::check_export_nbe`] checks and measures.
