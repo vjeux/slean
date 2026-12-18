@@ -7,7 +7,6 @@ pub mod kinds {}
 
 pub mod basic;
 pub mod eq_unfold;
-pub mod eqns;
 pub mod eqns_utils;
 pub mod fixed_params;
 pub mod main;

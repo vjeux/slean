@@ -1360,7 +1360,6 @@ Lean.Meta.Sym.Arith.MonadRing
 Lean.Meta.Sym.Arith.MonadSemiring
 Lean.Meta.Sym.Arith.NormM.Context
 Lean.Meta.Sym.Arith.NormM.State
-Lean.Meta.Sym.Arith.Order
 Lean.Meta.Sym.Arith.PolyConfig
 Lean.Meta.Sym.Arith.RelKind
 Lean.Meta.Sym.Arith.Ring
@@ -1393,7 +1392,6 @@ Lean.Meta.Sym.ProofInstInfo
 Lean.Meta.Sym.SharedExprs
 Lean.Meta.Sym.Simp.Config
 Lean.Meta.Sym.Simp.Context
-Lean.Meta.Sym.Simp.DeclTheoremNames
 Lean.Meta.Sym.Simp.DischargeResult
 Lean.Meta.Sym.Simp.EvalStepConfig
 Lean.Meta.Sym.Simp.Methods
@@ -1422,8 +1420,6 @@ Lean.Meta.Tactic.BVDecide.CounterExample
 Lean.Meta.Tactic.BVDecide.External.SatOptions
 Lean.Meta.Tactic.BVDecide.External.SolverResult
 Lean.Meta.Tactic.BVDecide.External.TimedOut
-Lean.Meta.Tactic.BVDecide.FunAtom
-Lean.Meta.Tactic.BVDecide.FunState
 Lean.Meta.Tactic.BVDecide.LemmaState
 Lean.Meta.Tactic.BVDecide.Normalize.DSimpCacheId
 Lean.Meta.Tactic.BVDecide.Normalize.Hyp
@@ -1447,7 +1443,6 @@ Lean.Meta.Tactic.BVDecide.Result
 Lean.Meta.Tactic.BVDecide.SatAtBVLogical
 Lean.Meta.Tactic.BVDecide.State
 Lean.Meta.Tactic.BVDecide.TacticContext
-Lean.Meta.Tactic.BVDecide.TheoryState
 Lean.Meta.Tactic.Backtrack.BacktrackConfig
 Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs
 Lean.Meta.Tactic.Cbv.CbvEvalEntry
@@ -1974,8 +1969,6 @@ _private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.AccLevelState
 _private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.AddAndFinalizeContext
 _private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.FinalizeContext
 _private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.ResultingUniverseResult
-_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypes
-_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypesKey
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.CtorHeaderResult
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedField
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedFieldVal

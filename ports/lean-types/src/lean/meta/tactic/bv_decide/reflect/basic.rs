@@ -14,19 +14,6 @@ pub struct Context {
     hypotheses: lean_obj::LArray<crate::lean::meta::tactic::bv_decide::normalize::basic::Hyp>,
 }
 
-#[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.FunAtom")]
-pub struct FunAtom {
-    fun_expr: crate::lean::expr::Expr,
-    is_bool_atom: bool,
-}
-
-#[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.FunState")]
-pub struct FunState {
-    atoms: lean_obj::LArray<FunAtom>,
-    masks: lean_obj::LArray<lean_obj::LArray<crate::Boxed<bool>>>,
-    patterns: lean_obj::LArray<crate::lean::expr::Expr>,
-}
-
 #[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.LemmaState")]
 pub struct LemmaState {
     lemmas: lean_obj::LArray<SatAtBVLogical>,
@@ -96,22 +83,14 @@ pub struct State {
     >,
 }
 
-#[lean_obj::lean_struct("Lean.Meta.Tactic.BVDecide.TheoryState", trivial)]
-pub struct TheoryState {
-    fun_state: FunState,
-}
-
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Atom;
     pub struct Context;
-    pub struct FunAtom;
-    pub struct FunState;
     pub struct LemmaState;
     pub struct ReifiedBVExpr;
     pub struct ReifiedBVLogical;
     pub struct ReifiedBVPred;
     pub struct SatAtBVLogical;
     pub struct State;
-    pub struct TheoryState;
 }

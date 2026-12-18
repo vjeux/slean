@@ -43,38 +43,6 @@ pub struct CommSemiring {
     to_q_fn_q: crate::Option<crate::lean::expr::Expr>,
 }
 
-#[lean_obj::lean_struct("Lean.Meta.Sym.Arith.Order")]
-#[derive(LeanInhabited)]
-#[lean(default = <Order as OrderApi>::mk(lean_obj::Nat::from_u64(0), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::level::Level as crate::derive::Inhabited>::default_value(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::Nat> as crate::OptionApi<_>>::none(), false, <crate::Option<lean_obj::Nat> as crate::OptionApi<_>>::none(), true, <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none()))]
-pub struct Order {
-    id: lean_obj::Nat,
-    r#type: crate::lean::expr::Expr,
-    u: crate::lean::level::Level,
-    is_preorder_inst: crate::lean::expr::Expr,
-    le_inst: crate::lean::expr::Expr,
-    #[lean("ltInst?")]
-    lt_inst_q: crate::Option<crate::lean::expr::Expr>,
-    #[lean("isPartialInst?")]
-    is_partial_inst_q: crate::Option<crate::lean::expr::Expr>,
-    #[lean("isLinearPreInst?")]
-    is_linear_pre_inst_q: crate::Option<crate::lean::expr::Expr>,
-    #[lean("lawfulOrderLTInst?")]
-    lawful_order_lt_inst_q: crate::Option<crate::lean::expr::Expr>,
-    #[lean("ringId?")]
-    ring_id_q: crate::Option<lean_obj::Nat>,
-    is_comm_ring: bool,
-    #[lean("semiringId?")]
-    semiring_id_q: crate::Option<lean_obj::Nat>,
-    is_comm_semiring: bool,
-    #[lean("ringInst?")]
-    ring_inst_q: crate::Option<crate::lean::expr::Expr>,
-    #[lean("orderedRingInst?")]
-    ordered_ring_inst_q: crate::Option<crate::lean::expr::Expr>,
-    le_fn: crate::lean::expr::Expr,
-    #[lean("ltFn?")]
-    lt_fn_q: crate::Option<crate::lean::expr::Expr>,
-}
-
 #[lean_obj::lean_struct("Lean.Meta.Sym.Arith.Ring")]
 #[derive(LeanInhabited)]
 #[lean(default = <crate::lean::meta::sym::arith::types::Ring as crate::lean::meta::sym::arith::types::RingApi>::mk(lean_obj::Nat::from_u64(0), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::level::Level as crate::derive::Inhabited>::default_value(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::Option<crate::Prod<crate::lean::expr::Expr, lean_obj::Nat>> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none()))]
@@ -139,7 +107,6 @@ pub mod kinds {
     pub struct ClassifyResult;
     pub struct CommRing;
     pub struct CommSemiring;
-    pub struct Order;
     pub struct Ring;
     pub struct Semiring;
     pub struct State;
