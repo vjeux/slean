@@ -14,14 +14,12 @@ type IoResult<T> = Result<T, lean_types::init::system::io_error::Error>;
 
 lean_obj::import! {
     pap fn name_set_insert_pap() -> Closure = "l_Lean_NameSet_insert" / 2;
-    /// `homoSourceTypesExt`'s `exportEntry` (`initFn._lam_0`).
-    pap fn source_export_pap() -> Closure = "l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Homo_1405043254____hygCtx___hyg_2____boxed" / 2;
-    /// The extensions' `finalizeImport := id` (`initFn._lam_1`, shared by `homoPredExt`).
-    pap fn finalize_id_pap() -> Closure = "l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn___lam__1_00___x40_Lean_Meta_Tactic_Grind_Homo_1405043254____hygCtx___hyg_2____boxed" / 1;
-    /// `homoPredExt`'s `addEntry` (`initFn._lam_0`).
-    pap fn pred_add_entry_pap() -> Closure = "l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Homo_2929944344____hygCtx___hyg_2_" / 2;
-    /// `homoPredExt`'s `exportEntry` (`initFn._lam_1`).
-    pap fn pred_export_pap() -> Closure = "l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn___lam__1_00___x40_Lean_Meta_Tactic_Grind_Homo_2929944344____hygCtx___hyg_2____boxed" / 2;
+    /// The extensions' `finalizeImport := id` (`initFn._lam_0`, shared by `homoPredExt`).
+    pap fn finalize_id_pap() -> Closure = "l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Homo_1405043254____hygCtx___hyg_2____boxed" / 1;
+    /// The extensions' default `exportEntry?` (`initFn._lam_2`, shared by `homoPredExt`).
+    pap fn export_pap() -> Closure = "l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn___lam__2_00___x40_Lean_Meta_Tactic_Grind_Homo_1405043254____hygCtx___hyg_2____boxed" / 2;
+    /// `homoPredExt`'s `addEntry` (`initFn._lam_2`).
+    pap fn pred_add_entry_pap() -> Closure = "l___private_Lean_Meta_Tactic_Grind_Homo_0__Lean_Meta_Grind_initFn___lam__2_00___x40_Lean_Meta_Tactic_Grind_Homo_2929944344____hygCtx___hyg_2_" / 2;
 }
 
 /// `builtin_initialize homoExt : Sym.Simp.SymSimpExtension ← Sym.Simp.mkSymSimpExt`: its
@@ -37,14 +35,15 @@ pub fn init_fn_homo_ext() -> IoResult<Obj> {
 
 /// `registerSimpleScopedEnvExtension { name := decl_name%, addEntry, initial }`: the descriptor's
 /// other fields their defaults (`finalizeImport := id`, every `.olean` level exporting the entry,
-/// no `entryDecl?`, `trackGen`/`logWrites` false).
-fn register(ext: &str, add_entry: Closure, initial: Obj, export: Closure) -> IoResult<Obj> {
+/// no `entryDecl?`, `trackGen`/`logWrites` false, and `addImportedEntry`/`importGlobals` from
+/// `addEntry`).
+fn register(ext: &str, add_entry: Closure, initial: Obj) -> IoResult<Obj> {
     let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<Obj, Obj>(
         name(&["Lean", "Meta", "Grind", ext]),
         add_entry.into_obj(),
         initial,
         finalize_id_pap().into_obj(),
-        export.into_obj(),
+        export_pap().into_obj(),
         false,
         false,
         lean_types::Option::none(),
@@ -66,12 +65,7 @@ pub fn init_fn_homo_source_types_ext() -> IoResult<Obj> {
         .get()
         .clone()
         .into_obj();
-    register(
-        "homoSourceTypesExt",
-        name_set_insert_pap(),
-        initial,
-        source_export_pap(),
-    )
+    register("homoSourceTypesExt", name_set_insert_pap(), initial)
 }
 
 /// `builtin_initialize homoPredExt : SimpleScopedEnvExtension (Name × HomoPredTheorem)
@@ -84,13 +78,13 @@ pub fn init_fn_homo_source_types_ext() -> IoResult<Obj> {
 )]
 pub fn init_fn_homo_pred_ext() -> IoResult<Obj> {
     let leaf = Obj::boxed(1);
-    register("homoPredExt", pred_add_entry_pap(), leaf, pred_export_pap())
+    register("homoPredExt", pred_add_entry_pap(), leaf)
 }
 
-/// The default `exportEntry`: the entry at every `.olean` level (`initFn._lam_0` of
-/// `homoSourceTypesExt`, `initFn._lam_1` of `homoPredExt`).
+/// The default `exportEntry?`: the entry at every `.olean` level (`initFn._lam_2`, shared by
+/// `homoPredExt`).
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Homo.0.Lean.Meta.Grind.initFn._lam_0._@.Lean.Meta.Tactic.Grind.Homo.1405043254._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.Grind.Homo.0.Lean.Meta.Grind.initFn._lam_2._@.Lean.Meta.Tactic.Grind.Homo.1405043254._hygCtx._hyg.2",
     boxed
 )]
 pub fn export_entry(_env: &Obj, e: Obj) -> Obj {
@@ -99,9 +93,9 @@ pub fn export_entry(_env: &Obj, e: Obj) -> Obj {
     OLeanEntries::<lean_types::Option<Obj>>::mk(some.clone(), some.clone(), some).into_obj()
 }
 
-/// `finalizeImport := id` (`initFn._lam_1` of `homoSourceTypesExt`).
+/// `finalizeImport := id` (`initFn._lam_0`, shared by `homoPredExt`).
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Homo.0.Lean.Meta.Grind.initFn._lam_1._@.Lean.Meta.Tactic.Grind.Homo.1405043254._hygCtx._hyg.2",
+    "_private.Lean.Meta.Tactic.Grind.Homo.0.Lean.Meta.Grind.initFn._lam_0._@.Lean.Meta.Tactic.Grind.Homo.1405043254._hygCtx._hyg.2",
     boxed
 )]
 pub fn finalize_import_id(s: &Obj) -> Obj {
@@ -109,9 +103,9 @@ pub fn finalize_import_id(s: &Obj) -> Obj {
 }
 
 /// `homoPredExt`'s `addEntry s (key, thm) := s.insert key (thm :: (s.find? key).getD [])`
-/// (`initFn._lam_0`).
+/// (`initFn._lam_2`).
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Homo.0.Lean.Meta.Grind.initFn._lam_0._@.Lean.Meta.Tactic.Grind.Homo.2929944344._hygCtx._hyg.2"
+    "_private.Lean.Meta.Tactic.Grind.Homo.0.Lean.Meta.Grind.initFn._lam_2._@.Lean.Meta.Tactic.Grind.Homo.2929944344._hygCtx._hyg.2"
 )]
 pub fn pred_add_entry(s: Obj, entry: Obj) -> Obj {
     use lean_types::containers::ListApi as _;
@@ -129,13 +123,4 @@ pub fn pred_add_entry(s: Obj, entry: Obj) -> Obj {
         ::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(thms)),
     )
     .into_obj()
-}
-
-/// `homoPredExt`'s `exportEntry` (`initFn._lam_1`): the default, as `export_entry`.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Homo.0.Lean.Meta.Grind.initFn._lam_1._@.Lean.Meta.Tactic.Grind.Homo.2929944344._hygCtx._hyg.2",
-    boxed
-)]
-pub fn pred_export_entry(env: &Obj, e: Obj) -> Obj {
-    export_entry(env, e)
 }
