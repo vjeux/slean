@@ -19,9 +19,9 @@ lean_obj::global! {
 lean_obj::import! {
     /// The `add` lambda over `testDriverAttr.attr.add`: the deprecation warning at the syntax,
     /// then `add decl stx attrKind`.
-    pap fn test_runner_add(add: Obj) -> lean_obj::closure::Closure = "l___private_Lake_DSL_Attributes_0__Lake_initFn___lam__0_00___x40_Lake_DSL_Attributes_945171751____hygCtx___hyg_2____boxed" / 7;
+    pap fn test_runner_add(add: Obj) -> lean_obj::closure::Closure = "l___private_Lake_DSL_Attributes_0__Lake_initFn___lam__0_00___x40_Lake_DSL_Attributes_4284851756____hygCtx___hyg_2____boxed" / 7;
     /// The `erase` lambda over `testDriverAttr.attr.erase`.
-    pap fn test_runner_erase(erase: Obj) -> lean_obj::closure::Closure = "l___private_Lake_DSL_Attributes_0__Lake_initFn___lam__1_00___x40_Lake_DSL_Attributes_945171751____hygCtx___hyg_2____boxed" / 5;
+    pap fn test_runner_erase(erase: Obj) -> lean_obj::closure::Closure = "l___private_Lake_DSL_Attributes_0__Lake_initFn___lam__1_00___x40_Lake_DSL_Attributes_4284851756____hygCtx___hyg_2____boxed" / 5;
 }
 
 /// Field `i` of a constructor object.
@@ -35,7 +35,7 @@ fn field(o: &Obj, i: usize) -> &Obj {
 /// deprecated, use @[test_driver] instead" and then adds `@[test_driver]`, and whose `erase` erases
 /// it. Its `ref` is the initFn's own name.
 #[lean_obj::lean_export(
-    "_private.Lake.DSL.Attributes.0.Lake.initFn._@.Lake.DSL.Attributes.945171751._hygCtx._hyg.2",
+    "_private.Lake.DSL.Attributes.0.Lake.initFn._@.Lake.DSL.Attributes.4284851756._hygCtx._hyg.2",
     io,
     boxed,
     types(ret = "()")
@@ -51,7 +51,7 @@ pub fn init_fn_test_runner() -> Result<Obj, IoError> {
     let r = slean_lean::core::rt::names::hygienic_private_name(
         &["Lake", "DSL", "Attributes"],
         &["Lake", "initFn"],
-        945171751,
+        4284851756,
         2,
     );
     let name = crate::dsl::quote::name("test_runner");
@@ -79,7 +79,7 @@ pub fn init_fn_test_runner() -> Result<Obj, IoError> {
 /// deprecated, use @[test_driver] instead" logged at the syntax, then
 /// `testDriverAttr.attr.add decl stx attrKind`.
 #[lean_obj::lean_export(
-    "_private.Lake.DSL.Attributes.0.Lake.initFn._lam_0._@.Lake.DSL.Attributes.945171751._hygCtx._hyg.2",
+    "_private.Lake.DSL.Attributes.0.Lake.initFn._lam_0._@.Lake.DSL.Attributes.4284851756._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
@@ -104,7 +104,7 @@ pub fn test_runner_add_lam(
 
 /// `initFn._lam_1 erase decl` (`test_runner`'s `erase`): `testDriverAttr.attr.erase decl`.
 #[lean_obj::lean_export(
-    "_private.Lake.DSL.Attributes.0.Lake.initFn._lam_1._@.Lake.DSL.Attributes.945171751._hygCtx._hyg.2",
+    "_private.Lake.DSL.Attributes.0.Lake.initFn._lam_1._@.Lake.DSL.Attributes.4284851756._hygCtx._hyg.2",
     via = "Lean.Core.CoreM",
     boxed
 )]
