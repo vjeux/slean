@@ -24,12 +24,7 @@ pub fn mk_already_exists_file(filename: LString, os_code: u32, details: LString)
 }
 
 /// `IO.Error.mkEofError` (`@[export lean_mk_io_error_eof]`).
-#[lean_obj::lean_export(
-    "IO.Error.mkEofError",
-    symbol = "lean_mk_io_error_eof",
-    red_arg(void),
-    red_arg_boxed
-)]
+#[lean_obj::lean_export("IO.Error.mkEofError", symbol = "lean_mk_io_error_eof")]
 pub fn mk_eof_error(_unit: lean_obj::Obj) -> Error {
     Error::unexpected_eof()
 }

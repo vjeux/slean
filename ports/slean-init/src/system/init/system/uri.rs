@@ -117,8 +117,8 @@ fn escape(s: &str) -> String {
 }
 
 /// `System.Uri.escapeUri uri`: each character through `uriEscapeAsciiChar`.
-#[lean_obj::lean_export("System.Uri.escapeUri", boxed)]
-pub fn escape_uri(uri: &LString) -> LString {
+#[lean_obj::lean_export("System.Uri.escapeUri")]
+pub fn escape_uri(uri: LString) -> LString {
     LString::new(&escape(uri.as_str()))
 }
 

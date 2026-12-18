@@ -1,32 +1,23 @@
 //! Port of `Lean.LibrarySuggestions.Basic` (`src/Lean/LibrarySuggestions/Basic.lean`): the
 //! relevant constants of an expression (instance arguments and proofs skipped), the `Selector`
 //! combinators, the deny lists, the trivial, random and current-file selectors, the registered
-//! selector and the `suggestions` tactic. The fold's state (`State`: visited pointers, visited
-//! constants, the heads' argument kinds) is plain Rust data here (spec 002 FR6).
+//! selector and the `suggestions` tactic (Lean v4.34.1). The fold's state (`State`: visited
+//! pointers and visited constants) is plain Rust data here (spec 002 FR6).
 
 use crate::meta::basic::{LocalDeclExt, MetaOps};
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, Nat, Obj, Value};
-use lean_types::init::meta_types::TransparencyMode;
 use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
-use lean_types::lean::library_suggestions::basic::ArgKind;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
-use lean_types::{Boxed, BoxedApi};
 use slean_rt::containers::TreeSetExt as _;
 use std::collections::{HashMap, HashSet};
 
 type R<T> = Result<T, Exception>;
 
-fn expr_hash(e: &Expr) -> u64 {
-    <lean_types::lean::expr::kinds::Expr as lean_obj::HashEq>::lean_hash(e.as_obj())
-}
-fn expr_beq(a: &Expr, b: &Expr) -> bool {
-    <lean_types::lean::expr::kinds::Expr as lean_obj::HashEq>::lean_beq(a.as_obj(), b.as_obj())
-}
 fn name_hash(n: &Name) -> u64 {
     <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_hash(n.as_obj())
 }
@@ -34,124 +25,13 @@ fn name_beq(a: &Name, b: &Name) -> bool {
     <lean_types::init::prelude::kinds::Name as lean_obj::HashEq>::lean_beq(a.as_obj(), b.as_obj())
 }
 
-/// `argKinds fn n`: the `ArgKind` of `fn`'s first `n` parameters, from the binders of its type
-/// unfolded at default transparency.
-fn arg_kinds_vec(m: &mut MetaM<'_>, f: Expr, n: Option<usize>) -> R<Vec<ArgKind>> {
-    let fn_type = m.infer_type(f)?;
-    crate::meta::imports::with_at_least_transparency(m, TransparencyMode::Default, |m| {
-        m.forall_telescope_reducing_aux(fn_type, n, false, false, |m, xs, _| {
-            let mut out = Vec::with_capacity(xs.len());
-            for x in xs {
-                let decl = m.get_fvar_local_decl(x)?;
-                if decl.binder_info() == BinderInfo::InstImplicit {
-                    out.push(ArgKind::InstImplicit);
-                    continue;
-                }
-                // The sort of the parameter type is the sort of the argument's type.
-                let ty = decl.type_().clone();
-                let kind = lean_obj::except::try_catch(
-                    m,
-                    |m| {
-                        let s = m.infer_type(ty)?;
-                        let s = m.whnf_d(s)?;
-                        Ok(match s.view() {
-                            ExprView::Sort { u } => {
-                                if crate::data::vocab::level::is_always_zero(u) {
-                                    ArgKind::Proof
-                                } else if crate::data::vocab::level::is_never_zero(u) {
-                                    ArgKind::Value
-                                } else {
-                                    ArgKind::Unknown
-                                }
-                            }
-                            _ => ArgKind::Unknown,
-                        })
-                    },
-                    |_, _| Ok(ArgKind::Unknown),
-                )?;
-                out.push(kind);
-            }
-            Ok(out)
-        })
-    })
-}
-
-/// `Lean.Expr.FoldRelevantConstantsImpl.argKinds fn n`.
-#[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.argKinds",
-    boxed
-)]
-pub fn arg_kinds(m: &mut MetaM<'_>, f: Expr, n: Nat) -> R<LArray<Boxed<ArgKind>>> {
-    let n = Some(n.to_u64().map_or(usize::MAX, |v| v as usize));
-    let ks = arg_kinds_vec(m, f, n)?;
-    Ok(LArray::from_vec(ks.into_iter().map(Boxed::new).collect()))
-}
-
-/// `State`: the fold's visited expressions (by pointer, kept alive as `PtrSet` keeps them),
-/// visited constants and the argument kinds of constant heads, by head and number of arguments.
+/// `State`: the fold's visited expressions (by pointer, kept alive as `PtrSet` keeps them) and
+/// visited constants.
 #[derive(Default)]
 struct State {
     visited: HashSet<usize>,
     alive: Vec<Expr>,
     visited_consts: HashMap<u64, Vec<Name>>,
-    kinds: Kinds,
-}
-
-/// `State.kinds`: `Std.HashMap (Expr × Nat) (Array ArgKind)`, with a journal of the entries added
-/// since the last [`Kinds::commit`], so that a traversal whose state Lean discards (it threw) is
-/// undone in place ([`Kinds::rollback`]) instead of each traversal running on a copy.
-#[derive(Default)]
-struct Kinds {
-    map: HashMap<(u64, usize), Vec<(Expr, Vec<ArgKind>)>>,
-    added: Vec<(u64, usize)>,
-}
-
-impl Kinds {
-    fn get(&self, f: &Expr, n: usize) -> Option<&Vec<ArgKind>> {
-        self.map
-            .get(&(expr_hash(f), n))?
-            .iter()
-            .find(|(g, _)| expr_beq(g, f))
-            .map(|(_, k)| k)
-    }
-    /// `kinds.insert (f, n) ks` for a key [`Kinds::get`] did not find (as `headKinds` inserts).
-    fn insert(&mut self, f: Expr, n: usize, ks: Vec<ArgKind>) {
-        let key = (expr_hash(&f), n);
-        debug_assert!(
-            self.get(&f, n).is_none(),
-            "headKinds inserts only missing keys"
-        );
-        self.map.entry(key).or_default().push((f, ks));
-        self.added.push(key);
-    }
-    /// Keeps the entries added so far.
-    fn commit(&mut self) {
-        self.added.clear();
-    }
-    /// Removes the entries added since the last commit, newest first.
-    fn rollback(&mut self) {
-        while let Some(key) = self.added.pop() {
-            if let Some(v) = self.map.get_mut(&key) {
-                v.pop();
-                if v.is_empty() {
-                    self.map.remove(&key);
-                }
-            }
-        }
-    }
-}
-
-/// `headKinds fn n`: `argKinds`, cached for constant heads.
-fn head_kinds(m: &mut MetaM<'_>, st: &mut State, f: &Expr, n: usize) -> R<Vec<ArgKind>> {
-    if !matches!(f.view(), ExprView::Const { .. }) {
-        return arg_kinds_vec(m, f.clone(), Some(n));
-    }
-    if let Some(ks) = st.kinds.get(f, n) {
-        return Ok(ks.clone());
-    }
-    let ks = arg_kinds_vec(m, f.clone(), Some(n))?;
-    st.kinds.insert(f.clone(), n, ks.clone());
-    Ok(ks)
 }
 
 type Callback<'f> = dyn FnMut(&mut MetaM<'_>, Name, Obj) -> R<Obj> + 'f;
@@ -159,26 +39,18 @@ type Callback<'f> = dyn FnMut(&mut MetaM<'_>, Name, Obj) -> R<Obj> + 'f;
 /// `fold f e acc`: `f` on every constant of `e` once, skipping instance arguments, proofs and
 /// instance-reducible constants.
 fn fold(m: &mut MetaM<'_>, st: &mut State, f: &mut Callback<'_>, e: Expr, acc: Obj) -> R<Obj> {
-    visit(m, st, f, e, acc, true)
+    visit(m, st, f, e, acc)
 }
 
-/// `fold.visit e acc mayBeProof`: `mayBeProof` is `false` where the context shows `e` is not a
-/// proof, so `isProof` is skipped.
-fn visit(
-    m: &mut MetaM<'_>,
-    st: &mut State,
-    f: &mut Callback<'_>,
-    e: Expr,
-    acc: Obj,
-    may_be_proof: bool,
-) -> R<Obj> {
+/// `fold.visit e acc`.
+fn visit(m: &mut MetaM<'_>, st: &mut State, f: &mut Callback<'_>, e: Expr, acc: Obj) -> R<Obj> {
     let addr = e.as_obj().addr();
     if st.visited.contains(&addr) {
         return Ok(acc);
     }
     st.visited.insert(addr);
     st.alive.push(e.clone());
-    if may_be_proof && crate::meta::infer_type::is_proof(m, &e)? {
+    if crate::meta::infer_type::is_proof(m, &e)? {
         // Don't visit proofs.
         return Ok(acc);
     }
@@ -195,7 +67,7 @@ fn visit(
             body,
             binder_info,
         } => {
-            let r = visit(m, st, f, binder_type.clone(), acc, false)?;
+            let r = visit(m, st, f, binder_type.clone(), acc)?;
             let body = body.clone();
             m.with_local_decl(
                 binder_name.clone(),
@@ -203,11 +75,11 @@ fn visit(
                 binder_type.clone(),
                 |m, x| {
                     let b = slean_leanobj::instantiate::instantiate1(&body, &x);
-                    visit(m, st, f, b, r, false)
+                    visit(m, st, f, b, r)
                 },
             )
         }
-        ExprView::Mdata { expr, .. } => visit(m, st, f, expr.clone(), acc, may_be_proof),
+        ExprView::Mdata { expr, .. } => visit(m, st, f, expr.clone(), acc),
         ExprView::LetE {
             decl_name,
             r#type,
@@ -215,8 +87,8 @@ fn visit(
             body,
             nondep,
         } => {
-            let r1 = visit(m, st, f, r#type.clone(), acc, false)?;
-            let r2 = visit(m, st, f, value.clone(), r1, true)?;
+            let r1 = visit(m, st, f, r#type.clone(), acc)?;
+            let r2 = visit(m, st, f, value.clone(), r1)?;
             let body = body.clone();
             m.with_let_decl(
                 decl_name.clone(),
@@ -226,40 +98,27 @@ fn visit(
                 0,
                 |m, x| {
                     let b = slean_leanobj::instantiate::instantiate1(&body, &x);
-                    visit(m, st, f, b, r2, false)
+                    visit(m, st, f, b, r2)
                 },
             )
         }
-        ExprView::App { .. } => {
-            // The whole spine at once, so that the head's parameter kinds are computed once.
-            let head = crate::data::vocab::expr::get_app_fn(&e);
-            let args: Vec<Expr> = crate::data::vocab::expr::get_app_args(e.clone())
+        ExprView::App { r#fn, arg } => {
+            let fi = crate::meta::fun_info::get_fun_info(m, r#fn, Some(Nat::from_u64(1)))?;
+            // `fi.paramInfo[0]!.isInstImplicit`.
+            let inst_implicit = fi
+                .param_info()
                 .iter()
-                .cloned()
-                .collect();
-            let kinds = head_kinds(m, st, &head, args.len())?;
-            let mut acc = visit(m, st, f, head.clone(), acc, false)?;
-            for (i, arg) in args.iter().enumerate() {
-                let kind = match kinds.get(i) {
-                    Some(k) => *k,
-                    // The head's type does not unfold to enough binders without the arguments.
-                    None => {
-                        let partial = crate::meta::imports::mk_app_range(head.clone(), 0, i, &args);
-                        arg_kinds_vec(m, partial, Some(1))?
-                            .first()
-                            .copied()
-                            .unwrap_or(ArgKind::Unknown)
-                    }
-                };
-                match kind {
-                    ArgKind::InstImplicit | ArgKind::Proof => {}
-                    ArgKind::Value => acc = visit(m, st, f, arg.clone(), acc, false)?,
-                    ArgKind::Unknown => acc = visit(m, st, f, arg.clone(), acc, true)?,
-                }
+                .next()
+                .is_some_and(|p| p.binder_info() == BinderInfo::InstImplicit);
+            if inst_implicit {
+                // Don't visit instance implicit arguments.
+                visit(m, st, f, r#fn.clone(), acc)
+            } else {
+                let acc = visit(m, st, f, r#fn.clone(), acc)?;
+                visit(m, st, f, arg.clone(), acc)
             }
-            Ok(acc)
         }
-        ExprView::Proj { r#struct, .. } => visit(m, st, f, r#struct.clone(), acc, true),
+        ExprView::Proj { r#struct, .. } => visit(m, st, f, r#struct.clone(), acc),
         ExprView::Const { decl_name, .. } => {
             let c = decl_name.clone();
             let bucket = st.visited_consts.entry(name_hash(&c)).or_default();
@@ -289,64 +148,6 @@ pub fn fold_unsafe(m: &mut MetaM<'_>, e: Expr, init: Obj, f: Obj) -> R<Obj> {
             .map_err(Exception::from_obj)
     };
     fold(m, &mut st, &mut cb, e, init)
-}
-
-/// `Lean.Expr.FoldRelevantConstantsImpl.relevantConstantsOfEachUnsafe es cancelTk?`: the relevant
-/// constants of each expression, the heads' argument kinds shared; a traversal that throws gives
-/// `#[]` (interrupts and runtime exceptions still propagate); the cancel token is checked every 64
-/// expressions.
-#[lean_obj::lean_export(
-    "_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.relevantConstantsOfEachUnsafe",
-    boxed
-)]
-pub fn relevant_constants_of_each_unsafe(
-    m: &mut MetaM<'_>,
-    es: &LArray<Expr>,
-    cancel_tk_q: &lean_types::Option<lean_types::init::system::cancel_token::CancelToken>,
-) -> R<LArray<LArray<Name>>> {
-    let mut kinds = Kinds::default();
-    let mut out: Vec<LArray<Name>> = Vec::with_capacity(es.len());
-    for e in es.iter() {
-        if out.len().is_multiple_of(64)
-            && let Some(tk) = cancel_tk_q.get()
-            && slean_init::system::init::system::cancel_token::is_set(tk)
-        {
-            // `throwInterruptException`.
-            use lean_types::lean::exception::ExceptionApi as _;
-            let id = crate::lean_globals::lean::exception::INTERRUPT_EXCEPTION_ID
-                .get()
-                .clone();
-            return Err(Exception::internal(id, Value::from_obj(Obj::boxed(0))));
-        }
-        let mut st = State {
-            kinds: std::mem::take(&mut kinds),
-            ..State::default()
-        };
-        let mut consts: Vec<Name> = Vec::new();
-        let r = lean_obj::except::try_catch(
-            m,
-            |m| {
-                let mut cb = |_: &mut MetaM<'_>, n: Name, acc: Obj| -> R<Obj> {
-                    consts.push(n);
-                    Ok(acc)
-                };
-                fold(m, &mut st, &mut cb, e.clone(), Obj::boxed(0)).map(|_| true)
-            },
-            // For example, a statement that mentions a private auxiliary proof of a module whose
-            // private part is not imported.
-            |_, _| Ok(false),
-        )?;
-        // A traversal that threw leaves the state as it was (`try … catch`): its entries undone.
-        kinds = std::mem::take(&mut st.kinds);
-        if r {
-            kinds.commit();
-            out.push(LArray::from_vec(consts));
-        } else {
-            kinds.rollback();
-            out.push(LArray::from_vec(vec![]));
-        }
-    }
-    Ok(LArray::from_vec(out))
 }
 
 /// `Lean.Expr.relevantConstants e`: the constants of `e`, once each, instance arguments and proofs

@@ -5,7 +5,7 @@
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.
 pub mod lean_consts {
-    use lean_obj::cst::{boxed, ctor, nat, s};
+    use lean_obj::cst::{ctor, nat, s};
     lean_obj::import! {
         fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
         fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
@@ -40,30 +40,6 @@ pub mod lean_consts {
         let x_2 = c_l_lean_parser_attr_grindeq_closed_5();
         ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Attr.grind_mod.quot", module = "Init.Grind.Attr")] pub c_l_lean_parser_attr_grind_mod_quot "Lean.Parser.Attr.grind_mod.quot" = {
-        let v1378_x_1 = s(")");
-        let v1379_x_1 = ctor(5, [v1378_x_1.clone()], 0).finish();
-        let v1379_x_2 = c_l_lean_parser_attr_grind_mod_quot_closed_8();
-        let v1379_x_3 = c_l_lean_parser_attr_grindgen_closed_4();
-        let v1380_x_1 = ctor(2, [v1379_x_3.clone(), v1379_x_2.clone(), v1379_x_1.clone()], 0).finish();
-        let v1386_x_1 = s("`(grind_mod| ");
-        let v1380_x_2 = ctor(5, [v1386_x_1.clone()], 0).finish();
-        let v1380_x_3 = c_l_lean_parser_attr_grindgen_closed_4();
-        let v1381_x_1 = ctor(2, [v1380_x_3.clone(), v1380_x_2.clone(), v1380_x_1.clone()], 0).finish();
-        let v1381_x_2 = nat(1024);
-        let v1384_x_1 = c_l_lean_parser_attr_grind_mod_quot_closed_1();
-        let v1384_x_2 = c_l_lean_parser_attr_grind_mod_quot_closed_3();
-        let v1381_x_3 = f_l_lean_name_mkstr2(v1384_x_2.clone(), v1384_x_1.clone());
-        let v1382_x_1 = ctor(3, [v1381_x_3.clone(), v1381_x_2.clone(), v1381_x_1.clone()], 0).finish();
-        let v1382_x_2 = nat(1024);
-        let v1383_x_1 = c_l_lean_parser_attr_grind_mod_quot_closed_1();
-        let v1383_x_2 = s("Term");
-        let v1383_x_3 = c_l_lean_parser_resetgrindattrs_closed_1();
-        let v1383_x_4 = c_l_lean_parser_resetgrindattrs_closed_0();
-        let v1382_x_3 = f_l_lean_name_mkstr4(v1383_x_4.clone(), v1383_x_3.clone(), v1383_x_2.clone(), v1383_x_1.clone());
-        ctor(3, [v1382_x_3.clone(), v1382_x_2.clone(), v1382_x_1.clone()], 0).finish()
-    } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grind_mod_quot_closed_1 "Lean.Parser.Attr.grind_mod.quot._closed_1" = { s("quot") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grind_mod_quot_closed_3 "Lean.Parser.Attr.grind_mod.quot._closed_3" = { s("grind_mod") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_grind_mod_quot_closed_8 "Lean.Parser.Attr.grind_mod.quot._closed_8" = {
         let x_1 = nat(0);
@@ -671,7 +647,6 @@ pub mod lean_consts {
         ctor(3, [v1579_x_3.clone(), v1579_x_2.clone(), v1579_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_attr_lia_x3f_closed_0 "Lean.Parser.Attr.lia?._closed_0" = { s("lia?") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Category.grind_mod", module = "Init.Grind.Attr")] pub c_l_lean_parser_category_grind_mod "Lean.Parser.Category.grind_mod" = { boxed(0) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.resetGrindAttrs", module = "Init.Grind.Attr")] pub c_l_lean_parser_resetgrindattrs "Lean.Parser.resetGrindAttrs" = {
         let v1917_x_1 = s("reset_grind_attrs%");
         let v1918_x_1 = ctor(5, [v1917_x_1.clone()], 0).finish();

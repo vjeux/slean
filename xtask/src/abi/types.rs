@@ -844,7 +844,9 @@ impl TypeDb {
                 match name.as_str() {
                     "optParam" | "autoParam" | "outParam" | "semiOutParam" => arg(0),
                     "Unit" | "PUnit" => RustTy::Unit,
-                    "Bool" => RustTy::Bool,
+                    // `Decidable p` is a `Bool` at run time in every Lean version, whatever its
+                    // constructors' layout data says (v4.34.1's call it an enumeration).
+                    "Bool" | "Decidable" => RustTy::Bool,
                     "UInt8" => RustTy::Scalar(Scalar::U8),
                     "UInt16" => RustTy::Scalar(Scalar::U16),
                     "UInt32" => RustTy::Scalar(Scalar::U32),

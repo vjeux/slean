@@ -1845,13 +1845,13 @@ impl Cx<'_> {
                 (&[][..], &[][..])
             };
             // Over unread leading parameters: a boxed form when one is a scalar or borrowed, and a
-            // reduced-arity form taking nothing.
+            // reduced-arity form taking nothing (unless `no_red`: Lean v4.34's compiler makes none).
             let args = if extra > 0 {
                 ExportArgs {
                     lean: lean.to_string(),
                     boxed: self.extra_abi.iter().any(|(_, sc, b)| *sc || *b),
-                    red_arg: Some(vec![crate::RedItem::Void]),
-                    red_arg_boxed: true,
+                    red_arg: (!self.no_red).then(|| vec![crate::RedItem::Void]),
+                    red_arg_boxed: !self.no_red,
                     reprs: self
                         .extra_abi
                         .iter()

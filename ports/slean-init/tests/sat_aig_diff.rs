@@ -1,19 +1,19 @@
 //! spec 002 FR29, spec 028 FR9: slean-init's ports of Std/Sat/AIG/CNF.lean (`toCNF`) and of
-//! `AIG.toGraphviz` (Std/Sat/AIG/Basic.lean) answer as stock Lean v4.35.0's compiled code does on
+//! `AIG.toGraphviz` (Std/Sat/AIG/Basic.lean) answer as stock Lean v4.34.1's compiled code does on
 //! AIGs that Lean's own cached builders make (atoms, and gates, XORs, equivalences, ors and
-//! if-then-elses of earlier nodes, so that `detectIte` meets its four shapes and misses): the same
-//! clauses in the same order (including v4.35.0's `atomToCNF` clauses at `a + decls.size`), and the
-//! same Graphviz text (the visited set's order included). Stock Lean (`$LEAN_SYSROOT`, skipped
-//! without it) builds every AIG and prints its nodes and its answers in one `lean --run`;
-//! `SLEAN_INIT_CASES=N` builds N AIGs.
+//! if-then-elses of earlier nodes): the same clauses in the same order (`atomToCNF`'s clauses at
+//! `a + decls.size` included), and the same Graphviz text (the visited set's order included).
+//! Stock Lean (`$LEAN_SYSROOT`, skipped without it) builds every AIG and prints its nodes and its
+//! answers in one `lean --run`; `SLEAN_INIT_CASES=N` builds N AIGs.
 
 use lean_obj::closure::Closure;
-use lean_obj::{LArray, LByteArray, LString, Nat, Obj, Value};
+use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::Hashable;
 use lean_types::lean_std::sat::aig::basic::{
     AIG, AIGApi, Decl, DeclApi, Entrypoint, EntrypointApi, Fanin, Ref, RefApi,
 };
-use lean_types::lean_std::sat::cnf::basic::{CNF, CNFApi, ClauseApi};
+use lean_types::lean_std::sat::cnf::basic::{CNF, CNFApi};
+use lean_types::{Boxed, BoxedApi, List, ListApi, Prod, ProdApi};
 use slean_init::sat::lean_std::sat::aig::{basic::to_graphviz, cnf};
 use std::path::PathBuf;
 
@@ -35,8 +35,7 @@ def parseRef (aig : AIG Nat) (refs : Array (Nat × Bool)) (s : String) : Ref aig
 
 def showClauses (c : CNF Nat) : String :=
   " ".intercalate (c.clauses.toList.map fun cl =>
-    ",".intercalate ((List.range cl.atoms.size).map fun i =>
-      s!"{cl.atoms[i]!}{if cl.polarities.get! i == 1 then "+" else "-"}"))
+    ",".intercalate (cl.map fun (a, p) => s!"{a}{if p then "+" else "-"}"))
 
 def showDecls (aig : AIG Nat) : String :=
   " ".intercalate (aig.decls.toList.map fun
@@ -78,15 +77,15 @@ def main (args : List String) : IO Unit := do
 
 fn sysroot() -> Option<PathBuf> {
     let Some(root) = std::env::var_os("LEAN_SYSROOT").map(PathBuf::from) else {
-        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.35.0's toolchain)");
+        eprintln!("skipped: no LEAN_SYSROOT (Lean v4.34.1's toolchain)");
         return None;
     };
     let out = std::process::Command::new(root.join("bin/lean"))
         .arg("--version")
         .output()
         .ok()?;
-    if !String::from_utf8_lossy(&out.stdout).contains("version 4.35.0,") {
-        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.35.0");
+    if !String::from_utf8_lossy(&out.stdout).contains("version 4.34.1,") {
+        eprintln!("skipped: LEAN_SYSROOT is not Lean v4.34.1");
         return None;
     }
     Some(root)
@@ -160,13 +159,9 @@ fn show_clauses(c: &CNF<Nat>) -> String {
     c.clauses()
         .iter()
         .map(|cl| {
-            let pols = LByteArray::cast_ref(cl.polarities().as_obj())
-                .as_slice()
-                .to_vec();
-            cl.atoms()
+            List::<Prod<Nat, Boxed<bool>>>::cast_ref(cl)
                 .iter()
-                .zip(pols)
-                .map(|(a, p)| format!("{a}{}", if p == 1 { "+" } else { "-" }))
+                .map(|l| format!("{}{}", l.fst(), if l.snd().get() { "+" } else { "-" }))
                 .collect::<Vec<_>>()
                 .join(",")
         })

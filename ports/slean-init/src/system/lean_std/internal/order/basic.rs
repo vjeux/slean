@@ -14,7 +14,7 @@ pub mod lean_consts {
         pub static G_L_LEAN_EXPLICITBINDERS: lean_obj::Obj = "l_Lean_explicitBinders";
     }
     lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u2293_00_closed_3 "Lean.Order.«term_⊓_»._closed_3" = { let x_1 = s("andthen"); f_l_lean_name_mkstr1(x_1.clone()) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Order.term⊤", module = "Std.Internal.Order.Basic")] pub c_l_lean_order_term_u22a4 "Lean.Order.«term⊤»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Order.term⊤", module = "Std.Internal.Do.Order.Basic")] pub c_l_lean_order_term_u22a4 "Lean.Order.«term⊤»" = {
         let v1346_x_1 = s("⊤");
         let v1347_x_1 = ctor(5, [v1346_x_1.clone()], 0).finish();
         let v1347_x_2 = nat(1024);
@@ -26,7 +26,7 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u22a4_closed_0 "Lean.Order.«term⊤»._closed_0" = { s("Lean") } }
     lean_obj::lean_const! { pub(crate) c_l_lean_order_term_u22a4_closed_1 "Lean.Order.«term⊤»._closed_1" = { s("Order") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Order.term⨅_,_", module = "Std.Internal.Order.Basic")] pub c_l_lean_order_term_u2a05_x2c "Lean.Order.«term⨅_,_»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Order.term⨅_,_", module = "Std.Internal.Do.Order.Basic")] pub c_l_lean_order_term_u2a05_x2c "Lean.Order.«term⨅_,_»" = {
         let v1356_x_1 = c_l_lean_order_term_u2a05_x2c_00_closed_8();
         let v1355_x_1 = c_l_lean_order_term_u2a05_x2c_00_closed_6();
         let v1353_x_1 = G_L_LEAN_EXPLICITBINDERS.get().clone();
@@ -52,7 +52,7 @@ pub mod lean_consts {
         let x_2 = f_l_lean_name_mkstr1(v1342_x_1.clone());
         ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Order.term⨆_,_", module = "Std.Internal.Order.Basic")] pub c_l_lean_order_term_u2a06_x2c "Lean.Order.«term⨆_,_»" = {
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Order.term⨆_,_", module = "Std.Internal.Do.Order.Basic")] pub c_l_lean_order_term_u2a06_x2c "Lean.Order.«term⨆_,_»" = {
         let v1363_x_1 = c_l_lean_order_term_u2a05_x2c_00_closed_8();
         let v1362_x_1 = c_l_lean_order_term_u2a05_x2c_00_closed_6();
         let v1361_x_1 = G_L_LEAN_EXPLICITBINDERS.get().clone();
@@ -71,6 +71,6 @@ pub mod lean_consts {
         let v1364_x_3 = f_l_lean_name_mkstr3(v1358_x_3.clone(), v1358_x_2.clone(), v1358_x_1.clone());
         ctor(3, [v1364_x_3.clone(), v1364_x_2.clone(), v1364_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Order.instCompleteLatticeProp", module = "Std.Internal.Order.PropLattice")] pub c_l_std_internal_order_instcompletelatticeprop "Std.Internal.Order.instCompleteLatticeProp" = { boxed(0) } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Std.Internal.Order.instPartialOrderProp", module = "Std.Internal.Order.PropLattice")] pub c_l_std_internal_order_instpartialorderprop "Std.Internal.Order.instPartialOrderProp" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Order.instCompleteLatticeProp_std", module = "Std.Internal.Do.Order.Basic")] pub c_l_lean_order_instcompletelatticeprop_std "Lean.Order.instCompleteLatticeProp_std" = { boxed(0) } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Order.instPartialOrderProp_std", module = "Std.Internal.Do.Order.Basic")] pub c_l_lean_order_instpartialorderprop_std "Lean.Order.instPartialOrderProp_std" = { boxed(0) } }
 }

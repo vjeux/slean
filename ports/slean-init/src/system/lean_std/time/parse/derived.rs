@@ -12,8 +12,6 @@ lean_types::lean_items! {
 #[lean_obj::lean_export(
     "Std.Time.instInhabitedGenericFormat",
     boxed,
-    red_arg(void),
-    red_arg_boxed,
     types(x0 = "&lean_types::lean_std::time::format::basic::Awareness")
 )]
 pub fn std_time_inst_inhabited_generic_format<A1: lean_obj::Value>(_x_1: &A1) -> lean_obj::Obj {
@@ -24,8 +22,6 @@ pub fn std_time_inst_inhabited_generic_format<A1: lean_obj::Value>(_x_1: &A1) ->
 #[lean_obj::lean_export(
     "Std.Time.instInhabitedGenericFormat.default",
     boxed,
-    red_arg(void),
-    red_arg_boxed,
     types(x0 = "&lean_types::lean_std::time::format::basic::Awareness")
 )]
 pub fn std_time_inst_inhabited_generic_format_default<A1: lean_obj::Value>(_x_1: &A1) -> lean_obj::Obj {

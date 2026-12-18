@@ -1667,8 +1667,8 @@ pub fn syntax_is_name_lit_q(stx: &Syntax) -> LOption<Name> {
 // ----- Versions, `Repr Name`, `Quote Name` -----
 
 static GITHASH: LeanLazy<LString> =
-    LeanLazy::new(|| LString::new("eb6cafb7290e8bd5f2937522d8d804f58f02bafc"));
-static VERSION_STRING: LeanLazy<LString> = LeanLazy::new(|| LString::new("4.35.0"));
+    LeanLazy::new(|| LString::new("5045d0056413266e57c625dcd7c365b10e377c52"));
+static VERSION_STRING: LeanLazy<LString> = LeanLazy::new(|| LString::new("4.34.1"));
 
 /// `Lean.githash`: the commit of the Lean release.
 #[lean_obj::lean_export("Lean.githash", module = "Init.Meta.Defs")]
@@ -1986,7 +1986,7 @@ pub fn inst_quote_raw_lam(ss: lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// `TSyntax.instCoeConsSyntaxNodeKindNil`'s `coe` (`_lam_0`): the syntax itself.
-#[lean_obj::lean_export("Lean.TSyntax.instCoeConsSyntaxNodeKindNil._redArg._lam_0", boxed)]
+#[lean_obj::lean_export("Lean.TSyntax.instCoeConsSyntaxNodeKindNil._lam_0", boxed)]
 pub fn tsyntax_coe_lam(x: &lean_obj::Obj) -> lean_obj::Obj {
     x.clone()
 }
@@ -2283,7 +2283,7 @@ pub mod lean_consts {
         pap fn p_l_lean_name_reprprec_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Name_reprPrec___boxed" / 2;
         pap fn p_l_lean_syntax_instcoeidenttsyntaxconssyntaxnodekindmkstr4nil_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Syntax_instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil___lam__0" / 1;
         pap fn p_l_lean_syntax_structeq_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Syntax_structEq___boxed" / 2;
-        pap fn p_l_lean_tsyntax_instcoeconssyntaxnodekindnil_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_TSyntax_instCoeConsSyntaxNodeKindNil___redArg___lam__0___boxed" / 1;
+        pap fn p_l_lean_tsyntax_instcoeconssyntaxnodekindnil_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_TSyntax_instCoeConsSyntaxNodeKindNil___lam__0___boxed" / 1;
         pap fn p_l_lean_tsyntax_instcoeidentterm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_TSyntax_instCoeIdentTerm___lam__0___boxed" / 1;
     }
     /// `Lean.idBeginEscape`

@@ -1270,11 +1270,11 @@ lean_obj::import! {
 // `EStateM.instMonad`; on <= v4.34 their compiled lambdas have no `___redArg` segment.
 
 lean_obj::import! {
-    pap fn p_reader_monad_map() -> lean_obj::closure::Closure = "l_ReaderT_instMonadFunctor___redArg___lam__0" / 4;
-    pap fn p_reader_monad_lift() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
-    pap fn p_estate_map_const() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__0" / 5;
-    pap fn p_estate_seq() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__1" / 5;
-    pap fn p_estate_seq_left() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__2" / 5;
+    pap fn p_reader_monad_map() -> lean_obj::closure::Closure = "l_ReaderT_instMonadFunctor___lam__0" / 4;
+    pap fn p_reader_monad_lift() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___lam__0___boxed" / 3;
+    pap fn p_estate_map_const() -> lean_obj::closure::Closure = "l_EStateM_instMonad___lam__0" / 5;
+    pap fn p_estate_seq() -> lean_obj::closure::Closure = "l_EStateM_instMonad___lam__1" / 5;
+    pap fn p_estate_seq_left() -> lean_obj::closure::Closure = "l_EStateM_instMonad___lam__2" / 5;
 }
 
 /// An erased argument (`◾`).
@@ -1347,13 +1347,13 @@ fn reader_monad(monad: lean_obj::Obj) -> lean_obj::Obj {
 }
 
 /// `ReaderT.instMonadFunctor` (`MonadFunctor m (ReaderT ρ m)`, untyped): its `monadMap`.
-#[lean_obj::lean_export("ReaderT.instMonadFunctor", erased = [0, 1], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("ReaderT.instMonadFunctor", erased = [0, 1])]
 pub fn reader_t_inst_monad_functor() -> lean_types::init::prelude::MonadFunctor<lean_obj::Obj> {
     Value::from_obj(p_reader_monad_map().into_obj())
 }
 
 /// `ReaderT.instMonadLift` (`MonadLift m (ReaderT ρ m)`, untyped): its `monadLift`.
-#[lean_obj::lean_export("ReaderT.instMonadLift", erased = [0, 1], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("ReaderT.instMonadLift", erased = [0, 1])]
 pub fn reader_t_inst_monad_lift() -> lean_types::init::prelude::MonadLift<lean_obj::Obj> {
     Value::from_obj(p_reader_monad_lift().into_obj())
 }
@@ -1368,7 +1368,7 @@ pub fn inst_beq_of_decidable_eq(
 
 /// `EStateM.instMonad` (untyped): `EStateM.map`, `pure`, `seqRight` and `bind`, with the
 /// instance's `mapConst`, `seq` and `seqLeft` lambdas.
-#[lean_obj::lean_export("EStateM.instMonad", erased = [0, 1], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("EStateM.instMonad", erased = [0, 1])]
 pub fn e_state_m_inst_monad() -> lean_types::init::prelude::Monad<lean_obj::Obj> {
     let functor = dict([
         p_estate_map(erased(), erased()).into_obj(),
@@ -1659,7 +1659,7 @@ pub fn lift_m(
 }
 
 /// `instMonadLiftT m`: `⟨fun x => x⟩`.
-#[lean_obj::lean_export("instMonadLiftT", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("instMonadLiftT", erased = [0])]
 pub fn inst_monad_lift_t() -> lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj> {
     use lean_obj::closure::Closure;
     let lift = Closure::from_fn(2, |mut a| a.pop().expect("x"));
@@ -1765,7 +1765,7 @@ fn estate_split(r: lean_obj::Obj) -> Result<(lean_obj::Obj, lean_obj::Obj), lean
 
 /// `EStateM.instMonad`'s `mapConst a x s` (`_redArg._lam_0`): `x s` with its value replaced by
 /// `a`.
-#[lean_obj::lean_export("EStateM.instMonad._redArg._lam_0", erased = [0, 1])]
+#[lean_obj::lean_export("EStateM.instMonad._lam_0", erased = [0, 1])]
 pub fn estate_monad_lam_0(a: lean_obj::Obj, x: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
     match estate_split(pb::ap1(&x, s)) {
         Ok((_, s)) => estate_ok(a, s),
@@ -1775,7 +1775,7 @@ pub fn estate_monad_lam_0(a: lean_obj::Obj, x: lean_obj::Obj, s: lean_obj::Obj) 
 
 /// `EStateM.instMonad`'s `seq f x s` (`_redArg._lam_1`): `g a` of `f s = ok g s'` and
 /// `x () s' = ok a s''`.
-#[lean_obj::lean_export("EStateM.instMonad._redArg._lam_1", erased = [0, 1])]
+#[lean_obj::lean_export("EStateM.instMonad._lam_1", erased = [0, 1])]
 pub fn estate_monad_lam_1(f: lean_obj::Obj, x: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
     match estate_split(pb::ap1(&f, s)) {
         Err(r) => r,
@@ -1787,7 +1787,7 @@ pub fn estate_monad_lam_1(f: lean_obj::Obj, x: lean_obj::Obj, s: lean_obj::Obj) 
 }
 
 /// `EStateM.instMonad`'s `seqLeft x y s` (`_redArg._lam_2`): `x s`'s value after `y () s'`.
-#[lean_obj::lean_export("EStateM.instMonad._redArg._lam_2", erased = [0, 1])]
+#[lean_obj::lean_export("EStateM.instMonad._lam_2", erased = [0, 1])]
 pub fn estate_monad_lam_2(x: lean_obj::Obj, y: lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
     match estate_split(pb::ap1(&x, s)) {
         Err(r) => r,
@@ -1936,7 +1936,7 @@ pub fn reader_except_lam_2(
 }
 
 /// `ReaderT`'s `monadMap f x ctx` (`instMonadFunctor._redArg._lam_0`): `f (x ctx)`.
-#[lean_obj::lean_export("ReaderT.instMonadFunctor._redArg._lam_0", erased = [0])]
+#[lean_obj::lean_export("ReaderT.instMonadFunctor._lam_0", erased = [0])]
 pub fn reader_monad_functor_lam_0(
     f: lean_obj::Obj,
     x: lean_obj::Obj,
@@ -1946,7 +1946,7 @@ pub fn reader_monad_functor_lam_0(
 }
 
 /// `ReaderT`'s `monadLift x _` (`instMonadLift._redArg._lam_0`): `x`.
-#[lean_obj::lean_export("ReaderT.instMonadLift._redArg._lam_0", erased = [0], boxed)]
+#[lean_obj::lean_export("ReaderT.instMonadLift._lam_0", erased = [0], boxed)]
 pub fn reader_monad_lift_lam_0(x: &lean_obj::Obj, _r: &lean_obj::Obj) -> lean_obj::Obj {
     x.clone()
 }
@@ -1958,7 +1958,7 @@ pub fn beq_of_decidable_eq_lam_0(dec: lean_obj::Obj, a: lean_obj::Obj, b: lean_o
 }
 
 /// `instMonadLiftT m`'s `monadLift x` (`_redArg._lam_0`): `x`.
-#[lean_obj::lean_export("instMonadLiftT._redArg._lam_0", erased = [0], boxed)]
+#[lean_obj::lean_export("instMonadLiftT._lam_0", erased = [0], boxed)]
 pub fn monad_lift_t_lam_0(x: &lean_obj::Obj) -> lean_obj::Obj {
     x.clone()
 }
@@ -2040,9 +2040,9 @@ pub fn monad_state_of_of_monad_lift_red_arg(
     lean_obj::Obj::new_ctor(0, [g, s, mg], 0).finish()
 }
 
-/// `Array.mkArray0` (`_redArg`): `#[]` (`emptyWithCapacity 0`).
-#[lean_obj::lean_export("Array.mkArray0._redArg", world, boxed)]
-pub fn array_mk_array0_red_arg() -> lean_obj::Obj {
+/// `Array.mkArray0`: `#[]` (`emptyWithCapacity 0`).
+#[lean_obj::lean_export("Array.mkArray0", erased = [0])]
+pub fn array_mk_array0() -> lean_obj::Obj {
     lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![]).into_obj()
 }
 
@@ -2077,9 +2077,9 @@ pub mod lean_consts {
         fn f_lean_nat_pow(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "lean_nat_pow";
         fn f_lean_system_platform_nbits(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_system_platform_nbits";
         pap fn p_l_estatem_bind_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_EStateM_bind" / 7;
-        pap fn p_l_estatem_instmonad_redarg_lam_0_0() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__0" / 5;
-        pap fn p_l_estatem_instmonad_redarg_lam_1_0() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__1" / 5;
-        pap fn p_l_estatem_instmonad_redarg_lam_2_0() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__2" / 5;
+        pap fn p_l_estatem_instmonad_redarg_lam_0_0() -> lean_obj::closure::Closure = "l_EStateM_instMonad___lam__0" / 5;
+        pap fn p_l_estatem_instmonad_redarg_lam_1_0() -> lean_obj::closure::Closure = "l_EStateM_instMonad___lam__1" / 5;
+        pap fn p_l_estatem_instmonad_redarg_lam_2_0() -> lean_obj::closure::Closure = "l_EStateM_instMonad___lam__2" / 5;
         pap fn p_l_estatem_map_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_EStateM_map" / 7;
         pap fn p_l_estatem_pure_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_EStateM_pure" / 5;
         pap fn p_l_estatem_seqright_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_EStateM_seqRight" / 7;

@@ -762,7 +762,7 @@ static INST_MONAD_EIO: lean_obj::LeanLazy<lean_types::init::prelude::Monad<Obj>>
     });
 
 /// `instMonadEIO` (`Monad (EIO ε)`).
-#[lean_obj::lean_export("instMonadEIO", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("instMonadEIO", erased = [0])]
 pub fn inst_monad_eio() -> lean_types::init::prelude::Monad<Obj> {
     INST_MONAD_EIO.get().clone()
 }
@@ -990,7 +990,7 @@ static INST_MONAD_EXCEPT_OF_EIO: lean_obj::LeanLazy<lean_types::init::prelude::M
     });
 
 /// `instMonadExceptOfEIO` (`MonadExceptOf ε (EIO ε)`).
-#[lean_obj::lean_export("instMonadExceptOfEIO", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("instMonadExceptOfEIO", erased = [0])]
 pub fn inst_monad_except_of_eio() -> lean_types::init::prelude::MonadExceptOf<Obj> {
     INST_MONAD_EXCEPT_OF_EIO.get().clone()
 }
@@ -1039,7 +1039,7 @@ pub fn inst_monad_lift_st_real_world_base_io_lam(mx: Obj) -> Obj {
 
 /// `instance : MonadLift BaseIO (EIO ε) := ⟨BaseIO.toEIO⟩` (`_redArg._lam_0`): the action's value,
 /// as a successful result.
-#[lean_obj::lean_export("instMonadLiftBaseIOEIO._redArg._lam_0", erased = [0], world, boxed)]
+#[lean_obj::lean_export("instMonadLiftBaseIOEIO._lam_0", erased = [0], world, boxed)]
 pub fn inst_monad_lift_base_io_eio_lam(x: Obj) -> Obj {
     Obj::new_ctor(0, [Closure::cast_ref(&x).apply1(Obj::boxed(0))], 0).finish()
 }

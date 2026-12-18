@@ -14,10 +14,11 @@ pub fn run_st(x: Obj) -> Obj {
 
 use lean_types::init::system::st::Ref;
 
-/// `ST.Prim.Ref.set r a`: `discard <| Ref.swap r a`.
-#[lean_obj::lean_export("ST.Prim.Ref.set", erased = [0, 1], world, boxed, red_arg(x2 borrowed, x3, void), red_arg_boxed)]
+/// `ST.Prim.Ref.set r a`, v4.34.1's `@[extern "lean_st_ref_set"]`: `a` stored without waiting
+/// for a taken cell, the old value released (the runtime's `lean_st_ref_put`).
+#[lean_obj::lean_export("ST.Prim.Ref.set", erased = [0, 1], world, boxed, symbol = "lean_st_ref_set")]
 pub fn prim_ref_set(r: &Ref<Obj, Obj>, a: Obj) {
-    let _ = lean_types::externs::init::system::st::r_ref_swap(r, a);
+    let _ = lean_types::externs::init::system::st::r_ref_put_(r, a);
 }
 
 /// `ST.Prim.Ref.modifyUnsafe r f`: the value taken (`Ref.take`, the cell left empty so `f` can

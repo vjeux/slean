@@ -5,7 +5,7 @@ use lean_obj::Obj;
 
 /// `instance : CoeOut (TSyntax k) Syntax := ⟨TSyntax.raw⟩` (`_redArg._lam_0`): a `TSyntax` is its
 /// `raw` syntax.
-#[lean_obj::lean_export("Lean.instCoeOutTSyntaxSyntax._redArg._lam_0", boxed)]
+#[lean_obj::lean_export("Lean.instCoeOutTSyntaxSyntax._lam_0", boxed)]
 pub fn inst_coe_out_tsyntax_syntax_lam(s: &Obj) -> Obj {
     s.clone()
 }
@@ -26,7 +26,7 @@ pub mod lean_consts {
         fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
         fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
         fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
-        pap fn p_l_lean_instcoeouttsyntaxsyntax_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instCoeOutTSyntaxSyntax___redArg___lam__0___boxed" / 1;
+        pap fn p_l_lean_instcoeouttsyntaxsyntax_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_instCoeOutTSyntaxSyntax___lam__0___boxed" / 1;
         pap fn p_l_lean_instcoesyntaxnodekindsyntaxnodekinds_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_instCoeSyntaxNodeKindSyntaxNodeKinds___lam__0" / 1;
     }
     lean_obj::lean_const! { pub(crate) c_l_aux_init_notation_macrorules_stx_x2a_1_closed_2 "«_aux_Init_Notation___macroRules_stx_*_1»._closed_2" = { let x_1 = s("many"); f_l_lean_name_mkstr1(x_1.clone()) } }

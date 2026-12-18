@@ -25,7 +25,7 @@ pub fn aig_empty<T: Value>() -> AIG<T> {
 
 /// `AIG.empty` as compiled code calls it (`Std.Sat.AIG.empty`, its type erased and its instances
 /// borrowed and not used).
-#[lean_obj::lean_export("Std.Sat.AIG.empty", erased = [0], boxed, red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Std.Sat.AIG.empty", erased = [0], boxed)]
 pub fn aig_empty_with(_hashable: &Hashable<Obj>, _dec_eq: &Obj) -> AIG<Obj> {
     aig_empty()
 }

@@ -511,7 +511,7 @@ lean_obj::import! {
     pap fn p_be_lam_3(f: Obj, a: Obj, bind: Obj, k: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__3" / 5;
     pap fn p_be_lam_4(w: Obj, inst: Obj, mpf: Obj, gs: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__4" / 5;
     pap fn p_be_lam_5(flb: Obj, is: Obj, gs: Obj, w: Obj, inst: Obj, mpf: Obj, bind: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__5___boxed" / 8;
-    pap fn p_be_lam_6(break_here: Obj, w: Obj, inst: Obj, mpf: Obj, end_tags: Obj, tags: Obj, bind: Obj, push_output: Obj, space: Obj, default: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__6___boxed" / 11;
+    pap fn p_be_lam_6(break_here: Obj, w: Obj, inst: Obj, mpf: Obj, end_tags: Obj, tags: Obj, bind: Obj, push_output: Obj, space: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__6___boxed" / 10;
     pap fn p_be_lam_7(indent: Obj, mpf: Obj, bind: Obj, k1: Obj, k2: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__7___boxed" / 6;
     pap fn p_be_lam_9(mpf: Obj, tags: Obj, bind: Obj, k: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__9" / 5;
     pap fn p_be_lam_2(s: Obj, p: Obj, stop: Obj, indent: Obj, tags: Obj, is: Obj, fla: Obj, flb: Obj, gs: Obj, w: Obj, inst: Obj, mpf: Obj, bind: Obj, gs_with: Obj) -> Closure = "l___private_Init_Data_Format_Basic_0__Std_Format_be___redArg___lam__2___boxed" / 15;
@@ -814,7 +814,6 @@ fn be_obj(w: Obj, inst: Obj, mpf: Obj, gs: Obj) -> Obj {
                 if !should_flatten(&fla) {
                     return break_here;
                 }
-                let default = dict::pure(&inst, dict::unit());
                 let k = p_be_lam_6(
                     break_here,
                     w.clone(),
@@ -825,7 +824,6 @@ fn be_obj(w: Obj, inst: Obj, mpf: Obj, gs: Obj) -> Obj {
                     bind.clone(),
                     dict::proj(&mpf, PUSH_OUTPUT),
                     LString::new(" ").into_obj(),
-                    default,
                 );
                 let w1 = nat(&w).sub(&Nat::small(1)).into_obj();
                 let x = push_group_obj(flb, is, rest, w1, inst, mpf);
@@ -937,11 +935,12 @@ pub fn be_lam_6(
     bind: Obj,
     push_output: Obj,
     space: Obj,
-    default: &Obj,
     gs: Obj,
 ) -> Obj {
     let Some((g, _)) = uncons(&gs) else {
-        return lean_obj::lean_h::panic_fn_borrowed(default, LString::new("unreachable"));
+        // `instInhabitedOfMonad`'s `pure ()`.
+        let default = dict::pure(&inst, dict::unit());
+        return lean_obj::lean_h::panic_fn_borrowed(&default, LString::new("unreachable"));
     };
     if !should_flatten(g.ctor().expect("a work group").field(0)) {
         return break_here.clone();

@@ -260,7 +260,7 @@ pub fn inst_monad_functor_aux_1(f: Obj, x: Obj, r: &Ref<Obj, Obj>) -> Obj {
 }
 
 /// `instance : MonadLift m (StateRefT' ω σ m) := ⟨StateRefT'.lift⟩`.
-#[lean_obj::lean_export("StateRefT'.instMonadLift", erased = [0, 1, 2], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("StateRefT'.instMonadLift", erased = [0, 1, 2])]
 pub fn inst_monad_lift() -> MonadLift<Obj> {
     MonadLift::from_obj(pap(p_lift_boxed(), vec![erased(), erased(), erased()]))
 }
@@ -296,7 +296,7 @@ pub fn inst_monad_state_of_lam_0(lift: Obj, f: Obj, r: &Obj) -> Obj {
 }
 
 /// `instance (ω σ m) : MonadControl m (StateRefT' ω σ m)` (`ReaderT`'s).
-#[lean_obj::lean_export("instMonadControlStateRefT'", erased = [0, 1, 2], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("instMonadControlStateRefT'", erased = [0, 1, 2])]
 pub fn inst_monad_control_state_ref_t() -> MonadControl<Obj> {
     let e3 = || vec![erased(), erased(), erased()];
     MonadControl::from_obj(

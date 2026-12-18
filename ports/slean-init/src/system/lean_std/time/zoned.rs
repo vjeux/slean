@@ -160,7 +160,7 @@ pub fn transition_spec_to_epoch_day(spec: TransitionSpec, year: Int) -> UnitVal 
 pub mod lean_consts {
     use lean_obj::cst::{boxed, ctor, nat, obj, s};
     lean_obj::import! {
-        fn f_l_std_time_internal_instinhabitedunitval_default_redarg() -> lean_obj::Obj = "l_Std_Time_Internal_instInhabitedUnitVal_default___redArg";
+        fn f_l_std_time_internal_instinhabitedunitval_default(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Std_Time_Internal_instInhabitedUnitVal_default";
         fn f_l_std_time_timezone_zonerules_fixedoffsetzone(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Std_Time_TimeZone_ZoneRules_fixedOffsetZone";
         fn f_lean_nat_to_int(a0: lean_obj::Obj) -> lean_obj::Obj = "lean_nat_to_int";
         pap fn p_l_compareon_boxed_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_compareOn___boxed" / 6;
@@ -195,7 +195,7 @@ pub mod lean_consts {
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.instInhabitedTransition", module = "Std.Time.Zoned.ZoneRules")] pub c_l_std_time_timezone_instinhabitedtransition "Std.Time.TimeZone.instInhabitedTransition" = { c_l_std_time_timezone_instinhabitedtransition_default() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.instInhabitedTransition.default", module = "Std.Time.Zoned.ZoneRules")] pub c_l_std_time_timezone_instinhabitedtransition_default "Std.Time.TimeZone.instInhabitedTransition.default" = {
         let v7858_x_1 = c_l_std_time_timezone_instinhabitedlocaltimetype_default();
-        let v7858_x_2 = f_l_std_time_internal_instinhabitedunitval_default_redarg();
+        let v7858_x_2 = f_l_std_time_internal_instinhabitedunitval_default(&lean_obj::Obj::boxed(0));
         ctor(0, [v7858_x_2.clone(), v7858_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Std.Time.TimeZone.instInhabitedZoneRules", module = "Std.Time.Zoned.ZoneRules")] pub c_l_std_time_timezone_instinhabitedzonerules "Std.Time.TimeZone.instInhabitedZoneRules" = { c_l_std_time_timezone_instinhabitedzonerules_default() } }

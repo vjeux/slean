@@ -323,7 +323,6 @@ pub fn local_instances_erase(
 // ----- Level assignments, delayed assignments and level declarations -----
 
 const L_ASSIGNMENT: usize = 7;
-const INSTANCE_TYPED_MVARS: usize = 10;
 const D_ASSIGNMENT: usize = 9;
 type LAssignment = PersistentHashMap<LevelMVarId, lean_types::lean::level::Level>;
 
@@ -1084,12 +1083,6 @@ pub mod generic {
         pap fn assign_level_lam_0_pap(beq: Obj, hash: Obj, m: Obj, val: Obj) -> Closure = "l_Lean_assignLevelMVar___redArg___lam__0" / 5;
         pap fn assign_lam_0_pap(beq: Obj, hash: Obj, m: Obj, val: Obj) -> Closure = "l_Lean_MVarId_assign___redArg___lam__0" / 5;
     }
-    // spec 036 FR4: `MVarId.{is,mark}InstanceTyped` were added in v4.35.
-
-    lean_obj::import! {
-        pap fn is_instance_typed_lam_0_pap(beq: Obj, hash: Obj, m: Obj, pure: Obj) -> Closure = "l_Lean_MVarId_isInstanceTyped___redArg___lam__0" / 5;
-        pap fn mark_instance_typed_lam_0_pap(beq: Obj, hash: Obj, m: Obj) -> Closure = "l_Lean_MVarId_markInstanceTyped___redArg___lam__0" / 4;
-    }
 
     /// `getLevelMVarAssignment?._redArg._closed_0/_1`: `LMVarId`'s `BEq` and `Hashable` closures.
     static LMVAR_BEQ: LeanLazy<Obj> = LeanLazy::new(|| lmvar_beq_pap().into_obj());
@@ -1174,27 +1167,6 @@ pub mod generic {
         with_mctx(&inst_monad, &inst_mctx, f)
     }
 
-    /// `mvarId.isInstanceTyped`.
-    #[lean_obj::lean_export("Lean.MVarId.isInstanceTyped", erased = [0], red_arg(x1, x2, x3))]
-    pub fn mvar_id_is_instance_typed(
-        inst_monad: Monad<Obj>,
-        inst_mctx: MonadMCtx<Obj>,
-        m: MVarId,
-    ) -> Obj {
-        let (b, h) = e_keys();
-        let f = is_instance_typed_lam_0_pap(b, h, m.into_obj(), pure_of(&inst_monad));
-        with_mctx(&inst_monad, &inst_mctx, f)
-    }
-    /// `mvarId.markInstanceTyped`.
-    #[lean_obj::lean_export("Lean.MVarId.markInstanceTyped", erased = [0], red_arg(x1, x2))]
-    pub fn mvar_id_mark_instance_typed(inst_mctx: MonadMCtx<Obj>, m: MVarId) -> Obj {
-        let (b, h) = e_keys();
-        modify_mctx(
-            &inst_mctx,
-            mark_instance_typed_lam_0_pap(b, h, m.into_obj()),
-        )
-    }
-
     /// `assignLevelMVar mvarId val`.
     #[lean_obj::lean_export("Lean.assignLevelMVar", erased = [0], red_arg(x1, x2, x3))]
     pub fn assign_level_mvar(
@@ -1269,25 +1241,6 @@ pub mod generic {
                 &pure,
                 mctx.e_assignment().contains(m) || mctx.d_assignment().contains(m),
             )
-        }
-        /// `pure (mctx.instanceTypedMVars.contains mvarId)`.
-        #[lean_obj::lean_export("Lean.MVarId.isInstanceTyped._redArg._lam_0")]
-        pub fn is_instance_typed_lam_0(_b: Obj, _h: Obj, m: Obj, pure: Obj, mctx: Obj) -> Obj {
-            let mctx = MetavarContext::from_obj(mctx);
-            let hit = mctx.instance_typed_m_vars().contains(MVarId::cast_ref(&m));
-            pure_box(&pure, hit)
-        }
-        /// `{ mctx with instanceTypedMVars := mctx.instanceTypedMVars.insert mvarId () }`.
-        #[lean_obj::lean_export("Lean.MVarId.markInstanceTyped._redArg._lam_0")]
-        pub fn mark_instance_typed_lam_0(_b: Obj, _h: Obj, m: Obj, mctx: Obj) -> Obj {
-            {
-                let (mctx, s): (_, PersistentHashMap<MVarId, Obj>) =
-                    take_field(MetavarContext::from_obj(mctx), INSTANCE_TYPED_MVARS);
-                mctx.with_instance_typed_m_vars(Value::from_obj(
-                    s.insert(MVarId::from_obj(m), Obj::boxed(0)).into_obj(),
-                ))
-                .into_obj()
-            }
         }
         /// `{ mctx with lAssignment := mctx.lAssignment.insert mvarId val }`.
         #[lean_obj::lean_export("Lean.assignLevelMVar._redArg._lam_0")]

@@ -41,7 +41,7 @@ lean_obj::import! {
     pap fn p_except_of_lam_0() -> Closure = "l_OptionT_instMonadExceptOf___redArg___lam__0" / 3;
     pap fn p_except_of_lam_1() -> Closure = "l_OptionT_instMonadExceptOf___redArg___lam__1" / 4;
     pap fn p_except_of_punit_lam_0() -> Closure = "l_OptionT_instMonadExceptOfPUnit___redArg___lam__0" / 3;
-    pap fn p_monad_functor_lam_0() -> Closure = "l_OptionT_instMonadFunctor___redArg___lam__0" / 3;
+    pap fn p_monad_functor_lam_0() -> Closure = "l_OptionT_instMonadFunctor___lam__0" / 3;
     pap fn p_attach_lam_0() -> Closure = "l_OptionT_instMonadAttach___redArg___lam__0" / 1;
     pap fn p_attach_lam_1() -> Closure = "l_OptionT_instMonadAttach___redArg___lam__1" / 5;
     pap fn p_control_lam_0_boxed() -> Closure = "l_instMonadControlOptionTOfMonad___redArg___lam__0___boxed" / 2;
@@ -320,13 +320,13 @@ pub fn inst_monad_lift(monad: Monad<Obj>) -> MonadLift<Obj> {
 }
 
 /// `instance : MonadFunctor m (OptionT m) := ⟨fun f x => f x⟩`.
-#[lean_obj::lean_export("OptionT.instMonadFunctor", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("OptionT.instMonadFunctor", erased = [0])]
 pub fn inst_monad_functor() -> MonadFunctor<Obj> {
     MonadFunctor::from_obj(p_monad_functor_lam_0().into_obj())
 }
 
 /// `MonadFunctor`'s `fun f x => f x` (its `_redArg._lam_0`).
-#[lean_obj::lean_export("OptionT.instMonadFunctor._redArg._lam_0", erased = [0])]
+#[lean_obj::lean_export("OptionT.instMonadFunctor._lam_0", erased = [0])]
 pub fn inst_monad_functor_lam_0(f: Obj, x: Obj) -> Obj {
     app_e1(&f, x)
 }
@@ -414,7 +414,7 @@ pub fn inst_monad_attach_lam_1(functor: Obj, attach: Obj, f: Obj, x: Obj) -> Obj
 }
 
 /// `instance : ToBool (Option α) := ⟨Option.isSome⟩`.
-#[lean_obj::lean_export("instToBoolOption", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("instToBoolOption", erased = [0])]
 pub fn inst_to_bool_option() -> ToBool<LOption<Obj>> {
     ToBool::from_obj(pap(p_option_is_some_boxed(), vec![erased()]))
 }

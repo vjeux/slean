@@ -10,3 +10,4 @@ pub mod ordered;
 pub mod propagator;
 pub mod ring;
 pub mod tactics;
+pub mod to_int;

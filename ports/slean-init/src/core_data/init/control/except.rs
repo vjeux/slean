@@ -23,10 +23,10 @@ lean_obj::import! {
     pap fn p_except_bind() -> Closure = "l_Except_bind" / 5;
     pap fn p_except_map_error() -> Closure = "l_Except_mapError" / 5;
     pap fn p_except_try_catch() -> Closure = "l_Except_tryCatch" / 4;
-    pap fn p_except_monad_lam_0() -> Closure = "l_Except_instMonad___redArg___lam__0" / 4;
-    pap fn p_except_monad_lam_1() -> Closure = "l_Except_instMonad___redArg___lam__1" / 4;
-    pap fn p_except_monad_lam_2_boxed() -> Closure = "l_Except_instMonad___redArg___lam__2___boxed" / 4;
-    pap fn p_except_monad_lam_3() -> Closure = "l_Except_instMonad___redArg___lam__3" / 4;
+    pap fn p_except_monad_lam_0() -> Closure = "l_Except_instMonad___lam__0" / 4;
+    pap fn p_except_monad_lam_1() -> Closure = "l_Except_instMonad___lam__1" / 4;
+    pap fn p_except_monad_lam_2_boxed() -> Closure = "l_Except_instMonad___lam__2___boxed" / 4;
+    pap fn p_except_monad_lam_3() -> Closure = "l_Except_instMonad___lam__3" / 4;
     pap fn p_bind_cont() -> Closure = "l_ExceptT_bindCont" / 7;
     pap fn p_map() -> Closure = "l_ExceptT_map" / 7;
     pap fn p_pure() -> Closure = "l_ExceptT_pure" / 5;
@@ -46,7 +46,7 @@ lean_obj::import! {
     pap fn p_finally_lam_0() -> Closure = "l_ExceptT_finally___redArg___lam__0" / 2;
     pap fn p_finally_lam_1() -> Closure = "l_ExceptT_finally___redArg___lam__1" / 2;
     pap fn p_finally_lam_2() -> Closure = "l_ExceptT_finally___redArg___lam__2" / 7;
-    pap fn p_monad_functor_lam_0() -> Closure = "l_ExceptT_instMonadFunctor___redArg___lam__0" / 3;
+    pap fn p_monad_functor_lam_0() -> Closure = "l_ExceptT_instMonadFunctor___lam__0" / 3;
     pap fn p_lift_except_lam_0() -> Closure = "l_ExceptT_instMonadLiftExcept___redArg___lam__0" / 3;
     pap fn p_lift_lam_0() -> Closure = "l_ExceptT_lift___redArg___lam__0" / 1;
     pap fn p_map_lam_0() -> Closure = "l_ExceptT_map___redArg___lam__0" / 3;
@@ -60,7 +60,7 @@ lean_obj::import! {
     pap fn p_control_lam_0_boxed() -> Closure = "l_instMonadControlExceptTOfMonad___redArg___lam__0___boxed" / 2;
     pap fn p_control_lam_1_boxed() -> Closure = "l_instMonadControlExceptTOfMonad___redArg___lam__1___boxed" / 2;
     pap fn p_control_lam_2() -> Closure = "l_instMonadControlExceptTOfMonad___redArg___lam__2" / 5;
-    pap fn p_except_of_except_lam_0() -> Closure = "l_instMonadExceptOfExcept___redArg___lam__0" / 2;
+    pap fn p_except_of_except_lam_0() -> Closure = "l_instMonadExceptOfExcept___lam__0" / 2;
     pap fn p_except_of_t_lam_0() -> Closure = "l_instMonadExceptOfExceptT___redArg___lam__0" / 3;
     pap fn p_except_of_t_lam_1() -> Closure = "l_instMonadExceptOfExceptT___redArg___lam__1" / 4;
     pap fn p_except_of_t_of_monad_lam_0() -> Closure = "l_instMonadExceptOfExceptTOfMonad___redArg___lam__0" / 3;
@@ -210,7 +210,7 @@ pub fn except_map_match_1_splitter(x: Except<Obj, Obj>, on_error: Obj, on_ok: Ob
 }
 
 /// `instance : Monad (Except ε)` (`pure`, `bind`, `map`; the rest derived).
-#[lean_obj::lean_export("Except.instMonad", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("Except.instMonad", erased = [0])]
 pub fn except_inst_monad() -> Monad<Except<Obj, Obj>> {
     Monad::from_obj({
         let functor = Obj::new_ctor(
@@ -239,7 +239,7 @@ pub fn except_inst_monad() -> Monad<Except<Obj, Obj>> {
 }
 
 /// `mapConst a x` (`_lam_0`).
-#[lean_obj::lean_export("Except.instMonad._redArg._lam_0", erased = [0, 1])]
+#[lean_obj::lean_export("Except.instMonad._lam_0", erased = [0, 1])]
 pub fn except_inst_monad_lam_0(a: Obj, x: Obj) -> Obj {
     match view(&x) {
         Err(_) => x,
@@ -248,7 +248,7 @@ pub fn except_inst_monad_lam_0(a: Obj, x: Obj) -> Obj {
 }
 
 /// `seq mf thunk` (`_lam_1`).
-#[lean_obj::lean_export("Except.instMonad._redArg._lam_1", erased = [0, 1])]
+#[lean_obj::lean_export("Except.instMonad._lam_1", erased = [0, 1])]
 pub fn except_inst_monad_lam_1(mf: Obj, thunk: Obj) -> Obj {
     match view(&mf) {
         Err(_) => mf,
@@ -263,7 +263,7 @@ pub fn except_inst_monad_lam_1(mf: Obj, thunk: Obj) -> Obj {
 }
 
 /// `seqLeft x thunk` (`_lam_2`).
-#[lean_obj::lean_export("Except.instMonad._redArg._lam_2", erased = [0, 1], boxed)]
+#[lean_obj::lean_export("Except.instMonad._lam_2", erased = [0, 1], boxed)]
 pub fn except_inst_monad_lam_2(x: &Obj, thunk: Obj) -> Obj {
     match view(x) {
         Err(_) => x.clone(),
@@ -278,7 +278,7 @@ pub fn except_inst_monad_lam_2(x: &Obj, thunk: Obj) -> Obj {
 }
 
 /// `seqRight x thunk` (`_lam_3`).
-#[lean_obj::lean_export("Except.instMonad._redArg._lam_3", erased = [0, 1])]
+#[lean_obj::lean_export("Except.instMonad._lam_3", erased = [0, 1])]
 pub fn except_inst_monad_lam_3(x: Obj, thunk: Obj) -> Obj {
     match view(&x) {
         Err(_) => x,
@@ -521,13 +521,13 @@ pub fn inst_monad_lam_9(monad: Obj, ma: Obj, thunk: Obj) -> Obj {
 }
 
 /// `instance : MonadFunctor m (ExceptT ε m) := ⟨fun f x => f x⟩`.
-#[lean_obj::lean_export("ExceptT.instMonadFunctor", erased = [0, 1], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("ExceptT.instMonadFunctor", erased = [0, 1])]
 pub fn inst_monad_functor() -> MonadFunctor<Obj> {
     MonadFunctor::from_obj({ p_monad_functor_lam_0().into_obj() })
 }
 
 /// `fun f x => f x` (its `_redArg._lam_0`).
-#[lean_obj::lean_export("ExceptT.instMonadFunctor._redArg._lam_0", erased = [0])]
+#[lean_obj::lean_export("ExceptT.instMonadFunctor._lam_0", erased = [0])]
 pub fn inst_monad_functor_lam_0(f: Obj, x: Obj) -> Obj {
     app_e1(&f, x)
 }
@@ -618,7 +618,7 @@ pub fn inst_inhabited_except_t_of_monad(
 
 /// `instance (ε) : MonadExceptOf ε (Except ε)` (`throw := Except.error`, `tryCatch :=
 /// Except.tryCatch`).
-#[lean_obj::lean_export("instMonadExceptOfExcept", erased = [0], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("instMonadExceptOfExcept", erased = [0])]
 pub fn inst_monad_except_of_except() -> MonadExceptOf<Except<Obj, Obj>> {
     MonadExceptOf::from_obj({
         Obj::new_ctor(
@@ -634,7 +634,7 @@ pub fn inst_monad_except_of_except() -> MonadExceptOf<Except<Obj, Obj>> {
 }
 
 /// `Except.error` (its `_redArg._lam_0`).
-#[lean_obj::lean_export("instMonadExceptOfExcept._redArg._lam_0", erased = [0])]
+#[lean_obj::lean_export("instMonadExceptOfExcept._lam_0", erased = [0])]
 pub fn inst_monad_except_of_except_lam_0(e: Obj) -> Obj {
     error(e)
 }
@@ -841,22 +841,7 @@ pub fn finally_lam_2(finally: Obj, bind: Obj, k: Obj, x: Obj, h: Obj) -> Obj {
     app_bind(&bind, r, k)
 }
 
-lean_obj::import! {
-    pap fn p_attach_except_lam_0() -> Closure = "l_instMonadAttachExcept___redArg___lam__0" / 2;
-}
-
-/// `instance : MonadAttach (Except ε)`: `attach x` is `x` (the proofs are erased; added in
-/// v4.35, spec 036 FR4).
-#[lean_obj::lean_export("instMonadAttachExcept", erased = [0], red_arg(void), red_arg_boxed)]
-pub fn inst_monad_attach_except() -> MonadAttach<Except<Obj, Obj>> {
-    MonadAttach::from_obj({ p_attach_except_lam_0().into_obj() })
-}
-
-/// `attach x` (its `_redArg._lam_0`).
-#[lean_obj::lean_export("instMonadAttachExcept._redArg._lam_0", erased = [0])]
-pub fn inst_monad_attach_except_lam_0(x: Obj) -> Obj {
-    x
-}
+lean_obj::import! {}
 
 /// `instance [Monad m] [MonadAttach m] : MonadAttach (ExceptT ε m)`.
 #[lean_obj::lean_export("instMonadAttachExceptTOfMonad", erased = [0, 1], red_arg(x2, x3))]

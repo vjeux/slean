@@ -99,7 +99,7 @@ pub fn inst_monad(inst: Monad<Obj>) -> Monad<Obj> {
 }
 
 /// `StateRefT'.instMonadFunctor`: `inferInstanceAs (MonadFunctor m (ReaderT _ _))`.
-#[lean_obj::lean_export("StateRefT'.instMonadFunctor", erased = [0, 1, 2], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("StateRefT'.instMonadFunctor", erased = [0, 1, 2])]
 pub fn inst_monad_functor() -> lean_types::init::prelude::MonadFunctor<Obj> {
     crate::core_data::init::prelude::reader_t_inst_monad_functor()
 }

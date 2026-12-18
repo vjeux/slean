@@ -80,12 +80,7 @@ lean_obj::import! {
 
 /// `Std.Time.Second.instToStringOrdinal` (`ToString (Second.Ordinal leap)`): `Int.repr` of the
 /// value, a closure over its compiled entry as compiled code builds it.
-#[lean_obj::lean_export(
-    "Std.Time.Second.instToStringOrdinal",
-    boxed,
-    red_arg(void),
-    red_arg_boxed
-)]
+#[lean_obj::lean_export("Std.Time.Second.instToStringOrdinal", boxed)]
 pub fn second_to_string_ordinal(_leap: bool) -> ToString<Obj> {
     ToString::from_obj(int_repr_pap().into_obj())
 }

@@ -45,7 +45,7 @@ lean_obj::import! {
     pap fn p_except_of_lam_1() -> Closure = "l_StateT_instMonadExceptOf___redArg___lam__1" / 5;
     pap fn p_except_of_lam_2() -> Closure = "l_StateT_instMonadExceptOf___redArg___lam__2" / 3;
     pap fn p_except_of_lam_3() -> Closure = "l_StateT_instMonadExceptOf___redArg___lam__3" / 5;
-    pap fn p_monad_functor_lam_0() -> Closure = "l_StateT_instMonadFunctor___redArg___lam__0" / 4;
+    pap fn p_monad_functor_lam_0() -> Closure = "l_StateT_instMonadFunctor___lam__0" / 4;
     pap fn p_control_lam_0() -> Closure = "l_StateT_monadControl___redArg___lam__0" / 3;
     pap fn p_control_lam_1() -> Closure = "l_StateT_monadControl___redArg___lam__1" / 3;
     pap fn p_control_lam_2() -> Closure = "l_StateT_monadControl___redArg___lam__2" / 4;
@@ -196,13 +196,13 @@ pub fn inst_monad_lift(monad: Monad<Obj>) -> MonadLift<Obj> {
 }
 
 /// `instance : MonadFunctor m (StateT σ m) := ⟨fun f x s => f (x s)⟩`.
-#[lean_obj::lean_export("StateT.instMonadFunctor", erased = [0, 1], red_arg(void), red_arg_boxed)]
+#[lean_obj::lean_export("StateT.instMonadFunctor", erased = [0, 1])]
 pub fn inst_monad_functor() -> MonadFunctor<Obj> {
     MonadFunctor::from_obj(p_monad_functor_lam_0().into_obj())
 }
 
 /// `fun f x s => f (x s)` (its `_redArg._lam_0`).
-#[lean_obj::lean_export("StateT.instMonadFunctor._redArg._lam_0", erased = [0])]
+#[lean_obj::lean_export("StateT.instMonadFunctor._lam_0", erased = [0])]
 pub fn inst_monad_functor_lam_0(f: Obj, x: Obj, s: Obj) -> Obj {
     app_e1(&f, app1(&x, s))
 }

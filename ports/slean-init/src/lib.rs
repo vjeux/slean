@@ -73,9 +73,8 @@ pub fn entry_points() -> Vec<*const ()> {
 
 // spec 016: the lines of this crate's port list that name no function of its own.
 lean_obj::lean_ports! {
-    module "Std.Internal.Order.Basic";
-    module "Std.Internal.Order.FrameClosure";
-    module "Std.Internal.Order.Heyting";
+    module "Std.Internal.Do.Order.Basic";
+    module "Std.Internal.Do.Order.Heyting";
     module "Std.Internal.Parsec";
     module "Std.Internal.UV.System";
     module "Std.Sync.Basic";
@@ -94,9 +93,8 @@ lean_obj::lean_ports! {
     module "Std.Time.Zoned.Database.Basic";
     module "Std.Time.Zoned.RecurringRule";
     module "Std.Time.Zoned.TimeZone";
-    module "Std.Internal.Order.OfProp";
-    module "Std.Internal.Order.PredTrans";
-    module "Std.Internal.Order.PreservesSup";
+    module "Std.Internal.Do.Order.PreservesSup";
+    module "Std.Internal.Do.Order.Instances";
     module "Std.Time.Date";
     module "Std.Time.DateTime";
     module "Std.Time.Format.DateFormat";
@@ -109,7 +107,7 @@ lean_obj::lean_ports! {
     module "Std.Time.Zoned.Database";
     module "Std.Time.Zoned.Database.PosixTz";
     module "Std.Time.Zoned.Database.TzIf";
-    module "Std.Internal.Order.Lemmas";
+    module "Std.Internal.Do.Order.Lemmas";
     module "Std.Time.DateTime.PlainDateTime";
     module "Std.Time.Time.Unit.Basic";
     module "Std.Time.Zoned.Database.TZdb";
@@ -133,7 +131,6 @@ lean_obj::lean_ports! {
     module "Init.Data.Nat.Compare";
     module "Init.Data.Nat.Log2";
     module "Init.Data.Nat.Order";
-    module "Init.Data.Nat.PowMod";
     module "Init.Data.Nat.Power2.Lemmas";
     module "Init.Data.Nat.Simproc";
     module "Init.Data.Rat";
@@ -158,7 +155,6 @@ lean_obj::lean_ports! {
     module "Init.Grind.FieldNormNum";
     module "Init.Grind.Homo";
     module "Init.Grind.Homo.BitVec";
-    module "Init.Grind.Homo.Extra";
     module "Init.Grind.Homo.Fin";
     module "Init.Grind.Homo.ISize";
     module "Init.Grind.Homo.Int16";
@@ -233,6 +229,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::init::grind::config::{"Lean.Grind.Config"} in "Init.Grind.Config";
     derived ::lean_types::init::grind::ordered::linarith::{"Lean.Grind.Linarith.Expr", "Lean.Grind.Linarith.Poly"} in "Init.Grind.Ordered.Linarith";
     derived ::lean_types::init::grind::ring::comm_solver::{"Lean.Grind.CommRing.Expr", "Lean.Grind.CommRing.Mon", "Lean.Grind.CommRing.Poly", "Lean.Grind.CommRing.Power"} in "Init.Grind.Ring.CommSolver";
+    derived ::lean_types::init::grind::to_int::{"Lean.Grind.IntInterval"} in "Init.Grind.ToInt";
     derived ::lean_types::init::meta_types::{"Lean.Meta.DSimp.Config", "Lean.Meta.EtaStructMode", "Lean.Meta.Occurrences", "Lean.Meta.Simp.Config", "Lean.Meta.TransparencyMode", "Lean.NameGenerator"} in "Init.MetaTypes";
     derived ::lean_types::init::omega::constraint::{"Lean.Omega.Constraint"} in "Init.Omega.Constraint";
     derived ::lean_types::init::omega::linear_combo::{"Lean.Omega.LinearCombo"} in "Init.Omega.LinearCombo";
@@ -249,6 +246,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean_std::sync::cancellation_token::{"Std.CancellationReason"} in "Std.Sync.CancellationToken";
     derived ::lean_types::lean_std::sync::channel::{"Std.CloseableChannel.Error"} in "Std.Sync.Channel";
     derived ::lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::{"Std.Tactic.BVDecide.BVBinOp", "Std.Tactic.BVDecide.BVUnOp"} in "Std.Tactic.BVDecide.Bitblast.BVExpr.Basic";
+    derived ::lean_types::lean_std::tactic::bv_decide::lrat::internal::assignment::{"Std.Tactic.BVDecide.LRAT.Internal.Assignment"} in "Std.Tactic.BVDecide.LRAT.Internal.Assignment";
     derived ::lean_types::lean_std::tactic::r#do::syntax::{"Lean.Parser.Tactic.MCasesPat", "Lean.Parser.Tactic.MRefinePat"} in "Std.Tactic.Do.Syntax";
     derived ::lean_types::lean_std::time::date::plain_date::{"Std.Time.PlainDate"} in "Std.Time.Date.PlainDate";
     derived ::lean_types::lean_std::time::date::unit::weekday::{"Std.Time.Weekday"} in "Std.Time.Date.Unit.Weekday";

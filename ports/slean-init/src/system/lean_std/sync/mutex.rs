@@ -14,14 +14,14 @@ pub fn mutex_new(a: Obj) -> Mutex<Obj> {
 
 /// `Std.instCoeOutRecursiveMutexBaseRecursiveMutex`'s function: the recursive mutex's base mutex
 /// (its second field).
-#[lean_obj::lean_export("Std.instCoeOutRecursiveMutexBaseRecursiveMutex._redArg._lam_0", boxed)]
+#[lean_obj::lean_export("Std.instCoeOutRecursiveMutexBaseRecursiveMutex._lam_0", boxed)]
 pub fn recursive_mutex_base(m: &Obj) -> Obj {
     m.ctor().expect("a RecursiveMutex").field(1).clone()
 }
 
 /// `Std.instCoeOutSharedMutexBaseSharedMutex`'s function: the shared mutex's base mutex (its
 /// second field).
-#[lean_obj::lean_export("Std.instCoeOutSharedMutexBaseSharedMutex._redArg._lam_0", boxed)]
+#[lean_obj::lean_export("Std.instCoeOutSharedMutexBaseSharedMutex._lam_0", boxed)]
 pub fn shared_mutex_base(m: &Obj) -> Obj {
     m.ctor().expect("a SharedMutex").field(1).clone()
 }
