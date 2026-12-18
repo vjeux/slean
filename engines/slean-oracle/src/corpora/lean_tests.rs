@@ -15,7 +15,9 @@
 //! Like CMake, the files listed as flaky in `tests/CMakeLists.txt`, those with a `.no_test` file
 //! and transient `_tmp_` files are left out, and tests with a `.serial` file run alone. `verif`
 //! checks its proofs, as Lean's CI runs it (`LEAN_TEST_VERIF=1`): without CI its script exits 77,
-//! which CTest counts as skipped.
+//! which CTest counts as skipped. Preparing fails when these lists are not exactly what the
+//! checkout's `tests/CMakeLists.txt` registers, so a release that adds or moves a pile is never
+//! run short (spec 040 FR2).
 //!
 //! Each test runs twice, in two copies of the tree: with the reference toolchain first on
 //! `PATH`, then with a toolchain whose `lean` is slean (see `corpus::slean_toolchain`). A
@@ -70,6 +72,11 @@ const DIRS: &[&str] = &[
     "tests/bench/vcgen",
     "tests/verif",
 ];
+
+/// Lake's test groups (CMake's `LAKE_TEST_GLOBS` without `LAKE_CI`), and the names its `MATCHES`
+/// leaves out of them.
+const LAKE_GROUPS: &[&str] = &["tests/lake/examples", "tests/lake/tests"];
+const LAKE_LEFT_OUT: &[&str] = &["lake-packages", "bootstrap", "toolchain", "online"];
 
 /// The variables a test directory runs with: `verif` checks its proofs, as Lean's CI runs it
 /// (without CI or `LEAN_TEST_VERIF` its script exits 77, CTest's `SKIP_RETURN_CODE`).
@@ -149,6 +156,14 @@ impl Corpus for LeanTests {
 
 /// The items of the suite in the lean4 checkout `root`.
 fn prepare_tree(root: PathBuf, opts: &Options) -> Result<Prepared, String> {
+    let cmake_path = root.join("tests").join("CMakeLists.txt");
+    let cmake = std::fs::read_to_string(&cmake_path)
+        .map_err(|e| format!("{}: {e}", cmake_path.display()))?;
+    registered(&cmake, &|d: &str| {
+        root.join(d).join("run_test.sh").is_file()
+    })
+    .and_then(|r| check_registered(&r))
+    .map_err(|e| format!("{}: {e}", cmake_path.display()))?;
     let mut items = vec![];
     let mut notes = vec![];
     let common = vec![
@@ -249,7 +264,7 @@ fn prepare_tree(root: PathBuf, opts: &Options) -> Result<Prepared, String> {
         }
     }
     // Lake's tests.
-    for group in ["tests/lake/examples", "tests/lake/tests"] {
+    for group in LAKE_GROUPS.iter().copied() {
         let mut subs: Vec<String> = std::fs::read_dir(root.join(group))
             .map_err(|e| e.to_string())?
             .filter_map(|e| e.ok())
@@ -262,7 +277,7 @@ fn prepare_tree(root: PathBuf, opts: &Options) -> Result<Prepared, String> {
             if !root.join(&d).join("test.sh").is_file() {
                 continue;
             }
-            if ["lake-packages", "bootstrap", "toolchain", "online"]
+            if LAKE_LEFT_OUT
                 .iter()
                 .any(|x| d.to_string_lossy().contains(x))
             {
@@ -341,6 +356,288 @@ fn prepare_tree(root: PathBuf, opts: &Options) -> Result<Prepared, String> {
     })
 }
 
+/// What a `tests/CMakeLists.txt` registers with CTest, its directories relative to the lean4
+/// checkout: the test piles (directory, file extension, EXCEPT files) and test directories that
+/// have a `run_test.sh` (the others hold benchmarks only), the directories of test directories
+/// (EXCEPT), and Lake's test groups and the names left out of them. Lists are sorted.
+#[derive(Debug, PartialEq)]
+struct Registered {
+    piles: Vec<(String, String, Vec<String>)>,
+    dirs: Vec<String>,
+    dirs_of_dirs: Vec<(String, Vec<String>)>,
+    lake_groups: Vec<String>,
+    lake_left_out: Vec<String>,
+}
+
+/// CMake code without its line comments (a `#` outside a quoted argument).
+fn cmake_code(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let (mut quoted, mut escaped, mut comment) = (false, false, false);
+    for c in text.chars() {
+        if comment {
+            if c == '\n' {
+                comment = false;
+                out.push(c);
+            }
+            continue;
+        }
+        if quoted {
+            if escaped {
+                escaped = false;
+            } else if c == '\\' {
+                escaped = true;
+            } else if c == '"' {
+                quoted = false;
+            }
+        } else if c == '"' {
+            quoted = true;
+        } else if c == '#' {
+            comment = true;
+            continue;
+        }
+        out.push(c);
+    }
+    out
+}
+
+/// The arguments of each call of `function` in CMake code (a quoted argument is one argument,
+/// its quotes removed).
+fn cmake_calls(code: &str, function: &str) -> Vec<Vec<String>> {
+    let open = format!("{function}(");
+    let mut calls = vec![];
+    let mut from = 0;
+    while let Some(at) = code[from..].find(&open) {
+        let start = from + at;
+        from = start + open.len();
+        if code[..start]
+            .chars()
+            .next_back()
+            .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_')
+        {
+            continue;
+        }
+        let (mut depth, mut quoted, mut escaped) = (0usize, false, false);
+        let mut end = None;
+        for (i, c) in code[from..].char_indices() {
+            if quoted {
+                if escaped {
+                    escaped = false;
+                } else if c == '\\' {
+                    escaped = true;
+                } else if c == '"' {
+                    quoted = false;
+                }
+                continue;
+            }
+            match c {
+                '"' => quoted = true,
+                '(' => depth += 1,
+                ')' if depth == 0 => {
+                    end = Some(i);
+                    break;
+                }
+                ')' => depth -= 1,
+                _ => {}
+            }
+        }
+        let Some(end) = end else { break };
+        let mut args = vec![];
+        let mut cur = String::new();
+        let (mut quoted, mut any) = (false, false);
+        for c in code[from..from + end].chars() {
+            if quoted {
+                if c == '"' {
+                    quoted = false;
+                } else {
+                    cur.push(c);
+                }
+            } else if c.is_whitespace() {
+                if any {
+                    args.push(std::mem::take(&mut cur));
+                    any = false;
+                }
+            } else {
+                any = true;
+                if c == '"' {
+                    quoted = true;
+                } else {
+                    cur.push(c);
+                }
+            }
+        }
+        if any {
+            args.push(cur);
+        }
+        calls.push(args);
+        from += end;
+    }
+    calls
+}
+
+/// What `cmake` (a `tests/CMakeLists.txt`) registers; `has_run_test` says whether a directory of
+/// the checkout has a `run_test.sh`.
+fn registered(cmake: &str, has_run_test: &dyn Fn(&str) -> bool) -> Result<Registered, String> {
+    let code = cmake_code(cmake);
+    // A call's directory, relative to the checkout (CMake's are relative to `tests/`); none
+    // inside a function, where it is a variable.
+    let dir = |a: &str| -> Option<String> {
+        if a.contains("${") {
+            return None;
+        }
+        Some(match a.strip_prefix("../") {
+            Some(d) => d.to_string(),
+            None => format!("tests/{a}"),
+        })
+    };
+    // The EXCEPT files among a call's keyword arguments. `${…}` references are skipped:
+    // `${ELAB_FIXTURES}` is a FIXTURES_REQUIRED pair.
+    let excepts = |args: &[String]| -> Vec<String> {
+        let mut out = vec![];
+        let (mut listing, mut value) = (false, false);
+        for a in args {
+            if a.contains("${") {
+                continue;
+            }
+            if value {
+                value = false;
+                continue;
+            }
+            match a.as_str() {
+                "EXCEPT" => listing = true,
+                "BENCH" | "FIXTURES_REQUIRED" => {
+                    listing = false;
+                    value = true;
+                }
+                _ if listing => out.push(a.clone()),
+                _ => {}
+            }
+        }
+        out.sort();
+        out
+    };
+    let mut r = Registered {
+        piles: vec![],
+        dirs: vec![],
+        dirs_of_dirs: vec![],
+        lake_groups: vec![],
+        lake_left_out: vec![],
+    };
+    for args in cmake_calls(&code, "add_test_pile") {
+        let Some(d) = args.first().and_then(|a| dir(a)) else {
+            continue;
+        };
+        let glob = args.get(1).map(String::as_str).unwrap_or("");
+        let ext = glob
+            .strip_prefix("*.")
+            .ok_or_else(|| format!("add_test_pile({d} {glob}): not a `*.ext` glob"))?;
+        if has_run_test(&d) {
+            r.piles.push((d, ext.to_string(), excepts(&args[2..])));
+        }
+    }
+    for args in cmake_calls(&code, "add_test_dir") {
+        if let Some(d) = args.first().and_then(|a| dir(a))
+            && has_run_test(&d)
+        {
+            r.dirs.push(d);
+        }
+    }
+    for args in cmake_calls(&code, "add_dir_of_test_dirs") {
+        if let Some(d) = args.first().and_then(|a| dir(a)) {
+            r.dirs_of_dirs.push((d, excepts(&args[1..])));
+        }
+    }
+    for args in cmake_calls(&code, "set") {
+        if args.first().map(String::as_str) != Some("LAKE_TEST_GLOBS") {
+            continue;
+        }
+        for g in &args[1..] {
+            let group = g
+                .strip_prefix("${LEAN_SOURCE_DIR}/../")
+                .and_then(|g| g.strip_suffix("/test.sh"))
+                .ok_or_else(|| format!("LAKE_TEST_GLOBS: unexpected glob `{g}`"))?;
+            r.lake_groups.push(group.to_string());
+        }
+    }
+    let left_out = code
+        .split("MATCHES \".*(")
+        .nth(1)
+        .and_then(|s| s.split(").*\"").next())
+        .ok_or("no `MATCHES \".*(…).*\"` filter of Lake's tests")?;
+    r.lake_left_out = left_out.split('|').map(str::to_string).collect();
+    r.piles.sort();
+    r.dirs.sort();
+    r.dirs_of_dirs.sort();
+    r.lake_groups.sort();
+    r.lake_left_out.sort();
+    Ok(r)
+}
+
+/// spec 040 FR2: the corpus runs exactly what its release's `tests/CMakeLists.txt` registers.
+/// A release that adds, moves or drops a pile or test directory, or changes what one leaves out,
+/// fails the preparation instead of leaving tests out unnoticed.
+fn check_registered(found: &Registered) -> Result<(), String> {
+    let sorted = |x: &[&str]| {
+        let mut v: Vec<String> = x.iter().map(|s| s.to_string()).collect();
+        v.sort();
+        v
+    };
+    let mut piles: Vec<(String, String, Vec<String>)> = PILES
+        .iter()
+        .map(|(d, e, x)| (d.to_string(), e.to_string(), sorted(x)))
+        .collect();
+    piles.sort();
+    let mut dirs_of_dirs: Vec<(String, Vec<String>)> = DIRS_OF_DIRS
+        .iter()
+        .map(|(d, x)| (d.to_string(), sorted(x)))
+        .collect();
+    dirs_of_dirs.sort();
+    let mut diffs = vec![];
+    fn compare<T: PartialEq + std::fmt::Debug>(
+        what: &str,
+        found: &[T],
+        want: &[T],
+        diffs: &mut Vec<String>,
+    ) {
+        for f in found.iter().filter(|f| !want.contains(f)) {
+            diffs.push(format!(
+                "it registers {what} {f:?}, which the corpus does not run"
+            ));
+        }
+        for w in want.iter().filter(|w| !found.contains(w)) {
+            diffs.push(format!(
+                "the corpus runs {what} {w:?}, which it does not register"
+            ));
+        }
+    }
+    compare("the test pile", &found.piles, &piles, &mut diffs);
+    compare("the test directory", &found.dirs, &sorted(DIRS), &mut diffs);
+    compare(
+        "the directory of test directories",
+        &found.dirs_of_dirs,
+        &dirs_of_dirs,
+        &mut diffs,
+    );
+    compare(
+        "Lake's test group",
+        &found.lake_groups,
+        &sorted(LAKE_GROUPS),
+        &mut diffs,
+    );
+    compare(
+        "the Lake test name left out",
+        &found.lake_left_out,
+        &sorted(LAKE_LEFT_OUT),
+        &mut diffs,
+    );
+    if diffs.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "the lean-tests corpus (corpora/lean_tests.rs: PILES, DIRS, DIRS_OF_DIRS, LAKE_GROUPS, LAKE_LEFT_OUT) does not follow it:\n- {}",
+        diffs.join("\n- ")
+    ))
+}
+
 /// Whether a test script exits before running anything: its first command (after the
 /// shebang, comments, blank lines, `set` and `echo`) is `exit 0`, as in tests disabled
 /// upstream.
@@ -394,5 +691,90 @@ mod tests {
             "#!/usr/bin/env bash\nset -e\n./clean.sh\nexit 0\n"
         ));
         assert!(!exits_first("set -e\nif [ x ]; then\n  exit 0\nfi\n"));
+    }
+
+    /// spec 040 FR2: the corpus's piles, test directories and Lake filters are the ones its
+    /// release's tests/CMakeLists.txt registers: a pile more, a directory fewer, a changed EXCEPT
+    /// or a new Lake filter fails.
+    #[test]
+    fn the_corpus_runs_what_cmake_registers() {
+        // CMake's directories are relative to tests/.
+        let rel = |d: &str| match d.strip_prefix("tests/") {
+            Some(t) => t.to_string(),
+            None => format!("../{d}"),
+        };
+        // A CMakeLists.txt in CMake's own forms (a function body's call, comments, keyword
+        // arguments, `${…}` references) that registers what the corpus runs, plus a benchmark
+        // directory with no run_test.sh.
+        let mut cmake = String::from(
+            "function(add_dir_of_test_dirs DIR)\n  add_test_dir(\"${TEST_DIR}\")\nendfunction()\n",
+        );
+        cmake.push_str("set(\n  LAKE_TEST_GLOBS\n");
+        for g in LAKE_GROUPS {
+            cmake.push_str(&format!("  \"${{LEAN_SOURCE_DIR}}/../{g}/test.sh\"\n"));
+        }
+        cmake.push_str(")\n");
+        cmake.push_str(&format!(
+            "  if(NOT T MATCHES \".*({}).*\")\n",
+            LAKE_LEFT_OUT.join("|")
+        ));
+        for (d, e, x) in PILES {
+            cmake.push_str(&format!(
+                "add_test_pile(\n  {}\n  *.{e} BENCH PART2",
+                rel(d)
+            ));
+            if !x.is_empty() {
+                cmake.push_str("\n  EXCEPT");
+                for f in *x {
+                    cmake.push_str(&format!("\n    {f} # Flaky"));
+                }
+            }
+            cmake.push_str("\n    ${ELAB_FIXTURES}\n)\n");
+        }
+        for d in DIRS {
+            cmake.push_str(&format!("add_test_dir({})\n", rel(d)));
+        }
+        cmake.push_str("add_test_dir(bench/size BENCH PART1)\n");
+        for (d, x) in DIRS_OF_DIRS {
+            cmake.push_str(&format!("add_dir_of_test_dirs(\n  {}", rel(d)));
+            if !x.is_empty() {
+                cmake.push_str("\n  EXCEPT");
+                for s in *x {
+                    cmake.push_str(&format!("\n    {s} # Flaky"));
+                }
+            }
+            cmake.push_str("\n)\n");
+        }
+        let has_run_test = |d: &str| d != "tests/bench/size";
+        let check = |text: &str| check_registered(&registered(text, &has_run_test).unwrap());
+        assert_eq!(check(&cmake), Ok(()));
+
+        let more = format!("{cmake}add_test_pile(new/elab *.lean)\n");
+        let e = check(&more).unwrap_err();
+        assert!(
+            e.contains("tests/new/elab") && e.contains("does not run"),
+            "{e}"
+        );
+
+        let last = DIRS[DIRS.len() - 1];
+        let fewer = cmake.replace(&format!("add_test_dir({})\n", rel(last)), "");
+        let e = check(&fewer).unwrap_err();
+        assert!(e.contains(last) && e.contains("does not register"), "{e}");
+
+        let (pile, _, flaky) = PILES
+            .iter()
+            .find(|p| !p.2.is_empty())
+            .expect("a pile with flaky files");
+        let unflaky = cmake.replace(&format!("\n    {} # Flaky", flaky[0]), "");
+        let e = check(&unflaky).unwrap_err();
+        assert!(e.contains(pile), "{e}");
+
+        let last_left_out = LAKE_LEFT_OUT[LAKE_LEFT_OUT.len() - 1];
+        let filter = cmake.replace(
+            &format!("|{last_left_out}).*"),
+            &format!("|{last_left_out}|slow).*"),
+        );
+        let e = check(&filter).unwrap_err();
+        assert!(e.contains("slow"), "{e}");
     }
 }

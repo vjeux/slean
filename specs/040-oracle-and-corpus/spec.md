@@ -33,7 +33,7 @@ run, counts a crash as a failure, and fails a run that checked nothing.
 ## Requirements
 
 - **FR1 — The reference meets each corpus's own bar.** A corpus MUST establish that the reference passes it the way the corpus defines passing (Lean's tests by their own scripts, the arena's verdicts equal to its official checker's, exports equal to the arena's at the pinned revision), and MUST report items where the reference doesn't instead of comparing slean with a failing reference.
-- **FR2 — Lean's tests by their own scripts.** Lean's tests MUST run through their own scripts (`run_test.sh`, `test.sh`) with the environment Lean's test setup gives them, leaving out exactly the tests Lean itself disables.
+- **FR2 — Lean's tests by their own scripts.** Lean's tests MUST run through their own scripts (`run_test.sh`, `test.sh`) with the environment Lean's test setup gives them, leaving out exactly the tests Lean itself disables. The corpus MUST run exactly the test piles, test directories and Lake test groups that the release's `tests/CMakeLists.txt` registers, with the same files left out. Preparing MUST fail, naming the difference, when that file registers one the corpus does not run or the corpus runs one it does not register.
 - **FR3 — slean must have run.** A slean result MUST count only when slean ran during the item (its trace file) or the item runs slean directly; otherwise the item is declined with that reason. A `slean: unsupported:` line anywhere in the output declines the item with its reason.
 - **FR4 — Exact outputs, normalized only where Lean varies.** Outputs MUST be compared byte for byte except for what Lean's own runs vary in or its test scripts normalize: Lake's job indices, completion order and build times, metavariable numbers, measured durations and URLs, the latter agreeing with the test suite's own normalization. The reference and slean MUST run at equal-length paths, substituted before bytes are compared, since .olean files embed absolute paths.
 - **FR5 — Declarations by name and content.** Exports and declaration sets MUST be compared by name and content hash, independent of numbering and order, with unknown records rejected and the first differences located.
@@ -106,7 +106,7 @@ run, counts a crash as a failure, and fails a run that checked nothing.
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | `expected_exports_are_those_of_rev`; `oracle lean-tests`; `oracle arena` | unit, integration, corpus |
-| FR2 | `disabled_scripts`; `oracle lean-tests` | unit, integration |
+| FR2 | `disabled_scripts`; `the_corpus_runs_what_cmake_registers`; `oracle lean-tests` | unit, integration |
 | FR3 | `reasons`; `oracle lean-tests` | unit, integration |
 | FR4 | `lake_output_is_order_and_time_independent`; `lake_job_indices_are_completion_order`; `agrees_with_perl`; `mvars`; `measurement_lines`; `urls`; `diff`; `byte_comparison_is_path_independent` | unit |
 | FR5 | `outputs_compare_by_name_and_hash`; `numbering_does_not_matter`; `unknown_records_are_errors`; `differences_are_located`; `inductive_blocks_become_declarations`; `names_are_escaped_when_needed` | unit |
