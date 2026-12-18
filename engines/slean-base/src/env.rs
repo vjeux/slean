@@ -485,6 +485,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "Runs Cranelift's IR verifier on every function compiled (always on in debug builds).",
     ),
     e(
+        "perf-map",
+        "Lists each function compiled just in time in `/tmp/perf-<pid>.map`, Linux perf's map of JIT code, under its Lean name and tier, so that profiles attribute the samples in it (spec 015 FR35).",
+    ),
+    e(
         "image-sync",
         "Saves import images in the importing process rather than a forked child.",
     ),
