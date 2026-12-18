@@ -95,14 +95,8 @@ pub fn mk_error_message(
     )
 }
 
-/// `setStartOfFileLeading stx`: the leading whitespace of the head token extended to the start of
-/// the file, and whether there was such a token (v4.37's `setLeadingStart stx 0`).
-pub fn set_start_of_file_leading(stx: Syntax) -> (Syntax, bool) {
-    set_leading_start(stx, pos(0))
-}
-
-/// `setLeadingStart stx startPos` (v4.37): the leading whitespace of the head token extended back
-/// to `startPos`, and whether there was such a token.
+/// `setLeadingStart stx startPos`: the leading whitespace of the head token extended back to
+/// `startPos`, and whether there was such a token.
 pub fn set_leading_start(stx: Syntax, start_pos: PosRaw) -> (Syntax, bool) {
     let Some(info) = slean_init::core_data::init::prelude::syntax_get_head_info_q(&stx)
         .get()
@@ -315,12 +309,14 @@ fn opt_tk(stx: &Syntax) -> Option<Syntax> {
     b::node_args(stx).get(0).cloned()
 }
 
-/// `parseHeader inputCtx : IO (TSyntax ``Module.header × ModuleParserState × MessageLog)`
-/// (src/Lean/Parser/Module.lean): the header parsed in an empty environment with the header's
-/// tokens, its errors, and the import modifiers that need `module`.
+/// `parseHeader inputCtx startPos : IO (TSyntax ``Module.header × ModuleParserState × MessageLog)`
+/// (src/Lean/Parser/Module.lean): the header from `startPos` (Lean's default `0`), parsed in an
+/// empty environment with the header's tokens, its errors, and the import modifiers that need
+/// `module`.
 #[lean_obj::lean_export("Lean.Parser.parseHeader", io, boxed)]
 pub fn parse_header(
     c: InputContext,
+    start_pos: PosRaw,
 ) -> Result<
     Prod<Syntax, Prod<ModuleParserState, MessageLog>>,
     lean_types::init::system::io_error::Error,
@@ -339,8 +335,9 @@ pub fn parse_header(
         List::nil(),
     );
     let ctx = run_context(&c, &pmctx, tokens);
-    // `andthenFn whitespace Module.header.fn`, from `mkParserState inputCtx.inputString`
-    let s = b::whitespace(&ctx, initial_state(&c, pos(0)));
+    // `andthenFn whitespace Module.header.fn`, from `{ mkParserState inputCtx.inputString with
+    // pos := startPos }`
+    let s = b::whitespace(&ctx, initial_state(&c, start_pos.clone()));
     let s = if has_error(&s) {
         s
     } else {
@@ -403,14 +400,12 @@ pub fn parse_header(
             }
         }
     }
-    let (stx, is_leading_set) = set_start_of_file_leading(stx);
-    // `leadingStartPos? := if isLeadingSet then none else some 0` (v4.37; `hasLeading :=
-    // !isLeadingSet` up to v4.36). v4.37's `parseHeader` also takes a `startPos`, here its default
-    // 0: its port is held there, the compiled original serving Lean's callers.
+    let (stx, is_leading_set) = set_leading_start(stx, start_pos.clone());
+    // `leadingStartPos? := if isLeadingSet then none else some startPos`
     let mps = lean_types::compat::module_parser_state_mk(
         s.pos().clone(),
         has_error(&s),
-        (!is_leading_set).then(|| pos(0)),
+        (!is_leading_set).then_some(start_pos),
     );
     Ok(Prod::new(stx, Prod::new(mps, messages)))
 }

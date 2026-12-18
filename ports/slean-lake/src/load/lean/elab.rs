@@ -200,7 +200,7 @@ fn elab_config_file(
     let end_pos = Nat::from_u64(input.as_str().len() as u64).into_obj();
     let file_name = config_file.to_string().clone();
     let input_ctx = mk_input_context(input, file_name, 1, end_pos, Obj::boxed(0));
-    let parsed = log.io(parse_header(input_ctx.clone()))?;
+    let parsed = log.io(parse_header(input_ctx.clone(), Obj::boxed(0)))?;
     let (header, rest) = (field(&parsed, 0).clone(), field(&parsed, 1));
     let (parser_state, messages) = (field(rest, 0).clone(), field(rest, 1).clone());
     let (env, messages) = log.io(process_header(
@@ -651,11 +651,11 @@ pub fn import_config_file_core_port(
         .map(lean_types::lean::environment::LeanEnvironment::from_obj)
 }
 
-// `Lean.Parser.parseHeader` (the header, the parser state and the messages); v4.37 adds
-// `startPos : String.Pos.Raw := 0` (a trivial structure: its `Nat`).
+// `Lean.Parser.parseHeader inputCtx startPos` (the header, the parser state and the messages);
+// `startPos : String.Pos.Raw` is a trivial structure: its `Nat`.
 
 lean_obj::import! {
-    fn parse_header(input_ctx: Obj) -> Result<Obj, IoError> = "l_Lean_Parser_parseHeader";
+    fn parse_header(input_ctx: Obj, start_pos: Obj) -> Result<Obj, IoError> = "l_Lean_Parser_parseHeader";
 }
 
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).

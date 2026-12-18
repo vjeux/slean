@@ -665,7 +665,7 @@ fn split_header(code: &str, file_name: &str) -> Result<Split, String> {
         true,
         PosRaw::mk(Nat::small(code.len())),
     );
-    let r = slean_lean::parser::safe::module::parse_header(input_ctx.clone())
+    let r = slean_lean::parser::safe::module::parse_header(input_ctx.clone(), PosRaw::mk(Nat::small(0)))
         .map(
             lean_obj::retype::<
                 _,

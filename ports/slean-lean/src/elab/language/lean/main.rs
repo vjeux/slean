@@ -2025,7 +2025,7 @@ pub fn process_parse_header(
     let r: Result<HeaderParsedSnapshot, IoError> = (|| {
         // parsing the header should be cheap enough to do synchronously
         // v4.37's `parseHeader` takes a start position (`0` by default).
-        let r = crate::parser::safe::module::parse_header(ictx.clone()).map(
+        let r = crate::parser::safe::module::parse_header(ictx.clone(), PosRaw::mk(Nat::small(0))).map(
             lean_obj::retype::<
                 _,
                 lean_types::Prod<
