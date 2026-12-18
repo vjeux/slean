@@ -4,13 +4,12 @@
 use lean_obj::Obj;
 use lean_types::lean::util::trace::{TraceState, TraceStateApi as _};
 
-// Init is not linked: the runtime's panic path needs this symbol.
-#[unsafe(no_mangle)]
-pub extern "C" fn lean_io_eprintln(
-    _s: *mut slean_rt_core::lean::lean_object,
-) -> *mut slean_rt_core::lean::lean_object {
-    slean_rt_core::lean::lean_box(0)
-}
+// The C entries slean-lake's ports reach, defined by the crates the `slean` binary links
+// (slean-init's `lean_io_eprintln` among them; see the dev-dependencies).
+use slean_cadical as _;
+use slean_image as _;
+use slean_init as _;
+use slean_ir_capi as _;
 
 /// spec 016 FR2: the `TraceState` of the TOML loader's `Core.State` has Lean's layout (the
 /// `traces` object, then the `tid` scalar), so its shape-checked view reads `tid` back as 0

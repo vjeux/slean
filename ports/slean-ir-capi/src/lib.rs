@@ -1,6 +1,8 @@
 //! The C entry points of Lean's interpreter (`src/library/ir_interpreter.cpp`, Lean v4.36.0), so
 //! that a binary linking Lean's compiled frontend can use slean-ir instead of the C++
-//! interpreter: `lean_eval_const`, `lean_eval_main`, `lean_run_init` and `lean_run_mod_init_core`.
+//! interpreter: `lean_eval_const`, `lean_eval_main`, `lean_run_init` and `lean_run_mod_init_core`;
+//! and, in [`dynlib`], `Lean.Dynlib`'s (`src/library/dynlib.cpp`): loading a shared library and
+//! running a symbol of it as a module initializer.
 //!
 //! [`LeanEnv`] answers the interpreter's questions about a Lean `Environment` object by calling
 //! the same `@[export]`ed Lean functions as the C++ interpreter (their ports), with objects
@@ -8,6 +10,8 @@
 //! environments; code of the current module's declarations lives as long as its `LeanEnv`. The
 //! raw boundary with the interpreter core (the entry points' arguments and results, closure
 //! contexts and stub declarations) is the few audited blocks left.
+pub mod dynlib;
+
 use std::sync::{Arc, OnceLock, RwLock};
 
 use lean_obj::ffi::{as_raw, into_raw};

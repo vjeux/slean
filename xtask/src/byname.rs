@@ -192,7 +192,7 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "slean-ir's spec 003 FR14 test: a function the loaded shim defines (one of its dynamic symbols)",
     ),
     (
-        "ports/slean-frontend/src/cpp/dynlib.rs",
+        "ports/slean-ir-capi/src/dynlib.rs",
         "*",
         "Lean's loadDynlib / Symbol.runAsInit: user dynlibs and the init symbols Lean's code names",
     ),

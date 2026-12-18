@@ -2102,8 +2102,8 @@ pub mod exports {
     /// `unfoldNestedDIte e` (private, CoreM, WHNF.lean:483): with a `dite` application inside
     /// (`e.find? (·.isAppOf ``dite)`), each `dite` constant replaced by its value at its
     /// universe levels (`Core.transform`'s pre-order: a replaced constant is not entered); else
-    /// `e` itself. `getConstInfo ``dite` is slean-core's. The traversals are the runtime's own
-    /// `lean_find_expr`/`lean_replace_expr` (Rust in every slean binary).
+    /// `e` itself. `getConstInfo ``dite` is slean-core's. The traversals are `Expr.find?` and
+    /// `Expr.replace`'s ports (slean-leanobj's `for_each` and `replace`).
     #[lean_obj::lean_export("_private.Lean.Meta.WHNF.0.Lean.Meta.unfoldNestedDIte", boxed)]
     pub fn unfold_nested_d_ite(
         m: &mut lean_types::monad::CoreM<'_>,
@@ -2129,7 +2129,10 @@ pub mod exports {
             let sub = Expr::from_obj(args.into_iter().next().expect("the predicate's argument"));
             lean_obj::Obj::boxed(crate::data::vocab::expr::is_app_of(&sub, N_DITE.get()) as usize)
         });
-        if find_expr(is_dite.as_obj(), &e).get().is_none() {
+        if slean_leanobj::for_each::find_expr(::lean_obj::retype_ref(is_dite.as_obj()), &e)
+            .get()
+            .is_none()
+        {
             let hb = slean_leanobj::abi::heartbeats().saturating_sub(hb0);
             super::no_dite_memo_insert(addr, e.clone(), hb);
             return Ok(e);
@@ -2150,14 +2153,10 @@ pub mod exports {
                 _ => lean_types::Option::<Expr>::none().into_obj(),
             }
         });
-        Ok(replace_expr(f.as_obj(), &e))
-    }
-
-    lean_obj::import! {
-        /// `Expr.findImpl? p e` (`@[extern "lean_find_expr"]`): `p` and `e` borrowed.
-        fn find_expr(p: &lean_obj::Obj, e: &Expr) -> lean_types::Option<Expr> = "lean_find_expr";
-        /// `Expr.replaceImpl f? e` (`@[extern "lean_replace_expr"]`): `f?` and `e` borrowed.
-        fn replace_expr(f: &lean_obj::Obj, e: &Expr) -> Expr = "lean_replace_expr";
+        Ok(slean_leanobj::replace::replace_expr(
+            ::lean_obj::retype_ref(f.as_obj()),
+            &e,
+        ))
     }
 
     /// `whnfEasyCases e k` with `k` a Lean function `Expr → MetaM Expr`.

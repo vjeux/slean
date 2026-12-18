@@ -64,14 +64,14 @@ These are the only crates that may hold `unsafe` code. Every other crate says `#
 | `slean-rt-core` | the runtime: object layouts, the allocator, tasks, IO, the lean.h mirrors, the libuv port, each Lean version's C ABI, and the thread stack-bounds read of the kernels' stack checks |
 | `slean-olean-abi` | the .olean reader, writer, compactor and import maps (region mapping, object layouts) |
 | `slean-ir` | the IR interpreter's and the JIT's object handling and native calls (JIT/AOT execution) |
-| `slean-ir-capi` | the IR interpreter's C entry points (`lean_eval_const`, `lean_run_init`, ...): their arguments and results, closure contexts and stub declarations (JIT/AOT execution) |
+| `slean-ir-capi` | the IR interpreter's C entry points (`lean_eval_const`, `lean_run_init`, ...): their arguments and results, closure contexts and stub declarations, and `Lean.Dynlib` (dlopen, dlsym, dlclose, module initializers) (JIT/AOT execution) |
 | `slean-term` | the kernel term store's arena: bulk, chunked and mapped expression tables |
 | `slean-record` | the raw recording readers: entry, diff and syntax fingerprints, and the command hooks |
 | `slean-leanobj` | the runtime `export!`'s generated glue: compiled originals called by address, local ELF symbols, module initializers, static Lean objects |
 | `slean-cadical` | CaDiCaL's C++ API (cadical-sys), the C entries of Lean's CaDiCaL bindings on Lean's external objects, and libc's memory streams (bv_decide in process) |
 | `slean-image` | import images: mapping, relocation, and the fork of the background save |
 | `slean-kernel` | the NbE kernel's arenas: the huge-page allocator, zeroed atomic tables and unchecked index reads, and the C library heap's trim after a heavy declaration |
-| `slean-frontend` | `Lean.Dynlib` (dlopen, dlsym, dlclose, module initializers) and the call of Lean's C++ shell `lean_main` |
+| `slean-frontend` | the call of Lean's C++ shell `lean_main` |
 | `slean-olean` | region archives' system calls (mappings, `copy_file_range`, `FICLONE`, `MADV_DONTNEED`), image files' mapping, and plain `#[repr(C)]` records read and written in place (`plain`: slean-db's database sections) |
 <!-- tier1-crates:end -->
 

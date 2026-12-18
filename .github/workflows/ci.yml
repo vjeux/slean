@@ -24,11 +24,12 @@ env:
   # - slean-driver (lib test), slean-fuzz (slean-fuzz-seeds, lib test, tests/boundaries.rs,
   #   json_lean.rs) and slean-lake (lib test): Init's and Std's module initializers
   #   (`initialize_Init_Meta`, ...), which only slean-cli's binary PROVIDEs as no-ops;
+  #   slean-lake's tests/core_state.rs too (its other C entries come from its dev-dependencies);
   # - slean-lean (lib test), slean-leanexport (lib test), slean-leanchecker (lib test,
   #   tests/lazy.rs) and slean-olean-abi (tests/expr_data.rs): slean-ir `capi`'s, slean-image's
   #   and slean-frontend's symbols (`lean_eval_const`, `slean_import_image_fast`, ...);
-  # - slean-lean (tests/elab_error_utils.rs, elab_scoped.rs, parser_safe_units.rs) and slean-lake
-  #   (tests/core_state.rs): their own `lean_io_eprintln`, which slean-init now defines too.
+  # - slean-lean (tests/elab_error_utils.rs, elab_scoped.rs, parser_safe_units.rs): their own
+  #   `lean_io_eprintln`, which slean-init now defines too.
   REST: >-
     --workspace
     --exclude slean-frontend --exclude slean-driver --exclude slean-cli --exclude slean-fuzz
