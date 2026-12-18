@@ -249,7 +249,6 @@ lean_obj::lean_module_init! {
         ];
         steps [
             exported l_Lake_Package_depsFacetConfig,
-            exported l_Lake_Package_defaultModulesFacetConfig,
             exported l_Lake_OrdHashSet_empty___at___00__private_Lake_Build_Package_0__Lake_Package_recComputeTransDeps_spec__2,
             exported l_Lake_Package_transDepsFacetConfig,
             exported l_Lake_Package_optBuildCacheFacetConfig,
@@ -340,7 +339,9 @@ lean_obj::lean_module_init! {
     "Lake.CLI.BuiltinLint" {
         imports [
             "Lean.Linter.EnvLinter",
+            "Lean.Linter.PersistentLintLog",
             "Lean.Elab.DocString.Builtin.Postponed",
+            "Lake.Config.Workspace",
             "Lean.Linter.CodeQuality",
         ];
         steps [
@@ -348,23 +349,6 @@ lean_obj::lean_module_init! {
             exported l___private_Lake_CLI_BuiltinLint_0__Lake_BuiltinLint_instInhabitedExceptionRecord,
             exported l_Lake_BuiltinLint_run___boxed__const__1,
             exported l_Lake_BuiltinLint_run___boxed__const__2,
-        ];
-    }
-    "Lake.CLI.Check" {
-        imports [
-            "Lake.Check.Axioms",
-            "Lake.Check.Compare",
-            "Lake.Config.InstallPath",
-            "Lake.Util.Exit",
-            "Lean.Data.Json.FromToJson",
-            "Lean.Environment",
-            "Lean.Replay",
-            "Std.Internal.UV.System",
-        ];
-        steps [
-            exported l___private_Lake_CLI_Check_0__Lake_Check_cannotRun___boxed__const__1,
-            exported l_Lake_Check_runComparator___boxed__const__1,
-            exported l_Lake_Check_runComparator___lam__0___closed__0___boxed__const__1,
         ];
     }
     "Lake.CLI.Error" {
@@ -392,12 +376,16 @@ lean_obj::lean_module_init! {
     }
     "Lake.CLI.Init" {
         imports ["Lake.Config.Env", "Lake.Config.Lang", "Lake.Load.Workspace"];
+        globals [
+            l_WellFounded_opaqueFix_u2083___at___00String_Slice_contains___at___00__private_Lake_CLI_Init_0__Lake_validatePkgName_spec__0_spec__0___redArg___closed__2___boxed__const__1,
+            l_WellFounded_opaqueFix_u2083___at___00String_Slice_contains___at___00__private_Lake_CLI_Init_0__Lake_validatePkgName_spec__0_spec__0___redArg___closed__1___boxed__const__1,
+        ];
         steps [
             exported l___private_Lake_CLI_Init_0__Lake_gitignoreContents,
             exported l___private_Lake_CLI_Init_0__Lake_mainFileName,
             exported l_Lake_instInhabitedInitTemplate,
-            exported l_WellFounded_opaqueFix_u2083___at___00String_Slice_contains___at___00__private_Lake_CLI_Init_0__Lake_validatePkgName_spec__2_spec__2___redArg___closed__0___boxed__const__1,
-            exported l_WellFounded_opaqueFix_u2083___at___00String_Slice_contains___at___00__private_Lake_CLI_Init_0__Lake_validatePkgName_spec__2_spec__2___redArg___closed__1___boxed__const__1,
+            constant l_WellFounded_opaqueFix_u2083___at___00String_Slice_contains___at___00__private_Lake_CLI_Init_0__Lake_validatePkgName_spec__0_spec__0___redArg___closed__2___boxed__const__1 "WellFounded.opaqueFix₃._at_.String.Slice.contains._at_._private.Lake.CLI.Init.0.Lake.validatePkgName.spec_0.spec_0._redArg._closed_2._boxed_const_1" box u32 47,
+            constant l_WellFounded_opaqueFix_u2083___at___00String_Slice_contains___at___00__private_Lake_CLI_Init_0__Lake_validatePkgName_spec__0_spec__0___redArg___closed__1___boxed__const__1 "WellFounded.opaqueFix₃._at_.String.Slice.contains._at_._private.Lake.CLI.Init.0.Lake.validatePkgName.spec_0.spec_0._redArg._closed_1._boxed_const_1" box u32 92,
         ];
     }
     "Lake.CLI.Main" {
@@ -406,7 +394,6 @@ lean_obj::lean_module_init! {
             "Lake.Load.Config",
             "Lake.CLI.Error",
             "Lake.CLI.Shake",
-            "Lake.CLI.Check",
             "Lake.Version",
             "Lake.Build.Run",
             "Lake.Build.Targets",
@@ -418,7 +405,6 @@ lean_obj::lean_module_init! {
             "Lake.CLI.Init",
             "Lake.CLI.Help",
             "Lake.CLI.Build",
-            "LeanExport.Basic",
             "Lake.CLI.Actions",
             "Lake.CLI.Translate",
             "Lake.CLI.Serve",
@@ -479,15 +465,6 @@ lean_obj::lean_module_init! {
             "Lake.Config.InputFileConfig",
             "Lake.Config.PackageConfig",
         ];
-    }
-    "Lake.Check.Axioms" {
-        imports ["LeanExport.Parse", "Lake.Check.Util"];
-    }
-    "Lake.Check.Compare" {
-        imports ["LeanExport.Parse", "Lake.Check.Util"];
-    }
-    "Lake.Check.Util" {
-        imports ["Lean.Declaration", "Lean.Util.FoldConsts"];
     }
     "Lake.Config.Artifact" {
         imports ["Lake.Build.Trace"];
@@ -1053,6 +1030,7 @@ lean_obj::lean_module_init! {
             "Lake.Load.Materialize",
             "Lake.Load.Lean.Eval",
             "Lake.Load.Package",
+            "Lean.Runtime",
         ];
         steps [exported l___private_Lake_Load_Resolve_0__Lake_restartCode];
     }
