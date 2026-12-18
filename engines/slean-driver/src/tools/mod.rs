@@ -10,11 +10,11 @@ pub mod cadical {
         std::process::exit(slean_cadical::app::main(&args));
     }
 }
-/// `leantar`: Lake's module archive tool (slean-leantar's port of leangz 0.1.20), which stock Lean
-/// ships as a binary of its own.
+/// `leantar`: Lake's module archive tool (slean-leantar's port of leangz v0.1.22-pre2), which stock
+/// Lean ships as a binary of its own.
 pub mod leantar {
     pub fn main() -> ! {
-        slean_olean::leantar::cli::main(std::env::args().skip(1))
+        slean_olean::leantar::cli::main(std::env::args_os().skip(1).collect())
     }
 }
 pub mod lake;

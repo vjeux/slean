@@ -1,9 +1,31 @@
-//! spec 004 FR26: slean's `leantar` (a port of leangz 0.1.20) writes and reads Lake's module
-//! archives as stock Lean's `bin/leantar` does, byte for byte. The fixture is a module of the
-//! Plausible project (`tests/module/Attr.*`, leangz's own test data; its trace's log and paths
-//! dropped) and `Attr.ltar`, stock leantar 0.1.20's archive of it
-//! (`leantar Attr.ltar Attr.trace Attr.olean Attr.olean.server Attr.olean.private`), with
-//! `Attr.unpacked.trace`, the trace stock leantar unpacks from it.
+//! spec 004 FR26: slean's `leantar` (a port of leangz v0.1.22-pre2) writes and reads Lake's module
+//! archives as stock Lean's `bin/leantar` does, byte for byte: stock leantar 0.1.21 (leangz
+//! v0.1.22-pre2, Lean v4.37.0's) and 0.1.20 (Lean v4.33.1 to v4.36.0's, whose archive formats
+//! 0.1.21's extend). The fixtures (`tests/module`):
+//!
+//! - `Attr.*`, a module of the Plausible project (leangz's own test data; its trace's log and paths
+//!   dropped) in the version 2 `.olean` format, and `Attr.ltar`, stock leantar 0.1.20's archive of
+//!   it (`leantar Attr.ltar Attr.trace Attr.olean Attr.olean.server Attr.olean.private`), with
+//!   `Attr.unpacked.trace`, the trace stock leantar unpacks from it.
+//! - `ExprHash.olean`, `ExprHash.olean.server` and `ExprHash.olean.private`, leangz
+//!   v0.1.22-pre2's test module in the version 4 `.olean` format of Lean v4.37 (built by a Lean
+//!   4.37.0 prerelease from a module that uses every `Expr` constructor whose cached hash changed in
+//!   leanprover/lean4#16107, a dependent and a non-dependent `let` among them). `ExprHash.trace` is
+//!   a trace as Lake v4.37.0 writes one, `ExprHash.ltar` stock leantar 0.1.21's archive of the
+//!   module as Lake v4.37.0's `Module.packLtar` packs one (`leantar -s ExprHash.ltar ExprHash.trace
+//!   -i 0 ExprHash.olean -i 0 ExprHash.olean.server -i 0 ExprHash.olean.private`), and
+//!   `ExprHash.unpacked.trace` the trace stock leantar unpacks from it with [`EXPR_HASH_HASH`], as
+//!   Lake's `Module.unpackLtar` unpacks one. `ExprHash.closures.ltar` is stock's archive, packed
+//!   alike, of the module with a closure recorded in its `.olean` ([`with_closure`]), which no
+//!   leantar compresses with `lgz`.
+//! - `ScalarArray.olean` (built by Lean 4.34.1, its environment extension holding a `ByteArray`)
+//!   and `WideScalarArray.olean` (built by Lean 4.34.0, holding `FloatArray`s of one and three
+//!   elements), leangz v0.1.22-pre2's test data. `Arrays.ltar` is stock leantar 0.1.21's archive of
+//!   both (`leantar Arrays.ltar Arrays.trace ScalarArray.olean WideScalarArray.olean`), and
+//!   `Arrays.unpacked.trace` the trace stock leantar unpacks from it.
+//!
+//! The tests whose documentation names a test of leangz port leangz's `tests/module_compression.rs`
+//! and `tests/ltar_fallback.rs` (`tests/leantar_string_nul.rs` ports its `tests/string_nul.rs`).
 
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
@@ -16,22 +38,50 @@ fn read(name: &str) -> Vec<u8> {
     std::fs::read(fixtures().join(name)).unwrap()
 }
 
+/// A new empty directory for one test.
+fn temp_dir(name: &str) -> PathBuf {
+    let dir =
+        std::env::temp_dir().join(format!("slean-leantar-test-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn pack(dir: &Path, trace: &str, args: &[&str], include_hash: bool) -> Vec<u8> {
+    let mut out = Vec::new();
+    slean_olean::leantar::ltar::pack(
+        &[dir.to_path_buf()],
+        &mut out,
+        trace,
+        args.iter().map(|a| a.to_string()),
+        include_hash,
+        false,
+    )
+    .unwrap();
+    out
+}
+
+/// Unpacks `ltar` into a new directory `name`, which it returns.
+fn unpack(name: &str, ltar: Vec<u8>, hash: Option<u64>) -> PathBuf {
+    let dir = temp_dir(name);
+    slean_olean::leantar::ltar::unpack(
+        std::slice::from_ref(&dir),
+        Cursor::new(ltar),
+        false,
+        hash,
+        false,
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    dir
+}
+
 const PARTS: [&str; 3] = ["Attr.olean", "Attr.olean.server", "Attr.olean.private"];
 
 /// spec 004 FR26: packing a module's trace and its three `.olean` parts gives stock leantar
 /// 0.1.20's archive, byte for byte.
 #[test]
 fn a_module_packs_as_stock_leantar_packs_it() {
-    let mut out = Vec::new();
-    slean_olean::leantar::ltar::pack(
-        &[fixtures()],
-        &mut out,
-        "Attr.trace",
-        PARTS.map(String::from),
-        true,
-        false,
-    )
-    .unwrap();
+    let out = pack(&fixtures(), "Attr.trace", &PARTS, true);
     assert_eq!(out, read("Attr.ltar"));
 }
 
@@ -39,17 +89,7 @@ fn a_module_packs_as_stock_leantar_packs_it() {
 /// it: the `.olean` parts byte for byte, and the trace it rebuilds from the archive.
 #[test]
 fn a_stock_archive_unpacks_as_stock_leantar_unpacks_it() {
-    let dir = std::env::temp_dir().join(format!("slean-leantar-test-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    slean_olean::leantar::ltar::unpack(
-        std::slice::from_ref(&dir),
-        Cursor::new(read("Attr.ltar")),
-        false,
-        None,
-        false,
-    )
-    .unwrap_or_else(|e| panic!("{e}"));
+    let dir = unpack("attr", read("Attr.ltar"), None);
     for part in PARTS {
         assert_eq!(std::fs::read(dir.join(part)).unwrap(), read(part), "{part}");
     }
@@ -72,4 +112,251 @@ fn a_module_s_parts_compress_and_decompress_to_themselves() {
     for (part, range) in parts.iter().zip(ranges) {
         assert_eq!(&buf[range], &part[..]);
     }
+}
+
+/// Compresses `oleans` together, checks that they decompress to themselves, and returns the lgz
+/// stream.
+fn lgz_roundtrip(oleans: &[&[u8]]) -> Vec<u8> {
+    let mut compressed = Vec::new();
+    slean_olean::leantar::lgz::compress(oleans, &mut compressed);
+    let (buf, ranges) =
+        slean_olean::leantar::lgz::decompress(Cursor::new(&compressed), oleans.len());
+    assert_eq!(ranges.len(), oleans.len());
+    for (olean, range) in oleans.iter().zip(ranges) {
+        assert!(
+            &buf[range] == *olean,
+            "a file does not decompress to itself"
+        );
+    }
+    compressed
+}
+
+/// spec 004 FR26 (leangz's `test_single_olean_roundtrip`): one `.olean` compresses and
+/// decompresses to itself.
+#[test]
+fn a_single_olean_compresses_and_decompresses_to_itself() {
+    lgz_roundtrip(&[&read("Attr.olean")]);
+}
+
+/// spec 004 FR26 (leangz's `test_scalar_array_roundtrip`, ff38677): `ScalarArray.olean` holds a
+/// `ByteArray`, a scalar array object whose header records element size 1, which unpacks with that
+/// element size.
+#[test]
+fn a_byte_array_compresses_and_decompresses_to_itself() {
+    lgz_roundtrip(&[&read("ScalarArray.olean")]);
+}
+
+/// spec 004 FR26 (leangz's `test_wide_scalar_array_roundtrip`, ff38677): `WideScalarArray.olean`
+/// holds `FloatArray`s of one and three elements, scalar array objects whose headers record element
+/// size 8, which the `SCALAR_ARRAY` opcode records.
+#[test]
+fn a_float_array_compresses_and_decompresses_to_itself() {
+    lgz_roundtrip(&[&read("WideScalarArray.olean")]);
+}
+
+const EXPR_HASH: [&str; 3] = [
+    "ExprHash.olean",
+    "ExprHash.olean.server",
+    "ExprHash.olean.private",
+];
+
+/// spec 004 FR26 (leangz's `test_v4_module_roundtrip`, 9b0aaf1): `ExprHash` was built with a Lean
+/// version that writes version 4 `.olean`s, whose compacted data is framed by its size and a
+/// closure section, and whose `Expr` hashes changed in leanprover/lean4#16107: its three parts
+/// compress together (as `LGZ3`) and decompress to themselves, with the `Expr` data recomputed.
+#[test]
+fn a_v4_module_compresses_with_its_expr_hashes_recomputed() {
+    let parts = EXPR_HASH.map(read);
+    for part in &parts {
+        assert_eq!(part[5], 4, "expected a version 4 .olean");
+        assert!(slean_olean::leantar::lgz::is_supported(part));
+    }
+    let compressed = lgz_roundtrip(&[&parts[0], &parts[1], &parts[2]]);
+    assert_eq!(&compressed[..4], b"LGZ3");
+    // `Expr` data that `lgz` fails to recompute is stored verbatim, which still round-trips but
+    // roughly doubles the size for this module.
+    let input_size: usize = parts.iter().map(Vec::len).sum();
+    assert!(
+        compressed.len() * 100 < input_size * 20,
+        "compressed to {} of {input_size} bytes; are the `Expr` hashes recomputed correctly?",
+        compressed.len()
+    );
+}
+
+/// `olean`, a version 4 `.olean` without closures, with its closure section claiming one closure
+/// offset (`num_closure_offsets = 1`).
+fn with_closure(mut olean: Vec<u8>) -> Vec<u8> {
+    let len = olean.len();
+    olean[len - 8] = 1;
+    olean
+}
+
+/// spec 004 FR26 (leangz's `test_v4_closures_unsupported`, 9b0aaf1): a version 4 `.olean` with
+/// closures records them after the compacted data, which `lgz` does not support.
+#[test]
+fn a_v4_olean_with_closures_is_not_supported() {
+    let olean = with_closure(read("ExprHash.olean"));
+    assert!(!slean_olean::leantar::lgz::is_supported(&olean));
+}
+
+/// Writes the `ExprHash` module (`olean` as its `.olean`) and its trace into a new directory `name`.
+fn expr_hash_module(name: &str, olean: &[u8]) -> PathBuf {
+    let dir = temp_dir(name);
+    std::fs::write(dir.join(EXPR_HASH[0]), olean).unwrap();
+    for part in &EXPR_HASH[1..] {
+        std::fs::write(dir.join(part), read(part)).unwrap();
+    }
+    std::fs::write(dir.join("ExprHash.trace"), read("ExprHash.trace")).unwrap();
+    dir
+}
+
+/// Packs the `ExprHash` module, `olean` as its `.olean`, with the plain trace `0`, as leangz's
+/// `tests/ltar_fallback.rs` does, unpacks it, and checks that its files unpack to themselves.
+fn ltar_roundtrip(name: &str, olean: &[u8]) {
+    let src = expr_hash_module(name, olean);
+    std::fs::write(src.join("ExprHash.trace"), "0").unwrap();
+    let ltar = pack(&src, "ExprHash.trace", &EXPR_HASH, true);
+    let dst = unpack(&format!("{name}-dst"), ltar, None);
+    for file in EXPR_HASH {
+        assert!(
+            std::fs::read(src.join(file)).unwrap() == std::fs::read(dst.join(file)).unwrap(),
+            "{file} does not match after pack/unpack"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&src);
+    let _ = std::fs::remove_dir_all(&dst);
+}
+
+/// spec 004 FR26 (leangz's `test_supported_module_roundtrip`, 9b0aaf1): a version 4 module packs
+/// and unpacks to itself.
+#[test]
+fn a_v4_module_packs_and_unpacks_to_itself() {
+    ltar_roundtrip("v4", &read(EXPR_HASH[0]))
+}
+
+/// spec 004 FR26 (leangz's `test_closures_module_roundtrip`, 9b0aaf1): the closure section of a
+/// version 4 `.olean` with closures is not empty. Here it claims one closure offset; `lgz` must not
+/// be used for it, or for the other files of the module, which pack and unpack to themselves.
+#[test]
+fn a_module_with_closures_packs_without_lgz_and_unpacks_to_itself() {
+    let olean = with_closure(read(EXPR_HASH[0]));
+    assert!(!slean_olean::leantar::lgz::is_supported(&olean));
+    ltar_roundtrip("closures", &olean)
+}
+
+/// The hash `ExprHash.unpacked.trace` was unpacked with, as Lake's `Module.unpackLtar` passes it:
+/// the archives were packed with `-s`, without the trace's own.
+const EXPR_HASH_HASH: u64 = 0x4e3c_9d2a_7b1f_6085;
+
+/// `Module.packLtar`'s arguments for the `ExprHash` module (Lake v4.37.0).
+const EXPR_HASH_ARGS: [&str; 9] = [
+    "-i",
+    "0",
+    "ExprHash.olean",
+    "-i",
+    "0",
+    "ExprHash.olean.server",
+    "-i",
+    "0",
+    "ExprHash.olean.private",
+];
+
+/// spec 004 FR26: a version 4 module packs as Lake v4.37.0 packs one with stock leantar 0.1.21,
+/// byte for byte.
+#[test]
+fn a_v4_module_packs_as_stock_leantar_0_1_21_packs_it() {
+    let out = pack(&fixtures(), "ExprHash.trace", &EXPR_HASH_ARGS, false);
+    assert!(
+        out == read("ExprHash.ltar"),
+        "slean's archive differs from stock's"
+    );
+}
+
+/// spec 004 FR26: stock leantar 0.1.21's archive of a version 4 module unpacks to its parts and to
+/// the trace stock leantar unpacks, given the hash as Lake v4.37.0 gives it.
+#[test]
+fn a_stock_0_1_21_archive_of_a_v4_module_unpacks_as_stock_unpacks_it() {
+    let dir = unpack("v4-stock", read("ExprHash.ltar"), Some(EXPR_HASH_HASH));
+    for part in EXPR_HASH {
+        assert!(
+            std::fs::read(dir.join(part)).unwrap() == read(part),
+            "{part}"
+        );
+    }
+    assert_eq!(
+        std::fs::read(dir.join("ExprHash.trace")).unwrap(),
+        read("ExprHash.unpacked.trace")
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 004 FR26: a module with closures packs as stock leantar 0.1.21 packs it, each file without
+/// `lgz`, and stock's archive of it unpacks to its files.
+#[test]
+fn a_module_with_closures_packs_and_unpacks_as_stock_leantar_0_1_21_does() {
+    let src = expr_hash_module("closures-stock", &with_closure(read(EXPR_HASH[0])));
+    let out = pack(&src, "ExprHash.trace", &EXPR_HASH_ARGS, false);
+    assert!(
+        out == read("ExprHash.closures.ltar"),
+        "slean's archive differs from stock's"
+    );
+    let dst = unpack(
+        "closures-stock-dst",
+        read("ExprHash.closures.ltar"),
+        Some(EXPR_HASH_HASH),
+    );
+    for part in EXPR_HASH {
+        assert!(
+            std::fs::read(dst.join(part)).unwrap() == std::fs::read(src.join(part)).unwrap(),
+            "{part}"
+        );
+    }
+    assert_eq!(
+        std::fs::read(dst.join("ExprHash.trace")).unwrap(),
+        read("ExprHash.unpacked.trace")
+    );
+    let _ = std::fs::remove_dir_all(&src);
+    let _ = std::fs::remove_dir_all(&dst);
+}
+
+const ARRAYS: [&str; 2] = ["ScalarArray.olean", "WideScalarArray.olean"];
+
+/// spec 004 FR26: `.olean`s holding a `ByteArray` and `FloatArray`s pack as stock leantar 0.1.21
+/// packs them, byte for byte, and stock's archive unpacks to them and to the trace stock unpacks.
+#[test]
+fn scalar_arrays_pack_and_unpack_as_stock_leantar_0_1_21_does() {
+    let out = pack(&fixtures(), "Arrays.trace", &ARRAYS, true);
+    assert!(
+        out == read("Arrays.ltar"),
+        "slean's archive differs from stock's"
+    );
+    let dir = unpack("arrays-stock", read("Arrays.ltar"), None);
+    for file in ARRAYS {
+        assert!(
+            std::fs::read(dir.join(file)).unwrap() == read(file),
+            "{file}"
+        );
+    }
+    assert_eq!(
+        std::fs::read(dir.join("Arrays.trace")).unwrap(),
+        read("Arrays.unpacked.trace")
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// spec 004 FR26: the files leantar writes are readable and writable by their owner alone, as
+/// stock leantar's (`tempfile`'s files) are.
+#[cfg(unix)]
+#[test]
+fn unpacked_files_are_their_owner_s_alone_as_stock_leantar_s_are() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = unpack("modes", read("ExprHash.ltar"), Some(EXPR_HASH_HASH));
+    for file in EXPR_HASH.iter().chain(&["ExprHash.trace"]) {
+        let mode = std::fs::metadata(dir.join(file))
+            .unwrap()
+            .permissions()
+            .mode();
+        assert_eq!(mode & 0o777, 0o600, "{file}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
 }

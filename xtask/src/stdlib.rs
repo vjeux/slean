@@ -1460,7 +1460,7 @@ pub const MULTICALL_TOOLS: &[&str] = &[
     "leanmake",
     // leanprover-community/repl's executable (spec 034 FR12): `lean repl`.
     "repl",
-    // Lake's module archive tool, a port of leangz 0.1.20 (slean-leantar), in place of the
+    // Lake's module archive tool, a port of leangz v0.1.22-pre2 (slean-leantar), in place of the
     // release's binary.
     "leantar",
 ];

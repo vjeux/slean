@@ -455,7 +455,7 @@ pub(crate) const FORBID: &[&str] = &[
     // Lean's constructor layout for #[lean_struct]/#[lean_enum] (spec 016): arithmetic only.
     "lean-obj-macros",
     "slean-leanexport",
-    // Lake's module archive tool (leangz 0.1.20's port): files read whole, not memory-mapped.
+    // Lake's module archive tool (leangz v0.1.22-pre2's port): files read whole, not memory-mapped.
     "slean-rt-static",
     // perf-sat: the adversarial suites of the untrusted-input readers (spec 003 FR18).
     "slean-fuzz",

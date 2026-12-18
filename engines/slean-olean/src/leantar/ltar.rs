@@ -1,8 +1,8 @@
-//! Port of leangz v0.1.20's `src/ltar.rs` (Copyright Mario Carneiro, Apache 2.0): the `.ltar`
-//! archive format.
+//! Port of leangz v0.1.22-pre2's `src/ltar.rs` (Kha/leangz; Copyright Mario Carneiro, Apache 2.0):
+//! the `.ltar` archive format.
 
-use crate::leantar::TempFile;
 use crate::leantar::byteorder::{LE, ReadBytesExt, WriteBytesExt};
+use crate::leantar::{StagedFile, TempFile};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use std::io::{self, BufRead, ErrorKind, Seek, Write};
@@ -526,7 +526,7 @@ pub fn unpack<R: BufRead + Seek>(
         if version < LtarVersion::V2 {
             let mut file = TempFile::new(trace_path)?;
             write!(&mut file, "{trace}")?;
-            uncommitted.push(file);
+            uncommitted.push(file.stage());
         } else {
             let extra = read_extra(compression, &mut buf, &mut tarfile)?;
             unpack_one(
@@ -603,7 +603,7 @@ fn unpack_one<R: BufRead>(
     compression: u8,
     extra: Vec<PathBuf>,
     buf: &mut Vec<u8>,
-    uncommitted: &mut Vec<TempFile>,
+    uncommitted: &mut Vec<StagedFile>,
     #[cfg(all(feature = "zstd", feature = "zstd-dict"))] dict: &zstd::dict::DecoderDictionary<'_>,
 ) -> Result<(), UnpackError> {
     if verbose {
@@ -639,7 +639,7 @@ fn unpack_one<R: BufRead>(
             } else {
                 std::io::copy(&mut { reader }, &mut *file)?;
             }
-            uncommitted.push(file);
+            uncommitted.push(file.stage());
         }
         COMPRESSION_LGZ | COMPRESSION_LGZ_MODULE => {
             buf.clear();
@@ -654,14 +654,14 @@ fn unpack_one<R: BufRead>(
             for (r, path) in ranges.into_iter().zip([path].into_iter().chain(extra)) {
                 let mut file = TempFile::new(path)?;
                 file.write_all(&buf[r])?;
-                uncommitted.push(file);
+                uncommitted.push(file.stage());
             }
         }
         COMPRESSION_HASH_PLAIN => {
             let mut file = TempFile::new(path)?;
             let trace = trace_override.unwrap_or(tarfile.read_u64::<LE>()?);
             write!(&mut file, "{trace}")?;
-            uncommitted.push(file);
+            uncommitted.push(file.stage());
         }
         COMPRESSION_HASH_JSON => {
             let trace = trace_override.unwrap_or(tarfile.read_u64::<LE>()?);
@@ -670,7 +670,7 @@ fn unpack_one<R: BufRead>(
             };
             let mut file = TempFile::new(path)?;
             file.write_all(&serde_json::to_vec(&b).unwrap())?;
-            uncommitted.push(file);
+            uncommitted.push(file.stage());
         }
         COMPRESSION_HASH_OUTPUT | COMPRESSION_HASH0_OUTPUT => {
             let hash = if compression == COMPRESSION_HASH_OUTPUT {
@@ -727,7 +727,7 @@ fn unpack_one<R: BufRead>(
             let b = BuildTraceV3::from_hash(hash, Some(Outputs::LeanModule(m)));
             let mut file = TempFile::new(path)?;
             file.write_all(&serde_json::to_vec(&b).unwrap())?;
-            uncommitted.push(file);
+            uncommitted.push(file.stage());
         }
         compression => return Err(UnpackError::UnsupportedCompression(compression)),
     }
@@ -932,79 +932,102 @@ pub fn pack(
             }
             Arg::File(f, m) => (f, m),
         };
-        if version >= LtarVersion::V3 {
-            tarfile.write_u8(idx)?;
-        } else {
-            assert!(idx == 0);
-        }
-        tarfile.write_all(file.as_bytes())?;
-        tarfile.write_u8(0)?;
-        let path = basedirs
-            .get(idx as usize)
-            .expect("not enough parent paths")
-            .join(file);
+        let open = |(idx, file): &(u8, String)| -> io::Result<(PathBuf, Vec<u8>)> {
+            let path = basedirs
+                .get(*idx as usize)
+                .expect("not enough parent paths")
+                .join(file);
+            let mmap = std::fs::read(&path)?;
+            Ok((path, mmap))
+        };
+        let (path, mmap) = open(&(idx, file.clone()))?;
+        let module = match module {
+            Some([f2, f3]) => Some([(open(&f2)?, f2), (open(&f3)?, f3)]),
+            None => None,
+        };
+        let is_olean = path.extension().is_some_and(|x| x == "olean");
+        // Files that `lgz` cannot handle (such as `.olean`s with closures) are packed one by one.
+        let use_lgz = is_olean
+            && mmap.get(..5) == Some(b"olean")
+            && lgz::is_supported(&mmap)
+            && module
+                .iter()
+                .flatten()
+                .all(|((_, mmap), _)| lgz::is_supported(mmap));
+        write_entry_name(&mut tarfile, version, idx, &file)?;
         if verbose {
             println!("compressing {}", path.display());
         }
-        let is_olean = path.extension().is_some_and(|x| x == "olean");
-        let mmap = std::fs::read(&path)?;
-        if is_olean && mmap.get(..5) == Some(b"olean") {
-            let mut buf = vec![];
+        if use_lgz {
             tarfile.write_u8(if module.is_some() {
                 COMPRESSION_LGZ_MODULE
             } else {
                 COMPRESSION_LGZ
             })?;
-            let (server, private);
-            let mmaps: &[&[u8]] = if let Some([f2, f3]) = module {
-                let mut f = |(idx, file): (u8, String)| -> io::Result<_> {
-                    if version >= LtarVersion::V3 {
-                        tarfile.write_u8(idx)?;
-                    } else {
-                        assert!(idx == 0);
-                    }
-                    tarfile.write_all(file.as_bytes())?;
-                    tarfile.write_u8(0)?;
-                    let path = basedirs
-                        .get(idx as usize)
-                        .expect("not enough parent paths")
-                        .join(file);
-                    if verbose {
-                        println!("          + {}", path.display());
-                    }
-                    std::fs::read(path)
-                };
-                (server, private) = (f(f2)?, f(f3)?);
-                &[&mmap, &server, &private]
-            } else {
-                &[&mmap]
-            };
+            let mut mmaps: Vec<&[u8]> = vec![&mmap];
+            for ((path, mmap), (idx, file)) in module.iter().flatten() {
+                write_entry_name(&mut tarfile, version, *idx, file)?;
+                if verbose {
+                    println!("          + {}", path.display());
+                }
+                mmaps.push(mmap);
+            }
+            let mut buf = vec![];
             #[cfg(feature = "zstd")]
             {
                 #[cfg(feature = "zstd-dict")]
                 let mut enc = zstd::stream::Encoder::with_prepared_dictionary(&mut buf, &dict_v1)?;
                 #[cfg(not(feature = "zstd-dict"))]
                 let mut enc = zstd::stream::Encoder::new(&mut buf, COMPRESSION_LEVEL)?;
-                lgz::compress(mmaps, &mut enc);
+                lgz::compress(&mmaps, &mut enc);
                 enc.finish()?;
             }
             #[cfg(not(feature = "zstd"))]
-            lgz::compress(mmaps, &mut buf);
+            lgz::compress(&mmaps, &mut buf);
             tarfile.write_u64::<LE>(buf.len() as u64)?;
             tarfile.write_all(&buf)?;
-        } else if let Some(n) = (|| {
-            if mmap.len() > 20 {
-                return None;
-            }
-            std::str::from_utf8(&mmap).ok()?.parse::<u64>().ok()
-        })() {
-            tarfile.write_u8(COMPRESSION_HASH_PLAIN)?;
-            tarfile.write_u64::<LE>(n)?;
         } else {
-            pack_zstd(&mmap, &mut tarfile)?;
+            pack_other(&mmap, &mut tarfile)?;
+            for ((path, mmap), (idx, file)) in module.iter().flatten() {
+                write_entry_name(&mut tarfile, version, *idx, file)?;
+                if verbose {
+                    println!("compressing {}", path.display());
+                }
+                pack_other(mmap, &mut tarfile)?;
+            }
         }
     }
     Ok(())
+}
+
+fn write_entry_name(
+    tarfile: &mut impl Write,
+    version: LtarVersion,
+    idx: u8,
+    file: &str,
+) -> io::Result<()> {
+    if version >= LtarVersion::V3 {
+        tarfile.write_u8(idx)?;
+    } else {
+        assert!(idx == 0);
+    }
+    tarfile.write_all(file.as_bytes())?;
+    tarfile.write_u8(0)
+}
+
+/// Packs a file that is not compressed with `lgz`.
+fn pack_other(data: &[u8], tarfile: &mut impl Write) -> io::Result<()> {
+    if let Some(n) = (|| {
+        if data.len() > 20 {
+            return None;
+        }
+        std::str::from_utf8(data).ok()?.parse::<u64>().ok()
+    })() {
+        tarfile.write_u8(COMPRESSION_HASH_PLAIN)?;
+        tarfile.write_u64::<LE>(n)
+    } else {
+        pack_zstd(data, tarfile)
+    }
 }
 
 fn pack_zstd(data: &[u8], tarfile: &mut impl Write) -> io::Result<()> {
