@@ -1,8 +1,9 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/Extra.lean` (Copyright Microsoft Corporation, Apache
-//! 2.0): the `binop%`/`binrel%` elaborators' coercion-insertion protocol (`applyCoe`, `toExpr`,
+//! Port of Lean's `src/Lean/Elab/Extra.lean` (Copyright Microsoft Corporation, Apache 2.0): the
+//! `binop%`/`binrel%` elaborators' coercion-insertion protocol (`applyCoe`, `toExpr`,
 //! `toExprCore`, the default-instance checks), building the operator tree (`toTree`, which
 //! expands the notation by hand to record the macro expansions), `analyze` and `hasCoe`,
-//! `default_or_ofNonempty%`, and the `for_in%`/`for_in'%` elaborators.
+//! `default_or_ofNonempty%`, the `for_in%`/`for_in'%` elaborators and v4.37's `%[…]` list
+//! literal tree (`elabListLitAux`).
 
 use crate::elab::options::name_of;
 use crate::elab::term::term_elab_m as tem;
@@ -1337,6 +1338,117 @@ pub fn elab_for_in_prime(
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
     elab_for_in_core(m, &stx, expected_type_q, true)
+}
+
+/// `elabListLitAux` (`@[builtin_term_elab listTreeLit]`): `%[a, b, …]`, the list literal of the
+/// elements elaborated at the element type, as a tree of `let`s that keeps the expression shallow
+/// (`mkTree`).
+#[lean_obj::builtin_term_elab(
+    "listTreeLit",
+    decl = "Lean.Elab.Term.elabListLitAux",
+    lean_src = "Lean/Elab/Extra.lean:80"
+)]
+#[lean_obj::lean_export("Lean.Elab.Term.elabListLitAux", boxed)]
+pub fn elab_list_lit_aux(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    expected_type_q: LOption<Expr>,
+) -> Result<Expr> {
+    use crate::data::vocab::expr::{mk_app, mk_const};
+    let elem_stxs = crate::tactic::syntax::sep_args(&crate::tactic::syntax::arg(stx, 1));
+    let (u, alpha, list_type) = elab_list_lit_aux_get_list_info(m, expected_type_q)?;
+    let nil = mk_app(
+        mk_const(name_of(&["List", "nil"]), List::from_vec(vec![u.clone()])),
+        alpha.clone(),
+    );
+    let cons = mk_app(
+        mk_const(name_of(&["List", "cons"]), List::from_vec(vec![u])),
+        alpha.clone(),
+    );
+    let mut elems = Vec::with_capacity(elem_stxs.len());
+    for e in elem_stxs {
+        elems.push(tem::elab_term_ensuring_type(
+            m,
+            e,
+            LOption::some(alpha.clone()),
+            true,
+            true,
+            LOption::none(),
+        )?);
+    }
+    Ok(elab_list_lit_aux_mk_tree(
+        &cons,
+        &list_type,
+        &elems,
+        0,
+        elems.len(),
+        nil,
+    ))
+}
+
+/// `elabListLitAux.getListInfo expectedType?`: the universe, element type and list type of the
+/// literal: fresh metavariables, unified with the expected type when there is one.
+fn elab_list_lit_aux_get_list_info(
+    m: &mut TermM<'_>,
+    expected_type_q: LOption<Expr>,
+) -> Result<(lean_types::lean::level::Level, Expr, Expr)> {
+    use crate::data::vocab::expr::{mk_app, mk_const};
+    let list = |u: &lean_types::lean::level::Level, alpha: &Expr| {
+        mk_app(
+            mk_const(name_of(&["List"]), List::from_vec(vec![u.clone()])),
+            alpha.clone(),
+        )
+    };
+    let mut u = crate::meta::meta_basic::exports::mk_fresh_level_mvar(m.inner_mut())?;
+    let sort =
+        crate::data::vocab::expr::mk_sort(crate::data::vocab::level::mk_level_succ(u.clone()));
+    let mut alpha = crate::meta::meta_basic::exports::mk_fresh_expr_mvar(
+        m.inner_mut(),
+        LOption::some(sort),
+        lean_types::lean::metavar_context::MetavarKind::from_repr(0),
+        Name::anonymous(),
+    )?;
+    let mut list_type = list(&u, &alpha);
+    if let Some(expected_type) = expected_type_q.get() {
+        crate::meta::basic_misc::exports::is_def_eq(
+            m.inner_mut(),
+            expected_type.clone(),
+            list(&u, &alpha),
+        )?;
+        u = crate::meta::imports::instantiate_level_mvars(m.inner_mut(), u);
+        alpha = tem::instantiate_mvars_spec(m, alpha)?;
+        list_type = tem::instantiate_mvars_spec(m, list_type)?;
+    }
+    Ok((u, alpha, list_type))
+}
+
+/// `elabListLitAux.mkTree cons listType elems lo hi tail`: `elems[lo:hi]` consed onto `tail`; a
+/// run of 8 elements or more is split in half, its second half bound first
+/// (`let x := <second half onto tail>; <first half onto x>`).
+fn elab_list_lit_aux_mk_tree(
+    cons: &Expr,
+    list_type: &Expr,
+    elems: &[Expr],
+    lo: usize,
+    hi: usize,
+    tail: Expr,
+) -> Expr {
+    use crate::data::vocab::expr::{mk_app2, mk_let};
+    if hi - lo < 8 {
+        elems[lo..hi]
+            .iter()
+            .rev()
+            .fold(tail, |acc, e| mk_app2(cons.clone(), e.clone(), acc))
+    } else {
+        let mid = lo + (hi - lo) / 2;
+        mk_let(
+            name_of(&["x"]),
+            list_type.clone(),
+            elab_list_lit_aux_mk_tree(cons, list_type, elems, mid, hi, tail),
+            elab_list_lit_aux_mk_tree(cons, list_type, elems, lo, mid, Expr::bvar(Nat::small(0))),
+            false,
+        )
+    }
 }
 
 /// `toTree.processBinOp ref kind f lhs rhs` (the export: owned reference syntax).
