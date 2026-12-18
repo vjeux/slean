@@ -223,7 +223,7 @@ pub fn update_mdata_bang_impl(e: Expr, new_expr: Expr) -> Expr {
         }
         _ => expr_panic(
             "_private.Lean.Expr.0.Lean.Expr.updateMData!Impl",
-            1902,
+            1951,
             17,
             "mdata expected",
         ),
@@ -246,7 +246,7 @@ pub fn update_proj_bang_impl(e: Expr, new_expr: Expr) -> Expr {
         }
         _ => expr_panic(
             "_private.Lean.Expr.0.Lean.Expr.updateProj!Impl",
-            1913,
+            1962,
             18,
             "proj expected",
         ),
@@ -298,7 +298,7 @@ pub mod more_entries {
             }
             _ => super::expr_panic(
                 "_private.Lean.Expr.0.Lean.Expr.updateConst!Impl",
-                1880,
+                1929,
                 18,
                 "constant expected",
             ),
@@ -317,7 +317,7 @@ pub mod more_entries {
             }
             _ => super::expr_panic(
                 "_private.Lean.Expr.0.Lean.Expr.updateSort!Impl",
-                1891,
+                1940,
                 14,
                 "level expected",
             ),
@@ -350,7 +350,7 @@ pub mod more_entries {
             }
             _ => super::expr_panic(
                 "_private.Lean.Expr.0.Lean.Expr.updateForall!Impl",
-                1928,
+                1977,
                 23,
                 "forall expected",
             ),
@@ -716,7 +716,7 @@ pub fn update_let_bang_impl(e: Expr, t: Expr, v: Expr, b: Expr, nondep: bool) ->
         }
         _ => expr_panic(
             "_private.Lean.Expr.0.Lean.Expr.updateLet!Impl",
-            1968,
+            2017,
             22,
             "let expression expected",
         ),

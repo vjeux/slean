@@ -960,7 +960,7 @@ pub fn header_is_module(header: &TSyntax) -> bool {
 #[lean_obj::lean_export("Lean.Elab.HeaderSyntax.imports", boxed)]
 pub fn header_imports(stx: TSyntax, include_init: bool) -> LArray<Import> {
     let Some((module_tk, prelude_tk, imports_stx)) = match_header(stx.raw()) else {
-        return unreachable(42, 9, LArray::new());
+        return unreachable(41, 9, LArray::new());
     };
     let mut imports = if prelude_tk.is_none() && include_init {
         LArray::new()
@@ -979,7 +979,7 @@ pub fn header_imports(stx: TSyntax, include_init: bool) -> LArray<Import> {
                 public_tk.is_some() || module_tk.is_none(),
                 meta_tk.is_some(),
             ),
-            None => unreachable(41, 13, default_import()),
+            None => unreachable(40, 13, default_import()),
         };
         imports = imports.push(i);
     }

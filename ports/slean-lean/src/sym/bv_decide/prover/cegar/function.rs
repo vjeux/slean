@@ -394,7 +394,7 @@ fn eval_args(
         .is_some()
         {
             let Some(reified) = reified_bv_expr_of(d.inner_mut(), arg)?.get().cloned() else {
-                return unreachable_cegar(171, 50);
+                return unreachable_cegar(149, 50);
             };
             use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
                 ReifiedBVExpr, ReifiedBVExprApi,
@@ -414,7 +414,7 @@ fn eval_args(
             &arg,
         )? {
             let Some(reified) = reified_bv_logical_of(d.inner_mut(), arg)?.get().cloned() else {
-                return unreachable_cegar(175, 53);
+                return unreachable_cegar(153, 53);
             };
             use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
                 ReifiedBVLogical, ReifiedBVLogicalApi,
@@ -427,7 +427,7 @@ fn eval_args(
                 lean_types::init::prelude::BitVec::from_obj(Nat::small(res as usize).into_obj()),
             ));
         } else {
-            return unreachable_cegar(179, 8);
+            return unreachable_cegar(157, 8);
         }
     }
     Ok(LArray::from_vec(relevant))

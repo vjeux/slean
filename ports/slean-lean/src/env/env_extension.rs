@@ -324,7 +324,7 @@ pub fn tag(ext: Obj, environment: LeanEnvironment, decl: Name) -> LeanEnvironmen
         return panic_env(
             environment,
             "Lean.TagDeclarationExtension.tag",
-            120,
+            233,
             4,
             "assertion violation: env.getModuleIdxFor? declName |>.isNone -- See comment at `TagDeclarationExtension`\n    -- Only the state visible on this branch, as in `MapDeclarationExtension.insert`: a tag added on\n    -- the still-running branch of `declName` is missed, which only costs a superfluous log entry.\n    ",
         );
@@ -424,7 +424,7 @@ pub fn map_insert(
         return panic_env(
             environment,
             "Lean.MapDeclarationExtension.insert",
-            179,
+            292,
             4,
             &msg,
         );
@@ -447,7 +447,7 @@ pub fn map_insert(
             return panic_env(
                 environment,
                 "Lean.MapDeclarationExtension.insert",
-                186,
+                299,
                 4,
                 &msg,
             );

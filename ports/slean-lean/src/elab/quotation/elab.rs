@@ -285,12 +285,17 @@ pub fn get_quot_kind(m: &mut TermM<'_>, stx: &Syntax) -> R<Name> {
                 };
                 match k.get() {
                     Some(k) => Ok(k.clone()),
-                    None => Ok(panic_name(panic_message(
-                        "Lean.Elab.Term.Quotation.getQuotKind",
-                        231,
-                        59,
-                        "value is none",
-                    ))),
+                    // `(…).get!`: `Option.get!`'s panic (Init/Data/Option/BasicAux.lean), then
+                    // `default`
+                    None => Ok(panic_name(
+                        slean_init::system::init::util::mk_panic_message_with_decl(
+                            &LString::new("Init.Data.Option.BasicAux"),
+                            &LString::new("Option.get!"),
+                            Nat::from_u64(22),
+                            Nat::from_u64(14),
+                            &LString::new("value is none"),
+                        ),
+                    )),
                 }
             }
             _ => unreachable!("ParserResolution has three constructors"),

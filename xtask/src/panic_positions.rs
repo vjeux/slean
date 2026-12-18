@@ -4,11 +4,17 @@
 //! Lean bakes a `panic!`'s position into its message when it compiles the declaration
 //! (`mkPanicMessageWithDecl module decl line col msg`, src/Init/Util.lean), so a port prints
 //! `PANIC at <decl> <module>:<line>:<col>: <msg>` with numbers copied from one Lean version's
-//! sources, and every release moves them. Two forms are recognized:
+//! sources, and every release moves them. Three forms are recognized:
 //! - a string literal holding `PANIC at D M:L:C`;
 //! - a call whose arguments hold a declaration name, a module (a string naming a `stdlib/`
 //!   module, or a `const` of the file holding one) and then two integer literals, the line and
-//!   the column. `core_panic` (slean-lean's CoreM helper) implies `Lean.CoreM`.
+//!   the column;
+//! - a call of a helper: a function whose body fixes the module (and maybe the declaration and
+//!   the message) and passes its own line and column parameters on, to one of these forms (a
+//!   call, or a `format!` literal `PANIC at {decl} M:{line}:{col}`) or to another helper
+//!   (`core_panic` implies `Lean.CoreM`, slean-lean's `expr_panic` `Lean.Expr`). Its callers'
+//!   integer literals are the positions. A helper whose line or column is fixed in its own body
+//!   is not one: its callers pass only part of a position.
 //!
 //! A position is right when its line and column (in codepoints, from 0, as Lean counts) start a
 //! `panic!`, `unreachable!` or `assert!` of the module's source. Otherwise `--fix` moves it to the
@@ -32,17 +38,19 @@ pub fn check(root: &Path, fix: bool) -> Result<(), String> {
         rust_files(&root.join(d), &mut files);
     }
     files.sort();
+    let texts: Vec<(PathBuf, String)> = files
+        .into_iter()
+        .filter_map(|f| std::fs::read_to_string(&f).ok().map(|t| (f, t)))
+        .collect();
+    let helpers = Helpers::of(texts.iter().map(|(_, t)| t.as_str()));
     let mut sources = Sources::new(root.join("stdlib/src"));
     let (mut checked, mut fixed) = (0usize, 0usize);
     let mut errors = Vec::new();
-    for f in &files {
-        let Ok(text) = std::fs::read_to_string(f) else {
-            continue;
-        };
+    for (file, (f, text)) in texts.iter().enumerate() {
         let rel = f.strip_prefix(root).unwrap_or(f).display().to_string();
         let mut edits: Vec<(usize, usize, String)> = Vec::new();
-        for site in scan(&text) {
-            let at = line_of(&text, site.line_span.0);
+        for site in scan(text, &helpers, file) {
+            let at = line_of(text, site.line_span.0);
             match sources.verify(&site) {
                 Verdict::Skip => {}
                 Verdict::Ok => checked += 1,
@@ -316,8 +324,8 @@ fn plain_string(text: &str, start: usize) -> (String, usize) {
     (value, text.len())
 }
 
-/// The positions `text` (a Rust file) writes.
-fn scan(text: &str) -> Vec<Site> {
+/// The positions `text` (a Rust file, `file` of the ones `helpers` came from) writes.
+fn scan(text: &str, helpers: &Helpers, file: usize) -> Vec<Site> {
     let toks = lex(text);
     let consts = string_consts(&toks);
     let mut sites = Vec::new();
@@ -327,13 +335,72 @@ fn scan(text: &str) -> Vec<Site> {
         }
     }
     for (k, t) in toks.iter().enumerate() {
-        if *t == Tok::Punct('(')
-            && let Some(site) = call_site(&toks, k, &consts)
-        {
-            sites.push(site);
+        if *t != Tok::Punct('(') {
+            continue;
         }
+        let site = callee(&toks, k)
+            .and_then(|name| helpers.resolve(name, file))
+            .and_then(|h| helper_site(h, &call_args(&toks, k)))
+            .or_else(|| call_site(&toks, k, &consts));
+        sites.extend(site);
     }
     sites
+}
+
+/// The name a call whose `(` is `toks[open]` calls: a function (`f(`, `path::f(`, `f::<T>(`),
+/// not a method (`x.f(`) and not a macro (`f!(`).
+fn callee(toks: &[Tok], open: usize) -> Option<&str> {
+    let mut k = open.checked_sub(1)?;
+    if toks[k] == Tok::Punct('>') {
+        // a turbofish: back over `::<…>`
+        let mut depth = 0usize;
+        loop {
+            match &toks[k] {
+                Tok::Punct('>') if k > 0 && toks[k - 1] != Tok::Punct('-') => depth += 1,
+                Tok::Punct('<') => {
+                    depth -= 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
+                _ => {}
+            }
+            k = k.checked_sub(1)?;
+        }
+        k = k.checked_sub(3)?;
+        if toks[k + 1] != Tok::Punct(':') || toks[k + 2] != Tok::Punct(':') {
+            return None;
+        }
+    }
+    let Tok::Ident(name) = &toks[k] else {
+        return None;
+    };
+    let method = k.checked_sub(1).is_some_and(|j| toks[j] == Tok::Punct('.'));
+    (!method).then_some(name.as_str())
+}
+
+/// The top-level arguments of the call (or parameter list) whose `(` is `toks[open]`.
+fn call_args(toks: &[Tok], open: usize) -> Vec<Vec<Tok>> {
+    let mut args: Vec<Vec<Tok>> = vec![Vec::new()];
+    let mut depth = 0usize;
+    for t in &toks[open + 1..] {
+        match t {
+            Tok::Punct('(' | '[' | '{') => depth += 1,
+            Tok::Punct(')' | ']' | '}') if depth == 0 => break,
+            Tok::Punct(')' | ']' | '}') => depth -= 1,
+            Tok::Punct(',') if depth == 0 => {
+                args.push(Vec::new());
+                continue;
+            }
+            _ => {}
+        }
+        args.last_mut().expect("an argument").push(t.clone());
+    }
+    if args.last().is_some_and(Vec::is_empty) {
+        // a trailing comma
+        args.pop();
+    }
+    args
 }
 
 /// `const NAME: &str = "…"` items.
@@ -457,44 +524,14 @@ fn is_decl_name(s: &str) -> bool {
 /// The position the call opening at `toks[open]` passes: a declaration, a module and then the
 /// line and column.
 fn call_site(toks: &[Tok], open: usize, consts: &HashMap<String, String>) -> Option<Site> {
-    let callee = match open.checked_sub(1).map(|k| &toks[k]) {
-        Some(Tok::Ident(s)) => s.as_str(),
-        _ => "",
-    };
-    // the top-level arguments
-    let mut args: Vec<Vec<Tok>> = vec![Vec::new()];
-    let mut depth = 0usize;
-    for t in &toks[open + 1..] {
-        match t {
-            Tok::Punct('(' | '[' | '{') => depth += 1,
-            Tok::Punct(')' | ']' | '}') if depth == 0 => break,
-            Tok::Punct(')' | ']' | '}') => depth -= 1,
-            Tok::Punct(',') if depth == 0 => {
-                args.push(Vec::new());
-                continue;
-            }
-            _ => {}
-        }
-        args.last_mut().expect("an argument").push(t.clone());
-    }
-    let args: Vec<Arg> = args.iter().map(|a| classify(a)).collect();
+    let args: Vec<Arg> = call_args(toks, open).iter().map(|a| classify(a)).collect();
     let i = (0..args.len().saturating_sub(1))
         .find(|&i| matches!((&args[i], &args[i + 1]), (Arg::Int(..), Arg::Int(..))))?;
     let (Arg::Int(line, ls, le), Arg::Int(col, cs, ce)) = (&args[i], &args[i + 1]) else {
         return None;
     };
     let before = &args[..i];
-    let module = if callee == "core_panic" {
-        Some("Lean.CoreM".to_string())
-    } else {
-        before.iter().find_map(|a| match a {
-            Arg::Str(s) if s.contains('.') || s.starts_with(char::is_uppercase) => {
-                (!s.contains(char::is_whitespace) && module_like(s)).then(|| s.clone())
-            }
-            Arg::Ident(n) => consts.get(n).cloned(),
-            _ => None,
-        })
-    }?;
+    let module = before.iter().find_map(|a| module_of(a, consts))?;
     let decl = before.iter().find_map(|a| match a {
         Arg::Str(s) if *s != module && is_decl_name(s) => Some(s.clone()),
         _ => None,
@@ -518,6 +555,493 @@ fn call_site(toks: &[Tok], open: usize, consts: &HashMap<String, String>) -> Opt
 fn module_like(s: &str) -> bool {
     s.split('.')
         .all(|c| c.starts_with(|ch: char| ch.is_ascii_uppercase()))
+}
+
+/// The module an argument names: a module-shaped string, or a `const` of the file holding one.
+fn module_of(a: &Arg, consts: &HashMap<String, String>) -> Option<String> {
+    match a {
+        Arg::Str(s) if s.contains('.') || s.starts_with(char::is_uppercase) => {
+            (!s.contains(char::is_whitespace) && module_like(s)).then(|| s.clone())
+        }
+        Arg::Ident(n) => consts.get(n).cloned(),
+        _ => None,
+    }
+}
+
+// ----- helpers -----
+
+/// A function that writes a panic position from its own parameters: its body fixes the module
+/// (and maybe the declaration and the message) and passes its callers' line and column on.
+#[derive(Debug, Clone, PartialEq)]
+struct Helper {
+    module: String,
+    /// The declaration: fixed text and parameters, in order.
+    decl: Vec<Slot>,
+    /// The parameters (by index) holding the line and the column.
+    line: usize,
+    col: usize,
+    /// The message: fixed text and parameters, in order; `None` when the body doesn't spell it.
+    msg: Option<Vec<Slot>>,
+}
+
+/// Where a helper's declaration, or a piece of its message, comes from.
+#[derive(Debug, Clone, PartialEq)]
+enum Slot {
+    Param(usize),
+    Fixed(String),
+}
+
+/// A parameter of a function: its name, and whether its type is an integer or a string.
+struct Param {
+    name: String,
+    int: bool,
+    text: bool,
+}
+
+/// A `fn` item: its name, its parameters (`None` for a method: its callers aren't followed) and
+/// the token range of its body.
+struct FnItem {
+    name: String,
+    params: Option<Vec<Param>>,
+    body: std::ops::Range<usize>,
+}
+
+/// The helpers of a set of files, by name, with the file each is defined in.
+#[derive(Default)]
+struct Helpers {
+    by_name: HashMap<String, Vec<(usize, Helper)>>,
+    /// The names of each file's functions: a call of one in its file calls it.
+    defined: Vec<std::collections::HashSet<String>>,
+    /// How many functions of every file have each name.
+    count: HashMap<String, usize>,
+}
+
+impl Helpers {
+    /// The helpers of `texts`, found again until none is new: a helper can pass its position on
+    /// to another one.
+    fn of<'a>(texts: impl Iterator<Item = &'a str>) -> Helpers {
+        let files: Vec<(Vec<Tok>, HashMap<String, String>, Vec<FnItem>)> = texts
+            .map(|t| {
+                let toks = lex(t);
+                let consts = string_consts(&toks);
+                let items = fn_items(&toks);
+                (toks, consts, items)
+            })
+            .collect();
+        let mut helpers = Helpers::default();
+        for (_, _, items) in &files {
+            helpers
+                .defined
+                .push(items.iter().map(|i| i.name.clone()).collect());
+            for i in items {
+                *helpers.count.entry(i.name.clone()).or_default() += 1;
+            }
+        }
+        let mut found: Vec<Vec<bool>> = files
+            .iter()
+            .map(|(_, _, items)| vec![false; items.len()])
+            .collect();
+        loop {
+            let mut new = Vec::new();
+            for (file, (toks, consts, items)) in files.iter().enumerate() {
+                for (k, item) in items.iter().enumerate() {
+                    if found[file][k] {
+                        continue;
+                    }
+                    let Some(params) = &item.params else { continue };
+                    if let Some(h) = helpers.of_body(toks, item, params, consts, file) {
+                        new.push((file, k, item.name.clone(), h));
+                    }
+                }
+            }
+            if new.is_empty() {
+                break;
+            }
+            for (file, k, name, h) in new {
+                found[file][k] = true;
+                helpers.by_name.entry(name).or_default().push((file, h));
+            }
+        }
+        helpers
+    }
+
+    /// The helper a call of `name` in `file` calls: the file's own function of that name, else
+    /// the one every file's functions of that name are (all helpers, all alike).
+    fn resolve(&self, name: &str, file: usize) -> Option<&Helper> {
+        let all = self.by_name.get(name)?;
+        if self.defined.get(file).is_some_and(|d| d.contains(name)) {
+            return all.iter().find(|(f, _)| *f == file).map(|(_, h)| h);
+        }
+        let first = &all[0].1;
+        (self.count.get(name) == Some(&all.len()) && all.iter().all(|(_, h)| h == first))
+            .then_some(first)
+    }
+
+    /// The helper `item`'s body makes it: a recognized form, or a known helper, given its line
+    /// and column parameters.
+    fn of_body(
+        &self,
+        toks: &[Tok],
+        item: &FnItem,
+        params: &[Param],
+        consts: &HashMap<String, String>,
+        file: usize,
+    ) -> Option<Helper> {
+        let body = &toks[item.body.clone()];
+        for (k, t) in body.iter().enumerate() {
+            match t {
+                Tok::Punct('(') => {
+                    let args = call_args(body, k);
+                    let passed = match callee(body, k).and_then(|n| self.resolve(n, file)) {
+                        Some(inner) => through(inner, &args, params),
+                        None => direct(&args, params, consts),
+                    };
+                    if passed.is_some() {
+                        return passed;
+                    }
+                }
+                Tok::Str(s, _, _) => {
+                    if let Some(h) = formatted(s, body, k, params, consts) {
+                        return Some(h);
+                    }
+                }
+                _ => {}
+            }
+        }
+        None
+    }
+}
+
+/// The parameter an argument passes on as it is (`line`, `Nat::from_u64(line)`,
+/// `&LString::new(decl)`, `line as u64`).
+fn param_of(arg: &[Tok], params: &[Param]) -> Option<usize> {
+    const WRAPPERS: &[&str] = &[
+        "Nat", "small", "from_u64", "lean_obj", "as", "usize", "u32", "u64", "LString", "new",
+        "into", "from",
+    ];
+    if arg.iter().any(|t| matches!(t, Tok::Str(..) | Tok::Int(..))) {
+        return None;
+    }
+    let names: Vec<&String> = arg
+        .iter()
+        .filter_map(|t| match t {
+            Tok::Ident(s) if !WRAPPERS.contains(&s.as_str()) => Some(s),
+            _ => None,
+        })
+        .collect();
+    let [name] = names.as_slice() else {
+        return None;
+    };
+    params.iter().position(|p| &p.name == *name)
+}
+
+/// A helper from a call of a recognized form in its body: a module, a declaration (a literal or
+/// a string parameter), then its integer line and column parameters, and the message after them.
+fn direct(args: &[Vec<Tok>], params: &[Param], consts: &HashMap<String, String>) -> Option<Helper> {
+    let ps: Vec<Option<usize>> = args.iter().map(|a| param_of(a, params)).collect();
+    let lits: Vec<Arg> = args.iter().map(|a| classify(a)).collect();
+    let int = |i: usize| ps[i].is_some_and(|p| params[p].int);
+    let i = (0..args.len().saturating_sub(1)).find(|&i| int(i) && int(i + 1))?;
+    let module = lits[..i].iter().find_map(|a| module_of(a, consts))?;
+    let decl = (0..i).find_map(|j| match (&lits[j], ps[j]) {
+        (Arg::Str(s), _) if *s != module && is_decl_name(s) => Some(vec![Slot::Fixed(s.clone())]),
+        (_, Some(p)) if params[p].text => Some(vec![Slot::Param(p)]),
+        _ => None,
+    })?;
+    let msg = args
+        .get(i + 2)
+        .and_then(|_| match (&lits[i + 2], ps[i + 2]) {
+            (Arg::Str(s), _) => Some(vec![Slot::Fixed(s.clone())]),
+            (_, Some(p)) if params[p].text => Some(vec![Slot::Param(p)]),
+            _ => None,
+        });
+    Some(Helper {
+        module,
+        decl,
+        line: ps[i]?,
+        col: ps[i + 1]?,
+        msg,
+    })
+}
+
+/// A helper from a call of the helper `inner` that passes it this function's own line and column
+/// parameters.
+fn through(inner: &Helper, args: &[Vec<Tok>], params: &[Param]) -> Option<Helper> {
+    let line = param_of(args.get(inner.line)?, params)?;
+    let col = param_of(args.get(inner.col)?, params)?;
+    // a piece the inner helper takes from its caller: this call's literal, or its parameter
+    let pass = |s: &Slot| -> Option<Slot> {
+        match s {
+            Slot::Fixed(t) => Some(Slot::Fixed(t.clone())),
+            Slot::Param(j) => {
+                let a = args.get(*j)?;
+                match classify(a) {
+                    Arg::Str(t) => Some(Slot::Fixed(t)),
+                    _ => param_of(a, params).map(Slot::Param),
+                }
+            }
+        }
+    };
+    let decl = inner.decl.iter().map(pass).collect::<Option<Vec<_>>>()?;
+    let msg = inner
+        .msg
+        .as_ref()
+        .and_then(|m| m.iter().map(pass).collect::<Option<Vec<_>>>());
+    Some(Helper {
+        module: inner.module.clone(),
+        decl,
+        line,
+        col,
+        msg,
+    })
+}
+
+/// A helper from a `format!` literal of its body, `body[k]`: `PANIC at {decl} M:{line}:{col}`,
+/// its parameters named (`{line}`) or in order (`{}`, then the macro's arguments), the file's
+/// `const`s spelling fixed parts (`{PRIVATE}{decl} {MODULE}:…`).
+fn formatted(
+    s: &str,
+    body: &[Tok],
+    k: usize,
+    params: &[Param],
+    consts: &HashMap<String, String>,
+) -> Option<Helper> {
+    let rest = &s[s.find("PANIC at ")? + "PANIC at ".len()..];
+    // the macro's arguments after the literal, for `{}`
+    let positional: Vec<Vec<Tok>> = match k.checked_sub(3).map(|o| &body[o..k]) {
+        Some([Tok::Ident(_), Tok::Punct('!'), Tok::Punct('(')]) => {
+            call_args(body, k - 1).into_iter().skip(1).collect()
+        }
+        _ => Vec::new(),
+    };
+    let mut next = positional.iter();
+    // a placeholder's piece: a parameter (named, or the next argument), else a `const`'s text
+    let mut take = |p: &str| -> Option<Slot> {
+        match p {
+            "" => {
+                let a = next.next()?;
+                param_of(a, params)
+                    .map(Slot::Param)
+                    .or_else(|| match classify(a) {
+                        Arg::Str(s) => Some(Slot::Fixed(s)),
+                        Arg::Ident(n) => consts.get(&n).map(|v| Slot::Fixed(v.clone())),
+                        _ => None,
+                    })
+            }
+            name => match params.iter().position(|q| q.name == name) {
+                Some(i) => Some(Slot::Param(i)),
+                None => consts.get(name).map(|v| Slot::Fixed(v.clone())),
+            },
+        }
+    };
+    // the pieces of `t` up to the first of `stop` outside a placeholder, and the rest
+    let mut pieces = |t: &str, stop: &[char]| -> Option<(Vec<Slot>, usize)> {
+        let mut parts = Vec::new();
+        let mut i = 0;
+        while i < t.len() {
+            let c = t[i..].chars().next()?;
+            if c == '{' {
+                let end = i + t[i..].find('}')?;
+                parts.push(take(&t[i + 1..end])?);
+                i = end + 1;
+            } else if stop.contains(&c) {
+                break;
+            } else {
+                let j = t[i..]
+                    .find(|c: char| c == '{' || stop.contains(&c))
+                    .map_or(t.len(), |j| i + j);
+                parts.push(Slot::Fixed(t[i..j].to_string()));
+                i = j;
+            }
+        }
+        Some((parts, i))
+    };
+    let fixed = |parts: &[Slot]| -> Option<String> {
+        parts
+            .iter()
+            .map(|p| match p {
+                Slot::Fixed(t) => Some(t.as_str()),
+                Slot::Param(_) => None,
+            })
+            .collect()
+    };
+    let one = |parts: Vec<Slot>| -> Option<usize> {
+        match parts.as_slice() {
+            [Slot::Param(i)] => Some(*i),
+            _ => None,
+        }
+    };
+    let (decl, n) = pieces(rest, &[' '])?;
+    let rest = rest[n..].strip_prefix(' ')?;
+    let (module, n) = pieces(rest, &[':'])?;
+    let module = fixed(&module).filter(|m| module_like(m))?;
+    let rest = rest[n..].strip_prefix(':')?;
+    let (line, n) = pieces(rest, &[':'])?;
+    let rest = rest[n..].strip_prefix(':')?;
+    let (col, n) = pieces(rest, &[':', ' '])?;
+    let (line, col) = (one(line)?, one(col)?);
+    if !(params[line].int && params[col].int) {
+        return None;
+    }
+    // the message: its text and its parameters, in order
+    let msg = rest[n..]
+        .strip_prefix(": ")
+        .and_then(|m| pieces(m, &[]))
+        .map(|(parts, _)| parts);
+    Some(Helper {
+        module,
+        decl,
+        line,
+        col,
+        msg,
+    })
+}
+
+/// The position a call of the helper `h` passes: its integer literals at the helper's line and
+/// column, its declaration and its message.
+fn helper_site(h: &Helper, args: &[Vec<Tok>]) -> Option<Site> {
+    let lit = |i: usize| args.get(i).map(|a| classify(a));
+    let (Some(Arg::Int(line, ls, le)), Some(Arg::Int(col, cs, ce))) = (lit(h.line), lit(h.col))
+    else {
+        return None;
+    };
+    let text = |s: &Slot| -> Option<String> {
+        match s {
+            Slot::Fixed(t) => Some(t.clone()),
+            Slot::Param(i) => match lit(*i)? {
+                Arg::Str(t) => Some(t),
+                _ => None,
+            },
+        }
+    };
+    let decl = h
+        .decl
+        .iter()
+        .map(text)
+        .collect::<Option<String>>()
+        .filter(|d| is_decl_name(d))?;
+    let msg = h
+        .msg
+        .as_ref()
+        .and_then(|m| m.iter().map(text).collect::<Option<String>>());
+    Some(Site {
+        decl,
+        module: h.module.clone(),
+        line: u32::try_from(line).ok()?,
+        col: u32::try_from(col).ok()?,
+        msg,
+        line_span: (ls, le),
+        col_span: (cs, ce),
+    })
+}
+
+/// The `fn` items of a file's tokens, nested ones included.
+fn fn_items(toks: &[Tok]) -> Vec<FnItem> {
+    let mut out = Vec::new();
+    let mut k = 0;
+    while k + 1 < toks.len() {
+        let (Tok::Ident(kw), Tok::Ident(name)) = (&toks[k], &toks[k + 1]) else {
+            k += 1;
+            continue;
+        };
+        if kw != "fn" {
+            k += 1;
+            continue;
+        }
+        let mut j = k + 2;
+        if toks.get(j) == Some(&Tok::Punct('<')) {
+            // the generics, `Fn(A) -> B` bounds' arrows aside
+            let mut depth = 0i32;
+            while j < toks.len() {
+                match &toks[j] {
+                    Tok::Punct('<') => depth += 1,
+                    Tok::Punct('>') if toks[j - 1] != Tok::Punct('-') => {
+                        depth -= 1;
+                        if depth == 0 {
+                            j += 1;
+                            break;
+                        }
+                    }
+                    _ => {}
+                }
+                j += 1;
+            }
+        }
+        if toks.get(j) != Some(&Tok::Punct('(')) {
+            k += 2;
+            continue;
+        }
+        let Some(close) = matching(toks, j) else {
+            break;
+        };
+        // the body: the first `{` after the signature, unless a `;` ends the item first
+        let mut b = close + 1;
+        while b < toks.len() && !matches!(toks[b], Tok::Punct('{' | ';')) {
+            b += 1;
+        }
+        if toks.get(b) != Some(&Tok::Punct('{')) {
+            k = b;
+            continue;
+        }
+        let Some(end) = matching(toks, b) else {
+            break;
+        };
+        out.push(FnItem {
+            name: name.clone(),
+            params: params_of(&call_args(toks, j)),
+            body: b + 1..end,
+        });
+        k = b + 1;
+    }
+    out
+}
+
+/// The index of the bracket closing the one at `toks[open]`.
+fn matching(toks: &[Tok], open: usize) -> Option<usize> {
+    let mut depth = 0usize;
+    for (k, t) in toks.iter().enumerate().skip(open) {
+        match t {
+            Tok::Punct('(' | '[' | '{') => depth += 1,
+            Tok::Punct(')' | ']' | '}') => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(k);
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// A parameter list's parameters; `None` for a method's (`self`).
+fn params_of(list: &[Vec<Tok>]) -> Option<Vec<Param>> {
+    const INTS: &[&str] = &["u8", "u16", "u32", "u64", "usize", "i32", "i64", "Nat"];
+    const TEXTS: &[&str] = &["str", "String", "LString", "Name"];
+    let mut out = Vec::new();
+    for p in list {
+        let colon = p.iter().position(|t| *t == Tok::Punct(':'));
+        let (pat, ty) = match colon {
+            Some(c) => (&p[..c], &p[c + 1..]),
+            None => (&p[..], &p[p.len()..]),
+        };
+        if pat.iter().any(|t| *t == Tok::Ident("self".into())) {
+            return None;
+        }
+        let Some(Tok::Ident(name)) = pat.iter().rev().find(|t| matches!(t, Tok::Ident(_))) else {
+            continue;
+        };
+        let last = ty.iter().rev().find_map(|t| match t {
+            Tok::Ident(s) => Some(s.as_str()),
+            _ => None,
+        });
+        out.push(Param {
+            name: name.clone(),
+            int: last.is_some_and(|s| INTS.contains(&s)),
+            text: last.is_some_and(|s| TEXTS.contains(&s)),
+        });
+    }
+    Some(out)
 }
 
 // ----- the Lean side -----
@@ -578,23 +1102,6 @@ impl Sources {
             return Verdict::Skip;
         };
         let panics = panics(lines);
-        if let Some(p) = panics
-            .iter()
-            .find(|p| p.line == site.line && p.col == site.col)
-        {
-            let assertion = |m: &Option<String>| {
-                m.as_deref()
-                    .is_some_and(|m| m.starts_with("assertion violation: "))
-            };
-            return match (&site.msg, &p.msg) {
-                (Some(m), Some(pm))
-                    if !same_message(m, pm) && !(assertion(&site.msg) && assertion(&p.msg)) =>
-                {
-                    Verdict::Reworded(p.line, p.col, p.msg.clone())
-                }
-                _ => Verdict::Ok,
-            };
-        }
         let region = decl_region(lines, &site.decl);
         // without the declaration's region, a panic counts only inside a definition of the same
         // last name (`outOfBounds`'s panic is never `Array.get!Internal`'s)
@@ -611,10 +1118,34 @@ impl Sources {
                 .max_by_key(|(l, _)| *l)
                 .is_some_and(|(_, full)| full.rsplit('.').next() == Some(last.as_str()))
         };
-        let in_region = |p: &&PanicAt| match &region {
-            Some(r) => r.contains(&p.line),
-            None => enclosing_is_decl(p.line),
+        let in_decl = |line: u32| match &region {
+            Some(r) => r.contains(&line),
+            None => enclosing_is_decl(line),
         };
+        if let Some(p) = panics
+            .iter()
+            .find(|p| p.line == site.line && p.col == site.col)
+        {
+            let assertion = |m: &Option<String>| {
+                m.as_deref()
+                    .is_some_and(|m| m.starts_with("assertion violation: "))
+            };
+            let reworded = match (&site.msg, &p.msg) {
+                (Some(m), Some(pm)) => {
+                    !same_message(m, pm) && !(assertion(&site.msg) && assertion(&p.msg))
+                }
+                _ => false,
+            };
+            if !reworded {
+                return Verdict::Ok;
+            }
+            // another declaration's panic, whose message differs: the port's position fell on it
+            // when the source moved, and the declaration's own panic is looked for below
+            if in_decl(p.line) {
+                return Verdict::Reworded(p.line, p.col, p.msg.clone());
+            }
+        }
+        let in_region = |p: &&PanicAt| in_decl(p.line);
         let matching: Vec<&PanicAt> = panics
             .iter()
             .filter(in_region)
@@ -655,6 +1186,12 @@ impl Sources {
             // moved, the code on it didn't)
             (ps, true) if ps.iter().filter(|p| p.col == site.col).count() == 1 => {
                 let p = ps.iter().find(|p| p.col == site.col).expect("one match");
+                Verdict::Moved(p.line, p.col)
+            }
+            // else the one still on the port's line, when only one is (the code before it on that
+            // line changed)
+            (ps, true) if ps.iter().filter(|p| p.line == site.line).count() == 1 => {
+                let p = ps.iter().find(|p| p.line == site.line).expect("one match");
                 Verdict::Moved(p.line, p.col)
             }
             (ps, true) => Verdict::Unresolved(format!(
@@ -936,6 +1473,10 @@ mod tests {
     fn literal_and_call_positions_are_found() {
         let text = r#"
 const MODULE: &str = "Lean.Compiler.LCNF.Basic";
+fn core_panic<T: Value>(default: T, decl: &str, line: u32, col: u32, msg: &str) -> T {
+    let s = format!("PANIC at {decl} Lean.CoreM:{line}:{col}: {msg}");
+    panic_core(default, LString::new(&s))
+}
 fn f() {
     let a = "PANIC at Lean.Expr.appArg! Lean.Expr:1505:15: application expected";
     let b = format!("PANIC at {decl} Lean.CoreM:{line}:{col}: {msg}");
@@ -944,7 +1485,7 @@ fn f() {
     mk_panic_message_with_decl(&LString::new("Init.Data.String.Basic"), &LString::new("String.fromUTF8!"), Nat::small(193), Nat::small(46), &m);
 }
 "#;
-        let sites = scan(text);
+        let sites = scan(text, &Helpers::of(std::iter::once(text)), 0);
         let got: Vec<(String, String, u32, u32)> = sites
             .iter()
             .map(|s| (s.decl.clone(), s.module.clone(), s.line, s.col))
@@ -979,12 +1520,163 @@ fn f() {
         assert_eq!(s.msg.as_deref(), Some("application expected"));
     }
 
+    /// spec 036 FR10: a helper (its body fixes the module, its callers pass the line and column)
+    /// makes its callers' literals positions: a recognized call in its body, a `format!` literal
+    /// (named or positional), another helper (fixing the declaration on the way), in its own file
+    /// or another one. A helper's column fixed in its body, a method, and a same-named function
+    /// of the calling file are not followed.
+    #[test]
+    fn helpers_make_their_callers_positions() {
+        let lib = r#"
+const MODULE: &str = "Lean.Compiler.LCNF.ExplicitBoxing";
+pub(crate) fn expr_panic(decl: &str, line: usize, col: usize, msg: &str) -> Expr {
+    let m = mk_panic_message_with_decl(
+        &LString::new("Lean.Expr"),
+        &LString::new(decl),
+        Nat::small(line),
+        Nat::small(col),
+        &LString::new(msg),
+    );
+    panic_core(&inhabited_expr(), m)
+}
+fn accessor_panic<T: Value>(default: T, decl: &str, line: u64, col: u64, msg: &str) -> T {
+    crate::data::panic::panic_with_pos(default, "Lean.Expr", decl, line, col, msg)
+}
+fn unreachable_code(decl: &str, line: u32, col: u32) -> Code {
+    panic_at(Code::default(), decl, MODULE, line, col, "unreachable code has been reached")
+}
+fn unreachable_fixed(line: u32, col: u32) -> Code {
+    unreachable_code("Lean.Compiler.LCNF.toImpure", line, col)
+}
+fn check(cond: bool, decl: &str, line: u32, col: u32, text: &str) {
+    let msg = format!(
+        "PANIC at {decl} Lean.Meta.Tactic.Grind.AC.Inv:{line}:{col}: assertion violation: {text}"
+    );
+}
+fn core_assert(decl: &str, line: u32, col: u32) {
+    let s = format!("PANIC at {} Lean.CoreM:{}:{}: assertion violation", decl, line, col);
+}
+const PRIVATE: &str = "_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.";
+const SIMP: &str = "Lean.Meta.Sym.Simp.App";
+fn unreachable_private(decl: &str, line: u32, col: u32) -> String {
+    format!("PANIC at {PRIVATE}{decl} {SIMP}:{line}:{col}: unreachable code has been reached")
+}
+fn column_fixed(decl: &str, line: usize) -> Expr {
+    expr_panic(decl, line, 15, "x")
+}
+fn g() {
+    expr_panic("Lean.Expr.getRevArg!", 1287, 20, "invalid index");
+    accessor_panic(expr_default(), "Lean.Expr.appFn!", 931, 15, "application expected");
+    unreachable_fixed(12, 4);
+    check(ok, "Lean.Meta.Grind.AC.checkVars", 30, 2, "x == y");
+    core_assert("Lean.Core.foo", 7, 8);
+    unreachable_private("simpAppArgRange.visit", 513, 11);
+    column_fixed("Lean.Expr.bindingBody!", 99);
+    x.expr_panic("Lean.Expr.foo", 1, 2, "m");
+}
+fn twin_helper(decl: &str, line: u32, col: u32) {
+    core_assert(decl, line, col)
+}
+fn delab_panic_t<T: Value>(m: &mut DelabM<'_>, decl: &str, line: u64, col: u64, text: &str) -> T {
+    let msg = mk_panic_message_with_decl(
+        &LString::new("Lean.PrettyPrinter.Delaborator.Builtins"),
+        &LString::new(decl),
+        Nat::from_u64(line),
+        Nat::from_u64(col),
+        &LString::new(text),
+    );
+}
+fn d() {
+    delab_panic_t::<TSyntax>(m, "Lean.PrettyPrinter.Delaborator.delabAppMatch", 799, 10, "impossible");
+}
+"#;
+        let user = "fn h() { expr_panic(\"Lean.Expr.updateFVar!\", 1875, 20, \"fvar expected\");\n\
+                    twin_helper(\"Lean.Core.bar\", 3, 4); }";
+        let own = "fn check(a: &str, b: u32, c: u32) -> bool { true }\n\
+                   fn k() { check(\"Lean.Meta.x\", \"Lean.Meta.Grind.AC.y\", 1, 2, \"z\"); }\n\
+                   fn twin_helper(a: u32) {}";
+        let helpers = Helpers::of([lib, user, own].into_iter());
+        assert!(helpers.resolve("column_fixed", 0).is_none());
+        assert!(helpers.resolve("check", 2).is_none());
+        // two functions of that name, one not a helper: a call from a third file is neither
+        assert!(helpers.resolve("twin_helper", 1).is_none());
+        let got = |text: &str, file: usize| -> Vec<(String, String, u32, u32, Option<String>)> {
+            scan(text, &helpers, file)
+                .into_iter()
+                .map(|s| (s.decl, s.module, s.line, s.col, s.msg))
+                .collect()
+        };
+        let site = |d: &str, m: &str, l, c, msg: &str| {
+            (d.to_string(), m.to_string(), l, c, Some(msg.to_string()))
+        };
+        assert_eq!(
+            got(lib, 0),
+            vec![
+                site(
+                    "Lean.Expr.getRevArg!",
+                    "Lean.Expr",
+                    1287,
+                    20,
+                    "invalid index"
+                ),
+                site(
+                    "Lean.Expr.appFn!",
+                    "Lean.Expr",
+                    931,
+                    15,
+                    "application expected"
+                ),
+                site(
+                    "Lean.Compiler.LCNF.toImpure",
+                    "Lean.Compiler.LCNF.ExplicitBoxing",
+                    12,
+                    4,
+                    "unreachable code has been reached"
+                ),
+                site(
+                    "Lean.Meta.Grind.AC.checkVars",
+                    "Lean.Meta.Tactic.Grind.AC.Inv",
+                    30,
+                    2,
+                    "assertion violation: x == y"
+                ),
+                site("Lean.Core.foo", "Lean.CoreM", 7, 8, "assertion violation"),
+                site(
+                    "_private.Lean.Meta.Sym.Simp.App.0.Lean.Meta.Sym.Simp.simpAppArgRange.visit",
+                    "Lean.Meta.Sym.Simp.App",
+                    513,
+                    11,
+                    "unreachable code has been reached"
+                ),
+                site(
+                    "Lean.PrettyPrinter.Delaborator.delabAppMatch",
+                    "Lean.PrettyPrinter.Delaborator.Builtins",
+                    799,
+                    10,
+                    "impossible"
+                ),
+            ]
+        );
+        assert_eq!(
+            got(user, 1),
+            vec![site(
+                "Lean.Expr.updateFVar!",
+                "Lean.Expr",
+                1875,
+                20,
+                "fvar expected"
+            )]
+        );
+        // the file's own `check` is called, not the helper of that name: no position
+        assert!(got(own, 2).is_empty());
+    }
+
     /// spec 036 FR10: columns count codepoints (`→` is one), and a position is right only at a
     /// panic macro; a moved panic is found again by its declaration and message, and two
     /// matching panics are ambiguous rather than guessed.
     #[test]
     fn positions_are_checked_and_moved_by_declaration_and_message() {
-        let lean = "def appFn! : Expr → Expr\n  | app f _ => f\n  | _ => panic! \"application expected\"\n\ndef twice : Nat → Nat\n  | 0 => panic! \"no\"\n  | _ => panic! \"no\"\n";
+        let lean = "def appFn! : Expr → Expr\n  | app f _ => f\n  | _ => panic! \"application expected\"\n\ndef twice : Nat → Nat\n  | 0 => panic! \"no\"\n  | _ => panic! \"no\"\n\ndef letBody! : Expr → Expr\n  | letE _ _ _ b _ => b\n  | _ => panic! \"let expression expected\"\n";
         let lines = src(lean);
         let ps = panics(&lines);
         assert_eq!(
@@ -1022,6 +1714,21 @@ fn f() {
         assert!(matches!(
             sources.verify(&site("twice", 1, 1, Some("no"))),
             Verdict::Unresolved(_)
+        ));
+        // of several matching panics, the one on the port's line
+        assert!(matches!(
+            sources.verify(&site("twice", 6, 3, Some("no"))),
+            Verdict::Moved(6, 9)
+        ));
+        // a position that fell on another declaration's panic when the source moved
+        assert!(matches!(
+            sources.verify(&site(
+                "Lean.Expr.letBody!",
+                3,
+                9,
+                Some("let expression expected")
+            )),
+            Verdict::Moved(11, 9)
         ));
         assert!(matches!(
             sources.verify(&site("Lean.Expr.appFn!", 0, 0, None)),

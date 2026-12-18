@@ -1208,7 +1208,7 @@ pub fn compile_stx_match(m: &mut TermM<'_>, discrs: &[Syntax], alts: &[Alt]) -> 
             m,
             super::elab::panic_message_pub(
                 "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.compileStxMatch",
-                597,
+                584,
                 12,
                 "unreachable code has been reached",
             ),

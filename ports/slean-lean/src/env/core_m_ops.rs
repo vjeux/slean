@@ -697,7 +697,7 @@ pub fn with_restore_or_save_full(
         if lean_types::lean::core_m::ContextApi::is_recording_deps(m.ctx()) {
             return core_assert_failed(
                 "Lean.Core.withRestoreOrSaveFull",
-                559,
+                598,
                 4,
                 "assertion violation: !( __do_lift._@.Lean.CoreM.805701171._hygCtx._hyg.57.0 \
                  ).isRecordingDeps\n    ",
@@ -1047,7 +1047,7 @@ pub fn wrap_async(
         // the forked action's final state, and with it its recorded dependencies, is discarded
         return core_assert_failed(
             "Lean.Core.wrapAsync",
-            735,
+            797,
             2,
             "assertion violation: !( __do_lift._@.Lean.CoreM.467288738._hygCtx._hyg.112.0 \
              ).isRecordingDeps\n  ",

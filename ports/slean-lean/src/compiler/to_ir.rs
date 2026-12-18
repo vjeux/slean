@@ -239,7 +239,7 @@ fn lower_code(m: &mut CoreM<'_>, b: &mut Builder, c: &Code) -> Res<ir::FnBody> {
             CodeView::Cases { cases } => {
                 let cv = cases.view();
                 let Some(var_id) = var_of(b, cv.discr) else {
-                    break unreachable_code(96, 58)?;
+                    break unreachable_code(96, 53)?;
                 };
                 let mut alts = Vec::with_capacity(cv.alts.len());
                 for alt in cv.alts.iter() {

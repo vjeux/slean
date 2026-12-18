@@ -473,7 +473,7 @@ impl Emit {
     ) -> Res<()> {
         let env = env_of(m);
         let Some(ground) = get_simple_ground_expr_ref(&env, decl_name(decl)) else {
-            return unreachable_err("Lean.Compiler.LCNF.emitGroundDecl", 310, 58);
+            return unreachable_err("Lean.Compiler.LCNF.emitGroundDecl", 310, 64);
         };
         let mut g = Ground {
             aux_counter: 0,
@@ -1085,7 +1085,7 @@ impl Emit {
                         .get()
                         .cloned()
                 else {
-                    return unreachable_err("Lean.Compiler.LCNF.emitLetDecl.emitPap", 666, 42);
+                    return unreachable_err("Lean.Compiler.LCNF.emitLetDecl.emitPap", 666, 44);
                 };
                 let arity = sig.view().params.len();
                 self.emit_lhs(decl);
@@ -1216,7 +1216,7 @@ impl Emit {
             .get()
             .cloned()
         else {
-            return unreachable_err("Lean.Compiler.LCNF.emitLetDecl.emitFap", 639, 42);
+            return unreachable_err("Lean.Compiler.LCNF.emitLetDecl.emitFap", 639, 44);
         };
         let ps = sig.view().params;
         self.emit_lhs(decl);
@@ -1303,7 +1303,7 @@ impl Emit {
     /// `emitTailCall`.
     fn emit_tail_call(&mut self, m: &mut CompilerM<'_>, decl: &LetDecl) -> Res<()> {
         let LetValueView::Fap { args, .. } = decl.value().view() else {
-            return unreachable_err("Lean.Compiler.LCNF.emitTailCall", 726, 34);
+            return unreachable_err("Lean.Compiler.LCNF.emitTailCall", 728, 34);
         };
         let ps = self.curr_params.clone();
         if ps.len() != args.len() {
@@ -1574,7 +1574,7 @@ impl Emit {
     /// `emitBasicBlock.emitJmp`.
     fn emit_jmp(&mut self, m: &mut CompilerM<'_>, fvar_id: &FVarId, args: &LArray<Arg>) -> Res<()> {
         let Some(jp) = find_fun_decl(m, Purity::Impure, fvar_id) else {
-            return unreachable_err("Lean.Compiler.LCNF.emitBasicBlock.emitJmp", 895, 52);
+            return unreachable_err("Lean.Compiler.LCNF.emitBasicBlock.emitJmp", 897, 60);
         };
         let ps = jp.view().params;
         if args.len() != ps.len() {

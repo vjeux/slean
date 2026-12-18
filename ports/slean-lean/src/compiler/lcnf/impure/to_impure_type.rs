@@ -324,7 +324,7 @@ pub fn to_impure_type(m: &mut CoreM<'_>, t: &Expr) -> Res<Expr> {
                     let args = crate::data::vocab::expr::get_app_args(t.clone());
                     to_impure_type_visit_app(m, &decl_name.clone(), &args)
                 }
-                _ => Ok(unreachable_expr(139, 29)),
+                _ => Ok(unreachable_expr(139, 41)),
             }
         }
         ExprView::ForallE { body, .. } => {
