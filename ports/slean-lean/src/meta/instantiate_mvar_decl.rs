@@ -60,7 +60,7 @@ pub fn instantiate_lctx_mvars(m: &mut MetaM<'_>, lctx: &LocalContext) -> LocalCo
                                 .clone(),
                             "Lean.MetavarContext",
                             "Lean.instantiateLCtxMVars",
-                            660,
+                            635,
                             12,
                             &format!(
                                 "Invalid auxiliary declaration found in local context: {} does \

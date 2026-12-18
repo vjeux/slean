@@ -422,7 +422,7 @@ fn mk_simpa_suggestion(
             meta(t),
             "_private.Lean.Elab.Tactic.Simpa.0.Lean.Elab.Tactic.Simpa.evalSimpaCore",
             "Lean.Elab.Tactic.Simpa",
-            160,
+            131,
             15,
             "unreachable code has been reached",
         );
@@ -501,7 +501,7 @@ fn mk_simpa_suggestion(
                 meta(t),
                 "_private.Lean.Elab.Tactic.Simpa.0.Lean.Elab.Tactic.Simpa.evalSimpaCore",
                 "Lean.Elab.Tactic.Simpa",
-                159,
+                130,
                 38,
                 "unreachable code has been reached",
             );
