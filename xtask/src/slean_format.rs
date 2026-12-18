@@ -376,6 +376,50 @@ fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
     println!(
         "ok: a file importing M and P reads them from the package pack pkg/Pkg.slean alone, P's docstring and ranges when asked for"
     );
+    // spec 017 FR59: an `--incr-save` snapshot of a file importing P holds P's deferred entries
+    // (its compiler declarations), which `--incr-load` then compiles a changed command with.
+    let incr = |src: &str, flag: &str| -> Result<String, String> {
+        std::fs::write(user.join("Incr.lean"), src).map_err(|e| e.to_string())?;
+        let o = Command::new(lean)
+            .args([
+                "-Dlinter.all=false",
+                "-DElab.inServer=true",
+                "-DstderrAsMessages=false",
+                flag,
+                "Incr.lean",
+            ])
+            .current_dir(&user)
+            .env("LEAN_PATH", &lib)
+            .env_remove("SLEAN_OLEAN")
+            .env_remove("SLEAN_TUNE")
+            .output()
+            .map_err(|e| format!("{}: {e}", lean.display()))?;
+        let err = String::from_utf8_lossy(&o.stderr).into_owned();
+        if !o.status.success() {
+            return Err(format!(
+                "lean {flag} Incr.lean: {}\n{}{err}",
+                o.status,
+                String::from_utf8_lossy(&o.stdout)
+            ));
+        }
+        Ok(err)
+    };
+    let saved = incr(
+        "import P\n#eval IO.eprintln s!\"first {double 1}\"\n#eval IO.eprintln s!\"second {double 2}\"\n",
+        "--incr-save=incr.snap",
+    )?;
+    let loaded = incr(
+        "import P\n#eval IO.eprintln s!\"first {double 1}\"\n#eval IO.eprintln s!\"changed {double 3}\"\n",
+        "--incr-load=incr.snap",
+    )?;
+    if !saved.contains("second 4") || !loaded.contains("changed 6") || loaded.contains("first 2") {
+        return Err(format!(
+            "--incr-save then --incr-load over a package pack:\nsaved:\n{saved}\nloaded:\n{loaded}"
+        ));
+    }
+    println!(
+        "ok: an --incr-save snapshot over the package pack holds its deferred entries: --incr-load compiles a changed command"
+    );
     // spec 017 FR56: the interpreter environment of P (and of the core it imports, from the
     // toolchain's files) reads P's IR and attributes from the package pack's rows.
     let core = lean

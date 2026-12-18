@@ -162,10 +162,24 @@ pub fn is_deferred_marker(entries: &LArray<Obj>) -> bool {
 /// pack once a process (persistent, shared by its threads); `None` for any other array, or when
 /// the pack changed since its import (the module's entries then read as none).
 pub fn deferred_entries(entries: &LArray<Obj>) -> Option<LArray<Obj>> {
-    if !entries.is_empty() || !ANY_DEFERRED.load(std::sync::atomic::Ordering::Acquire) {
+    if !entries.is_empty() {
         return None;
     }
-    let key = entries.as_obj().addr();
+    deferred_entries_at(entries.as_obj().addr())
+}
+
+/// [`deferred_entries`] of the empty array at `addr`, for a compactor writing it
+/// (`slean_olean_abi::live::set_empty_array_hook`): a snapshot of the environment holds the
+/// entries, not an empty array that no later process knows stands for them.
+fn deferred_for_compactor(addr: usize) -> Option<Obj> {
+    deferred_entries_at(addr).map(Value::into_obj)
+}
+
+/// [`deferred_entries`] of the marker at address `key`.
+fn deferred_entries_at(key: usize) -> Option<LArray<Obj>> {
+    if !ANY_DEFERRED.load(std::sync::atomic::Ordering::Acquire) {
+        return None;
+    }
     let (path, id, row) = {
         let t = deferred_table().read().unwrap_or_else(|e| e.into_inner());
         let d = t.get(&key)?;
@@ -973,6 +987,9 @@ impl Builder<'_> {
                 Some((n, es)) => {
                     let marker = LArray::<Obj>::new();
                     marker.as_obj().mark_persistent();
+                    // A compactor writing the marker (an `--incr-save` snapshot) writes the
+                    // entries it stands for.
+                    slean_olean_abi::live::set_empty_array_hook(deferred_for_compactor);
                     ANY_DEFERRED.store(true, std::sync::atomic::Ordering::Release);
                     deferred_table()
                         .write()
