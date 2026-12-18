@@ -1,0 +1,953 @@
+//! Native `simp` (Step 4a, spec 027 FR18): each outermost `Simp.main` call run with the default
+//! methods is redone by slean-meta-arena's `simp` engine. With `SLEAN_DEBUG=simp-shadow`, Meta's
+//! simp answers every call and the native result (expression and proof) is compared with it from
+//! the state Meta's call started from (counts at exit): the engine's coverage and agreement are
+//! measured before it answers for Meta.
+
+use super::*;
+use lean_types::lean::meta::discr_tree::types::DiscrTree;
+use lean_types::lean::meta::tactic::simp::simp_theorems::{Origin, SimpTheorem, SimpTheorems};
+use lean_types::lean::meta::tactic::simp::types::{
+    Context as SimpContext, Methods, Result as SimpResult, SimprocEntry, Simprocs,
+};
+use slean_meta_arena::discr::{Key, TrieSource, TrieView};
+use slean_meta_arena::simp::{OriginRef, SimpConfig, SimpHost, SimpThm, ThmRef};
+
+/// Whether Meta's simp answers and the native engine's result is compared with it.
+pub(crate) fn shadow_enabled() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| slean_config::debug("simp-shadow"))
+}
+
+thread_local! {
+    /// The default methods `mkDefaultMethodsCore` made (`Methods` object, its simprocs), newest
+    /// last: a `Simp.main` call with one of them runs `preDefault`/`postDefault` and
+    /// `dischargeDefault?` over those simprocs.
+    static DEFAULT_METHODS: RefCell<Vec<(Obj, lean_obj::LArray<Simprocs>)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Records `methods`, made by `mkDefaultMethodsCore simprocs`.
+pub(crate) fn register_default_methods(methods: &Methods, simprocs: &lean_obj::LArray<Simprocs>) {
+    if !shadow_enabled() {
+        return;
+    }
+    DEFAULT_METHODS.with(|d| {
+        let mut d = d.borrow_mut();
+        if d.len() >= 64 {
+            d.remove(0);
+        }
+        d.push((methods.as_obj().clone(), simprocs.clone()));
+    });
+}
+
+/// The simprocs of `methods` when they are default methods.
+fn default_simprocs(methods: &Methods) -> Option<lean_obj::LArray<Simprocs>> {
+    DEFAULT_METHODS.with(|d| {
+        d.borrow()
+            .iter()
+            .rev()
+            .find(|(o, _)| o.ptr_eq(methods.as_obj()))
+            .map(|(_, s)| s.clone())
+    })
+}
+
+/// The state a `Simp.main` call started from.
+pub(crate) struct Before {
+    mctx: lean_types::lean::metavar_context::MetavarContext,
+    ngen: lean_types::init::meta_types::NameGenerator,
+    tiers: Box<meta_tiers::MetaTiers>,
+    /// Meta's resolution cache, for the engine's `synthPending`s.
+    lean: Box<synth_shadow::LeanTiers>,
+    num_steps: u64,
+    cache_empty: bool,
+}
+
+impl Before {
+    /// `sm`'s state before Meta runs the call.
+    pub(crate) fn of(sm: &mut crate::simp::runtime::SimpM<'_>) -> Before {
+        use crate::simp::runtime::SimpOps as _;
+        use lean_types::lean::meta::tactic::simp::types::StateApi as _;
+        let m = sm.meta_m();
+        let mctx = m.mctx();
+        let ngen = m.inner().with_state(|s| s.ngen().clone());
+        let tiers = meta_tiers::MetaTiers::of(m);
+        let lean =
+            synth_shadow::LeanTiers::of(m, crate::meta::synth_instance::nested_key_template(m));
+        let (num_steps, cache_empty) = sm.with_simp_state(|s| {
+            use lean_containers::SMapExt as _;
+            let cache = <lean_types::lean::data::s_map::SMap<Expr, SimpResult> as Value>::cast_ref(
+                s.cache(),
+            );
+            (
+                s.num_steps().to_u64().unwrap_or(u64::MAX),
+                cache.fold(true, |_, _, _| false),
+            )
+        });
+        Before {
+            mctx,
+            ngen,
+            tiers,
+            lean,
+            num_steps,
+            cache_empty,
+        }
+    }
+}
+
+/// What the engine reads of the call's Lean side ([`SimpHost`]).
+pub(crate) struct SimpSeed {
+    trees: Vec<SimpTheorems>,
+    simprocs: lean_obj::LArray<Simprocs>,
+    simprocs_on: bool,
+    congr: lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems,
+    thms: Vec<SimpTheorem>,
+    thm_index: FxHashMap<usize, u32>,
+    origins: Vec<Origin>,
+    used: Vec<OriginRef>,
+    congr_none: Vec<ExprId>,
+    max_rec_depth: u64,
+    /// The trees' decoded nodes, by tree and side.
+    memos: FxHashMap<(usize, bool), TreeMemo>,
+}
+
+#[derive(Default)]
+struct TreeMemo {
+    nodes: FxHashMap<usize, (Obj, std::rc::Rc<TrieView<Obj, Obj>>)>,
+    roots: FxHashMap<Key, Option<Obj>>,
+}
+
+/// One of Lean's discrimination trees (`DiscrTree α`), its values as objects.
+struct LeanTree<'a> {
+    d: Obj,
+    memo: &'a mut TreeMemo,
+    unknown_fvars: u32,
+}
+
+impl TrieSource<MetaCtx> for LeanTree<'_> {
+    type Node = Obj;
+    type Value = Obj;
+
+    fn root_find(&mut self, chk: &mut slean_kernel::Checker<'_, MetaCtx>, k: &Key) -> Option<Obj> {
+        if let Some(r) = self.memo.roots.get(k) {
+            return r.clone();
+        }
+        let d = <DiscrTree<Obj> as Value>::cast_ref(&self.d);
+        let r = synth_shadow::encode_key(chk, k).and_then(|ok| {
+            use lean_containers::PersistentHashMapExt as _;
+            use lean_types::lean::meta::discr_tree::types::DiscrTreeApi as _;
+            d.root().find(&ok).map(|c| c.as_obj().clone())
+        });
+        self.memo.roots.insert(k.clone(), r.clone());
+        r
+    }
+
+    fn root_all(&mut self, chk: &mut slean_kernel::Checker<'_, MetaCtx>) -> Vec<(Key, Obj)> {
+        use lean_containers::PersistentHashMapExt as _;
+        use lean_types::lean::meta::discr_tree::types::DiscrTreeApi as _;
+        let d = <DiscrTree<Obj> as Value>::cast_ref(&self.d);
+        let mut entries: Vec<(lean_types::lean::meta::discr_tree::types::Key, Obj)> = Vec::new();
+        d.root()
+            .foldl((), |(), k, c| entries.push((k.clone(), c.as_obj().clone())));
+        entries
+            .into_iter()
+            .map(|(k, c)| {
+                (
+                    synth_shadow::decode_key(chk, &k, &mut self.unknown_fvars),
+                    c,
+                )
+            })
+            .collect()
+    }
+
+    fn view(
+        &mut self,
+        chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+        n: &Obj,
+    ) -> std::rc::Rc<TrieView<Obj, Obj>> {
+        use lean_types::compat::{CompatTrieView, discr_trie_force, discr_trie_view};
+        type T = lean_types::lean::meta::discr_tree::types::Trie<Obj>;
+        if let Some((_, v)) = self.memo.nodes.get(&n.addr()) {
+            return v.clone();
+        }
+        let t = discr_trie_force(<T as Value>::cast_ref(n));
+        let v = match discr_trie_view(&t) {
+            CompatTrieView::Chain { key, child } => TrieView::Chain(
+                synth_shadow::decode_key(chk, key, &mut self.unknown_fvars),
+                child.as_obj().clone(),
+            ),
+            CompatTrieView::Node { vs, children } => {
+                let vs = vs.iter().map(|v| v.clone()).collect();
+                let cs = children
+                    .iter()
+                    .map(|kc| {
+                        (
+                            synth_shadow::decode_key(chk, kc.fst(), &mut self.unknown_fvars),
+                            kc.snd().as_obj().clone(),
+                        )
+                    })
+                    .collect();
+                TrieView::Node(vs, cs)
+            }
+        };
+        let v = std::rc::Rc::new(v);
+        self.memo.nodes.insert(n.addr(), (n.clone(), v.clone()));
+        v
+    }
+}
+
+fn seed<'c>(chk: &'c mut slean_kernel::Checker<'_, MetaCtx>) -> &'c mut SimpSeed {
+    chk.ctx.simp.as_mut().expect("a simp question's seed")
+}
+
+/// Runs `getMatchWithExtra` on `d` (tree `key` of the seed's memos).
+fn match_with_extra(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    key: (usize, bool),
+    d: Obj,
+    e: ExprId,
+) -> slean_kernel::R<Vec<(Obj, u32)>> {
+    let mut memo = seed(chk).memos.remove(&key).unwrap_or_default();
+    let r = {
+        let mut t = LeanTree {
+            d,
+            memo: &mut memo,
+            unknown_fvars: 0,
+        };
+        slean_meta_arena::discr::get_match_with_extra(chk, &mut t, e)
+    };
+    seed(chk).memos.insert(key, memo);
+    r
+}
+
+/// A level of a theorem's proof (its universe parameters and constants).
+fn decode_level(
+    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    l: &lean_types::lean::level::Level,
+) -> Option<LevelId> {
+    use lean_types::lean::level::LevelView as L;
+    use slean_term::LevelView as T;
+    Some(match l.view() {
+        L::Zero => chk.st.intern_level(T::Zero),
+        L::Succ { a0 } => {
+            let a = decode_level(chk, a0)?;
+            chk.st.intern_level(T::Succ(a))
+        }
+        L::Max { a0, a1 } => {
+            let (a, b) = (decode_level(chk, a0)?, decode_level(chk, a1)?);
+            chk.st.intern_level(T::Max(a, b))
+        }
+        L::Imax { a0, a1 } => {
+            let (a, b) = (decode_level(chk, a0)?, decode_level(chk, a1)?);
+            chk.st.intern_level(T::IMax(a, b))
+        }
+        L::Param { a0 } => {
+            let n = chk.ctx.name_id(&mut chk.st, a0);
+            chk.st.intern_level(T::Param(n))
+        }
+        L::Mvar { .. } => return None,
+    })
+}
+
+/// A theorem's proof: a term over constants (at universe parameters), the question's free
+/// variables, sorts, literals and binders; metavariables, `let`, projections and metadata are
+/// declined.
+fn decode_proof(chk: &mut slean_kernel::Checker<'_, MetaCtx>, p: &Expr) -> slean_kernel::R<ExprId> {
+    use lean_types::lean::expr::BinderInfo as L;
+    use slean_term::BinderInfo as B;
+    let bi = |b: &L| match b {
+        L::Default => B::Default,
+        L::Implicit => B::Implicit,
+        L::StrictImplicit => B::StrictImplicit,
+        L::InstImplicit => B::InstImplicit,
+    };
+    Ok(match p.view() {
+        ExprView::Bvar { de_bruijn_index } => match de_bruijn_index.to_small() {
+            Some(i) => chk.st.mk_bvar(i as u32),
+            None => return slean_meta_arena::decline("simp: a theorem's proof term"),
+        },
+        ExprView::Sort { u } => match decode_level(chk, u) {
+            Some(l) => chk.st.mk_sort(l),
+            None => return slean_meta_arena::decline("simp: a theorem's universe"),
+        },
+        ExprView::Const { decl_name, us } => {
+            let n = chk.ctx.name_id(&mut chk.st, decl_name);
+            let mut ls = Vec::new();
+            for u in us.iter() {
+                match decode_level(chk, u) {
+                    Some(l) => ls.push(l),
+                    None => return slean_meta_arena::decline("simp: a theorem's universe"),
+                }
+            }
+            let ls = chk.st.intern_levels(&ls);
+            chk.st.mk_const(n, ls)
+        }
+        ExprView::Fvar { fvar_id } => {
+            let pos =
+                chk.ctx.fvar_objs.iter().position(|o| {
+                    <lean_types::lean::expr::FVarId as Value>::cast_ref(o) == fvar_id
+                });
+            match pos {
+                Some(i) => chk.st.mk_fvar(FVarId(FOREIGN_FVAR | i as u32)),
+                None => return slean_meta_arena::decline("simp: a theorem's free variable"),
+            }
+        }
+        ExprView::App { r#fn, arg } => {
+            let (f, a) = (decode_proof(chk, r#fn)?, decode_proof(chk, arg)?);
+            chk.st.mk_app(f, a)
+        }
+        ExprView::Lam {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } => {
+            let n = chk.ctx.name_id(&mut chk.st, binder_name);
+            let (t, b) = (decode_proof(chk, binder_type)?, decode_proof(chk, body)?);
+            chk.st.mk_lam(n, t, b, bi(&binder_info))
+        }
+        ExprView::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } => {
+            let n = chk.ctx.name_id(&mut chk.st, binder_name);
+            let (t, b) = (decode_proof(chk, binder_type)?, decode_proof(chk, body)?);
+            chk.st.mk_pi(n, t, b, bi(&binder_info))
+        }
+        ExprView::Lit { a0 } => match a0.view() {
+            lean_types::lean::expr::LiteralView::NatVal { val } => match val.to_u64() {
+                Some(v) => chk.st.mk_nat_small(v),
+                None => return slean_meta_arena::decline("simp: a theorem's literal"),
+            },
+            lean_types::lean::expr::LiteralView::StrVal { val } => chk.st.mk_str_lit(val.as_str()),
+            _ => return slean_meta_arena::decline("simp: a theorem's literal"),
+        },
+        _ => return slean_meta_arena::decline("simp: a theorem's proof term"),
+    })
+}
+
+impl SimpHost for MetaCtx {
+    fn simp_check_system(_chk: &mut slean_kernel::Checker<'_, Self>) -> slean_kernel::R<()> {
+        Ok(())
+    }
+
+    fn simp_tree_count(chk: &mut slean_kernel::Checker<'_, Self>) -> usize {
+        seed(chk).trees.len()
+    }
+
+    fn simp_candidates(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        i: usize,
+        post: bool,
+        e: ExprId,
+    ) -> slean_kernel::R<Vec<(ThmRef, u32)>> {
+        let t = seed(chk).trees[i].clone();
+        let d = if post { t.post() } else { t.pre() };
+        let cands = match_with_extra(chk, (i, post), d.as_obj().clone(), e)?;
+        let s = seed(chk);
+        Ok(cands
+            .into_iter()
+            .map(|(o, k)| {
+                let n = s.thms.len() as u32;
+                let id = *s.thm_index.entry(o.addr()).or_insert_with(|| {
+                    s.thms.push(<SimpTheorem as Value>::from_obj(o.clone()));
+                    n
+                });
+                (ThmRef(id), k)
+            })
+            .collect())
+    }
+
+    fn simp_thm(chk: &mut slean_kernel::Checker<'_, Self>, t: ThmRef) -> slean_kernel::R<SimpThm> {
+        let thm = seed(chk).thms[t.0 as usize].clone();
+        let level_params = thm
+            .level_params()
+            .iter()
+            .map(|n| chk.ctx.name_id(&mut chk.st, n))
+            .collect();
+        let s = seed(chk);
+        let origin = match s.origins.iter().position(|o| o == thm.origin()) {
+            Some(i) => i as u32,
+            None => {
+                s.origins.push(thm.origin().clone());
+                (s.origins.len() - 1) as u32
+            }
+        };
+        Ok(SimpThm {
+            thm: t,
+            level_params,
+            priority: thm.priority().to_u64().unwrap_or(u64::MAX),
+            perm: thm.perm(),
+            rfl: thm.rfl(),
+            backward_rfl: thm.backward_rfl(),
+            origin: OriginRef(origin),
+        })
+    }
+
+    fn simp_thm_proof(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        t: ThmRef,
+    ) -> slean_kernel::R<ExprId> {
+        let thm = seed(chk).thms[t.0 as usize].clone();
+        decode_proof(chk, thm.proof())
+    }
+
+    fn with_ignore_transparency<T>(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        f: impl FnOnce(&mut slean_kernel::Checker<'_, Self>) -> T,
+    ) -> T {
+        chk.ctx.ignore_transparency = true;
+        let r = f(chk);
+        chk.ctx.ignore_transparency = false;
+        r
+    }
+
+    fn reducible_class_field(chk: &mut slean_kernel::Checker<'_, Self>) -> bool {
+        chk.ctx.reducible_class_field
+    }
+
+    fn simp_erased(chk: &mut slean_kernel::Checker<'_, Self>, i: usize, o: OriginRef) -> bool {
+        let s = seed(chk);
+        let origin = s.origins[o.0 as usize].clone();
+        crate::simp::simp_theorems::simp_theorems_array_is_erased(
+            &lean_obj::LArray::new().push(s.trees[i].clone()),
+            &origin,
+        )
+    }
+
+    fn simp_decl_to_unfold(chk: &mut slean_kernel::Checker<'_, Self>, n: NameId) -> bool {
+        let name = chk.ctx.name_obj(&chk.st, n);
+        seed(chk)
+            .trees
+            .iter()
+            .any(|t| crate::simp::simp_theorems::is_decl_to_unfold(t, &name))
+    }
+
+    fn simp_let_decl_to_unfold(chk: &mut slean_kernel::Checker<'_, Self>, x: ExprId) -> bool {
+        let TExprView::FVar(FVarId(i)) = chk.st.expr_view(x) else {
+            return false;
+        };
+        if i & FOREIGN_FVAR == 0 {
+            return false;
+        }
+        let Some(o) = chk.ctx.fvar_objs.get((i & !FOREIGN_FVAR) as usize).cloned() else {
+            return false;
+        };
+        let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(&o).clone();
+        seed(chk)
+            .trees
+            .iter()
+            .any(|t| crate::simp::simp_theorems::is_let_decl_to_unfold(t, &id))
+    }
+
+    fn simp_has_congr_theorems(chk: &mut slean_kernel::Checker<'_, Self>, n: NameId) -> bool {
+        let name = chk.ctx.name_obj(&chk.st, n);
+        let c = seed(chk).congr.clone();
+        crate::simp::simp_congr_theorems::get(&c, &name)
+            .iter()
+            .next()
+            .is_some()
+    }
+
+    fn simprocs_match(
+        chk: &mut slean_kernel::Checker<'_, Self>,
+        pre: bool,
+        e: ExprId,
+    ) -> slean_kernel::R<bool> {
+        if !seed(chk).simprocs_on {
+            return Ok(false);
+        }
+        let all = seed(chk).simprocs.clone();
+        for (j, s) in all.iter().enumerate() {
+            let d = if pre { s.pre() } else { s.post() };
+            let cands = match_with_extra(chk, (1_000_000 + j, !pre), d.as_obj().clone(), e)?;
+            for (o, _) in cands {
+                let entry = <SimprocEntry as Value>::from_obj(o);
+                let n = entry.to_simproc_o_lean_entry().decl_name().clone();
+                use lean_containers::PersistentHashSetExt as _;
+                let erased =
+                    lean_types::lean::data::persistent_hash_set::PersistentHashSet::<Name>::cast_ref(
+                        s.erased(),
+                    );
+                if !erased.contains(&n) {
+                    let side = if pre { "pre" } else { "post" };
+                    let n =
+                        slean_init::core_data::init::data::to_string::name::name_to_string(n, true);
+                    return slean_meta_arena::decline_with(format!(
+                        "simp: {side} simproc {}",
+                        n.as_str()
+                    ));
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    fn simp_record(chk: &mut slean_kernel::Checker<'_, Self>, o: OriginRef) {
+        seed(chk).used.push(o);
+    }
+
+    fn simp_record_decl(chk: &mut slean_kernel::Checker<'_, Self>, n: NameId) {
+        use lean_types::lean::meta::tactic::simp::simp_theorems::OriginApi as _;
+        let name = chk.ctx.name_obj(&chk.st, n);
+        let origin = Origin::decl(name, true, false);
+        let s = seed(chk);
+        let i = match s.origins.iter().position(|o| *o == origin) {
+            Some(i) => i,
+            None => {
+                s.origins.push(origin);
+                s.origins.len() - 1
+            }
+        };
+        s.used.push(OriginRef(i as u32));
+    }
+
+    fn simp_congr_cache_none(chk: &mut slean_kernel::Checker<'_, Self>, f: ExprId) {
+        seed(chk).congr_none.push(f);
+    }
+
+    fn simp_smart_unfolding(chk: &mut slean_kernel::Checker<'_, Self>, n: NameId) -> bool {
+        if !chk.ctx.smart_unfolding {
+            return false;
+        }
+        let name = chk.ctx.name_obj(&chk.st, n);
+        let su = crate::meta::whnf::mk_smart_unfolding_name_for(&name);
+        crate::env::environment::find(&chk.ctx.env, &su, false).is_some()
+    }
+
+    fn simp_max_rec_depth(chk: &mut slean_kernel::Checker<'_, Self>) -> u64 {
+        seed(chk).max_rec_depth
+    }
+
+    fn is_implementation_detail_fvar(chk: &mut slean_kernel::Checker<'_, Self>, x: ExprId) -> bool {
+        let TExprView::FVar(FVarId(i)) = chk.st.expr_view(x) else {
+            return false;
+        };
+        if i & FOREIGN_FVAR == 0 {
+            return false;
+        }
+        let Some(o) = chk.ctx.fvar_objs.get((i & !FOREIGN_FVAR) as usize).cloned() else {
+            return false;
+        };
+        let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(&o).clone();
+        crate::data::vocab::local_context::find_q(chk.ctx.lctx.clone(), id)
+            .get()
+            .is_some_and(|d| crate::data::vocab::local_context::is_implementation_detail(d))
+    }
+
+    fn is_class_constructor(chk: &mut slean_kernel::Checker<'_, Self>, c: NameId) -> bool {
+        let Some(info) = chk.find_or_load_const(c) else {
+            return false;
+        };
+        let slean_term::decl::ConstantInfo::Ctor(ctor) = &*info else {
+            return false;
+        };
+        let induct = ctor.induct;
+        <MetaCtx as slean_meta_arena::ArenaCtx>::is_class(chk, induct)
+    }
+}
+
+/// `Simp.Config` as the engine reads it.
+fn simp_config(c: &lean_types::init::meta_types::SimpConfig) -> SimpConfig {
+    use lean_types::init::meta_types::SimpConfigApi as _;
+    SimpConfig {
+        max_steps: c.max_steps().to_u64().unwrap_or(u64::MAX),
+        max_discharge_depth: c.max_discharge_depth().to_u64().unwrap_or(u64::MAX),
+        contextual: c.contextual(),
+        memoize: c.memoize(),
+        single_pass: c.single_pass(),
+        zeta: c.zeta(),
+        beta: c.beta(),
+        eta: c.eta(),
+        iota: c.iota(),
+        proj: c.proj(),
+        decide: c.decide(),
+        arith: c.arith(),
+        auto_unfold: c.auto_unfold(),
+        dsimp: c.dsimp(),
+        ground: c.ground(),
+        unfold_partial_app: c.unfold_partial_app(),
+        zeta_delta: c.zeta_delta(),
+        index: c.index(),
+        implicit_def_eq_proofs: c.implicit_def_eq_proofs(),
+        zeta_unused: c.zeta_unused(),
+        zeta_have: c.zeta_have(),
+        congr_consts: c.congr_consts(),
+        instances: c.instances(),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The comparison (`SLEAN_DEBUG=simp-shadow`).
+
+#[derive(Default)]
+struct Counts {
+    agree: u64,
+    differ: u64,
+    declined: u64,
+    skipped: FxHashMap<&'static str, u64>,
+    obj_ns: u64,
+    native_ns: u64,
+    decline_reasons: FxHashMap<String, u64>,
+    samples: Vec<String>,
+}
+
+static COUNTS: std::sync::Mutex<Option<Counts>> = std::sync::Mutex::new(None);
+
+fn with_counts(f: impl FnOnce(&mut Counts)) {
+    static HOOKED: std::sync::Once = std::sync::Once::new();
+    HOOKED.call_once(|| {
+        slean_rt::io::at_exit(|| {
+            let g = COUNTS.lock().unwrap_or_else(|e| e.into_inner());
+            let Some(c) = g.as_ref() else {
+                return;
+            };
+            let skipped: u64 = c.skipped.values().sum();
+            eprintln!(
+                "simp-shadow: agree {}, differ {}, declined {}, skipped {}; obj {:.1} ms, native {:.1} ms (agreeing)",
+                c.agree,
+                c.differ,
+                c.declined,
+                skipped,
+                c.obj_ns as f64 / 1e6,
+                c.native_ns as f64 / 1e6
+            );
+            let mut ss: Vec<_> = c.skipped.iter().collect();
+            ss.sort_by(|a, b| b.1.cmp(a.1));
+            for (r, n) in ss {
+                eprintln!("simp-shadow skipped {n}: {r}");
+            }
+            let mut rs: Vec<_> = c.decline_reasons.iter().collect();
+            rs.sort_by(|a, b| b.1.cmp(a.1));
+            for (r, n) in rs.iter().take(25) {
+                eprintln!("simp-shadow declined {n}: {r}");
+            }
+            for s in &c.samples {
+                eprintln!("simp-shadow sample: {s}");
+            }
+        })
+    });
+    let mut g = COUNTS.lock().unwrap_or_else(|e| e.into_inner());
+    f(g.get_or_insert_with(Counts::default))
+}
+
+fn skip(why: &'static str) {
+    with_counts(|c| *c.skipped.entry(why).or_insert(0) += 1);
+}
+
+/// Redoes the `Simp.main` call `simp e` of `sm` natively from `before`, and compares the result
+/// with Meta's `r` (Meta's call took `obj_ns`).
+pub(crate) fn shadow(
+    sm: &mut crate::simp::runtime::SimpM<'_>,
+    e: &Expr,
+    before: Before,
+    r: &SimpResult,
+    obj_ns: u64,
+) {
+    use crate::simp::runtime::SimpOps as _;
+    use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
+    use lean_types::lean::meta::basic::ContextApi as _;
+    let methods = sm.methods().clone();
+    let ctx: SimpContext = sm.simp_ctx().clone();
+    let Some(simprocs) = default_simprocs(&methods) else {
+        return skip("methods");
+    };
+    if !before.cache_empty {
+        return skip("a cache from an earlier call");
+    }
+    let m = sm.meta_m();
+    {
+        use lean_types::lean::data::options::OptionsApi as _;
+        if m.inner().options().has_trace() || m.inner().is_diagnostics_enabled() {
+            return skip("traces or diagnostics");
+        }
+    }
+    if m.context().custom_can_unfold_predicate_q().get().is_some() {
+        return skip("a custom canUnfold");
+    }
+    let cfg = simp_config(ctx.config());
+    let simprocs_on = {
+        use lean_types::lean::data::options::OptionApi as _;
+        let opt = crate::lean_globals::lean::meta::tactic::simp::simproc::SIMPROCS.get();
+        crate::data::data::options::get_bool(&m.options(), opt.name(), opt.def_value().get())
+    };
+    let max_rec_depth = crate::data::data::options::get_nat(
+        &m.inner().options(),
+        &Name::str(Name::anonymous(), lean_obj::LString::new("maxRecDepth")),
+        512,
+    )
+    .to_u64()
+    .unwrap_or(512);
+    let kenv = m.inner().with_state(|s| {
+        let base = s
+            .env()
+            .as_obj()
+            .ctor()
+            .expect("an environment")
+            .field(0)
+            .clone();
+        base.ctor().expect("a visibility map").field(0).clone()
+    });
+    let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
+    let mut mctx_new = new_meta_ctx(m);
+    let base_cfg = mctx_new.acfg;
+    let meta_cfg = arena_config(&ctx.meta_config().config(), base_cfg);
+    let index_cfg = arena_config(&ctx.index_config().config(), base_cfg);
+    let lctx = m.lctx().clone();
+    mctx_new.meta_tiers = Some(before.tiers);
+    // A metavariable the engine assigns by `synthPending` is resolved natively in its context.
+    mctx_new.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
+        mctx: before.mctx.clone(),
+        opts: synth_shadow::synth_options(&m.inner().options()),
+        lean: Some(before.lean),
+    }));
+    mctx_new.simp = Some(Box::new(SimpSeed {
+        trees: ctx.simp_theorems().iter().cloned().collect(),
+        simprocs,
+        simprocs_on,
+        congr: ctx.congr_theorems().clone(),
+        thms: Vec::new(),
+        thm_index: FxHashMap::default(),
+        origins: Vec::new(),
+        used: Vec::new(),
+        congr_none: Vec::new(),
+        max_rec_depth,
+        memos: FxHashMap::default(),
+    }));
+    let menv = mctx_new.env.clone();
+    let fallback = move |n: &Obj| -> Option<Obj> {
+        crate::env::environment::find(&menv, <Name as Value>::cast_ref(n), false)
+            .map(|c| c.into_obj())
+    };
+    // The local context's declarations, whose free variables a theorem's proof may be.
+    let lctx_fvars: Vec<Expr> = {
+        use lean_containers::PersistentArrayExt;
+        let ds = lctx.decls();
+        (0..PersistentArrayExt::size(ds))
+            .filter_map(|i| PersistentArrayExt::get(ds, i).and_then(|d| d.get().cloned()))
+            .map(|d| match d.view() {
+                LocalDeclView::Cdecl { fvar_id, .. } | LocalDeclView::Ldecl { fvar_id, .. } => {
+                    Expr::fvar(fvar_id.clone())
+                }
+                LocalDeclView::_Phantom(..) => unreachable!(),
+            })
+            .collect()
+    };
+    enum Out {
+        Agree(u64),
+        Differ(String),
+        Declined(String),
+        Skipped(&'static str),
+    }
+    let mut persist = PERSIST
+        .with(|p| p.borrow_mut().take())
+        .unwrap_or_else(|| Persist {
+            arena: Default::default(),
+            dec: Dec::new(lctx.clone()),
+            session: None,
+            imported: Default::default(),
+            spare: Vec::new(),
+            kept: None,
+        });
+    let Persist {
+        arena,
+        dec: pdec,
+        session,
+        imported,
+        kept: kept_caches,
+        ..
+    } = &mut persist;
+    let mut too_big = false;
+    let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
+        &kenv,
+        &fallback,
+        arena,
+        mctx_new,
+        |chk, kept| {
+            if !kept {
+                *pdec = Dec::new(lctx.clone());
+                *session = None;
+                *imported = Default::default();
+                *kept_caches = None;
+                synth_shadow::drop_memo();
+            }
+            let dec = &mut *pdec;
+            *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
+            let mut moved = false;
+            let mut ran = false;
+            let out = (|| {
+                dec.begin(lctx.clone(), Some(before.mctx.clone()));
+                let Some(id) = dec.expr(&mut chk.st, e.as_obj()) else {
+                    return Out::Skipped("decoding the term");
+                };
+                let Some(rid) = dec.expr(&mut chk.st, r.expr().as_obj()) else {
+                    return Out::Skipped("decoding Meta's result");
+                };
+                let pid = match r.proof_q().get() {
+                    Some(p) => match dec.expr(&mut chk.st, p.as_obj()) {
+                        Some(p) => Some(p),
+                        None => return Out::Skipped("decoding Meta's proof"),
+                    },
+                    None => None,
+                };
+                let mut roots = vec![id, rid];
+                roots.extend(pid);
+                for x in &lctx_fvars {
+                    if let Some(f) = dec.expr(&mut chk.st, x.as_obj()) {
+                        roots.push(f);
+                    }
+                }
+                if dec.collect(&mut chk.st, &roots).is_none() {
+                    return Out::Skipped("collecting the context");
+                }
+                chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
+                    &chk.ctx.env,
+                ));
+                let scope = dec.lctx_list(&mut chk.st, &lctx);
+                let mut mdecls = Vec::with_capacity(dec.mvars.len());
+                let mut ids = Vec::new();
+                for i in std::mem::take(&mut dec.mvars) {
+                    let (mlctx, mscope) = dec.lctx_scope(&mut chk.st, &i.lctx);
+                    mdecls.push(slean_meta_arena::MVarDecl {
+                        term: i.term,
+                        ty: i.ty,
+                        lctx: mlctx,
+                        scope: mscope,
+                        kind: match i.kind {
+                            0 => slean_meta_arena::MVarKind::Natural,
+                            1 => slean_meta_arena::MVarKind::Synthetic,
+                            _ => slean_meta_arena::MVarKind::SyntheticOpaque,
+                        },
+                        depth: i.depth,
+                        num_scope_args: i.num_scope_args,
+                        instance_typed: i.instance_typed,
+                    });
+                    ids.push((i.term, i.id));
+                }
+                let ldecls = std::mem::take(&mut dec.lmvars)
+                    .into_iter()
+                    .map(|i| slean_meta_arena::LMVarDecl {
+                        level: i.level,
+                        depth: i.depth,
+                    })
+                    .collect();
+                let (depth, level_assign_depth) = {
+                    use lean_types::lean::metavar_context::MetavarContextApi as _;
+                    (
+                        before.mctx.depth().to_u64().unwrap_or(0) as u32,
+                        before.mctx.level_assign_depth().to_u64().unwrap_or(0) as u32,
+                    )
+                };
+                lend_fvars(chk, dec);
+                moved = true;
+                ran = true;
+                continue_session(chk, session);
+                chk.ctx.arena = slean_meta_arena::MCtx::new(
+                    depth,
+                    level_assign_depth,
+                    mdecls,
+                    ldecls,
+                    std::mem::take(&mut dec.eassigned),
+                    std::mem::take(&mut dec.lassigned),
+                );
+                chk.ctx.mvar_ids = ids;
+                chk.ctx.arena.base_lctx = scope;
+                {
+                    use lean_types::init::meta_types::NameGeneratorApi as _;
+                    let prefix = chk.ctx.name_id(&mut chk.st, before.ngen.name_prefix());
+                    chk.ctx.arena.ngen = slean_meta_arena::NameGen {
+                        prefix,
+                        idx: before.ngen.idx().to_u64().unwrap_or(0),
+                    };
+                }
+                let mut s =
+                    slean_meta_arena::simp::Simp::new(cfg, meta_cfg, index_cfg, before.num_steps);
+                if let Err(why) = s.supported() {
+                    return Out::Declined(why.to_string());
+                }
+                // The decoder, lent to the resolutions' lookups in Meta's cache.
+                if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
+                    l.dec = Some(std::mem::replace(dec, Dec::new(lctx.clone())));
+                }
+                let t0 = std::time::Instant::now();
+                let res = slean_meta_arena::simp::simp(chk, &mut s, id);
+                let native_ns = t0.elapsed().as_nanos() as u64;
+                if let Some(d) = chk
+                    .ctx
+                    .synth_seed
+                    .as_mut()
+                    .and_then(|s| s.lean.as_mut())
+                    .and_then(|l| l.dec.take())
+                {
+                    *dec = d;
+                }
+                match res {
+                    Err(err) => Out::Declined(err.msg.clone()),
+                    Ok(res) => {
+                        if res.expr == rid && res.proof == pid {
+                            Out::Agree(native_ns)
+                        } else {
+                            let pp = |chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+                                      x: Option<ExprId>| {
+                                x.map_or("none".to_string(), |x| clip(chk.pp(x)))
+                            };
+                            let (ne, np) = (res.expr, res.proof);
+                            Out::Differ(format!(
+                                "IN {} | META {} BY {} | NATIVE {} BY {}",
+                                clip(chk.pp(id)),
+                                clip(chk.pp(rid)),
+                                pp(chk, pid),
+                                clip(chk.pp(ne)),
+                                pp(chk, np)
+                            ))
+                        }
+                    }
+                }
+            })();
+            if moved {
+                give_back_fvars(chk, dec);
+            }
+            if ran {
+                *session = Some(GlueSession::take(chk));
+            }
+            *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
+            too_big =
+                chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
+            out
+        },
+    );
+    if !too_big {
+        PERSIST.with(|p| *p.borrow_mut() = Some(persist));
+    }
+    if slean_config::debug("simp-shadow-calls") {
+        let what = match &out {
+            Out::Agree(ns) => format!("agree native {:.1} ms", *ns as f64 / 1e6),
+            Out::Differ(_) => "differ".to_string(),
+            Out::Declined(w) => format!("declined: {w}"),
+            Out::Skipped(w) => format!("skipped: {w}"),
+        };
+        eprintln!(
+            "simp-shadow call: obj {:.1} ms, {what}",
+            obj_ns as f64 / 1e6
+        );
+    }
+    with_counts(|c| match out {
+        Out::Agree(native_ns) => {
+            c.agree += 1;
+            c.obj_ns += obj_ns;
+            c.native_ns += native_ns;
+        }
+        Out::Differ(s) => {
+            c.differ += 1;
+            if c.samples.len() < 20 {
+                c.samples.push(s);
+            }
+        }
+        Out::Declined(why) => {
+            c.declined += 1;
+            *c.decline_reasons.entry(why).or_insert(0) += 1;
+        }
+        Out::Skipped(why) => *c.skipped.entry(why).or_insert(0) += 1,
+    });
+}

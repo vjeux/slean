@@ -219,7 +219,7 @@ thread_local! {
     static KEPT_TIERS: std::cell::RefCell<Option<Box<LeanTiers>>> = const { std::cell::RefCell::new(None) };
 }
 
-fn decode_key(
+pub(super) fn decode_key(
     chk: &mut slean_kernel::Checker<'_, MetaCtx>,
     k: &ObjKey,
     unknown_fvars: &mut u32,
@@ -323,7 +323,7 @@ impl InstTree {
 
 /// Lean's key for `k` (`None` for a free variable the question did not decode: no root key
 /// of Lean's tree is it).
-fn encode_key(chk: &slean_kernel::Checker<'_, MetaCtx>, k: &Key) -> Option<ObjKey> {
+pub(super) fn encode_key(chk: &slean_kernel::Checker<'_, MetaCtx>, k: &Key) -> Option<ObjKey> {
     use lean_types::lean::expr::{Literal, LiteralApi as _};
     use lean_types::lean::meta::discr_tree::types::KeyApi as _;
     let nat = |n: u32| lean_obj::Nat::small(n as usize);

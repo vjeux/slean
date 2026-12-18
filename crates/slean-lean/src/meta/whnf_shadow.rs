@@ -436,6 +436,10 @@ struct MetaCtx {
     /// What a question other than a resolution keeps to run `synthPending` natively
     /// ([`synth_shadow::synth_pending_outside`]).
     pub(crate) synth_seed: Option<Box<synth_shadow::SynthSeed>>,
+    /// A native `simp` call's Lean side ([`simp_native::SimpSeed`]).
+    pub(crate) simp: Option<Box<simp_native::SimpSeed>>,
+    /// The next `unfoldDefinition?` ignores the transparency (`unfoldDefinitionAny?`).
+    pub(crate) ignore_transparency: bool,
     /// Meta's own caches as the question found them, and what it leaves there
     /// ([`meta_tiers::MetaTiers`]).
     pub(crate) meta_tiers: Option<Box<meta_tiers::MetaTiers>>,
@@ -1269,7 +1273,10 @@ impl ReduceCtx for MetaCtx {
             return Ok(Delta::Kernel);
         }
         <MetaCtx as slean_meta_arena::ArenaCtx>::check_unfoldable(chk, c)?;
-        if !chk.ctx.unfold_ok(&chk.st, &info) {
+        // `matchConstAux (ignoreTransparency := true)`: this unfolding only, not the reductions it
+        // makes.
+        let ignore = std::mem::take(&mut chk.ctx.ignore_transparency);
+        if !ignore && !chk.ctx.unfold_ok(&chk.st, &info) {
             // `unfoldProjInstWhenInstances?`: a class projection at `instances` (or
             // `implicit`) unfolds when its instance reduces to a constructor.
             use crate::meta::basic::TransparencyMode as T;
@@ -3154,37 +3161,7 @@ fn config_values(m: &MetaM<'_>) -> ConfigValues {
         }
         let proj = cfg.proj();
         let v = ConfigValues {
-            acfg: slean_meta_arena::Config {
-                transparency: to_arena_transparency(cfg.transparency()),
-                beta: cfg.beta(),
-                iota: cfg.iota(),
-                zeta: cfg.zeta(),
-                zeta_have: cfg.zeta_have(),
-                zeta_delta: cfg.zeta_delta(),
-                zeta_unused: cfg.zeta_unused(),
-                proj: match proj {
-                    PK::No => slean_meta_arena::ProjMode::No,
-                    PK::Yes => slean_meta_arena::ProjMode::Yes,
-                    PK::YesWithDeltaI => slean_meta_arena::ProjMode::YesWithDeltaI,
-                    _ => slean_meta_arena::ProjMode::YesWithDelta,
-                },
-                eta_struct: cfg.eta_struct() as u8,
-                proof_irrelevance: cfg.proof_irrelevance(),
-                assign_synthetic_opaque: cfg.assign_synthetic_opaque(),
-                fo_approx: cfg.fo_approx(),
-                ctx_approx: cfg.ctx_approx(),
-                const_approx: cfg.const_approx(),
-                quasi_pattern_approx: cfg.quasi_pattern_approx(),
-                is_def_eq_stuck_ex: cfg.is_def_eq_stuck_ex(),
-                unification_hints: cfg.unification_hints(),
-                offset_cnstrs: cfg.offset_cnstrs(),
-                config_univ_approx: cfg.univ_approx(),
-                // The context's own fields ([`new_meta_ctx`]).
-                in_type_class_resolution: false,
-                univ_approx: false,
-                synth_pending_depth: 0,
-                max_synth_pending_depth: 0,
-            },
+            acfg: arena_config_fields(&cfg),
             transparency: cfg.transparency(),
             at_matcher: cfg.can_unfold_predicate_config(),
             proj: match proj {
@@ -3197,6 +3174,58 @@ fn config_values(m: &MetaM<'_>) -> ConfigValues {
         *l.borrow_mut() = Some((cfg.as_obj().clone(), v));
         v
     })
+}
+
+/// Meta's configuration `cfg` as the engine's, the context's own fields taken from `base`
+/// (`withConfigWithKey` replaces the configuration, not the context).
+pub(crate) fn arena_config(
+    cfg: &lean_types::lean::meta::basic::Config,
+    base: slean_meta_arena::Config,
+) -> slean_meta_arena::Config {
+    slean_meta_arena::Config {
+        in_type_class_resolution: base.in_type_class_resolution,
+        univ_approx: base.univ_approx,
+        synth_pending_depth: base.synth_pending_depth,
+        max_synth_pending_depth: base.max_synth_pending_depth,
+        ..arena_config_fields(cfg)
+    }
+}
+
+/// The engine's configuration for Meta's `cfg`, the context's fields at their zero.
+fn arena_config_fields(cfg: &lean_types::lean::meta::basic::Config) -> slean_meta_arena::Config {
+    use lean_types::lean::meta::basic::ProjReductionKind as PK;
+    let proj = cfg.proj();
+    slean_meta_arena::Config {
+        transparency: to_arena_transparency(cfg.transparency()),
+        beta: cfg.beta(),
+        iota: cfg.iota(),
+        zeta: cfg.zeta(),
+        zeta_have: cfg.zeta_have(),
+        zeta_delta: cfg.zeta_delta(),
+        zeta_unused: cfg.zeta_unused(),
+        proj: match proj {
+            PK::No => slean_meta_arena::ProjMode::No,
+            PK::Yes => slean_meta_arena::ProjMode::Yes,
+            PK::YesWithDeltaI => slean_meta_arena::ProjMode::YesWithDeltaI,
+            _ => slean_meta_arena::ProjMode::YesWithDelta,
+        },
+        eta_struct: cfg.eta_struct() as u8,
+        proof_irrelevance: cfg.proof_irrelevance(),
+        assign_synthetic_opaque: cfg.assign_synthetic_opaque(),
+        fo_approx: cfg.fo_approx(),
+        ctx_approx: cfg.ctx_approx(),
+        const_approx: cfg.const_approx(),
+        quasi_pattern_approx: cfg.quasi_pattern_approx(),
+        is_def_eq_stuck_ex: cfg.is_def_eq_stuck_ex(),
+        unification_hints: cfg.unification_hints(),
+        offset_cnstrs: cfg.offset_cnstrs(),
+        config_univ_approx: cfg.univ_approx(),
+        // The context's own fields ([`new_meta_ctx`]).
+        in_type_class_resolution: false,
+        univ_approx: false,
+        synth_pending_depth: 0,
+        max_synth_pending_depth: 0,
+    }
 }
 
 fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
@@ -3258,6 +3287,8 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         spare_caches: Vec::new(),
         synth: None,
         synth_seed: None,
+        simp: None,
+        ignore_transparency: false,
         meta_tiers: None,
     }
 }
@@ -5362,3 +5393,6 @@ pub(crate) mod synth_shadow;
 
 #[path = "meta_tiers.rs"]
 pub(crate) mod meta_tiers;
+
+#[path = "simp_native.rs"]
+pub(crate) mod simp_native;

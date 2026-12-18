@@ -1705,7 +1705,9 @@ pub fn mk_methods(
 pub fn mk_default_methods_core(
     simprocs: SimprocsArray,
 ) -> lean_types::lean::meta::tactic::simp::types::Methods {
-    mk_methods(simprocs, discharge_default_pap().into_obj(), true)
+    let methods = mk_methods(simprocs.clone(), discharge_default_pap().into_obj(), true);
+    crate::meta::whnf_shadow::simp_native::register_default_methods(&methods, &simprocs);
+    methods
 }
 
 /// `mkDefaultMethods`: the default methods over the `simp` simprocs, none when the `simprocs`
