@@ -149,44 +149,6 @@ pub mod lean_consts {
         let v3626_x_3 = f_l_lean_name_mkstr4(v3620_x_4.clone(), v3620_x_3.clone(), v3620_x_2.clone(), v3620_x_1.clone());
         ctor(3, [v3626_x_3.clone(), v3626_x_2.clone(), v3626_x_1.clone()], 0).finish()
     } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.grobner", module = "Init.Grind.Tactics")] pub c_l_lean_parser_tactic_grobner "Lean.Parser.Tactic.grobner" = {
-        let v3630_x_1 = c_l_lean_parser_tactic_grind_closed_28();
-        let v3629_x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
-        let v3628_x_1 = 0u8;
-        let v3628_x_2 = c_l_lean_parser_tactic_grobner_closed_0();
-        let v3629_x_2 = ctor(6, [v3628_x_2.clone()], 1).u8(0, v3628_x_1).finish();
-        let v3629_x_3 = c_l_lean_parser_tactic_grind_closed_6();
-        let v3630_x_2 = ctor(2, [v3629_x_3.clone(), v3629_x_2.clone(), v3629_x_1.clone()], 0).finish();
-        let v3630_x_3 = c_l_lean_parser_tactic_grind_closed_6();
-        let v3631_x_1 = ctor(2, [v3630_x_3.clone(), v3630_x_2.clone(), v3630_x_1.clone()], 0).finish();
-        let v3631_x_2 = nat(1022);
-        let v3627_x_1 = c_l_lean_parser_tactic_grobner_closed_0();
-        let v3627_x_2 = c_l_lean_parser_tactic_grind_closed_2();
-        let v3627_x_3 = c_l_lean_parser_tactic_grind_closed_1();
-        let v3627_x_4 = c_l_lean_parser_tactic_grind_closed_0();
-        let v3631_x_3 = f_l_lean_name_mkstr4(v3627_x_4.clone(), v3627_x_3.clone(), v3627_x_2.clone(), v3627_x_1.clone());
-        ctor(3, [v3631_x_3.clone(), v3631_x_2.clone(), v3631_x_1.clone()], 0).finish()
-    } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grobner_closed_0 "Lean.Parser.Tactic.grobner._closed_0" = { s("grobner") } }
-    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.lia", module = "Init.Grind.Tactics")] pub c_l_lean_parser_tactic_lia "Lean.Parser.Tactic.lia" = {
-        let v3780_x_1 = c_l_lean_parser_tactic_grind_closed_28();
-        let v3779_x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
-        let v3778_x_1 = 0u8;
-        let v3778_x_2 = c_l_lean_parser_tactic_lia_closed_0();
-        let v3779_x_2 = ctor(6, [v3778_x_2.clone()], 1).u8(0, v3778_x_1).finish();
-        let v3779_x_3 = c_l_lean_parser_tactic_grind_closed_6();
-        let v3780_x_2 = ctor(2, [v3779_x_3.clone(), v3779_x_2.clone(), v3779_x_1.clone()], 0).finish();
-        let v3780_x_3 = c_l_lean_parser_tactic_grind_closed_6();
-        let v3781_x_1 = ctor(2, [v3780_x_3.clone(), v3780_x_2.clone(), v3780_x_1.clone()], 0).finish();
-        let v3781_x_2 = nat(1022);
-        let v3777_x_1 = c_l_lean_parser_tactic_lia_closed_0();
-        let v3777_x_2 = c_l_lean_parser_tactic_grind_closed_2();
-        let v3777_x_3 = c_l_lean_parser_tactic_grind_closed_1();
-        let v3777_x_4 = c_l_lean_parser_tactic_grind_closed_0();
-        let v3781_x_3 = f_l_lean_name_mkstr4(v3777_x_4.clone(), v3777_x_3.clone(), v3777_x_2.clone(), v3777_x_1.clone());
-        ctor(3, [v3781_x_3.clone(), v3781_x_2.clone(), v3781_x_1.clone()], 0).finish()
-    } }
-    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_lia_closed_0 "Lean.Parser.Tactic.lia._closed_0" = { s("lia") } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.sym", module = "Init.Grind.Tactics")] pub c_l_lean_parser_tactic_sym "Lean.Parser.Tactic.sym" = {
         let v4656_x_1 = G_L_LEAN_PARSER_TACTIC_GRIND_GRINDSEQ.get().clone();
         let v4655_x_1 = c_l_lean_parser_tactic_grind_closed_31();
@@ -215,4 +177,97 @@ pub mod lean_consts {
         ctor(3, [v4657_x_3.clone(), v4657_x_2.clone(), v4657_x_1.clone()], 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_sym_closed_0 "Lean.Parser.Tactic.sym._closed_0" = { s("sym") } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.lia", module = "Init.Grind.Tactics")] pub c_l_lean_parser_tactic_lia "Lean.Parser.Tactic.lia" = {
+        let x_1 = c_l_lean_parser_tactic_lia_closed_4_r();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_lia_closed_4_r "Lean.Parser.Tactic.lia._closed_4" = {
+        let x_1 = c_l_lean_parser_tactic_lia_closed_3_r();
+        let x_2 = nat(1022);
+        let x_3 = c_l_lean_parser_tactic_lia_closed_1_r();
+        let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_lia_closed_1_r "Lean.Parser.Tactic.lia._closed_1" = {
+        let x_1 = c_l_lean_parser_tactic_lia_closed_0_r();
+        let x_2 = c_l_lean_parser_tactic_grind_closed_2_r();
+        let x_3 = c_l_lean_parser_tactic_grind_closed_1_r();
+        let x_4 = c_l_lean_parser_tactic_grind_closed_0_r();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grind_closed_0_r "Lean.Parser.Tactic.grind._closed_0" = {
+        let x_1 = s("Lean");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grind_closed_1_r "Lean.Parser.Tactic.grind._closed_1" = {
+        let x_1 = s("Parser");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grind_closed_2_r "Lean.Parser.Tactic.grind._closed_2" = {
+        let x_1 = s("Tactic");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_lia_closed_0_r "Lean.Parser.Tactic.lia._closed_0" = {
+        let x_1 = s("lia");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_lia_closed_3_r "Lean.Parser.Tactic.lia._closed_3" = {
+        let x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
+        let x_2 = c_l_lean_parser_tactic_lia_closed_2_r();
+        let x_3 = c_l_lean_parser_tactic_grind_closed_6_r();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grind_closed_6_r "Lean.Parser.Tactic.grind._closed_6" = {
+        let x_1 = c_l_lean_parser_tactic_grind_closed_5_r();
+        let x_2 = f_l_lean_name_mkstr1(x_1.clone());
+        x_2
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grind_closed_5_r "Lean.Parser.Tactic.grind._closed_5" = {
+        let x_1 = s("andthen");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_lia_closed_2_r "Lean.Parser.Tactic.lia._closed_2" = {
+        let x_1 = 0u8;
+        let x_2 = c_l_lean_parser_tactic_lia_closed_0_r();
+        let x_3 = ctor(6, [x_2.clone()], 1).u8(0, x_1).finish();
+        x_3
+    } }
+    lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Parser.Tactic.grobner", module = "Init.Grind.Tactics")] pub c_l_lean_parser_tactic_grobner "Lean.Parser.Tactic.grobner" = {
+        let x_1 = c_l_lean_parser_tactic_grobner_closed_4_r();
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grobner_closed_4_r "Lean.Parser.Tactic.grobner._closed_4" = {
+        let x_1 = c_l_lean_parser_tactic_grobner_closed_3_r();
+        let x_2 = nat(1022);
+        let x_3 = c_l_lean_parser_tactic_grobner_closed_1_r();
+        let x_4 = ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grobner_closed_1_r "Lean.Parser.Tactic.grobner._closed_1" = {
+        let x_1 = c_l_lean_parser_tactic_grobner_closed_0_r();
+        let x_2 = c_l_lean_parser_tactic_grind_closed_2_r();
+        let x_3 = c_l_lean_parser_tactic_grind_closed_1_r();
+        let x_4 = c_l_lean_parser_tactic_grind_closed_0_r();
+        let x_5 = f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone());
+        x_5
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grobner_closed_0_r "Lean.Parser.Tactic.grobner._closed_0" = {
+        let x_1 = s("grobner");
+        x_1
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grobner_closed_3_r "Lean.Parser.Tactic.grobner._closed_3" = {
+        let x_1 = G_L_LEAN_PARSER_TACTIC_OPTCONFIG.get().clone();
+        let x_2 = c_l_lean_parser_tactic_grobner_closed_2_r();
+        let x_3 = c_l_lean_parser_tactic_grind_closed_6_r();
+        let x_4 = ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish();
+        x_4
+    } }
+    lean_obj::lean_const! { pub(crate) c_l_lean_parser_tactic_grobner_closed_2_r "Lean.Parser.Tactic.grobner._closed_2" = {
+        let x_1 = 0u8;
+        let x_2 = c_l_lean_parser_tactic_grobner_closed_0_r();
+        let x_3 = ctor(6, [x_2.clone()], 1).u8(0, x_1).finish();
+        x_3
+    } }
 }
