@@ -655,6 +655,10 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         (None, Some(p)) => Some(p.clone()),
         (None, None) => None,
     };
+    // spec 035 FR10: slean's libleanshared gives compiled programs what stock's does.
+    if let (Some(b), Some(s), false) = (&base, &shared, cfg!(windows)) {
+        crate::stock_exports::check(&b.join("lib/lean").join(crate::shared_lib::SONAME), s)?;
+    }
     if let Some(shared) = &shared {
         let rt = Some(build_rt_static(&cargo, &root)?);
         crate::shared_lib::replace_stock_libs(&toolchain, shared, rt.as_deref())?;

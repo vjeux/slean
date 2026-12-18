@@ -84,6 +84,7 @@ mod snapshot;
 mod specs;
 mod startup;
 mod stdlib;
+mod stock_exports;
 mod stock_lean;
 mod symbols;
 mod sync_engines;
@@ -109,6 +110,7 @@ fn usage() -> String {
         compiler_diff::USAGE,
         export_diff::USAGE,
         stdlib::USAGE,
+        stock_exports::USAGE,
         EXTERNS_USAGE,
         oracle::USAGE,
         corpus::USAGE,
@@ -253,6 +255,7 @@ fn main() {
         Some("builtin-attrs") => builtin_attr_check::run(args),
         Some("port-drift") => port_drift::run(args),
         Some("const-check") => const_check::run(args),
+        Some("stock-exports") => stock_exports::run(args),
         Some("core-selftest") => core_selftest::run(args),
         Some("abi-selftest") => core_selftest::run_abi(args),
         Some("tactic-selftest") => core_selftest::run_tactic(args),
