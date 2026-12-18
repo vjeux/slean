@@ -24,17 +24,9 @@ lean_obj::import! {
     pap fn discharge_none_pap() -> Closure = "l_Lean_Meta_Sym_Simp_dischargeNone___boxed" / 11;
     pap fn discharge_simp_self_pap() -> Closure = "l_Lean_Meta_Sym_Simp_dischargeSimpSelf___boxed" / 11;
     pub pap fn theorems_rewrite_pap(thms: Obj, d: Obj) -> Closure = "l_Lean_Meta_Sym_Simp_Theorems_rewrite___boxed" / 13;
-}
-
-fn simp_arith_pap(d: Obj, lhs_only: Obj, distrib: Obj) -> Closure {
-    let _ = (&d, &lhs_only, &distrib);
-
-    {
-        lean_obj::import! {
-            pap fn p(d: Obj, lhs_only: Obj, distrib: Obj) -> Closure = "l_Lean_Meta_Sym_Simp_simpArith___boxed" / 14;
-        }
-        p(d, lhs_only, distrib)
-    }
+    /// `simpArith d lhsOnly distrib maxChar?`: the simproc, its term, SimpM's slots and the world
+    /// still to come.
+    pap fn simp_arith_pap(d: Obj, lhs_only: Obj, distrib: Obj, max_char: Obj) -> Closure = "l_Lean_Meta_Sym_Simp_simpArith___boxed" / 15;
 }
 
 /// `fun _ => return .rfl`: the simproc that leaves every term alone.
@@ -222,7 +214,8 @@ pub fn elab_simproc_arith(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj> {
         return unsupported();
     }
     let d = elab_opt_discharger(t, with_clause(&arg(stx, 1)))?;
-    Ok(simp_arith_pap(d, Obj::boxed(0), Obj::boxed(1)).into_obj())
+    // `simpArith d` with its defaults: `lhsOnly := false`, `distrib := true`, `maxChar? := none`.
+    Ok(simp_arith_pap(d, Obj::boxed(0), Obj::boxed(1), Obj::boxed(0)).into_obj())
 }
 
 /// `elabSimprocRewriteSet`: `rewrite set (with d)?`, the set's theorems as rewrite rules.
