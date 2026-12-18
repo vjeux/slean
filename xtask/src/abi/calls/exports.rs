@@ -247,10 +247,18 @@ pub fn port_items(
                 symbols.push(sym);
                 continue;
             }
-            return Err(format!(
-                "{}: not a compiled declaration of {module}",
-                p.lean
-            ));
+            let e = format!("{}: not a compiled declaration of {module}", p.lean);
+            match crate::lean_export::DEFERRED_FAILURES
+                .lock()
+                .unwrap()
+                .as_mut()
+            {
+                Some(failures) => {
+                    failures.push(e);
+                    continue;
+                }
+                None => return Err(e),
+            }
         };
         let native = matches!(d, Decl::Extern { .. });
         // A constant: its value defined in Rust, stored into the C-visible global at init.
