@@ -12,6 +12,7 @@
 //! before: the caller runs it.
 
 use crate::process::{Exit, Outcome, Spec, Usage};
+use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -331,6 +332,9 @@ pub enum Answer {
         stdout: usize,
         stderr: usize,
         retire: bool,
+        /// The run's peak resident set (KiB): the run child's VmHWM at its end, the worker's
+        /// imported pages it touched included (spec 031 FR66).
+        peak_kb: Option<u64>,
     },
     Declined,
 }
@@ -350,7 +354,62 @@ pub fn answer(line: &str, id: u64) -> Option<Answer> {
         stdout: len("stdout")?,
         stderr: len("stderr")?,
         retire: v.get("retire").and_then(serde_json::Value::as_bool) == Some(true),
+        peak_kb: v.get("peak").and_then(serde_json::Value::as_u64),
     })
+}
+
+/// The largest resident set (KiB) among `pid` and its children: a worker runs each module in a
+/// child it forks (spec 031 FR66), whose resident set is the module's (imported pages included).
+fn family_rss_kb(pid: i32) -> Option<u64> {
+    let rss = |p: i32| {
+        std::fs::read_to_string(format!("/proc/{p}/status"))
+            .ok()
+            .as_deref()
+            .and_then(crate::process::rss_kb_of)
+    };
+    children_of(pid)
+        .into_iter()
+        .map(rss)
+        .fold(rss(pid), Option::max)
+}
+
+/// The pids of `pid`'s children, from one scan of `/proc` shared by every worker's watchdog and
+/// made at most once a second (kernels without CONFIG_PROC_CHILDREN have no
+/// `/proc/<pid>/task/*/children`, so children are found by their parent).
+fn children_of(pid: i32) -> Vec<i32> {
+    type Scan = Option<(Instant, HashMap<i32, Vec<i32>>)>;
+    static SCAN: Mutex<Scan> = Mutex::new(None);
+    let mut s = SCAN.lock().unwrap_or_else(|e| e.into_inner());
+    if s.as_ref()
+        .is_none_or(|(at, _)| at.elapsed() >= Duration::from_secs(1))
+    {
+        *s = Some((Instant::now(), children_by_parent()));
+    }
+    s.as_ref()
+        .and_then(|(_, m)| m.get(&pid).cloned())
+        .unwrap_or_default()
+}
+
+/// Every process's children, by parent pid (`/proc/<pid>/stat`'s fourth field).
+fn children_by_parent() -> HashMap<i32, Vec<i32>> {
+    let mut m: HashMap<i32, Vec<i32>> = HashMap::new();
+    for e in std::fs::read_dir("/proc").into_iter().flatten().flatten() {
+        let Some(pid) = e.file_name().to_str().and_then(|s| s.parse::<i32>().ok()) else {
+            continue;
+        };
+        let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else {
+            continue;
+        };
+        // After the command name's closing parenthesis: state, then the parent's pid.
+        let parent = stat
+            .rsplit_once(')')
+            .and_then(|(_, rest)| rest.split_whitespace().nth(1))
+            .and_then(|p| p.parse::<i32>().ok());
+        if let Some(parent) = parent {
+            m.entry(parent).or_default().push(pid);
+        }
+    }
+    m
 }
 
 /// A process's CPU time (user and system, its waited-for children's included) and major faults,
@@ -407,7 +466,9 @@ enum Done {
 }
 
 /// One request and its answer. The usage of a run is the worker's CPU time and major faults
-/// during it; its `max_rss_kb` the worker's resident set after it (it keeps what it imported).
+/// during it (its run child's included, once waited for); its `max_rss_kb` the run child's peak
+/// resident set (the answer's `peak`). The memory cap holds for the largest of the worker and its
+/// children.
 fn exchange(mut w: Worker, req: &str, id: u64, timeout: Duration, max_rss_kb: u64) -> Done {
     let pid = w.pid;
     let before = times(pid);
@@ -428,11 +489,7 @@ fn exchange(mut w: Worker, req: &str, id: u64, timeout: Duration, max_rss_kb: u6
                 Err(mpsc::RecvTimeoutError::Timeout) => {}
                 _ => return,
             }
-            let rss = std::fs::read_to_string(format!("/proc/{pid}/status"))
-                .ok()
-                .as_deref()
-                .and_then(crate::process::rss_kb_of);
-            if rss.is_some_and(|r| r > max_rss_kb) {
+            if family_rss_kb(pid).is_some_and(|r| r > max_rss_kb) {
                 let _ = fired_tx.send(());
                 crate::process::kill_group(pid);
                 return;
@@ -462,14 +519,26 @@ fn exchange(mut w: Worker, req: &str, id: u64, timeout: Duration, max_rss_kb: u6
     let _ = watchdog.join();
     let fired = fired_rx.try_recv().is_ok();
     match answered {
-        Some((Answer::Ran { exit, retire, .. }, stdout, stderr)) if !fired => {
+        Some((
+            Answer::Ran {
+                exit,
+                retire,
+                peak_kb,
+                ..
+            },
+            stdout,
+            stderr,
+        )) if !fired => {
             let after = times(pid);
             let tps = ticks_per_second();
-            let rss = std::fs::read_to_string(format!("/proc/{pid}/status"))
-                .ok()
-                .as_deref()
-                .and_then(crate::process::rss_kb_of)
-                .unwrap_or(0);
+            // The run child's peak, else (a worker before it was reported) the worker's resident set.
+            let rss = peak_kb.unwrap_or_else(|| {
+                std::fs::read_to_string(format!("/proc/{pid}/status"))
+                    .ok()
+                    .as_deref()
+                    .and_then(crate::process::rss_kb_of)
+                    .unwrap_or(0)
+            });
             let usage = Usage {
                 wall_s: wall.as_secs_f64(),
                 user_s: after.user_ticks.saturating_sub(before.user_ticks) as f64 / tps,
@@ -525,7 +594,21 @@ mod tests {
                 exit: 1,
                 stdout: 12,
                 stderr: 0,
-                retire: true
+                retire: true,
+                peak_kb: None,
+            })
+        );
+        assert_eq!(
+            answer(
+                r#"{"id": 7, "exit": 0, "stdout": 0, "stderr": 0, "peak": 1234567}"#,
+                7
+            ),
+            Some(Answer::Ran {
+                exit: 0,
+                stdout: 0,
+                stderr: 0,
+                retire: false,
+                peak_kb: Some(1234567),
             })
         );
         assert_eq!(
@@ -582,5 +665,27 @@ mod tests {
         // Almost nothing: one worker.
         assert_eq!(plan_for(24, 1024), (1, 3072));
         assert_eq!(plan_for(0, 64 * 1024), (1, 6144));
+    }
+
+    /// spec 040 FR86: the memory cap reads a worker's children (its module runs): a child the test
+    /// spawns is listed among its children, and the family's largest resident set is at least the
+    /// process's own (positive controls).
+    #[test]
+    fn a_workers_children_are_found() {
+        let mut child = std::process::Command::new("sleep")
+            .arg("5")
+            .spawn()
+            .unwrap();
+        let me = std::process::id() as i32;
+        let mine = children_by_parent().remove(&me).unwrap_or_default();
+        assert!(mine.contains(&(child.id() as i32)), "{mine:?}");
+        let own = std::fs::read_to_string("/proc/self/status")
+            .ok()
+            .as_deref()
+            .and_then(crate::process::rss_kb_of)
+            .unwrap();
+        assert!(family_rss_kb(me).unwrap() >= own / 2);
+        let _ = child.kill();
+        let _ = child.wait();
     }
 }
