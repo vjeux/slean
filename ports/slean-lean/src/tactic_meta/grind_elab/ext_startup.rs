@@ -32,7 +32,7 @@ fn name_set_ext(name: &str) -> Result<Obj, IoError> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
     let empty = Obj::boxed(1); // `NameSet.empty`: `Std.TreeSet`'s leaf.
-    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
+    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
         lean_obj::Shared::new(crate::data::data::options::private_name(
             "Lean.Elab.Tactic.Grind.Lint",
             &format!("Lean.Elab.Tactic.Grind.{name}"),
@@ -127,7 +127,7 @@ pub fn init_fn_grind_annotated_ext() -> Result<Obj, IoError> {
     };
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
     let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
-    let descr = lean_types::compat::simple_persistent_env_ext_descr_mk::<Obj, Obj>(
+    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
         lean_obj::Shared::new(crate::data::data::options::private_name(
             "Lean.Elab.Tactic.Grind.Annotated",
             "Lean.Elab.Tactic.Grind.grindAnnotatedExt",

@@ -25,7 +25,7 @@ use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
     TypeAnalysisApi,
 };
 use lean_types::lean_std::tactic::bv_decide::syntax::{
-    BVDecideConfig, BVDecideConfigApi, SolverMode,
+    BVDecideConfig, BVDecideConfigApi, EprSymBreak, SolverMode,
 };
 use lean_types::monad::GrindTacticM;
 use lean_types::prelude::*;
@@ -58,7 +58,10 @@ fn default_bv_decide_config() -> BVDecideConfig {
         false,
         SolverMode::Proof,
         false,
-        lean_obj::Nat::small(64),
+        lean_obj::Nat::small(1000),
+        false,
+        EprSymBreak::Simple,
+        true,
     )
 }
 
@@ -208,7 +211,14 @@ fn initial_state(target: Target) -> PreProcessState {
         ),
         lean_types::lean_std::data::hash_set::basic::HashSet::<Name>::empty(),
     );
-    PreProcessState::mk(caches, type_analysis, target, LArray::new(), false)
+    PreProcessState::mk(
+        caches,
+        type_analysis,
+        target,
+        LArray::new(),
+        false,
+        <lean_types::lean::meta::tactic::bv_decide::epr::basic::EprBvProblem as lean_types::derive::Inhabited>::default_value(),
+    )
 }
 
 /// `evalBVNormalize`: `bv_normalize config types?`, the main goal closed by the normalizer alone.
