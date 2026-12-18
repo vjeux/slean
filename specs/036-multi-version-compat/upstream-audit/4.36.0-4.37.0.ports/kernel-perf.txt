@@ -47,4 +47,7 @@ _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.simpEqnType  # computes a
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.splitMatch?  # re-ported in dd435a302 (findMatchToSplit? candidates, Split.refineMatch, normalizeEqn)
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldLHS  # re-ported in dd435a302 (the unfolding theorem for nonrecursive definitions too)
 _private.Lean.Elab.PreDefinition.Structural.Main.0.Lean.Elab.Structural.elimMutualRecursion  # re-ported in dd435a302 (ensureNoRecFn on the _f values)
+_private.Lean.Meta.Eqns.0.Lean.Meta.alreadyGenerated?  # re-ported in 25f76153f (public in v4.37, so the export is `Lean.Meta.alreadyGenerated?`; the body is unchanged, the docstring reworded)
 _private.Lean.Meta.Eqns.0.Lean.Meta.getEqnsFor?Core  # computes as before: unchanged; alreadyGenerated? only became public (25f76153f)
+_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.elimEmptyInductive  # re-ported in c6a342220 (ring: public in v4.37, so the export is `Lean.Meta.elimEmptyInductive`)
+_private.Lean.Meta.Tactic.Contradiction.0.Lean.Meta.processGenDiseq  # re-ported in c6a342220 (ring: rebuilt on mkGenDiseqFalseProof? and public in v4.37, so the export is `Lean.Meta.processGenDiseq`)
