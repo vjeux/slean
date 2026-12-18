@@ -2018,13 +2018,10 @@ fn build_artifact_in(
             None => do_build(m)?,
         }
     };
-    // `Internal.getOutputsRef? pkg`: the tracked outputs (`BuildContext.outputsRef?`, field 5)
-    // when the package is the tracked one (`BuildConfig.outputsIdx`, field 2).
+    // `if pkg.isRoot then if let some outputsRef := (← getBuildContext).outputsRef?` (field 4).
     let ctx = m.ctx.ctor().expect("a BuildContext");
-    let outputs_idx = Nat::cast_ref(field(ctx.field(0), 2)).clone();
-    let ws_idx = Nat::cast_ref(field(&pkg, 0)).clone();
-    if ws_idx == outputs_idx {
-        if let Some(r) = LOption::<Obj>::cast_ref(ctx.field(5)).get() {
+    if crate::config::package::is_root(&pkg) {
+        if let Some(r) = LOption::<Obj>::cast_ref(ctx.field(4)).get() {
             // `ref.insert inputHash art.descr platformIndependent`.
             let descr = crate::config::artifact::artifact_descr_to_json(field(&art, 0).clone());
             let map = st_ref_take_c(r);
@@ -2487,10 +2484,10 @@ fn exe_extension() -> &'static str {
     if cfg!(windows) { "exe" } else { "" }
 }
 
-/// `getMacOSXDeploymentTarget?`: the build configuration's (`BuildConfig` field 4).
+/// `getMacOSXDeploymentTarget?`: the build configuration's (`BuildConfig` field 3).
 fn macosx_deployment_target(m: &JobM<'_>) -> Option<String> {
     let cfg = m.ctx.ctor().expect("a BuildContext").field(0).clone();
-    LOption::<LString>::cast_ref(field(&cfg, 4))
+    LOption::<LString>::cast_ref(field(&cfg, 3))
         .get()
         .map(|s| s.as_str().to_string())
 }
@@ -3138,26 +3135,6 @@ pub fn write_build_trace(
     log: Obj,
 ) -> Result<(), IoError> {
     write_metadata(path, of_build(to_json, dep_trace, outputs, log))
-}
-
-/// `Lake.Internal.getOutputsRef? pkg`: the build context's outputs map when the package is the
-/// tracked one, mapped over `readThe BuildContext` with the `Functor` instance.
-#[lean_obj::lean_export("Lake.Internal.getOutputsRef?", erased = [0], types(x1 = "lean_types::init::prelude::Functor<lean_obj::Obj>"))]
-pub fn get_outputs_ref_q(functor: impl Value, inst: Obj, pkg: Obj) -> Obj {
-    let ps = lean_obj::Shared::new(pkg);
-    let f = lean_obj::closure::Closure::from_fn(1, move |args| {
-        let ctx = args[0].ctor().expect("a BuildContext");
-        let idx = ctx.field(0).ctor().expect("a BuildConfig").field(2).clone();
-        let ws_idx = ps.get().ctor().expect("a Package").field(0).clone();
-        if Nat::cast_ref(&ws_idx) == Nat::cast_ref(&idx) {
-            ctx.field(5).clone()
-        } else {
-            Obj::boxed(0)
-        }
-    })
-    .into_obj();
-    let map = functor.as_obj().ctor().expect("a Functor").field(0).clone();
-    lean_obj::closure::Closure::cast_ref(&map).apply(vec![Obj::boxed(0), Obj::boxed(0), f, inst])
 }
 
 /// `Lake.SavedTrace.replayOrFetchIfUpToDate inputHash self` (deprecated): `replayCachedIfUpToDate`.

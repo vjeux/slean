@@ -5,8 +5,8 @@
 //!
 //! Layouts:
 //! - `MonitorContext`: `jobs` (the job queue, an `IO.Ref (Array OpaqueJob)`), `out`,
-//!   `updateFrequency`, `cancelTk?`, then the bytes `outLv`, `failLv`, `minAction`,
-//!   `showOptional`, `useAnsi`, `showProgress`, `showTime`, `failFast`.
+//!   `updateFrequency`, then the bytes `outLv`, `failLv`, `minAction`, `showOptional`,
+//!   `useAnsi`, `showProgress`, `showTime`.
 //! - `MonitorState`: `jobNo`, `totalJobs`, `failures`, `resetCtrl`, `lastUpdate`, `spinnerIdx`,
 //!   then the byte `wantsRebuild`.
 //! - `MonitorResult`: `failures`, `numJobs`, then the byte `wantsRebuild`; a `BuildResult` holds
@@ -18,7 +18,6 @@ use lean_obj::closure::{Closure, decode_est_out};
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::containers::{BoxedApi, OptionApi, ProdApi};
 use lean_types::init::prelude::{Inhabited, InhabitedApi, PUnit, PUnitApi};
-use lean_types::init::system::cancel_token::CancelToken;
 use lean_types::init::system::io::Stream;
 use lean_types::{Boxed, Option as LOption, Prod};
 
@@ -99,7 +98,6 @@ struct Ctx<'a> {
     jobs: &'a Obj,
     out: &'a Stream,
     update_frequency: u64,
-    cancel_tk: &'a LOption<CancelToken>,
     out_lv: u8,
     fail_lv: u8,
     min_action: u8,
@@ -107,7 +105,6 @@ struct Ctx<'a> {
     use_ansi: bool,
     show_progress: bool,
     show_time: bool,
-    fail_fast: bool,
 }
 
 fn ctx_of(o: &Obj) -> Ctx<'_> {
@@ -116,7 +113,6 @@ fn ctx_of(o: &Obj) -> Ctx<'_> {
         jobs: c.field(0),
         out: Stream::cast_ref(c.field(1)),
         update_frequency: Nat::cast_ref(c.field(2)).to_u64().unwrap_or(u64::MAX),
-        cancel_tk: LOption::cast_ref(c.field(3)),
         out_lv: c.u8(0),
         fail_lv: c.u8(1),
         min_action: c.u8(2),
@@ -124,7 +120,6 @@ fn ctx_of(o: &Obj) -> Ctx<'_> {
         use_ansi: c.u8(4) != 0,
         show_progress: c.u8(5) != 0,
         show_time: c.u8(6) != 0,
-        fail_fast: c.u8(7) != 0,
     }
 }
 
@@ -292,11 +287,10 @@ fn report_job_core(j: &Obj, ctx: &Ctx, s: &mut State) {
     let state = field(r, 1);
     let log = field(state, 0);
     let build_time = Nat::cast_ref(field(state, 2));
-    let (action, wants_rebuild, canceled) = state_flags(state);
+    let (action, wants_rebuild) = state_flags(state);
     let max_lv = crate::util::log::log_max_lv(log);
     let has_entries = crate::util::log::log_has_entries(log);
     let failed = has_entries && max_lv >= ctx.fail_lv;
-    let canceled = canceled && !failed;
     if wants_rebuild && !s.wants_rebuild {
         s.wants_rebuild = true;
     }
@@ -305,21 +299,13 @@ fn report_job_core(j: &Obj, ctx: &Ctx, s: &mut State) {
     }
     let has_output = failed || (has_entries && max_lv >= ctx.out_lv);
     let show_job = (!optional || ctx.show_optional)
-        && (has_output
-            || canceled
-            || (ctx.show_progress && !ctx.use_ansi && action >= ctx.min_action));
+        && (has_output || (ctx.show_progress && !ctx.use_ansi && action >= ctx.min_action));
     if !show_job {
         return;
     }
-    let verb = if canceled {
-        "Canceled"
-    } else {
-        verb_str(failed, action)
-    };
+    let verb = verb_str(failed, action);
     let icon = if has_output {
         crate::util::log::icon(max_lv)
-    } else if canceled {
-        '⊘'
     } else {
         '✔'
     };
@@ -338,8 +324,6 @@ fn report_job_core(j: &Obj, ctx: &Ctx, s: &mut State) {
     let line = if ctx.use_ansi {
         let color = if has_output {
             crate::util::log::ansi_color(max_lv)
-        } else if canceled {
-            LString::new("33")
         } else {
             LString::new("32")
         };
@@ -476,22 +460,10 @@ pub fn sleep(ctx: &Obj, st: Obj) -> Prod<PUnit, Obj> {
     unit_and(s)
 }
 
-fn cancel(tk: &CancelToken) {
-    // `IO.CancelToken.set` (compiled): it resolves the token's promise, then sets its flag.
-    let _ = cancel_token_set(tk);
-}
-
 fn loop_core(mut new: LArray<Obj>, mut unfinished: LArray<Obj>, ctx: &Ctx, s: &mut State) {
     loop {
         let (running, still) = scan_jobs_core(&new, &unfinished, ctx, s);
         unfinished = still;
-        if ctx.fail_fast {
-            if let Some(tk) = ctx.cancel_tk.get() {
-                if !s.failures.is_empty() {
-                    cancel(tk);
-                }
-            }
-        }
         if !unfinished.is_empty() {
             render_progress_core(&running, &unfinished, ctx, s);
             sleep_until_done_core(ctx, s, &unfinished);
@@ -570,37 +542,26 @@ fn show_progress(cfg: &Obj) -> bool {
     crate::build::context::show_progress(cfg)
 }
 
-/// `_private.Lake.Build.Run.0.Lake.mkMonitorContext cfg jobs cancelTk?`.
+/// `_private.Lake.Build.Run.0.Lake.mkMonitorContext cfg jobs`.
 #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.mkMonitorContext", world, boxed)]
-pub fn mk_monitor_context(cfg: &Obj, jobs: Obj, cancel_tk_q: LOption<CancelToken>) -> Obj {
+pub fn mk_monitor_context(cfg: &Obj, jobs: Obj) -> Obj {
     let log_cfg = field(cfg, 0);
     let out = crate::util::log::out_stream_get(field(log_cfg, 0));
     let (fail_lv, out_lv, ansi_mode) = (byte(log_cfg, 0), byte(log_cfg, 1), byte(log_cfg, 2));
     let use_ansi = crate::util::log::ansi_mode_is_enabled(out.clone(), ansi_mode);
     let progress = show_progress(cfg);
-    let verbose = byte(cfg, 4) == 2;
+    let verbose = byte(cfg, 3) == 2;
     let min_action = if verbose { 0 } else { 3 };
     let show_time = verbose || !use_ansi;
-    let fail_fast = byte(cfg, 3) != 0;
-    Obj::new_ctor(
-        0,
-        [
-            jobs,
-            out.into_obj(),
-            Nat::from_u64(100).into_obj(),
-            cancel_tk_q.into_obj(),
-        ],
-        8,
-    )
-    .u8(0, out_lv)
-    .u8(1, fail_lv)
-    .u8(2, min_action)
-    .u8(3, u8::from(verbose))
-    .u8(4, u8::from(use_ansi))
-    .u8(5, u8::from(progress))
-    .u8(6, u8::from(show_time))
-    .u8(7, u8::from(fail_fast))
-    .finish()
+    Obj::new_ctor(0, [jobs, out.into_obj(), Nat::from_u64(100).into_obj()], 7)
+        .u8(0, out_lv)
+        .u8(1, fail_lv)
+        .u8(2, min_action)
+        .u8(3, u8::from(verbose))
+        .u8(4, u8::from(use_ansi))
+        .u8(5, u8::from(progress))
+        .u8(6, u8::from(show_time))
+        .finish()
 }
 
 fn run_monitor(
@@ -651,35 +612,25 @@ pub fn monitor_jobs(
     init_failures: LArray<LString>,
     update_frequency: Nat,
 ) -> Obj {
-    let ctx = Obj::new_ctor(
-        0,
-        [
-            jobs,
-            out.into_obj(),
-            update_frequency.into_obj(),
-            LOption::<CancelToken>::none().into_obj(),
-        ],
-        8,
-    )
-    .u8(0, out_lv)
-    .u8(1, fail_lv)
-    .u8(2, min_action)
-    .u8(3, u8::from(show_optional))
-    .u8(4, u8::from(use_ansi))
-    .u8(5, u8::from(show_progress))
-    .u8(6, u8::from(show_time))
-    .u8(7, 0)
-    .finish();
+    let ctx = Obj::new_ctor(0, [jobs, out.into_obj(), update_frequency.into_obj()], 7)
+        .u8(0, out_lv)
+        .u8(1, fail_lv)
+        .u8(2, min_action)
+        .u8(3, u8::from(show_optional))
+        .u8(4, u8::from(use_ansi))
+        .u8(5, u8::from(show_progress))
+        .u8(6, u8::from(show_time))
+        .finish();
     run_monitor(&ctx, init_jobs, init_failures, reset_ctrl)
 }
 
 /// `_private.Lake.Build.Run.0.Lake.reportResult cfg out result`: the build's closing line, or
-/// its failures.
+/// its failures (`BuildConfig`'s bytes: `noBuild` 2, `showSuccess` 4).
 #[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.reportResult", world, boxed)]
 pub fn report_result(cfg: &Obj, out: Stream, result: Obj) {
     let failures = LArray::<LString>::cast_ref(field(&result, 0));
     if failures.is_empty() {
-        if show_progress(cfg) && byte(cfg, 5) != 0 {
+        if show_progress(cfg) && byte(cfg, 4) != 0 {
             let n = Nat::cast_ref(field(&result, 1));
             if n.is_zero() {
                 print_str(&out, "Nothing to build.\n");
@@ -773,11 +724,9 @@ fn _unused(_: LOption<Boxed<u8>>) {}
 lean_obj::import! {
     /// `ST.Prim.Ref.swap`: the old value.
     fn st_ref_swap(r: &Obj, a: Obj) -> Obj = "lean_st_ref_swap";
-    /// `IO.CancelToken.set tk`.
-    fn cancel_token_set(tk: &CancelToken) -> Obj = "l_IO_CancelToken_set";
 }
 
-// ----- The build context (`mkBuildContext`).
+// ----- The build context (`mkBuildContext`, `mkBuildContext'`).
 
 lean_obj::import! {
     /// `IO.mkRef a` (`ST.Prim.mkRef`).
@@ -793,100 +742,56 @@ fn ctor_field(o: &Obj, i: usize) -> &Obj {
     o.ctor().expect("a constructor").field(i)
 }
 
-/// `mkBuildContext.leanIncludeDirs` for one package: for a bootstrap package, its include
-/// directory with the `Lean includes` trace of `lean.h`, `config.h`, `version.h` and `mimalloc.h`
-/// (text hashes; missing headers skipped, any other error drops the directory).
-fn lean_include_dir_of(pkg: &Obj) -> Obj {
-    use lean_types::init::system::file_path::FilePathApi;
-    if !crate::config::package::bootstrap(pkg) {
-        return Obj::boxed(0);
-    }
-    let dir = crate::config::package::bootstrap_include_dir(pkg.clone());
-    let mut trace = crate::build::trace::build_trace_nil(LString::new("Lean includes"));
-    for header in ["lean.h", "config.h", "version.h", "mimalloc.h"] {
-        let path = lean_types::init::system::file_path::FilePath::mk(LString::new(&format!(
-            "{}/lean/{header}",
-            dir.to_string().as_str()
-        )));
-        let r = crate::build::trace::compute_text_file_hash(&path)
-            .and_then(|h| crate::build::trace::get_file_m_time(&path).map(|t| (h, t)));
-        match r {
-            Ok((hash, mtime)) => {
-                let t = crate::build::trace::trace(
-                    path.to_string().clone(),
-                    LArray::<Obj>::new().into_obj(),
-                    hash,
-                    mtime.into_obj(),
-                );
-                trace = crate::build::trace::build_trace_mix(trace, t);
-            }
-            Err(e) => {
-                use lean_types::init::system::io_error::ErrorView;
-                if matches!(e.view(), ErrorView::NoFileOrDirectory { .. }) {
-                    continue;
-                }
-                return Obj::boxed(0);
-            }
-        }
-    }
-    LOption::some(Obj::new_ctor(0, [dir.into_obj(), trace], 0).finish()).into_obj()
-}
-
-/// `Lake.mkBuildContext ws cfg jobs cancelTk?`: the build configuration (on macOS, its
-/// deployment target defaulting to `MACOSX_DEPLOYMENT_TARGET`, else `99.0`), the workspace, the
-/// Lean trace (`Lean <version>, commit <githash>` over the githash's hash), the bootstrap
-/// packages' include directories, the job queue, an outputs map when `-o` names a tracked
-/// package, and the cancellation token. A `BuildContext` holds `[toBuildConfig, opaqueWs,
-/// leanTrace, leanIncludeDirs, registeredJobs, outputsRef?, cancelTk?]`.
-#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.mkBuildContext", world, boxed)]
-pub fn mk_build_context(ws: Obj, cfg: Obj, jobs: Obj, cancel_tk_q: LOption<CancelToken>) -> Obj {
-    let mut cfg = cfg;
-    if cfg!(target_os = "macos")
-        && LOption::<Obj>::cast_ref(ctor_field(&cfg, 4))
-            .get()
-            .is_none()
-    {
-        let v = std::env::var("MACOSX_DEPLOYMENT_TARGET").unwrap_or_else(|_| "99.0".to_string());
-        cfg.make_mut()
-            .expect("a BuildConfig")
-            .set(4, LOption::some(LString::new(&v)).into_obj());
-    }
-    let pkgs = LArray::<Obj>::cast_ref(ctor_field(&ws, 4)).clone();
-    let outputs_idx = Nat::cast_ref(ctor_field(&cfg, 2))
-        .to_u64()
-        .unwrap_or(u64::MAX);
-    let outputs_ref = if LOption::<Obj>::cast_ref(ctor_field(&cfg, 1))
-        .get()
-        .is_some()
-        && (outputs_idx as usize) < pkgs.len()
-    {
-        LOption::some(st_mk_ref_c(slean_rt::containers::hash_map::raw::empty(8))).into_obj()
-    } else {
-        Obj::boxed(0)
-    };
-    let githash = crate::config::env::lean_githash(ctor_field(&ws, 0));
+/// The build's Lean trace: `.ofHash (pureHash ws.lakeEnv.leanGithash)` captioned
+/// `Lean <versionStringCore>, commit <githash>`.
+fn lean_trace_of(ws: &Obj) -> Obj {
+    let githash = crate::config::env::lean_githash(ctor_field(ws, 0));
     let hash = crate::build::trace::mix(crate::build::trace::NIL, slean_rt::string::hash(&githash));
     let caption = format!(
         "Lean {}, commit {}",
         LString::cast_ref(LEAN_VERSION_STRING_CORE.get()).as_str(),
         githash.as_str()
     );
-    let lean_trace = crate::build::trace::of_hash(hash, LString::new(&caption));
-    let dirs: Vec<Obj> = pkgs.iter().map(lean_include_dir_of).collect();
-    Obj::new_ctor(
-        0,
-        [
-            cfg,
-            ws,
-            lean_trace,
-            LArray::from_vec(dirs).into_obj(),
-            jobs,
-            outputs_ref,
-            cancel_tk_q.into_obj(),
-        ],
-        0,
-    )
-    .finish()
+    crate::build::trace::of_hash(hash, LString::new(&caption))
+}
+
+/// `Lake.mkBuildContext ws config` (deprecated): the configuration, the workspace, the Lean
+/// trace and a fresh job queue, outputs not tracked. A `BuildContext` holds `[toBuildConfig,
+/// opaqueWs, leanTrace, registeredJobs, outputsRef?]`.
+#[lean_obj::lean_export("Lake.mkBuildContext", world, boxed)]
+pub fn mk_build_context(ws: Obj, cfg: Obj) -> Obj {
+    let jobs = st_mk_ref_c(LArray::<Obj>::new().into_obj());
+    let lean_trace = lean_trace_of(&ws);
+    Obj::new_ctor(0, [cfg, ws, lean_trace, jobs, Obj::boxed(0)], 0).finish()
+}
+
+/// `mkBuildContext' ws cfg jobs`: the build configuration (on macOS, its deployment target
+/// defaulting to `MACOSX_DEPLOYMENT_TARGET`, else `99.0`), the workspace, the Lean trace, the
+/// job queue, and an outputs map when `-o` was given (`BuildConfig.outputsFile?`, field 1;
+/// `macosxDeploymentTarget?` is field 3).
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.mkBuildContext'", world, boxed)]
+pub fn mk_build_context_prime(ws: Obj, cfg: Obj, jobs: Obj) -> Obj {
+    let mut cfg = cfg;
+    if cfg!(target_os = "macos")
+        && LOption::<Obj>::cast_ref(ctor_field(&cfg, 3))
+            .get()
+            .is_none()
+    {
+        let v = std::env::var("MACOSX_DEPLOYMENT_TARGET").unwrap_or_else(|_| "99.0".to_string());
+        cfg.make_mut()
+            .expect("a BuildConfig")
+            .set(3, LOption::some(LString::new(&v)).into_obj());
+    }
+    let outputs_ref = if LOption::<Obj>::cast_ref(ctor_field(&cfg, 1))
+        .get()
+        .is_some()
+    {
+        LOption::some(st_mk_ref_c(slean_rt::containers::hash_map::raw::empty(8))).into_obj()
+    } else {
+        Obj::boxed(0)
+    };
+    let lean_trace = lean_trace_of(&ws);
+    Obj::new_ctor(0, [cfg, ws, lean_trace, jobs, outputs_ref], 0).finish()
 }
 
 /// `Workspace.startBuild bctx build caption`: `build` run asynchronously as a job (its log the
@@ -949,58 +854,27 @@ lean_obj::import! {
     fn st_ref_get_c(r: &Obj) -> Obj = "lean_st_ref_get";
 }
 
-/// `BuildContext.saveOutputs bctx out outputsFile` (with the monitor's logger): the build's
-/// input-to-output mappings written to the file for the tracked package (warning when its
-/// artifact cache is off), any issues printed and, when verbose, replayed through the logger.
-#[lean_obj::lean_export(
-    "_private.Lake.Build.Run.0.Lake.BuildContext.saveOutputs",
-    world,
-    boxed
-)]
-pub fn save_outputs(
+/// `Workspace.saveOutputs ws outputsRef? out outputsFile isVerbose` (with the monitor's logger):
+/// a warning when the root package's artifact cache is not writable, then the build's
+/// input-to-output mappings written to the file, any issues printed and, when verbose, replayed
+/// through the logger.
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.Workspace.saveOutputs", world, boxed)]
+pub fn workspace_save_outputs(
     logger: Obj,
-    bctx: Obj,
+    ws: &Obj,
+    outputs_ref_q: &LOption<Obj>,
     out: Stream,
     outputs_file: lean_types::init::system::file_path::FilePath,
+    verbose: bool,
 ) {
     let log_entry = |e: Obj| {
         let _ = Closure::cast_ref(&logger).apply2(e, Obj::boxed(0));
     };
-    let Some(r) = LOption::<Obj>::cast_ref(ctor_field(&bctx, 5))
-        .get()
-        .cloned()
-    else {
-        print_bang(
-            out,
-            LString::new(
-                "Build missing input-to-output mappings. (This is likely a bug in Lake.)\n",
-            ),
-        );
-        return;
-    };
-    let ws = ctor_field(&bctx, 1).clone();
-    let cfg = ctor_field(&bctx, 0).clone();
-    let idx = Nat::cast_ref(ctor_field(&cfg, 2))
-        .to_u64()
-        .unwrap_or(u64::MAX) as usize;
-    let Some(pkg) = LArray::<Obj>::cast_ref(ctor_field(&ws, 4))
-        .get(idx)
-        .cloned()
-    else {
-        print_bang(
-            out,
-            LString::new("Tracked package not found. (This is likely a bug in Lake.)\n"),
-        );
-        return;
-    };
-    let writable = crate::config::package::enable_artifact_cache_q(&pkg)
-        .get()
-        .or(crate::config::workspace::enable_artifact_cache_q(&ws).get())
-        .is_some_and(|b| b.get());
-    if !writable {
+    let root = crate::config::workspace::root(ws);
+    if !crate::config::workspace::is_root_artifact_cache_writable(ws) {
         let msg = format!(
             "{}: the artifact cache is not enabled for this package, so the artifacts described by the mappings produced by `-o` will not necessarily be available in the cache.",
-            crate::config::package::pretty_name(pkg.clone()).as_str()
+            crate::config::package::pretty_name(root.clone()).as_str()
         );
         log_entry(
             Obj::new_ctor(0, [LString::new(&msg).into_obj()], 1)
@@ -1008,12 +882,20 @@ pub fn save_outputs(
                 .finish(),
         );
     }
-    let verbose = cfg.ctor().expect("a BuildConfig").u8(4) == 2;
-    let map = st_ref_get_c(&r);
+    let Some(r) = outputs_ref_q.get() else {
+        print_bang(
+            out,
+            LString::new(
+                "Workspace missing input-to-output mappings from build. (This is likely a bug in Lake.)\n",
+            ),
+        );
+        return;
+    };
+    let map = st_ref_get_c(r);
     let res = crate::config::cache::cache_map_write_file(
         outputs_file,
         Value::from_obj(map),
-        crate::config::package::is_platform_independent(pkg),
+        crate::config::package::is_platform_independent(root),
         LArray::<Obj>::new().into_obj(),
     );
     let c = res.ctor().expect("an EResult");
@@ -1043,12 +925,14 @@ pub fn save_outputs(
 }
 
 /// `finalizeBuild cfg bctx mctx result`: the result reported, the outputs saved when `-o` was
-/// given, then its value; a failure exits with `noBuildCode` (3) when `--no-build` wanted a
-/// rebuild, else is thrown as a user error. A `BuildResult` holds `[toMonitorResult, out]`.
-#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.finalizeBuild", erased = [0], io, boxed, red_arg(x1, x2, x3, x4, void), red_arg_boxed)]
+/// given (`BuildConfig.outputsFile?`, field 1; verbose is `verbosity`, byte 3, `verbose` 2), then
+/// its value; a failure exits with `noBuildCode` (3) when `--no-build` (byte 2) wanted a rebuild,
+/// else is thrown as a user error. A `BuildResult` holds `[toMonitorResult, out]`; the
+/// `BuildContext` its workspace (field 1) and `outputsRef?` (field 4).
+#[lean_obj::lean_export("_private.Lake.Build.Run.0.Lake.finalizeBuild", erased = [0], io, boxed, red_arg(x1, x2 borrowed, x3, x4, void), red_arg_boxed)]
 pub fn finalize_build(
     cfg: Obj,
-    bctx: Obj,
+    bctx: &Obj,
     mctx: Obj,
     result: Obj,
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
@@ -1058,7 +942,15 @@ pub fn finalize_build(
     report_result(&cfg, out.clone(), mres.clone());
     if let Some(f) = LOption::<Obj>::cast_ref(ctor_field(&cfg, 1)).get() {
         let f = lean_types::init::system::file_path::FilePath::cast_ref(f).clone();
-        save_outputs(logger(mctx.clone()), bctx, out, f);
+        let verbose = byte(&cfg, 3) == 2;
+        workspace_save_outputs(
+            logger(mctx.clone()),
+            ctor_field(bctx, 1),
+            LOption::cast_ref(ctor_field(bctx, 4)),
+            out,
+            f,
+            verbose,
+        );
     }
     let r = ctor_field(&result, 1);
     let rc = r.ctor().expect("an Except");
@@ -1066,7 +958,7 @@ pub fn finalize_build(
         return Ok(rc.field(0).clone());
     }
     let wants_rebuild = mres.ctor().expect("a MonitorResult").u8(0) != 0;
-    if cfg.ctor().expect("a BuildConfig").u8(2) != 0 && wants_rebuild {
+    if byte(&cfg, 2) != 0 && wants_rebuild {
         return lean_types::externs::init::system::io::exit::<Obj>(3);
     }
     Err(lean_types::init::system::io_error::Error::user_error(
@@ -1075,15 +967,6 @@ pub fn finalize_build(
 }
 
 // ----- The build entry points (`runFetchM`, `runBuild`, `checkNoBuild`).
-
-/// `IO.CancelToken.new` when the configuration fails fast (`BuildConfig.failFast`, byte 3).
-fn cancel_token_for(cfg: &Obj) -> LOption<CancelToken> {
-    if cfg.ctor().expect("a BuildConfig").u8(3) != 0 {
-        LOption::some(slean_init::system::init::system::cancel_token::new())
-    } else {
-        LOption::none()
-    }
-}
 
 /// `Lake.Workspace.runFetchM ws build cfg caption`: the build run in a fresh build context and
 /// monitored, its result reported and returned.
@@ -1095,12 +978,11 @@ pub fn workspace_run_fetch_m(
     caption: LString,
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
     let jobs = crate::build::context::mk_job_queue();
-    let tk = cancel_token_for(&cfg);
-    let mctx = mk_monitor_context(&cfg, jobs.clone(), tk.clone());
-    let bctx = mk_build_context(ws, cfg.clone(), jobs, tk);
+    let mctx = mk_monitor_context(&cfg, jobs.clone());
+    let bctx = mk_build_context_prime(ws, cfg.clone(), jobs);
     let job = start_build(&bctx, build, caption);
     let result = monitor_job(&mctx, job);
-    finalize_build(cfg, bctx, mctx, result)
+    finalize_build(cfg, &bctx, mctx, result)
 }
 
 /// `Lake.Workspace.runBuild ws build cfg`: like `runFetchM` over a build returning a job, whose
@@ -1112,40 +994,30 @@ pub fn workspace_run_build(
     cfg: Obj,
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
     let jobs = crate::build::context::mk_job_queue();
-    let tk = cancel_token_for(&cfg);
-    let mctx = mk_monitor_context(&cfg, jobs.clone(), tk.clone());
-    let bctx = mk_build_context(ws, cfg.clone(), jobs, tk);
+    let mctx = mk_monitor_context(&cfg, jobs.clone());
+    let bctx = mk_build_context_prime(ws, cfg.clone(), jobs);
     let job = start_build(&bctx, build, LString::new("job computation"));
     let result = monitor_build(&mctx, job);
-    finalize_build(cfg, bctx, mctx, result)
+    finalize_build(cfg, &bctx, mctx, result)
 }
 
-/// The default `BuildConfig` with `noBuild` set: log to stderr at `info` (failing on errors,
-/// automatic ANSI), trusting hashes, normal verbosity.
+/// The default `BuildConfig` with `noBuild` set (`{noBuild := true}`): log to stderr at `info`
+/// (failing on errors, automatic ANSI), no outputs file, no option overrides, no deployment
+/// target, then the bytes `oldMode` false, `trustHash` true, `noBuild` true, `verbosity` normal
+/// and `showSuccess` false.
 pub(crate) fn no_build_config() -> Obj {
     let log_cfg = Obj::new_ctor(0, [Obj::boxed(1)], 3)
         .u8(0, 3)
         .u8(1, 1)
         .u8(2, 0)
         .finish();
-    Obj::new_ctor(
-        0,
-        [
-            log_cfg,
-            Obj::boxed(0),
-            Obj::boxed(0),
-            Obj::boxed(1),
-            Obj::boxed(0),
-        ],
-        6,
-    )
-    .u8(0, 0)
-    .u8(1, 1)
-    .u8(2, 1)
-    .u8(3, 0)
-    .u8(4, 1)
-    .u8(5, 0)
-    .finish()
+    Obj::new_ctor(0, [log_cfg, Obj::boxed(0), Obj::boxed(1), Obj::boxed(0)], 5)
+        .u8(0, 0)
+        .u8(1, 1)
+        .u8(2, 1)
+        .u8(3, 1)
+        .u8(4, 0)
+        .finish()
 }
 
 /// `Lake.Workspace.checkNoBuild ws build`: whether the build succeeds with `--no-build` (no
@@ -1154,8 +1026,8 @@ pub(crate) fn no_build_config() -> Obj {
 pub fn workspace_check_no_build(ws: Obj, build: Obj) -> bool {
     let jobs = crate::build::context::mk_job_queue();
     let cfg = no_build_config();
-    let mctx = mk_monitor_context(&cfg, jobs.clone(), LOption::none());
-    let bctx = mk_build_context(ws, cfg, jobs, LOption::none());
+    let mctx = mk_monitor_context(&cfg, jobs.clone());
+    let bctx = mk_build_context_prime(ws, cfg, jobs);
     let job = start_build(&bctx, build, LString::new("job computation"));
     let result = monitor_build(&mctx, job);
     let r = ctor_field(&result, 1);

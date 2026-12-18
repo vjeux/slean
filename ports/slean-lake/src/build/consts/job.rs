@@ -71,7 +71,6 @@ static JOB_STATE_DEFAULT: LeanLazy<Obj> = LeanLazy::new(|| {
         Nat::from_u64(0).into_obj(),
         0,
         false,
-        false,
     )
 });
 

@@ -1,5 +1,5 @@
 //! Port of Lake's `Lake.Build.Job.Register` (`src/lake/Lake/Build/Job/Register.lean`): renewing
-//! jobs and registering them with the build (`BuildContext.registeredJobs`, field 4: an
+//! jobs and registering them with the build (`BuildContext.registeredJobs`, field 3: an
 //! `IO.Ref (Array OpaqueJob)`), and `ensureJob`, which turns a `FetchM` failure into a failed job.
 //!
 //! `FetchM` ports take the index build function, the current package, the call stack, the store
@@ -44,7 +44,6 @@ pub fn job_state_renew(s: Obj) -> Obj {
         Nat::from_u64(0).into_obj(),
         0,
         false,
-        false,
     )
 }
 
@@ -83,7 +82,7 @@ fn register(ctx: &Obj, caption: LString, job: Obj, optional: bool) -> Obj {
     )
     .u8(0, u8::from(optional))
     .finish();
-    let jobs = ctx.ctor().expect("a BuildContext").field(4);
+    let jobs = ctx.ctor().expect("a BuildContext").field(3);
     let arr = st_ref_take_r(jobs);
     let arr = LArray::<Obj>::from_obj(arr).push(job.clone());
     let _ = st_ref_put_r(jobs, arr.into_obj());
@@ -181,7 +180,6 @@ fn ensure(kind: Obj, log: Obj, run: impl FnOnce(Obj) -> Obj) -> (Obj, Obj) {
             crate::build::trace::build_trace_nil(LString::new("<nil>")),
             Nat::from_u64(0).into_obj(),
             0,
-            false,
             false,
         );
         let task = lean_obj::LTask::pure(eresult(1, Nat::from_u64(0).into_obj(), s)).into_obj();
@@ -330,7 +328,7 @@ pub fn register_job_m(
     let s = lean_obj::Shared::new;
     let (js, bs, ps, ls) = (s(job), s(bind.clone()), s(pure), s(lift.into_obj()));
     let k = Closure::from_fn(1, move |args| {
-        let jobs = args[0].ctor().expect("a BuildContext").field(4).clone();
+        let jobs = args[0].ctor().expect("a BuildContext").field(3).clone();
         let j = s(js.get().clone());
         let push = Closure::from_fn(1, move |a| {
             lean_obj::LArray::<Obj>::from_obj(a[0].clone())

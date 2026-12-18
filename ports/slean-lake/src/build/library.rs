@@ -269,7 +269,7 @@ struct FCx<'a> {
 
 /// `recCollectLocalModules.go root col viaImport`: the root's local imports first (depth first,
 /// in import order), then the root. A root whose imports failed marks the collection and is kept
-/// only when not reached by an import. A canceled imports job cancels the walk.
+/// only when not reached by an import.
 fn collect_go(
     c: &FCx<'_>,
     lib_name: &Obj,
@@ -291,14 +291,10 @@ fn collect_go(
         log,
     );
     let (job, log) = parts(r)?;
-    // `waitUnlessCanceled?` lifted into `FetchM`: a canceled job fails the fetch.
+    // `wait?`: a failed job's log is discarded.
     let res = crate::build::job_monad::wait(job);
     let rc = res.ctor().expect("a JobResult");
     if rc.tag() != 0 {
-        if crate::build::job_basic::job_result_is_canceled(&res) {
-            let pos = crate::util::log::log_size(&log).into_obj();
-            return Err(Obj::new_ctor(1, [pos, log], 0).finish());
-        }
         col.has_errors = true;
         if !via_import {
             col.mods.push(root.clone());
@@ -380,7 +376,6 @@ fn job_pure_anon(a: Obj) -> Obj {
         crate::build::trace::build_trace_nil(LString::new("<nil>")),
         lean_obj::Nat::from_u64(0).into_obj(),
         0,
-        false,
         false,
     );
     let task = lean_obj::LTask::pure(eresult(0, a, s)).into_obj();
@@ -477,7 +472,7 @@ pub fn lean_lib_rec_build_static(
         .field(0)
         .ctor()
         .expect("a BuildConfig")
-        .u8(4)
+        .u8(3)
         == 2;
     let suffix = match (verbose, should_export) {
         (false, _) => "",

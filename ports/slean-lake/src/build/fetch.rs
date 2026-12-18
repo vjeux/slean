@@ -357,7 +357,6 @@ fn job_pure(kind: Obj, a: Obj) -> Obj {
         Nat::from_u64(0).into_obj(),
         0,
         false,
-        false,
     );
     let task = lean_obj::LTask::pure(eresult(0, a, s)).into_obj();
     Obj::new_ctor(0, [task, kind, LString::new("").into_obj()], 1)

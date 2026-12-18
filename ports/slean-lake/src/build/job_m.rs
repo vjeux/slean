@@ -3,8 +3,8 @@
 //! arguments, the index build function, the current package, the call stack, the build store and
 //! the build context, then the job state, and returns `EResult Log.Pos JobState α` (constructor
 //! 0 `ok a s`, 1 `error pos s`). A `JobState` holds its log, trace and build time (fields 0–2)
-//! and the `action`, `wantsRebuild` and `canceled` bytes; a `BuildContext` its `BuildConfig`
-//! (0: `oldMode`, `trustHash`, `noBuild` the first scalar bytes after 5 objects), its
+//! and the `action` and `wantsRebuild` bytes; a `BuildContext` its `BuildConfig`
+//! (0: `oldMode`, `trustHash`, `noBuild` the first scalar bytes after 4 objects), its
 //! `Context` (1: the workspace, whose field 2 is the Lake cache) and `leanTrace` (2).
 
 #![forbid(unsafe_code)]
@@ -38,7 +38,6 @@ pub(crate) struct JobM<'a> {
     build_time: Obj,
     action: u8,
     wants_rebuild: u8,
-    canceled: u8,
 }
 
 fn field(o: &Obj, i: usize) -> &Obj {
@@ -66,17 +65,15 @@ impl<'a> JobM<'a> {
             build_time: c.field(2).clone(),
             action: c.u8(0),
             wants_rebuild: c.u8(1),
-            canceled: c.u8(2),
         }
     }
 
     fn take_state(&mut self) -> Obj {
         let log = self.log.take();
         let fields = [log, self.trace.clone(), self.build_time.clone()];
-        Obj::new_ctor(0, fields, 3)
+        Obj::new_ctor(0, fields, 2)
             .u8(0, self.action)
             .u8(1, self.wants_rebuild)
-            .u8(2, self.canceled)
             .finish()
     }
 
@@ -85,7 +82,7 @@ impl<'a> JobM<'a> {
         self.log = Log::of(c.field(0).clone());
         self.trace = c.field(1).clone();
         self.build_time = c.field(2).clone();
-        (self.action, self.wants_rebuild, self.canceled) = (c.u8(0), c.u8(1), c.u8(2));
+        (self.action, self.wants_rebuild) = (c.u8(0), c.u8(1));
     }
 
     /// The compiled result.
@@ -187,11 +184,6 @@ impl<'a> JobM<'a> {
     pub(crate) fn add_build_time(&mut self, ms: u64) {
         let t = Nat::cast_ref(&self.build_time).clone();
         self.build_time = t.add(&Nat::from_u64(ms)).into_obj();
-    }
-
-    /// `modify fun s => {s with canceled := true}`.
-    pub(crate) fn set_canceled(&mut self) {
-        self.canceled = 1;
     }
 }
 

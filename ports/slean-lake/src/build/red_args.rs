@@ -358,12 +358,6 @@ pub fn config_target_key(t: &Obj) -> Obj {
     infos::config_target_key(Name::cast_ref(&z), t)
 }
 
-/// `Lake.JobResult.isCanceled._redArg`.
-#[lean_obj::lean_export("Lake.JobResult.isCanceled._redArg", boxed)]
-pub fn job_result_is_canceled(r: &Obj) -> u8 {
-    u8::from(job_basic::job_result_is_canceled(r))
-}
-
 /// `Lake.Job.cast._redArg`.
 #[lean_obj::lean_export("Lake.Job.cast._redArg", boxed)]
 pub fn job_cast(j: &Obj) -> Obj {
@@ -704,12 +698,6 @@ pub fn of_build(to_json: Obj, dep_trace: &Obj, outputs: Obj, log: Obj) -> Obj {
 pub fn write_build_trace(to_json: Obj, path: Obj, dep_trace: &Obj, outputs: Obj, log: Obj) -> Obj {
     let r = common::write_build_trace(to_json, FilePath::from_obj(path), dep_trace, outputs, log);
     lean_obj::closure::est_out(r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj()))
-}
-
-/// `Lake.Internal.getOutputsRef?._redArg`.
-#[lean_obj::lean_export("Lake.Internal.getOutputsRef?._redArg")]
-pub fn get_outputs_ref_q(functor: Obj, inst: Obj, p: Obj) -> Obj {
-    common::get_outputs_ref_q(functor, inst, p)
 }
 
 /// `Lake.SavedTrace.replayOrFetchIfUpToDate._redArg` (no readers).

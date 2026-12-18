@@ -30,7 +30,6 @@ fn job_pure(a: Obj) -> Obj {
         Nat::from_u64(0).into_obj(),
         0,
         false,
-        false,
     );
     let task = lean_obj::LTask::pure(eresult(0, a, s)).into_obj();
     Obj::new_ctor(0, [task, Obj::boxed(0), LString::new("").into_obj()], 1)
@@ -242,9 +241,9 @@ fn lake_env(ctx: &Obj) -> Obj {
     field(field(ctx, 1), 0).clone()
 }
 
-/// `getIsVerbose`: the build configuration's verbosity byte (offset 4) is `verbose` (2).
+/// `getIsVerbose`: the build configuration's verbosity byte (offset 3) is `verbose` (2).
 fn is_verbose(ctx: &Obj) -> bool {
-    field(ctx, 0).ctor().expect("a BuildConfig").u8(4) == 2
+    field(ctx, 0).ctor().expect("a BuildConfig").u8(3) == 2
 }
 
 lean_obj::global! {
@@ -322,7 +321,6 @@ pub fn package_maybe_fetch_build_cache(
             crate::build::trace::build_trace_nil(LString::new("<nil>")),
             Nat::from_u64(0).into_obj(),
             0,
-            false,
             false,
         );
         let task = lean_obj::LTask::pure(eresult(0, Obj::boxed(1), s)).into_obj();

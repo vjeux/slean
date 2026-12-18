@@ -108,7 +108,6 @@ fn default_state() -> Obj {
         Nat::from_u64(0).into_obj(),
         0,
         false,
-        false,
     )
 }
 
@@ -456,7 +455,6 @@ fn archived_lib_job(
         trace,
         Nat::from_u64(0).into_obj(),
         0,
-        false,
         false,
     );
     let r = Obj::new_ctor(0, [lib, st], 0).finish();
@@ -1706,9 +1704,9 @@ fn pre_setup_body(
         jm.ctx,
         &mut jm.log,
     )?;
-    // `(← getLeanOptOverrides).find? mod.pkg.baseName |>.getD {}` (BuildConfig field 3).
+    // `(← getLeanOptOverrides).find? mod.pkg.baseName |>.getD {}` (BuildConfig field 2).
     let p = field(field(m, 0), 0);
-    let overrides = field(field(jm.ctx, 0), 3);
+    let overrides = field(field(jm.ctx, 0), 2);
     let base = Name::cast_ref(field(p, 1));
     let extra = slean_rt::containers::tree_map::raw::get_entry(
         &|a: &Obj, b: &Obj| {
@@ -2649,7 +2647,6 @@ pub fn module_compute_artifacts(
         nil_t("<nil>"),
         Nat::from_u64(0).into_obj(),
         0,
-        false,
         false,
     );
     let mut jm = crate::build::job_m::JobM::of(fetch, pkg, stack, store, ctx, st);
@@ -3632,29 +3629,27 @@ lean_obj::global! {
     pub static DATA_KIND_FILE_PATH_MI: Obj = "l_Lake_instDataKindFilePath";
 }
 
-/// `recBuildLean.trackOutputsIfEnabled arts`: when the package's outputs are tracked, its
-/// archive (computed if present, else packed) recorded under the job's input hash.
+/// `recBuildLean.trackOutputsIfEnabled arts`: for a module of the root package when outputs are
+/// tracked (`BuildContext.outputsRef?`, field 4), its archive recorded under the job's input
+/// hash: the archive it has (as platform-dependent, `insert`'s default), else the one computed
+/// (if present) or packed (under the module's `platformIndependent`).
 fn track_outputs(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
     arts: Obj,
 ) -> Result<Obj, crate::util::elog::Failed> {
     let p = field(field(m, 0), 0).clone();
-    let ctx = jm.ctx.ctor().expect("a BuildContext");
-    let outputs_idx = Nat::cast_ref(field(ctx.field(0), 2)).clone();
-    if Nat::cast_ref(field(&p, 0)).clone() != outputs_idx {
+    if !crate::config::package::is_root(&p) {
         return Ok(arts);
     }
-    let Some(r) = LOption::<Obj>::cast_ref(ctx.field(5)).get().cloned() else {
+    let ctx = jm.ctx.ctor().expect("a BuildContext");
+    let Some(r) = LOption::<Obj>::cast_ref(ctx.field(4)).get().cloned() else {
         return Ok(arts);
     };
     let input_hash = crate::build::trace::fields(jm.trace()).3;
     use lean_types::containers::BoxedApi;
-    let pi = crate::config::module::module_platform_independent(m)
-        .get()
-        .is_some_and(|b| b.get());
-    let (ltar, arts) = match some_art(field(&arts, 8)) {
-        Some(l) => (l, arts),
+    let (ltar, pi, arts) = match some_art(field(&arts, 8)) {
+        Some(l) => (l, false, arts),
         None => {
             let ltar_file = crate::config::module::module_ltar_file(m.clone());
             let l = if slean_init::system::init::system::io::path_exists(&ltar_file) {
@@ -3667,11 +3662,14 @@ fn track_outputs(
             } else {
                 pack_ltar_in(jm, m, arts.clone())?
             };
+            let pi = crate::config::module::module_platform_independent(m)
+                .get()
+                .is_some_and(|b| b.get());
             let mut a = arts;
             a.make_mut()
                 .expect("a ModuleOutputArtifacts")
                 .set(8, LOption::some(l.clone()).into_obj());
-            (l, a)
+            (l, pi, a)
         }
     };
     let descr = crate::config::artifact::artifact_descr_to_json(field(&ltar, 0).clone());
@@ -3715,7 +3713,7 @@ fn lean_include_dir(ctx: &Obj, p: &Obj, log: Obj) -> Result<(Obj, Obj), Obj> {
 }
 
 fn is_verbose_ctx(ctx: &Obj) -> bool {
-    field(ctx, 0).ctor().expect("a BuildConfig").u8(4) == 2
+    field(ctx, 0).ctor().expect("a BuildConfig").u8(3) == 2
 }
 
 /// `recBuildLeanCToOExport` / `recBuildLeanCToONoExport`: in the module's package, its C file
@@ -3883,19 +3881,11 @@ pub fn module_rec_build_lean_bc_to_o(
 
 // ----- Link information (`recComputeModuleLinkInfo`) and module dynlibs (`recBuildDynlib`).
 
-/// `(job).waitUnlessCanceled?` lifted into `FetchM`: the value; `Err(None)` for a failed job; a
-/// canceled one fails the fetch at the log's end (`cancelJob`).
-fn wait_unless_canceled(job: Obj, log: Obj) -> Result<(Option<Obj>, Obj), Obj> {
+/// `let .ok a _ ← job.wait`: the value of an `ok` result, `None` for an `error` one.
+fn wait_ok(job: Obj) -> Option<Obj> {
     let res = crate::build::job_monad::wait(job);
     let c = res.ctor().expect("a JobResult");
-    if c.tag() == 0 {
-        return Ok((Some(c.field(0).clone()), log));
-    }
-    if crate::build::job_basic::job_result_is_canceled(&res) {
-        let pos = crate::util::log::log_size(&log).into_obj();
-        return Err(Obj::new_ctor(1, [pos, log], 0).finish());
-    }
-    Ok((None, log))
+    (c.tag() == 0).then(|| c.field(0).clone())
 }
 
 /// `recComputeModuleLinkInfo root shouldExport`: the native objects of the root and its
@@ -3980,9 +3970,8 @@ pub fn rec_compute_module_link_info(
         let mut obj_jobs = Vec::new();
         let mut lib_jobs = Vec::new();
         let log = facet_jobs(&root, log, &mut obj_jobs)?;
-        let (tj, log) = fetch_j(infos::trans_imports(root.clone()), log)?;
-        let (imports, mut log) = wait_unless_canceled(tj, log)?;
-        let Some(imports) = imports else {
+        let (tj, mut log) = fetch_j(infos::trans_imports(root.clone()), log)?;
+        let Some(imports) = wait_ok(tj) else {
             let mut l = crate::util::elog::Log::of(log);
             let f = l.error(&format!(
                 "bad imports (see the '{}' job for details)",

@@ -1,5 +1,5 @@
 //! Port of Lake's `Lake.Build.Job.Monad` (`src/lake/Lake/Build/Job/Monad.lean`), its `JobM`
-//! state operations and monad lifts: the job's action and trace, cancellation, and running
+//! state operations and monad lifts: the job's action and trace, and running
 //! `FetchM`, `SpawnM` and `JobM` actions inside one another. The job combinators (`async`,
 //! `sync`, `mapM`, `bindM`, `mix`, `collect*`, ...) stay compiled.
 //!
@@ -185,22 +185,6 @@ pub fn add_sub_trace(
     m.finish(r)
 }
 
-/// `Lake.Job.cancelJob`: the job marked canceled, then `failure` (at the log's end).
-#[lean_obj::lean_export("Lake.Job.cancelJob", erased = [0], world, boxed, red_arg(x6, void), red_arg_boxed)]
-pub fn cancel_job(
-    fetch: &Obj,
-    pkg: &LOption<Obj>,
-    stack: &Obj,
-    store: &Store,
-    ctx: &Obj,
-    state: Obj,
-) -> Obj {
-    let mut m = JobM::of(fetch, pkg, stack, store, ctx, state);
-    m.set_canceled();
-    let pos = m.log.pos();
-    m.finish(Err(crate::util::elog::Failed(pos)))
-}
-
 /// An `EResult` (`ok` 0 or `error` 1) of a value or position and a state.
 fn eresult(tag: u8, a: Obj, s: Obj) -> Obj {
     Obj::new_ctor(tag, [a, s], 0).finish()
@@ -258,7 +242,6 @@ pub fn run_job_m(
         crate::build::trace::build_trace_nil(LString::new("<nil>")),
         Nat::from_u64(0).into_obj(),
         0,
-        false,
         false,
     );
     let args = vec![
@@ -544,7 +527,6 @@ fn trace_root(a: Obj, caption: LString) -> Obj {
         Nat::from_u64(0).into_obj(),
         0,
         false,
-        false,
     );
     let task = lean_obj::LTask::pure(eresult(0, a, s));
     job_of_task(task.into_obj(), Obj::boxed(0))
@@ -671,8 +653,7 @@ pub fn wait(j: Obj) -> Obj {
 }
 
 // ----- Spawning jobs and continuing them: `sync`, `async`, `mapM`, `bindM`, with
-// `withLoggedIO` (a job's standard output and error captured into its log), cancellation and
-// waiting.
+// `withLoggedIO` (a job's standard output and error captured into its log), and waiting.
 
 lean_obj::import! {
     /// `ST.Prim.Ref.get`.
@@ -715,19 +696,6 @@ impl Ctx {
         ];
         Closure::cast_ref(act).apply(args)
     }
-
-    /// Whether the build's cancellation token (`BuildContext.cancelTk?`, field 6) is set
-    /// (`CancelToken.isSet`: its flag, field 1, an `IO.Ref Bool`).
-    fn canceled(&self) -> bool {
-        let tk = self.ctx.get().ctor().expect("a BuildContext").field(6);
-        match tk.ctor() {
-            Some(some) => {
-                let tk = some.field(0);
-                st_ref_get_j(tk.ctor().expect("a CancelToken").field(1)).unbox() == Some(1)
-            }
-            None => false,
-        }
-    }
 }
 
 /// A default `JobState` (`{}`).
@@ -737,7 +705,6 @@ fn default_state() -> Obj {
         crate::build::trace::build_trace_nil(LString::new("<nil>")),
         Nat::from_u64(0).into_obj(),
         0,
-        false,
         false,
     )
 }
@@ -853,24 +820,6 @@ pub fn job_async(
     job_with(task.into_obj(), kind, caption.into_obj())
 }
 
-/// `_private.Lake.Build.Job.Monad.0.Lake.Job.canceledResult s`: an error at the log's end, with
-/// the `canceled after earlier build failure` trace entry and the canceled flag.
-#[lean_obj::lean_export("_private.Lake.Build.Job.Monad.0.Lake.Job.canceledResult", erased = [0], red_arg(x1))]
-pub fn canceled_result(s: Obj) -> Obj {
-    let pos = s.ctor().expect("a JobState").field(0).clone();
-    let pos = Nat::from_u64(LArray::<Obj>::cast_ref(&pos).len() as u64).into_obj();
-    let entry = Obj::new_ctor(
-        0,
-        [LString::new("canceled after earlier build failure").into_obj()],
-        1,
-    )
-    .u8(0, 0)
-    .finish();
-    let mut s = crate::build::job_basic::job_state_log_entry(entry, s);
-    s.make_mut().expect("a JobState").set_u8(2, 1);
-    eresult(1, pos, s)
-}
-
 /// `{self with task, kind}` (`Job.bindTask`).
 fn with_task(j: &Obj, task: Obj, kind: Obj) -> Obj {
     let c = j.ctor().expect("a Job");
@@ -886,7 +835,7 @@ fn mixed_state(trace: &Obj, s: Obj) -> Obj {
 }
 
 /// `Lake.Job.mapM self f prio sync`: `f` on the job's value, in a task once it has finished
-/// (an error passes through; a set cancellation token cancels the continuation).
+/// (an error passes through).
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lake.Job.mapM", erased = [0, 1], world, boxed, red_arg(x2, x3, x4, x5, x6, x7, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn map_m(
@@ -909,9 +858,6 @@ pub fn map_m(
         let (tag, a, s) = result_parts(&args[0]);
         if tag != 0 {
             return args[0].clone();
-        }
-        if c.canceled() {
-            return canceled_result(s);
         }
         let s = mixed_state(trace.get(), s);
         let act = Closure::cast_ref(f.get()).apply1(a);
@@ -948,9 +894,6 @@ pub fn bind_m(
         let (tag, a, sa) = result_parts(&args[0]);
         if tag != 0 {
             return lean_obj::LTask::pure(args[0].clone()).into_obj();
-        }
-        if c.canceled() {
-            return lean_obj::LTask::pure(canceled_result(sa)).into_obj();
         }
         let sa = mixed_state(trace.get(), sa);
         let act = Closure::cast_ref(f.get()).apply1(a);
@@ -998,32 +941,6 @@ pub fn job_await(j: Obj, log: Obj) -> Obj {
         let n = Nat::cast_ref(&a).to_u64().unwrap_or(0) as usize;
         log.finish(Err(crate::util::elog::Failed(n)))
     }
-}
-
-/// `Lake.Job.waitUnlessCanceled? self`: the job's value, `none` if it failed, or (if it was
-/// canceled) the current job canceled too.
-#[lean_obj::lean_export("Lake.Job.waitUnlessCanceled?", erased = [0], world, boxed, red_arg(x1, x7, void), red_arg_boxed)]
-pub fn wait_unless_canceled_q(
-    j: Obj,
-    fetch: &Obj,
-    pkg: &LOption<Obj>,
-    stack: &Obj,
-    store: &Store,
-    ctx: &Obj,
-    state: Obj,
-) -> Obj {
-    let mut m = JobM::of(fetch, pkg, stack, store, ctx, state);
-    let r = wait(j);
-    let (tag, a, s) = result_parts(&r);
-    if tag == 0 {
-        return m.finish(Ok(LOption::some(a).into_obj()));
-    }
-    if s.ctor().expect("a JobState").u8(2) != 0 {
-        m.set_canceled();
-        let pos = m.log.pos();
-        return m.finish(Err(crate::util::elog::Failed(pos)));
-    }
-    m.finish(Ok(LOption::<Obj>::none().into_obj()))
 }
 
 // ----- Input file and directory jobs (`Lake.Build.Common`): a file's trace (its path, content
@@ -1450,7 +1367,6 @@ pub fn job_pure(kind: Obj, a: Obj, log: Obj, caption: LString) -> Obj {
         Nat::from_u64(0).into_obj(),
         0,
         false,
-        false,
     );
     let r = Obj::new_ctor(0, [a, st], 0).finish();
     crate::build::job_basic::of_task(kind, lean_obj::LTask::pure(r).into_obj(), caption)
@@ -1465,7 +1381,6 @@ pub fn job_trace_root(a: Obj, caption: LString) -> Obj {
         crate::build::trace::build_trace_nil(caption),
         Nat::from_u64(0).into_obj(),
         0,
-        false,
         false,
     );
     let r = Obj::new_ctor(0, [a, st], 0).finish();
@@ -1621,7 +1536,6 @@ mod tests {
             Nat::from_u64(0).into_obj(),
             0,
             false,
-            false,
         );
         job_of_task(
             lean_obj::LTask::pure(eresult(0, value, s)).into_obj(),
@@ -1664,7 +1578,6 @@ mod tests {
             crate::build::trace::build_trace_nil(LString::new("bad")),
             Nat::from_u64(0).into_obj(),
             0,
-            false,
             false,
         );
         let bad = job_of_task(

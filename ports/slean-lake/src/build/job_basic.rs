@@ -3,8 +3,8 @@
 //! combinators (`mapResult`, `mapOk`, `map`) and the derived instances stay compiled.
 //!
 //! A `JobAction` is a byte (`unknown` 0, `reuse` 1, `replay` 2, `unpack` 3, `fetch` 4, `build`
-//! 5). A `JobState` holds its log, trace and build time, then the bytes `action`,
-//! `wantsRebuild` and `canceled`. A `JobResult` is an `EResult Log.Pos JobState`: `ok` (tag 0)
+//! 5). A `JobState` holds its log, trace and build time, then the bytes `action` and
+//! `wantsRebuild`. A `JobResult` is an `EResult Log.Pos JobState`: `ok` (tag 0)
 //! or `error` (tag 1) of a value and the state. A `Job` holds its task, data kind and caption,
 //! then the byte `optional`.
 
@@ -53,27 +53,25 @@ pub(crate) fn job_state(
     build_time: Obj,
     action: u8,
     wants_rebuild: bool,
-    canceled: bool,
 ) -> Obj {
-    Obj::new_ctor(0, [log, trace, build_time], 3)
+    Obj::new_ctor(0, [log, trace, build_time], 2)
         .u8(0, action)
         .u8(1, u8::from(wants_rebuild))
-        .u8(2, u8::from(canceled))
         .finish()
 }
 
-/// A job state's bytes: `action`, `wantsRebuild`, `canceled`.
-pub(crate) fn state_flags(s: &Obj) -> (u8, bool, bool) {
+/// A job state's bytes: `action`, `wantsRebuild`.
+pub(crate) fn state_flags(s: &Obj) -> (u8, bool) {
     let c = s.ctor().expect("a JobState");
-    (c.u8(0), c.u8(1) != 0, c.u8(2) != 0)
+    (c.u8(0), c.u8(1) != 0)
 }
 
-/// `Lake.JobState.merge a b`: both logs, the larger action, either flag, the mixed trace and
-/// the total build time.
+/// `Lake.JobState.merge a b`: both logs, the larger action, either `wantsRebuild`, the mixed
+/// trace and the total build time.
 #[lean_obj::lean_export("Lake.JobState.merge")]
 pub fn job_state_merge(a: Obj, b: Obj) -> Obj {
-    let (aa, aw, ac) = state_flags(&a);
-    let (ba, bw, bc) = state_flags(&b);
+    let (aa, aw) = state_flags(&a);
+    let (ba, bw) = state_flags(&b);
     let time = Nat::cast_ref(field(&a, 2)).add(Nat::cast_ref(field(&b, 2)));
     // `a`'s log and trace moved out when `a` is exclusive, so that appending to them does not
     // copy them (Lean's compiled `merge` reuses `a`'s fields the same way).
@@ -85,27 +83,13 @@ pub fn job_state_merge(a: Obj, b: Obj) -> Obj {
     drop(a);
     let log = crate::util::log::log_append(a_log, field(&b, 0));
     let trace = crate::build::trace::build_trace_mix(a_trace, field(&b, 1).clone());
-    job_state(
-        log.into_obj(),
-        trace,
-        time.into_obj(),
-        aa.max(ba),
-        aw || bw,
-        ac || bc,
-    )
+    job_state(log.into_obj(), trace, time.into_obj(), aa.max(ba), aw || bw)
 }
 
 /// The state with its log replaced.
 pub(crate) fn with_log(s: &Obj, log: Obj) -> Obj {
-    let (action, wants, canceled) = state_flags(s);
-    job_state(
-        log,
-        field(s, 1).clone(),
-        field(s, 2).clone(),
-        action,
-        wants,
-        canceled,
-    )
+    let (action, wants) = state_flags(s);
+    job_state(log, field(s, 1).clone(), field(s, 2).clone(), action, wants)
 }
 
 /// `Lake.JobState.logEntry e s`: the entry pushed on the state's log.
@@ -130,13 +114,6 @@ pub fn job_result_prepend_log(log: Obj, r: Obj) -> Obj {
         let pos = Nat::from_u64(size as u64).add(Nat::cast_ref(c.field(0)));
         Obj::new_ctor(1, [pos.into_obj(), s], 0).finish()
     }
-}
-
-/// `Lake.JobResult.isCanceled`: an error whose state was canceled.
-#[lean_obj::lean_export("Lake.JobResult.isCanceled", erased = [0], boxed)]
-pub fn job_result_is_canceled(r: &Obj) -> bool {
-    let c = r.ctor().expect("a JobResult");
-    c.tag() == 1 && state_flags(c.field(1)).2
 }
 
 /// A `Job` object.
@@ -196,7 +173,6 @@ fn empty_state(log: Obj) -> Obj {
         Nat::from_u64(0).into_obj(),
         0,
         false,
-        false,
     )
 }
 
@@ -227,7 +203,6 @@ pub fn nil(trace_caption: LString) -> Obj {
         crate::build::trace::build_trace_nil(trace_caption),
         Nat::from_u64(0).into_obj(),
         0,
-        false,
         false,
     );
     let r = Obj::new_ctor(0, [Obj::boxed(0), s], 0).finish();
