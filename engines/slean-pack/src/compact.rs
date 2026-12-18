@@ -569,20 +569,9 @@ fn decode_levels(s: &[Vec<u8>], rows: u64) -> Result<Vec<Option<LevelView>>> {
     Ok(out)
 }
 
-/// The expression streams' indexes.
-const E_TAG: usize = 0;
-const E_SELF: usize = 1;
-const E_NAME: usize = 2;
-const E_LEVEL: usize = 3;
-const E_LIST: usize = 4;
-const E_STR: usize = 5;
-const E_NAT: usize = 6;
-const E_MDATA: usize = 7;
-const E_FVAR: usize = 8;
-const E_SCALAR: usize = 9;
-/// Holes: their ids (rare; kept apart so that the tag stream has no hole tag).
-const E_HOLE: usize = 10;
-
+/// The expression streams, in order: tags, child expressions, names, levels, level lists,
+/// strings, big naturals, metadata, free variables, scalars, and the holes' ids (rare; kept apart
+/// so that the tag stream needs no hole tag but 0xff).
 fn encode_exprs(b: &[u8], rows: u64) -> Result<Vec<Vec<u8>>> {
     let n = rows24(b, rows, "exprs")?;
     let mut tags = Vec::with_capacity(n);
@@ -846,30 +835,41 @@ struct Derived {
     lists: Vec<(u64, u8)>,
     syntaxes: Vec<u64>,
     mdatas: Vec<u64>,
-    exprs: Vec<ExprNode>,
 }
 
-impl NodeEnv for Derived {
-    fn e(&self, e: ExprId) -> &ExprNode {
-        &self.exprs[e.0 as usize]
+/// The derived pass's environment for expression `i`: the side tables' hashes, and the
+/// expression rows written before it, read back by value (no second copy of the nodes).
+struct ExprEnv<'a> {
+    d: &'a Derived,
+    rows: &'a [u8],
+    /// What a hole reads as: no live row refers to one (a reference to one fails the id check).
+    hole: ExprNode,
+}
+
+impl NodeEnv for ExprEnv<'_> {
+    #[inline]
+    fn e(&self, e: ExprId) -> ExprNode {
+        let o = e.0 as usize * ROW;
+        let r: &[u8; ROW] = self.rows[o..o + ROW].try_into().expect("24 bytes");
+        ExprNode::from_le_bytes(r).unwrap_or(self.hole)
     }
     fn name_hash(&self, n: NameId) -> u64 {
-        self.names[n.0 as usize].hash()
+        self.d.names[n.0 as usize].hash()
     }
     fn level_info(&self, l: LevelId) -> (u64, u8) {
-        self.levels[l.0 as usize]
+        self.d.levels[l.0 as usize]
     }
     fn levels_info(&self, ls: LevelsId) -> (u64, u8) {
-        self.lists[ls.0 as usize]
+        self.d.lists[ls.0 as usize]
     }
     fn str_hash(&self, s: StrId) -> u64 {
-        self.strs[s.0 as usize]
+        self.d.strs[s.0 as usize]
     }
     fn nat_hash(&self, n: NatId) -> u64 {
-        self.nats[n.0 as usize]
+        self.d.nats[n.0 as usize]
     }
     fn mdata_hash(&self, m: MDataId) -> u64 {
-        self.mdatas[m.0 as usize]
+        self.d.mdatas[m.0 as usize]
     }
 }
 
@@ -898,10 +898,10 @@ fn check(id: u32, len: usize, what: &str, at: usize) -> Result<()> {
     }
 }
 
-fn check_expr_refs(v: &ExprView, i: usize, d: &Derived, counts: [usize; 6]) -> Result<()> {
+fn check_expr_refs(v: &ExprView, i: usize, counts: [usize; 6]) -> Result<()> {
     let [names, levels, lists, strs, nats, mdatas] = counts;
     let e = |x: ExprId| {
-        if (x.0 as usize) < i && d.exprs.len() == i {
+        if (x.0 as usize) < i {
             Ok(())
         } else {
             Err(corrupt(format!("expr {i}: a child {} not before it", x.0)))
@@ -1142,28 +1142,51 @@ struct ExprCursor<'s> {
 }
 
 impl<'s> ExprCursor<'s> {
-    fn new(s: &'s [Vec<u8>], rows: u64) -> Result<ExprCursor<'s>> {
+    /// The cursor over `s`, the expression streams: each byte-plane stream is freed once its
+    /// words are read out of it (an unpack's peak holds each once).
+    fn new(s: &'s mut [Vec<u8>], rows: u64) -> Result<ExprCursor<'s>> {
         let n = usize::try_from(rows).map_err(|_| corrupt("exprs: rows past memory"))?;
-        if s[E_TAG].len() != n {
+        let [
+            tags,
+            selfr,
+            name,
+            level,
+            list,
+            strs,
+            nat,
+            mdata,
+            fvar,
+            scal,
+            holes,
+        ] = s
+        else {
+            return Err(corrupt("exprs: streams"));
+        };
+        if tags.len() != n {
             return Err(corrupt("exprs: tags"));
         }
-        let mut holes = Reader::new(&s[E_HOLE], "expr holes");
-        let next_hole = if s[E_HOLE].is_empty() {
+        let planes = |v: &mut Vec<u8>, what: &'static str| -> Result<Planes> {
+            let p = Planes::new(v, what)?;
+            *v = Vec::new();
+            Ok(p)
+        };
+        let mut holes = Reader::new(&holes[..], "expr holes");
+        let next_hole = if holes.b.is_empty() {
             u64::MAX
         } else {
             holes.var()?
         };
         Ok(ExprCursor {
-            tags: &s[E_TAG],
-            selfr: Planes::new(&s[E_SELF], "expr children")?,
-            name: Planes::new(&s[E_NAME], "expr names")?,
-            level: Planes::new(&s[E_LEVEL], "expr levels")?,
-            list: Planes::new(&s[E_LIST], "expr level lists")?,
-            strs: Planes::new(&s[E_STR], "expr strings")?,
-            nat: Planes::new(&s[E_NAT], "expr naturals")?,
-            mdata: Planes::new(&s[E_MDATA], "expr metadata")?,
-            fvar: Planes::new(&s[E_FVAR], "expr free variables")?,
-            scal: Reader::new(&s[E_SCALAR], "expr scalars"),
+            selfr: planes(selfr, "expr children")?,
+            name: planes(name, "expr names")?,
+            level: planes(level, "expr levels")?,
+            list: planes(list, "expr level lists")?,
+            strs: planes(strs, "expr strings")?,
+            nat: planes(nat, "expr naturals")?,
+            mdata: planes(mdata, "expr metadata")?,
+            fvar: planes(fvar, "expr free variables")?,
+            tags: &tags[..],
+            scal: Reader::new(&scal[..], "expr scalars"),
             holes,
             next_hole,
         })
@@ -1451,7 +1474,12 @@ impl Side {
 /// The raw pack a compact pack `b` encodes, written in place (its header, its directory, each
 /// section rebuilt where it goes), its content id checked.
 pub fn decode(b: &[u8]) -> Result<Vec<u8>> {
-    let pack = Pack::open_compact(Arc::new(b.to_vec()))?;
+    decode_owned(b.to_vec())
+}
+
+/// [`decode`] of compact bytes it owns (no copy of them).
+pub fn decode_owned(b: Vec<u8>) -> Result<Vec<u8>> {
+    let pack = Pack::open_compact(Arc::new(b))?;
     let mut lens = Vec::with_capacity(pack.sections.len());
     let mut total = 0u64;
     for s in &pack.sections {
@@ -1461,7 +1489,7 @@ pub fn decode(b: &[u8]) -> Result<Vec<u8>> {
             .ok_or_else(|| corrupt("raw sections past the size limit"))?;
         lens.push(s.logical as usize);
     }
-    let streams = unpack_sections(&pack)?;
+    let mut streams = unpack_sections(&pack)?;
     let (offsets, len) = write::layout(&lens);
     let entries = |hashes: Option<&[[u8; 32]]>| -> Vec<write::Entry> {
         pack.sections
@@ -1517,6 +1545,9 @@ pub fn decode(b: &[u8]) -> Result<Vec<u8>> {
                 &counts,
                 parts[ri].take().expect("a part"),
             )?;
+            // Each section's streams go once it is written (the unpack's peak holds less).
+            streams[vi] = Vec::new();
+            streams[ri] = Vec::new();
         } else if find(K::ValueRefs).is_some() {
             return Err(corrupt("value references without their values"));
         }
@@ -1539,6 +1570,9 @@ pub fn decode(b: &[u8]) -> Result<Vec<u8>> {
                     w.done()?;
                 }
             }
+            if !matches!(s.kind, K::Name | K::Level | K::Expr) {
+                streams[i] = Vec::new();
+            }
         }
     }
     let terms = (find(K::Name), find(K::Level), find(K::Expr));
@@ -1554,7 +1588,7 @@ pub fn decode(b: &[u8]) -> Result<Vec<u8>> {
         let mut parts = split_sections(&mut out, &offsets, &lens);
         derive(
             &pack,
-            &streams,
+            &mut streams,
             side,
             (ni, parts[ni].take().expect("a part")),
             (li, parts[li].take().expect("a part")),
@@ -1631,7 +1665,7 @@ fn split_sections<'a>(
 /// first from the structural fields and the side tables, each reference checked first.
 fn derive(
     pack: &Pack,
-    streams: &[Vec<Vec<u8>>],
+    streams: &mut [Vec<Vec<u8>>],
     side: Side,
     (ni, names_out): (usize, &mut [u8]),
     (li, levels_out): (usize, &mut [u8]),
@@ -1639,6 +1673,8 @@ fn derive(
 ) -> Result<()> {
     let names = decode_names(&streams[ni], pack.sections[ni].rows)?;
     let levels = decode_levels(&streams[li], pack.sections[li].rows)?;
+    streams[ni] = Vec::new();
+    streams[li] = Vec::new();
     let mut d = Derived {
         strs: side.strs,
         nats: side.nats,
@@ -1728,23 +1764,37 @@ fn derive(
         d.mdatas.len(),
     ];
     let rows = pack.sections[ei].rows;
-    let mut cur = ExprCursor::new(&streams[ei], rows)?;
-    let mut o = Out::new(exprs_out, "exprs");
-    d.exprs.reserve(rows as usize);
-    for i in 0..rows as usize {
+    let mut cur = ExprCursor::new(&mut streams[ei], rows)?;
+    let n = usize::try_from(rows).map_err(|_| corrupt("exprs: rows past memory"))?;
+    if n.checked_mul(ROW) != Some(exprs_out.len()) {
+        return Err(corrupt("exprs: rows are not the section's length"));
+    }
+    // A bound variable builds from no child: what a hole reads as.
+    let hole = ExprNode::build(
+        ExprView::BVar(0),
+        &ExprEnv {
+            d: &d,
+            rows: &[],
+            hole: ExprNode::from_le_bytes(&[1; ROW]).expect("a bound variable's row"),
+        },
+    );
+    for i in 0..n {
+        // The rows before `i` are read back as its children; row `i` is written.
+        let (done, rest) = exprs_out.split_at_mut(i * ROW);
+        let row = &mut rest[..ROW];
         let Some(v) = cur.next(i)? else {
-            o.row(HOLE)?;
-            // A placeholder: no live row refers to a hole (a reference to one fails the id check).
-            d.exprs.push(ExprNode::build(ExprView::BVar(0), &d));
+            row.copy_from_slice(&HOLE);
             continue;
         };
-        check_expr_refs(&v, i, &d, counts)?;
-        let e = ExprNode::build(v, &d);
-        o.row(e.to_le_bytes())?;
-        d.exprs.push(e);
+        check_expr_refs(&v, i, counts)?;
+        let env = ExprEnv {
+            d: &d,
+            rows: done,
+            hole,
+        };
+        row.copy_from_slice(&ExprNode::build(v, &env).to_le_bytes());
     }
-    cur.done()?;
-    o.done()
+    cur.done()
 }
 
 #[cfg(test)]

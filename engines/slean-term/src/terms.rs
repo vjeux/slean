@@ -318,8 +318,8 @@ pub(crate) struct Env<'a, T: ?Sized>(pub(crate) &'a T);
 
 impl<T: Terms + ?Sized> NodeEnv for Env<'_, T> {
     #[inline(always)]
-    fn e(&self, e: ExprId) -> &ExprNode {
-        self.0.expr(e)
+    fn e(&self, e: ExprId) -> ExprNode {
+        *self.0.expr(e)
     }
     #[inline(always)]
     fn name_hash(&self, n: NameId) -> u64 {

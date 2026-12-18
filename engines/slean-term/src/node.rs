@@ -511,8 +511,9 @@ const SEED_PROJ: u64 = 0xe0_000d;
 /// it is interned into, or a pack's unpack, which computes every derived field from the
 /// structural ones children first (spec 017 DEC-9).
 pub trait NodeEnv {
-    /// The node of an expression already built.
-    fn e(&self, e: ExprId) -> &ExprNode;
+    /// The node of an expression already built (by value: an unpack reads it back from the rows
+    /// it wrote rather than keep the nodes twice).
+    fn e(&self, e: ExprId) -> ExprNode;
     /// Lean's `Name.hash` of a name.
     fn name_hash(&self, n: NameId) -> u64;
     /// A level's hash and flags.
@@ -821,7 +822,7 @@ impl ExprNode {
             }
             ExprView::App(f, a) => return Self::build_app(f, a, env),
             ExprView::Lam(x, t, b, bi) | ExprView::Pi(x, t, b, bi) => {
-                let (nt, nb) = (env.e(t), env.e(b));
+                let (nt, nb) = (&env.e(t), &env.e(b));
                 let lam = matches!(v, ExprView::Lam(..));
                 n.kind = if lam { ExprKind::Lam } else { ExprKind::Pi };
                 n.bits = bi as u8;
@@ -837,7 +838,7 @@ impl ExprNode {
                 hh = hash::hash2(if lam { SEED_LAM } else { SEED_PI }, nt.hash(), nb.hash());
             }
             ExprView::Let(x, t, val, b, nondep) => {
-                let (nt, nv, nb) = (env.e(t), env.e(val), env.e(b));
+                let (nt, nv, nb) = (&env.e(t), &env.e(val), &env.e(b));
                 n.kind = ExprKind::Let;
                 n.bits = if nondep { BITS_NONDEP } else { 0 };
                 n.a = x.0;
@@ -866,7 +867,7 @@ impl ExprNode {
                 hh = hash::hash1(SEED_STR, env.str_hash(s));
             }
             ExprView::MData(m, e) => {
-                let ne = env.e(e);
+                let ne = &env.e(e);
                 n.kind = ExprKind::MData;
                 n.a = m.0;
                 n.b = e.0;
@@ -876,7 +877,7 @@ impl ExprNode {
                 hh = hash::hash2(SEED_MDATA, env.mdata_hash(m), ne.hash());
             }
             ExprView::Proj(s, i, e) => {
-                let ne = env.e(e);
+                let ne = &env.e(e);
                 n.kind = ExprKind::Proj;
                 n.a = s.0;
                 n.b = i;
@@ -894,7 +895,7 @@ impl ExprNode {
     /// [`ExprNode::build`] of an application (nine nodes in ten), without a view in between.
     #[inline(always)]
     pub(crate) fn build_app(f: ExprId, a: ExprId, env: &impl NodeEnv) -> ExprNode {
-        let (nf, na) = (env.e(f), env.e(a));
+        let (nf, na) = (&env.e(f), &env.e(a));
         let mut n = ExprNode {
             kind: ExprKind::App,
             a: f.0,
