@@ -253,14 +253,12 @@ pub fn check_deprecated_option<M: SetOptionM>(
     let Some(dep) = decl.deprecation_q().get() else {
         return Ok(());
     };
-    let new_name: Option<&Name> = dep.new_name_q().get();
-    let extra_msg = match (dep.text_q().get(), new_name) {
-        (Some(text), _) => m!(
+    let extra_msg = match dep.text_q().get() {
+        Some(text) => m!(
             ": ",
             crate::data::vocab::message_format::string_to_message_data_port(text.clone())
         ),
-        (None, Some(new_name)) => m!(": Use `", new_name, "` instead"),
-        (None, None) => m!(""),
+        None => m!(""),
     };
     m.log_warning(m!("`", option_name, "` has been deprecated", extra_msg))
 }

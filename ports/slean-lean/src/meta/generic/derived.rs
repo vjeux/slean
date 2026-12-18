@@ -8,22 +8,6 @@ use crate::data::derive_rt::{Rt, except};
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 
 lean_types::lean_items! {
-/// `Lean.Meta.instInhabitedCanUnfoldPredicateConfig.default`: a scalar constant.
-#[lean_obj::lean_export(
-    "Lean.Meta.instInhabitedCanUnfoldPredicateConfig.default",
-    module = "Lean.Meta.Basic"
-)]
-pub fn lean_meta_inst_inhabited_can_unfold_predicate_config_default() -> u8 {
-    false as u8
-}
-/// `Lean.Meta.instInhabitedCanUnfoldPredicateConfig`: its default (a one-field class is its field), a scalar constant.
-#[lean_obj::lean_export(
-    "Lean.Meta.instInhabitedCanUnfoldPredicateConfig",
-    module = "Lean.Meta.Basic"
-)]
-pub fn lean_meta_inst_inhabited_can_unfold_predicate_config() -> u8 {
-    lean_meta_inst_inhabited_can_unfold_predicate_config_default()
-}
 /// `Lean.Meta.ProjReductionKind.ofNat`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export("Lean.Meta.ProjReductionKind.ofNat", boxed, ret_repr = u8, types(x0 = "&lean_obj::Nat"))]
 pub fn lean_meta_proj_reduction_kind_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
@@ -129,43 +113,6 @@ pub fn lean_meta_inst_hashable_synth_instance_cache_key_hash<A1: lean_obj::Value
         .expect("masked");
     lean_types::hash_eq::mix_hash(h, depth)
 }
-/// `Lean.Meta.instReprCanUnfoldPredicateConfig`, from its IR.
-#[lean_obj::lean_export("Lean.Meta.instReprCanUnfoldPredicateConfig", module = "Lean.Meta.Basic")]
-pub fn lean_meta_inst_repr_can_unfold_predicate_config() -> lean_obj::Obj {
-    K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG.get().clone()
-}
-/// `Lean.Meta.instReprCanUnfoldPredicateConfig.repr`: a derived instance of a parametric type (its IR, straight-line).
-#[lean_obj::lean_export(
-    "Lean.Meta.instReprCanUnfoldPredicateConfig.repr",
-    boxed,
-    red_arg(x0),
-    red_arg_boxed,
-    types(x0 = "bool", x1 = "&lean_obj::Nat")
-)]
-pub fn lean_meta_inst_repr_can_unfold_predicate_config_repr<A1: lean_types::BoxedScalar, A2: lean_obj::Value>(x_1: A1,
-        _x_2: &A2) -> lean_obj::Obj {
-    let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
-    let x_3: lean_obj::Obj = { let (i1_1,): (u8,) = (x_1,);
-        let i1_2: lean_obj::Obj = K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__6.get().clone();
-        let i1_3: lean_obj::Obj = K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__7.get().clone();
-        let i1_4: lean_obj::Obj = { let (i2_1,): (u8,) = (i1_1,);
-         match i2_1 as usize { 0 => { let i2_2: lean_obj::Obj = K_L_BOOL_REPR___REDARG___CLOSED__1.get().clone();
-        i2_2 } 1 => { let i2_3: lean_obj::Obj = K_L_BOOL_REPR___REDARG___CLOSED__3.get().clone();
-        i2_3 } _ => unreachable!("a constructor the case lists") } }; let i1_5: lean_obj::Obj = lean_obj::Obj::new_ctor(4,
-        [i1_3.clone(), i1_4.clone()], 0).finish(); let i1_6: u8 = 0u8;
-        let mut i1_7: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [i1_5.clone()], 1).finish(); i1_7.make_mut().expect(
-        "a new constructor").set_u8(0, i1_6); let i1_8: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [i1_2.clone(),
-        i1_7.clone()], 0).finish();
-        let i1_9: lean_obj::Obj = K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__10.get().clone();
-        let i1_10: lean_obj::Obj = K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__11.get().clone();
-        let i1_11: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [i1_10.clone(), i1_8.clone()], 0).finish();
-        let i1_12: lean_obj::Obj = K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__12.get().clone();
-        let i1_13: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [i1_11.clone(), i1_12.clone()], 0).finish();
-        let i1_14: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [i1_9.clone(), i1_13.clone()], 0).finish();
-        let mut i1_15: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [i1_14.clone()], 1).finish(); i1_15.make_mut().expect(
-        "a new constructor").set_u8(0, i1_6); i1_15 };
-    x_3
-}
 /// `Array.isEqvAux._at_.Lean.Meta.instBEqSynthInstanceCacheKey.beq.spec_0._redArg`: a derived instance of a parametric type (its IR, straight-line).
 #[lean_obj::lean_export(
     "Array.isEqvAux._at_.Lean.Meta.instBEqSynthInstanceCacheKey.beq.spec_0._redArg",
@@ -257,7 +204,6 @@ lean_obj::import! {
         a3: u64) -> u64 = "l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lean_Meta_instHashableSynthInstanceCacheKey_hash_spec__0";
     pap fn pap_l_lean_meta_instbeqsynthinstancecachekey_beq_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqSynthInstanceCacheKey_beq___boxed" / 2;
     pap fn pap_l_lean_meta_insthashablesynthinstancecachekey_hash_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instHashableSynthInstanceCacheKey_hash___boxed" / 1;
-    pap fn pap_l_lean_meta_instreprcanunfoldpredicateconfig_repr_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprCanUnfoldPredicateConfig_repr___boxed" / 2;
 }
 lean_types::lean_items! {
 /// `Bool.repr._redArg._closed_0`, a closed term the lambdas read, built once.
@@ -302,110 +248,6 @@ static K_L_LEAN_META_INSTHASHABLESYNTHINSTANCECACHEKEY: lean_obj::LeanLazy<lean_
 static K_L_LEAN_META_INSTHASHABLESYNTHINSTANCECACHEKEY___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
         || {
     let x_1: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_meta_insthashablesynthinstancecachekey_hash_boxed_0());
-    x_1
-});
-/// `Lean.Meta.instReprCanUnfoldPredicateConfig`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG___CLOSED__0.get().clone();
-    x_1
-});
-/// `Lean.Meta.instReprCanUnfoldPredicateConfig.repr._redArg._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("{ "));
-    x_1
-});
-/// `Lean.Meta.instReprCanUnfoldPredicateConfig.repr._redArg._closed_1`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("toBool"));
-    x_1
-});
-/// `Lean.Meta.instReprCanUnfoldPredicateConfig.repr._redArg._closed_10`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__10: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__9.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
-    x_2
-});
-/// `Lean.Meta.instReprCanUnfoldPredicateConfig.repr._redArg._closed_11`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__11: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Meta.instReprCanUnfoldPredicateConfig.repr._redArg._closed_12`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__12: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__8.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Meta.instReprCanUnfoldPredicateConfig.repr._redArg._closed_2`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__1.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Meta.instReprCanUnfoldPredicateConfig.repr._redArg._closed_3`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__2.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-});
-/// `Lean.Meta.instReprCanUnfoldPredicateConfig.repr._redArg._closed_4`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(" := "));
-    x_1
-});
-/// `Lean.Meta.instReprCanUnfoldPredicateConfig.repr._redArg._closed_5`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__4.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
-    x_2
-});
-/// `Lean.Meta.instReprCanUnfoldPredicateConfig.repr._redArg._closed_6`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__5.get().clone();
-    let x_2: lean_obj::Obj = K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__3.get().clone();
-    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
-    x_3
-});
-/// `Lean.Meta.instReprCanUnfoldPredicateConfig.repr._redArg._closed_7`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(10);
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::lean_h::nat_to_int(
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1))));
-    x_2
-});
-/// `Lean.Meta.instReprCanUnfoldPredicateConfig.repr._redArg._closed_8`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(" }"));
-    x_1
-});
-/// `Lean.Meta.instReprCanUnfoldPredicateConfig.repr._redArg._closed_9`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__9: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG_REPR___REDARG___CLOSED__0.get().clone();
-    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
-        <lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-        &x_1)).as_str().chars().count() as u64));
-    x_2
-});
-/// `Lean.Meta.instReprCanUnfoldPredicateConfig._closed_0`, a closed term the lambdas read, built once.
-static K_L_LEAN_META_INSTREPRCANUNFOLDPREDICATECONFIG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(
-        || {
-    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_meta_instreprcanunfoldpredicateconfig_repr_boxed_0());
     x_1
 });
 }

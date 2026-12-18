@@ -467,9 +467,9 @@ fn whnf_all(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
     if m.ctx().keyed_config().config().transparency() == TransparencyMode::All {
         return crate::meta::whnf::exports::whnf_imp(m, e);
     }
-    let kc = crate::meta::basic_state::exports::config_with_key_set_transparency(
+    let kc = crate::meta::basic_state::config_with_key_set_transparency(
         TransparencyMode::All,
-        m.ctx().keyed_config().clone(),
+        m.ctx().keyed_config(),
     );
     let ctx = crate::core::rt::core_m::copy_of(m.ctx()).with_keyed_config(kc);
     m.with_ctx(&ctx, |m| crate::meta::whnf::exports::whnf_imp(m, e))

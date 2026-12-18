@@ -117,8 +117,7 @@ pub fn with_cbv_opaque_guard<R>(
     x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<R>,
 ) -> MetaResult<R> {
     let ctx = m.context().clone();
-    let prev_custom: Option<Obj> = ctx.custom_can_unfold_predicate_q().get().cloned();
-    let prev_at_matcher = ctx.keyed_config().config().can_unfold_predicate_config();
+    let prev_custom: Option<Obj> = ctx.can_unfold_q().get().cloned();
     let caps: Vec<Obj> = prev_custom.into_iter().collect();
     let p = Closure::from_monadic_fn_with::<CoreFamily>(caps, 2, move |c, caps, mut args| {
         let prev_custom = caps.first();
@@ -132,17 +131,12 @@ pub fn with_cbv_opaque_guard<R>(
             Some(f) => {
                 return Closure::from_obj(f.clone()).call(c, vec![cfg.into_obj(), info.into_obj()]);
             }
-            None if !prev_at_matcher => {
-                crate::meta::get_unfoldable_const::exports::can_unfold_default(c, &cfg, &info)
-            }
-            None => {
-                crate::meta::get_unfoldable_const::exports::can_unfold_at_matcher(c, &cfg, &info)
-            }
+            None => crate::meta::get_unfoldable_const::exports::can_unfold_default(c, &cfg, &info),
         };
         r.map(|b| Boxed::new(b).into_obj())
             .map_err(|e| e.into_obj())
     });
-    let ctx2 = ctx.with_custom_can_unfold_predicate_q(LOption::some(p.into_obj()));
+    let ctx2 = ctx.with_can_unfold_q(LOption::some(p.into_obj()));
     m.with_meta_ctx(&ctx2, x)
 }
 

@@ -887,9 +887,9 @@ fn is_def_eq_reducible_no_pi(
         let ctx2 = if ctx.keyed_config().config().transparency() == TransparencyMode::Reducible {
             ctx
         } else {
-            let kc = crate::meta::basic_state::exports::config_with_key_set_transparency(
+            let kc = crate::meta::basic_state::config_with_key_set_transparency(
                 TransparencyMode::Reducible,
-                ctx.keyed_config().clone(),
+                ctx.keyed_config(),
             );
             ctx.with_keyed_config(kc)
         };

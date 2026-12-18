@@ -1640,12 +1640,10 @@ pub fn discharge_eqn_thm_hypothesis_q(m: &mut MetaM<'_>, e: Expr) -> R<Option<Ex
         e,
         Name::anonymous(),
     )?;
-    let ctx = crate::core::rt::core_m::copy_of(m.context());
-    let keyed =
-        crate::meta::imports::config_with_key_with_can_unfold_at_matcher_pred(ctx.keyed_config());
-    let ctx = ctx
-        .with_custom_can_unfold_predicate_q(lean_types::Option::none())
-        .with_keyed_config(keyed);
+    // `withCanUnfoldPred canUnfoldAtMatcher`.
+    let ctx = crate::core::rt::core_m::copy_of(m.context()).with_can_unfold_q(
+        lean_types::Option::some(crate::meta::get_unfoldable_const::can_unfold_at_matcher_pred()),
+    );
     m.with_meta_ctx(&ctx, |m| {
         let g = crate::data::vocab::expr::mvar_id_bang(&mvar);
         match discharge_eqn_thm_hypothesis_go_q(m, g)? {

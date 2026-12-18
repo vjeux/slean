@@ -241,8 +241,7 @@ pub fn config_to_key(c: &Config) -> u64 {
         | ((c.eta_struct() as u64) << 17)
         | ((c.proj() as u64) << 19)
         | (b(c.zeta_have()) << 21)
-        | (b(c.zeta_unused()) << 22)
-        | b(c.can_unfold_predicate_config()) << 23;
+        | (b(c.zeta_unused()) << 22);
     // v4.37's `stringLitToCtor` (Lean/Meta/Basic.lean:248 there).
     key
 }
@@ -353,17 +352,6 @@ pub mod exports {
     pub fn config_to_config_with_key(c: Config) -> ConfigWithKey {
         let k = super::config_to_key(&c);
         ConfigWithKey::mk(c, k)
-    }
-    #[lean_obj::lean_export("Lean.Meta.ConfigWithKey.withCanUnfoldAtMatcherPred")]
-    pub fn config_with_key_with_can_unfold_at_matcher_pred(c: ConfigWithKey) -> ConfigWithKey {
-        crate::meta::imports::config_with_key_with_can_unfold_at_matcher_pred(&c)
-    }
-    #[lean_obj::lean_export("Lean.Meta.ConfigWithKey.setTransparency", boxed, repr(x0 = u8))]
-    pub fn config_with_key_set_transparency(
-        transparency: TransparencyMode,
-        c: ConfigWithKey,
-    ) -> ConfigWithKey {
-        super::config_with_key_set_transparency(transparency, &c)
     }
     #[lean_obj::lean_export("Lean.Meta.Context.config", boxed)]
     pub fn context_config(c: &lean_types::lean::meta::basic::Context) -> Config {

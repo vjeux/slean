@@ -1257,9 +1257,13 @@ fn shadow_at(
 ) {
     use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
-    // A custom `canUnfold?` predicate is a Lean closure in `MetaM`: the checker cannot ask it.
-    let custom = m.context().custom_can_unfold_predicate_q().get().is_some();
-    if custom {
+    // A `canUnfold?` predicate is a Lean closure in `MetaM`: the checker cannot ask it, unless it
+    // is `whnfMatcher`'s `canUnfoldAtMatcher`.
+    let can_unfold = m.context().can_unfold_q().get().cloned();
+    let at_matcher = can_unfold
+        .as_ref()
+        .is_some_and(crate::meta::get_unfoldable_const::is_can_unfold_at_matcher_pred);
+    if can_unfold.is_some() && !at_matcher {
         with_stats(|s| s[class as usize].skipped_custom += 1);
         return;
     }
@@ -1280,7 +1284,6 @@ fn shadow_at(
     // reduction.
     use lean_types::lean::meta::basic::ProjReductionKind as PK;
     let proj = cfg.proj();
-    let at_matcher = cfg.can_unfold_predicate_config();
     let ctx = MetaCtx {
         fvars: Vec::new(),
         zeta: cfg.zeta(),

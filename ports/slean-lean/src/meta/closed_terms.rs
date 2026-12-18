@@ -34,11 +34,10 @@ fn meta_config(transparency: TransparencyMode, iota: bool, proj: ProjReductionKi
         iota,
         true, // beta
         proj,
-        true,  // zeta
-        true,  // zetaDelta
-        true,  // zetaUnused
-        true,  // zetaHave
-        false, // canUnfoldPredicateConfig := .default
+        true, // zeta
+        true, // zetaDelta
+        true, // zetaUnused
+        true, // zetaHave
     )
 }
 

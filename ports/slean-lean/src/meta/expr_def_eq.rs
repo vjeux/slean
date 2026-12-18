@@ -3313,7 +3313,7 @@ fn is_expr_def_eq_aux_body(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<
                 use slean_rt::containers::PersistentArrayExt;
                 PersistentArrayExt::size(st.postponed())
             });
-            let has_custom_unfold = m.context().custom_can_unfold_predicate_q().get().is_some();
+            let has_custom_unfold = m.context().can_unfold_q().get().is_some();
             let transient = t.has_mvar() || s.has_mvar() || has_custom_unfold;
             let key = mk_def_eq_cache_key(m, t.clone(), s.clone());
             let cache_field = if transient {

@@ -366,9 +366,9 @@ pub fn elab_invariant(
         let new_ref = slean_init::core_data::init::prelude::replace_ref(&alt, core_ctx.r#ref());
         let core_ctx2 = core_ctx.with_ref(new_ref);
         let mctx = s.inner().ctx().clone();
-        let cfg = crate::meta::basic_state::exports::config_with_key_set_transparency(
+        let cfg = crate::meta::basic_state::config_with_key_set_transparency(
             lean_types::init::meta_types::TransparencyMode::Default,
-            mctx.keyed_config().clone(),
+            mctx.keyed_config(),
         );
         let mctx2 = mctx.with_keyed_config(cfg);
         {

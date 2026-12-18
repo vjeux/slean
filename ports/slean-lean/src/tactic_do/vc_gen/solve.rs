@@ -1070,9 +1070,9 @@ pub fn elab_frame(
     }
     // `Meta.withDefault`
     let mctx = meta_v(v).ctx().clone();
-    let cfg = crate::meta::basic_state::exports::config_with_key_set_transparency(
+    let cfg = crate::meta::basic_state::config_with_key_set_transparency(
         lean_types::init::meta_types::TransparencyMode::Default,
-        mctx.keyed_config().clone(),
+        mctx.keyed_config(),
     );
     let mctx = mctx.with_keyed_config(cfg);
     let frame_stx = entry.frame_stx().clone();

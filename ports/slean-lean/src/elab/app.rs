@@ -3363,9 +3363,9 @@ pub(crate) fn with_transparency_m<R>(
     if ctx.keyed_config().config().transparency() == mode {
         return f(m);
     }
-    let kc = crate::meta::basic_state::exports::config_with_key_set_transparency(
+    let kc = crate::meta::basic_state::config_with_key_set_transparency(
         lean_types::init::meta_types::TransparencyMode::from_repr(mode as u8),
-        ctx.keyed_config().clone(),
+        ctx.keyed_config(),
     );
     let ctx = ctx.with_keyed_config(kc);
     m.with_ctx(&ctx, f)

@@ -872,7 +872,7 @@ pub fn whnf(
     {
         return f(m, e);
     }
-    let custom = m.context().custom_can_unfold_predicate_q().get().is_some();
+    let custom = m.context().can_unfold_q().get().is_some();
     if custom {
         return f(m, e);
     }
@@ -1160,7 +1160,7 @@ pub fn is_def_eq(
     {
         return f(m, t, s);
     }
-    let custom = m.context().custom_can_unfold_predicate_q().get().is_some();
+    let custom = m.context().can_unfold_q().get().is_some();
     if custom {
         return f(m, t, s);
     }

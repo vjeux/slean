@@ -30,7 +30,7 @@ pub fn meta_context() -> lean_types::lean::meta::basic::Context {
         Config, ConfigApi as _, ConfigWithKey, ConfigWithKeyApi as _, Context, ContextApi as _,
         ProjReductionKind,
     };
-    // `Meta.Config.canUnfoldPredicateConfig` arrived in v4.34; `stringLitToCtor := true` in v4.37.
+    // `stringLitToCtor := true` arrived in v4.37.
     let config = Config::mk(
         false,
         false,
@@ -51,7 +51,6 @@ pub fn meta_context() -> lean_types::lean::meta::basic::Context {
         true,
         true,
         true,
-        false,
     );
     let key = crate::meta::basic_state::exports::config_to_key(&config);
     Context::mk(

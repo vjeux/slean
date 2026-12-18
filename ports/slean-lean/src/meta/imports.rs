@@ -874,16 +874,6 @@ pub fn fvar_id_set_contains(
     )
 }
 
-/// `c.withCanUnfoldAtMatcherPred`.
-pub fn config_with_key_with_can_unfold_at_matcher_pred(
-    c: &lean_types::lean::meta::basic::ConfigWithKey,
-) -> lean_types::lean::meta::basic::ConfigWithKey {
-    lean_types::lean::meta::basic::ConfigWithKey::mk(
-        c.config().clone().with_can_unfold_predicate_config(true),
-        c.key() | (1u64 << 23),
-    )
-}
-
 /// `throwUnknownConstant constName`.
 pub fn throw_unknown_constant<T: Value>(m: &mut MetaM<'_>, c: Name) -> MetaResult<T> {
     // slean-core's throwUnknownConstant, whose message context is MetaM's (the metavariable and

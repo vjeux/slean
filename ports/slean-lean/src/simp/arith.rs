@@ -263,23 +263,6 @@ pub mod util {
         is_type(ty, N_INT.get())
     }
 
-    /// `isNumeral e`.
-    fn is_numeral(e: &Expr) -> bool {
-        if crate::data::vocab::expr::is_raw_nat_lit(e) {
-            return true;
-        }
-        if let Some(a) = app_args(e, N_OF_NAT.get(), 3) {
-            return crate::data::vocab::expr::is_raw_nat_lit(&a[1]);
-        }
-        if let Some(a) = app_args(e, N_NEG.get(), 3) {
-            return match app_args(&a[2], N_OF_NAT.get(), 3) {
-                Some(b) => crate::data::vocab::expr::is_raw_nat_lit(&b[1]),
-                None => false,
-            };
-        }
-        false
-    }
-
     /// `isLinearTerm? e` (the spine walked once for every alternative, borrowed).
     pub fn is_linear_term_q(e: &Expr) -> Option<Expr> {
         let s = crate::meta::expr_match::safe::SpineRef::of(e);
@@ -287,14 +270,7 @@ pub mod util {
             return is_supported_type(a[0]).then(|| a[0].clone());
         }
         if let Some(a) = s.app_of(N_HMUL.get(), 6) {
-            // v4.34 added the numeral test (Lean/Meta/Tactic/Simp/Arith/Util.lean): up to v4.33
-            // any product of a supported type passes the filter.
-            let linear = is_numeral(a[4]) || is_numeral(a[5]);
-            return if linear {
-                is_supported_type(a[0]).then(|| a[0].clone())
-            } else {
-                None
-            };
+            return is_supported_type(a[0]).then(|| a[0].clone());
         }
         if let Some(a) = s.app_of(N_HSUB.get(), 6) {
             return is_supported_comm_ring_type(a[0]).then(|| a[0].clone());

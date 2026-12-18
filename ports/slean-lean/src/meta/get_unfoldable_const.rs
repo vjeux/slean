@@ -147,13 +147,17 @@ pub fn can_unfold(m: &mut MetaM<'_>, info: &ConstantInfo) -> MetaResult<bool> {
     can_unfold_ported(m, info)
 }
 
-/// `canUnfold info`: the custom predicate (a Lean closure `Config → ConstantInfo → CoreM Bool`)
-/// when the context has one, else the at-matcher or default predicate.
+/// `canUnfold info`: the context's `canUnfold?` predicate (a Lean closure
+/// `Config → ConstantInfo → CoreM Bool`) when it has one, else `canUnfoldDefault`. The closure
+/// `whnfMatcher` installs ([`can_unfold_at_matcher_pred`]) is answered natively.
 pub fn can_unfold_ported(m: &mut MetaM<'_>, info: &ConstantInfo) -> MetaResult<bool> {
     use lean_obj::Value as _;
-    let custom = m.context().custom_can_unfold_predicate_q().get().cloned();
+    let custom = m.context().can_unfold_q().get().cloned();
     if let Some(f) = custom {
         let cfg = m.config_ref().clone();
+        if is_can_unfold_at_matcher_pred(&f) {
+            return Ok(can_unfold_at_matcher(m, &cfg, info));
+        }
         let f = lean_obj::closure::Closure::from_obj(f);
         let r = f
             .call(m.core_mut(), vec![cfg.into_obj(), info.clone().into_obj()])
@@ -161,12 +165,27 @@ pub fn can_unfold_ported(m: &mut MetaM<'_>, info: &ConstantInfo) -> MetaResult<b
         return Ok(r.unbox() == Some(1));
     }
     let cfg = m.config_ref();
-    let at_matcher = cfg.can_unfold_predicate_config();
-    Ok(if at_matcher {
-        can_unfold_at_matcher(m, &cfg, info)
-    } else {
-        can_unfold_default(m, &cfg, info)
-    })
+    Ok(can_unfold_default(m, &cfg, info))
+}
+
+lean_obj::import! {
+    pap fn can_unfold_at_matcher_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Meta_canUnfoldAtMatcher___boxed" / 5;
+}
+
+static CAN_UNFOLD_AT_MATCHER_PRED: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(can_unfold_at_matcher_pap()));
+
+/// `canUnfoldAtMatcher` as the `canUnfold?` closure `withCanUnfoldPred canUnfoldAtMatcher`
+/// installs (`whnfMatcher`, `Simp.dischargeEqnThmHypothesis?`): one shared object, so that
+/// [`can_unfold_ported`] recognizes it.
+pub fn can_unfold_at_matcher_pred() -> lean_obj::Obj {
+    CAN_UNFOLD_AT_MATCHER_PRED.get().clone()
+}
+
+/// Whether `f` is [`can_unfold_at_matcher_pred`].
+pub fn is_can_unfold_at_matcher_pred(f: &lean_obj::Obj) -> bool {
+    f.ptr_eq(CAN_UNFOLD_AT_MATCHER_PRED.get())
 }
 
 /// `getUnfoldableConst? constName`: the definition, when the current transparency unfolds it.

@@ -706,9 +706,9 @@ fn with_g_transparency<R>(g: &mut GrindM<'_>, k: impl FnOnce(&mut GrindM<'_>) ->
     if m.transparency() == mode {
         return k(g);
     }
-    let keyed = crate::meta::basic_state::exports::config_with_key_set_transparency(
+    let keyed = crate::meta::basic_state::config_with_key_set_transparency(
         lean_types::init::meta_types::TransparencyMode::from_repr(mode as u8),
-        m.ctx().keyed_config().clone(),
+        m.ctx().keyed_config(),
     );
     let ctx = m.ctx().clone().with_keyed_config(keyed);
     let mut g2 = g.map_inner(|gl| gl.map_inner(|sym| sym.map_inner(|meta| meta.rebind(&ctx))));

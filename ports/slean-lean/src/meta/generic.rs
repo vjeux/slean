@@ -729,37 +729,7 @@ pub fn with_can_unfold_pred(
             let p = caps[0].clone();
             with_ctx_mod(
                 m,
-                |ctx| ctx.with_custom_can_unfold_predicate_q(lean_types::Option::some(p)),
-                k,
-            )
-        }),
-    )
-}
-
-/// `withCanUnfoldAtMatcherPred x`.
-#[lean_obj::lean_export("Lean.Meta.withCanUnfoldAtMatcherPred", erased = [0, 3], red_arg(x1, x2, x4))]
-pub fn with_can_unfold_at_matcher_pred(
-    ctl: MonadControlT<Obj, Obj>,
-    monad: Monad<Obj>,
-    x: Obj,
-) -> Obj {
-    map_meta_m(
-        &ctl,
-        &monad,
-        x,
-        Vec::new(),
-        Arc::new(|m, _, k| {
-            use lean_types::lean::meta::basic::ContextApi as _;
-            with_ctx_mod(
-                m,
-                |ctx| {
-                    let kc = crate::meta::basic_state::exports::config_with_key_with_can_unfold_at_matcher_pred(
-                        ctx.keyed_config().clone(),
-                    );
-
-                    ctx.with_custom_can_unfold_predicate_q(lean_types::Option::none())
-                        .with_keyed_config(kc)
-                },
+                |ctx| ctx.with_can_unfold_q(lean_types::Option::some(p)),
                 k,
             )
         }),
@@ -3528,22 +3498,6 @@ pub mod lean_consts {
         fn f_l_lean_name_str_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_str___override";
         fn f_l_private_lean_meta_basic_0_lean_meta_config_tokey(a0: &lean_obj::Obj) -> u64 = "l___private_Lean_Meta_Basic_0__Lean_Meta_Config_toKey";
     }
-    /// `Lean.Meta.CanUnfoldPredicateConfig.atMatcher`
-    #[lean_obj::lean_export(
-        "Lean.Meta.CanUnfoldPredicateConfig.atMatcher",
-        module = "Lean.Meta.Basic"
-    )]
-    pub fn c_l_lean_meta_canunfoldpredicateconfig_atmatcher() -> u8 {
-        1u8
-    }
-    /// `Lean.Meta.CanUnfoldPredicateConfig.default`
-    #[lean_obj::lean_export(
-        "Lean.Meta.CanUnfoldPredicateConfig.default",
-        module = "Lean.Meta.Basic"
-    )]
-    pub fn c_l_lean_meta_canunfoldpredicateconfig_default() -> u8 {
-        0u8
-    }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instImpl._@.Lean.Meta.Basic.383016249._hygCtx._hyg.24", module = "Lean.Meta.Basic")] pub c_l_lean_meta_instimpl_00_x40_lean_meta_basic_383016249_hygctx_hyg_24 "Lean.Meta.instImpl._@.Lean.Meta.Basic.383016249._hygCtx._hyg.24" = {
         let v987_x_1 = s("FunInfo");
         let v987_x_2 = c_l_lean_meta_instimpl_closed_1_00_x40_lean_meta_basic_383016249_hygctx_hyg_24();
@@ -3558,7 +3512,7 @@ pub mod lean_consts {
         let x_3 = 1u8;
         let x_4 = 1u8;
         let x_5 = 0u8;
-        ctor(0, [], 20).u8(0, x_5).u8(1, x_5).u8(2, x_5).u8(3, x_5).u8(4, x_5).u8(5, x_4).u8(6, x_4).u8(7, x_5).u8(8, x_4).u8(9, x_3).u8(10, x_2).u8(11, x_4).u8(12, x_4).u8(13, x_4).u8(14, x_1).u8(15, x_4).u8(16, x_4).u8(17, x_4).u8(18, x_4).u8(19, x_5).finish()
+        ctor(0, [], 19).u8(0, x_5).u8(1, x_5).u8(2, x_5).u8(3, x_5).u8(4, x_5).u8(5, x_4).u8(6, x_4).u8(7, x_5).u8(8, x_4).u8(9, x_3).u8(10, x_2).u8(11, x_4).u8(12, x_4).u8(13, x_4).u8(14, x_1).u8(15, x_4).u8(16, x_4).u8(17, x_4).u8(18, x_4).finish()
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instInhabitedConfigWithKey", module = "Lean.Meta.Basic")] pub c_l_lean_meta_instinhabitedconfigwithkey "Lean.Meta.instInhabitedConfigWithKey" = { c_l_lean_meta_instinhabitedconfigwithkey_private_1_closed_1() } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Meta.instInhabitedConfigWithKey._private_1", module = "Lean.Meta.Basic")] pub c_l_lean_meta_instinhabitedconfigwithkey_private_1 "Lean.Meta.instInhabitedConfigWithKey._private_1" = { c_l_lean_meta_instinhabitedconfigwithkey_private_1_closed_1() } }

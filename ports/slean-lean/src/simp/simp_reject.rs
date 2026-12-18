@@ -72,7 +72,7 @@ pub fn rigid_mismatch(
     use crate::core::rt::core_m::CoreOps as _;
     use lean_types::lean::meta::basic::ContextApi as _;
     // A custom unfolding predicate decides what reduces: the shapes then prove nothing.
-    let custom = m.context().custom_can_unfold_predicate_q().get().is_some();
+    let custom = m.context().can_unfold_q().get().is_some();
     if custom {
         return Ok(None);
     }

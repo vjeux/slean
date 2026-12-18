@@ -95,9 +95,9 @@ pub(crate) fn whnf_all(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
     {
         return crate::meta::whnf::exports::whnf_imp(m, e);
     }
-    let keyed = crate::meta::basic_state::exports::config_with_key_set_transparency(
+    let keyed = crate::meta::basic_state::config_with_key_set_transparency(
         TransparencyMode::All,
-        ctx.keyed_config().clone(),
+        ctx.keyed_config(),
     );
     let ctx = MetaContextApi::with_keyed_config(ctx, keyed);
     m.with_ctx(&ctx, move |m| crate::meta::whnf::exports::whnf_imp(m, e))

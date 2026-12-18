@@ -220,9 +220,8 @@ pub fn try_unification_hints(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResul
     let no_match = {
         use crate::core::rt::core_m::CoreOps as _;
         use lean_types::lean::meta::basic::ContextApi as _;
-        let recordable = !t.has_mvar()
-            && !t.has_fvar()
-            && m.context().custom_can_unfold_predicate_q().get().is_none();
+        let recordable =
+            !t.has_mvar() && !t.has_fvar() && m.context().can_unfold_q().get().is_none();
         recordable.then(|| {
             let env = m.inner().env();
             slean_rt::containers::id_memo::id_memoized(&NO_HINT_MATCH, env.obj(), t.obj(), || {

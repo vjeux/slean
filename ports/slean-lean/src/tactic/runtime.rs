@@ -278,9 +278,9 @@ impl<'a> TacticCtxOps for TacticM<'a> {
         if meta.transparency() == mode {
             return f(self);
         }
-        let keyed = crate::meta::basic_state::exports::config_with_key_set_transparency(
+        let keyed = crate::meta::basic_state::config_with_key_set_transparency(
             lean_types::init::meta_types::TransparencyMode::from_repr(mode as u8),
-            meta.ctx().keyed_config().clone(),
+            meta.ctx().keyed_config(),
         );
         let ctx = meta.ctx().clone().with_keyed_config(keyed);
         self.with_meta_ctx(&ctx, f)
