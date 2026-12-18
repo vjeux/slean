@@ -4555,8 +4555,8 @@ struct Dec {
     lassigned: FxHashMap<LevelId, LevelId>,
     /// The object each term was first decoded from: what a promoted answer writes back for it.
     rev: FxHashMap<ExprId, Obj>,
-    /// The terms and levels [`Dec::collect`] visited for the question.
-    seen: FxHashSet<ExprId>,
+    /// The terms [`Dec::collect`] visited for the question ([`Seen`]).
+    seen: Seen,
     /// The question's free variables whose declarations' metavariables [`Dec::collect`]
     /// registered: the only ones the engine may read the declaration of
     /// ([`MetaCtx::foreign_local_decl`]).
@@ -4571,6 +4571,56 @@ struct Dec {
     /// The metadata map objects numbered by [`Dec::kv_slot`], by address.
     kv_slots: FxHashMap<usize, u64>,
     closure_lctx: Option<Obj>,
+}
+
+/// The terms [`Dec::collect`] visited for one question: the overlay's terms by index, each marked
+/// with the question's number (so that a new question starts with none visited without clearing
+/// anything), and the store's in a set. `collect` visits ~77 terms a question, tens of thousands
+/// of questions a file: hashing each visit into a set it then cleared was a third of `collect`.
+struct Seen {
+    question: u32,
+    local: Vec<u32>,
+    store: FxHashSet<ExprId>,
+}
+
+/// Question 1, no term visited: a new overlay term's mark (0) is never the question's, even for a
+/// `collect` without a [`Dec::begin`] first.
+impl Default for Seen {
+    fn default() -> Self {
+        Seen {
+            question: 1,
+            local: Vec::new(),
+            store: FxHashSet::default(),
+        }
+    }
+}
+
+impl Seen {
+    /// A new question: no term visited.
+    fn next_question(&mut self) {
+        self.question = self.question.wrapping_add(1);
+        if self.question == 0 {
+            self.local.fill(0);
+            self.question = 1;
+        }
+        self.store.clear();
+    }
+
+    /// Marks `e` visited; whether it was not yet.
+    fn insert(&mut self, e: ExprId) -> bool {
+        if !e.is_local() {
+            return self.store.insert(e);
+        }
+        let i = e.index();
+        if i >= self.local.len() {
+            self.local.resize(i + 1, 0);
+        }
+        if self.local[i] == self.question {
+            return false;
+        }
+        self.local[i] = self.question;
+        true
+    }
 }
 
 /// A free variable's declaration's metavariables and universe levels with metavariables, through
@@ -4628,7 +4678,7 @@ impl Dec {
             eassigned: FxHashMap::default(),
             lassigned: FxHashMap::default(),
             rev: FxHashMap::default(),
-            seen: FxHashSet::default(),
+            seen: Seen::default(),
             collected_fvars: FxHashSet::default(),
             delayed: FxHashSet::default(),
             seen_levels: FxHashSet::default(),
@@ -4651,7 +4701,7 @@ impl Dec {
         self.lmvars.clear();
         self.eassigned.clear();
         self.lassigned.clear();
-        self.seen.clear();
+        self.seen.next_question();
         self.seen_levels.clear();
         self.collected_fvars.clear();
         self.delayed.clear();
