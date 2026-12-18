@@ -105,7 +105,7 @@ ported src/runtime/uv/process.cpp  # spawn: process.rs's fork and exec start the
 ported src/runtime/uv/process.h  # lean_uv_process_object: process.rs's Proc, the Child's external process object, reaped as soon as the child exits
 engine-gated src/runtime/uv/signal.cpp  # an owned_ref rewrite: next, stop, cancel and the callback settle the same promises as 4.36's
 engine-gated src/runtime/uv/signal.h
-ported src/runtime/uv/system.cpp  # osGetenv's name check, getPasswd's gid, osGetGroup on a Nat with its range error (unsupported on Windows), the pid and priority range errors, a process title of any length: system.rs and sys.rs (59c0a6b0c, runtime)
+ported src/runtime/uv/system.cpp  # osGetenv's name check, getPasswd's gid, osGetGroup on a Nat with its range error (unsupported on Windows), the pid and priority range errors, a process title of any length (Windows: the console title up to libuv's 8192 units, 78103a6d2): system.rs and sys.rs (59c0a6b0c, runtime)
 ported src/runtime/uv/system.h  # osGetGroup takes a Nat
 ported src/runtime/uv/tcp.cpp  # close, after which every operation fails with EBADF, and buffer.h's limits: tcp.rs (59c0a6b0c, runtime); otherwise an owned_ref rewrite
 ported src/runtime/uv/tcp.h  # lean_uv_tcp_close's declaration and the socket object (tcp.rs)
