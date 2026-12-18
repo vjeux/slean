@@ -249,7 +249,8 @@ struct Memo {
 }
 
 /// The local declarations of `e`'s free variables, closed over their types and values, as (fvar
-/// id, declaration object) pairs; `None` when a free variable is not in `lctx`.
+/// id, declaration object) pairs; `None` when a free variable is not in `lctx`, or when a
+/// declaration reached has a metavariable (spec 027 FR13).
 fn fvar_closure(
     lctx: &lean_types::lean::local_context::LocalContext,
     e: &Expr,
@@ -276,9 +277,21 @@ fn fvar_closure(
                     }
                     let d = map.find(fvar_id)?;
                     out.push((fvar_id.as_obj().clone(), d.as_obj().clone()));
+                    // A metavariable in a declaration reached (a let-variable's value bound to a
+                    // tactic block's `?m`, say) can be assigned without the declaration object
+                    // changing: an answer that read through it is not recorded.
+                    let mvars = |e: &Expr| e.has_expr_mvar() || e.has_level_mvar();
                     match d.view() {
-                        LocalDeclView::Cdecl { r#type, .. } => stack.push(r#type.clone()),
+                        LocalDeclView::Cdecl { r#type, .. } => {
+                            if mvars(r#type) {
+                                return None;
+                            }
+                            stack.push(r#type.clone())
+                        }
                         LocalDeclView::Ldecl { r#type, value, .. } => {
+                            if mvars(r#type) || mvars(value) {
+                                return None;
+                            }
                             stack.push(r#type.clone());
                             stack.push(value.clone());
                         }
