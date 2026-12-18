@@ -1,10 +1,10 @@
-//! `Lean.Elab.Tactic.VCGen` (`Lean/Elab/Tactic/VCGen.lean`) and its submodules: `vcgen`, the
+//! `Lean.Elab.Tactic.Do.Internal.VCGen` (`Lean/Elab/Tactic/Do/Internal/VCGen.lean`) and its submodules: `vcgen`, the
 //! verification condition generator of the `Std.WP` metatheory.
 
-pub mod binder_name;
 pub mod context;
 pub mod driver;
 pub mod entails;
+pub mod epost;
 pub mod frame_proc;
 pub mod frame_proc_attr;
 pub mod frontend;

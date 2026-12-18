@@ -1,5 +1,5 @@
 //! `Lean.Elab.Tactic.Do.VCGen.Split` (`Lean/Elab/Tactic/Do/VCGen/Split.lean`): the splitters
-//! `mvcgen` and `vcgen` recognize (`ite`, `dite`, `cond` and matchers) as `SplitInfo`.
+//! `mvcgen` and `vcgen` recognize (`ite`, `dite` and matchers) as `SplitInfo`.
 //!
 //! Stays compiled: the derived `Inhabited` instance, the monad-generic `withAbstract` and
 //! `splitWith` (their `MetaM` instances are below, for the Rust callers), and `rwIfOrMatcher`
@@ -21,7 +21,6 @@ use lean_types::{Option as LOption, Prod};
 tactic_do_name! {
     ITE = "ite",
     DITE = "dite",
-    COND = "cond",
 }
 
 /// `e.getArg! i`.
@@ -36,9 +35,7 @@ fn arg(e: &Expr, i: usize) -> Expr {
 /// it depends on the discriminants).
 pub fn res_ty(info: &SplitInfo) -> Option<Expr> {
     match info.view() {
-        SplitInfoView::Ite { e } | SplitInfoView::Dite { e } | SplitInfoView::Cond { e } => {
-            Some(arg(e, 0))
-        }
+        SplitInfoView::Ite { e } | SplitInfoView::Dite { e } => Some(arg(e, 0)),
         SplitInfoView::Matcher { matcher_app } => {
             let motive = matcher_app.motive();
             let n = matcher_app.to_matcher_info().discr_infos().len();
@@ -61,7 +58,6 @@ pub fn alt_infos(info: &SplitInfo) -> Vec<(usize, Expr)> {
     match info.view() {
         SplitInfoView::Ite { e } => vec![(0, arg(e, 3)), (0, arg(e, 4))],
         SplitInfoView::Dite { e } => vec![(1, arg(e, 3)), (1, arg(e, 4))],
-        SplitInfoView::Cond { e } => vec![(0, arg(e, 2)), (0, arg(e, 3))],
         SplitInfoView::Matcher { matcher_app } => {
             let nums = crate::meta_match::match_::matcher_app::basic::exports::alt_num_params(
                 matcher_app.clone(),
@@ -86,9 +82,7 @@ pub fn alt_infos(info: &SplitInfo) -> Vec<(usize, Expr)> {
 /// `SplitInfo.expr info`: the split expression.
 pub fn expr(info: &SplitInfo) -> Expr {
     match info.view() {
-        SplitInfoView::Ite { e } | SplitInfoView::Dite { e } | SplitInfoView::Cond { e } => {
-            e.clone()
-        }
+        SplitInfoView::Ite { e } | SplitInfoView::Dite { e } => e.clone(),
         SplitInfoView::Matcher { matcher_app } => {
             crate::meta_match::match_::matcher_app::basic::exports::to_expr(matcher_app.clone())
         }
@@ -104,9 +98,7 @@ pub fn simp_discrs_q(
 ) -> MetaResult<Option<SimpResult>> {
     match info.view() {
         // Tricky because we need to simultaneously rewrite `[Decidable c]`
-        SplitInfoView::Dite { .. } | SplitInfoView::Ite { .. } | SplitInfoView::Cond { .. } => {
-            Ok(None)
-        }
+        SplitInfoView::Dite { .. } | SplitInfoView::Ite { .. } => Ok(None),
         SplitInfoView::Matcher { matcher_app } => {
             Ok(crate::simp::rewrite::exports::simp_match_discrs_q(
                 m,
@@ -128,21 +120,13 @@ pub fn get_split_info_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<SplitI
     if is_app_of(e, DITE.get()) {
         return Ok(Some(SplitInfo::dite(e.clone())));
     }
-    if is_app_of(e, COND.get()) {
-        return Ok(Some(SplitInfo::cond(e.clone())));
-    }
     let r =
         crate::meta_match::match_::matcher_app::basic::match_matcher_app_q_opt(m, e.clone(), true)?;
     Ok(r.get()
         .map(|app: &MatcherApp| SplitInfo::matcher(app.clone())))
 }
 
-tactic_do_name! {
-    RW_BOOL_TRUE = "Bool.true",
-    RW_BOOL_FALSE = "Bool.false",
-}
-
-/// `rwIfOrMatcher idx e`: `e` (an `ite`, `dite`, `cond` or matcher application) rewritten to its
+/// `rwIfOrMatcher idx e`: `e` (an `ite`, `dite` or matcher application) rewritten to its
 /// `idx`-th branch, using the hypothesis for that branch's condition in the local context.
 pub fn rw_if_or_matcher(m: &mut MetaM<'_>, idx: &Nat, e: &Expr) -> MetaResult<SimpResult> {
     use crate::m;
@@ -162,26 +146,6 @@ pub fn rw_if_or_matcher(m: &mut MetaM<'_>, idx: &Nat, e: &Expr) -> MetaResult<Si
             return crate::tactic::meta::tactic::util::throw_error(
                 m,
                 m!("Failed to find proof for if condition ", c),
-            );
-        };
-        crate::meta_match::match_::rewrite::exports::rw_if_with(m, Expr::fvar(fv), e.clone())
-    } else if is_app_of(e, COND.get()) {
-        let c = arg(e, 1);
-        let b = if is_zero {
-            RW_BOOL_TRUE.get()
-        } else {
-            RW_BOOL_FALSE.get()
-        };
-        let h =
-            crate::tactic::calls::mk_eq(m, c, Expr::r#const(b.clone(), lean_types::List::nil()))?;
-        let fv = crate::tactic::meta::tactic::assumption::exports::find_local_decl_with_type_q(
-            m,
-            h.clone(),
-        )?;
-        let Some(fv) = fv.get().cloned() else {
-            return crate::tactic::meta::tactic::util::throw_error(
-                m,
-                m!("Failed to find proof for cond condition ", h),
             );
         };
         crate::meta_match::match_::rewrite::exports::rw_if_with(m, Expr::fvar(fv), e.clone())
@@ -248,10 +212,6 @@ tactic_do_name! {
     N_IS_TRUE = "isTrue",
     N_IS_FALSE = "isFalse",
     DECIDABLE = "Decidable",
-    BOOL = "Bool",
-    BOOL_TRUE = "Bool.true",
-    BOOL_FALSE = "Bool.false",
-    BOOL_DCOND = "Bool.dcond",
     NOT = "Not",
 }
 
@@ -393,17 +353,6 @@ pub fn with_abstract<R>(
                                 vec![c.clone(), dec.clone(), t.clone(), e],
                             )
                         })
-                    })
-                })
-            })
-        }
-        SplitInfoView::Cond { .. } => {
-            with_local_decl_d(m, N_C.get(), konst(BOOL.get(), Vec::new()), |m, c| {
-                with_local_decl_d(m, N_T.get(), res_ty.clone(), |m, t| {
-                    with_local_decl_d(m, N_E.get(), res_ty.clone(), |m, e| {
-                        let u = get_level(m)?;
-                        let x = app_n(konst(COND.get(), vec![u]), &[res_ty, &c, &t, &e]);
-                        k(m, SplitInfo::cond(x), vec![c.clone(), t.clone(), e])
                     })
                 })
             })
@@ -620,63 +569,6 @@ pub fn split_with(
                 konst(DITE.get(), vec![u]),
                 &[res_ty, &c, &h, &t, &e2],
             ))
-        }
-        SplitInfoView::Cond { e } => {
-            let u = crate::meta::infer_type::get_level(m, res_ty)?;
-            let c = arg(e, 1);
-            if use_splitter {
-                let n = mk_fresh_user_name(m, N_H.get())?;
-                let h_true = crate::meta::app_builder::mk_eq(
-                    m,
-                    c.clone(),
-                    konst(BOOL_TRUE.get(), Vec::new()),
-                )?;
-                let h_false = crate::meta::app_builder::mk_eq(
-                    m,
-                    c.clone(),
-                    konst(BOOL_FALSE.get(), Vec::new()),
-                )?;
-                let t = with_local_decl_d(m, &n, h_true, |m, h| {
-                    let b = on_alt(
-                        m,
-                        N_IS_TRUE.get().clone(),
-                        res_ty.clone(),
-                        0,
-                        alt_fvars(&[], &[h.clone()]),
-                    )?;
-                    mk_lambda_fvars(m, &[h], b)
-                })?;
-                let e2 = with_local_decl_d(m, &n, h_false, |m, h| {
-                    let b = on_alt(
-                        m,
-                        N_IS_FALSE.get().clone(),
-                        res_ty.clone(),
-                        1,
-                        alt_fvars(&[], &[h.clone()]),
-                    )?;
-                    mk_lambda_fvars(m, &[h], b)
-                })?;
-                Ok(app_n(
-                    konst(BOOL_DCOND.get(), vec![u]),
-                    &[res_ty, &c, &t, &e2],
-                ))
-            } else {
-                let t = on_alt(
-                    m,
-                    N_IS_TRUE.get().clone(),
-                    res_ty.clone(),
-                    0,
-                    alt_fvars(&[], &[]),
-                )?;
-                let e2 = on_alt(
-                    m,
-                    N_IS_FALSE.get().clone(),
-                    res_ty.clone(),
-                    1,
-                    alt_fvars(&[], &[]),
-                )?;
-                Ok(app_n(konst(COND.get(), vec![u]), &[res_ty, &c, &t, &e2]))
-            }
         }
         SplitInfoView::Matcher { matcher_app } => {
             use lean_types::lean::meta::r#match::matcher_info::DiscrInfoApi;

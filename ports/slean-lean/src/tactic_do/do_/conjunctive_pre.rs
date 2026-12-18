@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `Lean.Elab.Tactic.Do.ConjunctivePre`
+//! Port of Lean v4.34.1's `Lean.Elab.Tactic.Do.ConjunctivePre`
 //! (`Lean/Elab/Tactic/Do/ConjunctivePre.lean`): whether a `@[spec]` theorem's precondition is
 //! conjunctive in its schematic postconditions, so `vcgen` applies it directly, without frame
 //! inference.
@@ -7,7 +7,6 @@ use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic_do::util::name_eq;
 use crate::tactic_do_name;
-use lean_obj::Nat;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView, MVarId};
 use lean_types::monad::MetaM;
@@ -15,14 +14,13 @@ use lean_types::prelude::*;
 
 tactic_do_name! {
     PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
-    WP = "Std.WP.WP.wp",
-    TRIPLE = "Std.WP.Triple",
+    WP = "Std.Internal.Do.WP.wp",
+    TRIPLE = "Std.Internal.Do.Triple",
     MEET = "Lean.Order.meet",
     AND = "And",
     IINF = "Lean.Order.iInf",
     HIMP = "Lean.Order.himp",
-    PROD_FST = "Prod.fst",
-    BINDER_NAME_HINT = "binderNameHint",
+    EPOST_CONS_HEAD = "Std.Internal.Do.EPost.Cons.head",
 }
 
 /// `match_expr e with | c a₁ … aₙ => …`: the `n` arguments of an application of the constant `c`,
@@ -93,9 +91,9 @@ pub fn occurs_mvar(mvar_ids: &[MVarId], e: &Expr) -> bool {
     go(mvar_ids, e)
 }
 
-/// `isConjunctiveIn qs e` (v4.35.0): whether `e` is conjunctive in the metavariables `qs`, as a
+/// `isConjunctiveIn qs e`: whether `e` is conjunctive in the metavariables `qs`, as a
 /// sufficient syntactic condition: every occurrence lies in a `wp` postcondition or exception
-/// postcondition, a `⊓`/`∧`/`⨅` operand, a `⇨` consequent, a `Prod.fst` projection, an
+/// postcondition, a `⊓`/`∧`/`⨅` operand, a `⇨` consequent, an `EPost.Cons.head` projection, an
 /// application `Q a⋯` (`qs`-free arguments), or under a `λ` (`qs`-free binder type).
 pub fn is_conjunctive_in(qs: &[MVarId], e: &Expr) -> bool {
     if !occurs_mvar(qs, e) {
@@ -113,16 +111,9 @@ pub fn is_conjunctive_in(qs: &[MVarId], e: &Expr) -> bool {
                         .iter()
                         .all(|a| !occurs_mvar(qs, a))
             }
-            // `binderNameHint v b e` is definitionally `e` (`e.getArg! 5`).
-            ExprView::Const { decl_name, .. } if name_eq(decl_name, BINDER_NAME_HINT.get()) => {
-                let n = crate::tactic_do::util::get_app_args(e).len();
-                let body =
-                    crate::data::vocab::expr_odb::get_arg_bang(e, &Nat::small(5), &Nat::small(n));
-                is_conjunctive_in(qs, &body)
-            }
-            // `Prod.fst` is a `⊓`-morphism: its exception-stack argument stays in a `⊓`-context,
-            // the rest must be `qs`-free.
-            ExprView::Const { decl_name, .. } if name_eq(decl_name, PROD_FST.get()) => {
+            // `EPost.Cons.head` is a `⊓`-morphism (`EPost.Cons.head_meet`): its exception-stack
+            // argument stays in a `⊓`-context, the rest must be `qs`-free.
+            ExprView::Const { decl_name, .. } if name_eq(decl_name, EPOST_CONS_HEAD.get()) => {
                 let args = crate::tactic_do::util::get_app_args(e);
                 match args.get(2) {
                     Some(s) => {
@@ -192,7 +183,7 @@ pub mod exports {
     use lean_obj::LArray;
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.ConjunctivePre.0.Lean.Elab.Tactic.VCGen.SpecAttr.specComponents?"
+        "_private.Lean.Elab.Tactic.Do.ConjunctivePre.0.Lean.Elab.Tactic.Do.Internal.SpecAttr.specComponents?"
     )]
     pub fn spec_components_q(
         concl: Expr,
@@ -212,7 +203,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.ConjunctivePre.0.Lean.Elab.Tactic.VCGen.SpecAttr.occursMVar",
+        "_private.Lean.Elab.Tactic.Do.ConjunctivePre.0.Lean.Elab.Tactic.Do.Internal.SpecAttr.occursMVar",
         boxed
     )]
     pub fn occurs_mvar(mvar_ids: LArray<MVarId>, e: &Expr) -> bool {
@@ -222,7 +213,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.ConjunctivePre.0.Lean.Elab.Tactic.VCGen.SpecAttr.isConjunctiveIn",
+        "_private.Lean.Elab.Tactic.Do.ConjunctivePre.0.Lean.Elab.Tactic.Do.Internal.SpecAttr.isConjunctiveIn",
         boxed
     )]
     pub fn is_conjunctive_in(qs: LArray<MVarId>, e: Expr) -> bool {
@@ -231,7 +222,7 @@ pub mod exports {
         super::is_conjunctive_in(&qs, &e)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.isConjunctiveInPosts", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.SpecAttr.isConjunctiveInPosts", boxed)]
     pub fn is_conjunctive_in_posts(
         m: &mut MetaM<'_>,
         concl: Expr,

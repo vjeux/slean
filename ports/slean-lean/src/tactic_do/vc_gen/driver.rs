@@ -1,4 +1,4 @@
-//! `Lean.Elab.Tactic.VCGen.Driver` (`Lean/Elab/Tactic/VCGen/Driver.lean`): the worklist driver of
+//! `Lean.Elab.Tactic.Do.Internal.VCGen.Driver` (`Lean/Elab/Tactic/Do/Internal/VCGen/Driver.lean`): the worklist driver of
 //! `vcgen`: `solve` over a queue of pending goals, VCs emitted for the goals it cannot decompose.
 //!
 //! Stays compiled: `elabInvariant` (it runs the alternative through `Lean.Elab.runTactic` with
@@ -6,10 +6,12 @@
 
 use super::entails::elim_top_pre;
 use super::handles::{grind_v, meta_v, sym_v};
-use super::util::cleanup_vc;
+use super::util::solve_trivial_conjuncts;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
-use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{Scope, StateApi};
+use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{
+    ContextApi, Scope, StateApi,
+};
 use lean_types::lean::elab::tactic::r#do::internal::vc_gen::solve::SolveResultView;
 use lean_types::lean::expr::MVarId;
 use lean_types::lean::meta::tactic::grind::types::{Goal, GoalApi, GoalStateApi};
@@ -17,7 +19,7 @@ use lean_types::lean::metavar_context::MetavarKind;
 use lean_types::monad::VCGenM;
 use lean_types::prelude::*;
 
-/// `processHypotheses goal` (`Lean.Elab.Tactic.VCGen.Util`, compiled).
+/// `processHypotheses goal` (`Lean.Elab.Tactic.Do.Internal.VCGen.Util`, compiled).
 fn process_hypotheses(v: &mut VCGenM<'_>, goal: Goal) -> MetaResult<Goal> {
     super::util::process_hypotheses(v, goal)
 }
@@ -30,8 +32,15 @@ pub fn emit_vc(v: &mut VCGenM<'_>, goal: &Goal) -> MetaResult<()> {
     if goal.to_goal_state().inconsistent() {
         return Ok(());
     }
-    let Some(mvar_id) = cleanup_vc(v, goal.mvar_id())? else {
-        return Ok(());
+    // `trivial`: when false, skip `solveTrivialConjuncts` (which collapses And-chains via rfl);
+    // emit the goal as-is.
+    let mvar_id = if v.ctx().trivial() {
+        let Some(mvar_id) = solve_trivial_conjuncts(v, goal.mvar_id())? else {
+            return Ok(());
+        };
+        mvar_id
+    } else {
+        goal.mvar_id().clone()
     };
     calls::set_kind(meta_v(v), &mvar_id, MetavarKind::SyntheticOpaque);
     let g = goal.with_mvar_id(mvar_id);
@@ -401,7 +410,7 @@ pub fn elab_invariant(
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.elabInvariant", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.elabInvariant", boxed)]
     pub fn elab_invariant(
         s: &mut lean_types::monad::SymM<'_>,
         invariant_alts: &lean_types::lean_std::data::hash_map::basic::HashMap<
@@ -415,7 +424,7 @@ pub mod exports {
         super::elab_invariant(s, invariant_alts, n, &mv)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.run", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.run", boxed)]
     pub fn run(
         g: &mut lean_types::monad::GrindM<'_>,
         goal: Goal,
@@ -428,20 +437,20 @@ pub mod exports {
         super::run(g, &goal, &ctx, &scope, step_limit_q.get(), &frame_db)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.emitVC", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.emitVC", boxed)]
     pub fn emit_vc(v: &mut VCGenM<'_>, goal: Goal) -> MetaResult<()> {
         crate::tactic_do::util::init();
         super::emit_vc(v, &goal)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.work", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.work", boxed)]
     pub fn work(v: &mut VCGenM<'_>, scope: Scope, goal: Goal) -> MetaResult<()> {
         crate::tactic_do::util::init();
         super::work(v, &scope, &goal)
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Driver.0.Lean.Elab.Tactic.VCGen.handleInvariantSubgoals",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Driver.0.Lean.Elab.Tactic.Do.Internal.VCGen.handleInvariantSubgoals",
         boxed
     )]
     pub fn handle_invariant_subgoals(

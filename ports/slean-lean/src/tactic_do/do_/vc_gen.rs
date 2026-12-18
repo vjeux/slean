@@ -24,7 +24,7 @@ use crate::tactic_do::do_::proof_mode::m_goal::{
     empty_hyp, mgoal_to_expr, parse_mgoal_q, type_list_length, with_target,
 };
 use crate::tactic_do::util::{
-    beta, beta_rev, const_levels, consume_mdata, get_app_args, get_app_fn, is_const_of, mk_app_n,
+    beta, beta_rev, const_levels, get_app_args, get_app_fn, is_const_of, mk_app_n,
 };
 use crate::tactic_do_name;
 use lean_obj::closure::Closure;
@@ -134,9 +134,9 @@ pub fn assign_mvars(v: &mut DoVCGenM<'_>, mvars: &[MVarId]) -> MetaResult<()> {
             return throw_error(
                 meta(v),
                 m!(
-                    "Tried to assign metavariable `",
+                    "Tried to assign already assigned metavariable `",
                     tag,
-                    "`, but it has already been assigned. MVar: ",
+                    "`. MVar: ",
                     MessageData::of_goal(mvar.clone()),
                     "\nAssignment: ",
                     Expr::mvar(mvar.clone()),
@@ -265,7 +265,7 @@ pub fn on_wp_app(v: &mut DoVCGenM<'_>, goal: &MGoal, name: &Name) -> MetaResult<
     };
     let (mo, alpha) = (wa[0].clone(), wa[3].clone());
     let e = crate::meta::offset::instantiate_mvars_if_mvar_app(meta(v), &wa[4]);
-    let e = calls::head_beta(consume_mdata(&e));
+    let e = calls::head_beta(e);
     // to persist the instantiation of `e` and `trans`
     let goal = mgoal_with_new_prog(goal, &e);
     let e2 = e.clone();
@@ -1778,7 +1778,7 @@ pub fn elab_invariants(
                         m!(
                             "More invariants have been defined (",
                             nat_msg(alts.len()),
-                            ") than there were unassigned invariant goals `inv<n>` (",
+                            ") than there were unassigned invariants goals `inv<n>` (",
                             nat_msg(invariants.len()),
                             ")."
                         ),
@@ -2177,7 +2177,7 @@ fn run_on_vcs(
                     crate::data::vocab::message_format::of_syntax(tac.clone()),
                     " on ",
                     MessageData::of_goal(vc.clone()),
-                    "\nMessage: ",
+                    "Message: ",
                     crate::data::vocab::message::indent_d(crate::env::exception::to_message_data(
                         ex
                     )),
@@ -2192,6 +2192,10 @@ fn run_on_vcs(
     Ok(out)
 }
 
+crate::tactic_do_name! {
+    MVCGEN_WARNING = "mvcgen.warning",
+}
+
 /// `elabMVCGen`: the `mvcgen` tactic.
 pub fn elab_mvcgen(
     t: &mut lean_types::monad::TacticM<'_>,
@@ -2201,6 +2205,17 @@ pub fn elab_mvcgen(
     use lean_types::lean::elab::tactic::r#do::vc_gen::basic::{Fuel, FuelApi};
     use lean_types::lean_std::tactic::r#do::syntax::ConfigApi as VCGenConfigApi;
     crate::tactic::elab::tactic::basic::with_main_context(t, |t| {
+        let opts =
+            crate::core::rt::compat::core_ctx_checked_options(t.inner().inner().inner().ctx());
+        if crate::data::data::options::option_get_bool(opts, MVCGEN_WARNING.get().clone(), true) {
+            crate::core::rt::log::log_warning_at(
+                t,
+                stx,
+                crate::core::rt::message::of_text(
+                    "The `mvcgen` tactic is experimental and still under development. Avoid using it in production projects.",
+                ),
+            )?;
+        }
         let ctx = crate::tactic_do::do_::vc_gen::basic::exports::mk_spec_context(
             t,
             crate::tactic_do::util::arg(stx, 1),

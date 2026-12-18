@@ -1,5 +1,5 @@
-//! Port of Lean v4.35.0's `Lean.Elab.Tactic.VCGen.LatticeOp`
-//! (`Lean/Elab/Tactic/VCGen/LatticeOp.lean`): the lattice connective splits of `vcgen`.
+//! Port of Lean v4.34.1's `Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp`
+//! (`Lean/Elab/Tactic/Do/Internal/VCGen/LatticeOp.lean`): the lattice connective splits of `vcgen`.
 //!
 //! Stays compiled: the `LatticeOp` constants and tables (closed terms), `mkLatticeTerminals`
 //! (over a `Std.HashMap`), `saturateLatticeOp` (`Sym.Simp` rewriting) and `mkLatticeOpRule`.
@@ -9,7 +9,7 @@ use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::throw_error;
-use crate::tactic_do::util::{get_app_args, get_app_fn, is_app_of, mk_app_n};
+use crate::tactic_do::util::{get_app_args, get_app_fn, mk_app_n};
 use crate::tactic_do_name;
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::{Expr, ExprView};
@@ -27,15 +27,7 @@ tactic_do_name! {
     U = "u",
 }
 
-/// `projectsBotOrTop rhs` (v4.35.0): whether a projection application `@Prod.fst/snd eh et epost
-/// x₁ … xₙ` projects a `⊥`/`⊤` tuple, the only operand the `fst`/`snd` rewrites reduce.
-pub fn projects_bot_or_top(rhs: &Expr) -> bool {
-    get_app_args(rhs)
-        .get(2)
-        .is_some_and(|epost| is_app_of(epost, BOT.get()) || is_app_of(epost, TOP.get()))
-}
-
-/// `mkPointFrameApply introThm opAs pre ss` (v4.35.0): the state chain `ss` of `pre ⊑ opAs s₁ … sₙ`
+/// `mkPointFrameApply introThm opAs pre ss`: the state chain `ss` of `pre ⊑ opAs s₁ … sₙ`
 /// point-framed (the innermost argument peeled through `le_apply_of_point_meet_le`, the
 /// precondition gated to `fun u => ⌜u = sₙ⌝ ⊓ pre`) down to `gate ⊑ opAs`, where the terminal
 /// `introThm` applies, its operand subgoals left as premises.
@@ -361,24 +353,11 @@ pub fn mk_lattice_op_rule(
 // The built-in lattice splits (`LatticeOp.lean`): closed terms built once per process (spec 002
 // FR16), shared as Lean's closed-term cache shares them.
 
-lean_obj::import! {
-    /// `fun _ => true`, the default `LatticeOp.applies?` (its lambda is ported below, so the
-    /// closure is over the Rust function: an instance's closures are compactable).
-    pap fn applies_always_pap() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_VCGen_LatticeOp_meet___lam__0___boxed" / 1;
-    /// `projectsBotOrTop`, `LatticeOp.fst`'s and `LatticeOp.snd`'s `applies?`.
-    pap fn projects_bot_or_top_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_LatticeOp_0__Lean_Elab_Tactic_VCGen_projectsBotOrTop___boxed" / 1;
-}
-
-/// `fun _ => true`, the default `LatticeOp.applies?`.
-static APPLIES_ALWAYS: lean_obj::LeanLazy<lean_obj::Obj> =
-    lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(applies_always_pap()));
-
 fn mk_lattice_op(
     head: &str,
     num_const: usize,
     rewrites: &[&str],
     terminal_q: Option<&str>,
-    applies_q: lean_obj::Obj,
 ) -> lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::LatticeOp {
     use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{
         LatticeOp, LatticeOpApi,
@@ -389,7 +368,6 @@ fn mk_lattice_op(
         lean_obj::Nat::small(num_const),
         lean_obj::LArray::from_vec(rewrites.iter().map(|r| n(r)).collect()),
         lean_types::Option::from_option(terminal_q.map(n)),
-        applies_q,
     )
 }
 
@@ -401,7 +379,6 @@ static LATTICE_OP_MEET: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
         2,
         &["Lean.Order.meet_apply"],
         Some("Lean.Order.le_meet"),
-        APPLIES_ALWAYS.get().clone(),
     )
 });
 static LATTICE_OP_HIMP: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
@@ -410,7 +387,6 @@ static LATTICE_OP_HIMP: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
         2,
         &["Lean.Order.himp_apply"],
         Some("Lean.Order.le_himp"),
-        APPLIES_ALWAYS.get().clone(),
     )
 });
 static LATTICE_OP_OF_PROP: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
@@ -419,7 +395,6 @@ static LATTICE_OP_OF_PROP: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| 
         2,
         &["Lean.Order.CompleteLattice.ofProp_apply"],
         Some("Lean.Order.top_le_ofProp"),
-        APPLIES_ALWAYS.get().clone(),
     )
 });
 static LATTICE_OP_TOP: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
@@ -428,7 +403,6 @@ static LATTICE_OP_TOP: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
         2,
         &["Lean.Order.top_apply"],
         Some("Lean.Order.le_top"),
-        APPLIES_ALWAYS.get().clone(),
     )
 });
 static LATTICE_OP_UPPER_ADJOINT: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
@@ -437,7 +411,6 @@ static LATTICE_OP_UPPER_ADJOINT: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::n
         2,
         &[],
         Some("Lean.Order.PreservesSup.le_upperAdjoint"),
-        APPLIES_ALWAYS.get().clone(),
     )
 });
 static LATTICE_OP_I_INF: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
@@ -446,105 +419,56 @@ static LATTICE_OP_I_INF: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
         3,
         &["Lean.Order.iInf_apply"],
         Some("Lean.Order.le_iInf"),
-        APPLIES_ALWAYS.get().clone(),
     )
 });
-static PROJECTS_BOT_OR_TOP: lean_obj::LeanLazy<lean_obj::Obj> =
-    lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(projects_bot_or_top_pap()));
-static LATTICE_OP_FST: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
-    mk_lattice_op(
-        "Prod.fst",
-        3,
-        &[
-            "Lean.Order.Prod.fst_bot",
-            "Lean.Order.Prod.fst_top",
-            "Lean.Order.bot_apply",
-            "Lean.Order.top_apply",
-        ],
-        None,
-        PROJECTS_BOT_OR_TOP.get().clone(),
-    )
-});
-static LATTICE_OP_SND: lean_obj::LeanLazy<LOp> = lean_obj::LeanLazy::new(|| {
-    mk_lattice_op(
-        "Prod.snd",
-        3,
-        &[
-            "Lean.Order.Prod.snd_bot",
-            "Lean.Order.Prod.snd_top",
-            "Lean.Order.bot_apply",
-            "Lean.Order.top_apply",
-        ],
-        None,
-        PROJECTS_BOT_OR_TOP.get().clone(),
-    )
-});
-
 /// `LatticeOp.meet`.
 #[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.LatticeOp.meet",
-    module = "Lean.Elab.Tactic.VCGen.LatticeOp"
+    "Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp.meet",
+    module = "Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp"
 )]
 pub fn lattice_op_meet() -> LOp {
     LATTICE_OP_MEET.get().clone()
 }
 /// `LatticeOp.himp`.
 #[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.LatticeOp.himp",
-    module = "Lean.Elab.Tactic.VCGen.LatticeOp"
+    "Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp.himp",
+    module = "Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp"
 )]
 pub fn lattice_op_himp() -> LOp {
     LATTICE_OP_HIMP.get().clone()
 }
 /// `LatticeOp.ofProp`.
 #[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.LatticeOp.ofProp",
-    module = "Lean.Elab.Tactic.VCGen.LatticeOp"
+    "Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp.ofProp",
+    module = "Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp"
 )]
 pub fn lattice_op_of_prop() -> LOp {
     LATTICE_OP_OF_PROP.get().clone()
 }
 /// `LatticeOp.top`.
 #[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.LatticeOp.top",
-    module = "Lean.Elab.Tactic.VCGen.LatticeOp"
+    "Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp.top",
+    module = "Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp"
 )]
 pub fn lattice_op_top() -> LOp {
     LATTICE_OP_TOP.get().clone()
 }
 /// `LatticeOp.upperAdjoint`.
 #[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.LatticeOp.upperAdjoint",
-    module = "Lean.Elab.Tactic.VCGen.LatticeOp"
+    "Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp.upperAdjoint",
+    module = "Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp"
 )]
 pub fn lattice_op_upper_adjoint() -> LOp {
     LATTICE_OP_UPPER_ADJOINT.get().clone()
 }
 /// `LatticeOp.iInf`.
 #[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.LatticeOp.iInf",
-    module = "Lean.Elab.Tactic.VCGen.LatticeOp"
+    "Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp.iInf",
+    module = "Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp"
 )]
 pub fn lattice_op_i_inf() -> LOp {
     LATTICE_OP_I_INF.get().clone()
 }
-/// `LatticeOp.fst`.
-#[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.LatticeOp.fst",
-    module = "Lean.Elab.Tactic.VCGen.LatticeOp"
-)]
-pub fn lattice_op_fst() -> LOp {
-    LATTICE_OP_FST.get().clone()
-}
-/// `LatticeOp.snd`.
-#[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.LatticeOp.snd",
-    module = "Lean.Elab.Tactic.VCGen.LatticeOp"
-)]
-pub fn lattice_op_snd() -> LOp {
-    LATTICE_OP_SND.get().clone()
-}
-
 static BUILTIN_LATTICE_OPS_V: lean_obj::LeanLazy<lean_obj::LArray<LOp>> =
     lean_obj::LeanLazy::new(|| {
         lean_obj::LArray::from_vec(vec![
@@ -554,15 +478,13 @@ static BUILTIN_LATTICE_OPS_V: lean_obj::LeanLazy<lean_obj::LArray<LOp>> =
             lattice_op_top(),
             lattice_op_upper_adjoint(),
             lattice_op_i_inf(),
-            lattice_op_fst(),
-            lattice_op_snd(),
         ])
     });
 
 /// `builtinLatticeOps`: the built-in connective splits.
 #[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.builtinLatticeOps",
-    module = "Lean.Elab.Tactic.VCGen.LatticeOp"
+    "Lean.Elab.Tactic.Do.Internal.VCGen.builtinLatticeOps",
+    module = "Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp"
 )]
 pub fn builtin_lattice_ops() -> lean_obj::LArray<LOp> {
     BUILTIN_LATTICE_OPS_V.get().clone()
@@ -582,8 +504,8 @@ static LATTICE_OPS_V: lean_obj::LeanLazy<
 
 /// `latticeOps`: the built-in splits keyed by operator head.
 #[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.latticeOps",
-    module = "Lean.Elab.Tactic.VCGen.LatticeOp"
+    "Lean.Elab.Tactic.Do.Internal.VCGen.latticeOps",
+    module = "Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp"
 )]
 pub fn lattice_ops() -> lean_types::lean_std::data::hash_map::basic::HashMap<Name, LOp> {
     LATTICE_OPS_V.get().clone()
@@ -593,14 +515,8 @@ pub fn lattice_ops() -> lean_types::lean_std::data::hash_map::basic::HashMap<Nam
 pub mod exports {
     use super::*;
 
-    /// `LatticeOp.meet._lam_0`: `fun _ => true`.
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.LatticeOp.meet._lam_0", boxed)]
-    pub fn applies_always(_rhs: &lean_obj::Obj) -> u8 {
-        1
-    }
-
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.LatticeOp.0.Lean.Elab.Tactic.VCGen.mkLatticeTerminals",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp.0.Lean.Elab.Tactic.Do.Internal.VCGen.mkLatticeTerminals",
         boxed
     )]
     pub fn mk_lattice_terminals(
@@ -625,7 +541,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.LatticeOp.0.Lean.Elab.Tactic.VCGen.saturateLatticeOp",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp.0.Lean.Elab.Tactic.Do.Internal.VCGen.saturateLatticeOp",
         boxed
     )]
     pub fn saturate_lattice_op(
@@ -642,7 +558,7 @@ pub mod exports {
         Ok(lean_types::Prod::new(r, lean_types::Option::from_option(p)))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkLatticeOpRule", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.mkLatticeOpRule", boxed)]
     pub fn mk_lattice_op_rule(
         s: &mut lean_types::monad::SymM<'_>,
         rhs: Expr,
@@ -653,15 +569,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.LatticeOp.0.Lean.Elab.Tactic.VCGen.projectsBotOrTop",
-        boxed
-    )]
-    pub fn projects_bot_or_top(rhs: Expr) -> bool {
-        super::projects_bot_or_top(&rhs)
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.LatticeOp.0.Lean.Elab.Tactic.VCGen.mkPointFrameApply",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp.0.Lean.Elab.Tactic.Do.Internal.VCGen.mkPointFrameApply",
         boxed
     )]
     pub fn mk_point_frame_apply(

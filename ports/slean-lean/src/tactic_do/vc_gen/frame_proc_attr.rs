@@ -1,4 +1,4 @@
-//! `Lean.Elab.Tactic.VCGen.FrameProcAttr` (`Lean/Elab/Tactic/VCGen/FrameProcAttr.lean`): the
+//! `Lean.Elab.Tactic.Do.Internal.VCGen.FrameProcAttr` (`Lean/Elab/Tactic/Do/Internal/VCGen/FrameProcAttr.lean`): the
 //! `@[frameproc]` attribute's declaration handling.
 //!
 //! Stays compiled: the extension and attribute registrations (`builtin_initialize`, startup) and
@@ -17,7 +17,7 @@ use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 
 tactic_do_name! {
-    FRAME_PROC_TYPE = "Lean.Elab.Tactic.VCGen.FrameProc",
+    FRAME_PROC_TYPE = "Lean.Elab.Tactic.Do.Internal.VCGen.FrameProc",
     FRAMEPROC_ATTR = "frameproc",
 }
 
@@ -128,7 +128,11 @@ pub fn add_frame_proc_attr(
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.getFrameProcFromDeclImpl", io, boxed)]
+    #[lean_obj::lean_export(
+        "Lean.Elab.Tactic.Do.Internal.VCGen.getFrameProcFromDeclImpl",
+        io,
+        boxed
+    )]
     pub fn get_frame_proc_from_decl_impl(
         decl_name: Name,
         ctx: &ImportContext,
@@ -137,7 +141,7 @@ pub mod exports {
         super::get_frame_proc_from_decl_impl(&decl_name, ctx)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.toFrameProcEntry", io, boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.toFrameProcEntry", io, boxed)]
     pub fn to_frame_proc_entry(
         decl_name: Name,
         ctx: &ImportContext,
@@ -146,7 +150,7 @@ pub mod exports {
         super::to_frame_proc_entry(&decl_name, ctx)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.addFrameProcAttr", boxed, repr(x1 = u8))]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.addFrameProcAttr", boxed, repr(x1 = u8))]
     pub fn add_frame_proc_attr(
         m: &mut CoreM<'_>,
         decl_name: Name,

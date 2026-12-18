@@ -1,11 +1,10 @@
-//! `Lean.Elab.Tactic.VCGen.Entails` (`Lean/Elab/Tactic/VCGen/Entails.lean`): decomposition of
+//! `Lean.Elab.Tactic.Do.Internal.VCGen.Entails` (`Lean/Elab/Tactic/Do/Internal/VCGen/Entails.lean`): decomposition of
 //! entailment goals `pre ⊑ rhs`: unfolding `Triple`, introducing pure preconditions, reducing
-//! exception-postcondition projections, `∀` on the right, and `⊤` preconditions.
+//! exception-postcondition (`EPost`) projections, `∀` on the right, and `⊤` preconditions.
 //!
 //! Stays compiled: `splitLatticeOp?` (over the `latticeOps` table and the lattice rule cache).
 
 use super::handles::{meta_v, sym_v, with_mvar_context_v};
-use super::reduce::reduce_head_q;
 use super::util::{backward_rule_apply, backward_rule_apply_checked, intros_hygienic};
 use crate::m;
 use crate::meta::basic::MetaOps;
@@ -31,7 +30,8 @@ use lean_types::monad::{SymM, VCGenM};
 use lean_types::prelude::*;
 
 tactic_do_name! {
-    PROD_FST = "Prod.fst",
+    EPOST_CONS_HEAD = "Std.Internal.Do.EPost.Cons.head",
+    BOT = "Lean.Order.bot",
     UPPER_ADJOINT = "Lean.Order.PreservesSup.upperAdjoint",
     MEET = "Lean.Order.meet",
     HIMP = "Lean.Order.himp",
@@ -90,7 +90,7 @@ pub fn intro_pre(
             ),
         );
     };
-    let goal = intros_hygienic(v, &goal)?;
+    let goal = intros_hygienic(v, &goal, &[])?;
     let lctx = with_mvar_context_v(v, &goal, |v| Ok(meta_v(v).lctx().clone()))?;
     let Some(decl) = crate::data::vocab::local_context::last_decl(&lctx)
         .get()
@@ -113,9 +113,12 @@ pub fn intro_pre(
     Ok((goal, fvar_id))
 }
 
-/// `headReduceFstRhs? goal target α inst pre rhs`: a `Prod.fst` projection of a concrete tuple
-/// on the right reduced to the component it selects.
-pub fn head_reduce_fst_rhs_q(
+/// `reduceEPostHead? goal target α inst pre rhs`: an `EPost.Cons.head` projection on the right
+/// reduced to the component it selects: a concrete `epost⟨…⟩` projects to the component (the
+/// excess arguments beta-applied), and `⊥.head x₁ … xₙ` rewrites to `⊥` through
+/// `replaceEPostHeadBot?`; `none` when the right-hand side is not such a projection.
+#[allow(clippy::too_many_arguments)]
+pub fn reduce_epost_head_q(
     v: &mut VCGenM<'_>,
     goal: &MVarId,
     target: &Expr,
@@ -124,16 +127,28 @@ pub fn head_reduce_fst_rhs_q(
     pre: &Expr,
     rhs: &Expr,
 ) -> MetaResult<Option<MVarId>> {
-    if !is_app_of(rhs, PROD_FST.get()) {
+    let head = get_app_fn(rhs).clone();
+    let args = get_app_args(rhs);
+    if !crate::tactic_do::util::is_const_of(&head, EPOST_CONS_HEAD.get()) {
         return Ok(None);
     }
-    let Some(rhs2) = reduce_head_q(sym_v(v), rhs)? else {
+    let Some(epost_arg) = args.get(2) else {
         return Ok(None);
     };
+    // `⊥.head x₁ … xₙ` is propositionally `⊥`; reduce it to a clean `pre ⊑ ⊥` VC.
+    if is_app_of(epost_arg, BOT.get()) {
+        return super::epost::replace_epost_head_bot_q(sym_v(v), goal, target, &head, &args);
+    }
+    let (epost_target, index) = super::epost::peel_epost_tail_chain(epost_arg, 0);
+    let Some(epost) = super::epost::mk_epost_at_index(&epost_target, index) else {
+        return Ok(None);
+    };
+    let excess_args = LArray::from_vec(args[3..].to_vec());
+    let rhs = crate::sym::instantiate_s::beta_s(sym_v(v), &epost, &excess_args)?;
     let new_target = mk_app_n_s(
         sym_v(v),
         get_app_fn(target).clone(),
-        &LArray::from_vec(vec![alpha.clone(), inst.clone(), pre.clone(), rhs2]),
+        &LArray::from_vec(vec![alpha.clone(), inst.clone(), pre.clone(), rhs]),
     )?;
     Ok(Some(super::util::replace_target_def_eq_fast(
         meta_v(v),
@@ -187,7 +202,6 @@ pub fn split_lattice_op_q(
     goal: &MVarId,
     rhs: &Expr,
 ) -> MetaResult<Option<List<MVarId>>> {
-    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::LatticeOpApi;
     use slean_rt::containers::hash_map::HashMapExt;
     // Refold a meet upper adjoint to `F ⇨ Q` up front, so the dispatch takes the clean `⇨` path.
     let (goal, rhs) =
@@ -202,13 +216,6 @@ pub fn split_lattice_op_q(
     let Some(op) = ops.get(&head_name).cloned() else {
         return Ok(None);
     };
-    let applies = <lean_obj::closure::Closure as lean_obj::Value>::from_obj(op.applies_q().clone());
-    let ok = <lean_types::Boxed<bool> as lean_obj::Value>::from_obj(
-        applies.apply1(lean_obj::Value::into_obj(rhs.clone())),
-    );
-    if !lean_types::BoxedApi::get(&ok) {
-        return Ok(None);
-    }
     let rule = super::rule_cache::mk_lattice_op_rule_cached(v, &rhs, &op)?;
     let r = backward_rule_apply_checked(v, &rule, &goal, None)?;
     match r.view() {
@@ -429,7 +436,7 @@ pub fn elim_top_pre(v: &mut VCGenM<'_>, goal: &MVarId) -> MetaResult<MVarId> {
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.splitLatticeOp?", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.splitLatticeOp?", boxed)]
     pub fn split_lattice_op_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -442,13 +449,13 @@ pub mod exports {
     }
     use lean_types::{Option as LOption, Prod};
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.unfoldTriple", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.unfoldTriple", boxed)]
     pub fn unfold_triple(v: &mut VCGenM<'_>, goal: MVarId) -> MetaResult<MVarId> {
         crate::tactic_do::util::init();
         super::unfold_triple(v, &goal)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.introPre", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.introPre", boxed)]
     pub fn intro_pre(
         v: &mut VCGenM<'_>,
         rule: BackwardRule,
@@ -460,23 +467,24 @@ pub mod exports {
     }
 
     #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.headReduceFstRhs?", boxed)]
-    pub fn head_reduce_fst_rhs_q(
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.reduceEPostHead?", boxed)]
+    pub fn reduce_epost_head_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
-        target: &Expr,
+        target: Expr,
         alpha: Expr,
         inst: Expr,
         pre: Expr,
         rhs: Expr,
     ) -> MetaResult<LOption<MVarId>> {
-        Ok(LOption::from_option(super::head_reduce_fst_rhs_q(
-            v, &goal, target, &alpha, &inst, &pre, &rhs,
+        crate::tactic_do::util::init();
+        Ok(LOption::from_option(super::reduce_epost_head_q(
+            v, &goal, &target, &alpha, &inst, &pre, &rhs,
         )?))
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Entails.0.Lean.Elab.Tactic.VCGen.refoldHimpUpperAdjoint?",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Entails.0.Lean.Elab.Tactic.Do.Internal.VCGen.refoldHimpUpperAdjoint?",
         boxed
     )]
     pub fn refold_himp_upper_adjoint_q(
@@ -489,7 +497,7 @@ pub mod exports {
         ))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.splitForallLe?", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.splitForallLe?", boxed)]
     pub fn split_forall_le_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -501,7 +509,7 @@ pub mod exports {
         )?))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.reduceTopAppliedPre?", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.reduceTopAppliedPre?", boxed)]
     pub fn reduce_top_applied_pre_q(
         s: &mut SymM<'_>,
         goal: MVarId,
@@ -513,7 +521,7 @@ pub mod exports {
         )?))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.elimTopPre", boxed, red_arg(x0, x1 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.elimTopPre", boxed, red_arg(x0, x1 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     pub fn elim_top_pre(v: &mut VCGenM<'_>, goal: MVarId) -> MetaResult<MVarId> {
         super::elim_top_pre(v, &goal)
     }

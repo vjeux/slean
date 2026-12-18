@@ -1,4 +1,4 @@
-//! `Lean.Elab.Tactic.VCGen.Frontend` (`Lean/Elab/Tactic/VCGen/Frontend.lean`): the `vcgen`
+//! `Lean.Elab.Tactic.Do.Internal.VCGen.Frontend` (`Lean/Elab/Tactic/Do/Internal/VCGen/Frontend.lean`): the `vcgen`
 //! tactic's frontend.
 //!
 //! Stays compiled: the elaborators and argument parsing (built from syntax quotations or over
@@ -15,9 +15,9 @@ use lean_types::monad::MetaM;
 use lean_types::prelude::*;
 
 tactic_do_name! {
-    WP_MONAD = "Std.WP.WPMonad",
+    WP_MONAD = "Std.Internal.Do.WPMonad",
     PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
-    TRIPLE = "Std.WP.Triple",
+    TRIPLE = "Std.Internal.Do.Triple",
 }
 
 /// `isWPMonad m` (v4.35.0): whether `m` carries a `WPMonad m _ _` instance: `WPMonad` applied to
@@ -80,7 +80,7 @@ pub fn infer_prog_type_q(m: &mut MetaM<'_>, goal_type: &Expr) -> MetaResult<Opti
 }
 
 /// `warnIgnoredConfig config`: a warning for each config option the parser accepts but `vcgen`
-/// ignores (`leave` and `trivial` away from their defaults, both `true`).
+/// ignores (`leave` away from its default `true`).
 pub fn warn_ignored_config(
     m: &mut MetaM<'_>,
     config: &lean_types::lean_std::tactic::r#do::syntax::Config,
@@ -91,14 +91,6 @@ pub fn warn_ignored_config(
             m,
             crate::core::rt::message::of_text(
                 "vcgen: the `leave` config option is currently ignored.",
-            ),
-        )?;
-    }
-    if !v.trivial {
-        crate::core::rt::log::log_warning(
-            m,
-            crate::core::rt::message::of_text(
-                "vcgen: the `trivial` config option is currently ignored.",
             ),
         )?;
     }
@@ -164,7 +156,8 @@ fn atomic_name_str(n: &lean_types::init::prelude::Name) -> Option<String> {
 }
 
 /// `parseInvariantMap stx`: the `invariants` clause as a map from invariant number to its
-/// alternative (`· rhs` by position, `| inv<n> args => rhs` by label); `none` without a clause.
+/// alternative (`· rhs` by position, `| inv<n> args => rhs` by label); `none` without a clause and
+/// for the `invariants?` (suggest) form, which upstream's `elabInvariants` handles.
 pub fn parse_invariant_map(
     m: &mut lean_types::monad::TermM<'_>,
     stx: &lean_types::init::prelude::Syntax,
@@ -191,13 +184,7 @@ pub fn parse_invariant_map(
             &token_invariants_q(),
         )
     {
-        crate::core::rt::log::log_warning_at(
-            m,
-            &kw,
-            crate::core::rt::message::of_text(
-                "Invariant suggestions have not been ported from `mvcgen` and the feature is slated for removal. If you found the old feature useful, send Sebastian Graf a message.",
-            ),
-        )?;
+        return Ok(None);
     }
     if !crate::tactic_do::util::is_of_kind(&alts_stx, FE_INVARIANT_ALTS.get()) {
         return Ok(None);
@@ -999,6 +986,7 @@ pub fn mk_context(
         backward_rules,
         FrameProcs::mk(lean_types::lean_std::data::hash_map::basic::HashMap::empty()),
         lean_types::Option::none(),
+        true,
         false,
         true,
         false,
@@ -1196,7 +1184,7 @@ fn elab_frame_db_body(
 
 crate::tactic_do_name! {
     MVCGEN_ELABORATOR = "mvcgen",
-    EXPERIMENTAL_VCGEN = "experimental.vcgen",
+    MVCGEN_WARNING = "mvcgen.warning",
 }
 
 /// `runTacticM x goals`: `x` run from `TermElabM` in a fresh `TacticM` context (`elaborator :=
@@ -1246,12 +1234,12 @@ pub fn parse_args(
         |meta| meta.rebind(&mctx),
         |m| {
             let opts = crate::core::rt::compat::core_ctx_checked_options(m.inner().inner().ctx());
-            if !crate::data::data::options::option_get_bool(opts, EXPERIMENTAL_VCGEN.get().clone(), false) {
+            if crate::data::data::options::option_get_bool(opts, MVCGEN_WARNING.get().clone(), true) {
                 crate::core::rt::log::log_warning_at(
                     m,
                     stx,
                     crate::core::rt::message::of_text(
-                        "The `vcgen` tactic is an experimental drop-in replacement for `mvcgen` that will eventually replace it; `set_option experimental.vcgen true` acknowledges its experimental status and silences this warning.",
+                        "The `vcgen` tactic is an experimental drop-in replacement for `mvcgen` that will eventually replace it. Avoid using it in production projects.",
                     ),
                 )?;
             }
@@ -1299,6 +1287,7 @@ pub fn parse_args(
             let ctx = ctx
                 .with_hyp_simp_methods(lean_types::Option::from_option(hyp_simp_methods))
                 .with_frame_procs(frame_procs)
+                .with_trivial(config.trivial())
                 .with_use_jp(config.jp())
                 .with_error_on_missing_spec(config.error_on_missing_spec())
                 .with_debug(config.debug())
@@ -1321,8 +1310,8 @@ pub fn parse_args(
 /// `evalSymVCGen`: the `vcgen` step inside `sym => …` blocks.
 #[lean_obj::builtin_grind_tactic(
     "Lean.Parser.Tactic.Grind.vcgen",
-    decl = "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.evalSymVCGen",
-    lean_src = "Lean/Elab/Tactic/VCGen/Frontend.lean:426"
+    decl = "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Frontend.0.Lean.Elab.Tactic.Do.Internal.evalSymVCGen",
+    lean_src = "Lean/Elab/Tactic/Do/Internal/VCGen/Frontend.lean:426"
 )]
 pub fn eval_sym_vcgen(
     t: &mut lean_types::monad::GrindTacticM<'_>,
@@ -1369,6 +1358,30 @@ pub fn eval_sym_vcgen(
             frame_stx,
             m!("`frames` alternative matched no program in the goal"),
         );
+    }
+    if args.invariant_alts_q().get().is_none() {
+        // The `invariants?` (suggest) form, or no `invariants` clause: upstream's `elabInvariants`.
+        let invs: Vec<lean_types::lean::expr::MVarId> =
+            result.invariants().iter().cloned().collect();
+        let vc_ids: Vec<lean_types::lean::expr::MVarId> =
+            result.vcs().iter().map(|g| g.mvar_id().clone()).collect();
+        let inv_stx = crate::tactic_do::util::arg(stx, 5);
+        run_tactic_m(
+            t.inner_mut(),
+            lean_types::List::from_vec(invs.clone()),
+            |tt| {
+                crate::tactic_do::do_::vc_gen::elab_invariants(
+                    tt,
+                    &inv_stx,
+                    &invs,
+                    &mut |tt, mv| {
+                        crate::tactic_do::do_::vc_gen::suggest_invariant::suggest_invariant(
+                            tt, &vc_ids, mv,
+                        )
+                    },
+                )
+            },
+        )?;
     }
     let invariants: Vec<lean_types::lean::expr::MVarId> = result
         .invariants()
@@ -1473,7 +1486,6 @@ fn grind_config_no_clean() -> lean_types::init::grind::config::Config {
         true,
         true,
         n(10000),
-        true,
         true,
         n(1000),
         n(1048576),
@@ -1712,12 +1724,8 @@ pub fn elab_vcgen(
         let k = lean_obj::closure::Closure::from_monadic_fn_local::<
             lean_types::monad::GrindTacticFamily,
         >(0, move |gt, _| {
-            let goals = crate::tactic_meta::grind_elab::basic::get_unsolved_goals(gt)
+            crate::tactic_meta::grind_elab::basic::eval_grind_tactic(gt, step.clone())
                 .map_err(Value::into_obj)?;
-            if goals.iter().next().is_some() {
-                crate::tactic_meta::grind_elab::basic::eval_grind_tactic(gt, step.clone())
-                    .map_err(Value::into_obj)?;
-            }
             Ok(lean_obj::Obj::boxed(0))
         });
         let p = crate::tactic_meta::grind_elab::basic::entry_grind_tactic_m_run_at_goal(
@@ -1745,12 +1753,12 @@ pub mod exports {
     /// grind step share an internalised E-graph with `vcgen`.
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.vcgen",
-        decl = "Lean.Elab.Tactic.VCGen.elabVCGen",
-        lean_src = "Lean/Elab/Tactic/VCGen/Frontend.lean:465",
+        decl = "Lean.Elab.Tactic.Do.Internal.elabVCGen",
+        lean_src = "Lean/Elab/Tactic/Do/Internal/VCGen/Frontend.lean:465",
         doc,
         doc_end = " "
     )]
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.elabVCGen", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.elabVCGen", boxed)]
     pub fn elab_vcgen(
         t: &mut lean_types::monad::TacticM<'_>,
         stx: lean_types::init::prelude::Syntax,
@@ -1760,7 +1768,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabSymSimpParts",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Frontend.0.Lean.Elab.Tactic.Do.Internal.elabSymSimpParts",
         boxed
     )]
     pub fn elab_sym_simp_parts(
@@ -1772,7 +1780,7 @@ pub mod exports {
         super::elab_sym_simp_parts(m, variant_id_q, extra_ids_q)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkContext", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.mkContext", boxed)]
     pub fn mk_context(
         m: &mut lean_types::monad::TermM<'_>,
         lemmas: &lean_types::init::prelude::Syntax,
@@ -1792,7 +1800,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabFrameDB",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Frontend.0.Lean.Elab.Tactic.Do.Internal.elabFrameDB",
         boxed
     )]
     pub fn elab_frame_db(
@@ -1811,13 +1819,13 @@ pub mod exports {
     /// `vcgen` step inside `sym => …` blocks.
     #[lean_obj::builtin_grind_tactic(
         "Lean.Parser.Tactic.Grind.vcgen",
-        decl = "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.evalSymVCGen",
-        lean_src = "Lean/Elab/Tactic/VCGen/Frontend.lean:427",
+        decl = "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Frontend.0.Lean.Elab.Tactic.Do.Internal.evalSymVCGen",
+        lean_src = "Lean/Elab/Tactic/Do/Internal/VCGen/Frontend.lean:427",
         doc,
         doc_end = " "
     )]
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.evalSymVCGen",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Frontend.0.Lean.Elab.Tactic.Do.Internal.evalSymVCGen",
         boxed
     )]
     pub fn eval_sym_vcgen(
@@ -1828,7 +1836,7 @@ pub mod exports {
         super::eval_sym_vcgen(t, &stx)
     }
 
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.runTacticM", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.Internal.VCGen.Frontend.0.Lean.Elab.Tactic.Do.Internal.runTacticM", erased = [0], boxed, red_arg(x1, x2, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, void), red_arg_boxed)]
     pub fn run_tactic_m(
         m: &mut lean_types::monad::TermM<'_>,
         x: lean_obj::Obj,
@@ -1843,7 +1851,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.parseArgs",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Frontend.0.Lean.Elab.Tactic.Do.Internal.parseArgs",
         boxed
     )]
     pub fn parse_args(
@@ -1858,7 +1866,7 @@ pub mod exports {
         super::parse_args(m, &stx, &goal)
     }
 
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.withPatternElab", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.Internal.VCGen.Frontend.0.Lean.Elab.Tactic.Do.Internal.withPatternElab", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
     pub fn with_pattern_elab(
         m: &mut lean_types::monad::TermM<'_>,
         k: lean_obj::Obj,
@@ -1871,7 +1879,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabProgPattern",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Frontend.0.Lean.Elab.Tactic.Do.Internal.elabProgPattern",
         boxed
     )]
     pub fn elab_prog_pattern(
@@ -1890,7 +1898,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabUntilPattern",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Frontend.0.Lean.Elab.Tactic.Do.Internal.elabUntilPattern",
         boxed
     )]
     pub fn elab_until_pattern(
@@ -1905,7 +1913,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabSimplifyingAssumptions",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Frontend.0.Lean.Elab.Tactic.Do.Internal.elabSimplifyingAssumptions",
         boxed
     )]
     pub fn elab_simplifying_assumptions(
@@ -1917,7 +1925,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.mkUntilPattern",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Frontend.0.Lean.Elab.Tactic.Do.Internal.mkUntilPattern",
         boxed
     )]
     pub fn mk_until_pattern(
@@ -1931,7 +1939,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabVCGenDischarge",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Frontend.0.Lean.Elab.Tactic.Do.Internal.elabVCGenDischarge",
         boxed
     )]
     pub fn elab_vcgen_discharge(
@@ -1949,7 +1957,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.parseInvariantMap",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Frontend.0.Lean.Elab.Tactic.Do.Internal.parseInvariantMap",
         boxed
     )]
     pub fn parse_invariant_map(
@@ -1969,7 +1977,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.elabRemainingInvariants",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Frontend.0.Lean.Elab.Tactic.Do.Internal.elabRemainingInvariants",
         boxed
     )]
     pub fn elab_remaining_invariants(
@@ -1988,7 +1996,7 @@ pub mod exports {
     use lean_types::Option as LOption;
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.isWPMonad",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Frontend.0.Lean.Elab.Tactic.Do.Internal.VCGen.isWPMonad",
         boxed
     )]
     pub fn is_wp_monad(m: &mut MetaM<'_>, mo: Expr) -> MetaResult<bool> {
@@ -1996,7 +2004,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.warnIgnoredConfig",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Frontend.0.Lean.Elab.Tactic.Do.Internal.warnIgnoredConfig",
         boxed
     )]
     pub fn warn_ignored_config(
@@ -2006,7 +2014,7 @@ pub mod exports {
         super::warn_ignored_config(m, config)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.inferProgType?", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.inferProgType?", boxed)]
     pub fn infer_prog_type_q(m: &mut MetaM<'_>, goal_type: Expr) -> MetaResult<LOption<Expr>> {
         Ok(LOption::from_option(super::infer_prog_type_q(
             m, &goal_type,

@@ -97,9 +97,9 @@ fn empty_set() -> Obj {
 }
 
 /// `builtin_initialize specAttr : SpecExtension ← registerSimpleScopedEnvExtension mkSpecExt`
-/// of `Lean.Elab.Tactic.VCGen.SpecAttr` (Attr.lean:675; the `internalSpecMap` descriptor).
+/// of `Lean.Elab.Tactic.Do.Internal.SpecAttr` (Attr.lean:675; the `internalSpecMap` descriptor).
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.VCGen.SpecAttr.initFn._@.Lean.Elab.Tactic.Do.Attr.1654486626._hygCtx._hyg.2",
+    "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.Internal.SpecAttr.initFn._@.Lean.Elab.Tactic.Do.Attr.1654486626._hygCtx._hyg.2",
     io,
     boxed
 )]
@@ -403,32 +403,4 @@ pub fn spec_attr_invalid(
             "Invalid 'spec': target was neither a Hoare triple specification nor a 'simp' lemma",
         )),
     )
-}
-
-/// The empty `PersistentHashMap` (its layout does not depend on the key and value types).
-fn empty_phash_map() -> Obj {
-    use slean_rt::containers::phash_map::PersistentHashMapExt as _;
-    lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Obj>::empty().into_obj()
-}
-
-/// `PersistentHashMap.empty` specialized at `Do.SpecAttr.instInhabitedSpecTheorems.default`
-/// (`spec_0._redArg`).
-#[lean_obj::lean_export(
-    "Lean.PersistentHashMap.empty._at_.Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorems.default.spec_0._redArg",
-    world,
-    boxed
-)]
-pub fn spec_theorems_erased_empty() -> Obj {
-    empty_phash_map()
-}
-
-/// `PersistentHashMap.empty` specialized at `VCGen.SpecAttr.instInhabitedSpecTheorems.default`
-/// (`spec_0._redArg`).
-#[lean_obj::lean_export(
-    "Lean.PersistentHashMap.empty._at_.Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecTheorems.default.spec_0._redArg",
-    world,
-    boxed
-)]
-pub fn vcgen_spec_theorems_erased_empty() -> Obj {
-    empty_phash_map()
 }

@@ -329,7 +329,7 @@ fn find_hyp_go(name: &Name, e: &Expr, p: &Nat) -> Option<(Nat, Hyp)> {
     } else {
         panic_at(
             MODULE,
-            "Lean.Elab.Tactic.Do.ProofMode.MGoal.findHyp?.go",
+            "_private.Lean.Elab.Tactic.Do.ProofMode.MGoal.0.Lean.Elab.Tactic.Do.ProofMode.MGoal.findHyp?.go",
             141,
             8,
             &format!(

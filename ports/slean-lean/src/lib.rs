@@ -92,7 +92,7 @@ lean_obj::lean_ports! {
     module "Lean.Elab.Tactic.Grind";
     module "Lean.Elab.Tactic.Do.ProofMode";
     module "Lean.Elab.Tactic.Do";
-    module "Lean.Elab.Tactic.VCGen";
+    module "Lean.Elab.Tactic.Do.Internal.VCGen";
     module "Lean.Meta.Tactic.Grind.Arith.CommRing.DenoteExpr";
     module "Lean.Meta.Tactic.Grind.Arith.CommRing.MonadRing";
     module "Lean.Meta.Tactic.Grind.Arith.CommRing.MonadSemiring";
@@ -1084,7 +1084,7 @@ lean_obj::lean_ports! {
     unreferenced "Lean.Meta.Try.Collector.visit" = "refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Elab.Tactic.Do.ProofMode.MGoal.0.Lean.Elab.Tactic.Do.ProofMode.nameAnnotation" = "refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code";
     unreferenced "_private.Lean.Elab.Tactic.Do.ProofMode.MGoal.0.Lean.Elab.Tactic.Do.ProofMode.uniqAnnotation" = "refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code";
-    unreferenced "Lean.Elab.Tactic.VCGen.getFrameProcs" = "refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code";
+    unreferenced "Lean.Elab.Tactic.Do.Internal.VCGen.getFrameProcs" = "refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Elab.Tactic.Do.countUsesDecl" = "refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Elab.Tactic.Do.countUses" = "refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code";
     unreferenced "Lean.Elab.Tactic.Do.countUsesLCtx" = "refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code";

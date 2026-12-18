@@ -2261,8 +2261,8 @@ lean_obj::lean_module_init! {
             "Std.Internal.Order.PreservesSup",
             "Std.Internal.Order.Heyting",
             "Std.Internal.Order.PredTrans",
-            "Std.WP.EStack",
-            "Std.WP.Monad.Instances",
+            "Std.Internal.Do.EStack",
+            "Std.Internal.Do.Monad.Instances",
             "Std.Internal.Order.FrameClosure",
         ];
         runtime ["Lean.Elab.BuiltinDo.Basic"];
@@ -2275,8 +2275,8 @@ lean_obj::lean_module_init! {
             "Std.Internal.Order.PreservesSup",
             "Std.Internal.Order.Heyting",
             "Std.Internal.Order.PredTrans",
-            "Std.WP.EStack",
-            "Std.WP.Monad.Instances",
+            "Std.Internal.Do.EStack",
+            "Std.Internal.Do.Monad.Instances",
             "Std.Internal.Order.FrameClosure",
             "Std.Do.Triple.SpecLemmas",
         ];
@@ -4132,7 +4132,7 @@ lean_obj::lean_module_init! {
             "Lean.Elab.Tactic.SimpArith",
             "Lean.Elab.Tactic.Show",
             "Lean.Elab.Tactic.Do",
-            "Lean.Elab.Tactic.VCGen",
+            "Lean.Elab.Tactic.Do.Internal.VCGen",
             "Lean.Elab.Tactic.Decide",
             "Lean.Elab.Tactic.Cbv",
         ];
@@ -4549,7 +4549,7 @@ lean_obj::lean_module_init! {
             "Std.Internal.Order.PreservesSup",
             "Std.Internal.Order.Heyting",
             "Std.Internal.Order.PredTrans",
-            "Std.WP.EStack",
+            "Std.Internal.Do.EStack",
             "Lean.Elab.Tactic.Do.ConjunctivePre",
             "Lean.Meta.Sym.Simp.DiscrTree",
             "Lean.Meta.DiscrTree.Util",
@@ -4557,7 +4557,7 @@ lean_obj::lean_module_init! {
         globals [
             l_Lean_Elab_Tactic_Do_SpecAttr_mvcgenSimpExt,
             l_Lean_Elab_Tactic_Do_SpecAttr_specAttr,
-            l_Lean_Elab_Tactic_VCGen_SpecAttr_specAttr,
+            l_Lean_Elab_Tactic_Do_Internal_SpecAttr_specAttr,
             l_Lean_Elab_Tactic_Do_SpecAttr_specInvariantAttr,
         ];
         steps [
@@ -4570,17 +4570,17 @@ lean_obj::lean_module_init! {
             exported l_Lean_Elab_Tactic_Do_SpecAttr_simpSPredConfig,
             exported l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecExt,
             init l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_1654486625____hygCtx___hyg_2_ -> l_Lean_Elab_Tactic_Do_SpecAttr_specAttr,
-            exported l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheoremKind_default,
-            exported l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheoremKind,
-            exported l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorem_default,
-            exported l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorem,
-            exported l_Lean_Elab_Tactic_VCGen_SpecAttr_explicitSpecPrio,
-            exported l_Lean_Elab_Tactic_VCGen_SpecAttr_starSpecPrio,
-            exported l_Lean_Elab_Tactic_VCGen_SpecAttr_unfoldSpecPrio,
-            exported l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorems_default,
-            exported l_Lean_Elab_Tactic_VCGen_SpecAttr_instInhabitedSpecTheorems,
-            exported l_Lean_Elab_Tactic_VCGen_SpecAttr_mkSpecExt,
-            init l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_VCGen_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_1654486626____hygCtx___hyg_2_ -> l_Lean_Elab_Tactic_VCGen_SpecAttr_specAttr,
+            exported l_Lean_Elab_Tactic_Do_Internal_SpecAttr_instInhabitedSpecTheoremKind_default,
+            exported l_Lean_Elab_Tactic_Do_Internal_SpecAttr_instInhabitedSpecTheoremKind,
+            exported l_Lean_Elab_Tactic_Do_Internal_SpecAttr_instInhabitedSpecTheorem_default,
+            exported l_Lean_Elab_Tactic_Do_Internal_SpecAttr_instInhabitedSpecTheorem,
+            exported l_Lean_Elab_Tactic_Do_Internal_SpecAttr_explicitSpecPrio,
+            exported l_Lean_Elab_Tactic_Do_Internal_SpecAttr_starSpecPrio,
+            exported l_Lean_Elab_Tactic_Do_Internal_SpecAttr_unfoldSpecPrio,
+            exported l_Lean_Elab_Tactic_Do_Internal_SpecAttr_instInhabitedSpecTheorems_default,
+            exported l_Lean_Elab_Tactic_Do_Internal_SpecAttr_instInhabitedSpecTheorems,
+            exported l_Lean_Elab_Tactic_Do_Internal_SpecAttr_mkSpecExt,
+            init l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_Internal_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_1654486626____hygCtx___hyg_2_ -> l_Lean_Elab_Tactic_Do_Internal_SpecAttr_specAttr,
             init l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_3903886647____hygCtx___hyg_2_,
             init l___private_Lean_Elab_Tactic_Do_Attr_0__Lean_Elab_Tactic_Do_SpecAttr_initFn_00___x40_Lean_Elab_Tactic_Do_Attr_545748732____hygCtx___hyg_2_ -> l_Lean_Elab_Tactic_Do_SpecAttr_specInvariantAttr,
         ];
@@ -4595,7 +4595,7 @@ lean_obj::lean_module_init! {
             "Std.Internal.Order.PreservesSup",
             "Std.Internal.Order.Heyting",
             "Std.Internal.Order.PredTrans",
-            "Std.WP.EStack",
+            "Std.Internal.Do.EStack",
         ];
     }
     "Lean.Elab.Tactic.Do.Contract" {
@@ -4606,7 +4606,7 @@ lean_obj::lean_module_init! {
             "Std.Internal.Order.Heyting",
             "Std.Internal.Order.PredTrans",
             "Std.Internal.Order.FrameClosure",
-            "Std.WP.Monad.Instances",
+            "Std.Internal.Do.Monad.Instances",
             "Lean.Elab.Util",
             "Lean.Elab.Command",
             "Lean.Elab.Do.Basic",
@@ -5733,128 +5733,128 @@ lean_obj::lean_module_init! {
             builtin l___private_Lean_Elab_Tactic_Unfold_0__Lean_Elab_Tactic_evalUnfold___regBuiltin_Lean_Elab_Tactic_evalUnfold_declRange__5 "Lean.Elab.Tactic.evalUnfold" DeclRange,
         ];
     }
-    "Lean.Elab.Tactic.VCGen" {
+    "Lean.Elab.Tactic.Do.Internal.VCGen" {
         imports [
-            "Lean.Elab.Tactic.VCGen.Reduce",
-            "Lean.Elab.Tactic.VCGen.SpecDB",
-            "Lean.Elab.Tactic.VCGen.RuleConstruction",
-            "Lean.Elab.Tactic.VCGen.Util",
-            "Lean.Elab.Tactic.VCGen.RuleCache",
-            "Lean.Elab.Tactic.VCGen.Entails",
-            "Lean.Elab.Tactic.VCGen.Solve",
-            "Lean.Elab.Tactic.VCGen.Driver",
-            "Lean.Elab.Tactic.VCGen.Frontend",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.Reduce",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.SpecDB",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.RuleConstruction",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.Util",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.RuleCache",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.Entails",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.Solve",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.Driver",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.Frontend",
         ];
     }
-    "Lean.Elab.Tactic.VCGen.BinderName" {
-        imports ["Lean.Elab.Tactic.VCGen.Util"];
+    "Lean.Elab.Tactic.Do.Internal.VCGen.BinderName" {
+        imports ["Lean.Elab.Tactic.Do.Internal.VCGen.Util"];
     }
-    "Lean.Elab.Tactic.VCGen.Context" {
+    "Lean.Elab.Tactic.Do.Internal.VCGen.Context" {
         imports [
             "Lean.Elab.Tactic.Do.VCGen.Basic",
-            "Lean.Elab.Tactic.VCGen.SpecDB",
-            "Lean.Elab.Tactic.VCGen.FrameProc",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.SpecDB",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.FrameProc",
             "Lean.Meta.Sym.Simp.SimpM",
         ];
         steps [
-            exported l_Lean_Elab_Tactic_VCGen_instInhabitedFrameEntry_default,
-            exported l_Lean_Elab_Tactic_VCGen_instInhabitedFrameEntry,
-            exported l_Lean_Elab_Tactic_VCGen_instInhabitedFrameDB,
-            exported l_Lean_Elab_Tactic_VCGen_instInhabitedScope_default,
-            exported l_Lean_Elab_Tactic_VCGen_instInhabitedScope,
+            exported l_Lean_Elab_Tactic_Do_Internal_instInhabitedFrameEntry_default,
+            exported l_Lean_Elab_Tactic_Do_Internal_instInhabitedFrameEntry,
+            exported l_Lean_Elab_Tactic_Do_Internal_instInhabitedFrameDB,
+            exported l_Lean_Elab_Tactic_Do_Internal_VCGen_instInhabitedScope_default,
+            exported l_Lean_Elab_Tactic_Do_Internal_VCGen_instInhabitedScope,
         ];
     }
-    "Lean.Elab.Tactic.VCGen.Driver" {
+    "Lean.Elab.Tactic.Do.Internal.VCGen.Driver" {
         imports [
             "Lean.Elab.Tactic.Meta",
-            "Lean.Elab.Tactic.VCGen.Context",
-            "Lean.Elab.Tactic.VCGen.Solve",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.Context",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.Solve",
             "Lean.Meta.Sym.Grind",
         ];
     }
-    "Lean.Elab.Tactic.VCGen.Entails" {
+    "Lean.Elab.Tactic.Do.Internal.VCGen.Entails" {
         imports [
-            "Lean.Elab.Tactic.VCGen.Context",
-            "Lean.Elab.Tactic.VCGen.RuleCache",
-            "Std.WP.Monad.Instances",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.Context",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.RuleCache",
+            "Std.Internal.Do.Monad.Instances",
         ];
         runtime [
-            "Lean.Elab.Tactic.VCGen.Context",
-            "Lean.Elab.Tactic.VCGen.RuleCache",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.Context",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.RuleCache",
             "Std.Internal.Order.FrameClosure",
-            "Std.WP.Monad.Instances",
+            "Std.Internal.Do.Monad.Instances",
         ];
     }
-    "Lean.Elab.Tactic.VCGen.FrameProc" {
+    "Lean.Elab.Tactic.Do.Internal.VCGen.FrameProc" {
         imports [
-            "Lean.Elab.Tactic.VCGen.WPApp",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.WPApp",
             "Lean.Meta.Sym.Apply",
             "Lean.Meta.Tactic.Grind.Types",
             "Lean.Meta.Sym.InferType",
         ];
         steps [
-            exported l_Lean_Elab_Tactic_VCGen_instInhabitedFrameProcs,
-            exported l_Lean_Elab_Tactic_VCGen_meetFrameProc,
+            exported l_Lean_Elab_Tactic_Do_Internal_instInhabitedFrameProcs,
+            exported l_Lean_Elab_Tactic_Do_Internal_VCGen_meetFrameProc,
         ];
     }
-    "Lean.Elab.Tactic.VCGen.FrameProcAttr" {
-        imports ["Lean.Elab.Tactic.VCGen.Context"];
-        globals [l_Lean_Elab_Tactic_VCGen_frameProcExt];
+    "Lean.Elab.Tactic.Do.Internal.VCGen.FrameProcAttr" {
+        imports ["Lean.Elab.Tactic.Do.Internal.VCGen.Context"];
+        globals [l_Lean_Elab_Tactic_Do_Internal_VCGen_frameProcExt];
         steps [
-            init l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2_ -> l_Lean_Elab_Tactic_VCGen_frameProcExt,
-            init l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1192303900____hygCtx___hyg_2_,
+            init l___private_Lean_Elab_Tactic_Do_Internal_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_Do_Internal_VCGen_initFn_00___x40_Lean_Elab_Tactic_Do_Internal_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2_ -> l_Lean_Elab_Tactic_Do_Internal_VCGen_frameProcExt,
+            init l___private_Lean_Elab_Tactic_Do_Internal_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_Do_Internal_VCGen_initFn_00___x40_Lean_Elab_Tactic_Do_Internal_VCGen_FrameProcAttr_1192303900____hygCtx___hyg_2_,
         ];
     }
-    "Lean.Elab.Tactic.VCGen.Frontend" {
+    "Lean.Elab.Tactic.Do.Internal.VCGen.Frontend" {
         imports [
             "Lean.Elab.Tactic.Do.VCGen",
-            "Lean.Elab.Tactic.VCGen.Context",
-            "Lean.Elab.Tactic.VCGen.Driver",
-            "Lean.Elab.Tactic.VCGen.FrameProcAttr",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.Context",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.Driver",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.FrameProcAttr",
             "Lean.Meta.Sym.Simp.ControlFlow",
             "Lean.Meta.Sym.Simp.EvalGround",
             "Lean.Elab.Tactic.Grind.Main",
         ];
-        globals [l___private_Lean_Elab_Tactic_VCGen_Frontend_0__experimental_vcgen];
+        globals [l___private_Lean_Elab_Tactic_Do_Internal_VCGen_Frontend_0__experimental_vcgen];
         steps [
-            init l___private_Lean_Elab_Tactic_VCGen_Frontend_0__initFn_00___x40_Lean_Elab_Tactic_VCGen_Frontend_2212016760____hygCtx___hyg_4_ -> l___private_Lean_Elab_Tactic_VCGen_Frontend_0__experimental_vcgen,
-            builtin l___private_Lean_Elab_Tactic_VCGen_Frontend_0__Lean_Elab_Tactic_VCGen_evalSymVCGen___regBuiltin___private_Lean_Elab_Tactic_VCGen_Frontend_0__Lean_Elab_Tactic_VCGen_evalSymVCGen__1 "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.evalSymVCGen" Declare,
-            builtin l___private_Lean_Elab_Tactic_VCGen_Frontend_0__Lean_Elab_Tactic_VCGen_evalSymVCGen___regBuiltin___private_Lean_Elab_Tactic_VCGen_Frontend_0__Lean_Elab_Tactic_VCGen_evalSymVCGen_docString__3 "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.evalSymVCGen" DocString,
-            builtin l___private_Lean_Elab_Tactic_VCGen_Frontend_0__Lean_Elab_Tactic_VCGen_elabVCGen___regBuiltin_Lean_Elab_Tactic_VCGen_elabVCGen__1 "Lean.Elab.Tactic.VCGen.elabVCGen" Declare,
-            builtin l___private_Lean_Elab_Tactic_VCGen_Frontend_0__Lean_Elab_Tactic_VCGen_elabVCGen___regBuiltin_Lean_Elab_Tactic_VCGen_elabVCGen_docString__3 "Lean.Elab.Tactic.VCGen.elabVCGen" DocString,
+            init l___private_Lean_Elab_Tactic_Do_Internal_VCGen_Frontend_0__initFn_00___x40_Lean_Elab_Tactic_Do_Internal_VCGen_Frontend_2212016760____hygCtx___hyg_4_ -> l___private_Lean_Elab_Tactic_Do_Internal_VCGen_Frontend_0__experimental_vcgen,
+            builtin l___private_Lean_Elab_Tactic_Do_Internal_VCGen_Frontend_0__Lean_Elab_Tactic_Do_Internal_evalSymVCGen___regBuiltin___private_Lean_Elab_Tactic_Do_Internal_VCGen_Frontend_0__Lean_Elab_Tactic_Do_Internal_VCGen_evalSymVCGen__1 "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Frontend.0.Lean.Elab.Tactic.Do.Internal.evalSymVCGen" Declare,
+            builtin l___private_Lean_Elab_Tactic_Do_Internal_VCGen_Frontend_0__Lean_Elab_Tactic_Do_Internal_evalSymVCGen___regBuiltin___private_Lean_Elab_Tactic_Do_Internal_VCGen_Frontend_0__Lean_Elab_Tactic_Do_Internal_VCGen_evalSymVCGen_docString__3 "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Frontend.0.Lean.Elab.Tactic.Do.Internal.evalSymVCGen" DocString,
+            builtin l___private_Lean_Elab_Tactic_Do_Internal_VCGen_Frontend_0__Lean_Elab_Tactic_Do_Internal_VCGen_elabVCGen___regBuiltin_Lean_Elab_Tactic_Do_Internal_VCGen_elabVCGen__1 "Lean.Elab.Tactic.Do.Internal.elabVCGen" Declare,
+            builtin l___private_Lean_Elab_Tactic_Do_Internal_VCGen_Frontend_0__Lean_Elab_Tactic_Do_Internal_VCGen_elabVCGen___regBuiltin_Lean_Elab_Tactic_Do_Internal_VCGen_elabVCGen_docString__3 "Lean.Elab.Tactic.Do.Internal.elabVCGen" DocString,
         ];
     }
-    "Lean.Elab.Tactic.VCGen.LatticeOp" {
+    "Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp" {
         imports [
             "Lean.Meta.Sym.Apply",
             "Std.Internal.Order.Heyting",
             "Lean.Meta.Sym.Simp.Rewrite",
         ];
-        steps [exported l_Lean_Elab_Tactic_VCGen_latticeOps];
+        steps [exported l_Lean_Elab_Tactic_Do_Internal_VCGen_latticeOps];
     }
-    "Lean.Elab.Tactic.VCGen.Reduce" {
+    "Lean.Elab.Tactic.Do.Internal.VCGen.Reduce" {
         imports ["Lean.Meta.Sym.SymM", "Lean.Meta.Sym.Util", "Lean.Meta.Sym.InstantiateS"];
     }
-    "Lean.Elab.Tactic.VCGen.RuleCache" {
+    "Lean.Elab.Tactic.Do.Internal.VCGen.RuleCache" {
         imports [
             "Lean.Elab.Tactic.Do.VCGen.Split",
-            "Lean.Elab.Tactic.VCGen.Context",
-            "Lean.Elab.Tactic.VCGen.RuleConstruction",
-            "Lean.Elab.Tactic.VCGen.LatticeOp",
-            "Lean.Elab.Tactic.VCGen.Util",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.Context",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.RuleConstruction",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.LatticeOp",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.Util",
         ];
     }
-    "Lean.Elab.Tactic.VCGen.RuleConstruction" {
+    "Lean.Elab.Tactic.Do.Internal.VCGen.RuleConstruction" {
         imports [
             "Lean.Elab.Tactic.Do.VCGen.Split",
-            "Lean.Elab.Tactic.VCGen.Context",
-            "Lean.Elab.Tactic.VCGen.Reduce",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.Context",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.Reduce",
             "Std.Internal.Order.FrameClosure",
         ];
         runtime [
             "Lean.Elab.Tactic.Do.VCGen.Split",
-            "Lean.Elab.Tactic.VCGen.Context",
-            "Lean.Elab.Tactic.VCGen.Reduce",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.Context",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.Reduce",
         ];
         meta [
             "Init.Internal.Order.Basic",
@@ -5865,28 +5865,28 @@ lean_obj::lean_module_init! {
             "Std.Internal.Order.FrameClosure",
         ];
     }
-    "Lean.Elab.Tactic.VCGen.Solve" {
+    "Lean.Elab.Tactic.Do.Internal.VCGen.Solve" {
         imports [
-            "Lean.Elab.Tactic.VCGen.Context",
-            "Lean.Elab.Tactic.VCGen.RuleCache",
-            "Lean.Elab.Tactic.VCGen.Entails",
-            "Lean.Elab.Tactic.VCGen.BinderName",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.Context",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.RuleCache",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.Entails",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.BinderName",
         ];
     }
-    "Lean.Elab.Tactic.VCGen.SpecDB" {
+    "Lean.Elab.Tactic.Do.Internal.VCGen.SpecDB" {
         imports ["Lean.Elab.Tactic.Do.Attr"];
     }
-    "Lean.Elab.Tactic.VCGen.Util" {
+    "Lean.Elab.Tactic.Do.Internal.VCGen.Util" {
         imports [
             "Lean.Meta.Tactic.Grind.Main",
-            "Lean.Elab.Tactic.VCGen.Context",
-            "Lean.Elab.Tactic.VCGen.Reduce",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.Context",
+            "Lean.Elab.Tactic.Do.Internal.VCGen.Reduce",
             "Lean.Meta.Sym.Intro",
             "Lean.Meta.Sym.Simp.Goal",
             "Lean.Meta.Sym.Simp.Telescope",
         ];
     }
-    "Lean.Elab.Tactic.VCGen.WPApp" {
+    "Lean.Elab.Tactic.Do.Internal.VCGen.WPApp" {
         imports [
             "Lean.Meta.Sym.SymM",
             "Lean.Meta.Sym.AlphaShareBuilder",

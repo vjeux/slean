@@ -1,5 +1,5 @@
-//! Port of Lean v4.35.0's `Lean.Elab.Tactic.Do.Contract` (`Lean/Elab/Tactic/Do/Contract.lean`):
-//! `def` contracts (`given`/`requires`/`ensures` clauses) and the `assert` do-element.
+//! Port of Lean v4.34.1's `Lean.Elab.Tactic.Do.Contract` (`Lean/Elab/Tactic/Do/Contract.lean`):
+//! `def` contracts (`requires`/`ensures` clauses) and the `assert` do-element.
 //!
 //! Stays compiled: the macros `expandDefContract` and `extractSpecSection` (`MacroM` has no
 //! handle) and `elabDoAssertion` (a `DoElab`).
@@ -8,7 +8,6 @@ use crate::m;
 use crate::tactic_do::util::{arg, get_args, is_of_kind, null_kind, set_arg};
 use crate::tactic_do_name;
 use lean_obj::LArray;
-use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax, SyntaxApi, SyntaxView, TSyntax, TSyntaxApi};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::Expr;
@@ -121,7 +120,7 @@ pub fn mk_contract_notice(val: &Syntax) -> Syntax {
 }
 
 /// `elabContractNotice`: warns about the experimental status of each contract clause the notice
-/// carries (v4.35.0: each `optional` clause node, its keyword the clause's first atom).
+/// carries (each `optional` clause node, its keyword the clause's first atom).
 pub fn elab_contract_notice(c: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
     let mut clauses = get_args(stx);
     clauses.pop();
@@ -144,18 +143,13 @@ crate::tactic_do_name! {
     KIND_DO_ASSERTION = "Lean.Parser.Term.doAssertion",
     KIND_BASIC_FUN = "Lean.Parser.Term.basicFun",
     KIND_FUN = "Lean.Parser.Term.fun",
-    KIND_OPEN = "Lean.Parser.Term.open",
-    KIND_OPEN_SCOPED = "Lean.Parser.Command.openScoped",
     KIND_APP = "Lean.Parser.Term.app",
     KIND_NULL_K = "null",
-    NS_STD_WP = "Std.WP",
-    NS_LEAN_ORDER = "Lean.Order",
-    ASSERT_GADGET = "Std.WP.Gadget.assertGadget",
+    ASSERT_GADGET = "Std.Internal.Do.assertGadget",
 }
 
 /// `elabDoAssertion`: the `assert p` (or `assert fun x => p`) `do` element, elaborated to the
-/// `vcgen` gadget `Gadget.assertGadget p` at `m PUnit`, with `Std.WP`'s instances and
-/// `Lean.Order`'s notation in scope.
+/// `vcgen` gadget `assertGadget p` at `m PUnit`.
 pub fn elab_do_assertion(
     m: &mut lean_types::monad::DoElabM<'_>,
     stx: &lean_types::init::prelude::Syntax,
@@ -163,7 +157,7 @@ pub fn elab_do_assertion(
 ) -> Result<Expr, lean_types::lean::exception::Exception> {
     use crate::m;
     use lean_types::init::prelude::{Syntax, SyntaxApi};
-    use lean_types::lean::core_m::{ColdApi as CoreColdApi, ContextApi as CoreContextApi};
+    use lean_types::lean::core_m::ContextApi as CoreContextApi;
     let tk = crate::tactic_do::util::arg(stx, 0);
     if !crate::tactic_do::util::is_of_kind(stx, KIND_DO_ASSERTION.get()) {
         return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
@@ -190,49 +184,19 @@ pub fn elab_do_assertion(
             m.inner_mut(),
             &tk,
             m!(
-                "the `assert` element elaborates to a `vcgen` gadget; add `import Std.WP` to use it."
+                "the `assert` element elaborates to a `vcgen` gadget; add `import Std.Internal.Do` to use it."
             ),
         );
     }
     warn_intrinsic_experimental(m, &tk, m!("`assert` element"))?;
     let dec = crate::elab_decl::do_::basic::do_elem_cont_ensure_unit_at(m, dec, &tk)?;
-    // `open scoped Std.WP Lean.Order in $(mkCIdent ``Gadget.assertGadget) $as`
+    // `$(mkCIdent ``assertGadget) $as`
     let core_ctx = m.inner().inner().inner().ctx().clone();
     let info = slean_init::core_data::init::prelude::source_info_from_ref(core_ctx.r#ref(), false);
-    let atom = |s: &str| Syntax::atom(info.clone(), lean_obj::LString::new(s));
     let node = |k: &Name, a: Vec<Syntax>| {
         Syntax::node(info.clone(), k.clone(), lean_obj::LArray::from_vec(a))
     };
-    let ns_ident = |s: &str, n: &Name| {
-        Syntax::ident(
-            info.clone(),
-            slean_init::core_data::init::prelude::string_to_raw_substring_prime(
-                lean_obj::LString::new(s),
-            ),
-            slean_init::core_data::init::prelude::add_macro_scope(
-                core_ctx.to_cold().quot_context().clone(),
-                n.clone(),
-                core_ctx.to_cold().curr_macro_scope().clone(),
-            ),
-            List::from_vec(vec![lean_types::init::prelude::Preresolved::namespace(
-                n.clone(),
-            )]),
-        )
-    };
-    let opened = node(
-        KIND_OPEN_SCOPED.get(),
-        vec![
-            atom("scoped"),
-            node(
-                KIND_NULL_K.get(),
-                vec![
-                    ns_ident("Std.WP", NS_STD_WP.get()),
-                    ns_ident("Lean.Order", NS_LEAN_ORDER.get()),
-                ],
-            ),
-        ],
-    );
-    let app = node(
+    let term = node(
         KIND_APP.get(),
         vec![
             {
@@ -244,7 +208,6 @@ pub fn elab_do_assertion(
             node(KIND_NULL_K.get(), vec![as_]),
         ],
     );
-    let term = node(KIND_OPEN.get(), vec![atom("open"), opened, atom("in"), app]);
     let unit = crate::elab_decl::do_::basic::mk_p_unit(m)?;
     let ty = crate::elab_decl::do_::basic::mk_monad_app(m, unit)?;
     let e = crate::elab::term::term_elab_m::elab_term_ensuring_type(
@@ -348,7 +311,7 @@ crate::tactic_do_name! {
     KIND_APP_C = "Lean.Parser.Term.app",
     KIND_HOLE_C = "Lean.Parser.Term.hole",
     KIND_TOP = "Lean.Order.term⊤",
-    KIND_TRIPLE_NOTATION = "Std.WP.tripleNotation",
+    KIND_TRIPLE_NOTATION = "Std.Internal.Do.tripleNotation",
     KIND_TACTIC_SKIP = "Lean.Parser.Tactic.skip",
     KIND_TACTIC_PAREN_C = "Lean.Parser.Tactic.paren",
     KIND_CMD_IN = "Lean.Parser.Command.in",
@@ -384,10 +347,11 @@ crate::tactic_do_name! {
     KIND_TACTIC_FAIL = "Lean.Parser.Tactic.fail",
     KIND_TERMINATION_SUFFIX = "Lean.Parser.Termination.suffix",
     KIND_NULL_C = "null",
-    NAME_STD_WP_TRIPLE = "Std.WP.Triple",
+    NAME_STD_WP_TRIPLE = "Std.Internal.Do.Triple",
     NAME_SPEC_SUFFIX = "spec",
-    NAME_NS_STD_WP = "Std.WP",
+    NAME_NS_STD_INTERNAL_DO = "Std.Internal.Do",
     NAME_NS_LEAN_ORDER = "Lean.Order",
+    KIND_MATCH_ALTS_C = "Lean.Parser.Term.matchAlts",
 }
 
 /// The `MacroM` quotation context: `getRef`'s source info and identifiers with the context's
@@ -437,13 +401,13 @@ impl<'c> MacroQuot<'c> {
             lean_types::List::from_vec(pre),
         )
     }
-    /// `fun $f:basicFun`.
+    /// `fun $f:basicFun` (or `fun $alts:matchAlts`).
     fn fun_basic(&self, f: Syntax) -> Syntax {
         self.node(KIND_FUN_C.get(), vec![self.atom("fun"), f])
     }
 }
 
-/// `expandDefContract stx` (the `def … given … requires … ensures …` macro): the plain
+/// `expandDefContract stx` (the `def … requires … ensures …` macro): the plain
 /// `def` plus the `vcgen`-proved `@[spec] theorem f.spec`, after the contract notice.
 pub fn expand_def_contract(
     stx: &Syntax,
@@ -472,19 +436,19 @@ pub fn expand_def_contract(
     ) {
         return (Err(unsupported()), st);
     }
-    let given = arg(&val, 0);
-    let requires = arg(&val, 1);
-    let ensures = arg(&val, 2);
+    // `contractDeclVal = optional requiresClause(0) >> optional ensuresClause(1) >> declVal(2)`
+    let requires = arg(&val, 0);
+    let ensures = arg(&val, 1);
     // Without clauses, the contract-carrying value is replaced by its inner `declVal`.
-    if is_none(&given) && is_none(&requires) && is_none(&ensures) {
+    if is_none(&requires) && is_none(&ensures) {
         let out = slean_init::core_data::init::syntax::syntax_set_arg(
             stx.clone(),
             &n(1),
-            slean_init::core_data::init::syntax::syntax_set_arg(decl.clone(), &n(3), arg(&val, 3)),
+            slean_init::core_data::init::syntax::syntax_set_arg(decl.clone(), &n(3), arg(&val, 2)),
         );
         return (Ok(out), st);
     }
-    let (spec_step_q, stripped_val) = match extract_spec_section(arg(&val, 3), ctx) {
+    let (spec_step_q, stripped_val) = match extract_spec_section(arg(&val, 2), ctx) {
         Ok(r) => r,
         Err(e) => return (Err(e), st),
     };
@@ -504,19 +468,17 @@ pub fn expand_def_contract(
         _ => unreachable!(),
     };
     if !has {
-        let at = if !is_none(&given) {
-            given.clone()
-        } else if !is_none(&requires) {
-            requires.clone()
-        } else {
+        let at = if is_none(&requires) {
             ensures.clone()
+        } else {
+            requires.clone()
         };
         let r = slean_init::core_data::init::prelude::replace_ref(&at, ctx.r#ref());
         return (
             Err(MacroException::error(
                 r,
                 lean_obj::LString::new(
-                    "`given`/`requires`/`ensures` contracts elaborate to a `vcgen`-proved specification theorem; add `import Std.WP` to use them.",
+                    "`requires`/`ensures` contracts elaborate to a `vcgen`-proved specification theorem; add `import Std.Internal.Do` to use them.",
                 ),
             )),
             st,
@@ -542,16 +504,7 @@ pub fn expand_def_contract(
             .iter()
             .cloned()
             .collect();
-    let given_binders: Vec<Syntax> = if is_none(&given) {
-        Vec::new()
-    } else {
-        slean_init::core_data::init::prelude::syntax_get_args(&arg(&arg(&given, 0), 1))
-            .iter()
-            .cloned()
-            .collect()
-    };
-    let mut binders = sig_binders.clone();
-    binders.extend(given_binders);
+    let binders = sig_binders.clone();
     let args: Vec<Syntax> = sig_binders
         .iter()
         .flat_map(contract_binder_idents)
@@ -601,12 +554,15 @@ pub fn expand_def_contract(
         if !slean_init::core_data::init::prelude::syntax_is_of_kind(
             f.clone(),
             KIND_BASIC_FUN_C.get(),
+        ) && !slean_init::core_data::init::prelude::syntax_is_of_kind(
+            f.clone(),
+            KIND_MATCH_ALTS_C.get(),
         ) {
             return (Err(unsupported()), st);
         }
         q.fun_basic(f)
     };
-    // `⦃ $pre ⦄ $fId $args* ⦃ $post ⦄` (`Std.WP.tripleNotation`, no `(m := …)` ascription).
+    // `⦃ $pre ⦄ $fId $args* ⦃ $post ⦄` (`Std.Internal.Do.tripleNotation`, no `(m := …)` ascription).
     let triple = q.node(
         KIND_TRIPLE_NOTATION.get(),
         vec![
@@ -644,7 +600,7 @@ pub fn expand_def_contract(
         ),
         None => q.node(KIND_TACTIC_SKIP.get(), vec![q.atom("skip")]),
     };
-    // `open scoped Std.WP Lean.Order in @[spec] theorem $specId $binders* : $triple := by …`
+    // `open scoped Std.Internal.Do Lean.Order in @[spec] theorem $specId $binders* : $triple := by …`
     let e = || q.null(vec![]);
     let open_cmd = q.node(
         KIND_CMD_OPEN.get(),
@@ -656,9 +612,11 @@ pub fn expand_def_contract(
                     q.atom("scoped"),
                     q.null(vec![
                         q.ident(
-                            "Std.WP",
-                            NAME_NS_STD_WP.get(),
-                            vec![Preresolved::namespace(NAME_NS_STD_WP.get().clone())],
+                            "Std.Internal.Do",
+                            NAME_NS_STD_INTERNAL_DO.get(),
+                            vec![Preresolved::namespace(
+                                NAME_NS_STD_INTERNAL_DO.get().clone(),
+                            )],
                         ),
                         q.ident(
                             "Lean.Order",
@@ -825,14 +783,14 @@ pub mod exports {
 
     use super::*;
 
-    /// Expand a `def` carrying `given`/`requires`/`ensures` clauses into the plain `def` plus a spec
-    /// theorem `@[spec] theorem f.spec : ∀ xs, ⦃P⦄ f args ⦃fun b => Q⦄` proved by `vcgen`. A
-    /// `where finally | spec => steps` section supplies `grind`-mode steps for the verification conditions
-    /// `finish` leaves open.
+    /// Expand a `def` carrying `requires`/`ensures` clauses into the plain `def` plus a spec theorem
+    /// `@[spec] theorem f.spec : ⦃P⦄ f args ⦃fun b => Q⦄` proved by `vcgen`. A
+    /// `where finally | spec => steps` section supplies `grind`-mode steps for the verification
+    /// conditions `finish` leaves open.
     #[lean_obj::builtin_macro(
         "Lean.Parser.Command.declaration",
         decl = "Lean.Elab.Tactic.Do.expandDefContract",
-        lean_src = "Lean/Elab/Tactic/Do/Contract.lean:91",
+        lean_src = "Lean/Elab/Tactic/Do/Contract.lean:90",
         doc,
         doc_end = " "
     )]

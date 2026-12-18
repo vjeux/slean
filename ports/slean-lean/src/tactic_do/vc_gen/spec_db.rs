@@ -1,4 +1,4 @@
-//! `Lean.Elab.Tactic.VCGen.SpecDB` (`Lean/Elab/Tactic/VCGen/SpecDB.lean`): the operations `vcgen`
+//! `Lean.Elab.Tactic.Do.Internal.VCGen.SpecDB` (`Lean/Elab/Tactic/Do/Internal/VCGen/SpecDB.lean`): the operations `vcgen`
 //! needs on the spec database: sharing a pattern, instantiating a spec to `pre ⊑ wp …` form, and
 //! looking up the specs of a program.
 
@@ -195,7 +195,7 @@ pub fn add_simp_specs(
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.addSimpSpecs", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.addSimpSpecs", boxed)]
     pub fn add_simp_specs(
         m: &mut MetaM<'_>,
         database: InternalSpecAttrSpecTheorems,
@@ -211,7 +211,7 @@ pub mod exports {
         super::pattern_share_common(s, &p)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorem.instantiate", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.SpecAttr.SpecTheorem.instantiate", boxed)]
     pub fn spec_theorem_instantiate(
         m: &mut MetaM<'_>,
         spec_thm: InternalSpecAttrSpecTheorem,
@@ -232,12 +232,12 @@ pub mod exports {
         ))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorem.global?")]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.SpecAttr.SpecTheorem.global?")]
     pub fn spec_theorem_global_q(spec_thm: InternalSpecAttrSpecTheorem) -> LOption<Name> {
         LOption::from_option(super::spec_theorem_global_q(&spec_thm))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.SpecTheorems.findSpecs", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.SpecAttr.SpecTheorems.findSpecs", boxed)]
     pub fn spec_theorems_find_specs(
         s: &mut SymM<'_>,
         database: &InternalSpecAttrSpecTheorems,

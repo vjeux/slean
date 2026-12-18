@@ -1,4 +1,4 @@
-//! `Lean.Elab.Tactic.VCGen.RuleCache` (`Lean/Elab/Tactic/VCGen/RuleCache.lean`): the `VCGenM`-level
+//! `Lean.Elab.Tactic.Do.Internal.VCGen.RuleCache` (`Lean/Elab/Tactic/Do/Internal/VCGen/RuleCache.lean`): the `VCGenM`-level
 //! caches around the `SymM` rule constructors of `VCGen.RuleConstruction`.
 
 use super::handles::{meta_v, sym_v};
@@ -31,7 +31,6 @@ use slean_rt::containers::hash_map::HashMapExt;
 tactic_do_name! {
     ITE = "ite",
     DITE = "dite",
-    COND = "cond",
 }
 
 /// `ExprPtr.mk e`: the expression, compared and hashed by address.
@@ -92,7 +91,6 @@ pub fn mk_backward_rule_for_split_cached(
     let cache_key: Name = match split_info.view() {
         SplitInfoView::Ite { .. } => ITE.get().clone(),
         SplitInfoView::Dite { .. } => DITE.get().clone(),
-        SplitInfoView::Cond { .. } => COND.get().clone(),
         SplitInfoView::Matcher { matcher_app } => matcher_app.matcher_name().clone(),
         _ => unreachable!(),
     };
@@ -177,7 +175,10 @@ pub mod exports {
     use super::*;
     use lean_types::Option as LOption;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkBackwardRuleFromSpecCached", boxed)]
+    #[lean_obj::lean_export(
+        "Lean.Elab.Tactic.Do.Internal.VCGen.mkBackwardRuleFromSpecCached",
+        boxed
+    )]
     pub fn mk_backward_rule_from_spec_cached(
         v: &mut VCGenM<'_>,
         spec_thm: InternalSpecAttrSpecTheorem,
@@ -189,7 +190,7 @@ pub mod exports {
         ))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkBackwardRuleForSplitCached", boxed, red_arg(x0, x1, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.mkBackwardRuleForSplitCached", boxed, red_arg(x0, x1, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn mk_backward_rule_for_split_cached(
         v: &mut VCGenM<'_>,
         split_info: SplitInfo,
@@ -199,7 +200,7 @@ pub mod exports {
         super::mk_backward_rule_for_split_cached(v, &split_info, &info)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkLatticeOpRuleCached", boxed, red_arg(x0, x1, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.mkLatticeOpRuleCached", boxed, red_arg(x0, x1, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn mk_lattice_op_rule_cached(
         v: &mut VCGenM<'_>,
         rhs: Expr,
@@ -209,7 +210,7 @@ pub mod exports {
         super::mk_lattice_op_rule_cached(v, &rhs, &op)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkFrameBackwardRuleCached", boxed, red_arg(x0, x1, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.mkFrameBackwardRuleCached", boxed, red_arg(x0, x1, x3 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn mk_frame_backward_rule_cached(
         v: &mut VCGenM<'_>,
         fp: FrameProc,

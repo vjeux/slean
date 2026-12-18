@@ -1,4 +1,4 @@
-//! `Lean.Elab.Tactic.VCGen.Context` (`Lean/Elab/Tactic/VCGen/Context.lean`): `vcgen`'s `VCGenM`,
+//! `Lean.Elab.Tactic.Do.Internal.VCGen.Context` (`Lean/Elab/Tactic/Do/Internal/VCGen/Context.lean`): `vcgen`'s `VCGenM`,
 //! its scope of local specs and its fuel.
 //!
 //! Stays compiled: the structures' derived instances, and the join-point map accessors
@@ -21,7 +21,7 @@ use lean_types::prelude::*;
 const PRIO_LOW: usize = 100;
 
 crate::tactic_do_name! {
-    TRIPLE_INTRO = "Std.WP.Triple.intro",
+    TRIPLE_INTRO = "Std.Internal.Do.Triple.intro",
     LE_OF_FORALL_LE = "Lean.Order.le_of_forall_le",
     LE_OF_IMP_TOP_LE = "Lean.Order.le_of_imp_top_le",
     I_SUP_LE = "Lean.Order.iSup_le",
@@ -29,7 +29,7 @@ crate::tactic_do_name! {
     TOP_LE_PROP = "Lean.Order.top_le_prop",
     AND_INTRO = "And.intro",
     REL_REFL = "Lean.Order.PartialOrder.rel_refl",
-    MEET_TOP_LE_OF_LE = "Lean.Order.meet_top_le_of_le",
+    MEET_TOP_LE_OF_LE = "Std.Internal.Do.CompleteLattice.meet_top_le_of_le",
     LE_FORALL = "Lean.Order.le_forall",
 }
 
@@ -195,8 +195,8 @@ static INST_INHABITED_FRAME_DB_V: lean_obj::LeanLazy<
 
 /// `instInhabitedFrameDB`: `⟨{}⟩` (a closed term, spec 002 FR16).
 #[lean_obj::lean_export(
-    "Lean.Elab.Tactic.VCGen.instInhabitedFrameDB",
-    module = "Lean.Elab.Tactic.VCGen.Context"
+    "Lean.Elab.Tactic.Do.Internal.instInhabitedFrameDB",
+    module = "Lean.Elab.Tactic.Do.Internal.VCGen.Context"
 )]
 pub fn inst_inhabited_frame_db()
 -> lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::FrameDB {
@@ -207,7 +207,7 @@ pub fn inst_inhabited_frame_db()
 pub mod exports {
     use super::*;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.Scope.registerJP")]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.Scope.registerJP")]
     pub fn scope_register_jp(
         s: Scope,
         fv: lean_types::lean::expr::FVarId,
@@ -217,7 +217,7 @@ pub mod exports {
         super::scope_register_jp(s, fv, info)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.Scope.knownJP?", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.Scope.knownJP?", boxed)]
     pub fn scope_known_jp_q(
         s: &Scope,
         fv: &lean_types::lean::expr::FVarId,
@@ -226,12 +226,12 @@ pub mod exports {
         lean_types::Option::from_option(super::scope_known_jp_q(s, fv))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.Scope.insertSpec")]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.Scope.insertSpec")]
     pub fn scope_insert_spec(s: Scope, thm: InternalSpecAttrSpecTheorem) -> Scope {
         super::scope_insert_spec(&s, thm)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.Scope.collectLocalSpecs", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.Scope.collectLocalSpecs", boxed)]
     pub fn scope_collect_local_specs(
         v: &mut VCGenM<'_>,
         scope: Scope,
@@ -241,7 +241,7 @@ pub mod exports {
         super::scope_collect_local_specs(v, &scope, &goal)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.mkBackwardRules", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.mkBackwardRules", boxed)]
     pub fn mk_backward_rules(
         m: &mut lean_types::monad::MetaM<'_>,
     ) -> MetaResult<lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::BackwardRules>
@@ -249,12 +249,12 @@ pub mod exports {
         super::mk_backward_rules(m)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.outOfFuel", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.outOfFuel", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn out_of_fuel(v: &mut VCGenM<'_>) -> MetaResult<bool> {
         Ok(super::out_of_fuel(v))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.burnOne", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.burnOne", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
     pub fn burn_one(v: &mut VCGenM<'_>) -> MetaResult<()> {
         super::burn_one(v);
         Ok(())

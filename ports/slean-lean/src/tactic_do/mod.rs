@@ -1,4 +1,4 @@
-//! `Lean.Elab.Tactic.Do` and `Lean.Elab.Tactic.VCGen` (`src/Lean/Elab/Tactic/Do`,
+//! `Lean.Elab.Tactic.Do` and `Lean.Elab.Tactic.Do.Internal.VCGen` (`src/Lean/Elab/Tactic/Do`,
 //! `src/Lean/Elab/Tactic/VCGen`): the `mvcgen`/`vcgen` tactics, the `SPred` proof mode and their
 //! `Std.Do` support, ported to Rust over lean-types and lean-obj (SAFETY.md tier
 //! 3; owner: tactic-do). One Rust file per Lean file, one function per definition, same names and

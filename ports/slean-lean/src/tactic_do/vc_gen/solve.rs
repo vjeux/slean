@@ -1,16 +1,15 @@
-//! `Lean.Elab.Tactic.VCGen.Solve` (`Lean/Elab/Tactic/VCGen/Solve.lean`): the strategies of
+//! `Lean.Elab.Tactic.Do.Internal.VCGen.Solve` (`Lean/Elab/Tactic/Do/Internal/VCGen/Solve.lean`): the strategies of
 //! `vcgen`'s main `solve` step.
 //!
 //! Stays compiled: `solve` itself, `forallIntro?` and `wpMatch?` (they run `simpGoalTelescope`),
-//! `wpSimpStateArgs?` (a `Sym.Simp.SimpM` computation), the frame machinery (`withLetDeclsDND`,
-//! `elabFrame`, `matchFrame?`, `applySpecToFootprint`, `commitFrameRule`,
-//! `splitLatticeOpCallback`, `applySpec`, `applySpecs`).
+//! the frame machinery (`withLetDeclsDND`, `elabFrame`, `matchFrame?`, `isFramedPost`,
+//! `applyFrameRule`, `applySpec`, `applySpecs`).
 
 use super::entails::{intro_pre, reduce_top_applied_pre_q, unfold_triple};
 use super::handles::{meta_v, sym_v, with_mvar_context_v};
-use super::reduce::{get_app_rev_args, reduce_head};
+use super::reduce::get_app_rev_args;
 use super::util::{
-    backward_rule_apply, backward_rule_apply_checked, intros_excess_args, is_program_name,
+    backward_rule_apply, backward_rule_apply_checked, intros_excess_args,
     replace_target_def_eq_fast,
 };
 use super::wp_app::is_wp_app_q;
@@ -18,7 +17,7 @@ use crate::core::rt::trace::trace;
 use crate::m;
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
-use crate::sym::alpha_share_builder::{mk_app_n_s, mk_app_rev_s, mk_const_s};
+use crate::sym::alpha_share_builder::{mk_app_n_s, mk_app_rev_s};
 use crate::sym::expr_ptr::is_same_expr;
 use crate::sym::instantiate_mvars_s::instantiate_mvars_if_mvar_app_s;
 use crate::sym::instantiate_s::{beta_rev_s, instantiate_rev_beta_s};
@@ -43,7 +42,7 @@ use lean_types::lean::elab::tactic::r#do::internal::vc_gen::solve::{
     SolveResult, SolveResultApi, StopReason, StopReasonApi,
 };
 use lean_types::lean::elab::tactic::r#do::internal::vc_gen::wp_app::{WPApp, WPAppApi};
-use lean_types::lean::expr::{BinderInfo, Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
 use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
 use lean_types::lean::meta::sym::apply::ApplyResultView;
 use lean_types::lean::meta::sym::intro::IntrosResultView;
@@ -53,24 +52,17 @@ use lean_types::{List, Option as LOption};
 
 tactic_do_name! {
     OF_NAT_OF_NAT = "OfNat.ofNat",
-    PROD = "Prod",
-    PROD_MK = "Prod.mk",
-    PROD_FORALL = "Prod.forall",
-    IFF_MPR = "Iff.mpr",
-    TRIPLE = "Std.WP.Triple",
+    UPPER_ADJOINT = "Lean.Order.PreservesSup.upperAdjoint",
+    TRIPLE = "Std.Internal.Do.Triple",
     PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
     TOP = "Lean.Order.top",
     OF_TOP_LE_PROP = "Lean.Order.of_top_le_prop",
     LE_OF_RIGHT = "Lean.Order.le_of_right",
-    STD_WP_WP = "Std.WP.WP.wp",
     MEET = "Lean.Order.meet",
     OF_PROP = "Lean.Order.CompleteLattice.ofProp",
     I_SUP = "Lean.Order.iSup",
     TRUE = "True",
     TRUE_LE_OF_TOP_LE = "Lean.Order.true_le_of_top_le",
-    A = "a",
-    B = "b",
-    P = "p",
     TRACE_VCGEN = "Elab.Tactic.Do.vcgen",
 }
 
@@ -105,67 +97,6 @@ pub fn consume_mdata_q(
         goal,
         &consume_mdata(target),
     )?))
-}
-
-/// `splitProdBinder goal target`: `∀ p : α × β, P p` split into `∀ a b, P (a, b)`.
-pub fn split_prod_binder(v: &mut VCGenM<'_>, goal: &MVarId, target: &Expr) -> MetaResult<MVarId> {
-    with_mvar_context_v(v, goal, |v| {
-        let ExprView::ForallE {
-            binder_type: dom,
-            body,
-            ..
-        } = target.view()
-        else {
-            return Ok(goal.clone());
-        };
-        let body = body.clone();
-        let dom = instantiate_mvars_if_mvar_app_s(sym_v(v), dom.clone())?;
-        // `let_expr c@Prod α β := dom`
-        let Some(args) = match_expr(&dom, PROD.get(), 2) else {
-            return Ok(goal.clone());
-        };
-        let (alpha, beta) = (args[0].clone(), args[1].clone());
-        let c = calls::cleanup_annotations(
-            get_app_fn(&calls::cleanup_annotations(dom.clone())).clone(),
-        );
-        let us = crate::tactic_do::util::const_levels(&c);
-        let mk_c = mk_const_s(sym_v(v), PROD_MK.get().clone(), us.clone())?;
-        let mk = mk_app_n_s(
-            sym_v(v),
-            mk_c,
-            &LArray::from_vec(vec![
-                alpha.clone(),
-                beta.clone(),
-                Expr::bvar(Nat::small(1)),
-                Expr::bvar(Nat::small(0)),
-            ]),
-        )?;
-        let new_target = Expr::forall_e(
-            A.get().clone(),
-            alpha.clone(),
-            Expr::forall_e(
-                B.get().clone(),
-                beta.clone(),
-                crate::tactic_do::util::instantiate1(&body, &mk),
-                BinderInfo::Default,
-            ),
-            BinderInfo::Default,
-        );
-        let shared = share_common(sym_v(v), new_target.clone())?;
-        let g = calls::mk_fresh_expr_synthetic_opaque_mvar(meta_v(v), shared, Name::anonymous())?;
-        let motive = Expr::lam(P.get().clone(), dom.clone(), body, BinderInfo::Default);
-        let pf_c = mk_const_s(sym_v(v), PROD_FORALL.get().clone(), us)?;
-        let prod_forall = mk_app_n_s(sym_v(v), pf_c, &LArray::from_vec(vec![alpha, beta, motive]))?;
-        calls::assign(
-            meta_v(v),
-            goal,
-            mk_app_n(
-                mk_const0(IFF_MPR.get()),
-                &[target.clone(), new_target, prod_forall, g.clone()],
-            ),
-        );
-        Ok(mvar_id_bang(&g))
-    })
 }
 
 /// `throwIfUnsupportedJP name val`.
@@ -213,7 +144,7 @@ pub fn target_let_intro_q(
         trace(meta_v(v), TRACE_VCGEN.get(), || {
             m!("let-intro: ", decl_name.clone())
         })?;
-        Ok(Some(super::util::intros_hygienic(v, goal)?))
+        Ok(Some(super::util::intros_hygienic(v, goal, &[])?))
     }
 }
 
@@ -377,52 +308,6 @@ pub fn lifted_hyp_bare_q(
     })
 }
 
-/// `setAppArg e i n v`: the `i`-th argument of the application `e` (with `n` arguments)
-/// replaced.
-pub fn set_app_arg(e: &Expr, i: usize, n: usize, v: &Expr) -> Expr {
-    match e.view() {
-        ExprView::App { r#fn, arg } => {
-            if n == i + 1 {
-                crate::data::vocab::expr_odb::app_spine_entries::update_app_bang_impl(
-                    e,
-                    r#fn.clone(),
-                    v.clone(),
-                )
-            } else {
-                let f2 = set_app_arg(r#fn, i, n.saturating_sub(1), v);
-                crate::data::vocab::expr_odb::app_spine_entries::update_app_bang_impl(
-                    e,
-                    f2,
-                    arg.clone(),
-                )
-            }
-        }
-        _ => e.clone(),
-    }
-}
-
-/// `instantiateWPProg? rhs`: an assigned metavariable in the program of a `wp` application
-/// instantiated.
-pub fn instantiate_wp_prog_q(v: &mut VCGenM<'_>, rhs: &Expr) -> MetaResult<Option<Expr>> {
-    if !crate::core::rt::views::ExprExt::has_mvar(rhs) {
-        return Ok(None);
-    }
-    let args = get_app_args(rhs);
-    let n = args.len();
-    if !(n > 7 && crate::tactic_do::util::is_const_of(get_app_fn(rhs), STD_WP_WP.get())) {
-        return Ok(None);
-    }
-    let prog = args[7].clone();
-    let prog2 = instantiate_mvars_if_mvar_app_s(sym_v(v), prog.clone())?;
-    if is_same_expr(&prog, &prog2) {
-        return Ok(None);
-    }
-    Ok(Some(share_common(
-        sym_v(v),
-        set_app_arg(rhs, 7, n, &prog2),
-    )?))
-}
-
 /// `instantiateGoal? goal target`: assigned head metavariables of the entailment instantiated.
 pub fn instantiate_goal_q(
     v: &mut VCGenM<'_>,
@@ -437,7 +322,6 @@ pub fn instantiate_goal_q(
     let alpha2 = instantiate_mvars_if_mvar_app_s(sym_v(v), alpha.clone())?;
     let pre2 = instantiate_mvars_if_mvar_app_s(sym_v(v), pre.clone())?;
     let rhs2 = instantiate_mvars_if_mvar_app_s(sym_v(v), rhs.clone())?;
-    let rhs2 = instantiate_wp_prog_q(v, &rhs2)?.unwrap_or(rhs2);
     if is_same_expr(alpha, &alpha2) && is_same_expr(pre, &pre2) && is_same_expr(rhs, &rhs2) {
         return Ok(None);
     }
@@ -693,7 +577,7 @@ pub fn wp_let_q(v: &mut VCGenM<'_>, goal: &MVarId, info: &WPApp) -> MetaResult<O
     };
     let app_args = get_app_rev_args(&prog);
     throw_if_unsupported_jp(v, name, value)?;
-    let val = reduce_head(sym_v(v), value)?;
+    let val = value.clone();
     if is_duplicable(&val) {
         trace(meta_v(v), TRACE_VCGEN.get(), || {
             m!("let-zeta-dup: ", name.clone())
@@ -724,24 +608,10 @@ pub fn wp_let_q(v: &mut VCGenM<'_>, goal: &MVarId, info: &WPApp) -> MetaResult<O
     )?;
     let target = Expr::let_e(name.clone(), r#type.clone(), val, target, nondep);
     let goal = replace_target_def_eq_fast(meta_v(v), goal, &target)?;
-    let name = if is_program_name(name) {
-        name.clone()
-    } else {
-        crate::tactic::meta::tactic::intro::exports::mk_fresh_binder_name_for_tactic(
-            meta_v(v),
-            name.clone(),
-        )?
-    };
-    let r = crate::sym::intro::intros(sym_v(v), goal, &LArray::from_vec(vec![name]), true)?;
+    let r = crate::sym::intro::intros(sym_v(v), goal, &LArray::from_vec(vec![]), true)?;
     match r.view() {
         IntrosResultView::Goal { mvar_id, .. } => Ok(Some(mvar_id.clone())),
-        _ => throw_error(
-            meta_v(v),
-            m!(
-                "Failed to intro the `let` of",
-                crate::core::rt::message::indent_expr(&prog)
-            ),
-        ),
+        _ => throw_error(meta_v(v), m!("Failed to intro hoisted let")),
     }
 }
 
@@ -862,7 +732,7 @@ pub fn matches_until_pattern(v: &mut VCGenM<'_>, prog: &Expr) -> MetaResult<bool
     Ok(false)
 }
 
-/// `simpGoalTelescope goal` (`Lean.Elab.Tactic.VCGen.Util`, compiled).
+/// `simpGoalTelescope goal` (`Lean.Elab.Tactic.Do.Internal.VCGen.Util`, compiled).
 fn simp_goal_telescope(
     v: &mut VCGenM<'_>,
     goal: &MVarId,
@@ -870,38 +740,25 @@ fn simp_goal_telescope(
     super::util::simp_goal_telescope(v, goal)
 }
 
-/// `forallIntro? oldGoal target`: a `∀` target simplified and its binders introduced.
+/// `forallIntro? goal target`: a `∀` target simplified and its binders introduced.
 pub fn forall_intro_q(
     v: &mut VCGenM<'_>,
-    old_goal: &MVarId,
+    goal: &MVarId,
     target: &Expr,
 ) -> MetaResult<Option<List<MVarId>>> {
     use lean_types::lean::meta::sym::simp::goal::SimpGoalResultView;
     if !matches!(target.view(), ExprView::ForallE { .. }) {
         return Ok(None);
     }
-    let r = simp_goal_telescope(v, old_goal)?;
-    let mut goal = match r.view() {
+    let r = simp_goal_telescope(v, goal)?;
+    let (goal, simped) = match r.view() {
         SimpGoalResultView::Closed => return Ok(Some(List::nil())),
-        SimpGoalResultView::Goal { mvar_id } => mvar_id.clone(),
-        SimpGoalResultView::NoProgress => old_goal.clone(),
+        SimpGoalResultView::Goal { mvar_id } => (mvar_id.clone(), true),
+        SimpGoalResultView::NoProgress => (goal.clone(), false),
         _ => unreachable!(),
     };
-    let mut target = get_type(meta_v(v), &goal)?;
-    while matches!(target.view(), ExprView::ForallE { .. }) {
-        let n = super::util::num_binders_to_intro(&target);
-        let goal2 = if n == 0 {
-            split_prod_binder(v, &goal, &target)?
-        } else {
-            super::util::intros_hygienic_n(v, &goal, n)?
-        };
-        if crate::tactic_do::util::name_eq(goal2.name(), goal.name()) {
-            break;
-        }
-        goal = goal2;
-        target = get_type(meta_v(v), &goal)?;
-    }
-    if crate::tactic_do::util::name_eq(goal.name(), old_goal.name()) {
+    let goal2 = super::util::intros_hygienic(v, &goal, &[])?;
+    if !simped && crate::tactic_do::util::name_eq(goal2.name(), goal.name()) {
         return throw_error(
             meta_v(v),
             m!(
@@ -910,7 +767,7 @@ pub fn forall_intro_q(
             ),
         );
     }
-    Ok(Some(List::cons(goal, List::nil())))
+    Ok(Some(List::cons(goal2, List::nil())))
 }
 
 /// `wpMatch? goal info`: an `ite`/`dite`/`cond`/match program split, or a matcher with a concrete
@@ -985,9 +842,6 @@ pub fn solve(v: &mut VCGenM<'_>, scope: &Scope, goal: &MVarId) -> MetaResult<Sol
         if let Some(g) = consume_mdata_q(v, goal, &target)? {
             return Ok(SolveResult::goals(scope.clone(), one(g)));
         }
-        if let Some(g) = super::binder_name::consume_binder_name_hint_q(v, goal, &target)? {
-            return Ok(SolveResult::goals(scope.clone(), one(g)));
-        }
         if let Some(gs) = forall_intro_q(v, goal, &target)? {
             return Ok(SolveResult::goals(scope.clone(), gs));
         }
@@ -1022,7 +876,7 @@ pub fn solve(v: &mut VCGenM<'_>, scope: &Scope, goal: &MVarId) -> MetaResult<Sol
         let scope = super::context::scope_collect_local_specs(v, scope, goal)?;
         // Phase 3: shape the `rhs`.
         if let Some(g) =
-            super::entails::head_reduce_fst_rhs_q(v, goal, &target, alpha, inst, pre, rhs)?
+            super::entails::reduce_epost_head_q(v, goal, &target, alpha, inst, pre, rhs)?
         {
             return Ok(SolveResult::goals(scope, one(g)));
         }
@@ -1058,9 +912,6 @@ pub fn solve(v: &mut VCGenM<'_>, scope: &Scope, goal: &MVarId) -> MetaResult<Sol
                 super::context::burn_one(v);
                 return Ok(SolveResult::goals(scope, one(g)));
             }
-            if let Some(gs) = wp_simp_state_args_q(v, goal, &info)? {
-                return Ok(SolveResult::goals(scope, List::from_vec(gs)));
-            }
             if let Some(gs) = wp_match_q(v, goal, &info)? {
                 super::context::burn_one(v);
                 return Ok(SolveResult::goals(scope, gs));
@@ -1078,7 +929,14 @@ pub fn solve(v: &mut VCGenM<'_>, scope: &Scope, goal: &MVarId) -> MetaResult<Sol
                 super::context::burn_one(v);
                 return apply_specs(v, &scope, goal, &info);
             }
-            return stop_or_error_on_missing_spec(v, &prog, &super::wp_app::m(&info), &[]);
+            return throw_error(
+                meta_v(v),
+                m!(
+                    "Failed to decompose weakest precondition for ",
+                    prog,
+                    ". This should not happen."
+                ),
+            );
         }
         Ok(SolveResult::stop(StopReason::no_progress(
             pre.clone(),
@@ -1091,51 +949,59 @@ tactic_do_name! {
     SOLVE_PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
 }
 
-/// `commitFrameRule goal info fp`: the frame rule applied to a copy of `goal`, and the weakest
-/// footprint `W` read off its split VC `pre ⊑ (op ?F W) s⃗` (the copy, the rule, its goals, `W`).
-pub fn commit_frame_rule(
+/// `isFramedPost post`: whether `post` is the post a frame residual leaves,
+/// `fun a => PreservesSup.upperAdjoint (op frame) (Q a)`; such a program is already framed and is
+/// not framed again.
+pub fn is_framed_post(post: &Expr) -> bool {
+    let body = match post.view() {
+        ExprView::Lam { body, .. } => body.clone(),
+        _ => post.clone(),
+    };
+    crate::tactic_do::util::is_const_of(get_app_fn(&consume_mdata(&body)), UPPER_ADJOINT.get())
+}
+
+/// `applyFrameRule goal info fp split`: the frame rule for `fp`'s operator applied to `goal`, its
+/// frame slot assigned `split.frame`, `split.residualPre` assigned the weakest footprint `W` read off
+/// the split VC `pre ⊑ (op frame W) s⃗`, and the split VC assigned `split.splitVCProof`; the rule's
+/// goals followed by the split's subgoals.
+pub fn apply_frame_rule(
     v: &mut VCGenM<'_>,
     goal: &MVarId,
     info: &WPApp,
     fp: &lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProc,
-) -> MetaResult<(
-    Expr,
-    lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameBackwardRule,
-    Vec<MVarId>,
-    Expr,
-)> {
+    split: &lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameSplit,
+) -> MetaResult<List<MVarId>> {
     use crate::data::vocab::message_format::indent_expr_port;
-    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameBackwardRuleApi;
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{
+        FrameBackwardRuleApi, FrameSplitApi,
+    };
     let frule = super::rule_cache::mk_frame_backward_rule_cached(v, &fp.clone(), &info.clone())?;
-    let ty = crate::tactic::meta::tactic::util::get_type(meta_v(v), goal)?;
-    let copy = crate::tactic::calls::mk_fresh_expr_mvar(
-        meta_v(v),
-        ty,
-        lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque,
-        Name::anonymous(),
-    )?;
     let prog = super::wp_app::prog(info);
     let r = super::util::backward_rule_apply_checked(
         v,
         frule.rule(),
-        &crate::data::vocab::expr::mvar_id_bang(&copy),
+        goal,
         Some(m!("frame rule for", indent_expr_port(prog.clone()))),
     )?;
     let ApplyResultView::Goals { mvar_ids } = r.view() else {
-        return crate::tactic::meta::tactic::util::throw_error(
+        return throw_error(
             meta_v(v),
             m!("frame: failed to apply rule for", indent_expr_port(prog)),
         );
     };
     let goals: Vec<MVarId> = mvar_ids.iter().cloned().collect();
-    let idx = frule.split_vc_idx().to_small().unwrap_or(usize::MAX);
-    let split_goal = goals
-        .get(idx)
-        .cloned()
-        .unwrap_or_else(|| lean_obj::Value::from_obj(lean_obj::Obj::boxed(0)));
-    let vc_type = crate::tactic::meta::tactic::util::get_type(meta_v(v), &split_goal)?;
-    let Some(args) = match_expr(&vc_type, SOLVE_PARTIAL_ORDER_REL.get(), 4) else {
-        return crate::tactic::meta::tactic::util::throw_error(
+    // `goals[i]!`
+    let nth = |i: &Nat| -> MVarId {
+        i.to_small()
+            .and_then(|i| goals.get(i).cloned())
+            .unwrap_or_else(|| lean_obj::Value::from_obj(lean_obj::Obj::boxed(0)))
+    };
+    let frame_goal = nth(frule.frame_idx());
+    let split_goal = nth(frule.split_vc_idx());
+    calls::assign(meta_v(v), &frame_goal, split.frame().clone());
+    let vc_type = get_type(meta_v(v), &split_goal)?;
+    let Some(args) = match_expr(&vc_type, PARTIAL_ORDER_REL.get(), 4) else {
+        return throw_error(
             meta_v(v),
             m!(
                 "frame: split VC is not an entailment",
@@ -1143,101 +1009,15 @@ pub fn commit_frame_rule(
             ),
         );
     };
-    let rhs = args[3].clone();
     let w = crate::data::vocab::expr::app_arg_bang(&crate::data::vocab::expr::strip_args_n(
-        &rhs,
+        &args[3],
         Nat::small(info.excess_args().len()),
     ));
-    Ok((copy, frule, goals, w))
-}
-
-/// `applySpecToFootprint info specRule le W excessStates frame splitLatticeOp?`: `specRule` applied
-/// to a fresh target `?fp ⊑ wp prog ?Q E ?s⃗`, and the completed `FrameGoal` for the frameproc
-/// (with the spec rule's subgoals).
-pub fn apply_spec_to_footprint(
-    g: &mut lean_types::monad::GrindM<'_>,
-    info: &WPApp,
-    spec_rule: &lean_types::lean::meta::sym::apply::BackwardRule,
-    le: &Expr,
-    w: &Expr,
-    excess_states: &LArray<Expr>,
-    frame: &MVarId,
-    split_lattice_op_q: &lean_obj::Obj,
-) -> MetaResult<
-    Option<(
-        lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameGoal,
-        Vec<MVarId>,
-    )>,
-> {
-    use crate::data::vocab::message_format::indent_expr_port;
-    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{
-        FrameGoal, FrameGoalApi,
-    };
-    let s = g.inner_mut().inner_mut();
-    let fp_ty = crate::data::vocab::expr::app_arg_bang(&crate::data::vocab::expr::app_fn_bang(le));
-    let fp = crate::tactic_do::do_::proof_mode::basic::mk_fresh_expr_mvar(
-        super::handles::meta_s(s),
-        fp_ty,
-    )?;
-    let rhs = mk_app_n_s(s, w.clone(), excess_states)?;
-    let tgt_ty = mk_app_n_s(
-        s,
-        le.clone(),
-        &LArray::from_vec(vec![fp.clone(), rhs.clone()]),
-    )?;
-    let target = crate::tactic::calls::mk_fresh_expr_mvar(
-        super::handles::meta_s(s),
-        tgt_ty,
-        lean_types::lean::metavar_context::MetavarKind::SyntheticOpaque,
-        Name::anonymous(),
-    )?;
-    let r = crate::sym::apply::backward_rule_apply(
-        s,
-        &crate::data::vocab::expr::mvar_id_bang(&target),
-        spec_rule,
-    )?;
-    let ApplyResultView::Goals { mvar_ids } = r.view() else {
-        return Ok(None);
-    };
-    let sgs: Vec<MVarId> = mvar_ids.iter().cloned().collect();
-    let mut pre_vc = None;
-    for sg in &sgs {
-        let ty = crate::tactic::meta::tactic::util::get_type(super::handles::meta_s(s), sg)?;
-        if crate::data::vocab::expr::is_app_of(&ty, SOLVE_PARTIAL_ORDER_REL.get()) {
-            pre_vc = Some(sg.clone());
-            break;
-        }
-    }
-    let prog = super::wp_app::prog(info);
-    let Some(pre_vc) = pre_vc else {
-        return crate::tactic::meta::tactic::util::throw_error(
-            super::handles::meta_s(s),
-            m!(
-                "frame: spec rule left no precondition VC for",
-                indent_expr_port(prog)
-            ),
-        );
-    };
-    let Some(framed_app) = is_wp_app_q(&rhs) else {
-        return crate::tactic::meta::tactic::util::throw_error(
-            super::handles::meta_s(s),
-            m!(
-                "frame: the weakest footprint is not a `wp` application for",
-                indent_expr_port(prog)
-            ),
-        );
-    };
-    let pre_ty = crate::tactic::meta::tactic::util::get_type(super::handles::meta_s(s), &pre_vc)?;
-    let goal = FrameGoal::mk(
-        frame.clone(),
-        crate::data::vocab::expr::mvar_id_bang(&fp),
-        framed_app,
-        crate::data::vocab::expr::app_arg_bang(&pre_ty),
-        pre_vc,
-        target,
-        split_lattice_op_q.clone(),
-    );
-    Ok(Some((goal, sgs)))
+    calls::assign(meta_v(v), split.residual_pre(), w);
+    calls::assign(meta_v(v), &split_goal, split.split_vc_proof().clone());
+    let mut all = goals;
+    all.extend(split.subgoals().iter().cloned());
+    Ok(List::from_vec(all))
 }
 
 /// `Term.Context`'s `{}`, as the compiled code builds it (`autoBoundImplicitForbidden := fun _ =>
@@ -1477,109 +1257,6 @@ pub fn match_frame_q(
     Ok(Some(frame))
 }
 
-/// `wpSimpStateArgs? goal info` (strategy 11b): the state arguments of the program's `wp`
-/// application folded with the `simplifying_assumptions` methods; `none` without them, without
-/// state arguments, or when nothing simplifies.
-pub fn wp_simp_state_args_q(
-    v: &mut VCGenM<'_>,
-    goal: &MVarId,
-    info: &WPApp,
-) -> MetaResult<Option<Vec<MVarId>>> {
-    use lean_obj::Value;
-    use lean_types::ProdApi;
-    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{
-        ContextApi as VContextApi, StateApi as VStateApi,
-    };
-    use lean_types::lean::meta::sym::simp::goal::SimpGoalResultView;
-    use lean_types::lean::meta::sym::simp::simp_m::{Result as SResult, ResultApi as SResultApi};
-    with_mvar_context_v(v, goal, |v| {
-        if info.excess_args().is_empty() {
-            return Ok(None);
-        }
-        let Some(methods) = v.ctx().hyp_simp_methods().get().cloned() else {
-            return Ok(None);
-        };
-        let start = info.args().len();
-        let stop = start + info.excess_args().len();
-        let target = crate::tactic::meta::tactic::util::get_type(meta_v(v), goal)?;
-        let (f, rhs) = match target.view() {
-            ExprView::App { r#fn, arg } => (r#fn.clone(), arg.clone()),
-            _ => return Ok(None),
-        };
-        let target2 = target.clone();
-        let x = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::SimpFamily>(
-            0,
-            move |d, _| {
-                let ar = crate::sym::simp::app::simp_app_arg_range(d, &rhs, start, stop)
-                    .map_err(Value::into_obj)?;
-                let s = d.inner_mut().inner_mut();
-                crate::sym::simp::app::mk_congr(
-                    s,
-                    &target2,
-                    &f,
-                    &rhs,
-                    &SResult::rfl(false, false),
-                    &ar,
-                )
-                .map(Value::into_obj)
-                .map_err(Value::into_obj)
-            },
-        );
-        let simp_state = v.state().simp_state().clone();
-        let p = crate::sym::simp::simp_m::entry_simp_m_run(
-            sym_v(v),
-            x.into_obj(),
-            methods,
-            crate::lean_globals::lean::meta::sym::simp::simp_m::INST_INHABITED_CONFIG_DEFAULT
-                .get()
-                .clone(),
-            simp_state,
-        )
-        .map(
-            lean_obj::retype::<
-                _,
-                lean_types::Prod<SResult, lean_types::lean::meta::sym::simp::simp_m::State>,
-            >,
-        )?;
-        let (result, simp_state2) = (p.fst().clone(), p.snd().clone());
-        v.state().update(|st| st.with_simp_state(simp_state2));
-        let r = crate::sym::simp::goal::result_to_simp_goal_result(sym_v(v), &result, goal)?;
-        Ok(match r.view() {
-            SimpGoalResultView::Closed => Some(Vec::new()),
-            SimpGoalResultView::Goal { mvar_id } => Some(vec![mvar_id.clone()]),
-            _ => None,
-        })
-    })
-}
-
-/// `splitLatticeOpCallback`: `splitLatticeOp?` as the `GrindM` callback a `FrameGoal` carries,
-/// closed over this `VCGenM` context and state (`liftWith`'s `run`).
-pub fn split_lattice_op_callback(v: &mut VCGenM<'_>) -> lean_obj::closure::Closure {
-    use lean_obj::Value;
-    use lean_obj::monad::MonadHandle as _;
-    let ctx = v.ctx().clone();
-    let st = v.state_ref();
-    lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::GrindFamily>(
-        1,
-        move |g, args| {
-            let m = <MVarId as Value>::from_obj(args[0].clone());
-            lean_obj::monad::Layer::with_state_ref(&ctx, &st, g.reborrow(), |v| {
-                let ty = crate::tactic::meta::tactic::util::get_type(meta_v(v), &m)?;
-                let Some(a) = match_expr(&ty, SOLVE_PARTIAL_ORDER_REL.get(), 4) else {
-                    return Ok(LOption::<List<MVarId>>::none());
-                };
-                crate::tactic_do::vc_gen::entails::exports::split_lattice_op_q(
-                    v,
-                    m.clone(),
-                    a[3].clone(),
-                )
-            })
-            .map(Value::into_obj)
-            .map_err(Value::into_obj)
-        },
-    )
-}
-
 /// `msg` for an `Array Expr` (`ofList (map ofExpr)`).
 fn exprs_msg(es: &LArray<Expr>) -> lean_types::lean::message::MessageData {
     crate::data::vocab::message::message_of_list(List::from_vec(
@@ -1596,25 +1273,25 @@ fn spec_proof_msg(
     crate::tactic_do::do_::attr::spec_proof_to_message_data(proof)
 }
 
-/// `applySpec scope goal info thm fp providedFrame?`: the `@[spec]` theorem `thm` applied to the
-/// spec-ready program (directly for a conjunctive precondition or a declining frameproc, through
-/// the frame rule at the weakest footprint on `commit`); `none` when no rule fits or applies.
+/// `applySpec scope goal info thm`: the `@[spec]` theorem `thm` applied to the spec-ready program,
+/// framing first when the program's frame procedure (the `@[frameproc]` registered for its monad,
+/// else the meet frame) produces a split; `none` when no rule fits or applies.
 pub fn apply_spec(
     v: &mut VCGenM<'_>,
     scope: &lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::Scope,
     goal: &MVarId,
     info: &WPApp,
     thm: &lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheorem,
-    fp: &lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProc,
-    provided_frame_q: Option<&Expr>,
 ) -> MetaResult<Option<SolveResult>> {
     use crate::data::vocab::message_format::indent_expr_port;
     use lean_obj::Value;
     use lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheoremApi;
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::ContextApi as VContextApi;
     use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::{
-        FrameBackwardRuleApi, FrameDecision, FrameDecisionView, FrameGoalApi, FrameInferenceInfo,
-        FrameInferenceInfoApi, FrameProcApi, FrameSplit, FrameSplitApi,
+        FrameInferenceInfo, FrameInferenceInfoApi, FrameProcApi, FrameProcsApi, FrameSplit,
+        FrameSplitApi,
     };
+    use slean_rt::containers::hash_map::HashMapExt;
     let prog = super::wp_app::prog(info);
     let spec_rule =
         match super::rule_cache::mk_backward_rule_from_spec_cached(v, &thm.clone(), &info.clone())
@@ -1650,11 +1327,14 @@ pub fn apply_spec(
     let Some(spec_rule) = spec_rule.get().cloned() else {
         return Ok(None);
     };
-    if !thm.conjunctive_pre() {
-        let target = crate::tactic::meta::tactic::util::get_type(meta_v(v), goal)?;
-        let le = crate::data::vocab::expr::strip_args_n(&target, Nat::small(2));
-        let pre =
-            crate::data::vocab::expr::app_arg_bang(&crate::data::vocab::expr::app_fn_bang(&target));
+    if !(thm.conjunctive_pre() || is_framed_post(&super::wp_app::post(info))) {
+        let procs = v.ctx().frame_procs().by_prog().clone();
+        let fp = match get_app_fn(&super::wp_app::m(info)).view() {
+            ExprView::Const { decl_name, .. } => procs.get(decl_name).cloned(),
+            _ => None,
+        }
+        .unwrap_or_else(super::frame_proc::meet_frame_proc);
+        let provided_frame_q = match_frame_q(v, &fp, info)?;
         let mk_op_app_m = <lean_obj::closure::Closure as Value>::from_obj(fp.mk_op_app_m().clone());
         let info2 = info.clone();
         let mk_op_app = lean_obj::closure::Closure::from_monadic_fn_local::<
@@ -1669,70 +1349,31 @@ pub fn apply_spec(
                 .map_err(Value::into_obj)
         });
         let infer_info = FrameInferenceInfo::mk(
-            pre,
-            le.clone(),
             info.clone(),
-            LOption::from_option(provided_frame_q.cloned()),
+            goal.clone(),
+            LOption::from_option(provided_frame_q),
             LOption::from_option(super::spec_db::spec_theorem_global_q(thm)),
+            spec_rule.clone(),
             mk_op_app.into_obj(),
         );
         let proc_ = <lean_obj::closure::Closure as Value>::from_obj(fp.proc().clone());
-        let decision = <FrameDecision as Value>::from_obj(
+        let split_q = <LOption<FrameSplit> as Value>::from_obj(
             proc_
-                .call(super::handles::grind_v(v), vec![infer_info.into_obj()])
+                .call(sym_v(v), vec![infer_info.into_obj()])
                 .map_err(lean_types::lean::exception::Exception::from_obj)?,
         );
-        if let FrameDecisionView::Commit { excess_states, k } = decision.view() {
-            let (excess_states, k) = (excess_states.clone(), k.clone());
-            if excess_states.len() != info.excess_args().len() {
-                return crate::tactic::meta::tactic::util::throw_error(
-                    meta_v(v),
-                    m!(
-                        "frameproc: the spec must run at ",
-                        crate::core::rt::message::of_text(&info.excess_args().len().to_string()),
-                        " state arguments for now, got ",
-                        crate::core::rt::message::of_text(&excess_states.len().to_string())
-                    ),
-                );
-            }
-            let (copy, frule, goals, w) = commit_frame_rule(v, goal, info, fp)?;
-            let frame_idx = frule.frame_idx().to_small().unwrap_or(usize::MAX);
-            let frame_goal = goals
-                .get(frame_idx)
-                .cloned()
-                .unwrap_or_else(|| Value::from_obj(lean_obj::Obj::boxed(0)));
-            let callback = split_lattice_op_callback(v).into_obj();
-            let Some((fgoal, sgs)) = apply_spec_to_footprint(
-                super::handles::grind_v(v),
-                info,
-                &spec_rule,
-                &le,
-                &w,
-                &excess_states,
-                &frame_goal,
-                &callback,
-            )?
-            else {
-                return Ok(None);
-            };
-            let k = <lean_obj::closure::Closure as Value>::from_obj(k);
-            let split = <FrameSplit as Value>::from_obj(
-                k.call(super::handles::grind_v(v), vec![fgoal.clone().into_obj()])
-                    .map_err(lean_types::lean::exception::Exception::from_obj)?,
-            );
+        if let Some(split) = split_q.get().cloned() {
             trace(v, TRACE_VCGEN_SOLVE.get(), || {
-                m!("`@[frameproc]` framed ", prog.clone())
+                m!(
+                    "`@[frameproc]` matched ",
+                    prog.clone(),
+                    "; frame:",
+                    indent_expr_port(split.frame().clone())
+                )
             })?;
-            let split_idx = frule.split_vc_idx().to_small().unwrap_or(usize::MAX);
-            if let Some(split_goal) = goals.get(split_idx) {
-                crate::tactic::calls::assign(meta_v(v), split_goal, split.split_vc_proof().clone());
-            }
-            crate::tactic::calls::assign(meta_v(v), goal, copy);
-            let mut all: Vec<MVarId> = goals.clone();
-            all.push(fgoal.pre_vc().clone());
-            all.extend(sgs);
-            all.extend(split.subgoals().iter().cloned());
-            return Ok(Some(SolveResult::goals(scope.clone(), List::from_vec(all))));
+            let split = super::frame_proc::frame_split_instantiate_mvars_s(sym_v(v), &split)?;
+            let goals = apply_frame_rule(v, goal, info, &fp, &split)?;
+            return Ok(Some(SolveResult::goals(scope.clone(), goals)));
         }
     }
     trace(v, TRACE_VCGEN_SOLVE.get(), || {
@@ -1768,30 +1409,12 @@ pub fn apply_specs(
     info: &WPApp,
 ) -> MetaResult<SolveResult> {
     use lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheoremApi;
-    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{
-        ContextApi as VContextApi, ScopeApi,
-    };
-    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProcsApi;
-    use slean_rt::containers::hash_map::HashMapExt;
+    use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::ScopeApi;
     with_mvar_context_v(v, goal, |v| {
         let prog = super::wp_app::prog(info);
         let candidates = super::spec_db::spec_theorems_find_specs(sym_v(v), scope.specs(), &prog)?;
-        let procs = v.ctx().frame_procs().by_prog().clone();
-        let monad = super::wp_app::m(info);
-        let fp = match get_app_fn(&monad).view() {
-            ExprView::Const { decl_name, .. } => procs.get(decl_name).cloned(),
-            _ => None,
-        }
-        .unwrap_or_else(|| super::frame_proc::meet_frame_proc());
-        let provided_frame_q = if candidates.is_empty() {
-            None
-        } else {
-            match_frame_q(v, &fp, info)?
-        };
         for thm in &candidates {
-            if let Some(res) =
-                apply_spec(v, scope, goal, info, thm, &fp, provided_frame_q.as_ref())?
-            {
+            if let Some(res) = apply_spec(v, scope, goal, info, thm)? {
                 return Ok(res);
             }
             trace(v, TRACE_VCGEN_SOLVE.get(), || {
@@ -1803,6 +1426,7 @@ pub fn apply_specs(
                 )
             })?;
         }
+        let monad = super::wp_app::m(info);
         stop_or_error_on_missing_spec(v, &prog, &monad, &candidates)
     })
 }
@@ -1812,87 +1436,30 @@ pub mod exports {
     use super::*;
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.wpSimpStateArgs?",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.isFramedPost",
         boxed
     )]
-    pub fn wp_simp_state_args_q(
-        v: &mut VCGenM<'_>,
-        goal: MVarId,
-        info: WPApp,
-    ) -> MetaResult<LOption<List<MVarId>>> {
-        crate::tactic_do::util::init();
-        super::wp_simp_state_args_q(v, &goal, &info)
-            .map(|r| LOption::from_option(r.map(List::from_vec)))
+    pub fn is_framed_post(post: &Expr) -> bool {
+        super::is_framed_post(post)
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.commitFrameRule",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.applyFrameRule",
         boxed
     )]
-    pub fn commit_frame_rule(
+    pub fn apply_frame_rule(
         v: &mut VCGenM<'_>,
         goal: MVarId,
         info: WPApp,
         fp: lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProc,
-    ) -> MetaResult<
-        lean_types::Prod<
-            Expr,
-            lean_types::Prod<
-                lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameBackwardRule,
-                lean_types::Prod<LArray<MVarId>, Expr>,
-            >,
-        >,
-    >{
-        use lean_types::ProdApi;
+        split: lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameSplit,
+    ) -> MetaResult<List<MVarId>> {
         crate::tactic_do::util::init();
-        let (copy, frule, goals, w) = super::commit_frame_rule(v, &goal, &info, &fp)?;
-        Ok(lean_types::Prod::new(
-            copy,
-            lean_types::Prod::new(frule, lean_types::Prod::new(LArray::from_vec(goals), w)),
-        ))
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.applySpecToFootprint",
-        boxed
-    )]
-    pub fn apply_spec_to_footprint(
-        g: &mut lean_types::monad::GrindM<'_>,
-        info: &WPApp,
-        spec_rule: lean_types::lean::meta::sym::apply::BackwardRule,
-        le: Expr,
-        w: Expr,
-        excess_states: &LArray<Expr>,
-        frame: MVarId,
-        split_lattice_op_q: lean_obj::Obj,
-    ) -> MetaResult<
-        LOption<
-            lean_types::Prod<
-                lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameGoal,
-                List<MVarId>,
-            >,
-        >,
-    > {
-        use lean_types::ProdApi;
-        crate::tactic_do::util::init();
-        let r = super::apply_spec_to_footprint(
-            g,
-            info,
-            &spec_rule,
-            &le,
-            &w,
-            excess_states,
-            &frame,
-            &split_lattice_op_q,
-        )?;
-        Ok(LOption::from_option(r.map(|(fg, sgs)| {
-            lean_types::Prod::new(fg, List::from_vec(sgs))
-        })))
+        super::apply_frame_rule(v, &goal, &info, &fp, &split)
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.withLetDeclsDND",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.withLetDeclsDND",
         boxed
     )]
     pub fn with_let_decls_dnd(
@@ -1924,7 +1491,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.elabFrame",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.elabFrame",
         boxed
     )]
     pub fn elab_frame(
@@ -1937,7 +1504,7 @@ pub mod exports {
         super::elab_frame(v, &resource_ty, &entry, &res)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.matchFrame?", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.matchFrame?", boxed)]
     pub fn match_frame_q(
         v: &mut VCGenM<'_>,
         fp: lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProc,
@@ -1947,16 +1514,8 @@ pub mod exports {
         super::match_frame_q(v, &fp, &info).map(LOption::from_option)
     }
 
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.splitLatticeOpCallback", boxed, red_arg(x0 borrowed, x1 borrowed, void), red_arg_boxed)]
-    pub fn split_lattice_op_callback(v: &mut VCGenM<'_>) -> MetaResult<lean_obj::Obj> {
-        crate::tactic_do::util::init();
-        Ok(lean_obj::Value::into_obj(super::split_lattice_op_callback(
-            v,
-        )))
-    }
-
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.applySpec",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.applySpec",
         boxed
     )]
     pub fn apply_spec(
@@ -1965,16 +1524,13 @@ pub mod exports {
         goal: MVarId,
         info: WPApp,
         thm: lean_types::lean::elab::tactic::r#do::attr::InternalSpecAttrSpecTheorem,
-        fp: lean_types::lean::elab::tactic::r#do::internal::vc_gen::frame_proc::FrameProc,
-        provided_frame_q: LOption<Expr>,
     ) -> MetaResult<LOption<SolveResult>> {
         crate::tactic_do::util::init();
-        super::apply_spec(v, &scope, &goal, &info, &thm, &fp, provided_frame_q.get())
-            .map(LOption::from_option)
+        super::apply_spec(v, &scope, &goal, &info, &thm).map(LOption::from_option)
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.applySpecs",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.applySpecs",
         boxed
     )]
     pub fn apply_specs(
@@ -1989,14 +1545,14 @@ pub mod exports {
     use lean_types::Prod;
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.isDuplicable",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.isDuplicable",
         boxed
     )]
     pub fn is_duplicable(e: &Expr) -> bool {
         super::is_duplicable(e)
     }
 
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.consumeMData?", boxed, red_arg(x0, x1 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.consumeMData?", boxed, red_arg(x0, x1 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn consume_mdata_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -2007,21 +1563,13 @@ pub mod exports {
         )?))
     }
 
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.splitProdBinder",
-        boxed
-    )]
-    pub fn split_prod_binder(v: &mut VCGenM<'_>, goal: MVarId, target: Expr) -> MetaResult<MVarId> {
-        super::split_prod_binder(v, &goal, &target)
-    }
-
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.throwIfUnsupportedJP", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.throwIfUnsupportedJP", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn throw_if_unsupported_jp(v: &mut VCGenM<'_>, name: Name, val: &Expr) -> MetaResult<()> {
         super::throw_if_unsupported_jp(v, &name, val)
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.targetLetIntro?",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.targetLetIntro?",
         boxed
     )]
     pub fn target_let_intro_q(
@@ -2036,7 +1584,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.tripleUnfold?",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.tripleUnfold?",
         boxed
     )]
     pub fn triple_unfold_q(
@@ -2050,7 +1598,7 @@ pub mod exports {
         )?))
     }
 
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.bareWPToLe?", boxed, red_arg(x0, x1, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.bareWPToLe?", boxed, red_arg(x0, x1, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn bare_wp_to_le_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -2061,12 +1609,12 @@ pub mod exports {
         )?))
     }
 
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.rfl?", boxed, red_arg(x0, x1 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.rfl?", boxed, red_arg(x0, x1 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     pub fn rfl_q(v: &mut VCGenM<'_>, goal: MVarId) -> MetaResult<LOption<List<MVarId>>> {
         Ok(LOption::from_option(super::rfl_q(v, &goal)?))
     }
 
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.liftedPreFor?", boxed, red_arg(x0, x1 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.liftedPreFor?", boxed, red_arg(x0, x1 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
     pub fn lifted_pre_for_q(
         v: &mut VCGenM<'_>,
         scope: Scope,
@@ -2076,7 +1624,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.liftedHyp?",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.liftedHyp?",
         boxed
     )]
     pub fn lifted_hyp_q(
@@ -2093,7 +1641,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.liftedHypBare?",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.liftedHypBare?",
         boxed
     )]
     pub fn lifted_hyp_bare_q(
@@ -2108,25 +1656,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.setAppArg",
-        boxed
-    )]
-    pub fn set_app_arg(e: Expr, i: &Nat, n: &Nat, v: Expr) -> Expr {
-        super::set_app_arg(
-            &e,
-            i.to_small().unwrap_or(usize::MAX),
-            n.to_small().unwrap_or(usize::MAX),
-            &v,
-        )
-    }
-
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.instantiateWPProg?", boxed, red_arg(x0, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
-    pub fn instantiate_wp_prog_q(v: &mut VCGenM<'_>, rhs: Expr) -> MetaResult<LOption<Expr>> {
-        Ok(LOption::from_option(super::instantiate_wp_prog_q(v, &rhs)?))
-    }
-
-    #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.instantiateGoal?",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.instantiateGoal?",
         boxed
     )]
     pub fn instantiate_goal_q(
@@ -2140,7 +1670,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.stripMeetTopPre?",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.stripMeetTopPre?",
         boxed
     )]
     pub fn strip_meet_top_pre_q(
@@ -2155,7 +1685,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.ofPropPreIntro?",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.ofPropPreIntro?",
         boxed
     )]
     pub fn of_prop_pre_intro_q(
@@ -2170,7 +1700,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.ofPropMeetPreIntro?",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.ofPropMeetPreIntro?",
         boxed
     )]
     pub fn of_prop_meet_pre_intro_q(
@@ -2185,7 +1715,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.iSupPreIntro?",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.iSupPreIntro?",
         boxed
     )]
     pub fn i_sup_pre_intro_q(
@@ -2200,7 +1730,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.barePreIntro?",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.barePreIntro?",
         boxed
     )]
     pub fn bare_pre_intro_q(
@@ -2216,7 +1746,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.normalizePreToTop?",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.normalizePreToTop?",
         boxed
     )]
     pub fn normalize_pre_to_top_q(
@@ -2232,7 +1762,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.normalizePre?",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.normalizePre?",
         boxed
     )]
     pub fn normalize_pre_q(
@@ -2251,7 +1781,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.replaceProgDefEq",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.replaceProgDefEq",
         boxed
     )]
     pub fn replace_prog_def_eq(
@@ -2264,7 +1794,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.wpConsumeMData?",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.wpConsumeMData?",
         boxed
     )]
     pub fn wp_consume_mdata_q(
@@ -2278,7 +1808,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.wpLet?",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.wpLet?",
         boxed
     )]
     pub fn wp_let_q(v: &mut VCGenM<'_>, goal: MVarId, info: WPApp) -> MetaResult<LOption<MVarId>> {
@@ -2287,7 +1817,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.wpFVarZeta?",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.wpFVarZeta?",
         boxed
     )]
     pub fn wp_fvar_zeta_q(
@@ -2301,7 +1831,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.wpHeadReduce?",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.wpHeadReduce?",
         boxed
     )]
     pub fn wp_head_reduce_q(
@@ -2314,7 +1844,7 @@ pub mod exports {
         )?))
     }
 
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.stopOrErrorOnMissingSpec", boxed, red_arg(x0, x1, x2, x3 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.stopOrErrorOnMissingSpec", boxed, red_arg(x0, x1, x2, x3 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, void), red_arg_boxed)]
     pub fn stop_or_error_on_missing_spec(
         v: &mut VCGenM<'_>,
         prog: Expr,
@@ -2325,28 +1855,28 @@ pub mod exports {
         super::stop_or_error_on_missing_spec(v, &prog, &monad, &thms)
     }
 
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.matchesUntilPattern", boxed, red_arg(x0, x1 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.matchesUntilPattern", boxed, red_arg(x0, x1 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     pub fn matches_until_pattern(v: &mut VCGenM<'_>, prog: Expr) -> MetaResult<bool> {
         super::matches_until_pattern(v, &prog)
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.forallIntro?",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.forallIntro?",
         boxed
     )]
     pub fn forall_intro_q(
         v: &mut VCGenM<'_>,
-        old_goal: MVarId,
+        goal: MVarId,
         target: &Expr,
     ) -> MetaResult<LOption<List<MVarId>>> {
         crate::tactic_do::util::init();
         Ok(LOption::from_option(super::forall_intro_q(
-            v, &old_goal, target,
+            v, &goal, target,
         )?))
     }
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.wpMatch?",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Solve.0.Lean.Elab.Tactic.Do.Internal.VCGen.wpMatch?",
         boxed
     )]
     pub fn wp_match_q(
@@ -2358,7 +1888,7 @@ pub mod exports {
         Ok(LOption::from_option(super::wp_match_q(v, &goal, &info)?))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.solve", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.solve", boxed)]
     pub fn solve(v: &mut VCGenM<'_>, scope: Scope, goal: MVarId) -> MetaResult<SolveResult> {
         crate::tactic_do::util::init();
         super::solve(v, &scope, &goal)

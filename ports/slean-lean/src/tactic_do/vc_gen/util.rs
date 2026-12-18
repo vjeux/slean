@@ -1,12 +1,12 @@
-//! `Lean.Elab.Tactic.VCGen.Util` (`Lean/Elab/Tactic/VCGen/Util.lean`): generic `VCGenM` helpers:
+//! `Lean.Elab.Tactic.Do.Internal.VCGen.Util` (`Lean/Elab/Tactic/Do/Internal/VCGen/Util.lean`): generic `VCGenM` helpers:
 //! checked backward-rule application, hygienic binder introduction, excess state arguments and the
-//! emission-time cleanup `cleanupVC`.
+//! trivial-conjunct collapser `solveTrivialConjuncts`.
 //!
 //! Stays compiled: `processHypotheses` (grind's `processHypotheses` is not reachable from Rust
 //! yet) and `simpGoalTelescope` (runs a `Sym.Simp.SimpM` computation).
 
 use super::handles::{meta_s, meta_v, sym_v, with_mvar_context_v};
-use super::reduce::{reduce_head, reduce_head_q};
+use super::reduce::reduce_head;
 use super::spec_db::pattern_share_common;
 use crate::m;
 use crate::meta::basic::MetaOps;
@@ -14,15 +14,16 @@ use crate::meta::imports::MetaResult;
 use crate::tactic::calls;
 use crate::tactic::meta::tactic::util::{get_tag, get_type, throw_error};
 use crate::tactic_do::do_::conjunctive_pre::match_expr;
-use crate::tactic_do::util::{app3_q, has_macro_scopes, is_app_of, mk_const0, mvar_id_bang};
+use crate::tactic_do::util::{app3_q, is_app_of, mk_const0, mvar_id_bang};
 use crate::tactic_do_name;
-use lean_obj::{LArray, Nat};
+use lean_obj::LArray;
 use lean_types::List;
 use lean_types::init::prelude::Name;
 use lean_types::lean::elab::tactic::r#do::internal::vc_gen::context::{
     BackwardRulesApi, ContextApi,
 };
 use lean_types::lean::expr::{Expr, ExprApi, ExprView, MVarId};
+use lean_types::lean::level::{Level, LevelApi};
 use lean_types::lean::meta::sym::apply::{
     ApplyResult, ApplyResultView, BackwardRule, BackwardRuleApi,
 };
@@ -31,7 +32,7 @@ use lean_types::monad::{MetaM, SymM, VCGenM};
 use lean_types::prelude::*;
 
 tactic_do_name! {
-    PROD = "Prod",
+    ID = "id",
     PARTIAL_ORDER_REL = "Lean.Order.PartialOrder.rel",
     LE_OF_FORALL_LE = "Lean.Order.le_of_forall_le",
     TRUE = "True",
@@ -44,8 +45,8 @@ tactic_do_name! {
     EQ_REFL = "Eq.refl",
 }
 
-/// `goal.replaceTargetDefEqFast targetNew`: `goal` assigned a fresh synthetic opaque goal for the
-/// definitionally equal `targetNew`.
+/// `goal.replaceTargetDefEqFast targetNew`: `goal` assigned `@id goalType ?new`, `?new` a fresh
+/// synthetic opaque goal for the definitionally equal `targetNew` (as `Sym.Simp` updates a goal).
 pub fn replace_target_def_eq_fast(
     m: &mut MetaM<'_>,
     goal: &MVarId,
@@ -61,7 +62,15 @@ pub fn replace_target_def_eq_fast(
     m.with_ctx(&ctx, |m| {
         let tag = get_tag(m, goal)?;
         let mvar_new = calls::mk_fresh_expr_synthetic_opaque_mvar(m, target_new.clone(), tag)?;
-        calls::assign(m, goal, mvar_new.clone());
+        let goal_ty = get_type(m, goal)?;
+        calls::assign(
+            m,
+            goal,
+            crate::tactic_do::util::mk_app_n(
+                Expr::r#const(ID.get().clone(), List::cons(Level::zero(), List::nil())),
+                &[goal_ty, mvar_new.clone()],
+            ),
+        );
         Ok(mvar_id_bang(&mvar_new))
     })
 }
@@ -146,39 +155,10 @@ pub fn backward_rule_apply_checked(
     Ok(r)
 }
 
-/// `isProgramName n`: whether `n` stays accessible in a verification condition.
-pub fn is_program_name(n: &Name) -> bool {
-    !has_macro_scopes(n) && !crate::data::data::name::is_implementation_detail(n)
-}
-
-/// `numBindersToIntro type`: the leading binders of `type`, stopping at a binder over a product.
-pub fn num_binders_to_intro(e: &Expr) -> usize {
-    let mut n = 0;
-    let mut e = e;
-    loop {
-        match e.view() {
-            ExprView::ForallE {
-                binder_type, body, ..
-            } => {
-                if is_app_of(binder_type, PROD.get()) {
-                    return n;
-                }
-                n += 1;
-                e = body;
-            }
-            ExprView::LetE { body, .. } => {
-                n += 1;
-                e = body;
-            }
-            _ => return n,
-        }
-    }
-}
-
-/// `introsHygienicN.collectBinders n type acc`.
-fn collect_binders(n: usize, ty: &Expr, mut acc: Vec<Name>) -> Vec<Name> {
+/// `introsHygienic.collectBinders type acc`: the names of all leading binders of `type`.
+fn collect_binders(ty: &Expr, mut acc: Vec<Name>) -> Vec<Name> {
     let mut ty = ty;
-    for _ in 0..n {
+    loop {
         match ty.view() {
             ExprView::ForallE {
                 binder_name, body, ..
@@ -192,22 +172,29 @@ fn collect_binders(n: usize, ty: &Expr, mut acc: Vec<Name>) -> Vec<Name> {
                 acc.push(decl_name.clone());
                 ty = body;
             }
-            _ => break,
+            _ => return acc,
         }
     }
-    acc
 }
 
-/// `introsHygienicN goal n`: the first `n` binders of `goal` introduced inaccessibly.
-pub fn intros_hygienic_n(v: &mut VCGenM<'_>, goal: &MVarId, n: usize) -> MetaResult<MVarId> {
+/// `introsHygienic goal overrides`: all leading binders of `goal` introduced in one `Sym.intros`,
+/// the `i`-th named `overrides[i]` when given and its own name otherwise, through
+/// `mkFreshBinderNameForTactic` (`tactic.hygienic` decides accessibility); the goal unchanged when
+/// it has no leading binder.
+pub fn intros_hygienic(
+    v: &mut VCGenM<'_>,
+    goal: &MVarId,
+    overrides: &[Name],
+) -> MetaResult<MVarId> {
     with_mvar_context_v(v, goal, |v| {
         let ty = get_type(meta_v(v), goal)?;
-        let binder_names = collect_binders(n, &ty, Vec::new());
+        let binder_names = collect_binders(&ty, Vec::new());
         if binder_names.is_empty() {
             return Ok(goal.clone());
         }
         let mut names = Vec::with_capacity(binder_names.len());
-        for nm in binder_names {
+        for (i, nm) in binder_names.into_iter().enumerate() {
+            let nm = overrides.get(i).cloned().unwrap_or(nm);
             names.push(
                 crate::tactic::meta::tactic::intro::exports::mk_fresh_binder_name_for_tactic(
                     meta_v(v),
@@ -221,12 +208,6 @@ pub fn intros_hygienic_n(v: &mut VCGenM<'_>, goal: &MVarId, n: usize) -> MetaRes
             _ => Ok(goal.clone()),
         }
     })
-}
-
-/// `introsHygienic goal`: every non-`Prod` leading binder introduced inaccessibly.
-pub fn intros_hygienic(v: &mut VCGenM<'_>, goal: &MVarId) -> MetaResult<MVarId> {
-    let ty = get_type(meta_v(v), goal)?;
-    intros_hygienic_n(v, goal, num_binders_to_intro(&ty))
 }
 
 /// `introsExcessArgs goal`: the excess state arguments of an entailment over a function lattice
@@ -258,22 +239,19 @@ pub fn intros_excess_args(v: &mut VCGenM<'_>, goal: &MVarId) -> MetaResult<Optio
                 );
             }
         };
-        let goal = intros_hygienic(v, &goal)?;
+        let goal = intros_hygienic(v, &goal, &[])?;
         // `(← introsExcessArgs goal) <|> some goal` (`Option`'s `<|>`)
         Ok(Some(intros_excess_args(v, &goal)?.unwrap_or(goal)))
     })
 }
 
-/// `cleanupVC goal`: the conjunctions with `True` and `e₁ = e₂` leaves solved, the residual goal
-/// returned (`none` when everything was solved).
-pub fn cleanup_vc(v: &mut VCGenM<'_>, goal: &MVarId) -> MetaResult<Option<MVarId>> {
+/// `solveTrivialConjuncts goal`: the conjunctions with `True` and `e₁ = e₂` leaves solved, the
+/// residual goal returned (`none` when everything was solved).
+pub fn solve_trivial_conjuncts(v: &mut VCGenM<'_>, goal: &MVarId) -> MetaResult<Option<MVarId>> {
     with_mvar_context_v(v, goal, |v| {
         let ty0 = get_type(meta_v(v), goal)?;
         let ty = meta_v(v).instantiate_mvars(ty0);
-        let (goal, ty) = match reduce_head_q(sym_v(v), &ty)? {
-            Some(ty2) => (replace_target_def_eq_fast(meta_v(v), goal, &ty2)?, ty2),
-            None => (goal.clone(), ty),
-        };
+        let goal = goal.clone();
         if is_app_of(&ty, TRUE.get()) {
             calls::assign(meta_v(v), &goal, mk_const0(TRUE_INTRO.get()));
             return Ok(None);
@@ -290,7 +268,7 @@ pub fn cleanup_vc(v: &mut VCGenM<'_>, goal: &MVarId) -> MetaResult<Option<MVarId
                     return throw_error(
                         meta_v(v),
                         m!(
-                            "cleanupVC: failed to apply ",
+                            "solveTrivialConjuncts: failed to apply ",
                             calls::of_const_name(AND_INTRO.get()),
                             " to",
                             crate::core::rt::message::indent_expr(&ty)
@@ -298,8 +276,8 @@ pub fn cleanup_vc(v: &mut VCGenM<'_>, goal: &MVarId) -> MetaResult<Option<MVarId
                     );
                 }
             };
-            let r1 = cleanup_vc(v, &g1)?;
-            let r2 = cleanup_vc(v, &g2)?;
+            let r1 = solve_trivial_conjuncts(v, &g1)?;
+            let r2 = solve_trivial_conjuncts(v, &g2)?;
             return match (r1, r2) {
                 (None, None) => Ok(None),
                 (Some(g), None) | (None, Some(g)) => Ok(Some(g)),
@@ -454,7 +432,7 @@ pub mod exports {
     use super::*;
     use lean_types::Option as LOption;
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.processHypotheses", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.processHypotheses", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     pub fn process_hypotheses(
         v: &mut VCGenM<'_>,
         goal: lean_types::lean::meta::tactic::grind::types::Goal,
@@ -463,7 +441,7 @@ pub mod exports {
         super::process_hypotheses(v, goal)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.simpGoalTelescope", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.simpGoalTelescope", boxed, red_arg(x0, x1 borrowed, x2 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
     pub fn simp_goal_telescope(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -489,7 +467,7 @@ pub mod exports {
     }
 
     #[lean_obj::lean_export(
-        "Lean.Elab.Tactic.VCGen.Lean.Meta.Sym.BackwardRule.applyChecked",
+        "Lean.Elab.Tactic.Do.Internal.Lean.Meta.Sym.BackwardRule.applyChecked",
         boxed
     )]
     pub fn backward_rule_apply_checked(
@@ -502,36 +480,31 @@ pub mod exports {
         super::backward_rule_apply_checked(v, &rule, &goal, rule_desc_q.get().cloned())
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.isProgramName", boxed)]
-    pub fn is_program_name(n: &Name) -> bool {
-        super::is_program_name(n)
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.introsHygienic", boxed)]
+    pub fn intros_hygienic(
+        v: &mut VCGenM<'_>,
+        goal: MVarId,
+        overrides: LArray<Name>,
+    ) -> MetaResult<MVarId> {
+        let overrides: Vec<Name> = overrides.iter().cloned().collect();
+        super::intros_hygienic(v, &goal, &overrides)
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.numBindersToIntro", boxed)]
-    pub fn num_binders_to_intro(e: &Expr) -> Nat {
-        Nat::small(super::num_binders_to_intro(e))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.introsHygienicN", boxed)]
-    pub fn intros_hygienic_n(v: &mut VCGenM<'_>, goal: MVarId, n: Nat) -> MetaResult<MVarId> {
-        super::intros_hygienic_n(v, &goal, n.to_small().unwrap_or(usize::MAX))
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.introsHygienic", boxed)]
-    pub fn intros_hygienic(v: &mut VCGenM<'_>, goal: MVarId) -> MetaResult<MVarId> {
-        super::intros_hygienic(v, &goal)
-    }
-
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.introsExcessArgs", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.introsExcessArgs", boxed)]
     pub fn intros_excess_args(v: &mut VCGenM<'_>, goal: MVarId) -> MetaResult<LOption<MVarId>> {
         crate::tactic_do::util::init();
         Ok(LOption::from_option(super::intros_excess_args(v, &goal)?))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.cleanupVC", boxed)]
-    pub fn cleanup_vc(v: &mut VCGenM<'_>, goal: MVarId) -> MetaResult<LOption<MVarId>> {
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.solveTrivialConjuncts", boxed)]
+    pub fn solve_trivial_conjuncts(
+        v: &mut VCGenM<'_>,
+        goal: MVarId,
+    ) -> MetaResult<LOption<MVarId>> {
         crate::tactic_do::util::init();
-        Ok(LOption::from_option(super::cleanup_vc(v, &goal)?))
+        Ok(LOption::from_option(super::solve_trivial_conjuncts(
+            v, &goal,
+        )?))
     }
 
     #[allow(dead_code)]

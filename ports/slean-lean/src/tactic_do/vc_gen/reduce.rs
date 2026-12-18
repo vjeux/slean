@@ -1,15 +1,13 @@
-//! `Lean.Elab.Tactic.VCGen.Reduce` (`Lean/Elab/Tactic/VCGen/Reduce.lean`): the `SymM`-level
+//! `Lean.Elab.Tactic.Do.Internal.VCGen.Reduce` (`Lean/Elab/Tactic/Do/Internal/VCGen/Reduce.lean`): the `SymM`-level
 //! head-redex reducer `vcgen` uses throughout.
 
 use super::handles::{meta_s, with_reducible_and_instances, with_reducible_s};
 use crate::meta::basic::MetaOps;
 use crate::meta::imports::MetaResult;
-use crate::sym::alpha_share_builder::mk_app_rev_s;
 use crate::sym::expr_ptr::is_same_expr;
-use crate::sym::instantiate_s::beta_rev_s;
 use crate::sym::sym_m::share_common_inc;
-use crate::tactic_do::util::{get_app_args, get_app_fn};
-use lean_obj::{LArray, Nat};
+use crate::tactic_do::util::{beta_rev, get_app_args, get_app_fn};
+use lean_obj::Nat;
 use lean_types::lean::expr::{Expr, ExprApi, ExprView};
 use lean_types::monad::{MetaM, SymM};
 use lean_types::prelude::*;
@@ -52,7 +50,8 @@ pub fn mk_app_rev(f: &Expr, rargs: &[Expr]) -> Expr {
 }
 
 /// `reduceHead? e`: `e` with its head redexes (beta, iota at reducible transparency,
-/// projections, projection functions) reduced until none is left; `none` when none was.
+/// projections, projection functions) reduced until none is left; `none` when none was. Sharing
+/// is kept by `shareCommonInc` (v4.34.1 has no `SymM` sharing builders here).
 pub fn reduce_head_q(s: &mut SymM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
     with_reducible_s(s, |s| {
         let f = get_app_fn(e).clone();
@@ -82,7 +81,9 @@ fn reduce_head_go(
                 if rargs.is_empty() {
                     return Ok(last_reduction);
                 }
-                let e2 = beta_rev_s(s, &f, &LArray::from_vec(rargs))?;
+                // `let e' := f.betaRev rargs; let e' ← Sym.shareCommonInc e'`
+                let e2 = beta_rev(f.clone(), &rargs);
+                let e2 = share_common_inc(s, e2)?;
                 f = get_app_fn(&e2).clone();
                 rargs = get_app_rev_args(&e2);
                 last_reduction = Some(e2);
@@ -118,7 +119,8 @@ fn reduce_head_go(
                 match r {
                     Some(f2) => {
                         let f2 = share_common_inc(s, f2)?;
-                        let e2 = mk_app_rev_s(s, f2, &LArray::from_vec(rargs))?;
+                        // `let e' := mkAppRev f' rargs` (not shared again)
+                        let e2 = mk_app_rev(&f2, &rargs);
                         f = get_app_fn(&e2).clone();
                         rargs = get_app_rev_args(&e2);
                         last_reduction = Some(e2);
@@ -151,7 +153,7 @@ pub mod exports {
     use lean_types::Option as LOption;
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.VCGen.Reduce.0.Lean.Elab.Tactic.VCGen.reduceProjAndUnfold?",
+        "_private.Lean.Elab.Tactic.Do.Internal.VCGen.Reduce.0.Lean.Elab.Tactic.Do.Internal.VCGen.reduceProjAndUnfold?",
         boxed
     )]
     pub fn reduce_proj_and_unfold_q(m: &mut MetaM<'_>, e: Expr) -> MetaResult<LOption<Expr>> {
@@ -160,12 +162,12 @@ pub mod exports {
         )?))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.reduceHead?", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.reduceHead?", boxed)]
     pub fn reduce_head_q(s: &mut SymM<'_>, e: Expr) -> MetaResult<LOption<Expr>> {
         Ok(LOption::from_option(super::reduce_head_q(s, &e)?))
     }
 
-    #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.reduceHead", boxed)]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Do.Internal.VCGen.reduceHead", boxed)]
     pub fn reduce_head(s: &mut SymM<'_>, e: Expr) -> MetaResult<Expr> {
         super::reduce_head(s, &e)
     }
