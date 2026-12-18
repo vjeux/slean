@@ -2288,6 +2288,46 @@ pub fn note_import(olean: &Path) {
     }
 }
 
+/// spec 015 FR37: an import image's hit before the walk (spec 011 FR26) reads no module, so
+/// [`note_import`] decides nothing. The libraries among `files` (the image's record: what the
+/// process that saved it had loaded) that [`register`]'s directories name are taken as decided as
+/// that process decided them, and load at the next [`ensure_loaded`] (overlays first), still
+/// checked for their compiler and seal: the record vouches that the imported modules are the files
+/// that process found current, and the pre-key that the libraries' indexes are the ones it read.
+pub fn note_libraries(files: &[&Path]) {
+    if !REGISTERED.load(std::sync::atomic::Ordering::Acquire) {
+        return;
+    }
+    let mut g = LAZY.lock().unwrap();
+    let Some(Lazy { dirs, libs }) = g.as_mut() else {
+        return;
+    };
+    for d in dirs.iter_mut() {
+        let index = d
+            .index
+            .get_or_insert_with(|| LibraryIndex::read(&d.slean_dir.join(LIBRARY_FILE)));
+        let overlay = d
+            .overlay
+            .get_or_insert_with(|| LibraryIndex::read(&d.slean_dir.join(OVERLAY_FILE)));
+        for (ix, overlay) in [(index.as_ref(), false), (overlay.as_ref(), true)] {
+            let Some(ix) = ix else {
+                continue;
+            };
+            if !files.contains(&ix.lib.as_path()) || libs.iter().any(|l| l.lib == ix.lib) {
+                continue;
+            }
+            libs.push(LazyLib {
+                lib: ix.lib.clone(),
+                compiler: ix.compiler.clone(),
+                fresh: Ok(()),
+                loaded: None,
+                overlay,
+            });
+            PENDING.store(true, std::sync::atomic::Ordering::Release);
+        }
+    }
+}
+
 /// Loads (`dlopen`, globally) the ahead-of-time library `lib` if its seal holds under this user's
 /// key (spec 003 FR14), after the shim its note names (spec 015 FR18: the functions of Lean's own
 /// libraries it calls that this slean lacks natively).
@@ -2822,6 +2862,16 @@ mod tests {
         // No member imported: nothing to decide.
         let r = decide(&lib_dir.join("A").join("Other.olean"));
         assert!(r.is_empty(), "{r:?}");
+        // spec 015 FR37: an image's record naming the library decides it without an import (it is
+        // refused for its missing seal, which shows it was attempted); a record naming none, nothing.
+        library(&compiler_key(), "0123456789abcdef");
+        register(std::slice::from_ref(&lib_dir));
+        note_libraries(&[dir.join("other.so").as_path()]);
+        assert!(ensure_loaded().is_empty());
+        note_libraries(&[lib.as_path()]);
+        let r = ensure_loaded();
+        assert_eq!(r.len(), 1);
+        assert!(r[0].as_ref().unwrap_err().contains("not sealed"), "{r:?}");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

@@ -3639,6 +3639,16 @@ pub unsafe extern "C" fn slean_import_image_fast(
                 log_event_why("fast-reject", &m.key, &why);
                 return None;
             }
+            // spec 015 FR37: the ahead-of-time libraries the saving process had loaded (the
+            // record's libraries), which the image's closures point into, loaded before it maps as
+            // the walk would have loaded them.
+            let recorded: Vec<&Path> = m
+                .files
+                .iter()
+                .filter_map(|f| std::str::from_utf8(f).ok().map(Path::new))
+                .collect();
+            slean_ir::jit::aot::note_libraries(&recorded);
+            load_aot_libraries();
             let release = |done: &[&manifest::Region]| {
                 for r in done {
                     let p = std::str::from_utf8(m.region_path(r)).unwrap_or_default();
