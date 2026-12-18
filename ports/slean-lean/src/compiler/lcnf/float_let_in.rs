@@ -597,15 +597,10 @@ pub mod monad_entries {
     /// `decision[fvar]!`: past the map, `Decision`'s default (Lean's panic).
     fn decision_get_bang(map: &DecisionMap, f: &FVarId) -> LeanDecision {
         map.get(f).cloned().unwrap_or_else(|| {
-            crate::compiler::panic_at(
+            crate::compiler_ir::hash_map_get_bang_missing(
                 crate::lean_globals::lean::compiler::lcnf::float_let_in::DEFAULT
                     .get()
                     .clone(),
-                "Lean.Compiler.LCNF.FloatLetIn.float",
-                "Lean.Compiler.LCNF.FloatLetIn",
-                0,
-                0,
-                "key is not in the map",
             )
         })
     }

@@ -779,14 +779,14 @@ pub fn get_impure_decl_indices(
             map = map.insert(name.clone(), lean_obj::Nat::small(i));
         }
         if i == 0 {
-            impure_decl_indices_panic(234, 4, "assertion violation: i != 0\n    ");
+            impure_decl_indices_panic(238, 4, "assertion violation: i != 0\n    ");
             map = Indices::empty();
             break;
         }
         i -= 1;
     }
     if map.size() != targets.len() {
-        impure_decl_indices_panic(236, 2, "assertion violation: map.size == targets.size\n  ");
+        impure_decl_indices_panic(240, 2, "assertion violation: map.size == targets.size\n  ");
         return Indices::empty();
     }
     map

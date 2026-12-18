@@ -211,8 +211,6 @@ enum Reason {
     ForwardProjectionProp(FVarId),
     BackwardProjectionProp(FVarId),
     FunctionCallResult(FVarId),
-    /// v4.37's `literalResult`: a literal allocated at run time (a string, or a `Nat` past `2^31 - 1`).
-    LiteralResult(FVarId),
     FunctionCallArg(FVarId),
     FvarCall(FVarId),
     PartialApplication(FVarId),
@@ -220,17 +218,6 @@ enum Reason {
     JpArgPropagation(FVarId),
     JpTailCallPreservation(FVarId),
     OwnedAnnotation,
-}
-
-/// v4.37's `LitValue.isPossibleRef` (src/Lean/Compiler/LCNF/Basic.lean): a string, or a `Nat` past
-/// `2^31 - 1` (`Nat.isPossibleRef`), which are allocated at run time.
-fn lit_value_is_possible_ref(v: &lean_types::lean::compiler::lcnf::basic::LitValue) -> bool {
-    use lean_types::lean::compiler::lcnf::basic::LitValueView;
-    match v.view() {
-        LitValueView::Str { .. } => true,
-        LitValueView::Nat { val } => *val > lean_obj::Nat::from_u64((1 << 31) - 1),
-        _ => false,
-    }
 }
 
 /// `PP.run (PP.ppFVar fvarId)`: the binder name, else (`try .. catch _`) the variable's name.
@@ -250,7 +237,6 @@ impl Reason {
             ForwardProjectionProp(f) => format!("fwd projection propagation {}", pp_fvar(m, f)?),
             BackwardProjectionProp(f) => format!("bkwd projection propagation {}", pp_fvar(m, f)?),
             FunctionCallResult(f) => format!("result of function call {}", pp_fvar(m, f)?),
-            LiteralResult(f) => format!("allocated literal {}", pp_fvar(m, f)?),
             FunctionCallArg(f) => format!("owned function argument {}", pp_fvar(m, f)?),
             FvarCall(f) => format!("argument to closure call {}", pp_fvar(m, f)?),
             PartialApplication(f) => format!("argument to pap {}", pp_fvar(m, f)?),

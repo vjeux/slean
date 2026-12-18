@@ -63,7 +63,9 @@ crate::static_name! {
 fn unreachable_str(decl: &str, line: u32) -> &'static str {
     crate::compiler_ir::panic_at(
         Obj::boxed(0),
-        &format!("Lean.Compiler.LCNF.ImpureType.Lean.Expr.{decl}"),
+        &format!(
+            "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.ImpureType.Lean.Expr.{decl}"
+        ),
         "Lean.Compiler.LCNF.EmitC",
         line,
         9,
@@ -473,7 +475,11 @@ impl Emit {
     ) -> Res<()> {
         let env = env_of(m);
         let Some(ground) = get_simple_ground_expr_ref(&env, decl_name(decl)) else {
-            return unreachable_err("Lean.Compiler.LCNF.emitGroundDecl", 310, 58);
+            return unreachable_err(
+                "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitGroundDecl",
+                310,
+                64,
+            );
         };
         let mut g = Ground {
             aux_counter: 0,
@@ -556,16 +562,7 @@ impl Emit {
                 .get()
                 {
                     Some(sig) => sig.view().params.len(),
-                    None => crate::compiler_ir::panic_at(
-                        Obj::boxed(0),
-                        "Option.get!",
-                        "Init.Data.Option.BasicAux",
-                        22,
-                        14,
-                        "value is none",
-                    )
-                    .unbox()
-                    .unwrap_or(0),
+                    None => crate::compiler_ir::option_get_bang_none(0),
                 };
                 let mut lits = Vec::with_capacity(args.len());
                 for a in args.iter() {
@@ -631,7 +628,7 @@ impl Emit {
         if args.is_empty() {
             crate::compiler_ir::panic_at(
                 Obj::boxed(0),
-                "Lean.Compiler.LCNF.emitGroundDecl.groundNameMkStrToCLit",
+                "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitGroundDecl.groundNameMkStrToCLit",
                 "Lean.Compiler.LCNF.EmitC",
                 383,
                 4,
@@ -715,7 +712,7 @@ impl Emit {
         if scalar_args.len() % 8 != 0 {
             crate::compiler_ir::panic_at(
                 Obj::boxed(0),
-                "Lean.Compiler.LCNF.emitGroundDecl.compileCtor",
+                "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitGroundDecl.compileCtor",
                 "Lean.Compiler.LCNF.EmitC",
                 416,
                 4,
@@ -1085,7 +1082,11 @@ impl Emit {
                         .get()
                         .cloned()
                 else {
-                    return unreachable_err("Lean.Compiler.LCNF.emitLetDecl.emitPap", 666, 42);
+                    return unreachable_err(
+                        "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitLetDecl.emitPap",
+                        666,
+                        44,
+                    );
                 };
                 let arity = sig.view().params.len();
                 self.emit_lhs(decl);
@@ -1108,7 +1109,7 @@ impl Emit {
                 if args.is_empty() {
                     crate::compiler_ir::panic_at(
                         Obj::boxed(0),
-                        "Lean.Compiler.LCNF.emitLetDecl.emitAp",
+                        "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitLetDecl.emitAp",
                         "Lean.Compiler.LCNF.EmitC",
                         675,
                         4,
@@ -1213,7 +1214,11 @@ impl Emit {
             .get()
             .cloned()
         else {
-            return unreachable_err("Lean.Compiler.LCNF.emitLetDecl.emitFap", 639, 42);
+            return unreachable_err(
+                "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitLetDecl.emitFap",
+                639,
+                44,
+            );
         };
         let ps = sig.view().params;
         self.emit_lhs(decl);
@@ -1300,13 +1305,17 @@ impl Emit {
     /// `emitTailCall`.
     fn emit_tail_call(&mut self, m: &mut CompilerM<'_>, decl: &LetDecl) -> Res<()> {
         let LetValueView::Fap { args, .. } = decl.value().view() else {
-            return unreachable_err("Lean.Compiler.LCNF.emitTailCall", 726, 34);
+            return unreachable_err(
+                "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitTailCall",
+                726,
+                34,
+            );
         };
         let ps = self.curr_params.clone();
         if ps.len() != args.len() {
             crate::compiler_ir::panic_at(
                 Obj::boxed(0),
-                "Lean.Compiler.LCNF.emitTailCall",
+                "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitTailCall",
                 "Lean.Compiler.LCNF.EmitC",
                 728,
                 2,
@@ -1414,7 +1423,7 @@ impl Emit {
                         if *n != Nat::small(1) {
                             crate::compiler_ir::panic_at(
                                 Obj::boxed(0),
-                                "Lean.Compiler.LCNF.emitBasicBlock.emitDec",
+                                "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitBasicBlock.emitDec",
                                 "Lean.Compiler.LCNF.EmitC",
                                 826,
                                 4,
@@ -1571,7 +1580,11 @@ impl Emit {
     /// `emitBasicBlock.emitJmp`.
     fn emit_jmp(&mut self, m: &mut CompilerM<'_>, fvar_id: &FVarId, args: &LArray<Arg>) -> Res<()> {
         let Some(jp) = find_fun_decl(m, Purity::Impure, fvar_id) else {
-            return unreachable_err("Lean.Compiler.LCNF.emitBasicBlock.emitJmp", 895, 52);
+            return unreachable_err(
+                "_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitBasicBlock.emitJmp",
+                895,
+                60,
+            );
         };
         let ps = jp.view().params;
         if args.len() != ps.len() {
@@ -2071,15 +2084,7 @@ fn main_returns_uint32(env: &LeanEnvironment) -> bool {
         .get()
         .cloned()
     else {
-        crate::compiler_ir::panic_at(
-            Obj::boxed(0),
-            "Option.get!",
-            "Init.Data.Option.BasicAux",
-            22,
-            14,
-            "value is none",
-        );
-        return false;
+        return crate::compiler_ir::option_get_bang_none(false);
     };
     let mut t = crate::data::vocab::declaration::ci_type(&ci);
     while let ExprView::ForallE { body, .. } = t.view() {
