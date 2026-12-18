@@ -3,7 +3,7 @@
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
 #[lean_obj::lean_enum("Float.Model.UnpackedFloat.Sign")]
-#[derive(LeanRepr)]
+#[derive(LeanRepr, LeanBEq)]
 #[lean(skip(Elim))]
 pub enum Sign {
     Negative,
