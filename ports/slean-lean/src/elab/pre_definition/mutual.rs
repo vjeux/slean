@@ -169,7 +169,6 @@ pub fn add_pre_defs_from_unary(
                         cache_proofs,
                         false,
                         true,
-                        true,
                     )
                 } else {
                     crate::elab::info_tree::main::with_enable_info_tree(m, false, |m| {
@@ -182,7 +181,6 @@ pub fn add_pre_defs_from_unary(
                             cache_proofs,
                             false,
                             true,
-                            true,
                         )
                     })?;
                     for p in pre_defs_nonrec.iter() {
@@ -194,7 +192,6 @@ pub fn add_pre_defs_from_unary(
                             decl_names.clone(),
                             cache_proofs,
                             false,
-                            true,
                             true,
                         )?;
                     }

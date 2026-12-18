@@ -525,7 +525,6 @@ pub fn add_and_compile_partial(
                 true,
                 false,
                 false,
-                true,
             )
         })?;
     }
@@ -1114,7 +1113,6 @@ fn add_pre_definitions_core(
                     true,
                     true,
                     false,
-                    true,
                 )?;
             } else {
                 b::add_and_compile_non_rec(m, doc_ctx.clone(), pre_def.clone(), all, true, false)?;

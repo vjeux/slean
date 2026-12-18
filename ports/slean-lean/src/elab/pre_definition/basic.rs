@@ -525,15 +525,10 @@ pub fn add_non_rec_aux(
     cache_proofs: bool,
     cleanup_value: bool,
     is_recursive: bool,
-    abstract_proofs: bool,
 ) -> Result<()> {
     let r = pre_def.r#ref().clone();
     crate::elab::term::term_elab_m::with_ref(m, &r, |m| {
-        let pre_def = if abstract_proofs {
-            abstract_nested_proofs(m.inner_mut(), pre_def, cache_proofs)?
-        } else {
-            pre_def
-        };
+        let pre_def = abstract_nested_proofs(m.inner_mut(), pre_def, cache_proofs)?;
         let pre_def = let_to_have_type(m.inner_mut(), pre_def)?;
         let pre_def = if cleanup_value {
             let_to_have_value(m.inner_mut(), pre_def)?
@@ -670,7 +665,6 @@ pub fn add_and_compile_non_rec(
         true,
         cleanup_value,
         is_recursive,
-        true,
     )
 }
 
@@ -686,7 +680,6 @@ pub fn add_non_rec(
     cache_proofs: bool,
     cleanup_value: bool,
     is_recursive: bool,
-    abstract_proofs: bool,
 ) -> Result<()> {
     add_non_rec_aux(
         m,
@@ -698,7 +691,6 @@ pub fn add_non_rec(
         cache_proofs,
         cleanup_value,
         is_recursive,
-        abstract_proofs,
     )
 }
 

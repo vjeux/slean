@@ -800,7 +800,6 @@ fn structural_recursion_v436(
             true,
             false,
             true,
-            true,
         );
         if let Err(ex) = r {
             let msg = crate::core::rt::message::of_str(

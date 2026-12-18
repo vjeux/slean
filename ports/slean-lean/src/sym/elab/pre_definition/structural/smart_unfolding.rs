@@ -241,7 +241,7 @@ pub fn add_smart_unfolding_def(
         let all = lean_types::List::from_vec(vec![unfold.decl_name().clone()]);
 
         crate::elab::pre_definition::basic::add_non_rec(
-            m, doc_ctx, unfold, true, all, true, true, false, false,
+            m, doc_ctx, unfold, true, all, true, true, false,
         )
         .map(drop)
     })();
