@@ -256,14 +256,11 @@ impl P<'_> {
             Ok(shiftl(value, &n))
         }
     }
-    fn array_core(&mut self) -> R<Vec<Json>> {
-        self.array_core_d(TOP_DEPTH)
-    }
-    /// `arrayCore depth acc` (v4.37's `depth`: levels of nesting still allowed).
-    fn array_core_d(&mut self, depth: usize) -> R<Vec<Json>> {
+    /// `arrayCore depth acc` (`depth`: the levels of nesting still allowed).
+    fn array_core(&mut self, depth: usize) -> R<Vec<Json>> {
         let mut acc = Vec::with_capacity(4);
         loop {
-            acc.push(self.any_core_d(depth)?);
+            acc.push(self.any_core(depth)?);
             if self.array_sep()? {
                 return Ok(acc);
             }
@@ -282,16 +279,12 @@ impl P<'_> {
             fail("unexpected character in array")
         }
     }
-    /// `objectCore kvs`.
-    fn object_core_from(&mut self, kvs: Map) -> R<Map> {
-        self.object_core_from_d(kvs, TOP_DEPTH)
-    }
     /// `objectCore depth kvs`.
-    fn object_core_from_d(&mut self, kvs: Map, depth: usize) -> R<Map> {
+    fn object_core_from(&mut self, kvs: Map, depth: usize) -> R<Map> {
         let mut kvs = kvs;
         loop {
             let k = self.key(&kvs)?;
-            let v = self.any_core_d(depth)?;
+            let v = self.any_core(depth)?;
             let closed = self.object_sep()?;
             kvs = kvs.insert(cmp, k, v);
             if closed {
@@ -327,16 +320,13 @@ impl P<'_> {
             fail("unexpected character in object")
         }
     }
-    fn any_core(&mut self) -> R<Json> {
-        self.any_core_d(TOP_DEPTH)
-    }
-    /// `anyCore depth`: from v4.37 an array or object `depth` levels down fails (`maxDepth`).
+    /// `anyCore depth`: an array or object `depth` levels down fails (`maxDepth` from `any`).
     ///
     /// Lean's `anyCore`, `arrayCore` and `objectCore` recurse into each other once per level of
     /// nesting; here the open arrays and objects are a stack on the heap (innermost last), with
-    /// the same steps in the same order, so that a value nests as deep as stock Lean v4.36 reads
-    /// (a million levels) on any thread's stack, its errors at the same offsets (spec 003 FR18).
-    fn any_core_d(&mut self, depth: usize) -> R<Json> {
+    /// the same steps in the same order, so that a value nests as deep as `maxDepth` on any
+    /// thread's stack, its errors at the same offsets (spec 003 FR18).
+    fn any_core(&mut self, depth: usize) -> R<Json> {
         let mut open: Vec<Open> = Vec::new();
         loop {
             // A value: the outermost, or the next of the innermost open array or object.
@@ -513,7 +503,7 @@ pub fn parse(s: LString) -> Except<LString, Json> {
         pos: 0,
     };
     p.ws();
-    let r = p.any_core().and_then(|j| {
+    let r = p.any_core(MAX_DEPTH).and_then(|j| {
         if p.is_eof() {
             Ok(j)
         } else {
@@ -581,7 +571,7 @@ impl<'a> Reader<'a> {
     /// Any value, past whitespace, as `Json.parse` reads it.
     pub fn value(&mut self) -> Option<Json> {
         self.p.ws();
-        self.p.any_core().ok()
+        self.p.any_core(MAX_DEPTH).ok()
     }
 
     /// Whether only whitespace is left.
@@ -755,33 +745,40 @@ pub fn exponent(value: JsonNumber, it: It) -> PR<JsonNumber> {
 pub fn num(it: It) -> PR<JsonNumber> {
     run_at(it, |p| p.num())
 }
-/// `Json.Parser.arrayCore acc`.
+/// `depth` as the parser's count of levels (a `Nat` past `usize` allows any nesting).
+fn depth_of(depth: &Nat) -> usize {
+    depth
+        .to_u64()
+        .and_then(|d| usize::try_from(d).ok())
+        .unwrap_or(usize::MAX)
+}
+/// `Json.Parser.arrayCore depth acc`.
 #[lean_obj::lean_export("Lean.Json.Parser.arrayCore")]
-pub fn array_core(acc: LArray<Json>, it: It) -> PR<LArray<Json>> {
+pub fn array_core(depth: Nat, acc: LArray<Json>, it: It) -> PR<LArray<Json>> {
     run_at(it, move |p| {
-        let elems = p.array_core()?;
+        let elems = p.array_core(depth_of(&depth))?;
         Ok(elems.into_iter().fold(acc, |acc, e| acc.push(e)))
     })
 }
-/// `Json.Parser.objectCore kvs`.
+/// `Json.Parser.objectCore depth kvs`.
 #[lean_obj::lean_export("Lean.Json.Parser.objectCore")]
-pub fn object_core(kvs: Raw<LString, Json>, it: It) -> PR<Raw<LString, Json>> {
+pub fn object_core(depth: Nat, kvs: Raw<LString, Json>, it: It) -> PR<Raw<LString, Json>> {
     run_at(it, move |p| {
-        let m = p.object_core_from(Map::from_obj(kvs.into_obj()))?;
+        let m = p.object_core_from(Map::from_obj(kvs.into_obj()), depth_of(&depth))?;
         Ok(Raw::from_obj(m.into_obj()))
     })
 }
-/// `Json.Parser.anyCore`.
+/// `Json.Parser.anyCore depth`.
 #[lean_obj::lean_export("Lean.Json.Parser.anyCore")]
-pub fn any_core(it: It) -> PR<Json> {
-    run_at(it, |p| p.any_core())
+pub fn any_core(depth: Nat, it: It) -> PR<Json> {
+    run_at(it, move |p| p.any_core(depth_of(&depth)))
 }
 /// `Json.Parser.any`: whitespace, a value, then the end of the input.
 #[lean_obj::lean_export("Lean.Json.Parser.any")]
 pub fn any(it: It) -> PR<Json> {
     run_at(it, |p| {
         p.ws();
-        let j = p.any_core()?;
+        let j = p.any_core(MAX_DEPTH)?;
         if p.is_eof() {
             Ok(j)
         } else {
@@ -790,8 +787,8 @@ pub fn any(it: It) -> PR<Json> {
     })
 }
 
+/// `Json.Parser.maxDepth`: the deepest nesting of arrays and objects `Json.parse` accepts.
 const MAX_DEPTH: usize = 10000;
-const TOP_DEPTH: usize = usize::MAX;
 
 /// This module's closed constants (spec 016): compiled Rust, each computed once, on first
 /// use, and kept persistent.

@@ -250,16 +250,20 @@ fn repl_inputs_parse_or_refuse() {
     report("repl", &r, seeds.len(), start);
 }
 
-/// spec 003 FR18: `Json.parse` reads arrays and objects nested a million levels deep (as stock
-/// Lean v4.36.0 does) on a thread of 2 MiB of stack (a million levels of arrays; objects, and both, 200,000), the nesting kept off the machine stack, and
-/// so does a value's printing and freeing.
+/// spec 003 FR18: `Json.parse` reads arrays and objects nested `maxDepth` (10,000) levels deep and
+/// refuses one level more, as stock Lean v4.37.0 does, on a thread of 2 MiB of stack, the nesting
+/// kept off the machine stack (a million levels are refused the same way), and so does a value's
+/// printing and freeing.
 #[test]
 fn json_nesting_stays_off_the_stack() {
-    let (n, m) = (1_000_000, 200_000);
+    let (n, m) = (10_000, 5_000);
     let inputs = [
         format!("{}{}", "[".repeat(n), "]".repeat(n)),
-        format!("{}1{}", "{\"a\":".repeat(m), "}".repeat(m)),
-        format!("{}0{}", "[{\"k\":".repeat(m / 2), "}]".repeat(m / 2)),
+        format!("{}1{}", "{\"a\":".repeat(n), "}".repeat(n)),
+        format!("{}0{}", "[{\"k\":".repeat(m), "}]".repeat(m)),
+        format!("{}{}", "[".repeat(n + 1), "]".repeat(n + 1)),
+        format!("{}1{}", "{\"a\":".repeat(n + 1), "}".repeat(n + 1)),
+        format!("{}{}", "[".repeat(1_000_000), "]".repeat(1_000_000)),
     ];
     let outcomes = std::thread::Builder::new()
         .stack_size(2 << 20)
@@ -272,7 +276,11 @@ fn json_nesting_stays_off_the_stack() {
         .unwrap()
         .join()
         .unwrap();
-    assert_eq!(outcomes, [Outcome::Accepted; 3]);
+    use Outcome::{Accepted, Refused};
+    assert_eq!(
+        outcomes,
+        [Accepted, Accepted, Accepted, Refused, Refused, Refused]
+    );
 }
 
 /// spec 003 FR18: a language server's input: framed messages (header fields, `Content-Length`,

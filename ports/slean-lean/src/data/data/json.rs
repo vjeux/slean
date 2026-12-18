@@ -139,6 +139,10 @@ pub fn lt(a: JsonNumber, b: JsonNumber) -> bool {
 #[lean_obj::lean_export("Lean.JsonNumber.toString")]
 pub fn to_string(n: JsonNumber) -> LString {
     let (m, e) = (n.mantissa(), n.exponent());
+    // The exponent branch below would leave no digit after the point for a zero mantissa.
+    if *m == int(0) {
+        return LString::new("0");
+    }
     if *e == nat(0) {
         return LString::new(&m.to_string());
     }
@@ -710,12 +714,10 @@ closed_inst!(
 
 // Lean/Data/Json/Printer.lean.
 
-/// `escape s acc` into `out`: when a byte needs it (a control byte, `"`, `\`, any non-ASCII byte),
-/// `escapeAux` on each character (non-ASCII characters are kept as they are).
+/// `escape s acc` into `out`: when a byte needs it (a control byte, `"` or `\`), `escapeAux` on
+/// each character (non-ASCII characters are kept as they are).
 fn escape_into(out: &mut String, s: &str) {
-    let need = s
-        .bytes()
-        .any(|b| b < 0x20 || b == b'"' || b == b'\\' || b >= 0x80);
+    let need = s.bytes().any(|b| b < 0x20 || b == b'"' || b == b'\\');
     if !need {
         out.push_str(s);
         return;
@@ -911,12 +913,12 @@ lean_obj::import! {
 }
 
 /// `escapeTable`: for each UTF-8 byte, whether a string containing it needs escaping (the
-/// control bytes, `"`, `\` and every non-ASCII byte).
+/// control bytes, `"` and `\`).
 const ESCAPE_TABLE: [u8; 256] = {
     let mut t = [0u8; 256];
     let mut i = 0;
     while i < 256 {
-        t[i] = (i < 0x20 || i == 0x22 || i == 0x5c || i >= 0x80) as u8;
+        t[i] = (i < 0x20 || i == 0x22 || i == 0x5c) as u8;
         i += 1;
     }
     t
