@@ -1198,3 +1198,118 @@ pub fn proof_cache_section(bytes: Vec<u8>) -> Section {
         bytes,
     }
 }
+
+/// A mapped pack file, as the pack's bytes.
+struct Mapped(slean_olean::archive::ReadOnlyMap);
+
+impl AsRef<[u8]> for Mapped {
+    fn as_ref(&self) -> &[u8] {
+        &self.0
+    }
+}
+
+/// The pack at `path` (its raw copy when it is compact, [`crate::install::raw_path`]), mapped.
+fn open_mapped(path: &std::path::Path) -> Option<Pack> {
+    let raw = crate::install::raw_path(path).ok()?;
+    let map = slean_olean::archive::map_readonly(&raw)?;
+    Pack::open(std::sync::Arc::new(Mapped(map))).ok()
+}
+
+/// Whether module row `row` of `pack` is named `dotted` (its components joined by dots).
+fn module_named(pack: &Pack, tt: &TermTables<'_>, row: u32, dotted: &str) -> bool {
+    let Ok(r) = pack.modules().and_then(|m| m.get(row)) else {
+        return false;
+    };
+    let mut id = r.name;
+    for comp in dotted.rsplit('.') {
+        let Ok(n) = tt.name(id) else {
+            return false;
+        };
+        match n.view() {
+            slean_term::NameView::Str(p, s) if tt.str(s.0).is_ok_and(|s| s == comp) => id = p.0,
+            _ => return false,
+        }
+    }
+    tt.name(id)
+        .is_ok_and(|n| matches!(n.view(), slean_term::NameView::Anonymous))
+}
+
+/// spec 017 FR57: the bytes of the module part file at `path` (`X.olean`, `.olean.server`,
+/// `.olean.private`, `.ir.sig` or `.ir`; `X.slean` names its pack's `.olean`) as Lean writes them,
+/// when a pack holds it and the file system does not: the module's own module pack `X.slean`, else
+/// a package pack (a top-level `*.slean` whose header says so) of a directory above it holding the
+/// module by its name there, through the pack's INDEX. What a program compiled against slean's
+/// runtime reads with `readModuleDataParts` from a pack-only build (slean's own processes build a
+/// pack's objects from its rows instead); the bytes are made in memory, nothing is written.
+pub fn held_part_file(path: &std::path::Path) -> Option<Vec<u8>> {
+    let s = path.to_str()?;
+    let (stem, level) = if let Some(stem) = s.strip_suffix(".slean") {
+        (stem, 0u8)
+    } else {
+        [
+            ".olean",
+            ".olean.server",
+            ".olean.private",
+            ".ir.sig",
+            ".ir",
+        ]
+        .iter()
+        .zip(0u8..)
+        .find_map(|(suffix, level)| Some((s.strip_suffix(suffix)?, level)))?
+    };
+    let part_of = |pack: &Pack, row: u32| -> Option<Vec<u8>> {
+        module_files_of(pack, row)
+            .ok()?
+            .into_iter()
+            .find(|(p, _)| p.level == level)
+            .map(|(_, bytes)| bytes)
+    };
+    let own = std::path::PathBuf::from(format!("{stem}.slean"));
+    if let Some(pack) = open_mapped(&own)
+        && pack.profile == Profile::Module as u8
+    {
+        return part_of(&pack, 0);
+    }
+    let stem = std::path::Path::new(stem);
+    for dir in stem.ancestors().skip(1) {
+        let Ok(rel) = stem.strip_prefix(dir) else {
+            continue;
+        };
+        let dotted: Vec<&str> = rel.iter().filter_map(|c| c.to_str()).collect();
+        if dotted.is_empty() {
+            continue;
+        }
+        let dotted = dotted.join(".");
+        let hash = dotted.split('.').fold(1723u64, |h, c| {
+            slean_base::hash::mix_hash(h, slean_base::hash::string_hash(c.as_bytes()))
+        });
+        let Ok(rd) = std::fs::read_dir(dir) else {
+            continue;
+        };
+        let mut packs: Vec<std::path::PathBuf> = rd
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|x| x == "slean"))
+            .collect();
+        packs.sort();
+        for p in packs {
+            let Some(pack) = open_mapped(&p) else {
+                continue;
+            };
+            if pack.profile != Profile::Package as u8 {
+                continue;
+            }
+            let (Ok(tt), Ok(index)) = (TermTables::of(&pack), crate::index::Index::of(&pack))
+            else {
+                continue;
+            };
+            let row = index
+                .modules(hash)
+                .find(|&row| module_named(&pack, &tt, row, &dotted));
+            if let Some(row) = row {
+                return part_of(&pack, row);
+            }
+        }
+    }
+    None
+}

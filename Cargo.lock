@@ -1411,6 +1411,7 @@ dependencies = [
  "slean-lean",
  "slean-leanobj",
  "slean-olean",
+ "slean-pack",
  "slean-record",
  "slean-rt",
  "slean-term",

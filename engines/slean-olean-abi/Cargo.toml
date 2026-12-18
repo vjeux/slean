@@ -10,6 +10,8 @@ repository.workspace = true
 # Reads of local constants for incremental elaboration.
 slean-record = { path = "../slean-record" }
 slean-olean = { path = "../slean-olean" }
+# spec 017 FR57: the part files a pack holds, made from its rows for a compiled program's read.
+slean-pack = { path = "../slean-pack" }
 # spec 007: SLEAN_DEBUG=compact.
 slean-base = { path = "../slean-base" }
 # External objects' replacements when compacted (spec 003 FR15).

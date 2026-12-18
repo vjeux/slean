@@ -251,6 +251,76 @@ fn check(lean: &Path, dir: &Path, tune: Option<&str>) -> Result<(), String> {
     if tune.is_some() {
         package_import(lean, dir)?;
     }
+    compiled_read(lean, dir, tune.is_some())?;
+    Ok(())
+}
+
+/// spec 017 FR57: a program compiled against slean's runtime (`lean -c`, then `leanc`; it imports
+/// Lean, as a program reading module data does) reads module data with `CompactedRegion.read`, as
+/// Lean's `readModuleDataParts` does: `M.olean`, which no file holds but `M.slean` (its value store,
+/// or under the pack writer its module pack) does; `M.slean` itself, as Lake's setup files name it;
+/// and under the pack writer `P.olean` of a directory whose package pack holds `P`. Each read
+/// answers.
+fn compiled_read(lean: &Path, dir: &Path, packs: bool) -> Result<(), String> {
+    let own = dir.join("compiled-read");
+    std::fs::create_dir_all(&own).map_err(|e| e.to_string())?;
+    std::fs::copy(dir.join("MN.slean"), own.join("M.slean")).map_err(|e| e.to_string())?;
+    std::fs::write(
+        own.join("Main.lean"),
+        "import Lean\n\
+         @[extern \"lean_compacted_region_read\"]\n\
+         opaque regionRead (fname : @& System.FilePath) (deps : @& Array USize) : IO (NonScalar × USize)\n\
+         def main (args : List String) : IO Unit := do\n  \
+           for a in args do\n    \
+             let _ ← regionRead a #[]\n    \
+             IO.println s!\"read {(System.FilePath.mk a).fileName.getD a}\"\n",
+    )
+    .map_err(|e| e.to_string())?;
+    let run = |program: &Path, args: &[&Path]| -> Result<String, String> {
+        let o = Command::new(program)
+            .args(args)
+            .current_dir(&own)
+            .env_remove("SLEAN_OLEAN")
+            .env_remove("SLEAN_TUNE")
+            .output()
+            .map_err(|e| format!("{}: {e}", program.display()))?;
+        if !o.status.success() {
+            return Err(format!(
+                "{}: {}\n{}{}",
+                program.display(),
+                o.status,
+                String::from_utf8_lossy(&o.stdout),
+                String::from_utf8_lossy(&o.stderr)
+            ));
+        }
+        Ok(String::from_utf8_lossy(&o.stdout).into_owned())
+    };
+    run(
+        lean,
+        &[Path::new("-c"), Path::new("Main.c"), Path::new("Main.lean")],
+    )?;
+    run(
+        &lean.with_file_name("leanc"),
+        &[Path::new("-o"), Path::new("main"), Path::new("Main.c")],
+    )?;
+    let mut reads = vec![own.join("M.olean"), own.join("M.slean")];
+    let mut want = "read M.olean\nread M.slean\n".to_string();
+    if packs {
+        reads.push(dir.join("pkg").join("P.olean"));
+        want.push_str("read P.olean\n");
+    }
+    let reads: Vec<&Path> = reads.iter().map(|p| p.as_path()).collect();
+    let out = run(&own.join("main"), &reads)?;
+    if out != want {
+        return Err(format!("a compiled program's reads: {out:?}"));
+    }
+    if packs {
+        println!(
+            "ok: a compiled program reads M.olean and M.slean from M's module pack, P.olean from a package pack"
+        );
+    } else {
+        println!("ok: a compiled program reads M.olean and M.slean from M's own .slean");
+    }
     Ok(())
 }
 
