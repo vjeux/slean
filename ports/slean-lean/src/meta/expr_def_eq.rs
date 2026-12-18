@@ -1247,10 +1247,13 @@ impl Checker<'_> {
         for f in &to_erase {
             lctx = crate::data::vocab::local_context::erase(lctx, f);
         }
-        let local_insts: Vec<LocalInstance> = mvar_decl
-            .local_instances()
+        // `mvarDecl.localInstances.eraseAll toErase.contains`.
+        let local_insts: Vec<LocalInstance> =
+            crate::data::vocab::metavar_context::local_instances_erase_all(
+                mvar_decl.local_instances(),
+                |f| to_erase.contains(f),
+            )
             .iter()
-            .filter(|li| !to_erase.contains(li.fvar().fvar_id()))
             .cloned()
             .collect();
         let mvar_type = self.check(m, mvar_decl.r#type())?;

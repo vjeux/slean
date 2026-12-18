@@ -6548,20 +6548,31 @@ fn name_is_internal(n: &Name) -> bool {
 /// `fieldName` and that is not internal, sorted by `Name.lt`.
 #[lean_obj::lean_export("_private.Lean.Elab.App.0.Lean.Elab.Term.reverseFieldLookup")]
 pub fn reverse_field_lookup(env: LeanEnvironment, field_name: LString) -> LArray<Name> {
-    // v4.37's `Environment.constants` is a `ConstMap` (Lean/ConstMap.lean), not an `SMap`: held there.
+    // `env.constants.fold`: `ConstMap.fold`, `map₂.foldl f (map₁.foldl f init)` (Lean/ConstMap.lean).
     {
         use lean_types::init::prelude::NameView;
-        use slean_rt::containers::smap::SMapExt as _;
+        use lean_types::lean::const_map::ConstMapApi as _;
         let field = field_name.as_str();
         let consts = crate::env::environment::constants(env);
-        let mut names: Vec<Name> = consts.fold(Vec::new(), |mut acc, n, _| {
-            if let NameView::Str { str, .. } = n.view() {
-                if str.as_str() == field && !name_is_internal(n) {
-                    acc.push(n.clone());
-                }
+        let step = |mut acc: Vec<Name>, n: &Name| {
+            if let NameView::Str { str, .. } = n.view()
+                && str.as_str() == field
+                && !name_is_internal(n)
+            {
+                acc.push(n.clone());
             }
             acc
-        });
+        };
+        let acc = slean_rt::containers::const_trie::fold(
+            consts.map1().as_obj(),
+            Vec::new(),
+            |acc, n, _| step(acc, n),
+        );
+        let map2 = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+            Name,
+            lean_types::lean::declaration::ConstantInfo,
+        >::from_obj(consts.map2().clone());
+        let mut names: Vec<Name> = map2.foldl(acc, |acc, n, _| step(acc, n));
         // `qsort (lt := Name.lt)`: the names are distinct, so any sort gives Lean's order.
         names.sort_by(slean_rt::containers::name::cmp);
         LArray::from_vec(names)

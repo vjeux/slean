@@ -735,6 +735,7 @@ Lean.ImportState
 Lean.IndirectModUse
 Lean.InductiveType
 Lean.InductiveVal
+Lean.InstanceChange
 Lean.Internal.ErrorUtils.HasOxfordStrings
 Lean.Internal.ErrorUtils.HasPluralDefaults
 Lean.InternalExceptionId
@@ -1440,10 +1441,11 @@ Lean.Meta.SynthInstance.ConsumerNode
 Lean.Meta.SynthInstance.GeneratorNode
 Lean.Meta.SynthInstance.Instance
 Lean.Meta.SynthInstance.Waiter
+Lean.Meta.SynthInstanceCache
 Lean.Meta.SynthInstanceCacheEntry
 Lean.Meta.SynthInstanceCacheKey
-Lean.Meta.SynthNormClosure
-Lean.Meta.SynthNormClosureMemo
+Lean.Meta.SynthInstanceRelevantLocalInsts
+Lean.Meta.SynthInstanceSharedEntry
 Lean.Meta.Tactic.BVDecide.Atom
 Lean.Meta.Tactic.BVDecide.CegarCert
 Lean.Meta.Tactic.BVDecide.CegarHyp
@@ -1773,7 +1775,6 @@ Lean.Syntax.SepArray
 Lean.Syntax.TSepArray
 Lean.Syntax.TopDown
 Lean.Syntax.Traverser
-Lean.SynthNormMemoSlot
 Lean.TSyntax
 Lean.TagAttribute
 Lean.TheoremVal
@@ -2051,7 +2052,6 @@ _private.Lean.Environment.0.Lean.RealizationContext
 _private.Lean.Environment.0.Lean.VisibilityMap
 _private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.ArgKind
 _private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.Parameter
-_private.Lean.Meta.Basic.0.Lean.Meta.PersistentSynthInstanceCache
 _private.Lean.Meta.Basic.0.Lean.Meta.RealizeConstantResult
 _private.Lean.Meta.Basic.0.Lean.Meta.RealizeValueResult
 _private.Lean.Meta.CongrTheorems.0.Lean.Meta.EqInfo

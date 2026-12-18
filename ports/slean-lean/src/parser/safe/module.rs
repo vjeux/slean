@@ -486,7 +486,7 @@ pub fn test_parse_module(
     // `mkInputContext contents fname` (normalizeLineEndings := true, endPos := contents.rawEndPos)
     let end_pos = pos(contents.as_str().len());
     let c = super::extension::mk_input_context(&contents, &fname, true, &end_pos);
-    let r = parse_header(c.clone())?;
+    let r = parse_header(c.clone(), PosRaw::mk(lean_obj::Nat::small(0)))?;
     let (header, rest) = (r.fst().clone(), r.snd().clone());
     let (state, messages) = (rest.fst().clone(), rest.snd().clone());
     let cmds = test_parse_module_aux(env, c, state, messages, lean_obj::LArray::new())?;

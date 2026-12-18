@@ -1315,12 +1315,8 @@ pub(crate) fn meta_state_with_mctx(
     }
     State::mk(
         mctx,
-        // `{}`; v4.37's caches are typed (a BudgetedCache, the SynthInstanceCache, the unfold cache):
-        // its `Inhabited` default there.
-        {
-            use lean_types::lean::meta::basic::{Cache, CacheApi as _};
-            Cache::mk(empty(), empty(), empty(), empty(), empty(), empty())
-        },
+        // `{}` (a BudgetedCache, the SynthInstanceCache, the unfold cache: the derived default).
+        <lean_types::lean::meta::basic::Cache as lean_types::derive::Inhabited>::default_value(),
         lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(
             crate::lean_globals::lean::expr::INST_EMPTY_COLLECTION_F_VAR_ID_SET
                 .get()

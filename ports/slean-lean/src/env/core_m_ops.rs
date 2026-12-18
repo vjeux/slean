@@ -370,6 +370,60 @@ pub fn record_option_access(
     }
 }
 
+/// `recordLocalInstClass className`: inside a recording computation, that the local instances of
+/// `className` were consulted (`RecordedDeps.localInstClasses`).
+#[lean_obj::lean_export("Lean.recordLocalInstClass", boxed, types(ret = "()"))]
+pub fn record_local_inst_class(m: &mut CoreM<'_>, class_name: Name) -> CoreResult<Obj> {
+    use lean_types::lean::core_m::RecordedDepsApi;
+    if !m.ctx().is_recording_deps() {
+        return Ok(unit());
+    }
+    let known = m.with_state(|s| {
+        s.recorded_deps()
+            .local_inst_classes()
+            .iter()
+            .any(|n| lean_types::externs::init::prelude::name_beq(n, &class_name))
+    });
+    if !known {
+        modify_recorded_deps(m, |d| {
+            let classes = d.local_inst_classes().clone().push(class_name);
+            d.with_local_inst_classes(classes)
+        });
+    }
+    Ok(unit())
+}
+
+/// `recordInstClassChanges className changes`: inside a recording computation, the changes of the
+/// global instances of `className` the first time they are read (`RecordedDeps.instClassChanges`,
+/// keeping the first list as `recordExtGenAccess` keeps the first generation).
+#[lean_obj::lean_export("Lean.recordInstClassChanges", boxed, types(ret = "()"))]
+pub fn record_inst_class_changes(
+    m: &mut CoreM<'_>,
+    class_name: Name,
+    changes: lean_types::List<lean_types::lean::core_m::InstanceChange>,
+) -> CoreResult<Obj> {
+    use lean_types::lean::core_m::RecordedDepsApi;
+    if !m.ctx().is_recording_deps() {
+        return Ok(unit());
+    }
+    let known = m.with_state(|s| {
+        s.recorded_deps()
+            .inst_class_changes()
+            .iter()
+            .any(|p| lean_types::externs::init::prelude::name_beq(p.fst(), &class_name))
+    });
+    if !known {
+        modify_recorded_deps(m, |d| {
+            let l = d
+                .inst_class_changes()
+                .clone()
+                .push(Prod::new(class_name, changes));
+            d.with_inst_class_changes(l)
+        });
+    }
+    Ok(unit())
+}
+
 /// `recordExtGenAccess ext`: inside a recording computation, the generation of the
 /// generation-tracked extension `ext` the first time it is read (an untracked one panics through
 /// the original).

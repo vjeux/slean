@@ -1583,19 +1583,12 @@ fn with_erased_fvars<T>(
     for id in fvar_ids.iter() {
         lctx = crate::data::vocab::local_context::erase(lctx, id);
     }
-    let insts: Vec<_> = ctx
-        .local_instances()
-        .iter()
-        .filter(|li| {
-            let x = crate::data::vocab::expr::fvar_id_bang(li.fvar());
-            !fvar_ids.iter().any(|id| fvar_id_eq(id, &x))
-        })
-        .cloned()
-        .collect();
-    let ctx = MetaContextApi::with_local_instances(
-        MetaContextApi::with_lctx(ctx, lctx),
-        LArray::from_vec(insts),
+    // `localInsts.eraseAll fvarIds.contains`.
+    let insts = crate::data::vocab::metavar_context::local_instances_erase_all(
+        ctx.local_instances(),
+        |x| fvar_ids.iter().any(|id| fvar_id_eq(id, x)),
     );
+    let ctx = MetaContextApi::with_local_instances(MetaContextApi::with_lctx(ctx, lctx), insts);
     tem::with_meta_ctx(m, &ctx, k)
 }
 
@@ -1752,15 +1745,10 @@ pub fn with_to_clear(
             }
             if !any {
                 lctx = crate::data::vocab::local_context::erase(lctx, fvar_id);
-                let kept: Vec<_> = local_insts
-                    .iter()
-                    .filter(|li| {
-                        let x = crate::data::vocab::expr::fvar_id_bang(li.fvar());
-                        !fvar_id_eq(&x, fvar_id)
-                    })
-                    .cloned()
-                    .collect();
-                local_insts = LArray::from_vec(kept);
+                local_insts = crate::data::vocab::metavar_context::local_instances_erase(
+                    local_insts,
+                    fvar_id.clone(),
+                );
             }
         }
     }
@@ -3057,7 +3045,7 @@ fn with_local_instances_t<T>(
             let id = crate::data::vocab::local_context::fvar_id(decl);
             if !local_insts
                 .iter()
-                .any(|li| fvar_id_eq(&crate::data::vocab::expr::fvar_id_bang(li.fvar()), &id))
+                .any(|li| crate::data::vocab::expr::is_fvar_of(li.fvar(), &id))
             {
                 local_insts.push(LocalInstance::mk(
                     class_name,

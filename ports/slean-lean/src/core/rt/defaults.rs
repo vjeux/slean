@@ -84,20 +84,11 @@ pub fn meta_state() -> lean_types::lean::meta::basic::State {
     );
     State::mk(
         mctx,
-        // v4.37's `{} : Cache` is the compiled `default`: its `inferType` is a `BudgetedCache`,
-        // its `synthInstance` a `SynthInstanceCache` (`raw` and `shared` maps), and it adds the
-        // `unfold` cache (two empty generations, `newSize := 0`), all empty. An empty map in place
-        // of the `SynthInstanceCache` structure crashed compiled `findCachedResult?`.
+        // `{} : Cache`: its `inferType` is a `BudgetedCache`, its `synthInstance` a
+        // `SynthInstanceCache` (`raw` and `shared` maps), and its `unfold` cache two empty
+        // generations, all empty (the derived default).
         {
-            use lean_types::lean::meta::basic::{Cache, CacheApi as _};
-            Cache::mk(
-                empty_phm(),
-                empty_phm(),
-                empty_phm(),
-                empty_phm(),
-                empty_phm(),
-                empty_phm(),
-            )
+            <lean_types::lean::meta::basic::Cache as lean_types::derive::Inhabited>::default_value()
         },
         lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(leaf()),
         lean_types::lean::data::persistent_array::PersistentArray::empty(),

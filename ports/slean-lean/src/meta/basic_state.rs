@@ -215,40 +215,50 @@ pub fn save_state(m: &mut MetaM<'_>) -> MetaResult<SavedState> {
 
 /// `SynthInstanceCache.rollBack c env`: entries whose recorded stamps are past `env`'s
 /// (`baseTrackedGen > env.trackedGen`, `baseChangeLogPos > env.declChangeLog.size`, or
-/// `baseConstGen > env.constGen`) dropped from `c`. The buckets are filtered in place: a key
-/// left with none is erased, and an unchanged key is not rewritten.
+/// `baseConstGen > env.constGen`) dropped from both tiers of `c` (`raw` and `shared`). The buckets
+/// are filtered in place: a key left with none is erased, and an unchanged key is not rewritten.
 pub fn synth_instance_cache_roll_back(
-    c: PersistentHashMap<
-        lean_types::lean::meta::basic::SynthInstanceCacheKey,
-        lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
-    >,
+    c: lean_types::lean::meta::basic::SynthInstanceCache,
     env: &lean_types::lean::environment::LeanEnvironment,
-) -> PersistentHashMap<
-    lean_types::lean::meta::basic::SynthInstanceCacheKey,
-    lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
-> {
-    use lean_types::lean::core_m::RecordedDepsApi as _;
+) -> lean_types::lean::meta::basic::SynthInstanceCache {
+    use lean_types::lean::core_m::{RecordedDeps, RecordedDepsApi as _};
     use lean_types::lean::environment::{DeclChangeLogApi as _, LeanEnvironmentApi as _};
-    use lean_types::lean::meta::basic::SynthInstanceCacheEntryApi as _;
+    use lean_types::lean::meta::basic::{
+        SynthInstanceCacheApi as _, SynthInstanceCacheEntryApi as _,
+        SynthInstanceSharedEntryApi as _,
+    };
     let tracked_gen = crate::env::environment::tracked_gen(env);
     let change_log_size = env.decl_change_log().size().clone();
     let const_gen = env.const_gen().clone();
-    let valid = |e: &lean_types::lean::meta::basic::SynthInstanceCacheEntry| {
-        let d = e.deps();
+    let valid = |d: &RecordedDeps| {
         *d.base_tracked_gen() <= tracked_gen
             && *d.base_change_log_pos() <= change_log_size
             && *d.base_const_gen() <= const_gen
     };
-    c.foldl(c.clone(), |acc, key, entries| {
-        let kept: Vec<_> = entries.iter().filter(|e| valid(e)).cloned().collect();
-        if kept.is_empty() {
-            acc.erase(key)
-        } else if kept.len() == entries.len() {
-            acc
-        } else {
-            acc.insert(key.clone(), lean_types::List::from_vec(kept))
-        }
-    })
+    fn roll_back_entries<E: lean_obj::Value + Clone>(
+        m: PersistentHashMap<
+            lean_types::lean::meta::basic::SynthInstanceCacheKey,
+            lean_types::List<E>,
+        >,
+        keep: impl Fn(&E) -> bool,
+    ) -> PersistentHashMap<lean_types::lean::meta::basic::SynthInstanceCacheKey, lean_types::List<E>>
+    {
+        m.foldl(m.clone(), |acc, key, entries| {
+            let kept: Vec<E> = entries.iter().filter(|e| keep(e)).cloned().collect();
+            if kept.is_empty() {
+                acc.erase(key)
+            } else if kept.len() == entries.iter().count() {
+                acc
+            } else {
+                acc.insert(key.clone(), lean_types::List::from_vec(kept))
+            }
+        })
+    }
+    let raw = roll_back_entries(c.raw().clone(), |e| valid(e.deps()));
+    let shared = roll_back_entries(c.shared().clone(), |e| {
+        valid(e.to_synth_instance_cache_entry().deps())
+    });
+    lean_types::lean::meta::basic::SynthInstanceCache::mk(raw, shared)
 }
 
 /// `SavedState.restore b`: the core state, then the metavariable context, zeta-delta set and
@@ -283,7 +293,6 @@ pub fn saved_state_restore(m: &mut MetaM<'_>, b: &SavedState) -> MetaResult<()> 
                     .clone()
                     .with_synth_instance(bm.cache().synth_instance().clone())
             } else if stamps_rolled_back {
-                // v4.37 rewrote the cache (`SynthInstanceCache`): its `rollBack` is held there.
                 let rolled =
                     synth_instance_cache_roll_back(s.cache().synth_instance().clone(), &restored);
                 s.cache().clone().with_synth_instance(rolled)
@@ -327,9 +336,9 @@ pub fn config_to_key(c: &Config) -> u64 {
         | ((c.proj() as u64) << 19)
         | (b(c.zeta_have()) << 21)
         | (b(c.zeta_unused()) << 22)
+        | (b(c.string_lit_to_ctor()) << 24)
         | b(c.can_unfold_predicate_config()) << 23;
-    // v4.37's `stringLitToCtor` (Lean/Meta/Basic.lean:248 there).
-    key | (b(c.string_lit_to_ctor()) << 24)
+    key
 }
 
 /// `c.setTransparency transparency` on a keyed configuration: the low three bits of the key.
@@ -420,15 +429,9 @@ pub mod exports {
 
     #[lean_obj::lean_export("Lean.Meta.SynthInstanceCache.rollBack")]
     pub fn synth_instance_cache_roll_back(
-        c: PersistentHashMap<
-            lean_types::lean::meta::basic::SynthInstanceCacheKey,
-            lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
-        >,
+        c: lean_types::lean::meta::basic::SynthInstanceCache,
         env: lean_types::lean::environment::LeanEnvironment,
-    ) -> PersistentHashMap<
-        lean_types::lean::meta::basic::SynthInstanceCacheKey,
-        lean_types::List<lean_types::lean::meta::basic::SynthInstanceCacheEntry>,
-    > {
+    ) -> lean_types::lean::meta::basic::SynthInstanceCache {
         super::synth_instance_cache_roll_back(c, &env)
     }
 

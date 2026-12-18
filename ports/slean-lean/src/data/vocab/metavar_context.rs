@@ -299,9 +299,8 @@ pub fn get_expr_assignment_domain(mctx: &MetavarContext) -> LArray<MVarId> {
     });
     LArray::from_vec(v)
 }
-/// `LocalInstances.erase localInsts fvarId`: `localInsts.eraseP (·.fvar.fvarId! == fvarId)`, the
-/// first match dropped. A non-fvar instance makes `fvarId!` panic and compare its `default`
-/// (the anonymous id), as the original does, and the scan goes on.
+/// `LocalInstances.erase localInsts fvarId`: `localInsts.eraseP (·.fvar.isFVarOf fvarId)`, the
+/// first match dropped (a local instance that is not a free variable never matches).
 #[lean_obj::lean_export("Lean.LocalInstances.erase")]
 pub fn local_instances_erase(
     insts: LArray<LocalInstance>,
@@ -309,7 +308,7 @@ pub fn local_instances_erase(
 ) -> LArray<LocalInstance> {
     let pos = insts
         .iter()
-        .position(|inst| super::expr::fvar_id_bang(inst.fvar()) == fvar_id);
+        .position(|inst| super::expr::is_fvar_of(inst.fvar(), &fvar_id));
     match pos {
         Some(i) => {
             let mut v: Vec<LocalInstance> = insts.iter().cloned().collect();
@@ -318,6 +317,36 @@ pub fn local_instances_erase(
         }
         None => insts,
     }
+}
+
+/// `LocalInstances.eraseAll localInsts p`: the local instances whose free variable `p` rejects (a
+/// local instance that is not a free variable is kept).
+pub fn local_instances_erase_all(
+    insts: &LArray<LocalInstance>,
+    p: impl Fn(&FVarId) -> bool,
+) -> LArray<LocalInstance> {
+    use lean_types::lean::expr::ExprView;
+    LArray::from_vec(
+        insts
+            .iter()
+            .filter(|inst| match inst.fvar().view() {
+                ExprView::Fvar { fvar_id } => !p(fvar_id),
+                _ => true,
+            })
+            .cloned()
+            .collect(),
+    )
+}
+
+/// The compiled `LocalInstances.eraseAll` (`p` a closure).
+#[lean_obj::lean_export("Lean.LocalInstances.eraseAll")]
+pub fn local_instances_erase_all_export(
+    insts: LArray<LocalInstance>,
+    p: lean_obj::closure::Closure,
+) -> LArray<LocalInstance> {
+    local_instances_erase_all(&insts, |f| {
+        p.apply1(f.clone().into_obj()).unbox() == Some(1)
+    })
 }
 
 // ----- Level assignments, delayed assignments and level declarations -----

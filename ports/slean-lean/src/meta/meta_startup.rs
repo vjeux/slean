@@ -142,6 +142,22 @@ pub fn init_fn_is_def_eq_stuck_exception_id() -> Result<
     )
 }
 
+/// `builtin_initialize stringLitToCtorExceptionId : InternalExceptionId ← registerInternalExceptionId
+/// `stringLitToCtor` (Lean.Meta.Basic, see `Config.stringLitToCtor`): its `initFn`.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Basic.0.Lean.Meta.initFn._@.Lean.Meta.Basic.703952611._hygCtx._hyg.2",
+    io,
+    boxed
+)]
+pub fn init_fn_string_lit_to_ctor_exception_id() -> Result<
+    lean_types::lean::internal_exception_id::InternalExceptionId,
+    lean_types::init::system::io_error::Error,
+> {
+    crate::env::internal_exception_id::register_internal_exception_id(
+        lean_obj::Shared::new(crate::core::rt::names::name(&["stringLitToCtor"])).into_inner(),
+    )
+}
+
 /// `builtin_initialize` of 2 `registerTraceClass`es (Lean.Meta.Basic): its `initFn`.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Basic.0.Lean.Meta.initFn._@.Lean.Meta.Basic.4196696338._hygCtx._hyg.2",
@@ -1015,23 +1031,9 @@ lean_obj::import! {
 
 /// `{}` of `Instances`: the empty discrimination tree, instance-name map and erased set.
 fn empty_instances() -> lean_types::lean::meta::instances::Instances {
-    // v4.37 added `classChanges` and keeps the names in a `DeclKeyedMap`: its `Inhabited` default
-    // there (the instance extension's initFn is held on v4.37, see ports-compat.txt).
-    {
-        use lean_types::lean::meta::instances::{Instances, InstancesApi as _};
-        use slean_rt::containers::PersistentHashSetExt as _;
-        Instances::mk(
-            lean_obj::Value::from_obj(lean_obj::Value::into_obj(
-                crate::meta::discr_tree::basic::empty(),
-            )),
-            empty_phash_map(),
-            lean_obj::Value::into_obj(
-                lean_types::lean::data::persistent_hash_set::PersistentHashSet::<
-                    lean_types::init::prelude::Name,
-                >::empty(),
-            ),
-        )
-    }
+    // The derived default: an empty discrimination tree, instance-name map (`DeclKeyedMap`),
+    // erased set and class change log.
+    <lean_types::lean::meta::instances::Instances as lean_types::derive::Inhabited>::default_value()
 }
 
 /// Instances' `builtin_initialize instanceExtension : SimpleScopedEnvExtension InstanceEntry

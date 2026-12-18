@@ -1947,6 +1947,8 @@ pub mod lean {
             lean_obj::global! {
                 /// `Lean.Meta.isDefEqStuckExceptionId`
                 pub static IS_DEF_EQ_STUCK_EXCEPTION_ID: lean_types::lean::internal_exception_id::InternalExceptionId = "l_Lean_Meta_isDefEqStuckExceptionId";
+                /// `Lean.Meta.stringLitToCtorExceptionId`
+                pub static STRING_LIT_TO_CTOR_EXCEPTION_ID: lean_types::lean::internal_exception_id::InternalExceptionId = "l_Lean_Meta_stringLitToCtorExceptionId";
                 /// `Lean.Meta.instInhabitedState.default`
                 pub static INST_INHABITED_STATE_DEFAULT: lean_types::lean::meta::basic::State = "l_Lean_Meta_instInhabitedState_default";
                 /// `Lean.Meta.instInhabitedState`

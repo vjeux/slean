@@ -717,7 +717,10 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
             }
             if let Some(class_name) = self.is_class(decl.type_().clone())? {
                 let id = decl.fvar_id();
-                let present = insts.iter().any(|li| li.fvar().fvar_id() == id);
+                // `localInsts.any (·.fvar.isFVarOf decl.fvarId)`.
+                let present = insts
+                    .iter()
+                    .any(|li| crate::data::vocab::expr::is_fvar_of(li.fvar(), id));
                 if !present {
                     insts = insts.push(LocalInstance::mk(class_name, Expr::fvar(id.clone())));
                 }

@@ -660,8 +660,7 @@ pub fn find_sysroot(lean: LString) -> Result<FilePath, IoError> {
         true,
         false,
     );
-    // v4.37's `IO.Process.run` takes its `input?` owned.
-    let out = slean_init::system::init::system::io::run(args, &LOption::none())?;
+    let out = slean_init::system::init::system::io::run(args, LOption::none())?;
     Ok(fp(out
         .as_str()
         .trim_matches(|c| matches!(c, ' ' | '\t' | '\r' | '\n'))))

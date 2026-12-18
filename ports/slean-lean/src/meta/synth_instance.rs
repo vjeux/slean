@@ -1,4 +1,4 @@
-//! Port of `src/Lean/Meta/SynthInstance.lean` (Lean v4.36.0, Leonardo de Moura and Daniel
+//! Port of `src/Lean/Meta/SynthInstance.lean` (Lean v4.37.0, Leonardo de Moura and Daniel
 //! Selsam, Apache 2.0) on SAFETY.md's safe API: type class resolution by tabled resolution. The
 //! generator stack, the resume stack and the table of goals are plain Rust (they never reach
 //! Lean code); the algorithm, its order, its messages and its traces are Lean's. Calls into
@@ -110,11 +110,32 @@ fn is_assigned(m: &MetaM<'_>, id: &MVarId) -> bool {
 // ---------------------------------------------------------------------------------------------
 // Tables.
 
-/// `Instance`: a candidate and the order of its instance-implicit arguments.
+/// `Instance`: a candidate and the order of its instance-implicit arguments. With `fresh_levels`,
+/// `val` is a constant whose universe levels are replaced with fresh universe metavariables when it
+/// is used (`Instance.getVal`): goals such as `DFunLike ?F ?α ?β` match thousands of instances, of
+/// which resolution usually tries a few.
 #[derive(Clone)]
 pub struct Instance {
     pub val: Expr,
     pub synth_order: LArray<Nat>,
+    pub fresh_levels: bool,
+}
+
+impl Instance {
+    /// `Instance.getVal inst`: `val`, its universe levels instantiated with fresh metavariables if
+    /// needed.
+    pub fn get_val(&self, m: &mut MetaM<'_>) -> MetaResult<Expr> {
+        if self.fresh_levels
+            && let ExprView::Const { us, .. } = self.val.view()
+        {
+            let mut ls = Vec::new();
+            for _ in us.iter() {
+                ls.push(m.mk_fresh_level_mvar()?);
+            }
+            return Ok(self.val.update_const(List::from_vec(ls)));
+        }
+        Ok(self.val.clone())
+    }
 }
 
 struct GeneratorNode {
@@ -303,16 +324,23 @@ pub fn mk_table_key(m: &mut MetaM<'_>, e: &Expr) -> Expr {
 // ---------------------------------------------------------------------------------------------
 // Instances and goals.
 
-/// `getInstances type`: the global and local instances that may unify with `type`, in the
-/// order they are tried last first.
-pub fn get_instances(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Vec<Instance>> {
-    // spec 036 FR4: held on v4.37 (`Instances` layout changed): Rust callers reach the compiled original.
-
+/// `getInstancesLazy type`: the global and local instances that may unify with `type`, in the
+/// order they are tried last first; the global instances' universe levels not instantiated
+/// (`Instance.freshLevels`). The class's local instances and the changes of its global instances
+/// are recorded (`RecordedDeps.localInstClasses`, `RecordedDeps.instClassChanges`).
+pub fn get_instances_lazy(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Vec<Instance>> {
     let local_instances = m.local_instances().clone();
     m.forall_telescope_reducing(ty, false, false, |m, _, ty| {
         let Some(class_name) = m.is_class(ty.clone())? else {
             return throw_error(m, m!("type class instance expected", indent_expr(&ty)));
         };
+        crate::env::core_m_ops::record_local_inst_class(m.inner_mut(), class_name.clone())?;
+        let changes = crate::meta::instances::get_instance_class_changes(&m.env(), &class_name);
+        crate::env::core_m_ops::record_inst_class_changes(
+            m.inner_mut(),
+            class_name.clone(),
+            changes,
+        )?;
         let globals = lean::get_global_instances_index(m.inner_mut())?;
         let mut entries: Vec<lean::InstanceEntry> =
             crate::meta::discr_tree::main::get_unify_vec(m, &globals, ty.clone())?;
@@ -338,13 +366,10 @@ pub fn get_instances(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Vec<Instance>> {
                     if exporting && !lean::environment_contains(&env, decl_name, true) {
                         continue;
                     }
-                    let mut ls = Vec::new();
-                    for _ in us.iter() {
-                        ls.push(m.mk_fresh_level_mvar()?);
-                    }
                     out.push(Instance {
-                        val: val.update_const(List::from_vec(ls)),
+                        val: val.clone(),
                         synth_order: e.synth_order().clone(),
+                        fresh_levels: us.iter().next().is_some(),
                     });
                 }
                 _ => panic!("global instance is not a constant"),
@@ -367,6 +392,7 @@ pub fn get_instances(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Vec<Instance>> {
                 out.push(Instance {
                     val: fvar,
                     synth_order,
+                    fresh_levels: false,
                 });
             }
         }
@@ -377,6 +403,19 @@ pub fn get_instances(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Vec<Instance>> {
         })?;
         Ok(out)
     })
+}
+
+/// `getInstances type`: [`get_instances_lazy`] with each instance's universe levels instantiated.
+pub fn get_instances(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Vec<Instance>> {
+    let mut out = Vec::new();
+    for inst in get_instances_lazy(m, ty)? {
+        out.push(Instance {
+            val: inst.get_val(m)?,
+            synth_order: inst.synth_order,
+            fresh_levels: false,
+        });
+    }
+    Ok(out)
 }
 
 fn mk_fresh_expr_mvar(m: &mut MetaM<'_>, ty: Expr) -> MetaResult<Expr> {
@@ -423,7 +462,7 @@ fn mk_generator_node(
 ) -> MetaResult<Option<GeneratorNode>> {
     let mvar_type = m.infer_type(mvar.clone())?;
     let mvar_type = m.instantiate_mvars(mvar_type);
-    let instances = get_instances(m, mvar_type.clone())?;
+    let instances = get_instances_lazy(m, mvar_type.clone())?;
     if instances.is_empty() {
         return Ok(None);
     }
@@ -447,7 +486,7 @@ fn get_subgoals(
     xs: &LArray<Expr>,
     inst: &Instance,
 ) -> MetaResult<(Vec<Expr>, Expr, Expr)> {
-    let mut inst_val = inst.val.clone();
+    let mut inst_val = inst.get_val(m)?;
     let mut inst_type = m.infer_type(inst_val.clone())?;
     let mut mvars: Vec<Expr> = Vec::new();
     let mut subst: LArray<Expr> = LArray::new();
@@ -1105,15 +1144,6 @@ fn get_recorded_option_raw(
     Ok(raw)
 }
 
-/// `synthInstanceCore? type maxResultSize?`.
-pub fn synth_instance_core(
-    m: &mut MetaM<'_>,
-    ty: Expr,
-    max_result_size: Option<usize>,
-) -> MetaResult<Option<Expr>> {
-    synth_instance_core_v436(m, ty, max_result_size)
-}
-
 /// `toMessageData (o : Option Expr)`: `<not-available>` for `none`.
 fn opt_expr_message(o: &Option<Expr>) -> MessageData {
     match o {
@@ -1122,8 +1152,8 @@ fn opt_expr_message(o: &Option<Expr>) -> MessageData {
     }
 }
 
-/// The v4.36 port of `synthInstanceCore?` ([`synth_instance_core`] up to v4.36).
-fn synth_instance_core_v436(
+/// `synthInstanceCore? type maxResultSize?`.
+pub fn synth_instance_core(
     m: &mut MetaM<'_>,
     ty: Expr,
     max_result_size: Option<usize>,
@@ -1150,6 +1180,8 @@ fn synth_instance_core_v436(
                 lean::environment_tracked_gen(&env),
                 env.decl_change_log().size().clone(),
                 env.const_gen().clone(),
+                LArray::new(),
+                LArray::new(),
             );
             let env2 = lean::environment_set_recording_deps(
                 lean::environment_mark_recording_start(env.clone()),
@@ -1238,84 +1270,103 @@ fn synth_instance_search(
             main(m, t, max_result_size)
         })
     };
-    let _ = parent_recording;
-
-    {
-        lean::record_ext_gen_access(m.inner_mut(), lean::instance_extension_env_extension())?;
-        let tracing = is_tracing_enabled_for(m.inner(), C_SYNTH.get());
-        let exporting = m.env().is_exporting();
-        let raw_key = SynthInstanceCacheKey::mk(
-            local_insts.clone(),
-            cache_key_type.clone(),
-            m.ctx().synth_pending_depth().clone(),
-            Nat::small(max_result_size),
-            m.inner().ctx().option_flags(),
-            tracing,
-            exporting,
-            LArray::new(),
-        );
-        let raw_entry = cache::find_cached_result_q(m, raw_key.clone())?;
-        let norm: lean_types::Option<SynthNormContext> =
-            if raw_entry.get().is_some() || kind != PreprocessKind::NoMVars {
-                lean_types::Option::none()
-            } else {
-                cache::normalize_context_q(m, cache_key_type.clone(), local_insts.clone())?
-            };
-        let cache_key = match norm.get() {
-            None => raw_key.clone(),
-            Some(c) => raw_key
-                .clone()
-                .with_local_insts(c.canon_local_insts().clone())
-                .with_type(c.norm_type().clone())
-                .with_norm_f_var_types(c.fvar_types().clone()),
-        };
-        let entry: Option<SynthInstanceCacheEntry> = match norm.get() {
-            None => raw_entry.get().cloned(),
-            Some(c) => match cache::find_cached_result_q(m, cache_key.clone())?.get() {
-                None => None,
-                Some(e) => {
-                    let res2 = match e.result_q().get() {
-                        None => lean_types::Option::none(),
-                        Some(r) => {
-                            let ex = lean::expr_instantiate_rev(r.expr(), c.idx2fvar());
-                            lean_types::Option::some(r.clone().with_expr(ex))
-                        }
-                    };
-                    let entry2 = SynthInstanceCacheEntry::mk(e.deps().clone(), res2);
-                    cache::insert_cache_entry(m, raw_key.clone(), entry2.clone(), false)?;
-                    Some(entry2)
-                }
-            },
-        };
-        if let Some(entry) = entry {
-            trace_m(m, C_CACHE.get(), |_| m!("cached: ", ty))?;
-            if parent_recording {
-                let deps = entry.deps().clone();
-                m.inner_mut().state().update(|s| {
-                    let merged = cache::merge_into(&deps, s.recorded_deps().clone());
-                    s.with_recorded_deps(merged)
-                });
-            }
-            check_hit(m, &ty, kind, entry.result_q(), &run_search)?;
-            let result =
-                cache::apply_cached_abstract_result_q(m, ty.clone(), entry.result_q().clone())?;
-            let result: Option<Expr> = result.get().cloned();
-            trace_m(m, C_SYNTH.get(), |_| {
-                m!("result ", opt_expr_message(&result), " (cached)")
-            })?;
-            return Ok(result);
+    let tracing = is_tracing_enabled_for(m.inner(), C_SYNTH.get());
+    let exporting = m.env().is_exporting();
+    let raw_key = SynthInstanceCacheKey::mk(
+        local_insts.clone(),
+        cache_key_type.clone(),
+        m.ctx().synth_pending_depth().clone(),
+        Nat::small(max_result_size),
+        m.inner().ctx().option_flags(),
+        tracing,
+        exporting,
+        LArray::new(),
+    );
+    let serve = |m: &mut MetaM<'_>, entry: SynthInstanceCacheEntry| -> MetaResult<Option<Expr>> {
+        trace_m(m, C_CACHE.get(), |_| m!("cached: ", ty))?;
+        // The used entry's dependencies become dependencies of the enclosing query, if any.
+        if parent_recording {
+            let deps = entry.deps().clone();
+            m.inner_mut().state().update(|s| {
+                let merged = cache::merge_into(&deps, s.recorded_deps().clone());
+                s.with_recorded_deps(merged)
+            });
         }
-        trace_m(m, C_CACHE.get(), |_| m!("new: ", ty))?;
-        let abst = lean_types::Option::from_option(run_search(m)?);
-        let result = cache::apply_abstract_result_q(m, ty.clone(), abst.clone())?;
-        let result_opt: Option<Expr> = result.get().cloned();
+        check_hit(m, &ty, kind, entry.result_q(), &run_search)?;
+        let result =
+            cache::apply_cached_abstract_result_q(m, ty.clone(), entry.result_q().clone())?;
+        let result: Option<Expr> = result.get().cloned();
         trace_m(m, C_SYNTH.get(), |_| {
-            m!("result ", opt_expr_message(&result_opt))
+            m!("result ", opt_expr_message(&result), " (cached)")
         })?;
-        let log = m.inner().with_state(|s| s.recorded_deps().clone());
-        cache::cache_result(m, cache_key, raw_key, &norm, log, kind as u8, &abst, result)?;
-        Ok(result_opt)
+        Ok(result)
+    };
+    // A query repeated in the same context is found under the key as it is, without normalizing it.
+    if let Some(entry) = cache::find_cached_result_q(m, raw_key.clone())?
+        .get()
+        .cloned()
+    {
+        return serve(m, entry);
     }
+    // The query keyed by its type alone: its entries hold where the local instances of the classes
+    // their search consulted agree with the current ones.
+    let type_st = if kind == PreprocessKind::NoMVars {
+        cache::normalize_type_q(m, &cache_key_type)?
+    } else {
+        None
+    };
+    let base_key = match &type_st {
+        Some(st) => cache::extend_joint_q(m, st, &cache_key_type, &[])?.map(|b| {
+            raw_key
+                .clone()
+                .with_local_insts(LArray::new())
+                .with_type(b.norm_type().clone())
+                .with_norm_f_var_types(b.fvar_types().clone())
+        }),
+        None => None,
+    };
+    if let (Some(base_key), Some(st)) = (&base_key, &type_st)
+        && let Some((entry, ctx)) =
+            cache::find_relevant_result_q(m, base_key, st, &cache_key_type, &local_insts)?
+    {
+        // Stored under the raw key as well: repeated queries in one context must return the same
+        // result object, which re-instantiating the entry on every hit would not, and consumers
+        // relying on pointer identity for sharing would pay deep structural work for every copy.
+        use lean_types::lean::meta::basic::SynthInstanceSharedEntryApi as _;
+        let shared = entry.to_synth_instance_cache_entry();
+        let result = lean_types::Option::from_option(shared.result_q().get().map(|r| {
+            let ex = lean::expr_instantiate_rev(r.expr(), ctx.idx2fvar());
+            r.clone().with_expr(ex)
+        }));
+        let entry = SynthInstanceCacheEntry::mk(shared.deps().clone(), result);
+        cache::modify_synth_cache(m, false, |c| {
+            cache::insert_raw(c, raw_key.clone(), entry.clone())
+        });
+        return serve(m, entry);
+    }
+    trace_m(m, C_CACHE.get(), |_| m!("new: ", ty))?;
+    let abst = lean_types::Option::from_option(run_search(m)?);
+    let result = cache::apply_abstract_result_q(m, ty.clone(), abst.clone())?;
+    let result_opt: Option<Expr> = result.get().cloned();
+    trace_m(m, C_SYNTH.get(), |_| {
+        m!("result ", opt_expr_message(&result_opt))
+    })?;
+    let log = m.inner().with_state(|s| s.recorded_deps().clone());
+    cache::cache_result(m, raw_key, &log, kind as u8, &abst, result.clone())?;
+    if let (Some(base_key), Some(st)) = (base_key, &type_st) {
+        cache::cache_relevant_result(
+            m,
+            base_key,
+            st,
+            &cache_key_type,
+            &local_insts,
+            &log,
+            kind as u8,
+            &abst,
+            result,
+        )?;
+    }
+    Ok(result_opt)
 }
 
 /// `synthInstance? type maxResultSize?`: under `profileitM Exception "typeclass inference"`
@@ -1571,19 +1622,52 @@ pub fn synth_pending(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
 /// exports (by its `#[lean_export]` attributes).
 pub mod exports {
 
+    fn to_lean(i: super::Instance) -> lean_types::lean::meta::synth_instance::Instance {
+        use lean_types::lean::meta::synth_instance::InstanceApi as _;
+        lean_types::lean::meta::synth_instance::Instance::mk(i.val, i.synth_order, i.fresh_levels)
+    }
+
     /// `SynthInstance.getInstances type`.
     #[lean_obj::lean_export("Lean.Meta.SynthInstance.getInstances", boxed)]
     pub fn get_instances(
         m: &mut MetaM<'_>,
         ty: Expr,
     ) -> MetaResult<LArray<lean_types::lean::meta::synth_instance::Instance>> {
-        use lean_types::lean::meta::synth_instance::InstanceApi as _;
         Ok(LArray::from_vec(
             super::get_instances(m, ty)?
                 .into_iter()
-                .map(|i| lean_types::lean::meta::synth_instance::Instance::mk(i.val, i.synth_order))
+                .map(to_lean)
                 .collect(),
         ))
+    }
+
+    /// `SynthInstance.getInstancesLazy type`.
+    #[lean_obj::lean_export("Lean.Meta.SynthInstance.getInstancesLazy", boxed)]
+    pub fn get_instances_lazy(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+    ) -> MetaResult<LArray<lean_types::lean::meta::synth_instance::Instance>> {
+        Ok(LArray::from_vec(
+            super::get_instances_lazy(m, ty)?
+                .into_iter()
+                .map(to_lean)
+                .collect(),
+        ))
+    }
+
+    /// `SynthInstance.Instance.getVal inst`.
+    #[lean_obj::lean_export("Lean.Meta.SynthInstance.Instance.getVal", boxed)]
+    pub fn instance_get_val(
+        m: &mut MetaM<'_>,
+        inst: &lean_types::lean::meta::synth_instance::Instance,
+    ) -> MetaResult<Expr> {
+        use lean_types::lean::meta::synth_instance::InstanceApi as _;
+        super::Instance {
+            val: inst.val().clone(),
+            synth_order: inst.synth_order().clone(),
+            fresh_levels: *inst.fresh_levels(),
+        }
+        .get_val(m)
     }
 
     #[lean_obj::lean_export("Lean.Meta.SynthInstance.getMaxHeartbeats", boxed)]
@@ -1669,7 +1753,11 @@ pub mod cache {
     use slean_rt::containers::{PersistentHashMapExt, PersistentHashSetExt};
 
     use lean_types::lean::core_m::RecordedDeps;
-    use lean_types::lean::meta::basic::{SynthNormClosure, SynthNormClosureMemo};
+    use lean_types::lean::meta::basic::{
+        SynthInstanceCache, SynthInstanceCacheApi as _, SynthInstanceRelevantLocalInsts,
+        SynthInstanceRelevantLocalInstsApi as _, SynthInstanceSharedEntry,
+        SynthInstanceSharedEntryApi as _,
+    };
 
     crate::static_name! {
         N_WILD = "__wild__";
@@ -1955,7 +2043,10 @@ pub mod cache {
             .all(|n| same_option(opts, log.base(), n))
     }
 
-    /// `validEnvDeps env deps`.
+    /// `validEnvDeps env deps`: while `trackedGen` is still `baseTrackedGen` and no change was
+    /// logged since, nothing can have changed; else every recorded extension generation, every
+    /// recorded class's instance changes (usually the very list recorded) and the declaration log
+    /// still agree.
     fn valid_env_deps(env: &Environment, deps: &RecordedDeps) -> bool {
         (*deps.base_tracked_gen() == lean::environment_tracked_gen(env)
             && deps.base_change_log_pos() == env.decl_change_log().size())
@@ -1963,6 +2054,10 @@ pub mod cache {
                 .ext_gens()
                 .iter()
                 .all(|d| crate::env::environment::env_ext_get_gen_at(env, d.fst()) == *d.snd())
+                && deps.inst_class_changes().iter().all(|d| {
+                    let l = crate::meta::instances::get_instance_class_changes(env, d.fst());
+                    l.as_obj().ptr_eq(d.snd().as_obj()) || inst_changes_beq(&l, d.snd())
+                })
                 && crate::env::environment::check_decl_change_log(
                     env.clone(),
                     deps.base_change_log_pos(),
@@ -1970,7 +2065,9 @@ pub mod cache {
                 ))
     }
 
-    /// `RecordedDeps.mergeInto child parent`.
+    /// `RecordedDeps.mergeInto child parent`: the child's dependencies added to the parent's (a
+    /// lookup the parent's base answers differently was served by a write the parent opened, and is
+    /// none of its dependencies; the parent keeps its earlier generations and change lists).
     pub fn merge_into(child: &RecordedDeps, parent: RecordedDeps) -> RecordedDeps {
         let mut options = parent.options().clone();
         for n in child.options().iter() {
@@ -1986,29 +2083,132 @@ pub mod cache {
             }
             ext_gens = ext_gens.push(d.clone());
         }
-        parent.with_options(options).with_ext_gens(ext_gens)
+        let mut classes = parent.local_inst_classes().clone();
+        for n in child.local_inst_classes().iter() {
+            if !classes.iter().any(|x| x == n) {
+                classes = classes.push(n.clone());
+            }
+        }
+        let mut changes = parent.inst_class_changes().clone();
+        for d in child.inst_class_changes().iter() {
+            if !changes.iter().any(|x| x.fst() == d.fst()) {
+                changes = changes.push(d.clone());
+            }
+        }
+        parent
+            .with_options(options)
+            .with_ext_gens(ext_gens)
+            .with_local_inst_classes(classes)
+            .with_inst_class_changes(changes)
     }
 
-    type Cache = lean_types::lean::data::persistent_hash_map::PersistentHashMap<
-        SynthInstanceCacheKey,
-        List<SynthInstanceCacheEntry>,
-    >;
-
-    /// `SynthInstanceCache.insertEntry c key entry`: `entry` first, then the entries of `key` that
-    /// recorded other option lookups or answers.
-    fn insert_entry(c: Cache, key: SynthInstanceCacheKey, entry: SynthInstanceCacheEntry) -> Cache {
-        c.alter(key, |entries| {
-            let mut kept = vec![entry.clone()];
-            if let Some(es) = entries {
-                for e in es.iter() {
-                    if !same_names(e.deps().options(), entry.deps().options())
-                        || !same_options(e.deps().base(), entry.deps().base())
-                    {
-                        kept.push(e.clone());
+    /// `l == l'` on `List InstanceChange` (its derived `BEq`).
+    fn inst_changes_beq(
+        a: &List<lean_types::lean::core_m::InstanceChange>,
+        b: &List<lean_types::lean::core_m::InstanceChange>,
+    ) -> bool {
+        use lean_types::lean::core_m::InstanceChangeView as V;
+        let (a, b): (Vec<_>, Vec<_>) = (a.iter().collect(), b.iter().collect());
+        a.len() == b.len()
+            && a.iter()
+                .zip(b.iter())
+                .all(|(x, y)| match (x.view(), y.view()) {
+                    (
+                        V::Add {
+                            val: v1,
+                            priority: p1,
+                            synth_order: s1,
+                        },
+                        V::Add {
+                            val: v2,
+                            priority: p2,
+                            synth_order: s2,
+                        },
+                    ) => {
+                        v1 == v2
+                            && p1 == p2
+                            && s1.len() == s2.len()
+                            && s1.iter().zip(s2.iter()).all(|(i, j)| i == j)
                     }
+                    (V::Erase { decl_name: n1 }, V::Erase { decl_name: n2 }) => n1 == n2,
+                    _ => false,
+                })
+    }
+
+    /// `a == b` on `LocalInstances`: `LocalInstance`'s `BEq` compares the `fvar`s.
+    fn local_insts_beq(a: &LArray<LocalInstance>, b: &LArray<LocalInstance>) -> bool {
+        a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| x.fvar() == y.fvar())
+    }
+
+    fn exprs_beq(a: &LArray<Expr>, b: &LArray<Expr>) -> bool {
+        a.len() == b.len() && a.iter().zip(b.iter()).all(|(x, y)| x == y)
+    }
+
+    /// `a == b` on `SynthInstanceRelevantLocalInsts` (its derived `BEq`).
+    fn relevant_beq(
+        a: &SynthInstanceRelevantLocalInsts,
+        b: &SynthInstanceRelevantLocalInsts,
+    ) -> bool {
+        same_names(a.classes(), b.classes())
+            && local_insts_beq(a.canon_local_insts(), b.canon_local_insts())
+            && exprs_beq(a.fvar_types(), b.fvar_types())
+    }
+
+    /// `maxSharedEntries`: the shared entries (for different local instances) kept under one key.
+    const MAX_SHARED_ENTRIES: usize = 64;
+
+    /// `sameOptionAccesses a b`: the same option lookups with the same answers.
+    fn same_option_accesses(a: &SynthInstanceCacheEntry, b: &SynthInstanceCacheEntry) -> bool {
+        same_names(a.deps().options(), b.deps().options())
+            && same_options(a.deps().base(), b.deps().base())
+    }
+
+    /// `SynthInstanceCache.insertRaw c key entry`: `entry` first in `c.raw`, then the entries of
+    /// `key` that recorded other option lookups or answers.
+    pub fn insert_raw(
+        c: SynthInstanceCache,
+        key: SynthInstanceCacheKey,
+        entry: SynthInstanceCacheEntry,
+    ) -> SynthInstanceCache {
+        c.update_raw(|raw| {
+            raw.alter(key, |entries| {
+                let mut kept = vec![entry.clone()];
+                if let Some(es) = entries {
+                    kept.extend(
+                        es.iter()
+                            .filter(|e| !same_option_accesses(e, &entry))
+                            .cloned(),
+                    );
                 }
-            }
-            Some(List::from_vec(kept))
+                Some(List::from_vec(kept))
+            })
+        })
+    }
+
+    /// `SynthInstanceCache.insertShared c key entry`: like [`insert_raw`] in `c.shared`, replacing
+    /// only the entries for the same local instances, and keeping the newest `maxSharedEntries`.
+    fn insert_shared(
+        c: SynthInstanceCache,
+        key: SynthInstanceCacheKey,
+        entry: SynthInstanceSharedEntry,
+    ) -> SynthInstanceCache {
+        c.update_shared(|shared| {
+            shared.alter(key, |entries| {
+                let mut kept = vec![entry.clone()];
+                if let Some(es) = entries {
+                    let e0 = entry.to_synth_instance_cache_entry();
+                    kept.extend(
+                        es.iter()
+                            .filter(|e| {
+                                !same_option_accesses(e.to_synth_instance_cache_entry(), e0)
+                                    || !relevant_beq(e.relevant(), entry.relevant())
+                            })
+                            .take(MAX_SHARED_ENTRIES - 1)
+                            .cloned(),
+                    );
+                }
+                Some(List::from_vec(kept))
+            })
         })
     }
 
@@ -2029,48 +2229,27 @@ pub mod cache {
             == Some(1)
     }
 
-    /// `insertCacheEntry key entry persist`: into the transient tier, and the persistent one when
-    /// `persist`.
-    pub fn insert_cache_entry(
+    /// `modifySynthCache f persist`: `f` applied to the transient tier, and to the persistent tier
+    /// when `persist` (not through `Meta.modifyEnv`, which would clear `Meta.Cache`).
+    pub fn modify_synth_cache(
         m: &mut MetaM<'_>,
-        key: SynthInstanceCacheKey,
-        entry: SynthInstanceCacheEntry,
         persist: bool,
-    ) -> MetaResult<()> {
+        f: impl Fn(SynthInstanceCache) -> SynthInstanceCache,
+    ) {
         if persist {
-            insert_persistent(m, key.clone(), entry.clone());
+            m.inner_mut().state().update(|s| {
+                let env = s.env().clone();
+                let c = crate::meta::cache_keys::environment_synth_cache(&env);
+                s.with_env(crate::meta::cache_keys::environment_set_synth_cache(
+                    env,
+                    f(c),
+                ))
+            });
         }
-        insert_transient(m, key, entry);
-        Ok(())
-    }
-
-    /// `modifyThe Core.State fun s => { s with env := s.env.setSynthCache (…insertEntry …) }`.
-    fn insert_persistent(
-        m: &mut MetaM<'_>,
-        key: SynthInstanceCacheKey,
-        entry: SynthInstanceCacheEntry,
-    ) {
-        m.inner_mut().state().update(|s| {
-            let env = s.env().clone();
-            let c = crate::meta::cache_keys::exports::environment_synth_cache(&env);
-            let env = crate::meta::cache_keys::exports::environment_set_synth_cache(
-                env,
-                insert_entry(c, key, entry),
-            );
-            s.with_env(env)
-        });
-    }
-
-    /// `modifyCache fun c => { c with synthInstance := c.synthInstance.insertEntry key entry }`.
-    fn insert_transient(
-        m: &mut MetaM<'_>,
-        key: SynthInstanceCacheKey,
-        entry: SynthInstanceCacheEntry,
-    ) {
         crate::meta::imports::modify_meta_cache_field(
             m,
             crate::meta::imports::CACHE_SYNTH_INSTANCE,
-            |c| insert_entry(c, key, entry),
+            f,
         );
     }
 
@@ -2082,8 +2261,9 @@ pub mod cache {
     ) -> MetaResult<lean_types::Option<SynthInstanceCacheEntry>> {
         let opts = m.options().clone();
         let env = m.env();
-        let find = |c: &Cache| -> Option<SynthInstanceCacheEntry> {
-            c.find(&key)?
+        let find = |c: &SynthInstanceCache| -> Option<SynthInstanceCacheEntry> {
+            c.raw()
+                .find(&key)?
                 .iter()
                 .find(|e| valid_option_accesses(&opts, e.deps()) && valid_env_deps(&env, e.deps()))
                 .cloned()
@@ -2094,13 +2274,11 @@ pub mod cache {
         crate::meta::whnf_memo::log_lookup(
             crate::meta::imports::CACHE_SYNTH_INSTANCE,
             key.as_obj(),
-            transient.find(&key).map(|v| v.as_obj()),
+            transient.raw().find(&key).map(|v| v.as_obj()),
         );
         let (entry, persistent) = if let Some(e) = find(&transient) {
             (e, false)
-        } else if let Some(e) = find(&crate::meta::cache_keys::exports::environment_synth_cache(
-            &env,
-        )) {
+        } else if let Some(e) = find(&crate::meta::cache_keys::environment_synth_cache(&env)) {
             (e, true)
         } else {
             return Ok(lean_types::Option::none());
@@ -2110,6 +2288,7 @@ pub mod cache {
         let entry = if *entry.deps().base_tracked_gen() != tgen
             || *entry.deps().base_change_log_pos() != pos
         {
+            // Re-stamped, so that later lookups skip the environment checks just done.
             let deps = entry
                 .deps()
                 .clone()
@@ -2117,9 +2296,20 @@ pub mod cache {
                 .with_base_change_log_pos(pos);
             let entry = entry.with_deps(deps);
             if persistent {
-                insert_persistent(m, key.clone(), entry.clone());
+                m.inner_mut().state().update(|s| {
+                    let env = s.env().clone();
+                    let c = crate::meta::cache_keys::environment_synth_cache(&env);
+                    s.with_env(crate::meta::cache_keys::environment_set_synth_cache(
+                        env,
+                        insert_raw(c, key.clone(), entry.clone()),
+                    ))
+                });
             } else {
-                insert_transient(m, key.clone(), entry.clone());
+                crate::meta::imports::modify_meta_cache_field(
+                    m,
+                    crate::meta::imports::CACHE_SYNTH_INSTANCE,
+                    |c| insert_raw(c, key.clone(), entry.clone()),
+                );
             }
             entry
         } else {
@@ -2148,13 +2338,12 @@ pub mod cache {
     }
 
     /// `SynthNorm.State`.
-    struct NormState {
+    #[derive(Clone)]
+    pub struct NormState {
         fvar_set: lean_types::lean::data::persistent_hash_set::PersistentHashSet<FVarId>,
         idx2fvar: Vec<Expr>,
         types: Vec<Expr>,
         bail: bool,
-        stuck_type: Option<Expr>,
-        decls: Vec<LocalDecl>,
     }
 
     impl Default for NormState {
@@ -2164,8 +2353,6 @@ pub mod cache {
                 idx2fvar: Vec::new(),
                 types: Vec::new(),
                 bail: false,
-                stuck_type: None,
-                decls: Vec::new(),
             }
         }
     }
@@ -2191,7 +2378,6 @@ pub mod cache {
                 continue;
             }
             let decl = m.get_fvar_decl(id)?;
-            st.decls.push(decl.clone());
             if decl_value(&decl).is_some() {
                 st.bail = true;
                 return Ok(());
@@ -2201,7 +2387,6 @@ pub mod cache {
                 ty = m.instantiate_mvars(ty);
                 if ty.has_mvar() {
                     st.bail = true;
-                    st.stuck_type = Some(ty);
                     return Ok(());
                 }
             }
@@ -2219,100 +2404,104 @@ pub mod cache {
         Ok(())
     }
 
-    /// `getClosure? localInsts`: the normalized closure of the local instances, memoized in the
-    /// metavariable context.
-    fn get_closure_q(
-        m: &mut MetaM<'_>,
-        local_insts: &LArray<LocalInstance>,
-    ) -> MetaResult<Option<SynthNormClosure>> {
-        let memo = crate::meta::cache_keys::exports::metavar_context_synth_norm_memo_q(&m.mctx());
-        if let Some(memo) = memo.get() {
-            let lctx = m.lctx().clone();
-            let same_decl =
-                |d: &LocalDecl| match crate::meta::meta_basic::lctx_find(&lctx, d.fvar_id()) {
-                    Some(d2) => {
-                        d2.type_() == d.type_()
-                            && decl_value(d2).is_some() == decl_value(d).is_some()
-                    }
-                    None => false,
-                };
-            if memo.local_insts().len() == local_insts.len()
-                && memo
-                    .local_insts()
-                    .iter()
-                    .zip(local_insts.iter())
-                    .all(|(a, b)| a == b)
-                && memo.decls().iter().all(same_decl)
-            {
-                match memo.stuck_type_q().get() {
-                    None => return Ok(memo.closure_q().get().cloned()),
-                    Some(t) => {
-                        if m.instantiate_mvars(t.clone()).has_mvar() {
-                            return Ok(None);
-                        }
-                    }
-                }
-            }
-        }
+    /// `SynthNorm.normalizeType? type`: the normalization state of the free variables of `type`
+    /// (and of their types, transitively), or `none` where `addFVars` bails.
+    pub fn normalize_type_q(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Option<NormState>> {
         let mut st = NormState::default();
-        for li in local_insts.iter() {
-            add_fvars(m, &mut st, li.fvar())?;
-        }
-        let closure = if st.bail {
-            None
-        } else {
-            Some(SynthNormClosure::mk(
-                st.fvar_set.clone(),
-                LArray::from_vec(st.idx2fvar.clone()),
-                LArray::from_vec(st.types.clone()),
-            ))
-        };
-        let memo = SynthNormClosureMemo::mk(
-            local_insts.clone(),
-            LArray::from_vec(st.decls),
-            lean_types::Option::from_option(closure.clone()),
-            lean_types::Option::from_option(st.stuck_type),
-        );
-        m.modify_mctx(|mctx| {
-            crate::meta::cache_keys::exports::metavar_context_set_synth_norm_memo(mctx, memo)
-        });
-        Ok(closure)
+        add_fvars(m, &mut st, ty)?;
+        Ok(if st.bail { None } else { Some(st) })
     }
 
-    /// `SynthNorm.normalizeContext? cacheKeyType localInsts`: the free-variable-normalized cache
-    /// context of a `.noMVars` query, if it can be soundly normalized.
-    pub fn normalize_context_q(
+    /// `SynthNorm.extendJoint? typeSt type rel`: the free variables of `type` and of the local
+    /// instances `rel` normalized jointly from `typeSt` (those of `type` first, so `rel := #[]`
+    /// keys `type` alone), or `none` where `addFVars` bails. A local instance that is not a free
+    /// variable (a metavariable, see `LocalInstance.fvar`) bails: the key only covers the types of
+    /// free variables.
+    pub fn extend_joint_q(
         m: &mut MetaM<'_>,
-        cache_key_type: Expr,
-        local_insts: LArray<LocalInstance>,
-    ) -> MetaResult<lean_types::Option<SynthNormContext>> {
-        let Some(closure) = get_closure_q(m, &local_insts)? else {
-            return Ok(lean_types::Option::none());
-        };
-        let mut st = NormState {
-            fvar_set: closure.fvar_set().clone(),
-            idx2fvar: closure.idx2fvar().iter().cloned().collect(),
-            types: closure.types().iter().cloned().collect(),
-            ..Default::default()
-        };
-        add_fvars(m, &mut st, &cache_key_type)?;
-        if st.bail || st.idx2fvar.is_empty() {
-            return Ok(lean_types::Option::none());
+        type_st: &NormState,
+        ty: &Expr,
+        rel: &[LocalInstance],
+    ) -> MetaResult<Option<SynthNormContext>> {
+        let mut st = type_st.clone();
+        for li in rel {
+            if st.bail {
+                break;
+            }
+            if li.fvar().is_fvar() {
+                add_fvars(m, &mut st, li.fvar())?;
+            } else {
+                st.bail = true;
+            }
+        }
+        if st.bail {
+            return Ok(None);
         }
         let idx2fvar = LArray::from_vec(st.idx2fvar);
-        let canon: Vec<LocalInstance> = local_insts
+        let canon: Vec<LocalInstance> = rel
             .iter()
             .map(|li| {
                 li.clone()
                     .with_fvar(slean_leanobj::abstract_::abstract_(li.fvar(), &idx2fvar))
             })
             .collect();
-        Ok(lean_types::Option::some(SynthNormContext::mk(
-            slean_leanobj::abstract_::abstract_(&cache_key_type, &idx2fvar),
+        Ok(Some(SynthNormContext::mk(
+            slean_leanobj::abstract_::abstract_(ty, &idx2fvar),
             LArray::from_vec(canon),
             LArray::from_vec(st.types),
             idx2fvar,
         )))
+    }
+
+    /// `findRelevantResult? baseKey typeSt type localInsts`: an entry for `baseKey` (the query keyed
+    /// by its type alone) whose relevant local instances match the current context's, with the
+    /// joint normalization of the current context its result is abstracted against. Entries for
+    /// different contexts mostly share their classes: the context is normalized once per class set.
+    pub fn find_relevant_result_q(
+        m: &mut MetaM<'_>,
+        base_key: &SynthInstanceCacheKey,
+        type_st: &NormState,
+        ty: &Expr,
+        local_insts: &LArray<LocalInstance>,
+    ) -> MetaResult<Option<(SynthInstanceSharedEntry, SynthNormContext)>> {
+        let opts = m.options().clone();
+        let env = m.env();
+        let transient = m.with_state(|s| s.cache().synth_instance().clone());
+        let persistent = crate::meta::cache_keys::environment_synth_cache(&env);
+        let mut candidates: Vec<SynthInstanceSharedEntry> = Vec::new();
+        for c in [&transient, &persistent] {
+            if let Some(es) = c.shared().find(base_key) {
+                candidates.extend(es.iter().cloned());
+            }
+        }
+        let mut ctxs: Vec<(LArray<Name>, Option<SynthNormContext>)> = Vec::new();
+        for e in candidates {
+            let rel = e.relevant().clone();
+            let deps = e.to_synth_instance_cache_entry().deps();
+            if !(valid_option_accesses(&opts, deps) && valid_env_deps(&env, deps)) {
+                continue;
+            }
+            let ctx = match ctxs.iter().find(|(c, _)| same_names(c, rel.classes())) {
+                Some((_, ctx)) => ctx.clone(),
+                None => {
+                    let rel_insts: Vec<LocalInstance> = local_insts
+                        .iter()
+                        .filter(|li| rel.classes().iter().any(|c| c == li.class_name()))
+                        .cloned()
+                        .collect();
+                    let ctx = extend_joint_q(m, type_st, ty, &rel_insts)?;
+                    ctxs.push((rel.classes().clone(), ctx.clone()));
+                    ctx
+                }
+            };
+            let Some(ctx) = ctx else { continue };
+            if local_insts_beq(ctx.canon_local_insts(), rel.canon_local_insts())
+                && exprs_beq(ctx.fvar_types(), rel.fvar_types())
+            {
+                return Ok(Some((e, ctx)));
+            }
+        }
+        Ok(None)
     }
 
     fn closed_abst(r: &AbstractMVarsResult) -> bool {
@@ -2343,20 +2532,10 @@ pub mod cache {
         }
     }
 
-    /// `cacheResult cacheKey rawKey norm? log kind abstResult? result?`.
-    #[allow(clippy::too_many_arguments)]
-    pub fn cache_result(
-        m: &mut MetaM<'_>,
-        cache_key: SynthInstanceCacheKey,
-        raw_key: SynthInstanceCacheKey,
-        norm: &lean_types::Option<SynthNormContext>,
-        log: RecordedDeps,
-        kind: u8,
-        abst: &lean_types::Option<AbstractMVarsResult>,
-        result: lean_types::Option<Expr>,
-    ) -> MetaResult<()> {
-        let value = cache_value_q(kind, abst, result);
-        // Sorted names, and `base` restricted to them.
+    /// `entryDeps log`: the dependencies stored with an entry, with sorted option names and `base`
+    /// restricted to them (equal logs then record the same lookups with the same answers, and an
+    /// entry does not keep the full options alive).
+    fn entry_deps(log: &RecordedDeps) -> RecordedDeps {
         let mut names: Vec<Name> = log.options().iter().cloned().collect();
         sort_quick_lt(&mut names);
         let mut base = crate::data::data::options::get_empty(Obj::boxed(0));
@@ -2365,43 +2544,85 @@ pub mod cache {
                 base = crate::data::data::options::insert(base, n.clone(), v.clone());
             }
         }
-        let deps = log.with_options(LArray::from_vec(names)).with_base(base);
-        let closed = |v: &lean_types::Option<AbstractMVarsResult>| match v.get() {
-            None => true,
-            Some(r) => closed_abst(r) && !r.expr().has_fvar(),
+        log.clone()
+            .with_options(LArray::from_vec(names))
+            .with_base(base)
+    }
+
+    /// `cacheResult cacheKey log kind abstResult? result?`: the result under the raw key. Only
+    /// context-free entries are persisted: a raw key with local instances or free variables cannot
+    /// recur in a later command (and a restarted name generator would make a `FVarId` another
+    /// variable); results with metavariables only hold in the metavariable context that made them.
+    pub fn cache_result(
+        m: &mut MetaM<'_>,
+        cache_key: SynthInstanceCacheKey,
+        log: &RecordedDeps,
+        kind: u8,
+        abst: &lean_types::Option<AbstractMVarsResult>,
+        result: lean_types::Option<Expr>,
+    ) -> MetaResult<()> {
+        let value = cache_value_q(kind, abst, result);
+        let persist = kind == PreprocessKind::NoMVars as u8
+            && cache_key.local_insts().len() == 0
+            && !cache_key.r#type().has_fvar()
+            && value
+                .get()
+                .is_none_or(|r| closed_abst(r) && !r.expr().has_fvar());
+        let entry = SynthInstanceCacheEntry::mk(entry_deps(log), value);
+        modify_synth_cache(m, persist, |c| {
+            insert_raw(c, cache_key.clone(), entry.clone())
+        });
+        Ok(())
+    }
+
+    /// `cacheRelevantResult baseKey typeSt type localInsts log kind abstResult? result?`: the
+    /// result under `baseKey` (the query keyed by its type alone), for contexts whose local
+    /// instances of the classes the search consulted agree with the current ones. A result
+    /// mentioning other free variables is not determined by the key and is not stored.
+    #[allow(clippy::too_many_arguments)]
+    pub fn cache_relevant_result(
+        m: &mut MetaM<'_>,
+        base_key: SynthInstanceCacheKey,
+        type_st: &NormState,
+        ty: &Expr,
+        local_insts: &LArray<LocalInstance>,
+        log: &RecordedDeps,
+        kind: u8,
+        abst: &lean_types::Option<AbstractMVarsResult>,
+        result: lean_types::Option<Expr>,
+    ) -> MetaResult<()> {
+        let classes = log.local_inst_classes().clone();
+        let rel: Vec<LocalInstance> = local_insts
+            .iter()
+            .filter(|li| classes.iter().any(|c| c == li.class_name()))
+            .cloned()
+            .collect();
+        let Some(ctx) = extend_joint_q(m, type_st, ty, &rel)? else {
+            return Ok(());
         };
-        if let Some(c) = norm.get() {
-            insert_cache_entry(
-                m,
-                raw_key,
-                SynthInstanceCacheEntry::mk(deps.clone(), value.clone()),
-                false,
-            )?;
-            let value = lean_types::Option::from_option(value.get().map(|r| {
-                r.clone()
-                    .with_expr(slean_leanobj::abstract_::abstract_(r.expr(), c.idx2fvar()))
+        let value =
+            lean_types::Option::from_option(cache_value_q(kind, abst, result).get().map(|r| {
+                r.clone().with_expr(slean_leanobj::abstract_::abstract_(
+                    r.expr(),
+                    ctx.idx2fvar(),
+                ))
             }));
-            if !value.get().is_some_and(|r| r.expr().has_fvar()) {
-                let persist = closed(&value);
-                insert_cache_entry(
-                    m,
-                    cache_key,
-                    SynthInstanceCacheEntry::mk(deps, value),
-                    persist,
-                )?;
-            }
-        } else {
-            let persist = kind == PreprocessKind::NoMVars as u8
-                && cache_key.local_insts().len() == 0
-                && !cache_key.r#type().has_fvar()
-                && closed(&value);
-            insert_cache_entry(
-                m,
-                cache_key,
-                SynthInstanceCacheEntry::mk(deps, value),
-                persist,
-            )?;
+        if value.get().is_some_and(|r| r.expr().has_fvar()) {
+            return Ok(());
         }
+        let closed = value.get().is_none_or(closed_abst);
+        let relevant = SynthInstanceRelevantLocalInsts::mk(
+            classes,
+            ctx.canon_local_insts().clone(),
+            ctx.fvar_types().clone(),
+        );
+        let entry = SynthInstanceSharedEntry::mk(
+            SynthInstanceCacheEntry::mk(entry_deps(log), value),
+            relevant,
+        );
+        modify_synth_cache(m, closed, |c| {
+            insert_shared(c, base_key.clone(), entry.clone())
+        });
         Ok(())
     }
 
@@ -2420,12 +2641,12 @@ pub mod cache {
     }
 }
 
-/// `panicCacheHitDiffers msg` (private, `@[noinline]`, SynthInstance.lean:1197): `panic! msg` in
+/// `panicCacheHitDiffers msg` (private, `@[noinline]`, SynthInstance.lean:1253): `panic! msg` in
 /// `BaseIO`, Lean's panic message at the declaration and position the compiled code names.
 fn panic_cache_hit_differs(msg: &str) {
     use lean_types::init::prelude::InhabitedApi as _;
     let text = format!(
-        "PANIC at _private.Lean.Meta.SynthInstance.0.Lean.Meta.panicCacheHitDiffers Lean.Meta.SynthInstance:1198:9: {msg}"
+        "PANIC at _private.Lean.Meta.SynthInstance.0.Lean.Meta.panicCacheHitDiffers Lean.Meta.SynthInstance:1254:9: {msg}"
     );
     let _: lean_obj::Nat = lean_types::externs::init::prelude::panic_core(
         &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),

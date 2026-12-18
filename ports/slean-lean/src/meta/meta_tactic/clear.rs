@@ -53,17 +53,11 @@ pub fn clear(m: &mut MetaM<'_>, mvar_id: &MVarId, fvar_id: &FVarId) -> MetaResul
             return throw_tactic_ex(m, clear, mvar_id, Some(&msg));
         }
         let lctx = calls::lctx_erase(lctx, fvar_id);
-        // The context's array itself when no instance is the free variable (`findFinIdx?` is `none`).
-        let insts0 = m.local_instances().clone();
-        let pos = insts0.iter().position(|i| is_fvar_of(i.fvar(), fvar_id));
-        let insts = match pos {
-            None => insts0,
-            Some(idx) => {
-                let mut v: Vec<LocalInstance> = insts0.iter().cloned().collect();
-                v.remove(idx);
-                LArray::from_vec(v)
-            }
-        };
+        // `localInsts.erase fvarId`.
+        let insts = crate::data::vocab::metavar_context::local_instances_erase(
+            m.local_instances().clone(),
+            fvar_id.clone(),
+        );
         let g = calls::mk_fresh_expr_mvar_at(
             m,
             lctx,

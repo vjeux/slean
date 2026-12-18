@@ -1996,14 +1996,12 @@ pub fn with_clean_lctx_for<T>(
             lctx = crate::data::vocab::local_context::erase(lctx, d.fvar_id());
         }
     }
-    use lean_types::lean::metavar_context::LocalInstanceApi;
-    let local_insts: Vec<_> = m
-        .local_instances()
-        .iter()
-        .filter(|li| s.contains(fvar_id_cmp, &fvar_id_of(li.fvar())))
-        .cloned()
-        .collect();
-    m.with_local_context(lctx, LArray::from_vec(local_insts), k)
+    // `(← getLocalInstances).eraseAll (!s.contains ·)`.
+    let local_insts =
+        crate::data::vocab::metavar_context::local_instances_erase_all(m.local_instances(), |f| {
+            !s.contains(fvar_id_cmp, f)
+        });
+    m.with_local_context(lctx, local_insts, k)
 }
 
 type MatcherCache = lean_types::lean::data::persistent_hash_map::PersistentHashMap<
