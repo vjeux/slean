@@ -31,6 +31,10 @@ pub const USAGE: &str = "  const-check [--crate C] [--filter TEXT] [--strict] [-
       it cannot read, and the constants the IR does not have. --crate keeps one crate, --filter
       the constants whose Lean name contains TEXT, --strict fails on any mismatch or missing
       constant, --quiet leaves out the bodies not read (pre-push runs --strict --quiet).
+  const-check --emit <Module> <decl>...
+      Print the `lean_consts` module of the named constants of <Module> and every closed term of
+      the module they reach, transcribed from the IR as `lean_const!` items (the constants a
+      compiled program reads that no Rust computes yet).
 ";
 
 /// A canonical closed term.
@@ -876,7 +880,9 @@ impl<'a> RustEval<'a> {
 /// Every module's `@[extern]` functions by Lean name (their C symbols), and its constants (the
 /// declarations without parameters) by C symbol: the module's `.ir` file and the Lean name.
 #[allow(clippy::type_complexity)]
-fn ir_index(lib: &Path) -> (HashMap<String, String>, HashMap<String, (PathBuf, String)>) {
+pub(crate) fn ir_index(
+    lib: &Path,
+) -> (HashMap<String, String>, HashMap<String, (PathBuf, String)>) {
     fn ir_files(dir: &Path, out: &mut Vec<PathBuf>) {
         let Ok(rd) = std::fs::read_dir(dir) else {
             return;
@@ -1204,6 +1210,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             .position(|a| a == f)
             .and_then(|i| args.get(i + 1).cloned())
     };
+    if let Some(i) = args.iter().position(|a| a == "--emit") {
+        let module = args.get(i + 1).ok_or("--emit needs a module")?;
+        let decls: Vec<String> = args[i + 2..]
+            .iter()
+            .take_while(|a| !a.starts_with("--"))
+            .cloned()
+            .collect();
+        let sysroot = crate::abi_gen::resolve_sysroot()?;
+        let lib = sysroot.join("lib").join("lean");
+        print!("{}", crate::const_emit::emit(&lib, module, &decls)?);
+        return Ok(());
+    }
     let only = flag("--crate");
     let filter = flag("--filter");
     let strict = args.iter().any(|a| a == "--strict");

@@ -13,6 +13,7 @@ mod cdn;
 mod ci_watch;
 mod compiler_diff;
 mod const_check;
+mod const_emit;
 mod core_modules;
 mod core_selftest;
 mod corpus;

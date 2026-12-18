@@ -2712,6 +2712,22 @@ lean_obj::lean_module_init! {
             "Init.Data.Nat.Power2.Lemmas",
         ];
     }
+    "Std.Data.DTreeMap.Basic" {
+        imports ["Std.Data.DTreeMap.Internal.Operations"];
+        meta_steps [
+            exported l_Std_DTreeMap___auto__1,
+            exported l_Std_DTreeMap_ofList___auto__1,
+            exported l_Std_DTreeMap_ofArray___auto__1,
+            exported l_Std_DTreeMap_Const_ofList___auto__1,
+            exported l_Std_DTreeMap_Const_ofArray___auto__1,
+            exported l_Std_DTreeMap_Const_unitOfList___auto__1,
+            exported l_Std_DTreeMap_Const_unitOfArray___auto__1,
+        ];
+    }
+    "Std.Data.DTreeMap.Internal.Def" {
+        imports ["Init.Data.SInt.Basic"];
+        steps [exported l_Std_DTreeMap_Internal_delta, exported l_Std_DTreeMap_Internal_ratio];
+    }
     "Std.Data.DTreeMap.Internal.Operations" {
         imports [
             "Init.Data.Ord.Basic",
@@ -2728,11 +2744,149 @@ lean_obj::lean_module_init! {
             "Init.Data.Ord.Array",
         ];
     }
+    "Std.Data.DTreeMap.Lemmas" {
+        imports ["Std.Data.DTreeMap.Internal.Lemmas", "Std.Data.DTreeMap.Raw.Basic"];
+        meta_steps [exported l_Std_DTreeMap_isSetoid___auto__1];
+    }
+    "Std.Data.DTreeMap.Raw.Basic" {
+        imports ["Std.Data.DTreeMap.Basic"];
+        meta_steps [
+            exported l_Std_DTreeMap_Raw___auto__1,
+            exported l_Std_DTreeMap_Raw_ofList___auto__1,
+            exported l_Std_DTreeMap_Raw_ofArray___auto__1,
+            exported l_Std_DTreeMap_Raw_Const_ofList___auto__1,
+            exported l_Std_DTreeMap_Raw_Const_unitOfList___auto__1,
+            exported l_Std_DTreeMap_Raw_Const_ofArray___auto__1,
+            exported l_Std_DTreeMap_Raw_Const_unitOfArray___auto__1,
+        ];
+    }
+    "Std.Data.DTreeMap.Raw.Slice" {
+        imports [
+            "Init.Data.Slice.Basic",
+            "Init.NotationExtra",
+            "Init.RCases",
+            "Init.Control.Lawful.Basic",
+            "Init.Control.StateRef",
+            "Init.WFExtrinsicFix",
+            "Init.Data.List.Control",
+            "Init.Data.List.BasicAux",
+            "Init.BinderPredicates",
+            "Init.Grind.Annotated",
+            "Init.TacticsExtra",
+            "Init.Data.Array.Lemmas",
+            "Init.Data.Array.Subarray",
+            "Init.Data.ToString.Extra",
+            "Init.Data.Range.Basic",
+            "Init.Data.Nat.Div.Lemmas",
+            "Init.Data.Array.Subarray.Split",
+            "Std.Data.DTreeMap.Internal.Lemmas",
+            "Std.Data.DTreeMap.Raw.Basic",
+        ];
+        meta_steps [
+            exported l_Std_DTreeMap_Raw_instSliceableRiiSlice___auto__1,
+            exported l_Std_DTreeMap_Raw_toList__rii___auto__1,
+            exported l_Std_DTreeMap_Raw_instSliceableRicSlice___auto__1,
+            exported l_Std_DTreeMap_Raw_toList__ric___auto__1,
+            exported l_Std_DTreeMap_Raw_instSliceableRioSlice___auto__1,
+            exported l_Std_DTreeMap_Raw_toList__rio___auto__1,
+            exported l_Std_DTreeMap_Raw_instSliceableRciSlice___auto__1,
+            exported l_Std_DTreeMap_Raw_toList__rci___auto__1,
+            exported l_Std_DTreeMap_Raw_instSliceableRcoSlice___auto__1,
+            exported l_Std_DTreeMap_Raw_toList__rco___auto__1,
+            exported l_Std_DTreeMap_Raw_instSliceableRccSlice___auto__1,
+            exported l_Std_DTreeMap_Raw_toList__rcc___auto__1,
+            exported l_Std_DTreeMap_Raw_instSliceableRoiSlice___auto__1,
+            exported l_Std_DTreeMap_Raw_toList__roi___auto__1,
+            exported l_Std_DTreeMap_Raw_instSliceableRocSlice___auto__1,
+            exported l_Std_DTreeMap_Raw_toList__roc___auto__1,
+            exported l_Std_DTreeMap_Raw_instSliceableRooSlice___auto__1,
+            exported l_Std_DTreeMap_Raw_toList__roo___auto__1,
+        ];
+    }
+    "Std.Data.DTreeMap.Slice" {
+        imports ["Std.Data.DTreeMap.Raw.Slice"];
+        meta_steps [
+            exported l_Std_DTreeMap_instSliceableRiiSlice___auto__1,
+            exported l_Std_DTreeMap_toList__rii___auto__1,
+            exported l_Std_DTreeMap_instSliceableRicSlice___auto__1,
+            exported l_Std_DTreeMap_toList__ric___auto__1,
+            exported l_Std_DTreeMap_instSliceableRioSlice___auto__1,
+            exported l_Std_DTreeMap_toList__rio___auto__1,
+            exported l_Std_DTreeMap_instSliceableRciSlice___auto__1,
+            exported l_Std_DTreeMap_toList__rci___auto__1,
+            exported l_Std_DTreeMap_instSliceableRcoSlice___auto__1,
+            exported l_Std_DTreeMap_toList__rco___auto__1,
+            exported l_Std_DTreeMap_instSliceableRccSlice___auto__1,
+            exported l_Std_DTreeMap_toList__rcc___auto__1,
+            exported l_Std_DTreeMap_instSliceableRoiSlice___auto__1,
+            exported l_Std_DTreeMap_toList__roi___auto__1,
+            exported l_Std_DTreeMap_instSliceableRocSlice___auto__1,
+            exported l_Std_DTreeMap_toList__roc___auto__1,
+            exported l_Std_DTreeMap_instSliceableRooSlice___auto__1,
+            exported l_Std_DTreeMap_toList__roo___auto__1,
+        ];
+    }
+    "Std.Data.ExtDTreeMap.Basic" {
+        imports ["Std.Data.DTreeMap.Lemmas"];
+        meta_steps [
+            exported l_Std_ExtDTreeMap___auto__1,
+            exported l_Std_ExtDTreeMap_ofList___auto__1,
+            exported l_Std_ExtDTreeMap_ofArray___auto__1,
+            exported l_Std_ExtDTreeMap_Const_ofList___auto__1,
+            exported l_Std_ExtDTreeMap_Const_ofArray___auto__1,
+            exported l_Std_ExtDTreeMap_Const_unitOfList___auto__1,
+            exported l_Std_ExtDTreeMap_Const_unitOfArray___auto__1,
+        ];
+    }
+    "Std.Data.ExtTreeMap.Basic" {
+        imports ["Std.Data.ExtDTreeMap.Basic"];
+        meta_steps [
+            exported l_Std_ExtTreeMap___auto__1,
+            exported l_Std_ExtTreeMap_ofList___auto__1,
+            exported l_Std_ExtTreeMap_unitOfList___auto__1,
+            exported l_Std_ExtTreeMap_ofArray___auto__1,
+            exported l_Std_ExtTreeMap_unitOfArray___auto__1,
+        ];
+    }
+    "Std.Data.ExtTreeSet.Basic" {
+        imports ["Std.Data.ExtTreeMap.Basic"];
+        meta_steps [
+            exported l_Std_ExtTreeSet___auto__1,
+            exported l_Std_ExtTreeSet_ofList___auto__1,
+            exported l_Std_ExtTreeSet_ofArray___auto__1,
+        ];
+    }
     "Std.Data.HashMap.Basic" {
         imports ["Init.Core", "Std.Data.DHashMap.Internal.Defs"];
     }
     "Std.Data.HashSet.Basic" {
         imports ["Std.Data.HashMap.Basic"];
+    }
+    "Std.Data.Iterators.Consumers.Monadic.Set" {
+        imports [
+            "Init.NotationExtra",
+            "Init.RCases",
+            "Init.Control.Lawful.Basic",
+            "Init.Control.StateRef",
+            "Init.WFExtrinsicFix",
+            "Std.Data.HashSet.Basic",
+            "Std.Data.DHashMap.Internal.RawLemmas",
+            "Std.Data.TreeSet.Basic",
+            "Std.Data.ExtTreeSet.Basic",
+        ];
+        meta_steps [
+            exported l_Std_IterM_toExtTreeSet___auto__1,
+            exported l_Std_IterM_Total_toExtTreeSet___auto__1,
+        ];
+    }
+    "Std.Data.Iterators.Consumers.Set" {
+        imports ["Std.Data.Iterators.Consumers.Monadic.Set"];
+        meta_steps [
+            exported l_Std_Iter_toTreeSet___auto__1,
+            exported l_Std_Iter_Total_toTreeSet___auto__1,
+            exported l_Std_Iter_toExtTreeSet___auto__1,
+            exported l_Std_Iter_Total_toExtTreeSet___auto__1,
+        ];
     }
     "Std.Data.TreeMap.Basic" {
         imports ["Std.Data.DTreeMap.Basic"];
@@ -2744,12 +2898,152 @@ lean_obj::lean_module_init! {
             exported l_Std_TreeMap_unitOfArray___auto__1,
         ];
     }
+    "Std.Data.TreeMap.Raw.Basic" {
+        imports ["Std.Data.DTreeMap.Raw.Basic"];
+        meta_steps [
+            exported l_Std_TreeMap_Raw___auto__1,
+            exported l_Std_TreeMap_Raw_ofList___auto__1,
+            exported l_Std_TreeMap_Raw_unitOfList___auto__1,
+            exported l_Std_TreeMap_Raw_ofArray___auto__1,
+            exported l_Std_TreeMap_Raw_unitOfArray___auto__1,
+        ];
+    }
+    "Std.Data.TreeMap.Raw.Slice" {
+        imports ["Std.Data.DTreeMap.Raw.Slice", "Std.Data.TreeMap.Raw.Basic"];
+        meta_steps [
+            exported l_Std_TreeMap_Raw_instSliceableRiiSlice___auto__1,
+            exported l_Std_TreeMap_Raw_toList__rii___auto__1,
+            exported l_Std_TreeMap_Raw_instSliceableRicSlice___auto__1,
+            exported l_Std_TreeMap_Raw_toList__ric___auto__1,
+            exported l_Std_TreeMap_Raw_instSliceableRioSlice___auto__1,
+            exported l_Std_TreeMap_Raw_toList__rio___auto__1,
+            exported l_Std_TreeMap_Raw_instSliceableRciSlice___auto__1,
+            exported l_Std_TreeMap_Raw_toList__rci___auto__1,
+            exported l_Std_TreeMap_Raw_instSliceableRcoSlice___auto__1,
+            exported l_Std_TreeMap_Raw_toList__rco___auto__1,
+            exported l_Std_TreeMap_Raw_instSliceableRccSlice___auto__1,
+            exported l_Std_TreeMap_Raw_toList__rcc___auto__1,
+            exported l_Std_TreeMap_Raw_instSliceableRoiSlice___auto__1,
+            exported l_Std_TreeMap_Raw_toList__roi___auto__1,
+            exported l_Std_TreeMap_Raw_instSliceableRocSlice___auto__1,
+            exported l_Std_TreeMap_Raw_toList__roc___auto__1,
+            exported l_Std_TreeMap_Raw_instSliceableRooSlice___auto__1,
+            exported l_Std_TreeMap_Raw_toList__roo___auto__1,
+        ];
+    }
+    "Std.Data.TreeMap.Slice" {
+        imports ["Std.Data.TreeMap.Raw.Slice", "Std.Data.TreeMap.Basic"];
+        meta_steps [
+            exported l_Std_TreeMap_instSliceableRiiSlice___auto__1,
+            exported l_Std_TreeMap_toList__rii___auto__1,
+            exported l_Std_TreeMap_instSliceableRicSlice___auto__1,
+            exported l_Std_TreeMap_toList__ric___auto__1,
+            exported l_Std_TreeMap_instSliceableRioSlice___auto__1,
+            exported l_Std_TreeMap_toList__rio___auto__1,
+            exported l_Std_TreeMap_instSliceableRciSlice___auto__1,
+            exported l_Std_TreeMap_toList__rci___auto__1,
+            exported l_Std_TreeMap_instSliceableRcoSlice___auto__1,
+            exported l_Std_TreeMap_toList__rco___auto__1,
+            exported l_Std_TreeMap_instSliceableRccSlice___auto__1,
+            exported l_Std_TreeMap_toList__rcc___auto__1,
+            exported l_Std_TreeMap_instSliceableRoiSlice___auto__1,
+            exported l_Std_TreeMap_toList__roi___auto__1,
+            exported l_Std_TreeMap_instSliceableRocSlice___auto__1,
+            exported l_Std_TreeMap_toList__roc___auto__1,
+            exported l_Std_TreeMap_instSliceableRooSlice___auto__1,
+            exported l_Std_TreeMap_toList__roo___auto__1,
+        ];
+    }
     "Std.Data.TreeSet.Basic" {
         imports ["Std.Data.TreeMap.Basic"];
         meta_steps [
             exported l_Std_TreeSet___auto__1,
             exported l_Std_TreeSet_ofList___auto__1,
             exported l_Std_TreeSet_ofArray___auto__1,
+        ];
+    }
+    "Std.Data.TreeSet.Raw.Basic" {
+        imports ["Std.Data.TreeMap.Raw.Basic", "Std.Data.TreeSet.Basic"];
+        meta_steps [
+            exported l_Std_TreeSet_Raw___auto__1,
+            exported l_Std_TreeSet_Raw_ofList___auto__1,
+            exported l_Std_TreeSet_Raw_ofArray___auto__1,
+        ];
+    }
+    "Std.Data.TreeSet.Raw.Slice" {
+        imports ["Std.Data.TreeMap.Raw.Slice", "Std.Data.TreeSet.Raw.Basic"];
+        meta_steps [
+            exported l_Std_TreeSet_Raw_instSliceableRiiSlice___auto__1,
+            exported l_Std_TreeSet_Raw_toList__rii___auto__1,
+            exported l_Std_TreeSet_Raw_instSliceableRicSlice___auto__1,
+            exported l_Std_TreeSet_Raw_toList__ric___auto__1,
+            exported l_Std_TreeSet_Raw_instSliceableRioSlice___auto__1,
+            exported l_Std_TreeSet_Raw_toList__rio___auto__1,
+            exported l_Std_TreeSet_Raw_instSliceableRciSlice___auto__1,
+            exported l_Std_TreeSet_Raw_toList__rci___auto__1,
+            exported l_Std_TreeSet_Raw_instSliceableRcoSlice___auto__1,
+            exported l_Std_TreeSet_Raw_toList__rco___auto__1,
+            exported l_Std_TreeSet_Raw_instSliceableRccSlice___auto__1,
+            exported l_Std_TreeSet_Raw_toList__rcc___auto__1,
+            exported l_Std_TreeSet_Raw_instSliceableRoiSlice___auto__1,
+            exported l_Std_TreeSet_Raw_toList__roi___auto__1,
+            exported l_Std_TreeSet_Raw_instSliceableRocSlice___auto__1,
+            exported l_Std_TreeSet_Raw_toList__roc___auto__1,
+            exported l_Std_TreeSet_Raw_instSliceableRooSlice___auto__1,
+            exported l_Std_TreeSet_Raw_toList__roo___auto__1,
+        ];
+    }
+    "Std.Data.TreeSet.Slice" {
+        imports ["Std.Data.TreeSet.Raw.Slice"];
+        meta_steps [
+            exported l_Std_TreeSet_instSliceableRiiSlice___auto__1,
+            exported l_Std_TreeSet_toList__rii___auto__1,
+            exported l_Std_TreeSet_instSliceableRicSlice___auto__1,
+            exported l_Std_TreeSet_toList__ric___auto__1,
+            exported l_Std_TreeSet_instSliceableRioSlice___auto__1,
+            exported l_Std_TreeSet_toList__rio___auto__1,
+            exported l_Std_TreeSet_instSliceableRciSlice___auto__1,
+            exported l_Std_TreeSet_toList__rci___auto__1,
+            exported l_Std_TreeSet_instSliceableRcoSlice___auto__1,
+            exported l_Std_TreeSet_toList__rco___auto__1,
+            exported l_Std_TreeSet_instSliceableRccSlice___auto__1,
+            exported l_Std_TreeSet_toList__rcc___auto__1,
+            exported l_Std_TreeSet_instSliceableRoiSlice___auto__1,
+            exported l_Std_TreeSet_toList__roi___auto__1,
+            exported l_Std_TreeSet_instSliceableRocSlice___auto__1,
+            exported l_Std_TreeSet_toList__roc___auto__1,
+            exported l_Std_TreeSet_instSliceableRooSlice___auto__1,
+            exported l_Std_TreeSet_toList__roo___auto__1,
+        ];
+    }
+    "Std.Do.SPred.SVal" {
+        imports ["Init.Grind.Tactics"];
+        runtime ["Init.Notation", "Init.Core", "Init.Grind.Attr"];
+        steps [exported l_Std_Do_SVal_instInhabitedStateTupleNil];
+    }
+    "Std.Do.Triple.SpecLemmas" {
+        imports [
+            "Init.Control.Lawful.Basic",
+            "Init.Control.StateRef",
+            "Std.Do.SPred.SVal",
+            "Init.TacticsExtra",
+            "Init.WFExtrinsicFix",
+            "Init.Data.List.Control",
+            "Init.Data.Array.Lemmas",
+            "Init.Data.Range.Basic",
+            "Init.Data.Nat.Div.Lemmas",
+            "Init.Data.Array.Subarray",
+            "Init.Data.Range.Polymorphic.Fin",
+            "Init.Data.Range.Polymorphic.Char",
+            "Init.Data.Range.Polymorphic.UInt",
+            "Init.Data.Range.Polymorphic.SInt",
+            "Init.Data.Vector.Basic",
+            "Init.Data.Array.Subarray.Split",
+            "Init.Internal.Order.Basic",
+        ];
+        meta_steps [
+            exported l_List_Cursor_current___auto__1,
+            exported l_List_Cursor_tail___auto__1,
         ];
     }
     "Std.Internal.Order.Basic" {
@@ -3550,6 +3844,16 @@ lean_obj::lean_module_init! {
             exported l_Std_Time_TimeZone_instInhabitedZoneRules,
             exported l_Std_Time_TimeZone_ZoneRules_UTC,
         ];
+    }
+    "Std.WP.EStack" {
+        imports [
+            "Init.Internal.Order.Basic",
+            "Std.Internal.Order.OfProp",
+            "Std.Internal.Order.PreservesSup",
+            "Std.Internal.Order.Heyting",
+            "Std.Internal.Order.FrameClosure",
+        ];
+        steps [exported l_Std_WP_EStackEnd_mk];
     }
     "Std.WP.Tactic" {
         imports ["Init.Grind.Interactive", "Init.NotationExtra"];
