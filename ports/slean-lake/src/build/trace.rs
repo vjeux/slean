@@ -4,12 +4,13 @@
 //! type-class closures, are the original's (export!'s forwarders and aliases).
 //!
 //! `Hash` is a `UInt64`; `MTime` is `IO.FS.SystemTime`; a `BuildTrace` is a structure with the
-//! object fields `caption`, `inputs`, `mtime` and the scalar `hash`. Lake code is not under a
-//! heartbeat budget.
+//! object fields `caption`, `inputs`, `mtime` and the scalar `hash`. Since v4.37 `inputs` is a
+//! `List`, stored in reverse order so that `mix` is O(1) (`serializeInputs` restores mix order).
+//! Lake code is not under a heartbeat budget.
 
 #![forbid(unsafe_code)]
 
-use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_obj::{LString, Nat, Obj, Value};
 use lean_types::containers::{BoxedApi, OptionApi};
 use lean_types::init::prelude::{Except, ExceptApi};
 use lean_types::init::system::file_path::FilePath;
@@ -262,6 +263,11 @@ pub(crate) fn trace(caption: LString, inputs: Obj, hash: u64, mtime: Obj) -> Obj
         .finish()
 }
 
+/// The `inputs` of a trace with none: `[]` (v4.37's `List`).
+pub(crate) fn no_inputs() -> Obj {
+    Obj::boxed(0)
+}
+
 /// A trace's fields: caption, inputs, mtime and hash.
 pub(crate) fn fields(t: &Obj) -> (&Obj, &Obj, &Obj, u64) {
     let c = t.ctor().expect("a BuildTrace is a structure");
@@ -281,13 +287,13 @@ pub fn with_caption(caption: LString, t: Obj) -> Obj {
     trace(caption, inputs.clone(), hash, mtime.clone())
 }
 
-/// `Lake.BuildTrace.withoutInputs`.
+/// `Lake.BuildTrace.withoutInputs`: `{self with inputs := []}`.
 #[lean_obj::lean_export("Lake.BuildTrace.withoutInputs")]
 pub fn without_inputs(t: Obj) -> Obj {
     let (caption, _, mtime, hash) = fields(&t);
     trace(
         LString::cast_ref(caption).clone(),
-        LArray::<Obj>::new().into_obj(),
+        no_inputs(),
         hash,
         mtime.clone(),
     )
@@ -296,24 +302,19 @@ pub fn without_inputs(t: Obj) -> Obj {
 /// `Lake.BuildTrace.ofHash`.
 #[lean_obj::lean_export("Lake.BuildTrace.ofHash", boxed)]
 pub fn of_hash(hash: u64, caption: LString) -> Obj {
-    trace(caption, LArray::<Obj>::new().into_obj(), hash, mtime_zero())
+    trace(caption, no_inputs(), hash, mtime_zero())
 }
 
 /// `Lake.BuildTrace.ofMTime`.
 #[lean_obj::lean_export("Lake.BuildTrace.ofMTime")]
 pub fn of_m_time(mtime: SystemTime, caption: LString) -> Obj {
-    trace(
-        caption,
-        LArray::<Obj>::new().into_obj(),
-        NIL,
-        mtime.into_obj(),
-    )
+    trace(caption, no_inputs(), NIL, mtime.into_obj())
 }
 
 /// `Lake.BuildTrace.nil`.
 #[lean_obj::lean_export("Lake.BuildTrace.nil")]
 pub fn build_trace_nil(caption: LString) -> Obj {
-    trace(caption, LArray::<Obj>::new().into_obj(), NIL, mtime_zero())
+    trace(caption, no_inputs(), NIL, mtime_zero())
 }
 
 /// `MTime`'s `compare` (`SystemTime`'s derived `Ord`: seconds, then nanoseconds).
@@ -323,24 +324,24 @@ fn mtime_cmp(a: &Obj, b: &Obj) -> std::cmp::Ordering {
     a.sec().cmp(b.sec()).then(a.nsec().cmp(&b.nsec()))
 }
 
-/// `Lake.BuildTrace.mix t1 t2`: `t1`'s caption, `t1.inputs.push t2`, mixed hashes and the later
-/// time (`max` = `maxOfLe`: `if a ≤ b then b else a`).
+/// `Lake.BuildTrace.mix t1 t2` (v4.37): `t1`'s caption, `t2 :: t1.inputs` (the inputs are kept
+/// in reverse), mixed hashes and the later time (`max`: `t1`'s if it compares greater, else
+/// `t2`'s).
 #[lean_obj::lean_export("Lake.BuildTrace.mix")]
 pub fn build_trace_mix(t1: Obj, t2: Obj) -> Obj {
     let (_, _, m1, h1) = fields(&t1);
     let (_, _, m2, h2) = fields(&t2);
-    let mtime = if mtime_cmp(m1, m2).is_le() {
-        m2.clone()
-    } else {
+    let mtime = if mtime_cmp(m1, m2).is_gt() {
         m1.clone()
+    } else {
+        m2.clone()
     };
     let hash = mix(h1, h2);
-    // In place when `t1` is exclusive, as Lean's compiled `mix` reuses its cell: a push on a
-    // shared `inputs` copies the whole array, which made a fold of traces quadratic.
+    // In place when `t1` is exclusive, as Lean's compiled `mix` reuses its cell.
     let mut t = t1;
     let mut m = t.make_mut().expect("a BuildTrace is a structure");
-    let inputs = LArray::<Obj>::from_obj(m.take(1));
-    m.set(1, inputs.push(t2).into_obj());
+    let inputs = m.take(1);
+    m.set(1, Obj::new_ctor(1, [t2, inputs], 0).finish());
     m.set(2, mtime);
     m.set_u64(0, hash);
     drop(m);
@@ -362,36 +363,34 @@ pub fn of_bytes(bytes: &[u8]) -> u64 {
 mod tests {
     use super::*;
 
-    /// spec 031 FR21: mixing into an exclusive trace grows its `inputs` in place, as Lean's compiled
-    /// `BuildTrace.mix` does (a copy per push made a fold over a module's imports quadratic: 361M
-    /// elements copied in one Mathlib no-op); a shared trace is left as it was.
+    /// spec 031 FR21: mixing into an exclusive trace updates its cell in place, as Lean's compiled
+    /// `BuildTrace.mix` does, and since v4.37 conses the mixed trace onto `inputs` (kept in reverse
+    /// mix order), the old list reused as the tail; a shared trace is left as it was.
     #[test]
     fn mixing_into_an_exclusive_trace_reuses_its_inputs() {
-        let leaf = |h: u64| {
-            trace(
-                LString::new("leaf"),
-                LArray::<Obj>::new().into_obj(),
-                h,
-                mtime_zero(),
-            )
+        use lean_types::containers::ListApi;
+        let leaf = |h: u64| trace(LString::new("leaf"), no_inputs(), h, mtime_zero());
+        let hashes = |t: &Obj| -> Vec<u64> {
+            lean_types::List::<Obj>::cast_ref(fields(t).1)
+                .iter()
+                .map(|i| fields(i).3)
+                .collect()
         };
-        let t1 = trace(
-            LString::new("t1"),
-            LArray::<Obj>::with_capacity(8).into_obj(),
-            1,
-            mtime_zero(),
-        );
-        let inputs_addr = fields(&t1).1.addr();
-        let t = build_trace_mix(build_trace_mix(t1, leaf(2)), leaf(3));
-        let (caption, inputs, _, _) = fields(&t);
-        assert_eq!(inputs.addr(), inputs_addr, "the same array, grown in place");
-        assert_eq!(LArray::<Obj>::cast_ref(inputs).len(), 2);
-        assert_eq!(LString::cast_ref(caption).as_str(), "t1");
-        // A shared trace keeps its inputs: the mix gets a copy.
+        let t1 = trace(LString::new("t1"), no_inputs(), 1, mtime_zero());
+        let cell = t1.addr();
+        let t = build_trace_mix(t1, leaf(2));
+        let inputs = fields(&t).1.addr();
+        let t = build_trace_mix(t, leaf(3));
+        assert_eq!(t.addr(), cell, "the same cell, updated in place");
+        let tail = fields(&t).1.ctor().expect("a cons").field(1).addr();
+        assert_eq!(tail, inputs, "the old inputs, the new list's tail");
+        assert_eq!(hashes(&t), [3, 2], "the inputs, latest first");
+        assert_eq!(LString::cast_ref(fields(&t).0).as_str(), "t1");
+        // A shared trace keeps its inputs: the mix gets a copy of the cell.
         let kept = t.clone();
         let mixed = build_trace_mix(t, leaf(4));
-        assert_eq!(LArray::<Obj>::cast_ref(fields(&kept).1).len(), 2);
-        assert_eq!(LArray::<Obj>::cast_ref(fields(&mixed).1).len(), 3);
+        assert_eq!(hashes(&kept), [3, 2]);
+        assert_eq!(hashes(&mixed), [4, 3, 2]);
         assert_eq!(fields(&mixed).3, mix(fields(&kept).3, 4));
     }
 

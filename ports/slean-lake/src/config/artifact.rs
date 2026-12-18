@@ -8,7 +8,7 @@
 #![forbid(unsafe_code)]
 
 use crate::build::trace;
-use lean_obj::{LArray, LString, Obj, Value};
+use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{Except, ExceptApi};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
 
@@ -90,14 +90,15 @@ pub fn use_local_file(path: FilePath, a: Obj) -> Obj {
     artifact([d, path.into_obj(), name.into_obj(), m])
 }
 
-/// `Lake.Artifact.trace`: the name as caption, the content hash and the modification time.
+/// `Lake.Artifact.trace`: the name as caption, no inputs (v4.37's `[]`), the content hash and
+/// the modification time.
 #[lean_obj::lean_export("Lake.Artifact.trace", boxed)]
 pub fn artifact_trace(a: &Obj) -> Obj {
     let [d, _, name, mtime] = artifact_fields(a);
     let (hash, _) = descr_fields(d);
     trace::trace(
         LString::cast_ref(name).clone(),
-        LArray::<Obj>::new().into_obj(),
+        trace::no_inputs(),
         hash,
         mtime.clone(),
     )

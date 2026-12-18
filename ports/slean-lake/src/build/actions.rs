@@ -586,7 +586,7 @@ pub(crate) fn libtool_static(lib: FilePath, o_files: &LArray<FilePath>, log: Obj
             ],
             vec![],
         );
-        let r = crate::util::proc::proc(args, false, &lean_types::Option::none(), log.take());
+        let r = crate::util::proc::proc(args, false, lean_types::Option::none(), log.take());
         let c = r.ctor().expect("an EResult");
         *log = Log::of(c.field(1).clone());
         if c.tag() == 0 {

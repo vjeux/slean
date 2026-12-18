@@ -172,16 +172,34 @@ fn remove_all(files: &[FilePath]) -> Result<(), IoError> {
     Ok(())
 }
 
-/// `Lake.Module.clearIROutputArtifacts`: the `.ltar`, `.ir.sig`, `.ir` and `.c` removed.
+/// `try x catch e => error s!"{msg}: {e}" finally f` (`IO`'s `tryFinally`): `f` runs either way,
+/// and its error, if any, wins over `x`'s.
+fn wrap_finally(
+    r: Result<(), IoError>,
+    msg: &str,
+    f: impl FnOnce() -> Result<(), IoError>,
+) -> Result<(), IoError> {
+    let r = wrap(r, msg);
+    f()?;
+    r
+}
+
+/// `Lake.Module.clearIROutputArtifacts`: the `.ltar`, `.ir.sig`, `.ir` and `.c` removed; v4.37
+/// then (`finally`) clears their hashes (`clearIROutputHashes`), ordered as in
+/// `clearOutputArtifacts`.
 #[lean_obj::lean_export("Lake.Module.clearIROutputArtifacts", io, boxed)]
 pub fn clear_ir_output_artifacts(m: Obj) -> Result<(), IoError> {
     let files = [
         md::module_ltar_file(m.clone()),
         md::ir_sig_file(m.clone()),
         md::ir_file(m.clone()),
-        md::c_file(m),
+        md::c_file(m.clone()),
     ];
-    wrap(remove_all(&files), "failed to remove IR output artifacts")
+    wrap_finally(
+        remove_all(&files),
+        "failed to remove IR output artifacts",
+        || clear_ir_output_hashes(m),
+    )
 }
 
 fn clear_hashes(files: Vec<FilePath>) -> Result<(), IoError> {
@@ -191,9 +209,9 @@ fn clear_hashes(files: Vec<FilePath>) -> Result<(), IoError> {
     Ok(())
 }
 
-fn all_outputs(m: &Obj) -> Vec<FilePath> {
+/// The outputs but the `.ltar`: the oleans, ilean, IR, C and bitcode.
+fn core_outputs(m: &Obj) -> Vec<FilePath> {
     vec![
-        md::module_ltar_file(m.clone()),
         md::olean_file(m.clone()),
         md::olean_server_file(m.clone()),
         md::olean_private_file(m.clone()),
@@ -205,13 +223,31 @@ fn all_outputs(m: &Obj) -> Vec<FilePath> {
     ]
 }
 
-/// `Lake.Module.clearOutputHashes`: every output's `.hash` file removed.
+fn all_outputs(m: &Obj) -> Vec<FilePath> {
+    let mut files = vec![md::module_ltar_file(m.clone())];
+    files.extend(core_outputs(m));
+    files
+}
+
+/// `Lake.Module.clearOutputHashesCore` (new in v4.37): every output's `.hash` file removed but the
+/// `.ltar`'s.
+#[lean_obj::lean_export("Lake.Module.clearOutputHashesCore", io, boxed)]
+pub fn clear_output_hashes_core(m: Obj) -> Result<(), IoError> {
+    wrap(
+        clear_hashes(core_outputs(&m)),
+        "failed to remove output hashes",
+    )
+}
+
+/// `Lake.Module.clearOutputHashes`: every output's `.hash` file removed, the `.ltar`'s first
+/// (v4.37: its own error, "failed to remove ltar hash"), then the rest (`clearOutputHashesCore`).
 #[lean_obj::lean_export("Lake.Module.clearOutputHashes", io, boxed)]
 pub fn clear_output_hashes(m: Obj) -> Result<(), IoError> {
     wrap(
-        clear_hashes(all_outputs(&m)),
-        "failed to remove output hashes",
-    )
+        crate::build::common::clear_file_hash(md::module_ltar_file(m.clone())),
+        "failed to remove ltar hash",
+    )?;
+    clear_output_hashes_core(m)
 }
 
 /// `Lake.Module.clearIROutputHashes`: the IR outputs' `.hash` files removed.
@@ -461,15 +497,21 @@ pub fn add_import(
 }
 
 /// `Lake.Module.clearOutputArtifacts mod`: every output file removed (the archive, oleans,
-/// ilean, IR, C and bitcode), else "failed to remove output artifacts: <error>". Also the module's
-/// own `.slean`, which a native build writes in place of its `.olean` files (spec 017 FR45): a
-/// rebuild that fails leaves none, as Lake's leaves no `.olean` (tests/pkg/ver_clash kept phase 1's
-/// `.slean` of a module whose phase-2 rebuild failed).
+/// ilean, IR, C and bitcode), else "failed to remove output artifacts: <error>"; v4.37 then
+/// (`finally`) clears their hashes (`clearOutputHashes`), after the artifacts so that a racing
+/// process does not recreate them in between. Also the module's own `.slean`, which a native build
+/// writes in place of its `.olean` files (spec 017 FR45): a rebuild that fails leaves none, as
+/// Lake's leaves no `.olean` (tests/pkg/ver_clash kept phase 1's `.slean` of a module whose
+/// phase-2 rebuild failed).
 #[lean_obj::lean_export("Lake.Module.clearOutputArtifacts", io, boxed)]
 pub fn clear_output_artifacts(m: Obj) -> Result<(), IoError> {
     let mut files = all_outputs(&m);
     files.push(crate::build::native_slean::output_file(&md::olean_file(
         m.clone(),
     )));
-    wrap(remove_all(&files), "failed to remove output artifacts")
+    wrap_finally(
+        remove_all(&files),
+        "failed to remove output artifacts",
+        || clear_output_hashes(m),
+    )
 }

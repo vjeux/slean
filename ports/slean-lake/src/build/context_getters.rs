@@ -118,6 +118,13 @@ pub fn get_macosx_deployment_target_q(functor: impl Value, inst: Obj) -> Obj {
     config_map(functor, inst, proj(4))
 }
 
+/// `Lake.getMaxRevs` (new in v4.37): the build configuration's `maxRevs`, its sixth object field.
+#[lean_obj::lean_export("Lake.getMaxRevs._redArg", types(x0 = "lean_obj::Obj"))]
+#[lean_obj::lean_export("Lake.getMaxRevs", erased = [0], types(x1 = "lean_types::init::prelude::Functor<lean_obj::Obj>"))]
+pub fn get_max_revs(functor: impl Value, inst: Obj) -> Obj {
+    config_map(functor, inst, proj(5))
+}
+
 /// `Lake.instMonadLiftLakeMBuildTOfPure` (`[Pure m]`, the `pure` closure): `monadLift x` reads
 /// the build context and runs the `LakeM` action on its `Lake.Context` (field 1), returning
 /// its result through `pure`.

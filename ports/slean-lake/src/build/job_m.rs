@@ -14,9 +14,9 @@ use lean_obj::closure::Closure;
 use lean_obj::{Nat, Obj, Value};
 use lean_types::Option as LOption;
 
-/// The build store `JobM` functions take.
-pub(crate) type Store = lean_types::init::system::st::Ref<
-    Obj,
+/// The build store `JobM` functions take: a `BuildStoreRef`, the store's `Std.Mutex` (v4.37,
+/// `Lake.Build.Store`).
+pub(crate) type Store = lean_types::lean_std::sync::mutex::Mutex<
     lean_types::lean_std::data::d_tree_map::basic::DTreeMap<Obj, Obj>,
 >;
 

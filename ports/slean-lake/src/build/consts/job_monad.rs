@@ -190,7 +190,8 @@ lean_obj::import! {
 
 // ----- `Alternative JobM` (`ELog.alternative`) and `MonadStateOf JobState JobM`, built from the
 // transformers' instance functions over JobM's stack: `EquipT (ReaderT CurrPackage (ReaderT
-// CallStack (StateRefT' BuildStore (ReaderT BuildContext (EStateT Log.Pos JobState BaseIO)))))`.
+// CallStack (BuildStoreT (ReaderT BuildContext (EStateT Log.Pos JobState BaseIO)))))`, v4.37's
+// `BuildStoreT` being `ReaderT BuildStoreRef`.
 
 lean_obj::global! {
     /// `instMonadBaseIO`.
@@ -200,7 +201,6 @@ lean_obj::global! {
 lean_obj::import! {
     fn estate_t_inst_monad(m: Obj) -> Obj = "l_Lake_EStateT_instMonad___redArg";
     fn reader_t_inst_monad(m: Obj) -> Obj = "l_ReaderT_instMonad___redArg";
-    fn state_ref_t_inst_monad(m: Obj) -> Obj = "l_StateRefT_x27_instMonad___redArg";
     fn equip_t_inst_monad(m: Obj) -> Obj = "l_Lake_EquipT_instMonad___redArg";
     fn estate_t_monad_state_of_pure(pure: Obj) -> Obj = "l_Lake_EStateT_instMonadStateOfOfPure___redArg";
     fn monad_state_of_lift(lift: Obj, inst: Obj) -> Obj = "l_instMonadStateOfOfMonadLift___redArg";
@@ -208,8 +208,6 @@ lean_obj::import! {
     pap fn base_io_pure_pap() -> Closure = "l_instMonadBaseIO___aux__5___boxed" / 3;
     /// `ReaderT`'s `MonadLift`.
     pap fn reader_t_lift_pap() -> Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
-    /// `StateRefT'.lift` (over the erased types).
-    pap fn state_ref_t_lift_pap(a: Obj, b: Obj, c: Obj) -> Closure = "l_StateRefT_x27_lift___boxed" / 6;
     /// `EquipT.lift` (over the erased types).
     pap fn equip_t_lift_pap(a: Obj, b: Obj) -> Closure = "l_Lake_EquipT_lift___boxed" / 5;
     pap fn alternative_failure_lam_0_pap() -> Closure = "l_Lake_instAlternativeJobM___lam__0___boxed" / 8;
@@ -276,12 +274,12 @@ pub fn alternative_or_else_lam_1(
     Closure::cast_ref(&y).apply(args)
 }
 
-/// JobM's `Monad`: `EStateT`'s over `BaseIO`, then `ReaderT`, `StateRefT'`, `ReaderT`, `ReaderT`
-/// and `EquipT`.
+/// JobM's `Monad`: `EStateT`'s over `BaseIO`, then `ReaderT` (the build context), `ReaderT`
+/// (v4.37's `BuildStoreT`), `ReaderT`, `ReaderT` and `EquipT`.
 fn job_m_monad() -> Obj {
     let m = estate_t_inst_monad(INST_MONAD_BASE_IO.get().clone());
     equip_t_inst_monad(reader_t_inst_monad(reader_t_inst_monad(
-        state_ref_t_inst_monad(reader_t_inst_monad(m)),
+        reader_t_inst_monad(reader_t_inst_monad(m)),
     )))
 }
 
@@ -297,14 +295,15 @@ pub fn inst_alternative_job_m() -> Obj {
     Obj::new_ctor(0, [app, failure, or_else], 0).finish()
 }
 
-/// `Lake.instMonadStateOfJobStateJobM`: `EStateT`'s state lifted through each layer.
+/// `Lake.instMonadStateOfJobStateJobM`: `EStateT`'s state lifted through each layer (v4.37:
+/// four `ReaderT`s, the store's `BuildStoreT` among them, then `EquipT`).
 #[lean_obj::lean_export("Lake.instMonadStateOfJobStateJobM", module = "Lake.Build.Job.Monad")]
 pub fn inst_monad_state_of_job_state_job_m() -> Obj {
     let b = || Obj::boxed(0);
     let reader = || reader_t_lift_pap().into_obj();
     let s = estate_t_monad_state_of_pure(base_io_pure_pap().into_obj());
     let s = monad_state_of_lift(reader(), s);
-    let s = monad_state_of_lift(state_ref_t_lift_pap(b(), b(), b()).into_obj(), s);
+    let s = monad_state_of_lift(reader(), s);
     let s = monad_state_of_lift(reader(), s);
     let s = monad_state_of_lift(reader(), s);
     monad_state_of_lift(equip_t_lift_pap(b(), b()).into_obj(), s)
@@ -322,9 +321,6 @@ lean_obj::global! {
 
 lean_obj::import! {
     fn reader_t_inst_functor_of_monad(m: Obj) -> Obj = "l_ReaderT_instFunctorOfMonad___redArg";
-    fn alternative_elog_t_of_monad(m: Obj) -> Obj = "l_Lake_instAlternativeELogTOfMonad___redArg";
-    fn reader_t_inst_alternative_of_monad(alt: Obj, m: Obj) -> Obj = "l_ReaderT_instAlternativeOfMonad___redArg";
-    fn state_ref_t_inst_alternative_of_monad(alt: Obj, m: Obj) -> Obj = "l_StateRefT_x27_instAlternativeOfMonad___redArg";
     fn equip_t_inst_functor(f: Obj) -> Obj = "l_Lake_EquipT_instFunctor___redArg";
     fn workspace_of_lake(lake: Obj, functor: Obj) -> Obj = "l_Lake_instMonadWorkspaceOfMonadLakeOfFunctor___redArg";
     fn lake_of_workspace(ws: Obj, functor: Obj) -> Obj = "l_Lake_instMonadLakeOfMonadWorkspaceOfFunctor___redArg";
@@ -336,8 +332,6 @@ lean_obj::import! {
     pap fn lift_lake_m_build_t_pap(pure: Obj, a: Obj, x: Obj) -> Closure = "l_Lake_instMonadLiftLakeMBuildTOfPure___redArg___lam__0" / 4;
     /// `ReaderT`'s `MonadLift` applied to an action.
     pap fn reader_t_lift_of_pap(a: Obj, x: Obj) -> Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
-    /// `StateRefT'.lift x` (over the erased types).
-    pap fn state_ref_t_lift_of_pap(a: Obj, b: Obj, c: Obj, d: Obj, x: Obj) -> Closure = "l_StateRefT_x27_lift___boxed" / 6;
     /// `EquipT.lift x` (over the erased types).
     pap fn equip_t_lift_of_pap(a: Obj, b: Obj, c: Obj, x: Obj) -> Closure = "l_Lake_EquipT_lift___boxed" / 5;
     /// `JobM.runFetchM x`.
@@ -349,21 +343,12 @@ lean_obj::import! {
 pub fn inst_monad_workspace_job_m() -> Obj {
     let b = || Obj::boxed(0);
     let base = INST_MONAD_BASE_IO.get().clone();
-    // `ELogT BaseIO` and the `ReaderT BuildContext` / `StateRefT'` layers above it.
-    let m_elog = estate_t_inst_monad(base.clone());
+    // `ELogT BaseIO` and the `ReaderT BuildContext` / `BuildStoreT` (v4.37: a `ReaderT`) layers
+    // above it.
+    let m_elog = estate_t_inst_monad(base);
     let f_ctx = reader_t_inst_functor_of_monad(m_elog.clone());
-    let alt_ctx =
-        reader_t_inst_alternative_of_monad(alternative_elog_t_of_monad(base), m_elog.clone());
     let m_ctx = reader_t_inst_monad(m_elog);
-    let alt_store = state_ref_t_inst_alternative_of_monad(alt_ctx, m_ctx.clone());
-    let f_store = alt_store
-        .ctor()
-        .expect("an Alternative")
-        .field(0)
-        .ctor()
-        .expect("an Applicative")
-        .field(0)
-        .clone();
+    let f_store = reader_t_inst_functor_of_monad(m_ctx.clone());
     // `LakeM`'s context (`ReaderT Context Id`), lifted into `BuildT` over `ELogT BaseIO`'s `pure`.
     let id = ID_INST_MONAD.get().clone();
     let f_id = reader_t_inst_functor_of_monad(id.clone());
@@ -373,10 +358,10 @@ pub fn inst_monad_workspace_job_m() -> Obj {
     );
     let pure = estate_t_pure_pap(base_io_pure_pap().into_obj()).into_obj();
     let lake = lift_lake_m_build_t_pap(pure, b(), lake_m).into_obj();
-    // Through `StateRefT' BuildStore`.
+    // Through `BuildStoreT`.
     let lake = lake_of_workspace(workspace_of_lake(lake, f_ctx.clone()), f_ctx);
-    let m_store = state_ref_t_inst_monad(m_ctx);
-    let lake = state_ref_t_lift_of_pap(b(), b(), b(), b(), lake).into_obj();
+    let m_store = reader_t_inst_monad(m_ctx);
+    let lake = reader_t_lift_of_pap(b(), lake).into_obj();
     // Through `ReaderT CallStack`.
     let lake = lake_of_workspace(workspace_of_lake(lake, f_store.clone()), f_store);
     let f_stack = reader_t_inst_functor_of_monad(m_store.clone());

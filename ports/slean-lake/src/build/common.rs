@@ -15,7 +15,7 @@ use crate::build::job_m::{BUILD, JobM, REPLAY, REUSE, Store};
 use crate::build::trace;
 use crate::util::elog::{Failed, Log, TRACE};
 use crate::util::io::{
-    copy_file, create_parent_dirs, remove_file_if_exists, write_bin_file_if_new, write_file_if_new,
+    copy_file, create_parent_dirs, remove_file_if_exists, write_bin_file_atomic_if_new,
 };
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -275,13 +275,18 @@ pub fn of_fetch(input_hash: u64, outputs: Json) -> Obj {
     )
 }
 
-fn serialize(inputs: &LArray<Obj>) -> LArray<Prod<LString, Json>> {
-    let v = inputs
-        .iter()
+fn serialize(inputs: &lean_types::List<Obj>) -> LArray<Prod<LString, Json>> {
+    use lean_types::containers::ListApi;
+    // `inputs.foldr (init := #[]) fun trace r => r.push …`: the list is stored in reverse mix order
+    // (v4.37), so pushing from its last element restores mix order.
+    let traces: Vec<&Obj> = inputs.iter().collect();
+    let v = traces
+        .into_iter()
+        .rev()
         .map(|t| {
             let (caption, sub, _, hash) = trace::fields(t);
-            let sub = LArray::<Obj>::cast_ref(sub);
-            let val = if sub.is_empty() {
+            let sub = lean_types::List::<Obj>::cast_ref(sub);
+            let val = if sub.is_nil() {
                 trace::to_json(hash)
             } else {
                 let pairs = serialize(sub)
@@ -296,17 +301,18 @@ fn serialize(inputs: &LArray<Obj>) -> LArray<Prod<LString, Json>> {
     LArray::from_vec(v)
 }
 
-/// `Lake.serializeInputs inputs`: each input's caption with its hash, or its own inputs.
-#[lean_obj::lean_export("_private.Lake.Build.Common.0.Lake.serializeInputs", boxed)]
-pub fn serialize_inputs(inputs: &LArray<Obj>) -> LArray<Prod<LString, Json>> {
-    serialize(inputs)
+/// `Lake.serializeInputs inputs` (v4.37): each input's caption with its hash, or its own inputs,
+/// in mix order (`foldr` over the inputs, which are stored reversed).
+#[lean_obj::lean_export("_private.Lake.Build.Common.0.Lake.serializeInputs")]
+pub fn serialize_inputs(inputs: lean_types::List<Obj>) -> LArray<Prod<LString, Json>> {
+    serialize(&inputs)
 }
 
 /// `Lake.BuildMetadata.ofBuildCore depTrace outputs log`.
-#[lean_obj::lean_export("_private.Lake.Build.Common.0.Lake.BuildMetadata.ofBuildCore", boxed)]
-pub fn of_build_core(dep_trace: &Obj, outputs: Json, log: Obj) -> Obj {
-    let (_, inputs, _, hash) = trace::fields(dep_trace);
-    let inputs = serialize(LArray::cast_ref(inputs)).into_obj();
+#[lean_obj::lean_export("_private.Lake.Build.Common.0.Lake.BuildMetadata.ofBuildCore")]
+pub fn of_build_core(dep_trace: Obj, outputs: Json, log: Obj) -> Obj {
+    let (_, inputs, _, hash) = trace::fields(&dep_trace);
+    let inputs = serialize(lean_types::List::cast_ref(inputs)).into_obj();
     metadata(inputs, LOption::some(outputs), log, hash, false)
 }
 
@@ -748,7 +754,7 @@ pub fn fetch_file_trace(
         let mtime = m.log.io(trace::get_file_m_time(&file))?;
         Ok(trace::trace(
             file.to_string().clone(),
-            empty_array(),
+            trace::no_inputs(),
             hash,
             mtime.into_obj(),
         ))
@@ -797,14 +803,21 @@ pub(crate) fn save_artifact_in(
     set_read_only(file, !text && exe)?;
     if !slean_init::system::init::system::io::path_exists(&cache_file) {
         create_parent_dirs(cache_file.clone())?;
-        // not a Lean exception: the file's text (`Ok`) or its bytes.
+        // not a Lean exception: the file's text (`Ok`) or its bytes. v4.37 writes the cache file
+        // atomically (`writeBinFileAtomicIfNew`, the cache cluster's port in `util::io`), the text's
+        // as its UTF-8 bytes.
         match &contents {
-            Ok(normalized) => write_file_if_new(&cache_file, normalized)?,
+            Ok(normalized) => {
+                let bytes =
+                    lean_types::externs::init::prelude::string_to_byte_array(normalized.clone());
+                write_bin_file_atomic_if_new(cache_file.clone(), &bytes)?
+            }
             Err(bytes) => {
                 if let Err(e) = lean_types::externs::init::system::io::hard_link(file, &cache_file)
                 {
+                    // other functions can race to create the file
                     if !matches!(e.view(), IoErrorView::AlreadyExists { .. }) {
-                        write_bin_file_if_new(&cache_file, bytes)?;
+                        write_bin_file_atomic_if_new(cache_file.clone(), bytes)?;
                     }
                 }
             }
@@ -1148,11 +1161,15 @@ pub(crate) fn build_action_in(
         let exists = slean_init::system::init::system::io::path_exists(trace_file);
         if exists {
             let null = Json::from_obj(Obj::boxed(0));
-            let data = of_build_core(dep_trace, null, LArray::<Obj>::new().into_obj());
+            let data = of_build_core(dep_trace.clone(), null, LArray::<Obj>::new().into_obj());
             m.log.io(write_metadata(no_build_file, data))?;
         }
         return Err(m.log.error("target is out-of-date and needs to be rebuilt"));
     }
+    // v4.37: the trace is deleted before the build, so that a failed build's new outputs are never
+    // associated with the old trace (and its inputs reverted).
+    m.log
+        .io(crate::util::io::remove_file_if_exists(trace_file))?;
     let start = lean_types::externs::init::system::io::mono_ms_now();
     let r = (|| {
         let ini = m.log.pos();
@@ -1161,7 +1178,7 @@ pub(crate) fn build_action_in(
             &m.log.snapshot(),
             Nat::from_u64(ini as u64).into_obj(),
         );
-        let data = of_build_core(dep_trace, to_json(&a), log);
+        let data = of_build_core(dep_trace.clone(), to_json(&a), log);
         m.log.io(write_metadata(trace_file.clone(), data))?;
         m.log
             .io(crate::util::io::remove_file_if_exists(&no_build_file))?;
@@ -1174,13 +1191,14 @@ pub(crate) fn build_action_in(
 }
 
 /// `Lake.buildAction depTrace traceFile build action`: `build` run as the action, its trace (the
-/// input trace, the output's JSON and the log it added) saved to `traceFile`; with `--no-build`,
-/// the error that the target needs a rebuild instead (and a `.nobuild` trace, if one existed).
+/// input trace, the output's JSON and the log it added) saved to `traceFile`, which v4.37 deletes
+/// before the build; with `--no-build`, the error that the target needs a rebuild instead (and a
+/// `.nobuild` trace, if one existed).
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export("Lake.buildAction", erased = [0], world, boxed, red_arg(x1, x2 borrowed, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lake.buildAction", erased = [0], world, boxed, red_arg(x1, x2, x3, x4, x5, x6, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11, void), red_arg_boxed)]
 pub fn build_action(
     to_output_json: Obj,
-    dep_trace: &Obj,
+    dep_trace: Obj,
     trace_file: FilePath,
     build: Obj,
     action: u8,
@@ -1194,7 +1212,7 @@ pub fn build_action(
     let mut m = JobM::of(&fetch, pkg, stack, store, ctx, state);
     let f = lean_obj::closure::Closure::cast_ref(&to_output_json).clone();
     let to_json = move |a: &Obj| Json::from_obj(f.apply1(a.clone()));
-    let r = build_action_in(&mut m, &to_json, dep_trace, &trace_file, &build, action);
+    let r = build_action_in(&mut m, &to_json, &dep_trace, &trace_file, &build, action);
     m.finish(r)
 }
 
@@ -1237,7 +1255,7 @@ pub fn build_unless_up_to_date_q(
     ce: Obj,
     gm: Obj,
     info: Obj,
-    dep_trace: &Obj,
+    dep_trace: Obj,
     trace_file: FilePath,
     build: Obj,
     action: u8,
@@ -1255,7 +1273,7 @@ pub fn build_unless_up_to_date_q(
         &ce,
         &gm,
         &info,
-        dep_trace,
+        &dep_trace,
         &trace_file,
         &build,
         action,
@@ -1272,7 +1290,7 @@ pub fn build_unless_up_to_date(
     ce: Obj,
     gm: Obj,
     info: Obj,
-    dep_trace: &Obj,
+    dep_trace: Obj,
     trace_file: FilePath,
     build: Obj,
     action: u8,
@@ -1290,7 +1308,7 @@ pub fn build_unless_up_to_date(
         &ce,
         &gm,
         &info,
-        dep_trace,
+        &dep_trace,
         &trace_file,
         &build,
         action,
@@ -1378,7 +1396,7 @@ pub(crate) fn build_file_prime_in(
         let mtime = m.log.io(trace::get_file_m_time(&file))?;
         m.set_trace(trace::trace(
             file.to_string().clone(),
-            empty_array(),
+            trace::no_inputs(),
             hash,
             mtime.into_obj(),
         ));
@@ -1881,12 +1899,12 @@ fn build_artifact_in(
     let old = SystemTime::cast_ref(trace::fields(&dep_trace).2).clone();
     let (ce, gm) = file_instances();
     let file_obj = file.clone().into_obj();
-    // `doBuild`: the build action that removes the file, builds it, clears its cached hash and
-    // trace file, then computes its artifact.
+    // `doBuild`: the build action that removes the file, builds it and clears its cached hash, then
+    // computes its artifact (v4.37: the trace file is removed by `buildAction` itself, before the
+    // build).
     let do_build = |m: &mut JobM<'_>| -> Result<Obj, Failed> {
         let f = lean_obj::Shared::new(file.clone());
         let b = lean_obj::Shared::new(build.clone());
-        let tf = lean_obj::Shared::new(trace_file.clone());
         let e = lean_obj::Shared::new(ext.clone());
         let body = Closure::from_fn(7, move |args| {
             let pkg = LOption::<Obj>::cast_ref(&args[1]);
@@ -1896,7 +1914,6 @@ fn build_artifact_in(
                 m.log.io(crate::util::io::remove_file_if_exists(f.get()))?;
                 m.run(b.get())?;
                 m.log.io(clear_file_hash(f.get().clone()))?;
-                m.log.io(crate::util::io::remove_file_if_exists(tf.get()))?;
                 compute_artifact_in(&mut m, f.get(), e.get(), text)
             })();
             m.finish(r)
@@ -3131,8 +3148,8 @@ pub(crate) fn st_ref_put_pub(r: &Obj, a: Obj) -> Obj {
 // ----- Generic helpers (`[ToJson α]`, `[Functor m] [MonadBuild m]`) and deprecated aliases.
 
 /// `Lake.BuildMetadata.ofBuild depTrace outputs log` (with the `ToJson` instance's function).
-#[lean_obj::lean_export("Lake.BuildMetadata.ofBuild", erased = [0], boxed, types(x1 = "lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>"))]
-pub fn of_build(to_json: impl Value, dep_trace: &Obj, outputs: Obj, log: Obj) -> Obj {
+#[lean_obj::lean_export("Lake.BuildMetadata.ofBuild", erased = [0], types(x1 = "lean_types::lean::data::json::from_to_json::basic::ToJson<lean_obj::Obj>"))]
+pub fn of_build(to_json: impl Value, dep_trace: Obj, outputs: Obj, log: Obj) -> Obj {
     let j = Json::from_obj(lean_obj::closure::Closure::cast_ref(to_json.as_obj()).apply1(outputs));
     of_build_core(dep_trace, j, log)
 }
@@ -3143,7 +3160,7 @@ pub fn of_build(to_json: impl Value, dep_trace: &Obj, outputs: Obj, log: Obj) ->
 pub fn write_build_trace(
     to_json: impl Value,
     path: FilePath,
-    dep_trace: &Obj,
+    dep_trace: Obj,
     outputs: Obj,
     log: Obj,
 ) -> Result<(), IoError> {
@@ -3259,7 +3276,7 @@ pub fn cache_artifact_m(
     boxed,
     types(
         x2 = "&lean_types::Option<lean_obj::Obj>",
-        x4 = "&lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>"
+        x4 = "&lean_types::lean_std::sync::mutex::Mutex<lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>"
     )
 )]
 pub fn replay_if_up_to_date_replay(

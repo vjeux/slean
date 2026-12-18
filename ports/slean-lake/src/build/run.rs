@@ -814,7 +814,7 @@ fn lean_include_dir_of(pkg: &Obj) -> Obj {
             Ok((hash, mtime)) => {
                 let t = crate::build::trace::trace(
                     path.to_string().clone(),
-                    LArray::<Obj>::new().into_obj(),
+                    crate::build::trace::no_inputs(),
                     hash,
                     mtime.into_obj(),
                 );
@@ -929,7 +929,9 @@ pub fn start_build(bctx: &Obj, build: Obj, caption: LString) -> Obj {
         Obj::new_ctor(c.tag(), [c.field(0).clone(), st], 0).finish()
     })
     .into_obj();
-    let store = st_mk_ref_c(Obj::boxed(1));
+    // v4.37: a fresh `BuildStoreRef` (`RecBuildT.run'`'s `BuildStoreRef.new {}`); the store read
+    // back after starting the job is discarded.
+    let store = crate::build::store::build_store_ref_new(crate::build::store::build_store_empty());
     crate::build::job_monad::job_async(
         Obj::boxed(0),
         act,
@@ -938,7 +940,7 @@ pub fn start_build(bctx: &Obj, build: Obj, caption: LString) -> Obj {
         fetch,
         &LOption::none(),
         &Obj::boxed(0),
-        crate::build::job_m::Store::cast_ref(&store),
+        &store,
         bctx,
         &crate::build::trace::build_trace_nil(LString::new("<nil>")),
     )
@@ -1128,6 +1130,8 @@ pub(crate) fn no_build_config() -> Obj {
         .u8(1, 1)
         .u8(2, 0)
         .finish();
+    // `[toLogConfig, outputsFile?, outputsIdx, leanOptOverrides, macosxDeploymentTarget?,
+    // maxRevs]` (v4.37's sixth object field, default 100) and the six bytes.
     Obj::new_ctor(
         0,
         [
@@ -1136,6 +1140,7 @@ pub(crate) fn no_build_config() -> Obj {
             Obj::boxed(0),
             Obj::boxed(1),
             Obj::boxed(0),
+            Nat::from_u64(100).into_obj(),
         ],
         6,
     )

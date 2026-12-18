@@ -134,7 +134,7 @@ pub fn build_unless_up_to_date(
     ce: Obj,
     gm: Obj,
     info: Obj,
-    dep_trace: &Obj,
+    dep_trace: Obj,
     trace_file: Obj,
     build: Obj,
     action: u8,
@@ -171,7 +171,7 @@ pub fn build_unless_up_to_date_q(
     ce: Obj,
     gm: Obj,
     info: Obj,
-    dep_trace: &Obj,
+    dep_trace: Obj,
     trace_file: Obj,
     build: Obj,
     action: u8,
@@ -694,14 +694,14 @@ pub fn job_trace_root(a: Obj, caption: Obj) -> Obj {
 }
 
 /// `Lake.BuildMetadata.ofBuild._redArg`.
-#[lean_obj::lean_export("Lake.BuildMetadata.ofBuild._redArg", boxed)]
-pub fn of_build(to_json: Obj, dep_trace: &Obj, outputs: Obj, log: Obj) -> Obj {
+#[lean_obj::lean_export("Lake.BuildMetadata.ofBuild._redArg")]
+pub fn of_build(to_json: Obj, dep_trace: Obj, outputs: Obj, log: Obj) -> Obj {
     common::of_build(to_json, dep_trace, outputs, log)
 }
 
 /// `Lake.writeBuildTrace._redArg`.
 #[lean_obj::lean_export("Lake.writeBuildTrace._redArg", world, boxed)]
-pub fn write_build_trace(to_json: Obj, path: Obj, dep_trace: &Obj, outputs: Obj, log: Obj) -> Obj {
+pub fn write_build_trace(to_json: Obj, path: Obj, dep_trace: Obj, outputs: Obj, log: Obj) -> Obj {
     let r = common::write_build_trace(to_json, FilePath::from_obj(path), dep_trace, outputs, log);
     lean_obj::closure::est_out(r.map(|()| Obj::boxed(0)).map_err(|e| e.into_obj()))
 }
@@ -802,11 +802,6 @@ pub fn package_after_build_cache_sync(
         ctx,
         log,
     )
-}
-
-/// `Lake.BuildStore.collectSharedExternLibs._redArg`.
-pub fn collect_shared_extern_libs(st: Obj) -> Obj {
-    crate::build::store::collect_shared_extern_libs(Value::from_obj(st)).into_obj()
 }
 
 /// `Lake.BuildTrace.compute._redArg` (the raw `IO` result).

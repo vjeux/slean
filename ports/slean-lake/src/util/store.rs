@@ -1,4 +1,5 @@
-//! Port of Lake's `Lake.Util.Store` (`src/lake/Lake/Util/Store.lean`): `fetchOrCreate`, over a
+//! Port of Lake's `Lake.Util.Store` (`src/lake/Lake/Util/Store.lean`, v4.37):
+//! `fetchOrCreateNonatomic` (and its deprecated abbreviation `fetchOrCreate`), over a
 //! `MonadStore1Of key α m` instance (`fetch?`, `store`).
 
 #![forbid(unsafe_code)]
@@ -14,16 +15,21 @@ fn app(f: &Obj, args: Vec<Obj>) -> Obj {
     Closure::cast_ref(f).apply(args)
 }
 
-// v4.37 made `fetchOrCreate` an `@[inline]` abbreviation of `fetchOrCreateNonatomic` and its
-// lambdas are gone: ports-compat holds these ports there, and nothing in Rust calls them.
-
 lean_obj::import! {
-    pap fn k0_pap(pure: Obj, val: Obj) -> Closure = "l_Lake_fetchOrCreate___redArg___lam__0" / 3;
-    pap fn k1_pap(pure: Obj, store: Obj, bind: Obj) -> Closure = "l_Lake_fetchOrCreate___redArg___lam__1" / 4;
-    pap fn k2_pap(bind: Obj, create: Obj, k: Obj, pure: Obj) -> Closure = "l_Lake_fetchOrCreate___redArg___lam__2" / 5;
+    pap fn k0_pap(pure: Obj, val: Obj) -> Closure = "l_Lake_fetchOrCreateNonatomic___redArg___lam__0" / 3;
+    pap fn k1_pap(pure: Obj, store: Obj, bind: Obj) -> Closure = "l_Lake_fetchOrCreateNonatomic___redArg___lam__1" / 4;
+    pap fn k2_pap(bind: Obj, create: Obj, k: Obj, pure: Obj) -> Closure = "l_Lake_fetchOrCreateNonatomic___redArg___lam__2" / 5;
 }
 
-/// `Lake.fetchOrCreate key create`: the stored value, or `create`'s, stored.
+/// `Lake.fetchOrCreateNonatomic key create`: the stored value, or `create`'s, stored (not
+/// atomically). v4.37's deprecated `fetchOrCreate` is an abbreviation of it, compiled to the same
+/// code.
+#[lean_obj::lean_export(
+    "Lake.fetchOrCreateNonatomic",
+    erased = [0, 1, 2],
+    boxed,
+    red_arg(x3, x5, x6)
+)]
 #[lean_obj::lean_export("Lake.fetchOrCreate", erased = [0, 1, 2], boxed, red_arg(x3, x5, x6))]
 pub fn fetch_or_create(
     monad: lean_types::init::prelude::Monad<Obj>,
@@ -40,8 +46,8 @@ pub fn fetch_or_create(
     app(&bind, vec![Obj::boxed(0), Obj::boxed(0), fetch, k2])
 }
 
-/// `Lake.fetchOrCreate._redArg._lam_2`: `pure val`, or `create >>= k`.
-#[lean_obj::lean_export("Lake.fetchOrCreate._redArg._lam_2")]
+/// `Lake.fetchOrCreateNonatomic._redArg._lam_2`: `pure val`, or `create >>= k`.
+#[lean_obj::lean_export("Lake.fetchOrCreateNonatomic._redArg._lam_2")]
 pub fn fetch_or_create_lam_2(bind: Obj, create: Obj, k: Obj, pure: Obj, val: Obj) -> Obj {
     match val.ctor() {
         Some(c) => app(&pure, vec![Obj::boxed(0), c.field(0).clone()]),
@@ -49,16 +55,16 @@ pub fn fetch_or_create_lam_2(bind: Obj, create: Obj, k: Obj, pure: Obj, val: Obj
     }
 }
 
-/// `Lake.fetchOrCreate._redArg._lam_1`: `store key val >>= fun _ => pure val`.
-#[lean_obj::lean_export("Lake.fetchOrCreate._redArg._lam_1")]
+/// `Lake.fetchOrCreateNonatomic._redArg._lam_1`: `store key val >>= fun _ => pure val`.
+#[lean_obj::lean_export("Lake.fetchOrCreateNonatomic._redArg._lam_1")]
 pub fn fetch_or_create_lam_1(pure: Obj, store: Obj, bind: Obj, val: Obj) -> Obj {
     let k = k0_pap(pure, val.clone()).into_obj();
     let stored = app(&store, vec![val]);
     app(&bind, vec![Obj::boxed(0), Obj::boxed(0), stored, k])
 }
 
-/// `Lake.fetchOrCreate._redArg._lam_0`: `fun _ => pure val`.
-#[lean_obj::lean_export("Lake.fetchOrCreate._redArg._lam_0")]
+/// `Lake.fetchOrCreateNonatomic._redArg._lam_0`: `fun _ => pure val`.
+#[lean_obj::lean_export("Lake.fetchOrCreateNonatomic._redArg._lam_0")]
 pub fn fetch_or_create_lam_0(pure: Obj, val: Obj, _u: Obj) -> Obj {
     app(&pure, vec![Obj::boxed(0), val])
 }

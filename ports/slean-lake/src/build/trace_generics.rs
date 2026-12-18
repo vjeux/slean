@@ -434,7 +434,7 @@ pub fn build_trace_compute(
     .map_err(Error::from_obj)?;
     Ok(crate::build::trace::trace(
         caption,
-        LArray::<Obj>::new().into_obj(),
+        crate::build::trace::no_inputs(),
         hash,
         mtime,
     ))

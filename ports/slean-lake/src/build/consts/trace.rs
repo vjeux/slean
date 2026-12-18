@@ -235,7 +235,7 @@ pub fn coe_hash_lam_0(hash: u64) -> Obj {
 pub fn coe_mtime_lam_0(mtime: Obj) -> Obj {
     trace::trace(
         LString::new("<mtime>"),
-        LArray::<Obj>::new().into_obj(),
+        trace::no_inputs(),
         trace::NIL,
         mtime,
     )

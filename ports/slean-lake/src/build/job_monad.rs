@@ -981,13 +981,15 @@ pub fn bind_m(
     with_task(&j, t.into_obj(), kind)
 }
 
-/// `Lake.Job.await self`: the job's log replayed into the current one, then its value (or its
-/// error position thrown).
+/// `Lake.Job.await self`: the job's log replayed into the current one, then its value; on its
+/// failure (v4.37), the failure's position offset by the current log's position before the
+/// replay, so that it points into the current log.
 #[lean_obj::lean_export("Lake.Job.await", erased = [0], world, boxed, red_arg(x1, x2, void), red_arg_boxed)]
 pub fn job_await(j: Obj, log: Obj) -> Obj {
     let r = wait(j);
     let (tag, a, s) = result_parts(&r);
     let mut log = crate::util::elog::Log::of(log);
+    let ini = log.pos();
     let entries = s.ctor().expect("a JobState").field(0).clone();
     for e in LArray::<Obj>::cast_ref(&entries).iter() {
         log.push_entry(e.clone());
@@ -996,7 +998,7 @@ pub fn job_await(j: Obj, log: Obj) -> Obj {
         log.finish(Ok(a))
     } else {
         let n = Nat::cast_ref(&a).to_u64().unwrap_or(0) as usize;
-        log.finish(Err(crate::util::elog::Failed(n)))
+        log.finish(Err(crate::util::elog::Failed(ini + n)))
     }
 }
 
@@ -1052,7 +1054,7 @@ fn input_file_action(path: lean_types::init::system::file_path::FilePath, text: 
             Ok((hash, mtime)) => {
                 let t = crate::build::trace::trace(
                     p.to_string().clone(),
-                    LArray::<Obj>::new().into_obj(),
+                    crate::build::trace::no_inputs(),
                     hash,
                     mtime.into_obj(),
                 );
@@ -1503,7 +1505,7 @@ pub fn job_wait_q(this: Obj) -> Obj {
         x6 = "&lean_obj::Obj"
     )
 )]
-#[lean_obj::lean_export("Lake.SpawnM.ofFn", erased = [0], world, boxed, types(x3 = "&lean_types::Option<lean_obj::Obj>", x4 = "&lean_obj::Obj", x5 = "&lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>", x6 = "&lean_obj::Obj", x7 = "&lean_obj::Obj"))]
+#[lean_obj::lean_export("Lake.SpawnM.ofFn", erased = [0], world, boxed, types(x3 = "&lean_types::Option<lean_obj::Obj>", x4 = "&lean_obj::Obj", x5 = "&lean_types::lean_std::sync::mutex::Mutex<lean_types::lean_std::data::d_tree_map::basic::DTreeMap<lean_obj::Obj, lean_obj::Obj>>", x6 = "&lean_obj::Obj", x7 = "&lean_obj::Obj"))]
 pub fn spawn_m_of_fn(
     f: Obj,
     fetch: Obj,

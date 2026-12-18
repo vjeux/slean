@@ -372,13 +372,13 @@ fn format_q_dynlib_facet_config() -> Closure {
     super::format_query::dynlib()
 }
 
-// `importInfoFacetConfig`: v4.37 rewrote it (its lambdas changed), and ports-compat holds it there,
-// so the facet map takes Lean's compiled global.
+// `importInfoFacetConfig` (v4.37): its fetch function is `_lam_2` over the job's data kind (the
+// fetch under `ensureJob`), its format `_lam_0`.
 
-lean_obj::global! {
-    /// v4.37's compiled `Lake.Module.importInfoFacetConfig`.
-    pub static IMPORT_INFO_FACET_CONFIG: Obj = "l_Lake_Module_importInfoFacetConfig";
+lean_obj::import! {
+    pap fn fetch_import_info(kind: Obj) -> Closure = "l_Lake_Module_importInfoFacetConfig___lam__2___boxed" / 9;
+    pap fn format_import_info_facet_config_lam_0() -> Closure = "l_Lake_Module_importInfoFacetConfig___lam__0___boxed" / 2;
 }
 configs! {
-    #[lean_obj::lean_export("Lake.Module.importInfoFacetConfig", module = "Lake.Build.Module")] module_import_info_facet_config / CONFIG_IMPORT_INFO: "importInfo" = fetch_import_info().into_obj(), Obj::boxed(0), format_import_info_facet_config_lam_1().into_obj(), true, true;
+    #[lean_obj::lean_export("Lake.Module.importInfoFacetConfig", module = "Lake.Build.Module")] module_import_info_facet_config / CONFIG_IMPORT_INFO: "importInfo" = fetch_import_info(Obj::boxed(0)).into_obj(), Obj::boxed(0), format_import_info_facet_config_lam_0().into_obj(), true, true;
 }

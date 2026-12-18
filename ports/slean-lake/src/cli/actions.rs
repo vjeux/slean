@@ -23,8 +23,8 @@ lean_obj::import! {
     fn tar(dir: FilePath, file: FilePath, gzip: u8, exclude: &Obj, log: Obj) -> Obj = "l_Lake_tar";
     /// `Lake.untar` (LogIO)
     fn untar(file: FilePath, dir: FilePath, gzip: u8, log: Obj) -> Obj = "l_Lake_untar";
-    /// `Lake.proc` (LogIO)
-    fn proc(args: SpawnArgs, quiet: u8, input: &Obj, log: Obj) -> Obj = "l_Lake_proc";
+    /// `Lake.proc` (LogIO; v4.37 takes `input?` owned)
+    fn proc(args: SpawnArgs, quiet: u8, input: Obj, log: Obj) -> Obj = "l_Lake_proc";
     /// `Lake.Package.buildDir`
     fn pkg_build_dir(pkg: Obj) -> FilePath = "l_Lake_Package_buildDir";
     /// `Lake.Package.buildArchiveFile`
@@ -129,7 +129,7 @@ pub fn upload_release(pkg: Obj, tag: LString, log: Obj) -> Obj {
         true,
         false,
     );
-    proc(spawn, 0, &LOption::<Obj>::none().into_obj(), l.take())
+    proc(spawn, 0, LOption::<Obj>::none().into_obj(), l.take())
 }
 
 fn inherit() -> lean_types::init::system::io::Stdio {
