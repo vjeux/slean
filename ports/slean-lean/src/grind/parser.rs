@@ -185,7 +185,8 @@ pub fn command_grind_cnstr_not_value() -> Parser {
     "command",
     decl = "Lean.Parser.Command.grindPattern",
     lean_src = "Lean/Meta/Tactic/Grind/Parser.lean:0",
-    doc
+    doc,
+    doc_end = "\n"
 )]
 #[lean_obj::lean_export(
     "Lean.Parser.Command.grindPattern",
