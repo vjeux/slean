@@ -24,7 +24,7 @@ use super::resolve::{
 };
 use lean_obj::{LArray, LString, Obj, Value};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 lean_obj::import! {
     /// `Lake.Workspace.relPkgsDir`
@@ -113,11 +113,11 @@ pub struct Loaded {
     pub inputs: Vec<Input>,
 }
 
-/// Whether `p` exists (`System.FilePath.pathExists`). The native load's file-system probes are
-/// this and [`resolve`]; its reads are Lake's own (`IO.FS.readFile` of the configuration files,
-/// `Manifest.load?`) and the Git queries (`crate::util::git`).
+/// Whether `p` exists (`System.FilePath.pathExists`), observed (spec 031 FR106). The native load's
+/// file-system probes are this and [`resolve`]; its reads are Lake's own (`IO.FS.readFile` of the
+/// configuration files, `Manifest.load?`) and the Git queries (`crate::util::git`).
 fn exists(p: &str) -> bool {
-    Path::new(p).exists()
+    crate::plan::obs::exists(p)
 }
 
 /// `resolvePath? p`: the canonical path, when it exists.

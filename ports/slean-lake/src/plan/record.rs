@@ -68,7 +68,11 @@ const REPLAY: u8 = 2;
 
 /// Starts recording `cmd` (once per process).
 pub(super) fn begin(cmd: Command) {
-    // A run whose diagnostics go anywhere but `lake-plan`'s own log prints what no plan replays.
+    // A run whose diagnostics go anywhere but `lake-plan`'s own log prints what no plan replays,
+    // as does a run with debugging checks (`SLEAN_DEBUG`).
+    if std::env::var_os("SLEAN_DEBUG").is_some_and(|v| !v.is_empty()) {
+        return;
+    }
     let logs = std::env::var_os("SLEAN_LOG").unwrap_or_default();
     let logs = logs.to_string_lossy();
     if logs
