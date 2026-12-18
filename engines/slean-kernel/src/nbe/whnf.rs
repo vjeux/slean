@@ -804,7 +804,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             return Ok(None);
         }
         let Some(loading) = self.loading else {
-            return crate::tc::decline(
+            return crate::error::decline(
                 "no compiled code to run for `Lean.reduceBool` or `Lean.reduceNat`",
             );
         };
@@ -815,8 +815,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 self.w.bool_false
             })),
             Ok(crate::NativeValue::Nat(x)) => Ok(Some(self.mk_nat(&x))),
-            Err(crate::NativeError::Refused(m)) => crate::tc::reject_other(m),
-            Err(crate::NativeError::Unavailable(m)) => crate::tc::decline(m),
+            Err(crate::NativeError::Refused(m)) => crate::error::reject_other(m),
+            Err(crate::NativeError::Unavailable(m)) => crate::error::decline(m),
         }
     }
 
