@@ -3,10 +3,8 @@
 //! recursion's error messages. Safe Rust over lean-types (SAFETY.md tier 3); it replaces the
 //! first attempt's `legacy/elab_rec_app_syntax.rs` once its exports come from IR's `export!`.
 
-use lean_obj::{LArray, LString, LeanLazy, Nat};
-use lean_types::init::prelude::{
-    Name, PosRaw, SourceInfo, SourceInfoView, SubstringRaw, Syntax, SyntaxView,
-};
+use lean_obj::{LString, LeanLazy};
+use lean_types::init::prelude::{Name, PosRaw, SourceInfo, SourceInfoView, Syntax, SyntaxView};
 use lean_types::lean::data::kv_map::{DataValue, DataValueView, KVMap};
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::prelude::*;
@@ -18,64 +16,6 @@ static REC_APP_KEY: LeanLazy<Name> =
 /// `recAppPosKey := `_recAppPos` (private in Lean).
 static REC_APP_POS_KEY: LeanLazy<Name> =
     LeanLazy::new(|| Name::str(Name::anonymous(), LString::new("_recAppPos")));
-
-/// `detachSourceInfo` (private in Lean): an `original` info becomes a canonical `synthetic` one
-/// with the same range.
-fn detach_source_info(info: &SourceInfo) -> SourceInfo {
-    match info.view() {
-        SourceInfoView::Original { pos, end_pos, .. } => {
-            SourceInfo::synthetic(pos.clone(), end_pos.clone(), true)
-        }
-        _ => info.clone(),
-    }
-}
-
-/// `Substring.Raw.toString`: the bytes between the two positions (`String.Pos.Raw.extract`, empty
-/// when the start is not before the stop).
-fn substring_to_string(s: &SubstringRaw) -> LString {
-    let v = s.view();
-    let (b, e) = (
-        v.start_pos.byte_idx().to_u64(),
-        v.stop_pos.byte_idx().to_u64(),
-    );
-    let text = v.str.as_str();
-    match (b, e) {
-        (Some(b), Some(e)) if b < e && (e as usize) <= text.len() => {
-            LString::new(text.get(b as usize..e as usize).unwrap_or_default())
-        }
-        _ => LString::new(""),
-    }
-}
-
-/// `String.toRawSubstring`: the whole string.
-fn to_raw_substring(s: LString) -> SubstringRaw {
-    let end = PosRaw::mk(Nat::from_u64(s.as_str().len() as u64));
-    SubstringRaw::mk(s, PosRaw::mk(Nat::small(0)), end)
-}
-
-/// `detachSyntax` (private in Lean): a copy of `stx` that does not reference the input string.
-fn detach_syntax(stx: &Syntax) -> Syntax {
-    match stx.view() {
-        SyntaxView::Node { info, kind, args } => Syntax::node(
-            detach_source_info(info),
-            kind.clone(),
-            LArray::from_vec(args.iter().map(detach_syntax).collect()),
-        ),
-        SyntaxView::Atom { info, val } => Syntax::atom(detach_source_info(info), val.clone()),
-        SyntaxView::Ident {
-            info,
-            raw_val,
-            val,
-            preresolved,
-        } => Syntax::ident(
-            detach_source_info(info),
-            to_raw_substring(substring_to_string(raw_val)),
-            val.clone(),
-            preresolved.clone(),
-        ),
-        SyntaxView::Missing => stx.clone(),
-    }
-}
 
 /// `SourceInfo.getPos? (canonicalOnly := false)`.
 fn source_info_pos(info: &SourceInfo) -> Option<PosRaw> {
@@ -137,12 +77,10 @@ fn kv_find<'a>(m: &'a KVMap, k: &Name) -> Option<&'a DataValue> {
     m.entries().iter().find(|e| e.fst() == k).map(|e| e.snd())
 }
 
-/// `mkRecAppWithSyntax e stx`: `e` under an `mdata` holding the detached syntax and, when it has
-/// one, its position (so that structurally equal calls from different places stay distinct).
+/// `mkRecAppWithSyntax e stx`: `e` under an `mdata` holding the syntax and, when it has one, its
+/// position (so that structurally equal calls from different places stay distinct).
 #[lean_obj::lean_export("Lean.mkRecAppWithSyntax")]
 pub fn mk_rec_app_with_syntax(e: Expr, stx: Syntax) -> Expr {
-    // version-diff 4.35..4.36 (V4_36): v4.36 stores the syntax detached from the input string.
-    let stx = detach_syntax(&stx);
     let pos = syntax_pos(&stx);
     let m = kv_insert(
         &KVMap::mk(List::nil()),

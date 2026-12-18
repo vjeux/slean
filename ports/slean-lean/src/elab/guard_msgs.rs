@@ -800,18 +800,9 @@ fn get_doc_string_text_cmd(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: &lean_types::init::prelude::Syntax,
 ) -> Result<LString, lean_types::lean::exception::Exception> {
-    use crate::elab::port_util::arg;
-    use lean_types::init::prelude::SyntaxView;
-    let body = arg(stx, 1);
-
-    if let SyntaxView::Node { kind: k, args, .. } = body.view() {
-        if *k == kind(&["Lean", "Parser", "Command", "commentBody"]) && args.len() == 2 {
-            if let SyntaxView::Atom { val, .. } = args.get(0).expect("two arguments").view() {
-                return Ok(val.clone());
-            }
-        }
+    if let Some(text) = crate::parser::safe::doc_extension::extract_doc_string_text(stx) {
+        return Ok(text);
     }
-
     let msg = crate::m!(
         "unexpected doc string",
         crate::data::vocab::message::indent_d(crate::data::vocab::message_format::of_syntax(
@@ -830,7 +821,7 @@ lean_obj::import! {
 /// `_regBuiltin.….declare_1` entry): `CodeAction.insertBuiltin #[``guardMsgsCmd]
 /// guardMsgsCodeAction`.
 #[lean_obj::lean_export(
-    "_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.guardMsgsCodeAction._regBuiltin.Lean.Elab.Tactic.GuardMsgs.guardMsgsCodeAction.declare_1._@.Lean.Elab.GuardMsgs.1904941021._hygCtx._hyg.354",
+    "_private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.guardMsgsCodeAction._regBuiltin.Lean.Elab.Tactic.GuardMsgs.guardMsgsCodeAction.declare_1._@.Lean.Elab.GuardMsgs.1904941021._hygCtx._hyg.355",
     io,
     boxed
 )]

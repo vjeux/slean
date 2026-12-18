@@ -609,18 +609,14 @@ pub(crate) fn with_saved_context_r<T>(
         .with_macro_stack(saved_ctx.macro_stack().clone())
         .with_err_to_sorry(saved_ctx.err_to_sorry())
         .with_fixed_term_elabs(saved_ctx.fixed_term_elabs().clone());
-    // `ctx.setOptions savedCtx.options` with `openDecls := savedCtx.openDecls`.
+    // `{ ctx with options := savedCtx.options, openDecls := savedCtx.openDecls }`.
     let core = m.inner().inner().ctx().clone();
-    let options = saved_ctx.options().clone();
-    let flags = crate::env::core_m::option_flags_of_options(&options);
     let cold = core
         .to_cold()
         .clone()
-        .with_options(options)
+        .with_options(saved_ctx.options().clone())
         .with_open_decls(saved_ctx.open_decls().clone());
-    let core = lean_types::compat::core_ctx_with_option_flags(core.with_to_cold(cold), flags);
-    // v4.37 also restores Core's `checkDeprecated` (Lean/Elab/Term/TermElabM.lean's `withSavedContext`).
-    let core = core;
+    let core = core.with_to_cold(cold);
     let level_names = saved_ctx.level_names().clone();
     m.with_ctx(&term_ctx, |m| {
         with_core_ctx(m, &core, |m| with_level_names_r(m, level_names, x))
@@ -2163,7 +2159,7 @@ pub fn apply_attributes(
 }
 
 /// `mkTypeMismatchError header? e eType expectedType`.
-#[lean_obj::lean_export("Lean.Elab.Term.mkTypeMismatchError", boxed, red_arg(x0 borrowed, x1, x2, x3, x4 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Elab.Term.mkTypeMismatchError", boxed, red_arg(x0 borrowed, x1, x2, x3, void), red_arg_boxed)]
 pub fn mk_type_mismatch_error(
     m: &mut lean_types::monad::MetaM<'_>,
     header_q: &LOption<MessageData>,
@@ -2431,18 +2427,19 @@ pub fn without_heed_elab_as_elim_imp(m: &mut TermM<'_>, x: Obj) -> TermResult<Ob
 static PP_MACRO_STACK: LeanLazy<Name> =
     LeanLazy::new(|| crate::elab::options::name_of(&["pp", "macroStack"]));
 
-/// `withoutMacroStackAtErr x`: `x` with `pp.macroStack` off in its errors.
+/// `withoutMacroStackAtErr x`: `x` with `pp.macroStack` off in its errors
+/// (`{ ctx with options := pp.macroStack.set ctx.options false }`).
 #[lean_obj::lean_export("Lean.Elab.Term.withoutMacroStackAtErr", erased = [0], boxed, red_arg(x1, x2 borrowed, x3 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void), red_arg_boxed)]
 pub fn without_macro_stack_at_err(m: &mut TermM<'_>, x: Obj) -> TermResult<Obj> {
-    // version-diff 4.35..4.36 (V4_36): `Core.Context.setOptions` updates the option flags
-    // from v4.36: core_m_ops::context_set_options through `lean_types::compat`.
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     let core_ctx = m.inner().inner().ctx().clone();
     let opts = crate::data::data::options::set_bool(
         core_ctx.to_cold().options().clone(),
         PP_MACRO_STACK.get().clone(),
         false,
     );
-    let core_ctx = crate::env::core_m_ops::context_set_options(core_ctx, opts);
+    let cold = core_ctx.to_cold().clone().with_options(opts);
+    let core_ctx = core_ctx.with_to_cold(cold);
     with_core_ctx(m, &core_ctx, |m| run(m, &x))
 }
 

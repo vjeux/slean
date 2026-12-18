@@ -1148,8 +1148,6 @@ pub fn elab_check_core(
     Ok(())
 }
 
-static COMMENT_BODY: LeanLazy<Name> =
-    LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "commentBody"]));
 static VERSO_COMMENT_BODY: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "versoCommentBody"]));
 
@@ -1199,19 +1197,15 @@ pub fn elab_module_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         return Ok(());
     };
     let body = arg(&stx, 1);
+    // `| Syntax.atom _ val => … let doc := String.Pos.Raw.extract val 0 (val.rawEndPos.unoffsetBy ⟨2⟩)`
     let markdown_doc: Option<LString> = match body.view() {
-        SyntaxView::Node { kind, args, .. }
-            if *kind == *COMMENT_BODY.get()
-                && args.len() == 2
-                && matches!(
-                    args.iter().next().map(|a| a.view()),
-                    Some(SyntaxView::Atom { .. })
-                ) =>
-        {
-            match args.iter().next().map(|a| a.view()) {
-                Some(SyntaxView::Atom { val, .. }) => Some(val.clone()),
-                _ => unreachable!(),
-            }
+        SyntaxView::Atom { val, .. } => {
+            let end = val.as_str().len().saturating_sub(2) as u64;
+            Some(slean_rt::string::utf8_extract(
+                val,
+                &lean_obj::Nat::from_u64(0),
+                &lean_obj::Nat::from_u64(end),
+            ))
         }
         _ => None,
     };
@@ -1987,10 +1981,6 @@ pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()>
             "invalid 'add_decl_doc', declaration is in an imported module",
         );
     }
-    // version-diff 4.35..4.36 (V4_36): v4.36 refuses a declaration that has a doc string already.
-
-    throw_if_has_doc_string(m, &decl_name)?;
-
     if crate::elab::log::find_declaration_ranges_core_q(m, &decl_name)
         .get()
         .is_none()
@@ -2459,53 +2449,11 @@ pub fn typeless_binder_q(
     LOption::none()
 }
 
-/// `throwIfHasDocString declName` (Lean.DocString.Extension) in `CommandElabM`, its Rust caller's
-/// monad: throws if the declaration has a Markdown or Verso docstring on this branch.
-pub fn throw_if_has_doc_string(m: &mut CommandM<'_>, decl_name: &Name) -> CommandResult<()> {
-    use lean_types::init::prelude::{Inhabited, InhabitedApi as _};
-    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
-    let env = m.with_state(|s| s.env().clone());
-    let local = AsyncMode::local();
-    let has = crate::core::rt::compat::map_ext_contains(
-        Inhabited::mk(lean_obj::LString::new("")),
-        crate::lean_globals::lean::doc_string::extension::DOC_STRING_EXT.get(),
-        env.clone(),
-        decl_name.clone(),
-    ) || crate::env::env_extension::map_contains(
-        Inhabited::mk(::lean_obj::Value::from_obj(::lean_obj::Value::into_obj(
-            crate::lean_globals::lean::doc_string::extension::INST_INHABITED_VERSO_DOC_STRING_DEFAULT
-                .get()
-                .clone(),
-        ))),
-        ::lean_obj::Value::cast_ref(::lean_obj::Value::as_obj(
-            crate::lean_globals::lean::doc_string::extension::VERSO_DOC_STRING_EXT.get(),
-        )),
-        env,
-        decl_name.clone(),
-    );
-    if has {
-        let msg = compose(
-            compose(
-                crate::data::vocab::message_format::string_to_message_data_port(
-                    lean_obj::LString::new("invalid doc string, declaration `"),
-                ),
-                crate::data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
-            ),
-            crate::data::vocab::message_format::string_to_message_data_port(
-                lean_obj::LString::new("` already has one"),
-            ),
-        );
-        return throw_msg(m, msg);
-    }
-    Ok(())
-}
-
 static VARIABLE: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "variable"]));
 
-/// `elabVariable stx`: `$[$_:visibility]? variable%$tk $binders*` — the binders (annotation
-/// updates of earlier variables replaced) elaborated as a check, then added to the scope with
-/// fresh hygienic names.
+/// `elabVariable stx`: `variable%$tk $binders*` — the binders (annotation updates of earlier
+/// variables replaced) elaborated as a check, then added to the scope with fresh hygienic names.
 #[lean_obj::builtin_command_elab(
     "Lean.Parser.Command.variable",
     decl = "Lean.Elab.Command.elabVariable",
@@ -2524,20 +2472,9 @@ pub fn elab_variable(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), VARIABLE.get()) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
     }
-    // version-diff 4.35..4.36 (V4_36): v4.36's parser adds `optional visibility` before
-    // `variable`; a v4.35 node (no visibility child, while slean's v4.35 grammar still follows
-    // v4.36's) has the keyword and the binders at 0 and 1.
-    let shift: u64 = if slean_init::core_data::init::meta::defs::syntax_is_atom(&arg(&stx, 0)) {
-        0
-    } else {
-        if opt_part(&stx, 0, 1, 0).is_err() {
-            return Err(crate::elab::exception::unsupported_syntax_exception());
-        }
-        1
-    };
-    let tk = arg(&stx, shift);
+    let tk = arg(&stx, 0);
     let mut binders: Vec<TSyntax> = Vec::new();
-    for b in slean_init::core_data::init::prelude::syntax_get_args(&arg(&stx, shift + 1)).iter() {
+    for b in slean_init::core_data::init::prelude::syntax_get_args(&arg(&stx, 1)).iter() {
         let r = replace_binder_annotation(m, TSyntax::mk(b.clone()))?;
         binders.extend(r.iter().cloned());
     }
@@ -3359,10 +3296,8 @@ pub fn elab_where(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
                 slean_init::core_data::init::meta::defs::syntax_unset_trailing(d.raw().clone())
             })
             .collect();
-        let v = q.node(
-            VARIABLE.get(),
-            vec![q.null(vec![]), q.atom("variable"), q.null(decls)],
-        );
+        // `(command| variable $varDecls*)`
+        let v = q.node(VARIABLE.get(), vec![q.atom("variable"), q.null(decls)]);
         msg.push(crate::data::vocab::message_format::of_syntax(v));
     }
     let idents = |names: &lean_types::List<Name>| -> Vec<Syntax> {
@@ -3614,8 +3549,6 @@ static SMART_UNFOLDING: LeanLazy<Name> = LeanLazy::new(|| name_of(&["smartUnfold
 )]
 #[lean_obj::lean_export("Lean.Elab.Command.elabReduce", boxed)]
 pub fn elab_reduce(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
-    // version-diff 4.35..4.36 (V4_36): `Core.Context.setOptions` updates the option flags from v4.36:
-    // core_m_ops::context_set_options through `lean_types::compat`.
     use lean_types::init::meta_types::{ReduceConfig, ReduceConfigApi as _, TransparencyMode};
     if !slean_init::core_data::init::prelude::syntax_is_of_kind(stx.clone(), REDUCE_CMD.get()) {
         return Err(crate::elab::exception::unsupported_syntax_exception());
@@ -3700,12 +3633,14 @@ fn elab_reduce_go(
                 crate::elab::port_util::with_core_ctx_t(
                     t,
                     move |ctx| {
+                        // `{ ctx with options := ctx.options.set `smartUnfolding cfg.smartUnfolding }`
                         let opts = crate::data::data::options::set_bool(
                             ctx.to_cold().options().clone(),
                             SMART_UNFOLDING.get().clone(),
                             smart,
                         );
-                        crate::env::core_m_ops::context_set_options(ctx, opts)
+                        let cold = ctx.to_cold().clone().with_options(opts);
+                        ctx.with_to_cold(cold)
                     },
                     move |t| -> CommandResult<()> {
                         let e = t.inner_mut().with_transparency(cfg.transparency(), |m| {
