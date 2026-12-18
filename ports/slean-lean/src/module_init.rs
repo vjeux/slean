@@ -2321,8 +2321,6 @@ lean_obj::lean_module_init! {
         meta ["Init.NotationExtra", "Init.RCases", "Lean.Parser.Do"];
         steps [
             builtin l___private_Lean_Elab_BuiltinDo_Let_0__Lean_Elab_Do_elabDoLet___regBuiltin_Lean_Elab_Do_elabDoLet__1 "Lean.Elab.Do.elabDoLet" Declare,
-            builtin l___private_Lean_Elab_BuiltinDo_Let_0__Lean_Elab_Do_elabDoErased___regBuiltin_Lean_Elab_Do_elabDoErased__1 "Lean.Elab.Do.elabDoErased" Declare,
-            builtin l___private_Lean_Elab_BuiltinDo_Let_0__Lean_Elab_Do_expandDoErasedArrow___regBuiltin_Lean_Elab_Do_expandDoErasedArrow__1 "Lean.Elab.Do.expandDoErasedArrow" Declare,
             builtin l___private_Lean_Elab_BuiltinDo_Let_0__Lean_Elab_Do_elabDoHave___regBuiltin_Lean_Elab_Do_elabDoHave__1 "Lean.Elab.Do.elabDoHave" Declare,
             builtin l___private_Lean_Elab_BuiltinDo_Let_0__Lean_Elab_Do_elabDoLetRec___regBuiltin_Lean_Elab_Do_elabDoLetRec__1 "Lean.Elab.Do.elabDoLetRec" Declare,
             builtin l___private_Lean_Elab_BuiltinDo_Let_0__Lean_Elab_Do_elabDoReassign___regBuiltin_Lean_Elab_Do_elabDoReassign__1 "Lean.Elab.Do.elabDoReassign" Declare,
@@ -3002,7 +3000,7 @@ lean_obj::lean_module_init! {
             init l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_14640500____hygCtx___hyg_2_,
             init l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_1048975768____hygCtx___hyg_2_,
             init l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_2778424898____hygCtx___hyg_2_,
-            init l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_1863261354____hygCtx___hyg_4_ -> l_Lean_Elab_Do_experimental_intrinsic,
+            init l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_initFn_00___x40_Lean_Elab_Do_Basic_2994259266____hygCtx___hyg_4_ -> l_Lean_Elab_Do_experimental_intrinsic,
             exported l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_ContInfoRefPointed,
             exported l___private_Lean_Elab_Do_Basic_0__Lean_Elab_Do_DoOpsRefPointed,
             exported l_Lean_Elab_Do_instToMessageDataMutVar,
