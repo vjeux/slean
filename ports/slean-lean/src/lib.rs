@@ -81,6 +81,7 @@ lean_obj::lean_ports! {
     module "Lean.Meta.Tactic.Simp.Arith.Int";
     module "Lean.Meta.Tactic.Simp.Arith.Nat";
     module "Lean.Elab.Tactic";
+    module "Lean.Elab.Tactic.BVDecide";
     module "Lean.Elab.Tactic.Conv";
     module "Lean.Elab.Tactic.Omega";
     module "Lean.Elab.Deriving";

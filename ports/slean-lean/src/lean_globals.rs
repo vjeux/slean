@@ -1271,8 +1271,6 @@ pub mod lean {
                     pub static INST_INHABITED_MUT_VAR_DEFAULT: lean_types::lean::elab::r#do::basic::MutVar = "l_Lean_Elab_Do_instInhabitedMutVar_default";
                     /// `Lean.Elab.Do.DoOps.default`
                     pub static DO_OPS_DEFAULT: lean_types::lean::elab::r#do::basic::DoOps = "l_Lean_Elab_Do_DoOps_default";
-                    /// `Lean.Elab.Do.experimental.intrinsic`
-                    pub static INTRINSIC: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Do_experimental_intrinsic";
                 }
             }
             pub mod infer_control_info {

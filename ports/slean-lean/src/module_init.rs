@@ -4127,6 +4127,13 @@ lean_obj::lean_module_init! {
             init l___private_Lean_Elab_Tactic_AutoTry_0__Lean_Elab_Tactic_AutoTry_initFn_00___x40_Lean_Elab_Tactic_AutoTry_2389746878____hygCtx___hyg_2_,
         ];
     }
+    "Lean.Elab.Tactic.BVDecide" {
+        imports [
+            "Lean.Elab.Tactic.BVDecide.BVDecide",
+            "Lean.Elab.Tactic.BVDecide.Normalize",
+            "Lean.Elab.Tactic.BVDecide.BVTrace",
+        ];
+    }
     "Lean.Elab.Tactic.BVDecide.BVCheck" {
         imports ["Lean.Elab.Tactic.BVDecide.BVDecide", "Lean.Meta.Tactic.TryThis"];
         steps [
