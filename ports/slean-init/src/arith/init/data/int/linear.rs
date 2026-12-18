@@ -237,6 +237,28 @@ pub fn cdiv(a: &Int, b: &Int) -> Int {
     a.neg().ediv(b).neg()
 }
 
+/// `cmod a b`: `-((-a) % b)`, the remainder matching [`cdiv`] (`%` Euclidean).
+#[lean_obj::lean_export("Int.Internal.Linear.cmod", boxed)]
+pub fn cmod(a: &Int, b: &Int) -> Int {
+    a.neg().emod(b).neg()
+}
+
+/// `Poly.bmodCoeffs m p` (new in Lean v4.37): every coefficient and the constant reduced modulo
+/// `m` with balanced residues (`Int.bmod`), the monomials whose coefficient becomes `0` dropped.
+#[lean_obj::lean_export("Int.Internal.Linear.Poly.bmodCoeffs")]
+pub fn bmod_coeffs(m: Nat, p: Poly) -> Poly {
+    use crate::arith::init::data::int::div_mod::basic::bmod;
+    let (ms, c) = split(&p);
+    let ms = ms
+        .into_iter()
+        .filter_map(|mono| {
+            let k = bmod(&mono.k, m.clone());
+            (!is_zero(&k)).then_some(Mono { k, v: mono.v })
+        })
+        .collect();
+    prepend(ms, Poly::num(bmod(&c, m.clone())))
+}
+
 /// `Poly.getConst p`: the constant at the end of `p`.
 #[lean_obj::lean_export("Int.Internal.Linear.Poly.getConst", boxed)]
 pub fn get_const(p: &Poly) -> Int {
@@ -478,8 +500,16 @@ mod tests {
             for b in [-4i64, -3, -1, 1, 2, 5] {
                 let c = -((-a).div_euclid(b));
                 assert_eq!(cdiv(&int(a), &int(b)).to_i64(), Some(c), "cdiv {a} {b}");
+                let r = -((-a).rem_euclid(b));
+                assert_eq!(cmod(&int(a), &int(b)).to_i64(), Some(r), "cmod {a} {b}");
             }
         }
+        // `Int.bmod` keeps `3 ↦ -1`, `2 ↦ -2`, `7 ↦ -1` modulo 4 and drops the monomial of `4`.
+        assert_eq!(
+            show(&bmod_coeffs(nat(4), poly(&[(3, 5), (2, 3), (4, 1)], 7))),
+            (vec![(-1, 5), (-2, 3)], -1)
+        );
+        assert_eq!(show(&bmod_coeffs(nat(1), poly(&[(3, 5)], 7))), (vec![], 0));
     }
 
     /// spec 002 FR29: `Expr.norm` collects an expression's monomials with their signs and
