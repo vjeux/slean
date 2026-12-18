@@ -27,7 +27,7 @@ use lean_types::lean::language::lean::types::{
 };
 use lean_types::prelude::*;
 use slean_record::{CollectedCommand, ConstPart, Recording};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -235,6 +235,8 @@ struct Armed {
     spliced: bool,
     /// Whether the run writes a `.ilean` (`-i`).
     ilean: bool,
+    /// The declarations the spliced commands added, when a `.ilean` reads their moved ranges.
+    later_decls: HashSet<String>,
 }
 
 static ARMED: Mutex<Option<Armed>> = Mutex::new(None);
@@ -281,6 +283,7 @@ pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str, ilean: bool) {
         decided: false,
         spliced: false,
         ilean,
+        later_decls: HashSet::new(),
     });
 }
 
@@ -296,8 +299,9 @@ pub fn try_splice(pos: usize, cmd_state: &CmdState) -> Option<CommandParsedSnaps
     }
     a.decided = true;
     match splice(a, cmd_state) {
-        Ok(s) => {
+        Ok((s, later_decls)) => {
             a.spliced = true;
+            a.later_decls = later_decls;
             Some(s)
         }
         Err(why) => {
@@ -322,7 +326,10 @@ fn merged<'a>(recs: impl Iterator<Item = &'a Recording>) -> Recording {
 }
 
 /// The decision and the splice ([`try_splice`]).
-fn splice(a: &Armed, new_state: &CmdState) -> Result<CommandParsedSnapshot, String> {
+fn splice(
+    a: &Armed,
+    new_state: &CmdState,
+) -> Result<(CommandParsedSnapshot, HashSet<String>), String> {
     let started = std::time::Instant::now();
     let old_snap = a.old_snap.get();
     let oc = rl::commands(old_snap).ok_or("the snapshot has no commands")?;
@@ -335,7 +342,9 @@ fn splice(a: &Armed, new_state: &CmdState) -> Result<CommandParsedSnapshot, Stri
     // The lines the edit adds (removes, when negative): every later line moves by as many, its
     // columns kept, when the later commands start a line (spec 031 FR99's condition).
     let dl = fast::line_shift(&a.old_text, &a.new_text, &a.edit);
-    if dl != 0 {
+    // A `.ilean` reads the later commands' references at their old lines moved by `dl`, their
+    // columns kept: so must they start lines of their own whenever their bytes moved.
+    if dl != 0 || (a.ilean && a.old_len != a.new_len) {
         let line_start = |t: &str, at: usize| at == 0 || t.as_bytes()[at - 1] == b'\n';
         if !line_start(&a.old_text, spans[j].0) || !line_start(&a.new_text, a.cut) {
             return Err("a later command shares a line with the edit".into());
@@ -351,11 +360,6 @@ fn splice(a: &Armed, new_state: &CmdState) -> Result<CommandParsedSnapshot, Stri
             })
             .collect()
     };
-    // The `.ilean`'s references come from the later commands' info trees, whose syntax holds the
-    // loaded text's positions, read with the new text's file map.
-    if a.ilean && a.old_len != a.new_len {
-        return Err("the edit moved the later commands' bytes and a .ilean is written".into());
-    }
     // `recordLints` gives a later command's linter message the position of the command's syntax,
     // read with the new text's file map: the loaded syntax's positions, moved by the edit's bytes,
     // would give it another.
@@ -527,13 +531,58 @@ fn splice(a: &Armed, new_state: &CmdState) -> Result<CommandParsedSnapshot, Stri
         }
         next = Some(c);
     }
+    // The declarations the later commands added, whose ranges the `.ilean` reads from their
+    // commands' own environments ([`ilean_shift`]).
+    let later_decls: HashSet<String> = match decl_range.as_ref().and_then(ext_idx) {
+        Some(idx) if a.ilean && (a.old_len != a.new_len || dl != 0) => {
+            crate::env::environment::later_keys(
+                oc.state_after(last).env(),
+                oc.state_before(j).env(),
+                idx,
+            )
+            .iter()
+            .map(|n| {
+                slean_init::core_data::init::data::to_string::name::name_to_string(n.clone(), true)
+                    .as_str()
+                    .to_string()
+            })
+            .collect()
+        }
+        _ => HashSet::new(),
+    };
     log(&format!(
         "spliced {} later commands in {:.1} ms ({} constants patched)",
         last + 1 - j,
         started.elapsed().as_secs_f64() * 1000.0,
         names.len()
     ));
-    next.ok_or_else(|| "no later command".into())
+    Ok((next.ok_or("no later command")?, later_decls))
+}
+
+/// spec 043 FR2: for the `.ilean` of a run that spliced later commands whose bytes the edit moved:
+/// the byte of the new text where they start, the loaded text, which their info trees' positions
+/// are in, the lines they moved by, and the declarations they added.
+pub fn ilean_shift() -> Option<(usize, String, i64, HashSet<String>, u64)> {
+    let armed = ARMED.lock().unwrap_or_else(|e| e.into_inner());
+    let a = armed.as_ref()?;
+    let dl = fast::line_shift(&a.old_text, &a.new_text, &a.edit);
+    // Lines can move with no byte moving: two lines joined with as many bytes as the break.
+    if !a.spliced || (a.old_len == a.new_len && dl == 0) {
+        return None;
+    }
+    // The loaded text's line where the spliced commands start (0-based, as LSP's).
+    let old_cut = a.cut + a.old_len - a.new_len;
+    let cut_line = a.old_text.as_bytes()[..old_cut.min(a.old_text.len())]
+        .iter()
+        .filter(|&&b| b == b'\n')
+        .count() as u64;
+    Some((
+        a.cut,
+        a.old_text.clone(),
+        dl,
+        a.later_decls.clone(),
+        cut_line,
+    ))
 }
 
 /// The quotation contexts of the final state `old_final`, with those the edited commands took in

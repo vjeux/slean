@@ -443,6 +443,27 @@ pub fn compile_lean_module(
             serde_json::from_str::<serde_json::Value>(text.as_str())
                 .ok()
                 .and_then(|v| Some(v.get("importArts")?.as_object()?.keys().cloned().collect()));
+        // spec 043 FR8: the module's elaboration snapshot, loaded when the last build of the same
+        // text's imports saved one, saved again for the next.
+        // Built before: its build trace is there (Lake rewrites it once this build succeeds).
+        let rebuilt = art(1).is_some_and(|o| {
+            std::path::Path::new(&s(&o))
+                .with_extension("trace")
+                .exists()
+        });
+        let incr = incr_snapshot_dir(&s(&lean), &s(&lean_file), text.as_str(), rebuilt);
+        if let Some(dir) = &incr {
+            let snap = dir.join("snap.incr");
+            let complete = ["", ".deps", ".seal"].iter().all(|ext| {
+                let mut p = snap.clone().into_os_string();
+                p.push(ext);
+                std::path::Path::new(&p).exists()
+            });
+            if complete {
+                args.push(format!("--incr-load={}", snap.display()));
+            }
+            args.push(format!("--incr-save={}", snap.display()));
+        }
         args.push("--setup".to_string());
         args.push(s(&setup_file));
         args.push("--json".to_string());
@@ -543,8 +564,114 @@ pub fn compile_lean_module(
         if let Some(f) = &natives_file {
             let _ = std::fs::remove_file(f);
         }
+        if let Some(dir) = &incr {
+            trim_incr_snapshots(dir);
+        }
         ran
     })
+}
+
+/// spec 043 FR8: the cache directory of the elaboration snapshot of the module `lean_file`
+/// (`$XDG_CACHE_HOME/slean/incr/<file>-<imports>/`, kept under its share of the caches' budget,
+/// spec 007 FR9), when `SLEAN_INCR=1`, the file is the workspace's own (not under
+/// `.lake/packages/`) and was built before (`rebuilt`: an edit; a first build saves nothing).
+/// Its name holds what the snapshot's header saw: the `lean` binary, the module's setup (its
+/// options, its direct imports' files) and each direct import's build trace (its inputs' hash, its
+/// own imports' included, and its outputs' hashes), so a build whose imports changed finds no
+/// snapshot (Lean's `--incr-load` reuses the loaded imports as they were). `None` when a trace is
+/// missing.
+fn incr_snapshot_dir(
+    lean: &str,
+    lean_file: &str,
+    setup_text: &str,
+    rebuilt: bool,
+) -> Option<std::path::PathBuf> {
+    if std::env::var_os("SLEAN_INCR").is_none_or(|v| v != "1")
+        || !rebuilt
+        || lean_file.contains("/.lake/packages/")
+    {
+        return None;
+    }
+    let root = slean_base::cache_dir("incr")?;
+    let mut fp = Fnv::new();
+    let meta = std::fs::metadata(lean).ok()?;
+    fp.feed(lean.as_bytes());
+    fp.feed(&meta.len().to_le_bytes());
+    let mtime = meta
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?;
+    fp.feed(&mtime.as_nanos().to_le_bytes());
+    fp.feed(setup_text.as_bytes());
+    let setup: serde_json::Value = serde_json::from_str(setup_text).ok()?;
+    let mut imports: Vec<(&String, &serde_json::Value)> =
+        setup.get("importArts")?.as_object()?.iter().collect();
+    imports.sort_by(|a, b| a.0.cmp(b.0));
+    fn first_path(v: &serde_json::Value) -> Option<&str> {
+        match v {
+            serde_json::Value::String(s) => Some(s),
+            serde_json::Value::Array(a) => a.iter().find_map(first_path),
+            serde_json::Value::Object(o) => o.values().find_map(first_path),
+            _ => None,
+        }
+    }
+    for (module, arts) in imports {
+        let trace = std::path::Path::new(first_path(arts)?).with_extension("trace");
+        let t: serde_json::Value = serde_json::from_slice(&std::fs::read(trace).ok()?).ok()?;
+        fp.feed(module.as_bytes());
+        fp.feed(t.get("depHash")?.to_string().as_bytes());
+        fp.feed(t.get("outputs")?.to_string().as_bytes());
+    }
+    let mut file = Fnv::new();
+    file.feed(
+        std::fs::canonicalize(lean_file)
+            .ok()?
+            .to_string_lossy()
+            .as_bytes(),
+    );
+    let dir = root.join(format!("{:016x}-{:016x}", file.0, fp.0));
+    std::fs::create_dir_all(&dir).ok()?;
+    Some(dir)
+}
+
+/// The snapshots' cache under its budget, least recently used first, `keep` (the one just saved)
+/// spared: `SLEAN_TUNE=incr-max-bytes`, else its share of the caches' budget (spec 007 FR9), else
+/// 2 GiB until it has one (it is to take the import images' share when they go, spec 011).
+fn trim_incr_snapshots(keep: &std::path::Path) {
+    let Some(root) = slean_base::cache_dir("incr") else {
+        return;
+    };
+    let budget =
+        slean_base::tune::<u64>("incr-max-bytes").unwrap_or_else(|| match slean_base::lru::budget(
+            "incr",
+        ) {
+            0 => 2 << 30,
+            b => b,
+        });
+    let entries = slean_base::lru::entries(&root);
+    let young = std::time::SystemTime::now() - slean_base::lru::YOUNG;
+    for e in slean_base::lru::over_budget(&entries, budget, young, &[keep]) {
+        let _ = std::fs::remove_dir_all(&e.path);
+    }
+}
+
+/// FNV-1a, 64 bits: a cache key stable across runs and toolchains.
+struct Fnv(u64);
+
+impl Fnv {
+    fn new() -> Fnv {
+        Fnv(0xcbf2_9ce4_8422_2325)
+    }
+    fn feed(&mut self, bytes: &[u8]) {
+        for b in bytes {
+            self.0 ^= u64::from(*b);
+            self.0 = self.0.wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        // A separator, so that consecutive feeds do not run together.
+        self.0 ^= 0xff;
+        self.0 = self.0.wrapping_mul(0x0000_0100_0000_01b3);
+    }
 }
 
 /// `{msg with fileName}`: a `SerialMessage` holds its `BaseMessage String` (whose field 0 is
