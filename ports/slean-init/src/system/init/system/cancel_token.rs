@@ -49,12 +49,12 @@ pub fn on_set(tk: &CancelToken, action: Obj) {
         Closure::from_obj(caps[0].clone()).apply1(Obj::boxed(0))
     });
     let task = lean_types::externs::init::system::promise::result_q(tk.promise());
-    drop(crate::system::init::system::io::base_io_chain_task(
+    crate::system::init::system::io::base_io_chain_task(
         ::lean_obj::retype(task),
         k.into_obj(),
         Nat::small(0),
         true,
-    ));
+    );
 }
 
 /// `isSetExport` (private, `@[export lean_io_cancel_token_is_set]`): `isSet`, for the runtime.

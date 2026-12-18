@@ -407,12 +407,6 @@ pub fn inst_coe_task_server_task() -> lean_types::init::coe::Coe<ServerTask<Obj>
     lean_types::init::coe::Coe::from_obj(COE.get().clone())
 }
 
-/// `Lean.Server.instCoeTaskServerTask._redArg`.
-#[lean_obj::lean_export("Lean.Server.instCoeTaskServerTask._redArg", world, boxed)]
-pub fn inst_coe_task_server_task_red_arg() -> Obj {
-    inst_coe_task_server_task().into_obj()
-}
-
 /// The compiled code of this module's derived instances that no derive writes (spec 002 FR17).
 #[path = "server_task/derived.rs"]
 pub mod derived;

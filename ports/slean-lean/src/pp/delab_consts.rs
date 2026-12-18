@@ -23,7 +23,7 @@ lean_obj::import! {
     pap fn hole_iter_modify_get_lam() -> Closure =
         "l_Lean_PrettyPrinter_Delaborator_instMonadStateOfHoleIteratorDelabM___lam__2___boxed" / 9;
     pap fn inhabited_delab_lam(ex: Obj) -> Closure =
-        "l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM___redArg___lam__0___boxed" / 8;
+        "l_Lean_PrettyPrinter_Delaborator_instInhabitedDelabM___lam__0___boxed" / 8;
 }
 
 /// `instMonadReaderOfSubExprDelabM`: `read := Context.subExpr <$> read`.
@@ -85,7 +85,7 @@ pub mod lam_entries {
 
     /// `instInhabitedDelabM`'s `default`: `throw ex`.
     #[lean_obj::lean_export(
-        "Lean.PrettyPrinter.Delaborator.instInhabitedDelabM._redArg._lam_0",
+        "Lean.PrettyPrinter.Delaborator.instInhabitedDelabM._lam_0",
         via = "Lean.PrettyPrinter.Delaborator.DelabM",
         boxed
     )]

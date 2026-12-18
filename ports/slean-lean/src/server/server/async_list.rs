@@ -320,15 +320,3 @@ pub fn inst_coe_list() -> lean_types::init::coe::Coe<AL> {
         lean_obj::LeanLazy::new(|| of_list_pap(Obj::boxed(0), Obj::boxed(0)).into_obj());
     lean_types::init::coe::Coe::from_obj(COE.get().clone())
 }
-
-/// `Lean.AsyncList.instInhabited._redArg`.
-#[lean_obj::lean_export("Lean.AsyncList.instInhabited._redArg", world, boxed)]
-pub fn inst_inhabited_red_arg() -> Obj {
-    inst_inhabited().into_obj()
-}
-
-/// `Lean.AsyncList.instCoeList._redArg`.
-#[lean_obj::lean_export("Lean.AsyncList.instCoeList._redArg", world, boxed)]
-pub fn inst_coe_list_red_arg() -> Obj {
-    inst_coe_list().into_obj()
-}
