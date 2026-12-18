@@ -2681,19 +2681,19 @@ fn top_level_quot_hint(stx: &Syntax) -> lean_types::Option<lean_types::Boxed<u64
     lean_types::Option::some(lean_types::Boxed::new(h))
 }
 
-/// `elabCommandTopLevel stx`: `elabCommand stx` as the initial invocation, under `withRef stx` and
-/// the `elaboration` profiler, with elaboration errors suppressed on partial syntax (unless
-/// `showPartialSyntaxErrors`), the quotation context initialized from the source text's hash,
-/// the per-command messages and info trees reset, the syntax kinds recorded and the snapshot
-/// promise resolved after it (also when it throws), then the linters (not for `#guard_msgs`).
-#[lean_obj::lean_export("Lean.Elab.Command.elabCommandTopLevel", boxed)]
+/// `elabCommandTopLevel stx` (its `cmds` argument at its default, `#[]`): see
+/// [`elab_command_top_level_with_cmds`].
 pub fn elab_command_top_level(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     elab_command_top_level_with_cmds(m, stx, lean_obj::LArray::new())
 }
 
-/// `elabCommandTopLevel stx cmds` (`<= v4.35` takes `cmds` for module linters inside
-/// `runLintersAsync`, spec 036 FR4; `>= v4.36` ignores `cmds` here and runs
-/// `runModuleLintersAsync` in `Language.Lean.doElab`).
+/// `elabCommandTopLevel stx cmds`: `elabCommand stx` as the initial invocation, under `withRef
+/// stx` and the `elaboration` profiler, with elaboration errors suppressed on partial syntax
+/// (unless `showPartialSyntaxErrors`), the quotation context initialized from the source text's
+/// hash, the per-command messages and info trees reset, the syntax kinds recorded and the
+/// snapshot promise resolved after it (also when it throws), then the linters (not for
+/// `#guard_msgs`): the module linters on `cmds`, the module's commands, after a terminal command.
+#[lean_obj::lean_export("Lean.Elab.Command.elabCommandTopLevel", boxed)]
 pub fn elab_command_top_level_with_cmds(
     m: &mut CommandM<'_>,
     stx: Syntax,
@@ -2782,12 +2782,10 @@ fn elab_command_top_level_body(
     if contains_kind(stx, GUARD_MSGS_CMD.get()) {
         return Ok(());
     }
-    // `withLogging do unless suppressElabErrors do runLintersAsync stx; runStatefulLintersAsync stx`
-    // (`Command.tryCatch`: interrupts are not caught).
+    // `withLogging do runLintersAsync stx cmds; runStatefulLintersAsync stx` (`Command.tryCatch`:
+    // interrupts are not caught).
     let linters = (|| {
-        if !m.ctx().suppress_elab_errors() {
-            crate::elab::command_linters::entries::run_linters_async(m, stx.clone())?;
-        }
+        crate::elab::command_linters::entries::run_linters_async(m, stx.clone(), cmds.clone())?;
         crate::elab::command_linters::entries::run_stateful_linters_async(m, stx.clone())?;
         Ok(())
     })();

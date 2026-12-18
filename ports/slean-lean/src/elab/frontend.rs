@@ -806,28 +806,13 @@ pub fn run_frontend(
     )
     .opts()
     .clone();
+    // `for task in cmdState.codeQualityEntryTasks do`
     let tasks: LArray<Obj> = {
-        // the accumulator taken by value, so that each push extends it in place
-        let collect = lean_obj::closure::Closure::from_fn_with(Vec::new(), 2, |_, args| {
-            let mut args = args.into_iter();
-            let mut acc = LArray::<Obj>::from_obj(args.next().expect("the accumulator"));
-            let s = args.next().expect("the snapshot");
-            let s = CommandParsedSnapshot::cast_ref(&s);
-            let r: CommandResultSnapshot = task_get(s.elab_snap().result_snap());
-            for t in r.code_quality_entry_tasks().iter() {
-                acc = acc.push(t.clone().into_obj());
-            }
-            acc.into_obj()
-        });
-        // the fold cannot fail as `waitForFinalCmdState?` succeeded, so the header was processed
-        let tasks = crate::elab::language::lean::main::fold_cmd_snaps_q(
-            snap.clone(),
-            LArray::<Obj>::new().into_obj(),
-            collect.into_obj(),
-        );
-        tasks
-            .get()
-            .map_or_else(LArray::<Obj>::new, |t| LArray::cast_ref(t).clone())
+        let mut acc = LArray::<Obj>::new();
+        for t in cmd_state.code_quality_entry_tasks().iter() {
+            acc = acc.push(t.clone().into_obj());
+        }
+        acc
     };
     for task in tasks.iter() {
         // `entries ++ task.get`, the entries taken by value so that they grow in place
@@ -1112,14 +1097,12 @@ pub fn frontend_run_command_elab_m(m: &mut FrontendM<'_>, x: Obj) -> Result<Obj,
     })
 }
 
-/// `Frontend.elabCommandAtFrontend stx`.
+/// `Frontend.elabCommandAtFrontend stx`: `runCommandElabM (Command.elabCommandTopLevel stx #[])`.
 #[lean_obj::lean_export("Lean.Elab.Frontend.elabCommandAtFrontend", boxed)]
 pub fn frontend_elab_command_at_frontend(
     m: &mut FrontendM<'_>,
     stx: Syntax,
 ) -> Result<(), IoError> {
-    // version-diff 4.35..4.36 (V4_36): `elabCommandTopLevel` loses its commands argument in
-    // v4.36; elab_command_top_level takes it per version (ports-compat redirects <= 4.35).
     run_command_elab(m, |cm| {
         crate::elab::command::elab_command_top_level(cm, stx).map(drop)
     })

@@ -907,95 +907,12 @@ fn add_info_hole(m: &mut CommandM<'_>, info_promise: &Promise<InfoTree>) -> R<()
     Ok(())
 }
 
-/// `runLintersAsync stx`: the linters on `stx`, synchronously when `Elab.async` is off (the
+/// `runLintersAsync stx cmds`: the linters on `stx`, and after a terminal command the module
+/// linters on `cmds` (the module's commands), synchronously when `Elab.async` is off (the
 /// environment kept), else as a snapshot task once the command's info trees and snapshots are
-/// complete, their info trees in a hole of the command's.
-pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
-    const DESC: &str = "Lean.Elab.Command.runLintersAsync";
-    let cq_promise: Promise<LArray<CodeQualityLogEntry>> =
-        lean_types::externs::init::system::promise::new();
-    if !elab_async(m)? {
-        without_modifying_env(m, |m| {
-            run_linters(
-                m,
-                stx.clone(),
-                lean_types::Option::none(),
-                lean_types::Option::some(cq_promise.clone()),
-            )?;
-            push_code_quality_task(m, promise_result_d(&cq_promise, LArray::new()));
-            Ok(())
-        })?;
-        return Ok(());
-    }
-    let info_promise: Promise<InfoTree> = lean_types::externs::init::system::promise::new();
-    let tree = linted_tree(m, DESC);
-    let tree_task = crate::elab::language::basic::wait_all(tree.clone());
-    let cancel_tk = slean_init::system::init::system::cancel_token::new();
-    // `fun infoSt => do …; runLinters stx lintersInfoPromise lintersCodeQualityEntriesPromise`.
-    let act = Closure::from_monadic_fn_with::<CommandFamily>(
-        vec![
-            tree.into_obj(),
-            stx.into_obj(),
-            info_promise.clone().into_obj(),
-            cq_promise.clone().into_obj(),
-        ],
-        1,
-        |m, caps, mut args| {
-            let info_st = InfoState::from_obj(args.pop().expect("the info state"));
-            install_tree_messages(m, SnapshotTree::cast_ref(&caps[0]), info_st);
-            run_linters(
-                m,
-                Syntax::from_obj(caps[1].clone()),
-                lean_types::Option::some(Value::from_obj(caps[2].clone())),
-                lean_types::Option::some(Value::from_obj(caps[3].clone())),
-            )
-            .map(|()| Obj::boxed(0))
-            .map_err(Value::into_obj)
-        },
-    );
-    let lint_act = crate::elab::command::wrap_async_as_snapshot(
-        m,
-        act.into_obj(),
-        lean_types::Option::some(cancel_tk.clone()),
-        LString::new(DESC),
-    )?;
-    let info_task = crate::elab::info_tree::basic::info_state_substitute_lazy(
-        m.with_state(|s| s.info_state().clone()),
-    );
-    // `fun infoSt => BaseIO.mapTask (t := treeTask) fun _ => lintAct infoSt`.
-    let f = Closure::from_fn_with(vec![lint_act, tree_task.into_obj()], 2, |caps, mut args| {
-        args.pop();
-        let info_st = args.pop().expect("the info state");
-        let g = Closure::from_fn_with(vec![caps[0].clone(), info_st], 2, |caps, _| {
-            Closure::cast_ref(&caps[0]).apply2(caps[1].clone(), Obj::boxed(0))
-        });
-        lean_types::externs::init::system::io::base_io_map_task::<Obj, SnapshotTree>(
-            g.into_obj(),
-            lean_types::Task::from_obj(caps[1].clone()),
-            Nat::from_u64(0),
-            false,
-        )
-        .into_obj()
-    });
-    let task = lean_types::externs::init::system::io::base_io_bind_task::<InfoState, SnapshotTree>(
-        info_task,
-        f.into_obj(),
-        Nat::from_u64(0),
-        true,
-    );
-    crate::elab::command::log_snapshot_task(
-        m,
-        snapshot_task(lean_types::Option::some(cancel_tk), task),
-    )?;
-    push_code_quality_task(m, promise_result_d(&cq_promise, LArray::new()));
-    add_info_hole(m, &info_promise)
-}
-
-/// `runLintersAsync stx cmds` on `<= v4.35` (`src/Lean/Elab/Command.lean:535` in v4.35.0,
-/// spec 036 FR4): pushes both linter and module-linter code-quality tasks per command and runs
-/// `runModuleLinters cmds` on the terminal command inside the same linter action.
-#[allow(dead_code)]
-pub fn run_linters_async_le_4_35(m: &mut CommandM<'_>, stx: Syntax, cmds: LArray<Syntax>) -> R<()> {
+/// complete, the linters' info trees in a hole of the command's; the linters' and the module
+/// linters' code-quality entries are two tasks of the command.
+pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax, cmds: LArray<Syntax>) -> R<()> {
     const DESC: &str = "Lean.Elab.Command.runLintersAsync";
     let cq_promise: Promise<LArray<CodeQualityLogEntry>> =
         lean_types::externs::init::system::promise::new();
@@ -1096,59 +1013,6 @@ pub fn run_linters_async_le_4_35(m: &mut CommandM<'_>, stx: Syntax, cmds: LArray
     push_code_quality_task(m, promise_result_d(&cq_promise, LArray::new()));
     push_code_quality_task(m, promise_result_d(&mod_cq_promise, LArray::new()));
     add_info_hole(m, &info_promise)
-}
-
-/// `runModuleLintersAsync cmds`: the module linters on the module's commands (when there are any),
-/// synchronously when `Elab.async` is off, else as a snapshot task.
-pub fn run_module_linters_async(m: &mut CommandM<'_>, cmds: LArray<Syntax>) -> R<()> {
-    const DESC: &str = "Lean.Elab.Command.runModuleLintersAsync";
-    if Registry::Module
-        .visible_array::<ModuleLinter>(&env_of(m))
-        .is_empty()
-    {
-        return Ok(());
-    }
-    let cq_promise: Promise<LArray<CodeQualityLogEntry>> =
-        lean_types::externs::init::system::promise::new();
-    push_code_quality_task(m, promise_result_d(&cq_promise, LArray::new()));
-    if !elab_async(m)? {
-        without_modifying_env(m, |m| {
-            run_module_linters(
-                m,
-                cmds.clone(),
-                lean_types::Option::some(cq_promise.clone()),
-            )
-        })?;
-        return Ok(());
-    }
-    let cancel_tk = slean_init::system::init::system::cancel_token::new();
-    let act = Closure::from_monadic_fn_with::<CommandFamily>(
-        vec![cmds.into_obj(), cq_promise.into_obj()],
-        1,
-        |m, caps, _| {
-            run_module_linters(
-                m,
-                LArray::from_obj(caps[0].clone()),
-                lean_types::Option::some(Value::from_obj(caps[1].clone())),
-            )
-            .map(|()| Obj::boxed(0))
-            .map_err(Value::into_obj)
-        },
-    );
-    let lint_act = crate::elab::command::wrap_async_as_snapshot(
-        m,
-        act.into_obj(),
-        lean_types::Option::some(cancel_tk.clone()),
-        LString::new(DESC),
-    )?;
-    let task = lean_types::externs::init::system::io::base_io_as_task::<SnapshotTree>(
-        Closure::cast_ref(&lint_act).apply1(Obj::boxed(0)),
-        Nat::from_u64(0),
-    );
-    crate::elab::command::log_snapshot_task(
-        m,
-        snapshot_task(lean_types::Option::some(cancel_tk), task),
-    )
 }
 
 /// `runStatefulLintersAsync stx`: the stateful linters on `stx` from the previous command's
@@ -1370,41 +1234,6 @@ fn stateful_entry(init: Obj, pre: Obj, post: Obj, idx: usize) -> Obj {
 pub mod entries {
     use super::*;
 
-    /// v4.33's `runLinters stx` (spec 036 FR4).
-    pub fn run_linters_v433(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
-        super::run_linters(
-            m,
-            stx,
-            lean_types::Option::none(),
-            lean_types::Option::none(),
-        )
-    }
-    /// v4.34's `runLinters stx promise` (no code-quality promise until v4.35; spec 036 FR4).
-    pub fn run_linters_v434(
-        m: &mut CommandM<'_>,
-        stx: Syntax,
-        info_tree_promise_q: lean_types::Option<Promise<InfoTree>>,
-    ) -> R<()> {
-        super::run_linters(m, stx, info_tree_promise_q, lean_types::Option::none())
-    }
-    /// v4.34's `runStatefulLinters stx prev promise` (spec 036 FR4).
-    pub fn run_stateful_linters_v434(
-        m: &mut CommandM<'_>,
-        stx: Syntax,
-        prev: LArray<Obj>,
-        info_tree_promise_q: lean_types::Option<Promise<InfoTree>>,
-    ) -> R<LArray<Obj>> {
-        super::run_stateful_linters(
-            m,
-            stx,
-            prev,
-            info_tree_promise_q,
-            lean_types::Option::none(),
-        )
-    }
-    pub fn run_module_linters_v434(m: &mut CommandM<'_>, cmds: LArray<Syntax>) -> R<()> {
-        super::run_module_linters(m, cmds, lean_types::Option::none())
-    }
     #[lean_obj::lean_export("Lean.Elab.Command.runLinters", boxed)]
     pub fn run_linters(
         m: &mut CommandM<'_>,
@@ -1443,12 +1272,8 @@ pub mod entries {
         super::prev_linter_states_task(prev_q)
     }
     #[lean_obj::lean_export("Lean.Elab.Command.runLintersAsync", boxed)]
-    pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
-        super::run_linters_async(m, stx)
-    }
-    #[lean_obj::lean_export("Lean.Elab.Command.runModuleLintersAsync", boxed)]
-    pub fn run_module_linters_async(m: &mut CommandM<'_>, cmds: LArray<Syntax>) -> R<()> {
-        super::run_module_linters_async(m, cmds)
+    pub fn run_linters_async(m: &mut CommandM<'_>, stx: Syntax, cmds: LArray<Syntax>) -> R<()> {
+        super::run_linters_async(m, stx, cmds)
     }
     #[lean_obj::lean_export("Lean.Elab.Command.runStatefulLintersAsync", boxed)]
     pub fn run_stateful_linters_async(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
