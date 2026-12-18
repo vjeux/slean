@@ -9,7 +9,8 @@ different constructors face each other (`constructorApp'?`: offsets, `Nat`/`Int`
 two literals) and its comparison and offset simprocs (`decide` proofs: `mkDecide`'s instance by
 the native resolution), `Int`'s literal simprocs (`reduceNeg`, `reduceAdd` … `reduceMod` with
 Euclidean division, `reducePow`, comparisons), and `grind`'s simp set (`unfoldReducibleSimproc`,
-also in `dsimp`, `pushNot`, `simpEq`, `simpOr`, `simpDIte`, `reduceCtorEqCheap`). A file
+also in `dsimp`, `pushNot`, `simpEq`, `simpOr`, `simpDIte`, `reduceCtorEqCheap`, `simpForall`,
+`simpExists`, and its arithmetic instance normalizers `normNatAddInst` … `normIntOfNatInst`). A file
 elaborated in a child process with `SLEAN_DEBUG=simp-shadow` reports no `Simp.main` call whose
 native result (the expression and the proof) differs from Meta's. (The reference prints no shadow
 count.)
@@ -96,6 +97,22 @@ example (p q : Prop) (hp : p) (hq : q) : p ∧ q := by grind
 example (a b c : Nat) (h₁ : a = b) (h₂ : b = c) : a = c := by grind
 
 example (x : Nat) (h : x + 1 ≤ 3) : x ≤ 2 := by grind
+
+example (p : Nat → Prop) (h : ∀ x, p x) : p 3 := by grind
+
+example (p q : Nat → Prop) (h : ∀ x, p x ∨ q x) (hq : ∀ x, ¬ q x) : p 0 := by grind
+
+example (p : Nat → Prop) (h : ∃ x, p x ∧ x = 2) : ∃ y, p y := by grind
+
+example (a b : Nat) (h : a + b = 3) (h2 : b = 1) : a = 2 := by grind
+
+example (a b : Int) (h : a - b = 3) (h2 : b = -1) : a = 2 := by grind
+
+example (xs : List Nat) (h : xs = [1, 2]) : xs.length = 2 := by grind
+
+example (f : Nat → Nat) (h : ∀ x, f x = x + 1) : f 2 = 3 := by grind
+
+example (p : Prop) (q : Nat → Prop) (h : p → ∀ x, q x) (hp : p) : q 5 := by grind
 "
 
 /-- The simp shadow's count on standard error, when it reports a differing call. -/

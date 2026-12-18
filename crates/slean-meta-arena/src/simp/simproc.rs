@@ -212,6 +212,24 @@ const IMPLEMENTED: &[&str] = &[
     "Lean.Meta.Grind.simpOr",
     "Lean.Meta.Grind.simpDIte",
     "Lean.Meta.Grind.reduceCtorEqCheap",
+    "Lean.Meta.Grind.Arith.normNatAddInst",
+    "Lean.Meta.Grind.Arith.normNatMulInst",
+    "Lean.Meta.Grind.Arith.normNatSubInst",
+    "Lean.Meta.Grind.Arith.normNatDivInst",
+    "Lean.Meta.Grind.Arith.normNatModInst",
+    "Lean.Meta.Grind.Arith.normNatPowInst",
+    "Lean.Meta.Grind.Arith.normIntNegInst",
+    "Lean.Meta.Grind.Arith.normIntAddInst",
+    "Lean.Meta.Grind.Arith.normIntMulInst",
+    "Lean.Meta.Grind.Arith.normIntSubInst",
+    "Lean.Meta.Grind.Arith.normIntDivInst",
+    "Lean.Meta.Grind.Arith.normIntModInst",
+    "Lean.Meta.Grind.Arith.normIntPowInst",
+    "Lean.Meta.Grind.Arith.normNatCastInst",
+    "Lean.Meta.Grind.Arith.normNatOfNatInst",
+    "Lean.Meta.Grind.Arith.normIntOfNatInst",
+    "Lean.Meta.Grind.simpForall",
+    "Lean.Meta.Grind.simpExists",
 ];
 
 /// A simproc of the context's arrays that the engine does not implement and that runs on every
@@ -312,12 +330,36 @@ fn run<C: SimpHost>(
         "Int.reduceBEq" => int_reduce_bool_pred(chk, e, "BEq.beq", |a, b| a == b)?,
         "Int.reduceBNe" => int_reduce_bool_pred(chk, e, "bne", |a, b| a != b)?,
         "Lean.Meta.Grind.unfoldReducibleSimproc" => grind_unfold_reducible(chk, e)?,
+        "Lean.Meta.Grind.Arith.normNatAddInst" => norm_inst(chk, s, e, 3, NormInst::NatHAdd)?,
+        "Lean.Meta.Grind.Arith.normNatMulInst" => norm_inst(chk, s, e, 3, NormInst::NatHMul)?,
+        "Lean.Meta.Grind.Arith.normNatSubInst" => norm_inst(chk, s, e, 3, NormInst::NatHSub)?,
+        "Lean.Meta.Grind.Arith.normNatDivInst" => norm_inst(chk, s, e, 3, NormInst::NatHDiv)?,
+        "Lean.Meta.Grind.Arith.normNatModInst" => norm_inst(chk, s, e, 3, NormInst::NatMod)?,
+        "Lean.Meta.Grind.Arith.normNatPowInst" => norm_inst(chk, s, e, 3, NormInst::NatHPow)?,
+        "Lean.Meta.Grind.Arith.normIntNegInst" => norm_inst(chk, s, e, 1, NormInst::IntNeg)?,
+        "Lean.Meta.Grind.Arith.normIntAddInst" => norm_inst(chk, s, e, 3, NormInst::IntHAdd)?,
+        "Lean.Meta.Grind.Arith.normIntMulInst" => norm_inst(chk, s, e, 3, NormInst::IntHMul)?,
+        "Lean.Meta.Grind.Arith.normIntSubInst" => norm_inst(chk, s, e, 3, NormInst::IntHSub)?,
+        "Lean.Meta.Grind.Arith.normIntDivInst" => norm_inst(chk, s, e, 3, NormInst::IntHDiv)?,
+        "Lean.Meta.Grind.Arith.normIntModInst" => norm_inst(chk, s, e, 3, NormInst::IntMod)?,
+        "Lean.Meta.Grind.Arith.normIntPowInst" => norm_inst(chk, s, e, 3, NormInst::IntHPow)?,
+        "Lean.Meta.Grind.Arith.normNatCastInst" => norm_inst(chk, s, e, 1, NormInst::IntNatCast)?,
+        "Lean.Meta.Grind.Arith.normNatOfNatInst" => norm_of_nat_inst(chk, e, false)?,
+        "Lean.Meta.Grind.Arith.normIntOfNatInst" => norm_of_nat_inst(chk, e, true)?,
+        "Lean.Meta.Grind.simpForall" => grind_simp_forall(chk, e)?,
+        "Lean.Meta.Grind.simpExists" => grind_simp_exists(chk, e)?,
         "Lean.Meta.Grind.pushNot" => grind_push_not(chk, e)?,
         "Lean.Meta.Grind.simpEq" => grind_simp_eq(chk, s, e)?,
         "Lean.Meta.Grind.simpOr" => grind_simp_or(chk, e)?,
         "Lean.Meta.Grind.simpDIte" => grind_simp_dite(chk, e)?,
         "Lean.Meta.Grind.reduceCtorEqCheap" => grind_reduce_ctor_eq_cheap(chk, e)?,
-        _ => return crate::decline_with(format!("simp: simproc {n_str}")),
+        _ => {
+            debug_assert!(
+                !IMPLEMENTED.contains(&n_str.as_str()),
+                "IMPLEMENTED lists {n_str}, which run does not match"
+            );
+            return crate::decline_with(format!("simp: simproc {n_str}"));
+        }
     };
     Ok(r)
 }
@@ -1778,4 +1820,385 @@ fn int_reduce_bool_pred<C: SimpHost>(
         &[],
     );
     Ok(done(r))
+}
+
+// ---------------------------------------------------------------------------------------------
+// `grind`'s arithmetic instance normalizers (Grind/Arith/Simproc.lean, Copyright (c) 2025
+// Amazon.com, Inc. or its affiliates, Apache 2.0) and its `∀`/`∃` simprocs (Grind/ForallProp.lean,
+// Copyright (c) 2024 Amazon.com, Inc. or its affiliates, Apache 2.0).
+
+/// The standard instances `normInst` puts back (`Nat.mkInstHAdd` …, Lean/Expr.lean). `Mod`'s is
+/// `Nat.mkInstMod`/`Int.mkInstMod`, a `Mod` instance at an `HMod` argument, as Lean has it.
+#[derive(Clone, Copy)]
+enum NormInst {
+    NatHAdd,
+    NatHMul,
+    NatHSub,
+    NatHDiv,
+    NatMod,
+    NatHPow,
+    IntNeg,
+    IntHAdd,
+    IntHMul,
+    IntHSub,
+    IntHDiv,
+    IntMod,
+    IntHPow,
+    IntNatCast,
+}
+
+fn norm_inst_expr<C: SimpHost>(chk: &mut Checker<'_, C>, which: NormInst) -> ExprId {
+    let z = LevelId::ZERO;
+    let h = |chk: &mut Checker<'_, C>, cls: &'static str, ty: &'static str, base: &'static str| {
+        let k = mk_const(chk, cls, &[z]);
+        let t = mk_const(chk, ty, &[]);
+        let b = mk_const(chk, base, &[]);
+        chk.st.mk_apps(k, &[t, b])
+    };
+    let hpow = |chk: &mut Checker<'_, C>, ty: &'static str, natpow: &'static str| {
+        let t = mk_const(chk, ty, &[]);
+        let nat = mk_const(chk, "Nat", &[]);
+        let np = mk_const(chk, natpow, &[]);
+        let pn = mk_const(chk, "instPowNat", &[z]);
+        let pow = chk.st.mk_apps(pn, &[t, np]);
+        let k = mk_const(chk, "instHPow", &[z, z]);
+        chk.st.mk_apps(k, &[t, nat, pow])
+    };
+    match which {
+        NormInst::NatHAdd => h(chk, "instHAdd", "Nat", "instAddNat"),
+        NormInst::NatHMul => h(chk, "instHMul", "Nat", "instMulNat"),
+        NormInst::NatHSub => h(chk, "instHSub", "Nat", "instSubNat"),
+        NormInst::NatHDiv => h(chk, "instHDiv", "Nat", "Nat.instDiv"),
+        NormInst::NatMod => mk_const(chk, "Nat.instMod", &[]),
+        NormInst::NatHPow => hpow(chk, "Nat", "instNatPowNat"),
+        NormInst::IntNeg => mk_const(chk, "Int.instNegInt", &[]),
+        NormInst::IntHAdd => h(chk, "instHAdd", "Int", "Int.instAdd"),
+        NormInst::IntHMul => h(chk, "instHMul", "Int", "Int.instMul"),
+        NormInst::IntHSub => h(chk, "instHSub", "Int", "Int.instSub"),
+        NormInst::IntHDiv => h(chk, "instHDiv", "Int", "Int.instDiv"),
+        NormInst::IntMod => mk_const(chk, "Int.instMod", &[]),
+        NormInst::IntHPow => hpow(chk, "Int", "Int.instNatPow"),
+        NormInst::IntNatCast => mk_const(chk, "instNatCastInt", &[]),
+    }
+}
+
+/// `normInst instPos inst e`: an instance argument `isDefEq` to the standard one
+/// (`withReducibleAndInstances`) and not it is replaced by it.
+fn norm_inst<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    pos: usize,
+    which: NormInst,
+) -> R<Step> {
+    let (f, mut args) = spine(chk, e);
+    if pos >= args.len() {
+        return Ok(Step::Continue(None));
+    }
+    let inst = norm_inst_expr(chk, which);
+    let cur = args[pos];
+    if eqv_key(chk, s, inst) == eqv_key(chk, s, cur) {
+        return Ok(Step::Continue(None));
+    }
+    let mut cfg = chk.ctx.config();
+    cfg.transparency = Transparency::Instances;
+    if !C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, inst, cur))? {
+        return Ok(Step::Continue(None));
+    }
+    args[pos] = inst;
+    Ok(Step::Visit(Res::of(chk.st.mk_apps(f, &args))))
+}
+
+/// `normNatOfNatInst` / `normIntOfNatInst`: a numeral in the standard form is done, another
+/// one's value made standard (`mkNatLit` / `mkIntLit`).
+fn norm_of_nat_inst<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, int: bool) -> R<Step> {
+    // `let_expr OfNat.ofNat α n inst := e` (pure: annotations cleaned, nothing instantiated).
+    let Some(a) = crate::simp_arith::match_app_pure(chk, e, "OfNat.ofNat", 3) else {
+        return Ok(Step::Continue(None));
+    };
+    let (alpha, n, inst) = (a[0], a[1], a[2]);
+    // `isNormNatNum`/`isNormIntNum`
+    let (ty, inst_name) = if int {
+        ("Int", "instOfNat")
+    } else {
+        ("Nat", "instOfNatNat")
+    };
+    let tyn = name(chk, ty);
+    let norm = matches!(chk.st.expr_view(alpha), ExprView::Const(c, _) if c == tyn)
+        && matches!(
+            chk.st.expr_view(n),
+            ExprView::NatSmall(_) | ExprView::NatBig(_)
+        )
+        && is_app_of_arity(chk, inst, inst_name, 1)
+        && matches!(chk.st.expr_view(inst), ExprView::App(_, x) if x == n);
+    if norm {
+        return Ok(done(e));
+    }
+    if int {
+        let Some(v) = int_from_expr(chk, e)? else {
+            return Ok(Step::Continue(None));
+        };
+        return Ok(done(int_lit(chk, &v)));
+    }
+    let Some(v) = from_expr(chk, e)? else {
+        return Ok(Step::Continue(None));
+    };
+    Ok(done(nat_lit(chk, &v)))
+}
+
+/// `mkIntLit n`: as `toExpr`, `Neg.neg` of `OfNat.ofNat` of the absolute value when negative.
+fn int_lit<C: SimpHost>(chk: &mut Checker<'_, C>, v: &BigInt) -> ExprId {
+    int_to_expr(chk, v)
+}
+
+/// `isForallOrNot? e`: a `∀` (its binder name, domain and body), or `Not p` (`a`, `p`, `False`).
+fn is_forall_or_not<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+) -> Option<(NameId, ExprId, ExprId)> {
+    if let ExprView::Pi(n, d, b, _) = chk.st.expr_view(e) {
+        return Some((n, d, b));
+    }
+    if is_app_of_arity(chk, e, "Not", 1) {
+        let ExprView::App(_, p) = chk.st.expr_view(e) else {
+            return None;
+        };
+        let a = name(chk, "a");
+        let f = mk_const(chk, "False", &[]);
+        return Some((a, p, f));
+    }
+    None
+}
+
+/// `withLocalDeclD n α fun a => getLevel (β.instantiate1 a)`: a new local (it takes a name).
+fn level_under<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    n: NameId,
+    alpha: ExprId,
+    beta: ExprId,
+) -> R<LevelId> {
+    let open = chk.ctx.mctx().open_locals.len();
+    let r = (|| {
+        chk.ctx.mctx_mut().skip_name();
+        let x = chk.mk_local_decl(n, alpha, slean_term::BinderInfo::Default);
+        let c = crate::assign::lctx_code(chk, x).expect("a binder's variable");
+        chk.ctx.mctx_mut().open_locals.push(c);
+        crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
+        let b = chk.instantiate_body(beta, x);
+        get_level(chk, b)
+    })();
+    chk.ctx.mctx_mut().open_locals.truncate(open);
+    r
+}
+
+/// `forallImpAnd?`'s `isCandidate e`: a telescope ending in a conjunction with a dependent binder.
+fn forall_imp_and_candidate<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
+    let mut body = e;
+    let mut dep = false;
+    let mut any = false;
+    while let ExprView::Pi(_, _, b, _) = chk.st.expr_view(body) {
+        any = true;
+        // `b.hasLooseBVar 0`
+        dep |= has_loose_bvar(chk, b, 0);
+        body = b;
+    }
+    any && dep && is_app_of_arity(chk, body, "And", 2)
+}
+
+/// `e.hasLooseBVar i`
+fn has_loose_bvar<C: SimpHost>(chk: &Checker<'_, C>, e: ExprId, i: u32) -> bool {
+    if chk.st.expr(e).loose_bvar_range() <= i {
+        return false;
+    }
+    match chk.st.expr_view(e) {
+        ExprView::BVar(j) => j == i,
+        ExprView::App(f, a) => has_loose_bvar(chk, f, i) || has_loose_bvar(chk, a, i),
+        ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _) => {
+            has_loose_bvar(chk, d, i) || has_loose_bvar(chk, b, i + 1)
+        }
+        ExprView::Let(_, t, v, b, _) => {
+            has_loose_bvar(chk, t, i) || has_loose_bvar(chk, v, i) || has_loose_bvar(chk, b, i + 1)
+        }
+        ExprView::MData(_, x) | ExprView::Proj(_, _, x) => has_loose_bvar(chk, x, i),
+        _ => false,
+    }
+}
+
+/// `Grind.simpForall` (`forallImpAnd?`'s splitting declined).
+fn grind_simp_forall<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
+    let ExprView::Pi(var, d, b, info) = chk.st.expr_view(e) else {
+        return Ok(Step::Continue(None));
+    };
+    let done_with = |expr: ExprId, proof: ExprId| {
+        Step::Done(Res {
+            expr,
+            proof: Some(proof),
+            cache: true,
+        })
+    };
+    if chk.st.expr(b).loose_bvar_range() == 0 {
+        if is_const(chk, d, "True") {
+            if crate::infer::is_prop(chk, b)? {
+                let k = mk_const(chk, "Lean.Grind.true_imp_eq", &[]);
+                let h = chk.st.mk_app(k, b);
+                return Ok(done_with(b, h));
+            }
+        } else if is_const(chk, d, "False") {
+            if crate::infer::is_prop(chk, b)? {
+                let k = mk_const(chk, "Lean.Grind.false_imp_eq", &[]);
+                let h = chk.st.mk_app(k, b);
+                let t = mk_const(chk, "True", &[]);
+                return Ok(done_with(t, h));
+            }
+        } else if is_const(chk, b, "True") {
+            let u = get_level(chk, d)?;
+            let k = mk_const(chk, "implies_true", &[u]);
+            let h = chk.st.mk_app(k, d);
+            let t = mk_const(chk, "True", &[]);
+            return Ok(done_with(t, h));
+        } else if is_const(chk, b, "False") {
+            if crate::infer::is_prop(chk, d)? {
+                let expr = mk_not(chk, d);
+                let k = mk_const(chk, "Lean.Grind.imp_false_eq", &[]);
+                let h = chk.st.mk_app(k, d);
+                return Ok(visit(expr, h));
+            }
+        } else if crate::infer::is_prop(chk, d)? && crate::defeq::is_def_eq(chk, d, b)? {
+            let k = mk_const(chk, "Lean.Grind.imp_self_eq", &[]);
+            let h = chk.st.mk_app(k, d);
+            let t = mk_const(chk, "True", &[]);
+            return Ok(done_with(t, h));
+        }
+    } else if is_const(chk, d, "True") {
+        let intro = mk_const(chk, "True.intro", &[]);
+        let p_true = chk.instantiate_body(b, intro);
+        if crate::infer::is_prop(chk, p_true)? {
+            let p = chk.st.mk_lam(var, d, b, info);
+            let k = mk_const(chk, "Lean.Grind.forall_true", &[]);
+            let h = chk.st.mk_app(k, p);
+            return Ok(done_with(p_true, h));
+        }
+    } else if is_const(chk, d, "False") {
+        let p = chk.st.mk_lam(var, d, b, info);
+        let pt = crate::infer::infer_type(chk, p)?;
+        let prop = chk.st.mk_sort(LevelId::ZERO);
+        let want = chk.st.mk_pi(var, d, prop, info);
+        if crate::defeq::is_def_eq(chk, pt, want)? {
+            let k = mk_const(chk, "forall_false", &[]);
+            let h = chk.st.mk_app(k, p);
+            let t = mk_const(chk, "True", &[]);
+            return Ok(done_with(t, h));
+        }
+    }
+    // `forall_or_forall` / `forall_forall_or`
+    let (bf, bargs) = spine(chk, b);
+    if bargs.len() == 2 {
+        let ExprView::Const(bn, _) = chk.st.expr_view(bf) else {
+            return Ok(Step::Continue(None));
+        };
+        if bn == name(chk, "Or") {
+            let (left, right) = (bargs[0], bargs[1]);
+            let alpha = d;
+            let found = match is_forall_or_not(chk, left) {
+                Some(x) => Some((x, right, true)),
+                None => is_forall_or_not(chk, right).map(|x| (x, left, false)),
+            };
+            if let Some(((bname, beta_raw, q_raw), p_raw, forall_left)) = found {
+                let p = chk.st.mk_lam(var, alpha, p_raw, info);
+                let inner = chk
+                    .st
+                    .mk_lam(bname, beta_raw, q_raw, slean_term::BinderInfo::Default);
+                let q = chk.st.mk_lam(var, alpha, inner, info);
+                let beta = chk.st.mk_lam(var, alpha, beta_raw, info);
+                let u = get_level(chk, alpha)?;
+                let v = level_under(chk, var, alpha, beta_raw)?;
+                let p_lift = slean_kernel::lift_loose_bvars(&mut chk.st, p_raw, 0, 1);
+                let or = if forall_left {
+                    mk_bin(chk, "Or", q_raw, p_lift)
+                } else {
+                    mk_bin(chk, "Or", p_lift, q_raw)
+                };
+                let pi2 = chk
+                    .st
+                    .mk_pi(bname, beta_raw, or, slean_term::BinderInfo::Default);
+                let expr = chk.st.mk_pi(var, alpha, pi2, info);
+                let thm = if forall_left {
+                    "Lean.Grind.forall_forall_or"
+                } else {
+                    "Lean.Grind.forall_or_forall"
+                };
+                let k = mk_const(chk, thm, &[u, v]);
+                let h = chk.st.mk_apps(k, &[alpha, beta, p, q]);
+                return Ok(visit(expr, h));
+            }
+        }
+    }
+    if forall_imp_and_candidate(chk, e) {
+        return decline("simp: grind's forallImpAnd?");
+    }
+    Ok(Step::Continue(None))
+}
+
+/// `Grind.simpExists`
+fn grind_simp_exists<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
+    let Some((ex, a)) = crate::simp_arith::match_app_head_pure(chk, e, "Exists", 2) else {
+        return Ok(Step::Continue(None));
+    };
+    let (alpha, fun) = (a[0], a[1]);
+    let ExprView::Lam(x, _, b, _) = chk.st.expr_view(fun) else {
+        return Ok(Step::Continue(None));
+    };
+    let ExprView::Const(_, ls) = chk.st.expr_view(ex) else {
+        return Ok(Step::Continue(None));
+    };
+    let us = chk.st.levels(ls).to_vec();
+    let dflt = slean_term::BinderInfo::Default;
+    let (bf, bargs) = spine(chk, b);
+    if bargs.len() == 2 {
+        let ExprView::Const(bn, _) = chk.st.expr_view(bf) else {
+            return Ok(Step::Continue(None));
+        };
+        let (p_raw, q_raw) = (bargs[0], bargs[1]);
+        if bn == name(chk, "Or") {
+            let p = chk.st.mk_lam(x, alpha, p_raw, dflt);
+            let q = chk.st.mk_lam(x, alpha, q_raw, dflt);
+            let l = chk.st.mk_apps(ex, &[alpha, p]);
+            let r = chk.st.mk_apps(ex, &[alpha, q]);
+            let expr = mk_bin(chk, "Or", l, r);
+            let k = mk_const(chk, "Lean.Grind.exists_or", &us);
+            let h = chk.st.mk_apps(k, &[alpha, p, q]);
+            return Ok(visit(expr, h));
+        } else if bn == name(chk, "And") {
+            if chk.st.expr(p_raw).loose_bvar_range() == 0 {
+                let p = chk.st.mk_lam(x, alpha, q_raw, dflt);
+                let r = chk.st.mk_apps(ex, &[alpha, p]);
+                let expr = mk_bin(chk, "And", p_raw, r);
+                let k = mk_const(chk, "Lean.Grind.exists_and_left", &us);
+                let h = chk.st.mk_apps(k, &[alpha, p, p_raw]);
+                return Ok(visit(expr, h));
+            } else if chk.st.expr(q_raw).loose_bvar_range() == 0 {
+                let p = chk.st.mk_lam(x, alpha, p_raw, dflt);
+                let l = chk.st.mk_apps(ex, &[alpha, p]);
+                let expr = mk_bin(chk, "And", l, q_raw);
+                let k = mk_const(chk, "Lean.Grind.exists_and_right", &us);
+                let h = chk.st.mk_apps(k, &[alpha, p, q_raw]);
+                return Ok(visit(expr, h));
+            }
+        }
+    }
+    if chk.st.expr(b).loose_bvar_range() == 0 {
+        if crate::infer::is_prop(chk, alpha)? {
+            let expr = mk_bin(chk, "And", alpha, b);
+            let h = mk_bin(chk, "Lean.Grind.exists_prop", alpha, b);
+            return Ok(visit(expr, h));
+        }
+        let ne = mk_const(chk, "Nonempty", &us);
+        let nonempty = chk.st.mk_app(ne, alpha);
+        if let Some(inst) = C::simp_synth_instance(chk, nonempty)? {
+            let k = mk_const(chk, "Lean.Grind.exists_const", &us);
+            let h = chk.st.mk_apps(k, &[alpha, inst, b]);
+            return Ok(visit(b, h));
+        }
+    }
+    Ok(Step::Continue(None))
 }

@@ -168,6 +168,34 @@ pub(crate) fn match_app_meta<C: ArenaCtx>(
     match_app(chk, e, dotted, n, true)
 }
 
+/// `let_expr c a₁ … aₙ := e` (pure: annotations cleaned up, nothing instantiated).
+pub(crate) fn match_app_pure<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    dotted: &'static str,
+    n: usize,
+) -> Option<Vec<ExprId>> {
+    match_app(chk, e, dotted, n, false)
+}
+
+/// `let_expr f@c a₁ … aₙ := e` (pure): the function and the arguments.
+pub(crate) fn match_app_head_pure<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    dotted: &'static str,
+    n: usize,
+) -> Option<(ExprId, Vec<ExprId>)> {
+    let args = match_app(chk, e, dotted, n, false)?;
+    let mut f = cleanup(chk, e);
+    for _ in 0..n {
+        let ExprView::App(g, _) = chk.st.expr_view(f) else {
+            return None;
+        };
+        f = cleanup(chk, g);
+    }
+    Some((f, args))
+}
+
 /// `let_expr f@c a₁ … aₙ ← e` in `MetaM`: the function (the constant, with its universe levels)
 /// and the arguments.
 pub(crate) fn match_app_head<C: ArenaCtx>(
