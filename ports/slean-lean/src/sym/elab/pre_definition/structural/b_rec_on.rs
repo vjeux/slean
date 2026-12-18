@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/Structural/BRecOn.lean` (Copyright (c) 2021
+//! Port of Lean v4.37.0's `src/Lean/Elab/PreDefinition/Structural/BRecOn.lean` (Copyright (c) 2021
 //! Microsoft Corporation, Apache 2.0): structural recursion compiled to `.brecOn` — the search
 //! for the induction hypothesis in the `below` dictionary (`toBelow`), the rewriting of
 //! recursive calls (`replaceRecApps`), and the `.brecOn` motive, functional, constant and
@@ -703,7 +703,14 @@ fn replace_loop(
                                 )?;
                                 alts_new.push(a);
                             }
-                            let ma2 = ma.with_alts(LArray::from_vec(alts_new));
+                            // The discriminants' recursive applications too.
+                            let mut discrs_new = Vec::with_capacity(ma.discrs().len());
+                            for d in ma.discrs().iter() {
+                                discrs_new.push(replace_loop(m, ctx, cache, below, d)?);
+                            }
+                            let ma2 = ma
+                                .with_alts(LArray::from_vec(alts_new))
+                                .with_discrs(LArray::from_vec(discrs_new));
                             Ok(
                                 crate::meta_match::match_::matcher_app::basic::exports::to_expr(
                                     ma2,

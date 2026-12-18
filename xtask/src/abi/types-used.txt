@@ -2022,8 +2022,6 @@ _private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.AccLevelState
 _private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.AddAndFinalizeContext
 _private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.FinalizeContext
 _private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.ResultingUniverseResult
-_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypes
-_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.EqnTypesKey
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.CtorHeaderResult
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedField
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedFieldVal

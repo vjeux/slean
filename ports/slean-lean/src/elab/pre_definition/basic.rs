@@ -321,8 +321,8 @@ fn is_unsafe(pre_def: &PreDefinition) -> bool {
     pre_def.modifiers().is_unsafe()
 }
 
-/// `addAsAxiom preDef`: the predefinition added (temporarily) as an axiom (`preDef` owned from v4.37, spec 036 FR4).
-#[lean_obj::lean_export("Lean.Elab.addAsAxiom", boxed, red_arg(x0 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed, types(x0 = "&lean_types::lean::elab::pre_definition::basic::PreDefinition"))]
+/// `addAsAxiom preDef`: the predefinition added (temporarily) as an axiom.
+#[lean_obj::lean_export("Lean.Elab.addAsAxiom", boxed, red_arg(x0, x3 borrowed, x4 borrowed, void), red_arg_boxed, types(x0 = "lean_types::lean::elab::pre_definition::basic::PreDefinition"))]
 pub fn add_as_axiom(
     m: &mut MetaM<'_>,
     pre_def: impl std::borrow::Borrow<PreDefinition>,

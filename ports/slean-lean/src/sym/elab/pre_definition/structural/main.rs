@@ -1,4 +1,4 @@
-//! Port of `elimMutualRecursion`, `inferRecArgPos` and `withRecFunsAsAxioms` from Lean v4.36.0's
+//! Port of `elimMutualRecursion`, `inferRecArgPos` and `withRecFunsAsAxioms` from Lean v4.37.0's
 //! `src/Lean/Elab/PreDefinition/Structural/Main.lean` (Copyright (c) 2021 Microsoft
 //! Corporation, Apache 2.0): a structurally recursive group compiled to `.brecOn` applications.
 //! `structuralRecursion` and `reportTermMeasure` (the `TermElabM` driver, delaboration and
@@ -142,7 +142,6 @@ fn pre_def_bang(pre_defs: &[PreDefinition], i: usize) -> PreDefinition {
 
 /// `elimMutualRecursion preDefs fixedParamPerms xs recArgInfos`: the functions' new, non
 /// recursive values.
-#[allow(unreachable_code)]
 pub fn elim_mutual_recursion(
     m: &mut MetaM<'_>,
     pre_defs: &[PreDefinition],
@@ -150,9 +149,6 @@ pub fn elim_mutual_recursion(
     xs: &[Expr],
     rec_arg_infos: &[RecArgInfo],
 ) -> Res<Vec<PreDefinition>> {
-    // spec 036 FR4: `elimMutualRecursion` is held on v4.37 (its source changed): Rust callers reach
-    // the compiled original.
-
     let xs_arr = LArray::from_vec(xs.to_vec());
     let mut values = Vec::with_capacity(pre_defs.len());
     for (i, p) in pre_defs.iter().enumerate() {
@@ -284,6 +280,13 @@ pub fn elim_mutual_recursion(
                 let f_value = crate::elab::pre_definition::basic::erase_rec_app_syntax_expr(
                     m.inner_mut(),
                     lam,
+                )?;
+                // With `Elab.async`, the kernel's error would be reported too late to fall back to
+                // well-founded recursion.
+                crate::elab::pre_definition::basic::ensure_no_rec_fn(
+                    m,
+                    LArray::from_vec(pre_defs.iter().map(|p| p.decl_name().clone()).collect()),
+                    f_value.clone(),
                 )?;
                 let ty = m.infer_type(f_value.clone())?;
                 let f_type = crate::meta::let_to_have::exports::let_to_have(m, ty)?;
@@ -755,24 +758,6 @@ pub fn structural_recursion(
     pre_defs: &[PreDefinition],
     term_measure_qs: &[lean_types::Option<TerminationMeasure>],
 ) -> Res<()> {
-    // spec 036 FR4: `structuralRecursion` is held on v4.37 (its smart unfolding takes every
-    // function's argument position there): Rust callers reach the compiled original.
-
-    #[allow(unreachable_code)]
-    structural_recursion_v436(m, doc_ctx, pre_defs, term_measure_qs)
-}
-
-/// `structuralRecursion` as v4.36 has it.
-#[allow(dead_code)]
-fn structural_recursion_v436(
-    m: &mut lean_types::monad::TermM<'_>,
-    doc_ctx: &lean_types::Prod<
-        lean_types::lean::local_context::LocalContext,
-        LArray<lean_types::lean::metavar_context::LocalInstance>,
-    >,
-    pre_defs: &[PreDefinition],
-    term_measure_qs: &[lean_types::Option<TerminationMeasure>],
-) -> Res<()> {
     let names: Vec<Name> = pre_defs.iter().map(|p| p.decl_name().clone()).collect();
     let names_list = names.iter().rev().fold(lean_types::List::nil(), |l, n| {
         lean_types::List::cons(n.clone(), l)
@@ -843,11 +828,19 @@ fn structural_recursion_v436(
             )?;
         }
 
+        // Every function of the group with its recursive argument's position.
+        let rec_fns = LArray::from_vec(
+            decl_names
+                .iter()
+                .zip(rec_arg_poss.iter())
+                .map(|(n, p)| lean_types::Prod::new(n.clone(), p.clone()))
+                .collect(),
+        );
         crate::sym::elab::pre_definition::structural::smart_unfolding::add_smart_unfolding_def(
             m,
             doc_ctx.clone(),
             pre_def,
-            rec_arg_pos.clone(),
+            rec_fns,
         )?;
     }
     for p in &erased {

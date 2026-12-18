@@ -1,8 +1,7 @@
-//! Port of `addSmartUnfoldingDefAux` from Lean v4.36.0's
-//! `src/Lean/Elab/PreDefinition/Structural/SmartUnfolding.lean` (Copyright (c) 2021 Microsoft
-//! Corporation, Apache 2.0): the `_sunfold` copy of a structurally recursive definition, its
-//! `match`es on the recursive argument marked for smart unfolding. `addSmartUnfoldingDef` (the
-//! `TermElabM` wrapper around `addNonRec`) stays Lean's.
+//! Port of Lean v4.37.0's `src/Lean/Elab/PreDefinition/Structural/SmartUnfolding.lean` (Copyright
+//! (c) 2021 Microsoft Corporation, Apache 2.0): the `_sunfold` copy of a structurally recursive
+//! definition, its `match`es on the recursive argument of a function of its mutual group marked
+//! for smart unfolding (`addSmartUnfoldingDefAux`), added by `addSmartUnfoldingDef`.
 
 use super::b_rec_on::{
     get_app, lambda_bounded_telescope, lambda_telescope, mk_app_n, mk_forall_fvars,
@@ -55,14 +54,14 @@ fn contains_sunfold_match(e: &Expr) -> bool {
 }
 
 /// `addSmartUnfoldingDefAux.visit e`.
-fn visit(m: &mut MetaM<'_>, decl_name: &Name, rec_arg_pos: &Nat, e: &Expr) -> Res<Expr> {
+fn visit(m: &mut MetaM<'_>, rec_fns: &[(Name, Nat)], e: &Expr) -> Res<Expr> {
     match e.view() {
         ExprView::Lam { .. } => lambda_telescope(m, e.clone(), |m, xs, b| {
-            let b = visit(m, decl_name, rec_arg_pos, &b)?;
+            let b = visit(m, rec_fns, &b)?;
             mk_lambda_fvars(m, xs, b)
         }),
         ExprView::ForallE { .. } => m.forall_telescope(e.clone(), false, |m, xs, b| {
-            let b = visit(m, decl_name, rec_arg_pos, &b)?;
+            let b = visit(m, rec_fns, &b)?;
             mk_forall_fvars(m, xs, b)
         }),
         ExprView::LetE {
@@ -72,14 +71,13 @@ fn visit(m: &mut MetaM<'_>, decl_name: &Name, rec_arg_pos: &Nat, e: &Expr) -> Re
             body,
             nondep,
         } => {
-            let v = visit(m, decl_name, rec_arg_pos, value)?;
+            let v = visit(m, rec_fns, value)?;
             let (n, t, b) = (n.clone(), r#type.clone(), body.clone());
             // `mapLetDecl n type val (nondep := nondep) k` (`usedLetOnly := true`).
             m.with_let_decl(n, t, v, nondep, 0, |m, x| {
                 let b2 = visit(
                     m,
-                    decl_name,
-                    rec_arg_pos,
+                    rec_fns,
                     &slean_leanobj::instantiate::instantiate1(&b, &x),
                 )?;
                 crate::meta::binding::exports::mk_let_fvars(
@@ -94,7 +92,7 @@ fn visit(m: &mut MetaM<'_>, decl_name: &Name, rec_arg_pos: &Nat, e: &Expr) -> Re
         }
         ExprView::Mdata { data_0: data, expr } => {
             let (d, b) = (data.clone(), expr.clone());
-            let b2 = visit(m, decl_name, rec_arg_pos, &b)?;
+            let b2 = visit(m, rec_fns, &b)?;
             Ok(Expr::mdata(d, b2))
         }
         ExprView::Proj {
@@ -103,17 +101,17 @@ fn visit(m: &mut MetaM<'_>, decl_name: &Name, rec_arg_pos: &Nat, e: &Expr) -> Re
             r#struct,
         } => {
             let (n, i, s) = (type_name.clone(), idx.clone(), r#struct.clone());
-            let s2 = visit(m, decl_name, rec_arg_pos, &s)?;
+            let s2 = visit(m, rec_fns, &s)?;
             Ok(Expr::proj(n, i, s2))
         }
         ExprView::App { .. } => {
             let e = e.clone();
             let process_app = |m: &mut MetaM<'_>| -> Res<Expr> {
                 let (f, args) = get_app(&e);
-                let f2 = visit(m, decl_name, rec_arg_pos, &f)?;
+                let f2 = visit(m, rec_fns, &f)?;
                 let mut out = Vec::with_capacity(args.len());
                 for a in &args {
-                    out.push(visit(m, decl_name, rec_arg_pos, a)?);
+                    out.push(visit(m, rec_fns, a)?);
                 }
                 Ok(mk_app_n(f2, &out))
             };
@@ -126,11 +124,13 @@ fn visit(m: &mut MetaM<'_>, decl_name: &Name, rec_arg_pos: &Nat, e: &Expr) -> Re
             .cloned() else {
                 return process_app(m);
             };
-            if !crate::elab::pre_definition::structural::basic::rec_arg_has_loose_bvars_at(
-                decl_name.clone(),
-                rec_arg_pos.clone(),
-                &e,
-            ) {
+            if rec_fns.iter().all(|(fn_name, rec_arg_pos)| {
+                !crate::elab::pre_definition::structural::basic::rec_arg_has_loose_bvars_at(
+                    fn_name.clone(),
+                    rec_arg_pos.clone(),
+                    &e,
+                )
+            }) {
                 return process_app(m);
             }
             let alts: Vec<Expr> = ma.alts().iter().cloned().collect();
@@ -159,7 +159,7 @@ fn visit(m: &mut MetaM<'_>, decl_name: &Name, rec_arg_pos: &Nat, e: &Expr) -> Re
                             ),
                         );
                     }
-                    let alt_body = visit(m, decl_name, rec_arg_pos, &alt_body)?;
+                    let alt_body = visit(m, rec_fns, &alt_body)?;
                     let alt_body = if !contains_sunfold_match(&alt_body) {
                         crate::meta::whnf::exports::mark_smart_unfolding_match_alt(alt_body)
                     } else {
@@ -177,16 +177,18 @@ fn visit(m: &mut MetaM<'_>, decl_name: &Name, rec_arg_pos: &Nat, e: &Expr) -> Re
     }
 }
 
-/// `addSmartUnfoldingDefAux preDef recArgPos`: `preDef` renamed to its `_sunfold` name, with
-/// the smart unfolding annotations and default modifiers.
+/// `addSmartUnfoldingDefAux preDef recFns`: `preDef` renamed to its `_sunfold` name, with the smart
+/// unfolding annotations on the `match`es whose discriminants depend on the recursive argument of
+/// one of the mutual group's functions `recFns` (each with its recursive argument's position), and
+/// default modifiers.
 pub fn add_smart_unfolding_def_aux(
     m: &mut MetaM<'_>,
     pre_def: &PreDefinition,
-    rec_arg_pos: &Nat,
+    rec_fns: &[(Name, Nat)],
 ) -> Res<PreDefinition> {
     let decl_name = pre_def.decl_name().clone();
     let name = crate::meta::whnf::exports::mk_smart_unfolding_name_for(decl_name.clone());
-    let value = visit(m, &decl_name, rec_arg_pos, pre_def.value())?;
+    let value = visit(m, rec_fns, pre_def.value())?;
     let modifiers = crate::lean_globals::lean::elab::decl_modifiers::INST_INHABITED_MODIFIERS
         .get()
         .default()
@@ -200,17 +202,26 @@ pub fn add_smart_unfolding_def_aux(
 
 // ----- C entries (the compiled signatures' argument forms)
 
-/// `addSmartUnfoldingDefAux preDef recArgPos`.
+/// `recFns`, the pairs `(fnName, recArgPos)` of Lean's `Array (Name × Nat)`.
+fn rec_fns_of(rec_fns: &LArray<lean_types::Prod<Name, Nat>>) -> Vec<(Name, Nat)> {
+    use lean_types::ProdApi as _;
+    rec_fns
+        .iter()
+        .map(|p| (p.fst().clone(), p.snd().clone()))
+        .collect()
+}
+
+/// `addSmartUnfoldingDefAux preDef recFns`.
 #[lean_obj::lean_export("Lean.Elab.Structural.addSmartUnfoldingDefAux", boxed)]
 pub fn entry_add_smart_unfolding_def_aux(
     m: &mut MetaM<'_>,
     pre_def: PreDefinition,
-    rec_arg_pos: Nat,
+    rec_fns: LArray<lean_types::Prod<Name, Nat>>,
 ) -> Res<PreDefinition> {
-    add_smart_unfolding_def_aux(m, &pre_def, &rec_arg_pos)
+    add_smart_unfolding_def_aux(m, &pre_def, &rec_fns_of(&rec_fns))
 }
 
-/// `addSmartUnfoldingDef docCtx preDef recArgPos` (`TermElabM`): unless `preDef` is a proof, its
+/// `addSmartUnfoldingDef docCtx preDef recFns` (`TermElabM`): unless `preDef` is a proof, its
 /// smart-unfolding definition (`addSmartUnfoldingDefAux`) added by `addNonRec` (`cleanupValue`,
 /// no proof abstraction), with the info trees disabled (`withEnableInfoTree false`).
 #[lean_obj::lean_export("Lean.Elab.Structural.addSmartUnfoldingDef", boxed)]
@@ -221,7 +232,7 @@ pub fn add_smart_unfolding_def(
         LArray<lean_types::lean::metavar_context::LocalInstance>,
     >,
     pre_def: PreDefinition,
-    rec_arg_pos: Nat,
+    rec_fns: LArray<lean_types::Prod<Name, Nat>>,
 ) -> Res<()> {
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::elab::info_tree::types::InfoStateApi as _;
@@ -237,7 +248,7 @@ pub fn add_smart_unfolding_def(
     let saved = m.inner().inner().with_state(|s| s.info_state().enabled());
     set_enabled(m, false);
     let r = (|| -> Res<()> {
-        let unfold = add_smart_unfolding_def_aux(m.inner_mut(), &pre_def, &rec_arg_pos)?;
+        let unfold = add_smart_unfolding_def_aux(m.inner_mut(), &pre_def, &rec_fns_of(&rec_fns))?;
         let all = lean_types::List::from_vec(vec![unfold.decl_name().clone()]);
 
         crate::elab::pre_definition::basic::add_non_rec(

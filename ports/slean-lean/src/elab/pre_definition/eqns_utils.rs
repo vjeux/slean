@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/EqnsUtils.lean` (Copyright Lean FRO, LLC,
+//! Port of Lean v4.37.0's `src/Lean/Elab/PreDefinition/EqnsUtils.lean` (Copyright Lean FRO, LLC,
 //! Apache 2.0): `simpMatch?`, `simpIf?` and `tryContradiction`, helpers for proving equational
 //! theorems, `tryURefl`, `deltaLHS`, `whnfAux` and `whnfReducibleLHS?`.
 
@@ -71,7 +71,6 @@ fn with_options_meta<T>(
     x: impl FnOnce(&mut MetaM<'_>) -> T,
 ) -> T {
     use crate::core::rt::CoreOps;
-    use lean_types::lean::core_m::ContextApi as _;
     let recording = lean_types::compat::core_ctx_is_recording_deps(m.inner().ctx());
     let f: Box<
         dyn FnOnce(
@@ -88,12 +87,18 @@ fn with_options_meta<T>(
     m.with_inner(|core| core.rebind(&ctx), x)
 }
 
-/// `tryURefl mvarId`: `mvarId.refl` with `smartUnfolding` off; whether it closed the goal (an error
-/// the monad catches means no).
+/// `tryURefl mvarId declNames`: whether the goal is closed by reflexivity with `smartUnfolding`
+/// off (an error the monad catches means no). When both sides apply the same function of
+/// `declNames`, the proof is `Eq.refl` of the left side unfolded once, so that the kernel unfolds
+/// both sides instead of comparing the arguments of two applications of the function (Lean's
+/// #15987: `f (n+1) x = f n (x * 1103515245 % 5)` would reduce `x * 1103515245` with a free `x`).
 #[lean_obj::lean_export("Lean.Elab.Eqns.tryURefl", boxed)]
-pub fn try_u_refl(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
-    // version-diff 4.36..4.37 (V4_37): v4.37 adds `declNames`, whose default (empty) gives `mvarId.refl`
-    // as here; its one caller passing names (mkEqnProof) calls the compiled original there.
+pub fn try_u_refl(
+    m: &mut MetaM<'_>,
+    mvar_id: MVarId,
+    decl_names: lean_obj::LArray<lean_types::init::prelude::Name>,
+) -> MetaResult<bool> {
+    use crate::meta::basic::MetaOps as _;
     let set = |opts| {
         crate::data::data::options::set_bool(
             opts,
@@ -101,14 +106,101 @@ pub fn try_u_refl(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
             false,
         )
     };
-    with_options_meta(
-        m,
-        set,
-        |m| match crate::meta::meta_tactic::refl::exports::refl(m, mvar_id, true) {
-            Ok(_) => Ok(true),
+    with_options_meta(m, set, |m| {
+        let r = m.with_mvar_context(&mvar_id, |m| try_u_refl_core(m, &mvar_id, &decl_names));
+        match r {
+            Ok(()) => Ok(true),
             Err(e) if !crate::core::rt::trace::is_uncatchable(&e) => Ok(false),
             Err(e) => Err(e),
-        },
+        }
+    })
+}
+
+/// `let_expr f@Eq α lhs rhs := e`: `Eq`, its type and its sides (annotations cleaned up along the
+/// spine, as `let_expr` does).
+fn let_expr_eq(
+    e: &lean_types::lean::expr::Expr,
+) -> Option<(
+    lean_types::lean::expr::Expr,
+    lean_types::lean::expr::Expr,
+    lean_types::lean::expr::Expr,
+    lean_types::lean::expr::Expr,
+)> {
+    use lean_types::lean::expr::{Expr, ExprView};
+    let mut cur: Expr = crate::data::vocab::expr2::cleanup_annotations(e);
+    let mut args = Vec::with_capacity(3);
+    for _ in 0..3 {
+        let ExprView::App { arg, .. } = cur.view() else {
+            return None;
+        };
+        args.push(arg.clone());
+        cur = crate::data::vocab::expr::app_fn_cleanup(&cur);
+    }
+    match cur.view() {
+        ExprView::Const { decl_name, .. }
+            if crate::meta::meta_tactic::calls::name_beq(
+                decl_name,
+                &crate::elab::options::name_of(&["Eq"]),
+            ) => {}
+        _ => return None,
+    }
+    let (rhs, lhs, ty) = (args[0].clone(), args[1].clone(), args[2].clone());
+    Some((cur, ty, lhs, rhs))
+}
+
+/// `tryURefl`'s attempt, in the goal's context: throws when it fails.
+fn try_u_refl_core(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    decl_names: &lean_obj::LArray<lean_types::init::prelude::Name>,
+) -> MetaResult<()> {
+    use crate::meta::basic::MetaOps;
+    use lean_types::lean::expr::ExprView;
+    let refl =
+        |m: &mut MetaM<'_>| crate::meta::meta_tactic::refl::exports::refl(m, mvar_id.clone(), true);
+    let target = crate::meta::tactic_util::exports::get_type_prime(m, mvar_id.clone())?;
+    let Some((f, ty, lhs, rhs)) = let_expr_eq(&target) else {
+        return refl(m);
+    };
+    let lhs = m.instantiate_mvars(lhs);
+    let rhs = m.instantiate_mvars(rhs);
+    let head = crate::data::vocab::expr::get_app_fn(&lhs);
+    let decl_name = match head.view() {
+        ExprView::Const { decl_name, .. } => decl_name.clone(),
+        _ => return refl(m),
+    };
+    let listed = decl_names
+        .iter()
+        .any(|n| crate::meta::meta_tactic::calls::name_beq(n, &decl_name));
+    if !(listed && crate::data::vocab::expr::is_app_of(&rhs, &decl_name)) {
+        return refl(m);
+    }
+    let only = decl_name.clone();
+    let lhs2 = crate::meta::meta_tactic::delta::delta_q(
+        m.inner_mut(),
+        &lhs,
+        &|n| crate::meta::meta_tactic::calls::name_beq(n, &only),
+        false,
+    )?;
+    let Some(lhs2) = lhs2 else {
+        return refl(m);
+    };
+    if !m.is_def_eq(lhs, rhs)? {
+        return crate::elab::port_util::throw_error(
+            m,
+            crate::data::vocab::message_format::string_to_message_data_port(
+                lean_obj::LString::new("not definitionally equal"),
+            ),
+        );
+    }
+    let refl_c = crate::data::vocab::expr::mk_const(
+        crate::elab::options::name_of(&["Eq", "refl"]),
+        crate::data::vocab::expr::const_levels_bang(&f),
+    );
+    crate::meta::imports::mvar_id_assign(
+        m,
+        mvar_id.clone(),
+        crate::data::vocab::expr::mk_app2(refl_c, ty, lhs2),
     )
 }
 

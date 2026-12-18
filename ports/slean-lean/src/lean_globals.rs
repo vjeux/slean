@@ -1308,18 +1308,6 @@ pub mod lean {
                     pub static LET_TO_HAVE: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_cleanup_letToHave";
                 }
             }
-            pub mod eqns {
-                lean_obj::global! {
-                    /// `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instTypeNameEqnTypes`
-                    pub static INST_TYPE_NAME_EQN_TYPES: lean_types::init::dynamic::TypeName<lean_types::lean::elab::pre_definition::eqns::EqnTypes> = "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instTypeNameEqnTypes";
-                    /// `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instTypeNameEqnTypesKey`
-                    pub static INST_TYPE_NAME_EQN_TYPES_KEY: lean_types::init::dynamic::TypeName<lean_types::lean::elab::pre_definition::eqns::EqnTypesKey> = "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instTypeNameEqnTypesKey";
-                    /// `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instBEqEqnTypesKey`
-                    pub static INST_B_EQ_EQN_TYPES_KEY: lean_types::init::prelude::BEq<lean_types::lean::elab::pre_definition::eqns::EqnTypesKey> = "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instBEqEqnTypesKey";
-                    /// `_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.instHashableEqnTypesKey`
-                    pub static INST_HASHABLE_EQN_TYPES_KEY: lean_types::init::prelude::Hashable<lean_types::lean::elab::pre_definition::eqns::EqnTypesKey> = "l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instHashableEqnTypesKey";
-                }
-            }
             pub mod fixed_params {
                 lean_obj::global! {
                     /// `Lean.Elab.instInhabitedFixedParamPerms`

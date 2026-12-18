@@ -1,4 +1,4 @@
-//! Port of the `MetaM`-level parts of Lean v4.36.0's `src/Lean/Elab/PreDefinition/WF/Fix.lean`
+//! Port of the `MetaM`-level parts of Lean v4.37.0's `src/Lean/Elab/PreDefinition/WF/Fix.lean`
 //! (Copyright (c) 2021 Microsoft Corporation, Apache 2.0): the rewriting of recursive calls into
 //! applications of the `WellFounded.fix` functional with fresh decreasing-proof goals
 //! (`replaceRecApps`), the merging of subsumed goals (`assignSubsumed`), their grouping by
@@ -678,6 +678,8 @@ crate::name! {
     WF_NAT_FIX = "WellFounded.Nat.fix",
     WF_FIX = "WellFounded.fix",
     WF_RELATION = "WellFoundedRelation",
+    WF_RELATION_REL = "WellFoundedRelation.rel",
+    ID = "id",
     OPAQUE_ID = "Lean.opaqueId",
 }
 
@@ -894,12 +896,18 @@ pub fn mk_fix(
             let u = crate::meta::infer_type::exports::get_level(m, alpha.clone())?;
             let v = crate::meta::infer_type::exports::get_level(m, ty.clone())?;
             let motive = mk_lambda_fvars(m, &[x], ty)?;
-            let levels = lean_types::List::from_vec(vec![u, v]);
+            let levels = lean_types::List::from_vec(vec![u.clone(), v]);
             if let Some(measure) = is_nat_lt_wf(m, &wf_rel)? {
                 let c = Expr::r#const(WF_NAT_FIX.get().clone(), levels);
                 return Ok((mk_app_n(c, &[alpha, motive, measure]), var_name));
             }
-            let rel = Expr::proj(WF_RELATION.get().clone(), Nat::small(0), wf_rel.clone());
+            let rel = mk_app_n(
+                Expr::r#const(
+                    WF_RELATION_REL.get().clone(),
+                    lean_types::List::from_vec(vec![u]),
+                ),
+                &[alpha.clone(), wf_rel.clone()],
+            );
             let wf = Expr::proj(WF_RELATION.get().clone(), Nat::small(1), wf_rel.clone());
             let wf = crate::meta::app_builder::exports::mk_app_m(
                 m,
@@ -1102,6 +1110,42 @@ fn strip_goal_mdata(m: &mut MetaM<'_>, goal: &MVarId) -> Res<Expr> {
     Ok(ty)
 }
 
+/// `withGoalCopies goals k`: `k` on fresh copies of `goals` (their types and tags), each goal then
+/// assigned its copy's proof without a top-level type hint (`id _ p`): `clean_wf` only changes a
+/// goal definitionally, leaving such a hint with the original goal's type, which mentions the
+/// whole block's measure, where the auxiliary lemmas the proofs are abstracted into should get the
+/// cleaned-up type.
+fn with_goal_copies(
+    m: &mut TermM<'_>,
+    goals: &[MVarId],
+    k: impl FnOnce(&mut TermM<'_>, &[MVarId]) -> Res<()>,
+) -> Res<()> {
+    use lean_types::lean::metavar_context::MetavarDeclApi;
+    let mut copies = Vec::with_capacity(goals.len());
+    for goal in goals {
+        let copy = m.inner_mut().with_mvar_context(goal, |m| {
+            let ty = crate::meta::imports::mvar_id_get_decl(m, goal.clone())?
+                .r#type()
+                .clone();
+            let tag = crate::meta::tactic_util::get_tag(m, goal)?;
+            let e = crate::meta::tactic_util::mk_fresh_expr_synthetic_opaque_mvar(m, ty, tag)?;
+            Ok(crate::data::vocab::expr::mvar_id_bang(&e))
+        })?;
+        copies.push(copy);
+    }
+    k(m, &copies)?;
+    for (goal, copy) in goals.iter().zip(copies.iter()) {
+        let proof = m.inner_mut().instantiate_mvars(Expr::mvar(copy.clone()));
+        let proof = if crate::data::vocab::expr::is_app_of_arity(&proof, ID.get(), Nat::small(2)) {
+            crate::data::vocab::expr::app_arg_bang(&proof)
+        } else {
+            proof
+        };
+        crate::meta::imports::mvar_id_assign(m.inner_mut(), goal.clone(), proof)?;
+    }
+    Ok(())
+}
+
 /// `solveDecreasingGoals`'s `Term.withDeclName funName do …` for one function's goals.
 fn solve_decreasing_goals_fn(
     m: &mut TermM<'_>,
@@ -1136,7 +1180,9 @@ fn solve_decreasing_goals_fn(
                     goal.clone(),
                     crate::data::vocab::expr::mdata_expr_bang(&ty),
                 )?;
-                with_ref_t(m, &r, |m| apply_default_decr_tactic(m, goal.clone()))?;
+                with_goal_copies(m, std::slice::from_ref(goal), |m, copies| {
+                    with_ref_t(m, &r, |m| apply_default_decr_tactic(m, copies[0].clone()))
+                })?;
             }
             Ok(())
         }
@@ -1150,67 +1196,70 @@ fn solve_decreasing_goals_fn(
                 if goals.is_empty() {
                     return Ok(());
                 }
-                for goal in goals {
-                    push_info_tree_t(
-                        m,
-                        lean_types::lean::elab::info_tree::types::InfoTree::hole(goal.clone()),
-                    );
-                }
-                // the tactic block's Lean values are its captures (spec 003 FR13)
-                let caps = vec![
-                    LArray::from_vec(goals.to_vec()).into_obj(),
-                    tac_ref.clone().into_obj(),
-                    tactic.into_obj(),
-                ];
-                let tac = lean_obj::closure::Closure::from_monadic_fn_with::<
-                    lean_types::monad::TacticFamily,
-                >(caps, 0, |m, caps, _| {
-                    let goals = LArray::<MVarId>::cast_ref(&caps[0]);
-                    let tac_ref = lean_types::init::prelude::Syntax::cast_ref(&caps[1]).clone();
-                    let tactic = lean_types::init::prelude::Syntax::cast_ref(&caps[2]).clone();
-                    (|| -> Res<()> {
-                        crate::tactic::elab::tactic::basic::exports::set_goals(
+                with_goal_copies(m, goals, |m, goals| {
+                    for goal in goals {
+                        push_info_tree_t(
                             m,
-                            lean_types::List::from_vec(goals.iter().cloned().collect()),
-                        )?;
-                        crate::sym::elab::pre_definition::wf::basic::apply_clean_wf_tactic(m)?;
-                        let inner = lean_obj::closure::Closure::from_monadic_fn_with::<
-                            lean_types::monad::TacticFamily,
-                        >(
-                            vec![tactic.into_obj()],
-                            0,
-                            |m, caps, _| {
-                                let tactic =
-                                    lean_types::init::prelude::Syntax::cast_ref(&caps[0]).clone();
-                                crate::tactic::elab::tactic::basic::exports::eval_tactic_export(
-                                    m, tactic,
-                                )
-                                .map(|_| Obj::boxed(0))
-                                .map_err(|e| e.into_obj())
-                            },
+                            lean_types::lean::elab::info_tree::types::InfoTree::hole(goal.clone()),
                         );
-                        crate::tactic::elab::tactic::basic::exports::with_tactic_info_context(
-                            m,
-                            tac_ref,
-                            inner.into_obj(),
-                        )?;
-                        Ok(())
-                    })()
-                    .map(|()| Obj::boxed(0))
-                    .map_err(|e| e.into_obj())
-                });
-                let remaining = crate::tactic::elab::tactic::basic::exports::tactic_run(
-                    m,
-                    goals[0].clone(),
-                    tac.into_obj(),
-                )?;
-                if remaining.iter().next().is_some() {
-                    crate::tactic::elab::tactic::basic::exports::report_unsolved_goals(
-                        m.inner_mut(),
-                        remaining,
+                    }
+                    // the tactic block's Lean values are its captures (spec 003 FR13)
+                    let caps = vec![
+                        LArray::from_vec(goals.to_vec()).into_obj(),
+                        tac_ref.clone().into_obj(),
+                        tactic.into_obj(),
+                    ];
+                    let tac = lean_obj::closure::Closure::from_monadic_fn_with::<
+                        lean_types::monad::TacticFamily,
+                    >(caps, 0, |m, caps, _| {
+                        let goals = LArray::<MVarId>::cast_ref(&caps[0]);
+                        let tac_ref = lean_types::init::prelude::Syntax::cast_ref(&caps[1]).clone();
+                        let tactic = lean_types::init::prelude::Syntax::cast_ref(&caps[2]).clone();
+                        (|| -> Res<()> {
+                            crate::tactic::elab::tactic::basic::exports::set_goals(
+                                m,
+                                lean_types::List::from_vec(goals.iter().cloned().collect()),
+                            )?;
+                            crate::sym::elab::pre_definition::wf::basic::apply_clean_wf_tactic(m)?;
+                            let inner = lean_obj::closure::Closure::from_monadic_fn_with::<
+                                lean_types::monad::TacticFamily,
+                            >(
+                                vec![tactic.into_obj()],
+                                0,
+                                |m, caps, _| {
+                                    let tactic =
+                                        lean_types::init::prelude::Syntax::cast_ref(&caps[0])
+                                            .clone();
+                                    crate::tactic::elab::tactic::basic::exports::eval_tactic_export(
+                                        m, tactic,
+                                    )
+                                    .map(|_| Obj::boxed(0))
+                                    .map_err(|e| e.into_obj())
+                                },
+                            );
+                            crate::tactic::elab::tactic::basic::exports::with_tactic_info_context(
+                                m,
+                                tac_ref,
+                                inner.into_obj(),
+                            )?;
+                            Ok(())
+                        })()
+                        .map(|()| Obj::boxed(0))
+                        .map_err(|e| e.into_obj())
+                    });
+                    let remaining = crate::tactic::elab::tactic::basic::exports::tactic_run(
+                        m,
+                        goals[0].clone(),
+                        tac.into_obj(),
                     )?;
-                }
-                Ok(())
+                    if remaining.iter().next().is_some() {
+                        crate::tactic::elab::tactic::basic::exports::report_unsolved_goals(
+                            m.inner_mut(),
+                            remaining,
+                        )?;
+                    }
+                    Ok(())
+                })
             })
         }
     }

@@ -1,5 +1,5 @@
 //! Port of `findBRecOnLHS`, `deltaRHS?`, `mkProof` (with `goUnfold` and `go`), `mkUnfoldEq` (with
-//! its `doRealize`), `getUnfoldFor?` and `getStructuralRecArgPosImp?` from Lean v4.36.0's
+//! its `doRealize`), `registerEqnsInfo` and `getUnfoldFor?` from Lean v4.37.0's
 //! `src/Lean/Elab/PreDefinition/Structural/Eqns.lean` (Copyright (c) 2022 Microsoft Corporation,
 //! Apache 2.0): the unfolding lemma of a structurally recursive function, proved by rewriting
 //! with `.brecOn.eq` and splitting the `match`es.
@@ -166,7 +166,11 @@ pub fn mk_proof(m: &mut MetaM<'_>, decl_name: &Name, ty: &Expr) -> Res<Expr> {
                 let id = crate::data::vocab::expr::mvar_id_bang(&main);
                 let p = crate::meta::meta_tactic::intro::exports::intros(m, id)?;
                 let mvar_id = p.snd().clone();
-                if !crate::elab::pre_definition::eqns_utils::try_u_refl(m, mvar_id.clone())? {
+                if !crate::elab::pre_definition::eqns_utils::try_u_refl(
+                    m,
+                    mvar_id.clone(),
+                    LArray::new(),
+                )? {
                     let g = crate::elab::pre_definition::eqns_utils::delta_lhs(m, mvar_id)?;
                     go_unfold(m, decl_name, &g)?;
                 }
@@ -482,8 +486,8 @@ pub fn entry_go_unfold(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId) -> R
 }
 
 /// `registerEqnsInfo preDef declNames recArgPos fixedParamPerms`: the equation information of
-/// `preDef` recorded in `eqnInfoExt`.
-#[allow(unreachable_code)]
+/// `preDef` recorded in `eqnInfoExt`, and its recursive argument's position in
+/// `structuralRecArgPosExt` (Meta.WHNF's, for smart unfolding).
 pub fn register_eqns_info(
     m: &mut lean_types::monad::CoreM<'_>,
     pre_def: &lean_types::lean::elab::pre_definition::basic::PreDefinition,
@@ -491,9 +495,6 @@ pub fn register_eqns_info(
     rec_arg_pos: &Nat,
     fixed_param_perms: &lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms,
 ) -> Res<()> {
-    // spec 036 FR4: `registerEqnsInfo` is held on v4.37 (its source changed): Rust callers reach the
-    // compiled original.
-
     use crate::core::rt::core_m::CoreOps;
     use lean_types::lean::elab::pre_definition::basic::PreDefinitionApi;
     use lean_types::lean::elab::pre_definition::structural::eqns::{EqnInfo, EqnInfoApi};
@@ -514,7 +515,14 @@ pub fn register_eqns_info(
         .get()
         .clone();
     let n = pre_def.decl_name().clone();
-    m.modify_env(move |env| crate::core::rt::compat::map_ext_insert(ext, env, n, info, false));
+    let pos = rec_arg_pos.clone();
+    m.modify_env(move |env| {
+        let env = crate::core::rt::compat::map_ext_insert(ext, env, n.clone(), info, false);
+        let pos_ext = crate::lean_globals::lean::meta::whnf::STRUCTURAL_REC_ARG_POS_EXT
+            .get()
+            .clone();
+        crate::env::env_extension::map_insert(pos_ext, env, n, pos.into_obj(), false)
+    });
     Ok(())
 }
 
@@ -661,17 +669,6 @@ fn mk_unfold_eq_do_realize(
     })
 }
 
-/// `getStructuralRecArgPosImp? declName`: the recursive argument's position.
-pub fn get_structural_rec_arg_pos_imp_q(
-    m: &mut lean_types::monad::CoreM<'_>,
-    decl_name: &Name,
-) -> Res<Option<Nat>> {
-    use crate::core::rt::core_m::CoreOps;
-    use lean_types::lean::elab::pre_definition::structural::eqns::EqnInfoApi;
-    let env = m.env();
-    Ok(eqn_info_find(env, decl_name).map(|i| i.rec_arg_pos().clone()))
-}
-
 /// `getUnfoldFor? declName`.
 #[lean_obj::lean_export(
     "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.getUnfoldFor?",
@@ -684,15 +681,4 @@ pub fn entry_get_unfold_for_q(
     Ok(lean_types::Option::from_option(get_unfold_for_q(
         m, &decl_name,
     )?))
-}
-
-/// `getStructuralRecArgPosImp? declName`.
-#[lean_obj::lean_export("_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.getStructuralRecArgPosImp?", symbol = "lean_get_structural_rec_arg_pos", owned_slots = [0, 1], boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
-pub fn entry_get_structural_rec_arg_pos_imp_q(
-    m: &mut lean_types::monad::CoreM<'_>,
-    decl_name: Name,
-) -> Res<lean_types::Option<Nat>> {
-    Ok(lean_types::Option::from_option(
-        get_structural_rec_arg_pos_imp_q(m, &decl_name)?,
-    ))
 }

@@ -1,34 +1,10 @@
-//! Port of `tryURefl` and `getConstUnfoldEqnFor?` from Lean v4.36.0's
+//! Port of `getConstUnfoldEqnFor?` from Lean v4.37.0's
 //! `src/Lean/Elab/PreDefinition/EqUnfold.lean` (Copyright Lean FRO, Apache 2.0).
 
 use crate::core::rt::CoreOps;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::MVarId;
 use lean_types::monad::MetaM;
 use lean_types::prelude::*;
-
-/// `tryURefl mvarId`: whether `rfl`, with smart unfolding off, closes the goal.
-#[lean_obj::lean_export("Lean.Meta.tryURefl", boxed)]
-pub fn try_u_refl(m: &mut MetaM<'_>, mvar_id: MVarId) -> Result<bool, Exception> {
-    let f = |o: lean_types::lean::data::options::Options| {
-        crate::data::data::options::set_bool(
-            o,
-            crate::elab::options::name_of(&["smartUnfolding"]),
-            false,
-        )
-    };
-    let ctx = m
-        .inner_mut()
-        .with_options_unrestricted(f, |core| core.ctx().clone());
-    m.with_inner(
-        |core| core.rebind(&ctx),
-        |m| match crate::meta::meta_tactic::refl::exports::refl(m, mvar_id, true) {
-            Ok(_) => Ok(true),
-            Err(ex) if !crate::core::rt::trace::is_uncatchable(&ex) => Ok(false),
-            Err(ex) => Err(ex),
-        },
-    )
-}
 
 /// `Unexpected unfold theorem type {type}`.
 fn unexpected_unfold_type<T>(
@@ -54,8 +30,6 @@ pub fn get_const_unfold_eqn_for_q(
     m: &mut MetaM<'_>,
     decl_name: lean_types::init::prelude::Name,
 ) -> Result<lean_types::Option<lean_types::init::prelude::Name>, Exception> {
-    // Held on v4.37 (its rfl proof unfolds the declaration once there, `Elab.Eqns.tryURefl`): Rust
-    // callers (the reserved-name action) reach the compiled original.
     {
         use lean_obj::Value;
         let unfold = crate::meta::eqns::exports::get_unfold_eqn_for_q(m, decl_name.clone(), true)?;
@@ -210,7 +184,9 @@ fn const_unfold_act(
         let main =
             crate::meta::meta_basic::mk_fresh_expr_mvar(m, Some(ty.clone()), 2, Name::anonymous());
         let main_id = crate::data::vocab::expr::mvar_id_bang(&main);
-        if try_u_refl(m, main_id)? {
+        // A rfl lemma when it can be one (`Elab.Eqns.tryURefl`).
+        if crate::elab::pre_definition::eqns_utils::try_u_refl(m, main_id, lean_obj::LArray::new())?
+        {
             Ok(m.instantiate_mvars(main))
         } else {
             m.forall_telescope(info_ty.clone(), false, |m, xs, _| {

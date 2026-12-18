@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/Mutual.lean` (Copyright Lean FRO, LLC,
+//! Port of Lean v4.37.0's `src/Lean/Elab/PreDefinition/Mutual.lean` (Copyright Lean FRO, LLC,
 //! Apache 2.0): `cleanPreDef` and `addPreDefAttributes`, shared by well-founded recursion and
 //! partial fixpoints, and `addPreDefsFromUnary`.
 
@@ -100,7 +100,8 @@ pub fn add_pre_def_attributes(m: &mut TermM<'_>, pre_defs: LArray<PreDefinition>
 /// `addPreDefsFromUnary docCtx preDefs preDefsNonrec unaryPreDefNonRec cacheProofs`: the unary
 /// (packed) non-recursive definition, then (unless it is the clique's only function itself) each
 /// function's non-recursive definition in terms of it, with `allowUnsafeReducibility` set. The
-/// unary definition loses its `implemented_by` attributes (issue #2899).
+/// unary definition loses its `implemented_by` attributes (issue #2899), and its docstring when it
+/// is not the clique's only function (the docstrings are the user-facing definitions').
 #[lean_obj::lean_export("Lean.Elab.Mutual.addPreDefsFromUnary", boxed)]
 pub fn add_pre_defs_from_unary(
     m: &mut TermM<'_>,
@@ -110,8 +111,6 @@ pub fn add_pre_defs_from_unary(
     unary_pre_def_non_rec: PreDefinition,
     cache_proofs: bool,
 ) -> Result<()> {
-    // Held on v4.37 (the unary definition no longer carries the docstrings there): Rust callers reach
-    // the compiled original.
     {
         use lean_types::lean::elab::decl_modifiers::ModifiersApi;
         let implemented_by = name_of(&["implemented_by"]);
@@ -172,6 +171,13 @@ pub fn add_pre_defs_from_unary(
                         true,
                     )
                 } else {
+                    // The docstrings belong to the user-facing definitions, added below.
+                    let pre_def_non_rec = pre_def_non_rec.clone().with_modifiers(
+                        pre_def_non_rec
+                            .modifiers()
+                            .clone()
+                            .with_doc_string_q(lean_types::Option::none()),
+                    );
                     crate::elab::info_tree::main::with_enable_info_tree(m, false, |m| {
                         crate::elab::pre_definition::basic::add_non_rec(
                             m,
