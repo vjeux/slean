@@ -2259,6 +2259,9 @@ struct Enc<'t, T: Terms> {
     mdatas: Vec<Obj>,
     /// The store's and the loaded constants' metadata objects ([`KvTable`]).
     kvt: Option<&'t std::cell::RefCell<KvTable>>,
+    /// The types Lean's kernel stores for an inductive block's types and constructors, by name
+    /// ([`stored_block_types`]): given back instead of the checker's terms.
+    stored: Vec<(Name, Expr)>,
 }
 
 impl<'t, T: Terms> Enc<'t, T> {
@@ -2271,6 +2274,7 @@ impl<'t, T: Terms> Enc<'t, T> {
             fvars: FxHashMap::default(),
             mdatas: Vec::new(),
             kvt: None,
+            stored: Vec::new(),
         }
     }
 
@@ -2458,7 +2462,18 @@ impl<'t, T: Terms> Enc<'t, T> {
         let cv = c.cval();
         let n = self.name(cv.name);
         let lps = self.names(&cv.level_params);
-        let ty = self.expr(cv.ty)?;
+        let stored = match c {
+            ConstantInfo::Induct(_) | ConstantInfo::Ctor(_) => self
+                .stored
+                .iter()
+                .find(|(k, _)| *k == n)
+                .map(|(_, t)| t.clone()),
+            _ => None,
+        };
+        let ty = match stored {
+            Some(t) => t,
+            None => self.expr(cv.ty)?,
+        };
         let nat = |x: u32| lean_obj::Nat::from_u64(u64::from(x));
         // The record's `ConstantVal` is made after the fields Lean's `mk*ValEx` takes, as its
         // allocations are ordered.
@@ -2645,6 +2660,61 @@ fn adopt_imports(known: &mut Known, imports: Obj) {
     }
 }
 
+/// The types Lean's kernel stores for the types and constructors of an inductive block without
+/// nested occurrences (src/kernel/inductive.cpp): `add_inductive` runs `elim_nested_inductive_fn`
+/// first, which keeps each type's own term (`ind_type.get_type()`) and rebuilds each constructor's
+/// ([`stored_ctor_type`]); `declare_inductive_types` and `declare_constructors` store those terms.
+/// Their sharing is observable: v4.37's `Meta.Cache.inferType` is a `BudgetedCache` whose candidate
+/// check (`Expr.equalBudgeted`, budget 64) finishes or not depending on it, and a miss mints fresh
+/// names (spec 036 FR5). The checker's terms, encoded from the arena, are maximally shared.
+fn stored_block_types(d: &LDecl) -> Vec<(Name, Expr)> {
+    let LDeclView::InductDecl { nparams, types, .. } = d.view() else {
+        return Vec::new();
+    };
+    let Some(nparams) = nparams.to_u64().map(|n| n as usize) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for t in types.iter() {
+        out.push((t.name().clone(), t.r#type().clone()));
+        for c in t.ctors().iter() {
+            if let Some(ty) = stored_ctor_type(c.r#type(), nparams) {
+                out.push((c.name().clone(), ty));
+            }
+        }
+    }
+    out
+}
+
+/// A constructor's type as `elim_nested_inductive_fn` rebuilds it (src/kernel/inductive.cpp): its
+/// `nparams` parameters made fresh locals one at a time (`get_params`: `instantiate(binding_body(
+/// type), param)`), no nested occurrence replaced (`replace_all_nested` gives the term itself), then
+/// `lctx.mk_pi(As, type)`; `None` when the type has fewer parameters (the check refuses it).
+fn stored_ctor_type(ty: &Expr, nparams: usize) -> Option<Expr> {
+    use crate::local_ctx::{LocalCtx, NameGenerator};
+    use lean_types::lean::expr::ExprView;
+    let mut lctx = LocalCtx::new();
+    let mut ngen = NameGenerator::new(&Name::str(Name::anonymous(), LString::new("_nested_fresh")));
+    let mut params: Vec<Expr> = Vec::with_capacity(nparams);
+    let mut t = ty.clone();
+    for _ in 0..nparams {
+        let ExprView::ForallE {
+            binder_name,
+            binder_type,
+            body,
+            binder_info,
+        } = t.view()
+        else {
+            return None;
+        };
+        let p = lctx.mk_local_decl(&mut ngen, binder_name, binder_type, binder_info);
+        let b = slean_leanobj::instantiate::instantiate1(body, &p);
+        params.push(p);
+        t = b;
+    }
+    Some(lctx.mk_pi(&params, &t, false))
+}
+
 /// What slean-kernel makes of an inductive declaration when it decides.
 enum IndOutcome {
     /// Checked, and its generated constants added to the environment.
@@ -2756,6 +2826,12 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
                     let mut enc = Enc::new(st);
                     enc.mdatas = std::mem::take(&mut kvs);
                     enc.kvt = Some(&known.kvt);
+                    let nested = generated
+                        .iter()
+                        .any(|c| matches!(c, ConstantInfo::Induct(v) if v.num_nested > 0));
+                    if !nested {
+                        enc.stored = stored_block_types(d);
+                    }
                     let mut out = env.clone();
                     let mut all = true;
                     for c in &generated {
