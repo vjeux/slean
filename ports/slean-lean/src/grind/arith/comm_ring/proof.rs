@@ -1,16 +1,16 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/Proof.lean` (Copyright
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Arith/CommRing/Proof.lean` (Copyright
 //! Amazon.com, Inc. or its affiliates, Apache 2.0): the proof terms of the ring solver — the
-//! stepwise certificates of equations (`EqCnstr.toExprProof`) and polynomial derivations, the
-//! contradictions, the implied equalities, and the normalization proofs of (in)equalities other
-//! solvers ask for.
+//! stepwise certificates of equations (`EqCnstr.toExprProof`) and polynomial derivations, checked
+//! step by step with merge hints, at once by Kronecker substitution, or with a sum tree of packed
+//! polynomials; the contradictions, the implied equalities, and the normalization proofs of
+//! (in)equalities other solvers ask for.
 //!
 //! `ProofM` is IR's `CommRingProofM` handle: its declarations (`declare!`) are Lean `Std.HashMap`s
 //! built through Lean's `BEq`/`Hashable` instances, since `mkLetOfMap` binds them in their fold
 //! order; the proof cache is keyed by address (spec 023 FR57: only lookups, never traversed). The
 //! generic `toContextExpr`, `toSContextExpr'`, `nonzeroCharInst?` and `Sym.Arith`'s denotations
-//! stay Lean's: the ports call the compiled specializations (calls-aux.txt), or Rust at the one
-//! monad a generic helper is used at. Every `(← …)` of a Lean `mkAppN` runs in source order: the
-//! declarations get fresh free variables in that order.
+//! are written at the monads they are used at. Every `(← …)` of a Lean `mkAppN` runs in source
+//! order: the declarations get fresh free variables in that order.
 //!
 //! Safe code over lean-types handles; entries from
 //! export!.
@@ -25,7 +25,7 @@ use crate::grind::handles::{Res, meta, panic_m, throw_error};
 use crate::grind::var_rename::{found_vars_to_array, mk_var_rename};
 use crate::m;
 use crate::name;
-use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr, of_mon, of_poly, of_ring_expr};
+use crate::sym::arith::to_expr::{int_to_expr, nat_to_expr, of_mon, of_ring_expr};
 use crate::sym::arith::var_rename::{
     expr_collect_vars, expr_rename_vars, mon_collect_vars, mon_rename_vars, poly_collect_vars,
     poly_rename_vars,
@@ -49,12 +49,56 @@ use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::{CommRingProofM, GoalM, NonCommRingM, NonCommSemiringM, RingM, SemiringM};
 use lean_types::prelude::*;
 use lean_types::{Boxed, BoxedApi, List, Option as LOption, Prod};
-use slean_rt::containers::key::Instances;
+use slean_init::tactics::init::grind::ring::comm_solver as cs;
+use slean_rt::containers::key::{Instances, KeyOps};
 use slean_rt::containers::{HashMapExt, HashSetExt, PersistentArrayExt};
 
 name! {
     CORE = "Lean.Grind.CommRing.Stepwise.core",
     CORE_C = "Lean.Grind.CommRing.Stepwise.coreC",
+    CORE_K = "Lean.Grind.CommRing.Stepwise.coreK",
+    CORE_KC = "Lean.Grind.CommRing.Stepwise.coreKC",
+    SIMP1 = "Lean.Grind.CommRing.Stepwise.simp1",
+    SIMP1_C = "Lean.Grind.CommRing.Stepwise.simp1C",
+    SIMPS_K = "Lean.Grind.CommRing.Stepwise.simpsK",
+    SIMPS_KC = "Lean.Grind.CommRing.Stepwise.simpsKC",
+    SIMPS_M = "Lean.Grind.CommRing.Stepwise.simpsM",
+    SIMPS_MC = "Lean.Grind.CommRing.Stepwise.simpsMC",
+    SIMPS_P = "Lean.Grind.CommRing.Stepwise.simpsP",
+    SIMPS_PC = "Lean.Grind.CommRing.Stepwise.simpsPC",
+    D_STEPS_K = "Lean.Grind.CommRing.Stepwise.d_stepsK",
+    D_STEPS_KC = "Lean.Grind.CommRing.Stepwise.d_stepsKC",
+    D_STEPS_M = "Lean.Grind.CommRing.Stepwise.d_stepsM",
+    D_STEPS_MC = "Lean.Grind.CommRing.Stepwise.d_stepsMC",
+    D_STEPS_P = "Lean.Grind.CommRing.Stepwise.d_stepsP",
+    D_STEPS_PC = "Lean.Grind.CommRing.Stepwise.d_stepsPC",
+    IMP_1EQ_K = "Lean.Grind.CommRing.Stepwise.imp_1eqK",
+    IMP_1EQ_KC = "Lean.Grind.CommRing.Stepwise.imp_1eqKC",
+    IMP_KEQ_K = "Lean.Grind.CommRing.Stepwise.imp_keqK",
+    IMP_KEQ_KC = "Lean.Grind.CommRing.Stepwise.imp_keqKC",
+    PPOLY = "Lean.Grind.CommRing.PPoly",
+    PPOLY_NUM = "Lean.Grind.CommRing.PPoly.num",
+    PPOLY_ADD = "Lean.Grind.CommRing.PPoly.add",
+    PSUM_TREE_ALL_ZERO = "Lean.Grind.CommRing.PSumTree.AllZero",
+    PSUM_TREE_NODE = "Lean.Grind.CommRing.PSumTree.node",
+    PSUM_TREE_LEAF = "Lean.Grind.CommRing.PSumTree.leaf",
+    PSUM_TREE_LEAF_ZERO = "Lean.Grind.CommRing.PSumTree.leaf_zero",
+    MLIST_NIL = "Lean.Grind.CommRing.MList.nil",
+    MLIST_CONS = "Lean.Grind.CommRing.MList.cons",
+    MLIST_ALL_ZERO_NIL = "Lean.Grind.CommRing.MList.allZero_nil",
+    MLIST_ALL_ZERO_CONS = "Lean.Grind.CommRing.MList.allZero_cons",
+    KLIST_NIL = "Lean.Grind.CommRing.KList.nil",
+    KLIST_CONS = "Lean.Grind.CommRing.KList.cons",
+    KLIST_ALL_ZERO_NIL = "Lean.Grind.CommRing.KList.allZero_nil",
+    KLIST_ALL_ZERO_CONS = "Lean.Grind.CommRing.KList.allZero_cons",
+    POLY_NUM = "Lean.Grind.CommRing.Poly.num",
+    POLY_ADD = "Lean.Grind.CommRing.Poly.add",
+    EQ_REFL = "Eq.refl",
+    AND_INTRO = "And.intro",
+    NAT = "Nat",
+    LIST_NIL = "List.nil",
+    LIST_CONS = "List.cons",
+    N_PP = "pp",
     SUPERPOSE = "Lean.Grind.CommRing.Stepwise.superpose",
     SUPERPOSE_C = "Lean.Grind.CommRing.Stepwise.superposeC",
     SIMP = "Lean.Grind.CommRing.Stepwise.simp",
@@ -91,6 +135,7 @@ name! {
     LE_NORM_EXPR_NC = "Lean.Grind.CommRing.le_norm_expr_nc",
     LT_NORM_EXPR_NC = "Lean.Grind.CommRing.lt_norm_expr_nc",
     EQ_NORM_EXPR_NC = "Lean.Grind.CommRing.eq_norm_expr_nc",
+    EQ_OF_CHAR_ONE = "Lean.Grind.IsCharP.eq_of_charOne",
     POLY = "Lean.Grind.CommRing.Poly",
     MON = "Lean.Grind.CommRing.Mon",
     EXPR = "Lean.Grind.CommRing.Expr",
@@ -235,12 +280,17 @@ pub fn get_s_context(pm: &mut PM<'_>) -> Res<Expr> {
 
 /// `caching c k` (private): `k`'s proof, cached by `c`'s address (`ptrAddrUnsafe c >>> 2`).
 fn caching(pm: &mut PM<'_>, c: &Obj, k: impl FnOnce(&mut PM<'_>) -> Res<Expr>) -> Res<Expr> {
-    let addr = Boxed::new((c.addr() as u64) >> 2);
+    let addr = cache_key(c);
     if let Some(h) = pm.inner_mut().with_state(|s| s.cache().get(&addr).cloned()) {
         return Ok(h);
     }
     let h = k(pm)?;
-    let h2 = h.clone();
+    cache_insert(pm, addr, h.clone());
+    Ok(h)
+}
+
+/// `modify fun s => { s with cache := s.cache.insert addr h }`.
+fn cache_insert(pm: &mut PM<'_>, addr: Boxed<u64>, h: Expr) {
     // In place: the cache (a `Std.HashMap`) taken out of the exclusive state, not cloned.
     pm.inner_mut().state().update(move |s| {
         crate::core::rt::fields::modify_field(
@@ -252,11 +302,10 @@ fn caching(pm: &mut PM<'_>, c: &Obj, k: impl FnOnce(&mut PM<'_>) -> Res<Expr>) -
                     lean_types::Boxed<u64>,
                     Expr,
                 > as lean_obj::Value>::from_obj(c);
-                lean_obj::Value::into_obj(c.insert(addr, h2))
+                lean_obj::Value::into_obj(c.insert(addr, h))
             },
         )
     });
-    Ok(h)
 }
 
 /// The `BEq`/`Hashable` instances of the declaration maps' keys.
@@ -306,6 +355,7 @@ enum Decls {
     Mon,
     Expr,
     SExpr,
+    PPoly,
 }
 
 fn decls_of(s: &ProofState, d: Decls) -> Obj {
@@ -314,6 +364,7 @@ fn decls_of(s: &ProofState, d: Decls) -> Obj {
         Decls::Mon => s.mon_decls().as_obj().clone(),
         Decls::Expr => s.expr_decls().as_obj().clone(),
         Decls::SExpr => s.sexpr_decls().as_obj().clone(),
+        Decls::PPoly => s.ppoly_decls().as_obj().clone(),
     }
 }
 
@@ -323,27 +374,61 @@ fn with_decls(s: ProofState, d: Decls, m: Obj) -> ProofState {
         Decls::Mon => s.with_mon_decls(HashMap::from_obj(m)),
         Decls::Expr => s.with_expr_decls(HashMap::from_obj(m)),
         Decls::SExpr => s.with_sexpr_decls(HashMap::from_obj(m)),
+        Decls::PPoly => s.with_ppoly_decls(HashMap::from_obj(m)),
     }
 }
 
-fn inst_of(d: Decls) -> (Obj, Obj) {
+/// The Lean `BEq`/`Hashable` instances of a declaration map's keys (`ppolyDecls` has its own
+/// [`PPolyKey`]).
+fn inst_of(d: Decls) -> Option<(Obj, Obj)> {
     match d {
-        Decls::Poly => poly_inst(),
-        Decls::Mon => mon_inst(),
-        Decls::Expr | Decls::SExpr => expr_inst(),
+        Decls::Poly => Some(poly_inst()),
+        Decls::Mon => Some(mon_inst()),
+        Decls::Expr | Decls::SExpr => Some(expr_inst()),
+        Decls::PPoly => None,
+    }
+}
+
+/// The key operations of `ppolyDecls : Std.HashMap (Poly × Nat) Expr`: `instHashableProd`
+/// (`mixHash (hash p) (hash B)`) and `instBEqProd`, over `Poly`'s derived instances and `Nat`'s.
+struct PPolyKey;
+
+impl KeyOps for PPolyKey {
+    fn hash(&self, k: &Obj) -> u64 {
+        let k = Prod::<Poly, Nat>::cast_ref(k);
+        lean_types::hash_eq::mix_hash(
+            <Poly as slean_rt::containers::Key>::key_hash(k.fst()),
+            <Nat as slean_rt::containers::Key>::key_hash(k.snd()),
+        )
+    }
+    fn eq(&self, a: &Obj, b: &Obj) -> bool {
+        let (a, b) = (
+            Prod::<Poly, Nat>::cast_ref(a),
+            Prod::<Poly, Nat>::cast_ref(b),
+        );
+        <Poly as slean_rt::containers::Key>::key_eq(a.fst(), b.fst()) && a.snd() == b.snd()
     }
 }
 
 /// `declare! decls a`: the free variable declared for `a`, or a fresh one recorded for it.
 fn declare(pm: &mut PM<'_>, d: Decls, a: &Obj) -> Res<Expr> {
-    let inst = inst_of(d);
-    let ops = Instances {
-        beq: &inst.0,
-        hash: &inst.1,
-    };
+    match inst_of(d) {
+        Some(inst) => {
+            let ops = Instances {
+                beq: &inst.0,
+                hash: &inst.1,
+            };
+            declare_with(pm, d, a, &ops)
+        }
+        None => declare_with(pm, d, a, &PPolyKey),
+    }
+}
+
+/// [`declare`] with the map's key operations.
+fn declare_with(pm: &mut PM<'_>, d: Decls, a: &Obj, ops: &impl KeyOps) -> Res<Expr> {
     let found = pm.inner_mut().with_state(|s| {
         let map = decls_of(s, d);
-        slean_rt::containers::hash_map::raw::find_entry(&ops, &map, a)
+        slean_rt::containers::hash_map::raw::find_entry(ops, &map, a)
             .map(|(_, v)| Expr::cast_ref(v).clone())
     });
     if let Some(x) = found {
@@ -354,14 +439,16 @@ fn declare(pm: &mut PM<'_>, d: Decls, a: &Obj) -> Res<Expr> {
     pm.inner_mut().state().update(move |s| {
         let map = decls_of(&s, d);
         let s = with_decls(s, d, slean_rt::containers::hash_map::raw::empty(0));
-        let ops = Instances {
-            beq: &inst.0,
-            hash: &inst.1,
-        };
-        let map = slean_rt::containers::hash_map::raw::insert(&ops, map, a2, x2.into_obj(), true);
+        let map = slean_rt::containers::hash_map::raw::insert(ops, map, a2, x2.into_obj(), true);
         with_decls(s, d, map)
     });
     Ok(x)
+}
+
+/// `mkPPolyDecl p B` (private): the packed polynomial `p` in base `B`.
+fn mk_ppoly_decl(pm: &mut PM<'_>, p: &Poly, b: &Nat) -> Res<Expr> {
+    let key = Prod::new(p.clone(), b.clone());
+    declare(pm, Decls::PPoly, key.as_obj())
 }
 
 /// `mkPolyDecl p` (private).
@@ -496,11 +583,808 @@ pub fn mk_semiring_add_right_cancel_prefix(pm: &mut PM<'_>, decl_name: Name) -> 
     ))
 }
 
+/// `Nat`'s `max`.
+fn nmax(a: Nat, b: Nat) -> Nat {
+    if a <= b { b } else { a }
+}
+
+fn raw_nat(n: Nat) -> Expr {
+    crate::data::vocab::expr::mk_raw_nat_lit(n)
+}
+
+fn refl_false() -> Expr {
+    crate::lean_globals::lean::expr::EAGER_REFL_BOOL_FALSE
+        .get()
+        .clone()
+}
+
+/// `@Eq.refl.{1} type x`.
+fn eq_refl1(ty: Expr, x: Expr) -> Expr {
+    apps(
+        Expr::r#const(
+            EQ_REFL.get().clone(),
+            List::from_vec(vec![Level::succ(Level::zero())]),
+        ),
+        [ty, x],
+    )
+}
+
+/// `mkPolyRefl p` (private): the proof `p = p` of the certificate argument `p = …` of a step
+/// checked by definitional equality.
+fn mk_poly_refl(pm: &mut PM<'_>, p: &Poly) -> Res<Expr> {
+    let x = mk_poly_decl(pm, p.clone())?;
+    Ok(eq_refl1(cnst0(POLY.get()), x))
+}
+
+/// `nonzeroChar?` at `ProofM`.
+fn nonzero_char(pm: &mut PM<'_>) -> Res<Option<Nat>> {
+    Ok(super::safe_poly::nonzero_char_q(ring_of(pm))?
+        .get()
+        .cloned())
+}
+
+/// `mulConstR k p` (private): `k * p`, modulo the nonzero characteristic.
+fn mul_const_r(pm: &mut PM<'_>, k: &Int, p: &Poly) -> Res<Poly> {
+    Ok(match nonzero_char(pm)? {
+        Some(c) => cs::mul_const_c(k, p.clone(), c),
+        None => cs::mul_const(k, p.clone()),
+    })
+}
+
+/// `mulMonR k m p` (private): `k * m * p`, modulo the nonzero characteristic.
+fn mul_mon_r(pm: &mut PM<'_>, k: &Int, m: &Mon, p: &Poly) -> Res<Poly> {
+    Ok(match nonzero_char(pm)? {
+        Some(c) => cs::mul_mon_c(k, m.clone(), p.clone(), c),
+        None => cs::mul_mon(k, m.clone(), p.clone()),
+    })
+}
+
+/// `Ordering.gt` and `Ordering.eq` as `Mon.grevlex` returns them.
+const GT: u8 = 2;
+const EQ_ORD: u8 = 1;
+
+/// `mergeHints a b acc` (private): the hints of `Grind.CommRing.Poly.mergeHint`, one per monomial
+/// of `b` (`Grind.CommRing.Poly.mergeHintG`): `2 * n + 1` when it merges with the monomial of `a`
+/// after `n` others, `2 * n` when it goes before that one.
+fn merge_hints(a: &Poly, b: &Poly, mut acc: Vec<u64>) -> Vec<u64> {
+    let (mut a, mut b) = (a, b);
+    let mut n: u64 = 0;
+    loop {
+        let PolyView::Add { v: m, p: b2, .. } = b.view() else {
+            return acc;
+        };
+        match a.view() {
+            PolyView::Add { v: m2, p: a2, .. } => match cs::grevlex(m2, m) {
+                GT => {
+                    a = a2;
+                    n += 1;
+                }
+                EQ_ORD => {
+                    acc.push(2 * n + 1);
+                    a = a2;
+                    b = b2;
+                    n = 0;
+                }
+                _ => {
+                    acc.push(2 * n);
+                    b = b2;
+                    n = 0;
+                }
+            },
+            PolyView::Num { .. } => {
+                acc.push(2 * n);
+                b = b2;
+                n = 0;
+            }
+        }
+    }
+}
+
+/// `combineHints a b char?` (private): the sum of `a` and `b` (`Poly.combineC` in characteristic
+/// `c`, `Poly.combine` otherwise) together with `mergeHints a b #[]`, in one walk.
+fn combine_hints(a: &Poly, b: &Poly, char: &Option<Nat>) -> (Poly, Vec<u64>) {
+    let reduce = |k: Int| match char {
+        Some(c) => k.emod(&Int::of_nat(c)),
+        None => k,
+    };
+    let (mut a, mut b) = (a, b);
+    let mut n: u64 = 0;
+    let mut hs = Vec::new();
+    let mut ms: Vec<(Int, Mon)> = Vec::new();
+    loop {
+        match b.view() {
+            PolyView::Num { k: k2 } => {
+                // `rest a ms`
+                loop {
+                    match a.view() {
+                        PolyView::Add { k, v, p } => {
+                            ms.push((k.clone(), v.clone()));
+                            a = p;
+                        }
+                        PolyView::Num { k: k1 } => {
+                            let k = reduce(k1.add(k2));
+                            let p = ms
+                                .into_iter()
+                                .rev()
+                                .fold(Poly::num(k), |p, (k, m)| Poly::add(k, m, p));
+                            return (p, hs);
+                        }
+                    }
+                }
+            }
+            PolyView::Add {
+                k: k2,
+                v: m2,
+                p: b2,
+            } => match a.view() {
+                PolyView::Add {
+                    k: k1,
+                    v: m1,
+                    p: a2,
+                } => match cs::grevlex(m1, m2) {
+                    GT => {
+                        ms.push((k1.clone(), m1.clone()));
+                        a = a2;
+                        n += 1;
+                    }
+                    EQ_ORD => {
+                        let k = reduce(k1.add(k2));
+                        hs.push(2 * n + 1);
+                        if k != Int::from_i64(0) {
+                            ms.push((k, m1.clone()));
+                        }
+                        a = a2;
+                        b = b2;
+                        n = 0;
+                    }
+                    _ => {
+                        hs.push(2 * n);
+                        ms.push((k2.clone(), m2.clone()));
+                        b = b2;
+                        n = 0;
+                    }
+                },
+                PolyView::Num { .. } => {
+                    hs.push(2 * n);
+                    ms.push((k2.clone(), m2.clone()));
+                    b = b2;
+                    n = 0;
+                }
+            },
+        }
+    }
+}
+
+/// `hintsWalk hs` (private): the number of monomials the kernel walks to check
+/// `a.mergeHint hs b`.
+fn hints_walk(hs: &[u64]) -> u64 {
+    hs.iter().fold(0, |n, h| n + h / 2 + 1)
+}
+
+/// `hintsToExpr hs` (private): the `List Nat` of raw literals.
+fn hints_to_expr(hs: &[u64]) -> Expr {
+    let nat = cnst0(NAT.get());
+    let lvl0 = || List::from_vec(vec![Level::zero()]);
+    let nil = Expr::app(Expr::r#const(LIST_NIL.get().clone(), lvl0()), nat.clone());
+    hs.iter().rev().fold(nil, |e, h| {
+        apps(
+            Expr::r#const(LIST_CONS.get().clone(), lvl0()),
+            [nat.clone(), raw_nat(Nat::from_u64(*h)), e],
+        )
+    })
+}
+
+/// `combineR a b` (private): `a + b`, modulo the nonzero characteristic.
+fn combine_r(pm: &mut PM<'_>, a: &Poly, b: &Poly) -> Res<Poly> {
+    Ok(match nonzero_char(pm)? {
+        Some(c) => cs::combine_c(a.clone(), b.clone(), c),
+        None => cs::combine(a.clone(), b.clone()),
+    })
+}
+
+/// The option `grind.debug`.
+fn grind_debug(pm: &mut PM<'_>) -> bool {
+    let (name, default) = crate::core::rt::imports::bool_option(
+        crate::lean_globals::lean::meta::tactic::grind::types::DEBUG.get(),
+    );
+    let opts = meta(goal_of(pm)).inner().ctx().to_cold().options().clone();
+    crate::core::rt::options::get_bool(&opts, &name, default)
+}
+
+/// `mkMergeHintsOf a b p hs` (private): the expression of the hints `hs` for checking
+/// `p = a.mergeHint hs b`; with `grind.debug`, `p` is checked to be the sum of `a` and `b` first.
+fn mk_merge_hints_of(pm: &mut PM<'_>, a: &Poly, b: &Poly, p: &Poly, hs: &[u64]) -> Res<Expr> {
+    if grind_debug(pm) && combine_r(pm, a, b)? != *p {
+        return throw_error(
+            goal_of(pm),
+            m!("`grind` internal error, unexpected polynomial in ring proof step"),
+        );
+    }
+    Ok(hints_to_expr(hs))
+}
+
+/// `mkMergeHints a b p` (private): the hints for checking `p = a.mergeHint hs b`.
+fn mk_merge_hints(pm: &mut PM<'_>, a: &Poly, b: &Poly, p: &Poly) -> Res<Expr> {
+    let hs = merge_hints(a, b, Vec::new());
+    mk_merge_hints_of(pm, a, b, p, &hs)
+}
+
+/// `sumTreeCost leaves lo hi` (private): the sum of `leaves[lo:hi]` and the kernel's cost of
+/// combining them in a balanced tree.
+fn sum_tree_cost(
+    pm: &mut PM<'_>,
+    leaves: &[(Poly, Expr)],
+    lo: usize,
+    hi: usize,
+) -> Res<(Poly, u64)> {
+    if hi - lo == 1 {
+        return Ok((leaves[lo].0.clone(), 0));
+    }
+    let mid = (lo + hi) / 2;
+    let (a, ca) = sum_tree_cost(pm, leaves, lo, mid)?;
+    let (b, cb) = sum_tree_cost(pm, leaves, mid, hi)?;
+    let char = nonzero_char(pm)?;
+    let (p, hs) = combine_hints(&a, &b, &char);
+    Ok((p, ca + cb + hints_walk(&hs)))
+}
+
+/// `packedPolyExpr B p` (private): `p` as a `Grind.CommRing.PPoly` in base `B`, with the same
+/// order of terms: each monomial its degree and its code `Σ kᵢ * B ^ xᵢ`.
+fn packed_poly_expr(b: &Nat, p: &Poly) -> Expr {
+    let mk_int = crate::sym::arith::to_expr::mk_int_lit_k;
+    let mut terms = Vec::new();
+    let mut q = p;
+    let k0 = loop {
+        match q.view() {
+            PolyView::Num { k } => break k,
+            PolyView::Add { k, v, p } => {
+                terms.push((k, v));
+                q = p;
+            }
+        }
+    };
+    let last = Expr::app(cnst0(PPOLY_NUM.get()), mk_int(k0));
+    terms.into_iter().rev().fold(last, |e, (k, m)| {
+        apps(
+            cnst0(PPOLY_ADD.get()),
+            [
+                mk_int(k),
+                raw_nat(cs::degree(m)),
+                raw_nat(crate::sym::arith::kronecker::mon_code(b, m)),
+                e,
+            ],
+        )
+    })
+}
+
+/// `mkPSumTree B leaves lo hi` (private): a balanced `Grind.CommRing.PSumTree` of `leaves[lo:hi]`,
+/// and the proof of its `PSumTree.AllZero`.
+fn mk_psum_tree(
+    pm: &mut PM<'_>,
+    b: &Expr,
+    leaves: &[(Expr, Expr)],
+    lo: usize,
+    hi: usize,
+) -> Res<(Expr, Expr)> {
+    if hi - lo == 1 {
+        return Ok(leaves[lo].clone());
+    }
+    let mid = (lo + hi) / 2;
+    let (ta, ha) = mk_psum_tree(pm, b, leaves, lo, mid)?;
+    let (tb, hb) = mk_psum_tree(pm, b, leaves, mid, hi)?;
+    let ring = get_comm_ring(ring_of(pm))?;
+    let ctx = get_context(pm)?;
+    let r = ring.to_ring();
+    let all_zero = |t: &Expr| {
+        apps(
+            cnst(PSUM_TREE_ALL_ZERO.get(), r.u()),
+            [
+                r.r#type().clone(),
+                r.ring_inst().clone(),
+                ctx.clone(),
+                b.clone(),
+                t.clone(),
+            ],
+        )
+    };
+    let h = apps(
+        cnst0(AND_INTRO.get()),
+        [all_zero(&ta), all_zero(&tb), ha, hb],
+    );
+    Ok((apps(cnst0(PSUM_TREE_NODE.get()), [ta, tb]), h))
+}
+
+/// A multiple `k * m * q` of a chain, with the proof of `q = 0`.
+type Leaf = (Int, Mon, Poly, Expr);
+
+/// The base `B` of the packed codes of a chain: larger than every degree of the step.
+fn chain_base(base: &Poly, p: &Poly, leaves: &[Leaf]) -> Nat {
+    use crate::sym::arith::kronecker::poly_max_deg;
+    let deg = leaves.iter().fold(
+        nmax(poly_max_deg(base), poly_max_deg(p)),
+        |d, (_, m, q, _)| nmax(d, cs::degree(m).add(&poly_max_deg(q))),
+    );
+    nmax(Nat::small(2), deg.add(&Nat::small(1)))
+}
+
+/// `mkPackedSum declName declNameC pre base p leaves` (private): the proof that `p` is `base` plus
+/// the multiples `kᵢ * mᵢ * qᵢ` of `leaves`, with the step theorem `declName`
+/// (`Stepwise.simpsP`, `Stepwise.d_stepsP`) applied to `pre`, checked with packed monomials in a
+/// base larger than every degree of the step. Each polynomial `qᵢ` is packed once.
+fn mk_packed_sum(
+    pm: &mut PM<'_>,
+    decl_name: &Name,
+    decl_name_c: &Name,
+    pre: Vec<Expr>,
+    base: &Poly,
+    p: &Poly,
+    leaves: &[Leaf],
+) -> Res<Expr> {
+    let b = chain_base(base, p, leaves);
+    let be = raw_nat(b.clone());
+    let ring = get_comm_ring(ring_of(pm))?;
+    let ctx = get_context(pm)?;
+    let r = ring.to_ring();
+    let pp_t = cnst0(PPOLY.get());
+    // `packed : Std.HashMap Poly (Expr × Expr)`, only looked up.
+    let mut packed: std::collections::HashMap<Poly, (Expr, Expr)> =
+        std::collections::HashMap::new();
+    let mut ls = Vec::with_capacity(leaves.len());
+    for (k, m, q, h) in leaves {
+        let (qe, hq) = match packed.get(q) {
+            Some(r) => r.clone(),
+            None => {
+                let qe = mk_ppoly_decl(pm, q, &b)?;
+                let qd = mk_poly_decl(pm, q.clone())?;
+                let hq = apps(
+                    cnst(PSUM_TREE_LEAF_ZERO.get(), r.u()),
+                    [
+                        r.r#type().clone(),
+                        ring.comm_ring_inst().clone(),
+                        ctx.clone(),
+                        be.clone(),
+                        qd,
+                        qe.clone(),
+                        refl_true(),
+                        eq_refl1(pp_t.clone(), qe.clone()),
+                        h.clone(),
+                    ],
+                );
+                packed.insert(q.clone(), (qe.clone(), hq.clone()));
+                (qe, hq)
+            }
+        };
+        let md = mk_mon_decl(pm, m.clone())?;
+        let leaf = apps(
+            cnst0(PSUM_TREE_LEAF.get()),
+            [
+                i2e(k),
+                md,
+                raw_nat(crate::sym::arith::kronecker::poly_max_deg(q)),
+                qe,
+            ],
+        );
+        ls.push((leaf, hq));
+    }
+    let (t, h_all) = mk_psum_tree(pm, &be, &ls, 0, ls.len())?;
+    let pe = mk_ppoly_decl(pm, p, &b)?;
+    let refl = eq_refl1(pp_t, pe.clone());
+    let h = mk_step_prefix(pm, decl_name.clone(), decl_name_c.clone())?;
+    let base_d = mk_poly_decl(pm, base.clone())?;
+    let p_d = mk_poly_decl(pm, p.clone())?;
+    Ok(apps(
+        h,
+        pre.into_iter().chain([
+            be,
+            base_d,
+            p_d,
+            pe,
+            t,
+            refl_true(),
+            refl.clone(),
+            refl,
+            h_all,
+        ]),
+    ))
+}
+
+/// `kronQuotientMaxTerms` (private): the largest number of terms of the quotient `E` of a
+/// Kronecker certificate in a nonzero characteristic (the kernel recurses through its term).
+const KRON_QUOTIENT_MAX_TERMS: u64 = 2048;
+
+/// The bit limit of the values at the point of a Kronecker certificate.
+const KRON_MAX_BITS: u64 = 4_000_000;
+
+/// `termsPow limit t k acc` (private): `acc * t ^ k`, or a value larger than `limit` if it is
+/// larger. For `t ≥ 2` the accumulator passes `limit` within a few steps, and for `t ≤ 1` the
+/// first step returns, so an exponent past `u64` behaves as `u64::MAX`.
+fn terms_pow(limit: u64, t: u64, k: &Nat, acc: u64) -> u64 {
+    let mut k = k.to_u64().unwrap_or(u64::MAX);
+    let mut acc = acc;
+    loop {
+        if k == 0 {
+            return std::cmp::min(limit + 1, acc);
+        }
+        if acc > limit || t <= 1 {
+            return std::cmp::min(limit + 1, acc * t);
+        }
+        acc = std::cmp::min(limit + 1, acc * t);
+        k -= 1;
+    }
+}
+
+/// `exprTermsBySize limit e` (private): an upper bound on the number of terms of `e.toPoly` by
+/// sums and products, or a value larger than `limit` (each value is at most `limit + 1`).
+fn expr_terms_by_size(limit: u64, e: &RingExpr) -> u64 {
+    use lean_types::init::grind::ring::comm_solver::ExprView;
+    match e.view() {
+        ExprView::Num { .. }
+        | ExprView::NatCast { .. }
+        | ExprView::IntCast { .. }
+        | ExprView::Var { .. } => 1,
+        ExprView::Neg { a } => expr_terms_by_size(limit, a),
+        ExprView::Add { a, b } | ExprView::Sub { a, b } => std::cmp::min(
+            limit + 1,
+            expr_terms_by_size(limit, a) + expr_terms_by_size(limit, b),
+        ),
+        ExprView::Mul { a, b } => std::cmp::min(
+            limit + 1,
+            expr_terms_by_size(limit, a) * expr_terms_by_size(limit, b),
+        ),
+        ExprView::Pow { a, k } => terms_pow(limit, expr_terms_by_size(limit, a), k, 1),
+    }
+}
+
+/// `numMonomials limit d n 1 1` (private): the number `C(d + n, n)` of monomials of degree at most
+/// `d` in `n` variables, computed as `C(d + i, i)` for `i = 1, …, n`, or a value larger than
+/// `limit`.
+fn num_monomials(limit: &Nat, d: &Nat, n: usize) -> Nat {
+    let mut acc = Nat::small(1);
+    let mut i = Nat::small(1);
+    for _ in 0..n {
+        if acc > *limit {
+            return acc;
+        }
+        acc = acc.mul(&d.add(&i)).div(&i);
+        i = i.add(&Nat::small(1));
+    }
+    acc
+}
+
+/// `exprTermsBound limit e` (private): an upper bound on the number of terms of `e.toPoly` over
+/// `Int`, or a value larger than `limit`.
+fn expr_terms_bound(limit: u64, e: &RingExpr) -> Nat {
+    let by_size = Nat::from_u64(expr_terms_by_size(limit, e));
+    let vars = expr_collect_vars(
+        e,
+        lean_types::lean_std::data::hash_set::basic::HashSet::<Nat>::empty(),
+    );
+    let by_vars = num_monomials(
+        &Nat::from_u64(limit),
+        &crate::sym::arith::kronecker::expr_deg_b(e),
+        HashSetExt::size(&vars),
+    );
+    nmin(by_size, by_vars)
+}
+
+/// `Nat`'s `min`.
+fn nmin(a: Nat, b: Nat) -> Nat {
+    if a <= b { a } else { b }
+}
+
+/// The quotient `E` of a Kronecker certificate in characteristic `c`: the difference `d` over
+/// `Int` is `c * E`, and `E` is stated as a packed polynomial (`none` when `c` does not divide
+/// `d`, or, with a bound, when `E` has too many terms).
+fn kron_quotient(c: &Nat, d: Poly, max_terms: Option<u64>) -> Option<Poly> {
+    let ci = Int::of_nat(c);
+    let e = cs::div_const(d.clone(), &ci);
+    if cs::mul_const(&ci, e.clone()) != d {
+        return None;
+    }
+    if let Some(n) = max_terms
+        && crate::sym::arith::poly::poly_length(&e) > Nat::from_u64(n)
+    {
+        return None;
+    }
+    Some(e)
+}
+
+/// `mkKronSum? declName declNameC declNameM declNameMC pre base p leaves` (private): the proof
+/// that `p` is `base` plus the multiples `kᵢ * mᵢ * qᵢ` of `leaves` by Kronecker substitution
+/// (`Stepwise.simpsK`, `Stepwise.d_stepsK`, or `Stepwise.simpsM`, `Stepwise.d_stepsM` with the
+/// multiples grouped by polynomial), applied to `pre`, if the values at the point stay below a few
+/// million bits. In characteristic `c`, the difference over `Int` is `c * E` for a stated `E`.
+#[allow(clippy::too_many_arguments)]
+fn mk_kron_sum_q(
+    pm: &mut PM<'_>,
+    decl_name: &Name,
+    decl_name_c: &Name,
+    decl_name_m: &Name,
+    decl_name_mc: &Name,
+    pre: Vec<Expr>,
+    base: &Poly,
+    p: &Poly,
+    leaves: &[Leaf],
+) -> Res<Option<Expr>> {
+    use crate::sym::arith::kronecker::{kron_exponent_q, mon_code, poly_max_code, poly_norm1};
+    let b = chain_base(base, p, leaves);
+    let norm0 = leaves
+        .iter()
+        .fold(poly_norm1(p).add(&poly_norm1(base)), |n, (k, _, q, _)| {
+            n.add(&k.nat_abs().mul(&poly_norm1(q)))
+        });
+    let max_code = leaves.iter().fold(
+        nmax(poly_max_code(&b, base), poly_max_code(&b, p)),
+        |c, (_, m, q, _)| nmax(c, mon_code(&b, m).add(&poly_max_code(&b, q))),
+    );
+    let bits = Nat::from_u64(KRON_MAX_BITS);
+    // As in `mkKronCore?`, the bound is checked without the characteristic quotient first.
+    if kron_exponent_q(&norm0, &max_code, &bits).is_none() {
+        return Ok(None);
+    }
+    let char = nonzero_char(pm)?;
+    let e = match &char {
+        None => Poly::num(Int::from_i64(0)),
+        Some(c) => {
+            let d = leaves.iter().fold(
+                cs::combine(p.clone(), cs::mul_const(&Int::from_i64(-1), base.clone())),
+                |acc, (k, m, q, _)| cs::combine(acc, cs::mul_mon(&k.neg(), m.clone(), q.clone())),
+            );
+            let Some(e) = kron_quotient(c, d, Some(KRON_QUOTIENT_MAX_TERMS)) else {
+                return Ok(None);
+            };
+            e
+        }
+    };
+    let c = char.clone().unwrap_or_else(|| Nat::small(0));
+    let Some(kk) = kron_exponent_q(&norm0.add(&c.mul(&poly_norm1(&e))), &max_code, &bits) else {
+        return Ok(None);
+    };
+    let ring = get_comm_ring(ring_of(pm))?;
+    let ctx = get_context(pm)?;
+    let r = ring.to_ring();
+    // The multiples `kᵢ * mᵢ * q` of the same `q` are one multiple `(Σ kᵢ * mᵢ) * q` (`MList`);
+    // `idx : Std.HashMap Poly Nat` is only looked up.
+    let mut idx: std::collections::HashMap<Poly, usize> = std::collections::HashMap::new();
+    let mut groups: Vec<(Poly, Poly, Expr)> = Vec::new();
+    for (k, m, q, h) in leaves {
+        if let Some(&i) = idx.get(q) {
+            let g = &mut groups[i];
+            g.0 = Poly::add(k.clone(), m.clone(), g.0.clone());
+        } else {
+            idx.insert(q.clone(), groups.len());
+            groups.push((
+                Poly::add(k.clone(), m.clone(), Poly::num(Int::from_i64(0))),
+                q.clone(),
+                h.clone(),
+            ));
+        }
+    }
+    // Grouping pays off when the polynomials repeat: a group costs a product of two values, a
+    // multiple a shift.
+    let grouped = 4 * groups.len() < leaves.len();
+    let (decl_name, decl_name_c) = if grouped {
+        (decl_name_m, decl_name_mc)
+    } else {
+        (decl_name, decl_name_c)
+    };
+    let ty = r.r#type().clone();
+    let ring_inst = r.ring_inst().clone();
+    let (ls, h_all) = if grouped {
+        let mut ls = cnst0(MLIST_NIL.get());
+        let mut h_all = apps(
+            cnst(MLIST_ALL_ZERO_NIL.get(), r.u()),
+            [ty.clone(), ring_inst.clone(), ctx.clone()],
+        );
+        for (mm, q, h) in groups.iter().rev() {
+            let me = mk_poly_decl(pm, mm.clone())?;
+            let qe = mk_poly_decl(pm, q.clone())?;
+            h_all = apps(
+                cnst(MLIST_ALL_ZERO_CONS.get(), r.u()),
+                [
+                    ty.clone(),
+                    ring_inst.clone(),
+                    ctx.clone(),
+                    me.clone(),
+                    qe.clone(),
+                    ls.clone(),
+                    h.clone(),
+                    h_all,
+                ],
+            );
+            ls = apps(cnst0(MLIST_CONS.get()), [me, qe, ls]);
+        }
+        (ls, h_all)
+    } else {
+        let mut ls = cnst0(KLIST_NIL.get());
+        let mut h_all = apps(
+            cnst(KLIST_ALL_ZERO_NIL.get(), r.u()),
+            [ty.clone(), ring_inst.clone(), ctx.clone()],
+        );
+        for (k, m, q, h) in leaves.iter().rev() {
+            let ke = i2e(k);
+            let me = mk_mon_decl(pm, m.clone())?;
+            let qe = mk_poly_decl(pm, q.clone())?;
+            h_all = apps(
+                cnst(KLIST_ALL_ZERO_CONS.get(), r.u()),
+                [
+                    ty.clone(),
+                    ring_inst.clone(),
+                    ctx.clone(),
+                    ke.clone(),
+                    me.clone(),
+                    qe.clone(),
+                    ls.clone(),
+                    h.clone(),
+                    h_all,
+                ],
+            );
+            ls = apps(cnst0(KLIST_CONS.get()), [ke, me, qe, ls]);
+        }
+        (ls, h_all)
+    };
+    let pe = mk_poly_decl(pm, p.clone())?;
+    let h = mk_step_prefix(pm, decl_name.clone(), decl_name_c.clone())?;
+    let e_args = if char.is_some() {
+        vec![mk_ppoly_decl(pm, &e, &b)?]
+    } else {
+        vec![]
+    };
+    let base_d = mk_poly_decl(pm, base.clone())?;
+    let args = pre
+        .into_iter()
+        .chain([raw_nat(kk), raw_nat(b), base_d, pe])
+        .chain(e_args)
+        .chain([ls, refl_true(), refl_true(), h_all]);
+    Ok(Some(apps(h, args)))
+}
+
+/// `Poly.length p`, as a cost in monomials.
+fn poly_len(p: &Poly) -> u64 {
+    crate::sym::arith::poly::poly_length(p)
+        .to_u64()
+        .unwrap_or(u64::MAX)
+}
+
+/// `stepwiseCost p₀ steps` (private): an estimate of the kernel's cost of checking a chain
+/// `p₀, …, pₙ` with `pᵢ = pᵢ₋₁ + qᵢ` one step at a time, in monomials: each step walks `pᵢ₋₁` and
+/// `qᵢ`, and each intermediate `pᵢ` is data of the proof.
+fn stepwise_cost(p0: &Poly, steps: &[(Poly, Poly)]) -> u64 {
+    let mut cost = 0u64;
+    let mut prev = poly_len(p0);
+    for (i, (q, p)) in steps.iter().enumerate() {
+        let n = poly_len(p);
+        cost = cost + prev + poly_len(q);
+        if i + 1 < steps.len() {
+            cost += n / 2;
+        }
+        prev = n;
+    }
+    cost
+}
+
+/// `useSumTree treeCost seqCost` (private): a chain is checked with a sum tree rather than one
+/// step at a time (the tree has a fixed cost per node, and pays off only when the multiples are
+/// small compared to the polynomials of the chain).
+fn use_sum_tree(tree_cost: u64, seq_cost: u64) -> bool {
+    3 * tree_cost < seq_cost
+}
+
+/// The proof cache's key of `c` (`ptrAddrUnsafe c >>> 2`).
+fn cache_key(c: &Obj) -> Boxed<u64> {
+    Boxed::new((c.addr() as u64) >> 2)
+}
+
+/// `isProofCached c` (private): the proof of `c` was already built.
+fn is_proof_cached(pm: &mut PM<'_>, c: &EqCnstr) -> bool {
+    let addr = cache_key(c.as_obj());
+    pm.inner_mut()
+        .with_state(|s| s.cache().get(&addr).is_some())
+}
+
+/// A simplification step of a chain: `k₂`, `m₂`, the equation `c₂` it uses, and the constraint
+/// it derives.
+type SimpStep = (Int, Mon, EqCnstr, EqCnstr);
+
+/// `collectSimps1 c acc` (private): the simplification steps with multiplier `1` leading to `c`,
+/// from the last one down, and the constraint below them. It stops at a constraint whose proof
+/// was already built.
+fn collect_simps1(
+    pm: &mut PM<'_>,
+    c: &EqCnstr,
+    mut acc: Vec<SimpStep>,
+) -> (EqCnstr, Vec<SimpStep>) {
+    let mut c = c.clone();
+    loop {
+        if is_proof_cached(pm, &c) {
+            return (c, acc);
+        }
+        let h = c.h().clone();
+        match h.view() {
+            EqCnstrProofView::Simp { k1, c1, k2, m2, c2 } if *k1 == Int::from_i64(1) => {
+                acc.push((k2.clone(), m2.clone(), c2.clone(), c));
+                c = c1.clone();
+            }
+            _ => return (c, acc),
+        }
+    }
+}
+
+/// `mkKronCore? lhs rhs p h` (private): the proof of `p.denote ctx = 0` from `h : lhs = rhs`, where
+/// `p` is the polynomial of `lhs - rhs`, by Kronecker substitution (`Stepwise.coreK`), if the
+/// normalization multiplies out sums of degree 3 or more and the values stay below a few million
+/// bits.
+fn mk_kron_core_q(
+    pm: &mut PM<'_>,
+    lhs: &RingExpr,
+    rhs: &RingExpr,
+    p: &Poly,
+    h: Expr,
+) -> Res<Option<Expr>> {
+    use crate::sym::arith::kronecker::{
+        expr_deg_b, expr_expands_sum, expr_majorant, expr_max_code, kron_exponent_q, poly_max_code,
+        poly_max_deg, poly_norm1,
+    };
+    let e = RingExpr::sub(lhs.clone(), rhs.clone());
+    if !expr_expands_sum(&e) || expr_deg_b(&e) < Nat::small(3) {
+        return Ok(None);
+    }
+    let b = nmax(
+        Nat::small(2),
+        nmax(expr_deg_b(&e), poly_max_deg(p)).add(&Nat::small(1)),
+    );
+    let max_code = nmax(expr_max_code(&b, &e), poly_max_code(&b, p));
+    let bits = Nat::from_u64(KRON_MAX_BITS);
+    // Expanding `e` over `Int` for the characteristic quotient can be much larger than `p`, so
+    // the bound and the size of the expansion are checked first.
+    let norm = expr_majorant(&e).add(&poly_norm1(p));
+    if kron_exponent_q(&norm, &max_code, &bits).is_none() {
+        return Ok(None);
+    }
+    let char = nonzero_char(pm)?;
+    if char.is_some()
+        && expr_terms_bound(KRON_QUOTIENT_MAX_TERMS, &e) > Nat::from_u64(KRON_QUOTIENT_MAX_TERMS)
+    {
+        return Ok(None);
+    }
+    let ep = match &char {
+        None => Poly::num(Int::from_i64(0)),
+        Some(c) => {
+            let diff = cs::combine(
+                cs::to_poly(e.clone()),
+                cs::mul_const(&Int::from_i64(-1), p.clone()),
+            );
+            let Some(ep) = kron_quotient(c, diff, None) else {
+                return Ok(None);
+            };
+            ep
+        }
+    };
+    let c = char.clone().unwrap_or_else(|| Nat::small(0));
+    let Some(kk) = kron_exponent_q(&norm.add(&c.mul(&poly_norm1(&ep))), &max_code, &bits) else {
+        return Ok(None);
+    };
+    let pre = mk_step_prefix(pm, CORE_K.get().clone(), CORE_KC.get().clone())?;
+    let e_args = if char.is_some() {
+        vec![mk_ppoly_decl(pm, &ep, &b)?]
+    } else {
+        vec![]
+    };
+    let l = mk_expr_decl(pm, lhs.clone())?;
+    let r = mk_expr_decl(pm, rhs.clone())?;
+    let pd = mk_poly_decl(pm, p.clone())?;
+    Ok(Some(apps(
+        pre,
+        [raw_nat(kk), raw_nat(b), l, r, pd]
+            .into_iter()
+            .chain(e_args)
+            .chain([refl_true(), refl_true(), h]),
+    )))
+}
+
 /// `EqCnstr.toExprProof c`: the stepwise certificate of `c`, cached by `c`'s address.
 #[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.EqCnstr.toExprProof", monad = CommRingProofM, boxed)]
 pub fn to_expr_proof(pm: &mut PM<'_>, c: EqCnstr) -> Res<Expr> {
-    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
-    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
     let key = c.as_obj().clone();
     caching(pm, &key, move |pm| to_expr_proof_core(pm, c))
 }
@@ -509,12 +1393,17 @@ fn to_expr_proof_core(pm: &mut PM<'_>, c: EqCnstr) -> Res<Expr> {
     let h = c.h().clone();
     match h.view() {
         EqCnstrProofView::Core { a, b, ra, rb } => {
+            let heq = crate::grind::proof::mk_eq_proof(goal_of(pm), a.clone(), b.clone())?;
+            if let Some(h) = mk_kron_core_q(pm, ra, rb, c.p(), heq)? {
+                return Ok(h);
+            }
             let h = mk_step_prefix(pm, CORE.get().clone(), CORE_C.get().clone())?;
             let x1 = mk_expr_decl(pm, ra.clone())?;
             let x2 = mk_expr_decl(pm, rb.clone())?;
             let x3 = mk_poly_decl(pm, c.p().clone())?;
+            let x4 = mk_poly_refl(pm, c.p())?;
             let x5 = crate::grind::proof::mk_eq_proof(goal_of(pm), a.clone(), b.clone())?;
-            Ok(apps(h, [x1, x2, x3, refl_true(), x5]))
+            Ok(apps(h, [x1, x2, x3, x4, x5]))
         }
         EqCnstrProofView::CoreS {
             a,
@@ -529,11 +1418,15 @@ fn to_expr_proof_core(pm: &mut PM<'_>, c: EqCnstr) -> Res<Expr> {
             let y2 = mk_s_expr_decl(pm, sb.clone())?;
             let y3 = crate::grind::proof::mk_eq_proof(goal_of(pm), a.clone(), b.clone())?;
             let h1 = apps(h1, [y1, y2, y3]);
+            if let Some(h) = mk_kron_core_q(pm, ra, rb, c.p(), h1.clone())? {
+                return Ok(h);
+            }
             let h = mk_step_prefix(pm, CORE.get().clone(), CORE_C.get().clone())?;
             let x1 = mk_expr_decl(pm, ra.clone())?;
             let x2 = mk_expr_decl(pm, rb.clone())?;
             let x3 = mk_poly_decl(pm, c.p().clone())?;
-            Ok(apps(h, [x1, x2, x3, refl_true(), h1]))
+            let x4 = mk_poly_refl(pm, c.p())?;
+            Ok(apps(h, [x1, x2, x3, x4, h1]))
         }
         EqCnstrProofView::Superpose {
             k1,
@@ -544,28 +1437,38 @@ fn to_expr_proof_core(pm: &mut PM<'_>, c: EqCnstr) -> Res<Expr> {
             c2,
         } => {
             let h = mk_step_prefix(pm, SUPERPOSE.get().clone(), SUPERPOSE_C.get().clone())?;
-            let a1 = i2e(k1);
+            let q1 = mul_mon_r(pm, k1, m1, c1.p())?;
+            let q2 = mul_mon_r(pm, k2, m2, c2.p())?;
+            let hs = mk_merge_hints(pm, &q1, &q2, c.p())?;
             let a2 = mk_mon_decl(pm, m1.clone())?;
             let a3 = mk_poly_decl(pm, c1.p().clone())?;
-            let a4 = i2e(k2);
             let a5 = mk_mon_decl(pm, m2.clone())?;
             let a6 = mk_poly_decl(pm, c2.p().clone())?;
             let a7 = mk_poly_decl(pm, c.p().clone())?;
-            let a9 = to_expr_proof(pm, c1.clone())?;
-            let a10 = to_expr_proof(pm, c2.clone())?;
-            Ok(apps(h, [a1, a2, a3, a4, a5, a6, a7, refl_true(), a9, a10]))
+            let a9 = mk_poly_refl(pm, c.p())?;
+            let a10 = to_expr_proof(pm, c1.clone())?;
+            let a11 = to_expr_proof(pm, c2.clone())?;
+            Ok(apps(
+                h,
+                [i2e(k1), a2, a3, i2e(k2), a5, a6, a7, hs, a9, a10, a11],
+            ))
         }
         EqCnstrProofView::Simp { k1, c1, k2, m2, c2 } => {
+            if *k1 == Int::from_i64(1) {
+                return simp_chain_proof(pm, &c, c1, k2, m2, c2);
+            }
             let h = mk_step_prefix(pm, SIMP.get().clone(), SIMP_C.get().clone())?;
-            let a1 = i2e(k1);
+            let q1 = mul_const_r(pm, k1, c1.p())?;
+            let q2 = mul_mon_r(pm, k2, m2, c2.p())?;
+            let hs = mk_merge_hints(pm, &q1, &q2, c.p())?;
             let a2 = mk_poly_decl(pm, c1.p().clone())?;
-            let a3 = i2e(k2);
             let a4 = mk_mon_decl(pm, m2.clone())?;
             let a5 = mk_poly_decl(pm, c2.p().clone())?;
             let a6 = mk_poly_decl(pm, c.p().clone())?;
-            let a8 = to_expr_proof(pm, c1.clone())?;
-            let a9 = to_expr_proof(pm, c2.clone())?;
-            Ok(apps(h, [a1, a2, a3, a4, a5, a6, refl_true(), a8, a9]))
+            let a8 = mk_poly_refl(pm, c.p())?;
+            let a9 = to_expr_proof(pm, c1.clone())?;
+            let a10 = to_expr_proof(pm, c2.clone())?;
+            Ok(apps(h, [i2e(k1), a2, i2e(k2), a4, a5, a6, hs, a8, a9, a10]))
         }
         EqCnstrProofView::Mul { k, e: c1 } => {
             let h = mk_step_prefix(pm, MUL.get().clone(), MUL_C.get().clone())?;
@@ -611,13 +1514,220 @@ fn to_expr_proof_core(pm: &mut PM<'_>, c: EqCnstr) -> Res<Expr> {
     }
 }
 
-/// `derivToExprProof d` (private): `(k, p₀, h)` with `h : k * p₀ = d.p`.
+/// `EqCnstr.toExprProof`'s `.simp 1 c₁ k₂ m₂ c₂` case: the chain of simplification steps with
+/// multiplier `1` leading to `c` is checked at once by Kronecker substitution when it applies,
+/// otherwise with a sum tree when it pays off, otherwise one step at a time, caching the proof of
+/// each intermediate constraint (other proofs may use them).
+fn simp_chain_proof(
+    pm: &mut PM<'_>,
+    c: &EqCnstr,
+    c1: &EqCnstr,
+    k2: &Int,
+    m2: &Mon,
+    c2: &EqCnstr,
+) -> Res<Expr> {
+    let (base, steps) = collect_simps1(
+        pm,
+        c1,
+        vec![(k2.clone(), m2.clone(), c2.clone(), c.clone())],
+    );
+    let steps: Vec<SimpStep> = steps.into_iter().rev().collect();
+    let mut leaves: Vec<(Poly, Expr)> = Vec::with_capacity(steps.len());
+    for (k2, m2, c2, _) in &steps {
+        let q = mul_mon_r(pm, k2, m2, c2.p())?;
+        let hq = to_expr_proof(pm, c2.clone())?;
+        leaves.push((q, hq));
+    }
+    let h_base = to_expr_proof(pm, base.clone())?;
+    // The chain `c.p = base.p + Σ kᵢ * mᵢ * cᵢ.p`.
+    let hs: Vec<Leaf> = steps
+        .iter()
+        .zip(&leaves)
+        .map(|((k2, m2, c2, _), (_, h))| (k2.clone(), m2.clone(), c2.p().clone(), h.clone()))
+        .collect();
+    if steps.len() > 1
+        && let Some(h) = mk_kron_sum_q(
+            pm,
+            SIMPS_K.get(),
+            SIMPS_KC.get(),
+            SIMPS_M.get(),
+            SIMPS_MC.get(),
+            vec![],
+            base.p(),
+            c.p(),
+            &hs,
+        )?
+    {
+        return Ok(Expr::app(h, h_base));
+    }
+    let (q, tree_cost) = sum_tree_cost(pm, &leaves, 0, leaves.len())?;
+    let seq: Vec<(Poly, Poly)> = steps
+        .iter()
+        .zip(&leaves)
+        .map(|((_, _, _, ci), (q, _))| (q.clone(), ci.p().clone()))
+        .collect();
+    let seq_cost = stepwise_cost(base.p(), &seq);
+    let root_hs = merge_hints(base.p(), &q, Vec::new());
+    if steps.len() > 1 && use_sum_tree(tree_cost + hints_walk(&root_hs), seq_cost) {
+        let h = mk_packed_sum(
+            pm,
+            SIMPS_P.get(),
+            SIMPS_PC.get(),
+            vec![],
+            base.p(),
+            c.p(),
+            &hs,
+        )?;
+        return Ok(Expr::app(h, h_base));
+    }
+    // One step at a time.
+    let mut prev = base;
+    let mut h_prev = h_base;
+    for (i, ((k2, m2, c2, ci), (qi, hi))) in steps.iter().zip(&leaves).enumerate() {
+        let hs = mk_merge_hints(pm, prev.p(), qi, ci.p())?;
+        let f = mk_step_prefix(pm, SIMP1.get().clone(), SIMP1_C.get().clone())?;
+        let a1 = mk_poly_decl(pm, prev.p().clone())?;
+        let a3 = mk_mon_decl(pm, m2.clone())?;
+        let a4 = mk_poly_decl(pm, c2.p().clone())?;
+        let a5 = mk_poly_decl(pm, ci.p().clone())?;
+        let a7 = mk_poly_refl(pm, ci.p())?;
+        let pr = apps(f, [a1, i2e(k2), a3, a4, a5, hs, a7, h_prev, hi.clone()]);
+        if i + 1 < steps.len() {
+            cache_insert(pm, cache_key(ci.as_obj()), pr.clone());
+        }
+        prev = ci.clone();
+        h_prev = pr;
+    }
+    Ok(h_prev)
+}
+
+/// A derivation step of a chain: `k₂`, `m₂`, the equation `c₂` it uses, and the polynomial it
+/// derives.
+type DStep = (Int, Mon, EqCnstr, Poly);
+
+/// `collectSteps1 d acc` (private): the steps with multiplier `1` of the derivation `d`, from the
+/// outermost one down, and the derivation below them.
+fn collect_steps1(d: &PolyDerivation, mut acc: Vec<DStep>) -> (PolyDerivation, Vec<DStep>) {
+    let mut d = d;
+    loop {
+        match d.view() {
+            PolyDerivationView::Step {
+                p,
+                k1,
+                d: d2,
+                k2,
+                m2,
+                c,
+            } if *k1 == Int::from_i64(1) => {
+                acc.push((k2.clone(), m2.clone(), c.clone(), p.clone()));
+                d = d2;
+            }
+            _ => return (d.clone(), acc),
+        }
+    }
+}
+
+/// `derivToExprProof d` (private): `(k, p₀, h)` with `h : k * p₀ = d.p`. A chain of steps with
+/// multiplier `1` is checked at once by Kronecker substitution when it applies, otherwise with a
+/// sum tree when it pays off, otherwise one step at a time.
 pub fn deriv_to_expr_proof(pm: &mut PM<'_>, d: PolyDerivation) -> Res<(Int, Poly, Expr)> {
     match d.view() {
-        PolyDerivationView::Input { p } => {
-            let f = mk_step_basic_prefix(pm, D_INIT.get().clone())?;
-            let x = mk_poly_decl(pm, p.clone())?;
-            Ok((Int::from_i64(1), p.clone(), Expr::app(f, x)))
+        PolyDerivationView::Step {
+            p,
+            k1,
+            d: d0,
+            k2,
+            m2,
+            c: c2,
+        } if *k1 == Int::from_i64(1) => {
+            let (base, steps) =
+                collect_steps1(d0, vec![(k2.clone(), m2.clone(), c2.clone(), p.clone())]);
+            if steps.len() == 1 {
+                return deriv_step(pm, p, k1, d0, k2, m2, c2);
+            }
+            let steps: Vec<DStep> = steps.into_iter().rev().collect();
+            let (k, p0, h1) = deriv_to_expr_proof(pm, base.clone())?;
+            let mut leaves: Vec<(Poly, Expr)> = Vec::with_capacity(steps.len());
+            for (k2, m2, c2, _) in &steps {
+                let q = mul_mon_r(pm, k2, m2, c2.p())?;
+                let hq = to_expr_proof(pm, c2.clone())?;
+                leaves.push((q, hq));
+            }
+            // The chain `p = base.p + Σ kᵢ * mᵢ * pᵢ`.
+            let hs: Vec<Leaf> = steps
+                .iter()
+                .zip(&leaves)
+                .map(|((k2, m2, c2, _), (_, h))| {
+                    (k2.clone(), m2.clone(), c2.p().clone(), h.clone())
+                })
+                .collect();
+            let base_p = poly_derivation_p(&base);
+            let p0d = mk_poly_decl(pm, p0.clone())?;
+            if let Some(h) = mk_kron_sum_q(
+                pm,
+                D_STEPS_K.get(),
+                D_STEPS_KC.get(),
+                D_STEPS_M.get(),
+                D_STEPS_MC.get(),
+                vec![i2e(&k), p0d],
+                &base_p,
+                p,
+                &hs,
+            )? {
+                return Ok((k, p0, Expr::app(h, h1)));
+            }
+            let (q, tree_cost) = sum_tree_cost(pm, &leaves, 0, leaves.len())?;
+            let seq: Vec<(Poly, Poly)> = steps
+                .iter()
+                .zip(&leaves)
+                .map(|((_, _, _, pi), (q, _))| (q.clone(), pi.clone()))
+                .collect();
+            let seq_cost = stepwise_cost(&base_p, &seq);
+            let root_hs = merge_hints(&base_p, &q, Vec::new());
+            if use_sum_tree(tree_cost + hints_walk(&root_hs), seq_cost) {
+                let p0d = mk_poly_decl(pm, p0.clone())?;
+                let h = mk_packed_sum(
+                    pm,
+                    D_STEPS_P.get(),
+                    D_STEPS_PC.get(),
+                    vec![i2e(&k), p0d],
+                    &base_p,
+                    p,
+                    &hs,
+                )?;
+                return Ok((k, p0, Expr::app(h, h1)));
+            }
+            // One step at a time.
+            let mut prev = base_p;
+            let mut h_prev = h1;
+            for ((k2, m2, c2, pi), (qi, hi)) in steps.iter().zip(&leaves) {
+                let hs = mk_merge_hints(pm, &prev, qi, pi)?;
+                let f = mk_step_prefix(pm, D_STEP1.get().clone(), D_STEP1_C.get().clone())?;
+                let a2 = mk_poly_decl(pm, p0.clone())?;
+                let a3 = mk_poly_decl(pm, prev.clone())?;
+                let a5 = mk_mon_decl(pm, m2.clone())?;
+                let a6 = mk_poly_decl(pm, c2.p().clone())?;
+                let a7 = mk_poly_decl(pm, pi.clone())?;
+                let a9 = mk_poly_refl(pm, pi)?;
+                h_prev = apps(
+                    f,
+                    [
+                        i2e(&k),
+                        a2,
+                        a3,
+                        i2e(k2),
+                        a5,
+                        a6,
+                        a7,
+                        hs,
+                        a9,
+                        h_prev,
+                        hi.clone(),
+                    ],
+                );
+                prev = pi.clone();
+            }
+            Ok((k, p0, h_prev))
         }
         PolyDerivationView::Step {
             p,
@@ -626,24 +1736,11 @@ pub fn deriv_to_expr_proof(pm: &mut PM<'_>, d: PolyDerivation) -> Res<(Int, Poly
             k2,
             m2,
             c: c2,
-        } => {
-            let (k, p0, h1) = deriv_to_expr_proof(pm, d0.clone())?;
-            let h2 = to_expr_proof(pm, c2.clone())?;
-            let h = if *k1 == Int::from_i64(1) {
-                mk_step_prefix(pm, D_STEP1.get().clone(), D_STEP1_C.get().clone())?
-            } else {
-                let f = mk_step_prefix(pm, D_STEPK.get().clone(), D_STEPK_C.get().clone())?;
-                Expr::app(f, i2e(k1))
-            };
-            let a1 = i2e(&k);
-            let a2 = mk_poly_decl(pm, p0.clone())?;
-            let a3 = mk_poly_decl(pm, poly_derivation_p(d0))?;
-            let a4 = i2e(k2);
-            let a5 = mk_mon_decl(pm, m2.clone())?;
-            let a6 = mk_poly_decl(pm, c2.p().clone())?;
-            let a7 = mk_poly_decl(pm, p.clone())?;
-            let h = apps(h, [a1, a2, a3, a4, a5, a6, a7, refl_true(), h1, h2]);
-            Ok((k1.mul(&k), p0, h))
+        } => deriv_step(pm, p, k1, d0, k2, m2, c2),
+        PolyDerivationView::Input { p } => {
+            let f = mk_step_basic_prefix(pm, D_INIT.get().clone())?;
+            let x = mk_poly_decl(pm, p.clone())?;
+            Ok((Int::from_i64(1), p.clone(), Expr::app(f, x)))
         }
         PolyDerivationView::NormEq0 { p, d: d0, c } => {
             let (k, p0, h1) = deriv_to_expr_proof(pm, d0.clone())?;
@@ -655,7 +1752,7 @@ pub fn deriv_to_expr_proof(pm: &mut PM<'_>, d: PolyDerivation) -> Res<(Int, Poly
                         goal_of(pm),
                         MODULE,
                         "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.derivToExprProof",
-                        215,
+                        605,
                         24,
                     );
                 }
@@ -674,6 +1771,39 @@ pub fn deriv_to_expr_proof(pm: &mut PM<'_>, d: PolyDerivation) -> Res<(Int, Poly
     }
 }
 
+/// `derivToExprProof.derivStep p k₁ d k₂ m₂ c₂` (private): one step
+/// `p = k₁ * d.p + k₂ * m₂ * c₂.p`, checked with merge hints.
+fn deriv_step(
+    pm: &mut PM<'_>,
+    p: &Poly,
+    k1: &Int,
+    d: &PolyDerivation,
+    k2: &Int,
+    m2: &Mon,
+    c2: &EqCnstr,
+) -> Res<(Int, Poly, Expr)> {
+    let (k, p0, h1) = deriv_to_expr_proof(pm, d.clone())?;
+    let h2 = to_expr_proof(pm, c2.clone())?;
+    let dp = poly_derivation_p(d);
+    let (h, a) = if *k1 == Int::from_i64(1) {
+        let f = mk_step_prefix(pm, D_STEP1.get().clone(), D_STEP1_C.get().clone())?;
+        (f, dp.clone())
+    } else {
+        let f = mk_step_prefix(pm, D_STEPK.get().clone(), D_STEPK_C.get().clone())?;
+        (Expr::app(f, i2e(k1)), mul_const_r(pm, k1, &dp)?)
+    };
+    let q = mul_mon_r(pm, k2, m2, c2.p())?;
+    let hs = mk_merge_hints(pm, &a, &q, p)?;
+    let a2 = mk_poly_decl(pm, p0.clone())?;
+    let a3 = mk_poly_decl(pm, dp)?;
+    let a5 = mk_mon_decl(pm, m2.clone())?;
+    let a6 = mk_poly_decl(pm, c2.p().clone())?;
+    let a7 = mk_poly_decl(pm, p.clone())?;
+    let a9 = mk_poly_refl(pm, p)?;
+    let h = apps(h, [i2e(&k), a2, a3, i2e(k2), a5, a6, a7, hs, a9, h1, h2]);
+    Ok((k1.mul(&k), p0, h))
+}
+
 /// The export of `derivToExprProof` (`Int × Poly × Expr`).
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.derivToExprProof", monad = CommRingProofM, boxed)]
 pub fn entry_deriv_to_expr_proof(
@@ -682,6 +1812,90 @@ pub fn entry_deriv_to_expr_proof(
 ) -> Res<Prod<Int, Prod<Poly, Expr>>> {
     let (k, p, h) = deriv_to_expr_proof(pm, d)?;
     Ok(Prod::new(k, Prod::new(p, h)))
+}
+
+/// `mkKronImp? lhs rhs d k p₀ h₁` (private): the proof of `lhs = rhs` from `h₁ : k * p₀ = d.p`,
+/// where `p₀` is the polynomial of `lhs - rhs` and `d.p = 0`, by Kronecker substitution
+/// (`Stepwise.imp_1eqK`, `Stepwise.imp_keqK`), if the values at the point stay below a few million
+/// bits.
+fn mk_kron_imp_q(
+    pm: &mut PM<'_>,
+    lhs: &RingExpr,
+    rhs: &RingExpr,
+    d: &PolyDerivation,
+    k: &Int,
+    p0: &Poly,
+    h1: &Expr,
+) -> Res<Option<Expr>> {
+    use crate::sym::arith::kronecker::{
+        expr_deg_b, expr_majorant, expr_max_code, kron_exponent_q, poly_max_code, poly_max_deg,
+        poly_norm1,
+    };
+    let e = RingExpr::sub(lhs.clone(), rhs.clone());
+    let deg = nmax(expr_deg_b(&e), poly_max_deg(p0));
+    let b = nmax(Nat::small(2), deg.add(&Nat::small(1)));
+    let max_code = nmax(expr_max_code(&b, &e), poly_max_code(&b, p0));
+    let bits = Nat::from_u64(KRON_MAX_BITS);
+    let norm = expr_majorant(&e).add(&poly_norm1(p0));
+    if kron_exponent_q(&norm, &max_code, &bits).is_none() {
+        return Ok(None);
+    }
+    let char = nonzero_char(pm)?;
+    if char.is_some()
+        && expr_terms_bound(KRON_QUOTIENT_MAX_TERMS, &e) > Nat::from_u64(KRON_QUOTIENT_MAX_TERMS)
+    {
+        return Ok(None);
+    }
+    let ep = match &char {
+        None => Poly::num(Int::from_i64(0)),
+        Some(c) => {
+            let diff = cs::combine(
+                cs::to_poly(e.clone()),
+                cs::mul_const(&Int::from_i64(-1), p0.clone()),
+            );
+            let Some(ep) = kron_quotient(c, diff, None) else {
+                return Ok(None);
+            };
+            ep
+        }
+    };
+    let c = char.clone().unwrap_or_else(|| Nat::small(0));
+    let Some(kk) = kron_exponent_q(&norm.add(&c.mul(&poly_norm1(&ep))), &max_code, &bits) else {
+        return Ok(None);
+    };
+    let one = Int::from_i64(1);
+    let pre = if *k == one {
+        mk_step_prefix(pm, IMP_1EQ_K.get().clone(), IMP_1EQ_KC.get().clone())?
+    } else {
+        let Some(nz_inst) = no_zero_divisors_inst_q(ring_of(pm))?.get().cloned() else {
+            return Ok(None);
+        };
+        let f = mk_step_prefix(pm, IMP_KEQ_K.get().clone(), IMP_KEQ_KC.get().clone())?;
+        apps(f, [nz_inst, i2e(k)])
+    };
+    let e_args = if char.is_some() {
+        vec![mk_ppoly_decl(pm, &ep, &b)?]
+    } else {
+        vec![]
+    };
+    let dp = mk_poly_decl(pm, poly_derivation_p(d))?;
+    let k_args = if *k == one {
+        vec![]
+    } else {
+        vec![refl_false()]
+    };
+    let l = mk_expr_decl(pm, lhs.clone())?;
+    let r = mk_expr_decl(pm, rhs.clone())?;
+    let p0d = mk_poly_decl(pm, p0.clone())?;
+    let dp_refl = eq_refl1(cnst0(POLY.get()), dp.clone());
+    Ok(Some(apps(
+        pre,
+        [raw_nat(kk), raw_nat(b), l, r, p0d, dp]
+            .into_iter()
+            .chain(e_args)
+            .chain(k_args)
+            .chain([refl_true(), refl_true(), dp_refl, h1.clone()]),
+    )))
 }
 
 /// `mkImpEqExprProof lhs rhs d` (private): from `d` deriving `k * (lhs - rhs) = 0`, a proof of
@@ -693,18 +1907,19 @@ pub fn mk_imp_eq_expr_proof(
     rhs: RingExpr,
     d: PolyDerivation,
 ) -> Res<Expr> {
-    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
-    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
     let dp = poly_derivation_p(&d);
     if !matches!(dp.view(), PolyView::Num { k } if *k == Int::from_i64(0)) {
         return super::eq_cnstr::panic_goal(
             goal_of(pm),
             &format!(
-                "PANIC at _private.{MODULE}.0.Lean.Meta.Grind.Arith.CommRing.mkImpEqExprProof {MODULE}:227:2: assertion violation: d.p matches .num 0\n  "
+                "PANIC at _private.{MODULE}.0.Lean.Meta.Grind.Arith.CommRing.mkImpEqExprProof {MODULE}:668:2: assertion violation: d.p matches .num 0\n  "
             ),
         );
     }
-    let (k, p0, h1) = deriv_to_expr_proof(pm, d)?;
+    let (k, p0, h1) = deriv_to_expr_proof(pm, d.clone())?;
+    if let Some(h) = mk_kron_imp_q(pm, &lhs, &rhs, &d, &k, &p0, &h1)? {
+        return Ok(h);
+    }
     let h = if k == Int::from_i64(1) {
         mk_step_prefix(pm, IMP_1EQ.get().clone(), IMP_1EQ_C.get().clone())?
     } else {
@@ -764,13 +1979,83 @@ fn mk_let_of_map(
     e
 }
 
-/// `mkContext h` (private): the declarations of the ring's polynomials, monomials and
-/// expressions as `let`s over `h`, their variables renamed densely, and the variable context
-/// bound when used.
+/// `SharedExprCache` (private): the expressions of the monomials and coefficients of a proof's
+/// polynomials, built once each. The polynomials of a proof have few distinct monomials and
+/// coefficients, but they are separate objects; without the caches their expressions would be
+/// copies the kernel hash-conses again.
+#[derive(Default)]
+struct SharedExprCache {
+    mons: std::collections::HashMap<Mon, Expr>,
+    ints: std::collections::HashMap<IntKey, Expr>,
+}
+
+/// An `Int` key with `Hashable Int` and equality by value.
+struct IntKey(Int);
+
+impl PartialEq for IntKey {
+    fn eq(&self, other: &Self) -> bool {
+        self.0 == other.0
+    }
+}
+
+impl Eq for IntKey {}
+
+impl std::hash::Hash for IntKey {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        h.write_u64(slean_rt::containers::Key::key_hash(&self.0));
+    }
+}
+
+/// `monToExprShared m` (private).
+fn mon_to_expr_shared(cache: &mut SharedExprCache, m: Mon) -> Expr {
+    if let Some(e) = cache.mons.get(&m) {
+        return e.clone();
+    }
+    let e = of_mon(m.clone());
+    cache.mons.insert(m, e.clone());
+    e
+}
+
+/// `intToExprShared k` (private).
+fn int_to_expr_shared(cache: &mut SharedExprCache, k: &Int) -> Expr {
+    let key = IntKey(k.clone());
+    if let Some(e) = cache.ints.get(&key) {
+        return e.clone();
+    }
+    let e = crate::sym::arith::to_expr::mk_int_lit_k(k);
+    cache.ints.insert(key, e.clone());
+    e
+}
+
+/// `polyToExprShared p` (private): `toExpr p` with shared monomial and coefficient expressions.
+/// The terms are visited in the recursion's order (each coefficient, then its monomial).
+fn poly_to_expr_shared(cache: &mut SharedExprCache, p: &Poly) -> Expr {
+    let mut terms = Vec::new();
+    let mut q = p;
+    let last = loop {
+        match q.view() {
+            PolyView::Num { k } => break int_to_expr_shared(cache, k),
+            PolyView::Add { k, v, p } => {
+                let ke = int_to_expr_shared(cache, k);
+                let me = mon_to_expr_shared(cache, v.clone());
+                terms.push((ke, me));
+                q = p;
+            }
+        }
+    };
+    terms
+        .into_iter()
+        .rev()
+        .fold(Expr::app(cnst0(POLY_NUM.get()), last), |e, (ke, me)| {
+            apps(cnst0(POLY_ADD.get()), [ke, me, e])
+        })
+}
+
+/// `mkContext h` (private): the declarations of the ring's polynomials, monomials, packed
+/// polynomials and expressions as `let`s over `h`, their variables renamed densely, and the
+/// variable context bound when used.
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Proof.0.Lean.Meta.Grind.Arith.CommRing.mkContext", monad = CommRingProofM, boxed)]
 pub fn mk_context(pm: &mut PM<'_>, h: &Expr) -> Res<Expr> {
-    // v4.37 holds CommRing's ports (ports-compat.txt), and Rust reaches this one only through held
-    // CommRing ports, so it does not run there (no `if_ge_4_37!` dispatch needed).
     let st = pm.inner_mut().with_state(|s| s.clone());
     let used = lean_types::lean_std::data::hash_set::basic::HashSet::<Nat>::empty();
     let used = collect_map_vars(st.mon_decls().as_obj(), used, |k, s| {
@@ -792,19 +2077,51 @@ pub fn mk_context(pm: &mut PM<'_>, h: &Expr) -> Res<Expr> {
     .clone();
     let vars = vars_at(&all_vars, &vars2)?;
     let r = var_rename.clone();
+    // `vals` in `polyDecls`' order, then `mvals` in `monDecls`' order, with one cache.
+    let mut cache = SharedExprCache::default();
+    let vals = slean_rt::containers::hash_map::raw::fold(
+        st.poly_decls().as_obj(),
+        std::collections::HashMap::new(),
+        |mut vals, p, _| {
+            let p = Poly::cast_ref(p);
+            let e = poly_to_expr_shared(&mut cache, &poly_rename_vars(p, &r));
+            vals.insert(p.clone(), e);
+            vals
+        },
+    );
+    let mvals = slean_rt::containers::hash_map::raw::fold(
+        st.mon_decls().as_obj(),
+        std::collections::HashMap::new(),
+        |mut vals, m, _| {
+            let m = Mon::cast_ref(m);
+            let e = mon_to_expr_shared(&mut cache, mon_rename_vars(m, &r));
+            vals.insert(m.clone(), e);
+            vals
+        },
+    );
     let h = mk_let_of_map(
         st.poly_decls().as_obj(),
         h.clone(),
         N_P.get(),
         &cnst0(POLY.get()),
-        |p| of_poly(poly_rename_vars(Poly::cast_ref(p), &r)),
+        |p| vals[Poly::cast_ref(p)].clone(),
     );
     let h = mk_let_of_map(
         st.mon_decls().as_obj(),
         h,
         N_M.get(),
         &cnst0(MON.get()),
-        |m| of_mon(mon_rename_vars(Mon::cast_ref(m), &r)),
+        |m| mvals[Mon::cast_ref(m)].clone(),
+    );
+    let h = mk_let_of_map(
+        st.ppoly_decls().as_obj(),
+        h,
+        N_PP.get(),
+        &cnst0(PPOLY.get()),
+        |k| {
+            let k = Prod::<Poly, Nat>::cast_ref(k);
+            packed_poly_expr(k.snd(), &poly_rename_vars(k.fst(), &r))
+        },
     );
     let h = mk_let_of_map(
         st.expr_decls().as_obj(),
@@ -1130,6 +2447,27 @@ pub fn set_non_comm_semiring_diseq_unsat(
     );
     let h = apps(h, [of_ring_expr(sa), of_ring_expr(sb), refl_true()]);
     crate::grind::types_misc::close_goal(n.inner_mut(), Expr::app(hne, h)).map(|_| ())
+}
+
+/// `setCharOneDiseqUnsat u type semiringInst charInst a b` (Lean v4.37.0): `a ≠ b` in the core,
+/// while `a = b` holds in a semiring of characteristic `1` (`IsCharP.eq_of_charOne`).
+#[allow(clippy::too_many_arguments)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Arith.CommRing.setCharOneDiseqUnsat", boxed)]
+pub fn set_char_one_diseq_unsat(
+    g: &mut GoalM<'_>,
+    u: Level,
+    ty: Expr,
+    semiring_inst: Expr,
+    char_inst: Expr,
+    a: Expr,
+    b: Expr,
+) -> Res<()> {
+    let h = apps(
+        cnst(EQ_OF_CHAR_ONE.get(), &u),
+        [ty, semiring_inst, char_inst, a.clone(), b.clone()],
+    );
+    let hne = crate::grind::diseq::mk_diseq_proof(g, a, b)?;
+    crate::grind::types_misc::close_goal(g, Expr::app(hne, h)).map(|_| ())
 }
 
 /// `norm vars lhs rhs lhs' rhs'` (private): the four terms over densely renamed variables.
