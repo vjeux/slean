@@ -429,12 +429,9 @@ fn process<C: ArenaCtx, S: TrieSource<C>>(
     };
     match &*view {
         TrieView::Chain(key, child) => {
-            // A star edge takes any argument: its key matters only for the `isDefEqStuck` it may
-            // throw, which needs a metavariable (in the argument, or in the value of a `let`
-            // variable it mentions).
-            if *key == Key::Star && !chk.st.expr(e).has_expr_mvar() && !chk.st.expr(e).has_fvar() {
-                return process(chk, d, 0, todo, child, result);
-            }
+            // A star edge takes any argument, but Lean works out the argument's key all the same:
+            // its reduction may take the generator's names (`reduceMatcher?`'s telescopes) and
+            // throw `isDefEqStuck`.
             let (k, e) = get_key(chk, e, false, false)?;
             if k == Key::Star {
                 process(chk, d, key.arity(), todo, child, result)
@@ -450,13 +447,6 @@ fn process<C: ArenaCtx, S: TrieSource<C>>(
         TrieView::Node(_, children) => {
             if children.is_empty() {
                 return Ok(());
-            }
-            if children.len() == 1
-                && children[0].0 == Key::Star
-                && !chk.st.expr(e).has_expr_mvar()
-                && !chk.st.expr(e).has_fvar()
-            {
-                return process(chk, d, 0, todo, &children[0].1, result);
             }
             let (k, e) = get_key(chk, e, false, false)?;
             if k == Key::Star {
