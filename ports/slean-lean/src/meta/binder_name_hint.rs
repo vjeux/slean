@@ -7,7 +7,7 @@
 use crate::core::rt::core_m::{CoreM, CoreResult};
 use crate::core::rt::views::*;
 use lean_obj::{LArray, Nat};
-use slean_leanobj::fx::{FxHashMap, FxHashSet};
+use slean_leanobj::fx::FxHashSet;
 
 crate::static_name! {
     N_BINDER_NAME_HINT = "binderNameHint";
@@ -70,8 +70,10 @@ fn assert_fail(decl: &str, line: usize, col: usize, cond: &str) {
 }
 
 struct Resolver {
-    /// `MonadCacheT ExprStructEq Expr`: keyed by pointer (the key kept alive beside its value).
-    cache: FxHashMap<usize, (Expr, Expr)>,
+    /// `MonadCacheT ExprStructEq Expr`: up to `Expr.equal`, as Lean keys it. A structurally equal
+    /// subterm gets the result object of the first, and that sharing is observable: v4.37's
+    /// budgeted inferType cache settles its candidate check, or not, depending on it (spec 036 FR5).
+    cache: crate::meta::transform::Cache,
     /// The `StateT (Array Name)`: the names of the enclosing binders, innermost last.
     xs: Vec<Name>,
 }
@@ -109,12 +111,12 @@ impl Resolver {
     }
 
     fn go(&mut self, m: &mut CoreM<'_>, e: &Expr) -> CoreResult<Expr> {
-        let key = e.as_obj().addr();
-        if let Some((_, r)) = self.cache.get(&key) {
+        let key = crate::meta::transform::ExprStructEq(e.clone());
+        if let Some(r) = self.cache.get(&key) {
             return Ok(r.clone());
         }
         let r = self.go_core(m, e)?;
-        self.cache.insert(key, (e.clone(), r.clone()));
+        self.cache.insert(key, r.clone());
         Ok(r)
     }
 
@@ -214,7 +216,7 @@ impl Resolver {
 /// `e.resolveBinderNameHint`.
 pub fn resolve_binder_name_hint(m: &mut CoreM<'_>, e: &Expr) -> CoreResult<Expr> {
     Resolver {
-        cache: FxHashMap::default(),
+        cache: crate::meta::transform::Cache::default(),
         xs: Vec::new(),
     }
     .go(m, e)
