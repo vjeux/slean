@@ -279,22 +279,40 @@ pub fn held_part_bytes(path: &Path, search: &dyn Fn() -> Vec<PathBuf>) -> Option
             .map(|(_, b)| Arc::from(b.as_slice()));
     }
     let key = (held.path().to_path_buf(), module);
-    let mut parts = match pending()
+    let decode = || -> Option<Vec<(&'static str, Option<Arc<[u8]>>)>> {
+        Some(
+            module_files(&held, &key.1, search)
+                .ok()?
+                .iter()
+                .map(|(s, b)| (*s, Some(Arc::<[u8]>::from(b.as_slice()))))
+                .collect(),
+        )
+    };
+    let take = |parts: &mut Vec<(&'static str, Option<Arc<[u8]>>)>| {
+        parts
+            .iter_mut()
+            .find(|(s, _)| *s == suffix)
+            .and_then(|(_, b)| b.take())
+    };
+    let pending_parts = pending()
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .take(&key)
-    {
-        Some(p) => p,
-        None => module_files(&held, &key.1, search)
-            .ok()?
-            .iter()
-            .map(|(s, b)| (*s, Some(Arc::<[u8]>::from(b.as_slice()))))
-            .collect(),
+        .take(&key);
+    let (bytes, parts) = match pending_parts {
+        Some(mut p) => match take(&mut p) {
+            Some(b) => (Some(b), p),
+            // That part was handed out already (a second read of the same file while the
+            // module's other parts wait: Lake's lint, a sibling import): decoded again.
+            None => {
+                let mut fresh = decode()?;
+                (take(&mut fresh), fresh)
+            }
+        },
+        None => {
+            let mut fresh = decode()?;
+            (take(&mut fresh), fresh)
+        }
     };
-    let bytes = parts
-        .iter_mut()
-        .find(|(s, _)| *s == suffix)
-        .and_then(|(_, b)| b.take());
     // The module's other parts wait for their reads; its entry goes with its last part.
     if parts.iter().any(|(_, b)| b.is_some()) {
         pending()

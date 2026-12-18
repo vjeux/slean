@@ -106,7 +106,9 @@ fn an_own_slean_part_reads_as_its_file() {
     let mtime = std::fs::metadata(&own_path).unwrap().modified().unwrap();
     let search = || vec![dir.clone()];
     let mut served = 0;
-    for part in ["Init/Coe.olean", "Init/Coe.ir"] {
+    // `.olean` twice while `.ir` waits (Lake reads a module's `.olean` again after an import read
+    // it: tests/lake/tests/builtin-lint-module).
+    for part in ["Init/Coe.olean", "Init/Coe.olean", "Init/Coe.ir"] {
         let want = match std::fs::read(stock.join(part)) {
             Ok(b) => b,
             // A toolchain without IR files for the module: nothing to compare.
@@ -165,9 +167,13 @@ fn an_own_module_pack_part_reads_as_its_file() {
             parts.push(format!("Init/Coe{s}"));
         }
     }
-    // Each part once, then the first again.
-    parts.push(parts[0].clone());
-    for part in &parts {
+    // The first part twice while the others wait (Lake reads a module's `.olean` again after an
+    // import read it: tests/lake/tests/builtin-lint-module), then each part once, then the first
+    // again.
+    let mut order = vec![parts[0].clone()];
+    order.extend(parts.iter().cloned());
+    order.push(parts[0].clone());
+    for part in &order {
         let want = std::fs::read(stock.join(part)).unwrap();
         let path = dir.join(part);
         let (held, _, _) = held_part(&path, &search).expect("held by its own .slean");
