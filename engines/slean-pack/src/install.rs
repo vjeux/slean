@@ -89,9 +89,22 @@ pub fn raw_path_in(path: &Path, cache: Option<&Path>) -> Result<PathBuf, Error> 
         return Ok(path.to_path_buf());
     }
     let bytes = std::fs::read(path).map_err(|e| Error::Io(path.to_path_buf(), e))?;
-    let id = hex(&bytes[48..80]);
-    // A copy an earlier read left in the cache, when the pack itself could not be unpacked.
-    let cached = cache.map(|c| c.join(format!("{id}.slean")));
+    unpack_read(path, bytes, cache)
+}
+
+/// [`raw_path_in`] once the file at `path` was read, its `bytes`: what it decodes to, written in
+/// place or into `cache`; `path` itself when the bytes are raw already, another process's first
+/// read having made it raw between the encoding's check and the read (its rename replaces the
+/// file whole, so the bytes read are the compact pack's or the raw one's).
+fn unpack_read(path: &Path, bytes: Vec<u8>, cache: Option<&Path>) -> Result<PathBuf, Error> {
+    if !compact::is_compact(&bytes) {
+        return Ok(path.to_path_buf());
+    }
+    // A copy an earlier read left in the cache, when the pack itself could not be unpacked (under
+    // its content id; a file too short to have one is the decode's to refuse).
+    let cached = bytes
+        .get(48..80)
+        .and_then(|id| cache.map(|c| c.join(format!("{}.slean", hex(id)))));
     if let Some(c) = &cached
         && c.is_file()
         && !is_compact_file(c)?
@@ -166,6 +179,22 @@ mod tests {
         assert_eq!(raw_path_in(&file, None).unwrap(), file);
         assert_eq!(std::fs::read(&file).unwrap(), raw);
         // No temporary file left beside it.
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// spec 017 FR52: a compact pack another process made raw between this read's check of its
+    /// encoding and its read of the bytes (concurrent first reads, each renaming its raw copy over
+    /// the file) is taken as it is: the raw bytes read are not decoded again, and nothing is
+    /// written.
+    #[test]
+    fn a_pack_made_raw_meanwhile_is_read_as_it_is() {
+        let d = scratch("raced");
+        let raw = sample();
+        let file = d.join("core.slean");
+        std::fs::write(&file, &raw).unwrap();
+        assert_eq!(unpack_read(&file, raw.clone(), None).unwrap(), file);
+        assert_eq!(std::fs::read(&file).unwrap(), raw);
         assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
         let _ = std::fs::remove_dir_all(&d);
     }
