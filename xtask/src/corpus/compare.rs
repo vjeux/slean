@@ -644,8 +644,10 @@ pub fn compare(r: &Side, s: &Side, max: usize) -> (Verdict, Vec<String>) {
     }
     let (differ, only_r, mut only_s) = output_differences(r.outputs, s.outputs);
     // spec 031 FR18 (spec 003 FR14): slean marks a downloaded build archive it unpacked (after
-    // removing the archive's native code); the marker is slean's policy, not an output.
-    only_s.retain(|f| !is_archive_marker(f));
+    // removing the archive's native code); the marker is slean's policy, not an output. So is
+    // the region archive of a library directory whose region files the build wrote (spec 017
+    // FR49), a cache of those files.
+    only_s.retain(|f| !is_archive_marker(f) && !is_region_archive(f));
     let list = |v: &[String]| {
         let mut s = v.iter().take(max).cloned().collect::<Vec<_>>().join(", ");
         if v.len() > max {
@@ -1076,6 +1078,13 @@ pub fn is_archive_marker(rel: &str) -> bool {
     rel == ".slean-archive" || rel.ends_with("/.slean-archive")
 }
 
+/// spec 017 FR49 (DEC-7): the region archive slean keeps beside the region files a build wrote
+/// into a library directory (`<dir>/.slean-regions`, with `SLEAN_OLEAN=1` where copies share
+/// blocks): one file that the directory's regions are mapped from, not an output Lake writes.
+pub fn is_region_archive(rel: &str) -> bool {
+    rel == ".slean-regions" || rel.ends_with("/.slean-regions")
+}
+
 #[cfg(test)]
 mod archive_marker_tests {
     /// spec 040 FR66 (spec 031 FR18): the marker of an unpacked build archive is not compared.
@@ -1085,5 +1094,22 @@ mod archive_marker_tests {
             ".lake/packages/aesop/.lake/build/.slean-archive"
         ));
         assert!(!super::is_archive_marker(".lake/build/lib/lean/A.olean"));
+    }
+
+    /// spec 040 FR66 (spec 017 FR49): a library directory's region archive is not compared, and
+    /// only the archive itself: the region files it holds are outputs.
+    #[test]
+    fn region_archives_are_not_outputs() {
+        assert!(super::is_region_archive(
+            ".lake/build/lib/lean/.slean-regions"
+        ));
+        assert!(super::is_region_archive(".slean-regions"));
+        assert!(!super::is_region_archive(".lake/build/lib/lean/A.olean"));
+        assert!(!super::is_region_archive(
+            ".lake/build/lib/lean/A.slean-regions"
+        ));
+        assert!(!super::is_region_archive(
+            ".lake/build/lib/lean/.slean-regions.tmp"
+        ));
     }
 }
