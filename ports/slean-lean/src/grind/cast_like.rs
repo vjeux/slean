@@ -19,7 +19,10 @@ name! {
 
 /// `isEnvelopeEmbeddingDeclName declName`: the embedding into an envelope type created by a
 /// `grind` solver, e.g., the ring solver's `Grind.Ring.OfSemiring.toQ`.
-#[lean_obj::lean_export("Lean.Meta.Grind.isEnvelopeEmbeddingDeclName", boxed)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.CastLike.0.Lean.Meta.Grind.isEnvelopeEmbeddingDeclName",
+    boxed
+)]
 pub fn is_envelope_embedding_decl_name(decl_name: &Name) -> bool {
     decl_name == OF_SEMIRING_TO_Q.get() || decl_name == OF_NAT_MODULE_TO_Q.get()
 }

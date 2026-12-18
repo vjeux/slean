@@ -359,9 +359,12 @@ pub fn entry_intro1(g: &mut GoalM<'_>) -> Res<FVarId> {
 }
 
 /// `isAlreadyNorm?`'s C entry signature.
-#[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.isAlreadyNorm?")]
-pub fn entry_is_already_norm_q(e: Expr) -> lean_types::Option<Expr> {
-    lean_types::Option::from_option(is_already_norm_q(&e))
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.isAlreadyNorm?",
+    boxed
+)]
+pub fn entry_is_already_norm_q(e: &Expr) -> lean_types::Option<Expr> {
+    lean_types::Option::from_option(is_already_norm_q(e))
 }
 
 // ---------------------------------------------------------------------------------------------

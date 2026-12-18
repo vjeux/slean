@@ -40,7 +40,7 @@ pub fn check_max_instances_exceeded(g: &mut GoalM<'_>) -> Res<bool> {
 }
 
 /// `checkMaxCaseSplit`: `true` if the maximum number of branches has been reached.
-#[lean_obj::lean_export("Lean.Meta.Grind.checkMaxCaseSplit", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.checkMaxCaseSplit", boxed, red_arg(x2 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn check_max_case_split(g: &mut GoalM<'_>) -> Res<bool> {
     use lean_types::lean::meta::tactic::grind::types::GrindStateApi as _;
     let n = g
@@ -124,7 +124,7 @@ pub fn update_last_tag(g: &mut GoalM<'_>) -> Res<()> {
 
 /// `addNewRawFact proof prop generation splitSource ematchDiagSource`: the fact queued (its type
 /// checked in debug mode).
-#[lean_obj::lean_export("Lean.Meta.Grind.addNewRawFact", boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.addNewRawFact", boxed, red_arg(x0, x1, x2, x3, x4, x5 borrowed, x7 borrowed, x11 borrowed, x12 borrowed, x13 borrowed, x14 borrowed, void), red_arg_boxed)]
 pub fn add_new_raw_fact(
     g: &mut GoalM<'_>,
     proof: Expr,

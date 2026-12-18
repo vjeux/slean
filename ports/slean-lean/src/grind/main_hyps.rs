@@ -152,8 +152,8 @@ name! {
     "_private.Lean.Meta.Tactic.Grind.Main.0.Lean.Meta.Grind.discharge?",
     boxed
 )]
-pub fn discharge_q(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<LOption<Expr>> {
-    let e = crate::data::vocab::expr2::cleanup_annotations(e);
+pub fn discharge_q(m: &mut lean_types::monad::MetaSimpM<'_>, e: &Expr) -> Res<LOption<Expr>> {
+    let e = crate::data::vocab::expr2::cleanup_annotations(e.clone());
     let r = crate::simp::main::exports::simp_impl(m, e.clone())?;
     if let Some(p) = crate::simp::rewrite::exports::discharge_rfl(m, r.expr().clone())?.get() {
         let p = p.clone();

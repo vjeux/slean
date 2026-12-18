@@ -522,14 +522,14 @@ pub fn has_same_type(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
 /// `hasSameTypeI a b`: `isDefEqI (← inferType a) (← inferType b)`, the types compared with
 /// `instances` transparency.
 pub fn has_same_type_i(g: &mut GoalM<'_>, a: &Expr, b: &Expr) -> Res<bool> {
-    entry_has_same_type_i(meta(g), a, b)
+    entry_has_same_type_i(meta(g), a.clone(), b.clone())
 }
 
 /// `hasSameTypeI`'s C entry signature (`MetaM`).
 #[lean_obj::lean_export("Lean.Meta.Grind.hasSameTypeI", boxed)]
-pub fn entry_has_same_type_i(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> Res<bool> {
-    let ta = infer_type(m, a.clone())?;
-    let tb = infer_type(m, b.clone())?;
+pub fn entry_has_same_type_i(m: &mut MetaM<'_>, a: Expr, b: Expr) -> Res<bool> {
+    let ta = infer_type(m, a)?;
+    let tb = infer_type(m, b)?;
     crate::meta::meta_basic::exports::is_def_eq_i(m, ta, tb)
 }
 
@@ -853,7 +853,7 @@ pub fn push_eq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr) -> Res<()> 
 
 /// `pushInternalizeRhsAddEq lhs rhs proof generation`: `rhs` internalized with `generation` and the
 /// equality `lhs = rhs` added when the queue is processed (when no application is in progress).
-#[lean_obj::lean_export("Lean.Meta.Grind.pushInternalizeRhsAddEq", boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.pushInternalizeRhsAddEq", boxed, red_arg(x0, x1, x2, x3, x4 borrowed, void), red_arg_boxed)]
 pub fn push_internalize_rhs_add_eq(
     g: &mut GoalM<'_>,
     lhs: Expr,

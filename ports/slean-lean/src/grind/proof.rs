@@ -244,14 +244,14 @@ fn eq_parts(e: &Expr) -> Option<(List<Level>, Expr, Expr, Expr)> {
 
 /// `mkEqCongrProof lhs rhs`: `(a₁ = b₁) = (a₂ = b₂)` from `a₁ = a₂` and `b₁ = b₂`.
 #[lean_obj::lean_export("Lean.Meta.Grind.mkEqCongrProof", boxed)]
-pub fn mk_eq_congr_proof(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<Expr> {
-    with_inc_rec_depth(g, |g| mk_eq_congr_proof_core(g, &lhs, &rhs, false))
+pub fn mk_eq_congr_proof(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr) -> Res<Expr> {
+    with_inc_rec_depth(g, |g| mk_eq_congr_proof_core(g, lhs, rhs, false))
 }
 
 /// `mkEqCongrSymmProof lhs rhs`: `(a₁ = b₁) = (a₂ = b₂)` from `a₁ = b₂` and `b₁ = a₂`.
 #[lean_obj::lean_export("Lean.Meta.Grind.mkEqCongrSymmProof", boxed)]
-pub fn mk_eq_congr_symm_proof(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -> Res<Expr> {
-    with_inc_rec_depth(g, |g| mk_eq_congr_proof_core(g, &lhs, &rhs, true))
+pub fn mk_eq_congr_symm_proof(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr) -> Res<Expr> {
+    with_inc_rec_depth(g, |g| mk_eq_congr_proof_core(g, lhs, rhs, true))
 }
 
 fn mk_eq_congr_proof_core(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, symm: bool) -> Res<Expr> {
@@ -554,7 +554,7 @@ fn mk_congr_proof(g: &mut GoalM<'_>, lhs: &Expr, rhs: &Expr, heq: bool) -> Res<E
     {
         mk_nested_congr(g, lhs, rhs, heq, NESTED_DECIDABLE_CONGR.get())
     } else if num_args == 3 && is_const_of(&f, EQ.get()) && is_const_of(&gf, EQ.get()) {
-        let r = mk_eq_congr_proof(g, lhs.clone(), rhs.clone())?;
+        let r = mk_eq_congr_proof(g, &lhs, &rhs)?;
         if heq {
             crate::meta::app_builder::exports::mk_heq_of_eq(meta(g), r)
         } else {
@@ -584,7 +584,7 @@ fn realize_eq_proof(
         &h,
         &crate::grind::types_misc::eq_congr_symm_placeholder_proof(),
     ) {
-        let r = mk_eq_congr_symm_proof(g, lhs.clone(), rhs.clone())?;
+        let r = mk_eq_congr_symm_proof(g, &lhs, &rhs)?;
         if heq {
             crate::meta::app_builder::exports::mk_heq_of_eq(meta(g), r)
         } else {

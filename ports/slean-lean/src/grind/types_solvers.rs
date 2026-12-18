@@ -580,7 +580,7 @@ pub fn entry_solvers_propagate_diseqs(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr) -
 }
 
 /// `Solvers.mergeTerms rhsRoot lhsRoot heqProofs`'s C entry signature.
-#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.mergeTerms", boxed, red_arg(x0, x1, x2 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.Solvers.mergeTerms", boxed, red_arg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn entry_solvers_merge_terms(
     g: &mut GoalM<'_>,
     rhs_root: ENode,
@@ -644,8 +644,15 @@ pub fn mk_action_core() -> Result<Obj, lean_types::init::system::io_error::Error
     Ok(action.into_obj())
 }
 
-/// `Solvers.activeIds config`: the ids of the solver extensions that `config` enables.
+/// `Solvers.activeIds`'s C entry signature.
 #[lean_obj::lean_export("Lean.Meta.Grind.Solvers.activeIds", io, boxed)]
+pub fn entry_solvers_active_ids(
+    config: lean_types::init::grind::config::Config,
+) -> Result<LArray<Nat>, lean_types::init::system::io_error::Error> {
+    solvers_active_ids(&config)
+}
+
+/// `Solvers.activeIds config`: the ids of the solver extensions that `config` enables.
 pub fn solvers_active_ids(
     config: &lean_types::init::grind::config::Config,
 ) -> Result<LArray<Nat>, lean_types::init::system::io_error::Error> {

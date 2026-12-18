@@ -234,11 +234,11 @@ fn eta_reduce_go(d: &mut SimpM<'_>, e: &Expr) -> Res<Expr> {
 #[lean_obj::lean_export(
     "Lean.Meta.Grind.NormSym.preMatchCond",
     boxed,
-    red_arg(x0, void),
+    red_arg(x0 borrowed, void),
     red_arg_boxed
 )]
-pub fn pre_match_cond(_d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
-    let (h, a) = spine(&e);
+pub fn pre_match_cond(_d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
+    let (h, a) = spine(e);
     if app_of(&h, &a, PRE_MATCH_COND.get(), 1).is_none() {
         return Ok(rfl());
     }
@@ -263,7 +263,8 @@ pub fn is_bool_eq_target(decl_name: &Name) -> bool {
 
 /// `simpEq e`.
 #[lean_obj::lean_export("Lean.Meta.Grind.NormSym.simpEq", boxed)]
-pub fn simp_eq(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+pub fn simp_eq(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
+    let e = e.clone();
     let (f, a) = spine(&e);
     let Some([alpha, lhs, rhs]) = app_of(&f, &a, EQ.get(), 3) else {
         return Ok(rfl());
@@ -323,7 +324,8 @@ pub fn simp_eq(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 
 /// `simpDIte e`: a `dite` whose branches ignore their hypothesis as an `ite`.
 #[lean_obj::lean_export("Lean.Meta.Grind.NormSym.simpDIte", boxed)]
-pub fn simp_d_ite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+pub fn simp_d_ite(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
+    let e = e.clone();
     let (f, args) = spine(&e);
     let Some([alpha, c, inst, a, b]) = app_of(&f, &args, DITE.get(), 5) else {
         return Ok(rfl());
@@ -371,7 +373,8 @@ pub fn simp_d_ite(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 
 /// `pushNot e`: `¬` pushed through the connectives, equalities, `ite`, quantifiers.
 #[lean_obj::lean_export("Lean.Meta.Grind.NormSym.pushNot", boxed)]
-pub fn push_not(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+pub fn push_not(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
+    let e = e.clone();
     let (h, a) = spine(&e);
     let Some([p]) = app_of(&h, &a, NOT.get(), 1) else {
         return Ok(rfl());
@@ -509,8 +512,9 @@ fn is_forall(e: &Expr) -> bool {
 }
 
 /// `simpOr e`: `True`/`False` disjuncts, reassociation, and quantified disjuncts first.
-#[lean_obj::lean_export("Lean.Meta.Grind.NormSym.simpOr", boxed, red_arg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
-pub fn simp_or(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+#[lean_obj::lean_export("Lean.Meta.Grind.NormSym.simpOr", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+pub fn simp_or(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
+    let e = e.clone();
     let (h, a) = spine(&e);
     let Some([p, q]) = app_of(&h, &a, OR.get(), 2) else {
         return Ok(rfl());
@@ -573,8 +577,9 @@ pub fn simp_or(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
 
 /// `simpExists e`: `∃` distributed over `∨`, pulled out of `∧` sides it does not mention, and
 /// dropped when its body does not mention it.
-#[lean_obj::lean_export("Lean.Meta.Grind.NormSym.simpExists", boxed)]
-pub fn simp_exists(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+#[lean_obj::lean_export("Lean.Meta.Grind.NormSym.simpExists", boxed, red_arg(x0 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
+pub fn simp_exists(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
+    let e = e.clone();
     let (ex, args) = spine(&e);
     let Some([alpha, fun_]) = app_of(&ex, &args, EXISTS.get(), 2) else {
         return Ok(rfl());

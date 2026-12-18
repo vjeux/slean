@@ -147,7 +147,7 @@ fn check_default_split_status(g: &mut GoalM<'_>, e: &Expr) -> Res<SplitStatus> {
     }
     if let Some([_, a, b]) = app_of(&head, &args, EQ.get(), 3) {
         let (a, b) = (a.clone(), b.clone());
-        return if crate::grind::core::entry_is_morally_iff(e.clone()) {
+        return if crate::grind::core::is_morally_iff(&e) {
             check_iff_status(g, e, &a, &b)
         } else {
             Ok(ready(2))
@@ -487,7 +487,7 @@ pub fn mk_cases_major(g: &mut GoalM<'_>, c: Expr) -> Res<Expr> {
     }
     if let Some([_, a, b]) = app_of(&head, &args, EQ.get(), 3) {
         let (a, b) = (a.clone(), b.clone());
-        if crate::grind::core::entry_is_morally_iff(c.clone()) {
+        if crate::grind::core::is_morally_iff(&c) {
             if crate::grind::goal_types::entry_is_eq_true(g, c.clone())? {
                 let h = crate::grind::goal_types::mk_eq_true_proof(g, c.clone())?;
                 return Ok([a, b, h].into_iter().fold(

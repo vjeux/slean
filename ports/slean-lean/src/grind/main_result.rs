@@ -314,10 +314,10 @@ pub fn result_to_error_message_data(
 #[lean_obj::lean_export("Lean.Meta.Grind.Result.toErrorMessageData", boxed)]
 pub fn entry_result_to_error_message_data(
     m: &mut MetaM<'_>,
-    result: &GrindResult,
+    result: GrindResult,
     tactic_name: Name,
 ) -> Res<MessageData> {
-    result_to_error_message_data(m, result, tactic_name)
+    result_to_error_message_data(m, &result, tactic_name)
 }
 
 // C entry signatures (owned arguments where the compiled code passes them owned).

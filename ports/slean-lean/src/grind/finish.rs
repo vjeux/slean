@@ -76,7 +76,10 @@ fn loop_(n: Nat, x: Obj) -> Obj {
 
 /// `resetBranches goal kna kp`: the number of branches reset, so that each search has its own
 /// `branches` threshold; then `kp goal`.
-#[lean_obj::lean_export("Lean.Meta.Grind.Action.resetBranches", boxed)]
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Finish.0.Lean.Meta.Grind.Action.resetBranches",
+    boxed
+)]
 pub fn reset_branches(m: &mut GrindM<'_>, goal: Goal, _kna: &Obj, kp: Obj) -> Res<ActionResult> {
     use lean_types::lean::meta::tactic::grind::types::GrindStateApi as _;
     crate::grind::hoist::modify_grind_state(m, |s| s.with_num_branches(Nat::small(0)));

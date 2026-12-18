@@ -960,8 +960,8 @@ pub fn entry_invert_trans(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 
 /// `isMorallyIff`'s C entry signature.
 #[lean_obj::lean_export("Lean.Meta.Grind.isMorallyIff", boxed)]
-pub fn entry_is_morally_iff(e: Expr) -> bool {
-    is_morally_iff(&e)
+pub fn entry_is_morally_iff(e: &Expr) -> bool {
+    is_morally_iff(e)
 }
 
 // ---------------------------------------------------------------------------------------------

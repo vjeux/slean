@@ -68,14 +68,13 @@ fn grind_meta<'b, 'a>(m: &'b mut GrindM<'a>) -> &'b mut MetaM<'a> {
 }
 
 /// `getGoalStackDepth`: the number of enclosing case splits.
-#[lean_obj::lean_export("Lean.Meta.Grind.getGoalStackDepth", boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.getGoalStackDepth", boxed, red_arg(x0 borrowed, void), red_arg_boxed)]
 pub fn get_goal_stack_depth(g: &mut GoalM<'_>) -> Res<Nat> {
     Ok(g.with_state(|goal| nat_of(goal.to_goal_state().goal_stack().len())))
 }
 
 /// `getGoalAtDepth depth`: the goal of the enclosing case split at `depth`, or the current goal
 /// if `depth` is its split depth.
-#[lean_obj::lean_export("Lean.Meta.Grind.getGoalAtDepth", boxed)]
 pub fn get_goal_at_depth(g: &mut GoalM<'_>, depth: &Nat) -> Res<Goal> {
     let goal = get_goal(g);
     let stack = goal.to_goal_state().goal_stack().clone();
@@ -131,7 +130,6 @@ fn modify_hoisted_decls(
 
 /// `findHoistedDecl? depth key`: the free variable registered for `key` in the goal of the
 /// enclosing case split at `depth`, if any.
-#[lean_obj::lean_export("Lean.Meta.Grind.findHoistedDecl?", boxed)]
 pub fn find_hoisted_decl_q(g: &mut GoalM<'_>, depth: &Nat, key: &HoistKey) -> Res<LOption<FVarId>> {
     let goal = get_goal_at_depth(g, depth)?;
     let decls = hoisted_decls_of(g, &goal, depth)?;
@@ -182,7 +180,7 @@ pub fn hoist_decl(
 #[lean_obj::lean_export("Lean.Meta.Grind.hoistDecl", boxed)]
 pub fn entry_hoist_decl(
     g: &mut GoalM<'_>,
-    depth: &Nat,
+    depth: Nat,
     key: HoistKey,
     name: Name,
     ty: Expr,
@@ -192,7 +190,7 @@ pub fn entry_hoist_decl(
 ) -> Res<FVarId> {
     hoist_decl(
         g,
-        depth,
+        &depth,
         key,
         name,
         ty,
@@ -211,11 +209,11 @@ pub fn entry_hoist_decl(
 #[lean_obj::lean_export("Lean.Meta.Grind.reserveHoistedDecl", boxed)]
 pub fn entry_reserve_hoisted_decl(
     g: &mut GoalM<'_>,
-    depth: &Nat,
+    depth: Nat,
     key: HoistKey,
     ty: Expr,
 ) -> Res<Prod<FVarId, Nat>> {
-    let (fvar_id, idx) = reserve_hoisted_decl(g, depth, key, ty)?;
+    let (fvar_id, idx) = reserve_hoisted_decl(g, &depth, key, ty)?;
     Ok(Prod::new(fvar_id, idx))
 }
 
@@ -251,7 +249,6 @@ pub fn reserve_hoisted_decl(
 
 /// `setHoistedDeclValue depth idx value`: the value of the postponed declaration at index `idx` of
 /// `HoistedDecls.decls` in the goal of the enclosing case split at `depth`.
-#[lean_obj::lean_export("Lean.Meta.Grind.setHoistedDeclValue", boxed)]
 pub fn set_hoisted_decl_value(g: &mut GoalM<'_>, depth: &Nat, idx: &Nat, value: Expr) -> Res<()> {
     let goal = get_goal_at_depth(g, depth)?;
     let i = index_of(idx);
@@ -289,7 +286,7 @@ pub fn with_hoisted_decls<T>(
 }
 
 /// `getHoistedDecls goal`: the declarations hoisted to `goal` (see `withHoistedDecls`).
-#[lean_obj::lean_export("Lean.Meta.Grind.getHoistedDecls", boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.getHoistedDecls", boxed, red_arg(x0 borrowed, x3 borrowed, void), red_arg_boxed)]
 pub fn get_hoisted_decls(m: &mut GrindM<'_>, goal: &Goal) -> Res<HoistedDecls> {
     let s = grind_state(m);
     Ok(s.hoisted_decls()
@@ -381,7 +378,6 @@ impl ProofInfoState {
 /// `sorry` or an assignable metavariable, following assignments without instantiating them.
 /// Summaries of assigned metavariables without unassigned ones are cached in
 /// `State.proofInfos`, valid while the assignment is the same expression.
-#[lean_obj::lean_export("Lean.Meta.Grind.getProofInfo", boxed)]
 pub fn get_proof_info(m: &mut GrindM<'_>, e: &Expr) -> Res<ProofInfo> {
     let mut st = ProofInfoState {
         fvars: FVarIdSet::empty(),
@@ -532,7 +528,6 @@ crate::name! {
 /// used declarations), in the order `decls.front.reverse ++ decls.decls`. The body is an
 /// application of a delayed-assigned metavariable whose pending metavariable is assigned `e`, so
 /// `e` is not instantiated here.
-#[lean_obj::lean_export("Lean.Meta.Grind.mkHoistedDecls", boxed)]
 pub fn mk_hoisted_decls(m: &mut GrindM<'_>, decls: &HoistedDecls, e: Expr, ty: Expr) -> Res<Expr> {
     let mut all: Vec<HoistedDecl> = decls.front().iter().cloned().collect();
     all.reverse();
@@ -638,7 +633,7 @@ pub fn goal_set_intro_base(goal: Goal, base: u64) -> Goal {
 }
 
 /// `registerFVarAnchor fvarId`: the anchor of a local variable just introduced in the current goal.
-#[lean_obj::lean_export("Lean.Meta.Grind.registerFVarAnchor", boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.registerFVarAnchor", boxed, red_arg(x0, x1 borrowed, x3 borrowed, x4 borrowed, void), red_arg_boxed)]
 pub fn register_fvar_anchor(g: &mut GoalM<'_>, fvar_id: FVarId) -> Res<()> {
     if !crate::grind::handles::grind_ctx(g).anchors() {
         return Ok(());
@@ -690,4 +685,50 @@ pub fn register_initial_fvar_anchors(g: &mut GoalM<'_>) -> Res<()> {
         }
     }
     Ok(())
+}
+
+// C entry signatures of the exports whose arguments the IR takes owned.
+
+/// `getGoalAtDepth`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.getGoalAtDepth", boxed)]
+pub fn entry_get_goal_at_depth(g: &mut GoalM<'_>, depth: Nat) -> Res<Goal> {
+    get_goal_at_depth(g, &depth)
+}
+
+/// `findHoistedDecl?`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.findHoistedDecl?", boxed)]
+pub fn entry_find_hoisted_decl_q(
+    g: &mut GoalM<'_>,
+    depth: Nat,
+    key: &HoistKey,
+) -> Res<LOption<FVarId>> {
+    find_hoisted_decl_q(g, &depth, key)
+}
+
+/// `setHoistedDeclValue`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.setHoistedDeclValue", boxed)]
+pub fn entry_set_hoisted_decl_value(
+    g: &mut GoalM<'_>,
+    depth: Nat,
+    idx: &Nat,
+    value: Expr,
+) -> Res<()> {
+    set_hoisted_decl_value(g, &depth, idx, value)
+}
+
+/// `getProofInfo`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.getProofInfo", boxed)]
+pub fn entry_get_proof_info(m: &mut GrindM<'_>, e: Expr) -> Res<ProofInfo> {
+    get_proof_info(m, &e)
+}
+
+/// `mkHoistedDecls`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkHoistedDecls", boxed)]
+pub fn entry_mk_hoisted_decls(
+    m: &mut GrindM<'_>,
+    decls: HoistedDecls,
+    e: Expr,
+    ty: Expr,
+) -> Res<Expr> {
+    mk_hoisted_decls(m, &decls, e, ty)
 }

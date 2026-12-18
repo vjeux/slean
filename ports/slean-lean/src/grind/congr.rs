@@ -136,8 +136,8 @@ pub fn congr_hash(enodes: &Obj, e: &Expr) -> u64 {
     "_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.congrHash",
     boxed
 )]
-pub fn entry_congr_hash(enodes: &Obj, e: Expr) -> u64 {
-    congr_hash(enodes, &e)
+pub fn entry_congr_hash(enodes: &Obj, e: &Expr) -> u64 {
+    congr_hash(enodes, e)
 }
 
 /// `isCongruent enodes e₁ e₂` (private): `e₁` and `e₂` are congruent under the current roots.

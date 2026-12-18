@@ -92,7 +92,6 @@ fn chain(and_then: fn(Obj, Obj) -> lean_obj::closure::Closure, fs: Vec<Obj>) -> 
 /// left-hand side (up to the configuration's `maxChar`) and rewrites with the `↓` theorems; `post`
 /// rewrites with the other theorems, evaluates ground terms (bit-vector literals kept as
 /// `OfNat.ofNat`), normalizes `Nat` relations and subtractions and applies the `grind` simprocs.
-#[lean_obj::lean_export("Lean.Meta.Grind.mkNormSymMethods", boxed)]
 pub fn mk_norm_sym_methods(
     config: &lean_types::init::grind::config::Config,
     thms: NormSymTheorems,
@@ -158,6 +157,15 @@ pub fn mk_norm_sym_methods(
         ],
     );
     Methods::mk(pre, post)
+}
+
+/// `mkNormSymMethods`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.mkNormSymMethods")]
+pub fn entry_mk_norm_sym_methods(
+    config: lean_types::init::grind::config::Config,
+    thms: NormSymTheorems,
+) -> lean_types::lean::meta::sym::simp::simp_m::Methods {
+    mk_norm_sym_methods(&config, thms)
 }
 
 /// `mkNormSymDSimpMethods config thms`: the `Sym.dsimp` methods approximating the legacy `grind`
