@@ -75,19 +75,6 @@ pub fn quot_refused_for_mdata(export: &slean_olean::ndjson::Export) -> Option<(u
     Some((k, msg.to_string()))
 }
 
-/// spec 014 FR27: the export's Lean 4.38 flags (none for a Lean v4.36 export), for the kernel.
-pub fn renovation_of(
-    export: &slean_olean::ndjson::Export,
-) -> Option<std::sync::Arc<crate::env::Renovation>> {
-    if export.renovation.is_empty() {
-        return None;
-    }
-    Some(std::sync::Arc::new(crate::env::Renovation {
-        flags: export.renovation.iter().copied().collect(),
-        reflexive_unwritten: export.reflexive_unwritten.iter().copied().collect(),
-    }))
-}
-
 /// `slean-kcheck [check] FILE.ndjson ...` (and `--olean`): see the `slean-kcheck` binary's
 /// documentation. The multi-call `lean` started as `kcheck` runs it (spec 004 FR26), and so does
 /// this package's executable, with the plain `slean` build's allocator.
@@ -241,7 +228,6 @@ fn run() {
         progress,
         keep_going: false,
         theorem_values: cold_values,
-        renovation: renovation_of(&export),
         session_budget: None,
     };
     // Only the reference port looks terms up in the store's expression index: it is built

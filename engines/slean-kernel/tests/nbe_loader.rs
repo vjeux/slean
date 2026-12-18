@@ -677,7 +677,6 @@ fn and_block(
                     IndCtor { name: cn, ty }
                 })
                 .collect(),
-            flags: None,
         })
         .collect();
     let first = &ind_types[0];

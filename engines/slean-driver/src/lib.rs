@@ -490,7 +490,6 @@ fn check(args: &[String]) -> i32 {
         progress: a.progress,
         keep_going: false,
         theorem_values: None,
-        renovation: None,
         session_budget: None,
     };
     // The workers' reference port (for inductive blocks) looks terms up in the store's expression

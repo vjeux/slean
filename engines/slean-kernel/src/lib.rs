@@ -201,9 +201,6 @@ pub struct CheckOptions {
     pub keep_going: bool,
     /// Where the values of theorems left out of the store (`ExprId::NONE`) come from.
     pub theorem_values: Option<TheoremSource>,
-    /// Lean 4.38's flags of the export's inductive types (spec 014 FR27): with them, the
-    /// declarations are checked as Lean 4.38 checks them.
-    pub renovation: Option<std::sync::Arc<env::Renovation>>,
     /// The values the evaluation-based checker's workers keep together before their sessions
     /// restart ([`nbe::session_values_within`], spec 014 FR17); `None`: its default budget. A
     /// check of many small declarations (an `.olean` closure's) is as fast with less.
@@ -259,7 +256,6 @@ impl Default for CheckOptions {
             progress: None,
             keep_going: false,
             theorem_values: None,
-            renovation: None,
             session_budget: None,
         }
     }
