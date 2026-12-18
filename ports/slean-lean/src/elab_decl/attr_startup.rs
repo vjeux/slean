@@ -20,11 +20,11 @@ lean_obj::import! {
 /// An inductive type elaborator should have type `Lean.Elab.Command.InductiveElabDescr`.
 #[lean_obj::builtin_doc(
     decl = "Lean.Elab.Command.inductiveElabAttr",
-    lean_src = "Lean/Elab/MutualInductive.lean:183",
+    lean_src = "Lean/Elab/MutualInductive.lean:179",
     doc,
     doc_end = "\n",
-    range = "183:0-199:3",
-    selection = "193:19-193:36"
+    range = "179:0-195:3",
+    selection = "189:19-189:36"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.initFn._@.Lean.Elab.MutualInductive.3413988523._hygCtx._hyg.2",

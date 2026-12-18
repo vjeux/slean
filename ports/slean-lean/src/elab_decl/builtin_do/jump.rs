@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Elab/BuiltinDo/Jump.lean` (Copyright (c) 2025 Lean FRO LLC,
+//! Port of Lean v4.34.1's `src/Lean/Elab/BuiltinDo/Jump.lean` (Copyright (c) 2025 Lean FRO LLC,
 //! Apache 2.0; author Sebastian Graf): `return`, `break` and `continue`.
 
 use crate::elab_decl::dm::{self, DoElabM, R, name_of, text};

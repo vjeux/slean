@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Elab/Do/ForwardSyntax.lean` (Copyright (c) 2026 Lean FRO
+//! Port of Lean v4.34.1's `src/Lean/Elab/Do/ForwardSyntax.lean` (Copyright (c) 2026 Lean FRO
 //! LLC, Apache 2.0; author Sebastian Graf): recognizing a `do←` body as the last argument of an
 //! application.
 

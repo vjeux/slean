@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Elab/BuiltinDo/Let.lean` (Copyright (c) 2025 Lean FRO LLC,
+//! Port of Lean v4.34.1's `src/Lean/Elab/BuiltinDo/Let.lean` (Copyright (c) 2025 Lean FRO LLC,
 //! Apache 2.0; author Sebastian Graf): `let`, `have`, reassignment, `let … ←`, `let … | …`,
 //! and `let rec` elements (the quotations build their syntax through [`crate::elab_decl::quote`]).
 

@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Elab/Idbg.lean` (Copyright Lean FRO, LLC, Apache 2.0): the
+//! Port of Lean v4.34.1's `src/Lean/Elab/Idbg.lean` (Copyright Lean FRO, LLC, Apache 2.0): the
 //! `idbg e; body` interactive debugger. The expression and its type travel between the language
 //! server and the running program as JSON (exact `Name`s, metadata stripped).
 //! The `@[builtin_term_elab]`/`@[builtin_doElem_*]` registrations are compiler-ir's startup code.

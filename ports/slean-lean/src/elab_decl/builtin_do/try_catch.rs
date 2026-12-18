@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Elab/BuiltinDo/TryCatch.lean` (Copyright (c) 2025 Lean FRO
+//! Port of Lean v4.34.1's `src/Lean/Elab/BuiltinDo/TryCatch.lean` (Copyright (c) 2025 Lean FRO
 //! LLC, Apache 2.0; author Sebastian Graf): `try … catch … finally`. A `catch` of match
 //! alternatives reaches `elabDoTry`'s syntax quotation, so such a `try` is handed to the compiled
 //! original before any effect.

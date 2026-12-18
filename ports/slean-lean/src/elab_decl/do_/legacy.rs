@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Elab/Do/Legacy.lean` (Copyright (c) 2020 Microsoft
+//! Port of Lean v4.34.1's `src/Lean/Elab/Do/Legacy.lean` (Copyright (c) 2020 Microsoft
 //! Corporation, Apache 2.0; authors Leonardo de Moura, Sebastian Ullrich), the legacy `do`
 //! elaborator that `backward.do.legacy` selects: its syntax queries, the monad extraction, and
 //! the `Code` queries and constructors that build no syntax. Everything that builds syntax by

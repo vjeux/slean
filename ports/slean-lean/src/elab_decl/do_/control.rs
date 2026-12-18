@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Elab/Do/Control.lean` (Copyright (c) 2025 Lean FRO LLC,
+//! Port of Lean v4.34.1's `src/Lean/Elab/Do/Control.lean` (Copyright (c) 2025 Lean FRO LLC,
 //! Apache 2.0; authors Leonardo de Moura, Sebastian Graf): the monad-transformer stacks that
 //! carry `return`, `break`, `continue` and reassigned `mut` variables through a body that is
 //! not tail-resumptive (`try`, `do←` wrappers).

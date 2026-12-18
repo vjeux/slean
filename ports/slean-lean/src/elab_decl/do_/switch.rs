@@ -1,4 +1,4 @@
-//! Port of Lean v4.35.0's `src/Lean/Elab/Do/Switch.lean` (Copyright (c) 2025 Lean FRO LLC,
+//! Port of Lean v4.34.1's `src/Lean/Elab/Do/Switch.lean` (Copyright (c) 2025 Lean FRO LLC,
 //! Apache 2.0; author Sebastian Graf): the `do` and nested-action elaborators, choosing the new
 //! or the legacy implementation by `backward.do.legacy`, and the `toDoElem` macros (their
 //! quotations built through [`crate::elab_decl::quote`]).

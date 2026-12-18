@@ -77,11 +77,11 @@ pub fn init_fn_trace_basic_2778424898() -> Result<Obj, IoError> {
 /// directly.
 #[lean_obj::builtin_doc(
     decl = "Lean.Elab.Do.doElemElabAttribute",
-    lean_src = "Lean/Elab/Do/Basic.lean:975",
+    lean_src = "Lean/Elab/Do/Basic.lean:933",
     doc,
     doc_end = "\n",
-    range = "975:0-989:102",
-    selection = "989:19-989:38"
+    range = "933:0-947:102",
+    selection = "947:19-947:38"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Do.Basic.0.Lean.Elab.Do.initFn._@.Lean.Elab.Do.Basic.3836101110._hygCtx._hyg.2",
@@ -107,11 +107,11 @@ pub fn init_fn_do_elem_elab_attribute() -> Result<Obj, IoError> {
 /// For pure handlers, use `fun stx => return ControlInfo.pure`.
 #[lean_obj::builtin_doc(
     decl = "Lean.Elab.Do.controlInfoElemAttribute",
-    lean_src = "Lean/Elab/Do/InferControlInfo.lean:121",
+    lean_src = "Lean/Elab/Do/InferControlInfo.lean:118",
     doc,
     doc_end = "\n",
-    range = "121:0-129:39",
-    selection = "128:19-128:43"
+    range = "118:0-126:39",
+    selection = "125:19-125:43"
 )]
 #[lean_obj::lean_export(
     "_private.Lean.Elab.Do.InferControlInfo.0.Lean.Elab.Do.initFn._@.Lean.Elab.Do.InferControlInfo.1357362724._hygCtx._hyg.2",
