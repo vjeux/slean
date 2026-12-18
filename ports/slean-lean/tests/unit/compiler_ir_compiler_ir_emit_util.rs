@@ -75,7 +75,7 @@ mod tests {
             call(),
             FnBody::jdecl(j.clone(), jp_params, jp_body, case),
         );
-        let info = DeclInfo::mk(LOption::none(), Nat::from_u64(1), Nat::from_u64(4));
+        let info = DeclInfo::mk(LOption::none());
         let params = LArray::from_vec(vec![Param::mk(v(0), false, IRType::object())]);
         let d = Decl::fdecl(anon(), params, IRType::object(), body, info);
         let maps = mk_var_jp_maps(d);

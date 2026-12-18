@@ -188,8 +188,7 @@ fetch_mapped_lambdas! {
     /// `Lake.Module.importArtsFacetConfig._lam_1`: the export info's artifacts.
     #[lean_obj::lean_export("Lake.Module.importArtsFacetConfig._lam_1", world, boxed)] module_import_arts_fetch_lam_1 = crate::build::infos::MODULE_EXPORT_INFO.get();
     /// `Lake.Module.importAllArtsFacetConfig._lam_1`: the meta export info's artifacts.
-    module_import_all_arts_fetch_lam_1 =
-        crate::build::infos::MODULE_EXPORT_INFO.get()
+    module_import_all_arts_fetch_lam_1 = crate::build::infos::MODULE_EXPORT_INFO.get();
 }
 
 // ----- Artifact facets: `fetchOLeanCore`, `fetchIRArtCore` and the `ilean`, `c`, `bc` facets.

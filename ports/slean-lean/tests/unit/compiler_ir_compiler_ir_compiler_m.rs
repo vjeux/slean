@@ -46,7 +46,7 @@ mod find_by_hashes_tests {
     }
 
     fn decl(n: &Name) -> Decl {
-        let info = DeclInfo::mk(LOption::none(), Nat::from_u64(0), Nat::from_u64(0));
+        let info = DeclInfo::mk(LOption::none());
         Decl::fdecl(
             n.clone(),
             LArray::new(),

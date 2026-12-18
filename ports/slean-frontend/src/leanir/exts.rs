@@ -50,16 +50,8 @@ fn set_state_sync(ext: &Obj, env: Environment, s: Obj) -> Environment {
     )
 }
 
-/// `ext.toEnvExtension.setState (asyncMode := .sync) env s`, its write not logged (`log := .missing`):
-/// an extension that logs its writes panics, as `modifyState` does.
+/// `ext.toEnvExtension.setState (asyncMode := .sync) env s`.
 fn set_state_sync_missing_log(ext: &Obj, env: Environment, s: Obj) -> Environment {
-    use lean_types::lean::environment::EnvExtensionApi as _;
-    let e = to_env_ext(ext);
-    let env = if e.log_writes() {
-        slean_lean::env::environment::panic_unlogged_write(e, &env)
-    } else {
-        env
-    };
     set_state_sync(ext, env, s)
 }
 
@@ -277,22 +269,6 @@ pub(crate) fn core_state_of_env(env: Environment) -> lean_types::lean::core_m::S
         ),
     );
     let cache = slean_lean::core::rt::imports::core_cache_default();
-    let deps = Obj::new_ctor(
-        0,
-        [
-            LArray::<Obj>::from_vec(Vec::new()).into_obj(),
-            slean_lean::lean_globals::lean::data::options::EMPTY
-                .get()
-                .clone()
-                .into_obj(),
-            LArray::<Obj>::from_vec(Vec::new()).into_obj(),
-            Nat::from_u64(0).into_obj(),
-            Nat::from_u64(0).into_obj(),
-            Nat::from_u64(0).into_obj(),
-        ],
-        0,
-    )
-    .finish();
     let messages = Obj::new_ctor(
         0,
         [
@@ -325,7 +301,6 @@ pub(crate) fn core_state_of_env(env: Environment) -> lean_types::lean::core_m::S
         aux,
         trace,
         cache,
-        lean_types::lean::core_m::RecordedDeps::from_obj(deps),
         lean_types::lean::message::MessageLog::from_obj(messages),
         lean_types::lean::elab::info_tree::types::InfoState::from_obj(info),
         LArray::from_vec(Vec::new()),

@@ -7,11 +7,11 @@ use lean_obj::{LArray, Obj, Value};
 
 lean_obj::import! {
     fn get_module_idx_for(env: &Obj, decl: &Obj) -> Obj = "l_Lean_Environment_getModuleIdxFor_x3f";
-    fn persistent_get_state(inst: Obj, ext: &Obj, env: Obj, async_mode: &Obj, async_decl: Obj, level: u8) -> Obj =
+    fn persistent_get_state(inst: Obj, ext: &Obj, env: Obj, async_mode: &Obj, async_decl: Obj) -> Obj =
         "l_Lean_PersistentEnvExtension_getState___redArg";
     fn persistent_get_module_entries(inst: Obj, ext: &Obj, env: &Obj, mod_idx: &Obj, level: u8) -> Obj =
         "l_Lean_PersistentEnvExtension_getModuleEntries___redArg";
-    fn env_ext_get_state_unsafe(inst: &Obj, ext: &Obj, env: Obj, async_mode: &Obj, async_decl: Obj, level: u8) -> Obj =
+    fn env_ext_get_state_unsafe(inst: &Obj, ext: &Obj, env: Obj, async_mode: &Obj, async_decl: Obj) -> Obj =
         "l___private_Lean_Environment_0__Lean_EnvExtension_getStateUnsafe___redArg";
     fn inst_inhabited_persistent_state(inst: Obj) -> Obj = "l_Lean_instInhabitedPersistentEnvExtensionState___redArg";
 }

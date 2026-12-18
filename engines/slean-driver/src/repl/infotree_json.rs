@@ -95,7 +95,6 @@ fn info_kind(i: &Info) -> &'static str {
         InfoView::OfErrorNameInfo { .. } => "ErrorNameInfo",
         InfoView::OfDocElabInfo { .. } => "DocElabInfo",
         InfoView::OfDocInfo { .. } => "DocInfo",
-        InfoView::OfChoiceResolutionInfo { .. } => "ChoiceResolutionInfo",
         _ => unreachable!("Info's constructors"),
     }
 }

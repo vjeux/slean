@@ -297,16 +297,6 @@ fn core_state_with(
         dng,
         trace,
         cache,
-        lean_types::compat::recorded_deps_mk(
-            LArray::new(),
-            slean_lean::lean_globals::lean::data::options::EMPTY
-                .get()
-                .clone(),
-            LArray::new(),
-            Nat::small(0),
-            Nat::small(0),
-            Nat::small(0),
-        ),
         messages,
         info,
         LArray::new(),

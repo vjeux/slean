@@ -152,10 +152,10 @@ mod tests {
     #[test]
     fn refused_inputs_are_rejected() {
         let x = cnf(&[&[(0, true)], &[(0, false)]]);
-        assert!(verify_cert(x.clone(), LString::new("3 0 1 2 0\n")));
-        assert!(!verify_cert(x, LString::new("not a proof")));
+        assert!(verify_cert(x.clone(), &LString::new("3 0 1 2 0\n")));
+        assert!(!verify_cert(x, &LString::new("not a proof")));
         let big = cnf(&[&[(1 << 31, true)], &[(1 << 31, false)]]);
         assert!(!check(&LArray::from_vec(Vec::new()), big.clone()));
-        assert!(!verify_cert(big, LString::new("3 0 1 2 0\n")));
+        assert!(!verify_cert(big, &LString::new("3 0 1 2 0\n")));
     }
 }
