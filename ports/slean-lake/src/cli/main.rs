@@ -88,12 +88,11 @@ mod lob {
 
 const LAKE_OPTIONS_BYTES: usize = 20;
 
-/// `Shake.Args`: `mods`, `onlyMods`, `addDownstream?` and nine bytes (`keepImplied`,
-/// `keepPrefix`, `keepPublic`, `addPublic`, `force`, `githubStyle`, `explain`, `trace`, `fix`).
+/// `Shake.Args`: `mods`, `onlyMods` and nine bytes (`keepImplied`, `keepPrefix`, `keepPublic`,
+/// `addPublic`, `force`, `githubStyle`, `explain`, `trace`, `fix`).
 mod shake {
     pub const MODS: usize = 0;
     pub const ONLY_MODS: usize = 1;
-    pub const ADD_DOWNSTREAM: usize = 2;
     pub const KEEP_IMPLIED: usize = 0;
     pub const KEEP_PREFIX: usize = 1;
     pub const KEEP_PUBLIC: usize = 2;
@@ -563,26 +562,6 @@ fn parse_linters_spec(c: &mut Cli, spec: &str) {
     });
 }
 
-/// `Lake.setShakeAddDownstream opt isExported` (private).
-fn set_shake_add_downstream(c: &mut Cli, o: &str, is_exported: bool) -> R<()> {
-    let m = take_opt_arg(c, o, "module to add")?;
-    if opt(field(field(c.opts(), lo::SHAKE), shake::ADD_DOWNSTREAM)).is_some() {
-        return error(
-            "at most one of `--add-downstream` and `--add-public-downstream` can be used, and only once",
-        );
-    }
-    // `Import`: `module` and the bytes `importAll`, `isExported`, `isMeta`.
-    let imp = Obj::new_ctor(0, [to_name(m.as_str()).into_obj()], 3)
-        .u8(0, 0)
-        .u8(1, u8::from(is_exported))
-        .u8(2, 0)
-        .finish();
-    c.modify_sub(lo::SHAKE, |s| {
-        with_field(s, shake::ADD_DOWNSTREAM, some(imp))
-    });
-    Ok(())
-}
-
 /// `Lake.lakeLongOption opt` (private).
 fn lake_long_option(c: &mut Cli, o: &str) -> R<()> {
     let shake_flag = |c: &mut Cli, i: usize| c.modify_sub(lo::SHAKE, |s| with_byte(s, i, 1));
@@ -767,8 +746,6 @@ fn lake_long_option(c: &mut Cli, o: &str) -> R<()> {
                 with_field(s, shake::ONLY_MODS, mods.into_obj())
             });
         }
-        "--add-downstream" => set_shake_add_downstream(c, "--add-downstream", false)?,
-        "--add-public-downstream" => set_shake_add_downstream(c, "--add-public-downstream", true)?,
         "--config" => {
             let f = take_opt_arg(c, "--config", "path")?;
             c.set_field(lo::COMPARATOR_CONFIG, some(FilePath::mk(f).into_obj()));
@@ -1966,7 +1943,7 @@ fn initial_options(args: Obj, elan: Obj, lean: Obj, lake: Obj) -> Obj {
     use slean_rt::containers::TreeMapExt;
     let empty_arr = || LArray::<Obj>::new().into_obj();
     let name_map = lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::empty();
-    let shake_args = Obj::new_ctor(0, [empty_arr(), empty_arr(), none()], 9).finish();
+    let shake_args = Obj::new_ctor(0, [empty_arr(), empty_arr()], 9).finish();
     let lint_args = Obj::new_ctor(
         0,
         [

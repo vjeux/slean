@@ -709,27 +709,6 @@ pub fn init_state_from_env(env: LeanEnvironment, indirect_mod_uses: Obj) -> Stat
     s
 }
 
-/// `Lake.Shake.getImportClosure s i` (private): per module, whether it is a reflexive-transitive
-/// import of `i`, disregarding visibility.
-pub fn get_import_closure(s: &State, i: usize) -> Vec<bool> {
-    let n = s.mods().len();
-    let mut closure = vec![false; n];
-    if i < n {
-        closure[i] = true;
-    }
-    for j in (0..=i).rev() {
-        if closure.get(j).copied().unwrap_or(false) {
-            for imp in s.imports(j) {
-                let idx = s.module_idx(&imp.module);
-                if idx < n {
-                    closure[idx] = true;
-                }
-            }
-        }
-    }
-    closure
-}
-
 /// `Lake.Shake.Edits.remove ed src tgt` (private).
 pub fn edits_remove(ed: &mut Edits, src: &Name, tgt: Import) {
     ed.entry(NameKey(src.clone()))
@@ -1056,7 +1035,6 @@ pub struct Args {
     pub fix: bool,
     pub mods: Vec<Name>,
     pub only_mods: Vec<Name>,
-    pub add_downstream: Option<Import>,
 }
 
 impl Args {
@@ -1078,14 +1056,11 @@ impl Args {
             fix: byte(o, 8) != 0,
             mods: names(0),
             only_mods: names(1),
-            add_downstream: LOption::<Obj>::cast_ref(field(o, 2))
-                .get()
-                .map(Import::of_obj),
         }
     }
 }
 
-/// `Lake.Shake.visitModule pkgs srcSearchPath i needs headerStx args addDownstream addOnly`
+/// `Lake.Shake.visitModule pkgs srcSearchPath i needs headerStx args addOnly`
 /// (private): the analysis of module `i`, its findings reported and its edits recorded.
 #[allow(clippy::too_many_arguments)]
 pub fn visit_module(
@@ -1096,7 +1071,6 @@ pub fn visit_module(
     needs: &Needs,
     header_stx: &Obj,
     args: &Args,
-    add_downstream: bool,
     add_only: bool,
 ) -> Result<(), IoError> {
     use NeedsKind as K;
@@ -1194,22 +1168,6 @@ pub fn visit_module(
                     ),
                 );
             }
-        }
-    }
-    if add_downstream {
-        if let Some(imp) = &args.add_downstream {
-            let j = s.module_idx(&imp.module);
-            let k = K::of_import(imp);
-            deps = deps.union(k, &Bitset::single(j));
-            reasons.insert(
-                (j, k),
-                if k.is_exported {
-                    "`--add-public-downstream`"
-                } else {
-                    "`--add-downstream`"
-                }
-                .to_string(),
-            );
         }
     }
     // The transitive reduction of `needs` in `deps`.
@@ -1715,17 +1673,6 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
     {
         return user_error("`lake shake` only works with `module`s currently");
     }
-    if let Some(imp) = &args.add_downstream {
-        if slean_lean::env::environment::get_module_idx_q(&env, &imp.module)
-            .get()
-            .is_none()
-        {
-            return user_error(&format!(
-                "cannot add `{}` downstream, it is not imported by any of the checked modules",
-                name_string(&imp.module)
-            ));
-        }
-    }
     // The one extension to initialize: the indirect module uses.
     let (env, indirect) = init_indirect_mod_uses(env)?;
     let mut s = init_state_from_env(env, indirect);
@@ -1747,24 +1694,12 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
     if args.fix {
         println("The following changes will be made automatically:")?;
     }
-    let mut order: Vec<usize> = (0..n).collect();
-    // The modules that must not get the `--add-(public-)downstream` import (it would create a
-    // cycle), visited first so that their import closures are final.
-    let mut no_add_downstream = vec![true; n];
-    if let Some(imp) = &args.add_downstream {
-        no_add_downstream = get_import_closure(&s, s.module_idx(&imp.module));
-        let (a, b): (Vec<usize>, Vec<usize>) = order
-            .iter()
-            .partition(|&&i| no_add_downstream.get(i).copied().unwrap_or(false));
-        order = a.into_iter().chain(b).collect();
-    }
     let default_header = Obj::boxed(0);
-    for i in order {
+    for i in 0..n {
         // not a Lean exception: a header's `IO` error.
         match &headers[i] {
             Ok(h) => {
                 let stx = h.as_ref().map_or(&default_header, |h| &h.header);
-                let add = !no_add_downstream.get(i).copied().unwrap_or(true);
                 visit_module(
                     &mut s,
                     &pkgs,
@@ -1773,7 +1708,6 @@ pub fn run(args_obj: Obj, src_search_path: Obj) -> Result<u32, IoError> {
                     &needs[i],
                     stx,
                     &args,
-                    add,
                     false,
                 )?;
             }
