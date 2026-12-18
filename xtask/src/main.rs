@@ -4,6 +4,7 @@ mod abi;
 mod abi_gen;
 mod batch_check;
 mod bench_summary;
+mod builtin_attr_check;
 mod builtin_attrs;
 mod byname;
 mod c_scan;
@@ -241,6 +242,7 @@ fn main() {
         Some("abi-verify") => lean_export::verify_cmd(args),
         Some("unsafe-report") => unsafe_report::run(&args.collect::<Vec<_>>()),
         Some("panic-positions") => panic_positions::run(args),
+        Some("builtin-attrs") => builtin_attr_check::run(args),
         Some("port-drift") => port_drift::run(args),
         Some("const-check") => const_check::run(args),
         Some("core-selftest") => core_selftest::run(args),

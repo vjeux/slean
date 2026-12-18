@@ -149,20 +149,22 @@ fn dotted(comps: &[Comp]) -> Result<String, String> {
 // ----- spec 002 FR19: keyed attributes, doc strings and declaration ranges -----
 
 /// A position of a declaration range as the attributes write it: line, column, UTF-16 column.
-type Pos = (u64, u64, u64);
+pub(crate) type Pos = (u64, u64, u64);
 
 /// A declaration's registrations (spec 002 FR19), read from its `_regBuiltin` entries' IR.
 #[derive(Default, Debug)]
 pub(crate) struct Fr19 {
     decl: String,
     /// `KeyedDeclsAttribute.addBuiltin attr key decl v`: the attribute and the key.
-    keyed: Option<Result<(&'static str, String, Option<String>), String>>,
+    pub(crate) keyed: Option<Result<(&'static str, String, Option<String>), String>>,
+    /// Every keyed registration's attribute and key (a declaration registered under several).
+    pub(crate) keys: Vec<(&'static str, String)>,
     /// `addBuiltinParser cat decl leading p prio`: the category, whether leading, the priority.
     pub(crate) parser: Option<Result<(String, bool, u64), String>>,
     /// `addBuiltinDocString decl doc`.
     pub(crate) doc: Option<Result<String, String>>,
     /// `addBuiltinDeclarationRanges decl ranges`: the range and the selection range.
-    range: Option<Result<((Pos, Pos), (Pos, Pos)), String>>,
+    pub(crate) range: Option<Result<((Pos, Pos), (Pos, Pos)), String>>,
 }
 
 /// The keyed attributes' tables (lean-obj's `BuiltinTable`) and the attributes adding to them.
@@ -310,13 +312,13 @@ fn fr19_pos_text(p: &Pos) -> String {
     }
 }
 
-fn fr19_range_text(r: &(Pos, Pos)) -> String {
+pub(crate) fn fr19_range_text(r: &(Pos, Pos)) -> String {
     format!("{}-{}", fr19_pos_text(&r.0), fr19_pos_text(&r.1))
 }
 
 /// A doc string as the macros read it (each `///` line without its first space, joined by
 /// newlines): a line ending in whitespace as `#[doc = "…"]`, which formatting keeps byte for byte.
-fn fr19_doc_lines(doc: &str, indent: &str) -> String {
+pub(crate) fn fr19_doc_lines(doc: &str, indent: &str) -> String {
     let mut s = String::new();
     for l in doc.split('\n') {
         if l.is_empty() {
@@ -502,6 +504,9 @@ pub(crate) fn fr19_module(
                     (_, Ok(o)) => Err(format!("a key {o:?}")),
                     (_, Err(e)) => Err(e),
                 });
+                if let Some(Ok((a, k, _))) = &r.keyed {
+                    r.keys.push((a, k.clone()));
+                }
             }
         }
     }
