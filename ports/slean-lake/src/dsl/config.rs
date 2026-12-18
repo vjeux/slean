@@ -38,13 +38,12 @@ fn term_env(m: &mut TermM<'_>) -> lean_types::lean::environment::LeanEnvironment
 /// A quotation's context in `TermElabM`: the reference's info, the main module and the current
 /// macro scope of the `CoreM` context.
 pub(crate) fn term_quot(m: &mut TermM<'_>) -> Quot {
-    use lean_types::lean::core_m::{ColdApi, ContextApi};
+    use lean_types::lean::core_m::ContextApi;
     let core = m.inner().inner().ctx().clone();
-    let cold = core.to_cold();
     Quot::new(
         core.r#ref(),
-        cold.quot_context().clone(),
-        cold.curr_macro_scope().clone(),
+        core.quot_context().clone(),
+        core.curr_macro_scope().clone(),
     )
 }
 
