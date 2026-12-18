@@ -1413,7 +1413,6 @@ pub use crate::lean::meta::tactic::bv_decide::normalize::basic::PreProcessStateA
 pub use crate::lean::meta::tactic::bv_decide::normalize::basic::TypeAnalysisApi as _;
 pub use crate::lean::meta::tactic::bv_decide::normalize::enums::EnumInfoApi as _;
 pub use crate::lean::meta::tactic::bv_decide::normalize::int_to_bit_vec::SizeStateApi as _;
-pub use crate::lean::meta::tactic::bv_decide::normalize::simproc::OpCacheApi as _;
 pub use crate::lean::meta::tactic::bv_decide::normalize::structures::ProjInfoApi as _;
 pub use crate::lean::meta::tactic::bv_decide::prover::basic::ReflectionResultApi as _;
 pub use crate::lean::meta::tactic::bv_decide::reflect::basic::AtomApi as _;

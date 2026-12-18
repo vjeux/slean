@@ -446,11 +446,6 @@ pub type ReifyM<'a> = Layer<
 pub type LemmaM<'a> =
     StateLayer<'a, meta::tactic::bv_decide::reflect::basic::LemmaState, ReifyM<'a>>;
 
-// `SimprocM`: >= v4.35 (`BVDecide.Normalize.Simproc.OpCache`); placeholder `Obj` on <= v4.34
-// (spec 036 FR4).
-
-pub type SimprocM<'a> =
-    StateLayer<'a, meta::tactic::bv_decide::normalize::simproc::OpCache, SimpM<'a>>;
 /// `PreProcessM := ReaderT BVDecideConfig (StateRefT PreProcessState MetaM)`
 /// (`Lean/Meta/Tactic/BVDecide/Normalize/Basic.lean`, v4.33.1).
 pub type PreProcessM<'a> = Layer<
