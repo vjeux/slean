@@ -139,10 +139,18 @@ fn sweep(dir: &Path) {
 }
 
 /// slean-db's `native::held_part_meta` as slean-rt's virtual file hook: `IO.FS.realPath` and `IO.FS.metadata` of a
-/// store-held module part file the file system lacks (spec 017 FR45).
+/// store-held module part file the file system lacks (spec 017 FR45); for a part a package pack
+/// holds (`pack_read::part_holder`, spec 017 FR54), a regular file of size 0 (the pack keeps no
+/// part file's bytes) with the pack's modification time.
 fn virtual_file(path: &[u8], need_size: bool) -> Option<slean_rt::io::VirtualFile> {
     let path = Path::new(std::str::from_utf8(path).ok()?);
-    let (size, mtime) = slean_db::native::held_part_meta(path, need_size, &search)?;
+    let (size, mtime) = match slean_db::native::held_part_meta(path, need_size, &search) {
+        Some(meta) => meta,
+        None => {
+            let pack = crate::env::pack_read::part_holder(path)?;
+            (0, std::fs::metadata(&pack).ok()?.modified().ok()?)
+        }
+    };
     let d = mtime.duration_since(std::time::UNIX_EPOCH).ok()?;
     Some(slean_rt::io::VirtualFile {
         size,
