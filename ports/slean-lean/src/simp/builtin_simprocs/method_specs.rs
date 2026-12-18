@@ -1,7 +1,8 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/MethodSpecs.lean`
+//! Port of Lean v4.35.0's `src/Lean/Meta/Tactic/Simp/BuiltinSimprocs/MethodSpecs.lean`
 //! (Copyright Lean FRO, Apache 2.0) on SAFETY.md's safe API: `reduceBEq` and `reduceOrd`, which
 //! rewrite `==` and `compare` on constructor applications with the `@[method_specs]` theorems of
-//! the instance. `getMethodSpecTheorems` stays compiled.
+//! the instance. `getMethodSpecTheorems` stays compiled. v4.35.0 declares `reduceMethod` as a
+//! `private def` (v4.36.0: a module-private `def`): the same name and code.
 
 use super::*;
 use lean_obj::LString;
