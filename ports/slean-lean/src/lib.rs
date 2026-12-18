@@ -2692,7 +2692,7 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::meta::sym::intro::{"Lean.Meta.Sym.IntrosResult"} in "Lean.Meta.Sym.Intro";
     derived ::lean_types::lean::meta::sym::lift_let::{"_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.Decl"} in "Lean.Meta.Sym.LiftLet";
     derived ::lean_types::lean::meta::sym::offset::{"Lean.Meta.Sym.Offset"} in "Lean.Meta.Sym.Offset";
-    derived ::lean_types::lean::meta::sym::pattern::{"Lean.Meta.Sym.Pattern", "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.MkPreResultResult"} in "Lean.Meta.Sym.Pattern";
+    derived ::lean_types::lean::meta::sym::pattern::{"Lean.Meta.Sym.Pattern"} in "Lean.Meta.Sym.Pattern";
     derived ::lean_types::lean::meta::sym::simp::discharger::{"Lean.Meta.Sym.Simp.DischargeResult"} in "Lean.Meta.Sym.Simp.Discharger";
     derived ::lean_types::lean::meta::sym::simp::goal::{"Lean.Meta.Sym.SimpGoalResult"} in "Lean.Meta.Sym.Simp.Goal";
     derived ::lean_types::lean::meta::sym::simp::have::{"Lean.Meta.Sym.Simp.ToBetaAppResult"} in "Lean.Meta.Sym.Simp.Have";

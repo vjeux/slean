@@ -1351,6 +1351,21 @@ lean_obj::lean_module_init! {
             builtin l___private_Lean_Compiler_Specialize_0__Lean_Compiler_specializeAttr___regBuiltin_Lean_Compiler_specializeAttr_declRange__3 "Lean.Compiler.specializeAttr" DeclRange,
         ];
     }
+    "Lean.ConstTrie" {
+        imports [
+            "Init.System.IO",
+            "Lean.Data.Name",
+            "Std.Data.HashMap.Basic",
+            "Std.Data.HashSet.Basic",
+            "Init.Data.Array.QSort.Basic",
+        ];
+        steps [exported l___private_Lean_ConstTrie_0__Lean_LookupCacheImpl];
+        extern_boxed [
+            l___private_Lean_ConstTrie_0__Lean_ImportedConsts_findExtraEntryCachedImpl___boxed = lean_imported_extra_consts_find_entry_cached(O borrowed, O borrowed, O borrowed) -> O;
+            l_Lean_LookupCache_new___boxed = lean_imported_consts_cache_new(void) -> O;
+            l___private_Lean_ConstTrie_0__Lean_ImportedConsts_findExtraModIdxCachedImpl___boxed = lean_imported_extra_consts_find_mod_idx_cached(O borrowed, O borrowed, O borrowed) -> O;
+        ];
+    }
     "Lean.CoreM" {
         imports [
             "Lean.Util.RecDepth",
@@ -8121,6 +8136,38 @@ lean_obj::lean_module_init! {
     }
     "Lean.Meta.Sym.Arith.MonadVar" {
         imports ["Lean.Meta.Sym.Arith.Types"];
+    }
+    "Lean.Meta.Sym.Arith.Norm" {
+        imports [
+            "Lean.Meta.Sym.Arith.SafePoly",
+            "Lean.Meta.Sym.Arith.DenoteExpr",
+            "Lean.Meta.Sym.Simp.Result",
+            "Lean.Meta.Sym.Canon",
+            "Lean.Meta.Sym.Arith.Classify",
+            "Lean.Meta.Sym.Arith.VarRename",
+            "Lean.Meta.Sym.Arith.ToExpr",
+            "Lean.Meta.Sym.Arith.Kronecker",
+            "Lean.Meta.Sym.Simp.App",
+            "Lean.Data.RArray",
+        ];
+        globals [
+            l_Lean_Meta_Sym_Arith_sym_arith_maxTerms,
+            l_Lean_Meta_Sym_Arith_sym_arith_maxDegree,
+        ];
+        steps [
+            init l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_initFn_00___x40_Lean_Meta_Sym_Arith_Norm_3918386688____hygCtx___hyg_4_ -> l_Lean_Meta_Sym_Arith_sym_arith_maxTerms,
+            init l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_initFn_00___x40_Lean_Meta_Sym_Arith_Norm_1646479203____hygCtx___hyg_4_ -> l_Lean_Meta_Sym_Arith_sym_arith_maxDegree,
+            exported l_Lean_Meta_Sym_Arith_instMonadCommRingNormM,
+            exported l_Lean_Meta_Sym_Arith_instMonadCommSemiringNormM,
+            exported l_Lean_Meta_Sym_Arith_instMonadRingNormM,
+            exported l_Lean_Meta_Sym_Arith_instMonadSemiringNormM,
+            exported l_Lean_Meta_Sym_Arith_instMonadGetVarNormM,
+            exported l_Lean_Meta_Sym_Arith_instInhabitedNode_default,
+            exported l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_instInhabitedNode,
+            exported l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_kronMaxBits,
+            exported l_Lean_Meta_Sym_Arith_instInhabitedRelKind_default,
+            exported l_Lean_Meta_Sym_Arith_instInhabitedRelKind,
+        ];
     }
     "Lean.Meta.Sym.Arith.Poly" {
         imports ["Init.Grind.Ring.CommSolver"];

@@ -353,6 +353,13 @@ pub fn with_cache(t: &Obj) -> Obj {
     Obj::new_ctor(0, [option(Some(LookupCache::new_object())), tree], 0).finish()
 }
 
+lean_obj::lean_const! {
+    /// `LookupCacheImpl` (private): the opaque `NonemptyType` behind `LookupCache`, whose compiled
+    /// value is irrelevant (`ret ◾`).
+    #[lean_obj::lean_export("_private.Lean.ConstTrie.0.Lean.LookupCacheImpl", module = "Lean.ConstTrie")]
+    pub c_lookup_cache_impl "_private.Lean.ConstTrie.0.Lean.LookupCacheImpl" = { lean_obj::cst::boxed(0) }
+}
+
 #[lean_obj::lean_export("Lean.ConstTrie.ofArrays", erased = [0], boxed, red_arg(x1 borrowed, x2 borrowed), red_arg_boxed)]
 pub fn const_trie_of_arrays(names: &LArray<Name>, vals: &LArray<Obj>) -> Obj {
     of_arrays(
