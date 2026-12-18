@@ -49,10 +49,10 @@ fn main() {
 /// the whole pure-Rust binary by itself (`cargo build --release -p slean-cli --features
 /// slean-runtime`): no compiled Lean
 /// code at all, the system libraries, the executable's symbols exported (found by `dlsym`, spec
-/// 002 FR22), and on Linux the initializers pure Rust needs none of PROVIDEd as a no-op
-/// (`slean_noop_module_initializer`, ports/slean-init/gen/noop-initializers.txt), each defined
-/// even where no code calls it (`EXTERN`): `runModInit` looks them up by name. Windows links its
-/// symbol table through `xtask slean`.
+/// 002 FR22), and on Linux the initializers of the modules pure Rust needs none of kept
+/// (ports/slean-init/gen/noop-initializers.txt, `EXTERN`): slean-init defines each, running its
+/// imports', but no code calls most of them (`runModInit` and compiled programs call them by
+/// name). Windows links its symbol table through `xtask slean`.
 fn pure_rust_link() {
     // slean-rt is the runtime (`--features slean-runtime`, which `xtask slean` builds with).
     if std::env::var_os("CARGO_FEATURE_SLEAN_RUNTIME").is_none() {
@@ -79,13 +79,11 @@ fn pure_rust_link() {
             .unwrap_or_default()
             .lines()
             .filter(|l| !l.is_empty() && !l.starts_with('#'))
-            .map(|s| format!("EXTERN({s})\nPROVIDE({s} = slean_noop_module_initializer);\n"))
+            .map(|s| format!("EXTERN({s})\n"))
             .collect();
         let ld = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap())
             .join("noop-initializers.ld");
         std::fs::write(&ld, script).unwrap();
-        // The no-op lives in slean-rt-core's rlib, which nothing else references by that name.
-        println!("cargo::rustc-link-arg-bins=-Wl,-u,slean_noop_module_initializer");
         println!("cargo::rustc-link-arg-bins={}", ld.display());
     }
     println!("cargo::rustc-cfg=slean_linked");
