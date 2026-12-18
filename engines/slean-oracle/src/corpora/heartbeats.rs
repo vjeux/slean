@@ -384,6 +384,7 @@ pub fn check(ctx: &Ctx, item: &Item, t: &HeartbeatsTask) -> Result<ItemResult, S
         mode: Mode::Elab,
         status: Status::NotRun,
         detail: String::new(),
+        explained: None,
         decline_reason: None,
         reference_ok: Some(exits.iter().all(|e| *e == exits[0]) && !exits[0].limit()),
         reference_detail: String::new(),

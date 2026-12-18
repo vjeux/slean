@@ -324,6 +324,10 @@ pub struct ItemResult {
     /// Why the item did not pass: a diff, a wrong verdict, an error.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub detail: String,
+    /// spec 028 DEC-9: a passing item's explained differences from the reference (its build
+    /// outputs' modules differing only in ways DIFFERENCES.md explains), for the report to name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub explained: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub decline_reason: Option<String>,
     /// Whether the reference meets the item's own expectation (its expected output or
@@ -654,6 +658,7 @@ fn check_olean_kernel(ctx: &Ctx, item: &Item, t: &OleanCheckTask) -> Result<Item
         mode: Mode::Kernel,
         status: Status::NotRun,
         detail: String::new(),
+        explained: None,
         decline_reason: None,
         reference_ok: None,
         reference_detail: String::new(),
@@ -778,6 +783,7 @@ fn check_kernel(ctx: &Ctx, item: &Item, t: &KernelTask) -> Result<ItemResult, St
         mode: Mode::Kernel,
         status: Status::NotRun,
         detail: String::new(),
+        explained: None,
         decline_reason: None,
         reference_ok: None,
         reference_detail: String::new(),
@@ -1086,10 +1092,19 @@ fn replace_bytes(bytes: &mut [u8], from: &[u8], to: &[u8]) {
 /// DEC-8, spec 040 FR58: `slean_olean::equiv`), nor an `.ir` whose module's IR is the reference's up to the
 /// renumbering of Lean's name generator (spec 001 DEC-9: `crate::ir_equiv`); `.ilean` and the rest
 /// compare byte for byte.
+/// The differences between two sides' build outputs ([`artifact_differences_with`]).
+#[derive(Debug, Default)]
+pub struct Differences {
+    /// One line per differing file (none: the reference's outputs).
+    pub differ: Vec<String>,
+    /// The modules that differ only in explained ways (spec 028 DEC-9), each `<module>: <why>`.
+    pub explained: Vec<String>,
+}
+
 pub fn artifact_differences(
     reference: &BTreeMap<String, String>,
     slean: &BTreeMap<String, String>,
-) -> Vec<String> {
+) -> Differences {
     artifact_differences_with(
         reference,
         slean,
@@ -1103,7 +1118,7 @@ pub fn artifact_differences_in(
     reference: &BTreeMap<String, String>,
     slean: &BTreeMap<String, String>,
     store: &Path,
-) -> Vec<String> {
+) -> Differences {
     artifact_differences_with(
         reference,
         slean,
@@ -1121,8 +1136,8 @@ pub fn artifact_differences_with(
     reference: &BTreeMap<String, String>,
     slean: &BTreeMap<String, String>,
     store: Option<&Path>,
-    open: &dyn Fn(&[(&str, PathBuf)], &[(&str, PathBuf)]) -> Result<(), String>,
-) -> Vec<String> {
+    open: &dyn Fn(&[(&str, PathBuf)], &[(&str, PathBuf)]) -> crate::olean_store::ModuleVerdict,
+) -> Differences {
     use crate::olean_store::Verdict;
     let verdicts = store
         .map(|st| crate::olean_store::compare_modules(reference, slean, st, open))
@@ -1132,11 +1147,20 @@ pub fn artifact_differences_with(
         .map(|st| renamed_parts(reference, slean, st, open))
         .unwrap_or_default();
     let mut out = vec![];
+    let mut explained: Vec<String> = verdicts
+        .iter()
+        .filter_map(|(m, v)| match v {
+            Verdict::Explained(why) => Some(format!("{m}: {why}")),
+            _ => None,
+        })
+        .collect();
     for (r, s, v) in &renamed {
-        if let Err(why) = v {
-            out.push(format!(
+        match v {
+            Err(why) => out.push(format!(
                 "{r} (the reference's) and {s} (slean's): written under other names, and the module is not the reference's: {why}"
-            ));
+            )),
+            Ok(Some(why)) => explained.push(format!("{r} and {s}: {why}")),
+            Ok(None) => {}
         }
     }
     let named = |p: &str| renamed.iter().any(|(r, s, _)| r == p || s == p);
@@ -1146,7 +1170,7 @@ pub fn artifact_differences_with(
             None => out.push(format!("{p}: written by the reference only")),
             Some(s) if s != h => {
                 match crate::olean_store::module_of(p).and_then(|m| verdicts.get(m)) {
-                    Some(Verdict::Equivalent) => {}
+                    Some(Verdict::Equivalent | Verdict::Explained(_)) => {}
                     Some(Verdict::Different(why)) => out.push(format!(
                         "{p}: bytes differ, and the module is not the reference's: {why}"
                     )),
@@ -1169,7 +1193,10 @@ pub fn artifact_differences_with(
     {
         out.push(format!("{p}: written by slean only"));
     }
-    out
+    Differences {
+        differ: out,
+        explained,
+    }
 }
 
 /// spec 001 DEC-9: Lake's artifact cache names each part by the hash of its content
@@ -1186,8 +1213,8 @@ fn renamed_parts(
     reference: &BTreeMap<String, String>,
     slean: &BTreeMap<String, String>,
     store: &Path,
-    open: &dyn Fn(&[(&str, PathBuf)], &[(&str, PathBuf)]) -> Result<(), String>,
-) -> Vec<(String, String, Result<(), String>)> {
+    open: &dyn Fn(&[(&str, PathBuf)], &[(&str, PathBuf)]) -> crate::olean_store::ModuleVerdict,
+) -> Vec<(String, String, crate::olean_store::ModuleVerdict)> {
     const OLEAN: &[&str] = crate::olean_store::PARTS;
     const IR: &[&str] = &[".ir.sig", ".ir"];
     // The kind of a part: its chain's suffixes, and its place in them.
@@ -1233,7 +1260,9 @@ fn renamed_parts(
                     slean_olean::image::Image::open_chain(&paths).map_err(|e| e.to_string())?;
                 slean_ir::load::decode_module(&img).map_err(|e| e.to_string())
             };
-            read(&rc).and_then(|a| crate::ir_equiv::equivalent(&a, &read(&sc)?))
+            read(&rc)
+                .and_then(|a| crate::ir_equiv::equivalent(&a, &read(&sc)?))
+                .map(|()| None)
         };
         out.push((r.clone(), s.clone(), verdict));
     }
@@ -1970,6 +1999,7 @@ fn check_script(
         mode: Mode::Elab,
         status: Status::NotRun,
         detail: String::new(),
+        explained: None,
         decline_reason: None,
         reference_ok: Some(r.exit == Exit::Code(0)),
         reference_detail: String::new(),
@@ -2028,13 +2058,21 @@ fn check_script(
         // the same modules: spec 040 FR58).
         let store = ctx.work.join("olean-store");
         let mut diffs = artifact_differences_in(&r.artifacts, &s.artifacts, &store);
-        if diffs.iter().any(|d| d.ends_with(NOT_COMPARED)) {
+        if diffs.differ.iter().any(|d| d.ends_with(NOT_COMPARED)) {
             // A side ran before its parts were kept: both run again, once, keeping them.
             let r2 = run_script_once(ctx, reference, item, t, src_tree, true)?;
             let s2 = run_script_once(ctx, side, item, ts, src_tree, true)?;
             diffs = artifact_differences_in(&r2.artifacts, &s2.artifacts, &store);
         }
+        let Differences {
+            differ: diffs,
+            explained,
+        } = diffs;
         if diffs.is_empty() {
+            // spec 028 DEC-9: a module that differs only in explained ways passes, saying so.
+            if !explained.is_empty() {
+                res.explained = Some(explained.join("; "));
+            }
             Status::Pass
         } else {
             let n = diffs.len();
@@ -2107,6 +2145,7 @@ fn check_decls(ctx: &Ctx, item: &Item, t: &DeclsTask) -> Result<ItemResult, Stri
         mode: Mode::Decls,
         status: Status::NotRun,
         detail: String::new(),
+        explained: None,
         decline_reason: None,
         reference_ok: Some(true),
         reference_detail: String::new(),
@@ -2622,6 +2661,7 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
         mode: Mode::Elab,
         status: Status::NotRun,
         detail: String::new(),
+        explained: None,
         decline_reason: None,
         reference_ok: Some(ref_ok),
         reference_detail: String::new(),
@@ -2677,13 +2717,22 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
     {
         let store = ctx.work.join("olean-store");
         let mut diffs = artifact_differences_in(&r.artifacts, &s.artifacts, &store);
-        if diffs.iter().any(|d| d.ends_with(NOT_COMPARED)) {
+        if diffs.differ.iter().any(|d| d.ends_with(NOT_COMPARED)) {
             // spec 040 FR58: a side ran before its parts were kept: both run again, once.
             let r2 = run_cmd_side_with(ctx, item, t, false, true)?.0;
             let s2 = run_cmd_side_with(ctx, item, t, true, true)?.0;
             diffs = artifact_differences_in(&r2.artifacts, &s2.artifacts, &store);
         }
+        let Differences {
+            differ: diffs,
+            explained,
+        } = diffs;
         if diffs.is_empty() {
+            // spec 028 DEC-9: a command that succeeds, its modules differing only in explained
+            // ways, passes saying so.
+            if !explained.is_empty() && s.exit == Exit::Code(0) {
+                res.explained = Some(explained.join("; "));
+            }
             Status::Pass
         } else {
             let n = diffs.len();
@@ -2737,6 +2786,7 @@ fn check_oleans(ctx: &Ctx, item: &Item, t: &OleansTask) -> Result<ItemResult, St
         mode: Mode::Oleans,
         status: Status::NotRun,
         detail: String::new(),
+        explained: None,
         decline_reason: None,
         reference_ok: Some(true),
         reference_detail: String::new(),
@@ -2867,6 +2917,7 @@ pub fn check(ctx: &Ctx, item: &Item, sides: Option<&ScriptSides>) -> ItemResult 
         mode: item.mode(),
         status: Status::Error,
         detail: format!("oracle error: {e}"),
+        explained: None,
         decline_reason: None,
         reference_ok: None,
         reference_detail: String::new(),
@@ -3379,17 +3430,17 @@ mod tests {
         let (rp, sp) = (r.display().to_string(), s.display().to_string());
         let ra = collect_artifacts(&r, since, "", None);
         let sa = collect_artifacts(&s, since, "", Some((sp.as_bytes(), rp.as_bytes())));
-        assert!(artifact_differences(&ra, &sa).is_empty());
+        assert!(artifact_differences(&ra, &sa).differ.is_empty());
         // Without the substitution the same files differ, and a real difference still shows.
         let raw = collect_artifacts(&s, since, "", None);
         assert_eq!(
-            artifact_differences(&ra, &raw),
+            artifact_differences(&ra, &raw).differ,
             vec!["Main.olean: bytes differ"]
         );
         std::fs::write(s.join("Main.olean"), embed(&s) + "!").unwrap();
         let sa = collect_artifacts(&s, since, "", Some((sp.as_bytes(), rp.as_bytes())));
         assert_eq!(
-            artifact_differences(&ra, &sa),
+            artifact_differences(&ra, &sa).differ,
             vec!["Main.olean: bytes differ"]
         );
         let _ = std::fs::remove_dir_all(&dir);
@@ -3421,14 +3472,14 @@ mod tests {
         other.remove("Bar.olean");
         other.insert("Baz.olean".into(), "x".into());
         assert_eq!(
-            artifact_differences(&all, &other),
+            artifact_differences(&all, &other).differ,
             vec![
                 "Bar.olean: written by the reference only".to_string(),
                 "Foo.olean: bytes differ".to_string(),
                 "Baz.olean: written by slean only".to_string()
             ]
         );
-        assert!(artifact_differences(&all, &all).is_empty());
+        assert!(artifact_differences(&all, &all).differ.is_empty());
         // The slean tree's path, written into an output, reads as the reference tree's.
         std::fs::write(dir.join("Lint.olean"), b"x/runs/c/side-sln/t/Main.lean y").unwrap();
         let s = collect_artifacts(&dir, since, "Lint", Some((b"/side-sln/", b"/side-ref/")));
@@ -3489,9 +3540,13 @@ mod tests {
                 a.iter().map(|p| p.0.to_string()).collect::<Vec<_>>(),
                 b.len(),
             ));
-            Ok(())
+            Ok(None)
         };
-        assert!(artifact_differences_with(&r, &s, Some(&store), &same).is_empty());
+        assert!(
+            artifact_differences_with(&r, &s, Some(&store), &same)
+                .differ
+                .is_empty()
+        );
         {
             let seen = seen.lock().unwrap();
             assert_eq!(seen.len(), 1);
@@ -3499,7 +3554,7 @@ mod tests {
             assert_eq!(seen[0].1, 3);
         }
         let other = |_: &[(&str, PathBuf)], _: &[(&str, PathBuf)]| Err("decl x".to_string());
-        let d = artifact_differences_with(&r, &s, Some(&store), &other);
+        let d = artifact_differences_with(&r, &s, Some(&store), &other).differ;
         assert_eq!(d.len(), 1, "{d:?}");
         assert!(
             d[0].contains("written under other names") && d[0].ends_with("decl x"),
@@ -3508,7 +3563,7 @@ mod tests {
         // Two renamed parts of one kind on a side: no pairing.
         let mut two = s.clone();
         two.extend(chain("private, again"));
-        let d = artifact_differences_with(&r, &two, Some(&store), &same);
+        let d = artifact_differences_with(&r, &two, Some(&store), &same).differ;
         assert!(
             d.iter()
                 .any(|l| l.ends_with("written by the reference only")),
@@ -3524,7 +3579,7 @@ mod tests {
         // The chain's server part missing on slean's side: no pairing either.
         let mut cut = s.clone();
         cut.retain(|p, _| !p.ends_with(".olean.server"));
-        let d = artifact_differences_with(&r, &cut, Some(&store), &same);
+        let d = artifact_differences_with(&r, &cut, Some(&store), &same).differ;
         assert!(
             d.iter().any(|l| l.ends_with("written by slean only")),
             "{d:?}"

@@ -71,6 +71,8 @@ pub fn get(store: &Path, hash: &str) -> Option<PathBuf> {
 pub enum Verdict {
     /// The same module (`slean_olean::equiv`).
     Equivalent,
+    /// The same module but for explained differences (spec 028 DEC-9): what explains them.
+    Explained(String),
     /// Not the same module: the first difference.
     Different(String),
     /// A side's part is not in the store (a run collected before it, or a store elsewhere).
@@ -84,7 +86,7 @@ pub fn compare_modules(
     reference: &BTreeMap<String, String>,
     slean: &BTreeMap<String, String>,
     store: &Path,
-    open: &dyn Fn(&[(&str, PathBuf)], &[(&str, PathBuf)]) -> Result<(), String>,
+    open: &dyn Fn(&[(&str, PathBuf)], &[(&str, PathBuf)]) -> ModuleVerdict,
 ) -> BTreeMap<String, Verdict> {
     let mut modules = BTreeSet::new();
     for (path, hash) in slean {
@@ -112,7 +114,8 @@ pub fn compare_modules(
         }
         let verdict = match (parts(reference), parts(slean)) {
             (Some(r), Some(s)) => match open(&r, &s) {
-                Ok(()) => Verdict::Equivalent,
+                Ok(None) => Verdict::Equivalent,
+                Ok(Some(why)) => Verdict::Explained(why),
                 Err(e) => Verdict::Different(e),
             },
             _ => Verdict::Unknown,
@@ -136,10 +139,11 @@ fn ir_same(a: &slean_olean::image::Image, b: &slean_olean::image::Image) -> bool
 }
 
 /// Opens both sides' modules from their kept parts and checks them with `slean_olean::equiv`.
-pub fn equivalent_parts(
-    reference: &[(&str, PathBuf)],
-    slean: &[(&str, PathBuf)],
-) -> Result<(), String> {
+/// How two modules compare: the same (`Ok(None)`), the same but for explained differences
+/// (`Ok(Some(why))`, spec 028 DEC-9), or not (`Err`, the first difference).
+pub type ModuleVerdict = Result<Option<String>, String>;
+
+pub fn equivalent_parts(reference: &[(&str, PathBuf)], slean: &[(&str, PathBuf)]) -> ModuleVerdict {
     let tmp = std::env::temp_dir().join(format!(
         "slean-oracle-equiv-{}-{:?}",
         std::process::id(),
@@ -160,7 +164,7 @@ pub fn equivalent_parts(
     let verdict = open("reference", reference).and_then(|a| {
         let b = open("slean", slean)?;
         slean_olean::equiv::equivalent_with(&a, &b, &ir_same)
-            .map(|_| ())
+            .map(|e| e.explained())
             .map_err(|e| e.to_string())
     });
     let _ = std::fs::remove_dir_all(&tmp);
@@ -205,11 +209,19 @@ mod tests {
             ("lib/A.olean.server", "aa04"),
             ("lib/A.ilean", "i2"),
         ]);
-        let same = |_: &[(&str, PathBuf)], _: &[(&str, PathBuf)]| Ok(());
+        let same = |_: &[(&str, PathBuf)], _: &[(&str, PathBuf)]| Ok(None);
         let other = |_: &[(&str, PathBuf)], _: &[(&str, PathBuf)]| Err("decl x's type".to_string());
-        let d = crate::corpus::artifact_differences_with(&reference, &slean, Some(&st), &same);
+        let d =
+            crate::corpus::artifact_differences_with(&reference, &slean, Some(&st), &same).differ;
         assert_eq!(d, ["lib/A.ilean: bytes differ"]);
-        let d = crate::corpus::artifact_differences_with(&reference, &slean, Some(&st), &other);
+        // spec 028 DEC-9: an explained module is no difference, and its explanation is kept.
+        let explained =
+            |_: &[(&str, PathBuf)], _: &[(&str, PathBuf)]| Ok(Some("certificates".to_string()));
+        let e = crate::corpus::artifact_differences_with(&reference, &slean, Some(&st), &explained);
+        assert_eq!(e.differ, ["lib/A.ilean: bytes differ"]);
+        assert_eq!(e.explained, ["lib/A: certificates"]);
+        let d =
+            crate::corpus::artifact_differences_with(&reference, &slean, Some(&st), &other).differ;
         assert!(
             d.iter().any(|l| l.starts_with(
                 "lib/A.olean: bytes differ, and the module is not the reference's: decl x's type"
@@ -221,7 +233,8 @@ mod tests {
             ("lib/A.olean.server", "aa04"),
             ("lib/A.ilean", "i1"),
         ]);
-        let d = crate::corpus::artifact_differences_with(&reference, &unkept, Some(&st), &same);
+        let d =
+            crate::corpus::artifact_differences_with(&reference, &unkept, Some(&st), &same).differ;
         assert_eq!(d.len(), 2, "{d:?}");
         assert!(
             d.iter().all(|l| l.ends_with(crate::corpus::NOT_COMPARED)),
@@ -229,8 +242,32 @@ mod tests {
         );
         assert!(
             crate::corpus::artifact_differences_with(&reference, &reference, Some(&st), &other)
+                .differ
                 .is_empty()
         );
+    }
+
+    /// spec 028 DEC-9, spec 040 FR58: a module whose only difference is a bv_decide certificate's
+    /// literal is explained (the explanation names it), and a module with any other change, also
+    /// next to that one, still differs (slean-olean's tests/data/equiv/Cert.lean.txt).
+    #[test]
+    fn certificate_literals_are_explained_other_changes_still_differ() {
+        let data =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../slean-olean/tests/data/equiv");
+        let part = |name: &str| vec![(".olean", data.join(name))];
+        let v = equivalent_parts(&part("cert_a.olean"), &part("cert_b.olean"));
+        assert!(
+            matches!(&v, Ok(Some(why)) if why.contains("t._cert_def_1_2") && why.contains("DEC-9")),
+            "{v:?}"
+        );
+        assert_eq!(
+            equivalent_parts(&part("cert_a.olean"), &part("cert_a.olean")),
+            Ok(None)
+        );
+        for other in ["cert_other.olean", "cert_both.olean", "cert_type.olean"] {
+            let v = equivalent_parts(&part("cert_a.olean"), &part(other));
+            assert!(v.is_err(), "{other}: {v:?}");
+        }
     }
 
     /// spec 040 FR58: the kept parts of a module open as one (positive control: a stock module
@@ -249,6 +286,6 @@ mod tests {
         if parts.is_empty() {
             return;
         }
-        assert_eq!(equivalent_parts(&parts, &parts), Ok(()));
+        assert_eq!(equivalent_parts(&parts, &parts), Ok(None));
     }
 }

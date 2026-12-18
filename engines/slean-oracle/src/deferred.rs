@@ -97,6 +97,7 @@ mod tests {
             mode: Mode::Elab,
             status,
             detail: detail.into(),
+            explained: None,
             decline_reason: None,
             reference_ok: Some(true),
             reference_detail: String::new(),

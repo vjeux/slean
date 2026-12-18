@@ -869,6 +869,7 @@ pub fn check(ctx: &Ctx, item: &Item, t: &EditsTask) -> Result<ItemResult, String
         mode: Mode::Edits,
         status: Status::NotRun,
         detail: String::new(),
+        explained: None,
         decline_reason: None,
         reference_ok: Some(r.ok),
         reference_detail: if r.ok {

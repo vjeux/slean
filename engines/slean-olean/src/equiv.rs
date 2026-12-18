@@ -13,6 +13,15 @@ use rustc_hash::{FxHashMap, FxHashSet};
 /// `ConstantInfo.thmInfo`'s constructor index (src/Lean/Declaration.lean).
 const THM_INFO: u8 = 2;
 
+/// `ConstantInfo.defnInfo`'s constructor index.
+const DEFN_INFO: u8 = 1;
+
+/// `Expr.lit`'s constructor index (src/Lean/Expr.lean).
+const EXPR_LIT: u8 = 9;
+
+/// `Literal.strVal`'s constructor index.
+const STR_VAL: u8 = 1;
+
 /// The name of the extension whose entries are each theorem's axioms.
 const EXPORTED_AXIOMS: &str = "_private.Lean.Util.CollectAxioms.0.Lean.exportedAxiomsExt";
 
@@ -70,6 +79,89 @@ pub struct Equivalence {
     /// the caller compares) whose entries are the reference's only up to a consistent renaming of
     /// their `_uniq.<N>` names.
     pub uniq_renamed: Vec<String>,
+    /// spec 028 DEC-9: the `bv_decide` LRAT certificates (`<theorem>._cert_def_<n>`, a definition
+    /// of a `String` literal) whose literal differs, all else the reference's: CaDiCaL breaks its
+    /// ties as the C++ standard library it is built with does (DIFFERENCES.md, "`bv_decide`
+    /// certificates on Linux"). Each proof was checked when its module was built.
+    pub certificates_differ: Vec<String>,
+}
+
+impl Equivalence {
+    /// The differences that are explained ones (spec 028 DEC-9), for a verdict to name, if any.
+    pub fn explained(&self) -> Option<String> {
+        (!self.certificates_differ.is_empty()).then(|| {
+            format!(
+                "bv_decide certificates {} differ by CaDiCaL's standard-library tie-breaks (DIFFERENCES.md \"`bv_decide` certificates on Linux\", spec 028 DEC-9)",
+                self.certificates_differ.join(", ")
+            )
+        })
+    }
+}
+
+/// spec 028 DEC-9: whether `name` is a `bv_decide` LRAT certificate's, `<theorem>._cert_def_<n>`
+/// (`Lean.Elab.Term.mkAuxName `_cert_def` in `TacticContext.new`: digits and underscores).
+fn is_certificate(name: &str) -> bool {
+    const AUX: &str = "._cert_def_";
+    name.rfind(AUX).is_some_and(|i| {
+        let n = &name[i + AUX.len()..];
+        !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit() || b == b'_')
+    })
+}
+
+/// spec 028 DEC-9: the certificate literals found to differ (the reference's text, slean's), which
+/// stand for each other wherever the module holds them: bv_decide `addAndCompile`s each
+/// certificate, so its compiled declarations carry the literal too.
+type Certificates = std::rc::Rc<Vec<(String, String)>>;
+
+/// spec 028 DEC-9: the two literals of certificate declarations that differ only in them: both
+/// definitions with the same name, universe parameters, type, hints, safety and `all`, and a
+/// string literal for value on each side (`None`: they differ otherwise).
+fn certificate_literals(
+    cmp: &mut Cmp<'_>,
+    cx: crate::image::Obj<'_>,
+    cy: crate::image::Obj<'_>,
+) -> Result<Option<(String, String)>> {
+    if cx.tag() != DEFN_INFO || cy.tag() != DEFN_INFO {
+        return Ok(None);
+    }
+    let (a, b) = (cmp.a, cmp.b);
+    // `DefinitionVal`: `toConstantVal`, `value`, `hints`, `all`, and `safety` among the scalars.
+    let (dx, dy) = (
+        a.ctor(cx.field(0)?, "DefinitionVal")?,
+        b.ctor(cy.field(0)?, "DefinitionVal")?,
+    );
+    if dx.num_objs() != 4 || dy.num_objs() != 4 || dx.scalar_u8(0)? != dy.scalar_u8(0)? {
+        return Ok(None);
+    }
+    for i in [0, 2, 3] {
+        if !cmp.same(dx.field(i)?, dy.field(i)?)? {
+            return Ok(None);
+        }
+    }
+    // `Expr.lit (.strVal s)`: `s`.
+    let string_literal = |img: &Image, e: Ptr| -> Result<Option<String>> {
+        if e.is_scalar() {
+            return Ok(None);
+        }
+        let e = img.obj(e)?;
+        if !e.is_ctor() || e.tag() != EXPR_LIT {
+            return Ok(None);
+        }
+        let l = e.field(0)?;
+        if l.is_scalar() || !img.obj(l)?.is_ctor() || img.obj(l)?.tag() != STR_VAL {
+            return Ok(None);
+        }
+        Ok(Some(img.str(img.obj(l)?.field(0)?)?.to_string()))
+    };
+    Ok(
+        match (
+            string_literal(a, dx.field(1)?)?,
+            string_literal(b, dy.field(1)?)?,
+        ) {
+            (Some(x), Some(y)) => Some((x, y)),
+            _ => None,
+        },
+    )
 }
 
 /// Whether the first image (the reference's module) and the second (slean's) hold the same
@@ -93,7 +185,9 @@ pub fn equivalent_with(
         b: slean,
         equal: FxHashSet::default(),
         uniq: None,
+        certificates: Certificates::default(),
     };
+    let mut certificates = Vec::new();
     let mut out = Equivalence::default();
     let differ = |what: String| corrupt(format!("the modules differ: {what}"));
     if a.is_module != b.is_module || a.imports.len() != b.imports.len() {
@@ -170,9 +264,20 @@ pub fn equivalent_with(
                 out.proofs_differ.push(name);
             }
         } else if !cmp.same(x, y)? {
-            return Err(differ(format!("declaration {name}")));
+            match is_certificate(&name)
+                .then(|| certificate_literals(&mut cmp, cx, cy))
+                .transpose()?
+                .flatten()
+            {
+                Some(literals) => {
+                    certificates.push(literals);
+                    out.certificates_differ.push(name);
+                }
+                None => return Err(differ(format!("declaration {name}"))),
+            }
         }
     }
+    cmp.certificates = Certificates::new(certificates);
     if a.entries.len() != b.entries.len() {
         return Err(differ("their extensions".into()));
     }
@@ -205,7 +310,7 @@ pub fn equivalent_with(
             _ => None,
         };
         if let Some(how) = renamed {
-            if !same_up_to_uniq(reference, slean, ex, ey, how)? {
+            if !same_up_to_uniq(reference, slean, ex, ey, how, &cmp.certificates)? {
                 return Err(differ(format!("the entries of {ext}")));
             }
             out.uniq_renamed.push(ext);
@@ -219,7 +324,7 @@ pub fn equivalent_with(
             fewer_axioms(&mut cmp, ex, ey, &mut out)?;
             continue;
         }
-        if !same_up_to_renaming(reference, slean, ex, ey)? {
+        if !same_up_to_renaming(reference, slean, ex, ey, &cmp.certificates)? {
             return Err(differ(format!("the entries of {ext}")));
         }
         out.uniq_renamed.push(ext);
@@ -231,11 +336,18 @@ pub fn equivalent_with(
 /// their `_uniq.<N>` names, their `PersistentHashMap`s compared as maps and a cached hash in an
 /// object's first scalar word where a renamed name below it explains it (an Aesop rule set's rules
 /// named by fresh names, Mathlib's `measurability`; Verso docstrings' local contexts).
-fn same_up_to_renaming(a: &Image, b: &Image, ex: Ptr, ey: Ptr) -> Result<bool> {
+fn same_up_to_renaming(
+    a: &Image,
+    b: &Image,
+    ex: Ptr,
+    ey: Ptr,
+    certificates: &Certificates,
+) -> Result<bool> {
     Cmp {
         a,
         b,
         equal: FxHashSet::default(),
+        certificates: certificates.clone(),
         uniq: Some(Uniq {
             maps: true,
             ..Uniq::default()
@@ -276,7 +388,14 @@ fn fewer_axioms(cmp: &mut Cmp<'_>, ex: Ptr, ey: Ptr, out: &mut Equivalence) -> R
 /// spec 001 DEC-9: [`UNIQ_RENAMED`]'s and [`MCTX_RENAMED`]'s entries, the reference's and slean's,
 /// compared one by one, each up to its own consistent renaming of `_uniq.<N>` names (a renaming
 /// merging two names or splitting one is no renaming: the entries differ).
-fn same_up_to_uniq(a: &Image, b: &Image, ex: Ptr, ey: Ptr, how: Renamed) -> Result<bool> {
+fn same_up_to_uniq(
+    a: &Image,
+    b: &Image,
+    ex: Ptr,
+    ey: Ptr,
+    how: Renamed,
+    certificates: &Certificates,
+) -> Result<bool> {
     let xs: Vec<Ptr> = a.array(ex)?.collect();
     let ys: Vec<Ptr> = b.array(ey)?.collect();
     if xs.len() != ys.len() {
@@ -287,6 +406,7 @@ fn same_up_to_uniq(a: &Image, b: &Image, ex: Ptr, ey: Ptr, how: Renamed) -> Resu
             a,
             b,
             equal: FxHashSet::default(),
+            certificates: certificates.clone(),
             uniq: Some(Uniq {
                 wide: how == Renamed::Wide,
                 maps: how == Renamed::Mctx,
@@ -970,6 +1090,8 @@ struct Cmp<'a> {
     /// spec 001 DEC-9: with a renaming, two `_uniq.<N>` names are the same when the renaming maps
     /// one to the other (extending it when neither is mapped yet).
     uniq: Option<Uniq>,
+    /// spec 028 DEC-9: the certificate literals that stand for each other.
+    certificates: Certificates,
 }
 
 impl Cmp<'_> {
@@ -1082,6 +1204,10 @@ impl Cmp<'_> {
                     }
                 } else if let (Ok(sx), Ok(sy)) = (ox.str(), oy.str()) {
                     sx == sy
+                        || self
+                            .certificates
+                            .iter()
+                            .any(|(a, b)| a.as_str() == sx && b.as_str() == sy)
                 } else if let (Ok(sx), Ok(sy)) = (ox.sarray(), oy.sarray()) {
                     sx == sy
                 } else if let (Ok(mx), Ok(my)) = (ox.mpz_limbs(), oy.mpz_limbs()) {
@@ -1325,6 +1451,28 @@ mod tests {
     /// (stock.olean) and by slean with omega's case-split pruning (spec 001 DEC-7, since deleted),
     /// whose pruned proof uses fewer hypotheses (slean.olean: `disj._proof_1_1` has fewer binders); def2.olean is Lean's for the same
     /// file with `d := 2`.
+    /// spec 028 DEC-9: a `bv_decide` certificate whose literal differs, all else the reference's,
+    /// is an explained difference (tests/data/equiv/Cert.lean.txt); any other change in the same
+    /// module, or a certificate whose type differs, is still a difference.
+    #[test]
+    fn certificate_literals_are_explained_differences() {
+        let (a, b) = (open("cert_a.olean"), open("cert_b.olean"));
+        let e = equivalent(&a, &b).unwrap();
+        assert_eq!(e.certificates_differ, ["t._cert_def_1_2"]);
+        assert!(e.explained().unwrap().contains("t._cert_def_1_2"));
+        assert_eq!(equivalent(&a, &a).unwrap().explained(), None);
+        for other in ["cert_other.olean", "cert_both.olean"] {
+            let err = equivalent(&a, &open(other)).unwrap_err().to_string();
+            assert!(err.contains("declaration t"), "{other}: {err}");
+        }
+        let err = equivalent(&a, &open("cert_type.olean"))
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("the modules differ"), "{err}");
+        assert!(is_certificate("incRefHugeMt_spec._cert_def_1_74"));
+        assert!(!is_certificate("t._cert_def_x") && !is_certificate("t._cert_def_"));
+    }
+
     fn open(name: &str) -> Image {
         let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("tests/data/equiv")
@@ -1883,7 +2031,15 @@ mod tests {
     fn metavariable_contexts_compare_up_to_renaming() {
         let reference = mctx_entries(100, false, Change::Nothing);
         let same = |img: &Image, how: Renamed| {
-            same_up_to_uniq(&reference, img, reference.root(), img.root(), how).unwrap()
+            same_up_to_uniq(
+                &reference,
+                img,
+                reference.root(),
+                img.root(),
+                how,
+                &Certificates::default(),
+            )
+            .unwrap()
         };
         assert!(same(
             &mctx_entries(40, true, Change::Nothing),
@@ -1953,7 +2109,15 @@ mod tests {
         let base = jp_decl(&ps, &[20, 21, 22, 23]);
         let same = |params: [usize; 4], args: [u64; 4]| {
             let img = jp_decl(&params.map(|i| ps[i]), &args);
-            same_up_to_uniq(&base, &img, base.root(), img.root(), Renamed::Lcnf).unwrap()
+            same_up_to_uniq(
+                &base,
+                &img,
+                base.root(),
+                img.root(),
+                Renamed::Lcnf,
+                &Certificates::default(),
+            )
+            .unwrap()
         };
         assert!(same([0, 1, 2, 3], [20, 21, 22, 23]));
         assert!(same([3, 2, 1, 0], [23, 22, 21, 20]));
@@ -1997,7 +2161,14 @@ mod tests {
         let base = rule_entries(&[(100, h(100), 6), (101, h(101), 6)]);
         let same = |rules: &[(u64, u64, u8)]| {
             let img = rule_entries(rules);
-            same_up_to_renaming(&base, &img, base.root(), img.root()).unwrap()
+            same_up_to_renaming(
+                &base,
+                &img,
+                base.root(),
+                img.root(),
+                &Certificates::default(),
+            )
+            .unwrap()
         };
         assert!(same(&[(100, h(100), 6), (101, h(101), 6)]));
         assert!(same(&[(40, h(40), 6), (41, h(41), 6)]));

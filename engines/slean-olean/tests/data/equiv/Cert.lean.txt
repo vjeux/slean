@@ -1,0 +1,7 @@
+/-! A bv_decide certificate's shape (spec 028 DEC-9): `<theorem>._cert_def_<n>`, a `String` literal. -/
+def t : Nat := 0
+def t._cert_def_1_2 : String := "1 2 0\n"
+-- Compiled by Lean v4.37.0 (`lean -o`): cert_a.olean as above; cert_b.olean with the literal
+-- "3 4 0\n" (a certificate that differs, as CaDiCaL's tie-breaks make it); cert_other.olean with
+-- `t := 1` (another declaration differs); cert_both.olean with both changes; cert_type.olean with
+-- `def t._cert_def_1_2 : Nat := 12` (the certificate's type differs).

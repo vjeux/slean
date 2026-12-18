@@ -275,6 +275,7 @@ fn not_run(item: &corpus::Item, why: &str) -> corpus::ItemResult {
         mode: item.mode(),
         status: corpus::Status::NotRun,
         detail: why.to_string(),
+        explained: None,
         decline_reason: None,
         reference_ok: None,
         reference_detail: String::new(),

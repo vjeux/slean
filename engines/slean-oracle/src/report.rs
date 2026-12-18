@@ -182,6 +182,26 @@ impl Report {
                 let _ = writeln!(s, "- {}: {}", r.id, indent(&r.reference_detail));
             }
         }
+        // spec 028 DEC-9: the passing items whose differences DIFFERENCES.md explains, named.
+        let explained: Vec<&ItemResult> = self
+            .results
+            .iter()
+            .filter(|r| r.status == Status::Pass && r.explained.is_some())
+            .collect();
+        if !explained.is_empty() {
+            let _ = writeln!(
+                s,
+                "\n{} item(s) pass with explained differences:",
+                explained.len()
+            );
+            for r in explained.iter().take(details) {
+                let why = r.explained.as_deref().unwrap_or_default();
+                let _ = writeln!(s, "- {}: pass (explained: {})", r.id, indent(why));
+            }
+            if explained.len() > details {
+                let _ = writeln!(s, "  … and {} more", explained.len() - details);
+            }
+        }
         for st in [Status::Fail, Status::Error, Status::Timeout] {
             let bad: Vec<&ItemResult> = self.results.iter().filter(|r| r.status == st).collect();
             if bad.is_empty() {
@@ -279,6 +299,34 @@ mod tests {
             "reference_ok": true,
         }))
         .unwrap()
+    }
+
+    /// spec 028 DEC-9: a passing item's explained differences are named as such ("pass
+    /// (explained: …)"), and a strict run stays green on it.
+    #[test]
+    fn explained_passes_are_named() {
+        let mut explained = item("tests/verif", Status::Pass);
+        explained.explained = Some("Verif/runtime/RC: bv_decide certificates …".into());
+        let r = Report {
+            corpus: "lean-tests".into(),
+            started: 0,
+            wall_s: 0.0,
+            reference: String::new(),
+            slean: None,
+            cache: vec![],
+            notes: vec![],
+            results: vec![item("A", Status::Pass), explained],
+        };
+        let s = r.summary(10);
+        assert!(
+            s.contains("1 item(s) pass with explained differences:"),
+            "{s}"
+        );
+        assert!(
+            s.contains("- tests/verif: pass (explained: Verif/runtime/RC: bv_decide certificates"),
+            "{s}"
+        );
+        assert!(r.strict_verdict().is_ok());
     }
 
     /// spec 040 FR20: under `--strict`, a single item that does not pass turns the run red (a
