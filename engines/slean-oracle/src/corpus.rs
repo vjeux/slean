@@ -2039,9 +2039,16 @@ fn check_script(
             _ => String::new(),
         };
         match kernel {
+            crate::normalize::KernelComparison::KernelCounters => {
+                res.detail = format!(
+                    "the kernel's diagnostics counters differ (spec 040 FR45, spec 001 DEC-6; - reference, + slean):\n{diff}"
+                );
+                Status::Pass
+            }
             crate::normalize::KernelComparison::KernelWording => {
                 res.detail = format!(
-                    "the kernel's error wording differs, rejecting at the same positions (spec 040 FR45; - reference, + slean):\n{diff}"
+                    "{} (spec 040 FR45; - reference, + slean):\n{diff}",
+                    crate::normalize::KERNEL_WORDING
                 );
                 Status::Pass
             }
@@ -2675,16 +2682,23 @@ fn check_cmd(ctx: &Ctx, item: &Item, t: &CmdTask) -> Result<ItemResult, String> 
             );
             Status::Fail
         }
-    } else if s.setup_error.is_none()
-        && r.setup_error.is_none()
-        && s.exit == r.exit
-        && crate::normalize::kernel_comparison(&r.output, &s.output)
-            == crate::normalize::KernelComparison::KernelWording
+    } else if let Some(why) =
+        (s.setup_error.is_none() && r.setup_error.is_none() && s.exit == r.exit)
+            .then(|| crate::normalize::kernel_comparison(&r.output, &s.output))
+            .and_then(|k| match k {
+                crate::normalize::KernelComparison::KernelCounters => {
+                    Some("the kernel's diagnostics counters differ")
+                }
+                crate::normalize::KernelComparison::KernelWording => {
+                    Some(crate::normalize::KERNEL_WORDING)
+                }
+                _ => None,
+            })
     {
         // spec 040 FR45 (spec 001 FR4, DEC-6): the kernel's error wording and its `diagnostics`
         // counters don't fail a test, as they don't fail one of Lean's suite.
         res.detail = format!(
-            "the kernel's error wording or its diagnostics counters differ (spec 040 FR45; - reference, + slean):\n{}",
+            "{why} (spec 040 FR45; - reference, + slean):\n{}",
             crate::normalize::line_diff(&r.output, &s.output, 60)
         );
         Status::Pass
