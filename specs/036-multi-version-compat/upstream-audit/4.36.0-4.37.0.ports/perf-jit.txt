@@ -6,6 +6,7 @@
 # a line, sorted by declaration: re-ported (name the commit), or checked to compute as before (say
 # why). Drafted with `cargo xtask port-drift --blame f36a5fe7a`, every NOT TOUCHED line checked by
 # hand. Grind's front end (Elab.Tactic.Grind) is in pj-437-elab.txt.
+Lean.Doc.lean  # re-ported in 0690bfc8f (its only v4.37 change: the code block's command loop starts from `{ pos, recovering := false, leadingStartPos? := none }`, v4.36's `hasLeading := false`)
 Lean.Grind.CommRing.Expr.toPolyC  # computes as before: its own text is unchanged; v4.37 only adds noncomputable kernel-reduction twins (`Poly.mulC_k`, `combineC_k`, …) and theorems next to the `mulC` it calls
 Lean.Grind.CommRing.Expr.toPolyC.go  # computes as before: its own text is unchanged; v4.37 only adds noncomputable kernel-reduction twins (`Poly.mulC_k`, `combineC_k`, …) and theorems next to the `mulC` it calls
 Lean.Grind.CommRing.Mon.findSimp?  # re-ported in db3bef2af (Grind CommRing (v4.37 port): findSimp?, simpM?, casts, characteristic 1,)
@@ -147,6 +148,10 @@ Lean.Meta.rwMatcher  # re-ported in f4d85252c (slean-lean (Meta.Match.Rewrite, M
 Lean.ParametricAttribute.getParamFromExt?  # computes as before: v4.37's `findByName? entries decl` is the same first-match linear search as 4.36's `entries.find? (·.1 == decl)`
 Lean.Parser.Tactic.grind  # computes as before: only its comments changed in 4.37.0
 Lean.Parser.Tactic.grindParam  # re-ported in ece586500 (v4.37: `grindErase <|> grindLemmaMin <|> atomic(anchor) <|> grindLemma`)
+Lean.Parser.Term.doReturn  # re-ported in cffa376d3 (`return`'s term may start on a later line, right of `return`: `checkColGt` for v4.36's `checkLineEq`; the regenerated formatter and parenthesizer call `checkColGt`'s; v4.37's doc string)
+Lean.Parser.Term.termReturn  # re-ported in cffa376d3 (`return`'s term may start on a later line, right of `return`: `checkColGt` for v4.36's `checkLineEq`; the regenerated formatter and parenthesizer call `checkColGt`'s)
+Lean.Parser.parseCommand  # re-ported in 0690bfc8f (an empty header's `leadingStartPos?` anchors the first command's leading whitespace through `setLeadingStart`; returns `leadingStartPos? := none`)
+Lean.Parser.parseHeader  # re-ported in 7d14e2daf (`startPos`, `setLeadingStart`) and 0690bfc8f (returns `leadingStartPos? := if isLeadingSet then none else some startPos`)
 Lean.TagAttribute.hasTag  # computes as before: v4.37's `containsSortedName entries decl` is `entries.binSearchContains decl Name.quickLt` (its docstring), 4.36's call
 Lean.findOLean  # re-ported in d5e363856 (the root cache keeps a fresh heap copy of the package name, v4.37's Runtime.deepCopy pkg)
 Lean.getReducibilityStatusCore  # computes as before: v4.37's findSortedByName? is the same binary search by Name.quickCmp as the port's, over entries exported sorted by Name.quickLt
