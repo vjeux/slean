@@ -361,6 +361,13 @@ pub struct Ctx {
     /// `--keep-outputs`: each compiled module's output files are copied under
     /// `<dir>/<module>/<side>/` (spec 040 FR22).
     pub keep_outputs: Option<PathBuf>,
+    /// spec 040 FR86: the slean side of the module corpora runs its modules in `lean
+    /// --lake-worker` processes (`--lake-workers`), else each in a `lean` of its own.
+    pub lake_workers: bool,
+    /// spec 040 FR87: the items that did not pass in the corpus's latest report run first.
+    pub failed_first: bool,
+    /// spec 040 FR87: after an item fails, errs or times out, no other item starts.
+    pub fail_fast: bool,
     /// `--olean-leanchecker` (spec 040 FR51): olean-check items run slean's own `leanchecker
     /// --fresh <root>` and compare its exit code and output with the reference's, instead of
     /// `slean check --olean` (spec 001 FR8: the same CLI on both sides).
@@ -432,6 +439,9 @@ impl Ctx {
             slean_tc: std::sync::OnceLock::new(),
             item_logs: None,
             keep_outputs: None,
+            lake_workers: false,
+            failed_first: false,
+            fail_fast: false,
             olean_leanchecker: false,
         };
         ctx.load_file_hashes();

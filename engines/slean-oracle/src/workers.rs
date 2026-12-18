@@ -1,0 +1,548 @@
+//! spec 040 FR86: the slean side of the module corpora (`mathlib-modules`, `lean-modules`) runs its
+//! modules in `lean --lake-worker` processes (spec 031 FR66: what slean's `lake build` runs its
+//! modules in), long-lived processes that keep what earlier runs imported, instead of a new `lean`
+//! per module. Every Mathlib module has an import set of its own, so a new process maps and
+//! faults in thousands of region files again (Dec 17: the slean side's system time was 10.7× the
+//! reference's, 40,232 s against 3,758 s over the 8,713 modules; one module imported cold took
+//! 2.2 s, 2.15 s of it in the kernel, and 1.3 s with its imports in memory). A module's command line
+//! goes to an idle worker of the same program, environment and directory as one JSON line (the
+//! protocol of slean-driver's lake_worker.rs), and its exit code and output come back. A worker
+//! that declines the module (a plugin, a process-wide option), dies, answers what is no answer, or
+//! outlives the module's timeout or memory cap leaves the module to a `lean` of its own, as
+//! before: the caller runs it.
+
+use crate::process::{Exit, Outcome, Spec, Usage};
+use std::ffi::OsString;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::{Condvar, Mutex, mpsc};
+use std::time::{Duration, Instant};
+
+/// How long a new worker may take to say it is `ready`.
+const READY_TIMEOUT: Duration = Duration::from_secs(120);
+
+struct Worker {
+    child: Child,
+    stdin: Option<ChildStdin>,
+    stdout: BufReader<ChildStdout>,
+    pid: i32,
+}
+
+impl Worker {
+    /// Ends a worker that may be stuck: its process group killed.
+    fn kill(mut self) {
+        crate::process::kill_group(self.pid);
+        let _ = self.child.wait();
+        crate::process::forget_running(self.pid);
+    }
+
+    /// Ends a worker between requests: its input closed (it ends at the end of it), then waited
+    /// for, or killed when it does not end within a few seconds.
+    fn finish(mut self) {
+        drop(self.stdin.take());
+        let until = Instant::now() + Duration::from_secs(10);
+        while Instant::now() < until {
+            if let Ok(Some(_)) = self.child.try_wait() {
+                crate::process::forget_running(self.pid);
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        self.kill();
+    }
+}
+
+type Env = Vec<(OsString, Option<OsString>)>;
+
+struct Pool {
+    /// The program, environment and directory the workers run with: the first request's.
+    with: Option<(PathBuf, Env, PathBuf)>,
+    idle: Vec<Worker>,
+    started: usize,
+    next_id: u64,
+    /// A worker failed to start (a `lean` without `--lake-worker`): none are tried again.
+    unavailable: bool,
+}
+
+static POOL: Mutex<Pool> = Mutex::new(Pool {
+    with: None,
+    idle: Vec::new(),
+    started: 0,
+    next_id: 0,
+    unavailable: false,
+});
+static IDLE: Condvar = Condvar::new();
+
+/// The memory (MiB) past which a worker retires after its run (`lean --lake-worker <MiB>`): half
+/// of the memory available now shared by `workers`, between 1.5 and 6 GiB (a Mathlib module's
+/// run peaks at 1.1 GiB at the median, 2.8 GiB at most, Dec 17).
+pub fn budget_mib(workers: usize) -> u64 {
+    let avail = std::fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|t| meminfo_kib(&t, "MemAvailable:"))
+        .map_or(u64::MAX, |k| k / 1024);
+    (avail / 2 / workers.max(1) as u64).clamp(1536, 6144)
+}
+
+/// A `/proc/meminfo` field, in KiB.
+fn meminfo_kib(text: &str, field: &str) -> Option<u64> {
+    text.lines()
+        .find_map(|l| l.strip_prefix(field))?
+        .trim()
+        .trim_end_matches("kB")
+        .trim()
+        .parse()
+        .ok()
+}
+
+/// Runs `spec` in a worker (at most `limit` of them, retiring past `budget_mib`), its standard
+/// output written to `out` and its error to `err`, as [`crate::process::run_split`] would; `None`
+/// when no worker ran it (declined, broken, timed out, or a spec a worker cannot run: `perf`, a
+/// stack limit, a private `/etc/hosts`): the caller runs it in a process of its own. The worker's
+/// own messages go to `log`.
+pub fn run(
+    spec: &Spec,
+    out: &Path,
+    err: &Path,
+    limit: usize,
+    budget_mib: u64,
+    log: &Path,
+) -> Option<Result<Outcome, String>> {
+    if spec.perf || spec.stack_limit.is_some() || spec.hosts_file.is_some() {
+        return None;
+    }
+    if crate::process::deadline().is_some_and(|d| Instant::now() >= d) {
+        return None;
+    }
+    let (worker, id) = checkout(spec, limit, budget_mib, log)?;
+    let args: Vec<String> = spec
+        .args
+        .iter()
+        .map(|a| a.to_string_lossy().to_string())
+        .collect();
+    let req = request(id, &args, &spec.cwd.to_string_lossy());
+    let timeout = match crate::process::deadline() {
+        Some(d) => spec
+            .timeout
+            .min(d.saturating_duration_since(Instant::now())),
+        None => spec.timeout,
+    };
+    match exchange(worker, &req, id, timeout, spec.max_rss_kb) {
+        Done::Ran {
+            worker,
+            exit,
+            stdout,
+            stderr,
+            retire,
+            usage,
+        } => {
+            let wrote = std::fs::write(out, &stdout)
+                .and_then(|()| std::fs::write(err, &stderr))
+                .map_err(|e| format!("{}: {e}", out.display()));
+            if retire {
+                worker.finish();
+                lost();
+            } else {
+                checkin(worker);
+            }
+            Some(wrote.map(|()| Outcome {
+                exit: Exit::Code(exit),
+                usage,
+            }))
+        }
+        Done::Declined(worker) => {
+            checkin(worker);
+            None
+        }
+        Done::Lost => {
+            lost();
+            None
+        }
+    }
+}
+
+fn checkout(spec: &Spec, limit: usize, budget_mib: u64, log: &Path) -> Option<(Worker, u64)> {
+    let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
+    if pool.unavailable {
+        return None;
+    }
+    let with = (spec.program.clone(), spec.env.clone(), spec.cwd.clone());
+    match &pool.with {
+        Some(w) if *w != with => return None,
+        Some(_) => {}
+        None => pool.with = Some(with),
+    }
+    loop {
+        pool.next_id += 1;
+        let id = pool.next_id;
+        if let Some(w) = pool.idle.pop() {
+            return Some((w, id));
+        }
+        if pool.started < limit.max(1) {
+            pool.started += 1;
+            drop(pool);
+            return match start(spec, budget_mib, log) {
+                Some(w) => Some((w, id)),
+                None => {
+                    let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
+                    pool.unavailable = true;
+                    pool.started = pool.started.saturating_sub(1);
+                    IDLE.notify_all();
+                    None
+                }
+            };
+        }
+        pool = IDLE.wait(pool).unwrap_or_else(|e| e.into_inner());
+    }
+}
+
+fn checkin(w: Worker) {
+    let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
+    pool.idle.push(w);
+    IDLE.notify_one();
+}
+
+fn lost() {
+    let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
+    pool.started = pool.started.saturating_sub(1);
+    IDLE.notify_one();
+}
+
+/// Ends every idle worker (the end of a corpus run): none outlives the run that started it.
+pub fn shutdown() {
+    let idle = {
+        let mut pool = POOL.lock().unwrap_or_else(|e| e.into_inner());
+        pool.started = pool.started.saturating_sub(pool.idle.len());
+        std::mem::take(&mut pool.idle)
+    };
+    for w in idle {
+        w.finish();
+    }
+}
+
+/// Starts `lean --lake-worker <MiB>` with the spec's program, environment and directory, through
+/// the exec helper (spec 040 FR57: it dies with the oracle), and waits for its `ready`.
+fn start(spec: &Spec, budget_mib: u64, log: &Path) -> Option<Worker> {
+    let budget = budget_mib.to_string();
+    let mut cmd = if crate::process::helper_ready() {
+        let mut c = Command::new(crate::process::self_exe().ok()?);
+        c.arg(crate::process::EXEC_HELPER)
+            .arg("--die-with")
+            .arg(std::process::id().to_string())
+            .arg("--")
+            .arg(&spec.program);
+        c
+    } else {
+        Command::new(&spec.program)
+    };
+    cmd.arg("--lake-worker")
+        .arg(&budget)
+        .current_dir(&spec.cwd)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped());
+    if let Some(dir) = log.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    cmd.stderr(
+        std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(log)
+            .map(Stdio::from)
+            .unwrap_or_else(|_| Stdio::null()),
+    );
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
+    for (k, v) in &spec.env {
+        match v {
+            Some(v) => cmd.env(k, v),
+            None => cmd.env_remove(k),
+        };
+    }
+    let mut child = cmd.spawn().ok()?;
+    let pid = child.id() as i32;
+    crate::process::note_running(pid);
+    let stdin = child.stdin.take();
+    let stdout = child.stdout.take().map(BufReader::new);
+    let (Some(stdin), Some(mut stdout)) = (stdin, stdout) else {
+        crate::process::kill_group(pid);
+        let _ = child.wait();
+        crate::process::forget_running(pid);
+        return None;
+    };
+    // The `ready` line, within READY_TIMEOUT (a watchdog kills the worker otherwise).
+    let (tx, rx) = mpsc::channel::<()>();
+    let watchdog = std::thread::spawn(move || {
+        if rx.recv_timeout(READY_TIMEOUT).is_err() {
+            crate::process::kill_group(pid);
+        }
+    });
+    let mut ready = String::new();
+    let ok = matches!(stdout.read_line(&mut ready), Ok(n) if n > 0) && ready.trim_end() == "ready";
+    let _ = tx.send(());
+    let _ = watchdog.join();
+    let w = Worker {
+        child,
+        stdin: Some(stdin),
+        stdout,
+        pid,
+    };
+    if !ok {
+        w.kill();
+        return None;
+    }
+    Some(w)
+}
+
+/// A request line of slean-driver's lake_worker.rs protocol: the module's command line (without
+/// the program's name) and directory; no variables of its own (the worker's are the spec's).
+pub fn request(id: u64, args: &[String], cwd: &str) -> String {
+    serde_json::json!({"id": id, "argv": args, "cwd": cwd, "env": []}).to_string()
+}
+
+/// A worker's answer line.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Answer {
+    Ran {
+        exit: i32,
+        stdout: usize,
+        stderr: usize,
+        retire: bool,
+    },
+    Declined,
+}
+
+/// The answer `line` gives to request `id`, if it is one.
+pub fn answer(line: &str, id: u64) -> Option<Answer> {
+    let v: serde_json::Value = serde_json::from_str(line).ok()?;
+    if v.get("id")?.as_u64()? != id {
+        return None;
+    }
+    if v.get("declined").is_some() {
+        return Some(Answer::Declined);
+    }
+    let len = |k: &str| v.get(k)?.as_u64().map(|n| n as usize);
+    Some(Answer::Ran {
+        exit: i32::try_from(v.get("exit")?.as_i64()?).ok()?,
+        stdout: len("stdout")?,
+        stderr: len("stderr")?,
+        retire: v.get("retire").and_then(serde_json::Value::as_bool) == Some(true),
+    })
+}
+
+/// A process's CPU time (user and system, its waited-for children's included) and major faults,
+/// from `/proc/<pid>/stat` (fields 14-17 in clock ticks, 12-13).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Times {
+    pub user_ticks: u64,
+    pub sys_ticks: u64,
+    pub major_faults: u64,
+}
+
+/// [`Times`] from a `/proc/<pid>/stat` text.
+pub fn times_of(stat: &str) -> Option<Times> {
+    // The command name (field 2) is parenthesized and may hold spaces: count after it.
+    let (_, rest) = stat.rsplit_once(')')?;
+    let f: Vec<u64> = rest
+        .split_whitespace()
+        .map(|x| x.parse::<u64>().unwrap_or(0))
+        .collect();
+    // `rest` starts at field 3.
+    let at = |n: usize| f.get(n - 3).copied();
+    Some(Times {
+        user_ticks: at(14)? + at(16)?,
+        sys_ticks: at(15)? + at(17)?,
+        major_faults: at(12)? + at(13)?,
+    })
+}
+
+fn times(pid: i32) -> Times {
+    std::fs::read_to_string(format!("/proc/{pid}/stat"))
+        .ok()
+        .as_deref()
+        .and_then(times_of)
+        .unwrap_or_default()
+}
+
+/// `/proc`'s clock ticks per second: USER_HZ, which Linux fixes at 100 for user space.
+fn ticks_per_second() -> f64 {
+    100.0
+}
+
+enum Done {
+    Ran {
+        worker: Worker,
+        exit: i32,
+        stdout: Vec<u8>,
+        stderr: Vec<u8>,
+        retire: bool,
+        usage: Usage,
+    },
+    Declined(Worker),
+    /// The worker is gone (killed, died, or answered nonsense).
+    Lost,
+}
+
+/// One request and its answer. The usage of a run is the worker's CPU time and major faults
+/// during it; its `max_rss_kb` the worker's resident set after it (it keeps what it imported).
+fn exchange(mut w: Worker, req: &str, id: u64, timeout: Duration, max_rss_kb: u64) -> Done {
+    let pid = w.pid;
+    let before = times(pid);
+    let load1 = crate::machine::load_average();
+    let start = Instant::now();
+    let (done_tx, done_rx) = mpsc::channel::<()>();
+    let (fired_tx, fired_rx) = mpsc::channel::<()>();
+    let watchdog = std::thread::spawn(move || {
+        let started = Instant::now();
+        loop {
+            let left = timeout.saturating_sub(started.elapsed());
+            if left.is_zero() {
+                let _ = fired_tx.send(());
+                crate::process::kill_group(pid);
+                return;
+            }
+            match done_rx.recv_timeout(left.min(Duration::from_millis(500))) {
+                Err(mpsc::RecvTimeoutError::Timeout) => {}
+                _ => return,
+            }
+            let rss = std::fs::read_to_string(format!("/proc/{pid}/status"))
+                .ok()
+                .as_deref()
+                .and_then(crate::process::rss_kb_of);
+            if rss.is_some_and(|r| r > max_rss_kb) {
+                let _ = fired_tx.send(());
+                crate::process::kill_group(pid);
+                return;
+            }
+        }
+    });
+    let answered = (|| -> Option<(Answer, Vec<u8>, Vec<u8>)> {
+        let stdin = w.stdin.as_mut()?;
+        writeln!(stdin, "{req}").ok()?;
+        stdin.flush().ok()?;
+        let mut line = String::new();
+        if !matches!(w.stdout.read_line(&mut line), Ok(n) if n > 0) {
+            return None;
+        }
+        let a = answer(line.trim_end(), id)?;
+        let (mut out, mut err) = (vec![], vec![]);
+        if let Answer::Ran { stdout, stderr, .. } = a {
+            out.resize(stdout, 0);
+            err.resize(stderr, 0);
+            w.stdout.read_exact(&mut out).ok()?;
+            w.stdout.read_exact(&mut err).ok()?;
+        }
+        Some((a, out, err))
+    })();
+    let wall = start.elapsed();
+    let _ = done_tx.send(());
+    let _ = watchdog.join();
+    let fired = fired_rx.try_recv().is_ok();
+    match answered {
+        Some((Answer::Ran { exit, retire, .. }, stdout, stderr)) if !fired => {
+            let after = times(pid);
+            let tps = ticks_per_second();
+            let rss = std::fs::read_to_string(format!("/proc/{pid}/status"))
+                .ok()
+                .as_deref()
+                .and_then(crate::process::rss_kb_of)
+                .unwrap_or(0);
+            let usage = Usage {
+                wall_s: wall.as_secs_f64(),
+                user_s: after.user_ticks.saturating_sub(before.user_ticks) as f64 / tps,
+                sys_s: after.sys_ticks.saturating_sub(before.sys_ticks) as f64 / tps,
+                max_rss_kb: rss,
+                major_faults: after.major_faults.saturating_sub(before.major_faults),
+                instructions: None,
+                cycles: None,
+                load1,
+            };
+            Done::Ran {
+                worker: w,
+                exit,
+                stdout,
+                stderr,
+                retire,
+                usage,
+            }
+        }
+        Some((Answer::Declined, _, _)) if !fired => Done::Declined(w),
+        _ => {
+            w.kill();
+            Done::Lost
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 040 FR86: the request and answer lines of slean-driver's lake_worker.rs protocol; an
+    /// answer to another request, a malformed one, or one with a negative length is no answer
+    /// (positive controls).
+    #[test]
+    fn lake_worker_lines_are_read_and_written() {
+        let r: serde_json::Value = serde_json::from_str(&request(
+            7,
+            &["A.lean".into(), "-o".into(), "A.olean".into()],
+            "/w",
+        ))
+        .unwrap();
+        assert_eq!(r["id"], 7);
+        assert_eq!(r["argv"][2], "A.olean");
+        assert_eq!(r["cwd"], "/w");
+        assert_eq!(r["env"].as_array().map(Vec::len), Some(0));
+        assert_eq!(
+            answer(
+                r#"{"id": 7, "exit": 1, "stdout": 12, "stderr": 0, "retire": true}"#,
+                7
+            ),
+            Some(Answer::Ran {
+                exit: 1,
+                stdout: 12,
+                stderr: 0,
+                retire: true
+            })
+        );
+        assert_eq!(
+            answer(r#"{"id": 7, "declined": "a plugin"}"#, 7),
+            Some(Answer::Declined)
+        );
+        assert_eq!(
+            answer(r#"{"id": 8, "exit": 0, "stdout": 0, "stderr": 0}"#, 7),
+            None
+        );
+        assert_eq!(answer("ready", 7), None);
+        assert_eq!(
+            answer(r#"{"id": 7, "exit": 0, "stdout": -1, "stderr": 0}"#, 7),
+            None
+        );
+    }
+
+    /// spec 040 FR86: a worker's CPU time and major faults during a run, from `/proc/<pid>/stat`
+    /// (its children's included; a command name with spaces and parentheses read past).
+    #[test]
+    fn worker_times_are_read_from_proc() {
+        let stat = "123 (lean (x) y) S 1 1 1 0 -1 4194304 500 0 7 2 300 40 5 6 20 0 9 0";
+        assert_eq!(
+            times_of(stat),
+            Some(Times {
+                user_ticks: 305,
+                sys_ticks: 46,
+                major_faults: 9
+            })
+        );
+        assert_eq!(times_of("123 (lean) S 1"), None);
+        let own = times(std::process::id() as i32);
+        assert!(own.user_ticks + own.sys_ticks < u64::MAX);
+        assert_eq!(
+            meminfo_kib(
+                "MemTotal: 10 kB\nMemAvailable:   2048 kB\n",
+                "MemAvailable:"
+            ),
+            Some(2048)
+        );
+    }
+}

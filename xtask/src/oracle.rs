@@ -81,6 +81,17 @@ struct OracleArgs {
     /// `--slean-env SLEAN_ORACLE_RUN=<n>`: cached results compile nothing.
     #[arg(long)]
     keep_outputs: Option<PathBuf>,
+    /// Run the module corpora's slean side in `lean --lake-worker` processes instead of a `lean`
+    /// of its own per module (spec 040 FR86): what slean's `lake build` runs, about twice as fast.
+    #[arg(long)]
+    lake_workers: bool,
+    /// Run first the items that did not pass in the corpus's latest report (spec 040 FR87).
+    #[arg(long)]
+    failed_first: bool,
+    /// After an item fails, errs or times out, start no other item (spec 040 FR87): a broken
+    /// build stops within seconds; the rest are reported not run.
+    #[arg(long)]
+    fail_fast: bool,
     /// Every item must pass: one that fails, declines, times out or errors fails the run (spec
     /// 040 FR20; batch-check and the nightly run Mathlib with it). Without it, only cross-check
     /// mismatches and `--baseline` regressions do.
@@ -517,6 +528,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         )
         .map(|mut c| {
             c.keep_outputs = a.keep_outputs.clone();
+            c.lake_workers = a.lake_workers;
+            c.failed_first = a.failed_first;
+            c.fail_fast = a.fail_fast;
             c.olean_leanchecker = a.olean_leanchecker;
             c
         })
