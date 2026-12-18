@@ -1,10 +1,10 @@
-//! Lean's own frontend, standard library and Lake (Lean code, compiled by Lean's
-//! compiler) running on slean's runtime, kernel, IR engine and database, with the
-//! functions Lean implements in C++ reimplemented in Rust.
-//!
-//! Today the frontend is Lean v4.36.0's generated C (compiled by `cargo xtask stdlib`) linked
-//! with Lean's own C++ runtime, kernel and library; `EXTERNS.md` lists every C/C++ function
-//! it relies on and which track replaces it.
+//! The `slean` binary's frontend: Lean's command line ([`lean_main_with`]), the functions Lean
+//! implements in C++ ported to Rust under their C symbols ([`cpp`]), and the `leanchecker` and
+//! `leanir` drivers. Lean's own Lean code (its frontend, standard library and Lake) runs as its Rust
+//! ports (slean-lean, slean-init, slean-lake, ...) on slean's runtime, kernel, IR engine and
+//! database: no generated C, no C++ and no compiled Lean code is linked (spec 002 FR28-FR30).
+//! `EXTERNS.md` lists the C and C++ functions Lean's code relies on and the track that implements
+//! each.
 
 pub mod cpp;
 pub mod leanchecker;
@@ -21,13 +21,14 @@ pub const LINKED: bool = cfg!(slean_linked);
 
 #[cfg(slean_linked)]
 unsafe extern "C" {
-    /// Lean's command-line driver (`src/util/shell.cpp`): initialization, option parsing through
-    /// `Lean.Shell`, then `lean_shell_main` on a thread with Lean's stack size.
+    /// Lean's command-line driver (`src/util/shell.cpp`, ported in slean-rt-core): initialization,
+    /// option parsing through `Lean.Shell`, then `lean_shell_main` on a thread with Lean's stack
+    /// size.
     fn lean_main(argc: c_int, argv: *mut *mut c_char) -> c_int;
 }
 
 /// Runs Lean's command line on `args` (including the program name) and returns its exit code,
-/// exactly like Lean v4.36.0's `lean` executable. `None` when the frontend is not linked.
+/// exactly like the release's `lean` executable. `None` when the frontend is not linked.
 pub fn lean_main_with(args: &[OsString]) -> Option<i32> {
     let cargs: Vec<CString> = args
         .iter()
