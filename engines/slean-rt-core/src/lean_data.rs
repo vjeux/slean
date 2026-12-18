@@ -1170,7 +1170,7 @@ pub const LEAN_VERSION_MINOR: usize = 34;
 pub const LEAN_VERSION_PATCH: usize = 1;
 pub const LEAN_VERSION_IS_RELEASE: u8 = 1;
 pub const LEAN_SPECIAL_VERSION_DESC: &str = "";
-pub const LEAN_MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.35.0/";
+pub const LEAN_MANUAL_ROOT: &str = "https://lean-lang.org/doc/reference/4.34.1/";
 #[cfg(all(target_arch = "x86_64", target_os = "linux"))]
 pub const LEAN_PLATFORM_TARGET: &str = "x86_64-unknown-linux-gnu";
 #[cfg(all(target_arch = "aarch64", target_os = "linux"))]
