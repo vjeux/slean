@@ -2,8 +2,6 @@
 pub mod auto_try;
 pub mod auto_try_hook;
 pub mod calc;
-// spec 036 FR4: Cbv is held on <= v4.34 and >= v4.37 (ports-compat.txt).
-
 pub mod cbv_simproc;
 
 pub mod classical;
