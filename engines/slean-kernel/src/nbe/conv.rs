@@ -327,7 +327,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     _ => ABBREV_PROBE,
                 };
                 match self.probe(budget, |k| k.def_eq_args(t, s))? {
-                    Some(true) => return Ok(true),
+                    Some(true) => {
+                        if !self.open(t) && !self.open(s) {
+                            self.refuse_as_lean(t)?;
+                            self.refuse_as_lean(s)?;
+                        }
+                        return Ok(true);
+                    }
                     Some(false) => {
                         self.deq_fail.insert(key, ());
                         self.log(super::region::Undo::DeqFail(key));
@@ -770,16 +776,32 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         })
     }
 
+    /// spec 014 FR42: Lean's kernel evaluates a closed built-in `Nat` operation at the top of each
+    /// lazy delta step (`reduce_nat`), where the limits on its numerals can refuse the
+    /// declaration. Where this kernel settles a comparison without evaluating such a side (the
+    /// early argument probe, FR34's argument probe and its wait), it evaluates the side all the
+    /// same, on a small budget, for those refusals only: the value is dropped, and a side whose
+    /// arguments are not literals within the budget is left as it is.
+    fn refuse_as_lean(&mut self, v: V) -> R<()> {
+        if self.is_refusable_nat_op_app(v) {
+            self.probe(ABBREV_PROBE, |k| k.reduce_nat(v))?;
+        }
+        Ok(())
+    }
+
     /// `lazy_delta_reduction`; updates both sides even when it returns `None`.
     fn lazy_delta(&mut self, t_n: &mut V, s_n: &mut V) -> R<Option<bool>> {
         let mut past = Past::new();
         let mut streak = 0i32;
+        // The side FR34 last left unevaluated, once FR42 evaluated it.
+        let mut checked = V::NONE;
         loop {
             if let Some(r) = self.def_eq_offset(*t_n, *s_n)? {
                 return Ok(Some(r));
             }
             let mut wait = Wait::Neither;
-            if (!self.open(*t_n) && !self.open(*s_n)) || self.eager {
+            let closed = !self.open(*t_n) && !self.open(*s_n);
+            if closed || self.eager {
                 let (t_op, s_op) = (self.is_nat_op_app(*t_n), self.is_nat_op_app(*s_n));
                 if t_op || s_op {
                     wait = nat_wait(
@@ -801,11 +823,24 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     if !self.deq_fail.contains_key(&key) {
                         let (t0, s0) = (*t_n, *s_n);
                         if self.probe(ABBREV_PROBE, |k| k.def_eq_args(t0, s0))? == Some(true) {
+                            if closed {
+                                self.refuse_as_lean(t0)?;
+                                self.refuse_as_lean(s0)?;
+                            }
                             return Ok(Some(true));
                         }
                         self.deq_fail.insert(key, ());
                         self.log(super::region::Undo::DeqFail(key));
                     }
+                }
+                let waiting = match wait {
+                    Wait::Left => *t_n,
+                    Wait::Right => *s_n,
+                    Wait::Neither => V::NONE,
+                };
+                if closed && waiting != V::NONE && waiting != checked {
+                    self.refuse_as_lean(waiting)?;
+                    checked = waiting;
                 }
                 if self.debug {
                     self.debug_ctx.push("lazy-nat");
@@ -1307,5 +1342,155 @@ mod tests {
         w.budget = 0;
         assert!(w.def_eq_binding(tv, sv).is_err());
         assert!(w.scope.is_empty(), "the outer binder's local is closed");
+    }
+
+    /// spec 014 FR42: a comparison settled by its arguments (the early argument probe, FR34's
+    /// argument probe) or by the other side's unfolding (FR34's wait) still refuses a `Nat.pow`
+    /// or `Nat.shiftLeft` whose count Lean's kernel refuses to evaluate (Lean v4.37's
+    /// tests/elab/bitvec_huge_width), and accepts the same shapes with a small count.
+    #[test]
+    fn a_comparison_by_arguments_refuses_what_lean_s_evaluation_refuses() {
+        use slean_term::decl::{
+            AxiomVal, ConstantInfo, ConstantVal, ConstructorVal, DefinitionSafety, DefinitionVal,
+            ExportDecl, InductiveVal, ReducibilityHints,
+        };
+        use slean_term::{ExprId, LevelsId};
+        let store = slean_term::Store::new();
+        let (decls, cases) = {
+            let mut b = store.builder();
+            let n = |b: &mut slean_term::Builder<'_>, p: NameId, s: &str| b.mk_name_str(p, s);
+            let nat = n(&mut b, NameId::ANONYMOUS, "Nat");
+            let (zero, succ, add, pow, shl) = (
+                n(&mut b, nat, "zero"),
+                n(&mut b, nat, "succ"),
+                n(&mut b, nat, "add"),
+                n(&mut b, nat, "pow"),
+                n(&mut b, nat, "shiftLeft"),
+            );
+            let (big, small, x) = (
+                n(&mut b, NameId::ANONYMOUS, "big"),
+                n(&mut b, NameId::ANONYMOUS, "small"),
+                n(&mut b, NameId::ANONYMOUS, "x"),
+            );
+            let one = b.mk_succ(LevelId::ZERO);
+            let ty = b.mk_sort(one);
+            let e_nat = b.mk_const(nat, LevelsId::EMPTY);
+            let d = BinderInfo::Default;
+            let nat_nat = b.mk_pi(x, e_nat, e_nat, d);
+            let nat2 = b.mk_pi(x, e_nat, nat_nat, d);
+            // `fun x y => x`: the kernel computes the operations on literals, not by their values.
+            let first = {
+                let v1 = b.mk_bvar(1);
+                let l = b.mk_lam(x, e_nat, v1, d);
+                b.mk_lam(x, e_nat, l, d)
+            };
+            let (c_add, c_pow, c_shl) = (
+                b.mk_const(add, LevelsId::EMPTY),
+                b.mk_const(pow, LevelsId::EMPTY),
+                b.mk_const(shl, LevelsId::EMPTY),
+            );
+            let lit = |b: &mut slean_term::Builder<'_>, v: u64| b.mk_nat_small(v);
+            let (l1, l2, l9, l10) = (
+                lit(&mut b, 1),
+                lit(&mut b, 2),
+                lit(&mut b, 9),
+                lit(&mut b, 10),
+            );
+            let (huge, huge_pred) = (lit(&mut b, 1 << 32), lit(&mut b, (1 << 32) - 1));
+            let one_plus_one = b.mk_apps(c_add, &[l1, l1]);
+            let huge_by_add = b.mk_apps(c_add, &[huge_pred, l1]);
+            let nine_plus_one = b.mk_apps(c_add, &[l9, l1]);
+            let pow_huge = b.mk_apps(c_pow, &[l2, huge]);
+            let pow_ten = b.mk_apps(c_pow, &[l2, l10]);
+            let cval = |name, ty| ConstantVal {
+                name,
+                level_params: vec![],
+                ty,
+            };
+            let def = |name, ty, value, h| {
+                ExportDecl::Constant(ConstantInfo::Defn(DefinitionVal {
+                    cval: cval(name, ty),
+                    value,
+                    hints: ReducibilityHints::Regular(h),
+                    safety: DefinitionSafety::Safe,
+                    all: vec![name],
+                }))
+            };
+            let ctor = |name, ty, cidx, num_fields| ConstructorVal {
+                cval: cval(name, ty),
+                induct: nat,
+                cidx,
+                num_params: 0,
+                num_fields,
+                is_unsafe: false,
+            };
+            let decls = vec![
+                ExportDecl::Inductive {
+                    types: vec![InductiveVal {
+                        cval: cval(nat, ty),
+                        num_params: 0,
+                        num_indices: 0,
+                        all: vec![nat],
+                        ctors: vec![zero, succ],
+                        num_nested: 0,
+                        is_rec: true,
+                        is_unsafe: false,
+                        is_reflexive: false,
+                    }],
+                    ctors: vec![ctor(zero, e_nat, 0, 0), ctor(succ, nat_nat, 1, 1)],
+                    recs: vec![],
+                },
+                def(add, nat2, first, 1),
+                def(pow, nat2, first, 1),
+                // An axiom: no early argument probe, so FR34's probe compares the applications.
+                ExportDecl::Constant(ConstantInfo::Axiom(AxiomVal {
+                    cval: cval(shl, nat2),
+                    is_unsafe: false,
+                })),
+                def(big, e_nat, pow_huge, 2),
+                def(small, e_nat, pow_ten, 2),
+            ];
+            let e_big = b.mk_const(big, LevelsId::EMPTY);
+            let e_small = b.mk_const(small, LevelsId::EMPTY);
+            // (left, right, whether Lean's kernel refuses to evaluate a side)
+            let cases: Vec<(ExprId, ExprId, bool)> = vec![
+                // The early argument probe: `Nat.pow (1 + 1) 4294967296 =?= Nat.pow 2 4294967296`.
+                (b.mk_apps(c_pow, &[one_plus_one, huge]), pow_huge, true),
+                (b.mk_apps(c_pow, &[one_plus_one, l10]), pow_ten, false),
+                // FR34's probe: `Nat.shiftLeft 1 (4294967295 + 1) =?= Nat.shiftLeft 1 4294967296`.
+                (
+                    b.mk_apps(c_shl, &[l1, huge_by_add]),
+                    b.mk_apps(c_shl, &[l1, huge]),
+                    true,
+                ),
+                (
+                    b.mk_apps(c_shl, &[l1, nine_plus_one]),
+                    b.mk_apps(c_shl, &[l1, l10]),
+                    false,
+                ),
+                // FR34's wait: `big` unfolds to the very `Nat.pow 2 4294967296`.
+                (pow_huge, e_big, true),
+                (e_big, pow_huge, true),
+                (pow_ten, e_small, false),
+                // The same term on both sides: Lean's kernel does not evaluate it either.
+                (pow_huge, pow_huge, false),
+            ];
+            (decls, cases)
+        };
+        let store = store.freeze();
+        let env = crate::build_env(&store, &decls).expect("the environment");
+        for (i, (l, r, refused)) in cases.into_iter().enumerate() {
+            let mut w: Vk<'_> = Vk::new(&store, &env);
+            let lv = w.eval(l, EnvId::EMPTY, Sub::ID).expect("a value");
+            let rv = w.eval(r, EnvId::EMPTY, Sub::ID).expect("a value");
+            match w.def_eq(lv, rv) {
+                Ok(eq) => assert!(!refused && eq, "case {i}: {eq}, not refused"),
+                Err(e) => assert!(
+                    refused && e.msg.contains("does not fit in a 32-bit unsigned integer"),
+                    "case {i}: {}",
+                    e.msg
+                ),
+            }
+        }
     }
 }
