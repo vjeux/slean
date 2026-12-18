@@ -7,6 +7,9 @@
 //!   survives and keeps its port (Lake's `samply` test). Tests get the interpreter itself.
 //! - `curl`: Lake parses curl's `--write-out '%{json}'`, which older curls (7.76) print as
 //!   invalid JSON (`"http_code":000`). Tests get curl 8.23.0, built from source.
+//! - `jq`: Lake's tests match their JSON with `jq -e -- FILTER FILE`, and jq before 1.7 does not
+//!   take `--` (it prints its usage). Tests get jq 1.7.1, the version of Lean's CI runners,
+//!   built from source.
 
 use crate::corpus::Ctx;
 use crate::process::{self, Spec};
@@ -16,6 +19,8 @@ use std::time::Duration;
 
 const CURL_VERSION: &str = "8.23.0";
 const CURL_SHA256: &str = "8dadd7d2536a314f982ad05a651b713f426bf7d02cc2c76cffb9796f2218e6c5";
+const JQ_VERSION: &str = "1.7.1";
+const JQ_SHA256: &str = "478c9ca129fd2e3443fe27314b455e211e0d8c60bc8ff7df703873deeee580c2";
 
 pub struct TestTools {
     /// Directory to put on `PATH` after the toolchain's.
@@ -74,86 +79,158 @@ fn curl_json_ok() -> bool {
     serde_json::from_slice::<serde_json::Value>(&out.stdout).is_ok()
 }
 
+/// A tool built from its release tarball (`<name>-<version>/` inside, an autoconf `configure`)
+/// under `<dir>/<name>-<version>` once, its SHA-256 checked: the installed executable.
+struct Source<'a> {
+    name: &'a str,
+    version: &'a str,
+    url: String,
+    sha256: &'a str,
+    configure: &'a [&'a str],
+}
+
+fn build_from_source(ctx: &Ctx, dir: &Path, s: &Source) -> Result<PathBuf, String> {
+    let (name, version) = (s.name, s.version);
+    let prefix = dir.join(format!("{name}-{version}"));
+    let exe = prefix.join("bin").join(name);
+    if exe.is_file() {
+        return Ok(exe);
+    }
+    eprintln!("oracle: building {name} {version} for Lean's tests");
+    let logs = ctx.logs.join("tools");
+    std::fs::create_dir_all(&logs).map_err(|e| e.to_string())?;
+    let build = dir.join("build");
+    crate::fetch::remove_tree(&build)?;
+    std::fs::create_dir_all(&build).map_err(|e| e.to_string())?;
+    let file = s.url.rsplit('/').next().unwrap_or(name);
+    let tarball = build.join(file);
+    let long = Duration::from_secs(1800);
+    process::run_checked(
+        &Spec::new("curl", &build)
+            .args(["-sSfL", "-o"])
+            .arg(&tarball)
+            .arg(&s.url)
+            .timeout(long),
+        &logs.join(format!("{name}-download.log")),
+        &format!("downloading {}", s.url),
+    )?;
+    let bytes = std::fs::read(&tarball).map_err(|e| e.to_string())?;
+    let sum = format!("{:x}", Sha256::digest(&bytes));
+    if sum != s.sha256 {
+        return Err(format!("{}: SHA-256 {sum}, expected {}", s.url, s.sha256));
+    }
+    process::run_checked(
+        &Spec::new("tar", &build)
+            .arg("xf")
+            .arg(&tarball)
+            .timeout(long),
+        &logs.join(format!("{name}-tar.log")),
+        "tar",
+    )?;
+    let src = build.join(format!("{name}-{version}"));
+    let configure = Spec::new(src.join("configure"), &src)
+        .arg(format!("--prefix={}", prefix.display()))
+        .args(s.configure.iter().copied())
+        .timeout(long);
+    process::run_checked(
+        &configure,
+        &logs.join(format!("{name}-configure.log")),
+        &format!("configuring {name}"),
+    )?;
+    process::run_checked(
+        &Spec::new("make", &src)
+            .arg(format!("-j{}", ctx.jobs))
+            .timeout(long),
+        &logs.join(format!("{name}-make.log")),
+        &format!("building {name}"),
+    )?;
+    process::run_checked(
+        &Spec::new("make", &src).arg("install").timeout(long),
+        &logs.join(format!("{name}-install.log")),
+        &format!("installing {name}"),
+    )?;
+    crate::fetch::remove_tree(&build)?;
+    Ok(exe)
+}
+
 fn curl(ctx: &Ctx, dir: &Path, bin: &Path, notes: &mut Vec<String>) -> Result<(), String> {
     if curl_json_ok() {
         return Ok(());
     }
-    let prefix = dir.join(format!("curl-{CURL_VERSION}"));
-    let exe = prefix.join("bin").join("curl");
-    if !exe.is_file() {
-        eprintln!("oracle: building curl {CURL_VERSION} for Lean's tests");
-        let logs = ctx.logs.join("tools");
-        std::fs::create_dir_all(&logs).map_err(|e| e.to_string())?;
-        let build = dir.join("build");
-        crate::fetch::remove_tree(&build)?;
-        std::fs::create_dir_all(&build).map_err(|e| e.to_string())?;
-        let tarball = build.join(format!("curl-{CURL_VERSION}.tar.xz"));
-        let url = format!("https://curl.se/download/curl-{CURL_VERSION}.tar.xz");
-        let long = Duration::from_secs(1800);
-        process::run_checked(
-            &Spec::new("curl", &build)
-                .args(["-sSfL", "-o"])
-                .arg(&tarball)
-                .arg(&url)
-                .timeout(long),
-            &logs.join("curl-download.log"),
-            &format!("downloading {url}"),
-        )?;
-        let bytes = std::fs::read(&tarball).map_err(|e| e.to_string())?;
-        let sum = format!("{:x}", Sha256::digest(&bytes));
-        if sum != CURL_SHA256 {
-            return Err(format!("{url}: SHA-256 {sum}, expected {CURL_SHA256}"));
-        }
-        process::run_checked(
-            &Spec::new("tar", &build)
-                .arg("xf")
-                .arg(&tarball)
-                .timeout(long),
-            &logs.join("curl-tar.log"),
-            "tar",
-        )?;
-        let src = build.join(format!("curl-{CURL_VERSION}"));
-        let mut configure = Spec::new(src.join("configure"), &src)
-            .arg(format!("--prefix={}", prefix.display()))
-            .timeout(long);
-        for flag in [
-            "--with-openssl",
-            "--disable-shared",
-            "--disable-ldap",
-            "--disable-docs",
-            "--disable-manual",
-            "--without-libpsl",
-            "--without-brotli",
-            "--without-zstd",
-            "--without-nghttp2",
-            "--without-libidn2",
-            "--without-libssh",
-            "--without-libssh2",
-        ] {
-            configure = configure.arg(flag);
-        }
-        process::run_checked(
-            &configure,
-            &logs.join("curl-configure.log"),
-            "configuring curl",
-        )?;
-        process::run_checked(
-            &Spec::new("make", &src)
-                .arg(format!("-j{}", ctx.jobs))
-                .timeout(long),
-            &logs.join("curl-make.log"),
-            "building curl",
-        )?;
-        process::run_checked(
-            &Spec::new("make", &src).arg("install").timeout(long),
-            &logs.join("curl-install.log"),
-            "installing curl",
-        )?;
-        crate::fetch::remove_tree(&build)?;
-    }
+    let exe = build_from_source(
+        ctx,
+        dir,
+        &Source {
+            name: "curl",
+            version: CURL_VERSION,
+            url: format!("https://curl.se/download/curl-{CURL_VERSION}.tar.xz"),
+            sha256: CURL_SHA256,
+            configure: &[
+                "--with-openssl",
+                "--disable-shared",
+                "--disable-ldap",
+                "--disable-docs",
+                "--disable-manual",
+                "--without-libpsl",
+                "--without-brotli",
+                "--without-zstd",
+                "--without-nghttp2",
+                "--without-libidn2",
+                "--without-libssh",
+                "--without-libssh2",
+            ],
+        },
+    )?;
     link(&exe, &bin.join("curl"))?;
     notes.push(format!(
         "the machine's curl prints `--write-out '%{{json}}'` as invalid JSON (Lake parses it); tests get curl {CURL_VERSION}, built from source"
+    ));
+    Ok(())
+}
+
+/// Whether the machine's jq takes `--` before its filter (`jq -e -- . FILE`), as jq 1.7 does.
+fn jq_end_of_options_ok() -> bool {
+    use std::io::Write;
+    let Ok(mut child) = std::process::Command::new("jq")
+        .args(["-e", "--", "."])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+    else {
+        return false;
+    };
+    if let Some(mut stdin) = child.stdin.take() {
+        let _ = stdin.write_all(b"true");
+    }
+    child.wait().is_ok_and(|s| s.success())
+}
+
+fn jq(ctx: &Ctx, dir: &Path, bin: &Path, notes: &mut Vec<String>) -> Result<(), String> {
+    if jq_end_of_options_ok() {
+        return Ok(());
+    }
+    let exe = build_from_source(
+        ctx,
+        dir,
+        &Source {
+            name: "jq",
+            version: JQ_VERSION,
+            url: format!(
+                "https://github.com/jqlang/jq/releases/download/jq-{JQ_VERSION}/jq-{JQ_VERSION}.tar.gz"
+            ),
+            sha256: JQ_SHA256,
+            configure: &[
+                "--with-oniguruma=builtin",
+                "--disable-docs",
+                "--disable-maintainer-mode",
+                "--disable-shared",
+            ],
+        },
+    )?;
+    link(&exe, &bin.join("jq"))?;
+    notes.push(format!(
+        "the machine's jq does not take `--` before its filter (Lake's tests pass it); tests get jq {JQ_VERSION}, built from source"
     ));
     Ok(())
 }
@@ -166,6 +243,7 @@ pub fn prepare(ctx: &Ctx) -> Result<TestTools, String> {
     let mut notes = vec![];
     python(&bin, &mut notes)?;
     curl(ctx, &dir, &bin, &mut notes)?;
+    jq(ctx, &dir, &bin, &mut notes)?;
     let slean_bin = dir.join("slean-bin");
     std::fs::create_dir_all(&slean_bin).map_err(|e| format!("{}: {e}", slean_bin.display()))?;
     let exe = process::self_exe().map_err(|e| format!("the oracle's executable: {e}"))?;

@@ -102,6 +102,8 @@ pub struct ScriptTask {
     /// `(address, name)` lines added to a private `/etc/hosts` for the test (see
     /// [`process::Spec::hosts_file`]).
     pub hosts: Vec<(String, String)>,
+    /// Variables the test runs with on both sides (part of its results' key).
+    pub env: Vec<(String, String)>,
 }
 
 #[derive(Clone, Debug)]
@@ -1461,11 +1463,14 @@ fn script_key(
     for (addr, name) in &t.hosts {
         k.str(addr).str(name);
     }
+    for (var, value) in &t.env {
+        k.str("env").str(var).str(value);
+    }
     // The supplied tools are part of the environment.
     if side.shim_bin.is_some() {
         k.str("diff-shim").u64(crate::diff_shim::VERSION);
     }
-    for tool in ["python3", "curl"] {
+    for tool in ["python3", "curl", "jq"] {
         let p = side.tools_bin.join(tool);
         k.str(tool).str(
             &std::fs::read_link(&p)
@@ -1633,6 +1638,9 @@ fn run_script_once(
         spec = spec.env("LAKE", "lake");
     }
     for (k, v) in &side.vars {
+        spec = spec.env(k, v);
+    }
+    for (k, v) in &t.env {
         spec = spec.env(k, v);
     }
     let trace = ctx

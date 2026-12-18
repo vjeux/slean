@@ -1,14 +1,21 @@
-//! Lean v4.36.0's own test suite (`tests/` of the lean4 repository at tag `v4.36.0`), run by
-//! its own scripts, the way its `tests/CMakeLists.txt` registers them with CTest:
+//! Lean's own test suite at this branch's release (`tests/` of the lean4 repository at the tag
+//! `slean_base::lean_release::TAG`, Lean v4.37.0), run by its own scripts, the way its
+//! `tests/CMakeLists.txt` registers them with CTest:
 //!
-//! - test piles, one test per file: `doc/examples`, `compile`, `compile_bench`, `docparse`,
-//!   `elab`, `elab_bench`, `elab_fail`, `misc`, `server`, `server_interactive`;
-//! - test directories: `doc/examples/compiler`, every directory of `misc_dir` and `pkg`;
+//! - test piles, one test per file: `doc/examples`, `async/compile`, `async/compile_bench`,
+//!   `async/elab`, `compile`, `deprecated/elab`, `compile_bench`, `docparse`, `elab`,
+//!   `elab_bench`, `elab_fail`, `misc`, `server`, `server_interactive` (the piles with a
+//!   `run_test.sh`; `misc_bench` holds benchmarks only);
+//! - test directories: `markdown_conformance`, `doc/examples/compiler`, `bench/vcgen`, `verif`,
+//!   every directory of `misc_dir` and `pkg`;
 //! - Lake's tests: every `test.sh` under `tests/lake/examples` and `tests/lake/tests`, except
-//!   those CMake leaves out (bootstrap, toolchain, online).
+//!   those CMake leaves out (bootstrap, toolchain, online; `tests/lake/extra` runs only with
+//!   CMake's `LAKE_CI`).
 //!
-//! Like CMake, the files listed as flaky in `tests/CMakeLists.txt` and those with a
-//! `.no_test` file are left out, and tests with a `.serial` file run alone.
+//! Like CMake, the files listed as flaky in `tests/CMakeLists.txt`, those with a `.no_test` file
+//! and transient `_tmp_` files are left out, and tests with a `.serial` file run alone. `verif`
+//! checks its proofs, as Lean's CI runs it (`LEAN_TEST_VERIF=1`): without CI its script exits 77,
+//! which CTest counts as skipped.
 //!
 //! Each test runs twice, in two copies of the tree: with the reference toolchain first on
 //! `PATH`, then with a toolchain whose `lean` is slean (see `corpus::slean_toolchain`). A
@@ -21,16 +28,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub const URL: &str = "https://github.com/leanprover/lean4";
-/// Tag `v4.36.0`.
-pub const REV: &str = "611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9";
-/// Tag `v4.33.1` (spec 036 FR5 Layer 3 Milestone 3).
-pub const REV_4_33: &str = "819816b2e0a3bf405af45ae5c7af2491d8f5bee6";
-/// Tag `v4.34.1` (spec 036 FR5 Layer 3 Milestone 3).
-pub const REV_4_34: &str = "5045d0056413266e57c625dcd7c365b10e377c52";
-/// Tag `v4.35.0` (spec 036 FR5 Layer 3 Milestone 1).
-pub const REV_4_35: &str = "eb6cafb7290e8bd5f2937522d8d804f58f02bafc";
-/// Tag `v4.37.0` (spec 036 FR5 Layer 3 Milestone 2).
-pub const REV_4_37: &str = "8ace68f13a4e75a6379035dc8cb6366221ca8c1d";
+/// The release's tag (its commit, `Lean.githash`).
+pub const REV: &str = slean_base::lean_release::GITHASH;
 
 const TEST_TIMEOUT: Duration = Duration::from_secs(1800);
 
@@ -38,14 +37,18 @@ const TEST_TIMEOUT: Duration = Duration::from_secs(1800);
 /// by `tests/CMakeLists.txt` (flaky).
 const PILES: &[(&str, &str, &[&str])] = &[
     ("doc/examples", "lean", &[]),
-    ("tests/compile", "lean", &[]),
-    ("tests/compile_bench", "lean", &[]),
-    ("tests/docparse", "txt", &[]),
+    ("tests/async/compile", "lean", &[]),
+    ("tests/async/compile_bench", "lean", &[]),
     (
-        "tests/elab",
+        "tests/async/elab",
         "lean",
         &["async_select_channel.lean", "sync_mutex.lean"],
     ),
+    ("tests/compile", "lean", &[]),
+    ("tests/deprecated/elab", "lean", &[]),
+    ("tests/compile_bench", "lean", &[]),
+    ("tests/docparse", "txt", &[]),
+    ("tests/elab", "lean", &[]),
     ("tests/elab_bench", "lean", &[]),
     ("tests/elab_fail", "lean", &[]),
     ("tests/misc", "sh", &[]),
@@ -59,35 +62,26 @@ const DIRS_OF_DIRS: &[(&str, &[&str])] = &[
     ("tests/pkg", &["signal", "test_extern", "user_ext"]),
 ];
 
-/// Single test directories (the benchmarks registered with `add_test_dir` have no
-/// `run_test.sh`).
-const DIRS: &[&str] = &["doc/examples/compiler"];
+/// Single test directories (CMake's other `add_test_dir`s, `bench/build`, `bench/size` and
+/// `lake_bench/inundation`, have no `run_test.sh`: they are benchmarks only).
+const DIRS: &[&str] = &[
+    "tests/markdown_conformance",
+    "doc/examples/compiler",
+    "tests/bench/vcgen",
+    "tests/verif",
+];
+
+/// The variables a test directory runs with: `verif` checks its proofs, as Lean's CI runs it
+/// (without CI or `LEAN_TEST_VERIF` its script exits 77, CTest's `SKIP_RETURN_CODE`).
+fn dir_env(dir: &Path) -> Vec<(String, String)> {
+    if dir == Path::new("tests/verif") {
+        vec![("LEAN_TEST_VERIF".into(), "1".into())]
+    } else {
+        vec![]
+    }
+}
 
 pub struct LeanTests;
-
-/// Lean v4.33.1's upstream test suite (spec 036 FR5 Layer 3 Milestone 3).
-pub struct LeanTestsV4_33;
-
-/// Every 15th test of Lean v4.33.1's upstream test suite.
-pub struct LeanTestsSmokeV4_33;
-
-/// Lean v4.34.1's upstream test suite (spec 036 FR5 Layer 3 Milestone 3).
-pub struct LeanTestsV4_34;
-
-/// Every 15th test of Lean v4.34.1's upstream test suite.
-pub struct LeanTestsSmokeV4_34;
-
-/// Lean v4.35.0's upstream test suite (spec 036 FR5 Layer 3 Milestone 1).
-pub struct LeanTestsV4_35;
-
-/// Every 15th test of Lean v4.35.0's upstream test suite.
-pub struct LeanTestsSmokeV4_35;
-
-/// Lean v4.37.0's upstream test suite (spec 036 FR5 Layer 3 Milestone 2).
-pub struct LeanTestsV4_37;
-
-/// Every 15th test of Lean v4.37.0's upstream test suite.
-pub struct LeanTestsSmokeV4_37;
 
 /// A quick subset of [`LeanTests`] for porters: every 15th test in id order (about 300, from
 /// every directory), so that a check of a batch of ports takes minutes; the full suite stays the
@@ -137,135 +131,24 @@ impl Corpus for LeanTestsSmoke {
     }
 }
 
-impl Corpus for LeanTestsSmokeV4_33 {
-    fn name(&self) -> &'static str {
-        "lean-tests-smoke-4.33"
-    }
-
-    fn description(&self) -> &'static str {
-        "every 15th test of Lean v4.33.1's test suite (spec 036 FR5 Layer 3)"
-    }
-
-    fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
-        prepare_smoke(&LeanTestsV4_33, ctx, opts)
-    }
-}
-
-impl Corpus for LeanTestsV4_33 {
-    fn name(&self) -> &'static str {
-        "lean-tests-4.33"
-    }
-
-    fn description(&self) -> &'static str {
-        "Lean v4.33.1's own test suite, run by its own scripts (spec 036 FR5 Layer 3)"
-    }
-
-    fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
-        prepare_rev(ctx, opts, "lean4-4.33", REV_4_33)
-    }
-}
-
-impl Corpus for LeanTestsSmokeV4_34 {
-    fn name(&self) -> &'static str {
-        "lean-tests-smoke-4.34"
-    }
-
-    fn description(&self) -> &'static str {
-        "every 15th test of Lean v4.34.1's test suite (spec 036 FR5 Layer 3)"
-    }
-
-    fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
-        prepare_smoke(&LeanTestsV4_34, ctx, opts)
-    }
-}
-
-impl Corpus for LeanTestsV4_34 {
-    fn name(&self) -> &'static str {
-        "lean-tests-4.34"
-    }
-
-    fn description(&self) -> &'static str {
-        "Lean v4.34.1's own test suite, run by its own scripts (spec 036 FR5 Layer 3)"
-    }
-
-    fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
-        prepare_rev(ctx, opts, "lean4-4.34", REV_4_34)
-    }
-}
-
-impl Corpus for LeanTestsSmokeV4_35 {
-    fn name(&self) -> &'static str {
-        "lean-tests-smoke-4.35"
-    }
-
-    fn description(&self) -> &'static str {
-        "every 15th test of Lean v4.35.0's test suite (spec 036 FR5 Layer 3)"
-    }
-
-    fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
-        prepare_smoke(&LeanTestsV4_35, ctx, opts)
-    }
-}
-
-impl Corpus for LeanTestsV4_35 {
-    fn name(&self) -> &'static str {
-        "lean-tests-4.35"
-    }
-
-    fn description(&self) -> &'static str {
-        "Lean v4.35.0's own test suite, run by its own scripts (spec 036 FR5 Layer 3)"
-    }
-
-    fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
-        prepare_rev(ctx, opts, "lean4-4.35", REV_4_35)
-    }
-}
-
-impl Corpus for LeanTestsSmokeV4_37 {
-    fn name(&self) -> &'static str {
-        "lean-tests-smoke-4.37"
-    }
-
-    fn description(&self) -> &'static str {
-        "every 15th test of Lean v4.37.0's test suite (spec 036 FR5 Layer 3)"
-    }
-
-    fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
-        prepare_smoke(&LeanTestsV4_37, ctx, opts)
-    }
-}
-
-impl Corpus for LeanTestsV4_37 {
-    fn name(&self) -> &'static str {
-        "lean-tests-4.37"
-    }
-
-    fn description(&self) -> &'static str {
-        "Lean v4.37.0's own test suite, run by its own scripts (spec 036 FR5 Layer 3)"
-    }
-
-    fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
-        prepare_rev(ctx, opts, "lean4-4.37", REV_4_37)
-    }
-}
-
 impl Corpus for LeanTests {
     fn name(&self) -> &'static str {
         "lean-tests"
     }
 
     fn description(&self) -> &'static str {
-        "Lean v4.36.0's own test suite, run by its own scripts (slean as `lean`)"
+        "Lean's own test suite at the branch's release, run by its own scripts (slean as `lean`)"
     }
 
     fn prepare(&self, ctx: &Ctx, opts: &Options) -> Result<Prepared, String> {
-        prepare_rev(ctx, opts, "lean4", REV)
+        let root = ctx.work.join("src").join("lean4");
+        fetch::git_checkout(URL, REV, &root, &ctx.logs)?;
+        prepare_tree(root, opts)
     }
 }
 
-fn prepare_rev(ctx: &Ctx, opts: &Options, subdir: &str, rev: &str) -> Result<Prepared, String> {
-    let root = ctx.work.join("src").join(subdir);
-    fetch::git_checkout(URL, rev, &root, &ctx.logs)?;
+/// The items of the suite in the lean4 checkout `root`.
+fn prepare_tree(root: PathBuf, opts: &Options) -> Result<Prepared, String> {
     let mut items = vec![];
     let mut notes = vec![];
     let common = vec![
@@ -286,9 +169,11 @@ fn prepare_rev(ctx: &Ctx, opts: &Options, subdir: &str, rev: &str) -> Result<Pre
         names.sort();
         let suffix = format!(".{ext}");
         for name in &names {
+            // CMake's `glob_except` skips transient generated files (`_tmp_…`).
             if !name.ends_with(&suffix)
                 || name.starts_with("run_test")
                 || name.starts_with("run_bench")
+                || name.starts_with("_tmp_")
             {
                 continue;
             }
@@ -319,7 +204,7 @@ fn prepare_rev(ctx: &Ctx, opts: &Options, subdir: &str, rev: &str) -> Result<Pre
             let serial = dir.join(format!("{name}.serial")).exists();
             // Names the test resolves through public DNS, which this machine's resolver
             // does not answer for (it returns no PTR record for 8.8.8.8).
-            let hosts = if id == "tests/elab/async_dns.lean" {
+            let hosts = if id == "tests/async/elab/async_dns.lean" {
                 vec![("8.8.8.8".to_string(), "dns.google".to_string())]
             } else {
                 vec![]
@@ -335,6 +220,7 @@ fn prepare_rev(ctx: &Ctx, opts: &Options, subdir: &str, rev: &str) -> Result<Pre
                     produced: Some(produced),
                     timeout: TEST_TIMEOUT,
                     hosts,
+                    env: vec![],
                 }),
                 cost: if pile.contains("bench") { 30.0 } else { 3.0 },
                 serial,
@@ -354,6 +240,9 @@ fn prepare_rev(ctx: &Ctx, opts: &Options, subdir: &str, rev: &str) -> Result<Pre
             let id = format!("{parent}/{s}");
             if left_out.contains(&s.as_str()) {
                 flaky_left_out.push(id);
+                continue;
+            }
+            if s.starts_with("_tmp_") {
                 continue;
             }
             dirs.push((Path::new(parent).join(s), false));
@@ -404,8 +293,8 @@ fn prepare_rev(ctx: &Ctx, opts: &Options, subdir: &str, rev: &str) -> Result<Pre
             inputs.push(PathBuf::from("tests/lake/tests/common.sh"));
         }
         items.push(Item {
-            id,
             task: Task::Script(ScriptTask {
+                env: dir_env(&d),
                 kind: if lake {
                     ScriptKind::Lake { dir: d }
                 } else {
@@ -416,6 +305,7 @@ fn prepare_rev(ctx: &Ctx, opts: &Options, subdir: &str, rev: &str) -> Result<Pre
                 timeout: TEST_TIMEOUT,
                 hosts: vec![],
             }),
+            id,
             cost: 60.0,
             serial: false,
         });

@@ -1,4 +1,4 @@
-//! Normalization of Lean's output before comparison, as Lean v4.36.0's test suite does it
+//! Normalization of Lean's output before comparison, as Lean's test suite does it
 //! (`tests/util.sh`: `normalize_mvar_suffixes`, `normalize_reference_urls`,
 //! `normalize_measurements`), plus the line-ending rule of its `diff --strip-trailing-cr`.
 

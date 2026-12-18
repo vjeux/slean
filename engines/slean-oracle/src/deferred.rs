@@ -40,20 +40,10 @@ pub fn involves_heartbeats(detail: &str) -> bool {
         || d.contains("maxheartbeats")
 }
 
-/// The list's corpus for a corpus's name: a subset of Lean's tests (lean-tests-smoke) and another
-/// Lean version's tests (lean-tests-4.37, lean-tests-smoke-4.37; spec 036 FR5) share lean-tests'
-/// list (frontend, Dec 12: try_heartbeats failed in the smoke while the full run declined it;
-/// Dec 14: 3554 failed in lean-tests-4.37 while lean-tests declined it).
+/// The list's corpus for a corpus's name: a subset of Lean's tests (lean-tests-smoke) shares
+/// lean-tests' list (frontend, Dec 12: try_heartbeats failed in the smoke while the full run
+/// declined it).
 pub fn list_corpus(corpus: &str) -> &str {
-    let is_version = |v: &str| {
-        let mut parts = v.split('.');
-        let all_digits = |p: &str| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit());
-        matches!((parts.next(), parts.next(), parts.next()), (Some(a), Some(b), None) if all_digits(a) && all_digits(b))
-    };
-    let corpus = match corpus.rsplit_once('-') {
-        Some((base, v)) if is_version(v) => base,
-        _ => corpus,
-    };
     corpus.strip_suffix("-smoke").unwrap_or(corpus)
 }
 
@@ -163,24 +153,13 @@ mod tests {
         assert_eq!(smoke[0].status, Status::Declined);
     }
 
-    /// spec 040 FR8 with spec 036 FR5: another Lean version's test suite (lean-tests-4.37) and
-    /// its smoke subset share lean-tests' list, so a deferred heartbeat difference (3554 on
-    /// v4.37.0-rc2) is declined there as it is on v4.36; other corpora keep their own names.
+    /// spec 040 FR8: the smoke subset shares lean-tests' list; other corpora keep their own
+    /// names.
     #[test]
-    fn deferred_heartbeat_items_cover_other_lean_versions() {
-        assert_eq!(list_corpus("lean-tests-4.37"), "lean-tests");
-        assert_eq!(list_corpus("lean-tests-smoke-4.37"), "lean-tests");
+    fn deferred_heartbeat_items_cover_the_smoke_subset() {
         assert_eq!(list_corpus("lean-tests-smoke"), "lean-tests");
         assert_eq!(list_corpus("lean-tests"), "lean-tests");
         assert_eq!(list_corpus("slean-tests"), "slean-tests");
         assert_eq!(list_corpus("mathlib-modules"), "mathlib-modules");
-        let list = parse("lean-tests tests/elab/3554.lean  # maxRecDepth before the timeout\n");
-        let detail = "+3554.lean:16:34-16:37: error: maximum recursion depth has been reached\n- error: (deterministic) timeout, maximum number of heartbeats (100) has been reached";
-        for corpus in ["lean-tests-4.37", "lean-tests-smoke-4.37"] {
-            let mut rs = vec![result("tests/elab/3554.lean", Status::Fail, detail)];
-            let mut notes = vec![];
-            apply(&list, corpus, &mut rs, &mut notes);
-            assert_eq!(rs[0].status, Status::Declined, "{corpus}");
-        }
     }
 }

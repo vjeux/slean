@@ -33,10 +33,10 @@ of differing `.olean` files). `cargo xtask perf` measures speed on the same item
 
 | Corpus | Items | Modes |
 |---|---|---|
-| `lean-tests-smoke` | every 15th test of `lean-tests` (305), for quick checks | elab |
+| `lean-tests-smoke` | every 15th test of `lean-tests` (331), for quick checks | elab |
 | `tc-unifier-traces` | the week-4 checkpoint: the 51 tests of `lean-tests` that trace type class resolution or the unifier (`trace.Meta.synthInstance…`, `trace.Meta.synthPending…`, `trace.Meta.isDefEq…`) | elab |
 | `slean-tests` | slean's own dedicated Lean tests (`tests/lean/**/*.lean`: environment branching and realizations, restore rules, parser recovery), each `lean -o F.olean F.lean` in a fresh copy; output and .olean bytes compared | elab |
-| `lean-tests` | Lean v4.36.0's own test suite (`tests/`, `doc/examples`), run by its own scripts: elab, elab_fail, elab_bench, compile, compile_bench, docparse, server, server_interactive, misc, misc_dir, pkg, and Lake's tests. The reference passes all 4563 (two Lake tests disabled upstream, which exit before running anything, are left out). | elab |
+| `lean-tests` | Lean's own test suite at the branch's release, v4.37.0 (`tests/`, `doc/examples`), run by its own scripts: elab, elab_fail, elab_bench, compile, compile_bench, docparse, async/{elab,compile,compile_bench}, deprecated/elab, server, server_interactive, misc, misc_dir, pkg, markdown_conformance, bench/vcgen, verif (its proofs checked, as Lean's CI runs it), and Lake's tests. The reference passes all 4952 (two Lake tests disabled upstream, which exit before running anything, are left out). | elab |
 | `arena` | the Lean Kernel Arena's tests, exports built like the arena's `lka.py` does; `--full` adds the real-world projects (Mathlib, cslib, …). The reference's verdicts equal those of the arena's own `official` checker on all 272 default tests. | kernel |
 | `lean-core` | the toolchain's own library (Init, Std, Lean, Lake, …) exported with `leanexport` | kernel, decls |
 | `lean-bench` | the programs of [lean-bench](https://github.com/vjeux/lean-bench), with its Mathlib v4.37.0 project (`mathlib-v4.37.0`) | elab, kernel, decls, oleans |
@@ -108,7 +108,7 @@ core programs, the runtime track's `#hb` probe, and test files for ported code i
 
 ## Quick checks and variants
 
-- `lean-tests-smoke`: every 15th test of Lean's suite (305 of 4563, from every directory), about
+- `lean-tests-smoke`: every 15th test of Lean's suite (331 of 4952, from every directory), about
   four minutes on 40 cores; the full `lean-tests` stays the landing bar.
 - `--variant KEY=VALUE` (repeatable) with `--variant-base KEY=VALUE`: runs the corpus with the
   base environment and with the variant (both fresh), compares each with the reference, and

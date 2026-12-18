@@ -1,5 +1,6 @@
-//! `cargo xtask oracle`: run the reference Lean (v4.36.0) and slean on a corpus and compare
-//! them (see the slean-oracle crate).
+//! `cargo xtask oracle`: run the reference Lean (the branch's release,
+//! `slean_base::lean_release`) and slean on a corpus and compare them (see the slean-oracle
+//! crate).
 
 use clap::Parser;
 use slean_oracle::corpora::{self, Options};
@@ -12,15 +13,15 @@ use std::path::{Path, PathBuf};
 
 pub const USAGE: &str =
     "  oracle <corpus> [--mode M] [--filter S] [--slean BIN] [--reference-only] [...]
-      Run the reference Lean v4.36.0 and slean on a corpus and compare kernel verdicts,
-      messages and per-declaration exports. `cargo xtask oracle list` lists the corpora;
-      `cargo xtask oracle --help` lists the options.
+      Run the reference Lean (the branch's release) and slean on a corpus and compare kernel
+      verdicts, messages and per-declaration exports. `cargo xtask oracle list` lists the
+      corpora; `cargo xtask oracle --help` lists the options.
 ";
 
 #[derive(Parser)]
 #[command(
     name = "cargo xtask oracle",
-    about = "Run the reference Lean (v4.36.0) and slean on a corpus and compare them"
+    about = "Run the reference Lean (the branch's release) and slean on a corpus and compare them"
 )]
 struct OracleArgs {
     /// The corpus (`list` prints them); or `diff <a.ndjson> <b.ndjson>` to compare two exports
@@ -129,13 +130,14 @@ struct OracleArgs {
     /// ~/.cache/slean-oracle).
     #[arg(long)]
     work_dir: Option<PathBuf>,
-    /// Target Lean version (spec 036 FR5: e.g. `4.35.0` or `4.36.0`; default `4.36.0`).
+    /// Target Lean version (spec 036 FR5): the branch's release (`slean_base::lean_release`),
+    /// the default; another one is refused (DEC-4).
     #[arg(long)]
     lean_version: Option<String>,
-    /// The reference toolchain directory (default: elan's leanprover/lean4:v4.36.0).
+    /// The reference toolchain directory (default: elan's copy of the branch's release).
     #[arg(long)]
     reference: Option<PathBuf>,
-    /// Accept a reference toolchain that is not the v4.36.0 release.
+    /// Accept a reference toolchain that is not the branch's release.
     #[arg(long)]
     allow_other_reference: bool,
     /// Also write the report as JSON to this file (it is always written to
@@ -1249,7 +1251,7 @@ fn oracle_cache_home(work: &std::path::Path) -> std::path::PathBuf {
     work.join("cache-home")
 }
 
-/// spec 040 FR59: the Lean version a `lean --version` output names (`Lean (version 4.36.0, …`).
+/// spec 040 FR59: the Lean version a `lean --version` output names (`Lean (version 4.37.0, …`).
 pub fn version_in(output: &str) -> Option<String> {
     let rest = output.split("version ").nth(1)?;
     let v: String = rest
@@ -1296,16 +1298,25 @@ mod version_tests {
     /// controls: the same version, and an output naming none, pass).
     #[test]
     fn a_slean_of_another_version_is_refused() {
-        let out = "Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117b, Release)\n";
-        assert_eq!(version_in(out).as_deref(), Some("4.36.0"));
-        let e = slean_version_matches(Some("4.36.0"), "4.37.0").unwrap_err();
+        use slean_base::lean_release::{GITHASH, VERSION};
+        let out = format!(
+            "Lean (version {VERSION}, x86_64-unknown-linux-gnu, commit {GITHASH}, Release)\n"
+        );
+        assert_eq!(version_in(&out).as_deref(), Some(VERSION));
+        // Another pinned release than the branch's.
+        let other = if VERSION == "4.36.0" {
+            "4.35.0"
+        } else {
+            "4.36.0"
+        };
+        let e = slean_version_matches(Some(other), VERSION).unwrap_err();
         assert!(
-            e.contains("reports Lean 4.36.0") && e.contains("4.37"),
+            e.contains(&format!("reports Lean {other}")) && e.contains(VERSION),
             "{e}"
         );
-        assert_eq!(slean_version_matches(Some("4.36.0"), "4.36.0"), Ok(()));
-        assert_eq!(slean_version_matches(None, "4.37.0"), Ok(()));
-        assert_eq!(slean_version_matches(Some("0.1.0"), "4.37.0"), Ok(()));
+        assert_eq!(slean_version_matches(Some(VERSION), VERSION), Ok(()));
+        assert_eq!(slean_version_matches(None, VERSION), Ok(()));
+        assert_eq!(slean_version_matches(Some("0.1.0"), VERSION), Ok(()));
         assert_eq!(version_in("no version here"), None);
     }
 }
