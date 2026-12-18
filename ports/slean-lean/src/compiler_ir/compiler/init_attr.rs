@@ -610,9 +610,11 @@ fn run_init_attr_for_mod_inits(
         let runtime = init_runtime && run_mod_init(module.clone(), &pkg, IRPhases::Runtime)?;
         let comptime = run_mod_init(module.clone(), &pkg, IRPhases::Comptime)?;
         if runtime || comptime {
+            note_initialized(dotted(&module));
             return Ok(());
         }
     } else if run_mod_init(module.clone(), &pkg, IRPhases::All)? {
+        note_initialized(dotted(&module));
         return Ok(());
     }
     // `[init]` declarations can have global side effects: each run at most once. A module imported
@@ -696,10 +698,72 @@ fn run_init_attr_for_mod_inits(
             continue;
         }
         if lock(&INITS_RUN).insert(dotted(decl)) {
+            note_initialized(dotted(&module));
             run_init_entry(&env, opts, decl, init_decl)?;
         }
     }
     Ok(())
+}
+
+/// spec 011 FR32: the modules whose initializers ran in this process, by their names (`A.B`): a
+/// module with an `[init]` declaration interpreted ([`run_init_attr_for_mod`]), or whose native
+/// initializer ran on its import, outside the toolchain's own libraries ([`TOOLCHAIN_LIBRARIES`]).
+/// What they did to process-wide state stays: a package's `IO.Ref`s (Aesop's declared rule sets),
+/// which no environment scopes, unlike slean's own registries.
+static INITIALIZED: std::sync::Mutex<std::collections::BTreeSet<String>> =
+    std::sync::Mutex::new(std::collections::BTreeSet::new());
+
+/// The toolchain's own libraries: their modules' initializers are taken as every process's (their
+/// native initializers run at an executable's start, and what the others write only their own code
+/// reads, through the registries slean scopes).
+const TOOLCHAIN_LIBRARIES: [&str; 9] = [
+    "Init",
+    "Std",
+    "Lean",
+    "Lake",
+    "LakeMain",
+    "LeanChecker",
+    "LeanExport",
+    "LeanIR",
+    "Leanc",
+];
+
+/// Notes the module `key` (`A.B`), whose initializers ran, among [`INITIALIZED`] unless it is one of
+/// the toolchain's libraries'.
+pub fn note_initialized(key: String) {
+    let root = key.split('.').next().unwrap_or_default();
+    if !TOOLCHAIN_LIBRARIES.contains(&root) {
+        INITIALIZED
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .insert(key);
+    }
+}
+
+/// spec 011 FR32: a module whose initializers ran in this process ([`INITIALIZED`]) that an import of
+/// the modules `closure` holds (by their names, as `A.B`) lacks. Such an import must not run in this
+/// process: it would see what those initializers did, which a process importing only `closure` does
+/// not (a later module of a `lean --lake-worker` that does not import Mathlib's
+/// `declare_aesop_rule_sets [SetLike]` found `SetLike` among Aesop's default rule sets). `None` when
+/// the import covers every one of them.
+pub fn foreign_inits(closure: &dyn Fn(&str) -> bool) -> Option<String> {
+    INITIALIZED
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .iter()
+        .find(|m| !closure(m))
+        .cloned()
+}
+
+/// [`foreign_inits`] of the imported environment `env`'s modules.
+pub fn foreign_inits_of(env: &LeanEnvironment) -> Option<String> {
+    let header = crate::env::environment::header(env);
+    let modules: std::collections::HashSet<String> =
+        lean_types::compat::env_header_module_names(&header)
+            .iter()
+            .map(dotted)
+            .collect();
+    foreign_inits(&|m| modules.contains(m))
 }
 
 /// The modules of `interpretedModInits` that only imports for their runtime took in this process

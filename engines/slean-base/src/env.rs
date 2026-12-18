@@ -238,6 +238,10 @@ pub const LOG_AREAS: &[Entry] = &[
         "How the environment loader served each persistent import (spec 011 FR32): `kept <modules>` (the process's kept import), `image <modules>` (an image hit), `extend <base modules> <modules> <memory|image|manifest>`, or `cold <modules> <why>`; before a cold one, `declined <reason>` for a base it could not extend.",
     ),
     e(
+        "lake-worker",
+        "How `lean --lake-worker` took each request (spec 031 FR66): `run <module file>` in place, `restart <module file> <module>` (its imports lack that module, whose initializers an earlier run ran: spec 011 FR32's covering rule; `?` when its imports are unknown), or `decline <module file> <why>`.",
+    ),
+    e(
         "region-stats",
         "What the run read of regions, as it exits: `regions <mapped> <resident>` bytes of the region cache's mappings (where `/proc` is), then `region-reads <read> <relocated> <walked> <shared>` (spec 017 FR47; the reads a region an earlier read loaded served, spec 011 FR32).",
     ),

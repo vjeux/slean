@@ -5,9 +5,9 @@
 //! The process keeps what its runs import (spec 011 FR32's environment loader, Tier 1): a module
 //! whose imports another module's run already made gets that environment back, and one importing
 //! more modules after them extends it in memory (FR31), instead of every module importing alone. A
-//! request whose imports lack a module an earlier run imported (whose initializers ran here and
-//! left their effects, an `initialize` of Aesop's declaring a rule set) runs in the worker
-//! restarted in place, as a fresh `lean` runs it ([`crate::worker_decline::Imported`]).
+//! request whose imports lack a module whose initializers an earlier run ran here (and whose effects
+//! stay, an `initialize` of Aesop's declaring a rule set) runs in the worker restarted in place, as
+//! a fresh `lean` runs it ([`foreign`], spec 011 FR32's covering rule).
 //!
 //! `lean --lake-worker <MiB>`: past that much anonymous memory (every run's imported environment
 //! stays, `leakEnv`) the worker says so in its answer (`"retire": true`) and ends after it.
@@ -65,7 +65,6 @@ pub fn main() -> i32 {
     if pending.is_none() && writeln!(out, "ready").is_err() {
         return 1;
     }
-    let mut imported = crate::worker_decline::Imported::default();
     let lines = pending.map(Ok).into_iter().chain(input.lines());
     for line in lines {
         let Ok(line) = line else {
@@ -81,15 +80,24 @@ pub fn main() -> i32 {
                 let declined = at
                     .as_ref()
                     .and_then(|(argv, cwd)| crate::worker_decline::declined(argv, cwd));
-                if declined.is_none() && !imported.admits(closure.as_ref()) {
-                    // Returns only when the restart failed: the build runs the module itself.
-                    (id, Err(restart(&line)))
-                } else {
-                    let answer = serve(&req);
-                    if answer.is_ok() {
-                        imported.record(closure);
+                let file = at
+                    .as_ref()
+                    .and_then(|(argv, _)| argv.iter().find(|a| a.ends_with(".lean")).cloned())
+                    .unwrap_or_default();
+                match (&declined, foreign(closure.as_ref())) {
+                    (None, Some(lacked)) => {
+                        slean_base::logln!("lake-worker", "restart {file} {lacked}");
+                        // Returns only when the restart failed: the build runs the module itself.
+                        (id, Err(restart(&line)))
                     }
-                    (id, answer)
+                    _ => {
+                        let answer = serve(&req);
+                        match &answer {
+                            Ok(_) => slean_base::logln!("lake-worker", "run {file}"),
+                            Err(why) => slean_base::logln!("lake-worker", "decline {file} {why}"),
+                        }
+                        (id, answer)
+                    }
                 }
             }
             Err(e) => (Json::Null, Err(format!("not a request: {e}"))),
@@ -115,6 +123,21 @@ pub fn main() -> i32 {
         }
     }
     0
+}
+
+/// What keeps a run importing the package modules `closure` (its setup file's `importArts`) from
+/// running in this worker: a module whose initializers an earlier run ran here that it does not
+/// import (spec 011 FR32, slean-lean's `foreign_inits`), which would leave the process with more
+/// than its own imports' initializers' effects, unlike a fresh `lean` running it (a module whose
+/// imports lack Mathlib.Tactic.SetLike saw Aesop's `SetLike` rule set, which an earlier run's
+/// import of that module declared, and failed on its simp extension). A run whose imports are
+/// unknown (no setup file) runs only where no initializer ran (`?`).
+fn foreign(closure: Option<&std::collections::BTreeSet<String>>) -> Option<String> {
+    let foreign = slean_lean::compiler_ir::compiler::init_attr::foreign_inits;
+    match closure {
+        Some(closure) => foreign(&|m| closure.contains(m)),
+        None => foreign(&|_| false).map(|_| "?".to_string()),
+    }
 }
 
 /// The command line and directory of the request `req`.
