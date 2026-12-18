@@ -16,16 +16,13 @@ use crate::grind::meta_calls::is_def_eq;
 use crate::m;
 use crate::name;
 use crate::sym::expr_match::safe::{app_of, spine};
-use lean_obj::{Int, LArray, Nat, Value};
+use lean_obj::{Int, Nat, Value};
 use lean_types::init::data::int::linear::Poly;
-use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_array::{PersistentArray, PersistentArrayApi};
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
-use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{
-    DvdCnstr, EqCnstr, LeCnstr, State,
-};
+use lean_types::lean::meta::tactic::grind::arith::cutsat::types::{DvdCnstr, EqCnstr, LeCnstr};
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::{GoalM, MetaM};
 use lean_types::prelude::*;
@@ -434,6 +431,3 @@ fn to_poly_go(g: &mut GoalM<'_>, e: Expr, p: Poly) -> Res<Option<Poly>> {
         p = q;
     }
 }
-
-#[allow(dead_code)]
-fn unused(_: Name, _: LArray<Nat>, _: State) {}

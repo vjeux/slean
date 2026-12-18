@@ -17,7 +17,6 @@ use lean_obj::closure::Closure;
 use lean_obj::{Int, Nat, Obj, Value};
 use lean_types::init::data::int::linear::{Poly, PolyView};
 use lean_types::init::data::rat::basic::Rat;
-use lean_types::init::prelude::Name;
 use lean_types::lean::data::l_bool::LBool;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -767,9 +766,6 @@ pub fn poly_is_sorted(p: &Poly) -> bool {
     }
     true
 }
-
-#[allow(dead_code)]
-fn unused(_: Name) {}
 
 /// `Poly.gcdCoeffs' p` (Lean/Meta/Tactic/Simp/Arith/Int/Simp.lean): the gcd of the
 /// coefficients, constant excluded (`1` for a constant).
