@@ -8,7 +8,7 @@
 //! definitions are private, so only `cli` and `LakeOptions.mkLoadConfig` are entries; the rest
 //! are Rust functions in the module's order.
 //!
-//! Layouts (`cargo xtask abi-gen --stats`): a `LakeOptions` holds 22 objects ([`lo`]) and 17 bytes ([`lob`]); a `LoadConfig` 16 objects (`lakeEnv`, `lakeArgs?`, `wsDir`, `pkgIdx`,
+//! Layouts (`cargo xtask abi-gen --stats`): a `LakeOptions` holds 21 objects ([`lo`]) and 17 bytes ([`lob`]); a `LoadConfig` 16 objects (`lakeEnv`, `lakeArgs?`, `wsDir`, `pkgIdx`,
 //! `pkgName`, `relPkgDir`, `pkgDir`, `relConfigFile`, `configFile`, `configLang?`,
 //! `relManifestFile`, `packageOverrides`, `lakeOpts`, `leanOpts`, `scope`, `remoteUrl`) and the
 //! bytes `reconfigure`, `updateDeps`, `updateToolchain`; a `BuildConfig` `toLogConfig`,
@@ -46,14 +46,13 @@ mod lo {
     pub const OUTPUTS_FILE: usize = 11;
     pub const OVERWRITE: usize = 12;
     pub const SERVICE: usize = 13;
-    pub const PACKAGE: usize = 14;
-    pub const SCOPE: usize = 15;
-    pub const PLATFORM: usize = 16;
-    pub const TOOLCHAIN: usize = 17;
-    pub const REV: usize = 18;
-    pub const MAX_REVS: usize = 19;
-    pub const SHAKE: usize = 20;
-    pub const BUILTIN_LINT: usize = 21;
+    pub const SCOPE: usize = 14;
+    pub const PLATFORM: usize = 15;
+    pub const TOOLCHAIN: usize = 16;
+    pub const REV: usize = 17;
+    pub const MAX_REVS: usize = 18;
+    pub const SHAKE: usize = 19;
+    pub const BUILTIN_LINT: usize = 20;
 }
 
 /// The byte fields of a `LakeOptions`.
@@ -578,10 +577,6 @@ fn lake_long_option(c: &mut Cli, o: &str) -> R<()> {
         "--force-download" => c.set_byte(lob::FORCE_DOWNLOAD, 1),
         "--download-arts" => c.set_byte(lob::MAPPINGS_ONLY, 0),
         "--mappings-only" => c.set_byte(lob::MAPPINGS_ONLY, 1),
-        "--package" => {
-            let p = take_opt_arg(c, "--package", "package name")?;
-            c.set_field(lo::PACKAGE, some(p.into_obj()));
-        }
         "--service" => {
             let s = take_opt_arg(c, "--service", "service name")?;
             c.set_field(lo::SERVICE, some(s.into_obj()));
@@ -1839,7 +1834,6 @@ fn initial_options(args: Obj, elan: Obj, lean: Obj, lake: Obj) -> Obj {
         none(),
         none(),
         none(),
-        none(),
         Nat::from_u64(100).into_obj(),
         shake_args,
         lint_args,
@@ -2409,16 +2403,18 @@ fn ws_configured_services(ws: &Obj) -> &LArray<Obj> {
     LArray::<Obj>::cast_ref(field(field(field(ws, 1), 0), 2))
 }
 
-/// `Lake.lake.cache.add` (private): a mappings file added to the local cache.
+/// `Lake.lake.cache.add` (private): a mappings file added to the local cache, for the root
+/// package or the one named after the file.
 fn lake_cache_add_cmd(c: &mut Cli) -> R<()> {
     process_options(c)?;
     let file = take_arg(c, "mappings")?;
+    let pkg_q = c.take_arg_q();
     let opts = c.opts().clone();
     no_args_rem(c, |c| {
         let cfg = c.load_config()?;
         let ws = c.load_workspace(cfg)?;
-        let pkg = match opt(field(&opts, lo::PACKAGE)) {
-            Some(p) => cli_ex(parse_package_spec(&ws, LString::cast_ref(p).clone()))?,
+        let pkg = match pkg_q {
+            Some(p) => cli_ex(parse_package_spec(&ws, p))?,
             None => crate::config::workspace::root(&ws),
         };
         let local_scope = crate::config::package::cache_scope(pkg.clone());
@@ -2658,7 +2654,7 @@ fn cache_platform(pkg: &Obj, platform: Obj) -> Obj {
 }
 
 /// `Lake.lake.cache.put` (private): a mappings file's artifacts and the mappings uploaded for
-/// the package's HEAD revision.
+/// `--rev` (as given), else the package's HEAD revision.
 fn lake_cache_put_cmd(c: &mut Cli) -> R<()> {
     process_options(c)?;
     let file = take_arg(c, "mappings")?;
@@ -2666,14 +2662,6 @@ fn lake_cache_put_cmd(c: &mut Cli) -> R<()> {
     let Some(scope) = opt(field(&opts, lo::SCOPE)).cloned() else {
         return error("the `--scope` or `--repo` option must be set");
     };
-    if opt(field(&opts, lo::PACKAGE)).is_some() {
-        return error("the `--package` option is not supported for `cache put`");
-    }
-    if opt(field(&opts, lo::REV)).is_some() {
-        return error(
-            "the `--rev` option is not supported for `cache put`; to upload artifacts for different revisions, use the staging workflow, e.g., `lake cache stage` and `lake cache put-staged`",
-        );
-    }
     no_args_rem(c, |c| {
         let cfg = c.load_config()?;
         let lake_env = field(&cfg, 0).clone();
@@ -2690,7 +2678,11 @@ fn lake_cache_put_cmd(c: &mut Cli) -> R<()> {
             .unwrap_or_else(|| field(&lake_env, 19).clone());
         let toolchain = cache_toolchain(&pkg, toolchain);
         let service = compute_upload_service(opt(field(&opts, lo::SERVICE)), &lake_env, &lake_cfg)?;
-        let rev = compute_package_rev(c, FilePath::cast_ref(field(&pkg, 4)))?;
+        // `opts.rev?.getDM (computePackageRev pkg.dir)`
+        let rev = match opt(field(&opts, lo::REV)) {
+            Some(rev) => LString::cast_ref(rev).clone(),
+            None => compute_package_rev(c, FilePath::cast_ref(field(&pkg, 4)))?,
+        };
         let art_dir = crate::config::cache::artifact_dir(lake_cache);
         let outputs = path(file.as_str());
         c.logger_io(|lg| {
@@ -2878,9 +2870,6 @@ fn lake_cache_put_staged_cmd(c: &mut Cli) -> R<()> {
     let Some(scope) = opt(field(&opts, lo::SCOPE)).cloned() else {
         return error("the `--scope` or `--repo` option must be set");
     };
-    if opt(field(&opts, lo::PACKAGE)).is_some() {
-        return error("the `--package` option does nothing for `cache put-staged`");
-    }
     no_args_rem(c, |c| {
         let cfg = c.load_config()?;
         let lake_env = field(&cfg, 0).clone();
@@ -2969,100 +2958,84 @@ fn logger_io_ex<T>(lg: &Obj, r: Result<T, IoError>) -> Result<T, Obj> {
     r.or_else(|e| logger_error(lg, &io_error_string(e)))
 }
 
-/// `Lake.lake.cache.get.fetchOutputs cache service pkg remoteScope opts platform toolchain
-/// overwrite` (private, `LoggerIO`): the package's outputs for its revision (or the latest of
-/// its recent revisions with outputs) downloaded.
+/// `Lake.lake.cache.get.findOutputs cache service pkg remoteScope opts platform toolchain`
+/// (private, `LoggerIO`): the outputs of the latest of the package's recent revisions (up to
+/// `--max-revs` from `HEAD`) that has them, warning (failing with `--wfail`) when the package has
+/// uncommitted changes.
 #[allow(clippy::too_many_arguments)]
-fn fetch_outputs(
+fn find_outputs(
     cache: &Obj,
     service: &Obj,
     pkg: &Obj,
     remote_scope: &Obj,
     opts: &Obj,
-    platform: Obj,
-    toolchain: Obj,
-    overwrite: bool,
+    platform: &Obj,
+    toolchain: &Obj,
     lg: &Obj,
 ) -> Result<Obj, Obj> {
     let empty = || LArray::<Obj>::new().into_obj();
-    let platform = cache_platform(pkg, platform);
-    let toolchain = cache_toolchain(pkg, toolchain);
-    let force = byte(opts, lob::FORCE_DOWNLOAD) != 0;
     // `GitRepo.mk pkg.dir`
     let repo = field(pkg, 4).clone();
-    let download = |rev: LString| {
-        cache_download_revision_outputs_q(
-            rev,
+    if git_repo_has_diff(repo.clone()) {
+        logger_log(
+            lg,
+            WARNING,
+            &format!(
+                "{}: package has changes; only artifacts for committed code will be downloaded",
+                package_pretty_name(pkg.clone()).as_str()
+            ),
+        );
+        if byte(opts, lob::FAIL_LV) <= WARNING {
+            return Err(Obj::boxed(0));
+        }
+    }
+    let n = Nat::cast_ref(field(opts, lo::MAX_REVS)).clone();
+    let revs = log_to_logger(lg, git_repo_get_head_revisions(repo, n.clone(), empty()))?;
+    let revs = LArray::<LString>::cast_ref(&revs).clone();
+    for rev in revs.iter() {
+        let map = cache_download_revision_outputs_q(
+            rev.clone(),
             cache.clone(),
             service.clone(),
             crate::config::package::cache_scope(pkg.clone()),
             remote_scope.clone(),
             platform.clone(),
             toolchain.clone(),
-            force,
+            byte(opts, lob::FORCE_DOWNLOAD) != 0,
             lg,
-        )
-    };
-    let scope_str = cache_scope_to_string(remote_scope);
-    let map = if let Some(rev) = opt(field(opts, lo::REV)) {
-        let rev = log_to_logger(
-            lg,
-            git_repo_resolve_revision(LString::cast_ref(rev).clone(), repo, empty()),
         )?;
-        let rev = LString::cast_ref(&rev).clone();
-        match opt(&download(rev.clone())?) {
-            Some(m) => m.clone(),
-            None => {
-                return logger_error(
-                    lg,
-                    &format!(
-                        "{}: outputs not found for revision {}",
-                        scope_str.as_str(),
-                        rev.as_str()
-                    ),
-                );
-            }
+        if let Some(m) = opt(&map) {
+            return Ok(m.clone());
         }
+    }
+    let n64 = n.to_u64();
+    let revisions = if n64 == Some(0) || n64.is_some_and(|n| (revs.len() as u64) < n) {
+        "for any revision".to_string()
     } else {
-        if git_repo_has_diff(repo.clone()) {
-            logger_log(
-                lg,
-                WARNING,
-                &format!(
-                    "{}: package has changes; only artifacts for committed code will be downloaded",
-                    package_pretty_name(pkg.clone()).as_str()
-                ),
-            );
-            if byte(opts, lob::FAIL_LV) <= WARNING {
-                return Err(Obj::boxed(0));
-            }
-        }
-        let n = Nat::cast_ref(field(opts, lo::MAX_REVS)).clone();
-        let revs = log_to_logger(lg, git_repo_get_head_revisions(repo, n.clone(), empty()))?;
-        let revs = LArray::<LString>::cast_ref(&revs).clone();
-        let mut found = None;
-        for rev in revs.iter() {
-            if let Some(m) = opt(&download(rev.clone())?) {
-                found = Some(m.clone());
-                break;
-            }
-        }
-        match found {
-            Some(m) => m,
-            None => {
-                let n64 = n.to_u64();
-                let revisions = if n64 == Some(0) || n64.is_some_and(|n| (revs.len() as u64) < n) {
-                    "for any revision".to_string()
-                } else {
-                    format!("in {} revisions from HEAD", n)
-                };
-                return logger_error(
-                    lg,
-                    &format!("{}: no outputs found {revisions}", scope_str.as_str()),
-                );
-            }
-        }
+        format!("in {} revisions from HEAD", n)
     };
+    logger_error(
+        lg,
+        &format!(
+            "{}: no outputs found {revisions}",
+            cache_scope_to_string(remote_scope).as_str()
+        ),
+    )
+}
+
+/// `cache.writeMap pkg.cacheScope map service.name? (some remoteScope) overwrite`, then, unless
+/// `--mappings-only`, the map's artifacts downloaded (`LoggerIO`).
+#[allow(clippy::too_many_arguments)]
+fn write_and_download(
+    cache: &Obj,
+    service: &Obj,
+    pkg: &Obj,
+    remote_scope: &Obj,
+    opts: &Obj,
+    map: Obj,
+    overwrite: bool,
+    lg: &Obj,
+) -> Result<Obj, Obj> {
     logger_io_ex(
         lg,
         cache_write_map(
@@ -3075,13 +3048,16 @@ fn fetch_outputs(
         ),
     )?;
     if byte(opts, lob::MAPPINGS_ONLY) == 0 {
-        let descrs = log_to_logger(lg, cache_map_collect_output_descrs(map, empty()))?;
+        let descrs = log_to_logger(
+            lg,
+            cache_map_collect_output_descrs(map, LArray::<Obj>::new().into_obj()),
+        )?;
         cache_download_artifacts(
             &descrs,
             cache.clone(),
             service.clone(),
             remote_scope.clone(),
-            force,
+            byte(opts, lob::FORCE_DOWNLOAD) != 0,
             lg,
         )?;
     }
@@ -3094,8 +3070,8 @@ fn find_service_or_msg(ws: &Obj, service: &str) -> Result<Obj, String> {
         .ok_or_else(|| service_not_found(service, ws_configured_services(ws)))
 }
 
-/// `Lake.lake.cache.get` (private): artifacts downloaded for a mappings file, or for the
-/// package's (or every Reservoir dependency's) revision.
+/// `Lake.lake.cache.get` (private): artifacts downloaded for a mappings file, for the root
+/// package's revision (with `--scope` or `--repo`), or for every Reservoir dependency's.
 fn lake_cache_get_cmd(c: &mut Cli) -> R<()> {
     process_options(c)?;
     let opts = c.opts().clone();
@@ -3109,13 +3085,6 @@ fn lake_cache_get_cmd(c: &mut Cli) -> R<()> {
             // Artifacts of skipped mappings with `--no-overwrite` cannot be cleanly handled.
             return error("`--no-overwrite` is not supported for `cache get`");
         }
-        let pkg_q = match opt(field(&opts, lo::PACKAGE)) {
-            Some(p) => Some(cli_ex(parse_package_spec(
-                &ws,
-                LString::cast_ref(p).clone(),
-            ))?),
-            None => None,
-        };
         let lake_env = field(&ws, 0).clone();
         let fail_on_warning = byte(&opts, lob::FAIL_LV) <= WARNING;
         let force = byte(&opts, lob::FORCE_DOWNLOAD) != 0;
@@ -3127,12 +3096,6 @@ fn lake_cache_get_cmd(c: &mut Cli) -> R<()> {
                             lg,
                             "`--mappings-only` is not supported with a mappings file; use `lake cache add` instead",
                         );
-                    }
-                    if opt(field(&opts, lo::REV)).is_some() {
-                        logger_log(lg, WARNING, "the `--rev` option does nothing for `cache get` with a mappings file");
-                        if fail_on_warning {
-                            return Err(Obj::boxed(0));
-                        }
                     }
                     if opt(field(&opts, lo::PLATFORM)).is_some() || opt(field(&opts, lo::TOOLCHAIN)).is_some() {
                         logger_log(
@@ -3166,15 +3129,11 @@ fn lake_cache_get_cmd(c: &mut Cli) -> R<()> {
                         lg,
                         cache_map_load(path(file.as_str()).into_obj(), Obj::boxed(0), LArray::<Obj>::new().into_obj()),
                     )?;
-                    let local_scope = match &pkg_q {
-                        Some(p) => crate::config::package::cache_scope(p.clone()),
-                        None => crate::config::package::cache_scope(crate::config::workspace::root(&ws)),
-                    };
                     logger_io_ex(
                         lg,
                         cache_write_map(
                             cache.clone(),
-                            local_scope.into_obj(),
+                            crate::config::package::cache_scope(crate::config::workspace::root(&ws)).into_obj(),
                             &map,
                             cache_service_name_q(&service),
                             some(remote_scope.clone()),
@@ -3230,17 +3189,67 @@ fn lake_cache_get_cmd(c: &mut Cli) -> R<()> {
                     "to use `cache get` with `--scope`, a custom endpoint must be set (not Reservoir); if you instead want to download artifacts for a fork of the package, use `--repo`",
                 );
             }
-            let pkg = pkg_q.unwrap_or_else(|| crate::config::workspace::root(&ws));
+            let pkg = crate::config::workspace::root(&ws);
+            let platform = cache_platform(&pkg, platform);
+            let toolchain = cache_toolchain(&pkg, toolchain);
             return c
                 .logger_io(|lg| {
-                    fetch_outputs(
+                    let map = if let Some(rev) = opt(field(&opts, lo::REV)) {
+                        // `GitRepo.mk pkg.dir`
+                        let repo = field(&pkg, 4).clone();
+                        let rev = log_to_logger(
+                            lg,
+                            git_repo_resolve_revision(
+                                LString::cast_ref(rev).clone(),
+                                repo,
+                                LArray::<Obj>::new().into_obj(),
+                            ),
+                        )?;
+                        let rev = LString::cast_ref(&rev).clone();
+                        // (No `force` here: `downloadRevisionOutputs?`'s default, `false`.)
+                        let map = cache_download_revision_outputs_q(
+                            rev.clone(),
+                            cache.clone(),
+                            service.clone(),
+                            crate::config::package::cache_scope(pkg.clone()),
+                            remote_scope.clone(),
+                            platform.clone(),
+                            toolchain.clone(),
+                            false,
+                            lg,
+                        )?;
+                        match opt(&map) {
+                            Some(m) => m.clone(),
+                            None => {
+                                return logger_error(
+                                    lg,
+                                    &format!(
+                                        "{}: outputs not found for revision {}",
+                                        cache_scope_to_string(&remote_scope).as_str(),
+                                        rev.as_str()
+                                    ),
+                                );
+                            }
+                        }
+                    } else {
+                        find_outputs(
+                            &cache,
+                            &service,
+                            &pkg,
+                            &remote_scope,
+                            &opts,
+                            &platform,
+                            &toolchain,
+                            lg,
+                        )?
+                    };
+                    write_and_download(
                         &cache,
                         &service,
                         &pkg,
                         &remote_scope,
                         &opts,
-                        platform,
-                        toolchain,
+                        map,
                         overwrite,
                         lg,
                     )
@@ -3252,63 +3261,48 @@ fn lake_cache_get_cmd(c: &mut Cli) -> R<()> {
                 "to use `cache get` with a custom endpoint, the `--scope` or `--repo` option must be set",
             );
         }
-        if let Some(pkg) = pkg_q {
-            let Some(remote_scope) = opt(&package_reservoir_scope_q(pkg.clone())).cloned() else {
-                return error(&format!(
-                    "{}: not a Reservoir dependency and no `--scope` or `--repo` set",
-                    package_pretty_name(pkg).as_str()
-                ));
-            };
-            return c
-                .logger_io(|lg| {
-                    fetch_outputs(
-                        &cache,
-                        &service,
-                        &pkg,
-                        &remote_scope,
-                        &opts,
-                        platform,
-                        toolchain,
-                        overwrite,
-                        lg,
-                    )
-                })
-                .map(drop);
-        }
-        if opt(field(&opts, lo::REV)).is_some() {
-            return error(
-                "the `--rev` option is not supported for a multi-package Reservoir `cache get`",
-            );
-        }
-        // Every dependency (the root, package 0, is skipped).
+        // Every dependency (the root, package 0, is skipped); `--rev` plays no part.
         let ok = c.logger_io(|lg| {
             let mut ok = true;
             for pkg in LArray::<Obj>::cast_ref(field(&ws, 4)).iter().skip(1) {
                 let Some(remote_scope) = opt(&package_reservoir_scope_q(pkg.clone())).cloned()
                 else {
+                    // (Lake v4.33.1's message ends with a stray backtick.)
                     logger_log(
                         lg,
                         INFO,
                         &format!(
-                            "{}: skipping non-Reservoir dependency",
+                            "{}: skipping non-Reservoir dependency`",
                             package_pretty_name(pkg.clone()).as_str()
                         ),
                     );
                     continue;
                 };
-                if fetch_outputs(
+                let platform = cache_platform(pkg, platform.clone());
+                let toolchain = cache_toolchain(pkg, toolchain.clone());
+                let r = find_outputs(
                     &cache,
                     &service,
                     pkg,
                     &remote_scope,
                     &opts,
-                    platform.clone(),
-                    toolchain.clone(),
-                    overwrite,
+                    &platform,
+                    &toolchain,
                     lg,
                 )
-                .is_err()
-                {
+                .and_then(|map| {
+                    write_and_download(
+                        &cache,
+                        &service,
+                        pkg,
+                        &remote_scope,
+                        &opts,
+                        map,
+                        overwrite,
+                        lg,
+                    )
+                });
+                if r.is_err() {
                     ok = false;
                 }
             }
