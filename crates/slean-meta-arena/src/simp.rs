@@ -1,0 +1,1686 @@
+//! Port of `src/Lean/Meta/Tactic/Simp/{Main,Rewrite,Types}.lean` and the parts of
+//! `src/Lean/Meta/AppBuilder.lean` they call (Lean v4.36.0, Copyright Microsoft Corporation,
+//! Apache 2.0) on slean-term's arena: Step 4a's native `simp` (spec 027 FR18).
+//!
+//! The engine runs one `Simp.main` call on the question's terms: the simplification loop
+//! (`simpLoop`: the cache, `maxSteps`, `pre`, `reduceStep`, `simpStep`, `post`), the default
+//! congruence (`congrDefault`: `simpAppUsingCongr`), rewriting with the context's simp theorems
+//! (`rewrite?`: `getMatchWithExtra` on Lean's discrimination trees, each candidate's telescope of
+//! fresh metavariables, `isDefEq` with its left-hand side, `synthesizeArgs`) and the proofs Lean
+//! builds (`mkEqTrans`, `mkCongrArg`, `mkCongrFun`, `mkCongr`, `congrArg`/`congrFun`/`congr`
+//! prefixes). What it does not model it declines (the Obj engine then runs the whole call):
+//! non-default methods, simprocs whose index matches, `@[congr]` theorems, automatically
+//! generated congruence theorems, binders, `let`, projections, matchers, dischargers, `decide`,
+//! `arith` and `ground`.
+
+use crate::synth::SynthHost;
+use crate::{ArenaCtx, Config, Transparency, decline, inst};
+use rustc_hash::{FxHashMap, FxHashSet};
+use slean_kernel::{Checker, R};
+use slean_term::{ExprId, ExprView, LevelId, LevelView, NameId, Terms as _, TermsMut as _};
+
+/// `Simp.Config`'s fields (`src/Init/MetaTypes.lean`).
+#[derive(Clone, Copy, Debug)]
+pub struct SimpConfig {
+    /// `maxSteps`
+    pub max_steps: u64,
+    /// `maxDischargeDepth`
+    pub max_discharge_depth: u64,
+    /// `contextual`
+    pub contextual: bool,
+    /// `memoize`
+    pub memoize: bool,
+    /// `singlePass`
+    pub single_pass: bool,
+    /// `zeta`
+    pub zeta: bool,
+    /// `beta`
+    pub beta: bool,
+    /// `eta`
+    pub eta: bool,
+    /// `iota`
+    pub iota: bool,
+    /// `proj`
+    pub proj: bool,
+    /// `decide`
+    pub decide: bool,
+    /// `arith`
+    pub arith: bool,
+    /// `autoUnfold`
+    pub auto_unfold: bool,
+    /// `dsimp`
+    pub dsimp: bool,
+    /// `ground`
+    pub ground: bool,
+    /// `unfoldPartialApp`
+    pub unfold_partial_app: bool,
+    /// `zetaDelta`
+    pub zeta_delta: bool,
+    /// `index`
+    pub index: bool,
+    /// `implicitDefEqProofs`
+    pub implicit_def_eq_proofs: bool,
+    /// `zetaUnused`
+    pub zeta_unused: bool,
+    /// `zetaHave`
+    pub zeta_have: bool,
+    /// `congrConsts`
+    pub congr_consts: bool,
+    /// `instances`
+    pub instances: bool,
+}
+
+/// A simp theorem the host gives (`SimpTheorem`), by its handle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ThmRef(pub u32);
+
+/// An `Origin`, by the host's handle (erased sets and `usedTheorems` are keyed by it).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct OriginRef(pub u32);
+
+/// What the engine reads of a `SimpTheorem`.
+#[derive(Clone, Debug)]
+pub struct SimpThm {
+    /// The theorem (its `proof` decoded when it is tried: [`SimpHost::simp_thm_proof`]).
+    pub thm: ThmRef,
+    /// `levelParams`
+    pub level_params: Vec<NameId>,
+    /// `priority`
+    pub priority: u64,
+    /// `perm`
+    pub perm: bool,
+    /// `rfl`
+    pub rfl: bool,
+    /// `backwardRfl` (v4.36's `[backward_defeq]` theorems)
+    pub backward_rfl: bool,
+    /// `origin`
+    pub origin: OriginRef,
+}
+
+/// Lean's side of a `simp` call: the context's simp theorems, unfolding sets, congruence
+/// theorems and simprocs, the state's records.
+pub trait SimpHost: SynthHost {
+    /// `checkSystem "simp"`: an interrupt, or the heartbeat budget.
+    fn simp_check_system(chk: &mut Checker<'_, Self>) -> R<()>;
+
+    /// The number of `SimpTheorems` in the context's array (`ctx.simpTheorems`).
+    fn simp_tree_count(chk: &mut Checker<'_, Self>) -> usize;
+
+    /// `getMatchWithExtra` on tree `i`'s `post` (or `pre`) discrimination tree, at the simp
+    /// index configuration: each candidate and its number of extra arguments, in Lean's order.
+    fn simp_candidates(
+        chk: &mut Checker<'_, Self>,
+        i: usize,
+        post: bool,
+        e: ExprId,
+    ) -> R<Vec<(ThmRef, u32)>>;
+
+    /// A candidate's data.
+    fn simp_thm(chk: &mut Checker<'_, Self>, t: ThmRef) -> R<SimpThm>;
+    /// The theorem's `proof`, decoded.
+    fn simp_thm_proof(chk: &mut Checker<'_, Self>, t: ThmRef) -> R<ExprId>;
+    /// Runs `f`, whose first `unfoldDefinition?` ignores the transparency
+    /// (`unfoldDefinitionAny?`).
+    fn with_ignore_transparency<T>(
+        chk: &mut Checker<'_, Self>,
+        f: impl FnOnce(&mut Checker<'_, Self>) -> T,
+    ) -> T;
+    /// `backward.whnf.reducibleClassField`
+    fn reducible_class_field(chk: &mut Checker<'_, Self>) -> bool;
+    /// `recordSimpTheorem (.decl n)`
+    fn simp_record_decl(chk: &mut Checker<'_, Self>, n: NameId);
+
+    /// Whether tree `i`'s erased set holds `o`.
+    fn simp_erased(chk: &mut Checker<'_, Self>, i: usize, o: OriginRef) -> bool;
+
+    /// `ctx.isDeclToUnfold n`.
+    fn simp_decl_to_unfold(chk: &mut Checker<'_, Self>, n: NameId) -> bool;
+
+    /// `thms.isLetDeclToUnfold x` (any tree's).
+    fn simp_let_decl_to_unfold(chk: &mut Checker<'_, Self>, x: ExprId) -> bool;
+
+    /// Whether `getSimpCongrTheorems` has theorems for `n`.
+    fn simp_has_congr_theorems(chk: &mut Checker<'_, Self>, n: NameId) -> bool;
+
+    /// Whether a simproc of the context's arrays may run on `e` (`pre` or `post`): an entry of
+    /// their discrimination trees matches it.
+    fn simprocs_match(chk: &mut Checker<'_, Self>, pre: bool, e: ExprId) -> R<bool>;
+
+    /// `recordSimpTheorem o`
+    fn simp_record(chk: &mut Checker<'_, Self>, o: OriginRef);
+
+    /// The `simp` state's `congrCache` entry for `f`: `mkCongrSimp?` caches its `none`.
+    fn simp_congr_cache_none(chk: &mut Checker<'_, Self>, f: ExprId);
+
+    /// `smartUnfolding` and whether `n` has a `_sunfold` declaration.
+    fn simp_smart_unfolding(chk: &mut Checker<'_, Self>, n: NameId) -> bool;
+
+    /// The `maxRecDepth` option.
+    fn simp_max_rec_depth(chk: &mut Checker<'_, Self>) -> u64;
+
+    /// `LocalDecl.isImplementationDetail` of the free variable `x`.
+    fn is_implementation_detail_fvar(chk: &mut Checker<'_, Self>, x: ExprId) -> bool;
+
+    /// Whether `c` is a class's constructor (`getClassSubobjectMask?`).
+    fn is_class_constructor(chk: &mut Checker<'_, Self>, c: NameId) -> bool;
+}
+
+/// `Simp.Result`
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Res {
+    /// `expr`
+    pub expr: ExprId,
+    /// `proof?`
+    pub proof: Option<ExprId>,
+    /// `cache`
+    pub cache: bool,
+}
+
+impl Res {
+    fn of(e: ExprId) -> Res {
+        Res {
+            expr: e,
+            proof: None,
+            cache: true,
+        }
+    }
+}
+
+/// `Simp.Step` from the default methods (`.done` comes from simprocs and `decide`, which the
+/// engine declines).
+#[derive(Clone, Copy, Debug)]
+enum Step {
+    Visit(Res),
+    Continue(Option<Res>),
+}
+
+/// One `simp` call's state (`Simp.State`) and context.
+pub struct Simp {
+    /// The call's configuration.
+    pub cfg: SimpConfig,
+    /// `ctx.metaConfig` (`withSimpMetaConfig`).
+    pub meta_cfg: Config,
+    /// `ctx.indexConfig` (`withSimpIndexConfig`).
+    pub index_cfg: Config,
+    /// `Simp.State.cache`, in insertion order (the write-back files it as Lean's inserts).
+    pub cache: FxHashMap<ExprId, Res>,
+    /// The cache's keys in insertion order.
+    pub cache_order: Vec<ExprId>,
+    /// `numSteps`
+    pub num_steps: u64,
+    /// The terms `dsimp` left as they are (`Simp.State.dsimpCache`, which maps them to themselves).
+    dsimp_cache: FxHashSet<ExprId>,
+    /// `currRecDepth` of the call, and the most.
+    depth: u64,
+    max_depth: u64,
+    /// `parent?` is not read by the default methods: it is not kept.
+    _parent: (),
+}
+
+impl Simp {
+    /// A call with `cfg`, its metavariable and index configurations, and the state's step count.
+    pub fn new(cfg: SimpConfig, meta_cfg: Config, index_cfg: Config, num_steps: u64) -> Simp {
+        Simp {
+            cfg,
+            meta_cfg,
+            index_cfg,
+            cache: FxHashMap::default(),
+            cache_order: Vec::new(),
+            num_steps,
+            dsimp_cache: FxHashSet::default(),
+            depth: 0,
+            max_depth: u64::MAX,
+            _parent: (),
+        }
+    }
+
+    /// Whether the configuration is one the engine models.
+    pub fn supported(&self) -> Result<(), &'static str> {
+        let c = &self.cfg;
+        if c.contextual {
+            return Err("simp: contextual");
+        }
+        if c.decide {
+            return Err("simp: decide");
+        }
+        if c.arith {
+            return Err("simp: arith");
+        }
+        if c.ground {
+            return Err("simp: ground");
+        }
+        if c.auto_unfold {
+            return Err("simp: autoUnfold");
+        }
+        if !c.index {
+            return Err("simp: index := false");
+        }
+        if c.instances {
+            return Err("simp: instances");
+        }
+        Ok(())
+    }
+}
+
+fn name<C: ArenaCtx>(chk: &mut Checker<'_, C>, dotted: &'static str) -> NameId {
+    C::static_name(chk, dotted)
+}
+
+/// `withIncRecDepth`: the call's depth, declining past `maxRecDepth` (Meta's error).
+fn with_inc_rec_depth<C: SimpHost, T>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    f: impl FnOnce(&mut Checker<'_, C>, &mut Simp) -> R<T>,
+) -> R<T> {
+    if s.max_depth == u64::MAX {
+        s.max_depth = C::simp_max_rec_depth(chk);
+    }
+    if s.depth + 1 >= s.max_depth {
+        return decline("simp: maxRecDepth");
+    }
+    s.depth += 1;
+    let r = f(chk, s);
+    s.depth -= 1;
+    r
+}
+
+/// Runs `f` with Meta's configuration `cfg`.
+fn with_cfg<C: SimpHost, T>(
+    chk: &mut Checker<'_, C>,
+    cfg: Config,
+    f: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
+) -> R<T> {
+    C::with_config(chk, cfg, f)
+}
+
+/// `withSimpMetaConfig`
+fn with_meta_cfg<C: SimpHost, T>(
+    chk: &mut Checker<'_, C>,
+    s: &Simp,
+    f: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
+) -> R<T> {
+    with_cfg(chk, s.meta_cfg, f)
+}
+
+// -------------------------------------------------------------------------------------------------
+// AppBuilder (`src/Lean/Meta/AppBuilder.lean`)
+
+fn spine<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> (ExprId, Vec<ExprId>) {
+    let mut args = Vec::new();
+    let f = chk.st.app_spine(e, &mut args);
+    (f, args)
+}
+
+/// `e.isAppOfArity c n`
+fn is_app_of_arity<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    c: &'static str,
+    n: usize,
+) -> bool {
+    let (f, args) = spine(chk, e);
+    if args.len() != n {
+        return false;
+    }
+    let ExprView::Const(k, _) = chk.st.expr_view(f) else {
+        return false;
+    };
+    k == name(chk, c)
+}
+
+/// `e.isAppOf c`
+fn is_app_of<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, c: &'static str) -> bool {
+    let f = chk.st.app_head(e);
+    let ExprView::Const(k, _) = chk.st.expr_view(f) else {
+        return false;
+    };
+    k == name(chk, c)
+}
+
+/// `e.eq?`: `@Eq α a b`'s `(α, a, b)`.
+fn eq_q<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<(ExprId, ExprId, ExprId)> {
+    if !is_app_of_arity(chk, e, "Eq", 3) {
+        return None;
+    }
+    let (_, a) = spine(chk, e);
+    Some((a[0], a[1], a[2]))
+}
+
+/// `e.arrow?`: a non-dependent function type's domain and codomain.
+fn arrow_q<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<(ExprId, ExprId)> {
+    match chk.st.expr_view(e) {
+        ExprView::Pi(_, d, b, _) => {
+            if crate::assign::has_loose_bvar(chk, b, 0) {
+                None
+            } else {
+                Some((d, crate::assign::lower_loose_bvars(chk, b)))
+            }
+        }
+        _ => None,
+    }
+}
+
+fn mk_const<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: &'static str, ls: &[LevelId]) -> ExprId {
+    let n = name(chk, c);
+    let ls = chk.st.intern_levels(ls);
+    chk.st.mk_const(n, ls)
+}
+
+/// `inferType` then `whnfD` (AppBuilder's `infer`).
+fn infer_whnf_d<C: SimpHost>(chk: &mut Checker<'_, C>, h: ExprId) -> R<ExprId> {
+    let ty = crate::infer::infer_type(chk, h)?;
+    crate::funinfo::default_whnf(chk, ty)
+}
+
+/// `getLevel ty`
+fn get_level<C: SimpHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<LevelId> {
+    crate::infer::get_level(chk, ty)
+}
+
+/// `mkEqRefl a`
+fn mk_eq_refl<C: SimpHost>(chk: &mut Checker<'_, C>, a: ExprId) -> R<ExprId> {
+    let ty = crate::infer::infer_type(chk, a)?;
+    let u = get_level(chk, ty)?;
+    let c = mk_const(chk, "Eq.refl", &[u]);
+    Ok(chk.st.mk_apps(c, &[ty, a]))
+}
+
+/// `mkEqTrans h₁ h₂`
+fn mk_eq_trans<C: SimpHost>(chk: &mut Checker<'_, C>, h1: ExprId, h2: ExprId) -> R<ExprId> {
+    if is_app_of(chk, h1, "Eq.refl") {
+        return Ok(h2);
+    }
+    if is_app_of(chk, h2, "Eq.refl") {
+        return Ok(h1);
+    }
+    let t1 = infer_whnf_d(chk, h1)?;
+    let t2 = infer_whnf_d(chk, h2)?;
+    let (Some((alpha, a, b)), Some((_, _, c))) = (eq_q(chk, t1), eq_q(chk, t2)) else {
+        return decline("simp: mkEqTrans of a non-equality");
+    };
+    let u = get_level(chk, alpha)?;
+    let k = mk_const(chk, "Eq.trans", &[u]);
+    Ok(chk.st.mk_apps(k, &[alpha, a, b, c, h1, h2]))
+}
+
+/// `isRefl? e`: `@Eq.refl α a`'s `a`.
+fn is_refl<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<ExprId> {
+    if is_app_of_arity(chk, e, "Eq.refl", 2) {
+        let (_, a) = spine(chk, e);
+        Some(a[1])
+    } else {
+        None
+    }
+}
+
+/// `Expr.beta f args`
+fn beta<C: SimpHost>(chk: &mut Checker<'_, C>, f: ExprId, args: &[ExprId]) -> ExprId {
+    let rev: Vec<ExprId> = args.iter().rev().copied().collect();
+    crate::beta_rev(chk, f, &rev, false)
+}
+
+/// `congrArg? e`: `@congrArg α β a b f h`'s `(α, f, h)`, or `congrFun`'s as one.
+fn congr_arg_q<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+) -> Option<(ExprId, ExprId, ExprId)> {
+    if is_app_of_arity(chk, e, "congrArg", 6) {
+        let (_, a) = spine(chk, e);
+        return Some((a[0], a[4], a[5]));
+    }
+    if is_app_of_arity(chk, e, "congrFun", 6) {
+        let (_, a) = spine(chk, e);
+        let (alpha, b, h, x) = (a[0], a[1], a[4], a[5]);
+        // `.forallE `x α (β.beta #[.bvar 0]) .default`
+        let bv = chk.st.mk_bvar(0);
+        let body = beta(chk, b, &[bv]);
+        let xn = name(chk, "x");
+        let alpha2 = chk
+            .st
+            .mk_pi(xn, alpha, body, slean_term::BinderInfo::Default);
+        // `.lam `f α' (.app (.bvar 0) a) .default`
+        let bv0 = chk.st.mk_bvar(0);
+        let app = chk.st.mk_app(bv0, x);
+        let fnm = name(chk, "f");
+        let f2 = chk
+            .st
+            .mk_lam(fnm, alpha2, app, slean_term::BinderInfo::Default);
+        return Some((alpha2, f2, h));
+    }
+    None
+}
+
+/// `mkCongrArg f h`
+fn mk_congr_arg<C: SimpHost>(chk: &mut Checker<'_, C>, f: ExprId, h: ExprId) -> R<ExprId> {
+    if let Some(a) = is_refl(chk, h) {
+        let fa = chk.st.mk_app(f, a);
+        return mk_eq_refl(chk, fa);
+    }
+    if let Some((alpha, f1, h1)) = congr_arg_q(chk, h) {
+        // `.lam `x α (f.beta #[f₁.beta #[.bvar 0]]) .default`
+        let bv = chk.st.mk_bvar(0);
+        let inner = beta(chk, f1, &[bv]);
+        let body = beta(chk, f, &[inner]);
+        let xn = name(chk, "x");
+        let f2 = chk
+            .st
+            .mk_lam(xn, alpha, body, slean_term::BinderInfo::Default);
+        return mk_congr_arg(chk, f2, h1);
+    }
+    let ht = infer_whnf_d(chk, h)?;
+    let ft = infer_whnf_d(chk, f)?;
+    let (Some((alpha, beta_)), Some((_, a, b))) = (arrow_q(chk, ft), eq_q(chk, ht)) else {
+        return decline("simp: mkCongrArg's types");
+    };
+    let u = get_level(chk, alpha)?;
+    let v = get_level(chk, beta_)?;
+    let k = mk_const(chk, "congrArg", &[u, v]);
+    Ok(chk.st.mk_apps(k, &[alpha, beta_, a, b, f, h]))
+}
+
+/// `mkCongrFun h a`
+fn mk_congr_fun<C: SimpHost>(chk: &mut Checker<'_, C>, h: ExprId, a: ExprId) -> R<ExprId> {
+    if let Some(f) = is_refl(chk, h) {
+        let fa = chk.st.mk_app(f, a);
+        return mk_eq_refl(chk, fa);
+    }
+    if let Some((alpha, f1, h1)) = congr_arg_q(chk, h) {
+        // `.lam `x α (f₁.beta #[.bvar 0, a]) .default`
+        let bv = chk.st.mk_bvar(0);
+        let body = beta(chk, f1, &[bv, a]);
+        let xn = name(chk, "x");
+        let f2 = chk
+            .st
+            .mk_lam(xn, alpha, body, slean_term::BinderInfo::Default);
+        return mk_congr_arg(chk, f2, h1);
+    }
+    let ht = infer_whnf_d(chk, h)?;
+    let Some((rho, f, g)) = eq_q(chk, ht) else {
+        return decline("simp: mkCongrFun of a non-equality");
+    };
+    let rho = crate::funinfo::default_whnf(chk, rho)?;
+    let ExprView::Pi(n, alpha, b, _) = chk.st.expr_view(rho) else {
+        return decline("simp: mkCongrFun of non-functions");
+    };
+    let beta2 = chk.st.mk_lam(n, alpha, b, slean_term::BinderInfo::Default);
+    let u = get_level(chk, alpha)?;
+    let ba = chk.st.mk_app(beta2, a);
+    let v = get_level(chk, ba)?;
+    let k = mk_const(chk, "congrFun", &[u, v]);
+    Ok(chk.st.mk_apps(k, &[alpha, beta2, f, g, h, a]))
+}
+
+// -------------------------------------------------------------------------------------------------
+// Results (`src/Lean/Meta/Tactic/Simp/Types.lean`)
+
+/// `mkEqTransOptProofResult h? cache r`
+fn mk_eq_trans_opt<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    h: Option<ExprId>,
+    cache: bool,
+    r: Res,
+) -> R<Res> {
+    match (h, cache) {
+        (None, true) => Ok(r),
+        (None, false) => Ok(Res { cache: false, ..r }),
+        (Some(p1), cache) => match r.proof {
+            None => Ok(Res {
+                proof: Some(p1),
+                cache: cache && r.cache,
+                ..r
+            }),
+            Some(p2) => {
+                let p = mk_eq_trans(chk, p1, p2)?;
+                Ok(Res {
+                    proof: Some(p),
+                    cache: cache && r.cache,
+                    ..r
+                })
+            }
+        },
+    }
+}
+
+/// `Result.mkEqTrans r₁ r₂`
+fn res_trans<C: SimpHost>(chk: &mut Checker<'_, C>, r1: Res, r2: Res) -> R<Res> {
+    mk_eq_trans_opt(chk, r1.proof, r1.cache, r2)
+}
+
+/// `Result.addExtraArgs r extraArgs`
+fn add_extra_args<C: SimpHost>(chk: &mut Checker<'_, C>, r: Res, extra: &[ExprId]) -> R<Res> {
+    let e = chk.st.mk_apps(r.expr, extra);
+    match r.proof {
+        None => Ok(Res::of(e)),
+        Some(mut p) => {
+            for &x in extra {
+                p = mk_congr_fun(chk, p, x)?;
+            }
+            Ok(Res {
+                expr: e,
+                proof: Some(p),
+                cache: true,
+            })
+        }
+    }
+}
+
+/// `e.updateApp! f a`
+fn update_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, f: ExprId, a: ExprId) -> ExprId {
+    match chk.st.expr_view(e) {
+        ExprView::App(f0, a0) if f0 == f && a0 == a => e,
+        _ => chk.st.mk_app(f, a),
+    }
+}
+
+/// `mkCongrPrefix declName e`
+fn mk_congr_prefix<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    decl: &'static str,
+    e: ExprId,
+) -> R<ExprId> {
+    let ExprView::App(_, a) = chk.st.expr_view(e) else {
+        return decline("simp: congruence prefix of a non-application");
+    };
+    let alpha = crate::infer::infer_type(chk, a)?;
+    let u = get_level(chk, alpha)?;
+    let beta_ = crate::infer::infer_type(chk, e)?;
+    let v = get_level(chk, beta_)?;
+    let k = mk_const(chk, decl, &[u, v]);
+    Ok(chk.st.mk_apps(k, &[alpha, beta_]))
+}
+
+/// `mkCongrFun' e r a` (Types.lean, private)
+fn mk_congr_fun_prime<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    r: Res,
+    a: ExprId,
+) -> R<Res> {
+    let e2 = update_app(chk, e, r.expr, a);
+    let Some(hf) = r.proof else {
+        return Ok(Res::of(e2));
+    };
+    let alpha = crate::infer::infer_type(chk, a)?;
+    let u = get_level(chk, alpha)?;
+    let ety = crate::infer::infer_type(chk, e)?;
+    let v = get_level(chk, ety)?;
+    let ExprView::App(f, _) = chk.st.expr_view(e) else {
+        unreachable!("an application")
+    };
+    let ft = crate::infer::infer_type(chk, f)?;
+    let ft = crate::funinfo::default_whnf(chk, ft)?;
+    let ExprView::Pi(x, _, bx, _) = chk.st.expr_view(ft) else {
+        return decline("simp: congruence proof of a non-function");
+    };
+    let b = chk.st.mk_lam(x, alpha, bx, slean_term::BinderInfo::Default);
+    let k = mk_const(chk, "congrFun", &[u, v]);
+    let p = chk.st.mk_apps(k, &[alpha, b, f, r.expr, hf, a]);
+    Ok(Res {
+        expr: e2,
+        proof: Some(p),
+        cache: true,
+    })
+}
+
+/// `mkCongr' e r₁ r₂` (Types.lean, private)
+fn mk_congr_prime<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId, r1: Res, r2: Res) -> R<Res> {
+    let e2 = update_app(chk, e, r1.expr, r2.expr);
+    let ExprView::App(f, a) = chk.st.expr_view(e) else {
+        unreachable!("an application")
+    };
+    let p = match (r1.proof, r2.proof) {
+        (None, None) => return Ok(Res::of(e2)),
+        (Some(hf), None) => {
+            let h = mk_congr_prefix(chk, "congrFun'", e)?;
+            chk.st.mk_apps(h, &[f, r1.expr, hf, r2.expr])
+        }
+        (None, Some(ha)) => {
+            let h = mk_congr_prefix(chk, "congrArg", e)?;
+            chk.st.mk_apps(h, &[a, r2.expr, r1.expr, ha])
+        }
+        (Some(hf), Some(ha)) => {
+            let h = mk_congr_prefix(chk, "congr", e)?;
+            chk.st.mk_apps(h, &[f, r1.expr, a, r2.expr, hf, ha])
+        }
+    };
+    Ok(Res {
+        expr: e2,
+        proof: Some(p),
+        cache: true,
+    })
+}
+
+// -------------------------------------------------------------------------------------------------
+// The loop (`src/Lean/Meta/Tactic/Simp/Main.lean`)
+
+/// `simp e` (`simpImpl`): the entry point.
+pub fn simp<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
+    with_inc_rec_depth(chk, s, |chk, s| {
+        if is_proof(chk, e)? {
+            return Ok(Res::of(e));
+        }
+        simp_loop(chk, s, e)
+    })
+}
+
+/// `isProof e`
+fn is_proof<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
+    match crate::infer::is_proof_quick(chk, e)? {
+        crate::defeq::LB::True => Ok(true),
+        crate::defeq::LB::False => Ok(false),
+        crate::defeq::LB::Undef => {
+            let ty = crate::infer::infer_type(chk, e)?;
+            crate::infer::is_prop(chk, ty)
+        }
+    }
+}
+
+/// `dsimp e` (`dsimpImpl`, Lean/Meta/Tactic/Simp/Main.lean) where it leaves `e` as it is: no
+/// `rfl` theorem or `dsimproc` candidate at any subterm it visits, which `dsimpReduce` leaves;
+/// declined otherwise, and under binders, `let`, projections, metadata and metavariables.
+fn dsimp<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<ExprId> {
+    if !s.cfg.dsimp {
+        return Ok(e);
+    }
+    dsimp_visit(chk, s, e)?;
+    Ok(e)
+}
+
+/// `transformWithCache`'s `visit` (Lean/Meta/Transform.lean) with `dsimp`'s `pre`
+/// (`dpre >> doNotVisitOfNat >> doNotVisitOfScientific >> doNotVisitCharLit >> doNotVisitProofs`)
+/// and `post` (`dpost >> dsimpReduce`), on a term each leaves.
+fn dsimp_visit<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<()> {
+    if s.dsimp_cache.contains(&e) {
+        return Ok(());
+    }
+    C::simp_check_system(chk)?;
+    dsimp_no_rewrite(chk, s, e, false)?;
+    // `doNotVisit isOfNatNatLit ``OfNat.ofNat` and the like: `dpost e`, then done.
+    let lit = if is_of_nat_nat_lit(chk, e) {
+        Some("OfNat.ofNat")
+    } else if is_of_scientific_lit(chk, e) {
+        Some("OfScientific.ofScientific")
+    } else if is_char_lit(chk, e) {
+        Some("Char.ofNat")
+    } else {
+        None
+    };
+    if let Some(n) = lit {
+        let n = name(chk, n);
+        if C::simp_decl_to_unfold(chk, n) {
+            return decline("simp: dsimp of a literal whose function unfolds");
+        }
+        dsimp_no_rewrite(chk, s, e, true)?;
+        s.dsimp_cache.insert(e);
+        return Ok(());
+    }
+    // `doNotVisitProofs` (`backward.dsimp.proofs` off).
+    if is_proof(chk, e)? {
+        s.dsimp_cache.insert(e);
+        return Ok(());
+    }
+    match chk.st.expr_view(e) {
+        ExprView::App(..) => {
+            let (f, args) = spine(chk, e);
+            dsimp_visit(chk, s, f)?;
+            // `skipInstances := !cfg.instances`: `getFunInfoNArgs f args.size`.
+            let skip = !s.cfg.instances;
+            let infos = if skip {
+                Some(crate::funinfo::fun_info(chk, f, args.len())?)
+            } else {
+                None
+            };
+            for (i, &a) in args.iter().enumerate() {
+                if infos
+                    .as_ref()
+                    .is_some_and(|p| p.get(i).is_some_and(|p| p.is_instance))
+                {
+                    continue;
+                }
+                dsimp_visit(chk, s, a)?;
+            }
+        }
+        // `visitForall`/`visitLambda`: each domain visited, then a variable for it
+        // (`withLocalDecl`: `mkFreshFVarId`, and `withNewFVar`'s `isClass?`), then the body.
+        ExprView::Pi(..) | ExprView::Lam(..) => {
+            let pi = matches!(chk.st.expr_view(e), ExprView::Pi(..));
+            let mut t = e;
+            loop {
+                let (name, d, b, bi) = match chk.st.expr_view(t) {
+                    ExprView::Pi(n, d, b, bi) if pi => (n, d, b, bi),
+                    ExprView::Lam(n, d, b, bi) if !pi => (n, d, b, bi),
+                    _ => break,
+                };
+                dsimp_visit(chk, s, d)?;
+                chk.ctx.mctx_mut().skip_name();
+                let x = chk.mk_local_decl(name, d, bi);
+                crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
+                t = chk.instantiate_body(b, x);
+            }
+            dsimp_visit(chk, s, t)?;
+        }
+        // `e.updateMData! (← visit b)`, `e.updateProj! (← visit b)`
+        ExprView::MData(_, b) | ExprView::Proj(_, _, b) => dsimp_visit(chk, s, b)?,
+        ExprView::Sort(_)
+        | ExprView::Const(..)
+        | ExprView::FVar(_)
+        | ExprView::NatSmall(_)
+        | ExprView::NatBig(_)
+        | ExprView::Str(_) => {}
+        _ => return decline("simp: dsimp under a let or a metavariable"),
+    }
+    dsimp_no_rewrite(chk, s, e, true)?;
+    // `dsimpReduce`
+    let r = reduce(chk, s, e)?;
+    if r != e {
+        return decline("simp: dsimp reduces");
+    }
+    if matches!(chk.st.expr_view(e), ExprView::FVar(_)) && reduce_fvar(chk, s, e)? != e {
+        return decline("simp: dsimp unfolds a variable");
+    }
+    s.dsimp_cache.insert(e);
+    Ok(())
+}
+
+/// `drewritePre`/`drewritePost` and `userPreDSimprocs`/`userPostDSimprocs` (Rewrite.lean) at
+/// `e`: declined when an `rfl` theorem or a simproc could rewrite it.
+fn dsimp_no_rewrite<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    post: bool,
+) -> R<()> {
+    let index_cfg = s.index_cfg;
+    for i in 0..C::simp_tree_count(chk) {
+        let candidates = with_cfg(chk, index_cfg, |chk| C::simp_candidates(chk, i, post, e))?;
+        for (t, _) in candidates {
+            let thm = C::simp_thm(chk, t)?;
+            if thm.rfl && !C::simp_erased(chk, i, thm.origin) {
+                return decline("simp: dsimp with an rfl theorem");
+            }
+        }
+    }
+    if C::simprocs_match(chk, !post, e)? {
+        return decline("simp: dsimp with a simproc");
+    }
+    Ok(())
+}
+
+/// `cacheResult e cfg r`
+fn cache_result(s: &mut Simp, e: ExprId, r: Res) -> Res {
+    if s.cfg.memoize && r.cache {
+        if s.cache.insert(e, r).is_none() {
+            s.cache_order.push(e);
+        }
+    }
+    r
+}
+
+/// `simpLoop e`
+fn simp_loop<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
+    with_inc_rec_depth(chk, s, |chk, s| {
+        if s.cfg.memoize
+            && let Some(&r) = s.cache.get(&e)
+        {
+            return Ok(r);
+        }
+        if s.num_steps > s.cfg.max_steps {
+            return decline("simp: maximum number of steps exceeded");
+        }
+        C::simp_check_system(chk)?;
+        s.num_steps += 1;
+        match pre(chk, s, e)? {
+            Step::Visit(r) => {
+                let r2 = simp_loop(chk, s, r.expr)?;
+                let r = res_trans(chk, r, r2)?;
+                Ok(cache_result(s, e, r))
+            }
+            Step::Continue(None) => visit_pre_continue(chk, s, e, Res::of(e)),
+            Step::Continue(Some(r)) => visit_pre_continue(chk, s, e, r),
+        }
+    })
+}
+
+/// `simpLoop.visitPreContinue`
+fn visit_pre_continue<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    r: Res,
+) -> R<Res> {
+    let e_new = reduce_step(chk, s, r.expr)?;
+    if e_new != r.expr {
+        let r = Res { expr: e_new, ..r };
+        let r2 = simp_loop(chk, s, r.expr)?;
+        let r = res_trans(chk, r, r2)?;
+        Ok(cache_result(s, e, r))
+    } else {
+        let r2 = simp_step(chk, s, r.expr)?;
+        let r = res_trans(chk, r, r2)?;
+        visit_post(chk, s, e, r)
+    }
+}
+
+/// `simpLoop.visitPost`
+fn visit_post<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId, r: Res) -> R<Res> {
+    match post(chk, s, r.expr)? {
+        Step::Continue(None) => visit_post_continue(chk, s, e, r),
+        Step::Visit(r2) | Step::Continue(Some(r2)) => {
+            let r = res_trans(chk, r, r2)?;
+            visit_post_continue(chk, s, e, r)
+        }
+    }
+}
+
+/// `simpLoop.visitPostContinue`
+fn visit_post_continue<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    mut r: Res,
+) -> R<Res> {
+    if !(s.cfg.single_pass || e == r.expr) {
+        let r2 = simp_loop(chk, s, r.expr)?;
+        r = res_trans(chk, r, r2)?;
+    }
+    Ok(cache_result(s, e, r))
+}
+
+/// `simpStep e`
+fn simp_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
+    match chk.st.expr_view(e) {
+        ExprView::App(..) => simp_app(chk, s, e),
+        ExprView::Const(..) => {
+            let e2 = reduce(chk, s, e)?;
+            Ok(Res::of(e2))
+        }
+        ExprView::Sort(_) | ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_) => {
+            Ok(Res::of(e))
+        }
+        ExprView::MVar(_) => Ok(Res::of(inst(chk, e))),
+        ExprView::FVar(_) => {
+            let e2 = reduce_fvar(chk, s, e)?;
+            Ok(Res::of(e2))
+        }
+        ExprView::MData(..) => decline("simp: mdata"),
+        ExprView::Proj(..) => decline("simp: projection"),
+        ExprView::Lam(..) => decline("simp: lambda"),
+        ExprView::Pi(..) => decline("simp: forall"),
+        ExprView::Let(..) => decline("simp: let"),
+        ExprView::BVar(_) => decline("simp: loose bound variable"),
+    }
+}
+
+/// `reduceFVar cfg thms e`
+fn reduce_fvar<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<ExprId> {
+    let decl = chk.local_decl(e);
+    let to_unfold = C::simp_let_decl_to_unfold(chk, e);
+    let impl_detail = C::is_implementation_detail_fvar(chk, e);
+    if s.cfg.zeta_delta || to_unfold || impl_detail {
+        if !s.cfg.zeta_delta && to_unfold {
+            return decline("simp: a let variable to unfold");
+        }
+        match decl.and_then(|d| d.value) {
+            Some(v) => Ok(v),
+            None => Ok(e),
+        }
+    } else {
+        Ok(e)
+    }
+}
+
+/// `simpApp e`
+fn simp_app<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
+    if is_of_nat_nat_lit(chk, e) || is_of_scientific_lit(chk, e) || is_char_lit(chk, e) {
+        return Ok(Res::of(e));
+    }
+    congr(chk, s, e)
+}
+
+/// `isOfNatNatLit e`
+fn is_of_nat_nat_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
+    let (f, a) = spine(chk, e);
+    let ExprView::Const(k, _) = chk.st.expr_view(f) else {
+        return false;
+    };
+    k == name(chk, "OfNat.ofNat") && a.len() >= 3 && is_raw_nat_lit(chk, a[1])
+}
+
+fn is_raw_nat_lit<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bool {
+    matches!(
+        chk.st.expr_view(e),
+        ExprView::NatSmall(_) | ExprView::NatBig(_)
+    )
+}
+
+/// `isOfScientificLit e`
+fn is_of_scientific_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
+    if !is_app_of_arity(chk, e, "OfScientific.ofScientific", 5) {
+        return false;
+    }
+    let (_, a) = spine(chk, e);
+    is_raw_nat_lit(chk, a[4]) && is_raw_nat_lit(chk, a[2])
+}
+
+/// `isCharLit e`
+fn is_char_lit<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
+    if !is_app_of_arity(chk, e, "Char.ofNat", 1) {
+        return false;
+    }
+    let (_, a) = spine(chk, e);
+    is_raw_nat_lit(chk, a[0])
+}
+
+/// `congr e`
+fn congr<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
+    let f = chk.st.app_head(e);
+    if let ExprView::Const(c, _) = chk.st.expr_view(f)
+        && C::simp_has_congr_theorems(chk, c)
+    {
+        return decline("simp: @[congr] theorems");
+    }
+    congr_default(chk, s, e)
+}
+
+/// `congrDefault e`
+fn congr_default<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
+    if auto_congr_theorem_needed(chk, e)? {
+        return decline("simp: an automatically generated congruence theorem");
+    }
+    simp_app_using_congr(chk, s, e)
+}
+
+/// Whether `tryAutoCongrTheorem? e` would use a congruence theorem: `mkCongrSimp? f` is not
+/// `none`. Its `none` (all argument kinds `fixed` or `eq`, or a matcher) is the engine's to
+/// follow: `congrCache` records it.
+fn auto_congr_theorem_needed<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
+    let f = chk.st.app_head(e);
+    if let ExprView::Const(c, _) = chk.st.expr_view(f)
+        && C::is_matcher(chk, c)
+    {
+        return Ok(false);
+    }
+    // `getFunInfo f`, then `getCongrSimpKinds f info`.
+    let info = crate::funinfo::full_fun_info(chk, f, usize::MAX)?;
+    if let ExprView::Const(c, _) = chk.st.expr_view(f)
+        && C::is_class_constructor(chk, c)
+    {
+        return decline("simp: a class constructor's congruence");
+    }
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum Kind {
+        Fixed,
+        Eq,
+        Cast,
+        SubsingletonInst,
+    }
+    let n = info.params.len();
+    let mut kinds: Vec<Kind> = Vec::with_capacity(n);
+    for i in 0..n {
+        let p = &info.params[i];
+        let k = if info.result_deps.contains(&(i as u32)) {
+            Kind::Fixed
+        } else if p.info.is_prop {
+            Kind::Cast
+        } else if p.info.is_instance {
+            // `shouldUseSubsingletonInst info result i`
+            let sub = p.is_dec_inst
+                && p.back_deps
+                    .iter()
+                    .any(|&j| kinds.get(j as usize) == Some(&Kind::Eq));
+            if sub {
+                Kind::SubsingletonInst
+            } else {
+                Kind::Fixed
+            }
+        } else {
+            Kind::Eq
+        };
+        kinds.push(k);
+    }
+    // `fixKindsForDependencies info kinds`
+    for i in 0..n {
+        for j in i + 1..n {
+            if info.params[j].back_deps.contains(&(i as u32))
+                && matches!(kinds[j], Kind::Eq | Kind::Fixed)
+            {
+                kinds[i] = Kind::Fixed;
+                break;
+            }
+        }
+    }
+    if kinds.iter().all(|k| matches!(k, Kind::Fixed | Kind::Eq)) {
+        C::simp_congr_cache_none(chk, f);
+        Ok(false)
+    } else {
+        Ok(true)
+    }
+}
+
+/// `simpAppUsingCongr e`
+fn simp_app_using_congr<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
+    let (f, args) = spine(chk, e);
+    let infos = crate::funinfo::full_fun_info(chk, f, args.len())?;
+    visit_app(chk, s, e, f, &infos, args.len())
+}
+
+/// `simpAppUsingCongr.visit e i`
+fn visit_app<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    f0: ExprId,
+    infos: &crate::funinfo::FullFunInfo,
+    i: usize,
+) -> R<Res> {
+    if i == 0 {
+        return simp(chk, s, f0);
+    }
+    C::simp_check_system(chk)?;
+    let i = i - 1;
+    let ExprView::App(f, a) = chk.st.expr_view(e) else {
+        unreachable!("an application")
+    };
+    let fr = visit_app(chk, s, f, f0, infos, i)?;
+    if let Some(info) = infos.params.get(i) {
+        if info.info.is_instance && (!s.cfg.instances || s.cfg.ground) {
+            mk_congr_fun_prime(chk, e, fr, a)
+        } else if !info.has_fwd_deps {
+            let ra = simp(chk, s, a)?;
+            mk_congr_prime(chk, e, fr, ra)
+        } else if fn_type_is_arrow(chk, f)? {
+            let ra = simp(chk, s, a)?;
+            mk_congr_prime(chk, e, fr, ra)
+        } else {
+            let a2 = dsimp(chk, s, a)?;
+            mk_congr_fun_prime(chk, e, fr, a2)
+        }
+    } else if fn_type_is_arrow(chk, f)? {
+        let ra = simp(chk, s, a)?;
+        mk_congr_prime(chk, e, fr, ra)
+    } else {
+        let a2 = dsimp(chk, s, a)?;
+        mk_congr_fun_prime(chk, e, fr, a2)
+    }
+}
+
+/// `(← whnfD (← inferType f)).isArrow`
+fn fn_type_is_arrow<C: SimpHost>(chk: &mut Checker<'_, C>, f: ExprId) -> R<bool> {
+    let ty = infer_whnf_d(chk, f)?;
+    Ok(match chk.st.expr_view(ty) {
+        ExprView::Pi(_, _, b, _) => !crate::assign::has_loose_bvar(chk, b, 0),
+        _ => false,
+    })
+}
+
+/// `project? c i` (Lean/Meta/WHNF.lean): field `i` of `c`'s `whnf` when it is a constructor
+/// application (a literal is declined).
+fn project<C: ArenaCtx>(chk: &mut Checker<'_, C>, c: ExprId, i: u32) -> R<Option<ExprId>> {
+    let w = chk.whnf(c)?;
+    if matches!(
+        chk.st.expr_view(w),
+        ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_)
+    ) {
+        return decline("simp: a projection of a literal");
+    }
+    let (h, args) = spine(chk, w);
+    let ExprView::Const(k, _) = chk.st.expr_view(h) else {
+        return Ok(None);
+    };
+    let Some(info) = chk.find_or_load_const(k) else {
+        return Ok(None);
+    };
+    let slean_term::decl::ConstantInfo::Ctor(cv) = &*info else {
+        return Ok(None);
+    };
+    Ok(args.get(cv.num_params as usize + i as usize).copied())
+}
+
+/// `reduceProj? e` (Lean/Meta/WHNF.lean)
+fn reduce_proj<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<ExprId>> {
+    match chk.st.expr_view(e) {
+        ExprView::Proj(_, i, c) => project(chk, c, i),
+        _ => Ok(None),
+    }
+}
+
+/// `isConstructorApp e` (Lean/Meta/CtorRecognizer.lean) on a term that is not a literal (one is
+/// declined).
+fn is_constructor_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<bool> {
+    let e = inst(chk, e);
+    if matches!(
+        chk.st.expr_view(e),
+        ExprView::NatSmall(_) | ExprView::NatBig(_) | ExprView::Str(_)
+    ) {
+        return decline("simp: isConstructorApp of a literal");
+    }
+    let (h, args) = spine(chk, e);
+    let ExprView::Const(k, _) = chk.st.expr_view(h) else {
+        return Ok(false);
+    };
+    Ok(match chk.find_or_load_const(k).as_deref() {
+        Some(slean_term::decl::ConstantInfo::Ctor(cv)) => {
+            (cv.num_params + cv.num_fields) as usize == args.len()
+        }
+        _ => false,
+    })
+}
+
+/// `reduceProjFn? e` (Lean/Meta/Tactic/Simp/Main.lean)
+fn reduce_proj_fn<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    meta_cfg: Config,
+    e: ExprId,
+) -> R<Option<ExprId>> {
+    let ExprView::Const(c, _) = chk.st.expr_view(chk.st.app_head(e)) else {
+        return Ok(None);
+    };
+    let Some(pi) = C::projection_info(chk, c) else {
+        return Ok(None);
+    };
+    // `reduceProjCont?`: `reduceProj?` on the unfolded term's head, its arguments put back.
+    let cont = |chk: &mut Checker<'_, C>, e2: Option<ExprId>| -> R<Option<ExprId>> {
+        let Some(e2) = e2 else {
+            return Ok(None);
+        };
+        let (h, args) = spine(chk, e2);
+        match with_cfg(chk, meta_cfg, |chk| reduce_proj(chk, h))? {
+            Some(f) => Ok(Some(chk.st.mk_apps(f, &args))),
+            None => Ok(None),
+        }
+    };
+    if pi.from_class {
+        if C::simp_decl_to_unfold(chk, c) {
+            return decline("simp: unfolding a class projection");
+        }
+        let (_, args) = spine(chk, e);
+        if args.len() <= pi.num_params as usize {
+            return Ok(None);
+        }
+        if !is_constructor_app(chk, args[pi.num_params as usize])? {
+            return Ok(None);
+        }
+        // `unfoldDefinitionAny? e`; with `backward.whnf.reducibleClassField` the unfolding already
+        // reduced the projection.
+        let e2 = C::with_ignore_transparency(chk, |chk| crate::defeq::unfold_definition(chk, e))?;
+        if C::reducible_class_field(chk) {
+            Ok(e2)
+        } else {
+            cont(chk, e2)
+        }
+    } else {
+        let e2 = crate::defeq::unfold_definition(chk, e)?;
+        cont(chk, e2)
+    }
+}
+
+/// `reduceStep e`
+fn reduce_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<ExprId> {
+    let f = chk.st.app_head(e);
+    if let ExprView::MVar(_) = chk.st.expr_view(f) {
+        return Ok(inst(chk, e));
+    }
+    let cfg = s.cfg;
+    let meta_cfg = s.meta_cfg;
+    with_cfg(chk, meta_cfg, |chk| {
+        if cfg.beta && matches!(chk.st.expr_view(f), ExprView::Lam(..)) {
+            // `f.isHeadBetaTargetFn false`: a lambda (an `mdata` around one is not).
+            let (f, args) = spine(chk, e);
+            let rev: Vec<ExprId> = args.iter().rev().copied().collect();
+            return Ok(crate::beta_rev(chk, f, &rev, false));
+        }
+        if cfg.proj {
+            if let Some(r) = reduce_proj(chk, e)? {
+                return Ok(r);
+            }
+            if let Some(r) = reduce_proj_fn(chk, meta_cfg, e)? {
+                return Ok(r);
+            }
+        }
+        if cfg.iota
+            && let ExprView::Const(c, _) = chk.st.expr_view(f)
+            && (C::is_matcher(chk, c) || is_rec_like(chk, c))
+        {
+            return decline("simp: reduceRecMatcher?");
+        }
+        if let ExprView::Let(..) = chk.st.expr_view(e) {
+            return decline("simp: let");
+        }
+        match unfold(chk, &cfg, e)? {
+            Some(e2) => Ok(e2),
+            None => fold_raw_nat_lit(chk, e),
+        }
+    })
+}
+
+/// Whether `c` is a recursor or a quotient's, which `reduceRecMatcher?` may reduce.
+fn is_rec_like<C: SimpHost>(chk: &mut Checker<'_, C>, c: NameId) -> bool {
+    matches!(
+        chk.find_or_load_const(c).as_deref(),
+        Some(slean_term::decl::ConstantInfo::Rec(_))
+            | Some(slean_term::decl::ConstantInfo::Quot(_))
+    )
+}
+
+/// `reduce e`
+fn reduce<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<ExprId> {
+    with_inc_rec_depth(chk, s, |chk, s| {
+        let e2 = reduce_step(chk, s, e)?;
+        if e2 == e { Ok(e2) } else { reduce(chk, s, e2) }
+    })
+}
+
+/// `foldRawNatLit e`: a raw literal is declined (its `OfNat.ofNat` form needs `toExpr`).
+fn fold_raw_nat_lit<C: SimpHost>(_chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
+    if is_raw_nat_lit(_chk, e) {
+        return decline("simp: foldRawNatLit");
+    }
+    Ok(e)
+}
+
+/// `unfold? e`
+fn unfold<C: SimpHost>(chk: &mut Checker<'_, C>, cfg: &SimpConfig, e: ExprId) -> R<Option<ExprId>> {
+    let (f, args) = spine(chk, e);
+    let ExprView::Const(fname, _) = chk.st.expr_view(f) else {
+        return Ok(None);
+    };
+    if C::projection_info(chk, fname).is_some() {
+        return Ok(None);
+    }
+    if cfg.auto_unfold {
+        return decline("simp: autoUnfold");
+    }
+    if !C::simp_decl_to_unfold(chk, fname) {
+        return Ok(None);
+    }
+    // `unfoldDeclToUnfold?`: a partial application is not unfolded (issue #2042) unless
+    // `unfoldPartialApp` or smart unfolding.
+    if !cfg.unfold_partial_app && !C::simp_smart_unfolding(chk, fname) {
+        // `cinfo.value?`, its `getNumHeadLambdas`.
+        let Some(value) = chk.constant_value(fname) else {
+            return Ok(None);
+        };
+        let mut arity = 0;
+        let mut v = value;
+        while let ExprView::Lam(_, _, b, _) = chk.st.expr_view(v) {
+            arity += 1;
+            v = b;
+        }
+        if arity > args.len() {
+            return Ok(None);
+        }
+    }
+    // `withDefault <| unfoldDefinition? e`
+    let mut c = chk.ctx.config();
+    c.transparency = Transparency::Default;
+    let r = with_cfg(chk, c, |chk| crate::defeq::unfold_definition(chk, e))?;
+    if r.is_some() {
+        // `recordSimpTheorem (.decl fName)`
+        C::simp_record_decl(chk, fname);
+    }
+    Ok(r)
+}
+
+/// `pre e` with the default methods (`preDefault`): `rewritePre`, `simpMatch`, the simprocs
+/// and `simpUsingDecide`.
+fn pre<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
+    // `rewritePre`
+    let n = C::simp_tree_count(chk);
+    for i in 0..n {
+        if let Some(r) = rewrite(chk, s, e, i, false)? {
+            return Ok(Step::Visit(r));
+        }
+    }
+    // `simpMatch`
+    if let ExprView::Const(c, _) = chk.st.expr_view(chk.st.app_head(e))
+        && C::is_matcher(chk, c)
+    {
+        return decline("simp: simpMatch");
+    }
+    // `userPreSimprocs`
+    if C::simprocs_match(chk, true, e)? {
+        return decline("simp: a pre simproc");
+    }
+    // `simpUsingDecide` (`decide := false`)
+    Ok(Step::Continue(None))
+}
+
+/// `post e` with the default methods (`postDefault`): `rewritePost`, the simprocs, `simpGround`,
+/// `simpArith` and `simpUsingDecide`.
+fn post<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Step> {
+    let n = C::simp_tree_count(chk);
+    for i in 0..n {
+        if let Some(r) = rewrite(chk, s, e, i, true)? {
+            return Ok(Step::Visit(r));
+        }
+    }
+    if C::simprocs_match(chk, false, e)? {
+        return decline("simp: a post simproc");
+    }
+    Ok(Step::Continue(None))
+}
+
+/// `rewrite? e thms.post (or .pre) thms.erased` with `index := true` (`rewriteUsingIndex?`).
+fn rewrite<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    i: usize,
+    post: bool,
+) -> R<Option<Res>> {
+    let index_cfg = s.index_cfg;
+    let candidates = with_cfg(chk, index_cfg, |chk| C::simp_candidates(chk, i, post, e))?;
+    if candidates.is_empty() {
+        return Ok(None);
+    }
+    let mut cands: Vec<(SimpThm, u32)> = Vec::with_capacity(candidates.len());
+    for (t, k) in candidates {
+        cands.push((C::simp_thm(chk, t)?, k));
+    }
+    // `insertionSort fun e₁ e₂ => e₁.1.priority > e₂.1.priority` (stable).
+    for j in 1..cands.len() {
+        let mut k = j;
+        while k > 0 && cands[k].0.priority > cands[k - 1].0.priority {
+            cands.swap(k, k - 1);
+            k -= 1;
+        }
+    }
+    for (thm, extra) in cands {
+        C::simp_check_system(chk)?;
+        if C::simp_erased(chk, i, thm.origin) {
+            continue;
+        }
+        if let Some(r) = try_theorem_with_extra_args(chk, s, e, &thm, extra as usize)? {
+            return Ok(Some(r));
+        }
+    }
+    Ok(None)
+}
+
+/// `SimpTheorem.getValue`
+fn thm_value<C: SimpHost>(chk: &mut Checker<'_, C>, thm: &SimpThm) -> R<ExprId> {
+    let proof = C::simp_thm_proof(chk, thm.thm)?;
+    if let ExprView::Const(c, ls) = chk.st.expr_view(proof)
+        && thm.level_params.is_empty()
+    {
+        let n = match chk.find_or_load_const(c) {
+            Some(info) => info.cval().level_params.len(),
+            None => return decline("simp: a simp theorem's constant"),
+        };
+        if n == 0 {
+            return Ok(proof);
+        }
+        let _ = ls;
+        let us: Vec<LevelId> = (0..n)
+            .map(|_| chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st))
+            .collect();
+        let ls = chk.st.intern_levels(&us);
+        return Ok(chk.st.mk_const(c, ls));
+    }
+    if thm.level_params.is_empty() {
+        return Ok(proof);
+    }
+    let us: Vec<LevelId> = thm
+        .level_params
+        .iter()
+        .map(|_| chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st))
+        .collect();
+    Ok(crate::level::instantiate_level_params(
+        chk,
+        proof,
+        &thm.level_params,
+        &us,
+    ))
+}
+
+/// `forallMetaTelescopeReducing type`: a fresh metavariable per binder (synthetic for an
+/// instance-implicit one), its binder infos and the body.
+fn forall_meta_telescope_reducing<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    ty: ExprId,
+) -> R<(Vec<ExprId>, Vec<slean_term::BinderInfo>, ExprId)> {
+    let mut xs = Vec::new();
+    let mut bis = Vec::new();
+    let mut t = ty;
+    let mut j = 0;
+    loop {
+        if let ExprView::Pi(_, d, b, bi) = chk.st.expr_view(t) {
+            let d = chk.instantiate_rev(d, &xs[j..]);
+            let kind = if bi == slean_term::BinderInfo::InstImplicit {
+                1
+            } else {
+                0
+            };
+            let scope = chk.ctx.mctx().current_lctx();
+            let m = chk
+                .ctx
+                .mctx_mut()
+                .mk_fresh_aux_mvar(&mut chk.st, d, scope, kind);
+            xs.push(m);
+            bis.push(bi);
+            t = b;
+            continue;
+        }
+        let body = chk.instantiate_rev(t, &xs[j..]);
+        let w = chk.whnf(body)?;
+        if matches!(chk.st.expr_view(w), ExprView::Pi(..)) {
+            j = xs.len();
+            t = w;
+            continue;
+        }
+        return Ok((xs, bis, body));
+    }
+}
+
+/// `tryTheoremWithExtraArgs? e thm numExtraArgs`
+fn try_theorem_with_extra_args<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    e: ExprId,
+    thm: &SimpThm,
+    num_extra: usize,
+) -> R<Option<Res>> {
+    // `withNewMCtxDepth`
+    let depth = chk.ctx.mctx().depth;
+    chk.ctx.mctx_mut().depth = depth + 1;
+    let r = (|| {
+        let val = thm_value(chk, thm)?;
+        let ty = crate::infer::infer_type(chk, val)?;
+        let (xs, bis, ty) = forall_meta_telescope_reducing(chk, ty)?;
+        let ty = inst(chk, ty);
+        let ty = chk.whnf(ty)?;
+        let Some((_, lhs, _)) = eq_q(chk, ty) else {
+            return decline("simp: a simp theorem that is not an equation");
+        };
+        try_theorem_core(chk, s, lhs, &xs, &bis, val, ty, e, thm, num_extra)
+    })();
+    chk.ctx.mctx_mut().depth = depth;
+    r
+}
+
+/// `tryTheoremCore lhs xs bis val type e thm numExtraArgs`
+#[allow(clippy::too_many_arguments)]
+fn try_theorem_core<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    s: &mut Simp,
+    lhs: ExprId,
+    xs: &[ExprId],
+    bis: &[slean_term::BinderInfo],
+    val: ExprId,
+    ty: ExprId,
+    e: ExprId,
+    thm: &SimpThm,
+    num_extra: usize,
+) -> R<Option<Res>> {
+    // `recordTriedSimpTheorem` writes only diagnostics, which the engine never runs under.
+    let mut extra = Vec::with_capacity(num_extra);
+    let mut e = e;
+    for _ in 0..num_extra {
+        let ExprView::App(f, a) = chk.st.expr_view(e) else {
+            unreachable!("an application")
+        };
+        extra.push(a);
+        e = f;
+    }
+    extra.reverse();
+    let unified = with_meta_cfg(chk, s, |chk| crate::defeq::is_def_eq(chk, lhs, e))?;
+    if !unified {
+        return Ok(None);
+    }
+    if !synthesize_args(chk, s, xs, bis)? {
+        return Ok(None);
+    }
+    let use_implicit = (thm.rfl || thm.backward_rfl) && s.cfg.implicit_def_eq_proofs;
+    if thm.backward_rfl && !thm.rfl {
+        return decline("simp: a backward rfl theorem");
+    }
+    let proof = if use_implicit {
+        None
+    } else {
+        let p = chk.st.mk_apps(val, xs);
+        let p = inst(chk, p);
+        if has_assignable_mvar(chk, p) {
+            return Ok(None);
+        }
+        Some(p)
+    };
+    let ty2 = inst(chk, ty);
+    let Some((_, _, rhs)) = eq_q(chk, ty2) else {
+        unreachable!("an equation")
+    };
+    let e_inst = inst(chk, e);
+    if e_inst == rhs {
+        return Ok(None);
+    }
+    if thm.perm {
+        return decline("simp: a permutation theorem");
+    }
+    if has_binder_name_hint(chk, ty) {
+        return decline("simp: a binder name hint");
+    }
+    C::simp_record(chk, thm.origin);
+    let r = Res {
+        expr: rhs,
+        proof,
+        cache: true,
+    };
+    if has_assignable_mvar(chk, r.expr) {
+        return Ok(None);
+    }
+    add_extra_args(chk, r, &extra).map(Some)
+}
+
+/// `synthesizeArgs thmId bis xs`: the engine supports only arguments unification assigned.
+fn synthesize_args<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    _s: &mut Simp,
+    xs: &[ExprId],
+    bis: &[slean_term::BinderInfo],
+) -> R<bool> {
+    for (&x, &bi) in xs.iter().zip(bis) {
+        if bi == slean_term::BinderInfo::InstImplicit {
+            return decline("simp: an instance argument");
+        }
+        let xv = inst(chk, x);
+        if let ExprView::MVar(_) = chk.st.expr_view(xv) {
+            return decline("simp: an argument unification left unassigned");
+        }
+    }
+    Ok(true)
+}
+
+/// `hasAssignableMVar e`
+fn has_assignable_mvar<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
+    if !chk.st.expr(e).has_mvar() {
+        return false;
+    }
+    let mut stack = vec![e];
+    let mut seen = rustc_hash::FxHashSet::default();
+    while let Some(x) = stack.pop() {
+        if !chk.st.expr(x).has_mvar() || !seen.insert(x) {
+            continue;
+        }
+        match chk.st.expr_view(x) {
+            ExprView::MVar(_) => {
+                if crate::is_assignable(chk, x) {
+                    return true;
+                }
+            }
+            ExprView::App(f, a) => {
+                stack.push(f);
+                stack.push(a);
+            }
+            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
+                stack.push(t);
+                stack.push(b);
+            }
+            ExprView::Let(_, t, v, b, _) => {
+                stack.push(t);
+                stack.push(v);
+                stack.push(b);
+            }
+            ExprView::MData(_, y) | ExprView::Proj(_, _, y) => stack.push(y),
+            ExprView::Const(_, ls) => {
+                let ls = chk.st.levels(ls).to_vec();
+                if ls.iter().any(|&l| level_assignable(chk, l)) {
+                    return true;
+                }
+            }
+            ExprView::Sort(l) => {
+                if level_assignable(chk, l) {
+                    return true;
+                }
+            }
+            _ => {}
+        }
+    }
+    false
+}
+
+/// Whether the level mentions an assignable universe metavariable.
+fn level_assignable<C: SimpHost>(chk: &mut Checker<'_, C>, l: LevelId) -> bool {
+    match chk.st.level_view(l) {
+        LevelView::MVar(_) => chk.ctx.mctx().level_assignable(l),
+        LevelView::Succ(a) => level_assignable(chk, a),
+        LevelView::Max(a, b) | LevelView::IMax(a, b) => {
+            level_assignable(chk, a) || level_assignable(chk, b)
+        }
+        _ => false,
+    }
+}
+
+/// `Expr.hasBinderNameHint`
+fn has_binder_name_hint<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
+    let hint = name(chk, "binderNameHint");
+    let mut stack = vec![e];
+    let mut seen = rustc_hash::FxHashSet::default();
+    while let Some(x) = stack.pop() {
+        if !seen.insert(x) {
+            continue;
+        }
+        match chk.st.expr_view(x) {
+            ExprView::Const(c, _) if c == hint => return true,
+            ExprView::App(f, a) => {
+                stack.push(f);
+                stack.push(a);
+            }
+            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
+                stack.push(t);
+                stack.push(b);
+            }
+            ExprView::Let(_, t, v, b, _) => {
+                stack.push(t);
+                stack.push(v);
+                stack.push(b);
+            }
+            ExprView::MData(_, y) | ExprView::Proj(_, _, y) => stack.push(y),
+            _ => {}
+        }
+    }
+    false
+}
+
+/// `Transparency` the engine's unfolding reads (re-exported for the host).
+pub fn simp_transparency() -> Transparency {
+    Transparency::Reducible
+}

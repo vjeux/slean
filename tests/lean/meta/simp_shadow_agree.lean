@@ -1,0 +1,84 @@
+/-!
+spec 027 FR18: the native `simp` (Step 4a) gives Meta's result. A file elaborated in a child
+process with `SLEAN_DEBUG=simp-shadow` reports no `Simp.main` call whose native result (the
+expression and the proof) differs from Meta's: rewriting with global theorems and hypotheses at
+the default methods (`rewritePre`/`rewritePost`, priorities, `Eq.trans` of the steps), congruence
+through applications (`congrArg`/`congrFun` and their fusions), `dsimp` at the arguments the
+other arguments depend on (each binder of a dependent type opens a variable: `withLocalDecl`), a
+structure projection of a constructor (`reduceProjFn?`), a definition to unfold
+(`unfoldDeclToUnfold?`: `withDefault unfoldDefinition?`, a partial application left alone), and
+a bubble sort by rewriting. (The reference prints no shadow count.)
+-/
+
+def dir : System.FilePath := "simp_shadow_agree_dir"
+
+def src : String := "
+example (a b : Nat) (h : a = b) : a + 0 = b := by simp [h]
+
+example (xs : List Nat) : (xs ++ []).length = xs.length := by simp
+
+example (a : Nat) : a * 1 + 0 = a := by simp
+
+example (f : Nat → Nat) (a : Nat) (h : ∀ x, f x = x) : f (f a) = a := by simp [h]
+
+example (a b c : Nat) : a + b + c = a + (b + c) := by simp only [Nat.add_assoc]
+
+structure P where
+  x : Nat
+  y : Nat
+
+example (a b : Nat) : (P.mk a b).x = a := by simp only
+
+def dbl (n : Nat) : Nat := n + n
+
+example (a : Nat) (h : a + a = 4) : dbl a = 4 := by simp only [dbl, h]
+
+example (f : (Nat → Nat) → Nat) (h : dbl = fun n => 2 * n) : f dbl = f (fun n => 2 * n) := by
+  simp only [h]
+
+example (v : Fin 3 → Nat) (h : ∀ i, v i = 0) : v 0 + v 1 = 0 := by simp only [h]
+
+namespace BubbleSort
+
+inductive V where | a | b
+open V
+
+axiom L : Type
+axiom N : Type
+axiom z : N
+axiom s : N → N
+axiom nil : L
+axiom f : V → L → L
+axiom iter : N → (L → L) → (L → L)
+
+axiom swap {xs : L} : f b (f a xs) = f a (f b xs)
+axiom iter_zero {g : L → L} {x : L} : iter z g x = g x
+axiom iter_succ {i : N} {g : L → L} {x : L} : iter (s i) g x = iter i g (iter i g x)
+
+noncomputable def steps : N := s (s (s z))
+
+theorem sorted :
+    iter steps (f b) (iter steps (f a) nil) = iter steps (f a) (iter steps (f b) nil) := by
+  simp only [swap, iter_zero, iter_succ, steps]
+
+end BubbleSort
+"
+
+/-- The simp shadow's count on standard error, when it reports a differing call. -/
+def differing (err : String) : List String :=
+  (err.splitOn "\n").filter fun l =>
+    (l.splitOn "simp-shadow: ").length > 1 && !((l.splitOn "differ 0,").length > 1)
+
+#eval show IO Unit from do
+  IO.FS.createDirAll dir
+  let file := dir / "Agree.lean"
+  IO.FS.writeFile file src
+  let out ← IO.Process.output {
+    cmd := (← IO.appPath).toString
+    args := #[file.toString]
+    env := #[("SLEAN_DEBUG", some "simp-shadow")]
+  }
+  IO.print s!"exit {out.exitCode}\n{out.stdout}"
+  match differing out.stderr with
+  | [] => IO.println "no differing simp"
+  | ls => IO.println s!"differing simp:\n{String.intercalate "\n" ls}"

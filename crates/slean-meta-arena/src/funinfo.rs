@@ -39,6 +39,7 @@ pub(crate) fn default_whnf<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> 
 }
 
 /// Meta's whole `FunInfo` (`getFunInfoAux`), what its cache files.
+#[derive(Debug)]
 pub struct FullFunInfo {
     /// One per parameter.
     pub params: Vec<FullParamInfo>,
@@ -47,6 +48,7 @@ pub struct FullFunInfo {
 }
 
 /// Meta's whole `ParamInfo`.
+#[derive(Debug)]
 pub struct FullParamInfo {
     /// What definitional equality reads.
     pub info: ParamInfo,
@@ -100,6 +102,58 @@ pub(crate) fn fun_info<C: ArenaCtx>(
     let r = engine_fun_info(chk, f, n);
     chk.ctx.mctx_mut().silent -= 1;
     r
+}
+
+/// Meta's whole `FunInfo` for `getFunInfoNArgs f n` (`getFunInfo f` for `n` = `usize::MAX`), as
+/// [`fun_info`] takes names: where Meta's cache misses. Kept for the question.
+pub(crate) fn full_fun_info<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    f: ExprId,
+    n: usize,
+) -> R<std::rc::Rc<FullFunInfo>> {
+    let mut cfg = chk.ctx.config();
+    let key = (cfg.transparency, f, n as u32);
+    let names = chk.ctx.follows_lean_caches() && chk.ctx.mctx().silent == 0 && {
+        let realized = match chk.st.expr_view(f) {
+            ExprView::Const(c, _) => !chk.st.expr(f).has_level_mvar() && C::realizes_values(chk, c),
+            _ => false,
+        };
+        let lkey = (chk.ctx.lean_config_key(), f, n as u32);
+        !realized
+            && !chk.ctx.mctx().lean_fun_info_seen.contains(&lkey)
+            && !C::lean_fun_info_cached(chk, f, n)
+    };
+    if !names && let Some(full) = chk.ctx.mctx().full_fun_info_done.get(&key) {
+        return Ok(full.clone());
+    }
+    if cfg.transparency < Transparency::Default {
+        cfg.transparency = Transparency::Default;
+    }
+    if names {
+        let lkey = (chk.ctx.lean_config_key(), f, n as u32);
+        let full = crate::lean_miss(chk, |chk| {
+            C::with_config(chk, cfg, |chk| fun_info_at(chk, f, n, true))
+        })?;
+        chk.ctx.mctx_mut().lean_fun_info_seen.insert(lkey);
+        C::lean_fun_info_insert(chk, f, n, &full);
+        let infos: std::rc::Rc<[ParamInfo]> = full.params.iter().map(|p| p.info).collect();
+        chk.ctx.mctx_mut().fun_info_done.insert(key, infos);
+        let full = std::rc::Rc::new(full);
+        chk.ctx
+            .mctx_mut()
+            .full_fun_info_done
+            .insert(key, full.clone());
+        return Ok(full);
+    }
+    chk.ctx.mctx_mut().silent += 1;
+    let full = C::with_config(chk, cfg, |chk| fun_info_at(chk, f, n, true));
+    chk.ctx.mctx_mut().silent -= 1;
+    let full = std::rc::Rc::new(full?);
+    chk.ctx
+        .mctx_mut()
+        .full_fun_info_done
+        .insert(key, full.clone());
+    Ok(full)
 }
 
 /// `getFunInfoNArgs f n` from the engine's own caches: one entry per parameter of `f`'s type up
