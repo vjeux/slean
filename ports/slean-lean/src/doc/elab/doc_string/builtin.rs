@@ -3588,7 +3588,12 @@ pub fn lean(
         )
         .with_scopes(scopes)
         .with_max_rec_depth(max_rec_depth);
-        let mut pstate = lean_types::compat::module_parser_state_mk(pos.clone(), false, None);
+        // `{ pos, recovering := false, leadingStartPos? := none }`
+        let mut pstate = lean_types::lean::parser::module::ModuleParserState::mk(
+            pos.clone(),
+            false,
+            LOption::none(),
+        );
         let mut cmds: Vec<Syntax> = Vec::new();
         loop {
             let scope: lean_types::lean::elab::command::scope::Scope = lean_obj::retype(

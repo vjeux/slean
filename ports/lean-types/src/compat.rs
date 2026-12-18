@@ -433,36 +433,6 @@ pub type KernelConstants = crate::lean::const_map::ConstMap;
 /// `const2ModIdx`.
 pub type KernelConstModIdx = crate::lean::const_trie::ImportedConsts<Obj>;
 
-/// `ModuleParserState.mk pos recovering`, its leading-whitespace field the version's: v4.37's
-/// `leadingStartPos? : Option String.Pos.Raw` (where the first token's leading whitespace
-/// starts, `none` once associated or discarded); up to v4.36 `hasLeading : Bool`, which is
-/// `leadingStartPos?.isSome` with the start always 0 (spec 036 FR4).
-#[inline]
-pub fn module_parser_state_mk(
-    pos: crate::init::prelude::PosRaw,
-    recovering: bool,
-    leading_start: std::option::Option<crate::init::prelude::PosRaw>,
-) -> crate::lean::parser::module::ModuleParserState {
-    use crate::lean::parser::module::{ModuleParserState, ModuleParserStateApi as _};
-
-    ModuleParserState::mk(
-        pos,
-        recovering,
-        <crate::Option<_> as crate::containers::OptionApi<_>>::from_option(leading_start),
-    )
-}
-
-/// The leading-whitespace start of a `ModuleParserState`: v4.37's `leadingStartPos?`; up to
-/// v4.36 `some 0` when `hasLeading` (spec 036 FR4).
-#[inline]
-pub fn module_parser_state_leading_start(
-    s: &crate::lean::parser::module::ModuleParserState,
-) -> std::option::Option<crate::init::prelude::PosRaw> {
-    use crate::lean::parser::module::ModuleParserStateApi as _;
-
-    crate::containers::OptionApi::get(s.leading_start_pos_q()).cloned()
-}
-
 /// `{ options, base, extGens, baseTrackedGen, baseChangeLogPos, baseConstGen : RecordedDeps }`:
 /// v4.37's `localInstClasses` and `instClassChanges` at their defaults `#[]` (spec 036 FR4).
 #[inline]

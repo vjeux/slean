@@ -1,6 +1,7 @@
-//! Port of Lean v4.36.0's `src/Lean/Parser/Module.lean` (Copyright Microsoft Corporation, Apache
-//! 2.0) on lean-obj's safe API: the command loop's parsing step (`parseCommand`) and its helpers.
-//! `parseHeader`, `topLevelCommandParserFn` and the test drivers stay compiled.
+//! Port of Lean v4.37.0's `src/Lean/Parser/Module.lean` (Copyright Microsoft Corporation, Apache
+//! 2.0) on lean-obj's safe API: the module header (`parseHeader`), the command loop's parsing step
+//! (`parseCommand`), their helpers and the test drivers. `topLevelCommandParserFn` is
+//! `super::extension`'s.
 
 #![forbid(unsafe_code)]
 
@@ -252,15 +253,17 @@ pub fn parse_command(
             }
         }
     }
-    // An empty header leaves the first token's leading whitespace to the first command (v4.37:
-    // anchored at `leadingStartPos?`; up to v4.36 at the start of the file, `hasLeading`).
-    let stx = match lean_types::compat::module_parser_state_leading_start(mps) {
-        Some(start) => set_leading_start(stx, start).0,
+    // `if let some startPos := mps.leadingStartPos? then (stx, _) := setLeadingStart stx startPos`:
+    // the header was empty, so the first token's leading whitespace is anchored at the start of the
+    // region.
+    let stx = match mps.leading_start_pos_q().get() {
+        Some(start) => set_leading_start(stx, start.clone()).0,
         None => stx,
     };
+    // `{ pos, recovering, leadingStartPos? := none }`
     (
         stx,
-        lean_types::compat::module_parser_state_mk(p, recovering, None),
+        ModuleParserState::mk(p, recovering, LOption::none()),
         messages,
     )
 }
@@ -401,11 +404,16 @@ pub fn parse_header(
         }
     }
     let (stx, is_leading_set) = set_leading_start(stx, start_pos.clone());
-    // `leadingStartPos? := if isLeadingSet then none else some startPos`
-    let mps = lean_types::compat::module_parser_state_mk(
+    // `{ pos := s.pos, recovering := s.hasError,
+    //    leadingStartPos? := if isLeadingSet then none else some startPos }`
+    let mps = ModuleParserState::mk(
         s.pos().clone(),
         has_error(&s),
-        (!is_leading_set).then_some(start_pos),
+        if is_leading_set {
+            LOption::none()
+        } else {
+            LOption::some(start_pos)
+        },
     );
     Ok(Prod::new(stx, Prod::new(mps, messages)))
 }

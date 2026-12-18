@@ -156,10 +156,12 @@ pub fn process(
     );
     let s = io_process_commands(
         input_ctx,
-        lean_types::compat::module_parser_state_mk(
+        // `{ : Parser.ModuleParserState }`: `pos := 0`, `recovering := false`,
+        // `leadingStartPos? := some 0`
+        ModuleParserState::mk(
             PosRaw::mk(Nat::small(0)),
             false,
-            Some(PosRaw::mk(Nat::small(0))),
+            LOption::some(PosRaw::mk(Nat::small(0))),
         ),
         crate::elab::command::mk_state(
             env,
