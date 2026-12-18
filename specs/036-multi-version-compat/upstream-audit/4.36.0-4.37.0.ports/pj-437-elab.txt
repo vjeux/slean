@@ -61,6 +61,7 @@ Lean.Elab.Term.withSavedContext  # re-ported in 28a71fae1 (restores Core.Context
 Lean.Elab.checkDeprecatedSyntax  # re-ported in bc8b30809 (moved to Lean.Elab.DeprecatedSyntax.Basic)
 Lean.Elab.expandMacroImpl?  # computes as before: v4.37 changes only its doc comment
 Lean.Linter.checkDeprecated  # re-ported in c7245702c (DeprecationHint)
+Lean.Parser.Command.deprecatedSyntax  # re-ported in dcdb5ee71 (optional Term.matchAlts; formatter and parenthesizer too)
 Lean.PrettyPrinter.Formatter.categoryFormatterCore  # re-ported in 28a71fae1 (records cat in the context; dead tail removed in 6ede16a3e)
 Lean.PrettyPrinter.Formatter.parseToken  # re-ported in 3643a029b (parseTokenCore)
 Lean.PrettyPrinter.Formatter.pushToken  # re-ported in 3643a029b (needsTokenSeparator)
