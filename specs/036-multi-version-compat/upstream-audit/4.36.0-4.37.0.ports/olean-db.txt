@@ -2,7 +2,7 @@
 # module data and import; Sym.Arith; Sym.Pattern and what it calls): the ported declarations whose
 # Lean source v4.37.0 changed that this lane accounted for, one `<decl>  # <how>` a line, sorted by
 # declaration: re-ported (the commit, and what changed), or checked to compute as before (why).
-Lean.Environment.displayStats  # re-ported in 056233950 (the imported constants counted over their tries; the buckets line dropped)
+Lean.Environment.displayStats  # re-ported in 46b7a76a9 (md-inline: the imported constants counted over their tries, the buckets line dropped; 056233950 had held the v4.37 side)
 Lean.Environment.find?  # computes as before: `map₁.findConstCached?` is `map₁`'s lookup memoized (misses included, outside the heartbeat count), and slean memoizes `map₁` lookups (map1_find_memo)
 Lean.Environment.findAsync?  # computes as before: `map₁.findConstCached?` is `map₁`'s lookup memoized (map1_find_memo)
 Lean.Environment.findConstVal?  # computes as before: `map₁.findConstCached?` is `map₁`'s lookup memoized (map1_find_memo)
