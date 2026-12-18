@@ -13,6 +13,7 @@ pub mod interp;
 pub mod jit;
 pub mod load;
 pub mod name;
+pub mod packobj;
 pub mod precompile;
 pub mod probe;
 // spec 035 FR10: links of programs compiled by Lean's compiler on slean's toolchain.

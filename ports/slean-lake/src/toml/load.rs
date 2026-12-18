@@ -4,9 +4,9 @@
 //!
 //! The context is the default one `{fileName, fileMap}` denotes, and the state `{env}`'s, as the
 //! compiled closed constants build them (`cargo xtask abi-gen --ir-resolve Lake.Toml.Load
-//! loadToml`): empty options, no namespace or open declarations, the frontend's first macro scope,
-//! the inherited trace options, and the kernel's diagnostics switched to the (empty) options' as
-//! `CoreM.run` does.
+//! loadToml`): `Core.Context`'s field defaults (empty options, `maxRecDepth` 1000, no namespace or
+//! open declarations, the frontend's first macro scope, no inherited trace options), and the
+//! kernel's diagnostics switched to the (empty) options' as `CoreM.run` does.
 
 #![forbid(unsafe_code)]
 
@@ -123,7 +123,7 @@ pub(crate) fn core_state(env: Obj) -> Obj {
 /// `maxHeartbeats := getMaxHeartbeats options`, `ref := .missing`, `currMacroScope :=
 /// firstFrontendMacroScope`, `diag := false`, no cancellation token and an empty
 /// `inheritedTraceOptions`.
-pub(crate) fn core_context(file_name: Obj, file_map: Obj) -> Obj {
+pub fn core_context(file_name: Obj, file_map: Obj) -> Obj {
     use lean_types::containers::OptionApi;
     use lean_types::lean::core_m::{Context, ContextApi};
     use slean_rt::containers::hash_set::HashSetExt;

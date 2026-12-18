@@ -53,6 +53,10 @@ fn main() {
     };
     let refused = fork_runtime();
     assert!(refused.is_err(), "a fork while a task runs: {refused:?}");
+    // spec 031 FR66: not a refusal a restart cures (the task is the process's own)
+    assert!(!slean_rt_core::task::fork_refused_for_threads(
+        &refused.unwrap_err()
+    ));
     // SAFETY: the task spawned above, its value a scalar.
     assert_eq!(unsafe { lean_unbox(lean_task_get_own(busy)) }, 7);
     std::thread::sleep(std::time::Duration::from_millis(300));
@@ -129,6 +133,20 @@ fn main() {
     // SAFETY: a main function of this file's, with no arguments.
     let r = unsafe { slean_rt_core::init::lean_run_main(fork_from_main, 0, core::ptr::null_mut()) };
     assert_eq!(lean_unbox(r), 7, "the fork from the stand-in ran");
+    // spec 031 FR66: another thread alive (a library's pool, slean-db's decoding threads): no
+    // fork, a refusal a fork server cures by restarting in place
+    let (tx, rx) = std::sync::mpsc::channel::<()>();
+    let other = std::thread::spawn(move || rx.recv());
+    match fork_runtime() {
+        Err(e) => assert!(
+            slean_rt_core::task::fork_refused_for_threads(&e),
+            "a refusal for a thread: {e}"
+        ),
+        Ok(0) => std::process::exit(1),
+        Ok(pid) => panic!("forked {pid} with another thread alive"),
+    }
+    tx.send(()).unwrap();
+    let _ = other.join();
     println!("fork_runtime: ok");
 }
 

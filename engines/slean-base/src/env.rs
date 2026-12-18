@@ -130,6 +130,10 @@ pub const INTERNAL_VARS: &[Entry] = &[
 /// spec 007 FR4: the areas of `SLEAN_LOG`.
 pub const LOG_AREAS: &[Entry] = &[
     e(
+        "zygote",
+        "The worker zygote and fork server: each worker's file whose imports it built ahead from their packs (spec 042 FR3), with the number of modules and the time; in a fork server run's `lean`, the CPU time and peak memory of the process forked for it (spec 042 FR4).",
+    ),
+    e(
         "import-census",
         "When an import finishes: the resident memory by kind of mapping (module regions, images, stores, code, heap) and the heap bytes the environment reaches, by constant map, extension state and header; when a module's elaboration finishes (before its files are written): the heap its results reach (the environment, info trees, messages, traces, the rest of the snapshot tree) and the heap they do not.",
     ),
@@ -236,6 +240,10 @@ pub const LOG_AREAS: &[Entry] = &[
     e(
         "env-loader",
         "How the environment loader served each persistent import (spec 011 FR32): `kept <modules>` (the process's kept import), `image <modules>` (an image hit), `extend <base modules> <modules> <memory|image|manifest>`, or `cold <modules> <why>`; before a cold one, `declined <reason>` for a base it could not extend.",
+    ),
+    e(
+        "lake-worker",
+        "How `lean --lake-worker` took each request (spec 031 FR66): `run <module file>` in place, `restart <module file> <module>` (its imports lack that module, whose initializers an earlier run ran: spec 011 FR32's covering rule; `?` when its imports are unknown), or `decline <module file> <why>`.",
     ),
     e(
         "region-stats",
@@ -421,6 +429,14 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The GiB of archives the region cache keeps (default: its share of `cache-max-gb`; spec 017 FR49).",
     ),
     e(
+        "fork-server",
+        "`on`: a `lean FILE.lean` run is forked from the per-user fork server of its environment (spec 042 FR4), until the benchmark of every use case (vjeux, Dec 17) picks; then this key goes (spec 006 FR11).",
+    ),
+    e(
+        "slean-writer",
+        "`pack`: `lean -o M.slean` writes a module pack (spec 017 DEC-9) instead of a one-module value store, until the benchmark of every use case (vjeux, Dec 17) picks one; then the other writer and this key go (spec 006 FR11).",
+    ),
+    e(
         "region-archives",
         "`build`: builds archive their directories' regions too, not only the region cache (spec 017 DEC-7).",
     ),
@@ -467,6 +483,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
     e(
         "cranelift-verify",
         "Runs Cranelift's IR verifier on every function compiled (always on in debug builds).",
+    ),
+    e(
+        "perf-map",
+        "Lists each function compiled just in time in `/tmp/perf-<pid>.map`, Linux perf's map of JIT code, under its Lean name and tier, so that profiles attribute the samples in it (spec 015 FR35).",
     ),
     e(
         "image-sync",

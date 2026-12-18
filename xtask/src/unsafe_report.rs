@@ -255,14 +255,18 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // allocation, its trampolines' body (one macro) and its entry's conjuring of the closure.
     // +1 (Dec 16, frontend, spec 003 FR8): `Obj::make_mut` makes a multi-threaded object it holds
     // the only reference to single-threaded (its count set to 1) before updating it in place.
-    ("lean-obj", 154),
+    // +1 (runtime, Dec 17, spec 011 FR34): dynsym::slot_word, the word an exported 8-byte slot
+    // holds, for the initializers' state on macOS and Windows (Linux reads it from the ELF table).
+    ("lean-obj", 155),
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the
     // solver's C++ API and libc's memory streams.
     ("slean-cadical", 47),
-    // spec 003 DEC-4 (Dec 12, coordinator's decision): `Lean.Dynlib`'s dlopen/dlsym/dlclose
-    // and module-initializer call (`cpp::dynlib`, 8) and the call of Lean's C++ shell main
+    // spec 003 DEC-4 (Dec 12, coordinator's decision): the call of Lean's C++ shell main
     // (`lean_main`, 1), C FFI.
-    ("slean-frontend", 9),
+    // -8 (frontend, Dec 18, elaborator core's OK): `Lean.Dynlib` (`cpp::dynlib`) moves to
+    // slean-ir-capi with its 7 blocks (the eighth was unused budget), so slean-lean's callers
+    // link below slean-frontend.
+    ("slean-frontend", 1),
     // spec 003 DEC-4 (Dec 12, coordinator's decision): the runtime export!'s generated glue calls
     // (port.rs: compiled originals called by address, local ELF symbols, module initializers and
     // their static aliases; statics.rs: static Lean objects in Rust memory), kept apart from
@@ -315,7 +319,10 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // points (lean_eval_const, lean_run_init, ...), moved out of slean-ir with their 16 blocks
     // unchanged: their arguments and results, closure contexts and stub declarations (tier 1:
     // JIT/AOT execution).
-    ("slean-ir-capi", 16),
+    // +7 (frontend, Dec 18, elaborator core's OK): `Lean.Dynlib`'s dlopen/dlsym/dlclose and
+    // module-initializer call, moved from slean-frontend's `cpp::dynlib` with their 7 blocks
+    // unchanged (the native code `lean_run_init`'s siblings load and run).
+    ("slean-ir-capi", 23),
     // spec 003 DEC-4 (Dec 12, runtime's OK): image mapping and relocation (tier 1: region mapping).
     // +1 (Dec 13, runtime, coordinator-approved, spec 011 FR15): the fork that saves an image in
     // the background, Linux-only, with every other thread known to hold nothing.
@@ -328,7 +335,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // key's files checked and its references into the import's regions; an extended import without
     // the walk: the manifest written from the walk's regions (their roots and buffer offsets), and
     // the regions mapped as it says, rebuilt as the walk made them, with the base image loaded.
-    ("slean-image", 21),
+    // +1 (runtime, Dec 17, spec 011 FR34): init_state::own_slots reads the words of the exported
+    // data symbols' slots on macOS and Windows (lean-obj's slot_word).
+    ("slean-image", 22),
     // spec 003 DEC-4 (Dec 12, perf-rt and frontend): the runtime core (SAFETY.md tier 1: object
     // layouts, the allocator, tasks, IO, the lean.h mirrors, the libuv port), every block under a
     // SAFETY comment or its function's `# Safety` contract. 938 -> 873 on the way: -17 perf-rt
@@ -432,6 +441,9 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-omega",
     // olean/db: the knowledge database (Dec 15: its mapping and in-place records went to slean-olean).
     "slean-db",
+    // perf-kernel: the slean pack, the pointer-free storage format (spec 017 DEC-9): every
+    // reference checked where it is read, no unsafe code.
+    "slean-pack",
     // olean/db: the lean4export NDJSON codec and reader (Dec 15: its bulk expression writes go
     // through slean-term's `BulkWriter` and `Held`).
     // Init and Std in Rust (spec 002 FR29): ported code, on lean-types.

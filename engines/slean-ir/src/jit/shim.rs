@@ -318,8 +318,9 @@ fn build_for(
     {
         return Ok(Some((lib, name)));
     }
-    let pid = std::process::id();
-    let dir = cache.join(format!("{name}.{pid}.d"));
+    // spec 035 FR10: its own directory, as another thread of this process may build the same shim
+    let tag = crate::jit::aot::unique_tag();
+    let dir = cache.join(format!("{name}.{tag}.d"));
     // An executable's shim (spec 035 FR10): needed by its file name, and its initializer under the
     // name slean's `lean_initialize` looks up.
     let extra: Vec<String> = match exe {
@@ -478,9 +479,9 @@ pub fn soname_stub(dir: &Path, name: &str, key: &crate::jit::seal::Key) -> Resul
         return Ok(lib);
     }
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let pid = std::process::id();
-    let obj = dir.join(format!("{name}.{pid}.o"));
-    let tmp = dir.join(format!("{name}.{pid}.tmp"));
+    let tag = crate::jit::aot::unique_tag();
+    let obj = dir.join(format!("{name}.{tag}.o"));
+    let tmp = dir.join(format!("{name}.{tag}.tmp"));
     let isa = super::host_isa(true)?;
     let builder = cranelift_object::ObjectBuilder::new(
         isa,
@@ -869,6 +870,35 @@ mod soname_tests {
             std::fs::metadata(&lib).unwrap().modified().unwrap(),
             modified
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 035 FR10: one process building the same shim or stub on several threads at once (lake
+    /// building two executables of a package, `inspect:exe` and `benchmark:exe`, whose shims are
+    /// the same library) gives each build its own temporary files: every build succeeds and none
+    /// is left behind. With temporary names of the process id alone, one build's object was
+    /// overwritten or removed under another's link (gruszka-verify, Dec 17:
+    /// "SleanExeShim_*.o: No such file or directory").
+    #[test]
+    fn concurrent_builds_in_one_process_share_no_temporary_file() {
+        let dir = std::env::temp_dir().join(format!("slean-shim-race-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let results: Vec<Result<std::path::PathBuf, String>> = std::thread::scope(|s| {
+            let hs: Vec<_> = (0..16)
+                .map(|_| s.spawn(|| soname_stub(&dir, "libslean_race_probe.so", &TEST_KEY)))
+                .collect();
+            hs.into_iter().map(|h| h.join().unwrap()).collect()
+        });
+        for r in &results {
+            assert!(r.is_ok(), "{r:?}");
+        }
+        let leftovers: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name())
+            .filter(|n| n != "libslean_race_probe.so" && n != "libslean_race_probe.so.seal")
+            .collect();
+        assert!(leftovers.is_empty(), "{leftovers:?}");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

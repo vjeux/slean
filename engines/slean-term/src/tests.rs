@@ -227,3 +227,103 @@ fn alpha_equivalent_terms_hash_alike() {
     let p = b.mk_pi(x, c, v, BinderInfo::Default);
     assert_ne!(b.expr(e1).hash(), b.expr(p).hash());
 }
+
+/// spec 017 FR52: a node's derived fields come from its structural fields alone
+/// ([`NameNode::build`], [`LevelNode::build`], [`ExprNode::build`] over a [`NodeEnv`], with the
+/// side tables' hashes from [`hash::lean_string_hash`], [`levels_hash_flags_with`] and
+/// [`big_nat_hash`]): rebuilt children first from a store's rows, as a pack's unpack does with no
+/// store, every row is the one the store interned.
+#[test]
+fn every_node_rebuilds_from_its_structural_fields() {
+    let store = Store::new();
+    let mut b = store.builder();
+    let (u, x, c) = (
+        b.mk_name_from_dotted("u"),
+        b.mk_name_from_dotted("x.y"),
+        b.mk_name_from_dotted("Nat.succ"),
+    );
+    let n7 = b.intern_name(NameView::Num(x, 7));
+    let pu = b.mk_param(u);
+    let su = b.mk_succ(pu);
+    let m = b.mk_max(pu, su);
+    let s = b.mk_sort(m);
+    let ls = b.intern_levels(&[pu, su]);
+    let k = b.mk_const(c, ls);
+    let (v0, v1) = (b.mk_bvar(0), b.mk_bvar(1));
+    let app = b.mk_app(k, v0);
+    let lam = b.mk_lam(n7, s, app, BinderInfo::Implicit);
+    let body = b.mk_app(lam, v1);
+    let big = b.mk_nat_from_limbs(&[1, 2]);
+    let lit = b.mk_str_lit("héllo");
+    let inner = b.mk_app(body, lit);
+    let l2 = b.mk_let(x, s, big, inner, false);
+    let _ = b.mk_proj(c, 1, l2);
+    b.give_back();
+    drop(b);
+    let f = store.freeze();
+    let counts = f.counts();
+    struct Rebuilt<'a, T: Terms> {
+        t: &'a T,
+        names: Vec<NameNode>,
+        levels: Vec<(u64, u8)>,
+        exprs: Vec<ExprNode>,
+    }
+    impl<T: Terms> NodeEnv for Rebuilt<'_, T> {
+        fn e(&self, e: ExprId) -> ExprNode {
+            self.exprs[e.0 as usize]
+        }
+        fn name_hash(&self, n: NameId) -> u64 {
+            self.names[n.0 as usize].hash()
+        }
+        fn level_info(&self, l: LevelId) -> (u64, u8) {
+            self.levels[l.0 as usize]
+        }
+        fn levels_info(&self, ls: LevelsId) -> (u64, u8) {
+            levels_hash_flags_with(self.t.levels(ls).iter().map(|l| self.levels[l.0 as usize]))
+        }
+        fn str_hash(&self, s: StrId) -> u64 {
+            hash::lean_string_hash(self.t.str(s))
+        }
+        fn nat_hash(&self, n: NatId) -> u64 {
+            big_nat_hash(self.t.nat(n))
+        }
+        fn mdata_hash(&self, m: MDataId) -> u64 {
+            self.t.mdata_hash(m)
+        }
+    }
+    let mut r = Rebuilt {
+        t: &f,
+        names: Vec::new(),
+        levels: Vec::new(),
+        exprs: Vec::new(),
+    };
+    for i in 0..counts.names {
+        let stored = *f.name(NameId(i));
+        let n = NameNode::build(
+            stored.view(),
+            |p| r.names[p.0 as usize].hash(),
+            |s| hash::lean_string_hash(f.str(s)),
+        );
+        assert_eq!(n.to_le_bytes(), stored.to_le_bytes(), "name {i}");
+        r.names.push(n);
+    }
+    for i in 0..counts.levels {
+        let stored = *f.level(LevelId(i));
+        let l = LevelNode::build(
+            stored.view(),
+            |c| r.levels[c.0 as usize],
+            |n| r.names[n.0 as usize].hash(),
+        );
+        assert_eq!(l.to_le_bytes(), stored.to_le_bytes(), "level {i}");
+        let flags = (if l.has_param() { LEVEL_HAS_PARAM } else { 0 })
+            | (if l.has_mvar() { LEVEL_HAS_MVAR } else { 0 });
+        r.levels.push((l.hash(), flags));
+    }
+    for i in 0..counts.exprs {
+        let stored = *f.expr(ExprId(i));
+        let e = ExprNode::build(f.expr_view(ExprId(i)), &r);
+        assert_eq!(e.to_le_bytes(), stored.to_le_bytes(), "expr {i}");
+        r.exprs.push(e);
+    }
+    assert!(counts.exprs >= 10 && counts.names >= 6);
+}

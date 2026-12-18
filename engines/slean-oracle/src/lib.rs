@@ -13,7 +13,6 @@
 
 #![forbid(unsafe_code)]
 
-pub mod bench;
 pub mod cache;
 pub mod corpora;
 pub mod corpus;
@@ -38,3 +37,4 @@ pub mod run;
 pub mod slean;
 pub mod toolchain;
 pub mod tools;
+pub mod workers;

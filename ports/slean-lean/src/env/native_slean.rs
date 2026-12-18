@@ -41,6 +41,7 @@ fn search() -> Vec<PathBuf> {
 fn store_holds_root(dir: &str, pkg: &str) -> bool {
     slean_db::native::store_at(&Path::new(dir).join(STORE_FILE), &search)
         .is_some_and(|s| s.roots.contains(pkg))
+        || crate::env::pack_read::package_holds_root(Path::new(dir), pkg)
 }
 
 /// Registers [`store_holds_root`] with slean-data's `findOLean`, [`virtual_file`] with slean-rt
@@ -50,6 +51,91 @@ pub fn install_store_hook() {
     crate::data::util::path::set_store_root_hook(store_holds_root);
     slean_rt::io::set_virtual_file_hook(virtual_file);
     slean_olean_abi::externs::set_held_part_hook(held_part_bytes);
+    slean_olean::prevalidate::set_filler(fill_own);
+}
+
+/// spec 017 FR28: fills the region cache entry of module `name` from its own `.slean` at `slean`
+/// (slean-olean's prevalidation workers, ahead of the import walk that reads it, which then maps
+/// it): nothing for a module pack, which the walk builds from its rows (`read_own_pack`), nor
+/// when the entry is there. What fails is the walk's to report, which decodes it again.
+fn fill_own(slean: &str, name: &str) {
+    let path = PathBuf::from(slean);
+    let mut magic = [0u8; 8];
+    let readable = std::fs::File::open(&path)
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut magic))
+        .is_ok();
+    if !readable || slean_pack::raw::is_pack(&magic) {
+        return;
+    }
+    let _ = slean_db::native::ensure_cached(&Held::Own(path), name, &search);
+}
+
+/// spec 017 FR28: the own `.slean` of module `m` (its path, then its dotted name) when an import
+/// reads it from there (spec 017 FR44's (b): no `.olean` on disk, no store of its directory
+/// holding it): what the import walk submits for filling ahead of it once the region cache is a
+/// cold one.
+pub fn own_slean_of(m: &Name) -> Option<(String, String)> {
+    let m_file = crate::data::util::path::find_olean(m.clone()).ok()?;
+    if crate::env::module_data::on_disk(&m_file) {
+        return None;
+    }
+    let olean = PathBuf::from(m_file.to_string().as_str());
+    let Held::Own(own) = slean_db::native::find_own(&olean)? else {
+        return None;
+    };
+    let name = dotted(m)?;
+    // The search-path directory: the `.olean` path without the module's own `A/B/C.olean`.
+    let rel = name.len() + ".olean".len();
+    let o = olean.to_str()?;
+    let dir = o.get(..o.len().checked_sub(rel + 1)?)?;
+    if slean_db::native::find_in_store(Path::new(dir), &name, &search).is_some() {
+        return None;
+    }
+    sweep(Path::new(dir));
+    Some((own.to_string_lossy().into_owned(), name))
+}
+
+/// spec 017 FR28: submits the own `.slean` files of the search-path directory `dir` (its tree, but
+/// those with an `.olean` beside them) for filling behind the walk's own, once per process, when
+/// the first of its modules is filled: none for a directory with a store, whose modules it holds.
+fn sweep(dir: &Path) {
+    static SWEPT: Mutex<Option<std::collections::HashSet<PathBuf>>> = Mutex::new(None);
+    if !SWEPT
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(Default::default)
+        .insert(dir.to_path_buf())
+        || dir.join(STORE_FILE).is_file()
+    {
+        return;
+    }
+    fn walk(d: &Path, prefix: &mut Vec<String>, out: &mut Vec<(String, String)>) {
+        let Ok(entries) = std::fs::read_dir(d) else {
+            return;
+        };
+        for e in entries.flatten() {
+            let path = e.path();
+            let Ok(kind) = e.file_type() else { continue };
+            let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            if kind.is_dir() {
+                prefix.push(stem.to_string());
+                walk(&path, prefix, out);
+                prefix.pop();
+            } else if path.extension().is_some_and(|x| x == "slean")
+                && !path.with_extension("olean").exists()
+                && !stem.starts_with('.')
+            {
+                prefix.push(stem.to_string());
+                out.push((path.to_string_lossy().into_owned(), prefix.join(".")));
+                prefix.pop();
+            }
+        }
+    }
+    let mut fills = Vec::new();
+    walk(dir, &mut Vec::new(), &mut fills);
+    slean_olean::prevalidate::submit_sweep(fills);
 }
 
 /// slean-db's `native::held_part_meta` as slean-rt's virtual file hook: `IO.FS.realPath` and `IO.FS.metadata` of a
@@ -232,7 +318,11 @@ pub fn read_store(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts,
     // Nothing to do (no string built, no lookup) when no search-path directory has a store, as
     // with a toolchain of `.olean` files: every module of every import comes here.
     static ANY_STORE: OnceLock<bool> = OnceLock::new();
-    let any = *ANY_STORE.get_or_init(|| search().iter().any(|d| d.join(STORE_FILE).is_file()));
+    let any = *ANY_STORE.get_or_init(|| {
+        search().iter().any(|d| {
+            d.join(STORE_FILE).is_file() || !crate::env::pack_read::package_packs(d).is_empty()
+        })
+    });
     if !any {
         return None;
     }
@@ -247,6 +337,14 @@ pub fn read_store(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts,
     let dir = olean
         .as_str()
         .get(..olean.as_str().len().checked_sub(rel + 1)?)?;
+    // spec 017 FR54: a package pack of the directory holding the module, its objects built from
+    // the pack's rows.
+    if let Some(parts) = crate::env::pack_read::read_package(Path::new(dir), m, ir, usize::MAX) {
+        if !ir {
+            slean_olean_abi::externs::note_olean_read(Path::new(olean.as_str()));
+        }
+        return Some(parts);
+    }
     let held = slean_db::native::find_in_store(Path::new(dir), &name, &search)?;
     Some(read_held(
         &held,
@@ -279,6 +377,28 @@ pub fn read_any_store(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Pa
     })
 }
 
+/// spec 017 DEC-9 (P1): the parts of the module whose `.olean` path is `m_file` (its data parts, or
+/// with `ir` its IR parts) from its own `.slean` when that is a module pack (no `.olean` file is
+/// beside it, which the caller asked): built from the pack's rows ([`crate::env::pack_read`]), no
+/// region mapped. `None` otherwise.
+pub fn read_own_pack(m_file: &FilePath, ir: bool) -> Option<Result<Parts, IoError>> {
+    // The callers asked the file system that no `.olean` is there (`module_data::on_disk`).
+    let olean = PathBuf::from(m_file.to_string().as_str());
+    let own = olean.with_extension("slean");
+    let mut magic = [0u8; 8];
+    let mut f = std::fs::File::open(&own).ok()?;
+    std::io::Read::read_exact(&mut f, &mut magic).ok()?;
+    if !slean_pack::raw::is_pack(&magic) {
+        return None;
+    }
+    note_held(&own);
+    slean_olean::archive::note_input(own.as_os_str().as_encoded_bytes());
+    if !ir {
+        slean_olean_abi::externs::note_olean_read(&olean);
+    }
+    Some(crate::env::pack_read::read_parts(&own, ir, usize::MAX))
+}
+
 /// spec 017 FR44: the parts of module `m` from its own `.slean` beside `m_file` ((b) above), which
 /// the caller found missing; `None` when there is no such `.slean`.
 pub fn read_own(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts, IoError>> {
@@ -286,6 +406,39 @@ pub fn read_own(m: &Name, m_file: &FilePath, ir: bool) -> Option<Result<Parts, I
     let held = slean_db::native::find_own(&olean)?;
     let name = dotted(m).unwrap_or_default();
     Some(read_held(&held, &name, &olean, ir, usize::MAX))
+}
+
+/// spec 017 FR44: the file `lean --deps` names for module `m`, whose `.olean` `findOLean` resolved
+/// to `m_file`. That is the `.olean` when it is on disk, as stock prints it. Otherwise it is the
+/// file that holds the module natively, where `readModuleData` reads it: its directory's store,
+/// its own `.slean`, else the first search-path store holding it. A `make` rule built from the
+/// list (`leanmake`'s `.depend` files) then names a file that exists. A store-held module's
+/// `.olean` path answers `pathExists` in slean's runtime, which `make` does not see. `m_file` when
+/// nothing holds the module.
+pub fn deps_file(m: &Name, m_file: &FilePath) -> FilePath {
+    let olean = m_file.to_string();
+    let olean = olean.as_str();
+    if Path::new(olean).exists() {
+        return m_file.clone();
+    }
+    // spec 017 FR54: a module a package pack holds is named by the pack (`lib/lean/core.slean`).
+    if let Some(p) = crate::env::pack_read::holder_of(Path::new(olean)) {
+        return FilePath::mk(lean_obj::LString::new(&p.to_string_lossy()));
+    }
+    let holder = dotted(m).and_then(|name| {
+        // The search-path directory: the `.olean` path without the module's own `A/B/C.olean`.
+        let rel = name.len() + ".olean".len();
+        let dir = olean.get(..olean.len().checked_sub(rel + 1)?)?;
+        slean_db::native::find(Path::new(dir), &name, &search).or_else(|| {
+            search()
+                .iter()
+                .find_map(|d| slean_db::native::find_in_store(d, &name, &search))
+        })
+    });
+    match holder {
+        Some(h) => FilePath::mk(lean_obj::LString::new(&h.path().to_string_lossy())),
+        None => m_file.clone(),
+    }
 }
 
 /// Whether `--setup` names the module's `.slean` or a store (its import artifacts' first path ends
@@ -304,6 +457,17 @@ pub fn setup_slean(first: Option<&FilePath>) -> Option<PathBuf> {
 /// files in that directory would be.
 pub fn read_setup(slean: &Path, m: &Name, ir: bool, limit: usize) -> Result<Parts, IoError> {
     let name = dotted(m).unwrap_or_default();
+    // spec 035 FR22: a package pack (a CDN install's) holding the module, which Lake names as the
+    // artifact of a module it holds.
+    if crate::env::pack_read::is_package_pack(slean) {
+        let dir = slean.parent().unwrap_or(Path::new(""));
+        return crate::env::pack_read::read_package(dir, m, ir, limit).unwrap_or_else(|| {
+            Err(crate::env::module_data::user_error(&format!(
+                "{}: no module {name}",
+                slean.display()
+            )))
+        });
+    }
     let (held, olean) = if slean.file_name().is_some_and(|f| f == STORE_FILE) {
         let mut p = slean.parent().unwrap_or(Path::new("")).to_path_buf();
         p.extend(name.split('.'));

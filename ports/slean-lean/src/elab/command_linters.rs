@@ -523,7 +523,10 @@ pub fn run_stateful_linters(
             |_, _| Ok(text("running stateful linters")),
             |m| {
                 // The environment's stateful linters, at their registry indices (their states'
-                // indices); the others' states pass through (spec 011 FR32).
+                // indices); the others' states pass through (spec 011 FR32). Each is numbered (in
+                // its messages and trace nodes) by its rank among them, the index a fresh process
+                // importing this environment's modules gives it (spec 031 FR66): a worker's
+                // registry also holds the linters its earlier runs' imports registered.
                 let env = env_of(m);
                 let all: LArray<StatefulLinterEntry> = Registry::Stateful.all();
                 let linters: Vec<(usize, StatefulLinterEntry)> = Registry::Stateful.visible(&env);
@@ -531,11 +534,11 @@ pub fn run_stateful_linters(
                 // `run phase idx onError act`.
                 let mut run = |m: &mut CommandM<'_>,
                                phase: &str,
-                               idx: usize,
+                               number: usize,
                                on_error: &dyn Fn(&mut CommandM<'_>) -> R<Obj>,
                                act: &dyn Fn(&mut CommandM<'_>) -> R<Obj>|
                  -> R<Obj> {
-                    let what = format!("stateful linter #{idx} ({phase})");
+                    let what = format!("stateful linter #{number} ({phase})");
                     with_trace_node(
                         m,
                         ELAB_LINT.get(),
@@ -554,17 +557,17 @@ pub fn run_stateful_linters(
                             r
                         },
                         true,
-                        &idx.to_string(),
+                        &number.to_string(),
                     )
                 };
                 let mut pre_st: Vec<Obj> =
                     vec![lean_types::Option::<Obj>::none().into_obj(); all.len()];
-                for (i, l) in linters.iter() {
+                for (number, (i, l)) in linters.iter().enumerate() {
                     let i = *i;
                     let v = run(
                         m,
                         "pre",
-                        i,
+                        number,
                         &|_| Ok(lean_types::Option::<Obj>::none().into_obj()),
                         &|m| {
                             Closure::cast_ref(l.pre())
@@ -581,12 +584,12 @@ pub fn run_stateful_linters(
                     .enumerate()
                     .map(|(i, l)| prev.get(i).cloned().unwrap_or_else(|| l.init().clone()))
                     .collect();
-                for (i, l) in linters.iter() {
+                for (number, (i, l)) in linters.iter().enumerate() {
                     let i = *i;
                     let v = run(
                         m,
                         "post",
-                        i,
+                        number,
                         // `pure prev[i]!`.
                         &|_| Ok(prev_at(&prev, i)),
                         &|m| {

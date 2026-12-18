@@ -22,7 +22,11 @@ its statement names (its auxiliary theorem holds the definition's value's very o
 module writes once: an entry names them by where they lie, and a hit takes them from there). A
 further file pins a lemma deprecated after the proof naming it was stored: that proof is elaborated
 again, so the deprecation warning shows. Another edits a definition after the proof unfolding it
-was stored: the kernel rejects the cached proof, and the theorem is elaborated again. Three last
+was stored: the kernel rejects the cached proof, and the theorem is elaborated again. A third
+changes a definition from taking a function to taking a structure after a `grind` proof was stored
+whose auxiliary theorem names lemmas about it: the theorem's statement is unchanged, and the
+cache's check covers the auxiliary theorem's value, so the entry is refused and the theorem is
+elaborated again. Three last
 files are modules, the last one's theorems
 proved by `simp` with a lemma another module tagged: their elaboration records module uses
 (`extraModUses`, in the `.olean.private`), which a cached proof replays. A fourth module sets
@@ -97,6 +101,28 @@ def editChild (k : Nat) : String := "\n".intercalate [
   "def f (n : Nat) : Nat := h n",
   "theorem w : f 1 = 2 ∨ f 1 = 3 := by simp [f, h]"
 ] ++ "\n"
+
+/-- A theorem whose `grind` proof becomes an auxiliary theorem (`abstractProof`) naming lemmas
+about `run`, which an edit then changes from taking a function to taking a structure. The theorem's
+statement stays the same, but the stored auxiliary theorem's value no longer checks (an application
+type mismatch). The cache's check covers that value too, so the entry is refused and the theorem is
+elaborated again, as without the cache. -/
+def auxEditChild (structured : Bool) : String :=
+  let defs := if structured then [
+    "structure Impl where",
+    "  f : Nat → Nat",
+    "def run (i : Impl) (n : Nat) : Nat := i.f n",
+    "def q (n : Nat) : Nat := run ⟨fun k => k + 1⟩ n",
+    "theorem q_def (n : Nat) : q n = run ⟨fun k => k + 1⟩ n := rfl",
+    "theorem run_eq (i : Impl) (n : Nat) : run i n = i.f n := rfl"
+  ] else [
+    "def run (f : Nat → Nat) (n : Nat) : Nat := f n",
+    "def q (n : Nat) : Nat := run (fun k => k + 1) n",
+    "theorem q_def (n : Nat) : q n = run (fun k => k + 1) n := rfl",
+    "theorem run_eq (f : Nat → Nat) (n : Nat) : run f n = f n := rfl"
+  ]
+  "\n".intercalate (defs ++ ["theorem w (n : Nat) : q n = n + 1 := by grind [q_def, run_eq]"]) ++
+    "\n"
 
 /-- Three modules: `ProofCacheFr6A` states a lemma, `ProofCacheFr6C` makes it `@[simp]`, and
 `ProofCacheFr6B`'s public theorem is proved by `simp` with it, so its elaboration records module
@@ -216,6 +242,17 @@ def entries : IO (Array System.FilePath) := do
   IO.println s!"edited-definition run prints the same: {editCached.1 == editPlain.1}"
   IO.println s!"edited-definition run writes the same .olean: {same editCached.2.1 editPlain.2.1}"
   IO.println s!"edited-definition run writes the same .ilean: {same editCached.2.2 editPlain.2.2}"
+  -- A definition edited after a proof whose auxiliary theorem names it was stored.
+  let auxFile : System.FilePath := "proof_cache_fr6_aux.lean"
+  IO.FS.writeFile auxFile (auxEditChild false)
+  let _ ← run (some cacheDir.toString) auxFile
+  IO.FS.writeFile auxFile (auxEditChild true)
+  let auxPlain ← run (some "0") auxFile
+  IO.println auxPlain.1
+  let auxCached ← run (some cacheDir.toString) auxFile
+  IO.println s!"edited-auxiliary run prints the same: {auxCached.1 == auxPlain.1}"
+  IO.println s!"edited-auxiliary run writes the same .olean: {same auxCached.2.1 auxPlain.2.1}"
+  IO.println s!"edited-auxiliary run writes the same .ilean: {same auxCached.2.2 auxPlain.2.2}"
   -- Module uses: the cached run writes the same three `.olean` parts.
   IO.FS.writeFile "ProofCacheFr6A.lean" modA
   IO.FS.writeFile "ProofCacheFr6C.lean" modC

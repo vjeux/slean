@@ -143,6 +143,22 @@ pub fn rss_kb_of(status: &str) -> Option<u64> {
         .and_then(|n| n.parse().ok())
 }
 
+/// Whether programs start through the exec helper (spec 040 FR57: they die with the oracle).
+pub(crate) fn helper_ready() -> bool {
+    cfg!(target_os = "linux") && HELPER_READY.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// A process group the oracle started outside [`run`] (spec 040 FR86's workers), to be stopped
+/// with the others on a signal.
+pub(crate) fn note_running(pgid: i32) {
+    RUNNING.lock().unwrap().push(pgid);
+}
+
+/// A process group of [`note_running`] that ended.
+pub(crate) fn forget_running(pgid: i32) {
+    RUNNING.lock().unwrap().retain(|&p| p != pgid);
+}
+
 /// This process's executable, to start again as a helper or subcommand. When the file was
 /// replaced while running (a rebuild during a long run), Linux names it `<path> (deleted)`:
 /// the new file at `<path>` is used then.

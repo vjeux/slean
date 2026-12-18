@@ -793,6 +793,19 @@ impl ProofCache {
     /// The proof-term cache of the `.slean` file at `path`; `None` when it stores none.
     pub fn of_path(path: &std::path::Path) -> Result<Option<ProofCache>> {
         let bytes = crate::map_file(path)?;
+        // spec 017 DEC-9: a module pack's proof-term cache section.
+        if slean_pack::raw::is_pack(bytes.as_ref()) {
+            let range = {
+                let shared = std::sync::Arc::new(crate::map_file(path)?);
+                let pack = slean_pack::raw::Pack::open(shared)
+                    .map_err(|e| corrupt(&format!("{}: {e}", path.display())))?;
+                pack.sections
+                    .iter()
+                    .find(|s| s.kind == slean_pack::format::SectionKind::ProofCache)
+                    .map(|s| s.range.clone())
+            };
+            return Ok(range.map(|range| ProofCache { bytes, range }));
+        }
         let h = crate::format::parse_header(bytes.as_ref())?;
         let Some(i) = h
             .sections
@@ -2199,11 +2212,15 @@ impl<'a> Decoder<'a> {
         let (enc, segs, blocks) = (&*self.enc, &self.segs[..], &self.blocks[..]);
         let ks: Vec<usize> = (self.done..need).collect();
         // Each segment's objects, children and data bytes, then the arrays grown once and split
-        // into the segments' parts, which decode in parallel straight into them.
-        let sizes: Vec<(usize, usize, usize)> = ks
-            .par_iter()
-            .map(|&k| seg_sizes(enc, segs, blocks, total, k))
-            .collect::<Result<_>>()?;
+        // into the segments' parts, which decode in parallel straight into them. On the decoding
+        // threads too: rayon's global pool, which a `par_iter` outside them takes, starts a thread
+        // a core (176 in a `lean` on a 176-core machine, each process decoding a module), and a
+        // lake worker with those threads can no longer fork its runs (spec 031 FR66).
+        let sizes: Vec<(usize, usize, usize)> = run_on(decode_pool(), || {
+            ks.par_iter()
+                .map(|&k| seg_sizes(enc, segs, blocks, total, k))
+                .collect::<Result<_>>()
+        })?;
         let d = &mut self.d;
         let (o0, k0, d0) = (d.tags.len(), d.kids.len(), d.data.len());
         let no: usize = sizes.iter().map(|s| s.0).sum();
@@ -2814,6 +2831,13 @@ pub type PartFiles = Vec<(&'static str, Vec<u8>)>;
 /// alone; `None` for a file without a value store.
 pub fn ids_of_path(path: &std::path::Path) -> Result<Option<StoreIds>> {
     let m = crate::map_file(path)?;
+    // spec 017 DEC-9: a module pack is its one module, its content id the pack's.
+    if slean_pack::raw::is_pack(m.as_ref()) {
+        let fail = |e: &dyn std::fmt::Display| corrupt(&format!("{}: {e}", path.display()));
+        let pack = slean_pack::raw::Pack::open(std::sync::Arc::new(m)).map_err(|e| fail(&e))?;
+        let (name, id) = slean_pack::adapter::module_identity(&pack).map_err(|e| fail(&e))?;
+        return Ok(Some((id, vec![(name, id)])));
+    }
     let Some((id, enc)) = table_of_file(m.as_ref())? else {
         return Ok(None);
     };

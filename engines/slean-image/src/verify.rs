@@ -472,6 +472,10 @@ pub struct MachoExports {
     /// The defined functions named `l_…` that the image exports, by offset from its Mach-O header
     /// (`n_value - __TEXT.vmaddr`: dyld maps the header at the image's load address).
     pub functions: Vec<(u64, String)>,
+    /// spec 011 FR34: the defined data symbols named `l_…` that the image exports in a section of
+    /// its writable `__DATA` segment (object globals' slots, or scalar globals'), by offset from
+    /// its header.
+    pub data: Vec<(u64, String)>,
     /// The size of its `__TEXT` segment, which starts at the header: the image's code.
     pub text_size: u64,
 }
@@ -523,6 +527,9 @@ pub fn macho_exported_functions(
     let (ncmds, sizeofcmds) = (le32(&h, 16)? as usize, le32(&h, 20)? as usize);
     let cmds = read_at(slice + 32, sizeofcmds)?;
     let (mut symtab, mut text) = (None, None);
+    // the 1-based numbers (`n_sect`) of the sections of the `__DATA` segment, which number every
+    // segment's sections in load-command order
+    let (mut sections, mut data_sections) = (0usize, std::collections::HashSet::new());
     let mut at = 0usize;
     for _ in 0..ncmds {
         let (cmd, size) = (le32(&cmds, at)?, le32(&cmds, at + 4)? as usize);
@@ -536,12 +543,17 @@ pub fn macho_exported_functions(
                     le32(&cmds, at + 20)?,
                 ))
             }
-            // LC_SEGMENT_64: segname, vmaddr, vmsize, ...
-            0x19 if cmds
-                .get(at + 8..at + 24)
-                .is_some_and(|s| s.starts_with(b"__TEXT\0")) =>
-            {
-                text = Some((le64(&cmds, at + 24)?, le64(&cmds, at + 32)?))
+            // LC_SEGMENT_64: segname, vmaddr, vmsize, ..., nsects (at 64)
+            0x19 => {
+                let name = cmds.get(at + 8..at + 24).ok_or("truncated Mach-O")?;
+                if name.starts_with(b"__TEXT\0") {
+                    text = Some((le64(&cmds, at + 24)?, le64(&cmds, at + 32)?));
+                }
+                let n = le32(&cmds, at + 64)? as usize;
+                if name.starts_with(b"__DATA\0") {
+                    data_sections.extend(sections + 1..=sections + n);
+                }
+                sections += n;
             }
             _ => {}
         }
@@ -557,7 +569,7 @@ pub fn macho_exported_functions(
         (nsyms as usize).checked_mul(16).ok_or("bad symtab")?,
     )?;
     let strs = read_at(slice + u64::from(stroff), strsize as usize)?;
-    let mut functions = Vec::new();
+    let (mut functions, mut data) = (Vec::new(), Vec::new());
     for s in syms.chunks_exact(16) {
         let (strx, ty, sect, value) = (le32(s, 0)? as usize, s[4], s[5], le64(s, 8)?);
         // not a debugging entry, defined in a section, external
@@ -572,11 +584,17 @@ pub fn macho_exported_functions(
             && let Ok(n) = std::str::from_utf8(n)
             && is_code_name(n)
         {
-            functions.push((value - text_addr, n.to_string()));
+            let to = if data_sections.contains(&usize::from(sect)) {
+                &mut data
+            } else {
+                &mut functions
+            };
+            to.push((value - text_addr, n.to_string()));
         }
     }
     Ok(MachoExports {
         functions,
+        data,
         text_size,
     })
 }
@@ -1129,6 +1147,7 @@ mod tests {
         std::fs::write(&thin, macho_image()).unwrap();
         let want = MachoExports {
             functions: vec![(0x1230, "l_Foo_bar".to_string())],
+            data: Vec::new(),
             text_size: 0x4000,
         };
         assert_eq!(macho_exported_functions(&thin, 0x0100_000c).unwrap(), want);
@@ -1155,6 +1174,80 @@ mod tests {
         assert!(macho_exported_functions(&universal, 0x0000_0012).is_err());
         assert!(macho_exported_functions(&universal, 0x0100_0007).is_err());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// spec 011 FR34: a Mach-O image's exported Lean symbols in a section of its `__DATA` segment
+    /// (sections number every segment's in load-command order: `__text` is 1, `__data` 2, `__bss`
+    /// 3) are its data (object globals' slots), the others its functions; local ones are neither.
+    #[test]
+    fn macho_data_symbols_are_the_data_segment_s() {
+        let syms: [(&str, u8, u8, u64); 4] = [
+            ("_l_Foo_bar", 0x0f, 1, 0x1_0000_1230),
+            ("_l_Foo_global", 0x0f, 2, 0x1_0000_4010),
+            ("_l_Foo_flag", 0x0f, 3, 0x1_0000_4100),
+            ("_l_local_global", 0x0e, 2, 0x1_0000_4020),
+        ];
+        let mut strs = vec![0u8];
+        let mut strx = Vec::new();
+        for (n, ..) in syms {
+            strx.push(strs.len() as u32);
+            strs.extend_from_slice(n.as_bytes());
+            strs.push(0);
+        }
+        let section = |b: &mut Vec<u8>, sect: &[u8], seg: &[u8]| {
+            for name in [sect, seg] {
+                let mut n = [0u8; 16];
+                n[..name.len()].copy_from_slice(name);
+                b.extend_from_slice(&n);
+            }
+            b.extend_from_slice(&[0u8; 48]);
+        };
+        let segment = |b: &mut Vec<u8>, name: &[u8], vmaddr: u64, sects: &[&[u8]]| {
+            b.extend_from_slice(&0x19u32.to_le_bytes());
+            b.extend_from_slice(&(72 + 80 * sects.len() as u32).to_le_bytes());
+            let mut n = [0u8; 16];
+            n[..name.len()].copy_from_slice(name);
+            b.extend_from_slice(&n);
+            for w in [vmaddr, 0x4000, 0, 0x4000] {
+                b.extend_from_slice(&w.to_le_bytes());
+            }
+            for w in [5u32, 5, sects.len() as u32, 0] {
+                b.extend_from_slice(&w.to_le_bytes());
+            }
+            for s in sects {
+                section(b, s, name);
+            }
+        };
+        let sizeofcmds = (72 + 80) + (72 + 2 * 80) + 24u32;
+        let (symoff, nsyms) = (32 + sizeofcmds, syms.len() as u32);
+        let stroff = symoff + 16 * nsyms;
+        let mut b = Vec::new();
+        for w in [0xfeed_facfu32, 0x0100_000c, 0, 6, 3, sizeofcmds, 0, 0] {
+            b.extend_from_slice(&w.to_le_bytes());
+        }
+        segment(&mut b, b"__TEXT", 0x1_0000_0000, &[b"__text"]);
+        segment(&mut b, b"__DATA", 0x1_0000_4000, &[b"__data", b"__bss"]);
+        for w in [0x2u32, 24, symoff, nsyms, stroff, strs.len() as u32] {
+            b.extend_from_slice(&w.to_le_bytes());
+        }
+        for (i, (_, ty, sect, value)) in syms.into_iter().enumerate() {
+            b.extend_from_slice(&strx[i].to_le_bytes());
+            b.extend_from_slice(&[ty, sect, 0, 0]);
+            b.extend_from_slice(&value.to_le_bytes());
+        }
+        b.extend_from_slice(&strs);
+        let path = std::env::temp_dir().join(format!("slean-macho-data-{}", std::process::id()));
+        std::fs::write(&path, b).unwrap();
+        let e = macho_exported_functions(&path, 0x0100_000c).unwrap();
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(e.functions, [(0x1230, "l_Foo_bar".to_string())]);
+        assert_eq!(
+            e.data,
+            [
+                (0x4010, "l_Foo_global".to_string()),
+                (0x4100, "l_Foo_flag".to_string())
+            ]
+        );
     }
 
     /// spec 011 FR16: an image whose range overlaps a dependency region is refused, by name: its

@@ -1,10 +1,17 @@
 //! Lean.Util.FindExpr (src/Lean/Util/FindExpr.lean): `find?`, `findExt?` and `occurs` over the
-//! runtime's traversals (`lean_find_expr`, `lean_find_ext_expr`).
+//! traversals of Lean's `src/kernel/for_each_fn.cpp`, ported in [`slean_leanobj::for_each`], and
+//! their C exports `lean_find_expr` (`Expr.findImpl?`) and `lean_find_ext_expr`
+//! (`Expr.findExtImpl?`), arguments borrowed, which compiled callers reach.
 
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::lean::expr::Expr;
 use lean_types::prelude::*;
+
+lean_obj::export! {
+    native fn lean_find_expr(p: &Closure, e: &slean_leanobj::obj::Expr) -> lean_types::Option<slean_leanobj::obj::Expr> = slean_leanobj::for_each::find_expr;
+    native fn lean_find_ext_expr(p: &Closure, e: &slean_leanobj::obj::Expr) -> lean_types::Option<slean_leanobj::obj::Expr> = slean_leanobj::for_each::find_ext_expr;
+}
 
 /// `Expr.find? p e`: `findImpl? p e`.
 #[lean_obj::lean_export("Lean.Expr.find?", boxed)]

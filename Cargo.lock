@@ -1100,6 +1100,7 @@ dependencies = [
  "serde_json",
  "slean-base",
  "slean-olean",
+ "slean-pack",
  "slean-term",
  "tar",
  "zstd",
@@ -1232,6 +1233,8 @@ dependencies = [
  "slean-base",
  "slean-db",
  "slean-olean",
+ "slean-pack",
+ "slean-term",
  "toml",
  "windows-sys 0.61.2",
 ]
@@ -1242,6 +1245,7 @@ version = "0.0.0"
 dependencies = [
  "lean-obj",
  "lean-types",
+ "slean-image",
  "slean-init",
  "slean-ir",
  "slean-lean",
@@ -1264,6 +1268,7 @@ dependencies = [
  "slean-base",
  "slean-db",
  "slean-olean",
+ "slean-pack",
  "slean-rt-core",
  "slean-term",
  "smallvec",
@@ -1296,9 +1301,12 @@ dependencies = [
  "lean-types",
  "serde_json",
  "slean-base",
+ "slean-cadical",
  "slean-db",
+ "slean-image",
  "slean-init",
  "slean-ir",
+ "slean-ir-capi",
  "slean-lean",
  "slean-leanobj",
  "slean-olean",
@@ -1329,6 +1337,7 @@ dependencies = [
  "slean-olean",
  "slean-olean-abi",
  "slean-omega",
+ "slean-pack",
  "slean-record",
  "slean-rt",
  "slean-rt-core",
@@ -1400,6 +1409,7 @@ dependencies = [
  "slean-lean",
  "slean-leanobj",
  "slean-olean",
+ "slean-pack",
  "slean-record",
  "slean-rt",
  "slean-term",
@@ -1429,6 +1439,18 @@ dependencies = [
  "wait4",
  "xxhash-rust",
  "yaml_serde",
+]
+
+[[package]]
+name = "slean-pack"
+version = "0.0.0"
+dependencies = [
+ "blake3",
+ "rustc-hash",
+ "slean-base",
+ "slean-olean",
+ "slean-term",
+ "zstd",
 ]
 
 [[package]]
@@ -1796,6 +1818,7 @@ dependencies = [
  "slean-ir",
  "slean-olean",
  "slean-oracle",
+ "slean-pack",
  "slean-term",
  "syn",
  "tar",

@@ -27,7 +27,7 @@ options:
 
 /// What `lake build` runs at once (spec 031 FR37: `LEAN_NUM_THREADS`, else the machine's
 /// parallelism).
-fn default_jobs() -> usize {
+pub(crate) fn default_jobs() -> usize {
     std::env::var("LEAN_NUM_THREADS")
         .ok()
         .and_then(|v| v.trim().parse::<usize>().ok())

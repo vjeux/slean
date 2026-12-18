@@ -111,6 +111,9 @@ impl View for FileObj<'_> {
     fn string(self) -> Result<String> {
         Ok(self.img.str(self.ptr).map_err(olean_err)?.to_string())
     }
+    fn str_eq(self, s: &str) -> bool {
+        self.img.str(self.ptr).is_ok_and(|x| x == s)
+    }
     fn mpz_limbs(self) -> Result<Vec<u64>> {
         match self.img.nat(self.ptr).map_err(olean_err)? {
             slean_olean::Nat::Small(n) => Ok(vec![n]),

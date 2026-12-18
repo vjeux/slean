@@ -260,8 +260,8 @@ struct Env<'a> {
 }
 
 impl NodeEnv for Env<'_> {
-    fn e(&self, e: ExprId) -> &ExprNode {
-        &self.exprs[e.0 as usize]
+    fn e(&self, e: ExprId) -> ExprNode {
+        self.exprs[e.0 as usize]
     }
     fn name_hash(&self, n: NameId) -> u64 {
         self.names[n.0 as usize].hash

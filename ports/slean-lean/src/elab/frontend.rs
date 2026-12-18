@@ -387,6 +387,16 @@ mod region_imports {
 pub fn read_module_artifact_regions(
     arts: lean_types::lean::setup::ModuleArtifacts,
 ) -> Result<LArray<lean_types::lean::compacted_region::CompactedRegion>, IoError> {
+    // spec 017 FR54: a module a pack holds has no region to map: its objects are built from the
+    // pack's rows, its parts' regions are empty and named after the pack's file (the artifact a
+    // snapshot's `.deps` lists), and a snapshot saved over them holds them whole
+    // (`CompactedRegion.save` refers to no byte of an empty region).
+    if let Some(first) = olean_parts(&arts).first() {
+        let p = std::path::PathBuf::from(first.to_string().as_str());
+        if crate::env::pack_read::is_pack_file(&p) {
+            return Ok(LArray::new());
+        }
+    }
     let mut olean_regions = LArray::new();
     for part in olean_parts(&arts) {
         let r = region_imports::compacted_region_read(&part, &olean_regions)?;
