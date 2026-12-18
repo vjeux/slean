@@ -2,7 +2,6 @@
 //! LLC, Apache 2.0): the `bv_decide` frontend itself (preprocessing, then reflection and the
 //! LRAT bitblaster).
 
-use crate::sym::bv_decide::normalize::basic::{initial_state, target_mvar_id};
 use crate::sym::bv_decide::prover::basic::close_with_bv_reflection;
 use crate::sym::bv_decide::prover::bitblast::lrat_bitblaster;
 use crate::sym::bv_decide::reflect::basic::m_run;
@@ -14,9 +13,7 @@ use lean_types::lean::meta::tactic::bv_decide::counterexample::{
     CounterExample, CounterExampleApi,
 };
 use lean_types::lean::meta::tactic::bv_decide::main::{Result as BVDecideResult, ResultApi};
-use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    Hyp, PreProcessStateApi, Target,
-};
+use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{Hyp, Target};
 use lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContext;
 use lean_types::monad::{GrindM, SymM};
 use lean_types::prelude::*;
@@ -68,25 +65,24 @@ pub fn bv_decide_prime(
     target: Target,
     ctx: &TacticContext,
 ) -> Res<Except<CounterExample, BVDecideResult>> {
-    use lean_obj::monad::{Layer, MonadHandle};
-    let pctx = crate::sym::bv_decide::normalize::basic::tactic_context_pre_process_context(ctx);
-    let (r, _state) = Layer::run(&pctx, initial_state(target), gm.reborrow(), |p| {
-        let p = &mut p.reborrow();
-        if crate::sym::bv_decide::normalize::bv_normalize(p)? {
-            return Ok(Except::ok(BVDecideResult::mk(lean_types::Option::none())));
+    use lean_types::lean::meta::tactic::bv_decide::tactic_context::TacticContextApi;
+    let cfg = ctx.config().clone();
+    let Some((goal, hyps)) = crate::sym::bv_decide::reflect::basic::normalize_target(
+        grind_sym(gm).inner_mut(),
+        &target,
+        &cfg,
+    )?
+    else {
+        return Ok(Except::ok(BVDecideResult::mk(lean_types::Option::none())));
+    };
+    let r = bv_unsat(grind_sym(gm), &goal, &hyps, ctx)?;
+    Ok(match r.view() {
+        ExceptView::Ok { a0 } => {
+            Except::ok(BVDecideResult::mk(lean_types::Option::some(a0.clone())))
         }
-        let goal = p.with_state(|s| target_mvar_id(s.target()));
-        let hyps = p.with_state(|s| s.hypotheses().clone());
-        let r = bv_unsat(grind_sym(p.inner_mut()), &goal, &hyps, ctx)?;
-        Ok(match r.view() {
-            ExceptView::Ok { a0 } => {
-                Except::ok(BVDecideResult::mk(lean_types::Option::some(a0.clone())))
-            }
-            ExceptView::Error { a0 } => Except::error(a0.clone()),
-            ExceptView::_Phantom(..) => unreachable!(),
-        })
-    });
-    r
+        ExceptView::Error { a0 } => Except::error(a0.clone()),
+        ExceptView::_Phantom(..) => unreachable!(),
+    })
 }
 
 /// `bvDecide target ctx`: `bvDecide'`, a counterexample thrown as an error explaining it.

@@ -446,20 +446,19 @@ pub type ReifyM<'a> = Layer<
 pub type LemmaM<'a> =
     StateLayer<'a, meta::tactic::bv_decide::reflect::basic::LemmaState, ReifyM<'a>>;
 
-// `SimprocM` and `PreProcessM`: >= v4.35 (`BVDecide.Normalize.{Simproc.OpCache,Basic.PreProcessContext}`);
-// placeholder `Obj` on <= v4.34 (spec 036 FR4).
+// `SimprocM`: >= v4.35 (`BVDecide.Normalize.Simproc.OpCache`); placeholder `Obj` on <= v4.34
+// (spec 036 FR4).
 
 pub type SimprocM<'a> =
     StateLayer<'a, meta::tactic::bv_decide::normalize::simproc::OpCache, SimpM<'a>>;
+/// `PreProcessM := ReaderT BVDecideConfig (StateRefT PreProcessState MetaM)`
+/// (`Lean/Meta/Tactic/BVDecide/Normalize/Basic.lean`, v4.33.1).
 pub type PreProcessM<'a> = Layer<
     'a,
-    meta::tactic::bv_decide::normalize::basic::PreProcessContext,
+    crate::lean_std::tactic::bv_decide::syntax::BVDecideConfig,
     meta::tactic::bv_decide::normalize::basic::PreProcessState,
-    GrindM<'a>,
+    MetaM<'a>,
 >;
-/// `AnalysisM := ReaderT Context PreProcessM` (`Normalize/TypeAnalysis.lean`, a private abbrev):
-/// the context is a structure of one `Bool` (`restricted`), compiled unboxed (`u8`).
-pub type AnalysisM<'a> = lean_obj::monad::ScalarReaderLayer<u8, PreProcessM<'a>>;
 
 impl lean_obj::closure::MonadFamily for DSimpFamily {
     type Handle<'a> = DSimpM<'a>;

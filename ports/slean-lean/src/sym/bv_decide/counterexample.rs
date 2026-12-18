@@ -14,7 +14,7 @@ use lean_types::init::prelude::{BitVec, BitVecApi, Fin, FinApi, Name};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample;
-use lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp;
+use lean_types::lean::meta::tactic::bv_decide::reflect::basic::Hyp;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::lean_std::data::hash_set::basic::HashSet;
 use lean_types::lean_std::data::tree_map::basic::TreeMap;
@@ -463,7 +463,7 @@ pub fn explain_counter_example_quality(
                     let v = MessageData::compose(t, of_str(" derived via "));
                     MessageData::compose(
                         v,
-                        crate::sym::bv_decide::normalize::basic::entry_hyp_source_msg(
+                        crate::sym::bv_decide::reflect::basic::entry_hyp_source_msg(
                             h.source().clone(),
                         ),
                     )

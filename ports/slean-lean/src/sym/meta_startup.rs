@@ -142,7 +142,6 @@ pub fn init_fn_bv_enums_reserved_name_predicate()
 )]
 pub fn init_fn_bv_enums_reserved_name_action()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    use crate::sym::bv_decide::normalize::enums as en;
     use lean_types::init::prelude::NameView;
     register_reserved_name_action(|c, name| {
         let NameView::Str { pre: p, str: s } = name.view() else {
@@ -155,17 +154,9 @@ pub fn init_fn_bv_enums_reserved_name_action()
         {
             return Ok(false);
         }
-        if !is_enum_type_core(c, &p)? {
-            return Ok(false);
-        }
-        match s.as_str() {
-            ENUM_TO_BIT_VEC_SUFFIX => run_meta(c, |m| en::get_enum_to_bit_vec_for(m, &p))?,
-            EQ_IFF_ENUM_TO_BIT_VEC_EQ_SUFFIX => {
-                run_meta(c, |m| en::get_eq_iff_enum_to_bit_vec_eq_for(m, &p))?
-            }
-            _ => run_meta(c, |m| en::get_enum_to_bit_vec_le_for(m, &p))?,
-        };
-        Ok(true)
+        // The realizations (`getEnumToBitVecFor` and the like) are Normalize.Enums', whose
+        // v4.33.1 port is not linked yet: nothing is realized until it is.
+        is_enum_type_core(c, &p).map(|_| false)
     })
 }
 

@@ -6,7 +6,7 @@
 pub struct CounterExample {
     goal: crate::lean::expr::MVarId,
     unused_hypotheses: crate::lean_std::data::hash_set::basic::HashSet<
-        crate::lean::meta::tactic::bv_decide::normalize::basic::Hyp,
+        crate::lean::meta::tactic::bv_decide::reflect::basic::Hyp,
     >,
     equations: lean_obj::LArray<
         crate::Prod<

@@ -14,10 +14,10 @@ use lean_types::init::prelude::{Except, ExceptApi, ExceptView};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{Expr, MVarId};
 use lean_types::lean::meta::tactic::bv_decide::counterexample::CounterExample;
-use lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp;
 use lean_types::lean::meta::tactic::bv_decide::prover::basic::{
     ReflectionResult, ReflectionResultApi,
 };
+use lean_types::lean::meta::tactic::bv_decide::reflect::basic::Hyp;
 use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{
     LemmaState, LemmaStateApi, SatAtBVLogical, SatAtBVLogicalApi,
 };

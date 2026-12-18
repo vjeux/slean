@@ -6,7 +6,6 @@
 //! frontend (slean-sym) is called directly. Safe code over lean-types handles; C entries from
 //! the generated exports (`ports.txt`).
 
-use crate::sym::bv_decide::normalize::basic::initial_state;
 use crate::tactic::runtime::TacticResult;
 use crate::tactic::syntax;
 use lean_obj::closure::Closure;
@@ -18,15 +17,12 @@ use lean_types::init::system::file_path::{FilePath, FilePathApi};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::MVarId;
 use lean_types::lean::message::MessageData;
-use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
-    Hyp, HypApi, PreProcessContext, PreProcessContextApi, PreProcessState, PreProcessStateApi,
-    Target, TargetApi,
-};
+use lean_types::lean::meta::tactic::bv_decide::reflect::basic::{Hyp, Target, TargetApi};
 use lean_types::lean::meta::tactic::bv_decide::tactic_context::{TacticContext, TacticContextApi};
 use lean_types::lean_std::tactic::bv_decide::syntax::{
     BVDecideConfig, BVDecideConfigApi, SolverMode,
 };
-use lean_types::monad::{CoreM, GrindFamily, MetaFamily, MetaM, PreProcessFamily, TacticM, TermM};
+use lean_types::monad::{CoreM, GrindFamily, MetaFamily, MetaM, TacticM, TermM};
 use lean_types::prelude::*;
 
 use crate::core::rt::names::name_dotted;
@@ -155,36 +151,21 @@ pub fn eval_bv_check(
     ctx: TacticContext,
     warn: Obj,
 ) -> TacticResult<()> {
-    use lean_obj::monad::Layer;
-    let pctx = crate::sym::bv_decide::normalize::basic::entry_tactic_context_pre_process_context(
-        ctx.clone(),
-    );
-    let (r, _s) = Layer::run(&pctx, initial_state(target), g.reborrow(), |p| {
-        let p = &mut p.reborrow();
-        let closed = crate::sym::bv_decide::normalize::entry_bv_normalize(p)?;
-        if closed {
+    let cfg = ctx.config().clone();
+    match crate::sym::bv_decide::reflect::basic::normalize_target(
+        g.inner_mut().inner_mut().inner_mut(),
+        &target,
+        &cfg,
+    )? {
+        None => {
             // `warn : MetaM Unit`, lifted.
-            <Closure as Value>::from_obj(warn.clone())
-                .call(
-                    p.inner_mut().inner_mut().inner_mut().inner_mut(),
-                    Vec::new(),
-                )
+            <Closure as Value>::from_obj(warn)
+                .call(g.inner_mut().inner_mut().inner_mut(), Vec::new())
                 .map_err(Exception::from_obj)?;
             Ok(())
-        } else {
-            let goal = p.with_state(|s| {
-                crate::sym::bv_decide::normalize::basic::entry_target_mvar_id(s.target())
-            });
-            let hyps = p.with_state(|s| s.hypotheses().clone());
-            bv_check(
-                p.inner_mut().inner_mut().inner_mut(),
-                goal,
-                hyps,
-                ctx.clone(),
-            )
         }
-    });
-    r
+        Some((goal, hyps)) => bv_check(g.inner_mut().inner_mut(), goal, hyps, ctx),
+    }
 }
 
 /// `$cfg:optConfig $[$types:bvTypes]?` after the tactic's keyword.
@@ -299,9 +280,7 @@ pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 /// `evalBVNormalize`: `bv_normalize config types?`, the main goal replaced by its preprocessed
 /// form (closed when the preprocessing closes it).
 pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    use lean_types::ProdApi;
-    use lean_types::lean::meta::tactic::assert::{Hypothesis, HypothesisApi};
-    let Some((cfg, types)) =
+    let Some((cfg, _types)) =
         syntax::is_of_kind(stx, &name_dotted("Lean.Parser.Tactic.bvNormalize"))
             .then(|| cfg_and_types(stx))
             .flatten()
@@ -315,61 +294,12 @@ pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
         default_bv_decide_config(),
         true,
     )?;
-    let types =
-        crate::sym::bv_decide::attr::entry_elab_bv_decide_types(core(t), opt_tsyntax(types))?;
     let g = crate::tactic::elab::tactic::basic::get_main_goal(t)?;
-    let params =
-        crate::grind::main_driver::exports::mk_default_params(meta(t), default_grind_config())?;
-    // `Normalize.bvNormalize.run { config := cfg, restrictedTypes := types } (.mvarIdTarget g)`
-    let pctx = PreProcessContext::mk(cfg, types);
-    let x = Closure::from_monadic_fn_with::<GrindFamily>(
-        vec![pctx.into_obj(), g.into_obj()],
-        0,
-        |gm, caps, _| {
-            use lean_obj::monad::Layer;
-            let pctx = lean_types::lean::meta::tactic::bv_decide::normalize::basic::PreProcessContext::from_obj(
-                caps[0].clone(),
-            );
-            let target = Target::mvar_id_target(MVarId::from_obj(caps[1].clone()));
-            let (r, s) = Layer::run(&pctx, initial_state(target), gm.reborrow(), |p| {
-                crate::sym::bv_decide::normalize::entry_bv_normalize(&mut p.reborrow())
-            });
-            let r = r.map_err(Value::into_obj)?;
-            Ok(lean_types::Prod::new(lean_types::Boxed::new(r), s).into_obj())
-        },
-    );
-    let res: lean_types::Prod<lean_types::Boxed<bool>, PreProcessState> =
-        ::lean_obj::retype(crate::grind::main_run::entry_grind_m_run(
-            meta(t),
-            x.into_obj(),
-            params,
-            lean_types::Option::none(),
-        )?);
-    let state = res.snd().clone();
-    let goal = crate::sym::bv_decide::normalize::basic::entry_target_mvar_id(state.target());
-    if crate::tactic::meta::tactic::util::is_assigned(meta(t), &goal) {
-        crate::tactic::elab::tactic::basic::replace_main_goal(t, &List::nil())
-    } else {
-        let hyps: Vec<Hypothesis> = state
-            .hypotheses()
-            .iter()
-            .map(|h| {
-                Hypothesis::mk(
-                    h.name().clone(),
-                    h.r#type().clone(),
-                    h.value().clone(),
-                    lean_types::lean::expr::BinderInfo::Default,
-                    lean_types::lean::local_context::LocalDeclKind::Default,
-                )
-            })
-            .collect();
-        let r = crate::tactic::meta::tactic::assert::exports::assert_hypotheses(
-            meta(t),
-            goal,
-            LArray::from_vec(hyps),
-        )?;
-        let goal = r.snd().clone();
-        crate::tactic::elab::tactic::basic::replace_main_goal(t, &List::cons(goal, List::nil()))
+    match crate::sym::bv_decide::normalize::bv_normalize(meta(t), g, &cfg)? {
+        Some(goal) => {
+            crate::tactic::elab::tactic::basic::replace_main_goal(t, &List::cons(goal, List::nil()))
+        }
+        None => crate::tactic::elab::tactic::basic::replace_main_goal(t, &List::nil()),
     }
 }
 
@@ -464,7 +394,7 @@ pub mod exports {
 }
 
 #[allow(unused_imports)]
-use {MetaFamily as _, PreProcessFamily as _};
+use MetaFamily as _;
 
 /// `({} : Grind.Config)`: `Grind.mkDefaultParams {}`'s configuration (the defaults of
 /// `Init/Grind/Config.lean`, in declaration order).
@@ -783,7 +713,7 @@ pub fn eval_bv_trace(
     use lean_types::lean::elab::tactic::bv_decide::{TraceResult, TraceResultApi};
     let cfg = ctx.config().clone();
     let ctx2 = ctx.clone().with_config(cfg.clone().with_trim_proofs(false));
-    let goal = crate::sym::bv_decide::normalize::basic::entry_target_mvar_id(&target);
+    let goal = crate::sym::bv_decide::reflect::basic::entry_target_mvar_id(&target);
     let trace = grind_with_mvar_context(g, &goal, |g| {
         crate::sym::bv_decide::main::entry_bv_decide(g, target, ctx2)
     })?;
