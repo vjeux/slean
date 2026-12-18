@@ -69,11 +69,11 @@ lean_obj::import! {
     pap fn pkg_rec_compute_trans_deps() -> Closure = "l___private_Lake_Build_Package_0__Lake_Package_recComputeTransDeps___boxed" / 8;
     pap fn pkg_fetch_opt_build_cache_core() -> Closure = "l___private_Lake_Build_Package_0__Lake_Package_fetchOptBuildCacheCore___boxed" / 8;
     pap fn pkg_rec_build_extra_dep_targets() -> Closure = "l___private_Lake_Build_Package_0__Lake_Package_recBuildExtraDepTargets___boxed" / 8;
-    pap fn pkg_build_cache_fetch(opt: Obj, facet: Obj, kind: Obj) -> Closure = "l_Lake_Package_buildCacheFacetConfig___lam__2___boxed" / 11;
-    pap fn pkg_opt_barrel_fetch(headers: Obj, facet: Obj, kind: Obj) -> Closure = "l_Lake_Package_optBarrelFacetConfig___lam__2___boxed" / 11;
-    pap fn pkg_barrel_fetch(opt: Obj, facet: Obj, kind: Obj) -> Closure = "l_Lake_Package_barrelFacetConfig___lam__2___boxed" / 11;
-    pap fn pkg_opt_github_release_fetch(empty: Obj, facet: Obj, kind: Obj, zero: Obj) -> Closure = "l_Lake_Package_optGitHubReleaseFacetConfig___lam__2___boxed" / 12;
-    pap fn pkg_github_release_fetch(opt: Obj, facet: Obj, kind: Obj) -> Closure = "l_Lake_Package_gitHubReleaseFacetConfig___lam__2___boxed" / 11;
+    pap fn pkg_build_cache_fetch(opt: Obj, kind: Obj, facet: Obj) -> Closure = "l_Lake_Package_buildCacheFacetConfig___lam__2___boxed" / 11;
+    pap fn pkg_opt_barrel_fetch(headers: Obj, kind: Obj, facet: Obj) -> Closure = "l_Lake_Package_optBarrelFacetConfig___lam__2___boxed" / 11;
+    pap fn pkg_barrel_fetch(opt: Obj, kind: Obj, facet: Obj) -> Closure = "l_Lake_Package_barrelFacetConfig___lam__2___boxed" / 11;
+    pap fn pkg_opt_github_release_fetch(empty: Obj, kind: Obj, zero: Obj, facet: Obj) -> Closure = "l_Lake_Package_optGitHubReleaseFacetConfig___lam__2___boxed" / 12;
+    pap fn pkg_github_release_fetch(opt: Obj, kind: Obj, facet: Obj) -> Closure = "l_Lake_Package_gitHubReleaseFacetConfig___lam__2___boxed" / 11;
     /// The format of a `Unit` output (the package's).
     pap fn pkg_format_unit() -> Closure = "l_Lake_Package_extraDepFacetConfig___lam__0___boxed" / 2;
 }
@@ -168,19 +168,19 @@ configs! {
         facet_config(g(&PACKAGE_KEYWORD), c(pkg_rec_build_extra_dep_targets()), g(&DATA_KIND_UNIT), c(pkg_format_unit()), true, true);
     /// `Lake.Package.buildCacheFacetConfig`.
     #[lean_obj::lean_export("Lake.Package.buildCacheFacetConfig", module = "Lake.Build.Package")] package_build_cache_facet_config / PKG_BUILD_CACHE_CONFIG =
-        facet_config(g(&PACKAGE_KEYWORD), c(pkg_build_cache_fetch(g(&PKG_OPT_BUILD_CACHE), g(&PKG_BUILD_CACHE), g(&DATA_KIND_UNIT))), g(&DATA_KIND_UNIT), c(pkg_format_unit()), true, true);
+        facet_config(g(&PACKAGE_KEYWORD), c(pkg_build_cache_fetch(g(&PKG_OPT_BUILD_CACHE), g(&DATA_KIND_UNIT), g(&PKG_BUILD_CACHE))), g(&DATA_KIND_UNIT), c(pkg_format_unit()), true, true);
     /// `Lake.Package.optBarrelFacetConfig`.
     #[lean_obj::lean_export("Lake.Package.optBarrelFacetConfig", module = "Lake.Build.Package")] package_opt_barrel_facet_config / PKG_OPT_BARREL_CONFIG =
-        facet_config(g(&PACKAGE_KEYWORD), c(pkg_opt_barrel_fetch(g(&RESERVOIR_LAKE_HEADERS), g(&PKG_OPT_BARREL), g(&DATA_KIND_BOOL))), g(&DATA_KIND_BOOL), c(pkg_format_bool()), true, true);
+        facet_config(g(&PACKAGE_KEYWORD), c(pkg_opt_barrel_fetch(g(&RESERVOIR_LAKE_HEADERS), g(&DATA_KIND_BOOL), g(&PKG_OPT_BARREL))), g(&DATA_KIND_BOOL), c(pkg_format_bool()), true, true);
     /// `Lake.Package.barrelFacetConfig`.
     #[lean_obj::lean_export("Lake.Package.barrelFacetConfig", module = "Lake.Build.Package")] package_barrel_facet_config / PKG_BARREL_CONFIG =
-        facet_config(g(&PACKAGE_KEYWORD), c(pkg_barrel_fetch(g(&PKG_OPT_BARREL), g(&PKG_BARREL), g(&DATA_KIND_UNIT))), g(&DATA_KIND_UNIT), c(pkg_format_unit()), true, true);
+        facet_config(g(&PACKAGE_KEYWORD), c(pkg_barrel_fetch(g(&PKG_OPT_BARREL), g(&DATA_KIND_UNIT), g(&PKG_BARREL))), g(&DATA_KIND_UNIT), c(pkg_format_unit()), true, true);
     /// `Lake.Package.optGitHubReleaseFacetConfig`.
     #[lean_obj::lean_export("Lake.Package.optGitHubReleaseFacetConfig", module = "Lake.Build.Package")] package_opt_git_hub_release_facet_config / PKG_OPT_GITHUB_RELEASE_CONFIG =
-        facet_config(g(&PACKAGE_KEYWORD), c(pkg_opt_github_release_fetch(LArray::<Obj>::new().into_obj(), g(&PKG_OPT_GITHUB_RELEASE), g(&DATA_KIND_BOOL), Nat::from_u64(0).into_obj())), g(&DATA_KIND_BOOL), c(pkg_format_bool()), true, true);
+        facet_config(g(&PACKAGE_KEYWORD), c(pkg_opt_github_release_fetch(LArray::<Obj>::new().into_obj(), g(&DATA_KIND_BOOL), Nat::from_u64(0).into_obj(), g(&PKG_OPT_GITHUB_RELEASE))), g(&DATA_KIND_BOOL), c(pkg_format_bool()), true, true);
     /// `Lake.Package.gitHubReleaseFacetConfig`.
     #[lean_obj::lean_export("Lake.Package.gitHubReleaseFacetConfig", module = "Lake.Build.Package")] package_git_hub_release_facet_config / PKG_GITHUB_RELEASE_CONFIG =
-        facet_config(g(&PACKAGE_KEYWORD), c(pkg_github_release_fetch(g(&PKG_OPT_GITHUB_RELEASE), g(&PKG_GITHUB_RELEASE), g(&DATA_KIND_UNIT))), g(&DATA_KIND_UNIT), c(pkg_format_unit()), true, true);
+        facet_config(g(&PACKAGE_KEYWORD), c(pkg_github_release_fetch(g(&PKG_OPT_GITHUB_RELEASE), g(&DATA_KIND_UNIT), g(&PKG_GITHUB_RELEASE))), g(&DATA_KIND_UNIT), c(pkg_format_unit()), true, true);
 }
 
 static LIB_MAP: LeanLazy<Obj> = LeanLazy::new(|| {

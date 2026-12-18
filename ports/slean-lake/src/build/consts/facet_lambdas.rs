@@ -187,7 +187,7 @@ fetch_mapped_lambdas! {
     #[lean_obj::lean_export("Lake.Module.importArtsFacetConfig._lam_1", world, boxed)] module_import_arts_fetch_lam_1 = crate::build::infos::MODULE_EXPORT_INFO.get();
 }
 
-// ----- Artifact facets: `fetchOLeanCore`, `fetchIRArtCore` and the `ilean`, `c`, `bc` facets.
+// ----- Artifact facets: `fetchOLeanCore` and the `ilean`, `c`, `bc` facets.
 
 /// `(← mod.<src>.fetch).mapM (sync := true) fun arts => do let some art := pick arts | error
 /// err; newTrace s!"{mod.name}:{facet}"; addTrace art.trace; [addLeanTrace]; return art.path`.
@@ -322,8 +322,8 @@ use crate::build::infos::{
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export("Lake.Module.oleanFacetConfig._lam_1", world, boxed)]
 pub fn module_olean_fetch_lam_1(
-    _ext: Obj,
     _kind: Obj,
+    _ext: Obj,
     dk: Obj,
     m: Obj,
     fetch: Obj,
@@ -355,7 +355,7 @@ macro_rules! art_fetches {
     ($($(#[$doc:meta])* $f:ident = $src:ident, $facet:literal, $pick:ident;)*) => {$(
         $(#[$doc])*
         #[allow(clippy::too_many_arguments)]
-        pub fn $f(_ext: Obj, err: Obj, _kind: Obj, dk: Obj, m: Obj, fetch: Obj, pkg: Obj, stack: Obj, store: Obj, ctx: Obj, log: Obj) -> Obj {
+        pub fn $f(_kind: Obj, _ext: Obj, err: Obj, dk: Obj, m: Obj, fetch: Obj, pkg: Obj, stack: Obj, store: Obj, ctx: Obj, log: Obj) -> Obj {
             use lean_obj::Value;
             fetch_art_core($src.get(), $facet, $pick, LString::from_obj(err), false, dk, m, fetch, &pkg, &stack, &store, &ctx, log)
         }
@@ -367,9 +367,9 @@ art_fetches! {
     #[lean_obj::lean_export("Lake.Module.oleanServerFacetConfig._lam_1", world, boxed)] module_olean_server_fetch_lam_1 = MODULE_ELAB_ARTS, "olean.server", olean_server;
     /// `Lake.Module.oleanPrivateFacetConfig._lam_1`: `fetchOLeanCore "olean.private" (·.oleanPrivate?)`.
     #[lean_obj::lean_export("Lake.Module.oleanPrivateFacetConfig._lam_1", world, boxed)] module_olean_private_fetch_lam_1 = MODULE_ELAB_ARTS, "olean.private", olean_private;
-    /// `Lake.Module.irSigFacetConfig._lam_1`: `fetchIRArtCore "ir.sig" (·.irSig?)`.
+    /// `Lake.Module.irSigFacetConfig._lam_1`: `fetchOLeanCore "ir.sig" (·.irSig?) noIRError`.
     #[lean_obj::lean_export("Lake.Module.irSigFacetConfig._lam_1", world, boxed)] module_ir_sig_fetch_lam_1 = MODULE_IR_ARTS, "ir.sig", ir_sig;
-    /// `Lake.Module.irFacetConfig._lam_1`: `fetchIRArtCore "ir" (·.ir?)`.
+    /// `Lake.Module.irFacetConfig._lam_1`: `fetchOLeanCore "ir" (·.ir?) noIRError`.
     #[lean_obj::lean_export("Lake.Module.irFacetConfig._lam_1", world, boxed)] module_ir_fetch_lam_1 = MODULE_IR_ARTS, "ir", ir;
 }
 
@@ -416,12 +416,12 @@ pub fn module_c_fetch_lam_1(
     ctx: &Obj,
     log: Obj,
 ) -> Obj {
-    let err = LString::new("No `.c` generated. This may be a bug in Lean or Lake.");
+    // `let art := arts.c`: always there, so no error message.
     fetch_art_core(
         MODULE_IR_ARTS.get(),
         "c",
         c_file,
-        err,
+        LString::new(""),
         true,
         dk,
         m,
@@ -853,8 +853,8 @@ type LOpt = lean_types::Option<Obj>;
 #[lean_obj::lean_export("Lake.Package.optBarrelFacetConfig._lam_2", world, boxed)]
 pub fn package_opt_barrel_fetch_lam_2(
     headers: Obj,
-    facet: Obj,
     dk: Obj,
+    facet: Obj,
     p: Obj,
     fetch: Obj,
     pkg: &Obj,
@@ -874,9 +874,9 @@ pub fn package_opt_barrel_fetch_lam_2(
 #[lean_obj::lean_export("Lake.Package.optGitHubReleaseFacetConfig._lam_2", world, boxed)]
 pub fn package_opt_github_release_fetch_lam_2(
     headers: Obj,
-    facet: Obj,
     dk: Obj,
     _prio: Obj,
+    facet: Obj,
     p: Obj,
     fetch: Obj,
     pkg: &Obj,
@@ -1004,8 +1004,8 @@ fn build_archive(
 #[lean_obj::lean_export("Lake.Package.buildCacheFacetConfig._lam_2", world, boxed)]
 pub fn package_build_cache_fetch_lam_2(
     opt: Obj,
-    facet: Obj,
     dk: Obj,
+    facet: Obj,
     p: Obj,
     fetch: Obj,
     pkg: &Obj,
@@ -1035,8 +1035,8 @@ pub fn package_build_cache_fetch_lam_2(
 #[lean_obj::lean_export("Lake.Package.barrelFacetConfig._lam_2", world, boxed)]
 pub fn package_barrel_fetch_lam_2(
     opt: Obj,
-    facet: Obj,
     dk: Obj,
+    facet: Obj,
     p: Obj,
     fetch: Obj,
     pkg: &Obj,
@@ -1066,8 +1066,8 @@ pub fn package_barrel_fetch_lam_2(
 #[lean_obj::lean_export("Lake.Package.gitHubReleaseFacetConfig._lam_2", world, boxed)]
 pub fn package_github_release_fetch_lam_2(
     opt: Obj,
-    facet: Obj,
     dk: Obj,
+    facet: Obj,
     p: Obj,
     fetch: Obj,
     pkg: &Obj,

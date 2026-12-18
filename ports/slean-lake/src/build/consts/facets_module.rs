@@ -126,12 +126,12 @@ lean_obj::import! {
     pap fn dep_trace_fetch(inner: Obj, unit: Obj) -> Closure = "l_Lake_Module_depTraceFacetConfig___lam__2___boxed" / 10;
     pap fn dep_hash_inner() -> Closure = "l_Lake_Module_depHashFacetConfig___lam__0" / 1;
     pap fn dep_hash_fetch(inner: Obj, unit: Obj) -> Closure = "l_Lake_Module_depHashFacetConfig___lam__1___boxed" / 10;
-    pap fn olean_fetch(ext: Obj, kind: Obj, data_kind: Obj) -> Closure = "l_Lake_Module_oleanFacetConfig___lam__1___boxed" / 11;
-    pap fn olean_server_fetch(ext: Obj, err: Obj, kind: Obj, data_kind: Obj) -> Closure = "l_Lake_Module_oleanServerFacetConfig___lam__1___boxed" / 12;
-    pap fn olean_private_fetch(ext: Obj, err: Obj, kind: Obj, data_kind: Obj) -> Closure = "l_Lake_Module_oleanPrivateFacetConfig___lam__1___boxed" / 12;
+    pap fn olean_fetch(kind: Obj, ext: Obj, data_kind: Obj) -> Closure = "l_Lake_Module_oleanFacetConfig___lam__1___boxed" / 11;
+    pap fn olean_server_fetch(kind: Obj, ext: Obj, err: Obj, data_kind: Obj) -> Closure = "l_Lake_Module_oleanServerFacetConfig___lam__1___boxed" / 12;
+    pap fn olean_private_fetch(kind: Obj, ext: Obj, err: Obj, data_kind: Obj) -> Closure = "l_Lake_Module_oleanPrivateFacetConfig___lam__1___boxed" / 12;
     pap fn ilean_fetch(data_kind: Obj) -> Closure = "l_Lake_Module_ileanFacetConfig___lam__1___boxed" / 9;
-    pap fn ir_sig_fetch(ext: Obj, err: Obj, kind: Obj, data_kind: Obj) -> Closure = "l_Lake_Module_irSigFacetConfig___lam__1___boxed" / 12;
-    pap fn ir_fetch(ext: Obj, err: Obj, kind: Obj, data_kind: Obj) -> Closure = "l_Lake_Module_irFacetConfig___lam__1___boxed" / 12;
+    pap fn ir_sig_fetch(kind: Obj, ext: Obj, err: Obj, data_kind: Obj) -> Closure = "l_Lake_Module_irSigFacetConfig___lam__1___boxed" / 12;
+    pap fn ir_fetch(kind: Obj, ext: Obj, err: Obj, data_kind: Obj) -> Closure = "l_Lake_Module_irFacetConfig___lam__1___boxed" / 12;
     pap fn c_fetch(data_kind: Obj) -> Closure = "l_Lake_Module_cFacetConfig___lam__1___boxed" / 9;
     pap fn bc_fetch(data_kind: Obj) -> Closure = "l_Lake_Module_bcFacetConfig___lam__1___boxed" / 9;
 }
@@ -155,30 +155,30 @@ fn fixed_fetch(facet: &str) -> Obj {
         "importAllArts" => import_arts_fetch(import_all_arts_inner().into_obj(), unit),
         "depTrace" => dep_trace_fetch(dep_trace_inner().into_obj(), unit),
         "depHash" => dep_hash_fetch(dep_hash_inner().into_obj(), unit),
-        "olean" => olean_fetch(s("olean"), kw(), fp()),
+        "olean" => olean_fetch(kw(), s("olean"), fp()),
         "oleanServer" => olean_server_fetch(
+            kw(),
             s("olean.server"),
             s("No server olean generated. Ensure the module system is enabled."),
-            kw(),
             fp(),
         ),
         "oleanPrivate" => olean_private_fetch(
+            kw(),
             s("olean.private"),
             s("No private olean generated. Ensure the module system is enabled."),
-            kw(),
             fp(),
         ),
         "ilean" => ilean_fetch(fp()),
         "irSig" => ir_sig_fetch(
-            s("ir.sig"),
-            s("No `.ir.sig` generated. Ensure the module system is enabled."),
             kw(),
+            s("ir.sig"),
+            s("No `.ir` generated. Ensure the module system is enabled."),
             fp(),
         ),
         "ir" => ir_fetch(
+            kw(),
             s("ir"),
             s("No `.ir` generated. Ensure the module system is enabled."),
-            kw(),
             fp(),
         ),
         "c" => c_fetch(fp()),
