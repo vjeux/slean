@@ -121,7 +121,18 @@ pub fn convert(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         if let Some(d) = dest.parent() {
             std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
         }
-        std::fs::copy(o, &dest).map_err(|e| format!("{}: {e}", dest.display()))?;
+        // A link stays a link (a toolchain's libraries are links into the release it came from).
+        match std::fs::read_link(o) {
+            #[cfg(unix)]
+            Ok(target) => {
+                let _ = std::fs::remove_file(&dest);
+                std::os::unix::fs::symlink(target, &dest)
+                    .map_err(|e| format!("{}: {e}", dest.display()))?;
+            }
+            _ => {
+                std::fs::copy(o, &dest).map_err(|e| format!("{}: {e}", dest.display()))?;
+            }
+        }
     }
     let failed = failed.into_inner();
     println!(

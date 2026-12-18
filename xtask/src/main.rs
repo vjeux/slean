@@ -53,6 +53,7 @@ mod nightly;
 mod oracle;
 mod owners;
 mod pack;
+mod pack_bench;
 mod pack_package;
 mod pantograph;
 #[cfg(test)]
@@ -116,6 +117,7 @@ fn usage() -> String {
         pack::USAGE,
         pack_package::USAGE,
         pack_package::UNPACK_USAGE,
+        pack_bench::USAGE,
         slean_format::USAGE,
         slean_native::USAGE,
         slean_native_corpus::USAGE,
@@ -258,6 +260,7 @@ fn main() {
         Some("pack-convert") => pack::convert(args),
         Some("pack-package") => pack_package::run(args),
         Some("pack-unpack") => pack_package::unpack(args),
+        Some("pack-bench") => pack_bench::run(args),
         Some("slean-format-check") => slean_format::run(args),
         Some("slean-native-check") => slean_native::run(args),
         Some("slean-native-corpus") => slean_native_corpus::run(args),
