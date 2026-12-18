@@ -257,7 +257,7 @@ crate::name! {
     ID = "id",
 }
 
-/// `Action.getFalseProof?.go proof` (private): the proof of `False` under the subgoal's
+/// `Action.getFalseProofEager?.go proof` (private): the proof of `False` under the subgoal's
 /// leading lambdas, when it does not use them.
 fn get_false_proof_go(m: &mut lean_types::monad::MetaM<'_>, proof: Expr) -> Res<Option<Expr>> {
     use crate::meta::expr_match::safe::app_args;
@@ -289,9 +289,9 @@ fn get_false_proof_go(m: &mut lean_types::monad::MetaM<'_>, proof: Expr) -> Res<
     }
 }
 
-/// `Action.getFalseProof? mvarId` (private): the subgoal's proof of `False` that does not depend
-/// on its new hypotheses (none when the proof has a synthetic `sorry`).
-pub fn get_false_proof_q(
+/// `Action.getFalseProofEager? mvarId` (private): the subgoal's proof of `False`, instantiated,
+/// when it does not depend on its new hypotheses (none when the proof has a synthetic `sorry`).
+pub fn get_false_proof_eager_q(
     m: &mut lean_types::monad::MetaM<'_>,
     mvar_id: &lean_types::lean::expr::MVarId,
 ) -> Res<Option<Expr>> {
@@ -305,16 +305,16 @@ pub fn get_false_proof_q(
     })
 }
 
-/// `Action.getFalseProof?`'s C entry signature.
+/// `Action.getFalseProofEager?`'s C entry signature.
 #[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.Action.getFalseProof?",
+    "_private.Lean.Meta.Tactic.Grind.Split.0.Lean.Meta.Grind.Action.getFalseProofEager?",
     boxed
 )]
-pub fn entry_get_false_proof_q(
+pub fn entry_get_false_proof_eager_q(
     m: &mut lean_types::monad::MetaM<'_>,
     mvar_id: lean_types::lean::expr::MVarId,
 ) -> Res<LOption<Expr>> {
-    Ok(LOption::from_option(get_false_proof_q(m, &mvar_id)?))
+    Ok(LOption::from_option(get_false_proof_eager_q(m, &mvar_id)?))
 }
 
 /// `getLocalTheoremAnchors goal` (`EMatchTheoremParam.lean`): the anchors of the goal's local

@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Core.lean`, in part: the congruence
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Core.lean`, in part: the congruence
 //! closure's merge step (`addEqStep`: proof-forest inversion, root updates, congruence-table
 //! maintenance, parent propagation), the processing loop (`processToDoImpl`, Lean's
 //! `lean_grind_process_to_do`), the assertion of facts and equalities, `propagateBeta` and
@@ -448,8 +448,8 @@ fn add_eq_go(
         lr.with_next(rhs_root.next().clone()),
     )?;
     let heq_proofs = is_heq || rhs_root.heq_proofs() || lhs_root.heq_proofs();
-    // v4.37 (#15871): `rhsRoot` is retrieved again, since it may be a parent of `lhsRoot.self` whose
-    // `congr` field `reinsertParents` updated; the merge below uses the retrieved node.
+    // `rhsRoot` is retrieved again: it may be a parent of `lhsRoot.self`, and `reinsertParents`
+    // may have updated its `congr` field (#15871).
     let rhs_root_now = get_enode(g, rhs_root.self_())?;
     let rhs_root = &rhs_root_now;
     let new_rhs = rhs_root
@@ -492,8 +492,6 @@ fn add_eq_go(
     boxed
 )]
 pub fn add_eq_step(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq: bool) -> Res<()> {
-    // v4.37's re-read `rhsRoot` and `mergeTerms … heqProofs` are gated in `add_eq_go`
-    // (`if_else_ge_4_37!`).
     let lhs_node = get_enode(g, &lhs)?;
     let rhs_node = get_enode(g, &rhs)?;
     if lhs_node.root().ptr_eq(rhs_node.root()) {
@@ -597,24 +595,6 @@ fn pop_to_process(g: &mut GoalM<'_>) -> Option<ToProcessElement> {
     r
 }
 
-/// v4.37's `ToProcessElement.internalizeRhsAddEq lhs rhs proof gen` (`processToDoImpl`):
-/// `internalize rhs gen`, then `addEqStep lhs rhs proof false`. `false` for another element.
-fn process_internalize_rhs_add_eq(g: &mut GoalM<'_>, el: &ToProcessElement) -> Res<bool> {
-    let ToProcessElementView::InternalizeRhsAddEq {
-        lhs,
-        rhs,
-        proof,
-        generation,
-    } = el.view()
-    else {
-        return Ok(false);
-    };
-    let (l, r, p, gen_) = (lhs.clone(), rhs.clone(), proof.clone(), generation.clone());
-    crate::grind::internalize::internalize_impl(g, r.clone(), gen_, LOption::none())?;
-    add_eq_step(g, l, r, p, false)?;
-    Ok(true)
-}
-
 /// `processToDoImpl` (`lean_grind_process_to_do`): the queue drained until empty or
 /// inconsistent.
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Core.0.Lean.Meta.Grind.processToDoImpl", symbol = "lean_grind_process_to_do", owned_slots = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], boxed)]
@@ -652,6 +632,22 @@ pub fn process_to_do(g: &mut GoalM<'_>) -> Res<()> {
                     let e = e.clone();
                     propagate_up(g, e)?;
                 }
+                ToProcessElementView::InternalizeRhsAddEq {
+                    lhs,
+                    rhs,
+                    proof,
+                    generation,
+                } => {
+                    let (l, r, p, gen_) =
+                        (lhs.clone(), rhs.clone(), proof.clone(), generation.clone());
+                    crate::grind::internalize::internalize_impl(
+                        g,
+                        r.clone(),
+                        gen_,
+                        LOption::none(),
+                    )?;
+                    add_eq_step(g, l, r, p, false)?;
+                }
                 ToProcessElementView::SolverEq {
                     solver_id,
                     lhs,
@@ -667,11 +663,6 @@ pub fn process_to_do(g: &mut GoalM<'_>) -> Res<()> {
                 } => {
                     let (id, l, r) = (solver_id.clone(), lhs.clone(), rhs.clone());
                     solvers_new_diseq(g, &id, l, r)?;
-                }
-                _ => {
-                    if !process_internalize_rhs_add_eq(g, &next)? {
-                        return Ok(());
-                    }
                 }
             }
         };
@@ -883,9 +874,8 @@ fn is_congruent_check(g: &mut GoalM<'_>, e1: &Expr, e2: &Expr) -> Res<bool> {
     same_type_for_congr(g, &f, &h)
 }
 
-/// The type comparison of `isCongruentCheck`: `hasSameType` (default transparency) until v4.36,
-/// `hasSameTypeI` from v4.37 (the congruence is missed when the types are definitionally equal only
-/// with `default` transparency).
+/// The type comparison of `isCongruentCheck`: `hasSameTypeI` (instances transparency: the
+/// congruence is missed when the types are definitionally equal only with `default` transparency).
 fn same_type_for_congr(g: &mut GoalM<'_>, f: &Expr, h: &Expr) -> Res<bool> {
     crate::grind::goal_types::has_same_type_i(g, f, h)
 }
@@ -954,10 +944,7 @@ pub fn add_congr_table_port(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 }
 
 /// `isMorallyIff e` (Internalize.lean): an equality of propositions.
-#[allow(unreachable_code)]
 pub fn is_morally_iff(e: &Expr) -> bool {
-    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
-
     let (h, a) = spine(e);
     match app_of(&h, &a, EQ.get(), 3) {
         Some([alpha, _, _]) => matches!(alpha.view(), ExprView::Sort { u } if *u == Level::zero()),
@@ -1121,23 +1108,20 @@ pub fn propagate_unit_const_funs(
         ) else {
             continue;
         };
-        let ExprView::Lam {
-            binder_type: d1b,
-            body: b2,
-            ..
-        } = lam2.view()
-        else {
+        let ExprView::Lam { body: b2, .. } = lam2.view() else {
             continue;
         };
-        let (d1b, b2) = (d1b.clone(), b2.clone());
+        let b2 = b2.clone();
         let dv = Expr::app(
-            Expr::app(Expr::r#const(C_DEFAULT.get().clone(), us.clone()), d1b),
+            Expr::app(
+                Expr::r#const(C_DEFAULT.get().clone(), us.clone()),
+                d1.clone(),
+            ),
             inh_inst,
         );
         let val = crate::grind::simp::preprocess_light(g, dv)?;
         let lhs = slean_leanobj::instantiate::instantiate1(&b1, &val);
         let rhs = slean_leanobj::instantiate::instantiate1(&b2, &val);
-        // v4.37: the proof relates the two lambdas used (v4.36 used each list's first).
         let h = crate::grind::proof::mk_eq_proof(g, lam1.clone(), lam2.clone())?;
         let cf = crate::meta::app_builder::exports::mk_congr_fun(meta(g), h, val)?;
         let eq = mk_eq(meta(g), lhs, rhs)?;
@@ -1165,14 +1149,12 @@ pub fn entry_propagate_unit_const_funs(
     lams1: &LArray<Expr>,
     lams2: &LArray<Expr>,
 ) -> Res<()> {
-    // v4.37's change is gated in `propagate_unit_const_funs` (`if_else_ge_4_37!`).
     propagate_unit_const_funs(g, lams1, lams2)
 }
 
 /// `isCongruentCheck`'s C entry signature.
 #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.isCongruentCheck", boxed, red_arg(x0, x1, x2 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, void), red_arg_boxed)]
 pub fn entry_is_congruent_check(g: &mut GoalM<'_>, e1: Expr, e2: Expr) -> Res<bool> {
-    // v4.37's `hasSameTypeI` is gated in `same_type_for_congr` (`if_else_ge_4_37!`).
     is_congruent_check(g, &e1, &e2)
 }
 

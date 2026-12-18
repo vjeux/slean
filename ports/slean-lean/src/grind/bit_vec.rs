@@ -470,7 +470,7 @@ pub fn propagate_bv_not(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
 #[lean_obj::lean_export("Lean.Meta.Grind.propagateBVClz", boxed)]
 pub fn propagate_bv_clz(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     // v4.37's `BitVec.clz` is noncomputable; compiled code runs `BitVec.clzFast` (`@[csimp]`).
-    unary_bv(g, &e, CLZ.get(), 2, |n, v| clz_fast(n, v))
+    unary_bv(g, &e, CLZ.get(), 2, |n, v| bv::clz_fast(n, v))
 }
 
 /// `propagateBVCpop e`.

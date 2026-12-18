@@ -242,7 +242,8 @@ crate::name! {
 }
 
 /// `initCore mvarId` (private): the goal prepared (accessible names, reverted hypotheses,
-/// reducible definitions unfolded, beta-reduced, its tag suffixed with `grind`), its `Goal` made,
+/// reducible definitions unfolded, beta-reduced, irrelevant metadata erased, its tag suffixed with
+/// `grind`), its `Goal` made,
 /// and, without reverting, its hypotheses processed.
 pub fn init_core(m: &mut GrindM<'_>, mvar_id: lean_types::lean::expr::MVarId) -> Res<Goal> {
     use lean_types::init::grind::config::ConfigApi;
@@ -259,6 +260,9 @@ pub fn init_core(m: &mut GrindM<'_>, mvar_id: lean_types::lean::expr::MVarId) ->
     };
     let mvar_id = crate::grind::util::mvar_id_unfold_reducible(grind_meta(m), mvar_id)?;
     let mvar_id = crate::grind::util::mvar_id_beta_reduce(grind_meta(m), mvar_id)?;
+    // `have` wraps the goal type in `mdata` (`noImplicitLambda`), which would hide an implication
+    // or a universal quantifier from `introNext`.
+    let mvar_id = crate::grind::util::mvar_id_erase_irrelevant_mdata(grind_meta(m), mvar_id)?;
     crate::meta::tactic_util::exports::append_tag_suffix(
         grind_meta(m),
         mvar_id.clone(),

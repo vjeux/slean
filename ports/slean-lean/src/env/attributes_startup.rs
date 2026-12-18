@@ -1,6 +1,6 @@
-//! Startup code of `Lean.Attributes` (Lean v4.36.0's `src/Lean/Attributes.lean`, Copyright
-//! Microsoft Corporation, Apache 2.0): `attributeMapRef`, `attributeImplBuilderTableRef` and
-//! `attributeExtension`, as their `initFn`s and lambdas. The extension descriptor's closures are
+//! Startup code of `Lean.Attributes` (Lean v4.37.0's `src/Lean/Attributes.lean`, Copyright
+//! Microsoft Corporation, Apache 2.0): `attributeMapRef`, `automationAttrsRef`,
+//! `attributeImplBuilderTableRef` and `attributeExtension`, as their `initFn`s and lambdas. The extension descriptor's closures are
 //! paps of exported symbols, laid out as the compiled `initFn._closed_N` terms are.
 
 use lean_obj::{LArray, LString, Obj, Value};
@@ -35,6 +35,17 @@ fn mk_ref(v: Obj) -> Result<Obj, IoError> {
 )]
 pub fn init_fn_attribute_map_ref() -> Result<Obj, IoError> {
     mk_ref(slean_rt::containers::hash_map::raw::empty(8))
+}
+
+/// `builtin_initialize automationAttrsRef : IO.Ref (NameMap ((Name → Bool) → Name → Syntax →
+/// CoreM Bool)) ← IO.mkRef {}`: its `initFn` (`{}` the empty `NameMap`, a tree map's leaf).
+#[lean_obj::lean_export(
+    "_private.Lean.Attributes.0.Lean.initFn._@.Lean.Attributes.2586810433._hygCtx._hyg.2",
+    io,
+    boxed
+)]
+pub fn init_fn_automation_attrs_ref() -> Result<Obj, IoError> {
+    mk_ref(Obj::boxed(1))
 }
 
 /// Attributes.lean:420, `builtin_initialize attributeImplBuilderTableRef : IO.Ref

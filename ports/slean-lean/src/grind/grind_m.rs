@@ -1,5 +1,5 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, `GrindM`'s context queries
-//! (anchors, cheap cases, the issue flag, symbol priorities, the generation bound) and the
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Types.lean`, `GrindM`'s context queries
+//! (identity, anchors, cheap cases, the issue flag, symbol priorities, the generation bound) and the
 //! extension queries (`funCC` modifiers, split annotations, extensionality theorems).
 //!
 //! Safe code over lean-types handles; entries from
@@ -26,6 +26,18 @@ fn ctx<'a>(m: &GrindM<'a>) -> &'a lean_types::lean::meta::tactic::grind::types::
 #[lean_obj::lean_export("Lean.Meta.Grind.getConfig", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
 pub fn get_config(m: &mut GrindM<'_>) -> Res<Config> {
     Ok(ctx(m).config().clone())
+}
+
+/// `getIdentity`: the name of the tactic running `grind` (`Context.identity`, e.g. `lia`).
+#[lean_obj::lean_export("Lean.Meta.Grind.getIdentity", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
+pub fn get_identity(m: &mut GrindM<'_>) -> Res<Name> {
+    Ok(ctx(m).identity().clone())
+}
+
+/// `anchorsEnabled`: anchors may be observed in this run (`Context.anchors`).
+#[lean_obj::lean_export("Lean.Meta.Grind.anchorsEnabled", boxed, red_arg(x1 borrowed, void), red_arg_boxed)]
+pub fn anchors_enabled(m: &mut GrindM<'_>) -> Res<bool> {
+    Ok(ctx(m).anchors())
 }
 
 /// `getExtensions`.

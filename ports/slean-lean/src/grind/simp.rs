@@ -414,10 +414,12 @@ pub fn sym_d_simp_core(m: &mut GrindM<'_>, e: Expr) -> Res<Expr> {
 }
 
 /// `normSym e` (`NormSym.lean`): `e` through [`sym_norm`] with the normalizer's `Sym` theorem set
-/// (derived from the legacy one on demand) and methods, from empty simplifier states.
+/// (`normSymExt`'s state) and methods, from empty simplifier states.
 #[lean_obj::lean_export("Lean.Meta.Grind.normSym", boxed, red_arg(x0, x2 borrowed, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void), red_arg_boxed)]
 pub fn norm_sym(m: &mut GrindM<'_>, e: Expr) -> Res<SimpResult> {
-    let thms = crate::grind::norm_sym::mk_norm_sym_theorems(m.inner_mut().inner_mut().inner_mut())?;
+    let thms = crate::grind::norm_sym::get_norm_sym_theorems(
+        m.inner_mut().inner_mut().inner_mut().inner_mut(),
+    )?;
     let config = crate::grind::grind_m::get_config(m)?;
     let methods = crate::grind::norm_sym::mk_norm_sym_methods(&config, thms.clone());
     let dmethods = crate::grind::norm_sym::mk_norm_sym_d_simp_methods(&config, thms);

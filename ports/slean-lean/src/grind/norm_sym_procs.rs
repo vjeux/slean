@@ -1,7 +1,7 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/NormSymProcs.lean`: the simprocs of
-//! grind's normalizer on the `Sym` simplifier: `eraseMData`, `preMatchCond`, `simpEq` (with
-//! `isBoolEqTarget`), `simpDIte`, `pushNot`, `simpOr`, `simpExists`, `reduceCtorEq`,
-//! `isForallOrNot?`, `simpMatchDiscrsOnly` and `simpForall`.
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/NormSymProcs.lean`: the simprocs of
+//! grind's normalizer on the `Sym` simplifier: `eraseMData`, `etaReduce`, `preMatchCond`, `simpEq`
+//! (with `isBoolEqTarget`), `simpDIte`, `pushNot`, `simpOr`, `simpExists`, `reduceCtorEq`,
+//! `isForallOrNot?`, `simpMatchDiscrsOnly` and `simpForall` (with `forallOrCore?`/`forallOr?`).
 //!
 //! Terms are built shared (`Sym.Internal`'s `mkConstS`, `mkAppS`, …). Safe code over lean-types
 //! handles (`Sym.Simp`'s `SimpM`); entries from export!.
@@ -28,6 +28,7 @@ name! {
     AND = "And",
     OR = "Or",
     EXISTS = "Exists",
+    SUBTYPE = "Subtype",
     EQ = "Eq",
     BOOL = "Bool",
     BOOL_TRUE = "Bool.true",
@@ -181,6 +182,52 @@ pub fn erase_m_data(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let b = expr.clone();
     let h = crate::sym::infer_type::mk_eq_refl(sym(d), b.clone())?;
     Ok(step(b, h))
+}
+
+/// `etaReduce e`: the lambda arguments of an application eta-reduced before they are visited
+/// (rewriting a body first would hide the redex: `fun x => Nat.succ x` would become
+/// `fun x => x + 1`); the body of a binder notation (`∃ y, q y`, `{x // p x}`) keeps its binder.
+#[lean_obj::lean_export("Lean.Meta.Grind.NormSym.etaReduce", boxed)]
+pub fn eta_reduce(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
+    if !matches!(e.view(), ExprView::App { .. }) {
+        return Ok(rfl());
+    }
+    let (f, _) = spine(&e);
+    if let ExprView::Const { decl_name, .. } = f.view() {
+        if decl_name == EXISTS.get() || decl_name == SUBTYPE.get() {
+            return Ok(rfl());
+        }
+    }
+    if !has_eta_reducible_arg(&e) {
+        return Ok(rfl());
+    }
+    let e2 = eta_reduce_go(d, &e)?;
+    let h = crate::sym::infer_type::mk_eq_refl(sym(d), e2.clone())?;
+    Ok(step(e2, h))
+}
+
+/// `etaReduce.hasEtaReducibleArg e`: some argument of the application spine is eta-reducible.
+fn has_eta_reducible_arg(e: &Expr) -> bool {
+    let mut c = e;
+    while let ExprView::App { r#fn, arg } = c.view() {
+        if crate::sym::eta::is_eta_reducible(arg) {
+            return true;
+        }
+        c = r#fn;
+    }
+    false
+}
+
+/// `etaReduce.go e`: the application rebuilt shared with every argument eta-reduced.
+fn eta_reduce_go(d: &mut SimpM<'_>, e: &Expr) -> Res<Expr> {
+    match e.view() {
+        ExprView::App { r#fn, arg } => {
+            let (f, a) = (r#fn.clone(), arg.clone());
+            let f2 = eta_reduce_go(d, &f)?;
+            mk_app_s(sym(d), f2, crate::sym::eta::eta_reduce(&a))
+        }
+        _ => Ok(e.clone()),
+    }
 }
 
 /// `preMatchCond e`.
@@ -780,22 +827,37 @@ fn is_prop_m(d: &mut SimpM<'_>, e: &Expr) -> Res<bool> {
     crate::grind::meta_calls::is_prop(meta(d), e.clone())
 }
 
-/// The quantified-disjunct cases of `simpForall` (`Grind.forall_forall_or` when the quantified
-/// side is on the left, `Grind.forall_or_forall` on the right): `∀ x : α, (∀ y : β, q) ∨ p` as
-/// `∀ x y, q ∨ p`, lifting `p` under the new binder.
-#[allow(clippy::too_many_arguments)]
-fn simp_forall_or(
-    d: &mut SimpM<'_>,
-    var_name: &Name,
-    info: BinderInfo,
-    alpha: &Expr,
-    b_name: Name,
-    beta_raw: Expr,
-    q_raw: Expr,
-    p_raw: Expr,
-    quantified_left: bool,
-) -> Res<SResult> {
+/// `forallOrCore? e` (private): `Grind.forall_or_forall` and `Grind.forall_forall_or` at
+/// `e := ∀ x, p ∨ ∀ b, q` or `e := ∀ x, (∀ b, q) ∨ p`, where `¬q` counts as `q → False`: returns
+/// `(∀ x b, p ∨ q, h)` with `h : e = ∀ x b, p ∨ q`.
+fn forall_or_core_q(d: &mut SimpM<'_>, e: &Expr) -> Res<Option<(Expr, Expr)>> {
     use crate::meta::basic::MetaOps;
+    use lean_types::ProdApi;
+    let ExprView::ForallE {
+        binder_name,
+        binder_type,
+        body,
+        binder_info,
+    } = e.view()
+    else {
+        return Ok(None);
+    };
+    let (var_name, alpha, info) = (binder_name.clone(), binder_type.clone(), binder_info);
+    let bm = match_expr_scrutinee(d, body);
+    let (bf, bargs) = spine(&bm);
+    let Some([left, right]) = app_of(&bf, &bargs, OR.get(), 2) else {
+        return Ok(None);
+    };
+    let (left, right) = (left.clone(), right.clone());
+    let (quantified_left, t, p_raw) = if let Some(t) = is_forall_or_not_q(&left).get().cloned() {
+        (true, t, right)
+    } else if let Some(t) = is_forall_or_not_q(&right).get().cloned() {
+        (false, t, left)
+    } else {
+        return Ok(None);
+    };
+    let (b_name, rest) = (t.fst().clone(), t.snd().clone());
+    let (beta_raw, q_raw) = (rest.fst().clone(), rest.snd().clone());
     let p = Expr::lam(var_name.clone(), alpha.clone(), p_raw.clone(), info);
     let q = Expr::lam(
         var_name.clone(),
@@ -827,23 +889,95 @@ fn simp_forall_or(
         mk_or_s(d, lifted, q_raw)?
     };
     let inner = mk_forall_s(sym(d), b_name, BinderInfo::Default, beta_raw, body)?;
-    let e2 = mk_forall_s(sym(d), var_name.clone(), info, alpha.clone(), inner)?;
+    let e2 = mk_forall_s(sym(d), var_name, info, alpha.clone(), inner)?;
     let thm = if quantified_left {
         FORALL_FORALL_OR.get()
     } else {
         FORALL_OR_FORALL.get()
     };
-    Ok(step(
-        e2,
-        app_n(
-            konst(thm, List::from_vec(vec![u, v])),
-            &[alpha.clone(), beta, p, q],
-        ),
-    ))
+    let h = app_n(konst(thm, List::from_vec(vec![u, v])), &[alpha, beta, p, q]);
+    Ok(Some((e2, h)))
+}
+
+/// `e.getForallBody`: the body under every leading `∀`.
+fn get_forall_body(e: &Expr) -> &Expr {
+    let mut c = e;
+    while let ExprView::ForallE { body, .. } = c.view() {
+        c = body;
+    }
+    c
+}
+
+/// `forallOr? e` (private): `forallOrCore?` at the innermost binder of the telescope
+/// `e := ∀ x₁ … xₙ, p ∨ ∀ b, q` (`Sym.simp` simplifies a telescope of dependent binders as one
+/// term). The test is syntactic; the binders are instantiated only when the rule applies, and the
+/// outer ones with a single congruence step.
+fn forall_or_q(d: &mut SimpM<'_>, e: &Expr) -> Res<Option<(Expr, Expr)>> {
+    let bm = match_expr_scrutinee(d, get_forall_body(e));
+    let (bf, bargs) = spine(&bm);
+    let Some([left, right]) = app_of(&bf, &bargs, OR.get(), 2) else {
+        return Ok(None);
+    };
+    if is_forall_or_not_q(left).get().is_none() && is_forall_or_not_q(right).get().is_none() {
+        return Ok(None);
+    }
+    forall_or_go(d, Vec::new(), e)
+}
+
+/// `forallOr?.go xs e`.
+fn forall_or_go(d: &mut SimpM<'_>, xs: Vec<Expr>, e: &Expr) -> Res<Option<(Expr, Expr)>> {
+    let ExprView::ForallE {
+        binder_name,
+        binder_type,
+        body,
+        binder_info,
+    } = e.view()
+    else {
+        return Ok(None);
+    };
+    if matches!(body.view(), ExprView::ForallE { .. }) {
+        let (n, bi, b) = (binder_name.clone(), binder_info, body.clone());
+        let dom = crate::sym::instantiate_s::instantiate_rev_s(
+            sym(d),
+            binder_type,
+            &LArray::from_vec(xs.clone()),
+        )?;
+        crate::sym::simp::simp_m::with_local_decl_s(d, n, bi, dom, move |d, x| {
+            let mut xs = xs;
+            xs.push(x);
+            forall_or_go(d, xs, &b)
+        })
+    } else if xs.is_empty() {
+        forall_or_core_q(d, e)
+    } else {
+        let xs = LArray::from_vec(xs);
+        let e = crate::sym::instantiate_s::instantiate_rev_s(sym(d), e, &xs)?;
+        let Some((e2, h)) = forall_or_core_q(d, &e)? else {
+            return Ok(None);
+        };
+        let hcongr = crate::sym::simp::forall::mk_forall_congr_for(meta(d), &xs)?;
+        let lam = |d: &mut SimpM<'_>, b: Expr| {
+            crate::meta::binding::exports::mk_lambda_fvars(
+                meta(d),
+                &xs,
+                b,
+                false,
+                true,
+                false,
+                true,
+                BinderInfo::from_repr(0),
+            )
+        };
+        let (le, le2, lh) = (lam(d, e)?, lam(d, e2.clone())?, lam(d, h)?);
+        let h = app_n(hcongr, &[le, le2, lh]);
+        let e2 = crate::sym::abstract_s::mk_forall_fvars_s(sym(d), &xs, &e2)?;
+        Ok(Some((e2, h)))
+    }
 }
 
 /// `simpForall e`: implications from or to `True`/`False`, `p → p`, quantifiers over `True` and
-/// `False`, quantified disjuncts (`simp_forall_or`) and `∀ xs, a ∧ b` splits (`forallImpAnd?`).
+/// `False`, quantified disjuncts at the innermost binder of a telescope (`forallOr?`) and
+/// `∀ xs, a ∧ b` splits (`forallImpAnd?`).
 #[lean_obj::lean_export("Lean.Meta.Grind.NormSym.simpForall", boxed)]
 pub fn simp_forall(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
     let ExprView::ForallE {
@@ -941,43 +1075,8 @@ pub fn simp_forall(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
             }
         }
     }
-    let (bf, bargs) = spine(&b);
-    if bargs.len() == 2 {
-        let ExprView::Const { decl_name, .. } = bf.view() else {
-            return Ok(rfl());
-        };
-        if decl_name == OR.get() {
-            let (left, right) = (bargs[0].clone(), bargs[1].clone());
-            if let Some(t) = is_forall_or_not_q(&left).get() {
-                use lean_types::ProdApi;
-                let (b_name, rest) = (t.fst().clone(), t.snd().clone());
-                return simp_forall_or(
-                    d,
-                    &var_name,
-                    info,
-                    &dom,
-                    b_name,
-                    rest.fst().clone(),
-                    rest.snd().clone(),
-                    right,
-                    true,
-                );
-            } else if let Some(t) = is_forall_or_not_q(&right).get() {
-                use lean_types::ProdApi;
-                let (b_name, rest) = (t.fst().clone(), t.snd().clone());
-                return simp_forall_or(
-                    d,
-                    &var_name,
-                    info,
-                    &dom,
-                    b_name,
-                    rest.fst().clone(),
-                    rest.snd().clone(),
-                    left,
-                    false,
-                );
-            }
-        }
+    if let Some((e2, h)) = forall_or_q(d, &e)? {
+        return Ok(step(e2, h));
     }
     if let Some(t) = crate::grind::forall_and::forall_imp_and_q(meta(d), e)?.get() {
         use lean_types::ProdApi;

@@ -351,6 +351,16 @@ pub fn entry_erase_irrelevant_mdata(m: &mut lean_types::monad::CoreM<'_>, e: Exp
     erase_irrelevant_mdata(m, e)
 }
 
+/// `mvarId.eraseIrrelevantMData`: the goal's target with its irrelevant `mdata` erased (`have`
+/// wraps the goal type in `noImplicitLambda` metadata, which would hide an implication or a
+/// universal quantifier from `introNext`).
+#[lean_obj::lean_export("Lean.MVarId.eraseIrrelevantMData", boxed)]
+pub fn mvar_id_erase_irrelevant_mdata(m: &mut MetaM<'_>, mvar_id: MVarId) -> Res<MVarId> {
+    transform_target_with(m, mvar_id, |m, ty| {
+        erase_irrelevant_mdata(m.inner_mut(), ty)
+    })
+}
+
 /// `reducePreMatchCond` (the dsimproc on `Grind.PreMatchCond _`): the term is left as is.
 pub fn reduce_pre_match_cond(
     m: &mut lean_types::monad::MetaSimpM<'_>,

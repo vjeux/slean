@@ -38,6 +38,11 @@ pub fn config<'a>(g: &GoalM<'a>) -> &'a lean_types::init::grind::config::Config 
     grind_ctx(g).config()
 }
 
+/// `getIdentity` (`GrindM`): the name of the tactic running `grind` (e.g. `lia`, `grind_order`).
+pub fn identity<'a>(g: &GoalM<'a>) -> &'a lean_types::init::prelude::Name {
+    grind_ctx(g).identity()
+}
+
 /// `throwError msg`: an error at the current reference with the full message context.
 pub fn throw_error<T>(g: &mut GoalM<'_>, msg: lean_types::lean::message::MessageData) -> Res<T> {
     use crate::core::rt::core_m::CoreOps;

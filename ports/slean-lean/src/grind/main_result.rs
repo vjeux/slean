@@ -224,7 +224,7 @@ pub fn result_has_failed(r: &GrindResult) -> bool {
 }
 
 /// `Result.toMessageData result`: the failed goal, and in verbose mode the issues and the
-/// diagnostics, separated by newlines.
+/// diagnostics (otherwise a hint to use `+verbose`), separated by newlines.
 pub fn result_to_message_data(m: &mut MetaM<'_>, result: &GrindResult) -> Res<MessageData> {
     let mut msgs = Vec::new();
     if let Some(goal) = result.failure_q().get() {
@@ -234,6 +234,7 @@ pub fn result_to_message_data(m: &mut MetaM<'_>, result: &GrindResult) -> Res<Me
             goal,
             result.config(),
             &rings,
+            result.num_branches(),
         )?);
     }
     if result.config().verbose() {
@@ -251,11 +252,73 @@ pub fn result_to_message_data(m: &mut MetaM<'_>, result: &GrindResult) -> Res<Me
         )? {
             msgs.push(msg);
         }
+    } else {
+        msgs.push(m!("use `+verbose` to obtain diagnostic information"));
     }
     Ok(crate::data::vocab::message::message_join_sep(
         List::from_vec(msgs),
         m!("\n"),
     ))
+}
+
+/// `Result.toErrorMessageData result tacticName`: the error message of a failed run of
+/// `tacticName` (by default the run's identity). Without `+verbose`, the goal and diagnostics are
+/// omitted, and only the thresholds that were reached are listed.
+pub fn result_to_error_message_data(
+    m: &mut MetaM<'_>,
+    result: &GrindResult,
+    tactic_name: Name,
+) -> Res<MessageData> {
+    let name = || crate::data::vocab::message::message_of_name(tactic_name.clone());
+    if result.config().verbose() {
+        let msg = result_to_message_data(m, result)?;
+        return Ok(m!("`", name(), "` failed\n", msg));
+    }
+    let ts = match result.failure_q().get() {
+        Some(goal) => crate::grind::pp::get_thresholds_reached(
+            m,
+            goal,
+            result.config(),
+            result.num_branches(),
+        )?,
+        None => Vec::new(),
+    };
+    let mut items: Vec<MessageData> = ts.iter().map(|t| t.to_config_item()).collect();
+    let reached = match items.len() {
+        0 => m!(""),
+        1 => m!(" after reaching the threshold ", items.remove(0)),
+        2 => {
+            let t2 = items.pop().expect("two items");
+            let t1 = items.pop().expect("two items");
+            m!(" after reaching the thresholds ", t1, " and ", t2)
+        }
+        _ => {
+            let last = items.pop().expect("an item");
+            m!(
+                " after reaching the thresholds ",
+                crate::data::vocab::message::message_join_sep(List::from_vec(items), m!(", ")),
+                ", and ",
+                last
+            )
+        }
+    };
+    Ok(m!(
+        "`",
+        name(),
+        "` has failed",
+        reached,
+        ", use `+verbose` to obtain diagnostic information"
+    ))
+}
+
+/// `Result.toErrorMessageData`'s C entry signature.
+#[lean_obj::lean_export("Lean.Meta.Grind.Result.toErrorMessageData", boxed)]
+pub fn entry_result_to_error_message_data(
+    m: &mut MetaM<'_>,
+    result: &GrindResult,
+    tactic_name: Name,
+) -> Res<MessageData> {
+    result_to_error_message_data(m, result, tactic_name)
 }
 
 // C entry signatures (owned arguments where the compiled code passes them owned).

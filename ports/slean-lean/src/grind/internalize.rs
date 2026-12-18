@@ -65,8 +65,6 @@ name! {
     GRIND_EQ_NDREC_HEQ = "Lean.Grind.eqNDRec_heq",
     GRIND_EQ_REC_ON_HEQ = "Lean.Grind.eqRecOn_heq",
     OF_NAT_OF_NAT = "OfNat.ofNat",
-    BIT_VEC = "BitVec",
-    FIN = "Fin",
     MATCH_COND = "Lean.Grind.MatchCond",
     NESTED_PROOF = "Lean.Grind.nestedProof",
     NESTED_DECIDABLE = "Lean.Grind.nestedDecidable",
@@ -420,84 +418,6 @@ pub fn use_fun_congr_at_fn(g: &mut GoalM<'_>, f: &Expr) -> Res<bool> {
     use_fun_congr_at_fn_grind(grind(g), f)
 }
 
-/// `isNonParametricLitValue e` (private): a `Nat`, `Int`, `String`, `Char` or fixed-width
-/// unsigned literal.
-pub fn is_non_parametric_lit_value(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
-    if crate::meta::lit_values::exports::get_nat_value_q(m, e)?
-        .get()
-        .is_some()
-    {
-        return Ok(true);
-    }
-    if crate::meta::lit_values::exports::get_int_value_q(m, e.clone())?
-        .get()
-        .is_some()
-    {
-        return Ok(true);
-    }
-    if crate::meta::lit_values::exports::get_string_value_q_e(e.clone())
-        .get()
-        .is_some()
-    {
-        return Ok(true);
-    }
-    if crate::meta::lit_values::exports::get_char_value_q(m, e.clone())?
-        .get()
-        .is_some()
-    {
-        return Ok(true);
-    }
-    if crate::meta::lit_values::exports::get_uint8_value_q(m, e.clone())?
-        .get()
-        .is_some()
-    {
-        return Ok(true);
-    }
-    if crate::meta::lit_values::exports::get_uint16_value_q(m, e.clone())?
-        .get()
-        .is_some()
-    {
-        return Ok(true);
-    }
-    if crate::meta::lit_values::exports::get_uint32_value_q(m, e.clone())?
-        .get()
-        .is_some()
-    {
-        return Ok(true);
-    }
-    if crate::meta::lit_values::exports::get_uint64_value_q(m, e.clone())?
-        .get()
-        .is_some()
-    {
-        return Ok(true);
-    }
-    Ok(false)
-}
-
-/// `isOfNatFinBitVecLiteral e` (private): an `OfNat.ofNat` literal of `BitVec n` or `Fin n`.
-pub fn is_of_nat_fin_bit_vec_literal(m: &mut MetaM<'_>, e: &Expr) -> Res<bool> {
-    let (h, a) = spine(e);
-    let Some([alpha, _, _]) = app_of(&h, &a, OF_NAT_OF_NAT.get(), 3) else {
-        return Ok(false);
-    };
-    let (ah, aa) = spine(alpha);
-    if app_of(&ah, &aa, BIT_VEC.get(), 1).is_some() {
-        return Ok(
-            crate::meta::lit_values::exports::get_bit_vec_value_q_e(m, e.clone())?
-                .get()
-                .is_some(),
-        );
-    }
-    if app_of(&ah, &aa, FIN.get(), 1).is_some() {
-        return Ok(
-            crate::meta::lit_values::exports::get_fin_value_q_e(m, e.clone())?
-                .get()
-                .is_some(),
-        );
-    }
-    Ok(false)
-}
-
 /// `activateTheoremsForConstsIn e generation` (private): the theorems of every constant in `e`
 /// (`Expr.forEach'`: each structurally distinct subterm once, in pre-order, without entering an
 /// application whose head is opaque for indexing).
@@ -722,8 +642,6 @@ fn add_split_candidates_for_ext_found(
         })
     };
 
-    trace(g)?;
-
     let key = Prod::new(f.clone(), Nat::small(i));
     let others: Vec<SplitArg> = g.with_state(|goal| {
         let map = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
@@ -734,8 +652,8 @@ fn add_split_candidates_for_ext_found(
             .map(|l| l.iter().cloned().collect())
             .unwrap_or_default()
     });
-    // v4.37: `arg` is recorded once per `(f, i)`; its candidates were created when it was first
-    // found there.
+    // `arg` is recorded once per `(f, i)`: its candidates were created when it was first found
+    // there.
 
     if others.iter().any(|other| arg.ptr_eq(other.arg())) {
         return Ok(());
@@ -1146,22 +1064,6 @@ pub fn entry_mk_enode_prime(g: &mut GoalM<'_>, e: Expr, generation: Nat, fun_cc:
 pub fn entry_use_fun_congr_at_fn(m: &mut GrindM<'_>, f: Expr) -> Res<bool> {
     use_fun_congr_at_fn_grind(m, &f)
 }
-/// `isNonParametricLitValue`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.isNonParametricLitValue",
-    boxed
-)]
-pub fn entry_is_non_parametric_lit_value(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
-    is_non_parametric_lit_value(m, &e)
-}
-/// `isOfNatFinBitVecLiteral`'s C entry signature.
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.isOfNatFinBitVecLiteral",
-    boxed
-)]
-pub fn entry_is_of_nat_fin_bit_vec_literal(m: &mut MetaM<'_>, e: Expr) -> Res<bool> {
-    is_of_nat_fin_bit_vec_literal(m, &e)
-}
 /// `internalizeNonParametricLiteral`'s C entry signature.
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Internalize.0.Lean.Meta.Grind.internalizeNonParametricLiteral",
@@ -1512,26 +1414,10 @@ pub fn propagate_eta_struct(g: &mut GoalM<'_>, a: Expr, generation: Nat) -> Res<
     );
     let proof = crate::meta::app_builder::mk_expected_prop_hint(refl, expected_prop);
 
-    {
-        // `pushInternalizeRhsAddEq a ctorApp proof generation`
-        use lean_types::lean::meta::tactic::grind::types::{
-            ToProcessElement, ToProcessElementApi as _,
-        };
-        let el = ToProcessElement::internalize_rhs_add_eq(a, ctor_app, proof, generation);
-        crate::grind::goal_types::modify_goal_state(g, |gsm| {
-            gsm.modify_field(
-                crate::grind::goal_types::gs_field::TO_PROCESS,
-                |s: &lean_types::lean::meta::tactic::grind::types::GoalState| {
-                    lean_obj::Value::as_obj(s.to_process())
-                },
-                |tp| {
-                    let tp = <LArray<ToProcessElement> as lean_obj::Value>::from_obj(tp);
-                    lean_obj::Value::into_obj(tp.push(el))
-                },
-            )
-        });
-        Ok(())
-    }
+    // `ctorApp` is not internalized here: it may contain an application in progress (e.g. while
+    // internalizing `(g y).val`, `a := g y` gives `⟨(g y).val, (g y).property⟩`), which would reach
+    // the solver hooks with missing arguments (#16101). It is queued with the equality instead.
+    crate::grind::goal_types::push_internalize_rhs_add_eq(g, a, ctor_app, proof, generation)
 }
 
 name! {

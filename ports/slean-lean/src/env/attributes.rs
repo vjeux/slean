@@ -788,6 +788,68 @@ pub fn set_param(
 
 // ----- Registering builtin attributes and attribute builders -----
 
+/// `automationAttrsRef`: the attributes, such as `simp` and `grind`, that add a declaration to a
+/// set of lemmas used by automation, each with its `isGuardedBy` (a `NameMap` of closures).
+fn automation_attrs_ref() -> lean_obj::monad::LeanRef<Obj> {
+    lean_obj::monad::LeanRef::new(
+        crate::lean_globals::lean::attributes::AUTOMATION_ATTRS_REF
+            .get()
+            .clone(),
+    )
+    .expect("automationAttrsRef: an IO.Ref")
+}
+
+/// `registerAutomationAttr attrName isGuardedBy`: `attrName` adds declarations to a set used by
+/// automation; `isGuardedBy p declName stx : CoreM Bool` says whether automation only uses
+/// `declName`, as added by the attribute syntax `stx`, on terms containing a constant satisfying
+/// `p`.
+#[lean_obj::lean_export("Lean.registerAutomationAttr", io, boxed, types(ret = "()"))]
+pub fn register_automation_attr(
+    attr_name: Name,
+    is_guarded_by: Obj,
+) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    let r = automation_attrs_ref();
+    let m = crate::data::data::name_map::basic::name_map_insert(r.get(), attr_name, is_guarded_by);
+    r.set(m.into_obj());
+    Ok(Obj::boxed(0))
+}
+
+/// `isAutomationAttr attrName`: `attrName` adds declarations to a set used by automation.
+#[lean_obj::lean_export("Lean.isAutomationAttr", io, boxed)]
+pub fn is_automation_attr(
+    attr_name: &Name,
+) -> Result<bool, lean_types::init::system::io_error::Error> {
+    Ok(crate::data::data::name_map::basic::name_map_contains(
+        &automation_attrs_ref().get(),
+        attr_name,
+    ))
+}
+
+/// `isAutomationAttrGuardedBy attrName p declName stx`: automation only uses `declName`, as added
+/// by the automation attribute `attrName` with syntax `stx`, on terms that contain a constant
+/// satisfying `p` (`false` for an attribute not registered with `registerAutomationAttr`).
+#[lean_obj::lean_export("Lean.isAutomationAttrGuardedBy", boxed)]
+pub fn is_automation_attr_guarded_by(
+    core: &mut lean_types::monad::CoreM<'_>,
+    attr_name: &Name,
+    p: Obj,
+    decl_name: Name,
+    stx: lean_types::init::prelude::Syntax,
+) -> Result<bool, lean_types::lean::exception::Exception> {
+    let m = automation_attrs_ref().get();
+    let Some(is_guarded_by) =
+        crate::data::data::name_map::basic::name_map_find_q_as::<Obj>(&m, attr_name)
+            .get()
+            .cloned()
+    else {
+        return Ok(false);
+    };
+    let r = lean_obj::closure::Closure::from_obj(is_guarded_by)
+        .call(core, vec![p, decl_name.into_obj(), stx.into_obj()])
+        .map_err(lean_types::lean::exception::Exception::from_obj)?;
+    Ok(r.unbox().is_some_and(|b| b != 0))
+}
+
 /// `registerBuiltinAttribute attr`: into `attributeMapRef`, once per name and only during
 /// initialization.
 #[lean_obj::lean_export("Lean.registerBuiltinAttribute", io, boxed, types(ret = "()"))]

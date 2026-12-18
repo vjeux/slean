@@ -1,5 +1,5 @@
 //! Startup code of grind's submodules' `builtin_initialize registerTraceClass` blocks
-//! (`src/Lean/Meta/Tactic/Grind/Injective.lean`, `NormSym.lean`, `Homomorphism.lean`): their
+//! (`src/Lean/Meta/Tactic/Grind/Injective.lean`, `Attr.lean`, `Homomorphism.lean`): their
 //! `initFn`s, ported from source for the all-Rust link (kernel perf, the all-Rust finish line's
 //! init steps).
 
@@ -12,9 +12,9 @@ crate::builtin_trace_classes! {
 }
 
 crate::builtin_trace_classes! {
-    module ["Lean", "Meta", "Tactic", "Grind", "NormSym"];
+    module ["Lean", "Meta", "Tactic", "Grind", "Attr"];
     namespace ["Lean", "Meta", "Grind"];
-    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.NormSym.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.NormSym.448808965._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_norm_sym = 448808965: "grind.norm.sym", false;
+    #[lean_obj::lean_export("_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Attr.448808965._hygCtx._hyg.2", io, boxed, types(ret = "()"))] init_fn_grind_norm_sym = 448808965: "grind.norm.sym", false;
 }
 
 crate::builtin_trace_classes! {

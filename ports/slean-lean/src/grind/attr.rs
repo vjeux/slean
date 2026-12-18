@@ -1,19 +1,22 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Attr.lean`: `getAttrKindCore` (the
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Attr.lean`: `getAttrKindCore` (the
 //! `grind` attribute modifier's kind, the quotation patterns of `Parser.Attr.grindMod` as the
 //! compiled match checks them: the modifier's node kind, then its optional arguments' null nodes)
 //! and `getAttrKindFromOpt`. The tactic-meta track adds the extension queries and updates
 //! (`Extension.is*`/`add*`/`erase*Attr`, `isGlobalSplit`, `getExtension?`,
-//! `throwInvalidUsrModifier`) and `mkGrindAttr`'s `add` handler (`_lam_2`); kernel perf adds
-//! `mkGrindAttr`'s registration with its handlers' `AttrM` wrappers and `erase` body, and
-//! `registerAttr`.
+//! `throwInvalidUsrModifier`) and `mkGrindAttr`'s `add` handler; kernel perf adds `mkGrindAttr`'s
+//! registration with its handlers and `registerAttr`. v4.37 adds `normSymExt` (the `Sym.simp`
+//! normalization theorems the `[grind norm]`/`[grind unfold]` attributes populate together with
+//! `normExt`) and the attributes' `isGuardedBy` (`registerAutomationAttr`).
 //!
 //! Safe code over the `CoreM` handle and lean-types views; entries from export!.
 
 use crate::grind::handles::Res;
 use crate::m;
 use lean_obj::Nat;
+use lean_types::List;
 use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::exception::Exception;
+use lean_types::lean::head_index::HeadIndex;
 use lean_types::lean::meta::tactic::grind::attr::{AttrKind, AttrKindApi};
 use lean_types::lean::meta::tactic::grind::extension::{
     EMatchTheoremKind as K, EMatchTheoremKindApi,
@@ -49,6 +52,7 @@ crate::name! {
     K_SYM = "Lean.Parser.Attr.grindSym",
     K_SIMP_POST = "Lean.Parser.Tactic.simpPost",
     K_SIMP_PRE = "Lean.Parser.Tactic.simpPre",
+    CLS_NORM_SYM = "grind.norm.sym",
 }
 
 fn of_kind(s: &Syntax, k: &Name) -> bool {
@@ -571,15 +575,9 @@ pub fn get_extension_q(
 /// dispatched to the extension (or, for `symbol`, `norm`, `unfold`, `homo` and `homo_pred`, which
 /// only the default `[grind]` attribute takes, to their own stores).
 #[allow(clippy::too_many_arguments)]
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._lam_2",
-    via = "Lean.Meta.MetaM",
-    boxed
-)]
-pub fn entry_lam_add(
+fn add_body(
     m: &mut lean_types::monad::MetaM<'_>,
     decl_name: lean_obj::Obj,
-    _lifted_false: u8,
     attr_kind: u8,
     stx: lean_obj::Obj,
     ext: lean_obj::Obj,
@@ -628,33 +626,12 @@ pub fn entry_lam_add(
         }
         AttrKindView::Norm { post, inv } => {
             only_default(m, "normalizer")?;
-            crate::simp::simp_theorems::exports::meta_add_simp_theorem(
-                m,
-                crate::lean_globals::lean::meta::tactic::grind::attr::NORM_EXT
-                    .get()
-                    .clone(),
-                decl_name,
-                post,
-                inv,
-                lean_types::lean::attributes::AttributeKind::from_repr(attr_kind),
-                prio_default(),
-            )?;
+            add_norm_theorem(m, decl_name, post, inv, kind, prio_default())?;
             unit()
         }
         AttrKindView::Unfold => {
             only_default(m, "declaration to unfold")?;
-            let ok = crate::simp::attr::exports::add_decl_to_unfold(
-                m,
-                crate::lean_globals::lean::meta::tactic::grind::attr::NORM_EXT
-                    .get()
-                    .clone(),
-                decl_name,
-                false,
-                false,
-                prio_default(),
-                lean_types::lean::attributes::AttributeKind::from_repr(attr_kind),
-            )?;
-            if !ok {
+            if !add_norm_decl_to_unfold(m, decl_name, kind)? {
                 return crate::meta::synth_instance::throw_error(
                     m,
                     m!("cannot mark declaration to be unfolded by `grind`"),
@@ -810,16 +787,362 @@ pub fn entry_lam_add(
     }
 }
 
-// ----- `mkGrindAttr`'s registration, its handlers' wrappers, and `registerAttr` -----
+// ----- `normSymExt`: the `Sym.simp` normalization theorems -----
 
-use lean_obj::Value as _;
+use lean_types::lean::meta::tactic::grind::attr::{
+    NormSymEntry, NormSymEntryApi as _, NormSymEntryView, NormSymTheorems, NormSymTheoremsApi as _,
+};
+
+/// `NormSymTheorems.addEntry s e`: `e`'s theorem inserted into `pre` or `post`, or its entry added
+/// to the `Sym.dsimp` declarations.
+#[lean_obj::lean_export("Lean.Meta.Grind.NormSymTheorems.addEntry")]
+pub fn norm_sym_theorems_add_entry(s: NormSymTheorems, e: NormSymEntry) -> NormSymTheorems {
+    match e.view() {
+        NormSymEntryView::Pre { thm } => {
+            let pre = crate::sym::simp::theorems::theorems_insert(s.pre().clone(), thm.clone());
+            s.with_pre(pre)
+        }
+        NormSymEntryView::Post { thm } => {
+            let post = crate::sym::simp::theorems::theorems_insert(s.post().clone(), thm.clone());
+            s.with_post(post)
+        }
+        NormSymEntryView::Dsimp { entry } => {
+            let dsimp = crate::sym::d_simp::rewrite::decls_add_entry(s.dsimp().clone(), entry);
+            s.with_dsimp(dsimp)
+        }
+    }
+}
+
+/// `NormSymEntry.declName?` (private): the declaration an entry refers to (entries on private
+/// declarations are not exported).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.NormSymEntry.declName?"
+)]
+pub fn norm_sym_entry_decl_name_q(e: NormSymEntry) -> lean_types::Option<Name> {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::expr::ExprView;
+    use lean_types::lean::meta::sym::d_simp::rewrite::EntryView;
+    use lean_types::lean::meta::sym::simp::theorems::{Theorem, TheoremApi as _};
+    let of_thm = |thm: &Theorem| match thm.expr().view() {
+        ExprView::Const { decl_name, .. } => lean_types::Option::some(decl_name.clone()),
+        _ => lean_types::Option::none(),
+    };
+    match e.view() {
+        NormSymEntryView::Pre { thm } | NormSymEntryView::Post { thm } => of_thm(thm),
+        NormSymEntryView::Dsimp { entry } => match entry.view() {
+            EntryView::Thm { thm } => of_thm(thm),
+            EntryView::Unfold { decl_name } => lean_types::Option::some(decl_name.clone()),
+        },
+    }
+}
+
+/// `normSymExt`'s `exportEntry?` (`initFn._lam_2`): an entry on a private declaration only at the
+/// private level, any other at every level.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.initFn._lam_2._@.Lean.Meta.Tactic.Grind.Attr.2087691235._hygCtx._hyg.2",
+    boxed
+)]
+pub fn norm_sym_export_entry(_env: &lean_obj::Obj, e: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
+    let private = norm_sym_entry_decl_name_q(NormSymEntry::cast_ref(&e).clone())
+        .get()
+        .is_some_and(crate::core::private_name::is_private_name);
+    let some = lean_types::Option::<lean_obj::Obj>::some(e);
+    if private {
+        let none = lean_types::Option::<lean_obj::Obj>::none();
+        OLeanEntries::<lean_types::Option<lean_obj::Obj>>::mk(none.clone(), none, some).into_obj()
+    } else {
+        OLeanEntries::<lean_types::Option<lean_obj::Obj>>::mk(some.clone(), some.clone(), some)
+            .into_obj()
+    }
+}
+
+/// `normSymExt`'s `finalizeImport := id` (`initFn._lam_0`).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.initFn._lam_0._@.Lean.Meta.Tactic.Grind.Attr.2087691235._hygCtx._hyg.2",
+    boxed
+)]
+pub fn norm_sym_finalize_import(s: &lean_obj::Obj) -> lean_obj::Obj {
+    s.clone()
+}
 
 lean_obj::import! {
-    /// `mkGrindAttr`'s `erase` handler (`_lam_1`, exported below) over its captures.
-    pap fn erase_handler(ext: lean_obj::Obj, empty: lean_obj::Obj, show_info: lean_obj::Obj, attr_name: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr___lam__1___boxed" / 8;
-    /// `mkGrindAttr`'s `add` handler (`_lam_3`, exported below) over its captures.
-    pap fn add_handler(ext: lean_obj::Obj, show_info: lean_obj::Obj, min_indexable: lean_obj::Obj, attr_name: lean_obj::Obj, empty: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr___lam__3___boxed" / 11;
+    /// `NormSymTheorems.addEntry` (exported above).
+    pap fn norm_sym_add_entry_pap() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_NormSymTheorems_addEntry" / 2;
+    /// `normSymExt`'s `exportEntry?` (exported above).
+    pap fn norm_sym_export_entry_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn___lam__2_00___x40_Lean_Meta_Tactic_Grind_Attr_2087691235____hygCtx___hyg_2____boxed" / 2;
+    /// `normSymExt`'s `finalizeImport` (exported above).
+    pap fn norm_sym_finalize_import_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Attr_2087691235____hygCtx___hyg_2____boxed" / 1;
 }
+
+/// `builtin_initialize normSymExt : SimpleScopedEnvExtension NormSymEntry NormSymTheorems ←
+/// registerSimpleScopedEnvExtension { initial := {}, addEntry := NormSymTheorems.addEntry,
+/// exportEntry? := … }`: its `initFn` (`finalizeImport := id`, no `entryDecl?`). The descriptor's
+/// closures are compiled-code closures (a snapshot holds the descriptor).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Attr.2087691235._hygCtx._hyg.2",
+    io,
+    boxed
+)]
+pub fn init_fn_norm_sym_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    let initial: NormSymTheorems = lean_types::derive::Inhabited::default_value();
+    let descr = lean_types::compat::simple_scoped_env_ext_descr_mk::<lean_obj::Obj, NormSymTheorems>(
+        crate::core::rt::names::name(&["Lean", "Meta", "Grind", "normSymExt"]),
+        norm_sym_add_entry_pap().into_obj(),
+        initial,
+        norm_sym_finalize_import_pap().into_obj(),
+        norm_sym_export_entry_pap().into_obj(),
+        false,
+        false,
+        lean_types::Option::none(),
+    );
+    let descr = lean_types::lean::scoped_env_extension::SimpleScopedEnvExtensionDescr::<
+        lean_obj::Obj,
+        lean_obj::Obj,
+    >::from_obj(descr.into_obj());
+    crate::env::scoped_env_extension::register_simple_scoped_env_extension(descr)
+}
+
+/// `normSymExt.getState env` (its `Inhabited` instance the empty theorem sets).
+pub fn norm_sym_ext_state(env: lean_types::lean::environment::LeanEnvironment) -> NormSymTheorems {
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi as _;
+    let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
+        lean_obj::Obj,
+        lean_obj::Obj,
+        lean_obj::Obj,
+    >::from_obj(
+        crate::lean_globals::lean::meta::tactic::grind::attr::NORM_SYM_EXT
+            .get()
+            .clone(),
+    );
+    let async_mode = ext.ext().to_env_extension().async_mode().clone();
+    let initial: NormSymTheorems = lean_types::derive::Inhabited::default_value();
+    let inst = lean_types::init::prelude::Inhabited::<lean_obj::Obj>::from_obj(initial.into_obj());
+    NormSymTheorems::from_obj(crate::env::scoped_env_extension::get_state(
+        &inst,
+        &ext,
+        env,
+        &async_mode,
+        false,
+    ))
+}
+
+/// `try x catch ex => h ex` in `MetaM`: interrupts and runtime exceptions are rethrown.
+fn try_catch<T>(
+    m: &mut lean_types::monad::MetaM<'_>,
+    x: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> Res<T>,
+    h: impl FnOnce(&mut lean_types::monad::MetaM<'_>, Exception) -> Res<T>,
+) -> Res<T> {
+    match x(m) {
+        Ok(v) => Ok(v),
+        Err(ex) => {
+            if crate::env::exception::is_interrupt(&ex)
+                || crate::env::core_m::is_runtime(ex.clone())
+            {
+                Err(ex)
+            } else {
+                h(m, ex)
+            }
+        }
+    }
+}
+
+/// `trace[grind.norm.sym] "skipping …{.ofConstName declName}`: {ex.toMessageData}"`.
+fn trace_skipping(
+    m: &mut lean_types::monad::MetaM<'_>,
+    what: &str,
+    decl_name: &Name,
+    ex: Exception,
+) -> Res<()> {
+    let msg = crate::env::exception::to_message_data(ex);
+    let decl_name = decl_name.clone();
+    crate::core::rt::trace::trace(m, CLS_NORM_SYM.get(), || {
+        m!(
+            what.to_string(),
+            crate::data::vocab::message_format::of_const_name_port(decl_name, false),
+            "`: ",
+            msg
+        )
+    })
+}
+
+/// `mkNormSymTheorem? thm` (private): the `Sym.simp` theorem of a `[grind norm]` theorem, or `none`
+/// (with a trace) if it is not a global declaration or cannot be converted.
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkNormSymTheorem?",
+    boxed
+)]
+pub fn mk_norm_sym_theorem_q(
+    m: &mut lean_types::monad::MetaM<'_>,
+    thm: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem,
+) -> Res<lean_types::Option<lean_types::lean::meta::sym::simp::theorems::Theorem>> {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::expr::ExprView;
+    use lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheoremApi as _;
+    // Global simp theorems, including the reversed ones (`[grind norm ←]`), are stored as
+    // constants: `mkSimpTheoremFromConst` creates an auxiliary lemma when it has to adapt the
+    // statement.
+    let ExprView::Const { decl_name, .. } = thm.proof().view() else {
+        let key = crate::simp::simp_theorems::exports::origin_key(thm.origin());
+        crate::core::rt::trace::trace(m, CLS_NORM_SYM.get(), || {
+            m!(
+                "skipping `",
+                crate::data::vocab::message::message_of_name(key),
+                "`, not a global declaration"
+            )
+        })?;
+        return Ok(lean_types::Option::none());
+    };
+    let decl_name = decl_name.clone();
+    try_catch(
+        m,
+        |m| {
+            let t = crate::sym::simp::theorems::mk_theorem_from_decl(m, &decl_name)?;
+            Ok(lean_types::Option::some(t))
+        },
+        |m, ex| {
+            trace_skipping(m, "skipping `", &decl_name, ex)?;
+            Ok(lean_types::Option::none())
+        },
+    )
+}
+
+/// `addNormTheorem declName post inv attrKind prio`: the `[grind norm]` theorem `declName` added
+/// to `normExt` and, as a `Sym.simp` theorem (with its `rfl` form for `Sym.dsimp` when `post`), to
+/// `normSymExt`.
+#[lean_obj::lean_export("Lean.Meta.Grind.addNormTheorem", boxed, repr(x3 = u8))]
+pub fn add_norm_theorem(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: Name,
+    post: bool,
+    inv: bool,
+    attr_kind: lean_types::lean::attributes::AttributeKind,
+    prio: Nat,
+) -> Res<()> {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::meta::sym::d_simp::rewrite::{Entry, EntryApi as _};
+    use lean_types::lean::meta::tactic::simp::simp_theorems::{
+        SimpEntry, SimpEntryApi as _, SimpTheoremApi as _,
+    };
+    let is_exporting = !matches!(
+        attr_kind,
+        lean_types::lean::attributes::AttributeKind::Local
+    ) && !crate::core::private_name::is_private_name(&decl_name);
+    let simp_thms = crate::meta::imports::with_exporting(m, is_exporting, |m| {
+        crate::simp::simp_theorems::mk_simp_theorem_from_const(m, &decl_name, post, inv, prio, true)
+    })?;
+    let norm_ext = crate::lean_globals::lean::meta::tactic::grind::attr::NORM_EXT
+        .get()
+        .clone();
+    let norm_sym_ext = crate::lean_globals::lean::meta::tactic::grind::attr::NORM_SYM_EXT
+        .get()
+        .clone();
+    for simp_thm in simp_thms {
+        crate::grind::handles::scoped_env_extension_add(
+            m,
+            &norm_ext,
+            SimpEntry::thm(simp_thm.clone()).into_obj(),
+            attr_kind,
+        )?;
+        let Some(thm) = mk_norm_sym_theorem_q(m, simp_thm.clone())?.get().cloned() else {
+            continue;
+        };
+        let e = if post {
+            NormSymEntry::post(thm.clone())
+        } else {
+            NormSymEntry::pre(thm.clone())
+        };
+        crate::grind::handles::scoped_env_extension_add(m, &norm_sym_ext, e.into_obj(), attr_kind)?;
+        if post && simp_thm.rfl() {
+            crate::grind::handles::scoped_env_extension_add(
+                m,
+                &norm_sym_ext,
+                NormSymEntry::dsimp(Entry::thm(thm)).into_obj(),
+                attr_kind,
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// `addNormSymDeclToUnfold declName attrKind`: the `[grind unfold]` declaration `declName`'s
+/// equational theorems added to `normSymExt` as `post` theorems, and its `Sym.dsimp` entries
+/// (nothing for a reducible declaration, which `Sym` preprocessing unfolds eagerly; a trace when
+/// it cannot be unfolded).
+#[lean_obj::lean_export("Lean.Meta.Grind.addNormSymDeclToUnfold", boxed, repr(x1 = u8))]
+pub fn add_norm_sym_decl_to_unfold(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: Name,
+    attr_kind: lean_types::lean::attributes::AttributeKind,
+) -> Res<()> {
+    let env = crate::core::rt::core_m::CoreOps::env(m.inner_mut()).clone();
+    if (crate::env::reducibility_attrs::get_reducibility_status_core_ex(env, decl_name.clone())
+        as u8)
+        == 0
+    {
+        return Ok(());
+    }
+    let norm_sym_ext = crate::lean_globals::lean::meta::tactic::grind::attr::NORM_SYM_EXT
+        .get()
+        .clone();
+    let ext2 = norm_sym_ext.clone();
+    try_catch(
+        m,
+        |m| {
+            let thms = crate::sym::simp::theorems::mk_theorems_from_decl(m, &decl_name)?;
+            for thm in thms.iter() {
+                crate::grind::handles::scoped_env_extension_add(
+                    m,
+                    &norm_sym_ext,
+                    NormSymEntry::post(thm.clone()).into_obj(),
+                    attr_kind,
+                )?;
+            }
+            for e in crate::sym::d_simp::rewrite::decls_mk_entries(m, &decl_name)? {
+                crate::grind::handles::scoped_env_extension_add(
+                    m,
+                    &ext2,
+                    NormSymEntry::dsimp(e).into_obj(),
+                    attr_kind,
+                )?;
+            }
+            Ok(())
+        },
+        |m, ex| trace_skipping(m, "skipping unfold `", &decl_name, ex),
+    )
+}
+
+/// `addNormDeclToUnfold declName attrKind`: the `[grind unfold]` declaration `declName` added to
+/// `normExt` and `normSymExt`; `false` if it cannot be unfolded.
+#[lean_obj::lean_export("Lean.Meta.Grind.addNormDeclToUnfold", boxed, repr(x1 = u8))]
+pub fn add_norm_decl_to_unfold(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: Name,
+    attr_kind: lean_types::lean::attributes::AttributeKind,
+) -> Res<bool> {
+    let ok = crate::simp::attr::exports::add_decl_to_unfold(
+        m,
+        crate::lean_globals::lean::meta::tactic::grind::attr::NORM_EXT
+            .get()
+            .clone(),
+        decl_name.clone(),
+        false,
+        false,
+        Nat::small(1000),
+        attr_kind,
+    )?;
+    if !ok {
+        return Ok(false);
+    }
+    add_norm_sym_decl_to_unfold(m, decl_name, attr_kind)?;
+    Ok(true)
+}
+
+// ----- `mkGrindAttr`'s registration, its handlers, and `registerAttr` -----
+
+use lean_obj::Value as _;
 
 /// `MetaM.run' x` from an attribute handler's `AttrM` (Lean's default `Meta.Context` and
 /// `Meta.State`), the result's state dropped.
@@ -842,21 +1165,14 @@ fn meta_run_prime<T>(
     r
 }
 
-/// `mkGrindAttr`'s `erase` body (`_lam_0`, `MetaM`): `declName`'s entry erased from the store
-/// it belongs to (cases types, extensionality theorems, injectivity theorems, function
-/// congruence, or E-matching theorems).
-#[lean_obj::lean_export(
-    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._lam_0",
-    via = "Lean.Meta.MetaM",
-    boxed
-)]
-pub fn mk_grind_attr_lam_0(
+/// `mkGrindAttr`'s `erase` body (`MetaM`): `declName`'s entry erased from the store it belongs to
+/// (cases types, extensionality theorems, injectivity theorems, function congruence, or E-matching
+/// theorems).
+fn erase_body(
     m: &mut lean_types::monad::MetaM<'_>,
-    decl_name: lean_obj::Obj,
+    decl_name: Name,
     ext: lean_obj::Obj,
-    _unit: lean_obj::Obj,
-) -> Res<lean_obj::Obj> {
-    let decl_name = Name::from_obj(decl_name);
+) -> Res<()> {
     if crate::grind::cases::is_cases_attr_candidate(m.inner_mut(), decl_name.clone(), false)? {
         extension_erase_cases_attr(m.inner_mut(), ext, decl_name)?;
     } else if extension_is_ext_theorem(m.inner_mut(), &ext, &decl_name)? {
@@ -868,7 +1184,16 @@ pub fn mk_grind_attr_lam_0(
     } else {
         extension_erase_e_match_attr(m, ext, decl_name)?;
     }
-    Ok(lean_obj::Obj::boxed(0))
+    Ok(())
+}
+
+lean_obj::import! {
+    /// `mkGrindAttr`'s `erase` handler (`_lam_1`, exported below) over its captures.
+    pap fn erase_handler_pap(ext: lean_obj::Obj, empty: lean_obj::Obj, show_info: lean_obj::Obj, attr_name: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr___lam__1___boxed" / 8;
+    /// `mkGrindAttr`'s `add` handler (`_lam_3`, exported below) over its captures.
+    pap fn add_handler_pap(ext: lean_obj::Obj, show_info: lean_obj::Obj, min_indexable: lean_obj::Obj, attr_name: lean_obj::Obj, empty: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr___lam__3___boxed" / 11;
+    /// `mkGrindAttr`'s `isGuardedBy` (`_lam_4`, exported below) over its captures.
+    pap fn is_guarded_by_pap(empty: lean_obj::Obj, ext: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr___lam__4___boxed" / 8;
 }
 
 /// `mkGrindAttr`'s `erase` handler (`_lam_1`, `AttrM`): `MetaM.run'` of the body, after the
@@ -879,7 +1204,7 @@ pub fn mk_grind_attr_lam_0(
     via = "Lean.Core.CoreM",
     boxed
 )]
-pub fn mk_grind_attr_lam_1(
+pub fn erase_handler(
     c: &mut CoreM<'_>,
     ext: lean_obj::Obj,
     _empty: lean_obj::Obj,
@@ -887,9 +1212,14 @@ pub fn mk_grind_attr_lam_1(
     attr_name: lean_obj::Obj,
     decl_name: lean_obj::Obj,
 ) -> Res<lean_obj::Obj> {
+    let (show_info, attr_name, decl_name) = (
+        show_info != 0,
+        Name::from_obj(attr_name),
+        Name::from_obj(decl_name),
+    );
     meta_run_prime(c, |m| {
-        if show_info != 0 {
-            let n = crate::data::vocab::message::message_of_name(Name::from_obj(attr_name));
+        if show_info {
+            let n = crate::data::vocab::message::message_of_name(attr_name);
             return crate::meta::synth_instance::throw_error(
                 m,
                 m!(
@@ -901,19 +1231,20 @@ pub fn mk_grind_attr_lam_1(
                 ),
             );
         }
-        mk_grind_attr_lam_0(m, decl_name, ext, lean_obj::Obj::boxed(0))
+        erase_body(m, decl_name, ext)?;
+        Ok(lean_obj::Obj::boxed(0))
     })
 }
 
-/// `mkGrindAttr`'s `add` handler (`_lam_3`, `AttrM`): `MetaM.run'` of the declaration's
-/// non-meta use recorded, then the body (`_lam_2`) without exporting.
+/// `mkGrindAttr`'s `add` handler (`_lam_3`, `AttrM`): `MetaM.run'` of the declaration's non-meta
+/// use recorded, then the body without exporting.
 #[allow(clippy::too_many_arguments)]
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._lam_3",
     via = "Lean.Core.CoreM",
     boxed
 )]
-pub fn mk_grind_attr_lam_3(
+pub fn add_handler(
     c: &mut CoreM<'_>,
     ext: lean_obj::Obj,
     show_info: u8,
@@ -924,32 +1255,186 @@ pub fn mk_grind_attr_lam_3(
     stx: lean_obj::Obj,
     attr_kind: u8,
 ) -> Res<lean_obj::Obj> {
+    let (attr_name, decl_name, stx) = (
+        Name::from_obj(attr_name),
+        Name::from_obj(decl_name),
+        Syntax::from_obj(stx),
+    );
     meta_run_prime(c, |m| {
-        crate::env::extra_mod_uses::record_extra_mod_use_from_decl(
-            m,
-            Name::cast_ref(&decl_name),
-            false,
-        )?;
+        crate::env::extra_mod_uses::record_extra_mod_use_from_decl(m, &decl_name, false)?;
         crate::meta::imports::without_exporting(m, |m| {
-            entry_lam_add(
+            add_body(
                 m,
-                decl_name,
-                0,
+                decl_name.into_obj(),
                 attr_kind,
-                stx,
+                stx.into_obj(),
                 ext,
                 show_info,
                 min_indexable,
-                attr_name,
+                attr_name.into_obj(),
             )
         })
     })
 }
 
+/// `mkGrindAttr`'s `isGuardedBy` (`_lam_4`, `CoreM`): `(ext.isGuardedBy p declName stx).run'`
+/// (`_empty` the empty set the compiled code passes for the default meta context's).
+#[lean_obj::lean_export(
+    "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._lam_4",
+    via = "Lean.Core.CoreM",
+    boxed
+)]
+pub fn is_guarded_by_handler(
+    c: &mut CoreM<'_>,
+    _empty: lean_obj::Obj,
+    ext: &lean_obj::Obj,
+    p: lean_obj::Obj,
+    decl_name: Name,
+    stx: &Syntax,
+) -> Res<bool> {
+    meta_run_prime(c, |m| extension_is_guarded_by(m, ext, &p, &decl_name, stx))
+}
+
+/// `p n` for the predicate `p : Name → Bool` an automation attribute's `isGuardedBy` gets.
+fn holds(p: &lean_obj::Obj, n: &Name) -> bool {
+    lean_obj::closure::Closure::from_obj(p.clone())
+        .apply1(n.clone().into_obj())
+        .unbox()
+        .is_some_and(|b| b != 0)
+}
+
+/// `allGuarded thms`: `thms` is non-empty and each has a symbol (a constant or a projection's
+/// structure) satisfying `p` (a theorem is only activated once all of its symbols occur in the
+/// goal).
+fn all_guarded(p: &lean_obj::Obj, symbols: impl IntoIterator<Item = List<HeadIndex>>) -> bool {
+    use lean_types::lean::head_index::HeadIndexView;
+    let mut any = false;
+    for syms in symbols {
+        any = true;
+        let ok = syms.iter().any(|h| match h.view() {
+            HeadIndexView::Const { const_name } => holds(p, const_name),
+            HeadIndexView::Proj { struct_name, .. } => holds(p, struct_name),
+            _ => false,
+        });
+        if !ok {
+            return false;
+        }
+    }
+    any
+}
+
+/// `Extension.isGuardedBy ext p declName stx` (private): `grind` only uses `declName`, as added to
+/// `ext` by the attribute syntax `stx`, on terms that contain a constant satisfying `p` (see
+/// `registerAutomationAttr`).
+fn extension_is_guarded_by(
+    m: &mut lean_types::monad::MetaM<'_>,
+    ext: &lean_obj::Obj,
+    p: &lean_obj::Obj,
+    decl_name: &Name,
+    stx: &Syntax,
+) -> Res<bool> {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::declaration::{ConstantInfoView, InductiveValApi as _};
+    use lean_types::lean::meta::tactic::grind::attr::AttrKindView;
+    use lean_types::lean::meta::tactic::grind::extension::{
+        EMatchTheorem, EMatchTheoremApi as _, EMatchTheoremKindView, ExtensionStateApi as _,
+        InjectiveTheorem, InjectiveTheoremApi as _,
+    };
+    use lean_types::lean::meta::tactic::grind::theorems::{Origin, OriginApi as _};
+    let ematch_guarded = |m: &mut lean_types::monad::MetaM<'_>, origins: Vec<Name>| -> bool {
+        let st = state(m.inner_mut(), ext);
+        let thms = st.ematch();
+        let mut syms: Vec<List<HeadIndex>> = Vec::new();
+        for o in origins {
+            let found = crate::grind::theorems::find(
+                lean_types::lean::meta::tactic::grind::theorems::Theorems::<lean_obj::Obj>::cast_ref(
+                    thms.obj(),
+                ),
+                &Origin::decl(o),
+            );
+            for t in found.iter() {
+                syms.push(EMatchTheorem::cast_ref(t).symbols().clone());
+            }
+        }
+        all_guarded(p, syms)
+    };
+    let decl_guarded = |m: &mut lean_types::monad::MetaM<'_>| -> Res<bool> {
+        let info = crate::core::rt::monad_env::get_const_info(m, decl_name.clone())?;
+        let env = crate::core::rt::core_m::CoreOps::env(m.inner_mut()).clone();
+        let ctor_or_axiom = matches!(
+            info.view(),
+            ConstantInfoView::CtorInfo { .. } | ConstantInfoView::AxiomInfo { .. }
+        );
+        if crate::core::original_const_kind::was_originally_theorem(env, decl_name.clone())
+            || ctor_or_axiom
+        {
+            Ok(ematch_guarded(m, vec![decl_name.clone()]))
+        } else {
+            let eqns = crate::meta::eqns::get_eqns_for_q(m, decl_name)?.unwrap_or_default();
+            Ok(ematch_guarded(m, eqns))
+        }
+    };
+    let k = get_attr_kind_from_opt(m.inner_mut(), stx)?;
+    match k.view() {
+        AttrKindView::Symbol { .. } | AttrKindView::FunCC | AttrKindView::Unfold => {
+            Ok(holds(p, decl_name))
+        }
+        AttrKindView::Norm { inv, .. } => {
+            let pred = |n: &Name| holds(p, n);
+            crate::simp::simp_theorems::is_simp_theorem_from_const_guarded_by(
+                m, &pred, decl_name, inv,
+            )
+        }
+        AttrKindView::Inj => {
+            let st = state(m.inner_mut(), ext);
+            let found = crate::grind::theorems::find(
+                lean_types::lean::meta::tactic::grind::theorems::Theorems::<lean_obj::Obj>::cast_ref(
+                    st.inj().obj(),
+                ),
+                &Origin::decl(decl_name.clone()),
+            );
+            Ok(all_guarded(
+                p,
+                found
+                    .iter()
+                    .map(|t| InjectiveTheorem::cast_ref(t).symbols().clone())
+                    .collect::<Vec<_>>(),
+            ))
+        }
+        AttrKindView::Ematch { k } if matches!(k.view(), EMatchTheoremKindView::User) => Ok(false),
+        AttrKindView::Ematch { .. } => decl_guarded(m),
+        AttrKindView::Intro => {
+            let info = crate::grind::cases::is_cases_attr_predicate_candidate_q(
+                m,
+                decl_name.clone(),
+                false,
+            )?;
+            let Some(info) = info.get().cloned() else {
+                return Ok(false);
+            };
+            let ctors: Vec<Name> = info.ctors().iter().cloned().collect();
+            Ok(ematch_guarded(m, ctors))
+        }
+        AttrKindView::Infer => {
+            if crate::grind::cases::is_cases_attr_candidate(
+                m.inner_mut(),
+                decl_name.clone(),
+                false,
+            )? {
+                return Ok(false);
+            }
+            decl_guarded(m)
+        }
+        AttrKindView::Cases { .. }
+        | AttrKindView::Ext
+        | AttrKindView::Homo { .. }
+        | AttrKindView::HomoPred => Ok(false),
+    }
+}
+
 /// `mkGrindAttr attrName minIndexable showInfo ext ref` (private): the builtin attribute
 /// `attrName` (`?`, `!` or `!?` appended for `showInfo` and `minIndexable`), its description
 /// built as Lean's string interpolation builds it, applied after compilation.
-#[allow(unreachable_code)]
 #[lean_obj::lean_export(
     "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr",
     io,
@@ -962,8 +1447,6 @@ pub fn mk_grind_attr(
     ext: lean_obj::Obj,
     r#ref: Name,
 ) -> Result<(), lean_types::init::system::io_error::Error> {
-    // spec 036 FR4: v4.37 changed this function (port-drift); its compiled original runs there.
-
     use lean_types::lean::attributes::{
         AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
         AttributeImplCoreApi as _,
@@ -971,14 +1454,14 @@ pub fn mk_grind_attr(
     // `{}` (an empty tree) for the default meta context, as the compiled handlers take it
     let empty = || lean_obj::Obj::boxed(1);
     let b = |v: bool| lean_obj::Obj::boxed(v as usize);
-    let erase = erase_handler(
+    let erase = erase_handler_pap(
         ext.clone(),
         empty(),
         b(show_info),
         attr_name.clone().into_obj(),
     );
-    let add = add_handler(
-        ext,
+    let add = add_handler_pap(
+        ext.clone(),
         b(show_info),
         b(min_indexable),
         attr_name.clone().into_obj(),
@@ -999,6 +1482,9 @@ pub fn mk_grind_attr(
             lean_obj::LString::new("!?"),
         ),
     };
+    // `registerAutomationAttr name fun p declName stx => (ext.isGuardedBy p declName stx).run'`
+    let is_guarded_by = is_guarded_by_pap(empty(), ext);
+    crate::env::attributes::register_automation_attr(name.clone(), is_guarded_by.into_obj())?;
     let s = slean_init::core_data::init::data::to_string::name::name_to_string(attr_name, true);
     let s = s.as_str();
     let header = match (min_indexable, show_info) {

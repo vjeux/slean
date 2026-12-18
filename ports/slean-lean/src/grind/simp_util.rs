@@ -684,13 +684,18 @@ pub fn get_simp_context(
 }
 
 /// `registerNormTheorems preDeclNames postDeclNames` (tactic-meta track): the `grind`
-/// normalizer's pre and post simp theorems, registered once (`init_grind_norm`).
+/// normalizer's pre and post theorems, registered once (`init_grind_norm`) in `normExt` and
+/// `normSymExt`, with the `Sym.simp` normalizer's `Nat.not_le_eq`/`Int.not_le_eq` rewrite rules
+/// (the legacy `pushNot` simproc uses them only as proofs) and the declarations
+/// `getNormTheorems` unfolds.
 #[lean_obj::lean_export("Lean.Meta.Grind.registerNormTheorems", boxed)]
 pub fn register_norm_theorems(
     m: &mut MetaM<'_>,
     pre_decl_names: &lean_obj::LArray<Name>,
     post_decl_names: &lean_obj::LArray<Name>,
 ) -> Res<()> {
+    use lean_obj::Value as _;
+    use lean_types::lean::meta::tactic::grind::attr::{NormSymEntry, NormSymEntryApi as _};
     use lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheoremsApi as _;
     let norm_ext = crate::lean_globals::lean::meta::tactic::grind::attr::NORM_EXT.get();
     let thms =
@@ -701,19 +706,39 @@ pub fn register_norm_theorems(
             crate::m!("`grind` normalization theorems have already been initialized"),
         );
     }
-    let prio = || lean_obj::Nat::small(1000);
+    let global = || lean_types::lean::attributes::AttributeKind::from_repr(0);
     for (names, post) in [(pre_decl_names, false), (post_decl_names, true)] {
         for decl_name in names.iter() {
-            crate::simp::simp_theorems::exports::meta_add_simp_theorem(
+            crate::grind::attr::add_norm_theorem(
                 m,
-                norm_ext.clone(),
                 decl_name.clone(),
                 post,
                 false,
-                lean_types::lean::attributes::AttributeKind::from_repr(0), // `.global`
-                prio(),
+                global(),
+                lean_obj::Nat::small(1000),
             )?;
         }
+    }
+    let norm_sym_ext = crate::lean_globals::lean::meta::tactic::grind::attr::NORM_SYM_EXT
+        .get()
+        .clone();
+    for decl_name in [NAT_NOT_LE_EQ.get(), INT_NOT_LE_EQ.get()] {
+        let thm = crate::sym::simp::theorems::mk_theorem_from_decl(m, decl_name)?;
+        crate::grind::handles::scoped_env_extension_add(
+            m,
+            &norm_sym_ext,
+            NormSymEntry::pre(thm).into_obj(),
+            global(),
+        )?;
+    }
+    for decl_name in [
+        UNFOLD_GE.get(),
+        UNFOLD_GT.get(),
+        UNFOLD_NAT_CAST.get(),
+        UNFOLD_BOOL_XOR.get(),
+        UNFOLD_NE.get(),
+    ] {
+        crate::grind::attr::add_norm_sym_decl_to_unfold(m, decl_name.clone(), global())?;
     }
     Ok(())
 }

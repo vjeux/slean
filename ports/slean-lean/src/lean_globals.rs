@@ -16,6 +16,8 @@ pub mod lean {
             pub static ATTRIBUTE_MAP_REF: lean_obj::Obj = "l_Lean_attributeMapRef";
             /// `Lean.attributeExtension`
             pub static ATTRIBUTE_EXTENSION: lean_types::lean::environment::PersistentEnvExtension<lean_types::lean::attributes::AttributeExtensionOLeanEntry, lean_types::Prod<lean_types::lean::attributes::AttributeExtensionOLeanEntry, lean_types::lean::attributes::AttributeImpl>, lean_types::lean::attributes::AttributeExtensionState> = "l_Lean_attributeExtension";
+            /// `Lean.automationAttrsRef`
+            pub static AUTOMATION_ATTRS_REF: lean_obj::Obj = "l_Lean_automationAttrsRef";
             /// `Lean.attributeImplBuilderTableRef`
             pub static ATTRIBUTE_IMPL_BUILDER_TABLE_REF: lean_obj::Obj = "l_Lean_attributeImplBuilderTableRef";
         }
@@ -2461,6 +2463,8 @@ pub mod lean {
                         pub static GRIND_EXT: lean_obj::Obj = "l_Lean_Meta_Grind_grindExt";
                         /// `Lean.Meta.Grind.normExt`
                         pub static NORM_EXT: lean_obj::Obj = "l_Lean_Meta_Grind_normExt";
+                        /// `Lean.Meta.Grind.normSymExt`
+                        pub static NORM_SYM_EXT: lean_obj::Obj = "l_Lean_Meta_Grind_normSymExt";
                         /// `Lean.Meta.Grind.extensionMapRef`
                         pub static EXTENSION_MAP_REF: lean_obj::Obj = "l_Lean_Meta_Grind_extensionMapRef";
                         /// `Lean.Meta.Grind.liaExt`

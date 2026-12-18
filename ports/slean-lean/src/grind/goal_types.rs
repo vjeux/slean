@@ -851,6 +851,23 @@ pub fn push_eq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr) -> Res<()> 
     push_eq_core(g, lhs, rhs, proof, false)
 }
 
+/// `pushInternalizeRhsAddEq lhs rhs proof generation`: `rhs` internalized with `generation` and the
+/// equality `lhs = rhs` added when the queue is processed (when no application is in progress).
+#[lean_obj::lean_export("Lean.Meta.Grind.pushInternalizeRhsAddEq", boxed)]
+pub fn push_internalize_rhs_add_eq(
+    g: &mut GoalM<'_>,
+    lhs: Expr,
+    rhs: Expr,
+    proof: Expr,
+    generation: Nat,
+) -> Res<()> {
+    push_to_process(
+        g,
+        ToProcessElement::internalize_rhs_add_eq(lhs, rhs, proof, generation),
+    );
+    Ok(())
+}
+
 /// `pushHEq lhs rhs proof`.
 #[lean_obj::lean_export("Lean.Meta.Grind.pushHEq", boxed, red_arg(x0, x1, x2, x3 borrowed, x5 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
 pub fn push_heq(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr) -> Res<()> {

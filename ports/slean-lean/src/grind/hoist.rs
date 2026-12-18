@@ -59,7 +59,7 @@ fn grind_state(m: &mut GrindM<'_>) -> GrindState {
 }
 
 /// `modifyThe Grind.State f` from a `GrindM` handle.
-fn modify_grind_state(m: &mut GrindM<'_>, f: impl FnOnce(GrindState) -> GrindState) {
+pub(crate) fn modify_grind_state(m: &mut GrindM<'_>, f: impl FnOnce(GrindState) -> GrindState) {
     m.inner_mut().state().update(f);
 }
 
@@ -346,6 +346,11 @@ fn proof_info_union(a: &ProofInfo, b: &ProofInfo) -> ProofInfo {
         a.has_sorry() || b.has_sorry(),
         a.has_unassigned() || b.has_unassigned(),
     )
+}
+
+/// `s.contains x` of an `FVarIdSet`.
+pub(crate) fn fvar_set_contains(s: &FVarIdSet, x: &FVarId) -> bool {
+    s.contains(fvar_cmp, x)
 }
 
 /// `s.union t` of `FVarIdSet`s.
