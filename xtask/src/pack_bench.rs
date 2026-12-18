@@ -469,6 +469,12 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         .map_err(|e| format!("{}: {e}", slean_tc.display()))?;
     let _ = std::fs::remove_file(pack_tc.join("bin/lean"));
     std::fs::copy(&bin, pack_tc.join("bin/lean")).map_err(|e| e.to_string())?;
+    // Its Lake (scenario 8): the same multi-call binary under the name `lake`.
+    let lake = pack_tc.join("bin/lake");
+    if std::fs::symlink_metadata(&lake).is_err() {
+        crate::util::symlink_any(std::path::Path::new("lean"), &lake)
+            .map_err(|e| format!("{}: {e}", lake.display()))?;
+    }
     for (n, lib) in &libs {
         let dest = pack_libs.join(n);
         let pkg = dest.join(format!("{n}.package.slean"));
@@ -694,7 +700,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         table.push_str(&scenario_6(&configs));
     }
     if want("8") {
-        table.push_str(&scenario_8(&work, &row, &packages, runs)?);
+        table.push_str(&scenario_8(&work, &row, &packages, &pack_libs, runs)?);
     }
     if want("9") {
         table.push_str(&scenario_9(&work, &row, runs)?);
@@ -1299,13 +1305,38 @@ fn lake_of(c: &Config) -> PathBuf {
 /// library whose module imports Mathlib, its packages a copy (reflinked) of the benchmark's own,
 /// built once; then a no-op `lake build` (every module's trace checked), and a rebuild after an
 /// edit of the one module (its import and its elaboration again). One project per
-/// configuration, so that no configuration's traces are another's.
+/// configuration, so that no configuration's traces are another's. A pack configuration's
+/// packages also hold their package packs (`<pkg>.package.slean` in each library directory,
+/// which `lean` reads before the module files beside them, spec 017 FR54), its Lean core is
+/// `core.slean`, and its project's module is written as a module pack (`slean-writer=pack`):
+/// Lake's traces are the packages' own, every module the build imports read from packs.
 fn scenario_8(
     work: &Path,
     row: &dyn Fn(&str, &dyn Fn(&Config) -> Result<Run, String>) -> String,
     packages: &Path,
+    pack_libs: &Path,
     runs: usize,
 ) -> Result<String, String> {
+    // A pack configuration's environment: its module packs written by `lean -o`, beside the
+    // fork server's switch when it has one.
+    let env = |c: &Config| -> Vec<(String, String)> {
+        if !c.name.starts_with("pack") {
+            return c.env.clone();
+        }
+        let tune = if served(c) {
+            "fork-server=on,slean-writer=pack"
+        } else {
+            "slean-writer=pack"
+        };
+        let mut e: Vec<(String, String)> = c
+            .env
+            .iter()
+            .filter(|(k, _)| k != "SLEAN_TUNE")
+            .cloned()
+            .collect();
+        e.push(("SLEAN_TUNE".into(), tune.into()));
+        e
+    };
     let manifest = packages
         .parent()
         .and_then(|lake| lake.parent())
@@ -1334,6 +1365,25 @@ fn scenario_8(
         if !st.success() {
             return Err(format!("copying {}: {st}", packages.display()));
         }
+        if c.name.starts_with("pack") {
+            for e in
+                std::fs::read_dir(pack_libs).map_err(|e| format!("{}: {e}", pack_libs.display()))?
+            {
+                let n = e.map_err(|e| e.to_string())?.file_name();
+                let n = n.to_string_lossy();
+                let pkg = pack_libs.join(&*n).join(format!("{n}.package.slean"));
+                let lib = p
+                    .join(".lake/packages")
+                    .join(&*n)
+                    .join(".lake/build/lib/lean");
+                if pkg.is_file() && lib.is_dir() {
+                    let to = lib.join(format!("{n}.package.slean"));
+                    if std::fs::hard_link(&pkg, &to).is_err() {
+                        std::fs::copy(&pkg, &to).map_err(|e| format!("{}: {e}", to.display()))?;
+                    }
+                }
+            }
+        }
         // The workspace's manifest, its root package renamed (the packages' entries as they are).
         let text = std::fs::read_to_string(&manifest).map_err(|e| e.to_string())?;
         let mut m: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
@@ -1354,7 +1404,7 @@ fn scenario_8(
         std::fs::write(p.join("Bench/Basic.lean"), basic(0)).map_err(|e| e.to_string())?;
         // The one module built once (Mathlib's modules are up to date), within the time limit:
         // a toolchain that would rebuild the packages cannot run this scenario.
-        measure_program(c.name, &lake_of(c), &p, &["build".into()], &c.env).map_err(|e| {
+        measure_program(c.name, &lake_of(c), &p, &["build".into()], &env(c)).map_err(|e| {
             println!("8. {}'s first build failed:\n{e}", c.name);
             format!("its first build: {}", e.lines().next().unwrap_or_default())
         })?;
@@ -1368,26 +1418,20 @@ fn scenario_8(
     let no_op = row(
         "8. no-op `lake build` (a project requiring Mathlib)",
         &|c| {
-            if c.name.starts_with("pack") {
-                return Err("Lake reads no module packs yet".into());
-            }
             let p = project(c)?;
             median_of(runs, &|| {
-                measure_program(c.name, &lake_of(c), &p, &["build".into()], &c.env)
+                measure_program(c.name, &lake_of(c), &p, &["build".into()], &env(c))
             })
         },
     );
     let edit = row("8. `lake build` after a 1-file edit", &|c| {
-        if c.name.starts_with("pack") {
-            return Err("Lake reads no module packs yet".into());
-        }
         let p = project(c)?;
         let k = std::cell::Cell::new(0usize);
         let r = median_of(runs, &|| {
             k.set(k.get() + 1);
             std::fs::write(p.join("Bench/Basic.lean"), basic(k.get()))
                 .map_err(|e| e.to_string())?;
-            measure_program(c.name, &lake_of(c), &p, &["build".into()], &c.env)
+            measure_program(c.name, &lake_of(c), &p, &["build".into()], &env(c))
         });
         let _ = std::fs::write(p.join("Bench/Basic.lean"), basic(0));
         r
