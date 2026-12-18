@@ -181,9 +181,11 @@ pub(crate) fn from_exports(
                     .unwrap_or_default())
             };
             for k in ["forward", "aliases"] {
-                if !list(k)?.trim().is_empty() {
+                let items = list(k)?;
+                if !items.trim().is_empty() {
                     return Err(format!(
-                        "{module}: `{k}` is not empty (a pure-Rust module forwards and aliases nothing)"
+                        "{module}: `{k}` is not empty (a pure-Rust module forwards and aliases nothing): {}",
+                        items.split_whitespace().collect::<Vec<_>>().join(" ")
                     ));
                 }
             }
