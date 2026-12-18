@@ -63,7 +63,7 @@ generated glue in the tree.
 | FR9 | `fields_take_lean_s_places`; `lean_base_message_layout`; `lean_trace_data_layout`; `lean_serial_message_layout` | unit |
 | FR10 | `lean_message_severity_indices`; `lean_trace_result_indices`; `lean_message_data_layout`; `inductive_constructors_and_views` | unit |
 | FR11 | `review: lean_struct expands update_<field> to make_mut, take, f, set; no test calls one yet` | review |
-| FR12 | `an_enumeration_s_instances_export_as_abi_gen_wrote_them`; `an_inductive_s_eliminators_apply_the_continuation_to_its_fields`; `overrides_and_parametric_types`; `a_via_value_uses_the_innermost_instance_in_scope`; `oracle lean-tests` | unit, integration |
+| FR12 | `an_enumeration_s_instances_export_as_abi_gen_wrote_them`; `derived_scoped_env_extension_default_has_v4_37_s_descriptor` (slean-lean tests/unit: a derived default in the target release's layout); `an_inductive_s_eliminators_apply_the_continuation_to_its_fields`; `overrides_and_parametric_types`; `a_via_value_uses_the_innermost_instance_in_scope`; `oracle lean-tests` | unit, integration |
 | FR13 | `a_configuration_s_fields_give_its_encoders_and_decoder`; `a_lake_configuration_s_functions_and_their_declarations`; `an_exported_configuration_s_functions_carry_their_declarations`; `oracle lean-tests` | unit, integration |
 | FR14 | `a_configuration_s_fields_give_its_encoders_and_decoder`; `oracle lean-tests` | unit, integration |
 | FR15 | `object_views_of_one_ownership_agree`; `a_borrow_the_ir_does_not_have_is_refused`; `xtask abi-verify`; `xtask submit` | unit, integration |
