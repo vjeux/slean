@@ -15,9 +15,13 @@
 //! the command, its children included; RSS from `wait4`), and the disk each configuration holds.
 //! A scenario a configuration cannot run is printed as "n/a" with the reason, never left out.
 
+use crate::lsp_replay::Lsp;
+use crate::repl_serve_mem::{process_mem, process_tree};
+use serde_json::json;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 pub const USAGE: &str =
     "  pack-bench --mathlib DIR [--runs N] [--work DIR] [--only 1,...,10] [--configs stock,...]
@@ -1036,7 +1040,7 @@ fn scenario_5(
 }
 
 /// Scenario 6 (perf-db): the language server with five files open that `import Mathlib` (five
-/// editor tabs; `ide-mem`'s measure, spec 042): the time until every file's `#check` answered,
+/// editor tabs; `ide_measure`, spec 042): the time until every file's `#check` answered,
 /// and then the memory of the server and its workers (Pss and Rss summed over its processes).
 fn scenario_6(configs: &[Config]) -> String {
     let cells: Vec<String> = configs
@@ -1055,8 +1059,8 @@ fn scenario_6(configs: &[Config]) -> String {
             let mut env = vec![("LEAN_PATH".to_string(), lp)];
             env.extend(c.env.iter().cloned());
             // Warm: one session first (the caches a first import fills, filled).
-            let _ = crate::ide_mem::measure(&c.lean, &env, 5, "import Mathlib", None, false);
-            match crate::ide_mem::measure(&c.lean, &env, 5, "import Mathlib", None, false) {
+            let _ = ide_measure(&c.lean, &env, 5, "import Mathlib", None, false);
+            match ide_measure(&c.lean, &env, 5, "import Mathlib", None, false) {
                 Ok(m) => format!(
                     "ready {:.1} s, Pss {} MiB, Rss {} MiB, {} processes",
                     m.ready_s,
@@ -1153,7 +1157,7 @@ fn eight_at_once(c: &Config, d: &Path, files: &[String]) -> Result<Run, String> 
 }
 
 /// Scenario 9 (perf-db): one process checking many proofs: a file with `import Mathlib` and 100
-/// short theorems (`repl bench`'s, spec 034 FR6, each under 100 / 60 names), elaborated by one
+/// short theorems (`THEOREMS`, each under 100 / 60 names), elaborated by one
 /// `lean`: what a prover harness's batch costs (the import once, then the checks); warm, the
 /// median of the rounds after a warm-up.
 fn scenario_9(
@@ -1164,7 +1168,7 @@ fn scenario_9(
     let d = work.join("s9");
     std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
     let mut text = String::from("import Mathlib\n\n");
-    let theorems = crate::repl_bench::THEOREMS;
+    let theorems = THEOREMS;
     for i in 0..100 {
         let t = theorems[i % theorems.len()];
         // `theorem tNN ...` under a name of its own
@@ -1399,3 +1403,225 @@ fn scenario_8(
 /// in batch elaboration), so that a warm round checks its proofs again rather than finding them
 /// cached; stock Lean has no such cache and ignores it.
 const NO_PROOF_CACHE: &[(&str, &str)] = &[("SLEAN_PROOF_CACHE", "0")];
+
+// The language server's memory with K files open (formerly `xtask ide-mem`) and the short
+// theorems scenario 9 checks (formerly `xtask repl bench`'s): benchmarks of the whole toolchain
+// now live in vjeux/lean-bench (its lsp-open-mathlib and repl-mathlib).
+
+/// The theorems of the `theorems` workloads: short goals across Mathlib's usual tactics.
+const THEOREMS: &[&str] = &[
+    "theorem t01 (a b : ℕ) : a + b = b + a := by omega",
+    "theorem t02 (a b c : ℕ) : a * (b + c) = a * b + a * c := by ring",
+    "theorem t03 (x : ℝ) (h : 0 < x) : 0 < x ^ 2 := by positivity",
+    "theorem t04 (x y : ℝ) (h : x < y) : x < y + 1 := by linarith",
+    "theorem t05 : (2 : ℝ) + 2 = 4 := by norm_num",
+    "theorem t06 (n : ℕ) (h : n % 2 = 1) : n ≠ 0 := by omega",
+    "theorem t07 (x : ℝ) : x ^ 2 - 2 * x + 1 ≥ 0 := by nlinarith [sq_nonneg (x - 1)]",
+    "theorem t08 (s t : Set ℕ) : s ∩ t ⊆ s := Set.inter_subset_left",
+    "theorem t09 (l : List ℕ) : (l ++ []).length = l.length := by simp",
+    "theorem t10 (p q : Prop) (hp : p) (hq : q) : p ∧ q := ⟨hp, hq⟩",
+    "theorem t11 (a b : ℤ) (h : a = b) : a + 1 = b + 1 := by rw [h]",
+    "theorem t12 : Nat.Prime 97 := by norm_num",
+    "theorem t13 (x : ℝ) (hx : 2 ≤ x) : 4 ≤ x ^ 2 := by nlinarith",
+    "theorem t14 (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : 0 ≤ a * b := mul_nonneg ha hb",
+    "theorem t15 (f : ℕ → ℕ) (hf : ∀ n, f n = n + 1) : f 3 = 4 := by simp [hf]",
+    "theorem t16 : (Finset.range 10).sum id = 45 := by decide",
+    "theorem t17 (a : ℤ) : a ^ 2 ≥ 0 := by positivity",
+    "theorem t18 (x y : ℝ) (h₁ : x + y = 10) (h₂ : x - y = 2) : x = 6 := by linarith",
+    "theorem t19 (n : ℕ) : n * 2 % 2 = 0 := by omega",
+    "theorem t20 (a b : ℚ) (h : a < b) : (a + b) / 2 < b := by linarith",
+    "theorem t21 (x : ℝ) (h : x ^ 2 = 4) (hx : 0 < x) : x = 2 := by nlinarith [sq_nonneg (x - 2), sq_nonneg (x + 2)]",
+    "theorem t22 (a b c : ℝ) : a * b * c = c * b * a := by ring",
+    "theorem t23 (z : ℂ) : z + 0 = z := by simp",
+    "theorem t24 (n : ℕ) (hn : 0 < n) : 1 ≤ n := hn",
+    "theorem t25 (x : ℝ) : Real.cos x ^ 2 + Real.sin x ^ 2 = 1 := Real.cos_sq_add_sin_sq x",
+    "theorem t26 (a b : ℕ) (h : a ≤ b) : a < b + 1 := by omega",
+    "theorem t27 (x : ℝ) (h : 0 ≤ x) : Real.sqrt (x ^ 2) = x := Real.sqrt_sq h",
+    "theorem t28 (l : List ℕ) : l.reverse.reverse = l := by simp",
+    "theorem t29 (p : Prop) : p ∨ ¬p := em p",
+    "theorem t30 (a b : ℝ) (hab : a < b) : ¬ (b < a) := by linarith",
+    "theorem t31 (x : ℝ) (hx : 0 < x) : x / x = 1 := div_self (ne_of_gt hx)",
+    "theorem t32 (m n : ℕ) (h : m ∣ n) (hn : n ∣ m) : m = n := Nat.dvd_antisymm h hn",
+    "theorem t33 (a b : ℤ) : (a + b) ^ 2 = a ^ 2 + 2 * a * b + b ^ 2 := by ring",
+    "theorem t34 (s : Finset ℕ) (h : s = {1, 2, 3}) : s.card = 3 := by subst h; rfl",
+    "theorem t35 (x y : ℝ) (hx : 0 < x) (hy : 0 < y) : 0 < x * y + x := by positivity",
+    "theorem t36 : (7 : ℤ) ∣ 49 := by norm_num",
+    "theorem t37 (n : ℕ) : (n + 1).factorial = (n + 1) * n.factorial := Nat.factorial_succ n",
+    "theorem t38 (a b : ℕ) (h₁ : a + b = 7) (h₂ : a = 3) : b = 4 := by omega",
+    "theorem t39 (x : ℝ) (h : 3 * x + 2 = 11) : x = 3 := by linarith",
+    "theorem t40 (f : ℝ → ℝ) (hf : ∀ x, f x = 2 * x) : f 5 = 10 := by rw [hf]; norm_num",
+    "theorem t41 (A B : Set ℕ) (h : A ⊆ B) (x : ℕ) (hx : x ∈ A) : x ∈ B := h hx",
+    "theorem t42 (a : ℝ) (h : a ^ 2 = 0) : a = 0 := by nlinarith [sq_nonneg a]",
+    "theorem t43 (n : ℕ) (h : 3 ≤ n) : 9 ≤ n ^ 2 := by nlinarith",
+    "theorem t44 (a b : ℝ) (h : a = 2 * b) (hb : b = 3) : a = 6 := by subst hb; linarith",
+    "theorem t45 (q : ℚ) (h : 2 * q = 1) : q = 1 / 2 := by linarith",
+    "theorem t46 : Real.sqrt 4 = 2 := by rw [show (4 : ℝ) = 2 ^ 2 by norm_num]; exact Real.sqrt_sq (by norm_num)",
+    "theorem t47 (x : ℕ) (h : x + 3 = 5) : x = 2 := by omega",
+    "theorem t48 (a b c : ℝ) (h₁ : a < b) (h₂ : b < c) : a < c := lt_trans h₁ h₂",
+    "theorem t49 (s : Set ℝ) (hs : s = Set.Icc 0 1) : (1 / 2 : ℝ) ∈ s := by subst hs; constructor <;> norm_num",
+    "theorem t50 (n : ℕ) : ∑ i ∈ Finset.range n, (2 * i + 1) = n ^ 2 := by induction n with | zero => simp | succ k ih => rw [Finset.sum_range_succ, ih]; ring",
+    "theorem t51 (x y : ℤ) (h : x - y = 3) (h' : x + y = 7) : x = 5 := by omega",
+    "theorem t52 (a : ℝ) (ha : 1 < a) : 0 < Real.log a := Real.log_pos ha",
+    "theorem t53 (x : ℝ) : |x| ≥ 0 := abs_nonneg x",
+    "theorem t54 (a b : ℝ) (h : |a - b| < 1) : a < b + 1 := by linarith [le_abs_self (a - b)]",
+    "theorem t55 (n : ℕ) (hn : n % 4 = 3) : n % 2 = 1 := by omega",
+    "theorem t56 (z : ℂ) (h : z = 1 + Complex.I) : z.re = 1 := by subst h; simp",
+    "theorem t57 (x : ℝ) (hx : 0 < x) : Real.exp (Real.log x) = x := Real.exp_log hx",
+    "theorem t58 (a b : ℕ) : Nat.gcd a b ∣ a := Nat.gcd_dvd_left a b",
+    "theorem t59 (p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r := fun hp => hqr (hpq hp)",
+    "theorem t60 (x : ℝ) (h₀ : x ≠ 0) : x ^ 2 > 0 := by positivity",
+];
+
+/// What [`measure`] found: the time until every file's `#check` answered, the processes then,
+/// and their memory (KiB).
+struct IdeMem {
+    ready_s: f64,
+    processes: usize,
+    pss_kib: u64,
+    rss_kib: u64,
+}
+
+/// The language server `bin` (its environment `env`: `LEAN_PATH`, ...) with `files` files open
+/// that each import `header`, measured once every file's `#check` answered.
+fn ide_measure(
+    bin: &std::path::Path,
+    env: &[(String, String)],
+    files: usize,
+    header: &str,
+    stagger: Option<u64>,
+    verbose: bool,
+) -> Result<IdeMem, String> {
+    let dir = std::env::temp_dir().join(format!("slean-ide-mem-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let log = dir.join("server.log");
+    let mut lsp = Lsp::start(bin, &[], &dir, env, Some(&log))?;
+    let timeout = Duration::from_secs(600);
+    lsp.initialize(&dir, timeout)?;
+    let start = Instant::now();
+    let mut uris = BTreeSet::new();
+    let mut done = BTreeSet::new();
+    for i in 0..files {
+        // `--stagger S`: the first file alone, then the others S seconds after its #check answered
+        // (the zygote imports a header after the first worker did; spec 042 FR2).
+        if i == 1
+            && let Some(s) = stagger
+        {
+            wait_checked(
+                &mut lsp,
+                &uris,
+                &mut done,
+                Instant::now() + timeout,
+                verbose,
+            )?;
+            std::thread::sleep(Duration::from_secs(s));
+        }
+        let path = dir.join(format!("F{i}.lean"));
+        let text = format!("{header}\n#check ({i} : Nat)\n");
+        std::fs::write(&path, &text).map_err(|e| format!("{}: {e}", path.display()))?;
+        let uri = format!("file://{}", path.display());
+        lsp.notify(
+            "textDocument/didOpen",
+            json!({"textDocument": {"uri": uri, "languageId": "lean4", "version": 1, "text": text}}),
+        )?;
+        uris.insert(uri);
+    }
+    // Every file's `#check` answered: its header imported and its command elaborated.
+    wait_checked(
+        &mut lsp,
+        &uris,
+        &mut done,
+        Instant::now() + timeout,
+        verbose,
+    )?;
+    let ready = start.elapsed();
+    // Let the workers' background tasks settle before measuring.
+    std::thread::sleep(Duration::from_secs(3));
+    let server = lsp.pid();
+    let tree = process_tree(server);
+    let (mut pss, mut rss) = (0u64, 0u64);
+    let mut kinds: std::collections::BTreeMap<&str, (usize, u64, u64)> = Default::default();
+    for &p in &tree {
+        let m = process_mem(p);
+        pss += m.pss;
+        rss += m.rss;
+        let cmdline = std::fs::read(format!("/proc/{p}/cmdline")).unwrap_or_default();
+        let has = |a: &[u8]| cmdline.split(|&b| b == 0).any(|x| x == a);
+        let kind = if p == lsp.pid() {
+            "server"
+        } else if has(b"--slean-worker-zygote") {
+            "zygote"
+        } else if has(b"--worker") {
+            "worker or shim"
+        } else {
+            "forked worker"
+        };
+        if verbose {
+            println!(
+                "  pid {p} {kind}: Pss {} MiB, private {} MiB",
+                m.pss / 1024,
+                m.private / 1024
+            );
+        }
+        let e = kinds.entry(kind).or_default();
+        e.0 += 1;
+        e.1 += m.pss;
+        e.2 += m.private;
+    }
+    for (k, (n, p, private)) in &kinds {
+        println!(
+            "  {k}: {n} process(es), Pss {} MiB, private {} MiB",
+            p / 1024,
+            private / 1024
+        );
+    }
+    println!(
+        "ide-mem: {files} files ({header:?}), {} processes, ready in {:.1} s: Pss {} MiB, Rss {} MiB",
+        tree.len(),
+        ready.as_secs_f64(),
+        pss / 1024,
+        rss / 1024,
+    );
+    let _ = lsp.shutdown(Duration::from_secs(30));
+    let _ = std::fs::remove_dir_all(&dir);
+    Ok(IdeMem {
+        ready_s: ready.as_secs_f64(),
+        processes: tree.len(),
+        pss_kib: pss,
+        rss_kib: rss,
+    })
+}
+
+/// Reads the server's messages until every file of `uris` not in `done` had its `#check`
+/// answered (an information diagnostic), adding them to `done`; an error diagnostic is an error.
+fn wait_checked(
+    lsp: &mut Lsp,
+    uris: &BTreeSet<String>,
+    done: &mut BTreeSet<String>,
+    deadline: Instant,
+    verbose: bool,
+) -> Result<(), String> {
+    while done.len() < uris.len() {
+        let v = lsp.next(deadline)?;
+        if verbose {
+            eprintln!(
+                "ide-mem: {}",
+                v.to_string().chars().take(300).collect::<String>()
+            );
+        }
+        if v["method"] == "textDocument/publishDiagnostics" {
+            let uri = v["params"]["uri"].as_str().unwrap_or_default().to_string();
+            let diags = v["params"]["diagnostics"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default();
+            if let Some(e) = diags.iter().find(|d| d["severity"] == 1) {
+                return Err(format!("{uri}: {}", e["message"]));
+            }
+            if diags.iter().any(|d| d["severity"] == 3) && uris.contains(&uri) {
+                done.insert(uri);
+            }
+        }
+    }
+    Ok(())
+}

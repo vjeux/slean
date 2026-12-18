@@ -508,7 +508,7 @@ fn curl_command(curl: &Path, url: &str) -> Command {
 
 /// The body of `url` (https or file; http to this machine, [`protocols`]) fetched with the system's
 /// curl (DEC-2), retrying 3 times, within `max_time` seconds when given: for the pages and small
-/// files slean's tools read (xtask's corpus census, its Kimina datasets), not for archives, which
+/// files slean's tools read (xtask's corpus census), not for archives, which
 /// [`curl`] writes to disk.
 pub fn curl_get(curl: &Path, url: &str, max_time: Option<u32>) -> Result<Vec<u8>, String> {
     let mut cmd = curl_command(curl, url);

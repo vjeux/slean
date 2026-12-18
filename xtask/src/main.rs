@@ -3,7 +3,6 @@
 mod abi;
 mod abi_gen;
 mod batch_check;
-mod bench_summary;
 mod builtin_attrs;
 mod byname;
 mod c_scan;
@@ -25,15 +24,12 @@ mod glue_symbols;
 mod grammar_gen;
 mod grammar_gen_init;
 mod grammar_gen_pp;
-mod ide_mem;
 mod ide_smoke;
 mod images_aot_check;
 mod ir;
 mod ir_skeleton;
 mod kbench;
-mod kimina;
 mod lake_archive_check;
-mod lake_bench;
 mod lake_cdn_check;
 mod lake_custom_check;
 mod lake_precompile_check;
@@ -67,7 +63,6 @@ mod push;
 mod record_report;
 mod release;
 mod release_src;
-mod repl_bench;
 mod repl_diff;
 mod repl_serve_mem;
 mod rt;
@@ -142,21 +137,17 @@ fn usage() -> String {
         module_ab::USAGE,
         lsp_replay::OPEN_USAGE,
         record_report::USAGE,
-        kimina::USAGE,
         pantograph::USAGE,
         lake_cdn_check::USAGE,
         lake_slean_check::USAGE,
-        lake_bench::USAGE,
         lake_precompile_check::USAGE,
         dead_code::USAGE,
         nightly::USAGE,
-        bench_summary::USAGE,
         specs::USAGE,
         sync_engines::USAGE,
         snapshot::USAGE,
         verify_batch::USAGE,
         repl_diff::USAGE,
-        repl_bench::USAGE,
         abi_gen::USAGE,
         kbench::USAGE,
         kbench::BUILD_USAGE,
@@ -224,18 +215,14 @@ fn main() {
         Some("module-ab") => module_ab::run_cmd(args),
         Some("lsp-open") => lsp_replay::open_cmd(args),
         Some("ide-smoke") => ide_smoke::run_cmd(args),
-        Some("ide-mem") => ide_mem::run_cmd(args),
         Some("record-report") => record_report::run_cmd(args),
-        Some("kimina") => kimina::run_cmd(args),
         Some("pantograph") => pantograph::run_cmd(args),
         Some("lake-cdn-check") => lake_cdn_check::run_cmd(args),
         Some("lake-custom-check") => lake_custom_check::run_cmd(args),
-        Some("lake-bench") => lake_bench::run_cmd(args),
         Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
         Some("dead-code") => dead_code::run_cmd(args),
         Some("nightly") => nightly::run(args),
-        Some("bench-summary") => bench_summary::run(args),
         Some("spec-check") => specs::run(args),
         Some("sync-engines") => sync_engines::run(args),
         Some("snapshot") => snapshot::run_cmd(args),

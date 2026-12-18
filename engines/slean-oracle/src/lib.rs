@@ -13,7 +13,6 @@
 
 #![forbid(unsafe_code)]
 
-pub mod bench;
 pub mod cache;
 pub mod corpora;
 pub mod corpus;

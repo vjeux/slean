@@ -24,8 +24,8 @@ Lean's language server (`lean --server`, the watchdog) runs one process per open
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | `xtask ide-smoke` (its editor session's workers forked from the zygote: diagnostics, edits, hover, definition, completion, cancellation, the worker's memory, didClose ending it); `xtask ide-mem` (K open files importing one header, the Pss and Rss of the server and every process under it, against stock Lean's, given as its lean); `worker_zygote_shim_needs_a_zygote` | integration, unit |
-| FR2 | `xtask ide-mem` (with --stagger: the workers opened after the first take its header from the zygote); `frozen_imports_are_keyed_by_the_arguments_values`; `xtask ide-smoke` (its env step "a smaller closure in the language server": a file importing only RefBase, opened after one importing RefDecl whose initialize pushes to RefBase's IO.Ref, finds it empty) | integration, unit |
+| FR1 | `xtask ide-smoke` (its editor session's workers forked from the zygote: diagnostics, edits, hover, definition, completion, cancellation, the worker's memory, didClose ending it); `worker_zygote_shim_needs_a_zygote` | integration, unit |
+| FR2 | `frozen_imports_are_keyed_by_the_arguments_values`; `xtask ide-smoke` (its env step "a smaller closure in the language server": a file importing only RefBase, opened after one importing RefDecl whose initialize pushes to RefBase's IO.Ref, finds it empty) | integration, unit |
 | FR3 | `xtask pack-bench` (scenario 6 on module packs: five files importing Mathlib, every module built once in the zygote, the workers forked after it sharing them) | integration |
 | FR4 | `xtask pack-bench` (the configurations with the fork server: the warm imports of Lean and of Mathlib, a reload, five files and 100 proof checks, each run forked from it) | integration |
 

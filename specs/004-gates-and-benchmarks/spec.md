@@ -52,11 +52,10 @@ totals computed from committed raw data.
 - **FR37 — The Lean crate does not wait for CaDiCaL.** slean-lean's library MUST NOT depend on slean-cadical (its integration tests may, as a dev-dependency, for the C entries of Lean's CaDiCaL bindings), whose C++ build (CaDiCaL at -O3, up to 56 s at `--jobs 3`) would otherwise run before slean-lean's compile in every build: `bv_decide`'s in-process search (spec 028 FR5) is slean-driver's, registered into slean-lean's port at startup (`external_in_process::set_search`); a binary without it (a test) runs the bundled `cadical` binary as Lean does.
 - **FR38 — Interleaved, best of N.** Configurations MUST be run interleaved per program, at least 3 times each, and the best run is reported.
 - **FR39 — Warm once, record faults.** Each toolchain's libraries MUST be read into memory once before timing starts. Major page faults MUST be recorded per run, and a run with major faults MUST NOT be reported as a program's time.
-- **FR40 — Proven engagement.** A configuration that relies on a fast path (native code, import images, the JIT) MUST show from its logs that the path engaged in every timed run. A program where it didn't MUST be reported as such, not counted.
 - **FR41 — Outputs checked.** Every benchmarked configuration of slean MUST pass the oracle's item-by-item comparison on the same programs, with the same binary and environment.
-- **FR42 — Totals from data.** Totals and ratios MUST be computed from the result files, never by hand.
+- **FR42 — Totals from data.** *(review)* Totals and ratios MUST be computed from the result files, never by hand.
 - **FR43 — Exclusions named.** *(review)* A program left out MUST be named, with the reason, wherever the results appear.
-- **FR44 — Results committed.** Results MUST be committed under `perf/` with the raw data (runner output, counts, logs), the binary's commit and the machine's description, without hostnames or home paths.
+- **FR44 — Results committed.** Results committed under `perf/` MUST carry no hostnames or home paths.
 - **FR45 — Experimental modes labelled.** *(review)* A configuration whose fast modes haven't passed spec 001 FR8 MUST be labelled experimental.
 - **FR46 — Alternating order.** A comparison of cycles or wall time between configurations MUST alternate their order from one round to the next (A, B, then B, A), and report the pairs of both orders: on a busy machine the later of two back-to-back runs tends to be the faster (an A/A comparison of one binary under two names, Dec 12, gave the second of each pair 1.3% fewer cycles in 4 of 5 pairs). Instruction counts are not affected.
 - **FR47 — Module A/B.** `cargo xtask module-ab` MUST compare configurations (a compiler, its extra flags and environment variables) on a project's modules, each compiled on its own as Lake compiles it (`-R ./.`, the project's options, `-o`/`-i`, its built imports on `LEAN_PATH`): every configuration compiles every module; each compared pair MUST agree on every module's exit code, messages and output files byte for byte (exit codes and messages only for another toolchain, whose files may differ in form), the first difference named; the timed rounds follow FR38, FR39 and FR46 (best of N without major page faults, the order reversed every other round). Import images are off unless a configuration turns them on: the oracle's process runner kills each job's process group once it exits, the background image saver included, so a new toolchain never got images while an older one used images saved outside it (Trigonometric.Basic read +6.8% instructions, +24% wall, for that alone). A flag or setting that changes outputs is reported as such, whatever its speed: `SLEAN_TUNE=whnf-memo-limited=1` (a switch since deleted) changed `.olean.private` in 4 of 143 Mathlib modules (Dec 15), and an A/A control (one configuration under two names) bounds the noise of its timings.
@@ -93,12 +92,11 @@ totals computed from committed raw data.
 | FR36 | `slean_ir_does_not_wait_for_the_lean_crate` (xtask prepush), `closures_set_the_factory_before_reading_it` (slean-ir src/interp.rs) | unit |
 | FR37 | `the_lean_crate_does_not_wait_for_cadical` (xtask prepush), `the_in_process_search_runs_once_registered` (slean-lean tests/unit) | unit |
 | FR38 | `xtask perf`; `rounds_interleave_the_sides_and_keep_the_best` | unit |
-| FR39 | `runs_with_major_faults_are_not_selected`; `summary_totals_equal_the_sum_of_the_selected_runs` | unit |
-| FR40 | `a_missing_engagement_log_marks_the_program_as_not_counting`; `xtask bench-summary` | unit |
+| FR39 | `runs_with_major_faults_are_not_selected` | unit |
 | FR41 | `oracle lean-bench` | integration |
-| FR42 | `summary_totals_equal_the_sum_of_the_selected_runs`; `xtask bench-summary` | unit |
+| FR42 | `review: vjeux/lean-bench (the benchmarks' home): its compare, matrix and table commands compute every total and ratio from the result files` | review |
 | FR43 | `review: published tables and images name excluded programs` | review |
-| FR44 | `perf_results_carry_raw_data_and_no_hostnames` | unit |
+| FR44 | `perf_results_have_no_hostnames_or_home_paths` | unit |
 | FR45 | `review: published results label experimental configurations` | review |
 | FR46 | `rounds_interleave_the_sides_and_keep_the_best`; `kbench_alternates_the_order_of_the_checkers` | unit |
 | FR47 | `module_ab_parses_configurations`; `module_ab_rounds_alternate_the_order`; `module_ab_shows_the_first_difference` (xtask's module_ab.rs) | unit |
@@ -130,10 +128,6 @@ The lander's share (vjeux, Dec 16 12:16 PT: every land in under two minutes, the
 ### DEC-8 — Best of N, faults excluded
 
 Lean's first Mathlib startup run read 16,365 pages from disk and took 57 s against 3.6 s warm. Best-of-N on a warmed, quiet machine with faults recorded measures the software, not the disk. Dec 8, 2026.
-
-### DEC-9 — What counts as a run with major faults
-
-A run with more than 100 major faults (`MAJOR_FAULTS_LIMIT`, about 400 KiB read from disk) is never selected. A few faults on freshly written build outputs cost microseconds and occur in most runs of lake-parallel, while the warm-up runs this rule exists for had thousands. `cargo xtask bench-summary` computes each results directory's summary from its runner files, logs and manifest. Dec 8, 2026.
 
 ### DEC-10 — The Riemann programs are excluded
 
