@@ -1,7 +1,8 @@
 # port-drift 4.36.0 -> 4.37.0 (spec 036 FR5), kernel-perf lane's ledger (Elab.PreDefinition,
-# Meta.ArgsPacker, Elab.Do, the core tactics of Meta.Tactic): the ported declarations whose Lean
-# source v4.37.0 changed that this lane accounted for, one `<decl>  # <how>` a line, sorted by
-# declaration: re-ported (the commit, and what changed), or checked to compute as before (why).
+# Meta.ArgsPacker, Elab.Do, the core tactics of Meta.Tactic and the Meta helpers they use): the
+# ported declarations whose Lean source v4.37.0 changed that this lane accounted for, one
+# `<decl>  # <how>` a line, sorted by declaration: re-ported (the commit, and what changed), or
+# checked to compute as before (why).
 Lean.Elab.Do.DoElemCont.mkBindUnlessPure  # re-ported in 1bbd70484 (a duplicable pure value replaces the bound variable: replaceFVarsM)
 Lean.Elab.Do.elabDoTry  # re-ported in 1bbd70484 (the finally block elaborated at its token, enterFinally given the sequence)
 Lean.Elab.Do.enterFinally  # re-ported in 1bbd70484 (takes the finally sequence)
@@ -30,7 +31,11 @@ Lean.Meta.ArgsPacker.curryProj  # computes as before: unchanged; unpackType's ba
 Lean.Meta.ArgsPacker.pack  # computes as before: unchanged; Mutual.pack re-ported in 32bc41e74
 Lean.Meta.ElimEmptyInductive.elim  # computes as before: unchanged; elimEmptyInductive only became public (c6a342220)
 Lean.Meta.Split.applyMatchSplitter  # re-ported in d829f891c (applyMatchSplitterCore with generalizeMatchPropDiscrs and generalizeMatchDiscrs)
+Lean.Meta.constructorApp'?  # re-ported in a737e9313 (a Nat offset of 0 falls through to the other recognizers)
 Lean.Meta.getConstUnfoldEqnFor?  # re-ported in dd435a302 (its rfl proof is Elab.Eqns.tryURefl's)
+Lean.Meta.isConstructorApp'?  # re-ported in a737e9313 (a Nat offset of 0 falls through to the other recognizers)
+Lean.Meta.kabstract  # re-ported in a737e9313 (the subterms whose traversal found no match are not visited again)
+Lean.Meta.mkGeneralizationForbiddenSet  # computes as before: CollectFVars.State.ofFVarSet forbidden is the { fvarSet := forbidden } it replaces
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.getEqnsFor?  # computes as before: v4.37 added its docstring; mkEqns re-ported in dd435a302
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.lhsDependsOn  # computes as before: v4.37 added its docstring
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.mkEqnProof  # re-ported in dd435a302 (reflOrProve, tryURefl unfolding the declaration)
@@ -42,3 +47,4 @@ _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.simpEqnType  # computes a
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.splitMatch?  # re-ported in dd435a302 (findMatchToSplit? candidates, Split.refineMatch, normalizeEqn)
 _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.unfoldLHS  # re-ported in dd435a302 (the unfolding theorem for nonrecursive definitions too)
 _private.Lean.Elab.PreDefinition.Structural.Main.0.Lean.Elab.Structural.elimMutualRecursion  # re-ported in dd435a302 (ensureNoRecFn on the _f values)
+_private.Lean.Meta.Eqns.0.Lean.Meta.getEqnsFor?Core  # computes as before: unchanged; alreadyGenerated? only became public (25f76153f)
