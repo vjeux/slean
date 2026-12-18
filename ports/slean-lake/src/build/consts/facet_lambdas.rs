@@ -878,6 +878,9 @@ fn opt_build_cache(
                 }
             }
         };
+        // A JobM run's state, on its error side when the fetch failed (Lake logs the failure; JobM's
+        // errors are log positions).
+        // not a Lean exception: a job state
         match fetched {
             Ok(s) => Obj::new_ctor(0, [Obj::boxed(1), s], 0).finish(),
             // `catch _ => updateAction .fetch; return false`.

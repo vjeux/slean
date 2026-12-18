@@ -803,9 +803,9 @@ pub(crate) fn save_artifact_in(
     set_read_only(file, !text && exe)?;
     if !slean_init::system::init::system::io::path_exists(&cache_file) {
         create_parent_dirs(cache_file.clone())?;
-        // not a Lean exception: the file's text (`Ok`) or its bytes. v4.37 writes the cache file
-        // atomically (`writeBinFileAtomicIfNew`, the cache cluster's port in `util::io`), the text's
-        // as its UTF-8 bytes.
+        // v4.37 writes the cache file atomically (`writeBinFileAtomicIfNew`, the cache cluster's port
+        // in `util::io`), the text's as its UTF-8 bytes.
+        // not a Lean exception: the file's text (`Ok`) or its bytes
         match &contents {
             Ok(normalized) => {
                 let bytes =

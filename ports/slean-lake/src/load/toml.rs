@@ -1618,6 +1618,7 @@ fn cache_service_map_decode_toml_o(v: Obj, es: Obj) -> Obj {
                 }
             }
         };
+        // not a Lean exception: a TOML decoding's result, its errors the decode errors
         match step {
             Ok((m, e)) => {
                 map = m;
