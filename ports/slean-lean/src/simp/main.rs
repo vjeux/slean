@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/Main.lean` (Copyright Microsoft Corporation,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Simp/Main.lean` (Copyright Microsoft Corporation,
 //! Apache 2.0) on SAFETY.md's safe API: the `simp` traversal (`@[export lean_simp]` `simpImpl`,
 //! `simpLoop`, `simpStep`, congruence, the reduction steps and the result cache).
 
@@ -675,14 +675,13 @@ pub fn simp_proj(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
         return Ok(result_of(e2));
     }
     let s = crate::data::vocab::expr::proj_expr_bang(e);
-    // v4.37 simplifies `s` first, and builds the motive only for a proof (type checking it visits
-    // `e`, and `simpProj` nests along projection chains; Lean/Meta/Tactic/Simp/Main.lean).
-    let early = Some(st::simp(m, s.clone())?);
-    if let Some(r) = &early {
-        if proof_of(r).is_none() {
-            return Ok(result_of(e.update_proj(r.expr().clone())));
-        }
-    }
+    let r = st::simp(m, s.clone())?;
+    let e_new = e.update_proj(r.expr().clone());
+    let Some(h) = proof_of(&r) else {
+        return Ok(result_of(e_new));
+    };
+    // The motive is only needed here. Type checking it visits `e`, and `simpProj` is nested along
+    // projection chains.
     let ts = m.meta_m().infer_type(s.clone())?;
     let motive =
         m.meta_m()
@@ -710,20 +709,9 @@ pub fn simp_proj(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
                 }
             })?;
     if let Some(motive) = motive {
-        let r = match early {
-            Some(r) => r,
-            None => st::simp(m, s)?,
-        };
-        let e_new = e.update_proj(r.expr().clone());
-        match proof_of(&r) {
-            None => Ok(result_of(e_new)),
-            Some(h) => {
-                let refl = crate::meta::app_builder::exports::mk_eq_refl(m.meta_m(), e.clone())?;
-                let h_new =
-                    crate::meta::app_builder::exports::mk_eq_nd_rec(m.meta_m(), motive, refl, h)?;
-                Ok(mk_result(e_new, Some(h_new), true))
-            }
-        }
+        let refl = crate::meta::app_builder::exports::mk_eq_refl(m.meta_m(), e.clone())?;
+        let h_new = crate::meta::app_builder::exports::mk_eq_nd_rec(m.meta_m(), motive, refl, h)?;
+        Ok(mk_result(e_new, Some(h_new), true))
     } else {
         Ok(result_of(st::dsimp(m, e.clone())?))
     }
@@ -863,7 +851,7 @@ pub fn simp_forall(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
         if crate::meta::infer_type::is_prop(m.meta_m(), &domain)? {
             // The domain is a proposition too: `forall_prop_domain_congr` if it simplifies.
             let rd = st::simp(m, domain.clone())?;
-            // v4.37 drops a proof of `p₁ = p₁`: its cast would survive inside proof arguments simp
+            // A proof of `p₁ = p₁` is dropped: its cast would survive inside proof arguments simp
             // does not visit, and `visitPostContinue` would loop.
             let rd = if slean_leanobj::expr_eq::expr_eqv(rd.expr(), &domain) {
                 result_of(domain.clone())

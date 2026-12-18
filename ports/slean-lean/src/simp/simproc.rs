@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/Simproc.lean` (Copyright Microsoft
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Simp/Simproc.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0) on SAFETY.md's safe API: running simprocs (`simprocCore`,
 //! `simprocArrayCore`, the user simproc steps and their `dsimp` forms).
 
@@ -1020,8 +1020,9 @@ pub fn entry_get_simproc_from_decl_impl(
     get_simproc_from_decl_impl(ctx.env(), ctx.opts(), &decl_name)
 }
 
-/// `Simprocs.add s declName post`: the procedure from the declaration (a builtin's registered one
-/// when that fails), under the declaration's keys.
+/// `Simprocs.add s declName post`: the procedure from the builtin table, else from the
+/// declaration, under the declaration's keys. A builtin simproc is missing from environments that
+/// do not import its module, so the table takes precedence.
 #[lean_obj::lean_export("Lean.Meta.Simp.Simprocs.add", boxed)]
 pub fn simprocs_add(
     c: &mut lean_types::monad::CoreM<'_>,
@@ -1032,52 +1033,28 @@ pub fn simprocs_add(
     use crate::core::rt::core_m::CoreOps as _;
     use lean_types::lean::meta::tactic::simp::simproc::BuiltinSimprocsApi;
     use slean_rt::containers::HashMapExt;
-    let env = c.env().clone();
-    let opts = c.ctx().to_cold().options().clone();
-    // v4.37 takes a builtin simproc from the builtin table first (a builtin simproc is missing
-    // from environments that do not import its module), then `getSimprocFromDecl`.
-    let builtin_first = builtin_simproc_decls_ref()
+    let builtin = builtin_simproc_decls_ref()
         .get()
         .procs()
         .get(&decl_name)
         .cloned();
-    // `getSimprocFromDecl` lifted from `ImportM` (`liftIOCore`: an IO error at the current ref).
-    let from_decl = match builtin_first {
-        Some(p) => Ok(p),
-        None => get_simproc_from_decl_impl(&env, &opts, &decl_name),
-    };
-    let proc = match from_decl {
-        Ok(p) => p,
-        Err(err) => {
-            if is_builtin_simproc(env.clone(), &decl_name) {
-                match builtin_simproc_decls_ref()
-                    .get()
-                    .procs()
-                    .get(&decl_name)
-                    .cloned()
-                {
-                    Some(p) => p,
-                    None => {
-                        return core_throw_error(
-                            c,
-                            m!(
-                                "Invalid `[simproc]` attribute: `",
-                                crate::data::vocab::message_format::of_const_name_port(
-                                    decl_name.clone(),
-                                    false
-                                ),
-                                "` is not a simproc"
-                            ),
-                        );
-                    }
+    let proc = match builtin {
+        Some(p) => p,
+        None => {
+            // `getSimprocFromDecl` lifted from `ImportM` (`liftIOCore`: an IO error at the current
+            // ref).
+            let env = c.env().clone();
+            let opts = c.ctx().to_cold().options().clone();
+            match get_simproc_from_decl_impl(&env, &opts, &decl_name) {
+                Ok(p) => p,
+                Err(err) => {
+                    use lean_types::init::data::format::basic::{Format, FormatApi};
+                    let r = c.ctx().r#ref().clone();
+                    let msg = crate::data::vocab::message::message_of_format(Format::text(
+                        slean_init::system::init::system::io_error::to_string(err),
+                    ));
+                    return Err(lean_types::lean::exception::Exception::error(r, msg));
                 }
-            } else {
-                use lean_types::init::data::format::basic::{Format, FormatApi};
-                let r = c.ctx().r#ref().clone();
-                let msg = crate::data::vocab::message::message_of_format(Format::text(
-                    slean_init::system::init::system::io_error::to_string(err),
-                ));
-                return Err(lean_types::lean::exception::Exception::error(r, msg));
             }
         }
     };

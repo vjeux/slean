@@ -585,7 +585,7 @@ fn has_overlap_hypothesis(e: &Expr) -> bool {
         ExprView::ForallE {
             binder_type, body, ..
         } => {
-            crate::simp::rewrite::exports::is_eqn_thm_hypothesis(binder_type.clone())
+            crate::simp::rewrite::exports::is_eqn_thm_hypothesis(binder_type)
                 || has_overlap_hypothesis(body)
         }
         _ => false,

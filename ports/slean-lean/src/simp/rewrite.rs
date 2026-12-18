@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/Rewrite.lean` (Copyright Microsoft
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Simp/Rewrite.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0) on SAFETY.md's safe API: rewriting with simp theorems (`rewrite?`,
 //! `tryTheorem?`, `tryTheoremCore`) and discharging their hypotheses (`synthesizeArgs`,
 //! `discharge?'`).
@@ -2174,12 +2174,10 @@ pub mod exports {
             m, &e,
         )?))
     }
-    /// `e` is borrowed by v4.37's compiled signature (as in `isEqnThmHypothesis`) and owned before.
-    #[lean_obj::lean_export("Lean.Meta.Simp.dischargeDefault?", monad = MetaSimpM, boxed, types(x0 = "lean_types::lean::expr::Expr"))]
-    pub fn discharge_default_q(m: &mut SimpM<'_>, e: impl std::borrow::Borrow<Expr>) -> Opt {
+    #[lean_obj::lean_export("Lean.Meta.Simp.dischargeDefault?", monad = MetaSimpM, boxed)]
+    pub fn discharge_default_q(m: &mut SimpM<'_>, e: &Expr) -> Opt {
         Ok(lean_types::Option::from_option(super::discharge_default_q(
-            m,
-            e.borrow(),
+            m, e,
         )?))
     }
     #[lean_obj::lean_export("Lean.Meta.Simp.dischargeRfl", monad = MetaSimpM, boxed)]
@@ -2188,13 +2186,9 @@ pub mod exports {
             m, &e,
         )?))
     }
-    #[lean_obj::lean_export(
-        "Lean.Meta.Simp.isEqnThmHypothesis",
-        boxed,
-        types(x0 = "lean_types::lean::expr::Expr")
-    )]
-    pub fn is_eqn_thm_hypothesis(e: impl std::borrow::Borrow<Expr>) -> bool {
-        super::is_eqn_thm_hypothesis(e.borrow())
+    #[lean_obj::lean_export("Lean.Meta.Simp.isEqnThmHypothesis", boxed)]
+    pub fn is_eqn_thm_hypothesis(e: &Expr) -> bool {
+        super::is_eqn_thm_hypothesis(e)
     }
 }
 

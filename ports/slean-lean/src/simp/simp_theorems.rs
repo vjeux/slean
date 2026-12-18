@@ -2450,7 +2450,7 @@ pub mod exports {
         super::simp_lemma_names_to_list(&s)
     }
     /// `SimpLemmaNames.fold f init s`.
-    #[lean_obj::lean_export("Lean.Meta.SimpLemmaNames.fold", erased = [0])]
+    #[lean_obj::lean_export("Lean.Meta.SimpLemmaNames.fold", erased = [0], red_arg(x1, x2, x3))]
     pub fn simp_lemma_names_fold(
         f: lean_obj::Obj,
         init: lean_obj::Obj,

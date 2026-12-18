@@ -217,10 +217,11 @@ pub mod exports {
     use super::*;
     use lean_obj::{LArray, Obj, Value};
 
+    // The literal tests borrow their argument; `isStringValue` and `isVal` (below) own it.
     macro_rules! preds {
         ($($(#[$f_lean:meta])* $f:ident),*) => {$(
-            $(#[$f_lean])* pub fn $f(e: Expr) -> bool {
-                super::$f(&e)
+            $(#[$f_lean])* pub fn $f(e: &Expr) -> bool {
+                super::$f(e)
             }
         )*};
     }
@@ -230,11 +231,6 @@ pub mod exports {
             boxed
         )]
         is_nat_value,
-        #[lean_obj::lean_export(
-            "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isStringValue",
-            boxed
-        )]
-        is_string_value,
         #[lean_obj::lean_export(
             "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isIntValue",
             boxed
@@ -299,10 +295,21 @@ pub mod exports {
             "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isInt64Value",
             boxed
         )]
-        is_int64_value,
-        #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.isVal", boxed)]
-        is_val
+        is_int64_value
     );
+
+    #[lean_obj::lean_export(
+        "_private.Lean.Meta.Tactic.Cbv.Util.0.Lean.Meta.Tactic.Cbv.isStringValue",
+        boxed
+    )]
+    pub fn is_string_value(e: Expr) -> bool {
+        super::is_string_value(&e)
+    }
+
+    #[lean_obj::lean_export("Lean.Meta.Tactic.Cbv.isVal", boxed)]
+    pub fn is_val(e: Expr) -> bool {
+        super::is_val(&e)
+    }
 
     #[lean_obj::lean_export(
         "Lean.Meta.Tactic.Cbv.isBuiltinValue",

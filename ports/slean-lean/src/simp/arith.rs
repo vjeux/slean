@@ -1,4 +1,4 @@
-//! Port of Lean v4.36.0's `src/Lean/Meta/Tactic/Simp/Arith/Util.lean`,
+//! Port of Lean v4.37.0's `src/Lean/Meta/Tactic/Simp/Arith/Util.lean`,
 //! `src/Lean/Meta/Tactic/Simp/Arith/Nat/Basic.lean`, `src/Lean/Meta/Tactic/Simp/Arith/Nat/Simp.lean`,
 //! `src/Lean/Meta/Tactic/Simp/Arith/Int/Basic.lean` and `src/Lean/Meta/Tactic/Simp/Arith/Int/Simp.lean`
 //! (Copyright Microsoft Corporation and Amazon.com, Inc. or its affiliates, Apache 2.0) on SAFETY.md's
@@ -91,7 +91,7 @@ crate::static_name! {
     N_INT_NOT_GT_EQ = "Int.not_gt_eq";
 }
 
-// The certificate lemmas: v4.37's simprocs prove with their kernel-reduction variants (`_k`,
+// The certificate lemmas: the simprocs prove with their kernel-reduction variants (`_k`,
 // Lean/Meta/Tactic/Simp/Arith/{Nat,Int}/Simp.lean), which keep the kernel from unfolding `Nat.ble`
 // on large literals (tests/elab/grind_kernel_expensive_atoms).
 
@@ -287,8 +287,7 @@ pub mod util {
             return is_supported_type(a[0]).then(|| a[0].clone());
         }
         if let Some(a) = s.app_of(N_HMUL.get(), 6) {
-            // v4.34 added the numeral test (Lean/Meta/Tactic/Simp/Arith/Util.lean): up to v4.33
-            // any product of a supported type passes the filter.
+            // A product is linear only with a numeral factor.
             let linear = is_numeral(a[4]) || is_numeral(a[5]);
             return if linear {
                 is_supported_type(a[0]).then(|| a[0].clone())
@@ -348,14 +347,9 @@ pub mod util {
     }
 
     /// `parentIsTarget parent?` (Lean/Meta/Tactic/Simp/Arith.lean).
-    #[lean_obj::lean_export(
-        "Lean.Meta.Simp.Arith.parentIsTarget",
-        boxed,
-        types(x0 = "lean_types::Option<lean_types::lean::expr::Expr>")
-    )]
-    pub fn parent_is_target(parent: impl std::borrow::Borrow<lean_types::Option<Expr>>) -> bool {
-        // Borrowed by v4.37's compiled signature, owned before.
-        match parent.borrow().get() {
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.parentIsTarget", boxed)]
+    pub fn parent_is_target(parent: &lean_types::Option<Expr>) -> bool {
+        match parent.get() {
             None => false,
             Some(p) => is_linear_term(p) || is_linear_cnstr(p) || is_dvd_cnstr(p),
         }
@@ -557,7 +551,7 @@ pub mod nat {
             return Ok(mk(false, l, r));
         }
         if let Some(a) = app_args_m(m, e, N_LE.get(), 4) {
-            // v4.37: `let_expr Nat ← α | failure` first.
+            // `let_expr Nat ← α | failure` first.
             if app_args_m(m, &a[0], N_NAT.get(), 0).is_none() {
                 return Ok(None);
             }
@@ -569,7 +563,7 @@ pub mod nat {
             return Ok(mk(false, l, r));
         }
         if let Some(a) = app_args_m(m, e, N_LT.get(), 4) {
-            // v4.37: `let_expr Nat ← α | failure` first.
+            // `let_expr Nat ← α | failure` first.
             if app_args_m(m, &a[0], N_NAT.get(), 0).is_none() {
                 return Ok(None);
             }
@@ -581,7 +575,7 @@ pub mod nat {
             return Ok(mk(false, l, r));
         }
         if let Some(a) = app_args_m(m, e, N_GE.get(), 4) {
-            // v4.37: `let_expr Nat ← α | failure` first.
+            // `let_expr Nat ← α | failure` first.
             if app_args_m(m, &a[0], N_NAT.get(), 0).is_none() {
                 return Ok(None);
             }
@@ -593,7 +587,7 @@ pub mod nat {
             return Ok(mk(false, l, r));
         }
         if let Some(a) = app_args_m(m, e, N_GT.get(), 4) {
-            // v4.37: `let_expr Nat ← α | failure` first.
+            // `let_expr Nat ← α | failure` first.
             if app_args_m(m, &a[0], N_NAT.get(), 0).is_none() {
                 return Ok(None);
             }
@@ -1019,12 +1013,10 @@ pub mod int {
         }
         if let Some(a) = app_args_m(m, e, N_NEG.get(), 3) {
             if t::int_d_is_inst_neg_int(m, a[1].clone())? {
-                // v4.37 reifies a negative numeral `-n` as `.num (-n)`, as `Poly.toExpr` writes it,
+                // A negative numeral `-n` is reified as `.num (-n)`, as `Poly.toExpr` writes it,
                 // so the normal-form comparisons see an unchanged term as unchanged.
-                if true {
-                    if let Some(n) = crate::meta::lit_values::get_int_value_q(m, e)? {
-                        return Ok(IExpr::num(n));
-                    }
+                if let Some(n) = crate::meta::lit_values::get_int_value_q(m, e)? {
+                    return Ok(IExpr::num(n));
                 }
                 return Ok(IExpr::neg(to_linear_expr_m(m, st, &a[2])?));
             }
@@ -1113,7 +1105,7 @@ pub mod int {
             return Ok(Some((a, b)));
         }
         if let Some(x) = app_args_m(m, e, N_LE.get(), 4) {
-            // v4.37: `let_expr Int ← α | failure` first.
+            // `let_expr Int ← α | failure` first.
             if app_args_m(m, &x[0], N_INT.get(), 0).is_none() {
                 return Ok(None);
             }
@@ -1125,7 +1117,7 @@ pub mod int {
             return Ok(Some((a, b)));
         }
         if let Some(x) = app_args_m(m, e, N_LT.get(), 4) {
-            // v4.37: `let_expr Int ← α | failure` first.
+            // `let_expr Int ← α | failure` first.
             if app_args_m(m, &x[0], N_INT.get(), 0).is_none() {
                 return Ok(None);
             }
@@ -1137,7 +1129,7 @@ pub mod int {
             return Ok(Some((a, b)));
         }
         if let Some(x) = app_args_m(m, e, N_GE.get(), 4) {
-            // v4.37: `let_expr Int ← α | failure` first.
+            // `let_expr Int ← α | failure` first.
             if app_args_m(m, &x[0], N_INT.get(), 0).is_none() {
                 return Ok(None);
             }
@@ -1149,7 +1141,7 @@ pub mod int {
             return Ok(Some((a, b)));
         }
         if let Some(x) = app_args_m(m, e, N_GT.get(), 4) {
-            // v4.37: `let_expr Int ← α | failure` first.
+            // `let_expr Int ← α | failure` first.
             if app_args_m(m, &x[0], N_INT.get(), 0).is_none() {
                 return Ok(None);
             }
@@ -1168,7 +1160,7 @@ pub mod int {
         let Some(x) = app_args_m(m, e, N_DVD.get(), 4) else {
             return Ok(None);
         };
-        // v4.37: `let_expr Int ← α | failure` first.
+        // `let_expr Int ← α | failure` first.
         if app_args_m(m, &x[0], N_INT.get(), 0).is_none() {
             return Ok(None);
         }
@@ -1453,12 +1445,9 @@ pub mod int {
             );
             return Ok(mk(r, h, &e));
         }
-        // The equation already of the form `p = 0`: checked first up to v4.36, after the `x = y` and
-        // `x = k` cases (which also apply to it) in v4.37.
+        // The equation already of the form `p = 0`: checked after the `x = y` and `x = k` cases,
+        // which also apply to it.
         let already_normal = |p: &IPoly| expr_beq(&poly_to_expr(p), &a) && is_num(&b, 0);
-        if false {
-            return Ok(None);
-        }
         // `.add 1 x (.add (-1) y (.num 0))` and `.add 1 x (.num k)`.
         if let IPolyView::Add { k, v: x, p: rest } = p.view() {
             if *k == int(1) {
@@ -1832,45 +1821,25 @@ pub mod exports {
         move |x: &Nat| Expr::from_obj(Closure::from_obj(ctx.clone()).apply1(x.clone().into_obj()))
     }
 
-    // `e` is borrowed by v4.37's compiled signatures and owned before.
-    #[lean_obj::lean_export(
-        "Lean.Meta.Simp.Arith.isLinearTerm?",
-        types(x0 = "lean_types::lean::expr::Expr")
-    )]
-    pub fn is_linear_term_q(e: impl std::borrow::Borrow<Expr>) -> lean_types::Option<Expr> {
-        lean_types::Option::from_option(util::is_linear_term_q(e.borrow()))
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.isLinearTerm?", boxed)]
+    pub fn is_linear_term_q(e: &Expr) -> lean_types::Option<Expr> {
+        lean_types::Option::from_option(util::is_linear_term_q(e))
     }
-    #[lean_obj::lean_export(
-        "Lean.Meta.Simp.Arith.isLinearTerm",
-        boxed,
-        types(x0 = "lean_types::lean::expr::Expr")
-    )]
-    pub fn is_linear_term(e: impl std::borrow::Borrow<Expr>) -> bool {
-        util::is_linear_term(e.borrow())
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.isLinearTerm", boxed)]
+    pub fn is_linear_term(e: &Expr) -> bool {
+        util::is_linear_term(e)
     }
-    #[lean_obj::lean_export(
-        "Lean.Meta.Simp.Arith.isLinearCnstr",
-        boxed,
-        types(x0 = "lean_types::lean::expr::Expr")
-    )]
-    pub fn is_linear_cnstr(e: impl std::borrow::Borrow<Expr>) -> bool {
-        util::is_linear_cnstr(e.borrow())
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.isLinearCnstr", boxed)]
+    pub fn is_linear_cnstr(e: &Expr) -> bool {
+        util::is_linear_cnstr(e)
     }
-    #[lean_obj::lean_export(
-        "Lean.Meta.Simp.Arith.isLinearPosCnstr",
-        boxed,
-        types(x0 = "lean_types::lean::expr::Expr")
-    )]
-    pub fn is_linear_pos_cnstr(e: impl std::borrow::Borrow<Expr>) -> bool {
-        util::is_linear_pos_cnstr(e.borrow())
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.isLinearPosCnstr", boxed)]
+    pub fn is_linear_pos_cnstr(e: &Expr) -> bool {
+        util::is_linear_pos_cnstr(e)
     }
-    #[lean_obj::lean_export(
-        "Lean.Meta.Simp.Arith.isDvdCnstr",
-        boxed,
-        types(x0 = "lean_types::lean::expr::Expr")
-    )]
-    pub fn is_dvd_cnstr(e: impl std::borrow::Borrow<Expr>) -> bool {
-        util::is_dvd_cnstr(e.borrow())
+    #[lean_obj::lean_export("Lean.Meta.Simp.Arith.isDvdCnstr", boxed)]
+    pub fn is_dvd_cnstr(e: &Expr) -> bool {
+        util::is_dvd_cnstr(e)
     }
 
     #[lean_obj::lean_export("Lean.Meta.Simp.Arith.Nat.simpCnstr?", boxed)]
