@@ -1564,35 +1564,71 @@ pub fn spec_theorems_erase(
     d.with_erased(erased.into_obj())
 }
 
-/// The generated entries' signatures (their `#[lean_export]` attributes).
-/// `mkSpecExt`'s `exportEntry?` (`_lam_0`, its default): `.uniform (some e)`.
+/// `mkSpecExt`'s descriptor callbacks, `registerSimpleScopedEnvExtension`'s defaults as v4.37
+/// compiles them. `finalizeImport` (`_lam_0`): `id`.
 #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt._lam_0", boxed)]
-pub fn mk_spec_ext_export(env: &lean_obj::Obj, e: lean_obj::Obj) -> lean_obj::Obj {
-    crate::meta::startup::export_uniform(env.clone(), e)
-}
-
-/// `mkSpecExt`'s `finalizeImport` (`_lam_1`, its default `id`).
-#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt._lam_1", boxed)]
 pub fn mk_spec_ext_finalize(s: &lean_obj::Obj) -> lean_obj::Obj {
     s.clone()
 }
 
-/// The legacy `mkSpecExt`'s `exportEntry?` (`_lam_0`).
+/// `mkSpecExt`'s `ofOLeanEntry` (`_lam_1`, an `ImportM` action returning its `EST.Out` cell):
+/// `fun _ a => pure a`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt._lam_1", world, boxed)]
+pub fn mk_spec_ext_of_olean_entry(
+    _s: &lean_obj::Obj,
+    a: lean_obj::Obj,
+    _ctx: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    lean_obj::closure::est_out(Ok(a))
+}
+
+/// `mkSpecExt`'s `exportEntry?` (`_lam_2`): `.uniform (some e)`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt._lam_2", boxed)]
+pub fn mk_spec_ext_export(env: &lean_obj::Obj, e: lean_obj::Obj) -> lean_obj::Obj {
+    crate::meta::startup::export_uniform(env.clone(), e)
+}
+
+/// `mkSpecExt`'s `mkInitial` (`_lam_3`, given the initial state; an `IO` action returning its
+/// `EST.Out` cell): `pure initial`.
+#[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt._lam_3", world, boxed)]
+pub fn mk_spec_ext_mk_initial(initial: lean_obj::Obj) -> lean_obj::Obj {
+    lean_obj::closure::est_out(Ok(initial))
+}
+
+/// The legacy `mkSpecExt`'s `finalizeImport` (`_lam_0`).
 #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt._lam_0", boxed)]
+pub fn do_mk_spec_ext_finalize(s: &lean_obj::Obj) -> lean_obj::Obj {
+    mk_spec_ext_finalize(s)
+}
+
+/// The legacy `mkSpecExt`'s `ofOLeanEntry` (`_lam_1`).
+#[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt._lam_1", world, boxed)]
+pub fn do_mk_spec_ext_of_olean_entry(
+    s: &lean_obj::Obj,
+    a: lean_obj::Obj,
+    ctx: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    mk_spec_ext_of_olean_entry(s, a, ctx)
+}
+
+/// The legacy `mkSpecExt`'s `exportEntry?` (`_lam_2`).
+#[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt._lam_2", boxed)]
 pub fn do_mk_spec_ext_export(env: &lean_obj::Obj, e: lean_obj::Obj) -> lean_obj::Obj {
     mk_spec_ext_export(env, e)
 }
 
-/// The legacy `mkSpecExt`'s `finalizeImport` (`_lam_1`).
-#[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt._lam_1", boxed)]
-pub fn do_mk_spec_ext_finalize(s: &lean_obj::Obj) -> lean_obj::Obj {
-    mk_spec_ext_finalize(s)
+/// The legacy `mkSpecExt`'s `mkInitial` (`_lam_3`).
+#[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt._lam_3", world, boxed)]
+pub fn do_mk_spec_ext_mk_initial(initial: lean_obj::Obj) -> lean_obj::Obj {
+    mk_spec_ext_mk_initial(initial)
 }
 
 pub mod exports {
     use super::*;
     pub use super::{
-        do_mk_spec_ext_export, do_mk_spec_ext_finalize, mk_spec_ext_export, mk_spec_ext_finalize,
+        do_mk_spec_ext_export, do_mk_spec_ext_finalize, do_mk_spec_ext_mk_initial,
+        do_mk_spec_ext_of_olean_entry, mk_spec_ext_export, mk_spec_ext_finalize,
+        mk_spec_ext_mk_initial, mk_spec_ext_of_olean_entry,
     };
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.SpecExtension.addSpecTheoremFromConst", boxed, repr(x3 = u8))]
@@ -1960,8 +1996,8 @@ pub mod exports {
         "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.VCGen.SpecAttr.hasOverlapHypothesis",
         boxed
     )]
-    pub fn has_overlap_hypothesis(e: Expr) -> bool {
-        super::has_overlap_hypothesis(&e)
+    pub fn has_overlap_hypothesis(e: &Expr) -> bool {
+        super::has_overlap_hypothesis(e)
     }
 
     #[lean_obj::lean_export(
@@ -2038,9 +2074,9 @@ pub mod exports {
     pub fn mk_spec_pattern_from_expr(
         m: &mut MetaM<'_>,
         expr: Expr,
-        level_params: List<Name>,
+        level_params: &List<Name>,
     ) -> MetaResult<Pattern> {
-        super::mk_spec_pattern_from_expr(m, &expr, &level_params)
+        super::mk_spec_pattern_from_expr(m, &expr, level_params)
     }
 
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecTheoremFromConst", boxed)]
@@ -2093,11 +2129,11 @@ pub mod exports {
         m: &mut MetaM<'_>,
         r: Syntax,
         proof: Expr,
-        level_params: List<Name>,
+        level_params: &List<Name>,
         prio: Nat,
     ) -> MetaResult<LOption<VCGenSpecAttrSpecTheorem>> {
         Ok(LOption::from_option(
-            super::mk_spec_theorem_from_simp_expr_q(m, &r, &proof, &level_params, &prio)?,
+            super::mk_spec_theorem_from_simp_expr_q(m, &r, &proof, level_params, &prio)?,
         ))
     }
 }
@@ -2121,11 +2157,16 @@ pub mod lean_consts {
         pap fn p_l_lean_elab_tactic_do_specattr_mkspecattr_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__0___boxed" / 6;
         pap fn p_l_lean_elab_tactic_do_specattr_mkspecattr_lam_1_boxed_6(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__1___boxed" / 12;
         pap fn p_l_lean_elab_tactic_do_specattr_mkspecattr_lam_2_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecAttr___lam__2___boxed" / 5;
-        pap fn p_l_lean_elab_tactic_do_specattr_mkspecext_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecExt___lam__0___boxed" / 2;
-        pap fn p_l_lean_elab_tactic_do_specattr_mkspecext_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecExt___lam__1___boxed" / 1;
+        pap fn p_l_lean_elab_tactic_do_specattr_mkspecext_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecExt___lam__0___boxed" / 1;
+        pap fn p_l_lean_elab_tactic_do_specattr_mkspecext_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecExt___lam__1___boxed" / 4;
+        pap fn p_l_lean_elab_tactic_do_specattr_mkspecext_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecExt___lam__2___boxed" / 2;
+        pap fn p_l_lean_elab_tactic_do_specattr_mkspecext_lam_3_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecExt___lam__3___boxed" / 2;
+        pap fn p_l_lean_scopedenvextension_addimportedglobals_boxed_6(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_ScopedEnvExtension_addImportedGlobals___boxed" / 9;
         pap fn p_l_lean_elab_tactic_do_specattr_spectheorems_insert_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_SpecTheorems_insert" / 2;
-        pap fn p_l_lean_elab_tactic_vcgen_specattr_mkspecext_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_VCGen_SpecAttr_mkSpecExt___lam__0___boxed" / 2;
-        pap fn p_l_lean_elab_tactic_vcgen_specattr_mkspecext_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_VCGen_SpecAttr_mkSpecExt___lam__1___boxed" / 1;
+        pap fn p_l_lean_elab_tactic_vcgen_specattr_mkspecext_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_VCGen_SpecAttr_mkSpecExt___lam__0___boxed" / 1;
+        pap fn p_l_lean_elab_tactic_vcgen_specattr_mkspecext_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_VCGen_SpecAttr_mkSpecExt___lam__1___boxed" / 4;
+        pap fn p_l_lean_elab_tactic_vcgen_specattr_mkspecext_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_VCGen_SpecAttr_mkSpecExt___lam__2___boxed" / 2;
+        pap fn p_l_lean_elab_tactic_vcgen_specattr_mkspecext_lam_3_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_VCGen_SpecAttr_mkSpecExt___lam__3___boxed" / 2;
         pap fn p_l_lean_elab_tactic_vcgen_specattr_spectheorems_insert_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_VCGen_SpecAttr_SpecTheorems_insert" / 2;
     }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_tactic_do_specattr_instinhabitedspectheorems_default_closed_0 "Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorems.default._closed_0" = {
@@ -2156,30 +2197,58 @@ pub mod lean_consts {
     } }
     lean_obj::lean_const! { pub(crate) c_l_lean_elab_tactic_do_specattr_mkspecattr_closed_5 "Lean.Elab.Tactic.Do.SpecAttr.mkSpecAttr._closed_5" = { let x_1 = s("spec"); f_l_lean_name_mkstr1(x_1.clone()) } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt", module = "Lean.Elab.Tactic.Do.Attr")] pub c_l_lean_elab_tactic_do_specattr_mkspecext "Lean.Elab.Tactic.Do.SpecAttr.mkSpecExt" = {
-        let v459_x_1 = boxed(0);
-        let v459_x_2 = 0u8;
-        let v459_x_3 = obj(p_l_lean_elab_tactic_do_specattr_mkspecext_lam_0_boxed_0());
-        let v459_x_4 = obj(p_l_lean_elab_tactic_do_specattr_mkspecext_lam_1_boxed_0());
-        let v444_x_1 = f_l_lean_persistenthashmap_empty_at_00lean_elab_tactic_do_specattr_instinhabitedspectheorems_default_spec_0_redarg();
-        let v444_x_2 = c_l_lean_elab_tactic_do_specattr_instinhabitedspectheorems_default_closed_0();
-        let v459_x_5 = ctor(0, [v444_x_2.clone(), v444_x_1.clone()], 0).finish();
-        let v459_x_6 = obj(p_l_lean_elab_tactic_do_specattr_spectheorems_insert_0());
-        let v458_x_1 = s("specMap");
-        let v459_x_7 = f_l_lean_name_mkstr1(v458_x_1.clone());
-        ctor(0, [v459_x_7.clone(), v459_x_6.clone(), v459_x_5.clone(), v459_x_4.clone(), v459_x_3.clone(), v459_x_1.clone()], 2).u8(0, v459_x_2).u8(1, v459_x_2).finish()
+        // `{ name := `specMap, addEntry := insert, addImportedEntry := insert, initial,
+        //    finalizeImport := _lam_0, exportEntry? := _lam_2, entryDecl? := none,
+        //    importGlobals := addImportedGlobals (_lam_3 initial) _lam_1 insert }`
+        let initial = ctor(0, [
+            c_l_lean_elab_tactic_do_specattr_instinhabitedspectheorems_default_closed_0(),
+            f_l_lean_persistenthashmap_empty_at_00lean_elab_tactic_do_specattr_instinhabitedspectheorems_default_spec_0_redarg(),
+        ], 0).finish();
+        let insert = obj(p_l_lean_elab_tactic_do_specattr_spectheorems_insert_0());
+        let import_globals = obj(p_l_lean_scopedenvextension_addimportedglobals_boxed_6(
+            boxed(0),
+            boxed(0),
+            boxed(0),
+            obj(p_l_lean_elab_tactic_do_specattr_mkspecext_lam_3_boxed_1(initial.clone())),
+            obj(p_l_lean_elab_tactic_do_specattr_mkspecext_lam_1_boxed_0()),
+            insert.clone(),
+        ));
+        ctor(0, [
+            f_l_lean_name_mkstr1(s("specMap")),
+            insert.clone(),
+            insert,
+            initial,
+            obj(p_l_lean_elab_tactic_do_specattr_mkspecext_lam_0_boxed_0()),
+            obj(p_l_lean_elab_tactic_do_specattr_mkspecext_lam_2_boxed_0()),
+            boxed(0),
+            import_globals,
+        ], 2).u8(0, 0).u8(1, 0).finish()
     } }
     lean_obj::lean_const! { #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt", module = "Lean.Elab.Tactic.Do.Attr")] pub c_l_lean_elab_tactic_vcgen_specattr_mkspecext "Lean.Elab.Tactic.VCGen.SpecAttr.mkSpecExt" = {
-        let v557_x_1 = boxed(0);
-        let v557_x_2 = 0u8;
-        let v557_x_3 = obj(p_l_lean_elab_tactic_vcgen_specattr_mkspecext_lam_0_boxed_0());
-        let v557_x_4 = obj(p_l_lean_elab_tactic_vcgen_specattr_mkspecext_lam_1_boxed_0());
-        let v551_x_1 = f_l_lean_persistenthashmap_empty_at_00lean_elab_tactic_vcgen_specattr_instinhabitedspectheorems_default_spec_0_redarg();
-        let v551_x_2 = c_l_lean_elab_tactic_do_specattr_instinhabitedspectheorems_default_closed_0();
-        let v557_x_5 = ctor(0, [v551_x_2.clone(), v551_x_1.clone()], 0).finish();
-        let v557_x_6 = obj(p_l_lean_elab_tactic_vcgen_specattr_spectheorems_insert_0());
-        let v556_x_1 = s("internalSpecMap");
-        let v557_x_7 = f_l_lean_name_mkstr1(v556_x_1.clone());
-        ctor(0, [v557_x_7.clone(), v557_x_6.clone(), v557_x_5.clone(), v557_x_4.clone(), v557_x_3.clone(), v557_x_1.clone()], 2).u8(0, v557_x_2).u8(1, v557_x_2).finish()
+        // As the legacy extension's, named `internalSpecMap`.
+        let initial = ctor(0, [
+            c_l_lean_elab_tactic_do_specattr_instinhabitedspectheorems_default_closed_0(),
+            f_l_lean_persistenthashmap_empty_at_00lean_elab_tactic_vcgen_specattr_instinhabitedspectheorems_default_spec_0_redarg(),
+        ], 0).finish();
+        let insert = obj(p_l_lean_elab_tactic_vcgen_specattr_spectheorems_insert_0());
+        let import_globals = obj(p_l_lean_scopedenvextension_addimportedglobals_boxed_6(
+            boxed(0),
+            boxed(0),
+            boxed(0),
+            obj(p_l_lean_elab_tactic_vcgen_specattr_mkspecext_lam_3_boxed_1(initial.clone())),
+            obj(p_l_lean_elab_tactic_vcgen_specattr_mkspecext_lam_1_boxed_0()),
+            insert.clone(),
+        ));
+        ctor(0, [
+            f_l_lean_name_mkstr1(s("internalSpecMap")),
+            insert.clone(),
+            insert,
+            initial,
+            obj(p_l_lean_elab_tactic_vcgen_specattr_mkspecext_lam_0_boxed_0()),
+            obj(p_l_lean_elab_tactic_vcgen_specattr_mkspecext_lam_2_boxed_0()),
+            boxed(0),
+            import_globals,
+        ], 2).u8(0, 0).u8(1, 0).finish()
     } }
     lean_obj::lean_const! { pub(crate) c_l_private_lean_elab_tactic_do_attr_0_lean_elab_tactic_do_specattr_initfn_closed_0_00_x40_lean_elab_tactic_do_attr_1315642830_hygctx_hyg_2 "_private.Lean.Elab.Tactic.Do.Attr.0.Lean.Elab.Tactic.Do.SpecAttr.initFn._closed_0._@.Lean.Elab.Tactic.Do.Attr.1315642830._hygCtx._hyg.2" = {
         s("Elab")

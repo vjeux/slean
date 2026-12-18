@@ -3,7 +3,7 @@
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
 #[lean_obj::lean_struct("Lean.Server.FileWorker.AbsoluteLspSemanticToken")]
-#[derive(LeanHashable, LeanBEq)]
+#[derive(LeanHashable)]
 pub struct AbsoluteLspSemanticToken {
     pos: crate::lean::data::lsp::basic_aux::Position,
     tail_pos: crate::lean::data::lsp::basic_aux::Position,

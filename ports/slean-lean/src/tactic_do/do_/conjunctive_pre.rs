@@ -233,16 +233,17 @@ pub mod exports {
     use lean_obj::LArray;
 
     #[lean_obj::lean_export(
-        "_private.Lean.Elab.Tactic.Do.ConjunctivePre.0.Lean.Elab.Tactic.VCGen.SpecAttr.specComponents?"
+        "_private.Lean.Elab.Tactic.Do.ConjunctivePre.0.Lean.Elab.Tactic.VCGen.SpecAttr.specComponents?",
+        boxed
     )]
     pub fn spec_components_q(
-        concl: Expr,
+        concl: &Expr,
     ) -> lean_types::Option<
         lean_types::Prod<Expr, lean_types::Prod<Expr, lean_types::Prod<Expr, Expr>>>,
     > {
         use lean_types::ProdApi;
         crate::tactic_do::util::init();
-        lean_types::Option::from_option(super::spec_components_q(&concl).map(
+        lean_types::Option::from_option(super::spec_components_q(concl).map(
             |(pre, prog, post, eposts)| {
                 lean_types::Prod::new(
                     pre,
@@ -292,10 +293,10 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Tactic.VCGen.SpecAttr.isConjunctiveInPosts", boxed)]
     pub fn is_conjunctive_in_posts(
         m: &mut MetaM<'_>,
-        concl: Expr,
+        concl: &Expr,
         binders: &LArray<Expr>,
     ) -> MetaResult<bool> {
         let binders: Vec<Expr> = binders.iter().cloned().collect();
-        super::is_conjunctive_in_posts(m, &concl, &binders)
+        super::is_conjunctive_in_posts(m, concl, &binders)
     }
 }

@@ -2075,7 +2075,10 @@ pub mod exports {
         )?))
     }
 
-    #[lean_obj::lean_export("_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.bareWPToLe?", boxed, red_arg(x0, x1, x7 borrowed, x8 borrowed, x9 borrowed, x10 borrowed, x11 borrowed, x12 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export(
+        "_private.Lean.Elab.Tactic.VCGen.Solve.0.Lean.Elab.Tactic.VCGen.bareWPToLe?",
+        boxed
+    )]
     pub fn bare_wp_to_le_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
@@ -2157,10 +2160,10 @@ pub mod exports {
     pub fn instantiate_goal_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
-        target: Expr,
+        target: &Expr,
     ) -> MetaResult<LOption<MVarId>> {
         Ok(LOption::from_option(super::instantiate_goal_q(
-            v, &goal, &target,
+            v, &goal, target,
         )?))
     }
 
@@ -2171,11 +2174,11 @@ pub mod exports {
     pub fn strip_meet_top_pre_q(
         v: &mut VCGenM<'_>,
         goal: MVarId,
-        pre: Expr,
+        pre: &Expr,
     ) -> MetaResult<LOption<MVarId>> {
         crate::tactic_do::util::init();
         Ok(LOption::from_option(super::strip_meet_top_pre_q(
-            v, &goal, &pre,
+            v, &goal, pre,
         )?))
     }
 

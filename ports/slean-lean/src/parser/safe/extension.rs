@@ -2258,7 +2258,7 @@ pub mod descr_entries {
     }
 
     /// `compileParserDescrCore`.
-    #[lean_obj::lean_export("Lean.Parser.compileParserDescrCore", boxed)]
+    #[lean_obj::lean_export("Lean.Parser.compileParserDescrCore")]
     pub fn compile_parser_descr_core(
         env: LeanEnvironment,
         opts: lean_types::lean::data::options::Options,
@@ -2418,7 +2418,7 @@ pub mod olean_entries {
     }
 
     /// `mkParserOfConstantCore`.
-    #[lean_obj::lean_export("Lean.Parser.mkParserOfConstantCore", boxed)]
+    #[lean_obj::lean_export("Lean.Parser.mkParserOfConstantCore")]
     pub fn mk_parser_of_constant_core(
         env: LeanEnvironment,
         opts: lean_types::lean::data::options::Options,
@@ -2440,10 +2440,7 @@ pub mod olean_entries {
     }
 
     /// `mkLazyImportedParser` (private).
-    #[lean_obj::lean_export(
-        "_private.Lean.Parser.Extension.0.Lean.Parser.mkLazyImportedParser",
-        boxed
-    )]
+    #[lean_obj::lean_export("_private.Lean.Parser.Extension.0.Lean.Parser.mkLazyImportedParser")]
     pub fn mk_lazy_imported_parser(
         env: LeanEnvironment,
         opts: lean_types::lean::data::options::Options,

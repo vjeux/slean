@@ -1,13 +1,10 @@
-//! `Lean.Elab.Tactic.Induction` (`Lean/Elab/Tactic/Induction.lean`): the parts of `induction` and
-//! `cases` below the alternatives' evaluation: the alternative syntax accessors, the
-//! eliminator application (`ElimApp.mkElimApp`, `ElimApp.setMotiveArg`), the `with` clause
-//! expansion, the eliminator choice (`getElimNameInfo`, `elabTermForElim`) and the targets
-//! (`elabElimTargets`, `generalizeTargets`, `checkInductionTargets`).
-//!
-//! Not ported yet (the compiled originals run): `evalAlt`, `ElimApp.evalAlts` and the tactic
-//! entry points, which carry incremental snapshots and info trees; `checkAltNames` and
-//! `generalizeVars`, which log errors under recovery; `saveAltVarsInfo`;
-//! `mkInitialTacticInfoForInduction`.
+//! `Lean.Elab.Tactic.Induction` (`Lean/Elab/Tactic/Induction.lean`): `induction` and `cases`. The
+//! alternative syntax accessors, the eliminator application (`ElimApp.mkElimApp`,
+//! `ElimApp.setMotiveArg`), the alternatives' evaluation (`ElimApp.evalAlts` with its incremental
+//! snapshots and info trees, `checkAltNames`, `saveAltVarsInfo`), the `with` clause expansion, the
+//! eliminator choice (`getElimNameInfo`, `elabTermForElim`), the targets (`elabElimTargets`,
+//! `generalizeTargets`, `checkInductionTargets`, `generalizeVars`) and the tactic entry points
+//! (`evalInduction`, `evalCases`, `mkInitialTacticInfoForInduction`).
 
 use crate::core::rt::message::indent_expr;
 use crate::core::rt::trace::trace;

@@ -822,11 +822,11 @@ pub fn min_content_indent_q(text: FileMap, start: PosRaw, end: PosRaw) -> lean_t
     )
 }
 /// `docStringBaseColumn`.
-#[lean_obj::lean_export("Lean.Doc.Parser.docStringBaseColumn")]
-pub fn doc_string_base_column(text: FileMap, open_pos: PosRaw, start: PosRaw, end: PosRaw) -> Nat {
+#[lean_obj::lean_export("Lean.Doc.Parser.docStringBaseColumn", boxed)]
+pub fn doc_string_base_column(text: FileMap, open_pos: &PosRaw, start: PosRaw, end: PosRaw) -> Nat {
     Nat::small(d::doc_string_base_column(
         &text,
-        pos_usize(&open_pos),
+        pos_usize(open_pos),
         pos_usize(&start),
         pos_usize(&end),
     ))

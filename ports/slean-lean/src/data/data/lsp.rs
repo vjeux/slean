@@ -657,15 +657,8 @@ pub fn from_json_decl_info(_inhabited: &lean_obj::Obj, j: lean_obj::Obj) -> lean
 
 /// `Lean.Lsp.RefIdent.toJson id`: the compact `[kind, moduleName, name]` (`.arr #[(0 : Nat), m, n]`
 /// for a constant, `1` for a free variable).
-#[lean_obj::lean_export(
-    "Lean.Lsp.RefIdent.toJson",
-    types(x0 = "lean_types::lean::data::lsp::internal::RefIdent")
-)]
-pub fn ref_ident_to_json(
-    id: impl std::borrow::Borrow<RefIdent>,
-) -> lean_types::lean::data::json::basic::Json {
-    let id = id.borrow();
-
+#[lean_obj::lean_export("Lean.Lsp.RefIdent.toJson", boxed)]
+pub fn ref_ident_to_json(id: &RefIdent) -> lean_types::lean::data::json::basic::Json {
     {
         use lean_types::lean::data::json::basic::{Json, JsonApi as _};
         let (kind, m, n) = match id.view() {
@@ -1156,7 +1149,7 @@ pub(crate) mod ilean_json {
         use lean_types::lean::data::json::basic::JsonApi as _;
         let mut a = Vec::new();
         for (ident, info) in to_list(m) {
-            a.push(super::ref_ident_to_json(RefIdent::from_obj(ident)));
+            a.push(super::ref_ident_to_json(&RefIdent::from_obj(ident)));
             a.push(ref_info_to_json(&RefInfo::from_obj(info)));
         }
         Json::arr(LArray::from_vec(a))
@@ -2121,7 +2114,7 @@ pub fn ref_ident_inst_from_json() -> lean_obj::Obj {
 /// `Lean.Lsp.RefIdent.instToJson`: `⟨toJson⟩`.
 #[lean_obj::lean_export("Lean.Lsp.RefIdent.instToJson", module = "Lean.Data.Lsp.Internal")]
 pub fn ref_ident_inst_to_json() -> lean_obj::Obj {
-    closure1(|i| ref_ident_to_json(RefIdent::from_obj(i)).into_obj())
+    closure1(|i| ref_ident_to_json(&RefIdent::from_obj(i)).into_obj())
 }
 
 /// `Lean.Lsp.instLTPosition`: `ltOfOrd` (a proposition: erased).

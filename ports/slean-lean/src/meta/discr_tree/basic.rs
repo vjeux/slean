@@ -817,7 +817,7 @@ pub mod exports {
 
     /// `DiscrTree.empty` (its type argument erased).
     /// `DiscrTree.moduleRootsOf entries` with `[BEq α]`.
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.moduleRootsOf", erased = [0])]
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.moduleRootsOf", erased = [0], red_arg(x1, x2))]
     pub fn module_roots_of(
         beq: Obj,
         entries: LArray<lean_types::Prod<LArray<Key>, Obj>>,
@@ -830,18 +830,30 @@ pub mod exports {
         super::module_roots_of(&super::ValueBeq::lean(beq), &entries)
     }
     /// `DiscrTree.ofModuleRoots mods` with `[BEq α]`.
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.ofModuleRoots", erased = [0], boxed)]
+    #[lean_obj::lean_export(
+        "Lean.Meta.DiscrTree.ofModuleRoots",
+        erased = [0],
+        boxed,
+        red_arg(x1, x2 borrowed),
+        red_arg_boxed
+    )]
     pub fn of_module_roots(beq: Obj, mods: &LArray<LArray<super::Child>>) -> DiscrTree<Obj> {
         let mods: Vec<LArray<super::Child>> = mods.iter().cloned().collect();
         super::of_module_roots(&super::ValueBeq::lean(beq), &mods)
     }
     /// `DiscrTree.getEntriesWithKeys d keys`.
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.getEntriesWithKeys", erased = [0], boxed)]
+    #[lean_obj::lean_export(
+        "Lean.Meta.DiscrTree.getEntriesWithKeys",
+        erased = [0],
+        boxed,
+        red_arg(x1 borrowed, x2 borrowed),
+        red_arg_boxed
+    )]
     pub fn get_entries_with_keys(d: &DiscrTree<Obj>, keys: &LArray<Key>) -> LArray<Obj> {
         super::get_entries_with_keys(d, keys)
     }
     /// `Trie.force t`.
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.force", erased = [0])]
+    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.force", erased = [0], red_arg(x1))]
     pub fn trie_force(t: Trie<Obj>) -> Trie<Obj> {
         match lean_types::compat::discr_trie_force(&t) {
             std::borrow::Cow::Borrowed(_) => t,
@@ -849,7 +861,13 @@ pub mod exports {
         }
     }
     /// `Trie.isForced t`: whether `t` is a `chain` or a `node`.
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.Trie.isForced", erased = [0], boxed)]
+    #[lean_obj::lean_export(
+        "Lean.Meta.DiscrTree.Trie.isForced",
+        erased = [0],
+        boxed,
+        red_arg(x1 borrowed),
+        red_arg_boxed
+    )]
     pub fn trie_is_forced(t: &Trie<Obj>) -> bool {
         use lean_types::compat::{CompatTrieView, discr_trie_view};
         matches!(
@@ -858,7 +876,12 @@ pub mod exports {
         )
     }
     /// `instInhabitedForced`: `⟨.node #[] #[], rfl⟩` (a subtype, so the trie itself).
-    #[lean_obj::lean_export("Lean.Meta.DiscrTree.instInhabitedForced", erased = [0])]
+    #[lean_obj::lean_export(
+        "Lean.Meta.DiscrTree.instInhabitedForced",
+        erased = [0],
+        red_arg(void),
+        red_arg_boxed
+    )]
     pub fn inst_inhabited_forced() -> Trie<Obj> {
         lean_types::compat::discr_trie_node::<Obj>(LArray::new(), LArray::new())
     }
@@ -877,9 +900,9 @@ pub mod exports {
         super::insert_key_value(beq.into_obj(), d, &keys, v)
     }
     /// `createNodes keys v i`.
-    #[lean_obj::lean_export("_private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.createNodes", erased = [0], boxed, red_arg(x1 borrowed, x2, x3 borrowed), red_arg_boxed)]
-    pub fn create_nodes(keys: &LArray<Key>, v: Obj, i: &lean_obj::Nat) -> Trie<Obj> {
-        super::create_nodes(keys, &v, i.to_u64().map_or(usize::MAX, |n| n as usize))
+    #[lean_obj::lean_export("_private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.createNodes", erased = [0], red_arg(x1, x2, x3))]
+    pub fn create_nodes(keys: LArray<Key>, v: Obj, i: lean_obj::Nat) -> Trie<Obj> {
+        super::create_nodes(&keys, &v, i.to_u64().map_or(usize::MAX, |n| n as usize))
     }
     /// `insertAux keys v i t` with `[BEq α]`.
     #[lean_obj::lean_export("_private.Lean.Meta.DiscrTree.Basic.0.Lean.Meta.DiscrTree.insertAux", erased = [0], red_arg(x1, x2, x3, x4, x5))]

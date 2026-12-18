@@ -1003,17 +1003,19 @@ pub fn semantic_token_modifiers_dec_mem(
 }
 
 /// `Lean.Lsp.SemanticTokenModifiers.instInsertSemanticTokenModifier._lam_0 m s`:
-/// `s ∪ singleton m`.
+/// `s ∪ singleton m`, `m` passed as `insert`'s element, the modifier's representation.
 #[lean_obj::lean_export(
     "Lean.Lsp.SemanticTokenModifiers.instInsertSemanticTokenModifier._lam_0",
-    boxed,
-    repr(x0 = u8)
+    boxed
 )]
 pub fn semantic_token_modifiers_insert(
-    m: SemanticTokenModifier,
+    m: u8,
     s: &SemanticTokenModifiers,
 ) -> SemanticTokenModifiers {
-    semantic_token_modifiers_union(s, &semantic_token_modifiers_singleton(m))
+    semantic_token_modifiers_union(
+        s,
+        &semantic_token_modifiers_singleton(SemanticTokenModifier::from_repr(m)),
+    )
 }
 
 /// `Lean.Lsp.SemanticTokenModifiers.instToJson._lam_0 s`: `toJson s.toBits`.

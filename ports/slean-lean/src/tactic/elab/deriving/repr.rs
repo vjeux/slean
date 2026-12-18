@@ -656,7 +656,7 @@ pub mod exports {
     #[lean_obj::lean_export("Lean.Elab.Deriving.Repr.mkReprInstanceHandler", boxed)]
     pub fn mk_repr_instance_handler(
         c: &mut lean_types::monad::CommandM<'_>,
-        decl_names: &LArray<Name>,
+        decl_names: LArray<Name>,
     ) -> MetaResult<bool> {
         crate::tactic::init_ports();
         let names: Vec<Name> = decl_names.iter().cloned().collect();

@@ -951,7 +951,7 @@ pub mod exports {
     )]
     pub fn mk_beq_instance_handler(
         c: &mut lean_types::monad::CommandM<'_>,
-        decl_names: &LArray<Name>,
+        decl_names: LArray<Name>,
     ) -> MetaResult<bool> {
         crate::tactic::init_ports();
         let names: Vec<Name> = decl_names.iter().cloned().collect();
@@ -1094,10 +1094,10 @@ pub mod exports {
     )]
     pub fn mk_beq_enum_cmd(
         t: &mut TermM<'_>,
-        ctx: Context,
+        ctx: &Context,
         name: Name,
     ) -> MetaResult<LArray<Syntax>> {
         crate::tactic::init_ports();
-        Ok(LArray::from_vec(super::mk_beq_enum_cmd(t, &ctx, &name)?))
+        Ok(LArray::from_vec(super::mk_beq_enum_cmd(t, ctx, &name)?))
     }
 }

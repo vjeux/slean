@@ -224,8 +224,8 @@ pub mod exports {
         "_private.Lean.Elab.Tactic.VCGen.BinderName.0.Lean.Elab.Tactic.VCGen.hintNames",
         boxed
     )]
-    pub fn hint_names(v: &mut VCGenM<'_>, binder: Expr) -> MetaResult<LArray<Name>> {
-        Ok(LArray::from_vec(super::hint_names(v, &binder)?))
+    pub fn hint_names(v: &mut VCGenM<'_>, binder: &Expr) -> MetaResult<LArray<Name>> {
+        Ok(LArray::from_vec(super::hint_names(v, binder)?))
     }
 
     #[lean_obj::lean_export(

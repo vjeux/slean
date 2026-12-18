@@ -3093,12 +3093,10 @@ pub fn handle_did_change_watched_files(
 }
 
 /// `Lean.Server.Watchdog.startLoadingReferences referenceData` (IO): the .ileans of the search
-/// path loaded in a task (load errors ignored), the task recorded as the loading task.
-///
-/// version-diff 4.36..4.37 (V4_37): from v4.37 an .ilean reached twice through the search path
-/// (the same real path) is loaded once. v4.37's experimental memory-backed .ileans
-/// (`LEAN_EXPERIMENTAL_CHECK_FOR_MEMORY_BACKED_ILEANS`) are not read: the .ilean itself is, with the
-/// same references (DIFFERENCES.md).
+/// path loaded in a task (load errors ignored), the task recorded as the loading task. An .ilean
+/// reached twice through the search path (the same real path) is loaded once. The experimental
+/// memory-backed .ileans (`LEAN_EXPERIMENTAL_CHECK_FOR_MEMORY_BACKED_ILEANS`) are not read: the
+/// .ilean itself is, with the same references (DIFFERENCES.md).
 #[lean_obj::lean_export(
     "Lean.Server.Watchdog.startLoadingReferences",
     io,
