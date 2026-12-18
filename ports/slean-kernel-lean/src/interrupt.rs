@@ -1,5 +1,5 @@
 //! Resource checks of the C++ kernel (`runtime/interrupt.cpp`, `runtime/stackinfo.cpp` of Lean
-//! v4.36.0): the kernel's deterministic heartbeat counter (one tick per `check_system` call
+//! v4.37.0): the kernel's deterministic heartbeat counter (one tick per `check_system` call
 //! that checks interruption), the recursion-depth limit, cancellation, and stack space.
 //!
 //! The C++ counters are thread-locals of Lean's runtime; the kernel is their only user, so

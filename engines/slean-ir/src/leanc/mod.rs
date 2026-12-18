@@ -1,4 +1,4 @@
-//! `leanc`: port of Lean v4.36.0's `src/Leanc.lean` (Copyright (c) 2022 Sebastian Ullrich;
+//! `leanc`: port of Lean v4.37.0's `src/Leanc.lean` (Copyright (c) 2022 Sebastian Ullrich;
 //! Apache 2.0): the C compiler wrapper Lake and users compile C against Lean with. It runs the
 //! toolchain's C compiler (`ROOT/bin/clang`, or `LEAN_CC`) with Lean's include and library
 //! flags around the arguments, or prints those flags. The flags are `Lean.Compiler.FFI`'s

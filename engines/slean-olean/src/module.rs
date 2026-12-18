@@ -1,14 +1,14 @@
 //! `Lean.ModuleData`, the root object of every module file.
 //!
 //! ```lean
-//! structure ModuleData where          -- lean4 src/Lean/Environment.lean (v4.36.0)
+//! structure ModuleData where          -- lean4 src/Lean/Environment.lean (v4.37.0)
 //!   isModule        : Bool
 //!   imports         : Array Import
 //!   constNames      : Array Name
 //!   constants       : Array ConstantInfo
 //!   extraConstNames : Array Name
 //!   entries         : Array (Name × Array EnvExtensionEntry)
-//!   -- v4.37.0 adds the prefix trees `writeModule` sets (lean4 src/Lean/ConstTrie.lean):
+//!   -- the prefix trees `writeModule` sets (lean4 src/Lean/ConstTrie.lean):
 //!   constTrie?      : Option (ConstTrie ConstantInfo) := none
 //!   extraConstTrie? : Option (ConstTrie Unit) := none
 //!

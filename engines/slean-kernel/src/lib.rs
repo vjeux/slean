@@ -3,7 +3,7 @@
 //! irrelevance, eta for functions and structures, unit-like types) on hash-consed
 //! terms.
 //!
-//! The kernel is a port of Lean 4's `src/kernel` (v4.36.0, Apache 2.0) onto
+//! The kernel is a port of Lean 4's `src/kernel` (v4.37.0, Apache 2.0) onto
 //! [`slean_term`]: caches are keyed by 32-bit ids and structural equality is id
 //! equality.
 //!

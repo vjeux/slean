@@ -1,7 +1,7 @@
 //! Weak head normal forms of values: projections, iota (recursors, K-like recursors,
 //! structure eta of the major premise), quotients, delta and `Nat` literal arithmetic.
 //!
-//! Follows Lean 4's `type_checker.cpp` and `inductive.h` (v4.36.0), as ported in
+//! Follows Lean 4's `type_checker.cpp` and `inductive.h` (v4.37.0), as ported in
 //! [`crate::tc`].
 
 use num_bigint::BigUint;

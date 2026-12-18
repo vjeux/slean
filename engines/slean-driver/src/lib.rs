@@ -1,5 +1,5 @@
 //! The `slean` command (the slean-cli binary runs [`main`]; spec 004 FR26). Arguments that are not a slean subcommand go to Lean's frontend, so
-//! `slean` accepts the same command line as Lean v4.36.0's `lean` (`slean File.lean`,
+//! `slean` accepts the same command line as Lean v4.37.0's `lean` (`slean File.lean`,
 //! `slean --githash`, the flags Lake passes, ...).
 //!
 //! Conventions the oracle (slean-oracle) relies on:

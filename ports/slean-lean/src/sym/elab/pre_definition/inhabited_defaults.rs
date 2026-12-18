@@ -1,5 +1,5 @@
 //! The derived `Inhabited` instances of the PreDefinition modules' structures that the all-Rust
-//! link lacked (refscan --calls, Dec 11): `deriving Inhabited` in Lean v4.36.0's
+//! link lacked (refscan --calls, Dec 11): `deriving Inhabited` in Lean v4.37.0's
 //! src/Lean/Elab/PreDefinition/{PartialFixpoint,Structural,WF}/Eqns.lean and WF/GuessLex.lean
 //! (Copyright Lean FRO, LLC, Apache 2.0): each field's `default`, as the compiled closed terms build
 //! them.

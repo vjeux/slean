@@ -3,7 +3,7 @@
 //! `cargo test -p slean-sat`. The glue that reads Lean's objects and replaces compiled symbols
 //! lives elsewhere and calls in.
 //!
-//! - [`lrat`]: an LRAT checker over flat `u32` buffers with exactly the verdicts of Lean v4.36.0's
+//! - [`lrat`]: an LRAT checker over flat `u32` buffers with exactly the verdicts of Lean v4.37.0's
 //!   `Std.Tactic.BVDecide.LRAT.check` (`src/Std/Tactic/BVDecide/LRAT/Internal/*.lean`, Copyright
 //!   (c) 2026 Lean FRO, LLC, Apache 2.0), including on malformed proofs. Its design follows the
 //!   flat-array architecture of FastLRAT (<https://github.com/0xekez/FastLRAT>): one word buffer

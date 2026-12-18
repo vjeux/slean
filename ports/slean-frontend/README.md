@@ -2,12 +2,12 @@
 
 Lean's own frontend and standard library, running on slean.
 
-Lean v4.36.0's frontend is Lean code. Lean's compiler turns it into C, one file per module. slean compiles that C against slean's `lean.h` and links it into the `slean` binary. Lean's C++ parts come along for now: the runtime (`libleanrt.a`), the kernel and library (`libleancpp.a`), the command-line driver (`libleanshell.a`) and CaDiCaL. They are replaced function by function with Rust from the runtime, kernel, IR, olean/db and frontend tracks. [EXTERNS.md](EXTERNS.md) lists every C/C++ function the Lean code relies on and the track that replaces each one.
+Lean v4.37.0's frontend is Lean code. Lean's compiler turns it into C, one file per module. slean compiles that C against slean's `lean.h` and links it into the `slean` binary. Lean's C++ parts come along for now: the runtime (`libleanrt.a`), the kernel and library (`libleancpp.a`), the command-line driver (`libleanshell.a`) and CaDiCaL. They are replaced function by function with Rust from the runtime, kernel, IR, olean/db and frontend tracks. [EXTERNS.md](EXTERNS.md) lists every C/C++ function the Lean code relies on and the track that replaces each one.
 
 ## Building `slean` with the frontend
 
 ```
-elan toolchain install leanprover/lean4:v4.36.0   # the Lean release slean builds from
+elan toolchain install leanprover/lean4:v4.37.0   # the Lean release slean builds from
 cargo xtask slean                                  # target/release/slean and target/slean-toolchain
 ```
 

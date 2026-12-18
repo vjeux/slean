@@ -1,4 +1,4 @@
-//! C exports of the `Expr.Data` constructors of Lean v4.36.0's (and v4.37's) `src/kernel/expr.cpp`, ported in
+//! C exports of the `Expr.Data` constructors of Lean v4.37.0's `src/kernel/expr.cpp`, ported in
 //! [`slean_leanobj::expr`].
 
 use lean_obj::{Nat, Value};

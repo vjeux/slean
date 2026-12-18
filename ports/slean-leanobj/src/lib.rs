@@ -1,4 +1,4 @@
-//! Lean objects from Rust, for the code that replaces Lean v4.36.0's C++.
+//! Lean objects from Rust, for the code that replaces Lean v4.37.0's C++.
 //!
 //! - [`obj`]: reference-counted views of Lean objects ([`obj::ObjRef`]: `Clone` increments,
 //!   `Drop` decrements, like the C++ `object_ref`), `Expr` and `Level` accessors over Lean's

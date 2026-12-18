@@ -1,5 +1,5 @@
 //! The kernel's local context over Lean's `LocalContext` objects (`kernel/local_ctx.cpp` of
-//! Lean v4.36.0), with the fresh names of its variables (`util/name_generator.cpp`).
+//! Lean v4.37.0), with the fresh names of its variables (`util/name_generator.cpp`).
 
 use lean_obj::{Obj, Value as _};
 use lean_types::init::prelude::Name;

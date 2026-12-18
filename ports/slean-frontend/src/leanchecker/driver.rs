@@ -1,4 +1,4 @@
-//! Port of lean4 `src/LeanChecker.lean` (v4.36.0; Copyright (c) 2023 Kim Morrison, Apache 2.0):
+//! Port of lean4 `src/LeanChecker.lean` (v4.37.0; Copyright (c) 2023 Kim Morrison, Apache 2.0):
 //! `leanchecker`'s driver. It replays a module's constants through the kernel, either into the
 //! environment of the module's imports (`replayFromImports`, every target module in its own
 //! task) or, with `--fresh`, every constant the module sees into an empty environment

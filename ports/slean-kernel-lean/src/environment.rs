@@ -1,5 +1,5 @@
 //! The kernel environment over `Lean.Kernel.Environment` objects (`kernel/environment.cpp`
-//! and `kernel/quot.cpp`'s `add_quot` of Lean v4.36.0).
+//! and `kernel/quot.cpp`'s `add_quot` of Lean v4.37.0).
 
 use crate::exception::{KernelError, R, exception, other};
 use lean_obj::{Obj, Value as _};

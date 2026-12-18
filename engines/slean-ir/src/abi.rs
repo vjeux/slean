@@ -1,4 +1,4 @@
-//! The Lean runtime ABI that slean-ir uses, as in Lean v4.36.0's `lean.h`.
+//! The Lean runtime ABI that slean-ir uses, as in Lean v4.37.0's `lean.h`.
 //!
 //! The static-inline functions of `lean.h` are ported here with the same names and semantics
 //! (release configuration: mimalloc, 64-bit). The exported runtime functions they rely on are

@@ -1,4 +1,4 @@
-//! A reference model of Lean v4.36.0's `Std.Tactic.BVDecide.LRAT.check`, written as directly as
+//! A reference model of Lean v4.37.0's `Std.Tactic.BVDecide.LRAT.check`, written as directly as
 //! possible from its Lean source (src/Std/Tactic/BVDecide/LRAT/Internal/*.lean; Copyright (c)
 //! 2026 Lean FRO, LLC, Apache 2.0): the formula as an array of optional clauses, the assignment as
 //! a hash map rebuilt for each step, numbers wide enough for big ids and atoms. It exists to test

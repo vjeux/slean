@@ -1,5 +1,5 @@
 //! Reading and writing Lean's .olean files (and their .olean.private, .olean.server, .ir.sig
-//! and .ir companions), so slean uses and produces the same artifacts as Lean v4.36.0.
+//! and .ir companions), so slean uses and produces the same artifacts as Lean v4.37.0.
 //!
 //! Layers:
 //! - [`header`]: the fixed file header.

@@ -1,4 +1,4 @@
-//! Names as the C++ kernel prints them in its messages (`util/name.cpp` of Lean v4.36.0).
+//! Names as the C++ kernel prints them in its messages (`util/name.cpp` of Lean v4.37.0).
 
 use lean_types::init::prelude::{Name, NameView};
 

@@ -1,4 +1,4 @@
-//! Kernel exceptions (`kernel/kernel_exception.h` of Lean v4.36.0) and their conversion to
+//! Kernel exceptions (`kernel/kernel_exception.h` of Lean v4.37.0) and their conversion to
 //! `Except Kernel.Exception α` values (`catch_kernel_exceptions`).
 
 use crate::environment::Environment;

@@ -1,4 +1,4 @@
-//! Rust replacements of Lean v4.36.0's C++ functions (`src/kernel`, `src/library`, `src/util`),
+//! Rust replacements of Lean v4.37.0's C++ functions (`src/kernel`, `src/library`, `src/util`),
 //! exported under the same C symbols; `EXTERNS.md` lists which ones remain. The ports of the
 //! expression utilities live in slean-leanobj (shared with the kernel port); this module holds
 //! their C exports (export!'s native form over the safe ports, spec 003 DEC-4) and the

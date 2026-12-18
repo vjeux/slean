@@ -1,7 +1,7 @@
 //! The per-node maps of the order solver's tables (`Struct.sources[u]`, `targets[u]` and
-//! `proofs[u]`, Lean v4.36.0's `src/Lean/Meta/Tactic/Grind/Order/Types.lean`, Copyright Amazon.com,
-//! Inc. or its affiliates, Apache 2.0). v4.36.0 declares them as `AssocList NodeId α`, whose lookups
-//! and inserts walk the list; upstream's lean4#16983 (after v4.36.0) made them `PHashMap`s, which
+//! `proofs[u]`, Lean v4.37.0's `src/Lean/Meta/Tactic/Grind/Order/Types.lean`, Copyright Amazon.com,
+//! Inc. or its affiliates, Apache 2.0). v4.37.0 declares them as `AssocList NodeId α`, whose lookups
+//! and inserts walk the list; upstream's lean4#16983 (after v4.37.0) made them `PHashMap`s, which
 //! also changes the order the solver visits paths in, so the propagations and proofs it builds.
 //! Here each is a persistent hash map from key to value with the list of its keys: lookups and
 //! inserts take lean4#16983's time, and [`entries`] walks the keys in the `AssocList`'s order

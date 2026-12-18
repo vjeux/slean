@@ -1,6 +1,6 @@
 //! Startup code of the LCNF passes' trace classes: each module's `builtin_initialize
 //! registerTraceClass …` block as its `initFn` (`ref := decl_name%`, the `initFn`'s own name), in
-//! the source's order. Ported by kernel for compiler-ir's startup work (Lean v4.36.0's
+//! the source's order. Ported by kernel for compiler-ir's startup work (Lean v4.37.0's
 //! `src/Lean/Compiler/LCNF/*.lean`).
 
 use lean_obj::Obj;

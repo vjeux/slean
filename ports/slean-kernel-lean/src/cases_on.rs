@@ -1,6 +1,6 @@
 //! The `casesOn` construction (`library/constructions/cases_on.cpp` and the helpers it uses from
 //! `library/constructions/util.cpp`, `library/util.cpp` and `kernel/declaration.cpp` of Lean
-//! v4.36.0): `lean_mk_cases_on`, called by `Lean.mkCasesOn` through `mkCasesOnImp`.
+//! v4.37.0): `lean_mk_cases_on`, called by `Lean.mkCasesOn` through `mkCasesOnImp`.
 //!
 //! `T.casesOn` is `T.rec` with one motive and without induction hypotheses: the motives of the
 //! other types of a mutual or nested block become `fun _ => PUnit`, their minor premises

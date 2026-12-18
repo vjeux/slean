@@ -1,4 +1,4 @@
-//! Definitional equality of values. Follows Lean 4's `is_def_eq_core` (v4.36.0, as ported
+//! Definitional equality of values. Follows Lean 4's `is_def_eq_core` (v4.37.0, as ported
 //! in [`crate::tc`]): quick checks, an argument probe for a common head, `whnf_core`,
 //! proof irrelevance, lazy delta reduction by definitional height, then congruence, eta,
 //! structure eta, string literal expansion and unit-like types.

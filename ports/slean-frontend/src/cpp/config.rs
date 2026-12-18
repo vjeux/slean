@@ -1,7 +1,7 @@
-//! Build-configuration constants that Lean v4.36.0 implements in C++ from CMake-substituted
+//! Build-configuration constants that Lean v4.37.0 implements in C++ from CMake-substituted
 //! files: `src/util/ffi.cpp` (C compiler and linker flags of the toolchain, used by Lake and
 //! `Lean.Compiler.FFI`) and `src/util/options.cpp` with `src/stdlib_flags.h` (default verbosity,
-//! option overrides). The values are those of the official v4.36.0 release, read from it with
+//! option overrides). The values are those of the official v4.37.0 release, read from it with
 //! `Lean.Compiler.FFI.getCFlags'` and friends and from the disassembly of its libleanshared,
 //! not those of the local Lean build slean links against. Lean only splits these strings at
 //! spaces (`flagsStringToArray`), so they are written with single spaces.

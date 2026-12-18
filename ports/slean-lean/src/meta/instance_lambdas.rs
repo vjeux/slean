@@ -1,4 +1,4 @@
-//! The compiled lambdas of hand-written instances in Lean v4.36.0's `src/Lean/Meta/
+//! The compiled lambdas of hand-written instances in Lean v4.37.0's `src/Lean/Meta/
 //! AbstractMVars.lean`, `SynthInstance.lean` and `Instances.lean` (Copyright Microsoft
 //! Corporation, Apache 2.0). Their instance objects are FR46 generated constants (paps of these
 //! lambdas), so the all-Rust link needs the lambdas themselves (spec 016).

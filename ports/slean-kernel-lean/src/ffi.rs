@@ -1,6 +1,6 @@
 //! The kernel entry points the elaborator calls (`kernel/environment.cpp`'s `lean_add_decl*`
 //! and `library/elab_environment.cpp`'s `lean_elab_add_decl*`, `lean_kernel_*` of Lean
-//! v4.36.0), replacing the C++ originals; export!'s native form makes their C entries over safe
+//! v4.37.0), replacing the C++ originals; export!'s native form makes their C entries over safe
 //! functions (spec 003 DEC-4).
 
 use crate::environment::Environment;

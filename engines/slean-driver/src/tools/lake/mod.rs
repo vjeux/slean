@@ -1,4 +1,4 @@
-//! `lake`: Lean v4.36.0's Lake on slean's runtime.
+//! `lake`: Lean v4.37.0's Lake on slean's runtime.
 //!
 //! Lean's own Lake: its Lean code, compiled to C by Lean, linked with slean's runtime and IR
 //! interpreter (`cargo xtask slean` builds it into the toolchain's `bin/lake`), its modules

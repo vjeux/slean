@@ -1,8 +1,8 @@
 //! The fixed header at the start of every compacted-region file (.olean, .olean.server,
 //! .olean.private, .ir.sig, .ir).
 //!
-//! Ported from `olean_header` in lean4 `src/library/module.cpp` (v4.36.0; v4.37.0's
-//! `OLEAN_VERSION` 4):
+//! Ported from `olean_header` in lean4 `src/library/module.cpp` (v4.37.0, `OLEAN_VERSION` 4; the
+//! reader also takes the versions 2 and 3 of earlier releases):
 //!
 //! ```text
 //! offset  size  field

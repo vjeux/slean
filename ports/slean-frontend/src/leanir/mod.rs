@@ -1,4 +1,4 @@
-//! `leanir`: Lean v4.36.0's code generator as a separate process (`src/LeanIR.lean`), with its
+//! `leanir`: Lean v4.37.0's code generator as a separate process (`src/LeanIR.lean`), with its
 //! `main` in Rust (the port in [`leanir`]) on slean's runtime and Lean library. `lake` runs it
 //! to compile a module's IR and C code when `compiler.inLeanIR` builds are on.
 #![forbid(unsafe_code)]
