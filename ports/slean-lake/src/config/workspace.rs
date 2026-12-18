@@ -136,7 +136,7 @@ fn or_root(ws: &Obj, env_field: usize, pkg_field: usize) -> LOption<Boxed<bool>>
 /// `Lake.Workspace.enableArtifactCache?`: the environment's setting, else the root package's.
 #[lean_obj::lean_export("Lake.Workspace.enableArtifactCache?", boxed)]
 pub fn enable_artifact_cache_q(ws: &Obj) -> LOption<Boxed<bool>> {
-    or_root(ws, 6, 24)
+    or_root(ws, 6, 25)
 }
 
 /// `Lake.Workspace.enableArtifactCache`.
@@ -160,7 +160,7 @@ pub fn is_root_artifact_cache_enabled(ws: &Obj) -> bool {
 /// `Lake.Workspace.restoreAllArtifacts?`: the environment's setting, else the root package's.
 #[lean_obj::lean_export("Lake.Workspace.restoreAllArtifacts?", boxed)]
 pub fn restore_all_artifacts_q(ws: &Obj) -> LOption<Boxed<bool>> {
-    or_root(ws, 7, 25)
+    or_root(ws, 7, 26)
 }
 
 /// `Lake.Workspace.cacheToolchain`: the environment's toolchain.

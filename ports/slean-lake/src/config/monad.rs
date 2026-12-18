@@ -470,7 +470,7 @@ pub fn package_restore_all_artifacts(functor: Functor<Obj>, get_ws: Obj, pkg: Ob
 /// `Lake.Package.restoreAllArtifacts._redArg._lam_0`.
 #[lean_obj::lean_export("Lake.Package.restoreAllArtifacts._redArg._lam_0", boxed)]
 pub fn package_restore_all_artifacts_lam_0(pkg: &Obj, ws: &Obj) -> u8 {
-    let pkg_cfg = |p: &Obj| field(&field(p, 6), 25);
+    let pkg_cfg = |p: &Obj| field(&field(p, 6), 26);
     opt_bool(&pkg_cfg(pkg))
         .or_else(|| opt_bool(&field(&field(ws, 0), 7)))
         .or_else(|| opt_bool(&pkg_cfg(&root(ws))))
@@ -480,7 +480,7 @@ pub fn package_restore_all_artifacts_lam_0(pkg: &Obj, ws: &Obj) -> u8 {
 /// `self.enableArtifactCache? <|> ws.enableArtifactCache?` (the environment's, then the root
 /// package's).
 fn enable_artifact_cache(pkg: &Obj, ws: &Obj) -> Option<u8> {
-    let pkg_cfg = |p: &Obj| field(&field(p, 6), 24);
+    let pkg_cfg = |p: &Obj| field(&field(p, 6), 25);
     opt_bool(&pkg_cfg(pkg))
         .or_else(|| opt_bool(&field(&field(ws, 0), 6)))
         .or_else(|| opt_bool(&pkg_cfg(&root(ws))))
