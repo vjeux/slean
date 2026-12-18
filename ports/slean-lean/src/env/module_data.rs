@@ -417,8 +417,9 @@ fn write_module_parts(
 
 /// `ModuleData.setupTries data`: `data` with its constants' prefix tree (`constTrie? := some
 /// (.ofArrays constNames constants)`) and its extra constants' (`extraConstTrie? := some (.ofNames
-/// extraConstNames)`), which the module writers add just before saving.
-fn setup_tries(data: &ModuleData) -> ModuleData {
+/// extraConstNames)`), which the module writers add just before saving, and a module pack's
+/// reader adds to the parts it builds (spec 017 FR54: the pack does not store them).
+pub(crate) fn setup_tries(data: &ModuleData) -> ModuleData {
     use crate::env::const_trie as ct;
     use lean_types::lean::const_trie::ConstTrie;
     let names = |a: &LArray<Name>| LArray::<Obj>::cast_ref(a.as_obj()).as_slice().to_vec();

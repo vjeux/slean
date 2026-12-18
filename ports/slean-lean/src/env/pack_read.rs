@@ -790,19 +790,22 @@ fn build(
         let extra: Vec<Name> = lists.get(p.extra)?.map(|n| m.name(n)).collect();
         let imports = m.values[p.imports as usize].clone();
         let entries = m.values[p.entries as usize].clone();
-        // v4.37's precomputed constant tries are not packed: the import builds them.
+        // v4.37's constant tries are not packed: built here from the part's names
+        // (`ModuleData.setupTries`, as the writers do before saving). `finalizeImport` reads
+        // `constTrie?.get!`, and without them would import none of the part's constants.
         use lean_types::OptionApi as _;
         use lean_types::lean::environment::ModuleDataApi as _;
-        let md = lean_types::lean::environment::ModuleData::mk(
-            p.is_module,
-            LArray::from_obj(imports),
-            LArray::from_vec(const_names),
-            LArray::from_vec(constants),
-            LArray::from_vec(extra),
-            LArray::from_obj(entries),
-            lean_types::Option::none(),
-            lean_types::Option::none(),
-        );
+        let md =
+            crate::env::module_data::setup_tries(&lean_types::lean::environment::ModuleData::mk(
+                p.is_module,
+                LArray::from_obj(imports),
+                LArray::from_vec(const_names),
+                LArray::from_vec(constants),
+                LArray::from_vec(extra),
+                LArray::from_obj(entries),
+                lean_types::Option::none(),
+                lean_types::Option::none(),
+            ));
         let suffix = slean_pack::adapter::part_suffix(p.level).unwrap_or(".olean");
         let file = FilePath::mk(LString::new(&format!("{}{suffix}", stem.to_string_lossy())));
         // A region of no bytes: nothing mapped, nothing to free (slean-olean-abi's
