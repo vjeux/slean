@@ -9,3 +9,4 @@ pub mod instances;
 pub mod pass;
 pub mod polarity_visitor;
 pub mod sort_inference;
+pub mod tactic;

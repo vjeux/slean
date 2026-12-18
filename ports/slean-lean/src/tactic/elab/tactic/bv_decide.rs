@@ -327,6 +327,47 @@ pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     })
 }
 
+/// `({} : EprConfig)`: bv_decide's defaults with the passes EPR does not want off and `uf`, `epr`
+/// on.
+fn default_epr_config() -> lean_types::lean_std::tactic::bv_decide::syntax::EprConfig {
+    use lean_types::lean_std::tactic::bv_decide::syntax::{
+        BVDecideConfigApi, EprConfig, EprConfigApi,
+    };
+    EprConfig::mk(
+        default_bv_decide_config()
+            .with_structures(false)
+            .with_fixed_int(false)
+            .with_enums(false)
+            .with_uf(true)
+            .with_epr(true),
+    )
+}
+
+/// `evalEpr` (Lean/Elab/Tactic/Epr.lean, new in v4.37): `epr config`, the main goal closed by the
+/// EPR preparation and `bv_decide` (the LRAT proof in a temporary file).
+pub fn eval_epr(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use lean_types::lean_std::tactic::bv_decide::syntax::EprConfigApi;
+    let cfg_stx = syntax::arg(stx, 1);
+    if !syntax::is_of_kind(stx, &name_dotted("Lean.Parser.Tactic.epr"))
+        || !syntax::is_of_kind(&cfg_stx, &name_dotted("Lean.Parser.Tactic.optConfig"))
+    {
+        return crate::tactic::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    ensure_bv_decide(core(t))?;
+    let cfg = crate::sym::bv_decide::attr::elab_epr_config(t, cfg_stx, default_epr_config(), true)?;
+    with_temp_file(t, move |t, _handle, lrat_file| {
+        let ctx = crate::sym::bv_decide::tactic_context::entry_tactic_context_new(
+            t.inner_mut(),
+            lrat_file,
+            cfg.to_bv_decide_config().clone(),
+            lean_types::Option::some(LArray::new()),
+        )?;
+        crate::tactic::elab::tactic::basic::lift_meta_finishing_tactic(t, move |m, g| {
+            crate::sym::bv_decide::epr::tactic::epr(m, g, ctx)
+        })
+    })
+}
+
 /// `evalBVNormalize`: `bv_normalize config types?`, the main goal replaced by its preprocessed
 /// form (closed when the preprocessing closes it).
 pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
@@ -493,6 +534,17 @@ pub mod exports {
     pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::tactic::init_ports();
         super::eval_bv_decide(t, &stx)
+    }
+
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.epr",
+        decl = "Lean.Elab.Tactic.Epr.evalEpr",
+        lean_src = "Lean/Elab/Tactic/Epr.lean:20"
+    )]
+    #[lean_obj::lean_export("Lean.Elab.Tactic.Epr.evalEpr", boxed)]
+    pub fn eval_epr(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
+        crate::tactic::init_ports();
+        super::eval_epr(t, &stx)
     }
 
     #[lean_obj::builtin_tactic(
