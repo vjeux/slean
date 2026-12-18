@@ -373,7 +373,7 @@ pub struct AsyncConst {
 
 #[lean_obj::lean_struct("_private.Lean.Environment.0.Lean.AsyncConsts")]
 #[derive(LeanInhabited)]
-#[lean(inst(Inhabited = "Lean.instInhabitedAsyncConsts"), no_inst(Inhabited))]
+#[lean(inst(Inhabited = "Lean.instInhabitedAsyncConsts"))]
 #[lean(default = <AsyncConsts as AsyncConstsApi>::mk(lean_obj::Nat::from_u64(0), <crate::List<AsyncConst> as crate::ListApi<_>>::nil(), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), lean_obj::Value::into_obj(<crate::lean::data::prefix_tree::PrefixTreeNode<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::prefix_tree::PrefixTreeNodeApi<lean_obj::Obj, lean_obj::Obj>>::mk(<crate::Option<lean_obj::Obj> as crate::OptionApi<_>>::none(), <crate::lean_std::data::tree_map::raw::basic::Raw<lean_obj::Obj, crate::lean::data::prefix_tree::PrefixTreeNode<lean_obj::Obj, lean_obj::Obj>> as crate::lean_std::data::tree_map::raw::basic::RawApi<lean_obj::Obj, crate::lean::data::prefix_tree::PrefixTreeNode<lean_obj::Obj, lean_obj::Obj>>>::mk(<crate::lean_std::data::d_tree_map::raw::basic::Raw<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::raw::basic::RawApi<lean_obj::Obj, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()))))))]
 pub struct AsyncConsts {
     size: lean_obj::Nat,
