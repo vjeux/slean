@@ -3,7 +3,7 @@
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
 #[lean_obj::lean_struct("Std.Time.TimeZone")]
-#[derive(LeanDecidableEq)]
+#[derive(LeanRepr, LeanDecidableEq)]
 pub struct TimeZone {
     offset: Offset,
     name: lean_obj::LString,
@@ -17,7 +17,9 @@ pub struct TimeZone {
     ctor = "Std.Time.TimeZone.Offset.ofSeconds",
     trivial
 )]
-#[derive(LeanDecidableEq)]
+#[derive(LeanRepr, LeanDecidableEq)]
+#[lean(reprfield = "second", get = second, inst = "Std.Time.Second.instReprOffset")]
+#[lean(borrowed(Repr))]
 pub struct Offset {
     second: crate::lean_std::time::internal::unit_val::UnitVal,
 }

@@ -3,6 +3,12 @@
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
 #[lean_obj::lean_struct("Std.Time.PlainDate")]
+#[derive(LeanRepr)]
+#[lean(borrowed(Repr))]
+#[lean(reprfield = "year", get = year)]
+#[lean(reprfield = "month", get = month, inst = "Std.Time.Month.instReprOrdinal")]
+#[lean(reprfield = "day", get = day, inst = "Std.Time.Day.instReprOrdinal")]
+#[lean(reprfield = "valid")]
 pub struct PlainDate {
     year: lean_obj::Int,
     month: lean_obj::Obj,

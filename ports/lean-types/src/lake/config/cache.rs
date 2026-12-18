@@ -51,7 +51,6 @@ pub struct CacheServiceScope {
 }
 
 #[lean_obj::lean_enum("_private.Lake.Config.Cache.0.Lake.CacheServiceScopeImpl")]
-#[lean(skip(Elim))]
 pub enum CacheServiceScopeImpl {
     None,
     Str { s: lean_obj::LString },

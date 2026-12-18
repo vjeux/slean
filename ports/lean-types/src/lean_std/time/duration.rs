@@ -3,6 +3,10 @@
 //! `#[derive(Lean..)]` writes Lean's derived instances (spec 016).
 
 #[lean_obj::lean_struct("Std.Time.Duration")]
+#[derive(LeanRepr)]
+#[lean(reprfield = "second", get = second, inst = "Std.Time.Second.instReprOffset")]
+#[lean(reprfield = "nano", get = nano, inst = "Std.Time.Nanosecond.instReprSpan")]
+#[lean(reprfield = "proof")]
 pub struct Duration {
     second: crate::lean_std::time::internal::unit_val::UnitVal,
     nano: lean_obj::Obj,
