@@ -3875,8 +3875,6 @@ pub mod lean {
             lean_obj::global! {
                 /// `Lean.CollectFVars.instInhabitedState`
                 pub static INST_INHABITED_STATE: lean_types::init::prelude::Inhabited<lean_types::lean::util::collect_f_vars::State> = "l_Lean_CollectFVars_instInhabitedState";
-                /// `Lean.CollectFVars.instInhabitedState.default`
-                pub static DEFAULT: lean_types::lean::util::collect_f_vars::State = "l_Lean_CollectFVars_instInhabitedState_default";
             }
         }
         pub mod collect_level_m_vars {

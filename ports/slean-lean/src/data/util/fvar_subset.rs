@@ -60,16 +60,7 @@ pub fn fvars_subset(a: &Expr, b: Expr) -> bool {
     if !b.has_fvar() {
         return false;
     }
-    let s = super::collect_fvars::collect_fvars(empty_state(), b);
+    let s =
+        super::collect_fvars::collect_fvars(super::collect_fvars::inst_empty_collection_state(), b);
     all_fvars_in(a, s.fvar_set())
-}
-
-/// `{}` : `CollectFVars.State`.
-fn empty_state() -> lean_types::lean::util::collect_f_vars::State {
-    use slean_rt::containers::HashSetExt;
-    lean_types::lean::util::collect_f_vars::State::mk(
-        lean_types::lean_std::data::hash_set::basic::HashSet::empty(),
-        lean_types::lean_std::data::tree_set::basic::TreeSet::empty(),
-        lean_obj::LArray::new(),
-    )
 }

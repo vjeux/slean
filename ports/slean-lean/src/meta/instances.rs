@@ -521,7 +521,9 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use slean_rt::containers::{PersistentHashMapExt as _, PersistentHashSetExt as _};
 
-pub(crate) fn instance_names(d: &Instances) -> &lean_types::lean::decl_keyed_map::DeclKeyedMap<Name, Entry> {
+pub(crate) fn instance_names(
+    d: &Instances,
+) -> &lean_types::lean::decl_keyed_map::DeclKeyedMap<Name, Entry> {
     d.instance_names()
 }
 
@@ -534,7 +536,8 @@ pub(crate) fn find_instance_name(d: &Instances, decl_name: &Name) -> Option<Entr
     )
 }
 
-type ClassChanges = PersistentHashMap<Name, lean_types::List<lean_types::lean::core_m::InstanceChange>>;
+type ClassChanges =
+    PersistentHashMap<Name, lean_types::List<lean_types::lean::core_m::InstanceChange>>;
 
 fn class_changes(d: &Instances) -> ClassChanges {
     lean_obj::Value::from_obj(d.class_changes().clone())

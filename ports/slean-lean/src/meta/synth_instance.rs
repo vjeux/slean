@@ -1665,7 +1665,7 @@ pub mod exports {
         super::Instance {
             val: inst.val().clone(),
             synth_order: inst.synth_order().clone(),
-            fresh_levels: *inst.fresh_levels(),
+            fresh_levels: inst.fresh_levels(),
         }
         .get_val(m)
     }
@@ -1967,9 +1967,7 @@ pub mod cache {
             return Ok(true);
         }
         let mut s = crate::data::util::collect_fvars::collect_fvars(
-            crate::lean_globals::lean::util::collect_f_vars::DEFAULT
-                .get()
-                .clone(),
+            crate::data::util::collect_fvars::inst_empty_collection_state(),
             result.clone(),
         );
         let mut i = 0;
@@ -2365,9 +2363,7 @@ pub mod cache {
             return Ok(());
         }
         let ids = crate::data::util::collect_fvars::collect_fvars(
-            crate::lean_globals::lean::util::collect_f_vars::DEFAULT
-                .get()
-                .clone(),
+            crate::data::util::collect_fvars::inst_empty_collection_state(),
             e.clone(),
         );
         for id in ids.fvar_ids().iter() {

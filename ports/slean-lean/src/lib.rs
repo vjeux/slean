@@ -2804,7 +2804,6 @@ lean_obj::lean_ports! {
     derived ::lean_types::lean::structure::{"Lean.StructureDescr", "Lean.StructureFieldInfo", "Lean.StructureInfo", "Lean.StructureParentInfo", "Lean.StructureResolutionOrderConflict", "Lean.StructureResolutionOrderResult", "Lean.StructureResolutionState", "_private.Lean.Structure.0.Lean.StructureState"} in "Lean.Structure";
     derived ::lean_types::lean::sub_expr::{"Lean.SubExpr", "Lean.SubExpr.GoalLocation", "Lean.SubExpr.GoalsLocation"} in "Lean.SubExpr";
     derived ::lean_types::lean::syntax::{"Lean.Syntax.Range"} in "Lean.Syntax";
-    derived ::lean_types::lean::util::collect_f_vars::{"Lean.CollectFVars.State"} in "Lean.Util.CollectFVars";
     derived ::lean_types::lean::util::diff::{"Lean.Diff.Action"} in "Lean.Util.Diff";
     derived ::lean_types::lean::util::find_expr::{"Lean.Expr.FindStep"} in "Lean.Util.FindExpr";
     derived ::lean_types::lean::util::lean_options::{"Lean.LeanOption", "Lean.LeanOptionValue", "Lean.LeanOptions"} in "Lean.Util.LeanOptions";

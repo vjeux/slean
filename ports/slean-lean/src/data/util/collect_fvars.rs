@@ -97,6 +97,25 @@ impl St {
     }
 }
 
+/// `State.ofFVarSet fvarSet fvarIds`: a state that already contains `fvarSet` and `fvarIds` (the
+/// variables of `fvarSet` are not collected again), nothing visited.
+#[lean_obj::lean_export("Lean.CollectFVars.State.ofFVarSet")]
+pub fn state_of_fvar_set(fvar_set: TreeSet<FVarId>, fvar_ids: LArray<FVarId>) -> State {
+    State::mk(HashSet::empty(), fvar_set, fvar_ids)
+}
+
+/// `instance : EmptyCollection State := ⟨State.ofFVarSet {}⟩`.
+#[lean_obj::lean_export("Lean.CollectFVars.instEmptyCollectionState")]
+pub fn inst_empty_collection_state() -> State {
+    state_of_fvar_set(TreeSet::empty(), LArray::new())
+}
+
+/// `instance : Inhabited State := ⟨{}⟩`.
+#[lean_obj::lean_export("Lean.CollectFVars.instInhabitedState")]
+pub fn inst_inhabited_state() -> State {
+    inst_empty_collection_state()
+}
+
 /// `State.add s fvarId`.
 #[lean_obj::lean_export("Lean.CollectFVars.State.add")]
 pub fn state_add(s: State, fvar_id: FVarId) -> State {

@@ -6572,6 +6572,7 @@ pub fn reverse_field_lookup(env: LeanEnvironment, field_name: LString) -> LArray
             Name,
             lean_types::lean::declaration::ConstantInfo,
         >::from_obj(consts.map2().clone());
+        use slean_rt::containers::PersistentHashMapExt as _;
         let mut names: Vec<Name> = map2.foldl(acc, |acc, n, _| step(acc, n));
         // `qsort (lt := Name.lt)`: the names are distinct, so any sort gives Lean's order.
         names.sort_by(slean_rt::containers::name::cmp);
