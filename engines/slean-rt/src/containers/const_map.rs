@@ -1,28 +1,26 @@
-//! The kernel environment's constant map across Lean versions (spec 036 FR4): v4.37's
-//! `ConstMap` (lean4 src/Lean/ConstMap.lean) holds the imported constants in merged prefix
-//! trees (`map₁ : ImportedConsts ConstantInfo`, [`crate::containers::const_trie`]) and the current module's
-//! in `map₂ : PHashMap Name ConstantInfo`; up to v4.36 it is `SMap Name ConstantInfo`, a
-//! `Std.HashMap` then a `PersistentHashMap`. Both answer the same questions, which the ports ask
-//! through [`ConstMapExt`].
+//! The kernel environment's constant map: Lean v4.37's `ConstMap` (lean4 src/Lean/ConstMap.lean)
+//! holds the imported constants in merged prefix trees (`map₁ : ImportedConsts ConstantInfo`,
+//! [`crate::containers::const_trie`]) and the current module's in `map₂ : PHashMap Name
+//! ConstantInfo`. The ports ask it their questions through [`ConstMapExt`].
 
 use crate::containers::phash_map::PersistentHashMapExt;
 use lean_obj::Value;
+use lean_types::lean::const_map::ConstMapApi as _;
 use lean_types::compat::KernelConstants;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::declaration::ConstantInfo;
 
-/// The constant map's lookups and insertion, whatever its version's representation.
+/// The constant map's lookups and insertion.
 pub trait ConstMapExt: Sized {
-    /// An imported constant (`map₁`): v4.37's `map₁.findConstCached? n` (which a lookup
-    /// cache memoizes in Lean; the walk allocates nothing), v4.36's `map₁.get? n`.
+    /// An imported constant (`map₁`): `map₁.findConstCached? n` (which a lookup cache memoizes in
+    /// Lean; the walk allocates nothing).
     fn imported_get(&self, n: &Name) -> Option<&ConstantInfo>;
     /// `map₁`'s object (its identity keys the ports' lookup memos).
     fn imported_obj(&self) -> &lean_obj::Obj;
     /// `map₂`: the constants declared in the current module.
     fn local(&self) -> &PersistentHashMap<Name, ConstantInfo>;
-    /// `find? n`: the current module's constants, then the imported ones (v4.37's
-    /// `ConstMap.find?`; an `SMap` in stage 2, the one environments elaborate in).
+    /// `find? n` (`ConstMap.find?`): the current module's constants, then the imported ones.
     fn find(&self, n: &Name) -> Option<&ConstantInfo> {
         self.local().find(n).or_else(|| self.imported_get(n))
     }
@@ -36,59 +34,74 @@ pub trait ConstMapExt: Sized {
     }
     /// `insert n c`: into the current module's map.
     fn insert(self, n: Name, c: ConstantInfo) -> Self;
-    /// `fold f init`: every constant, the imported ones first (v4.37's `ConstMap.fold`,
-    /// `map₂.foldl f (map₁.foldl f init)`, `map₁` in its tries' order; v4.36's `SMap.fold`).
+    /// `fold f init` (`ConstMap.fold`): every constant, the imported ones first,
+    /// `map₂.foldl f (map₁.foldl f init)`, `map₁` in its tries' order.
     fn fold<S>(&self, init: S, f: impl FnMut(S, &Name, &ConstantInfo) -> S) -> S;
 }
 
 impl ConstMapExt for KernelConstants {
     fn imported_obj(&self) -> &lean_obj::Obj {
-        use lean_types::lean::data::s_map::SMapApi as _;
         self.map1().as_obj()
     }
 
     fn imported_get(&self, n: &Name) -> Option<&ConstantInfo> {
-        use crate::containers::hash_map::HashMapExt as _;
-        use lean_types::lean::data::s_map::SMapApi as _;
-        lean_types::lean_std::data::hash_map::basic::HashMap::<Name, ConstantInfo>::cast_ref(
-            self.map1().as_obj(),
-        )
-        .get(n)
+        crate::containers::const_trie::find_val(self.map1().as_obj(), n).map(ConstantInfo::cast_ref)
     }
 
     fn local(&self) -> &PersistentHashMap<Name, ConstantInfo> {
-        use lean_types::lean::data::s_map::SMapApi as _;
-        PersistentHashMap::cast_ref(self.map2().as_obj())
+        PersistentHashMap::cast_ref(self.map2())
     }
 
     fn fold<S>(&self, init: S, mut f: impl FnMut(S, &Name, &ConstantInfo) -> S) -> S {
-        crate::containers::smap::SMapExt::fold(self, init, |s, n, c| f(s, n, c))
+        let s = crate::containers::const_trie::fold(self.map1().as_obj(), init, |s, n, c| {
+            f(s, n, ConstantInfo::cast_ref(c))
+        });
+        crate::containers::phash_map::raw::foldl(self.map2(), s, |s, n, c| {
+            f(s, Name::cast_ref(n), ConstantInfo::cast_ref(c))
+        })
     }
 
     fn insert(self, n: Name, c: ConstantInfo) -> Self {
-        crate::containers::smap::SMapExt::insert(self, n, c)
+        let map2 = PersistentHashMap::<Name, ConstantInfo>::cast_ref(self.map2())
+            .clone()
+            .insert(n, c);
+        self.with_map2(map2.into_obj())
     }
 }
 
-/// `{}`: an empty constant map (`SMap.empty.switch`, in stage 2 as `finalizeImport` leaves it).
+/// `{}`: an empty constant map, `{ map₁ := .empty, map₂ := {} }`, where `ImportedConsts.empty` is
+/// `{ cache? := none, tree := .merged .anonymous none #[] }`.
 pub fn empty() -> KernelConstants {
-    use crate::containers::hash_map::HashMapExt as _;
-    use lean_types::lean::data::s_map::SMapApi as _;
     KernelConstants::mk(
-        false,
-        lean_types::lean_std::data::hash_map::basic::HashMap::<Name, ConstantInfo>::empty(),
+        Value::from_obj(empty_imported_obj()),
         PersistentHashMap::<Name, ConstantInfo>::empty().into_obj(),
     )
 }
 
-/// The kernel environment's empty module index of imported constants (`const2ModIdx := {}`).
+/// `ImportedConsts.empty`'s object: `{ cache? := none, tree := .merged .anonymous none #[] }`.
+pub fn empty_imported_obj() -> lean_obj::Obj {
+    use lean_obj::Obj;
+    let tree = Obj::new_ctor(
+        1,
+        [
+            Obj::boxed(0),
+            Obj::boxed(0),
+            lean_obj::LArray::<Obj>::new().into_obj(),
+        ],
+        0,
+    )
+    .finish();
+    Obj::new_ctor(0, [Obj::boxed(0), tree], 0).finish()
+}
+
+/// The kernel environment's empty module index of imported constants: `importedExtraConsts :=
+/// .empty` (`ImportedConsts Unit`).
 pub fn empty_const_mod_idx() -> lean_types::compat::KernelConstModIdx {
-    use crate::containers::hash_map::HashMapExt as _;
-    lean_types::lean_std::data::hash_map::basic::HashMap::<Name, lean_obj::Nat>::empty()
+    Value::from_obj(empty_imported_obj())
 }
 
 /// Whether `n`'s final component looks like one the code generator makes (a boxed wrapper, a
-/// reduced-arity form, a closed term, a lifted lambda, a compiler stage): v4.37 looks such names
+/// reduced-arity form, a closed term, a lifted lambda, a compiler stage): such names are looked
 /// up in `importedExtraConsts` before `constants.map₁` (`looksLikeCodegenName`).
 pub fn looks_like_codegen_name(n: &Name) -> bool {
     let Some(c) = n.obj().ctor().filter(|c| c.tag() == 1) else {
