@@ -79,7 +79,9 @@ struct Zygote {
     workers: Vec<Worker>,
     /// spec 042 FR4: in a fork server's pristine zygote, the import parent of each header (its
     /// imports' names) and its socket. The pristine zygote imports nothing itself.
-    parents: Option<std::collections::HashMap<Vec<String>, PathBuf>>,
+    parents: Option<std::collections::HashMap<Vec<String>, Parent>>,
+    /// The number the next import parent's socket is named with.
+    next_parent: usize,
     /// In an import parent, the pristine zygote's socket: where a run goes back to when the
     /// import parent can fork no more runs.
     pristine: Option<PathBuf>,
@@ -90,6 +92,18 @@ struct Zygote {
 
 /// Serves workers on `socket` until the watchdog that started the zygote is gone, or, for a fork
 /// server (`idle`), until it served none for that long.
+/// spec 042 FR4: an import parent of a fork server's pristine zygote: its socket, and when a run
+/// was last sent to it.
+struct Parent {
+    sock: PathBuf,
+    pid: nix::unistd::Pid,
+    used: std::time::Instant,
+}
+
+/// spec 042 FR4: the most import parents a fork server keeps (each holds its header's import: a
+/// Mathlib header's 0.3 GB of its own, the rest shared with the pristine zygote).
+const MAX_PARENTS: usize = 16;
+
 fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String> {
     // The watchdog that started the zygote: the zygote ends once it is gone.
     let parent = nix::unistd::getppid();
@@ -126,6 +140,7 @@ fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String>
         sigchld,
         workers: Vec::new(),
         parents: idle.map(|_| std::collections::HashMap::new()),
+        next_parent: 0,
         pristine: None,
         retired: false,
     };
@@ -150,16 +165,26 @@ fn serve(socket: &Path, idle: Option<std::time::Duration>) -> Result<(), String>
                 Err(nix::errno::Errno::EINTR) => continue,
                 Err(e) => return Err(format!("poll: {e}")),
             }
+            // A pristine zygote ends after its import parents (the parent-death signal would end
+            // their runs).
+            let parents_gone = z.parents.as_ref().is_none_or(|ps| {
+                ps.values()
+                    .all(|p| nix::sys::signal::kill(p.pid, None).is_err())
+            });
             let done = match idle {
                 None => nix::unistd::getppid() != parent,
-                Some(idle) => z.workers.is_empty() && (z.retired || active.elapsed() > idle),
+                Some(idle) => {
+                    z.workers.is_empty()
+                        && (z.retired || active.elapsed() > idle)
+                        && (parents_gone || active.elapsed() > idle)
+                }
             };
             if done {
                 // Its own socket (an import parent's is not the one it was started with), and
                 // a pristine zygote's import parents' (they end with it).
                 let _ = std::fs::remove_file(&z.socket);
-                for sock in z.parents.iter().flat_map(|p| p.values()) {
-                    let _ = std::fs::remove_file(sock);
+                for p in z.parents.iter().flat_map(|p| p.values()) {
+                    let _ = std::fs::remove_file(&p.sock);
                 }
                 return Ok(());
             }
@@ -221,6 +246,18 @@ impl Zygote {
                 return None;
             }
         };
+        // spec 042 FR4: a fork server asked to end (another server's start, at the cap of
+        // `fork_server::MAX_SERVERS`, or its pristine zygote at its cap of import parents): no
+        // new run, and it ends once its runs did (a pristine zygote after its import parents).
+        if req.get("shutdown").is_some() {
+            let _ = std::fs::remove_file(&self.socket);
+            self.retired = true;
+            for p in self.parents.iter().flat_map(|ps| ps.values()) {
+                crate::fork_server::shut_down(&p.sock);
+            }
+            answer(&conn, serde_json::json!({ "ok": true }));
+            return None;
+        }
         // spec 042 FR2: a worker's import, made here too for the workers forked afterwards.
         if let Some(path) = req.get("preload").and_then(|v| v.as_str()) {
             preload(Path::new(path));
@@ -337,17 +374,31 @@ impl Zygote {
     /// forked from this pristine zygote first if none serves it: `{"redirect": SOCKET}`.
     fn to_import_parent(&mut self, conn: UnixStream, key: Vec<String>) -> Option<Worker> {
         let parents = self.parents.as_mut()?;
-        if let Some(sock) = parents.get(&key)
-            && UnixStream::connect(sock).is_ok()
+        if let Some(p) = parents.get_mut(&key)
+            && UnixStream::connect(&p.sock).is_ok()
         {
+            p.used = std::time::Instant::now();
             answer(
                 &conn,
-                serde_json::json!({ "redirect": sock.to_string_lossy() }),
+                serde_json::json!({ "redirect": p.sock.to_string_lossy() }),
             );
             return None;
         }
+        // At most `MAX_PARENTS` import parents: the one sent a run longest ago takes no more
+        // and ends once its runs did.
+        parents.retain(|_, p| UnixStream::connect(&p.sock).is_ok());
+        if parents.len() >= MAX_PARENTS
+            && let Some(k) = parents
+                .iter()
+                .min_by_key(|(_, p)| p.used)
+                .map(|(k, _)| k.clone())
+            && let Some(p) = parents.remove(&k)
+        {
+            crate::fork_server::shut_down(&p.sock);
+        }
         let stem = self.socket.with_extension("");
-        let sock = PathBuf::from(format!("{}-{}.sock", stem.display(), parents.len()));
+        let sock = PathBuf::from(format!("{}-{}.sock", stem.display(), self.next_parent));
+        self.next_parent += 1;
         let _ = std::fs::remove_file(&sock);
         let listener = match UnixListener::bind(&sock) {
             Ok(l) => l,
@@ -378,13 +429,20 @@ impl Zygote {
                 let _ = nix::sys::prctl::set_pdeathsig(Signal::SIGKILL);
                 None
             }
-            Ok(_) => {
+            Ok(pid) => {
                 drop(listener);
                 answer(
                     &conn,
                     serde_json::json!({ "redirect": sock.to_string_lossy() }),
                 );
-                parents.insert(key, sock);
+                parents.insert(
+                    key,
+                    Parent {
+                        sock,
+                        pid: nix::unistd::Pid::from_raw(pid),
+                        used: std::time::Instant::now(),
+                    },
+                );
                 None
             }
         }
@@ -541,13 +599,7 @@ fn run_fresh(args: &[String], input: &[u8]) -> i32 {
     let mut cmd = Command::new(exe);
     cmd.args(args).env_remove(ENV).stdin(Stdio::piped());
     // spec 042 FR4: a fork server's run that runs fresh runs without the server.
-    if let Ok(tune) = std::env::var("SLEAN_TUNE") {
-        let kept: Vec<&str> = tune
-            .split(',')
-            .filter(|kv| !kv.starts_with("fork-server="))
-            .collect();
-        cmd.env("SLEAN_TUNE", kept.join(","));
-    }
+    cmd.env(crate::fork_server::OFF, "1");
     let Ok(mut child) = cmd.spawn() else {
         return 1;
     };
