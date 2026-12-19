@@ -247,6 +247,11 @@ pub fn import_finished(module: &str, import: &str) -> Option<PreImport> {
     })
 }
 
+/// Whether `module`'s `lean` started (its pre-import would come too late).
+pub fn started(module: &str) -> bool {
+    with_waits(|w| w.started.contains(module))
+}
+
 /// Records that `module`'s `lean` started; the pre-imports of the modules left waiting on it alone
 /// ([`PreImport`]).
 pub fn note_started(module: &str) -> Vec<PreImport> {

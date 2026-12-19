@@ -36,6 +36,12 @@ pub fn experiment_log(what: &str, module: &str, extra: &str) {
     }
 }
 
+/// spec 045 FR6: where this build writes its pre-imports' files (each removed once run, the
+/// directory at the build's end: [`shutdown`]).
+fn pre_import_dir() -> std::path::PathBuf {
+    std::env::temp_dir().join(format!("slean-pre-import-{}", std::process::id()))
+}
+
 /// spec 045 FR6: asks a worker to import `p`'s header ahead of its module (spec 044 FR26's
 /// `prepare` request: the header as the source of a file of its own), from a thread of its own (the
 /// caller is a job's), at the lowest priority: a ready module's `lean` takes a free slot first
@@ -46,7 +52,7 @@ pub fn pre_import(p: schedule::PreImport) {
         .name("slean-pre-import".into())
         .spawn(move || {
             static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-            let dir = std::env::temp_dir().join(format!("slean-pre-import-{}", std::process::id()));
+            let dir = pre_import_dir();
             let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let file = dir.join(format!("PreImport{n}.lean"));
             if std::fs::create_dir_all(&dir).is_err() || std::fs::write(&file, p.source()).is_err()
@@ -55,7 +61,10 @@ pub fn pre_import(p: schedule::PreImport) {
             }
             schedule::with_priority(0, || {
                 with_slot(Kind::Lean, || {
-                    muxed::prepare(&p.module, &file.to_string_lossy(), count(), AT_ONCE)
+                    // A module that started while the pre-import waited for its slot imports alone.
+                    if !schedule::started(&p.module) {
+                        muxed::prepare(&p.module, &file.to_string_lossy(), count(), AT_ONCE);
+                    }
                 })
             });
             let _ = std::fs::remove_file(&file);
@@ -75,6 +84,7 @@ pub struct Ran {
 /// the build and the build's resource usage includes its workers'.
 pub fn shutdown() {
     muxed::shutdown();
+    let _ = std::fs::remove_dir_all(pre_import_dir());
 }
 
 /// The build's external processes of one kind running at once ([`with_slot`]): at most `n`, the
