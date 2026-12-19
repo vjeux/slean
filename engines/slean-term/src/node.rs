@@ -490,6 +490,43 @@ pub enum ExprView {
     Proj(NameId, u32, ExprId),
 }
 
+/// An expression node's hot fields (spec 014 DEC-20): what the kernel and the elaborator's
+/// engines read as they walk terms. A binder's name and info, a `let`'s name, body and
+/// `nonDep` flag, and a projection's structure are left out: [`crate::Terms::expr_view`]
+/// gives them, as do [`crate::Terms::binder_name`], [`crate::Terms::binder_info`],
+/// [`crate::Terms::let_body`] and [`crate::Terms::proj_struct`].
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Shape {
+    /// `#i`
+    BVar(u32),
+    /// A free variable.
+    FVar(FVarId),
+    /// A metavariable (`MVarId` name).
+    MVar(NameId),
+    /// `Sort u`
+    Sort(LevelId),
+    /// `c.{us}`
+    Const(NameId, LevelsId),
+    /// `f a`
+    App(ExprId, ExprId),
+    /// `fun (_ : ty) => body`
+    Lam(ExprId, ExprId),
+    /// `(_ : ty) → body`
+    Pi(ExprId, ExprId),
+    /// `let _ : ty := val; _`
+    Let(ExprId, ExprId),
+    /// A natural number literal below 2^64.
+    NatSmall(u64),
+    /// A natural number literal of at least 2^64.
+    NatBig(NatId),
+    /// A string literal.
+    Str(StrId),
+    /// `mdata m e`
+    MData(MDataId, ExprId),
+    /// `e.idx` (`Expr.proj _ idx e`).
+    Proj(u32, ExprId),
+}
+
 const SEED_BVAR: u64 = 0xe0_0001;
 const SEED_FVAR: u64 = 0xe0_0002;
 const SEED_MVAR: u64 = 0xe0_0003;
@@ -706,7 +743,46 @@ impl ExprNode {
         ExprId(self.d)
     }
 
-    /// Decodes the node.
+    /// The node's hot fields.
+    #[inline(always)]
+    pub fn shape(&self) -> Shape {
+        match self.kind {
+            ExprKind::BVar => Shape::BVar(self.a),
+            ExprKind::FVar => Shape::FVar(FVarId(self.a)),
+            ExprKind::MVar => Shape::MVar(NameId(self.a)),
+            ExprKind::Sort => Shape::Sort(LevelId(self.a)),
+            ExprKind::Const => Shape::Const(NameId(self.a), LevelsId(self.b)),
+            ExprKind::App => Shape::App(ExprId(self.a), ExprId(self.b)),
+            ExprKind::Lam => Shape::Lam(ExprId(self.b), ExprId(self.c)),
+            ExprKind::Pi => Shape::Pi(ExprId(self.b), ExprId(self.c)),
+            ExprKind::Let => Shape::Let(ExprId(self.b), ExprId(self.c)),
+            ExprKind::NatLit => {
+                if self.bits & BITS_BIG_NAT != 0 {
+                    Shape::NatBig(NatId(self.a))
+                } else {
+                    Shape::NatSmall(u64::from(self.a) | (u64::from(self.b) << 32))
+                }
+            }
+            ExprKind::StrLit => Shape::Str(StrId(self.a)),
+            ExprKind::MData => Shape::MData(MDataId(self.a), ExprId(self.b)),
+            ExprKind::Proj => Shape::Proj(self.b, ExprId(self.c)),
+            ExprKind::Hole => panic!("read of an unused expression slot"),
+        }
+    }
+
+    /// For a `Proj`: the structure.
+    #[inline(always)]
+    pub fn proj_struct(&self) -> NameId {
+        NameId(self.a)
+    }
+
+    /// For a `Let`: its `nonDep` flag.
+    #[inline(always)]
+    pub fn let_nondep(&self) -> bool {
+        self.bits & BITS_NONDEP != 0
+    }
+
+    /// Decodes the node, its cold fields included ([`crate::Terms::expr_view`]).
     #[inline]
     pub fn view(&self) -> ExprView {
         match self.kind {

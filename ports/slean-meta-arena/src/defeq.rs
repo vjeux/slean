@@ -19,7 +19,7 @@ use crate::offset::is_def_eq_offset;
 use crate::{ArenaCtx, Config, MVarKind, ProjMode, Transparency, decline, inst};
 use slean_kernel::R;
 use slean_term::decl::{ConstantInfo, ReducibilityHints};
-use slean_term::{BinderInfo, ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
+use slean_term::{BinderInfo, ExprId, ExprView, LevelId, NameId, Shape, Terms as _, TermsMut as _};
 
 /// Meta's `LBool`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -400,8 +400,8 @@ pub(crate) fn eqv<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -
         if !seen.first((a, b)) {
             return true;
         }
-        match (na.view(), nb.view()) {
-            (ExprView::App(mut fa, aa0), ExprView::App(mut fb, ab0)) => {
+        match (na.shape(), nb.shape()) {
+            (Shape::App(mut fa, aa0), Shape::App(mut fb, ab0)) => {
                 // Walk both App spines simultaneously: reject arity or head mismatches in O(arity)
                 // before recursing into large arguments, and skip identical argument pairs.
                 let mut pairs = smallvec::SmallVec::<[(ExprId, ExprId); 12]>::new();
@@ -438,16 +438,19 @@ pub(crate) fn eqv<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -
                 }
                 true
             }
-            (ExprView::Lam(_, t1, b1, _), ExprView::Lam(_, t2, b2, _))
-            | (ExprView::Pi(_, t1, b1, _), ExprView::Pi(_, t2, b2, _)) => {
+            (Shape::Lam(t1, b1), Shape::Lam(t2, b2)) | (Shape::Pi(t1, b1), Shape::Pi(t2, b2)) => {
                 go(chk, t1, t2, seen) && go(chk, b1, b2, seen)
             }
-            (ExprView::Let(_, t1, v1, b1, n1), ExprView::Let(_, t2, v2, b2, n2)) => {
-                n1 == n2 && go(chk, t1, t2, seen) && go(chk, v1, v2, seen) && go(chk, b1, b2, seen)
+            (Shape::Let(t1, v1), Shape::Let(t2, v2)) => {
+                let (b1, b2) = (chk.st.let_body(a), chk.st.let_body(b));
+                chk.st.let_nondep(a) == chk.st.let_nondep(b)
+                    && go(chk, t1, t2, seen)
+                    && go(chk, v1, v2, seen)
+                    && go(chk, b1, b2, seen)
             }
-            (ExprView::MData(_, x1), ExprView::MData(_, x2)) => go(chk, x1, x2, seen),
-            (ExprView::Proj(s1, i1, x1), ExprView::Proj(s2, i2, x2)) => {
-                s1 == s2 && i1 == i2 && go(chk, x1, x2, seen)
+            (Shape::MData(_, x1), Shape::MData(_, x2)) => go(chk, x1, x2, seen),
+            (Shape::Proj(i1, x1), Shape::Proj(i2, x2)) => {
+                chk.st.proj_struct(a) == chk.st.proj_struct(b) && i1 == i2 && go(chk, x1, x2, seen)
             }
             (va, vb) => va == vb,
         }

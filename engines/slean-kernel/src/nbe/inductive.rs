@@ -248,7 +248,7 @@ fn check_no_nested_aux<const FLAT: bool, L: crate::loader::EnvLoader>(
 ) -> R<()> {
     let nested = tc.names().nested;
     let st = tc.st();
-    if find(&*st, e, &mut |_, node| match node.view() {
+    if find(&*st, e, &mut |x, _| match st.expr_view(x) {
         ExprView::Const(c, _) => is_prefix_of(&*st, nested, c),
         ExprView::Proj(s, _, _) => is_prefix_of(&*st, nested, s),
         _ => false,
@@ -722,7 +722,7 @@ impl<'d> AddInductive<'d> {
         find(
             tc.st(),
             t,
-            &mut |_, n| matches!(n.view(), ExprView::Const(c, _) if names.contains(&c)),
+            &mut |_, n| matches!(n.shape(), Shape::Const(c, _) if names.contains(&c)),
         )
     }
 
@@ -1662,7 +1662,7 @@ impl ElimState<'_> {
             if find(
                 tc.st(),
                 a,
-                &mut |_, n| matches!(n.view(), ExprView::Const(c, _) if names.contains(&c)),
+                &mut |_, n| matches!(n.shape(), Shape::Const(c, _) if names.contains(&c)),
             ) {
                 is_nested = true;
             }

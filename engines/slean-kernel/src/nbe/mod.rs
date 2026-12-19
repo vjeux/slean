@@ -333,15 +333,20 @@ impl ConstOrders {
         // Read straight from the store's block when it has one.
         let exprs = store.expr_table();
         match exprs.flat() {
-            Some(flat) => self.fill_from(|e| flat.get(e), env),
-            None => self.fill_from(|e| exprs.get(e), env),
+            Some(flat) => self.fill_from(store, |e| flat.get(e), env),
+            None => self.fill_from(store, |e| exprs.get(e), env),
         }
     }
 
     /// [`ConstOrders::fill`] with the nodes `node` reads. An entry a worker filled meanwhile
     /// ([`ConstOrders::of`]) is written again with the same order.
     #[inline(always)]
-    fn fill_from<'a>(&self, node: impl Fn(ExprId) -> &'a ExprNode, env: &crate::env::Env) {
+    fn fill_from<'a>(
+        &self,
+        store: &Frozen,
+        node: impl Fn(ExprId) -> &'a ExprNode,
+        env: &crate::env::Env,
+    ) {
         use std::sync::atomic::Ordering::Relaxed;
         let t = &self.table;
         let order = |c: NameId| env.get(c).map_or(u32::MAX, |c| c.order.saturating_add(1));
@@ -355,13 +360,16 @@ impl ConstOrders {
                     get(node.binder_type()).max(get(node.binder_body()))
                 }
                 _ if node.is_hole() => continue,
-                _ => match node.view() {
-                    ExprView::Const(c, _) => order(c),
-                    ExprView::Let(_, ty, v, b, _) => get(ty).max(get(v)).max(get(b)),
-                    ExprView::Proj(s, _, y) => order(s).max(get(y)),
-                    ExprView::MData(_, y) => get(y),
-                    ExprView::NatSmall(_) | ExprView::NatBig(_) => order(self.nat),
-                    ExprView::Str(_) => order(self.string),
+                _ => match node.shape() {
+                    Shape::Const(c, _) => order(c),
+                    Shape::Let(ty, v) => {
+                        let b = store.let_body(ExprId(i as u32));
+                        get(ty).max(get(v)).max(get(b))
+                    }
+                    Shape::Proj(_, y) => order(store.proj_struct(ExprId(i as u32))).max(get(y)),
+                    Shape::MData(_, y) => get(y),
+                    Shape::NatSmall(_) | Shape::NatBig(_) => order(self.nat),
+                    Shape::Str(_) => order(self.string),
                     _ => 1,
                 },
             };
@@ -386,8 +394,7 @@ impl ConstOrders {
                 stack.pop();
                 continue;
             }
-            let node = store.expr(x);
-            let (own, kids): (u32, [Option<ExprId>; 3]) = match node.view() {
+            let (own, kids): (u32, [Option<ExprId>; 3]) = match store.expr_view(x) {
                 ExprView::Const(n, _) => (order(n), [None; 3]),
                 ExprView::App(f, a) => (1, [Some(f), Some(a), None]),
                 ExprView::Lam(_, ty, b, _) | ExprView::Pi(_, ty, b, _) => {
@@ -2604,21 +2611,22 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
         };
         let under = |b: u64| if b == UNKNOWN { UNKNOWN } else { b >> 1 };
-        let m = match n.view() {
-            ExprView::BVar(i) => 1u64 << i,
-            ExprView::App(f, a) => {
+        let m = match n.shape() {
+            Shape::BVar(i) => 1u64 << i,
+            Shape::App(f, a) => {
                 let (x, y) = (self.support(f), self.support(a));
                 or(x, y)
             }
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
+            Shape::Lam(t, b) | Shape::Pi(t, b) => {
                 let (x, y) = (self.support(t), self.support(b));
                 or(x, under(y))
             }
-            ExprView::Let(_, t, v, b, _) => {
+            Shape::Let(t, v) => {
+                let b = self.st.let_body(e);
                 let (x, y, z) = (self.support(t), self.support(v), self.support(b));
                 or(or(x, y), under(z))
             }
-            ExprView::Proj(_, _, x) | ExprView::MData(_, x) => self.support(x),
+            Shape::Proj(_, x) | Shape::MData(_, x) => self.support(x),
             _ => 0,
         };
         // A subterm past 63 variables (under binders) made it unknown: its exact set fits a
@@ -2769,28 +2777,29 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         } else if let Some(m) = n.support_mask() {
             SmallVec::from_slice(&[u64::from(m)])
         } else {
-            match n.view() {
-                ExprView::BVar(i) => {
+            match n.shape() {
+                Shape::BVar(i) => {
                     let mut w: SmallVec<[u64; 4]> = SmallVec::from_elem(0, (i / 64 + 1) as usize);
                     w[(i / 64) as usize] = 1 << (i % 64);
                     w
                 }
-                ExprView::App(f, a) => {
+                Shape::App(f, a) => {
                     let (x, y) = (self.support_wide(f), self.support_wide(a));
                     self.wide_union(x, y, false)
                 }
-                ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
+                Shape::Lam(t, b) | Shape::Pi(t, b) => {
                     let (x, y) = (self.support_wide(t), self.support_wide(b));
                     self.wide_union(x, y, true)
                 }
-                ExprView::Let(_, t, v, b, _) => {
+                Shape::Let(t, v) => {
+                    let b = self.st.let_body(e);
                     let (x, y) = (self.support_wide(t), self.support_wide(v));
                     let w = self.wide_union(x, y, false);
                     let xy = self.intern_wide(w);
                     let z = self.support_wide(b);
                     self.wide_union(xy, z, true)
                 }
-                ExprView::Proj(_, _, x) | ExprView::MData(_, x) => {
+                Shape::Proj(_, x) | Shape::MData(_, x) => {
                     let s = self.support_wide(x);
                     SmallVec::from_slice(&self.wide_sets[s as usize])
                 }

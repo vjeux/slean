@@ -109,7 +109,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             args.push(fnode.app_arg());
             f = fnode.app_fn();
         }
-        if let ExprView::Const(c, _) = self.ex(f).view()
+        if let Shape::Const(c, _) = self.ex(f).shape()
             && let Some(v) = self.cases_jump(c, &args, env, sub)?
         {
             return Ok(v);
@@ -203,17 +203,17 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             d.value
         };
         let mut arity = 0u32;
-        while let ExprView::Lam(_, _, b, _) = self.ex(e).view() {
+        while let Shape::Lam(_, b) = self.ex(e).shape() {
             arity += 1;
             e = b;
         }
         let mut args: Vec<ExprId> = Vec::new();
-        while let ExprView::App(f, a) = self.ex(e).view() {
+        while let Shape::App(f, a) = self.ex(e).shape() {
             args.push(a);
             e = f;
         }
         args.reverse();
-        let ExprView::Const(rec, _) = self.ex(e).view() else {
+        let Shape::Const(rec, _) = self.ex(e).shape() else {
             return Ok(None);
         };
         self.ensure_const(rec)?;
@@ -228,8 +228,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         // The argument of `c` each of the recursor's arguments is.
         let mut at: Vec<u32> = Vec::with_capacity(args.len());
         for &a in &args {
-            match self.ex(a).view() {
-                ExprView::BVar(i) if i < arity => at.push(arity - 1 - i),
+            match self.ex(a).shape() {
+                Shape::BVar(i) if i < arity => at.push(arity - 1 - i),
                 _ => return Ok(None),
             }
         }
@@ -254,41 +254,41 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         let mut e = rule.rhs;
         let mut lams = 0;
         while lams < binders
-            && let ExprView::Lam(_, _, b, _) = self.ex(e).view()
+            && let Shape::Lam(_, b) = self.ex(e).shape()
         {
             lams += 1;
             e = b;
         }
         let mut fields: Vec<ExprId> = Vec::new();
-        while let ExprView::App(f, a) = self.ex(e).view() {
+        while let Shape::App(f, a) = self.ex(e).shape() {
             fields.push(a);
             e = f;
         }
         fields.reverse();
         let selects = lams == binders
             && (ri as u32) < nmin
-            && matches!(self.ex(e).view(), ExprView::BVar(i) if i == nf + nmin - 1 - ri as u32)
+            && matches!(self.ex(e).shape(), Shape::BVar(i) if i == nf + nmin - 1 - ri as u32)
             && fields.len() == nf as usize
             && fields.iter().enumerate().all(
-                |(j, &x)| matches!(self.ex(x).view(), ExprView::BVar(i) if i == nf - 1 - j as u32),
+                |(j, &x)| matches!(self.ex(x).shape(), Shape::BVar(i) if i == nf - 1 - j as u32),
             );
         self.rule_selects.insert((r.cval.name, ri as u32), selects);
         selects
     }
 
     fn eval_miss(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub) -> R<V> {
-        Ok(match n.view() {
-            ExprView::BVar(i) => self.env_get(env, i)?,
-            ExprView::Sort(l) => {
+        Ok(match n.shape() {
+            Shape::BVar(i) => self.env_get(env, i)?,
+            Shape::Sort(l) => {
                 let l = self.subst_level(sub, l);
                 self.mk_sort(l)
             }
-            ExprView::Const(c, ls) => {
+            Shape::Const(c, ls) => {
                 self.ensure_const(c)?;
                 let ls = self.subst_levels(sub, ls);
                 self.mk_const(c, ls)
             }
-            ExprView::App(..) => {
+            Shape::App(..) => {
                 // Spines up to `SPINE` arguments in fixed arrays (no bookkeeping per push).
                 const SPINE: usize = 16;
                 let mut args = [ExprId(0); SPINE];
@@ -315,28 +315,29 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 }
                 self.apply_head(fv, &vs[..k])?
             }
-            ExprView::Lam(..) => {
+            Shape::Lam(..) => {
                 let env = self.trim(env, e);
                 let open = self.env_open(env);
                 self.intern(Node::new(Tag::Lam, open, e.0, env.0, sub.0, 0))
             }
-            ExprView::Pi(_, t, _, _) => {
+            Shape::Pi(t, _) => {
                 let d = self.eval(t, env, sub)?;
                 let env = self.trim(env, e);
                 let open = self.open(d) || self.env_open(env);
                 self.intern(Node::new(Tag::Pi, open, e.0, env.0, sub.0, d.0))
             }
-            ExprView::Let(_, _, val, body, _) => {
+            Shape::Let(_, val) => {
+                let body = self.st.let_body(e);
                 let v = self.eval(val, env, sub)?;
                 let env2 = self.push(env, v);
                 self.eval(body, env2, sub)?
             }
-            ExprView::NatSmall(v) => self.mk_nat_small(v),
-            ExprView::NatBig(id) => {
+            Shape::NatSmall(v) => self.mk_nat_small(v),
+            Shape::NatBig(id) => {
                 let v = self.st.nat(id).clone();
                 self.mk_nat(&v)
             }
-            ExprView::Str(s) => {
+            Shape::Str(s) => {
                 // A string of a theorem value decoded into the overlay is already there.
                 let s = if s.0 & LOCAL_BIT != 0 {
                     s
@@ -345,14 +346,15 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 };
                 self.mk_str(s)
             }
-            ExprView::MData(_, x) => self.eval(x, env, sub)?,
-            ExprView::Proj(s, i, x) => {
+            Shape::MData(_, x) => self.eval(x, env, sub)?,
+            Shape::Proj(i, x) => {
+                let s = self.st.proj_struct(e);
                 self.ensure_const(s)?;
                 let xv = self.eval(x, env, sub)?;
                 self.proj(s, i, xv)
             }
-            ExprView::FVar(_) => return reject("unexpected free variable in a declaration"),
-            ExprView::MVar(_) => {
+            Shape::FVar(_) => return reject("unexpected free variable in a declaration"),
+            Shape::MVar(_) => {
                 return reject("kernel type checker does not support meta variables");
             }
         })

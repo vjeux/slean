@@ -300,12 +300,12 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         sub: Sub,
         infer_only: bool,
     ) -> R<V> {
-        match n.view() {
-            ExprView::BVar(i) => {
+        match n.shape() {
+            Shape::BVar(i) => {
                 let v = self.env_get(env, i)?;
                 self.type_of(v)
             }
-            ExprView::Sort(l) => {
+            Shape::Sort(l) => {
                 if !infer_only {
                     self.check_level(l)?;
                 }
@@ -313,13 +313,13 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let l1 = self.st.mk_succ(l);
                 Ok(self.mk_sort(l1))
             }
-            ExprView::Const(c, ls) => {
+            Shape::Const(c, ls) => {
                 self.const_use(c, ls, infer_only)?;
                 let ls = self.subst_levels(sub, ls);
                 self.const_type(c, ls)
             }
-            ExprView::App(..) => self.infer_app(e, n, env, sub, infer_only),
-            ExprView::Lam(_, t, b, _) => {
+            Shape::App(..) => self.infer_app(e, n, env, sub, infer_only),
+            Shape::Lam(t, b) => {
                 let d = self.eval(t, env, sub)?;
                 let mut body_ty = None;
                 if !infer_only {
@@ -348,7 +348,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 }
                 Ok(p)
             }
-            ExprView::Pi(_, t, b, _) => {
+            Shape::Pi(t, b) => {
                 let s = self.infer(t, env, sub, infer_only)?;
                 let u = match self.ensure_sort(s) {
                     Ok(u) => u,
@@ -368,7 +368,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 let l = crate::level::LevelOps::mk_imax_simp(&mut self.st, u, v);
                 Ok(self.mk_sort(l))
             }
-            ExprView::Let(n, t, val, b, _) => {
+            Shape::Let(t, val) => {
+                let (n, b) = (self.st.binder_name(e), self.st.let_body(e));
                 if !infer_only {
                     let s = self.infer(t, env, sub, false)?;
                     if let Err(err) = self.ensure_sort(s) {
@@ -406,17 +407,18 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 self.infer(b, env2, sub, infer_only)
             }
             // `infer_lit`: a numeral's size is checked as it enters the kernel, a small one's too.
-            ExprView::NatSmall(_) => {
+            Shape::NatSmall(_) => {
                 self.check_nat_size(crate::limits::WORD_NAT_BYTES)?;
                 self.lit_type(true, infer_only)
             }
-            ExprView::NatBig(id) => {
+            Shape::NatBig(id) => {
                 self.check_nat_size(crate::limits::nat_bytes(self.st.nat(id)))?;
                 self.lit_type(true, infer_only)
             }
-            ExprView::Str(_) => self.lit_type(false, infer_only),
-            ExprView::MData(_, x) => self.infer(x, env, sub, infer_only),
-            ExprView::Proj(s, i, x) => {
+            Shape::Str(_) => self.lit_type(false, infer_only),
+            Shape::MData(_, x) => self.infer(x, env, sub, infer_only),
+            Shape::Proj(i, x) => {
+                let s = self.st.proj_struct(e);
                 self.ensure_const(s)?;
                 let xt = self.infer(x, env, sub, infer_only)?;
                 let xv = self.eval(x, env, sub)?;
@@ -431,8 +433,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     r => r,
                 }
             }
-            ExprView::FVar(_) => reject("unexpected free variable in a declaration"),
-            ExprView::MVar(_) => reject("kernel type checker does not support meta variables"),
+            Shape::FVar(_) => reject("unexpected free variable in a declaration"),
+            Shape::MVar(_) => reject("kernel type checker does not support meta variables"),
         }
     }
 
@@ -576,7 +578,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         let f = self.ex(n.app_fn());
         f.kind() == ExprKind::App
-            && matches!(self.ex(f.app_fn()).view(), ExprView::Const(c, _) if c == self.names.eager_reduce)
+            && matches!(self.ex(f.app_fn()).shape(), Shape::Const(c, _) if c == self.names.eager_reduce)
     }
 
     /// Checks the lambda `e` (in `env`) against the Pi value `want`: what inferring its type
@@ -611,7 +613,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             let (mut wt, mut wenv, ws) = (ExprId(wn.a), EnvId(wn.b), Sub(wn.c));
             let mut wd = V(wn.d);
             loop {
-                let ExprView::Lam(_, t, b, _) = self.ex(e).view() else {
+                let Shape::Lam(t, b) = self.ex(e).shape() else {
                     unreachable!("a lambda")
                 };
                 let s = self.infer(t, env, sub, false)?;

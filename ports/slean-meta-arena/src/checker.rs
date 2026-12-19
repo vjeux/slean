@@ -1313,24 +1313,24 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     }
 
     fn infer_uncached(&mut self, e: ExprId, node: ExprNode, infer_only: bool) -> R<ExprId> {
-        match node.view() {
+        match node.shape() {
             // `infer_lit`: a numeral's size is checked as it enters the kernel.
-            ExprView::NatSmall(v) => {
+            Shape::NatSmall(v) => {
                 self.check_nat_size(nat_bytes(&BigUint::from(v)))?;
                 self.lit_type(true, infer_only)
             }
-            ExprView::NatBig(n) => {
+            Shape::NatBig(n) => {
                 self.check_nat_size(nat_bytes(self.st.nat(n)))?;
                 self.lit_type(true, infer_only)
             }
-            ExprView::Str(_) => self.lit_type(false, infer_only),
-            ExprView::MData(_, x) => self.infer_core(x, infer_only),
-            ExprView::Proj(..) => self.infer_proj(e, infer_only),
-            ExprView::FVar(_) => match self.local_decl(e) {
+            Shape::Str(_) => self.lit_type(false, infer_only),
+            Shape::MData(_, x) => self.infer_core(x, infer_only),
+            Shape::Proj(..) => self.infer_proj(e, infer_only),
+            Shape::FVar(_) => match self.local_decl(e) {
                 Some(d) => Ok(d.ty),
                 None => reject_other("unknown free variable"),
             },
-            ExprView::MVar(_) => {
+            Shape::MVar(_) => {
                 if C::MVARS
                     && let Some(t) = self.ctx.mvar_type(&mut self.st, e)
                 {
@@ -1338,19 +1338,19 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 }
                 reject_other("kernel type checker does not support meta variables")
             }
-            ExprView::BVar(_) => unreachable!("loose bound variables are rejected above"),
-            ExprView::Sort(l) => {
+            Shape::BVar(_) => unreachable!("loose bound variables are rejected above"),
+            Shape::Sort(l) => {
                 if !infer_only {
                     self.check_level(l)?;
                 }
                 let sl = self.st.mk_succ(l);
                 Ok(self.st.mk_sort(sl))
             }
-            ExprView::Const(..) => self.infer_constant(e, infer_only),
-            ExprView::Lam(..) => self.infer_lambda(e, infer_only),
-            ExprView::Pi(..) => self.infer_pi(e, infer_only),
-            ExprView::App(..) => self.infer_app(e, infer_only),
-            ExprView::Let(..) => self.infer_let(e, infer_only),
+            Shape::Const(..) => self.infer_constant(e, infer_only),
+            Shape::Lam(..) => self.infer_lambda(e, infer_only),
+            Shape::Pi(..) => self.infer_pi(e, infer_only),
+            Shape::App(..) => self.infer_app(e, infer_only),
+            Shape::Let(..) => self.infer_let(e, infer_only),
         }
     }
 
@@ -1775,7 +1775,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                         Ok((e, false))
                     } else if let Some(r) = self.reduce_recursor(e, cheap_rec, cheap_proj)? {
                         if let Some(u) = self.unfolds.as_mut()
-                            && let ExprView::Const(n, _) = self.st.expr(f0).view()
+                            && let Shape::Const(n, _) = self.st.expr(f0).shape()
                         {
                             *u.entry(n).or_insert(0) += 1;
                         }
@@ -2677,7 +2677,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     Some(v) => v,
                     None => instantiate_rev(&mut self.st, ds, subst),
                 };
-                let fv = self.open_binder(s, ns.binder_name(), vs, ns.binder_info(), None);
+                let fv =
+                    self.open_binder(s, self.st.binder_name(s), vs, self.st.binder_info(s), None);
                 subst.push(fv);
             } else {
                 subst.push(self.e.dont_care);

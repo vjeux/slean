@@ -47,10 +47,42 @@ pub trait Terms {
     #[doc(hidden)]
     fn syntax_hash(&self, s: SyntaxId) -> u64;
 
-    /// Decodes the expression `e`.
+    /// Decodes the expression `e`, its cold fields included (a binder's name and info, a
+    /// `let`'s name, body and flag, a projection's structure); [`ExprNode::shape`] gives the
+    /// rest from the node alone.
     #[inline]
     fn expr_view(&self, e: ExprId) -> ExprView {
         self.expr(e).view()
+    }
+
+    /// The binder name of the `Lam`, `Pi` or `Let` `e`.
+    #[inline]
+    fn binder_name(&self, e: ExprId) -> NameId {
+        self.expr(e).binder_name()
+    }
+
+    /// The binder info of the `Lam` or `Pi` `e`.
+    #[inline]
+    fn binder_info(&self, e: ExprId) -> BinderInfo {
+        self.expr(e).binder_info()
+    }
+
+    /// The body of the `Let` `e`.
+    #[inline]
+    fn let_body(&self, e: ExprId) -> ExprId {
+        self.expr(e).let_body()
+    }
+
+    /// The structure of the `Proj` `e`.
+    #[inline]
+    fn proj_struct(&self, e: ExprId) -> NameId {
+        self.expr(e).proj_struct()
+    }
+
+    /// The `nonDep` flag of the `Let` `e`.
+    #[inline]
+    fn let_nondep(&self, e: ExprId) -> bool {
+        self.expr(e).let_nondep()
     }
 
     /// Decodes the level `l`.

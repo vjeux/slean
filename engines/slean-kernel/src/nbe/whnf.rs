@@ -498,16 +498,16 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     fn major_induct_of_type(&self, r: &RecursorVal, n: u32) -> Option<NameId> {
         let mut t = r.cval.ty;
         for _ in 0..n {
-            match self.ex(t).view() {
-                ExprView::Pi(_, _, b, _) => t = b,
+            match self.ex(t).shape() {
+                Shape::Pi(_, b) => t = b,
                 _ => return None,
             }
         }
-        let ExprView::Pi(_, d, _, _) = self.ex(t).view() else {
+        let Shape::Pi(d, _) = self.ex(t).shape() else {
             return None;
         };
-        match self.ex(self.st.app_head(d)).view() {
-            ExprView::Const(c, _) => Some(c),
+        match self.ex(self.st.app_head(d)).shape() {
+            Shape::Const(c, _) => Some(c),
             _ => None,
         }
     }

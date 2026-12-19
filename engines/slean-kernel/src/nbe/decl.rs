@@ -1448,7 +1448,7 @@ fn names_own_ctor_or_rec(store: &Frozen, d: &ExportDecl) -> bool {
         if !seen.insert(e) {
             continue;
         }
-        match store.expr(e).view() {
+        match store.expr_view(e) {
             ExprView::Const(c, _) => {
                 if own.contains(&c) {
                     return true;
@@ -1787,7 +1787,7 @@ mod tests {
         };
         for (j, &q) in queries[..N].iter().enumerate() {
             let t = whnf(&mut w, q);
-            match w.terms().expr(t).view() {
+            match w.terms().expr_view(t) {
                 ExprView::Const(k, _) => assert_eq!(k, ctors[N - 1 - j], "case {j}"),
                 v => panic!("case {j}: {v:?}"),
             }
@@ -1800,7 +1800,7 @@ mod tests {
         // On `d`, which reduces to `c5`: case 5's minor premise, without the recursor's spine.
         let t = whnf(&mut w, queries[N]);
         assert!(
-            matches!(w.terms().expr(t).view(), ExprView::Const(k, _) if k == ctors[N - 1 - 5]),
+            matches!(w.terms().expr_view(t), ExprView::Const(k, _) if k == ctors[N - 1 - 5]),
             "case 5 through `d`"
         );
         let kinds = w.vk.value_kinds(64);
@@ -1812,7 +1812,7 @@ mod tests {
         let t = whnf(&mut w, queries[N + 1]);
         let head = w.terms().app_head(t);
         assert!(
-            matches!(w.terms().expr(head).view(), ExprView::Const(k, _) if k == c),
+            matches!(w.terms().expr_view(head), ExprView::Const(k, _) if k == c),
             "the recursor's application"
         );
     }

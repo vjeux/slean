@@ -11,11 +11,11 @@ pub mod olean_check;
 /// each node's fields as little-endian words. Names, levels and literals enter through the
 /// nodes' content hashes, not their ids (which a parallel read assigns in any order).
 pub fn store_digest(store: &slean_term::Frozen) -> u64 {
-    use slean_term::ExprView;
+    use slean_term::{ExprView, Terms as _};
     let mut h = blake3::Hasher::new();
     let mut buf: Vec<u8> = Vec::with_capacity((1 << 16) + 64);
     store.for_each_expr(|id, n| {
-        let (bits, kids) = match n.view() {
+        let (bits, kids) = match store.expr_view(id) {
             ExprView::App(f, a) => (0, [f.0, a.0, u32::MAX]),
             ExprView::Lam(_, t, b, bi) | ExprView::Pi(_, t, b, bi) => {
                 (bi as u64, [t.0, b.0, u32::MAX])

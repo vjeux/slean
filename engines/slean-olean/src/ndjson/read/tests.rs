@@ -153,7 +153,7 @@ fn names_and_levels_across_chunks_do_not_matter() {
     // hashes, not their ids (which a parallel read assigns in any order).
     let shape = |s: &slean_term::Frozen, id: u32| {
         let n = s.expr(ExprId(id));
-        let kids = match n.view() {
+        let kids = match s.expr_view(ExprId(id)) {
             ExprView::App(f, a) => [f.0, a.0, u32::MAX],
             ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => [t.0, b.0, u32::MAX],
             ExprView::Let(_, t, v, b, _) => [t.0, v.0, b.0],
@@ -226,7 +226,7 @@ fn names_interned_by_parsers_do_not_matter() {
     assert!(chunking(len, 3).1 > 8, "several chunks per parser");
     let shape = |s: &slean_term::Frozen, id: u32| {
         let n = s.expr(ExprId(id));
-        let kids = match n.view() {
+        let kids = match s.expr_view(ExprId(id)) {
             ExprView::App(f, a) => [f.0, a.0, u32::MAX],
             ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => [t.0, b.0, u32::MAX],
             _ => [u32::MAX; 3],
@@ -293,12 +293,12 @@ fn a_deferred_index_finds_the_leaves() {
             let mut local = deferred.store.local();
             for id in 0..5 {
                 let node = deferred.store.expr(ExprId(id));
-                let again = local.intern_expr(node.view());
+                let again = local.intern_expr(deferred.store.expr_view(ExprId(id)));
                 if node.kind().is_leaf() {
                     assert_eq!(again, ExprId(id), "{threads} threads, built ahead: {ahead}");
                 } else {
                     assert_ne!(again, ExprId(id), "{threads} threads, built ahead: {ahead}");
-                    assert_eq!(local.expr_view(again), node.view());
+                    assert_eq!(local.expr_view(again), deferred.store.expr_view(ExprId(id)));
                 }
             }
         }
