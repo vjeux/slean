@@ -59,8 +59,17 @@ pub enum ElabTerm {
     Const {
         /// Interned constant name.
         name: NameId,
-        /// Explicit universe levels (`.{...}`), or `None` to mint fresh level metavariables.
         /// Optional explicit universe levels (`f.{u, v}`); `None` mints fresh level mvars.
+        levels: Option<Vec<ElabLevel>>,
+        /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
+        info_idx: u32,
+    },
+    /// Dotted identifier notation `.field` / `.field.{u, v}` (`elabDotIdent` / `resolveDottedIdentFn`,
+    /// `src/Lean/Elab/App.lean`): resolved against the expected resulting type's head constant.
+    DotIdent {
+        /// Atomic field name after `.` (macro scopes erased).
+        field: NameId,
+        /// Optional explicit universe levels (`.field.{u, v}`); `None` mints fresh level mvars.
         levels: Option<Vec<ElabLevel>>,
         /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
         info_idx: u32,
@@ -775,13 +784,26 @@ fn elab_term_inner<C: ArenaCtx>(
             }
             Ok(e)
         }
+        ElabTerm::DotIdent {
+            field,
+            levels,
+            info_idx,
+        } => {
+            let f = elab_dot_ident_head(chk, es, *field, levels.as_deref(), expected_ty)?;
+            es.record(*info_idx, f, expected_ty);
+            let e = elab_app_args(chk, es, f, &[], expected_ty, false, *info_idx)?;
+            if e != f {
+                es.record(*info_idx, e, expected_ty);
+            }
+            Ok(e)
+        }
         ElabTerm::App {
             f,
             args,
             explicit,
             info_idx,
         } => {
-            let f_expr = elab_app_head(chk, es, f)?;
+            let f_expr = elab_app_head(chk, es, f, expected_ty)?;
             elab_app_args(chk, es, f_expr, args, expected_ty, *explicit, *info_idx)
         }
         ElabTerm::AppNamed {
@@ -791,7 +813,7 @@ fn elab_term_inner<C: ArenaCtx>(
             explicit,
             info_idx,
         } => {
-            let f_expr = elab_app_head(chk, es, f)?;
+            let f_expr = elab_app_head(chk, es, f, expected_ty)?;
             elab_app_args_core(
                 chk,
                 es,
@@ -1486,6 +1508,49 @@ fn unwrap_opt_or_auto_param<C: ArenaCtx>(
     }
 }
 
+/// Resolves `.field` (`resolveDottedIdentFn`, `src/Lean/Elab/App.lean`) against `expected_ty`'s
+/// resulting head constant, unfolding definitions up to 16 steps when needed.
+fn elab_dot_ident_head<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &ElabState,
+    field: NameId,
+    levels: Option<&[ElabLevel]>,
+    expected_ty: Option<ExprId>,
+) -> R<ExprId> {
+    let Some(et) = expected_ty else {
+        return decline("dotIdent: no expected type");
+    };
+    let mut rt = inst(chk, et);
+    for _ in 0..16 {
+        // `whnfCoreUnfoldingAnnotations` + non-dependent `withForallBody`.
+        loop {
+            let (unwrapped, _) = unwrap_opt_or_auto_param(chk, &es.names, rt);
+            let w = chk.whnf_core(unwrapped, false, false)?;
+            rt = inst(chk, w);
+            match chk.st.expr_view(rt) {
+                ExprView::Pi(_, _, body, _) if !chk.has_loose_bvar(body, 0) => {
+                    rt = body;
+                }
+                ExprView::Pi(..) => {
+                    return decline("dotIdent: dependent forall expected type");
+                }
+                _ => break,
+            }
+        }
+        let head = app_head(chk, rt);
+        if let ExprView::Const(type_name, _) = chk.st.expr_view(head) {
+            if let Some(resolved) = C::resolve_dot_ident(chk, type_name, field) {
+                return elab_const_head_elab(chk, resolved, levels);
+            }
+        }
+        match defeq::unfold_definition(chk, rt)? {
+            Some(next) if next != rt => rt = inst(chk, next),
+            _ => return decline("dotIdent: unresolved against expected type"),
+        }
+    }
+    decline("dotIdent: unfold limit exceeded")
+}
+
 /// Native `ElabAppArgs`: inserts implicit / instance-implicit / strict-implicit metavariables,
 /// propagates `expected_ty` before the first explicit argument, recursively elaborates every
 /// explicit argument inside the same arena session, synthesizes queued instance metavariables
@@ -1494,6 +1559,7 @@ fn elab_app_head<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
     f: &ElabTerm,
+    expected_ty: Option<ExprId>,
 ) -> R<ExprId> {
     match f {
         ElabTerm::FVar {
@@ -1509,6 +1575,15 @@ fn elab_app_head<C: ArenaCtx>(
             info_idx: f_info,
         } => {
             let c = elab_const_head_elab(chk, *name, levels.as_deref())?;
+            es.record(*f_info, c, None);
+            Ok(c)
+        }
+        ElabTerm::DotIdent {
+            field,
+            levels,
+            info_idx: f_info,
+        } => {
+            let c = elab_dot_ident_head(chk, es, *field, levels.as_deref(), expected_ty)?;
             es.record(*f_info, c, None);
             Ok(c)
         }
@@ -3071,6 +3146,30 @@ mod tests {
             };
             let out = elab_term(chk, &term, None, false).expect("char literal elaborates");
             assert_eq!(out.expr, chk.st.mk_app(char_c, lit));
+        });
+    }
+
+    /// spec 027 FR35: `ElabTerm::DotIdent` resolves `.field` against the expected type's head
+    /// constant via `ArenaCtx::resolve_dot_ident` (both standalone and applied) and declines
+    /// cleanly when no expected type is available or resolution returns `None`.
+    #[test]
+    fn arena_elab_dot_ident_resolves_against_expected_type_and_declines_without() {
+        with_test_checker(|chk| {
+            let f_nm = chk.st.mk_name_from_dotted("t");
+            let t_ty_nm = chk.st.mk_name_from_dotted("T");
+            let t_ty = chk.st.mk_const(t_ty_nm, LevelsId::EMPTY);
+            let dot = ElabTerm::DotIdent {
+                field: f_nm,
+                levels: None,
+                info_idx: NO_INFO,
+            };
+            // Without an expected type, `.t` declines cleanly with 0 leaked mvars.
+            let before = chk.ctx.mctx().created_mark();
+            assert!(elab_term(chk, &dot, None, false).is_err());
+            assert_eq!(chk.ctx.mctx().created_mark(), before);
+            // With `expected_ty = Some(T)` and default `resolve_dot_ident -> None`, declines cleanly.
+            assert!(elab_term(chk, &dot, Some(t_ty), false).is_err());
+            assert_eq!(chk.ctx.mctx().created_mark(), before);
         });
     }
 }

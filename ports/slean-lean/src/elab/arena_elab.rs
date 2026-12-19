@@ -70,6 +70,8 @@ static KIND_TYPE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", 
 static KIND_SORT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "sort"]));
 static KIND_EXPLICIT_UNIV: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "explicitUniv"]));
+static KIND_DOT_IDENT: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "dotIdent"]));
 static KIND_LEVEL_PAREN: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Level", "paren"]));
 static KIND_LEVEL_MAX: LeanLazy<Name> =
@@ -146,6 +148,11 @@ enum LoweredTerm {
     },
     Const {
         name: Name,
+        levels: Option<Vec<LoweredLevel>>,
+        info_idx: u32,
+    },
+    DotIdent {
+        field: Name,
         levels: Option<Vec<LoweredLevel>>,
         info_idx: u32,
     },
@@ -288,6 +295,17 @@ impl LoweredTerm {
                 info_idx,
             } => ElabTerm::Const {
                 name: intern_name(st, name),
+                levels: levels
+                    .as_ref()
+                    .map(|ls| ls.iter().map(|l| l.to_arena(st, intern_name)).collect()),
+                info_idx: *info_idx,
+            },
+            LoweredTerm::DotIdent {
+                field,
+                levels,
+                info_idx,
+            } => ElabTerm::DotIdent {
+                field: intern_name(st, field),
                 levels: levels
                     .as_ref()
                     .map(|ls| ls.iter().map(|l| l.to_arena(st, intern_name)).collect()),
@@ -581,6 +599,7 @@ fn is_eligible_root_kind(kind: &Name) -> bool {
         || kind == KIND_TYPE_ASCRIPTION.get()
         || kind == KIND_EXPLICIT.get()
         || kind == KIND_EXPLICIT_UNIV.get()
+        || kind == KIND_DOT_IDENT.get()
         || kind == KIND_PAREN.get()
         || kind == KIND_ARROW.get()
         || kind == KIND_SORT.get()
@@ -1169,7 +1188,9 @@ fn lower_syntax_expanded(
     if cur_kind == *KIND_EXPLICIT.get() {
         let inner = arg_at(&cur_stx, 1);
         let ik = get_kind(inner.clone());
-        let bump = ik != *KIND_IDENT.get() && ik != *KIND_EXPLICIT_UNIV.get();
+        let bump = ik != *KIND_IDENT.get()
+            && ik != *KIND_EXPLICIT_UNIV.get()
+            && ik != *KIND_DOT_IDENT.get();
         let Some(f) = lower_syntax(m, ctx, &inner, Some(&ik), depth + 1, bump)? else {
             return Ok(None);
         };
@@ -1208,7 +1229,9 @@ fn lower_syntax_expanded(
         {
             let inner = arg_at(&fn_stx, 1);
             let ik = get_kind(inner.clone());
-            let bump = ik != *KIND_IDENT.get() && ik != *KIND_EXPLICIT_UNIV.get();
+            let bump = ik != *KIND_IDENT.get()
+                && ik != *KIND_EXPLICIT_UNIV.get()
+                && ik != *KIND_DOT_IDENT.get();
             let Some(f) = lower_syntax(m, ctx, &inner, Some(&ik), depth + 1, bump)? else {
                 return Ok(None);
             };
@@ -1217,9 +1240,11 @@ fn lower_syntax_expanded(
             }
             (true, f)
         } else {
-            // `elabAppFn` elaborates an identifier, explicitUniv, or projection head without `elabTerm`.
+            // `elabAppFn` elaborates an identifier, explicitUniv, dotIdent, or projection head
+            // without `elabTerm`.
             let bump = fn_kind != *KIND_IDENT.get()
                 && fn_kind != *KIND_EXPLICIT_UNIV.get()
+                && fn_kind != *KIND_DOT_IDENT.get()
                 && !lval::is_proj(&fn_kind);
             let Some(f) = lower_syntax(m, ctx, &fn_stx, Some(&fn_kind), depth + 1, bump)? else {
                 return Ok(None);
@@ -1616,14 +1641,33 @@ fn lower_syntax_expanded(
         }));
     }
 
-    if cur_kind == *KIND_EXPLICIT_UNIV.get() {
-        let head = arg_at(&cur_stx, 0);
-        if get_kind(head.clone()) != *KIND_IDENT.get() {
+    if cur_kind == *KIND_DOT_IDENT.get() {
+        // Keep `CompletionInfo::dot_id` emission for LSP / `.ilean` runs (`info_enabled == true`)
+        // on `app.rs`.
+        if ctx.info_enabled {
             return Ok(None);
         }
-        let Some(LoweredTerm::Const { name, .. }) = lower_ident(m, ctx, &head)? else {
+        let id = arg_at(&cur_stx, 1);
+        if get_kind(id.clone()) != *KIND_IDENT.get() {
             return Ok(None);
-        };
+        }
+        let field = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+            &slean_init::core_data::init::prelude::syntax_get_id(&id),
+        );
+        if !crate::data::data::name::is_atomic(&field) {
+            return Ok(None);
+        }
+        let info_idx = ctx.info_slot(&cur_stx);
+        return Ok(Some(LoweredTerm::DotIdent {
+            field,
+            levels: None,
+            info_idx,
+        }));
+    }
+
+    if cur_kind == *KIND_EXPLICIT_UNIV.get() {
+        let head = arg_at(&cur_stx, 0);
+        let head_kind = get_kind(head.clone());
         let sep =
             slean_init::core_data::init::meta::defs::syntax_get_sep_args(&arg_at(&cur_stx, 2));
         let mut levels = Vec::with_capacity(sep.len());
@@ -1634,11 +1678,34 @@ fn lower_syntax_expanded(
             levels.push(l);
         }
         let info_idx = ctx.info_slot(&cur_stx);
-        return Ok(Some(LoweredTerm::Const {
-            name,
-            levels: Some(levels),
-            info_idx,
-        }));
+        if head_kind == *KIND_IDENT.get() {
+            let Some(LoweredTerm::Const { name, .. }) = lower_ident(m, ctx, &head)? else {
+                return Ok(None);
+            };
+            return Ok(Some(LoweredTerm::Const {
+                name,
+                levels: Some(levels),
+                info_idx,
+            }));
+        }
+        if head_kind == *KIND_DOT_IDENT.get() && !ctx.info_enabled {
+            let id = arg_at(&head, 1);
+            if get_kind(id.clone()) != *KIND_IDENT.get() {
+                return Ok(None);
+            }
+            let field = slean_init::core_data::init::prelude::name_erase_macro_scopes(
+                &slean_init::core_data::init::prelude::syntax_get_id(&id),
+            );
+            if !crate::data::data::name::is_atomic(&field) {
+                return Ok(None);
+            }
+            return Ok(Some(LoweredTerm::DotIdent {
+                field,
+                levels: Some(levels),
+                info_idx,
+            }));
+        }
+        return Ok(None);
     }
 
     if cur_kind == *KIND_CHAR.get() {

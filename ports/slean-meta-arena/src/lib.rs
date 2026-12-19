@@ -2193,6 +2193,17 @@ pub trait ArenaCtx: ReduceCtx {
     /// it is a class.
     fn aux_parent_projection_info(chk: &mut Checker<'_, Self>, c: NameId) -> Option<(u32, bool)>;
 
+    /// Resolves dotted identifier notation `.field` (`resolveDottedIdentFn`, `src/Lean/Elab/App.lean`)
+    /// against an expected type headed by `type_name`: returns `Some(const_name)` when
+    /// `type_name ++ field` resolves to a single unambiguous accessible global constant.
+    fn resolve_dot_ident(
+        _chk: &mut Checker<'_, Self>,
+        _type_name: NameId,
+        _field: NameId,
+    ) -> Option<NameId> {
+        None
+    }
+
     /// Dot notation's environment lookups (`resolveLValAux`, Lean.Elab.App): what `key` names
     /// on a value whose type is headed by the constant `s` (`None`: a function type). Hosts
     /// without an environment decline.

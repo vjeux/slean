@@ -1095,6 +1095,40 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         Some(chk.ctx.name_id(&mut chk.st, &pf))
     }
 
+    fn resolve_dot_ident(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        type_name: NameId,
+        field: NameId,
+    ) -> Option<NameId> {
+        let (opts, open_decls, _) = chk.ctx.lval_scope.clone()?;
+        let t_obj = chk.ctx.name_obj(&chk.st, type_name);
+        if crate::core::private_name::is_private_name(&t_obj) {
+            return None;
+        }
+        let f_obj = chk.ctx.name_obj(&chk.st, field);
+        let full_name = slean_init::core_data::init::prelude::name_append(t_obj, f_obj);
+        let candidates = crate::env::resolve_name::resolve_global_name(
+            chk.ctx.env.clone(),
+            &opts,
+            <Name as lean_types::init::prelude::NameApi>::anonymous(),
+            open_decls,
+            full_name,
+        );
+        let mut single: Option<Name> = None;
+        for p in candidates.iter() {
+            if p.snd().iter().next().is_some() {
+                continue;
+            }
+            if single.is_some() {
+                return None;
+            }
+            single = Some(p.fst().clone());
+        }
+        let c = single?;
+        crate::env::environment::find(&chk.ctx.env, &c, false)?;
+        Some(chk.ctx.name_id(&mut chk.st, &c))
+    }
+
     fn lval_target(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         s: Option<NameId>,
