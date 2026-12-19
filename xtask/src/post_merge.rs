@@ -17,8 +17,8 @@ pub const USAGE: &str =
       hours (default 4) it also runs mathlib-modules --strict. Each cycle measures lean-bench's
       PERF_ITEMS (instructions:u and peak RSS) against the previous cycle and bisects an item over
       +5% instructions or +10% peak RSS (`--no-perf` skips it). Then the default-path canary (spec 004
-      FR49, `cargo xtask canary`: the fork server on, each run watched whole) against its last
-      cycles, bisecting an item over +15% wall time or +20% whole-tree Pss_Anon (`--no-canary`
+      FR49, `cargo xtask canary`: the fork server on, each run watched whole), in the build's layout
+      and in the release's (lib/lean/core.slean, made from the build), against its last cycles, bisecting an item over +15% wall time or +20% whole-tree Pss_Anon (`--no-canary`
       skips it). Exits 1 on new failures or
       regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and
       `--mathlib-lake-workers` runs its slean side in `lean --lake-worker` processes (spec 040 FR86). Every
@@ -40,6 +40,9 @@ struct State {
     /// spec 004 FR49: the default-path canary's baseline (none before its first cycle).
     #[serde(default)]
     canary_base: Option<PerfBase>,
+    /// spec 004 FR49: the canary's baseline in the release layout.
+    #[serde(default)]
+    canary_release_base: Option<PerfBase>,
     /// spec 004 FR6, spec 036 FR5: when the other supported Lean versions were last compiled.
     #[serde(default)]
     last_versions_unix: u64,
@@ -670,20 +673,29 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         Ok(_) => {}
         Err(e) => println!("{e}"),
     }
-    let canary = if args.iter().any(|a| a == "--no-canary") {
-        Ok(String::new())
-    } else {
-        canary_check(
-            &root,
-            &mut state,
-            &head,
-            !args.iter().any(|a| a == "--no-bisect"),
-        )
-    };
-    match &canary {
-        Ok(line) if !line.is_empty() => println!("{line}"),
-        Ok(_) => {}
-        Err(e) => println!("{e}"),
+    let mut canary: Result<String, String> = Ok(String::new());
+    if !args.iter().any(|a| a == "--no-canary") {
+        let mut build: Option<CanaryMeasures> = None;
+        for layout in [Layout::Build, Layout::Release] {
+            let (r, measured) = canary_check(
+                &root,
+                &mut state,
+                &head,
+                !args.iter().any(|a| a == "--no-bisect"),
+                layout,
+                build.as_ref(),
+            );
+            if layout == Layout::Build {
+                build = measured;
+            }
+            match &r {
+                Ok(line) => println!("{line}"),
+                Err(e) => println!("{e}"),
+            }
+            if canary.is_ok() {
+                canary = r;
+            }
+        }
     }
     if now.saturating_sub(state.last_mathlib_unix) >= hours * 3600 {
         let t = std::time::Instant::now();
@@ -1455,29 +1467,74 @@ pub fn canary_regressions(base: &PerfMeasure, now: &PerfMeasure) -> Vec<String> 
     }
     out
 }
+/// spec 004 FR49: the canary's two layouts of the cycle's toolchain: the build's own
+/// (`target/slean-toolchain`, a module file per module) and the release's (spec 035 FR8: the Lean
+/// core one package pack, `lib/lean/core.slean`, Dec 18: `leanchecker --fresh` went
+/// single-threaded on it alone, 2.74 s -> 40.86 s).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Layout {
+    Build,
+    Release,
+}
 
-/// spec 004 FR49: the default-path canary ([`crate::canary`]) with the cycle's toolchain against
-/// the band of the last cycles' highs ([`band_check`]); each measurement's numbers are printed.
-/// The cycle's first measurement also holds its parity check ([`crate::canary::parity`]: a served
-/// program against its run by itself), which needs no history.
+impl Layout {
+    /// The word of the layout's lines and baseline (`canary`, `canary-release`).
+    pub fn name(self) -> &'static str {
+        match self {
+            Layout::Build => "canary",
+            Layout::Release => "canary-release",
+        }
+    }
+}
+
+/// The release layout of the tree's toolchain (`target/slean-pack-toolchain`, made by
+/// `slean-pack-toolchain`'s code in this process, so that a bisection's older commits get it too),
+/// made again whenever the toolchain's build stamp changed since it was last made.
+fn release_layout(root: &Path) -> Result<std::path::PathBuf, String> {
+    let from = root.join("target/slean-toolchain");
+    let out = root.join("target/slean-pack-toolchain");
+    let stamp = std::fs::read_to_string(from.join(crate::util::BUILD_STAMP)).unwrap_or_default();
+    let marker = out.join(".canary-build-stamp");
+    if !stamp.is_empty()
+        && out.join("bin/lean").is_file()
+        && std::fs::read_to_string(&marker).is_ok_and(|s| s == stamp)
+    {
+        return Ok(out.join("bin/lean"));
+    }
+    let summary = crate::slean_native_corpus::pack_toolchain_into(&from, &out)?;
+    println!("post-merge: canary-release: {summary}");
+    std::fs::write(&marker, &stamp).map_err(|e| format!("{}: {e}", marker.display()))?;
+    Ok(out.join("bin/lean"))
+}
+
+/// spec 004 FR49: the default-path canary ([`crate::canary`]) with the cycle's toolchain in
+/// `layout`, against the band of the last cycles' highs ([`band_check`]); each measurement's
+/// numbers are printed. The cycle's first measurement (returned) also holds the checks that need
+/// no history: a served program against its run by itself ([`crate::canary::parity`]) and, in the
+/// release layout, each program against its run in the build's layout (`build`,
+/// [`crate::canary::layout_parity`]).
 fn canary_check(
     root: &Path,
     state: &mut State,
     head: &str,
     bisect: bool,
-) -> Result<String, String> {
-    let lean = root.join("target/slean-toolchain/bin/lean");
-    let parity: std::cell::RefCell<Option<Vec<String>>> = std::cell::RefCell::new(None);
+    layout: Layout,
+    build: Option<&CanaryMeasures>,
+) -> (Result<String, String>, Option<CanaryMeasures>) {
+    let name = layout.name();
+    let first: std::cell::RefCell<Option<CanaryMeasures>> = std::cell::RefCell::new(None);
     let measure = |ids: &[String]| -> Result<PerfMeasure, String> {
+        let lean = match layout {
+            Layout::Build => root.join("target/slean-toolchain/bin/lean"),
+            Layout::Release => release_layout(root)?,
+        };
         let m = crate::canary::measure(&lean, ids, None)?;
-        println!("post-merge: canary measured: {}", crate::canary::line(&m));
-        parity
-            .borrow_mut()
-            .get_or_insert_with(|| crate::canary::parity(&m));
+        println!("post-merge: {name} measured: {}", crate::canary::line(&m));
+        first.borrow_mut().get_or_insert_with(|| m.clone());
         Ok(canary_measure_of(&m))
     };
     let check = BandCheck {
-        name: "canary",
+        name,
         allows: format!(
             "+{CANARY_WALL_PERCENT}% wall time and +{CANARY_PSS_PERCENT}% whole-tree Pss_Anon"
         ),
@@ -1486,19 +1543,42 @@ fn canary_check(
         measure: &measure,
         regressions: canary_regressions,
     };
-    let band = band_check(root, &mut state.canary_base, &check, head, bisect);
-    let unequal = parity.take().unwrap_or_default();
-    if unequal.is_empty() {
-        return band;
+    let slot = match layout {
+        Layout::Build => &mut state.canary_base,
+        Layout::Release => &mut state.canary_release_base,
+    };
+    let band = band_check(root, slot, &check, head, bisect);
+    let first = first.take();
+    let mut lines = vec![];
+    if let Some(m) = &first {
+        let served = crate::canary::parity(m);
+        if !served.is_empty() {
+            lines.push(format!(
+                "post-merge: {head}: {name} parity: the default path costs more than a `lean` by itself: {}",
+                served.join("; ")
+            ));
+        }
+        if let Some(b) = build {
+            let packed = crate::canary::layout_parity(b, m);
+            if !packed.is_empty() {
+                lines.push(format!(
+                    "post-merge: {head}: {name} parity: the release layout costs more than the build's: {}",
+                    packed.join("; ")
+                ));
+            }
+        }
     }
-    let parity_line = format!(
-        "post-merge: {head}: canary parity: the default path costs more than a `lean` by itself: {}",
-        unequal.join("; ")
-    );
-    Err(match band {
-        Ok(line) | Err(line) => format!("{line}\n{parity_line}"),
-    })
+    if lines.is_empty() {
+        return (band, first);
+    }
+    let r = match band {
+        Ok(line) | Err(line) => Err(format!("{line}\n{}", lines.join("\n"))),
+    };
+    (r, first)
 }
+
+/// A canary measurement, by item.
+type CanaryMeasures = std::collections::BTreeMap<String, crate::canary::Measure>;
 
 /// The measures in an `xtask perf` report (`items[].slean.instructions`, `.max_rss_kb`).
 pub fn perf_measure_of(report: &str) -> PerfMeasure {

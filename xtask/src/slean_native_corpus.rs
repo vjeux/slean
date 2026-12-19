@@ -286,19 +286,29 @@ pub fn pack_toolchain(mut args: impl Iterator<Item = String>) -> Result<(), Stri
             }
         }
     }
+    let summary = pack_toolchain_into(&from, &out)?;
+    println!("slean-pack-toolchain: {summary}");
+    Ok(())
+}
+
+/// spec 035 FR8, spec 017 FR53: `out` made `from`'s toolchain with its Lean core held as
+/// released: its files hard links to `from`'s (slean_oracle::fetch::link_tree), lib/lean's
+/// module files replaced by one package pack, lib/lean/core.slean, compact (release::core_pack);
+/// a line saying what was replaced and how long it took. The default-path canary's release
+/// layout (spec 004 FR49) is made by it.
+pub(crate) fn pack_toolchain_into(from: &Path, out: &Path) -> Result<String, String> {
     if !from.join("bin/lean").is_file() {
         return Err(format!(
             "{}: no toolchain: run `cargo xtask slean` first",
             from.display()
         ));
     }
-    let _ = std::fs::remove_dir_all(&out);
-    mirror(&from, &out)?;
+    let _ = std::fs::remove_dir_all(out);
+    slean_oracle::fetch::link_tree(from, out)?;
     let started = std::time::Instant::now();
-    let c = crate::release::core_pack(&out, None)?;
-    println!(
-        "slean-pack-toolchain: {}: {} modules' files ({} MB) replaced by {} ({} MB raw, {} MB \
-         compact) in {:.0} s",
+    let c = crate::release::core_pack(out, None)?;
+    Ok(format!(
+        "{}: {} modules' files ({} MB) replaced by {} ({} MB raw, {} MB compact) in {:.0} s",
         out.display(),
         c.modules,
         c.files / 1_000_000,
@@ -306,29 +316,5 @@ pub fn pack_toolchain(mut args: impl Iterator<Item = String>) -> Result<(), Stri
         c.raw / 1_000_000,
         c.compact / 1_000_000,
         started.elapsed().as_secs_f64()
-    );
-    Ok(())
-}
-
-/// `to` made a copy of the tree `from`: directories created, symbolic links made again, files
-/// hard-linked (copied when `to` is on another file system).
-fn mirror(from: &Path, to: &Path) -> Result<(), String> {
-    std::fs::create_dir_all(to).map_err(|e| format!("{}: {e}", to.display()))?;
-    for e in std::fs::read_dir(from).map_err(|e| format!("{}: {e}", from.display()))? {
-        let e = e.map_err(|e| format!("{}: {e}", from.display()))?;
-        let (src, dst) = (e.path(), to.join(e.file_name()));
-        let kind = e
-            .file_type()
-            .map_err(|e| format!("{}: {e}", src.display()))?;
-        if kind.is_symlink() {
-            let target = std::fs::read_link(&src).map_err(|e| format!("{}: {e}", src.display()))?;
-            crate::util::symlink_any(&target, &dst)
-                .map_err(|e| format!("{}: {e}", dst.display()))?;
-        } else if kind.is_dir() {
-            mirror(&src, &dst)?;
-        } else if std::fs::hard_link(&src, &dst).is_err() {
-            std::fs::copy(&src, &dst).map_err(|e| format!("{}: {e}", dst.display()))?;
-        }
-    }
-    Ok(())
+    ))
 }

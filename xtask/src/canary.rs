@@ -33,6 +33,10 @@ pub const SERVED: &[&str] = &["big-proof", "lake-parallel"];
 /// spec 004 FR49: the most a served program's wall time may be over its run by itself.
 pub const PARITY: f64 = 1.15;
 
+/// spec 004 FR49: the most a program's whole-tree `Pss_Anon` in the release layout may be over its
+/// build layout's (its wall time: [`PARITY`]).
+pub const PSS_PARITY: f64 = 1.20;
+
 /// lean-bench's main with its `benchmarks/` layout (Dec 18 2026).
 pub const REV: &str = "3cd70c85a6030e7a87ebf4180351b192bebe9b6b";
 
@@ -108,6 +112,39 @@ pub fn parity(m: &BTreeMap<String, Measure>) -> Vec<String> {
             })
         })
         .collect()
+}
+
+/// spec 004 FR49: the programs whose run in the release layout (spec 035 FR8: the Lean core one
+/// package pack) costs over [`PARITY`] times the wall time or [`PSS_PARITY`] times the whole-tree
+/// `Pss_Anon` of their run in the build's layout, one line each (Dec 18: `leanchecker --fresh` read
+/// the pack single-threaded, 35.5 s against 2.09 s).
+pub fn layout_parity(
+    build: &BTreeMap<String, Measure>,
+    release: &BTreeMap<String, Measure>,
+) -> Vec<String> {
+    let mut out = vec![];
+    for (id, r) in release {
+        let Some(b) = build.get(id) else {
+            continue;
+        };
+        if b.wall_s > 0.0 && r.wall_s > b.wall_s * PARITY {
+            out.push(format!(
+                "{id}: {:.2} s wall in the release layout, {:.2} s in the build's ({:.2}x, over {PARITY}x)",
+                r.wall_s,
+                b.wall_s,
+                r.wall_s / b.wall_s
+            ));
+        }
+        if b.pss_anon_kb > 0 && r.pss_anon_kb as f64 > b.pss_anon_kb as f64 * PSS_PARITY {
+            out.push(format!(
+                "{id}: {:.2} GiB Pss_Anon in the release layout, {:.2} GiB in the build's ({:.2}x, over {PSS_PARITY}x)",
+                r.pss_anon_kb as f64 / (1024.0 * 1024.0),
+                b.pss_anon_kb as f64 / (1024.0 * 1024.0),
+                r.pss_anon_kb as f64 / b.pss_anon_kb as f64
+            ));
+        }
+    }
+    out
 }
 
 /// The toolchain directory of a `lean` binary (`<dir>/bin/lean`).
@@ -397,6 +434,44 @@ mod tests {
                 item(3.3, Some(2.9))
             )])),
             "big-proof 3.30 s wall (2.90 s by itself), 1.0 s CPU (0.3x), 0.00 GiB Pss_Anon"
+        );
+    }
+
+    /// spec 004 FR49: a program over 1.15 times its wall time or 1.2 times its whole-tree
+    /// Pss_Anon in the release layout, against the build's layout, fails (Dec 18: kernel-check
+    /// 35.47 s against 2.09 s); within both, or a program the build's layout did not measure,
+    /// passes (positive controls).
+    #[test]
+    fn the_release_layout_costs_no_more_than_the_builds() {
+        let item = |wall_s, pss_anon_kb| Measure {
+            wall_s,
+            cpu_s: 1.0,
+            pss_anon_kb,
+            alone_wall_s: None,
+        };
+        let build = BTreeMap::from([
+            ("kernel-check".to_string(), item(2.09, 1000)),
+            ("big-proof".to_string(), item(2.85, 1000)),
+            ("lake-parallel".to_string(), item(1.31, 1000)),
+        ]);
+        let release = BTreeMap::from([
+            ("kernel-check".to_string(), item(35.47, 1000)),
+            ("big-proof".to_string(), item(3.0, 2400)),
+            ("lake-parallel".to_string(), item(1.45, 1190)),
+            ("new".to_string(), item(9.0, 9)),
+        ]);
+        let p = layout_parity(&build, &release);
+        assert_eq!(p.len(), 2, "{p:?}");
+        assert!(
+            p[0].starts_with("big-proof: 0.00 GiB Pss_Anon in the release layout"),
+            "{p:?}"
+        );
+        assert!(p[0].contains("(2.40x, over 1.2x)"), "{p:?}");
+        assert!(
+            p[1].starts_with(
+                "kernel-check: 35.47 s wall in the release layout, 2.09 s in the build's (16.97x"
+            ),
+            "{p:?}"
         );
     }
 
