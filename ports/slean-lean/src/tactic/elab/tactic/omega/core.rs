@@ -306,6 +306,58 @@ pub fn combo_proof(
     )
 }
 
+/// `mkDecideProof p`, with `inst` the instance of `Decidable p` that instance synthesis finds:
+/// `of_decide_eq_true (id (Eq.refl true) : decide p = true)`, Lean's term, built without the
+/// application builder's metavariables and instance synthesis (spec 027 FR18: each leaf of an
+/// `omega` proof decides that its constraint is impossible).
+fn decide_proof(
+    p: lean_types::lean::expr::Expr,
+    inst: lean_types::lean::expr::Expr,
+) -> lean_types::lean::expr::Expr {
+    use lean_types::lean::expr::Expr as E;
+    use lean_types::lean::level::Level;
+    let bool_ty = closed!(E::r#const(dotted_name(&["Bool"]), lean_types::List::nil()));
+    let tt = closed!(E::r#const(
+        dotted_name(&["Bool", "true"]),
+        lean_types::List::nil()
+    ));
+    let decide = app_n(
+        closed!(E::r#const(
+            dotted_name(&["Decidable", "decide"]),
+            lean_types::List::nil()
+        )),
+        vec![p.clone(), inst.clone()],
+    );
+    let ty = app_n(
+        closed!(E::r#const(
+            dotted_name(&["Eq"]),
+            lean_types::List::cons(Level::succ(Level::zero()), lean_types::List::nil())
+        )),
+        vec![bool_ty.clone(), decide, tt.clone()],
+    );
+    let refl = app_n(
+        closed!(E::r#const(
+            dotted_name(&["Eq", "refl"]),
+            lean_types::List::cons(Level::succ(Level::zero()), lean_types::List::nil())
+        )),
+        vec![bool_ty, tt],
+    );
+    let hint = app_n(
+        closed!(E::r#const(
+            dotted_name(&["id"]),
+            lean_types::List::cons(Level::zero(), lean_types::List::nil())
+        )),
+        vec![ty, refl],
+    );
+    app_n(
+        closed!(E::r#const(
+            dotted_name(&["of_decide_eq_true"]),
+            lean_types::List::nil()
+        )),
+        vec![p, inst, hint],
+    )
+}
+
 /// `Justification.bmodProof m r i x v w`.
 pub fn bmod_proof(
     mm: &mut MetaM<'_>,
@@ -342,7 +394,21 @@ pub fn bmod_proof(
             i.clone(),
         ],
     );
-    let h = crate::meta::app_builder::exports::mk_decide_proof(mm, le)?;
+    // `Decidable (x.length ≤ i)`: the instance synthesis finds.
+    let inst = app_n(
+        closed!(E::r#const(
+            dotted_name(&["Nat", "decLe"]),
+            lean_types::List::nil()
+        )),
+        vec![
+            E::app(
+                closed!(omega_const(&["Lean", "Omega", "Coeffs", "length"])),
+                x.clone(),
+            ),
+            i.clone(),
+        ],
+    );
+    let h = decide_proof(le, inst);
     let lhs = app_n(
         closed!(omega_const(&["Lean", "Omega", "Coeffs", "get"])),
         vec![v.clone(), i.clone()],
@@ -465,13 +531,27 @@ pub fn prove_false(
     );
     let eq = calls::mk_eq(
         mm,
-        lhs,
+        lhs.clone(),
         closed!(E::r#const(
             dotted_name(&["Bool", "true"]),
             lean_types::List::nil()
         )),
     )?;
-    let impossible = crate::meta::app_builder::exports::mk_decide_proof(mm, eq)?;
+    // `Decidable (s.isImpossible = true)`: the instance synthesis finds.
+    let inst = app_n(
+        closed!(E::r#const(
+            dotted_name(&["instDecidableEqBool"]),
+            lean_types::List::nil()
+        )),
+        vec![
+            lhs.clone(),
+            closed!(E::r#const(
+                dotted_name(&["Bool", "true"]),
+                lean_types::List::nil()
+            )),
+        ],
+    );
+    let impossible = decide_proof(eq, inst);
     Ok(app_n(
         closed!(omega_const(&[
             "Lean",
