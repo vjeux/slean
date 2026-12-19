@@ -44,6 +44,13 @@ pub const FLAG: &str = "--slean-session-server";
 /// ends with the process that started it (the language server).
 pub const IDLE_FLAG: &str = "--idle";
 
+/// spec 042 FR8: whether the process's arguments (its program name first) start the language
+/// server's session server: [`FLAG`] and a socket, without [`IDLE_FLAG`] (a server started by a
+/// run has it).
+pub fn language_servers(args: &[std::ffi::OsString]) -> bool {
+    matches!(args, [_, flag, _socket] if flag == FLAG)
+}
+
 /// The variable that makes `lean --worker` ask the session server of its socket for its run: the
 /// language server gives it to its workers.
 pub const ENV: &str = "SLEAN_INTERNAL_SESSION_SERVER";
@@ -689,6 +696,29 @@ fn start(sock: &Path) -> Option<()> {
 
 #[cfg(test)]
 mod tests {
+    /// spec 042 FR8: the language server's session server is the one started with its socket
+    /// alone; one a run started (`--idle`) and every other command line are not.
+    #[test]
+    fn the_language_servers_session_server_is_the_one_without_idle() {
+        let args = |a: &[&str]| a.iter().map(std::ffi::OsString::from).collect::<Vec<_>>();
+        assert!(super::language_servers(&args(&[
+            "lean",
+            super::FLAG,
+            "/tmp/s.sock"
+        ])));
+        assert!(!super::language_servers(&args(&[
+            "lean",
+            super::FLAG,
+            "/tmp/s.sock",
+            super::IDLE_FLAG,
+            "1800"
+        ])));
+        assert!(!super::language_servers(&args(&["lean", "--server"])));
+        assert!(!super::language_servers(&args(&[
+            "lean", "A.lean", "B.lean"
+        ])));
+    }
+
     /// spec 044 FR23: a worker started without the server's socket runs itself, and so does one
     /// whose socket nothing listens on (declined before touching its standard streams).
     #[test]

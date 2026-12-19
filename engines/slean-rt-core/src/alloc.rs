@@ -1229,7 +1229,10 @@ pub fn trim_system_heap() {
 /// default), and glibc's own environment settings (`MALLOC_ARENA_MAX`, `MALLOC_MMAP_THRESHOLD_`,
 /// `MALLOC_TRIM_THRESHOLD_`, `GLIBC_TUNABLES`' malloc ones) win when set. Compiled Lean programs
 /// keep glibc's defaults: only slean's driver calls this.
-pub fn tune_system_heap() {
+///
+/// `mmap_threshold_kib` is the mmap threshold's default: [`MMAP_THRESHOLD_KIB`], or
+/// [`LANGUAGE_SERVER_MMAP_THRESHOLD_KIB`] in the language server's session server (spec 042 FR8).
+pub fn tune_system_heap(mmap_threshold_kib: u32) {
     #[cfg(all(target_os = "linux", target_env = "gnu"))]
     {
         let set = |k: &str| std::env::var_os(k).is_some();
@@ -1251,7 +1254,7 @@ pub fn tune_system_heap() {
                 libc::M_MMAP_THRESHOLD,
                 knob(
                     "glibc-mmap-threshold-kib",
-                    32 << 10,
+                    mmap_threshold_kib,
                     "MALLOC_MMAP_THRESHOLD_",
                 ),
                 1024,
@@ -1275,6 +1278,18 @@ pub fn tune_system_heap() {
         }
     }
 }
+
+/// spec 010 FR38: the C library's mmap threshold in slean's processes, in KiB ([`tune_system_heap`]).
+pub const MMAP_THRESHOLD_KIB: u32 = 32 << 10;
+
+/// spec 042 FR8: the mmap threshold of the language server's session server, in KiB: each block of
+/// 256 KiB or more is mapped apart and goes back to the system when it is freed. With the 32 MiB
+/// threshold, the blocks the sessions' elaboration frees from version to version (the kernel's
+/// stores and tables, Rust's grown vectors and hash tables) stayed in glibc's arenas, fragmented,
+/// and the server grew with every edit; the language server edits one file at a time, where the
+/// unmappings' cost the 32 MiB threshold avoids (a many-threaded batch's kernel buffers freed and
+/// grown for each declaration) did not show in the edits' times.
+pub const LANGUAGE_SERVER_MMAP_THRESHOLD_KIB: u32 = 256;
 
 /// What a sweep gives back to the system (spec 010 FR18).
 #[derive(Clone, Copy, PartialEq)]
