@@ -44,8 +44,11 @@
 //! term of a module). An exact line wins over a pattern; two patterns may not class one item. The
 //! class is `immutable` (the value never changes after the pristine phase, or it is a cache whose
 //! every observable result is the same whatever ran before), `session-scoped` (it lives in the
-//! session: a `session_local!` item, or a Lean global cell under FR3) or `subprocess-only`, with a
-//! reason. `TODO` is no class: `--write` appends each unclassified item as a `TODO` line, which the
+//! session: a `session_local!` item, or a Lean global cell under FR3), `subprocess-only`, or, for a
+//! `thread_local!` entry only, `thread` (the thread's own, as Lean's C++ keeps such state in a
+//! `thread_local`: the state of the call running on the thread, restored or cleared when it
+//! returns; a scratch table or buffer reused empty; a counter or flag of the thread's calls; the
+//! runtime's per-thread machinery; or what a session switch hook resets), with a reason. `TODO` is no class: `--write` appends each unclassified item as a `TODO` line, which the
 //! gate refuses, so the file says what remains.
 //!
 //! **Session caches (spec 003 FR22).** A `slean_rt::session_cache!` entry is an item of kind
@@ -99,7 +102,7 @@ const OS_TSV: &str = "specs/044-session-isolated-refs/os-surface.tsv";
 const OS_CRATES: &[&str] = &["slean-rt-core", "slean-rt", "slean-init"];
 
 /// spec 044 FR13's classes.
-const GLOBAL_CLASSES: &[&str] = &["immutable", "session-scoped", "subprocess-only"];
+const GLOBAL_CLASSES: &[&str] = &["immutable", "session-scoped", "subprocess-only", "thread"];
 /// spec 044 FR14's classes.
 const OS_CLASSES: &[&str] = &["session", "subprocess-only", "process"];
 /// The session fields a `session` line of os-surface.tsv may name: the state spec 044 FR7 to
@@ -1834,6 +1837,13 @@ fn parse_table(text: &str, fmt: &Format) -> Table {
         } else if class != "TODO" && note.is_empty() {
             t.failures
                 .push(format!("malformed: {at}: class {class} with no reason"));
+        } else if class == "thread" && fmt.fields.last() == Some(&"kind") && {
+            let kind = key[key.len() - 1];
+            kind != Kind::ThreadLocal.name() && kind != "*"
+        } {
+            t.failures.push(format!(
+                "malformed: {at}: class thread is a thread_local! entry's: {line:?}"
+            ));
         } else if class == "session"
             && !SESSION_FIELDS.contains(
                 &note
@@ -2384,6 +2394,44 @@ mod tests {
             "{}",
             o.summary
         );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// spec 003 FR22, spec 044 FR13: class `thread` (a thread's own state) classes a
+    /// `thread_local!` entry and nothing else: a static's line with it is malformed (positive
+    /// control: the thread-local's line passes both gates).
+    #[test]
+    fn the_thread_class_is_a_thread_locals_only() {
+        let dir = tree(
+            "thread-class",
+            &[(
+                "engines/a/src/lib.rs",
+                "static FLAG: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);\n\
+                 thread_local! {\n    static DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };\n}\n",
+            )],
+        );
+        set(
+            &dir,
+            GLOBALS_TSV,
+            "a\tcrate\tFLAG\tatomic\tthread\ta flag\n\
+             a\tcrate\tDEPTH\tthread-local\tthread\tthe depth of this thread's calls\n",
+        );
+        let o = check(&dir).unwrap();
+        assert!(
+            o.failures
+                .iter()
+                .any(|f| f.contains(":1: class thread is a thread_local! entry's")),
+            "{:?}",
+            o.failures
+        );
+        set(
+            &dir,
+            GLOBALS_TSV,
+            "a\tcrate\tFLAG\tatomic\timmutable\tset once at startup\n\
+             a\tcrate\tDEPTH\tthread-local\tthread\tthe depth of this thread's calls\n",
+        );
+        assert!(check(&dir).unwrap().failures.is_empty());
+        assert_eq!(thread_local_check(&dir).unwrap(), Vec::<String>::new());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
