@@ -1775,19 +1775,8 @@ fn run(
                         roots.extend(p);
                     }
                 }
-                let lazy = chk
-                    .ctx
-                    .synth_seed
-                    .as_ref()
-                    .and_then(|s| s.lean.as_ref())
-                    .is_some();
-                if !lazy {
-                    roots.extend(scope_fvars.iter().copied());
-                }
-                dec.lazy_fvars = lazy;
-                let collected = dec.collect(&mut chk.st, &roots);
-                dec.lazy_fvars = false;
-                if collected.is_none() {
+                roots.extend(scope_fvars.iter().copied());
+                if dec.collect(&mut chk.st, &roots).is_none() {
                     return Out::Skipped("collecting the context");
                 }
                 chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
