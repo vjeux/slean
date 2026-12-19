@@ -236,11 +236,7 @@ lean_obj::import! {
 /// `instHashableParserCacheKey`'s `hash k := hash (k.pos, k.parserName)`.
 #[lean_obj::lean_export("Lean.Parser.instHashableParserCacheKey._lam_0", boxed)]
 pub fn parser_cache_key_hash(k: &Obj) -> u64 {
-    let k = ParserCacheKey::cast_ref(k);
-    lean_types::hash_eq::mix_hash(
-        string_pos_raw_hash(k.pos()),
-        slean_rt::containers::key::Key::key_hash(k.parser_name()),
-    )
+    <lean_types::lean::parser::types::kinds::ParserCacheKey as lean_obj::HashEq>::lean_hash(k)
 }
 
 /// `instHashableParserCacheKey` (spec 016: the native closure of the exported `hash`).
