@@ -205,9 +205,16 @@ pub fn solver_extension_has_term_at_root(
     ext: &SolverExtension<lean_obj::Obj>,
     e: &Expr,
 ) -> Res<bool> {
-    let root = get_root_enode(g, e)?;
     let id = ext.id();
-    let mut t = root.s_terms();
+    let terms = if let Some(opt) = crate::grind::egraph_store::root_solver_terms(g, e) {
+        match opt {
+            Some((_, t)) => t,
+            None => get_root_enode(g, e)?.s_terms().clone(),
+        }
+    } else {
+        get_root_enode(g, e)?.s_terms().clone()
+    };
+    let mut t = &terms;
     loop {
         match t.view() {
             SolverTermsView::Next {

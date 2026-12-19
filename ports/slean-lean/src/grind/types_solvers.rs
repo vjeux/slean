@@ -350,8 +350,10 @@ pub fn solvers_merge_terms(
     )?;
     if !matches!(s_terms.view(), SolverTermsView::Nil) {
         let self_e = rhs_root.self_().clone();
-        let n = crate::grind::goal_types::get_enode(g, &self_e)?;
-        set_enode(g, self_e, n.with_s_terms(s_terms))?;
+        if crate::grind::egraph_store::set_solver_terms(g, &self_e, s_terms.clone()).is_none() {
+            let n = crate::grind::goal_types::get_enode(g, &self_e)?;
+            set_enode(g, self_e, n.with_s_terms(s_terms))?;
+        }
     }
     Ok(PendingSolverPropagations::mk(data))
 }

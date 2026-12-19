@@ -6,6 +6,7 @@
 //! `Sym`/`grind` caches are flat hash tables keyed by `ExprId` (with alpha-equivalence
 //! canonicalization matching Lean v4.36.0's `Sym.AlphaShareCommon`).
 
+pub mod egraph;
 pub mod preprocess;
 
 use rustc_hash::FxHashMap;
@@ -14,6 +15,17 @@ use slean_term::{BinderInfo, ExprId, ExprView, LevelId, Local, NameId, Terms as 
 /// Dense index of an E-node inside a native `grind` E-graph (`0, 1, 2, …`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct NodeId(pub u32);
+
+impl NodeId {
+    /// Sentinel representing the absence of a node (e.g. proof-forest tree root).
+    pub const NONE: Self = Self(u32::MAX);
+
+    /// Returns `true` iff this id is not [`NodeId::NONE`].
+    #[inline(always)]
+    pub const fn is_some(self) -> bool {
+        self.0 != u32::MAX
+    }
+}
 
 impl NodeId {
     /// Index into a flat node slice.

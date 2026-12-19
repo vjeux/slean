@@ -398,13 +398,15 @@ pub fn mk_model(
             "PANIC at outOfBounds Init.GetElem:18:2: index out of bounds",
         );
     };
-    let exprs: Vec<Expr> = PersistentArray::<Expr>::cast_ref(goal.to_goal_state().exprs()).foldl(
-        Vec::new(),
-        |mut v, e| {
-            v.push(e.clone());
-            v
-        },
-    );
+    let exprs: Vec<Expr> = crate::grind::egraph_store::goal_exprs_vec(goal).unwrap_or_else(|| {
+        PersistentArray::<Expr>::cast_ref(goal.to_goal_state().exprs()).foldl(
+            Vec::new(),
+            |mut v, e| {
+                v.push(e.clone());
+                v
+            },
+        )
+    });
     let mut model = HashMap::<Expr, Rat>::empty();
     for e in &exprs {
         let node = crate::grind::goal_types::goal_get_enode(m, goal, e.clone())?;

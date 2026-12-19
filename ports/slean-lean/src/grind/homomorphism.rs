@@ -1144,11 +1144,12 @@ pub fn mk_rewriter_lam_0(
         return Ok(r.into_obj());
     }
     let goal = lean_types::lean::meta::tactic::grind::types::Goal::cast_ref(goal);
-    let contains =
+    let contains = crate::grind::egraph_store::goal_contains_expr(goal, &e).unwrap_or_else(|| {
         lean_types::lean::data::persistent_hash_map::PersistentHashMap::<ExprPtr, Obj>::cast_ref(
             goal.to_goal_state().enode_map(),
         )
-        .contains(&ExprPtr::mk(e));
+        .contains(&ExprPtr::mk(e))
+    });
     Ok(SResult::rfl(contains, false).into_obj())
 }
 
