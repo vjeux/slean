@@ -3049,6 +3049,21 @@ pub(crate) fn arena_elab_ready(m: &MetaM<'_>) -> bool {
 ///
 /// Returns `Ok(None)` without mutating `MetaM` whenever the arena declines or cannot encode.
 #[allow(clippy::type_complexity)]
+/// A metavariable's error context from a native elaboration
+/// ([`slean_meta_arena::elab::ElabErrInfo`]), encoded: the caller registers it.
+pub(crate) enum ArenaErr {
+    /// `registerMVarErrorHoleInfo mvar stx[slot]`.
+    Hole { mvar: Expr, slot: u32 },
+    /// `registerMVarErrorImplicitArgInfo mvar stx[slot] app`.
+    ImplicitArg { mvar: Expr, slot: u32, app: Expr },
+    /// `registerMVarArgName mvar name`.
+    ArgName { mvar: Expr, name: Name },
+}
+
+/// A native elaboration's expression, its `TermInfo` records and its metavariables' error
+/// contexts ([`run_arena_elab`]).
+pub(crate) type ArenaElab = (Expr, Vec<(u32, Expr, Option<Expr>)>, Vec<ArenaErr>);
+
 pub(crate) fn run_arena_elab(
     m: &mut MetaM<'_>,
     expected_ty: Option<&Expr>,
@@ -3059,7 +3074,7 @@ pub(crate) fn run_arena_elab(
         &mut dyn FnMut(&mut slean_term::Local<'_>, &Name) -> slean_term::NameId,
         &[ExprId],
     ) -> slean_meta_arena::elab::ElabTerm,
-) -> crate::meta::imports::MetaResult<Option<(Expr, Vec<(u32, Expr, Option<Expr>)>)>> {
+) -> crate::meta::imports::MetaResult<Option<ArenaElab>> {
     use lean_types::lean::metavar_context::LocalInstanceApi as _;
     if !arena_elab_ready(m) {
         return Ok(None);
@@ -3123,7 +3138,7 @@ pub(crate) fn run_arena_elab(
     let mut meta_out: Option<Box<meta_tiers::MetaTiers>> = None;
     NATIVE_READS.with(|r| r.set(0));
 
-    let res: Option<(Expr, Vec<(u32, Expr, Option<Expr>)>, WriteBack)> = PERSIST.with(|p| {
+    let res: Option<(ArenaElab, WriteBack)> = PERSIST.with(|p| {
         let Ok(mut g) = p.try_borrow_mut() else {
             return None;
         };
@@ -3158,7 +3173,7 @@ pub(crate) fn run_arena_elab(
                 chk.ctx.spare_caches = std::mem::take(spare);
                 take_kept_caches(chk, kept_caches.take().filter(|_| kept));
 
-                let ans = (|| -> Option<(Expr, Vec<(u32, Expr, Option<Expr>)>, WriteBack)> {
+                let ans = (|| -> Option<(ArenaElab, WriteBack)> {
                     dec.begin(lctx.clone(), Some(mctx.clone()));
                     dec.fresh_limit = Some(NATIVE_FRESH_MAX);
                     let expected_id = match expected_ty {
@@ -3295,8 +3310,27 @@ pub(crate) fn run_arena_elab(
                         };
                         encoded_infos.push((rec.info_idx, ex, et));
                     }
+                    let mut errs = Vec::with_capacity(elab_out.errs.len());
+                    for err in elab_out.errs {
+                        use slean_meta_arena::elab::ElabErrInfo;
+                        errs.push(match err {
+                            ElabErrInfo::Hole { mvar, slot } => ArenaErr::Hole {
+                                mvar: encode(chk, Some(dec), mvar, &mut memo)?,
+                                slot,
+                            },
+                            ElabErrInfo::ImplicitArg { mvar, slot, app } => ArenaErr::ImplicitArg {
+                                mvar: encode(chk, Some(dec), mvar, &mut memo)?,
+                                slot,
+                                app: encode(chk, Some(dec), app, &mut memo)?,
+                            },
+                            ElabErrInfo::ArgName { mvar, name } => ArenaErr::ArgName {
+                                mvar: encode(chk, Some(dec), mvar, &mut memo)?,
+                                name: chk.ctx.name_obj(&chk.st, name),
+                            },
+                        });
+                    }
                     let wb = write_back(chk, dec, None).ok()?;
-                    Some((root_expr, encoded_infos, wb))
+                    Some(((root_expr, encoded_infos, errs), wb))
                 })();
 
                 if !chk.ctx.fvar_objs.is_empty() {
@@ -3320,7 +3354,7 @@ pub(crate) fn run_arena_elab(
     });
 
     let reads = NATIVE_READS.with(|r| r.replace(0));
-    if let Some((expr, infos, wb)) = res {
+    if let Some((out, wb)) = res {
         if let Some(l) = lean_out {
             l.keep();
         }
@@ -3331,7 +3365,7 @@ pub(crate) fn run_arena_elab(
         synth_shadow::LeanTiers::flush_kept(m)?;
         meta_tiers::MetaTiers::flush_kept(m);
         apply_write_back(m, None, wb);
-        Ok(Some((expr, infos)))
+        Ok(Some(out))
     } else {
         Ok(None)
     }

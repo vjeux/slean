@@ -84,6 +84,12 @@ pub enum ElabTerm {
         /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
         info_idx: u32,
     },
+    /// Anonymous synthetic hole `?_` (`elabSyntheticHole`: a fresh synthetic opaque
+    /// metavariable, which `refine` makes a new goal).
+    SyntheticHole {
+        /// Caller-assigned syntax slot for `TermInfo` emission and the hole's error context.
+        info_idx: u32,
+    },
     /// Type ascription `(term : ty)`.
     TypeAscription {
         /// Ascribed expression.
@@ -207,6 +213,40 @@ impl ElabNames {
     }
 }
 
+/// A metavariable's error context, which Lean's elaborator registers as it creates the
+/// metavariable (`registerMVarErrorHoleInfo`) or finishes its application
+/// (`registerMVarErrorImplicitArgInfo`, `ElabAppArgs.finalize`): what reports it if it stays
+/// unassigned (`logUnassignedUsingErrorInfos`, `refine`'s natural holes). The caller registers
+/// them in this order once the elaboration is committed.
+#[derive(Clone, Copy, Debug)]
+pub enum ElabErrInfo {
+    /// A `_` or `?_` hole, at the hole's syntax slot.
+    Hole {
+        /// The hole's metavariable.
+        mvar: ExprId,
+        /// The hole's syntax slot.
+        slot: u32,
+    },
+    /// An implicit argument of an application, at the application's syntax slot, with the
+    /// application as it stood once its arguments were added.
+    ImplicitArg {
+        /// The argument's metavariable.
+        mvar: ExprId,
+        /// The application's syntax slot.
+        slot: u32,
+        /// The application.
+        app: ExprId,
+    },
+    /// A metavariable added as an argument, with its parameter's name (`addNewArg`'s
+    /// `registerMVarArgName`, which those reports name it by).
+    ArgName {
+        /// The argument's metavariable.
+        mvar: ExprId,
+        /// The parameter's binder name.
+        name: NameId,
+    },
+}
+
 /// Output of [`elab_term`].
 #[derive(Clone, Debug)]
 pub struct ElabOut {
@@ -214,6 +254,8 @@ pub struct ElabOut {
     pub expr: ExprId,
     /// Recorded `(info_idx, expr, expected_ty)` entries (empty when `record_info` is `false`).
     pub infos: Vec<ElabInfoRecord>,
+    /// The metavariables' error contexts, in the order Lean registers them.
+    pub errs: Vec<ElabErrInfo>,
 }
 
 /// Mutable per-session state threaded across [`elab_term_with_state`] and
@@ -224,6 +266,7 @@ pub struct ElabState {
     record_info: bool,
     inst_mvars: Vec<ExprId>,
     infos: Vec<ElabInfoRecord>,
+    errs: Vec<ElabErrInfo>,
 }
 
 impl ElabState {
@@ -234,6 +277,7 @@ impl ElabState {
             record_info,
             inst_mvars: Vec::new(),
             infos: Vec::new(),
+            errs: Vec::new(),
         }
     }
 
@@ -275,7 +319,9 @@ pub fn elab_term_with_state<C: ArenaCtx>(
 }
 
 /// Elaborates an application of an already-elaborated arena head `f` (with optional precomputed
-/// `f_type`) to positional `args` inside an existing [`ElabState`] and open `Checker` session.
+/// `f_type`) to positional `args` inside an existing [`ElabState`] and open `Checker` session;
+/// `ref_slot` is the application's syntax slot (its implicit arguments' error context).
+#[allow(clippy::too_many_arguments)]
 pub fn elab_app_args_with_state<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
@@ -284,8 +330,9 @@ pub fn elab_app_args_with_state<C: ArenaCtx>(
     args: &[ElabTerm],
     expected_ty: Option<ExprId>,
     explicit: bool,
+    ref_slot: u32,
 ) -> R<ExprId> {
-    elab_app_args_core(chk, es, f, f_type, args, expected_ty, explicit)
+    elab_app_args_core(chk, es, f, f_type, args, expected_ty, explicit, ref_slot)
 }
 
 /// Synthesizes all pending instance metavariables accumulated in `es` directly via
@@ -314,6 +361,7 @@ pub fn elab_term<C: ArenaCtx>(
         record_info,
         inst_mvars: Vec::new(),
         infos: Vec::new(),
+        errs: Vec::new(),
     };
     let res = (|| {
         let e = elab_term_go(chk, &mut es, term, expected_ty)?;
@@ -327,9 +375,28 @@ pub fn elab_term<C: ArenaCtx>(
                 }
             }
         }
+        // Only a metavariable still unassigned can be reported: the others' error contexts are
+        // never read (`logUnassignedUsingErrorInfos` skips an assigned one), and their
+        // metavariables need no declaring in Meta.
+        let errs = std::mem::take(&mut es.errs)
+            .into_iter()
+            .filter_map(|err| match err {
+                ElabErrInfo::Hole { mvar, .. } | ElabErrInfo::ArgName { mvar, .. } => {
+                    (inst(chk, mvar) == mvar).then_some(err)
+                }
+                ElabErrInfo::ImplicitArg { mvar, slot, app } => {
+                    (inst(chk, mvar) == mvar).then(|| ElabErrInfo::ImplicitArg {
+                        mvar,
+                        slot,
+                        app: inst(chk, app),
+                    })
+                }
+            })
+            .collect();
         Ok(ElabOut {
             expr: e,
             infos: es.infos,
+            errs,
         })
     })();
     if res.is_err() {
@@ -348,7 +415,7 @@ fn elab_term_go<C: ArenaCtx>(
     match term {
         ElabTerm::FVar { id, info_idx } => {
             es.record(*info_idx, *id, expected_ty);
-            let e = elab_app_args(chk, es, *id, &[], expected_ty, false)?;
+            let e = elab_app_args(chk, es, *id, &[], expected_ty, false, *info_idx)?;
             if e != *id {
                 es.record(*info_idx, e, expected_ty);
             }
@@ -361,7 +428,7 @@ fn elab_term_go<C: ArenaCtx>(
         } => {
             let f = elab_const_head(chk, *name, levels.as_deref())?;
             es.record(*info_idx, f, expected_ty);
-            let e = elab_app_args(chk, es, f, &[], expected_ty, false)?;
+            let e = elab_app_args(chk, es, f, &[], expected_ty, false, *info_idx)?;
             if e != f {
                 es.record(*info_idx, e, expected_ty);
             }
@@ -392,7 +459,7 @@ fn elab_term_go<C: ArenaCtx>(
                 }
                 other => elab_term_go(chk, es, other, None)?,
             };
-            let e = elab_app_args(chk, es, f_expr, args, expected_ty, *explicit)?;
+            let e = elab_app_args(chk, es, f_expr, args, expected_ty, *explicit, *info_idx)?;
             es.record(*info_idx, e, expected_ty);
             Ok(e)
         }
@@ -420,19 +487,11 @@ fn elab_term_go<C: ArenaCtx>(
             Ok(e)
         }
         ElabTerm::Hole { info_idx } => {
-            let ty = match expected_ty {
-                Some(et) => et,
-                None => mk_fresh_type_mvar(chk),
-            };
-            let lctx = chk.ctx.mctx().current_lctx();
-            let m = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
-                &mut chk.st,
-                ty,
-                MVarKind::Natural,
-                lctx,
-                0,
-            );
-            es.record(*info_idx, m, expected_ty);
+            let m = mk_hole(chk, es, MVarKind::Natural, *info_idx, expected_ty);
+            Ok(m)
+        }
+        ElabTerm::SyntheticHole { info_idx } => {
+            let m = mk_hole(chk, es, MVarKind::SyntheticOpaque, *info_idx, expected_ty);
             Ok(m)
         }
         ElabTerm::TypeAscription { term, ty, info_idx } => {
@@ -490,7 +549,7 @@ fn elab_term_go<C: ArenaCtx>(
                 }
             };
             let ctor = elab_const_head(chk, ctor_name, None)?;
-            let e = elab_app_args(chk, es, ctor, args, Some(et), false)?;
+            let e = elab_app_args(chk, es, ctor, args, Some(et), false, *info_idx)?;
             es.record(*info_idx, e, expected_ty);
             Ok(e)
         }
@@ -543,7 +602,8 @@ fn elab_term_go<C: ArenaCtx>(
                 }
                 (le, re)
             };
-            let e = elab_app_pre_elab_args(chk, es, f_expr, &[lhs_e, rhs_e], expected_ty)?;
+            let e =
+                elab_app_pre_elab_args(chk, es, f_expr, &[lhs_e, rhs_e], expected_ty, *info_idx)?;
             es.record(*info_idx, e, expected_ty);
             Ok(e)
         }
@@ -584,7 +644,7 @@ fn elab_term_go<C: ArenaCtx>(
             if !matches!(defeq::is_def_eq(chk, lt, rt), Ok(true)) {
                 chk.ctx.mctx_mut().rollback(cp);
             }
-            let e = elab_app_pre_elab_args(chk, es, f_expr, &[le, re], expected_ty)?;
+            let e = elab_app_pre_elab_args(chk, es, f_expr, &[le, re], expected_ty, *info_idx)?;
             es.record(*info_idx, e, expected_ty);
             Ok(e)
         }
@@ -609,7 +669,7 @@ fn elab_term_go<C: ArenaCtx>(
                 other => elab_term_go(chk, es, other, None)?,
             };
             let one = [arg.as_ref().clone()];
-            let e = elab_app_args(chk, es, f_expr, &one, expected_ty, false)?;
+            let e = elab_app_args(chk, es, f_expr, &one, expected_ty, false, *info_idx)?;
             es.record(*info_idx, e, expected_ty);
             Ok(e)
         }
@@ -695,6 +755,32 @@ fn name_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, n: NameId) -> R<ExprId> {
         }
     }
     Ok(go(chk, n, c_anon, c_str, c_num))
+}
+
+/// `elabHole` / `elabSyntheticHole`'s new hole: `mkFreshExprMVar expectedType? kind` (a fresh
+/// type metavariable first when there is no expected type), then `registerMVarErrorHoleInfo`.
+fn mk_hole<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    kind: MVarKind,
+    info_idx: u32,
+    expected_ty: Option<ExprId>,
+) -> ExprId {
+    let ty = match expected_ty {
+        Some(et) => et,
+        None => mk_fresh_type_mvar(chk),
+    };
+    let lctx = chk.ctx.mctx().current_lctx();
+    let m = chk
+        .ctx
+        .mctx_mut()
+        .mk_fresh_expr_mvar_in(&mut chk.st, ty, kind, lctx, 0);
+    es.errs.push(ElabErrInfo::Hole {
+        mvar: m,
+        slot: info_idx,
+    });
+    es.record(info_idx, m, expected_ty);
+    m
 }
 
 /// Builds `Expr.const name ls`, minting fresh universe metavariables when `levels` is `None`.
@@ -868,10 +954,31 @@ fn elab_app_args<C: ArenaCtx>(
     args: &[ElabTerm],
     expected_ty: Option<ExprId>,
     explicit: bool,
+    ref_slot: u32,
 ) -> R<ExprId> {
-    elab_app_args_core(chk, es, f, None, args, expected_ty, explicit)
+    elab_app_args_core(chk, es, f, None, args, expected_ty, explicit, ref_slot)
 }
 
+/// `addNewArg argName arg`'s `registerMVarArgName` when `arg` is a metavariable.
+fn note_arg<C: ArenaCtx>(chk: &Checker<'_, C>, es: &mut ElabState, arg: ExprId, name: NameId) {
+    if matches!(chk.st.expr_view(arg), ExprView::MVar(_)) {
+        es.errs.push(ElabErrInfo::ArgName { mvar: arg, name });
+    }
+}
+
+/// `ElabAppArgs.finalize`'s first step: each implicit argument's error context, the application
+/// as it stands ([`ElabErrInfo::ImplicitArg`]).
+fn register_implicits(es: &mut ElabState, implicits: Vec<ExprId>, ref_slot: u32, app: ExprId) {
+    for mvar in implicits {
+        es.errs.push(ElabErrInfo::ImplicitArg {
+            mvar,
+            slot: ref_slot,
+            app,
+        });
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
 fn elab_app_args_core<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     es: &mut ElabState,
@@ -880,6 +987,7 @@ fn elab_app_args_core<C: ArenaCtx>(
     args: &[ElabTerm],
     expected_ty: Option<ExprId>,
     explicit: bool,
+    ref_slot: u32,
 ) -> R<ExprId> {
     let mut f_type = match known_f_type {
         Some(ft) => ft,
@@ -894,6 +1002,7 @@ fn elab_app_args_core<C: ArenaCtx>(
     let mut arg_idx = 0usize;
     let mut propagated = false;
     let cur_lctx = chk.ctx.mctx().current_lctx();
+    let mut implicits = Vec::new();
 
     loop {
         f_type = inst(chk, f_type);
@@ -912,7 +1021,7 @@ fn elab_app_args_core<C: ArenaCtx>(
             }
         }
 
-        let ExprView::Pi(_, dom, body, bi) = chk.st.expr_view(f_type) else {
+        let ExprView::Pi(bname, dom, body, bi) = chk.st.expr_view(f_type) else {
             unreachable!("checked Pi above");
         };
 
@@ -934,7 +1043,9 @@ fn elab_app_args_core<C: ArenaCtx>(
                     cur_lctx.clone(),
                     0,
                 );
+                implicits.push(m);
                 f = chk.st.mk_app(f, m);
+                note_arg(chk, es, m, bname);
                 f_type = chk.instantiate_body(body, m);
             }
             BinderInfo::InstImplicit => {
@@ -954,6 +1065,7 @@ fn elab_app_args_core<C: ArenaCtx>(
                 chk.ctx.mctx_mut().mark_instance_typed(m);
                 es.inst_mvars.push(m);
                 f = chk.st.mk_app(f, m);
+                note_arg(chk, es, m, bname);
                 f_type = chk.instantiate_body(body, m);
             }
             BinderInfo::StrictImplicit => {
@@ -970,7 +1082,9 @@ fn elab_app_args_core<C: ArenaCtx>(
                     cur_lctx.clone(),
                     0,
                 );
+                implicits.push(m);
                 f = chk.st.mk_app(f, m);
+                note_arg(chk, es, m, bname);
                 f_type = chk.instantiate_body(body, m);
             }
             BinderInfo::Default => {
@@ -1003,6 +1117,7 @@ fn elab_app_args_core<C: ArenaCtx>(
                         es.inst_mvars.push(m);
                         es.record(info_idx, m, Some(dom_inst));
                         f = chk.st.mk_app(f, m);
+                        note_arg(chk, es, m, bname);
                         f_type = chk.instantiate_body(body, m);
                         arg_idx += 1;
                         continue;
@@ -1014,12 +1129,14 @@ fn elab_app_args_core<C: ArenaCtx>(
                     return decline("elab_app_args: argument type mismatch or coercion");
                 }
                 f = chk.st.mk_app(f, arg_expr);
+                note_arg(chk, es, arg_expr, bname);
                 f_type = chk.instantiate_body(body, arg_expr);
                 arg_idx += 1;
             }
         }
     }
 
+    register_implicits(es, implicits, ref_slot, f);
     // Best-effort synthesis of instance metavariables created by this application (still-stuck
     // ones remain queued for outer arguments / the root fixpoint pass).
     try_synthesize_inst_mvars(chk, es, inst_mark)?;
@@ -1045,6 +1162,7 @@ fn elab_app_pre_elab_args<C: ArenaCtx>(
     mut f: ExprId,
     pre_args: &[ExprId],
     expected_ty: Option<ExprId>,
+    ref_slot: u32,
 ) -> R<ExprId> {
     let mut f_type = infer::infer_type(chk, f)?;
     f_type = inst(chk, f_type);
@@ -1055,6 +1173,7 @@ fn elab_app_pre_elab_args<C: ArenaCtx>(
     let inst_mark = es.inst_mvars.len();
     let mut arg_idx = 0usize;
     let cur_lctx = chk.ctx.mctx().current_lctx();
+    let mut implicits = Vec::new();
 
     loop {
         f_type = inst(chk, f_type);
@@ -1072,7 +1191,7 @@ fn elab_app_pre_elab_args<C: ArenaCtx>(
                 break;
             }
         }
-        let ExprView::Pi(_, dom, body, bi) = chk.st.expr_view(f_type) else {
+        let ExprView::Pi(bname, dom, body, bi) = chk.st.expr_view(f_type) else {
             unreachable!("checked Pi above");
         };
         let (dom_unwrapped, is_opt_or_auto) = unwrap_opt_or_auto_param(chk, &es.names, dom);
@@ -1088,7 +1207,9 @@ fn elab_app_pre_elab_args<C: ArenaCtx>(
                     cur_lctx.clone(),
                     0,
                 );
+                implicits.push(m);
                 f = chk.st.mk_app(f, m);
+                note_arg(chk, es, m, bname);
                 f_type = chk.instantiate_body(body, m);
             }
             BinderInfo::InstImplicit => {
@@ -1105,6 +1226,7 @@ fn elab_app_pre_elab_args<C: ArenaCtx>(
                 chk.ctx.mctx_mut().mark_instance_typed(m);
                 es.inst_mvars.push(m);
                 f = chk.st.mk_app(f, m);
+                note_arg(chk, es, m, bname);
                 f_type = chk.instantiate_body(body, m);
             }
             BinderInfo::StrictImplicit => {
@@ -1118,7 +1240,9 @@ fn elab_app_pre_elab_args<C: ArenaCtx>(
                     cur_lctx.clone(),
                     0,
                 );
+                implicits.push(m);
                 f = chk.st.mk_app(f, m);
+                note_arg(chk, es, m, bname);
                 f_type = chk.instantiate_body(body, m);
             }
             BinderInfo::Default => {
@@ -1135,12 +1259,14 @@ fn elab_app_pre_elab_args<C: ArenaCtx>(
                     return decline("elab_app_pre_elab_args: arg type mismatch or coercion");
                 }
                 f = chk.st.mk_app(f, arg_expr);
+                note_arg(chk, es, arg_expr, bname);
                 f_type = chk.instantiate_body(body, arg_expr);
                 arg_idx += 1;
             }
         }
     }
 
+    register_implicits(es, implicits, ref_slot, f);
     try_synthesize_inst_mvars(chk, es, inst_mark)?;
 
     if let Some(et) = expected_ty {

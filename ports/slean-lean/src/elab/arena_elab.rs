@@ -29,7 +29,7 @@ use lean_types::{ListApi as _, Option as LOption, OptionApi as _, ProdApi as _};
 use slean_init::core_data::init::prelude::{
     syntax_get_arg as get_arg, syntax_get_args as get_args, syntax_get_kind as get_kind,
 };
-use slean_meta_arena::elab::{ElabTerm, NO_INFO};
+use slean_meta_arena::elab::ElabTerm;
 use slean_term::{ExprId, LevelView, NameId, TermsMut as _};
 
 type TermResult<T> = core::result::Result<T, lean_types::lean::exception::Exception>;
@@ -50,6 +50,8 @@ static KIND_BINREL: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "binrel"]));
 static KIND_UNOP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "unop"]));
 static KIND_HOLE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "hole"]));
+static KIND_SYNTHETIC_HOLE: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "syntheticHole"]));
 static KIND_PROP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "prop"]));
 static KIND_TYPE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "type"]));
 static KIND_ARROW: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "arrow"]));
@@ -103,6 +105,9 @@ enum LoweredTerm {
         info_idx: u32,
     },
     Hole {
+        info_idx: u32,
+    },
+    SyntheticHole {
         info_idx: u32,
     },
     TypeAscription {
@@ -190,6 +195,9 @@ impl LoweredTerm {
             LoweredTerm::Hole { info_idx } => ElabTerm::Hole {
                 info_idx: *info_idx,
             },
+            LoweredTerm::SyntheticHole { info_idx } => ElabTerm::SyntheticHole {
+                info_idx: *info_idx,
+            },
             LoweredTerm::TypeAscription { term, ty, info_idx } => ElabTerm::TypeAscription {
                 term: Box::new(term.to_arena(st, intern_name, fvars)),
                 ty: Box::new(ty.to_arena(st, intern_name, fvars)),
@@ -270,10 +278,9 @@ struct LowerCtx {
 }
 
 impl LowerCtx {
+    /// A node's syntax slot: its `TermInfo`'s when the info tree is on, and the error context of
+    /// the metavariables it creates in any case (`slean_meta_arena::elab::ElabErrInfo`).
     fn info_slot(&mut self, stx: &Syntax) -> u32 {
-        if !self.info_enabled {
-            return NO_INFO;
-        }
         let idx = self.info_stxs.len() as u32;
         self.info_stxs.push(stx.clone());
         idx
@@ -424,7 +431,7 @@ pub(crate) fn try_elab_term(
         |st, intern_name, fvars| lowered.to_arena(st, intern_name, fvars),
     )?;
 
-    let Some((expr, encoded_infos)) = arena_res else {
+    let Some((expr, encoded_infos, errs)) = arena_res else {
         restore_scope(m, saved_macro_scope);
         return Ok(None);
     };
@@ -470,6 +477,32 @@ pub(crate) fn try_elab_term(
                     true,
                 )?;
             }
+        }
+    }
+
+    // The metavariables' error contexts, in the order Lean registers them (one assigned since is
+    // never reported: its encoding is no longer a metavariable).
+    for err in errs {
+        use crate::meta::whnf_shadow::ArenaErr;
+        let mvar = match &err {
+            ArenaErr::Hole { mvar, .. }
+            | ArenaErr::ImplicitArg { mvar, .. }
+            | ArenaErr::ArgName { mvar, .. } => mvar,
+        };
+        let ExprView::Mvar { mvar_id } = mvar.view() else {
+            continue;
+        };
+        let mvar_id = mvar_id.clone();
+        match err {
+            ArenaErr::Hole { slot, .. } => {
+                let stx = lctx.info_stxs[slot as usize].clone();
+                tem::register_mvar_error_hole_info(m, mvar_id, stx)?;
+            }
+            ArenaErr::ImplicitArg { slot, app, .. } => {
+                let stx = lctx.info_stxs[slot as usize].clone();
+                tem::register_mvar_error_implicit_arg_info(m, mvar_id, stx, app)?;
+            }
+            ArenaErr::ArgName { name, .. } => tem::register_mvar_arg_name(m, mvar_id, name)?,
         }
     }
 
@@ -801,6 +834,15 @@ fn lower_syntax(
         }
         let info_idx = ctx.info_slot(&cur_stx);
         return Ok(Some(LoweredTerm::Hole { info_idx }));
+    }
+
+    if cur_kind == *KIND_SYNTHETIC_HOLE.get() {
+        // `?_`; a named `?x` may name an existing metavariable (`findUserName?`): Lean's path.
+        if get_kind(arg_at(&cur_stx, 1)) != *KIND_HOLE.get() {
+            return Ok(None);
+        }
+        let info_idx = ctx.info_slot(&cur_stx);
+        return Ok(Some(LoweredTerm::SyntheticHole { info_idx }));
     }
 
     if cur_kind == *KIND_PROP.get() {
