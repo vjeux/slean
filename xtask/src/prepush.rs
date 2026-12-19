@@ -605,6 +605,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         if changed.lines().any(|f| f.starts_with("specs/")) {
             eprintln!("pre-push: documentation only: spec-check");
             crate::specs::run(std::iter::empty())?;
+            if changed.lines().any(|f| f == GLOBAL_STATE_TSV) {
+                eprintln!("pre-push: global-state --thread-locals");
+                thread_locals_gate()?;
+            }
         } else {
             eprintln!("pre-push: documentation only (no spec changed): nothing to check");
         }
@@ -620,6 +624,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // that doesn't resolve, an Active spec with an open requirement): CI runs it too.
     phases.start("spec");
     let touched: Vec<String> = changed.lines().map(str::to_string).collect();
+    let thread_locals = touches_thread_locals(&base_ref, &touched);
     let checks = std::thread::spawn(move || -> Result<(), String> {
         eprintln!("pre-push: spec-check");
         crate::specs::run(std::iter::empty())?;
@@ -632,6 +637,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // spec 007 FR8: every SLEAN_* variable, log area, feature, key and flag is listed.
         eprintln!("pre-push: env-check");
         crate::env_check::check(&crate::util::repo_root())?;
+        // spec 003 FR22: no thread_local! the global-state table leaves unlisted, when the
+        // commits change a file that declares one (the whole workspace's scan, about 40 s).
+        if thread_locals {
+            eprintln!("pre-push: global-state --thread-locals");
+            thread_locals_gate()?;
+        }
         // spec 004 FR1: the toolchain's runtime archive with its own features.
         rt_static_check()?;
         // spec 010 FR51: slean-rt-core's heap alone, when the commits change slean-rt-core.
@@ -699,6 +710,41 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     phases.finish();
     println!("pre-push: OK, {ahead} commit(s) ({head}) ready to push onto origin/main {main}");
     Ok(())
+}
+
+/// The global-state table, which the thread-locals' gate reads.
+const GLOBAL_STATE_TSV: &str = "specs/044-session-isolated-refs/global-state.tsv";
+
+/// spec 003 FR22: whether the commits since `base` (changing `files`) change what the
+/// thread-locals' gate reads: global-state.tsv, or a Rust file that declares a thread-local
+/// before or after them.
+fn touches_thread_locals(base: &str, files: &[String]) -> bool {
+    files.iter().any(|f| {
+        f == GLOBAL_STATE_TSV
+            || f.ends_with(".rs") && {
+                let now = std::fs::read_to_string(repo_root().join(f)).unwrap_or_default();
+                let before = git(&["show", &format!("{base}:{f}")]).unwrap_or_default();
+                declares_thread_locals(&now) || declares_thread_locals(&before)
+            }
+    })
+}
+
+/// Whether Rust source `text` declares a thread-local (or a macro that writes one).
+fn declares_thread_locals(text: &str) -> bool {
+    text.contains("thread_local!") || text.contains("session_cache!")
+}
+
+/// spec 003 FR22's gate (`global-state --thread-locals`).
+fn thread_locals_gate() -> Result<(), String> {
+    let failures = crate::global_state::thread_local_check(&crate::util::repo_root())?;
+    if failures.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "global-state --thread-locals (spec 003 FR22): {} failure(s):\n  {}",
+        failures.len(),
+        failures.join("\n  ")
+    ))
 }
 
 /// spec 004 DEC-7: `cargo fmt --check` on the packages whose Rust files the commits since `base`
@@ -819,9 +865,25 @@ fn resurrected_files<'a>(
 #[cfg(test)]
 mod tests {
     use super::{
-        Phases, check_args, check_unique_swaps, clean_index, resurrected_files, retry_build_reason,
-        untracked_sources,
+        Phases, check_args, check_unique_swaps, clean_index, declares_thread_locals,
+        resurrected_files, retry_build_reason, untracked_sources,
     };
+
+    /// spec 003 FR22: pre-push runs the thread-locals' gate when a changed Rust file declares a
+    /// thread-local, as an entry of `thread_local!` or `session_cache!` (or a macro writing one),
+    /// and not for a file that declares none.
+    #[test]
+    fn pre_push_checks_thread_locals_only_where_they_are_declared() {
+        assert!(declares_thread_locals(
+            "thread_local! {\n    static X: Cell<u32> = const { Cell::new(0) };\n}"
+        ));
+        assert!(declares_thread_locals(
+            "slean_base::session_cache! { static Y: RefCell<Vec<u8>> = RefCell::new(Vec::new()); }"
+        ));
+        assert!(!declares_thread_locals(
+            "static Z: AtomicBool = AtomicBool::new(false);"
+        ));
+    }
 
     /// spec 004 FR13: a run's timings name the phase it failed in, and a run that ended well (a
     /// retry or batch that needed no build included) names none (Dec 18: a landed retry read

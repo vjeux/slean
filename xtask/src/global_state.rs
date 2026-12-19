@@ -52,7 +52,8 @@
 //! `session-cache`, session-scoped by construction (it starts over whenever its thread runs
 //! another session's work), and needs no line. A `thread_local!` entry may not be
 //! `session-scoped`: a thread's copy of a session's objects, or of values keyed by them, is a
-//! session cache. `--thread-locals` runs that check alone ([`thread_local_check`]), which CI runs.
+//! session cache. `--thread-locals` runs that check alone ([`thread_local_check`]): CI runs it,
+//! and pre-push when the commits change a file that declares a thread-local.
 //!
 //! **Operating-system primitives (FR14).** In slean-rt-core, slean-rt and slean-init, a use is: a
 //! path under `std::env`, `std::process`, `std::fs`, `libc` or `nix` that is called or is a value
@@ -84,7 +85,8 @@ pub const USAGE: &str = "  global-state [--write | --thread-locals]
       slean-rt-core, slean-rt and slean-init use by a line of os-surface.tsv; fails listing each
       unclassified item and each stale, malformed or TODO line. --write appends each unclassified
       item as a TODO line, keeping the others. A session_cache! entry (spec 003 FR22) needs no
-      line. --thread-locals: spec 003 FR22's gate alone (CI runs it): every thread_local! entry
+      line. --thread-locals: spec 003 FR22's gate alone (CI runs it, and pre-push when the
+      commits change a file declaring a thread-local): every thread_local! entry
       classed (a TODO line passes), none session-scoped (that is a session_cache! entry), no
       thread-local line stale.
 ";
@@ -2089,7 +2091,8 @@ fn lined(globals: &[Global]) -> impl Iterator<Item = &Global> {
     globals.iter().filter(|g| g.kind != Kind::SessionCache)
 }
 
-/// spec 003 FR22: the thread-locals' gate (`global-state --thread-locals`, which CI runs). Every
+/// spec 003 FR22: the thread-locals' gate (`global-state --thread-locals`; CI runs it, and
+/// pre-push when the commits change a file that declares a thread-local). Every
 /// `thread_local!` entry is classed by a line of global-state.tsv, and none is `session-scoped`: a
 /// thread's copy of what lives in a session, Lean objects or values keyed by them (their
 /// addresses, indices into a session's state), is a `slean_rt::session_cache!` entry (kind
