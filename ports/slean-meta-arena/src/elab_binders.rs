@@ -163,6 +163,89 @@ fn elab_forall_go<C: ArenaCtx>(
     crate::synth::mk_forall_fvars(chk, &xs, e)
 }
 
+/// `elabLetDeclAux` on binderless `let x [: ty] := val; body` (`nondep = false`) and
+/// `have x [: ty] := val; body` (`nondep = true`) (`src/Lean/Elab/Binders.lean`).
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn elab_let<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    name: NameId,
+    ty: &ElabTerm,
+    val: &ElabTerm,
+    body: &ElabTerm,
+    nondep: bool,
+    ref_idx: u32,
+    expected_ty: Option<ExprId>,
+) -> R<ExprId> {
+    let open = chk.ctx.mctx().open_locals.len();
+    let mark = es.mark();
+    let r = elab_let_go(chk, es, name, ty, val, body, nondep, ref_idx, expected_ty);
+    chk.ctx.mctx_mut().open_locals.truncate(open);
+    es.restore(mark);
+    r
+}
+
+#[allow(clippy::too_many_arguments)]
+fn elab_let_go<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    name: NameId,
+    ty_term: &ElabTerm,
+    val_term: &ElabTerm,
+    body_term: &ElabTerm,
+    nondep: bool,
+    ref_idx: u32,
+    expected_ty: Option<ExprId>,
+) -> R<ExprId> {
+    // `withSynthesize (mayPostpone := .partial) (elabType typeStx)` outside the binding's scope.
+    let ty_insts = es.inst_mvar_count();
+    let ty = elab_type(chk, es, ty_term)?;
+    crate::elab::synthesize_inst_mvars_fixpoint(chk, es, ty_insts)?;
+    // `elabTermEnsuringType valStx (some type)` outside the binding's scope.
+    if expects_implicit_lambda(chk, Some(ty))? {
+        return decline("let: a value type Lean opens with implicit lambdas");
+    }
+    let val = crate::elab::elab_term_go(chk, es, val_term, Some(ty))?;
+    ensure_has_type(chk, val, Some(ty))?;
+    let ty_inst = inst(chk, ty);
+    if crate::synth::is_class(chk, ty_inst)?.is_some() {
+        return decline("let: a binding whose type is a class");
+    }
+    let val_inst = inst(chk, val);
+    // `withLetDecl id type val (nondep := nondep)`: `mkFreshFVarId`, declare local, `addLocalVarInfo`.
+    let Some(name_idx) = chk.ctx.mctx().next_name_idx() else {
+        return decline("let: under a silent name generator");
+    };
+    chk.ctx.mctx_mut().skip_name();
+    // For `have` (`nondep = true`), Lean's `whnfEasyCases` and `isDefEqQuick` never zeta-unfold
+    // the local declaration, so `chk.mk_local_decl` gives exact opaque semantics inside `body`
+    // while `ElabLocal.value = Some((val_inst, true))` preserves the `LocalDecl.ldecl` for
+    // `TermInfo`/write-back and `st.mk_let(..., true)` builds the nondependent `letE`.
+    let x = if nondep {
+        chk.mk_local_decl(name, ty_inst, BinderInfo::Default)
+    } else {
+        chk.mk_let_decl(name, ty_inst, val_inst)
+    };
+    es.open_local_let(x, name_idx, val_inst, nondep);
+    let code = crate::assign::lctx_code(chk, x).expect("a let binding's variable");
+    chk.ctx.mctx_mut().open_locals.push(code);
+    es.record_binder(ref_idx, x);
+    // `elabTermEnsuringType body expectedType?` under `x`.
+    if expects_implicit_lambda(chk, expected_ty)? {
+        return decline("let: a body Lean would open with implicit lambdas");
+    }
+    let body_insts = es.inst_mvar_count();
+    let body_e = crate::elab::elab_term_go(chk, es, body_term, expected_ty)?;
+    ensure_has_type(chk, body_e, expected_ty)?;
+    let body_e = close_binders(chk, es, &[x], body_e, body_insts)?;
+    // `mkLetFVars #[x] body (usedLetOnly := false) (generalizeNondepLet := false)`.
+    let ty_i = inst(chk, ty);
+    let ty_final = crate::assign::head_beta(chk, ty_i);
+    let val_final = inst(chk, val);
+    let body_abs = chk.abstract_fvars(body_e, &[x]);
+    Ok(chk.st.mk_let(name, ty_final, val_final, body_abs, nondep))
+}
+
 /// What `mkLambdaFVars` / `mkForallFVars` needs of the binders `xs` and the term `e` under them:
 /// binder types without metavariables (Lean reports them through the error contexts
 /// `registerFailedToInferBinderTypeInfo` makes), and no metavariable made under the binders

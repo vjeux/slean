@@ -3615,18 +3615,21 @@ pub(crate) fn run_arena_elab(
         build_term,
         |chk, term, expected_id, _| {
             let out = slean_meta_arena::elab::elab_term(chk, term, expected_id, record_info)?;
-            // The binders' types, instantiated now (the encoding only reads the checker).
-            let tys: Vec<Option<ExprId>> = out
+            // The binders' types (and `let`/`have` values), instantiated now (the encoding only
+            // reads the checker).
+            let locals_meta: Vec<Option<(ExprId, Option<(ExprId, bool)>)>> = out
                 .locals
                 .iter()
                 .map(|l| {
                     let ty = chk.local_decl(l.fvar)?.ty;
-                    Some(slean_meta_arena::inst(chk, ty))
+                    let ty = slean_meta_arena::inst(chk, ty);
+                    let val = l.value.map(|(v, nd)| (slean_meta_arena::inst(chk, v), nd));
+                    Some((ty, val))
                 })
                 .collect();
-            Ok((out, tys))
+            Ok((out, locals_meta))
         },
-        |chk, dec, (elab_out, tys)| {
+        |chk, dec, (elab_out, locals_meta)| {
             // The binders the lowering saw are the ones the elaborator opened, in order.
             if elab_out.locals.len() != binders as usize {
                 return None;
@@ -3638,7 +3641,7 @@ pub(crate) fn run_arena_elab(
                 &base_lctx,
                 &prefix,
                 &elab_out.locals,
-                &tys,
+                &locals_meta,
                 &mut memo,
             )?;
             let root_expr = encode(chk, Some(dec), elab_out.expr, &mut memo)?;
@@ -3665,18 +3668,19 @@ fn binder_contexts(
     base: &lean_types::lean::local_context::LocalContext,
     prefix: &Name,
     locals: &[slean_meta_arena::elab::ElabLocal],
-    tys: &[Option<ExprId>],
+    locals_meta: &[Option<(ExprId, Option<(ExprId, bool)>)>],
     memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Option<Vec<lean_types::lean::local_context::LocalContext>> {
     let mut lctxs: Vec<lean_types::lean::local_context::LocalContext> =
         Vec::with_capacity(locals.len());
     let mut codes_of: Vec<Vec<u32>> = Vec::with_capacity(locals.len());
-    for (l, ty) in locals.iter().zip(tys) {
+    for (l, meta) in locals.iter().zip(locals_meta) {
         let TExprView::FVar(FVarId(i)) = chk.st.expr_view(l.fvar) else {
             return None;
         };
         let decl = chk.local_decl(l.fvar)?;
-        let ty = encode(chk, Some(dec), (*ty)?, memo)?;
+        let (ty_id, val_opt) = (*meta)?;
+        let ty = encode(chk, Some(dec), ty_id, memo)?;
         let fvar_id = lean_types::lean::expr::FVarId::mk(Name::num(
             prefix.clone(),
             lean_obj::Nat::from_u64(l.name_idx),
@@ -3687,8 +3691,17 @@ fn binder_contexts(
             .insert(i, fvar_id.clone().into_obj());
         let parent = lctxs.get(l.parent as usize).unwrap_or(base);
         let user = chk.ctx.name_obj(&chk.st, decl.name);
-        let l_ctx =
-            crate::elab::arena_elab::binders::local_context(parent, fvar_id, user, ty, decl.bi);
+        let l_ctx = match val_opt {
+            Some((v_id, nondep)) => {
+                let val = encode(chk, Some(dec), v_id, memo)?;
+                crate::elab::arena_elab::binders::local_let_context(
+                    parent, fvar_id, user, ty, val, nondep,
+                )
+            }
+            None => {
+                crate::elab::arena_elab::binders::local_context(parent, fvar_id, user, ty, decl.bi)
+            }
+        };
         // The metavariables made under the binder: its local context's codes.
         let mut codes = codes_of.get(l.parent as usize).cloned().unwrap_or_default();
         codes.push(slean_meta_arena::LOCAL_FVAR | i);

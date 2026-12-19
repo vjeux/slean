@@ -13,6 +13,12 @@ static KIND_FORALL: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "forall"]));
 static KIND_DEP_ARROW: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "depArrow"]));
+static KIND_LET: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "let"]));
+static KIND_HAVE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "have"]));
+static KIND_LET_CONFIG: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "letConfig"]));
+static KIND_LET_ID_DECL: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "letIdDecl"]));
 static KIND_BASIC_FUN: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "basicFun"]));
 static KIND_EXPLICIT_BINDER: LeanLazy<Name> =
@@ -31,6 +37,11 @@ pub(super) fn is_fun(kind: &Name) -> bool {
 /// `universeConstraintsCheckpoint`.
 pub(super) fn is_forall(kind: &Name) -> bool {
     kind == KIND_FORALL.get() || kind == KIND_DEP_ARROW.get()
+}
+
+/// Whether `kind` is `Term.let` or `Term.have`.
+pub(super) fn is_let(kind: &Name) -> bool {
+    kind == KIND_LET.get() || kind == KIND_HAVE.get()
 }
 
 /// A binder as lowered (`BinderView`): its name, its type (`mkHole ref` when it has none), its
@@ -195,6 +206,74 @@ pub(super) fn lower_forall(
     r
 }
 
+/// `elabLetDecl` / `elabHaveDecl` on binderless `let x [: ty] := val; body` and
+/// `have x [: ty] := val; body` (`letIdDecl` without config flags or parameters).
+pub(super) fn lower_let(
+    m: &mut TermM<'_>,
+    ctx: &mut LowerCtx,
+    stx: &Syntax,
+    depth: u32,
+) -> TermResult<Option<LoweredTerm>> {
+    use lean_types::lean::elab::binders::LetIdDeclViewApi as _;
+    let nondep = get_kind(stx.clone()) == *KIND_HAVE.get();
+    let arg1 = arg_at(stx, 1);
+    let decl_idx = if get_kind(arg1.clone()) == *KIND_LET_CONFIG.get() {
+        // Any explicit config option (`+zeta`, `+usedOnly`, `+generalize`, `+postponeValue`,
+        // `eq := h`) is left to Lean's `elab_let_decl_core`.
+        if !get_args(&arg_at(&arg1, 0)).is_empty() {
+            return Ok(None);
+        }
+        2
+    } else {
+        1
+    };
+    let let_decl = arg_at(&arg_at(stx, decl_idx), 0);
+    if get_kind(let_decl.clone()) != *KIND_LET_ID_DECL.get() {
+        return Ok(None);
+    }
+    let view = crate::elab::binders::mk_let_id_decl_view(&let_decl);
+    if !view.binders().is_empty() {
+        return Ok(None);
+    }
+    let id = view.id().clone();
+    let SyntaxView::Ident { val: id_name, .. } = id.view() else {
+        return Ok(None);
+    };
+    let erased = crate::meta_match::util::erase_macro_scopes(id_name);
+    if !crate::data::data::name::is_atomic(&erased) {
+        return Ok(None);
+    }
+    // `type` and `value` are lowered outside the binding's scope.
+    let Some(ty) = lower_syntax(m, ctx, view.r#type(), None, depth + 1, true)? else {
+        return Ok(None);
+    };
+    let Some(val) = lower_syntax(m, ctx, view.value(), None, depth + 1, true)? else {
+        return Ok(None);
+    };
+    let ref_idx = ctx.info_slot(&id);
+    let open = ctx.binders.len();
+    ctx.binders.push(id_name.clone());
+    ctx.binder_scopes.push(ctx.binders_opened);
+    ctx.binders_opened += 1;
+    let body_stx = arg_at(stx, decl_idx + 2);
+    let body = lower_syntax(m, ctx, &body_stx, None, depth + 1, true);
+    ctx.binders.truncate(open);
+    ctx.binder_scopes.truncate(open);
+    let Some(body) = body? else {
+        return Ok(None);
+    };
+    let info_idx = ctx.info_slot(stx);
+    Ok(Some(LoweredTerm::Let {
+        name: id_name.clone(),
+        ty: Box::new(ty),
+        val: Box::new(val),
+        body: Box::new(body),
+        nondep,
+        ref_idx,
+        info_idx,
+    }))
+}
+
 /// The binders `binder_stxs` (`toBinderViews` of each), each one's type lowered under the binders
 /// before it (`elabType binderView.type`), each one opened for what follows. `None` outside the
 /// native subset.
@@ -286,6 +365,28 @@ pub(crate) fn local_context(
         user_name,
         ty,
         bi,
+        kind,
+    )
+}
+
+/// Like [`local_context`], for a `let` (`nondep = false`) or `have` (`nondep = true`) local
+/// declaration (`LocalContext.mkLetDecl`).
+pub(crate) fn local_let_context(
+    parent: &LocalContext,
+    fvar_id: LFVarId,
+    user_name: Name,
+    ty: Expr,
+    val: Expr,
+    nondep: bool,
+) -> LocalContext {
+    let kind = crate::data::vocab::local_context::kind_of_binder_name(&user_name);
+    crate::data::vocab::local_context::mk_let_decl(
+        parent.clone(),
+        fvar_id,
+        user_name,
+        ty,
+        val,
+        nondep,
         kind,
     )
 }

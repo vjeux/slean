@@ -186,7 +186,7 @@ fn is_zero<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
 }
 
 /// `Level.isNeverZero`
-fn is_never_zero<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
+pub(crate) fn is_never_zero<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
     match chk.st.level_view(l) {
         LevelView::Succ(_) => true,
         LevelView::Max(a, b) => is_never_zero(chk, a) || is_never_zero(chk, b),

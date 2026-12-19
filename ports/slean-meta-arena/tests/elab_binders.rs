@@ -359,3 +359,149 @@ fn a_forall_elaborates_its_body_as_a_type_under_its_local() {
         );
     });
 }
+
+/// spec 027 FR33: `let x := f; x` infers `x`'s type (`T → U`) from `f`, records
+/// `ElabLocal.value = Some((f, false))`, records the binder's `TermInfo` in its scope, and emits a
+/// dependent `letE`.
+#[test]
+fn a_let_elaborates_value_and_body_under_its_local() {
+    with_host(|chk| {
+        let (x, f_nm) = (
+            chk.st.mk_name_from_dotted("x"),
+            chk.st.mk_name_from_dotted("f"),
+        );
+        let term = ElabTerm::Let {
+            name: x,
+            ty: Box::new(ElabTerm::Hole { info_idx: 5 }),
+            val: Box::new(ElabTerm::Const {
+                name: f_nm,
+                levels: None,
+                info_idx: 6,
+            }),
+            body: Box::new(ElabTerm::Bound {
+                idx: 0,
+                info_idx: 1,
+            }),
+            nondep: false,
+            ref_idx: 0,
+            info_idx: 3,
+        };
+        let (t_c, f_c) = (konst(chk, "T"), konst(chk, "f"));
+        let arrow = chk
+            .st
+            .mk_pi(NameId::ANONYMOUS, t_c, t_c, BinderInfo::Default);
+        let out = elab_term(chk, &term, Some(arrow), true).expect("let elaborates");
+        let b0 = chk.st.mk_bvar(0);
+        let ExprView::Let(nm, ty, val, body, nondep) = chk.st.expr_view(out.expr) else {
+            panic!("expected Let expression");
+        };
+        assert_eq!((nm, val, body, nondep), (x, f_c, b0, false));
+        assert!(slean_meta_arena::defeq::is_def_eq(chk, ty, arrow).unwrap());
+        assert_eq!(out.locals.len(), 1);
+        assert_eq!(out.locals[0].value, Some((f_c, false)));
+        let xv = out.locals[0].fvar;
+        let infos: Vec<(u32, u32, ExprId, u32, bool)> = out
+            .infos
+            .iter()
+            .map(|r| {
+                (
+                    r.info_idx,
+                    r.parent,
+                    slean_meta_arena::inst(chk, r.expr),
+                    r.scope,
+                    r.binder,
+                )
+            })
+            .collect();
+        assert_eq!(
+            infos,
+            vec![
+                (3, u32::MAX, out.expr, NO_SCOPE, false),
+                (5, 0, ty, NO_SCOPE, false),
+                (6, 0, f_c, NO_SCOPE, false),
+                (0, 0, xv, 0, true),
+                (1, 0, xv, 0, false),
+            ]
+        );
+    });
+}
+
+/// spec 027 FR33: `have h : T → T := f; h` keeps its binding nondependent (`nondep = true`) in
+/// both the emitted `letE` and `ElabLocal.value`, without zeta-unfolding `h` in the body.
+#[test]
+fn a_have_keeps_its_binding_nondependent_and_opaque() {
+    with_host(|chk| {
+        let (h, t_nm, f_nm) = (
+            chk.st.mk_name_from_dotted("h"),
+            chk.st.mk_name_from_dotted("T"),
+            chk.st.mk_name_from_dotted("f"),
+        );
+        let term = ElabTerm::Let {
+            name: h,
+            ty: Box::new(ElabTerm::Arrow {
+                domain: Box::new(ElabTerm::Const {
+                    name: t_nm,
+                    levels: None,
+                    info_idx: slean_meta_arena::elab::NO_INFO,
+                }),
+                body: Box::new(ElabTerm::Const {
+                    name: t_nm,
+                    levels: None,
+                    info_idx: slean_meta_arena::elab::NO_INFO,
+                }),
+                info_idx: 5,
+            }),
+            val: Box::new(ElabTerm::Const {
+                name: f_nm,
+                levels: None,
+                info_idx: 6,
+            }),
+            body: Box::new(ElabTerm::Bound {
+                idx: 0,
+                info_idx: 1,
+            }),
+            nondep: true,
+            ref_idx: 0,
+            info_idx: 3,
+        };
+        let (t_c, f_c) = (konst(chk, "T"), konst(chk, "f"));
+        let arrow = chk
+            .st
+            .mk_pi(NameId::ANONYMOUS, t_c, t_c, BinderInfo::Default);
+        let out = elab_term(chk, &term, Some(arrow), true).expect("have elaborates");
+        let b0 = chk.st.mk_bvar(0);
+        let ExprView::Let(nm, _ty, val, body, nondep) = chk.st.expr_view(out.expr) else {
+            panic!("expected Let expression");
+        };
+        assert_eq!((nm, val, body, nondep), (h, f_c, b0, true));
+        assert_eq!(out.locals.len(), 1);
+        assert_eq!(out.locals[0].value, Some((f_c, true)));
+        // A `have` local is opaque (no value in the checker's local context), so `whnf` never
+        // zeta-unfolds it.
+        assert!(chk.local_decl(out.locals[0].fvar).unwrap().value.is_none());
+    });
+}
+
+/// spec 027 FR33: a `let` whose type still holds a metavariable after elaborating its value and
+/// body declines cleanly without leaking created metavariables.
+#[test]
+fn a_let_with_uninferred_type_declines() {
+    with_host(|chk| {
+        let x = chk.st.mk_name_from_dotted("x");
+        let term = ElabTerm::Let {
+            name: x,
+            ty: Box::new(ElabTerm::Hole { info_idx: 5 }),
+            val: Box::new(ElabTerm::Hole { info_idx: 6 }),
+            body: Box::new(ElabTerm::Bound {
+                idx: 0,
+                info_idx: 1,
+            }),
+            nondep: false,
+            ref_idx: 0,
+            info_idx: 3,
+        };
+        let before = chk.ctx.mctx().created_mark();
+        assert!(elab_term(chk, &term, None, true).is_err());
+        assert_eq!(chk.ctx.mctx().created_mark(), before);
+    });
+}

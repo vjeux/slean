@@ -220,6 +220,7 @@ pub(super) fn lower_ident_fields(
         },
         LoweredHead::Const(name) => LoweredTerm::Const {
             name,
+            levels: None,
             info_idx: base_info,
         },
     };

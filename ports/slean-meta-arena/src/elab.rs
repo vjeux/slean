@@ -28,6 +28,23 @@ pub(crate) fn app_head<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> Expr
 /// Sentinel `info_idx` indicating no `InfoTree` node is associated with an [`ElabTerm`].
 pub const NO_INFO: u32 = u32::MAX;
 
+/// Lowered surface universe level (`Lean.Elab.Level.elabLevel`, `src/Lean/Elab/Level.lean`).
+#[derive(Clone, Debug)]
+pub enum ElabLevel {
+    /// Universe `0`.
+    Zero,
+    /// `u + 1`.
+    Succ(Box<ElabLevel>),
+    /// `max u v` (simplified via `mkLevelMax'`, right operand evaluated first to match `elabFold`).
+    Max(Box<ElabLevel>, Box<ElabLevel>),
+    /// `imax u v` (simplified via `mkLevelIMax'`, right operand evaluated first to match `elabFold`).
+    IMax(Box<ElabLevel>, Box<ElabLevel>),
+    /// Declared universe parameter `u`.
+    Param(NameId),
+    /// Universe hole `_` (allocates a fresh level metavariable in the arena `MCtx`).
+    Hole,
+}
+
 /// A surface term lowered from Lean `Syntax` for end-to-end elaboration inside `slean-meta-arena`.
 #[derive(Clone, Debug)]
 pub enum ElabTerm {
@@ -43,7 +60,8 @@ pub enum ElabTerm {
         /// Interned constant name.
         name: NameId,
         /// Explicit universe levels (`.{...}`), or `None` to mint fresh level metavariables.
-        levels: Option<Vec<LevelId>>,
+        /// Optional explicit universe levels (`f.{u, v}`); `None` mints fresh level mvars.
+        levels: Option<Vec<ElabLevel>>,
         /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
         info_idx: u32,
     },
@@ -85,6 +103,20 @@ pub enum ElabTerm {
         /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
         info_idx: u32,
     },
+    /// Character literal `'c'` (`Char.ofNat <raw_nat>`).
+    CharLit {
+        /// Unicode scalar value of the character.
+        val: u32,
+        /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
+        info_idx: u32,
+    },
+    /// Universe sort `Sort u` or `Type u` (`Sort (u + 1)`).
+    Sort {
+        /// Lowered universe level expression.
+        level: ElabLevel,
+        /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
+        info_idx: u32,
+    },
     /// Quoted name literal (`` `foo.bar ``), elaborated identically to `Lean.Name.toExprAux`.
     QuotedName {
         /// Interned name value.
@@ -117,13 +149,6 @@ pub enum ElabTerm {
         term: Box<ElabTerm>,
         /// Expected type expression.
         ty: Box<ElabTerm>,
-        /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
-        info_idx: u32,
-    },
-    /// Universe sort (`Prop`, `Type`, `Type u`).
-    Sort {
-        /// Universe level.
-        level: LevelId,
         /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
         info_idx: u32,
     },
@@ -211,6 +236,24 @@ pub enum ElabTerm {
         /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
         info_idx: u32,
     },
+    /// `let x [: ty] := val; body` (`nondep = false`) or `have x [: ty] := val; body`
+    /// (`nondep = true`) ([`crate::elab_binders`]).
+    Let {
+        /// Bound variable name (`id.getId`).
+        name: NameId,
+        /// Optional type annotation (a hole when omitted).
+        ty: Box<ElabTerm>,
+        /// Value expression elaborated against `ty` outside the binding's scope.
+        val: Box<ElabTerm>,
+        /// Body expression elaborated under the binding.
+        body: Box<ElabTerm>,
+        /// `false` for `let`, `true` for `have` (nondependent).
+        nondep: bool,
+        /// Syntax slot of the binder identifier `id` (`addLocalVarInfo`, `isBinder := true`).
+        ref_idx: u32,
+        /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
+        info_idx: u32,
+    },
     /// An already elaborated argument (`Arg.expr`): dot notation's value. Its type is checked
     /// where it is used; it never propagates the expected type (`shouldPropagateExpectedTypeFor`).
     Expr {
@@ -263,6 +306,8 @@ pub struct ElabLocal {
     pub name_idx: u64,
     /// The enclosing binder ([`NO_SCOPE`]: none).
     pub parent: u32,
+    /// For a `let`/`have` local, `Some((value, nondep))`; `None` for a `fun`/`∀` `cdecl`.
+    pub value: Option<(ExprId, bool)>,
 }
 
 /// Pre-interned constant names used during native elaboration.
@@ -272,6 +317,8 @@ pub struct ElabNames {
     pub nat: NameId,
     /// `String`
     pub string: NameId,
+    /// `Char.ofNat`
+    pub char_of_nat: NameId,
     /// `OfNat`
     pub of_nat: NameId,
     /// `OfNat.ofNat`
@@ -299,6 +346,7 @@ impl ElabNames {
         ElabNames {
             nat: st.mk_name_from_dotted("Nat"),
             string: st.mk_name_from_dotted("String"),
+            char_of_nat: st.mk_name_from_dotted("Char.ofNat"),
             of_nat: st.mk_name_from_dotted("OfNat"),
             of_nat_of_nat: st.mk_name_from_dotted("OfNat.ofNat"),
             auto_param: st.mk_name_from_dotted("autoParam"),
@@ -543,6 +591,25 @@ impl ElabState {
             fvar,
             name_idx,
             parent: self.scope,
+            value: None,
+        });
+        self.scope = (self.locals.len() - 1) as u32;
+        self.bound.push(fvar);
+    }
+
+    /// Opens a `let` (`nondep = false`) or `have` (`nondep = true`) local `fvar` with value `val`.
+    pub(crate) fn open_local_let(
+        &mut self,
+        fvar: ExprId,
+        name_idx: u64,
+        val: ExprId,
+        nondep: bool,
+    ) {
+        self.locals.push(ElabLocal {
+            fvar,
+            name_idx,
+            parent: self.scope,
+            value: Some((val, nondep)),
         });
         self.scope = (self.locals.len() - 1) as u32;
         self.bound.push(fvar);
@@ -662,7 +729,8 @@ fn compound_info_idx(term: &ElabTerm) -> u32 {
         | ElabTerm::BinRel { info_idx, .. }
         | ElabTerm::UnOp { info_idx, .. }
         | ElabTerm::Fun { info_idx, .. }
-        | ElabTerm::Forall { info_idx, .. } => *info_idx,
+        | ElabTerm::Forall { info_idx, .. }
+        | ElabTerm::Let { info_idx, .. } => *info_idx,
         _ => NO_INFO,
     }
 }
@@ -699,7 +767,7 @@ fn elab_term_inner<C: ArenaCtx>(
             levels,
             info_idx,
         } => {
-            let f = elab_const_head(chk, *name, levels.as_deref())?;
+            let f = elab_const_head_elab(chk, *name, levels.as_deref())?;
             es.record(*info_idx, f, expected_ty);
             let e = elab_app_args(chk, es, f, &[], expected_ty, false, *info_idx)?;
             if e != f {
@@ -753,6 +821,23 @@ fn elab_term_inner<C: ArenaCtx>(
             es.record(*info_idx, e, expected_ty);
             Ok(e)
         }
+        ElabTerm::CharLit { val, info_idx } => {
+            let c_fn = chk
+                .st
+                .mk_const(es.names.char_of_nat, slean_term::LevelsId::EMPTY);
+            let nat_lit = chk.st.intern_expr(ExprView::NatSmall(*val as u64));
+            let e = chk.st.mk_app(c_fn, nat_lit);
+            ensure_has_type(chk, e, expected_ty)?;
+            es.record(*info_idx, e, expected_ty);
+            Ok(e)
+        }
+        ElabTerm::Sort { level, info_idx } => {
+            let l = eval_elab_level(chk, level);
+            let e = chk.st.mk_sort(l);
+            ensure_has_type(chk, e, expected_ty)?;
+            es.record(*info_idx, e, expected_ty);
+            Ok(e)
+        }
         ElabTerm::QuotedName { name, info_idx } => {
             let e = name_to_expr(chk, *name)?;
             ensure_has_type(chk, e, expected_ty)?;
@@ -774,12 +859,6 @@ fn elab_term_inner<C: ArenaCtx>(
             let e = elab_term_go(chk, es, term, Some(ty_expr))?;
             ensure_has_type(chk, e, Some(ty_expr))?;
             ensure_has_type(chk, e, expected_ty)?;
-            Ok(e)
-        }
-        ElabTerm::Sort { level, info_idx } => {
-            let e = chk.st.mk_sort(*level);
-            ensure_has_type(chk, e, expected_ty)?;
-            es.record(*info_idx, e, expected_ty);
             Ok(e)
         }
         ElabTerm::Arrow { domain, body, .. } => {
@@ -882,7 +961,7 @@ fn elab_term_inner<C: ArenaCtx>(
                     levels,
                     info_idx: f_info,
                 } => {
-                    let c = elab_const_head(chk, *name, levels.as_deref())?;
+                    let c = elab_const_head_elab(chk, *name, levels.as_deref())?;
                     es.record(*f_info, c, None);
                     c
                 }
@@ -944,7 +1023,7 @@ fn elab_term_inner<C: ArenaCtx>(
                     levels,
                     info_idx: f_info,
                 } => {
-                    let c = elab_const_head(chk, *name, levels.as_deref())?;
+                    let c = elab_const_head_elab(chk, *name, levels.as_deref())?;
                     es.record(*f_info, c, None);
                     c
                 }
@@ -979,6 +1058,25 @@ fn elab_term_inner<C: ArenaCtx>(
         ElabTerm::Forall { binders, body, .. } => {
             crate::elab_binders::elab_forall(chk, es, binders, body)
         }
+        ElabTerm::Let {
+            name,
+            ty,
+            val,
+            body,
+            nondep,
+            ref_idx,
+            ..
+        } => crate::elab_binders::elab_let(
+            chk,
+            es,
+            *name,
+            ty,
+            val,
+            body,
+            *nondep,
+            *ref_idx,
+            expected_ty,
+        ),
         ElabTerm::LVals {
             base,
             lvals,
@@ -998,7 +1096,7 @@ fn elab_term_inner<C: ArenaCtx>(
                     levels,
                     info_idx: b_info,
                 } => {
-                    let c = elab_const_head(chk, *name, levels.as_deref())?;
+                    let c = elab_const_head_elab(chk, *name, levels.as_deref())?;
                     es.record(*b_info, c, expected_ty);
                     c
                 }
@@ -1022,7 +1120,7 @@ fn elab_term_inner<C: ArenaCtx>(
                     levels,
                     info_idx: f_info,
                 } => {
-                    let c = elab_const_head(chk, *name, levels.as_deref())?;
+                    let c = elab_const_head_elab(chk, *name, levels.as_deref())?;
                     es.record(*f_info, c, None);
                     c
                 }
@@ -1163,6 +1261,49 @@ fn mk_hole<C: ArenaCtx>(
     });
     es.record(info_idx, m, expected_ty);
     m
+}
+
+/// Evaluates a lowered [`ElabLevel`] into the checker's arena, matching Lean's `elabLevel`
+/// (`src/Lean/Elab/Level.lean`: `mkLevelMax'`, `mkLevelIMax'`, right-to-left fold order).
+pub(crate) fn eval_elab_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: &ElabLevel) -> LevelId {
+    match l {
+        ElabLevel::Zero => LevelId::ZERO,
+        ElabLevel::Succ(inner) => {
+            let u = eval_elab_level(chk, inner);
+            chk.st.mk_succ(u)
+        }
+        ElabLevel::Max(a, b) => {
+            let v = eval_elab_level(chk, b);
+            let u = eval_elab_level(chk, a);
+            slean_kernel::mk_level_max_prime(&mut chk.st, u, v)
+        }
+        ElabLevel::IMax(a, b) => {
+            let v = eval_elab_level(chk, b);
+            let u = eval_elab_level(chk, a);
+            if crate::level::is_never_zero(chk, v) {
+                slean_kernel::mk_level_max_prime(&mut chk.st, u, v)
+            } else if v == LevelId::ZERO || u == LevelId::ZERO {
+                v
+            } else if u == v {
+                u
+            } else {
+                chk.st.mk_imax(u, v)
+            }
+        }
+        ElabLevel::Param(name) => chk.st.mk_param(*name),
+        ElabLevel::Hole => chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st),
+    }
+}
+
+/// Evaluates lowered [`ElabLevel`] arguments (when present) and builds `Expr.const`.
+pub(crate) fn elab_const_head_elab<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    name: NameId,
+    levels: Option<&[ElabLevel]>,
+) -> R<ExprId> {
+    let evaled: Option<Vec<LevelId>> =
+        levels.map(|ls| ls.iter().map(|l| eval_elab_level(chk, l)).collect());
+    elab_const_head(chk, name, evaled.as_deref())
 }
 
 /// Builds `Expr.const name ls`, minting fresh universe metavariables when `levels` is `None`.
@@ -1367,7 +1508,7 @@ fn elab_app_head<C: ArenaCtx>(
             levels,
             info_idx: f_info,
         } => {
-            let c = elab_const_head(chk, *name, levels.as_deref())?;
+            let c = elab_const_head_elab(chk, *name, levels.as_deref())?;
             es.record(*f_info, c, None);
             Ok(c)
         }
@@ -2829,6 +2970,107 @@ mod tests {
             assert_eq!(chk.whnf_core(app, false, false).unwrap(), expected);
             // Under-applied `m` (0 args < 1 fvar) does not expand.
             assert_eq!(chk.whnf_core(m, false, false).unwrap(), m);
+        });
+    }
+
+    /// spec 027 FR34: `ElabTerm::Sort` evaluates universe level expressions matching Lean's
+    /// `elabLevel` (`mkLevelMax'`, `mkLevelIMax'`, `Succ`, `Param`, and fresh level mvar `Hole`).
+    #[test]
+    fn arena_elab_sort_type_and_level_simplifications() {
+        with_test_checker(|chk| {
+            let u_nm = chk.st.mk_name_from_dotted("u");
+            let u = chk.st.mk_param(u_nm);
+            // `Type u` == `Sort (u + 1)`
+            let type_u = ElabTerm::Sort {
+                level: ElabLevel::Succ(Box::new(ElabLevel::Param(u_nm))),
+                info_idx: NO_INFO,
+            };
+            let out = elab_term(chk, &type_u, None, false).expect("Type u elaborates");
+            let succ_u = chk.st.mk_succ(u);
+            assert_eq!(out.expr, chk.st.mk_sort(succ_u));
+
+            // `Sort (max 0 u)` simplifies to `Sort u` (`mkLevelMax'`)
+            let max_0_u = ElabTerm::Sort {
+                level: ElabLevel::Max(Box::new(ElabLevel::Zero), Box::new(ElabLevel::Param(u_nm))),
+                info_idx: NO_INFO,
+            };
+            let out = elab_term(chk, &max_0_u, None, false).expect("Sort (max 0 u)");
+            assert_eq!(out.expr, chk.st.mk_sort(u));
+
+            // `Sort (imax u 0)` simplifies to `Prop` (`Sort 0`, `mkLevelIMax'`)
+            let imax_u_0 = ElabTerm::Sort {
+                level: ElabLevel::IMax(Box::new(ElabLevel::Param(u_nm)), Box::new(ElabLevel::Zero)),
+                info_idx: NO_INFO,
+            };
+            let out = elab_term(chk, &imax_u_0, None, false).expect("Sort (imax u 0)");
+            assert_eq!(out.expr, chk.st.mk_sort(LevelId::ZERO));
+
+            // `Sort _` allocates a fresh level metavariable.
+            let sort_hole = ElabTerm::Sort {
+                level: ElabLevel::Hole,
+                info_idx: NO_INFO,
+            };
+            let out = elab_term(chk, &sort_hole, None, false).expect("Sort _");
+            assert!(matches!(
+                chk.st.expr_view(out.expr),
+                ExprView::Sort(l) if chk.st.level(l).has_mvar()
+            ));
+        });
+    }
+
+    /// spec 027 FR34: explicit universe arguments (`f.{u}`) instantiate universe parameters
+    /// directly and decline cleanly on arity mismatch.
+    #[test]
+    fn arena_elab_explicit_univ_const_checks_arity_and_instantiates() {
+        with_test_checker(|chk| {
+            let id_nm = chk.st.mk_name_from_dotted("myId");
+            let t_nm = chk.st.mk_name_from_dotted("t");
+            let t_ty_nm = chk.st.mk_name_from_dotted("T");
+            let t_ty = chk.st.mk_const(t_ty_nm, LevelsId::EMPTY);
+            // `myId.{} t` (`myId` has 0 universe params) succeeds with explicit `Some(vec![])`.
+            let ok_app = ElabTerm::App {
+                f: Box::new(ElabTerm::Const {
+                    name: id_nm,
+                    levels: Some(vec![]),
+                    info_idx: NO_INFO,
+                }),
+                args: vec![ElabTerm::Const {
+                    name: t_nm,
+                    levels: None,
+                    info_idx: NO_INFO,
+                }],
+                explicit: false,
+                info_idx: NO_INFO,
+            };
+            let out = elab_term(chk, &ok_app, Some(t_ty), false).expect("myId.{} t elaborates");
+            let e = inst(chk, out.expr);
+            assert!(!chk.st.expr(e).has_mvar());
+
+            // Wrong explicit universe count (`myId.{0}` when `myId` expects 0) declines cleanly.
+            let bad_arity = ElabTerm::Const {
+                name: id_nm,
+                levels: Some(vec![ElabLevel::Zero]),
+                info_idx: NO_INFO,
+            };
+            let before = chk.ctx.mctx().created_mark();
+            assert!(elab_term(chk, &bad_arity, None, false).is_err());
+            assert_eq!(chk.ctx.mctx().created_mark(), before);
+        });
+    }
+
+    /// spec 027 FR34: `ElabTerm::CharLit` builds `Char.ofNat <raw_nat>`.
+    #[test]
+    fn arena_elab_char_lit_builds_char_of_nat() {
+        with_test_checker(|chk| {
+            let names = ElabNames::intern(&mut chk.st);
+            let char_c = chk.st.mk_const(names.char_of_nat, LevelsId::EMPTY);
+            let lit = chk.st.intern_expr(ExprView::NatSmall(b'A' as u64));
+            let term = ElabTerm::CharLit {
+                val: b'A' as u32,
+                info_idx: NO_INFO,
+            };
+            let out = elab_term(chk, &term, None, false).expect("char literal elaborates");
+            assert_eq!(out.expr, chk.st.mk_app(char_c, lit));
         });
     }
 }

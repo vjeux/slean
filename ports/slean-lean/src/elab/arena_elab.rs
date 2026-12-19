@@ -67,6 +67,20 @@ static KIND_SYNTHETIC_HOLE: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "syntheticHole"]));
 static KIND_PROP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "prop"]));
 static KIND_TYPE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "type"]));
+static KIND_SORT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "sort"]));
+static KIND_EXPLICIT_UNIV: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "explicitUniv"]));
+static KIND_LEVEL_PAREN: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Level", "paren"]));
+static KIND_LEVEL_MAX: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Level", "max"]));
+static KIND_LEVEL_IMAX: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Level", "imax"]));
+static KIND_LEVEL_HOLE: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Level", "hole"]));
+static KIND_LEVEL_ADD_LIT: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Level", "addLit"]));
+static OPT_MAX_UNIVERSE_OFFSET: LeanLazy<Name> = LeanLazy::new(|| name_of(&["maxUniverseOffset"]));
 static KIND_ARROW: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "arrow"]));
 static KIND_NAMED_ARG: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "namedArgument"]));
@@ -75,6 +89,7 @@ static KIND_ELLIPSIS: LeanLazy<Name> =
 static KIND_IDENT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["ident"]));
 static KIND_NUM: LeanLazy<Name> = LeanLazy::new(|| name_of(&["num"]));
 static KIND_STR: LeanLazy<Name> = LeanLazy::new(|| name_of(&["str"]));
+static KIND_CHAR: LeanLazy<Name> = LeanLazy::new(|| name_of(&["char"]));
 static KIND_QUOTED_NAME: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "quotedName"]));
 
@@ -89,6 +104,40 @@ std::thread_local! {
     static DEPTH_SKIP: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
+/// Lowered universe level expression (pure; no `TermM` state mutation on lowering).
+enum LoweredLevel {
+    Zero,
+    Succ(Box<LoweredLevel>),
+    Max(Box<LoweredLevel>, Box<LoweredLevel>),
+    IMax(Box<LoweredLevel>, Box<LoweredLevel>),
+    Param(Name),
+    Hole,
+}
+
+impl LoweredLevel {
+    fn to_arena(
+        &self,
+        st: &mut slean_term::Local<'_>,
+        intern_name: &mut dyn FnMut(&mut slean_term::Local<'_>, &Name) -> NameId,
+    ) -> slean_meta_arena::elab::ElabLevel {
+        use slean_meta_arena::elab::ElabLevel;
+        match self {
+            LoweredLevel::Zero => ElabLevel::Zero,
+            LoweredLevel::Succ(l) => ElabLevel::Succ(Box::new(l.to_arena(st, intern_name))),
+            LoweredLevel::Max(a, b) => ElabLevel::Max(
+                Box::new(a.to_arena(st, intern_name)),
+                Box::new(b.to_arena(st, intern_name)),
+            ),
+            LoweredLevel::IMax(a, b) => ElabLevel::IMax(
+                Box::new(a.to_arena(st, intern_name)),
+                Box::new(b.to_arena(st, intern_name)),
+            ),
+            LoweredLevel::Param(n) => ElabLevel::Param(intern_name(st, n)),
+            LoweredLevel::Hole => ElabLevel::Hole,
+        }
+    }
+}
+
 /// Intermediate lowered tree built from `Syntax` before entering `whnf_shadow::PERSIST`.
 enum LoweredTerm {
     FVar {
@@ -97,6 +146,7 @@ enum LoweredTerm {
     },
     Const {
         name: Name,
+        levels: Option<Vec<LoweredLevel>>,
         info_idx: u32,
     },
     App {
@@ -118,6 +168,14 @@ enum LoweredTerm {
     },
     StrLit {
         val: LString,
+        info_idx: u32,
+    },
+    CharLit {
+        val: u32,
+        info_idx: u32,
+    },
+    Sort {
+        level: LoweredLevel,
         info_idx: u32,
     },
     QuotedName {
@@ -188,6 +246,16 @@ enum LoweredTerm {
         body: Box<LoweredTerm>,
         info_idx: u32,
     },
+    /// `let x [: ty] := val; body` or `have x [: ty] := val; body` ([`binders`]).
+    Let {
+        name: Name,
+        ty: Box<LoweredTerm>,
+        val: Box<LoweredTerm>,
+        body: Box<LoweredTerm>,
+        nondep: bool,
+        ref_idx: u32,
+        info_idx: u32,
+    },
     /// Dot notation ([`lval`]): the head, its accesses, the final application's arguments.
     LVals {
         base: Box<LoweredTerm>,
@@ -214,9 +282,15 @@ impl LoweredTerm {
                 id: fvars[*slot],
                 info_idx: *info_idx,
             },
-            LoweredTerm::Const { name, info_idx } => ElabTerm::Const {
+            LoweredTerm::Const {
+                name,
+                levels,
+                info_idx,
+            } => ElabTerm::Const {
                 name: intern_name(st, name),
-                levels: None,
+                levels: levels
+                    .as_ref()
+                    .map(|ls| ls.iter().map(|l| l.to_arena(st, intern_name)).collect()),
                 info_idx: *info_idx,
             },
             LoweredTerm::App {
@@ -260,6 +334,14 @@ impl LoweredTerm {
                 val: st.intern_str(val.as_str()),
                 info_idx: *info_idx,
             },
+            LoweredTerm::CharLit { val, info_idx } => ElabTerm::CharLit {
+                val: *val,
+                info_idx: *info_idx,
+            },
+            LoweredTerm::Sort { level, info_idx } => ElabTerm::Sort {
+                level: level.to_arena(st, intern_name),
+                info_idx: *info_idx,
+            },
             LoweredTerm::QuotedName { name, info_idx } => ElabTerm::QuotedName {
                 name: intern_name(st, name),
                 info_idx: *info_idx,
@@ -280,16 +362,15 @@ impl LoweredTerm {
                 info_idx: *info_idx,
             },
             LoweredTerm::Prop { info_idx } => ElabTerm::Sort {
-                level: st.intern_level(LevelView::Zero),
+                level: slean_meta_arena::elab::ElabLevel::Zero,
                 info_idx: *info_idx,
             },
-            LoweredTerm::Type0 { info_idx } => {
-                let z = st.intern_level(LevelView::Zero);
-                ElabTerm::Sort {
-                    level: st.mk_succ(z),
-                    info_idx: *info_idx,
-                }
-            }
+            LoweredTerm::Type0 { info_idx } => ElabTerm::Sort {
+                level: slean_meta_arena::elab::ElabLevel::Succ(Box::new(
+                    slean_meta_arena::elab::ElabLevel::Zero,
+                )),
+                info_idx: *info_idx,
+            },
             LoweredTerm::Arrow {
                 domain,
                 body,
@@ -389,6 +470,23 @@ impl LoweredTerm {
                 body: Box::new(body.to_arena(st, intern_name, fvars)),
                 info_idx: *info_idx,
             },
+            LoweredTerm::Let {
+                name,
+                ty,
+                val,
+                body,
+                nondep,
+                ref_idx,
+                info_idx,
+            } => ElabTerm::Let {
+                name: intern_name(st, name),
+                ty: Box::new(ty.to_arena(st, intern_name, fvars)),
+                val: Box::new(val.to_arena(st, intern_name, fvars)),
+                body: Box::new(body.to_arena(st, intern_name, fvars)),
+                nondep: *nondep,
+                ref_idx: *ref_idx,
+                info_idx: *info_idx,
+            },
         }
     }
 }
@@ -482,10 +580,14 @@ fn is_eligible_root_kind(kind: &Name) -> bool {
         || kind == KIND_STRUCT_INST.get()
         || kind == KIND_TYPE_ASCRIPTION.get()
         || kind == KIND_EXPLICIT.get()
+        || kind == KIND_EXPLICIT_UNIV.get()
         || kind == KIND_PAREN.get()
         || kind == KIND_ARROW.get()
+        || kind == KIND_SORT.get()
+        || kind == KIND_TYPE.get()
         || binders::is_fun(kind)
         || binders::is_forall(kind)
+        || binders::is_let(kind)
 }
 
 /// Attempts Stage 4c end-to-end native-arena elaboration for compound term trees.
@@ -1067,7 +1169,7 @@ fn lower_syntax_expanded(
     if cur_kind == *KIND_EXPLICIT.get() {
         let inner = arg_at(&cur_stx, 1);
         let ik = get_kind(inner.clone());
-        let bump = ik != *KIND_IDENT.get();
+        let bump = ik != *KIND_IDENT.get() && ik != *KIND_EXPLICIT_UNIV.get();
         let Some(f) = lower_syntax(m, ctx, &inner, Some(&ik), depth + 1, bump)? else {
             return Ok(None);
         };
@@ -1106,7 +1208,7 @@ fn lower_syntax_expanded(
         {
             let inner = arg_at(&fn_stx, 1);
             let ik = get_kind(inner.clone());
-            let bump = ik != *KIND_IDENT.get();
+            let bump = ik != *KIND_IDENT.get() && ik != *KIND_EXPLICIT_UNIV.get();
             let Some(f) = lower_syntax(m, ctx, &inner, Some(&ik), depth + 1, bump)? else {
                 return Ok(None);
             };
@@ -1115,8 +1217,10 @@ fn lower_syntax_expanded(
             }
             (true, f)
         } else {
-            // `elabAppFn` elaborates an identifier or projection head without `elabTerm`.
-            let bump = fn_kind != *KIND_IDENT.get() && !lval::is_proj(&fn_kind);
+            // `elabAppFn` elaborates an identifier, explicitUniv, or projection head without `elabTerm`.
+            let bump = fn_kind != *KIND_IDENT.get()
+                && fn_kind != *KIND_EXPLICIT_UNIV.get()
+                && !lval::is_proj(&fn_kind);
             let Some(f) = lower_syntax(m, ctx, &fn_stx, Some(&fn_kind), depth + 1, bump)? else {
                 return Ok(None);
             };
@@ -1483,13 +1587,68 @@ fn lower_syntax_expanded(
         return Ok(Some(LoweredTerm::Prop { info_idx }));
     }
 
+    if cur_kind == *KIND_SORT.get() {
+        let opt_lvl = arg_at(&cur_stx, 1);
+        let level = if slean_init::core_data::init::meta::defs::syntax_is_none(&opt_lvl) {
+            LoweredLevel::Zero
+        } else {
+            let Some(l) = lower_level(m, &arg_at(&opt_lvl, 0)) else {
+                return Ok(None);
+            };
+            l
+        };
+        let info_idx = ctx.info_slot(&cur_stx);
+        return Ok(Some(LoweredTerm::Sort { level, info_idx }));
+    }
+
     if cur_kind == *KIND_TYPE.get() {
         let opt_lvl = arg_at(&cur_stx, 1);
-        if !get_args(&opt_lvl).is_empty() {
+        let info_idx = ctx.info_slot(&cur_stx);
+        if get_args(&opt_lvl).is_empty() {
+            return Ok(Some(LoweredTerm::Type0 { info_idx }));
+        }
+        let Some(l) = lower_level(m, &arg_at(&opt_lvl, 0)) else {
+            return Ok(None);
+        };
+        return Ok(Some(LoweredTerm::Sort {
+            level: LoweredLevel::Succ(Box::new(l)),
+            info_idx,
+        }));
+    }
+
+    if cur_kind == *KIND_EXPLICIT_UNIV.get() {
+        let head = arg_at(&cur_stx, 0);
+        if get_kind(head.clone()) != *KIND_IDENT.get() {
             return Ok(None);
         }
+        let Some(LoweredTerm::Const { name, .. }) = lower_ident(m, ctx, &head)? else {
+            return Ok(None);
+        };
+        let sep =
+            slean_init::core_data::init::meta::defs::syntax_get_sep_args(&arg_at(&cur_stx, 2));
+        let mut levels = Vec::with_capacity(sep.len());
+        for s in sep.iter() {
+            let Some(l) = lower_level(m, s) else {
+                return Ok(None);
+            };
+            levels.push(l);
+        }
         let info_idx = ctx.info_slot(&cur_stx);
-        return Ok(Some(LoweredTerm::Type0 { info_idx }));
+        return Ok(Some(LoweredTerm::Const {
+            name,
+            levels: Some(levels),
+            info_idx,
+        }));
+    }
+
+    if cur_kind == *KIND_CHAR.get() {
+        let opt_c = slean_init::core_data::init::meta::defs::syntax_is_char_lit_q(&cur_stx);
+        let Some(c) = opt_c.get() else {
+            return Ok(None);
+        };
+        let val = c.get();
+        let info_idx = ctx.info_slot(&cur_stx);
+        return Ok(Some(LoweredTerm::CharLit { val, info_idx }));
     }
 
     if cur_kind == *KIND_NUM.get() {
@@ -1536,6 +1695,10 @@ fn lower_syntax_expanded(
 
     if binders::is_forall(&cur_kind) {
         return binders::lower_forall(m, ctx, &cur_stx, depth);
+    }
+
+    if binders::is_let(&cur_kind) {
+        return binders::lower_let(m, ctx, &cur_stx, depth);
     }
 
     if cur_kind == *KIND_IDENT.get() {
@@ -1615,6 +1778,7 @@ fn lower_ident(
         let info_idx = ctx.info_slot(stx);
         return Ok(Some(LoweredTerm::Const {
             name: decl_name,
+            levels: None,
             info_idx,
         }));
     }
@@ -1658,6 +1822,86 @@ fn lower_ident(
     let info_idx = ctx.info_slot(stx);
     Ok(Some(LoweredTerm::Const {
         name: decl_name,
+        levels: None,
         info_idx,
     }))
+}
+
+/// Pure lowering of a universe level syntax tree (`src/Lean/Elab/Level.lean`). Returns `None` on
+/// any undeclared parameter (preserving `autoBoundImplicitLocal`), offset past `maxUniverseOffset`,
+/// or unrecognized syntax kind.
+fn lower_level(m: &TermM<'_>, stx: &Syntax) -> Option<LoweredLevel> {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use lean_types::lean::elab::term::term_elab_m::TermStateApi as _;
+    let max_offset = {
+        let opts = m.inner().inner().ctx().to_cold().options();
+        crate::elab::options::get_nat_option(opts, OPT_MAX_UNIVERSE_OFFSET.get(), 32)
+            .to_u64()
+            .unwrap_or(32)
+    };
+    let level_names = m.with_state(|s| s.level_names().clone());
+    lower_level_go(stx, max_offset, &level_names)
+}
+
+fn lower_level_go(
+    stx: &Syntax,
+    max_offset: u64,
+    level_names: &lean_types::List<Name>,
+) -> Option<LoweredLevel> {
+    let kind = get_kind(stx.clone());
+    if kind == *KIND_LEVEL_PAREN.get() {
+        lower_level_go(&arg_at(stx, 1), max_offset, level_names)
+    } else if kind == *KIND_LEVEL_MAX.get() || kind == *KIND_LEVEL_IMAX.get() {
+        let is_max = kind == *KIND_LEVEL_MAX.get();
+        let args = get_args(&arg_at(stx, 1));
+        let n = args.len();
+        if n == 0 {
+            return None;
+        }
+        let mut lvl = lower_level_go(args.get(n - 1)?, max_offset, level_names)?;
+        for i in (0..n - 1).rev() {
+            let l = lower_level_go(args.get(i)?, max_offset, level_names)?;
+            lvl = if is_max {
+                LoweredLevel::Max(Box::new(l), Box::new(lvl))
+            } else {
+                LoweredLevel::IMax(Box::new(l), Box::new(lvl))
+            };
+        }
+        Some(lvl)
+    } else if kind == *KIND_LEVEL_HOLE.get() {
+        Some(LoweredLevel::Hole)
+    } else if kind == *KIND_NUM.get() {
+        let val = slean_init::core_data::init::meta::defs::syntax_is_nat_lit_q(stx)
+            .get()?
+            .to_u64()?;
+        if val > max_offset {
+            return None;
+        }
+        let mut lvl = LoweredLevel::Zero;
+        for _ in 0..val {
+            lvl = LoweredLevel::Succ(Box::new(lvl));
+        }
+        Some(lvl)
+    } else if kind == *KIND_IDENT.get() {
+        let param = slean_init::core_data::init::prelude::syntax_get_id(stx);
+        if !level_names.iter().any(|n| n == &param) {
+            return None;
+        }
+        Some(LoweredLevel::Param(param))
+    } else if kind == *KIND_LEVEL_ADD_LIT.get() {
+        let base = lower_level_go(&arg_at(stx, 0), max_offset, level_names)?;
+        let val = slean_init::core_data::init::meta::defs::syntax_is_nat_lit_q(&arg_at(stx, 2))
+            .get()?
+            .to_u64()?;
+        if val > max_offset {
+            return None;
+        }
+        let mut lvl = base;
+        for _ in 0..val {
+            lvl = LoweredLevel::Succ(Box::new(lvl));
+        }
+        Some(lvl)
+    } else {
+        None
+    }
 }
