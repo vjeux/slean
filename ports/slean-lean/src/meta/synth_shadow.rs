@@ -2476,14 +2476,19 @@ fn lean_cache_find(
         )
     });
     // `findCachedResult? rawKey`, then the normalized key's (a `.noMVars` query's).
+    // A search the cache keeps as stuck (spec 023 FR84) is the engine's to make again.
+    let not_stuck =
+        |e: &SynthInstanceCacheEntry| !e.result_q().get().is_some_and(cache::is_stuck_value);
     let raw_hit = raw_key
         .as_ref()
-        .and_then(|k| cache::find_entry(&l.transient, &env, &l.opts, k));
+        .and_then(|k| cache::find_entry(&l.transient, &env, &l.opts, k))
+        .filter(not_stuck);
     let (entry, normalized) = match raw_hit {
         Some(e) => (e, false),
         None => match cache_key
             .as_ref()
             .and_then(|k| cache::find_entry(&l.transient, &env, &l.opts, k))
+            .filter(not_stuck)
         {
             Some(e) => (e, true),
             None => {
