@@ -945,13 +945,34 @@ pub unsafe extern "C-unwind" fn lean_copy_expand_array_nonlinear(
 #[abi]
 pub unsafe extern "C-unwind" fn lean_array_push(a: lean_obj_arg, v: lean_obj_arg) -> lean_obj_res {
     // SAFETY: O1, O2: the result is exclusive with room for one more element, which takes the
-    // owned `v`.
+    // owned `v`; a multi-threaded `a` with a count of -1 is held by this call alone (a reference
+    // another thread holds is one more count), so nothing reads it while it grows, and `v` is
+    // marked multi-threaded before a multi-threaded array reaches it.
     unsafe {
         let r = if lean_is_exclusive(a) {
             if lean_array_capacity(a) > lean_array_size(a) {
                 a
             } else {
                 lean_copy_expand_array(a, true)
+            }
+        } else if lean_internal_get_rc(a) == -1 {
+            // spec 010 FR53: a multi-threaded array the caller holds the only reference to (an
+            // `IO.Ref`'s value taken out of a shared reference) grows in place, as an exclusive one
+            // does: a session's registries (`persistentEnvExtensionsRef.modify (·.push ext)`) were
+            // copied whole at each of its modules' registrations, and the copy then marked
+            // element by element (1.5% of a cold Mathlib cone's cycles in lake workers of 8
+            // sessions, quadratic in the extensions)
+            lean_mark_mt(v);
+            if lean_array_capacity(a) > lean_array_size(a) {
+                a
+            } else {
+                let sz = lean_array_size(a);
+                let r = lean_alloc_array(sz, (lean_array_capacity(a) + 1) * 2);
+                core::ptr::copy_nonoverlapping(lean_array_cptr(a), lean_array_cptr(r), sz);
+                crate::alloc::dealloc(a, lean_array_byte_size(a));
+                // its elements are multi-threaded already, and so is `v`
+                lean_internal_set_rc(r, -1);
+                r
             }
         } else {
             lean_copy_expand_array_nonlinear(a, lean_array_capacity(a) < 2 * lean_array_size(a) + 1)
