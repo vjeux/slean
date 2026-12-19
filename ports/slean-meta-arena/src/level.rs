@@ -809,15 +809,18 @@ impl ArenaCtx for LevelOnlyCtx {
     }
 }
 
-/// Builds a lightweight [`Checker`] over [`LevelOnlyCtx`] for standalone `isLevelDefEqAuxImpl`.
+/// Builds a lightweight [`Checker`] over [`LevelOnlyCtx`] for standalone `isLevelDefEqAuxImpl`, on
+/// the overlay `st` (with the ids an earlier level checker interned there: `seed`, interned again
+/// when `None`).
 pub fn new_level_checker<'a>(
-    base: &'a slean_term::Frozen,
+    st: slean_term::Local<'a>,
+    seed: Option<crate::checker::CheckerSeed>,
     env: &'a slean_kernel::Env,
     univ_approx: bool,
     is_def_eq_stuck_ex: bool,
 ) -> Checker<'a, LevelOnlyCtx> {
-    Checker::with_ctx(
-        base,
+    Checker::with_ctx_on(
+        st,
         env,
         LevelOnlyCtx {
             mctx: MCtx::default(),
@@ -847,6 +850,7 @@ pub fn new_level_checker<'a>(
                 max_synth_pending_depth: 2,
             },
         },
+        seed,
     )
 }
 
@@ -1346,7 +1350,7 @@ mod tests {
     fn level_def_eq_trace_records_enter_step_stuck_and_exit() {
         let store = Store::new().freeze();
         let env = Env::new();
-        let mut chk = new_level_checker(&store, &env, false, false);
+        let mut chk = new_level_checker(store.local(), None, &env, false, false);
         let prefix = chk.st.mk_name_from_dotted("_uniq");
         let u = chk.st.mk_name_from_dotted("u");
         let v = chk.st.mk_name_from_dotted("v");

@@ -26,11 +26,20 @@ crate::static_name! {
 }
 
 thread_local! {
-    static EMPTY_STORE: (std::rc::Rc<Frozen>, std::rc::Rc<slean_kernel::Env>) = (
-        std::rc::Rc::new(Store::new().freeze()),
-        std::rc::Rc::new(slean_kernel::Env::new()),
+    /// The level questions' empty store and environment, for the thread (kept to its end).
+    static EMPTY_STORE: (&'static Frozen, &'static slean_kernel::Env) = (
+        Box::leak(Box::new(Store::new().freeze())),
+        Box::leak(Box::new(slean_kernel::Env::new())),
     );
+    /// The overlay the last level question's checker left, with the ids it interned there (its
+    /// names and well-known terms): the next question's checker starts from them instead of
+    /// interning them again.
+    static LEVEL_OVERLAY: std::cell::RefCell<Option<(Local<'static>, slean_meta_arena::CheckerSeed)>> =
+        const { std::cell::RefCell::new(None) };
 }
+
+/// The most universe levels a kept overlay may hold: past it the next question starts afresh.
+const LEVEL_OVERLAY_ROOM: usize = 1 << 16;
 
 fn dec_name(st: &mut Local<'_>, n: &Name) -> NameId {
     match n.view() {
@@ -222,10 +231,14 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
                 == crate::data::vocab::level::get_offset(&rhs));
         }
     }
-    let (store, env) = EMPTY_STORE.with(|s| (s.0.clone(), s.1.clone()));
+    let (store, env) = EMPTY_STORE.with(|s| *s);
     let univ_approx = m.context().univ_approx();
     let is_def_eq_stuck_ex = m.config_ref().is_def_eq_stuck_ex();
-    let mut chk = new_level_checker(&store, &env, univ_approx, is_def_eq_stuck_ex);
+    let (st, seed) = match LEVEL_OVERLAY.with(|k| k.borrow_mut().take()) {
+        Some((st, seed)) if st.num_local_levels() < LEVEL_OVERLAY_ROOM => (st, Some(seed)),
+        _ => (store.local(), None),
+    };
+    let mut chk = new_level_checker(st, seed, env, univ_approx, is_def_eq_stuck_ex);
     let mctx_obj = m.mctx();
     let depth = mctx_obj.depth().to_u64().unwrap_or(0) as u32;
     let level_assign_depth = mctx_obj.level_assign_depth().to_u64().unwrap_or(0) as u32;
@@ -321,6 +334,8 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
             s.with_postponed(ps)
         });
     }
+    let kept = chk.into_local();
+    LEVEL_OVERLAY.with(|k| *k.borrow_mut() = Some(kept));
     match res {
         Ok(b) => Ok(b),
         Err(e) if slean_meta_arena::is_stuck(&e) => {
