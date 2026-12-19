@@ -32,27 +32,21 @@ pub fn instantiate(a: &Expr, s: u32, subst: &[&Expr]) -> Expr {
         s1 < s || s1 >= m.loose_bvar_range()
     };
     replace_keeping(a, keep, |m, offset| {
+        if m.kind() != ExprKind::BVar {
+            return None;
+        }
         let s1 = s.wrapping_add(offset);
-        if s1 < s {
-            return Some(m.clone()); // overflow, vidx can't be >= max unsigned
-        }
-        let mn = ExprNode::of(m);
-        if s1 >= mn.loose_bvar_range() {
-            return Some(m.clone()); // m has no loose bound variables with idx >= s1
-        }
-        if mn.kind == ExprKind::BVar {
-            let vidx = &mn.fields[0];
-            // C++ compares the `nat` with an `unsigned`: a big number is larger.
-            let ge = small_nat(vidx).is_none_or(|v| v >= s1 as usize);
-            if ge {
-                let h = s1.wrapping_add(n);
-                let lt_h = small_nat(vidx).is_some_and(|v| v < h as usize);
-                if h < s1 || lt_h {
-                    let v = small_nat(vidx).unwrap();
-                    return Some(lift_loose_bvars(subst[v - s1 as usize], 0, offset));
-                } else {
-                    return Some(mk_bvar(&nat_sub(vidx, n as usize)));
-                }
+        let vidx = m.bvar_idx();
+        // C++ compares the `nat` with an `unsigned`: a big number is larger.
+        let ge = small_nat(vidx).is_none_or(|v| v >= s1 as usize);
+        if ge {
+            let h = s1.wrapping_add(n);
+            let lt_h = small_nat(vidx).is_some_and(|v| v < h as usize);
+            if h < s1 || lt_h {
+                let v = small_nat(vidx).unwrap();
+                return Some(lift_loose_bvars(subst[v - s1 as usize], 0, offset));
+            } else {
+                return Some(mk_bvar(&nat_sub(vidx, n as usize)));
             }
         }
         None
@@ -87,27 +81,24 @@ pub fn instantiate_core<S: SubstEntry>(a: &Expr, subst: &[S], rev: bool) -> Expr
     // The subterms the callback returns unchanged: no loose bound variable at or above `offset`.
     let keep = |m: &Expr, offset: u32| offset >= m.loose_bvar_range();
     replace_keeping(a, keep, |m, offset| {
-        let mn = ExprNode::of(m);
-        if offset >= mn.loose_bvar_range() {
-            return Some(m.clone()); // m has no loose bound variables with idx >= offset
+        if m.kind() != ExprKind::BVar {
+            return None;
         }
-        if mn.kind == ExprKind::BVar {
-            let vidx = &mn.fields[0];
-            let ge = small_nat(vidx).is_none_or(|v| v >= offset as usize);
-            if ge {
-                let h = (offset as usize).wrapping_add(n);
-                let small = small_nat(vidx);
-                if h < offset as usize || small.is_some_and(|v| v < h) {
-                    let v = small.unwrap();
-                    let i = if rev {
-                        n - (v - offset as usize) - 1
-                    } else {
-                        v - offset as usize
-                    };
-                    return Some(lift_loose_bvars(subst[i].expr(), 0, offset));
+        let vidx = m.bvar_idx();
+        let ge = small_nat(vidx).is_none_or(|v| v >= offset as usize);
+        if ge {
+            let h = (offset as usize).wrapping_add(n);
+            let small = small_nat(vidx);
+            if h < offset as usize || small.is_some_and(|v| v < h) {
+                let v = small.unwrap();
+                let i = if rev {
+                    n - (v - offset as usize) - 1
                 } else {
-                    return Some(mk_bvar(&nat_sub(vidx, n)));
-                }
+                    v - offset as usize
+                };
+                return Some(lift_loose_bvars(subst[i].expr(), 0, offset));
+            } else {
+                return Some(mk_bvar(&nat_sub(vidx, n)));
             }
         }
         None

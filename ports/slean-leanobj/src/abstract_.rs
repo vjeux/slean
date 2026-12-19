@@ -15,12 +15,9 @@ pub fn abstract_core(e: &Expr, n: usize, subst: &[Expr]) -> Expr {
     // The subterms the callback returns unchanged: no free or meta variable.
     let keep = |m: &Expr, _: u32| !m.has_fvar() && !m.has_mvar();
     replace_keeping(e, keep, |m, offset| {
-        let mn = ExprNode::of(m);
-        if !mn.has_fvar() && !mn.has_mvar() {
-            return Some(m.clone()); // m contains no free/meta variables
-        }
-        let fv = mn.kind == ExprKind::FVar;
-        let mv = mn.kind == ExprKind::MVar;
+        let kind = m.kind();
+        let fv = kind == ExprKind::FVar;
+        let mv = kind == ExprKind::MVar;
         if fv || mv {
             let mut i = n;
             while i > 0 {
