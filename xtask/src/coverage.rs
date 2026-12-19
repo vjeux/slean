@@ -100,10 +100,18 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     if !skip_run {
         let _ = std::fs::remove_dir_all(&profiles);
         std::fs::create_dir_all(&profiles).map_err(|e| format!("{}: {e}", profiles.display()))?;
-        let mut c = Command::new(std::env::current_exe().map_err(|e| e.to_string())?);
+        // The tree's own oracle, from the tree: the oracle checks that a toolchain was built from
+        // its checkout's sources (spec 040 FR19), and the tree's build leaves files of its own.
+        let log_path = cov.join("oracle.log");
+        let log =
+            std::fs::File::create(&log_path).map_err(|e| format!("{}: {e}", log_path.display()))?;
+        let err = log.try_clone().map_err(|e| e.to_string())?;
+        let mut c = Command::new(tree.join("target/xtask/xtask"));
         c.args(["oracle", "lean-tests", "--no-latest", "--rerun", "--slean"])
             .arg(&lean)
-            .current_dir(&root)
+            .current_dir(&tree)
+            .stdout(log)
+            .stderr(err)
             .env("LLVM_PROFILE_FILE", profiles.join("lean-%8m.profraw"))
             .env(crate::perf::NO_FORK_SERVER.0, crate::perf::NO_FORK_SERVER.1);
         if let Some(j) = &jobs {
@@ -115,9 +123,22 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
         for f in &filters {
             c.args(["--filter", f]);
         }
-        // The corpus's failures are the oracle's to report: what ran is counted either way.
+        // The corpus's failures are the oracle's to report: what ran is counted either way. A
+        // corpus that did not run (no summary table: a refused toolchain) is no measurement.
         let s = c.status().map_err(|e| format!("oracle lean-tests: {e}"))?;
-        println!("coverage: oracle lean-tests ended ({s})");
+        let text = std::fs::read_to_string(&log_path).unwrap_or_default();
+        let Some(table) = text.find("| mode | items") else {
+            let tail: Vec<&str> = text.lines().rev().take(15).collect();
+            return Err(format!(
+                "coverage: oracle lean-tests ran nothing ({s}); the end of {}:\n{}",
+                log_path.display(),
+                tail.into_iter().rev().collect::<Vec<_>>().join("\n")
+            ));
+        };
+        println!("coverage: oracle lean-tests ended ({s}):");
+        for l in text[table..].lines().take(3) {
+            println!("  {l}");
+        }
     }
     let report = measure(&root, &tree, &cov, &profiles, &lean, &crates)?;
     let path = cov.join("report.json");
@@ -331,7 +352,7 @@ fn measure(
         }
     }
     let mut report = Report {
-        commit: head_commit(root)?,
+        commit: head_commit(tree)?,
         files: BTreeMap::new(),
     };
     for (rel, fns) in by_file {
