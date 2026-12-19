@@ -1661,14 +1661,22 @@ pub(super) fn synth_pending_outside(
             let want = chk
                 .ctx
                 .name_id(&mut chk.st, <Name as Value>::cast_ref(fvar_id.as_obj()));
-            let mut found = None;
-            for k in 0..chk.ctx.fvar_objs.len() {
-                let o = chk.ctx.fvar_objs[k].clone();
-                if chk.ctx.name_id(&mut chk.st, <Name as Value>::cast_ref(&o)) == want {
-                    found = Some(k as u32);
-                    break;
-                }
-            }
+            // The decoded variable of that name: one per name ([`Dec::fvar_ordinal`]), looked up
+            // in the decoder lent to the resolutions when it is there. A scan of every variable
+            // decoded on the overlay so far, for each local instance of each pending problem,
+            // grew with the file.
+            let found = match seed.lean.as_ref().and_then(|l| l.dec.as_ref()) {
+                Some(d) => d
+                    .fvar_names
+                    .get(&want)
+                    .copied()
+                    .filter(|&k| (k as usize) < chk.ctx.fvar_objs.len()),
+                None => (0..chk.ctx.fvar_objs.len()).find_map(|k| {
+                    let o = chk.ctx.fvar_objs[k].clone();
+                    (chk.ctx.name_id(&mut chk.st, <Name as Value>::cast_ref(&o)) == want)
+                        .then_some(k as u32)
+                }),
+            };
             let Some(k) = found else {
                 return slean_meta_arena::decline(
                     "synthPending: a local instance the question did not decode",
