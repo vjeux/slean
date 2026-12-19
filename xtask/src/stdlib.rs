@@ -38,7 +38,7 @@ const fn host_target_for(os: &str, arch: &str) -> &'static str {
 
 /// The target an `--asan`, `--lto` or PGO build names explicitly (so that its RUSTFLAGS stay off
 /// build scripts and procedural macros).
-const HOST_TARGET: &str = host_target_for(std::env::consts::OS, std::env::consts::ARCH);
+pub(crate) const HOST_TARGET: &str = host_target_for(std::env::consts::OS, std::env::consts::ARCH);
 
 /// macOS (spec 035 FR7): upstream LLVM `clang` (used for PGO so C matches rustc's LLVM version)
 /// does not implicitly discover the Xcode SDK like Apple's `/usr/bin/clang` wrapper; resolve

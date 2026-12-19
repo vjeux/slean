@@ -64,7 +64,7 @@ slean works directly on Lean's reference-counted objects. Rust keeps that memory
 | FR20 | `a_persistent_cell_keeps_the_first_value_stored` (lean-obj) | unit |
 | FR21 | TODO: `slean-ir-capi` `LeanEnv` stores `Shared<Obj>` with no manual `unsafe impl Send`/`Sync`; audit of all `unsafe impl Send`/`Sync` in `engines/` | unit, review |
 | FR22 | TODO: `SessionCache<T>` auto-resets on `Session::run`, `Session::bind`, and `task_enter`; `xtask` audit of `thread_local!` `Obj` caches and `ExternalValue` pools | unit, CI |
-| FR23 | TODO: `slean-rt-core` allocator ASan/TSan multi-thread stress tests (`free_remote`/`sweep_heap`/`abandon`); `oracle` post-merge multi-session `--memcheck` `lake build` | unit, CI, integration |
+| FR23 | `threads_free_each_others_blocks_while_heaps_come_and_go`, `pages_freed_remotely_while_their_owner_sweeps` (slean-rt-core tests/alloc_stress.rs: blocks tagged at both ends and checked when freed, through local and remote frees, sweeps, thread exits and adoptions, 16-aligned Rust blocks); `xtask alloc-stress` (the same for 20 s plain, under AddressSanitizer with memcheck's poisoned quarantine, and under ThreadSanitizer); TODO: oracle's post-merge multi-session lake build under --memcheck | unit, CI, integration |
 
 ## Decision log
 
