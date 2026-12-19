@@ -57,8 +57,11 @@ pub struct InstanceEntry {
 /// of universe parameters and its `synthOrder`.
 #[derive(Clone, Debug)]
 pub struct GlobalInstance {
+    /// The instance's constant.
     pub name: NameId,
+    /// Its number of universe parameters.
     pub num_levels: u32,
+    /// `synthOrder`: the order in which its instance-implicit arguments are resolved.
     pub synth_order: std::rc::Rc<[u32]>,
 }
 
@@ -1646,8 +1649,11 @@ pub fn main_cached<C: SynthHost>(
 /// `PreprocessKind`
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PreprocessKind {
+    /// The type has no metavariable.
     NoMVars,
+    /// It has metavariables, none in an output parameter.
     MVarsNoOutputParams,
+    /// It has metavariables in output parameters.
     MVarsOutputParams,
 }
 
@@ -1944,6 +1950,8 @@ pub fn synth_instance_config(outer: Config) -> Config {
     cfg
 }
 
+/// `synthPending m`: resolves the instance a synthetic metavariable `m` stands for, whether it
+/// was assigned.
 pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
     crate::trace(|| format!("synthPending {}", chk.pp(m)));
     if chk.ctx.mctx().decl(m).is_none() {

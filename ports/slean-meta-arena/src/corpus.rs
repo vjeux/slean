@@ -27,10 +27,13 @@ use std::time::{Duration, Instant};
 /// v4.36's `canUnfoldDefault` reads it, not the instance attribute.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Reducibility {
+    /// `@[reducible]`.
     pub reducible: bool,
+    /// `@[irreducible]`.
     pub irreducible: bool,
     /// `instanceReducible` (what an instance gets).
     pub instance_reducible: bool,
+    /// `implicitReducible`.
     pub implicit_reducible: bool,
 }
 
@@ -38,8 +41,11 @@ pub struct Reducibility {
 /// parameters and the field it reads.
 #[derive(Clone, Copy, Debug)]
 pub struct Projection {
+    /// The structure's constructor.
     pub ctor: NameId,
+    /// Its number of parameters.
     pub nparams: usize,
+    /// The field the function reads.
     pub field: usize,
 }
 
@@ -49,12 +55,15 @@ pub struct Projection {
 pub struct CorpusCtx {
     /// `TransparencyMode` by constructor index: 0 all, 1 default, 2 reducible, 3 instances.
     pub transparency: u8,
+    /// Meta's `zeta` (a `let`'s value substituted).
     pub zeta: bool,
+    /// Meta's `zetaDelta` (a `let` variable's value read).
     pub zeta_delta: bool,
     /// The call's free variables, by their index in its numbering.
     pub decls: FxHashMap<u32, LocalDecl>,
     /// Meta's reducibility of the constants the terms name (empty: emulated from hints).
     pub reducibility: std::rc::Rc<FxHashMap<NameId, Reducibility>>,
+    /// The projection functions among the constants the terms name.
     pub projections: std::rc::Rc<FxHashMap<NameId, Projection>>,
     /// Whether the call may unfold definitions (Meta's `whnf` and `isDefEq`; not `whnfCore`,
     /// which leaves a projection function's application as it is).
@@ -348,14 +357,21 @@ pub fn render(st: &impl Terms, e: ExprId, budget: usize) -> String {
 /// A call class's tally.
 #[derive(Default, Clone)]
 pub struct Tally {
+    /// The distinct calls replayed.
     pub distinct: u64,
+    /// The calls they stand for (each distinct call by its count).
     pub calls: u64,
+    /// Calls answered as recorded.
     pub same: u64,
+    /// Calls answered otherwise.
     pub other: u64,
+    /// Calls the reducer declined.
     pub declined: u64,
+    /// Calls that failed.
     pub failed: u64,
-    /// One replay of each distinct call, and the same weighted by the calls' counts.
+    /// One replay of each distinct call.
     pub time: Duration,
+    /// The same, weighted by the calls' counts.
     pub weighted: Duration,
 }
 
