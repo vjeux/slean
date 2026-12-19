@@ -1297,7 +1297,7 @@ fn dsimp_visit<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
                 let e = e2.unwrap_or(e);
                 match chk.st.expr_view(e) {
                     ExprView::Pi(..) | ExprView::Lam(..) => dsimp_visit_binders(chk, s, e),
-                    ExprView::Let(..) => decline("simp: dsimp under a let"),
+                    ExprView::Let(..) => dsimp_visit_let(chk, s, e),
                     ExprView::App(..) => {
                         let (f, args) = spine(chk, e);
                         let f2 = dsimp_visit(chk, s, f)?;
@@ -1376,6 +1376,75 @@ fn dsimp_visit_binders<C: SimpHost>(
     chk.ctx.mctx_mut().open_locals.truncate(open);
     let e2 = r?;
     dsimp_visit_post(chk, s, e2)
+}
+
+/// `visitLet`: each `let`'s type and value visited, then its variable (`withLetDecl`:
+/// `mkFreshFVarId`, and `withNewFVar`'s `isClass?`), then the body, abstracted again (`mkLetFVars
+/// (usedLetOnly := cfg.zeta || cfg.zetaUnused) (generalizeNondepLet := false)`) for `post`. A
+/// `have`'s variable is declared without its value, which `LocalDecl.value?` does not show for a
+/// nondependent `let`.
+fn dsimp_visit_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<ExprId> {
+    let open = chk.ctx.mctx().open_locals.len();
+    let r = (|| -> R<ExprId> {
+        let mut t = e;
+        let mut xs = Vec::new();
+        let mut decls = Vec::new();
+        while let ExprView::Let(name, ty, v, b, nondep) = chk.st.expr_view(t) {
+            let ty2 = dsimp_visit(chk, s, ty)?;
+            let v2 = dsimp_visit(chk, s, v)?;
+            chk.ctx.mctx_mut().skip_name();
+            let x = if nondep {
+                chk.mk_local_decl(name, ty2, slean_term::BinderInfo::Default)
+            } else {
+                chk.mk_let_decl(name, ty2, v2)
+            };
+            let c = crate::assign::lctx_code(chk, x).expect("a let's variable");
+            chk.ctx.mctx_mut().open_locals.push(c);
+            crate::synth::with_new_local_instances(chk, &[x], 0, None)?;
+            xs.push(x);
+            decls.push((name, ty2, v2, nondep));
+            t = chk.instantiate_body(b, x);
+        }
+        let body = dsimp_visit(chk, s, t)?;
+        Ok(mk_let_fvars(
+            chk,
+            &xs,
+            &decls,
+            body,
+            s.cfg.zeta || s.cfg.zeta_unused,
+        ))
+    })();
+    chk.ctx.mctx_mut().open_locals.truncate(open);
+    let e2 = r?;
+    dsimp_visit_post(chk, s, e2)
+}
+
+/// `mkLetFVars xs e (usedLetOnly := used_let_only) (generalizeNondepLet := false)` for the `let`
+/// variables `xs` [`dsimp_visit_let`] declared, `decls` their names, types, values and
+/// nondependence (`MkBinding.mkBinding`'s `ldecl` case: an unused one dropped under
+/// `usedLetOnly`; `abstractRange`'s `elimMVarDeps` instantiates, as in [`crate::elim_inst`]).
+fn mk_let_fvars<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    xs: &[ExprId],
+    decls: &[(NameId, ExprId, ExprId, bool)],
+    e: ExprId,
+    used_let_only: bool,
+) -> ExprId {
+    let e = crate::elim_inst(chk, e);
+    let mut r = chk.abstract_fvars(e, xs);
+    for i in (0..xs.len()).rev() {
+        let (name, ty, v, nondep) = decls[i];
+        if used_let_only && !chk.has_loose_bvar(r, 0) {
+            r = chk.lower_loose_bvars(r, 1, 1);
+        } else {
+            let ty = crate::elim_inst(chk, ty);
+            let ty = chk.abstract_fvars(ty, &xs[..i]);
+            let v = crate::elim_inst(chk, v);
+            let v = chk.abstract_fvars(v, &xs[..i]);
+            r = chk.st.mk_let(name, ty, v, r, nondep);
+        }
+    }
+    r
 }
 
 /// `visitPost e`
