@@ -39,7 +39,7 @@ default = ["runtime"]
 # strings, bignums, IO and libuv (lean.h's runtime). Without it (`default-features = false`),
 # slean-rt-core is its heap alone (`alloc::RustAlloc`, a Rust program's global allocator), with no
 # import of Lean's runtime: such a program links it also with profile instrumentation, which keeps
-# every function and so every import (spec 010 FR51: slean-kcheck's `rt-heap`).
+# every function and so every import (spec 010 FR51: slean-kcheck's allocator).
 runtime = []
 # Define and export the runtime's C ABI (`#[no_mangle]` functions). Without it, slean-rt-core is the
 # Rust API only: `slean_rt::lean`'s out-of-line functions are imports bound to whichever Lean
