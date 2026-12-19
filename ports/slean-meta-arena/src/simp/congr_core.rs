@@ -189,9 +189,38 @@ fn replace_fvars<C: SimpHost>(
     chk.instantiate_rev(a, vs)
 }
 
-/// `n.appendBefore pre`
+/// `n.appendBefore pre` (Init/Meta/Defs.lean), through `Name.modifyBase`: a name with macro
+/// scopes (`a._@.M._hyg.3`, `hasMacroScopes`) changes its base only (`e_a._@.M._hyg.3`), as
+/// `extractMacroScopes` takes the scopes off and `MacroScopesView.review` puts them back.
 fn append_before<C: SimpHost>(chk: &mut Checker<'_, C>, n: NameId, pre: &str) -> NameId {
-    match chk.st.name_view(n) {
+    enum Part {
+        Str(String),
+        Num(u64),
+    }
+    // The components from `_@` (the last one, `eraseMacroScopes`) to the end.
+    let mut scopes = Vec::new();
+    let mut base = n;
+    if has_macro_scopes(chk, n) {
+        loop {
+            match chk.st.name_view(base) {
+                NameView::Num(p, k) => {
+                    scopes.push(Part::Num(k));
+                    base = p;
+                }
+                NameView::Str(p, s) => {
+                    let s = chk.st.str(s).to_string();
+                    let marker = s == "_@";
+                    scopes.push(Part::Str(s));
+                    base = p;
+                    if marker {
+                        break;
+                    }
+                }
+                NameView::Anonymous => break,
+            }
+        }
+    }
+    let mut r = match chk.st.name_view(base) {
         NameView::Str(p, s) => {
             let s = format!("{pre}{}", chk.st.str(s));
             chk.st.mk_name_str(p, &s)
@@ -201,6 +230,25 @@ fn append_before<C: SimpHost>(chk: &mut Checker<'_, C>, n: NameId, pre: &str) ->
             chk.st.mk_name_num(p, k)
         }
         NameView::Anonymous => chk.st.mk_name_str(NameId::ANONYMOUS, pre),
+    };
+    for part in scopes.iter().rev() {
+        r = match part {
+            Part::Str(s) => chk.st.mk_name_str(r, s),
+            Part::Num(k) => chk.st.mk_name_num(r, *k),
+        };
+    }
+    r
+}
+
+/// `Name.hasMacroScopes` (Init/Prelude.lean): the last string component is `_hyg`.
+fn has_macro_scopes<C: SimpHost>(chk: &Checker<'_, C>, n: NameId) -> bool {
+    let mut n = n;
+    loop {
+        match chk.st.name_view(n) {
+            NameView::Num(p, _) => n = p,
+            NameView::Str(_, s) => return chk.st.str(s) == "_hyg",
+            NameView::Anonymous => return false,
+        }
     }
 }
 

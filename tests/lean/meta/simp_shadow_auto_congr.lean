@@ -2,7 +2,9 @@
 spec 027 FR27: the native `simp` (Step 4a) builds the congruence theorem `mkCongrSimpCore?` makes
 for a function with no `congr_simp` constant to use: a free variable's (a proof argument cast along
 its argument's equation, `Eq.ndrec`; one without that dependency kept; a `Decidable` instance
-through `Subsingleton.elim`), and a constant's under `congrConsts := false`. A file elaborated in
+through `Subsingleton.elim`), and a constant's under `congrConsts := false`. An equation's name
+is its argument's with `e_` before the base (`Name.appendBefore`: an arrow's hygienic `a✝` keeps
+its macro scopes after the new base). A file elaborated in
 a child process with `SLEAN_DEBUG=simp-shadow` reports no `Simp.main` call whose native result
 (the expression and the proof) differs from Meta's, and none the engine declines. (The reference
 prints no shadow count.)
@@ -11,6 +13,14 @@ prints no shadow count.)
 def dir : System.FilePath := "simp_shadow_auto_congr_dir"
 
 def src : String := "
+example (n : Nat) (f : (i : Nat) → i < n → Nat → Nat) (i : Nat) (h : i < n) (x : Nat) :
+    f (i + 0) (by simpa using h) (x + 0) = f i h x := by
+  simp
+
+example (n : Nat) (f : (i : Nat) → i < n + 1 → Nat → Nat → Nat) (i : Nat) (h : i < n + 1)
+    (x y : Nat) : f (0 + i) (by simpa using h) (x * 1) (y + 0) = f i h x y := by
+  simp
+
 example (f : (n : Nat) → n < 5 → Nat) (a b : Nat) (h : a = b) (ha : a < 5) (hb : b < 5) :
     f a ha = f b hb := by
   simp [h]
