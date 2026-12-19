@@ -356,7 +356,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let (names, e) = match seed {
             Some(s) => (s.names, s.e),
             None => {
-                let names = Names::new(&mut st);
+                let names = Names::of_local(&mut st);
                 let e = WellKnown::new(&mut st, &names);
                 (names, e)
             }
@@ -503,7 +503,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 self.shrink_tables(keep.max(1));
             }
         }
-        self.names = Names::new(&mut self.st);
+        self.names = Names::of_local(&mut self.st);
         self.e = WellKnown::new(&mut self.st, &self.names);
     }
 

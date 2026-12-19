@@ -442,6 +442,8 @@ fn new_shards() -> Box<[Shard]> {
 pub struct Store {
     pub(crate) data: Data,
     pub(crate) index: [Box<[Shard]>; KINDS],
+    /// [`Frozen::memo`], kept while the store is thawed: its ids stay what they were.
+    pub(crate) memo: std::sync::OnceLock<Box<dyn std::any::Any + Send + Sync>>,
 }
 
 impl Default for Store {
@@ -457,6 +459,7 @@ impl Store {
         let store = Store {
             data: Data::new(),
             index: std::array::from_fn(|_| new_shards()),
+            memo: std::sync::OnceLock::new(),
         };
         let d = &store.data;
         d.names.write(0, NameNode::ANONYMOUS);
@@ -521,7 +524,11 @@ impl Store {
 
     /// Makes the store immutable: lookups no longer take locks.
     pub fn freeze(self) -> Frozen {
-        let Store { mut data, index } = self;
+        let Store {
+            mut data,
+            index,
+            memo,
+        } = self;
         // A builder reserves ids in blocks, so ids below a count may never have been written,
         // and a block's unused tail can reach chunks no write allocated. A frozen store
         // reads every id below its counts (spec 014 FR8): those chunks are allocated zeroed
@@ -546,6 +553,7 @@ impl Store {
             data,
             index,
             deferred_exprs: None,
+            memo,
         }
     }
 
@@ -983,6 +991,8 @@ pub struct Frozen {
     /// The expression index, when it is built after the store is frozen
     /// ([`Store::freeze_deferring_expr_index`]).
     pub(crate) deferred_exprs: Option<DeferredIndex>,
+    /// [`Frozen::memo`].
+    pub(crate) memo: std::sync::OnceLock<Box<dyn std::any::Any + Send + Sync>>,
 }
 
 /// An expression index built on first use, or ahead of it by [`Frozen::build_deferred_index`].
@@ -1085,6 +1095,14 @@ impl<'a> FlatExprTable<'a> {
 pub(crate) type FrozenIndex = [Box<[HashTable<u32>]>; KINDS];
 
 impl Frozen {
+    /// A slot for one value a client computes from the store once, which the store itself never
+    /// reads (the kernel's well-known names, spec 014 FR58). Thawing and freezing the store keep
+    /// it, as they keep every id: a value made of ids stays valid, but one that says what the
+    /// store does not hold may be out of date once the thawed store interned more.
+    pub fn memo(&self) -> &std::sync::OnceLock<Box<dyn std::any::Any + Send + Sync>> {
+        &self.memo
+    }
+
     /// The store back from a frozen one built in memory ([`Store::freeze`]), to intern more
     /// terms into: every id stays what it was. A store whose expression index is deferred is given
     /// back as it is.
@@ -1092,9 +1110,12 @@ impl Frozen {
         if self.deferred_exprs.is_some() {
             return Err(self);
         }
-        let Frozen { data, index, .. } = self;
+        let Frozen {
+            data, index, memo, ..
+        } = self;
         Ok(Store {
             data,
+            memo,
             index: index.map(|tables| {
                 tables
                     .into_vec()

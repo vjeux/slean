@@ -117,7 +117,7 @@ fn check_quot_names(store: &Frozen, env: &Env) -> Result<(), CheckError> {
         return Ok(());
     }
     let mut l = slean_term::Local::new(store);
-    let names = names::Names::new(&mut l);
+    let names = names::Names::of_local(&mut l);
     for n in [names.quot, names.quot_mk, names.quot_lift, names.quot_ind] {
         let Some(e) = env.get(n) else {
             continue;
