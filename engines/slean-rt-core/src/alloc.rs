@@ -517,7 +517,7 @@ unsafe fn new_segment(heap: *mut Heap) -> *mut Segment {
         };
         if !pooled.is_null() {
             (*pooled).owner.store((*heap).tid, Ordering::SeqCst);
-            // under the registry's lock, which `for_each_segment` reads `heap` under
+            // under the registry's lock, which the census reads `heap` under
             {
                 let _registry = SEGMENTS.lock();
                 (*pooled).heap = heap;
@@ -685,14 +685,27 @@ unsafe fn collect_thread_free(pg: *mut Page) {
     // SAFETY: I2, I4: the owner takes the whole remote list with one swap (its Acquire pairs with
     // the freeing threads' CAS); every block on it is a block of this page.
     unsafe {
-        let mut b = (*pg).thread_free.swap(null_mut(), Ordering::Acquire);
-        while !b.is_null() {
-            let next = (*b).next;
-            (*b).next = (*pg).free;
-            (*pg).free = b;
-            (*pg).used -= 1;
-            b = next;
+        // Most pages a sweep visits have no remote frees: a load, where a swap would take the
+        // page header's line from the threads freeing into it. A block pushed after the load is
+        // still counted as used, and collected later.
+        if (*pg).thread_free.load(Ordering::Relaxed).is_null() {
+            return;
         }
+        let head = (*pg).thread_free.swap(null_mut(), Ordering::Acquire);
+        if head.is_null() {
+            return;
+        }
+        // The list goes onto the free list whole: its blocks, last written by the threads that
+        // freed them, are read to find its tail and count them, and only the tail is written.
+        let mut tail = head;
+        let mut n = 1;
+        while !(*tail).next.is_null() {
+            tail = (*tail).next;
+            n += 1;
+        }
+        (*tail).next = (*pg).free;
+        (*pg).free = head;
+        (*pg).used -= n;
     }
 }
 
@@ -1077,21 +1090,24 @@ unsafe fn init_heap() -> *mut Heap {
     }
 }
 
-/// Segments of a heap: we track them through their pages' queues is not enough, so we keep a
-/// global registry of all segments with their heap: a list through the segments themselves (the
-/// allocator allocates nothing for its own bookkeeping, as it can be Rust's global allocator).
+/// Every segment mapped, with its heap: a list through the segments themselves (the allocator
+/// allocates nothing for its own bookkeeping, as it can be Rust's global allocator), which the
+/// census walks ([`heap_stats`]); a heap's own segments are its list (`Heap::segments`).
 static SEGMENTS: WordLock = WordLock::new(0);
 
+/// Calls `f` on each segment of `heap`, by the heap's own list (`Heap::segments`: every segment
+/// whose `heap` is this one, as `new_segment` and `sweep_heap` keep it), on the thread that owns
+/// the heap or is taking it over (abandoning it at its exit, adopting it): no other thread's lock,
+/// and only the heap's segments, where the registry holds every heap's.
 unsafe fn for_each_segment(heap: *mut Heap, mut f: impl FnMut(*mut Segment)) {
-    let head = SEGMENTS.lock();
-    let mut seg = head.get() as *mut Segment;
-    while !seg.is_null() {
-        // SAFETY: I1: the registry, walked under its lock, links live segments only.
-        unsafe {
-            if (*seg).heap == heap {
-                f(seg);
-            }
-            seg = (*seg).registered_next;
+    // SAFETY: I2: the heap's segment list is its owner's, read by the thread that owns it or that
+    // alone holds it (off the abandoned list); I1: it links live segments.
+    unsafe {
+        let mut seg = (*heap).segments;
+        while !seg.is_null() {
+            let next = (*seg).heap_next;
+            f(seg);
+            seg = next;
         }
     }
 }
