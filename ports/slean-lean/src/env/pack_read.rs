@@ -126,6 +126,12 @@ const IR_EXT: &str = "Lean.IR.declMapExt";
 /// declarations are built with the parts, not deferred.
 static BUILDS_AHEAD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
+/// Whether this process builds its parts' IR declarations with them ([`BUILDS_AHEAD`]): only one
+/// that builds parts ahead for the runs it forks ([`Preload::build`]).
+pub fn builds_ahead() -> bool {
+    BUILDS_AHEAD.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// [`DEFERRED_EXTS`] as names.
 fn deferred_ext_names() -> Vec<Name> {
     static NAMES: std::sync::OnceLock<Vec<lean_obj::Persistent<Name>>> = std::sync::OnceLock::new();
@@ -1767,6 +1773,7 @@ pub fn preload_file(file: &Path) -> Result<usize, IoError> {
 /// spec 042 FR3: the modules of a file's import closure whose parts [`preload_file`] builds, found
 /// (on this thread, nothing built) by [`plan_file`] and built by [`Preload::build`]: a fork
 /// server's pristine zygote answers a run between the two when they are few.
+#[derive(Default)]
 pub struct Preload {
     /// (pack, module row) of each module a pack holds, not built yet.
     jobs: Vec<(PathBuf, u32)>,
@@ -1800,7 +1807,7 @@ pub fn plan_file(file: &Path) -> Result<Preload, IoError> {
 /// search path already set: the parts of their closure's modules a pack holds, built ahead (a
 /// large closure on threads sharing each pack's memo) and kept for the import that reads them.
 pub fn preload_imports(imports: Vec<Name>) -> Result<usize, IoError> {
-    plan_imports(imports)?.build()
+    plan_imports(imports)?.build_here()
 }
 
 /// spec 042 FR3: [`preload_imports`]'s closure of `imports` (and `Init`), nothing built yet.
@@ -1893,6 +1900,13 @@ impl Preload {
     /// keeps them for the import that reads them: the number of modules built.
     pub fn build(self) -> Result<usize, IoError> {
         BUILDS_AHEAD.store(true, std::sync::atomic::Ordering::Relaxed);
+        self.build_here()
+    }
+
+    /// [`Preload::build`] for this process's own import (FR58's, [`preload_imports`]): its
+    /// interpreter's IR declarations stay deferred (spec 017 FR59), as in any process that forks
+    /// no runs to share them.
+    pub fn build_here(self) -> Result<usize, IoError> {
         let Preload { jobs, done_key } = self;
         let Some(done_key) = done_key else {
             return Ok(0);

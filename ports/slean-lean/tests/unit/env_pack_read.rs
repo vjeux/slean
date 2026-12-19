@@ -291,6 +291,22 @@ fn a_pack_held_module_s_ir_declarations_are_built_when_read() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// spec 017 FR59: an import's own build of its closure ahead (FR58, `preload_imports`, which is
+/// `Preload::build_here`) leaves the process's IR declarations deferred (as
+/// `a_pack_held_module_s_ir_declarations_are_built_when_read` reads them): only a process that
+/// builds parts for the runs it forks (spec 042 FR3, `Preload::build`) builds them with the parts.
+/// (Every import of more than 512 modules made its process build them all: a copy of its
+/// closure's in every Lake worker.)
+#[test]
+fn an_import_s_build_ahead_leaves_the_ir_declarations_deferred() {
+    let built = slean_lean::env::pack_read::Preload::default().build_here();
+    assert!(matches!(built, Ok(0)), "nothing to build");
+    assert!(
+        !slean_lean::env::pack_read::builds_ahead(),
+        "an import builds no IR declarations ahead"
+    );
+}
+
 /// spec 017 FR46: the REPL's `.slean` pickle (`pickleTo` a path not ending in `.olean`) is a module
 /// pack of the one region `saveModuleData` would write, read back as `readModuleData` reads the
 /// file: the same constants under the same names.
