@@ -977,6 +977,30 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
             i.from_class(),
         ))
     }
+
+    fn defeq_tracing(chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
+        chk.ctx.synth.as_ref().is_some_and(|s| s.defeq_tracing)
+    }
+
+    fn defeq_trace_push(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        ev: slean_meta_arena::trace::DefEqTraceEvent,
+    ) {
+        if let Some(s) = chk.ctx.synth.as_mut() {
+            s.trace
+                .push(slean_meta_arena::trace::ArenaTraceEvent::DefEq(ev));
+        }
+    }
+
+    fn level_trace_push(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        ev: slean_meta_arena::level::LevelTraceEvent,
+    ) {
+        if let Some(s) = chk.ctx.synth.as_mut() {
+            s.trace
+                .push(slean_meta_arena::trace::ArenaTraceEvent::Level(ev));
+        }
+    }
 }
 
 /// The unification hints' tree, its root decoded once (per question), its nodes on request: the
@@ -5502,6 +5526,10 @@ struct Dec {
     /// The most entries [`Dec::collect`] visits before it gives up ([`COLLECT_MAX`]); `None`
     /// without limit (the shadow's comparison after a call).
     pub(crate) collect_limit: Option<usize>,
+    /// When true (used by `synth_shadow::native_main`, which has no Obj fallback), free variables
+    /// absent from the ambient `LocalContext` (e.g. from another metavariable's local context or
+    /// cleared macro binders) still get an ordinal with no local declaration instead of skipping.
+    pub(crate) allow_foreign_fvars: bool,
     names: FxHashMap<usize, NameId>,
     levels: FxHashMap<usize, LevelId>,
     exprs: FxHashMap<usize, ExprId>,
@@ -5700,6 +5728,7 @@ impl Dec {
             fresh: 0,
             fresh_limit: None,
             collect_limit: None,
+            allow_foreign_fvars: false,
             names: FxHashMap::default(),
             levels: FxHashMap::default(),
             exprs: FxHashMap::default(),
@@ -5746,6 +5775,9 @@ impl Dec {
         mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
     ) {
         self.fresh = 0;
+        self.fresh_limit = None;
+        self.collect_limit = None;
+        self.allow_foreign_fvars = false;
         if !lctx.as_obj().ptr_eq(self.lctx.as_obj()) {
             self.lctx_epoch = self.lctx_epoch.wrapping_add(1);
             if self.lctx_epoch == 0 {
@@ -5848,7 +5880,19 @@ impl Dec {
                 return Some(c);
             }
         }
-        let d = self.fvar_decl(st, k)?;
+        let Some(d) = self.fvar_decl(st, k) else {
+            if self.allow_foreign_fvars {
+                return Some(std::rc::Rc::new(FVarClosure {
+                    decl: 0,
+                    version: 0,
+                    mvars: Vec::new(),
+                    levels: Vec::new(),
+                    fvars: vec![k as u32],
+                    children: Vec::new(),
+                }));
+            }
+            return None;
+        };
         let decl = self.fvar_decl_objs.get(k)?.as_ref()?.addr();
         let mut mvars = Vec::new();
         let mut levels = Vec::new();
@@ -6428,7 +6472,7 @@ impl Dec {
         }
         self.roots.push(fv.clone());
         let n = self.name(st, fv);
-        if !self.fvar_names.contains_key(&n) {
+        if !self.fvar_names.contains_key(&n) && !self.allow_foreign_fvars {
             let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(fv);
             self.lctx.fvar_id_to_decl().find(id)?;
         }

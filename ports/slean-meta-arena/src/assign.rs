@@ -8,7 +8,7 @@
 use crate::Checker;
 use crate::ctx::FOREIGN_FVAR;
 use crate::defeq::{
-    LB, check_point, implicit_config, infer_type_config, instances_config, is_def_eq_args,
+    LB, check_point, implicit_config_traced, infer_type_config, instances_config, is_def_eq_args,
     is_expr_def_eq_aux,
 };
 use crate::{ArenaCtx, beta_rev, decline, inst};
@@ -865,7 +865,7 @@ fn check_types_and_assign<C: ArenaCtx>(
     let mty = d.ty;
     let vty = crate::infer::infer_type(chk, v)?;
     let ok = if flags.respect_transparency_types && flags.respect_transparency {
-        let cfg = implicit_config(chk.ctx.config());
+        let cfg = implicit_config_traced(chk);
         C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, mty, vty))?
     } else {
         let cfg = infer_type_config(chk.ctx.config());
@@ -921,7 +921,7 @@ fn check_types_for_instance_typed<C: ArenaCtx>(
     }
     let flags = chk.ctx.flags();
     let higher = if flags.respect_transparency_types && flags.respect_transparency {
-        implicit_config(chk.ctx.config())
+        implicit_config_traced(chk)
     } else {
         infer_type_config(chk.ctx.config())
     };
@@ -1140,6 +1140,33 @@ fn process_const_approx<C: ArenaCtx>(
 
 /// `processAssignment mvarApp v`: `mvarApp`'s head an unassigned metavariable.
 pub(crate) fn process_assignment<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    mvar_app: ExprId,
+    v: ExprId,
+) -> R<bool> {
+    let tracing = C::defeq_tracing(chk);
+    if tracing {
+        C::defeq_trace_push(
+            chk,
+            crate::trace::DefEqTraceEvent::AssignEnter {
+                lhs: mvar_app,
+                rhs: v,
+            },
+        );
+    }
+    let res = process_assignment_inner(chk, mvar_app, v);
+    if tracing {
+        let outcome = match &res {
+            Ok(true) => crate::synth::SynthTraceOutcome::Ok,
+            Ok(false) => crate::synth::SynthTraceOutcome::Fail,
+            Err(_) => crate::synth::SynthTraceOutcome::Stuck,
+        };
+        C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::AssignExit { outcome });
+    }
+    res
+}
+
+fn process_assignment_inner<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     mvar_app: ExprId,
     v: ExprId,

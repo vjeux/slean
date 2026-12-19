@@ -17,19 +17,6 @@ crate::static_name! {
     N_EXPONENTIATION_THRESHOLD = "exponentiation.threshold";
 }
 
-/// Whether Lean's search answers and the native engine's answer is compared with it
-/// (`SLEAN_DEBUG=synth-shadow`), read once.
-pub(crate) fn shadow_enabled() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| slean_base::debug("synth-shadow"))
-}
-
-/// Whether the differing samples carry the engine's steps (`SLEAN_DEBUG=synth-shadow-steps`).
-fn steps_enabled() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| slean_base::debug("synth-shadow-steps"))
-}
-
 /// Heartbeats charged per term the native search makes (spec 001 FR5's heuristic): Lean's search
 /// allocates about 9 heartbeats per term the native one makes (Mathlib's Order/Field/Basic: 6.1M
 /// heartbeats, 690K terms), and charging less than half of it keeps a search's count below Lean's
@@ -51,8 +38,23 @@ crate::static_name! {
     TR_UNUSED_ARGS = "Meta.synthInstance.unusedArgs";
     TR_RESUME = "Meta.synthInstance.resume";
     TR_IS_DEF_EQ = "Meta.isDefEq";
+    TR_IS_DEF_EQ_ON_FAILURE = "Meta.isDefEq.onFailure";
+    TR_IS_DEF_EQ_DELTA = "Meta.isDefEq.delta";
+    TR_IS_DEF_EQ_UNFOLD_L = "Meta.isDefEq.delta.unfoldLeft";
+    TR_IS_DEF_EQ_UNFOLD_R = "Meta.isDefEq.delta.unfoldRight";
+    TR_IS_DEF_EQ_UNFOLD_LR = "Meta.isDefEq.delta.unfoldLeftRight";
+    TR_IS_DEF_EQ_ASSIGN = "Meta.isDefEq.assign";
+    TR_IS_DEF_EQ_TRANSPARENCY = "Meta.isDefEq.transparency";
+    TR_IS_DEF_EQ_STUCK = "Meta.isDefEq.stuck";
+    TR_IS_DEF_EQ_STUCK_MVAR = "Meta.isDefEq.stuckMVar";
+    TR_IS_DEF_EQ_FO_APPROX = "Meta.isDefEq.foApprox";
+    TR_IS_DEF_EQ_CONST_APPROX = "Meta.isDefEq.constApprox";
+    TR_IS_DEF_EQ_HINT = "Meta.isDefEq.hint";
     TR_IS_LEVEL_DEF_EQ = "Meta.isLevelDefEq";
-    TR_WHNF = "Meta.whnf";
+    TR_IS_LEVEL_DEF_EQ_STEP = "Meta.isLevelDefEq.step";
+    TR_IS_LEVEL_DEF_EQ_STUCK = "Meta.isLevelDefEq.stuck";
+    TR_PRINT_TRANSPARENCY = "trace.Meta.isDefEq.printTransparency";
+    TR_PP_INSTANTIATE_MVARS = "pp.instantiateMVars";
     N_TC = "_tc";
     N_SLEAN_TR = "_slean_tr";
 }
@@ -96,8 +98,10 @@ pub(crate) struct SynthState {
     diag_instances: Vec<NameId>,
     /// Whether `trace.Meta.synthInstance*` event recording is enabled for this query.
     tracing: bool,
-    /// Recorded `trace.Meta.synthInstance*` events (empty when `!tracing`).
-    trace: Vec<slean_meta_arena::synth::SynthTraceEvent>,
+    /// Whether `trace.Meta.isDefEq*` / `trace.Meta.isLevelDefEq*` recording is enabled.
+    pub(super) defeq_tracing: bool,
+    /// Recorded chronological `SynthInstance` / `isDefEq` / `isLevelDefEq` trace events.
+    pub(super) trace: Vec<slean_meta_arena::trace::ArenaTraceEvent>,
     /// Why `check_system` stopped the search (`maxHeartbeats`, `Core.maxHeartbeats`, or cancel).
     stop: Option<SynthStop>,
 }
@@ -751,7 +755,7 @@ impl SynthHost for MetaCtx {
     ) -> usize {
         let v = &mut state(chk).trace;
         let idx = v.len();
-        v.push(ev);
+        v.push(slean_meta_arena::trace::ArenaTraceEvent::Synth(ev));
         idx
     }
 
@@ -760,32 +764,29 @@ impl SynthHost for MetaCtx {
         idx: usize,
         f: impl FnOnce(&mut slean_meta_arena::synth::SynthTraceEvent),
     ) {
-        if let Some(ev) = state(chk).trace.get_mut(idx) {
+        if let Some(slean_meta_arena::trace::ArenaTraceEvent::Synth(ev)) =
+            state(chk).trace.get_mut(idx)
+        {
             f(ev);
         }
     }
 }
 
 // ---------------------------------------------------------------------------------------------
-// The comparison (`SLEAN_DEBUG=synth-shadow`) and the counts (`SLEAN_DEBUG=synth-native-stats`).
+// Counts (`SLEAN_DEBUG=synth-native-stats`).
 
 /// Whether the questions are counted (printed at exit).
 fn stats_enabled() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| shadow_enabled() || slean_base::debug("synth-native-stats"))
+    *ON.get_or_init(|| slean_base::debug("synth-native-stats"))
 }
 
 #[derive(Default)]
 struct Counts {
-    agree: u64,
-    agree_names: u64,
-    differ: u64,
+    answered: u64,
     declined: u64,
     skipped: u64,
-    obj_ns: u64,
-    native_ns: u64,
     decline_reasons: FxHashMap<String, u64>,
-    samples: Vec<String>,
     /// The most steps a native search took.
     max_steps: u64,
 }
@@ -803,30 +804,14 @@ fn with_counts(f: impl FnOnce(&mut Counts)) {
             let Some(c) = g.as_ref() else {
                 return;
             };
-            if shadow_enabled() {
-                eprintln!(
-                    "synth-shadow: agree {} (names too {}), differ {}, declined {}, skipped {}; obj {:.1} ms, native {:.1} ms (agreeing)",
-                    c.agree,
-                    c.agree_names,
-                    c.differ,
-                    c.declined,
-                    c.skipped,
-                    c.obj_ns as f64 / 1e6,
-                    c.native_ns as f64 / 1e6
-                );
-            } else {
-                eprintln!(
-                    "synth-native: answered {}, declined {}, skipped {} (at most {} steps)",
-                    c.agree, c.declined, c.skipped, c.max_steps
-                );
-            }
+            eprintln!(
+                "synth-native: answered {}, declined {}, skipped {} (at most {} steps)",
+                c.answered, c.declined, c.skipped, c.max_steps
+            );
             let mut rs: Vec<_> = c.decline_reasons.iter().collect();
             rs.sort_by(|a, b| b.1.cmp(a.1));
             for (r, n) in rs.iter().take(15) {
-                eprintln!("synth-shadow declined {n}: {r}");
-            }
-            for s in &c.samples {
-                eprintln!("synth-shadow sample: {s}");
+                eprintln!("synth-native declined {n}: {r}");
             }
         })
     });
@@ -834,36 +819,21 @@ fn with_counts(f: impl FnOnce(&mut Counts)) {
     f(g.get_or_insert_with(Counts::default))
 }
 
-/// Answers the question `SynthInstance.main ty maxResultSize` with the native engine, from the
-/// metavariable context and name generator it starts from (`Want::Promote`: `None` where it
-/// declines), or compares its answer with Lean's (`Want::Answer`, `Want::Stuck`: the shadow).
+/// Answers `SynthInstance.main ty maxResultSize` natively on `slean-meta-arena::synth`
+/// (spec 023 FR36, FR39, FR83; spec 006 FR11 — the old Obj search engine is deleted).
 pub(crate) fn native_main(
     m: &mut MetaM<'_>,
     lean_key: &lean_types::lean::meta::basic::SynthInstanceCacheKey,
-    pre: Option<(
-        crate::meta::synth_instance::cache::Cache,
-        lean_types::lean::environment::LeanEnvironment,
-        Box<meta_tiers::MetaTiers>,
-    )>,
     key_ty: &Expr,
     ty: &Expr,
     max_result_size: usize,
     before: lean_types::lean::metavar_context::MetavarContext,
     ngen_before: lean_types::init::meta_types::NameGenerator,
-    want: Want<'_>,
-    obj_ns: u64,
-) -> crate::meta::imports::MetaResult<Option<Native>> {
+) -> crate::meta::imports::MetaResult<Native> {
     use lean_types::init::meta_types::NameGeneratorApi as _;
-    use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
-    use lean_types::lean::meta::basic::ContextApi as _;
     use lean_types::lean::metavar_context::LocalInstanceApi as _;
     use lean_types::lean::metavar_context::MetavarContextApi as _;
-    // Traces (of the resolution or of anything it runs: `isDefEq`, `synthPending`, ...) and
-    // diagnostics are the Obj engine's own (the native one has none), and so is a search under a
-    // heartbeat limit below Lean's default (its message where Lean's search stops: spec 023 FR39).
     let opts = synth_options(&m.inner().options());
-    // Whether this question's Meta state is the one the kept nested answers were kept with
-    // ([`SynthMemo::marker`]).
     let same_meta = {
         use slean_rt::containers::PersistentHashMapExt as _;
         let marker = SYNTH_MEMO.with(|c| c.borrow().as_ref().and_then(|t| t.marker.clone()));
@@ -873,7 +843,7 @@ pub(crate) fn native_main(
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
         m.inner().ctx().to_cold().cancel_tk_q().get().cloned()
     };
-    let (synth_tracing, other_tracing) = {
+    let (synth_tracing, defeq_tracing) = {
         use crate::core::rt::trace::is_tracing_enabled_for;
         use lean_types::lean::data::options::OptionsApi as _;
         if !m.inner().options().has_trace() {
@@ -887,23 +857,27 @@ pub(crate) fn native_main(
                 || is_tracing_enabled_for(m.inner(), TR_NEW_ANSWER.get())
                 || is_tracing_enabled_for(m.inner(), TR_UNUSED_ARGS.get())
                 || is_tracing_enabled_for(m.inner(), TR_RESUME.get());
-            let other_tr = is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ.get())
+            let defeq_tr = is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ.get())
+                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_ON_FAILURE.get())
+                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_DELTA.get())
+                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_UNFOLD_L.get())
+                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_UNFOLD_R.get())
+                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_UNFOLD_LR.get())
+                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_ASSIGN.get())
+                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_TRANSPARENCY.get())
+                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_STUCK.get())
+                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_STUCK_MVAR.get())
+                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_FO_APPROX.get())
+                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_CONST_APPROX.get())
+                || is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_HINT.get())
                 || is_tracing_enabled_for(m.inner(), TR_IS_LEVEL_DEF_EQ.get())
-                || is_tracing_enabled_for(m.inner(), TR_WHNF.get());
-            (synth_tr, other_tr)
+                || is_tracing_enabled_for(m.inner(), TR_IS_LEVEL_DEF_EQ_STEP.get())
+                || is_tracing_enabled_for(m.inner(), TR_IS_LEVEL_DEF_EQ_STUCK.get());
+            (synth_tr, defeq_tr)
         }
     };
     let diag_on = m.inner().is_diagnostics_enabled();
-    if other_tracing {
-        with_counts(|c| c.skipped += 1);
-        return Ok(None);
-    }
-    let custom = m.context().custom_can_unfold_predicate_q().get().is_some();
-    // A resolution a closure the native simp runs asks for: the engine's session is in use.
-    if custom || simp_native::foreign::in_closure() {
-        with_counts(|c| c.skipped += 1);
-        return Ok(None);
-    }
+    let in_simp_closure = simp_native::foreign::in_closure();
     let ngen_after = m.inner().with_state(|s| s.ngen().idx().clone());
     let globals = crate::meta::imports::get_global_instances_index(m.inner_mut())?;
     let erased = crate::meta::imports::get_erased_instances(m.inner_mut())?;
@@ -922,15 +896,9 @@ pub(crate) fn native_main(
     let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
     let mut ctx = new_meta_ctx(m);
     let lctx = m.lctx().clone();
-    // Meta's resolution cache as the question finds it, for its nested queries.
-    // The shadow's native search sees Meta's cache as Lean's search found it (`pre`).
-    let mut lean_tiers = LeanTiers::of(m, lean_key.clone());
+    let lean_tiers = LeanTiers::of(m, lean_key.clone());
     // spec 001 DEC-9: promoted runs skip MetaTiers (which only mirrors Obj inferType/funInfo
     // caches to reproduce exact `Core.ngen` counts).
-    if let Some((transient, env, _meta)) = pre {
-        lean_tiers.transient = transient;
-        lean_tiers.env = env;
-    }
     ctx.meta_tiers = None;
     let local_insts: Vec<(Name, Expr)> = m
         .local_instances()
@@ -959,6 +927,7 @@ pub(crate) fn native_main(
         diag: diag_on,
         diag_instances: Vec::new(),
         tracing: synth_tracing,
+        defeq_tracing,
         trace: Vec::new(),
         stop: None,
     }));
@@ -968,22 +937,26 @@ pub(crate) fn native_main(
             .map(|c| c.into_obj())
     };
     enum Out {
-        Agree(bool, u64),
-        Differ(String),
+        Answered,
         Declined(String),
         Skipped,
     }
     // The arena and the decoder's records, shared with the isDefEq shadow on this thread.
-    let mut persist = PERSIST
-        .with(|p| p.borrow_mut().take())
-        .unwrap_or_else(|| Persist {
-            arena: Default::default(),
-            dec: Dec::new(lctx.clone()),
-            session: None,
-            imported: Default::default(),
-            spare: Vec::new(),
-            kept: None,
-        });
+    // When called re-entrantly from a Lean closure inside native `simp` (`in_simp_closure`),
+    // `PERSIST` is held by the outer `simp` session, so run on a fresh temporary `Persist`.
+    let mut persist = if in_simp_closure {
+        None
+    } else {
+        PERSIST.with(|p| p.try_borrow_mut().ok().and_then(|mut g| g.take()))
+    }
+    .unwrap_or_else(|| Persist {
+        arena: Default::default(),
+        dec: Dec::new(lctx.clone()),
+        session: None,
+        imported: Default::default(),
+        spare: Vec::new(),
+        kept: None,
+    });
     let Persist {
         arena,
         dec: pdec,
@@ -1000,8 +973,9 @@ pub(crate) fn native_main(
     let mut native_ngen: Option<u64> = None;
     let mut too_big = false;
     let mut diag_names: Vec<Name> = Vec::new();
-    let mut trace_out: Vec<EncodedSynthTrace> = Vec::new();
+    let mut trace_out: Vec<EncodedArenaTrace> = Vec::new();
     let mut trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64)> = Vec::new();
+    let mut trace_lmvars: Vec<lean_types::lean::level::LevelMVarId> = Vec::new();
     let mut reads = 0u8;
     // What the native answer leaves in Meta's resolution cache, and the options its entries read.
     let mut lean_out: Option<Box<LeanTiers>> = None;
@@ -1029,6 +1003,7 @@ pub(crate) fn native_main(
             *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
             let out = (|| {
                 dec.begin(lctx.clone(), Some(before.clone()));
+                dec.allow_foreign_fvars = true;
                 let Some(tid) = dec.expr(&mut chk.st, ty.as_obj()) else {
                     return Out::Skipped;
                 };
@@ -1045,9 +1020,8 @@ pub(crate) fn native_main(
                 }
                 let mut roots = vec![tid];
                 roots.extend(li.iter().map(|&(_, f)| f));
-                dec.collect_limit = Some(COLLECT_MAX);
-                let collected = dec.collect(&mut chk.st, &roots);
                 dec.collect_limit = None;
+                let collected = dec.collect(&mut chk.st, &roots);
                 if collected.is_none() {
                     return Out::Skipped;
                 }
@@ -1127,10 +1101,13 @@ pub(crate) fn native_main(
                 };
                 chk.ctx.arena.mvar_counter = before.mvar_counter().to_u64().unwrap_or(0);
                 // What earlier questions on this arena decoded of the instance tree.
-                let mut memo = SYNTH_MEMO
-                    .with(|m| m.borrow_mut().take())
-                    .filter(|_| kept)
-                    .unwrap_or_default();
+                let mut memo = if in_simp_closure {
+                    None
+                } else {
+                    SYNTH_MEMO.with(|m| m.try_borrow_mut().ok().and_then(|mut g| g.take()))
+                }
+                .filter(|_| kept)
+                .unwrap_or_default();
                 let erased = state(chk).erased.clone();
                 let stamp = nested_stamp(chk, opts.canon);
                 memo.refresh(&erased, stamp, same_meta);
@@ -1143,144 +1120,37 @@ pub(crate) fn native_main(
                     s.tree = Some(tree);
                 }
                 state(chk).terms = chk.st.num_local_exprs();
-                // Timed (and traced, with `synth-shadow-steps`) for the shadow only.
-                let shadowing = !matches!(want, Want::Promote);
-                let debug = shadowing && steps_enabled();
-                let t0 = shadowing.then(std::time::Instant::now);
                 // The decoder, lent to the engine's lookups in Meta's cache ([`lean_cache_find`]).
                 if let Some(l) = state(chk).lean.as_mut() {
                     l.dec = Some(std::mem::replace(dec, Dec::new(lctx.clone())));
                 }
-                let (r, steps) = if debug {
-                    slean_meta_arena::with_trace(300, || {
-                        slean_meta_arena::synth::main_cached(chk, kid, tid, max_result_size)
-                    })
-                } else {
-                    (
-                        slean_meta_arena::synth::main_cached(chk, kid, tid, max_result_size),
-                        Vec::new(),
-                    )
-                };
+                let r = slean_meta_arena::synth::main_cached(chk, kid, tid, max_result_size);
                 if let Some(d) = state(chk).lean.as_mut().and_then(|l| l.dec.take()) {
                     *dec = d;
                 }
-                let steps = steps.join("\n    ");
-                let native_ns = t0.map_or(0, |t| t.elapsed().as_nanos() as u64);
-                // not a Lean exception: the native engine's.
                 let r = match r {
                     Ok(r) => r,
                     Err(e) => {
                         if slean_meta_arena::is_stuck(&e) {
-                            match want {
-                                Want::Promote => {
-                                    promoted_stuck = true;
-                                    native_ngen = Some(chk.ctx.arena.ngen.idx);
-                                    return Out::Agree(true, native_ns);
-                                }
-                                Want::Stuck => return Out::Agree(true, native_ns),
-                                Want::Answer(_) => {}
-                            }
+                            promoted_stuck = true;
+                            native_ngen = Some(chk.ctx.arena.ngen.idx);
+                            return Out::Answered;
                         }
-                        if matches!(want, Want::Promote)
-                            && let Some(stop) = state(chk).stop
-                        {
+                        if let Some(stop) = state(chk).stop {
                             promoted_stop = Some(stop);
                             native_ngen = Some(chk.ctx.arena.ngen.idx);
-                            return Out::Agree(true, native_ns);
-                        }
-                        if debug {
-                            eprintln!(
-                                "synth-declined: {} for {}\n    {}",
-                                e.msg,
-                                clip(chk.pp(tid)),
-                                steps
-                            );
+                            return Out::Answered;
                         }
                         return Out::Declined(e.msg.clone());
                     }
                 };
-                let result = match want {
-                    Want::Answer(result) => result,
-                    Want::Stuck => {
-                        return Out::Differ(format!(
-                            "{} | LEAN isDefEqStuck | NATIVE answered",
-                            clip(chk.pp(tid))
-                        ));
-                    }
-                    Want::Promote => {
-                        // The native answer, encoded while the free variables are lent.
-                        let Some(enc) = encode_result(chk, Some(&*dec), &r) else {
-                            return Out::Declined("encode: the answer".to_string());
-                        };
-                        promoted = Some(enc);
-                        native_ngen = Some(chk.ctx.arena.ngen.idx);
-                        return Out::Agree(true, native_ns);
-                    }
+                // The native answer, encoded while the free variables are lent.
+                let Some(enc) = encode_result(chk, Some(&*dec), &r) else {
+                    return Out::Declined("encode: the answer".to_string());
                 };
-                if moved {
-                    // The decoder's tables back before decoding Lean's answer.
-                    dec.fvar_objs = std::mem::take(&mut chk.ctx.fvar_objs);
-                    dec.kv_objs = std::mem::take(&mut chk.ctx.kv_objs);
-                    dec.fvar_decls = std::mem::take(&mut chk.ctx.fvars);
-                    dec.fvar_decls.truncate(dec.fvar_objs.len());
-                    moved = false;
-                }
-                let names_agree = Some(chk.ctx.arena.ngen.idx) == ngen_after.to_u64();
-                match (result, r) {
-                    (None, None) => Out::Agree(names_agree, native_ns),
-                    (Some(want), Some(got)) => {
-                        let want_expr = dec.expr(&mut chk.st, want.expr().as_obj());
-                        let want_params: Vec<NameId> = want
-                            .param_names()
-                            .iter()
-                            .map(|n| chk.ctx.name_id(&mut chk.st, n))
-                            .collect();
-                        let want_num = want.mvars().len();
-                        let ok = want_expr == Some(got.expr)
-                            && want_params == got.param_names
-                            && want_num == got.num_mvars;
-                        if ok {
-                            Out::Agree(names_agree, native_ns)
-                        } else {
-                            let diff = want_expr.map_or(String::new(), |w| {
-                                let (x, y) = first_diff(chk, w, got.expr);
-                                // Binders that differ only in their binder information print alike.
-                                let bi = |e: ExprId| match chk.st.expr_view(e) {
-                                    TExprView::Lam(_, _, _, b) | TExprView::Pi(_, _, _, b) => {
-                                        format!(" [{b:?}]")
-                                    }
-                                    _ => String::new(),
-                                };
-                                format!(
-                                    " | FIRST DIFF lean {}{} vs native {}{}",
-                                    clip(chk.pp(x)),
-                                    bi(x),
-                                    clip(chk.pp(y)),
-                                    bi(y)
-                                )
-                            });
-                            Out::Differ(format!(
-                                "{} | LEAN {} | NATIVE {}{diff}{}{}",
-                                clip(chk.pp(tid)),
-                                want_expr.map_or("?".to_string(), |e| clip(chk.pp(e))),
-                                clip(chk.pp(got.expr)),
-                                if debug { "\n    " } else { "" },
-                                steps
-                            ))
-                        }
-                    }
-                    (Some(_), None) => Out::Differ(format!(
-                        "{} | LEAN some | NATIVE none{}{}",
-                        clip(chk.pp(tid)),
-                        if debug { "\n    " } else { "" },
-                        steps
-                    )),
-                    (None, Some(got)) => Out::Differ(format!(
-                        "{} | LEAN none | NATIVE {}",
-                        clip(chk.pp(tid)),
-                        clip(chk.pp(got.expr))
-                    )),
-                }
+                promoted = Some(enc);
+                native_ngen = Some(chk.ctx.arena.ngen.idx);
+                Out::Answered
             })();
             *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
             if moved {
@@ -1296,11 +1166,7 @@ pub(crate) fn native_main(
                 with_counts(|c| c.max_steps = c.max_steps.max(steps));
                 (
                     std::mem::take(&mut s.diag_instances),
-                    if matches!(want, Want::Promote) {
-                        std::mem::take(&mut s.trace)
-                    } else {
-                        Vec::new()
-                    },
+                    std::mem::take(&mut s.trace),
                 )
             } else {
                 (Vec::new(), Vec::new())
@@ -1318,7 +1184,7 @@ pub(crate) fn native_main(
                     chk.ctx.fvar_objs = std::mem::take(&mut dec.fvar_objs);
                     chk.ctx.kv_objs = std::mem::take(&mut dec.kv_objs);
                 }
-                trace_out = encode_synth_trace(chk, Some(&*dec), &trace_evs);
+                trace_out = encode_arena_trace(chk, Some(&*dec), &trace_evs);
                 trace_mvars = chk
                     .ctx
                     .arena
@@ -1332,6 +1198,18 @@ pub(crate) fn native_main(
                         _ => None,
                     })
                     .collect();
+                trace_lmvars = chk
+                    .ctx
+                    .arena
+                    .all_lmvars()
+                    .iter()
+                    .filter_map(|d| match chk.st.level_view(d.level) {
+                        TLevelView::MVar(n) => Some(lean_types::lean::level::LevelMVarId::mk(
+                            chk.ctx.name_obj(&chk.st, n),
+                        )),
+                        _ => None,
+                    })
+                    .collect();
                 if had_moved {
                     dec.fvar_objs = std::mem::take(&mut chk.ctx.fvar_objs);
                     dec.kv_objs = std::mem::take(&mut chk.ctx.kv_objs);
@@ -1340,9 +1218,7 @@ pub(crate) fn native_main(
             if ran {
                 *session = Some(GlueSession::take(chk));
             }
-            // A declined question's nested answers go: Lean answers it, its own nested queries filling
-            // its cache. Only a question the engine answered leaves its answers to later ones.
-            let answered = matches!(out, Out::Agree(..) | Out::Differ(..));
+            let answered = matches!(out, Out::Answered);
             lean_out = chk.ctx.synth.as_mut().and_then(|s| s.lean.take());
             meta_out = chk.ctx.meta_tiers.take();
             if let Some(s) = chk.ctx.synth.as_mut() {
@@ -1354,43 +1230,29 @@ pub(crate) fn native_main(
                 }
             }
             if let Some(mut t) = chk.ctx.synth.as_mut().and_then(|s| s.tree.take()) {
-                // The answer goes into Meta's resolution cache under `lean_key`.
                 if answered {
                     t.memo.marker = Some(lean_key.clone());
                 }
-                SYNTH_MEMO.with(|m| *m.borrow_mut() = Some(t.memo));
+                if !in_simp_closure {
+                    let _ = SYNTH_MEMO.with(|m| m.try_borrow_mut().map(|mut g| *g = Some(t.memo)));
+                }
             }
             too_big =
                 chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
             out
         },
     );
-    if !too_big {
-        PERSIST.with(|p| *p.borrow_mut() = Some(persist));
+    if !too_big && !in_simp_closure {
+        let _ = PERSIST.with(|p| p.try_borrow_mut().map(|mut g| *g = Some(persist)));
     }
     with_counts(|c| match out {
-        Out::Agree(names, native_ns) => {
-            c.agree += 1;
-            if names {
-                c.agree_names += 1;
-            }
-            c.obj_ns += obj_ns;
-            c.native_ns += native_ns;
-        }
-        Out::Differ(s) => {
-            c.differ += 1;
-            if c.samples.len() < 20 {
-                c.samples.push(s);
-            }
-        }
+        Out::Answered => c.answered += 1,
         Out::Declined(why) => {
             c.declined += 1;
             *c.decline_reasons.entry(why).or_insert(0) += 1;
         }
         Out::Skipped => c.skipped += 1,
     });
-    // What Lean's search records of what it reads (its cache entry's dependencies), recorded for the
-    // native one, which reads them without recording.
     if promoted.is_some() || promoted_stuck {
         record_search_deps(m.inner_mut(), reads)?;
         for name in diag_names {
@@ -1414,14 +1276,13 @@ pub(crate) fn native_main(
                     lean_obj::Nat::small(0),
                 );
             }
+            for id in trace_lmvars {
+                trace_mctx =
+                    crate::data::vocab::metavar_context::add_level_mvar_decl(trace_mctx, id);
+            }
             let mut idx = 0;
-            m.with_mctx(trace_mctx, |m| replay_synth_trace(m, &trace_out, &mut idx))?;
+            m.with_mctx(trace_mctx, |m| replay_arena_trace(m, &trace_out, &mut idx))?;
         }
-    }
-    // The entries the native search's nested queries leave in Meta's resolution cache, as Lean's
-    // search leaves them (also when it ends stuck: the entries stay), and the options the entries it
-    // used read.
-    if promoted.is_some() || promoted_stuck {
         if let Some(l) = lean_out {
             l.flush(m)?;
         }
@@ -1429,9 +1290,6 @@ pub(crate) fn native_main(
             t.flush(m);
         }
     }
-    // The native answer stands for Lean's: its generator continues past the names the engine took.
-    // A search that ends stuck too: Lean's took its names before it threw, and `synthPendingImp`
-    // catches the exception without restoring the generator.
     if let Some(idx) = native_ngen
         && idx > ngen_after.to_u64().unwrap_or(0)
     {
@@ -1441,12 +1299,12 @@ pub(crate) fn native_main(
         });
     }
     if let Some(stop) = promoted_stop {
-        return Ok(Some(Native::Stop(stop)));
+        return Ok(Native::Stop(stop));
     }
     if promoted_stuck {
-        return Ok(Some(Native::Stuck));
+        return Ok(Native::Stuck);
     }
-    Ok(promoted.map(Native::Answer))
+    Ok(Native::Answer(promoted.flatten()))
 }
 
 /// Lean's universe level for `l` (the inverse of the decoding: names as Lean's).
@@ -1508,35 +1366,6 @@ fn encode_head(chk: &slean_meta_arena::Checker<'_, MetaCtx>, f: ExprId) -> Optio
         }
         _ => None,
     }
-}
-
-/// The first subterms where `a` and `b` differ (walking both in parallel), for the report.
-fn first_diff(
-    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
-    a: ExprId,
-    b: ExprId,
-) -> (ExprId, ExprId) {
-    use TExprView as V;
-    let children = |e: ExprId| -> Vec<ExprId> {
-        match chk.st.expr_view(e) {
-            V::App(f, x) => vec![f, x],
-            V::Lam(_, d, x, _) | V::Pi(_, d, x, _) => vec![d, x],
-            V::Let(_, t, v, x, _) => vec![t, v, x],
-            V::MData(_, x) | V::Proj(_, _, x) => vec![x],
-            _ => Vec::new(),
-        }
-    };
-    let same_shape = std::mem::discriminant(&chk.st.expr_view(a))
-        == std::mem::discriminant(&chk.st.expr_view(b));
-    let (ca, cb) = (children(a), children(b));
-    if same_shape && !ca.is_empty() && ca.len() == cb.len() {
-        for (x, y) in ca.into_iter().zip(cb) {
-            if x != y {
-                return first_diff(chk, x, y);
-            }
-        }
-    }
-    (a, b)
 }
 
 /// Lean's expression for `e`: names, levels and decoded free variables and metavariables as
@@ -1645,15 +1474,6 @@ fn encode_result(
             expr,
         ),
     ))
-}
-
-/// What Lean's search gave on a question the shadow runs, or `Promote`: the native answer stands
-/// (Lean's search runs only where the engine declines).
-pub(crate) enum Want<'a> {
-    Answer(&'a Option<lean_types::lean::meta::basic::AbstractMVarsResult>),
-    /// Lean's search threw `isDefEqStuck`.
-    Stuck,
-    Promote,
 }
 
 /// Runtime stop condition hit inside native `SynthInstance.checkSystem` (spec 023 FR39).
@@ -1887,6 +1707,7 @@ pub(super) fn with_base_synth<R>(
         diag: false,
         diag_instances: Vec::new(),
         tracing: false,
+        defeq_tracing: false,
         trace: Vec::new(),
         stop: None,
     }));
@@ -2151,6 +1972,7 @@ fn resolution_in<T>(
             diag: false,
             diag_instances: Vec::new(),
             tracing: false,
+            defeq_tracing: false,
             trace: Vec::new(),
             stop: None,
         }));
@@ -2727,9 +2549,11 @@ impl<T> Missed<T> {
 }
 
 // ---------------------------------------------------------------------------------------------
-// `trace.Meta.synthInstance*` encoding and replay into `MetaM` (spec 023 FR36).
+// Unified `trace.Meta.{synthInstance,isDefEq,isLevelDefEq}*` encoding and replay into `MetaM`
+// (spec 023 FR36, FR79).
 
-enum EncodedSynthTrace {
+enum EncodedArenaTrace {
+    // --- SynthInstance ---
     Instances(Vec<Expr>),
     SubgoalEnter {
         key: Expr,
@@ -2779,6 +2603,99 @@ enum EncodedSynthTrace {
         size: usize,
     },
     ResumeExit,
+    // --- isDefEq ---
+    DefEqEnter {
+        t: Expr,
+        s: Expr,
+        transparency: slean_meta_arena::Transparency,
+    },
+    DefEqExit {
+        outcome: slean_meta_arena::synth::SynthTraceOutcome,
+    },
+    OnFailureEnter {
+        t: Expr,
+        s: Expr,
+    },
+    OnFailureExit {
+        outcome: slean_meta_arena::synth::SynthTraceOutcome,
+    },
+    DeltaEnter {
+        t: Expr,
+        s: Expr,
+    },
+    DeltaExit {
+        outcome: slean_meta_arena::synth::SynthTraceOutcome,
+    },
+    DeltaUnfold {
+        kind: slean_meta_arena::trace::DeltaUnfoldKind,
+        name: Name,
+    },
+    AssignEnter {
+        lhs: Expr,
+        rhs: Expr,
+    },
+    AssignExit {
+        outcome: slean_meta_arena::synth::SynthTraceOutcome,
+    },
+    TransparencyBump {
+        from: slean_meta_arena::Transparency,
+    },
+    MVarPair {
+        t: Expr,
+        t_assign: bool,
+        s: Expr,
+        s_assign: bool,
+    },
+    DefEqStuck {
+        t: Expr,
+        s: Expr,
+    },
+    StuckMVar {
+        mvar: Expr,
+        ty: Expr,
+    },
+    FoApprox {
+        mvar: Expr,
+        args: Vec<Expr>,
+        val: Expr,
+    },
+    ConstApprox {
+        mvar: Expr,
+        args: Vec<Expr>,
+        val: Expr,
+    },
+    HintQuery {
+        t: Expr,
+        s: Expr,
+    },
+    HintCandEnter {
+        name: Name,
+        t: Expr,
+        s: Expr,
+    },
+    HintSucceeded {
+        name: Name,
+    },
+    HintCandExit {
+        ok: bool,
+    },
+    // --- isLevelDefEq ---
+    LevelEnter {
+        lhs: lean_types::lean::level::Level,
+        rhs: lean_types::lean::level::Level,
+    },
+    LevelExit {
+        ok: Option<bool>,
+    },
+    LevelStep {
+        prefix: &'static str,
+        lhs: lean_types::lean::level::Level,
+        rhs: lean_types::lean::level::Level,
+    },
+    LevelStuck {
+        lhs: lean_types::lean::level::Level,
+        rhs: lean_types::lean::level::Level,
+    },
 }
 
 fn trace_fvar_id(i: u32) -> lean_types::lean::expr::FVarId {
@@ -2882,108 +2799,218 @@ fn encode_trace_expr(
     r
 }
 
-fn encode_synth_trace(
+fn transparency_str(t: slean_meta_arena::Transparency) -> &'static str {
+    match t {
+        slean_meta_arena::Transparency::All => "all",
+        slean_meta_arena::Transparency::Default => "default",
+        slean_meta_arena::Transparency::Reducible => "reducible",
+        slean_meta_arena::Transparency::Instances => "instances",
+        slean_meta_arena::Transparency::Implicit => "implicit",
+        slean_meta_arena::Transparency::None => "none",
+    }
+}
+
+fn encode_arena_trace(
     chk: &slean_meta_arena::Checker<'_, MetaCtx>,
     dec: Option<&Dec>,
-    evs: &[slean_meta_arena::synth::SynthTraceEvent],
-) -> Vec<EncodedSynthTrace> {
+    evs: &[slean_meta_arena::trace::ArenaTraceEvent],
+) -> Vec<EncodedArenaTrace> {
+    use slean_meta_arena::level::LevelTraceEvent as L;
     use slean_meta_arena::synth::SynthTraceEvent as E;
+    use slean_meta_arena::trace::{ArenaTraceEvent as A, DefEqTraceEvent as D};
     let mut memo = FxHashMap::default();
     evs.iter()
         .map(|ev| match ev {
-            E::Instances(vs) => EncodedSynthTrace::Instances(
-                vs.iter()
-                    .map(|&e| encode_trace_expr(chk, dec, e, &mut memo))
-                    .collect(),
-            ),
-            E::SubgoalEnter { key, has_instances } => EncodedSynthTrace::SubgoalEnter {
-                key: encode_trace_expr(chk, dec, *key, &mut memo),
-                has_instances: *has_instances,
+            A::Synth(ev) => match ev {
+                E::Instances(vs) => EncodedArenaTrace::Instances(
+                    vs.iter()
+                        .map(|&e| encode_trace_expr(chk, dec, e, &mut memo))
+                        .collect(),
+                ),
+                E::SubgoalEnter { key, has_instances } => EncodedArenaTrace::SubgoalEnter {
+                    key: encode_trace_expr(chk, dec, *key, &mut memo),
+                    has_instances: *has_instances,
+                },
+                E::SubgoalExit => EncodedArenaTrace::SubgoalExit,
+                E::ApplyEnter { inst, ty } => EncodedArenaTrace::ApplyEnter {
+                    inst: encode_trace_expr(chk, dec, *inst, &mut memo),
+                    ty: encode_trace_expr(chk, dec, *ty, &mut memo),
+                },
+                E::ApplyExit { outcome } => EncodedArenaTrace::ApplyExit { outcome: *outcome },
+                E::TryResolveEnter {
+                    binders,
+                    mvar_ty,
+                    inst_ty,
+                } => EncodedArenaTrace::TryResolveEnter {
+                    binders: binders
+                        .iter()
+                        .map(|&(id, n, ty)| {
+                            (
+                                id,
+                                chk.ctx.name_obj(&chk.st, n),
+                                encode_trace_expr(chk, dec, ty, &mut memo),
+                            )
+                        })
+                        .collect(),
+                    mvar_ty: encode_trace_expr(chk, dec, *mvar_ty, &mut memo),
+                    inst_ty: encode_trace_expr(chk, dec, *inst_ty, &mut memo),
+                },
+                E::TryResolveExit { outcome } => {
+                    EncodedArenaTrace::TryResolveExit { outcome: *outcome }
+                }
+                E::SkipMVarAnswer(e) => {
+                    EncodedArenaTrace::SkipMVarAnswer(encode_trace_expr(chk, dec, *e, &mut memo))
+                }
+                E::AnswerTooBig { ty, size, max } => EncodedArenaTrace::AnswerTooBig {
+                    ty: encode_trace_expr(chk, dec, *ty, &mut memo),
+                    size: *size,
+                    max: *max,
+                },
+                E::AnswerEnter { ty } => EncodedArenaTrace::AnswerEnter {
+                    ty: encode_trace_expr(chk, dec, *ty, &mut memo),
+                },
+                E::AnswerExit => EncodedArenaTrace::AnswerExit,
+                E::NewAnswer { size, val } => EncodedArenaTrace::NewAnswer {
+                    size: *size,
+                    val: encode_trace_expr(chk, dec, *val, &mut memo),
+                },
+                E::UnusedArgs {
+                    ty,
+                    reduced,
+                    transformer,
+                } => EncodedArenaTrace::UnusedArgs {
+                    ty: encode_trace_expr(chk, dec, *ty, &mut memo),
+                    reduced: encode_trace_expr(chk, dec, *reduced, &mut memo),
+                    transformer: encode_trace_expr(chk, dec, *transformer, &mut memo),
+                },
+                E::ResumeEnter {
+                    answer_ty,
+                    subgoal_ty,
+                    goal_ty,
+                } => EncodedArenaTrace::ResumeEnter {
+                    answer_ty: encode_trace_expr(chk, dec, *answer_ty, &mut memo),
+                    subgoal_ty: encode_trace_expr(chk, dec, *subgoal_ty, &mut memo),
+                    goal_ty: encode_trace_expr(chk, dec, *goal_ty, &mut memo),
+                },
+                E::ResumeSize { size } => EncodedArenaTrace::ResumeSize { size: *size },
+                E::ResumeExit => EncodedArenaTrace::ResumeExit,
             },
-            E::SubgoalExit => EncodedSynthTrace::SubgoalExit,
-            E::ApplyEnter { inst, ty } => EncodedSynthTrace::ApplyEnter {
-                inst: encode_trace_expr(chk, dec, *inst, &mut memo),
-                ty: encode_trace_expr(chk, dec, *ty, &mut memo),
+            A::DefEq(ev) => match ev {
+                D::Enter { t, s, transparency } => EncodedArenaTrace::DefEqEnter {
+                    t: encode_trace_expr(chk, dec, *t, &mut memo),
+                    s: encode_trace_expr(chk, dec, *s, &mut memo),
+                    transparency: *transparency,
+                },
+                D::Exit { outcome } => EncodedArenaTrace::DefEqExit { outcome: *outcome },
+                D::OnFailureEnter { t, s } => EncodedArenaTrace::OnFailureEnter {
+                    t: encode_trace_expr(chk, dec, *t, &mut memo),
+                    s: encode_trace_expr(chk, dec, *s, &mut memo),
+                },
+                D::OnFailureExit { outcome } => {
+                    EncodedArenaTrace::OnFailureExit { outcome: *outcome }
+                }
+                D::DeltaEnter { t, s } => EncodedArenaTrace::DeltaEnter {
+                    t: encode_trace_expr(chk, dec, *t, &mut memo),
+                    s: encode_trace_expr(chk, dec, *s, &mut memo),
+                },
+                D::DeltaExit { outcome } => EncodedArenaTrace::DeltaExit { outcome: *outcome },
+                D::DeltaUnfold { kind, name } => EncodedArenaTrace::DeltaUnfold {
+                    kind: *kind,
+                    name: chk.ctx.name_obj(&chk.st, *name),
+                },
+                D::AssignEnter { lhs, rhs } => EncodedArenaTrace::AssignEnter {
+                    lhs: encode_trace_expr(chk, dec, *lhs, &mut memo),
+                    rhs: encode_trace_expr(chk, dec, *rhs, &mut memo),
+                },
+                D::AssignExit { outcome } => EncodedArenaTrace::AssignExit { outcome: *outcome },
+                D::TransparencyBump { from } => EncodedArenaTrace::TransparencyBump { from: *from },
+                D::MVarPair {
+                    t,
+                    t_assign,
+                    s,
+                    s_assign,
+                } => EncodedArenaTrace::MVarPair {
+                    t: encode_trace_expr(chk, dec, *t, &mut memo),
+                    t_assign: *t_assign,
+                    s: encode_trace_expr(chk, dec, *s, &mut memo),
+                    s_assign: *s_assign,
+                },
+                D::Stuck { t, s } => EncodedArenaTrace::DefEqStuck {
+                    t: encode_trace_expr(chk, dec, *t, &mut memo),
+                    s: encode_trace_expr(chk, dec, *s, &mut memo),
+                },
+                D::StuckMVar { mvar, ty } => EncodedArenaTrace::StuckMVar {
+                    mvar: encode_trace_expr(chk, dec, *mvar, &mut memo),
+                    ty: encode_trace_expr(chk, dec, *ty, &mut memo),
+                },
+                D::FoApprox { mvar, args, val } => EncodedArenaTrace::FoApprox {
+                    mvar: encode_trace_expr(chk, dec, *mvar, &mut memo),
+                    args: args
+                        .iter()
+                        .map(|&a| encode_trace_expr(chk, dec, a, &mut memo))
+                        .collect(),
+                    val: encode_trace_expr(chk, dec, *val, &mut memo),
+                },
+                D::ConstApprox { mvar, args, val } => EncodedArenaTrace::ConstApprox {
+                    mvar: encode_trace_expr(chk, dec, *mvar, &mut memo),
+                    args: args
+                        .iter()
+                        .map(|&a| encode_trace_expr(chk, dec, a, &mut memo))
+                        .collect(),
+                    val: encode_trace_expr(chk, dec, *val, &mut memo),
+                },
+                D::HintQuery { t, s } => EncodedArenaTrace::HintQuery {
+                    t: encode_trace_expr(chk, dec, *t, &mut memo),
+                    s: encode_trace_expr(chk, dec, *s, &mut memo),
+                },
+                D::HintCandEnter { name, t, s } => EncodedArenaTrace::HintCandEnter {
+                    name: chk.ctx.name_obj(&chk.st, *name),
+                    t: encode_trace_expr(chk, dec, *t, &mut memo),
+                    s: encode_trace_expr(chk, dec, *s, &mut memo),
+                },
+                D::HintSucceeded { name } => EncodedArenaTrace::HintSucceeded {
+                    name: chk.ctx.name_obj(&chk.st, *name),
+                },
+                D::HintCandExit { ok } => EncodedArenaTrace::HintCandExit { ok: *ok },
             },
-            E::ApplyExit { outcome } => EncodedSynthTrace::ApplyExit { outcome: *outcome },
-            E::TryResolveEnter {
-                binders,
-                mvar_ty,
-                inst_ty,
-            } => EncodedSynthTrace::TryResolveEnter {
-                binders: binders
-                    .iter()
-                    .map(|&(id, n, ty)| {
-                        (
-                            id,
-                            chk.ctx.name_obj(&chk.st, n),
-                            encode_trace_expr(chk, dec, ty, &mut memo),
-                        )
-                    })
-                    .collect(),
-                mvar_ty: encode_trace_expr(chk, dec, *mvar_ty, &mut memo),
-                inst_ty: encode_trace_expr(chk, dec, *inst_ty, &mut memo),
+            A::Level(ev) => match ev {
+                L::Enter { lhs, rhs } => EncodedArenaTrace::LevelEnter {
+                    lhs: encode_level(chk, *lhs),
+                    rhs: encode_level(chk, *rhs),
+                },
+                L::Exit { ok } => EncodedArenaTrace::LevelExit { ok: *ok },
+                L::Step { prefix, lhs, rhs } => EncodedArenaTrace::LevelStep {
+                    prefix,
+                    lhs: encode_level(chk, *lhs),
+                    rhs: encode_level(chk, *rhs),
+                },
+                L::Stuck { lhs, rhs } => EncodedArenaTrace::LevelStuck {
+                    lhs: encode_level(chk, *lhs),
+                    rhs: encode_level(chk, *rhs),
+                },
             },
-            E::TryResolveExit { outcome } => {
-                EncodedSynthTrace::TryResolveExit { outcome: *outcome }
-            }
-            E::SkipMVarAnswer(e) => {
-                EncodedSynthTrace::SkipMVarAnswer(encode_trace_expr(chk, dec, *e, &mut memo))
-            }
-            E::AnswerTooBig { ty, size, max } => EncodedSynthTrace::AnswerTooBig {
-                ty: encode_trace_expr(chk, dec, *ty, &mut memo),
-                size: *size,
-                max: *max,
-            },
-            E::AnswerEnter { ty } => EncodedSynthTrace::AnswerEnter {
-                ty: encode_trace_expr(chk, dec, *ty, &mut memo),
-            },
-            E::AnswerExit => EncodedSynthTrace::AnswerExit,
-            E::NewAnswer { size, val } => EncodedSynthTrace::NewAnswer {
-                size: *size,
-                val: encode_trace_expr(chk, dec, *val, &mut memo),
-            },
-            E::UnusedArgs {
-                ty,
-                reduced,
-                transformer,
-            } => EncodedSynthTrace::UnusedArgs {
-                ty: encode_trace_expr(chk, dec, *ty, &mut memo),
-                reduced: encode_trace_expr(chk, dec, *reduced, &mut memo),
-                transformer: encode_trace_expr(chk, dec, *transformer, &mut memo),
-            },
-            E::ResumeEnter {
-                answer_ty,
-                subgoal_ty,
-                goal_ty,
-            } => EncodedSynthTrace::ResumeEnter {
-                answer_ty: encode_trace_expr(chk, dec, *answer_ty, &mut memo),
-                subgoal_ty: encode_trace_expr(chk, dec, *subgoal_ty, &mut memo),
-                goal_ty: encode_trace_expr(chk, dec, *goal_ty, &mut memo),
-            },
-            E::ResumeSize { size } => EncodedSynthTrace::ResumeSize { size: *size },
-            E::ResumeExit => EncodedSynthTrace::ResumeExit,
         })
         .collect()
 }
 
-fn replay_synth_trace(
+fn replay_arena_trace(
     m: &mut MetaM<'_>,
-    evs: &[EncodedSynthTrace],
+    evs: &[EncodedArenaTrace],
     idx: &mut usize,
 ) -> crate::meta::imports::MetaResult<()> {
     use crate::core::rt::message::{self, indent_expr};
     use crate::core::rt::trace::{
-        add_trace, default_trace_result, is_tracing_enabled_for, option_trace_result,
-        with_trace_node, with_trace_node_prime,
+        TraceM as _, add_trace, bool_trace_result, default_trace_result, is_tracing_enabled_for,
+        option_trace_result, with_trace_node, with_trace_node_before, with_trace_node_prime,
     };
     use crate::core::rt::views::Format;
     use crate::m;
     use crate::meta::basic::expr_array;
+    use slean_meta_arena::synth::SynthTraceOutcome as O;
 
     while *idx < evs.len() {
         match &evs[*idx] {
-            EncodedSynthTrace::Instances(vals) => {
+            EncodedArenaTrace::Instances(vals) => {
                 *idx += 1;
                 if is_tracing_enabled_for(m.inner(), TR_INSTANCES.get()) {
                     add_trace(
@@ -2993,7 +3020,7 @@ fn replay_synth_trace(
                     )?;
                 }
             }
-            EncodedSynthTrace::SubgoalEnter { key, has_instances } => {
+            EncodedArenaTrace::SubgoalEnter { key, has_instances } => {
                 let key = key.clone();
                 let has_instances = *has_instances;
                 *idx += 1;
@@ -3001,8 +3028,8 @@ fn replay_synth_trace(
                     m,
                     TR_SYNTH.get(),
                     |m| {
-                        replay_synth_trace(m, evs, idx)?;
-                        if matches!(evs.get(*idx), Some(EncodedSynthTrace::SubgoalExit)) {
+                        replay_arena_trace(m, evs, idx)?;
+                        if matches!(evs.get(*idx), Some(EncodedArenaTrace::SubgoalExit)) {
                             *idx += 1;
                         }
                         let msg = if has_instances {
@@ -3016,7 +3043,7 @@ fn replay_synth_trace(
                     "",
                 )?;
             }
-            EncodedSynthTrace::ApplyEnter { inst, ty } => {
+            EncodedArenaTrace::ApplyEnter { inst, ty } => {
                 let inst = inst.clone();
                 let ty = ty.clone();
                 *idx += 1;
@@ -3026,27 +3053,25 @@ fn replay_synth_trace(
                     option_trace_result,
                     |_, _| Ok(m!("apply ", inst.clone(), " to ", ty.clone())),
                     |m| {
-                        replay_synth_trace(m, evs, idx)?;
+                        replay_arena_trace(m, evs, idx)?;
                         let outcome = match evs.get(*idx) {
-                            Some(EncodedSynthTrace::ApplyExit { outcome }) => {
+                            Some(EncodedArenaTrace::ApplyExit { outcome }) => {
                                 *idx += 1;
                                 *outcome
                             }
-                            _ => slean_meta_arena::synth::SynthTraceOutcome::Fail,
+                            _ => O::Fail,
                         };
                         match outcome {
-                            slean_meta_arena::synth::SynthTraceOutcome::Ok => Ok(Some(())),
-                            slean_meta_arena::synth::SynthTraceOutcome::Fail => Ok(None),
-                            slean_meta_arena::synth::SynthTraceOutcome::Stuck => {
-                                crate::meta::basic_misc::throw_is_def_eq_stuck()
-                            }
+                            O::Ok => Ok(Some(())),
+                            O::Fail => Ok(None),
+                            O::Stuck => crate::meta::basic_misc::throw_is_def_eq_stuck(),
                         }
                     },
                     true,
                     "",
                 );
             }
-            EncodedSynthTrace::TryResolveEnter {
+            EncodedArenaTrace::TryResolveEnter {
                 binders,
                 mvar_ty,
                 inst_ty,
@@ -3063,20 +3088,18 @@ fn replay_synth_trace(
                             option_trace_result,
                             |_, _| Ok(m!(mvar_ty.clone(), " ≟ ", inst_ty.clone())),
                             |m| {
-                                replay_synth_trace(m, evs, idx)?;
+                                replay_arena_trace(m, evs, idx)?;
                                 let outcome = match evs.get(*idx) {
-                                    Some(EncodedSynthTrace::TryResolveExit { outcome }) => {
+                                    Some(EncodedArenaTrace::TryResolveExit { outcome }) => {
                                         *idx += 1;
                                         *outcome
                                     }
-                                    _ => slean_meta_arena::synth::SynthTraceOutcome::Fail,
+                                    _ => O::Fail,
                                 };
                                 match outcome {
-                                    slean_meta_arena::synth::SynthTraceOutcome::Ok => Ok(Some(())),
-                                    slean_meta_arena::synth::SynthTraceOutcome::Fail => Ok(None),
-                                    slean_meta_arena::synth::SynthTraceOutcome::Stuck => {
-                                        crate::meta::basic_misc::throw_is_def_eq_stuck()
-                                    }
+                                    O::Ok => Ok(Some(())),
+                                    O::Fail => Ok(None),
+                                    O::Stuck => crate::meta::basic_misc::throw_is_def_eq_stuck(),
                                 }
                             },
                             true,
@@ -3101,7 +3124,7 @@ fn replay_synth_trace(
                     m.with_lctx(lctx, |m| run(m, idx))?;
                 }
             }
-            EncodedSynthTrace::SkipMVarAnswer(e) => {
+            EncodedArenaTrace::SkipMVarAnswer(e) => {
                 let e = e.clone();
                 *idx += 1;
                 if is_tracing_enabled_for(m.inner(), TR_SYNTH.get()) {
@@ -3112,7 +3135,7 @@ fn replay_synth_trace(
                     )?;
                 }
             }
-            EncodedSynthTrace::AnswerTooBig { ty, size, max } => {
+            EncodedArenaTrace::AnswerTooBig { ty, size, max } => {
                 let ty = ty.clone();
                 let (size, max) = (*size, *max);
                 *idx += 1;
@@ -3136,7 +3159,7 @@ fn replay_synth_trace(
                     )?;
                 }
             }
-            EncodedSynthTrace::AnswerEnter { ty } => {
+            EncodedArenaTrace::AnswerEnter { ty } => {
                 let ty = ty.clone();
                 *idx += 1;
                 with_trace_node(
@@ -3145,8 +3168,8 @@ fn replay_synth_trace(
                     default_trace_result,
                     |_, _| Ok(m!(ty.clone())),
                     |m| {
-                        replay_synth_trace(m, evs, idx)?;
-                        if matches!(evs.get(*idx), Some(EncodedSynthTrace::AnswerExit)) {
+                        replay_arena_trace(m, evs, idx)?;
+                        if matches!(evs.get(*idx), Some(EncodedArenaTrace::AnswerExit)) {
                             *idx += 1;
                         }
                         Ok(())
@@ -3155,14 +3178,14 @@ fn replay_synth_trace(
                     "",
                 )?;
             }
-            EncodedSynthTrace::NewAnswer { size, val } => {
+            EncodedArenaTrace::NewAnswer { size, val } => {
                 let (size, val) = (*size, val.clone());
                 *idx += 1;
                 if is_tracing_enabled_for(m.inner(), TR_NEW_ANSWER.get()) {
                     add_trace(m, TR_NEW_ANSWER.get(), m!("size: ", size, ", val: ", val))?;
                 }
             }
-            EncodedSynthTrace::UnusedArgs {
+            EncodedArenaTrace::UnusedArgs {
                 ty,
                 reduced,
                 transformer,
@@ -3183,7 +3206,7 @@ fn replay_synth_trace(
                     )?;
                 }
             }
-            EncodedSynthTrace::ResumeEnter {
+            EncodedArenaTrace::ResumeEnter {
                 answer_ty,
                 subgoal_ty,
                 goal_ty,
@@ -3205,8 +3228,8 @@ fn replay_synth_trace(
                         ))
                     },
                     |m| {
-                        replay_synth_trace(m, evs, idx)?;
-                        if matches!(evs.get(*idx), Some(EncodedSynthTrace::ResumeExit)) {
+                        replay_arena_trace(m, evs, idx)?;
+                        if matches!(evs.get(*idx), Some(EncodedArenaTrace::ResumeExit)) {
                             *idx += 1;
                         }
                         Ok(())
@@ -3215,18 +3238,356 @@ fn replay_synth_trace(
                     "",
                 )?;
             }
-            EncodedSynthTrace::ResumeSize { size } => {
+            EncodedArenaTrace::ResumeSize { size } => {
                 let size = *size;
                 *idx += 1;
                 if is_tracing_enabled_for(m.inner(), TR_RESUME.get()) {
                     add_trace(m, TR_RESUME.get(), m!("size: ", size))?;
                 }
             }
-            EncodedSynthTrace::SubgoalExit
-            | EncodedSynthTrace::ApplyExit { .. }
-            | EncodedSynthTrace::TryResolveExit { .. }
-            | EncodedSynthTrace::AnswerExit
-            | EncodedSynthTrace::ResumeExit => break,
+            EncodedArenaTrace::DefEqEnter { t, s, transparency } => {
+                let (t, s, tr) = (t.clone(), s.clone(), *transparency);
+                *idx += 1;
+                let _: crate::meta::imports::MetaResult<bool> = with_trace_node_before(
+                    m,
+                    TR_IS_DEF_EQ.get(),
+                    bool_trace_result,
+                    |m| {
+                        let print = crate::data::data::options::get_bool(
+                            m.options(),
+                            TR_PRINT_TRANSPARENCY.get(),
+                            false,
+                        );
+                        if print {
+                            Ok(m!(
+                                "[",
+                                transparency_str(tr),
+                                "] ",
+                                t.clone(),
+                                " =?= ",
+                                s.clone()
+                            ))
+                        } else {
+                            Ok(m!(t.clone(), " =?= ", s.clone()))
+                        }
+                    },
+                    |m| {
+                        replay_arena_trace(m, evs, idx)?;
+                        let outcome = match evs.get(*idx) {
+                            Some(EncodedArenaTrace::DefEqExit { outcome }) => {
+                                *idx += 1;
+                                *outcome
+                            }
+                            _ => O::Fail,
+                        };
+                        match outcome {
+                            O::Ok => Ok(true),
+                            O::Fail => Ok(false),
+                            O::Stuck => crate::meta::basic_misc::throw_is_def_eq_stuck(),
+                        }
+                    },
+                    true,
+                    "",
+                );
+            }
+            EncodedArenaTrace::OnFailureEnter { t, s } => {
+                let (t, s) = (t.clone(), s.clone());
+                *idx += 1;
+                let _: crate::meta::imports::MetaResult<bool> = with_trace_node_before(
+                    m,
+                    TR_IS_DEF_EQ_ON_FAILURE.get(),
+                    bool_trace_result,
+                    |_| Ok(m!(t.clone(), " =?= ", s.clone())),
+                    |m| {
+                        replay_arena_trace(m, evs, idx)?;
+                        let outcome = match evs.get(*idx) {
+                            Some(EncodedArenaTrace::OnFailureExit { outcome }) => {
+                                *idx += 1;
+                                *outcome
+                            }
+                            _ => O::Fail,
+                        };
+                        match outcome {
+                            O::Ok => Ok(true),
+                            O::Fail => Ok(false),
+                            O::Stuck => crate::meta::basic_misc::throw_is_def_eq_stuck(),
+                        }
+                    },
+                    true,
+                    "",
+                );
+            }
+            EncodedArenaTrace::DeltaEnter { t, s } => {
+                let (t, s) = (t.clone(), s.clone());
+                *idx += 1;
+                let _: crate::meta::imports::MetaResult<bool> = with_trace_node_before(
+                    m,
+                    TR_IS_DEF_EQ_DELTA.get(),
+                    bool_trace_result,
+                    |_| Ok(m!(t.clone(), " =?= ", s.clone())),
+                    |m| {
+                        replay_arena_trace(m, evs, idx)?;
+                        let outcome = match evs.get(*idx) {
+                            Some(EncodedArenaTrace::DeltaExit { outcome }) => {
+                                *idx += 1;
+                                *outcome
+                            }
+                            _ => O::Fail,
+                        };
+                        match outcome {
+                            O::Ok => Ok(true),
+                            O::Fail => Ok(false),
+                            O::Stuck => crate::meta::basic_misc::throw_is_def_eq_stuck(),
+                        }
+                    },
+                    true,
+                    "",
+                );
+            }
+            EncodedArenaTrace::DeltaUnfold { kind, name } => {
+                let (kind, name) = (*kind, name.clone());
+                *idx += 1;
+                let cls = match kind {
+                    slean_meta_arena::trace::DeltaUnfoldKind::Left => TR_IS_DEF_EQ_UNFOLD_L.get(),
+                    slean_meta_arena::trace::DeltaUnfoldKind::Right => TR_IS_DEF_EQ_UNFOLD_R.get(),
+                    slean_meta_arena::trace::DeltaUnfoldKind::LeftRight => {
+                        TR_IS_DEF_EQ_UNFOLD_LR.get()
+                    }
+                };
+                if is_tracing_enabled_for(m.inner(), cls) {
+                    add_trace(m, cls, m!(name))?;
+                }
+            }
+            EncodedArenaTrace::AssignEnter { lhs, rhs } => {
+                let (lhs, rhs) = (lhs.clone(), rhs.clone());
+                *idx += 1;
+                let _: crate::meta::imports::MetaResult<bool> = with_trace_node_before(
+                    m,
+                    TR_IS_DEF_EQ_ASSIGN.get(),
+                    bool_trace_result,
+                    |_| Ok(m!(lhs.clone(), " := ", rhs.clone())),
+                    |m| {
+                        replay_arena_trace(m, evs, idx)?;
+                        let outcome = match evs.get(*idx) {
+                            Some(EncodedArenaTrace::AssignExit { outcome }) => {
+                                *idx += 1;
+                                *outcome
+                            }
+                            _ => O::Fail,
+                        };
+                        match outcome {
+                            O::Ok => Ok(true),
+                            O::Fail => Ok(false),
+                            O::Stuck => crate::meta::basic_misc::throw_is_def_eq_stuck(),
+                        }
+                    },
+                    true,
+                    "",
+                );
+            }
+            EncodedArenaTrace::TransparencyBump { from } => {
+                let from = *from;
+                *idx += 1;
+                if is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_TRANSPARENCY.get()) {
+                    add_trace(
+                        m,
+                        TR_IS_DEF_EQ_TRANSPARENCY.get(),
+                        m!(
+                            "raising transparency ",
+                            transparency_str(from),
+                            " → implicit"
+                        ),
+                    )?;
+                }
+            }
+            EncodedArenaTrace::MVarPair {
+                t,
+                t_assign,
+                s,
+                s_assign,
+            } => {
+                let (t, ta, s, sa) = (t.clone(), *t_assign, s.clone(), *s_assign);
+                *idx += 1;
+                if is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ.get()) {
+                    let tag = |b: bool| if b { "[assignable]" } else { "[nonassignable]" };
+                    add_trace(
+                        m,
+                        TR_IS_DEF_EQ.get(),
+                        m!(t, " ", tag(ta), " =?= ", s, " ", tag(sa)),
+                    )?;
+                }
+            }
+            EncodedArenaTrace::DefEqStuck { t, s } => {
+                let (t, s) = (t.clone(), s.clone());
+                *idx += 1;
+                if is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_STUCK.get()) {
+                    add_trace(m, TR_IS_DEF_EQ_STUCK.get(), m!(t, " =?= ", s))?;
+                }
+            }
+            EncodedArenaTrace::StuckMVar { mvar, ty } => {
+                let (mv, ty) = (mvar.clone(), ty.clone());
+                *idx += 1;
+                if is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_STUCK_MVAR.get()) {
+                    add_trace(
+                        m,
+                        TR_IS_DEF_EQ_STUCK_MVAR.get(),
+                        m!("found stuck MVar ", mv, " : ", ty),
+                    )?;
+                }
+            }
+            EncodedArenaTrace::FoApprox { mvar, args, val } => {
+                let (mv, args, val) = (mvar.clone(), args.clone(), val.clone());
+                *idx += 1;
+                if is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_FO_APPROX.get()) {
+                    add_trace(
+                        m,
+                        TR_IS_DEF_EQ_FO_APPROX.get(),
+                        m!(
+                            mv,
+                            " ",
+                            message::of_array_expr(&expr_array(&args)),
+                            " := ",
+                            val
+                        ),
+                    )?;
+                }
+            }
+            EncodedArenaTrace::ConstApprox { mvar, args, val } => {
+                let (mv, args, val) = (mvar.clone(), args.clone(), val.clone());
+                *idx += 1;
+                if is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_CONST_APPROX.get()) {
+                    add_trace(
+                        m,
+                        TR_IS_DEF_EQ_CONST_APPROX.get(),
+                        m!(
+                            mv,
+                            " ",
+                            message::of_array_expr(&expr_array(&args)),
+                            " := ",
+                            val
+                        ),
+                    )?;
+                }
+            }
+            EncodedArenaTrace::HintQuery { t, s } => {
+                let (t, s) = (t.clone(), s.clone());
+                *idx += 1;
+                if is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_HINT.get()) {
+                    add_trace(m, TR_IS_DEF_EQ_HINT.get(), m!(t, " =?= ", s))?;
+                }
+            }
+            EncodedArenaTrace::HintCandEnter { name, t, s } => {
+                let (name, t, s) = (name.clone(), t.clone(), s.clone());
+                *idx += 1;
+                let _: crate::meta::imports::MetaResult<bool> = with_trace_node(
+                    m,
+                    TR_IS_DEF_EQ_HINT.get(),
+                    bool_trace_result,
+                    |_, _| {
+                        Ok(m!(
+                            "hint ",
+                            name.clone(),
+                            " at ",
+                            t.clone(),
+                            " =?= ",
+                            s.clone()
+                        ))
+                    },
+                    |m| {
+                        replay_arena_trace(m, evs, idx)?;
+                        let ok = match evs.get(*idx) {
+                            Some(EncodedArenaTrace::HintCandExit { ok }) => {
+                                *idx += 1;
+                                *ok
+                            }
+                            _ => false,
+                        };
+                        Ok(ok)
+                    },
+                    true,
+                    "",
+                );
+            }
+            EncodedArenaTrace::HintSucceeded { name } => {
+                let name = name.clone();
+                *idx += 1;
+                if is_tracing_enabled_for(m.inner(), TR_IS_DEF_EQ_HINT.get()) {
+                    add_trace(
+                        m,
+                        TR_IS_DEF_EQ_HINT.get(),
+                        m!(name, " succeeded, applying constraints"),
+                    )?;
+                }
+            }
+            EncodedArenaTrace::LevelEnter { lhs, rhs } => {
+                let (lhs, rhs) = (lhs.clone(), rhs.clone());
+                *idx += 1;
+                let _: crate::meta::imports::MetaResult<bool> = with_trace_node_before(
+                    m,
+                    TR_IS_LEVEL_DEF_EQ.get(),
+                    bool_trace_result,
+                    |m| {
+                        let msg = m!(lhs.clone(), " =?= ", rhs.clone());
+                        crate::meta::synth_instance::with_options_unrestricted_meta(
+                            m,
+                            |o| {
+                                crate::core::rt::imports::options_set_bool(
+                                    o,
+                                    TR_PP_INSTANTIATE_MVARS.get().clone(),
+                                    false,
+                                )
+                            },
+                            &|m| m.add_message_context(msg.clone()),
+                        )
+                    },
+                    |m| {
+                        replay_arena_trace(m, evs, idx)?;
+                        let ok = match evs.get(*idx) {
+                            Some(EncodedArenaTrace::LevelExit { ok }) => {
+                                *idx += 1;
+                                *ok
+                            }
+                            _ => Some(false),
+                        };
+                        match ok {
+                            Some(b) => Ok(b),
+                            None => crate::meta::basic_misc::throw_is_def_eq_stuck(),
+                        }
+                    },
+                    true,
+                    "",
+                );
+            }
+            EncodedArenaTrace::LevelStep { prefix, lhs, rhs } => {
+                let (prefix, lhs, rhs) = (*prefix, lhs.clone(), rhs.clone());
+                *idx += 1;
+                if is_tracing_enabled_for(m.inner(), TR_IS_LEVEL_DEF_EQ_STEP.get()) {
+                    let msg = if prefix.is_empty() {
+                        m!(lhs, " := ", rhs)
+                    } else {
+                        m!(prefix, lhs, " := ", rhs)
+                    };
+                    add_trace(m, TR_IS_LEVEL_DEF_EQ_STEP.get(), msg)?;
+                }
+            }
+            EncodedArenaTrace::LevelStuck { lhs, rhs } => {
+                let (lhs, rhs) = (lhs.clone(), rhs.clone());
+                *idx += 1;
+                if is_tracing_enabled_for(m.inner(), TR_IS_LEVEL_DEF_EQ_STUCK.get()) {
+                    add_trace(m, TR_IS_LEVEL_DEF_EQ_STUCK.get(), m!(lhs, " =?= ", rhs))?;
+                }
+            }
+            EncodedArenaTrace::SubgoalExit
+            | EncodedArenaTrace::ApplyExit { .. }
+            | EncodedArenaTrace::TryResolveExit { .. }
+            | EncodedArenaTrace::AnswerExit
+            | EncodedArenaTrace::ResumeExit
+            | EncodedArenaTrace::DefEqExit { .. }
+            | EncodedArenaTrace::OnFailureExit { .. }
+            | EncodedArenaTrace::DeltaExit { .. }
+            | EncodedArenaTrace::AssignExit { .. }
+            | EncodedArenaTrace::HintCandExit { .. }
+            | EncodedArenaTrace::LevelExit { .. } => break,
         }
     }
     Ok(())

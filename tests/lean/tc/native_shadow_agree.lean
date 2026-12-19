@@ -44,10 +44,11 @@ def sumSq [Add α] [Mul α] (x y : α) : α := x * x + y * y
 example : sumSq (3 : Int) 4 = 25 := by decide
 "
 
-/-- The shadow's counts on standard error: its lines reporting a differing resolution. -/
+/-- Any native-stats line reporting a declined or skipped resolution. -/
 def differing (err : String) : List String :=
   (err.splitOn "\n").filter fun l =>
-    (l.splitOn "synth-shadow: ").length > 1 && !((l.splitOn "differ 0,").length > 1)
+    (l.splitOn "synth-native: ").length > 1
+      && !((l.splitOn "declined 0, skipped 0").length > 1)
 
 #eval show IO Unit from do
   IO.FS.createDirAll dir
@@ -56,7 +57,7 @@ def differing (err : String) : List String :=
   let out ← IO.Process.output {
     cmd := (← IO.appPath).toString
     args := #[file.toString]
-    env := #[("SLEAN_DEBUG", some "synth-shadow")]
+    env := #[("SLEAN_DEBUG", some "synth-native-stats")]
   }
   IO.print s!"exit {out.exitCode}\n{out.stdout}"
   match differing out.stderr with

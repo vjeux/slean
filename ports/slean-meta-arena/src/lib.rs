@@ -35,6 +35,7 @@ pub mod rewrite;
 pub mod simp;
 pub mod simp_arith;
 pub mod synth;
+pub mod trace;
 
 pub use checker::{Caches, Checker, CheckerSeed, Session};
 pub use ctx::{Kernel, ReduceCtx};
@@ -1030,6 +1031,11 @@ impl MCtx {
     /// `(term, mvarCounter)` of every expression metavariable created on this `MCtx` (append-only).
     pub fn created_mvar_indices(&self) -> &[(ExprId, u64)] {
         &self.created_indices
+    }
+
+    /// All universe metavariable declarations on this `MCtx` (append-only).
+    pub fn all_lmvars(&self) -> &[LMVarDecl] {
+        &self.lmvars
     }
 
     /// The universe metavariables the engine made, in order.
@@ -2065,6 +2071,18 @@ pub trait ArenaCtx: ReduceCtx {
         cfg.transparency = Transparency::Default;
         Self::with_config(chk, cfg, f)
     }
+
+    /// Whether `trace.Meta.isDefEq*` / `trace.Meta.isLevelDefEq*` event recording is enabled for
+    /// this question (false on normal runs: single predicted branch, zero tracing overhead).
+    fn defeq_tracing(_chk: &Checker<'_, Self>) -> bool {
+        false
+    }
+
+    /// Appends a [`crate::trace::DefEqTraceEvent`] when [`ArenaCtx::defeq_tracing`] is true.
+    fn defeq_trace_push(_chk: &mut Checker<'_, Self>, _ev: crate::trace::DefEqTraceEvent) {}
+
+    /// Appends a [`crate::level::LevelTraceEvent`] when [`ArenaCtx::defeq_tracing`] is true.
+    fn level_trace_push(_chk: &mut Checker<'_, Self>, _ev: crate::level::LevelTraceEvent) {}
 }
 
 /// The class of `e` under `Expr.eqv`, which compares binder names and binder infos alike (Lean's

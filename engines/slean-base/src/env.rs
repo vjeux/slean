@@ -457,14 +457,6 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "Counts and times of the native `isDefEq`'s answers on standard error (spec 027 FR20).",
     ),
     e(
-        "synth-shadow",
-        "Lean's type class resolution answers and the native engine's answer is compared with it, names included; counts and differing samples on standard error (spec 023 FR83).",
-    ),
-    e(
-        "synth-shadow-steps",
-        "The `synth-shadow` report's differing samples carry the native engine's steps (spec 023 FR83).",
-    ),
-    e(
         "synth-native-stats",
         "Counts and times of the native type class resolution's answers on standard error (spec 023 FR83).",
     ),

@@ -105,6 +105,19 @@ pub(crate) fn check_point<C: ArenaCtx>(
     }
 }
 
+pub(crate) fn implicit_config_traced<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> Config {
+    let cfg = chk.ctx.config();
+    if C::defeq_tracing(chk) && cfg.transparency < Transparency::Implicit {
+        C::defeq_trace_push(
+            chk,
+            crate::trace::DefEqTraceEvent::TransparencyBump {
+                from: cfg.transparency,
+            },
+        );
+    }
+    implicit_config(cfg)
+}
+
 /// `withImplicitConfig`'s configuration.
 pub(crate) fn implicit_config(mut cfg: Config) -> Config {
     if cfg.transparency < Transparency::Implicit {
@@ -243,6 +256,27 @@ pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
                 r = r.as_ref().map_err(|e| e.msg.clone())
             )
         });
+        return r;
+    }
+    if C::defeq_tracing(chk) {
+        let tr = chk.ctx.config().transparency;
+        let ti = inst(chk, t);
+        let si = inst(chk, s);
+        C::defeq_trace_push(
+            chk,
+            crate::trace::DefEqTraceEvent::Enter {
+                t: ti,
+                s: si,
+                transparency: tr,
+            },
+        );
+        let r = is_expr_def_eq_aux_go(chk, t, s);
+        let outcome = match &r {
+            Ok(true) => crate::synth::SynthTraceOutcome::Ok,
+            Ok(false) => crate::synth::SynthTraceOutcome::Fail,
+            Err(_) => crate::synth::SynthTraceOutcome::Stuck,
+        };
+        C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::Exit { outcome });
         return r;
     }
     is_expr_def_eq_aux_go(chk, t, s)
@@ -526,6 +560,17 @@ fn is_def_eq_quick_other<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     let assignable = |chk: &Checker<'_, C>, f: ExprId, mv: bool| mv && crate::is_assignable(chk, f);
     let t_ok = assignable(chk, tf, tmv);
     let s_ok = assignable(chk, sf, smv);
+    if C::defeq_tracing(chk) {
+        C::defeq_trace_push(
+            chk,
+            crate::trace::DefEqTraceEvent::MVarPair {
+                t,
+                t_assign: t_ok,
+                s,
+                s_assign: s_ok,
+            },
+        );
+    }
     match (t_ok, s_ok) {
         (true, false) => Ok(LB::of(process_assignment_prime(chk, t, s)?)),
         (false, true) => Ok(LB::of(process_assignment_prime(chk, s, t)?)),
@@ -534,6 +579,9 @@ fn is_def_eq_quick_other<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
             LB::False => Ok(LB::False),
             LB::Undef => {
                 if chk.ctx.config().is_def_eq_stuck_ex {
+                    if C::defeq_tracing(chk) {
+                        C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::Stuck { t, s });
+                    }
                     return crate::throw_stuck();
                 }
                 Ok(LB::False)
@@ -1134,23 +1182,44 @@ fn unstuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<Ex
 
 /// `isDefEqOnFailure t s`
 fn is_def_eq_on_failure<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
-    // `unstuckMVar t (fun t => isExprDefEqAux t s) <| unstuckMVar s (fun s => isExprDefEqAux t s)`.
-    if let Some(t2) = unstuck_mvar(chk, t)? {
-        return is_expr_def_eq_aux(chk, t2, s);
+    let tracing = C::defeq_tracing(chk);
+    if tracing {
+        C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::OnFailureEnter { t, s });
     }
-    if let Some(s2) = unstuck_mvar(chk, s)? {
-        return is_expr_def_eq_aux(chk, t, s2);
+    let res = (|| -> R<bool> {
+        // `unstuckMVar t (fun t => isExprDefEqAux t s) <| unstuckMVar s (fun s => isExprDefEqAux t s)`.
+        if let Some(t2) = unstuck_mvar(chk, t)? {
+            return is_expr_def_eq_aux(chk, t2, s);
+        }
+        if let Some(s2) = unstuck_mvar(chk, s)? {
+            return is_expr_def_eq_aux(chk, t, s2);
+        }
+        // `tryUnificationHints t s <||> tryUnificationHints s t`
+        if try_unification_hints(chk, t, s)? {
+            return Ok(true);
+        }
+        try_unification_hints(chk, s, t)
+    })();
+    if tracing {
+        let outcome = match &res {
+            Ok(true) => crate::synth::SynthTraceOutcome::Ok,
+            Ok(false) => crate::synth::SynthTraceOutcome::Fail,
+            Err(_) => crate::synth::SynthTraceOutcome::Stuck,
+        };
+        C::defeq_trace_push(
+            chk,
+            crate::trace::DefEqTraceEvent::OnFailureExit { outcome },
+        );
     }
-    // `tryUnificationHints t s <||> tryUnificationHints s t`
-    if try_unification_hints(chk, t, s)? {
-        return Ok(true);
-    }
-    try_unification_hints(chk, s, t)
+    res
 }
 
 /// `tryUnificationHints t s`: a hint whose pattern matches `t =?= s` at reducible
 /// transparency, its constraints then solved.
 fn try_unification_hints<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
+    if C::defeq_tracing(chk) {
+        C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::HintQuery { t, s });
+    }
     if !chk.ctx.config().unification_hints || is_mvar(chk, t) {
         return Ok(false);
     }
@@ -1180,7 +1249,14 @@ fn try_hint_candidate<C: ArenaCtx>(
     t: ExprId,
     s: ExprId,
 ) -> R<bool> {
-    check_point(chk, |chk| {
+    let tracing = C::defeq_tracing(chk);
+    if tracing {
+        C::defeq_trace_push(
+            chk,
+            crate::trace::DefEqTraceEvent::HintCandEnter { name: c, t, s },
+        );
+    }
+    let res = check_point(chk, |chk| {
         let Some(ci) = chk.find_or_load_const(c) else {
             return decline("tryUnificationHints: a hint the environment lacks");
         };
@@ -1232,6 +1308,12 @@ fn try_hint_candidate<C: ArenaCtx>(
         let Some(constraints) = hint else {
             return Ok(false);
         };
+        if C::defeq_tracing(chk) {
+            C::defeq_trace_push(
+                chk,
+                crate::trace::DefEqTraceEvent::HintSucceeded { name: c },
+            );
+        }
         for (l, r) in constraints {
             if !is_expr_def_eq_aux(chk, l, r)? {
                 return Ok(false);
@@ -1272,7 +1354,16 @@ fn try_hint_candidate<C: ArenaCtx>(
             }
         }
         Ok(true)
-    })
+    });
+    if tracing {
+        C::defeq_trace_push(
+            chk,
+            crate::trace::DefEqTraceEvent::HintCandExit {
+                ok: matches!(res, Ok(true)),
+            },
+        );
+    }
+    res
 }
 
 /// `decodeUnificationHint e`: `∀ (_ : l₁ = r₁) … , l = r`, the pattern `l = r` and the
@@ -1346,7 +1437,7 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
             }
         } else if is_eta_unassigned_mvar(chk, x) || is_eta_unassigned_mvar(chk, y) {
             let ok = if respect && (p.bi == BinderInfo::InstImplicit || bump) {
-                let cfg = implicit_config(chk.ctx.config());
+                let cfg = implicit_config_traced(chk);
                 C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, x, y))?
             } else {
                 is_expr_def_eq_aux(chk, x, y)?
@@ -1376,7 +1467,7 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
             try_synth_pending(chk, y)?;
         }
         let ok = if respect && (p.bi == BinderInfo::InstImplicit || bump) {
-            let cfg = implicit_config(chk.ctx.config());
+            let cfg = implicit_config_traced(chk);
             C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, x, y))?
         } else if respect {
             is_expr_def_eq_aux(chk, x, y)?
@@ -1392,7 +1483,7 @@ pub(crate) fn is_def_eq_args<C: ArenaCtx>(
         let (x, y) = (a1[i], a2[i]);
         let p = infos[i];
         let ok = if respect && (p.is_instance || bump) {
-            let cfg = implicit_config(chk.ctx.config());
+            let cfg = implicit_config_traced(chk);
             C::with_config(chk, cfg, |chk| is_expr_def_eq_aux(chk, x, y))?
         } else if !respect && p.is_instance {
             let cfg = infer_type_config(chk.ctx.config());
@@ -1415,7 +1506,7 @@ fn is_def_eq_proj<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -
             let structs =
                 |chk: &mut Checker<'_, C>, f: &dyn Fn(&mut Checker<'_, C>) -> R<bool>| -> R<bool> {
                     if from_class {
-                        let cfg = implicit_config(chk.ctx.config());
+                        let cfg = implicit_config_traced(chk);
                         C::with_config(chk, cfg, |chk| f(chk))
                     } else {
                         f(chk)
@@ -1726,9 +1817,22 @@ fn try_heuristic<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) ->
         return Ok(false);
     }
     let (tl, sl) = (chk.st.levels(tl).to_vec(), chk.st.levels(sl).to_vec());
-    check_point(chk, |chk| {
+    let tracing = C::defeq_tracing(chk);
+    if tracing {
+        C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::DeltaEnter { t, s });
+    }
+    let res = check_point(chk, |chk| {
         Ok(is_def_eq_args(chk, tf, &ta, &sa)? && is_list_level_def_eq(chk, &tl, &sl)?)
-    })
+    });
+    if tracing {
+        let outcome = match &res {
+            Ok(true) => crate::synth::SynthTraceOutcome::Ok,
+            Ok(false) => crate::synth::SynthTraceOutcome::Fail,
+            Err(_) => crate::synth::SynthTraceOutcome::Stuck,
+        };
+        C::defeq_trace_push(chk, crate::trace::DefEqTraceEvent::DeltaExit { outcome });
+    }
+    res
 }
 
 /// `isDefEqDelta t s` and the strategies it picks between (`unfoldBothDefEq`,
@@ -1738,13 +1842,35 @@ fn is_def_eq_delta<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) 
     let si = delta_candidate(chk, s)?;
     match (ti, si) {
         (None, None) => Ok(LB::Undef),
-        (Some(_), None) => match unfold_definition(chk, t)? {
+        (Some((tn, _)), None) => match unfold_definition(chk, t)? {
             None => Ok(LB::Undef),
-            Some(t) => Ok(LB::of(is_expr_def_eq_aux(chk, t, s)?)),
+            Some(t) => {
+                if C::defeq_tracing(chk) {
+                    C::defeq_trace_push(
+                        chk,
+                        crate::trace::DefEqTraceEvent::DeltaUnfold {
+                            kind: crate::trace::DeltaUnfoldKind::Left,
+                            name: tn,
+                        },
+                    );
+                }
+                Ok(LB::of(is_expr_def_eq_aux(chk, t, s)?))
+            }
         },
-        (None, Some(_)) => match unfold_definition(chk, s)? {
+        (None, Some((sn, _))) => match unfold_definition(chk, s)? {
             None => Ok(LB::Undef),
-            Some(s) => Ok(LB::of(is_expr_def_eq_aux(chk, t, s)?)),
+            Some(s) => {
+                if C::defeq_tracing(chk) {
+                    C::defeq_trace_push(
+                        chk,
+                        crate::trace::DefEqTraceEvent::DeltaUnfold {
+                            kind: crate::trace::DeltaUnfoldKind::Right,
+                            name: sn,
+                        },
+                    );
+                }
+                Ok(LB::of(is_expr_def_eq_aux(chk, t, s)?))
+            }
         },
         (Some((tn, th)), Some((sn, sh))) => {
             if tn == sn {

@@ -650,6 +650,14 @@ pub(crate) fn is_level_def_eq<C: ArenaCtx>(
     lhs: LevelId,
     rhs: LevelId,
 ) -> R<bool> {
+    if C::defeq_tracing(chk) {
+        let mut buf = Vec::new();
+        let r = is_level_def_eq_inner(chk, lhs, rhs, Some(&mut buf));
+        for ev in buf {
+            C::level_trace_push(chk, ev);
+        }
+        return r;
+    }
     is_level_def_eq_inner(chk, lhs, rhs, None)
 }
 
