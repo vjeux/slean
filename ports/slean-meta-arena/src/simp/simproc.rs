@@ -204,6 +204,8 @@ fn done(e: ExprId) -> Step {
 /// The simprocs [`run`] implements.
 const IMPLEMENTED: &[&str] = &[
     "ExistsAndEq.existsAndEq",
+    "cancelIso",
+    "Lean.Meta.Grind.Arith.normFieldInv",
     "dreduceIte",
     "dreduceDIte",
     "reduceIte",
@@ -379,6 +381,89 @@ fn exists_and_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     r
 }
 
+/// Mathlib's `cancelIso` (Mathlib/Tactic/CategoryTheory/CancelIso.lean) on `f ≫ g` (`g`'s own
+/// `h ≫ k` taken apart): `tryCancelPair`'s first test, `withNewMCtxDepth (isDefEq z x)` on the
+/// objects, failing continues; where they match, its `push inv` normal forms (`Push.pushCore`)
+/// decline.
+fn cancel_iso<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
+    // `let_expr CategoryStruct.comp C instCat x y t f g := e`
+    let Some(a) =
+        crate::simp_arith::match_app_pure(chk, e, "CategoryTheory.CategoryStruct.comp", 7)
+    else {
+        return Ok(Step::Continue(None));
+    };
+    let (x, t, g) = (a[2], a[4], a[6]);
+    // `match_expr g with | CategoryStruct.comp _ _ _ z _ g h => …`
+    let z = match crate::simp_arith::match_app_pure(chk, g, "CategoryTheory.CategoryStruct.comp", 7)
+    {
+        Some(b) => b[3],
+        None => t,
+    };
+    if !crate::with_new_mctx_depth(chk, |chk| crate::defeq::is_def_eq(chk, z, x))? {
+        return Ok(Step::Continue(None));
+    }
+    decline("simp: cancelIso's push inv")
+}
+
+/// Lean's `Grind.Arith.normFieldInv` (Lean/Meta/Tactic/Grind/Arith/Simproc.lean) on `a⁻¹`: a type
+/// `isNotFieldQuick` names, an `a` already normalized (a `NatCast.natCast` or `OfNat.ofNat`), or
+/// a term `normFieldExpr?`'s `isApplicable` refuses (not numerals under `+ * - / ^ - ⁻¹`)
+/// continues; otherwise the field normalization (`run?`: `Grind.Field`, characteristic zero)
+/// declines.
+fn norm_field_inv<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
+    // `let_expr Inv.inv α _ a ← e`
+    let Some(args) = crate::simp_arith::match_app_meta(chk, e, "Inv.inv", 3) else {
+        return Ok(Step::Continue(None));
+    };
+    let (alpha, a) = (args[0], args[2]);
+    // `isNotFieldQuick α`: the head constant in `notField` (as Lean lists it: no `UInt64`).
+    const NOT_FIELD: &[&str] = &[
+        "Nat", "Int", "BitVec", "UInt8", "UInt16", "UInt32", "Int64", "Int8", "Int16", "Int32",
+    ];
+    if let ExprView::Const(c, _) = chk.st.expr_view(chk.st.app_head(alpha)) {
+        let s = chk.st.name_to_string(c);
+        if NOT_FIELD.contains(&s.as_str()) {
+            return Ok(Step::Continue(None));
+        }
+    }
+    // `match_expr a with | NatCast.natCast _ _ _ | OfNat.ofNat _ _ _ => return .continue`
+    if crate::simp_arith::match_app_pure(chk, a, "NatCast.natCast", 3).is_some()
+        || crate::simp_arith::match_app_pure(chk, a, "OfNat.ofNat", 3).is_some()
+    {
+        return Ok(Step::Continue(None));
+    }
+    if !field_norm_num_applicable(chk, e) {
+        return Ok(Step::Continue(None));
+    }
+    decline("simp: normFieldInv's field normalization")
+}
+
+/// `FieldNormNum.isApplicable e` (Lean/Meta/Tactic/Grind/Arith/FieldNormNum.lean): numerals and
+/// casts (`OfNat.ofNat`, `NatCast.natCast`, `IntCast.intCast`) under `+`, `*`, `-`, `/`, `^`,
+/// negation and inverse (`match_expr`: annotations cleaned up).
+fn field_norm_num_applicable<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
+    let m = crate::simp_arith::match_app_pure;
+    for op in [
+        "HAdd.hAdd",
+        "HMul.hMul",
+        "HSub.hSub",
+        "HDiv.hDiv",
+        "HPow.hPow",
+    ] {
+        if let Some(a) = m(chk, e, op, 6) {
+            return field_norm_num_applicable(chk, a[4]) && field_norm_num_applicable(chk, a[5]);
+        }
+    }
+    for op in ["Neg.neg", "Inv.inv"] {
+        if let Some(a) = m(chk, e, op, 3) {
+            return field_norm_num_applicable(chk, a[2]);
+        }
+    }
+    ["OfNat.ofNat", "NatCast.natCast", "IntCast.intCast"]
+        .into_iter()
+        .any(|leaf| m(chk, e, leaf, 3).is_some())
+}
+
 /// `findEqPath a P` found a path: an equation `a = a'` or `a' = a` with `a'` free of `a`
 /// (`eqDetermines`), through `∧`s and `∃`s (into the body of one whose type is free of `a`, else
 /// into its type), each node seen through `match_expr`'s `cleanupAnnotations`.
@@ -415,12 +500,13 @@ fn run<C: SimpHost>(
 ) -> R<Step> {
     let n_str = chk.st.name_to_string(n);
     let r = match n_str.as_str() {
-        // `inDSimp`: these reduce the condition's `Decidable` instance (not modeled).
         "dreduceIte" if in_dsimp => dreduce_ite(chk, s, e, false)?,
         "dreduceDIte" if in_dsimp => dreduce_ite(chk, s, e, true)?,
         "reduceIte" => reduce_ite(chk, s, e, false)?,
         "reduceDIte" => reduce_ite(chk, s, e, true)?,
         "ExistsAndEq.existsAndEq" => exists_and_eq(chk, e)?,
+        "cancelIso" => cancel_iso(chk, e)?,
+        "Lean.Meta.Grind.Arith.normFieldInv" => norm_field_inv(chk, e)?,
         // `unless (← inDSimp) do return .continue`: `simp` is not `dsimp`.
         "dreduceIte" | "dreduceDIte" => Step::Continue(None),
         "reduceCtorEq" => reduce_ctor_eq(chk, e)?,
