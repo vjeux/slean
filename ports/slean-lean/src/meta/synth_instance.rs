@@ -1283,7 +1283,10 @@ pub mod cache {
         if !check_may_have_side_effects(m, result.clone())? {
             return Ok(lean_types::Option::some(result));
         }
-        crate::meta::check::exports::check(m, result.clone(), TransparencyMode::All)?;
+        // spec 023 FR85: natively, Meta's check where the engine declines.
+        crate::meta::whnf_shadow::check(m, &result, |m| {
+            crate::meta::check::exports::check(m, result.clone(), TransparencyMode::All).map(|_| ())
+        })?;
         Ok(lean_types::Option::some(result))
     }
 

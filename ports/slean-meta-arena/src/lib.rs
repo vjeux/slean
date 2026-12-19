@@ -18,7 +18,7 @@
 #![warn(missing_docs)]
 
 mod assign;
-mod check;
+pub mod check;
 pub mod checker;
 pub mod corpus;
 pub mod ctx;

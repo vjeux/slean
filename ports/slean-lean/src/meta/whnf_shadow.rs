@@ -90,6 +90,8 @@ enum Want<'a> {
     /// The native engine runs `MVarId.rewrite`'s core for Meta ([`rewrite`]): the rule's proof
     /// `input` rewriting `other` (right to left when the flag is set).
     Rewrite(&'a Expr, &'a slean_meta_arena::rewrite::RewriteConfig, bool),
+    /// The native engine runs `Meta.check input .all` for Meta ([`check`]); `other` is `input`.
+    Check(&'a Expr),
 }
 
 /// Whether promoted questions are counted and reported (`SLEAN_DEBUG=defeq-native-stats`).
@@ -3220,6 +3222,39 @@ pub fn is_def_eq_native(
     }
 }
 
+/// `Meta.check e .all` (spec 023 FR85): the native engine checks `e` in one question, the
+/// universe and metavariable assignments it makes written into Meta's state; `f` (Meta's check)
+/// runs when the engine declines (a trace option or diagnostics, a term mostly new to the arena,
+/// a check it cannot finish) or finds a type error, which Meta then reports.
+pub fn check(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    f: impl FnOnce(&mut MetaM<'_>) -> crate::meta::imports::MetaResult<()>,
+) -> crate::meta::imports::MetaResult<()> {
+    if DEPTH.with(|d| d.get()) > 0 || obj_only(m) {
+        return f(m);
+    }
+    NATIVE_READS.with(|r| r.set(0));
+    let p = shadow_at(
+        m,
+        Class::DefEqMVars,
+        e,
+        Want::Check(e),
+        0,
+        Some(m.mctx()),
+        Some(current_ngen(m)),
+    );
+    let reads = NATIVE_READS.with(|r| r.replace(0));
+    let Some(Promotion::Answer(true, Some(wb))) = p else {
+        return f(m);
+    };
+    synth_shadow::record_search_deps(m.inner_mut(), reads)?;
+    synth_shadow::LeanTiers::flush_kept(m)?;
+    meta_tiers::MetaTiers::flush_kept(m);
+    apply_write_back(m, None, wb);
+    Ok(())
+}
+
 /// A native rewrite's write-back ([`write_back`]) and result as Lean's terms.
 fn rewritten(
     chk: &slean_meta_arena::Checker<'_, MetaCtx>,
@@ -5023,7 +5058,8 @@ fn shadow_at(
     let custom = m.context().custom_can_unfold_predicate_q().get().is_some();
     // A promoted question is counted and reported only when asked (`defeq-native-stats`): a
     // promoted run writes nothing of its own on standard error.
-    let quiet = matches!(want, Want::Native(_) | Want::Rewrite(..)) && !native_stats_on();
+    let quiet =
+        matches!(want, Want::Native(_) | Want::Rewrite(..) | Want::Check(_)) && !native_stats_on();
     if custom && !matches!(want, Want::Native(_)) {
         if !quiet {
             with_stats(|s| s[class as usize].skipped_custom += 1);
@@ -5109,7 +5145,8 @@ fn shadow_at(
     let mut session_kept = false;
     // The arena's own costs: entering it (until the question starts) and leaving it (timed
     // only when counted: a promoted question is not, unless asked).
-    let timed = !matches!(want, Want::Native(_) | Want::Rewrite(..)) || native_stats_on();
+    let timed =
+        !matches!(want, Want::Native(_) | Want::Rewrite(..) | Want::Check(_)) || native_stats_on();
     let t_enter = timed.then(std::time::Instant::now);
     let mut enter_ns = 0;
     // What the question's resolutions leave in Meta's resolution cache.
@@ -5620,9 +5657,14 @@ fn shadow_question_on(
     if matches!(want, Want::Native(_) | Want::Rewrite(..)) {
         dec.allow_foreign_fvars = true;
     }
+    // A check whose term is mostly new to the arena costs more to decode than Meta takes to check
+    // it ([`NATIVE_FRESH_MAX`]): Meta checks.
+    if let Want::Check(_) = want {
+        dec.fresh_limit = Some(NATIVE_FRESH_MAX);
+    }
     lap(0, &mut t);
     let other = match &want {
-        Want::Term(out) | Want::Native(out) | Want::Rewrite(out, ..) => out,
+        Want::Term(out) | Want::Native(out) | Want::Rewrite(out, ..) | Want::Check(out) => out,
     };
     let sides = dec
         .expr(&mut chk.st, input.as_obj())
@@ -5794,6 +5836,52 @@ fn shadow_question_on(
                 Ok(wr) => Promotion::Rewritten(Box::new(wr)),
                 Err(why) => Promotion::Fallback(why.to_string()),
             },
+            Err(e) => Promotion::Fallback(e.msg.clone()),
+        };
+        return Outcome::Native {
+            decode_ns,
+            native_ns: if timed {
+                t1.elapsed().as_nanos() as u64
+            } else {
+                0
+            },
+            promotion,
+        };
+    }
+    if let Want::Check(_) = want {
+        // `Meta.check` natively: its effects (the universe constraints it propagates) written
+        // back when the term checks; a type error, or a check the engine cannot finish, is Meta's
+        // to report. The decoder is lent to the resolutions' lookups in Meta's cache.
+        if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
+            l.dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
+        }
+        let res = slean_meta_arena::check::check(
+            chk,
+            id,
+            slean_meta_arena::Transparency::All,
+            Some(<MetaCtx as slean_meta_arena::synth::SynthHost>::local_instances),
+        );
+        if let Some(d) = chk
+            .ctx
+            .synth_seed
+            .as_mut()
+            .and_then(|s| s.lean.as_mut())
+            .and_then(|l| l.dec.take())
+        {
+            *dec = d;
+        }
+        {
+            use slean_meta_arena::ArenaCtx as _;
+            NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
+            NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
+        }
+        // not a Lean exception: the native engine's.
+        let promotion = match res {
+            Ok(true) => match write_back(chk, dec, None) {
+                Ok(wb) => Promotion::Answer(true, Some(wb)),
+                Err(why) => Promotion::Fallback(why.to_string()),
+            },
+            Ok(false) => Promotion::Fallback("a type error: Meta's check reports it".to_string()),
             Err(e) => Promotion::Fallback(e.msg.clone()),
         };
         return Outcome::Native {

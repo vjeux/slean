@@ -2,8 +2,9 @@
 //! Copyright (c) 2019 Microsoft Corporation, Apache 2.0) on `slean-term` terms.
 //!
 //! Used by `SynthInstance.applyAbstractResult?` (`synth.rs`, to trigger universe/expr `isDefEq`
-//! side effects implied by an instance with metavariables) and `ExprDefEq` (`assign.rs`'s
-//! `processConstApprox` and `quasiPatternApprox`).
+//! side effects implied by an instance with metavariables; slean-lean's top-level resolutions
+//! through its native `check` question) and `ExprDefEq` (`assign.rs`'s `processConstApprox` and
+//! `quasiPatternApprox`).
 
 use crate::defeq::is_def_eq;
 use crate::funinfo::is_prop_type;
@@ -14,13 +15,12 @@ use slean_term::{ExprId, ExprView, NameId, Terms as _};
 
 /// Local-instance array accessor when running inside `SynthHost` (so `lambdaLetTelescope` /
 /// `forallTelescope` register class-typed binders for nested instance synthesis).
-pub(crate) type LocalInstsFn<C> =
-    for<'a, 'b> fn(&'a mut Checker<'b, C>) -> &'a mut Vec<(NameId, ExprId)>;
+pub type LocalInstsFn<C> = for<'a, 'b> fn(&'a mut Checker<'b, C>) -> &'a mut Vec<(NameId, ExprId)>;
 
 /// `Meta.check e transparency`: returns `Ok(true)` when `e` is type-correct (leaving any
 /// `isDefEq`/universe-constraint side effects in `mctx`), `Ok(false)` on a type error (where Meta
 /// throws a `Kernel`/`Meta` type-check error), or `Err` on stuck/decline.
-pub(crate) fn check<C: ArenaCtx>(
+pub fn check<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
     transparency: Transparency,
