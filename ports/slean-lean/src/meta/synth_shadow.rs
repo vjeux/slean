@@ -1497,6 +1497,10 @@ pub(crate) fn is_lean_stuck(e: &lean_types::lean::exception::Exception) -> bool 
 pub(crate) struct SynthSeed {
     pub(crate) mctx: lean_types::lean::metavar_context::MetavarContext,
     pub(crate) opts: SynthOptions,
+    /// Local instances of the question's `base_lctx`, used when resolving instance metavariables
+    /// minted inside the arena (e.g. Stage 4c `elab_term` / `elab_app_args`).
+    pub(crate) base_local_instances:
+        Option<lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>>,
     /// Meta's resolution cache for the resolutions' nested queries, and what they leave there
     /// ([`LeanTiers`]), across the question's resolutions.
     pub(crate) lean: Option<Box<LeanTiers>>,
@@ -1585,7 +1589,8 @@ pub(crate) fn synth_options(opts: &lean_types::lean::data::options::Options) -> 
     let r = SynthOptions {
         canon,
         max_size,
-        max_heartbeats: (hb >= hb_default as u64).then(|| hb.saturating_mul(1000)),
+        // `0` in Lean means unlimited heartbeats (not "below default").
+        max_heartbeats: (hb == 0 || hb >= hb_default as u64).then(|| hb.saturating_mul(1000)),
     };
     LAST.with(|l| *l.borrow_mut() = Some((opts.as_obj().clone(), r)));
     r
@@ -1594,6 +1599,103 @@ pub(crate) fn synth_options(opts: &lean_types::lean::data::options::Options) -> 
 /// Drops what the instance tree's memo holds (the arena it was on was emptied).
 pub(crate) fn drop_memo() {
     SYNTH_MEMO.with(|m| m.borrow_mut().take());
+}
+
+/// Runs `f` with a single `SynthState` open for `base_lctx` (`seed.base_local_instances`), so a
+/// multi-node Stage 4c `elab_term` tree resolves all its instance metavariables without rebuilding
+/// `local_insts` / `InstTree` / `SYNTH_MEMO` on every `synth_pending` call.
+pub(super) fn with_base_synth<R>(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    f: impl FnOnce(&mut slean_meta_arena::Checker<'_, MetaCtx>) -> R,
+) -> R {
+    use lean_types::lean::metavar_context::LocalInstanceApi as _;
+    let Some(mut seed) = chk.ctx.synth_seed.take() else {
+        return f(chk);
+    };
+    let can_open = seed.opts.max_heartbeats.is_some() && seed.base_local_instances.is_some();
+    if !can_open {
+        chk.ctx.synth_seed = Some(seed);
+        return f(chk);
+    }
+    let mut local_insts = Vec::new();
+    let mut ok = true;
+    if let Some(base_li) = &seed.base_local_instances {
+        for li in base_li.iter() {
+            let ExprView::Fvar { fvar_id } = li.fvar().view() else {
+                ok = false;
+                break;
+            };
+            let want = chk
+                .ctx
+                .name_id(&mut chk.st, <Name as Value>::cast_ref(fvar_id.as_obj()));
+            let mut found = None;
+            for k in 0..chk.ctx.fvar_objs.len() {
+                let o = chk.ctx.fvar_objs[k].clone();
+                if chk.ctx.name_id(&mut chk.st, <Name as Value>::cast_ref(&o)) == want {
+                    found = Some(k as u32);
+                    break;
+                }
+            }
+            let Some(k) = found else {
+                ok = false;
+                break;
+            };
+            let cls = chk.ctx.name_id(&mut chk.st, li.class_name());
+            local_insts.push((cls, chk.st.mk_fvar(FVarId(FOREIGN_FVAR | k))));
+        }
+    }
+    if !ok {
+        chk.ctx.synth_seed = Some(seed);
+        return f(chk);
+    }
+    let scope = chk.ctx.arena.base_lctx.clone();
+    let env = chk.ctx.env.clone();
+    let (globals, erased) = {
+        use lean_types::lean::meta::instances::InstancesApi as _;
+        let s = crate::meta::instances::instances_state(&env);
+        (s.discr_tree().clone(), s.erased().clone())
+    };
+    let mut memo = SYNTH_MEMO
+        .with(|x| x.borrow_mut().take())
+        .unwrap_or_default();
+    let stamp = nested_stamp(chk, seed.opts.canon);
+    let same_meta = {
+        use slean_rt::containers::PersistentHashMapExt as _;
+        match (&memo.marker, seed.lean.as_ref()) {
+            (Some(k), Some(l)) => l.transient.contains(k),
+            _ => false,
+        }
+    };
+    memo.refresh(&erased, stamp, same_meta);
+    let exporting = env.is_exporting();
+    chk.ctx.synth = Some(Box::new(SynthState {
+        local_insts,
+        scope,
+        user_names: FxHashMap::default(),
+        canon: seed.opts.canon,
+        env,
+        erased,
+        exporting,
+        tree: Some(InstTree::new(&globals, memo)),
+        steps: 0,
+        heartbeats_start: slean_leanobj::abi::heartbeats(),
+        max_heartbeats: seed.opts.max_heartbeats.unwrap_or(0),
+        cancel: None,
+        terms: chk.st.num_local_exprs(),
+        max_size: seed.opts.max_size,
+        nested_open: Default::default(),
+        nested_new: Vec::new(),
+        lean: seed.lean.take(),
+    }));
+    let r = f(chk);
+    if let Some(mut s) = chk.ctx.synth.take() {
+        seed.lean = s.lean.take();
+        if let Some(t) = s.tree {
+            SYNTH_MEMO.with(|x| *x.borrow_mut() = Some(t.memo));
+        }
+    }
+    chk.ctx.synth_seed = Some(seed);
+    r
 }
 
 /// `synthPendingImp m` in a question other than a resolution: a resolution state in `m`'s
@@ -1605,6 +1707,18 @@ pub(super) fn synth_pending_outside(
 ) -> slean_kernel::R<bool> {
     use lean_types::lean::metavar_context::LocalInstanceApi as _;
     use lean_types::lean::metavar_context::MetavarDeclApi as _;
+    // Fast path: caller (e.g. `with_base_synth` during Stage 4c `elab_term`) already opened a
+    // `SynthState` for `base_lctx` -> reuse it directly without rebuilding `InstTree`/`local_insts`.
+    if let Some(s) = chk.ctx.synth.as_mut() {
+        if let Some(d) = chk.ctx.arena.decl(m) {
+            if *d.lctx == *s.scope {
+                s.steps = 0;
+                s.heartbeats_start = slean_leanobj::abi::heartbeats();
+                s.terms = chk.st.num_local_exprs();
+                return slean_meta_arena::synth::synth_pending(chk, m);
+            }
+        }
+    }
     let Some(mut seed) = chk.ctx.synth_seed.take() else {
         return slean_meta_arena::default_synth_pending(chk, m);
     };
@@ -1614,20 +1728,32 @@ pub(super) fn synth_pending_outside(
                 "synthPending: synthInstance.maxHeartbeats below Lean's default",
             );
         }
-        let Some(id) = chk
+        let local_instances_obj = if let Some(id) = chk
             .ctx
             .mvar_ids
             .iter()
             .find(|(t, _)| *t == m)
             .map(|(_, id)| id.clone())
-        else {
+        {
+            let Some(d) = crate::meta::meta_basic::mctx_find_decl(&seed.mctx, &id) else {
+                return slean_meta_arena::decline("synthPending: an undeclared metavariable");
+            };
+            d.local_instances().clone()
+        } else if let Some(base_li) = &seed.base_local_instances {
+            let Some(d) = chk.ctx.arena.decl(m) else {
+                return slean_meta_arena::decline("synthPending: an undeclared engine metavariable");
+            };
+            if *d.lctx != *chk.ctx.arena.base_lctx {
+                return slean_meta_arena::decline(
+                    "synthPending: engine metavariable at non-base lctx",
+                );
+            }
+            base_li.clone()
+        } else {
             return slean_meta_arena::decline("synthPending: a metavariable the engine made");
         };
-        let Some(d) = crate::meta::meta_basic::mctx_find_decl(&seed.mctx, &id) else {
-            return slean_meta_arena::decline("synthPending: an undeclared metavariable");
-        };
         let mut local_insts = Vec::new();
-        for li in d.local_instances().iter() {
+        for li in local_instances_obj.iter() {
             let ExprView::Fvar { fvar_id } = li.fvar().view() else {
                 return slean_meta_arena::decline("synthPending: a local instance not a variable");
             };

@@ -75,7 +75,7 @@ fn has_assignable<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
 
 /// `decLevel? v`: `v` minus one, when that is a level. A metavariable would be assigned
 /// `succ ?n` for a fresh `?n`: declined.
-fn dec_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, v: LevelId) -> R<Option<LevelId>> {
+pub(crate) fn dec_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, v: LevelId) -> R<Option<LevelId>> {
     let v = inst_level(chk, v);
     match chk.st.level_view(v) {
         LevelView::Zero | LevelView::Param(_) => Ok(None),

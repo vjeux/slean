@@ -1,0 +1,950 @@
+//! Stage 4c bridge from `TermElabM` (`Syntax`) to `slean_meta_arena::elab::elab_term`.
+//!
+//! Lowers compound surface term trees (positional applications, `@` explicit applications,
+//! parenthesized expressions, type ascriptions, anonymous constructors, binary/unary operators,
+//! arrows, sorts, holes, numerals, string literals, and unambiguously resolved local/global
+//! identifiers — expanding pure child macros along the way) into [`slean_meta_arena::elab::ElabTerm`]
+//! and elaborates the entire tree in one persistent `Checker<'_, MetaCtx>` arena session via
+//! [`crate::meta::whnf_shadow::run_arena_elab`].
+//!
+//! Any unsupported syntax, coercion, postponement, macro error, or type error declines cleanly
+//! with zero `MetaM` mutations so the standard `TermElabM` elaborator handles it identically.
+
+#![forbid(unsafe_code)]
+
+use crate::elab::options::name_of;
+use crate::elab::term::term_elab_m as tem;
+use lean_obj::{LString, LeanLazy, Nat, Value as _};
+use lean_types::init::prelude::{Name, NameApi as _, PreresolvedView, Syntax, SyntaxView};
+use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
+use lean_types::lean::elab::info_tree::types::{
+    Info, InfoApi as _, MacroExpansionInfo, MacroExpansionInfoApi as _,
+};
+use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+use lean_types::lean::environment::LeanEnvironment;
+use lean_types::lean::expr::{Expr, ExprView};
+use lean_types::monad::TermM;
+use lean_types::prelude::*;
+use lean_types::{ListApi as _, Option as LOption, OptionApi as _, ProdApi as _};
+use slean_init::core_data::init::prelude::{
+    syntax_get_arg as get_arg, syntax_get_args as get_args, syntax_get_kind as get_kind,
+};
+use slean_meta_arena::elab::{ElabTerm, NO_INFO};
+use slean_term::{ExprId, LevelView, NameId, TermsMut as _};
+
+type TermResult<T> = core::result::Result<T, lean_types::lean::exception::Exception>;
+
+static KIND_APP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "app"]));
+static KIND_EXPLICIT: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "explicit"]));
+static KIND_PAREN: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "paren"]));
+static KIND_TYPE_ASCRIPTION: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "typeAscription"]));
+static KIND_HYGIENIC_LPAREN: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "hygienicLParen"]));
+static KIND_HYGIENE_INFO: LeanLazy<Name> = LeanLazy::new(|| name_of(&["hygieneInfo"]));
+static KIND_ANONYMOUS_CTOR: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "anonymousCtor"]));
+static KIND_BINOP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "binop"]));
+static KIND_UNOP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "unop"]));
+static KIND_HOLE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "hole"]));
+static KIND_PROP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "prop"]));
+static KIND_TYPE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "type"]));
+static KIND_ARROW: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "arrow"]));
+static KIND_NAMED_ARG: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "namedArgument"]));
+static KIND_ELLIPSIS: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "ellipsis"]));
+static KIND_IDENT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["ident"]));
+static KIND_NUM: LeanLazy<Name> = LeanLazy::new(|| name_of(&["num"]));
+static KIND_STR: LeanLazy<Name> = LeanLazy::new(|| name_of(&["str"]));
+
+const MAX_LOWER_DEPTH: u32 = 96;
+const MAX_MACRO_STEPS: u32 = 16;
+const MAX_LOWER_NODES: u32 = 4096;
+
+std::thread_local! {
+    /// Countdown skipping `try_elab_term` across nested `elab_term_aux` frames after hitting
+    /// `MAX_LOWER_DEPTH` or `MAX_LOWER_NODES`, preventing `O(depth^2)` rescans on deep terms such
+    /// as `deep_term_recursion.lean`.
+    static DEPTH_SKIP: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+#[derive(Default)]
+struct ElabStats {
+    hits: u64,
+    hit_nodes: u64,
+    hit_macros: u64,
+    lower_fails: rustc_hash::FxHashMap<String, u64>,
+    declines: rustc_hash::FxHashMap<String, u64>,
+    declined_nodes: u64,
+    small_skips: u64,
+}
+
+static STATS_ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+static STATS: std::sync::Mutex<Option<ElabStats>> = std::sync::Mutex::new(None);
+static STATS_HOOK: std::sync::Once = std::sync::Once::new();
+
+#[inline]
+fn stats_on() -> bool {
+    *STATS_ON.get_or_init(|| {
+        std::env::var("SLEAN_DEBUG")
+            .map(|v| v.split(',').any(|t| t == "elab-arena-stats"))
+            .unwrap_or(false)
+    })
+}
+
+fn with_stats(f: impl FnOnce(&mut ElabStats)) {
+    if !stats_on() {
+        return;
+    }
+    STATS_HOOK.call_once(|| {
+        slean_rt::io::at_exit(|| {
+            if let Ok(g) = STATS.lock() {
+                if let Some(s) = &*g {
+                    eprintln!(
+                        "elab-arena-stats: hits={} hit_nodes={} hit_macros={} small_skips={} declined_nodes={}",
+                        s.hits, s.hit_nodes, s.hit_macros, s.small_skips, s.declined_nodes
+                    );
+                    let mut lf: Vec<_> = s.lower_fails.iter().collect();
+                    lf.sort_by(|a, b| b.1.cmp(a.1));
+                    for (k, v) in lf.iter().take(12) {
+                        eprintln!("  lower_fail {:>7}  {}", v, k);
+                    }
+                    let mut dc: Vec<_> = s.declines.iter().collect();
+                    dc.sort_by(|a, b| b.1.cmp(a.1));
+                    for (k, v) in dc.iter().take(12) {
+                        eprintln!("  decline    {:>7}  {}", v, k);
+                    }
+                }
+            }
+        });
+    });
+    if let Ok(mut g) = STATS.lock() {
+        f(g.get_or_insert_with(ElabStats::default));
+    }
+}
+
+pub(crate) fn record_decline_reason(why: &str) {
+    with_stats(|s| {
+        *s.declines.entry(why.to_string()).or_insert(0) += 1;
+    });
+}
+
+fn record_lower_fail(why: &str) {
+    with_stats(|s| {
+        *s.lower_fails.entry(why.to_string()).or_insert(0) += 1;
+    });
+}
+
+/// Intermediate lowered tree built from `Syntax` before entering `whnf_shadow::PERSIST`.
+enum LoweredTerm {
+    FVar {
+        slot: usize,
+        info_idx: u32,
+    },
+    Const {
+        name: Name,
+        info_idx: u32,
+    },
+    App {
+        f: Box<LoweredTerm>,
+        args: Vec<LoweredTerm>,
+        explicit: bool,
+        info_idx: u32,
+    },
+    NatLit {
+        val: u64,
+        info_idx: u32,
+    },
+    StrLit {
+        val: LString,
+        info_idx: u32,
+    },
+    Hole {
+        info_idx: u32,
+    },
+    TypeAscription {
+        term: Box<LoweredTerm>,
+        ty: Box<LoweredTerm>,
+        info_idx: u32,
+    },
+    Prop {
+        info_idx: u32,
+    },
+    Type0 {
+        info_idx: u32,
+    },
+    Arrow {
+        domain: Box<LoweredTerm>,
+        body: Box<LoweredTerm>,
+        info_idx: u32,
+    },
+    AnonymousCtor {
+        args: Vec<LoweredTerm>,
+        info_idx: u32,
+    },
+    BinOp {
+        f: Box<LoweredTerm>,
+        lhs: Box<LoweredTerm>,
+        rhs: Box<LoweredTerm>,
+        info_idx: u32,
+    },
+    UnOp {
+        f: Box<LoweredTerm>,
+        arg: Box<LoweredTerm>,
+        info_idx: u32,
+    },
+}
+
+impl LoweredTerm {
+    fn to_arena(
+        &self,
+        st: &mut slean_term::Local<'_>,
+        intern_name: &mut dyn FnMut(&mut slean_term::Local<'_>, &Name) -> NameId,
+        fvars: &[ExprId],
+    ) -> ElabTerm {
+        match self {
+            LoweredTerm::FVar { slot, info_idx } => ElabTerm::FVar {
+                id: fvars[*slot],
+                info_idx: *info_idx,
+            },
+            LoweredTerm::Const { name, info_idx } => ElabTerm::Const {
+                name: intern_name(st, name),
+                levels: None,
+                info_idx: *info_idx,
+            },
+            LoweredTerm::App {
+                f,
+                args,
+                explicit,
+                info_idx,
+            } => ElabTerm::App {
+                f: Box::new(f.to_arena(st, intern_name, fvars)),
+                args: args
+                    .iter()
+                    .map(|a| a.to_arena(st, intern_name, fvars))
+                    .collect(),
+                explicit: *explicit,
+                info_idx: *info_idx,
+            },
+            LoweredTerm::NatLit { val, info_idx } => ElabTerm::NatLit {
+                val: *val,
+                info_idx: *info_idx,
+            },
+            LoweredTerm::StrLit { val, info_idx } => ElabTerm::StrLit {
+                val: st.intern_str(val.as_str()),
+                info_idx: *info_idx,
+            },
+            LoweredTerm::Hole { info_idx } => ElabTerm::Hole {
+                info_idx: *info_idx,
+            },
+            LoweredTerm::TypeAscription { term, ty, info_idx } => ElabTerm::TypeAscription {
+                term: Box::new(term.to_arena(st, intern_name, fvars)),
+                ty: Box::new(ty.to_arena(st, intern_name, fvars)),
+                info_idx: *info_idx,
+            },
+            LoweredTerm::Prop { info_idx } => ElabTerm::Sort {
+                level: st.intern_level(LevelView::Zero),
+                info_idx: *info_idx,
+            },
+            LoweredTerm::Type0 { info_idx } => {
+                let z = st.intern_level(LevelView::Zero);
+                ElabTerm::Sort {
+                    level: st.mk_succ(z),
+                    info_idx: *info_idx,
+                }
+            }
+            LoweredTerm::Arrow {
+                domain,
+                body,
+                info_idx,
+            } => ElabTerm::Arrow {
+                domain: Box::new(domain.to_arena(st, intern_name, fvars)),
+                body: Box::new(body.to_arena(st, intern_name, fvars)),
+                info_idx: *info_idx,
+            },
+            LoweredTerm::AnonymousCtor { args, info_idx } => ElabTerm::AnonymousCtor {
+                args: args
+                    .iter()
+                    .map(|a| a.to_arena(st, intern_name, fvars))
+                    .collect(),
+                info_idx: *info_idx,
+            },
+            LoweredTerm::BinOp {
+                f,
+                lhs,
+                rhs,
+                info_idx,
+            } => ElabTerm::BinOp {
+                f: Box::new(f.to_arena(st, intern_name, fvars)),
+                lhs: Box::new(lhs.to_arena(st, intern_name, fvars)),
+                rhs: Box::new(rhs.to_arena(st, intern_name, fvars)),
+                info_idx: *info_idx,
+            },
+            LoweredTerm::UnOp { f, arg, info_idx } => ElabTerm::UnOp {
+                f: Box::new(f.to_arena(st, intern_name, fvars)),
+                arg: Box::new(arg.to_arena(st, intern_name, fvars)),
+                info_idx: *info_idx,
+            },
+        }
+    }
+}
+
+struct LowerCtx {
+    env: LeanEnvironment,
+    info_enabled: bool,
+    check_deprecated: bool,
+    save_rec_app_syntax: bool,
+    section_fvars_empty: bool,
+    fvar_objs: Vec<Expr>,
+    info_stxs: Vec<Syntax>,
+    macro_infos: Vec<(Syntax, Syntax)>,
+    node_count: u32,
+    /// Deferred `nextMacroScope` increments for non-macro child terms (applied once on commit so
+    /// `_hyg.<N>` numbering stays faithful to `elab_term_aux` with zero per-node `Core.State` clones).
+    pending_scope_bumps: u64,
+}
+
+impl LowerCtx {
+    fn info_slot(&mut self, stx: &Syntax) -> u32 {
+        if !self.info_enabled {
+            return NO_INFO;
+        }
+        let idx = self.info_stxs.len() as u32;
+        self.info_stxs.push(stx.clone());
+        idx
+    }
+
+    fn intern_fvar(&mut self, fvar: Expr) -> usize {
+        let addr = fvar.as_obj().addr();
+        if let Some(pos) = self
+            .fvar_objs
+            .iter()
+            .position(|e| e.as_obj().addr() == addr)
+        {
+            return pos;
+        }
+        let slot = self.fvar_objs.len();
+        self.fvar_objs.push(fvar);
+        slot
+    }
+
+    #[inline]
+    fn has_no_custom_term_elab(&self, kind: &Name) -> bool {
+        let attr = crate::lean_globals::lean::elab::term::term_elab_m::TERM_ELAB_ATTRIBUTE.get();
+        let entries = crate::env::keyed_decls_attribute::get_entries(attr, self.env.clone(), kind);
+        // Standard built-in syntax kinds have 0 or 1 registered elaborator; > 1 means a user
+        // `@[term_elab]` override is active and must run through `elab_using_elab_fns`.
+        entries.iter().nth(1).is_none()
+    }
+}
+
+#[inline]
+fn arg_at(stx: &Syntax, i: u64) -> Syntax {
+    get_arg(stx, &Nat::from_u64(i))
+}
+
+/// Checks if `kind` can be the root of a compound native-arena elaboration tree.
+#[inline]
+fn is_eligible_root_kind(kind: &Name) -> bool {
+    kind == KIND_APP.get()
+        || kind == KIND_BINOP.get()
+        || kind == KIND_UNOP.get()
+        || kind == KIND_ANONYMOUS_CTOR.get()
+        || kind == KIND_TYPE_ASCRIPTION.get()
+        || kind == KIND_EXPLICIT.get()
+        || kind == KIND_PAREN.get()
+        || kind == KIND_ARROW.get()
+}
+
+/// Attempts Stage 4c end-to-end native-arena elaboration for compound term trees.
+///
+/// Returns `Ok(Some(expr))` on a complete arena hit, or `Ok(None)` without mutating `MetaM` when
+/// the term falls outside the native subset so `elab_using_elab_fns` runs identically.
+pub(crate) fn try_elab_term(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    kind: &Name,
+    expected_type_q: &LOption<Expr>,
+) -> TermResult<Option<Expr>> {
+    if !is_eligible_root_kind(kind) {
+        return Ok(None);
+    }
+    let skipped = DEPTH_SKIP.with(|c| {
+        let v = c.get();
+        if v > 0 {
+            c.set(v - 1);
+            true
+        } else {
+            false
+        }
+    });
+    if skipped {
+        return Ok(None);
+    }
+    if m.ctx().in_pattern()
+        || crate::elab::info_tree::batch::in_full_info()
+        || !crate::meta::whnf_shadow::arena_elab_ready(m.inner())
+    {
+        return Ok(None);
+    }
+
+    let (env, saved_macro_scope) = m
+        .inner()
+        .inner()
+        .with_state(|s| (s.env().clone(), s.next_macro_scope().clone()));
+    let info_enabled = {
+        use crate::elab::info_tree::main::InfoTreeM as _;
+        m.get_info_state().enabled()
+    };
+    let section_fvars_empty = m.ctx().section_f_vars().as_obj().unbox() == Some(1);
+    let mut lctx = LowerCtx {
+        env,
+        info_enabled,
+        check_deprecated: m.ctx().check_deprecated(),
+        save_rec_app_syntax: m.ctx().save_rec_app_syntax(),
+        section_fvars_empty,
+        fvar_objs: Vec::new(),
+        info_stxs: Vec::new(),
+        macro_infos: Vec::new(),
+        node_count: 0,
+        pending_scope_bumps: 0,
+    };
+
+    let restore_scope = |m: &mut TermM<'_>, scope: Nat| {
+        let st = m.inner().inner().with_state(|s| s.clone());
+        m.inner_mut()
+            .inner_mut()
+            .state()
+            .set(st.with_next_macro_scope(scope));
+    };
+
+    let Some(lowered) = lower_syntax(m, &mut lctx, stx, Some(kind), 0, false)? else {
+        restore_scope(m, saved_macro_scope);
+        return Ok(None);
+    };
+    if lctx.node_count < 4 {
+        restore_scope(m, saved_macro_scope);
+        with_stats(|s| s.small_skips += 1);
+        return Ok(None);
+    }
+    // Avoid entering `Dec::collect` for small expressions referencing `let`-bound local variables
+    // (deep `do`-block let-chains would walk every transitively referenced `let` value).
+    if lctx.node_count < 12 && !lctx.fvar_objs.is_empty() {
+        let has_let_fvar = lctx.fvar_objs.iter().any(|fv| {
+            if let ExprView::Fvar { fvar_id } = fv.view() {
+                if let Ok(decl) = crate::meta::meta_basic::exports::fvar_id_get_decl(
+                    m.inner_mut(),
+                    fvar_id.clone(),
+                ) {
+                    return crate::data::vocab::local_context::is_let(&decl, true);
+                }
+            }
+            false
+        });
+        if has_let_fvar {
+            restore_scope(m, saved_macro_scope);
+            with_stats(|s| s.small_skips += 1);
+            return Ok(None);
+        }
+    }
+
+    let expected_ref = expected_type_q.get();
+    let arena_res = crate::meta::whnf_shadow::run_arena_elab(
+        m.inner_mut(),
+        expected_ref,
+        &lctx.fvar_objs,
+        info_enabled,
+        |st, intern_name, fvars| lowered.to_arena(st, intern_name, fvars),
+    )?;
+
+    let (expr, encoded_infos) = match arena_res {
+        Ok(pair) => {
+            with_stats(|s| {
+                s.hits += 1;
+                s.hit_nodes += lctx.node_count as u64;
+                s.hit_macros += lctx.macro_infos.len() as u64;
+            });
+            pair
+        }
+        Err(_) => {
+            restore_scope(m, saved_macro_scope);
+            with_stats(|s| s.declined_nodes += lctx.node_count as u64);
+            return Ok(None);
+        }
+    };
+
+    if lctx.pending_scope_bumps > 0 {
+        let st = m.inner().inner().with_state(|s| s.clone());
+        let next = st
+            .next_macro_scope()
+            .add(&Nat::from_u64(lctx.pending_scope_bumps));
+        m.inner_mut()
+            .inner_mut()
+            .state()
+            .set(st.with_next_macro_scope(next));
+    }
+
+    if info_enabled {
+        let local_ctx = m.inner().ctx().lctx().clone();
+        for (before, after) in lctx.macro_infos {
+            crate::elab::info_tree::main::push_info_leaf(
+                m,
+                Info::of_macro_expansion_info(MacroExpansionInfo::mk(
+                    local_ctx.clone(),
+                    before,
+                    after,
+                )),
+            );
+        }
+        for (info_idx, sub_expr, sub_expected) in encoded_infos {
+            if let Some(sub_stx) = lctx.info_stxs.get(info_idx as usize) {
+                let et_opt = match sub_expected {
+                    Some(t) => LOption::some(t),
+                    None => LOption::none(),
+                };
+                let _ = tem::add_term_info(
+                    m,
+                    sub_stx.clone(),
+                    sub_expr,
+                    et_opt,
+                    LOption::none(),
+                    Name::anonymous(),
+                    false,
+                    false,
+                    true,
+                )?;
+            }
+        }
+    }
+
+    // Match `elab_app`'s `universeConstraintsCheckpoint`.
+    crate::meta::meta_basic::exports::process_postponed(m.inner_mut(), true, true)?;
+    Ok(Some(expr))
+}
+
+fn lower_syntax(
+    m: &mut TermM<'_>,
+    ctx: &mut LowerCtx,
+    stx: &Syntax,
+    pre_kind: Option<&Name>,
+    depth: u32,
+    bump_scope: bool,
+) -> TermResult<Option<LoweredTerm>> {
+    if depth >= MAX_LOWER_DEPTH || ctx.node_count >= MAX_LOWER_NODES {
+        DEPTH_SKIP.with(|c| c.set(MAX_LOWER_DEPTH));
+        return Ok(None);
+    }
+    if matches!(stx.view(), SyntaxView::Missing) {
+        return Ok(None);
+    }
+
+    // Expand pure macros on child nodes (`bump_scope == true` corresponds to a recursive
+    // `elab_term_aux` call; `false` is root / `App` head `ident` / nested `binop%` inside `toTree`).
+    let mut cur_stx = stx.clone();
+    let mut cur_kind = match pre_kind {
+        Some(k) => k.clone(),
+        None => get_kind(cur_stx.clone()),
+    };
+    let mut consumed_final_scope = false;
+    if depth > 0 {
+        for _ in 0..MAX_MACRO_STEPS {
+            if ctx.check_deprecated
+                && crate::elab::deprecated_syntax::deprecation_entry(ctx.env.clone(), &cur_kind)
+                    .is_some()
+            {
+                return Ok(None);
+            }
+            let entries = crate::env::keyed_decls_attribute::get_entries(
+                crate::lean_globals::lean::elab::util::MACRO_ATTRIBUTE.get(),
+                ctx.env.clone(),
+                &cur_kind,
+            );
+            if entries.is_nil() {
+                break;
+            }
+            let expanded = tem::with_fresh_macro_scope_r(m, |m| {
+                crate::elab::util::expand_macro_r(m, ctx.env.clone(), &cur_stx, &cur_kind)
+            });
+            match expanded {
+                Ok(Some((_decl, next_stx))) => {
+                    // `elab_term_aux` expands `cur_stx` in one scope, then recurses on `next_stx`
+                    // in a fresh scope (`consumed_final_scope` stays false for `next_stx`).
+                    consumed_final_scope = false;
+                    if ctx.info_enabled {
+                        ctx.macro_infos.push((cur_stx.clone(), next_stx.clone()));
+                    }
+                    cur_stx = next_stx;
+                    if matches!(cur_stx.view(), SyntaxView::Missing) {
+                        return Ok(None);
+                    }
+                    cur_kind = get_kind(cur_stx.clone());
+                }
+                Ok(None) => {
+                    // Macro returned `unsupportedSyntax`: `with_fresh_macro_scope_r` already
+                    // consumed this final node's single macro scope.
+                    consumed_final_scope = true;
+                    break;
+                }
+                // Macro threw a real error -> bail out so `elab_term_aux` reports it normally.
+                Err(_) => return Ok(None),
+            }
+        }
+    }
+    if bump_scope && !consumed_final_scope {
+        ctx.pending_scope_bumps += 1;
+    }
+
+    if !ctx.has_no_custom_term_elab(&cur_kind) {
+        return Ok(None);
+    }
+
+    ctx.node_count += 1;
+
+    if cur_kind == *KIND_PAREN.get() {
+        let inner = arg_at(&cur_stx, 1);
+        return lower_syntax(m, ctx, &inner, None, depth + 1, true);
+    }
+
+    if cur_kind == *KIND_EXPLICIT.get() {
+        let inner = arg_at(&cur_stx, 1);
+        let ik = get_kind(inner.clone());
+        let bump = ik != *KIND_IDENT.get();
+        let Some(f) = lower_syntax(m, ctx, &inner, Some(&ik), depth + 1, bump)? else {
+            return Ok(None);
+        };
+        let info_idx = ctx.info_slot(&cur_stx);
+        return Ok(Some(LoweredTerm::App {
+            f: Box::new(f),
+            args: Vec::new(),
+            explicit: true,
+            info_idx,
+        }));
+    }
+
+    if cur_kind == *KIND_APP.get() {
+        let fn_stx = arg_at(&cur_stx, 0);
+        let args_node = arg_at(&cur_stx, 1);
+        let raw_args = get_args(&args_node);
+        for a in raw_args.iter() {
+            let ak = get_kind(a.clone());
+            if ak == *KIND_NAMED_ARG.get() || ak == *KIND_ELLIPSIS.get() {
+                return Ok(None);
+            }
+        }
+        // Check if head is `@f` (`Lean.Parser.Term.explicit`). `elab_app` does not call
+        // `elab_term_aux` on a bare `ident` head.
+        let fn_kind = get_kind(fn_stx.clone());
+        let (explicit, f_lowered) = if fn_kind == *KIND_EXPLICIT.get()
+            && ctx.has_no_custom_term_elab(&fn_kind)
+        {
+            let inner = arg_at(&fn_stx, 1);
+            let ik = get_kind(inner.clone());
+            let bump = ik != *KIND_IDENT.get();
+            let Some(f) = lower_syntax(m, ctx, &inner, Some(&ik), depth + 1, bump)? else {
+                return Ok(None);
+            };
+            (true, f)
+        } else {
+            let bump = fn_kind != *KIND_IDENT.get();
+            let Some(f) = lower_syntax(m, ctx, &fn_stx, Some(&fn_kind), depth + 1, bump)? else {
+                return Ok(None);
+            };
+            (false, f)
+        };
+        let mut args = Vec::with_capacity(raw_args.len());
+        for a in raw_args.iter() {
+            let Some(la) = lower_syntax(m, ctx, a, None, depth + 1, true)? else {
+                return Ok(None);
+            };
+            args.push(la);
+        }
+        let info_idx = ctx.info_slot(&cur_stx);
+        return Ok(Some(LoweredTerm::App {
+            f: Box::new(f_lowered),
+            args,
+            explicit,
+            info_idx,
+        }));
+    }
+
+    if cur_kind == *KIND_BINOP.get() {
+        let fn_stx = arg_at(&cur_stx, 1);
+        let lhs_stx = arg_at(&cur_stx, 2);
+        let rhs_stx = arg_at(&cur_stx, 3);
+        let fn_kind = get_kind(fn_stx.clone());
+        let Some(f) = lower_syntax(m, ctx, &fn_stx, Some(&fn_kind), depth + 1, false)? else {
+            return Ok(None);
+        };
+        let lhs_kind = get_kind(lhs_stx.clone());
+        let lhs_bump = lhs_kind != *KIND_BINOP.get() && lhs_kind != *KIND_UNOP.get();
+        let Some(lhs) = lower_syntax(m, ctx, &lhs_stx, Some(&lhs_kind), depth + 1, lhs_bump)?
+        else {
+            return Ok(None);
+        };
+        let rhs_kind = get_kind(rhs_stx.clone());
+        let rhs_bump = rhs_kind != *KIND_BINOP.get() && rhs_kind != *KIND_UNOP.get();
+        let Some(rhs) = lower_syntax(m, ctx, &rhs_stx, Some(&rhs_kind), depth + 1, rhs_bump)?
+        else {
+            return Ok(None);
+        };
+        let info_idx = ctx.info_slot(&cur_stx);
+        return Ok(Some(LoweredTerm::BinOp {
+            f: Box::new(f),
+            lhs: Box::new(lhs),
+            rhs: Box::new(rhs),
+            info_idx,
+        }));
+    }
+
+    if cur_kind == *KIND_UNOP.get() {
+        let fn_stx = arg_at(&cur_stx, 1);
+        let arg_stx = arg_at(&cur_stx, 2);
+        let fn_kind = get_kind(fn_stx.clone());
+        let Some(f) = lower_syntax(m, ctx, &fn_stx, Some(&fn_kind), depth + 1, false)? else {
+            return Ok(None);
+        };
+        let arg_kind = get_kind(arg_stx.clone());
+        let arg_bump = arg_kind != *KIND_BINOP.get() && arg_kind != *KIND_UNOP.get();
+        let Some(arg) = lower_syntax(m, ctx, &arg_stx, Some(&arg_kind), depth + 1, arg_bump)?
+        else {
+            return Ok(None);
+        };
+        let info_idx = ctx.info_slot(&cur_stx);
+        return Ok(Some(LoweredTerm::UnOp {
+            f: Box::new(f),
+            arg: Box::new(arg),
+            info_idx,
+        }));
+    }
+
+    if cur_kind == *KIND_TYPE_ASCRIPTION.get() {
+        let lparen = arg_at(&cur_stx, 0);
+        if get_kind(lparen.clone()) != *KIND_HYGIENIC_LPAREN.get() {
+            return Ok(None);
+        }
+        let hygiene = arg_at(&lparen, 1);
+        if get_kind(hygiene.clone()) != *KIND_HYGIENE_INFO.get()
+            || !slean_init::core_data::init::prelude::syntax_matches_ident(
+                &arg_at(&hygiene, 0),
+                &Name::anonymous(),
+            )
+        {
+            return Ok(None);
+        }
+        let ty_opt = arg_at(&cur_stx, 3);
+        if !slean_init::core_data::init::prelude::syntax_matches_null(
+            ty_opt.clone(),
+            &Nat::from_u64(1),
+        ) {
+            return Ok(None);
+        }
+        let e_stx = arg_at(&cur_stx, 1);
+        let ty_stx = arg_at(&ty_opt, 0);
+        let Some(term) = lower_syntax(m, ctx, &e_stx, None, depth + 1, true)? else {
+            return Ok(None);
+        };
+        let Some(ty) = lower_syntax(m, ctx, &ty_stx, None, depth + 1, true)? else {
+            return Ok(None);
+        };
+        let info_idx = ctx.info_slot(&cur_stx);
+        return Ok(Some(LoweredTerm::TypeAscription {
+            term: Box::new(term),
+            ty: Box::new(ty),
+            info_idx,
+        }));
+    }
+
+    if cur_kind == *KIND_ANONYMOUS_CTOR.get() {
+        // `elabAnonymousCtor` wraps the synthesized `Ctor args...` in one `elab_term_aux`.
+        ctx.pending_scope_bumps += 1;
+        let sep_args = get_args(&arg_at(&cur_stx, 1));
+        let mut args = Vec::with_capacity(sep_args.len().div_ceil(2));
+        for a in sep_args.iter().step_by(2) {
+            let Some(la) = lower_syntax(m, ctx, a, None, depth + 1, true)? else {
+                return Ok(None);
+            };
+            args.push(la);
+        }
+        let info_idx = ctx.info_slot(&cur_stx);
+        return Ok(Some(LoweredTerm::AnonymousCtor { args, info_idx }));
+    }
+
+    if cur_kind == *KIND_ARROW.get() {
+        let dom_stx = arg_at(&cur_stx, 0);
+        let bod_stx = arg_at(&cur_stx, 2);
+        let Some(domain) = lower_syntax(m, ctx, &dom_stx, None, depth + 1, true)? else {
+            return Ok(None);
+        };
+        let Some(body) = lower_syntax(m, ctx, &bod_stx, None, depth + 1, true)? else {
+            return Ok(None);
+        };
+        let info_idx = ctx.info_slot(&cur_stx);
+        return Ok(Some(LoweredTerm::Arrow {
+            domain: Box::new(domain),
+            body: Box::new(body),
+            info_idx,
+        }));
+    }
+
+    if cur_kind == *KIND_HOLE.get() {
+        // Synthetic opaque holes (`holesAsSyntheticOpaque`) stay on the Obj path.
+        if m.ctx().holes_as_synthetic_opaque() {
+            return Ok(None);
+        }
+        let info_idx = ctx.info_slot(&cur_stx);
+        return Ok(Some(LoweredTerm::Hole { info_idx }));
+    }
+
+    if cur_kind == *KIND_PROP.get() {
+        let info_idx = ctx.info_slot(&cur_stx);
+        return Ok(Some(LoweredTerm::Prop { info_idx }));
+    }
+
+    if cur_kind == *KIND_TYPE.get() {
+        let opt_lvl = arg_at(&cur_stx, 1);
+        if !get_args(&opt_lvl).is_empty() {
+            return Ok(None);
+        }
+        let info_idx = ctx.info_slot(&cur_stx);
+        return Ok(Some(LoweredTerm::Type0 { info_idx }));
+    }
+
+    if cur_kind == *KIND_NUM.get() {
+        let Some(val) = slean_init::core_data::init::meta::defs::syntax_is_nat_lit_q(&cur_stx)
+            .get()
+            .and_then(|n| n.to_u64())
+        else {
+            return Ok(None);
+        };
+        let info_idx = ctx.info_slot(&cur_stx);
+        return Ok(Some(LoweredTerm::NatLit { val, info_idx }));
+    }
+
+    if cur_kind == *KIND_STR.get() {
+        let Some(val) = slean_init::core_data::init::meta::defs::syntax_is_str_lit_q(&cur_stx)
+            .get()
+            .cloned()
+        else {
+            return Ok(None);
+        };
+        let info_idx = ctx.info_slot(&cur_stx);
+        return Ok(Some(LoweredTerm::StrLit { val, info_idx }));
+    }
+
+    if cur_kind == *KIND_IDENT.get() {
+        return lower_ident(m, ctx, &cur_stx);
+    }
+
+    if stats_on() {
+        let kstr =
+            slean_init::core_data::init::data::to_string::name::name_to_string(cur_kind, true);
+        record_lower_fail(&format!("kind:{}", kstr.as_str()));
+    }
+    Ok(None)
+}
+
+fn lower_ident(
+    m: &mut TermM<'_>,
+    ctx: &mut LowerCtx,
+    stx: &Syntax,
+) -> TermResult<Option<LoweredTerm>> {
+    let SyntaxView::Ident {
+        val, preresolved, ..
+    } = stx.view()
+    else {
+        return Ok(None);
+    };
+
+    // 1. Local free variable resolution (exact match to `TermElabM.resolveLocalName`).
+    if let Some(p) = tem::resolve_local_name(m, val.clone())?.get().cloned() {
+        if !p.snd().is_nil() {
+            // Dot field projections (`x.foo`) stay on the Obj path in Slice 1.
+            return Ok(None);
+        }
+        let fvar_expr = p.fst().clone();
+        if ctx.save_rec_app_syntax {
+            if let ExprView::Fvar { fvar_id } = fvar_expr.view() {
+                let decl = crate::meta::meta_basic::exports::fvar_id_get_decl(
+                    m.inner_mut(),
+                    fvar_id.clone(),
+                )?;
+                if crate::data::vocab::local_context::is_aux_decl(&decl) {
+                    return Ok(None);
+                }
+            }
+        }
+        let slot = ctx.intern_fvar(fvar_expr);
+        let info_idx = ctx.info_slot(stx);
+        return Ok(Some(LoweredTerm::FVar { slot, info_idx }));
+    }
+
+    // 2. Preresolved declarations from macro quotations (unambiguous single non-projected decl).
+    if !preresolved.is_nil() {
+        if !ctx.section_fvars_empty {
+            return Ok(None);
+        }
+        let mut single: Option<Name> = None;
+        for p in preresolved.iter() {
+            match p.view() {
+                PreresolvedView::Decl { n, fields } => {
+                    if !fields.is_nil() || single.is_some() {
+                        return Ok(None);
+                    }
+                    single = Some(n.clone());
+                }
+                _ => return Ok(None),
+            }
+        }
+        let Some(decl_name) = single else {
+            return Ok(None);
+        };
+        if crate::elab::linter::deprecated::is_deprecated(&ctx.env, &decl_name)
+            || crate::env::environment::find(&ctx.env, &decl_name, false).is_none()
+        {
+            return Ok(None);
+        }
+        let info_idx = ctx.info_slot(stx);
+        return Ok(Some(LoweredTerm::Const {
+            name: decl_name,
+            info_idx,
+        }));
+    }
+
+    // 3. Global resolution via `resolve_global_name` (read-only; must yield exactly 1 non-projected,
+    // non-deprecated existing constant).
+    let (opts, ns, open_decls) = {
+        let c = m.inner().inner().ctx().to_cold();
+        (
+            c.options().clone(),
+            c.curr_namespace().clone(),
+            c.open_decls().clone(),
+        )
+    };
+    let candidates = crate::env::resolve_name::resolve_global_name(
+        ctx.env.clone(),
+        &opts,
+        ns,
+        open_decls,
+        val.clone(),
+    );
+    let mut it = candidates.iter();
+    let Some(head) = it.next() else {
+        return Ok(None);
+    };
+    if it.next().is_some() || !head.snd().is_nil() {
+        return Ok(None);
+    }
+    let decl_name = head.fst().clone();
+    if crate::elab::linter::deprecated::is_deprecated(&ctx.env, &decl_name)
+        || crate::env::environment::find(&ctx.env, &decl_name, false).is_none()
+    {
+        return Ok(None);
+    }
+    let info_idx = ctx.info_slot(stx);
+    Ok(Some(LoweredTerm::Const {
+        name: decl_name,
+        info_idx,
+    }))
+}

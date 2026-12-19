@@ -2794,6 +2794,345 @@ pub fn is_def_eq(
     r
 }
 
+/// Fast pre-check before lowering a syntax tree for Stage 4c native-arena elaboration: returns
+/// `true` iff this thread is not already inside an arena call, no shadow/trace/diagnostic mode
+/// forces the `Obj` path, and no custom `canUnfold?` predicate is installed.
+pub(crate) fn arena_elab_ready(m: &MetaM<'_>) -> bool {
+    use lean_types::lean::meta::basic::ContextApi as _;
+    DEPTH.with(|d| d.get() == 0)
+        && !defeq_enabled()
+        && !obj_only(m)
+        && m.context().custom_can_unfold_predicate_q().get().is_none()
+}
+
+/// Runs Stage 4c native-arena term elaboration (`slean_meta_arena::elab::elab_term`) inside this
+/// thread's persistent `Checker<'_, MetaCtx>` session: decodes `expected_ty` and `fvar_objs` once,
+/// lowers `build_term` to an [`slean_meta_arena::elab::ElabTerm`], executes `elab_term` end-to-end
+/// on `ExprId`s with full native `isDefEq` + `synth_instance` + `LeanTiers` cache support, encodes
+/// the resulting root expression (and optional `TermInfo` records) once, and applies one single
+/// `WriteBack` to `MetaM`.
+///
+/// Returns `Ok(None)` without mutating `MetaM` whenever the arena declines or cannot encode.
+#[allow(clippy::type_complexity)]
+pub(crate) fn run_arena_elab(
+    m: &mut MetaM<'_>,
+    expected_ty: Option<&Expr>,
+    fvar_objs: &[Expr],
+    record_info: bool,
+    build_term: impl FnOnce(
+        &mut slean_term::Local<'_>,
+        &mut dyn FnMut(&mut slean_term::Local<'_>, &Name) -> slean_term::NameId,
+        &[ExprId],
+    ) -> slean_meta_arena::elab::ElabTerm,
+) -> crate::meta::imports::MetaResult<
+    Result<(Expr, Vec<(u32, Expr, Option<Expr>)>), &'static str>,
+> {
+    use lean_types::lean::metavar_context::LocalInstanceApi as _;
+    if !arena_elab_ready(m) {
+        return Ok(Err("not_ready"));
+    }
+    let d = DEPTH.with(|d| {
+        let v = d.get();
+        d.set(v + 1);
+        v
+    });
+    struct Leave;
+    impl Drop for Leave {
+        fn drop(&mut self) {
+            DEPTH.with(|d| d.set(d.get() - 1));
+        }
+    }
+    let _leave = Leave;
+    if d > 0 {
+        return Ok(Err("reentrant"));
+    }
+
+    let kenv = m.inner().with_state(|s| {
+        let base = s
+            .env()
+            .as_obj()
+            .ctor()
+            .expect("an environment")
+            .field(0)
+            .clone();
+        base.ctor().expect("a visibility map").field(0).clone()
+    });
+    let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
+    let mut ctx = new_meta_ctx(m);
+    let lctx = m.lctx().clone();
+    let local_insts: Vec<Expr> = m
+        .local_instances()
+        .iter()
+        .map(|li| li.fvar().clone())
+        .collect();
+    let mctx = m.mctx();
+    let ngen = current_ngen(m);
+
+    meta_tiers::MetaTiers::drop_kept();
+    ctx.meta_tiers = Some(meta_tiers::MetaTiers::question(m));
+    ctx.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
+        mctx: mctx.clone(),
+        opts: synth_shadow::synth_options(&m.inner().options()),
+        base_local_instances: Some(m.local_instances().clone()),
+        lean: Some(synth_shadow::LeanTiers::of(
+            m,
+            crate::meta::synth_instance::nested_key_template(m),
+        )),
+    }));
+    let menv = ctx.env.clone();
+    let fallback = move |n: &Obj| -> Option<Obj> {
+        crate::env::environment::find(&menv, <Name as Value>::cast_ref(n), false)
+            .map(|c| c.into_obj())
+    };
+
+    let mut too_big = false;
+    let mut lean_out: Option<Box<synth_shadow::LeanTiers>> = None;
+    let mut meta_out: Option<Box<meta_tiers::MetaTiers>> = None;
+    NATIVE_READS.with(|r| r.set(0));
+
+    let mut decline_reason: Option<String> = None;
+    let res: Option<(Expr, Vec<(u32, Expr, Option<Expr>)>, WriteBack)> = PERSIST.with(|p| {
+        let Ok(mut g) = p.try_borrow_mut() else {
+            decline_reason = Some("persist_busy".to_string());
+            return None;
+        };
+        let Persist {
+            arena,
+            dec,
+            session,
+            imported,
+            spare,
+            kept: kept_caches,
+        } = g.get_or_insert_with(|| Persist {
+            arena: Default::default(),
+            dec: Dec::new(lctx.clone()),
+            session: None,
+            imported: ImportedMemo::default(),
+            spare: Vec::new(),
+            kept: None,
+        });
+        let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
+            &kenv,
+            &fallback,
+            arena,
+            ctx,
+            |chk, kept| {
+                if !kept {
+                    *dec = Dec::new(lctx.clone());
+                    *session = None;
+                    *imported = ImportedMemo::default();
+                    synth_shadow::drop_memo();
+                }
+                *chk.ctx.imported.borrow_mut() = std::mem::take(imported);
+                chk.ctx.spare_caches = std::mem::take(spare);
+                take_kept_caches(chk, kept_caches.take().filter(|_| kept));
+
+                let ans = (|| -> Option<(Expr, Vec<(u32, Expr, Option<Expr>)>, WriteBack)> {
+                    dec.begin(lctx.clone(), Some(mctx.clone()));
+                    dec.fresh_limit = Some(NATIVE_FRESH_MAX);
+                    let expected_id = match expected_ty {
+                        Some(et) => Some(dec.expr(&mut chk.st, et.as_obj())?),
+                        None => None,
+                    };
+                    let mut fvar_ids = Vec::with_capacity(fvar_objs.len());
+                    for fv in fvar_objs {
+                        fvar_ids.push(dec.expr(&mut chk.st, fv.as_obj())?);
+                    }
+                    dec.fresh_limit = None;
+
+                    let mut roots = Vec::with_capacity(
+                        fvar_ids.len() + local_insts.len() + usize::from(expected_id.is_some()),
+                    );
+                    if let Some(eid) = expected_id {
+                        roots.push(eid);
+                    }
+                    roots.extend_from_slice(&fvar_ids);
+                    roots.extend(
+                        local_insts
+                            .iter()
+                            .filter_map(|li| dec.expr(&mut chk.st, li.as_obj())),
+                    );
+                    dec.collect(&mut chk.st, &roots)?;
+
+                    chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
+                        &chk.ctx.env,
+                    ));
+                    let base_lctx = dec.lctx_list(&mut chk.st, &lctx);
+                    let mut decls = Vec::with_capacity(dec.mvars.len());
+                    let mut ids = Vec::with_capacity(dec.mvars.len());
+                    for i in std::mem::take(&mut dec.mvars) {
+                        let (lctx_i, scope) = dec.lctx_scope(&mut chk.st, &i.lctx);
+                        decls.push(slean_meta_arena::MVarDecl {
+                            term: i.term,
+                            ty: i.ty,
+                            lctx: lctx_i,
+                            scope,
+                            kind: match i.kind {
+                                0 => slean_meta_arena::MVarKind::Natural,
+                                1 => slean_meta_arena::MVarKind::Synthetic,
+                                _ => slean_meta_arena::MVarKind::SyntheticOpaque,
+                            },
+                            depth: i.depth,
+                            num_scope_args: i.num_scope_args,
+                            instance_typed: i.instance_typed,
+                        });
+                        ids.push((i.term, i.id));
+                    }
+                    lend_fvars(chk, dec);
+                    if continue_session(chk, session) {
+                        chk.ctx.session_kept = true;
+                    }
+                    let ldecls = std::mem::take(&mut dec.lmvars)
+                        .into_iter()
+                        .map(|i| slean_meta_arena::LMVarDecl {
+                            level: i.level,
+                            depth: i.depth,
+                        })
+                        .collect::<Vec<_>>();
+                    let (depth, level_assign_depth) = {
+                        use lean_types::lean::metavar_context::MetavarContextApi as _;
+                        (
+                            mctx.depth().to_u64().unwrap_or(0) as u32,
+                            mctx.level_assign_depth().to_u64().unwrap_or(0) as u32,
+                        )
+                    };
+                    let base = (
+                        std::mem::take(&mut dec.eassigned),
+                        std::mem::take(&mut dec.lassigned),
+                    );
+                    let arena_ngen = slean_meta_arena::NameGen {
+                        prefix: dec.name_kept(&mut chk.st, ngen.0.as_obj()),
+                        idx: ngen.1,
+                    };
+                    let mut a = slean_meta_arena::MCtx::new(
+                        depth,
+                        level_assign_depth,
+                        decls,
+                        ldecls,
+                        base.0,
+                        base.1,
+                    );
+                    a.ngen = arena_ngen;
+                    a.base_lctx = base_lctx;
+                    chk.ctx.arena = a;
+                    chk.ctx.mvar_ids = ids;
+
+                    // Phase 1: intern the lowered surface term into `chk.st` while `dec` is local.
+                    let term = {
+                        let mut intern_name =
+                            |st: &mut slean_term::Local<'_>, n: &Name| dec.name_kept(st, n.as_obj());
+                        build_term(&mut chk.st, &mut intern_name, &fvar_ids)
+                    };
+
+                    // Phase 2: lend `dec` to `synth_seed.lean` and keep one `SynthState` open
+                    // across the entire `elab_term` call so every `OfNat` / operator instance
+                    // reuses `InstTree` + `SYNTH_MEMO` + `LeanTiers` with zero per-mvar rebuild.
+                    if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
+                        l.dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
+                    }
+                    let elab_res = synth_shadow::with_base_synth(chk, |chk| {
+                        slean_meta_arena::elab::elab_term(chk, &term, expected_id, record_info)
+                    });
+                    if let Some(d) = chk
+                        .ctx
+                        .synth_seed
+                        .as_mut()
+                        .and_then(|s| s.lean.as_mut())
+                        .and_then(|l| l.dec.take())
+                    {
+                        *dec = d;
+                    }
+                    let elab_out = match elab_res {
+                        Ok(o) => o,
+                        Err(e) => {
+                            decline_reason = Some(e.msg);
+                            return None;
+                        }
+                    };
+
+                    // Phase 3: encode the final expression (+ optional TermInfo records) once
+                    // with a single shared memo, and produce `WriteBack`.
+                    {
+                        use slean_meta_arena::ArenaCtx as _;
+                        NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
+                        NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
+                    }
+                    let mut memo = FxHashMap::default();
+                    let Some(root_expr) = encode(chk, Some(dec), elab_out.expr, &mut memo) else {
+                        decline_reason = Some("encode_root_failed".to_string());
+                        return None;
+                    };
+                    let mut encoded_infos = Vec::with_capacity(elab_out.infos.len());
+                    for rec in elab_out.infos {
+                        let Some(ex) = encode(chk, Some(dec), rec.expr, &mut memo) else {
+                            decline_reason = Some("encode_info_failed".to_string());
+                            return None;
+                        };
+                        let et = match rec.expected_ty {
+                            Some(t) => match encode(chk, Some(dec), t, &mut memo) {
+                                Some(x) => Some(x),
+                                None => {
+                                    decline_reason = Some("encode_info_ty_failed".to_string());
+                                    return None;
+                                }
+                            },
+                            None => None,
+                        };
+                        encoded_infos.push((rec.info_idx, ex, et));
+                    }
+                    let wb = match write_back(chk, dec) {
+                        Ok(wb) => wb,
+                        Err(why) => {
+                            decline_reason = Some(format!("write_back: {why}"));
+                            return None;
+                        }
+                    };
+                    Some((root_expr, encoded_infos, wb))
+                })();
+
+                if !chk.ctx.fvar_objs.is_empty() {
+                    give_back_fvars(chk, dec);
+                }
+                *session = Some(GlueSession::take(chk));
+                lean_out = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.take());
+                meta_out = chk.ctx.meta_tiers.take();
+                *imported = std::mem::take(&mut *chk.ctx.imported.borrow_mut());
+                *kept_caches = Some(keep_caches(chk));
+                *spare = std::mem::take(&mut chk.ctx.spare_caches);
+                too_big =
+                    chk.st.num_local_exprs() > ARENA_EXPRS_MAX || dec.roots.len() > ARENA_ROOTS_MAX;
+                ans
+            },
+        );
+        if too_big {
+            *g = None;
+        }
+        out
+    });
+
+    let reads = NATIVE_READS.with(|r| r.replace(0));
+    if let Some((expr, infos, wb)) = res {
+        if let Some(l) = lean_out {
+            l.keep();
+        }
+        if let Some(t) = meta_out {
+            t.keep();
+        }
+        synth_shadow::record_search_deps(m.inner_mut(), reads)?;
+        synth_shadow::LeanTiers::flush_kept(m)?;
+        meta_tiers::MetaTiers::flush_kept(m);
+        apply_write_back(m, wb);
+        Ok(Ok((expr, infos)))
+    } else {
+        if let Some(why) = decline_reason {
+            crate::elab::arena_elab::record_decline_reason(&why);
+        } else {
+            crate::elab::arena_elab::record_decline_reason("decode_or_collect_none");
+        }
+        Ok(Err("arena_declined"))
+    }
+}
+
 /// The depth (`Expr.approxDepth`) below which both sides of a question make it Meta's: on such
 /// small terms Meta answers in about the time the engine takes to set the question up (measured
 /// per depth on Grind and RecursionMatch: depths 0 to 3 cost Meta 0.8 s and the engine 1.3 s plus
@@ -3388,6 +3727,7 @@ fn shadow_at(
     ctx.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
         mctx: mctx.clone(),
         opts: synth_shadow::synth_options(&m.inner().options()),
+        base_local_instances: None,
         lean: Some(
             LEAN_TIERS_BEFORE
                 .with(|b| b.borrow_mut().take())
