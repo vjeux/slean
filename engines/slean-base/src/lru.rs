@@ -40,18 +40,15 @@ fn measure(p: &Path) -> (u64, SystemTime) {
     (bytes, used)
 }
 
-/// spec 007 FR9: the caches' shares of their total budget, in 100ths: regions 51, library-search
-/// indexes 20, proof terms 12, unpacked compact databases 4, CDN objects 2, plugin shims 2, module
-/// summaries 1 (of the default 25 GiB: 12.75, 5, 3, 1, 0.5, 0.5 and 0.25 GiB; the module
-/// summaries, slean-olean's records of the module files a region import maps, take their share from
-/// the regions'). Regions hold one toolchain's whole `import Mathlib` closure (7.55 GiB, olean/db)
-/// and a second toolchain's core, so that the bound bites across toolchains and projects, never
-/// within one closure; proof terms most of a Mathlib build's (3.5-4 GB, perf-meta); indexes two
-/// `import Mathlib` index sets with their slices (about 4 GB each: elaborator core). The 8 parts
-/// import images had (spec 011 DEC-4 deleted them) are Lake's snapshots of elaborations' (spec
-/// 043 FR8, `incr/`: 2 GiB, about fifteen Mathlib modules' snapshots).
+/// spec 007 FR9: the caches' shares of their total budget, in 49ths: library-search indexes 20,
+/// proof terms 12, Lake's snapshots of elaborations 8, unpacked compact databases 4, CDN objects 2,
+/// plugin shims 2, module summaries 1 (of the default 12.25 GiB: 5, 3, 2, 1, 0.5, 0.5 and 0.25
+/// GiB; the module summaries are slean-olean's records of the module files a region import maps).
+/// Proof terms hold most of a Mathlib build's (3.5-4 GB, perf-meta); indexes two `import Mathlib`
+/// index sets with their slices (about 4 GB each: elaborator core); the snapshots (spec 043 FR8,
+/// `incr/`) about fifteen Mathlib modules'. The region cache's 51 100ths of 25 GiB went with it
+/// (spec 017 DEC-9: modules are read from packs, nothing fills it).
 pub const SHARES: &[(&str, u64)] = &[
-    ("regions", 51),
     ("exact-index", 20),
     ("proofs", 12),
     ("incr", 8),
@@ -62,7 +59,7 @@ pub const SHARES: &[(&str, u64)] = &[
 ];
 
 /// The denominator of [`SHARES`].
-const PARTS: u64 = 100;
+const PARTS: u64 = 49;
 
 /// spec 007 FR9: the module summaries' budget (`module-summaries/`, slean-olean's logs of what an
 /// import reads of each module file): their share, unless `SLEAN_TUNE=module-summaries-max-bytes`.
@@ -70,11 +67,11 @@ pub fn module_summaries_budget() -> u64 {
     crate::tune("module-summaries-max-bytes").unwrap_or_else(|| budget("module-summaries"))
 }
 
-/// The caches' total budget: `SLEAN_TUNE=cache-max-gb` (a decimal number of GiB), else 25 GiB.
+/// The caches' total budget: `SLEAN_TUNE=cache-max-gb` (a decimal number of GiB), else 12.25 GiB.
 pub fn total_budget() -> u64 {
     crate::tune::<f64>("cache-max-gb")
         .filter(|g| g.is_finite() && *g >= 0.0)
-        .map_or(25 << 30, |g| (g * (1u64 << 30) as f64) as u64)
+        .map_or(49 << 28, |g| (g * (1u64 << 30) as f64) as u64)
 }
 
 /// spec 007 FR9: the default budget of the cache `name` (a directory of the cache root): its share of
@@ -171,7 +168,8 @@ pub fn evict_lru(dir: &Path, max_bytes: u64, keep: &[&Path]) -> (usize, u64) {
 }
 
 /// What `slean gc` removes outright (spec 007 FR9): entries of the cache root no version of slean
-/// reads any more (the relational database's `db/` and `hydrated/`, `lean --version` answers kept in
+/// reads any more (the relational database's `db/` and `hydrated/`, the region cache's `regions/`
+/// (spec 017 DEC-9), `lean --version` answers kept in
 /// the root before `lean-version/` and in `lean-version/` before each workspace kept its own (spec
 /// 031 FR111), records of validated `.olean` files of another format than
 /// `validated`, the current one's file name), and the secrets of before spec 007 FR2 in the
@@ -188,6 +186,7 @@ pub fn stale_entries(root: &Path, config: Option<&Path>, validated: &str) -> Vec
         if name == "db"
             || name == "hydrated"
             || name == "images"
+            || name == "regions"
             || name == "lean-version"
             || name.starts_with("lean-version-")
             || old_validated
@@ -239,15 +238,15 @@ mod tests {
         assert_eq!(names(over_budget(&all, 100, at(4), &[kept])), ["b", "c"]);
     }
 
-    /// spec 007 FR9: the shares split the total budget: 25 GiB gives regions 12.75, indexes 5,
-    /// proof terms 3, Lake's snapshots of elaborations 2 (the import images' share, spec 043 FR8),
-    /// unpacked databases 1, CDN objects and shims 0.5 GiB each; an unknown cache gets none.
+    /// spec 007 FR9: the shares split the total budget: 12.25 GiB gives indexes 5, proof terms 3,
+    /// Lake's snapshots of elaborations 2 (spec 043 FR8), unpacked databases 1, CDN objects and
+    /// shims 0.5 GiB each; an unknown cache (the region cache's, the import images') gets none.
     #[test]
     fn the_default_budgets_add_up_to_the_total() {
-        let total = 25u64 << 30;
+        let total = 49u64 << 28;
         let sum: u64 = SHARES.iter().map(|(n, _)| budget_of(n, total)).sum();
         assert_eq!(sum, total);
-        assert_eq!(budget_of("regions", total), 51 << 28);
+        assert_eq!(budget_of("regions", total), 0);
         assert_eq!(budget_of("images", total), 0);
         assert_eq!(budget_of("incr", total), 2 << 30);
         assert_eq!(budget_of("proofs", total), 3 << 30);
@@ -260,8 +259,8 @@ mod tests {
         assert_eq!(module_summaries_budget(), budget("module-summaries"));
     }
 
-    /// spec 007 FR9: `slean gc` removes the dead directories (import images' among them, spec 011
-    /// DEC-4), the old `lean --version` answers (in the root, and the `lean-version/` directory
+    /// spec 007 FR9: `slean gc` removes the dead directories (import images', spec 011 DEC-4, and
+    /// the region cache's, spec 017 DEC-9, among them), the old `lean --version` answers (in the root, and the `lean-version/` directory
     /// spec 031 FR111 retired), other formats' validated-olean records and the old secrets,
     /// nothing else.
     #[test]
@@ -305,6 +304,7 @@ mod tests {
                 "cache/lean-version-1-2",
                 "cache/olean-validated-v1",
                 "cache/olean-validated-v1.idx",
+                "cache/regions",
                 "conf/image-key",
                 "conf/seal.key",
             ]

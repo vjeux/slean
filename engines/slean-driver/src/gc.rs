@@ -6,7 +6,6 @@ use std::path::Path;
 
 /// The caches of the cache root `slean gc` reports, by directory name.
 const CACHES: &[&str] = &[
-    "regions",
     "proofs",
     "incr",
     "exact-index",
@@ -66,10 +65,6 @@ pub fn main(args: &[String]) -> i32 {
     }
     // Only the caches that exist: a cache's own lookup may create its directory.
     let has = |c: &str| root.join(c).is_dir();
-    slean_db::native::collect_garbage(
-        slean_db::native::retention_days(),
-        slean_db::native::max_bytes(),
-    );
     if has("proofs") {
         slean_lean::elab::proof_cache::gc();
     }
