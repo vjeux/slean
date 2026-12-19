@@ -491,16 +491,17 @@ pub(crate) fn try_elab_term(
         |st, intern_name, fvars| lowered.to_arena(st, intern_name, fvars),
     )?;
 
-    let Some((expr, encoded_infos, errs)) = arena_res else {
+    let Some((expr, encoded_infos, errs, skipped_hole_scopes)) = arena_res else {
         restore_scope(m, saved_macro_scope);
         return Ok(None);
     };
 
-    if lctx.pending_scope_bumps > 0 {
+    let effective_bumps = lctx
+        .pending_scope_bumps
+        .saturating_sub(u64::from(skipped_hole_scopes));
+    if effective_bumps > 0 {
         let st = m.inner().inner().with_state(|s| s.clone());
-        let next = st
-            .next_macro_scope()
-            .add(&Nat::from_u64(lctx.pending_scope_bumps));
+        let next = st.next_macro_scope().add(&Nat::from_u64(effective_bumps));
         m.inner_mut()
             .inner_mut()
             .state()
@@ -728,6 +729,34 @@ fn lower_op_operand(
             || cur_kind == *KIND_UNOP.get()
         {
             break;
+        }
+        // Match Lean's `Op.toTree.go` (`extra.rs:908`): unwrap `(e)` directly when it has no `·`,
+        // avoiding `expandParen`'s macro call and its extra macro scope.
+        if cur_kind == *KIND_PAREN.get() {
+            let lparen = arg_at(&cur_stx, 0);
+            if get_kind(lparen.clone()) == *KIND_HYGIENIC_LPAREN.get() {
+                let h = arg_at(&lparen, 1);
+                if get_kind(h.clone()) == *KIND_HYGIENE_INFO.get() {
+                    let e = arg_at(&cur_stx, 1);
+                    let info = slean_init::core_data::init::meta::defs::tsyntax_get_hygiene_info(
+                        &lean_types::init::prelude::TSyntax::from_obj(h.into_obj()),
+                    );
+                    if !crate::elab::builtin_notation::has_cdot_entry(
+                        e.clone(),
+                        &LOption::some(info),
+                    ) {
+                        if ctx.info_enabled {
+                            macro_outer_slots.push(ctx.info_slot(&cur_stx));
+                        }
+                        cur_stx = e;
+                        if matches!(cur_stx.view(), SyntaxView::Missing) {
+                            return Ok(None);
+                        }
+                        cur_kind = get_kind(cur_stx.clone());
+                        continue;
+                    }
+                }
+            }
         }
         if ctx.check_deprecated
             && crate::elab::deprecated_syntax::deprecation_entry(ctx.env.clone(), &cur_kind)

@@ -2004,6 +2004,12 @@ pub trait ArenaCtx: ReduceCtx {
         chk.st.mk_name_from_dotted(dotted)
     }
 
+    /// Well-known elaborator names (`Nat`, `OfNat.ofNat`, `autoParam`, `a._@._internal._hyg.0`,
+    /// ...): the host may cache this struct once per overlay so `elab_term` interns zero names.
+    fn elab_names(chk: &mut Checker<'_, Self>) -> crate::elab::ElabNames {
+        crate::elab::ElabNames::intern(&mut chk.st)
+    }
+
     /// `getRecordedOption exponentiation.threshold` (`checkExponent`): the host records the read
     /// as Meta does.
     fn exponent_threshold(_chk: &mut Checker<'_, Self>) -> u64 {

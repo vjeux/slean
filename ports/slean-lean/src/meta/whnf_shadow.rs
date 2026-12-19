@@ -721,6 +721,17 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         n
     }
 
+    fn elab_names(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+    ) -> slean_meta_arena::elab::ElabNames {
+        if let Some(n) = chk.ctx.imported.borrow().elab_names {
+            return n;
+        }
+        let n = slean_meta_arena::elab::ElabNames::intern(&mut chk.st);
+        chk.ctx.imported.borrow_mut().elab_names = Some(n);
+        n
+    }
+
     fn fun_info_memo(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         key: slean_meta_arena::funinfo::FunInfoKey,
@@ -846,8 +857,8 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
     ) -> bool {
         // `patternAnnotation?`: `inaccessible?` (the whole map `_inaccessible := true`) or
         // `patternWithRef?` (a `_patWithRef` entry, whatever else the map holds).
-        let inacc = chk.st.mk_name_from_dotted("_inaccessible");
-        let pat = chk.st.mk_name_from_dotted("_patWithRef");
+        let inacc = Self::static_name(chk, "_inaccessible");
+        let pat = Self::static_name(chk, "_patWithRef");
         let kv = chk.st.mdata(m);
         (kv.0.len() == 1 && kv.0[0] == (inacc, DataValue::Bool(true)))
             || kv.0.iter().any(|(k, _)| *k == pat)
@@ -1817,8 +1828,8 @@ fn cleanup_nat_offset_major(
 }
 
 /// The constant named `dotted`, without universe levels.
-fn nat_const(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, dotted: &str) -> ExprId {
-    let n = chk.st.mk_name_from_dotted(dotted);
+fn nat_const(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, dotted: &'static str) -> ExprId {
+    let n = <MetaCtx as slean_meta_arena::ArenaCtx>::static_name(chk, dotted);
     chk.st.mk_const(n, slean_term::LevelsId::EMPTY)
 }
 
@@ -1845,7 +1856,7 @@ fn matches_nat_instance(
     use crate::meta::basic::TransparencyMode as T;
     let add = nat_const(chk, "instAddNat");
     let inst = if h {
-        let n = chk.st.mk_name_from_dotted("instHAdd");
+        let n = <MetaCtx as slean_meta_arena::ArenaCtx>::static_name(chk, "instHAdd");
         let lz = chk.st.intern_levels(&[LevelId::ZERO]);
         let hadd = chk.st.mk_const(n, lz);
         let nat = nat_const(chk, "Nat");
@@ -2174,6 +2185,7 @@ impl ConstFacts {
 #[derive(Default)]
 pub(crate) struct ImportedMemo {
     nat_heads: Option<slean_meta_arena::NatHeads>,
+    elab_names: Option<slean_meta_arena::elab::ElabNames>,
     /// By the literal's address and length (a word's hash, not its text's).
     names: FxHashMap<(usize, usize), NameId>,
     /// Matchers' values with their alternatives in place, by value ([`MatcherBody`]), the
@@ -3139,9 +3151,14 @@ pub(crate) enum ArenaErr {
     ArgName { mvar: Expr, name: Name },
 }
 
-/// A native elaboration's expression, its `TermInfo` records and its metavariables' error
-/// contexts ([`run_arena_elab`]).
-pub(crate) type ArenaElab = (Expr, Vec<(u32, u32, Expr, Option<Expr>)>, Vec<ArenaErr>);
+/// A native elaboration's expression, its `TermInfo` records, its metavariables' error contexts,
+/// and the count of `[inst]` `_` holes that skipped `elabTerm` ([`run_arena_elab`]).
+pub(crate) type ArenaElab = (
+    Expr,
+    Vec<(u32, u32, Expr, Option<Expr>)>,
+    Vec<ArenaErr>,
+    u32,
+);
 
 pub(crate) fn run_arena_elab(
     m: &mut MetaM<'_>,
@@ -3416,7 +3433,10 @@ pub(crate) fn run_arena_elab(
                         });
                     }
                     let wb = write_back(chk, dec, None).ok()?;
-                    Some(((root_expr, encoded_infos, errs), wb))
+                    Some((
+                        (root_expr, encoded_infos, errs, elab_out.skipped_hole_scopes),
+                        wb,
+                    ))
                 })();
 
                 if !chk.ctx.fvar_objs.is_empty() {

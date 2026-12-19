@@ -298,6 +298,9 @@ pub struct ElabOut {
     pub infos: Vec<ElabInfoRecord>,
     /// The metavariables' error contexts, in the order Lean registers them.
     pub errs: Vec<ElabErrInfo>,
+    /// Number of `_` holes elaborated at `[inst]` parameters via the `processInstImplicitArg`
+    /// shortcut (which skips `elabTerm` and therefore consumes 0 macro scopes).
+    pub skipped_hole_scopes: u32,
 }
 
 /// Mutable per-session state threaded across [`elab_term_with_state`] and
@@ -310,6 +313,7 @@ pub struct ElabState {
     infos: Vec<ElabInfoRecord>,
     info_stack: Vec<u32>,
     errs: Vec<ElabErrInfo>,
+    skipped_hole_scopes: u32,
 }
 
 impl ElabState {
@@ -322,6 +326,20 @@ impl ElabState {
             infos: Vec::new(),
             info_stack: Vec::new(),
             errs: Vec::new(),
+            skipped_hole_scopes: 0,
+        }
+    }
+
+    /// Creates a new elaboration state reusing the host's cached [`ElabNames`] (`C::elab_names`).
+    pub fn for_checker<C: ArenaCtx>(chk: &mut Checker<'_, C>, record_info: bool) -> Self {
+        ElabState {
+            names: C::elab_names(chk),
+            record_info,
+            inst_mvars: Vec::new(),
+            infos: Vec::new(),
+            info_stack: Vec::new(),
+            errs: Vec::new(),
+            skipped_hole_scopes: 0,
         }
     }
 
@@ -446,15 +464,7 @@ pub fn elab_term<C: ArenaCtx>(
 ) -> R<ElabOut> {
     let cp = chk.ctx.mctx().checkpoint();
     let created = chk.ctx.mctx().created_mark();
-    let names = ElabNames::intern(&mut chk.st);
-    let mut es = ElabState {
-        names,
-        record_info,
-        inst_mvars: Vec::new(),
-        infos: Vec::new(),
-        info_stack: Vec::new(),
-        errs: Vec::new(),
-    };
+    let mut es = ElabState::for_checker(chk, record_info);
     let res = (|| {
         let e = elab_term_go(chk, &mut es, term, expected_ty)?;
         finish_inst_mvars(chk, &mut es)?;
@@ -480,6 +490,7 @@ pub fn elab_term<C: ArenaCtx>(
             expr: e,
             infos: es.infos,
             errs,
+            skipped_hole_scopes: es.skipped_hole_scopes,
         })
     })();
     if res.is_err() {
@@ -865,7 +876,7 @@ fn name_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, n: NameId) -> R<ExprId> {
             "Lean.Name.mkStr7",
             "Lean.Name.mkStr8",
         ];
-        let ctor_name = chk.st.mk_name_from_dotted(MK_STR[parts.len() - 1]);
+        let ctor_name = C::static_name(chk, MK_STR[parts.len() - 1]);
         if chk.find_or_load_const(ctor_name).is_none() {
             return decline("name_to_expr: Lean.Name.mkStrN not declared");
         }
@@ -876,9 +887,9 @@ fn name_to_expr<C: ArenaCtx>(chk: &mut Checker<'_, C>, n: NameId) -> R<ExprId> {
         }
         return Ok(e);
     }
-    let nm_anon = chk.st.mk_name_from_dotted("Lean.Name.anonymous");
-    let nm_str = chk.st.mk_name_from_dotted("Lean.Name.str");
-    let nm_num = chk.st.mk_name_from_dotted("Lean.Name.num");
+    let nm_anon = C::static_name(chk, "Lean.Name.anonymous");
+    let nm_str = C::static_name(chk, "Lean.Name.str");
+    let nm_num = C::static_name(chk, "Lean.Name.num");
     if chk.find_or_load_const(nm_anon).is_none()
         || chk.find_or_load_const(nm_str).is_none()
         || chk.find_or_load_const(nm_num).is_none()
@@ -1261,6 +1272,7 @@ fn elab_app_args_core<C: ArenaCtx>(
                         );
                         chk.ctx.mctx_mut().mark_instance_typed(m);
                         es.inst_mvars.push(m);
+                        es.skipped_hole_scopes += 1;
                         es.record(*info_idx, m, Some(dom_inst));
                         f = chk.st.mk_app(f, m);
                         note_arg(chk, es, m, bname);
@@ -1390,6 +1402,7 @@ fn elab_app_args_core<C: ArenaCtx>(
                         );
                         chk.ctx.mctx_mut().mark_instance_typed(m);
                         es.inst_mvars.push(m);
+                        es.skipped_hole_scopes += 1;
                         es.record(info_idx, m, Some(dom_inst));
                         f = chk.st.mk_app(f, m);
                         note_arg(chk, es, m, bname);
@@ -2028,6 +2041,7 @@ mod tests {
                 info_idx: NO_INFO,
             };
             let out = elab_term(chk, &term, None, false).expect("@useCls _ _ t elaborates");
+            assert_eq!(out.skipped_hole_scopes, 1);
             let e = inst(chk, out.expr);
             assert!(
                 !chk.st.expr(e).has_mvar(),

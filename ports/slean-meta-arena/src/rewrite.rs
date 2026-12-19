@@ -286,7 +286,7 @@ fn app_args<C: ArenaCtx>(
 fn mk_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<ExprId> {
     let ty = crate::infer::infer_type(chk, a)?;
     let u = crate::infer::get_level(chk, ty)?;
-    let eq = chk.st.mk_name_from_dotted("Eq");
+    let eq = C::static_name(chk, "Eq");
     let ls = chk.st.intern_levels(&[u]);
     let c = chk.st.mk_const(eq, ls);
     Ok(chk.st.mk_apps(c, &[ty, a, b]))
@@ -294,7 +294,7 @@ fn mk_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, a: ExprId, b: ExprId) -> R<ExprI
 
 /// `mkEqSymm h`.
 fn mk_eq_symm<C: ArenaCtx>(chk: &mut Checker<'_, C>, h: ExprId) -> R<ExprId> {
-    let refl = chk.st.mk_name_from_dotted("Eq.refl");
+    let refl = C::static_name(chk, "Eq.refl");
     let mut args = Vec::new();
     let f = chk.st.app_spine(h, &mut args);
     if matches!(chk.st.expr_view(f), ExprView::Const(c, _) if c == refl) {
@@ -305,12 +305,12 @@ fn mk_eq_symm<C: ArenaCtx>(chk: &mut Checker<'_, C>, h: ExprId) -> R<ExprId> {
     let mut cfg = chk.ctx.config();
     cfg.transparency = Transparency::Default;
     let ty = C::with_config(chk, cfg, |chk| chk.whnf(ty))?;
-    let eq = chk.st.mk_name_from_dotted("Eq");
+    let eq = C::static_name(chk, "Eq");
     let Some(args) = app_args(chk, ty, eq, 3) else {
         return decline("mkEqSymm: equality proof expected");
     };
     let u = crate::infer::get_level(chk, args[0])?;
-    let symm = chk.st.mk_name_from_dotted("Eq.symm");
+    let symm = C::static_name(chk, "Eq.symm");
     let ls = chk.st.intern_levels(&[u]);
     let c = chk.st.mk_const(symm, ls);
     Ok(chk.st.mk_apps(c, &[args[0], args[1], args[2], h]))
@@ -318,7 +318,7 @@ fn mk_eq_symm<C: ArenaCtx>(chk: &mut Checker<'_, C>, h: ExprId) -> R<ExprId> {
 
 /// Whether `binderNameHint` occurs in `e` (`hasBinderNameHint`).
 fn has_binder_name_hint<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
-    let hint = chk.st.mk_name_from_dotted("binderNameHint");
+    let hint = C::static_name(chk, "binderNameHint");
     let mut todo = vec![e];
     let mut seen = FxHashSet::default();
     while let Some(x) = todo.pop() {
@@ -389,11 +389,11 @@ pub fn rewrite<C: ArenaCtx>(
     };
     let heq = chk.st.mk_apps(heq, &mvars);
     // An `↔` rule rewrites by `propext`.
-    let iff = chk.st.mk_name_from_dotted("Iff");
+    let iff = C::static_name(chk, "Iff");
     let (heq, ty) = match app_args(chk, ty, iff, 2) {
         Some(ab) => {
             let eq_ty = mk_eq(chk, ab[0], ab[1])?;
-            let propext = chk.st.mk_name_from_dotted("propext");
+            let propext = C::static_name(chk, "propext");
             let none = chk.st.intern_levels(&[]);
             let c = chk.st.mk_const(propext, none);
             (chk.st.mk_apps(c, &[ab[0], ab[1], heq]), eq_ty)
@@ -401,7 +401,7 @@ pub fn rewrite<C: ArenaCtx>(
         None => (heq, ty),
     };
     // `matchEq? heqType`: the type, or its `whnf`.
-    let eq = chk.st.mk_name_from_dotted("Eq");
+    let eq = C::static_name(chk, "Eq");
     let sides = match app_args(chk, ty, eq, 3) {
         Some(s) => s,
         None => {
@@ -445,7 +445,7 @@ pub fn rewrite<C: ArenaCtx>(
         return decline("rewrite: a binder name hint");
     }
     let e_type = crate::infer::infer_type(chk, e)?;
-    let a_name = chk.st.mk_name_from_dotted("_a");
+    let a_name = C::static_name(chk, "_a");
     let motive = chk.st.mk_lam(a_name, alpha, e_abst, BinderInfo::Default);
     if !crate::check::is_type_correct(chk, motive)? {
         return decline("rewrite: the motive is not type correct");
@@ -460,7 +460,7 @@ pub fn rewrite<C: ArenaCtx>(
     }
     let u1 = crate::infer::get_level(chk, alpha)?;
     let u2 = crate::infer::get_level(chk, e_type)?;
-    let congr_arg = chk.st.mk_name_from_dotted("congrArg");
+    let congr_arg = C::static_name(chk, "congrArg");
     let ls = chk.st.intern_levels(&[u1, u2]);
     let c = chk.st.mk_const(congr_arg, ls);
     let eq_proof = chk.st.mk_apps(c, &[alpha, e_type, lhs, rhs, motive, heq]);
