@@ -1909,7 +1909,11 @@ pub fn extend_planned(
 
 /// spec 011 FR32: no extension of a base, logged with `why` (`SLEAN_LOG=env-loader`).
 fn declined<T>(why: std::fmt::Arguments<'_>) -> Option<T> {
-    slean_base::logln!("env-loader", "declined {why}");
+    slean_base::logln!(
+        "env-loader",
+        "declined {why}{}",
+        crate::env::session_base::importer()
+    );
     None
 }
 

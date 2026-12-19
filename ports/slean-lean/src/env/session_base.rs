@@ -220,6 +220,29 @@ pub(crate) fn note_start(
     PIN.with(|p| *p.start.lock().unwrap_or_else(|e| e.into_inner()) = Some(start));
 }
 
+/// The module the bound session elaborates (`runFrontend`'s main module, [`set_importer`]),
+/// named at the end of env-loader's lines about its import (`SLEAN_LOG=env-loader`): a build's
+/// log then says which module took, extended or declined which base.
+static IMPORTER: lean_obj::session::SessionLocal<std::sync::Mutex<String>> =
+    lean_obj::session::SessionLocal::new();
+
+/// The bound session elaborates `module` ([`IMPORTER`]).
+pub fn set_importer(module: String) {
+    IMPORTER.with(|m| *m.lock().unwrap_or_else(|e| e.into_inner()) = module);
+}
+
+/// " [module]" for env-loader's lines, the bound session's [`IMPORTER`]; empty when unknown.
+pub(crate) fn importer() -> String {
+    IMPORTER.with(|m| {
+        let m = m.lock().unwrap_or_else(|e| e.into_inner());
+        if m.is_empty() {
+            String::new()
+        } else {
+            format!(" [{m}]")
+        }
+    })
+}
+
 /// spec 044 FR26: how long a pinned base waits for the session it was made for.
 const PIN_TTL: std::time::Duration = std::time::Duration::from_secs(60);
 
@@ -456,7 +479,8 @@ pub fn facts(
             let name = names.get(idx).cloned().unwrap_or_else(|| format!("#{idx}"));
             slean_base::logln!(
                 "env-loader",
-                "base: {name}'s state (a reference cell) is each session's"
+                "base: {name}'s state (a reference cell) is each session's{}",
+                importer()
             );
             continue;
         }
@@ -475,12 +499,13 @@ pub fn facts(
             // cells their modules' initializers made: 30-36 prepares a build had no base)
             slean_base::logln!(
                 "env-loader",
-                "base: {name}'s state ({what}) is each session's{}",
+                "base: {name}'s state ({what}) is each session's{}{}",
                 if persistent.contains(&idx) {
                     " (its imported entries added again)"
                 } else {
                     ""
-                }
+                },
+                importer()
             );
             refresh.push(idx);
         }
@@ -671,8 +696,9 @@ pub fn offer(key: u64, env: LeanEnvironment) -> LeanEnvironment {
     }
     slean_base::logln!(
         "env-loader",
-        "base {modules}{}",
-        if pinned { " pinned" } else { "" }
+        "base {modules}{}{}",
+        if pinned { " pinned" } else { "" },
+        importer()
     );
     let lazy = std::sync::Arc::new(Lazy {
         registries,
@@ -717,7 +743,7 @@ fn walked(key: u64, env: &LeanEnvironment, lazy: &Lazy) -> Result<Vec<usize>, St
                     slots.len()
                 ),
                 Err(why) => {
-                    slean_base::logln!("env-loader", "no base: {why}");
+                    slean_base::logln!("env-loader", "no base: {why}{}", importer());
                     BASES
                         .lock()
                         .unwrap_or_else(|e| e.into_inner())
@@ -801,9 +827,10 @@ pub fn take(
     let env = refreshed(env, &refresh, opts)?;
     slean_base::logln!(
         "env-loader",
-        "base taken {} (initializers and slots {} ms)",
+        "base taken {} (initializers and slots {} ms){}",
         header(&env).module_names().len(),
-        t0.elapsed().as_millis()
+        t0.elapsed().as_millis(),
+        importer()
     );
     Ok(Some(crate::elab::import::fresh_realizations(env)))
 }
@@ -881,9 +908,10 @@ pub fn prefix(s: &lean_types::lean::environment::ImportState) -> Option<Prefix> 
             if b.pinned.is_some() {
                 slean_base::logln!(
                     "env-loader",
-                    "pinned base {nb}: module {k} is {} where the import has {}",
+                    "pinned base {nb}: module {k} is {} where the import has {}{}",
                     crate::env::module_data::name_string(a),
-                    crate::env::module_data::name_string(n)
+                    crate::env::module_data::name_string(n),
+                    importer()
                 );
             }
             continue;
@@ -933,10 +961,11 @@ pub fn prefix(s: &lean_types::lean::environment::ImportState) -> Option<Prefix> 
                     });
                 slean_base::logln!(
                     "env-loader",
-                    "pinned base {nb}: its {} regions, the import's first modules' {} (at {k}); {}",
+                    "pinned base {nb}: its {} regions, the import's first modules' {} (at {k}); {}{}",
                     bregions.len(),
                     regions.len(),
-                    other.unwrap_or_else(|| "the same flags".into())
+                    other.unwrap_or_else(|| "the same flags".into()),
+                    importer()
                 );
             }
             continue;

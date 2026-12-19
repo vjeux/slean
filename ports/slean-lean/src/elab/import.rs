@@ -175,13 +175,19 @@ fn import_modules_kept_core(
             if let Some(start) = &start {
                 match start.holds(&s, &arts) {
                     Ok(()) => {
-                        slean_base::logln!("env-loader", "read from base {}'s walk", start.modules)
+                        slean_base::logln!(
+                            "env-loader",
+                            "read from base {}'s walk{}",
+                            start.modules,
+                            crate::env::session_base::importer()
+                        )
                     }
                     Err(why) => {
                         slean_base::logln!(
                             "env-loader",
-                            "base {}'s walk does not start this import ({why})",
-                            start.modules
+                            "base {}'s walk does not start this import ({why}){}",
+                            start.modules,
+                            crate::env::session_base::importer()
                         );
                         (st, s) = walk(None)?;
                     }
@@ -257,12 +263,13 @@ fn import_modules_kept_core(
                     let ms = |d: std::time::Duration| d.as_millis();
                     slean_base::logln!(
                         "env-loader",
-                        "extend {n} {modules} memory ({} ms: reading {}, plan {}, initializers {}, the rest {})",
+                        "extend {n} {modules} memory ({} ms: reading {}, plan {}, initializers {}, the rest {}){}",
                         ms(t0.elapsed()),
                         ms(t_read),
                         ms(t_plan - t_read),
                         ms(t_init - t_plan),
-                        ms(t0.elapsed() - t_init)
+                        ms(t0.elapsed() - t_init),
+                        crate::env::session_base::importer()
                     );
                     // `Runtime.forget`: never freed, or freed with the session (spec 044 OQ2)
                     let _ = lean_types::externs::init::system::io::forget(s);
@@ -297,9 +304,10 @@ fn import_modules_kept_core(
             let env = env?;
             slean_base::logln!(
                 "env-loader",
-                "cold {modules} {why} ({} ms: reading {})",
+                "cold {modules} {why} ({} ms: reading {}){}",
                 t0.elapsed().as_millis(),
-                t_read.as_millis()
+                t_read.as_millis(),
+                crate::env::session_base::importer()
             );
             // `Runtime.forget`: the import state is never freed, or freed with the session that
             // imported (spec 044 OQ2)

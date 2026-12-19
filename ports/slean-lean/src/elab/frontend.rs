@@ -866,6 +866,8 @@ pub fn run_frontend(
     incr_header_save_file_name_q: LOption<FilePath>,
 ) -> Result<LOption<lean_types::lean::environment::LeanEnvironment>, IoError> {
     use slean_rt::containers::TreeMapExt;
+    // spec 044 FR26: env-loader's lines about this session's import name its module
+    crate::env::session_base::set_importer(crate::env::module_data::name_string(&main_module_name));
     // spec 017 FR48: the proof-term cache hands its entries to the module's `.slean` only when the
     // module's file is written.
     crate::elab::proof_cache::set_writes_module(olean_file_name_q.get().is_some());
