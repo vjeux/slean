@@ -1200,7 +1200,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// One step, at the entry of `whnf_core`, `infer_type_core` and `is_def_eq_core`, where
     /// Lean's kernel counts a heartbeat (`check_system`): past `max_ticks`, the check declines.
     #[inline]
-    fn tick(&mut self) -> R<()> {
+    pub(crate) fn tick(&mut self) -> R<()> {
         self.ticks += 1;
         if self.max_ticks > 0 && self.ticks > self.max_ticks {
             return decline(slean_kernel::nbe::OUT_OF_STEPS);

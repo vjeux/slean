@@ -285,8 +285,7 @@ pub fn is_expr_def_eq_aux<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: E
 fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<bool> {
     when_undef!(is_def_eq_quick(chk, t, s)?);
     when_undef!(is_def_eq_proof_irrel(chk, t, s)?);
-    let t2 = whnf_core_at_def_eq(chk, t)?;
-    let s2 = whnf_core_at_def_eq(chk, s)?;
+    let (t2, s2) = whnf_core_pair_at_def_eq(chk, t, s)?;
     if t2 != t || s2 != s {
         return is_expr_def_eq_aux(chk, t2, s2);
     }
@@ -335,16 +334,64 @@ fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     Ok(r)
 }
 
-/// `whnfCoreAtDefEq e`
-fn whnf_core_at_def_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<ExprId> {
+/// Whether `whnf_core` can do anything beyond `tick()?` and returning `Ok(e)`.
+#[inline]
+fn needs_whnf_core<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bool {
+    match chk.st.expr(e).kind() {
+        slean_term::ExprKind::BVar
+        | slean_term::ExprKind::Sort
+        | slean_term::ExprKind::Pi
+        | slean_term::ExprKind::Const
+        | slean_term::ExprKind::Lam
+        | slean_term::ExprKind::NatLit
+        | slean_term::ExprKind::StrLit
+        | slean_term::ExprKind::Hole => false,
+        slean_term::ExprKind::FVar => chk.local_decl(e).is_some_and(|d| d.value.is_some()),
+        slean_term::ExprKind::MVar
+        | slean_term::ExprKind::MData
+        | slean_term::ExprKind::App
+        | slean_term::ExprKind::Let
+        | slean_term::ExprKind::Proj => true,
+    }
+}
+
+/// Fused `whnfCoreAtDefEq t` + `whnfCoreAtDefEq s`: skips `C::with_config` (and its cache swaps)
+/// when neither side can reduce in `whnf_core`, and switches config at most once when either can.
+fn whnf_core_pair_at_def_eq<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    t: ExprId,
+    s: ExprId,
+) -> R<(ExprId, ExprId)> {
+    let need_t = needs_whnf_core(chk, t);
+    let need_s = needs_whnf_core(chk, s);
+    if !need_t && !need_s {
+        chk.tick()?;
+        chk.tick()?;
+        return Ok((t, s));
+    }
+    let run = |chk: &mut Checker<'_, C>| -> R<(ExprId, ExprId)> {
+        let t2 = if need_t {
+            whnf_core(chk, t)?
+        } else {
+            chk.tick()?;
+            t
+        };
+        let s2 = if need_s {
+            whnf_core(chk, s)?
+        } else {
+            chk.tick()?;
+            s
+        };
+        Ok((t2, s2))
+    };
     if chk.ctx.flags().lazy_whnf_core {
         let mut cfg = chk.ctx.config();
         if cfg.proj != ProjMode::YesWithDeltaI {
             cfg.proj = ProjMode::YesWithDeltaI;
-            return C::with_config(chk, cfg, |chk| whnf_core(chk, e));
+            return C::with_config(chk, cfg, run);
         }
     }
-    whnf_core(chk, e)
+    run(chk)
 }
 
 /// `consumeLetIfZeta e`
@@ -427,31 +474,56 @@ pub(crate) fn eqv<C: ArenaCtx>(chk: &Checker<'_, C>, t: ExprId, s: ExprId) -> bo
             return true;
         }
         let (na, nb) = (chk.st.expr(a), chk.st.expr(b));
-        if na.kind() != nb.kind() || na.loose_bvar_range() != nb.loose_bvar_range() {
+        if na.kind() != nb.kind()
+            || na.flags() != nb.flags()
+            || na.loose_bvar_range() != nb.loose_bvar_range()
+        {
             return false;
-        }
-        if !seen.first((a, b)) {
-            return true;
         }
         match (na.shape(), nb.shape()) {
             (Shape::App(f1, a1), Shape::App(f2, a2)) => {
-                go(chk, f1, f2, seen) && go(chk, a1, a2, seen)
+                if !seen.first((a, b)) {
+                    return true;
+                }
+                (f1 == f2 || go(chk, f1, f2, seen)) && (a1 == a2 || go(chk, a1, a2, seen))
             }
             (Shape::Lam(t1, b1), Shape::Lam(t2, b2)) | (Shape::Pi(t1, b1), Shape::Pi(t2, b2)) => {
-                go(chk, t1, t2, seen) && go(chk, b1, b2, seen)
+                if !seen.first((a, b)) {
+                    return true;
+                }
+                (t1 == t2 || go(chk, t1, t2, seen)) && (b1 == b2 || go(chk, b1, b2, seen))
             }
             (Shape::Let(t1, v1), Shape::Let(t2, v2)) => {
+                if chk.st.let_nondep(a) != chk.st.let_nondep(b) {
+                    return false;
+                }
+                if !seen.first((a, b)) {
+                    return true;
+                }
                 let (b1, b2) = (chk.st.let_body(a), chk.st.let_body(b));
-                chk.st.let_nondep(a) == chk.st.let_nondep(b)
-                    && go(chk, t1, t2, seen)
-                    && go(chk, v1, v2, seen)
-                    && go(chk, b1, b2, seen)
+                (t1 == t2 || go(chk, t1, t2, seen))
+                    && (v1 == v2 || go(chk, v1, v2, seen))
+                    && (b1 == b2 || go(chk, b1, b2, seen))
             }
-            (Shape::MData(_, x1), Shape::MData(_, x2)) => go(chk, x1, x2, seen),
+            (Shape::MData(_, x1), Shape::MData(_, x2)) => {
+                if !seen.first((a, b)) {
+                    return true;
+                }
+                x1 == x2 || go(chk, x1, x2, seen)
+            }
             (Shape::Proj(i1, x1), Shape::Proj(i2, x2)) => {
-                chk.st.proj_struct(a) == chk.st.proj_struct(b) && i1 == i2 && go(chk, x1, x2, seen)
+                if i1 != i2 || chk.st.proj_struct(a) != chk.st.proj_struct(b) {
+                    return false;
+                }
+                if !seen.first((a, b)) {
+                    return true;
+                }
+                x1 == x2 || go(chk, x1, x2, seen)
             }
-            (va, vb) => va == vb,
+            // All remaining kinds (`BVar`, `FVar`, `MVar`, `Sort`, `Const`, `NatSmall`, `NatBig`,
+            // `Str`) are uniquely hash-consed with no ignored metadata/binder fields, so `a != b`
+            // guarantees structural inequality without touching `seen`.
+            _ => false,
         }
     }
     t == s || go(chk, t, s, &mut crate::LazySeen::new())

@@ -2153,6 +2153,19 @@ pub(crate) fn eqv_key<T: slean_term::TermsMut>(
     memo: &mut slean_term::EqvMemo,
     e: ExprId,
 ) -> ExprId {
+    // A leaf (`BVar`, `FVar`, `MVar`, `Sort`, `Const`, `NatLit`, `StrLit`) is its own key and is
+    // never inserted into `memo`: skip the guaranteed-miss hash probe.
+    match st.expr(e).kind() {
+        slean_term::ExprKind::BVar
+        | slean_term::ExprKind::FVar
+        | slean_term::ExprKind::MVar
+        | slean_term::ExprKind::Sort
+        | slean_term::ExprKind::Const
+        | slean_term::ExprKind::NatLit
+        | slean_term::ExprKind::StrLit
+        | slean_term::ExprKind::Hole => return e,
+        _ => {}
+    }
     if let Some(r) = memo.get(e) {
         return r;
     }
