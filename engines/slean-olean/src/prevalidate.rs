@@ -9,7 +9,6 @@
 //! ([`note_walk`]); slean-env's import walk submits the files of the modules it discovers once it has
 //! walked one ([`cold`]), and reads them afterwards as recorded. A warm import submits nothing.
 
-use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, OnceLock};
 
@@ -45,13 +44,23 @@ pub fn cold() -> bool {
 struct Queue {
     state: Mutex<State>,
     ready: Condvar,
+    /// Notified whenever a worker has validated a chain ([`before_walk`] waits on it).
+    done: Condvar,
 }
 
 struct State {
-    /// Chains of region files waiting for a worker.
-    jobs: VecDeque<Vec<String>>,
+    /// Chains of region files waiting for a worker, the last queued taken first: the import walk is
+    /// depth first, so the modules it discovered last are the ones it reads next.
+    jobs: Vec<Vec<String>>,
     /// The first file of every chain queued in this process.
     seen: rustc_hash::FxHashSet<String>,
+    /// Each file of a chain still queued: its chain's first file.
+    queued: rustc_hash::FxHashMap<String, String>,
+    /// The first files of the queued chains the import walk took itself ([`before_walk`]), which
+    /// the workers skip.
+    taken: rustc_hash::FxHashSet<String>,
+    /// The files of the chains the workers are validating.
+    running: rustc_hash::FxHashSet<String>,
     /// The live workers, started by the first submit after none ran.
     workers: Vec<std::thread::JoinHandle<()>>,
 }
@@ -61,11 +70,15 @@ static QUEUE: OnceLock<Queue> = OnceLock::new();
 fn queue() -> &'static Queue {
     QUEUE.get_or_init(|| Queue {
         state: Mutex::new(State {
-            jobs: VecDeque::new(),
+            jobs: Vec::new(),
             seen: Default::default(),
+            queued: Default::default(),
+            taken: Default::default(),
+            running: Default::default(),
             workers: Vec::new(),
         }),
         ready: Condvar::new(),
+        done: Condvar::new(),
     })
 }
 
@@ -79,12 +92,35 @@ fn work() {
         let chain = {
             let mut s = lock(q);
             loop {
-                if let Some(chain) = s.jobs.pop_front() {
-                    break chain;
+                match s.jobs.pop() {
+                    Some(chain) => {
+                        for f in &chain {
+                            s.queued.remove(f);
+                        }
+                        if s.taken.remove(&chain[0]) {
+                            continue;
+                        }
+                        s.running.extend(chain.iter().cloned());
+                        break chain;
+                    }
+                    None => s = q.ready.wait(s).unwrap_or_else(|e| e.into_inner()),
                 }
-                s = q.ready.wait(s).unwrap_or_else(|e| e.into_inner());
             }
         };
+        // Its files leave `running` however the validation ends (a panic included), so that a walk
+        // waiting for them goes on.
+        struct Done<'a>(&'a Queue, &'a [String]);
+        impl Drop for Done<'_> {
+            fn drop(&mut self) {
+                let mut s = lock(self.0);
+                for f in self.1 {
+                    s.running.remove(f);
+                }
+                drop(s);
+                self.0.done.notify_all();
+            }
+        }
+        let _done = Done(q, &chain);
         if let Some(f) = VALIDATOR.get() {
             let refs: Vec<&str> = chain.iter().map(String::as_str).collect();
             // A chain that does not validate is refused again by the import's own read, with its
@@ -94,15 +130,40 @@ fn work() {
     }
 }
 
+/// spec 017 FR28: before the import walk walks the region file `path` itself (no record of it): a
+/// worker validating its chain is waited for (`true`: the record may have it now), and its chain
+/// still queued is taken off the queue (`false`: the walk validates it as it reads it, and no
+/// worker walks it again).
+pub fn before_walk(path: &str) -> bool {
+    let Some(q) = QUEUE.get() else {
+        return false;
+    };
+    let mut s = lock(q);
+    if s.running.contains(path) {
+        while s.running.contains(path) {
+            s = q.done.wait(s).unwrap_or_else(|e| e.into_inner());
+        }
+        return true;
+    }
+    if let Some(first) = s.queued.get(path).cloned() {
+        s.taken.insert(first);
+    }
+    false
+}
+
 /// Queues `chains` (each once per process, by its first file) and starts the workers if none runs.
 fn enqueue(chains: Vec<Vec<String>>) {
     let q = queue();
     let mut s = lock(q);
     let mut queued = false;
-    for chain in chains {
+    // The first chain taken first (the walk reads the modules in the order it discovered them).
+    for chain in chains.into_iter().rev() {
         let Some(key) = chain.first() else { continue };
         if s.seen.insert(key.clone()) {
-            s.jobs.push_back(chain);
+            for f in &chain {
+                s.queued.insert(f.clone(), key.clone());
+            }
+            s.jobs.push(chain);
             queued = true;
         }
     }
