@@ -4592,7 +4592,10 @@ struct Dec {
     pub(crate) collected_fvars: FxHashSet<u32>,
     /// The question's delayed-assigned metavariables ([`MetaCtx::stuck_mvar`]).
     delayed: FxHashSet<ExprId>,
-    seen_levels: FxHashSet<LevelId>,
+    /// The universe levels [`Dec::collect_level`] visited for the question.
+    seen_levels: Seen<LevelId>,
+    /// [`Dec::collect_level`]'s stack, kept for the next call.
+    level_stack: Vec<LevelId>,
     /// What each free variable's declaration reaches, transitively through the declarations of
     /// the variables it names: its metavariables and universe-metavariable levels, by the
     /// variable's ordinal ([`Dec::fvar_closure`]). Kept across questions and local contexts:
@@ -4600,8 +4603,12 @@ struct Dec {
     /// (a `do` block's every `let` makes a new local context whose earlier declarations are the
     /// same objects).
     fvar_closures: Vec<Option<std::rc::Rc<FVarClosure>>>,
-    /// The question ([`Seen::question`]) in which each closure was last computed or checked.
+    /// The local context ([`Dec::lctx_epoch`]) under which each closure was last computed or
+    /// checked: the same context object has the same declarations.
     closure_checked: Vec<u32>,
+    /// Counts the questions' local contexts: a new number whenever a question's local context is
+    /// another object than the one before.
+    lctx_epoch: u32,
     /// The closures computed so far ([`FVarClosure::version`]).
     closure_versions: u64,
     /// Universe metavariables' depths and values read from the question's metavariable context,
@@ -4617,15 +4624,39 @@ struct Dec {
 /// with the question's number (so that a new question starts with none visited without clearing
 /// anything), and the store's in a set. `collect` visits ~77 terms a question, tens of thousands
 /// of questions a file: hashing each visit into a set it then cleared was a third of `collect`.
-struct Seen {
+struct Seen<I = ExprId> {
     question: u32,
     local: Vec<u32>,
-    store: FxHashSet<ExprId>,
+    store: FxHashSet<I>,
+}
+
+/// The ids [`Seen`] marks: an overlay one by index, a store one in a set.
+trait SeenId: Copy + Eq + std::hash::Hash {
+    fn is_local(self) -> bool;
+    fn index(self) -> usize;
+}
+
+impl SeenId for ExprId {
+    fn is_local(self) -> bool {
+        ExprId::is_local(self)
+    }
+    fn index(self) -> usize {
+        ExprId::index(self)
+    }
+}
+
+impl SeenId for LevelId {
+    fn is_local(self) -> bool {
+        LevelId::is_local(self)
+    }
+    fn index(self) -> usize {
+        LevelId::index(self)
+    }
 }
 
 /// Question 1, no term visited: a new overlay term's mark (0) is never the question's, even for a
 /// `collect` without a [`Dec::begin`] first.
-impl Default for Seen {
+impl<I> Default for Seen<I> {
     fn default() -> Self {
         Seen {
             question: 1,
@@ -4635,7 +4666,7 @@ impl Default for Seen {
     }
 }
 
-impl Seen {
+impl<I: SeenId> Seen<I> {
     /// A new question: no term visited.
     fn next_question(&mut self) {
         self.question = self.question.wrapping_add(1);
@@ -4647,7 +4678,7 @@ impl Seen {
     }
 
     /// Marks `e` visited; whether it was not yet.
-    fn insert(&mut self, e: ExprId) -> bool {
+    fn insert(&mut self, e: I) -> bool {
         if !e.is_local() {
             return self.store.insert(e);
         }
@@ -4728,9 +4759,11 @@ impl Dec {
             seen: Seen::default(),
             collected_fvars: FxHashSet::default(),
             delayed: FxHashSet::default(),
-            seen_levels: FxHashSet::default(),
+            seen_levels: Seen::default(),
+            level_stack: Vec::new(),
             fvar_closures: Vec::new(),
             closure_checked: Vec::new(),
+            lctx_epoch: 1,
             closure_versions: 0,
             ldepths: (None, FxHashMap::default()),
             lvalues: (None, FxHashMap::default()),
@@ -4745,6 +4778,13 @@ impl Dec {
         mctx: Option<lean_types::lean::metavar_context::MetavarContext>,
     ) {
         self.fresh = 0;
+        if !lctx.as_obj().ptr_eq(self.lctx.as_obj()) {
+            self.lctx_epoch = self.lctx_epoch.wrapping_add(1);
+            if self.lctx_epoch == 0 {
+                self.closure_checked.fill(0);
+                self.lctx_epoch = 1;
+            }
+        }
         self.lctx = lctx;
         self.mctx = mctx;
         self.mvars.clear();
@@ -4752,7 +4792,7 @@ impl Dec {
         self.eassigned.clear();
         self.lassigned.clear();
         self.seen.next_question();
-        self.seen_levels.clear();
+        self.seen_levels.next_question();
         self.collected_fvars.clear();
         self.delayed.clear();
     }
@@ -4808,9 +4848,9 @@ impl Dec {
 
     /// What the declaration of the question's free variable `k` reaches ([`FVarClosure`]). The
     /// one computed before stands while the declaration is the same object and the closures of
-    /// the variables it names are the ones merged into it; checked once a question.
+    /// the variables it names are the ones merged into it; checked once a local context.
     fn fvar_closure(&mut self, st: &mut Local<'_>, k: usize) -> Option<std::rc::Rc<FVarClosure>> {
-        let question = self.seen.question;
+        let question = self.lctx_epoch;
         if let Some(Some(c)) = self.fvar_closures.get(k) {
             let c = c.clone();
             if self.closure_checked[k] == question {
@@ -4958,7 +4998,9 @@ impl Dec {
 
     /// The universe metavariables of `l`: their depths and values in the question's context.
     fn collect_level(&mut self, st: &mut Local<'_>, l: LevelId) {
-        let mut stack = vec![l];
+        let mut stack = std::mem::take(&mut self.level_stack);
+        stack.clear();
+        stack.push(l);
         while let Some(l) = stack.pop() {
             if !st.level(l).has_mvar() || !self.seen_levels.insert(l) {
                 continue;
@@ -5016,6 +5058,7 @@ impl Dec {
                 _ => {}
             }
         }
+        self.level_stack = stack;
     }
 
     /// The free variables of the local context `lctx` in order (numbered as decoded ones).
