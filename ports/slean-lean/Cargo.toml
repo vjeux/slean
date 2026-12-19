@@ -28,6 +28,8 @@ slean-init = { path = "../slean-init" }
 slean-kernel = { path = "../../engines/slean-kernel" }
 slean-kernel-lean = { path = "../slean-kernel-lean" }
 slean-leanobj = { path = "../slean-leanobj" }
+# Step 3: the native Meta engines (isDefEq, SynthInstance) on the kernel's arena.
+slean-meta-arena = { path = "../slean-meta-arena" }
 slean-olean = { path = "../../engines/slean-olean" }
 # spec 017 DEC-9: `lean -o M.slean` writes a module pack.
 slean-pack = { path = "../../engines/slean-pack" }

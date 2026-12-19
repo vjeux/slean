@@ -1682,7 +1682,7 @@ impl ElimState<'_> {
             };
             let aux_j_name = self.mk_unique_name(tc, nested_prefix);
             let ls: Vec<LevelId> = tc.st().levels(i_lvls).to_vec();
-            let jt = instantiate_lparams(tc.st(), jv.cval.ty, &jv.cval.level_params, &ls);
+            let jt = instantiate_lparams(tc.st(), jv.cval.ty, &jv.cval.level_params, &ls, false);
             let jt = self.instantiate_pi_params(tc, jt, &args[..np])?;
             let aux_j_type = tc.mk_pi(as_, jt);
             let rp = self.replace_params(tc, j_as, as_);
@@ -1697,7 +1697,7 @@ impl ElimState<'_> {
                 let jc_info = tc.get_const(jc)?;
                 let aux_c_name = replace_prefix(tc.st(), jc, j_name, aux_j_name);
                 let (cty, cps) = (jc_info.cval().ty, jc_info.cval().level_params.clone());
-                let ct = instantiate_lparams(tc.st(), cty, &cps, &ls);
+                let ct = instantiate_lparams(tc.st(), cty, &cps, &ls, false);
                 let ct = self.instantiate_pi_params(tc, ct, &args[..np])?;
                 let ct = tc.mk_pi(as_, ct);
                 aux_ctors.push(IndCtor {

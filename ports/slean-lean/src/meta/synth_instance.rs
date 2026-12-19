@@ -1096,7 +1096,7 @@ pub fn get_recorded_option_nat(
 }
 
 /// The raw lookup of `getRecordedOption` (Lean/CoreM.lean), with its `recordOptionAccess`.
-fn get_recorded_option_raw(
+pub(crate) fn get_recorded_option_raw(
     c: &mut CoreM<'_>,
     name: &Name,
 ) -> MetaResult<lean_types::Option<DataValue>> {
@@ -1205,6 +1205,22 @@ fn synth_instance_core_body(
     )
 }
 
+/// The raw cache key components a resolution `synthPending` starts in `m`'s context fixes (the local
+/// instances, option flags, tracing and exporting; its type, depth and maximum size are its own):
+/// the native engine's nested resolutions' keys in Meta's cache.
+pub(crate) fn nested_key_template(m: &MetaM<'_>) -> SynthInstanceCacheKey {
+    SynthInstanceCacheKey::mk(
+        m.local_instances().clone(),
+        Expr::bvar(Nat::small(0)),
+        m.ctx().synth_pending_depth().clone(),
+        Nat::small(0),
+        m.inner().ctx().option_flags(),
+        is_tracing_enabled_for(m.inner(), C_SYNTH.get()),
+        m.env().is_exporting(),
+        LArray::new(),
+    )
+}
+
 /// The `Meta.Config` a type class resolution query runs under. From v4.36, `synthInstanceConfig`,
 /// which replaces the ambient configuration. Up to v4.35, `synthInstanceCore?` overrode six of the
 /// ambient configuration's fields (`withConfig fun config => { config with isDefEqStuckEx := true,
@@ -1228,16 +1244,6 @@ fn synth_instance_search(
     let ty = pre.r#type().clone();
     let cache_key_type = pre.cache_key_type().clone();
     let kind = pre.kind();
-    let run_search = |m: &mut MetaM<'_>| -> MetaResult<Option<AbstractMVarsResult>> {
-        m.with_new_mctx_depth(true, |m| {
-            let t = if kind == PreprocessKind::MvarsNoOutputParams {
-                ty.clone()
-            } else {
-                cache::preprocess_out_param(m, ty.clone())?
-            };
-            main(m, t, max_result_size)
-        })
-    };
     let _ = parent_recording;
 
     {
@@ -1254,6 +1260,71 @@ fn synth_instance_search(
             exporting,
             LArray::new(),
         );
+        let run_search = |m: &mut MetaM<'_>| -> MetaResult<Option<AbstractMVarsResult>> {
+            m.with_new_mctx_depth(true, |m| {
+                let t = if kind == PreprocessKind::MvarsNoOutputParams {
+                    ty.clone()
+                } else {
+                    cache::preprocess_out_param(m, ty.clone())?
+                };
+                // Native type class resolution (spec 023 FR83): the native engine answers, Lean's
+                // search only where it declines; with `SLEAN_DEBUG=synth-shadow`, Lean's search answers
+                // and the native answer is compared with it.
+                use crate::meta::whnf_shadow::synth_shadow::{
+                    Native, Want, is_lean_stuck, native_main,
+                };
+                let before = m.mctx();
+                let ngen = m.inner().with_state(|s| s.ngen().clone());
+                if !crate::meta::whnf_shadow::synth_shadow::shadow_enabled() {
+                    match native_main(
+                        m,
+                        &raw_key,
+                        None,
+                        &ty,
+                        &t,
+                        max_result_size,
+                        before,
+                        ngen,
+                        Want::Promote,
+                        0,
+                    )? {
+                        Some(Native::Answer(res)) => return Ok(res),
+                        Some(Native::Stuck) => {
+                            return crate::meta::basic_misc::throw_is_def_eq_stuck();
+                        }
+                        None => return main(m, t, max_result_size),
+                    }
+                }
+                let pre = (
+                    m.with_state(|s| s.cache().synth_instance().clone()),
+                    m.env(),
+                    crate::meta::whnf_shadow::meta_tiers::MetaTiers::of(m),
+                );
+                let t0 = std::time::Instant::now();
+                let r = main(m, t.clone(), max_result_size);
+                let obj_ns = t0.elapsed().as_nanos() as u64;
+                let want = match &r {
+                    Ok(res) => Some(Want::Answer(res)),
+                    Err(e) if is_lean_stuck(e) => Some(Want::Stuck),
+                    Err(_) => None,
+                };
+                if let Some(want) = want {
+                    native_main(
+                        m,
+                        &raw_key,
+                        Some(pre),
+                        &ty,
+                        &t,
+                        max_result_size,
+                        before,
+                        ngen,
+                        want,
+                        obj_ns,
+                    )?;
+                }
+                r
+            })
+        };
         let raw_entry = cache::find_cached_result_q(m, raw_key.clone())?;
         let norm: lean_types::Option<SynthNormContext> =
             if raw_entry.get().is_some() || kind != PreprocessKind::NoMVars {
@@ -1989,14 +2060,18 @@ pub mod cache {
         parent.with_options(options).with_ext_gens(ext_gens)
     }
 
-    type Cache = lean_types::lean::data::persistent_hash_map::PersistentHashMap<
+    pub(crate) type Cache = lean_types::lean::data::persistent_hash_map::PersistentHashMap<
         SynthInstanceCacheKey,
         List<SynthInstanceCacheEntry>,
     >;
 
     /// `SynthInstanceCache.insertEntry c key entry`: `entry` first, then the entries of `key` that
     /// recorded other option lookups or answers.
-    fn insert_entry(c: Cache, key: SynthInstanceCacheKey, entry: SynthInstanceCacheEntry) -> Cache {
+    pub(crate) fn insert_entry(
+        c: Cache,
+        key: SynthInstanceCacheKey,
+        entry: SynthInstanceCacheEntry,
+    ) -> Cache {
         c.alter(key, |entries| {
             let mut kept = vec![entry.clone()];
             if let Some(es) = entries {
@@ -2126,6 +2201,28 @@ pub mod cache {
             entry
         };
         Ok(lean_types::Option::some(entry))
+    }
+
+    /// `findCachedResult? key` outside Meta's monad: the entry for `key` whose recorded
+    /// dependencies hold in `env` and `opts`, from `transient` or else from `env`'s persistent tier
+    /// (not re-stamped, which only spares later lookups the checks).
+    pub(crate) fn find_entry(
+        transient: &Cache,
+        env: &Environment,
+        opts: &Options,
+        key: &SynthInstanceCacheKey,
+    ) -> Option<SynthInstanceCacheEntry> {
+        let find = |c: &Cache| -> Option<SynthInstanceCacheEntry> {
+            c.find(key)?
+                .iter()
+                .find(|e| valid_option_accesses(opts, e.deps()) && valid_env_deps(env, e.deps()))
+                .cloned()
+        };
+        find(transient).or_else(|| {
+            find(&crate::meta::cache_keys::exports::environment_synth_cache(
+                env,
+            ))
+        })
     }
 
     /// `applyCachedAbstractResult? type abstResult?`: a closed result needs no `check` again.
@@ -2356,6 +2453,39 @@ pub mod cache {
         result: lean_types::Option<Expr>,
     ) -> MetaResult<()> {
         let value = cache_value_q(kind, abst, result);
+        let entries = match norm.get() {
+            Some(c) => {
+                let nvalue = lean_types::Option::from_option(value.get().map(|r| {
+                    r.clone()
+                        .with_expr(slean_leanobj::abstract_::abstract_(r.expr(), c.idx2fvar()))
+                }));
+                cache_entries_of(log, Some((raw_key, value)), Some((cache_key, nvalue)), kind)
+            }
+            None => cache_entries_of(log, Some((cache_key, value)), None, kind),
+        };
+        for (key, entry, persist) in entries {
+            insert_cache_entry(m, key, entry, persist)?;
+        }
+        Ok(())
+    }
+
+    /// The entries `cacheResult` inserts from its parts: the raw key's entry (its key and
+    /// `cacheValue?`), and, when the key is normalized, the normalized key's (its key and the value
+    /// abstracted like it), each with whether it is persisted. A normalized query whose raw key
+    /// names variables Meta never saw (the native engine's) has no raw entry.
+    pub(crate) fn cache_entries_of(
+        log: RecordedDeps,
+        raw: Option<(
+            SynthInstanceCacheKey,
+            lean_types::Option<AbstractMVarsResult>,
+        )>,
+        norm: Option<(
+            SynthInstanceCacheKey,
+            lean_types::Option<AbstractMVarsResult>,
+        )>,
+        kind: u8,
+    ) -> Vec<(SynthInstanceCacheKey, SynthInstanceCacheEntry, bool)> {
+        let mut out = Vec::with_capacity(2);
         // Sorted names, and `base` restricted to them.
         let mut names: Vec<Name> = log.options().iter().cloned().collect();
         sort_quick_lt(&mut names);
@@ -2370,39 +2500,31 @@ pub mod cache {
             None => true,
             Some(r) => closed_abst(r) && !r.expr().has_fvar(),
         };
-        if let Some(c) = norm.get() {
-            insert_cache_entry(
-                m,
-                raw_key,
-                SynthInstanceCacheEntry::mk(deps.clone(), value.clone()),
-                false,
-            )?;
-            let value = lean_types::Option::from_option(value.get().map(|r| {
-                r.clone()
-                    .with_expr(slean_leanobj::abstract_::abstract_(r.expr(), c.idx2fvar()))
-            }));
-            if !value.get().is_some_and(|r| r.expr().has_fvar()) {
-                let persist = closed(&value);
-                insert_cache_entry(
-                    m,
-                    cache_key,
-                    SynthInstanceCacheEntry::mk(deps, value),
-                    persist,
-                )?;
+        match norm {
+            Some((cache_key, value)) => {
+                if let Some((raw_key, raw_value)) = raw {
+                    out.push((
+                        raw_key,
+                        SynthInstanceCacheEntry::mk(deps.clone(), raw_value),
+                        false,
+                    ));
+                }
+                if !value.get().is_some_and(|r| r.expr().has_fvar()) {
+                    let persist = closed(&value);
+                    out.push((cache_key, SynthInstanceCacheEntry::mk(deps, value), persist));
+                }
             }
-        } else {
-            let persist = kind == PreprocessKind::NoMVars as u8
-                && cache_key.local_insts().len() == 0
-                && !cache_key.r#type().has_fvar()
-                && closed(&value);
-            insert_cache_entry(
-                m,
-                cache_key,
-                SynthInstanceCacheEntry::mk(deps, value),
-                persist,
-            )?;
+            None => {
+                if let Some((cache_key, value)) = raw {
+                    let persist = kind == PreprocessKind::NoMVars as u8
+                        && cache_key.local_insts().len() == 0
+                        && !cache_key.r#type().has_fvar()
+                        && closed(&value);
+                    out.push((cache_key, SynthInstanceCacheEntry::mk(deps, value), persist));
+                }
+            }
         }
-        Ok(())
+        out
     }
 
     /// `names.qsort Name.quickLt`: the recorded names are distinct and `Name.quickLt` orders distinct

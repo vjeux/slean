@@ -25,6 +25,81 @@ use crate::level::LevelOps;
 use crate::limits::*;
 use crate::names::Names;
 
+/// What a checker's session loaded that a later session on the same overlay and environment may
+/// keep ([`Checker::take_session`], [`Checker::put_session`]): the constants and values its
+/// loader decoded into the overlay, and the constants' values at universe levels (closed terms,
+/// whatever the rules). Its caches of reduction facts are not kept: a fact about a term with a
+/// free variable may have read a metavariable's value through a `let` variable's.
+#[derive(Default)]
+pub struct Session {
+    loaded: FxHashMap<NameId, ExprId>,
+    loaded_consts: FxHashMap<NameId, Option<Rc<ConstantInfo>>>,
+    related_done: FxHashSet<NameId>,
+    unfold: FxHashMap<u32, ExprId>,
+}
+
+impl Session {
+    /// Forgets the names it found no constant for: another environment may declare them.
+    pub fn forget_missing(&mut self) {
+        self.loaded_consts.retain(|_, c| c.is_some());
+    }
+}
+
+/// A set of the checker's caches of reduction facts ([`Checker::swap_caches`]).
+#[derive(Default)]
+pub struct Caches {
+    infer: [FxHashMap<u32, ExprId>; 2],
+    whnf_core: FxHashMap<u32, (ExprId, u32)>,
+    whnf: FxHashMap<u32, (ExprId, u32)>,
+    success: FxHashSet<u64>,
+    failure: FxHashSet<u64>,
+}
+
+impl Caches {
+    /// Empties them, their room kept (a set reused by the next session instead of grown again).
+    pub fn clear(&mut self) {
+        self.infer[0].clear();
+        self.infer[1].clear();
+        self.whnf_core.clear();
+        self.whnf.clear();
+        self.success.clear();
+        self.failure.clear();
+    }
+
+    /// Keeps only the facts about closed terms (no free variable, no metavariable of either
+    /// kind): what a later session on the same overlay, environment and settings may still
+    /// read (free variables are numbered per session, metavariables get assigned).
+    pub fn retain_closed(&mut self, st: &impl slean_term::Terms) {
+        let closed = |raw: u32| {
+            let n = st.expr(ExprId(raw));
+            !n.has_fvar() && !n.has_mvar()
+        };
+        self.infer[0].retain(|&k, _| closed(k));
+        self.infer[1].retain(|&k, _| closed(k));
+        self.whnf_core.retain(|&k, _| closed(k));
+        self.whnf.retain(|&k, _| closed(k));
+        self.success
+            .retain(|&k| closed((k >> 32) as u32) && closed(k as u32));
+        self.failure
+            .retain(|&k| closed((k >> 32) as u32) && closed(k as u32));
+    }
+
+    /// The most entries one of them has room for.
+    pub fn room(&self) -> usize {
+        [
+            self.infer[0].capacity(),
+            self.infer[1].capacity(),
+            self.whnf_core.capacity(),
+            self.whnf.capacity(),
+            self.success.capacity(),
+            self.failure.capacity(),
+        ]
+        .into_iter()
+        .max()
+        .unwrap_or(0)
+    }
+}
+
 /// Room a checker assumes it has on a thread it did not set up (see `set_stack_room`).
 const DEFAULT_STACK_ROOM: usize = 4 << 20;
 
@@ -138,8 +213,10 @@ pub struct Checker<'a, C = Kernel> {
     pub unfolds: Option<FxHashMap<NameId, u64>>,
     eager_reduce: bool,
     infer_cache: [FxHashMap<u32, ExprId>; 2],
-    whnf_core_cache: FxHashMap<u32, ExprId>,
-    whnf_cache: FxHashMap<u32, ExprId>,
+    /// `whnf_core` and `whnf` results, each with the names its computation took
+    /// ([`ReduceCtx::name_counter`]).
+    whnf_core_cache: FxHashMap<u32, (ExprId, u32)>,
+    whnf_cache: FxHashMap<u32, (ExprId, u32)>,
     unfold_cache: FxHashMap<u32, ExprId>,
     /// Where theorem values left out of the store come from, and those loaded into `st` this
     /// session (spec 014 FR12).
@@ -172,7 +249,16 @@ pub struct Checker<'a, C = Kernel> {
     e: WellKnown,
 }
 
+/// The ids a checker interns in its overlay for itself (its names, its well-known terms): valid
+/// as long as the overlay is ([`Checker::into_local`], [`Checker::with_ctx_on`]).
+#[derive(Clone)]
+pub struct CheckerSeed {
+    names: Names,
+    e: WellKnown,
+}
+
 /// Well-known expressions of the current store view.
+#[derive(Clone)]
 struct WellKnown {
     nat: ExprId,
     nat_zero: ExprId,
@@ -232,9 +318,36 @@ impl<'a> Checker<'a, Kernel> {
 impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// A checker over `base` and `env` whose reductions ask `ctx` (spec 014 FR18).
     pub fn with_ctx(base: &'a Frozen, env: &'a Env, ctx: C) -> Checker<'a, C> {
-        let mut st = base.local();
-        let names = Names::new(&mut st);
-        let e = WellKnown::new(&mut st, &names);
+        Self::with_ctx_on(base.local(), env, ctx, None)
+    }
+
+    /// The checker's overlay, with the ids it interned there for itself, for a later session
+    /// ([`Checker::with_ctx_on`]).
+    pub fn into_local(self) -> (slean_term::Local<'a>, CheckerSeed) {
+        let seed = CheckerSeed {
+            names: self.names,
+            e: self.e,
+        };
+        (self.st, seed)
+    }
+
+    /// [`Checker::with_ctx`] on the overlay `st` kept from an earlier session on the same store,
+    /// with the ids that session's checker interned there (`seed`: interned again when `None`).
+    pub fn with_ctx_on(
+        st: slean_term::Local<'a>,
+        env: &'a Env,
+        ctx: C,
+        seed: Option<CheckerSeed>,
+    ) -> Checker<'a, C> {
+        let mut st = st;
+        let (names, e) = match seed {
+            Some(s) => (s.names, s.e),
+            None => {
+                let names = Names::new(&mut st);
+                let e = WellKnown::new(&mut st, &names);
+                (names, e)
+            }
+        };
         let mut c = Checker {
             ctx,
             st,
@@ -413,6 +526,36 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         set(&mut self.failure, keep);
         vec(&mut self.lctx, keep);
         vec(&mut self.fvar_exprs, keep);
+    }
+
+    /// What the session loaded, for a later session ([`Checker::put_session`]).
+    pub fn take_session(&mut self) -> Session {
+        Session {
+            loaded: std::mem::take(&mut self.loaded),
+            loaded_consts: std::mem::take(&mut self.loaded_consts),
+            related_done: std::mem::take(&mut self.related_done),
+            unfold: std::mem::take(&mut self.unfold_cache),
+        }
+    }
+
+    /// Continues with what `s` loaded ([`Checker::take_session`]).
+    pub fn put_session(&mut self, s: Session) {
+        self.loaded = s.loaded;
+        self.loaded_consts = s.loaded_consts;
+        self.related_done = s.related_done;
+        self.unfold_cache = s.unfold;
+    }
+
+    /// Exchanges the checker's caches of reduction facts with `c`'s: a context whose rules
+    /// change (Meta's transparency, its configuration) keeps a set per rule set instead of
+    /// clearing them. The constants' values at universe levels do not depend on the rules: they
+    /// stay.
+    pub fn swap_caches(&mut self, c: &mut Caches) {
+        std::mem::swap(&mut self.infer_cache, &mut c.infer);
+        std::mem::swap(&mut self.whnf_core_cache, &mut c.whnf_core);
+        std::mem::swap(&mut self.whnf_cache, &mut c.whnf);
+        std::mem::swap(&mut self.success, &mut c.success);
+        std::mem::swap(&mut self.failure, &mut c.failure);
     }
 
     /// Clears the caches (but keeps local terms).
@@ -703,7 +846,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     .map_or_else(|| "?".into(), |d| self.st.name_to_string(d.name));
                 let _ = write!(out, "{n}@{i}");
             }
-            ExprView::MVar(_) => out.push_str("?m"),
+            ExprView::MVar(n) => {
+                let _ = write!(out, "?{}", self.st.name_to_string(n));
+            }
             ExprView::Sort(l) => {
                 let _ = write!(out, "Sort({})", self.pp_level(l));
             }
@@ -880,6 +1025,48 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.open.push(i as u32);
         self.fvar_cache.insert(key, i as u32);
         fv
+    }
+
+    /// `e` with the free variables `fvars` replaced by loose bound variables, the last one
+    /// `#0` (a context building `fun fvars => e`, Meta's `mkLambdaFVars`).
+    pub fn abstract_fvars(&mut self, e: ExprId, fvars: &[ExprId]) -> ExprId {
+        abstract_fvars(&mut self.st, e, fvars)
+    }
+
+    /// The value of the definition, theorem or opaque constant `c` (loaded when the store
+    /// deferred it).
+    pub fn constant_value(&mut self, c: NameId) -> Option<ExprId> {
+        let d = self.find_or_load_const(c)?;
+        let v = d.value()?;
+        let n = d.name();
+        self.def_value(n, v).ok()
+    }
+
+    /// `e.instantiateRev subst`: loose bound variable `i` becomes `subst[n - 1 - i]` (Meta's
+    /// telescopes, type class resolution's `getSubgoals`).
+    pub fn instantiate_rev(&mut self, e: ExprId, subst: &[ExprId]) -> ExprId {
+        instantiate_rev(&mut self.st, e, subst)
+    }
+
+    /// `e.hasLooseBVar i`.
+    pub fn has_loose_bvar(&self, e: ExprId, i: u32) -> bool {
+        has_loose_bvar(&self.st, e, i)
+    }
+
+    /// `e.lowerLooseBVars s d`.
+    pub fn lower_loose_bvars(&mut self, e: ExprId, s: u32, d: u32) -> ExprId {
+        lower_loose_bvars(&mut self.st, e, s, d)
+    }
+
+    /// One delta step at the head of `e` under the context's rules ([`ReduceCtx::delta`], else
+    /// the kernel's unfolding when [`ReduceCtx::unfold_ok`] allows it): Meta's
+    /// `unfoldDefinition?` for a context that implements Meta's delta.
+    pub fn unfold_definition_ctx(&mut self, e: ExprId) -> R<Option<ExprId>> {
+        Ok(match C::delta(self, e)? {
+            crate::ctx::Delta::Kernel => self.unfold_definition(e),
+            crate::ctx::Delta::To(next) => Some(next),
+            crate::ctx::Delta::Stop => None,
+        })
     }
 
     /// Ends the scopes of free variables opened by `open_binder`.
@@ -1135,7 +1322,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let r = self.infer_uncached(e, node, infer_only);
         self.depth -= 1;
         let r = r?;
-        if cacheable {
+        if cacheable && self.ctx.caches_reliable() {
             self.infer_cache[infer_only as usize].insert(e.raw(), r);
         }
         Ok(r)
@@ -1220,7 +1407,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
         }
         let (ty, ps) = (cv.ty, cv.level_params.clone());
-        Ok(instantiate_lparams(&mut self.st, ty, &ps, &ls))
+        Ok(instantiate_lparams(
+            &mut self.st,
+            ty,
+            &ps,
+            &ls,
+            C::META_LEVELS,
+        ))
     }
 
     fn infer_lambda(&mut self, e: ExprId, infer_only: bool) -> R<ExprId> {
@@ -1413,7 +1606,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let c_info = self.get_const(i_val.ctors[0])?;
         let ls: Vec<LevelId> = self.st.levels(i_levels).to_vec();
         let (cty, cps) = (c_info.cval().ty, c_info.cval().level_params.clone());
-        let mut r = instantiate_lparams(&mut self.st, cty, &cps, &ls);
+        let mut r = instantiate_lparams(&mut self.st, cty, &cps, &ls, C::META_LEVELS);
         for &arg in args.iter().take(nparams) {
             r = self.whnf(r)?;
             let ExprView::Pi(_, _, b, _) = self.view(r) else {
@@ -1476,16 +1669,17 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             | ExprView::NatBig(_)
             | ExprView::Str(_) => return Ok(e),
             ExprView::MVar(_) => {
-                if C::MVARS
-                    && let Some(v) = self.ctx.mvar_value(&mut self.st, e)
-                {
-                    return self.whnf_core(v, cheap_rec, cheap_proj);
+                if C::MVARS {
+                    if let Some(v) = self.ctx.mvar_value(&mut self.st, e) {
+                        return self.whnf_core(v, cheap_rec, cheap_proj);
+                    }
+                    self.ctx.stuck_mvar(e)?;
                 }
                 return Ok(e);
             }
             ExprView::MData(_, x) => return self.whnf_core(x, cheap_rec, cheap_proj),
-            ExprView::FVar(_) => {
-                if !self.ctx.zeta_delta() || !self.is_let_fvar(e) {
+            ExprView::FVar(fv) => {
+                if !self.is_let_fvar(e) || !self.ctx.zeta_delta_fvar(fv) {
                     return Ok(e);
                 }
             }
@@ -1494,15 +1688,26 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             ExprView::App(..) | ExprView::Let(..) | ExprView::Proj(..) => {}
         }
         let cacheable = self.cacheable(e);
-        if cacheable && let Some(&r) = self.whnf_core_cache.get(&e.raw()) {
+        if cacheable && let Some(&(r, names)) = self.whnf_core_cache.get(&e.raw()) {
+            // Meta never caches `whnfCore`: it takes its names again.
+            if names != 0 {
+                self.ctx.replay_names(names);
+            }
             return Ok(r);
         }
+        let before = self.ctx.name_counter();
         self.enter()?;
         let r = self.whnf_core_uncached(e, cheap_rec, cheap_proj);
         self.depth -= 1;
         let (r, cache) = r?;
-        if cacheable && cache && !cheap_rec && !cheap_proj {
-            self.whnf_core_cache.insert(e.raw(), r);
+        if cacheable
+            && cache
+            && !cheap_rec
+            && !cheap_proj
+            && self.ctx.caches_reliable()
+            && let Some(names) = self.names_since(before)
+        {
+            self.whnf_core_cache.insert(e.raw(), (r, names));
         }
         Ok(r)
     }
@@ -1513,6 +1718,25 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     #[inline(always)]
     fn cacheable(&self, e: ExprId) -> bool {
         !C::MVARS || !self.st.expr(e).has_expr_mvar()
+    }
+
+    /// The names the computation since `before` (its [`ReduceCtx::name_counter`]) took that a
+    /// recomputation takes again: all of them but those taken on misses of Meta's caches, whose
+    /// results hit there next time. `None` when it took names that do not count (inside such a
+    /// miss, or in a computation Meta does not make): its result is not cached.
+    fn names_since(&self, before: Option<(u64, u64, bool)>) -> Option<u32> {
+        let Some((i0, m0, counting)) = before else {
+            return Some(0);
+        };
+        let (i1, m1, _) = self.ctx.name_counter()?;
+        let taken = i1.saturating_sub(i0);
+        if taken == 0 {
+            return Some(0);
+        }
+        if !counting {
+            return None;
+        }
+        u32::try_from(taken.saturating_sub(m1.saturating_sub(m0))).ok()
     }
 
     /// Whether a fact about the pair `t`, `s` may be cached: always without metavariables;
@@ -1598,51 +1822,83 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             | ExprView::NatBig(_)
             | ExprView::Str(_) => return Ok(e),
             ExprView::MVar(_) => {
-                if C::MVARS
-                    && let Some(v) = self.ctx.mvar_value(&mut self.st, e)
-                {
-                    return self.whnf(v);
+                if C::MVARS {
+                    if let Some(v) = self.ctx.mvar_value(&mut self.st, e) {
+                        return self.whnf(v);
+                    }
+                    self.ctx.stuck_mvar(e)?;
                 }
                 return Ok(e);
             }
             ExprView::MData(_, x) => return self.whnf(x),
-            ExprView::FVar(_) => {
-                if !self.ctx.zeta_delta() || !self.is_let_fvar(e) {
+            ExprView::FVar(fv) => {
+                if !self.is_let_fvar(e) || !self.ctx.zeta_delta_fvar(fv) {
                     return Ok(e);
                 }
             }
             _ => {}
         }
         let cacheable = self.cacheable(e);
-        if cacheable && let Some(&r) = self.whnf_cache.get(&e.raw()) {
+        if cacheable && let Some(&(r, names)) = self.whnf_cache.get(&e.raw()) {
+            // Meta caches `whnf` only for terms without free variables: it takes the names of
+            // another's computation again (`useWHNFCache`).
+            if names != 0 && self.st.expr(e).has_fvar() {
+                self.ctx.replay_names(names);
+            }
             return Ok(r);
         }
+        let before = self.ctx.name_counter();
         self.enter()?;
         let r = self.whnf_loop(e);
         self.depth -= 1;
         let r = r?;
-        if cacheable {
-            self.whnf_cache.insert(e.raw(), r);
+        let names = self.names_since(before);
+        if cacheable
+            && self.ctx.caches_reliable()
+            && let Some(names) = names
+        {
+            self.whnf_cache.insert(e.raw(), (r, names));
+        }
+        // Meta keeps this result in its own cache (a term without free variables or expression
+        // metavariables, `useWHNFCache`): a computation around it that Meta makes again finds it
+        // there, taking none of its names.
+        if cacheable
+            && !self.st.expr(e).has_fvar()
+            && let Some(names) = names
+            && names != 0
+        {
+            self.ctx.lean_cached_names(names);
         }
         Ok(r)
     }
 
     fn whnf_loop(&mut self, e: ExprId) -> R<ExprId> {
         let mut t = e;
+        let mut steps = 0u32;
         loop {
             let t1 = self.whnf_core(t, false, false)?;
-            if let Some(v) = self.reduce_nat(t1)? {
+            let nat = match C::reduce_nat(self, t1)? {
+                Some(r) => r,
+                None => self.reduce_nat(t1)?,
+            };
+            if let Some(v) = nat {
                 return Ok(v);
             }
             match C::delta(self, t1)? {
                 crate::ctx::Delta::Kernel => {
                     if let Some(next) = self.unfold_definition(t1) {
+                        steps += 1;
+                        C::whnf_step(self, steps)?;
                         t = next;
                     } else {
                         return Ok(t1);
                     }
                 }
-                crate::ctx::Delta::To(next) => t = next,
+                crate::ctx::Delta::To(next) => {
+                    steps += 1;
+                    C::whnf_step(self, steps)?;
+                    t = next;
+                }
                 crate::ctx::Delta::Stop => return Ok(t1),
             }
         }
@@ -1963,7 +2219,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return Ok(None);
         }
         let ps = rec_val.cval.level_params.clone();
-        let mut rhs = instantiate_lparams(&mut self.st, rule.rhs, &ps, &ls);
+        let mut rhs = instantiate_lparams(&mut self.st, rule.rhs, &ps, &ls, C::META_LEVELS);
         let nprefix = (rec_val.num_params + rec_val.num_motives + rec_val.num_minors) as usize;
         rhs = self.st.mk_apps(rhs, &rec_args[..nprefix]);
         let nparams = major_args.len() - nfields;
@@ -2072,7 +2328,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             return Some(r);
         }
         let ps = d.cval().level_params.clone();
-        let r = instantiate_lparams(&mut self.st, value, &ps, &ls);
+        let r = instantiate_lparams(&mut self.st, value, &ps, &ls, C::META_LEVELS);
         self.unfold_cache.insert(e.raw(), r);
         Some(r)
     }
@@ -2099,9 +2355,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let value = self.def_value(d.name(), d.value()?).ok()?;
         let f = if ls.is_empty() {
             value
+        } else if let Some(&r) = self.unfold_cache.get(&f0.raw()) {
+            r
         } else {
             let ps = d.cval().level_params.clone();
-            instantiate_lparams(&mut self.st, value, &ps, &ls)
+            let r = instantiate_lparams(&mut self.st, value, &ps, &ls, C::META_LEVELS);
+            self.unfold_cache.insert(f0.raw(), r);
+            r
         };
         Some(self.st.mk_apps(f, &args))
     }
@@ -2113,12 +2373,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.find_const(n)
     }
 
-    /// `e` with the universe parameters `ps` replaced by the levels `ls`.
+    /// `e` with the universe parameters `ps` replaced by the levels `ls` (as Meta's
+    /// `instantiateLevelParams` in a context with [`ReduceCtx::META_LEVELS`]).
     pub fn instantiate_level_params(&mut self, e: ExprId, ps: &[NameId], ls: &[LevelId]) -> ExprId {
         if ps.is_empty() {
             return e;
         }
-        instantiate_lparams(&mut self.st, e, ps, ls)
+        instantiate_lparams(&mut self.st, e, ps, ls, C::META_LEVELS)
     }
 
     /// `body` (a binder's body) with its loose bound variable 0 replaced by `x`.
@@ -2604,7 +2865,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                         if self.levels_def_eq(lt, ls) && self.is_def_eq_args(*t_n, *s_n)? {
                             return Ok(Status::Equal);
                         }
-                        if self.cacheable_pair(*t_n, *s_n) {
+                        if self.cacheable_pair(*t_n, *s_n) && self.ctx.caches_reliable() {
                             self.failure.insert(pair_key(*t_n, *s_n));
                         }
                     }
@@ -2746,7 +3007,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let r = self.is_def_eq_core(t, s);
         self.depth -= 1;
         let r = r?;
-        if r && self.cacheable_pair(t, s) {
+        if r && self.cacheable_pair(t, s) && self.ctx.caches_reliable() {
             self.success.insert(pair_key(t, s));
         }
         Ok(r)

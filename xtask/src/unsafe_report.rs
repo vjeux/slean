@@ -425,6 +425,8 @@ pub(crate) const FORBID: &[&str] = &[
     // perf-jit: environment variables, cache directories and the per-user secret (spec 007).
     "slean-base",
     // The shared hash functions (Lean's mixHash and String.hash, FNV-1a): a leaf crate.
+    // Step 3: the native Meta engines (isDefEq, SynthInstance, DiscrTree) on the kernel's arena.
+    "slean-meta-arena",
     // olean/db: omega's elimination over flat integers (spec 001 FR2).
     "slean-omega",
     // olean/db: the knowledge database (Dec 15: its mapping and in-place records went to slean-olean).

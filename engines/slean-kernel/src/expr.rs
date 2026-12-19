@@ -23,24 +23,70 @@ fn rebuild<T: TermsMut>(s: &mut T, v: ExprView, kids: &[ExprId]) -> ExprId {
     }
 }
 
-type Memo = FxHashMap<(u32, u32), ExprId>;
+type MemoMap = FxHashMap<(u32, u32), ExprId>;
 
 thread_local! {
-    /// Memo tables reused across traversals (a traversal may start another one inside
-    /// its callback, so this is a pool rather than a single table).
-    static MEMO_POOL: std::cell::RefCell<Vec<Memo>> = const { std::cell::RefCell::new(Vec::new()) };
+    /// Emptied memo tables, reused by the next traversals (a traversal may start another one
+    /// inside its callback, so this is a pool rather than a single table).
+    static MEMO_POOL: std::cell::RefCell<Vec<MemoMap>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
-/// Runs `f` with an empty memo table from the pool.
-fn with_memo<R>(f: impl FnOnce(&mut Memo) -> R) -> R {
-    let mut m = MEMO_POOL.with(|p| p.borrow_mut().pop()).unwrap_or_default();
-    let r = f(&mut m);
-    // A table that grew large would make every later `clear` expensive: drop it.
-    if m.capacity() <= 1 << 10 {
-        m.clear();
-        MEMO_POOL.with(|p| p.borrow_mut().push(m));
+/// A traversal's memo on `(expr, offset)`, made only after its first visits, from
+/// [`MEMO_POOL`]. Most traversals are small, and a table taken (and cleared) for each one
+/// hashed every node they visited for nothing; a large one grew a fresh table again, as a
+/// table past 1024 entries was not kept (`instantiate_rev` and `instantiate_from` under the
+/// native Meta engine: their memo inserts were 0.75% of Mathlib's Algebra/Field/Basic). A
+/// node visited twice before the memo exists is rebuilt twice, to the same term.
+pub(crate) struct Memo {
+    visits: u32,
+    map: Option<MemoMap>,
+}
+
+impl Memo {
+    /// Visits made before the memo exists.
+    const UNRECORDED: u32 = 64;
+    /// The most tables the pool keeps, and the largest room a kept one may have.
+    const POOLED: usize = 4;
+    const POOLED_ROOM: usize = 1 << 16;
+
+    fn new() -> Memo {
+        Memo {
+            visits: 0,
+            map: None,
+        }
     }
-    r
+
+    #[inline]
+    fn get(&self, k: (u32, u32)) -> Option<ExprId> {
+        self.map.as_ref().and_then(|m| m.get(&k).copied())
+    }
+
+    #[inline]
+    fn insert(&mut self, k: (u32, u32), r: ExprId) {
+        self.visits += 1;
+        if self.visits <= Self::UNRECORDED {
+            return;
+        }
+        self.map
+            .get_or_insert_with(|| MEMO_POOL.with(|p| p.borrow_mut().pop()).unwrap_or_default())
+            .insert(k, r);
+    }
+}
+
+impl Drop for Memo {
+    fn drop(&mut self) {
+        if let Some(mut m) = self.map.take()
+            && m.capacity() <= Self::POOLED_ROOM
+        {
+            m.clear();
+            MEMO_POOL.with(|p| {
+                let mut p = p.borrow_mut();
+                if p.len() < Self::POOLED {
+                    p.push(m);
+                }
+            });
+        }
+    }
 }
 
 /// Generic replace with an offset (number of binders crossed), memoized on
@@ -52,7 +98,7 @@ pub(crate) fn replace<T: TermsMut>(
     offset: u32,
     f: &mut impl FnMut(&mut T, ExprId, u32) -> Option<ExprId>,
 ) -> ExprId {
-    with_memo(|cache| replace_rec(s, e, offset, f, cache))
+    replace_rec(s, e, offset, f, &mut Memo::new())
 }
 
 /// Generic replace with an offset (number of binders crossed), memoized on
@@ -62,13 +108,13 @@ pub(crate) fn replace_rec<T: TermsMut>(
     e: ExprId,
     offset: u32,
     f: &mut impl FnMut(&mut T, ExprId, u32) -> Option<ExprId>,
-    cache: &mut FxHashMap<(u32, u32), ExprId>,
+    cache: &mut Memo,
 ) -> ExprId {
     if let Some(r) = f(s, e, offset) {
         return r;
     }
     let key = (e.raw(), offset);
-    if let Some(&r) = cache.get(&key) {
+    if let Some(r) = cache.get(key) {
         return r;
     }
     let v = s.expr_view(e);
@@ -112,7 +158,7 @@ pub(crate) fn replace_rec<T: TermsMut>(
 }
 
 /// Lifts loose bound variables `>= s` by `d`.
-pub(crate) fn lift_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u32) -> ExprId {
+pub fn lift_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u32) -> ExprId {
     if d == 0 || s >= st.expr(e).loose_bvar_range() {
         return e;
     }
@@ -132,7 +178,7 @@ pub(crate) fn lift_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u3
 }
 
 /// Lowers loose bound variables `>= s` by `d` (requires `s >= d`).
-pub(crate) fn lower_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u32) -> ExprId {
+pub fn lower_loose_bvars<T: TermsMut>(st: &mut T, e: ExprId, s: u32, d: u32) -> ExprId {
     if d == 0 || s >= st.expr(e).loose_bvar_range() {
         return e;
     }
@@ -189,7 +235,7 @@ pub(crate) fn instantiate1<T: TermsMut>(st: &mut T, e: ExprId, v: ExprId) -> Exp
 }
 
 /// `instantiate_rev(e, subst)`: bound variable `i` becomes `subst[n - 1 - i]`.
-pub(crate) fn instantiate_rev<T: TermsMut>(st: &mut T, e: ExprId, subst: &[ExprId]) -> ExprId {
+pub fn instantiate_rev<T: TermsMut>(st: &mut T, e: ExprId, subst: &[ExprId]) -> ExprId {
     let n = subst.len() as u32;
     if n == 0 || st.expr(e).loose_bvar_range() == 0 {
         return e;
@@ -269,12 +315,15 @@ pub(crate) fn has_loose_bvar<T: Terms>(st: &T, e: ExprId, i: u32) -> bool {
     go(st, e, i, &mut FxHashMap::default())
 }
 
-/// Replaces universe parameters `ps[i]` by `ls[i]` everywhere in `e`.
+/// Replaces universe parameters `ps[i]` by `ls[i]` everywhere in `e`, rebuilding universes as
+/// the kernel does or, with `meta`, as Meta's `Expr.instantiateLevelParams` does
+/// ([`crate::level::LevelOps::instantiate_level`]).
 pub(crate) fn instantiate_lparams<T: TermsMut>(
     st: &mut T,
     e: ExprId,
     ps: &[NameId],
     ls: &[LevelId],
+    meta: bool,
 ) -> ExprId {
     if ps.is_empty() || !st.expr(e).has_level_param() {
         return e;
@@ -287,7 +336,7 @@ pub(crate) fn instantiate_lparams<T: TermsMut>(
         }
         match node.view() {
             ExprView::Sort(l) => {
-                let l2 = st.instantiate_level(l, ps, ls);
+                let l2 = st.instantiate_level(l, ps, ls, meta);
                 Some(st.mk_sort(l2))
             }
             ExprView::Const(c, us) => {
@@ -297,7 +346,7 @@ pub(crate) fn instantiate_lparams<T: TermsMut>(
                     let old: Vec<LevelId> = st.levels(us).to_vec();
                     let new: Vec<LevelId> = old
                         .iter()
-                        .map(|&l| st.instantiate_level(l, ps, ls))
+                        .map(|&l| st.instantiate_level(l, ps, ls, meta))
                         .collect();
                     let r = st.intern_levels(&new);
                     lcache.insert(us.raw(), r);

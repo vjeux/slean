@@ -461,6 +461,26 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "The `whnfCore` and `whnf` shadows' reports add a few differing terms per head (spec 027 FR15).",
     ),
     e(
+        "defeq-shadow-names",
+        "The `isDefEq` shadow also compares the names each answer takes from the name generator with Meta's (spec 027 FR20).",
+    ),
+    e(
+        "defeq-native-stats",
+        "Counts and times of the native `isDefEq`'s answers on standard error (spec 027 FR20).",
+    ),
+    e(
+        "synth-shadow",
+        "Lean's type class resolution answers and the native engine's answer is compared with it, names included; counts and differing samples on standard error (spec 023 FR83).",
+    ),
+    e(
+        "synth-shadow-steps",
+        "The `synth-shadow` report's differing samples carry the native engine's steps (spec 023 FR83).",
+    ),
+    e(
+        "synth-native-stats",
+        "Counts and times of the native type class resolution's answers on standard error (spec 023 FR83).",
+    ),
+    e(
         "whnf-shadow",
         "Step 3 Phase 3.1.a: each outermost `whnf` of a term without metavariables is redone on the reference checker's reductions under Meta's context and compared, the real result returned (spec 027 FR15); counts and times on standard error.",
     ),

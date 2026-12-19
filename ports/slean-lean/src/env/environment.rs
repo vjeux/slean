@@ -425,126 +425,130 @@ pub fn modify_state_core(
 /// extensions in place like `local`; `async` checks its declaration against the asynchronous
 /// context; `sync` and `async` panic in a realization context for an extension without `replay?`,
 /// and otherwise go through `modifyCheckedAsync`. Each panic returns the environment as given.
+///
+/// The panics are decided first, on the environment as given, and in Lean's order: none of them
+/// reads what the generation bump changes. The environment is then held once while the bump and
+/// `f` update it, in place. Kept beside its update for the panics, as before, it
+/// made every write of a `sync` extension copy the environment, its base, its kernel environment
+/// and its extension array (each `Decl.saveImpure` of a 10,000-entry table's compilation).
 fn modify_state_core_slow(
     ext: EnvExtension<Obj>,
-    original: LeanEnvironment,
+    env: LeanEnvironment,
     f: Obj,
     async_mode: &AsyncMode,
     async_decl: Name,
     bump_gen: bool,
 ) -> LeanEnvironment {
-    use lean_types::lean::environment::{
-        AsyncContextApi as _, KernelEnvironmentApi as _, VisibilityMapApi as _,
-    };
-    let panic = |line: u32, col: u32, msg: &str| -> LeanEnvironment {
+    use lean_types::lean::environment::{KernelEnvironmentApi as _, VisibilityMapApi as _};
+    let panic = |env: &LeanEnvironment, line: u32, col: u32, msg: &str| -> LeanEnvironment {
         let msg = format!(
             "PANIC at _private.Lean.Environment.0.Lean.EnvExtension.modifyStateCore \
              Lean.Environment:{line}:{col}: {msg}"
         );
-        let inh = Inhabited::<LeanEnvironment>::from_obj(original.clone().into_obj());
+        let inh = Inhabited::<LeanEnvironment>::from_obj(env.clone().into_obj());
         lean_types::externs::init::prelude::panic_core(&inh, lean_obj::LString::new(&msg))
     };
-    let mut env = original.clone();
-    let _ = bump_gen;
-
-    if bump_gen {
-        if let Some(g) = ext.gen_idx_q().get() {
-            // spec 011 FR30: the generations of the extensions registered since the
-            // environment was made, added first
-            if g.to_u64()
-                .is_some_and(|g| g as usize >= env.base().private().ext_gens().len())
-            {
-                env = env.update_base(|base| {
-                    base.update_private(|k| k.update_ext_gens(ensure_gens_array_size_port))
-                });
-            }
-            let size = env.base().private().ext_gens().len();
-            match g.to_u64().map(|g| g as usize).filter(|&g| g < size) {
-                Some(g) => {
-                    env = env.update_base(|base| {
-                        base.update_private(|k| {
-                            k.update_ext_gens(|mut gens| {
-                                {
-                                    let mut gm = gens.make_mut();
-                                    let v = gm.take(g);
-                                    gm.set(g, v.add(&Nat::small(1)));
-                                }
-                                gens
-                            })
-                            .update_tracked_gen(|t| t.add(&Nat::small(1)))
-                        })
-                    })
-                }
-                None => env = panic(1664, 8, INVALID_EXT_MSG),
-            }
-        }
+    // The generation bump, or its panic (whose environment the write goes on with): an index past
+    // the generations, even with those of the extensions registered since the environment was made
+    // added (spec 011 FR30).
+    let gen_idx = match ext.gen_idx_q().get() {
+        Some(g) if bump_gen => Some(g.to_u64().map_or(usize::MAX, |g| g as usize)),
+        _ => None,
+    };
+    let bump =
+        gen_idx.filter(|&g| g < env.base().private().ext_gens().len() || g < num_tracked_exts());
+    let mut env = env;
+    if gen_idx.is_some() && bump.is_none() {
+        env = panic(&env, 1664, 8, INVALID_EXT_MSG);
     }
-
-    let in_place = |env: LeanEnvironment| {
-        env.update_base(|base| {
+    if let Some((line, col, msg)) = mode_panic(&ext, &env, async_mode, &async_decl) {
+        return panic(&env, line, col, &msg);
+    }
+    if let Some(g) = bump {
+        env = env.update_base(|base| {
+            base.update_private(|k| {
+                let k = if g < k.ext_gens().len() {
+                    k
+                } else {
+                    k.update_ext_gens(ensure_gens_array_size_port)
+                };
+                k.update_ext_gens(|mut gens| {
+                    {
+                        let mut gm = gens.make_mut();
+                        let v = gm.take(g);
+                        gm.set(g, v.add(&Nat::small(1)));
+                    }
+                    gens
+                })
+                .update_tracked_gen(|t| t.add(&Nat::small(1)))
+            })
+        });
+    }
+    match async_mode.view() {
+        AsyncModeView::MainOnly | AsyncModeView::Local => env.update_base(|base| {
             base.update_private(|k| {
                 k.update_extensions(|exts| {
                     modify_state_impl_port(&ext, exts, |s| Closure::cast_ref(&f).apply1(s))
                 })
             })
-        })
-    };
+        }),
+        _ => modify_checked_async(env, msc_lam_0_pap(ext.into_obj(), f).into_obj()),
+    }
+}
+
+/// The panic of `modifyStateCore`'s mode, if any (its line, column and message): `mainOnly` in an
+/// asynchronous context; `async` without its declaration or outside the asynchronous context;
+/// `sync` and `async` in a realization context, for an extension without `replay?`.
+fn mode_panic(
+    ext: &EnvExtension<Obj>,
+    env: &LeanEnvironment,
+    async_mode: &AsyncMode,
+    async_decl: &Name,
+) -> Option<(u32, u32, String)> {
+    use lean_types::lean::environment::AsyncContextApi as _;
     match async_mode.view() {
-        AsyncModeView::MainOnly => match env.async_ctx_q().get() {
-            Some(ctx) => panic(
-                1670,
-                13,
-                &format!(
-                    "environment extension is marked as `mainOnly` but used in {}",
-                    async_context_descr(ctx.clone()).as_str()
-                ),
-            ),
-            None => in_place(env),
-        },
-        AsyncModeView::Local => in_place(env),
+        AsyncModeView::MainOnly => env.async_ctx_q().get().map(|ctx| {
+            let descr = async_context_descr(ctx.clone());
+            let msg = format!(
+                "environment extension is marked as `mainOnly` but used in {}",
+                descr.as_str()
+            );
+            (1670, 13, msg)
+        }),
+        AsyncModeView::Local => None,
         view => {
             if matches!(view, AsyncModeView::Async { .. }) {
                 if matches!(
                     async_decl.view(),
                     lean_types::init::prelude::NameView::Anonymous
                 ) {
-                    return panic(
-                        1677,
-                        15,
-                        "called on `async` extension, must set `asyncDecl` in that case",
-                    );
+                    let msg = "called on `async` extension, must set `asyncDecl` in that case";
+                    return Some((1677, 15, msg.to_string()));
                 }
                 if let Some(ctx) = env.async_ctx_q().get() {
-                    if !env_ext_async_may_modify(&ext, env.clone(), async_decl.clone(), async_mode)
-                    {
-                        return panic(
-                            1681,
-                            17,
-                            &format!(
-                                "`asyncDecl` `{}` is outside current context {}",
-                                name_to_string(&async_decl),
-                                name_to_string(ctx.decl_prefix())
-                            ),
+                    if !env_ext_async_may_modify(ext, env.clone(), async_decl.clone(), async_mode) {
+                        let msg = format!(
+                            "`asyncDecl` `{}` is outside current context {}",
+                            name_to_string(async_decl),
+                            name_to_string(ctx.decl_prefix())
                         );
+                        return Some((1681, 17, msg));
                     }
                 }
             }
             if ext.replay_q().get().is_none() {
                 if let Some(ctx) = env.async_ctx_q().get() {
                     if let Some(n) = ctx.realizing_stack().iter().next() {
-                        return panic(
-                            1685,
-                            15,
-                            &format!(
-                                "environment extension must set `replay?` field to be used in \
-                                 realization context '{}'",
-                                name_to_string(n)
-                            ),
+                        let msg = format!(
+                            "environment extension must set `replay?` field to be used in \
+                             realization context '{}'",
+                            name_to_string(n)
                         );
+                        return Some((1685, 15, msg));
                     }
                 }
             }
-            modify_checked_async(env, msc_lam_0_pap(ext.into_obj(), f).into_obj())
+            None
         }
     }
 }
@@ -2114,25 +2118,34 @@ pub fn get_local_constant_infos(
 pub fn has_unsafe(env: LeanEnvironment, e: &Expr) -> bool {
     use lean_types::lean::expr::ExprView;
     let env = set_exporting(env, false);
-    // Addresses of the visited subterms: FxHash (SipHash's `RandomState` was 0.4% of lean-bench
-    // core/grind in its rehashing alone).
+    // The walk borrows the term (a clone on its stack would make each node look shared) and
+    // records by address only the shared subterms it visits: a node with one reference has one
+    // parent in the term (`is_likely_unshared`), so the walk reaches it once. FxHash (SipHash's
+    // `RandomState` was 0.4% of lean-bench core/grind in its rehashing alone).
     let mut seen: slean_leanobj::fx::FxHashSet<usize> = Default::default();
-    let mut todo: Vec<Expr> = vec![e.clone()];
+    // Each constant's answer by its name object: a constant occurs at many positions, its name
+    // shared, and each lookup goes through the environment's maps.
+    let mut safe_names: slean_leanobj::fx::FxHashSet<usize> = Default::default();
+    let mut todo: Vec<&Expr> = vec![e];
     while let Some(x) = todo.pop() {
-        if !seen.insert(x.as_obj().addr()) {
+        if !x.as_obj().is_likely_unshared() && !seen.insert(x.as_obj().addr()) {
             continue;
         }
         match x.view() {
             ExprView::Const { decl_name, .. } => {
+                if safe_names.contains(&decl_name.as_obj().addr()) {
+                    continue;
+                }
                 if let Some(ci) = find_async_info(&env, decl_name, false) {
                     if aci_is_unsafe(ci) {
                         return true;
                     }
                 }
+                safe_names.insert(decl_name.as_obj().addr());
             }
             ExprView::App { r#fn, arg } => {
-                todo.push(arg.clone());
-                todo.push(r#fn.clone());
+                todo.push(arg);
+                todo.push(r#fn);
             }
             ExprView::Lam {
                 binder_type, body, ..
@@ -2140,8 +2153,8 @@ pub fn has_unsafe(env: LeanEnvironment, e: &Expr) -> bool {
             | ExprView::ForallE {
                 binder_type, body, ..
             } => {
-                todo.push(body.clone());
-                todo.push(binder_type.clone());
+                todo.push(body);
+                todo.push(binder_type);
             }
             ExprView::LetE {
                 r#type,
@@ -2149,12 +2162,12 @@ pub fn has_unsafe(env: LeanEnvironment, e: &Expr) -> bool {
                 body,
                 ..
             } => {
-                todo.push(body.clone());
-                todo.push(value.clone());
-                todo.push(r#type.clone());
+                todo.push(body);
+                todo.push(value);
+                todo.push(r#type);
             }
-            ExprView::Mdata { expr, .. } => todo.push(expr.clone()),
-            ExprView::Proj { r#struct, .. } => todo.push(r#struct.clone()),
+            ExprView::Mdata { expr, .. } => todo.push(expr),
+            ExprView::Proj { r#struct, .. } => todo.push(r#struct),
             _ => {}
         }
     }
@@ -3311,14 +3324,20 @@ lean_obj::import! {
 pub fn modify_checked_async(env: LeanEnvironment, f: Obj) -> LeanEnvironment {
     // The base and its private kernel environment updated in place (spec 016), as the
     // compiled structure update does, so `f` updates the private base instead of copying it.
+    // The checked task is taken out of the environment for its map, as the compiled update's
+    // `reset` releases the old fields first: a finished task held once gives its value up
+    // (`lean_task_get_own`), so `f` updates the checked kernel environment in place too. Mapped
+    // while the environment still held it, the task kept the value, and every write of a `.sync`
+    // extension copied the kernel environment and its extension array (`Decl.saveImpure` was 7%
+    // of a 10,000-entry table's compilation, stock's 0.02%).
     use lean_types::lean::environment::VisibilityMapApi as _;
-    let checked = task_map_core_e(f.clone(), env.checked().clone().into_obj(), 0, 1, 0);
-    env.update_base(|base| {
-        base.update_private(|private| {
-            KernelEnvironment::from_obj(Closure::cast_ref(&f).apply1(private.into_obj()))
+    let g = f.clone();
+    env.update_checked(|t| lean_types::Task::from_obj(task_map_core_e(g, t.into_obj(), 0, 1, 0)))
+        .update_base(|base| {
+            base.update_private(|private| {
+                KernelEnvironment::from_obj(Closure::cast_ref(&f).apply1(private.into_obj()))
+            })
         })
-    })
-    .with_checked(lean_types::Task::from_obj(checked))
 }
 
 /// `Kernel.resetDiag env`: the unfold counters cleared, in both kernel environments.
@@ -5822,14 +5841,7 @@ pub fn aconsts_get(c: &AsyncConst) -> AsyncConsts {
 /// generation-tracked extensions (`numTrackedExtsRef`).
 pub fn ensure_gens_array_size_port(gens: LArray<Nat>) -> LArray<Nat> {
     {
-        let n = lean_obj::monad::LeanRef::<Nat>::new(
-            crate::lean_globals::lean::environment::NUM_TRACKED_EXTS_REF
-                .get()
-                .clone(),
-        )
-        .expect("numTrackedExtsRef: an IO.Ref")
-        .get();
-        let n = n.to_u64().map_or(usize::MAX, |n| n as usize);
+        let n = num_tracked_exts();
         let mut gens = gens;
         while gens.len() < n {
             gens = gens.push(Nat::small(0));

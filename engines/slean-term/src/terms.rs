@@ -112,19 +112,19 @@ pub trait Terms {
     }
 
     /// Splits an application spine into its head and arguments (pushed onto `args` in
-    /// order, after its current contents).
+    /// order, after its current contents). The spine's length is read first, so that `args`
+    /// grows once: a fresh vector grew to 4, 8 and 16 entries along a long spine, an
+    /// allocation and a copy each, under every caller.
     fn app_spine(&self, e: ExprId, args: &mut Vec<ExprId>) -> ExprId {
+        let n = self.app_num_args(e);
         let start = args.len();
+        args.resize(start + n, e);
         let mut cur = e;
-        loop {
-            let n = self.expr(cur);
-            if n.kind() != ExprKind::App {
-                break;
-            }
-            args.push(n.app_arg());
-            cur = n.app_fn();
+        for i in (start..start + n).rev() {
+            let node = self.expr(cur);
+            args[i] = node.app_arg();
+            cur = node.app_fn();
         }
-        args[start..].reverse();
         cur
     }
 }

@@ -644,7 +644,43 @@ impl Memo {
             self.keep.push(lean_obj::Shared::new(o.clone()));
         }
     }
+
+    /// An empty memo for a scratch decode ([`Dec::scratch`]: a constant's load, a value, the
+    /// declaration's own terms), with the room the thread's last one grew ([`SCRATCH_MEMO`]): each
+    /// such decode has a memo of its own, its entries gone with it, and a new table regrown entry
+    /// by entry for each constant cost more than the decode's own inserts.
+    fn scratch() -> Memo {
+        SCRATCH_MEMO.with(|m| std::mem::take(&mut *m.borrow_mut()))
+    }
+
+    /// Gives a scratch decode's memo back to [`SCRATCH_MEMO`], emptied; one grown past
+    /// [`SCRATCH_ROOM`] entries is dropped instead (a large constant's room is not kept).
+    fn give_back(mut self) {
+        let room = self
+            .names
+            .capacity()
+            .max(self.levels.capacity())
+            .max(self.exprs.capacity());
+        if room > SCRATCH_ROOM {
+            return;
+        }
+        self.names.clear();
+        self.levels.clear();
+        self.exprs.clear();
+        self.fvars.clear();
+        self.mdata = None;
+        self.keep.clear();
+        SCRATCH_MEMO.with(|m| *m.borrow_mut() = self);
+    }
 }
+
+thread_local! {
+    /// The last scratch decode's memo, emptied ([`Memo::scratch`]).
+    static SCRATCH_MEMO: std::cell::RefCell<Memo> = std::cell::RefCell::new(Memo::default());
+}
+
+/// The most entries a table of a memo kept for the next scratch decode has room for.
+const SCRATCH_ROOM: usize = 1 << 16;
 
 struct Dec<'s, B: TermsMut> {
     b: &'s mut B,
@@ -1323,6 +1359,9 @@ struct Loader<'e> {
     /// Where a constant the kernel environment lacks is looked up next (a Meta context's
     /// environment, whose constants the kernel has not received yet: [`with_meta_checker`]).
     fallback: Option<&'e dyn Fn(&Obj) -> Option<Obj>>,
+    /// This file's constants loaded (and those whose values were), with the objects they were
+    /// decoded from ([`take_meta_locals`]).
+    locals_loaded: std::cell::RefCell<Vec<(NameId, Obj)>>,
 }
 
 impl Loader<'_> {
@@ -1362,6 +1401,7 @@ impl<'e> Loader<'e> {
             values: Default::default(),
             asked: Default::default(),
             fallback: None,
+            locals_loaded: Default::default(),
         }
     }
 }
@@ -1415,6 +1455,9 @@ impl slean_kernel::EnvLoader for Loader<'_> {
             && let Some((o, c)) = self.held.get(&name)
             && o.get().ptr_eq(ci.obj())
         {
+            self.locals_loaded
+                .borrow_mut()
+                .push((name, ci.obj().clone()));
             if let Some(&s) = self.serials.get(&name) {
                 self.vouched.borrow_mut().insert(name, s);
             }
@@ -1422,18 +1465,22 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         }
         // A memo of this load's own: the overlay's ids may not outlive the session. What the
         // store's memo holds has the store's ids, which every session's overlay has.
-        let mut dec = Dec::new(local, Memo::default(), self.theorems);
+        let mut dec = Dec::new(local, Memo::scratch(), self.theorems);
         dec.scratch = true;
         dec.values = false;
         dec.kvt = Some(self.kvt);
         dec.base = Some(self.memo);
         dec.base_exprs = true;
         let c = dec.constant(&ci);
-        if let Some(why) = dec.unsupported {
+        let unsupported = dec.unsupported;
+        std::mem::take(&mut dec.m).give_back();
+        if let Some(why) = unsupported {
             return Err(why.into());
         }
         if local_const {
-            self.fresh.borrow_mut().push((n.into_obj(), ci.into_obj()));
+            let ci = ci.into_obj();
+            self.locals_loaded.borrow_mut().push((name, ci.clone()));
+            self.fresh.borrow_mut().push((n.into_obj(), ci));
         } else {
             // An imported constant is the same for the life of the process.
             self.vouched.borrow_mut().insert(name, 0);
@@ -1469,17 +1516,23 @@ impl slean_kernel::EnvLoader for Loader<'_> {
         let Some(value) = info_value(&ci) else {
             return Err("a value of a constant without one".into());
         };
-        let mut dec = Dec::new(local, Memo::default(), self.theorems);
+        let mut dec = Dec::new(local, Memo::scratch(), self.theorems);
         dec.scratch = true;
         dec.kvt = Some(self.kvt);
         dec.base = Some(self.memo);
         dec.base_exprs = true;
         let e = dec.expr(value);
-        if let Some(why) = dec.unsupported {
+        let unsupported = dec.unsupported;
+        std::mem::take(&mut dec.m).give_back();
+        if let Some(why) = unsupported {
             return Err(why.into());
         }
         self.values.set(self.values.get() + 1);
-        self.asked.borrow_mut().push((n.into_obj(), ci.into_obj()));
+        let ci = ci.into_obj();
+        if ci.rc() != 0 {
+            self.locals_loaded.borrow_mut().push((name, ci.clone()));
+        }
+        self.asked.borrow_mut().push((n.into_obj(), ci));
         Ok(e)
     }
 }
@@ -1525,6 +1578,11 @@ const BUILTINS: &[&[&str]] = &[
 /// next (the imports a file's declarations name are decoded once), with the slean-kernel
 /// environment over them: every constant at order 0, the declaration checked after them.
 struct Known {
+    /// Unique to this store's life ([`MetaArena`]).
+    id: u64,
+    /// The number of times the store was thawed: an overlay made before a thaw may hold
+    /// objects the store gained since, under other ids ([`MetaArena`]).
+    thaws: u64,
     /// Frozen between checks; thawed to decode more.
     store: Option<Frozen>,
     /// Theorems are decoded with their values.
@@ -1636,27 +1694,38 @@ thread_local! {
 /// as many as checks have run at once, not one per thread that ever checked (up to 8 elaboration
 /// and 8 speculation threads, each with its own copy of what the file's checks load). The Lean
 /// objects a store holds are multi-threaded or persistent ([`SharedObj`]).
-static KNOWNS: Mutex<Vec<Known>> = Mutex::new(Vec::new());
+/// Boxed: a store is taken and given back at every check (each Step 3 question too), and moving
+/// a box moves a pointer, not the store.
+static KNOWNS: Mutex<Vec<Box<Known>>> = Mutex::new(Vec::new());
 
 /// The stores of the checks that load theorems' values (a rejection checked again, [`check`]),
 /// kept apart from [`KNOWNS`]: a store made for each such check and dropped after it took a
 /// Mathlib-heavy file's checks a tenth of its page faults (10 of its 116 checks, perf-daemon).
-static KNOWNS_THEOREMS: Mutex<Vec<Known>> = Mutex::new(Vec::new());
+static KNOWNS_THEOREMS: Mutex<Vec<Box<Known>>> = Mutex::new(Vec::new());
 
 /// Runs `f` with a store from [`KNOWNS`] (a new one when none is free), given back after it,
 /// unless it grew past [`Known::too_big`].
 fn with_known<T>(f: impl FnOnce(&mut Known) -> T) -> T {
-    with_known_in(&KNOWNS, false, f)
+    with_known_in(&KNOWNS, false, None, f)
 }
 
-/// [`with_known`] with a store of `pool`, whose stores load theorems' values when `theorems`.
+/// [`with_known`] with a store of `pool`, whose stores load theorems' values when `theorems`:
+/// the store numbered `prefer` when it is free (a Step 3 arena's overlay is on it,
+/// [`with_persistent_meta_checker`]), else the last given back.
 fn with_known_in<T>(
-    pool: &Mutex<Vec<Known>>,
+    pool: &Mutex<Vec<Box<Known>>>,
     theorems: bool,
+    prefer: Option<u64>,
     f: impl FnOnce(&mut Known) -> T,
 ) -> T {
-    let free = pool.lock().unwrap_or_else(|e| e.into_inner()).pop();
-    let mut known = free.unwrap_or_else(|| Known::new(theorems));
+    let free = {
+        let mut p = pool.lock().unwrap_or_else(|e| e.into_inner());
+        match prefer.and_then(|id| p.iter().position(|k| k.id == id)) {
+            Some(i) => Some(p.swap_remove(i)),
+            None => p.pop(),
+        }
+    };
+    let mut known = free.unwrap_or_else(|| Box::new(Known::new(theorems)));
     let r = f(&mut known);
     if known.too_big() {
         if let Some(t) = log_all() {
@@ -1693,7 +1762,10 @@ impl Known {
 }
 impl Known {
     fn new(theorems: bool) -> Known {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         Known {
+            id: NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            thaws: 0,
             store: Some(Store::new().freeze()),
             theorems,
             memo: Memo::default(),
@@ -1737,7 +1809,7 @@ pub(crate) fn check(env: &Environment, d: &LDecl) -> Verdict {
     match v {
         // A check without the values of theorems can miss an unfolding Lean's kernel does: a
         // rejection is checked again with every value (once, from scratch; rejections are rare).
-        Verdict::Reject(_) => with_known_in(&KNOWNS_THEOREMS, true, |known| {
+        Verdict::Reject(_) => with_known_in(&KNOWNS_THEOREMS, true, None, |known| {
             check_with(known, env, d, kind)
         }),
         v => v,
@@ -2081,7 +2153,7 @@ fn decode_own_into(
     Vec<ExportDecl>,
     Option<slean_kernel::nbe::inductive::IndDecl>,
 ) {
-    let mut dec = Dec::new(local, Memo::default(), theorems);
+    let mut dec = Dec::new(local, Memo::scratch(), theorems);
     dec.scratch = true;
     dec.base = Some(base);
     let r = decode_own(d, &mut dec);
@@ -2089,6 +2161,7 @@ fn decode_own_into(
     if let Some(why) = dec.unsupported {
         UNSUPPORTED.with(|c| c.set(Some(why)));
     }
+    std::mem::take(&mut dec.m).give_back();
     r
 }
 
@@ -2679,6 +2752,97 @@ pub fn with_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
     })
 }
 
+/// The room an emptied arena keeps for the next store's terms ([`with_persistent_meta_checker`]).
+const ARENA_ROOM: usize = 1 << 16;
+
+/// The Meta engine's arena between [`with_persistent_meta_checker`] calls: the checker's overlay
+/// (the terms decoded or made in earlier calls) and the store it is on.
+#[derive(Default)]
+pub struct MetaArena {
+    store: (u64, u64),
+    parts: Option<(slean_term::LocalParts, slean_kernel::CheckerSeed)>,
+}
+
+impl MetaArena {
+    /// The store the overlay is on, and its thaws (0: none yet). A caller's record of overlay
+    /// ids holds while this stays the same.
+    pub fn store_id(&self) -> (u64, u64) {
+        self.store
+    }
+}
+
+/// [`with_meta_checker`] on the overlay `arena` kept from earlier calls on the same store (a new
+/// one when the store is another, was reset, or was thawed since: interning finds an object in
+/// the store first, so an overlay must not hold what the store gained): what earlier calls
+/// interned stays, with its ids.
+/// `f` learns whether the overlay is the kept one (`false`: the caller's records of ids are void).
+pub fn with_persistent_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
+    env: &Environment,
+    fallback: &dyn Fn(&Obj) -> Option<Obj>,
+    arena: &mut MetaArena,
+    ctx: C,
+    f: impl FnOnce(&mut slean_kernel::Checker<'_, C>, bool) -> R,
+) -> R {
+    // The store the arena's overlay is on, when free: the overlay and the caller's records of it
+    // are kept (another store empties them, and checks on other threads take and give back
+    // stores between questions).
+    let prefer = arena.parts.is_some().then_some(arena.store.0);
+    with_known_in(&KNOWNS, false, prefer, |known| {
+        reset_for(known, env);
+        if known.store.is_none() {
+            *known = Known::new(known.theorems);
+            known.imports = Some(lean_obj::Shared::new(env.imports_identity()));
+        }
+        let skip = FxHashSet::default();
+        let frozen = known.store.as_ref().expect("a frozen store");
+        let mut loader = Loader::new(
+            env,
+            known.theorems,
+            &skip,
+            &known.locals_held,
+            &known.serials,
+            &known.objs,
+            &known.names,
+            &known.kvt,
+            &known.memo,
+        );
+        loader.fallback = Some(fallback);
+        let loading = slean_kernel::Loading::new(loader);
+        let same = arena.store == (known.id, known.thaws);
+        let (kept, st, seed) = match arena.parts.take() {
+            Some((p, seed)) if same => (true, slean_term::Local::from_parts(frozen, p), Some(seed)),
+            // Another store's overlay: its ids mean nothing here. It is emptied (its room kept, up
+            // to a bound) rather than dropped and made again.
+            Some((p, _)) => {
+                let mut st = slean_term::Local::from_parts(frozen, p);
+                st.clear_and_shrink(ARENA_ROOM);
+                (false, st, None)
+            }
+            None => (false, frozen.local(), None),
+        };
+        meta_locals_follow_overlay(kept);
+        let mut chk = slean_kernel::Checker::with_ctx_on(st, &known.env, ctx, seed);
+        chk.set_loader(&loading);
+        let room =
+            crate::interrupt::stack_available().saturating_sub(slean_kernel::limits::STACK_MARGIN);
+        chk.set_stack_room(room);
+        let r = f(&mut chk, kept);
+        let (st, seed) = chk.into_local();
+        arena.parts = Some((st.into_parts(), seed));
+        arena.store = (known.id, known.thaws);
+        // The imported constants and the values this call decoded into the overlay go to the store
+        // at the next check's thaw (which empties the overlay): the overlays after it find them
+        // there instead of decoding them again.
+        let locals = std::mem::take(&mut *loading.loader().locals_loaded.borrow_mut());
+        META_LOCALS.with(|v| v.borrow_mut().extend(locals));
+        let imported = std::mem::take(&mut *loading.loader().imported.borrow_mut());
+        let asked = std::mem::take(&mut *loading.loader().asked.borrow_mut());
+        drop(loading);
+        known.keep_loaded(imported, Vec::new(), asked);
+        r
+    })
+}
+
 /// Decodes `d` into `known` (its store thawed for the purpose and frozen again).
 fn prepare(known: &mut Known, env: &Environment, d: &LDecl) -> Result<FxHashSet<NameId>, Verdict> {
     let t0 = Instant::now();
@@ -2703,6 +2867,7 @@ fn prepare(known: &mut Known, env: &Environment, d: &LDecl) -> Result<FxHashSet<
 /// is of other imports, this file's constants the last check decoded dropped.
 fn thaw_for(known: &mut Known, env: &Environment) -> Store {
     reset_for(known, env);
+    known.thaws += 1;
     match known.store.take().map(Frozen::thaw) {
         Some(Ok(s)) => s,
         _ => {
@@ -2835,7 +3000,7 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
             // with a `match`, its recursor's minor premise).
             let mut kvs: Vec<Obj> = Vec::new();
             let decode = |local: &mut slean_term::Local<'_>| {
-                let mut dec = Dec::new(local, Memo::default(), theorems);
+                let mut dec = Dec::new(local, Memo::scratch(), theorems);
                 dec.scratch = true;
                 dec.base = Some(&known.memo);
                 dec.mdatas = Some((Vec::new(), FxHashMap::default()));
@@ -2845,6 +3010,7 @@ fn nbe_inductive(env: &Environment, d: &LDecl, unfolds: bool) -> IndOutcome {
                     UNSUPPORTED.with(|c| c.set(Some(why)));
                 }
                 kvs = dec.mdatas.take().map(|(v, _)| v).unwrap_or_default();
+                std::mem::take(&mut dec.m).give_back();
                 ind.expect("an inductive block")
             };
             let r = if kind == DeclKind::Quot {
@@ -3383,6 +3549,24 @@ pub(crate) fn speculate_check(env: &Environment, d: &LDecl) -> bool {
 mod tests {
     use super::*;
 
+    /// spec 014 FR19: a scratch decode's memo starts empty, with the room the thread's last one
+    /// grew; one grown past `SCRATCH_ROOM` entries is not kept.
+    #[test]
+    fn a_scratch_memo_starts_empty_with_the_last_ones_room() {
+        let mut m = Memo::scratch();
+        for a in 0..1000 {
+            m.names.insert(a, NameId::ANONYMOUS);
+        }
+        let room = m.names.capacity();
+        m.give_back();
+        let m = Memo::scratch();
+        assert!(m.names.is_empty() && m.names.capacity() >= room);
+        let mut big = Memo::default();
+        big.names.reserve(SCRATCH_ROOM + 1);
+        big.give_back();
+        assert!(Memo::scratch().names.capacity() <= SCRATCH_ROOM);
+    }
+
     /// spec 014 FR31: the checkers' declines at their limits are Lean's kernel's exceptions (out of
     /// steps a deterministic timeout, cancelled an interruption, out of stack or too deep
     /// `deepRecursion`), no other decline or rejection is, and the port keeps only a small buffer
@@ -3474,4 +3658,45 @@ mod tests {
         adopt_imports(&mut known, Obj::boxed(2));
         assert_eq!(known.next_serial, 0, "other imports: afresh");
     }
+
+    /// spec 014 FR15: the Meta checker's loaded constants are named by its overlay's ids: a check on
+    /// an emptied overlay drops those of the overlay before (a later session looked them up in the
+    /// new overlay, out of its bounds), a check on the kept overlay keeps them.
+    #[test]
+    fn an_emptied_overlay_drops_the_constants_loaded_on_the_one_before() {
+        let local = (NameId(0x8000_002c), Obj::boxed(0));
+        META_LOCALS.with(|v| v.borrow_mut().push(local.clone()));
+        meta_locals_follow_overlay(true);
+        assert_eq!(take_meta_locals().len(), 1, "the kept overlay keeps them");
+        META_LOCALS.with(|v| v.borrow_mut().push(local));
+        meta_locals_follow_overlay(false);
+        assert!(
+            take_meta_locals().is_empty(),
+            "an emptied overlay drops them"
+        );
+    }
+}
+
+thread_local! {
+    /// This file's constants the Meta checker loaded since [`take_meta_locals`] last ran, with the
+    /// objects they were decoded from.
+    static META_LOCALS: std::cell::RefCell<Vec<(NameId, Obj)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// The constants [`take_meta_locals`] gives are named by the overlay's ids: a check on an emptied
+/// overlay (another store's, or none kept) drops those of the overlay before, which a session
+/// continued later would otherwise look up in the new one (a check that leaves before taking them,
+/// a declined question, hands them on).
+fn meta_locals_follow_overlay(kept: bool) {
+    if !kept {
+        META_LOCALS.with(|v| v.borrow_mut().clear());
+    }
+}
+
+/// This file's constants (and constants' values) the Meta checker loaded on this thread since
+/// the last call, by the overlay's names, with the objects they were decoded from: a session
+/// that keeps them for another environment checks that it holds the same objects.
+pub fn take_meta_locals() -> Vec<(NameId, Obj)> {
+    META_LOCALS.with(|v| std::mem::take(&mut *v.borrow_mut()))
 }

@@ -457,7 +457,7 @@ fn ad_get_env(m: &CoreM<'_>) -> LeanEnvironment {
 }
 /// `setEnv env` in `CoreM`: the environment replaced, the cache reset.
 fn ad_set_env(m: &mut CoreM<'_>, env: LeanEnvironment) {
-    crate::env::core_m_ops::core_modify_env(m, |_| env);
+    crate::core::rt::core_m::CoreOps::modify_env(m, |_| env);
 }
 /// `isTracingEnabledFor cls` or `trace.profiler` on: `withTraceNode cls` records a node.
 fn ad_cancel_tk(m: &CoreM<'_>) -> LOption<CancelToken> {
@@ -563,7 +563,7 @@ fn add_decl_core_body(
     };
     let opts = ad_options(m);
     let names = crate::data::vocab::declaration::get_names(decl.clone());
-    crate::env::core_m_ops::core_modify_env(m, |env| {
+    crate::core::rt::core_m::CoreOps::modify_env(m, |env| {
         names.iter().fold(env, |e, n| {
             crate::env::auto_decl::register_name_prefixes(e, n.clone())
         })
@@ -679,7 +679,7 @@ fn add_decl_core_body(
         if !found {
             let mext = mext.clone();
             let (n, k) = (name.clone(), kind);
-            crate::env::core_m_ops::core_modify_env(m, |env| {
+            crate::core::rt::core_m::CoreOps::modify_env(m, |env| {
                 crate::env::env_extension::map_insert(mext, env, n, Obj::boxed(k as usize), false)
             });
         }

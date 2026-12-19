@@ -67,6 +67,14 @@ pub trait ReduceCtx: Sized {
         None
     }
 
+    /// Called where the weak head normal form stops at the metavariable `m` with no value
+    /// ([`ReduceCtx::mvar_value`]): an error ends the reduction (a context that cannot tell
+    /// what Meta's `whnfCore` would do with `m`). Asked only with [`ReduceCtx::MVARS`].
+    #[inline(always)]
+    fn stuck_mvar(&mut self, _m: ExprId) -> R<()> {
+        Ok(())
+    }
+
     /// The declaration of a free variable with [`FOREIGN_FVAR`]. Asked only with
     /// [`ReduceCtx::FOREIGN_FVARS`].
     #[inline(always)]
@@ -111,6 +119,68 @@ pub trait ReduceCtx: Sized {
     fn zeta_delta(&self) -> bool {
         true
     }
+
+    /// Whether the `let` variable `fv` reduces to its value: [`ReduceCtx::zeta_delta`], unless the
+    /// context decides per variable (Meta's `whnfEasyCases`: an implementation detail always
+    /// does, a `have` never does). Asked of `let` variables only, so a context may note what
+    /// the unfolding implies.
+    #[inline(always)]
+    fn zeta_delta_fvar(&self, _fv: crate::FVarId) -> bool {
+        self.zeta_delta()
+    }
+
+    /// Whether universe parameters are instantiated as Meta does (`instantiateTypeLevelParams`,
+    /// `instantiateValueLevelParams`: `mkLevelMax'`) rather than as the kernel does.
+    const META_LEVELS: bool = false;
+
+    /// The `Nat` literal reduction of `whnf` (`reduceNat?`), `None` for the kernel's: Meta's
+    /// leaves an operation alone whose argument has free variables and no metavariables
+    /// (`withNatValue`), where the kernel reduces the argument first.
+    fn reduce_nat(_chk: &mut Checker<'_, Self>, _e: ExprId) -> R<Option<Option<ExprId>>>
+    where
+        Self: Sized,
+    {
+        Ok(None)
+    }
+
+    /// One more definition unfolded by the same `whnf` (`steps` so far): Meta's `whnfImp` recurses
+    /// once per unfolding (`withIncRecDepth`), where the kernel's loops; a context counting
+    /// Meta's recursion depth may refuse it.
+    fn whnf_step(_chk: &mut Checker<'_, Self>, _steps: u32) -> R<()>
+    where
+        Self: Sized,
+    {
+        Ok(())
+    }
+
+    /// Whether a reduction, type or definitional equality fact may be cached now: a context
+    /// whose `let` variables' values have metavariables answers `false` once one was unfolded
+    /// (what it reduced to depends on their assignments, which change).
+    #[inline(always)]
+    fn caches_reliable(&self) -> bool {
+        true
+    }
+
+    /// The names a reduction takes as it goes (Meta's name generator; `None`: a context whose
+    /// reductions take none): the generator's index, the names taken so far inside misses of
+    /// Meta's own caches, and whether the names taken now count for a replay (not inside such a
+    /// miss, nor inside a computation Meta does not make). A cached `whnf_core` or `whnf` result
+    /// keeps the names its computation took, for the hits Meta recomputes ([`Self::replay_names`]).
+    #[inline(always)]
+    fn name_counter(&self) -> Option<(u64, u64, bool)> {
+        None
+    }
+
+    /// Takes `n` names from the generator again: a cached reduction whose computation Meta makes
+    /// again (it never caches `whnfCore`, nor `whnf` of a term with free variables).
+    #[inline(always)]
+    fn replay_names(&mut self, _n: u32) {}
+
+    /// The `n` names a computation took whose result Meta keeps in its own cache (`whnf` of a
+    /// term without free variables): counted as taken on a miss of Meta's caches, so that a
+    /// computation around it does not take them again ([`Self::name_counter`]).
+    #[inline(always)]
+    fn lean_cached_names(&mut self, _n: u32) {}
 
     /// A reduction of the application `e`, whose head `whnf_core` left unchanged and is no
     /// `fun`, that the context knows and the kernel does not (Meta's matchers, auxiliary

@@ -60,7 +60,7 @@ mod terms;
 pub use bulk::{BulkExprs, BulkWriter, Held, RawExpr};
 pub use compact::compact_to_bytes;
 pub use ids::*;
-pub use local::Local;
+pub use local::{Local, LocalParts};
 pub use mapped::{Backing, TermCounts};
 pub use mdata::{
     ContentHashes, DataValue, KVMap, NatValue, Preresolved, SourceInfo, Substring, SyntaxNode,
