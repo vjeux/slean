@@ -242,6 +242,19 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
         ctx: Option<CallCtx>,
     ) -> R<Option<Step>>;
 
+    /// `isSubobjectField? env s field`: whether `field` is a subobject field of the structure `s`.
+    fn simp_is_subobject_field(chk: &mut Checker<'_, Self>, s: NameId, field: NameId) -> bool;
+
+    /// `dischargeUsingAssumption? e`, then `dischargeEqnThmHypothesis? e` (Simp/Rewrite.lean), run
+    /// by Lean on an equation theorem's hypothesis `e` in the context `ctx`: `Some(Some(proof))`,
+    /// `Some(None)` where neither discharges it, `None` where it cannot be handed over (the call
+    /// declines).
+    fn simp_discharge_eqn_thm_hypothesis(
+        chk: &mut Checker<'_, Self>,
+        e: ExprId,
+        ctx: CallCtx,
+    ) -> R<Option<Option<ExprId>>>;
+
     /// `Expr.resolveBinderNameHint e` (Lean/Meta/BinderNameHint.lean) run by Lean, whose fresh
     /// user names take its macro scopes: the term, its effects left in Lean's state. `None`: the
     /// term cannot be handed over (the call declines).
@@ -2104,6 +2117,31 @@ impl CongrKind {
     }
 }
 
+/// `getClassSubobjectMask? c` (Lean/Meta/CongrTheorems.lean) of the class constructor `c`: for
+/// each parameter of its type (`forallTelescopeReducing`, annotations cleaned up) whether it is a
+/// subobject field (`isSubobjectField?` of its binder's name), the type's parameters not.
+fn class_subobject_mask<C: SimpHost>(chk: &mut Checker<'_, C>, c: NameId) -> R<Vec<bool>> {
+    let Some(info) = chk.find_or_load_const(c) else {
+        return decline("simp: a class constructor's congruence");
+    };
+    let slean_term::decl::ConstantInfo::Ctor(ctor) = &*info else {
+        return decline("simp: a class constructor's congruence");
+    };
+    let (np, induct, mut ty) = (ctor.num_params as usize, ctor.induct, ctor.cval.ty);
+    let mut mask = Vec::new();
+    loop {
+        match chk.st.expr_view(ty) {
+            ExprView::MData(_, x) => ty = x,
+            ExprView::Pi(n, _, b, _) => {
+                let field = mask.len() >= np && C::simp_is_subobject_field(chk, induct, n);
+                mask.push(field);
+                ty = b;
+            }
+            _ => return Ok(mask),
+        }
+    }
+}
+
 /// `mkCongrSimp? f`'s argument kinds (`getFunInfo f`, then `getCongrSimpKinds f info`), or
 /// `None` where it gives no theorem: a matcher, or every argument `fixed` or `eq` (the engine
 /// follows `congrCache`'s record of it).
@@ -2114,11 +2152,14 @@ fn congr_simp_kinds<C: SimpHost>(chk: &mut Checker<'_, C>, f: ExprId) -> R<Optio
         return Ok(None);
     }
     let info = crate::funinfo::full_fun_info(chk, f, usize::MAX)?;
-    if let ExprView::Const(c, _) = chk.st.expr_view(f)
-        && C::is_class_constructor(chk, c)
-    {
-        return decline("simp: a class constructor's congruence");
-    }
+    // `getClassSubobjectMask? f`: a class constructor's subobject fields are regular parameters
+    // (lean4#1808), not instances.
+    let mask = match chk.st.expr_view(f) {
+        ExprView::Const(c, _) if C::is_class_constructor(chk, c) => {
+            Some(class_subobject_mask(chk, c)?)
+        }
+        _ => None,
+    };
     let n = info.params.len();
     let mut kinds: Vec<CongrKind> = Vec::with_capacity(n);
     for i in 0..n {
@@ -2127,6 +2168,8 @@ fn congr_simp_kinds<C: SimpHost>(chk: &mut Checker<'_, C>, f: ExprId) -> R<Optio
             CongrKind::Fixed
         } else if p.info.is_prop {
             CongrKind::Cast
+        } else if p.info.is_instance && mask.as_ref().is_some_and(|m| m.get(i) == Some(&true)) {
+            CongrKind::Eq
         } else if p.info.is_instance {
             // `shouldUseSubsingletonInst info result i`
             let sub = p.is_dec_inst
@@ -3357,8 +3400,8 @@ fn is_eqn_thm_hypothesis<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bo
     matches!(chk.st.expr_view(t), ExprView::Const(c, _) if c == f)
 }
 
-/// `dischargeDefault? e`: an equation theorem's hypothesis (`dischargeUsingAssumption?`,
-/// `dischargeEqnThmHypothesis?`) is declined; else `e` simplified, then `dischargeRfl` of the
+/// `dischargeDefault? e`: an equation theorem's hypothesis by Lean (`dischargeUsingAssumption?`,
+/// `dischargeEqnThmHypothesis?`); else `e` simplified, then `dischargeRfl` of the
 /// result (declined under binders: its `forallTelescope` takes names) or, at `True`,
 /// `mkOfEqTrue` of its proof.
 fn discharge_default<C: SimpHost>(
@@ -3368,7 +3411,12 @@ fn discharge_default<C: SimpHost>(
 ) -> R<Option<ExprId>> {
     let e = crate::simp_arith::cleanup_annotations(chk, e);
     if is_eqn_thm_hypothesis(chk, e) {
-        return decline("simp: discharging an equation theorem's hypothesis");
+        let ctx = s.call_ctx(false)?;
+        match C::simp_discharge_eqn_thm_hypothesis(chk, e, ctx)? {
+            Some(Some(p)) => return Ok(Some(p)),
+            Some(None) => {}
+            None => return decline("simp: discharging an equation theorem's hypothesis"),
+        }
     }
     let r = simp(chk, s, e)?;
     if let Some(p) = discharge_rfl(chk, s, r.expr)? {

@@ -951,6 +951,28 @@ impl SimpHost for MetaCtx {
         foreign::simproc(chk, n, e, ctx)
     }
 
+    fn simp_is_subobject_field(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        s: NameId,
+        field: NameId,
+    ) -> bool {
+        let (s, field) = (
+            chk.ctx.name_obj(&chk.st, s),
+            chk.ctx.name_obj(&chk.st, field),
+        );
+        crate::env::structure::is_subobject_field_q(chk.ctx.env.clone(), s, field)
+            .get()
+            .is_some()
+    }
+
+    fn simp_discharge_eqn_thm_hypothesis(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        e: ExprId,
+        ctx: slean_meta_arena::simp::CallCtx,
+    ) -> slean_kernel::R<Option<Option<ExprId>>> {
+        foreign::discharge_eqn_thm_hypothesis(chk, e, ctx)
+    }
+
     fn simp_resolve_binder_name_hint(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         e: ExprId,

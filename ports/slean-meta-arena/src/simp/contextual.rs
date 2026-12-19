@@ -156,40 +156,56 @@ fn keys_and_perm<C: SimpHost>(chk: &mut Checker<'_, C>, val: ExprId) -> R<(Vec<K
     })
 }
 
-/// `mkPath lhs (noIndexAtArgs := true)` (at reducible transparency): the root's key
-/// (`pushArgs (root := true)`: `reduceDT`, the head's key), then a star for each of its
-/// arguments (`pushWildcards`).
+/// `mkPath lhs (noIndexAtArgs := true)` (at reducible transparency, `mkPathAux`): each term of
+/// the work list keyed (`pushArgs`: `reduceDT`, the head's key; the root's with `root := true`),
+/// a star for each of its arguments (`pushWildcards`), and for a projection its structure keyed
+/// next (no-indexed, a star, when the structure is a class: an instance).
 fn mk_path<C: SimpHost>(chk: &mut Checker<'_, C>, lhs: ExprId) -> R<Vec<Key>> {
-    // `hasNoindexAnnotation e` reads the metadata.
-    if matches!(chk.st.expr_view(lhs), ExprView::MData(..)) {
-        return decline("simp: a contextual hypothesis with metadata");
-    }
-    let e = crate::discr::reduce_dt(chk, lhs, true)?;
-    let (f, args) = spine(chk, e);
-    let nargs = args.len() as u32;
-    let root = match chk.st.expr_view(f) {
-        ExprView::NatSmall(v) => Key::Lit(LitKey::Nat(BigUint::from(v))),
-        ExprView::NatBig(n) => Key::Lit(LitKey::Nat(chk.st.nat(n).clone())),
-        ExprView::Str(st) => Key::Lit(LitKey::Str(st)),
-        ExprView::Const(c, _) => Key::Const(c, nargs),
-        ExprView::FVar(_) => Key::FVar(f, nargs),
-        // `mvarId.isReadOnlyOrSyntheticOpaque`: `.other`, else `.star`.
-        ExprView::MVar(_) => {
-            if crate::is_assignable(chk, f) {
-                Key::Star
-            } else {
-                Key::Other
+    // The work list: a term, whether it is the root, whether it is no-indexed.
+    let mut todo = vec![(lhs, true, false)];
+    let mut keys = Vec::new();
+    while let Some((x, root, noindex)) = todo.pop() {
+        if noindex {
+            keys.push(Key::Star);
+            continue;
+        }
+        // `hasNoindexAnnotation e` reads the metadata.
+        if matches!(chk.st.expr_view(x), ExprView::MData(..)) {
+            return decline("simp: a contextual hypothesis with metadata");
+        }
+        let e = crate::discr::reduce_dt(chk, x, root)?;
+        let (f, args) = spine(chk, e);
+        let nargs = args.len() as u32;
+        let key = match chk.st.expr_view(f) {
+            ExprView::NatSmall(v) => Key::Lit(LitKey::Nat(BigUint::from(v))),
+            ExprView::NatBig(n) => Key::Lit(LitKey::Nat(chk.st.nat(n).clone())),
+            ExprView::Str(st) => Key::Lit(LitKey::Str(st)),
+            ExprView::Const(c, _) => Key::Const(c, nargs),
+            ExprView::FVar(_) => Key::FVar(f, nargs),
+            // `mvarId.isReadOnlyOrSyntheticOpaque`: `.other`, else `.star`.
+            ExprView::MVar(_) => {
+                if crate::is_assignable(chk, f) {
+                    Key::Star
+                } else {
+                    Key::Other
+                }
             }
-        }
-        ExprView::Proj(..) => {
-            return decline("simp: a contextual hypothesis about a projection");
-        }
-        ExprView::Pi(..) => return decline("simp: a contextual hypothesis about an arrow"),
-        _ => Key::Other,
-    };
-    let n = root.arity();
-    let mut keys = vec![root];
-    keys.extend(std::iter::repeat_n(Key::Star, n));
+            ExprView::Proj(s, i, a) => {
+                // `todo.push a`, below the arguments' stars: keyed after them.
+                todo.push((a, false, C::is_class(chk, s)));
+                Key::Proj(s, i, nargs)
+            }
+            ExprView::Pi(..) => return decline("simp: a contextual hypothesis about an arrow"),
+            _ => Key::Other,
+        };
+        // A literal's key has no arguments; the others' arguments are stars.
+        let stars = match key {
+            Key::Const(..) | Key::FVar(..) | Key::Proj(..) => nargs as usize,
+            _ => 0,
+        };
+        keys.push(key);
+        keys.extend(std::iter::repeat_n(Key::Star, stars));
+    }
     Ok(keys)
 }
 

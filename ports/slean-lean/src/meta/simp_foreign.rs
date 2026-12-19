@@ -211,6 +211,32 @@ pub(super) fn resolve_binder_name_hint(
     })
 }
 
+/// `dischargeUsingAssumption? e`, then `dischargeEqnThmHypothesis? e`, run by Lean on an equation
+/// theorem's hypothesis `e` in the context `ctx`, by [`call_with`]: `Some(proof)`, or `None` where
+/// neither discharges it.
+pub(super) fn discharge_eqn_thm_hypothesis(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    e: ExprId,
+    ctx: slean_meta_arena::simp::CallCtx,
+) -> slean_kernel::R<Option<Option<ExprId>>> {
+    let run = |sm: &mut crate::simp::runtime::SimpM<'_>, eo: Expr| {
+        let p = match crate::simp::rewrite::discharge_using_assumption_q(sm, &eo)? {
+            Some(p) => Some(p),
+            None => {
+                use crate::simp::runtime::SimpOps as _;
+                crate::simp::rewrite::discharge_eqn_thm_hypothesis_q(sm.meta_m(), eo)?
+            }
+        };
+        Ok(lean_types::Option::from_option(p).into_obj())
+    };
+    call_with(chk, e, Some(ctx), run, |chk, mctx, names, o| {
+        match <lean_types::Option<Expr> as Value>::cast_ref(o).get() {
+            None => Some(None),
+            Some(p) => decode_term(chk, mctx, names, p).map(Some),
+        }
+    })
+}
+
 /// The methods' `pre` (`post`) run by Lean on `e` in the context `ctx`, by [`call`].
 pub(super) fn methods_step(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,

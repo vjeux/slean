@@ -950,8 +950,9 @@ fn constructor_app<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option
             return Ok(Some(name(chk, "Fin.mk")));
         }
     }
+    // A string literal stays itself (`litToCtor` has no case for it): its head is no constant.
     if matches!(chk.st.expr_view(e), ExprView::Str(_)) {
-        return decline("simp: constructorApp? of a string literal");
+        return Ok(None);
     }
     let (h, args) = spine(chk, e);
     let ExprView::Const(k, _) = chk.st.expr_view(h) else {

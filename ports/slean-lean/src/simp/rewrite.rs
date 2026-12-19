@@ -1454,7 +1454,7 @@ pub fn is_eqn_thm_hypothesis(e: &Expr) -> bool {
 }
 
 /// `dischargeUsingAssumption? e`.
-fn discharge_using_assumption_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
+pub(crate) fn discharge_using_assumption_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
     let lctx_init_indices = m
         .simp_ctx()
         .lctx_init_indices()
