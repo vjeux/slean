@@ -167,34 +167,50 @@ fn put_planes(v: &[u32]) -> Vec<u8> {
 }
 
 /// [`put_planes`]'s words, in order: de-interleaved once when made (one pass the compiler
-/// vectorizes), then read one by one with a bound check only.
-struct Planes {
-    words: Vec<u32>,
+/// vectorizes), then read one by one with a bound check only; or a chunk's cursor over words
+/// de-interleaved once for every chunk ([`Planes::at`]).
+struct Planes<'w> {
+    words: std::borrow::Cow<'w, [u32]>,
     next: usize,
     what: &'static str,
 }
 
-impl Planes {
-    fn new(b: &[u8], what: &'static str) -> Result<Planes> {
-        if b.len() % 4 != 0 {
-            return Err(corrupt(format!("{what} planes: not whole words")));
-        }
-        let n = b.len() / 4;
-        let (p0, rest) = b.split_at(n);
-        let (p1, rest) = rest.split_at(n);
-        let (p2, p3) = rest.split_at(n);
-        let words = p0
-            .iter()
-            .zip(p1)
-            .zip(p2)
-            .zip(p3)
-            .map(|(((&a, &b), &c), &d)| u32::from_le_bytes([a, b, c, d]))
-            .collect();
+/// [`put_planes`]'s bytes as their words.
+fn plane_words(b: &[u8], what: &'static str) -> Result<Vec<u32>> {
+    if b.len() % 4 != 0 {
+        return Err(corrupt(format!("{what} planes: not whole words")));
+    }
+    let n = b.len() / 4;
+    let (p0, rest) = b.split_at(n);
+    let (p1, rest) = rest.split_at(n);
+    let (p2, p3) = rest.split_at(n);
+    Ok(p0
+        .iter()
+        .zip(p1)
+        .zip(p2)
+        .zip(p3)
+        .map(|(((&a, &b), &c), &d)| u32::from_le_bytes([a, b, c, d]))
+        .collect())
+}
+
+impl Planes<'static> {
+    fn new(b: &[u8], what: &'static str) -> Result<Planes<'static>> {
         Ok(Planes {
-            words,
+            words: std::borrow::Cow::Owned(plane_words(b, what)?),
             next: 0,
             what,
         })
+    }
+}
+
+impl<'w> Planes<'w> {
+    /// A cursor over `words` from word `next` on.
+    fn at(words: &'w [u32], next: usize, what: &'static str) -> Planes<'w> {
+        Planes {
+            words: std::borrow::Cow::Borrowed(words),
+            next,
+            what,
+        }
     }
 
     #[inline]
@@ -1227,23 +1243,137 @@ impl<'a> Out<'a> {
 /// [`encode_exprs`]'s streams, read a row at a time.
 struct ExprCursor<'s> {
     tags: &'s [u8],
-    selfr: Planes,
-    name: Planes,
-    level: Planes,
-    list: Planes,
-    strs: Planes,
-    nat: Planes,
-    mdata: Planes,
-    fvar: Planes,
+    selfr: Planes<'s>,
+    name: Planes<'s>,
+    level: Planes<'s>,
+    list: Planes<'s>,
+    strs: Planes<'s>,
+    nat: Planes<'s>,
+    mdata: Planes<'s>,
+    fvar: Planes<'s>,
     scal: Reader<'s>,
     holes: Reader<'s>,
     next_hole: u64,
 }
 
-impl<'s> ExprCursor<'s> {
-    /// The cursor over `s`, the expression streams: each byte-plane stream is freed once its
-    /// words are read out of it (an unpack's peak holds each once).
-    fn new(s: &'s mut [Vec<u8>], rows: u64) -> Result<ExprCursor<'s>> {
+/// The expression streams, their byte planes read out into words once (each plane's bytes freed
+/// then: an unpack's peak holds each once), for chunks of rows to read on their own
+/// ([`ExprStreams::chunks`]).
+struct ExprStreams<'s> {
+    tags: &'s [u8],
+    /// Children, names, levels, level lists, strings, naturals, metadata, free variables.
+    planes: [Vec<u32>; 8],
+    scal: &'s [u8],
+    holes: &'s [u8],
+}
+
+/// What each plane of [`ExprStreams`] holds, for its errors.
+const EXPR_PLANES: [&str; 8] = [
+    "expr children",
+    "expr names",
+    "expr levels",
+    "expr level lists",
+    "expr strings",
+    "expr naturals",
+    "expr metadata",
+    "expr free variables",
+];
+
+/// Where a chunk of rows starts in the expression streams: its first row, the words it starts at
+/// in each plane, the scalars (varints) and holes before it.
+#[derive(Clone, Copy, Default)]
+struct ExprChunk {
+    row: usize,
+    words: [usize; 8],
+    scalars: usize,
+    holes: usize,
+}
+
+/// The words of each plane, the scalars and the holes a row of tag `t` takes ([`ExprCursor::next`]
+/// reads them); nothing for a tag it refuses.
+fn expr_takes(t: u8) -> ([u8; 8], u8, u8) {
+    if t == 0xff {
+        return ([0; 8], 0, 1);
+    }
+    let (c, n, l, ls, st, na, md, fv) = (0, 1, 2, 3, 4, 5, 6, 7);
+    let mut w = [0u8; 8];
+    let mut scal = 0;
+    match t & 0x0f {
+        0 | 9 => scal = 1,
+        1 => w[fv] = 1,
+        2 => w[n] = 1,
+        3 => w[l] = 1,
+        4 => {
+            w[n] = 1;
+            w[ls] = 1;
+        }
+        5 => w[c] = 2,
+        6 | 7 => {
+            w[n] = 1;
+            w[c] = 2;
+        }
+        8 => {
+            w[n] = 1;
+            w[c] = 3;
+        }
+        10 => w[na] = 1,
+        11 => w[st] = 1,
+        12 => {
+            w[md] = 1;
+            w[c] = 1;
+        }
+        13 => {
+            w[n] = 1;
+            w[c] = 1;
+            scal = 1;
+        }
+        _ => {}
+    }
+    (w, scal, 0)
+}
+
+/// The byte offset of each varint of `b` whose index `at` names (ascending; the varints before it
+/// counted by their last bytes, on many threads); the length of `b` for an index past its last.
+fn varint_offsets(b: &[u8], at: &[usize], what: &str) -> Result<Vec<usize>> {
+    const BLOCK: usize = 1 << 20;
+    let blocks: Vec<&[u8]> = b.chunks(BLOCK).collect();
+    let ends = parallel(blocks.len(), usize::MAX, |k| {
+        blocks[k].iter().filter(|&&c| c & 0x80 == 0).count()
+    });
+    // `before[k]`: the varints ended before block `k`.
+    let mut before = Vec::with_capacity(blocks.len() + 1);
+    let mut total = 0usize;
+    for e in &ends {
+        before.push(total);
+        total += e;
+    }
+    before.push(total);
+    at.iter()
+        .map(|&k| {
+            if k == 0 {
+                return Ok(0);
+            }
+            if k > total {
+                return Err(corrupt(format!("{what} stream cut short")));
+            }
+            // The block holding the `k`th varint's last byte, then that byte.
+            let blk = before.partition_point(|&e| e < k) - 1;
+            let mut seen = before[blk];
+            for (j, &c) in blocks[blk].iter().enumerate() {
+                if c & 0x80 == 0 {
+                    seen += 1;
+                    if seen == k {
+                        return Ok(blk * BLOCK + j + 1);
+                    }
+                }
+            }
+            Err(corrupt(format!("{what} stream cut short")))
+        })
+        .collect()
+}
+
+impl<'s> ExprStreams<'s> {
+    fn new(s: &'s mut [Vec<u8>], rows: u64) -> Result<ExprStreams<'s>> {
         let n = usize::try_from(rows).map_err(|_| corrupt("exprs: rows past memory"))?;
         let [
             tags,
@@ -1264,33 +1394,108 @@ impl<'s> ExprCursor<'s> {
         if tags.len() != n {
             return Err(corrupt("exprs: tags"));
         }
-        let planes = |v: &mut Vec<u8>, what: &'static str| -> Result<Planes> {
-            let p = Planes::new(v, what)?;
-            *v = Vec::new();
-            Ok(p)
-        };
-        let mut holes = Reader::new(&holes[..], "expr holes");
-        let next_hole = if holes.b.is_empty() {
-            u64::MAX
-        } else {
-            holes.var()?
-        };
-        Ok(ExprCursor {
-            selfr: planes(selfr, "expr children")?,
-            name: planes(name, "expr names")?,
-            level: planes(level, "expr levels")?,
-            list: planes(list, "expr level lists")?,
-            strs: planes(strs, "expr strings")?,
-            nat: planes(nat, "expr naturals")?,
-            mdata: planes(mdata, "expr metadata")?,
-            fvar: planes(fvar, "expr free variables")?,
+        let bytes = [selfr, name, level, list, strs, nat, mdata, fvar];
+        let words = parallel(8, 8, |k| plane_words(&bytes[k][..], EXPR_PLANES[k]));
+        let mut planes: [Vec<u32>; 8] = Default::default();
+        for (k, w) in words.into_iter().enumerate() {
+            planes[k] = w?;
+        }
+        for b in bytes {
+            *b = Vec::new();
+        }
+        Ok(ExprStreams {
             tags: &tags[..],
-            scal: Reader::new(&scal[..], "expr scalars"),
+            planes,
+            scal: &scal[..],
+            holes: &holes[..],
+        })
+    }
+
+    /// The rows cut into chunks of `size`, each placed in every stream (from the tags of the rows
+    /// before it), then a last entry for the streams' ends; with the scalars' and holes' byte
+    /// offsets of each.
+    fn chunks(&self, size: usize) -> Result<(Vec<ExprChunk>, Vec<usize>, Vec<usize>)> {
+        let n = self.tags.len();
+        let parts: Vec<&[u8]> = self.tags.chunks(size).collect();
+        let takes = parallel(parts.len(), usize::MAX, |c| {
+            let mut t = ExprChunk::default();
+            for &tag in parts[c] {
+                let (w, scal, hole) = expr_takes(tag);
+                for k in 0..8 {
+                    t.words[k] += w[k] as usize;
+                }
+                t.scalars += scal as usize;
+                t.holes += hole as usize;
+            }
+            t
+        });
+        let mut chunks = Vec::with_capacity(parts.len() + 1);
+        let mut at = ExprChunk::default();
+        for (c, t) in takes.iter().enumerate() {
+            at.row = c * size;
+            chunks.push(at);
+            for k in 0..8 {
+                at.words[k] += t.words[k];
+            }
+            at.scalars += t.scalars;
+            at.holes += t.holes;
+        }
+        at.row = n;
+        chunks.push(at);
+        for (k, w) in self.planes.iter().enumerate() {
+            if at.words[k] != w.len() {
+                return Err(corrupt(format!(
+                    "{} stream: not the words its rows take",
+                    EXPR_PLANES[k]
+                )));
+            }
+        }
+        let scal_at: Vec<usize> = chunks.iter().map(|c| c.scalars).collect();
+        let holes_at: Vec<usize> = chunks.iter().map(|c| c.holes).collect();
+        let scal_at = varint_offsets(self.scal, &scal_at, "expr scalars")?;
+        let holes_at = varint_offsets(self.holes, &holes_at, "expr holes")?;
+        if *scal_at.last().expect("an end") != self.scal.len() {
+            return Err(corrupt("expr scalars stream: bytes left over"));
+        }
+        Ok((chunks, scal_at, holes_at))
+    }
+
+    /// A cursor at `chunk`, the scalars at byte `scal_at` and the holes at byte `holes_at` (the next
+    /// hole read from there).
+    fn cursor(&self, chunk: &ExprChunk, scal_at: usize, holes_at: usize) -> Result<ExprCursor<'_>> {
+        let mut holes = Reader {
+            b: self.holes,
+            pos: holes_at,
+            what: "expr holes",
+        };
+        let next_hole = if holes_at < self.holes.len() {
+            holes.var()?
+        } else {
+            u64::MAX
+        };
+        let p = |k: usize| Planes::at(&self.planes[k], chunk.words[k], EXPR_PLANES[k]);
+        Ok(ExprCursor {
+            tags: self.tags,
+            selfr: p(0),
+            name: p(1),
+            level: p(2),
+            list: p(3),
+            strs: p(4),
+            nat: p(5),
+            mdata: p(6),
+            fvar: p(7),
+            scal: Reader {
+                b: self.scal,
+                pos: scal_at,
+                what: "expr scalars",
+            },
             holes,
             next_hole,
         })
     }
+}
 
+impl<'s> ExprCursor<'s> {
     /// Row `i`'s view (rows are read in order), or `None` for a hole.
     #[inline]
     fn next(&mut self, i: usize) -> Result<Option<ExprView>> {
@@ -1355,11 +1560,10 @@ impl<'s> ExprCursor<'s> {
         }))
     }
 
-    fn done(&self) -> Result<()> {
-        if self.next_hole != u64::MAX {
-            return Err(corrupt("exprs: a hole past the table"));
-        }
-        for p in [
+    /// Whether the cursor stopped where `end` (the next chunk, or the streams' ends) starts, its
+    /// next hole the one there.
+    fn ends_at(&self, end: &ExprChunk, scal_at: usize, next_hole: u64) -> Result<()> {
+        let planes = [
             &self.selfr,
             &self.name,
             &self.level,
@@ -1368,11 +1572,19 @@ impl<'s> ExprCursor<'s> {
             &self.nat,
             &self.mdata,
             &self.fvar,
-        ] {
-            p.done()?;
+        ];
+        for (k, p) in planes.iter().enumerate() {
+            if p.next != end.words[k] {
+                return Err(corrupt(format!("{} stream: words left over", p.what)));
+            }
         }
-        self.scal.done()?;
-        self.holes.done()
+        if self.scal.pos != scal_at {
+            return Err(corrupt("expr scalars stream: bytes left over"));
+        }
+        if self.next_hole != next_hole {
+            return Err(corrupt("exprs: a hole past the table"));
+        }
+        Ok(())
     }
 }
 
@@ -1578,6 +1790,29 @@ pub fn decode(b: &[u8]) -> Result<Vec<u8>> {
 
 /// [`decode`] of compact bytes it owns (no copy of them).
 pub fn decode_owned(b: Vec<u8>) -> Result<Vec<u8>> {
+    decode_cut(b, Cut::THREADS)
+}
+
+/// How [`derive`] cuts the expression rows for its threads: the rows of each chunk read on its
+/// own, and the fewest rows of one depth built on many threads (each thread taking that many at a
+/// time). The bytes decoded are the same however they are cut.
+#[derive(Clone, Copy)]
+struct Cut {
+    rows: usize,
+    depth: usize,
+}
+
+impl Cut {
+    /// The cut every decode uses (Mathlib's package pack: 100 chunks, 140 depths of its 1221 built
+    /// on many threads).
+    const THREADS: Cut = Cut {
+        rows: 1 << 20,
+        depth: 1 << 14,
+    };
+}
+
+/// [`decode_owned`] with the expression rows cut by `cut`.
+fn decode_cut(b: Vec<u8>, cut: Cut) -> Result<Vec<u8>> {
     let pack = Pack::open_compact(Arc::new(b))?;
     let mut lens = Vec::with_capacity(pack.sections.len());
     let mut total = 0u64;
@@ -1606,6 +1841,7 @@ pub fn decode_owned(b: Vec<u8>) -> Result<Vec<u8>> {
             .collect()
     };
     let mut out = vec![0u8; len];
+    touch_pages(&mut out);
     // The head without ids for now: the side tables are read below through a raw reader, which
     // reads the directory's layout and never its ids.
     let h = write::head(
@@ -1686,6 +1922,7 @@ pub fn decode_owned(b: Vec<u8>) -> Result<Vec<u8>> {
         out = Arc::try_unwrap(shared).map_err(|_| corrupt("the pack is still read"))?;
         let mut parts = split_sections(&mut out, &offsets, &lens);
         derive(
+            cut,
             &pack,
             &mut streams,
             side,
@@ -1763,6 +2000,7 @@ fn split_sections<'a>(
 /// The term tables' rows, written into their sections: every derived field computed children
 /// first from the structural fields and the side tables, each reference checked first.
 fn derive(
+    cut: Cut,
     pack: &Pack,
     streams: &mut [Vec<Vec<u8>>],
     side: Side,
@@ -1863,7 +2101,7 @@ fn derive(
         d.mdatas.len(),
     ];
     let rows = pack.sections[ei].rows;
-    let mut cur = ExprCursor::new(&mut streams[ei], rows)?;
+    let exprs = ExprStreams::new(&mut streams[ei], rows)?;
     let n = usize::try_from(rows).map_err(|_| corrupt("exprs: rows past memory"))?;
     if n.checked_mul(ROW) != Some(exprs_out.len()) {
         return Err(corrupt("exprs: rows are not the section's length"));
@@ -1877,23 +2115,298 @@ fn derive(
             hole: ExprNode::from_le_bytes(&[1; ROW]).expect("a bound variable's row"),
         },
     );
-    for i in 0..n {
-        // The rows before `i` are read back as its children; row `i` is written.
-        let (done, rest) = exprs_out.split_at_mut(i * ROW);
-        let row = &mut rest[..ROW];
-        let Some(v) = cur.next(i)? else {
-            row.copy_from_slice(&HOLE);
-            continue;
-        };
-        check_expr_refs(&v, i, counts)?;
-        let env = ExprEnv {
-            d: &d,
-            rows: done,
-            hole,
-        };
-        row.copy_from_slice(&ExprNode::build(v, &env).to_le_bytes());
+    // The rows are built by depth on many threads (spec 017 FR52): a row's children all have a
+    // lower depth, so they are built before it. First each row's view is read and checked, in
+    // chunks of rows on many threads (each chunk placed in every stream by the tags before it), and
+    // kept in its own row until it is built; then, in order, each row's depth is taken: 0 for a
+    // hole, else one more than its deepest child's.
+    let (chunks, scal_at, holes_at) = exprs.chunks(cut.rows)?;
+    {
+        let mut parts: Vec<std::sync::Mutex<Option<&mut [u8]>>> = Vec::new();
+        let mut rest: &mut [u8] = exprs_out;
+        for w in chunks.windows(2) {
+            let (part, tail) = std::mem::take(&mut rest).split_at_mut((w[1].row - w[0].row) * ROW);
+            parts.push(std::sync::Mutex::new(Some(part)));
+            rest = tail;
+        }
+        let read = parallel(parts.len(), usize::MAX, |c| -> Result<u64> {
+            let part = parts[c]
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .take()
+                .expect("each part once");
+            let mut cur = exprs.cursor(&chunks[c], scal_at[c], holes_at[c])?;
+            for (k, row) in part.chunks_exact_mut(ROW).enumerate() {
+                let i = chunks[c].row + k;
+                let Some(v) = cur.next(i)? else {
+                    row.copy_from_slice(&HOLE);
+                    continue;
+                };
+                check_expr_refs(&v, i, counts)?;
+                row.copy_from_slice(&view_row(&v));
+            }
+            // The hole after the chunk, which the next chunk reads first.
+            let end = &chunks[c + 1];
+            let next_hole = if holes_at[c + 1] < exprs.holes.len() {
+                Reader {
+                    b: exprs.holes,
+                    pos: holes_at[c + 1],
+                    what: "expr holes",
+                }
+                .var()?
+            } else {
+                u64::MAX
+            };
+            cur.ends_at(end, scal_at[c + 1], next_hole)?;
+            Ok(cur.holes.pos as u64)
+        });
+        let ends = read.into_iter().collect::<Result<Vec<u64>>>()?;
+        if ends.last().map_or(!exprs.holes.is_empty(), |&p| {
+            p as usize != exprs.holes.len()
+        }) {
+            return Err(corrupt("expr holes stream: bytes left over"));
+        }
     }
-    cur.done()
+    let mut depth: Vec<u32> = vec![0; n];
+    let mut deepest = 0u32;
+    for (i, row) in exprs_out.chunks_exact(ROW).enumerate() {
+        if exprs.tags[i] == 0xff {
+            continue;
+        }
+        let mut dep = 1;
+        for c in row_children(row).into_iter().flatten() {
+            dep = dep.max(depth[c as usize] + 1);
+        }
+        depth[i] = dep;
+        deepest = deepest.max(dep);
+    }
+    drop(exprs);
+    // The rows of each depth, in row order (a counting sort).
+    let mut starts = vec![0usize; deepest as usize + 2];
+    for &dep in &depth {
+        starts[dep as usize + 1] += 1;
+    }
+    for k in 1..starts.len() {
+        starts[k] += starts[k - 1];
+    }
+    let mut next = starts.clone();
+    let mut order = vec![0u32; n];
+    for (i, &dep) in depth.iter().enumerate() {
+        order[next[dep as usize]] = i as u32;
+        next[dep as usize] += 1;
+    }
+    drop((depth, next));
+    for dep in 1..=deepest as usize {
+        let rows = &order[starts[dep]..starts[dep + 1]];
+        if rows.len() < cut.depth {
+            for &i in rows {
+                let (done, rest) = exprs_out.split_at_mut(i as usize * ROW);
+                let row = &mut rest[..ROW];
+                let env = ExprEnv {
+                    d: &d,
+                    rows: done,
+                    hole,
+                };
+                let node = ExprNode::build(row_view(row), &env);
+                row.copy_from_slice(&node.to_le_bytes());
+            }
+            continue;
+        }
+        let chunks: Vec<&[u32]> = rows.chunks(cut.depth).collect();
+        // Built on many threads reading the rows of lower depths, then each chunk's rows written
+        // back on many threads too, into the part of the rows from its first row on.
+        let built = {
+            let env = ExprEnv {
+                d: &d,
+                rows: exprs_out,
+                hole,
+            };
+            parallel(chunks.len(), DEPTH_THREADS, |c| {
+                chunks[c]
+                    .iter()
+                    .map(|&i| {
+                        let o = i as usize * ROW;
+                        ExprNode::build(row_view(&env.rows[o..o + ROW]), &env).to_le_bytes()
+                    })
+                    .collect::<Vec<[u8; ROW]>>()
+            })
+        };
+        let mut parts: Vec<Option<(&mut [u8], usize)>> = Vec::with_capacity(chunks.len());
+        let mut rest: &mut [u8] = exprs_out;
+        let mut at = 0usize;
+        for (c, chunk) in chunks.iter().enumerate() {
+            let first = chunk[0] as usize;
+            let end = chunks.get(c + 1).map_or(n, |next| next[0] as usize);
+            let (_, tail) = std::mem::take(&mut rest).split_at_mut((first - at) * ROW);
+            let (part, tail) = tail.split_at_mut((end - first) * ROW);
+            parts.push(Some((part, first)));
+            rest = tail;
+            at = end;
+        }
+        let parts: Vec<std::sync::Mutex<Option<(&mut [u8], usize)>>> =
+            parts.into_iter().map(std::sync::Mutex::new).collect();
+        parallel(chunks.len(), DEPTH_THREADS, |c| {
+            let (part, first) = parts[c]
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .take()
+                .expect("each part once");
+            for (&i, row) in chunks[c].iter().zip(&built[c]) {
+                let o = (i as usize - first) * ROW;
+                part[o..o + ROW].copy_from_slice(row);
+            }
+        });
+    }
+    Ok(())
+}
+
+/// Writes one byte of each page of `b` on many threads, so that the pages a decode writes in
+/// order are there already (a fresh allocation's pages are each faulted in on its first write,
+/// one at a time on one thread).
+fn touch_pages(b: &mut [u8]) {
+    const PAGE: usize = 4096;
+    let parts: Vec<std::sync::Mutex<Option<&mut [u8]>>> = b
+        .chunks_mut(64 << 20)
+        .map(|c| std::sync::Mutex::new(Some(c)))
+        .collect();
+    parallel(parts.len(), DEPTH_THREADS, |k| {
+        let part = parts[k]
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
+            .expect("each part once");
+        for p in part.chunks_mut(PAGE) {
+            p[0] = 0;
+        }
+    });
+}
+
+/// The most threads [`derive`] builds one depth's rows on.
+const DEPTH_THREADS: usize = 32;
+
+/// The child expressions of a row [`view_row`] wrote.
+fn row_children(r: &[u8]) -> [Option<u32>; 3] {
+    let w = |k: usize| u32::from_le_bytes(r[4 + 4 * k..8 + 4 * k].try_into().expect("4 bytes"));
+    match r[0] {
+        5 => [Some(w(0)), Some(w(1)), None],
+        6 | 7 => [Some(w(1)), Some(w(2)), None],
+        8 => [Some(w(1)), Some(w(2)), Some(w(3))],
+        12 => [Some(w(1)), None, None],
+        13 => [Some(w(2)), None, None],
+        _ => [None; 3],
+    }
+}
+
+/// An expression view as a row's bytes while [`derive`] has not built the row yet: its kind, a
+/// flag byte (binder info, `nonDep`), then its fields as little-endian words.
+fn view_row(v: &ExprView) -> [u8; ROW] {
+    let mut r = [0u8; ROW];
+    let mut put = |k: usize, w: u32| r[4 + 4 * k..8 + 4 * k].copy_from_slice(&w.to_le_bytes());
+    let (kind, flag) = match *v {
+        ExprView::BVar(i) => {
+            put(0, i);
+            (0, 0)
+        }
+        ExprView::FVar(f) => {
+            put(0, f.0);
+            (1, 0)
+        }
+        ExprView::MVar(m) => {
+            put(0, m.0);
+            (2, 0)
+        }
+        ExprView::Sort(l) => {
+            put(0, l.0);
+            (3, 0)
+        }
+        ExprView::Const(c, ls) => {
+            put(0, c.0);
+            put(1, ls.0);
+            (4, 0)
+        }
+        ExprView::App(f, a) => {
+            put(0, f.0);
+            put(1, a.0);
+            (5, 0)
+        }
+        ExprView::Lam(x, t, b, bi) | ExprView::Pi(x, t, b, bi) => {
+            put(0, x.0);
+            put(1, t.0);
+            put(2, b.0);
+            (if matches!(v, ExprView::Lam(..)) { 6 } else { 7 }, bi as u8)
+        }
+        ExprView::Let(x, t, val, b, non_dep) => {
+            put(0, x.0);
+            put(1, t.0);
+            put(2, val.0);
+            put(3, b.0);
+            (8, u8::from(non_dep))
+        }
+        ExprView::NatSmall(k) => {
+            put(0, k as u32);
+            put(1, (k >> 32) as u32);
+            (9, 0)
+        }
+        ExprView::NatBig(n) => {
+            put(0, n.0);
+            (10, 0)
+        }
+        ExprView::Str(s) => {
+            put(0, s.0);
+            (11, 0)
+        }
+        ExprView::MData(m, e) => {
+            put(0, m.0);
+            put(1, e.0);
+            (12, 0)
+        }
+        ExprView::Proj(st, k, e) => {
+            put(0, st.0);
+            put(1, k);
+            put(2, e.0);
+            (13, 0)
+        }
+    };
+    r[0] = kind;
+    r[1] = flag;
+    r
+}
+
+/// The view [`view_row`] wrote.
+fn row_view(r: &[u8]) -> ExprView {
+    let w = |k: usize| u32::from_le_bytes(r[4 + 4 * k..8 + 4 * k].try_into().expect("4 bytes"));
+    match r[0] {
+        0 => ExprView::BVar(w(0)),
+        1 => ExprView::FVar(FVarId(w(0))),
+        2 => ExprView::MVar(NameId(w(0))),
+        3 => ExprView::Sort(LevelId(w(0))),
+        4 => ExprView::Const(NameId(w(0)), LevelsId(w(1))),
+        5 => ExprView::App(ExprId(w(0)), ExprId(w(1))),
+        6 => ExprView::Lam(
+            NameId(w(0)),
+            ExprId(w(1)),
+            ExprId(w(2)),
+            BinderInfo::from_bits(r[1]),
+        ),
+        7 => ExprView::Pi(
+            NameId(w(0)),
+            ExprId(w(1)),
+            ExprId(w(2)),
+            BinderInfo::from_bits(r[1]),
+        ),
+        8 => ExprView::Let(
+            NameId(w(0)),
+            ExprId(w(1)),
+            ExprId(w(2)),
+            ExprId(w(3)),
+            r[1] != 0,
+        ),
+        9 => ExprView::NatSmall(u64::from(w(0)) | u64::from(w(1)) << 32),
+        10 => ExprView::NatBig(NatId(w(0))),
+        11 => ExprView::Str(StrId(w(0))),
+        12 => ExprView::MData(MDataId(w(0)), ExprId(w(1))),
+        _ => ExprView::Proj(NameId(w(0)), w(1), ExprId(w(2))),
+    }
 }
 
 #[cfg(test)]
@@ -1995,6 +2508,20 @@ mod tests {
         sections.push(index);
         let _ = f.expr(proj);
         write::to_bytes(Profile::Package, "lean v4.36.0", &sections).0
+    }
+
+    /// spec 017 FR52: the unpack gives the same bytes however its expression rows are cut for its
+    /// threads, down to chunks of one row and depths built a row at a time.
+    #[test]
+    fn a_compact_pack_decodes_the_same_however_its_rows_are_cut() {
+        let raw = sample();
+        let c = encode(&Pack::open(Arc::new(raw.clone())).unwrap(), 3).unwrap();
+        for rows in [1, 2, 3, 5, 8, 1 << 20] {
+            for depth in [1, 2, 4, 1 << 14] {
+                let cut = Cut { rows, depth };
+                assert_eq!(decode_cut(c.clone(), cut).unwrap(), raw, "{rows} {depth}");
+            }
+        }
     }
 
     /// spec 017 FR52: a pack's compact encoding decodes to the raw pack byte for byte, its
