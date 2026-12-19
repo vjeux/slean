@@ -1126,6 +1126,7 @@ pub unsafe extern "C-unwind" fn lean_task_spawn_core(
     prio: u32,
     keep_alive: bool,
 ) -> lean_obj_res {
+    crate::refs::note_spawn();
     // SAFETY: O2: the owned closure runs now (no manager) or moves into a fresh queued task.
     unsafe {
         match tm() {
@@ -1168,6 +1169,7 @@ pub unsafe extern "C-unwind" fn lean_task_map_core(
     sync: bool,
     keep_alive: bool,
 ) -> lean_obj_res {
+    crate::refs::note_spawn();
     // SAFETY: O2, T3: the owned `f` and `t` move into a fresh task depending on `t`, or, without
     // a manager or for a `sync` map of a finished task, `f` is applied to `t`'s value at once.
     unsafe {
@@ -1255,6 +1257,7 @@ pub unsafe extern "C-unwind" fn lean_task_bind_core(
     sync: bool,
     keep_alive: bool,
 ) -> lean_obj_res {
+    crate::refs::note_spawn();
     // SAFETY: as `lean_task_map_core`, with `bind`'s closure.
     unsafe {
         match tm() {

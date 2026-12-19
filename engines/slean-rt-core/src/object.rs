@@ -1301,7 +1301,7 @@ unsafe fn mt_ref_val<'a>(r: *mut lean_object) -> &'a AtomicPtr<lean_object> {
 
 /// Refs created during initialization are persistent and may be shared between threads.
 #[inline(always)]
-unsafe fn ref_maybe_mt(r: b_lean_obj_arg) -> bool {
+pub(crate) unsafe fn ref_maybe_mt(r: b_lean_obj_arg) -> bool {
     // SAFETY: O1: `r` is a live ref cell (the caller's contract).
     unsafe { lean_is_mt(r) || lean_is_persistent(r) }
 }
@@ -1389,6 +1389,7 @@ pub unsafe extern "C-unwind" fn lean_st_ref_take(r: b_lean_obj_arg) -> lean_obj_
     // spec 044 FR3: the cell a bound session uses for `r`, alive while the session lives.
     unsafe {
         let r = crate::session::cell_of(r);
+        crate::refs::note_write(r);
         if ref_maybe_mt(r) {
             let v = mt_take(mt_ref_val(r));
             crate::init_watch::note_write(r);
@@ -1412,6 +1413,7 @@ pub unsafe extern "C-unwind" fn lean_st_ref_put(
     // spec 044 FR3: the cell a bound session uses for `r`, alive while the session lives.
     unsafe {
         let r = crate::session::cell_of(r);
+        crate::refs::note_write(r);
         if ref_maybe_mt(r) {
             lean_mark_mt(a);
             let old = mt_ref_val(r).swap(a, Ordering::SeqCst);
@@ -1443,6 +1445,7 @@ pub unsafe extern "C-unwind" fn lean_st_ref_swap(
     // spec 044 FR3: the cell a bound session uses for `r`, alive while the session lives.
     unsafe {
         let r = crate::session::cell_of(r);
+        crate::refs::note_write(r);
         if ref_maybe_mt(r) {
             lean_mark_mt(a);
             let v = mt_ref_val(r);
