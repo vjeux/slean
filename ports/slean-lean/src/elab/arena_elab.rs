@@ -444,6 +444,212 @@ pub(crate) fn try_elab_term(
     if !is_eligible_root_kind(kind) {
         return Ok(None);
     }
+    let Some(lowered) = lower_term(m, stx, kind, 4)? else {
+        return Ok(None);
+    };
+    let arena_res = crate::meta::whnf_shadow::run_arena_elab(
+        m.inner_mut(),
+        expected_type_q.get(),
+        lowered.fvar_objs(),
+        lowered.info_enabled(),
+        |st, intern_name, fvars| lowered.build(st, intern_name, fvars),
+    )?;
+    let Some((expr, encoded_infos, errs, skipped_hole_scopes)) = arena_res else {
+        restore_macro_scope(m, lowered.saved_macro_scope);
+        return Ok(None);
+    };
+    lowered.commit(m, encoded_infos, errs, skipped_hole_scopes)?;
+    // Match `elab_app`'s `universeConstraintsCheckpoint` (only `elabApp` runs `processPostponed`,
+    // not `elabOp`/`elabTypeAscription`/`elabParen`/`elabArrow`/`elabAnonymousCtor`).
+    if is_app_kind(kind) {
+        crate::meta::meta_basic::exports::process_postponed(m.inner_mut(), true, true)?;
+    }
+    Ok(Some(expr))
+}
+
+/// Whether `kind` is an application's (`elabApp`, whose `universeConstraintsCheckpoint`
+/// processes the postponed universe constraints).
+pub(crate) fn is_app_kind(kind: &Name) -> bool {
+    kind == KIND_APP.get()
+}
+
+/// A surface term lowered for native elaboration ([`lower_term`]), with what committing its
+/// elaboration writes into `TermElabM` ([`Lowered::commit`]).
+pub(crate) struct Lowered {
+    term: LoweredTerm,
+    ctx: LowerCtx,
+    saved_macro_scope: Nat,
+}
+
+impl Lowered {
+    /// The free variables the term names, in slot order (decoded with the question).
+    pub(crate) fn fvar_objs(&self) -> &[Expr] {
+        &self.ctx.fvar_objs
+    }
+
+    /// Whether the elaboration records `TermInfo`s.
+    pub(crate) fn info_enabled(&self) -> bool {
+        self.ctx.info_enabled
+    }
+
+    /// The term as the native elaborator's, its variables `fvars` (decoded `fvar_objs`).
+    pub(crate) fn build(
+        &self,
+        st: &mut slean_term::Local<'_>,
+        intern_name: &mut dyn FnMut(&mut slean_term::Local<'_>, &Name) -> NameId,
+        fvars: &[ExprId],
+    ) -> ElabTerm {
+        self.term.to_arena(st, intern_name, fvars)
+    }
+
+    /// Commits a native elaboration of the term: the macro scopes its children took (but the
+    /// `skipped_hole_scopes` holes taken as instance arguments, which Lean does not elaborate),
+    /// the macro expansions' infos and the `TermInfo` trees `encoded_infos` (`(slot, parent
+    /// record, expression, expected type)`), then the metavariables' error contexts `errs` in the
+    /// order Lean registers them (one assigned since is never reported: its encoding is no longer
+    /// a metavariable).
+    pub(crate) fn commit(
+        self,
+        m: &mut TermM<'_>,
+        encoded_infos: Vec<(u32, u32, Expr, Option<Expr>)>,
+        errs: Vec<crate::meta::whnf_shadow::ArenaErr>,
+        skipped_hole_scopes: u32,
+    ) -> TermResult<()> {
+        let lctx = self.ctx;
+        let effective_bumps = lctx
+            .pending_scope_bumps
+            .saturating_sub(u64::from(skipped_hole_scopes));
+        if effective_bumps > 0 {
+            let st = m.inner().inner().with_state(|s| s.clone());
+            let next = st.next_macro_scope().add(&Nat::from_u64(effective_bumps));
+            m.inner_mut()
+                .inner_mut()
+                .state()
+                .set(st.with_next_macro_scope(next));
+        }
+
+        if lctx.info_enabled {
+            let local_ctx = m.inner().ctx().lctx().clone();
+            for (before, after) in lctx.macro_infos {
+                crate::elab::info_tree::main::push_info_leaf(
+                    m,
+                    Info::of_macro_expansion_info(MacroExpansionInfo::mk(
+                        local_ctx.clone(),
+                        before,
+                        after,
+                    )),
+                );
+            }
+            use lean_types::init::core::SumView;
+            use lean_types::lean::elab::info_tree::types::{InfoTree, InfoTreeApi as _};
+            let n = encoded_infos.len();
+            let mut children: Vec<Vec<InfoTree>> = (0..n).map(|_| Vec::new()).collect();
+            let mut roots: Vec<InfoTree> = Vec::new();
+            for i in (0..n).rev() {
+                let (info_idx, parent, ref sub_expr, ref sub_expected) = encoded_infos[i];
+                let mut my_children = std::mem::take(&mut children[i]);
+                my_children.reverse();
+                let tree_opt = if let Some(sub_stx) = lctx.info_stxs.get(info_idx as usize) {
+                    let et_opt = match sub_expected {
+                        Some(t) => LOption::some(t.clone()),
+                        None => LOption::none(),
+                    };
+                    let elaborator = if get_kind(sub_stx.clone()) == *KIND_HOLE.get() {
+                        ELAB_HOLE_NAME.get().clone()
+                    } else {
+                        Name::anonymous()
+                    };
+                    let sum = tem::mk_term_info(
+                        m,
+                        elaborator,
+                        sub_stx.clone(),
+                        sub_expr.clone(),
+                        et_opt,
+                        LOption::none(),
+                        false,
+                        true,
+                    )?;
+                    let mut pa = crate::data::data::persistent_array::empty();
+                    for ch in my_children {
+                        pa = crate::data::data::persistent_array::push(pa, ch.into_obj());
+                    }
+                    let pa = ::lean_obj::retype(pa);
+                    Some(match sum.view() {
+                        SumView::Inl { val } => InfoTree::node(val.clone(), pa),
+                        SumView::Inr { val } => InfoTree::hole(val.clone()),
+                        _ => unreachable!(),
+                    })
+                } else {
+                    None
+                };
+                if let Some(tree) = tree_opt {
+                    if parent != u32::MAX && (parent as usize) < i {
+                        children[parent as usize].push(tree);
+                    } else {
+                        roots.push(tree);
+                    }
+                }
+            }
+            for root in roots.into_iter().rev() {
+                crate::elab::info_tree::main::push_info_tree(m, root);
+            }
+        }
+
+        // The metavariables' error contexts, in the order Lean registers them (one assigned since is
+        // never reported: its encoding is no longer a metavariable).
+        for err in errs {
+            use crate::meta::whnf_shadow::ArenaErr;
+            let mvar = match &err {
+                ArenaErr::Hole { mvar, .. }
+                | ArenaErr::ImplicitArg { mvar, .. }
+                | ArenaErr::ArgName { mvar, .. } => mvar,
+            };
+            let ExprView::Mvar { mvar_id } = mvar.view() else {
+                continue;
+            };
+            let mvar_id = mvar_id.clone();
+            match err {
+                ArenaErr::Hole { slot, .. } => {
+                    let stx = lctx.info_stxs[slot as usize].clone();
+                    tem::register_mvar_error_hole_info(m, mvar_id, stx)?;
+                }
+                ArenaErr::ImplicitArg { slot, app, .. } => {
+                    let stx = lctx.info_stxs[slot as usize].clone();
+                    tem::register_mvar_error_implicit_arg_info(m, mvar_id, stx, app)?;
+                }
+                ArenaErr::ArgName { name, .. } => tem::register_mvar_arg_name(m, mvar_id, name)?,
+            }
+        }
+
+        Ok(())
+    }
+}
+
+/// The core state's next macro scope.
+pub(crate) fn next_macro_scope(m: &TermM<'_>) -> Nat {
+    m.inner()
+        .inner()
+        .with_state(|s| s.next_macro_scope().clone())
+}
+
+/// Sets the core state's next macro scope back to `scope`.
+pub(crate) fn restore_macro_scope(m: &mut TermM<'_>, scope: Nat) {
+    let st = m.inner().inner().with_state(|s| s.clone());
+    m.inner_mut()
+        .inner_mut()
+        .state()
+        .set(st.with_next_macro_scope(scope));
+}
+
+/// `stx` (of root `kind`) lowered for native elaboration when the native subset covers it and
+/// its tree has at least `min_nodes` nodes (below which a question of its own costs more than
+/// Meta's elaboration). `None`: nothing changed.
+pub(crate) fn lower_term(
+    m: &mut TermM<'_>,
+    stx: &Syntax,
+    kind: &Name,
+    min_nodes: u32,
+) -> TermResult<Option<Lowered>> {
     let skipped = DEPTH_SKIP.with(|c| {
         let v = c.get();
         if v > 0 {
@@ -486,20 +692,12 @@ pub(crate) fn try_elab_term(
         pending_scope_bumps: 0,
     };
 
-    let restore_scope = |m: &mut TermM<'_>, scope: Nat| {
-        let st = m.inner().inner().with_state(|s| s.clone());
-        m.inner_mut()
-            .inner_mut()
-            .state()
-            .set(st.with_next_macro_scope(scope));
-    };
-
     let Some(lowered) = lower_syntax(m, &mut lctx, stx, Some(kind), 0, false)? else {
-        restore_scope(m, saved_macro_scope);
+        restore_macro_scope(m, saved_macro_scope);
         return Ok(None);
     };
-    if lctx.node_count < 4 {
-        restore_scope(m, saved_macro_scope);
+    if lctx.node_count < min_nodes {
+        restore_macro_scope(m, saved_macro_scope);
         return Ok(None);
     }
     // Avoid entering `Dec::collect` for small expressions referencing `let`-bound local variables
@@ -519,136 +717,15 @@ pub(crate) fn try_elab_term(
             }
         }
         if has_let_fvar {
-            restore_scope(m, saved_macro_scope);
+            restore_macro_scope(m, saved_macro_scope);
             return Ok(None);
         }
     }
-
-    let expected_ref = expected_type_q.get();
-    let arena_res = crate::meta::whnf_shadow::run_arena_elab(
-        m.inner_mut(),
-        expected_ref,
-        &lctx.fvar_objs,
-        info_enabled,
-        |st, intern_name, fvars| lowered.to_arena(st, intern_name, fvars),
-    )?;
-
-    let Some((expr, encoded_infos, errs, skipped_hole_scopes)) = arena_res else {
-        restore_scope(m, saved_macro_scope);
-        return Ok(None);
-    };
-
-    let effective_bumps = lctx
-        .pending_scope_bumps
-        .saturating_sub(u64::from(skipped_hole_scopes));
-    if effective_bumps > 0 {
-        let st = m.inner().inner().with_state(|s| s.clone());
-        let next = st.next_macro_scope().add(&Nat::from_u64(effective_bumps));
-        m.inner_mut()
-            .inner_mut()
-            .state()
-            .set(st.with_next_macro_scope(next));
-    }
-
-    if info_enabled {
-        let local_ctx = m.inner().ctx().lctx().clone();
-        for (before, after) in lctx.macro_infos {
-            crate::elab::info_tree::main::push_info_leaf(
-                m,
-                Info::of_macro_expansion_info(MacroExpansionInfo::mk(
-                    local_ctx.clone(),
-                    before,
-                    after,
-                )),
-            );
-        }
-        use lean_types::init::core::SumView;
-        use lean_types::lean::elab::info_tree::types::{InfoTree, InfoTreeApi as _};
-        let n = encoded_infos.len();
-        let mut children: Vec<Vec<InfoTree>> = (0..n).map(|_| Vec::new()).collect();
-        let mut roots: Vec<InfoTree> = Vec::new();
-        for i in (0..n).rev() {
-            let (info_idx, parent, ref sub_expr, ref sub_expected) = encoded_infos[i];
-            let mut my_children = std::mem::take(&mut children[i]);
-            my_children.reverse();
-            let tree_opt = if let Some(sub_stx) = lctx.info_stxs.get(info_idx as usize) {
-                let et_opt = match sub_expected {
-                    Some(t) => LOption::some(t.clone()),
-                    None => LOption::none(),
-                };
-                let elaborator = if get_kind(sub_stx.clone()) == *KIND_HOLE.get() {
-                    ELAB_HOLE_NAME.get().clone()
-                } else {
-                    Name::anonymous()
-                };
-                let sum = tem::mk_term_info(
-                    m,
-                    elaborator,
-                    sub_stx.clone(),
-                    sub_expr.clone(),
-                    et_opt,
-                    LOption::none(),
-                    false,
-                    true,
-                )?;
-                let mut pa = crate::data::data::persistent_array::empty();
-                for ch in my_children {
-                    pa = crate::data::data::persistent_array::push(pa, ch.into_obj());
-                }
-                let pa = ::lean_obj::retype(pa);
-                Some(match sum.view() {
-                    SumView::Inl { val } => InfoTree::node(val.clone(), pa),
-                    SumView::Inr { val } => InfoTree::hole(val.clone()),
-                    _ => unreachable!(),
-                })
-            } else {
-                None
-            };
-            if let Some(tree) = tree_opt {
-                if parent != u32::MAX && (parent as usize) < i {
-                    children[parent as usize].push(tree);
-                } else {
-                    roots.push(tree);
-                }
-            }
-        }
-        for root in roots.into_iter().rev() {
-            crate::elab::info_tree::main::push_info_tree(m, root);
-        }
-    }
-
-    // The metavariables' error contexts, in the order Lean registers them (one assigned since is
-    // never reported: its encoding is no longer a metavariable).
-    for err in errs {
-        use crate::meta::whnf_shadow::ArenaErr;
-        let mvar = match &err {
-            ArenaErr::Hole { mvar, .. }
-            | ArenaErr::ImplicitArg { mvar, .. }
-            | ArenaErr::ArgName { mvar, .. } => mvar,
-        };
-        let ExprView::Mvar { mvar_id } = mvar.view() else {
-            continue;
-        };
-        let mvar_id = mvar_id.clone();
-        match err {
-            ArenaErr::Hole { slot, .. } => {
-                let stx = lctx.info_stxs[slot as usize].clone();
-                tem::register_mvar_error_hole_info(m, mvar_id, stx)?;
-            }
-            ArenaErr::ImplicitArg { slot, app, .. } => {
-                let stx = lctx.info_stxs[slot as usize].clone();
-                tem::register_mvar_error_implicit_arg_info(m, mvar_id, stx, app)?;
-            }
-            ArenaErr::ArgName { name, .. } => tem::register_mvar_arg_name(m, mvar_id, name)?,
-        }
-    }
-
-    // Match `elab_app`'s `universeConstraintsCheckpoint` (only `elabApp` runs `processPostponed`,
-    // not `elabOp`/`elabTypeAscription`/`elabParen`/`elabArrow`/`elabAnonymousCtor`).
-    if kind == KIND_APP.get() {
-        crate::meta::meta_basic::exports::process_postponed(m.inner_mut(), true, true)?;
-    }
-    Ok(Some(expr))
+    Ok(Some(Lowered {
+        term: lowered,
+        ctx: lctx,
+        saved_macro_scope,
+    }))
 }
 
 fn lower_syntax(

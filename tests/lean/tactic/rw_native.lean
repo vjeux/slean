@@ -1,9 +1,11 @@
 /-!
-spec 027 FR21: `rw`'s core (`MVarId.rewrite`) runs as one native question: rewrites forward and
-backward, by an equation applied to arguments, by an iff, with instance arguments (one resolved
-after unification), at chosen occurrences, at a hypothesis and with a side goal, and rewrites
-that fail (no instance of the pattern, a motive that is not type correct, a metavariable
-pattern), each with the reference's goals, terms and messages.
+spec 027 FR21: `rw`'s core (`MVarId.rewrite`) runs as one native question, with the rule's
+elaboration when Stage 4c's elaborator covers it: rewrites forward and backward, by an equation
+applied to arguments, by an iff, with instance arguments (one resolved after unification, one
+stuck at elaboration and resolved by the rewrite), by universe-polymorphic rules alone and applied
+to an argument (their proofs printed with universes), at chosen occurrences, at a hypothesis and
+with a side goal, and rewrites that fail (no instance of the pattern, a motive that is not type
+correct, a metavariable pattern), each with the reference's goals, terms and messages.
 -/
 
 theorem fwd (a b : Nat) (h : a = b) : a + 0 = b := by
@@ -47,6 +49,20 @@ theorem good_add (n : Nat) [IsGood n] (m : Nat) : m + n = n + m := Nat.add_comm 
 theorem resolved (m : Nat) : m + 3 = 3 + m := by
   rw [good_add]
 
+theorem stuck (n : Nat) (h : n = 3) : decide (n = 3) = true := by
+  rw [decide_eq_true_eq]
+  exact h
+
+universe u v in
+theorem poly {α : Type u} {β : Type v} (l : List (α × β)) :
+    (l.map Prod.fst).length = l.length := by
+  rw [List.length_map]
+
+universe u v in
+theorem poly_arg {α : Type u} {β : Type v} (l : List (α × β)) :
+    (l.map Prod.fst).length + 0 = l.length := by
+  rw [List.length_map Prod.fst, Nat.add_zero]
+
 example (a b : Nat) : a = b := by
   rw [Nat.add_zero]
 
@@ -61,3 +77,11 @@ set_option pp.proofs true in
 
 set_option pp.proofs true in
 #print resolved
+
+set_option pp.proofs true in
+set_option pp.universes true in
+#print poly
+
+set_option pp.proofs true in
+set_option pp.universes true in
+#print poly_arg

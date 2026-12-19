@@ -7,6 +7,8 @@
 //! terms are Meta's. A step outside the subset declines: the caller rewrites the Lean way, from
 //! the start.
 
+use crate::elab::{ElabErrInfo, ElabInfoRecord, ElabState, ElabTerm};
+use crate::synth::SynthHost;
 use crate::{ArenaCtx, Checker, MVarKind, Transparency, decline};
 use rustc_hash::FxHashSet;
 use slean_kernel::R;
@@ -471,4 +473,107 @@ pub fn rewrite<C: ArenaCtx>(
         binder_names: names,
         outcome: Outcome::Done { e_new, eq_proof },
     })
+}
+
+/// What [`rewrite_rule`] answers: the rule elaborated (`heq`, instantiated), the instance
+/// arguments its elaboration left pending (stuck searches, in the order they were made), its
+/// `TermInfo` records and its metavariables' error contexts, and the rewrite.
+pub struct RuleRewrite {
+    /// The rule's proof.
+    pub heq: ExprId,
+    /// The instance metavariables still pending.
+    pub pending: Vec<ExprId>,
+    /// The elaboration's `TermInfo` records.
+    pub infos: Vec<ElabInfoRecord>,
+    /// The metavariables' error contexts ([`ElabState::take_errs`]).
+    pub errs: Vec<ElabErrInfo>,
+    /// The `_` holes taken as instance arguments ([`ElabState::skipped_hole_scopes`]).
+    pub skipped_hole_scopes: u32,
+    /// The rewrite.
+    pub rewritten: Rewritten,
+}
+
+/// `elabRewrite mvarId e stx symm config` (`Lean/Elab/Tactic/Rewrite.lean`) with the rule `stx`
+/// lowered for the native elaborator (`rule`): `elabTerm stx none (mayPostpone := true)` — the
+/// elaboration, `elabApp`'s `synthesizeAppInstMVars` (each instance argument tried once,
+/// `synthesizeInstMVarCore`), its `universeConstraintsCheckpoint` for an application
+/// (`app_checkpoint`), `Tactic.elabTerm`'s `synthesizeSyntheticMVars (postpone := .yes)` (the
+/// pending ones tried again while one gets assigned) — then the goal's occurs check and
+/// [`rewrite`]. A search that fails, and anything outside the elaborator's subset, declines.
+#[allow(clippy::too_many_arguments)]
+pub fn rewrite_rule<C: SynthHost>(
+    chk: &mut Checker<'_, C>,
+    rule: &ElabTerm,
+    record_info: bool,
+    app_checkpoint: bool,
+    goal: ExprId,
+    e: ExprId,
+    symm: bool,
+    cfg: &RewriteConfig,
+) -> R<RuleRewrite> {
+    let mut es = ElabState::for_checker(chk, record_info);
+    let heq = crate::elab::elab_term_with_state(chk, &mut es, rule, None)?;
+    // The native elaborator synthesizes an application's instance arguments as it ends
+    // (`synthesizeAppInstMVars`' search): the ones it left unassigned are tried once more here.
+    let mut pending = Vec::new();
+    for m in es.take_inst_mvars() {
+        if chk.ctx.mctx().value(m).is_none() && !crate::synth::synthesize_inst_mvar_core(chk, m)? {
+            pending.push(m);
+        }
+    }
+    if app_checkpoint && !crate::level::process_postponed(chk, true)? {
+        return decline("elabRewrite: stuck universe constraints");
+    }
+    loop {
+        let mut progress = false;
+        let mut rest = Vec::with_capacity(pending.len());
+        for m in std::mem::take(&mut pending) {
+            if crate::synth::synthesize_inst_mvar_core(chk, m)? {
+                progress = true;
+            } else {
+                rest.push(m);
+            }
+        }
+        pending = rest;
+        if !progress || pending.is_empty() {
+            break;
+        }
+    }
+    let heq = crate::inst(chk, heq);
+    if occurs_mvar(chk, goal, heq) {
+        return decline("elabRewrite: the goal occurs in the rule");
+    }
+    let rewritten = rewrite(chk, heq, e, symm, cfg)?;
+    let infos = es.take_infos(chk);
+    let errs = es.take_errs(chk);
+    Ok(RuleRewrite {
+        heq,
+        pending,
+        infos,
+        errs,
+        skipped_hole_scopes: es.skipped_hole_scopes(),
+        rewritten,
+    })
+}
+
+/// `occursCheck mvarId e`'s question: whether the metavariable `m` occurs in `e` (instantiated).
+fn occurs_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, m: ExprId, e: ExprId) -> bool {
+    let mut todo = vec![e];
+    let mut seen = FxHashSet::default();
+    while let Some(x) = todo.pop() {
+        if x == m {
+            return true;
+        }
+        if !chk.st.expr(x).has_expr_mvar() || !seen.insert(x) {
+            continue;
+        }
+        match chk.st.expr_view(x) {
+            ExprView::App(f, a) => todo.extend([f, a]),
+            ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _) => todo.extend([d, b]),
+            ExprView::Let(_, t, v, b, _) => todo.extend([t, v, b]),
+            ExprView::MData(_, y) | ExprView::Proj(_, _, y) => todo.push(y),
+            _ => {}
+        }
+    }
+    false
 }

@@ -2301,31 +2301,9 @@ pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<boo
         // `recordSynthPendingFailure`: only an error message's detail.
         return Ok(false);
     }
-    // `withIncSynthPending`, then `synthInstance?`.
-    let mut cfg = synth_instance_config(outer);
-    cfg.synth_pending_depth += 1;
-    // `mvarId.withContext`: the metavariable's local instances, the ones of the context's whose
-    // variables its local context has (in order).
-    let saved = C::local_instances(chk).clone();
-    let own: Vec<(NameId, ExprId)> = saved
-        .iter()
-        .filter(|&&(_, x)| crate::assign::lctx_code(chk, x).is_some_and(|k| scope.contains(&k)))
-        .copied()
-        .collect();
-    *C::local_instances(chk) = own;
-    // `catchInternalId isDefEqStuckExceptionId (synthInstance? ..) (fun _ => pure none)`
-    let cp = chk.ctx.mctx().checkpoint();
-    let r = C::with_config(chk, cfg, |chk| synth_instance(chk, ty));
-    *C::local_instances(chk) = saved;
-    let r = match r {
-        Ok(r) => r,
-        Err(e) if crate::is_stuck(&e) => {
-            chk.ctx.mctx_mut().rollback(cp);
-            None
-        }
-        Err(e) => return Err(e),
-    };
-    let Some(v) = r else {
+    // `withIncSynthPending`, then `synthInstance?`; a stuck search answers none
+    // (`catchInternalId isDefEqStuckExceptionId (synthInstance? ..) (fun _ => pure none)`).
+    let Some(Some(v)) = try_synth_instance(chk, ty, Some(&scope), true)? else {
         return Ok(false);
     };
     crate::trace(|| {
@@ -2341,6 +2319,69 @@ pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<boo
     }
     assign(chk, m, v);
     Ok(true)
+}
+
+/// `synthInstance? ty` under `synthInstanceConfig` (the whole configuration replaced) and
+/// `withInTypeClassResolution` (after `withIncSynthPending` when `inc_pending`): `Some(answer)`, or
+/// `None` for a stuck search (`.undef`, its effects undone). With `scope` (the local context of
+/// the metavariable whose type `ty` is: `mvarId.withContext`), the local instances are those of
+/// the context's whose variables it has (in order).
+fn try_synth_instance<C: SynthHost>(
+    chk: &mut Checker<'_, C>,
+    ty: ExprId,
+    scope: Option<&std::rc::Rc<FxHashSet<u32>>>,
+    inc_pending: bool,
+) -> R<Option<Option<ExprId>>> {
+    let mut cfg = synth_instance_config(chk.ctx.config());
+    if inc_pending {
+        cfg.synth_pending_depth += 1;
+    }
+    let saved = C::local_instances(chk).clone();
+    if let Some(scope) = scope {
+        let own: Vec<(NameId, ExprId)> = saved
+            .iter()
+            .filter(|&&(_, x)| crate::assign::lctx_code(chk, x).is_some_and(|k| scope.contains(&k)))
+            .copied()
+            .collect();
+        *C::local_instances(chk) = own;
+    }
+    let cp = chk.ctx.mctx().checkpoint();
+    let r = C::with_config(chk, cfg, |chk| synth_instance(chk, ty));
+    *C::local_instances(chk) = saved;
+    match r {
+        Ok(r) => Ok(Some(r)),
+        Err(e) if crate::is_stuck(&e) => {
+            chk.ctx.mctx_mut().rollback(cp);
+            Ok(None)
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// The elaborator's `synthesizeInstMVarCore m` (`Lean/Elab/SyntheticMVars.lean`), in the current
+/// context: the instance of `m`'s type unified with `m` (`true`), or `false` for a search stuck on
+/// metavariables, to try later (`.undef`). No instance, or one that does not unify with `m`'s
+/// value, declines: Meta throws.
+pub fn synthesize_inst_mvar_core<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
+    let Some(d) = chk.ctx.mctx().decl(m) else {
+        return decline("synthesizeInstMVarCore: an undeclared metavariable");
+    };
+    let ty = inst(chk, d.ty);
+    match try_synth_instance(chk, ty, None, false)? {
+        None => Ok(false),
+        Some(None) => decline("synthesizeInstMVarCore: failed to synthesize"),
+        Some(Some(v)) => {
+            let lhs = if chk.ctx.mctx().value(m).is_some() {
+                inst(chk, m)
+            } else {
+                m
+            };
+            if !crate::defeq::is_def_eq(chk, lhs, v)? {
+                return decline("synthesizeInstMVarCore: an instance that does not unify");
+            }
+            Ok(true)
+        }
+    }
 }
 
 /// A nested resolution's raw cache key (`SynthInstanceCacheKey`): the local instances, the type

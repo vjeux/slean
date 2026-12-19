@@ -352,6 +352,38 @@ impl ElabState {
         }
     }
 
+    /// The metavariables' error contexts, in the order Lean registers them, emptied. Only a
+    /// metavariable still unassigned can be reported: the others' error contexts are never read
+    /// (`logUnassignedUsingErrorInfos` skips an assigned one), and their metavariables need no
+    /// declaring in Meta.
+    pub fn take_errs<C: ArenaCtx>(&mut self, chk: &mut Checker<'_, C>) -> Vec<ElabErrInfo> {
+        std::mem::take(&mut self.errs)
+            .into_iter()
+            .filter_map(|err| match err {
+                ElabErrInfo::Hole { mvar, .. } | ElabErrInfo::ArgName { mvar, .. } => {
+                    (inst(chk, mvar) == mvar).then_some(err)
+                }
+                ElabErrInfo::ImplicitArg { mvar, slot, app } => {
+                    (inst(chk, mvar) == mvar).then(|| ElabErrInfo::ImplicitArg {
+                        mvar,
+                        slot,
+                        app: inst(chk, app),
+                    })
+                }
+            })
+            .collect()
+    }
+
+    /// The instance metavariables the elaboration made, emptied.
+    pub fn take_inst_mvars(&mut self) -> Vec<ExprId> {
+        std::mem::take(&mut self.inst_mvars)
+    }
+
+    /// The `_` holes taken as instance arguments ([`ElabOut::skipped_hole_scopes`]).
+    pub fn skipped_hole_scopes(&self) -> u32 {
+        self.skipped_hole_scopes
+    }
+
     /// Consumes the state and returns all recorded `TermInfo` entries (keeping `expr`
     /// uninstantiated as Lean's `addTermInfo` does so hole hover finds `Term.hole`'s docstring).
     pub fn take_infos<C: ArenaCtx>(&mut self, _chk: &mut Checker<'_, C>) -> Vec<ElabInfoRecord> {
@@ -477,24 +509,7 @@ pub fn elab_term<C: ArenaCtx>(
     let res = (|| {
         let e = elab_term_go(chk, &mut es, term, expected_ty)?;
         finish_inst_mvars(chk, &mut es)?;
-        // Only a metavariable still unassigned can be reported: the others' error contexts are
-        // never read (`logUnassignedUsingErrorInfos` skips an assigned one), and their
-        // metavariables need no declaring in Meta.
-        let errs = std::mem::take(&mut es.errs)
-            .into_iter()
-            .filter_map(|err| match err {
-                ElabErrInfo::Hole { mvar, .. } | ElabErrInfo::ArgName { mvar, .. } => {
-                    (inst(chk, mvar) == mvar).then_some(err)
-                }
-                ElabErrInfo::ImplicitArg { mvar, slot, app } => {
-                    (inst(chk, mvar) == mvar).then(|| ElabErrInfo::ImplicitArg {
-                        mvar,
-                        slot,
-                        app: inst(chk, app),
-                    })
-                }
-            })
-            .collect();
+        let errs = es.take_errs(chk);
         Ok(ElabOut {
             expr: e,
             infos: es.infos,

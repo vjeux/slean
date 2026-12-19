@@ -103,20 +103,7 @@ pub fn rewrite(
         let skip = calls::options_get_bool(&calls::options(m), OPT_SKIP_ASSIGNED_INSTANCES.get(), true);
         // spec 027 FR21: the native engine rewrites in one question when it can.
         if let Some(r) = crate::meta::whnf_shadow::rewrite(m, &heq, &e, symm, config)? {
-            let (e_new, eq_prf) = match r.result {
-                Ok(done) => done,
-                Err((lhs, e)) => return throw_no_instance(m, mvar_id, config, &e, &lhs),
-            };
-            postprocess_app_mvars(
-                m,
-                NAME_REWRITE.get(),
-                mvar_id,
-                &r.mvars,
-                &r.binder_infos,
-                !skip,
-                false,
-            )?;
-            return rewrite_result(m, mvar_id, &r.mvars, &r.binder_infos, heq_in, e_new, eq_prf);
+            return finish_native(m, mvar_id, config, heq_in, r);
         }
         let heq_type = m.infer_type(heq.clone())?;
         let heq_type = m.instantiate_mvars(heq_type);
@@ -245,6 +232,33 @@ pub fn rewrite(
         )?;
         rewrite_result(m, mvar_id, &new_mvars, &binder_infos, heq_in, e_new, eq_prf)
     })
+}
+
+/// `MVarId.rewrite`'s end after a native rewrite ([`crate::meta::whnf_shadow::Rewritten`]) by
+/// the rule `heq` in the goal `mvar_id`'s context: Meta's error for a pattern with no instance,
+/// else the instance arguments resolved (`postprocessAppMVars`) and the new goals.
+pub(crate) fn finish_native(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    config: &RewriteConfig,
+    heq: Expr,
+    r: crate::meta::whnf_shadow::Rewritten,
+) -> MetaResult<RewriteResult> {
+    let (e_new, eq_prf) = match r.result {
+        Ok(done) => done,
+        Err((lhs, e)) => return throw_no_instance(m, mvar_id, config, &e, &lhs),
+    };
+    let skip = calls::options_get_bool(&calls::options(m), OPT_SKIP_ASSIGNED_INSTANCES.get(), true);
+    postprocess_app_mvars(
+        m,
+        NAME_REWRITE.get(),
+        mvar_id,
+        &r.mvars,
+        &r.binder_infos,
+        !skip,
+        false,
+    )?;
+    rewrite_result(m, mvar_id, &r.mvars, &r.binder_infos, heq, e_new, eq_prf)
 }
 
 /// `MVarId.rewrite`'s error for a pattern `lhs` with no instance in `e`, their difference exposed

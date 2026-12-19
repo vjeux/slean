@@ -3170,12 +3170,21 @@ fn rewritten(
     dec: &Dec,
     r: slean_meta_arena::rewrite::Rewritten,
 ) -> Result<(WriteBack, Rewritten), &'static str> {
-    use lean_types::lean::expr::BinderInfo as LBI;
     let wb = write_back(chk, dec, None)?;
     let mut memo = FxHashMap::default();
-    let mut enc = |e: ExprId| {
-        encode(chk, Some(dec), e, &mut memo).ok_or("a term the encoding cannot express")
-    };
+    let r = encode_rewritten(chk, dec, r, &mut memo).ok_or("a term the encoding cannot express")?;
+    Ok((wb, r))
+}
+
+/// A native rewrite's result as Lean's terms.
+fn encode_rewritten(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
+    dec: &Dec,
+    r: slean_meta_arena::rewrite::Rewritten,
+    memo: &mut FxHashMap<ExprId, Expr>,
+) -> Option<Rewritten> {
+    use lean_types::lean::expr::BinderInfo as LBI;
+    let mut enc = |e: ExprId| encode(chk, Some(dec), e, memo);
     let result = match r.outcome {
         slean_meta_arena::rewrite::Outcome::Done { e_new, eq_proof } => {
             Ok((enc(e_new)?, enc(eq_proof)?))
@@ -3188,7 +3197,7 @@ fn rewritten(
         .mvars
         .iter()
         .map(|&m| enc(m))
-        .collect::<Result<Vec<_>, _>>()?;
+        .collect::<Option<Vec<_>>>()?;
     let binder_infos = r
         .binder_infos
         .iter()
@@ -3204,15 +3213,50 @@ fn rewritten(
         .iter()
         .map(|&n| <Name as Value>::from_obj(chk.ctx.name_obj(&chk.st, n).into_obj()))
         .collect();
-    Ok((
-        wb,
-        Rewritten {
-            result,
-            mvars,
-            binder_infos,
-            binder_names,
-        },
-    ))
+    Some(Rewritten {
+        result,
+        mvars,
+        binder_infos,
+        binder_names,
+    })
+}
+
+/// The rewrite's configuration for the native engine; `None` for occurrences it cannot read.
+fn rewrite_config(
+    config: &lean_types::init::meta::defs::Config,
+) -> Option<slean_meta_arena::rewrite::RewriteConfig> {
+    use lean_types::init::meta::defs::ConfigApi as _;
+    use lean_types::init::meta_types::OccurrencesView as O;
+    use slean_meta_arena::rewrite::Occs;
+    let nats = |v: &lean_types::List<lean_obj::Nat>| -> Option<Vec<u64>> {
+        v.iter().map(|n| n.to_u64()).collect()
+    };
+    let occs = match config.occs().view() {
+        O::All => Occs::All,
+        O::Pos { idxs } => Occs::Pos(nats(idxs)?),
+        O::Neg { idxs } => Occs::Neg(nats(idxs)?),
+        _ => unreachable!("Occurrences has three constructors"),
+    };
+    Some(slean_meta_arena::rewrite::RewriteConfig {
+        transparency: to_arena_transparency(config.transparency()),
+        offset_cnstrs: config.offset_cnstrs(),
+        occs,
+    })
+}
+
+/// `mkFreshExprMVar d kind n`: each of a native rewrite's telescope metavariables named by its
+/// binder.
+fn name_telescope(m: &mut MetaM<'_>, r: &Rewritten) {
+    for (mv, n) in r.mvars.iter().zip(&r.binder_names) {
+        if let ExprView::Mvar { mvar_id } = mv.view()
+            && !matches!(n.view(), lean_types::init::prelude::NameView::Anonymous)
+        {
+            let (id, n) = (mvar_id.clone(), n.clone());
+            m.modify_mctx(|mctx| {
+                crate::data::vocab::metavar_context::set_mvar_user_name(mctx, id, n)
+            });
+        }
+    }
 }
 
 /// `MVarId.rewrite`'s core (spec 027 FR21): the native engine rewrites `e` by the rule's proof
@@ -3227,31 +3271,11 @@ pub fn rewrite(
     symm: bool,
     config: &lean_types::init::meta::defs::Config,
 ) -> crate::meta::imports::MetaResult<Option<Rewritten>> {
-    use lean_types::init::meta::defs::ConfigApi as _;
-    use lean_types::init::meta_types::OccurrencesView as O;
-    use slean_meta_arena::rewrite::Occs;
     if DEPTH.with(|d| d.get()) > 0 || defeq_enabled() || obj_only(m) {
         return Ok(None);
     }
-    let nats = |v: &lean_types::List<lean_obj::Nat>| -> Option<Vec<u64>> {
-        v.iter().map(|n| n.to_u64()).collect()
-    };
-    let occs = match config.occs().view() {
-        O::All => Occs::All,
-        O::Pos { idxs } => match nats(idxs) {
-            Some(v) => Occs::Pos(v),
-            None => return Ok(None),
-        },
-        O::Neg { idxs } => match nats(idxs) {
-            Some(v) => Occs::Neg(v),
-            None => return Ok(None),
-        },
-        _ => unreachable!("Occurrences has three constructors"),
-    };
-    let cfg = slean_meta_arena::rewrite::RewriteConfig {
-        transparency: to_arena_transparency(config.transparency()),
-        offset_cnstrs: config.offset_cnstrs(),
-        occs,
+    let Some(cfg) = rewrite_config(config) else {
+        return Ok(None);
     };
     NATIVE_READS.with(|r| r.set(0));
     let p = shadow_at(
@@ -3272,18 +3296,95 @@ pub fn rewrite(
     meta_tiers::MetaTiers::flush_kept(m);
     let (wb, r) = *r;
     apply_write_back(m, None, wb);
-    // `mkFreshExprMVar d kind n`: each metavariable named by its binder.
-    for (mv, n) in r.mvars.iter().zip(&r.binder_names) {
-        if let ExprView::Mvar { mvar_id } = mv.view()
-            && !matches!(n.view(), lean_types::init::prelude::NameView::Anonymous)
-        {
-            let (id, n) = (mvar_id.clone(), n.clone());
-            m.modify_mctx(|mctx| {
-                crate::data::vocab::metavar_context::set_mvar_user_name(mctx, id, n)
-            });
-        }
-    }
+    name_telescope(m, &r);
     Ok(Some(r))
+}
+
+/// `elabRewrite`'s rule elaborated and rewritten with in one native question
+/// ([`rewrite_rule`]), as Lean's terms.
+pub(crate) struct RuleRewritten {
+    /// The rule's proof.
+    pub heq: Expr,
+    /// The instance metavariables its elaboration left pending.
+    pub pending: Vec<Expr>,
+    /// The elaboration's `TermInfo` records: `(slot, parent record, expression, expected type)`.
+    pub infos: Vec<(u32, u32, Expr, Option<Expr>)>,
+    /// The metavariables' error contexts.
+    pub errs: Vec<ArenaErr>,
+    /// The `_` holes taken as instance arguments
+    /// ([`slean_meta_arena::elab::ElabOut::skipped_hole_scopes`]).
+    pub skipped_hole_scopes: u32,
+    /// The rewrite.
+    pub rewritten: Rewritten,
+}
+
+/// `elabRewrite`'s rule elaboration and `MVarId.rewrite`'s core in one native question (spec 027
+/// FR21, [`slean_meta_arena::rewrite::rewrite_rule`]): the rule `build_term` (over `fvar_objs`)
+/// elaborated, its instance arguments synthesized as the elaborator does, the goal's occurs check
+/// and the rewrite of `e`, the effects written into Meta's state (the telescope's metavariables
+/// named as their binders). `None`: Meta elaborates and rewrites.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn rewrite_rule(
+    m: &mut MetaM<'_>,
+    fvar_objs: &[Expr],
+    build_term: impl FnOnce(
+        &mut slean_term::Local<'_>,
+        &mut dyn FnMut(&mut slean_term::Local<'_>, &Name) -> slean_term::NameId,
+        &[ExprId],
+    ) -> slean_meta_arena::elab::ElabTerm,
+    record_info: bool,
+    app_checkpoint: bool,
+    goal: &Expr,
+    e: &Expr,
+    symm: bool,
+    config: &lean_types::init::meta::defs::Config,
+) -> crate::meta::imports::MetaResult<Option<RuleRewritten>> {
+    let Some(cfg) = rewrite_config(config) else {
+        return Ok(None);
+    };
+    let r = run_arena_term(
+        m,
+        None,
+        fvar_objs,
+        &[goal, e],
+        build_term,
+        |chk, term, _, extra| {
+            slean_meta_arena::rewrite::rewrite_rule(
+                chk,
+                term,
+                record_info,
+                app_checkpoint,
+                extra[0],
+                extra[1],
+                symm,
+                &cfg,
+            )
+        },
+        |chk, dec, rr| {
+            let mut memo = FxHashMap::default();
+            let heq = encode(chk, Some(dec), rr.heq, &mut memo)?;
+            let pending = rr
+                .pending
+                .iter()
+                .map(|&p| encode(chk, Some(dec), p, &mut memo))
+                .collect::<Option<Vec<_>>>()?;
+            let infos = encode_infos(chk, dec, rr.infos, &mut memo)?;
+            let errs = encode_errs(chk, dec, rr.errs, &mut memo)?;
+            let rewritten = encode_rewritten(chk, dec, rr.rewritten, &mut memo)?;
+            Some(RuleRewritten {
+                heq,
+                pending,
+                infos,
+                errs,
+                skipped_hole_scopes: rr.skipped_hole_scopes,
+                rewritten,
+            })
+        },
+    )?;
+    if let Some(r) = &r {
+        name_telescope(m, &r.rewritten);
+    }
+    Ok(r)
 }
 
 /// Fast pre-check before lowering a syntax tree for Stage 4c native-arena elaboration: returns
@@ -3337,6 +3438,100 @@ pub(crate) fn run_arena_elab(
         &[ExprId],
     ) -> slean_meta_arena::elab::ElabTerm,
 ) -> crate::meta::imports::MetaResult<Option<ArenaElab>> {
+    run_arena_term(
+        m,
+        expected_ty,
+        fvar_objs,
+        &[],
+        build_term,
+        |chk, term, expected_id, _| {
+            slean_meta_arena::elab::elab_term(chk, term, expected_id, record_info)
+        },
+        |chk, dec, elab_out| {
+            let mut memo = FxHashMap::default();
+            let root_expr = encode(chk, Some(dec), elab_out.expr, &mut memo)?;
+            let infos = encode_infos(chk, dec, elab_out.infos, &mut memo)?;
+            let errs = encode_errs(chk, dec, elab_out.errs, &mut memo)?;
+            Some((root_expr, infos, errs, elab_out.skipped_hole_scopes))
+        },
+    )
+}
+
+/// A native elaboration's `TermInfo` records as Lean's terms: `(slot, parent record, expression,
+/// expected type)`.
+fn encode_infos(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
+    dec: &Dec,
+    infos: Vec<slean_meta_arena::elab::ElabInfoRecord>,
+    memo: &mut FxHashMap<ExprId, Expr>,
+) -> Option<Vec<(u32, u32, Expr, Option<Expr>)>> {
+    let mut out = Vec::with_capacity(infos.len());
+    for rec in infos {
+        let ex = encode(chk, Some(dec), rec.expr, memo)?;
+        let et = match rec.expected_ty {
+            Some(t) => Some(encode(chk, Some(dec), t, memo)?),
+            None => None,
+        };
+        out.push((rec.info_idx, rec.parent, ex, et));
+    }
+    Some(out)
+}
+
+/// A native elaboration's metavariables' error contexts as Lean's terms.
+fn encode_errs(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
+    dec: &Dec,
+    errs: Vec<slean_meta_arena::elab::ElabErrInfo>,
+    memo: &mut FxHashMap<ExprId, Expr>,
+) -> Option<Vec<ArenaErr>> {
+    use slean_meta_arena::elab::ElabErrInfo;
+    let mut out = Vec::with_capacity(errs.len());
+    for err in errs {
+        out.push(match err {
+            ElabErrInfo::Hole { mvar, slot } => ArenaErr::Hole {
+                mvar: encode(chk, Some(dec), mvar, memo)?,
+                slot,
+            },
+            ElabErrInfo::ImplicitArg { mvar, slot, app } => ArenaErr::ImplicitArg {
+                mvar: encode(chk, Some(dec), mvar, memo)?,
+                slot,
+                app: encode(chk, Some(dec), app, memo)?,
+            },
+            ElabErrInfo::ArgName { mvar, name } => ArenaErr::ArgName {
+                mvar: encode(chk, Some(dec), mvar, memo)?,
+                name: chk.ctx.name_obj(&chk.st, name),
+            },
+        });
+    }
+    Some(out)
+}
+
+/// Runs a question built on a native elaboration in this thread's persistent
+/// `Checker<'_, MetaCtx>` session: decodes `expected_ty`, `fvar_objs` and `extra` once, lowers
+/// `build_term` to an [`slean_meta_arena::elab::ElabTerm`], runs `run` on it (with the decoded
+/// expected type and `extra`) with full native `isDefEq` + `synth_instance` + `LeanTiers` cache
+/// support, has `out` encode its answer, and applies one `WriteBack` to `MetaM`.
+///
+/// Returns `Ok(None)` without mutating `MetaM` whenever the arena declines or cannot encode.
+#[allow(clippy::too_many_arguments)]
+fn run_arena_term<U, T>(
+    m: &mut MetaM<'_>,
+    expected_ty: Option<&Expr>,
+    fvar_objs: &[Expr],
+    extra: &[&Expr],
+    build_term: impl FnOnce(
+        &mut slean_term::Local<'_>,
+        &mut dyn FnMut(&mut slean_term::Local<'_>, &Name) -> slean_term::NameId,
+        &[ExprId],
+    ) -> slean_meta_arena::elab::ElabTerm,
+    run: impl FnOnce(
+        &mut slean_meta_arena::Checker<'_, MetaCtx>,
+        &slean_meta_arena::elab::ElabTerm,
+        Option<ExprId>,
+        &[ExprId],
+    ) -> slean_kernel::R<U>,
+    out: impl FnOnce(&slean_meta_arena::Checker<'_, MetaCtx>, &Dec, U) -> Option<T>,
+) -> crate::meta::imports::MetaResult<Option<T>> {
     use lean_types::lean::metavar_context::LocalInstanceApi as _;
     if !arena_elab_ready(m) {
         return Ok(None);
@@ -3407,7 +3602,7 @@ pub(crate) fn run_arena_elab(
     let mut meta_out: Option<Box<meta_tiers::MetaTiers>> = None;
     NATIVE_READS.with(|r| r.set(0));
 
-    let res: Option<(ArenaElab, WriteBack)> = {
+    let res: Option<(T, WriteBack)> = {
         let mut persist = take_persist(&lctx);
         let Persist {
             arena,
@@ -3433,7 +3628,7 @@ pub(crate) fn run_arena_elab(
                 chk.ctx.spare_caches = std::mem::take(spare);
                 take_kept_caches(chk, kept_caches.take().filter(|_| kept));
 
-                let ans = (|| -> Option<(ArenaElab, WriteBack)> {
+                let ans = (|| -> Option<(T, WriteBack)> {
                     dec.begin(lctx.clone(), Some(mctx.clone()));
                     dec.fresh_limit = Some(NATIVE_FRESH_MAX);
                     let expected_id = match expected_ty {
@@ -3445,14 +3640,22 @@ pub(crate) fn run_arena_elab(
                         fvar_ids.push(dec.expr(&mut chk.st, fv.as_obj())?);
                     }
                     dec.fresh_limit = None;
+                    let mut extra_ids = Vec::with_capacity(extra.len());
+                    for x in extra {
+                        extra_ids.push(dec.expr(&mut chk.st, x.as_obj())?);
+                    }
 
                     let mut roots = Vec::with_capacity(
-                        fvar_ids.len() + local_insts.len() + usize::from(expected_id.is_some()),
+                        fvar_ids.len()
+                            + extra_ids.len()
+                            + local_insts.len()
+                            + usize::from(expected_id.is_some()),
                     );
                     if let Some(eid) = expected_id {
                         roots.push(eid);
                     }
                     roots.extend_from_slice(&fvar_ids);
+                    roots.extend_from_slice(&extra_ids);
                     roots.extend(
                         local_insts
                             .iter()
@@ -3520,6 +3723,12 @@ pub(crate) fn run_arena_elab(
                     );
                     a.ngen = arena_ngen;
                     a.base_lctx = base_lctx;
+                    // The delayed assignments the collection read (a local hypothesis's type
+                    // naming one, say): without them such a metavariable is one nothing assigned,
+                    // which no unification can match as Meta does (`expandDelayedAssigned?`).
+                    for (m, da) in std::mem::take(&mut dec.delayed_assigns) {
+                        a.add_delayed(m, da);
+                    }
                     chk.ctx.arena = a;
                     chk.ctx.mvar_ids = ids;
 
@@ -3537,8 +3746,8 @@ pub(crate) fn run_arena_elab(
                     if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
                         l.dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
                     }
-                    let elab_res = synth_shadow::with_base_synth(chk, |chk| {
-                        slean_meta_arena::elab::elab_term(chk, &term, expected_id, record_info)
+                    let run_res = synth_shadow::with_base_synth(chk, |chk| {
+                        run(chk, &term, expected_id, &extra_ids)
                     });
                     if let Some(d) = chk
                         .ctx
@@ -3549,51 +3758,18 @@ pub(crate) fn run_arena_elab(
                     {
                         *dec = d;
                     }
-                    // not a Lean exception: `slean_meta_arena::elab::elab_term`'s `R<ElabOut>`.
-                    let elab_out = elab_res.ok()?;
+                    // not a Lean exception: the native engine's.
+                    let run_out = run_res.ok()?;
 
-                    // Phase 3: encode the final expression (+ optional TermInfo records) once
-                    // with a single shared memo, and produce `WriteBack`.
+                    // Phase 3: encode the answer once and produce `WriteBack`.
                     {
                         use slean_meta_arena::ArenaCtx as _;
                         NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
                         NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
                     }
-                    let mut memo = FxHashMap::default();
-                    let root_expr = encode(chk, Some(dec), elab_out.expr, &mut memo)?;
-                    let mut encoded_infos = Vec::with_capacity(elab_out.infos.len());
-                    for rec in elab_out.infos {
-                        let ex = encode(chk, Some(dec), rec.expr, &mut memo)?;
-                        let et = match rec.expected_ty {
-                            Some(t) => Some(encode(chk, Some(dec), t, &mut memo)?),
-                            None => None,
-                        };
-                        encoded_infos.push((rec.info_idx, rec.parent, ex, et));
-                    }
-                    let mut errs = Vec::with_capacity(elab_out.errs.len());
-                    for err in elab_out.errs {
-                        use slean_meta_arena::elab::ElabErrInfo;
-                        errs.push(match err {
-                            ElabErrInfo::Hole { mvar, slot } => ArenaErr::Hole {
-                                mvar: encode(chk, Some(dec), mvar, &mut memo)?,
-                                slot,
-                            },
-                            ElabErrInfo::ImplicitArg { mvar, slot, app } => ArenaErr::ImplicitArg {
-                                mvar: encode(chk, Some(dec), mvar, &mut memo)?,
-                                slot,
-                                app: encode(chk, Some(dec), app, &mut memo)?,
-                            },
-                            ElabErrInfo::ArgName { mvar, name } => ArenaErr::ArgName {
-                                mvar: encode(chk, Some(dec), mvar, &mut memo)?,
-                                name: chk.ctx.name_obj(&chk.st, name),
-                            },
-                        });
-                    }
+                    let answer = out(chk, dec, run_out)?;
                     let wb = write_back(chk, dec, None).ok()?;
-                    Some((
-                        (root_expr, encoded_infos, errs, elab_out.skipped_hole_scopes),
-                        wb,
-                    ))
+                    Some((answer, wb))
                 })();
 
                 if !chk.ctx.fvar_objs.is_empty() {
