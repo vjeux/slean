@@ -193,6 +193,15 @@ pub enum ElabTerm {
         /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
         info_idx: u32,
     },
+    /// `∀ b₁ … bₙ, body` or `(x : A) → body` ([`crate::elab_binders`]).
+    Forall {
+        /// The binders, left to right.
+        binders: Vec<crate::elab_binders::FunBinder>,
+        /// The body (a type).
+        body: Box<ElabTerm>,
+        /// Caller-assigned syntax slot for `TermInfo` emission (`NO_INFO` when unused).
+        info_idx: u32,
+    },
     /// `fun b₁ … bₙ => body` ([`crate::elab_binders`]).
     Fun {
         /// The binders, left to right.
@@ -652,7 +661,8 @@ fn compound_info_idx(term: &ElabTerm) -> u32 {
         | ElabTerm::BinOp { info_idx, .. }
         | ElabTerm::BinRel { info_idx, .. }
         | ElabTerm::UnOp { info_idx, .. }
-        | ElabTerm::Fun { info_idx, .. } => *info_idx,
+        | ElabTerm::Fun { info_idx, .. }
+        | ElabTerm::Forall { info_idx, .. } => *info_idx,
         _ => NO_INFO,
     }
 }
@@ -965,6 +975,9 @@ fn elab_term_inner<C: ArenaCtx>(
         }
         ElabTerm::Fun { binders, body, .. } => {
             crate::elab_binders::elab_fun(chk, es, binders, body, expected_ty)
+        }
+        ElabTerm::Forall { binders, body, .. } => {
+            crate::elab_binders::elab_forall(chk, es, binders, body)
         }
         ElabTerm::LVals {
             base,

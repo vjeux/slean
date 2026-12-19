@@ -176,6 +176,12 @@ enum LoweredTerm {
         idx: u32,
         info_idx: u32,
     },
+    /// `∀ binders*, body` or `binder → body` ([`binders`]).
+    Forall {
+        binders: Vec<binders::LoweredBinder>,
+        body: Box<LoweredTerm>,
+        info_idx: u32,
+    },
     /// `fun binders* => body` ([`binders`]).
     Fun {
         binders: Vec<binders::LoweredBinder>,
@@ -359,6 +365,18 @@ impl LoweredTerm {
                 idx: *idx,
                 info_idx: *info_idx,
             },
+            LoweredTerm::Forall {
+                binders,
+                body,
+                info_idx,
+            } => ElabTerm::Forall {
+                binders: binders
+                    .iter()
+                    .map(|b| b.to_arena(st, intern_name, fvars))
+                    .collect(),
+                body: Box::new(body.to_arena(st, intern_name, fvars)),
+                info_idx: *info_idx,
+            },
             LoweredTerm::Fun {
                 binders,
                 body,
@@ -467,6 +485,7 @@ fn is_eligible_root_kind(kind: &Name) -> bool {
         || kind == KIND_PAREN.get()
         || kind == KIND_ARROW.get()
         || binders::is_fun(kind)
+        || binders::is_forall(kind)
 }
 
 /// Attempts Stage 4c end-to-end native-arena elaboration for compound term trees.
@@ -505,9 +524,10 @@ pub(crate) fn try_elab_term(
         arena.skipped_hole_scopes,
         &arena.lctxs,
     )?;
-    // Match `elab_app`'s `universeConstraintsCheckpoint` (only `elabApp` runs `processPostponed`,
-    // not `elabOp`/`elabTypeAscription`/`elabParen`/`elabArrow`/`elabAnonymousCtor`).
-    if is_app_kind(kind) {
+    // Match `elab_app`'s and `elabBinders`' `universeConstraintsCheckpoint` (only `elabApp`,
+    // `elabForall` and `elabDepArrow` run `processPostponed`, not `elabOp`/`elabTypeAscription`/
+    // `elabParen`/`elabArrow`/`elabAnonymousCtor`/`elabFun`).
+    if is_app_kind(kind) || binders::is_forall(kind) {
         crate::meta::meta_basic::exports::process_postponed(m.inner_mut(), true, true)?;
     }
     Ok(Some(expr))
@@ -1503,6 +1523,10 @@ fn lower_syntax_expanded(
 
     if binders::is_fun(&cur_kind) {
         return binders::lower_fun(m, ctx, &cur_stx, depth);
+    }
+
+    if binders::is_forall(&cur_kind) {
+        return binders::lower_forall(m, ctx, &cur_stx, depth);
     }
 
     if cur_kind == *KIND_IDENT.get() {

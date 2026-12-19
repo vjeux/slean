@@ -1,14 +1,18 @@
 //! Binders for the native elaborator (slean-meta-arena's `elab_binders`): the lowering of
-//! `fun x => e` / `fun (x : A) => e` (`expandFunBinders` and `toBinderViews`), the identifiers
-//! naming those binders in their bodies, and the local contexts of the `TermInfo`s recorded under
-//! them. Ported from Lean v4.36.0's `src/Lean/Elab/Binders.lean` (Copyright (c) 2019 Microsoft
-//! Corporation, Apache 2.0).
+//! `fun x => e` / `fun (x : A) => e` (`expandFunBinders` and `toBinderViews`), of `∀ x, p` and
+//! `(x : A) → B` (`elabForall`, `elabDepArrow`), the identifiers naming those binders in their
+//! bodies, and the local contexts of the `TermInfo`s recorded under them. Ported from Lean
+//! v4.36.0's `src/Lean/Elab/Binders.lean` (Copyright (c) 2019 Microsoft Corporation, Apache 2.0).
 
 use super::*;
 use lean_types::lean::expr::{BinderInfo as LBinderInfo, FVarId as LFVarId};
 use lean_types::lean::local_context::LocalContext;
 
 static KIND_FUN: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "fun"]));
+static KIND_FORALL: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "forall"]));
+static KIND_DEP_ARROW: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "depArrow"]));
 static KIND_BASIC_FUN: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "basicFun"]));
 static KIND_EXPLICIT_BINDER: LeanLazy<Name> =
@@ -21,6 +25,12 @@ static KIND_STRICT_IMPLICIT_BINDER: LeanLazy<Name> =
 /// Whether `kind` is `Term.fun`.
 pub(super) fn is_fun(kind: &Name) -> bool {
     kind == KIND_FUN.get()
+}
+
+/// Whether `kind` is `Term.forall` or `Term.depArrow`, which `elabBinders` elaborates in a
+/// `universeConstraintsCheckpoint`.
+pub(super) fn is_forall(kind: &Name) -> bool {
+    kind == KIND_FORALL.get() || kind == KIND_DEP_ARROW.get()
 }
 
 /// A binder as lowered (`BinderView`): its name, its type (`mkHole ref` when it has none), its
@@ -126,8 +136,76 @@ fn lower_fun_go(
     basic: &Syntax,
     depth: u32,
 ) -> TermResult<Option<LoweredTerm>> {
+    let binder_stxs: Vec<Syntax> = get_args(&arg_at(basic, 0)).iter().cloned().collect();
+    let Some(binders) = lower_binders(m, ctx, &binder_stxs, depth)? else {
+        return Ok(None);
+    };
+    // `elabTermEnsuringType body expectedType?`.
+    let body = arg_at(basic, 3);
+    let Some(body) = lower_syntax(m, ctx, &body, None, depth + 1, true)? else {
+        return Ok(None);
+    };
+    let info_idx = ctx.info_slot(stx);
+    Ok(Some(LoweredTerm::Fun {
+        binders,
+        body: Box::new(body),
+        info_idx,
+    }))
+}
+
+/// `elabForall` on `∀ binders*, body` and `elabDepArrow` on `binder → body`: the binders as
+/// `elabBinders` elaborates them, then the body with `elabType` under all of them.
+pub(super) fn lower_forall(
+    m: &mut TermM<'_>,
+    ctx: &mut LowerCtx,
+    stx: &Syntax,
+    depth: u32,
+) -> TermResult<Option<LoweredTerm>> {
+    let (binder_stxs, body): (Vec<Syntax>, Syntax) = if get_kind(stx.clone()) == *KIND_FORALL.get()
+    {
+        // `∀ binders* : ty, body` is `expandForall`'s: only its expansion is elaborated.
+        if !get_args(&arg_at(stx, 2)).is_empty() {
+            return Ok(None);
+        }
+        (
+            get_args(&arg_at(stx, 1)).iter().cloned().collect(),
+            arg_at(stx, 4),
+        )
+    } else {
+        (vec![arg_at(stx, 0)], arg_at(stx, 2))
+    };
+    let open = ctx.binders.len();
+    let r = (|| {
+        let Some(binders) = lower_binders(m, ctx, &binder_stxs, depth)? else {
+            return Ok(None);
+        };
+        // `elabType term`.
+        let Some(body) = lower_syntax(m, ctx, &body, None, depth + 1, true)? else {
+            return Ok(None);
+        };
+        let info_idx = ctx.info_slot(stx);
+        Ok(Some(LoweredTerm::Forall {
+            binders,
+            body: Box::new(body),
+            info_idx,
+        }))
+    })();
+    ctx.binders.truncate(open);
+    ctx.binder_scopes.truncate(open);
+    r
+}
+
+/// The binders `binder_stxs` (`toBinderViews` of each), each one's type lowered under the binders
+/// before it (`elabType binderView.type`), each one opened for what follows. `None` outside the
+/// native subset.
+fn lower_binders(
+    m: &mut TermM<'_>,
+    ctx: &mut LowerCtx,
+    binder_stxs: &[Syntax],
+    depth: u32,
+) -> TermResult<Option<Vec<LoweredBinder>>> {
     let mut binders = Vec::new();
-    for binder in get_args(&arg_at(basic, 0)).iter() {
+    for binder in binder_stxs {
         let Some(views) = binder_views(binder) else {
             return Ok(None);
         };
@@ -156,17 +234,7 @@ fn lower_fun_go(
             });
         }
     }
-    // `elabTermEnsuringType body expectedType?`.
-    let body = arg_at(basic, 3);
-    let Some(body) = lower_syntax(m, ctx, &body, None, depth + 1, true)? else {
-        return Ok(None);
-    };
-    let info_idx = ctx.info_slot(stx);
-    Ok(Some(LoweredTerm::Fun {
-        binders,
-        body: Box::new(body),
-        info_idx,
-    }))
+    Ok(Some(binders))
 }
 
 /// `resolveLocalName` on an identifier when binders of the session are in scope: `Some(Some(_))`

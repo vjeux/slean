@@ -1,7 +1,8 @@
 //! Binders in the native elaborator: `fun x => e`, `fun (x : A) => e` (Lean v4.36.0's `elabFun`,
-//! `elabFunBinders`, `FunBinders.elabFunBinderViews` and `propagateExpectedType`,
-//! src/Lean/Elab/Binders.lean; `elabType`, src/Lean/Elab/Term/TermElabM.lean; Copyright (c) 2019
-//! Microsoft Corporation, Apache 2.0).
+//! `elabFunBinders`, `FunBinders.elabFunBinderViews` and `propagateExpectedType`), `∀ x, p` and
+//! `(x : A) → B` (`elabForall`, `elabDepArrow`, `elabBinders`), src/Lean/Elab/Binders.lean;
+//! `elabType`, src/Lean/Elab/Term/TermElabM.lean; `withLocalDecl`, src/Lean/Meta/Basic.lean;
+//! Copyright (c) 2019 Microsoft Corporation, Apache 2.0).
 //!
 //! Each binder becomes a local of the session, its name taken from the generator as
 //! `mkFreshFVarId` takes it; the body is elaborated under the binders and `mkLambdaFVars`
@@ -93,30 +94,7 @@ fn elab_fun_go<C: ArenaCtx>(
     }
     let e = crate::elab::elab_term_go(chk, es, body, expected_ty)?;
     ensure_has_type(chk, e, expected_ty)?;
-    let e = inst(chk, e);
-    for &x in &xs {
-        let ty = chk.local_decl(x).expect("a binder's variable").ty;
-        let ty = inst(chk, ty);
-        if chk.st.expr(ty).has_mvar() {
-            return decline("fun: a binder type Lean would report as not inferred");
-        }
-    }
-    let mut e = e;
-    let pending = open_mvars(chk, &xs, e);
-    if !pending.is_empty() {
-        // An instance still pending under the binders reaches Lean's `mkLambdaFVars` unassigned:
-        // `elimMVarDeps` abstracts it over the binders (an auxiliary metavariable, one name of
-        // the generator) and its synthesis assigns it later, which ends in the instance its
-        // synthesis finds now, its type being known.
-        crate::elab::synthesize_inst_mvars_fixpoint(chk, es, insts)?;
-        e = inst(chk, e);
-        if !open_mvars(chk, &xs, e).is_empty() {
-            return decline("fun: a metavariable under the binders left unassigned");
-        }
-        for _ in &pending {
-            chk.ctx.mctx_mut().skip_name();
-        }
-    }
+    let e = close_binders(chk, es, &xs, e, insts)?;
     crate::synth::mk_lambda_fvars(chk, &xs, e, false)
 }
 
@@ -132,6 +110,95 @@ fn expects_implicit_lambda<C: ArenaCtx>(
     let et = inst(chk, et);
     let w = chk.whnf(et)?;
     Ok(matches!(chk.st.expr_view(w), ExprView::Pi(_, _, _, bi) if bi != BinderInfo::Default))
+}
+
+/// `elabForall` / `elabDepArrow`: `elabBinders binders fun xs => do mkForallFVars xs (← elabType
+/// body)`. Each binder is `elabBinderViews`' `withLocalDecl`: its type with `elabType` under the
+/// binders before it, then the free variable (`mkFreshFVarId`) in the local context in which
+/// `withNewFVar`'s `isClass?` reads its type, then its `TermInfo` (`addLocalVarInfo`).
+pub(crate) fn elab_forall<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    binders: &[FunBinder],
+    body: &ElabTerm,
+) -> R<ExprId> {
+    let open = chk.ctx.mctx().open_locals.len();
+    let mark = es.mark();
+    let r = elab_forall_go(chk, es, binders, body);
+    chk.ctx.mctx_mut().open_locals.truncate(open);
+    es.restore(mark);
+    r
+}
+
+fn elab_forall_go<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    binders: &[FunBinder],
+    body: &ElabTerm,
+) -> R<ExprId> {
+    let insts = es.inst_mvar_count();
+    let mut xs = Vec::with_capacity(binders.len());
+    for b in binders {
+        let ty = elab_type(chk, es, &b.ty)?;
+        // `withLocalDecl`: `mkFreshFVarId`, the declaration in the local context, then
+        // `withNewFVar`'s `isClass?` there.
+        let Some(name_idx) = chk.ctx.mctx().next_name_idx() else {
+            return decline("forall: a binder under a silent name generator");
+        };
+        chk.ctx.mctx_mut().skip_name();
+        let x = chk.mk_local_decl(b.name, ty, b.bi);
+        es.open_local(x, name_idx);
+        let code = crate::assign::lctx_code(chk, x).expect("a binder's variable");
+        chk.ctx.mctx_mut().open_locals.push(code);
+        if crate::synth::is_class(chk, ty)?.is_some() {
+            return decline("forall: a binder whose type is a class");
+        }
+        // `addLocalVarInfo binderView.ref fvar`.
+        es.record_binder(b.ref_idx, x);
+        xs.push(x);
+    }
+    // `elabType term`.
+    let e = elab_type(chk, es, body)?;
+    let e = close_binders(chk, es, &xs, e, insts)?;
+    crate::synth::mk_forall_fvars(chk, &xs, e)
+}
+
+/// What `mkLambdaFVars` / `mkForallFVars` needs of the binders `xs` and the term `e` under them:
+/// binder types without metavariables (Lean reports them through the error contexts
+/// `registerFailedToInferBinderTypeInfo` makes), and no metavariable made under the binders
+/// left unassigned (`elimMVarDeps` would replace it); an instance pending there is synthesized
+/// now (see [`elab_fun`]).
+fn close_binders<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    es: &mut ElabState,
+    xs: &[ExprId],
+    e: ExprId,
+    insts: usize,
+) -> R<ExprId> {
+    let mut e = inst(chk, e);
+    for &x in xs {
+        let ty = chk.local_decl(x).expect("a binder's variable").ty;
+        let ty = inst(chk, ty);
+        if chk.st.expr(ty).has_mvar() {
+            return decline("binders: a binder type Lean would report as not inferred");
+        }
+    }
+    let pending = open_mvars(chk, xs, e);
+    if !pending.is_empty() {
+        // An instance still pending under the binders reaches Lean's `mkLambdaFVars` unassigned:
+        // `elimMVarDeps` abstracts it over the binders (an auxiliary metavariable, one name of
+        // the generator) and its synthesis assigns it later, which ends in the instance its
+        // synthesis finds now, its type being known.
+        crate::elab::synthesize_inst_mvars_fixpoint(chk, es, insts)?;
+        e = inst(chk, e);
+        if !open_mvars(chk, xs, e).is_empty() {
+            return decline("binders: a metavariable under the binders left unassigned");
+        }
+        for _ in &pending {
+            chk.ctx.mctx_mut().skip_name();
+        }
+    }
+    Ok(e)
 }
 
 /// `elabType stx`: the term elaborated against `Sort ?u` (`?u` a fresh universe metavariable),

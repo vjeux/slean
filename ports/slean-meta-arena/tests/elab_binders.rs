@@ -1,5 +1,5 @@
-//! Binders in the native elaborator (spec 027 FR30): slean-meta-arena's `elab_binders` on
-//! `fun (x : T) => f x` and `fun x => f x`, over `T : Type`, `f : T → T`.
+//! Binders in the native elaborator (spec 027 FR30, FR31): slean-meta-arena's `elab_binders` on
+//! `fun (x : T) => f x`, `fun x => f x` and `(x : T) → T`, over `T : Type`, `f : T → T`.
 
 use slean_kernel::R;
 use slean_meta_arena::ctx::ReduceCtx;
@@ -308,5 +308,54 @@ fn a_fun_binder_whose_type_is_not_inferred_declines() {
         assert_eq!(chk.ctx.mctx().created_mark(), before);
         let t_c = konst(chk, "T");
         assert!(matches!(chk.st.expr_view(t_c), ExprView::Const(..)));
+    });
+}
+
+/// spec 027 FR31: `(x : T) → T` (and `∀ (x : T), T`) is the `forall` over the binder's local,
+/// its body elaborated as a type under it; the binder's `TermInfo` a binder's in its scope.
+#[test]
+fn a_forall_elaborates_its_body_as_a_type_under_its_local() {
+    with_host(|chk| {
+        let (x, t) = (
+            chk.st.mk_name_from_dotted("x"),
+            chk.st.mk_name_from_dotted("T"),
+        );
+        let term = ElabTerm::Forall {
+            binders: vec![FunBinder {
+                name: x,
+                ty: Box::new(ElabTerm::Const {
+                    name: t,
+                    levels: None,
+                    info_idx: 5,
+                }),
+                bi: BinderInfo::Default,
+                ref_idx: 0,
+            }],
+            body: Box::new(ElabTerm::Const {
+                name: t,
+                levels: None,
+                info_idx: 1,
+            }),
+            info_idx: 3,
+        };
+        let out = elab_term(chk, &term, None, true).expect("elaborates");
+        let t_c = konst(chk, "T");
+        assert_eq!(out.expr, chk.st.mk_pi(x, t_c, t_c, BinderInfo::Default));
+        assert_eq!(out.locals.len(), 1);
+        let xv = out.locals[0].fvar;
+        let infos: Vec<(u32, u32, ExprId, u32, bool)> = out
+            .infos
+            .iter()
+            .map(|r| (r.info_idx, r.parent, r.expr, r.scope, r.binder))
+            .collect();
+        assert_eq!(
+            infos,
+            vec![
+                (3, u32::MAX, out.expr, NO_SCOPE, false),
+                (5, 0, t_c, NO_SCOPE, false),
+                (0, 0, xv, 0, true),
+                (1, 0, t_c, 0, false),
+            ]
+        );
     });
 }
