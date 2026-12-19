@@ -175,6 +175,15 @@ pub trait ReduceCtx: Sized {
         Ok(())
     }
 
+    /// Called on entering a `whnf` / `whnf_core` frame (`depth` frames deep), matching Lean's
+    /// `withIncRecDepth` + `checkSystem "whnf"` in `whnfImp`.
+    fn whnf_enter(_chk: &mut Checker<'_, Self>, _depth: u32) -> R<()>
+    where
+        Self: Sized,
+    {
+        Ok(())
+    }
+
     /// Whether a reduction, type or definitional equality fact may be cached now: a context
     /// whose `let` variables' values have metavariables answers `false` once one was unfolded
     /// (what it reduced to depends on their assignments, which change).

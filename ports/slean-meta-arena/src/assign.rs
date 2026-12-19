@@ -765,6 +765,9 @@ fn elim_mvar_deps<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId], e: ExprI
         if chk.ctx.mctx().value(m).is_some() {
             continue;
         }
+        if chk.ctx.mctx().decl(m).is_none() {
+            C::decode_mvar(chk, m);
+        }
         let Some(d) = chk.ctx.mctx().decl(m).cloned() else {
             continue;
         };
@@ -813,7 +816,8 @@ fn elim_mvar_deps<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId], e: ExprI
         let mut app_args: Vec<ExprId> = Vec::new();
         for i in (0..revert_fvars.len()).rev() {
             let ld = &revert_decls[i];
-            match ld.value {
+            let dep_let = ld.value.filter(|_| !C::is_nondep_let(chk, revert_fvars[i]));
+            match dep_let {
                 Some(val) => {
                     if has_loose_bvar(chk, new_ty, 0) {
                         let ty = head_beta(chk, ld.ty);
@@ -849,7 +853,10 @@ fn elim_mvar_deps<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId], e: ExprI
             }
         }
         for (i, &x) in revert_fvars.iter().enumerate() {
-            if new_kind == crate::MVarKind::SyntheticOpaque || revert_decls[i].value.is_none() {
+            if new_kind == crate::MVarKind::SyntheticOpaque
+                || revert_decls[i].value.is_none()
+                || C::is_nondep_let(chk, x)
+            {
                 app_args.push(x);
             }
         }
