@@ -125,11 +125,19 @@ mod have_telescope;
 mod let_to_have;
 pub mod simproc;
 
+/// The heartbeats a step of the engine charges (each `checkSystem "simp"` point of a
+/// `simpLoop`, a `dsimp` visit or a congruence argument; a candidate theorem charges through the
+/// unifier's own steps): what the Obj port of Lean's `simp` allocates per step, about 90
+/// (`simp [Nat.add_comm]` on `a + b = b + a`: 2,400 heartbeats over 29 steps; on three
+/// variables, 6,600 over 67). Stock Lean allocates about four times as much.
+const STEP_HEARTBEATS: u64 = 90;
+
 /// Lean's side of a `simp` call: the context's simp theorems, unfolding sets, congruence
 /// theorems and simprocs, the state's records.
 pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
-    /// `checkSystem "simp"`: an interrupt, or the heartbeat budget.
-    fn simp_check_system(chk: &mut Checker<'_, Self>) -> R<()>;
+    /// `checkSystem "simp"`: an interrupt, or the heartbeat budget, once the step's `heartbeats`
+    /// are charged (the engine's steps allocate no Lean objects).
+    fn simp_check_system(chk: &mut Checker<'_, Self>, heartbeats: u64) -> R<()>;
 
     /// The number of `SimpTheorems` in the context's array (`ctx.simpTheorems`).
     fn simp_tree_count(chk: &mut Checker<'_, Self>) -> usize;
@@ -1329,7 +1337,7 @@ fn dsimp_visit<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -
         return Ok(r);
     }
     let r = with_inc_rec_depth(chk, s, |chk, s| {
-        C::simp_check_system(chk)?;
+        C::simp_check_system(chk, STEP_HEARTBEATS)?;
         match dsimp_pre(chk, s, e)? {
             DStep::Done(e2) => Ok(e2),
             DStep::Visit(e2) => dsimp_visit(chk, s, e2),
@@ -1616,7 +1624,7 @@ fn simp_loop<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
         if s.num_steps > s.cfg.max_steps {
             return decline("simp: maximum number of steps exceeded");
         }
-        C::simp_check_system(chk)?;
+        C::simp_check_system(chk, STEP_HEARTBEATS)?;
         s.num_steps += 1;
         match pre(chk, s, e)? {
             Step::Done(r) => Ok(cache_result(chk, s, e, r)),
@@ -2481,7 +2489,7 @@ fn visit_app<C: SimpHost>(
     if i == 0 {
         return simp(chk, s, f0);
     }
-    C::simp_check_system(chk)?;
+    C::simp_check_system(chk, STEP_HEARTBEATS)?;
     let i = i - 1;
     let ExprView::App(f, a) = chk.st.expr_view(e) else {
         unreachable!("an application")
@@ -3169,7 +3177,7 @@ fn rewrite<C: SimpHost>(
         }
     }
     for (thm, extra) in cands {
-        C::simp_check_system(chk)?;
+        C::simp_check_system(chk, 0)?;
         // A local hypothesis's origin is a new variable, in no erased set.
         if thm.proof.is_none() && C::simp_erased(chk, i, thm.origin) {
             continue;

@@ -514,7 +514,16 @@ impl slean_meta_arena::simp_arith::ArithHost for MetaCtx {
 }
 
 impl SimpHost for MetaCtx {
-    fn simp_check_system(_chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_kernel::R<()> {
+    fn simp_check_system(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        heartbeats: u64,
+    ) -> slean_kernel::R<()> {
+        // `checkSystem "simp"` (DIFFERENCES.md, Heartbeats): past the elaboration's limit the
+        // call is Meta's, whose run throws Lean's error (as the native `isDefEq` leaves it).
+        lean_obj::charge(heartbeats);
+        if chk.ctx.past_heartbeat_limit() {
+            return slean_meta_arena::decline("simp: maxHeartbeats");
+        }
         Ok(())
     }
 
@@ -1286,6 +1295,9 @@ fn shadow_at(
     // A leaky rollback is logged and counted by the run; Meta's answer stands. A constant the
     // run declined for is realized and the call runs again, as when promoting.
     let mut before = Some(before);
+    // The comparison's runs (and the realizations they ask for, which Meta's run made) are not
+    // Lean's: the heartbeats they take go back after them.
+    let heartbeats = slean_leanobj::abi::heartbeats();
     for _ in 0..REALIZE_TRIES {
         let b = before.take().unwrap_or_else(|| {
             let mut b = Before::of(sm);
@@ -1310,6 +1322,7 @@ fn shadow_at(
             _ => break,
         }
     }
+    slean_leanobj::abi::set_heartbeats(heartbeats);
     if let Some(redo) = redo {
         redo.apply();
     }
@@ -1386,9 +1399,17 @@ fn promote_at(
     // met it, and the call runs again.
     for _ in 0..REALIZE_TRIES {
         let before = Before::of(sm);
+        // A run that declines leaves no trace in Lean's state, its heartbeats included: Meta's
+        // run then counts as stock Lean's does.
+        let heartbeats = slean_leanobj::abi::heartbeats();
         match run(sm, e, before, Mode::Promote, entry) {
-            Ok(Ran::Answer(p)) => return Ok(p),
+            Ok(Ran::Answer(Some(p))) => return Ok(Some(p)),
+            Ok(Ran::Answer(None)) => {
+                slean_leanobj::abi::set_heartbeats(heartbeats);
+                return Ok(None);
+            }
             Ok(Ran::Realize(w)) => {
+                slean_leanobj::abi::set_heartbeats(heartbeats);
                 if !foreign::realize(sm, &w)? {
                     return Ok(None);
                 }
