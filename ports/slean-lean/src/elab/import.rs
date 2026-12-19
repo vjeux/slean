@@ -308,6 +308,10 @@ fn import_modules_kept_core(
                     release_packs();
                     return Ok(env);
                 }
+                // spec 044 FR26: a pinned base made for this import goes now, though it declined
+                if let Some(p) = &session_prefix {
+                    crate::env::session_base::release_pin(p);
+                }
                 "the kept import declined"
             } else if in_session {
                 "a session imports cold"

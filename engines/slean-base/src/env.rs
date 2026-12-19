@@ -290,7 +290,11 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "session-bases",
-        "How many imports a `lake build` worker running sessions keeps frozen as bases that later sessions take or extend instead of importing again (default 4; each is never freed; spec 044 FR17).",
+        "How many imports a `lake build` worker running sessions keeps frozen as bases that later sessions take or extend instead of importing again (default none: a server asks for some with `session_base::keep_bases`; each is never freed; spec 044 FR17).",
+    ),
+    e(
+        "session-pins",
+        "How many pinned bases (`prepare` requests' imports, spec 044 FR26) a process keeps at once, the oldest going first (default 16).",
     ),
     e(
         "session-base-min-modules",
