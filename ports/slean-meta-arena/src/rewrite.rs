@@ -49,23 +49,36 @@ enum Head {
     Pi,
 }
 
-/// `(e.toHeadIndex, e.headNumArgs)`; `None` at a bound variable (a `let` body's, which
-/// `toHeadIndexSlow` instantiates: declined).
+/// `(e.toHeadIndex, e.headNumArgs)` of a closed term. A `let` body's variable at the head is its
+/// value for the head index (`toHeadIndexSlow` instantiates the body), read in the context of the
+/// `let`s around it; `headNumArgs` stops there (its `go` does not instantiate). `None` at a loose
+/// bound variable.
 fn head_of<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> Option<(Head, u32)> {
     let mut n = 0;
+    let mut counting = true;
+    // The values of the `let`s whose bodies the walk entered, the outermost first.
+    let mut lets: Vec<ExprId> = Vec::new();
     loop {
         let h = match chk.st.expr_view(e) {
             ExprView::App(f, _) => {
-                n += 1;
+                n += counting as u32;
                 e = f;
                 continue;
             }
-            ExprView::Let(_, _, _, b, _) => {
+            ExprView::Let(_, _, v, b, _) => {
+                lets.push(v);
                 e = b;
                 continue;
             }
             ExprView::MData(_, x) => {
                 e = x;
+                continue;
+            }
+            ExprView::BVar(i) => {
+                let k = lets.len().checked_sub(1 + i as usize)?;
+                e = lets[k];
+                lets.truncate(k);
+                counting = false;
                 continue;
             }
             ExprView::Const(c, _) => Head::Const(c),
@@ -78,7 +91,6 @@ fn head_of<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) -> Option<(Head, u3
             ExprView::Sort(_) => Head::Sort,
             ExprView::Lam(..) => Head::Lam,
             ExprView::Pi(..) => Head::Pi,
-            ExprView::BVar(_) => return None,
         };
         return Some((h, n));
     }
@@ -127,7 +139,7 @@ impl Abstracter<'_> {
         match head_of(chk, e) {
             Some(h) if h == self.head => {}
             Some(_) => return self.visit_children(chk, e, offset),
-            None => return decline("kabstract: a head under a let body"),
+            None => return decline("kabstract: a loose bound variable at a head"),
         }
         self.candidates += 1;
         // Meta saves the context so that an instance outside `occs` leaves nothing assigned.
@@ -197,7 +209,7 @@ pub fn kabstract<C: ArenaCtx>(
         return Ok(chk.abstract_fvars(e, &[p]));
     }
     let Some(head) = head_of(chk, p) else {
-        return decline("kabstract: a pattern headed under a let body");
+        return decline("kabstract: a pattern headed by a loose bound variable");
     };
     let mut a = Abstracter {
         p,

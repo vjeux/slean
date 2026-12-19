@@ -65,6 +65,10 @@ A type class query whose metavariables are all the elaborator's current ones (`M
 
 `maxHeartbeats` counts are approximate. Allocations charge heartbeats as they do in stock Lean, and slean's own loops that allocate no Lean objects charge per step, so a runaway computation still hits its limit. The counts are not exactly stock Lean's, though: a command close to its limit can run out of heartbeats in one and not in the other. Raise `maxHeartbeats` for such a command. The replay memos of `whnf` and unification on terms with free variables (spec 027 FR12, FR13) charge a replayed call the heartbeats its recorded run took; under a limit they replay only while at least an eighth of it is left, so near the limit real work decides where it is hit. A candidate simp theorem that simp's exact rejection rules out before the unifier (spec 023) charges a fixed 4 heartbeats, not the allocations of the failed unification it skips.
 
+## `rw` reports a rewrite its engine declines
+
+`rw` and every other caller of `MVarId.rewrite` rewrite on slean's native meta engine, in one question per rewrite (spec 027 FR21); Lean's own steps are not kept beside it. Where the engine declines a rewrite, slean fails it with `Tactic `rewrite` failed: the native rewrite declined: <why>`, where stock Lean rewrites. No such rewrite is known: every rewrite in Lean's library (Init, Std) and in the Mathlib modules slean is measured on is answered natively.
+
 ## `bv_decide` proofs past 32-bit sizes
 
 `bv_decide`'s proof check (`Std.Tactic.BVDecide.Reflect.verifyBVExpr`, `verifyCert` and `LRAT.check`) rejects what slean-sat's flat buffers cannot hold: an expression with a width, length, count or variable index past 2^32, an LRAT problem with an atom beyond 2^31 − 2, or 2^32 clauses, words or RAT hint groups. Stock Lean tries such an input, building a node per bit or an assignment per atom, and needs tens of GiB of memory for it. Every other input gets stock Lean's verdict (spec 028 FR3).
