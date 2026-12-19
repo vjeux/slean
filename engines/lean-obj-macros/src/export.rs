@@ -1462,10 +1462,25 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
     // interpreter's evaluation of its IR (or its boxed literal), stored into the Rust static, each
     // exported constant forced through its `#[lean_export]`, and each init entry's function run
     // in order.
-    let steps_body = |steps: &[InitStep]| -> syn::Result<Tokens> {
+    // spec 002 FR5: each list of the schedule is a table of steps (`slean_leanobj::port::Step`),
+    // which one function runs: no code per step.
+    let store_of = |g: &Ident, scalar: Option<&CTy>| -> Tokens {
+        let v = match scalar {
+            None | Some(CTy::O) => quote!(Obj),
+            Some(CTy::U8) => quote!(U8),
+            Some(CTy::U16) => quote!(U16),
+            Some(CTy::U32) => quote!(U32),
+            Some(CTy::U64) => quote!(U64),
+            Some(CTy::Usize) => quote!(Usize),
+            Some(CTy::F32) => quote!(F32),
+            Some(CTy::F64) => quote!(F64),
+        };
+        quote!(::slean_leanobj::port::Store::#v(&raw mut #g))
+    };
+    let mut forcers: Vec<Ident> = Vec::new();
+    let mut has_builtin = false;
+    let mut steps_table = |steps: &[InitStep]| -> syn::Result<Tokens> {
         let mut out = Tokens::new();
-        // Each builtin step's ordinal among the declaration's steps of its kind (spec 002
-        // FR19: a declaration Lean registers under several keys has one Declare step per key).
         let mut seen: std::collections::HashMap<(String, String), u32> =
             std::collections::HashMap::new();
         for s in steps {
@@ -1476,43 +1491,14 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                     scalar,
                 } => {
                     let sym_s = sym.to_string();
-                    let store = global.as_ref().map(|g| match scalar {
-                        None => quote! {
-                            let v = lean_io_result_get_value(res);
-                            lean_mark_persistent(v);
-                            #g = v;
-                        },
-                        Some(c) => {
-                            let t = c.tokens();
-                            let unbox = match c {
-                                CTy::U64 => quote!(lean_unbox_uint64(b)),
-                                CTy::Usize => quote!(lean_unbox_usize(b)),
-                                CTy::F64 => quote!(lean_unbox_float(b)),
-                                CTy::F32 => quote!(lean_unbox_float32(b)),
-                                _ => quote!(lean_unbox(b) as #t),
-                            };
-                            quote! {
-                                let b = lean_io_result_get_value(res);
-                                let v: #t = #unbox;
-                                #g = v;
-                            }
-                        }
-                    });
-                    quote! {
-                        {
-                            type F = unsafe extern "C" fn() -> O;
-                            // The init entry's function (no arguments), by its C symbol: its
-                            // port's `#[lean_export]` entry.
-                            let res = ::slean_leanobj::port::resolve::<F>(#sym_s)();
-                            if lean_io_result_is_error(res) {
-                                return Some(res);
-                            }
-                            #store
-                            lean_dec_ref(res);
-                        }
-                    }
+                    let store = match global {
+                        Some(g) => store_of(g, scalar.as_ref()),
+                        None => quote!(::slean_leanobj::port::Store::None),
+                    };
+                    quote!(::slean_leanobj::port::Step::Init { sym: #sym_s, store: #store },)
                 }
                 InitStep::Builtin { sym, decl, kind } => {
+                    has_builtin = true;
                     let sym_s = sym.to_string();
                     let ord = {
                         let n = seen.entry((decl.value(), kind.to_string())).or_insert(0);
@@ -1520,91 +1506,62 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                         *n - 1
                     };
                     quote! {
-                        match ::lean_obj::builtin::find_key(
-                            {
-                                const K: u64 = ::lean_obj::builtin::key(
-                                    MODULE,
-                                    #decl,
-                                    ::lean_obj::builtin::BuiltinKind::#kind,
-                                    #ord,
-                                );
-                                K
-                            },
-                            MODULE,
-                            #decl,
-                            ::lean_obj::builtin::BuiltinKind::#kind,
-                            #ord,
-                        ) {
-                            Some(e) => {
-                                if let Err(err) = ::slean_lean::core::rt::builtin::run(e) {
-                                    return Some(lean_io_result_mk_error(::lean_obj::ffi::into_raw(err)));
-                                }
-                            }
-                            None => {
-                                type F = unsafe extern "C" fn() -> O;
-                                let res = ::slean_leanobj::port::resolve::<F>(#sym_s)();
-                                if lean_io_result_is_error(res) {
-                                    return Some(res);
-                                }
-                                lean_dec_ref(res);
-                            }
-                        }
+                        ::slean_leanobj::port::Step::Builtin {
+                            sym: #sym_s,
+                            decl: #decl,
+                            kind: ::lean_obj::builtin::BuiltinKind::#kind,
+                            ordinal: #ord,
+                            key: ::lean_obj::builtin::key(
+                                MODULE,
+                                #decl,
+                                ::lean_obj::builtin::BuiltinKind::#kind,
+                                #ord,
+                            ),
+                        },
                     }
                 }
                 InitStep::Exported { sym } => {
-                    // The constant's forcer, which its `#[lean_export]` defines under this name.
                     let forcer = format_ident!("slean_force_{}", sym);
-                    quote! {
-                        {
-                            unsafe extern "C" {
-                                fn #forcer();
-                            }
-                            // SAFETY: the forcer takes nothing and returns nothing (its constant's
-                            // expansion, lean-obj-macros' `expand_constant`).
-                            unsafe { #forcer() };
-                        }
+                    if !forcers.contains(&forcer) {
+                        forcers.push(forcer.clone());
                     }
+                    quote!(::slean_leanobj::port::Step::Exported(#forcer),)
                 }
                 InitStep::Constant {
                     sym,
                     boxed: Some((c, n)),
                     ..
                 } => {
-                    let t = c.tokens();
+                    let (v, t) = match c {
+                        CTy::U8 => (quote!(U8), quote!(u8)),
+                        CTy::U16 => (quote!(U16), quote!(u16)),
+                        CTy::U32 => (quote!(U32), quote!(u32)),
+                        CTy::U64 => (quote!(U64), quote!(u64)),
+                        CTy::Usize => (quote!(Usize), quote!(usize)),
+                        CTy::F32 => (quote!(F32), quote!(f32)),
+                        CTy::F64 => (quote!(F64), quote!(f64)),
+                        CTy::O => {
+                            return Err(syn::Error::new(
+                                sym.span(),
+                                "a boxed constant's literal is of a scalar type",
+                            ));
+                        }
+                    };
                     quote! {
-                        let v = ::lean_obj::ffi::into_raw(
-                            <#t as ::lean_obj::ffi::IntoBoxed>::into_boxed(#n as #t),
-                        );
-                        lean_mark_persistent(v);
-                        #sym = v;
+                        ::slean_leanobj::port::Step::Boxed {
+                            global: &raw mut #sym,
+                            value: ::slean_leanobj::port::Lit::#v(#n as #t),
+                        },
                     }
                 }
                 InitStep::Constant {
-                    sym,
-                    decl,
-                    scalar: Some(c),
-                    ..
+                    sym, decl, scalar, ..
                 } => {
-                    let t = c.tokens();
-                    let value = match c {
-                        CTy::F64 => quote!(f64::from_bits(bits)),
-                        CTy::F32 => quote!(f32::from_bits(bits as u32)),
-                        _ => quote!(bits as #t),
-                    };
-                    quote! {
-                        let bits = ::slean_leanobj::port::eval_constant_bits(MODULE, #decl);
-                        let v: #t = #value;
-                        #sym = v;
-                    }
+                    let store = store_of(sym, scalar.as_ref());
+                    quote!(::slean_leanobj::port::Step::Constant { decl: #decl, store: #store },)
                 }
-                InitStep::Constant { sym, decl, .. } => quote! {
-                    let v = ::slean_leanobj::port::eval_constant(MODULE, #decl);
-                    lean_mark_persistent(v);
-                    #sym = v;
-                },
             });
         }
-        out.extend(quote!(None));
         Ok(out)
     };
     let (rs, ms) = &m.init_steps;
@@ -1619,8 +1576,15 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
         })
         .collect();
     exported.sort();
-    let rt_steps = steps_body(rs)?;
-    let ms_steps = steps_body(ms)?;
+    let rt_steps = steps_table(rs)?;
+    let ms_steps = steps_table(ms)?;
+    let builtin_run = if has_builtin {
+        quote!(Some(
+            ::slean_lean::core::rt::builtin::run as ::slean_leanobj::port::BuiltinRun
+        ))
+    } else {
+        quote!(None)
+    };
     Ok(quote! {
         #[doc = concat!("`", #name, "`.")]
         pub mod #ident {
@@ -1646,14 +1610,20 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                 runtime: |builtin| unsafe {
                     // spec 002 FR5: the constants whose `#[lean_export]` defines their global.
                     ::lean_obj::lean_export::store_module_constants(MODULE, &[#(#exported),*]);
-                    let __r: Option<O> = { #rt_steps };
-                    __r
+                    ::slean_leanobj::port::run_steps(MODULE, __RUNTIME_STEPS, #builtin_run)
                 };
                 meta: |builtin| unsafe {
-                    let __r: Option<O> = { #ms_steps };
-                    __r
+                    ::slean_leanobj::port::run_steps(MODULE, __META_STEPS, #builtin_run)
                 };
             }
+
+            unsafe extern "C" {
+                #(fn #forcers();)*
+            }
+            /// The runtime initializer's steps (spec 002 FR5), in order.
+            static __RUNTIME_STEPS: &[::slean_leanobj::port::Step] = &[#rt_steps];
+            /// The meta initializer's steps, in order.
+            static __META_STEPS: &[::slean_leanobj::port::Step] = &[#ms_steps];
 
             /// The module's ports' Rust entries for `import!` sites (spec 016): none, as the
             /// module's ports are their functions' `#[lean_export]` attributes (spec 016).
@@ -1876,6 +1846,50 @@ mod tests {
                 syn::parse_str::<Module>(&module(item)).is_err(),
                 "refused: {item}"
             );
+        }
+    }
+
+    /// spec 002 FR5: a module's initializers run its steps from static tables (`Step`), in the
+    /// schedule's order, with no code per step: an init entry and a builtin's fallback are
+    /// resolved by `run_steps`, an exported constant's forcer is a pointer in the table.
+    #[test]
+    fn a_modules_steps_are_a_table() {
+        let m: Module = syn::parse_str(
+            r#"module lean_m = "Lean.M";
+            initializers runtime_initialize_Lean_M, meta_initialize_Lean_M, initialize_Lean_M;
+            imports [];
+            phases runtime [] meta [];
+            globals [l_Lean_M_g, l_Lean_M_c];
+            scalar_globals [l_Lean_M_s: u8];
+            init_steps runtime [
+                init l_Lean_M_init -> l_Lean_M_g,
+                init l_Lean_M_sinit -> l_Lean_M_s u8,
+                builtin l_Lean_M_reg "Lean.M.e" Declare,
+                builtin l_Lean_M_reg2 "Lean.M.e" Declare,
+                exported l_Lean_M_x,
+                constant l_Lean_M_c "Lean.M.c"
+            ] meta [exported l_Lean_M_x];"#,
+        )
+        .expect("a module");
+        let s = expand_module(&m).expect("expands").to_string();
+        for present in [
+            "static __RUNTIME_STEPS",
+            "static __META_STEPS",
+            "Step :: Init { sym : \"l_Lean_M_init\" , store : :: slean_leanobj :: port :: Store :: Obj (& raw mut l_Lean_M_g) }",
+            "Store :: U8 (& raw mut l_Lean_M_s)",
+            "ordinal : 0u32",
+            "ordinal : 1u32",
+            "Step :: Exported (slean_force_l_Lean_M_x)",
+            "Step :: Constant { decl : \"Lean.M.c\"",
+            "run_steps (MODULE , __RUNTIME_STEPS",
+            "core :: rt :: builtin :: run",
+        ] {
+            assert!(s.contains(present), "{present}: {s}");
+        }
+        // One forcer declaration, though both lists force it; no step's code.
+        assert_eq!(s.matches("fn slean_force_l_Lean_M_x").count(), 1, "{s}");
+        for absent in ["resolve ::", "find_key", "lean_io_result_is_error"] {
+            assert!(!s.contains(absent), "{absent}: {s}");
         }
     }
 
