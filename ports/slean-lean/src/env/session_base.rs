@@ -33,7 +33,7 @@ type IoError = lean_types::init::system::io_error::Error;
 struct Base {
     key: u64,
     env: lean_obj::Shared<LeanEnvironment>,
-    files: Vec<(Box<[u8]>, Option<slean_olean::archive::FileId>)>,
+    files: Vec<Option<slean_olean::archive::FileId>>,
     registry: u64,
     /// The cells its slots held when it was made, and those of the bases it extends ([`facts`]).
     cells: Vec<usize>,
@@ -187,11 +187,7 @@ pub(crate) fn start_for(
                 .iter()
                 .zip(imports.iter())
                 .all(|(a, b)| same_import(a, b));
-        let fresh = || {
-            b.files
-                .iter()
-                .all(|(p, id)| id.is_some() && crate::elab::import::file_identity(p) == *id)
-        };
+        let fresh = || crate::elab::import::stale_file(b.env.get(), &b.files).is_none();
         (begins && fresh()).then(|| start.clone())
     })
 }
@@ -770,20 +766,12 @@ pub fn take(
         let Some(k) = bases.iter().position(|b| b.key == key && !b.stubbed) else {
             return Ok(None);
         };
-        let stale = bases[k]
-            .files
-            .iter()
-            .find(|(p, id)| !(id.is_some() && crate::elab::import::file_identity(p) == *id));
-        if let Some((p, id)) = stale {
+        let stale = crate::elab::import::stale_file(bases[k].env.get(), &bases[k].files);
+        if let Some((p, had_id)) = stale {
             slean_base::logln!(
                 "env-loader",
-                "base stale: {} ({})",
-                String::from_utf8_lossy(p),
-                if id.is_some() {
-                    "changed"
-                } else {
-                    "no identity"
-                }
+                "base stale: {p} ({})",
+                if had_id { "changed" } else { "no identity" }
             );
             // The process keeps its objects (persistent); a later import of the new files can
             // be a base again.

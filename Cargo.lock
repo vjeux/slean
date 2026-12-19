@@ -1375,6 +1375,7 @@ dependencies = [
  "slean-term",
  "smallvec",
  "windows-sys 0.61.2",
+ "xxhash-rust",
  "zstd",
 ]
 

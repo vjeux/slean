@@ -132,7 +132,8 @@ pub fn set_identity(identity: fn(&str) -> Option<FileId>) {
 /// unchanged file with the same dependencies share: its file, what the file was, the dependency
 /// regions it was read with (their addresses, in order), what it loaded, and how many reads hold it.
 struct SharedRegion {
-    path: Box<[u8]>,
+    /// Its file's path ([`slean_olean::archive::path_key`]).
+    path: u128,
     source: Source,
     deps: Vec<usize>,
     /// What it loaded: its root's and bytes' addresses, size, base address and whether mapped.
@@ -148,7 +149,7 @@ struct SharedRegion {
 #[derive(Default)]
 struct SharedRegions {
     by_buffer: rustc_hash::FxHashMap<usize, SharedRegion>,
-    latest: rustc_hash::FxHashMap<Box<[u8]>, usize>,
+    latest: rustc_hash::FxHashMap<u128, usize>,
 }
 
 fn shared() -> &'static std::sync::Mutex<SharedRegions> {
@@ -176,7 +177,8 @@ pub fn share_regions() {
 /// `deps` are the regions it was read with, in order: held once more, nothing mapped, read,
 /// validated or fixed up again (a second fixup of the bytes the first one fixed would corrupt them).
 fn shared_read(path: &str, deps: &[RegionView]) -> Option<Loaded> {
-    let &buffer = shared().lock().unwrap().latest.get(path.as_bytes())?;
+    let key = slean_olean::archive::path_key(path.as_bytes());
+    let &buffer = shared().lock().unwrap().latest.get(&key)?;
     // what the file is now, outside the lock (a `stat`, or the archive's lookup)
     let now = source_of(path)?;
     let mut t = shared().lock().unwrap();
@@ -185,7 +187,7 @@ fn shared_read(path: &str, deps: &[RegionView]) -> Option<Loaded> {
         r.deps.len() == deps.len() && r.deps.iter().zip(deps).all(|(a, d)| *a == d.begin);
     // the same file: between the two locks the region may have been released and its address
     // reused by another file's (a hard link, or two paths into one archive, share a source)
-    if r.path.as_ref() != path.as_bytes() || r.source != now || !same_deps {
+    if r.path != key || r.source != now || !same_deps {
         return None;
     }
     r.refs += 1;
@@ -202,7 +204,7 @@ fn shared_read(path: &str, deps: &[RegionView]) -> Option<Loaded> {
     identities()
         .lock()
         .unwrap()
-        .insert(path.as_bytes().into(), id);
+        .insert(slean_olean::archive::path_key(path.as_bytes()), id);
     Some(loaded)
 }
 
@@ -219,8 +221,8 @@ fn shared_note(path: &str, source: Source, deps: &[RegionView], loaded: &Loaded)
         return;
     }
     let mut t = shared().lock().unwrap();
-    let key: Box<[u8]> = path.as_bytes().into();
-    t.latest.insert(key.clone(), loaded.buffer as usize);
+    let key = slean_olean::archive::path_key(path.as_bytes());
+    t.latest.insert(key, loaded.buffer as usize);
     t.by_buffer.insert(
         loaded.buffer as usize,
         SharedRegion {
@@ -375,10 +377,10 @@ pub unsafe fn read_file_with(
                 return Err(format!("failed to stat file '{path}': {}", strerror()));
             }
             let file_id = Some(FileId::of_stat(&st));
-            identities()
-                .lock()
-                .unwrap()
-                .insert(path.as_bytes().into(), file_id.unwrap());
+            identities().lock().unwrap().insert(
+                slean_olean::archive::path_key(path.as_bytes()),
+                file_id.unwrap(),
+            );
             let size = st.st_size as usize;
             // The header, and the 16 bytes after it (a version 3 or 4 region's data length, the root
             // slot): read from the file, not through the mapping, so that loading a region touches none
@@ -429,10 +431,10 @@ pub unsafe fn read_file_with(
                 .metadata()
                 .map_err(|e| format!("failed to stat file '{path}': {e}"))?;
             let file_id = Some(FileId::of_metadata(&meta));
-            identities()
-                .lock()
-                .unwrap()
-                .insert(path.as_bytes().into(), file_id.unwrap());
+            identities().lock().unwrap().insert(
+                slean_olean::archive::path_key(path.as_bytes()),
+                file_id.unwrap(),
+            );
             let size = meta.len() as usize;
             let mut header = [0u8; HEADER_SIZE];
             let mut n = 0usize;
@@ -541,19 +543,21 @@ pub unsafe fn read_bytes_with(
 
 /// The identities of the region files read so far (slean-olean's record, which an import's module
 /// summaries are keyed by too).
-fn identities() -> &'static std::sync::Mutex<rustc_hash::FxHashMap<Box<[u8]>, FileId>> {
+fn identities() -> &'static std::sync::Mutex<rustc_hash::FxHashMap<u128, FileId>> {
     slean_olean::archive::read_identities()
 }
 
 /// The identity of the region file `path` when it was read, if it was.
 pub fn read_identity(path: &str) -> Option<FileId> {
-    identities().lock().unwrap().get(path.as_bytes()).copied()
+    slean_olean::archive::read_identity(path.as_bytes())
 }
 
 /// [`read_identity`] of each path, under one lock.
 pub fn read_identities<'a>(paths: impl Iterator<Item = &'a [u8]>) -> Vec<Option<FileId>> {
     let ids = identities().lock().unwrap();
-    paths.map(|p| ids.get(p).copied()).collect()
+    paths
+        .map(|p| ids.get(&slean_olean::archive::path_key(p)).copied())
+        .collect()
 }
 
 /// A region from an archive (see [`crate::archive`]), mapped at its base address: the header
@@ -588,7 +592,7 @@ unsafe fn from_archive(
         identities()
             .lock()
             .unwrap()
-            .insert(path.as_bytes().into(), e.source);
+            .insert(slean_olean::archive::path_key(path.as_bytes()), e.source);
         crate::archive::note_hit();
         let version = header[5];
         Some(finish(
