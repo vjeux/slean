@@ -674,6 +674,8 @@ pub(crate) struct Vk<
     /// ([`Vk::cases_jump`]), and whether a recursor's rule selects its minor premise.
     cases_shapes: FxHashMap<NameId, Option<CasesShape>>,
     rule_selects: FxHashMap<(NameId, u32), bool>,
+    /// The argument a definition's value cases on, by name ([`Vk::case_major`]).
+    case_majors: FxHashMap<NameId, Option<u32>>,
     /// Rules derived for hot definitions ([`derive`]).
     derived: derive::Derived,
     sub_level: FxHashMap<(u32, LevelId), LevelId>,
@@ -1054,6 +1056,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             rec_majors: FxHashMap::default(),
             cases_shapes: FxHashMap::default(),
             rule_selects: FxHashMap::default(),
+            case_majors: FxHashMap::default(),
             rec_rules: FxHashMap::default(),
             derived: Default::default(),
             sub_level: FxHashMap::default(),
@@ -1228,6 +1231,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.rec_rules.clear();
         self.cases_shapes.clear();
         self.rule_selects.clear();
+        self.case_majors.clear();
         self.derived.clear();
         if !keep_levels {
             self.sub_level.clear();
@@ -1306,6 +1310,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         map(&mut self.rec_rules, entries);
         map(&mut self.cases_shapes, entries);
         map(&mut self.rule_selects, entries);
+        map(&mut self.case_majors, entries);
         map(&mut self.loaded, entries);
         map(&mut self.support_local, entries);
         map(&mut self.wide_index, entries);
@@ -1410,7 +1415,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             + map(&self.rec_majors)
             + map(&self.rec_rules)
             + map(&self.cases_shapes)
-            + map(&self.rule_selects);
+            + map(&self.rule_selects)
+            + map(&self.case_majors);
         [values, envs, overlay, caches]
     }
 
@@ -1475,7 +1481,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 map(&self.rec_majors)
                     + map(&self.rec_rules)
                     + map(&self.cases_shapes)
-                    + map(&self.rule_selects),
+                    + map(&self.rule_selects)
+                    + map(&self.case_majors),
             ),
         ];
         all.sort_by_key(|&(_, b)| std::cmp::Reverse(b));

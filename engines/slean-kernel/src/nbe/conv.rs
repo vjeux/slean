@@ -113,6 +113,11 @@ fn pair(a: V, b: V) -> (u32, u32) {
 /// opaque constant before unfolding them.
 const ABBREV_PROBE: u64 = 1024;
 
+/// The definitions [`Vk::case_major`] looks through to the recursor a value cases with (a
+/// definition whose value applies a matcher, whose value applies `casesOn`, whose value applies
+/// the recursor), at most.
+const CASE_DEPTH: u32 = 3;
+
 /// Steps of Lean's lazy delta reduction replayed for its refusals, at most (spec 014 FR42).
 const REPLAY_STEPS: u32 = 32;
 
@@ -324,7 +329,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             && self.levels_equiv(la, lb)
         {
             let key = pair(t, s);
-            if !self.deq_fail.contains_key(&key) {
+            if !self.deq_fail.contains_key(&key) && !self.cases_alike(t, s)? {
                 let budget = match h {
                     ReducibilityHints::Regular(_) => EARLY_PROBE,
                     _ => ABBREV_PROBE,
@@ -727,7 +732,10 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     {
                         let regular = matches!(ht, ReducibilityHints::Regular(_));
                         let key = pair(*t_n, *s_n);
-                        if regular && !self.deq_fail.contains_key(&key) {
+                        if regular
+                            && !self.deq_fail.contains_key(&key)
+                            && !self.cases_alike(*t_n, *s_n)?
+                        {
                             // On a budget when the head is shallow (`EARLY_PROBE`; spec 014 FR38):
                             // a failing comparison of the arguments may cost what unfolding both
                             // sides does not (`Equiv.trans (dG * dG) dG =?= Equiv.trans dG (dG *
@@ -781,6 +789,113 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             Some(false) => Status::Diff,
             None => Status::Continue,
         })
+    }
+
+    /// spec 014 FR47: whether `t` and `s`, applications of one definition whose value cases on an
+    /// argument ([`Vk::case_major`]), take the same branch: that argument is the same constructor
+    /// application or literal on both sides, or reduces (within [`ABBREV_PROBE`] steps) to an
+    /// application of the same constructor on both. Unfolding both sides then lands on the same
+    /// branch, which reads only some of the other arguments, while comparing every argument
+    /// first may compare what neither side reads (`false && x =?= false && y` compared `x` with
+    /// `y`, two 600-element array computations, before taking the branch `false` of both: the
+    /// Lean Kernel Arena's `perf/short-circuit-and`).
+    fn cases_alike(&mut self, t: V, s: V) -> R<bool> {
+        let Some((c, _, k)) = self.const_head(t) else {
+            return Ok(false);
+        };
+        let Some(j) = self.case_major(c)? else {
+            return Ok(false);
+        };
+        if j >= k || self.head(s).1 != k {
+            return Ok(false);
+        }
+        let (a, b) = (self.arg(t, j), self.arg(s, j));
+        if a == b {
+            return Ok(self.ctor_of(a).is_some());
+        }
+        let (Some(a), Some(b)) = (
+            self.probe(ABBREV_PROBE, |k| k.whnf(a))?,
+            self.probe(ABBREV_PROBE, |k| k.whnf(b))?,
+        ) else {
+            return Ok(false);
+        };
+        Ok(match (self.ctor_of(a), self.ctor_of(b)) {
+            (Some(x), Some(y)) => x == y,
+            _ => false,
+        })
+    }
+
+    /// The constructor `v` applies: a constructor application's, `Nat.zero` or `Nat.succ` for a
+    /// `Nat` literal (of the built-in `Nat`, spec 014 FR20), `String.mk`'s name's stand-in
+    /// `NameId::ANONYMOUS` for a string literal.
+    fn ctor_of(&mut self, v: V) -> Option<NameId> {
+        match self.node(v).tag {
+            Tag::Nat | Tag::NatBig if self.builtins().nat => Some(if self.is_nat_zero(v) {
+                self.names.nat_zero
+            } else {
+                self.names.nat_succ
+            }),
+            Tag::Str => Some(NameId::ANONYMOUS),
+            _ => {
+                let (c, _, _) = self.const_head(v)?;
+                matches!(self.decl(c), Some(ConstantInfo::Ctor(_))).then_some(c)
+            }
+        }
+    }
+
+    /// spec 014 FR47: the argument definition `c`'s value cases on: the value is `fun x₁ … xₙ =>
+    /// r a₁ … aₘ` for a recursor `r` whose major premise is one of the `xᵢ`, or for a definition
+    /// `r` that cases on its argument `aⱼ`, one of the `xᵢ` (a matcher), at most [`CASE_DEPTH`]
+    /// definitions deep; once a session.
+    fn case_major(&mut self, c: NameId) -> R<Option<u32>> {
+        if let Some(&m) = self.case_majors.get(&c) {
+            return Ok(m);
+        }
+        let m = self.case_major_in(c, CASE_DEPTH)?;
+        self.case_majors.insert(c, m);
+        Ok(m)
+    }
+
+    fn case_major_in(&mut self, c: NameId, depth: u32) -> R<Option<u32>> {
+        self.ensure_const(c)?;
+        let Some(ConstantInfo::Defn(d)) = self.decl(c) else {
+            return Ok(None);
+        };
+        let mut e = if L::LOADS {
+            self.def_value(c, d.value)?
+        } else {
+            d.value
+        };
+        let mut arity = 0u32;
+        while let ExprView::Lam(_, _, b, _) = self.ex(e).view() {
+            arity += 1;
+            e = b;
+        }
+        let mut args: smallvec::SmallVec<[ExprId; 8]> = smallvec::SmallVec::new();
+        while let ExprView::App(f, a) = self.ex(e).view() {
+            args.push(a);
+            e = f;
+        }
+        args.reverse();
+        let ExprView::Const(h, _) = self.ex(e).view() else {
+            return Ok(None);
+        };
+        self.ensure_const(h)?;
+        let at = match self.decl(h) {
+            Some(ConstantInfo::Rec(r)) => {
+                Some((r.num_params + r.num_motives + r.num_minors + r.num_indices) as usize)
+            }
+            Some(ConstantInfo::Defn(_)) if depth > 0 => {
+                self.case_major_in(h, depth - 1)?.map(|j| j as usize)
+            }
+            _ => None,
+        };
+        Ok(
+            match at.and_then(|j| args.get(j)).map(|&a| self.ex(a).view()) {
+                Some(ExprView::BVar(i)) if i < arity => Some(arity - 1 - i),
+                _ => None,
+            },
+        )
     }
 
     /// spec 014 FR42: Lean's kernel evaluates a closed built-in `Nat` operation at the top of each

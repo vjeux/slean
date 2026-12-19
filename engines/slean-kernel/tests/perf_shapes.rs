@@ -11,6 +11,16 @@
 //! compressed with zstd: `[slowA, 1].sum = slowA + (1 + 0)`, `[slowB, 0].sum = slowB + 0` and
 //! `[2, slowC, 1].sum = 2 + (slowC + (1 + 0))`, all by `rfl`, where the comparisons need only
 //! unfolding and evaluating `g 60 _` never ends.
+//!
+//! `cases-alike.ndjson.zst` is lean4export's output (Lean v4.36.0), compressed with zstd, of
+//! `alike_1` and `alike_2` in
+//!
+//! ```lean
+//! def costly (n : Nat) : Bool := n == n + 0
+//! theorem alike_1 (p q : Nat) : (false && costly p) = (false && (p == q)) := rfl
+//! theorem alike_2 (p q : Nat) :
+//!     ((false && costly p) && (q == p)) = ((false && (p == q)) && costly q) := rfl
+//! ```
 
 use slean_kernel::nbe::check_export_nbe;
 use slean_kernel::{CheckOptions, Failure};
@@ -19,6 +29,7 @@ use std::time::Duration;
 
 const LET_FOLD: &[u8] = include_bytes!("data/let-fold.ndjson.zst");
 const UNFOLD_BEFORE_LITERAL: &[u8] = include_bytes!("data/unfold-before-literal.ndjson.zst");
+const CASES_ALIKE: &[u8] = include_bytes!("data/cases-alike.ndjson.zst");
 
 /// The evaluation-based kernel's verdict on `text`, which must come within `limit`.
 fn verdict(text: Vec<u8>, limit: Duration) -> Result<(), slean_kernel::CheckError> {
@@ -131,6 +142,57 @@ fn a_replay_for_lean_s_refusals_spends_no_probe_s_budget() {
     let text = zstd::decode_all(UNFOLD_BEFORE_LITERAL).expect("decompress the export");
     let r = verdict(text, Duration::from_secs(60));
     assert!(r.is_ok(), "{r:?}");
+}
+
+/// spec 014 FR47: two applications of `Bool.and`, which cases on its first argument, whose first
+/// arguments are `false` (`alike_1`), or reduce to it (`alike_2`), are unfolded to that branch
+/// before their arguments are compared: neither theorem unfolds `costly`, which comparing the
+/// second arguments, `costly p` with `p == q`, did.
+#[test]
+fn a_shared_branch_is_taken_before_the_arguments_are_compared() {
+    use slean_term::Terms;
+    use slean_term::decl::ExportDecl;
+    let text = zstd::decode_all(CASES_ALIKE).expect("decompress the export");
+    std::thread::Builder::new()
+        .stack_size(512 << 20)
+        .spawn(move || {
+            let ex = slean_olean::ndjson::read_bytes(&text, 1).expect("read the export");
+            let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
+            let holding = slean_kernel::Loading::new(slean_kernel::NoLoader);
+            let mut w = slean_kernel::nbe::Worker::<false>::with_loader(
+                &ex.store,
+                &env,
+                slean_kernel::nbe::Buffers::new(),
+                &holding,
+            );
+            w.set_stack_room(512 << 20);
+            let mut counted = 0;
+            for k in 0..ex.decls.len() {
+                let name = match &ex.decls[k] {
+                    ExportDecl::Constant(c) => ex.store.name_to_string(c.name()),
+                    _ => String::new(),
+                };
+                let count = name.starts_with("alike_");
+                if count {
+                    w.count_unfolds();
+                }
+                w.check(&ex.decls, k)
+                    .unwrap_or_else(|e| panic!("{name}: {e:?}"));
+                if count {
+                    counted += 1;
+                    for (counts, st) in w.take_unfolds() {
+                        for (c, n) in counts {
+                            let c = st.name_to_string(c);
+                            assert_ne!(c, "costly", "{name} unfolds costly {n} times");
+                        }
+                    }
+                }
+            }
+            assert_eq!(counted, 2, "both theorems are checked");
+        })
+        .expect("spawn")
+        .join()
+        .expect("the check thread");
 }
 
 /// spec 014 FR15: a check takes at most its step budget and stops when cancelled (both polled
