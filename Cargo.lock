@@ -1511,7 +1511,6 @@ dependencies = [
  "lean-types",
  "rustc-hash",
  "slean-base",
- "slean-db",
  "slean-rt",
  "xxhash-rust",
 ]

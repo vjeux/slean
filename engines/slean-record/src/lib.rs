@@ -1716,25 +1716,20 @@ mod tests {
     use std::cell::RefCell;
     use std::collections::HashMap;
 
-    /// spec 031 FR96: a keyed read or write names a declaration by the database's fingerprint of
-    /// its name, the one slean-leanobj's raw `name_fp` and every other recorder use (`keyed`'s
-    /// `name_fp` gives these components from a lean-types `Name`).
+    /// spec 031 FR96: a keyed read or write names a declaration by the fingerprint of its name
+    /// (128-bit BLAKE3, node by node: `N\0` for the anonymous name, then each component over its
+    /// parent's fingerprint), the one slean-leanobj's raw `name_fp` and every other recorder use
+    /// (`keyed`'s `name_fp` gives these components from a lean-types `Name`). The expected values
+    /// are the ones slean-db's `fp` gave before slean-db went (spec 017 DEC-9).
     #[test]
     fn name_keys_are_the_databases() {
-        use slean_db::fp;
-        assert_eq!(name_parts_fp(&[]), fp::name_anonymous());
+        assert_eq!(name_parts_fp(&[]), 0xe3b634cc051117c85676be6f5488298a);
         let n = [NamePart::Str(b"Lean"), NamePart::Str(b"Environment")];
-        assert_eq!(name_parts_fp(&n), fp::name_dotted("Lean.Environment"));
+        assert_eq!(name_parts_fp(&n), 0xf18a98ae961590c7b10c644e497b3569);
         let u = [NamePart::Str(b"Mathlib"), NamePart::Str("αβ.γ".as_bytes())];
-        assert_eq!(
-            name_parts_fp(&u),
-            fp::name_str(fp::name_str(fp::name_anonymous(), "Mathlib"), "αβ.γ")
-        );
+        assert_eq!(name_parts_fp(&u), 0x97f6f5d91f4cb09f514e1d0e55734b85);
         let k = [NamePart::Str(b"_private"), NamePart::Num(7)];
-        assert_eq!(
-            name_parts_fp(&k),
-            fp::name_num(fp::name_str(fp::name_anonymous(), "_private"), 7)
-        );
+        assert_eq!(name_parts_fp(&k), 0xd2cda5f19d76d07f9de1ed20621b774b);
     }
 
     /// A toy environment: constants with interface and body fingerprints, read through a
