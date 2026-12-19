@@ -2080,15 +2080,14 @@ fn unfold_default(
         // whatever the configuration's `beta` (`outParam (α → Sort u)` unfolds to `α → Sort u`,
         // where the kernel's delta leaves `(fun α => α) (α → Sort u)` to a `whnfCore` that a
         // `beta := false` stops).
-        if has_args && let Some(unfolded) = chk.unfold_head_definition(e) {
-            return Ok(Delta::To(head_beta(chk, unfolded)));
+        if has_args && let Some(r) = unfold_head_beta(chk, e) {
+            return Ok(Delta::To(r));
         }
         return Ok(Delta::Kernel);
     }
-    let Some(unfolded) = chk.unfold_head_definition(e) else {
+    let Some(e1) = unfold_head_beta(chk, e) else {
         return Ok(Delta::Kernel);
     };
-    let e1 = head_beta(chk, unfolded);
     let mut rargs = Vec::new();
     let f = chk.st.app_spine(e1, &mut rargs);
     let TExprView::Proj(_, i, x) = chk.st.expr_view(f) else {
@@ -2128,10 +2127,9 @@ fn unfold_proj_inst(
     {
         return Ok(None);
     }
-    let Some(unfolded) = chk.unfold_head_definition(e) else {
+    let Some(e1) = unfold_head_beta(chk, e) else {
         return Ok(None);
     };
-    let e1 = head_beta(chk, unfolded);
     let mut args = Vec::new();
     let f = chk.st.app_spine(e1, &mut args);
     let TExprView::Proj(_, i, x) = chk.st.expr_view(f) else {
@@ -2181,6 +2179,26 @@ fn beta(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, f: ExprId, args: &[Exp
     }
     let v = chk.instantiate_rev(v, &args[..i]);
     chk.st.mk_apps(v, &args[i..])
+}
+
+/// `head_beta` of the application [`Checker::unfold_head_definition`] unfolds `e` to
+/// (`deltaBetaDefinition`: the value beta-reduced at the arguments, `Expr.betaRev`), without
+/// building that application: its spine, which `head_beta` took apart again at once, cost an
+/// interned node for each argument at every unfolding.
+fn unfold_head_beta(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, e: ExprId) -> Option<ExprId> {
+    let mut args = Vec::new();
+    let f = chk.unfold_head_value(e, &mut args)?;
+    // the spine of `f` applied to `args`: `f`'s own arguments first
+    let mut spine = Vec::new();
+    let h = chk.st.app_spine(f, &mut spine);
+    if spine.is_empty() && args.is_empty() {
+        return Some(f);
+    }
+    if !matches!(chk.st.expr_view(h), TExprView::Lam(..)) {
+        return Some(chk.st.mk_apps(f, &args));
+    }
+    spine.extend_from_slice(&args);
+    Some(beta(chk, h, &spine))
 }
 
 /// `e.headBeta`.

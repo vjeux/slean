@@ -2324,7 +2324,15 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// transparency (spec 027 FR22). `None`: no definition with a value at the head.
     pub fn unfold_head_definition(&mut self, e: ExprId) -> Option<ExprId> {
         let mut args = Vec::new();
-        let f0 = self.st.app_spine(e, &mut args);
+        let f = self.unfold_head_value(e, &mut args)?;
+        Some(self.st.mk_apps(f, &args))
+    }
+
+    /// [`Checker::unfold_head_definition`]'s value at the head's universe levels, `e`'s
+    /// arguments in `args`, without applying it to them (a caller that beta-reduces the
+    /// application builds no spine to take apart again).
+    pub fn unfold_head_value(&mut self, e: ExprId, args: &mut Vec<ExprId>) -> Option<ExprId> {
+        let f0 = self.st.app_spine(e, args);
         let ExprView::Const(c, us) = self.view(f0) else {
             return None;
         };
@@ -2348,7 +2356,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             self.unfold_cache.insert(f0.raw(), r);
             r
         };
-        Some(self.st.mk_apps(f, &args))
+        Some(f)
     }
 
     /// The constant `n`, loaded when the environment has it and the checker has not decoded it

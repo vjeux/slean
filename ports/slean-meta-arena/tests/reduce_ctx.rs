@@ -376,7 +376,7 @@ fn beta_and_iota_follow_the_context() {
 
 /// spec 027 FR22: `unfold_head_definition` unfolds the definition at an application's head
 /// whatever the context's transparency (Meta's auxiliary recursors and matchers), its
-/// arguments applied, and leaves anything else.
+/// arguments applied (or given apart, `unfold_head_value`), and leaves anything else.
 #[test]
 fn a_head_definition_unfolds_whatever_the_transparency() {
     with_env(|store, env| {
@@ -392,6 +392,10 @@ fn a_head_definition_unfolds_whatever_the_transparency() {
         let unfolded = m.st.mk_app(id, t);
         assert_eq!(m.unfold_head_definition(ft), Some(unfolded));
         assert_eq!(m.unfold_head_definition(t), None);
+        // the value and the arguments apart, for a caller that beta-reduces them
+        let mut args = Vec::new();
+        assert_eq!(m.unfold_head_value(ft, &mut args), Some(id));
+        assert_eq!(args, [t]);
         assert_eq!(m.instantiate_body(b, t), t);
     });
 }
