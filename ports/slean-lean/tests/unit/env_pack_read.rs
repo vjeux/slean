@@ -54,6 +54,60 @@ fn core_pack_of(dir: &Path, modules: &[(&str, &str)]) -> Option<PathBuf> {
     Some(path)
 }
 
+/// Module `m`'s own pack (`rel.slean` in `dir`), from stock Lean's core files (`LEAN_SYSROOT`'s):
+/// an edited module of the package pack [`core_pack`] writes; `None` without a stock Lean.
+fn own_pack(dir: &Path, m: &str, rel: &str) -> Option<PathBuf> {
+    let lib = std::env::var_os("LEAN_SYSROOT")
+        .map(|p| PathBuf::from(p).join("lib/lean"))
+        .filter(|l| l.join("Init/Prelude.olean").is_file())?;
+    let olean = lib.join(format!("{rel}.olean"));
+    let img = slean_olean::image::Image::open_module(&olean).ok()?;
+    let bytes = slean_pack::adapter::module_pack(m, &img, None, Vec::new()).ok()?;
+    let path = dir.join(format!("{rel}.slean"));
+    std::fs::create_dir_all(path.parent()?).ok()?;
+    let tmp = path.with_extension("tmp");
+    std::fs::write(&tmp, bytes).ok()?;
+    std::fs::rename(&tmp, &path).ok()?;
+    Some(path)
+}
+
+/// spec 017 DEC-12: a module's own pack beside the package pack of its directory overrides it (an
+/// installed package's module edited in place): no package pack holds the module any more, for
+/// `lean` and for Lake, and `lean --deps` names its own pack; the package's other modules stay the
+/// package's.
+#[test]
+fn an_own_pack_overrides_the_package_pack() {
+    crate::env_fs_view::in_session(|| {
+        let dir = std::env::temp_dir().join(format!("slean-pack-dec12-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let Some(core) = core_pack(&dir) else {
+            eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+            return;
+        };
+        let (coe, prelude) = (dir.join("Init/Coe.olean"), dir.join("Init/Prelude.olean"));
+        slean_lean::env::fs_view::begin_import_in(vec![dir.clone()]);
+        assert_eq!(holder_of(&coe), Some(core.clone()));
+        let own = own_pack(&dir, "Init.Coe", "Init/Coe").expect("Init.Coe's own pack");
+        // (the next import sees the pack written since)
+        slean_lean::env::fs_view::begin_import_in(vec![dir.clone()]);
+        assert_eq!(
+            holder_of(&coe),
+            None,
+            "the module's own pack overrides the package's"
+        );
+        assert_eq!(
+            deps_file(&name("Init.Coe"), &fp(&coe)).to_string().as_str(),
+            own.to_string_lossy()
+        );
+        assert_eq!(holder_of(&prelude), Some(core.clone()));
+        use slean_pack::held::{Held, find};
+        assert_eq!(find(&dir, "Init.Coe"), Some(Held::Own(own)));
+        assert_eq!(find(&dir, "Init.Prelude"), Some(Held::Package(core)));
+        let _ = std::fs::remove_dir_all(&dir);
+    });
+}
+
 /// spec 017 FR54: a directory's package pack holds its modules for every reader that asks for
 /// them by their `.olean` paths: they are listed as that directory's modules (the pack itself is
 /// none), found as the pack's (a module it lacks is not), and `lean --deps` names the pack, the

@@ -25,19 +25,20 @@ impl Held {
 }
 
 /// The module `name` (dotted, components unescaped) of the search-path directory `dir`, as `lean`
-/// reads it: a package pack of `dir` holding it, else its own `.slean` when its `.olean` does not
-/// exist (spec 031 FR106: what a recorded `lake build` looked for observed, absent ones included).
+/// reads it: its own `.slean` when its `.olean` does not exist, else a package pack of `dir`
+/// holding it (spec 017 DEC-12: a module's own pack overrides the package pack of its directory,
+/// an installed package's module edited in place; spec 031 FR106: what a recorded `lake build`
+/// looked for observed, absent ones included).
 pub fn find(dir: &Path, name: &str) -> Option<Held> {
-    if let Some(p) = adapter::package_pack_holding(dir, name) {
-        return Some(Held::Package(p));
-    }
     let mut olean = dir.to_path_buf();
     olean.extend(name.split('.'));
     let olean = olean.with_extension("olean");
-    if slean_base::observe::exists(&olean) {
-        return None;
+    if !slean_base::observe::exists(&olean)
+        && let Some(own) = find_own(&olean)
+    {
+        return Some(own);
     }
-    find_own(&olean)
+    adapter::package_pack_holding(dir, name).map(Held::Package)
 }
 
 /// The module pack beside the `.olean` path `olean`, when there is one.

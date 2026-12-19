@@ -829,7 +829,8 @@ pub fn read_module_data_parts_of_mod(
 /// regions: 0.9 s to 309-453 s an import of an EthLib module once 4ce497669 served a module's own
 /// `.slean` (gruszka-verify, Dec 17).
 pub fn on_disk(p: &FilePath) -> bool {
-    std::path::Path::new(p.to_string().as_str()).exists()
+    // (from its directory's names, once an import: spec 044 FR22)
+    crate::env::fs_view::exists(std::path::Path::new(p.to_string().as_str()))
 }
 
 /// [`read_module_data_parts_of_mod`], with the parts' summaries (none for a module read from a
@@ -1302,7 +1303,9 @@ impl Core<'_> {
                 let Ok(m_file) = crate::data::util::path::find_olean(i.module().clone()) else {
                     return Vec::new();
                 };
-                let exists = |f: &FilePath| std::path::Path::new(f.to_string().as_str()).exists();
+                let exists = |f: &FilePath| {
+                    crate::env::fs_view::exists(std::path::Path::new(f.to_string().as_str()))
+                };
                 if !exists(&m_file) {
                     return Vec::new();
                 }
@@ -2284,6 +2287,8 @@ pub fn import_modules(
     level: OLeanLevel,
     arts: Obj,
 ) -> Result<LeanEnvironment, IoError> {
+    // spec 044 FR22: what earlier imports saw of the files is checked again
+    crate::env::fs_view::begin_import();
     // spec 011 FR32: one environment loader. A persistent import (`leakEnv`, its extensions
     // loaded, initializers on) goes through it: the process's kept imports and the extension of a
     // kept base, each giving the environment this import makes.
