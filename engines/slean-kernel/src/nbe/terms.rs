@@ -123,6 +123,23 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             }
             Tag::Lam | Tag::Pi => self.closure_term(ExprId(n.a), EnvId(n.b), Sub(n.c), rb)?,
             Tag::PiTyped => self.lambda_type_term(v, rb)?,
+            // Structural values that keep a redex ([`super::scheck`]): the terms they keep.
+            Tag::SApp => {
+                let mut f = self.term_of(V(n.a), rb)?;
+                let args: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::from_slice(
+                    &self.spine[n.b as usize..(n.b + n.c) as usize],
+                );
+                for a in args {
+                    let x = self.term_of(a, rb)?;
+                    f = self.st.mk_app(f, x);
+                }
+                f
+            }
+            Tag::SLet => self.closure_term(ExprId(n.a), EnvId(n.b), Sub(n.c), rb)?,
+            Tag::SProj => {
+                let x = self.term_of(V(n.c), rb)?;
+                self.st.mk_proj(NameId(n.a), n.b, x)
+            }
         };
         rb.done.insert(v, e);
         Ok(e)

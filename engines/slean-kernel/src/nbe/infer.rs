@@ -216,7 +216,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// A use of constant `c` at levels `ls` in a term: declared before the declaration, with
     /// as many levels as universe parameters, and, unless only inferring, safe for the
     /// declaration and with well-formed levels.
-    fn const_use(&mut self, c: NameId, ls: LevelsId, infer_only: bool) -> R<()> {
+    pub(super) fn const_use(&mut self, c: NameId, ls: LevelsId, infer_only: bool) -> R<()> {
         self.ensure_const(c)?;
         let Some(d) = self.decl(c) else {
             return reject(format!("unknown constant '{}'", self.name_str(c)));
@@ -271,7 +271,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
 
     /// A literal's type, `Nat` or `String` (spec 014 FR20): a use of that constant as one
     /// written ([`Vk::const_use`]), which must be the built-in.
-    fn lit_type(&mut self, nat: bool, infer_only: bool) -> R<V> {
+    pub(super) fn lit_type(&mut self, nat: bool, infer_only: bool) -> R<V> {
         let c = if nat {
             self.names.nat
         } else {
@@ -766,6 +766,11 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                     Ok(t) => t,
                     Err(err) => return self.fun_expected_value(err, v),
                 }
+            }
+            // A structural value that keeps a redex has the type of the value it reduces to.
+            Tag::SApp | Tag::SLet | Tag::SProj => {
+                let w = self.norm(v)?;
+                self.type_of(w)?
             }
         };
         self.memo_mut(v).ty = t;

@@ -69,6 +69,14 @@ pub(crate) enum Tag {
     /// An application of a neutral head: `a` = function, `b` = argument, `c` = the head
     /// (a `Const`, `FVar` or `Proj` value), `d` = the number of arguments.
     App,
+    /// A structural value's application that keeps a redex (spec 014 DEC-20, [`super::scheck`]):
+    /// its head is not neutral, or an argument keeps a redex. Fields as for [`Tag::App`].
+    SApp,
+    /// A structural value's `let`: `a` = the `Let` term, `b` = environment, `c` = substitution.
+    SLet,
+    /// A structural value's projection of a constructor application or of a value that keeps a
+    /// redex. Fields as for [`Tag::Proj`].
+    SProj,
 }
 
 /// A value node (20 bytes).

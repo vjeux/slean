@@ -51,6 +51,7 @@ mod infer;
 mod memomap;
 mod quot;
 mod region;
+mod scheck;
 mod terms;
 mod value;
 mod whnf;
@@ -757,6 +758,15 @@ pub(crate) struct Vk<
     /// Inference results: [check mode, infer only] by (term, environment, substitution),
     /// with the universe parameters a check-mode result depends on.
     infer_memo: [MemoMap<MemoKey, (V, LevelsId)>; 2],
+    /// Structural values of terms by environment and substitution ([`Vk::seval`]).
+    seval_memo: MemoMap<MemoKey, V>,
+    /// The values evaluation makes of structural values with redexes ([`Vk::norm`]).
+    norm_memo: MemoMap<(u32, u32), V>,
+    /// Structural values' certificates: the type a check found, with the universe parameters
+    /// it holds under ([`Vk::sinfer`]).
+    certs: MemoMap<(u32, u32), (V, LevelsId)>,
+    /// Lambdas found to have a Pi type, by lambda and type ([`Vk::scheck_lam`]).
+    lam_certs: MemoMap<(u32, u32), LevelsId>,
     deq_memo: MemoMap<(u32, u32), bool>,
     /// The loose bound variables of the terms whose node does not keep them ([`Vk::support`]):
     /// the store's, kept for the worker's life, and the overlay's (theorem values decoded into
@@ -1162,6 +1172,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 MemoMap::with_capacity(1 << 10),
                 MemoMap::with_capacity(1 << 10),
             ],
+            seval_memo: MemoMap::with_capacity(1 << 10),
+            norm_memo: MemoMap::with_capacity(1 << 10),
+            certs: MemoMap::with_capacity(1 << 10),
+            lam_certs: MemoMap::with_capacity(1 << 10),
             deq_memo: MemoMap::with_capacity(1 << 10),
             support_memo: FxHashMap::default(),
             support_local: FxHashMap::default(),
@@ -1346,6 +1360,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.deq_memo.reset(keep / 2);
         self.infer_memo[0].reset(keep);
         self.infer_memo[1].reset(keep / 2);
+        self.seval_memo.reset(keep / 2);
+        self.norm_memo.reset(keep / 4);
+        self.certs.reset(keep / 2);
+        self.lam_certs.reset(keep / 4);
         for e in self.trim_cache.iter_mut() {
             e.0 = u32::MAX;
         }
@@ -2318,6 +2336,38 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
     }
 
+    /// [`Vk::mk_spine`] with a tag of its own: a structural value's application that keeps a
+    /// redex ([`Tag::SApp`]).
+    fn mk_spine_tagged(&mut self, tag: Tag, head: V, args: &[V]) -> V {
+        stat!(self.interns);
+        let h32 = spine_hash(head, args.iter());
+        let (vals, spine) = (&self.vals, &self.spine);
+        match self.val_index.find_or_vacant(h32, |id| {
+            let n = vals[id as usize];
+            n.tag == tag
+                && n.d == h32
+                && n.a == head.0
+                && n.c as usize == args.len()
+                && spine[n.b as usize..(n.b + n.c) as usize] == *args
+        }) {
+            Ok(id) => V(id),
+            Err(slot) => {
+                let open = self.open(head) || args.iter().any(|&a| self.open(a));
+                let start = self.spine.len() as u32;
+                assert!(
+                    start.checked_add(args.len() as u32).is_some(),
+                    "the spine arena is full"
+                );
+                self.spine.extend_from_slice(args);
+                self.intern_new(
+                    Node::new(tag, open, head.0, start, args.len() as u32, h32),
+                    h32,
+                    slot,
+                )
+            }
+        }
+    }
+
     #[inline(never)]
     fn mk_spine_new(&mut self, head: V, args: &[V], h32: u32, slot: usize) -> V {
         let open = self.open(head) || args.iter().any(|&a| self.open(a));
@@ -3194,16 +3244,17 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Tag::Const => self.name_str(NameId(n.a)),
             Tag::FVar => format!("x{}", n.a),
             Tag::Proj => format!("{}.{}", self.pp(V(n.c), depth - 1), n.b + 1),
-            Tag::App => {
-                let (h, _) = self.head(v);
-                let mut s = format!("({}", self.pp(h, depth));
-                for a in self.args(v) {
+            Tag::App | Tag::SApp => {
+                let mut s = format!("({}", self.pp(V(n.a), depth));
+                for &a in &self.spine[n.b as usize..(n.b + n.c) as usize] {
                     s.push(' ');
                     s.push_str(&self.pp(a, depth - 1));
                 }
                 s.push(')');
                 s
             }
+            Tag::SLet => "(let …)".into(),
+            Tag::SProj => format!("{}.{}", self.pp(V(n.c), depth - 1), n.b + 1),
         }
     }
 }

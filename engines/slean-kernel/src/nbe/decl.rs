@@ -90,7 +90,8 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         }
         self.check_closed(cv.name, cv.ty)?;
         self.begin(&cv.level_params);
-        let s = self.infer(cv.ty, EnvId::EMPTY, Sub::ID, false)?;
+        let tv = self.seval(cv.ty, EnvId::EMPTY, Sub::ID)?;
+        let s = self.sinfer(tv)?;
         // `check_constant_val`'s `ensure_sort(sort, type)`: Lean's `typeExpected` names the type.
         match self.ensure_sort(s) {
             Ok(l) => Ok(l),
@@ -126,21 +127,14 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     fn check_value(&mut self, cv: &ConstantVal, value: ExprId) -> R<()> {
         self.check_closed(cv.name, value)?;
         let t = self.eval(cv.ty, EnvId::EMPTY, Sub::ID)?;
-        let (ok, vt) = if self.ex(value).kind() == ExprKind::Lam && self.node(t).tag == Tag::Pi {
-            let ok = super::dbg_scope!(
-                self,
-                "check-value",
-                self.check_lam(value, EnvId::EMPTY, Sub::ID, t)
-            )?;
+        let sv = self.seval(value, EnvId::EMPTY, Sub::ID)?;
+        let (ok, vt) = if self.node(sv).tag == Tag::Lam && self.node(t).tag == Tag::Pi {
+            let ok = super::dbg_scope!(self, "check-value", self.scheck_lam(sv, t))?;
             (ok, None)
         } else {
-            let vt = super::dbg_scope!(
-                self,
-                "infer-value",
-                self.infer(value, EnvId::EMPTY, Sub::ID, false)
-            )?;
+            let vt = super::dbg_scope!(self, "infer-value", self.sinfer(sv))?;
             (
-                super::dbg_scope!(self, "value-deq", self.def_eq(vt, t))?,
+                vt == t || super::dbg_scope!(self, "value-deq", self.def_eq(vt, t))?,
                 Some(vt),
             )
         };
