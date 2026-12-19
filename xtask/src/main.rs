@@ -14,6 +14,7 @@ mod compiler_diff;
 mod core_modules;
 mod core_selftest;
 mod corpus;
+mod coverage;
 mod dead_code;
 mod edit_replay;
 mod elab_prof;
@@ -145,6 +146,7 @@ fn usage() -> String {
         lake_plan_check::USAGE,
         lake_catalog_check::USAGE,
         lake_precompile_check::USAGE,
+        coverage::USAGE,
         dead_code::USAGE,
         nightly::USAGE,
         specs::USAGE,
@@ -230,6 +232,7 @@ fn main() {
         Some("lake-catalog-check") => lake_catalog_check::run_cmd(args),
         Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
+        Some("coverage") => coverage::run(args),
         Some("dead-code") => dead_code::run_cmd(args),
         Some("nightly") => nightly::run(args),
         Some("spec-check") => specs::run(args),
