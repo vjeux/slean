@@ -223,6 +223,13 @@ fn mem_total_mib() -> Option<u64> {
 /// spec 044 FR1: how many modules a worker runs at a time, as sessions of its process.
 pub const AT_ONCE: usize = 8;
 
+/// EXPERIMENT (not for landing): `SLEAN_TUNE=lake-worker-at-once` overrides [`AT_ONCE`].
+pub fn at_once() -> usize {
+    slean_base::tune::<usize>("lake-worker-at-once")
+        .unwrap_or(AT_ONCE)
+        .max(1)
+}
+
 /// `lean args` (the module's command line) with the variables `env` set, run as a session of a
 /// worker; `None` when the caller must spawn `lean` itself: another `lean` or environment than the
 /// workers', no worker could start, or the worker declined, died or answered wrongly.
@@ -232,7 +239,7 @@ pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
         .map(|(k, v)| (k.to_string(), v.clone()))
         .collect();
     with_slot(Kind::Lean, || {
-        muxed::run(lean, args, &env, count(), AT_ONCE)
+        muxed::run(lean, args, &env, count(), at_once())
     })
 }
 
