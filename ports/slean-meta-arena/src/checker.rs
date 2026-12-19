@@ -45,6 +45,13 @@ impl Session {
     }
 }
 
+/// A delta step's result ([`Checker::unfold_definition_ctx_parts`]): the context's term, or the
+/// kernel's unfolding apart (the head's value, the arguments).
+pub(crate) enum Unfolded {
+    Term(ExprId),
+    Parts(ExprId, crate::SpineArgs),
+}
+
 /// A set of the checker's caches of reduction facts ([`Checker::swap_caches`]).
 #[derive(Default)]
 pub struct Caches {
@@ -1053,6 +1060,19 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         })
     }
 
+    /// [`Checker::unfold_definition_ctx`] with the kernel's unfolding given apart: its head's
+    /// value and `e`'s arguments ([`Checker::unfold_definition_parts`]), for a caller that
+    /// beta-reduces them at once.
+    pub(crate) fn unfold_definition_ctx_parts(&mut self, e: ExprId) -> R<Option<Unfolded>> {
+        Ok(match C::delta(self, e)? {
+            crate::ctx::Delta::Kernel => self
+                .unfold_definition_parts(e)
+                .map(|(f, args)| Unfolded::Parts(f, args)),
+            crate::ctx::Delta::To(next) => Some(Unfolded::Term(next)),
+            crate::ctx::Delta::Stop => None,
+        })
+    }
+
     /// Ends the scopes of free variables opened by `open_binder`.
     fn close_fvars(&mut self, fvars: &[ExprId]) {
         for &fv in fvars {
@@ -1754,9 +1774,12 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 Ok((r, true))
             }
             ExprView::App(..) => {
-                let (f0, args) = self.spine(e);
+                // The arguments are collected only when the head reduces: the iota and context
+                // reductions read them from `e` themselves, and most heads are left as they are.
+                let f0 = self.st.app_head(e);
                 let f = self.whnf_core(f0, cheap_rec, cheap_proj)?;
                 if self.ctx.beta() && self.kind(f) == ExprKind::Lam {
+                    let args = self.spine(e).1;
                     let mut m = 1;
                     let mut body = self.st.expr(f).binder_body();
                     while self.kind(body) == ExprKind::Lam && m < args.len() {
@@ -1784,6 +1807,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                         Ok((e, false))
                     }
                 } else {
+                    let args = self.spine(e).1;
                     let r = self.st.mk_apps(f, &args);
                     Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, true))
                 }
@@ -2381,13 +2405,21 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
 
     /// Unfolds the constant at the head of `e`.
     fn unfold_definition(&mut self, e: ExprId) -> Option<ExprId> {
-        if self.kind(e) == ExprKind::App {
-            let (f0, args) = self.spine(e);
-            let f = self.unfold_definition_core(f0)?;
-            Some(self.st.mk_apps(f, &args))
+        let (f, args) = self.unfold_definition_parts(e)?;
+        Some(self.st.mk_apps(f, &args))
+    }
+
+    /// [`Checker::unfold_definition`] apart: the head's value and `e`'s arguments, the arguments
+    /// collected only once the head unfolds (most heads asked about do not).
+    fn unfold_definition_parts(&mut self, e: ExprId) -> Option<(ExprId, crate::SpineArgs)> {
+        let f0 = self.st.app_head(e);
+        let f = self.unfold_definition_core(f0)?;
+        let args = if f0 == e {
+            crate::SpineArgs::new()
         } else {
-            self.unfold_definition_core(e)
-        }
+            self.spine(e).1
+        };
+        Some((f, args))
     }
 
     // -----------------------------------------------------------------------------

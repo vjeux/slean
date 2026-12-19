@@ -154,10 +154,18 @@ pub(crate) fn unfold_definition<C: ArenaCtx>(
         // The kernel's unfolding: the value applied to the arguments, beta-reduced as
         // `deltaBetaDefinition` does (`betaRev` with `useZeta`).
         Delta::Kernel => {
-            let Some(r) = chk.unfold_definition_ctx(e)? else {
-                return Ok(None);
+            // The unfolding apart, so that the value applied to the arguments is not built only
+            // to be taken apart again for `betaRev`: its spine is the value's own arguments, then
+            // `e`'s.
+            let (h, args) = match chk.unfold_definition_ctx_parts(e)? {
+                None => return Ok(None),
+                Some(crate::checker::Unfolded::Term(r)) => spine(chk, r),
+                Some(crate::checker::Unfolded::Parts(f, args)) => {
+                    let (h, mut all) = spine(chk, f);
+                    all.extend_from_slice(&args);
+                    (h, all)
+                }
             };
-            let (h, args) = spine(chk, r);
             Ok(Some(crate::beta_rev(chk, h, &args, true)))
         }
     }
