@@ -447,3 +447,46 @@ fn enqueue_lean_job_respects_priority_and_runs_off_caller_thread() {
     assert_eq!(got[0], 10, "highest-priority job runs first: {got:?}");
     lake_workers::shutdown();
 }
+
+/// The in-process runner's calls ([`a_c_only_run_is_never_a_session_of_this_process`]).
+static SESSIONS: AtomicUsize = AtomicUsize::new(0);
+
+fn session(
+    _lean: &str,
+    _args: &[String],
+    _env: &[(String, String)],
+    _prepare: Option<&serde_json::Value>,
+) -> Option<(lake_workers::Ran, Option<usize>)> {
+    SESSIONS.fetch_add(1, Ordering::SeqCst);
+    Some((
+        lake_workers::Ran {
+            exit: 0,
+            stdout: vec![],
+            stderr: vec![],
+        },
+        None,
+    ))
+}
+
+/// spec 044 FR29: a `lean` run under `out_of_process` (a module's C, compiled by its `:c`, whose
+/// job holds a thread of this process while it waits for a slot) never runs as a session of this
+/// process, whose sessions need the threads the waiting jobs hold; other runs still do, and both
+/// take a `Kind::Lean` slot.
+#[test]
+fn a_c_only_run_is_never_a_session_of_this_process() {
+    let _slots = SLOTS_TAKEN.lock().unwrap_or_else(|e| e.into_inner());
+    lake_workers::set_in_process_runner(session);
+    let missing = "/nonexistent/slean-test/lean";
+    let args = vec!["M.lean".to_string(), "-c".to_string(), "M.c".to_string()];
+    let asked = slots_asked(Kind::Lean);
+    assert!(lake_workers::run("M", missing, &args, &[]).is_some());
+    assert_eq!(SESSIONS.load(Ordering::SeqCst), 1);
+    // Out of process: no session; the worker it would go to cannot start here.
+    let ran = lake_workers::out_of_process(|| lake_workers::run("M", missing, &args, &[]));
+    assert!(ran.is_none());
+    assert_eq!(SESSIONS.load(Ordering::SeqCst), 1);
+    assert_eq!(slots_asked(Kind::Lean), asked + 2);
+    // And the next run is a session again.
+    assert!(lake_workers::run("M", missing, &args, &[]).is_some());
+    assert_eq!(SESSIONS.load(Ordering::SeqCst), 2);
+}

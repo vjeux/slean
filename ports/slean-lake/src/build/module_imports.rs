@@ -4643,17 +4643,23 @@ pub(crate) fn compile_c(
                 7,
             ))
             .clone();
-            let r = crate::build::actions::compile_lean_module(
-                src,
-                rel,
-                lean_types::lean::setup::ModuleSetup::from_obj(setup),
-                md::setup_file(m.clone()),
-                lean_types::lean::setup::ModuleArtifacts::from_obj(arts),
-                LArray::from_vec(largs),
-                lean_path,
-                lean,
-                jm.log.take(),
-            );
+            // spec 044 FR29: in other processes than this one. This job holds a thread of this
+            // process while it waits for a slot, and a session of this process would need the
+            // threads that other modules' waiting `:c` jobs hold (a static library livelocked).
+            let log = jm.log.take();
+            let r = crate::build::lake_workers::out_of_process(|| {
+                crate::build::actions::compile_lean_module(
+                    src,
+                    rel,
+                    lean_types::lean::setup::ModuleSetup::from_obj(setup),
+                    md::setup_file(m.clone()),
+                    lean_types::lean::setup::ModuleArtifacts::from_obj(arts),
+                    LArray::from_vec(largs),
+                    lean_path,
+                    lean,
+                    log,
+                )
+            });
             crate::build::common::adopt_log(&mut jm, r)
         })();
         jm.finish(r)

@@ -456,6 +456,19 @@ pub fn set_in_process_runner(f: InProcessRunner) {
     let _ = IN_PROCESS.set(f);
 }
 
+thread_local! {
+    static OUT_OF_PROCESS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// `f`, its `lean` runs ([`run`]) in other processes than this one (spec 044 FR29: a module's C
+/// compiled by its `:c`, whose job holds a thread of this process while it waits for a slot).
+pub fn out_of_process<R>(f: impl FnOnce() -> R) -> R {
+    let was = OUT_OF_PROCESS.with(|c| c.replace(true));
+    let r = f();
+    OUT_OF_PROCESS.with(|c| c.set(was));
+    r
+}
+
 /// spec 045 FR6: the `lean` and the variables of the build's first module run here (but its native
 /// imports' file, its own), which its pre-imports run with: so a pre-import runs in this process
 /// exactly when the modules do (spec 044 DEC-8: a variable the process holds otherwise sends a
@@ -481,7 +494,8 @@ pub fn run(module: &str, lean: &str, args: &[String], env: &[(&str, String)]) ->
         (lean.to_string(), shared)
     });
     with_slot(Kind::Lean, || {
-        if let Some(runner) = IN_PROCESS.get()
+        if !OUT_OF_PROCESS.with(|c| c.get())
+            && let Some(runner) = IN_PROCESS.get()
             && let Some((ran, _)) = runner(lean, args, &env, None)
         {
             return Some(ran);
