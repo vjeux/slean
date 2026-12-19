@@ -52,8 +52,10 @@ instance : Bar Nat := {}
 #ngen
 example : Foo Nat := inferInstance
 #ngen
--- well-founded definitions become `[irreducible]`
+-- well-founded definitions become `[irreducible]` (the termination proof without `omega`, whose
+-- proofs draw fewer fresh names than Lean's: DIFFERENCES.md)
 def halve (n : Nat) : Nat := if h : n ≤ 1 then 0 else halve (n / 2) + 1
+decreasing_by exact Nat.div_lt_self (Nat.lt_trans Nat.zero_lt_one (Nat.lt_of_not_le h)) (by decide)
 #ngen
 example : halve 8 = 3 := by unfold halve; simp [halve]
 #ngen
