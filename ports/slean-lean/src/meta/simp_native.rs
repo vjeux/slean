@@ -1474,6 +1474,12 @@ fn run(
                     std::mem::take(&mut dec.eassigned),
                     std::mem::take(&mut dec.lassigned),
                 );
+                // The delayed assignments the collection read (a local hypothesis's type naming
+                // one, say): without them such a metavariable is one nothing assigned, which a
+                // rewrite at a deeper depth cannot unify (`expandDelayedAssigned?`).
+                for (m, da) in std::mem::take(&mut dec.delayed_assigns) {
+                    chk.ctx.arena.add_delayed(m, da);
+                }
                 chk.ctx.mvar_ids = ids;
                 chk.ctx.arena.base_lctx = scope;
                 {
