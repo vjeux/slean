@@ -72,6 +72,9 @@ pub fn main(args: &[String]) -> i32 {
 struct Worker {
     pid: nix::unistd::Pid,
     conn: UnixStream,
+    /// spec 042 FR4: the instructions it runs in user space, its threads' included (none where
+    /// the machine counts none).
+    instructions: Option<perf_event::Counter>,
 }
 
 /// What the zygote's loop holds that a worker must not keep.
@@ -336,6 +339,8 @@ impl Zygote {
             // import parent, if it is asked again, makes it then.
             if self.parents.is_none() && !self.replica {
                 preload(Path::new(path));
+            } else {
+                let _ = std::fs::remove_file(path);
             }
             return None;
         }
@@ -424,6 +429,9 @@ impl Zygote {
         if let Some(f) = file {
             build_ahead(f);
         }
+        // spec 042 FR4: the worker waits until its instructions are counted (a counter opened on
+        // it counts only the threads it starts afterwards).
+        let counted = nix::unistd::pipe().ok();
         match slean_rt::task::fork_runtime() {
             Err(e) => {
                 // spec 042 FR4: an import parent whose import left threads behind (a cold
@@ -443,12 +451,20 @@ impl Zygote {
                 None
             }
             Ok(0) => {
+                if let Some((r, w)) = counted {
+                    drop(w);
+                    let mut b = [0u8; 1];
+                    let _ = nix::unistd::read(&r, &mut b);
+                }
                 // The worker: none of the zygote's descriptors, and SIGCHLD as a fresh process has
                 // it. It never returns to the loop, so closing them by number is final.
                 let _ = nix::unistd::close(self.listener.as_raw_fd());
                 let _ = nix::unistd::close(self.exits.as_raw_fd());
                 for w in &self.workers {
                     let _ = nix::unistd::close(w.conn.as_raw_fd());
+                    if let Some(c) = &w.instructions {
+                        let _ = nix::unistd::close(c.as_raw_fd());
+                    }
                 }
                 let _ = nix::unistd::close(conn.as_raw_fd());
                 {
@@ -463,10 +479,28 @@ impl Zygote {
                 ))
             }
             Ok(pid) => {
+                // spec 042 FR4: its instructions:u, from before it runs on (it waits for the
+                // counter) to its exit, its threads' included: what `perf stat` counts of a `lean`
+                // that runs by itself, which counts only the shim of a served one.
+                let instructions =
+                    perf_event::Builder::new(perf_event::events::Hardware::INSTRUCTIONS)
+                        .observe_pid(pid)
+                        .any_cpu()
+                        .inherit(true)
+                        .exclude_kernel(true)
+                        .exclude_hv(true)
+                        .enabled(true)
+                        .build()
+                        .ok();
+                if let Some((r, w)) = counted {
+                    drop(r);
+                    let _ = nix::unistd::write(&w, &[1]);
+                }
                 answer(&conn, serde_json::json!({ "pid": pid }));
                 Some(Worker {
                     pid: nix::unistd::Pid::from_raw(pid),
                     conn,
+                    instructions,
                 })
             }
         }
@@ -619,7 +653,18 @@ impl Zygote {
                 v["maxrss_kb"] = a.max_rss().into();
             }
             if let Some(k) = self.workers.iter().position(|w| w.pid == pid) {
-                let w = self.workers.swap_remove(k);
+                let mut w = self.workers.swap_remove(k);
+                // Only a count the machine kept the whole time (a counter it shared with other
+                // processes' counts only part of it).
+                if let Some(c) = w
+                    .instructions
+                    .as_mut()
+                    .and_then(|c| c.read_count_and_time().ok())
+                    && c.time_running > 0
+                    && c.time_running == c.time_enabled
+                {
+                    v["instructions"] = c.count.into();
+                }
                 answer(&w.conn, v);
             }
         }
@@ -856,9 +901,15 @@ fn relay(listener: UnixListener, mut control: BufReader<UnixStream>) -> (i32, Op
                     if let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) {
                         if let Some(u) = v.get("user_us").and_then(|u| u.as_i64()) {
                             let n = |k: &str| v.get(k).and_then(|x| x.as_i64()).unwrap_or(0);
+                            // spec 042 FR4: and its instructions:u, where the machine counts them.
+                            let instructions = v
+                                .get("instructions")
+                                .and_then(|x| x.as_u64())
+                                .map(|i| format!(", {i} instructions:u"))
+                                .unwrap_or_default();
                             slean_base::logln!(
                                 "zygote",
-                                "worker used {:.3} s user, {:.3} s system, peak {} KB",
+                                "worker used {:.3} s user, {:.3} s system, peak {} KB{instructions}",
                                 u as f64 / 1e6,
                                 n("sys_us") as f64 / 1e6,
                                 n("maxrss_kb")

@@ -57,6 +57,11 @@ rayon = { workspace = true }
 # `slean repl`: it ends with its worker's signal.
 nix = { workspace = true, features = ["resource", "signal", "poll", "process", "fs", "user"] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# spec 042 FR4: the instructions:u of each run the fork server forks (the oracle's gate of the
+# served path).
+perf-event2 = "0.7"
+
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`): the runtime's C ABI, the `lean`
 # executable's startup and Rust's global allocator come from slean-rt, and none of Lean's C++ is

@@ -60,7 +60,7 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
 /// live (`fork_server::MAX_SERVERS`): the first two start one each, the others (every server used
 /// within the last minute) run by themselves; each run answers. The servers are asked to end
 /// afterwards.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn fork_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
     let runtime = std::env::temp_dir().join(format!("slean-fsc-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&runtime);
@@ -186,13 +186,13 @@ fn fork_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(not(unix))]
+#[cfg(not(target_os = "linux"))]
 fn fork_server_cap(_lean: &Path, _dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
 /// The fork servers of a runtime directory's `slean/` that answer (`fork-<16 hex digits>.sock`).
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn live_servers(servers: &Path) -> Vec<PathBuf> {
     std::fs::read_dir(servers)
         .map(|rd| {
@@ -212,7 +212,7 @@ fn live_servers(servers: &Path) -> Vec<PathBuf> {
 }
 
 /// Asks each live fork server of `servers` to end, and waits for its answer.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn shut_down(servers: &Path) {
     use std::io::{BufRead, Write};
     for s in live_servers(servers) {
@@ -291,7 +291,7 @@ fn pack_kernel_check(lean: &Path, dir: &Path) -> Result<(), String> {
 /// fork server's zygote builds those modules ahead (`SLEAN_LOG=zygote`: "preloaded N modules of
 /// FILE"), so that the worker reads them instead of building them; the run answers. In a runtime
 /// directory of its own, whose servers are asked to end afterwards.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn zygote_builds_ahead(lean: &Path, dir: &Path) -> Result<(), String> {
     let runtime = std::env::temp_dir().join(format!("slean-fsz-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&runtime);
@@ -344,7 +344,7 @@ fn zygote_builds_ahead(lean: &Path, dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(not(unix))]
+#[cfg(not(target_os = "linux"))]
 fn zygote_builds_ahead(_lean: &Path, _dir: &Path) -> Result<(), String> {
     Ok(())
 }
@@ -354,7 +354,7 @@ fn zygote_builds_ahead(_lean: &Path, _dir: &Path) -> Result<(), String> {
 /// `SLEAN_LOG=par-kernel` logs how each real check used its speculation, never "not submitted"),
 /// where the zygote's runs once checked every declaration one after another. In a runtime
 /// directory of its own, whose servers are asked to end afterwards.
-#[cfg(unix)]
+#[cfg(target_os = "linux")]
 fn fork_server_runs_speculate(lean: &Path, dir: &Path) -> Result<(), String> {
     let runtime = std::env::temp_dir().join(format!("slean-fss-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&runtime);
@@ -394,13 +394,26 @@ fn fork_server_runs_speculate(lean: &Path, dir: &Path) -> Result<(), String> {
             String::from_utf8_lossy(&o.stdout)
         ));
     }
+    // Its worker's instructions:u, where the machine counts them (no counter: none reported).
+    let instructions = err
+        .lines()
+        .find(|l| l.contains("worker used"))
+        .and_then(|l| l.strip_suffix(" instructions:u"))
+        .map(|l| l.rsplit(", ").next().and_then(|n| n.parse::<u64>().ok()));
+    if instructions.is_some_and(|n| n.is_none_or(|n| n == 0)) {
+        return Err(format!("a fork server run's instructions:u: {err}"));
+    }
     println!(
-        "ok: a run forked from the fork server submitted each of its declarations to the speculative checks ({checks} checks)"
+        "ok: a run forked from the fork server submitted each of its declarations to the speculative checks ({checks} checks; {})",
+        match instructions.flatten() {
+            Some(n) => format!("its worker ran {n} instructions:u"),
+            None => "this machine counts no instructions".to_string(),
+        }
     );
     Ok(())
 }
 
-#[cfg(not(unix))]
+#[cfg(not(target_os = "linux"))]
 fn fork_server_runs_speculate(_lean: &Path, _dir: &Path) -> Result<(), String> {
     Ok(())
 }
