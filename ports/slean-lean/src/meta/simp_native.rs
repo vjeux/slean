@@ -74,6 +74,9 @@ pub(crate) struct Before {
     num_steps: u64,
     /// The state's cache (`Simp.State.cache`) as the call found it.
     cache: Vec<(Expr, SimpResult)>,
+    /// Under the shadow, what Meta's run of the call writes (its closures' state too), taken back
+    /// before the engine runs the call from the same state and put forward after.
+    journal: Option<slean_rt::refs::Journal>,
 }
 
 impl Before {
@@ -109,6 +112,7 @@ impl Before {
             lean,
             num_steps,
             cache,
+            journal: shadow_enabled().then(slean_rt::refs::journal_begin_unwatched),
         }
     }
 }
@@ -1045,6 +1049,16 @@ fn simp_config(c: &lean_types::init::meta_types::SimpConfig) -> SimpConfig {
 /// Whether `a` and `b` are the same term but for their metadata maps (each `mdata` at the same
 /// place).
 fn up_to_mdata(chk: &slean_meta_arena::Checker<'_, MetaCtx>, a: ExprId, b: ExprId) -> bool {
+    up_to(chk, a, b, &mut |_, _, _| false)
+}
+
+/// [`up_to_mdata`], two different metavariables also taken as the same where `mvars` says so.
+fn up_to(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
+    a: ExprId,
+    b: ExprId,
+    mvars: &mut impl FnMut(&slean_meta_arena::Checker<'_, MetaCtx>, ExprId, ExprId) -> bool,
+) -> bool {
     let mut seen = rustc_hash::FxHashSet::default();
     let mut stack = vec![(a, b)];
     while let Some((x, y)) = stack.pop() {
@@ -1080,6 +1094,7 @@ fn up_to_mdata(chk: &slean_meta_arena::Checker<'_, MetaCtx>, a: ExprId, b: ExprI
                 }
                 stack.push((e1, e2));
             }
+            (V::MVar(_), V::MVar(_)) if mvars(chk, x, y) => {}
             _ => return false,
         }
     }
@@ -1171,7 +1186,7 @@ pub(crate) fn shadow_dsimp(
 fn shadow_at(
     sm: &mut crate::simp::runtime::SimpM<'_>,
     e: &Expr,
-    before: Before,
+    mut before: Before,
     r: &SimpResult,
     obj_ns: u64,
     entry: Entry,
@@ -1199,8 +1214,22 @@ fn shadow_at(
         let proof = r.proof_q().get().map(&mut inst);
         crate::simp::types::mk_result(expr, proof, r.cache())
     };
+    // What Meta's run wrote, its closures' state included (a `conv` pattern's goals, `ring_nf`'s
+    // atoms), taken back so that the engine's closures run from the state Meta's started from,
+    // and put forward after; a task Meta's run spawned leaves the call uncompared.
+    let redo = match before.journal.take().map(|j| j.rollback_redo()) {
+        None => None,
+        Some(Ok(redo)) => Some(redo),
+        Some(Err(slean_rt::refs::Leaky)) => {
+            skip("a task Meta's run spawned");
+            return;
+        }
+    };
     // A leaky rollback is logged and counted by the run; Meta's answer stands.
     let _ = run(sm, e, before, Mode::Shadow(&r, obj_ns), entry);
+    if let Some(redo) = redo {
+        redo.apply();
+    }
 }
 
 /// The call a native run answers: `Simp.main`'s `simp e` or `Simp.dsimpMain`'s `dsimp e`.
@@ -1741,6 +1770,8 @@ fn run(
                     reentry.set_states(before.states.clone());
                     a
                 });
+                // Lean's metavariables the engine knows so far: the ones after, the closures made.
+                let known = chk.ctx.mvar_ids.len();
                 let res = match entry {
                     Entry::Simp => slean_meta_arena::simp::simp(chk, &mut s, id),
                     Entry::Dsimp => slean_meta_arena::simp::dsimp_main(chk, &mut s, id),
@@ -1815,6 +1846,47 @@ fn run(
                                     }
                                     _ => false,
                                 }
+                        };
+                        // The metavariables the closures made (a `conv` pattern's goals) are named
+                        // by the generator at their calls, where the engine's names are not Meta's
+                        // run's: the terms compared up to a renaming of those to the ones Meta's run
+                        // made, one to one (any but the question's own, whose names a metavariable
+                        // the engine made may share).
+                        let same = same || {
+                            let ids = &chk.ctx.mvar_ids;
+                            let made: rustc_hash::FxHashSet<ExprId> =
+                                ids.iter().skip(known).map(|(t, _)| *t).collect();
+                            let question: rustc_hash::FxHashSet<ExprId> =
+                                ids.iter().take(known).map(|(t, _)| *t).collect();
+                            !made.is_empty() && {
+                                let a = slean_meta_arena::inst(chk, res.expr);
+                                let b = slean_meta_arena::inst(chk, rid);
+                                let pq = match (res.proof, pid) {
+                                    (Some(p), Some(q)) => Some(Some((
+                                        slean_meta_arena::inst(chk, p),
+                                        slean_meta_arena::inst(chk, q),
+                                    ))),
+                                    (None, None) => Some(None),
+                                    _ => None,
+                                };
+                                let (mut to, mut from) =
+                                    (FxHashMap::default(), FxHashMap::default());
+                                let mut rename =
+                                    |_: &slean_meta_arena::Checker<'_, MetaCtx>,
+                                     x: ExprId,
+                                     y: ExprId| {
+                                        made.contains(&x)
+                                            && !question.contains(&y)
+                                            && *to.entry(x).or_insert(y) == y
+                                            && *from.entry(y).or_insert(x) == x
+                                    };
+                                up_to(chk, a, b, &mut rename)
+                                    && match pq {
+                                        None => false,
+                                        Some(None) => true,
+                                        Some(Some((p, q))) => up_to(chk, p, q, &mut rename),
+                                    }
+                            }
                         };
                         if same {
                             Out::Agree(native_ns)

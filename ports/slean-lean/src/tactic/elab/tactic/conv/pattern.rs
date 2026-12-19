@@ -174,10 +174,11 @@ fn pre(
 }
 
 /// `state.modify f`. The source's state is an `IO.Ref`, which a native `simp` run that declines
-/// puts back (spec 027 FR27): this one's old value goes back with it.
+/// puts back (spec 027 FR27), and its shadow puts forward again: this one's value goes back and
+/// forth with it (a swap with the value saved).
 fn modify(state: &Rc<RefCell<State>>, f: impl FnOnce(&mut State)) {
-    let (old, cell) = (state.borrow().clone(), state.clone());
-    slean_rt::refs::on_rollback(move || *cell.borrow_mut() = old);
+    let (mut saved, cell) = (state.borrow().clone(), state.clone());
+    slean_rt::refs::on_rollback(move || std::mem::swap(&mut *cell.borrow_mut(), &mut saved));
     f(&mut state.borrow_mut());
 }
 

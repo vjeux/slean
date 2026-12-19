@@ -9,6 +9,8 @@ use slean_rt_core::object::{
 use slean_rt_core::refs::{
     Leaky, journal_begin, journal_begin_unwatched, on_rollback, spawns_unwatched,
 };
+use std::cell::Cell;
+use std::rc::Rc;
 
 /// The boxed value in cell `r`.
 unsafe fn read(r: *mut lean_object) -> usize {
@@ -44,7 +46,7 @@ fn a_rollback_puts_back_what_the_journal_saw_written() {
     unsafe {
         let a = lean_st_mk_ref(lean_box(1));
         let b = lean_st_mk_ref(lean_box(10));
-        let rust = std::rc::Rc::new(std::cell::Cell::new(7));
+        let rust = Rc::new(Cell::new(7));
         let j = journal_begin();
         set(a, 2);
         bump(a);
@@ -100,6 +102,76 @@ fn nested_journals_hand_their_records_out() {
         assert_eq!(read(a), 5);
         lean_dec(a);
         lean_dec(c);
+    }
+}
+
+/// A fresh constructor object (whose address names it), owned by the caller.
+unsafe fn obj(tag: u32) -> *mut lean_object {
+    unsafe { lean_alloc_ctor(tag, 0, 0) }
+}
+
+/// The object in cell `r`, by address.
+unsafe fn addr(r: *mut lean_object) -> usize {
+    unsafe {
+        let v = lean_st_ref_get(r);
+        lean_dec(v);
+        v as usize
+    }
+}
+
+/// spec 027 FR27: a shadow's redo. `rollback_redo` brings back the state from before the journal
+/// opened, cells and undo actions; `apply` brings back exactly the state from before the rollback:
+/// each cell's object the same object, the undo action's state the same.
+#[test]
+fn a_redo_puts_forward_exactly_what_the_rollback_took_back() {
+    // SAFETY: cells and objects made and released here, written through the runtime's
+    // primitives.
+    unsafe {
+        let a = lean_st_mk_ref(obj(1));
+        let b = lean_st_mk_ref(obj(2));
+        let (a0, b0) = (addr(a), addr(b));
+        let rust = Rc::new(Cell::new(1));
+        let j = journal_begin_unwatched();
+        lean_dec(lean_st_ref_put(a, obj(3)));
+        lean_dec(lean_st_ref_put(b, obj(4)));
+        let (r, mut saved) = (rust.clone(), 1);
+        on_rollback(move || {
+            let now = r.get();
+            r.set(saved);
+            saved = now;
+        });
+        rust.set(2);
+        let (a1, b1) = (addr(a), addr(b));
+        let Ok(redo) = j.rollback_redo() else {
+            panic!("a journal without spawns is not leaky");
+        };
+        assert_eq!((addr(a), addr(b), rust.get()), (a0, b0, 1));
+        redo.apply();
+        assert_eq!((addr(a), addr(b), rust.get()), (a1, b1, 2));
+        // Under an enclosing journal, the records go to it, as a commit's: its rollback puts back
+        // the values from before both.
+        let outer = journal_begin();
+        let inner = journal_begin_unwatched();
+        lean_dec(lean_st_ref_put(a, obj(5)));
+        let Ok(redo) = inner.rollback_redo() else {
+            panic!("a journal without spawns is not leaky");
+        };
+        assert_eq!(addr(a), a1);
+        drop(redo);
+        assert_ne!(addr(a), a1);
+        assert!(outer.rollback().is_ok());
+        assert_eq!(addr(a), a1);
+        // A leaky journal inside makes `rollback_redo` answer `Leaky`, taking nothing back.
+        let j = journal_begin_unwatched();
+        lean_dec(lean_st_ref_put(a, obj(6)));
+        let a2 = addr(a);
+        let inner = journal_begin();
+        spawn();
+        assert!(matches!(inner.rollback(), Err(Leaky)));
+        assert!(matches!(j.rollback_redo(), Err(Leaky)));
+        assert_eq!(addr(a), a2);
+        lean_dec(a);
+        lean_dec(b);
     }
 }
 

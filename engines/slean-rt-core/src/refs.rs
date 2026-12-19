@@ -8,6 +8,10 @@
 //! Rust state a closure changes that is no reference cell (a port's `RefCell` in place of the
 //! source's `IO.Ref`) registers how to put itself back ([`on_rollback`]).
 //!
+//! The shadow of a native `simp` call (`SLEAN_DEBUG=simp-shadow`) takes back what Meta's run of
+//! the call wrote before the engine runs it from the same state, and puts it forward after
+//! ([`Journal::rollback_redo`], [`Redo::apply`]).
+//!
 //! A cell shared between threads, or persistent (a registry, a cache an initializer made), is not
 //! recorded: other threads write it meanwhile, and what this thread wrote there holds for any
 //! rerun. Such cells are left as Lean leaves them: it never rolls back an `IO.Ref` write.
@@ -41,8 +45,9 @@ thread_local! {
 /// when the value was out of the cell, taken).
 type Record = (*mut lean_object, *mut lean_object);
 
-/// What puts back Rust state a closure changed ([`on_rollback`]).
-type Undo = Box<dyn FnOnce()>;
+/// What puts back Rust state a closure changed ([`on_rollback`]): it swaps the state with what it
+/// saved, so that called twice it restores exactly what it had.
+type Undo = Box<dyn FnMut()>;
 
 /// The records of a thread's open journals.
 struct Records {
@@ -136,7 +141,7 @@ impl Journal {
                 lean_dec(cell);
             }
         }
-        for f in undo.into_iter().rev() {
+        for mut f in undo.into_iter().rev() {
             f();
         }
         core::mem::forget(self);
@@ -160,30 +165,52 @@ impl Journal {
         core::mem::forget(self);
     }
 
+    /// [`Journal::rollback`], keeping what it takes back to put it forward again
+    /// ([`Redo::apply`]): only the shadow of a native `simp` call calls it (spec 027 FR27), to
+    /// run the engine from the state Meta's call started from, closures' state included, and put
+    /// Meta's back after; a promotion's run never does. `Leaky` when a task was spawned while it
+    /// was open (a journal inside it that watched spawns was leaky): then nothing is taken back
+    /// and the journal commits.
+    pub fn rollback_redo(self) -> Result<Redo, Leaky> {
+        let leaky = RECORDS.with(|r| r.borrow().frames.last().is_some_and(|f| f.leaky));
+        if leaky {
+            self.commit();
+            return Err(Leaky);
+        }
+        let (records, mut undo, _) = self.pop();
+        let mut cells = Vec::with_capacity(records.len());
+        for (cell, old) in records.into_iter().rev() {
+            // SAFETY: O1, O2: `cell` is a live thread-local ref cell (the record holds a
+            // reference to it); `old`, the record's reference, is counted once more for the slot
+            // it moves into; the value there now keeps the slot's reference, for the redo.
+            unsafe {
+                if !old.is_null() {
+                    lean_inc(old);
+                }
+                let now = (*lean_to_ref(cell)).m_value;
+                (*lean_to_ref(cell)).m_value = old;
+                cells.push(RedoCell {
+                    cell,
+                    old,
+                    after: now,
+                });
+            }
+        }
+        for f in undo.iter_mut().rev() {
+            f();
+        }
+        core::mem::forget(self);
+        Ok(Redo {
+            cells,
+            undo,
+            _thread: core::marker::PhantomData,
+        })
+    }
+
     /// [`Journal::commit`]'s work.
     fn keep(&self) {
         let (records, undo, leaky) = self.pop();
-        let out = RECORDS.with(|r| {
-            let mut r = r.borrow_mut();
-            let Some(frame) = r.frames.last_mut() else {
-                return records;
-            };
-            frame.leaky |= leaky;
-            let mut kept = Vec::new();
-            let mut out = Vec::new();
-            for (cell, old) in records {
-                if frame.seen.insert(cell as usize) {
-                    kept.push((cell, old));
-                } else {
-                    out.push((cell, old));
-                }
-            }
-            r.log.extend(kept);
-            // An enclosing journal's rollback still puts that state back.
-            r.undo.extend(undo);
-            out
-        });
-        release(out);
+        hand_out(records, undo, leaky);
     }
 
     /// Closes the journal, answering its records, its undo actions and whether it is leaky.
@@ -211,6 +238,93 @@ impl Drop for Journal {
     }
 }
 
+/// A closed journal's records, undo actions and leak handed to the enclosing journal, but for the
+/// records of cells it has recorded, which are released (their values then were the ones before
+/// its own first write).
+fn hand_out(records: Vec<Record>, undo: Vec<Undo>, leaky: bool) {
+    let out = RECORDS.with(|r| {
+        let mut r = r.borrow_mut();
+        let Some(frame) = r.frames.last_mut() else {
+            return records;
+        };
+        frame.leaky |= leaky;
+        let mut kept = Vec::new();
+        let mut out = Vec::new();
+        for (cell, old) in records {
+            if frame.seen.insert(cell as usize) {
+                kept.push((cell, old));
+            } else {
+                out.push((cell, old));
+            }
+        }
+        r.log.extend(kept);
+        // An enclosing journal's rollback still puts that state back.
+        r.undo.extend(undo);
+        out
+    });
+    release(out);
+}
+
+/// A cell [`Journal::rollback_redo`] took back: references to the cell, its value before the
+/// journal's first write to it, and its value when the journal rolled back (each null when out of
+/// the cell).
+struct RedoCell {
+    cell: *mut lean_object,
+    old: *mut lean_object,
+    after: *mut lean_object,
+}
+
+/// What [`Journal::rollback_redo`] took back, to put forward again ([`Redo::apply`]; dropped,
+/// it applies).
+pub struct Redo {
+    cells: Vec<RedoCell>,
+    /// The journal's undo actions, oldest first.
+    undo: Vec<Undo>,
+    /// The redo is the thread's own.
+    _thread: core::marker::PhantomData<*const ()>,
+}
+
+impl Redo {
+    /// Puts forward what [`Journal::rollback_redo`] took back: each cell's value when it rolled
+    /// back, then the undo actions run again, oldest first (each swaps back what it saved); the
+    /// journal's records and undo actions then go to the enclosing journal, as a commit's do.
+    /// Only the shadow of a native `simp` call calls it.
+    pub fn apply(self) {
+        drop(self);
+    }
+
+    /// [`Redo::apply`]'s work.
+    fn forward(&mut self) {
+        let cells = std::mem::take(&mut self.cells);
+        let mut records = Vec::with_capacity(cells.len());
+        for c in cells {
+            // SAFETY: O1, O2: `c.cell` is a live thread-local ref cell (the redo holds a
+            // reference to it); `c.after`'s reference moves into the slot, whose value now is
+            // released (null when out of the cell); `c.old` stays the record's.
+            unsafe {
+                let now = (*lean_to_ref(c.cell)).m_value;
+                (*lean_to_ref(c.cell)).m_value = c.after;
+                if !now.is_null() {
+                    lean_dec(now);
+                }
+            }
+            records.push((c.cell, c.old));
+        }
+        let mut undo = std::mem::take(&mut self.undo);
+        for f in undo.iter_mut() {
+            f();
+        }
+        records.reverse();
+        hand_out(records, undo, false);
+    }
+}
+
+impl Drop for Redo {
+    fn drop(&mut self) {
+        self.forward();
+    }
+}
+
 /// Releases records' references.
 fn release(records: Vec<Record>) {
     for (cell, old) in records {
@@ -226,8 +340,10 @@ fn release(records: Vec<Record>) {
 
 /// Registers `f` to run when the innermost open journal of this thread rolls back (or the
 /// enclosing one, once it commits into it): it puts back Rust state the caller is about to change
-/// that no reference cell holds. Without an open journal, nothing.
-pub fn on_rollback(f: impl FnOnce() + 'static) {
+/// that no reference cell holds, by swapping that state with what it saved, so that called twice
+/// it restores exactly what it had (a shadow's redo calls it again, [`Redo::apply`]). Without an
+/// open journal, nothing.
+pub fn on_rollback(f: impl FnMut() + 'static) {
     if ON.with(Cell::get) {
         RECORDS.with(|r| r.borrow_mut().undo.push(Box::new(f)));
     }
