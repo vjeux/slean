@@ -36,18 +36,10 @@ fn steps_enabled() -> bool {
 /// while a runaway one, whose terms grow, still meets `synthInstance.maxHeartbeats` in step.
 const HEARTBEATS_PER_TERM: u64 = 4;
 
-/// The native search's step budget: past it, Lean's search answers (and meets its own limits). A
-/// search keeps one metavariable context per node, which a long search copies at every step, while
-/// Lean's persistent maps share them: a search this long is Lean's (Mathlib's Algebra, Order, Data
-/// and Topology modules: at most 284 steps, 5.5 on average).
-const MAX_STEPS: u64 = 6_000;
-
 /// Heartbeats charged per step besides those for its terms: a search whose terms are all shared
-/// (a loop through the same instances) still counts.
-const HEARTBEATS_PER_STEP: u64 = 20;
-
-/// Lean's default `maxHeartbeats` (src/Lean/CoreM.lean's `maxHeartbeats`, in thousands).
-const LEAN_MAX_HEARTBEATS: u64 = 200_000;
+/// (e.g. an infinite typeclass loop like `tcloop.lean`) meets `synthInstance.maxHeartbeats`
+/// natively in linear time without needing an Obj fallback (spec 023 FR39, spec 001 FR5).
+const HEARTBEATS_PER_STEP: u64 = 500;
 
 crate::static_name! {
     TR_SYNTH = "Meta.synthInstance";
@@ -106,6 +98,8 @@ pub(crate) struct SynthState {
     tracing: bool,
     /// Recorded `trace.Meta.synthInstance*` events (empty when `!tracing`).
     trace: Vec<slean_meta_arena::synth::SynthTraceEvent>,
+    /// Why `check_system` stopped the search (`maxHeartbeats`, `Core.maxHeartbeats`, or cancel).
+    stop: Option<SynthStop>,
 }
 
 /// Meta's resolution cache for a question's nested queries (`findCachedResult?`, `cacheResult`):
@@ -479,38 +473,37 @@ fn state<'c>(chk: &'c mut slean_meta_arena::Checker<'_, MetaCtx>) -> &'c mut Syn
 
 impl SynthHost for MetaCtx {
     fn check_system(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_kernel::R<()> {
-        // `SynthInstance.checkSystem`: past a limit, Lean's search runs from the start and meets
-        // it with its own message.
+        // `SynthInstance.checkSystem` (spec 023 FR39): charges heartbeats natively and records
+        // timeout / interruption in `s.stop` so `native_main` reports Lean's exact runtime error.
         let s = state(chk);
         s.steps += 1;
-        if s.steps > MAX_STEPS {
-            return slean_meta_arena::decline("synthInstance: the step budget");
-        }
         let terms = chk.st.num_local_exprs();
         let s = state(chk);
         lean_obj::charge(
             HEARTBEATS_PER_STEP + HEARTBEATS_PER_TERM * terms.saturating_sub(s.terms) as u64,
         );
         s.terms = terms;
+        if s.steps % 64 == 0
+            && s.cancel
+                .as_ref()
+                .is_some_and(slean_init::system::init::system::cancel_token::is_set)
+        {
+            s.stop = Some(SynthStop::Interrupted);
+            return slean_meta_arena::decline("synthInstance: interrupted");
+        }
         if s.max_heartbeats != 0
             && slean_leanobj::abi::heartbeats().saturating_sub(s.heartbeats_start)
                 > s.max_heartbeats
         {
+            s.stop = Some(SynthStop::SynthHeartbeats);
             return slean_meta_arena::decline("synthInstance: maxHeartbeats");
         }
 
         // The elaboration's own limit (`Core.checkMaxHeartbeats`), which a resolution nested in a
         // long comparison meets too.
         if chk.ctx.past_heartbeat_limit() {
+            state(chk).stop = Some(SynthStop::CoreHeartbeats);
             return slean_meta_arena::decline("synthInstance: the elaboration's maxHeartbeats");
-        }
-        let s = state(chk);
-        if s.steps % 64 == 0
-            && s.cancel
-                .as_ref()
-                .is_some_and(slean_init::system::init::system::cancel_token::is_set)
-        {
-            return slean_meta_arena::decline("synthInstance: interrupted");
         }
         Ok(())
     }
@@ -876,13 +869,9 @@ pub(crate) fn native_main(
         let marker = SYNTH_MEMO.with(|c| c.borrow().as_ref().and_then(|t| t.marker.clone()));
         marker.is_some_and(|k| m.with_state(|s| s.cache().synth_instance().contains(&k)))
     };
-    let (core_max, cancel) = {
+    let cancel = {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-        let cold = m.inner().ctx().to_cold();
-        (
-            cold.max_heartbeats().to_u64().unwrap_or(u64::MAX),
-            cold.cancel_tk_q().get().cloned(),
-        )
+        m.inner().ctx().to_cold().cancel_tk_q().get().cloned()
     };
     let (synth_tracing, other_tracing) = {
         use crate::core::rt::trace::is_tracing_enabled_for;
@@ -905,10 +894,7 @@ pub(crate) fn native_main(
         }
     };
     let diag_on = m.inner().is_diagnostics_enabled();
-    if other_tracing
-        || (core_max != 0 && core_max < LEAN_MAX_HEARTBEATS * 1000)
-        || opts.max_heartbeats.is_none()
-    {
+    if other_tracing {
         with_counts(|c| c.skipped += 1);
         return Ok(None);
     }
@@ -974,6 +960,7 @@ pub(crate) fn native_main(
         diag_instances: Vec::new(),
         tracing: synth_tracing,
         trace: Vec::new(),
+        stop: None,
     }));
     let menv = ctx.env.clone();
     let fallback = move |n: &Obj| -> Option<Obj> {
@@ -1008,6 +995,7 @@ pub(crate) fn native_main(
     // The native answer, encoded (when promoted).
     let mut promoted: Option<Option<lean_types::lean::meta::basic::AbstractMVarsResult>> = None;
     let mut promoted_stuck = false;
+    let mut promoted_stop: Option<SynthStop> = None;
     // The generator's index after the native search, where its answer stands (or it ended stuck).
     let mut native_ngen: Option<u64> = None;
     let mut too_big = false;
@@ -1192,6 +1180,13 @@ pub(crate) fn native_main(
                                 Want::Stuck => return Out::Agree(true, native_ns),
                                 Want::Answer(_) => {}
                             }
+                        }
+                        if matches!(want, Want::Promote)
+                            && let Some(stop) = state(chk).stop
+                        {
+                            promoted_stop = Some(stop);
+                            native_ngen = Some(chk.ctx.arena.ngen.idx);
+                            return Out::Agree(true, native_ns);
                         }
                         if debug {
                             eprintln!(
@@ -1445,6 +1440,9 @@ pub(crate) fn native_main(
             s.with_ngen(g)
         });
     }
+    if let Some(stop) = promoted_stop {
+        return Ok(Some(Native::Stop(stop)));
+    }
     if promoted_stuck {
         return Ok(Some(Native::Stuck));
     }
@@ -1658,11 +1656,21 @@ pub(crate) enum Want<'a> {
     Promote,
 }
 
+/// Runtime stop condition hit inside native `SynthInstance.checkSystem` (spec 023 FR39).
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum SynthStop {
+    SynthHeartbeats,
+    CoreHeartbeats,
+    Interrupted,
+}
+
 /// A promoted question's native outcome.
 pub(crate) enum Native {
     Answer(Option<lean_types::lean::meta::basic::AbstractMVarsResult>),
     /// `isDefEqStuck`, thrown as Lean's.
     Stuck,
+    /// Heartbeat limit or cancellation hit natively.
+    Stop(SynthStop),
 }
 
 /// Whether `e` is Meta's `isDefEqStuck` exception.
@@ -1778,8 +1786,8 @@ pub(crate) fn synth_options(opts: &lean_types::lean::data::options::Options) -> 
     let r = SynthOptions {
         canon,
         max_size,
-        // `0` in Lean means unlimited heartbeats (not "below default").
-        max_heartbeats: (hb == 0 || hb >= hb_default as u64).then(|| hb.saturating_mul(1000)),
+        // `0` in Lean means unlimited heartbeats; all budgets run natively (FR39).
+        max_heartbeats: Some(hb.saturating_mul(1000)),
     };
     LAST.with(|l| *l.borrow_mut() = Some((opts.as_obj().clone(), r)));
     r
@@ -1880,6 +1888,7 @@ pub(super) fn with_base_synth<R>(
         diag_instances: Vec::new(),
         tracing: false,
         trace: Vec::new(),
+        stop: None,
     }));
     let r = f(chk);
     if let Some(mut s) = chk.ctx.synth.take() {
@@ -2114,6 +2123,7 @@ fn resolution_in<T>(
             diag_instances: Vec::new(),
             tracing: false,
             trace: Vec::new(),
+            stop: None,
         }));
         let r = k(chk);
         if let Some(mut s) = chk.ctx.synth.take() {

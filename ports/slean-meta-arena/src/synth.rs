@@ -1354,17 +1354,16 @@ struct Synth {
     redf: NameId,
 }
 
-/// `withMCtx mctx k`: `k` in the metavariable context `mctx`, the current one restored after.
+/// `withMCtx mctx k`: switches the version-tree cursor to `mctx` and runs `k` (without walking
+/// back to the root after `k`, so DFS steps stay O(1) and consecutive calls on the same `Snap`
+/// keep `InstMemo` warm; [`main`] restores the initial snapshot once on exit).
 fn with_mctx<C: ArenaCtx, T>(
     chk: &mut Checker<'_, C>,
     mctx: &Snap,
     k: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
 ) -> R<T> {
-    // The current state moved out and back: one copy (of `mctx`) instead of three.
-    let saved = chk.ctx.mctx_mut().exchange(mctx.clone());
-    let r = k(chk);
-    chk.ctx.mctx_mut().exchange(saved);
-    r
+    chk.ctx.mctx_mut().switch_to(mctx);
+    k(chk)
 }
 
 impl Synth {
@@ -1921,9 +1920,13 @@ pub fn main<C: SynthHost>(
         table: FxHashMap::default(),
         redf,
     };
-    let mctx = snapshot(chk);
-    s.new_subgoal(chk, &mctx, key, mvar, Waiter::Root)?;
-    s.synth(chk)
+    let initial = snapshot(chk);
+    let r = (|| {
+        s.new_subgoal(chk, &initial, key, mvar, Waiter::Root)?;
+        s.synth(chk)
+    })();
+    chk.ctx.mctx_mut().switch_to(&initial);
+    r
 }
 
 /// [`main`] for a question asked from outside, through the cache of the resolutions nested in

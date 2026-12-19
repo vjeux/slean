@@ -1353,6 +1353,29 @@ impl MCtx {
         }
     }
 
+    /// Switches the active metavariable context to `snap` without taking a snapshot of the old
+    /// state or forgetting created metavariables (used by `SynthInstance`'s DFS search loop so
+    /// consecutive operations on the same or adjacent snapshots take O(1) instead of walking back
+    /// to the root on every call, and preserves [`InstMemo`] when already at `snap`).
+    pub fn switch_to(&mut self, snap: &Snap) {
+        debug_assert_eq!(snap.0.layers, self.layers, "a snapshot of another depth");
+        let (se, sl, si) = (self.snap_etrail, self.snap_ltrail, self.snap_itrail);
+        let uncommitted =
+            self.etrail.len() > se || self.ltrail.len() > sl || self.itrail.len() > si;
+        if !uncommitted
+            && self
+                .snap_head
+                .as_ref()
+                .is_some_and(|h| std::rc::Rc::ptr_eq(h, &snap.0))
+        {
+            self.postponed.clear();
+            self.postponed.extend_from_slice(&snap.0.postponed);
+            self.mvar_counter = snap.0.mvar_counter;
+            return;
+        }
+        self.checkout(snap, false);
+    }
+
     /// Goes back to `snap` (made by [`MCtx::snapshot`] on this context).
     pub fn restore(&mut self, snap: &Snap) {
         self.checkout(snap, true);
