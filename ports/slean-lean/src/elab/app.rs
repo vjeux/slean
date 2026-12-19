@@ -3130,47 +3130,33 @@ pub fn elab_app_fn_resolutions(
             lvals2.extend(lvals.iter().cloned());
             let all_lvals = List::from_vec(lvals2);
             let (na, aa, et) = (named_args.clone(), args.clone(), expected_type_q.clone());
-            let x =
-                Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _| {
-                    (|| -> Result<Obj> {
-                        crate::elab::term::term_elab_m::check_deprecated(m, &f_ident, &f)?;
-                        let f = crate::elab::term::term_elab_m::add_term_info(
-                            m,
-                            f_ident.clone(),
-                            f.clone(),
-                            et.clone(),
-                            LOption::none(),
-                            Name::anonymous(),
-                            false,
-                            force_term_info,
-                            false,
-                        )?;
-                        let e = elab_app_lvals(
-                            m,
-                            f,
-                            all_lvals.clone(),
-                            na.clone(),
-                            aa.clone(),
-                            et.clone(),
-                            explicit,
-                            ellipsis,
-                        )?;
-                        if overloaded {
-                            Ok(crate::elab::term::term_elab_m::ensure_has_type(
-                                m,
-                                et.clone(),
-                                e,
-                                LOption::none(),
-                                LOption::none(),
-                            )?
-                            .into_obj())
-                        } else {
-                            Ok(e.into_obj())
-                        }
-                    })()
-                    .map_err(|e| e.into_obj())
-                });
-            let s = crate::elab::term::term_elab_m::observing(m, x.into_obj())?;
+            let s = crate::elab::term::term_elab_m::observing_r(m, move |m| {
+                crate::elab::term::term_elab_m::check_deprecated(m, &f_ident, &f)?;
+                let f = crate::elab::term::term_elab_m::add_term_info(
+                    m,
+                    f_ident,
+                    f,
+                    et.clone(),
+                    LOption::none(),
+                    Name::anonymous(),
+                    false,
+                    force_term_info,
+                    false,
+                )?;
+                let e = elab_app_lvals(m, f, all_lvals, na, aa, et.clone(), explicit, ellipsis)?;
+                if overloaded {
+                    crate::elab::term::term_elab_m::ensure_has_type(
+                        m,
+                        et,
+                        e,
+                        LOption::none(),
+                        LOption::none(),
+                    )
+                } else {
+                    Ok(e)
+                }
+            })?
+            .into_obj();
             acc = acc.push(s);
         }
         Ok(acc)
