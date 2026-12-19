@@ -21,9 +21,9 @@
 //! kept: the kernel asks for one when a check unfolds the constant ([`Loader`]'s
 //! `EnvLoader::value`), decoded into the checker's overlay for that check.
 //!
-//! The stores are shared by the threads that check ([`KNOWNS`]): a check takes one and gives it
-//! back after, so that there are as many as checks run at once, not one per thread that ever
-//! checked.
+//! The stores are shared by the threads that check one session's declarations ([`KNOWNS`]): a
+//! check takes one and gives it back after, so that there are as many as checks run at once, not
+//! one per thread that ever checked.
 
 use crate::environment::Environment;
 use crate::exception::R;
@@ -1752,17 +1752,25 @@ thread_local! {
 /// objects a store holds are multi-threaded or persistent ([`SharedObj`]).
 /// Boxed: a store is taken and given back at every check (each Step 3 question too), and moving
 /// a box moves a pointer, not the store.
-static KNOWNS: Mutex<Vec<Box<Known>>> = Mutex::new(Vec::new());
+///
+/// spec 044 FR3: each session has its own (the process's outside any session), dropped with the
+/// session: a store holds one set of imports' constants and starts afresh for another
+/// ([`adopt_imports`]), so the sessions of one process (a Lake worker's 8 files at once, each of its
+/// imports) taking each other's stores emptied one at nearly every check and decoded its imported
+/// constants again.
+static KNOWNS: lean_obj::session::SessionLocal<Mutex<Vec<Box<Known>>>> =
+    lean_obj::session::SessionLocal::new();
 
 /// The stores of the checks that load theorems' values (a rejection checked again, [`check`]),
 /// kept apart from [`KNOWNS`]: a store made for each such check and dropped after it took a
 /// Mathlib-heavy file's checks a tenth of its page faults (10 of its 116 checks, perf-daemon).
-static KNOWNS_THEOREMS: Mutex<Vec<Box<Known>>> = Mutex::new(Vec::new());
+static KNOWNS_THEOREMS: lean_obj::session::SessionLocal<Mutex<Vec<Box<Known>>>> =
+    lean_obj::session::SessionLocal::new();
 
 /// Runs `f` with a store from [`KNOWNS`] (a new one when none is free), given back after it,
 /// unless it grew past [`Known::too_big`].
 fn with_known<T>(f: impl FnOnce(&mut Known) -> T) -> T {
-    with_known_in(&KNOWNS, false, None, f)
+    with_known_in(&KNOWNS.get(), false, None, f)
 }
 
 /// [`with_known`] with a store of `pool`, whose stores load theorems' values when `theorems`:
@@ -1867,7 +1875,7 @@ pub(crate) fn check(env: &Environment, d: &LDecl) -> Verdict {
     match v {
         // A check without the values of theorems can miss an unfolding Lean's kernel does: a
         // rejection is checked again with every value (once, from scratch; rejections are rare).
-        Verdict::Reject(_) => with_known_in(&KNOWNS_THEOREMS, true, None, |known| {
+        Verdict::Reject(_) => with_known_in(&KNOWNS_THEOREMS.get(), true, None, |known| {
             check_with(known, env, d, kind)
         }),
         v => v,
@@ -2848,7 +2856,7 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
     // are kept (another store empties them, and checks on other threads take and give back
     // stores between questions).
     let prefer = arena.parts.is_some().then_some(arena.store.0);
-    with_known_in(&KNOWNS, false, prefer, |known| {
+    with_known_in(&KNOWNS.get(), false, prefer, |known| {
         reset_for(known, env);
         if known.store.is_none() {
             *known = Known::new(known.theorems);
@@ -3606,6 +3614,24 @@ pub(crate) fn speculate_check(env: &Environment, d: &LDecl) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 014 FR15, spec 044 FR3: the checks of one session take back the stores it gave back,
+    /// and another session's checks get stores of their own (a store holds one set of imports'
+    /// constants: sharing them across a Lake worker's sessions emptied one at nearly every check).
+    #[test]
+    fn each_session_checks_with_its_own_stores() {
+        let take = || with_known(|known| known.id);
+        let (a, b) = (
+            slean_rt::session::Session::new(),
+            slean_rt::session::Session::new(),
+        );
+        let first = a.run(take).expect("a session's check");
+        let again = a.run(take).expect("a session's check");
+        let other = b.run(take).expect("another session's check");
+        assert_eq!(first, again);
+        assert_ne!(first, other);
+        assert_ne!(take(), first);
+    }
 
     /// spec 014 FR19: a scratch decode's memo starts empty, with the room the thread's last one
     /// grew; one grown past `SCRATCH_ROOM` entries is not kept.

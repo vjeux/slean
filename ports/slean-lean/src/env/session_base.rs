@@ -60,10 +60,25 @@ fn tick() -> u64 {
 
 static BASES: std::sync::Mutex<Vec<Base>> = std::sync::Mutex::new(Vec::new());
 
-/// FR17: how many bases a process keeps (`SLEAN_TUNE=session-bases`, default 8): past it, the
-/// least recently made or taken goes, freed once no session holds it.
+/// FR17: how many bases a process keeps unless told: none. A cold build's sessions each import
+/// another header, so a whole base is almost never taken, and the prefixes extended and the bases
+/// declined cost more than they saved (a cold Mathlib cone's 936 modules, 8 sessions a worker: 171 s
+/// with none against 184 s with 8; 136 s against 215 s on another machine). A server whose sessions
+/// import the same headers again (the language server's file workers, the command line's runs)
+/// asks for some ([`keep_bases`]).
+static DEFAULT_BASES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// FR17: the process keeps `n` bases unless `SLEAN_TUNE=session-bases` says otherwise: for a
+/// server whose sessions import the same headers again.
+pub fn keep_bases(n: usize) {
+    DEFAULT_BASES.store(n, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// FR17: how many bases a process keeps (`SLEAN_TUNE=session-bases`, else [`keep_bases`]'s, else
+/// none): past it, the least recently made or taken goes, freed once no session holds it.
 fn max_bases() -> usize {
-    slean_base::env::tune::<usize>("session-bases").unwrap_or(8)
+    slean_base::env::tune::<usize>("session-bases")
+        .unwrap_or_else(|| DEFAULT_BASES.load(std::sync::atomic::Ordering::Relaxed))
 }
 
 /// FR17: the fewest modules an import must have to be offered as a base
