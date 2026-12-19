@@ -2638,6 +2638,7 @@ slean-base	fsgate	EXEMPT	thread-local	TODO
 slean-kernel-lean	nbe_bridge	ACTIVE_META_KVT	thread-local	TODO	
 slean-kernel-lean	nbe_bridge	META_LOCALS	thread-local	TODO	
 slean-kernel-lean	nbe_bridge	SCRATCH_MEMO	thread-local	TODO	
+slean-lake	build::lake_workers	OUT_OF_PROCESS	thread-local	immutable	spec 044 FR29: a bool flag set and restored across one out-of-process compile_c call (holds no Lean objects)
 slean-lake	build::lake_workers::lean_runner	ON_RUNNER	thread-local	TODO	
 slean-lake	build::lake_workers	OUT_OF_PROCESS	thread-local	TODO	
 slean-lake	build::lake_workers::schedule	CURRENT	thread-local	TODO	

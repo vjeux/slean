@@ -3515,14 +3515,10 @@ fn restore_native_in(
         }
         copies.push((src, fp(dest)));
     }
-    if !crate::build::common::replay_cached_in(jm, input_hash, saved) {
+    let need_fetch_trace = !crate::build::common::replay_cached_in(jm, input_hash, saved);
+    if need_fetch_trace {
         jm.log
             .io(crate::build::module_misc::clear_output_artifacts(m.clone()))?;
-        jm.log.io(crate::build::common::write_fetch_trace(
-            md::trace_file(m.clone()),
-            input_hash,
-            out,
-        ))?;
     }
     for f in crate::build::native_slean::olean_files(&olean) {
         // spec 031 FR117: a part's hash its module's pack holds (spec 017 FR60) is cleared there.
@@ -3593,6 +3589,16 @@ fn restore_native_in(
             crate::plan::obs::mutate("remove", dst);
             let _ = std::fs::remove_file(dst);
         }
+    }
+    // spec 031 FR117, FR105: write the fetch trace after restoring the `.slean` so it lands inside
+    // the restored pack's `LakeTraces` slot (overwriting the saving checkout's trace and leaving no
+    // loose `.trace` file on disk).
+    if need_fetch_trace {
+        jm.log.io(crate::build::common::write_fetch_trace(
+            md::trace_file(m.clone()),
+            input_hash,
+            out,
+        ))?;
     }
     let is_module = presetup.ctor().expect("a ModulePreSetup").u8(0) != 0;
     let postpone = presetup_postpone_compile_m(presetup.clone()) != 0;

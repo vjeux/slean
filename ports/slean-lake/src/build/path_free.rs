@@ -112,9 +112,13 @@ pub(crate) fn shareable(
         let Ok(bytes) = std::fs::read(f) else {
             continue;
         };
+        // spec 031 FR105, spec 017 FR60: exclude a `.slean` pack's trailing `LakeTraces` slot
+        // (Lake's local `.trace`, whose `cmd_log` records `LEAN_PATH` / `SLEAN_INTERNAL_OBSERVE`
+        // naming the workspace), matching stock Lake where `<Mod>.trace` is not in `outputs`.
+        let scan = &bytes[..slean_pack::lake_traces::module_payload_end(&bytes)];
         if roots
             .iter()
-            .any(|r| memchr::memmem::find(&bytes, r).is_some())
+            .any(|r| memchr::memmem::find(scan, r).is_some())
         {
             slean_base::logln!(
                 "lake-share",

@@ -257,6 +257,63 @@ fn slot(f: &mut std::fs::File, kind: SectionKind) -> Option<Slot> {
     })
 }
 
+/// The byte offset in `bytes` where a raw pack's module output sections end and its trailing
+/// [`SectionKind::LakeTraces`] slot begins, or `bytes.len()` when `bytes` is not a raw pack with a
+/// `LakeTraces` slot (`spec 031 FR105`, `spec 017 FR60`).
+///
+/// Lake's path-independence scan (`path_free::shareable`) scans `&bytes[..module_payload_end(&bytes)]`
+/// so Lake's own build trace (whose `cmd_log` holds `LEAN_PATH` / `SLEAN_INTERNAL_OBSERVE` naming
+/// the workspace) stored in the `LakeTraces` slot — plus any un-truncated stale tail past it — is
+/// excluded just as stock Lake's separate `<Mod>.trace` file is, while every compiled section and
+/// `SectionKind::Ilean` are still scanned in full.
+pub fn module_payload_end(bytes: &[u8]) -> usize {
+    if bytes.len() < HEADER_LEN
+        || bytes[..8] != PACK_MAGIC
+        || u32_at(bytes, 8) != REVISION
+        || bytes[13] != Codec::Raw as u8
+        || u32_at(bytes, 80) != 0
+    {
+        return bytes.len();
+    }
+    let n = u32_at(bytes, 84) as usize;
+    let Some(dir_end) = n
+        .checked_mul(DIR_ENTRY_LEN)
+        .and_then(|d| HEADER_LEN.checked_add(d))
+    else {
+        return bytes.len();
+    };
+    if dir_end > bytes.len() {
+        return bytes.len();
+    }
+    let dir = &bytes[HEADER_LEN..dir_end];
+    let mut has_traces = false;
+    let mut traces_offset = 0u64;
+    let mut before_end = dir_end as u64;
+    for i in 0..n {
+        let e = &dir[i * DIR_ENTRY_LEN..(i + 1) * DIR_ENTRY_LEN];
+        let k = u16::from_le_bytes([e[0], e[1]]);
+        let (offset, stored) = (u64_at(e, 24), u64_at(e, 32));
+        if k == SectionKind::LakeTraces as u16 {
+            has_traces = true;
+            traces_offset = offset;
+        } else {
+            before_end = before_end.max(offset.saturating_add(stored));
+        }
+    }
+    if !has_traces {
+        return bytes.len();
+    }
+    let aligned = before_end
+        .div_ceil(SECTION_ALIGN as u64)
+        .saturating_mul(SECTION_ALIGN as u64);
+    if traces_offset < aligned {
+        return bytes.len();
+    }
+    usize::try_from(aligned)
+        .map(|end| end.min(bytes.len()))
+        .unwrap_or(bytes.len())
+}
+
 /// The bytes of the section of [`TRAILING`] kind `kind` of the raw pack at `path` (observed as a
 /// read: spec 031 FR106); `None` when it is not a raw pack or has no such section.
 pub fn read_slot(path: &Path, kind: SectionKind) -> Option<Vec<u8>> {
@@ -853,5 +910,89 @@ mod tests {
         assert!(!held(&lib.join("A/D.trace")) && !put(&lib.join("A/D.trace"), b"{}"));
         forget();
         let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// spec 031 FR105, spec 017 FR60: `module_payload_end` excludes a raw module pack's trailing
+    /// `LakeTraces` slot (and any un-truncated tail past a shorter refill) while keeping every
+    /// compiled section and `SectionKind::Ilean` inside the scanned prefix.
+    #[test]
+    fn lake_traces_slot_lies_past_module_payload_end() {
+        let d = std::env::temp_dir().join(format!("slean-payload-end-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let ws = b"/tmp/share-checkout-one";
+        let pack = d.join("A.slean");
+        let base = crate::write::to_bytes(
+            crate::format::Profile::Module,
+            "t",
+            &[
+                crate::write::Section {
+                    kind: SectionKind::Str,
+                    level: 0,
+                    rows: 1,
+                    bytes: vec![7u8; 100],
+                },
+                crate::write::Section {
+                    kind: SectionKind::Ilean,
+                    level: 0,
+                    rows: 0,
+                    bytes: Vec::new(),
+                },
+                slot_section(),
+            ],
+        )
+        .0;
+        std::fs::write(&pack, base).unwrap();
+        // Fill `Ilean` with path-free JSON, then fill `LakeTraces` with a trace naming `ws`.
+        let ilean_bytes = br#"{"version":4,"module":"A","directImports":[],"references":{}}"#;
+        fill_slot(&pack, SectionKind::Ilean, ilean_bytes, 1).unwrap();
+        let mut trace_rec = BTreeMap::new();
+        trace_rec.insert(
+            "lib/lean/A.trace".to_string(),
+            Record {
+                mtime: (1, 0),
+                data: format!(
+                    "{{\"log\":[\"LEAN_PATH={}/lib\"]}}",
+                    std::str::from_utf8(ws).unwrap()
+                )
+                .into_bytes(),
+            },
+        );
+        fill_pack(&pack, &trace_rec).unwrap();
+        let bytes = std::fs::read(&pack).unwrap();
+        let end = module_payload_end(&bytes);
+        assert!(
+            end < bytes.len(),
+            "LakeTraces must lie past module_payload_end"
+        );
+        assert!(
+            !bytes[..end].windows(ws.len()).any(|w| w == ws),
+            "LakeTraces workspace path must lie outside scanned prefix"
+        );
+        assert!(
+            bytes[end..].windows(ws.len()).any(|w| w == ws),
+            "workspace path is indeed inside LakeTraces"
+        );
+        assert!(
+            bytes[..end]
+                .windows(ilean_bytes.len())
+                .any(|w| w == ilean_bytes),
+            "Ilean section remains inside scanned prefix"
+        );
+        // Refilling with a shorter trace still excludes the stale tail past `end`.
+        trace_rec.get_mut("lib/lean/A.trace").unwrap().data = b"{}".to_vec();
+        fill_pack(&pack, &trace_rec).unwrap();
+        let bytes2 = std::fs::read(&pack).unwrap();
+        let end2 = module_payload_end(&bytes2);
+        assert_eq!(end2, end);
+        assert!(!bytes2[..end2].windows(ws.len()).any(|w| w == ws));
+        // A path embedded in `Ilean` (a real module output) IS caught inside `..end`.
+        fill_slot(&pack, SectionKind::Ilean, ws, 1).unwrap();
+        let bytes3 = std::fs::read(&pack).unwrap();
+        let end3 = module_payload_end(&bytes3);
+        assert!(bytes3[..end3].windows(ws.len()).any(|w| w == ws));
+        // Non-pack bytes scan whole.
+        assert_eq!(module_payload_end(ws), ws.len());
+        let _ = std::fs::remove_dir_all(&d);
     }
 }
