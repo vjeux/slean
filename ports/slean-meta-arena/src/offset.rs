@@ -72,9 +72,12 @@ fn matched<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
         return e;
     }
     let h = clean_head(chk, e);
-    if chk.st.expr(h).kind() == slean_term::ExprKind::MVar && chk.ctx.mctx().value(h).is_some() {
-        let e = inst(chk, e);
-        return strip_mdata(chk, e);
+    if chk.st.expr(h).kind() == slean_term::ExprKind::MVar {
+        crate::ensure_mvar(chk, h);
+        if chk.ctx.mctx().value(h).is_some() {
+            let e = inst(chk, e);
+            return strip_mdata(chk, e);
+        }
     }
     e
 }

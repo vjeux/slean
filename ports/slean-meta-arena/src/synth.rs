@@ -469,16 +469,20 @@ fn is_class_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> Option<Op
         ExprView::Pi(_, _, b, _) => is_class_quick(chk, b),
         ExprView::MData(_, x) => is_class_quick(chk, x),
         ExprView::Const(n, _) => quick_const(chk, n),
-        ExprView::MVar(_) => match chk.ctx.mctx().value(e) {
-            Some(v) => is_class_quick(chk, v),
-            None => Some(None),
-        },
+        ExprView::MVar(_) => {
+            crate::ensure_mvar(chk, e);
+            match chk.ctx.mctx().value(e) {
+                Some(v) => is_class_quick(chk, v),
+                None => Some(None),
+            }
+        }
         ExprView::App(..) => {
             let f = chk.st.app_head(e);
             match chk.st.expr_view(f) {
                 ExprView::Const(n, _) => quick_const(chk, n),
                 ExprView::Lam(..) => None,
                 ExprView::MVar(_) => {
+                    crate::ensure_mvar(chk, f);
                     let Some(v) = chk.ctx.mctx().value(f) else {
                         return Some(None);
                     };
@@ -856,6 +860,7 @@ impl Abst {
                 if let Some(&x) = self.emap.get(&e) {
                     return Ok(x);
                 }
+                crate::ensure_mvar(chk, e);
                 let Some(ty) = chk.ctx.mctx().decl(e).map(|d| d.ty) else {
                     return decline("abstractMVars: a metavariable without a declaration");
                 };
@@ -2438,6 +2443,7 @@ fn try_synth_instance<C: SynthHost>(
 /// metavariables, to try later (`.undef`). No instance, or one that does not unify with `m`'s
 /// value, declines: Meta throws.
 pub fn synthesize_inst_mvar_core<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
+    crate::ensure_mvar(chk, m);
     let Some(d) = chk.ctx.mctx().decl(m) else {
         return decline("synthesizeInstMVarCore: an undeclared metavariable");
     };

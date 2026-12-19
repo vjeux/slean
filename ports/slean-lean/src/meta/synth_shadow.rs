@@ -66,7 +66,7 @@ crate::static_name! {
 pub(crate) struct SynthState {
     local_insts: Vec<(NameId, ExprId)>,
     scope: std::rc::Rc<[u32]>,
-    user_names: FxHashMap<ExprId, NameId>,
+    pub(super) user_names: FxHashMap<ExprId, NameId>,
     canon: bool,
     env: lean_types::lean::environment::LeanEnvironment,
     erased: Obj,
@@ -624,6 +624,7 @@ impl SynthHost for MetaCtx {
     }
 
     fn mvar_user_name(chk: &mut slean_meta_arena::Checker<'_, Self>, m: ExprId) -> NameId {
+        chk.ctx.decode_mvar_self(&mut chk.st, m);
         state(chk)
             .user_names
             .get(&m)
@@ -632,6 +633,7 @@ impl SynthHost for MetaCtx {
     }
 
     fn mvar_at_depth(chk: &mut slean_meta_arena::Checker<'_, Self>, m: ExprId) -> bool {
+        chk.ctx.decode_mvar_self(&mut chk.st, m);
         let depth = chk.ctx.arena.depth;
         chk.ctx.arena.decl(m).is_some_and(|d| d.depth == depth)
     }
@@ -737,6 +739,7 @@ impl SynthHost for MetaCtx {
     }
 
     fn level_mvar_at_depth(chk: &mut slean_meta_arena::Checker<'_, Self>, l: LevelId) -> bool {
+        chk.ctx.decode_level_mvar_self(&mut chk.st, l);
         chk.ctx.arena.level_depth(l) == chk.ctx.arena.depth
     }
 
@@ -1021,17 +1024,15 @@ pub(crate) fn native_main(
                     let cid = chk.ctx.name_id(&mut chk.st, c);
                     li.push((cid, fid));
                 }
-                let mut roots = vec![tid];
                 let lazy = state(chk).lean.is_some();
                 if !lazy {
+                    let mut roots = vec![tid];
                     roots.extend(li.iter().map(|&(_, f)| f));
-                }
-                dec.collect_limit = None;
-                dec.lazy_fvars = lazy;
-                let collected = dec.collect(&mut chk.st, &roots);
-                dec.lazy_fvars = false;
-                if collected.is_none() {
-                    return Out::Skipped;
+                    dec.collect_limit = None;
+                    let collected = dec.collect(&mut chk.st, &roots);
+                    if collected.is_none() {
+                        return Out::Skipped;
+                    }
                 }
                 // The unification hints' tree.
                 chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
@@ -1092,6 +1093,11 @@ pub(crate) fn native_main(
                     std::mem::take(&mut dec.eassigned),
                     std::mem::take(&mut dec.lassigned),
                 );
+                if lazy {
+                    chk.ctx.arena.has_lazy_expr_assigns =
+                        !dec.e_assign_empty.1 || !dec.d_assign_empty.1;
+                    chk.ctx.arena.has_lazy_level_assigns = !dec.l_assign_empty.1;
+                }
                 for (m, da) in std::mem::take(&mut dec.delayed_assigns) {
                     chk.ctx.arena.add_delayed(m, da);
                 }
@@ -1729,6 +1735,7 @@ pub(super) fn synth_pending_outside(
     // `SynthState` for `base_lctx` -> reuse it directly (or filter `local_insts` when `m` is an
     // engine-created auxiliary metavariable whose `lctx` is a subset of `base_lctx`, e.g. from
     // `assign::check_mvar`).
+    chk.ctx.decode_mvar_self(&mut chk.st, m);
     if let Some(s) = chk.ctx.synth.as_mut() {
         if let Some(d) = chk.ctx.arena.decl(m).cloned() {
             if *d.lctx == *s.scope {
@@ -1800,6 +1807,9 @@ fn resolution_in<T>(
 ) -> slean_kernel::R<T> {
     use lean_types::lean::metavar_context::LocalInstanceApi as _;
     use lean_types::lean::metavar_context::MetavarDeclApi as _;
+    if let Some(m) = m {
+        chk.ctx.decode_mvar_self(&mut chk.st, m);
+    }
     let mut seed = chk.ctx.synth_seed.take().expect("a resolution seed");
     let r = (|| {
         if seed.opts.max_heartbeats.is_none() {

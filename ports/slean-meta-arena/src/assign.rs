@@ -212,6 +212,7 @@ fn check_assignment<C: ArenaCtx>(
     };
     // `typeOccursCheck`: `?m` in the type of none of `v`'s metavariables.
     for m in mvars_of(chk, v) {
+        crate::ensure_mvar(chk, m);
         if let Some(ty) = chk.ctx.mctx().decl(m).map(|d| d.ty)
             && !occurs_check(chk, mvar, ty)
         {
@@ -290,6 +291,7 @@ fn check_assignment_quick_walk<C: ArenaCtx>(
                 return false;
             }
             ExprView::MVar(_) => {
+                crate::ensure_mvar(chk, y);
                 let mctx = chk.ctx.mctx();
                 if mctx.value(y).is_some() || y == mvar || mctx.is_delayed_assigned(y) {
                     return false;
@@ -438,19 +440,22 @@ fn local_decl_depends_on<C: ArenaCtx>(chk: &mut Checker<'_, C>, x: ExprId, erase
                     return true;
                 }
             }
-            ExprView::MVar(_) => match chk.ctx.mctx().value(y) {
-                Some(v) => stack.push(v),
-                None => {
-                    if chk
-                        .ctx
-                        .mctx()
-                        .decl(y)
-                        .is_some_and(|d| d.lctx.iter().any(|k| erased.contains(k)))
-                    {
-                        return true;
+            ExprView::MVar(_) => {
+                crate::ensure_mvar(chk, y);
+                match chk.ctx.mctx().value(y) {
+                    Some(v) => stack.push(v),
+                    None => {
+                        if chk
+                            .ctx
+                            .mctx()
+                            .decl(y)
+                            .is_some_and(|d| d.lctx.iter().any(|k| erased.contains(k)))
+                        {
+                            return true;
+                        }
                     }
                 }
-            },
+            }
             ExprView::MData(_, z) | ExprView::Proj(_, _, z) => stack.push(z),
             ExprView::App(f, a) => {
                 stack.push(f);
@@ -476,6 +481,7 @@ fn check_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, m: ExprI
     if m == cc.mvar {
         return Ok(Err(CheckFail::Failure));
     }
+    crate::ensure_mvar(chk, m);
     if let Some(v) = chk.ctx.mctx().value(m) {
         return check(chk, cc, v);
     }
@@ -565,9 +571,11 @@ fn check_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, e: ExprId
         if !out_of_scope {
             return Ok(Ok(chk.st.mk_apps(f2, &args2)));
         }
-        if !matches!(chk.st.expr_view(f2), ExprView::MVar(_))
-            || chk.ctx.mctx().is_delayed_assigned(f2)
-        {
+        if !matches!(chk.st.expr_view(f2), ExprView::MVar(_)) {
+            return Ok(Err(CheckFail::OutOfScope));
+        }
+        crate::ensure_mvar(chk, f2);
+        if chk.ctx.mctx().is_delayed_assigned(f2) {
             return Ok(Err(CheckFail::OutOfScope));
         }
         // `?f := fun _ … _ => ?n`, `?n` a fresh metavariable in `?mvar`'s context.
@@ -762,6 +770,7 @@ fn elim_mvar_deps<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId], e: ExprI
     let mut changed = false;
     let mut subst_opaque: FxHashMap<ExprId, ExprId> = FxHashMap::default();
     for m in mvars_of(chk, e) {
+        crate::ensure_mvar(chk, m);
         if chk.ctx.mctx().value(m).is_some() {
             continue;
         }
@@ -1107,6 +1116,7 @@ fn check_types_and_assign_inner<C: ArenaCtx>(
         let (a, b) = (chk.pp(mvar), chk.pp(v));
         crate::trace(|| format!("  assign? {a} := {b}"));
     }
+    crate::ensure_mvar(chk, mvar);
     let Some(d) = chk.ctx.mctx().decl(mvar).cloned() else {
         return Ok(false);
     };
@@ -1154,6 +1164,7 @@ fn spine_mvars_admissible<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R
     }
     match chk.st.expr_view(e) {
         ExprView::MVar(_) => {
+            crate::ensure_mvar(chk, e);
             if let Some(da) = chk.ctx.mctx().delayed(e).cloned() {
                 return spine_mvars_admissible(chk, da.pending);
             }
@@ -1556,6 +1567,7 @@ pub(crate) fn is_def_eq_mvar_self<C: ArenaCtx>(
     if is_def_eq_args(chk, mvar, a1, a2)? {
         return Ok(true);
     }
+    crate::ensure_mvar(chk, mvar);
     let Some(idx) = chk.ctx.mctx().decl_index(mvar) else {
         return Ok(false);
     };

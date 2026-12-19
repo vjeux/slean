@@ -167,6 +167,7 @@ fn fvars_in_order<C: SimpHost>(chk: &Checker<'_, C>, e: ExprId) -> Vec<ExprId> {
 /// `checkMVar mvarId args`: a delayed-assigned metavariable's arguments for its `let` variables
 /// visited as dependencies (all the `let`s under, for an invalid delayed assignment).
 fn check_mvar<C: SimpHost>(chk: &mut Checker<'_, C>, m: &M, mv: ExprId, args: &[ExprId]) -> R<()> {
+    crate::ensure_mvar(chk, mv);
     let Some(fvars) = chk.ctx.mctx().delayed(mv).map(|d| d.fvars.clone()) else {
         return Ok(());
     };

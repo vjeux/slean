@@ -99,12 +99,15 @@ fn is_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
 }
 
 /// `hasAssignableLevelMVar l`
-fn has_assignable<C: ArenaCtx>(chk: &Checker<'_, C>, l: LevelId) -> bool {
+fn has_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> bool {
     if !chk.st.level(l).has_mvar() {
         return false;
     }
     match chk.st.level_view(l) {
-        LevelView::MVar(_) => chk.ctx.mctx().level_assignable(l),
+        LevelView::MVar(_) => {
+            crate::ensure_level_mvar(chk, l);
+            chk.ctx.mctx().level_assignable(l)
+        }
         LevelView::Succ(a) => has_assignable(chk, a),
         LevelView::Max(a, b) | LevelView::IMax(a, b) => {
             has_assignable(chk, a) || has_assignable(chk, b)
@@ -127,6 +130,7 @@ fn dec_level_aux<C: ArenaCtx>(
         LevelView::Zero | LevelView::Param(_) => Ok(None),
         LevelView::Succ(a) => Ok(Some(a)),
         LevelView::MVar(_) => {
+            crate::ensure_level_mvar(chk, v);
             if !can_assign_mvars || !chk.ctx.mctx().level_assignable(v) {
                 return Ok(None);
             }
@@ -562,19 +566,23 @@ fn solve<C: ArenaCtx>(
 ) -> R<LB> {
     match (chk.st.level_view(u), chk.st.level_view(v)) {
         (LevelView::MVar(_), _) => {
+            crate::ensure_level_mvar(chk, u);
             if chk.ctx.mctx().level_read_only(u) {
                 return Ok(LB::Undef);
             }
-            if is_mvar(chk, v) && chk.ctx.mctx().level_depth(v) > chk.ctx.mctx().level_depth(u) {
-                if let Some(tr) = trace {
-                    tr.push(LevelTraceEvent::Step {
-                        prefix: "",
-                        lhs: v,
-                        rhs: u,
-                    });
+            if is_mvar(chk, v) {
+                crate::ensure_level_mvar(chk, v);
+                if chk.ctx.mctx().level_depth(v) > chk.ctx.mctx().level_depth(u) {
+                    if let Some(tr) = trace {
+                        tr.push(LevelTraceEvent::Step {
+                            prefix: "",
+                            lhs: v,
+                            rhs: u,
+                        });
+                    }
+                    chk.ctx.mctx_mut().assign_level(v, u);
+                    return Ok(LB::True);
                 }
-                chk.ctx.mctx_mut().assign_level(v, u);
-                return Ok(LB::True);
             }
             if !occurs(chk, u, v) {
                 if let Some(tr) = trace {

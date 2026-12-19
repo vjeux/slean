@@ -3628,6 +3628,7 @@ fn has_assignable_mvar<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bool
         }
         match chk.st.expr_view(x) {
             ExprView::MVar(_) => {
+                crate::ensure_mvar(chk, x);
                 let m = chk.ctx.mctx();
                 if m.decl(x).is_some_and(|d| !m.read_only(d)) {
                     return true;
@@ -3667,7 +3668,10 @@ fn has_assignable_mvar<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bool
 /// Whether the level mentions an assignable universe metavariable.
 fn level_assignable<C: SimpHost>(chk: &mut Checker<'_, C>, l: LevelId) -> bool {
     match chk.st.level_view(l) {
-        LevelView::MVar(_) => chk.ctx.mctx().level_assignable(l),
+        LevelView::MVar(_) => {
+            crate::ensure_level_mvar(chk, l);
+            chk.ctx.mctx().level_assignable(l)
+        }
         LevelView::Succ(a) => level_assignable(chk, a),
         LevelView::Max(a, b) | LevelView::IMax(a, b) => {
             level_assignable(chk, a) || level_assignable(chk, b)

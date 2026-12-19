@@ -2284,6 +2284,9 @@ fn propagate_expected_type<C: ArenaCtx>(
 #[inline]
 fn unassigned_target_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> Option<ExprId> {
     let v = inst(chk, m);
+    if matches!(chk.st.expr_view(v), ExprView::MVar(_)) {
+        crate::ensure_mvar(chk, v);
+    }
     if matches!(chk.st.expr_view(v), ExprView::MVar(_)) && chk.ctx.mctx().value(v).is_none() {
         Some(v)
     } else {

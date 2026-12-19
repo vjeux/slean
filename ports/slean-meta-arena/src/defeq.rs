@@ -581,6 +581,7 @@ fn expand_delayed_assigned<C: ArenaCtx>(
     tf: ExprId,
     t: ExprId,
 ) -> Option<ExprId> {
+    crate::ensure_mvar(chk, tf);
     let d = chk.ctx.mctx().delayed(tf)?.clone();
     let t_new = inst(chk, t);
     if t_new != t {
@@ -616,6 +617,12 @@ fn is_def_eq_quick_other<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
     if !tmv && !smv {
         return Ok(LB::Undef);
     }
+    if tmv {
+        crate::ensure_mvar(chk, tf);
+    }
+    if smv {
+        crate::ensure_mvar(chk, sf);
+    }
     if tmv && chk.ctx.mctx().value(tf).is_some() {
         let t = inst(chk, t);
         return is_def_eq_quick(chk, t, s);
@@ -639,9 +646,8 @@ fn is_def_eq_quick_other<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
         let ((_, ta), (_, sa)) = (spine(chk, t), spine(chk, s));
         return Ok(LB::of(is_def_eq_mvar_self(chk, tf, &ta, &sa)?));
     }
-    let assignable = |chk: &Checker<'_, C>, f: ExprId, mv: bool| mv && crate::is_assignable(chk, f);
-    let t_ok = assignable(chk, tf, tmv);
-    let s_ok = assignable(chk, sf, smv);
+    let t_ok = tmv && crate::is_assignable(chk, tf);
+    let s_ok = smv && crate::is_assignable(chk, sf);
     if C::defeq_tracing(chk) {
         C::defeq_trace_push(
             chk,
@@ -837,7 +843,7 @@ fn ctor_of<C: ArenaCtx>(
 }
 
 /// `isAbstractedUnassignedMVar e`
-fn is_abstracted_unassigned_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bool {
+fn is_abstracted_unassigned_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
     match chk.st.expr_view(e) {
         ExprView::Lam(_, _, b, _) => is_abstracted_unassigned_mvar(chk, b),
         ExprView::App(f, _) => is_abstracted_unassigned_mvar(chk, f),
@@ -1217,6 +1223,7 @@ pub fn get_stuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Opt
 /// but a synthetic opaque one whose type may be a class (`isClass?`; a head that may unfold to a
 /// class or is not known counts): declined.
 pub(crate) fn synth_pending_declines<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
+    crate::ensure_mvar(chk, m);
     let Some(d) = chk.ctx.mctx().decl(m) else {
         return Ok(true);
     };
@@ -1266,6 +1273,7 @@ fn unstuck_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Option<Ex
             return Ok(Some(crate::inst(chk, e)));
         }
         // A metavariable of an outer level stuck: type class resolution aborts.
+        crate::ensure_mvar(chk, m);
         if chk.ctx.config().is_def_eq_stuck_ex
             && chk
                 .ctx
@@ -1427,6 +1435,7 @@ fn try_hint_candidate<C: ArenaCtx>(
                     }
                     c
                 };
+                crate::ensure_mvar(chk, x);
                 if chk.ctx.mctx().value(x).is_none() {
                     let ok = C::with_config(chk, synth_cfg, |chk| C::synth_pending(chk, x))?;
                     if !ok || chk.ctx.mctx().value(x).is_none() {

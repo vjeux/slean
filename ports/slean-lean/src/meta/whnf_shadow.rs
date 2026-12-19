@@ -380,7 +380,7 @@ struct MetaCtx {
     /// Foreign free variables' declarations by index (one per `fvar_objs` entry).
     fvars: Vec<Option<LocalDecl>>,
     /// Synthetic alternative variables opened by `reduce_matcher` (indexed by `MATCHER_ALT_FVAR | i`,
-    /// kept disjoint from `fvars` so lazy `FVar` decoding can extend `fvars`/`fvar_objs` freely).
+    /// kept disjoint from `fvars` so lazy `FVar`/`MVar` decoding can extend `fvars`/`fvar_objs` freely).
     matcher_fvars: Vec<LocalDecl>,
     /// The variables among them whose declarations the question registered ([`Dec::collect`]):
     /// a declaration decoded for an earlier question may mention metavariables this one did
@@ -1222,6 +1222,14 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         ))
     }
 
+    fn decode_mvar(chk: &mut slean_meta_arena::Checker<'_, Self>, m: ExprId) -> bool {
+        chk.ctx.decode_mvar_self(&mut chk.st, m)
+    }
+
+    fn decode_level_mvar(chk: &mut slean_meta_arena::Checker<'_, Self>, l: LevelId) -> bool {
+        chk.ctx.decode_level_mvar_self(&mut chk.st, l)
+    }
+
     fn defeq_tracing(chk: &slean_meta_arena::Checker<'_, Self>) -> bool {
         chk.ctx.defeq_trace.is_some() || chk.ctx.synth.as_ref().is_some_and(|s| s.defeq_tracing)
     }
@@ -1483,6 +1491,180 @@ impl MetaCtx {
         }
     }
 
+    /// Decodes a single expression metavariable `m` on demand from `dec.mctx` into `self.arena`
+    /// without eagerly traversing its type or assignment (nested mvars/fvars stay lazy too).
+    pub(super) fn decode_mvar_self(&mut self, st: &mut Local<'_>, m: ExprId) -> bool {
+        if self.arena.decl(m).is_some() {
+            return true;
+        }
+        let TExprView::MVar(n) = st.expr_view(m) else {
+            return false;
+        };
+        let Some((mut dec, slot)) = self.take_lazy_dec() else {
+            return false;
+        };
+        dec.fvar_objs = std::mem::take(&mut self.fvar_objs);
+        dec.kv_objs = std::mem::take(&mut self.kv_objs);
+        dec.fvar_decls = std::mem::take(&mut self.fvars);
+        dec.fvar_decls.truncate(dec.fvar_objs.len());
+        dec.collected_fvars = std::mem::take(&mut self.collected_fvars);
+        dec.delayed = std::mem::take(&mut self.delayed_mvars);
+
+        let mut ok = false;
+        if let (Some(mctx), Some(id)) = (dec.mctx.clone(), dec.mvar_ids.get(&n).cloned()) {
+            use lean_types::lean::metavar_context::{MetavarContextApi as _, MetavarDeclApi as _};
+            if !dec.d_assign_empty.1
+                && let Some(da) = crate::meta::meta_basic::mctx_delayed_assignment(&mctx, &id)
+            {
+                use lean_types::lean::expr::ExprView;
+                use lean_types::lean::metavar_context::DelayedMetavarAssignmentApi as _;
+                let mut fvars = Vec::with_capacity(da.fvars().len());
+                let mut fvars_ok = true;
+                for fv in da.fvars().iter() {
+                    let ExprView::Fvar { fvar_id } = fv.view() else {
+                        fvars_ok = false;
+                        break;
+                    };
+                    let k = dec.fvar_ordinal(st, fvar_id.as_obj());
+                    fvars.push(st.mk_fvar(FVarId(FOREIGN_FVAR | k)));
+                }
+                if fvars_ok {
+                    let pid = da.mvar_id_pending().clone();
+                    let pn = dec.name(st, pid.as_obj());
+                    dec.mvar_ids.entry(pn).or_insert(pid);
+                    let pending = st.mk_mvar(pn);
+                    dec.delayed.insert(m);
+                    self.arena
+                        .add_delayed(m, slean_meta_arena::DelayedAssign { fvars, pending });
+                }
+            }
+            if let Some(d) = crate::meta::meta_basic::mctx_find_decl(&mctx, &id) {
+                let d_addr = d.as_obj().addr();
+                let decoded = if let Some(&(_, ty, un, kind, depth, nsa)) =
+                    dec.decoded_mvar_decls.get(&d_addr)
+                {
+                    Some((ty, un, kind, depth, nsa))
+                } else {
+                    if !d.lctx().as_obj().ptr_eq(dec.lctx.as_obj()) {
+                        let _ = dec.lctx_list(st, d.lctx());
+                    }
+                    dec.expr(st, d.r#type().as_obj()).map(|ty| {
+                        let un = dec.name(st, d.user_name().as_obj());
+                        let kind = d.kind() as u8;
+                        let depth = d.depth().to_u64().unwrap_or(0) as u32;
+                        let nsa = d.num_scope_args().to_u64().unwrap_or(0) as u32;
+                        if dec.decoded_mvar_decls.len() >= 4096 {
+                            dec.decoded_mvar_decls.clear();
+                        }
+                        dec.decoded_mvar_decls
+                            .insert(d_addr, (d.as_obj().clone(), ty, un, kind, depth, nsa));
+                        (ty, un, kind, depth, nsa)
+                    })
+                };
+                if let Some((ty, user_name, kind, depth, num_scope_args)) = decoded {
+                    let (mlctx, mscope) = dec.lctx_scope(st, d.lctx());
+                    let instance_typed =
+                        !dec.inst_typed_empty.1 && mctx.instance_typed_m_vars().contains(&id);
+                    let base_val = if !dec.e_assign_empty.1 {
+                        crate::meta::meta_basic::mctx_expr_assignment(&mctx, &id)
+                            .and_then(|v| dec.expr(st, v.as_obj()))
+                    } else {
+                        None
+                    };
+                    self.arena.add_decl(
+                        slean_meta_arena::MVarDecl {
+                            term: m,
+                            ty,
+                            lctx: mlctx,
+                            scope: mscope,
+                            kind: match kind {
+                                0 => slean_meta_arena::MVarKind::Natural,
+                                1 => slean_meta_arena::MVarKind::Synthetic,
+                                _ => slean_meta_arena::MVarKind::SyntheticOpaque,
+                            },
+                            depth,
+                            num_scope_args,
+                            instance_typed,
+                        },
+                        base_val,
+                    );
+                    self.mvar_ids.push((m, id));
+                    if let Some(s) = self.synth.as_mut() {
+                        s.user_names.insert(m, user_name);
+                    }
+                    ok = true;
+                }
+            }
+        }
+
+        dec.fvar_decls.resize(dec.fvar_objs.len(), None);
+        self.fvars = std::mem::take(&mut dec.fvar_decls);
+        self.fvar_objs = std::mem::take(&mut dec.fvar_objs);
+        self.kv_objs = std::mem::take(&mut dec.kv_objs);
+        self.collected_fvars = std::mem::take(&mut dec.collected_fvars);
+        self.delayed_mvars = std::mem::take(&mut dec.delayed);
+        self.put_lazy_dec(dec, slot);
+        ok
+    }
+
+    /// Decodes a single universe metavariable `l` on demand from `dec.mctx` into `self.arena`.
+    pub(super) fn decode_level_mvar_self(&mut self, st: &mut Local<'_>, l: LevelId) -> bool {
+        if self.arena.has_level_decl(l) {
+            return true;
+        }
+        let TLevelView::MVar(n) = st.level_view(l) else {
+            return false;
+        };
+        let Some((mut dec, slot)) = self.take_lazy_dec() else {
+            return false;
+        };
+        let mut ok = false;
+        if let (Some(mctx), Some(id)) = (dec.mctx.clone(), dec.lmvar_ids.get(&n).cloned()) {
+            use lean_types::lean::metavar_context::MetavarContextApi as _;
+            use slean_rt::containers::PersistentHashMapExt as _;
+            let decls = mctx.l_decls().as_obj();
+            if !dec.ldepths.0.as_ref().is_some_and(|o| o.ptr_eq(decls)) {
+                dec.ldepths.0 = Some(decls.clone());
+                dec.ldepths.1.clear();
+            }
+            let depth = match dec.ldepths.1.get(&n) {
+                Some(&d) => d,
+                None => {
+                    let d = crate::data::vocab::metavar_context::find_level_depth_q(&mctx, &id)
+                        .get()
+                        .map_or(0, |d| d.to_u64().unwrap_or(0) as u32);
+                    dec.ldepths.1.insert(n, d);
+                    d
+                }
+            };
+            let base_val = if dec.l_assign_empty.1 {
+                None
+            } else {
+                let values = mctx.l_assignment().as_obj();
+                if !dec.lvalues.0.as_ref().is_some_and(|o| o.ptr_eq(values)) {
+                    dec.lvalues.0 = Some(values.clone());
+                    dec.lvalues.1.clear();
+                }
+                match dec.lvalues.1.get(&n) {
+                    Some(&v) => v,
+                    None => {
+                        let v = mctx.l_assignment().find(&id).cloned().map(|v| {
+                            dec.roots.push(v.as_obj().clone());
+                            dec.level(st, &v)
+                        });
+                        dec.lvalues.1.insert(n, v);
+                        v
+                    }
+                }
+            };
+            self.arena
+                .add_level_decl(slean_meta_arena::LMVarDecl { level: l, depth }, base_val);
+            ok = true;
+        }
+        self.put_lazy_dec(dec, slot);
+        ok
+    }
+
     /// Whether the elaboration's heartbeats are past its `maxHeartbeats`
     /// ([`MetaCtx::heartbeat_limit`]).
     pub(crate) fn past_heartbeat_limit(&self) -> bool {
@@ -1579,11 +1761,17 @@ impl ReduceCtx for MetaCtx {
 
     /// Metavariables Meta had assigned were decoded as their values: a value here is one the
     /// shadow assigned.
-    fn mvar_value(&mut self, _st: &mut Local<'_>, m: ExprId) -> Option<ExprId> {
+    fn mvar_value(&mut self, st: &mut Local<'_>, m: ExprId) -> Option<ExprId> {
+        if self.arena.decl(m).is_none() {
+            self.decode_mvar_self(st, m);
+        }
         self.arena.value(m)
     }
 
-    fn mvar_type(&mut self, _st: &mut Local<'_>, m: ExprId) -> Option<ExprId> {
+    fn mvar_type(&mut self, st: &mut Local<'_>, m: ExprId) -> Option<ExprId> {
+        if self.arena.decl(m).is_none() {
+            self.decode_mvar_self(st, m);
+        }
         self.arena.decl(m).map(|d| d.ty)
     }
 
@@ -6295,34 +6483,31 @@ fn shadow_question_on(
             promotion: Promotion::Answer(true, None),
         };
     }
+    let lazy_all = matches!(
+        want,
+        Want::Native(_) | Want::NativeTerm(_) | Want::Rewrite(..)
+    );
     let mvar_free_whnf = matches!(want, Want::NativeTerm(_))
         && chk.ctx.custom_can_unfold.is_none()
         && !chk.st.expr(id).has_mvar()
         && !chk.st.expr(id).has_fvar();
-    if !mvar_free_whnf {
-        let mut roots = if matches!(want, Want::NativeTerm(_)) {
-            vec![id]
-        } else {
-            vec![id, rid]
-        };
+    if !lazy_all {
+        let mut roots = vec![id, rid];
         roots.extend(
             local_insts
                 .iter()
                 .filter_map(|li| dec.expr(&mut chk.st, li.as_obj())),
         );
-        let lazy = matches!(
-            want,
-            Want::Native(_) | Want::Rewrite(..) | Want::NativeTerm(_)
-        );
-        if !lazy {
-            dec.collect_limit = Some(COLLECT_MAX);
-        }
-        dec.lazy_fvars = lazy;
+        dec.collect_limit = Some(COLLECT_MAX);
         let collected = dec.collect(&mut chk.st, &roots);
-        dec.lazy_fvars = false;
         dec.collect_limit = None;
         if collected.is_none() {
             return Outcome::Skipped;
+        }
+    } else if !local_insts.is_empty() {
+        // `Want::Rewrite` still decodes local-instance fvar ordinals (their declarations stay lazy).
+        for li in local_insts {
+            let _ = dec.expr(&mut chk.st, li.as_obj());
         }
     }
     lap(2, &mut t);
@@ -6445,6 +6630,10 @@ fn shadow_question_on(
     };
     lap(5, &mut t);
     chk.ctx.arena = make_ctx(decls, ldecls, base.0, base.1, delayed_assigns, base_lctx);
+    if lazy_all {
+        chk.ctx.arena.has_lazy_expr_assigns = !dec.e_assign_empty.1 || !dec.d_assign_empty.1;
+        chk.ctx.arena.has_lazy_level_assigns = !dec.l_assign_empty.1;
+    }
     lap(6, &mut t);
     chk.ctx.mvar_ids = ids;
     let decode_ns = t0.map_or(0, |t| t.elapsed().as_nanos() as u64);
@@ -6458,15 +6647,17 @@ fn shadow_question_on(
         };
         if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
             l.dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
+        } else {
+            chk.ctx.lazy_dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
         }
         let res = slean_meta_arena::rewrite::rewrite(chk, id, rid, symm, cfg);
-        if let Some(d) = chk
-            .ctx
-            .synth_seed
-            .as_mut()
-            .and_then(|s| s.lean.as_mut())
-            .and_then(|l| l.dec.take())
-        {
+        if let Some(d) = chk.ctx.lazy_dec.take().or_else(|| {
+            chk.ctx
+                .synth_seed
+                .as_mut()
+                .and_then(|s| s.lean.as_mut())
+                .and_then(|l| l.dec.take())
+        }) {
             *dec = d;
         }
         let unfolds_map = if chk.ctx.diag_on {
@@ -6586,7 +6777,9 @@ fn shadow_question_on(
         let promotion = match res {
             Ok(out_id) => {
                 let a = &chk.ctx.arena;
-                let clean = a.nothing_assigned()
+                let clean = a.engine_assigned().is_empty()
+                    && a.engine_assigned_levels().is_empty()
+                    && a.num_postponed() == 0
                     && a.created_mvars().next().is_none()
                     && a.created_lmvars().next().is_none()
                     && a.engine_instance_typed().next().is_none();
@@ -6641,15 +6834,17 @@ fn shadow_question_on(
         };
         if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
             l.dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
+        } else {
+            chk.ctx.lazy_dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
         }
         let res = slean_meta_arena::defeq::is_def_eq(chk, id, rid);
-        if let Some(d) = chk
-            .ctx
-            .synth_seed
-            .as_mut()
-            .and_then(|s| s.lean.as_mut())
-            .and_then(|l| l.dec.take())
-        {
+        if let Some(d) = chk.ctx.lazy_dec.take().or_else(|| {
+            chk.ctx
+                .synth_seed
+                .as_mut()
+                .and_then(|s| s.lean.as_mut())
+                .and_then(|l| l.dec.take())
+        }) {
             *dec = d;
         }
         let unfolds_map = if chk.ctx.diag_on {
@@ -7280,10 +7475,11 @@ struct Dec {
     /// maps answer the same.
     ldepths: (Option<Obj>, FxHashMap<NameId, u32>),
     lvalues: (Option<Obj>, FxHashMap<NameId, Option<LevelId>>),
-    /// Cached emptiness flags for `mctx.{d_assignment, e_assignment, instance_typed_m_vars}`,
+    /// Cached emptiness flags for `mctx.{d_assignment, e_assignment, l_assignment, instance_typed_m_vars}`,
     /// checked once per map object pointer (`ptr_eq`) to skip PHM walks on empty maps.
-    d_assign_empty: (Option<Obj>, bool),
-    e_assign_empty: (Option<Obj>, bool),
+    pub(super) d_assign_empty: (Option<Obj>, bool),
+    pub(super) e_assign_empty: (Option<Obj>, bool),
+    pub(super) l_assign_empty: (Option<Obj>, bool),
     inst_typed_empty: (Option<Obj>, bool),
     /// Decoded `MetavarDecl` fields keyed by the immutable Lean `MetavarDecl` object address
     /// (kept alive in the entry): avoids repeated `lctx_list`, `expr(d.type)`, `name(d.user_name)`,
@@ -7521,6 +7717,7 @@ impl Dec {
             lvalues: (None, FxHashMap::default()),
             d_assign_empty: (None, true),
             e_assign_empty: (None, true),
+            l_assign_empty: (None, true),
             inst_typed_empty: (None, true),
             decoded_mvar_decls: FxHashMap::default(),
             lazy_fvars: false,
@@ -7559,6 +7756,10 @@ impl Dec {
             let em = mc.e_assignment().as_obj();
             if !self.e_assign_empty.0.as_ref().is_some_and(|o| o.ptr_eq(em)) {
                 self.e_assign_empty = (Some(em.clone()), mc.e_assignment().is_empty());
+            }
+            let lm = mc.l_assignment().as_obj();
+            if !self.l_assign_empty.0.as_ref().is_some_and(|o| o.ptr_eq(lm)) {
+                self.l_assign_empty = (Some(lm.clone()), mc.l_assignment().is_empty());
             }
             let im = mc.instance_typed_m_vars().as_obj();
             if !self

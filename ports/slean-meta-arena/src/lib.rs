@@ -283,9 +283,28 @@ pub(crate) fn tracing() -> bool {
     TRACE.with(|t| t.borrow().is_some())
 }
 
+/// Ensures expression metavariable `m` is decoded into `MCtx` (on-demand via
+/// [`ArenaCtx::decode_mvar`]); fast path is a single `by_term` lookup.
+#[inline]
+pub(crate) fn ensure_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) {
+    if chk.ctx.mctx().decl(m).is_none() {
+        C::decode_mvar(chk, m);
+    }
+}
+
+/// Ensures universe metavariable `l` is decoded into `MCtx` (on-demand via
+/// [`ArenaCtx::decode_level_mvar`]); fast path is a single `by_level` lookup.
+#[inline]
+pub(crate) fn ensure_level_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) {
+    if !chk.ctx.mctx().has_level_decl(l) {
+        C::decode_level_mvar(chk, l);
+    }
+}
+
 /// `MVarId.isAssignable` for metavariable `m` under the current configuration (an unknown one is
 /// not).
-pub(crate) fn is_assignable<C: ArenaCtx>(chk: &Checker<'_, C>, m: ExprId) -> bool {
+pub(crate) fn is_assignable<C: ArenaCtx>(chk: &mut Checker<'_, C>, m: ExprId) -> bool {
+    ensure_mvar(chk, m);
     let aso = chk.ctx.config().assign_synthetic_opaque;
     let mctx = chk.ctx.mctx();
     mctx.decl(m)
@@ -757,6 +776,11 @@ pub struct MCtx {
     /// (append-only, for `trace.Meta.synthInstance` / `trace.Meta.isDefEq` pretty-printing as
     /// `?m.<index>` with its declared function arity even after rollback).
     created_indices: Vec<(ExprId, u64, ExprId)>,
+    /// When true, Meta's base `MetavarContext` may hold undecoded expression/delayed assignments
+    /// or universe level assignments, so `nothing_assigned()` / `no_level_assigned()` stay false.
+    pub has_lazy_expr_assigns: bool,
+    /// See [`MCtx::has_lazy_expr_assigns`].
+    pub has_lazy_level_assigns: bool,
     /// What was assigned before the engine ran (the base): never rolled back nor restored, so
     /// that it may grow during a question ([`MCtx::add_decl`]).
     base_evalue: FxHashMap<ExprId, ExprId>,
@@ -1330,7 +1354,9 @@ impl MCtx {
 
     /// Whether nothing is assigned.
     pub fn nothing_assigned(&self) -> bool {
-        self.evalue.is_empty()
+        !self.has_lazy_expr_assigns
+            && !self.has_lazy_level_assigns
+            && self.evalue.is_empty()
             && self.lvalue.is_empty()
             && self.base_evalue.is_empty()
             && self.base_lvalue.is_empty()
@@ -1342,7 +1368,8 @@ impl MCtx {
 
     /// Whether no universe metavariable is assigned.
     fn no_level_assigned(&self) -> bool {
-        self.lvalue.is_empty()
+        !self.has_lazy_level_assigns
+            && self.lvalue.is_empty()
             && self.base_lvalue.is_empty()
             && self.frozen.as_deref().is_none_or(|f| !f.any_level)
     }
@@ -2004,6 +2031,12 @@ pub trait ArenaCtx: ReduceCtx {
         false
     }
 
+    /// Decodes a universe metavariable from Meta's `MetavarContext` on demand. Returns `true` if
+    /// `l` now has a declaration.
+    fn decode_level_mvar(_chk: &mut Checker<'_, Self>, _l: LevelId) -> bool {
+        false
+    }
+
     /// `isReducible c`
     fn is_reducible(chk: &mut Checker<'_, Self>, c: NameId) -> bool;
 
@@ -2418,16 +2451,19 @@ pub fn inst_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, l: LevelId) -> LevelId 
     // C++ `update_succ`/`update_max` (`lean_instantiate_level_mvars`): rebuilt only when a
     // child changed, a `max` or `imax` then through the kernel's `mk_max`/`mk_imax`.
     match chk.st.level_view(l) {
-        LevelView::MVar(_) => match chk.ctx.mctx().level_value(l) {
-            Some(v) => {
-                let w = inst_level(chk, v);
-                if w != v {
-                    chk.ctx.mctx_mut().compress_level(l, w);
+        LevelView::MVar(_) => {
+            ensure_level_mvar(chk, l);
+            match chk.ctx.mctx().level_value(l) {
+                Some(v) => {
+                    let w = inst_level(chk, v);
+                    if w != v {
+                        chk.ctx.mctx_mut().compress_level(l, w);
+                    }
+                    w
                 }
-                w
+                None => l,
             }
-            None => l,
-        },
+        }
         LevelView::Succ(a) => {
             let a2 = inst_level(chk, a);
             if a2 == a { l } else { chk.st.mk_succ(a2) }
@@ -2536,6 +2572,7 @@ fn elim_app<C: ArenaCtx>(
 ) -> ExprId {
     let mut head = f;
     while matches!(chk.st.expr_view(head), ExprView::MVar(_)) {
+        ensure_mvar(chk, head);
         let Some(new_f) = chk.ctx.mctx().value(head) else {
             break;
         };
@@ -2575,6 +2612,7 @@ pub fn whnf_delayed_assigned<C: ArenaCtx>(
     f: ExprId,
     e: ExprId,
 ) -> slean_kernel::R<Option<ExprId>> {
+    ensure_mvar(chk, f);
     let Some(d) = chk.ctx.mctx().delayed(f).cloned() else {
         return Ok(None);
     };
@@ -2629,29 +2667,32 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMem
     }
     memo.visits += 1;
     let r = match chk.st.expr_view(e) {
-        ExprView::MVar(_) => match chk.ctx.mctx().value(e) {
-            Some(v) => {
-                let w = inst_rec(chk, v, memo);
-                if w != v {
-                    chk.ctx.mctx_mut().compress(e, w);
+        ExprView::MVar(_) => {
+            ensure_mvar(chk, e);
+            match chk.ctx.mctx().value(e) {
+                Some(v) => {
+                    let w = inst_rec(chk, v, memo);
+                    if w != v {
+                        chk.ctx.mctx_mut().compress(e, w);
+                    }
+                    w
                 }
-                w
-            }
-            None => {
-                if let Some(d) = chk.ctx.mctx().delayed(e).cloned()
-                    && d.fvars.is_empty()
-                {
-                    let new_val = inst_rec(chk, d.pending, memo);
-                    if !chk.st.expr(new_val).has_expr_mvar() {
-                        new_val
+                None => {
+                    if let Some(d) = chk.ctx.mctx().delayed(e).cloned()
+                        && d.fvars.is_empty()
+                    {
+                        let new_val = inst_rec(chk, d.pending, memo);
+                        if !chk.st.expr(new_val).has_expr_mvar() {
+                            new_val
+                        } else {
+                            e
+                        }
                     } else {
                         e
                     }
-                } else {
-                    e
                 }
             }
-        },
+        }
         ExprView::Sort(l) => {
             let l2 = inst_level(chk, l);
             if l2 == l { e } else { chk.st.mk_sort(l2) }
@@ -2689,6 +2730,9 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMem
                     first_changed = first_changed.min(i);
                     *a = a2;
                 }
+            }
+            if matches!(chk.st.expr_view(f), ExprView::MVar(_)) {
+                ensure_mvar(chk, f);
             }
             if let Some(v) = chk.ctx.mctx().value(f) {
                 let w = inst_rec(chk, v, memo);
