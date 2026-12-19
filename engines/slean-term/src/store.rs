@@ -235,6 +235,9 @@ pub(crate) struct Data {
     pub(crate) bulk_written: AtomicU32,
     /// Bulk loading: the expressions below this are built (`Store::bulk_build_exprs`).
     pub(crate) bulk_built: AtomicU32,
+    /// Bulk loading: the leaves built so far (the deferred index's entries, found as the
+    /// builders pass rather than by a walk of every expression).
+    pub(crate) bulk_leaves: std::sync::Mutex<Vec<u32>>,
 }
 
 // SAFETY: the raw pointers in the entries point to heap objects owned by the store;
@@ -256,6 +259,7 @@ impl Data {
             next: Default::default(),
             bulk_written: AtomicU32::new(0),
             bulk_built: AtomicU32::new(0),
+            bulk_leaves: Default::default(),
         }
     }
 
@@ -548,10 +552,23 @@ impl Store {
     /// its compound terms their own ids even where the store has the same term, so code that
     /// may hold both compares terms structurally where Lean does (spec 014 DEC-15).
     pub fn freeze_deferring_expr_index(self, n: u32, threads: usize) -> Frozen {
+        // The bulk load's builders found the leaves when they built every expression.
+        let built = self.data.bulk_built.load(Ordering::Acquire) == n;
+        let mut ids = std::mem::take(
+            &mut *self
+                .data
+                .bulk_leaves
+                .lock()
+                .unwrap_or_else(|p| p.into_inner()),
+        );
+        // In id order, as a walk would find them, whatever order the builders ran in: of two
+        // equal leaves (an invalid export's) the index then always finds the first.
+        ids.sort_unstable();
         let mut f = self.freeze();
         f.deferred_exprs = Some(DeferredIndex {
             n,
             threads: threads.max(1),
+            leaf_ids: built.then_some(ids),
             leaves: std::sync::OnceLock::new(),
         });
         f
@@ -889,6 +906,8 @@ pub(crate) struct DeferredIndex {
     /// The expressions `0..n` are the store's.
     pub(crate) n: u32,
     pub(crate) threads: usize,
+    /// The leaves among them, when the bulk load's builders listed them.
+    pub(crate) leaf_ids: Option<Vec<u32>>,
     /// The leaves among them (constants, sorts, bound variables, literals) by hash.
     pub(crate) leaves: std::sync::OnceLock<HashTable<u32>>,
 }
@@ -1061,7 +1080,7 @@ impl Frozen {
     pub fn build_deferred_index(&self) {
         if let Some(d) = &self.deferred_exprs {
             d.leaves
-                .get_or_init(|| crate::bulk::build_leaf_index(self, d.n, d.threads));
+                .get_or_init(|| crate::bulk::build_leaf_index(self, d));
         }
     }
 
@@ -1089,7 +1108,7 @@ impl Frozen {
             let exprs = &self.data.exprs;
             let leaves = d
                 .leaves
-                .get_or_init(|| crate::bulk::build_leaf_index(self, d.n, d.threads));
+                .get_or_init(|| crate::bulk::build_leaf_index(self, d));
             return leaves
                 .find(node.hash(), |&id| exprs.get(id).same(node))
                 .copied()

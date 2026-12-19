@@ -463,6 +463,7 @@ impl Store {
         left: &mut Left,
     ) -> Result<(), String> {
         let env = Env(&self.data);
+        let mut leaves = Vec::new();
         if let Some((base, _)) = block {
             // One contiguous block (`Store::reserve_exprs`): nodes are read and written
             // in place, and children are read directly. (Prefetching the children of a node
@@ -508,6 +509,9 @@ impl Store {
                         left.leave(id);
                         continue;
                     }
+                    if raw.kind.is_leaf() {
+                        leaves.push(id);
+                    }
                     ExprNode::build(raw.view(), &flat)
                 };
                 // SAFETY: as above.
@@ -523,9 +527,19 @@ impl Store {
                     left.leave(id);
                     continue;
                 }
+                if raw.kind.is_leaf() {
+                    leaves.push(id);
+                }
                 let node = ExprNode::build(raw.view(), &env);
                 self.data.exprs.write(id, node);
             }
+        }
+        if !leaves.is_empty() {
+            self.data
+                .bulk_leaves
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .extend(leaves);
         }
         Ok(())
     }
@@ -637,8 +651,19 @@ fn part(t: usize, n: u32, threads: usize) -> (u32, u32) {
 /// [`Store::freeze_deferring_expr_index`] (spec 014 DEC-15). `threads` threads find them and
 /// one table holds them (1.5 M of the arena Mathlib export's 107 M terms). Identical leaves are
 /// both indexed (equality is structural, so a duplicate costs only sharing).
-pub(crate) fn build_leaf_index(store: &crate::Frozen, n: u32, threads: usize) -> HashTable<u32> {
-    let threads = threads.max(1);
+pub(crate) fn build_leaf_index(
+    store: &crate::Frozen,
+    d: &crate::store::DeferredIndex,
+) -> HashTable<u32> {
+    if let Some(ids) = &d.leaf_ids {
+        let mut table = HashTable::with_capacity(ids.len());
+        for &id in ids {
+            let hash = store.data.exprs.get(id).hash();
+            table.insert_unique(hash, id, |&o| store.data.exprs.get(o).hash());
+        }
+        return table;
+    }
+    let (n, threads) = (d.n, d.threads.max(1));
     let parts: Vec<Vec<(u64, u32)>> = std::thread::scope(|s| {
         let hs: Vec<_> = (0..threads)
             .map(|t| {
