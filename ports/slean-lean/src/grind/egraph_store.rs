@@ -40,8 +40,8 @@ use smallvec::SmallVec;
 use std::cell::{Cell, RefCell};
 use std::hash::{Hash, Hasher};
 use std::mem::ManuallyDrop;
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// `HeadIndex` wrapper hashed with Lean's `HeadIndex.hash` and compared with `HeadIndex.beq`.
 #[derive(Clone)]
@@ -101,10 +101,13 @@ name! {
 
 static NEXT_POOL_ID: AtomicU64 = AtomicU64::new(1);
 
-/// 16-byte external token stored in `GoalState.enode_map` (`Send + Sync + 'static`, zero `Obj`).
+/// External token stored in `GoalState.enode_map` (`Send + Sync + 'static`, zero `Obj`).
+/// Carries its owning pool's `pending_frees` queue so even a cross-thread drop routes slot
+/// reclamation safely back to the owning thread without touching non-MT `Obj`s on the wrong thread.
 struct EGraphToken {
     slot: u32,
     pool_id: u64,
+    pending_frees: Arc<Mutex<Vec<u32>>>,
 }
 
 impl ExternalValue for EGraphToken {}
@@ -112,13 +115,9 @@ impl ExternalValue for EGraphToken {}
 impl Drop for EGraphToken {
     fn drop(&mut self) {
         // Never drop `Obj`s or panic inside Lean's finalizer (spec 003 FR15).
-        let slot = self.slot;
-        let pid = self.pool_id;
-        let _ = DEFERRED_FREE.try_with(|cell| {
-            if let Ok(mut q) = cell.try_borrow_mut() {
-                q.push((pid, slot));
-            }
-        });
+        if let Ok(mut q) = self.pending_frees.lock() {
+            q.push(self.slot);
+        }
     }
 }
 
@@ -353,6 +352,8 @@ struct EGraphPool {
     pool_id: u64,
     slots: Vec<Option<EGraphSlot>>,
     free_slots: Vec<u32>,
+    live_count: usize,
+    pending_frees: Arc<Mutex<Vec<u32>>>,
 }
 
 impl EGraphPool {
@@ -361,10 +362,12 @@ impl EGraphPool {
             pool_id: NEXT_POOL_ID.fetch_add(1, Ordering::Relaxed),
             slots: Vec::new(),
             free_slots: Vec::new(),
+            live_count: 0,
+            pending_frees: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
-    fn alloc(&mut self, slot_val: EGraphSlot) -> (u32, u64) {
+    fn alloc(&mut self, slot_val: EGraphSlot) -> (u32, u64, Arc<Mutex<Vec<u32>>>) {
         let idx = if let Some(free) = self.free_slots.pop() {
             self.slots[free as usize] = Some(slot_val);
             free
@@ -373,25 +376,40 @@ impl EGraphPool {
             self.slots.push(Some(slot_val));
             idx
         };
-        (idx, self.pool_id)
+        self.live_count += 1;
+        (idx, self.pool_id, Arc::clone(&self.pending_frees))
     }
 }
 
 thread_local! {
     static POOL: ManuallyDrop<RefCell<Kept<EGraphPool>>> =
         const { ManuallyDrop::new(RefCell::new(Kept::empty())) };
-    static DEFERRED_FREE: ManuallyDrop<RefCell<Vec<(u64, u32)>>> =
-        const { ManuallyDrop::new(RefCell::new(Vec::new())) };
     static AT_THREAD_END: Cell<bool> = const { Cell::new(false) };
 }
 
-/// spec 010 FR24: releases this thread's E-graph pool on worker idle / thread exit.
+/// spec 010 FR24, spec 044 FR3: drains dropped E-graph slots on worker idle / session switch, and
+/// releases this thread's pool only when zero live tokens remain (`live_count == 0`). Never drops
+/// live slots while an outer `grind` call on this thread is suspended across a stolen task.
 pub fn release() {
-    let _ = DEFERRED_FREE.try_with(|cell| {
-        if let Ok(mut q) = cell.try_borrow_mut() {
-            q.clear();
-        }
-    });
+    drain_deferred_frees();
+    let taken = POOL
+        .try_with(|cell| {
+            let Ok(mut k) = cell.try_borrow_mut() else {
+                return Kept::empty();
+            };
+            let can_drop = k.get_mut().is_none_or(|pool| pool.live_count == 0);
+            if can_drop {
+                std::mem::take(&mut *k)
+            } else {
+                Kept::empty()
+            }
+        })
+        .unwrap_or_default();
+    drop(taken);
+}
+
+extern "C" fn release_at_thread_end(_: *mut core::ffi::c_void) {
+    drain_deferred_frees();
     let taken = POOL
         .try_with(|cell| {
             cell.try_borrow_mut()
@@ -400,10 +418,6 @@ pub fn release() {
         })
         .unwrap_or_default();
     drop(taken);
-}
-
-extern "C" fn release_at_thread_end(_: *mut core::ffi::c_void) {
-    release();
 }
 
 fn ensure_cleanup_registered() {
@@ -417,22 +431,6 @@ fn ensure_cleanup_registered() {
 /// Drains slots whose `EGraphToken`s were dropped, dropping their `EGraphSlot`s OUTSIDE any
 /// `POOL` borrow so Lean RC decrements cannot re-enter `POOL`.
 fn drain_deferred_frees() {
-    let pending: Vec<(u64, u32)> = DEFERRED_FREE
-        .try_with(|cell| {
-            cell.try_borrow_mut()
-                .map(|mut q| {
-                    if q.is_empty() {
-                        Vec::new()
-                    } else {
-                        std::mem::take(&mut *q)
-                    }
-                })
-                .unwrap_or_default()
-        })
-        .unwrap_or_default();
-    if pending.is_empty() {
-        return;
-    }
     let freed: Vec<EGraphSlot> = POOL
         .try_with(|cell| {
             let Ok(mut k) = cell.try_borrow_mut() else {
@@ -441,12 +439,21 @@ fn drain_deferred_frees() {
             let Some(pool) = k.get_mut() else {
                 return Vec::new();
             };
-            let mut out = Vec::new();
-            for (pid, idx) in pending {
-                if pid == pool.pool_id
-                    && let Some(slot_opt) = pool.slots.get_mut(idx as usize)
+            let pending = {
+                let Ok(mut q) = pool.pending_frees.lock() else {
+                    return Vec::new();
+                };
+                if q.is_empty() {
+                    return Vec::new();
+                }
+                std::mem::take(&mut *q)
+            };
+            let mut out = Vec::with_capacity(pending.len());
+            for idx in pending {
+                if let Some(slot_opt) = pool.slots.get_mut(idx as usize)
                     && let Some(s) = slot_opt.take()
                 {
+                    pool.live_count -= 1;
                     pool.free_slots.push(idx);
                     out.push(s);
                 }
@@ -457,20 +464,73 @@ fn drain_deferred_frees() {
     drop(freed);
 }
 
+/// Test probe verifying `release()` never wipes live slots across `on_session_switch` and that
+/// cross-thread token drops reclaim slots on the owning thread (`spec 027 FR26`, `spec 044 FR3`).
+#[doc(hidden)]
+pub fn assert_pool_survives_idle_and_cross_thread_drop() {
+    release();
+    let tok_a = new_egraph_token();
+    let (slot_a, pid_a) = {
+        let t = token_class().get(&tok_a).expect("EGraphToken A");
+        (t.slot, t.pool_id)
+    };
+    // Simulate `on_session_switch` -> `run_idle_hooks()` while `tok_a` is live on the stack.
+    release();
+    POOL.with(|cell| {
+        let mut k = cell.borrow_mut();
+        let pool = k.get_mut().expect("pool must survive release while live");
+        assert_eq!(pool.pool_id, pid_a);
+        assert_eq!(pool.live_count, 1);
+        assert!(pool.slots[slot_a as usize].is_some());
+    });
+    // Interleaved session allocates a distinct slot without touching `slot_a`.
+    let tok_b = new_egraph_token();
+    let (slot_b, pid_b) = {
+        let t = token_class().get(&tok_b).expect("EGraphToken B");
+        (t.slot, t.pool_id)
+    };
+    assert_eq!(pid_b, pid_a);
+    assert_ne!(slot_b, slot_a);
+    drop(tok_b);
+    release();
+    POOL.with(|cell| {
+        let mut k = cell.borrow_mut();
+        let pool = k.get_mut().expect("pool must survive while tok_a lives");
+        assert_eq!(pool.pool_id, pid_a);
+        assert_eq!(pool.live_count, 1);
+        assert!(pool.slots[slot_a as usize].is_some());
+        assert!(pool.slots[slot_b as usize].is_none());
+    });
+    // Drop `tok_a` on another OS thread; owning thread reclaims it and drops the empty pool.
+    let shared_a = lean_obj::Shared::new(tok_a);
+    std::thread::spawn(move || drop(shared_a)).join().unwrap();
+    release();
+    POOL.with(|cell| {
+        let k = cell.borrow();
+        assert!(
+            k.current().is_none(),
+            "empty pool must be released once all tokens drop"
+        );
+    });
+}
 /// Allocates a fresh empty flat-arena E-graph and returns its external token object to store in
 /// `GoalState.enode_map` (`mk_goal_core`).
 pub(crate) fn new_egraph_token() -> Obj {
     ensure_cleanup_registered();
     drain_deferred_frees();
-    let (slot, pool_id, stale) = POOL.with(|cell| {
+    let (slot, pool_id, pending_frees, stale) = POOL.with(|cell| {
         let mut k = cell.borrow_mut();
         let stale = k.get_mut().is_none().then(|| k.replace(EGraphPool::new()));
         let pool = k.get_mut().expect("just initialized");
-        let (slot, pid) = pool.alloc(EGraphSlot::new());
-        (slot, pid, stale)
+        let (slot, pid, pf) = pool.alloc(EGraphSlot::new());
+        (slot, pid, pf, stale)
     });
     drop(stale);
-    token_class().wrap(EGraphToken { slot, pool_id })
+    token_class().wrap(EGraphToken {
+        slot,
+        pool_id,
+        pending_frees,
+    })
 }
 
 /// Runs `f` with a shared borrow of `goal`'s `EGraphSlot`, returning `None` if `goal` does not
@@ -641,7 +701,10 @@ fn mutate_token_obj<R>(
             let (res, phm) = POOL.with(|cell| {
                 let mut k = cell.borrow_mut();
                 let pool = k.get_mut().expect("live EGraphToken pool");
-                debug_assert_eq!(pool.pool_id, pid);
+                assert_eq!(
+                    pool.pool_id, pid,
+                    "EGraphToken used on wrong thread or after pool reset"
+                );
                 let eg = pool.slots[slot].as_mut().expect("live EGraphSlot");
                 let r = f(eg);
                 let phm = mirror_enode_map.then(|| materialize_enode_map(eg));
@@ -651,20 +714,24 @@ fn mutate_token_obj<R>(
         } else {
             // Copy-on-write split: drain any freed slots, clone flat `EGraphSlot`, mutate.
             drain_deferred_frees();
-            let (new_slot, new_pid, res, phm) = POOL.with(|cell| {
+            let (new_slot, new_pid, pf, res, phm) = POOL.with(|cell| {
                 let mut k = cell.borrow_mut();
                 let pool = k.get_mut().expect("live EGraphToken pool");
-                debug_assert_eq!(pool.pool_id, pid);
+                assert_eq!(
+                    pool.pool_id, pid,
+                    "EGraphToken used on wrong thread or after pool reset"
+                );
                 let mut cloned = pool.slots[slot].as_ref().expect("live EGraphSlot").clone();
                 let r = f(&mut cloned);
                 let phm = mirror_enode_map.then(|| materialize_enode_map(&cloned));
-                let (ns, np) = pool.alloc(cloned);
-                (ns, np, r, phm)
+                let (ns, np, pf) = pool.alloc(cloned);
+                (ns, np, pf, r, phm)
             });
             (
                 token_class().wrap(EGraphToken {
                     slot: new_slot,
                     pool_id: new_pid,
+                    pending_frees: pf,
                 }),
                 Some(v),
                 Some(res),
@@ -674,21 +741,22 @@ fn mutate_token_obj<R>(
     } else {
         ensure_cleanup_registered();
         drain_deferred_frees();
-        let (new_slot, new_pid, stale, res, phm) = POOL.with(|cell| {
+        let (new_slot, new_pid, pf, stale, res, phm) = POOL.with(|cell| {
             let mut k = cell.borrow_mut();
             let stale = k.get_mut().is_none().then(|| k.replace(EGraphPool::new()));
             let pool = k.get_mut().expect("just initialized");
             let mut fresh = EGraphSlot::new();
             let r = f(&mut fresh);
             let phm = mirror_enode_map.then(|| materialize_enode_map(&fresh));
-            let (s, p) = pool.alloc(fresh);
-            (s, p, stale, r, phm)
+            let (s, p, pf) = pool.alloc(fresh);
+            (s, p, pf, stale, r, phm)
         });
         drop(stale);
         (
             token_class().wrap(EGraphToken {
                 slot: new_slot,
                 pool_id: new_pid,
+                pending_frees: pf,
             }),
             Some(v),
             Some(res),

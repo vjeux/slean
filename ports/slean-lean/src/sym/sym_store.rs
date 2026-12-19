@@ -33,8 +33,8 @@ use smallvec::SmallVec;
 use std::cell::{Cell, RefCell};
 use std::hash::{Hash, Hasher};
 use std::mem::ManuallyDrop;
-use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// Field index of `infer_type` in `SymState` (`ports/lean-types/src/lean/meta/sym/sym_m.rs`).
 pub(crate) const SYM_STATE_INFER_TYPE_FIELD: usize = 4;
@@ -48,18 +48,17 @@ static NEXT_POOL_ID: AtomicU64 = AtomicU64::new(1);
 struct AlphaShareToken {
     slot: u32,
     pool_id: u64,
+    pending_frees: Arc<Mutex<Vec<u32>>>,
 }
 
 impl ExternalValue for AlphaShareToken {}
 
 impl Drop for AlphaShareToken {
     fn drop(&mut self) {
-        let (pid, slot) = (self.pool_id, self.slot);
-        let _ = ALPHA_DEFERRED_FREE.try_with(|cell| {
-            if let Ok(mut q) = cell.try_borrow_mut() {
-                q.push((pid, slot));
-            }
-        });
+        // Safe on ANY thread: queues `self.slot` back to the owning pool without touching `Obj`s.
+        if let Ok(mut q) = self.pending_frees.lock() {
+            q.push(self.slot);
+        }
     }
 }
 
@@ -126,6 +125,8 @@ struct AlphaSharePool {
     pool_id: u64,
     slots: Vec<Option<AlphaShareSlot>>,
     free_slots: Vec<u32>,
+    live_count: usize,
+    pending_frees: Arc<Mutex<Vec<u32>>>,
 }
 
 impl AlphaSharePool {
@@ -134,10 +135,12 @@ impl AlphaSharePool {
             pool_id: NEXT_POOL_ID.fetch_add(1, Ordering::Relaxed),
             slots: Vec::new(),
             free_slots: Vec::new(),
+            live_count: 0,
+            pending_frees: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
-    fn alloc(&mut self, s: AlphaShareSlot) -> (u32, u64) {
+    fn alloc(&mut self, s: AlphaShareSlot) -> (u32, u64, Arc<Mutex<Vec<u32>>>) {
         let idx = if let Some(free) = self.free_slots.pop() {
             self.slots[free as usize] = Some(s);
             free
@@ -146,7 +149,8 @@ impl AlphaSharePool {
             self.slots.push(Some(s));
             idx
         };
-        (idx, self.pool_id)
+        self.live_count += 1;
+        (idx, self.pool_id, Arc::clone(&self.pending_frees))
     }
 }
 
@@ -189,18 +193,16 @@ impl Hash for EqvExprKey {
 struct SymCacheToken {
     slot: u32,
     pool_id: u64,
+    pending_frees: Arc<Mutex<Vec<u32>>>,
 }
 
 impl ExternalValue for SymCacheToken {}
 
 impl Drop for SymCacheToken {
     fn drop(&mut self) {
-        let (pid, slot) = (self.pool_id, self.slot);
-        let _ = SYM_CACHE_DEFERRED_FREE.try_with(|cell| {
-            if let Ok(mut q) = cell.try_borrow_mut() {
-                q.push((pid, slot));
-            }
-        });
+        if let Ok(mut q) = self.pending_frees.lock() {
+            q.push(self.slot);
+        }
     }
 }
 
@@ -227,6 +229,8 @@ struct SymCachePool {
     pool_id: u64,
     slots: Vec<Option<SymCacheSlot>>,
     free_slots: Vec<u32>,
+    live_count: usize,
+    pending_frees: Arc<Mutex<Vec<u32>>>,
 }
 
 impl SymCachePool {
@@ -235,10 +239,12 @@ impl SymCachePool {
             pool_id: NEXT_POOL_ID.fetch_add(1, Ordering::Relaxed),
             slots: Vec::new(),
             free_slots: Vec::new(),
+            live_count: 0,
+            pending_frees: Arc::new(Mutex::new(Vec::new())),
         }
     }
 
-    fn alloc(&mut self, s: SymCacheSlot) -> (u32, u64) {
+    fn alloc(&mut self, s: SymCacheSlot) -> (u32, u64, Arc<Mutex<Vec<u32>>>) {
         let idx = if let Some(free) = self.free_slots.pop() {
             self.slots[free as usize] = Some(s);
             free
@@ -247,34 +253,56 @@ impl SymCachePool {
             self.slots.push(Some(s));
             idx
         };
-        (idx, self.pool_id)
+        self.live_count += 1;
+        (idx, self.pool_id, Arc::clone(&self.pending_frees))
     }
 }
 
 thread_local! {
     static ALPHA_POOL: ManuallyDrop<RefCell<Kept<AlphaSharePool>>> =
         const { ManuallyDrop::new(RefCell::new(Kept::empty())) };
-    static ALPHA_DEFERRED_FREE: ManuallyDrop<RefCell<Vec<(u64, u32)>>> =
-        const { ManuallyDrop::new(RefCell::new(Vec::new())) };
     static SYM_CACHE_POOL: ManuallyDrop<RefCell<Kept<SymCachePool>>> =
         const { ManuallyDrop::new(RefCell::new(Kept::empty())) };
-    static SYM_CACHE_DEFERRED_FREE: ManuallyDrop<RefCell<Vec<(u64, u32)>>> =
-        const { ManuallyDrop::new(RefCell::new(Vec::new())) };
     static AT_THREAD_END: Cell<bool> = const { Cell::new(false) };
 }
 
-/// spec 010 FR24: releases this thread's `Sym` flat-arena pools on worker idle / thread exit.
+/// spec 010 FR24, spec 044 FR3: drains dropped `Sym` slots on worker idle / session switch, and
+/// releases each pool only when zero live tokens remain (`live_count == 0`). Never drops live
+/// slots while an outer `SymM` call on this thread is suspended across a stolen task.
 pub fn release() {
-    let _ = ALPHA_DEFERRED_FREE.try_with(|cell| {
-        if let Ok(mut q) = cell.try_borrow_mut() {
-            q.clear();
-        }
-    });
-    let _ = SYM_CACHE_DEFERRED_FREE.try_with(|cell| {
-        if let Ok(mut q) = cell.try_borrow_mut() {
-            q.clear();
-        }
-    });
+    drain_alpha_frees();
+    drain_sym_cache_frees();
+    let t1 = ALPHA_POOL
+        .try_with(|cell| {
+            let Ok(mut k) = cell.try_borrow_mut() else {
+                return Kept::empty();
+            };
+            if k.get_mut().is_none_or(|p| p.live_count == 0) {
+                std::mem::take(&mut *k)
+            } else {
+                Kept::empty()
+            }
+        })
+        .unwrap_or_default();
+    let t2 = SYM_CACHE_POOL
+        .try_with(|cell| {
+            let Ok(mut k) = cell.try_borrow_mut() else {
+                return Kept::empty();
+            };
+            if k.get_mut().is_none_or(|p| p.live_count == 0) {
+                std::mem::take(&mut *k)
+            } else {
+                Kept::empty()
+            }
+        })
+        .unwrap_or_default();
+    drop(t1);
+    drop(t2);
+}
+
+extern "C" fn release_at_thread_end(_: *mut core::ffi::c_void) {
+    drain_alpha_frees();
+    drain_sym_cache_frees();
     let t1 = ALPHA_POOL
         .try_with(|cell| {
             cell.try_borrow_mut()
@@ -293,10 +321,6 @@ pub fn release() {
     drop(t2);
 }
 
-extern "C" fn release_at_thread_end(_: *mut core::ffi::c_void) {
-    release();
-}
-
 fn ensure_cleanup_registered() {
     static IDLE: std::sync::Once = std::sync::Once::new();
     IDLE.call_once(|| slean_rt::task::on_worker_idle(release));
@@ -306,22 +330,6 @@ fn ensure_cleanup_registered() {
 }
 
 fn drain_alpha_frees() {
-    let pending: Vec<(u64, u32)> = ALPHA_DEFERRED_FREE
-        .try_with(|cell| {
-            cell.try_borrow_mut()
-                .map(|mut q| {
-                    if q.is_empty() {
-                        Vec::new()
-                    } else {
-                        std::mem::take(&mut *q)
-                    }
-                })
-                .unwrap_or_default()
-        })
-        .unwrap_or_default();
-    if pending.is_empty() {
-        return;
-    }
     let freed: Vec<AlphaShareSlot> = ALPHA_POOL
         .try_with(|cell| {
             let Ok(mut k) = cell.try_borrow_mut() else {
@@ -330,12 +338,21 @@ fn drain_alpha_frees() {
             let Some(pool) = k.get_mut() else {
                 return Vec::new();
             };
-            let mut out = Vec::new();
-            for (pid, idx) in pending {
-                if pid == pool.pool_id
-                    && let Some(slot_opt) = pool.slots.get_mut(idx as usize)
+            let pending = {
+                let Ok(mut q) = pool.pending_frees.lock() else {
+                    return Vec::new();
+                };
+                if q.is_empty() {
+                    return Vec::new();
+                }
+                std::mem::take(&mut *q)
+            };
+            let mut out = Vec::with_capacity(pending.len());
+            for idx in pending {
+                if let Some(slot_opt) = pool.slots.get_mut(idx as usize)
                     && let Some(s) = slot_opt.take()
                 {
+                    pool.live_count -= 1;
                     pool.free_slots.push(idx);
                     out.push(s);
                 }
@@ -347,22 +364,6 @@ fn drain_alpha_frees() {
 }
 
 fn drain_sym_cache_frees() {
-    let pending: Vec<(u64, u32)> = SYM_CACHE_DEFERRED_FREE
-        .try_with(|cell| {
-            cell.try_borrow_mut()
-                .map(|mut q| {
-                    if q.is_empty() {
-                        Vec::new()
-                    } else {
-                        std::mem::take(&mut *q)
-                    }
-                })
-                .unwrap_or_default()
-        })
-        .unwrap_or_default();
-    if pending.is_empty() {
-        return;
-    }
     let freed: Vec<SymCacheSlot> = SYM_CACHE_POOL
         .try_with(|cell| {
             let Ok(mut k) = cell.try_borrow_mut() else {
@@ -371,12 +372,21 @@ fn drain_sym_cache_frees() {
             let Some(pool) = k.get_mut() else {
                 return Vec::new();
             };
-            let mut out = Vec::new();
-            for (pid, idx) in pending {
-                if pid == pool.pool_id
-                    && let Some(slot_opt) = pool.slots.get_mut(idx as usize)
+            let pending = {
+                let Ok(mut q) = pool.pending_frees.lock() else {
+                    return Vec::new();
+                };
+                if q.is_empty() {
+                    return Vec::new();
+                }
+                std::mem::take(&mut *q)
+            };
+            let mut out = Vec::with_capacity(pending.len());
+            for idx in pending {
+                if let Some(slot_opt) = pool.slots.get_mut(idx as usize)
                     && let Some(s) = slot_opt.take()
                 {
+                    pool.live_count -= 1;
                     pool.free_slots.push(idx);
                     out.push(s);
                 }
@@ -387,6 +397,61 @@ fn drain_sym_cache_frees() {
     drop(freed);
 }
 
+/// Test probe verifying `release()` never wipes live `AlphaSharePool`/`SymCachePool` slots across
+/// `on_session_switch` and that cross-thread drops reclaim slots cleanly (`spec 027 FR26`,
+/// `spec 044 FR3`).
+#[doc(hidden)]
+pub fn assert_pools_survive_idle_and_cross_thread_drop() {
+    release();
+    let a1 = new_alpha_share_token();
+    let c1 = new_sym_cache_token();
+    let (as1, ap1) = {
+        let t = alpha_token_class().get(&a1).expect("AlphaShareToken 1");
+        (t.slot, t.pool_id)
+    };
+    let (cs1, cp1) = {
+        let t = sym_cache_token_class().get(&c1).expect("SymCacheToken 1");
+        (t.slot, t.pool_id)
+    };
+    release();
+    ALPHA_POOL.with(|cell| {
+        let mut k = cell.borrow_mut();
+        let p = k
+            .get_mut()
+            .expect("ALPHA_POOL must survive release while live");
+        assert_eq!(p.pool_id, ap1);
+        assert_eq!(p.live_count, 1);
+        assert!(p.slots[as1 as usize].is_some());
+    });
+    SYM_CACHE_POOL.with(|cell| {
+        let mut k = cell.borrow_mut();
+        let p = k
+            .get_mut()
+            .expect("SYM_CACHE_POOL must survive release while live");
+        assert_eq!(p.pool_id, cp1);
+        assert_eq!(p.live_count, 1);
+        assert!(p.slots[cs1 as usize].is_some());
+    });
+    let a2 = new_alpha_share_token();
+    let c2 = new_sym_cache_token();
+    assert_ne!(alpha_token_class().get(&a2).unwrap().slot, as1);
+    assert_ne!(sym_cache_token_class().get(&c2).unwrap().slot, cs1);
+    drop(a2);
+    drop(c2);
+    release();
+    let sa1 = lean_obj::Shared::new(a1);
+    let sc1 = lean_obj::Shared::new(c1);
+    std::thread::spawn(move || {
+        drop(sa1);
+        drop(sc1);
+    })
+    .join()
+    .unwrap();
+    release();
+    ALPHA_POOL.with(|cell| assert!(cell.borrow().current().is_none()));
+    SYM_CACHE_POOL.with(|cell| assert!(cell.borrow().current().is_none()));
+}
+
 // -----------------------------------------------------------------------------
 // AlphaShareCommon public API
 // -----------------------------------------------------------------------------
@@ -395,18 +460,22 @@ fn drain_sym_cache_frees() {
 pub(crate) fn new_alpha_share_token() -> Obj {
     ensure_cleanup_registered();
     drain_alpha_frees();
-    let (slot, pool_id, stale) = ALPHA_POOL.with(|cell| {
+    let (slot, pool_id, pending_frees, stale) = ALPHA_POOL.with(|cell| {
         let mut k = cell.borrow_mut();
         let stale = k
             .get_mut()
             .is_none()
             .then(|| k.replace(AlphaSharePool::new()));
         let pool = k.get_mut().expect("just initialized");
-        let (slot, pid) = pool.alloc(AlphaShareSlot::default());
-        (slot, pid, stale)
+        let (slot, pid, pf) = pool.alloc(AlphaShareSlot::default());
+        (slot, pid, pf, stale)
     });
     drop(stale);
-    alpha_token_class().wrap(AlphaShareToken { slot, pool_id })
+    alpha_token_class().wrap(AlphaShareToken {
+        slot,
+        pool_id,
+        pending_frees,
+    })
 }
 
 /// Allocates a fresh empty flat-arena `AlphaShareCommonState`.
@@ -476,17 +545,23 @@ fn with_alpha_obj_mut<R>(set_obj: &mut Obj, f: impl FnOnce(&mut AlphaShareSlot) 
         ALPHA_POOL.with(|cell| {
             let mut k = cell.borrow_mut();
             let pool = k.get_mut().expect("live AlphaShareToken pool");
-            debug_assert_eq!(pool.pool_id, pid);
+            assert_eq!(
+                pool.pool_id, pid,
+                "AlphaShareToken used on wrong thread or after pool reset"
+            );
             let s = pool.slots[slot].as_mut().expect("live AlphaShareSlot");
             f(s)
         })
     } else {
         drain_alpha_frees();
         let mut out = None;
-        let (new_slot, new_pid) = ALPHA_POOL.with(|cell| {
+        let (new_slot, new_pid, pf) = ALPHA_POOL.with(|cell| {
             let mut k = cell.borrow_mut();
             let pool = k.get_mut().expect("live AlphaShareToken pool");
-            debug_assert_eq!(pool.pool_id, pid);
+            assert_eq!(
+                pool.pool_id, pid,
+                "AlphaShareToken used on wrong thread or after pool reset"
+            );
             let mut cloned = pool.slots[slot]
                 .as_ref()
                 .expect("live AlphaShareSlot")
@@ -499,6 +574,7 @@ fn with_alpha_obj_mut<R>(set_obj: &mut Obj, f: impl FnOnce(&mut AlphaShareSlot) 
             alpha_token_class().wrap(AlphaShareToken {
                 slot: new_slot,
                 pool_id: new_pid,
+                pending_frees: pf,
             }),
         );
         drop(old);
@@ -819,18 +895,22 @@ pub(crate) fn alpha_share_go_obj(
 pub(crate) fn new_sym_cache_token() -> Obj {
     ensure_cleanup_registered();
     drain_sym_cache_frees();
-    let (slot, pool_id, stale) = SYM_CACHE_POOL.with(|cell| {
+    let (slot, pool_id, pending_frees, stale) = SYM_CACHE_POOL.with(|cell| {
         let mut k = cell.borrow_mut();
         let stale = k
             .get_mut()
             .is_none()
             .then(|| k.replace(SymCachePool::new()));
         let pool = k.get_mut().expect("just initialized");
-        let (slot, pid) = pool.alloc(SymCacheSlot::default());
-        (slot, pid, stale)
+        let (slot, pid, pf) = pool.alloc(SymCacheSlot::default());
+        (slot, pid, pf, stale)
     });
     drop(stale);
-    sym_cache_token_class().wrap(SymCacheToken { slot, pool_id })
+    sym_cache_token_class().wrap(SymCacheToken {
+        slot,
+        pool_id,
+        pending_frees,
+    })
 }
 
 #[inline]
@@ -871,17 +951,23 @@ fn with_sym_cache_mut<R>(s: &mut SymM<'_>, f: impl FnOnce(&mut SymCacheSlot) -> 
                     SYM_CACHE_POOL.with(|cell| {
                         let mut k = cell.borrow_mut();
                         let pool = k.get_mut().expect("live SymCacheToken pool");
-                        debug_assert_eq!(pool.pool_id, pid);
+                        assert_eq!(
+                            pool.pool_id, pid,
+                            "SymCacheToken used on wrong thread or after pool reset"
+                        );
                         let c = pool.slots[slot].as_mut().expect("live SymCacheSlot");
                         out = Some(f(c));
                     });
                     v
                 } else {
                     drain_sym_cache_frees();
-                    let (new_slot, new_pid) = SYM_CACHE_POOL.with(|cell| {
+                    let (new_slot, new_pid, pf) = SYM_CACHE_POOL.with(|cell| {
                         let mut k = cell.borrow_mut();
                         let pool = k.get_mut().expect("live SymCacheToken pool");
-                        debug_assert_eq!(pool.pool_id, pid);
+                        assert_eq!(
+                            pool.pool_id, pid,
+                            "SymCacheToken used on wrong thread or after pool reset"
+                        );
                         let mut cloned = pool.slots[slot]
                             .as_ref()
                             .expect("live SymCacheSlot")
@@ -893,6 +979,7 @@ fn with_sym_cache_mut<R>(s: &mut SymM<'_>, f: impl FnOnce(&mut SymCacheSlot) -> 
                     sym_cache_token_class().wrap(SymCacheToken {
                         slot: new_slot,
                         pool_id: new_pid,
+                        pending_frees: pf,
                     })
                 }
             },
