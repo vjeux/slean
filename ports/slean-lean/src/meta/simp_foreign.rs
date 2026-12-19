@@ -112,7 +112,7 @@ pub(super) fn simproc(
         return Ok(None);
     };
     let e = slean_meta_arena::inst(chk, e);
-    if chk.st.expr(e).has_mvar() || has_local_fvar(chk, e) {
+    if chk.st.expr(e).has_mvar() || has_local_fvar(chk, e, &mut Default::default()) {
         return Ok(None);
     }
     let Some(eo) =

@@ -6142,6 +6142,10 @@ struct Dec {
     /// (a `do` block's every `let` makes a new local context whose earlier declarations are the
     /// same objects).
     fvar_closures: Vec<Option<std::rc::Rc<FVarClosure>>>,
+    /// Whether every free variable of a term (a simp cache entry's key, result or proof) is in a
+    /// call's local context, by term, with that context's key (`simp_native::scope_key`): the
+    /// entries a call's cache shares with the previous call's are checked once.
+    pub(crate) scope_verdicts: FxHashMap<ExprId, (u128, bool)>,
     /// The local context ([`Dec::lctx_epoch`]) under which each closure was last computed or
     /// checked: the same context object has the same declarations.
     closure_checked: Vec<u32>,
@@ -6307,6 +6311,7 @@ impl Dec {
             level_stack: Vec::new(),
             level_visits: 0,
             fvar_closures: Vec::new(),
+            scope_verdicts: FxHashMap::default(),
             closure_checked: Vec::new(),
             lctx_epoch: 1,
             closure_versions: 0,
