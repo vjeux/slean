@@ -690,6 +690,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let changed = git(&["diff", "--name-only", &format!("{base_ref}..HEAD")])?;
         let files: Vec<&str> = changed.lines().collect();
         crate::elab_smoke::pre_push(&repo_root(), &files)?;
+        crate::proof_check::pre_push(&repo_root(), &files)?;
     }
     phases.start("tests");
     if args.has("tests") && incoming.is_none() && sides.is_none() {
