@@ -18,63 +18,6 @@ mod machine_lanes;
 #[path = "schedule.rs"]
 pub mod schedule;
 
-/// spec 045 FR6: where this build writes its pre-imports' files (each removed once run, the
-/// directory at the build's end: [`shutdown`]).
-fn pre_import_dir() -> std::path::PathBuf {
-    std::env::temp_dir().join(format!("slean-pre-import-{}", std::process::id()))
-}
-
-/// spec 045 FR6: imports `p`'s header ahead of its module (spec 044 FR26's `prepare` request: the
-/// header as the source of a file of its own), in a session of this process when its sessions run
-/// the modules (spec 044 DEC-8), else in a worker, from a thread of its own (the caller is a job's),
-/// at the lowest priority: a ready module's `lean` takes a free slot first (FR8). The worker that
-/// keeps the import as a base runs the module next ([`run`]).
-pub fn pre_import(p: schedule::PreImport) {
-    let _ = std::thread::Builder::new()
-        .name("slean-pre-import".into())
-        .spawn(move || {
-            static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-            let dir = pre_import_dir();
-            let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-            let file = dir.join(format!("PreImport{n}.lean"));
-            let setup = dir.join(format!("PreImport{n}.setup.json"));
-            let Some(setup_json) = p.setup() else {
-                return;
-            };
-            if std::fs::create_dir_all(&dir).is_err()
-                || std::fs::write(&file, p.source()).is_err()
-                || std::fs::write(&setup, setup_json).is_err()
-            {
-                return;
-            }
-            schedule::with_priority(0, || {
-                with_slot(Kind::Lean, || {
-                    // A module that started while the pre-import waited for its slot imports alone.
-                    if !schedule::started(&p.module) {
-                        let args: Vec<String> =
-                            [file.as_os_str(), "--setup".as_ref(), setup.as_os_str()]
-                                .iter()
-                                .map(|a| a.to_string_lossy().into_owned())
-                                .collect();
-                        let stub = p.stub_json();
-                        // In this process when its sessions run the modules (spec 044 DEC-8): the
-                        // module's session finds the pinned base here; else in a worker, which
-                        // then runs the module.
-                        if let (Some(runner), Some((lean, env))) =
-                            (IN_PROCESS.get(), LEAN_ENV.get())
-                            && runner(lean, &args, env, Some(&stub)).is_some()
-                        {
-                            return;
-                        }
-                        muxed::prepare(&p.module, &args, &stub, count(), AT_ONCE);
-                    }
-                })
-            });
-            let _ = std::fs::remove_file(&file);
-            let _ = std::fs::remove_file(&setup);
-        });
-}
-
 /// What a module's `lean` did: as `IO.Process.output` reports it.
 #[derive(Debug, PartialEq, Eq)]
 pub struct Ran {
@@ -89,7 +32,6 @@ pub struct Ran {
 pub fn shutdown() {
     lean_runner::shutdown();
     muxed::shutdown();
-    let _ = std::fs::remove_dir_all(pre_import_dir());
 }
 
 /// spec 044 DEC-8 / spec 031 FR66: dedicated OS runner pool for `Kind::Lean` module builds, so
@@ -439,15 +381,8 @@ fn mem_total_mib() -> Option<u64> {
 pub const AT_ONCE: usize = 8;
 
 /// spec 044 DEC-8: hook installed by the multi-call `slean` driver to run eligible module builds
-/// directly as in-process sessions inside `lake` (zero worker subprocesses, zero JSON pipes). With a
-/// pre-import's stub (spec 045 FR6), the session is a `prepare` one (spec 044 FR26): its import is
-/// kept as a pinned base of this process, whose modules come back with what it ran.
-pub type InProcessRunner = fn(
-    &str,
-    &[String],
-    &[(String, String)],
-    Option<&serde_json::Value>,
-) -> Option<(Ran, Option<usize>)>;
+/// directly as in-process sessions inside `lake` (zero worker subprocesses, zero JSON pipes).
+pub type InProcessRunner = fn(&str, &[String], &[(String, String)]) -> Option<Ran>;
 
 static IN_PROCESS: std::sync::OnceLock<InProcessRunner> = std::sync::OnceLock::new();
 
@@ -469,64 +404,35 @@ pub fn out_of_process<R>(f: impl FnOnce() -> R) -> R {
     r
 }
 
-/// spec 045 FR6: the `lean` and the variables of the build's first module run here (but its native
-/// imports' file, its own), which its pre-imports run with: so a pre-import runs in this process
-/// exactly when the modules do (spec 044 DEC-8: a variable the process holds otherwise sends a
-/// module to a worker), else in a worker, as theirs.
-static LEAN_ENV: std::sync::OnceLock<(String, Vec<(String, String)>)> = std::sync::OnceLock::new();
-
-/// `lean args` (the module `module`'s command line) with the variables `env` set, run as a session
-/// of this process (spec 044 DEC-8) or of a worker (the one that keeps its pre-import, when it has
-/// room: spec 045 FR6); `None` when the caller must spawn `lean` itself: another `lean` or
-/// environment than the workers', no worker could start, or the worker declined, died or answered
-/// wrongly.
-pub fn run(module: &str, lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
+/// `lean args` (the module's command line) with the variables `env` set, run as a session of this
+/// process (spec 044 DEC-8) or of a worker; `None` when the caller must spawn `lean` itself:
+/// another `lean` or environment than the workers', no worker could start, or the worker declined,
+/// died or answered wrongly.
+pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
     let env: Vec<(String, String)> = env
         .iter()
         .map(|(k, v)| (k.to_string(), v.clone()))
         .collect();
-    LEAN_ENV.get_or_init(|| {
-        let shared: Vec<(String, String)> = env
-            .iter()
-            .filter(|(k, _)| k != "SLEAN_INTERNAL_NATIVE_IMPORTS")
-            .cloned()
-            .collect();
-        (lean.to_string(), shared)
-    });
     with_slot(Kind::Lean, || {
         if !OUT_OF_PROCESS.with(|c| c.get())
             && let Some(runner) = IN_PROCESS.get()
-            && let Some((ran, _)) = runner(lean, args, &env, None)
+            && let Some(ran) = runner(lean, args, &env)
         {
             return Some(ran);
         }
-        muxed::run(module, lean, args, &env, count(), AT_ONCE)
+        muxed::run(lean, args, &env, count(), AT_ONCE)
     })
 }
 
-/// A request's line: `{"id", "argv", "cwd", "env": [[name, value], ...]}`, with `"prepare": true`
-/// and the stub of the module's last import for a pre-import (spec 044 FR26: its import kept as a
-/// base for the module sent next).
-pub fn request(
-    id: u64,
-    args: &[String],
-    cwd: &str,
-    env: &[(String, String)],
-    prepare: Option<&serde_json::Value>,
-) -> String {
+/// A request's line: `{"id", "argv", "cwd", "env": [[name, value], ...]}`.
+pub fn request(id: u64, args: &[String], cwd: &str, env: &[(String, String)]) -> String {
     let env: Vec<[&str; 2]> = env.iter().map(|(k, v)| [k.as_str(), v.as_str()]).collect();
-    let mut r = serde_json::json!({"id": id, "argv": args, "cwd": cwd, "env": env});
-    if let Some(stub) = prepare {
-        r["prepare"] = serde_json::json!(true);
-        r["stub"] = stub.clone();
-    }
-    r.to_string()
+    serde_json::json!({"id": id, "argv": args, "cwd": cwd, "env": env}).to_string()
 }
 
 enum Exchange {
-    /// What the module's `lean` did, whether the worker ends now, and the modules of the base it
-    /// kept for a pre-import.
-    Ran(Ran, bool, Option<usize>),
+    /// What the module's `lean` did, and whether the worker ends now.
+    Ran(Ran, bool),
     Declined,
     Broken,
 }
@@ -534,15 +440,13 @@ enum Exchange {
 /// An answer's line, for the request `id`.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Answer {
-    /// The exit code, the lengths of the outputs that follow, whether the worker retires after
-    /// this answer (its memory budget is spent), and for a pre-import the modules of the base it
-    /// kept (spec 044 FR26).
+    /// The exit code, the lengths of the outputs that follow, and whether the worker retires after
+    /// this answer (its memory budget is spent).
     Ran {
         exit: u32,
         stdout: usize,
         stderr: usize,
         retire: bool,
-        base: Option<usize>,
     },
     Declined,
 }
@@ -562,7 +466,6 @@ pub fn answer(line: &str, id: u64) -> Option<Answer> {
         stdout: len("stdout")?,
         stderr: len("stderr")?,
         retire: v.get("retire").and_then(serde_json::Value::as_bool) == Some(true),
-        base: len("base"),
     })
 }
 
@@ -605,68 +508,23 @@ mod muxed {
         m.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    /// spec 045 FR6: the worker that keeps each module's pre-import as a base, by module.
-    static PREPARED: Mutex<Option<HashMap<String, Arc<Muxed>>>> = Mutex::new(None);
-
-    /// The module `module`'s `lean` run in a worker (`None`: declined, or no worker, and the build
-    /// runs `lean` itself), the one that keeps its pre-import when that one has room; `slots` the
-    /// build's, `at_once` each worker's.
+    /// The module's `lean` run in a worker (`None`: declined, or no worker, and the build runs
+    /// `lean` itself); `slots` the build's, `at_once` each worker's.
     pub(super) fn run(
-        module: &str,
         lean: &str,
         args: &[String],
         env: &[(String, String)],
         slots: usize,
         at_once: usize,
     ) -> Option<Ran> {
-        let prepared = lock(&PREPARED).as_mut().and_then(|m| m.remove(module));
-        let (w, id) = checkout(lean, env, slots.div_ceil(at_once).max(1), at_once, prepared)?;
-        exchange(&w, id, args, env, None).map(|(ran, _)| ran)
-    }
-
-    /// spec 045 FR6: `args` (a module's pre-import and its setup, spec 044 FR26) run as a `prepare`
-    /// request with the stub of its last import, in a worker with the workers' `lean` and
-    /// environment, which then runs `module` when it has room ([`run`]) if it kept the import as a
-    /// base.
-    pub(super) fn prepare(
-        module: &str,
-        args: &[String],
-        stub: &serde_json::Value,
-        slots: usize,
-        at_once: usize,
-    ) {
-        let Some((lean, env)) = lock(&POOL).as_ref().and_then(|p| p.with.clone()) else {
-            return;
-        };
-        let Some((w, id)) = checkout(&lean, &env, slots.div_ceil(at_once).max(1), at_once, None)
-        else {
-            return;
-        };
-        if let Some((_, Some(_))) = exchange(&w, id, args, &env, Some(stub)) {
-            lock(&PREPARED)
-                .get_or_insert_with(HashMap::new)
-                .insert(module.to_string(), w);
-        }
-    }
-
-    /// The request `id` to `w` (checked out for it) and its answer: what its `lean` did, and the
-    /// modules of the base the worker kept for a pre-import; `None` when declined or broken.
-    fn exchange(
-        w: &Arc<Muxed>,
-        id: u64,
-        args: &[String],
-        env: &[(String, String)],
-        prepare: Option<&serde_json::Value>,
-    ) -> Option<(Ran, Option<usize>)> {
+        let (w, id) = checkout(lean, env, slots.div_ceil(at_once).max(1), at_once)?;
         let (tx, rx) = mpsc::channel();
         lock(&w.pending).insert(id, tx);
-        let cwd = std::env::current_dir().ok();
-        let req = cwd.map(|cwd| request(id, args, &cwd.to_string_lossy(), env, prepare));
-        let sent = req.is_some_and(|req| {
-            lock(&w.stdin)
-                .as_mut()
-                .is_some_and(|s| writeln!(s, "{req}").and_then(|()| s.flush()).is_ok())
-        });
+        let cwd = std::env::current_dir().ok()?;
+        let req = request(id, args, &cwd.to_string_lossy(), env);
+        let sent = lock(&w.stdin)
+            .as_mut()
+            .is_some_and(|s| writeln!(s, "{req}").and_then(|()| s.flush()).is_ok());
         let exchange = if sent {
             rx.recv().unwrap_or(Exchange::Broken)
         } else {
@@ -674,11 +532,11 @@ mod muxed {
             Exchange::Broken
         };
         let ran = match exchange {
-            Exchange::Ran(ran, retire, base) => {
+            Exchange::Ran(ran, retire) => {
                 if retire {
                     w.draining.store(true, Ordering::Release);
                 }
-                Some((ran, base))
+                Some(ran)
             }
             Exchange::Declined => None,
             Exchange::Broken => {
@@ -686,17 +544,16 @@ mod muxed {
                 None
             }
         };
-        checkin(w);
+        checkin(&w);
         ran
     }
 
-    /// A worker with room for one more request (`prefer` when it has room), and the request's id.
+    /// A worker with room for one more request, and the request's id.
     fn checkout(
         lean: &str,
         env: &[(String, String)],
         max_workers: usize,
         at_once: usize,
-        prefer: Option<Arc<Muxed>>,
     ) -> Option<(Arc<Muxed>, u64)> {
         let mut g = lock(&POOL);
         loop {
@@ -714,13 +571,6 @@ mod muxed {
             pool.workers.retain(|w| {
                 !(w.draining.load(Ordering::Acquire) && w.in_flight.load(Ordering::Acquire) == 0)
             });
-            let room = |w: &Arc<Muxed>| {
-                !w.draining.load(Ordering::Acquire) && w.in_flight.load(Ordering::Acquire) < at_once
-            };
-            if let Some(w) = prefer.as_ref().filter(|w| room(w)) {
-                w.in_flight.fetch_add(1, Ordering::AcqRel);
-                return Some((w.clone(), id));
-            }
             if let Some(w) = pool.workers.iter().find(|w| {
                 !w.draining.load(Ordering::Acquire) && w.in_flight.load(Ordering::Acquire) < at_once
             }) {
@@ -835,7 +685,7 @@ mod muxed {
                     stdout: out_len,
                     stderr: err_len,
                     retire,
-                    base,
+                    ..
                 }) => {
                     let mut read = |len: usize| -> Option<Vec<u8>> {
                         let mut b = vec![0u8; len];
@@ -850,7 +700,6 @@ mod muxed {
                                 stderr,
                             },
                             retire,
-                            base,
                         ),
                         _ => break,
                     }
