@@ -106,6 +106,15 @@ pub(crate) fn note_regions_released() {
     RELEASED_HERE.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
 }
 
+/// Held by a test that releases regions ([`note_regions_released`]) for as long as it reads what
+/// was kept before or after its release: a release in a test running beside it, in the same
+/// process, would empty the maps it reads.
+#[cfg(test)]
+pub(crate) fn regions_test_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|p| p.into_inner())
+}
+
 /// What slean-ir read from persistent Lean objects (an imported declaration, its name), by their
 /// addresses: a persistent object is never freed, but the region holding it is released with its
 /// environment (`Environment.freeRegions`), and another region mapped there later holds other
@@ -232,6 +241,7 @@ mod by_imports_tests {
     /// answered once regions are released.
     #[test]
     fn answers_are_kept_per_imports() {
+        let _regions = regions_test_lock();
         let mut c: ByImports<(), u32> = ByImports::new(2);
         let f = intern(&Name::from_dotted("ByImports.f"));
         let g = intern(&Name::from_dotted("ByImports.g"));
@@ -1031,6 +1041,7 @@ mod by_addr_tests {
     /// or dropped.
     #[test]
     fn maps_by_address_answer_nothing_once_regions_are_released() {
+        let _regions = super::regions_test_lock();
         let (mut plain, mut forgetting) = (ByAddr::new(), ByAddr::forgetting());
         plain.insert(16, Counted);
         forgetting.insert(16, Counted);

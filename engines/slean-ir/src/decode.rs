@@ -850,6 +850,7 @@ mod persistent_name_tests {
     /// thread's copy nor the process's.
     #[test]
     fn a_persistent_name_is_not_given_for_its_address_once_regions_are_released() {
+        let _regions = crate::code::regions_test_lock();
         // An address no object of this process has: never dereferenced.
         let addr = 0x7fff_0000_1230;
         let old = Name::from_dotted("Slean.Test.released.old");
