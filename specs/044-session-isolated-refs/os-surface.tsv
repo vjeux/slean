@@ -78,7 +78,7 @@ engines/slean-rt-core/src/io.rs	lean_io_get_random_bytes	libc::getrandom	TODO
 engines/slean-rt-core/src/io.rs	lean_io_get_tid	libc::SYS_gettid	TODO	
 engines/slean-rt-core/src/io.rs	lean_io_get_tid	libc::pthread_threadid_np	TODO	
 engines/slean-rt-core/src/io.rs	lean_io_get_tid	libc::syscall	TODO	
-engines/slean-rt-core/src/io.rs	lean_io_getenv	std::env::var_os	TODO	
+engines/slean-rt-core/src/io.rs	lean_io_getenv	std::env::var_os	session	env: checks session::env_var first, falls through to process env when unbound or not overridden
 engines/slean-rt-core/src/io.rs	lean_io_hard_link	std::fs::hard_link	TODO	
 engines/slean-rt-core/src/io.rs	lean_io_prim_handle_flush	libc::fflush	TODO	
 engines/slean-rt-core/src/io.rs	lean_io_prim_handle_get_line	libc::clearerr	TODO	

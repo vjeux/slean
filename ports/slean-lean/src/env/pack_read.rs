@@ -507,6 +507,17 @@ impl AsRef<[u8]> for Mapped {
 /// sessions a mapping outlives the packs holding it (spec 044 FR22): the next sessions map the same
 /// files, and each unmapping interrupts every processor running another of the process's threads.
 fn mapping(path: &Path) -> Result<slean_pack::raw::Backing, IoError> {
+    mapping_with(path, false)
+}
+
+/// Like [`mapping`], but re-stats `path` directly (bypassing `fs_view`'s parent-directory cache)
+/// and remaps if the file grew on disk (for instance after `lake_traces::fill_pack` appended a
+/// trailing section in place).
+fn mapping_fresh(path: &Path) -> Result<slean_pack::raw::Backing, IoError> {
+    mapping_with(path, true)
+}
+
+fn mapping_with(path: &Path, fresh: bool) -> Result<slean_pack::raw::Backing, IoError> {
     // spec 017 DEC-13: serve an in-memory compiled module directly from RAM with zero syscalls.
     if slean_pack::mem_store::is_enabled()
         && let Some((_, pack)) = slean_pack::mem_store::global().get_by_path(path)
@@ -518,8 +529,18 @@ fn mapping(path: &Path) -> Result<slean_pack::raw::Backing, IoError> {
     // reference that keeps it)
     type Map = (FileIdentity, std::sync::Weak<Mapped>, Option<Arc<Mapped>>);
     static MAPS: Facts<Map> = Facts::new();
-    let identity = identity(path)?;
-    if let Some((held, m, _)) = MAPS.get(path)
+    let identity = if fresh {
+        crate::env::fs_view::refresh_stamp(path).ok_or_else(|| {
+            std::fs::metadata(path)
+                .map(|m| crate::env::fs_view::identity_of(&m))
+                .map_err(|e| fail(path, &e))
+                .unwrap_err()
+        })?
+    } else {
+        identity(path)?
+    };
+    if !fresh
+        && let Some((held, m, _)) = MAPS.get(path)
         && held == identity
         && let Some(m) = m.upgrade()
     {
@@ -584,10 +605,17 @@ impl PackMat {
         Ok(p)
     }
 
-    /// The pack at `path`, mapped read-only (a pack is written under a temporary name and
-    /// renamed into place, never modified under its readers), nothing built yet.
+    /// The pack at `path`, mapped read-only, nothing built yet. If an in-place slot write
+    /// (`lake_traces::fill_pack`) grew the file since `fs_view`'s directory cache last checked it,
+    /// retries once with a fresh `stat` and mapping so `Pack::open` sees the grown section.
     pub fn load(path: &Path) -> Result<PackMat, IoError> {
-        let pack = Pack::open(mapping(path)?).map_err(|e| fail(path, &e))?;
+        let pack = match Pack::open(mapping(path)?) {
+            Ok(p) => p,
+            Err(slean_pack::raw::Error::Truncated(_)) => {
+                Pack::open(mapping_fresh(path)?).map_err(|e| fail(path, &e))?
+            }
+            Err(e) => return Err(fail(path, &e)),
+        };
         let tt = TermTables::of(&pack).map_err(|e| fail(path, &e))?;
         let [n_strs, _, n_nats, _, _] = tt.side_counts();
         let n_values = pack.values().map_err(|e| fail(path, &e))?.len();

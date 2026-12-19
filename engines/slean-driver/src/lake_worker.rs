@@ -188,6 +188,23 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
     0
 }
 
+/// Environment variables that configure process-wide singletons (`OnceLock`s, runtime allocator,
+/// thread pool, proof-cache root) and therefore cannot be overridden per session (spec 044 FR12).
+fn is_process_wide_env(name: &str) -> bool {
+    name.starts_with("SLEAN_")
+        || matches!(
+            name,
+            "LEAN_NUM_THREADS"
+                | "LEAN_STACK_SIZE_KB"
+                | "LEAN_MAIN_USE_THREAD"
+                | "LEAN_ABORT_ON_PANIC"
+                | "LEAN_BACKTRACE"
+                | "LEAN_BACKTRACE_RAW"
+                | "LEAN_ABORT_ON_NONLINEAR"
+                | "XDG_CACHE_HOME"
+        )
+}
+
 /// spec 044: runs the request `req` as a session of this process, on a thread of its own, its
 /// standard streams captured; `Err` declines it.
 fn serve_session(req: &Json) -> Result<Ran, String> {
@@ -199,14 +216,18 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
     };
     let argv = strings(req.get("argv")).ok_or("no argv")?;
     let cwd = req.get("cwd").and_then(Json::as_str).ok_or("no cwd")?;
+    let mut env = Vec::new();
     for pair in req.get("env").and_then(Json::as_array).ok_or("no env")? {
         let pair = strings(Some(pair)).ok_or("a malformed variable")?;
         let [name, value] = &pair[..] else {
             return Err("a malformed variable".into());
         };
-        if std::env::var_os(name).as_deref() != Some(std::ffi::OsStr::new(value)) {
+        if is_process_wide_env(name)
+            && std::env::var_os(name).as_deref() != Some(std::ffi::OsStr::new(value))
+        {
             return Err(format!("{name} differs from the worker's"));
         }
+        env.push((name.clone(), value.clone()));
     }
     if let Some(why) = crate::worker_decline::declined(&argv, std::path::Path::new(cwd)) {
         return Err(why);
@@ -226,6 +247,12 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
     };
     let (mut out, mut err) = (capture("stdout")?, capture("stderr")?);
     let session = slean_rt::session::Session::new();
+    let has_search_path_env = env
+        .iter()
+        .any(|(k, _)| k == "LEAN_PATH" || k == "LEAN_SYSROOT");
+    if !env.is_empty() {
+        session.set_env(env);
+    }
     let null = std::fs::File::open("/dev/null").map_err(|e| format!("/dev/null: {e}"))?;
     let dup = |f: &std::fs::File| f.try_clone().map(std::os::fd::OwnedFd::from);
     for (i, f) in [(0, &null), (1, &out), (2, &err)] {
@@ -259,6 +286,10 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
         });
     let run = slean_rt::init::spawn_lean_thread(Some("session"), move || {
         let ended = s.run(|| {
+            if has_search_path_env && let Err(e) = slean_rt::startup::init_session_search_path() {
+                eprintln!("error: {e}");
+                return (1, None);
+            }
             if prepare {
                 slean_lean::env::session_base::pin_imports();
                 if let Some((module, imports)) = stub {

@@ -12,8 +12,10 @@
 //! it imports), so what it saw holds while it runs, and the next import checks again: a module
 //! rebuilt, a file written or a package pack installed between two imports is seen by the second.
 //! Each directory an import reads is checked once (its identity: a file renamed into it or out of
-//! it changes it), not each file: a pack is written under another name and renamed into place,
-//! never changed in place. Under a search-path directory, a directory its parent lacks is not asked
+//! it changes it), not each file: a pack is written under another name and renamed into place, or
+//! grown in place by `fill_pack`/`fill_slot` (sections past the content id), which a read beyond
+//! the mapping catches (`Truncated`: re-stat and remap). Under a search-path directory, a directory
+//! its parent lacks is not asked
 //! of the file system at all: one listing of an installed package's `lib/lean`, holding only its
 //! package pack, answers for every module of it. A thread outside any import asks every time.
 
@@ -214,7 +216,6 @@ pub fn stamp(path: &Path) -> Option<FileIdentity> {
         ));
     }
     // (its directory's identity when it was asked, and its own)
-    static FILES: Facts<(FileIdentity, FileIdentity)> = Facts::new();
     let ask = |path: &Path| std::fs::metadata(path).ok().map(|m| identity_of(&m));
     let Some(e) = epoch() else {
         return ask(path);
@@ -227,13 +228,29 @@ pub fn stamp(path: &Path) -> Option<FileIdentity> {
         return None;
     }
     let d_identity = seen.identity?;
-    if let Some((held_d, id)) = FILES.get(path)
+    if let Some((held_d, id)) = STAMP_FILES.get(path)
         && held_d == d_identity
     {
         return Some(id);
     }
     let id = ask(path)?;
-    FILES.put(path, (d_identity, id));
+    STAMP_FILES.put(path, (d_identity, id));
+    Some(id)
+}
+
+/// Cached `(parent directory identity, file identity)` pairs for [`stamp`].
+static STAMP_FILES: Facts<(FileIdentity, FileIdentity)> = Facts::new();
+
+/// Re-stats `path` directly and refreshes [`stamp`]'s cache entry. Used when an in-place slot
+/// write (such as `lake_traces::fill_pack`) grew a pack file without changing its parent
+/// directory's identity.
+pub fn refresh_stamp(path: &Path) -> Option<FileIdentity> {
+    let id = std::fs::metadata(path).ok().map(|m| identity_of(&m))?;
+    if let Some(d) = path.parent()
+        && let Ok(dm) = std::fs::metadata(d)
+    {
+        STAMP_FILES.put(path, (identity_of(&dm), id));
+    }
     Some(id)
 }
 

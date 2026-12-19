@@ -118,6 +118,9 @@ pub struct Session {
     tasks: Mutex<usize>,
     /// The references handed to the session ([`hold`]), released when it ends.
     held: Mutex<Vec<usize>>,
+    /// spec 044 FR8: per-session environment variable overrides (`Some(v)` set, `None` unset);
+    /// variables absent here fall through to the process environment.
+    env: Mutex<HashMap<String, Option<String>>>,
     tasks_done: std::sync::Condvar,
 }
 
@@ -149,8 +152,24 @@ impl Session {
             ],
             tasks: Mutex::new(0),
             held: Mutex::new(Vec::new()),
+            env: Mutex::new(HashMap::new()),
             tasks_done: std::sync::Condvar::new(),
         })
+    }
+
+    /// spec 044 FR8: overrides environment variables for this session (seen by `IO.getEnv`,
+    /// `UV.System.osGetenv`, and children spawned with `inheritEnv = true`, without mutating the
+    /// process environment).
+    pub fn set_env(&self, vars: impl IntoIterator<Item = (String, String)>) {
+        let mut e = lock(&self.env);
+        for (k, v) in vars {
+            e.insert(k, Some(v));
+        }
+    }
+
+    /// spec 044 FR8: marks environment variable `name` as unset within this session.
+    pub fn unset_env(&self, name: impl Into<String>) {
+        lock(&self.env).insert(name.into(), None);
     }
 
     /// spec 044 FR1: waits until every task the session created is resolved or freed, as the end
@@ -592,6 +611,46 @@ fn bound_id() -> Option<u64> {
     CURRENT.with(|c| c.borrow().as_ref().map(|s| s.id))
 }
 
+/// spec 044 FR8: returns `Some(val)` when the bound session overrides environment variable `name`
+/// (`Some(Some(v))` set, `Some(None)` unset), or `None` to fall through to the process environment.
+pub fn env_var(name: &str) -> Option<Option<String>> {
+    CURRENT.with(|c| {
+        let guard = c.borrow();
+        let s = guard.as_ref()?;
+        let e = lock(&s.env);
+        e.get(name).cloned()
+    })
+}
+
+/// spec 044 FR8: writes an environment variable override into the bound session (preventing
+/// process-wide `setenv`/`unsetenv` while sessions run). Returns `true` when a session handled it.
+pub fn set_current_env(name: String, value: Option<String>) -> bool {
+    CURRENT.with(|c| {
+        let guard = c.borrow();
+        let Some(s) = guard.as_ref() else {
+            return false;
+        };
+        lock(&s.env).insert(name, value);
+        true
+    })
+}
+
+/// spec 044 FR8: returns the bound session's environment overrides for child process spawning
+/// (`IO.Process.spawn` with `inheritEnv = true`), or empty when unbound or no overrides exist.
+pub fn current_env_overrides() -> Vec<(String, Option<String>)> {
+    CURRENT.with(|c| {
+        let guard = c.borrow();
+        let Some(s) = guard.as_ref() else {
+            return Vec::new();
+        };
+        let e = lock(&s.env);
+        if e.is_empty() {
+            return Vec::new();
+        }
+        e.iter().map(|(k, v)| (k.clone(), v.clone())).collect()
+    })
+}
+
 impl<T: Default + Send + Sync + 'static> Default for SessionLocal<T> {
     fn default() -> Self {
         Self::new()
@@ -648,5 +707,51 @@ mod tests {
         let outside = crate::init::batch_elaboration();
         crate::init::set_batch_elaboration(false);
         assert_eq!((in_session, outside), (Ok(false), true));
+    }
+
+    /// spec 044 FR8: sessions read their own environment overrides through `IO.getEnv` without
+    /// mutating the process environment or interfering with concurrent sessions.
+    #[test]
+    fn sessions_read_their_own_environment() {
+        const VAR: &str = "TEST_FR8_SESSION_ENV";
+        let a = Session::new();
+        let b = Session::new();
+        a.set_env([(VAR.to_string(), "alpha".to_string())]);
+        b.set_env([(VAR.to_string(), "beta".to_string())]);
+
+        let read_env = || {
+            // SAFETY: allocates a fresh Lean string for `VAR`, passes it borrowed to
+            // `lean_io_getenv`, reads the returned `Option String` (`none` = scalar 0, `some s` =
+            // ctor 1 field 0), and releases both objects.
+            unsafe {
+                let key = crate::string::lean_mk_string_from_bytes(VAR.as_ptr().cast(), VAR.len());
+                let raw = crate::io::lean_io_getenv(key);
+                crate::lean::lean_dec(key);
+                let out = if crate::lean::lean_is_scalar(raw) {
+                    None
+                } else {
+                    let s = crate::lean::lean_ctor_get(raw, 0);
+                    let bytes = crate::lean::lean_string_bytes(s);
+                    let end = bytes.iter().position(|&c| c == 0).unwrap_or(bytes.len());
+                    Some(String::from_utf8_lossy(&bytes[..end]).into_owned())
+                };
+                crate::lean::lean_dec(raw);
+                out
+            }
+        };
+
+        assert_eq!(read_env(), None, "unbound thread sees process env");
+        assert_eq!(a.run(&read_env), Ok(Some("alpha".into())));
+        assert_eq!(b.run(&read_env), Ok(Some("beta".into())));
+        // Mutating inside session `a` affects only `a`, never `b` or the process.
+        a.run(|| {
+            assert!(set_current_env(VAR.to_string(), Some("alpha2".into())));
+            assert_eq!(read_env(), Some("alpha2".into()));
+            assert!(set_current_env(VAR.to_string(), None));
+            assert_eq!(read_env(), None);
+        })
+        .unwrap();
+        assert_eq!(b.run(&read_env), Ok(Some("beta".into())));
+        assert_eq!(read_env(), None);
     }
 }

@@ -1305,7 +1305,15 @@ pub fn lean_io_getenv(var: Borrowed<'_>) -> Owned {
     if name.contains(&0) {
         return Owned::none();
     }
-    match std::env::var_os(path_str(name).as_ref()) {
+    // spec 044 FR8: check the bound session's environment overrides first so sessions never share
+    // or mutate process-wide environment variables.
+    let key = path_str(name);
+    let found: Option<std::ffi::OsString> = match crate::session::env_var(key.as_ref()) {
+        Some(Some(v)) => Some(std::ffi::OsString::from(v)),
+        Some(None) => None,
+        None => std::env::var_os(key.as_ref()),
+    };
+    match found {
         Some(v) => {
             // spec 031 FR105: a value a lake worker's run got.
             crate::observe::value(&String::from_utf8_lossy(name), v.as_encoded_bytes());

@@ -242,3 +242,79 @@ fn an_in_memory_module_pack_is_found_and_opened_without_touching_disk() {
         let _ = std::fs::remove_dir_all(&root);
     });
 }
+
+/// spec 044 FR22, spec 017 DEC-10: `lake_traces::fill_pack` appends a `LakeTraces` section to a
+/// module's `.slean` in place without changing its parent directory's identity. A cached mmap of
+/// the pre-fill size sees the updated directory entry pointing past the old mmap; `PackMat::load`
+/// must refresh `fs_view`'s stamp and re-map the grown file rather than failing with `Truncated`.
+#[test]
+fn a_pack_grown_in_place_by_fill_pack_is_remapped() {
+    use slean_olean::image::{Image, Part};
+    use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
+    use slean_pack::adapter;
+    use slean_pack::lake_traces::{Record, Records, fill_pack, slot_section};
+
+    struct Empty;
+    impl ObjGraph for Empty {
+        type Id = usize;
+        fn node(&self, id: usize) -> slean_olean::Result<Node<'_, usize>> {
+            Ok(match id {
+                0 => Node::Ctor {
+                    tag: 0,
+                    fields: vec![Child::Obj(1); 5],
+                    scalars: &[0; 8],
+                },
+                _ => Node::Array(vec![]),
+            })
+        }
+    }
+
+    in_session(|| {
+        let root = scratch("fill_pack_remap");
+        let lib = root.join("lib");
+        std::fs::create_dir_all(&lib).unwrap();
+        let own = lib.join("FillDemo.slean");
+
+        let githash = format!("{:040x}", 7u64);
+        let olean = Compactor::new(0x1000_0000)
+            .write_part(
+                &Empty,
+                Child::Obj(0),
+                "4.36.0",
+                &githash,
+                slean_olean::header::FLAG_GMP,
+                2,
+            )
+            .unwrap();
+        let img = Image::from_parts(vec![
+            Part::from_vec(PathBuf::from("FillDemo.olean"), olean).unwrap(),
+        ])
+        .unwrap();
+        let bytes = adapter::module_pack("FillDemo", &img, None, vec![slot_section()]).unwrap();
+        std::fs::write(&own, &bytes).unwrap();
+
+        // First import caches `fs_view::stamp(&own)` and `pack_read::MAPS[&own]` at the shorter size.
+        begin_import_in(vec![lib.clone()]);
+        let first = slean_lean::env::pack_read::PackMat::load(&own).expect("load before fill_pack");
+        assert!(first.has_part(0, 0));
+        drop(first);
+
+        // Append `LakeTraces` in place (`lib`'s directory identity does NOT change).
+        let mut recs = Records::default();
+        recs.insert(
+            "FillDemo.c.o.export.trace".to_string(),
+            Record {
+                data: vec![b'x'; 512],
+                mtime: (1_700_000_000, 0),
+            },
+        );
+        fill_pack(&own, &recs).expect("in-place fill_pack");
+
+        // Next import in the same process must detect `Truncated`, refresh stamp, and re-map.
+        begin_import_in(vec![lib.clone()]);
+        let second =
+            slean_lean::env::pack_read::PackMat::load(&own).expect("reload after fill_pack");
+        assert!(second.has_part(0, 0));
+        let _ = std::fs::remove_dir_all(&root);
+    });
+}

@@ -498,6 +498,16 @@ unsafe fn spawn(
         let mut argv: Vec<*const c_char> = argv_c.iter().map(|s| s.as_ptr()).collect();
         argv.push(core::ptr::null());
         let mut env_c = Vec::new();
+        // spec 044 FR8: a child inheriting the environment sees the bound session's env overrides
+        // before any explicit `SpawnArgs.env` entries.
+        if inherit_env {
+            for (k, v) in crate::session::current_env_overrides() {
+                if let Ok(kc) = CString::new(k) {
+                    let vc = v.and_then(|s| CString::new(s).ok());
+                    env_c.push((kc, vc));
+                }
+            }
+        }
         for i in 0..lean_array_size(env) {
             let pair = lean_array_get_core(env, i);
             let (k, v) = (lean_ctor_get(pair, 0), lean_ctor_get(pair, 1));
@@ -632,6 +642,18 @@ unsafe fn spawn(
         }
         if !inherit_env {
             c.env_clear();
+        } else {
+            // spec 044 FR8: inherit the bound session's environment overrides.
+            for (k, v) in crate::session::current_env_overrides() {
+                match v {
+                    Some(v) => {
+                        c.env(k, v);
+                    }
+                    None => {
+                        c.env_remove(k);
+                    }
+                }
+            }
         }
         for i in 0..lean_array_size(env) {
             let pair = lean_array_get_core(env, i);

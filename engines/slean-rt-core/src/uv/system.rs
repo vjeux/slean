@@ -189,6 +189,14 @@ pub fn lean_uv_os_getenv(name: Borrowed<'_>) -> Owned {
     let Some(n) = name.c_str() else {
         return Owned::io_ok(Owned::none());
     };
+    if let Ok(s) = n.to_str()
+        && let Some(ov) = crate::session::env_var(s)
+    {
+        return match ov {
+            Some(v) => Owned::io_ok(Owned::some(Owned::string(v.as_bytes()))),
+            None => Owned::io_ok(Owned::none()),
+        };
+    }
     match sys::getenv(n) {
         Ok(v) => Owned::io_ok(Owned::some(Owned::string(&v))),
         Err(e) if e == UV_ENOENT => Owned::io_ok(Owned::none()),
@@ -205,6 +213,11 @@ pub fn lean_uv_os_setenv(name: Borrowed<'_>, value: Borrowed<'_>) -> Owned {
     let Some(v) = value.c_str() else {
         return Owned::io_embedded_nul(value);
     };
+    if let (Ok(ns), Ok(vs)) = (n.to_str(), v.to_str())
+        && crate::session::set_current_env(ns.to_owned(), Some(vs.to_owned()))
+    {
+        return Owned::io_unit();
+    }
     ok_unit(sys::setenv(n, v))
 }
 
@@ -212,7 +225,14 @@ pub fn lean_uv_os_setenv(name: Borrowed<'_>, value: Borrowed<'_>) -> Owned {
 #[abi(frame)]
 pub fn lean_uv_os_unsetenv(name: Borrowed<'_>) -> Owned {
     match name.c_str() {
-        Some(n) => ok_unit(sys::unsetenv(n)),
+        Some(n) => {
+            if let Ok(ns) = n.to_str()
+                && crate::session::set_current_env(ns.to_owned(), None)
+            {
+                return Owned::io_unit();
+            }
+            ok_unit(sys::unsetenv(n))
+        }
         None => Owned::io_embedded_nul(name),
     }
 }

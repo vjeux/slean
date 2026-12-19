@@ -427,6 +427,21 @@ pub fn init_fork_server() -> Result<(), String> {
     }
 }
 
+/// spec 044 FR8: initializes the bound session's `Lean.searchPathRef` from its own `LEAN_PATH` /
+/// `LEAN_SYSROOT` overrides (after `Session::set_env` and before `run_shell`).
+pub fn init_session_search_path() -> Result<(), String> {
+    // SAFETY: `Lean.searchPathRef` is a global cell; calling `lean_init_search_path` while a
+    // session is bound updates only that session's copy of `Lean.searchPathRef`.
+    unsafe {
+        let r = lean_init_search_path();
+        if !lean_io_result_is_ok(r) {
+            return Err(io_error_message(r));
+        }
+        lean_dec(r);
+        Ok(())
+    }
+}
+
 /// Whether [`init_fork_server`] succeeded in this process.
 static SET_UP: AtomicBool = AtomicBool::new(false);
 
