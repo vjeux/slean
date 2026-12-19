@@ -453,9 +453,9 @@ pub fn compile_lean_module(
         });
         let incr = incr_snapshot_dir(&s(&lean), &s(&lean_file), text.as_str(), rebuilt);
         // The foreground build only loads (the save, about 40% of a module's elaboration, runs
-        // in the background after it, `refresh_incr_snapshot`).
+        // in the background after it, `refresh_incr_snapshot`), the current slot even while a
+        // background save runs: that one writes the other slot.
         if let Some(dir) = &incr
-            && !refresh_running(dir)
             && let Some(snap) = current_incr_snapshot(dir)
         {
             args.push(format!("--incr-load={}", snap.display()));
@@ -620,8 +620,8 @@ fn refresh_running(dir: &std::path::Path) -> bool {
 /// spec 043 FR8: starts, detached, a `lean` that elaborates the module's text as it is now and
 /// saves its snapshot into the slot `current` does not name, then names that slot current
 /// (`SLEAN_INTERNAL_INCR_PUBLISH`): the next build loads a snapshot of the last text built, never
-/// one being written. None while the last one still runs (its snapshot is of an older text, which
-/// the next build's edit is computed against).
+/// one being written. None while the last one still runs (it writes that slot; its snapshot is of
+/// an older text, which the next build's edit is computed against).
 fn refresh_incr_snapshot(
     dir: &std::path::Path,
     lean: &str,
