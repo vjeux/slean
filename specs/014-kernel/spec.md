@@ -79,6 +79,7 @@ Lean's kernel; heartbeat counts and timeout boundaries are not held to stock Lea
 - **FR48 — A small check starts no thread it does not need.** `slean check` (and `slean-kcheck`) MUST read an export on one thread for each MiB of the file, up to its kernel threads. A check of fewer than 64 declarations MUST start its workers past the first only once the first has checked for 3 ms without finishing them, and MUST find the constants of every term on the checking thread; a check of more starts every worker at once. Its report says how many workers checked (`CheckReport::workers`). (Most of the Lean Kernel Arena's tests are exports of fewer than 64 declarations: at `-j 4`, starting 26 threads and four workers' tables took longer than checking them.)
 - **FR49 — A sparse product is summed over its nonzero digits.** The kernel's `Nat.mul` of literals MUST compute the product of a number with at most one digit in eight not zero by one of at most 32 64-bit digits over the long number's nonzero digits alone; and a successor or predecessor of a big literal MUST make its value once, from the literal's. (The Lean Kernel Arena's `perf/gf3-matrix-product` multiplies 9,519-digit numbers with about 200 nonzero digits by 13-digit ones, over 9,000 times: num-bigint multiplied the short number into every digit, two thirds of the check's instructions.)
 - **FR50 — A constructor's fields are opened once each.** Generating an inductive block's recursors (Lean's `add_inductive_fn`), the fields of a constructor MUST be opened with each field's domain instantiated with the parameters and fields before it and the constructor's result type once at the end, not the rest of the constructor's type at every field, and which fields are recursive MUST be found once per constructor for the recursors' infos and rules both: the terms are Lean's. (A constructor of `n` fields rebuilt its type `n` times, and brought every field's type to weak head normal form twice: on the arena's Mathlib export the block checker spent 6 G instructions there.)
+- **FR51 — Small blocks come from slean-rt's heap.** On Linux the plain build's global allocator (`HugePageAlloc`: slean-kcheck, and `slean` without a Lean runtime linked) MUST take the blocks of up to 32 KB from slean-rt's heap and the larger ones from the C library, asking for transparent huge pages on every block of at least 4 MB. (The C library's `malloc`, `free` and `realloc` were 1.5% of the arena's Mathlib check's instructions.)
 
 
 ## Verification plan
@@ -132,6 +133,7 @@ Lean's kernel; heartbeat counts and timeout boundaries are not held to stock Lea
 | FR48 | `a_check_of_few_declarations_starts_its_other_workers_only_if_it_takes_time` (tests/nbe_threads.rs) | integration |
 | FR49 | `a_sparse_product_is_the_product` (slean-kernel nbe/whnf.rs) | unit |
 | FR50 | `constructors_of_many_fields_get_lean_s_recursors` (tests/nbe_inductive.rs) | integration |
+| FR51 | `a_check_through_the_global_allocator_accepts` (tests/alloc.rs) | integration |
 
 ## Decision log
 
