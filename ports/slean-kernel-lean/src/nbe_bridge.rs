@@ -607,7 +607,20 @@ impl KvTable {
             (objs.len() - 1) as u64
         })
     }
+
+    /// The metadata object stored at `slot`, if any.
+    fn get(&self, slot: u64) -> Option<Obj> {
+        if slot & LOCAL_KV != 0 {
+            return None;
+        }
+        self.objs.get(slot as usize).map(|o| o.get().clone())
+    }
 }
+
+/// Shared handle to a store's [`KvTable`] so Meta queries (`with_meta_checker` /
+/// `with_persistent_meta_checker`) can resolve loaded-constant metadata markers without
+/// holding a mutable borrow on [`Known`].
+type SharedKvTable = std::sync::Arc<std::sync::Mutex<KvTable>>;
 
 /// The bit of the markers of a check's own metadata objects ([`Dec::mdatas`]): the others are
 /// [`KvTable`]'s.
@@ -765,7 +778,7 @@ struct Dec<'s, B: TermsMut> {
     mdatas: Option<(Vec<Obj>, FxHashMap<usize, u64>)>,
     /// The store's and the loaded constants' metadata objects ([`KvTable`]): their terms' metadata
     /// gets markers there, for the terms the fast kernel gives back.
-    kvt: Option<&'s std::cell::RefCell<KvTable>>,
+    kvt: Option<&'s SharedKvTable>,
     /// [`ANONYMOUS_STAND_IN`]'s id, once asked for ([`Dec::stand_in`]).
     stand_in: Option<NameId>,
     /// The memo of the store a scratch decoding's overlay is over ([`Known::memo`], read only):
@@ -1086,7 +1099,7 @@ impl<'s, B: TermsMut> Dec<'s, B> {
                     let m = self.b.intern_mdata(kv_marker(LOCAL_KV | slot));
                     ExprView::MData(m, k[0])
                 } else if let Some(t) = self.kvt {
-                    let slot = t.borrow_mut().slot(kv);
+                    let slot = t.lock().unwrap_or_else(|e| e.into_inner()).slot(kv);
                     let m = self.b.intern_mdata(kv_marker(slot));
                     ExprView::MData(m, k[0])
                 } else {
@@ -1394,7 +1407,7 @@ struct Loader<'e> {
     /// Their constants (name, constant), for the store after the check.
     asked: std::cell::RefCell<Vec<(Obj, Obj)>>,
     /// The metadata objects of the loaded constants' terms ([`Known::kvt`]).
-    kvt: &'e std::cell::RefCell<KvTable>,
+    kvt: &'e SharedKvTable,
     /// The store's memo ([`Known::memo`], [`Dec::base`]).
     memo: &'e Memo,
     /// Where a constant the kernel environment lacks is looked up next (a Meta context's
@@ -1423,7 +1436,7 @@ impl<'e> Loader<'e> {
         serials: &'e FxHashMap<NameId, u64>,
         objs: &'e FxHashMap<NameId, SharedObj>,
         names: &'e std::cell::RefCell<FxHashMap<NameId, SharedObj>>,
-        kvt: &'e std::cell::RefCell<KvTable>,
+        kvt: &'e SharedKvTable,
         memo: &'e Memo,
     ) -> Loader<'e> {
         Loader {
@@ -1662,7 +1675,7 @@ struct Known {
     imports: Option<SharedObj>,
     /// The metadata objects of the store's and the loaded constants' terms, for the terms the fast
     /// kernel gives back ([`KvTable`]).
-    kvt: std::cell::RefCell<KvTable>,
+    kvt: SharedKvTable,
 }
 
 /// How many times regions were freed (`Environment.freeRegions`, slean-lean's `env::free_regions`
@@ -1690,7 +1703,9 @@ impl Drop for Known {
             std::mem::forget(std::mem::take(&mut self.values_next));
             std::mem::forget(std::mem::take(self.names.get_mut()));
             std::mem::forget(self.imports.take());
-            std::mem::forget(self.kvt.take());
+            std::mem::forget(std::mem::take(
+                &mut *self.kvt.lock().unwrap_or_else(|e| e.into_inner()),
+            ));
         }
     }
 }
@@ -2053,14 +2068,13 @@ fn decode(
     known: &mut Known,
 ) -> Result<FxHashSet<NameId>, Verdict> {
     let mut b = store.builder();
-    let kvt = std::cell::RefCell::new(known.kvt.take());
+    let kvt = known.kvt.clone();
     let mut dec = Dec::new(&mut b, std::mem::take(&mut known.memo), known.theorems);
     dec.values = false;
     dec.kvt = Some(&kvt);
     let r = decode_with(env, d, &mut dec, known);
     known.memo = std::mem::take(&mut dec.m);
     drop(dec);
-    known.kvt = kvt;
     // The builder reserved blocks of ids (up to 1,024 expressions): what this check did not use
     // goes back, so that the frozen store keeps no zeroed slots for it.
     b.give_back();
@@ -2486,7 +2500,7 @@ struct Enc<'t, T: Terms> {
     /// The metadata objects of the decoded terms, by the markers [`Dec::mdatas`] gave them.
     mdatas: Vec<Obj>,
     /// The store's and the loaded constants' metadata objects ([`KvTable`]).
-    kvt: Option<&'t std::cell::RefCell<KvTable>>,
+    kvt: Option<&'t SharedKvTable>,
 }
 
 impl<'t, T: Terms> Enc<'t, T> {
@@ -2665,7 +2679,10 @@ impl<'t, T: Terms> Enc<'t, T> {
                         let kv = if k & LOCAL_KV != 0 {
                             self.mdatas.get((k & !LOCAL_KV) as usize)?.clone()
                         } else {
-                            self.kvt?.borrow().objs.get(*k as usize)?.get().clone()
+                            self.kvt?
+                                .lock()
+                                .unwrap_or_else(|e| e.into_inner())
+                                .get(*k)?
                         };
                         Expr::mdata(lean_obj::Value::from_obj(kv), get(&self.exprs, x)?)
                     }
@@ -2791,6 +2808,7 @@ pub fn with_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
         let room =
             crate::interrupt::stack_available().saturating_sub(slean_kernel::limits::STACK_MARGIN);
         chk.set_stack_room(room);
+        let _kvt_guard = MetaKvtGuard::enter(known.kvt.clone());
         f(&mut chk)
     })
 }
@@ -2869,7 +2887,9 @@ pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
         let room =
             crate::interrupt::stack_available().saturating_sub(slean_kernel::limits::STACK_MARGIN);
         chk.set_stack_room(room);
+        let _kvt_guard = MetaKvtGuard::enter(known.kvt.clone());
         let r = f(&mut chk, kept);
+        drop(_kvt_guard);
         let (st, seed) = chk.into_local();
         arena.parts = Some((st.into_parts(), seed));
         arena.store = (known.id, known.thaws);
@@ -3409,14 +3429,13 @@ fn decode_query(
     known: &mut Known,
 ) -> Result<FxHashSet<NameId>, Verdict> {
     let mut b = store.builder();
-    let kvt = std::cell::RefCell::new(known.kvt.take());
+    let kvt = known.kvt.clone();
     let mut dec = Dec::new(&mut b, std::mem::take(&mut known.memo), known.theorems);
     dec.values = false;
     dec.kvt = Some(&kvt);
     let r = bring_base(env, &mut dec, known, FxHashSet::default());
     known.memo = std::mem::take(&mut dec.m);
     drop(dec);
-    known.kvt = kvt;
     b.give_back();
     r
 }
@@ -3470,11 +3489,7 @@ fn encode_rejection<T: Terms>(
     t: &T,
     msg: &str,
     rej: &slean_kernel::error::Rejection,
-    (by_id, kvs, kvt): (
-        FxHashMap<ExprId, Expr>,
-        Vec<Obj>,
-        &std::cell::RefCell<KvTable>,
-    ),
+    (by_id, kvs, kvt): (FxHashMap<ExprId, Expr>, Vec<Obj>, &SharedKvTable),
     base: Option<(&Obj, FxHashMap<u32, Expr>)>,
 ) -> Option<Box<crate::exception::KernelError>> {
     use crate::exception::KernelError as K;
@@ -3763,6 +3778,26 @@ mod tests {
             "an emptied overlay drops them"
         );
     }
+
+    /// spec 027 FR20: `meta_kv_obj` resolves loaded-constant metadata markers
+    /// `[(NameId::ANONYMOUS, Nat(slot))]` from the active Meta store's `KvTable` and rejects
+    /// local-only or out-of-range slots.
+    #[test]
+    fn meta_kv_obj_resolves_loaded_constant_mdata_slots() {
+        assert!(meta_kv_obj(0).is_none(), "inactive outside meta checker");
+        let kvt: SharedKvTable = Default::default();
+        let kv0 = Obj::boxed(11);
+        let kv1 = Obj::boxed(29);
+        let slot0 = kvt.lock().unwrap().slot(&kv0);
+        let slot1 = kvt.lock().unwrap().slot(&kv1);
+        let _guard = MetaKvtGuard::enter(kvt);
+        assert_eq!(meta_kv_obj(slot0).unwrap().addr(), kv0.addr());
+        assert_eq!(meta_kv_obj(slot1).unwrap().addr(), kv1.addr());
+        assert!(meta_kv_obj(LOCAL_KV | slot0).is_none());
+        assert!(meta_kv_obj(999).is_none());
+        drop(_guard);
+        assert!(meta_kv_obj(slot0).is_none(), "restored on guard drop");
+    }
 }
 
 thread_local! {
@@ -3770,6 +3805,40 @@ thread_local! {
     /// objects they were decoded from.
     static META_LOCALS: std::cell::RefCell<Vec<(NameId, Obj)>> =
         const { std::cell::RefCell::new(Vec::new()) };
+    /// The active Meta checker store's [`KvTable`], set while [`with_meta_checker`] or
+    /// [`with_persistent_meta_checker`] runs on this thread.
+    static ACTIVE_META_KVT: std::cell::RefCell<Option<SharedKvTable>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+struct MetaKvtGuard(Option<SharedKvTable>);
+
+impl MetaKvtGuard {
+    fn enter(kvt: SharedKvTable) -> Self {
+        let prev = ACTIVE_META_KVT.with(|c| c.borrow_mut().replace(kvt));
+        Self(prev)
+    }
+}
+
+impl Drop for MetaKvtGuard {
+    fn drop(&mut self) {
+        ACTIVE_META_KVT.with(|c| *c.borrow_mut() = self.0.take());
+    }
+}
+
+/// Looks up the original Lean `KVMap` object recorded in the active Meta store's [`KvTable`] for a
+/// loaded constant's `[(NameId::ANONYMOUS, Nat(slot))]` marker (`with_meta_checker` /
+/// `with_persistent_meta_checker`). Returns `None` outside a Meta checker call or for local/unknown
+/// slots.
+pub fn meta_kv_obj(slot: u64) -> Option<Obj> {
+    if slot & LOCAL_KV != 0 {
+        return None;
+    }
+    ACTIVE_META_KVT.with(|c| {
+        let guard = c.borrow();
+        let kvt = guard.as_ref()?;
+        kvt.lock().unwrap_or_else(|e| e.into_inner()).get(slot)
+    })
 }
 
 /// The constants [`take_meta_locals`] gives are named by the overlay's ids: a check on an emptied

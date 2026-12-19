@@ -292,7 +292,7 @@ fn check_assignment_quick_walk<C: ArenaCtx>(
             }
             ExprView::MVar(_) => {
                 let mctx = chk.ctx.mctx();
-                if mctx.value(y).is_some() || y == mvar {
+                if mctx.value(y).is_some() || y == mvar || mctx.is_delayed_assigned(y) {
                     return false;
                 }
                 let Some(d) = mctx.decl(y) else {
@@ -480,10 +480,18 @@ fn check_mvar<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, m: ExprI
     if let Some(v) = chk.ctx.mctx().value(m) {
         return check(chk, cc, v);
     }
+    if chk.ctx.mctx().decl(m).is_none() {
+        C::decode_mvar(chk, m);
+    }
     let Some(d) = chk.ctx.mctx().decl(m).cloned() else {
         return decline("checkAssignment: a metavariable the question did not decode");
     };
     if cc.has_ctx_locals {
+        return Ok(Err(CheckFail::Failure));
+    }
+    if let Some(da) = chk.ctx.mctx().delayed(m).cloned()
+        && !occurs_check(chk, cc.mvar, da.pending)
+    {
         return Ok(Err(CheckFail::Failure));
     }
     let target = chk.ctx.mctx().decls()[cc.idx].lctx.clone();
@@ -559,7 +567,9 @@ fn check_app<C: ArenaCtx>(chk: &mut Checker<'_, C>, cc: &mut CheckCtx, e: ExprId
         if !out_of_scope {
             return Ok(Ok(chk.st.mk_apps(f2, &args2)));
         }
-        if !matches!(chk.st.expr_view(f2), ExprView::MVar(_)) {
+        if !matches!(chk.st.expr_view(f2), ExprView::MVar(_))
+            || chk.ctx.mctx().is_delayed_assigned(f2)
+        {
             return Ok(Err(CheckFail::OutOfScope));
         }
         // `?f := fun _ … _ => ?n`, `?n` a fresh metavariable in `?mvar`'s context.
@@ -599,6 +609,9 @@ fn assign_to_const_fun<C: ArenaCtx>(
     n: usize,
     new_mvar: ExprId,
 ) -> R<bool> {
+    if chk.ctx.mctx().decl_index(mvar).is_none() {
+        C::decode_mvar(chk, mvar);
+    }
     let Some(idx) = chk.ctx.mctx().decl_index(mvar) else {
         return decline("assignToConstFun: a metavariable the question did not decode");
     };
@@ -637,28 +650,15 @@ fn mk_lambda_fvars_with_let_deps<C: ArenaCtx>(
         }
         decls.push(d);
     }
-    // `elimMVarDeps xs v`: the assigned metavariables instantiated; one whose local context has
-    // one of `xs` would be replaced by a new one abstracting them (declined).
-    let v = crate::elim_inst(chk, v);
-    let foreign = lctx_codes(chk, xs);
-    if !foreign.is_empty() {
-        for m in mvars_of(chk, v) {
-            let mctx = chk.ctx.mctx();
-            if mctx.value(m).is_none()
-                && mctx
-                    .decl(m)
-                    .is_some_and(|d| d.lctx.iter().any(|k| foreign.contains(k)))
-            {
-                return decline("mkLambdaFVars: elimMVarDeps would make a metavariable");
-            }
-        }
-    }
+    // `elimMVarDeps xs v`: instantiate assigned mvars and eliminate any unassigned mvar whose
+    // local context overlaps `xs` (MetavarContext.lean's `MkBinding.elimMVar`).
+    let v = elim_mvar_deps(chk, xs, v)?;
     let mut e = chk.abstract_fvars(v, xs);
     for i in (0..xs.len()).rev() {
         let d = &decls[i];
         let ty = head_beta(chk, d.ty);
         // `abstractRange xs i type` runs `elimMVarDeps` on the binder type too.
-        let ty = crate::elim_inst(chk, ty);
+        let ty = elim_mvar_deps(chk, &xs[..i], ty)?;
         let ty = chk.abstract_fvars(ty, &xs[..i]);
         // `mkLambda'`: `fun x => f x` with `x` not in `f` is `f`.
         if let ExprView::App(f, a) = chk.st.expr_view(e)
@@ -671,6 +671,117 @@ fn mk_lambda_fvars_with_let_deps<C: ArenaCtx>(
         e = chk.st.mk_lam(d.name, ty, e, d.bi);
     }
     Ok(e)
+}
+
+/// `MetavarContext.elimMVarDeps xs e` (Lean/MetavarContext.lean): replaces any unassigned
+/// metavariable `?m` in `e` whose local context overlaps `xs` by `?m_new toRevert`, assigning
+/// `?m := ?m_new toRevert` where `?m_new` lives in `?m`'s local context minus `toRevert`.
+fn elim_mvar_deps<C: ArenaCtx>(chk: &mut Checker<'_, C>, xs: &[ExprId], e: ExprId) -> R<ExprId> {
+    let e = crate::elim_inst(chk, e);
+    if xs.is_empty() || !chk.st.expr(e).has_expr_mvar() {
+        return Ok(e);
+    }
+    let foreign = lctx_codes(chk, xs);
+    if foreign.is_empty() {
+        return Ok(e);
+    }
+    let mut changed = false;
+    for m in mvars_of(chk, e) {
+        if chk.ctx.mctx().value(m).is_some() {
+            continue;
+        }
+        let Some(d) = chk.ctx.mctx().decl(m).cloned() else {
+            continue;
+        };
+        if !d.lctx.iter().any(|k| foreign.contains(k)) {
+            continue;
+        }
+        if d.kind == crate::MVarKind::SyntheticOpaque || chk.ctx.mctx().is_delayed_assigned(m) {
+            return decline("mkLambdaFVars: elimMVarDeps on syntheticOpaque/delayed metavariable");
+        }
+        // `getInScope` + `collectForwardDeps` over `d.lctx`.
+        let mut to_revert: Vec<u32> = Vec::new();
+        for &k in d.lctx.iter() {
+            if foreign.contains(&k) {
+                to_revert.push(k);
+            } else if !to_revert.is_empty() {
+                let x = of_lctx_code(chk, k);
+                if local_decl_depends_on(chk, x, &to_revert) {
+                    to_revert.push(k);
+                }
+            }
+        }
+        if to_revert.is_empty() {
+            continue;
+        }
+        let revert_fvars: Vec<ExprId> = to_revert.iter().map(|&k| of_lctx_code(chk, k)).collect();
+        let mut revert_decls = Vec::with_capacity(revert_fvars.len());
+        for &x in &revert_fvars {
+            let Some(ld) = chk.local_decl(x) else {
+                return decline("mkLambdaFVars: elimMVarDeps unknown local decl");
+            };
+            revert_decls.push(ld);
+        }
+        let new_lctx: std::rc::Rc<[u32]> = d
+            .lctx
+            .iter()
+            .copied()
+            .filter(|k| !to_revert.contains(k))
+            .collect();
+        let new_kind = if !crate::is_assignable(chk, m) {
+            crate::MVarKind::SyntheticOpaque
+        } else {
+            d.kind
+        };
+        // `mkAuxMVarType` (`usedLetOnly := true`, `MetavarContext.lean:1150-1243`).
+        let body = elim_mvar_deps(chk, &revert_fvars, d.ty)?;
+        let mut new_ty = chk.abstract_fvars(body, &revert_fvars);
+        let mut non_let_args: Vec<ExprId> = Vec::new();
+        for i in (0..revert_fvars.len()).rev() {
+            let ld = &revert_decls[i];
+            match ld.value {
+                Some(val) => {
+                    if has_loose_bvar(chk, new_ty, 0) {
+                        let ty = head_beta(chk, ld.ty);
+                        let ty = elim_mvar_deps(chk, &revert_fvars[..i], ty)?;
+                        let ty = chk.abstract_fvars(ty, &revert_fvars[..i]);
+                        let val = elim_mvar_deps(chk, &revert_fvars[..i], val)?;
+                        let val = chk.abstract_fvars(val, &revert_fvars[..i]);
+                        new_ty = chk.st.mk_let(ld.name, ty, val, new_ty, false);
+                    } else {
+                        new_ty = lower_loose_bvars(chk, new_ty);
+                    }
+                }
+                None => {
+                    let ty = head_beta(chk, ld.ty);
+                    let ty = elim_mvar_deps(chk, &revert_fvars[..i], ty)?;
+                    let ty = chk.abstract_fvars(ty, &revert_fvars[..i]);
+                    new_ty = chk.st.mk_pi(ld.name, ty, new_ty, ld.bi);
+                }
+            }
+        }
+        for (i, &x) in revert_fvars.iter().enumerate() {
+            if revert_decls[i].value.is_none() {
+                non_let_args.push(x);
+            }
+        }
+        let num_scope_args = d.num_scope_args + non_let_args.len() as u32;
+        let new_mvar = chk.ctx.mctx_mut().mk_fresh_expr_mvar_in(
+            &mut chk.st,
+            new_ty,
+            new_kind,
+            new_lctx,
+            num_scope_args,
+        );
+        let result = chk.st.mk_apps(new_mvar, &non_let_args);
+        chk.ctx.mctx_mut().assign(m, result);
+        changed = true;
+    }
+    if changed {
+        Ok(crate::elim_inst(chk, e))
+    } else {
+        Ok(e)
+    }
 }
 
 /// `e.headBeta`
@@ -772,10 +883,18 @@ fn spine_mvars_admissible<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> R
         return Ok(true);
     }
     match chk.st.expr_view(e) {
-        ExprView::MVar(_) => match chk.ctx.mctx().decl(e) {
-            Some(d) => Ok(d.instance_typed || !crate::is_assignable(chk, e)),
-            None => decline("spineMVarsAdmissible: an unknown metavariable"),
-        },
+        ExprView::MVar(_) => {
+            if let Some(da) = chk.ctx.mctx().delayed(e).cloned() {
+                return spine_mvars_admissible(chk, da.pending);
+            }
+            if chk.ctx.mctx().decl(e).is_none() {
+                C::decode_mvar(chk, e);
+            }
+            match chk.ctx.mctx().decl(e) {
+                Some(d) => Ok(d.instance_typed || !crate::is_assignable(chk, e)),
+                None => decline("spineMVarsAdmissible: an unknown metavariable"),
+            }
+        }
         ExprView::App(f, _) => spine_mvars_admissible(chk, f),
         ExprView::Lam(_, _, b, _) => spine_mvars_admissible(chk, b),
         ExprView::Let(_, _, v, b, _) => {
@@ -1027,6 +1146,9 @@ pub(crate) fn process_assignment<C: ArenaCtx>(
 ) -> R<bool> {
     let mut args = Vec::new();
     let mvar = chk.st.app_spine(mvar_app, &mut args);
+    if chk.ctx.mctx().decl_index(mvar).is_none() {
+        C::decode_mvar(chk, mvar);
+    }
     let Some(idx) = chk.ctx.mctx().decl_index(mvar) else {
         return decline("processAssignment: a metavariable the question did not decode");
     };

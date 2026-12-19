@@ -150,12 +150,21 @@ pub struct Rewritten {
 /// What a native `true` writes into Meta's state: the metavariables the engine made (at the
 /// question's local context: type, kind, scope arguments), its universe metavariables, its
 /// assignments in order, and its name generator's index.
+/// How a metavariable created by the native engine gets its Lean `LocalContext` in `apply_write_back`.
+enum LctxPlan {
+    /// Identical to the question's `m.lctx()` and `m.local_instances()`.
+    Base,
+    /// Subset of `m.lctx()`: erase each listed `FVarId` and filter `m.local_instances()` to remain.
+    Subset(Vec<lean_types::lean::expr::FVarId>),
+}
+
 struct WriteBack {
     mvars: Vec<(
         lean_types::lean::expr::MVarId,
         Expr,
         lean_types::lean::metavar_context::MetavarKind,
         u32,
+        LctxPlan,
     )>,
     lmvars: Vec<lean_types::lean::level::LevelMVarId>,
     assigned: Vec<(lean_types::lean::expr::MVarId, Expr)>,
@@ -1139,9 +1148,11 @@ impl ReduceCtx for MetaCtx {
     }
 
     fn stuck_mvar(&mut self, m: ExprId) -> slean_kernel::R<()> {
-        // Meta's `whnfCore` may expand a delayed-assigned metavariable (`whnfDelayedAssigned?`),
-        // which the question declares nothing for ([`Dec::register_mvar`]).
-        if self.delayed_mvars.contains(&m) {
+        // Meta's `whnfCore` calls `whnfDelayedAssigned?`, which only expands `m` when its
+        // pending metavariable has already been assigned.
+        if let Some(d) = self.arena.delayed(m)
+            && self.arena.value(d.pending).is_some()
+        {
             return slean_meta_arena::decline(
                 "whnfDelayedAssigned?: a delayed-assigned metavariable",
             );
@@ -2791,7 +2802,7 @@ pub fn is_def_eq(
                 synth_shadow::LeanTiers::flush_kept(m)?;
                 meta_tiers::MetaTiers::flush_kept(m);
                 match wb {
-                    Some(wb) => apply_write_back(m, wb),
+                    Some(wb) => apply_write_back(m, Some((&t, &s)), wb),
                     None => advance_ngen(m, NATIVE_NGEN.with(|c| c.get())),
                 }
                 return Ok(b);
@@ -2946,7 +2957,7 @@ pub fn rewrite(
     synth_shadow::LeanTiers::flush_kept(m)?;
     meta_tiers::MetaTiers::flush_kept(m);
     let (wb, r) = *r;
-    apply_write_back(m, wb);
+    apply_write_back(m, None, wb);
     // `mkFreshExprMVar d kind n`: each metavariable named by its binder.
     for (mv, n) in r.mvars.iter().zip(&r.binder_names) {
         if let ExprView::Mvar { mvar_id } = mv.view()
@@ -3262,7 +3273,7 @@ pub(crate) fn run_arena_elab(
         synth_shadow::record_search_deps(m.inner_mut(), reads)?;
         synth_shadow::LeanTiers::flush_kept(m)?;
         meta_tiers::MetaTiers::flush_kept(m);
-        apply_write_back(m, wb);
+        apply_write_back(m, None, wb);
         Ok(Some((expr, infos)))
     } else {
         Ok(None)
@@ -3315,19 +3326,40 @@ fn obj_only(m: &MetaM<'_>) -> bool {
 /// A native `true`'s effects in Meta's state: the engine's metavariables declared (at the
 /// question's local context and local instances), its universe metavariables declared, its
 /// assignments made, Meta's name generator moved past the engine's names.
-fn apply_write_back(m: &mut MetaM<'_>, wb: WriteBack) {
+fn apply_write_back(m: &mut MetaM<'_>, def_eq_pair: Option<(&Expr, &Expr)>, wb: WriteBack) {
     use crate::meta::basic::MetaOps as _;
     let lctx = m.lctx().clone();
     let insts = m.local_instances().clone();
-    for (id, ty, kind, nsa) in wb.mvars {
-        let (lctx, insts) = (lctx.clone(), insts.clone());
+    for (id, ty, kind, nsa, lctx_plan) in wb.mvars {
+        let (mlctx, minst) = match lctx_plan {
+            LctxPlan::Base => (lctx.clone(), insts.clone()),
+            LctxPlan::Subset(erased) => {
+                use lean_types::lean::expr::ExprView;
+                use lean_types::lean::metavar_context::LocalInstanceApi as _;
+                let mut ml = lctx.clone();
+                for fv in &erased {
+                    ml = crate::data::vocab::local_context::erase(ml, fv);
+                }
+                let kept: Vec<_> = insts
+                    .iter()
+                    .filter(|li| match li.fvar().view() {
+                        ExprView::Fvar { fvar_id } => {
+                            crate::data::vocab::local_context::contains(&ml, fvar_id)
+                        }
+                        _ => true,
+                    })
+                    .cloned()
+                    .collect();
+                (ml, lean_obj::LArray::from_vec(kept))
+            }
+        };
         m.modify_mctx(|mctx| {
             crate::data::vocab::metavar_context::add_expr_mvar_decl(
                 mctx,
                 id,
                 Name::anonymous(),
-                lctx,
-                insts,
+                mlctx,
+                minst,
                 ty,
                 kind,
                 lean_obj::Nat::small(nsa as usize),
@@ -3359,11 +3391,20 @@ fn apply_write_back(m: &mut MetaM<'_>, wb: WriteBack) {
     if !wb.postponed.is_empty() {
         use crate::core::rt::core_m::CoreOps as _;
         use lean_types::lean::meta::basic::{
-            ContextApi as _, PostponedEntry, PostponedEntryApi as _, StateApi as _,
+            DefEqContext, DefEqContextApi as _, PostponedEntry, PostponedEntryApi as _,
+            StateApi as _,
         };
         use slean_rt::containers::PersistentArrayExt as _;
         let r = m.inner().ref_();
-        let ctx_q = m.context().def_eq_ctx_q().clone();
+        let ctx_q = match def_eq_pair {
+            Some((lhs_e, rhs_e)) => lean_types::Option::some(DefEqContext::mk(
+                lhs_e.clone(),
+                rhs_e.clone(),
+                lctx.clone(),
+                insts.clone(),
+            )),
+            None => m.context().def_eq_ctx_q().clone(),
+        };
         m.state().update(|s| {
             let mut ps = s.postponed().clone();
             let s = s.with_postponed(slean_rt::containers::PersistentArrayExt::empty());
@@ -3415,9 +3456,25 @@ fn write_back(
     let a = &chk.ctx.arena;
     let mut mvars = Vec::new();
     for d in a.created_mvars() {
-        if *d.lctx != *a.base_lctx {
+        let lctx_plan = if *d.lctx == *a.base_lctx {
+            LctxPlan::Base
+        } else if d.lctx.iter().all(|k| a.base_lctx.contains(k)) {
+            let mut erased = Vec::new();
+            for &k in a.base_lctx.iter() {
+                if !d.lctx.contains(&k) {
+                    if k & slean_meta_arena::LOCAL_FVAR != 0 {
+                        return Err("a metavariable at another local context");
+                    }
+                    let Some(o) = chk.ctx.fvar_objs.get(k as usize) else {
+                        return Err("a metavariable at another local context");
+                    };
+                    erased.push(<lean_types::lean::expr::FVarId as Value>::cast_ref(o).clone());
+                }
+            }
+            LctxPlan::Subset(erased)
+        } else {
             return Err("a metavariable at another local context");
-        }
+        };
         let TExprView::MVar(n) = chk.st.expr_view(d.term) else {
             return Err("a metavariable that is not one");
         };
@@ -3433,6 +3490,7 @@ fn write_back(
             ty,
             kind,
             d.num_scope_args,
+            lctx_plan,
         ));
     }
     let mut lmvars = Vec::new();
@@ -3501,7 +3559,8 @@ fn write_back(
     })
 }
 
-/// Lean's `KVMap` for an arena `MData` id (`_sleanKV` slot or explicit entries).
+/// Lean's `KVMap` for an arena `MData` id (`nbe_bridge` `KvTable` slot, `_sleanKV` slot, or
+/// explicit non-marker entries).
 pub(super) fn encode_mdata(
     chk: &slean_meta_arena::Checker<'_, MetaCtx>,
     m: slean_term::MDataId,
@@ -3510,6 +3569,14 @@ pub(super) fn encode_mdata(
         DataValue as LDV, DataValueApi as _, KVMap as LKV, KVMapApi as _,
     };
     let kv = chk.st.mdata(m);
+    // Loaded constants from `slean_kernel_lean::nbe_bridge` carry `[(ANONYMOUS, Nat(slot))]`
+    // pointing into `nbe_bridge`'s `KvTable` (`LOCAL_KV` slots are never exposed here).
+    if let [(n, slean_term::DataValue::Nat(slean_term::NatValue::Small(slot)))] = kv.0.as_slice()
+        && *n == slean_term::NameId::ANONYMOUS
+    {
+        let o = slean_kernel_lean::nbe_bridge::meta_kv_obj(*slot)?;
+        return Some(<LKV as Value>::cast_ref(&o).clone());
+    }
     for &(n, ref dv) in &kv.0 {
         if let slean_term::DataValue::Nat(slean_term::NatValue::Small(slot)) = dv
             && chk.ctx.name_obj(&chk.st, n) == *N_SLEAN_KV.get()
@@ -3520,6 +3587,10 @@ pub(super) fn encode_mdata(
     }
     let mut entries = Vec::with_capacity(kv.0.len());
     for &(n, ref dv) in &kv.0 {
+        // Never emit an internal marker map with an anonymous key as a literal `KVMap`.
+        if n == slean_term::NameId::ANONYMOUS {
+            return None;
+        }
         let ldv = match dv {
             slean_term::DataValue::String(s) => {
                 LDV::of_string(lean_obj::LString::new(chk.st.str(*s)))
@@ -4470,6 +4541,7 @@ fn shadow_question_on(
         std::mem::take(&mut dec.eassigned),
         std::mem::take(&mut dec.lassigned),
     );
+    let delayed_assigns = std::mem::take(&mut dec.delayed_assigns);
     // Meta's name generator before the call: the engine takes names where Meta does.
     let ngen = ngen.map(|(prefix, idx)| slean_meta_arena::NameGen {
         prefix: dec.name_kept(&mut chk.st, prefix.as_obj()),
@@ -4477,7 +4549,12 @@ fn shadow_question_on(
     });
     // The context the engine starts from; with samples on, a copy for the rerun that shows the
     // steps (the main run moves the tables in).
-    let make_ctx = move |decls, ldecls, eassigned, lassigned, base_lctx| {
+    let make_ctx = move |decls,
+                         ldecls,
+                         eassigned,
+                         lassigned,
+                         delayed: FxHashMap<ExprId, slean_meta_arena::DelayedAssign>,
+                         base_lctx| {
         let mut a = slean_meta_arena::MCtx::new(
             depth,
             level_assign_depth,
@@ -4486,6 +4563,9 @@ fn shadow_question_on(
             eassigned,
             lassigned,
         );
+        for (m, da) in delayed {
+            a.add_delayed(m, da);
+        }
         if let Some(g) = ngen {
             a.ngen = g;
         }
@@ -4498,15 +4578,16 @@ fn shadow_question_on(
             ldecls.clone(),
             base.0.clone(),
             base.1.clone(),
+            delayed_assigns.clone(),
             base_lctx.clone(),
         )
     });
     let fresh_ctx = move || {
-        let (d, l, e, la, b) = rerun.clone().expect("samples keep the starting context");
-        make_ctx(d, l, e, la, b)
+        let (d, l, e, la, da, b) = rerun.clone().expect("samples keep the starting context");
+        make_ctx(d, l, e, la, da, b)
     };
     lap(5, &mut t);
-    chk.ctx.arena = make_ctx(decls, ldecls, base.0, base.1, base_lctx);
+    chk.ctx.arena = make_ctx(decls, ldecls, base.0, base.1, delayed_assigns, base_lctx);
     lap(6, &mut t);
     chk.ctx.mvar_ids = ids;
     let decode_ns = t0.map_or(0, |t| t.elapsed().as_nanos() as u64);
@@ -5186,6 +5267,8 @@ struct Dec {
     pub(crate) collected_fvars: FxHashSet<u32>,
     /// The question's delayed-assigned metavariables ([`MetaCtx::stuck_mvar`]).
     delayed: FxHashSet<ExprId>,
+    /// Decoded delayed metavariable assignments (`dAssignment`).
+    pub(super) delayed_assigns: FxHashMap<ExprId, slean_meta_arena::DelayedAssign>,
     /// The universe levels [`Dec::collect_level`] visited for the question.
     seen_levels: Seen<LevelId>,
     /// [`Dec::collect_level`]'s stack, kept for the next call.
@@ -5357,6 +5440,7 @@ impl Dec {
             seen: Seen::default(),
             collected_fvars: FxHashSet::default(),
             delayed: FxHashSet::default(),
+            delayed_assigns: FxHashMap::default(),
             seen_levels: Seen::default(),
             level_stack: Vec::new(),
             level_visits: 0,
@@ -5395,6 +5479,7 @@ impl Dec {
         self.seen_levels.next_question();
         self.collected_fvars.clear();
         self.delayed.clear();
+        self.delayed_assigns.clear();
     }
 
     /// Registers for the question what the decoded terms `roots` mention, reading the question's
@@ -5580,15 +5665,34 @@ impl Dec {
         let (Some(mctx), Some(id)) = (self.mctx.clone(), self.mvar_ids.get(&n).cloned()) else {
             return Some(());
         };
-        if crate::meta::meta_basic::mctx_delayed_assignment(&mctx, &id).is_some() {
+        if let Some(da) = crate::meta::meta_basic::mctx_delayed_assignment(&mctx, &id) {
+            use lean_types::lean::expr::ExprView;
+            use lean_types::lean::metavar_context::DelayedMetavarAssignmentApi as _;
             self.delayed.insert(e);
-            return Some(());
+            let mut fvars = Vec::with_capacity(da.fvars().len());
+            for fv in da.fvars().iter() {
+                let ExprView::Fvar { fvar_id } = fv.view() else {
+                    return Some(());
+                };
+                let k = self.fvar_ordinal(st, fvar_id.as_obj());
+                fvars.push(st.mk_fvar(FVarId(FOREIGN_FVAR | k)));
+            }
+            let pid = da.mvar_id_pending().clone();
+            let pn = self.name(st, pid.as_obj());
+            self.mvar_ids.entry(pn).or_insert(pid);
+            let pending = st.mk_mvar(pn);
+            stack.push(pending);
+            self.delayed_assigns
+                .insert(e, slean_meta_arena::DelayedAssign { fvars, pending });
         }
         let Some(d) = crate::meta::meta_basic::mctx_find_decl(&mctx, &id) else {
             return Some(());
         };
         use lean_types::lean::metavar_context::MetavarContextApi as _;
         use lean_types::lean::metavar_context::MetavarDeclApi as _;
+        // Register free variables in `d.lctx()` before decoding `d.type` and `eAssignment[id]`
+        // (delayed-assigned pending metavariables live in a deeper local context than `self.lctx`).
+        let _ = self.lctx_list(st, d.lctx());
         let ty = self.expr(st, d.r#type().as_obj())?;
         stack.push(ty);
         self.mvars.push(MVarInfo {
@@ -6145,7 +6249,7 @@ fn assignment_differs(
                 dec.collect(&mut chk.st, &[vid])?;
                 Some(vid)
             }
-            None if delayed => {
+            None if delayed && !chk.ctx.arena.is_delayed_assigned(*term) => {
                 lend_fvars(chk, dec);
                 return Some(format!("{}: REAL delayed", chk.pp(*term)));
             }
@@ -6153,7 +6257,7 @@ fn assignment_differs(
         });
     }
     lend_fvars(chk, dec);
-    let after_ctx = slean_meta_arena::MCtx::new(
+    let mut after_ctx = slean_meta_arena::MCtx::new(
         0,
         0,
         Vec::new(),
@@ -6161,6 +6265,9 @@ fn assignment_differs(
         std::mem::take(&mut dec.eassigned),
         std::mem::take(&mut dec.lassigned),
     );
+    for (m, da) in std::mem::take(&mut dec.delayed_assigns) {
+        after_ctx.add_delayed(m, da);
+    }
     let engine_ctx = std::mem::replace(&mut chk.ctx.arena, after_ctx);
     let real: Vec<Option<ExprId>> = real
         .into_iter()

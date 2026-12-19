@@ -485,6 +485,17 @@ pub struct MVarDecl {
     pub instance_typed: bool,
 }
 
+/// A delayed metavariable assignment (`DelayedMetavarAssignment` in `Lean.MetavarContext`):
+/// morally `mvar := fun fvars => pending`, resolved once `pending` has no remaining expression
+/// metavariables.
+#[derive(Clone, Debug)]
+pub struct DelayedAssign {
+    /// Free variables abstracted once `pending` is closed.
+    pub fvars: Vec<ExprId>,
+    /// The pending metavariable holding the delayed body.
+    pub pending: ExprId,
+}
+
 /// An unassigned universe metavariable of a question.
 #[derive(Clone, Copy, Debug)]
 pub struct LMVarDecl {
@@ -513,6 +524,8 @@ pub struct MCtx {
     /// that it may grow during a question ([`MCtx::add_decl`]).
     base_evalue: FxHashMap<ExprId, ExprId>,
     base_lvalue: FxHashMap<LevelId, LevelId>,
+    /// Delayed metavariable assignments (`mctx.dAssignment`) decoded for the question.
+    delayed: FxHashMap<ExprId, DelayedAssign>,
     /// What the engine assigned.
     evalue: FxHashMap<ExprId, ExprId>,
     lvalue: FxHashMap<LevelId, LevelId>,
@@ -811,6 +824,25 @@ impl MCtx {
         self.postponed.len()
     }
 
+    /// Takes the postponed universe level constraints at the current depth (`getResetPostponed`).
+    pub(crate) fn take_postponed(&mut self) -> Vec<(LevelId, LevelId)> {
+        std::mem::take(&mut self.postponed)
+    }
+
+    /// Prepends `saved` before any newly postponed constraints (`checkpointDefEq`'s `append`).
+    pub(crate) fn restore_prepend_postponed(&mut self, mut saved: Vec<(LevelId, LevelId)>) {
+        if saved.is_empty() {
+            return;
+        }
+        saved.append(&mut self.postponed);
+        self.postponed = saved;
+    }
+
+    /// Restores `saved` as the postponed list (on `checkpointDefEq` rollback).
+    pub(crate) fn set_postponed(&mut self, saved: Vec<(LevelId, LevelId)>) {
+        self.postponed = saved;
+    }
+
     /// The metavariables the engine made, in order.
     pub fn created_mvars(&self) -> impl Iterator<Item = &MVarDecl> {
         self.created.iter().map(|&i| &self.mvars[i as usize])
@@ -821,6 +853,21 @@ impl MCtx {
         self.created_levels
             .iter()
             .map(|&i| &self.lmvars[i as usize])
+    }
+
+    /// Records a delayed metavariable assignment decoded from Meta's context.
+    pub fn add_delayed(&mut self, m: ExprId, d: DelayedAssign) {
+        self.delayed.insert(m, d);
+    }
+
+    /// The delayed assignment for `m`, if any.
+    pub fn delayed(&self, m: ExprId) -> Option<&DelayedAssign> {
+        self.delayed.get(&m)
+    }
+
+    /// Whether `m` has a delayed assignment (`MVarId.isDelayedAssigned`).
+    pub fn is_delayed_assigned(&self, m: ExprId) -> bool {
+        self.delayed.contains_key(&m)
     }
 
     /// A metavariable of the question found during it (decoded on demand), with its value
@@ -1464,6 +1511,12 @@ pub trait ArenaCtx: ReduceCtx {
     /// The option flags.
     fn flags(&self) -> Flags;
 
+    /// Decodes a metavariable from Meta's `MetavarContext` on demand when the question did not
+    /// encounter it syntactically before starting. Returns `true` if `m` now has a declaration.
+    fn decode_mvar(_chk: &mut Checker<'_, Self>, _m: ExprId) -> bool {
+        false
+    }
+
     /// `isReducible c`
     fn is_reducible(chk: &mut Checker<'_, Self>, c: NameId) -> bool;
 
@@ -1969,7 +2022,20 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMem
                 }
                 w
             }
-            None => e,
+            None => {
+                if let Some(d) = chk.ctx.mctx().delayed(e).cloned()
+                    && d.fvars.is_empty()
+                {
+                    let new_val = inst_rec(chk, d.pending, memo);
+                    if !chk.st.expr(new_val).has_expr_mvar() {
+                        new_val
+                    } else {
+                        e
+                    }
+                } else {
+                    e
+                }
+            }
         },
         ExprView::Sort(l) => {
             let l2 = inst_level(chk, l);
@@ -2015,6 +2081,26 @@ fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMem
                     chk.ctx.mctx_mut().compress(f, w);
                 }
                 beta_rev(chk, w, &args, true)
+            } else if let Some(d) = chk.ctx.mctx().delayed(f).cloned()
+                && d.fvars.len() <= args.len()
+            {
+                let new_val = inst_rec(chk, d.pending, memo);
+                if !chk.st.expr(new_val).has_expr_mvar() {
+                    let abs = chk.abstract_fvars(new_val, &d.fvars);
+                    let res = chk.instantiate_rev(abs, &args[..d.fvars.len()]);
+                    chk.st.mk_apps(res, &args[d.fvars.len()..])
+                } else {
+                    let kept = first_changed;
+                    if kept == args.len() {
+                        e
+                    } else {
+                        let mut h = e;
+                        for _ in kept..args.len() {
+                            h = chk.st.expr(h).app_fn();
+                        }
+                        chk.st.mk_apps(h, &args[kept..])
+                    }
+                }
             } else {
                 let f2 = inst_rec(chk, f, memo);
                 // The spine's applications before the first argument that changed are kept.

@@ -63,29 +63,46 @@ thread_local! {
     static DEPTH: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
-/// `checkpointDefEq x`: what `x` assigned is undone when it answers `false`.
+/// `checkpointDefEq x (mayPostpone := true)` (Lean/Meta/Basic.lean): clears `defEqTrans` and
+/// `postponed`, runs `f`, re-checks newly postponed level constraints via `processPostponed`,
+/// prepends the saved postponed list on `true`, and rolls back `MCtx` + `postponed` + `env` on
+/// `false` or `Err`.
 pub(crate) fn check_point<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     f: impl FnOnce(&mut Checker<'_, C>) -> R<bool>,
 ) -> R<bool> {
-    // `checkpointDefEq` empties the transient cache.
+    // `checkpointDefEq` empties the transient cache and isolates newly postponed level constraints.
     chk.ctx.mctx_mut().def_eq_trans.clear();
+    let saved_postponed = chk.ctx.mctx_mut().take_postponed();
     let cp = chk.ctx.mctx().checkpoint();
     let env = C::env_mark(chk);
-    let r = match f(chk) {
-        Ok(r) => r,
+    let r = (|| -> R<bool> {
+        if f(chk)? && crate::level::process_postponed(chk, true)? {
+            return Ok(true);
+        }
+        Ok(false)
+    })();
+    match r {
+        Ok(true) => {
+            chk.ctx
+                .mctx_mut()
+                .restore_prepend_postponed(saved_postponed);
+            Ok(true)
+        }
+        Ok(false) => {
+            chk.ctx.mctx_mut().rollback(cp);
+            chk.ctx.mctx_mut().set_postponed(saved_postponed);
+            C::env_rollback(chk, env);
+            Ok(false)
+        }
         Err(e) => {
             // `catch ex => s.restore; throw ex`
             chk.ctx.mctx_mut().rollback(cp);
+            chk.ctx.mctx_mut().set_postponed(saved_postponed);
             C::env_rollback(chk, env);
-            return Err(e);
+            Err(e)
         }
-    };
-    if !r {
-        chk.ctx.mctx_mut().rollback(cp);
-        C::env_rollback(chk, env);
     }
-    Ok(r)
 }
 
 /// `withImplicitConfig`'s configuration.
@@ -429,6 +446,30 @@ fn is_def_eq_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) 
     }
 }
 
+/// `expandDelayedAssigned? t` (Lean/Meta/ExprDefEq.lean): expands a delayed-assigned head
+/// metavariable when `instantiateMVars t != t` or when `assignSyntheticOpaque` is set and
+/// `t` carries at least `d.fvars.len()` arguments.
+fn expand_delayed_assigned<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    tf: ExprId,
+    t: ExprId,
+) -> Option<ExprId> {
+    let d = chk.ctx.mctx().delayed(tf)?.clone();
+    let t_new = inst(chk, t);
+    if t_new != t {
+        return Some(t_new);
+    }
+    if !chk.ctx.config().assign_synthetic_opaque {
+        return None;
+    }
+    let mut args = Vec::new();
+    chk.st.app_spine(t, &mut args);
+    if args.len() < d.fvars.len() {
+        return None;
+    }
+    Some(chk.st.mk_apps(d.pending, &args[d.fvars.len()..]))
+}
+
 /// `isDefEqQuickOther t s`
 fn is_def_eq_quick_other<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> R<LB> {
     if let Some(t) = pattern_annotation(chk, t) {
@@ -456,9 +497,14 @@ fn is_def_eq_quick_other<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
         let s = inst(chk, s);
         return is_def_eq_quick(chk, t, s);
     }
+    if tmv && let Some(t2) = expand_delayed_assigned(chk, tf, t) {
+        return is_def_eq_quick(chk, t2, s);
+    }
+    if smv && let Some(s2) = expand_delayed_assigned(chk, sf, s) {
+        return is_def_eq_quick(chk, t, s2);
+    }
     for (f, mv) in [(tf, tmv), (sf, smv)] {
-        if mv && chk.ctx.mctx().decl(f).is_none() {
-            // Assigned before the question (decoded as its value) or delayed assigned.
+        if mv && chk.ctx.mctx().decl(f).is_none() && !C::decode_mvar(chk, f) {
             return decline("isDefEqQuickOther: a metavariable the question did not decode");
         }
     }

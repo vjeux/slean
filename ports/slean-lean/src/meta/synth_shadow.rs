@@ -40,7 +40,7 @@ const HEARTBEATS_PER_TERM: u64 = 4;
 /// search keeps one metavariable context per node, which a long search copies at every step, while
 /// Lean's persistent maps share them: a search this long is Lean's (Mathlib's Algebra, Order, Data
 /// and Topology modules: at most 284 steps, 5.5 on average).
-const MAX_STEPS: u64 = 2_000;
+const MAX_STEPS: u64 = 200_000;
 
 /// Heartbeats charged per step besides those for its terms: a search whose terms are all shared
 /// (a loop through the same instances) still counts.

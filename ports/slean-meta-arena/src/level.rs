@@ -559,7 +559,41 @@ pub(crate) fn is_level_def_eq<C: ArenaCtx>(
         }
         return Ok(false);
     }
-    crate::decline("isLevelDefEq: postponed")
+    chk.ctx.mctx_mut().postpone_level(lhs, rhs);
+    Ok(true)
+}
+
+/// `Meta.processPostponed mayPostpone (exceptionOnFailure := false)` (Lean/Meta/Basic.lean):
+/// re-checks postponed universe level constraints after a `checkpointDefEq` body returns `true`.
+pub(crate) fn process_postponed<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    may_postpone: bool,
+) -> R<bool> {
+    if chk.ctx.mctx().num_postponed() == 0 {
+        return Ok(true);
+    }
+    loop {
+        let ps = chk.ctx.mctx_mut().take_postponed();
+        let n = ps.len();
+        for (lhs, rhs) in ps {
+            if !is_level_def_eq(chk, lhs, rhs)? {
+                return Ok(false);
+            }
+        }
+        let n2 = chk.ctx.mctx().num_postponed();
+        if n2 == 0 {
+            return Ok(true);
+        }
+        if n2 < n {
+            continue;
+        }
+        if !may_postpone && chk.ctx.config().config_univ_approx && !chk.ctx.config().univ_approx {
+            let mut cfg = chk.ctx.config();
+            cfg.univ_approx = true;
+            return C::with_config(chk, cfg, |chk| process_postponed(chk, may_postpone));
+        }
+        return Ok(may_postpone);
+    }
 }
 
 /// `isListLevelDefEqAux us vs`
@@ -936,5 +970,70 @@ mod tests {
         let expected = chk.st.mk_succ(fresh);
         assert_eq!(chk.ctx.mctx().level_value(lu), Some(expected));
         assert_eq!(chk.ctx.mctx().created_lmvars().count(), 1);
+    }
+
+    /// spec 027 FR20: `checkpointDefEq` runs `processPostponed` on newly postponed level
+    /// constraints: resolving them clears them from `postponed`, while a contradiction rolls back
+    /// `MCtx` and leaves outer postponed constraints intact.
+    #[test]
+    fn checkpoint_processes_and_rolls_back_postponed_level_constraints() {
+        let base = Store::new().freeze();
+        let env = Env::new();
+        let mut chk = Checker::with_ctx(&base, &env, StubCtx(MCtx::default()));
+        let prefix = chk.st.mk_name_from_dotted("_uniq");
+        let p_u = chk.st.mk_name_from_dotted("u");
+        let lp = chk.st.mk_param(p_u);
+        let lp1 = chk.st.mk_succ(lp);
+        let n1 = chk.st.mk_name_num(prefix, 1);
+        let n2 = chk.st.mk_name_num(prefix, 2);
+        let lu = chk.st.mk_level_mvar(n1);
+        let lv = chk.st.mk_level_mvar(n2);
+        let max_uv = chk.st.mk_max(lu, lv);
+        let mut mctx = MCtx::new(
+            0,
+            0,
+            Vec::new(),
+            vec![
+                LMVarDecl {
+                    level: lu,
+                    depth: 0,
+                },
+                LMVarDecl {
+                    level: lv,
+                    depth: 0,
+                },
+            ],
+            [],
+            [],
+        );
+        mctx.ngen = NameGen { prefix, idx: 10 };
+        chk.ctx.0 = mctx;
+        // Contradictory postponed constraint (`max ?u ?v =?= u` then `?u := u + 1`, `?v := 0`)
+        // must fail `checkpointDefEq` and roll back both assignments and `postponed`.
+        let ok = crate::defeq::check_point(&mut chk, |chk| {
+            assert!(is_level_def_eq(chk, lp, max_uv)?);
+            assert_eq!(chk.ctx.mctx().num_postponed(), 1);
+            assert!(is_level_def_eq(chk, lu, lp1)?);
+            assert!(is_level_def_eq(chk, lv, LevelId::ZERO)?);
+            Ok(true)
+        })
+        .unwrap();
+        assert!(!ok);
+        assert_eq!(chk.ctx.mctx().level_value(lu), None);
+        assert_eq!(chk.ctx.mctx().num_postponed(), 0);
+        // Satisfied postponed constraint (`max ?u ?v =?= u` then `?u := u`, `?v := 0`) resolves
+        // inside `checkpointDefEq` leaving `postponed` empty.
+        let ok = crate::defeq::check_point(&mut chk, |chk| {
+            assert!(is_level_def_eq(chk, lp, max_uv)?);
+            assert_eq!(chk.ctx.mctx().num_postponed(), 1);
+            assert!(is_level_def_eq(chk, lu, lp)?);
+            assert!(is_level_def_eq(chk, lv, LevelId::ZERO)?);
+            Ok(true)
+        })
+        .unwrap();
+        assert!(ok);
+        assert_eq!(chk.ctx.mctx().num_postponed(), 0);
+        assert_eq!(chk.ctx.mctx().level_value(lu), Some(lp));
+        assert_eq!(chk.ctx.mctx().level_value(lv), Some(LevelId::ZERO));
     }
 }

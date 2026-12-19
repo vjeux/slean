@@ -1932,6 +1932,9 @@ pub fn synth_instance<C: SynthHost>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<O
 /// `synthPendingImp m`: a resolution of the metavariable's class type, assigned to it.
 pub fn synth_pending<C: SynthHost>(chk: &mut Checker<'_, C>, m: ExprId) -> R<bool> {
     crate::trace(|| format!("synthPending {}", chk.pp(m)));
+    if chk.ctx.mctx().decl(m).is_none() {
+        C::decode_mvar(chk, m);
+    }
     let Some(d) = chk.ctx.mctx().decl(m) else {
         return decline("synthPending: a metavariable the question did not decode");
     };
