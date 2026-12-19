@@ -1,0 +1,75 @@
+**ID**: `045-parallel-pipelining` · **Created**: 2026-12-19 · **Status**: Draft · **Decider**: vjeux · **Owner**: runtime, build · **Builds on**: spec 001, spec 010, spec 011, spec 017, spec 023, spec 031, spec 044
+
+# Parallelism Beyond Module-Boundary Barriers
+
+> The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in capitals.
+
+## Intent
+
+Today `lake build` waits until an upstream module has finished elaborating and kernel-checking every single theorem proof before any downstream module can start, waits to load a downstream module's already-ready imports until its last dependency exits, and elaborates every subgoal branch inside a single theorem sequentially on one core. On real projects (`FLT`, `grh-lean`, Mathlib), long serial module chains and giant single-file proofs leave dozens of cores idle.
+
+This Draft spec defines three independent parallelism avenues — **Avenue 1: interface-first module pipelining**, **Avenue 2: speculative pre-importing**, and **Avenue 3: independent intra-theorem subgoal parallelism** — with their exact soundness, determinism, and rollback contracts so they can be sequenced cleanly after Stage 4–5 and zero-`fork()` worker scaling land.
+
+## Terms
+
+- **Module interface**: the exported surface of a module visible to downstream elaboration — all declaration signatures, `def`/`abbrev`/`instance`/`structure`/`inductive` bodies, macros, syntax, attributes (`simp`, `ext`, `grind`, etc.), `initialize` declarations, and environment extensions — excluding proof-irrelevant `theorem` proof bodies and their deferred kernel checks.
+- **Interface barrier**: the earliest point during a module's elaboration where its complete module interface is known and frozen while `Elab.async` theorem proof tasks continue in parallel.
+- **Independent subgoals**: two or more tactic goals (`induction`, `cases`, `constructor`, `·`) whose reachable unassigned metavariables are disjoint and whose tactics observe no shared mutable state outside their goal closure.
+
+## Requirements
+
+### Avenue 1 — Interface-First / Pipelined Module Compilation
+
+- **FR1 — Early interface publication.** Once a module's elaboration crosses its interface barrier (all headers, definitions, instances, attributes, macros, and non-proof declarations elaborated; only `Elab.async` `theorem` proof bodies and kernel checks still running), `lean` MAY publish an immutable interface artifact (in-memory session snapshot or partial `.slean` interface pack) for downstream consumers while continuing to elaborate and check its theorem proofs in parallel.
+- **FR2 — Pipelined downstream start in Lake.** `slean-lake` MAY start a downstream module `A` as soon as every direct import of `A` has published its interface (FR1) or completed normally, overlapping `A`'s elaboration with its upstream imports' remaining theorem proof tasks.
+- **FR3 — Strict soundness and build-failure barrier.** A pipelined build MUST NOT report success (exit code 0), write a final module `.slean` pack or `LakeTraces` entry, or populate Lake's artifact cache (spec 031 FR60/FR105) for a module unless every theorem proof and kernel check in that module AND every transitive import has succeeded without error. If an upstream proof fails after downstream module `A` already started, Lake MUST cancel or fail the build with the upstream error and leave no cached artifact claiming `A` or the failed upstream succeeded.
+- **FR4 — Safe interface completeness and conservative fallback.** For Lean `module`-system files, the interface barrier follows Lean's native `.olean` vs `.olean.private` boundary. For non-`module` files (such as Mathlib v4.36), the interface barrier MUST hold back publication until every declaration whose body or extension side effects can affect downstream elaboration (including `def`, `instance`, `abbrev`, `opaque`, macros, syntax, attributes, `initialize`, and non-theorem `private` helpers) has finished; only proof-irrelevant `theorem` bodies and kernel checks run behind the barrier. Any module whose command mutates persistent extensions from inside an async proof task MUST fall back cleanly to whole-module completion. Under `SLEAN_OLEAN=1` / `--strict`, final on-disk outputs MUST match stock Lean / spec 001 DEC-9.
+- **FR5 — Critical-path wall-time gate.** *(review)* Before Avenue 1 is enabled by default, controlled end-to-end wall-time benchmarks on `FLT`, `grh-lean`, and a cold Mathlib cone MUST demonstrate a clear net wall-time reduction on a quiet box with zero soundness or determinism regressions.
+
+### Avenue 2 — Speculative Pre-Importing Ahead of Time
+
+- **FR6 — Pre-loading ready import closures.** While a module `A` is blocked waiting on one or a few unfinished upstream imports `U`, a `slean-lake` worker MAY pre-load and finalize `A`'s already-ready transitive import closure (`imports(A) \ ancestors(U)`) from `.slean` packs into a reusable worker session state.
+- **FR7 — Exact delta splice.** Once `U` completes (or publishes its interface under FR1), splicing `U` onto the pre-loaded session state MUST yield the exact same environment, persistent extension entry order (spec 011 FR32), and module outputs as a cold import from scratch.
+- **FR8 — Bounded memory and cancellation.** Speculative pre-imports MUST honor the worker RSS budget (spec 031 FR66), MUST NOT starve ready elaboration jobs for CPU or I/O slots, and MUST release their session state cleanly if `U` fails or the build is cancelled.
+
+### Avenue 3 — Intra-Theorem Independent Subgoal Parallelism
+
+- **FR9 — Sound parallel tactic branch elaboration.** When a tactic splits a proof into multiple subgoals (such as `induction`, `cases`, `constructor`, or focused `·` blocks), `slean` MAY elaborate independent subgoal branches in parallel across worker threads ONLY when their unassigned metavariable cones are provably disjoint (no metavariable reachable from branch `i`'s goal type or local context is also reachable from branch `j`, and no branch assigns a shared outer metavariable).
+- **FR10 — Deterministic source-order merge.** Parallel subgoal results — assigned proof terms, auxiliary declarations, diagnostics, messages, and info trees — MUST be merged in source-text branch order so that diagnostics, `.ilean` references, and verified proof terms are deterministic and independent of thread scheduling.
+- **FR11 — Threshold and fallback.** Parallel subgoal dispatch MUST fall back cleanly to sequential elaboration whenever subgoals share metavariables, touch stateful custom tactics, or fall below a measured cost threshold (zero regression on small proofs).
+
+## Verification plan
+
+| Req | Verification | Level |
+|---|---|---|
+| FR1 | TODO | unit, integration |
+| FR2 | TODO | integration |
+| FR3 | TODO | integration |
+| FR4 | TODO | integration, corpus |
+| FR5 | `review: quiet-box end-to-end wall/CPU/RSS benchmark on FLT, grh-lean, and Mathlib cone before default-on` | review |
+| FR6 | TODO | unit, integration |
+| FR7 | TODO | integration |
+| FR8 | TODO | unit, integration |
+| FR9 | TODO | unit, integration |
+| FR10 | TODO | integration |
+| FR11 | TODO | unit, benchmark |
+
+## Decision log
+
+### DEC-1 — Spec all three parallelism avenues now; execute after Stage 4–5 and zero-`fork()` scaling
+
+vjeux, Dec 19, 2026: "Don't start any work but I wonder if we're doing a good job at parallelizing... Are there things we can do to increase parallelizm? For example can we load stuff ahead of time even if we don't have complete information somehow?" -> "Can we spec these 3 avenues?".
+
+**Why.** Profiling across our real benchmarks showed that kernel checking scales near-linearly (`3.89x` at 4 cores), while multi-file builds cap out around `~50%` utilization on 174 cores due to module-DAG critical paths (`FLT`, `grh-lean`, Mathlib) and single-file builds cap out around `~2.5–3.5x` due to serial headers, single-threaded giant theorems, and shared `Obj` refcounts. Recording all three avenues in a Draft spec now locks down their soundness invariants (especially FR3's strict proof-failure gate, FR4's non-`module` barrier, FR7's extension-order parity, and FR9's disjoint-metavariable proof) without diverting active lanes from Stage 4–5 and zero-`fork()` session contention fixes.
+
+**Priority order when work begins:**
+1. **Prerequisite:** finish zero-`fork()` multi-session scaling (spec 044) so adding worker concurrency scales positively instead of regressing on system time.
+2. **Avenue 1 (Interface-First Module Pipelining):** highest expected wall-time multiplier (`~1.5–2x` on serial module tails like `FLT` and `grh-lean`).
+3. **Avenue 2 (Speculative Pre-Importing):** low-risk critical-path latency hider that composes directly with Avenue 1 and `slean-pack`.
+4. **Avenue 3 (Independent Intra-Theorem Subgoals):** targeted win for giant single-theorem files once Stage 4–5 removes shared `Obj` refcount contention. Dec 19, 2026.
+
+## Open questions
+
+- **OQ1 — Interface representation for Avenue 1:** should an early interface be handed to sibling sessions inside the same worker process via a frozen in-memory `Environment` / `slean-term` handle, or written as a fast partial `.slean` interface pack on disk so cross-worker Lake scheduling works identically?
+- **OQ2 — Non-`module` Mathlib theorems with `aux` declarations:** how often do Mathlib `theorem` proof bodies generate auxiliary definitions or persistent extension entries (`simp`/`grind`/`private` lemmas) that downstream modules actually reference, and can we measure the exact safe-to-pipeline fraction across all 8,713 Mathlib modules before implementing FR4?
+- **OQ3 — Subgoal cost predictor for Avenue 3:** what lightweight syntactic heuristic (e.g., tactic block token count / presence of `simp`, `grind`, `omega`, `linarith`, `ring`) separates heavyweight subgoals worth spawning from trivial 1-ms `rfl`/`exact` branches?
