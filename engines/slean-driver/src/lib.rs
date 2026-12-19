@@ -21,6 +21,7 @@
 
 /// spec 015: the ahead-of-time library of a workspace's packages (`slean build --aot`).
 mod aot;
+mod aot_scan;
 /// `slean build`, `slean setup-file`, `slean serve`: slean's `lake` and the AOT library.
 mod build_cli;
 /// spec 028 FR5, spec 004 FR37: `bv_decide`'s in-process CaDiCaL search, registered into

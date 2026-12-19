@@ -57,30 +57,7 @@ impl AotWorkspace {
         for (name, build_dir) in listed {
             let lib_dir = build_dir.join("lib").join("lean");
             let pkg = packages.len();
-            let mut found: HashMap<String, PathBuf> = HashMap::new();
-            let mut stack = vec![lib_dir.clone()];
-            while let Some(d) = stack.pop() {
-                let Ok(rd) = std::fs::read_dir(&d) else {
-                    continue;
-                };
-                for e in rd.flatten() {
-                    let path = e.path();
-                    if path.is_dir() {
-                        stack.push(path);
-                        continue;
-                    }
-                    let Ok(rel) = path.strip_prefix(&lib_dir) else {
-                        continue;
-                    };
-                    let rel = rel.to_string_lossy().replace('\\', "/");
-                    // A module's `.ir` wins over its `.olean` (the module system's IR file).
-                    if let Some(stem) = rel.strip_suffix(".ir") {
-                        found.insert(stem.to_string(), path.clone());
-                    } else if let Some(stem) = rel.strip_suffix(".olean") {
-                        found.entry(stem.to_string()).or_insert(path.clone());
-                    }
-                }
-            }
+            let found = crate::aot_scan::module_ir_files(&lib_dir);
             let mut names: Vec<String> = found.keys().cloned().collect();
             names.sort();
             for stem in names {
