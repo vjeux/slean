@@ -70,3 +70,5 @@ asan = ["memcheck", "slean-rt/asan", "slean-lake/asan", "slean-leanexport/asan",
 
 [dev-dependencies]
 serde_json = { workspace = true }
+# spec 004 FR54: the unit tests link slean-rt's own runtime (`abi`).
+slean-rt = { path = "../slean-rt", features = ["abi"] }

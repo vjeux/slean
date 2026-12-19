@@ -38,6 +38,9 @@ windows-sys = { workspace = true, features = [
 # from Init (`IO.FS.Stream.ofHandle`, `IO.userError`).
 slean-rt = { path = "../slean-rt", features = ["abi"] }
 slean-init = { path = "../../ports/slean-init" }
+# spec 004 FR54: Lean's CaDiCaL bindings (`lean_cadical_solver_*`), which the binary links from
+# slean-driver's slean-cadical: the Expr data test links slean-lean.
+slean-cadical = { path = "../slean-cadical" }
 # The Expr data test reads modules through the typed views.
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../../ports/lean-types" }

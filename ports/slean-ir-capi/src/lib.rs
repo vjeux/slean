@@ -14,6 +14,10 @@ pub mod dynlib;
 
 use std::sync::{Arc, OnceLock, RwLock};
 
+// spec 004 FR54: the unit tests link Lean's CaDiCaL bindings, which slean-lean calls.
+#[cfg(test)]
+use slean_cadical as _;
+
 use lean_obj::ffi::{as_raw, into_raw};
 use lean_obj::{LString, Nat, Obj as LObj, Shared, Value};
 use lean_types::init::prelude::Name as LName;

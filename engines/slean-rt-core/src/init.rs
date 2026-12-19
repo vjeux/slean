@@ -532,3 +532,24 @@ mod stack_tests {
         assert!(spawned);
     }
 }
+
+/// spec 002 FR29: the initializer of a module pure Rust needs no initializer of (an Init or Std
+/// module whose initializer only computes constants nothing native reads): a pure-Rust
+/// (`xtask slean --no-stock`) link PROVIDEs each such `initialize_<M>` and
+/// `runtime_initialize_<M>` as this no-op (ports/slean-init/gen/noop-initializers.txt), and so do
+/// the test binaries of the crates below the binary (build_support/test_link.rs).
+#[unsafe(no_mangle)]
+pub extern "C" fn slean_noop_module_initializer(_builtin: u8) -> crate::lean::lean_obj_res {
+    crate::frame::Owned::io_unit().into_raw()
+}
+
+/// spec 004 FR54: what a test binary of a crate below the `slean` binary calls in place of a
+/// function only the binary defines (its definer is a crate above the one tested, or the binary's
+/// own features: build_support/test_link.rs's `BINARY_ONLY`): it aborts, saying so.
+#[unsafe(no_mangle)]
+pub extern "C" fn slean_link_trap() -> ! {
+    eprintln!(
+        "slean: a test called a function only the slean binary defines (build_support/test_link.rs)"
+    );
+    std::process::abort()
+}

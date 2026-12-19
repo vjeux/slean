@@ -2,6 +2,10 @@
 #![cfg(feature = "abi")]
 #![forbid(unsafe_code)]
 
+// The Init functions the runtime calls (`IO.userError` for an error result): this test links them,
+// as its siblings do, rather than relying on not pulling the code that calls them.
+use slean_init as _;
+
 #[global_allocator]
 static GLOBAL: slean_rt_core::alloc::RustAlloc = slean_rt_core::alloc::RustAlloc;
 

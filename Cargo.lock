@@ -1208,6 +1208,7 @@ version = "0.0.0"
 dependencies = [
  "lean-obj",
  "lean-types",
+ "slean-cadical",
  "slean-init",
  "slean-ir",
  "slean-lean",
@@ -1318,6 +1319,7 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "slean-base",
+ "slean-cadical",
  "slean-init",
  "slean-ir",
  "slean-lean",
@@ -1385,6 +1387,7 @@ dependencies = [
  "rayon",
  "rustc-hash",
  "slean-base",
+ "slean-cadical",
  "slean-init",
  "slean-lean",
  "slean-leanobj",
