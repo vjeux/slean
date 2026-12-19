@@ -158,8 +158,18 @@ pub(crate) fn import_modules_with_image(
     level: u8,
     arts: Obj,
 ) -> Result<LeanEnvironment, IoError> {
+    let session_opts = lean_obj::session::current().map(|_| opts.clone());
     let env =
         import_modules_with_image_core(imports, opts, trust_level, plugins, leak_env, level, arts)?;
+    // spec 044 FR5: a session runs its import's initializers itself, once each (its own record of
+    // the modules whose initializers ran, `interpretedModInits`, is a global cell), whichever
+    // tier served the import: a kept import or an extended base holds modules whose initializers
+    // ran in another session only
+    if let Some(opts) = session_opts
+        && crate::data::util::importing_flag::is_initializer_execution_enabled()
+    {
+        crate::compiler_ir::compiler::init_attr::run_init_attrs(env.clone(), opts)?;
+    }
     let hook = IMPORT_HOOK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -243,7 +253,10 @@ fn import_modules_with_image_core(
         &arts,
         &crate::data::util::path::search_path_dirs(),
     );
-    if let Some(env) = frozen_get(key) {
+    // spec 044 FR5 (prototype): a session imports cold, running its imports' initializers itself;
+    // another session's kept import holds what that session's initializers registered
+    let in_session = lean_obj::session::bound();
+    if !in_session && let Some(env) = frozen_get(key) {
         slean_base::logln!("env-loader", "kept {}", modules_of(&env));
         return Ok(env);
     }
@@ -296,7 +309,10 @@ fn import_modules_with_image_core(
                 // attributes before the import, so that the builtin tables are not the saving run's.
                 // Nor once a module's initializers ran in this process (spec 011 FR32): the state
                 // replaces the cells' values, which hold what those modules registered.
+                // Nor in a session (spec 044 FR5): the state would replace the global cells'
+                // values, which no session writes.
                 let restored = !native
+                    && lean_obj::session::current().is_none()
                     && !crate::env::load_dynlib::any_loaded()
                     && !crate::env::environment::module_inits_ran()
                     && {
@@ -440,7 +456,10 @@ fn import_modules_with_image_core(
             // spec 011 FR32 Tier 1: an import this process made of the import's first modules (the
             // same regions: unchanged files are read once per process), extended with the others,
             // when no save of the import's image follows (FR29)
-            let kept = if import_image_will_save() == 0 {
+            let kept = if in_session {
+                why.push("a session imports cold");
+                None
+            } else if import_image_will_save() == 0 {
                 in_memory_base(&s)
             } else {
                 why.push("its image is saved");

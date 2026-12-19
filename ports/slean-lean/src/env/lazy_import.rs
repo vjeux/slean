@@ -114,6 +114,38 @@ pub fn note_export_local(idx: Option<u64>) {
     }
 }
 
+/// spec 044 (prototype, sessions one at a time): the bitsets and names the builtin initialization
+/// left ([`keep_pristine`]), put back at each session's start ([`back_to_pristine`]): an extension
+/// index is a session's own (its registry is a global cell, spec 044 FR3), so the marks another
+/// session's extensions set at an index are not this session's (an export-local mark kept from
+/// another session's extension at the index of one whose `exportEntriesFn` is its own dropped
+/// entries from the module's `.slean` file).
+static PRISTINE: OnceLock<(Vec<u64>, std::collections::HashSet<String>)> = OnceLock::new();
+
+/// Keeps the bitsets and names as they are now: the end of the pristine phase (spec 044 FR2).
+pub fn keep_pristine() {
+    let words = [&LAZY, &EXPORT_LOCAL, &LAZY_SCOPED]
+        .iter()
+        .flat_map(|b| b.iter().map(|w| w.load(Ordering::Relaxed)))
+        .collect();
+    let names = lazy_descrs()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone();
+    let _ = PRISTINE.set((words, names));
+}
+
+/// Puts back what [`keep_pristine`] kept: a session's start.
+pub fn back_to_pristine() {
+    let Some((words, names)) = PRISTINE.get() else {
+        return;
+    };
+    for (i, w) in words.iter().enumerate() {
+        [&LAZY, &EXPORT_LOCAL, &LAZY_SCOPED][i / WORDS][i % WORDS].store(*w, Ordering::Relaxed);
+    }
+    *lazy_descrs().lock().unwrap_or_else(|e| e.into_inner()) = names.clone();
+}
+
 /// The kind tag of a runtime thunk object (`LeanThunk`).
 const THUNK_TAG: u8 = 251;
 

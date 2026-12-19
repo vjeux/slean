@@ -2743,13 +2743,16 @@ pub(crate) fn name_hash(n: &Name) -> u64 {
 }
 
 /// Whether a module's `[init]` declarations ran in this process ([`running_inits_of`]).
-static RAN_INITS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static RAN_INITS: lean_obj::session::SessionLocal<std::sync::atomic::AtomicBool> =
+    lean_obj::session::SessionLocal::new();
 
 /// spec 011 FR30: `f`, run as the `[init]` declarations of the module `module`: the persistent
 /// extensions they register are that module's ([`defined_outside`]), and so is what they add to
 /// another registry ([`initializing_module`]).
 pub fn running_inits_of<R>(module: &Name, f: impl FnOnce() -> R) -> R {
-    RAN_INITS.store(true, std::sync::atomic::Ordering::Relaxed);
+    RAN_INITS
+        .get()
+        .store(true, std::sync::atomic::Ordering::Relaxed);
     let prev = INIT_MODULE.with(|m| m.replace(Some(name_hash(module))));
     let r = f();
     INIT_MODULE.with(|m| m.set(prev));
@@ -2761,7 +2764,7 @@ pub fn running_inits_of<R>(module: &Name, f: impl FnOnce() -> R) -> R {
 /// process, is then not restored: the image's modules' initializers run instead (those that ran
 /// are skipped, `interpretedModInits`), and what they register is tagged as it is.
 pub fn module_inits_ran() -> bool {
-    RAN_INITS.load(std::sync::atomic::Ordering::Relaxed)
+    RAN_INITS.get().load(std::sync::atomic::Ordering::Relaxed)
 }
 
 /// spec 011 FR32: the module whose `[init]` declarations this thread runs, by the hash of its name
@@ -2801,9 +2804,11 @@ pub fn set_process_scope() {
     PROCESS_SCOPE.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// Whether [`set_process_scope`] was called.
+/// Whether [`set_process_scope`] was called, or a session runs on this thread: a session's
+/// registries (global cells, spec 044 FR3) hold its own imports' registrations only, in their
+/// order, as a fresh process's do.
 fn process_scope() -> bool {
-    PROCESS_SCOPE.load(std::sync::atomic::Ordering::Relaxed)
+    PROCESS_SCOPE.load(std::sync::atomic::Ordering::Relaxed) || lean_obj::session::bound()
 }
 
 /// `env`'s modules by the hash of their names, with their indices, kept for the latest
@@ -2900,6 +2905,10 @@ impl ListTags {
     /// Notes the registration of the registry's entry number `idx` (its tag, the module whose
     /// initializers this thread runs; the entries before it without a tag are builtin).
     pub fn note(&self, idx: usize) {
+        // spec 044 FR3: a session's registry is its own; its tags would be another session's
+        if lean_obj::session::bound() {
+            return;
+        }
         self.once.call_once(|| {
             lean_obj::init_snapshot::participate(lean_obj::init_snapshot::Participant {
                 name: self.label,
@@ -2916,6 +2925,9 @@ impl ListTags {
     /// fresh process importing its modules registers them ([`visible_order`]); `None` for all of
     /// them in order.
     pub fn visible(&self, env: &LeanEnvironment, len: usize) -> Option<Vec<usize>> {
+        if process_scope() {
+            return None;
+        }
         let tags = self.lock();
         if tags.iter().all(Option::is_none) {
             return None;
@@ -2998,6 +3010,10 @@ impl KeyedTags {
     /// Notes a registration of `key`: the builtin initialization's, or a module's while its
     /// initializers run ([`initializing_module`]).
     pub fn note(&self, key: &Name) {
+        // spec 044 FR3: a session's registry is its own; its tags would be another session's
+        if lean_obj::session::bound() {
+            return;
+        }
         self.once.call_once(|| {
             lean_obj::init_snapshot::participate(lean_obj::init_snapshot::Participant {
                 name: self.label,
@@ -3159,7 +3175,13 @@ pub fn defined_outside(
 ) -> impl Fn(usize) -> bool + use<> {
     use lean_types::lean::environment::EffectiveImportApi as _;
     use lean_types::lean::setup::ImportApi as _;
-    let defined = DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    // spec 044 FR3: in a session every extension of its registry is its own imports' (process
+    // scope); the positions another session's modules registered at are not its
+    let defined = if process_scope() {
+        Vec::new()
+    } else {
+        DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    };
     let closure: std::collections::HashSet<u64> = if defined.iter().any(Option::is_some) {
         modules
             .iter()
@@ -3185,6 +3207,9 @@ pub fn defined_outside(
 /// closures first (`lake build`'s workers, spec 031 FR66) registered them in the order their
 /// modules' initializers first ran, which a later import's own order can contradict.
 pub fn persistent_extensions_visible(env: &LeanEnvironment, len: usize) -> Option<Vec<usize>> {
+    if process_scope() {
+        return None;
+    }
     let defined = DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner()).clone();
     if defined.iter().all(Option::is_none) {
         return None;
@@ -3274,6 +3299,11 @@ pub fn register_persistent_env_extension_unsafe(
     // registered with the builtin extensions, before any import saves or restores an image's state
     static PARTICIPATES: std::sync::Once = std::sync::Once::new();
     PARTICIPATES.call_once(defined_by_participant);
+    // spec 044 FR3: a session's registry is its own; its positions' modules would be another
+    // session's
+    if lean_obj::session::bound() {
+        return Ok(p_ext);
+    }
     let module = INIT_MODULE.with(std::cell::Cell::get);
     let mut defined = DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner());
     if defined.len() <= pos {

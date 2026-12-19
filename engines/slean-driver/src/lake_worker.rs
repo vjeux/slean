@@ -49,6 +49,12 @@ pub const FLAG: &str = "--lake-worker";
 
 /// `lean --lake-worker`; returns the exit code.
 pub fn main() -> i32 {
+    // spec 044: modules as sessions of this process, its builtin initialization's cells global
+    let sessions = slean_base::env::tune::<u32>("lake-worker-sessions").is_some_and(|v| v != 0);
+    if sessions {
+        slean_rt::session::enable();
+        slean_ir::interp::disable_jit();
+    }
     // spec 011 FR32: each request's import in this process
     slean_olean_abi::reader::share_regions();
     // Native code of the packages, as the frontend loads it (spec 015 FR4), before the setup: the
@@ -74,6 +80,20 @@ pub fn main() -> i32 {
         return 1;
     };
     let mut out = std::fs::File::from(output);
+    if sessions {
+        // spec 044 FR2: the builtin initialization done before its cells become global: the
+        // builtin tables' parked entries (spec 017 FR24), which their first reader would otherwise
+        // insert into one session's copy only
+        slean_lean::env::keyed_decls_attribute::flush_all_pending();
+        slean_lean::env::lazy_import::keep_pristine();
+        slean_lean::env::parallel_import::keep_pristine();
+        let global = slean_rt::session::freeze();
+        slean_base::logln!("lake-worker", "sessions: {global} global cells");
+        if writeln!(out, "ready").is_err() {
+            return 1;
+        }
+        return serve_sessions(&input, &mut out);
+    }
     if writeln!(out, "ready").is_err() {
         return 1;
     }
@@ -222,6 +242,141 @@ fn serve_requests(
         }
     }
     0
+}
+
+/// spec 044: the requests, each run as a session of this process (no fork), answered on `out` as
+/// [`serve_requests`] answers them. Returns the exit code.
+fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File) -> i32 {
+    let Ok(input) = input.try_clone() else {
+        return 1;
+    };
+    slean_lean::data::util::importing_flag::enable_initializers_execution();
+    for line in std::io::BufReader::new(std::fs::File::from(input)).lines() {
+        let Ok(line) = line else {
+            return 1;
+        };
+        let (id, answer) = match serde_json::from_str::<Json>(&line) {
+            Ok(req) => {
+                let id = req.get("id").cloned().unwrap_or(Json::Null);
+                let file = command_line(&req)
+                    .and_then(|(argv, _)| argv.into_iter().find(|a| a.ends_with(".lean")))
+                    .unwrap_or_default();
+                let answer = serve_session(&req);
+                match &answer {
+                    Ok(_) => slean_base::logln!("lake-worker", "session {file}"),
+                    Err(why) => slean_base::logln!("lake-worker", "decline {file} {why}"),
+                }
+                (id, answer)
+            }
+            Err(e) => (Json::Null, Err(format!("not a request: {e}"))),
+        };
+        // spec 044 OQ2: what a session leaves behind stays, as a worker's imports did: past its
+        // memory budget the worker retires
+        let retire = answer.is_ok() && anon_rss_mib().is_some_and(|m| m > rss_budget_mib());
+        let written = match answer {
+            Ok(ran) => writeln!(
+                out,
+                "{}",
+                json!({"id": id, "exit": ran.exit, "stdout": ran.stdout.len(), "stderr": ran.stderr.len(), "retire": retire, "peak": ran.peak_kib, "inits": []})
+            )
+            .and_then(|()| out.write_all(&ran.stdout))
+            .and_then(|()| out.write_all(&ran.stderr)),
+            Err(why) => writeln!(out, "{}", json!({"id": id, "declined": why})),
+        };
+        if written.is_err() {
+            return 1;
+        }
+        if retire {
+            return 0;
+        }
+    }
+    0
+}
+
+/// spec 044: runs the request `req` as a session of this process, on a thread of its own, its
+/// standard streams captured; `Err` declines it.
+fn serve_session(req: &Json) -> Result<Ran, String> {
+    let strings = |v: Option<&Json>| -> Option<Vec<String>> {
+        v?.as_array()?
+            .iter()
+            .map(|a| a.as_str().map(String::from))
+            .collect()
+    };
+    let argv = strings(req.get("argv")).ok_or("no argv")?;
+    let cwd = req.get("cwd").and_then(Json::as_str).ok_or("no cwd")?;
+    for pair in req.get("env").and_then(Json::as_array).ok_or("no env")? {
+        let pair = strings(Some(pair)).ok_or("a malformed variable")?;
+        let [name, value] = &pair[..] else {
+            return Err("a malformed variable".into());
+        };
+        if std::env::var_os(name).as_deref() != Some(std::ffi::OsStr::new(value)) {
+            return Err(format!("{name} differs from the worker's"));
+        }
+    }
+    if let Some(why) = crate::worker_decline::declined(&argv, std::path::Path::new(cwd)) {
+        return Err(why);
+    }
+    // spec 044 FR8 (prototype): the sessions run one at a time, in the request's directory
+    std::env::set_current_dir(cwd).map_err(|e| format!("{cwd}: {e}"))?;
+    let argv: Vec<String> = argv
+        .into_iter()
+        .filter(|a| {
+            let off = a == "--no-proof-cache";
+            if off {
+                slean_lean::elab::proof_cache::disable();
+            }
+            !off
+        })
+        .collect();
+    let capture = |name: &str| {
+        nix::sys::memfd::memfd_create(name, nix::sys::memfd::MFdFlags::MFD_CLOEXEC)
+            .map(std::fs::File::from)
+            .map_err(|e| format!("memfd_create: {e}"))
+    };
+    let (mut out, mut err) = (capture("stdout")?, capture("stderr")?);
+    let session = slean_rt::session::Session::new();
+    // spec 044 (prototype, sessions one at a time): the extension marks of the pristine phase
+    slean_lean::env::lazy_import::back_to_pristine();
+    slean_lean::env::parallel_import::back_to_pristine();
+    let null = std::fs::File::open("/dev/null").map_err(|e| format!("/dev/null: {e}"))?;
+    let dup = |f: &std::fs::File| f.try_clone().map(std::os::fd::OwnedFd::from);
+    for (i, f) in [(0, &null), (1, &out), (2, &err)] {
+        dup(f)
+            .and_then(|fd| session.capture(i, fd))
+            .map_err(|e| format!("the session's streams: {e}"))?;
+    }
+    let s = session.clone();
+    let run = slean_rt::init::spawn_lean_thread(Some("session"), move || {
+        let ended = s.run(|| slean_rt::startup::run_shell(&argv));
+        s.flush_streams();
+        ended
+    })
+    .map_err(|e| format!("the session's thread: {e}"))?
+    .join()
+    .map_err(|_| "the session's thread died".to_string())?;
+    // spec 044 (prototype, sessions one at a time): the next session's tasks run on new threads
+    slean_rt::task::retire_idle_workers();
+    let exit = match run {
+        Ok(code) => code,
+        Err(slean_rt::session::Ended::Exit(code)) => code,
+        Err(slean_rt::session::Ended::Panic(msg)) => {
+            let _ = writeln!(err, "{msg}");
+            1
+        }
+    };
+    let read = |f: &mut std::fs::File| -> Result<Vec<u8>, String> {
+        let mut v = Vec::new();
+        f.rewind()
+            .and_then(|_| f.read_to_end(&mut v))
+            .map_err(|e| format!("reading the run's output: {e}"))?;
+        Ok(v)
+    };
+    Ok(Ran {
+        exit,
+        stdout: read(&mut out)?,
+        stderr: read(&mut err)?,
+        peak_kib: status_kib("VmHWM").unwrap_or(0),
+    })
 }
 
 /// What keeps a run importing the package modules `closure` (its setup file's `importArts`) from

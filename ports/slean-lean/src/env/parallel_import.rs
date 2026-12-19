@@ -70,6 +70,29 @@ pub fn pure_exts() -> &'static Mutex<FxHashSet<usize>> {
     P.get_or_init(Default::default)
 }
 
+/// spec 044 (prototype, sessions one at a time): the pure extensions' indices the builtin
+/// initialization left ([`keep_pristine`]), put back at each session's start
+/// ([`back_to_pristine`]): an extension index is a session's own (its registry is a global cell),
+/// so another session's pure extension at an index says nothing of this session's.
+static PRISTINE: OnceLock<FxHashSet<usize>> = OnceLock::new();
+
+/// Keeps the pure extensions' indices as they are now: the end of the pristine phase.
+pub fn keep_pristine() {
+    let _ = PRISTINE.set(
+        pure_exts()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone(),
+    );
+}
+
+/// Puts back what [`keep_pristine`] kept: a session's start.
+pub fn back_to_pristine() {
+    if let Some(p) = PRISTINE.get() {
+        *pure_exts().lock().unwrap_or_else(|e| e.into_inner()) = p.clone();
+    }
+}
+
 /// Records that the environment extension with index `idx` was made by one of the pure
 /// constructors (called by their registration ports).
 pub fn note_pure(idx: Option<u64>) {
@@ -184,14 +207,21 @@ pub fn start(
     candidates.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
     candidates.truncate(cap);
     let mut jobs = FxHashMap::default();
+    // spec 044 FR4: the workers run in the importing thread's session (the extensions' functions
+    // read its global cells and its `[init]` values)
+    let session = lean_obj::session::current();
     for (_, i, es) in candidates {
         let d = descrs.get(i).expect("an extension");
         let f = Shared::new(d.add_imported_fn().clone());
         let es = Shared::new(es.into_obj());
+        let session = session.clone();
         let h = std::thread::Builder::new()
             .name("slean-import-ext".into())
             .stack_size(256 << 20)
-            .spawn(move || run(f.get(), es.into_inner()))
+            .spawn(move || {
+                let _bound = session.map(lean_obj::session::bind);
+                run(f.get(), es.into_inner())
+            })
             .expect("a worker thread");
         jobs.insert(i, h);
     }
