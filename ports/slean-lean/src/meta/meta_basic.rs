@@ -172,11 +172,14 @@ pub fn mk_fresh_level_mvars_for(m: &mut MetaM<'_>, info: &ConstantInfo) -> List<
 
 /// `mkConstWithFreshMVarLevels declName`.
 pub fn mk_const_with_fresh_mvar_levels(m: &mut MetaM<'_>, decl_name: &Name) -> MetaResult<Expr> {
-    let Some(info) = lean::environment_find_q(&m.env(), decl_name) else {
+    use lean_types::lean::declaration::ConstantValApi as _;
+    let Some(cval) =
+        m.with_env_ref(|env| crate::env::environment::find_const_val_info(env, decl_name, false))
+    else {
         return lean::throw_unknown_constant::<lean_obj::Obj>(m, decl_name.clone())
             .map(|_| Expr::sort(Level::zero()));
     };
-    let us = mk_fresh_level_mvars_for(m, &info);
+    let us = mk_fresh_level_mvars(m, cval.level_params().iter().count());
     Ok(Expr::r#const(decl_name.clone(), us))
 }
 

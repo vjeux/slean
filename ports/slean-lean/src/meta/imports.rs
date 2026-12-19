@@ -704,7 +704,7 @@ pub fn match_const_structure(
         return Ok(None);
     };
     let env = m.env();
-    let Some(info) = environment_find_q(&env, decl_name) else {
+    let Some(info) = crate::env::environment::find_non_thm(&env, decl_name, false) else {
         return Ok(None);
     };
     let ConstantInfoView::InductInfo { val } = info.view() else {
@@ -714,7 +714,7 @@ pub fn match_const_structure(
     let (Some(ctor), None) = (ctors.next(), ctors.next()) else {
         return Ok(None);
     };
-    let Some(cinfo) = environment_find_q(&env, ctor) else {
+    let Some(cinfo) = crate::env::environment::find_non_thm(&env, ctor, false) else {
         unreachable!("the constructor of an inductive type is declared")
     };
     match cinfo.view() {

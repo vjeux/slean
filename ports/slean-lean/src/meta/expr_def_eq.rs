@@ -177,9 +177,11 @@ fn match_const_ctor(m: &MetaM<'_>, e: &Expr) -> Option<(ConstructorVal, List<Lev
     let ExprView::Const { decl_name, us } = e.view() else {
         return None;
     };
-    find_with(m, decl_name, |ci| match ci?.view() {
-        ConstantInfoView::CtorInfo { val } => Some((val.clone(), us.clone())),
-        _ => None,
+    m.with_env_ref(|env| {
+        crate::env::environment::find_non_thm_with(env, decl_name, false, |ci| match ci?.view() {
+            ConstantInfoView::CtorInfo { val } => Some((val.clone(), us.clone())),
+            _ => None,
+        })
     })
 }
 
@@ -2338,10 +2340,23 @@ fn try_heuristic(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<bool> {
     let s_fn = s.get_app_fn().clone();
     let t_name = const_name(&t_fn).expect("constName!").clone();
     // the definition's value record, cloned only for a definition
-    let info = match find_with(m, &t_name, |ci| {
-        ci.map(|c| match c.view() {
-            ConstantInfoView::DefnInfo { val } => Some(val.clone()),
-            _ => None,
+    let info = match m.with_env_ref(|env| {
+        use crate::env::environment::{AsyncOrInfo, find_async_either_with};
+        use lean_types::lean::environment::ConstantKind;
+        find_async_either_with(env, &t_name, false, |found| match found {
+            None => None,
+            Some(AsyncOrInfo::Info(c)) => Some(match c.view() {
+                ConstantInfoView::DefnInfo { val } => Some(val.clone()),
+                _ => None,
+            }),
+            Some(AsyncOrInfo::Async(a)) => Some(if a.kind() == ConstantKind::Defn {
+                match a.const_info().get().view() {
+                    ConstantInfoView::DefnInfo { val } => Some(val.clone()),
+                    _ => None,
+                }
+            } else {
+                None
+            }),
         })
     }) {
         None => return lean::throw_unknown_constant::<lean_obj::Obj>(m, t_name).map(|_| false),
@@ -3227,17 +3242,19 @@ fn is_def_eq_unit_like(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<bool
         return Ok(false);
     };
     // A non-recursive inductive type without indices with exactly one constructor, read in place.
-    let Some(ctor) = find_with(m, n, |ci| match ci?.view() {
-        ConstantInfoView::InductInfo { val: ival }
-            if !ival.is_rec() && nat_usize(ival.num_indices()) == 0 =>
-        {
-            let mut ctors = ival.ctors().iter();
-            match (ctors.next(), ctors.next()) {
-                (Some(c), None) => Some(c.clone()),
-                _ => None,
+    let Some(ctor) = m.with_env_ref(|env| {
+        crate::env::environment::find_non_thm_with(env, n, false, |ci| match ci?.view() {
+            ConstantInfoView::InductInfo { val: ival }
+                if !ival.is_rec() && nat_usize(ival.num_indices()) == 0 =>
+            {
+                let mut ctors = ival.ctors().iter();
+                match (ctors.next(), ctors.next()) {
+                    (Some(c), None) => Some(c.clone()),
+                    _ => None,
+                }
             }
-        }
-        _ => None,
+            _ => None,
+        })
     }) else {
         return Ok(false);
     };

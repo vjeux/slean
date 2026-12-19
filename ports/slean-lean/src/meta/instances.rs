@@ -405,7 +405,7 @@ pub fn add_instance(
         use lean_types::lean::declaration::ConstantInfoView;
         use lean_types::lean::meta::instances::{InstanceEntry, InstanceEntryApi as _};
         // `mkConstWithLevelParams declName`, then `getConstInfo declName`.
-        let Some(cinfo) = crate::meta::imports::environment_find_q(&m.env(), decl_name) else {
+        let Some(cinfo) = crate::env::environment::find_meta(&m.env(), decl_name, false) else {
             return crate::meta::imports::throw_unknown_constant::<lean_obj::Obj>(
                 m,
                 decl_name.clone(),
@@ -625,7 +625,7 @@ pub fn is_instance_core(
 /// its telescope) gets `declName` as a default instance at `prio`; an unknown constant or a
 /// non-class head throws Lean's messages.
 pub fn add_default_instance(m: &mut MetaM<'_>, decl_name: &Name, prio: Nat) -> MetaResult<()> {
-    let Some(info) = crate::meta::imports::environment_find_q(&m.env(), decl_name) else {
+    let Some(info) = crate::env::environment::find_meta(&m.env(), decl_name, false) else {
         return crate::meta::imports::throw_error_meta(
             m,
             m!(

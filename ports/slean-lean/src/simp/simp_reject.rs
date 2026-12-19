@@ -212,7 +212,7 @@ thread_local! {
 }
 
 fn classify_const(ctx: &Ctx<'_>, n: &Name) -> ConstClass {
-    let Some(info) = crate::env::environment::find(&ctx.env, n, false) else {
+    let Some(info) = crate::env::environment::find_meta(&ctx.env, n, false) else {
         return ConstClass {
             kind: ConstKind::Other,
             never_proof: false,
@@ -224,7 +224,7 @@ fn classify_const(ctx: &Ctx<'_>, n: &Name) -> ConstClass {
         | ConstantInfoView::OpaqueInfo { .. } => ConstKind::Rigid,
         ConstantInfoView::CtorInfo { val } => {
             let induct = val.induct().clone();
-            match crate::env::environment::find(&ctx.env, &induct, false)
+            match crate::env::environment::find_non_thm(&ctx.env, &induct, false)
                 .as_ref()
                 .map(|i| i.view())
             {
@@ -431,7 +431,7 @@ fn never_proof_type(ctx: &Ctx<'_>, ty: &Expr) -> bool {
     let Some(d) = c.get_app_fn().const_name() else {
         return false;
     };
-    let Some(info) = crate::env::environment::find(&ctx.env, d, false) else {
+    let Some(info) = crate::env::environment::find_non_thm(&ctx.env, d, false) else {
         return false;
     };
     let never_zero =
@@ -449,7 +449,7 @@ fn never_proof_type(ctx: &Ctx<'_>, ty: &Expr) -> bool {
             }
             let ctors: Vec<Name> = val.ctors().iter().cloned().collect();
             match ctors.as_slice() {
-                [only] => match crate::env::environment::find(&ctx.env, only, false)
+                [only] => match crate::env::environment::find_non_thm(&ctx.env, only, false)
                     .as_ref()
                     .map(|i| i.view())
                 {

@@ -1086,6 +1086,61 @@ pub fn find_async_either_with<R>(
         None => call(None),
     }
 }
+/// Like [`find_info_with`], except that an in-flight local theorem (`AsyncConstantInfo` with
+/// `kind == ConstantKind::Thm`) is never forced via `constInfo.get()`: `f` receives `None` for
+/// theorems (and `record_local` records `ConstPart::Interface`, matching `findAsync?`). Use this
+/// wherever a caller only inspects non-theorem constants (`Ctor`, `Defn`, `Induct`, `Rec`, `Quot`,
+/// `Axiom`), so elaborating a later declaration never blocks on an earlier theorem's async proof
+/// task (spec 023).
+pub fn find_non_thm_with<R>(
+    env: &LeanEnvironment,
+    n: &Name,
+    skip_realize: bool,
+    f: impl FnOnce(Option<&ConstantInfo>) -> R,
+) -> R {
+    find_async_either_with(env, n, skip_realize, |found| match found {
+        None => f(None),
+        Some(AsyncOrInfo::Info(ci)) => match ci.view() {
+            ConstantInfoView::ThmInfo { .. } => f(None),
+            _ => f(Some(ci)),
+        },
+        Some(AsyncOrInfo::Async(a)) => match a.kind() {
+            ConstantKind::Thm => f(None),
+            _ => f(Some(a.const_info().get())),
+        },
+    })
+}
+
+/// Like [`find`], returning `None` for theorems without blocking on an in-flight async proof task.
+pub fn find_non_thm(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantInfo> {
+    find_non_thm_with(env, n, skip_realize, |ci| ci.cloned())
+}
+
+/// Like [`find`], except that for a local `AsyncConstantInfo` theorem (`ConstantKind::Thm`),
+/// returns a `ThmInfo` carrying its already-committed signature (`sig.get()`) and a placeholder
+/// value instead of blocking on `constInfo.get()` (its proof body). Safe for every Meta/tactic
+/// caller that never unfolds theorem proofs (spec 023).
+pub fn find_meta(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantInfo> {
+    use lean_types::lean::declaration::{ConstantInfoApi as _, TheoremVal, TheoremValApi as _};
+    use lean_types::lean::expr::{Expr, ExprApi as _};
+    find_async_either_with(env, n, skip_realize, |found| match found {
+        None => None,
+        Some(AsyncOrInfo::Info(ci)) => Some(ci.clone()),
+        Some(AsyncOrInfo::Async(a)) => match a.kind() {
+            ConstantKind::Thm => {
+                let sig = a.sig().get().clone();
+                let all = List::cons(n.clone(), List::nil());
+                Some(ConstantInfo::thm_info(TheoremVal::mk(
+                    sig,
+                    Expr::bvar(Nat::small(0)),
+                    all,
+                )))
+            }
+            _ => Some(a.const_info().get().clone()),
+        },
+    })
+}
+
 /// `env.findConstVal? n skipRealize` lending the signature (see "Lending lookups"); records the
 /// read [`find_const_val_info`] records.
 pub fn find_const_val_with<R>(

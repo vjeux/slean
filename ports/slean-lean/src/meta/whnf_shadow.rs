@@ -3404,7 +3404,7 @@ fn shadow_at(
     // checked yet) is decoded from Meta's.
     let menv = ctx.env.clone();
     let fallback = move |n: &Obj| -> Option<Obj> {
-        crate::env::environment::find(&menv, <Name as Value>::cast_ref(n), false)
+        crate::env::environment::find_meta(&menv, <Name as Value>::cast_ref(n), false)
             .map(|c| c.into_obj())
     };
     let mut too_big = false;

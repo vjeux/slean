@@ -1238,7 +1238,7 @@ pub fn seval(m: &mut SimpM<'_>, e: &Expr) -> R<SimpResult> {
 fn get_const_info(m: &mut SimpM<'_>, n: &Name) -> R<lean_types::lean::declaration::ConstantInfo> {
     match m
         .meta_m()
-        .with_env_ref(|env| crate::meta::imports::environment_find_q(env, n))
+        .with_env_ref(|env| crate::env::environment::find_meta(env, n, false))
     {
         Some(info) => Ok(info),
         None => crate::meta::imports::throw_unknown_constant(m.meta_m(), n.clone()),

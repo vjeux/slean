@@ -147,9 +147,9 @@ fn reduce_proj_fn_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
     let Some(name) = e.get_app_fn().const_name().cloned() else {
         return Ok(None);
     };
-    // `matchConst e.getAppFn`: the constant must exist.
+    // `matchConst e.getAppFn`: the constant must exist (no proof body needed).
     if m.meta_m()
-        .with_env_ref(|env| crate::meta::imports::environment_find_q(env, &name))
+        .with_env_ref(|env| crate::env::environment::find_const_val_info(env, &name, false))
         .is_none()
     {
         return Ok(None);
@@ -261,7 +261,8 @@ pub(crate) fn reduce_fvar(m: &mut SimpM<'_>, e: Expr) -> R<Expr> {
 
 /// `isMatchDef declName`.
 fn is_match_def(m: &mut MetaM<'_>, decl_name: &Name) -> R<bool> {
-    let Some(info) = m.with_env_ref(|env| crate::meta::imports::environment_find_q(env, decl_name))
+    let Some(info) =
+        m.with_env_ref(|env| crate::env::environment::find_meta(env, decl_name, false))
     else {
         return crate::meta::imports::throw_unknown_constant::<lean_obj::Obj>(m, decl_name.clone())
             .map(|_| false);
@@ -341,7 +342,7 @@ fn unfold_q(m: &mut SimpM<'_>, e: &Expr) -> R<Option<Expr>> {
         } else {
             let Some(cinfo) = m
                 .meta_m()
-                .with_env_ref(|env| crate::meta::imports::environment_find_q(env, &f_name))
+                .with_env_ref(|env| crate::env::environment::find_non_thm(env, &f_name, false))
             else {
                 return Ok(None);
             };

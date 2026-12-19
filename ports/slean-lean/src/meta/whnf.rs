@@ -111,13 +111,13 @@ fn const_name(e: &Expr) -> Option<&Name> {
 }
 
 fn find(m: &MetaM<'_>, n: &Name) -> Option<ConstantInfo> {
-    m.with_env_ref(|env| lean::environment_find_q(env, n))
+    m.with_env_ref(|env| crate::env::environment::find_non_thm(env, n, false))
 }
 
 /// `(← getEnv).find? n` lent to `f` (slean-env's lending lookup: the constant is not cloned, and
 /// the same read is recorded). `f` reads fields only: no lookups, no `MetaM`.
 fn find_with<R>(m: &MetaM<'_>, n: &Name, f: impl FnOnce(Option<&ConstantInfo>) -> R) -> R {
-    m.with_env_ref(|env| crate::env::environment::find_info_with(env, n, false, f))
+    m.with_env_ref(|env| crate::env::environment::find_non_thm_with(env, n, false, f))
 }
 
 /// What whnf's recursor/definition step needs of an application's head constant: the
@@ -132,13 +132,35 @@ enum HeadConst {
 }
 
 fn head_const(m: &MetaM<'_>, n: &Name) -> HeadConst {
-    find_with(m, n, |ci| match ci.map(|c| c.view()) {
-        None => HeadConst::Missing,
-        Some(ConstantInfoView::RecInfo { val }) => HeadConst::Rec(val.clone()),
-        Some(ConstantInfoView::QuotInfo { val }) => HeadConst::Quot(val.clone()),
-        Some(ConstantInfoView::DefnInfo { .. }) => HeadConst::Defn,
-        Some(ConstantInfoView::AxiomInfo { .. }) => HeadConst::Axiom,
-        Some(_) => HeadConst::Other,
+    use crate::env::environment::{AsyncOrInfo, find_async_either_with};
+    use lean_types::lean::environment::ConstantKind;
+    m.with_env_ref(|env| {
+        find_async_either_with(env, n, false, |found| match found {
+            None => HeadConst::Missing,
+            Some(AsyncOrInfo::Info(c)) => match c.view() {
+                ConstantInfoView::RecInfo { val } => HeadConst::Rec(val.clone()),
+                ConstantInfoView::QuotInfo { val } => HeadConst::Quot(val.clone()),
+                ConstantInfoView::DefnInfo { .. } => HeadConst::Defn,
+                ConstantInfoView::AxiomInfo { .. } => HeadConst::Axiom,
+                _ => HeadConst::Other,
+            },
+            Some(AsyncOrInfo::Async(a)) => match a.kind() {
+                ConstantKind::Thm
+                | ConstantKind::Opaque
+                | ConstantKind::Induct
+                | ConstantKind::Ctor => HeadConst::Other,
+                ConstantKind::Defn => HeadConst::Defn,
+                ConstantKind::Axiom => HeadConst::Axiom,
+                ConstantKind::Recursor => match a.const_info().get().view() {
+                    ConstantInfoView::RecInfo { val } => HeadConst::Rec(val.clone()),
+                    _ => HeadConst::Other,
+                },
+                ConstantKind::Quot => match a.const_info().get().view() {
+                    ConstantInfoView::QuotInfo { val } => HeadConst::Quot(val.clone()),
+                    _ => HeadConst::Other,
+                },
+            },
+        })
     })
 }
 
