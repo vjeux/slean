@@ -2622,6 +2622,11 @@ fn run_io_closure(x: &Obj) -> Result<Obj, ExtIoError> {
         .map_err(ExtIoError::from_obj)
 }
 
+/// The number of environment extensions registered (the bound session's, spec 044 FR3).
+pub fn env_extension_count() -> usize {
+    LArray::<Obj>::from_obj(env_extensions_ref().get()).len()
+}
+
 fn registered_extensions() -> Vec<EnvExtension<Obj>> {
     LArray::<EnvExtension<Obj>>::from_obj(env_extensions_ref().get())
         .iter()
@@ -2802,9 +2807,11 @@ pub fn set_process_scope() {
     PROCESS_SCOPE.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
-/// Whether [`set_process_scope`] was called.
+/// Whether [`set_process_scope`] was called, or a session runs on this thread: a session's
+/// registries (global cells, spec 044 FR3) hold its own imports' registrations only, in their
+/// order, as a fresh process's do.
 fn process_scope() -> bool {
-    PROCESS_SCOPE.load(std::sync::atomic::Ordering::Relaxed)
+    PROCESS_SCOPE.load(std::sync::atomic::Ordering::Relaxed) || lean_obj::session::bound()
 }
 
 /// `env`'s modules by the hash of their names, with their indices, kept for the latest
@@ -2890,6 +2897,10 @@ impl ListTags {
     /// Notes the registration of the registry's entry number `idx` (its tag, the module whose
     /// initializers this thread runs; the entries before it without a tag are builtin).
     pub fn note(&self, idx: usize) {
+        // spec 044 FR3: a session's registry is its own; its tags would be another session's
+        if lean_obj::session::bound() {
+            return;
+        }
         let mut tags = self.lock();
         tags.resize(idx, None);
         tags.push(initializing_module());
@@ -2899,6 +2910,9 @@ impl ListTags {
     /// fresh process importing its modules registers them ([`visible_order`]); `None` for all of
     /// them in order.
     pub fn visible(&self, env: &LeanEnvironment, len: usize) -> Option<Vec<usize>> {
+        if process_scope() {
+            return None;
+        }
         let tags = self.lock();
         if tags.iter().all(Option::is_none) {
             return None;
@@ -2940,6 +2954,10 @@ impl KeyedTags {
     /// Notes a registration of `key`: the builtin initialization's, or a module's while its
     /// initializers run ([`initializing_module`]).
     pub fn note(&self, key: &Name) {
+        // spec 044 FR3: a session's registry is its own; its tags would be another session's
+        if lean_obj::session::bound() {
+            return;
+        }
         let mut keys = self.keys.write().unwrap_or_else(|e| e.into_inner());
         let r = keys
             .get_or_insert_with(Default::default)
@@ -2983,7 +3001,13 @@ pub fn defined_outside(
 ) -> impl Fn(usize) -> bool + use<> {
     use lean_types::lean::environment::EffectiveImportApi as _;
     use lean_types::lean::setup::ImportApi as _;
-    let defined = DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    // spec 044 FR3: in a session every extension of its registry is its own imports' (process
+    // scope); the positions another session's modules registered at are not its
+    let defined = if process_scope() {
+        Vec::new()
+    } else {
+        DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    };
     let closure: std::collections::HashSet<u64> = if defined.iter().any(Option::is_some) {
         modules
             .iter()
@@ -3172,6 +3196,11 @@ pub fn register_persistent_env_extension_unsafe(
     );
     // spec 011 FR30: the module whose initializers registered it (kept when registered again
     // outside a module's)
+    // spec 044 FR3: a session's registry is its own; its positions' modules would be another
+    // session's
+    if lean_obj::session::bound() {
+        return Ok(p_ext);
+    }
     let module = INIT_MODULE.with(std::cell::Cell::get);
     let mut defined = DEFINED_BY.lock().unwrap_or_else(|e| e.into_inner());
     if defined.len() <= pos {

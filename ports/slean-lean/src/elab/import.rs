@@ -52,7 +52,15 @@ pub(crate) fn import_modules_kept(
     level: u8,
     arts: Obj,
 ) -> Result<LeanEnvironment, IoError> {
+    let session_opts = lean_obj::session::current().map(|_| opts.clone());
     let env = import_modules_kept_core(imports, opts, trust_level, plugins, leak_env, level, arts)?;
+    // spec 044 FR5: a session runs its import's initializers itself, once each (its own record of
+    // the modules whose initializers ran, `interpretedModInits`, is a global cell)
+    if let Some(opts) = session_opts
+        && crate::data::util::importing_flag::is_initializer_execution_enabled()
+    {
+        crate::compiler_ir::compiler::init_attr::run_init_attrs(env.clone(), opts)?;
+    }
     let hook = IMPORT_HOOK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -135,7 +143,10 @@ fn import_modules_kept_core(
         &arts,
         &crate::data::util::path::search_path_dirs(),
     );
-    if let Some(env) = frozen_get(key) {
+    // spec 044 FR5 (prototype): a session imports cold, running its imports' initializers itself;
+    // another session's kept import holds what that session's initializers registered
+    let in_session = lean_obj::session::bound();
+    if !in_session && let Some(env) = frozen_get(key) {
         slean_base::logln!("env-loader", "kept {}", modules_of(&env));
         return Ok(env);
     }
@@ -194,8 +205,10 @@ fn import_modules_kept_core(
                 s.module_names().len()
             };
             // spec 011 FR31: an import this process made of the import's first modules (the same
-            // regions: unchanged files are read once per process), extended with the others
-            let kept = in_memory_base(&s);
+            // regions: unchanged files are read once per process), extended with the others; not in
+            // a session (spec 044 OQ4: another session's import holds what its initializers
+            // registered)
+            let kept = if in_session { None } else { in_memory_base(&s) };
             let why = if let Some((base_env, n)) = kept {
                 crate::env::keyed_decls_attribute::flush_all_pending();
                 let extended = crate::env::module_data::extend_import(
@@ -222,6 +235,8 @@ fn import_modules_kept_core(
                     return Ok(env);
                 }
                 "the kept import declined"
+            } else if in_session {
+                "a session imports cold"
             } else {
                 "no kept import of its first modules"
             };
@@ -254,7 +269,10 @@ fn import_modules_kept_core(
         r
     };
     let keep = |r: Result<LeanEnvironment, IoError>| {
-        if let Ok(env) = &r {
+        // spec 044 OQ4: a session's import is not kept for later ones
+        if let Ok(env) = &r
+            && !lean_obj::session::bound()
+        {
             frozen_put(key, env);
         }
         r

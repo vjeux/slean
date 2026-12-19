@@ -74,13 +74,30 @@ pub fn pure_exts() -> &'static Mutex<FxHashSet<usize>> {
 /// constructors (called by their registration ports).
 pub fn note_pure(idx: Option<u64>) {
     if let Some(i) = idx {
-        pure_exts().lock().unwrap().insert(i as usize);
+        with_pure_set(i as usize, |s| s.insert(i as usize));
     }
 }
 
 /// Whether the environment extension with index `idx` was made by one of the pure constructors.
 pub fn is_pure(idx: usize) -> bool {
-    pure_exts().lock().unwrap().contains(&idx)
+    with_pure_set(idx, |s| s.contains(&idx))
+}
+
+/// spec 044 FR3: the pure extensions a session registered (indices past the pristine phase's:
+/// an extension index past them is each session's own).
+static SESSION_PURE: lean_obj::session::SessionLocal<Mutex<FxHashSet<usize>>> =
+    lean_obj::session::SessionLocal::new();
+
+/// `f` on the set the index `idx` is noted in: the bound session's for an extension it
+/// registered, else the process's ([`pure_exts`]).
+fn with_pure_set<R>(idx: usize, f: impl FnOnce(&mut FxHashSet<usize>) -> R) -> R {
+    if crate::env::lazy_import::session_index(idx) {
+        let set = SESSION_PURE.get();
+        let mut g = set.lock().unwrap_or_else(|e| e.into_inner());
+        f(&mut g)
+    } else {
+        f(&mut pure_exts().lock().unwrap_or_else(|e| e.into_inner()))
+    }
 }
 
 /// The fewest imported entries for which a worker pays off.
@@ -166,11 +183,10 @@ pub fn start(
     if cap == 0 {
         return None;
     }
-    let pure = pure_exts().lock().unwrap().clone();
     let mut candidates = vec![];
     for (i, d) in descrs.iter().enumerate() {
         let idx = d.to_env_extension().idx().to_u64();
-        if !idx.is_some_and(|x| pure.contains(&(x as usize))) {
+        if !idx.is_some_and(|x| is_pure(x as usize)) {
             continue;
         }
         let es = entries(i);
@@ -183,14 +199,21 @@ pub fn start(
     candidates.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
     candidates.truncate(cap);
     let mut jobs = FxHashMap::default();
+    // spec 044 FR4: the workers run in the importing thread's session (the extensions' functions
+    // read its global cells and its `[init]` values)
+    let session = lean_obj::session::current();
     for (_, i, es) in candidates {
         let d = descrs.get(i).expect("an extension");
         let f = Shared::new(d.add_imported_fn().clone());
         let es = Shared::new(es.into_obj());
+        let session = session.clone();
         let h = std::thread::Builder::new()
             .name("slean-import-ext".into())
             .stack_size(256 << 20)
-            .spawn(move || run(f.get(), es.into_inner()))
+            .spawn(move || {
+                let _bound = session.map(lean_obj::session::bind);
+                run(f.get(), es.into_inner())
+            })
             .expect("a worker thread");
         jobs.insert(i, h);
     }

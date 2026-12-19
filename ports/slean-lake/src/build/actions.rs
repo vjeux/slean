@@ -54,7 +54,12 @@ fn worker_output(
     closure: Option<&std::collections::BTreeSet<String>>,
 ) -> Option<lean_types::init::system::io::Output> {
     use lean_types::init::system::io::OutputApi as _;
-    if cfg!(target_os = "linux") && std::env::var_os("SLEAN_INTERNAL_NO_FORK_SERVER").is_none() {
+    // spec 044 FR1 (prototype): modules run as sessions of the workers' processes instead
+    let sessions = slean_base::tune::<usize>("lake-worker-sessions").is_some_and(|n| n > 0);
+    if cfg!(target_os = "linux")
+        && std::env::var_os("SLEAN_INTERNAL_NO_FORK_SERVER").is_none()
+        && !sessions
+    {
         return None;
     }
     let ran = crate::build::lake_workers::run(lean, args, env, closure)?;
