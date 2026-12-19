@@ -973,6 +973,7 @@ pub(crate) fn native_main(
     let mut native_ngen: Option<u64> = None;
     let mut too_big = false;
     let mut diag_names: Vec<Name> = Vec::new();
+    let mut axiom_names: Vec<Name> = Vec::new();
     let mut trace_out: Vec<EncodedArenaTrace> = Vec::new();
     let mut trace_mvars: Vec<(lean_types::lean::expr::MVarId, u64)> = Vec::new();
     let mut trace_lmvars: Vec<lean_types::lean::level::LevelMVarId> = Vec::new();
@@ -1177,6 +1178,15 @@ pub(crate) fn native_main(
                     .map(|n| chk.ctx.name_obj(&chk.st, n))
                     .collect();
             }
+            {
+                let ax = std::mem::take(&mut *chk.ctx.unfold_axioms.borrow_mut());
+                if !ax.is_empty() {
+                    axiom_names = ax
+                        .into_iter()
+                        .map(|n| chk.ctx.name_obj(&chk.st, n))
+                        .collect();
+                }
+            }
             if !trace_evs.is_empty() {
                 use lean_types::lean::expr::MVarIdApi as _;
                 let had_moved = !moved;
@@ -1257,6 +1267,9 @@ pub(crate) fn native_main(
         record_search_deps(m.inner_mut(), reads)?;
         for name in diag_names {
             crate::meta::imports::record_instance(m, name)?;
+        }
+        for name in axiom_names {
+            crate::meta::basic_state::record_unfold_axiom(m, name);
         }
         if !trace_out.is_empty() {
             let mut trace_mctx = m.mctx();

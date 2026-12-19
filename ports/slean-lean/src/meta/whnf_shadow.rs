@@ -493,6 +493,8 @@ struct MetaCtx {
     /// Meta's own caches as the question found them, and what it leaves there
     /// ([`meta_tiers::MetaTiers`]).
     pub(crate) meta_tiers: Option<Box<meta_tiers::MetaTiers>>,
+    /// Definitions whose body is hidden from this module (`recordUnfoldAxiom`).
+    pub(crate) unfold_axioms: RefCell<Vec<NameId>>,
 }
 
 /// Lean's `TransparencyMode` as the native engine's.
@@ -764,14 +766,13 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
     fn check_unfoldable(
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         c: NameId,
-    ) -> slean_kernel::R<()> {
+    ) -> slean_kernel::R<bool> {
         let f = const_facts(chk, c);
         if f.hidden(&chk.ctx.env) {
-            return slean_meta_arena::decline(
-                "a definition this module sees as an axiom (its value not exposed)",
-            );
+            chk.ctx.unfold_axioms.borrow_mut().push(c);
+            return Ok(false);
         }
-        Ok(())
+        Ok(true)
     }
 
     fn static_name(chk: &mut slean_meta_arena::Checker<'_, Self>, dotted: &'static str) -> NameId {
@@ -1462,12 +1463,27 @@ impl ReduceCtx for MetaCtx {
             return b;
         }
         let name = self.name_obj(st, n);
-        let b = crate::meta::get_unfoldable_const::can_unfold_name_env(
-            &self.env,
-            self.transparency,
-            self.at_matcher,
-            &name,
-        );
+        let hidden =
+            crate::env::environment::find_async_either_with(&self.env, &name, false, |c| {
+                !c.is_some_and(|c| {
+                    matches!(
+                        c.kind(),
+                        lean_types::lean::environment::ConstantKind::Defn
+                            | lean_types::lean::environment::ConstantKind::Thm
+                    )
+                })
+            });
+        let b = if hidden {
+            self.unfold_axioms.borrow_mut().push(n);
+            false
+        } else {
+            crate::meta::get_unfoldable_const::can_unfold_name_env(
+                &self.env,
+                self.transparency,
+                self.at_matcher,
+                &name,
+            )
+        };
         self.unfold.borrow_mut().insert(key, b);
         synth_shadow::log_unfold(self.transparency, self.at_matcher, n, b);
         b
@@ -1539,7 +1555,9 @@ impl ReduceCtx for MetaCtx {
         ) {
             return Ok(Delta::Kernel);
         }
-        <MetaCtx as slean_meta_arena::ArenaCtx>::check_unfoldable(chk, c)?;
+        if !<MetaCtx as slean_meta_arena::ArenaCtx>::check_unfoldable(chk, c)? {
+            return Ok(Delta::Stop);
+        }
         // `matchConstAux (ignoreTransparency := true)`: this unfolding only, not the reductions it
         // makes.
         let ignore = std::mem::take(&mut chk.ctx.ignore_transparency);
@@ -4304,6 +4322,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         simp: None,
         ignore_transparency: false,
         meta_tiers: None,
+        unfold_axioms: RefCell::new(Vec::new()),
     }
 }
 

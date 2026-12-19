@@ -1866,14 +1866,14 @@ pub trait ArenaCtx: ReduceCtx {
     /// The question's metavariable context.
     fn mctx(&self) -> &MCtx;
 
-    /// Declines when the definition or theorem `c` is one Meta does not see as such (its value
-    /// not exposed to this module: Meta's `getUnfoldableConst?` finds an axiom, and records it
-    /// for the error's note), so that Meta answers.
-    fn check_unfoldable(_chk: &mut Checker<'_, Self>, _c: NameId) -> R<()>
+    /// Whether Meta sees the definition or theorem `c` as unfoldable (`false` when its value is
+    /// not exposed to this module: Meta's `getUnfoldableConst?` finds an axiom, records it with
+    /// `recordUnfoldAxiom`, and returns `none` without unfolding).
+    fn check_unfoldable(_chk: &mut Checker<'_, Self>, _c: NameId) -> R<bool>
     where
         Self: Sized,
     {
-        Ok(())
+        Ok(true)
     }
 
     /// The question's metavariable context, to assign.

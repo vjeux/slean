@@ -1647,7 +1647,9 @@ fn delta_candidate<C: ArenaCtx>(
     let ConstantInfo::Defn(d) = &*info else {
         return Ok(None);
     };
-    C::check_unfoldable(chk, c)?;
+    if !C::check_unfoldable(chk, c)? {
+        return Ok(None);
+    }
     let hints = d.hints;
     Ok(C::unfold_ok(&chk.ctx, &chk.st, &info).then_some((c, hints)))
 }
