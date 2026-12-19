@@ -115,6 +115,10 @@ pub(crate) struct SimpSeed {
     thm_index: FxHashMap<usize, u32>,
     /// [`SimpHost::simp_thm`]'s answers, by theorem.
     thm_data: FxHashMap<u32, SimpThm>,
+    /// The question's free variables (`MetaCtx::fvar_objs`, the first `fvar_indexed` of them) by
+    /// their names' hashes, for [`decode_proof`].
+    fvar_index: FxHashMap<u64, Vec<u32>>,
+    fvar_indexed: usize,
     origins: Vec<Origin>,
     /// The origins by their hash (`Origin`'s `Hashable`), for [`origin_ref`].
     origin_index: FxHashMap<u64, Vec<u32>>,
@@ -312,10 +316,7 @@ fn decode_proof(
             chk.st.mk_const(n, ls)
         }
         ExprView::Fvar { fvar_id } => {
-            let pos =
-                chk.ctx.fvar_objs.iter().position(|o| {
-                    <lean_types::lean::expr::FVarId as Value>::cast_ref(o) == fvar_id
-                });
+            let pos = foreign_fvar_pos(chk, fvar_id);
             match pos {
                 Some(i) => chk.st.mk_fvar(FVarId(FOREIGN_FVAR | i as u32)),
                 None => return slean_meta_arena::decline("simp: a theorem's free variable"),
@@ -367,6 +368,28 @@ fn decode_proof(
         }
         _ => return slean_meta_arena::decline("simp: a theorem's proof term"),
     })
+}
+
+/// The position of `x` among the question's free variables (`MetaCtx::fvar_objs`), found by its
+/// name's hash (the variables decoded since the last lookup indexed first).
+fn foreign_fvar_pos(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    x: &lean_types::lean::expr::FVarId,
+) -> Option<usize> {
+    use lean_types::lean::expr::{FVarId, FVarIdApi as _};
+    let hash = |x: &FVarId| slean_rt::containers::name::hash_of(x.name().as_obj());
+    let objs = &chk.ctx.fvar_objs;
+    let s = chk.ctx.simp.as_mut().expect("a simp question's seed");
+    for (i, o) in objs.iter().enumerate().skip(s.fvar_indexed) {
+        let h = hash(<FVarId as Value>::cast_ref(o));
+        s.fvar_index.entry(h).or_default().push(i as u32);
+    }
+    s.fvar_indexed = objs.len();
+    s.fvar_index
+        .get(&hash(x))?
+        .iter()
+        .map(|&i| i as usize)
+        .find(|&i| <FVarId as Value>::cast_ref(&objs[i]) == x)
 }
 
 /// `Expr.lt` orders free variables by their names (`simpArith`'s atoms): a foreign one's, from
@@ -1186,6 +1209,8 @@ fn run(
         thms: Vec::new(),
         thm_index: FxHashMap::default(),
         thm_data: FxHashMap::default(),
+        fvar_index: FxHashMap::default(),
+        fvar_indexed: 0,
         origins: Vec::new(),
         origin_index: FxHashMap::default(),
         erased: FxHashMap::default(),

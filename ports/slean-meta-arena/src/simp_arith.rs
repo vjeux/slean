@@ -73,46 +73,31 @@ pub(crate) fn consume_mdata<C: ArenaCtx>(chk: &Checker<'_, C>, mut e: ExprId) ->
     e
 }
 
-/// `Expr.consumeTypeAnnotations`
+/// `Expr.consumeTypeAnnotations`: `optParam α d` and `autoParam α t` give `α`, `outParam α` and
+/// `semiOutParam α` too. The head is read first: the names are compared only for a constant
+/// applied to one argument or two.
 fn consume_type_annotations<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut e: ExprId) -> ExprId {
     loop {
-        if is_app_of_arity(chk, e, "optParam", 2) || is_app_of_arity(chk, e, "autoParam", 2) {
-            let ExprView::App(f, _) = chk.st.expr_view(e) else {
-                return e;
-            };
-            let ExprView::App(_, a) = chk.st.expr_view(f) else {
-                return e;
-            };
-            e = a;
-        } else if is_app_of_arity(chk, e, "outParam", 1)
-            || is_app_of_arity(chk, e, "semiOutParam", 1)
-        {
-            let ExprView::App(_, a) = chk.st.expr_view(e) else {
-                return e;
-            };
-            e = a;
-        } else {
+        let ExprView::App(f, a) = chk.st.expr_view(e) else {
             return e;
+        };
+        match chk.st.expr_view(f) {
+            ExprView::Const(k, _)
+                if k == name(chk, "outParam") || k == name(chk, "semiOutParam") =>
+            {
+                e = a;
+            }
+            ExprView::App(g, ty) => match chk.st.expr_view(g) {
+                ExprView::Const(k, _)
+                    if k == name(chk, "optParam") || k == name(chk, "autoParam") =>
+                {
+                    e = ty;
+                }
+                _ => return e,
+            },
+            _ => return e,
         }
     }
-}
-
-/// `Expr.isAppOfArity e c n` (no annotation dropped).
-fn is_app_of_arity<C: ArenaCtx>(
-    chk: &mut Checker<'_, C>,
-    e: ExprId,
-    dotted: &'static str,
-    n: usize,
-) -> bool {
-    let mut e = e;
-    for _ in 0..n {
-        let ExprView::App(f, _) = chk.st.expr_view(e) else {
-            return false;
-        };
-        e = f;
-    }
-    let c = name(chk, dotted);
-    matches!(chk.st.expr_view(e), ExprView::Const(k, _) if k == c)
 }
 
 /// `match_expr e with | c a₁ … aₙ => …`: the arguments when `e` (cleaned up, each function part
