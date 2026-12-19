@@ -10,6 +10,8 @@ repository.workspace = true
 # Operation counters of the evaluation-based checker (SLEAN_NBE_STATS); off by default
 # because they cost instructions on its hottest paths.
 nbe-stats = []
+# slean-rt's heap as the global allocator instead of the system's, for comparing the two.
+rt-heap = ["dep:slean-rt-core"]
 
 [dependencies]
 hashbrown = { workspace = true }
@@ -32,8 +34,8 @@ rayon = { workspace = true }
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = { workspace = true }
 
-# The global allocator's small blocks (`alloc.rs`, spec 014 FR51).
-slean-rt-core = { path = "../slean-rt-core" }
+# The feature `rt-heap`'s global allocator (`main.rs`).
+slean-rt-core = { path = "../slean-rt-core", optional = true }
 [[bin]]
 name = "slean-kcheck"
 path = "src/kcheck/main.rs"

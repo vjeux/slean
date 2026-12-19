@@ -15,7 +15,7 @@ on:
         required: false
         default: "3"
       features:
-        description: "slean-kcheck's cargo features (for example nbe-stats)"
+        description: "slean-kcheck's cargo features (for example rt-heap)"
         required: false
         default: ""
       head:
