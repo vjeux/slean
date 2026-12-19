@@ -17,7 +17,7 @@ slean works directly on Lean's reference-counted objects. Rust keeps that memory
 ## Requirements
 
 - **FR1 — Tier 3 forbids unsafe.** Every tier-3 crate MUST have `#![forbid(unsafe_code)]`.
-- **FR2 — Tier 1 is audited.** Every `unsafe` block in tier 1 MUST carry a `// SAFETY:` comment stating the invariant it relies on. A crate's count of `unsafe` blocks MUST NOT grow without review. SAFETY.md's list of tier-1 crates MUST name exactly the crates that have a tier-1 budget, so that the documented claim matches the code.
+- **FR2 — Tier 1 is audited.** Every `unsafe` block in tier 1 MUST carry a `// SAFETY:` comment stating the invariant it relies on. Only the tier-1 crates, a reviewed list, may hold `unsafe` code; their counts of `unsafe` blocks are reported, not capped (DEC-7). SAFETY.md's list of tier-1 crates MUST name exactly those crates, so that the documented claim matches the code.
 - **FR4 — Ownership in the types.** No tier-3 signature may carry a raw object pointer. Constructors MUST take their fields by value, so that one owned reference moves into the object.
 - **FR5 — Checked reads.** Reading an object's fields MUST check its shape (scalar or object, kind, tag, field counts) against the layout first. A value of the wrong type MUST read as wrong data or panic, never as memory corruption.
 - **FR6 — State guards.** Monad handles MUST NOT be `Copy`. A state cell's contents MUST only be taken through a guard that mutably borrows the handle, so calling into Lean or a Lean closure while the state is out doesn't compile.
@@ -40,7 +40,7 @@ slean works directly on Lean's reference-counted objects. Rust keeps that memory
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | `cargo xtask unsafe-report --check` (its FORBID list: each crate root, binaries included, says `#![forbid(unsafe_code)]`; every crate is on exactly one of its lists); xtask tests `every_crate_is_on_one_list`, `crate_roots_include_binaries` | CI |
-| FR2 | `cargo xtask unsafe-report --check` (TIER1_BUDGETS: budgets and SAFETY comments in audited crates; PENDING_BUDGETS: budgets that only go down for crates not audited yet and for porting crates migrating; SAFETY.md's tier-1 crate list against TIER1_BUDGETS), `safety_md_lists_exactly_the_tier1_crates` (xtask); `bulk_writers_claim_hand_over_and_publish_in_order` (slean-term's bulk writers, which let slean-olean::ndjson forbid unsafe code) | CI, unit |
+| FR2 | `cargo xtask unsafe-report --check` (TIER1: SAFETY comments in every tier-1 crate; SAFETY.md's tier-1 crate list against TIER1), `safety_md_lists_exactly_the_tier1_crates` (xtask); `bulk_writers_claim_hand_over_and_publish_in_order` (slean-term's bulk writers, which let slean-olean::ndjson forbid unsafe code) | CI, unit |
 | FR4 | lean-obj `make_mut_copies_shared_objects` (a constructor takes its fields by value: exactly their references), `arrays_update_in_place_or_copy`, `fixed_arity_applications` (applications consume exactly their arguments); slean-rt::containers `persistent_hash_map_updates_copy_shared_and_reuse_exclusive`; `cargo xtask unsafe-report --check` (tier 3 forbids unsafe code, so no signature of it reads a raw object pointer) | unit, CI |
 | FR5 | `a_wrong_shape_panics`; `out_of_range_fields_panic`; `out_of_range_scalars_panic`; `ctor_fields_and_scalars_are_checked` | unit |
 | FR6 | `Layer::state` (its `compile_fail` doctest uses the handle while a guard is held); positive control `positive_controls_compile` | unit |
@@ -92,3 +92,8 @@ The first runs (Dec 14) found these, each fixed by the crate's owner or reported
 - `Json.parse` recursing once per level of nesting, which overflowed the stack at 1,000 levels in a debug build;
 - a closure-table count reserved before reading in slean-olean's `Part::new`, and the prefix decoder's count-sized reservations (slean-db);
 - `Db::validate` slicing a module's imports by its record's unchecked offset and length (slean-db).
+
+### DEC-7 — Tier-1 `unsafe` counts are not capped
+
+vjeux, Dec 18, 2026 (22:52 PT, relayed by the coordinator): the per-crate numeric budgets of tier-1 `unsafe` blocks (`TIER1_BUDGETS`, and the ratchet that lowered them in every commit) are dropped. The tier-1 crates stay a named, reviewed list (`TIER1` in xtask/src/unsafe_report.rs, SAFETY.md's tier-1 table); every `unsafe` block in them keeps its `SAFETY:` comment (FR2); and every other crate keeps `#![forbid(unsafe_code)]` at its root (FR1), each crate on exactly one list, so no crate drops the forbid unnoticed. Removing `unsafe` that is not needed (DEC-4) still stands.
+
