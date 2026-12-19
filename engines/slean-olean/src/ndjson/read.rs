@@ -538,23 +538,31 @@ fn parse_chunk<const COLD: bool>(
                     && pos < limit
                     && let Some((id, f, a, nl)) = fast::app_line(&bytes[pos..])
                 {
-                    let fits = |v: u64| v < u64::from(slean_term::LOCAL_BIT);
-                    if next.is_some_and(|x| x != id) || id >= p.id_bound || !fits(f) || !fits(a) {
+                    // The batch's ids follow on from `next` (the claim checks them against the
+                    // bound), and the children fit below the local bit.
+                    if k == 0 {
+                        if next.is_some_and(|x| x != id) {
+                            chunk.fallback = true;
+                            return chunk;
+                        }
+                        first = id;
+                    } else if id != first + k as u64 {
                         chunk.fallback = true;
                         return chunk;
                     }
-                    if k == 0 {
-                        first = id;
+                    if (f | a) >= u64::from(slean_term::LOCAL_BIT) {
+                        chunk.fallback = true;
+                        return chunk;
                     }
                     batch[k] = (f as u32, a as u32);
                     k += 1;
-                    next = Some(id + 1);
                     pos += nl + 1;
                 }
                 if k == 0 {
                     break;
                 }
-                if !p.writer.claim_write_apps(first, &batch[..k]) {
+                next = Some(first + k as u64);
+                if first + k as u64 > p.id_bound || !p.writer.claim_write_apps(first, &batch[..k]) {
                     chunk.fallback = true;
                     return chunk;
                 }
