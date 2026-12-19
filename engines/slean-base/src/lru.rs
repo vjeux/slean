@@ -40,26 +40,24 @@ fn measure(p: &Path) -> (u64, SystemTime) {
     (bytes, used)
 }
 
-/// spec 007 FR9: the caches' shares of their total budget, in 49ths: library-search indexes 20,
-/// proof terms 12, Lake's snapshots of elaborations 8, unpacked compact databases 4, CDN objects 2,
-/// plugin shims 2, module summaries 1 (of the default 12.25 GiB: 5, 3, 2, 1, 0.5, 0.5 and 0.25
-/// GiB; the module summaries are slean-olean's records of the module files a region import maps).
+/// spec 007 FR9: the caches' shares of their total budget, in 45ths: library-search indexes 20,
+/// proof terms 12, Lake's snapshots of elaborations 8, CDN objects 2, plugin shims 2, module
+/// summaries 1 (of the default 11.25 GiB: 5, 3, 2, 0.5, 0.5 and 0.25 GiB; the module summaries are slean-olean's records of the module files a region import maps).
 /// Proof terms hold most of a Mathlib build's (3.5-4 GB, perf-meta); indexes two `import Mathlib`
 /// index sets with their slices (about 4 GB each: elaborator core); the snapshots (spec 043 FR8,
-/// `incr/`) about fifteen Mathlib modules'. The region cache's 51 100ths of 25 GiB went with it
-/// (spec 017 DEC-9: modules are read from packs, nothing fills it).
+/// `incr/`) about fifteen Mathlib modules'. The region cache's 51 100ths of 25 GiB and the unpacked
+/// compact databases' 4 49ths went with them (spec 017 DEC-9: modules are read from packs).
 pub const SHARES: &[(&str, u64)] = &[
     ("exact-index", 20),
     ("proofs", 12),
     ("incr", 8),
-    ("unpacked-db", 4),
     ("cdn", 2),
     ("plugin-shims", 2),
     ("module-summaries", 1),
 ];
 
 /// The denominator of [`SHARES`].
-const PARTS: u64 = 49;
+const PARTS: u64 = 45;
 
 /// spec 007 FR9: the module summaries' budget (`module-summaries/`, slean-olean's logs of what an
 /// import reads of each module file): their share, unless `SLEAN_TUNE=module-summaries-max-bytes`.
@@ -67,11 +65,11 @@ pub fn module_summaries_budget() -> u64 {
     crate::tune("module-summaries-max-bytes").unwrap_or_else(|| budget("module-summaries"))
 }
 
-/// The caches' total budget: `SLEAN_TUNE=cache-max-gb` (a decimal number of GiB), else 12.25 GiB.
+/// The caches' total budget: `SLEAN_TUNE=cache-max-gb` (a decimal number of GiB), else 11.25 GiB.
 pub fn total_budget() -> u64 {
     crate::tune::<f64>("cache-max-gb")
         .filter(|g| g.is_finite() && *g >= 0.0)
-        .map_or(49 << 28, |g| (g * (1u64 << 30) as f64) as u64)
+        .map_or(45 << 28, |g| (g * (1u64 << 30) as f64) as u64)
 }
 
 /// spec 007 FR9: the default budget of the cache `name` (a directory of the cache root): its share of
@@ -187,6 +185,7 @@ pub fn stale_entries(root: &Path, config: Option<&Path>, validated: &str) -> Vec
             || name == "hydrated"
             || name == "images"
             || name == "regions"
+            || name == "unpacked-db"
             || name == "lean-version"
             || name.starts_with("lean-version-")
             || old_validated
@@ -238,12 +237,12 @@ mod tests {
         assert_eq!(names(over_budget(&all, 100, at(4), &[kept])), ["b", "c"]);
     }
 
-    /// spec 007 FR9: the shares split the total budget: 12.25 GiB gives indexes 5, proof terms 3,
-    /// Lake's snapshots of elaborations 2 (spec 043 FR8), unpacked databases 1, CDN objects and
-    /// shims 0.5 GiB each; an unknown cache (the region cache's, the import images') gets none.
+    /// spec 007 FR9: the shares split the total budget: 11.25 GiB gives indexes 5, proof terms 3,
+    /// Lake's snapshots of elaborations 2 (spec 043 FR8), CDN objects and shims 0.5 GiB each; an
+    /// unknown cache (the region cache's, the unpacked databases', the import images') gets none.
     #[test]
     fn the_default_budgets_add_up_to_the_total() {
-        let total = 49u64 << 28;
+        let total = 45u64 << 28;
         let sum: u64 = SHARES.iter().map(|(n, _)| budget_of(n, total)).sum();
         assert_eq!(sum, total);
         assert_eq!(budget_of("regions", total), 0);
@@ -251,7 +250,7 @@ mod tests {
         assert_eq!(budget_of("incr", total), 2 << 30);
         assert_eq!(budget_of("proofs", total), 3 << 30);
         assert_eq!(budget_of("exact-index", total), 5 << 30);
-        assert_eq!(budget_of("unpacked-db", total), 1 << 30);
+        assert_eq!(budget_of("unpacked-db", total), 0);
         assert_eq!(budget_of("cdn", total), 1 << 29);
         assert_eq!(budget_of("plugin-shims", total), 1 << 29);
         assert_eq!(budget_of("module-summaries", total), 1 << 28);
@@ -260,7 +259,7 @@ mod tests {
     }
 
     /// spec 007 FR9: `slean gc` removes the dead directories (import images', spec 011 DEC-4, and
-    /// the region cache's, spec 017 DEC-9, among them), the old `lean --version` answers (in the root, and the `lean-version/` directory
+    /// the region cache's and the unpacked databases', spec 017 DEC-9, among them), the old `lean --version` answers (in the root, and the `lean-version/` directory
     /// spec 031 FR111 retired), other formats' validated-olean records and the old secrets,
     /// nothing else.
     #[test]
@@ -268,7 +267,14 @@ mod tests {
         let d = std::env::temp_dir().join(format!("slean-config-stale-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         let (root, conf) = (d.join("cache"), d.join("conf"));
-        for p in ["db", "hydrated", "images", "regions", "lean-version"] {
+        for p in [
+            "db",
+            "hydrated",
+            "images",
+            "regions",
+            "unpacked-db",
+            "lean-version",
+        ] {
             std::fs::create_dir_all(root.join(p)).unwrap();
         }
         for f in [
@@ -305,6 +311,7 @@ mod tests {
                 "cache/olean-validated-v1",
                 "cache/olean-validated-v1.idx",
                 "cache/regions",
+                "cache/unpacked-db",
                 "conf/image-key",
                 "conf/seal.key",
             ]

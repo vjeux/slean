@@ -10,7 +10,7 @@ Lean's frontend, standard library and Lake are Lean code compiled to C. That C c
 
 In the other direction, Lean functions marked `@[export sym]` are called by the C++ code (kernel, library, runtime): a Rust replacement of a C++ file must call the same Lean functions. Section 3. Section 4 lists what Lean's C++ kernel and library (`libleancpp.a`) need from its C++ runtime (`libleanrt.a`), which decides when slean-rt can replace the runtime under the C++ kernel.
 
-Columns: *needed* = referenced by the compiled `Init`, `Std`, `Lean` and `Lake` libraries (an `@[extern]` that is not needed by compiled code can still be called by interpreted code, so all of them must exist). Semantics: the declaration's docstring (first sentence), else its signature; the C/C++ file note above each table describes the group. Owners: runtime = slean-rt, kernel = slean-kernel (the kernel API, K3), IR = slean-ir, olean/db = slean-olean/slean-db, frontend = slean-frontend (Rust replacements of the remaining C++ behind the same Lean API).
+Columns: *needed* = referenced by the compiled `Init`, `Std`, `Lean` and `Lake` libraries (an `@[extern]` that is not needed by compiled code can still be called by interpreted code, so all of them must exist). Semantics: the declaration's docstring (first sentence), else its signature; the C/C++ file note above each table describes the group. Owners: runtime = slean-rt, kernel = slean-kernel (the kernel API, K3), IR = slean-ir, olean/db = slean-olean, frontend = slean-frontend (Rust replacements of the remaining C++ behind the same Lean API).
 
 ## Summary
 
@@ -19,7 +19,7 @@ Columns: *needed* = referenced by the compiled `Init`, `Std`, `Lean` and `Lake` 
 | runtime (slean-rt) | 776 | 726 | 23 |
 | kernel (slean-kernel) | 8 | 8 | 2 |
 | IR (slean-ir) | 88 | 88 | 2 |
-| olean/db (slean-olean, slean-db) | 3 | 3 | 1 |
+| olean/db (slean-olean) | 3 | 3 | 1 |
 | frontend (slean-frontend) | 36 | 36 | 15 |
 | implemented in Lean (`@[export]` of the same symbol) | 67 | 67 | 37 |
 | external C libraries | 52 | 52 | 1 |
@@ -1076,7 +1076,7 @@ LLVM C API bindings used by the LLVM backend (`EmitLLVM`).
 | `Lean.LLVM.getFirstInstruction` <sub>Lean/Compiler/IR/LLVMBindings.lean:199</sub> | `lean_llvm_get_first_instruction` | 1414 | yes | `opaque getFirstInstruction (bb : BasicBlock ctx) : BaseIO (Option (Value ctx))` |
 | `Lean.LLVM.positionBuilderBefore` <sub>Lean/Compiler/IR/LLVMBindings.lean:202</sub> | `lean_llvm_position_builder_before` | 1430 | yes | `opaque positionBuilderBefore (builder : Builder ctx) (instr : Value ctx) : BaseIO Unit` |
 
-### olean/db (slean-olean, slean-db)
+### olean/db (slean-olean)
 
 #### `src/library/module.cpp` (3)
 

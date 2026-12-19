@@ -1,6 +1,5 @@
 //! spec 017 FR48 tier 2, FR50: the records a module pack carries beside its tables, in the layouts
-//! module packs already hold (moved here from slean-db, whose value stores spec 017 DEC-9
-//! retires): the proof-term cache (the `ProofCache` section) and Lake's hashes of the module's
+//! module packs hold: the proof-term cache (the `ProofCache` section) and Lake's hashes of the module's
 //! part files (the `PartHashes` section), and the part files' suffixes they number.
 
 use crate::format::SectionKind;

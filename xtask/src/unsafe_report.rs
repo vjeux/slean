@@ -296,11 +296,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // by every process.
     // +5 (windows-port, spec 035 FR11): #[cfg(windows)] VirtualAlloc/CreateFileMappingW/
     // MapViewOfFileEx/VirtualQuery/UnmapViewOfFile region mapping and Win32 process-exit check.
-    // +3 (olean/db, Dec 15, vjeux's unsafe cleanup): slean-db's 4 moved here and slean-db forbids
-    // unsafe code: `plain::bytes_of` and `plain::view` (plain `#[repr(C)]` records read and written
-    // in place, declared with `plain_record!`), `ReadOnlyMap::release` (`MADV_DONTNEED`); its file
-    // mapping is `archive::map_readonly`.
-    ("slean-olean", 15),
+    // Dec 18: `plain`'s in-place records and `ReadOnlyMap::release` went with slean-db, their one
+    // user (-3).
+    ("slean-olean", 12),
     // spec 003 DEC-4 (Dec 12, perf-jit's OK): the IR interpreter's and JIT's object handling and
     // native calls (SAFETY.md tier 1: JIT/AOT execution).
     // (perf-jit, spec 002 FR30, DEC-15: the cold tail's trace hook, capi::slean_cold_tail_hit, and its
@@ -429,12 +427,10 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-meta-arena",
     // olean/db: omega's elimination over flat integers (spec 001 FR2).
     "slean-omega",
-    // olean/db: the knowledge database (Dec 15: its mapping and in-place records went to slean-olean).
-    "slean-db",
     // perf-kernel: the slean pack, the pointer-free storage format (spec 017 DEC-9): every
     // reference checked where it is read, no unsafe code.
     "slean-pack",
-    // The proof-state snapshot RPC's client (specs 032, 033), out of slean-db (Dec 18).
+    // The proof-state snapshot RPC's client (specs 032, 033).
     "slean-snapshot",
     // olean/db: the lean4export NDJSON codec and reader (Dec 15: its bulk expression writes go
     // through slean-term's `BulkWriter` and `Held`).

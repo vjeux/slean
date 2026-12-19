@@ -72,16 +72,6 @@ slean-base	panic	SINK	thread-local	TODO
 slean-cadical	binding	CLASS	once	immutable	an external class, registered once: the same descriptor whatever ran before
 slean-cadical	open_win_temp_stream	SEQ	atomic	TODO	
 slean-cli	main	GLOBAL	static	immutable	the #[global_allocator] handle: no state of its own (the heap's state is the allocator's statics)
-slean-db	native	UNWRITABLE	atomic	TODO	
-slean-db	native::cache_root	R	once	TODO	
-slean-db	native::collect_garbage_daily	ONCE	once	TODO	
-slean-db	native::find_in_value_store	DIRS	lock	TODO	
-slean-db	native::olean_only	O	once	immutable	slean's own debug, log or tuning switch (env::var_os("SLEAN_OLEAN""): read once from the process environment
-slean-db	native::pending	P	lock	TODO	
-slean-db	native::stores	S	once	TODO	
-slean-db	values	WRITTEN_HOOK	once	TODO	
-slean-db	values::decode_pool	P	once	TODO	
-slean-db	values::fill_pool	P	once	TODO	
 slean-driver	lake_worker::serve	RUNS	atomic	TODO	
 slean-driver	library_setup	ONCE	once	TODO	
 slean-driver	repl	CLIENT_DIR	thread-local	TODO	
@@ -2477,18 +2467,14 @@ slean-leanobj	print	NAME_X	lazy	immutable	LeanLazy closed term: built once from 
 slean-leanobj	replace	REPLACE_CACHES	thread-local	TODO	
 slean-olean	archive::inputs_noted	I	lock	TODO	
 slean-olean	archive::ir_regions	R	lock	TODO	
-slean-olean	archive::open_files	OPEN	lock	TODO	
 slean-olean	archive::read_identities	I	lock	TODO	
 slean-olean	archive::shared_memo	BY_DIR	lock	TODO	
-slean-olean	archive::write_content_addressed	SEQ	atomic	TODO	
 slean-olean	leantar::TempFile::new	NEXT	atomic	TODO	
 slean-olean	leantar::lgz	STATS	static	TODO	
 slean-olean	leantar::ltar::unpack	WARNED	once	TODO	
 slean-olean	ndjson::read::cold	DECODER	thread-local	TODO	
 slean-olean	ndjson::read::cold::ColdProofs::new	NEXT	atomic	TODO	
 slean-olean	prevalidate	DISABLED	atomic	TODO	
-slean-olean	prevalidate	FILLER	once	TODO	
-slean-olean	prevalidate	FILLS	atomic	TODO	
 slean-olean	prevalidate	QUEUE	once	TODO	
 slean-olean	prevalidate	VALIDATOR	once	TODO	
 slean-olean	prevalidate	WALKS	atomic	TODO	

@@ -1,7 +1,7 @@
 //! `cargo xtask slean-format-check` (spec 017 FR44, FR46): the gated toolchain's `lean` writes a
 //! module as one `.slean` file holding exactly what it writes as `.olean` files, `SLEAN_OLEAN=1`
 //! keeps the `.olean` files, and `leanchecker` finds and replays a module held in its own `.slean`
-//! or in a directory's store; `kcheck --olean --pack` checks a self-contained package pack and
+//! or in a directory's package pack; `kcheck --olean --pack` checks a self-contained package pack and
 //! refuses one that is not (spec 017 FR55); the fork server's zygote builds a package pack's
 //! modules ahead (spec 042 FR3).
 
@@ -13,7 +13,7 @@ pub const USAGE: &str = "  slean-format-check [--lean PATH]
       `lean -o M.slean`, and checks that each `.slean` (a module pack: spec 017 DEC-9) gives back
       the `.olean` files byte for byte, and that `SLEAN_OLEAN=1` writes `.olean`
       files for `-o M.slean`; spec 017 FR46: `leanchecker` replays each module from its own
-      `.slean` alone and from a directory's `.store.slean`. PATH defaults to
+      `.slean` alone. PATH defaults to
       target/slean-toolchain/bin/lean.
 ";
 
@@ -789,7 +789,7 @@ fn package_import(lean: &Path, dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// `leanchecker module` with `lib` on `LEAN_PATH` and a cache home (so region cache) under `dir`.
+/// `leanchecker module` with `lib` on `LEAN_PATH` and a cache home under `dir`.
 fn leanchecker(lean: &Path, dir: &Path, lib: &Path, module: &str) -> Result<(), String> {
     let checker = lean.with_file_name("leanchecker");
     // leanchecker runs `lean` itself: the toolchain's, first on PATH.

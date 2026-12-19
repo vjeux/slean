@@ -1138,22 +1138,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "slean-db"
-version = "0.0.0"
-dependencies = [
- "blake3",
- "memmap2",
- "num-bigint",
- "rayon",
- "rustc-hash",
- "slean-base",
- "slean-olean",
- "slean-pack",
- "slean-term",
- "zstd",
-]
-
-[[package]]
 name = "slean-driver"
 version = "0.0.0"
 dependencies = [
@@ -1165,7 +1149,6 @@ dependencies = [
  "serde_json",
  "slean-base",
  "slean-cadical",
- "slean-db",
  "slean-frontend",
  "slean-init",
  "slean-ir",
@@ -1216,7 +1199,6 @@ version = "0.0.0"
 dependencies = [
  "lean-obj",
  "lean-types",
- "slean-db",
  "slean-driver",
  "slean-lean",
  "slean-olean",
@@ -1295,7 +1277,6 @@ dependencies = [
  "rayon",
  "rustc-hash",
  "slean-base",
- "slean-db",
  "slean-olean",
  "slean-pack",
  "slean-rt-core",
@@ -1401,7 +1382,6 @@ dependencies = [
  "lean-obj",
  "lean-types",
  "slean-base",
- "slean-db",
  "slean-record",
  "slean-rt",
  "slean-term",
@@ -1868,7 +1848,6 @@ dependencies = [
  "serde_json",
  "sha2",
  "slean-base",
- "slean-db",
  "slean-install",
  "slean-ir",
  "slean-olean",

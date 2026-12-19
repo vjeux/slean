@@ -43,7 +43,7 @@ pub fn undefined_symbols(path: &Path) -> Result<Vec<String>, String> {
 
 /// The modules a plugin imports, read from the module initializers it calls
 /// (`initialize_<module>`, each `_` a `.`), where the search path has them: as files, or held in a
-/// directory's store (a release's Lean core, spec 017 FR44), read from the region cache.
+/// directory's package pack (a release's Lean core, spec 017 FR56).
 fn imported_modules(undefined: &[String], search_path: &[PathBuf]) -> Vec<Name> {
     undefined
         .iter()
@@ -425,8 +425,8 @@ pub fn compile_objects(
 
 /// The search path for the toolchain's IR: `$LEAN_PATH`, then the toolchain's `lib/lean`
 /// (`$LEAN_SYSROOT`'s, else that of the toolchain this binary runs from: `slean-ir aot` and its
-/// tests run outside one), whose modules are files or held in its store (a release, spec 035
-/// FR8), which [`FileEnv`] reads from the region cache module by module.
+/// tests run outside one), whose modules are files or held in its package pack (a release, spec 035
+/// FR8), which [`FileEnv`] reads module by module.
 pub(crate) fn search_path() -> Vec<PathBuf> {
     let mut out: Vec<PathBuf> = std::env::var_os("LEAN_PATH")
         .map(|p| std::env::split_paths(&p).collect())

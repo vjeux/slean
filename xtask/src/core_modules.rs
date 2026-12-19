@@ -58,7 +58,7 @@ pub fn slean_modules(lib: &Path) -> std::collections::BTreeMap<String, PathBuf> 
         .filter_map(|f| {
             let rel = f.strip_prefix(lib).ok()?.with_extension("");
             let name = rel.to_string_lossy().replace(['/', '\\'], ".");
-            // The toolchain's library store (`.store.slean`) is no module.
+            // A hidden file (an earlier slean's `.store.slean`) is no module.
             (!name.starts_with('.') && !name.is_empty()).then_some((name, f))
         })
         .collect()

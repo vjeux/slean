@@ -111,40 +111,19 @@ fn uses(b: &FnBody, out: &mut Vec<Use>) {
     }
 }
 
-/// Resolves `name`'s `.olean` path on `search_path`: an `.olean` file directly, else a `.slean`
-/// module or `.store.slean` entry materialized through `slean_db::native::resolve` (spec 017 FR46,
-/// spec 036 FR2).
+/// Resolves `name`'s `.olean` path on `search_path`: the stock toolchain's `.olean` file (spec 036
+/// DEC-4).
 pub(crate) fn resolve_olean(search_path: &[PathBuf], name: &Name) -> Option<PathBuf> {
-    if let Some(p) = find_module_file(search_path, name, "olean") {
-        return Some(p);
-    }
-    let comps: Vec<String> = name
-        .comps()
-        .iter()
-        .map(|c| match c {
-            slean_ir::name::Comp::Str(s) => s.to_string(),
-            slean_ir::name::Comp::Num(n) => n.to_string(),
-        })
-        .collect();
-    search_path
-        .iter()
-        .find_map(|dir| slean_db::native::resolve(search_path, dir, &comps))
-        .and_then(Result::ok)
+    find_module_file(search_path, name, "olean")
 }
 
-/// Resolves `name`'s `.ir` path on `search_path`: a loose `.ir` file, else the `.ir` part stored
-/// beside `resolve_olean` in the content-addressed `.slean-regions` cache.
+/// Resolves `name`'s `.ir` path on `search_path`: the stock toolchain's `.ir` file.
 pub(crate) fn resolve_ir(search_path: &[PathBuf], name: &Name) -> Option<PathBuf> {
-    if let Some(p) = find_module_file(search_path, name, "ir") {
-        return Some(p);
-    }
-    let olean = resolve_olean(search_path, name)?;
-    let ir = olean.with_extension("ir");
-    (ir.is_file() || slean_olean::archive::read_content_addressed(&ir).is_some()).then_some(ir)
+    find_module_file(search_path, name, "ir")
 }
 
 /// The IR of `module` on `search_path`: its `.ir` for a module-system module (the full IR), else
-/// its `.olean` (or `.slean` / `.store.slean` equivalent).
+/// its `.olean`.
 pub fn module_ir(
     search_path: &[PathBuf],
     module: &str,
@@ -226,40 +205,6 @@ fn decl_positions(img: &Image, md: &ModuleData) -> Result<FxHashMap<Name, (usize
         if line.is_scalar() && col.is_scalar() {
             let n = d.name(e.field(0).map_err(err)?).map_err(err)?;
             out.insert(n, (line.unbox(), col.unbox()));
-        }
-    }
-    Ok(out)
-}
-
-/// Each declaration of `module` with a range (`Lean.declRangeExt`, in any part of its `.olean`
-/// chain): its range's start and end positions, (line, codepoint column) each
-/// (`DeclarationRanges` is `[range, selectionRange]`, `DeclarationRange` is `[pos, charUtf16,
-/// endPos, endCharUtf16]`, `Position` is `[line, column]`), for `xtask port-drift`.
-pub fn decl_ranges(
-    search_path: &[PathBuf],
-    module: &str,
-) -> Result<BTreeMap<String, (Position, Position)>, String> {
-    let name = Name::from_dotted(module);
-    let olean =
-        resolve_olean(search_path, &name).ok_or_else(|| format!("module {module} not found"))?;
-    let img = Image::open_module(&olean).map_err(|e| format!("{}: {e}", olean.display()))?;
-    let err = |e: slean_ir::decode::DecodeError| e.to_string();
-    let pos = |o: FileObj| -> Result<Option<Position>, String> {
-        let (line, col) = (o.field(0).map_err(err)?, o.field(1).map_err(err)?);
-        Ok((line.is_scalar() && col.is_scalar()).then(|| (line.unbox(), col.unbox())))
-    };
-    let mut d = Decoder::new();
-    let mut out = BTreeMap::new();
-    for part in img.parts() {
-        let md = ModuleData::read(&img, part.root()).map_err(|e| e.to_string())?;
-        for e in olean_entries(&img, &md, "Lean.declRangeExt")? {
-            let range = e.field(1).map_err(err)?.field(0).map_err(err)?;
-            let start = pos(range.field(0).map_err(err)?)?;
-            let end = pos(range.field(2).map_err(err)?)?;
-            if let (Some(start), Some(end)) = (start, end) {
-                let n = d.name(e.field(0).map_err(err)?).map_err(err)?;
-                out.insert(n.to_string(), (start, end));
-            }
         }
     }
     Ok(out)

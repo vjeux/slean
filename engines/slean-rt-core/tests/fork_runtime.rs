@@ -133,7 +133,7 @@ fn main() {
     // SAFETY: a main function of this file's, with no arguments.
     let r = unsafe { slean_rt_core::init::lean_run_main(fork_from_main, 0, core::ptr::null_mut()) };
     assert_eq!(lean_unbox(r), 7, "the fork from the stand-in ran");
-    // spec 031 FR66: another thread alive (a library's pool, slean-db's decoding threads): no
+    // spec 031 FR66: another thread alive (a library's pool, an import's pack threads): no
     // fork, a refusal a fork server cures by restarting in place
     let (tx, rx) = std::sync::mpsc::channel::<()>();
     let other = std::thread::spawn(move || rx.recv());

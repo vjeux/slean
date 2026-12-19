@@ -43,20 +43,6 @@ doc = false
 bench = false
 
 [[bin]]
-name = "store"
-path = "fuzz_targets/store.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "database"
-path = "fuzz_targets/database.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
 name = "json"
 path = "fuzz_targets/json.rs"
 test = false

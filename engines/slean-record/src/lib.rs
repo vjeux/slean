@@ -24,8 +24,7 @@ pub enum NamePart<'a> {
     Num(u64),
 }
 
-/// The fingerprint of the `Name` with these components, root first, as slean-db's database
-/// computes it (tag `N`: 0 anonymous; 1 `str`: prefix, string; 2 `num`: prefix,
+/// The fingerprint of the `Name` with these components, root first (BLAKE3-128, tag `N`: 0 anonymous; 1 `str`: prefix, string; 2 `num`: prefix,
 /// number as a `u64`): the key every keyed read and write of a declaration uses.
 pub fn name_parts_fp(parts: &[NamePart<'_>]) -> Fp {
     // The anonymous name's fingerprint, the root of every name's.
@@ -362,7 +361,7 @@ impl Recording {
 }
 
 /// Whoever owns the data answers reads during validation (the frontend for local state,
-/// slean-db for imported state, the kernel for check results). `None` means the read cannot be
+/// the importer for imported state, the kernel for check results). `None` means the read cannot be
 /// evaluated, which never matches.
 pub trait ReadSource {
     fn fingerprint(&self, read: &Read) -> Option<Fp>;

@@ -71,7 +71,7 @@ These are the only crates that may hold `unsafe` code. Every other crate says `#
 | `slean-cadical` | CaDiCaL's C++ API (cadical-sys), the C entries of Lean's CaDiCaL bindings on Lean's external objects, and libc's memory streams (bv_decide in process) |
 | `slean-kernel` | the NbE kernel's arenas: the huge-page allocator, zeroed atomic tables and unchecked index reads, and the C library heap's trim after a heavy declaration |
 | `slean-frontend` | the call of Lean's C++ shell `lean_main` |
-| `slean-olean` | region archives' system calls (mappings, `copy_file_range`, `FICLONE`, `MADV_DONTNEED`), image files' mapping, and plain `#[repr(C)]` records read and written in place (`plain`: slean-db's database sections) |
+| `slean-olean` | region archives' system calls (mappings, `copy_file_range`, `FICLONE`) and image files' mapping |
 <!-- tier1-crates:end -->
 
 ## 3. The safe core API

@@ -259,7 +259,7 @@ pub const LOG_AREAS: &[Entry] = &[
     ),
     e(
         "region-stats",
-        "What the run read of regions, as it exits: `regions <mapped> <resident>` bytes of the region cache's mappings (where `/proc` is), then `region-reads <read> <relocated> <walked> <shared>` (spec 017 FR47; the reads a region an earlier read loaded served, spec 011 FR32).",
+        "What the run read of regions, as it exits: `region-reads <read> <relocated> <walked> <shared>` (spec 017 FR47; the reads a region an earlier read loaded served, spec 011 FR32).",
     ),
 ];
 
@@ -398,7 +398,7 @@ pub const TUNE_KEYS: &[Entry] = &[
     ),
     e(
         "cache-max-gb",
-        "The caches' total budget in GiB (default 12.25), shared as slean-config's lru::SHARES say (spec 007 FR9).",
+        "The caches' total budget in GiB (default 11.25), shared as slean-config's lru::SHARES say (spec 007 FR9).",
     ),
     e(
         "cdn-max-bytes",
@@ -417,32 +417,8 @@ pub const TUNE_KEYS: &[Entry] = &[
         "The most threads that run speculative kernel checks (spec 014 FR41; default: half the CPUs, at most 8; 0: none).",
     ),
     e(
-        "region-cache-days",
-        "Days a region cache entry is kept unused (default 30; 0 keeps every entry; spec 017 FR49).",
-    ),
-    e(
-        "region-cache-max-gb",
-        "The GiB of archives the region cache keeps (default: its share of `cache-max-gb`; spec 017 FR49).",
-    ),
-    e(
         "region-archives",
-        "`build`: builds archive their directories' regions too, not only the region cache (spec 017 DEC-7).",
-    ),
-    e(
-        "decode-threads",
-        "The segments of a store decoded at once (default: the cores, at most 16; spec 017 FR40).",
-    ),
-    e(
-        "fill-threads",
-        "The modules whose files a store fills the region cache with at once (default: the cores, at most 8; spec 017 FR49).",
-    ),
-    e(
-        "db-cache-dir",
-        "Where unpacked compact databases are kept (default: the cache's `unpacked-db`; spec 017 FR39).",
-    ),
-    e(
-        "db-proof-cache-mb",
-        "The MiB of decompressed proof blocks a database keeps (default 256; spec 017 FR37).",
+        "`build`: builds archive their directories' regions even where copies share no blocks (spec 017 FR49).",
     ),
 ];
 

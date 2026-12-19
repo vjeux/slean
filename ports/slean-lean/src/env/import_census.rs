@@ -21,10 +21,8 @@ struct Resident {
 
 /// What a mapping holds, by its path.
 fn kind(path: &str) -> &'static str {
-    if path.contains("/slean/regions/") {
-        "module regions (region cache)"
-    } else if path.ends_with(".slean") {
-        "stores (.slean)"
+    if path.ends_with(".slean") {
+        "packs (.slean)"
     } else if [
         ".olean",
         ".olean.server",

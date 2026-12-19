@@ -1,7 +1,7 @@
 //! The declarations of a toolchain's library closure, for the ABI generator ([`super::types::TypeDb`]):
 //! every constant of every module decoded from its `.olean` parts into one term store
 //! (slean-olean's decoder), with the records the generator scans (name, kind, type, value,
-//! module). It replaced slean-db's database, which went with spec 017 DEC-9.
+//! module).
 
 use rayon::prelude::*;
 use rustc_hash::FxHashMap;

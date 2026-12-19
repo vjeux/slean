@@ -148,8 +148,8 @@ pub fn plan(args: &[String]) -> Result<Vec<String>, String> {
         let cache = crate::jit::shim::cache_dir().ok_or("no cache directory for shims")?;
         let key = crate::jit::seal::key()?;
         let what = exe.display().to_string();
-        // The toolchain's IR: its `lib/lean`'s module files, or a release's store holding them,
-        // read module by module from the region cache (spec 015 FR34).
+        // The toolchain's IR: its `lib/lean`'s module files, or a release's package pack holding
+        // them, read module by module (spec 015 FR34, spec 017 FR56).
         let search: Vec<PathBuf> = vec![lib_dir.clone()];
         // On Windows the shim links against slean's DLLs through their import libraries.
         let link = if cfg!(windows) {

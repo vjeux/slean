@@ -17,9 +17,6 @@ slean-base = { path = "../slean-base" }
 slean-cadical = { path = "../slean-cadical" }
 # Lean data structures' Rust ports, called directly (spec 016).
 slean-olean = { path = "../slean-olean" }
-# spec 017 FR46: `slean export` finds modules held in `.slean` files and stores.
-# `slean snapshot` (spec 032 FR11).
-slean-db = { path = "../slean-db" }
 # `slean snapshot`, the REPL's and `slean verify-batch`'s header keys (specs 032, 033).
 slean-snapshot = { path = "../slean-snapshot" }
 # spec 035: slean-cdn's workspace packages (AOT) and its cache (`slean gc`).

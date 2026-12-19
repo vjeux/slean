@@ -1474,11 +1474,7 @@ pub fn import_modules_core(
         summaries: Default::default(),
         imports: Default::default(),
     };
-    let walked = core.go(imports, true, is_exported, true, false);
-    // spec 017 FR28: the import is made: what the workers have not taken of the cold directories'
-    // other modules is no longer filled.
-    slean_olean::prevalidate::end_sweep();
-    walked?;
+    core.go(imports, true, is_exported, true, false)?;
     // spec 017 FR27: the summaries the walk made, to their libraries' logs.
     slean_olean::summary::flush();
     if (global_level as u8) < OLeanLevel::Private as u8 {

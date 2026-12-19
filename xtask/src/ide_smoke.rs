@@ -514,7 +514,6 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
     };
     let ok = step(&mut steps, "gc: a cache root over its budget", || {
         file("plugin-shims/a/libshim.so", 1 << 20)?;
-        file("unpacked-db/a.db", 1 << 20)?;
         // module summaries: two libraries' logs (and a seal); `lean --version` answers
         file("module-summaries/0123456789abcdef.v4.log", 64 << 10)?;
         file("module-summaries/0123456789abcdef.v4.seal", 40)?;
@@ -522,12 +521,14 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
         for i in 0..3 {
             file(&format!("lean-version/lean-version-{i}-2-3-4.5-6.7"), 100)?;
         }
-        // entries no version reads (import images, deleted with slean-image)
+        // entries no version reads (import images, deleted with slean-image; unpacked databases,
+        // deleted with slean-db)
         file("images/0123456789abcdef.img", 10)?;
+        file("unpacked-db/a.db", 10)?;
         file("lean-version-1-2-3-4.5-6.7", 10)?;
         file("olean-validated-v1/x", 10)?;
         file("olean-validated-v1.idx", 10)?;
-        Ok("a plugin shim and a database of 1 MiB, 2 module summary logs of 64 KiB, 3 `lean --version` answers, 4 dead entries".into())
+        Ok("a plugin shim of 1 MiB, 2 module summary logs of 64 KiB, 3 `lean --version` answers, 5 dead entries".into())
     });
     if !ok {
         return steps;
@@ -571,14 +572,13 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
                 })
                 .sum()
         };
-        // budgets of 1 MiB in total: 2/100 for plugin shims, 4/100 for databases, 1/100 for
-        // module summaries and `lean --version` answers (a 256th of it)
-        let hundredth = (1u64 << 20) / 100;
+        // budgets of 1 MiB in total: 2/45 for plugin shims, 1/45 for module summaries and `lean
+        // --version` answers (a 256th of it)
+        let part = (1u64 << 20) / 45;
         for (d, budget) in [
-            ("plugin-shims", hundredth * 2),
-            ("unpacked-db", hundredth * 4),
-            ("module-summaries", hundredth - hundredth / 256),
-            ("lean-version", hundredth / 256),
+            ("plugin-shims", part * 2),
+            ("module-summaries", part - part / 256),
+            ("lean-version", part / 256),
         ] {
             if size(d) > budget {
                 return Err(format!(
@@ -589,6 +589,7 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
         }
         for dead in [
             "images",
+            "unpacked-db",
             "lean-version-1-2-3-4.5-6.7",
             "olean-validated-v1",
             "olean-validated-v1.idx",
@@ -598,7 +599,7 @@ fn gc_session(bin: &Path, dir: &Path) -> Vec<Step> {
             }
         }
         Ok(format!(
-            "plugin shims, databases, module summaries and `lean --version` answers under budget, 4 dead entries removed ({} lines)",
+            "plugin shims, module summaries and `lean --version` answers under budget, 5 dead entries removed ({} lines)",
             text.lines().count()
         ))
     });

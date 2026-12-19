@@ -26,8 +26,6 @@ slean-term = { path = "../slean-term" }
 blake3 = { workspace = true }
 # slean-kcheck (`slean check --olean`, which every platform's `slean` runs).
 slean-olean = { path = "../slean-olean" }
-# slean-kcheck
-slean-db = { path = "../slean-db" }
 # `--pack`: a pack's declarations, its expression rows read in place (spec 017 DEC-9).
 slean-pack = { path = "../slean-pack" }
 # `--olean --cold-proofs`: the closure decoded on a pool of its own.

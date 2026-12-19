@@ -365,7 +365,7 @@ pub fn main() {
     // Native code of the packages, from `slean build`: decided from the
     // imported modules (spec 015 FR4).
     crate::aot::set_up();
-    // spec 017 FR47: how much of the region cache's mappings the run read (SLEAN_LOG=region-stats),
+    // spec 017 FR47: what the run read of regions (SLEAN_LOG=region-stats),
     // written as the process exits: Lean's shell ends with `IO.Process.exit`.
     if slean_base::log("region-stats").is_some() {
         slean_rt::io::at_exit(write_region_stats);

@@ -1,4 +1,4 @@
-//! spec 017 FR48 (DEC-3): a machine-local, content-addressed cache of theorem proof terms, on by
+//! spec 017 FR48 (DEC-8): a machine-local, content-addressed cache of theorem proof terms, on by
 //! default in batch elaboration (`dir`: `SLEAN_PROOF_CACHE=<dir>` moves it, `SLEAN_PROOF_CACHE=0`
 //! or `--no-proof-cache` turns it off; `SLEAN_TUNE=proof-cache-max-gb` bounds it, least recently
 //! used entries first; a body elaborated in under `SLEAN_TUNE=proof-cache-min-ms` is not stored;
@@ -46,7 +46,7 @@ use std::sync::OnceLock;
 
 static DISABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// spec 017 FR48 (DEC-3), its interactive half: the language server and the REPL read the cache
+/// spec 017 FR48 (DEC-8), its interactive half: the language server and the REPL read the cache
 /// ([`set_read_only`]): a theorem whose entry the kernel accepts is not elaborated, and no entry
 /// is written there (their bodies are elaborated with info trees for the editor, and a stored
 /// entry is a batch build's).

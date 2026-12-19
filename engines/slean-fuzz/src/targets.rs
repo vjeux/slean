@@ -1,7 +1,7 @@
 //! One function per untrusted-input boundary: bytes in, [`Outcome`] out. A target calls the
 //! boundary's own entry points as slean's readers do, and, for an input they accept, reads on
 //! through it as their users would (a validated region's module data and constants, an
-//! archive's regions, a store's modules, a database's records). A target must return for every
+//! archive's regions). A target must return for every
 //! input: a panic, an abort or an out-of-memory kill is a bug, which the harness ([`crate::run`])
 //! and cargo-fuzz both report.
 
@@ -48,7 +48,7 @@ pub fn olean_region(bytes: &[u8]) -> Outcome {
 }
 
 /// A `.olean` file read through slean-olean's bounds-checked views, as slean's own tools read one
-/// (the database builder, the store encoder, `slean-olean`): its module data, its constants
+/// (the pack writer, the kernel's `--olean` check): its module data, its constants
 /// decoded into a term store, its extensions' entries.
 pub fn olean_decode(bytes: &[u8]) -> Outcome {
     use slean_olean::decode::Decoder;
@@ -82,17 +82,16 @@ pub fn olean_decode(bytes: &[u8]) -> Outcome {
 /// A `.slean-regions` archive (slean-olean's `Archive`), written to `dir` and opened: its tables,
 /// and each entry's region read through it (its header, first page and last word).
 pub fn regions_archive(bytes: &[u8], dir: &Path) -> Outcome {
-    use slean_olean::archive::{Archive, FILE_NAME, read_content_addressed};
+    use slean_olean::archive::{Archive, FILE_NAME};
     let _ = std::fs::create_dir_all(dir);
     let path = dir.join(FILE_NAME);
     if std::fs::write(&path, bytes).is_err() {
         return Outcome::Refused;
     }
-    let _ = read_content_addressed(&path);
     let Some(a) = Archive::open(dir) else {
         return Outcome::Refused;
     };
-    let _ = (a.len(), a.is_empty(), a.content_addressed(), a.whole());
+    let _ = (a.len(), a.is_empty());
     for e in a.entries() {
         let _ = a.read_at(&e, 0, e.size.min(4096) as usize);
         let _ = a.read_at(&e, 88, 8);
@@ -104,76 +103,6 @@ pub fn regions_archive(bytes: &[u8], dir: &Path) -> Outcome {
         }
     }
     Outcome::Accepted
-}
-
-/// A `.slean` value store (slean-db; spec 017 FR40, spec 017), as a fill or an import reads one:
-/// its header and module table; the store decoded whole, each module's files re-compacted from
-/// it; and the store decoded segment by segment (`values::Lazy`, every fill's path), each module
-/// from the shared table and its own segment.
-pub fn store(bytes: &[u8]) -> Outcome {
-    use slean_db::values;
-    let _ = slean_db::format::parse_header(bytes);
-    let enc = match values::of_file(bytes) {
-        Ok(Some(e)) => e,
-        _ => return Outcome::Refused,
-    };
-    let mut ok = true;
-    let count = match values::modules(&enc) {
-        Ok(m) => m.len(),
-        Err(_) => {
-            ok = false;
-            0
-        }
-    };
-    match values::decode(&enc) {
-        Ok(dec) => {
-            for m in 0..count {
-                ok &= dec.module_files(m).is_ok();
-            }
-        }
-        Err(_) => ok = false,
-    }
-    match values::Lazy::new(Arc::new(enc), None) {
-        Ok(lazy) => {
-            ok &= lazy.decode_shared().is_ok();
-            for i in 0..lazy.modules().len() {
-                let _ = lazy.own_segment(i);
-                ok &= lazy.module_files(i).is_ok();
-            }
-            for k in 0..lazy.segments() {
-                let _ = lazy.decode_segment(k);
-                lazy.release(k);
-            }
-        }
-        Err(_) => ok = false,
-    }
-    Outcome::of(ok)
-}
-
-/// A database file (slean-db's `Db`, spec 017), written to `dir` and opened: checked whole
-/// (`Db::validate`), and, valid, every module, import, root and constant record read back.
-pub fn database(bytes: &[u8], dir: &Path) -> Outcome {
-    let _ = std::fs::create_dir_all(dir);
-    let path = dir.join("fuzz.db");
-    if std::fs::write(&path, bytes).is_err() {
-        return Outcome::Refused;
-    }
-    let Ok(db) = slean_db::Db::open(&path) else {
-        return Outcome::Refused;
-    };
-    if db.validate().is_err() {
-        return Outcome::Refused;
-    }
-    let mut ok = true;
-    for m in 0..db.modules().len() as u32 {
-        let _ = db.module_name(m);
-        let _ = db.imports(m);
-    }
-    let _ = db.roots();
-    for c in 0..db.consts().len() as u32 {
-        ok &= db.constant(c).is_ok();
-    }
-    Outcome::of(ok)
 }
 
 /// A JSON text as Lean's `Json.parse` reads it (slean-data): the language server's messages and

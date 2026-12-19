@@ -469,8 +469,8 @@ pub struct OrderedDecls {
 /// into declaration records (inductive blocks with their constructors and recursors, quotient
 /// constants one by one), in an order where each refers only to earlier ones: modules in
 /// order, each module's records depth-first by references. The constants' terms are in
-/// `store`, except a theorem value that is `ExprId::NONE` (a slean-db database keeps proofs
-/// apart, spec 017 FR37): `outside_refs(m, i, out)` adds to `out` the constants the terms of
+/// `store`, except a theorem value that is `ExprId::NONE` (a proof left in its `.olean` file,
+/// spec 014 FR26): `outside_refs(m, i, out)` adds to `out` the constants the terms of
 /// constant `i` of module `m` that are not in `store` refer to.
 pub fn order_decls(
     store: &Frozen,

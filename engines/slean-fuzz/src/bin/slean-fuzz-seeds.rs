@@ -33,8 +33,6 @@ fn main() -> Result<(), String> {
         "regions_archive",
         &seeds::archives(&modules, &lib, &scratch)?,
     )?;
-    write(&dir, "store", &seeds::stores(&modules)?)?;
-    write(&dir, "database", &seeds::databases(&modules)?)?;
     write(&dir, "json", &seeds::json())?;
     write(&dir, "repl", &seeds::repl())?;
     write(&dir, "lsp", &seeds::lsp())?;

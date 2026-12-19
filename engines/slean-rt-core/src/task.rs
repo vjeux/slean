@@ -187,7 +187,7 @@ fn threads() -> Option<usize> {
 }
 
 /// How [`fork_runtime`]'s error starts when another thread lives (a pool of another library, the
-/// decoding threads of a region cache fill): a process that cannot fork again, which another
+/// threads an import builds pack parts on): a process that cannot fork again, which another
 /// process must take over ([`fork_refused_for_threads`]).
 const FORK_REFUSED_FOR_THREADS: &str = "fork_runtime:";
 

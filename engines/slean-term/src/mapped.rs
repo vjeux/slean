@@ -1,5 +1,4 @@
-//! Writing a [`Frozen`] store to bytes and mapping it back without copying the node arrays
-//! (slean-db embeds this format).
+//! Writing a [`Frozen`] store to bytes and mapping it back without copying the node arrays.
 //!
 //! Layout (little-endian, every section 4096-byte aligned):
 //!

@@ -765,14 +765,10 @@ impl FileEnv {
             return Ok(());
         }
         let olean = find_module_file(search_path, m, "olean");
-        let ir = find_module_file(search_path, m, "ir").or_else(|| {
-            olean.as_ref().map(|o| o.with_extension("ir")).filter(|p| {
-                p.is_file() || slean_olean::archive::read_content_addressed(p).is_some()
-            })
-        });
+        let ir = find_module_file(search_path, m, "ir");
         // The `.olean` is opened for its attributes when they are first asked for; it is the IR
-        // too for a file outside the module system (no `.ir`). A module neither file nor store
-        // holds may be a pack's (spec 017 FR54): its IR and attributes read from the pack's rows.
+        // too for a file outside the module system (no `.ir`). A module no file holds may be
+        // a pack's (spec 017 FR54): its IR and attributes read from the pack's rows.
         if olean.is_none()
             && ir.is_none()
             && let Some((src, row)) = held_by_pack(search_path, m)

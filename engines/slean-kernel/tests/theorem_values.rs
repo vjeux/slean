@@ -1,6 +1,7 @@
 //! Theorem values kept outside the store (spec 014 FR12): a theorem whose value is
 //! `ExprId::NONE` is checked with the value its `TheoremValues` source decodes into the
-//! checker's overlay, and a slean-db database's declarations are checked that way.
+//! checker's overlay, and an `.olean` closure's declarations are checked that way under
+//! `--cold-proofs` (spec 014 FR26).
 
 use slean_kernel::nbe::check_export_nbe;
 use slean_kernel::{CheckOptions, Failure, TheoremSource, TheoremValues};
@@ -101,35 +102,6 @@ fn a_theorem_value_without_a_source_is_declined() {
     let e = r.result.expect_err("nothing to check the theorem with");
     assert_eq!(e.error.failure, Failure::Decline, "{e:?}");
     assert_eq!(given, 0);
-}
-
-/// spec 014 FR12: `slean check --olean --db=PATH` accepts a database built from the
-/// toolchain's `Init.Prelude` closure, loading its proofs from the database.
-#[test]
-fn a_database_is_checked_with_its_proofs() {
-    let Some(lib) = std::env::var_os("LEAN_SYSROOT")
-        .map(|p| std::path::PathBuf::from(p).join("lib").join("lean"))
-    else {
-        eprintln!("LEAN_SYSROOT unset: skipped");
-        return;
-    };
-    let (bytes, _) = slean_db::build(
-        &slean_olean::closure::SearchPath::new(vec![lib]),
-        &[slean_olean::closure::mod_name("Init.Prelude")],
-    )
-    .expect("build the database");
-    let dir = std::env::temp_dir().join(format!("slean-kcheck-db-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("prelude.sleandb");
-    std::fs::write(&path, bytes).expect("write the database");
-    let code = slean_kernel::kcheck::olean_check::main(&[
-        "--olean".into(),
-        format!("--db={}", path.display()),
-        "-j".into(),
-        "2".into(),
-    ]);
-    std::fs::remove_dir_all(&dir).ok();
-    assert_eq!(code, 0, "every declaration accepted");
 }
 
 /// spec 014 FR26: `slean check --olean --cold-proofs` accepts the toolchain's `Init.Core`
