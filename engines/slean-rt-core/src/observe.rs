@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 
 /// `IO.currentDir`.
 pub const CURRENT_DIR: u32 = 1 << 0;
@@ -29,23 +29,44 @@ struct Scope {
 /// the run to record what it observes of it and leave the record in [`result_file`].
 pub const VAR: &str = "SLEAN_INTERNAL_OBSERVE";
 
-static SCOPE: Mutex<Option<Scope>> = Mutex::new(None);
-/// Where the armed run leaves its record ([`finish`]).
-static RESULT: Mutex<Option<PathBuf>> = Mutex::new(None);
-static OBSERVED: AtomicU32 = AtomicU32::new(0);
-/// The workspace's files and directories the run read (canonical), other than its inputs.
-static READS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
-
-fn scope() -> std::sync::MutexGuard<'static, Option<Scope>> {
-    SCOPE.lock().unwrap_or_else(|e| e.into_inner())
+/// Per-session (spec 044 FR8) or process-wide observation record for one `lean` run.
+#[derive(Default)]
+struct ObserveState {
+    scope: Mutex<Option<Scope>>,
+    /// Where the armed run leaves its record ([`finish`]).
+    result: Mutex<Option<PathBuf>>,
+    observed: AtomicU32,
+    /// The workspace's files and directories the run read (canonical), other than its inputs.
+    reads: Mutex<Vec<PathBuf>>,
 }
 
-fn reads_held() -> std::sync::MutexGuard<'static, Vec<PathBuf>> {
-    READS.lock().unwrap_or_else(|e| e.into_inner())
+#[cfg(feature = "runtime")]
+static STATE: crate::session::SessionLocal<ObserveState> = crate::session::SessionLocal::new();
+
+#[cfg(not(feature = "runtime"))]
+static STATE: std::sync::OnceLock<ObserveState> = std::sync::OnceLock::new();
+
+/// Unique suffix for atomic `.json.tmp` renames when multiple sessions finish concurrently.
+static NEXT_TMP: AtomicU64 = AtomicU64::new(0);
+
+#[inline]
+fn with_state<R>(f: impl FnOnce(&ObserveState) -> R) -> R {
+    #[cfg(feature = "runtime")]
+    {
+        STATE.with(f)
+    }
+    #[cfg(not(feature = "runtime"))]
+    {
+        f(STATE.get_or_init(ObserveState::default))
+    }
 }
 
-/// Records, from now on, what this process observes of the workspace at `root`; reading the
-/// run's `inputs` (its source and setup files) is no read.
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Records, from now on, what this run (session or process) observes of the workspace at `root`;
+/// reading the run's `inputs` (its source and setup files) is no read.
 pub fn arm(root: &Path, inputs: &[PathBuf]) {
     let mut roots = vec![root.to_path_buf()];
     if let Ok(c) = std::fs::canonicalize(root)
@@ -57,9 +78,11 @@ pub fn arm(root: &Path, inputs: &[PathBuf]) {
         .iter()
         .map(|p| std::fs::canonicalize(root.join(p)).unwrap_or_else(|_| root.join(p)))
         .collect();
-    OBSERVED.store(0, Ordering::Relaxed);
-    reads_held().clear();
-    *scope() = Some(Scope { roots, inputs });
+    with_state(|st| {
+        st.observed.store(0, Ordering::Relaxed);
+        lock(&st.reads).clear();
+        *lock(&st.scope) = Some(Scope { roots, inputs });
+    });
 }
 
 /// Where a run of the module with source `source` in the workspace `root` leaves its record: under
@@ -73,11 +96,21 @@ pub fn result_file(root: &Path, source: &Path) -> PathBuf {
         .join(format!("{h:016x}.json"))
 }
 
+/// Reads [`VAR`] from the bound session's environment overrides first (spec 044 FR8), falling back
+/// to the process environment when unbound or not overridden.
+fn observe_root_from_env() -> Option<std::ffi::OsString> {
+    #[cfg(feature = "runtime")]
+    if let Some(ov) = crate::session::env_var(VAR) {
+        return ov.filter(|r| !r.is_empty()).map(std::ffi::OsString::from);
+    }
+    std::env::var_os(VAR).filter(|r| !r.is_empty())
+}
+
 /// For a `lean` run with `args` that Lake asked to (its [`VAR`] set to the workspace's directory):
 /// arms the record, the run's inputs being its `.lean` file and its setup file (`--setup FILE`),
 /// and leaves it in [`result_file`] when the run ends ([`finish`], also before `IO.Process.exit`).
 pub fn arm_from_env(args: &[String]) {
-    if let Some(root) = std::env::var_os(VAR).filter(|r| !r.is_empty()) {
+    if let Some(root) = observe_root_from_env() {
         arm_run(Path::new(&root), args);
     }
 }
@@ -101,7 +134,15 @@ fn arm_run(root: &Path, args: &[String]) {
     };
     let result = result_file(root, source);
     arm(root, &inputs);
-    *RESULT.lock().unwrap_or_else(|e| e.into_inner()) = Some(result);
+    with_state(|st| {
+        *lock(&st.result) = Some(result);
+    });
+    // Standalone process runs flush via process `at_exit`; session runs flush in `startup::shell`
+    // and `session::exit_if_bound` without touching the process-wide `at_exit` hook.
+    #[cfg(feature = "runtime")]
+    if crate::session::is_bound() {
+        return;
+    }
     crate::io::at_exit(finish);
 }
 
@@ -109,7 +150,7 @@ fn arm_run(root: &Path, args: &[String]) {
 /// HASH], ...]}`, the observed values' bits and the workspace's files read, each by its path
 /// relative to the workspace and its content's hash in hexadecimal.
 pub fn finish() {
-    let Some(f) = RESULT.lock().unwrap_or_else(|e| e.into_inner()).take() else {
+    let Some(f) = with_state(|st| lock(&st.result).take()) else {
         return;
     };
     let reads: Vec<String> = reads()
@@ -121,7 +162,8 @@ pub fn finish() {
         observed(),
         reads.join(",")
     );
-    let tmp = f.with_extension(format!("json.tmp{}", std::process::id()));
+    let seq = NEXT_TMP.fetch_add(1, Ordering::Relaxed);
+    let tmp = f.with_extension(format!("json.tmp.{}.{seq}", std::process::id()));
     let written = f
         .parent()
         .map_or(Ok(()), std::fs::create_dir_all)
@@ -149,23 +191,25 @@ fn json_string(s: &str) -> String {
 
 /// What the run observed since [`arm`]: a set of the bits above (none when not armed).
 pub fn observed() -> u32 {
-    OBSERVED.load(Ordering::Relaxed)
+    with_state(|st| st.observed.load(Ordering::Relaxed))
 }
 
 /// The workspace's files and directories the run read since [`arm`], each by its path relative
 /// to the workspace and the hash of its content now ([`content_hash`]), in the order first read.
 pub fn reads() -> Vec<(String, u64)> {
-    let s = scope();
-    let Some(sc) = s.as_ref() else {
-        return Vec::new();
-    };
-    reads_held()
-        .iter()
-        .filter_map(|p| {
-            let rel = sc.roots.iter().find_map(|r| p.strip_prefix(r).ok())?;
-            Some((rel.to_string_lossy().into_owned(), content_hash(p)?))
-        })
-        .collect()
+    with_state(|st| {
+        let s = lock(&st.scope);
+        let Some(sc) = s.as_ref() else {
+            return Vec::new();
+        };
+        lock(&st.reads)
+            .iter()
+            .filter_map(|p| {
+                let rel = sc.roots.iter().find_map(|r| p.strip_prefix(r).ok())?;
+                Some((rel.to_string_lossy().into_owned(), content_hash(p)?))
+            })
+            .collect()
+    })
 }
 
 /// The hash of a file's bytes, or of a directory's sorted entry names; `None` when it cannot be
@@ -184,16 +228,18 @@ pub fn content_hash(p: &Path) -> Option<u64> {
     }
 }
 
-fn note(bit: u32, what: &str) {
-    OBSERVED.fetch_or(bit, Ordering::Relaxed);
+fn note(st: &ObserveState, bit: u32, what: &str) {
+    st.observed.fetch_or(bit, Ordering::Relaxed);
     slean_base::logln!("lake-share", "{what}");
 }
 
 /// `IO.currentDir` was called.
 pub fn current_dir() {
-    if scope().is_some() {
-        note(CURRENT_DIR, "currentDir");
-    }
+    with_state(|st| {
+        if lock(&st.scope).is_some() {
+            note(st, CURRENT_DIR, "currentDir");
+        }
+    });
 }
 
 /// spec 043 FR3: called, armed or not, with each file or directory Lean code opens for reading
@@ -217,56 +263,67 @@ fn effect(path: Option<&[u8]>) {
 /// A value Lean code got (`what`: a real path, an environment variable's value): an observation
 /// when it names the workspace.
 pub fn value(what: &str, v: &[u8]) {
-    let s = scope();
-    let Some(sc) = s.as_ref() else {
-        return;
-    };
-    let named = sc.roots.iter().any(|r| {
-        let r = r.as_os_str().as_encoded_bytes();
-        !r.is_empty() && v.windows(r.len()).any(|w| w == r)
+    with_state(|st| {
+        let s = lock(&st.scope);
+        let Some(sc) = s.as_ref() else {
+            return;
+        };
+        let named = sc.roots.iter().any(|r| {
+            let r = r.as_os_str().as_encoded_bytes();
+            !r.is_empty() && v.windows(r.len()).any(|w| w == r)
+        });
+        drop(s);
+        if named {
+            note(
+                st,
+                WORKSPACE_VALUE,
+                &format!("{what} {}", String::from_utf8_lossy(v)),
+            );
+        }
     });
-    drop(s);
-    if named {
-        note(
-            WORKSPACE_VALUE,
-            &format!("{what} {}", String::from_utf8_lossy(v)),
-        );
-    }
 }
 
 /// A file opened for reading, or a directory listed (`path` as Lean code gave it): a read
 /// recorded when it lies in the workspace and is not one of the run's inputs.
 pub fn open_read(path: &[u8]) {
     effect(Some(path));
-    let s = scope();
-    let Some(sc) = s.as_ref() else {
-        return;
-    };
-    // A Lean `String` is UTF-8.
-    let Ok(given) = std::str::from_utf8(path) else {
-        return;
-    };
-    let Ok(real) = std::fs::canonicalize(given) else {
-        // A file that does not exist reads nothing.
-        return;
-    };
-    let read = sc.roots.iter().any(|r| real.starts_with(r)) && !sc.inputs.contains(&real);
-    drop(s);
-    if read {
-        let mut reads = reads_held();
-        if !reads.contains(&real) {
-            slean_base::logln!("lake-share", "read {}", real.display());
-            reads.push(real);
+    with_state(|st| {
+        let s = lock(&st.scope);
+        let Some(sc) = s.as_ref() else {
+            return;
+        };
+        // A Lean `String` is UTF-8.
+        let Ok(given) = std::str::from_utf8(path) else {
+            return;
+        };
+        let Ok(real) = std::fs::canonicalize(given) else {
+            // A file that does not exist reads nothing.
+            return;
+        };
+        let read = sc.roots.iter().any(|r| real.starts_with(r)) && !sc.inputs.contains(&real);
+        drop(s);
+        if read {
+            let mut reads = lock(&st.reads);
+            if !reads.contains(&real) {
+                slean_base::logln!("lake-share", "read {}", real.display());
+                reads.push(real);
+            }
         }
-    }
+    });
 }
 
 /// A process was spawned.
 pub fn spawn(cmd: &[u8]) {
     effect(None);
-    if scope().is_some() {
-        note(PROCESS, &format!("spawn {}", String::from_utf8_lossy(cmd)));
-    }
+    with_state(|st| {
+        if lock(&st.scope).is_some() {
+            note(
+                st,
+                PROCESS,
+                &format!("spawn {}", String::from_utf8_lossy(cmd)),
+            );
+        }
+    });
 }
 
 #[cfg(test)]
@@ -337,5 +394,68 @@ mod tests {
         );
         let _ = std::fs::remove_dir_all(&ws);
         let _ = std::fs::remove_file(&outside);
+    }
+
+    /// spec 044 FR8, spec 031 FR105: concurrent sessions with distinct `SLEAN_INTERNAL_OBSERVE`
+    /// overrides record and flush their workspace observations independently without clobbering
+    /// each other or the unbound process state.
+    #[cfg(feature = "runtime")]
+    #[test]
+    fn sessions_observe_independently() {
+        let base = std::env::temp_dir().join(format!("slean-observe-sess-{}", std::process::id()));
+        let ws1 = base.join("ws1");
+        let ws2 = base.join("ws2");
+        std::fs::create_dir_all(ws1.join("A")).unwrap();
+        std::fs::create_dir_all(ws2.join("B")).unwrap();
+        std::fs::write(ws1.join("A/One.lean"), "def one := 1").unwrap();
+        std::fs::write(ws1.join("f1.txt"), "hello").unwrap();
+        std::fs::write(ws2.join("B/Two.lean"), "def two := 2").unwrap();
+        std::fs::write(ws2.join("f2.txt"), "world").unwrap();
+
+        let s1 = crate::session::Session::new();
+        s1.set_env([(VAR.to_string(), ws1.to_string_lossy().into_owned())]);
+        let s2 = crate::session::Session::new();
+        s2.set_env([(VAR.to_string(), ws2.to_string_lossy().into_owned())]);
+
+        let ws1_c = ws1.clone();
+        let t1 = std::thread::spawn(move || {
+            s1.run(|| {
+                arm_from_env(&["A/One.lean".into()]);
+                open_read(ws1_c.join("f1.txt").as_os_str().as_encoded_bytes());
+                current_dir();
+                finish();
+            })
+            .unwrap();
+        });
+        let ws2_c = ws2.clone();
+        let t2 = std::thread::spawn(move || {
+            s2.run(|| {
+                arm_from_env(&["B/Two.lean".into()]);
+                open_read(ws2_c.join("f2.txt").as_os_str().as_encoded_bytes());
+                spawn(b"echo");
+                finish();
+            })
+            .unwrap();
+        });
+        t1.join().unwrap();
+        t2.join().unwrap();
+
+        let rec1 = std::fs::read_to_string(result_file(&ws1, Path::new("A/One.lean"))).unwrap();
+        let rec2 = std::fs::read_to_string(result_file(&ws2, Path::new("B/Two.lean"))).unwrap();
+        assert_eq!(
+            rec1,
+            format!(
+                "{{\"bits\":{CURRENT_DIR},\"reads\":[[\"f1.txt\",\"{:016x}\"]]}}",
+                content_hash(&ws1.join("f1.txt")).unwrap()
+            )
+        );
+        assert_eq!(
+            rec2,
+            format!(
+                "{{\"bits\":{PROCESS},\"reads\":[[\"f2.txt\",\"{:016x}\"]]}}",
+                content_hash(&ws2.join("f2.txt")).unwrap()
+            )
+        );
+        let _ = std::fs::remove_dir_all(&base);
     }
 }

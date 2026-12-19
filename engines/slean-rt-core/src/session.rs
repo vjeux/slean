@@ -85,6 +85,20 @@ pub(crate) fn note_pristine(cell: usize) {
     lock(&PRISTINE).push(cell);
 }
 
+/// spec 044 FR2: re-enables global-cell tracking for lazy deferred frontend initialization
+/// (`slean-lake`'s `ensure_frontend`, spec 031 FR85 + spec 044 DEC-8) before [`freeze`] seals the
+/// newly initialized frontend cells.
+pub fn resume_tracking() {
+    TRACKING.store(true, Ordering::Relaxed);
+}
+
+/// Runs `f` with no session bound to the calling thread (used while running deferred pristine
+/// initialization so new global cells are recorded outside the calling session).
+pub fn run_unbound<R>(f: impl FnOnce() -> R) -> R {
+    let _unbound = Bound::new(None);
+    f()
+}
+
 /// spec 044 FR2: ends the pristine phase: every cell created since [`enable`] is a global cell from
 /// now on, marked multi-threaded with what it holds (sessions on other threads read its value and
 /// count references to it). Returns how many there are.
@@ -116,6 +130,9 @@ pub struct Session {
     streams: [AtomicUsize; 3],
     /// The code `IO.Process.exit` ended the session with.
     exit: Mutex<Option<i32>>,
+    /// When `true`, `IO.Process.exit` passes through to the real process exit instead of unwinding
+    /// (used by `slean-lake`'s top-level CLI session, which runs across an `extern "C"` boundary).
+    pass_through_exit: AtomicBool,
     /// The C streams under the session's standard streams ([`Session::capture`]), flushed by
     /// [`Session::flush_streams`] (0: none).
     files: [AtomicUsize; 3],
@@ -150,6 +167,7 @@ impl Session {
                 AtomicUsize::new(0),
             ],
             exit: Mutex::new(None),
+            pass_through_exit: AtomicBool::new(false),
             files: [
                 AtomicUsize::new(0),
                 AtomicUsize::new(0),
@@ -160,6 +178,12 @@ impl Session {
             env: Mutex::new(HashMap::new()),
             tasks_done: std::sync::Condvar::new(),
         })
+    }
+
+    /// Marks this session as the process's own top-level CLI session so `IO.Process.exit` exits
+    /// the process cleanly (running process exit hooks) instead of unwinding through `extern "C"`.
+    pub fn set_pass_through_exit(&self) {
+        self.pass_through_exit.store(true, Ordering::Relaxed);
     }
 
     /// spec 044 FR8: overrides environment variables for this session (seen by `IO.getEnv`,
@@ -413,10 +437,20 @@ fn cell_of_global(r: *mut lean_object) -> *mut lean_object {
     }
 }
 
+/// Whether a session is currently bound to the calling thread.
+pub(crate) fn is_bound() -> bool {
+    CURRENT.with(|c| c.borrow().is_some())
+}
+
 /// spec 044 FR10: `IO.Process.exit code` in a session: notes the code and unwinds the session's
-/// run ([`Session::run`] returns it). Returns when no session is bound.
+/// run ([`Session::run`] returns it). Returns when no session is bound or when the session is
+/// marked [`Session::set_pass_through_exit`].
 pub(crate) fn exit_if_bound(code: i32) {
     if let Some(s) = current() {
+        if s.pass_through_exit.load(Ordering::Relaxed) {
+            return;
+        }
+        crate::observe::finish();
         *lock(&s.exit) = Some(code);
         std::panic::resume_unwind(Box::new(SessionExit(code)));
     }
