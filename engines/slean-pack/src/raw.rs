@@ -111,6 +111,7 @@ fn section_kind(k: u16) -> Option<SectionKind> {
         20 => ProofCache,
         21 => PartHashes,
         22 => LakeTraces,
+        23 => Ilean,
         _ => return None,
     })
 }

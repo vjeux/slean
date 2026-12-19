@@ -15,6 +15,7 @@ pub mod cdn;
 pub mod compact;
 pub mod format;
 pub mod held;
+pub mod ilean;
 pub mod index;
 pub mod install;
 pub mod lake_traces;

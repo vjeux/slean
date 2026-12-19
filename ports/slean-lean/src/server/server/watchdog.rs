@@ -2998,10 +2998,26 @@ pub fn handle_did_change_watched_files(
         .filter(|(_, path)| ext_is(path, "lean"))
         .cloned()
         .collect();
+    // spec 031 FR118: a module's `.slean` changing changes the `.ilean` it holds.
     let ilean_changes: Vec<_> = changes
         .iter()
-        .filter(|(_, path)| ext_is(path, "ilean"))
-        .cloned()
+        .filter_map(|(c, path)| {
+            if ext_is(path, "ilean") {
+                return Some((c.clone(), path.clone()));
+            }
+            if !ext_is(path, "slean") {
+                return None;
+            }
+            use lean_types::init::system::file_path::FilePathApi as _;
+            let ilean = std::path::Path::new(path.to_string().as_str()).with_extension("ilean");
+            let deleted = c.r#type() == FileChangeType::Deleted;
+            (deleted || slean_pack::ilean::held(&ilean)).then(|| {
+                (
+                    c.clone(),
+                    FilePath::mk(LString::new(&ilean.to_string_lossy())),
+                )
+            })
+        })
         .collect();
     if !lean_changes.is_empty() {
         let import_data =
@@ -3125,10 +3141,32 @@ pub fn start_loading_references(
                 );
             use lean_types::init::system::file_path::FilePathApi as _;
             let mut visited_paths = std::collections::HashSet::<std::path::PathBuf>::new();
-            let paths = crate::data::util::path::find_all_with_ext(
-                &olean_search_path,
-                LString::new("ilean"),
-            )?;
+            let mut paths: Vec<lean_types::init::system::file_path::FilePath> =
+                crate::data::util::path::find_all_with_ext(
+                    &olean_search_path,
+                    LString::new("ilean"),
+                )?
+                .iter()
+                .cloned()
+                .collect();
+            // spec 031 FR118: and the `.ilean` files the search path's packs hold.
+            let mut seen: std::collections::HashSet<String> = paths
+                .iter()
+                .map(|p| p.to_string().as_str().to_owned())
+                .collect();
+            let mut held = Vec::new();
+            for dir in olean_search_path.iter() {
+                for p in slean_pack::ilean::under(std::path::Path::new(dir.to_string().as_str())) {
+                    let s = p.to_string_lossy().into_owned();
+                    if seen.insert(s.clone()) {
+                        paths.push(lean_types::init::system::file_path::FilePath::mk(
+                            LString::new(&s),
+                        ));
+                        held.push(p);
+                    }
+                }
+            }
+            slean_pack::ilean::prefetch(&held);
             // spec 042 FR5: each module's source looked up once for the whole load.
             let src = crate::data::util::path::get_src_search_path()?;
             crate::data::util::path::with_source_lookups(src, || {
@@ -3694,6 +3732,8 @@ pub fn init_and_run_watchdog_aux(ctx: &ServerContext) -> Result<Obj, IoError> {
             DidChangeWatchedFilesRegistrationOptions::mk(lean_obj::LArray::from_vec(vec![
                 FileSystemWatcher::mk(LString::new("**/*.lean"), LOption::none()),
                 FileSystemWatcher::mk(LString::new("**/*.ilean"), LOption::none()),
+                // spec 031 FR118: a native build's modules keep their `.ilean` in their `.slean`.
+                FileSystemWatcher::mk(LString::new("**/*.slean"), LOption::none()),
             ]));
         let options = to_json_at(
             crate::lean_globals::lean::data::lsp::workspace::INST_TO_JSON_DID_CHANGE_WATCHED_FILES_REGISTRATION_OPTIONS.get().clone().into_obj(),

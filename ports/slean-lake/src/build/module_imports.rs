@@ -3128,10 +3128,11 @@ fn unpack_ltar_in(
     ];
     let cmd = leantar(jm);
     run_proc(jm, cmd, args, Some(input))?;
-    // spec 031 FR117: the trace leantar wrote as a file goes to the restored `.slean`, which holds
-    // the module's records (or holds it already).
-    let trace = std::path::Path::new(&path_s(&md::module_lean_lib_dir(m.clone())))
-        .join(md::module_file_name(&LString::new("trace"), m).as_str());
+    // spec 031 FR117, FR118: the trace leantar wrote as a file goes to the restored `.slean`, which
+    // holds the module's records (or holds it already); the `.ilean` it wrote is removed when the
+    // restored `.slean` holds the module's.
+    let lib = std::path::PathBuf::from(path_s(&md::module_lean_lib_dir(m.clone())));
+    let trace = lib.join(md::module_file_name(&LString::new("trace"), m).as_str());
     if slean_pack::lake_traces::held(&trace)
         && let Ok(bytes) = std::fs::read(&trace)
     {
@@ -3141,6 +3142,11 @@ fn unpack_ltar_in(
             crate::plan::obs::mutate("remove", &trace);
             let _ = std::fs::remove_file(&trace);
         }
+    }
+    let ilean = lib.join(md::module_file_name(&LString::new("ilean"), m).as_str());
+    if ilean.exists() && slean_pack::ilean::held(&ilean) {
+        crate::plan::obs::mutate("remove", &ilean);
+        let _ = std::fs::remove_file(&ilean);
     }
     Ok(())
 }
@@ -3425,6 +3431,7 @@ fn restore_native_in(
         crate::plan::obs::mutate("remove", std::path::Path::new(&f));
         let _ = std::fs::remove_file(f);
     }
+    let restored: Vec<std::path::PathBuf> = copies.iter().map(|(_, dst)| dst.clone()).collect();
     for (src, dst) in copies {
         crate::plan::obs::mutate("write", &dst);
         let tmp = dst.with_extension(format!("restore{}", std::process::id()));
@@ -3477,6 +3484,13 @@ fn restore_native_in(
                 "failed to restore artifact {}: {e}",
                 src.display()
             )));
+        }
+    }
+    // spec 031 FR118: a restored `.slean` holding the module's `.ilean` leaves no file of it.
+    for dst in &restored {
+        if dst.extension().is_some_and(|x| x == "ilean") && slean_pack::ilean::held(dst) {
+            crate::plan::obs::mutate("remove", dst);
+            let _ = std::fs::remove_file(dst);
         }
     }
     let is_module = presetup.ctor().expect("a ModulePreSetup").u8(0) != 0;
@@ -3913,20 +3927,28 @@ fn pack_ltar_in(
             }
         }
     }
-    // spec 031 FR117: leantar reads the module's trace as a file; one its pack holds is written for
-    // it beside the module's files, and removed after.
-    let trace =
-        std::path::Path::new(&path_s(&md::module_lean_lib_dir(m.clone()))).join(fname("trace"));
-    let lent = !trace.exists()
-        && slean_pack::lake_traces::get(&trace).is_some_and(|r| {
-            crate::plan::obs::mutate("write", &trace);
-            std::fs::write(&trace, &r.data).is_ok()
-        });
+    // spec 031 FR117, FR118: leantar reads the module's trace and `.ilean` as files; those its pack
+    // holds are written for it beside the module's files, and removed after.
+    let lib = std::path::PathBuf::from(path_s(&md::module_lean_lib_dir(m.clone())));
+    let trace = lib.join(fname("trace"));
+    let ilean = lib.join(fname("ilean"));
+    let mut lent = Vec::new();
+    for (file, held) in [
+        (&trace, slean_pack::lake_traces::get(&trace).map(|r| r.data)),
+        (&ilean, slean_pack::ilean::get(&ilean)),
+    ] {
+        if let Some(bytes) = held.filter(|_| !file.exists()) {
+            crate::plan::obs::mutate("write", file);
+            if std::fs::write(file, bytes).is_ok() {
+                lent.push(file.clone());
+            }
+        }
+    }
     let cmd = leantar(jm);
     let packed = run_proc(jm, cmd, args, None);
-    if lent {
-        crate::plan::obs::mutate("remove", &trace);
-        let _ = std::fs::remove_file(&trace);
+    for file in lent {
+        crate::plan::obs::mutate("remove", &file);
+        let _ = std::fs::remove_file(&file);
     }
     packed?;
     let p = field(field(m, 0), 0).clone();

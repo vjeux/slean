@@ -213,7 +213,7 @@ pub fn dec_eq_hash(a: u64, b: u64) -> bool {
 /// `Lake.computeBinFileHash`: `Hash.ofByteArray` of the file's bytes (`mix nil (hash bytes)`).
 #[lean_obj::lean_export("Lake.computeBinFileHash", io, boxed)]
 pub fn compute_bin_file_hash(file: &FilePath) -> Result<u64, IoError> {
-    let bytes = slean_init::system::init::system::io::read_bin_file(file)?;
+    let bytes = crate::util::io::read_bin_file(file)?;
     let bytes = lean_obj::LByteArray::cast_ref(bytes.as_obj());
     Ok(mix(NIL, slean_rt::array::byte_array_hash(bytes)))
 }
@@ -256,6 +256,13 @@ pub fn get_file_m_time(file: &FilePath) -> Result<SystemTime, IoError> {
             lean_obj::Int::from_i64(r.mtime.0),
             r.mtime.1,
         ));
+    }
+    // spec 031 FR118: a module's `.ilean` its pack holds has the pack's time.
+    if let Some(pack) = slean_pack::ilean::holder(std::path::Path::new(file.to_string().as_str())) {
+        let pack = FilePath::mk(LString::new(&pack.to_string_lossy()));
+        return Ok(lean_types::externs::init::system::io::metadata(&pack)?
+            .modified()
+            .clone());
     }
     Ok(lean_types::externs::init::system::io::metadata(file)?
         .modified()

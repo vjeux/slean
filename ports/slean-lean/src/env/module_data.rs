@@ -338,6 +338,10 @@ fn pack_bytes(
             slean_pack::records::proof_cache_record(proofs),
         ));
     }
+    // spec 017 FR62: its `.ilean`, last of them (just before the `LakeTraces` slot).
+    if let Some(json) = crate::env::native_slean::take_ilean(stem) {
+        extra.push(slean_pack::ilean::module_section(&name, &json));
+    }
     slean_pack::adapter::module_pack(&name, &img, ir.as_ref(), extra).map_err(|e| at(&e))
 }
 

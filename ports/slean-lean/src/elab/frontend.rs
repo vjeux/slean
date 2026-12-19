@@ -1177,56 +1177,7 @@ pub fn run_frontend(
     if has_errors {
         return Ok(LOption::none());
     }
-    if let Some(olean_file_name) = olean_file_name_q.get() {
-        // spec 043 FR2: a run with a snapshot collects its lints as a run with minimal
-        // snapshots does.
-        let command_lints = if plain_minimal
-            && (incr_load_file_name_q.get().is_some() || incr_save_file_name_q.get().is_some())
-        {
-            collect_command_lints_minimal(snaps.clone(), LOption::none(), LArray::new())
-        } else {
-            collect_command_lints(snaps.clone(), LOption::none(), LArray::new())
-        };
-        let act = lean_obj::closure::Closure::from_fn_with(
-            vec![
-                command_lints.into_obj(),
-                input_ctx.file_map().clone().into_obj(),
-                env.clone().into_obj(),
-                final_opts.clone().into_obj(),
-                olean_file_name.clone().into_obj(),
-                snaps.clone().into_obj(),
-            ],
-            1,
-            |caps, _| {
-                let command_lints =
-                    LArray::<Prod<LOption<Syntax>, MessageLog>>::cast_ref(&caps[0]).clone();
-                let env = crate::elab::linter::persistent_lint_log::entries::record_lints(
-                    lean_types::lean::data::position::FileMap::cast_ref(&caps[1]),
-                    Value::from_obj(caps[2].clone()),
-                    &command_lints,
-                );
-                let write_ir = !bool_option(
-                    lean_types::lean::data::options::Options::cast_ref(&caps[3]),
-                    crate::lean_globals::lean::compiler::options::POSTPONE_COMPILE.get(),
-                );
-                // `SLEAN_LOG=import-census`: the heap the elaboration's results hold (olean/db).
-                crate::env::import_census::report_module(&env, &caps[5]);
-                let r = crate::env::module_data::write_module(
-                    env,
-                    FilePath::cast_ref(&caps[4]).clone(),
-                    write_ir,
-                );
-                lean_obj::closure::est_out(r.map_err(|e| e.into_obj()))
-            },
-        );
-        crate::data::util::profile::profileit_io_unsafe_as::<IoError, Obj>(
-            &LString::new(".olean serialization"),
-            &final_opts,
-            act.into_obj(),
-            Name::anonymous(),
-        )?;
-    }
-    if let Some(ilean_file_name) = ilean_file_name_q.get() {
+    let ilean_json = if let Some(ilean_file_name) = ilean_file_name_q.get() {
         // spec 043 FR2: the info trees a run without the snapshot reports (`ilean_info_trees`);
         // those of the commands a cut-off spliced hold the loaded text's positions, which the
         // edit moved (`crate::reuse::batch::ilean_shift`).
@@ -1278,10 +1229,80 @@ pub fn run_frontend(
         let inst = crate::lean_globals::lean::server::references::INST_TO_JSON_ILEAN.get();
         use lean_types::lean::data::json::from_to_json::basic::ToJsonApi as _;
         let json = lean_obj::closure::Closure::cast_ref(inst.to_json()).apply1(ilean.into_obj());
-        slean_init::system::init::system::io::write_file(
-            ilean_file_name,
-            &crate::data::data::json::compress(Value::from_obj(json)),
+        Some((
+            ilean_file_name.clone(),
+            crate::data::data::json::compress(Value::from_obj(json)),
+        ))
+    } else {
+        None
+    };
+    // spec 017 FR62: a module written as a `.slean` (not under `SLEAN_OLEAN=1`) keeps its
+    // `.ilean` there, not in a file of its own.
+    let ilean_in_pack = ilean_json.is_some()
+        && olean_file_name_q.get().is_some_and(|f| {
+            f.to_string().as_str().ends_with(".slean") && !crate::env::module_data::olean_forced()
+        });
+    if ilean_in_pack
+        && let Some((_, text)) = &ilean_json
+        && let Some(olean_file_name) = olean_file_name_q.get()
+    {
+        let stem = std::path::Path::new(olean_file_name.to_string().as_str())
+            .with_extension("")
+            .to_string_lossy()
+            .into_owned();
+        crate::env::native_slean::put_ilean(&stem, text.as_str().as_bytes().to_vec());
+    }
+    if let Some(olean_file_name) = olean_file_name_q.get() {
+        // spec 043 FR2: a run with a snapshot collects its lints as a run with minimal
+        // snapshots does.
+        let command_lints = if plain_minimal
+            && (incr_load_file_name_q.get().is_some() || incr_save_file_name_q.get().is_some())
+        {
+            collect_command_lints_minimal(snaps.clone(), LOption::none(), LArray::new())
+        } else {
+            collect_command_lints(snaps.clone(), LOption::none(), LArray::new())
+        };
+        let act = lean_obj::closure::Closure::from_fn_with(
+            vec![
+                command_lints.into_obj(),
+                input_ctx.file_map().clone().into_obj(),
+                env.clone().into_obj(),
+                final_opts.clone().into_obj(),
+                olean_file_name.clone().into_obj(),
+                snaps.clone().into_obj(),
+            ],
+            1,
+            |caps, _| {
+                let command_lints =
+                    LArray::<Prod<LOption<Syntax>, MessageLog>>::cast_ref(&caps[0]).clone();
+                let env = crate::elab::linter::persistent_lint_log::entries::record_lints(
+                    lean_types::lean::data::position::FileMap::cast_ref(&caps[1]),
+                    Value::from_obj(caps[2].clone()),
+                    &command_lints,
+                );
+                let write_ir = !bool_option(
+                    lean_types::lean::data::options::Options::cast_ref(&caps[3]),
+                    crate::lean_globals::lean::compiler::options::POSTPONE_COMPILE.get(),
+                );
+                // `SLEAN_LOG=import-census`: the heap the elaboration's results hold (olean/db).
+                crate::env::import_census::report_module(&env, &caps[5]);
+                let r = crate::env::module_data::write_module(
+                    env,
+                    FilePath::cast_ref(&caps[4]).clone(),
+                    write_ir,
+                );
+                lean_obj::closure::est_out(r.map_err(|e| e.into_obj()))
+            },
+        );
+        crate::data::util::profile::profileit_io_unsafe_as::<IoError, Obj>(
+            &LString::new(".olean serialization"),
+            &final_opts,
+            act.into_obj(),
+            Name::anonymous(),
         )?;
+    }
+    if !ilean_in_pack && let Some((ilean_file_name, text)) = &ilean_json {
+        slean_init::system::init::system::io::write_file(ilean_file_name, text)?;
     }
     let profiler_output = crate::lean_globals::lean::util::trace::OUTPUT.get();
     let out = match crate::data::data::options::find_q(&opts, profiler_output.name()).get() {

@@ -223,6 +223,33 @@ pub fn add_proof_entries(main: &str, entries: Vec<([u8; 32], Vec<u8>)>) {
         .extend(entries);
 }
 
+/// spec 017 FR62: the `.ilean` of each module this process elaborates and writes as a `.slean`, by
+/// the `.slean`'s path less its extension (`lean -o M.slean -i M.ilean` stores it in the module's
+/// `.slean`, not a file of its own): runs writing two packages' modules of one name at once each
+/// take their own (Lake's tests "identical providers", "similar providers").
+fn ileans() -> &'static std::sync::Mutex<HashMap<String, Vec<u8>>> {
+    static E: std::sync::OnceLock<std::sync::Mutex<HashMap<String, Vec<u8>>>> =
+        std::sync::OnceLock::new();
+    E.get_or_init(Default::default)
+}
+
+/// spec 017 FR62: the `.ilean` (its JSON) the module written as the `.slean` at `stem` (its path
+/// less the extension) stores.
+pub(crate) fn put_ilean(stem: &str, json: Vec<u8>) {
+    ileans()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(stem.to_owned(), json);
+}
+
+/// The `.ilean` put for the `.slean` at `stem`, taken (`write_module_slean`).
+pub(crate) fn take_ilean(stem: &str) -> Option<Vec<u8>> {
+    ileans()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .remove(stem)
+}
+
 /// The proof-term cache entries added for the module `main`, taken (`write_module_slean`).
 pub(crate) fn take_proof_entries(main: &str) -> Vec<([u8; 32], Vec<u8>)> {
     proof_entries()

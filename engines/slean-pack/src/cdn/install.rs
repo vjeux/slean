@@ -288,7 +288,7 @@ fn stage_pack(object: &Path, entry: &Entry, holders: &[&Path]) -> Result<(), Str
         ));
     }
     // spec 017 DEC-10: with a `LakeTraces` slot, which [`stage_from`] fills.
-    crate::lake_traces::write_with_slot(&raw, &dst)?;
+    crate::lake_traces::write_with_slots(&raw, &dst)?;
     drop(raw);
     for staging in &holders[1..] {
         let to = lib_of(staging)?;
@@ -544,7 +544,15 @@ fn stage_from(
         let lake = s.spawn(move || -> Result<_, String> {
             let lake = lake_files()?;
             match mode {
-                Mode::Pack => unpack_lake_files(&lake, targets, None).map(Some),
+                Mode::Pack => unpack_lake_files(&lake, targets, None).map(|mut u| {
+                    // The `.ilean` files encoded here, while the object is decoded; none for a
+                    // file a local build left in the build directory itself (a local build wins).
+                    let local = local_builds(packages);
+                    let mut ileans = std::mem::take(&mut u.ileans);
+                    ileans.retain(|(key, _, _)| unbuilt(key, &local));
+                    let section = crate::ilean::encode_prepared(ileans);
+                    Some((u, section))
+                }),
                 Mode::Hydrate => Ok(None),
             }
             .map(|u| (lake, u))
@@ -558,39 +566,40 @@ fn stage_from(
             .map_err(|_| failed("staging the Lake files"))??;
         match (placed?, unpacked) {
             (None, Some(unpacked)) => Ok(unpacked),
-            (Some(dir), _) => unpack_lake_files(&lake, targets, Some(&dir)),
+            (Some(dir), _) => {
+                unpack_lake_files(&lake, targets, Some(&dir)).map(|u| (u, Vec::new()))
+            }
             (None, None) => Err(failed("staging")),
         }
     })?;
-    let Unpacked {
-        modules,
-        files: unpacked_files,
-        mut records,
-    } = unpacked;
+    let (
+        Unpacked {
+            modules,
+            files: unpacked_files,
+            mut records,
+            ileans: _,
+        },
+        ilean_section,
+    ) = unpacked;
     if mode == Mode::Pack {
         staged.pack = holders
             .first()
             .map(|&i| packages[i].1.join("lib/lean").join(PACK_FILE));
         // spec 017 DEC-10: Lake's records into the pack's slot, but none for a file Lake left in
         // the build directory itself (a local build wins).
-        let local: Vec<&str> = packages
-            .iter()
-            .filter(|(_, build)| std::fs::read_dir(build).is_ok_and(|mut rd| rd.next().is_some()))
-            .map(|(n, _)| n.as_str())
-            .collect();
-        if !local.is_empty() {
-            records.retain(|key, _| {
-                key.split_once('/').is_none_or(|(pkg, rel)| {
-                    !local.contains(&pkg)
-                        || packages
-                            .iter()
-                            .find(|(n, _)| n == pkg)
-                            .is_none_or(|(_, build)| build.join(rel).symlink_metadata().is_err())
-                })
-            });
-        }
+        let local = local_builds(packages);
+        records.retain(|key, _| unbuilt(key, &local));
         if let Some(&first) = stagings.first() {
-            crate::lake_traces::fill_pack(&first.join("lib/lean").join(PACK_FILE), &records)?;
+            let pack = first.join("lib/lean").join(PACK_FILE);
+            // The `Ilean` section first: `LakeTraces` comes after it.
+            let rows = crate::ilean::open(&ilean_section).map_or(0, |s| s.keys().count() as u64);
+            crate::lake_traces::fill_slot(
+                &pack,
+                crate::format::SectionKind::Ilean,
+                &ilean_section,
+                rows,
+            )?;
+            crate::lake_traces::fill_pack(&pack, &records)?;
         }
     }
     staged.modules = modules;
@@ -629,6 +638,8 @@ struct Unpacked {
     modules: usize,
     files: Vec<usize>,
     records: crate::lake_traces::Records,
+    /// For a package pack, each module's `.ilean`, parsed as it was read (spec 017 FR62).
+    ileans: Vec<(String, Vec<u8>, crate::ilean::Prepared)>,
 }
 
 /// One file of the Lake files, written by one of [`unpack_lake_files`]'s writers.
@@ -642,12 +653,16 @@ enum Job {
     },
     /// A hydrated `.olean` file copied beside its module's trace.
     Copy { from: PathBuf, to: PathBuf },
+    /// A module's `.ilean` for the package pack's `Ilean` section, parsed by the writer that
+    /// takes it ([`crate::ilean::prepare`]).
+    Ilean { key: String, bytes: Vec<u8> },
 }
 
 impl Job {
     fn run(self) -> Result<(), String> {
         let err = |p: &Path, e: &dyn std::fmt::Display| format!("{}: {e}", p.display());
         match self {
+            Job::Ilean { .. } => Ok(()),
             Job::Copy { from, to } => std::fs::copy(&from, &to)
                 .map(drop)
                 .map_err(|e| err(&to, &e)),
@@ -701,9 +716,10 @@ fn unpack_lake_files(
     // Any window `zstd --long` writes.
     z.window_log_max(31).map_err(|e| err(lake_files, &e))?;
     let mut archive = tar::Archive::new(std::io::BufReader::with_capacity(1 << 20, z));
+    // (With a package pack, parsing the `.ilean` files is most of the writers' work.)
     let writers = std::thread::available_parallelism()
         .map_or(4, usize::from)
-        .clamp(1, 16);
+        .clamp(1, 64);
     let (tx, rx) = std::sync::mpsc::sync_channel::<Job>(writers * 64);
     let rx = std::sync::Mutex::new(rx);
     // A writer's first error; the writers keep taking jobs after one, so that the reader never
@@ -713,13 +729,24 @@ fn unpack_lake_files(
         modules: 0,
         files: vec![0; targets.len()],
         records: crate::lake_traces::Records::new(),
+        ileans: Vec::new(),
     };
+    let ileans: std::sync::Mutex<Vec<(String, Vec<u8>, crate::ilean::Prepared)>> =
+        std::sync::Mutex::new(Vec::new());
     std::thread::scope(|s| {
         for _ in 0..writers {
             s.spawn(|| {
                 loop {
                     let job = rx.lock().unwrap_or_else(|e| e.into_inner()).recv();
                     let Ok(job) = job else { return };
+                    if let Job::Ilean { key, bytes } = job {
+                        let p = crate::ilean::prepare(&bytes);
+                        ileans
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .push((key, bytes, p));
+                        continue;
+                    }
                     let mut first = failed.lock().unwrap_or_else(|e| e.into_inner());
                     if first.is_some() {
                         continue;
@@ -782,8 +809,17 @@ fn unpack_lake_files(
                 let mut bytes = Vec::with_capacity(e.size() as usize);
                 e.read_to_end(&mut bytes).map_err(|e| err(&to, &e))?;
                 let (mtime, mode) = (e.header().mtime().ok(), e.header().mode().ok());
-                // spec 017 DEC-10: with the package pack (no `.olean` files), a module's trace and
-                // its artifacts' hashes go to the pack's `LakeTraces`, not files of their own.
+                // spec 017 DEC-10: with the package pack (no `.olean` files), each module's
+                // `.ilean` goes to the pack's `Ilean` (FR62), and its trace and its artifacts'
+                // hashes to its `LakeTraces` (FR60), not files of their own.
+                if dir.is_none() && rel.ends_with(".ilean") {
+                    tx.send(Job::Ilean {
+                        key: format!("{pkg}/{rel}"),
+                        bytes,
+                    })
+                    .map_err(|_| "the Lake files' writers stopped".to_string())?;
+                    continue;
+                }
                 if dir.is_none() && crate::lake_traces::is_record_path(rel) {
                     out.records.insert(
                         format!("{pkg}/{rel}"),
@@ -808,15 +844,43 @@ fn unpack_lake_files(
         drop(tx);
         read
     })?;
-    match failed.into_inner().unwrap_or_else(|e| e.into_inner()) {
-        Some(e) => Err(e),
-        None => Ok(out),
+    if let Some(e) = failed.into_inner().unwrap_or_else(|e| e.into_inner()) {
+        return Err(e);
     }
+    out.ileans = ileans.into_inner().unwrap_or_else(|e| e.into_inner());
+    Ok(out)
+}
+
+/// The packages whose build directory a local build wrote into (it is not empty).
+fn local_builds(packages: &[(String, PathBuf)]) -> Vec<&(String, PathBuf)> {
+    packages
+        .iter()
+        .filter(|(_, build)| std::fs::read_dir(build).is_ok_and(|mut rd| rd.next().is_some()))
+        .collect()
+}
+
+/// Whether the file `key` (`<package>/<path in its build directory>`) is not in the build
+/// directory of a package of `local` ([`local_builds`]), whose files win.
+fn unbuilt(key: &str, local: &[&(String, PathBuf)]) -> bool {
+    key.split_once('/').is_none_or(|(pkg, rel)| {
+        local
+            .iter()
+            .find(|(n, _)| n == pkg)
+            .is_none_or(|(_, build)| build.join(rel).symlink_metadata().is_err())
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The `.ilean` of `Dep` the package pack in the build (or staging) directory `dir` holds
+    /// (spec 017 FR62).
+    fn ilean_of(dir: &Path) -> Option<Vec<u8>> {
+        let pack = dir.join("lib/lean").join(PACK_FILE);
+        let section = crate::lake_traces::read_slot(&pack, crate::format::SectionKind::Ilean)?;
+        crate::ilean::decode_one(&section, "dep/lib/lean/Dep.ilean")
+    }
 
     /// Whether the package pack in the build (or staging) directory `dir` holds the record `rel`
     /// of package `dep` (spec 017 DEC-10), and `dir` no file of its own for it.
@@ -920,10 +984,13 @@ mod tests {
         let raw = std::fs::read(lib.join(PACK_FILE)).unwrap();
         assert!(crate::raw::is_pack(&raw) && !crate::compact::is_compact(&raw));
         assert_eq!(std::fs::read(&object).unwrap(), compact, "the cache's copy");
-        assert_eq!(std::fs::read(lib.join("Dep.ilean")).unwrap(), b"i");
+        assert_eq!(
+            ilean_of(&pkgs.join("dep/.lake/build")).as_deref(),
+            Some(&b"i"[..])
+        );
         assert!(traced(&pkgs.join("dep/.lake/build"), "lib/lean/Dep.trace"));
         assert!(!lib.join("Dep.olean").exists(), "nothing hydrated");
-        assert_eq!((done.modules, done.written), (1, 1));
+        assert_eq!((done.modules, done.written), (1, 0));
         // Every pinned package holds it too, so that `lake env lean` finds its modules by the
         // search path's per-directory rule; a package the object does not hold has none.
         let dep2 = pkgs.join("dep2/.lake/build/lib/lean").join(PACK_FILE);
@@ -1009,12 +1076,12 @@ mod tests {
         // Both: the pack placed and the Lake files unpacked.
         std::fs::copy(&object, release.join(entry.file_name())).unwrap();
         let done = fetch_install(&fetcher, &entry, &packages, Mode::Pack).unwrap();
-        assert_eq!((done.modules, done.written), (1, 1));
+        assert_eq!((done.modules, done.written), (1, 0));
         assert_eq!(done.pack.as_deref(), Some(lib.join(PACK_FILE).as_path()));
         assert!(crate::raw::is_pack(
             &std::fs::read(lib.join(PACK_FILE)).unwrap()
         ));
-        assert_eq!(std::fs::read(lib.join("Dep.ilean")).unwrap(), b"i");
+        assert_eq!(ilean_of(&lib.join("../..")).as_deref(), Some(&b"i"[..]));
         assert!(traced(&lib.join("../.."), "lib/lean/Dep.trace"));
         let _ = std::fs::remove_dir_all(d);
     }
@@ -1081,9 +1148,10 @@ mod tests {
         // An empty build directory (made first while a build goes on) is renamed over whole.
         std::fs::create_dir_all(&build).unwrap();
         let done = staged.commit().unwrap();
-        assert_eq!((done.modules, done.written, done.kept), (1, 1, 0));
+        assert_eq!((done.modules, done.written, done.kept), (1, 0, 0));
         assert_eq!(done.pack.as_deref(), Some(lib.join(PACK_FILE).as_path()));
         assert!(traced(&build, "lib/lean/Dep.trace") && !staging.exists());
+        assert_eq!(ilean_of(&build).as_deref(), Some(&b"i"[..]));
         // Into a build directory a local build wrote files into (its own trace among them): its
         // files kept, the pack replaced, with no record for the trace it has.
         std::fs::write(lib.join("Dep.ilean"), b"local").unwrap();
@@ -1101,8 +1169,9 @@ mod tests {
             stale
         };
         let done = install(&object, &entry, &lake, &packages, Mode::Pack).unwrap();
-        assert_eq!((done.written, done.kept), (0, 1));
+        assert_eq!((done.written, done.kept), (0, 0));
         assert_eq!(std::fs::read(lib.join("Dep.ilean")).unwrap(), b"local");
+        assert_eq!(ilean_of(&build), None, "none for the local one");
         assert_eq!(
             std::fs::read(lib.join("Dep.trace")).unwrap(),
             b"local trace"

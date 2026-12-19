@@ -127,10 +127,14 @@ pub fn slot_section() -> crate::write::Section {
     }
 }
 
-/// The raw pack `raw` written to `dst` with an empty `LakeTraces` slot as its last section (as it
-/// is when it has one already): its directory one entry longer, which moves every section by the
+/// spec 017 DEC-10: the optional sections a pack ends with, in this order, outside its content
+/// id: each written where the sections before it end and filled in place ([`fill_slot`]).
+pub const TRAILING: [SectionKind; 2] = [SectionKind::Ilean, SectionKind::LakeTraces];
+
+/// The raw pack `raw` written to `dst` with an empty section of each [`TRAILING`] kind it lacks
+/// (its slots), last: its directory longer by as many entries, which moves every section by the
 /// same multiple of [`SECTION_ALIGN`], their bytes and the content id unchanged (DEC-10 item 4).
-pub fn write_with_slot(raw: &[u8], dst: &Path) -> Result<(), String> {
+pub fn write_with_slots(raw: &[u8], dst: &Path) -> Result<(), String> {
     let err = |e: &dyn std::fmt::Display| format!("{}: {e}", dst.display());
     let align = |n: usize| n.div_ceil(SECTION_ALIGN) * SECTION_ALIGN;
     if raw.len() < HEADER_LEN || raw[..8] != PACK_MAGIC || u32_at(raw, 80) != 0 {
@@ -141,30 +145,35 @@ pub fn write_with_slot(raw: &[u8], dst: &Path) -> Result<(), String> {
     let entries = raw
         .get(HEADER_LEN..dir_end)
         .ok_or_else(|| err(&"cut short"))?;
-    let has_slot = entries
-        .chunks(DIR_ENTRY_LEN)
-        .any(|e| u16::from_le_bytes([e[0], e[1]]) == SectionKind::LakeTraces as u16);
-    if has_slot {
+    let kind_of = |e: &[u8]| u16::from_le_bytes([e[0], e[1]]);
+    let missing: Vec<SectionKind> = TRAILING
+        .iter()
+        .copied()
+        .filter(|k| {
+            !entries
+                .chunks(DIR_ENTRY_LEN)
+                .any(|e| kind_of(e) == *k as u16)
+        })
+        .collect();
+    if missing.is_empty() {
         return std::fs::write(dst, raw).map_err(|e| err(&e));
     }
+    let added = missing.len() * DIR_ENTRY_LEN;
     let data_start = align(dir_end);
-    let shift = (align(dir_end + DIR_ENTRY_LEN) - data_start) as u64;
-    let mut head = Vec::with_capacity(align(dir_end + DIR_ENTRY_LEN));
+    let shift = (align(dir_end + added) - data_start) as u64;
+    let mut head = Vec::with_capacity(align(dir_end + added));
     head.extend_from_slice(&raw[..HEADER_LEN]);
-    head[84..88].copy_from_slice(&((n + 1) as u32).to_le_bytes());
+    head[84..88].copy_from_slice(&((n + missing.len()) as u32).to_le_bytes());
     for e in entries.chunks(DIR_ENTRY_LEN) {
         let mut e = e.to_vec();
         let offset = u64_at(&e, 24) + shift;
         e[24..32].copy_from_slice(&offset.to_le_bytes());
         head.extend_from_slice(&e);
     }
-    let mut slot = [0u8; DIR_ENTRY_LEN];
-    slot[0..2].copy_from_slice(&(SectionKind::LakeTraces as u16).to_le_bytes());
-    slot[3] = Codec::Raw as u8;
     let end = align(raw.len()) as u64 + shift;
-    slot[24..32].copy_from_slice(&end.to_le_bytes());
-    slot[40..56].copy_from_slice(&crate::write::section_id(&[]));
-    head.extend_from_slice(&slot);
+    for k in &missing {
+        head.extend_from_slice(&entry(*k, 0, end, &[]));
+    }
     head.resize(align(head.len()), 0);
     let mut f = std::fs::File::create(dst).map_err(|e| err(&e))?;
     f.write_all(&head)
@@ -173,13 +182,29 @@ pub fn write_with_slot(raw: &[u8], dst: &Path) -> Result<(), String> {
         .map_err(|e| err(&e))
 }
 
-/// A raw pack's `LakeTraces` directory entry: where it is, and the section's place.
+/// A directory entry as `write::head` lays it out (kind, level, codec, rows, raw and stored
+/// lengths, offset, id) for a raw section of `bytes` at `offset`.
+fn entry(kind: SectionKind, rows: u64, offset: u64, bytes: &[u8]) -> [u8; DIR_ENTRY_LEN] {
+    let mut e = [0u8; DIR_ENTRY_LEN];
+    e[0..2].copy_from_slice(&(kind as u16).to_le_bytes());
+    e[3] = Codec::Raw as u8;
+    e[8..16].copy_from_slice(&rows.to_le_bytes());
+    e[16..24].copy_from_slice(&(bytes.len() as u64).to_le_bytes());
+    e[24..32].copy_from_slice(&offset.to_le_bytes());
+    e[32..40].copy_from_slice(&(bytes.len() as u64).to_le_bytes());
+    e[40..56].copy_from_slice(&crate::write::section_id(bytes));
+    e
+}
+
+/// A raw pack's directory entry of a [`TRAILING`] kind: where it is, the section's place, where
+/// the sections before it end (the others, and the trailing ones before it), and the entries of
+/// the trailing ones after it.
 struct Slot {
     entry_at: u64,
     offset: u64,
     stored: u64,
-    /// Where the sections before it end (aligned): the slot is the pack's last section.
-    others_end: u64,
+    before_end: u64,
+    later: Vec<(u64, SectionKind)>,
 }
 
 fn u32_at(b: &[u8], at: usize) -> u32 {
@@ -190,8 +215,10 @@ fn u64_at(b: &[u8], at: usize) -> u64 {
     u64::from_le_bytes(b[at..at + 8].try_into().expect("8 bytes"))
 }
 
-/// The `LakeTraces` slot of the raw pack `f` (`None`: not a raw pack, or none).
-fn slot(f: &mut std::fs::File) -> Option<Slot> {
+/// The slot of `kind` in the raw pack `f` (`None`: not a raw pack, no such section, or one not
+/// where the sections before it end).
+fn slot(f: &mut std::fs::File, kind: SectionKind) -> Option<Slot> {
+    let me = TRAILING.iter().position(|k| *k == kind)?;
     let mut head = [0u8; HEADER_LEN];
     f.seek(SeekFrom::Start(0)).ok()?;
     f.read_exact(&mut head).ok()?;
@@ -206,76 +233,93 @@ fn slot(f: &mut std::fs::File) -> Option<Slot> {
     let mut dir = vec![0u8; n * DIR_ENTRY_LEN];
     f.read_exact(&mut dir).ok()?;
     let mut found = None;
-    let mut others_end = 0u64;
+    let mut later = Vec::new();
+    let mut before_end = 0u64;
     for i in 0..n {
         let e = &dir[i * DIR_ENTRY_LEN..(i + 1) * DIR_ENTRY_LEN];
         let (offset, stored) = (u64_at(e, 24), u64_at(e, 32));
-        if u16::from_le_bytes([e[0], e[1]]) == SectionKind::LakeTraces as u16 {
-            found = Some(((HEADER_LEN + i * DIR_ENTRY_LEN) as u64, offset, stored));
-        } else {
-            others_end = others_end.max(offset + stored);
+        let at = (HEADER_LEN + i * DIR_ENTRY_LEN) as u64;
+        let k = u16::from_le_bytes([e[0], e[1]]);
+        match TRAILING.iter().position(|t| *t as u16 == k) {
+            Some(j) if j == me => found = Some((at, offset, stored)),
+            Some(j) if j > me => later.push((at, TRAILING[j])),
+            _ => before_end = before_end.max(offset + stored),
         }
     }
     let (entry_at, offset, stored) = found?;
-    let others_end = others_end.div_ceil(SECTION_ALIGN as u64) * SECTION_ALIGN as u64;
-    (offset >= others_end).then_some(Slot {
+    let before_end = before_end.div_ceil(SECTION_ALIGN as u64) * SECTION_ALIGN as u64;
+    (offset >= before_end).then_some(Slot {
         entry_at,
         offset,
         stored,
-        others_end,
+        before_end,
+        later,
     })
 }
 
-/// The records in the `LakeTraces` section of the raw pack at `path` (observed as a read: spec 031
-/// FR106); `None` when it is not a raw pack or holds no slot.
-pub fn read_pack(path: &Path) -> Option<Records> {
+/// The bytes of the section of [`TRAILING`] kind `kind` of the raw pack at `path` (observed as a
+/// read: spec 031 FR106); `None` when it is not a raw pack or has no such section.
+pub fn read_slot(path: &Path, kind: SectionKind) -> Option<Vec<u8>> {
     let mut f = slean_base::observe::open(path).ok()?;
-    let s = slot(&mut f)?;
-    let mut bytes = vec![0u8; s.stored as usize];
+    let s = slot(&mut f, kind)?;
+    let mut bytes = vec![0u8; usize::try_from(s.stored).ok()?];
     f.seek(SeekFrom::Start(s.offset)).ok()?;
     f.read_exact(&mut bytes).ok()?;
-    // Bytes that do not decode (a fill cut short) hold no record.
-    Some(decode(&bytes).unwrap_or_default())
+    Some(bytes)
 }
 
-/// `records` written into the `LakeTraces` slot of the raw pack at `path`, in place: the section
-/// written where the sections before it end, then its directory entry. The pack's content id does
-/// not cover it (spec 017 DEC-10 item 4); the file is never cut (a reader may have it mapped).
-pub fn fill_pack(path: &Path, records: &Records) -> Result<(), String> {
+/// `bytes` (of `rows` rows) written as the section of [`TRAILING`] kind `kind` of the raw pack at
+/// `path`, in place: where the sections before it end, then its directory entry, the trailing
+/// sections after it left empty after it (to be filled again). The content id covers none of
+/// them (spec 017 DEC-10 item 4); the file is never cut (a reader may have it mapped), and a fill a
+/// crash cut short leaves the old entry over bytes that do not decode.
+pub fn fill_slot(path: &Path, kind: SectionKind, bytes: &[u8], rows: u64) -> Result<(), String> {
     let err = |e: &dyn std::fmt::Display| format!("{}: {e}", path.display());
     let mut f = std::fs::OpenOptions::new()
         .read(true)
         .write(true)
         .open(path)
         .map_err(|e| err(&e))?;
-    let s = slot(&mut f).ok_or_else(|| err(&"no LakeTraces section to fill"))?;
-    let bytes = encode(records);
-    let id = crate::write::section_id(&bytes);
-    // The section first, then the entry naming it: a crash between them leaves the old entry over
-    // bytes that do not decode, which hold no record.
-    f.seek(SeekFrom::Start(s.others_end))
-        .and_then(|_| f.write_all(&bytes))
+    let s = slot(&mut f, kind).ok_or_else(|| err(&format!("no {kind:?} section to fill")))?;
+    f.seek(SeekFrom::Start(s.before_end))
+        .and_then(|_| f.write_all(bytes))
         .map_err(|e| err(&e))?;
-    // The entry as `write::head` lays it out: kind, level, codec, rows, raw and stored lengths,
-    // offset, id.
-    let mut e = [0u8; 56];
-    e[0..2].copy_from_slice(&(SectionKind::LakeTraces as u16).to_le_bytes());
-    e[3] = Codec::Raw as u8;
-    e[8..16].copy_from_slice(&(records.len() as u64).to_le_bytes());
-    e[16..24].copy_from_slice(&(bytes.len() as u64).to_le_bytes());
-    e[24..32].copy_from_slice(&s.others_end.to_le_bytes());
-    e[32..40].copy_from_slice(&(bytes.len() as u64).to_le_bytes());
-    e[40..56].copy_from_slice(&id);
-    f.seek(SeekFrom::Start(s.entry_at))
-        .and_then(|_| f.write_all(&e))
-        .map_err(|e| err(&e))
+    let mut write_entry = |at: u64, e: &[u8; DIR_ENTRY_LEN]| {
+        f.seek(SeekFrom::Start(at))
+            .and_then(|_| f.write_all(&e[..56]))
+            .map_err(|e| err(&e))
+    };
+    write_entry(s.entry_at, &entry(kind, rows, s.before_end, bytes))?;
+    let end =
+        (s.before_end + bytes.len() as u64).div_ceil(SECTION_ALIGN as u64) * SECTION_ALIGN as u64;
+    for (at, k) in s.later {
+        write_entry(at, &entry(k, 0, end, &[]))?;
+    }
+    Ok(())
+}
+
+/// The records in the `LakeTraces` section of the raw pack at `path`; `None` when it is not a raw
+/// pack or has no such section.
+pub fn read_pack(path: &Path) -> Option<Records> {
+    // Bytes that do not decode (a fill cut short) hold no record.
+    read_slot(path, SectionKind::LakeTraces).map(|b| decode(&b).unwrap_or_default())
+}
+
+/// `records` written into the `LakeTraces` slot of the raw pack at `path`, in place ([`fill_slot`]).
+pub fn fill_pack(path: &Path, records: &Records) -> Result<(), String> {
+    fill_slot(
+        path,
+        SectionKind::LakeTraces,
+        &encode(records),
+        records.len() as u64,
+    )
 }
 
 // ----- slean-lake's records, by the pack holding them -----
 
 /// The pack holding a record, and its key there.
 #[derive(Clone, PartialEq, Eq, Hash)]
-enum Holder {
+pub(crate) enum Holder {
     /// The module's own `.slean` (built here): its slot is written.
     Own(PathBuf),
     /// Its package's CDN pack: read only.
@@ -327,13 +371,18 @@ fn identity(path: &Path) -> Option<(u64, u64)> {
 /// The build directory of a record's path (`…/.lake/build/…`), its package's name (the directory
 /// holding `.lake`), and its path in the build directory (`/`-separated).
 fn split(path: &Path) -> Option<(PathBuf, String, String)> {
+    split_if(path, is_record_path)
+}
+
+/// [`split`] for a file of the build directory that `accept` takes (by its path there).
+pub(crate) fn split_if(path: &Path, accept: fn(&str) -> bool) -> Option<(PathBuf, String, String)> {
     let s = path.to_str()?;
     let (at, len) = ["/.lake/build/", "\\.lake\\build\\"]
         .iter()
         .filter_map(|b| s.rfind(b).map(|at| (at, b.len())))
         .max()?;
     let rel = s[at + len..].replace('\\', "/");
-    if !is_record_path(&rel) {
+    if !accept(&rel) {
         return None;
     }
     let pkg_dir = &s[..at];
@@ -342,7 +391,7 @@ fn split(path: &Path) -> Option<(PathBuf, String, String)> {
 }
 
 /// The module a record belongs to (`lib/lean/A/B.trace`, `ir/A/B.c.hash`: `A/B`).
-fn module_of(rel: &str) -> Option<&str> {
+pub(crate) fn module_of(rel: &str) -> Option<&str> {
     let m = rel
         .strip_prefix("lib/lean/")
         .or_else(|| rel.strip_prefix("ir/"))?;
@@ -351,12 +400,26 @@ fn module_of(rel: &str) -> Option<&str> {
     Some(&m[..dot])
 }
 
+/// spec 017 DEC-10: the packs that may hold the files of module `module` (`A/B`) of the build
+/// directory `build`, in the order they are asked (the records' [`holder`], the `.ilean` files'
+/// [`crate::ilean`]): the module's own `.slean`, which a build here wrote, then its package's
+/// CDN pack.
+pub(crate) fn packs_of(build: &Path, module: &str) -> [Holder; 2] {
+    let lib = build.join("lib/lean");
+    [
+        Holder::Own(lib.join(format!("{module}.slean"))),
+        Holder::Package(lib.join(crate::cdn::install::PACK_FILE)),
+    ]
+}
+
 /// The pack holding the record at `path`, and its key there: the module's own `.slean` when it has
 /// one (with a slot), else its package's CDN pack (with a slot).
 fn holder(path: &Path) -> Option<(Holder, String)> {
     let (build, pkg, rel) = split(path)?;
     let module = module_of(&rel)?;
-    let own = build.join("lib/lean").join(format!("{module}.slean"));
+    let [Holder::Own(own), Holder::Package(pack)] = packs_of(&build, module) else {
+        return None;
+    };
     let known = PACKS
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -374,7 +437,6 @@ fn holder(path: &Path) -> Option<(Holder, String)> {
     if exists {
         return records_of(&own, false).map(|_| (Holder::Own(own), rel));
     }
-    let pack = build.join("lib/lean").join(crate::cdn::install::PACK_FILE);
     records_of(&pack, true).map(|_| (Holder::Package(pack), format!("{pkg}/{rel}")))
 }
 
@@ -678,7 +740,7 @@ mod tests {
         assert_eq!(read_pack(&p), None);
         assert!(fill_pack(&p, &Records::new()).is_err());
         let q = d.join("P.slean");
-        write_with_slot(&without_slot, &q).unwrap();
+        write_with_slots(&without_slot, &q).unwrap();
         let with = std::fs::read(&q).unwrap();
         assert_eq!(id_of(&with), id_of(&without_slot));
         let pack = crate::raw::Pack::open(std::sync::Arc::new(with)).unwrap();
@@ -686,8 +748,23 @@ mod tests {
         assert_eq!(read_pack(&q), Some(Records::new()));
         fill_pack(&q, &records).unwrap();
         assert_eq!(read_pack(&q), Some(records.clone()));
-        write_with_slot(&std::fs::read(&q).unwrap(), &p).unwrap();
-        assert_eq!(read_pack(&p), Some(records), "a slot kept as it is");
+        write_with_slots(&std::fs::read(&q).unwrap(), &p).unwrap();
+        assert_eq!(read_pack(&p), Some(records.clone()), "a slot kept as it is");
+        // Both trailing sections (a CDN install's): `Ilean` filled first, then `LakeTraces` after
+        // it; filling `Ilean` again leaves `LakeTraces` empty after it, to be filled again.
+        assert_eq!(read_slot(&q, SectionKind::Ilean), Some(Vec::new()));
+        fill_slot(&q, SectionKind::Ilean, b"ileans", 1).unwrap();
+        fill_pack(&q, &records).unwrap();
+        assert_eq!(read_slot(&q, SectionKind::Ilean).unwrap(), b"ileans");
+        assert_eq!(read_pack(&q), Some(records.clone()));
+        fill_slot(&q, SectionKind::Ilean, b"more ileans", 1).unwrap();
+        assert_eq!(read_pack(&q), Some(Records::new()));
+        fill_pack(&q, &records).unwrap();
+        assert_eq!(read_slot(&q, SectionKind::Ilean).unwrap(), b"more ileans");
+        assert_eq!(read_pack(&q), Some(records));
+        let with = std::fs::read(&q).unwrap();
+        assert_eq!(id_of(&with), id_of(&without_slot));
+        assert!(crate::raw::Pack::open(std::sync::Arc::new(with)).is_ok());
         let _ = std::fs::remove_dir_all(d);
     }
 

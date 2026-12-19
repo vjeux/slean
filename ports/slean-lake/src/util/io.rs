@@ -13,6 +13,12 @@ use lean_types::init::system::io_error::{Error as IoError, ErrorView as IoErrorV
 /// a byte array) and validated by `std::str::from_utf8`, one copy into the string. On any error,
 /// invalid UTF-8 included, Lean's port reads the file again for its own error.
 pub fn read_file(path: &FilePath) -> Result<LString, IoError> {
+    // spec 031 FR118: a module's `.ilean` its pack holds is read there.
+    if let Some(bytes) = slean_pack::ilean::get(std::path::Path::new(path.to_string().as_str()))
+        && let Ok(s) = String::from_utf8(bytes)
+    {
+        return Ok(LString::new(&s));
+    }
     // spec 031 FR106: observed, as Lean's own read would be.
     if let Ok(bytes) = crate::plan::obs::read(path.to_string().as_str())
         && let Ok(s) = std::str::from_utf8(&bytes)
@@ -20,6 +26,17 @@ pub fn read_file(path: &FilePath) -> Result<LString, IoError> {
         return Ok(LString::new(s));
     }
     slean_init::system::init::system::io::read_file(path)
+}
+
+/// `IO.FS.readBinFile path`, but a module's `.ilean` its pack holds is read there (spec 031 FR118).
+pub fn read_bin_file(path: &FilePath) -> Result<lean_types::ByteArray, IoError> {
+    use lean_obj::Value as _;
+    if let Some(bytes) = slean_pack::ilean::get(std::path::Path::new(path.to_string().as_str())) {
+        return Ok(lean_types::ByteArray::from_obj(
+            lean_obj::LByteArray::from_slice(&bytes).into_obj(),
+        ));
+    }
+    slean_init::system::init::system::io::read_bin_file(path)
 }
 
 /// `Lake.createParentDirs path`: `IO.FS.createDirAll` of the parent, if there is one.

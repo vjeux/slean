@@ -810,11 +810,14 @@ pub(crate) fn save_artifact_in(
         let normalized = LString::new(&normalized);
         (trace::of_string(&normalized), Ok(normalized))
     } else {
-        let contents = slean_init::system::init::system::io::read_bin_file(file)?;
+        let contents = crate::util::io::read_bin_file(file)?;
         let bytes = lean_obj::LByteArray::cast_ref(contents.as_obj());
         let hash = trace::mix(trace::NIL, slean_rt::array::byte_array_hash(bytes));
         (hash, Err(contents))
     };
+    // spec 031 FR118: a module's `.ilean` its pack holds has no file of its own to mark.
+    let held = !slean_init::system::init::system::io::path_exists(file)
+        && slean_pack::ilean::held(std::path::Path::new(file.to_string().as_str()));
     let descr = crate::config::artifact::artifact_with_ext(hash, ext);
     let rel = crate::config::artifact::rel_path(&descr);
     let dir = crate::config::cache::artifact_dir(cache);
@@ -822,7 +825,9 @@ pub(crate) fn save_artifact_in(
         &path_string(&dir),
         &path_string(&rel),
     ));
-    set_read_only(file, !text && exe)?;
+    if !held {
+        set_read_only(file, !text && exe)?;
+    }
     if !slean_init::system::init::system::io::path_exists(&cache_file) {
         create_parent_dirs(cache_file.clone())?;
         // not a Lean exception: the file's text (`Ok`) or its bytes.

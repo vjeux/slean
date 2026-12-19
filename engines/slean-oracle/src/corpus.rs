@@ -949,7 +949,12 @@ fn slean_parts(path: &Path) -> Result<Vec<(&'static str, Vec<u8>)>, String> {
         .file_stem()
         .map(|s| s.to_string_lossy().to_string())
         .unwrap_or_default();
-    slean_pack::held::module_files(&held, &name)
+    let mut parts = slean_pack::held::module_files(&held, &name)?;
+    // spec 017 FR62: and its `.ilean`, which a native build keeps in it.
+    if let Some(ilean) = slean_pack::ilean::of_module_pack(path) {
+        parts.push((".ilean", ilean));
+    }
+    Ok(parts)
 }
 
 /// [`collect_artifacts`] with the `.slean` expander given.

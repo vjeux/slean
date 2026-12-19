@@ -105,13 +105,19 @@ pub enum SectionKind {
     /// artifacts' hashes: [`crate::lake_traces`]'s layout), always the pack's last section; a module
     /// pack's is empty as `lean -o` writes it, filled in place when Lake writes them.
     LakeTraces = 22,
+    /// spec 017 DEC-10, FR62: the `.ilean` files of the modules the pack holds ([`crate::ilean`]'s
+    /// layout), before `LakeTraces`.
+    Ilean = 23,
 }
 
 impl SectionKind {
     /// spec 017 DEC-10 item 4: whether a pack's content id covers sections of this kind: its
     /// Lean-semantic ones, not Lake's records nor the proofs its elaboration cached.
     pub fn in_content_id(self) -> bool {
-        !matches!(self, SectionKind::ProofCache | SectionKind::LakeTraces)
+        !matches!(
+            self,
+            SectionKind::ProofCache | SectionKind::LakeTraces | SectionKind::Ilean
+        )
     }
 }
 
