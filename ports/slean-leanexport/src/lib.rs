@@ -7,6 +7,10 @@
 #![forbid(unsafe_code)]
 #![allow(non_upper_case_globals)]
 
+// spec 004 FR54: the unit tests link Lean's CaDiCaL bindings, which slean-lean calls.
+#[cfg(test)]
+use slean_cadical as _;
+
 pub mod basic;
 pub mod constant;
 pub mod driver;

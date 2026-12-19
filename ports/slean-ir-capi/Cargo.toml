@@ -19,3 +19,9 @@ slean-lean = { path = "../slean-lean" }
 slean-rt = { path = "../../engines/slean-rt" }
 # The Init ports the entry points call directly (Lean.Name.mkStr, mkNum).
 slean-init = { path = "../slean-init" }
+
+[dev-dependencies]
+# spec 004 FR54: the unit tests link slean-rt's own runtime (`abi`) and Lean's CaDiCaL bindings
+# (`lean_cadical_solver_*`), which the binary links from slean-driver's slean-cadical.
+slean-rt = { path = "../../engines/slean-rt", features = ["abi"] }
+slean-cadical = { path = "../../engines/slean-cadical" }
