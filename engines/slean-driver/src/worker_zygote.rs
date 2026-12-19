@@ -53,13 +53,6 @@ pub fn main(args: &[String]) -> i32 {
             return 2;
         }
     };
-    // spec 042 FR6: the language server's zygote, and every worker it forks (the flag is
-    // inherited), maps no transparent huge page: a 2 MiB page made resident the untouched and
-    // the purged pages around the blocks a worker uses (a file importing Mathlib: 150 MiB of its
-    // worker's anonymous memory).
-    if idle.is_none() {
-        let _ = nix::sys::prctl::set_thp_disable(true);
-    }
     // spec 011 FR32: its preloads, then each worker's import, in processes forked from it
     slean_olean_abi::reader::share_regions();
     // spec 042 FR4: what `lean` sets up before its shell (the packages' native code, the kernel's

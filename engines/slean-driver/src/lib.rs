@@ -173,6 +173,13 @@ fn shim_objects(args: &[String]) -> Result<(), String> {
 
 /// The `slean` binary's `main` (the multi-call `lean`, spec 004 FR26).
 pub fn main() {
+    // spec 042 FR6: the language server (`lean --server`, the watchdog) and every process it
+    // starts (its worker zygote, the workers forked from it, their shims; the flag is inherited)
+    // map no transparent huge page.
+    #[cfg(target_os = "linux")]
+    if std::env::args_os().nth(1).is_some_and(|a| a == "--server") {
+        let _ = nix::sys::prctl::set_thp_disable(true);
+    }
     // spec 010 FR49: the descriptor table sized while the process has one thread (a table its
     // threads share grows only after an RCU grace period, seconds on a loaded machine)
     slean_rt::init::reserve_fd_table();
