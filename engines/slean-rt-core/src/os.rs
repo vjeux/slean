@@ -167,6 +167,62 @@ pub(crate) fn zeroed<T: Zeroable>() -> T {
     unsafe { core::mem::zeroed() }
 }
 
+/// `buf` filled with random bytes from the system's source (`getrandom` on Linux, `getentropy` on
+/// Darwin, `BCryptGenRandom` on Windows, as Lean's io.cpp), an interrupted call retried: the
+/// `errno` of a failure.
+pub(crate) fn fill_random(buf: &mut [u8]) -> Result<(), c_int> {
+    let mut done = 0;
+    while done < buf.len() {
+        let rest = &mut buf[done..];
+        #[cfg(target_os = "linux")]
+        // SAFETY: `getrandom` writes at most `rest.len()` bytes, into `rest`.
+        let n = unsafe { libc::getrandom(rest.as_mut_ptr() as *mut c_void, rest.len(), 0) };
+        #[cfg(target_os = "macos")]
+        let n = {
+            let k = rest.len().min(256);
+            // SAFETY: `getentropy` writes `k` (at most 256) bytes, into `rest`.
+            if unsafe { libc::getentropy(rest.as_mut_ptr() as *mut c_void, k) } == 0 {
+                k as isize
+            } else {
+                -1
+            }
+        };
+        #[cfg(target_os = "windows")]
+        let n = {
+            use windows_sys::Win32::Security::Cryptography::{
+                BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom,
+            };
+            let k = rest.len().min(u32::MAX as usize);
+            // SAFETY: `BCryptGenRandom` writes `k` bytes, into `rest`, with the system's generator
+            // (no algorithm handle).
+            if unsafe {
+                BCryptGenRandom(
+                    core::ptr::null_mut(),
+                    rest.as_mut_ptr(),
+                    k as u32,
+                    BCRYPT_USE_SYSTEM_PREFERRED_RNG,
+                )
+            } == 0
+            {
+                k as isize
+            } else {
+                return Err(libc::EIO);
+            }
+        };
+        if n < 0 {
+            let e = std::io::Error::last_os_error()
+                .raw_os_error()
+                .unwrap_or(libc::EIO);
+            if e != libc::EINTR {
+                return Err(e);
+            }
+        } else {
+            done += n as usize;
+        }
+    }
+    Ok(())
+}
+
 /// `pipe2(fds, O_CLOEXEC | O_NONBLOCK?)`: on Darwin, which has no `pipe2`, a `pipe` whose ends
 /// then get the flags. Returns 0 or `-errno`.
 #[cfg(unix)]

@@ -208,6 +208,81 @@ fn the_current_directory_is_read_and_set() {
     }
 }
 
+/// spec 003 FR19: the clocks, the heartbeat counter and random bytes over the frame: the monotonic
+/// clocks never go back, the wall clock is past 2020, a heartbeat count set is read back, and the
+/// random bytes asked for come back in that number; a size whose array would overflow the address
+/// space is an `IO` error, before anything is allocated (spec 010 FR42).
+#[test]
+fn clocks_heartbeats_and_random_bytes_answer() {
+    // SAFETY: the entries' Lean signatures: owned results, an owned `Nat` for the heartbeats.
+    unsafe {
+        let (a, b) = (lean_io_mono_nanos_now(), lean_io_mono_nanos_now());
+        assert!(lean_uint64_of_nat(a) <= lean_uint64_of_nat(b));
+        let (c, d) = (lean_io_mono_ms_now(), lean_io_mono_ms_now());
+        assert!(lean_uint64_of_nat(c) <= lean_uint64_of_nat(d));
+        let t = lean_get_current_time();
+        assert!(lean_io_result_is_ok(t));
+        let ts = lean_io_result_get_value(t);
+        let secs = lean_ctor_get(ts, 0);
+        assert!(lean_is_scalar(secs) && lean_scalar_to_int64(secs) > 1_577_836_800);
+        let nanos = lean_ctor_get(ts, 1);
+        assert!(lean_is_scalar(nanos) && (0..1_000_000_000).contains(&lean_scalar_to_int64(nanos)));
+        for o in [a, b, c, d, t] {
+            lean_dec(o);
+        }
+        let before = lean_io_get_num_heartbeats();
+        let set = lean_io_set_heartbeats(lean_uint64_to_nat(1 << 40));
+        assert_eq!(set, lean_box(0));
+        let now = lean_io_get_num_heartbeats();
+        let n = lean_uint64_of_nat(now);
+        assert!((1 << 40..(1 << 40) + 100_000).contains(&n), "{n}");
+        lean_dec(lean_io_set_heartbeats(before));
+        lean_dec(now);
+        for n in [0, 1, 300, 5000] {
+            let r = lean_io_get_random_bytes(n);
+            assert!(lean_io_result_is_ok(r));
+            assert_eq!(lean_sarray_size(lean_io_result_get_value(r)), n);
+            lean_dec(r);
+        }
+        assert!(
+            !ok(lean_io_get_random_bytes(usize::MAX)),
+            "an array no memory holds"
+        );
+    }
+}
+
+/// spec 003 FR19: access rights are set (a file made read-only refuses to be opened for writing,
+/// and writable again accepts), a missing file's are an `IO` error, and a path holding a NUL byte
+/// is refused.
+#[test]
+fn access_rights_are_set() {
+    let path = std::env::temp_dir().join(format!("slean-io-frame-chmod-{}", std::process::id()));
+    std::fs::write(&path, b"x").unwrap();
+    // SAFETY: as above: borrowed strings, owned results.
+    unsafe {
+        let p = s(&path.to_string_lossy());
+        assert!(ok(lean_chmod(p, 0o444)));
+        assert!(std::fs::metadata(&path).unwrap().permissions().readonly());
+        assert!(ok(lean_chmod(p, 0o644)));
+        assert!(!std::fs::metadata(&path).unwrap().permissions().readonly());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert!(ok(lean_chmod(p, 0o600)));
+            let mode = std::fs::metadata(&path).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+        let missing = s("/no/such/file/for/slean");
+        assert!(!ok(lean_chmod(missing, 0o644)));
+        let nul = s("a\0b");
+        assert!(!ok(lean_chmod(nul, 0o644)));
+        for o in [p, missing, nul] {
+            lean_dec(o);
+        }
+    }
+    std::fs::remove_file(&path).unwrap();
+}
+
 /// spec 003 FR19: libuv's system entries (`Std.Internal.UV.System`) over the frame: ids, CPUs, names,
 /// the environment, the current directory, random bytes in a resolved promise, resource usage.
 #[test]
@@ -411,4 +486,17 @@ pub extern "C-unwind" fn lean_stream_of_handle(h: *mut lean_object) -> *mut lean
 #[unsafe(no_mangle)]
 pub extern "C-unwind" fn lean_big_int64_to_int(n: i64) -> *mut lean_object {
     panic!("no big Int expected here: {n}")
+}
+
+/// The big-number `Nat` of a value outside the scalar range (slean's big numbers, another crate's):
+/// no clock or count here needs one.
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn lean_big_uint64_to_nat(n: u64) -> *mut lean_object {
+    panic!("no big Nat expected here: {n}")
+}
+
+/// A big-number `Nat` as a `UInt64` (another crate's): none is made here.
+#[unsafe(no_mangle)]
+pub extern "C-unwind" fn lean_uint64_of_big_nat(_: *mut lean_object) -> u64 {
+    panic!("no big Nat expected here")
 }

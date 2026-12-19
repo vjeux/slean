@@ -267,6 +267,13 @@ impl<'a> Borrowed<'a> {
     pub fn small_nat(self) -> Option<usize> {
         lean_is_scalar(self.0).then(|| lean_unbox(self.0))
     }
+
+    /// A `Nat` as a `UInt64` (`Nat.toUInt64`: modulo 2^64).
+    pub fn nat_u64(self) -> u64 {
+        // SAFETY: a live `Nat` (the frame's contract for an argument the Lean signature declares
+        // `Nat`), read and not consumed.
+        unsafe { lean_uint64_of_nat(self.0) }
+    }
 }
 
 impl Owned {
@@ -392,6 +399,35 @@ impl Owned {
     }
 
     /// A new `ByteArray` of `bytes`.
+    /// A `Nat` of `v`.
+    pub fn nat(v: u64) -> Owned {
+        Owned(lean_uint64_to_nat(v))
+    }
+
+    /// A `ByteArray` of `n` bytes, each written by `fill` (given them all, zeroed), or `fill`'s
+    /// error; `overflow` for a size whose array would overflow the address space, before anything
+    /// is allocated (spec 010 FR42, as v4.36.0's runtime: not an abort).
+    pub fn byte_array_filled<E>(
+        n: usize,
+        fill: impl FnOnce(&mut [u8]) -> Result<(), E>,
+        overflow: E,
+    ) -> Result<Owned, E> {
+        if lean_alloc_sarray_would_overflow(1, n) {
+            return Err(overflow);
+        }
+        // SAFETY: a fresh byte array of capacity `n` whose `n` bytes are zeroed before the slice
+        // over them is handed out (no uninitialized byte is read), its size set once they are
+        // written; released on `fill`'s error (dropped `Owned`).
+        unsafe {
+            let a = Owned(lean_alloc_sarray(1, 0, n));
+            let bytes = lean_sarray_cptr(a.0);
+            core::ptr::write_bytes(bytes, 0, n);
+            fill(core::slice::from_raw_parts_mut(bytes, n))?;
+            lean_sarray_set_size(a.0, n);
+            Ok(a)
+        }
+    }
+
     pub fn byte_array(bytes: &[u8]) -> Owned {
         let n = bytes.len();
         // SAFETY: a fresh byte array of capacity `n`, its `n` bytes written before its size is set.

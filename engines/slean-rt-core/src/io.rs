@@ -1186,116 +1186,53 @@ fn steady_now() -> std::time::Duration {
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_mono_ms_now() -> lean_obj_res {
-    lean_uint64_to_nat(steady_now().as_millis() as u64)
+#[abi(frame)]
+pub fn lean_io_mono_ms_now() -> Owned {
+    Owned::nat(steady_now().as_millis() as u64)
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_mono_nanos_now() -> lean_obj_res {
-    lean_uint64_to_nat(steady_now().as_nanos() as u64)
+#[abi(frame)]
+pub fn lean_io_mono_nanos_now() -> Owned {
+    Owned::nat(steady_now().as_nanos() as u64)
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_get_current_time() -> lean_obj_res {
-    // SAFETY: a fresh two-field constructor whose fields are fresh `Int`s.
-    unsafe {
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos() as i128)
-            .unwrap_or(0);
-        let ts = lean_alloc_ctor(0, 2, 0);
-        lean_ctor_set(ts, 0, lean_int64_to_int((now / 1_000_000_000) as i64));
-        lean_ctor_set(ts, 1, lean_int64_to_int((now % 1_000_000_000) as i64));
-        lean_io_result_mk_ok(ts)
+#[abi(frame)]
+pub fn lean_get_current_time() -> Owned {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos() as i128)
+        .unwrap_or(0);
+    // `Std.Time.Timestamp`'s seconds and nanoseconds
+    let secs = Owned::int((now / 1_000_000_000) as i64);
+    let nanos = Owned::int((now % 1_000_000_000) as i64);
+    Owned::io_ok(Owned::ctor(0, vec![secs, nanos], &[]))
+}
+
+#[abi(frame)]
+pub fn lean_io_get_random_bytes(nbytes: usize) -> Owned {
+    // spec 031 FR106: random bytes after initialization are an input no plan observes
+    // (`IO.stdGenRef`'s seed, drawn as it initializes, is used only through `IO.rand`, which
+    // reports itself).
+    if slean_base::observe::on() && !INITIALIZING.load(Ordering::Relaxed) {
+        slean_base::observe::emit(&slean_base::observe::Event::Volatile { what: "randomness" });
+    }
+    // spec 010 FR42: as v4.36.0's runtime, a size whose array would overflow the address space is
+    // an out-of-memory IO error, before anything is allocated (not an abort).
+    match Owned::byte_array_filled(nbytes, crate::os::fill_random, libc::ENOMEM) {
+        Ok(bytes) => Owned::io_ok(bytes),
+        Err(e) => Owned::io_os_error(e, None),
     }
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_get_random_bytes(nbytes: usize) -> lean_obj_res {
-    // SAFETY: IO3: each call fills bytes `done..` of a fresh byte array of capacity `nbytes`,
-    // within its remaining room; the size is set once all are filled.
-    unsafe {
-        // spec 031 FR106: random bytes after initialization are an input no plan observes
-        // (`IO.stdGenRef`'s seed, drawn as it initializes, is used only through `IO.rand`, which
-        // reports itself).
-        if slean_base::observe::on() && !INITIALIZING.load(Ordering::Relaxed) {
-            slean_base::observe::emit(&slean_base::observe::Event::Volatile { what: "randomness" });
-        }
-        // spec 010 FR42: as v4.36.0's runtime, a size whose array would overflow the address space
-        // is an out-of-memory IO error, before anything is allocated (not an abort).
-        if lean_alloc_sarray_would_overflow(1, nbytes) {
-            return lean_io_result_mk_error(lean_decode_io_error(
-                libc::ENOMEM,
-                core::ptr::null_mut(),
-            ));
-        }
-        let res = lean_alloc_sarray(1, 0, nbytes);
-        let mut done = 0;
-        while done < nbytes {
-            // `getrandom` on Linux; `getentropy` on Darwin; `BCryptGenRandom` on Windows.
-            #[cfg(target_os = "linux")]
-            let n = libc::getrandom(
-                lean_sarray_cptr(res).add(done) as *mut c_void,
-                nbytes - done,
-                0,
-            );
-            #[cfg(target_os = "macos")]
-            let n = {
-                let k = (nbytes - done).min(256);
-                if libc::getentropy(lean_sarray_cptr(res).add(done) as *mut c_void, k) == 0 {
-                    k as isize
-                } else {
-                    -1
-                }
-            };
-            #[cfg(target_os = "windows")]
-            let n = {
-                use windows_sys::Win32::Security::Cryptography::{
-                    BCRYPT_USE_SYSTEM_PREFERRED_RNG, BCryptGenRandom,
-                };
-                let k = (nbytes - done).min(u32::MAX as usize);
-                if BCryptGenRandom(
-                    core::ptr::null_mut(),
-                    lean_sarray_cptr(res).add(done),
-                    k as u32,
-                    BCRYPT_USE_SYSTEM_PREFERRED_RNG,
-                ) == 0
-                {
-                    k as isize
-                } else {
-                    *crate::os::errno_location() = libc::EIO;
-                    -1
-                }
-            };
-            if n < 0 {
-                if errno() != libc::EINTR {
-                    let e = errno();
-                    lean_dec_ref(res);
-                    return lean_io_result_mk_error(lean_decode_io_error(e, core::ptr::null_mut()));
-                }
-            } else {
-                done += n as usize;
-            }
-        }
-        lean_sarray_set_size(res, nbytes);
-        lean_io_result_mk_ok(res)
-    }
+#[abi(frame)]
+pub fn lean_io_get_num_heartbeats() -> Owned {
+    Owned::nat(crate::alloc::get_num_heartbeats())
 }
 
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_get_num_heartbeats() -> lean_obj_res {
-    lean_uint64_to_nat(crate::alloc::get_num_heartbeats())
-}
-
-#[abi]
-pub unsafe extern "C-unwind" fn lean_io_set_heartbeats(count: lean_obj_arg) -> lean_obj_res {
-    // SAFETY: O2: the owned `Nat` is read, then released.
-    unsafe {
-        crate::alloc::set_heartbeats(lean_uint64_of_nat(count));
-        lean_dec(count);
-    }
-    lean_box(0)
+#[abi(frame)]
+pub fn lean_io_set_heartbeats(count: Owned) -> Owned {
+    crate::alloc::set_heartbeats(count.borrow().nat_u64());
+    Owned::boxed(0)
 }
 
 #[abi(frame)]
@@ -2163,23 +2100,29 @@ pub fn lean_io_remove_file(filename: Borrowed<'_>) -> Owned {
 }
 
 /// `IO.setAccessRights (filename : @& String) (mode : UInt32) : IO Unit`
-#[abi]
-pub unsafe extern "C-unwind" fn lean_chmod(filename: b_lean_obj_arg, mode: u32) -> lean_obj_res {
-    // SAFETY: IO3: a checked path.
-    unsafe {
-        let Some(p) = c_path(filename) else {
-            return embedded_nul_error(filename);
-        };
-        #[cfg(unix)]
-        let rc = libc::chmod(p, mode as libc::mode_t);
-        #[cfg(windows)]
-        let rc = libc::chmod(p, (mode & 0o600) as c_int);
-        mutated("chmod", lean_string_bytes(filename), rc == 0);
-        if rc == 0 {
-            lean_io_result_mk_ok(lean_box(0))
-        } else {
-            io_error_errno(filename)
-        }
+#[abi(frame)]
+pub fn lean_chmod(filename: Borrowed<'_>, mode: u32) -> Owned {
+    let p = match fs_path(filename) {
+        Ok(p) => p,
+        Err(e) => return e,
+    };
+    // `chmod` (std's `set_permissions`); on Windows only the owner's write bit, as the C
+    // library's `_chmod` (a file without it is read-only)
+    #[cfg(unix)]
+    let r = {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(p.as_ref(), std::fs::Permissions::from_mode(mode))
+    };
+    #[cfg(windows)]
+    let r = std::fs::metadata(p.as_ref()).and_then(|m| {
+        let mut perms = m.permissions();
+        perms.set_readonly(mode & 0o200 == 0);
+        std::fs::set_permissions(p.as_ref(), perms)
+    });
+    mutated("chmod", filename.str_bytes().unwrap_or_default(), r.is_ok());
+    match r {
+        Ok(()) => Owned::io_unit(),
+        Err(e) => Owned::io_os_error(errno_of(&e), Some(&filename)),
     }
 }
 
@@ -2207,8 +2150,8 @@ pub fn lean_io_process_set_current_dir(path: Borrowed<'_>) -> Owned {
     }
 }
 
-#[abi]
-pub extern "C-unwind" fn lean_io_process_get_pid() -> u32 {
+#[abi(frame)]
+pub fn lean_io_process_get_pid() -> u32 {
     std::process::id()
 }
 
