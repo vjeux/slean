@@ -122,6 +122,7 @@ mod aclt;
 mod congr_core;
 mod contextual;
 mod have_telescope;
+mod let_to_have;
 pub mod simproc;
 
 /// Lean's side of a `simp` call: the context's simp theorems, unfolding sets, congruence
@@ -1674,8 +1675,8 @@ fn simp_step<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> 
 }
 
 /// `simpLet e` (`reduceStep` left the `let`, so `zeta` or `zetaHave` is off): a `have` telescope
-/// simplified at once (`simpHaveTelescope`); a dependent `let` only `dsimp`ed (`letToHave` first
-/// under `cfg.letToHave`: declines).
+/// simplified at once (`simpHaveTelescope`); a dependent `let` made a `have` where it does not
+/// depend on its value (`letToHave`, under `cfg.letToHave`), else only `dsimp`ed.
 fn simp_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R<Res> {
     let ExprView::Let(_, _, _, _, nondep) = chk.st.expr_view(e) else {
         unreachable!("a let")
@@ -1683,9 +1684,15 @@ fn simp_let<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: ExprId) -> R
     if nondep {
         return have_telescope::simp_have_telescope(chk, s, e);
     }
-    if s.cfg.let_to_have {
-        return decline("simp: letToHave");
-    }
+    let e = if s.cfg.let_to_have {
+        let e2 = let_to_have::let_to_have(chk, e)?;
+        if let ExprView::Let(_, _, _, _, true) = chk.st.expr_view(e2) {
+            return have_telescope::simp_have_telescope(chk, s, e2);
+        }
+        e2
+    } else {
+        e
+    };
     Ok(Res::of(dsimp(chk, s, e)?))
 }
 

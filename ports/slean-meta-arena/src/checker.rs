@@ -244,6 +244,9 @@ pub struct Checker<'a, C = Kernel> {
     /// Under `diagnostics`, the unfoldings, by constant, as Lean's kernel counts them
     /// (`record_unfold`: a definition unfolded, a recursor or the quotient package reduced).
     pub unfolds: Option<FxHashMap<NameId, u64>>,
+    /// The `let` variables that reduced to their values while `Some` (Meta's
+    /// `withTrackingZetaDelta`'s `zetaDeltaFVarIds`, for `letToHave`).
+    pub zeta_track: Option<rustc_hash::FxHashSet<u32>>,
     eager_reduce: bool,
     /// The reduction facts of the context's current rule set: inferred types, `whnf_core` and
     /// `whnf` results (each with the names its computation took, [`ReduceCtx::name_counter`]),
@@ -400,6 +403,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             ticks: 0,
             max_ticks: 0,
             unfolds: None,
+            zeta_track: None,
             eager_reduce: false,
             caches: Box::default(),
             unfold_cache: FxHashMap::default(),
@@ -1153,6 +1157,19 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         self.local_decl(e).is_some_and(|d| d.value.is_some())
     }
 
+    /// Whether the `let` variable `e` (`fv`) reduces to its value here (the context decides:
+    /// [`ReduceCtx::zeta_delta_fvar`]); one that does is noted while [`Checker::zeta_track`] is on
+    /// (`trackZetaDelta`'s `zetaDeltaFVarIds`, for `letToHave`).
+    fn zeta_delta_let(&mut self, e: ExprId, fv: FVarId) -> bool {
+        if !self.is_let_fvar(e) || !self.ctx.zeta_delta_fvar(fv) {
+            return false;
+        }
+        if let Some(t) = self.zeta_track.as_mut() {
+            t.insert(fv.0);
+        }
+        true
+    }
+
     /// `local_ctx::mk_binding`: abstracts `fvars` out of `b`, as `Pi`s (or `fun`s) and
     /// `let`s for `let` variables.
     pub fn mk_binding(
@@ -1711,7 +1728,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             ExprView::MData(_, x) => return self.whnf_core(x, cheap_rec, cheap_proj),
             ExprView::FVar(fv) => {
-                if !self.is_let_fvar(e) || !self.ctx.zeta_delta_fvar(fv) {
+                if !self.zeta_delta_let(e, fv) {
                     return Ok(e);
                 }
             }
@@ -1878,7 +1895,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
             ExprView::MData(_, x) => return self.whnf(x),
             ExprView::FVar(fv) => {
-                if !self.is_let_fvar(e) || !self.ctx.zeta_delta_fvar(fv) {
+                if !self.zeta_delta_let(e, fv) {
                     return Ok(e);
                 }
             }
