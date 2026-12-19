@@ -960,6 +960,8 @@ fn check_nbe_impl<
         .as_ref()
         .is_some_and(|s| s.0.names_only_earlier());
     let orders = &orders;
+    // Whether the declarations name only constants before them (spec 014 FR57).
+    let early = AtomicBool::new(false);
     let t0 = std::time::Instant::now();
     let mut workers = 0;
     std::thread::scope(|s| {
@@ -974,10 +976,20 @@ fn check_nbe_impl<
             .as_ref()
             .is_some_and(|o| 2 * o.len() >= decls.len());
         let few = todo.len() < FEW_DECLARATIONS;
+        // spec 014 FR57: an export whose declarations name only constants before them (all of
+        // Lean's) needs the table for its inductive blocks alone, filled term by term.
+        let early = &early;
+        let fill = move || {
+            if orders.names_only_earlier(store, env, decls) {
+                early.store(true, Ordering::Release);
+            } else {
+                orders.fill(store, env);
+            }
+        };
         if (threads > 1 && !few) || most {
-            s.spawn(move || orders.fill(store, env));
+            s.spawn(fill);
         } else if opts.only.is_none() {
-            orders.fill(store, env);
+            fill();
         }
         // The heavy declarations of a run of many workers share a budget (spec 014 FR28).
         let gate = if threads > 1 {
@@ -1125,9 +1137,12 @@ fn check_nbe_impl<
                         // names the block (an inductive-inductive block, an invalid export) must
                         // not meet what was learnt about the block's types after it (spec 014 FR20).
                         if latest.is_some_and(|l| k < l)
-                            && (decl_terms(&decls[k]).iter().enumerate().any(|(i, &e)| {
-                                orders.of(store, env, e) > k as u32 + own_ok(&decls[k], i)
-                            }) || names_own_ctor_or_rec(store, &decls[k])
+                            && ((!(early.load(Ordering::Acquire)
+                                && matches!(decls[k], ExportDecl::Constant(_)))
+                                && decl_terms(&decls[k]).iter().enumerate().any(|(i, &e)| {
+                                    orders.of(store, env, e) > k as u32 + own_ok(&decls[k], i)
+                                }))
+                                || names_own_ctor_or_rec(store, &decls[k])
                                 || (value_left_out(&decls[k]) && !values_name_only_earlier))
                         {
                             w.reset();

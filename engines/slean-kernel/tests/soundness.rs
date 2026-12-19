@@ -131,6 +131,39 @@ fn a_literal_names_its_type_for_backward_jumps() {
     assert_eq!(orders.of(&ex.store, &env, lit), nat_order + 1);
 }
 
+/// spec 014 FR57: an export whose declarations name only constants declared before them is
+/// found so in one pass (and its check keeps what a worker learnt across backward jumps), and the
+/// same export with its first inductive block's line moved last, whose declarations then name
+/// the block's type before it, is not: a worker jumping back to one of them drops what it
+/// learnt, and the check rejects it, at one thread and at four.
+#[test]
+fn an_export_naming_only_earlier_constants_is_found_so() {
+    let good = include_str!("data/closed-values.ndjson");
+    let mut lines: Vec<&str> = good.lines().collect();
+    let first_block = lines
+        .iter()
+        .position(|l| l.starts_with("{\"inductive\""))
+        .expect("an inductive block");
+    let block = lines.remove(first_block);
+    lines.push(block);
+    let bad = lines.join("\n") + "\n";
+    let bad: &'static str = Box::leak(bad.into_boxed_str());
+    for (text, early) in [(good, true), (bad, false)] {
+        let ex = slean_olean::ndjson::read_bytes(text.as_bytes(), 1).expect("read the export");
+        let env = slean_kernel::build_env(&ex.store, &ex.decls).expect("the environment");
+        let orders = ConstOrders::new(&ex.store);
+        assert_eq!(
+            orders.names_only_earlier(&ex.store, &env, &ex.decls),
+            early,
+            "names only earlier constants: {early}"
+        );
+        for threads in [1, 4] {
+            let r = verdict(text, threads);
+            assert_eq!(r.is_ok(), early, "-j {threads}: {r:?}");
+        }
+    }
+}
+
 /// spec 014 FR20 (H2): a declaration of a constant its worker's loader holds is a duplicate.
 #[test]
 fn a_declaration_its_loader_holds_is_declared_already() {

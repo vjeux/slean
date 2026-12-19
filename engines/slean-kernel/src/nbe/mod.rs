@@ -378,6 +378,111 @@ impl ConstOrders {
         }
     }
 
+    /// spec 014 FR57: whether no declaration's terms name a constant declared at or after it,
+    /// but for an inductive block's terms its own constants (which [`ConstOrders::of`] still
+    /// checks): then a worker checking any other declaration after a later one keeps what it
+    /// learnt without the table. One pass over the store's nodes in id order finds the first
+    /// node naming each constant (a literal names its type, a projection its structure), and a
+    /// declaration's terms hold no node past the largest of their roots (a node's children come
+    /// before it): a constant first named past every root of the declarations up to its own (for
+    /// a block's, up to the one before) is named by none of them. A fifth of what filling the
+    /// table costs (spec 014 FR20's pass).
+    pub fn names_only_earlier(
+        &self,
+        store: &Frozen,
+        env: &crate::env::Env,
+        decls: &[slean_term::decl::ExportDecl],
+    ) -> bool {
+        let exprs = store.expr_table();
+        let first = match exprs.flat() {
+            Some(flat) => self.first_named(store, |e| flat.get(e)),
+            None => self.first_named(store, |e| exprs.get(e)),
+        };
+        let Some(first) = first else {
+            return false;
+        };
+        let first_of = |c: NameId| first.get(c.0 as usize).copied().unwrap_or(u32::MAX);
+        // The largest root of the declarations so far.
+        let mut upto = 0u32;
+        for d in decls {
+            let roots = crate::nbe::decl::decl_terms(d);
+            let before = upto;
+            for e in roots {
+                if e.0 & LOCAL_BIT != 0 {
+                    return false;
+                }
+                upto = upto.max(e.0);
+            }
+            match d {
+                slean_term::decl::ExportDecl::Constant(c) => {
+                    if first_of(c.name()) <= upto {
+                        return false;
+                    }
+                }
+                slean_term::decl::ExportDecl::Inductive { types, ctors, recs } => {
+                    let names = types
+                        .iter()
+                        .map(|t| t.cval.name)
+                        .chain(ctors.iter().map(|c| c.cval.name))
+                        .chain(recs.iter().map(|r| r.cval.name));
+                    for n in names {
+                        if first_of(n) <= before {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+        // Every constant named is declared.
+        first
+            .iter()
+            .enumerate()
+            .all(|(c, &i)| i == u32::MAX || env.get(NameId(c as u32)).is_some())
+    }
+
+    /// The id of the first node naming each constant, by name id (`u32::MAX`: none); `None`
+    /// for a name past the dense ids.
+    #[inline(always)]
+    fn first_named<'a>(
+        &self,
+        store: &Frozen,
+        node: impl Fn(ExprId) -> &'a ExprNode,
+    ) -> Option<Vec<u32>> {
+        let mut first: Vec<u32> = Vec::new();
+        let mut note = |c: NameId, i: u32| -> bool {
+            let c = c.0 as usize;
+            if c >= FIRST_NAMED_MAX {
+                return false;
+            }
+            if c >= first.len() {
+                first.resize((c + 1).next_power_of_two(), u32::MAX);
+            }
+            if first[c] == u32::MAX {
+                first[c] = i;
+            }
+            true
+        };
+        for i in 0..self.table.len() as u32 {
+            let n = node(ExprId(i));
+            // Applications and binders (nine nodes in ten) name nothing themselves.
+            let named = match n.kind() {
+                ExprKind::App | ExprKind::Lam | ExprKind::Pi | ExprKind::BVar => continue,
+                _ if n.is_hole() => continue,
+                _ => match n.shape() {
+                    Shape::Const(c, _) => c,
+                    Shape::Proj(..) => store.proj_struct(ExprId(i)),
+                    Shape::NatSmall(_) | Shape::NatBig(_) => self.nat,
+                    Shape::Str(_) => self.string,
+                    _ => continue,
+                },
+            };
+            if !note(named, i) {
+                return None;
+            }
+        }
+        Some(first)
+    }
+
     /// One more than the largest order of a constant `e` names (1: none), `u32::MAX` for
     /// an unknown constant.
     pub fn of(&self, store: &Frozen, env: &crate::env::Env, e: ExprId) -> u32 {
@@ -433,6 +538,9 @@ impl ConstOrders {
 
 /// Entries of the direct-mapped cache in front of the support memos ([`Vk::support`]).
 const SUPPORT_CACHE: usize = 1 << 10;
+
+/// The name ids [`ConstOrders::names_only_earlier`] indexes (a store's are dense).
+const FIRST_NAMED_MAX: usize = 1 << 26;
 
 /// Entries of the direct-mapped cache of trimmed environments.
 const TRIM_CACHE: usize = 1 << 13;
