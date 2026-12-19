@@ -25,12 +25,12 @@ crate::static_name! {
     N_PP_INSTANTIATE_MVARS = "pp.instantiateMVars";
 }
 
+/// The level questions' empty store and environment: the process's, made once (one per thread
+/// leaked a store each time a thread asked a level question).
+static EMPTY_STORE: std::sync::LazyLock<(Frozen, slean_kernel::Env)> =
+    std::sync::LazyLock::new(|| (Store::new().freeze(), slean_kernel::Env::new()));
+
 thread_local! {
-    /// The level questions' empty store and environment, for the thread (kept to its end).
-    static EMPTY_STORE: (&'static Frozen, &'static slean_kernel::Env) = (
-        Box::leak(Box::new(Store::new().freeze())),
-        Box::leak(Box::new(slean_kernel::Env::new())),
-    );
     /// The overlay the last level question's checker left, with the ids it interned there (its
     /// names and well-known terms): the next question's checker starts from them instead of
     /// interning them again.
@@ -231,7 +231,7 @@ pub fn is_level_def_eq_aux_impl(m: &mut MetaM<'_>, lhs: Level, rhs: Level) -> Me
                 == crate::data::vocab::level::get_offset(&rhs));
         }
     }
-    let (store, env) = EMPTY_STORE.with(|s| *s);
+    let (store, env) = (&EMPTY_STORE.0, &EMPTY_STORE.1);
     let univ_approx = m.context().univ_approx();
     let is_def_eq_stuck_ex = m.config_ref().is_def_eq_stuck_ex();
     let (st, seed) = match LEVEL_OVERLAY.with(|k| k.borrow_mut().take()) {
