@@ -1304,6 +1304,7 @@ fn run(
                 }
                 // The cache the call starts with, decoded (its entries answer as in Lean).
                 let mut cache = Vec::with_capacity(before.cache.len());
+                let mut within = rustc_hash::FxHashSet::default();
                 for (k, v) in &before.cache {
                     // A key the question cannot decode, or with a variable not in this local
                     // context (an earlier call's binder: its id is never made again), matches no
@@ -1311,7 +1312,7 @@ fn run(
                     let Some(dk) = dec.expr(&mut chk.st, k.as_obj()) else {
                         continue;
                     };
-                    if !fvars_within(chk, dk, &scope_fvars) {
+                    if !fvars_within(chk, dk, &scope_fvars, &mut within) {
                         continue;
                     }
                     let Some(dv) = dec.expr(&mut chk.st, v.expr().as_obj()) else {
@@ -1324,8 +1325,8 @@ fn run(
                         },
                         None => None,
                     };
-                    if !fvars_within(chk, dv, &scope_fvars)
-                        || dp.is_some_and(|p| !fvars_within(chk, p, &scope_fvars))
+                    if !fvars_within(chk, dv, &scope_fvars, &mut within)
+                        || dp.is_some_and(|p| !fvars_within(chk, p, &scope_fvars, &mut within))
                     {
                         return Out::Skipped("a cached result with a variable out of scope");
                     }
@@ -1713,24 +1714,34 @@ fn has_local_fvar(chk: &slean_meta_arena::Checker<'_, MetaCtx>, e: ExprId) -> bo
     false
 }
 
-/// Whether every free variable of `e` is one of `scope`'s.
+/// Whether every free variable of `e` is in `scope`. `ok` holds the subterms already found to have
+/// none outside it, shared by the checks of one decoding (the cache's keys, results and proofs
+/// share most of their subterms, each walked once); a walk that finds one outside takes back what
+/// it added.
 fn fvars_within(
     chk: &slean_meta_arena::Checker<'_, MetaCtx>,
     e: slean_term::ExprId,
     scope: &rustc_hash::FxHashSet<slean_term::ExprId>,
+    ok: &mut rustc_hash::FxHashSet<slean_term::ExprId>,
 ) -> bool {
-    let mut seen: rustc_hash::FxHashSet<slean_term::ExprId> = rustc_hash::FxHashSet::default();
+    let mut added = Vec::new();
     let mut todo = vec![e];
     while let Some(x) = todo.pop() {
-        if !chk.st.expr(x).has_fvar() || !seen.insert(x) {
+        if !chk.st.expr(x).has_fvar() || ok.contains(&x) {
             continue;
         }
-        match chk.st.expr_view(x) {
-            slean_term::ExprView::FVar(_) => {
-                if !scope.contains(&x) {
-                    return false;
-                }
+        let view = chk.st.expr_view(x);
+        if let slean_term::ExprView::FVar(_) = view
+            && !scope.contains(&x)
+        {
+            for y in added {
+                ok.remove(&y);
             }
+            return false;
+        }
+        ok.insert(x);
+        added.push(x);
+        match view {
             slean_term::ExprView::App(f, a) => todo.extend([f, a]),
             slean_term::ExprView::Lam(_, t, b, _) | slean_term::ExprView::Pi(_, t, b, _) => {
                 todo.extend([t, b])
