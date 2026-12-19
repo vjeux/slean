@@ -9,11 +9,9 @@ use super::net_os::{
     AF_INET, AF_INET6, AF_UNSPEC, AddrInfo, SockAddr, SockAddrIn, SockAddrIn6, freeaddrinfo_raw,
     getaddrinfo_raw, getnameinfo_raw, in4_bytes, in6_bytes,
 };
-use super::{
-    UV_EINVAL, io_result_mk_uv_error, mk_except_ok, mk_mt_promise, promise_resolve,
-    resolve_with_code,
-};
+use super::{UV_EINVAL, mk_except_ok, mk_mt_promise, promise_resolve, resolve_with_code};
 use crate::abi;
+use crate::frame::{AsObj, Borrowed, Owned};
 use crate::lean::*;
 use core::ffi::{c_char, c_int};
 use std::sync::Mutex;
@@ -110,38 +108,30 @@ struct SendPtr<T>(T);
 unsafe impl<T> Send for SendPtr<T> {}
 
 /// `Std.Internal.IO.Async.DNS.getAddrInfo (host service : @& String) (family : UInt8) : IO (IO.Promise (Except IO.Error (Array IPAddr)))`
-///
-/// # Safety
-/// `name` and `service` are live string objects (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_dns_get_info(
-    name: b_lean_obj_arg,
-    service: b_lean_obj_arg,
-    family: u8,
-) -> lean_obj_res {
+#[abi(frame)]
+pub fn lean_uv_dns_get_info(name: Borrowed<'_>, service: Borrowed<'_>, family: u8) -> Owned {
+    let name = name.str_bytes().expect("a String");
+    let service = service.str_bytes().expect("a String");
+    if !is_safe_ascii(name) {
+        return Owned::io_invalid_argument("name is not ASCII");
+    }
+    if !is_safe_ascii(service) {
+        return Owned::io_invalid_argument("service is not ASCII");
+    }
+    // IDNA of an ASCII name (`uv__idna_toascii`): empty or 256 bytes and more is invalid
+    if name.is_empty() || name.len() >= 256 {
+        return Owned::io_uv_error(UV_EINVAL, None);
+    }
+    Owned::io_ok(get_info(name.to_vec(), service.to_vec(), family))
+}
+
+/// The promise of `getaddrinfo(host, serv)`'s addresses of `family` (0 any, 1 IPv4, 2 IPv6), looked
+/// up by the loop's worker threads.
+fn get_info(host: Vec<u8>, serv: Vec<u8>, family: u8) -> Owned {
+    // SAFETY: a fresh multi-threaded promise, one reference returned and one carried to the
+    // worker's completion, which resolves it on the loop thread and releases its reference; the
+    // worker's `getaddrinfo` list is read, then freed, there.
     unsafe {
-        let host = core::ffi::CStr::from_ptr(lean_string_cstr(name) as *const c_char)
-            .to_bytes()
-            .to_vec();
-        let serv = core::ffi::CStr::from_ptr(lean_string_cstr(service) as *const c_char)
-            .to_bytes()
-            .to_vec();
-        if !is_safe_ascii(&lean_string_bytes(name)[..lean_string_size(name) - 1]) {
-            return lean_io_result_mk_error(crate::io::lean_mk_io_error_invalid_argument(
-                libc::EINVAL as u32,
-                crate::string::mk_string("name is not ASCII"),
-            ));
-        }
-        if !is_safe_ascii(&lean_string_bytes(service)[..lean_string_size(service) - 1]) {
-            return lean_io_result_mk_error(crate::io::lean_mk_io_error_invalid_argument(
-                libc::EINVAL as u32,
-                crate::string::mk_string("service is not ASCII"),
-            ));
-        }
-        // IDNA of an ASCII name (`uv__idna_toascii`): empty or 256 bytes and more is invalid
-        if host.is_empty() || host.len() >= 256 {
-            return io_result_mk_uv_error(UV_EINVAL);
-        }
         let ai_family = match family {
             1 => AF_INET,
             2 => AF_INET6,
@@ -200,18 +190,23 @@ pub unsafe extern "C-unwind" fn lean_uv_dns_get_info(
                 lean_dec(promise);
             },
         );
-        lean_io_result_mk_ok(promise)
+        Owned::from_raw(promise)
     }
 }
 
 /// `Std.Internal.IO.Async.DNS.getNameInfo (host : @& SocketAddress) : IO (IO.Promise (Except IO.Error (String × String)))`
-///
-/// # Safety
-/// `addr` is a live `SocketAddress` (borrowed).
-#[abi]
-pub unsafe extern "C-unwind" fn lean_uv_dns_get_name(addr: b_lean_obj_arg) -> lean_obj_res {
+#[abi(frame)]
+pub fn lean_uv_dns_get_name(addr: Borrowed<'_>) -> Owned {
+    Owned::io_ok(get_name(addr))
+}
+
+/// The promise of `getnameinfo(addr)`'s host and service names, looked up by the loop's worker
+/// threads.
+fn get_name(addr: Borrowed<'_>) -> Owned {
+    // SAFETY: the borrowed `SocketAddress` read into a socket address (plain data carried to the
+    // worker); the promise as `get_info`'s.
     unsafe {
-        let (ss, len) = socket_address_to_sockaddr(addr);
+        let (ss, len) = socket_address_to_sockaddr(addr.obj());
         let promise = mk_mt_promise();
         lean_inc(promise);
         let p = SendPtr(promise);
@@ -250,6 +245,6 @@ pub unsafe extern "C-unwind" fn lean_uv_dns_get_name(addr: b_lean_obj_arg) -> le
                 lean_dec(promise);
             },
         );
-        lean_io_result_mk_ok(promise)
+        Owned::from_raw(promise)
     }
 }

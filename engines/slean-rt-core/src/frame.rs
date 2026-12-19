@@ -301,6 +301,24 @@ impl<'a> Borrowed<'a> {
         lean_is_scalar(self.0).then(|| lean_unbox(self.0))
     }
 
+    /// The `UInt8` scalar field at byte `offset` of a constructor object (`lean_ctor_get_uint8`'s
+    /// offset: past the object fields), checked to lie in the object.
+    pub fn ctor_u8(self, offset: usize) -> u8 {
+        self.ctor_tag().expect("a constructor object");
+        // SAFETY: a live constructor object (the frame's contract, its tag checked) read at an offset
+        // past its object fields and within its allocation.
+        unsafe {
+            let objs =
+                lean_ctor_num_objs(self.0) as usize * core::mem::size_of::<*mut lean_object>();
+            let size = crate::object::lean_object_byte_size(self.0);
+            assert!(
+                offset >= objs && offset + core::mem::size_of::<lean_object>() < size,
+                "no scalar field at {offset}"
+            );
+            lean_ctor_get_uint8(self.0, offset as u32)
+        }
+    }
+
     /// The data pointer of an external object of `class` (what its constructor stored), or `None`
     /// for any other object.
     pub fn external_data(self, class: *mut lean_external_class) -> Option<*mut c_void> {

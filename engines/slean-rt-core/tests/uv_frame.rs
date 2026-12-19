@@ -132,3 +132,36 @@ fn signals_arrive_cancel_and_stop() {
         }
     }
 }
+
+/// spec 003 FR19: the event loop's and DNS entries over the frame: the loop takes its options and
+/// answers whether it has work; `localhost` resolves to a loopback address, and a name that is not
+/// ASCII, or empty, is an `IO` error at once.
+#[test]
+fn the_loop_answers_and_names_resolve() {
+    use slean_rt_core::uv::dns::*;
+    use slean_rt_core::uv::event_loop::*;
+    init();
+    let s = |t: &str| slean_rt_core::string::mk_string(t);
+    // SAFETY: the entries' Lean signatures: borrowed options and strings, owned results.
+    unsafe {
+        let opts = lean_alloc_ctor(0, 0, 2);
+        lean_ctor_set_uint8(opts, 0, 0);
+        lean_ctor_set_uint8(opts, 1, 0);
+        assert!(lean_io_result_is_ok(lean_uv_event_loop_configure(opts)));
+        let _ = lean_uv_event_loop_alive();
+        let (host, none) = (s("localhost"), s(""));
+        let p = value(lean_uv_dns_get_info(host, none, 1));
+        assert!(resolved_within(p, 10_000), "localhost looked up");
+        let task = (*lean_to_promise(p)).m_result;
+        let got = (*task).m_value.load(core::sync::atomic::Ordering::Acquire);
+        // `Except.ok` (constructor 1) of a non-empty array of addresses
+        assert_eq!(lean_ptr_tag(got), 1, "found");
+        assert!(lean_array_size(lean_ctor_get(got, 0)) >= 1);
+        let bad = s("l\u{f6}calhost");
+        assert!(!lean_io_result_is_ok(lean_uv_dns_get_info(bad, none, 0)));
+        assert!(!lean_io_result_is_ok(lean_uv_dns_get_info(none, none, 0)));
+        for o in [opts, host, none, p, bad] {
+            lean_dec(o);
+        }
+    }
+}
