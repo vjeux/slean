@@ -3363,7 +3363,9 @@ fn restore_native_in(
         return Ok(None);
     }
     let olean = md::olean_file(m.clone());
-    let mut copies = vec![(cached, fp(crate::build::native_slean::output_file(&olean)))];
+    // The module's own `.slean`, cached under its `.olean`'s hash, which is not its own.
+    let copies_pack = fp(crate::build::native_slean::output_file(&olean));
+    let mut copies = vec![(cached, copies_pack.clone())];
     for (key, val) in v.as_object().into_iter().flatten() {
         if key == "o" || key == "m" {
             continue;
@@ -3402,11 +3404,47 @@ fn restore_native_in(
     for (src, dst) in copies {
         crate::plan::obs::mutate("write", &dst);
         let tmp = dst.with_extension(format!("restore{}", std::process::id()));
+        // spec 031 FR60: a cached artifact is named after its content's hash, which goes in the
+        // hash file beside the restored one, as Lake's `restoreArtifact` writes it: a hash file
+        // left by the workspace's earlier build made the jobs reading the artifact (its `.c`'s
+        // object, then the executable) take the earlier content for this one (Lean's
+        // tests/lake/tests/inputFile, run twice with one artifact cache: the executable kept the
+        // input file's earlier content).
+        let hash = src
+            .file_name()
+            .and_then(|n| n.to_str())
+            .and_then(|n| n.split_once('.'))
+            .filter(|(h, _)| h.len() == 16)
+            .and_then(|(h, _)| u64::from_str_radix(h, 16).ok());
         let r = dst
             .parent()
             .map_or(Ok(()), std::fs::create_dir_all)
             .and_then(|()| std::fs::copy(&src, &tmp))
-            .and_then(|_| std::fs::rename(&tmp, &dst));
+            .and_then(|_| std::fs::rename(&tmp, &dst))
+            .and_then(|()| {
+                let hash_file = std::path::PathBuf::from(format!("{}.hash", dst.display()));
+                match hash {
+                    Some(h) if dst != copies_pack => crate::build::common::write_file_hash(
+                        lean_types::init::system::file_path::FilePath::mk(LString::new(
+                            &dst.to_string_lossy(),
+                        )),
+                        h,
+                    )
+                    .map_err(|e| {
+                        std::io::Error::other(
+                            slean_init::system::init::system::io_error::to_string(e)
+                                .as_str()
+                                .to_string(),
+                        )
+                    }),
+                    // No hash of its own (the module's `.slean`, cached under its `.olean`'s):
+                    // none is left beside it to be read.
+                    _ => match std::fs::remove_file(&hash_file) {
+                        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e),
+                        _ => Ok(()),
+                    },
+                }
+            });
         if let Err(e) = r {
             let _ = std::fs::remove_file(&tmp);
             return Err(jm.log.error(&format!(

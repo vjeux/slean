@@ -5684,6 +5684,50 @@ pub fn run(args: &Args) -> Result<(), String> {
         share_wrong.is_empty(),
         share_wrong.join("\n"),
     );
+    // 86. A module restored from the artifact cache comes with its artifacts' hash files (spec
+    // 031 FR60), as Lean's tests/lake/tests/inputFile run twice with one cache needs: the
+    // executable of a module that includes a traced input file prints the file's content, after
+    // the workspace's build directory is removed and the input is set back, then changed again
+    // (each state's module restored from the cache, the second's `.c` compiled again).
+    let inputs = scratch.join("share-inputs");
+    let _ = std::fs::remove_dir_all(&inputs);
+    let inputs_cache = inputs.join("lake-cache").to_string_lossy().into_owned();
+    let w = inputs.join("w");
+    self::write(
+        &w.join("lakefile.toml"),
+        "name = \"w\"\ndefaultTargets = [\"t\"]\n[[input_file]]\nname = \"inp\"\npath = \"inp.txt\"\ntext = true\n[[lean_exe]]\nname = \"t\"\nneeds = [\"inp\"]\n",
+    )?;
+    self::write(&w.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(
+        &w.join("t.lean"),
+        "def inp := include_str \"inp.txt\"\n\ndef main : IO Unit := IO.print inp\n",
+    )?;
+    let inputs_env = [
+        ("LAKE_CACHE_DIR", inputs_cache.as_str()),
+        ("SLEAN_LAKE_SHARE", "1"),
+        olean_env[1],
+    ];
+    let mut inputs_wrong = Vec::new();
+    for (round, text) in [(1, "one"), (1, "two"), (2, "one"), (2, "two")] {
+        if text == "one" && round == 2 {
+            let _ = std::fs::remove_dir_all(w.join(".lake"));
+        }
+        self::write(&w.join("inp.txt"), text)?;
+        let r = run_in(&w, &lake, &["-q", "exe", "t"], &inputs_env)?;
+        if r.code != 0 || r.out != text {
+            inputs_wrong.push(format!(
+                "round {round}, inp.txt = {text}: exit {}, printed {:?}\n{}",
+                r.code, r.out, r.err
+            ));
+            break;
+        }
+    }
+    step(
+        86,
+        "a module restored from the cache with its artifacts' hashes (FR60)",
+        inputs_wrong.is_empty(),
+        inputs_wrong.join("\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {
