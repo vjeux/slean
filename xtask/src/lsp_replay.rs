@@ -220,6 +220,51 @@ impl Lsp {
             })
     }
 
+    /// The server and every process below it, each with its anonymous memory in KiB, a page
+    /// shared among processes counted once (`Pss_Anon` of /proc's `smaps_rollup`), its resident
+    /// memory and its command line's first arguments (empty where there is no /proc).
+    pub(crate) fn tree_memory(&self) -> Vec<(u64, u64, u64, String)> {
+        if !cfg!(target_os = "linux") {
+            return Vec::new();
+        }
+        let procs = proc_table();
+        let mut tree = vec![self.child.id()];
+        let mut i = 0;
+        while i < tree.len() {
+            let parent = tree[i];
+            tree.extend(procs.iter().filter(|p| p.ppid == parent).map(|p| p.pid));
+            i += 1;
+        }
+        tree.iter()
+            .map(|pid| {
+                let rollup = std::fs::read_to_string(format!("/proc/{pid}/smaps_rollup"))
+                    .unwrap_or_default();
+                let kib = |name: &str| {
+                    rollup
+                        .lines()
+                        .find_map(|l| l.strip_prefix(name))
+                        .and_then(|v| v.split_whitespace().next())
+                        .and_then(|v| v.parse::<u64>().ok())
+                        .unwrap_or(0)
+                };
+                let pss_anon = kib("Pss_Anon:");
+                let private = kib("Private_Dirty:");
+                let rss = procs
+                    .iter()
+                    .find(|p| p.pid == *pid)
+                    .map_or(0, |p| p.mem.rss_kib);
+                let cmdline = std::fs::read(format!("/proc/{pid}/cmdline")).unwrap_or_default();
+                let args: Vec<String> = cmdline
+                    .split(|&b| b == 0)
+                    .skip(1)
+                    .take(1)
+                    .map(|a| String::from_utf8_lossy(a).into_owned())
+                    .collect();
+                (pss_anon, private, rss, args.join(" "))
+            })
+            .collect()
+    }
+
     /// The server's children (its file workers).
     pub(crate) fn workers(&self) -> usize {
         children_of(self.child.id()).len()
@@ -478,13 +523,25 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             session_versions.push((k, *kind, desc.clone(), took, diagnostics));
         }
         let (rss, peak, anon) = lsp.worker_memory();
+        let tree = lsp.tree_memory();
         println!(
-            "lsp-replay: {}: worker memory at the end {} MiB ({} MiB anonymous), peak {} MiB",
+            "lsp-replay: {}: worker memory at the end {} MiB ({} MiB anonymous), peak {} MiB; \
+             the server's processes {} MiB anonymous (proportional)",
             rel.display(),
             rss / 1024,
             anon / 1024,
-            peak / 1024
+            peak / 1024,
+            tree.iter().map(|t| t.0).sum::<u64>() / 1024
         );
+        for (pss_anon, private, rss, args) in &tree {
+            println!(
+                "lsp-replay:   {} MiB anonymous (proportional), {} MiB private, {} MiB resident: \
+                 {args}",
+                pss_anon / 1024,
+                private / 1024,
+                rss / 1024
+            );
+        }
         lsp.stop();
         let mut fast_versions: BTreeMap<u64, String> = BTreeMap::new();
         let text = std::fs::read_to_string(&log).unwrap_or_default();
