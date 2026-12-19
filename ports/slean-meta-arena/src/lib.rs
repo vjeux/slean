@@ -580,6 +580,9 @@ pub struct MCtx {
     /// The metavariables the engine made, by index (in order).
     created: Vec<u32>,
     created_levels: Vec<u32>,
+    /// `(term, mvarCounter)` of every expression metavariable created during this session
+    /// (append-only, for `trace.Meta.synthInstance` pretty-printing as `?m.<index>`).
+    created_indices: Vec<(ExprId, u64)>,
     /// What was assigned before the engine ran (the base): never rolled back nor restored, so
     /// that it may grow during a question ([`MCtx::add_decl`]).
     base_evalue: FxHashMap<ExprId, ExprId>,
@@ -950,6 +953,11 @@ impl MCtx {
     /// The metavariables the engine made, in order.
     pub fn created_mvars(&self) -> impl Iterator<Item = &MVarDecl> {
         self.created.iter().map(|&i| &self.mvars[i as usize])
+    }
+
+    /// `(term, mvarCounter)` of every expression metavariable created on this `MCtx` (append-only).
+    pub fn created_mvar_indices(&self) -> &[(ExprId, u64)] {
+        &self.created_indices
     }
 
     /// The universe metavariables the engine made, in order.
@@ -1515,8 +1523,10 @@ impl MCtx {
     ) -> ExprId {
         let n = self.fresh_name(st);
         let term = st.mk_mvar(n);
+        let mvar_index = self.mvar_counter;
         self.mvar_counter += 1;
         self.created.push(self.mvars.len() as u32);
+        self.created_indices.push((term, mvar_index));
         self.by_term.insert(term, self.mvars.len());
         let scope = self.scope_of(&lctx);
         self.mvars.push(MVarDecl {

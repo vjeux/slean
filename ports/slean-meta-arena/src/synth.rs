@@ -129,6 +129,111 @@ impl Instance {
     }
 }
 
+/// Outcome of a traced `apply` / `tryResolve` step (`option_trace_result`: `✅️` / `❌️` / `💥️`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SynthTraceOutcome {
+    /// Step succeeded (`✅️`).
+    Ok,
+    /// Step returned `None` (`❌️`).
+    Fail,
+    /// Step threw `isDefEqStuck` (`💥️`).
+    Stuck,
+}
+
+/// One trace event recorded during native type class resolution when `trace.Meta.synthInstance*`
+/// is enabled (spec 023 FR36), replayed into Lean's `TraceState` by `slean-lean::meta::synth_shadow`.
+#[derive(Clone, Debug)]
+pub enum SynthTraceEvent {
+    /// `trace[Meta.synthInstance.instances] #[inst_0, inst_1, ...]`
+    Instances(Vec<ExprId>),
+    /// `withTraceNode' `Meta.synthInstance` (`no instances for {key}` / `new goal {key}`).
+    SubgoalEnter {
+        /// Normalized table key (`_tc.<i>` free variables).
+        key: ExprId,
+        /// `true` for `"new goal {key}"`, `false` for `"no instances for {key}"`.
+        has_instances: bool,
+    },
+    /// Matching exit of [`SynthTraceEvent::SubgoalEnter`].
+    SubgoalExit,
+    /// `withTraceNode `Meta.synthInstance.apply` (`apply {inst} to {ty}`).
+    ApplyEnter {
+        /// Instance term being applied.
+        inst: ExprId,
+        /// Goal type (instantiated after `try_resolve`).
+        ty: ExprId,
+    },
+    /// Matching exit of [`SynthTraceEvent::ApplyEnter`].
+    ApplyExit {
+        /// Outcome of `try_resolve` / `consume` (`option_trace_result`).
+        outcome: SynthTraceOutcome,
+    },
+    /// `withTraceNode `Meta.synthInstance.tryResolve` (`{mvar_ty} ≟ {inst_ty}`).
+    TryResolveEnter {
+        /// Telescope local binders `(fvar_id, user_name, binder_type)` opened by
+        /// `forall_telescope_reducing`.
+        binders: Vec<(u32, NameId, ExprId)>,
+        /// Goal type body (instantiated post-`is_def_eq`).
+        mvar_ty: ExprId,
+        /// Instance target type body (instantiated post-`is_def_eq`).
+        inst_ty: ExprId,
+    },
+    /// Matching exit of [`SynthTraceEvent::TryResolveEnter`].
+    TryResolveExit {
+        /// Outcome of `try_resolve` (`option_trace_result`).
+        outcome: SynthTraceOutcome,
+    },
+    /// `trace[Meta.synthInstance] "skip answer containing metavariables {expr}"`.
+    SkipMVarAnswer(ExprId),
+    /// `trace[Meta.synthInstance.answer] "{cross} {ty}\n(size: {size} ≥ {max})"`.
+    AnswerTooBig {
+        /// Instantiated goal type.
+        ty: ExprId,
+        /// Consumer answer size.
+        size: usize,
+        /// Configured `maxResultSize`.
+        max: usize,
+    },
+    /// `withTraceNode `Meta.synthInstance.answer` (`{ty}`).
+    AnswerEnter {
+        /// Instantiated goal type.
+        ty: ExprId,
+    },
+    /// Matching exit of [`SynthTraceEvent::AnswerEnter`].
+    AnswerExit,
+    /// `trace[Meta.synthInstance.newAnswer] "size: {size}, val: {val}"`.
+    NewAnswer {
+        /// Consumer node size before `+ 1`.
+        size: usize,
+        /// Instantiated answer value.
+        val: ExprId,
+    },
+    /// `trace[Meta.synthInstance.unusedArgs]` message.
+    UnusedArgs {
+        /// Original goal type.
+        ty: ExprId,
+        /// Reduced goal type with unused arguments dropped.
+        reduced: ExprId,
+        /// Lambda transformer from `reduced` to `ty`.
+        transformer: ExprId,
+    },
+    /// `withTraceNode `Meta.synthInstance.resume` (`propagating {a} to subgoal {s} of {g}`).
+    ResumeEnter {
+        /// Answer result type.
+        answer_ty: ExprId,
+        /// Subgoal type.
+        subgoal_ty: ExprId,
+        /// Parent consumer goal type.
+        goal_ty: ExprId,
+    },
+    /// `trace[Meta.synthInstance.resume] "size: {size}"`.
+    ResumeSize {
+        /// Combined `c.size + answer.size`.
+        size: usize,
+    },
+    /// Matching exit of [`SynthTraceEvent::ResumeEnter`].
+    ResumeExit,
+}
+
 /// What type class resolution needs from whoever decoded the question, beyond [`ArenaCtx`].
 pub trait SynthHost: ArenaCtx {
     /// `SynthInstance.checkSystem`: an interrupt, or the query's heartbeat budget
@@ -192,6 +297,30 @@ pub trait SynthHost: ArenaCtx {
 
     /// `synthInstance.maxSize`: a nested resolution's `maxResultSize`.
     fn max_result_size(chk: &mut Checker<'_, Self>) -> usize;
+
+    /// Records a tried global instance declaration when `diagnostics` is enabled.
+    fn record_instance(_chk: &mut Checker<'_, Self>, _name: NameId) {}
+
+    /// Whether `trace.Meta.synthInstance*` event recording is enabled for this query (false on
+    /// normal runs: single predicted branch, zero tracing allocations).
+    fn tracing(_chk: &Checker<'_, Self>) -> bool {
+        false
+    }
+
+    /// Appends a [`SynthTraceEvent`] and returns its index (used when [`SynthHost::tracing`] is
+    /// true).
+    fn trace_push(_chk: &mut Checker<'_, Self>, _ev: SynthTraceEvent) -> usize {
+        0
+    }
+
+    /// Patches an earlier [`SynthTraceEvent`] in place (e.g. post-body header fields for
+    /// `withTraceNode`).
+    fn trace_patch(
+        _chk: &mut Checker<'_, Self>,
+        _idx: usize,
+        _f: impl FnOnce(&mut SynthTraceEvent),
+    ) {
+    }
 
     /// Whether a nested resolution may run now: `false` while the instance index is held by the
     /// lookup it is nested in (`getUnify`'s reduction, through smart unfolding's `synthPending`),
@@ -885,6 +1014,10 @@ fn instances_of<C: SynthHost>(
                 synth_order,
             });
         }
+        if C::tracing(chk) {
+            let vals: Vec<ExprId> = out.iter().map(|i| i.make(chk)).collect();
+            C::trace_push(chk, SynthTraceEvent::Instances(vals));
+        }
         Ok(out)
     }
 }
@@ -1083,6 +1216,9 @@ fn try_resolve<C: SynthHost>(
     mvar: ExprId,
     instance: &Instance,
 ) -> R<Option<(Snap, Vec<ExprId>)>> {
+    if let InstanceVal::Global { name, .. } = instance.val {
+        C::record_instance(chk, name);
+    }
     let mvar_type = crate::infer::infer_type(chk, mvar)?;
     let scope = C::scope(chk);
     forall_telescope_reducing(chk, mvar_type, false, |chk, xs, mvar_type_body| {
@@ -1090,17 +1226,61 @@ fn try_resolve<C: SynthHost>(
         for &g in &subgoals {
             mctx(chk).mark_instance_typed(g);
         }
-        if crate::defeq::is_def_eq(chk, mvar_type_body, inst_type_body)? {
-            let inst_val = mk_lambda_fvars(chk, xs, inst_val, true)?;
-            let t = inst(chk, mvar_type_body);
-            if !chk.st.expr(t).has_expr_mvar() {
-                assign(chk, mvar, inst_val);
-            } else if !crate::defeq::is_def_eq(chk, mvar, inst_val)? {
-                return Ok(None);
+        let tr_pos = if C::tracing(chk) {
+            let binders: Vec<(u32, NameId, ExprId)> = xs
+                .iter()
+                .filter_map(|&x| {
+                    let ExprView::FVar(slean_term::FVarId(id)) = chk.st.expr_view(x) else {
+                        return None;
+                    };
+                    let d = chk.local_decl(x)?;
+                    Some((id, d.name, d.ty))
+                })
+                .collect();
+            Some(C::trace_push(
+                chk,
+                SynthTraceEvent::TryResolveEnter {
+                    binders,
+                    mvar_ty: mvar_type_body,
+                    inst_ty: inst_type_body,
+                },
+            ))
+        } else {
+            None
+        };
+        let res = (|| -> R<Option<(Snap, Vec<ExprId>)>> {
+            if crate::defeq::is_def_eq(chk, mvar_type_body, inst_type_body)? {
+                let inst_val = mk_lambda_fvars(chk, xs, inst_val, true)?;
+                let t = inst(chk, mvar_type_body);
+                if !chk.st.expr(t).has_expr_mvar() {
+                    assign(chk, mvar, inst_val);
+                } else if !crate::defeq::is_def_eq(chk, mvar, inst_val)? {
+                    return Ok(None);
+                }
+                return Ok(Some((snapshot(chk), subgoals)));
             }
-            return Ok(Some((snapshot(chk), subgoals)));
+            Ok(None)
+        })();
+        if let Some(pos) = tr_pos {
+            let a = inst(chk, mvar_type_body);
+            let b = inst(chk, inst_type_body);
+            C::trace_patch(chk, pos, |ev| {
+                if let SynthTraceEvent::TryResolveEnter {
+                    mvar_ty, inst_ty, ..
+                } = ev
+                {
+                    *mvar_ty = a;
+                    *inst_ty = b;
+                }
+            });
+            let outcome = match &res {
+                Ok(Some(_)) => SynthTraceOutcome::Ok,
+                Ok(None) => SynthTraceOutcome::Fail,
+                Err(_) => SynthTraceOutcome::Stuck,
+            };
+            C::trace_push(chk, SynthTraceEvent::TryResolveExit { outcome });
         }
-        Ok(None)
+        res
     })
 }
 
@@ -1222,18 +1402,50 @@ impl Synth {
     ) -> R<()> {
         with_mctx(chk, mctx, |chk| {
             crate::trace(|| format!("new goal {}", chk.pp(key)));
-            if let Some(node) = Self::mk_generator_node(chk, key, mvar)? {
-                self.generator_stack.push(node);
-                let k = eqv_key_of(&mut chk.st, key);
-                self.table.insert(
-                    k,
-                    TableEntry {
-                        waiters: vec![waiter],
-                        answers: Vec::new(),
+            let tr_pos = C::tracing(chk).then(|| {
+                C::trace_push(
+                    chk,
+                    SynthTraceEvent::SubgoalEnter {
+                        key,
+                        has_instances: false,
                     },
-                );
+                )
+            });
+            let node_res = Self::mk_generator_node(chk, key, mvar);
+            match node_res {
+                Ok(Some(node)) => {
+                    if let Some(pos) = tr_pos {
+                        C::trace_patch(chk, pos, |ev| {
+                            if let SynthTraceEvent::SubgoalEnter { has_instances, .. } = ev {
+                                *has_instances = true;
+                            }
+                        });
+                        C::trace_push(chk, SynthTraceEvent::SubgoalExit);
+                    }
+                    self.generator_stack.push(node);
+                    let k = eqv_key_of(&mut chk.st, key);
+                    self.table.insert(
+                        k,
+                        TableEntry {
+                            waiters: vec![waiter],
+                            answers: Vec::new(),
+                        },
+                    );
+                    Ok(())
+                }
+                Ok(None) => {
+                    if tr_pos.is_some() {
+                        C::trace_push(chk, SynthTraceEvent::SubgoalExit);
+                    }
+                    Ok(())
+                }
+                Err(e) => {
+                    if tr_pos.is_some() {
+                        C::trace_push(chk, SynthTraceEvent::SubgoalExit);
+                    }
+                    Err(e)
+                }
             }
-            Ok(())
         })
     }
 
@@ -1281,7 +1493,10 @@ impl Synth {
                 } else {
                     // Lean opens the answer for its trace message (`skip answer containing
                     // metavariables`), taking fresh names: the same names here.
-                    open_abstract_mvars_result(chk, &answer.result)?;
+                    let answer_expr = open_abstract_mvars_result(chk, &answer.result)?;
+                    if C::tracing(chk) {
+                        C::trace_push(chk, SynthTraceEvent::SkipMVarAnswer(answer_expr));
+                    }
                 }
             }
             Waiter::ConsumerNode(c) => self.resume_stack.push((c.clone(), answer.clone())),
@@ -1292,6 +1507,9 @@ impl Synth {
     /// `mkAnswer cNode` (in the consumer's metavariable context).
     fn mk_answer<C: SynthHost>(chk: &mut Checker<'_, C>, c: &ConsumerNode) -> R<Answer> {
         let val = inst(chk, c.mvar);
+        if C::tracing(chk) {
+            C::trace_push(chk, SynthTraceEvent::NewAnswer { size: c.size, val });
+        }
         let result = abstract_mvars(chk, val)?;
         let result_type = crate::infer::infer_type(chk, result.expr)?;
         Ok(Answer {
@@ -1304,47 +1522,76 @@ impl Synth {
     /// `addAnswer cNode`.
     fn add_answer<C: SynthHost>(&mut self, chk: &mut Checker<'_, C>, c: &ConsumerNode) -> R<()> {
         if c.size >= self.max_result_size {
+            if C::tracing(chk) {
+                let max = self.max_result_size;
+                with_mctx(chk, &c.mctx, |chk| {
+                    let t = crate::infer::infer_type(chk, c.mvar)?;
+                    let ty = inst(chk, t);
+                    C::trace_push(
+                        chk,
+                        SynthTraceEvent::AnswerTooBig {
+                            ty,
+                            size: c.size,
+                            max,
+                        },
+                    );
+                    Ok(())
+                })?;
+            }
             return Ok(());
         }
         with_mctx(chk, &c.mctx, |chk| {
-            let answer = Self::mk_answer(chk, c)?;
-            // `isNewAnswer`: answers compare by their types' `Expr.eqv` too.
-            let k = eqv_key_of(&mut chk.st, c.key);
-            let ty = eqv_key_of(&mut chk.st, answer.result_type);
-            let old_types: Vec<ExprId> = self
-                .table
-                .get(&k)
-                .expect("invalid key at synthInstance")
-                .answers
-                .iter()
-                .map(|a| a.result_type)
-                .collect();
-            let mut is_new = true;
-            for t in old_types {
-                if eqv_key_of(&mut chk.st, t) == ty {
-                    is_new = false;
-                    break;
+            let tr_pos = if C::tracing(chk) {
+                let t = crate::infer::infer_type(chk, c.mvar)?;
+                let ty = inst(chk, t);
+                Some(C::trace_push(chk, SynthTraceEvent::AnswerEnter { ty }))
+            } else {
+                None
+            };
+            let res = (|| -> R<()> {
+                let answer = Self::mk_answer(chk, c)?;
+                // `isNewAnswer`: answers compare by their types' `Expr.eqv` too.
+                let k = eqv_key_of(&mut chk.st, c.key);
+                let ty = eqv_key_of(&mut chk.st, answer.result_type);
+                let old_types: Vec<ExprId> = self
+                    .table
+                    .get(&k)
+                    .expect("invalid key at synthInstance")
+                    .answers
+                    .iter()
+                    .map(|a| a.result_type)
+                    .collect();
+                let mut is_new = true;
+                for t in old_types {
+                    if eqv_key_of(&mut chk.st, t) == ty {
+                        is_new = false;
+                        break;
+                    }
                 }
-            }
-            let entry = self
-                .table
-                .get_mut(&k)
-                .expect("invalid key at synthInstance");
-            crate::trace(|| {
-                format!(
-                    "answer {} for {}",
-                    chk.pp(answer.result.expr),
-                    chk.pp(c.key)
-                )
-            });
-            if is_new {
-                entry.answers.push(answer.clone());
-                let waiters = entry.waiters.clone();
-                for w in &waiters {
-                    self.wake_up(chk, &answer, w)?;
+                let entry = self
+                    .table
+                    .get_mut(&k)
+                    .expect("invalid key at synthInstance");
+                crate::trace(|| {
+                    format!(
+                        "answer {} for {}",
+                        chk.pp(answer.result.expr),
+                        chk.pp(c.key)
+                    )
+                });
+                if is_new {
+                    entry.answers.push(answer.clone());
+                    let waiters = entry.waiters.clone();
+                    for w in &waiters {
+                        self.wake_up(chk, &answer, w)?;
+                    }
                 }
+                Ok(())
+            })();
+            if tr_pos.is_some() {
+                C::trace_push(chk, SynthTraceEvent::AnswerExit);
             }
-            Ok(())
+            res
         })
     }
 
@@ -1383,6 +1630,16 @@ impl Synth {
                     let fy = chk.st.mk_apps(f, &ys);
                     let inner = mk_lambda_fvars(chk, &xs, fy, true)?;
                     let transformer = mk_lambda_fvars(chk, &[f], inner, true)?;
+                    if C::tracing(chk) {
+                        C::trace_push(
+                            chk,
+                            SynthTraceEvent::UnusedArgs {
+                                ty: mvar_type,
+                                reduced: mvar_type2,
+                                transformer,
+                            },
+                        );
+                    }
                     Ok(Some((mvar_type2, transformer)))
                 })
             })
@@ -1503,29 +1760,65 @@ impl Synth {
                 chk.ctx.mctx().ngen.idx
             )
         });
-        let resolved = with_mctx(chk, &self.generator_stack[top].mctx, |chk| {
-            try_resolve(chk, mvar, &inst)
-        })?;
-        crate::trace(|| {
-            format!(
-                "  tryResolve {} (ngen {})",
-                resolved.is_some(),
-                chk.ctx.mctx().ngen.idx
-            )
-        });
-        if let Some((mctx, subgoals)) = resolved {
-            self.consume(
-                chk,
-                ConsumerNode {
-                    key,
-                    mvar,
-                    subgoals,
-                    mctx,
-                    size: 0,
-                },
-            )?;
+        let g_mctx = self.generator_stack[top].mctx.clone();
+        let tr_pos = if C::tracing(chk) {
+            with_mctx(chk, &g_mctx, |chk| {
+                let inst_e = inst.make(chk);
+                let t = crate::infer::infer_type(chk, mvar)?;
+                let ty = crate::inst(chk, t);
+                Ok(Some(C::trace_push(
+                    chk,
+                    SynthTraceEvent::ApplyEnter { inst: inst_e, ty },
+                )))
+            })?
+        } else {
+            None
+        };
+        let mut applied_ok = false;
+        let step_res = (|| -> R<()> {
+            let resolved = with_mctx(chk, &g_mctx, |chk| try_resolve(chk, mvar, &inst))?;
+            crate::trace(|| {
+                format!(
+                    "  tryResolve {} (ngen {})",
+                    resolved.is_some(),
+                    chk.ctx.mctx().ngen.idx
+                )
+            });
+            if let Some((mctx, subgoals)) = resolved {
+                applied_ok = true;
+                if let Some(pos) = tr_pos {
+                    let ty = with_mctx(chk, &mctx, |chk| {
+                        let t = crate::infer::infer_type(chk, mvar)?;
+                        Ok(crate::inst(chk, t))
+                    })?;
+                    C::trace_patch(chk, pos, |ev| {
+                        if let SynthTraceEvent::ApplyEnter { ty: old_ty, .. } = ev {
+                            *old_ty = ty;
+                        }
+                    });
+                }
+                self.consume(
+                    chk,
+                    ConsumerNode {
+                        key,
+                        mvar,
+                        subgoals,
+                        mctx,
+                        size: 0,
+                    },
+                )?;
+            }
+            Ok(())
+        })();
+        if tr_pos.is_some() {
+            let outcome = match (&step_res, applied_ok) {
+                (Err(_), _) => SynthTraceOutcome::Stuck,
+                (Ok(()), true) => SynthTraceOutcome::Ok,
+                (Ok(()), false) => SynthTraceOutcome::Fail,
+            };
+            C::trace_push(chk, SynthTraceEvent::ApplyExit { outcome });
         }
-        Ok(())
+        step_res
     }
 
     /// `resume`: the answer on top of the resume stack solves its consumer's next subgoal.
@@ -1538,7 +1831,33 @@ impl Synth {
         let Some(mctx) = Self::try_answer(chk, &c.mctx, mvar, &answer)? else {
             return Ok(());
         };
-        self.consume(
+        let tracing = C::tracing(chk);
+        if tracing {
+            let (answer_ty, subgoal_ty, goal_ty) = with_mctx(chk, &mctx, |chk| {
+                let goal = crate::infer::infer_type(chk, c.mvar)?;
+                let subgoal = crate::infer::infer_type(chk, mvar)?;
+                Ok((
+                    inst(chk, answer.result_type),
+                    inst(chk, subgoal),
+                    inst(chk, goal),
+                ))
+            })?;
+            C::trace_push(
+                chk,
+                SynthTraceEvent::ResumeEnter {
+                    answer_ty,
+                    subgoal_ty,
+                    goal_ty,
+                },
+            );
+            C::trace_push(
+                chk,
+                SynthTraceEvent::ResumeSize {
+                    size: c.size + answer.size,
+                },
+            );
+        }
+        let res = self.consume(
             chk,
             ConsumerNode {
                 key: c.key,
@@ -1547,7 +1866,11 @@ impl Synth {
                 mctx,
                 size: c.size + answer.size,
             },
-        )
+        );
+        if tracing {
+            C::trace_push(chk, SynthTraceEvent::ResumeExit);
+        }
+        res
     }
 
     /// `step`.
