@@ -11,10 +11,8 @@
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::trace::TraceM;
 use crate::meta::basic::MetaOps;
-use crate::sym::alpha_share_common_safe::{Set, find};
-use crate::sym::expr_ptr::is_same_expr;
 use crate::sym::sym_m::{panic_default, share_common};
-use lean_obj::{LString, Nat, Value};
+use lean_obj::{LString, Nat};
 use lean_types::Option as LOption;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
@@ -165,13 +163,8 @@ pub fn expr_check_max_shared(s: &mut SymM<'_>, e: &Expr, msg: &str) -> Res<()> {
         if !seen.insert(e.obj().addr()) {
             continue;
         }
-        let ok = s.with_state(|st| {
-            if let Some(ok) = crate::sym::sym_store::alpha_contains_exact_obj(st.share().set(), &e)
-            {
-                return ok;
-            }
-            find(Set::cast_ref(st.share().set()), &e).is_some_and(|prev| is_same_expr(&prev, &e))
-        });
+        let ok = s
+            .with_state(|st| crate::sym::sym_store::alpha_contains_exact_obj(st.share().set(), &e));
         if !ok {
             return throw_not_max_shared(s, &e, msg);
         }

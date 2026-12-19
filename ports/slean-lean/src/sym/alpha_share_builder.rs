@@ -8,7 +8,6 @@
 //! ported entries. Safe code over lean-types handles and lean-containers; its C entries are
 //! generated (by its `#[lean_export]` attributes).
 
-use crate::sym::alpha_share_common_safe::{Set, find, key, save_inc_set};
 use crate::sym::expr_ptr::is_same_expr;
 use lean_obj::{LArray, Nat, Value};
 use lean_types::init::prelude::{Name, Result as EResult};
@@ -20,7 +19,6 @@ use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean_std::data::hash_map::basic::HashMap;
 use lean_types::monad::SymM;
 use lean_types::prelude::*;
-use slean_rt::containers::PersistentHashSetExt;
 
 type Res<T> = Result<T, Exception>;
 type Cache = HashMap<ExprPtr, Expr>;
@@ -58,37 +56,25 @@ impl ShareCommon for SymM<'_> {
 /// `Sym.share1 e` (protected): `e`'s representative in the hash-consing table, added when new.
 #[lean_obj::lean_export("Lean.Meta.Sym.Internal.Sym.share1", boxed, red_arg(x0, x2 borrowed, void), red_arg_boxed)]
 pub fn sym_share1(s: &mut SymM<'_>, e: Expr) -> Res<Expr> {
-    let hit = s.with_state(|st| {
-        if let Some(opt) = crate::sym::sym_store::alpha_find_obj(st.share().set(), &e) {
-            return (true, opt);
-        }
-        (false, find(Set::cast_ref(st.share().set()), &e))
-    });
-    if let Some(prev) = hit.1 {
+    if let Some(prev) =
+        s.with_state(|st| crate::sym::sym_store::alpha_find_obj(st.share().set(), &e))
+    {
         return Ok(prev);
     }
-    if hit.0 {
-        let mut out = None;
-        crate::sym::sym_m::modify_share_obj(s, |mut set_obj| {
-            out = crate::sym::sym_store::alpha_save_inc_obj(&mut set_obj, e);
-            set_obj
-        });
-        return Ok(out.expect("checked AlphaShareToken"));
-    }
-    crate::sym::sym_m::modify_share_set(s, |set| set.insert(key(&e)));
-    Ok(e)
+    let mut out = None;
+    crate::sym::sym_m::modify_share_obj(s, |mut set_obj| {
+        out = Some(crate::sym::sym_store::alpha_save_inc_obj(&mut set_obj, e));
+        set_obj
+    });
+    Ok(out.expect("populated"))
 }
 
 /// `Sym.assertShared e` (protected): `e` is its own representative. A violation panics, and
 /// the result is then `SymM`'s `default`, an error.
 #[lean_obj::lean_export("Lean.Meta.Sym.Internal.Sym.assertShared", boxed)]
 pub fn sym_assert_shared(s: &mut SymM<'_>, e: &Expr) -> Res<()> {
-    let ok = s.with_state(|st| {
-        if let Some(ok) = crate::sym::sym_store::alpha_contains_exact_obj(st.share().set(), e) {
-            return ok;
-        }
-        find(Set::cast_ref(st.share().set()), e).is_some_and(|prev| is_same_expr(&prev, e))
-    });
+    let ok =
+        s.with_state(|st| crate::sym::sym_store::alpha_contains_exact_obj(st.share().set(), e));
     if ok {
         return Ok(());
     }
@@ -106,20 +92,13 @@ pub fn builder_share1(
     _ctx: &ShareCtx,
     s: AlphaShareCommonState,
 ) -> EResult<Cache, AlphaShareCommonState, Expr> {
-    if let Some(opt) = crate::sym::sym_store::alpha_find_obj(s.set(), &e) {
-        if let Some(prev) = opt {
-            return EResult::ok(prev, s);
-        }
-        let mut set_obj = s.set().clone();
-        drop(s);
-        let r = crate::sym::sym_store::alpha_save_inc_obj(&mut set_obj, e)
-            .expect("checked AlphaShareToken");
-        return EResult::ok(r, AlphaShareCommonState::mk(set_obj));
+    if let Some(prev) = crate::sym::sym_store::alpha_find_obj(s.set(), &e) {
+        return EResult::ok(prev, s);
     }
-    let mut set = Set::cast_ref(s.set()).clone();
+    let mut set_obj = s.set().clone();
     drop(s);
-    let r = save_inc_set(&mut set, e);
-    EResult::ok(r, AlphaShareCommonState::mk(set.into_obj()))
+    let r = crate::sym::sym_store::alpha_save_inc_obj(&mut set_obj, e);
+    EResult::ok(r, AlphaShareCommonState::mk(set_obj))
 }
 
 /// `Builder.assertShared e` (protected), on its `AlphaShareBuilderM` result: a violation
@@ -132,10 +111,7 @@ pub fn builder_assert_shared(
     s: AlphaShareCommonState,
 ) -> EResult<Cache, AlphaShareCommonState, lean_obj::Obj> {
     use slean_rt::containers::HashMapExt;
-    let ok = crate::sym::sym_store::alpha_find_obj(s.set(), e)
-        .map(|opt| opt.is_some())
-        .unwrap_or_else(|| Set::cast_ref(s.set()).contains(&key(e)));
-    if ok {
+    if crate::sym::sym_store::alpha_find_obj(s.set(), e).is_some() {
         return EResult::ok(lean_obj::Obj::boxed(0), s);
     }
     crate::sym::sym_m::lean_panic(
@@ -476,19 +452,10 @@ pub struct Builder {
 impl ShareCommon for Builder {
     type Error = Cache;
     fn share1(&mut self, e: Expr) -> Result<Expr, Cache> {
-        if let Some(r) = crate::sym::sym_store::alpha_save_inc_obj(&mut self.set, e.clone()) {
-            return Ok(r);
-        }
-        let mut set = Set::from_obj(std::mem::replace(&mut self.set, lean_obj::Obj::boxed(0)));
-        let r = save_inc_set(&mut set, e);
-        self.set = set.into_obj();
-        Ok(r)
+        Ok(crate::sym::sym_store::alpha_save_inc_obj(&mut self.set, e))
     }
     fn assert_shared(&mut self, e: &Expr) -> Result<(), Cache> {
-        let ok = crate::sym::sym_store::alpha_find_obj(&self.set, e)
-            .map(|opt| opt.is_some())
-            .unwrap_or_else(|| Set::cast_ref(&self.set).contains(&key(e)));
-        if ok {
+        if crate::sym::sym_store::alpha_find_obj(&self.set, e).is_some() {
             return Ok(());
         }
         self.panic_default(

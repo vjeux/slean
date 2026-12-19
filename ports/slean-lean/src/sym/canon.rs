@@ -21,9 +21,7 @@ use lean_types::init::prelude::Name;
 use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprView};
 use lean_types::lean::meta::basic::ParamInfo;
-use lean_types::lean::meta::sym::sym_m::CanonState;
 use lean_types::lean::meta::whnf::ReduceMatcherResultView;
-use slean_rt::containers::HashMapExt;
 
 use crate::core::rt::core_m::CoreOps;
 use crate::core::rt::views::ExprExt;
@@ -222,12 +220,6 @@ fn mk_const0(n: &Name) -> Expr {
     Expr::r#const(n.clone(), lean_types::List::nil())
 }
 
-/// Object-field indices (as the generated `with_*` setters number them): `Sym.State.canon`, and
-/// `Canon.State`'s two caches.
-const SYM_STATE_CANON: usize = 10;
-const CANON_CACHE: usize = 0;
-const CANON_CACHE_IN_TYPE: usize = 1;
-
 /// `withCaching e k`: `k`'s result, cached by `e` (structurally) in the cache of the context.
 fn with_caching(
     s: &mut SymM<'_>,
@@ -235,51 +227,11 @@ fn with_caching(
     e: &Expr,
     k: impl FnOnce(&mut SymM<'_>) -> Res<Expr>,
 ) -> Res<Expr> {
-    if let Some(hit) = crate::sym::sym_store::canon_get(s, inside_type, e) {
-        if let Some(r) = hit {
-            return Ok(r);
-        }
-        let r = k(s)?;
-        let _ = crate::sym::sym_store::canon_insert(s, inside_type, e.clone(), r.clone());
-        return Ok(r);
-    }
-    let hit = s.with_state(|st| {
-        let c = st.canon();
-        let cache = if inside_type {
-            c.cache_in_type()
-        } else {
-            c.cache()
-        };
-        cache.get(e).cloned()
-    });
-    if let Some(r) = hit {
+    if let Some(r) = crate::sym::sym_store::canon_get(s, inside_type, e) {
         return Ok(r);
     }
     let r = k(s)?;
-    // `modify fun s => { s with canon.cache := s.canon.cache.insert e r }`: the canonicalizer's
-    // state and its `Std.HashMap` taken out of the (exclusive) state, so the insert happens in
-    // place instead of copying the whole map.
-    s.state().update(|st| {
-        use crate::core::rt::fields::modify_field;
-        modify_field(
-            st,
-            SYM_STATE_CANON,
-            |st| st.canon().as_obj(),
-            |c| {
-                let (i, accessor): (usize, fn(&CanonState) -> &lean_obj::Obj) = if inside_type {
-                    (CANON_CACHE_IN_TYPE, |c| c.cache_in_type().as_obj())
-                } else {
-                    (CANON_CACHE, |c| c.cache().as_obj())
-                };
-                modify_field(CanonState::from_obj(c), i, accessor, |m| {
-                    lean_types::lean_std::data::hash_map::basic::HashMap::<Expr, Expr>::from_obj(m)
-                        .insert(e.clone(), r.clone())
-                        .into_obj()
-                })
-                .into_obj()
-            },
-        )
-    });
+    crate::sym::sym_store::canon_insert(s, inside_type, e.clone(), r.clone());
     Ok(r)
 }
 

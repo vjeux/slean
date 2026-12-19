@@ -391,8 +391,8 @@ fn drain_sym_cache_frees() {
 // AlphaShareCommon public API
 // -----------------------------------------------------------------------------
 
-/// Allocates a fresh empty flat-arena `AlphaShareCommonState`.
-pub(crate) fn new_alpha_share_state() -> AlphaShareCommonState {
+/// Allocates a fresh empty flat-arena `AlphaShareToken` object.
+pub(crate) fn new_alpha_share_token() -> Obj {
     ensure_cleanup_registered();
     drain_alpha_frees();
     let (slot, pool_id, stale) = ALPHA_POOL.with(|cell| {
@@ -406,7 +406,12 @@ pub(crate) fn new_alpha_share_state() -> AlphaShareCommonState {
         (slot, pid, stale)
     });
     drop(stale);
-    AlphaShareCommonState::mk(alpha_token_class().wrap(AlphaShareToken { slot, pool_id }))
+    alpha_token_class().wrap(AlphaShareToken { slot, pool_id })
+}
+
+/// Allocates a fresh empty flat-arena `AlphaShareCommonState`.
+pub(crate) fn new_alpha_share_state() -> AlphaShareCommonState {
+    AlphaShareCommonState::mk(new_alpha_share_token())
 }
 
 /// Zero-allocation placeholder `AlphaShareCommonState` used only while swapping `share` out of
@@ -416,10 +421,10 @@ pub(crate) fn dummy_share_state() -> AlphaShareCommonState {
     AlphaShareCommonState::mk(Obj::boxed(0))
 }
 
-/// Looks up `e` in `set_obj` if `set_obj` is an `AlphaShareToken`; returns `None` for legacy
-/// `PersistentHashSet` objects.
+/// Looks up `e` in `set_obj` (returns `None` when not found or when `set_obj` is an empty
+/// uninitialized state).
 #[inline]
-pub(crate) fn alpha_find_obj(set_obj: &Obj, e: &Expr) -> Option<Option<Expr>> {
+pub(crate) fn alpha_find_obj(set_obj: &Obj, e: &Expr) -> Option<Expr> {
     let tok = alpha_token_class().get(set_obj)?;
     let (slot, pid) = (tok.slot as usize, tok.pool_id);
     ALPHA_POOL.with(|cell| {
@@ -429,43 +434,52 @@ pub(crate) fn alpha_find_obj(set_obj: &Obj, e: &Expr) -> Option<Option<Expr>> {
             return None;
         }
         let s = pool.slots.get(slot)?.as_ref()?;
-        Some(s.find(e))
+        s.find(e)
     })
 }
 
-/// Returns `Some(true/false)` iff `set_obj` is an `AlphaShareToken` and checks whether `e` is its
-/// own canonical representative.
+/// Checks whether `e` is its own canonical representative in `set_obj`.
 #[inline]
-pub(crate) fn alpha_contains_exact_obj(set_obj: &Obj, e: &Expr) -> Option<bool> {
-    let tok = alpha_token_class().get(set_obj)?;
+pub(crate) fn alpha_contains_exact_obj(set_obj: &Obj, e: &Expr) -> bool {
+    let Some(tok) = alpha_token_class().get(set_obj) else {
+        return false;
+    };
     let (slot, pid) = (tok.slot as usize, tok.pool_id);
     ALPHA_POOL.with(|cell| {
         let mut k = cell.borrow_mut();
-        let pool = k.get_mut()?;
+        let Some(pool) = k.get_mut() else {
+            return false;
+        };
         if pool.pool_id != pid {
-            return None;
+            return false;
         }
-        let s = pool.slots.get(slot)?.as_ref()?;
-        Some(s.contains_exact(e))
+        pool.slots
+            .get(slot)
+            .and_then(|s| s.as_ref())
+            .is_some_and(|s| s.contains_exact(e))
     })
 }
 
-/// Mutates an `AlphaShareToken` object (`*set_obj`) in place when exclusive or COW-clones it when
-/// shared. Returns `None` if `set_obj` is not an `AlphaShareToken`.
-fn with_alpha_obj_mut<R>(set_obj: &mut Obj, f: impl FnOnce(&mut AlphaShareSlot) -> R) -> Option<R> {
+/// Mutates an `AlphaShareToken` object (`*set_obj`) in place when exclusive, COW-clones it when
+/// shared, or lazily installs a fresh empty `AlphaShareToken` when `*set_obj` came from a default
+/// empty state.
+fn with_alpha_obj_mut<R>(set_obj: &mut Obj, f: impl FnOnce(&mut AlphaShareSlot) -> R) -> R {
+    if alpha_token_class().get(set_obj).is_none() {
+        let old = std::mem::replace(set_obj, new_alpha_share_token());
+        drop(old);
+    }
     let (slot, pid) = {
-        let tok = alpha_token_class().get(set_obj)?;
+        let tok = alpha_token_class().get(set_obj).expect("installed above");
         (tok.slot as usize, tok.pool_id)
     };
     if set_obj.is_exclusive() {
-        let out = ALPHA_POOL.with(|cell| {
+        ALPHA_POOL.with(|cell| {
             let mut k = cell.borrow_mut();
             let pool = k.get_mut().expect("live AlphaShareToken pool");
             debug_assert_eq!(pool.pool_id, pid);
             let s = pool.slots[slot].as_mut().expect("live AlphaShareSlot");
             f(s)
-        });
-        Some(out)
+        })
     } else {
         drain_alpha_frees();
         let mut out = None;
@@ -488,15 +502,37 @@ fn with_alpha_obj_mut<R>(set_obj: &mut Obj, f: impl FnOnce(&mut AlphaShareSlot) 
             }),
         );
         drop(old);
-        out
+        out.expect("populated")
     }
 }
 
-/// Inserts `e` into `set_obj` (returning its canonical representative) if `set_obj` is an
-/// `AlphaShareToken`.
+/// Inserts `e` into `set_obj`, returning its canonical representative.
 #[inline]
-pub(crate) fn alpha_save_inc_obj(set_obj: &mut Obj, e: Expr) -> Option<Expr> {
+pub(crate) fn alpha_save_inc_obj(set_obj: &mut Obj, e: Expr) -> Expr {
     with_alpha_obj_mut(set_obj, |s| s.save_inc(e))
+}
+
+/// Inserts `(e, r)` into `set_obj` and records `e -> canon` (plus `canon -> canon` when newly
+/// inserted) in `cache` (for `Lean.Meta.Sym.save`).
+pub(crate) fn alpha_save_st_obj(
+    set_obj: &mut Obj,
+    mut cache: LeanHashMap<ExprPtr, Expr>,
+    e: &Expr,
+    r: Expr,
+) -> (Expr, LeanHashMap<ExprPtr, Expr>) {
+    let (canon, was_new) = with_alpha_obj_mut(set_obj, |slot| {
+        if let Some(prev) = slot.find(&r) {
+            (prev, false)
+        } else {
+            let c = slot.save_inc(r);
+            (c, true)
+        }
+    });
+    cache = cache.insert(ExprPtr::mk(e.clone()), canon.clone());
+    if was_new {
+        cache = cache.insert(ExprPtr::mk(canon.clone()), canon.clone());
+    }
+    (canon, cache)
 }
 
 fn update_app(e: &Expr, f: Expr, a: Expr) -> Expr {
@@ -642,15 +678,10 @@ fn go_inc_slot(ctx: &ShareCtx, slot: &mut AlphaShareSlot, e: &Expr) -> Option<Ex
     }
 }
 
-/// Runs `shareCommonAlphaInc` on `set_obj` if it is an `AlphaShareToken`.
-pub(crate) fn alpha_share_inc_obj(
-    set_obj: &mut Obj,
-    ctx: &ShareCtx,
-    e: &Expr,
-) -> Option<Option<Expr>> {
-    // Fast read-only O(1) check before even touching COW / mutable borrow!
-    if let Some(Some(prev)) = alpha_find_obj(set_obj, e) {
-        return Some(Some(prev));
+/// Runs `shareCommonAlphaInc` on `set_obj`.
+pub(crate) fn alpha_share_inc_obj(set_obj: &mut Obj, ctx: &ShareCtx, e: &Expr) -> Option<Expr> {
+    if let Some(prev) = alpha_find_obj(set_obj, e) {
+        return Some(prev);
     }
     with_alpha_obj_mut(set_obj, |slot| go_inc_slot(ctx, slot, e))
 }
@@ -738,30 +769,46 @@ fn go_full_slot(
     }
 }
 
-/// Runs `shareCommonAlpha` on `set_obj` if it is an `AlphaShareToken`.
+/// Runs `shareCommonAlpha` on `set_obj` (`Ok(expr)` on success, `Err(updated_cache)` on check failure).
 pub(crate) fn alpha_share_full_obj(
     set_obj: &mut Obj,
     ctx: &ShareCtx,
     mut cache: LeanHashMap<ExprPtr, Expr>,
     e: &Expr,
-) -> Option<Result<Expr, LeanHashMap<ExprPtr, Expr>>> {
-    if let Some(Some(prev)) = alpha_find_obj(set_obj, e) {
-        return Some(Ok(prev));
+) -> Result<Expr, LeanHashMap<ExprPtr, Expr>> {
+    if let Some(prev) = alpha_find_obj(set_obj, e) {
+        return Ok(prev);
     }
     let mut memo: FxHashMap<usize, (Expr, Expr)> = FxHashMap::default();
     let res = with_alpha_obj_mut(set_obj, |slot| {
         go_full_slot(ctx, slot, &mut memo, &cache, e)
-    })?;
+    });
     match res {
-        Some(r) => Some(Ok(r)),
+        Some(r) => Ok(r),
         None => {
-            // Only materialize the Lean cache on the rare check-failure error path.
             for (_, (k, v)) in memo {
                 cache = cache.insert(ExprPtr::mk(k), v);
             }
-            Some(Err(cache))
+            Err(cache)
         }
     }
+}
+
+/// Runs `shareCommonAlpha.go` returning both the updated `cache` and the result (for `Lean.Meta.Sym.go`).
+pub(crate) fn alpha_share_go_obj(
+    set_obj: &mut Obj,
+    ctx: &ShareCtx,
+    mut cache: LeanHashMap<ExprPtr, Expr>,
+    e: &Expr,
+) -> (Option<Expr>, LeanHashMap<ExprPtr, Expr>) {
+    let mut memo: FxHashMap<usize, (Expr, Expr)> = FxHashMap::default();
+    let res = with_alpha_obj_mut(set_obj, |slot| {
+        go_full_slot(ctx, slot, &mut memo, &cache, e)
+    });
+    for (_, (k, v)) in memo {
+        cache = cache.insert(ExprPtr::mk(k), v);
+    }
+    (res, cache)
 }
 
 // -----------------------------------------------------------------------------
@@ -803,20 +850,21 @@ fn with_sym_cache_ref<R>(s: &mut SymM<'_>, f: impl FnOnce(&SymCacheSlot) -> R) -
     })
 }
 
-fn with_sym_cache_mut<R>(s: &mut SymM<'_>, f: impl FnOnce(&mut SymCacheSlot) -> R) -> Option<R> {
+fn with_sym_cache_mut<R>(s: &mut SymM<'_>, f: impl FnOnce(&mut SymCacheSlot) -> R) -> R {
     let mut dropped_old_tok: Option<Obj> = None;
     let mut out: Option<R> = None;
     s.state().update(|st| {
-        if sym_cache_token_class().get(st.infer_type()).is_none() {
-            return st;
-        }
         crate::core::rt::fields::modify_field(
             st,
             SYM_STATE_INFER_TYPE_FIELD,
             <SymState as SymStateApi>::infer_type,
-            |v| {
+            |mut v| {
+                if sym_cache_token_class().get(&v).is_none() {
+                    let old = std::mem::replace(&mut v, new_sym_cache_token());
+                    dropped_old_tok = Some(old);
+                }
                 let (slot, pid) = {
-                    let tok = sym_cache_token_class().get(&v).expect("checked above");
+                    let tok = sym_cache_token_class().get(&v).expect("installed above");
                     (tok.slot as usize, tok.pool_id)
                 };
                 if v.is_exclusive() {
@@ -851,22 +899,22 @@ fn with_sym_cache_mut<R>(s: &mut SymM<'_>, f: impl FnOnce(&mut SymCacheSlot) -> 
         )
     });
     drop(dropped_old_tok);
-    out
+    out.expect("populated")
 }
 
 /// Fast flat-arena `Sym.inferType` cache lookup.
 #[inline]
-pub(crate) fn infer_type_get(s: &mut SymM<'_>, e: &Expr) -> Option<Option<Expr>> {
+pub(crate) fn infer_type_get(s: &mut SymM<'_>, e: &Expr) -> Option<Expr> {
     let addr = e.as_obj().addr();
-    with_sym_cache_ref(s, |c| c.infer_type.get(&addr).cloned())
+    with_sym_cache_ref(s, |c| c.infer_type.get(&addr).cloned()).flatten()
 }
 
 /// Fast flat-arena `Sym.inferType` cache insert.
 #[inline]
-pub(crate) fn infer_type_insert(s: &mut SymM<'_>, e: Expr, ty: Expr) -> Option<()> {
+pub(crate) fn infer_type_insert(s: &mut SymM<'_>, e: Expr, ty: Expr) {
     let addr = e.as_obj().addr();
     let mut old = None;
-    let res = with_sym_cache_mut(s, |c| {
+    with_sym_cache_mut(s, |c| {
         if let Some(prev) = c.infer_type.insert(addr, ty) {
             old = Some(prev);
         } else {
@@ -874,22 +922,21 @@ pub(crate) fn infer_type_insert(s: &mut SymM<'_>, e: Expr, ty: Expr) -> Option<(
         }
     });
     drop(old);
-    res
 }
 
 /// Fast flat-arena `Sym.getLevel` cache lookup.
 #[inline]
-pub(crate) fn get_level_get(s: &mut SymM<'_>, ty: &Expr) -> Option<Option<Level>> {
+pub(crate) fn get_level_get(s: &mut SymM<'_>, ty: &Expr) -> Option<Level> {
     let addr = ty.as_obj().addr();
-    with_sym_cache_ref(s, |c| c.get_level.get(&addr).cloned())
+    with_sym_cache_ref(s, |c| c.get_level.get(&addr).cloned()).flatten()
 }
 
 /// Fast flat-arena `Sym.getLevel` cache insert.
 #[inline]
-pub(crate) fn get_level_insert(s: &mut SymM<'_>, ty: Expr, u: Level) -> Option<()> {
+pub(crate) fn get_level_insert(s: &mut SymM<'_>, ty: Expr, u: Level) {
     let addr = ty.as_obj().addr();
     let mut old = None;
-    let res = with_sym_cache_mut(s, |c| {
+    with_sym_cache_mut(s, |c| {
         if let Some(prev) = c.get_level.insert(addr, u) {
             old = Some(prev);
         } else {
@@ -897,31 +944,30 @@ pub(crate) fn get_level_insert(s: &mut SymM<'_>, ty: Expr, u: Level) -> Option<(
         }
     });
     drop(old);
-    res
 }
 
 /// Fast flat-arena `Sym.isDefEqI` cache lookup.
 #[inline]
-pub(crate) fn def_eq_i_get(s: &mut SymM<'_>, a: &Expr, b: &Expr) -> Option<Option<bool>> {
+pub(crate) fn def_eq_i_get(s: &mut SymM<'_>, a: &Expr, b: &Expr) -> Option<bool> {
     let k = (a.as_obj().addr(), b.as_obj().addr());
-    with_sym_cache_ref(s, |c| c.def_eq_i.get(&k).copied())
+    with_sym_cache_ref(s, |c| c.def_eq_i.get(&k).copied()).flatten()
 }
 
 /// Fast flat-arena `Sym.isDefEqI` cache insert.
 #[inline]
-pub(crate) fn def_eq_i_insert(s: &mut SymM<'_>, a: Expr, b: Expr, r: bool) -> Option<()> {
+pub(crate) fn def_eq_i_insert(s: &mut SymM<'_>, a: Expr, b: Expr, r: bool) {
     let k = (a.as_obj().addr(), b.as_obj().addr());
     with_sym_cache_mut(s, |c| {
         if c.def_eq_i.insert(k, r).is_none() {
             c.kept_keys.push(a.into_obj());
             c.kept_keys.push(b.into_obj());
         }
-    })
+    });
 }
 
 /// Fast flat-arena `Sym.canon` L1 (address) + L2 (structural `Expr.eqv`) cache lookup.
 #[inline]
-pub(crate) fn canon_get(s: &mut SymM<'_>, inside_type: bool, e: &Expr) -> Option<Option<Expr>> {
+pub(crate) fn canon_get(s: &mut SymM<'_>, inside_type: bool, e: &Expr) -> Option<Expr> {
     let addr = e.as_obj().addr();
     with_sym_cache_ref(s, |c| {
         if inside_type {
@@ -936,15 +982,16 @@ pub(crate) fn canon_get(s: &mut SymM<'_>, inside_type: bool, e: &Expr) -> Option
             c.canon.get(&EqvExprKey::new(e.clone())).cloned()
         }
     })
+    .flatten()
 }
 
 /// Fast flat-arena `Sym.canon` cache insert.
 #[inline]
-pub(crate) fn canon_insert(s: &mut SymM<'_>, inside_type: bool, e: Expr, r: Expr) -> Option<()> {
+pub(crate) fn canon_insert(s: &mut SymM<'_>, inside_type: bool, e: Expr, r: Expr) {
     let addr = e.as_obj().addr();
     let mut old1 = None;
     let mut old2 = None;
-    let res = with_sym_cache_mut(s, |c| {
+    with_sym_cache_mut(s, |c| {
         let key = EqvExprKey::new(e.clone());
         if inside_type {
             if let Some(prev) = c.canon_in_type_addr.insert(addr, r.clone()) {
@@ -964,5 +1011,4 @@ pub(crate) fn canon_insert(s: &mut SymM<'_>, inside_type: bool, e: Expr, r: Expr
     });
     drop(old1);
     drop(old2);
-    res
 }
