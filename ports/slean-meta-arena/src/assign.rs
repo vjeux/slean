@@ -281,8 +281,7 @@ fn check_assignment_quick_walk<C: ArenaCtx>(
                 if in_mvar_lctx(chk, idx, y) {
                     continue;
                 }
-                if chk.local_decl(y).is_some_and(|d| d.value.is_some()) && !C::is_nondep_let(chk, y)
-                {
+                if chk.is_let_fvar(y) && !C::is_nondep_let(chk, y) {
                     return false;
                 }
                 if xs.contains(&y) {
@@ -666,7 +665,7 @@ fn mk_lambda_fvars_with_let_deps<C: ArenaCtx>(
                         ExprView::FVar(_) => {
                             if let Some(&p) = pos_of.get(&e)
                                 && p > 0
-                                && chk.local_decl(e).is_some_and(|ld| ld.value.is_some())
+                                && chk.is_let_fvar(e)
                                 && !C::is_nondep_let(chk, e)
                             {
                                 s.insert(e);

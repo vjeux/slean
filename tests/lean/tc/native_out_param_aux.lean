@@ -31,4 +31,4 @@ def deep (e : Expr) : Expr :=
     | .num _ x, .num _ y => y - x - 1
     | _, _ => 0
   -- spec 001 DEC-9: exact `ngen` count is free; verify `isDefEq` solved `β := Bool`.
-  IO.println s!"isDefEq: {r}, solved: {(← instantiateMVars β) == mkConst ``Bool}, took_names: {taken > 0}"
+  IO.println s!"isDefEq: {r}, solved: {(← instantiateMVars β) == mkConst ``Bool}, took_names: {taken != 0}"

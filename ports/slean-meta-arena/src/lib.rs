@@ -191,8 +191,10 @@ impl Config {
         }
     }
 
-    /// The fields the checker's reduction depends on (and so its caches), packed: transparency,
-    /// beta, iota, the zetas, proj, etaStruct, proofIrrelevance and inTypeClassResolution.
+    /// The fields the checker's reduction and definitional equality caches depend on, packed:
+    /// transparency, beta, iota, the zetas, proj, etaStruct, proofIrrelevance,
+    /// inTypeClassResolution, unificationHints, isDefEqStuckEx, offsetCnstrs and
+    /// assignSyntheticOpaque.
     pub fn reduction_key(&self) -> u32 {
         (self.transparency as u32)
             | (self.beta as u32) << 3
@@ -205,6 +207,10 @@ impl Config {
             | (self.eta_struct as u32) << 12
             | (self.proof_irrelevance as u32) << 15
             | (self.in_type_class_resolution as u32) << 16
+            | (self.unification_hints as u32) << 17
+            | (self.is_def_eq_stuck_ex as u32) << 18
+            | (self.offset_cnstrs as u32) << 19
+            | (self.assign_synthetic_opaque as u32) << 20
     }
 
     /// The context's `univApprox`.
@@ -1887,6 +1893,11 @@ impl MCtx {
         self.by_level
             .get(&l)
             .is_none_or(|&i| self.lmvars[i].depth < self.level_assign_depth)
+    }
+
+    /// Whether universe metavariable `l` is already declared on this `MCtx`.
+    pub fn has_level_decl(&self, l: LevelId) -> bool {
+        self.by_level.contains_key(&l)
     }
 
     /// The depth of universe metavariable `l` (0 when unknown).

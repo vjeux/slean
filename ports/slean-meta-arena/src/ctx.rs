@@ -89,10 +89,19 @@ pub trait ReduceCtx: Sized {
     }
 
     /// The declaration of a free variable with [`FOREIGN_FVAR`]. Asked only with
-    /// [`ReduceCtx::FOREIGN_FVARS`].
+    /// [`ReduceCtx::FOREIGN_FVARS`]. Takes `&mut self` and `&mut Local<'_>` so a host may decode
+    /// and register the variable's declaration lazily on demand.
     #[inline(always)]
-    fn foreign_local_decl(&self, _fv: FVarId) -> Option<LocalDecl> {
+    fn foreign_local_decl(&mut self, _st: &mut Local<'_>, _fv: FVarId) -> Option<LocalDecl> {
         None
+    }
+
+    /// Cheap check whether a foreign free variable with [`FOREIGN_FVAR`] is a `let` declaration
+    /// (`ldecl`) without forcing its type to be decoded when it is a plain `cdecl`.
+    #[inline(always)]
+    fn foreign_is_let(&mut self, st: &mut Local<'_>, fv: FVarId) -> bool {
+        self.foreign_local_decl(st, fv)
+            .is_some_and(|d| d.value.is_some())
     }
 
     /// Whether delta reduction may unfold the definition or theorem `c` (Meta's transparency),

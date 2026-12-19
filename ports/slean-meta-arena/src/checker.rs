@@ -1139,13 +1139,23 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }))
     }
 
+    /// The local declaration of a checker-own (non-foreign) free variable.
+    pub fn own_local_decl(&self, fvar: ExprId) -> Option<LocalDecl> {
+        match self.view(fvar) {
+            ExprView::FVar(FVarId(i)) if i & FOREIGN_FVAR == 0 => {
+                self.lctx.get(i as usize).copied()
+            }
+            _ => None,
+        }
+    }
+
     /// The local declaration of a free variable expression: the checker's own, or with
     /// [`FOREIGN_FVAR`] the context's ([`ReduceCtx::foreign_local_decl`]).
-    pub fn local_decl(&self, fvar: ExprId) -> Option<LocalDecl> {
+    pub fn local_decl(&mut self, fvar: ExprId) -> Option<LocalDecl> {
         match self.view(fvar) {
             ExprView::FVar(FVarId(i)) => {
                 if C::FOREIGN_FVARS && i & FOREIGN_FVAR != 0 {
-                    return self.ctx.foreign_local_decl(FVarId(i));
+                    return self.ctx.foreign_local_decl(&mut self.st, FVarId(i));
                 }
                 self.lctx.get(i as usize).copied()
             }
@@ -1153,8 +1163,18 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
     }
 
-    fn is_let_fvar(&self, e: ExprId) -> bool {
-        self.local_decl(e).is_some_and(|d| d.value.is_some())
+    /// Whether `e` is a `let` free variable, using [`ReduceCtx::foreign_is_let`] so plain
+    /// `cdecl` variables never force eager type decoding.
+    pub fn is_let_fvar(&mut self, e: ExprId) -> bool {
+        match self.view(e) {
+            ExprView::FVar(FVarId(i)) => {
+                if C::FOREIGN_FVARS && i & FOREIGN_FVAR != 0 {
+                    return self.ctx.foreign_is_let(&mut self.st, FVarId(i));
+                }
+                self.lctx.get(i as usize).is_some_and(|d| d.value.is_some())
+            }
+            _ => false,
+        }
     }
 
     /// Whether the `let` variable `e` (`fv`) reduces to its value here (the context decides:

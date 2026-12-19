@@ -86,7 +86,7 @@ impl ReduceCtx for Meta {
         self.mvars.get(&m).map(|&(t, _)| t)
     }
 
-    fn foreign_local_decl(&self, fv: FVarId) -> Option<LocalDecl> {
+    fn foreign_local_decl(&mut self, _st: &mut Local<'_>, fv: FVarId) -> Option<LocalDecl> {
         self.fvars.get(&fv.0).copied()
     }
 

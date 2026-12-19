@@ -73,7 +73,7 @@ pub struct CorpusCtx {
 impl ReduceCtx for CorpusCtx {
     const FOREIGN_FVARS: bool = true;
 
-    fn foreign_local_decl(&self, fv: FVarId) -> Option<LocalDecl> {
+    fn foreign_local_decl(&mut self, _st: &mut Local<'_>, fv: FVarId) -> Option<LocalDecl> {
         self.decls.get(&(fv.0 & !FOREIGN_FVAR)).copied()
     }
 

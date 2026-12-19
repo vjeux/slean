@@ -995,16 +995,16 @@ fn instances_of<C: SynthHost>(
             }
             let fvar_ty = crate::infer::infer_type(chk, fvar)?;
             let synth_order = forall_telescope_reducing(chk, fvar_ty, false, |chk, xs, _| {
-                Ok(xs
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, x)| {
-                        chk.local_decl(**x)
-                            .is_some_and(|d| d.bi == BinderInfo::InstImplicit)
-                    })
-                    .map(|(i, _)| i as u32)
-                    .collect::<Vec<u32>>()
-                    .into())
+                let mut order = Vec::new();
+                for (i, &x) in xs.iter().enumerate() {
+                    if chk
+                        .local_decl(x)
+                        .is_some_and(|d| d.bi == BinderInfo::InstImplicit)
+                    {
+                        order.push(i as u32);
+                    }
+                }
+                Ok(order.into())
             })?;
             out.push(Instance {
                 val: InstanceVal::Local(fvar),

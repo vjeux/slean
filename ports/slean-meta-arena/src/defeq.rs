@@ -335,7 +335,7 @@ fn is_expr_def_eq_aux_go<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: Ex
 
 /// Whether `whnf_core` can do anything beyond `tick()?` and returning `Ok(e)`.
 #[inline]
-fn needs_whnf_core<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bool {
+fn needs_whnf_core<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
     match chk.st.expr(e).kind() {
         slean_term::ExprKind::BVar
         | slean_term::ExprKind::Sort
@@ -345,7 +345,7 @@ fn needs_whnf_core<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bool {
         | slean_term::ExprKind::NatLit
         | slean_term::ExprKind::StrLit
         | slean_term::ExprKind::Hole => false,
-        slean_term::ExprKind::FVar => chk.local_decl(e).is_some_and(|d| d.value.is_some()),
+        slean_term::ExprKind::FVar => chk.is_let_fvar(e),
         slean_term::ExprKind::MVar
         | slean_term::ExprKind::MData
         | slean_term::ExprKind::App
@@ -562,7 +562,7 @@ fn is_def_eq_quick<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) 
             }
             // `FVarId.isLetVar`: a `have` is not one (`LocalDecl.isLet`, `allowNondep := false`).
             let is_let = |chk: &mut Checker<'_, C>, e: ExprId| {
-                chk.local_decl(e).is_some_and(|d| d.value.is_some()) && !C::is_nondep_let(chk, e)
+                chk.is_let_fvar(e) && !C::is_nondep_let(chk, e)
             };
             if is_let(chk, t) || is_let(chk, s) {
                 return Ok(LB::Undef);

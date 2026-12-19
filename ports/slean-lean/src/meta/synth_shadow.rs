@@ -94,7 +94,7 @@ pub(crate) struct SynthState {
     /// Meta's resolution cache as the question found it, for its nested queries
     /// ([`SynthHost::lean_cache_find`]), and what it gets with the question's answer; `None` for a
     /// resolution inside another question ([`synth_pending_outside`]).
-    lean: Option<Box<LeanTiers>>,
+    pub(super) lean: Option<Box<LeanTiers>>,
     /// Whether `diagnostics` is enabled (record tried global instance declarations).
     diag: bool,
     /// Global instance names tried during this query (flushed to `Meta.recordInstance`).
@@ -1022,9 +1022,14 @@ pub(crate) fn native_main(
                     li.push((cid, fid));
                 }
                 let mut roots = vec![tid];
-                roots.extend(li.iter().map(|&(_, f)| f));
+                let lazy = state(chk).lean.is_some();
+                if !lazy {
+                    roots.extend(li.iter().map(|&(_, f)| f));
+                }
                 dec.collect_limit = None;
+                dec.lazy_fvars = lazy;
                 let collected = dec.collect(&mut chk.st, &roots);
+                dec.lazy_fvars = false;
                 if collected.is_none() {
                     return Out::Skipped;
                 }
@@ -1171,6 +1176,7 @@ pub(crate) fn native_main(
                 dec.kv_objs = std::mem::take(&mut chk.ctx.kv_objs);
                 dec.fvar_decls = std::mem::take(&mut chk.ctx.fvars);
                 dec.fvar_decls.truncate(dec.fvar_objs.len());
+                dec.collected_fvars = std::mem::take(&mut chk.ctx.collected_fvars);
             }
             reads = chk.ctx.recorded_reads.get();
             let (diag_ids, trace_evs) = if let Some(s) = chk.ctx.synth.as_mut() {
@@ -1867,9 +1873,14 @@ fn resolution_in<T>(
                         if lctx.starts_with(&base_lctx) {
                             base.iter().cloned().collect()
                         } else {
+                            let base_vec: Vec<_> = base.iter().cloned().collect();
+                            if let Some(dec) = seed.lean.as_mut().and_then(|l| l.dec.as_mut()) {
+                                super::ensure_local_insts_collected(chk, dec, &base_vec);
+                            }
                             use lean_types::lean::expr::ExprView as EV;
                             use lean_types::lean::metavar_context::LocalInstanceApi as _;
-                            base.iter()
+                            base_vec
+                                .into_iter()
                                 .filter(|li| match li.fvar().view() {
                                     EV::Fvar { fvar_id } => chk
                                         .ctx
@@ -1882,7 +1893,6 @@ fn resolution_in<T>(
                                         .is_some_and(|k| lctx.contains(&(k as u32))),
                                     _ => false,
                                 })
-                                .cloned()
                                 .collect()
                         }
                     };
@@ -1890,6 +1900,9 @@ fn resolution_in<T>(
                 }
             }
         };
+        if let Some(dec) = seed.lean.as_mut().and_then(|l| l.dec.as_mut()) {
+            super::ensure_local_insts_collected(chk, dec, &lean_insts);
+        }
         let mut local_insts = Vec::new();
         for li in lean_insts.iter() {
             let ExprView::Fvar { fvar_id } = li.fvar().view() else {
