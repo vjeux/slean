@@ -20,6 +20,7 @@ pub mod archive;
 pub mod closure;
 pub mod decls;
 pub mod decode;
+mod digits;
 pub mod encode;
 pub mod equiv;
 pub mod error;

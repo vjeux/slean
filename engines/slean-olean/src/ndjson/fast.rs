@@ -594,19 +594,6 @@ mod tests {
 /// digits each, with its newline, fits.
 const APP_WIN: usize = 96;
 
-/// Powers of ten up to an eight-digit word.
-const POW10: [u64; 9] = [
-    1,
-    10,
-    100,
-    1_000,
-    10_000,
-    100_000,
-    1_000_000,
-    10_000_000,
-    100_000_000,
-];
-
 /// [`app_line`] on a window of [`APP_WIN`] bytes.
 #[inline(always)]
 fn app_window(w: &[u8; APP_WIN]) -> Option<(u64, u64, u64, usize)> {
@@ -631,58 +618,89 @@ fn app_window(w: &[u8; APP_WIN]) -> Option<(u64, u64, u64, usize)> {
     Some((id, f, a, i + 1))
 }
 
-/// The eight bytes of `w` from `i`, the first in the low byte.
-#[inline(always)]
-fn word<const N: usize>(w: &[u8; N], i: usize) -> u64 {
-    u64::from_le_bytes(w[i..i + 8].try_into().expect("8 bytes"))
-}
-
-/// How many bytes of `x` (bytes minus `'0'`, the first in the low byte) are digits before the
-/// first that is not, at most 8 (a carry out of a non-digit byte only reaches later bytes).
-#[inline(always)]
-fn digit_count(x: u64) -> usize {
-    let t = (x.wrapping_add(0x7676_7676_7676_7676) | x) & 0x8080_8080_8080_8080;
-    (t.trailing_zeros() / 8) as usize
-}
-
-/// The number written by the digits in the high bytes of `v` (the first digit lowest), up to
-/// eight, combined pairwise with three multiplications.
-#[inline(always)]
-fn fold_digits(mut v: u64) -> u64 {
-    v = (v.wrapping_mul(10).wrapping_add(v >> 8)) & 0x00ff_00ff_00ff_00ff;
-    v = (v.wrapping_mul(100).wrapping_add(v >> 16)) & 0x0000_ffff_0000_ffff;
-    (v.wrapping_mul(10000).wrapping_add(v >> 32)) & 0x0000_0000_ffff_ffff
-}
-
 /// A JSON number of 1 to 16 digits without a leading zero at `w[*i..]` (`None` for anything
-/// else, longer numbers included: [`fast_record`] reads those), a word at a time.
+/// else, longer numbers included: [`fast_record`] reads those), sixteen bytes at a time with
+/// SSE4.1 on builds that target it ([`crate::digits`]), a word at a time otherwise.
+#[cfg(all(target_arch = "x86_64", target_feature = "sse4.1"))]
 #[inline(always)]
 fn window_num<const N: usize>(w: &[u8; N], i: &mut usize) -> Option<u64> {
-    const ZEROS: u64 = 0x3030_3030_3030_3030;
-    let x = word(w, *i) ^ ZEROS;
-    let n = digit_count(x);
-    if n < 8 {
-        if n == 0 || (n > 1 && x & 0xff == 0) {
+    let (v, n) = crate::digits::number(w, *i)?;
+    *i += n;
+    Some(v)
+}
+
+#[cfg(not(all(target_arch = "x86_64", target_feature = "sse4.1")))]
+use words::window_num;
+
+/// [`window_num`] a word at a time, on builds that do not target SSE4.1.
+#[cfg(not(all(target_arch = "x86_64", target_feature = "sse4.1")))]
+mod words {
+    /// Powers of ten up to an eight-digit word.
+    const POW10: [u64; 9] = [
+        1,
+        10,
+        100,
+        1_000,
+        10_000,
+        100_000,
+        1_000_000,
+        10_000_000,
+        100_000_000,
+    ];
+
+    /// The eight bytes of `w` from `i`, the first in the low byte.
+    #[inline(always)]
+    fn word<const N: usize>(w: &[u8; N], i: usize) -> u64 {
+        u64::from_le_bytes(w[i..i + 8].try_into().expect("8 bytes"))
+    }
+
+    /// How many bytes of `x` (bytes minus `'0'`, the first in the low byte) are digits before the
+    /// first that is not, at most 8 (a carry out of a non-digit byte only reaches later bytes).
+    #[inline(always)]
+    fn digit_count(x: u64) -> usize {
+        let t = (x.wrapping_add(0x7676_7676_7676_7676) | x) & 0x8080_8080_8080_8080;
+        (t.trailing_zeros() / 8) as usize
+    }
+
+    /// The number written by the digits in the high bytes of `v` (the first digit lowest), up to
+    /// eight, combined pairwise with three multiplications.
+    #[inline(always)]
+    fn fold_digits(mut v: u64) -> u64 {
+        v = (v.wrapping_mul(10).wrapping_add(v >> 8)) & 0x00ff_00ff_00ff_00ff;
+        v = (v.wrapping_mul(100).wrapping_add(v >> 16)) & 0x0000_ffff_0000_ffff;
+        (v.wrapping_mul(10000).wrapping_add(v >> 32)) & 0x0000_0000_ffff_ffff
+    }
+
+    /// A JSON number of 1 to 16 digits without a leading zero at `w[*i..]` (`None` for anything
+    /// else, longer numbers included: [`super::fast_record`] reads those), a word at a time.
+    #[inline(always)]
+    pub(super) fn window_num<const N: usize>(w: &[u8; N], i: &mut usize) -> Option<u64> {
+        const ZEROS: u64 = 0x3030_3030_3030_3030;
+        let x = word(w, *i) ^ ZEROS;
+        let n = digit_count(x);
+        if n < 8 {
+            if n == 0 || (n > 1 && x & 0xff == 0) {
+                return None;
+            }
+            *i += n;
+            return Some(fold_digits(x << (8 * (8 - n))));
+        }
+        if x & 0xff == 0 {
             return None;
         }
-        *i += n;
-        return Some(fold_digits(x << (8 * (8 - n))));
+        let y = word(w, *i + 8) ^ ZEROS;
+        let m = digit_count(y);
+        if m == 8 && w[*i + 16].is_ascii_digit() {
+            return None;
+        }
+        *i += 8 + m;
+        let hi = fold_digits(x);
+        Some(if m == 0 {
+            hi
+        } else {
+            hi * POW10[m] + fold_digits(y << (8 * (8 - m)))
+        })
     }
-    if x & 0xff == 0 {
-        return None;
-    }
-    let y = word(w, *i + 8) ^ ZEROS;
-    let m = digit_count(y);
-    if m == 8 && w[*i + 16].is_ascii_digit() {
-        return None;
-    }
-    *i += 8 + m;
-    let hi = fold_digits(x);
-    Some(if m == 0 {
-        hi
-    } else {
-        hi * POW10[m] + fold_digits(y << (8 * (8 - m)))
-    })
 }
 
 #[cfg(test)]

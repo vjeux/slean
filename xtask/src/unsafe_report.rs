@@ -228,7 +228,8 @@ pub(crate) const TIER1: &[&str] = &[
     "slean-leanobj",
     // The raw recording readers (entry, diff and command fingerprints).
     "slean-record",
-    // Region archives' system calls and file mappings, Windows region mapping.
+    // Region archives' system calls and file mappings, Windows region mapping, and the NDJSON
+    // reader's SSE4.1 number reads (`digits`, spec 014 FR11).
     "slean-olean",
     // The IR interpreter's and JIT's object handling and native calls, Windows unwind tables.
     "slean-ir",
