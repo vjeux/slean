@@ -40,6 +40,15 @@ pub fn running() -> bool {
     NEXT_ID.load(Ordering::Relaxed) - 1 > FREED.load(Ordering::Relaxed)
 }
 
+/// spec 044 FR9: whether the session bound to this thread is canceled ([`Session::interrupt`]).
+pub(crate) fn interrupted() -> bool {
+    CURRENT.with(|c| {
+        c.borrow()
+            .as_ref()
+            .is_some_and(|s| s.interrupted.load(Ordering::Acquire))
+    })
+}
+
 /// spec 044 OQ2: how many sessions were made and how many freed (a session's cells go with it),
 /// and how many tasks carry a session: what a long-lived process keeps of the sessions it ran.
 pub fn census() -> (u64, u64, usize) {
@@ -170,6 +179,8 @@ pub struct Session {
     /// variables absent here fall through to the process environment.
     env: Mutex<HashMap<String, Option<String>>>,
     tasks_done: std::sync::Condvar,
+    /// spec 044 FR9: whether the session is canceled ([`Session::interrupt`]).
+    interrupted: AtomicBool,
 }
 
 thread_local! {
@@ -203,6 +214,7 @@ impl Session {
             held: Mutex::new(Vec::new()),
             env: Mutex::new(HashMap::new()),
             tasks_done: std::sync::Condvar::new(),
+            interrupted: AtomicBool::new(false),
         })
     }
 
@@ -210,6 +222,12 @@ impl Session {
     /// the process cleanly (running process exit hooks) instead of unwinding through `extern "C"`.
     pub fn set_pass_through_exit(&self) {
         self.pass_through_exit.store(true, Ordering::Relaxed);
+    }
+
+    /// spec 044 FR9: cancels the session (its client went away): `IO.checkCanceled` is true from
+    /// then on in its own thread and its tasks, so that its elaboration stops at the next check.
+    pub fn interrupt(&self) {
+        self.interrupted.store(true, Ordering::Release);
     }
 
     /// spec 044 FR8: overrides environment variables for this session (seen by `IO.getEnv`,
@@ -469,6 +487,17 @@ fn cell_of_global(r: *mut lean_object) -> *mut lean_object {
 /// Whether a session is currently bound to the calling thread.
 pub(crate) fn is_bound() -> bool {
     CURRENT.with(|c| c.borrow().is_some())
+}
+
+/// spec 044 FR10: the session bound to this thread ends as `IO.Process.forceExit` ends a process,
+/// without unwinding: its exit code recorded and its tasks canceled, so that what runs it waits for
+/// none of them (a language server's worker, which forces its process's exit with its tasks still
+/// waiting for edits, returns instead in a process running sessions).
+pub fn end_current(code: i32) {
+    if let Some(s) = current() {
+        *lock(&s.exit) = Some(code);
+        s.interrupt();
+    }
 }
 
 /// spec 044 FR10: `IO.Process.exit code` in a session: notes the code and unwinds the session's
@@ -777,6 +806,18 @@ mod tests {
         assert_eq!(r, Err(Ended::Panic("in the session".into())));
         assert_eq!(bound_session_id(), 0);
         assert_eq!(s.run(bound_session_id), Ok(s.id()));
+    }
+
+    /// spec 044 FR9: a session's cancellation is its own: interrupting one session cancels its
+    /// thread, never another session's, nor a thread with no session bound.
+    #[test]
+    fn an_interrupt_cancels_only_its_session() {
+        let a = Session::new();
+        let b = Session::new();
+        a.interrupt();
+        assert_eq!(a.run(interrupted).ok(), Some(true));
+        assert_eq!(b.run(interrupted).ok(), Some(false));
+        assert!(!interrupted());
     }
 
     /// spec 010 FR19, spec 044: a session alive is running, so the C library's heap is not trimmed

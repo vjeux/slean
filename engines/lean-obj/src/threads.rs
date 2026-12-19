@@ -146,7 +146,8 @@ impl<T: Value> Persistent<T> {
 }
 
 /// A slot a persistent value is stored into once, by whichever thread comes first, and read by
-/// any thread: one atomic pointer (spec 042 FR3: the memo tables a zygote's build threads share).
+/// any thread: one atomic pointer (spec 017 FR58: the memo tables the threads building an import's
+/// closure ahead share).
 /// A store is one compare-and-swap and a read one load, where a `OnceLock<Persistent<T>>` takes
 /// twice the space and runs its `Once` (three atomics) at every store: a Mathlib import's build
 /// threads spent a fifth of their time there.

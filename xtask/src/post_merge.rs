@@ -17,7 +17,7 @@ pub const USAGE: &str =
       hours (default 4) it also runs mathlib-modules --strict. Each cycle measures lean-bench's
       PERF_ITEMS (instructions:u and peak RSS) against the previous cycle and bisects an item over
       +5% instructions or +10% peak RSS (`--no-perf` skips it). Then the default-path canary (spec 004
-      FR49, `cargo xtask canary`: the fork server on, each run watched whole), in the build's layout
+      FR49, `cargo xtask canary`: the session server on, each run watched whole), in the build's layout
       and in the release's (lib/lean/core.slean, made from the build), against its last cycles, bisecting an item over +15% wall time or +20% whole-tree Pss_Anon (`--no-canary`
       skips it). Exits 1 on new failures or
       regressions. `-j N` caps every oracle run's parallel jobs (a shared box's standing cap); `--mathlib-jobs N` caps the Mathlib pass instead, and

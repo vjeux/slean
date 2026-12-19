@@ -66,9 +66,9 @@ struct PerfArgs {
     /// Print the table without writing perf/.
     #[arg(long)]
     no_write: bool,
-    /// spec 004 FR49: measure the default path: the fork server on (no FR48 variable), each run
-    /// watched whole (wall time, the tree's CPU time and
-    /// peak `Pss_Anon`, the fork server it starts included) instead of counted with `perf stat`.
+    /// spec 004 FR49: measure the default path: the session server on (no FR48 variable), each run
+    /// watched whole (wall time, the tree's CPU time and peak `Pss_Anon`, the session server it
+    /// starts included) instead of counted with `perf stat`.
     /// Writes nothing under perf/ (its numbers are no instruction counts).
     #[arg(long)]
     default_path: bool,
@@ -92,12 +92,12 @@ fn git(args: &[&str]) -> String {
 }
 
 /// spec 004 FR48: the environment every measured `lean` gets unless the caller sets it: a `lean`
-/// that runs by itself, not the fork server's client (post-merge cycle 317, Dec 18: core/simp read
-/// 8 M instructions instead of 47 G, core/structural 8 M instead of 70 G).
-pub const MEASURED_ENV: &[(&str, &str)] = &[NO_FORK_SERVER];
+/// that runs by itself, not the session server's client (post-merge cycle 317, Dec 18: core/simp
+/// read 8 M instructions instead of 47 G, core/structural 8 M instead of 70 G).
+pub const MEASURED_ENV: &[(&str, &str)] = &[NO_SESSION_SERVER];
 
-/// spec 004 FR48: spec 042 FR4's variable for a `lean` that runs by itself.
-pub const NO_FORK_SERVER: (&str, &str) = ("SLEAN_INTERNAL_NO_FORK_SERVER", "1");
+/// spec 004 FR48: spec 044 FR23's variable for a `lean` that runs by itself.
+pub const NO_SESSION_SERVER: (&str, &str) = ("SLEAN_INTERNAL_NO_SESSION_SERVER", "1");
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let argv = std::iter::once("cargo xtask perf".to_string()).chain(args);
@@ -150,8 +150,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             })
             .collect::<Result<Vec<_>, _>>()?;
         let mut env = env;
-        // spec 004 FR48: a measured `lean` runs by itself: one the fork server serves (spec 042 FR4,
-        // the default since 45fd0fb9) retires its client's 8 M instructions whatever the work.
+        // spec 004 FR48: a measured `lean` runs by itself: one the session server serves (spec 044
+        // FR23, the default) retires its client's few million instructions whatever the work.
         for (k, v) in MEASURED_ENV.iter().filter(|_| !a.default_path) {
             if !env.iter().any(|(e, _)| e == k) {
                 env.push((k.to_string(), v.to_string()));
@@ -287,11 +287,11 @@ pub fn page(new: Option<&PerfReport>) -> Result<String, String> {
 mod tests {
     use super::*;
 
-    /// spec 004 FR48: every measured `lean` runs by itself (the fork server's client retires 8 M
-    /// instructions whatever the item's work), unless the caller sets the variable.
+    /// spec 004 FR48: every measured `lean` runs by itself (the session server's client retires a
+    /// few million instructions whatever the item's work), unless the caller sets the variable.
     #[test]
     fn measured_runs_run_lean_by_itself() {
-        assert!(MEASURED_ENV.contains(&("SLEAN_INTERNAL_NO_FORK_SERVER", "1")));
+        assert!(MEASURED_ENV.contains(&("SLEAN_INTERNAL_NO_SESSION_SERVER", "1")));
     }
 
     /// spec 004 FR44: no hostname or home path anywhere under perf/, whose results the gates

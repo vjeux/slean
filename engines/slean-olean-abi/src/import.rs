@@ -665,15 +665,14 @@ impl ConstMaps {
 }
 
 /// spec 044 FR28: the threads that build finalizeImport's maps, kept for the rest of the process
-/// once [`keep_threads`] is called (a lake worker running modules as sessions: it imports many
-/// times and never forks). Otherwise each import starts and ends threads of its own (up to 80:
-/// hashing names, scattering and filling buckets), each paying a fresh allocator heap and its
-/// sweep, and a stack whose unmapping interrupts every core the process runs on; a process that
-/// forks keeps none (a fork server refuses to fork while another thread lives).
+/// once [`keep_threads`] is called (a process running sessions, which imports many times).
+/// Otherwise each import starts and ends threads of its own (up to 80: hashing names, scattering
+/// and filling buckets), each paying a fresh allocator heap and its sweep, and a stack whose
+/// unmapping interrupts every core the process runs on: right for a `lean` that imports once.
 static KEPT: std::sync::OnceLock<rayon::ThreadPool> = std::sync::OnceLock::new();
 
 /// Keeps the threads that build imports' maps for the rest of the process ([`KEPT`]), for a
-/// process that never forks.
+/// process that imports many times.
 pub fn keep_threads() {
     KEPT.get_or_init(|| {
         rayon::ThreadPoolBuilder::new()

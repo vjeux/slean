@@ -892,9 +892,7 @@ slean-lean	env::session_base	BASES	lock	immutable	spec 044 FR17-FR21: the proces
 slean-lean	env::session_base	TICK	atomic	immutable	spec 044 FR17: the clock of the bases' recency (which one goes first past the bound), never observed by a module
 slean-lean	elab::import	FROZEN	lock	TODO	
 slean-lean	elab::import	IMPORT_BODY	thread-local	TODO	
-slean-lean	elab::import	IMPORT_HOOK	lock	TODO	
 slean-lean	elab::import	IMPORT_PROBE	once	TODO	
-slean-lean	elab::import	PRELOAD_HOOK	once	TODO	
 slean-lean	elab::info_tree::batch	BATCH_ACTIVE	atomic	TODO	
 slean-lean	elab::info_tree::batch	BATCH_ELIDE_TACTIC_BEFORE	atomic	TODO	
 slean-lean	elab::info_tree::batch	BATCH_SLIM_LEAVES	atomic	TODO	
@@ -1282,7 +1280,7 @@ slean-lean	server::server::file_worker::fast_report	OFF	lock	TODO
 slean-lean	server::server::file_worker::fast_report	STASH	lock	TODO	
 slean-lean	server::server::protocol_overview	ENTRIES	static	TODO	
 slean-lean	server::server::rpc::request_handling::derived	G_L_LEAN_SERVER_INSTINHABITEDREQUESTERROR_DEFAULT	static	immutable	global! reader of l_Lean_Server_instInhabitedRequestError_default: a builtin global its module initializer stores once, in the pristine phase
-slean-lean	server::server::watchdog	WORKER_ZYGOTE	once	TODO	
+slean-lean	server::server::watchdog	SESSION_SERVER	once	TODO	
 slean-lean	server::server_startup::go_to_insts	FROM_JSON_LOCATION_LINK	static	immutable	global! reader of l_Lean_Lsp_instFromJsonLocationLink: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	server::server_startup::go_to_insts	RPC_GET_GO_TO_LOCATION_PARAMS	static	immutable	global! reader of l_Lean_Widget_instRpcEncodableGetGoToLocationParams: a builtin global its module initializer stores once, in the pristine phase
 slean-lean	server::server_startup::go_to_insts	TO_JSON_LOCATION_LINK	static	immutable	global! reader of l_Lean_Lsp_instToJsonLocationLink: a builtin global its module initializer stores once, in the pristine phase
@@ -2480,7 +2478,6 @@ slean-olean	leantar::lgz	STATS	static	TODO
 slean-olean	leantar::ltar::unpack	WARNED	once	TODO	
 slean-olean	ndjson::read::cold	DECODER	thread-local	TODO	
 slean-olean	ndjson::read::cold::ColdProofs::new	NEXT	atomic	TODO	
-slean-olean	prevalidate	DISABLED	atomic	TODO	
 slean-olean	prevalidate	QUEUE	once	TODO	
 slean-olean	prevalidate	VALIDATOR	once	TODO	
 slean-olean	prevalidate	WALKS	atomic	TODO	
@@ -2569,7 +2566,6 @@ slean-rt-core	init	MAX_HEARTBEAT	atomic	TODO
 slean-rt-core	init	MAX_MEMORY	atomic	TODO	
 slean-rt-core	init	THREAD_FINALIZERS	thread-local	TODO	
 slean-rt-core	init	THREAD_STACK_SIZE	atomic	TODO	
-slean-rt-core	init	WAITING_MAIN_THREAD	atomic	TODO	
 slean-rt-core	init	slean_kernel_reset_heartbeat_hook	static	TODO	
 slean-rt-core	init_snapshot	EXEMPT	lock	TODO	
 slean-rt-core	init_snapshot	LOG	lock	TODO	

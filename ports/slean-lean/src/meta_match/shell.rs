@@ -777,6 +777,12 @@ pub fn return_at_the_end() {
     RETURNS.store(true, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// Whether [`shell_main`] (and the language server's file worker, spec 044 FR23) returns its exit
+/// code at its end ([`return_at_the_end`]): a process running sessions goes on after each run.
+pub fn returns_at_the_end() -> bool {
+    RETURNS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// `shellMain args opts` (`lean_shell_main`): `lean`'s main after option processing.
 #[lean_obj::lean_export(
     "_private.Lean.Shell.0.Lean.shellMain",

@@ -1,7 +1,7 @@
 //! spec 004 FR49: a run's whole process tree, as `/proc` shows it (Linux): its descendants and
-//! the process groups they lead. The fork server a `lean` starts (spec 042 FR4) leads a group of
-//! its own and outlives the `lean` that started it, so the work it serves (its zygote and the runs
-//! it forks) is found by its group, not by its parent.
+//! the process groups they lead. The session server a `lean` starts (spec 044 FR23) leads a group
+//! of its own and outlives the `lean` that started it, so the work it serves (its sessions) is
+//! found by its group, not by its parent.
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
@@ -221,7 +221,7 @@ pub fn ticks_per_second() -> f64 {
     100.0
 }
 
-/// Ends what a watched run started and left running: every fork server whose socket is in
+/// Ends what a watched run started and left running: every session server whose socket is in
 /// `runtime` (the run's own `XDG_RUNTIME_DIR/slean`) is asked to shut down, then each of
 /// `groups` gets SIGTERM and, after 5 s, SIGKILL.
 pub fn end(runtime: &Path, groups: &BTreeSet<i32>) {
@@ -270,8 +270,8 @@ mod tests {
     }
 
     /// spec 004 FR49: a run's tree holds its descendants and the groups they lead, also once
-    /// their leader's parent is gone (the fork server outlives the `lean` that started it, its
-    /// parent then the system's), and the runs those groups fork. Positive control: a process of
+    /// their leader's parent is gone (the session server outlives the `lean` that started it, its
+    /// parent then the system's), and the processes those groups start. Positive control: a process of
     /// another group that is no descendant is not in it.
     #[test]
     fn a_runs_tree_follows_the_groups_it_started() {

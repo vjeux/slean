@@ -44,6 +44,32 @@ pub const FLAG: &str = "--lake-worker";
 
 /// `lean --lake-worker`; returns the exit code.
 pub fn main() -> i32 {
+    let global = match set_up() {
+        Ok(n) => n,
+        Err(e) => {
+            eprintln!("lean {FLAG}: {e}");
+            return 1;
+        }
+    };
+    slean_base::logln!("lake-worker", "sessions: {global} global cells");
+    let (Ok(input), Ok(output)) = (
+        std::io::stdin().as_fd().try_clone_to_owned(),
+        std::io::stdout().as_fd().try_clone_to_owned(),
+    ) else {
+        return 1;
+    };
+    let mut out = std::fs::File::from(output);
+    if writeln!(out, "ready").is_err() {
+        return 1;
+    }
+    serve_sessions(&input, &mut out, at_once())
+}
+
+/// spec 044 FR1, FR23: sets up a process whose runs are sessions (a lake worker, the session
+/// server): Lean's runtime as `lean` sets it up, the builtin initialization once, then its
+/// reference cells frozen as the global cells every session copies on first use (FR2, FR3).
+/// Returns how many cells are global.
+pub(crate) fn set_up() -> Result<usize, String> {
     // spec 044 FR2: cells created from here to `freeze` are global ones
     slean_rt::session::enable();
     // spec 044 FR5, FR27: before anything is interpreted or compiled, so that compiled code reads
@@ -65,17 +91,7 @@ pub fn main() -> i32 {
     // Each run returns its exit code here instead of ending the process (`lean` ends at the end of
     // its shell without collecting its garbage).
     slean_lean::meta_match::shell::return_at_the_end();
-    if let Err(e) = slean_rt::startup::init_fork_server() {
-        eprintln!("lean {FLAG}: {e}");
-        return 1;
-    }
-    let (Ok(input), Ok(output)) = (
-        std::io::stdin().as_fd().try_clone_to_owned(),
-        std::io::stdout().as_fd().try_clone_to_owned(),
-    ) else {
-        return 1;
-    };
-    let mut out = std::fs::File::from(output);
+    slean_rt::startup::init_runtime()?;
     // spec 044 FR2: the builtin initialization done before its cells become global: the builtin
     // tables' parked entries (spec 017 FR24), which their first reader would otherwise insert into
     // one session's copy only
@@ -87,11 +103,47 @@ pub fn main() -> i32 {
         slean_rt::task::run_idle_hooks,
     ]);
     let global = slean_rt::session::freeze();
-    slean_base::logln!("lake-worker", "sessions: {global} global cells");
-    if writeln!(out, "ready").is_err() {
-        return 1;
+    slean_lean::data::util::importing_flag::enable_initializers_execution();
+    Ok(global)
+}
+
+/// spec 044: runs `f` as the session `session` on a thread of its own, then waits for the
+/// session's tasks and flushes its streams, as the end of `lean` waits for its tasks
+/// (`lean_finalize_task_manager`); the session's `[init]` values go with it once no task of it is
+/// left (OQ2). A session that ended its process (`IO.Process.exit`, a panic, or
+/// `session::end_current` for a forced exit) ends its tasks as the process would (FR9, FR10): they
+/// are canceled and given a moment, not waited for (a language server's worker forces its exit on
+/// `exit` with its tasks still waiting for edits). `Err` when its thread could not run.
+pub(crate) fn run_session<R: Send + 'static>(
+    session: &std::sync::Arc<slean_rt::session::Session>,
+    f: impl FnOnce() -> R + Send + 'static,
+) -> Result<Result<R, slean_rt::session::Ended>, String> {
+    let s = session.clone();
+    let ended = slean_rt::init::spawn_lean_thread(Some("session"), move || {
+        let ended = s.run(f);
+        let wait = if ended.is_err() || s.exit_code().is_some() {
+            s.interrupt();
+            std::time::Duration::from_secs(2)
+        } else {
+            std::time::Duration::from_secs(600)
+        };
+        if !s.wait_tasks(wait) {
+            slean_base::logln!(
+                "lake-worker",
+                "a session's tasks outlived it by {} s",
+                wait.as_secs()
+            );
+        }
+        s.flush_streams();
+        ended
+    })
+    .map_err(|e| format!("the session's thread: {e}"))?
+    .join()
+    .map_err(|_| "the session's thread died".to_string())?;
+    if session.wait_tasks(std::time::Duration::ZERO) {
+        slean_ir::interp::forget_session(session.id());
     }
-    serve_sessions(&input, &mut out, at_once())
+    Ok(ended)
 }
 
 /// spec 044: the requests, each run as a session of this process (no fork), up to `at_once` of them
@@ -105,7 +157,6 @@ fn serve_sessions(input: &std::os::fd::OwnedFd, out: &mut std::fs::File, at_once
     let (Ok(input), Ok(out)) = (input.try_clone(), out.try_clone()) else {
         return 1;
     };
-    slean_lean::data::util::importing_flag::enable_initializers_execution();
     let out = Arc::new(Mutex::new(out));
     let running = Arc::new((Mutex::new(0usize), Condvar::new()));
     let retiring = Arc::new(AtomicBool::new(false));
@@ -262,7 +313,6 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
             .and_then(|fd| session.capture(i, fd))
             .map_err(|e| format!("the session's streams: {e}"))?;
     }
-    let s = session.clone();
     // spec 044 FR26: a `prepare` request's import is kept as a pinned base, for the module Lake
     // sends here next
     let prepare = req.get("prepare").and_then(Json::as_bool) == Some(true);
@@ -271,36 +321,20 @@ fn serve_session(req: &Json) -> Result<Ran, String> {
         .then(|| req.get("stub"))
         .flatten()
         .and_then(prepare_stub);
-    let run = slean_rt::init::spawn_lean_thread(Some("session"), move || {
-        let ended = s.run(|| {
-            if has_search_path_env && let Err(e) = slean_rt::startup::init_session_search_path() {
-                eprintln!("error: {e}");
-                return (1, None);
-            }
-            if prepare {
-                slean_lean::env::session_base::pin_imports();
-                if let Some((module, imports)) = stub {
-                    slean_lean::env::session_base::set_prepare_stub(module, imports);
-                }
-            }
-            let code = slean_rt::startup::run_shell(&argv);
-            (code, slean_lean::env::session_base::pinned_modules())
-        });
-        // as the end of `lean` waits for its tasks (`lean_finalize_task_manager`)
-        if !s.wait_tasks(std::time::Duration::from_secs(600)) {
-            slean_base::logln!("lake-worker", "a session's tasks outlived it by 600 s");
+    let run = run_session(&session, move || {
+        if has_search_path_env && let Err(e) = slean_rt::startup::init_session_search_path() {
+            eprintln!("error: {e}");
+            return (1, None);
         }
-        s.flush_streams();
-        ended
-    })
-    .map_err(|e| format!("the session's thread: {e}"))?
-    .join()
-    .map_err(|_| "the session's thread died".to_string())?;
-    // spec 044 OQ2: the session's `[init]` values go with it, once no task of it is left to read
-    // them
-    if session.wait_tasks(std::time::Duration::ZERO) {
-        slean_ir::interp::forget_session(session.id());
-    }
+        if prepare {
+            slean_lean::env::session_base::pin_imports();
+            if let Some((module, imports)) = stub {
+                slean_lean::env::session_base::set_prepare_stub(module, imports);
+            }
+        }
+        let code = slean_rt::startup::run_shell(&argv);
+        (code, slean_lean::env::session_base::pinned_modules())
+    })?;
     drop(session);
     let (exit, base) = match run {
         Ok((code, base)) => (code, base),
@@ -411,7 +445,7 @@ pub fn prepare_in_process_sessions() {
 /// spec 044 DEC-8: initializes Lean's runtime, full builtin packages, and `run_shell` state during
 /// `lake`'s pristine phase.
 pub fn init_in_process_lean() {
-    if let Err(e) = slean_rt::startup::init_fork_server() {
+    if let Err(e) = slean_rt::startup::init_runtime() {
         eprintln!("lake: in-process init failed: {e}");
     }
 }

@@ -222,7 +222,7 @@ fn a_package_pack_is_opened_once_per_file() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// spec 017 FR54, spec 042 FR3: the parts a process built from a package pack are found again
+/// spec 017 FR54, FR58: the parts a process built from a package pack are found again
 /// through any link of it: Lake's `--setup` names each package's link of a CDN install's one pack,
 /// where the import's walk found the module through the first search-path directory holding it
 /// (kept by path, every part `lake build` read was built again: 18 s of a 24 s file importing
@@ -289,22 +289,6 @@ fn a_pack_held_module_s_ir_declarations_are_built_when_read() {
     let built = slean_lean::env::pack_read::deferred_entries(&markers[0]).expect("built");
     assert!(!built.is_empty());
     let _ = std::fs::remove_dir_all(&dir);
-}
-
-/// spec 017 FR59: an import's own build of its closure ahead (FR58, `preload_imports`, which is
-/// `Preload::build_here`) leaves the process's IR declarations deferred (as
-/// `a_pack_held_module_s_ir_declarations_are_built_when_read` reads them): only a process that
-/// builds parts for the runs it forks (spec 042 FR3, `Preload::build`) builds them with the parts.
-/// (Every import of more than 512 modules made its process build them all: a copy of its
-/// closure's in every Lake worker.)
-#[test]
-fn an_import_s_build_ahead_leaves_the_ir_declarations_deferred() {
-    let built = slean_lean::env::pack_read::Preload::default().build_here();
-    assert!(matches!(built, Ok(0)), "nothing to build");
-    assert!(
-        !slean_lean::env::pack_read::builds_ahead(),
-        "an import builds no IR declarations ahead"
-    );
 }
 
 /// spec 017 FR46: the REPL's `.slean` pickle (`pickleTo` a path not ending in `.olean`) is a module

@@ -2,8 +2,7 @@
 //! module as one `.slean` file holding exactly what it writes as `.olean` files, `SLEAN_PACK=0`
 //! keeps the `.olean` files, and `leanchecker` finds and replays a module held in its own `.slean`
 //! or in a directory's package pack; `kcheck --olean --pack` checks a self-contained package pack and
-//! refuses one that is not (spec 017 FR55); the fork server's zygote builds a package pack's
-//! modules ahead (spec 042 FR3).
+//! refuses one that is not (spec 017 FR55); runs served by the session server (spec 044 FR23).
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -51,21 +50,21 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let dir = std::env::temp_dir().join(format!("slean-format-check-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let result = check(&lean, &dir).and_then(|()| fork_server_cap(&lean, &dir));
+    let result = check(&lean, &dir).and_then(|()| session_server_cap(&lean, &dir));
     let _ = std::fs::remove_dir_all(&dir);
     result
 }
 
-/// spec 042 FR4: runs of ten environments in one runtime directory keep at most two fork servers
-/// live (`fork_server::MAX_SERVERS`): the first two start one each, the others (every server used
-/// within the last minute) run by themselves; each run answers. The servers are asked to end
-/// afterwards.
+/// spec 044 FR23: runs of ten environments in one runtime directory keep at most two session
+/// servers live (`session_server::MAX_SERVERS`): the first two start one each, the others (every
+/// server used within the last minute) run by themselves; each run answers. The servers are asked
+/// to end afterwards.
 #[cfg(target_os = "linux")]
-fn fork_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
-    let runtime = std::env::temp_dir().join(format!("slean-fsc-{}", std::process::id()));
+fn session_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
+    let runtime = std::env::temp_dir().join(format!("slean-ssc-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&runtime);
     std::fs::create_dir_all(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
-    let work = dir.join("fork-server-cap");
+    let work = dir.join("session-server-cap");
     std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
     std::fs::write(work.join("C.lean"), "#eval 20 + 22\n").map_err(|e| e.to_string())?;
     let servers = runtime.join("slean");
@@ -76,8 +75,8 @@ fn fork_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
             .arg("C.lean")
             .current_dir(&work)
             .env("XDG_RUNTIME_DIR", &runtime)
-            .env("FORK_SERVER_CAP_CHECK", i.to_string())
-            .env_remove("SLEAN_INTERNAL_NO_FORK_SERVER")
+            .env("SESSION_SERVER_CAP_CHECK", i.to_string())
+            .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
             .env_remove("SLEAN_TUNE")
             .output()
             .map_err(|e| format!("{}: {e}", lean.display()))?;
@@ -85,7 +84,7 @@ fn fork_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
         let n = live().len();
         if !o.status.success() || !out.contains("42") {
             result = Err(format!(
-                "fork server cap: run {i}: {}\n{out}{}",
+                "session server cap: run {i}: {}\n{out}{}",
                 o.status,
                 String::from_utf8_lossy(&o.stderr)
             ));
@@ -93,105 +92,26 @@ fn fork_server_cap(lean: &Path, dir: &Path) -> Result<(), String> {
         }
         if n != (i + 1).min(2) {
             result = Err(format!(
-                "fork server cap: {n} servers live after the runs of {} environments",
+                "session server cap: {n} servers live after the runs of {} environments",
                 i + 1
             ));
             break;
         }
     }
-    // spec 042 FR4: at most 4 import parents a server: two runs each of six headers, in the second
-    // environment (whose server is live: the later ones' runs ran by themselves at the cap), each
-    // header's second run forking its import parent.
-    let headers = [
-        "Init.Data.List.Basic",
-        "Init.Data.Array.Basic",
-        "Init.Data.String.Basic",
-        "Init.Data.Nat.Basic",
-        "Init.Data.Option.Basic",
-        "Init.Data.Fin.Basic",
-    ];
-    for (k, h) in headers.iter().enumerate() {
-        if result.is_err() {
-            break;
-        }
-        std::fs::write(
-            work.join(format!("P{k}.lean")),
-            format!("import {h}\n#eval 20 + 22\n"),
-        )
-        .map_err(|e| e.to_string())?;
-        for _ in 0..2 {
-            let o = Command::new(lean)
-                .arg(format!("P{k}.lean"))
-                .current_dir(&work)
-                .env("XDG_RUNTIME_DIR", &runtime)
-                .env("FORK_SERVER_CAP_CHECK", "1")
-                .env_remove("SLEAN_INTERNAL_NO_FORK_SERVER")
-                .env_remove("SLEAN_TUNE")
-                .output()
-                .map_err(|e| format!("{}: {e}", lean.display()))?;
-            if !o.status.success() || !String::from_utf8_lossy(&o.stdout).contains("42") {
-                result = Err(format!(
-                    "import parent cap: P{k}.lean: {}\n{}",
-                    o.status,
-                    String::from_utf8_lossy(&o.stderr)
-                ));
-                break;
-            }
-        }
-    }
-    let parents = std::fs::read_dir(&servers)
-        .map(|rd| {
-            rd.flatten()
-                .filter(|e| {
-                    let n = e.file_name().to_string_lossy().into_owned();
-                    n.strip_prefix("fork-")
-                        .and_then(|n| n.strip_suffix(".sock"))
-                        .and_then(|n| n.split_once('-'))
-                        .is_some_and(|(h, i)| h.len() == 16 && i.parse::<u32>().is_ok())
-                        && std::os::unix::net::UnixStream::connect(e.path()).is_ok()
-                })
-                .count()
-        })
-        .unwrap_or(0);
-    if result.is_ok() && parents != 4 {
-        result = Err(format!(
-            "import parent cap: {parents} import parents live after two runs each of six headers"
-        ));
-    }
-    // A header's first run was forked by a replica of the pristine zygote, which forks none.
-    let replicas = std::fs::read_dir(&servers)
-        .map(|rd| {
-            rd.flatten()
-                .filter(|e| {
-                    let n = e.file_name().to_string_lossy().into_owned();
-                    n.strip_prefix("fork-")
-                        .and_then(|n| n.strip_suffix(".sock"))
-                        .and_then(|n| n.split_once("-r"))
-                        .is_some_and(|(h, _)| h.len() == 16)
-                        && std::os::unix::net::UnixStream::connect(e.path()).is_ok()
-                })
-                .count()
-        })
-        .unwrap_or(0);
-    if result.is_ok() && replicas == 0 {
-        result =
-            Err("replicas: no replica of the pristine zygote forked a header's first run".into());
-    }
     shut_down(&servers);
     let _ = std::fs::remove_dir_all(&runtime);
     result?;
-    println!(
-        "ok: runs of 10 environments kept 2 fork servers live, every run answered; 6 headers kept 4 import parents, their first runs forked by replicas"
-    );
+    println!("ok: runs of 10 environments kept 2 session servers live, every run answered");
     Ok(())
 }
 
 #[cfg(not(target_os = "linux"))]
-fn fork_server_cap(_lean: &Path, _dir: &Path) -> Result<(), String> {
+fn session_server_cap(_lean: &Path, _dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The fork servers of a runtime directory's `slean/` that answer (`fork-<16 hex digits>.sock`).
+/// The session servers of a runtime directory's `slean/` that answer
+/// (`session-<16 hex digits>.sock`).
 #[cfg(target_os = "linux")]
 fn live_servers(servers: &Path) -> Vec<PathBuf> {
     std::fs::read_dir(servers)
@@ -201,7 +121,7 @@ fn live_servers(servers: &Path) -> Vec<PathBuf> {
                 .filter(|p| {
                     p.file_name()
                         .and_then(|n| n.to_str())
-                        .and_then(|n| n.strip_prefix("fork-"))
+                        .and_then(|n| n.strip_prefix("session-"))
                         .and_then(|n| n.strip_suffix(".sock"))
                         .is_some_and(|h| h.len() == 16)
                         && std::os::unix::net::UnixStream::connect(p).is_ok()
@@ -211,7 +131,7 @@ fn live_servers(servers: &Path) -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
-/// Asks each live fork server of `servers` to end, and waits for its answer.
+/// Asks each live session server of `servers` to end, and waits for its answer.
 #[cfg(target_os = "linux")]
 fn shut_down(servers: &Path) {
     use std::io::{BufRead, Write};
@@ -287,79 +207,79 @@ fn pack_kernel_check(lean: &Path, dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// spec 042 FR3: before it forks the worker of a file whose imports a package pack holds, the
-/// fork server's zygote builds those modules ahead (`SLEAN_LOG=zygote`: "preloaded N modules of
-/// FILE"), so that the worker reads them instead of building them; the run answers. In a runtime
-/// directory of its own, whose servers are asked to end afterwards.
+/// spec 044 FR23, spec 017 FR54: a file whose imports a package pack holds runs as a session of
+/// the session server, twice: the second run reads the parts the server built for the first one
+/// (kept for the process's later imports) and answers the same. In a runtime directory of its
+/// own, whose servers are asked to end afterwards.
 #[cfg(target_os = "linux")]
-fn zygote_builds_ahead(lean: &Path, dir: &Path) -> Result<(), String> {
-    let runtime = std::env::temp_dir().join(format!("slean-fsz-{}", std::process::id()));
+fn served_package_imports(lean: &Path, dir: &Path) -> Result<(), String> {
+    let runtime = std::env::temp_dir().join(format!("slean-ssp-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&runtime);
     std::fs::create_dir_all(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
-    let user = dir.join("pkg-zygote");
+    let user = dir.join("pkg-served");
     std::fs::create_dir_all(&user).map_err(|e| e.to_string())?;
     std::fs::write(
         user.join("Ahead.lean"),
         "import M\nimport P\n#eval answer + double 2\n",
     )
     .map_err(|e| e.to_string())?;
-    let log = dir.join("zygote.log");
-    let o = Command::new(lean)
-        .arg("Ahead.lean")
-        .current_dir(&user)
-        .env("LEAN_PATH", dir.join("pkg"))
-        .env("XDG_RUNTIME_DIR", &runtime)
-        .env("SLEAN_LOG", format!("zygote={}", log.display()))
-        .env_remove("SLEAN_INTERNAL_NO_FORK_SERVER")
-        .env_remove("SLEAN_PACK")
-        .env_remove("SLEAN_TUNE")
-        .output()
-        .map_err(|e| format!("{}: {e}", lean.display()));
+    let log = dir.join("session-server.log");
+    let mut result = Ok(());
+    for run in 0..2 {
+        let o = Command::new(lean)
+            .arg("Ahead.lean")
+            .current_dir(&user)
+            .env("LEAN_PATH", dir.join("pkg"))
+            .env("XDG_RUNTIME_DIR", &runtime)
+            .env("SLEAN_LOG", format!("session-server={}", log.display()))
+            .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
+            .env_remove("SLEAN_PACK")
+            .env_remove("SLEAN_TUNE")
+            .output()
+            .map_err(|e| format!("{}: {e}", lean.display()))?;
+        if !o.status.success() || !String::from_utf8_lossy(&o.stdout).contains("46") {
+            result = Err(format!(
+                "a served run importing a package pack's modules (run {}): {}\n{}{}",
+                run + 1,
+                o.status,
+                String::from_utf8_lossy(&o.stdout),
+                String::from_utf8_lossy(&o.stderr)
+            ));
+            break;
+        }
+    }
+    let logged = std::fs::read_to_string(&log).unwrap_or_default();
     shut_down(&runtime.join("slean"));
     let _ = std::fs::remove_dir_all(&runtime);
-    let o = o?;
-    let logged = std::fs::read_to_string(&log).unwrap_or_default();
-    let preloaded = logged.lines().find_map(|l| {
-        let rest = l.split("preloaded ").nth(1)?;
-        let (n, file) = rest.split_once(" modules of ")?;
-        file.contains("Ahead.lean")
-            .then(|| n.parse::<usize>().ok())
-            .flatten()
-    });
-    if !o.status.success()
-        || !String::from_utf8_lossy(&o.stdout).contains("46")
-        || preloaded.is_none_or(|n| n < 2)
-    {
+    result?;
+    if logged.matches("the server used").count() < 2 {
         return Err(format!(
-            "the zygote's build-ahead of a package pack's modules: {}\n{}{}\nlog:\n{logged}",
-            o.status,
-            String::from_utf8_lossy(&o.stdout),
-            String::from_utf8_lossy(&o.stderr)
+            "a served run importing a package pack's modules: the session server served {} of 2 runs\nlog:\n{logged}",
+            logged.matches("the server used").count()
         ));
     }
     println!(
-        "ok: the fork server's zygote built {} modules of pkg/Pkg.slean ahead before forking the worker of a file importing M and P",
-        preloaded.unwrap_or(0)
+        "ok: two runs importing M and P from pkg/Pkg.slean were sessions of one session server"
     );
     Ok(())
 }
 
 #[cfg(not(target_os = "linux"))]
-fn zygote_builds_ahead(_lean: &Path, _dir: &Path) -> Result<(), String> {
+fn served_package_imports(_lean: &Path, _dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// spec 042 FR4: a run forked from the fork server has what `lean` sets up before its shell: each
-/// declaration it adds is submitted to the kernel's speculative checks (spec 014 FR41;
+/// spec 044 FR23: a run served by the session server has what `lean` sets up before its shell:
+/// each declaration it adds is submitted to the kernel's speculative checks (spec 014 FR41;
 /// `SLEAN_LOG=par-kernel` logs how each real check used its speculation, never "not submitted"),
-/// where the zygote's runs once checked every declaration one after another. In a runtime
+/// where a server process once checked every declaration one after another. In a runtime
 /// directory of its own, whose servers are asked to end afterwards.
 #[cfg(target_os = "linux")]
-fn fork_server_runs_speculate(lean: &Path, dir: &Path) -> Result<(), String> {
-    let runtime = std::env::temp_dir().join(format!("slean-fss-{}", std::process::id()));
+fn session_server_runs_speculate(lean: &Path, dir: &Path) -> Result<(), String> {
+    let runtime = std::env::temp_dir().join(format!("slean-sss-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&runtime);
     std::fs::create_dir_all(&runtime).map_err(|e| format!("{}: {e}", runtime.display()))?;
-    let work = dir.join("fork-server-spec");
+    let work = dir.join("session-server-spec");
     std::fs::create_dir_all(&work).map_err(|e| e.to_string())?;
     let theorems: String = (0..8)
         .map(|i| format!("theorem t{i} : {i} + {i} = {} := rfl\n", 2 * i))
@@ -371,8 +291,11 @@ fn fork_server_runs_speculate(lean: &Path, dir: &Path) -> Result<(), String> {
         .arg("S.lean")
         .current_dir(&work)
         .env("XDG_RUNTIME_DIR", &runtime)
-        .env("SLEAN_LOG", format!("zygote,par-kernel={}", log.display()))
-        .env_remove("SLEAN_INTERNAL_NO_FORK_SERVER")
+        .env(
+            "SLEAN_LOG",
+            format!("session-server,par-kernel={}", log.display()),
+        )
+        .env_remove("SLEAN_INTERNAL_NO_SESSION_SERVER")
         .env_remove("SLEAN_TUNE")
         .output()
         .map_err(|e| format!("{}: {e}", lean.display()));
@@ -384,37 +307,24 @@ fn fork_server_runs_speculate(lean: &Path, dir: &Path) -> Result<(), String> {
     let checks = logged.lines().count();
     if !o.status.success()
         || !String::from_utf8_lossy(&o.stdout).contains("42")
-        || !err.contains("worker used")
+        || !err.contains("the server used")
         || checks < 8
         || logged.contains("not submitted")
     {
         return Err(format!(
-            "speculative checks in a fork server's run: {}\n{}{err}\npar-kernel log:\n{logged}",
+            "speculative checks in a session server's run: {}\n{}{err}\npar-kernel log:\n{logged}",
             o.status,
             String::from_utf8_lossy(&o.stdout)
         ));
     }
-    // Its worker's instructions:u, where the machine counts them (no counter: none reported).
-    let instructions = err
-        .lines()
-        .find(|l| l.contains("worker used"))
-        .and_then(|l| l.strip_suffix(" instructions:u"))
-        .map(|l| l.rsplit(", ").next().and_then(|n| n.parse::<u64>().ok()));
-    if instructions.is_some_and(|n| n.is_none_or(|n| n == 0)) {
-        return Err(format!("a fork server run's instructions:u: {err}"));
-    }
     println!(
-        "ok: a run forked from the fork server submitted each of its declarations to the speculative checks ({checks} checks; {})",
-        match instructions.flatten() {
-            Some(n) => format!("its worker ran {n} instructions:u"),
-            None => "this machine counts no instructions".to_string(),
-        }
+        "ok: a run served by the session server submitted each of its declarations to the speculative checks ({checks} checks)"
     );
     Ok(())
 }
 
 #[cfg(not(target_os = "linux"))]
-fn fork_server_runs_speculate(_lean: &Path, _dir: &Path) -> Result<(), String> {
+fn session_server_runs_speculate(_lean: &Path, _dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
@@ -569,8 +479,8 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
     // search-path directory: a file importing a module reads it from there.
     package_import(lean, dir)?;
     pack_kernel_check(lean, dir)?;
-    zygote_builds_ahead(lean, dir)?;
-    fork_server_runs_speculate(lean, dir)?;
+    served_package_imports(lean, dir)?;
+    session_server_runs_speculate(lean, dir)?;
     compiled_read(lean, dir)?;
     Ok(())
 }

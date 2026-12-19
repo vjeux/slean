@@ -2079,12 +2079,12 @@ struct Bar {
 }
 
 /// The bars of the runs of `import Lean` (spec 017 DEC-7, `import_runs`), the Lean core one package
-/// pack (spec 035 FR8). By itself (no fork server), an import of the core pack builds the whole
+/// pack (spec 035 FR8). By itself (no session server), an import of the core pack builds the whole
 /// closure's environment, on eight threads (spec 017 FR58): 6.8-7.3 s user (1.2-1.3 s wall) and
 /// 3.2 GB at its peak on Linux x86_64 (176 threads; perf-db, Dec 18, v4.36.0-slean.1.6.0's
 /// candidate); the first run of a release (its cold bar) pays the same, its core unpacked by the
-/// bootstrapper. Served by the fork server (Linux and macOS), it is the forked worker's: 0.003-0.009
-/// s user and 0.03-0.04 s wall (the client 28 MB). The 1.5.0 release's image hit, which a core
+/// bootstrapper. Served by the session server (Linux), it is a session's import of the parts the
+/// server built for its first run (spec 044 FR23). The 1.5.0 release's image hit, which a core
 /// pack has no use for, was 0.07 s and 433 MB on macOS; no release does worse than its bars.
 const COLD_IMPORT_BAR: Bar = Bar {
     user_s: 70.0,
@@ -2199,23 +2199,24 @@ fn machine() -> String {
     format!("{model}, {threads} threads")
 }
 
-/// The variable that makes a `lean` run by itself what it would ask the fork server for
-/// (slean-driver's `fork_server::OFF`): a platform without the server's path (spec 042 FR4).
-const FORK_SERVER_OFF: &str = "SLEAN_INTERNAL_NO_FORK_SERVER";
+/// The variable that makes a `lean` run by itself what it would ask the session server for
+/// (slean-driver's `session_server::OFF`): a platform without the server's path (spec 044 FR23).
+const SERVER_OFF: &str = "SLEAN_INTERNAL_NO_SESSION_SERVER";
 
-/// What a `lean` that the fork server served logs (`SLEAN_LOG=zygote`): `worker used <user> s
-/// user, <system> s system, peak <kb> KB`, the usage of the process forked for its run.
-const WORKER_USED: &str = "worker used ";
+/// What a `lean` that the session server served logs (`SLEAN_LOG=session-server`): `the server
+/// used <user> s user, <system> s system while the run ran, peak <kb> KB`, the server's usage over
+/// the run's session.
+const SERVER_USED: &str = "the server used ";
 
-/// spec 035 FR8, spec 042 FR4, spec 017 DEC-7: the runs of `import Lean` a release's smoke bars,
+/// spec 035 FR8, spec 044 FR23, spec 017 DEC-7: the runs of `import Lean` a release's smoke bars,
 /// its Lean core one package pack, with a cache of their own (`cache_env`: a HOME, and on Windows a
-/// LOCALAPPDATA, of their own), on every platform: two by themselves (`FORK_SERVER_OFF`: Windows'
-/// only path, and any `lean` no server serves), the first under the cold bar, on Unix
-/// (`unix`) under a shell's open-file limit (256, launchd's default on macOS: a fill once kept a
-/// file open per module and failed with "Too many open files", olean/db, Dec 14), the second under
-/// the by-itself bar; with a fork server (`served`: Linux's, on by default there), two more through
-/// it, each expecting its worker's usage (`SLEAN_LOG=zygote`): the first starts the server, the
-/// second is served, under the warm bar, its worker's user time counted. `lean` is the
+/// LOCALAPPDATA, of their own), on every platform: two by themselves (`SERVER_OFF`: the only path
+/// off Linux, and any `lean` no server serves), the first under the cold bar, on Unix (`unix`)
+/// under a shell's open-file limit (256, launchd's default on macOS: a fill once kept a file open
+/// per module and failed with "Too many open files", olean/db, Dec 14), the second under the
+/// by-itself bar; with a session server (`served`: Linux's, on by default there), two more through
+/// it, each expecting the server's usage (`SLEAN_LOG=session-server`): the first starts the
+/// server, the second is served, under the warm bar, the server's user time counted. `lean` is the
 /// toolchain's, `lean_path` its path for the shell.
 fn import_runs<'a>(
     unix: bool,
@@ -2256,7 +2257,7 @@ fn import_runs<'a>(
             cold_args,
             elab,
             vec![],
-            with(FORK_SERVER_OFF, "1"),
+            with(SERVER_OFF, "1"),
             cold_bar,
         ),
         (
@@ -2265,39 +2266,40 @@ fn import_runs<'a>(
             vec!["ImportLean.lean"],
             elab,
             vec![],
-            with(FORK_SERVER_OFF, "1"),
+            with(SERVER_OFF, "1"),
             by_itself_bar,
         ),
     ];
     if served {
         runs.push((
-            "lean ImportLean.lean (starting its fork server)",
+            "lean ImportLean.lean (starting its session server)",
             lean.clone(),
             vec!["ImportLean.lean"],
             elab,
-            vec![WORKER_USED.into()],
-            with("SLEAN_LOG", "zygote"),
+            vec![SERVER_USED.into()],
+            with("SLEAN_LOG", "session-server"),
             None,
         ));
         runs.push((
-            "lean ImportLean.lean (served by its fork server)",
+            "lean ImportLean.lean (served by its session server)",
             lean,
             vec!["ImportLean.lean"],
             elab,
-            vec![WORKER_USED.into()],
-            with("SLEAN_LOG", "zygote"),
+            vec![SERVER_USED.into()],
+            with("SLEAN_LOG", "session-server"),
             warm_bar,
         ));
     }
     runs
 }
 
-/// spec 042 FR4: the user time of the process the fork server forked for a run, from what its
-/// `lean` logged (`SLEAN_LOG=zygote`'s `worker used <user> s user, ...`); 0 when it logged none.
-fn worker_user_s(stderr: &str) -> f64 {
+/// spec 044 FR23: the session server's user time over a run's session, from what its `lean`
+/// logged (`SLEAN_LOG=session-server`'s `the server used <user> s user, ...`); 0 when it logged
+/// none.
+fn server_user_s(stderr: &str) -> f64 {
     stderr
         .lines()
-        .filter_map(|l| l.split(WORKER_USED).nth(1))
+        .filter_map(|l| l.split(SERVER_USED).nth(1))
         .filter_map(|r| r.split(' ').next()?.parse::<f64>().ok())
         .sum()
 }
@@ -2641,8 +2643,8 @@ fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
                     "smoke `{label}`: {st}, missing {missing:?}\nstdout:\n{stdout}\nstderr:\n{stderr}"
                 ));
             }
-            // spec 042 FR4: a served run's user time is its forked worker's too.
-            let user_s = user_s + worker_user_s(&stderr);
+            // spec 044 FR23: a served run's user time is its session's in the server too.
+            let user_s = user_s + server_user_s(&stderr);
             let secs = t0.elapsed().as_secs_f64();
             out.push(match bar {
                 None => format!("ok: {label} ({secs:.1} s)"),
@@ -4062,11 +4064,11 @@ mod tests {
         assert!(BY_ITSELF_IMPORT_BAR.user_s > WARM_IMPORT_BAR.user_s);
     }
 
-    /// spec 035 FR8, spec 042 FR4, spec 017 DEC-7: `release verify` runs `import Lean` of the core
+    /// spec 035 FR8, spec 044 FR23, spec 017 DEC-7: `release verify` runs `import Lean` of the core
     /// pack twice by itself on every platform, Windows included (the cold bar, then the by-itself
-    /// bar: the import's whole cost with no fork server), and, with a fork server, twice more
-    /// through it (starting it, then served under the warm bar), each served run expecting its
-    /// worker's usage; all with the same cache of their own. No run expects an import image's event
+    /// bar: the import's whole cost with no session server), and, with a session server, twice
+    /// more through it (starting it, then served under the warm bar), each served run expecting
+    /// the server's usage; all with the same cache of their own. No run expects an import image's event
     /// (a core pack has no image: v4.36.0-slean.1.6.0's first dry run waited for one, Dec 18).
     #[test]
     fn every_platform_bars_its_imports_of_the_core_pack() {
@@ -4095,19 +4097,19 @@ mod tests {
                 })
                 .collect();
             let mut want = vec![
-                (vec![], Some(70.0), vec![(FORK_SERVER_OFF, "1")]),
-                (vec![], Some(16.0), vec![(FORK_SERVER_OFF, "1")]),
+                (vec![], Some(70.0), vec![(SERVER_OFF, "1")]),
+                (vec![], Some(16.0), vec![(SERVER_OFF, "1")]),
             ];
             if served {
                 want.push((
-                    vec![WORKER_USED.to_string()],
+                    vec![SERVER_USED.to_string()],
                     None,
-                    vec![("SLEAN_LOG", "zygote")],
+                    vec![("SLEAN_LOG", "session-server")],
                 ));
                 want.push((
-                    vec![WORKER_USED.to_string()],
-                    Some(1.0),
-                    vec![("SLEAN_LOG", "zygote")],
+                    vec![SERVER_USED.to_string()],
+                    Some(WARM_IMPORT_BAR.user_s),
+                    vec![("SLEAN_LOG", "session-server")],
                 ));
             }
             assert_eq!(got, want, "unix: {unix}, served: {served}");
@@ -4117,13 +4119,13 @@ mod tests {
         }
     }
 
-    /// spec 042 FR4: a served run's user time adds its forked worker's, as its `lean` logged it;
-    /// a run that logged none adds nothing.
+    /// spec 044 FR23: a served run's user time adds the server's over its session, as its `lean`
+    /// logged it; a run that logged none adds nothing.
     #[test]
-    fn a_served_run_counts_its_worker_s_user_time() {
-        let log = "slean: something\nworker used 0.207 s user, 0.176 s system, peak 2328400 KB\n";
-        assert!((worker_user_s(log) - 0.207).abs() < 1e-9);
-        assert_eq!(worker_user_s("miss ad7f 364306\n"), 0.0);
+    fn a_served_run_counts_the_server_s_user_time() {
+        let log = "slean: something\nthe server used 0.207 s user, 0.176 s system while the run ran, peak 2328400 KB\n";
+        assert!((server_user_s(log) - 0.207).abs() < 1e-9);
+        assert_eq!(server_user_s("miss ad7f 364306\n"), 0.0);
     }
 
     /// spec 035 FR5: a smoke failure is followed by the steps that passed before it, with their

@@ -53,9 +53,9 @@ pub fn lean_main_with(args: &[OsString]) -> Option<i32> {
 /// What every path that runs Lean code does first: references the ports' entry points, which keeps
 /// each crate's code (and its Rust-to-Rust slot entries, spec 016) in the link, and installs what
 /// they ask of the process: the IR engine's setup (spec 004 FR36), the kernel's speculative checks
-/// and its heartbeat reset (spec 014 FR41). Installs only, no thread: a fork server's zygote and
-/// Lake's worker call it before they fork their runs (spec 042 FR4, spec 031 FR66), which inherit
-/// it, as `lean` calls it before its shell.
+/// and its heartbeat reset (spec 014 FR41). Installs only, no thread: a process running sessions (a
+/// lake worker, the session server: spec 044) calls it once for all its runs, as `lean` calls it
+/// before its shell.
 pub fn set_up() {
     std::hint::black_box(interpreter_entry_points());
     std::hint::black_box(compacted_region_entry_points());
@@ -63,7 +63,7 @@ pub fn set_up() {
     std::hint::black_box(kernel_entry_points());
 }
 
-/// [`set_up`] for a process that runs Lean's shell (`lean`, a fork server's runs, Lake's worker's):
+/// [`set_up`] for a process that runs Lean's shell (`lean`, a process running sessions):
 /// also the shell's thread catching what Lean's C++ throws (an LLVM binding's
 /// `unreachable_reached`).
 pub fn set_up_shell() {

@@ -75,8 +75,8 @@ unsafe extern "C" {
 
 /// spec 010 FR33: `getopt_long` over `argv` (`argc` C strings, `argv[0]` the program's name) with
 /// the `lean` executable's options, calling `f(option, its argument)` for each, from the first
-/// argument whatever a parse before it in this process left (a fork server's child parses its own
-/// command line after its parent's: glibc, musl and the BSDs start over when `optind` is 0). Returns
+/// argument whatever a parse before it in this process left (each session of a process parses its
+/// own command line after the ones before: glibc, musl and the BSDs start over when `optind` is 0). Returns
 /// the index of the first argument left (the C library moves the non-option arguments after the
 /// options), or the exit code an option asked for.
 ///
@@ -165,7 +165,7 @@ mod tests {
     }
 
     /// spec 010 FR33: a second parse in the same process reads its command line from its first
-    /// argument (a fork server's child after its parent), and each gets its options and arguments
+    /// argument (a session's after the process's own), and each gets its options and arguments
     /// as `lean` reads them: long and short forms, `--run` ending the options.
     #[test]
     fn a_second_parse_starts_from_the_first_argument() {

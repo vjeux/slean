@@ -182,8 +182,8 @@ pub fn note_import(olean: &Path) {
 
 /// spec 015 FR4: the packages' native code as a process that runs Lean code takes it: the package
 /// library directories of `LEAN_PATH` noted ([`load_from_env`]), and each imported module noted as
-/// it is read ([`note_import`]). A fork server's zygote and Lake's worker do it before they fork
-/// their runs, which inherit it.
+/// it is read ([`note_import`]). Not in a process running sessions (a lake worker, the session
+/// server: spec 044 FR4), whose packages' `[init]` values would be process-wide.
 pub fn set_up() {
     load_from_env();
     slean_olean_abi::externs::set_olean_read_hook(note_import);

@@ -1,12 +1,12 @@
 //! spec 004 FR49: the default-path canary. Three lean-bench programs run the way users run them,
-//! with the fork server on (spec 042 FR4: no `SLEAN_INTERNAL_NO_FORK_SERVER`) and the JIT and
-//! the kernel's threads as slean defaults them. Each run is watched whole
-//! (slean_oracle::tree): its wall time, the CPU time of its tree (the fork server it starts and
-//! the runs that serve it included) and the tree's peak `Pss_Anon`. FR48's measurements count a
-//! `lean` that runs by itself, so they could not see what the default path does: Dec 18, a zygote
-//! that skipped the frontend's startup hooks ran every forked `lean` without parallel kernel
-//! checking (big-proof 3.3 s -> 11.4 s), and `leanchecker --fresh` went single-threaded
-//! (2.74 s -> 40.86 s), while every gate stayed green.
+//! with the session server on (spec 044 FR23: no `SLEAN_INTERNAL_NO_SESSION_SERVER`) and the JIT
+//! and the kernel's threads as slean defaults them. Each run is watched whole
+//! (slean_oracle::tree): its wall time, the CPU time of its tree (the session server it starts
+//! included) and the tree's peak `Pss_Anon`. FR48's measurements count a `lean` that runs by
+//! itself, so they could not see what the default path does: Dec 18, a server process that skipped
+//! the frontend's startup hooks ran every served `lean` without parallel kernel checking
+//! (big-proof 3.3 s -> 11.4 s), and `leanchecker --fresh` went single-threaded (2.74 s ->
+//! 40.86 s), while every gate stayed green.
 
 use slean_oracle::process::{self, Exit, Spec};
 use std::collections::BTreeMap;
@@ -18,7 +18,7 @@ const USAGE: &str = "\
 cargo xtask canary [--slean BIN] [--filter ID]... [--rounds N]
   spec 004 FR49: the default-path canary: lean-bench's big-proof (`lean BigProof.lean`),
   kernel-check (`leanchecker --fresh Mathlib.Logic.Relation`, with the oracle's Mathlib) and
-  lake-parallel (a cold `lake build` of a 40-module package), with the fork server on, each run
+  lake-parallel (a cold `lake build` of a 40-module package), with the session server on, each run
   watched whole: wall time, the tree's CPU time and its peak Pss_Anon (best of N rounds,
   default 3). BIN defaults to target/slean-toolchain/bin/lean.
 ";
@@ -26,8 +26,9 @@ cargo xtask canary [--slean BIN] [--filter ID]... [--rounds N]
 /// The canary's programs, by lean-bench name.
 pub const ITEMS: &[&str] = &["big-proof", "kernel-check", "lake-parallel"];
 
-/// The programs the fork server serves (a file's `lean`, Lake's module runs): each round also runs
-/// them by themselves (spec 042 FR4's `SLEAN_INTERNAL_NO_FORK_SERVER=1`), for the parity check.
+/// The programs the session server serves (a file's `lean`, the module runs Lake runs as
+/// processes): each round also runs them by themselves (spec 044 FR23's
+/// `SLEAN_INTERNAL_NO_SESSION_SERVER=1`), for the parity check.
 pub const SERVED: &[&str] = &["big-proof", "lake-parallel"];
 
 /// spec 004 FR49: the most a served program's wall time may be over its run by itself.
@@ -175,7 +176,7 @@ fn mathlib_path(toolchain: &Path, mathlib: &Path) -> OsString {
 }
 
 /// The run of `id` in `dir` (made fresh): its program, arguments and environment, served by a
-/// fork server of its own unless `alone`; `None` for kernel-check without a built Mathlib.
+/// session server of its own unless `alone`; `None` for kernel-check without a built Mathlib.
 fn item_spec(
     id: &str,
     lean: &Path,
@@ -233,7 +234,7 @@ fn item_spec(
         // snapshots (spec 043) dropped before each run.
         ("XDG_CACHE_HOME".into(), Some(cache_home.into())),
         (
-            "SLEAN_INTERNAL_NO_FORK_SERVER".into(),
+            "SLEAN_INTERNAL_NO_SESSION_SERVER".into(),
             alone.then(|| "1".into()),
         ),
         ("CI".into(), None),

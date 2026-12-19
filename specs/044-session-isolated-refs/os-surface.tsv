@@ -8,7 +8,6 @@ engines/slean-rt-core/src/alloc.rs	RustAlloc::alloc	libc::malloc	TODO
 engines/slean-rt-core/src/alloc.rs	RustAlloc::alloc	libc::posix_memalign	TODO	
 engines/slean-rt-core/src/alloc.rs	RustAlloc::alloc_zeroed	libc::calloc	TODO	
 engines/slean-rt-core/src/alloc.rs	RustAlloc::realloc	libc::realloc	TODO	
-engines/slean-rt-core/src/alloc.rs	fork_with_allocator	libc::fork	TODO	
 engines/slean-rt-core/src/alloc.rs	free_malloc	libc::free	TODO	
 engines/slean-rt-core/src/alloc.rs	free_now	libc::free	TODO	
 engines/slean-rt-core/src/alloc.rs	give_back	libc::madvise	TODO	
@@ -172,10 +171,6 @@ engines/slean-rt-core/src/process.rs	lean_io_process_spawn	libc::fflush	TODO
 engines/slean-rt-core/src/process.rs	redirect	libc::close	TODO	
 engines/slean-rt-core/src/process.rs	redirect	libc::dup2	TODO	
 engines/slean-rt-core/src/process.rs	redirect	libc::open	TODO	
-engines/slean-rt-core/src/process.rs	redirect_stdio	libc::dup2	TODO	
-engines/slean-rt-core/src/process.rs	redirect_stdio	libc::fflush	TODO	
-engines/slean-rt-core/src/process.rs	redirect_stdio	std::io::stderr	TODO	
-engines/slean-rt-core/src/process.rs	redirect_stdio	std::io::stdout	TODO	
 engines/slean-rt-core/src/process.rs	spawn	extern "C" fn _fdopen	TODO	
 engines/slean-rt-core/src/process.rs	spawn	extern "C" fn _open_osfhandle	TODO	
 engines/slean-rt-core/src/process.rs	spawn	libc::chdir	TODO	
@@ -218,15 +213,11 @@ engines/slean-rt-core/src/stack_overflow.rs	segv_handler	libc::write	TODO
 engines/slean-rt-core/src/stack_overflow.rs	veh_handler	libc::abort	TODO	
 engines/slean-rt-core/src/stack_overflow.rs	veh_handler	libc::write	TODO	
 engines/slean-rt-core/src/startup.rs	consume_io_result	libc::abort	TODO	
-engines/slean-rt-core/src/startup.rs	shell	std::env::var	TODO	
+engines/slean-rt-core/src/startup.rs	shell_run	std::env::var	TODO	
 engines/slean-rt-core/src/string.rs	check_string_linearity	std::env::var_os	TODO	
 engines/slean-rt-core/src/string.rs	lean_mk_ascii_string_unchecked	libc::strlen	TODO	
 engines/slean-rt-core/src/string.rs	lean_mk_string	libc::strlen	TODO	
-engines/slean-rt-core/src/task.rs	fork_runtime	libc::fflush	TODO	
-engines/slean-rt-core/src/task.rs	fork_runtime	std::io::stderr	TODO	
-engines/slean-rt-core/src/task.rs	fork_runtime	std::io::stdout	TODO	
 engines/slean-rt-core/src/task.rs	get_lean_num_threads	std::env::var	TODO	
-engines/slean-rt-core/src/task.rs	threads	std::fs::read_to_string	TODO	
 engines/slean-rt-core/src/time_task.rs	report_task_get_blocked_time::TRACE	std::env::var_os	TODO	
 engines/slean-rt-core/src/uv/dns.rs	translate_eai	std::process::abort	TODO	
 engines/slean-rt-core/src/uv/ev.rs	Loop::async_send_fd	libc::write	TODO	
