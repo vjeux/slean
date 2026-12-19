@@ -333,20 +333,17 @@ enum FReason {
 }
 
 /// A step of `collectCode`, listed in the order it takes them ([`Flat::compile_code`]). An argument
-/// list is `args[start..start + len]`.
+/// list is `args[start..start + len]`. The parameters in scope (`withParams`) are lexical: a
+/// step's are known when it is compiled.
 #[derive(Clone, Copy)]
 enum Op {
-    /// `withParams` over `pvars[start..start + len]`.
-    Params { start: u32, len: u32 },
-    /// The end of the innermost `withParams`.
-    DropParams,
     /// `updateParamMap` of a key.
     UpdatePm { key: u32 },
     /// `ownFVar v r`.
     Own { v: Var, r: FReason },
     /// `if owned cond then ownFVar v r`.
     OwnIf { cond: Var, v: Var, r: FReason },
-    /// `ownArgsIfParam z args`.
+    /// `ownArgsIfParam z args`, its arguments those that are parameters in scope.
     OwnArgsIfParam { z: Var, start: u32, len: u32 },
     /// `ownArg r` of each argument.
     OwnArgs { r: FReason, start: u32, len: u32 },
@@ -358,8 +355,14 @@ enum Op {
         start: u32,
         len: u32,
     },
-    /// `preserveTailCall`: `getParamInfo (.decl f)`, then `ownParamsUsingArgs`.
-    TailCall { key: u32, start: u32, len: u32 },
+    /// `preserveTailCall` in the declaration numbered `decl`: `getParamInfo (.decl f)`, then
+    /// `ownParamsUsingArgs`.
+    TailCall {
+        decl: u32,
+        key: u32,
+        start: u32,
+        len: u32,
+    },
     /// `jmp jp args`: `getParamInfo (.jp ..)`, `ownArgsUsingParams`, then `ownParamsUsingArgs`.
     Jmp {
         jp: Var,
@@ -371,43 +374,46 @@ enum Op {
     ArgOutOfBounds,
 }
 
-/// A declaration of the SCC with code: its parameters (`withParams`, `pvars`), its steps and its
-/// key (`updateParamMap (.decl name)`).
+/// A declaration of the SCC with code: its name (a tail call's reason).
 struct FDecl {
-    params: (u32, u32),
-    ops: (u32, u32),
-    key: u32,
     name: Name,
 }
 
 /// `infer`'s fixpoint over the SCC's code compiled once (spec 023 FR71): each variable numbered,
-/// each parameter list a run of slots with its type tests made, and each declaration's
-/// `collectCode` a list of steps in the order it takes them. An iteration then reads and writes
-/// vectors where `collectCode` walked the Lean objects again and hashed each variable it met (the
-/// owned set, the parameters in scope) and tested parameter types at each argument: the fixpoint
-/// takes the same steps in the same order, so its results, its iterations and its trace are
-/// Lean's.
+/// each parameter list a run of slots with its type tests made, and the SCC's `collectDecl`s one
+/// list of steps in the order they take them (each declaration's ending with its
+/// `updateParamMap`). An iteration then reads and writes vectors where `collectCode` walked the
+/// Lean objects again and hashed each variable it met (the owned set, the parameters in scope) and
+/// tested parameter types at each argument; and it takes only the steps something they read
+/// changed for since they last ran (an owned variable, a parameter no longer borrowed): the others
+/// would do what they did, which changes nothing. The steps run in the same order with the same
+/// results, so the fixpoint's iterations, results and trace are Lean's.
 struct Flat {
     vars: Vec<FVarId>,
     var_ids: HashMap<FVarId, Var>,
     owned: Vec<bool>,
     annotated: Vec<bool>,
     annotated_set: HashSet<FVarId>,
+    /// While compiling: the parameters in scope (`withParams`), and those each scope added.
     in_scope: Vec<bool>,
     scope_stack: Vec<Var>,
-    scope_marks: Vec<usize>,
     keys: Vec<KeyInfo>,
     key_ids: HashMap<RKey, u32>,
     slots: Vec<Slot>,
-    pvars: Vec<Var>,
     args: Vec<Var>,
     ops: Vec<Op>,
     decls: Vec<FDecl>,
+    /// The steps that read whether a variable is owned, by variable, and a key's borrow flags, by
+    /// key: those to run again once it changes.
+    var_readers: Vec<Vec<u32>>,
+    key_readers: Vec<Vec<u32>>,
+    /// The steps to run at each iteration whatever changed: those with an effect each time (an
+    /// `Array.get!` panic, an owning a user annotation blocks under tracing, whose trace says so).
+    always: Vec<bool>,
+    /// The steps to run, by number (a bit each).
+    dirty: Vec<u64>,
     modified: bool,
     tracing: bool,
-    /// The `ParamMap` keys the current iteration updated, in order: a kept Lean map gets each
-    /// one's last erase and insert of the fixpoint again ([`Flat::write_back`]).
-    updates: Vec<u32>,
 }
 
 impl Flat {
@@ -421,17 +427,18 @@ impl Flat {
             annotated_set: pm.annotated_borrows.clone(),
             in_scope: Vec::new(),
             scope_stack: Vec::new(),
-            scope_marks: Vec::new(),
             keys: Vec::new(),
             key_ids: HashMap::default(),
             slots: Vec::new(),
-            pvars: Vec::new(),
             args: Vec::new(),
             ops: Vec::new(),
             decls: Vec::new(),
+            var_readers: Vec::new(),
+            key_readers: Vec::new(),
+            always: Vec::new(),
+            dirty: Vec::new(),
             modified: false,
             tracing,
-            updates: Vec::new(),
         };
         for (k, ps) in &pm.index {
             f.map_key(k.clone(), ps);
@@ -441,19 +448,70 @@ impl Flat {
                 continue;
             };
             let sig = d.to_signature();
-            let params = f.param_vars(sig.params());
-            let start = f.ops.len() as u32;
-            f.compile_code(sig.name(), code);
-            let ops = (start, f.ops.len() as u32 - start);
-            let key = f.ref_key(RKey::Decl(sig.name().clone()));
+            let mark = f.with_params(sig.params());
             f.decls.push(FDecl {
-                params,
-                ops,
-                key,
                 name: sig.name().clone(),
             });
+            f.compile_code(sig.name(), code);
+            f.drop_params(mark);
+            let key = f.ref_key(RKey::Decl(sig.name().clone()));
+            f.ops.push(Op::UpdatePm { key });
         }
+        f.index();
         f
+    }
+
+    /// The steps' readers and the steps to run every time, all of them to run first.
+    fn index(&mut self) {
+        self.var_readers = vec![Vec::new(); self.vars.len()];
+        self.key_readers = vec![Vec::new(); self.keys.len()];
+        self.always = vec![false; self.ops.len()];
+        for i in 0..self.ops.len() {
+            let op = i as u32;
+            match self.ops[i] {
+                Op::UpdatePm { key } => {
+                    let k = &self.keys[key as usize];
+                    for j in k.start..k.start + k.len {
+                        let v = self.slots[j as usize].var;
+                        self.var_readers[v as usize].push(op);
+                    }
+                }
+                Op::OwnIf { cond, .. } => self.var_readers[cond as usize].push(op),
+                Op::Fap { key, .. } => self.key_readers[key as usize].push(op),
+                Op::TailCall {
+                    key, start, len, ..
+                } => {
+                    self.key_readers[key as usize].push(op);
+                    self.arg_readers(op, start, len);
+                }
+                Op::Jmp {
+                    key, start, len, ..
+                } => {
+                    self.key_readers[key as usize].push(op);
+                    self.arg_readers(op, start, len);
+                }
+                Op::ArgOutOfBounds => self.always[i] = true,
+                Op::Own { .. } | Op::OwnArgsIfParam { .. } | Op::OwnArgs { .. } => {}
+            }
+        }
+        self.dirty = vec![u64::MAX; self.ops.len().div_ceil(64)];
+    }
+
+    /// `op` reads whether each of `args[start..start + len]` is owned.
+    fn arg_readers(&mut self, op: u32, start: u32, len: u32) {
+        for j in start..start + len {
+            let a = self.args[j as usize];
+            if a != NO_VAR {
+                self.var_readers[a as usize].push(op);
+            }
+        }
+    }
+
+    /// The steps reading `readers` run again.
+    fn mark(dirty: &mut [u64], readers: &[u32]) {
+        for &op in readers {
+            dirty[(op / 64) as usize] |= 1 << (op % 64);
+        }
     }
 
     /// The number of variable `x`, given when first met.
@@ -467,6 +525,10 @@ impl Flat {
         self.owned.push(false);
         self.annotated.push(self.annotated_set.contains(x));
         self.in_scope.push(false);
+        if !self.var_readers.is_empty() {
+            // A variable met after compiling (an out-of-bounds parameter's): nothing reads it.
+            self.var_readers.push(Vec::new());
+        }
         v
     }
 
@@ -518,14 +580,24 @@ impl Flat {
         id
     }
 
-    /// The variables of the parameters `ps`, for a `withParams`.
-    fn param_vars(&mut self, ps: &LArray<Param>) -> (u32, u32) {
-        let start = self.pvars.len() as u32;
+    /// `withParams ps`'s scope, while compiling: the parameters newly in scope, recorded.
+    fn with_params(&mut self, ps: &LArray<Param>) -> usize {
+        let mark = self.scope_stack.len();
         for p in ps.iter() {
             let v = self.var(p.fvar_id());
-            self.pvars.push(v);
+            if !self.in_scope[v as usize] {
+                self.in_scope[v as usize] = true;
+                self.scope_stack.push(v);
+            }
         }
-        (start, ps.len() as u32)
+        mark
+    }
+
+    /// The end of a [`Flat::with_params`] scope.
+    fn drop_params(&mut self, mark: usize) {
+        for v in self.scope_stack.drain(mark..) {
+            self.in_scope[v as usize] = false;
+        }
     }
 
     /// The arguments `args`, as variables or [`NO_VAR`].
@@ -559,10 +631,9 @@ impl Flat {
         }
         match code.view() {
             CodeView::Jp { decl: jp, k } => {
-                let (start, len) = self.param_vars(jp.params());
-                self.ops.push(Op::Params { start, len });
+                let mark = self.with_params(jp.params());
                 self.compile_code(decl, jp.value());
-                self.ops.push(Op::DropParams);
+                self.drop_params(mark);
                 let key = self.ref_key(RKey::Jp(decl.clone(), jp.fvar_id().clone()));
                 self.ops.push(Op::UpdatePm { key });
                 self.compile_code(decl, k);
@@ -597,7 +668,12 @@ impl Flat {
                 if decl == r#fn && d.fvar_id() == ret {
                     let key = self.ref_key(RKey::Decl(r#fn.clone()));
                     let (start, len) = self.arg_list(args);
-                    self.ops.push(Op::TailCall { key, start, len });
+                    self.ops.push(Op::TailCall {
+                        decl: self.decls.len() as u32 - 1,
+                        key,
+                        start,
+                        len,
+                    });
                 }
             }
         }
@@ -628,7 +704,7 @@ impl Flat {
                     v: x,
                     r: FReason::ResetReuse(zv),
                 });
-                let (start, len) = self.arg_list(args);
+                let (start, len) = self.params_in_scope(args);
                 self.ops.push(Op::OwnArgsIfParam { z: zv, start, len });
             }
             LetValueView::Oproj { var, .. } => {
@@ -671,7 +747,7 @@ impl Flat {
                         v: zv,
                         r: FReason::ConstructorResult(zv),
                     });
-                    let (start, len) = self.arg_list(args);
+                    let (start, len) = self.params_in_scope(args);
                     self.ops.push(Op::OwnArgsIfParam { z: zv, start, len });
                 }
             }
@@ -706,6 +782,20 @@ impl Flat {
             }
             _ => {}
         }
+    }
+
+    /// The arguments `args` that are parameters in scope (`ownArgsIfParam`'s test).
+    fn params_in_scope(&mut self, args: &LArray<Arg>) -> (u32, u32) {
+        let start = self.args.len() as u32;
+        for a in args.iter() {
+            if let ArgView::Fvar { fvar_id } = a.view() {
+                let v = self.var(fvar_id);
+                if self.in_scope[v as usize] {
+                    self.args.push(v);
+                }
+            }
+        }
+        (start, self.args.len() as u32 - start)
     }
 
     /// An array read's steps: `z` owned when the argument at each of `idx` is an owned variable
@@ -750,18 +840,22 @@ impl Flat {
         }
     }
 
-    /// `infer.ownFVar`.
+    /// `infer.ownFVar` in the step `op`.
     #[inline]
-    fn own(&mut self, m: &mut CompilerM<'_>, v: Var, r: FReason) -> Res<()> {
+    fn own(&mut self, m: &mut CompilerM<'_>, op: u32, v: Var, r: FReason) -> Res<()> {
         if self.owned[v as usize] {
             return Ok(());
         }
-        self.own_core(m, v, r)
+        self.own_core(m, op, v, r)
     }
 
     #[cold]
-    fn own_core(&mut self, m: &mut CompilerM<'_>, v: Var, r: FReason) -> Res<()> {
+    fn own_core(&mut self, m: &mut CompilerM<'_>, op: u32, v: Var, r: FReason) -> Res<()> {
         let blocked = !self.reason(r).is_forced() && self.annotated[v as usize];
+        if blocked && self.tracing {
+            // Its trace says so again each time the step runs.
+            self.always[op as usize] = true;
+        }
         if self.tracing {
             let f = &self.vars[v as usize];
             let msg = if blocked {
@@ -782,28 +876,9 @@ impl Flat {
         if !blocked {
             self.owned[v as usize] = true;
             self.modified = true;
+            Self::mark(&mut self.dirty, &self.var_readers[v as usize]);
         }
         Ok(())
-    }
-
-    /// `withParams` over `pvars[start..start + len]`: the parameters newly in scope, recorded.
-    fn with_params(&mut self, start: u32, len: u32) {
-        self.scope_marks.push(self.scope_stack.len());
-        for j in start..start + len {
-            let v = self.pvars[j as usize];
-            if !self.in_scope[v as usize] {
-                self.in_scope[v as usize] = true;
-                self.scope_stack.push(v);
-            }
-        }
-    }
-
-    /// The end of the innermost [`Flat::with_params`].
-    fn drop_params(&mut self) {
-        let mark = self.scope_marks.pop().expect("a withParams");
-        for v in self.scope_stack.drain(mark..) {
-            self.in_scope[v as usize] = false;
-        }
     }
 
     /// `infer.updateParamMap`: a parameter now owned is no longer borrowed.
@@ -813,12 +888,12 @@ impl Flat {
             return;
         }
         let (start, len) = (k.start, k.len);
-        self.updates.push(key);
         for i in start..start + len {
             let s = self.slots[i as usize];
             if s.borrow && self.owned[s.var as usize] {
                 self.slots[i as usize].borrow = false;
                 self.modified = true;
+                Self::mark(&mut self.dirty, &self.key_readers[key as usize]);
             }
         }
     }
@@ -849,15 +924,20 @@ impl Flat {
         }
     }
 
-    /// `infer.ownArgsUsingParams` with `key`'s parameters.
+    /// `infer.ownArgsUsingParams` with `key`'s parameters, in the step `op`.
     fn own_args_using_params(
         &mut self,
         m: &mut CompilerM<'_>,
+        op: u32,
         key: u32,
         (start, len): (u32, u32),
         r: FReason,
     ) -> Res<()> {
         let (ks, kl) = (self.keys[key as usize].start, self.keys[key as usize].len);
+        if len > kl {
+            // `ps[i]!` past the parameters panics each time the step runs.
+            self.always[op as usize] = true;
+        }
         for i in 0..len {
             let a = self.args[(start + i) as usize];
             let owns = if i < kl {
@@ -870,21 +950,26 @@ impl Flat {
                 !(p.borrow() || expr_is_scalar(p.r#type()))
             };
             if owns && a != NO_VAR {
-                self.own(m, a, r)?;
+                self.own(m, op, a, r)?;
             }
         }
         Ok(())
     }
 
-    /// `infer.ownParamsUsingArgs` with `key`'s parameters.
+    /// `infer.ownParamsUsingArgs` with `key`'s parameters, in the step `op`.
     fn own_params_using_args(
         &mut self,
         m: &mut CompilerM<'_>,
+        op: u32,
         key: u32,
         (start, len): (u32, u32),
         r: FReason,
     ) -> Res<()> {
         let (ks, kl) = (self.keys[key as usize].start, self.keys[key as usize].len);
+        if len > kl {
+            // `ps[i]!` past the parameters panics each time the step runs.
+            self.always[op as usize] = true;
+        }
         for i in 0..len {
             let a = self.args[(start + i) as usize];
             if i >= kl {
@@ -893,73 +978,72 @@ impl Flat {
                 ));
                 if a != NO_VAR && self.owned[a as usize] {
                     let pv = self.var(p.fvar_id());
-                    self.own(m, pv, r)?;
+                    self.own(m, op, pv, r)?;
                 }
                 continue;
             }
             if a != NO_VAR && self.owned[a as usize] {
                 let pv = self.slots[(ks + i) as usize].var;
-                self.own(m, pv, r)?;
+                self.own(m, op, pv, r)?;
             }
         }
         Ok(())
     }
 
-    /// The steps of the declaration numbered `decl`.
-    fn exec(&mut self, m: &mut CompilerM<'_>, decl: usize) -> Res<()> {
-        let (start, len) = self.decls[decl].ops;
-        for i in start..start + len {
-            match self.ops[i as usize] {
-                Op::Params { start, len } => self.with_params(start, len),
-                Op::DropParams => self.drop_params(),
-                Op::UpdatePm { key } => self.update_pm(key),
-                Op::Own { v, r } => self.own(m, v, r)?,
-                Op::OwnIf { cond, v, r } => {
-                    if self.owned[cond as usize] {
-                        self.own(m, v, r)?;
+    /// The step numbered `op`.
+    fn exec(&mut self, m: &mut CompilerM<'_>, op: u32) -> Res<()> {
+        match self.ops[op as usize] {
+            Op::UpdatePm { key } => self.update_pm(key),
+            Op::Own { v, r } => self.own(m, op, v, r)?,
+            Op::OwnIf { cond, v, r } => {
+                if self.owned[cond as usize] {
+                    self.own(m, op, v, r)?;
+                }
+            }
+            Op::OwnArgsIfParam { z, start, len } => {
+                for j in start..start + len {
+                    let a = self.args[j as usize];
+                    self.own(m, op, a, FReason::ConstructorArg(z))?;
+                }
+            }
+            Op::OwnArgs { r, start, len } => {
+                for j in start..start + len {
+                    let a = self.args[j as usize];
+                    if a != NO_VAR {
+                        self.own(m, op, a, r)?;
                     }
                 }
-                Op::OwnArgsIfParam { z, start, len } => {
-                    for j in start..start + len {
-                        let a = self.args[j as usize];
-                        if a != NO_VAR && self.in_scope[a as usize] {
-                            self.own(m, a, FReason::ConstructorArg(z))?;
-                        }
-                    }
-                }
-                Op::OwnArgs { r, start, len } => {
-                    for j in start..start + len {
-                        let a = self.args[j as usize];
-                        if a != NO_VAR {
-                            self.own(m, a, r)?;
-                        }
-                    }
-                }
-                Op::Fap { z, key, start, len } => {
-                    self.resolve(m, key)?;
-                    self.own(m, z, FReason::FunctionCallResult(z))?;
-                    self.own_args_using_params(m, key, (start, len), FReason::FunctionCallArg(z))?;
-                }
-                Op::TailCall { key, start, len } => {
-                    self.resolve(m, key)?;
-                    let r = FReason::TailCallPreservation(decl as u32);
-                    self.own_params_using_args(m, key, (start, len), r)?;
-                }
-                Op::Jmp {
-                    jp,
-                    key,
-                    start,
-                    len,
-                } => {
-                    self.resolve(m, key)?;
-                    let r = FReason::JpArgPropagation(jp);
-                    self.own_args_using_params(m, key, (start, len), r)?;
-                    let r = FReason::JpTailCallPreservation(jp);
-                    self.own_params_using_args(m, key, (start, len), r)?;
-                }
-                Op::ArgOutOfBounds => {
-                    let _ = crate::compiler_ir::array_get_bang_out_of_bounds(Arg::erased());
-                }
+            }
+            Op::Fap { z, key, start, len } => {
+                self.resolve(m, key)?;
+                self.own(m, op, z, FReason::FunctionCallResult(z))?;
+                let r = FReason::FunctionCallArg(z);
+                self.own_args_using_params(m, op, key, (start, len), r)?;
+            }
+            Op::TailCall {
+                decl,
+                key,
+                start,
+                len,
+            } => {
+                self.resolve(m, key)?;
+                let r = FReason::TailCallPreservation(decl);
+                self.own_params_using_args(m, op, key, (start, len), r)?;
+            }
+            Op::Jmp {
+                jp,
+                key,
+                start,
+                len,
+            } => {
+                self.resolve(m, key)?;
+                let r = FReason::JpArgPropagation(jp);
+                self.own_args_using_params(m, op, key, (start, len), r)?;
+                let r = FReason::JpTailCallPreservation(jp);
+                self.own_params_using_args(m, op, key, (start, len), r)?;
+            }
+            Op::ArgOutOfBounds => {
+                let _ = crate::compiler_ir::array_get_bang_out_of_bounds(Arg::erased());
             }
         }
         Ok(())
@@ -972,25 +1056,28 @@ impl Flat {
         for i in start..start + len {
             let s = self.slots[i as usize];
             if !s.borrow && s.possible_ref {
-                self.own(m, s.var, FReason::OwnedAnnotation)?;
+                // Before the steps: every one of them runs first anyway.
+                self.own(m, 0, s.var, FReason::OwnedAnnotation)?;
             }
         }
         Ok(())
     }
 
-    /// The fixpoint: every declaration's `collectDecl` again until an iteration changes nothing.
+    /// The fixpoint: every declaration's `collectDecl` again until an iteration changes nothing,
+    /// each iteration taking, in order, the steps something they read changed for (all of them the
+    /// first time) and those with an effect each time.
     fn run(&mut self, m: &mut CompilerM<'_>) -> Res<()> {
+        let n = self.ops.len() as u32;
         loop {
-            self.updates.clear();
-            for d in 0..self.decls.len() {
-                let (start, len) = self.decls[d].params;
-                self.with_params(start, len);
-                let r = self.exec(m, d);
-                if r.is_ok() {
-                    self.update_pm(self.decls[d].key);
+            let mut op = 0;
+            while op < n {
+                let w = (op / 64) as usize;
+                let bit = 1u64 << (op % 64);
+                if self.dirty[w] & bit != 0 || self.always[op as usize] {
+                    self.dirty[w] &= !bit;
+                    self.exec(m, op)?;
                 }
-                self.drop_params();
-                r?;
+                op += 1;
             }
             if !self.modified {
                 return Ok(());
@@ -1000,8 +1087,9 @@ impl Flat {
     }
 
     /// The fixpoint's borrow flags into `pm`: each entry a parameter of which changed, and a kept
-    /// Lean map given each key's last erase and insert again (the last iteration updates every
-    /// entry the fixpoint does, in its order, and changes none: the map's buckets end as Lean's).
+    /// Lean map given each key's last erase and insert again (the last iteration of Lean's updates
+    /// every entry the steps update, in their order, and changes none: the map's buckets end as
+    /// Lean's).
     fn write_back(&self, pm: &mut PMap) {
         let fresh = |k: &KeyInfo, ps: &LArray<Param>| -> Option<LArray<Param>> {
             let slots = &self.slots[k.start as usize..(k.start + k.len) as usize];
@@ -1028,7 +1116,8 @@ impl Flat {
             }
         }
         if pm.lean.is_some() {
-            for &key in &self.updates {
+            for op in &self.ops {
+                let Op::UpdatePm { key } = *op else { continue };
                 let KeyKind::Map(rk) = &self.keys[key as usize].kind else {
                     continue;
                 };
