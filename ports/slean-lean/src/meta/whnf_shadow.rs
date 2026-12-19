@@ -4511,8 +4511,14 @@ fn continue_session(
     prev.locals
         .extend(slean_kernel_lean::nbe_bridge::take_meta_locals());
     if !prev.env.ptr_eq(chk.ctx.env.as_obj()) {
+        // Each constant's name from the session's own names when it has it: the question's
+        // context starts without them (they come back with `put`), and rebuilding each name for
+        // each constant was a fifth of this check.
         let same = prev.locals.iter().all(|(&n, o)| {
-            let name = chk.ctx.name_obj(&chk.st, n);
+            let name = match prev.names.get(&n) {
+                Some(name) => name.clone(),
+                None => chk.ctx.name_obj(&chk.st, n),
+            };
             crate::env::environment::find(&chk.ctx.env, &name, false)
                 .is_some_and(|c| c.as_obj().ptr_eq(o))
         });
