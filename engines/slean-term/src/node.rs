@@ -511,6 +511,12 @@ pub trait NodeEnv {
     /// The node of an expression already built (by value: an unpack reads it back from the rows
     /// it wrote rather than keep the nodes twice).
     fn e(&self, e: ExprId) -> ExprNode;
+    /// What a parent's hash takes for its child `e` (node `n`, [`crate::Terms::expr_key`]).
+    #[inline(always)]
+    fn child_hash(&self, e: ExprId, n: &ExprNode) -> u64 {
+        let _ = e;
+        n.hash()
+    }
     /// Lean's `Name.hash` of a name.
     fn name_hash(&self, n: NameId) -> u64;
     /// A level's hash and flags.
@@ -823,7 +829,7 @@ impl ExprNode {
                 flags = level_flags_to_expr(f);
                 hh = hash::hash2(SEED_CONST, env.name_hash(c), h);
             }
-            ExprView::App(f, a) => return Self::build_app(f, a, env),
+            ExprView::App(f, a) => return Self::build_app::<true>(f, a, env),
             ExprView::Lam(x, t, b, bi) | ExprView::Pi(x, t, b, bi) => {
                 let (nt, nb) = (&env.e(t), &env.e(b));
                 let lam = matches!(v, ExprView::Lam(..));
@@ -838,7 +844,11 @@ impl ExprNode {
                 // Like Lean's `Expr.hash`, the hash ignores binder names and binder
                 // infos, so alpha-equivalent terms hash alike (identity still compares
                 // them).
-                hh = hash::hash2(if lam { SEED_LAM } else { SEED_PI }, nt.hash(), nb.hash());
+                hh = hash::hash2(
+                    if lam { SEED_LAM } else { SEED_PI },
+                    env.child_hash(t, nt),
+                    env.child_hash(b, nb),
+                );
             }
             ExprView::Let(x, t, val, b, nondep) => {
                 let (nt, nv, nb) = (&env.e(t), &env.e(val), &env.e(b));
@@ -850,7 +860,13 @@ impl ExprNode {
                 n.d = b.0;
                 flags = nt.flags() | nv.flags() | nb.flags();
                 n.lbr = nt.lbr.max(nv.lbr).max(lbr_under(nb.lbr));
-                hh = hash::hash4(SEED_LET, nt.hash(), nv.hash(), nb.hash(), u64::from(nondep));
+                hh = hash::hash4(
+                    SEED_LET,
+                    env.child_hash(t, nt),
+                    env.child_hash(val, nv),
+                    env.child_hash(b, nb),
+                    u64::from(nondep),
+                );
             }
             ExprView::NatSmall(v) => {
                 n.kind = ExprKind::NatLit;
@@ -877,7 +893,7 @@ impl ExprNode {
                 flags = ne.flags();
                 n.lbr = ne.lbr;
                 sup = support_of(ne);
-                hh = hash::hash2(SEED_MDATA, env.mdata_hash(m), ne.hash());
+                hh = hash::hash2(SEED_MDATA, env.mdata_hash(m), env.child_hash(e, ne));
             }
             ExprView::Proj(s, i, e) => {
                 let ne = &env.e(e);
@@ -888,7 +904,12 @@ impl ExprNode {
                 flags = ne.flags();
                 n.lbr = ne.lbr;
                 sup = support_of(ne);
-                hh = hash::hash3(SEED_PROJ, env.name_hash(s), u64::from(i), ne.hash());
+                hh = hash::hash3(
+                    SEED_PROJ,
+                    env.name_hash(s),
+                    u64::from(i),
+                    env.child_hash(e, ne),
+                );
             }
         }
         n.finish(hh, flags, sup);
@@ -898,7 +919,7 @@ impl ExprNode {
     /// [`ExprNode::build`] of a binder (a `Lam` or a `Pi`, one node in eight) from its raw node,
     /// without a view in between.
     #[inline(always)]
-    pub(crate) fn build_binder(raw: &ExprNode, env: &impl NodeEnv) -> ExprNode {
+    pub(crate) fn build_binder<const HASH: bool>(raw: &ExprNode, env: &impl NodeEnv) -> ExprNode {
         debug_assert!(matches!(raw.kind, ExprKind::Lam | ExprKind::Pi));
         let (nt, nb) = (&env.e(ExprId(raw.b)), &env.e(ExprId(raw.c)));
         let mut n = ExprNode {
@@ -913,18 +934,31 @@ impl ExprNode {
         let flags = nt.flags() | nb.flags();
         let sup = support_or(support_of(nt), support_under(support_of(nb)));
         // As in `build`: the hash ignores binder names and binder infos.
-        let seed = if raw.kind == ExprKind::Lam {
-            SEED_LAM
+        let hh = if HASH {
+            let seed = if raw.kind == ExprKind::Lam {
+                SEED_LAM
+            } else {
+                SEED_PI
+            };
+            hash::hash2(
+                seed,
+                env.child_hash(ExprId(raw.b), nt),
+                env.child_hash(ExprId(raw.c), nb),
+            )
         } else {
-            SEED_PI
+            0
         };
-        n.finish(hash::hash2(seed, nt.hash(), nb.hash()), flags, sup);
+        n.finish(hh, flags, sup);
         n
     }
 
     /// [`ExprNode::build`] of an application (nine nodes in ten), without a view in between.
     #[inline(always)]
-    pub(crate) fn build_app(f: ExprId, a: ExprId, env: &impl NodeEnv) -> ExprNode {
+    pub(crate) fn build_app<const HASH: bool>(
+        f: ExprId,
+        a: ExprId,
+        env: &impl NodeEnv,
+    ) -> ExprNode {
         let (nf, na) = (&env.e(f), &env.e(a));
         let mut n = ExprNode {
             kind: ExprKind::App,
@@ -935,7 +969,12 @@ impl ExprNode {
         };
         let flags = nf.flags() | na.flags();
         let sup = support_or(support_of(nf), support_of(na));
-        n.finish(hash::hash2(SEED_APP, nf.hash(), na.hash()), flags, sup);
+        let hh = if HASH {
+            hash::hash2(SEED_APP, env.child_hash(f, nf), env.child_hash(a, na))
+        } else {
+            0
+        };
+        n.finish(hh, flags, sup);
         n
     }
 
@@ -1088,4 +1127,11 @@ impl ExprNode {
             hf: get32(b, 20),
         })
     }
+}
+
+/// [`crate::Terms::expr_key`] of a compound term whose structural hash a bulk load skipped: its id,
+/// spread over 64 bits as [`ExprNode::hash`] spreads a hash.
+#[inline(always)]
+pub(crate) fn id_key(e: ExprId) -> u64 {
+    u64::from(e.0).wrapping_mul(0x9e37_79b9_7f4a_7c15)
 }

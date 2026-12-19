@@ -14,6 +14,8 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 struct FlatEnv<'a> {
     env: Env<'a, crate::store::Data>,
     base: *const ExprNode,
+    /// The store's compound terms have no structural hash ([`Store::skip_compound_hashes`]).
+    hashless: bool,
 }
 
 impl NodeEnv for FlatEnv<'_> {
@@ -22,6 +24,14 @@ impl NodeEnv for FlatEnv<'_> {
         // SAFETY: `bulk_finish_exprs` only builds nodes whose children are earlier
         // ids, inside the block.
         unsafe { *self.base.add(e.0 as usize) }
+    }
+    #[inline(always)]
+    fn child_hash(&self, e: ExprId, n: &ExprNode) -> u64 {
+        if self.hashless && !n.kind().is_leaf() {
+            crate::node::id_key(e)
+        } else {
+            n.hash()
+        }
     }
     #[inline(always)]
     fn name_hash(&self, n: NameId) -> u64 {
@@ -435,13 +445,34 @@ impl Store {
         ready: u32,
         left: &mut Left,
     ) -> Result<(), String> {
+        if self.hashless.load(Ordering::Relaxed) {
+            self.build_ids_hashing::<READY, false>(ids, hi, block, ready, left)
+        } else {
+            self.build_ids_hashing::<READY, true>(ids, hi, block, ready, left)
+        }
+    }
+
+    /// [`Store::build_ids_with`], hashing compound terms when `HASH`
+    /// ([`Store::skip_compound_hashes`]).
+    fn build_ids_hashing<const READY: bool, const HASH: bool>(
+        &self,
+        ids: impl Iterator<Item = u32>,
+        hi: u32,
+        block: Option<(*const ExprNode, usize)>,
+        ready: u32,
+        left: &mut Left,
+    ) -> Result<(), String> {
         let env = Env(&self.data);
         if let Some((base, _)) = block {
             // One contiguous block (`Store::reserve_exprs`): nodes are read and written
             // in place, and children are read directly. (Prefetching the children of a node
             // a little ahead cost 2.3 G instructions on Mathlib's export for no measured
             // time: the builder keeps up with the parsers.)
-            let flat = FlatEnv { env, base };
+            let flat = FlatEnv {
+                env,
+                base,
+                hashless: !HASH,
+            };
             let base = base.cast_mut();
             for id in ids {
                 debug_assert!(id < hi, "expression {id} is past the range");
@@ -460,7 +491,7 @@ impl Store {
                         left.leave(id);
                         continue;
                     }
-                    ExprNode::build_app(ExprId(raw.a), ExprId(raw.b), &flat)
+                    ExprNode::build_app::<HASH>(ExprId(raw.a), ExprId(raw.b), &flat)
                 } else if matches!(raw.kind, ExprKind::Lam | ExprKind::Pi) {
                     // A binder (one node in eight), the same way.
                     if raw.b >= id || raw.c >= id {
@@ -470,7 +501,7 @@ impl Store {
                         left.leave(id);
                         continue;
                     }
-                    ExprNode::build_binder(&raw, &flat)
+                    ExprNode::build_binder::<HASH>(&raw, &flat)
                 } else {
                     let (kids, n) = kids_of(&raw, id)?;
                     if READY && kids[..n].iter().any(|&k| left.waits_now(k, ready)) {

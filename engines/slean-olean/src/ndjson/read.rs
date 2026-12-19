@@ -760,6 +760,11 @@ fn read_fast_with(
     let t_hot = t0.elapsed();
     let remap = hot.as_ref().map(|h| &h.remap);
     let store = Store::new();
+    // With its expression index deferred (leaves alone, spec 014 DEC-15), the store needs no
+    // compound term's structural hash: skipping them cut Mathlib's read by 3.5 G instructions.
+    if opts.defer_index {
+        store.skip_compound_hashes();
+    }
     // Mathlib's export holds a name for every 1.5 KB and a string for every 14 KB: growing the
     // index's tables as they came cost 0.4 G instructions.
     store.reserve_index((size / 1024) as usize, (size / 8192) as usize);

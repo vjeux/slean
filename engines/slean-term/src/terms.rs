@@ -29,6 +29,15 @@ pub trait Terms {
 
     #[doc(hidden)]
     fn str_hash(&self, s: StrId) -> u64;
+    /// What a parent's hash takes for its child `e` (node `n`): the child's structural hash, or,
+    /// for a compound term of a store whose bulk load skipped those hashes
+    /// ([`crate::Store::skip_compound_hashes`]), its id spread over 64 bits.
+    #[doc(hidden)]
+    #[inline(always)]
+    fn expr_key(&self, e: ExprId, n: &ExprNode) -> u64 {
+        let _ = e;
+        n.hash()
+    }
     #[doc(hidden)]
     fn levels_info(&self, ls: LevelsId) -> (u64, u8);
     #[doc(hidden)]
@@ -326,6 +335,10 @@ impl<T: Terms + ?Sized> NodeEnv for Env<'_, T> {
     #[inline(always)]
     fn e(&self, e: ExprId) -> ExprNode {
         *self.0.expr(e)
+    }
+    #[inline(always)]
+    fn child_hash(&self, e: ExprId, n: &ExprNode) -> u64 {
+        self.0.expr_key(e, n)
     }
     #[inline(always)]
     fn name_hash(&self, n: NameId) -> u64 {

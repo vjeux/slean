@@ -367,6 +367,9 @@ fn new_shards() -> Box<[Shard]> {
 pub struct Store {
     pub(crate) data: Data,
     pub(crate) index: [Box<[Shard]>; KINDS],
+    /// The bulk load builds compound terms without their structural hash
+    /// ([`Store::skip_compound_hashes`]).
+    pub(crate) hashless: std::sync::atomic::AtomicBool,
 }
 
 impl Default for Store {
@@ -382,6 +385,7 @@ impl Store {
         let store = Store {
             data: Data::new(),
             index: std::array::from_fn(|_| new_shards()),
+            hashless: std::sync::atomic::AtomicBool::new(false),
         };
         let d = &store.data;
         d.names.write(0, NameNode::ANONYMOUS);
@@ -430,6 +434,17 @@ impl Store {
         }
     }
 
+    /// Makes the bulk load ([`Store::bulk_exprs`]) build compound terms (applications, binders,
+    /// projections, `let`s, metadata) without their structural hash, nine nodes in ten: a parent
+    /// built later over such a child hashes the child's id instead ([`crate::Terms::expr_key`]).
+    /// Only for a store frozen with its expression index deferred
+    /// ([`Store::freeze_deferring_expr_index`]), which finds leaves alone (spec 014 DEC-15): no
+    /// lookup then needs a compound term's hash.
+    pub fn skip_compound_hashes(&self) {
+        self.hashless
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+
     /// A handle for interning from the current thread.
     pub fn builder(&self) -> Builder<'_> {
         Builder {
@@ -446,7 +461,11 @@ impl Store {
 
     /// Makes the store immutable: lookups no longer take locks.
     pub fn freeze(self) -> Frozen {
-        let Store { data, index } = self;
+        let Store {
+            data,
+            index,
+            hashless,
+        } = self;
         // A builder reserves ids in blocks, so ids below a count may never have been written,
         // and a block's unused tail can reach chunks no write allocated. A frozen store
         // reads every id below its counts (spec 014 FR8): those chunks are allocated zeroed
@@ -471,6 +490,7 @@ impl Store {
             index,
             backing: None,
             deferred_exprs: None,
+            hashless: hashless.into_inner(),
         }
     }
 
@@ -860,6 +880,8 @@ pub struct Frozen {
     /// The expression index, when it is built after the store is frozen
     /// ([`Store::freeze_deferring_expr_index`]).
     pub(crate) deferred_exprs: Option<DeferredIndex>,
+    /// Compound terms have no structural hash ([`Store::skip_compound_hashes`]).
+    pub(crate) hashless: bool,
 }
 
 /// An expression index built on first use, or ahead of it by [`Frozen::build_deferred_index`].
@@ -969,6 +991,7 @@ impl Frozen {
         }
         let Frozen { data, index, .. } = self;
         Ok(Store {
+            hashless: std::sync::atomic::AtomicBool::new(false),
             data,
             index: index.map(|tables| {
                 tables
@@ -1123,6 +1146,14 @@ impl Terms for Frozen {
     #[inline(always)]
     fn expr(&self, e: ExprId) -> &ExprNode {
         self.data.expr(e)
+    }
+    #[inline(always)]
+    fn expr_key(&self, e: ExprId, n: &ExprNode) -> u64 {
+        if self.hashless && !n.kind().is_leaf() {
+            crate::node::id_key(e)
+        } else {
+            n.hash()
+        }
     }
     #[inline(always)]
     fn level(&self, l: LevelId) -> &LevelNode {

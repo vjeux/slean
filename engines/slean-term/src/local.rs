@@ -374,6 +374,14 @@ impl Terms for Local<'_> {
         }
     }
     #[inline(always)]
+    fn expr_key(&self, e: ExprId, n: &ExprNode) -> u64 {
+        if e.0 & LOCAL_BIT == 0 {
+            self.base.expr_key(e, n)
+        } else {
+            n.hash()
+        }
+    }
+    #[inline(always)]
     fn level(&self, l: LevelId) -> &LevelNode {
         if l.0 & LOCAL_BIT != 0 {
             &self.levels[local_index(l.0)]
