@@ -962,7 +962,11 @@ pub unsafe extern "C-unwind" fn lean_array_push(a: lean_obj_arg, v: lean_obj_arg
             // does: a session's registries (`persistentEnvExtensionsRef.modify (·.push ext)`) were
             // copied whole at each of its modules' registrations, and the copy then marked
             // element by element (1.5% of a cold Mathlib cone's cycles in lake workers of 8
-            // sessions, quadratic in the extensions)
+            // sessions, quadratic in the extensions). The count was read Relaxed: the other
+            // threads' last uses of the array (each before the release of its reference) come
+            // before this call's writes and free only with an acquire fence here, as in
+            // `Arc::get_mut` (alloc-proof's model; `Obj::make_mut` has the same).
+            core::sync::atomic::fence(Ordering::Acquire);
             lean_mark_mt(v);
             if lean_array_capacity(a) > lean_array_size(a) {
                 a
@@ -970,6 +974,10 @@ pub unsafe extern "C-unwind" fn lean_array_push(a: lean_obj_arg, v: lean_obj_arg
                 let sz = lean_array_size(a);
                 let r = lean_alloc_array(sz, (lean_array_capacity(a) + 1) * 2);
                 core::ptr::copy_nonoverlapping(lean_array_cptr(a), lean_array_cptr(r), sz);
+                // as `lean_copy_expand_array`: the copy keeps the array's linearity mark
+                if lean_array_is_marked_linear(a) {
+                    lean_array_mark_linear_core(r);
+                }
                 crate::alloc::dealloc(a, lean_array_byte_size(a));
                 // its elements are multi-threaded already, and so is `v`
                 lean_internal_set_rc(r, -1);
