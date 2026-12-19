@@ -1031,6 +1031,7 @@ pub mod cache {
     crate::static_name! {
         N_WILD = "__wild__";
         N_SLEAN_STUCK = "_slean_stuck";
+        N_SLEAN_HOLE = "_slean_hole";
     }
 
     /// `i ∈ positions`.
@@ -1959,7 +1960,12 @@ pub mod cache {
             };
             st.fvar_set = std::mem::replace(&mut st.fvar_set, PersistentHashSetExt::empty())
                 .insert(fvar_id.clone());
-            st.types.push(abstracted);
+            // A hole's type is marked: a key with a hole is never a key with a local of its type
+            // (`Decidable ?p` stuck where `Decidable a` finds an instance).
+            st.types.push(Expr::app(
+                Expr::r#const(N_SLEAN_HOLE.get().clone(), List::from_vec(Vec::new())),
+                abstracted,
+            ));
             st.idx2fvar.push(h.clone());
         }
         add_fvars(m, &mut st, &k)?;

@@ -32,3 +32,13 @@ def k (n : Nat) : String :=
   x ++ " " ++ y
 
 #eval k 3
+
+/-! A query stuck on a metavariable of type `Prop` (`Decidable ?p` meets `instDecidableTrue`
+before `?p` is known) and then, once `?p := a`, the same query on the local `a : Prop`, which has
+no metavariable (`Init.Classical`'s `not_not`): it finds the low-priority instance, as in Lean (a
+metavariable's variable in the normalized context is not a local's). -/
+
+noncomputable instance (priority := low) propDecidableT (a : Prop) : Decidable a :=
+  Classical.propDecidable a
+
+theorem not_notT : ¬¬a ↔ a := Decidable.not_not
