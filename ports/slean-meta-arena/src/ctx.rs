@@ -67,6 +67,19 @@ pub trait ReduceCtx: Sized {
         None
     }
 
+    /// `whnfDelayedAssigned? f e` (`src/Lean/Meta/WHNF.lean`): expands a delayed-assigned
+    /// metavariable `f` applied to `e`'s arguments when `f`'s delayed assignment has no more
+    /// abstracted free variables than `e` has arguments and its pending metavariable instantiates
+    /// without expression metavariables. Asked only with [`ReduceCtx::MVARS`].
+    #[inline(always)]
+    fn whnf_delayed_assigned(
+        _chk: &mut Checker<'_, Self>,
+        _f: ExprId,
+        _e: ExprId,
+    ) -> R<Option<ExprId>> {
+        Ok(None)
+    }
+
     /// Called where the weak head normal form stops at the metavariable `m` with no value
     /// ([`ReduceCtx::mvar_value`]): an error ends the reduction (a context that cannot tell
     /// what Meta's `whnfCore` would do with `m`). Asked only with [`ReduceCtx::MVARS`].

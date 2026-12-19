@@ -2496,6 +2496,30 @@ fn elim_app<C: ArenaCtx>(
     }
 }
 
+/// Native `Lean.Meta.whnfDelayedAssigned? f e` (`src/Lean/Meta/WHNF.lean`): expands a
+/// delayed-assigned metavariable `f` applied to `e`'s arguments when `d.fvars.len() <= args.len()`
+/// and `inst(d.pending)` has no expression metavariables.
+pub fn whnf_delayed_assigned<C: ArenaCtx>(
+    chk: &mut Checker<'_, C>,
+    f: ExprId,
+    e: ExprId,
+) -> slean_kernel::R<Option<ExprId>> {
+    let Some(d) = chk.ctx.mctx().delayed(f).cloned() else {
+        return Ok(None);
+    };
+    let (_, args) = app_spine_small(&chk.st, e);
+    if d.fvars.len() > args.len() {
+        return Ok(None);
+    }
+    let new_val = inst(chk, d.pending);
+    if chk.st.expr(new_val).has_expr_mvar() {
+        return Ok(None);
+    }
+    let new_val = chk.abstract_fvars(new_val, &d.fvars);
+    let result = chk.instantiate_rev(new_val, &args[..d.fvars.len()]);
+    Ok(Some(chk.st.mk_apps(result, &args[d.fvars.len()..])))
+}
+
 /// `instantiateMVars` with the context's assignments: an assigned head is beta-reduced with
 /// its arguments (C++ `apply_beta` with zeta, metadata not preserved), as Meta's is, and
 /// universes are instantiated by [`inst_level`].

@@ -2138,6 +2138,13 @@ mod tests {
         fn mvar_value(&mut self, _st: &mut Local<'_>, e: ExprId) -> Option<ExprId> {
             self.mctx.value(e)
         }
+        fn whnf_delayed_assigned(
+            chk: &mut Checker<'_, Self>,
+            f: ExprId,
+            e: ExprId,
+        ) -> R<Option<ExprId>> {
+            crate::whnf_delayed_assigned(chk, f, e)
+        }
         fn mvar_type(&mut self, _st: &mut Local<'_>, e: ExprId) -> Option<ExprId> {
             self.mctx.decl(e).map(|d| d.ty)
         }
@@ -2787,6 +2794,41 @@ mod tests {
                 unwrap_opt_or_auto_param(chk, &names, opt_out_t),
                 (t_ty, true)
             );
+        });
+    }
+
+    /// spec 027 FR20: `whnf_delayed_assigned` expands a delayed-assigned metavariable applied to
+    /// enough arguments once its pending metavariable instantiates without expression
+    /// metavariables, and leaves under-applied or still-mvar-containing pending terms untouched.
+    #[test]
+    fn whnf_delayed_assigned_expands_when_pending_is_ground() {
+        with_test_checker(|chk| {
+            let a_nm = chk.st.mk_name_from_dotted("a");
+            let b_nm = chk.st.mk_name_from_dotted("b");
+            let m_nm = chk.st.mk_name_from_dotted("_uniq.101");
+            let p_nm = chk.st.mk_name_from_dotted("_uniq.102");
+            let x = chk.st.mk_fvar(slean_term::FVarId(7));
+            let a = chk.st.mk_const(a_nm, LevelsId::EMPTY);
+            let b = chk.st.mk_const(b_nm, LevelsId::EMPTY);
+            let m = chk.st.mk_mvar(m_nm);
+            let pending = chk.st.mk_mvar(p_nm);
+            chk.ctx.mctx.add_delayed(
+                m,
+                crate::DelayedAssign {
+                    fvars: vec![x],
+                    pending,
+                },
+            );
+            let body = chk.st.mk_pi(NameId::ANONYMOUS, x, b, BinderInfo::Default);
+            let app = chk.st.mk_app(m, a);
+            // Before `pending` is assigned, `whnf_core(m a)` does not expand or decline.
+            assert_eq!(chk.whnf_core(app, false, false).unwrap(), app);
+            // After `pending := x → b` (ground in expr mvars), `whnf_core(m a)` reduces to `a → b`.
+            chk.ctx.mctx.assign(pending, body);
+            let expected = chk.st.mk_pi(NameId::ANONYMOUS, a, b, BinderInfo::Default);
+            assert_eq!(chk.whnf_core(app, false, false).unwrap(), expected);
+            // Under-applied `m` (0 args < 1 fvar) does not expand.
+            assert_eq!(chk.whnf_core(m, false, false).unwrap(), m);
         });
     }
 }

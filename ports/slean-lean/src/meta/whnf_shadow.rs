@@ -1448,16 +1448,15 @@ impl ReduceCtx for MetaCtx {
         self.arena.decl(m).map(|d| d.ty)
     }
 
-    fn stuck_mvar(&mut self, m: ExprId) -> slean_kernel::R<()> {
-        // Meta's `whnfCore` calls `whnfDelayedAssigned?`, which only expands `m` when its
-        // pending metavariable has already been assigned.
-        if let Some(d) = self.arena.delayed(m)
-            && self.arena.value(d.pending).is_some()
-        {
-            return slean_meta_arena::decline(
-                "whnfDelayedAssigned?: a delayed-assigned metavariable",
-            );
-        }
+    fn whnf_delayed_assigned(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        f: ExprId,
+        e: ExprId,
+    ) -> slean_kernel::R<Option<ExprId>> {
+        slean_meta_arena::whnf_delayed_assigned(chk, f, e)
+    }
+
+    fn stuck_mvar(&mut self, _m: ExprId) -> slean_kernel::R<()> {
         Ok(())
     }
 

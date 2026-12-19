@@ -1817,6 +1817,16 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                     let inst = instantiate_rev(&mut self.st, body, &args[..m]);
                     let r = self.st.mk_apps(inst, &args[m..]);
                     Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, true))
+                } else if C::MVARS && self.kind(f) == ExprKind::MVar {
+                    if let Some(r) = C::whnf_delayed_assigned(self, f, e)? {
+                        Ok((self.whnf_core(r, cheap_rec, cheap_proj)?, false))
+                    } else if f == f0 {
+                        Ok((e, false))
+                    } else {
+                        let args = self.spine(e).1;
+                        let r = self.st.mk_apps(f, &args);
+                        Ok((r, true))
+                    }
                 } else if f == f0 {
                     if !self.ctx.iota() {
                         Ok((e, false))
