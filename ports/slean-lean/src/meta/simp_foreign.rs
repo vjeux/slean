@@ -18,6 +18,16 @@ thread_local! {
     /// definition a simproc made): where the engine's loader finds them ([`added`]).
     static ADDED: std::cell::RefCell<Option<lean_types::lean::environment::LeanEnvironment>> =
         const { std::cell::RefCell::new(None) };
+    /// An interrupt Lean's code met inside the run, which the engine cannot pass on
+    /// ([`realize_here`]).
+    static INTERRUPT: std::cell::RefCell<Option<lean_types::lean::exception::Exception>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// The interrupt Lean's code met inside the run ([`INTERRUPT`]), taken: the caller throws it
+/// once the run stops.
+pub(super) fn take_interrupt() -> Option<lean_types::lean::exception::Exception> {
+    INTERRUPT.with(|i| i.borrow_mut().take())
 }
 
 /// The constant `n` of the environment the run's closures left ([`ADDED`]), if any.
@@ -81,6 +91,69 @@ pub(super) fn realize(
         },
         |_, _| Ok(false),
     )
+}
+
+/// `r` realized from inside the run, by Lean, in the run's journal, the engine taking the
+/// environment it leaves ([`take_env`]): where a closure the run called spawned a task, the run's
+/// journal is leaky, and declining for `r` ([`want`]) would leave Meta a state it cannot put back.
+/// Lean's realization runs as a closure's code does (its Meta questions are Meta's). `false`
+/// where the journal is not leaky (the run declines for `r`) or the realization threw.
+pub(super) fn realize_here(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, r: &Realize) -> bool {
+    if in_closure() || !slean_rt::refs::leaky() {
+        return false;
+    }
+    let Some(re) = seed(chk).reentry.clone() else {
+        return false;
+    };
+    let journal = slean_rt::refs::journal_begin();
+    re.advance_ngen(chk.ctx.arena.ngen.idx);
+    IN_CLOSURE.with(|c| c.set(c.get() + 1));
+    DEPTH.with(|d| d.set(d.get() + 1));
+    let out = re.run(&re.meta_ctx, &re.simp_ctx, |sm| realize(sm, r));
+    DEPTH.with(|d| d.set(d.get() - 1));
+    IN_CLOSURE.with(|c| c.set(c.get() - 1));
+    let mut interrupt = None;
+    let done = match out {
+        Ok(done) => done,
+        Err(e) => {
+            interrupt = Some(e);
+            false
+        }
+    };
+    if let Some(e) = interrupt {
+        // An interrupt, which `realize` passes on: thrown once the run stops, where Meta's run
+        // would have thrown it ([`take_interrupt`]).
+        INTERRUPT.with(|i| *i.borrow_mut() = Some(e));
+    }
+    if !done {
+        let _ = journal.rollback();
+        return false;
+    }
+    journal.commit();
+    let idx = re.ngen();
+    if idx > chk.ctx.arena.ngen.idx {
+        chk.ctx.arena.ngen.idx = idx;
+    }
+    take_env(chk, &re);
+    true
+}
+
+/// The environment Lean's code the run called left: the engine's from here on, and where its
+/// loader finds the constants that code added ([`ADDED`]); Meta's run sees them from here on too.
+fn take_env(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, re: &Reentry) {
+    let env = {
+        use lean_types::lean::core_m::StateApi as _;
+        re.core_st.get().env().clone()
+    };
+    if !env.as_obj().ptr_eq(chk.ctx.env.as_obj()) {
+        ADDED.with(|a| {
+            *a.borrow_mut() = Some(crate::env::environment::set_recording_deps(
+                env.clone(),
+                false,
+            ))
+        });
+        chk.ctx.env = env;
+    }
 }
 
 /// Whether a closure the engine handed a term to is running.
@@ -478,21 +551,7 @@ fn call_with<T>(
             if idx > chk.ctx.arena.ngen.idx {
                 chk.ctx.arena.ngen.idx = idx;
             }
-            // Constants the closure added (Meta's run sees them from here on, as the engine
-            // does).
-            let env = {
-                use lean_types::lean::core_m::StateApi as _;
-                re.core_st.get().env().clone()
-            };
-            if !env.as_obj().ptr_eq(chk.ctx.env.as_obj()) {
-                ADDED.with(|a| {
-                    *a.borrow_mut() = Some(crate::env::environment::set_recording_deps(
-                        env.clone(),
-                        false,
-                    ))
-                });
-                chk.ctx.env = env;
-            }
+            take_env(chk, &re);
             Ok(Some(a))
         }
         None => {

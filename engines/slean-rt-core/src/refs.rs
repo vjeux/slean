@@ -349,6 +349,13 @@ pub fn on_rollback(f: impl FnMut() + 'static) {
     }
 }
 
+/// Whether this thread's innermost open journal is leaky so far: a task was spawned while it
+/// watched ([`note_spawn`]), or a leaky journal committed into it. Its rollback would not put
+/// everything back.
+pub fn leaky() -> bool {
+    RECORDS.with(|r| r.borrow().frames.last().is_some_and(|f| f.leaky))
+}
+
 /// A task is being spawned (`Task.spawn`, `Task.map`, `Task.bind`): every open journal of this
 /// thread that watches spawns becomes leaky, the task's writes being another thread's.
 #[inline(always)]
