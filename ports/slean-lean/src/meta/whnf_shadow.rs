@@ -77,6 +77,8 @@ enum Want<'a> {
     /// The native engine runs `Meta.whnf` or `Meta.whnfCore` (selected by `Class`) for Meta;
     /// `other` is `input`.
     NativeTerm(&'a Expr),
+    /// The native engine runs `kabstract input other occs` for Meta ([`kabstract`]).
+    KAbstract(&'a Expr, &'a slean_meta_arena::rewrite::Occs),
 }
 
 /// Whether promoted questions are counted and reported (`SLEAN_DEBUG=defeq-native-stats`).
@@ -98,6 +100,9 @@ enum Promotion {
     /// A native term reduction ([`Want::NativeTerm`]): optional write-back and reduced term
     /// (`None` when the term was unchanged so the caller returns its input `Expr` with zero alloc).
     Term(Box<(Option<WriteBack>, Option<Expr>)>),
+    /// A native `kabstract` ([`Want::KAbstract`]): what it writes into Meta's state, and the
+    /// abstracted term.
+    Abstracted(Box<(WriteBack, Expr)>),
 }
 
 /// A native rewrite's result as Lean's terms ([`rewrite`]).
@@ -3785,6 +3790,7 @@ pub fn is_def_eq_native(
         Some(Promotion::Fallback(_))
         | Some(Promotion::Rewritten(_))
         | Some(Promotion::Term(_))
+        | Some(Promotion::Abstracted(_))
         | None => {
             flush_native_effects(m, eff)?;
             Ok(false)
@@ -3910,6 +3916,15 @@ fn rewrite_config(
     config: &lean_types::init::meta::defs::Config,
 ) -> slean_meta_arena::rewrite::RewriteConfig {
     use lean_types::init::meta::defs::ConfigApi as _;
+    slean_meta_arena::rewrite::RewriteConfig {
+        transparency: to_arena_transparency(config.transparency()),
+        offset_cnstrs: config.offset_cnstrs(),
+        occs: arena_occs(config.occs()),
+    }
+}
+
+/// `Occurrences` for the native engine.
+fn arena_occs(occs: &lean_types::init::meta_types::Occurrences) -> slean_meta_arena::rewrite::Occs {
     use lean_types::init::meta_types::OccurrencesView as O;
     use slean_meta_arena::rewrite::Occs;
     // An index past a machine word names no instance (`kabstract` numbers them from 1): it selects
@@ -3917,17 +3932,51 @@ fn rewrite_config(
     let nats = |v: &lean_types::List<lean_obj::Nat>| -> Vec<u64> {
         v.iter().filter_map(|n| n.to_u64()).collect()
     };
-    let occs = match config.occs().view() {
+    match occs.view() {
         O::All => Occs::All,
         O::Pos { idxs } => Occs::Pos(nats(idxs)),
         O::Neg { idxs } => Occs::Neg(nats(idxs)),
         _ => unreachable!("Occurrences has three constructors"),
-    };
-    slean_meta_arena::rewrite::RewriteConfig {
-        transparency: to_arena_transparency(config.transparency()),
-        offset_cnstrs: config.offset_cnstrs(),
-        occs,
     }
+}
+
+/// `kabstract e p occs` (Lean/Meta/KAbstract.lean, spec 027 FR21): the native engine abstracts the
+/// instances of `p` in `e` in one question under Meta's configuration, its effects written into
+/// Meta's state (the assignments of the `isDefEq`s that matched, their traces, diagnostics and
+/// zeta-delta variables). `Err`: why the engine declines the question.
+pub fn kabstract(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    p: &Expr,
+    occs: &lean_types::init::meta_types::Occurrences,
+) -> crate::meta::imports::MetaResult<Result<Expr, String>> {
+    let occs = arena_occs(occs);
+    let prev_reads = NATIVE_READS.with(|r| r.replace(0));
+    let prev_eff = NATIVE_EFFECTS.with(|e| e.borrow_mut().take());
+    let pr = shadow_at(
+        m,
+        Class::DefEqMVars,
+        e,
+        Want::KAbstract(p, &occs),
+        0,
+        Some(m.mctx()),
+        Some(current_ngen(m)),
+    );
+    let reads = NATIVE_READS.with(|r| r.replace(prev_reads));
+    let eff = NATIVE_EFFECTS.with(|e| std::mem::replace(&mut *e.borrow_mut(), prev_eff));
+    let r = match pr {
+        Some(Promotion::Abstracted(r)) => r,
+        Some(Promotion::Fallback(why)) => return Ok(Err(why)),
+        Some(_) => return Ok(Err("an answer that is not an abstraction".into())),
+        None => return Ok(Err("a question the engine could not set up".into())),
+    };
+    synth_shadow::record_search_deps(m.inner_mut(), reads)?;
+    synth_shadow::LeanTiers::flush_kept(m)?;
+    meta_tiers::MetaTiers::flush_kept(m);
+    flush_native_effects(m, eff)?;
+    let (wb, r) = *r;
+    apply_write_back(m, None, wb);
+    Ok(Ok(r))
 }
 
 /// `mkFreshExprMVar d kind n`: each of a native rewrite's telescope metavariables named by its
@@ -5754,9 +5803,18 @@ fn shadow_at(
     // promoted run writes nothing of its own on standard error.
     let quiet = matches!(
         want,
-        Want::Native(_) | Want::Rewrite(..) | Want::Check(_) | Want::NativeTerm(_)
+        Want::Native(_)
+            | Want::Rewrite(..)
+            | Want::Check(_)
+            | Want::NativeTerm(_)
+            | Want::KAbstract(..)
     ) && !native_stats_on();
-    if custom && !matches!(want, Want::Native(_) | Want::NativeTerm(_)) {
+    if custom
+        && !matches!(
+            want,
+            Want::Native(_) | Want::NativeTerm(_) | Want::Rewrite(..) | Want::KAbstract(..)
+        )
+    {
         if !quiet {
             with_stats(|s| s[class as usize].skipped_custom += 1);
         }
@@ -5775,7 +5833,10 @@ fn shadow_at(
     });
     let kenv = slean_kernel_lean::environment::Environment::from_obj(kenv);
     let mut ctx = new_meta_ctx(m);
-    if matches!(want, Want::Native(_) | Want::Rewrite(..)) {
+    if matches!(
+        want,
+        Want::Native(_) | Want::Rewrite(..) | Want::KAbstract(..)
+    ) {
         let (synth_tr, defeq_tr) = synth_shadow::arena_trace_flags(m);
         if synth_tr || defeq_tr {
             ctx.defeq_trace = Some(Vec::new());
@@ -5806,7 +5867,7 @@ fn shadow_at(
     // Local instances are collected lazily inside `synth_pending_outside` for `Want::Native`
     // (avoiding O(|local_insts|) transitive FVar/MVar collection on the >99% of `isDefEq` calls
     // that never run `synthPending`); `Want::Rewrite` collects them up front.
-    let local_insts: Vec<Expr> = if matches!(want, Want::Rewrite(..)) {
+    let local_insts: Vec<Expr> = if matches!(want, Want::Rewrite(..) | Want::KAbstract(..)) {
         use lean_types::lean::metavar_context::LocalInstanceApi as _;
         m.local_instances()
             .iter()
@@ -5855,7 +5916,11 @@ fn shadow_at(
     // only when counted: a promoted question is not, unless asked).
     let timed = !matches!(
         want,
-        Want::Native(_) | Want::Rewrite(..) | Want::Check(_) | Want::NativeTerm(_)
+        Want::Native(_)
+            | Want::Rewrite(..)
+            | Want::Check(_)
+            | Want::NativeTerm(_)
+            | Want::KAbstract(..)
     ) || native_stats_on();
     let t_enter = timed.then(std::time::Instant::now);
     let mut enter_ns = 0;
@@ -5981,7 +6046,10 @@ fn shadow_at(
             promotion,
         } => {
             let kind = match &promotion {
-                Promotion::Answer(..) | Promotion::Rewritten(_) | Promotion::Term(_) => 0,
+                Promotion::Answer(..)
+                | Promotion::Rewritten(_)
+                | Promotion::Term(_)
+                | Promotion::Abstracted(_) => 0,
                 Promotion::Stuck => 1,
                 Promotion::Fallback(why) => {
                     with_stats(|all| {
@@ -6432,7 +6500,7 @@ fn shadow_question_on(
     dec.begin(lctx.clone(), Some(mctx.clone()));
     if matches!(
         want,
-        Want::Native(_) | Want::NativeTerm(_) | Want::Rewrite(..)
+        Want::Native(_) | Want::NativeTerm(_) | Want::Rewrite(..) | Want::KAbstract(..)
     ) {
         dec.allow_foreign_fvars = true;
     }
@@ -6447,7 +6515,8 @@ fn shadow_question_on(
         | Want::Native(out)
         | Want::Rewrite(out, ..)
         | Want::Check(out)
-        | Want::NativeTerm(out) => out,
+        | Want::NativeTerm(out)
+        | Want::KAbstract(out, _) => out,
     };
     let sides = match &want {
         Want::NativeTerm(_) => dec.expr(&mut chk.st, input.as_obj()).map(|id| (id, id)),
@@ -6472,7 +6541,7 @@ fn shadow_question_on(
     }
     let lazy_all = matches!(
         want,
-        Want::Native(_) | Want::NativeTerm(_) | Want::Rewrite(..)
+        Want::Native(_) | Want::NativeTerm(_) | Want::Rewrite(..) | Want::KAbstract(..)
     );
     let mvar_free_whnf = matches!(want, Want::NativeTerm(_))
         && chk.ctx.custom_can_unfold.is_none()
@@ -6623,6 +6692,62 @@ fn shadow_question_on(
     chk.ctx.mvar_ids = ids;
     let decode_ns = t0.map_or(0, |t| t.elapsed().as_nanos() as u64);
     let t1 = std::time::Instant::now();
+    if let Want::KAbstract(_, occs) = want {
+        // The decoder is lent to the resolutions' lookups in Meta's cache, as for `isDefEq`.
+        let prev_unfolds = if chk.ctx.diag_on {
+            chk.unfolds.replace(Default::default())
+        } else {
+            None
+        };
+        if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
+            l.dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
+        } else {
+            chk.ctx.lazy_dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
+        }
+        let res = slean_meta_arena::rewrite::kabstract(chk, id, rid, occs);
+        if let Some(d) = chk.ctx.lazy_dec.take().or_else(|| {
+            chk.ctx
+                .synth_seed
+                .as_mut()
+                .and_then(|s| s.lean.as_mut())
+                .and_then(|l| l.dec.take())
+        }) {
+            *dec = d;
+        }
+        let unfolds_map = if chk.ctx.diag_on {
+            let cur = chk.unfolds.take();
+            chk.unfolds = prev_unfolds;
+            cur
+        } else {
+            None
+        };
+        {
+            use slean_meta_arena::ArenaCtx as _;
+            NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
+            NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
+        }
+        stash_native_effects(chk, dec, unfolds_map);
+        // not a Lean exception: the native engine's.
+        let promotion = match res {
+            Ok(r) => match write_back(chk, dec, Some(&[r])) {
+                Ok(wb) => match encode(chk, Some(&*dec), r, &mut FxHashMap::default()) {
+                    Some(x) => Promotion::Abstracted(Box::new((wb, x))),
+                    None => Promotion::Fallback("a term the encoding cannot express".into()),
+                },
+                Err(why) => Promotion::Fallback(why.to_string()),
+            },
+            Err(e) => Promotion::Fallback(e.msg.clone()),
+        };
+        return Outcome::Native {
+            decode_ns,
+            native_ns: if timed {
+                t1.elapsed().as_nanos() as u64
+            } else {
+                0
+            },
+            promotion,
+        };
+    }
     if let Want::Rewrite(_, cfg, symm) = want {
         // The decoder is lent to the resolutions' lookups in Meta's cache, as for `isDefEq`.
         let prev_unfolds = if chk.ctx.diag_on {
