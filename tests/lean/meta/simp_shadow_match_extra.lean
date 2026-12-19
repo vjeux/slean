@@ -4,8 +4,10 @@ matcher's equation theorems on an application with more arguments than their lef
 (`tryTheorem?`: without extra arguments, then with them), here a matcher returning a function, its
 equation theorem applying only under `backward.isDefEq.respectTransparency false` (as in Mathlib's
 Control.Functor.Multivariate). A file elaborated in a child process with `SLEAN_DEBUG=simp-shadow`
-reports no `Simp.main` call whose native result (the expression and the proof) differs from Meta's.
-(The reference prints no shadow count.)
+reports no `Simp.main` call whose native result (the expression and the proof) differs from Meta's,
+and none the engine declines: the retry's `mkCongrFun` takes the universe of the matcher's type
+(`getLevel`: `inferType` and `whnfD` at default transparency, under `simpMatchCore`'s
+`withReducible` too). (The reference prints no shadow count.)
 -/
 
 def dir : System.FilePath := "simp_shadow_match_extra_dir"
@@ -35,10 +37,11 @@ example {n} (α : TV n) {β : Type} (pp : β → Prop) (i : Fin2 n) (x : append1
   simp only [PredLast]
 "
 
-/-- The simp shadow's count on standard error, when it reports a differing call. -/
+/-- The simp shadow's count on standard error, when it reports a differing or declined call. -/
 def differing (err : String) : List String :=
   (err.splitOn "\n").filter fun l =>
-    (l.splitOn "simp-shadow: ").length > 1 && !((l.splitOn "differ 0,").length > 1)
+    (l.splitOn "simp-shadow: ").length > 1 &&
+      !((l.splitOn "differ 0,").length > 1 && (l.splitOn "declined 0,").length > 1)
 
 #eval show IO Unit from do
   IO.FS.createDirAll dir

@@ -214,10 +214,13 @@ impl Ibrr<'_> {
     }
 }
 
-/// `getLevel type`: the universe of `type`'s sort (`Lean/Meta/InferType.lean`).
+/// `getLevel type`: the universe of `type`'s sort (`Lean/Meta/InferType.lean`): `inferType` (its
+/// configuration: at least `default` transparency), then `whnfD`, whatever the caller's
+/// transparency (`simpMatchCore`'s `withReducible` would leave a definition such as `TypeVec n`
+/// folded).
 pub(crate) fn get_level<C: ArenaCtx>(chk: &mut Checker<'_, C>, ty: ExprId) -> R<LevelId> {
-    let tt = infer(chk, ty)?;
-    let tt = chk.whnf(tt)?;
+    let tt = infer_type(chk, ty)?;
+    let tt = crate::funinfo::default_whnf(chk, tt)?;
     match chk.st.expr_view(tt) {
         ExprView::Sort(l) => Ok(l),
         ExprView::MVar(_) if crate::is_assignable(chk, tt) => {
