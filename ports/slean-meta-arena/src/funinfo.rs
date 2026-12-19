@@ -4,7 +4,7 @@
 use crate::Checker;
 use crate::{ArenaCtx, Transparency};
 use slean_kernel::R;
-use slean_term::{BinderInfo, ExprId, ExprView, Terms as _, TermsMut as _};
+use slean_term::{BinderInfo, ExprId, ExprView, LevelView, Terms as _, TermsMut as _};
 
 /// The part of Meta's `ParamInfo` definitional equality reads.
 #[derive(Clone, Copy, Debug)]
@@ -166,6 +166,7 @@ fn engine_fun_info<C: ArenaCtx>(
     f: ExprId,
     n: usize,
 ) -> R<std::rc::Rc<[ParamInfo]>> {
+    let f = level_generic(chk, f);
     let mut cfg = chk.ctx.config();
     let key = (cfg.transparency, f, n as u32);
     if let Some(infos) = chk.ctx.mctx().fun_info_done.get(&key) {
@@ -191,6 +192,43 @@ fn engine_fun_info<C: ArenaCtx>(
     }
     chk.ctx.mctx_mut().fun_info_done.insert(key, infos.clone());
     Ok(infos)
+}
+
+/// `f` with its universe metavariables as the constant's own parameters, when it is a constant
+/// whose levels are all unassigned universe metavariables (a resolution's candidate, each
+/// instantiated with fresh ones): its information reads its type's binders, which such levels do
+/// not change (a metavariable, like a parameter, makes no binder's type a proposition: neither is
+/// `0`), so it is the parametric constant's, and one entry serves every instantiation.
+fn level_generic<C: ArenaCtx>(chk: &mut Checker<'_, C>, f: ExprId) -> ExprId {
+    let ExprView::Const(c, ls) = chk.st.expr_view(f) else {
+        return f;
+    };
+    if !chk.st.expr(f).has_level_mvar() {
+        return f;
+    }
+    let lv = chk.st.levels(ls).to_vec();
+    let unassigned = |chk: &Checker<'_, C>, l| {
+        matches!(chk.st.level_view(l), LevelView::MVar(_))
+            && chk.ctx.mctx().level_value(l).is_none()
+    };
+    if !lv.iter().all(|&l| unassigned(chk, l)) {
+        return f;
+    }
+    let Some(ps) = chk
+        .find_or_load_const(c)
+        .map(|ci| ci.cval().level_params.clone())
+    else {
+        return f;
+    };
+    if ps.len() != lv.len() {
+        return f;
+    }
+    let params: Vec<_> = ps
+        .iter()
+        .map(|&p| chk.st.intern_level(LevelView::Param(p)))
+        .collect();
+    let ls = chk.st.intern_levels(&params);
+    chk.st.mk_const(c, ls)
 }
 
 /// `getFunInfoAux`: the telescope (`forallBoundedTelescope fnType n`), then per parameter
