@@ -67,6 +67,14 @@ fn worker_output(
     ))
 }
 
+/// spec 031 FR115: a module's name as the build's schedule knows it
+/// ([`crate::build::lake_workers::schedule`]).
+pub(crate) fn module_key(name: &lean_types::init::prelude::Name) -> String {
+    slean_init::core_data::init::data::to_string::name::name_to_string(name.clone(), false)
+        .as_str()
+        .to_string()
+}
+
 /// `SearchPath.toString`: the directories joined with the platform's separator.
 fn search_path(dirs: &List<FilePath>) -> String {
     let sep = if cfg!(windows) { ";" } else { ":" };
@@ -514,21 +522,32 @@ pub fn compile_lean_module(
             // spec 043 FR8: a run that loads a snapshot takes its imports from it, not from a
             // worker's (a worker's would be loaded again beside them).
             let loads = args.iter().any(|a| a.starts_with("--incr-load="));
-            let worker = if loads {
-                None
-            } else {
-                worker_output(&s(&lean), &args, &env, closure.as_ref())
-            };
-            let out = match worker {
-                Some(out) => {
-                    log.push(
-                        crate::util::elog::TRACE,
-                        &crate::util::proc::cmd_log(&spawn_args),
-                    );
-                    out
+            // spec 031 FR115: its process slot goes first to the module the longest chain of
+            // the build's modules waits on.
+            let priority = crate::build::lake_workers::schedule::priority(&module_key(
+                lean_types::init::prelude::Name::cast_ref(
+                    setup.as_obj().ctor().expect("a ModuleSetup").field(0),
+                ),
+            ));
+            let out = crate::build::lake_workers::schedule::with_priority(priority, || {
+                let worker = if loads {
+                    None
+                } else {
+                    worker_output(&s(&lean), &args, &env, closure.as_ref())
+                };
+                match worker {
+                    Some(out) => {
+                        log.push(
+                            crate::util::elog::TRACE,
+                            &crate::util::proc::cmd_log(&spawn_args),
+                        );
+                        Ok(out)
+                    }
+                    None => {
+                        crate::util::proc::raw_proc_in(log, &spawn_args, false, &LOption::none())
+                    }
                 }
-                None => crate::util::proc::raw_proc_in(log, &spawn_args, false, &LOption::none())?,
-            };
+            })?;
             use lean_types::init::system::io::OutputApi;
             let out_log_pos = log.pos();
             let stdout = out.stdout().as_str().to_string();

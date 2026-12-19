@@ -13,6 +13,75 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex};
 
+/// The process slots are the process's: the tests taking them run one at a time.
+static SLOTS_TAKEN: Mutex<()> = Mutex::new(());
+
+/// spec 031 FR115: a module's priority is the length of the longest chain of the build's modules
+/// importing it, itself included, as their headers' imports are recorded.
+#[test]
+fn a_modules_priority_is_its_longest_chain_of_importers() {
+    use lake_workers::schedule::{note_imports, priority};
+    // Names of their own: the schedule is the process's.
+    note_imports("Fr106.A", ["Fr106.B".to_string()]);
+    note_imports("Fr106.B", ["Fr106.C".to_string()]);
+    note_imports("Fr106.D", ["Fr106.C".to_string()]);
+    assert_eq!(priority("Fr106.C"), 3);
+    assert_eq!(priority("Fr106.B"), 2);
+    assert_eq!(priority("Fr106.A"), 1);
+    assert_eq!(priority("Fr106.D"), 1);
+    // A module importing A, recorded later, lengthens every chain below it.
+    note_imports("Fr106.E", ["Fr106.A".to_string()]);
+    assert_eq!(priority("Fr106.C"), 4);
+    assert_eq!(priority("Fr106.D"), 1);
+    assert_eq!(priority("Fr106.Unknown"), 1);
+}
+
+/// spec 031 FR115: a freed slot goes to the waiting module with the highest priority, whatever
+/// the order they asked in.
+#[test]
+fn a_freed_slot_goes_to_the_highest_priority() {
+    let _slots = SLOTS_TAKEN.lock().unwrap_or_else(|e| e.into_inner());
+    use lake_workers::schedule::with_priority;
+    let n = count();
+    let running = Arc::new(AtomicUsize::new(0));
+    let (release, released) = channel::<()>();
+    let released = Arc::new(Mutex::new(released));
+    let mut threads = vec![];
+    for _ in 0..n {
+        let (running, released) = (running.clone(), released.clone());
+        threads.push(std::thread::spawn(move || {
+            with_slot(Kind::Lean, || {
+                running.fetch_add(1, Ordering::SeqCst);
+                released.lock().unwrap().recv().unwrap();
+            })
+        }));
+    }
+    while running.load(Ordering::SeqCst) < n {
+        std::thread::yield_now();
+    }
+    let order = Arc::new(Mutex::new(vec![]));
+    let asked = slots_asked(Kind::Lean);
+    for (i, p) in [1u32, 3, 2, 3].into_iter().enumerate() {
+        let order = order.clone();
+        threads.push(std::thread::spawn(move || {
+            with_priority(p, || {
+                with_slot(Kind::Lean, || order.lock().unwrap().push((p, i)))
+            })
+        }));
+        while slots_asked(Kind::Lean) < asked + i as u64 + 1 {
+            std::thread::yield_now();
+        }
+    }
+    for _ in 0..n {
+        release.send(()).unwrap();
+    }
+    for t in threads {
+        t.join().unwrap();
+    }
+    // The highest first, the first to ask among equals.
+    assert_eq!(*order.lock().unwrap(), vec![(3, 1), (3, 3), (2, 2), (1, 0)]);
+}
+
 /// spec 031 FR66: a request carries the command line, the directory and the variables; an
 /// answer is the exit code, the outputs' lengths and whether the worker retires, or a decline, for
 /// its request only.
@@ -82,6 +151,7 @@ fn requests_and_answers_are_one_json_line_each() {
 /// the order they asked for a slot.
 #[test]
 fn processes_run_in_count_slots_in_the_order_asked() {
+    let _slots = SLOTS_TAKEN.lock().unwrap_or_else(|e| e.into_inner());
     let n = count();
     let running = Arc::new(AtomicUsize::new(0));
     let most = Arc::new(AtomicUsize::new(0));
@@ -174,6 +244,7 @@ fn a_module_goes_to_an_idle_worker_its_imports_cover() {
 /// LeanCert's 1-second modules waited 324 s behind a C compilation holding a shared slot.
 #[test]
 fn a_modules_lean_waits_for_no_other_process() {
+    let _slots = SLOTS_TAKEN.lock().unwrap_or_else(|e| e.into_inner());
     assert_eq!(Kind::of("/opt/slean/bin/lean"), Kind::Lean);
     assert_eq!(Kind::of("lean"), Kind::Lean);
     assert_eq!(Kind::of("/usr/bin/cc"), Kind::Other);

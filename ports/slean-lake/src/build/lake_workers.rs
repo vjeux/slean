@@ -19,6 +19,8 @@ use std::sync::{Condvar, Mutex};
 
 #[path = "machine_lanes.rs"]
 mod machine_lanes;
+#[path = "schedule.rs"]
+pub mod schedule;
 
 /// What a module's `lean` did: as `IO.Process.output` reports it.
 #[derive(Debug, PartialEq, Eq)]
@@ -90,11 +92,17 @@ static POOL: Mutex<Pool> = Mutex::new(Pool {
 });
 static IDLE: Condvar = Condvar::new();
 
-/// The build's external processes of one kind running at once ([`with_slot`]): ticket `t` runs
-/// once `t < done + n`, so tickets run in the order they were taken.
+/// The build's external processes of one kind running at once ([`with_slot`]): at most `n`, the
+/// waiting asker with the highest priority taking the next free slot, the first to ask among
+/// equals.
 struct Slots {
+    /// The slots asked for so far (granted or waiting), each asker's turn among equals.
     next: u64,
-    done: u64,
+    /// The slots granted and not yet freed.
+    running: u64,
+    /// The askers waiting: their priority ([`schedule::current`], 0 for other processes than
+    /// modules' `lean`) and turn, the highest priority first, the earliest turn among equals.
+    waiting: std::collections::BinaryHeap<(u32, std::cmp::Reverse<u64>)>,
 }
 
 /// spec 031 FR66: the kinds of the build's external processes, each with slots of its own.
@@ -126,14 +134,23 @@ impl Kind {
 }
 
 static SLOTS: [Mutex<Slots>; 2] = [
-    Mutex::new(Slots { next: 0, done: 0 }),
-    Mutex::new(Slots { next: 0, done: 0 }),
+    Mutex::new(Slots {
+        next: 0,
+        running: 0,
+        waiting: std::collections::BinaryHeap::new(),
+    }),
+    Mutex::new(Slots {
+        next: 0,
+        running: 0,
+        waiting: std::collections::BinaryHeap::new(),
+    }),
 ];
 static SLOT_FREED: [Condvar; 2] = [Condvar::new(), Condvar::new()];
 
 /// spec 031 FR66: runs `f`, which runs one of the build's external processes of the kind `kind`
 /// (a module's `lean`, in a worker or spawned; or the C compiler, `git`, `curl`…) and waits for it,
-/// in one of that kind's process slots, granted in the order they are asked for, while the task
+/// in one of that kind's process slots, granted in the order they are asked for (a module's `lean`
+/// by its priority first, FR115: [`schedule::with_priority`]), while the task
 /// manager lends the queued tasks another worker (spec 010 FR47, at most `LEAN_NUM_THREADS` at
 /// once). Lake runs its jobs, their processes included, in the task manager's `LEAN_NUM_THREADS`
 /// workers, which bounded the processes running at once; but a job waiting for its process held
@@ -147,19 +164,28 @@ pub(crate) fn with_slot<R>(kind: Kind, f: impl FnOnce() -> R) -> R {
     let (slots, freed) = (&SLOTS[kind as usize], &SLOT_FREED[kind as usize]);
     slean_rt::task::blocking(|| {
         let n = kind.slots() as u64;
+        let priority = match kind {
+            Kind::Lean => schedule::current(),
+            Kind::Other => 0,
+        };
         let mut s = slots.lock().unwrap_or_else(|e| e.into_inner());
-        let ticket = s.next;
+        let me = (priority, std::cmp::Reverse(s.next));
         s.next += 1;
-        while ticket >= s.done + n {
+        s.waiting.push(me);
+        while s.running >= n || s.waiting.peek() != Some(&me) {
             s = freed.wait(s).unwrap_or_else(|e| e.into_inner());
         }
+        s.waiting.pop();
+        s.running += 1;
+        // The next asker may take a slot still free.
+        freed.notify_all();
         drop(s);
         /// Frees the slot when `f` returns or unwinds.
         struct Freed(&'static Mutex<Slots>, &'static Condvar);
         impl Drop for Freed {
             fn drop(&mut self) {
                 let mut s = self.0.lock().unwrap_or_else(|e| e.into_inner());
-                s.done += 1;
+                s.running -= 1;
                 self.1.notify_all();
             }
         }

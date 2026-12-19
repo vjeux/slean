@@ -965,6 +965,11 @@ pub fn fetch_import_info(
         if n == 0 {
             continue;
         }
+        // spec 031 FR115: the build's modules this one waits on.
+        crate::build::lake_workers::schedule::note_imports(
+            &crate::build::actions::module_key(&mod_name),
+            [crate::build::actions::module_key(&imp_mod)],
+        );
         let imp_s = lean_obj::Shared::new(imp.clone());
         if n == 1 {
             let r = module_fetch_export_info(
