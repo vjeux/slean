@@ -8,8 +8,9 @@
 //! The tree itself is Lean's (the instance extension's state): whoever decoded the question gives
 //! its nodes through [`TrieSource`], lazily.
 
+use crate::Checker;
 use crate::{ArenaCtx, Transparency, decline};
-use slean_kernel::{Checker, R};
+use slean_kernel::R;
 use slean_term::{BigUint, ExprId, ExprView, NameId, StrId, Terms as _, TermsMut as _};
 
 /// A literal key (`Key.lit`): a natural number or a string.

@@ -3,8 +3,9 @@
 //! Apache 2.0) over the native metavariable context. What would make a fresh universe
 //! metavariable (`solveSelfMax`, `decLevel?` of one) or postpone a constraint declines.
 
+use crate::Checker;
 use crate::{ArenaCtx, decline, inst_level};
-use slean_kernel::{Checker, R};
+use slean_kernel::R;
 use slean_term::{
     ExprId, ExprView, LevelId, LevelView, NameId, NameView, Terms as _, TermsMut as _,
 };

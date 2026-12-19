@@ -125,7 +125,7 @@ pub(super) fn config_key(ctx: &MetaCtx) -> u64 {
 /// Lean's term for `e` (the question's decoder lent to the resolutions' tiers while the engine
 /// runs: a decoded term is its object), `None` for one with the checker's own variables.
 fn lean_term(
-    chk: &slean_kernel::Checker<'_, MetaCtx>,
+    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
     e: ExprId,
     memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Option<Expr> {
@@ -141,7 +141,10 @@ fn lean_term(
 /// `checkInferTypeCache e`'s lookup: whether Meta's cache, as the question found it, holds `e`
 /// in the current configuration. A term with the checker's own variables is not there (Meta's
 /// telescopes make fresh ones).
-pub(super) fn lean_infer_cached(chk: &mut slean_kernel::Checker<'_, MetaCtx>, e: ExprId) -> bool {
+pub(super) fn lean_infer_cached(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    e: ExprId,
+) -> bool {
     let Some(mut t) = chk.ctx.meta_tiers.take() else {
         return false;
     };
@@ -155,7 +158,7 @@ pub(super) fn lean_infer_cached(chk: &mut slean_kernel::Checker<'_, MetaCtx>, e:
 
 /// `modifyInferTypeCache (·.insert key ty)`: filed with the question's answer.
 pub(super) fn lean_infer_insert(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     e: ExprId,
     ty: ExprId,
 ) {
@@ -175,7 +178,7 @@ pub(super) fn lean_infer_insert(
 /// `checkFunInfoCache`'s lookup: whether Meta's cache, as the question found it, holds `f` with
 /// `n` arguments in the current configuration.
 pub(super) fn lean_fun_info_cached(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     f: ExprId,
     n: usize,
 ) -> bool {
@@ -194,7 +197,7 @@ pub(super) fn lean_fun_info_cached(
 /// `checkFunInfoCache`'s insertion of Meta's `FunInfo` for `f` with `n` arguments: filed with the
 /// question's answer.
 pub(super) fn lean_fun_info_insert(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     f: ExprId,
     n: usize,
     info: &slean_meta_arena::funinfo::FullFunInfo,

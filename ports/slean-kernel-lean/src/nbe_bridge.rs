@@ -2709,18 +2709,18 @@ impl<'t, T: Terms> Enc<'t, T> {
     }
 }
 
-/// Step 3 P2 (spec 014 FR18): runs `f` with a reference checker under `ctx` over the fast kernel's
+/// Step 3 P2 (spec 027 FR22): runs `f` with a reference checker under `ctx` over the fast kernel's
 /// store for `env`: its frozen base of decoded constants (for `env`'s imports, [`reset_for`]), a
 /// fresh overlay, and a loader that decodes `env`'s other constants when the checker needs them,
 /// asking `fallback` for a constant `env` lacks (one Meta's environment has that the kernel has
 /// not received yet).
 /// Nothing `f` decodes outlives it: the store is left as it was (nothing thawed, nothing kept for
 /// the next check), and goes back to the pool. Used by slean-meta's shadow of its `whnf`.
-pub fn with_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
+pub fn with_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
     env: &Environment,
     fallback: &dyn Fn(&Obj) -> Option<Obj>,
     ctx: C,
-    f: impl FnOnce(&mut slean_kernel::Checker<'_, C>) -> R,
+    f: impl FnOnce(&mut slean_meta_arena::Checker<'_, C>) -> R,
 ) -> R {
     with_known(|known| {
         reset_for(known, env);
@@ -2743,7 +2743,7 @@ pub fn with_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
         );
         loader.fallback = Some(fallback);
         let loading = slean_kernel::Loading::new(loader);
-        let mut chk = slean_kernel::Checker::with_ctx(frozen, &known.env, ctx);
+        let mut chk = slean_meta_arena::Checker::with_ctx(frozen, &known.env, ctx);
         chk.set_loader(&loading);
         let room =
             crate::interrupt::stack_available().saturating_sub(slean_kernel::limits::STACK_MARGIN);
@@ -2760,7 +2760,7 @@ const ARENA_ROOM: usize = 1 << 16;
 #[derive(Default)]
 pub struct MetaArena {
     store: (u64, u64),
-    parts: Option<(slean_term::LocalParts, slean_kernel::CheckerSeed)>,
+    parts: Option<(slean_term::LocalParts, slean_meta_arena::CheckerSeed)>,
 }
 
 impl MetaArena {
@@ -2776,12 +2776,12 @@ impl MetaArena {
 /// the store first, so an overlay must not hold what the store gained): what earlier calls
 /// interned stays, with its ids.
 /// `f` learns whether the overlay is the kept one (`false`: the caller's records of ids are void).
-pub fn with_persistent_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
+pub fn with_persistent_meta_checker<C: slean_meta_arena::ctx::ReduceCtx, R>(
     env: &Environment,
     fallback: &dyn Fn(&Obj) -> Option<Obj>,
     arena: &mut MetaArena,
     ctx: C,
-    f: impl FnOnce(&mut slean_kernel::Checker<'_, C>, bool) -> R,
+    f: impl FnOnce(&mut slean_meta_arena::Checker<'_, C>, bool) -> R,
 ) -> R {
     // The store the arena's overlay is on, when free: the overlay and the caller's records of it
     // are kept (another store empties them, and checks on other threads take and give back
@@ -2821,7 +2821,7 @@ pub fn with_persistent_meta_checker<C: slean_kernel::ctx::ReduceCtx, R>(
             None => (false, frozen.local(), None),
         };
         meta_locals_follow_overlay(kept);
-        let mut chk = slean_kernel::Checker::with_ctx_on(st, &known.env, ctx, seed);
+        let mut chk = slean_meta_arena::Checker::with_ctx_on(st, &known.env, ctx, seed);
         chk.set_loader(&loading);
         let room =
             crate::interrupt::stack_available().saturating_sub(slean_kernel::limits::STACK_MARGIN);

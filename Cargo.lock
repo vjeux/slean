@@ -1296,7 +1296,6 @@ dependencies = [
  "num-traits",
  "rayon",
  "rustc-hash",
- "serde_json",
  "slean-base",
  "slean-db",
  "slean-olean",
@@ -1319,6 +1318,7 @@ dependencies = [
  "slean-base",
  "slean-kernel",
  "slean-leanobj",
+ "slean-meta-arena",
  "slean-rt",
  "slean-term",
  "smallvec",
@@ -1416,8 +1416,12 @@ name = "slean-meta-arena"
 version = "0.0.0"
 dependencies = [
  "num-bigint",
+ "num-integer",
+ "num-traits",
  "rustc-hash",
+ "serde_json",
  "slean-kernel",
+ "slean-olean",
  "slean-term",
 ]
 

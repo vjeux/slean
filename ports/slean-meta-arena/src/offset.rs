@@ -2,10 +2,11 @@
 //! `mkOffset`; Copyright (c) 2019 Microsoft Corporation, Apache 2.0): `s + k₁ =?= t + k₂` and
 //! numerals, with the structural `Nat` instance tests of `NatInstTesters.lean`.
 
+use crate::Checker;
 use crate::defeq::{LB, is_expr_def_eq_aux};
 use crate::{ArenaCtx, Transparency, decline, inst};
 use num_bigint::BigUint;
-use slean_kernel::{Checker, R};
+use slean_kernel::R;
 use slean_term::{ExprId, ExprView, LevelView, NameId, Terms as _, TermsMut as _};
 
 fn name<C: ArenaCtx>(chk: &mut Checker<'_, C>, dotted: &'static str) -> NameId {

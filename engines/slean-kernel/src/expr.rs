@@ -230,7 +230,7 @@ pub(crate) fn instantiate_from<T: TermsMut>(
 }
 
 /// `instantiate(e, v)` for a single value: bound variable 0 becomes `v`.
-pub(crate) fn instantiate1<T: TermsMut>(st: &mut T, e: ExprId, v: ExprId) -> ExprId {
+pub fn instantiate1<T: TermsMut>(st: &mut T, e: ExprId, v: ExprId) -> ExprId {
     instantiate_from(st, e, 0, &[v])
 }
 
@@ -261,7 +261,7 @@ pub fn instantiate_rev<T: TermsMut>(st: &mut T, e: ExprId, subst: &[ExprId]) -> 
 
 /// Replaces the free variables `fvars[i]` by bound variables, the last one becoming
 /// `#0` (Lean's `abstract`).
-pub(crate) fn abstract_fvars<T: TermsMut>(st: &mut T, e: ExprId, fvars: &[ExprId]) -> ExprId {
+pub fn abstract_fvars<T: TermsMut>(st: &mut T, e: ExprId, fvars: &[ExprId]) -> ExprId {
     let n = fvars.len() as u32;
     if n == 0 || !st.expr(e).has_fvar() {
         return e;
@@ -286,7 +286,7 @@ pub(crate) fn abstract_fvars<T: TermsMut>(st: &mut T, e: ExprId, fvars: &[ExprId
 }
 
 /// Whether bound variable `i` occurs loose in `e`.
-pub(crate) fn has_loose_bvar<T: Terms>(st: &T, e: ExprId, i: u32) -> bool {
+pub fn has_loose_bvar<T: Terms>(st: &T, e: ExprId, i: u32) -> bool {
     fn go<T: Terms>(st: &T, e: ExprId, i: u32, seen: &mut FxHashMap<(u32, u32), ()>) -> bool {
         let n = st.expr(e);
         if i >= n.loose_bvar_range() {
@@ -318,7 +318,7 @@ pub(crate) fn has_loose_bvar<T: Terms>(st: &T, e: ExprId, i: u32) -> bool {
 /// Replaces universe parameters `ps[i]` by `ls[i]` everywhere in `e`, rebuilding universes as
 /// the kernel does or, with `meta`, as Meta's `Expr.instantiateLevelParams` does
 /// ([`crate::level::LevelOps::instantiate_level`]).
-pub(crate) fn instantiate_lparams<T: TermsMut>(
+pub fn instantiate_lparams<T: TermsMut>(
     st: &mut T,
     e: ExprId,
     ps: &[NameId],
@@ -368,7 +368,7 @@ pub(crate) fn instantiate_lparams<T: TermsMut>(
 }
 
 /// Lean's `cheap_beta_reduce`.
-pub(crate) fn cheap_beta_reduce<T: TermsMut>(st: &mut T, e: ExprId) -> ExprId {
+pub fn cheap_beta_reduce<T: TermsMut>(st: &mut T, e: ExprId) -> ExprId {
     if st.expr(e).kind() != ExprKind::App {
         return e;
     }

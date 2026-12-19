@@ -5,14 +5,15 @@
 //! metavariable context. What would make an auxiliary metavariable (constant approximation,
 //! `elimMVarDeps`, context approximation) or synthesize an instance declines.
 
+use crate::Checker;
+use crate::ctx::FOREIGN_FVAR;
 use crate::defeq::{
     LB, check_point, implicit_config, infer_type_config, instances_config, is_def_eq_args,
     is_expr_def_eq_aux,
 };
 use crate::{ArenaCtx, beta_rev, decline, inst};
 use rustc_hash::FxHashMap;
-use slean_kernel::ctx::FOREIGN_FVAR;
-use slean_kernel::{Checker, R};
+use slean_kernel::R;
 use slean_term::{ExprId, ExprView, FVarId, Terms as _, TermsMut as _};
 
 /// The code of the free variable `e` in a local context ([`crate::MVarDecl::lctx`]): a foreign

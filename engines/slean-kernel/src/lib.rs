@@ -21,25 +21,21 @@
 
 pub mod alloc;
 pub mod builtins;
-pub mod ctx;
 pub mod env;
 pub mod error;
-mod expr;
+pub mod expr;
 pub mod kcheck;
-mod level;
+pub mod level;
 pub mod limits;
 pub mod loader;
 pub mod names;
 pub mod nbe;
-pub mod tc;
 
-pub use ctx::{Kernel, ReduceCtx};
 pub use env::Env;
 pub use error::{Failure, KernelError, R};
 pub use expr::{expr_eqv, instantiate_rev, lift_loose_bvars, lower_loose_bvars};
 pub use level::{mk_level_imax_prime, mk_level_max_prime};
 pub use loader::{EnvLoader, Loading, NoLoader};
-pub use tc::{Caches, Checker, CheckerSeed, Session};
 
 use slean_term::decl::*;
 use slean_term::*;
@@ -235,7 +231,7 @@ pub struct CheckReport {
 }
 
 /// Whether `SLEAN_DEBUG=trace-delta` asks for a trace of lazy delta steps (diagnostics).
-pub(crate) fn trace_delta() -> bool {
+pub fn trace_delta() -> bool {
     static T: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *T.get_or_init(|| slean_base::debug("trace-delta"))
 }
@@ -264,7 +260,7 @@ pub fn find_decl(store: &Frozen, decls: &[ExportDecl], name: &str) -> Option<usi
 /// closedness of such a term cannot be read off its nodes (spec 014 FR6). Lean itself keeps
 /// ranges below 2^20.
 /// Why a declaration with a term nested too deep is declined.
-pub(crate) const TOO_DEEP: &str = "a term of the declaration is nested under 65,535 binders or more, more than the store's loose bound variable ranges keep";
+pub const TOO_DEEP: &str = "a term of the declaration is nested under 65,535 binders or more, more than the store's loose bound variable ranges keep";
 
 pub(crate) fn decline_if_too_deep<T: slean_term::Terms>(st: &T, d: &ExportDecl) -> R<()> {
     if nbe::decl_terms(d)

@@ -1,7 +1,7 @@
 //! The reducer `Checker`: type inference, weak head normalization and definitional equality,
-//! generic over a reduction context (spec 014 FR18, [`crate::ctx`]), for Meta's native `whnf` and
-//! `isDefEq` (spec 027) and the Step 3 call corpus (`kcheck corpus`). The kernel's own checks run
-//! on the evaluation-based kernel alone ([`crate::nbe`]).
+//! generic over a reduction context (spec 027 FR22, [`crate::ctx`]), for Meta's native `whnf` and
+//! `isDefEq` (spec 027) and the Step 3 call corpus (`slean-corpus`). The kernel's own checks run
+//! on the evaluation-based kernel alone ([`slean_kernel::nbe`]).
 //!
 //! A port of Lean 4's `src/kernel/type_checker.cpp` (v4.36.0), with the recursor and
 //! quotient reduction of `inductive.h` and `quot.h`, on hash-consed terms: caches are
@@ -16,14 +16,14 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use slean_term::decl::*;
 use slean_term::*;
 
-use crate::builtins::STRING_EXPANSION;
 use crate::ctx::{FOREIGN_FVAR, Kernel, ReduceCtx};
-use crate::env::Env;
-use crate::error::*;
-use crate::expr::*;
-use crate::level::LevelOps;
-use crate::limits::*;
-use crate::names::Names;
+use slean_kernel::builtins::STRING_EXPANSION;
+use slean_kernel::env::Env;
+use slean_kernel::error::*;
+use slean_kernel::expr::*;
+use slean_kernel::level::LevelOps;
+use slean_kernel::limits::*;
+use slean_kernel::names::Names;
 
 /// What a checker's session loaded that a later session on the same overlay and environment may
 /// keep ([`Checker::take_session`], [`Checker::put_session`]): the constants and values its
@@ -168,7 +168,7 @@ fn pair_key(a: ExprId, b: ExprId) -> u64 {
 }
 
 /// One kernel worker: a term store overlay, caches and a local context. Its reductions are
-/// generic over their context `C` (spec 014 FR18, [`crate::ctx`]); the kernel's is [`Kernel`].
+/// generic over their context `C` (spec 027 FR22, [`crate::ctx`]); the kernel's is [`Kernel`].
 pub struct Checker<'a, C = Kernel> {
     /// The context of the reductions.
     pub ctx: C,
@@ -205,7 +205,7 @@ pub struct Checker<'a, C = Kernel> {
     pub v4_36_rec_order: bool,
     /// The checker's steps (one per `whnf_core`, `infer_type_core` and `is_def_eq_core`, where
     /// Lean's kernel counts a heartbeat) and the budget past which a check declines with
-    /// [`crate::nbe::OUT_OF_STEPS`] (0: none; [`Checker::set_limits`]).
+    /// [`slean_kernel::nbe::OUT_OF_STEPS`] (0: none; [`Checker::set_limits`]).
     ticks: u64,
     max_ticks: u64,
     /// Under `diagnostics`, the unfoldings, by constant, as Lean's kernel counts them
@@ -220,18 +220,18 @@ pub struct Checker<'a, C = Kernel> {
     unfold_cache: FxHashMap<u32, ExprId>,
     /// Where theorem values left out of the store come from, and those loaded into `st` this
     /// session (spec 014 FR12).
-    theorem_values: Option<crate::TheoremSource>,
+    theorem_values: Option<slean_kernel::TheoremSource>,
     loaded: FxHashMap<NameId, ExprId>,
     /// Where the constants `env` does not hold come from ([`Checker::set_loader`]), and what
     /// this session loaded (`None`: no such constant).
-    pub(crate) loader: Option<&'a dyn crate::loader::DynLoading>,
+    pub(crate) loader: Option<&'a dyn slean_kernel::loader::DynLoading>,
     loaded_consts: FxHashMap<NameId, Option<Rc<ConstantInfo>>>,
     /// Constants held (by `env` or the block) whose related constants this session made sure of.
     related_done: FxHashSet<NameId>,
     /// The built-ins the environment holds, found once a session (spec 014 FR20).
-    builtins: Option<crate::builtins::Builtins>,
+    builtins: Option<slean_kernel::builtins::Builtins>,
     /// The declarations decoded into this session's overlay for a check
-    /// ([`crate::nbe::Worker::check_decoded`]), by name, with their order.
+    /// ([`slean_kernel::nbe::Worker::check_decoded`]), by name, with their order.
     own_consts: FxHashMap<NameId, (Rc<ConstantInfo>, u32)>,
     /// Sessions started (a decoded declaration's terms last until the next).
     pub(crate) epoch: u64,
@@ -304,10 +304,10 @@ impl<'a> Checker<'a, Kernel> {
     }
 
     /// [`Checker::new`] with a loader ([`Checker::set_loader`]).
-    pub fn with_loader<L: crate::loader::EnvLoader + 'a>(
+    pub fn with_loader<L: slean_kernel::loader::EnvLoader + 'a>(
         base: &'a Frozen,
         env: &'a Env,
-        loading: &'a crate::loader::Loading<L>,
+        loading: &'a slean_kernel::loader::Loading<L>,
     ) -> Checker<'a> {
         let mut c = Checker::new(base, env);
         c.set_loader(loading);
@@ -316,7 +316,7 @@ impl<'a> Checker<'a, Kernel> {
 }
 
 impl<'a, C: ReduceCtx> Checker<'a, C> {
-    /// A checker over `base` and `env` whose reductions ask `ctx` (spec 014 FR18).
+    /// A checker over `base` and `env` whose reductions ask `ctx` (spec 027 FR22).
     pub fn with_ctx(base: &'a Frozen, env: &'a Env, ctx: C) -> Checker<'a, C> {
         Self::with_ctx_on(base.local(), env, ctx, None)
     }
@@ -394,7 +394,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     }
 
     /// Uses `values` for the theorem values left out of the store.
-    pub fn set_theorem_values(&mut self, values: Option<crate::TheoremSource>) {
+    pub fn set_theorem_values(&mut self, values: Option<slean_kernel::TheoremSource>) {
         self.theorem_values = values;
     }
 
@@ -419,14 +419,14 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             Err(m) => return decline(format!("the value of a theorem could not be loaded: {m}")),
         };
         if self.st.expr(e).loose_bvar_range() == u32::MAX {
-            return decline(crate::TOO_DEEP);
+            return decline(slean_kernel::TOO_DEEP);
         }
         self.loaded.insert(name, e);
         Ok(e)
     }
 
     /// The value `v` of the definition, theorem or opaque constant `name`, or, when its loader
-    /// left it out (`ExprId::NONE`, [`crate::EnvLoader::value`]), its value loaded into the
+    /// left it out (`ExprId::NONE`, [`slean_kernel::EnvLoader::value`]), its value loaded into the
     /// overlay (once a session).
     pub(crate) fn def_value(&mut self, name: NameId, v: ExprId) -> R<ExprId> {
         if v != ExprId::NONE {
@@ -454,7 +454,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             }
         };
         if self.st.expr(e).loose_bvar_range() == u32::MAX {
-            return decline(crate::TOO_DEEP);
+            return decline(slean_kernel::TOO_DEEP);
         }
         self.loaded.insert(name, e);
         Ok(e)
@@ -466,7 +466,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     }
 
     /// [`Checker::reset_session`] for a checker reused declaration after declaration (a native
-    /// Meta core's, spec 014 FR19): its overlay and caches also give back the room a large
+    /// Meta core's, spec 027 FR23): its overlay and caches also give back the room a large
     /// declaration grew them to past `keep` entries ([`Local::clear_and_shrink`]).
     pub fn reset_declaration(&mut self, keep: usize) {
         self.reset(Some(keep));
@@ -606,9 +606,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// FR15): each the first time a check needs it in a session, its terms in `st`, with
     /// order 0. A rejection that follows a lookup no load answered declines
     /// ([`Checker::loaded_verdict`]).
-    pub fn set_loader<L: crate::loader::EnvLoader + 'a>(
+    pub fn set_loader<L: slean_kernel::loader::EnvLoader + 'a>(
         &mut self,
-        loading: &'a crate::loader::Loading<L>,
+        loading: &'a slean_kernel::loader::Loading<L>,
     ) {
         if L::LOADS {
             self.loader = Some(loading);
@@ -633,8 +633,8 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             .get(&n)
             .or_else(|| self.own_consts.get(&n).map(|x| &x.0))
         {
-            Some(c) => Some(crate::loader::related(c)),
-            None => env.get(n).map(|e| crate::loader::related(&e.info)),
+            Some(c) => Some(slean_kernel::loader::related(c)),
+            None => env.get(n).map(|e| slean_kernel::loader::related(&e.info)),
         };
         match held {
             // Held, but perhaps without what its record names.
@@ -655,7 +655,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let Some(loader) = self.loader else {
             return Ok(());
         };
-        // The anonymous name never resolves (spec 014 FR20, [`crate::Env::add`]).
+        // The anonymous name never resolves (spec 014 FR20, [`slean_kernel::Env::add`]).
         if n == NameId::ANONYMOUS {
             self.loaded_consts.insert(n, None);
             return Ok(());
@@ -683,10 +683,10 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         }
         for e in terms {
             if e != ExprId::NONE && self.st.expr(e).loose_bvar_range() == u32::MAX {
-                return decline(crate::TOO_DEEP);
+                return decline(slean_kernel::TOO_DEEP);
             }
         }
-        for m in crate::loader::related(&c) {
+        for m in slean_kernel::loader::related(&c) {
             self.ensure(m)?;
         }
         Ok(())
@@ -758,7 +758,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     }
 
     /// The built-ins the environment holds (spec 014 FR20), found once a session.
-    fn builtins(&mut self) -> crate::builtins::Builtins {
+    fn builtins(&mut self) -> slean_kernel::builtins::Builtins {
         if let Some(b) = self.builtins {
             return b;
         }
@@ -778,7 +778,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
             n.list_nil,
             n.list_cons,
         ];
-        names.extend(crate::builtins::nat_ops(&n));
+        names.extend(slean_kernel::builtins::nat_ops(&n));
         let mut found: FxHashMap<NameId, ConstantInfo> = FxHashMap::default();
         for c in names {
             // A constant the loader cannot bring is not a built-in.
@@ -788,14 +788,14 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
                 found.insert(c, ci);
             }
         }
-        let b = crate::builtins::Builtins::of(&self.st, &n, &|c| found.get(&c).cloned());
+        let b = slean_kernel::builtins::Builtins::of(&self.st, &n, &|c| found.get(&c).cloned());
         self.builtins = Some(b);
         b
     }
 
     /// Whether the `Nat` operation named `c` is the built-in the kernel computes.
     fn builtin_nat_op(&mut self, c: NameId) -> bool {
-        let ops = crate::builtins::nat_ops(&self.names);
+        let ops = slean_kernel::builtins::nat_ops(&self.names);
         let b = self.builtins();
         ops.iter()
             .position(|&x| x == c)
@@ -1173,13 +1173,13 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         let sp = std::hint::black_box(&marker) as *const u8 as usize;
         if self.stack_base.saturating_sub(sp) > self.stack_limit {
             self.depth -= 1;
-            return decline(crate::nbe::OUT_OF_STACK);
+            return decline(slean_kernel::nbe::OUT_OF_STACK);
         }
         Ok(())
     }
 
     /// Bounds the checks that follow: at most `steps` steps ([`Checker::tick`]), counted from
-    /// here; past them a check declines with [`crate::nbe::OUT_OF_STEPS`], which the bridge
+    /// here; past them a check declines with [`slean_kernel::nbe::OUT_OF_STEPS`], which the bridge
     /// reports as Lean reports its kernel's deterministic timeout (spec 014 FR31, spec 001 DEC-6).
     pub fn set_limits(&mut self, steps: Option<u64>) {
         self.ticks = 0;
@@ -1192,7 +1192,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     fn tick(&mut self) -> R<()> {
         self.ticks += 1;
         if self.max_ticks > 0 && self.ticks > self.max_ticks {
-            return decline(crate::nbe::OUT_OF_STEPS);
+            return decline(slean_kernel::nbe::OUT_OF_STEPS);
         }
         Ok(())
     }
@@ -2297,7 +2297,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if let Some(u) = self.unfolds.as_mut() {
             *u.entry(d.name()).or_insert(0) += 1;
         }
-        // A body the context unfolds the constant to instead (spec 014 FR18).
+        // A body the context unfolds the constant to instead (spec 027 FR22).
         if let Some(b) = C::unfold(self, e) {
             return Some(b);
         }
@@ -2336,7 +2336,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     /// Unfolds the definition at the head of `e` whatever [`ReduceCtx::unfold_ok`] answers: its
     /// value at the head's universe levels, applied to `e`'s arguments (not beta-reduced).
     /// Meta's `deltaBetaDefinition` of auxiliary recursors and matchers, which unfold at every
-    /// transparency (spec 014 FR18). `None`: no definition with a value at the head.
+    /// transparency (spec 027 FR22). `None`: no definition with a value at the head.
     pub fn unfold_head_definition(&mut self, e: ExprId) -> Option<ExprId> {
         let mut args = Vec::new();
         let f0 = self.st.app_spine(e, &mut args);
@@ -2474,7 +2474,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         if !self.st.levels(op_ls).is_empty() {
             return Ok(None);
         }
-        let Some(which) = crate::builtins::nat_ops(&self.names)
+        let Some(which) = slean_kernel::builtins::nat_ops(&self.names)
             .iter()
             .position(|&x| x == op_c)
         else {
@@ -2607,7 +2607,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     }
 
     /// The answer to a definitional-equality question that turned on an unassigned
-    /// metavariable: the context's to give (spec 014 FR18).
+    /// metavariable: the context's to give (spec 027 FR22).
     #[cold]
     fn mvar_decides<T>() -> R<T> {
         decline("an unassigned metavariable decides this definitional equality")
@@ -2802,7 +2802,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     }
 
     fn lazy_delta_reduction_step(&mut self, t_n: &mut ExprId, s_n: &mut ExprId) -> R<Status> {
-        if crate::trace_delta() {
+        if slean_kernel::trace_delta() {
             let h = |c: &Self, e: ExprId| match c.view(c.st.app_head(e)) {
                 ExprView::Const(n, _) => c.st.name_to_string(n),
                 v => format!("{:?}", std::mem::discriminant(&v)),
@@ -3039,7 +3039,7 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         {
             return Ok(r);
         }
-        // An unassigned metavariable at a head: Meta may assign it (spec 014 FR18).
+        // An unassigned metavariable at a head: Meta may assign it (spec 027 FR22).
         if self.mvar_head(t_n) || self.mvar_head(s_n) {
             return Self::mvar_decides();
         }

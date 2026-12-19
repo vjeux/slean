@@ -1,13 +1,14 @@
-//! The reference checker's reductions under a context other than the kernel's (spec 014 FR18):
+//! The reference checker's reductions under a context other than the kernel's (spec 027 FR22):
 //! a Meta-like context with metavariables, foreign free variables, a transparency and
 //! `zeta`/`zetaDelta` switches, as a native Meta core plugs into `whnf_core`, `whnf`, `infer`
 //! and `is_def_eq`.
 
 use std::collections::{HashMap, HashSet};
 
-use slean_kernel::ctx::{Delta, FOREIGN_FVAR, ReduceCtx};
+use slean_kernel::Failure;
 use slean_kernel::error::LocalDecl;
-use slean_kernel::{Checker, Failure};
+use slean_meta_arena::Checker;
+use slean_meta_arena::ctx::{Delta, FOREIGN_FVAR, ReduceCtx};
 use slean_term::decl::ConstantInfo;
 use slean_term::{
     BinderInfo, ExprId, ExprView, FVarId, LevelId, LevelsId, Local, NameId, Terms, TermsMut,
@@ -169,7 +170,7 @@ fn declines<T: std::fmt::Debug>(r: slean_kernel::R<T>) -> bool {
     matches!(r, Err(e) if e.failure == Failure::Decline)
 }
 
-/// spec 014 FR18: the kernel's context unfolds every definition; a context's transparency
+/// spec 027 FR22: the kernel's context unfolds every definition; a context's transparency
 /// keeps `f` folded until it allows it again (after clearing the caches).
 #[test]
 fn transparency_decides_what_unfolds() {
@@ -195,7 +196,7 @@ fn transparency_decides_what_unfolds() {
     });
 }
 
-/// spec 014 FR18: an assigned metavariable reduces to its value and has its type; a question
+/// spec 027 FR22: an assigned metavariable reduces to its value and has its type; a question
 /// an unassigned one decides declines, one it does not decide is answered; a fact about a term
 /// with a metavariable is not cached, so an assignment made later is seen.
 #[test]
@@ -226,7 +227,7 @@ fn metavariables_reduce_decline_and_stay_uncached() {
     });
 }
 
-/// spec 014 FR18: a comparison of universes that fails with a universe metavariable in it
+/// spec 027 FR22: a comparison of universes that fails with a universe metavariable in it
 /// declines; one that succeeds is answered.
 #[test]
 fn universe_metavariables_decline_failing_comparisons() {
@@ -242,7 +243,7 @@ fn universe_metavariables_decline_failing_comparisons() {
     });
 }
 
-/// spec 014 FR18: a foreign `let` variable reduces to its value with `zetaDelta` and stays
+/// spec 027 FR22: a foreign `let` variable reduces to its value with `zetaDelta` and stays
 /// without it, and has its type; a `let` term reduces with `zeta` and stays without it.
 #[test]
 fn foreign_lets_follow_zeta_delta_and_lets_follow_zeta() {
@@ -291,7 +292,7 @@ fn foreign_lets_follow_zeta_delta_and_lets_follow_zeta() {
     });
 }
 
-/// spec 014 FR19: a checker reused declaration after declaration gives back the room a large
+/// spec 027 FR23: a checker reused declaration after declaration gives back the room a large
 /// declaration grew its overlay to, and checks the next declaration's terms as before.
 #[test]
 fn a_reset_declaration_gives_back_its_room() {
@@ -314,7 +315,7 @@ fn a_reset_declaration_gives_back_its_room() {
     });
 }
 
-/// spec 014 FR18: a context's unfolding of a constant (smart unfolding's body) replaces the
+/// spec 027 FR22: a context's unfolding of a constant (smart unfolding's body) replaces the
 /// definition's value, the application's arguments applied to it.
 #[test]
 fn a_context_unfolds_constants_to_its_own_bodies() {
@@ -344,7 +345,7 @@ fn a_context_unfolds_constants_to_its_own_bodies() {
     });
 }
 
-/// spec 014 FR18: without `beta` a `fun` applied stays; without `iota` the context's own
+/// spec 027 FR22: without `beta` a `fun` applied stays; without `iota` the context's own
 /// reductions of an application are not asked; with them, both apply.
 #[test]
 fn beta_and_iota_follow_the_context() {
@@ -373,7 +374,7 @@ fn beta_and_iota_follow_the_context() {
     });
 }
 
-/// spec 014 FR18: `unfold_head_definition` unfolds the definition at an application's head
+/// spec 027 FR22: `unfold_head_definition` unfolds the definition at an application's head
 /// whatever the context's transparency (Meta's auxiliary recursors and matchers), its
 /// arguments applied, and leaves anything else.
 #[test]
@@ -395,7 +396,7 @@ fn a_head_definition_unfolds_whatever_the_transparency() {
     });
 }
 
-/// spec 014 FR18: a context decides `whnf`'s delta step: the kernel's unfolding, another term
+/// spec 027 FR22: a context decides `whnf`'s delta step: the kernel's unfolding, another term
 /// (which `whnf` goes on reducing), or none (the term is the normal form).
 #[test]
 fn a_context_decides_whnfs_delta() {
@@ -420,7 +421,7 @@ fn a_context_decides_whnfs_delta() {
     });
 }
 
-/// spec 014 FR18: a constant is found once loaded, and a term's universe parameters are
+/// spec 027 FR22: a constant is found once loaded, and a term's universe parameters are
 /// replaced (none here: the term is itself).
 #[test]
 fn constants_load_and_level_parameters_instantiate() {

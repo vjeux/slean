@@ -1,4 +1,4 @@
-//! What the reference checker's reductions ask of their context (spec 014 FR18).
+//! What the reference checker's reductions ask of their context (spec 027 FR22).
 //!
 //! [`crate::Checker`]'s `whnf_core`, `whnf`, `infer` and `is_def_eq` are generic over a
 //! [`ReduceCtx`], so that one implementation serves both the kernel and a native Meta core
@@ -12,7 +12,7 @@
 //! What the kernel never decides stays with the context: assigning metavariables, postponing,
 //! unification heuristics. A definitional-equality question whose answer depends on an
 //! unassigned metavariable (an expression metavariable at a head, a universe metavariable in a
-//! comparison that fails) declines ([`crate::Failure::Decline`]) for the context to answer;
+//! comparison that fails) declines ([`slean_kernel::Failure::Decline`]) for the context to answer;
 //! facts about terms with metavariables are not cached, since an assignment can change them.
 //! A context whose [`ReduceCtx::unfold_ok`] answers change (another transparency) calls
 //! [`crate::Checker::clear_caches`] first.
@@ -20,8 +20,8 @@
 use slean_term::decl::ConstantInfo;
 use slean_term::{ExprId, FVarId, Local};
 
-use crate::error::{LocalDecl, R};
-use crate::tc::Checker;
+use crate::checker::Checker;
+use slean_kernel::error::{LocalDecl, R};
 
 /// What a context decides about unfolding the head of a term `whnf` reached
 /// ([`ReduceCtx::delta`]).
@@ -125,7 +125,7 @@ pub trait ReduceCtx: Sized {
     /// does, a `have` never does). Asked of `let` variables only, so a context may note what
     /// the unfolding implies.
     #[inline(always)]
-    fn zeta_delta_fvar(&self, _fv: crate::FVarId) -> bool {
+    fn zeta_delta_fvar(&self, _fv: slean_term::FVarId) -> bool {
         self.zeta_delta()
     }
 

@@ -1,5 +1,5 @@
 //! Step 3 Phase 3.1.a (spec 027 FR15): shadows of `whnfCore` and `whnf` on the reference
-//! checker's reductions under a Meta context (spec 014 FR18), to measure how far a native Meta
+//! checker's reductions under a Meta context (spec 027 FR22), to measure how far a native Meta
 //! core agrees before it answers anything. Off unless `SLEAN_DEBUG=whnf-core-shadow` (or
 //! `whnf-shadow`); a measurement, not a behavior: the object result is always the one returned.
 //!
@@ -19,9 +19,9 @@ use lean_obj::{Obj, Value};
 use lean_types::lean::declaration::ConstantInfoView;
 use lean_types::lean::expr::Expr;
 use lean_types::lean::local_context::LocalDeclView;
-use slean_kernel::ctx::{FOREIGN_FVAR, ReduceCtx};
 use slean_kernel::error::LocalDecl;
 use slean_leanobj::fx::{FxHashMap, FxHashSet};
+use slean_meta_arena::ctx::{FOREIGN_FVAR, ReduceCtx};
 use slean_rt::containers::PersistentHashMapExt as _;
 use slean_term::Terms as _;
 use slean_term::{
@@ -392,11 +392,11 @@ struct MetaCtx {
     zeta_delta_set:
         lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>,
     /// Whether a variable of Meta's local context reduces to its value
-    /// ([`slean_kernel::ctx::ReduceCtx::zeta_delta_fvar`]), and whether that value has
+    /// ([`slean_meta_arena::ctx::ReduceCtx::zeta_delta_fvar`]), and whether that value has
     /// metavariables, by number.
     zeta_fvars: RefCell<FxHashMap<u32, (ZetaFVar, bool)>>,
     /// A `let` variable whose value has metavariables was unfolded: no reduction fact is cached
-    /// for the rest of the question ([`slean_kernel::ctx::ReduceCtx::caches_reliable`]).
+    /// for the rest of the question ([`slean_meta_arena::ctx::ReduceCtx::caches_reliable`]).
     mvar_lets: Cell<bool>,
     /// `exponentiation.threshold` ([`slean_meta_arena::ArenaCtx::exponent_threshold`]).
     exponent_threshold: u64,
@@ -427,10 +427,10 @@ struct MetaCtx {
     /// The caches of the other reduction settings the engine switched away from, by
     /// [`slean_meta_arena::Config::reduction_key`] (the checker's reduction facts and
     /// `unfold`), swapped back in when it returns to one.
-    cache_sets: Vec<(u32, slean_kernel::Caches)>,
+    cache_sets: Vec<(u32, slean_meta_arena::Caches)>,
     /// Emptied cache sets of earlier questions, for the settings this one meets
     /// ([`recycle_caches`]).
-    spare_caches: Vec<slean_kernel::Caches>,
+    spare_caches: Vec<slean_meta_arena::Caches>,
     /// LOCAL ONLY: type class resolution's question (synth_shadow).
     synth: Option<Box<synth_shadow::SynthState>>,
     /// What a question other than a resolution keeps to run `synthPending` natively
@@ -499,9 +499,9 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
     }
 
     fn with_config<T>(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         cfg: slean_meta_arena::Config,
-        f: impl FnOnce(&mut slean_kernel::Checker<'_, Self>) -> T,
+        f: impl FnOnce(&mut slean_meta_arena::Checker<'_, Self>) -> T,
     ) -> T {
         let old = <MetaCtx as slean_meta_arena::ArenaCtx>::config(&chk.ctx);
         if old == cfg {
@@ -536,21 +536,21 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         self.aflags
     }
 
-    fn is_reducible(chk: &mut slean_kernel::Checker<'_, Self>, c: NameId) -> bool {
+    fn is_reducible(chk: &mut slean_meta_arena::Checker<'_, Self>, c: NameId) -> bool {
         let n = chk.ctx.name_obj(&chk.st, c);
         let st = crate::env::reducibility_attrs::get_reducibility_status_core(&chk.ctx.env, &n);
         st as u8 == 0
     }
 
     fn projection_info(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         c: NameId,
     ) -> Option<slean_meta_arena::ProjInfo> {
         let f = const_facts(chk, c);
         f.projection(chk)
     }
 
-    fn is_class(chk: &mut slean_kernel::Checker<'_, Self>, c: NameId) -> bool {
+    fn is_class(chk: &mut slean_meta_arena::Checker<'_, Self>, c: NameId) -> bool {
         if let Some(&b) = chk.ctx.classes.borrow().get(&c) {
             return b;
         }
@@ -561,7 +561,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
     }
 
     fn synth_pending(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         m: ExprId,
     ) -> slean_kernel::R<bool> {
         if chk.ctx.synth.is_some() {
@@ -574,7 +574,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
     }
 
     fn out_param_positions(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         c: NameId,
     ) -> Option<Vec<u32>> {
         let n = chk.ctx.name_obj(&chk.st, c);
@@ -586,13 +586,16 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         })
     }
 
-    fn is_matcher(chk: &mut slean_kernel::Checker<'_, Self>, c: NameId) -> bool {
+    fn is_matcher(chk: &mut slean_meta_arena::Checker<'_, Self>, c: NameId) -> bool {
         let n = chk.ctx.name_obj(&chk.st, c);
         crate::meta::imports::may_be_matcher_name(&n)
             && crate::meta::imports::get_matcher_info_q(&chk.ctx.env, &n).is_some()
     }
 
-    fn matcher_discrs(chk: &mut slean_kernel::Checker<'_, Self>, c: NameId) -> Option<(u32, u32)> {
+    fn matcher_discrs(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        c: NameId,
+    ) -> Option<(u32, u32)> {
         use lean_types::lean::meta::r#match::matcher_info::MatcherInfoApi as _;
         let n = chk.ctx.name_obj(&chk.st, c);
         let i = crate::meta::imports::get_matcher_info_q(&chk.ctx.env, &n)?;
@@ -602,7 +605,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
     }
 
     fn unfold_proj_inst(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         e: ExprId,
     ) -> slean_kernel::R<Option<ExprId>> {
         let mut args = Vec::new();
@@ -616,16 +619,21 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         unfold_proj_inst(chk, e, c)
     }
 
-    fn nat_heads(chk: &mut slean_kernel::Checker<'_, Self>) -> Option<slean_meta_arena::NatHeads> {
+    fn nat_heads(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+    ) -> Option<slean_meta_arena::NatHeads> {
         chk.ctx.imported.borrow().nat_heads.clone()
     }
 
-    fn set_nat_heads(chk: &mut slean_kernel::Checker<'_, Self>, heads: slean_meta_arena::NatHeads) {
+    fn set_nat_heads(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        heads: slean_meta_arena::NatHeads,
+    ) {
         chk.ctx.imported.borrow_mut().nat_heads = Some(heads);
     }
 
     fn check_unfoldable(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         c: NameId,
     ) -> slean_kernel::R<()> {
         let f = const_facts(chk, c);
@@ -637,7 +645,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         Ok(())
     }
 
-    fn static_name(chk: &mut slean_kernel::Checker<'_, Self>, dotted: &'static str) -> NameId {
+    fn static_name(chk: &mut slean_meta_arena::Checker<'_, Self>, dotted: &'static str) -> NameId {
         if let Some(&n) = chk.ctx.imported.borrow().names.get(dotted) {
             return n;
         }
@@ -647,18 +655,21 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
     }
 
     fn fun_info_memo(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         key: slean_meta_arena::funinfo::FunInfoKey,
     ) -> Option<std::rc::Rc<[slean_meta_arena::funinfo::ParamInfo]>> {
         chk.ctx.fun_infos.borrow().get(&key).cloned()
     }
 
-    fn infer_memo(chk: &mut slean_kernel::Checker<'_, Self>, key: (u32, ExprId)) -> Option<ExprId> {
+    fn infer_memo(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        key: (u32, ExprId),
+    ) -> Option<ExprId> {
         chk.ctx.infer_memo.borrow().get(&key).copied()
     }
 
     fn infer_memo_insert(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         key: (u32, ExprId),
         ty: ExprId,
     ) {
@@ -669,11 +680,11 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         self.meta_tiers.is_some()
     }
 
-    fn lean_infer_cached(chk: &mut slean_kernel::Checker<'_, Self>, e: ExprId) -> bool {
+    fn lean_infer_cached(chk: &mut slean_meta_arena::Checker<'_, Self>, e: ExprId) -> bool {
         meta_tiers::lean_infer_cached(chk, e)
     }
 
-    fn lean_infer_insert(chk: &mut slean_kernel::Checker<'_, Self>, e: ExprId, ty: ExprId) {
+    fn lean_infer_insert(chk: &mut slean_meta_arena::Checker<'_, Self>, e: ExprId, ty: ExprId) {
         meta_tiers::lean_infer_insert(chk, e, ty)
     }
 
@@ -681,13 +692,13 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         meta_tiers::config_key(self)
     }
 
-    fn realizes_values(chk: &mut slean_kernel::Checker<'_, Self>, c: NameId) -> bool {
+    fn realizes_values(chk: &mut slean_meta_arena::Checker<'_, Self>, c: NameId) -> bool {
         let n = chk.ctx.name_obj(&chk.st, c);
         crate::env::environment::are_realizations_enabled_for_const(&chk.ctx.env, &n)
     }
 
     fn lean_fun_info_cached(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         f: ExprId,
         n: usize,
     ) -> bool {
@@ -695,7 +706,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
     }
 
     fn lean_fun_info_insert(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         f: ExprId,
         n: usize,
         info: &slean_meta_arena::funinfo::FullFunInfo,
@@ -704,7 +715,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
     }
 
     fn fun_info_memo_insert(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         key: slean_meta_arena::funinfo::FunInfoKey,
         infos: std::rc::Rc<[slean_meta_arena::funinfo::ParamInfo]>,
     ) {
@@ -725,7 +736,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
     }
 
     fn unification_hint_candidates(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         t: ExprId,
     ) -> slean_kernel::R<Vec<NameId>> {
         let mut tree = match chk.ctx.hint_tree.take() {
@@ -742,14 +753,14 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
         r
     }
 
-    fn exponent_threshold(chk: &mut slean_kernel::Checker<'_, Self>) -> u64 {
+    fn exponent_threshold(chk: &mut slean_meta_arena::Checker<'_, Self>) -> u64 {
         chk.ctx
             .note_recorded_read(slean_meta_arena::RecordedRead::ExponentiationThreshold);
         chk.ctx.exponent_threshold
     }
 
     fn is_pattern_annotation(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         m: slean_term::MDataId,
     ) -> bool {
         // `patternAnnotation?`: `inaccessible?` (the whole map `_inaccessible := true`) or
@@ -761,15 +772,15 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
             || kv.0.iter().any(|(k, _)| *k == pat)
     }
 
-    fn env_mark(chk: &mut slean_kernel::Checker<'_, Self>) -> usize {
+    fn env_mark(chk: &mut slean_meta_arena::Checker<'_, Self>) -> usize {
         synth_shadow::env_mark(chk)
     }
 
-    fn env_rollback(chk: &mut slean_kernel::Checker<'_, Self>, mark: usize) {
+    fn env_rollback(chk: &mut slean_meta_arena::Checker<'_, Self>, mark: usize) {
         synth_shadow::env_rollback(chk, mark)
     }
 
-    fn is_nondep_let(chk: &mut slean_kernel::Checker<'_, Self>, x: ExprId) -> bool {
+    fn is_nondep_let(chk: &mut slean_meta_arena::Checker<'_, Self>, x: ExprId) -> bool {
         let TExprView::FVar(FVarId(k)) = chk.st.expr_view(x) else {
             return false;
         };
@@ -787,8 +798,12 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
             .is_some_and(|d| matches!(d.view(), LocalDeclView::Ldecl { nondep: true, .. }))
     }
 
-    fn let_decls_between(chk: &mut slean_kernel::Checker<'_, Self>, a: ExprId, b: ExprId) -> bool {
-        let idx = |chk: &slean_kernel::Checker<'_, Self>, e: ExprId| match chk.st.expr_view(e) {
+    fn let_decls_between(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        a: ExprId,
+        b: ExprId,
+    ) -> bool {
+        let idx = |chk: &slean_meta_arena::Checker<'_, Self>, e: ExprId| match chk.st.expr_view(e) {
             TExprView::FVar(FVarId(k)) if k & FOREIGN_FVAR != 0 => chk
                 .ctx
                 .fvar_objs
@@ -807,7 +822,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
     }
 
     fn structure_field_projection(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         induct: NameId,
         i: u32,
     ) -> Option<NameId> {
@@ -824,7 +839,7 @@ impl slean_meta_arena::ArenaCtx for MetaCtx {
     }
 
     fn aux_parent_projection_info(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         c: NameId,
     ) -> Option<(u32, bool)> {
         use lean_types::lean::proj_fns::AuxParentProjectionInfoApi as _;
@@ -851,7 +866,7 @@ struct HintTree {
 
 /// A key of the hints' tree. A hint's pattern is closed: a free variable's key never matches.
 fn decode_hint_key(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     k: &lean_types::lean::meta::discr_tree::types::Key,
 ) -> slean_meta_arena::discr::Key {
     use lean_types::lean::meta::discr_tree::types::KeyView;
@@ -894,7 +909,7 @@ fn decode_hint_key(
 
 impl HintTree {
     fn new(
-        chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
         d: &lean_types::lean::meta::discr_tree::types::DiscrTree<Name>,
     ) -> HintTree {
         use lean_types::lean::meta::discr_tree::types::DiscrTreeApi as _;
@@ -919,7 +934,7 @@ impl slean_meta_arena::discr::TrieSource<MetaCtx> for HintTree {
 
     fn root_find(
         &mut self,
-        _chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+        _chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
         k: &slean_meta_arena::discr::Key,
     ) -> Option<Obj> {
         self.root_by_key.get(k).map(|&i| self.root[i].1.clone())
@@ -927,14 +942,14 @@ impl slean_meta_arena::discr::TrieSource<MetaCtx> for HintTree {
 
     fn root_all(
         &mut self,
-        _chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+        _chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     ) -> Vec<(slean_meta_arena::discr::Key, Obj)> {
         self.root.clone()
     }
 
     fn view(
         &mut self,
-        chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
         n: &Obj,
     ) -> std::rc::Rc<slean_meta_arena::discr::TrieView<Obj, NameId>> {
         use lean_types::compat::{CompatTrieView, discr_trie_force, discr_trie_view};
@@ -1012,10 +1027,10 @@ impl MetaCtx {
     /// Runs `f` at transparency `t` (and `canUnfold` predicate `at_matcher`), the caches the
     /// answers of [`ReduceCtx::unfold_ok`] fed cleared before and after.
     fn with_transparency<T>(
-        chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
         t: crate::meta::basic::TransparencyMode,
         at_matcher: bool,
-        f: impl FnOnce(&mut slean_kernel::Checker<'_, MetaCtx>) -> T,
+        f: impl FnOnce(&mut slean_meta_arena::Checker<'_, MetaCtx>) -> T,
     ) -> T {
         let saved = (chk.ctx.transparency, chk.ctx.at_matcher);
         if saved == (t, at_matcher) {
@@ -1157,7 +1172,7 @@ impl ReduceCtx for MetaCtx {
             ZetaFVar::Unknown => self.zeta_delta,
         };
         // Its value's metavariables may be assigned later in the question: what it reduces to
-        // is cached no more ([`slean_kernel::ctx::ReduceCtx::caches_reliable`]).
+        // is cached no more ([`slean_meta_arena::ctx::ReduceCtx::caches_reliable`]).
         if b && mvars {
             self.mvar_lets.set(true);
         }
@@ -1218,7 +1233,7 @@ impl ReduceCtx for MetaCtx {
     /// (`reduceMatcher?`), and an auxiliary recursor's or `noConfusion`'s unfolded
     /// (`isAuxDef`, `deltaBetaDefinition`).
     fn reduce_app(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         e: ExprId,
     ) -> slean_kernel::R<Option<ExprId>> {
         let f = chk.st.app_head(e);
@@ -1226,7 +1241,7 @@ impl ReduceCtx for MetaCtx {
             return Ok(None);
         };
         let facts = const_facts(chk, c);
-        let args = |chk: &slean_kernel::Checker<'_, Self>| {
+        let args = |chk: &slean_meta_arena::Checker<'_, Self>| {
             let mut args = Vec::new();
             chk.st.app_spine(e, &mut args);
             args
@@ -1262,10 +1277,10 @@ impl ReduceCtx for MetaCtx {
     /// unfolds (`whnfCore` reduces it). Not mirrored: the structural recursion argument check
     /// (`getStructuralRecArgPos?`) and `unfoldProjInstWhenInstances?`.
     fn delta(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         e: ExprId,
-    ) -> slean_kernel::R<slean_kernel::ctx::Delta> {
-        use slean_kernel::ctx::Delta;
+    ) -> slean_kernel::R<slean_meta_arena::ctx::Delta> {
+        use slean_meta_arena::ctx::Delta;
         let f = chk.st.app_head(e);
         let TExprView::Const(c, ls) = chk.st.expr_view(f) else {
             return Ok(Delta::Kernel);
@@ -1379,7 +1394,10 @@ impl ReduceCtx for MetaCtx {
     /// `whnfImp` recurses once per definition it unfolds (`withIncRecDepth`): a chain past
     /// [`MAX_WHNF_STEPS`] is declined, so that Meta answers, and throws `maxRecDepth` where it
     /// would (binderNameHintDefEq's `W 100000`).
-    fn whnf_step(_chk: &mut slean_kernel::Checker<'_, Self>, steps: u32) -> slean_kernel::R<()> {
+    fn whnf_step(
+        _chk: &mut slean_meta_arena::Checker<'_, Self>,
+        steps: u32,
+    ) -> slean_kernel::R<()> {
         if steps > MAX_WHNF_STEPS {
             return slean_meta_arena::decline("whnf: as deep as Meta's maxRecDepth");
         }
@@ -1389,7 +1407,7 @@ impl ReduceCtx for MetaCtx {
     /// `whnfImp`'s `reduceNat?`, not the kernel's literal reduction (`withNatValue` leaves an
     /// argument with free variables alone: `hasNotBit`'s `Nat.shiftRight 8 [x].ctorIdx`).
     fn reduce_nat(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         e: ExprId,
     ) -> slean_kernel::R<Option<Option<ExprId>>> {
         slean_meta_arena::offset::reduce_nat(chk, e).map(Some)
@@ -1398,7 +1416,7 @@ impl ReduceCtx for MetaCtx {
     /// Meta's `proj` setting: `whnfCore` of the structure, or `whnfAtMostI` (`whnf` at
     /// `instances` transparency when the current one is `default`, `all` or `implicit`).
     fn proj_struct(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         x: ExprId,
     ) -> slean_kernel::R<Option<ExprId>> {
         use crate::meta::basic::TransparencyMode as T;
@@ -1442,7 +1460,7 @@ impl ReduceCtx for MetaCtx {
 /// application when it can be (`toCtorWhenK`, `toCtorIfLit`, `cleanupNatOffsetMajor`,
 /// `toCtorWhenStructure`), then the rule of its constructor.
 fn reduce_rec(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     rec_name: NameId,
     e: ExprId,
     rv: &slean_term::decl::RecursorVal,
@@ -1502,7 +1520,7 @@ fn reduce_rec(
 
 /// `recVal.getMajorInduct`: the inductive type of the recursor's major premise.
 fn major_induct(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     rv: &slean_term::decl::RecursorVal,
 ) -> Option<NameId> {
     // `getMajorInduct` (Lean/Declaration.lean): the head of the major premise's type, read off
@@ -1528,7 +1546,7 @@ fn major_induct(
 /// `toCtorWhenK`: a major premise of a K-like type becomes its nullary constructor when the
 /// type is definitionally the constructor's (at least at `default` transparency).
 fn to_ctor_when_k(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     rv: &slean_term::decl::RecursorVal,
     induct: NameId,
     major: ExprId,
@@ -1576,8 +1594,8 @@ fn to_ctor_when_k(
 /// `withNewMCtxDepth x` (`allowLevelAssignments := false`): the metavariables of the context
 /// read-only while `x` runs, and what `x` assigned forgotten after it.
 fn with_new_mctx_depth<T>(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
-    f: impl FnOnce(&mut slean_kernel::Checker<'_, MetaCtx>) -> T,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    f: impl FnOnce(&mut slean_meta_arena::Checker<'_, MetaCtx>) -> T,
 ) -> T {
     use slean_meta_arena::ArenaCtx as _;
     let cp = chk.ctx.mctx().checkpoint();
@@ -1597,7 +1615,7 @@ fn with_new_mctx_depth<T>(
 }
 
 /// The first constructor of the inductive type `d`.
-fn first_ctor(chk: &mut slean_kernel::Checker<'_, MetaCtx>, d: NameId) -> Option<NameId> {
+fn first_ctor(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, d: NameId) -> Option<NameId> {
     let info = chk.find_or_load_const(d)?;
     match &*info {
         slean_term::decl::ConstantInfo::Induct(v) => v.ctors.first().copied(),
@@ -1608,7 +1626,7 @@ fn first_ctor(chk: &mut slean_kernel::Checker<'_, MetaCtx>, d: NameId) -> Option
 /// `cleanupNatOffsetMajor`: an offset `a + k` (`isOffset?`) becomes `Nat.succ a` for `k = 1`,
 /// `Nat.succ (a + (k - 1))` above, `a` for `k = 0`.
 fn cleanup_nat_offset_major(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     e: ExprId,
 ) -> slean_kernel::R<ExprId> {
     let Some((a, k)) = is_offset(chk, e)? else {
@@ -1628,14 +1646,14 @@ fn cleanup_nat_offset_major(
 }
 
 /// The constant named `dotted`, without universe levels.
-fn nat_const(chk: &mut slean_kernel::Checker<'_, MetaCtx>, dotted: &str) -> ExprId {
+fn nat_const(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, dotted: &str) -> ExprId {
     let n = chk.st.mk_name_from_dotted(dotted);
     chk.st.mk_const(n, slean_term::LevelsId::EMPTY)
 }
 
 /// The application `e`'s head constant as a dotted name, and its arguments.
 fn head_and_args(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     e: ExprId,
 ) -> Option<(String, Vec<ExprId>)> {
     let mut args = Vec::new();
@@ -1649,7 +1667,7 @@ fn head_and_args(
 /// Whether `i` is `instHAdd Nat instAddNat` (`instAdd` alone with `h` off), as Meta's
 /// `matchesInstance` finds it structurally or at `instances` transparency.
 fn matches_nat_instance(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     i: ExprId,
     h: bool,
 ) -> slean_kernel::R<bool> {
@@ -1674,7 +1692,7 @@ fn matches_nat_instance(
 /// `isOffset? e`: `e` as `s + k` with `k` a numeral (`Nat.succ`, `Nat.add`, `Add.add` and
 /// `HAdd.hAdd` at `Nat`).
 fn is_offset(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     e: ExprId,
 ) -> slean_kernel::R<Option<(ExprId, u64)>> {
     let Some((h, args)) = head_and_args(chk, e) else {
@@ -1699,7 +1717,7 @@ fn is_offset(
 
 /// `getOffset e`: `isOffset? e`, or `(e, 0)`.
 fn get_offset(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     e: ExprId,
 ) -> slean_kernel::R<(ExprId, u64)> {
     Ok(is_offset(chk, e)?.unwrap_or((e, 0)))
@@ -1707,7 +1725,7 @@ fn get_offset(
 
 /// `evalNat e` for numerals, `Nat.zero`, `OfNat.ofNat Nat n instOfNatNat`, `Nat.succ` and sums.
 fn eval_nat(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     e: ExprId,
 ) -> slean_kernel::R<Option<u64>> {
     match chk.st.expr_view(e) {
@@ -1718,7 +1736,7 @@ fn eval_nat(
     let Some((h, args)) = head_and_args(chk, e) else {
         return Ok(None);
     };
-    let sum = |chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    let sum = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
                a: ExprId,
                b: ExprId|
      -> slean_kernel::R<Option<u64>> {
@@ -1751,7 +1769,7 @@ fn eval_nat(
 /// through the structure's projection functions where it has them (`mkProjFn`), with eta for
 /// structures on (`etaStruct`) and not for a proposition.
 fn to_ctor_when_structure(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     induct: NameId,
     major: ExprId,
 ) -> slean_kernel::R<ExprId> {
@@ -1841,7 +1859,7 @@ fn to_ctor_when_structure(
 /// `reduceQuotRec`: `Quot.lift f h (Quot.mk r a)` and `Quot.ind h (Quot.mk r a)` reduce to
 /// `f a`, `h a`, the major premise reduced by `whnf`.
 fn reduce_quot_rec(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     kind: slean_term::decl::QuotKind,
     args: &[ExprId],
 ) -> slean_kernel::R<Option<ExprId>> {
@@ -1944,7 +1962,7 @@ impl ConstFacts {
     /// `getProjectionFnInfo?`
     fn projection(
         &self,
-        chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     ) -> Option<slean_meta_arena::ProjInfo> {
         use lean_types::lean::proj_fns::ProjectionFunctionInfoApi as _;
         *self.projection.get_or_init(|| {
@@ -2001,7 +2019,10 @@ pub(crate) struct ImportedMemo {
 
 /// The constant `c`'s [`ConstFacts`], asked of the environment once for the session (for the
 /// arena, when imported).
-fn const_facts(chk: &mut slean_kernel::Checker<'_, MetaCtx>, c: NameId) -> std::rc::Rc<ConstFacts> {
+fn const_facts(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    c: NameId,
+) -> std::rc::Rc<ConstFacts> {
     if let Some(f) = chk.ctx.facts.borrow().get(&c) {
         return f.clone();
     }
@@ -2032,13 +2053,13 @@ fn const_facts(chk: &mut slean_kernel::Checker<'_, MetaCtx>, c: NameId) -> std::
 /// field unfolded goes on through its instance's projection, reduced at `instances`
 /// (`reduceProj?`), when it reduces.
 fn unfold_default(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     e: ExprId,
     facts: &ConstFacts,
     has_args: bool,
-) -> slean_kernel::R<slean_kernel::ctx::Delta> {
+) -> slean_kernel::R<slean_meta_arena::ctx::Delta> {
     use crate::meta::basic::TransparencyMode as T;
-    use slean_kernel::ctx::Delta;
+    use slean_meta_arena::ctx::Delta;
     if !has_args
         || !chk.ctx.reducible_class_field
         || chk.ctx.transparency != T::Reducible
@@ -2076,7 +2097,7 @@ fn unfold_default(
 /// the result applied to the remaining arguments (`headBeta`). `None`: no class projection, or
 /// an instance that does not reduce to a constructor.
 fn unfold_proj_inst(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     e: ExprId,
     c: NameId,
 ) -> slean_kernel::R<Option<ExprId>> {
@@ -2115,7 +2136,11 @@ fn unfold_proj_inst(
 }
 
 /// `projectCore? e i`: the `i`th field of the constructor application `e`.
-fn project_core(chk: &mut slean_kernel::Checker<'_, MetaCtx>, e: ExprId, i: u32) -> Option<ExprId> {
+fn project_core(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    e: ExprId,
+    i: u32,
+) -> Option<ExprId> {
     let mut args = Vec::new();
     let f = chk.st.app_spine(e, &mut args);
     let TExprView::Const(k, _) = chk.st.expr_view(f) else {
@@ -2129,7 +2154,7 @@ fn project_core(chk: &mut slean_kernel::Checker<'_, MetaCtx>, e: ExprId, i: u32)
 }
 
 /// `f` applied to `args`, the leading `fun`s instantiated (`Expr.betaRev`).
-fn beta(chk: &mut slean_kernel::Checker<'_, MetaCtx>, f: ExprId, args: &[ExprId]) -> ExprId {
+fn beta(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, f: ExprId, args: &[ExprId]) -> ExprId {
     // The lambdas the arguments meet, instantiated at once (`instantiateRange`).
     let mut v = f;
     let mut i = 0;
@@ -2148,7 +2173,7 @@ fn beta(chk: &mut slean_kernel::Checker<'_, MetaCtx>, f: ExprId, args: &[ExprId]
 }
 
 /// `e.headBeta`.
-fn head_beta(chk: &mut slean_kernel::Checker<'_, MetaCtx>, e: ExprId) -> ExprId {
+fn head_beta(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, e: ExprId) -> ExprId {
     let mut args = Vec::new();
     let f = chk.st.app_spine(e, &mut args);
     if args.is_empty() || !matches!(chk.st.expr_view(f), TExprView::Lam(..)) {
@@ -2159,7 +2184,7 @@ fn head_beta(chk: &mut slean_kernel::Checker<'_, MetaCtx>, e: ExprId) -> ExprId 
 
 /// `annotation? kind e`: `e`'s body when `e` is metadata holding exactly `kind := true`.
 fn annotation(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     kind: &Name,
     e: ExprId,
 ) -> Option<ExprId> {
@@ -2175,7 +2200,7 @@ fn annotation(
 /// match marked `sunfoldMatch` reduced to its alternative's body (`sunfoldMatchAlt`); `None`
 /// when one does not reduce.
 fn smart_unfolding_reduce(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     e: ExprId,
 ) -> slean_kernel::R<Option<ExprId>> {
     match chk.st.expr_view(e) {
@@ -2234,7 +2259,7 @@ fn smart_unfolding_reduce(
 /// `smartUnfoldingReduce?.goMatch e`: the match `e` reduced (`reduceMatcher?`), its
 /// alternative's marked body, or the reduction gone on with; `None` when it does not reduce.
 fn smart_unfolding_reduce_match(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     e: ExprId,
 ) -> slean_kernel::R<Option<ExprId>> {
     let mut args = Vec::new();
@@ -2283,7 +2308,7 @@ enum Matched {
 /// `None`: a partial application, or stuck. Not mirrored yet: `unfoldNestedDIte` of the
 /// matcher's value at the reducible transparencies.
 fn reduce_matcher(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     f: ExprId,
     args: &[ExprId],
     info: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo,
@@ -2296,7 +2321,7 @@ fn reduce_matcher(
 
 /// [`reduce_matcher`], telling a stuck matcher from one that does not apply.
 fn reduce_matcher_core(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     f: ExprId,
     args: &[ExprId],
     info: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo,
@@ -2487,7 +2512,7 @@ fn structural_rec_arg_pos(
 /// parameters and fields, or a `Nat` literal; a literal `litToCtor` turns into a constructor
 /// otherwise (`Int`, `Fin`, bit vectors, ...) is declined.
 fn is_constructor_app(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     e: ExprId,
 ) -> slean_kernel::R<bool> {
     let mut args = Vec::new();
@@ -2542,7 +2567,7 @@ const PLACEHOLDER_FVAR: u32 = 1 << 29;
 /// [`MatcherBody`] of the matcher value `cval` (memoized by it for the overlay); `None` when the
 /// value is not a `fun` of `prefix + num_alts` binders.
 fn matcher_body(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     cval: ExprId,
     prefix: usize,
     num_alts: usize,
@@ -2881,7 +2906,7 @@ thread_local! {
 /// a metavariable the engine made at another local context (under a binder, or a smaller
 /// context) or marked instance-typed, a term the encoding cannot express.
 fn write_back(
-    chk: &slean_kernel::Checker<'_, MetaCtx>,
+    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
     dec: &Dec,
 ) -> Result<WriteBack, &'static str> {
     use lean_types::lean::expr::MVarIdApi as _;
@@ -2974,7 +2999,7 @@ fn write_back(
 /// from its parts (a free variable of the question's by its object, a metavariable by its
 /// name). `None`: a variable of the checker's, or metadata the decoder did not keep whole.
 fn encode(
-    chk: &slean_kernel::Checker<'_, MetaCtx>,
+    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
     dec: Option<&Dec>,
     e: ExprId,
     memo: &mut FxHashMap<ExprId, Expr>,
@@ -3061,7 +3086,7 @@ fn encode(
 
 /// Lean's universe for `l` (a metavariable by its name).
 fn encode_level(
-    chk: &slean_kernel::Checker<'_, MetaCtx>,
+    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
     l: LevelId,
 ) -> lean_types::lean::level::Level {
     use lean_types::lean::level::{Level, LevelApi as _};
@@ -3543,7 +3568,7 @@ fn cache_key(ctx: &MetaCtx) -> u32 {
 
 /// The checker's caches for the settings keyed `from` parked, those for `to` taken out (empty
 /// the first time): settings that reduce alike share theirs.
-fn switch_caches(chk: &mut slean_kernel::Checker<'_, MetaCtx>, from: u32, to: u32) {
+fn switch_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, from: u32, to: u32) {
     if from == to {
         return;
     }
@@ -3572,7 +3597,7 @@ const SPARE_ROOM: usize = 1 << 16;
 /// environment and options are the same (the set for this question's settings in the checker,
 /// the others parked), else emptied sets ([`MetaCtx::spare_caches`], whose room the earlier
 /// questions grew).
-fn take_kept_caches(chk: &mut slean_kernel::Checker<'_, MetaCtx>, kept: Option<KeptCaches>) {
+fn take_kept_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, kept: Option<KeptCaches>) {
     let key = cache_key(&chk.ctx);
     match kept {
         Some(k)
@@ -3603,9 +3628,9 @@ fn take_kept_caches(chk: &mut slean_kernel::Checker<'_, MetaCtx>, kept: Option<K
 
 /// The question's cache sets, their facts about closed terms kept for the next questions
 /// ([`KeptCaches`]); a set past [`KEPT_ROOM`] is dropped.
-fn keep_caches(chk: &mut slean_kernel::Checker<'_, MetaCtx>) -> KeptCaches {
+fn keep_caches(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>) -> KeptCaches {
     let key = cache_key(&chk.ctx);
-    let mut current = slean_kernel::Caches::default();
+    let mut current = slean_meta_arena::Caches::default();
     chk.swap_caches(&mut current);
     let mut sets = vec![(key, current)];
     sets.extend(std::mem::take(&mut chk.ctx.cache_sets));
@@ -3625,9 +3650,9 @@ fn keep_caches(chk: &mut slean_kernel::Checker<'_, MetaCtx>) -> KeptCaches {
 
 /// What the checker and the context loaded in one question that the next one may keep while the
 /// arena and Meta's environment stay the same: the constants the loader decoded, the names of
-/// the checker's constants. Reduction caches are not kept ([`slean_kernel::Session`]).
+/// the checker's constants. Reduction caches are not kept ([`slean_meta_arena::Session`]).
 struct GlueSession {
-    kernel: slean_kernel::Session,
+    kernel: slean_meta_arena::Session,
     names: FxHashMap<NameId, Name>,
     fun_infos: FxHashMap<
         slean_meta_arena::funinfo::FunInfoKey,
@@ -3647,7 +3672,7 @@ struct GlueSession {
 
 impl GlueSession {
     /// The question's session, taken from the checker and the context.
-    fn take(chk: &mut slean_kernel::Checker<'_, MetaCtx>) -> GlueSession {
+    fn take(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>) -> GlueSession {
         GlueSession {
             kernel: chk.take_session(),
             names: std::mem::take(&mut *chk.ctx.names.borrow_mut()),
@@ -3665,7 +3690,7 @@ impl GlueSession {
     }
 
     /// Continues the session on the question's checker.
-    fn put(self, chk: &mut slean_kernel::Checker<'_, MetaCtx>) {
+    fn put(self, chk: &mut slean_meta_arena::Checker<'_, MetaCtx>) {
         chk.put_session(self.kernel);
         *chk.ctx.names.borrow_mut() = self.names;
         *chk.ctx.fun_infos.borrow_mut() = self.fun_infos;
@@ -3686,7 +3711,7 @@ impl GlueSession {
 /// decoded constants, values and facts about them carry over, attributes (reducibility, classes)
 /// are asked again.
 fn continue_session(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     session: &mut Option<GlueSession>,
 ) -> bool {
     let Some(mut prev) = session.take() else {
@@ -3731,19 +3756,19 @@ struct Persist {
     session: Option<GlueSession>,
     imported: ImportedMemo,
     /// Emptied cache sets ([`recycle_caches`]).
-    spare: Vec<slean_kernel::Caches>,
+    spare: Vec<slean_meta_arena::Caches>,
     /// The last question's facts about closed terms ([`KeptCaches`]).
     kept: Option<KeptCaches>,
 }
 
 /// The facts a question's caches hold about closed terms (no free variable, no metavariable:
-/// [`slean_kernel::Caches::retain_closed`]), by settings key, for the next questions on the same
+/// [`slean_meta_arena::Caches::retain_closed`]), by settings key, for the next questions on the same
 /// overlay while Meta's environment and options are the same objects: a closed term reduces the
 /// same way then, as Meta's own caches (whnf, inferType, `defEqPerm`) assume across its calls.
 struct KeptCaches {
     env: Obj,
     options: Obj,
-    sets: Vec<(u32, slean_kernel::Caches)>,
+    sets: Vec<(u32, slean_meta_arena::Caches)>,
 }
 
 /// The largest room a kept cache set may have (keeping it costs its room at every question).
@@ -3757,7 +3782,7 @@ thread_local! {
 /// variables lent to the context come back to the decoder at the end.
 #[allow(clippy::too_many_arguments)]
 fn shadow_question(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     dec: &mut Dec,
     session: &mut Option<GlueSession>,
     class: Class,
@@ -3783,7 +3808,7 @@ fn shadow_question(
 
 #[allow(clippy::too_many_arguments)]
 fn shadow_question_on(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     dec: &mut Dec,
     session: &mut Option<GlueSession>,
     class: Class,
@@ -4019,7 +4044,7 @@ fn shadow_question_on(
         // Both true with metavariables: each one decoded unassigned has the same value on
         // both sides afterwards (none, or equal up to metadata maps once instantiated).
         // The engine's steps on a differing question, redone from the decoded context.
-        let steps = |chk: &mut slean_kernel::Checker<'_, MetaCtx>| -> String {
+        let steps = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx>| -> String {
             chk.ctx.arena = fresh_ctx();
             chk.clear_caches();
             let (_, steps) = slean_meta_arena::with_trace(4000, || {
@@ -4141,7 +4166,7 @@ fn shadow_question_on(
 
 /// The decoder's free variables (declarations, objects) lent to the context for a question, as
 /// many declarations as numbers: the matcher's own variables come after them.
-fn lend_fvars(chk: &mut slean_kernel::Checker<'_, MetaCtx>, dec: &mut Dec) {
+fn lend_fvars(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, dec: &mut Dec) {
     dec.fvar_decls.resize(dec.fvar_objs.len(), None);
     chk.ctx.fvars = std::mem::take(&mut dec.fvar_decls);
     chk.ctx.fvar_objs = std::mem::take(&mut dec.fvar_objs);
@@ -4151,7 +4176,7 @@ fn lend_fvars(chk: &mut slean_kernel::Checker<'_, MetaCtx>, dec: &mut Dec) {
 
 /// The free variables lent to the context for a question, back to the decoder (the matcher's
 /// own variables dropped).
-fn give_back_fvars(chk: &mut slean_kernel::Checker<'_, MetaCtx>, dec: &mut Dec) {
+fn give_back_fvars(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, dec: &mut Dec) {
     dec.fvar_objs = std::mem::take(&mut chk.ctx.fvar_objs);
     dec.fvar_decls = std::mem::take(&mut chk.ctx.fvars);
     dec.fvar_decls.truncate(dec.fvar_objs.len());
@@ -4299,12 +4324,12 @@ fn eq_mod_mdata(st: &Local<'_>, a: ExprId, b: ExprId) -> bool {
 
 /// `e` with the metavariables outside `decoded` renamed `?_fresh.k` by first occurrence.
 fn canon_fresh(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     e: ExprId,
     decoded: &FxHashSet<ExprId>,
 ) -> ExprId {
     fn go(
-        chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
         e: ExprId,
         decoded: &FxHashSet<ExprId>,
         names: &mut FxHashMap<ExprId, ExprId>,
@@ -4374,7 +4399,7 @@ fn canon_fresh(
 }
 
 /// The first subterms where `a` and `b` differ (metadata maps aside), shown with their kinds.
-fn first_diff(chk: &slean_kernel::Checker<'_, MetaCtx>, a: ExprId, b: ExprId) -> String {
+fn first_diff(chk: &slean_meta_arena::Checker<'_, MetaCtx>, a: ExprId, b: ExprId) -> String {
     let mut stack = vec![(a, b)];
     while let Some((a, b)) = stack.pop() {
         if a == b {
@@ -5337,7 +5362,7 @@ fn binder_info_of(b: u8) -> TBinderInfo {
 /// The first metavariable decoded unassigned whose value after the call differs between Meta
 /// (`after`) and the shadow, rendered.
 fn assignment_differs(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     dec: &mut Dec,
     after: &lean_types::lean::metavar_context::MetavarContext,
 ) -> Option<String> {
@@ -5414,7 +5439,7 @@ fn assignment_differs(
             (None, None) => {}
             (Some(r), Some(n)) if r == n || eq_mod_mdata(&chk.st, r, n) => {}
             (r, n) => {
-                let show = |chk: &slean_kernel::Checker<'_, MetaCtx>, x: Option<ExprId>| {
+                let show = |chk: &slean_meta_arena::Checker<'_, MetaCtx>, x: Option<ExprId>| {
                     x.map_or_else(|| "unassigned".to_string(), |x| clip(chk.pp(x)))
                 };
                 let at = match (r, n) {

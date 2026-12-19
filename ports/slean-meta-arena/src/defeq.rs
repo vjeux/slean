@@ -8,6 +8,7 @@
 //! unification hints, postponed universe constraints, auxiliary metavariables, delayed
 //! assignments) declines.
 
+use crate::Checker;
 use crate::assign::{
     has_loose_bvar, is_def_eq_mvar_self, is_def_eq_quick_mvar_mvar, lower_loose_bvars,
     process_assignment_prime,
@@ -16,7 +17,7 @@ use crate::funinfo::{default_whnf, fun_info, is_prop_type};
 use crate::level::{is_level_def_eq, is_list_level_def_eq};
 use crate::offset::is_def_eq_offset;
 use crate::{ArenaCtx, Config, MVarKind, ProjMode, Transparency, decline, inst};
-use slean_kernel::{Checker, R};
+use slean_kernel::R;
 use slean_term::decl::{ConstantInfo, ReducibilityHints};
 use slean_term::{BinderInfo, ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 
@@ -126,7 +127,7 @@ pub(crate) fn unfold_definition<C: ArenaCtx>(
     chk: &mut Checker<'_, C>,
     e: ExprId,
 ) -> R<Option<ExprId>> {
-    use slean_kernel::ctx::Delta;
+    use crate::ctx::Delta;
     match C::delta(chk, e)? {
         // The context's `unfoldDefinition?` (its `deltaBetaDefinition`, smart unfolding): the
         // result as it is, beta-reduced once already (a `fun` an argument brings stays applied).

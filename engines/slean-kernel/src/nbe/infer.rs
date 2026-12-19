@@ -1,5 +1,5 @@
 //! Type inference: the types of terms (in an environment of values) and of values, as
-//! values. Follows Lean 4's `infer_type_core` (v4.36.0, as ported in [`crate::tc`]).
+//! values. Follows Lean 4's `infer_type_core` (v4.36.0, as ported in `slean-meta-arena`'s `checker.rs`).
 
 use slean_term::decl::*;
 use slean_term::*;

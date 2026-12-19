@@ -198,7 +198,7 @@ impl SynthMemo {
 
 /// [`SynthMemo::nested_stamp`] for a question in `chk`'s environment and options.
 fn nested_stamp(
-    chk: &slean_kernel::Checker<'_, MetaCtx>,
+    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
     canon: bool,
 ) -> (u64, u64, bool, u32, bool) {
     use slean_meta_arena::ArenaCtx as _;
@@ -220,7 +220,7 @@ thread_local! {
 }
 
 fn decode_key(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     k: &ObjKey,
     unknown_fvars: &mut u32,
 ) -> Key {
@@ -274,7 +274,7 @@ fn decode_key(
 }
 
 fn decode_entry(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     e: &lean_types::lean::meta::instances::InstanceEntry,
 ) -> InstanceEntry {
     use lean_types::lean::meta::instances::InstanceEntryApi as _;
@@ -323,7 +323,7 @@ impl InstTree {
 
 /// Lean's key for `k` (`None` for a free variable the question did not decode: no root key
 /// of Lean's tree is it).
-fn encode_key(chk: &slean_kernel::Checker<'_, MetaCtx>, k: &Key) -> Option<ObjKey> {
+fn encode_key(chk: &slean_meta_arena::Checker<'_, MetaCtx>, k: &Key) -> Option<ObjKey> {
     use lean_types::lean::expr::{Literal, LiteralApi as _};
     use lean_types::lean::meta::discr_tree::types::KeyApi as _;
     let nat = |n: u32| lean_obj::Nat::small(n as usize);
@@ -359,7 +359,11 @@ impl TrieSource<MetaCtx> for InstTree {
     type Node = Obj;
     type Value = InstanceEntry;
 
-    fn root_find(&mut self, chk: &mut slean_kernel::Checker<'_, MetaCtx>, k: &Key) -> Option<Obj> {
+    fn root_find(
+        &mut self,
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+        k: &Key,
+    ) -> Option<Obj> {
         if let Some(r) = self.memo.roots.get(k) {
             return r.clone();
         }
@@ -369,7 +373,7 @@ impl TrieSource<MetaCtx> for InstTree {
         r
     }
 
-    fn root_all(&mut self, chk: &mut slean_kernel::Checker<'_, MetaCtx>) -> Vec<(Key, Obj)> {
+    fn root_all(&mut self, chk: &mut slean_meta_arena::Checker<'_, MetaCtx>) -> Vec<(Key, Obj)> {
         if self.memo.root_all.is_none() {
             let mut entries: Vec<(ObjKey, Obj)> = Vec::new();
             self.d
@@ -388,7 +392,7 @@ impl TrieSource<MetaCtx> for InstTree {
 
     fn view(
         &mut self,
-        chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
         n: &Obj,
     ) -> std::rc::Rc<TrieView<Obj, InstanceEntry>> {
         type T = Trie<lean_types::lean::meta::instances::InstanceEntry>;
@@ -420,7 +424,7 @@ impl TrieSource<MetaCtx> for InstTree {
 
     fn find_child(
         &mut self,
-        _chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+        _chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
         n: &Obj,
         view: &TrieView<Obj, InstanceEntry>,
         k: &Key,
@@ -441,7 +445,7 @@ impl TrieSource<MetaCtx> for InstTree {
     }
 }
 
-fn state<'c>(chk: &'c mut slean_kernel::Checker<'_, MetaCtx>) -> &'c mut SynthState {
+fn state<'c>(chk: &'c mut slean_meta_arena::Checker<'_, MetaCtx>) -> &'c mut SynthState {
     chk.ctx
         .synth
         .as_mut()
@@ -449,7 +453,7 @@ fn state<'c>(chk: &'c mut slean_kernel::Checker<'_, MetaCtx>) -> &'c mut SynthSt
 }
 
 impl SynthHost for MetaCtx {
-    fn check_system(chk: &mut slean_kernel::Checker<'_, Self>) -> slean_kernel::R<()> {
+    fn check_system(chk: &mut slean_meta_arena::Checker<'_, Self>) -> slean_kernel::R<()> {
         // `SynthInstance.checkSystem`: past a limit, Lean's search runs from the start and meets
         // it with its own message.
         let s = state(chk);
@@ -479,16 +483,16 @@ impl SynthHost for MetaCtx {
         Ok(())
     }
 
-    fn canon_instances(chk: &mut slean_kernel::Checker<'_, Self>) -> bool {
+    fn canon_instances(chk: &mut slean_meta_arena::Checker<'_, Self>) -> bool {
         state(chk).canon
     }
 
-    fn instances_key(chk: &mut slean_kernel::Checker<'_, Self>, ty: ExprId) -> Option<ExprId> {
+    fn instances_key(chk: &mut slean_meta_arena::Checker<'_, Self>, ty: ExprId) -> Option<ExprId> {
         unify_key(chk, ty)
     }
 
     fn global_instances(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         ty: ExprId,
         key: Option<ExprId>,
     ) -> slean_kernel::R<Vec<InstanceEntry>> {
@@ -528,7 +532,7 @@ impl SynthHost for MetaCtx {
         r
     }
 
-    fn instance_hidden(chk: &mut slean_kernel::Checker<'_, Self>, name: NameId) -> bool {
+    fn instance_hidden(chk: &mut slean_meta_arena::Checker<'_, Self>, name: NameId) -> bool {
         // Erased instances, and exporting the ones the exported environment lacks: answers kept
         // with the erased set they are for, and exporting with the environment.
         let s = state(chk);
@@ -566,16 +570,16 @@ impl SynthHost for MetaCtx {
     }
 
     fn local_instances<'c>(
-        chk: &'c mut slean_kernel::Checker<'_, Self>,
+        chk: &'c mut slean_meta_arena::Checker<'_, Self>,
     ) -> &'c mut Vec<(NameId, ExprId)> {
         &mut state(chk).local_insts
     }
 
-    fn scope(chk: &mut slean_kernel::Checker<'_, Self>) -> std::rc::Rc<[u32]> {
+    fn scope(chk: &mut slean_meta_arena::Checker<'_, Self>) -> std::rc::Rc<[u32]> {
         state(chk).scope.clone()
     }
 
-    fn mvar_user_name(chk: &mut slean_kernel::Checker<'_, Self>, m: ExprId) -> NameId {
+    fn mvar_user_name(chk: &mut slean_meta_arena::Checker<'_, Self>, m: ExprId) -> NameId {
         state(chk)
             .user_names
             .get(&m)
@@ -583,13 +587,13 @@ impl SynthHost for MetaCtx {
             .unwrap_or(NameId::ANONYMOUS)
     }
 
-    fn mvar_at_depth(chk: &mut slean_kernel::Checker<'_, Self>, m: ExprId) -> bool {
+    fn mvar_at_depth(chk: &mut slean_meta_arena::Checker<'_, Self>, m: ExprId) -> bool {
         let depth = chk.ctx.arena.depth;
         chk.ctx.arena.decl(m).is_some_and(|d| d.depth == depth)
     }
 
     fn out_level_param_positions(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         c: NameId,
     ) -> Option<Vec<u32>> {
         let n = chk.ctx.name_obj(&chk.st, c);
@@ -601,12 +605,12 @@ impl SynthHost for MetaCtx {
         })
     }
 
-    fn max_result_size(chk: &mut slean_kernel::Checker<'_, Self>) -> usize {
+    fn max_result_size(chk: &mut slean_meta_arena::Checker<'_, Self>) -> usize {
         state(chk).max_size
     }
 
     fn instances_memo_get(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         key: ExprId,
     ) -> Option<std::rc::Rc<[slean_meta_arena::synth::GlobalInstance]>> {
         if state(chk).exporting {
@@ -627,7 +631,7 @@ impl SynthHost for MetaCtx {
     }
 
     fn instances_memo_put(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         key: ExprId,
         v: std::rc::Rc<[slean_meta_arena::synth::GlobalInstance]>,
     ) {
@@ -641,12 +645,12 @@ impl SynthHost for MetaCtx {
         }
     }
 
-    fn nested_ready(chk: &mut slean_kernel::Checker<'_, Self>) -> bool {
+    fn nested_ready(chk: &mut slean_meta_arena::Checker<'_, Self>) -> bool {
         state(chk).tree.is_some()
     }
 
     fn nested_insert(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         closed: bool,
         key: slean_meta_arena::synth::NestedKey,
         v: (Option<AbstractResult>, u8),
@@ -658,7 +662,7 @@ impl SynthHost for MetaCtx {
     }
 
     fn nested_cache<'c>(
-        chk: &'c mut slean_kernel::Checker<'_, Self>,
+        chk: &'c mut slean_meta_arena::Checker<'_, Self>,
         closed: bool,
     ) -> &'c mut slean_meta_arena::FxHashMap<
         slean_meta_arena::synth::NestedKey,
@@ -672,7 +676,7 @@ impl SynthHost for MetaCtx {
     }
 
     fn lean_cache_find(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         key: ExprId,
         kind: slean_meta_arena::synth::PreprocessKind,
     ) -> slean_kernel::R<Option<(Option<AbstractResult>, u8)>> {
@@ -680,7 +684,7 @@ impl SynthHost for MetaCtx {
     }
 
     fn lean_cache_add(
-        chk: &mut slean_kernel::Checker<'_, Self>,
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
         key: ExprId,
         r: &Option<AbstractResult>,
         reads: u8,
@@ -688,7 +692,7 @@ impl SynthHost for MetaCtx {
         lean_cache_add(chk, key, r, reads);
     }
 
-    fn level_mvar_at_depth(chk: &mut slean_kernel::Checker<'_, Self>, l: LevelId) -> bool {
+    fn level_mvar_at_depth(chk: &mut slean_meta_arena::Checker<'_, Self>, l: LevelId) -> bool {
         chk.ctx.arena.level_depth(l) == chk.ctx.arena.depth
     }
 }
@@ -1281,7 +1285,7 @@ pub(crate) fn native_main(
 
 /// Lean's universe level for `l` (the inverse of the decoding: names as Lean's).
 fn encode_level(
-    chk: &slean_kernel::Checker<'_, MetaCtx>,
+    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
     l: LevelId,
 ) -> lean_types::lean::level::Level {
     use lean_types::lean::level::{Level, LevelApi as _};
@@ -1299,7 +1303,7 @@ fn encode_level(
 
 /// Lean's expression for a function head the FunInfo cache is keyed by: a constant, a decoded
 /// free variable or a decoded metavariable (`None` otherwise: Lean's cache cannot hold it).
-fn encode_head(chk: &slean_kernel::Checker<'_, MetaCtx>, f: ExprId) -> Option<Expr> {
+fn encode_head(chk: &slean_meta_arena::Checker<'_, MetaCtx>, f: ExprId) -> Option<Expr> {
     match chk.st.expr_view(f) {
         TExprView::Const(c, ls) => {
             let us: Vec<lean_types::lean::level::Level> = chk
@@ -1341,7 +1345,11 @@ fn encode_head(chk: &slean_kernel::Checker<'_, MetaCtx>, f: ExprId) -> Option<Ex
 }
 
 /// The first subterms where `a` and `b` differ (walking both in parallel), for the report.
-fn first_diff(chk: &slean_kernel::Checker<'_, MetaCtx>, a: ExprId, b: ExprId) -> (ExprId, ExprId) {
+fn first_diff(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
+    a: ExprId,
+    b: ExprId,
+) -> (ExprId, ExprId) {
     use TExprView as V;
     let children = |e: ExprId| -> Vec<ExprId> {
         match chk.st.expr_view(e) {
@@ -1368,7 +1376,7 @@ fn first_diff(chk: &slean_kernel::Checker<'_, MetaCtx>, a: ExprId, b: ExprId) ->
 /// Lean's expression for `e`: names, levels and decoded free variables and metavariables as
 /// Lean's (`None` for a term with checker-local free variables or metadata).
 fn encode_expr(
-    chk: &slean_kernel::Checker<'_, MetaCtx>,
+    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
     e: ExprId,
     memo: &mut FxHashMap<ExprId, Expr>,
 ) -> Option<Expr> {
@@ -1425,7 +1433,7 @@ fn encode_expr(
 
 /// The native answer as Lean's `AbstractMVarsResult` (`None` when a part cannot be encoded).
 fn encode_result(
-    chk: &slean_kernel::Checker<'_, MetaCtx>,
+    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
     r: &Option<AbstractResult>,
 ) -> Option<Option<lean_types::lean::meta::basic::AbstractMVarsResult>> {
     use lean_types::lean::meta::basic::AbstractMVarsResultApi as _;
@@ -1592,7 +1600,7 @@ pub(crate) fn drop_memo() {
 /// context (`mvarId.withContext`: its declaration's local context and local instances, for a
 /// metavariable the question decoded), the engine's `synthPending` in it.
 pub(super) fn synth_pending_outside(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     m: ExprId,
 ) -> slean_kernel::R<bool> {
     use lean_types::lean::metavar_context::LocalInstanceApi as _;
@@ -1740,7 +1748,7 @@ pub(crate) fn log_unfold(
 /// answer rests on the unfolding decisions recorded with it. `None` (no memo) outside
 /// `isDefEqStuckEx`, where a metavariable's key depends on its depth and kind, and when a
 /// delayed-assigned metavariable is present (the engine declines on reducing one).
-fn unify_key(chk: &mut slean_kernel::Checker<'_, MetaCtx>, ty: ExprId) -> Option<ExprId> {
+fn unify_key(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, ty: ExprId) -> Option<ExprId> {
     use slean_meta_arena::ArenaCtx as _;
     if !chk.st.expr(ty).has_mvar() {
         return Some(ty);
@@ -1751,7 +1759,7 @@ fn unify_key(chk: &mut slean_kernel::Checker<'_, MetaCtx>, ty: ExprId) -> Option
     /// A free variable id no context or table key reaches.
     const STAR: u32 = slean_meta_arena::synth::TC_FVAR | (slean_meta_arena::synth::TC_FVAR - 1);
     fn go(
-        chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+        chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
         e: ExprId,
         memo: &mut FxHashMap<ExprId, ExprId>,
     ) -> Option<ExprId> {
@@ -1761,7 +1769,7 @@ fn unify_key(chk: &mut slean_kernel::Checker<'_, MetaCtx>, ty: ExprId) -> Option
         if let Some(&r) = memo.get(&e) {
             return Some(r);
         }
-        let level = |chk: &mut slean_kernel::Checker<'_, MetaCtx>, u: LevelId| {
+        let level = |chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, u: LevelId| {
             if chk.st.level(u).has_mvar() {
                 chk.st.mk_param(NameId::ANONYMOUS)
             } else {
@@ -1819,7 +1827,11 @@ fn unify_key(chk: &mut slean_kernel::Checker<'_, MetaCtx>, ty: ExprId) -> Option
     go(chk, ty, &mut FxHashMap::default())
 }
 
-fn unify_holds(chk: &slean_kernel::Checker<'_, MetaCtx>, memo: &mut SynthMemo, ty: ExprId) -> bool {
+fn unify_holds(
+    chk: &slean_meta_arena::Checker<'_, MetaCtx>,
+    memo: &mut SynthMemo,
+    ty: ExprId,
+) -> bool {
     let Some(e) = memo.unify.get_mut(&ty) else {
         return false;
     };
@@ -1872,14 +1884,14 @@ pub(crate) fn record_search_deps(
 
 /// The resolution cache entries the native searches have filed for Meta so far: the mark
 /// [`env_rollback`] goes back to ([`slean_meta_arena::ArenaCtx::env_mark`]).
-pub(crate) fn env_mark(chk: &mut slean_kernel::Checker<'_, MetaCtx>) -> usize {
+pub(crate) fn env_mark(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>) -> usize {
     pending_tiers(chk).map_or(0, |l| l.pending.len())
 }
 
 /// `checkpointDefEq`'s `s.restore` ([`slean_meta_arena::ArenaCtx::env_rollback`]): the entries
 /// filed since `mark` leave Meta's environment (its persistent tier, which `restore` resets) and
 /// stay in its transient cache (which `restore` keeps).
-pub(crate) fn env_rollback(chk: &mut slean_kernel::Checker<'_, MetaCtx>, mark: usize) {
+pub(crate) fn env_rollback(chk: &mut slean_meta_arena::Checker<'_, MetaCtx>, mark: usize) {
     if let Some(l) = pending_tiers(chk) {
         for (_, _, persist) in l.pending.iter_mut().skip(mark) {
             *persist = false;
@@ -1889,7 +1901,9 @@ pub(crate) fn env_rollback(chk: &mut slean_kernel::Checker<'_, MetaCtx>, mark: u
 
 /// The [`LeanTiers`] the native searches running file into: the resolution's, else (between the
 /// resolutions an `isDefEq` question runs) the question's.
-fn pending_tiers<'a>(chk: &'a mut slean_kernel::Checker<'_, MetaCtx>) -> Option<&'a mut LeanTiers> {
+fn pending_tiers<'a>(
+    chk: &'a mut slean_meta_arena::Checker<'_, MetaCtx>,
+) -> Option<&'a mut LeanTiers> {
     if chk.ctx.synth.as_ref().is_some_and(|s| s.lean.is_some()) {
         return chk.ctx.synth.as_mut()?.lean.as_deref_mut();
     }
@@ -1903,7 +1917,7 @@ fn pending_tiers<'a>(chk: &'a mut slean_kernel::Checker<'_, MetaCtx>) -> Option<
 /// it rests on. `None` where Meta's cache has no entry, or one the engine cannot take (with
 /// metavariables, or over a variable the question did not decode).
 fn lean_cache_find(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     key: ExprId,
     kind: slean_meta_arena::synth::PreprocessKind,
 ) -> Option<(Option<AbstractResult>, u8)> {
@@ -1922,7 +1936,7 @@ fn lean_cache_find(
     // mvarDecl.localInstances`).
     let raw_ty = if insts
         .iter()
-        .all(|&(_, f)| matches!(chk.st.expr_view(f), TExprView::FVar(FVarId(i)) if i & slean_kernel::ctx::FOREIGN_FVAR != 0))
+        .all(|&(_, f)| matches!(chk.st.expr_view(f), TExprView::FVar(FVarId(i)) if i & slean_meta_arena::ctx::FOREIGN_FVAR != 0))
     {
         let ty = encode_expr(chk, key, &mut memo);
         let local_insts: Option<Vec<lean_types::lean::metavar_context::LocalInstance>> = insts
@@ -2089,7 +2103,7 @@ fn lean_cache_find(
 /// entries: under the raw key (where Meta can name the query's variables) and, abstracted over
 /// the closure, under the normalized key.
 fn lean_cache_add(
-    chk: &mut slean_kernel::Checker<'_, MetaCtx>,
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     key: ExprId,
     r: &Option<AbstractResult>,
     reads: u8,

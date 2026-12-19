@@ -7,8 +7,9 @@
 //! generalized, unused `let`s dropped); a projection's comes from its constructor's telescope
 //! (`inferProjType`). Telescopes take fresh names from the generator.
 
+use crate::Checker;
 use rustc_hash::FxHashMap;
-use slean_kernel::{Checker, R};
+use slean_kernel::R;
 use slean_term::decl::ConstantInfo;
 use slean_term::{ExprId, ExprView, LevelId, NameId, Terms as _, TermsMut as _};
 

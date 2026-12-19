@@ -18,6 +18,9 @@
 #![warn(missing_docs)]
 
 mod assign;
+pub mod checker;
+pub mod corpus;
+pub mod ctx;
 pub mod defeq;
 pub mod discr;
 pub mod funinfo;
@@ -26,9 +29,10 @@ mod level;
 pub mod offset;
 pub mod synth;
 
+pub use checker::{Caches, Checker, CheckerSeed, Session};
+pub use ctx::{Kernel, ReduceCtx};
 pub use rustc_hash::{FxHashMap, FxHashSet};
-use slean_kernel::ctx::ReduceCtx;
-use slean_kernel::{Checker, Failure, KernelError, R};
+use slean_kernel::{Failure, KernelError, R};
 use slean_term::{ExprId, ExprView, LevelId, LevelView, NameId, Terms as _, TermsMut as _};
 
 /// Meta's `TransparencyMode`, in its order (`TransparencyMode.lt`: `none < reducible < instances
@@ -1067,7 +1071,7 @@ impl MCtx {
 
     /// The generator's index, the names the outermost misses of Meta's caches took so far
     /// ([`lean_miss`]), and whether names taken now count for a replay (outside such a miss and
-    /// outside a computation Meta does not make): [`slean_kernel::ctx::ReduceCtx::name_counter`].
+    /// outside a computation Meta does not make): [`crate::ctx::ReduceCtx::name_counter`].
     pub fn name_counter(&self) -> (u64, u64, bool) {
         (
             self.ngen.idx,
@@ -1085,7 +1089,7 @@ impl MCtx {
 
     /// The `n` names a computation took whose result Meta's own cache keeps, counted as taken on
     /// a miss of Meta's caches ([`MCtx::miss_names`]) where names count:
-    /// [`slean_kernel::ctx::ReduceCtx::lean_cached_names`].
+    /// [`crate::ctx::ReduceCtx::lean_cached_names`].
     pub fn lean_cached_names(&mut self, n: u32) {
         if self.miss_depth == 0 && self.silent == 0 {
             self.miss_names += u64::from(n);

@@ -1,8 +1,9 @@
 //! `getFunInfoNArgs` (Lean v4.36.0's `src/Lean/Meta/FunInfo.lean`; Copyright (c) 2019 Microsoft
 //! Corporation, Apache 2.0) on the checker: what `isDefEqArgs` reads of each parameter.
 
+use crate::Checker;
 use crate::{ArenaCtx, Transparency};
-use slean_kernel::{Checker, R};
+use slean_kernel::R;
 use slean_term::{BinderInfo, ExprId, ExprView, Terms as _, TermsMut as _};
 
 /// The part of Meta's `ParamInfo` definitional equality reads.

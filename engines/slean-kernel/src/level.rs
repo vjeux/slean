@@ -5,7 +5,7 @@
 use slean_term::*;
 
 /// Universe level operations on a store.
-pub(crate) trait LevelOps: TermsMut {
+pub trait LevelOps: TermsMut {
     /// `succ^k l` decomposed as `(l, k)` with `l` not a successor.
     fn to_offset(&self, mut l: LevelId) -> (LevelId, u32) {
         let mut k = 0;

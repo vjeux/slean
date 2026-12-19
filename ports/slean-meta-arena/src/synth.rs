@@ -16,10 +16,11 @@
 //! What the engine needs from whoever decoded the question beyond [`ArenaCtx`] is
 //! [`SynthHost`]: the instance index's candidates, the erased instances, the heartbeat budget.
 
+use crate::Checker;
+use crate::ctx::FOREIGN_FVAR;
 use crate::{ArenaCtx, MCtx, MVarKind, Snap, Transparency, decline, eqv_key, inst};
 use rustc_hash::{FxHashMap, FxHashSet};
-use slean_kernel::ctx::FOREIGN_FVAR;
-use slean_kernel::{Checker, R};
+use slean_kernel::R;
 use slean_term::{BinderInfo, ExprId, ExprView, FVarId, LevelId, LevelView, NameId, Terms as _};
 use slean_term::{NameView, TermsMut as _};
 

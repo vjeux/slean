@@ -2,7 +2,7 @@
 //! structure eta of the major premise), quotients, delta and `Nat` literal arithmetic.
 //!
 //! Follows Lean 4's `type_checker.cpp` and `inductive.h` (v4.36.0), as ported in
-//! [`crate::tc`].
+//! `slean-meta-arena`'s `checker.rs`.
 
 use num_bigint::BigUint;
 use num_traits::{One, ToPrimitive, Zero};

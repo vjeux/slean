@@ -1,5 +1,5 @@
-//! `slean-kcheck corpus DIR --env EXPORT [--show N]` (spec 014 FR25): replays a Step 3 call corpus
-//! through the reference checker's reductions with a context (`ReduceCtx`, spec 014 FR18), over
+//! `slean-corpus DIR --env EXPORT [--show N]` (spec 027 FR24): replays a Step 3 call corpus
+//! through the reference checker's reductions with a context (`ReduceCtx`, spec 027 FR22), over
 //! an export's environment, and reports how often the kernel's answer is Meta's.
 //!
 //! The corpus is perf-elab-kernel's recording of Meta's distinct `whnf`, `whnfCore` and
@@ -13,11 +13,12 @@
 //! the environment lacks, say). The export holds no reducibility attributes, so `reducible` and
 //! `instances` transparency unfold `abbrev` definitions only.
 
+use crate::Checker;
 use crate::ctx::{FOREIGN_FVAR, ReduceCtx};
-use crate::error::LocalDecl;
-use crate::{Checker, Env, Failure};
 use rustc_hash::FxHashMap;
 use serde_json::Value;
+use slean_kernel::error::LocalDecl;
+use slean_kernel::{Env, Failure};
 use slean_term::decl::{ConstantInfo, ReducibilityHints};
 use slean_term::*;
 use std::time::{Duration, Instant};
@@ -102,7 +103,7 @@ impl ReduceCtx for CorpusCtx {
 
     /// Meta's projection-function unfolding: `f params s args` goes to the field of `s` when `s`
     /// reduces to the structure's constructor, and stays otherwise.
-    fn reduce_app(chk: &mut Checker<'_, Self>, e: ExprId) -> crate::R<Option<ExprId>> {
+    fn reduce_app(chk: &mut Checker<'_, Self>, e: ExprId) -> slean_kernel::R<Option<ExprId>> {
         let mut args = Vec::new();
         let f = chk.st.app_spine(e, &mut args);
         let ExprView::Const(c, _) = chk.st.expr_view(f) else {
@@ -390,7 +391,7 @@ pub fn replay(
         }
         n += 1;
         let mut chk = Checker::with_ctx(store, env, CorpusCtx::default());
-        chk.set_stack_room(crate::kcheck::corpus::STACK);
+        chk.set_stack_room(crate::corpus::STACK);
         let mut ids = Ids::default();
         let text =
             std::fs::read_to_string(&terms).map_err(|e| format!("{}: {e}", terms.display()))?;
@@ -559,7 +560,7 @@ pub fn replay(
 /// The stack the replay runs on.
 pub const STACK: usize = 512 << 20;
 
-/// `slean-kcheck corpus DIR... --env EXPORT [--show N] [-j THREADS]`: the exit code.
+/// `slean-corpus DIR... --env EXPORT [--show N] [-j THREADS]`: the exit code.
 pub fn main(args: &[String]) -> i32 {
     let mut dirs = Vec::new();
     let mut env_file = None;
@@ -575,7 +576,7 @@ pub fn main(args: &[String]) -> i32 {
         }
     }
     let Some(env_file) = env_file else {
-        eprintln!("usage: slean-kcheck corpus DIR... --env EXPORT [--show N] [-j THREADS]");
+        eprintln!("usage: slean-corpus DIR... --env EXPORT [--show N] [-j THREADS]");
         return 2;
     };
     let export = match slean_olean::ndjson::read_file_with(
@@ -589,7 +590,7 @@ pub fn main(args: &[String]) -> i32 {
             return 2;
         }
     };
-    let env = match crate::build_env(&export.store, &export.decls) {
+    let env = match slean_kernel::build_env(&export.store, &export.decls) {
         Ok(e) => e,
         Err(e) => {
             eprintln!("{env_file}: {e}");

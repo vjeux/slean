@@ -4,7 +4,6 @@
 
 #![forbid(unsafe_code)]
 
-pub mod corpus;
 pub mod olean_check;
 
 /// A digest of every expression node of a store (fields and cached data, in id order), to
@@ -87,10 +86,6 @@ fn run() {
     #[allow(unused_imports)]
     use slean_term::Terms;
     let args: Vec<String> = std::env::args().skip(1).collect();
-    // `corpus`: replay a Step 3 call corpus (spec 014 FR25).
-    if args.first().is_some_and(|a| a == "corpus") {
-        std::process::exit(crate::kcheck::corpus::main(&args[1..]));
-    }
     // `--olean`: re-verify .olean files, as `slean check --olean` does.
     if args.iter().any(|a| a == "--olean") {
         let rest = match args.first().map(String::as_str) {

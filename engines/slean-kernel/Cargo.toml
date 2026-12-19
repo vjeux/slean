@@ -32,8 +32,6 @@ slean-db = { path = "../slean-db" }
 slean-pack = { path = "../slean-pack" }
 # `--olean --cold-proofs`: the closure decoded on a pool of its own.
 rayon = { workspace = true }
-# `corpus`: the Step 3 call corpus's JSON lines and numerals.
-serde_json = { workspace = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = { workspace = true }
