@@ -222,8 +222,6 @@ pub(crate) const TIER1: &[&str] = &[
     // CaDiCaL in process for bv_decide (spec 028 FR5): the solver's C++ API and libc's memory
     // streams.
     "slean-cadical",
-    // The call of Lean's C++ shell main (`lean_main`).
-    "slean-frontend",
     // The runtime export!'s generated glue calls and static Lean objects in Rust memory.
     "slean-leanobj",
     // The raw recording readers (entry, diff and command fingerprints).
@@ -293,6 +291,9 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-rt-static",
     // perf-sat: the adversarial suites of the untrusted-input readers (spec 003 FR18).
     "slean-fuzz",
+    // Lean's frontend, its tools and the C++ functions ported (Dec 19, vjeux through the
+    // coordinator): the shell's C entry is slean-rt's `startup::lean_main_args`.
+    "slean-frontend",
 ];
 
 /// Tier-2 glue crates: files of lean-obj macro invocations only (spec 003).

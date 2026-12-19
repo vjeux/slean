@@ -1,10 +1,9 @@
-//! Lean's own frontend, standard library and Lake (Lean code, compiled by Lean's
-//! compiler) running on slean's runtime, kernel, IR engine and database, with the
-//! functions Lean implements in C++ reimplemented in Rust.
-//!
-//! Today the frontend is Lean v4.36.0's generated C (compiled by `cargo xtask stdlib`) linked
-//! with Lean's own C++ runtime, kernel and library; `EXTERNS.md` lists every C/C++ function
-//! it relies on and which track replaces it.
+//! Lean's own frontend, standard library and Lake running on slean's runtime, kernel, IR engine
+//! and database, with the functions Lean implements in C++ reimplemented in Rust; `EXTERNS.md`
+//! lists every C/C++ function Lean's code relies on and which track replaces it.
+
+// spec 003 FR1: no unsafe code; the shell's C entry is slean-rt's (`startup::lean_main_args`).
+#![forbid(unsafe_code)]
 
 pub mod cpp;
 pub mod leanchecker;
@@ -14,40 +13,29 @@ pub mod leanir;
 // CaDiCaL bindings come from slean-cadical (a dev-dependency, as the binary's slean-driver has it).
 #[cfg(test)]
 use slean_cadical as _;
-use std::ffi::{CString, OsString, c_char, c_int};
+use std::ffi::OsString;
 
 /// Whether this build links Lean's frontend (`SLEAN_INTERNAL_LINK_ARGS` at build time).
 pub const LINKED: bool = cfg!(slean_linked);
 
+/// Runs Lean's command line on `args` (including the program name) and returns its exit code,
+/// exactly like Lean v4.36.0's `lean` executable (Lean's `src/util/shell.cpp`: initialization,
+/// option parsing through `Lean.Shell`, then `lean_shell_main` on a thread with Lean's stack
+/// size). `None` when the frontend is not linked.
 #[cfg(slean_linked)]
-unsafe extern "C" {
-    /// Lean's command-line driver (`src/util/shell.cpp`): initialization, option parsing through
-    /// `Lean.Shell`, then `lean_shell_main` on a thread with Lean's stack size.
-    fn lean_main(argc: c_int, argv: *mut *mut c_char) -> c_int;
+pub fn lean_main_with(args: &[OsString]) -> Option<i32> {
+    set_up_shell();
+    let code = slean_rt::startup::lean_main_args(args);
+    // spec 027 FR7: the library-search indexes the run saves in the background are written before
+    // the process exits (the caller exits without finalizing the task manager).
+    slean_lean::meta::exact_index::finish_saves();
+    Some(code)
 }
 
-/// Runs Lean's command line on `args` (including the program name) and returns its exit code,
-/// exactly like Lean v4.36.0's `lean` executable. `None` when the frontend is not linked.
-pub fn lean_main_with(args: &[OsString]) -> Option<i32> {
-    let cargs: Vec<CString> = args
-        .iter()
-        .map(|a| {
-            #[cfg(unix)]
-            {
-                use std::os::unix::ffi::OsStrExt;
-                CString::new(a.as_bytes()).expect("command-line argument contains a NUL byte")
-            }
-            #[cfg(not(unix))]
-            {
-                CString::new(a.to_string_lossy().as_bytes())
-                    .expect("command-line argument contains a NUL byte")
-            }
-        })
-        .collect();
-    let mut argv: Vec<*mut c_char> = cargs.iter().map(|a| a.as_ptr().cast_mut()).collect();
-    argv.push(std::ptr::null_mut());
-    let argc = c_int::try_from(cargs.len()).expect("too many arguments");
-    run(argc, argv.as_mut_ptr())
+/// [`lean_main_with`] in a build that does not link Lean's frontend: `None`.
+#[cfg(not(slean_linked))]
+pub fn lean_main_with(_args: &[OsString]) -> Option<i32> {
+    None
 }
 
 /// What every path that runs Lean code does first: references the ports' entry points, which keeps
@@ -69,23 +57,6 @@ pub fn set_up() {
 pub fn set_up_shell() {
     set_up();
     slean_rt::object::set_shell_catches();
-}
-
-#[cfg(slean_linked)]
-fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
-    set_up_shell();
-    // SAFETY: `argv` holds `argc` valid NUL-terminated strings followed by a null pointer and
-    // outlives the call, as `main`'s arguments would.
-    let code = unsafe { lean_main(argc, argv) };
-    // spec 027 FR7: the library-search indexes the run saves in the background are written before
-    // the process exits (the caller exits without finalizing the task manager).
-    slean_lean::meta::exact_index::finish_saves();
-    Some(code)
-}
-
-#[cfg(not(slean_linked))]
-fn run(_argc: c_int, _argv: *mut *mut c_char) -> Option<i32> {
-    None
 }
 
 /// The C entry points of the IR interpreter that `slean` links: slean-ir-capi's, in place of Lean's

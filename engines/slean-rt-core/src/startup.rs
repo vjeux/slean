@@ -469,6 +469,33 @@ pub fn run_shell(args: &[String]) -> i32 {
     unsafe { shell(owned.len() as c_int, argv.as_mut_ptr()) }
 }
 
+/// [`lean_main`] on `args` (the program's name first, as `main` receives them), for a Rust caller:
+/// the runtime set up, then the shell (spec 003 FR1: slean-frontend's call, safe). An argument
+/// holding a NUL byte is reported, with exit code 1.
+pub fn lean_main_args(args: &[std::ffi::OsString]) -> c_int {
+    let mut owned = Vec::with_capacity(args.len());
+    for a in args {
+        #[cfg(unix)]
+        let bytes = std::os::unix::ffi::OsStrExt::as_bytes(a.as_os_str()).to_vec();
+        #[cfg(not(unix))]
+        let bytes = a.to_string_lossy().into_owned().into_bytes();
+        match std::ffi::CString::new(bytes) {
+            Ok(c) => owned.push(c),
+            Err(_) => {
+                crate::object::raw_stderr(
+                    format!("error: an argument holds a NUL byte: {a:?}\n").as_bytes(),
+                );
+                return 1;
+            }
+        }
+    }
+    let mut argv: Vec<*mut c_char> = owned.iter().map(|c| c.as_ptr() as *mut c_char).collect();
+    argv.push(std::ptr::null_mut());
+    // SAFETY: `argv` holds the NUL-terminated strings of `owned`, alive until `lean_main`
+    // returns, then a null pointer, as `main`'s arguments.
+    unsafe { lean_main(owned.len() as c_int, argv.as_mut_ptr()) }
+}
+
 /// The `lean` executable's `main`.
 #[unsafe(no_mangle)]
 pub unsafe extern "C-unwind" fn lean_main(argc: c_int, argv: *mut *mut c_char) -> c_int {
