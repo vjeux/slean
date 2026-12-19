@@ -663,8 +663,11 @@ fn parse_chunk<const COLD: bool>(
         chunk.lines += 1;
         let rec = match fast::fast_line(line, &mut chunk.ar) {
             Some(r) => Some(Ok(Rec::from(r))),
-            None if line.iter().all(|c| c.is_ascii_whitespace()) => None,
-            None => Some(parse::parse_line(line, &mut chunk.ar)),
+            None => match fast::decl_line(line) {
+                Some(d) => Some(Ok(Rec::Decl(Box::new(d)))),
+                None if line.iter().all(|c| c.is_ascii_whitespace()) => None,
+                None => Some(parse::parse_line(line, &mut chunk.ar)),
+            },
         };
         if let Some(rec) = rec {
             match rec {

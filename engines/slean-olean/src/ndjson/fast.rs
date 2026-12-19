@@ -6,8 +6,8 @@
 
 #![forbid(unsafe_code)]
 
-use crate::ndjson::BinderInfo;
-use crate::ndjson::parse::{Arenas, Comp, ERec, FastRec, LRec, NumSpan, Span};
+use crate::ndjson::parse::{Arenas, CVal, Comp, DRec, ERec, FastRec, LRec, NumSpan, Span};
+use crate::ndjson::{BinderInfo, DefinitionSafety, ReducibilityHints};
 
 struct C<'a> {
     s: &'a [u8],
@@ -158,6 +158,97 @@ pub fn fast_line(line: &[u8], ar: &mut Arenas) -> Option<FastRec> {
         nl: false,
     };
     record(&mut c, ar)
+}
+
+impl C<'_> {
+    /// The ids of a list whose `[` is read, up to and with its `]`.
+    #[inline(always)]
+    fn ids(&mut self) -> Option<Vec<u64>> {
+        if self.lit(b"]").is_some() {
+            return Some(Vec::new());
+        }
+        let mut v = Vec::with_capacity(4);
+        loop {
+            v.push(self.num()?);
+            if self.lit(b",").is_none() {
+                self.lit(b"]")?;
+                return Some(v);
+            }
+        }
+    }
+}
+
+/// A theorem's or a definition's line (`{"thm":{…}}`, `{"def":{…}}`, without its newline: 712 K
+/// of Mathlib's 722 K declarations) in the layout lean4export writes, read without the general
+/// parser's keys and values in between: the record [`crate::ndjson::parse::parse_line`] gives,
+/// or `None` for any other line, which that parser then reads.
+pub fn decl_line(line: &[u8]) -> Option<DRec> {
+    let mut c = C {
+        s: line,
+        i: 0,
+        nl: false,
+    };
+    let thm = match line.get(2)? {
+        b't' => true,
+        b'd' => false,
+        _ => return None,
+    };
+    if thm {
+        c.lit(b"{\"thm\":{\"all\":[")?;
+    } else {
+        c.lit(b"{\"def\":{\"all\":[")?;
+    }
+    let all = c.ids()?;
+    let hints = if thm {
+        None
+    } else {
+        c.lit(b",\"hints\":")?;
+        Some(if c.lit(b"\"abbrev\"").is_some() {
+            ReducibilityHints::Abbrev
+        } else if c.lit(b"\"opaque\"").is_some() {
+            ReducibilityHints::Opaque
+        } else {
+            c.lit(b"{\"regular\":")?;
+            // The height modulo 2^32, as the general parser takes it.
+            let h = c.num()? as u32;
+            c.lit(b"}")?;
+            ReducibilityHints::Regular(h)
+        })
+    };
+    c.lit(b",\"levelParams\":[")?;
+    let lps = c.ids()?;
+    c.lit(b",\"name\":")?;
+    let name = c.num()?;
+    let safety = if thm {
+        None
+    } else {
+        c.lit(b",\"safety\":")?;
+        Some(if c.lit(b"\"safe\"").is_some() {
+            DefinitionSafety::Safe
+        } else if c.lit(b"\"unsafe\"").is_some() {
+            DefinitionSafety::Unsafe
+        } else {
+            c.lit(b"\"partial\"")?;
+            DefinitionSafety::Partial
+        })
+    };
+    c.lit(b",\"type\":")?;
+    let ty = c.num()?;
+    c.lit(b",\"value\":")?;
+    let value = c.num()?;
+    c.lit(b"}}")?;
+    c.done()?;
+    let cval = CVal { name, lps, ty };
+    Some(match (hints, safety) {
+        (Some(hints), Some(safety)) => DRec::Def {
+            cval,
+            value,
+            hints,
+            safety,
+            all,
+        },
+        _ => DRec::Thm { cval, value, all },
+    })
 }
 
 /// Bytes [`binder_line`] reads at once: a binder line of four ids of up to 16 digits fits.
@@ -577,6 +668,7 @@ mod tests {
             let mut a = parse::Arenas::default();
             let mut b = parse::Arenas::default();
             let general = parse::parse_line(line.as_bytes(), &mut a).expect(line);
+            assert!(fast::decl_line(line.as_bytes()).is_none(), "{line}");
             match fast::fast_line(line.as_bytes(), &mut b) {
                 Some(r) => {
                     assert!(fast, "the fast path should decline {line}");
@@ -700,6 +792,84 @@ mod words {
         } else {
             hi * POW10[m] + fold_digits(y << (8 * (8 - m)))
         })
+    }
+}
+
+#[cfg(test)]
+mod decl_tests {
+    use crate::ndjson::{fast, parse};
+
+    /// spec 014 FR11: a theorem's or a definition's line read by the declaration fast path gives
+    /// the general parser's record (every hint and safety, empty and longer lists, heights past
+    /// 2^32), and the fast path declines every other layout, which the general parser reads (or
+    /// refuses).
+    #[test]
+    fn decl_lines_agree_with_the_parser() {
+        let lines: &[(&str, bool)] = &[
+            (
+                r#"{"thm":{"all":[485],"levelParams":[],"name":485,"type":1906,"value":1909}}"#,
+                true,
+            ),
+            (
+                r#"{"thm":{"all":[603,7],"levelParams":[2,65],"name":603,"type":2302,"value":2327}}"#,
+                true,
+            ),
+            (
+                r#"{"def":{"all":[20],"hints":"abbrev","levelParams":[2],"name":20,"safety":"safe","type":56,"value":59}}"#,
+                true,
+            ),
+            (
+                r#"{"def":{"all":[56],"hints":{"regular":1},"levelParams":[],"name":56,"safety":"unsafe","type":164,"value":227}}"#,
+                true,
+            ),
+            (
+                r#"{"def":{"all":[5,6],"hints":"opaque","levelParams":[1,2,3],"name":5,"safety":"partial","type":1,"value":2}}"#,
+                true,
+            ),
+            (
+                r#"{"def":{"all":[5],"hints":{"regular":4294967297},"levelParams":[],"name":5,"safety":"safe","type":1,"value":2}}"#,
+                true,
+            ),
+            (
+                r#"{"thm":{"levelParams":[],"all":[485],"name":485,"type":1906,"value":1909}}"#,
+                false,
+            ),
+            (
+                r#"{"thm":{"all":[485], "levelParams":[],"name":485,"type":1906,"value":1909}}"#,
+                false,
+            ),
+            (
+                r#"{"thm":{"all":[0485],"levelParams":[],"name":485,"type":1906,"value":1909}}"#,
+                false,
+            ),
+            (
+                r#"{"def":{"all":[20],"hints":{"regular":01},"levelParams":[2],"name":20,"safety":"safe","type":56,"value":59}}"#,
+                false,
+            ),
+            (
+                r#"{"opaque":{"all":[1],"isUnsafe":false,"levelParams":[],"name":1,"type":2,"value":3}}"#,
+                false,
+            ),
+            (
+                r#"{"thm":{"all":[485],"levelParams":[],"name":485,"type":1906,"value":1909}} "#,
+                false,
+            ),
+        ];
+        for &(line, fast) in lines {
+            match fast::decl_line(line.as_bytes()) {
+                Some(d) => {
+                    assert!(fast, "the fast path should decline {line}");
+                    let mut a = parse::Arenas::default();
+                    let general = parse::parse_line(line.as_bytes(), &mut a).expect(line);
+                    assert_eq!(
+                        format!("{:?}", parse::Rec::Decl(Box::new(d))),
+                        format!("{general:?}"),
+                        "{line}"
+                    );
+                }
+                None => assert!(!fast, "the fast path should accept {line}"),
+            }
+        }
     }
 }
 
