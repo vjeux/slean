@@ -634,6 +634,8 @@ struct Memo {
     /// allocation: a name made for a lookup and dropped gave its id to another name), marked
     /// multi-threaded: the stores are shared by the threads that check ([`KNOWNS`]).
     keep: Vec<SharedObj>,
+    /// How many objects [`Memo::collect`] left in `keep`.
+    collected: usize,
 }
 
 impl Memo {
@@ -643,6 +645,41 @@ impl Memo {
         if o.rc() != 0 {
             self.keep.push(lean_obj::Shared::new(o.clone()));
         }
+    }
+
+    /// [`Memo::collect`] once `keep` holds twice what the last one left (and at least
+    /// [`COLLECT_MIN`] objects): each pass looks at every kept object, once for as many kept since.
+    fn collect_grown(&mut self) {
+        if self.keep.len() >= 2 * self.collected.max(COLLECT_MIN) {
+            self.collect();
+        }
+    }
+
+    /// Forgets the objects only the memo holds and releases them (spec 014 FR15): a long-lived
+    /// process (the language server's file workers) decodes each version of its files anew, its
+    /// constants new objects of terms the store holds already, and the memo kept every version's
+    /// objects, by address, for the store's life. Newest first: decoding keeps a term after the
+    /// parts it holds, so once a term is released, the parts that only it and the memo held are
+    /// the memo's alone when the pass reaches them.
+    fn collect(&mut self) {
+        for i in (0..self.keep.len()).rev() {
+            let o = self.keep[i].get();
+            if !o.is_likely_unshared() {
+                continue;
+            }
+            let addr = o.addr();
+            self.names.remove(&addr);
+            self.levels.remove(&addr);
+            self.exprs.remove(&addr);
+            // released now, so that its parts are only the memo's when the pass reaches them; a
+            // scalar stands in until the pass ends (a kept object is never one)
+            drop(std::mem::replace(
+                &mut self.keep[i],
+                lean_obj::Shared::new(Obj::boxed(0)),
+            ));
+        }
+        self.keep.retain(|o| !o.get().is_scalar());
+        self.collected = self.keep.len();
     }
 
     /// An empty memo for a scratch decode ([`Dec::scratch`]: a constant's load, a value, the
@@ -673,6 +710,10 @@ impl Memo {
         SCRATCH_MEMO.with(|m| *m.borrow_mut() = self);
     }
 }
+
+/// The fewest kept objects a store's memo looks through for the ones only it holds
+/// ([`Memo::collect_grown`]).
+const COLLECT_MIN: usize = 1 << 12;
 
 thread_local! {
     /// The last scratch decode's memo, emptied ([`Memo::scratch`]).
@@ -1727,6 +1768,7 @@ fn with_known_in<T>(
     };
     let mut known = free.unwrap_or_else(|| Box::new(Known::new(theorems)));
     let r = f(&mut known);
+    known.memo.collect_grown();
     if known.too_big() {
         if let Some(t) = log_all() {
             t.write(&format!(
@@ -1744,9 +1786,10 @@ fn with_known_in<T>(
 /// The most expressions a pooled store holds, and the most objects of this file its memo keeps
 /// alive, before it is dropped for a new one: a long-lived process (the language server's file
 /// workers, the REPL) elaborates version after version of its files, whose constants the checks
-/// load and keep, and would otherwise keep every version's to the end. A batch elaboration's
-/// stores stay far below (lean-bench generated-data-heavy: 0.57 M expressions over all its
-/// stores; Mathlib's `RingTheory.LaurentSeries`: 0.12 M).
+/// load and keep (its memo lets go of the objects only it holds, [`Memo::collect`], but not the
+/// terms decoded into the store). A batch elaboration's stores stay far below (lean-bench
+/// generated-data-heavy: 0.57 M expressions over all its stores; Mathlib's
+/// `RingTheory.LaurentSeries`: 0.12 M).
 const STORE_EXPRS_MAX: u32 = 1 << 22;
 const KEPT_MAX: usize = 1 << 20;
 
@@ -3565,6 +3608,51 @@ mod tests {
         big.names.reserve(SCRATCH_ROOM + 1);
         big.give_back();
         assert!(Memo::scratch().names.capacity() <= SCRATCH_ROOM);
+    }
+
+    /// spec 014 FR15: a store's memo forgets and releases the objects only it holds, a term's
+    /// parts in the same pass as the term, and keeps the objects held elsewhere; it looks again
+    /// only once it has doubled since.
+    #[test]
+    fn a_memo_lets_go_of_the_objects_only_it_holds() {
+        let s = |x: &str| LString::new(x);
+        let part = Name::str(Name::anonymous(), s("part"));
+        let whole = Name::str(part.clone(), s("whole"));
+        let held = Name::str(Name::anonymous(), s("held"));
+        let addrs = [part.obj().addr(), whole.obj().addr(), held.obj().addr()];
+        let mut m = Memo::default();
+        // as decoding keys them: a term's parts first
+        for n in [&part, &whole, &held] {
+            m.names.insert(n.obj().addr(), NameId::ANONYMOUS);
+            m.retain(n.obj());
+        }
+        drop(part);
+        drop(whole);
+        m.collect();
+        assert_eq!(m.keep.len(), 1);
+        assert!(m.keep[0].get().ptr_eq(held.obj()));
+        assert!(!m.names.contains_key(&addrs[0]) && !m.names.contains_key(&addrs[1]));
+        assert!(m.names.contains_key(&addrs[2]));
+        // the next pass waits for the memo to double
+        let first = Name::str(Name::anonymous(), s("first"));
+        m.names.insert(first.obj().addr(), NameId::ANONYMOUS);
+        m.retain(first.obj());
+        drop(first);
+        m.collected = COLLECT_MIN;
+        m.collect_grown();
+        assert_eq!(m.keep.len(), 2);
+        m.collected = 1;
+        m.collect_grown();
+        assert_eq!(m.keep.len(), 2, "below COLLECT_MIN");
+        m.collected = 0;
+        for i in 0..2 * COLLECT_MIN {
+            let n = Name::str(Name::anonymous(), s(&format!("n{i}")));
+            m.names.insert(n.obj().addr(), NameId::ANONYMOUS);
+            m.retain(n.obj());
+        }
+        m.collect_grown();
+        assert_eq!(m.keep.len(), 1);
+        assert_eq!(m.collected, 1);
     }
 
     /// spec 014 FR31: the checkers' declines at their limits are Lean's kernel's exceptions (out of
