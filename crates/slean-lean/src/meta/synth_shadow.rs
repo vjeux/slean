@@ -1603,8 +1603,9 @@ pub(super) fn synth_pending_outside(
     })
 }
 
-/// `trySynthInstance ty` in a question other than a resolution, at the question's own context
-/// (its local instances): `synthInstance?`'s configuration, a stuck search no answer
+/// `trySynthInstance ty` in a question other than a resolution, at the current position: the
+/// question's context and local instances, then the engine's open binders and those of them whose
+/// types are classes. `synthInstance?`'s configuration, a stuck search no answer
 /// (`LOption.undef`, which its callers take as a failure).
 pub(super) fn synth_instance_outside(
     chk: &mut slean_kernel::Checker<'_, MetaCtx>,
@@ -1667,15 +1668,21 @@ fn resolution_in<T>(
                         "synthPending: a metavariable the engine made",
                     );
                 };
-                // Made under the engine's binders (`withLocalDecl`): its declaration also has the
-                // binders whose types are classes (`withNewLocalInstances`), in order.
-                if let Some(m) = m {
-                    let Some(d) = chk.ctx.arena.decl(m) else {
-                        return slean_meta_arena::decline(
-                            "synthPending: an undeclared metavariable",
-                        );
+                // Under the engine's binders (`withLocalDecl`): the metavariable's declaration, or
+                // the current position (no metavariable), also has the binders whose types are
+                // classes (`withNewLocalInstances`), in order.
+                {
+                    let lctx = match m {
+                        Some(m) => match chk.ctx.arena.decl(m) {
+                            Some(d) => d.lctx.clone(),
+                            None => {
+                                return slean_meta_arena::decline(
+                                    "synthPending: an undeclared metavariable",
+                                );
+                            }
+                        },
+                        None => chk.ctx.arena.current_lctx(),
                     };
-                    let lctx = d.lctx.clone();
                     let base_lctx = chk.ctx.arena.base_lctx.clone();
                     if *lctx != *base_lctx {
                         if !lctx.starts_with(&base_lctx) {
@@ -1736,7 +1743,7 @@ fn resolution_in<T>(
                     return slean_meta_arena::decline("synthPending: an undeclared metavariable");
                 }
             },
-            None => chk.ctx.arena.base_lctx.clone(),
+            None => chk.ctx.arena.current_lctx(),
         };
         let env = chk.ctx.env.clone();
         let (globals, erased) = {

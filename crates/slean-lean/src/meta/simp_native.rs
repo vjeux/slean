@@ -620,13 +620,8 @@ impl SimpHost for MetaCtx {
         chk: &mut slean_kernel::Checker<'_, Self>,
         ty: ExprId,
     ) -> slean_kernel::R<Option<ExprId>> {
-        // The native resolution runs at the call's own local context: a class with a variable of
-        // one of the call's binders declines.
-        if has_local_fvar(chk, ty) {
-            return slean_meta_arena::decline(
-                "simp: an instance to synthesize under the call's binders",
-            );
-        }
+        // At the current position: under the engine's binders, their local context and local
+        // instances.
         synth_shadow::synth_instance_outside(chk, ty)
     }
 
