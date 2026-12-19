@@ -23,7 +23,6 @@ lean-types = { path = "../lean-types" }
 rustc-hash = { workspace = true }
 serde_json = { workspace = true }
 slean-base = { path = "../../engines/slean-base" }
-slean-db = { path = "../../engines/slean-db" }
 slean-init = { path = "../slean-init" }
 slean-kernel = { path = "../../engines/slean-kernel" }
 slean-kernel-lean = { path = "../slean-kernel-lean" }

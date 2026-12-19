@@ -466,8 +466,8 @@ pub fn unpickle_proof(
 
 /// spec 017 FR46: a pickle's file. A path ending in `.olean`, or `SLEAN_OLEAN=1` (`.olean`
 /// compatibility mode), gets `saveModuleData`'s stock `.olean`, byte for byte the reference
-/// REPL's; any other path gets a `.slean`, the same region as a one-part, one-module value store in
-/// the local profile (`native_slean::save_object`).
+/// REPL's; any other path gets a `.slean`, a module pack of the one part
+/// (`native_slean::save_object`).
 fn save_pickle(
     path: &str,
     key: &Name,
@@ -481,8 +481,8 @@ fn save_pickle(
     }
 }
 
-/// spec 017 FR46: a pickle read in the format its first bytes name, `.slean` (`SLEANDB1`) or
-/// `.olean`, whatever its file name.
+/// spec 017 FR46: a pickle read in the format its first bytes name, a pack or `.olean`, whatever its
+/// file name.
 fn read_pickle(
     path: &str,
 ) -> Result<
@@ -497,7 +497,7 @@ fn read_pickle(
     let slean = std::fs::File::open(path)
         .and_then(|mut f| f.read_exact(&mut magic))
         .is_ok()
-        && &magic == slean_db::format::MAGIC;
+        && slean_pack::raw::is_pack(&magic);
     if slean {
         slean_lean::env::native_slean::read_object(std::path::Path::new(path))
     } else {

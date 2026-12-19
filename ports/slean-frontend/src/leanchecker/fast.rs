@@ -129,9 +129,7 @@ pub fn check(
         mods.par_iter().enumerate().try_for_each(|(i, m)| {
             let dir = m.name.first().and_then(|p| packages[p.as_str()]);
             match m.held {
-                Held::Olean(k) => {
-                    read_as_lean_does(search, dir, &closure[k], !fresh && is_target[i])
-                }
+                Held::Olean(k) => read_as_lean_does(dir, &closure[k], !fresh && is_target[i]),
                 Held::Pack(row) => {
                     let pkg = package.as_ref().ok_or("a module of no package pack")?;
                     if !fresh && is_target[i] {
@@ -517,7 +515,7 @@ struct Mixed {
 /// from the pack: spec 017 FR53, DEC-9 P2). The modules of one package pack at most: a closure
 /// held in two declines the fast path.
 fn open_mixed(search: &[PathBuf], targets: &[ModName]) -> Result<Mixed, String> {
-    let sp = slean_db::native::search_path(search.to_vec());
+    let sp = slean_olean::closure::SearchPath::new(search.to_vec());
     let mut package: Option<Package> = None;
     let mut mods: Vec<Module> = Vec::new();
     let mut closure: Vec<ClosureModule> = Vec::new();
@@ -731,34 +729,28 @@ fn record_name(store: &Frozen, d: &ExportDecl) -> String {
 /// (`SearchPath.findWithExt sp "olean"`, lean4 `src/Lean/Util/Path.lean`, as slean-data's
 /// `find_olean`): the first that holds the package (`<dir>/<pkg>` a directory or
 /// `<dir>/<pkg>.olean` a file), whether or not it holds the module; else (spec 017 FR44, unless
-/// `SLEAN_OLEAN=1`) the first with `<dir>/<pkg>.slean` or a store (`<dir>/.store.slean`) holding
-/// the package.
+/// `SLEAN_OLEAN=1`) the first with `<dir>/<pkg>.slean` or a package pack holding the package.
 fn package_dir<'a>(search: &'a [PathBuf], pkg: &str) -> Option<&'a PathBuf> {
     let olean = search
         .iter()
         .find(|d| d.join(pkg).is_dir() || add_extension(&d.join(pkg), "olean").exists());
     olean.or_else(|| {
-        if slean_db::native::olean_only() {
+        if slean_base::olean_only() {
             return None;
         }
-        let roots = || search.to_vec();
         search.iter().find(|d| {
             d.join(pkg).is_dir()
                 || add_extension(&d.join(pkg), "slean").exists()
-                || slean_db::native::store_at(&d.join(slean_db::native::STORE_FILE), &roots)
-                    .is_some_and(|s| s.roots.contains(pkg))
+                || slean_lean::env::pack_read::package_holds_root(d, pkg)
         })
     })
 }
 
-/// The file Lean reads module `m` from in the search directory `dir` (spec 017 FR44, as slean's
-/// `readModuleData`): what the module's `.slean` or the directory's store holds, through the
-/// region cache, when `dir` holds it natively, else `modToFilePath dir m "olean"`.
-fn lean_reads(search: &[PathBuf], dir: &std::path::Path, m: &ModName) -> Result<PathBuf, String> {
-    match slean_db::native::resolve(search, dir, m) {
-        Some(found) => found.map_err(|e| e.to_string()),
-        None => Ok(olean_under(dir, m)),
-    }
+/// The file Lean reads module `m` from in the search directory `dir` when `.olean` files hold it:
+/// `modToFilePath dir m "olean"` (a module a pack holds is read from the pack's rows, as
+/// [`in_package`] reads it).
+fn lean_reads(dir: &std::path::Path, m: &ModName) -> PathBuf {
+    olean_under(dir, m)
 }
 
 /// `modToFilePath dir m "olean"`.
@@ -771,20 +763,14 @@ fn olean_under(dir: &std::path::Path, m: &ModName) -> PathBuf {
 }
 
 /// Compares what slean-olean opened for `m` with what the reference reads: the file under
-/// `dir` (the search directory `findOLean` picks; the region cache's file for a module `dir`
-/// holds natively, [`lean_reads`]), parts with the header slean's reader
+/// `dir` (the search directory `findOLean` picks, [`lean_reads`]), parts with the header slean's reader
 /// accepts (`flags` included, which slean-olean does not compare), the IR parts
 /// `importModulesCore` reads (`.ir.sig` and then `.ir`, when the first exists), and for a
 /// `target` of `replayFromImports` the parts it reads itself (`.olean`, `.olean.server` if
 /// present, `.olean.private` if both are) with the same imports in its first part.
-fn read_as_lean_does(
-    search: &[PathBuf],
-    dir: Option<&PathBuf>,
-    m: &ClosureModule,
-    target: bool,
-) -> Result<(), String> {
+fn read_as_lean_does(dir: Option<&PathBuf>, m: &ClosureModule, target: bool) -> Result<(), String> {
     let name = mod_name_string(&m.name);
-    let reads = dir.map(|d| lean_reads(search, d, &m.name)).transpose()?;
+    let reads = dir.map(|d| lean_reads(d, &m.name));
     if reads.as_deref() != Some(m.path.as_path()) {
         return Err(format!(
             "Lean's search path does not find {name} at {}",
@@ -1408,7 +1394,7 @@ mod tests {
         std::fs::create_dir_all(c.join("Own")).unwrap();
         std::fs::write(c.join("Dir.olean"), b"").unwrap();
         let search = vec![a.clone(), b.clone(), c.clone()];
-        if !slean_db::native::olean_only() {
+        if !slean_base::olean_only() {
             assert_eq!(
                 package_dir(&search, "Own"),
                 Some(&c),
@@ -1419,7 +1405,7 @@ mod tests {
         assert_eq!(package_dir(&search, "Dir"), Some(&c));
         assert_eq!(package_dir(&search, "None"), None);
         assert_eq!(
-            lean_reads(&search, &c, &vec!["Dir".to_string()]).unwrap(),
+            lean_reads(&c, &vec!["Dir".to_string()]),
             c.join("Dir.olean")
         );
         let _ = std::fs::remove_dir_all(&base);

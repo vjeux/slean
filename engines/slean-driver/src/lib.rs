@@ -129,8 +129,7 @@ fn started_as_repl(args: &[std::ffi::OsString]) -> bool {
 pub fn library_setup() {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        slean_lean::env::native_slean::install_store_hook();
-        slean_lean::data::util::path::set_store_modules_hook(slean_db::native::store_modules);
+        slean_lean::env::native_slean::install_pack_hooks();
         slean_base::panic::install_hook();
         slean_lean::compiler_ir::compiler::name_demangling::install_backtrace_demangler();
         slean_leanobj::port::set_constant_evaluator(slean_ir::interp::eval_constant_for_init);
@@ -179,11 +178,10 @@ pub fn main() {
     slean_rt::init::reserve_fd_table();
     // spec 010 FR38: glibc's heap tuned before anything allocates much
     slean_rt::alloc::tune_system_heap();
-    // spec 017 FR44: modules found in a search-path directory's `.store.slean`; FR3: `findAllWithExt`
-    // lists them too. Before `run_as_tool`, so that `leanchecker`, `lake` and the other tools find
-    // modules held natively as `lean` does.
-    slean_lean::env::native_slean::install_store_hook();
-    slean_lean::data::util::path::set_store_modules_hook(slean_db::native::store_modules);
+    // spec 017 FR54: part files a search-path directory's package pack holds, as `realPath` and
+    // `metadata` see them. Before `run_as_tool`, so that `leanchecker`, `lake` and the other tools
+    // find modules held natively as `lean` does.
+    slean_lean::env::native_slean::install_pack_hooks();
     // a panic's backtrace frames demangled as stock's are (object.cpp's `print_backtrace`)
     slean_lean::compiler_ir::compiler::name_demangling::install_backtrace_demangler();
     // spec 035 FR10: leanc's links planned for slean's toolchain (a program importing Lean or Lake
@@ -593,13 +591,11 @@ mod repl_name_tests {
     }
 }
 
-/// spec 017 FR47 (`SLEAN_LOG=region-stats`), as the process exits: the region cache's mappings
-/// (`regions <mapped> <resident>`, where `/proc` is) and the regions read
+/// spec 017 FR47 (`SLEAN_LOG=region-stats`), as the process exits: the regions read
 /// (`region-reads <read> <relocated> <walked> <shared>`: those away from their base address, whose
 /// every pointer the reader fixed, those walked to validate them, and the reads a region an earlier
 /// read loaded served, spec 011 FR32), on every system.
 fn write_region_stats() {
-    slean_db::native::write_region_stats();
     let (read, relocated, walked, shared) = slean_olean_abi::reader::read_counts();
     slean_base::logln!(
         "region-stats",

@@ -157,3 +157,38 @@ fn a_pack_held_module_s_ir_declarations_are_built_when_read() {
     assert!(!built.is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// spec 017 FR46: the REPL's `.slean` pickle (`pickleTo` a path not ending in `.olean`) is a module
+/// pack of the one region `saveModuleData` would write, read back as `readModuleData` reads the
+/// file: the same constants under the same names.
+#[test]
+fn a_pickle_is_a_module_pack_read_back() {
+    use lean_types::ProdApi as _;
+    use lean_types::lean::environment::ModuleDataApi as _;
+    let Some(lib) = std::env::var_os("LEAN_SYSROOT")
+        .map(|p| PathBuf::from(p).join("lib/lean"))
+        .filter(|l| l.join("Init/Coe.olean").is_file())
+    else {
+        eprintln!("skipped: no stock Lean (LEAN_SYSROOT)");
+        return;
+    };
+    let dir = std::env::temp_dir().join(format!("slean-pickle-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let read = slean_lean::env::module_data::read_module_data(&fp(&lib.join("Init/Coe.olean")))
+        .expect("Init.Coe's data");
+    let data = read.fst();
+    let path = dir.join("state.slean");
+    slean_lean::env::native_slean::save_object(&path, &name("Init.Coe"), data).expect("saved");
+    let bytes = std::fs::read(&path).unwrap();
+    assert!(slean_pack::raw::is_pack(&bytes), "a pack");
+    let back = slean_lean::env::native_slean::read_object(&path).expect("read back");
+    // The names by their hashes (Lean's `Name.hash`, of their components).
+    let names = |d: &lean_types::lean::environment::ModuleData| -> Vec<u64> {
+        d.const_names().iter().map(|n| n.hash()).collect()
+    };
+    assert_eq!(names(back.fst()), names(data));
+    assert_eq!(back.fst().constants().len(), data.constants().len());
+    assert!(!names(data).is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}

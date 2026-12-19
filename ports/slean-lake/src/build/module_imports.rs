@@ -2792,8 +2792,8 @@ fn compute_artifacts_in(
     skip_ir: bool,
 ) -> Result<Obj, crate::util::elog::Failed> {
     use crate::config::module as md;
-    if let Some((held, name, dirs)) = crate::build::native_slean::held(m) {
-        return native_artifacts_in(jm, m, is_module, skip_ir, &held, &name, &dirs);
+    if let Some((held, name, _)) = crate::build::native_slean::held(m) {
+        return native_artifacts_in(jm, m, is_module, skip_ir, &held, &name);
     }
     let comp = |jm: &mut crate::build::job_m::JobM<'_>,
                 f: lean_types::init::system::file_path::FilePath,
@@ -5686,10 +5686,9 @@ fn native_artifacts_in(
     skip_ir: bool,
     held: &crate::slean_files::Held,
     name: &str,
-    dirs: &[std::path::PathBuf],
 ) -> Result<Obj, crate::util::elog::Failed> {
     use crate::config::module as md;
-    let parts = match crate::build::native_slean::part_hashes(m, held, name, dirs) {
+    let parts = match crate::build::native_slean::part_hashes(m, held, name) {
         Ok(p) => p,
         Err(e) => return Err(jm.log.error(&e)),
     };

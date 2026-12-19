@@ -57,8 +57,7 @@ fn search_path() -> SearchPath {
     if let Some(root) = sysroot() {
         dirs.push(root.join("lib").join("lean"));
     }
-    // spec 017 FR46: modules held in `.slean` files and stores, as `lean` finds them.
-    slean_db::native::search_path(dirs)
+    SearchPath::new(dirs)
 }
 
 pub fn main(args: &[String]) -> i32 {

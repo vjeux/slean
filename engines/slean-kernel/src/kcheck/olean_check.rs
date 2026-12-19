@@ -315,7 +315,7 @@ pub fn main(args: &[String]) -> i32 {
             );
         }
         closure = std::sync::Arc::new(
-            match open_closure(&slean_db::native::search_path(dirs), &roots) {
+            match open_closure(&slean_olean::closure::SearchPath::new(dirs), &roots) {
                 Ok(c) => c,
                 Err(e) => {
                     println!("rejected: {e}");

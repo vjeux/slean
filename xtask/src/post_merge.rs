@@ -1518,7 +1518,7 @@ fn release_layout(root: &Path) -> Result<std::path::PathBuf, String> {
     {
         return Ok(out.join("bin/lean"));
     }
-    let summary = crate::slean_native_corpus::pack_toolchain_into(&from, &out)?;
+    let summary = crate::pack_toolchain::pack_toolchain_into(&from, &out)?;
     println!("post-merge: canary-release: {summary}");
     std::fs::write(&marker, &stamp).map_err(|e| format!("{}: {e}", marker.display()))?;
     Ok(out.join("bin/lean"))

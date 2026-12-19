@@ -1395,7 +1395,7 @@ fn part_holder(path: &std::path::Path) -> Option<(std::sync::Arc<Pack>, u32, u8)
 }
 
 /// The row of the module named `dotted` in the package pack `pack`, through its INDEX.
-fn module_row_in(pack: &Pack, dotted: &str) -> Option<u32> {
+pub(crate) fn module_row_in(pack: &Pack, dotted: &str) -> Option<u32> {
     let hash = dotted.split('.').fold(1723u64, |h, c| {
         slean_base::hash::mix_hash(h, slean_base::hash::string_hash(c.as_bytes()))
     });

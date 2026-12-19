@@ -1202,11 +1202,11 @@ fn check_stock(dir: &Path, lean: &str) -> Result<String, String> {
     if !v.contains(&format!("version {lean},")) {
         return Err(format!("{}: not Lean v{lean} ({v})", dir.display()));
     }
-    // A stock toolchain holds none of slean's Lean-core files: a core pack or a store, copied into
-    // it, would be staged as the release's own (perf-sat, Dec 13: an archive with the store and no
-    // module files, whose first run then found no Init.olean).
+    // A stock toolchain holds none of slean's Lean-core files: a core pack, or an old toolchain's
+    // store, copied into it, would be staged as the release's own (perf-sat, Dec 13: an archive with
+    // the store and no module files, whose first run then found no Init.olean).
     let lib = dir.join("lib/lean");
-    let foreign: Vec<&str> = [slean_pack::install::CORE, slean_db::native::STORE_FILE]
+    let foreign: Vec<&str> = [slean_pack::install::CORE, ".store.slean"]
         .into_iter()
         .filter(|f| lib.join(f).exists())
         .collect();
@@ -1636,15 +1636,13 @@ fn native_modules(lib: &Path) -> Result<Vec<PathBuf>, String> {
 /// each `.slean` of `lib` holds, written into `out` where Lean's would be beside its sources.
 fn materialize_parts(lib: &Path, natives: &[PathBuf], out: &Path) -> Result<usize, String> {
     let _ = std::fs::remove_dir_all(out);
-    let search = || vec![lib.to_path_buf()];
     let mut written = 0;
     for m in natives {
         let rel = m.strip_prefix(lib).map_err(|e| e.to_string())?;
         let stem = rel.with_extension("");
         let name = stem.to_string_lossy().replace(['/', '\\'], ".");
-        let held = slean_db::native::Held::Own(m.clone());
-        let parts = slean_db::native::module_files(&held, &name, &search)
-            .map_err(|e| format!("{}: {e}", m.display()))?;
+        let held = slean_pack::held::Held::Own(m.clone());
+        let parts = slean_pack::held::module_files(&held, &name)?;
         for (ext, bytes) in parts.iter() {
             let to = out.join(format!("{}{ext}", stem.display()));
             if let Some(parent) = to.parent() {
@@ -4194,7 +4192,7 @@ mod tests {
         std::fs::create_dir_all(dir.join("lib/lean")).unwrap();
         crate::util::symlink_any(&sysroot.join("bin/lean"), &dir.join("bin/lean")).unwrap();
         check_stock(&dir, LEAN_VERSION).unwrap();
-        for f in [slean_pack::install::CORE, slean_db::native::STORE_FILE] {
+        for f in [slean_pack::install::CORE, ".store.slean"] {
             std::fs::write(dir.join("lib/lean").join(f), b"").unwrap();
             let e = check_stock(&dir, LEAN_VERSION).unwrap_err();
             assert!(e.contains(f), "{e}");

@@ -21,25 +21,6 @@ use crate::packobj::{PackObj, PackSrc};
 use crate::types::Decl;
 use slean_pack::format::Ref;
 
-/// spec 017 FR46: the cached `.olean` of the module `m` when a search-path directory holds it
-/// natively (a store, such as a release's Lean core with no `.olean` files, or the module's own
-/// `.slean`), its other parts (the `.ir` among them) beside it; `None` when no directory does or
-/// the region cache cannot be written.
-fn held_natively(search_path: &[PathBuf], m: &Name) -> Option<PathBuf> {
-    let comps: Vec<String> = m
-        .comps()
-        .iter()
-        .map(|c| match c {
-            crate::name::Comp::Str(s) => s.to_string(),
-            crate::name::Comp::Num(n) => n.to_string(),
-        })
-        .collect();
-    search_path
-        .iter()
-        .find_map(|dir| slean_db::native::resolve(search_path, dir, &comps))
-        .and_then(Result::ok)
-}
-
 /// spec 017 FR54: the pack holding module `m` and its row: a package pack of the first
 /// search-path directory that has one holding it (the top-level `*.slean` files whose header says
 /// package pack), else the module's own pack beside where its `.olean` would be.
@@ -669,13 +650,10 @@ impl FileEnv {
     }
 
     /// Whether `search_path` has the module `m`, as [`FileEnv::open_modules`] finds it: its `.ir`
-    /// or `.olean`, or a directory's store holding it (spec 017 FR44: a release's Lean core).
+    /// or `.olean`, or a pack holding it (spec 017 FR54: a release's Lean core).
     pub fn has_module(search_path: &[PathBuf], m: &Name) -> bool {
         find_module_file(search_path, m, "ir").is_some()
             || find_module_file(search_path, m, "olean").is_some()
-            || search_path.iter().any(|dir| {
-                slean_db::native::find(dir, &m.to_string(), &|| search_path.to_vec()).is_some()
-            })
             || held_by_pack(search_path, m).is_some()
     }
 
@@ -786,8 +764,7 @@ impl FileEnv {
         if !seen.insert(m.clone()) {
             return Ok(());
         }
-        let olean =
-            find_module_file(search_path, m, "olean").or_else(|| held_natively(search_path, m));
+        let olean = find_module_file(search_path, m, "olean");
         let ir = find_module_file(search_path, m, "ir").or_else(|| {
             olean.as_ref().map(|o| o.with_extension("ir")).filter(|p| {
                 p.is_file() || slean_olean::archive::read_content_addressed(p).is_some()

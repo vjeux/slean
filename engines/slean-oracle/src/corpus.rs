@@ -941,17 +941,15 @@ pub fn collect_artifacts(
     collect_artifacts_with(dir, since, stem, rewrite, &slean_parts)
 }
 
-/// The part files (suffix and bytes) a module's own `.slean` file holds (spec 017 FR45: byte for
-/// byte its `.olean`, `.olean.server`, `.olean.private`, `.ir.sig` and `.ir`).
+/// The part files (suffix and bytes) a module's own `.slean` file holds, a module pack (spec 017
+/// FR45: byte for byte its `.olean`, `.olean.server`, `.olean.private`, `.ir.sig` and `.ir`).
 fn slean_parts(path: &Path) -> Result<Vec<(&'static str, Vec<u8>)>, String> {
-    let held = slean_db::native::Held::Own(path.to_path_buf());
+    let held = slean_pack::held::Held::Own(path.to_path_buf());
     let name = path
         .file_stem()
         .map(|s| s.to_string_lossy().to_string())
         .unwrap_or_default();
-    slean_db::native::module_files(&held, &name, &Vec::new)
-        .map(|files| files.as_ref().clone())
-        .map_err(|e| e.to_string())
+    slean_pack::held::module_files(&held, &name)
 }
 
 /// [`collect_artifacts`] with the `.slean` expander given.

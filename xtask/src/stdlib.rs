@@ -707,7 +707,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     paths.extend(std::env::split_paths(&path));
     let lc_name = format!("leanchecker{}", std::env::consts::EXE_SUFFIX);
     let lib_lean = toolchain.join("lib/lean");
-    let has_init_lib = lib_lean.join(slean_db::native::STORE_FILE).is_file()
+    let has_init_lib = lib_lean.join(slean_pack::install::CORE).is_file()
         || lib_lean.join("Init/Data/Nat/Basic.slean").is_file()
         || lib_lean.join("Init/Data/Nat/Basic.olean").is_file();
     let has_leanchecker = bin.join(&lc_name).exists() && has_init_lib;

@@ -1,9 +1,9 @@
-//! spec 017 FR45: modules held in `.slean` files, slean's native format, as Lake's builds see them
+//! spec 017 FR45: modules held in `.slean` files, slean's packs, as Lake's builds see them
 //! (slean-lake's, and the CDN's): whether a build keeps modules as `.slean` files and where a
-//! module is held (as `lean` finds it, slean-db's `native`). Their parts' hashes, Lake's, are
+//! module is held (as `lean` finds it, slean-pack's `held`). Their parts' hashes, Lake's, are
 //! slean-lake's (`build::native_slean`, spec 031 FR86).
 
-pub use slean_db::native::Held;
+pub use slean_pack::held::Held;
 use std::path::{Path, PathBuf};
 
 /// Whether a build keeps modules as `.slean` files (spec 017 FR45, DEC-6: the default): unless
@@ -14,7 +14,7 @@ pub fn wanted(olean_only: bool) -> bool {
 
 /// [`wanted`] for this process's environment.
 pub fn from_env() -> bool {
-    wanted(slean_db::native::olean_only())
+    wanted(slean_base::olean_only())
 }
 
 /// Whether the toolchain at `sysroot` writes `.slean` files: a slean toolchain, which `cargo xtask
@@ -58,14 +58,13 @@ pub fn from_env_for(sysroot: &Path) -> bool {
 }
 
 /// Where the module `name` (dotted, unescaped) of the library directory `lib_dir` is held
-/// natively: the directory's store, or its own `.slean` when its `.olean` does not exist (as
-/// `lean` reads it), else the store of one of `dirs` holding it (a CDN install). `dirs` are the
-/// search path's directories, where a delta store's base is found too.
+/// natively: a package pack of the directory, or its own `.slean` when its `.olean` does not exist
+/// (as `lean` reads it), else a package pack of one of `dirs` holding it (a CDN install). `dirs` are
+/// the search path's directories.
 pub fn held(lib_dir: &Path, name: &str, dirs: &[PathBuf]) -> Option<Held> {
-    let search = || dirs.to_vec();
-    slean_db::native::find(lib_dir, name, &search).or_else(|| {
+    slean_pack::held::find(lib_dir, name).or_else(|| {
         dirs.iter()
-            .find_map(|d| slean_db::native::find_in_store(d, name, &search))
+            .find_map(|d| slean_pack::adapter::package_pack_holding(d, name).map(Held::Package))
     })
 }
 

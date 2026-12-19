@@ -327,16 +327,7 @@ fn pack_bytes(
             slean_pack::records::proof_cache_record(proofs),
         ));
     }
-    let bytes =
-        slean_pack::adapter::module_pack(&name, &img, ir.as_ref(), extra).map_err(|e| at(&e))?;
-    // spec 017 FR49: its regions in the region cache now, as they are, so that the modules importing
-    // it map them with nothing decoded.
-    if let Ok(pack) = slean_pack::raw::Pack::open(std::sync::Arc::new(bytes.clone()))
-        && let Ok((_, id)) = slean_pack::adapter::module_identity(&pack)
-    {
-        slean_db::native::cache_module(&id, parts);
-    }
-    Ok(bytes)
+    slean_pack::adapter::module_pack(&name, &img, ir.as_ref(), extra).map_err(|e| at(&e))
 }
 
 /// `writeModule`'s own parts: the `.olean` files Lean writes. v4.37 adds the constant tries to each
@@ -802,19 +793,13 @@ pub fn read_module_data_parts_of_mod(
     m: Name,
 ) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
     let m_file = crate::data::util::path::find_olean(m.clone())?;
-    // spec 017 FR44: a module its directory's store holds.
-    if let Some(parts) = crate::env::native_slean::read_store(&m, &m_file, false) {
+    // spec 017 FR54: a module a package pack of its directory holds.
+    if let Some(parts) = crate::env::native_slean::read_package_held(&m, &m_file, false) {
         return parts;
     }
     if !on_disk(&m_file) {
-        // spec 017 DEC-9: a module held in its own `.slean` written as a module pack.
+        // spec 017 DEC-9: a module held in its own `.slean`, a module pack.
         if let Some(parts) = crate::env::native_slean::read_own_pack(&m_file, false) {
-            return parts;
-        }
-        // spec 017 FR44: a module held in its own `.slean`, else in another directory's store.
-        if let Some(parts) = crate::env::native_slean::read_own(&m, &m_file, false)
-            .or_else(|| crate::env::native_slean::read_any_store(&m, &m_file, false))
-        {
             return parts;
         }
         // a part slean serves only as a file (spec 017 FR45), or none
@@ -843,11 +828,9 @@ pub fn on_disk(p: &FilePath) -> bool {
 /// `.slean`).
 fn read_parts_of_mod_summarized(m: Name) -> Result<(Parts, PartSummaries), IoError> {
     let m_file = crate::data::util::path::find_olean(m.clone())?;
-    // spec 017 FR44: a module its directory's store holds, read once (asking `read_store` whether
-    // the store holds it reads the parts: a second read could not map them at their base addresses,
-    // the first mapping still there, and relocated each, +1.7 GB mapped on an `import Lean` hit of a
-    // store-only toolchain).
-    if let Some(parts) = crate::env::native_slean::read_store(&m, &m_file, false) {
+    // spec 017 FR54: a module a package pack of its directory holds, read once (asking whether the
+    // pack holds it reads the parts).
+    if let Some(parts) = crate::env::native_slean::read_package_held(&m, &m_file, false) {
         return Ok((parts?, Vec::new()));
     }
     if !on_disk(&m_file) {
@@ -954,23 +937,18 @@ fn name_of_components<'a>(
 #[lean_obj::lean_export("_private.Lean.Environment.0.Lean.readIRPartsOfMod", io, boxed)]
 pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
     let m_file = crate::data::util::path::find_olean(m.clone())?;
-    // spec 017 FR44: a module its directory's store holds.
-    if let Some(parts) = crate::env::native_slean::read_store(&m, &m_file, true) {
+    // spec 017 FR54: a module a package pack of its directory holds.
+    if let Some(parts) = crate::env::native_slean::read_package_held(&m, &m_file, true) {
         return parts;
     }
     let ir_sig_file = crate::data::util::path::file_path_with_extension(&m_file, "ir.sig");
-    // spec 017 FR44: a module held in its own `.slean` (its `.olean` missing too), else in another
-    // directory's store, the file system itself asked ([`on_disk`]).
-    if !on_disk(&ir_sig_file) && !on_disk(&m_file) {
-        // spec 017 DEC-9: a module held in its own `.slean` written as a module pack.
-        if let Some(parts) = crate::env::native_slean::read_own_pack(&m_file, true) {
-            return parts;
-        }
-        if let Some(parts) = crate::env::native_slean::read_own(&m, &m_file, true)
-            .or_else(|| crate::env::native_slean::read_any_store(&m, &m_file, true))
-        {
-            return parts;
-        }
+    // spec 017 DEC-9: a module held in its own `.slean`, a module pack (its `.olean` missing too),
+    // the file system itself asked ([`on_disk`]).
+    if !on_disk(&ir_sig_file)
+        && !on_disk(&m_file)
+        && let Some(parts) = crate::env::native_slean::read_own_pack(&m_file, true)
+    {
+        return parts;
     }
     if !slean_init::system::init::system::io::path_exists(&ir_sig_file) {
         return Ok(LArray::new());
@@ -1359,19 +1337,6 @@ impl Core<'_> {
                 .flat_map(|i| self.part_chains(i))
                 .collect();
             slean_olean::prevalidate::submit(chains);
-        }
-        // spec 017 FR28: on a cold region cache, the modules about to be read from their own
-        // `.slean` files (a toolchain whose library slean built) filled on workers ahead of this
-        // walk, which then maps them: it decoded them one after the other, 34 s for `import Lean`
-        // on a fresh cache where the next run took 0.54 s (and every `lake build` started on one
-        // waited for it: batteries 40 s where a warm cache took 15 s).
-        if slean_olean::prevalidate::filling() {
-            let fills: Vec<(String, String)> = imports
-                .iter()
-                .filter(|i| self.lookup(i.module()).is_none())
-                .filter_map(|i| crate::env::native_slean::own_slean_of(i.module()))
-                .collect();
-            slean_olean::prevalidate::submit_fills(fills);
         }
         for i in imports.iter() {
             let needs_data = needs_data && (i.is_exported() || import_all);

@@ -247,9 +247,10 @@ fn find_root(sp: &List<FilePath>, ext: &str, m: &Name) -> Option<FilePath> {
             slean_init::system::init::system::io::is_dir(&fp(&d))
                 || slean_init::system::init::system::io::path_exists(&fp(&add_extension(&d, ext)))
                 || (ext == "slean"
-                    && STORE_ROOT_HOOK
-                        .get()
-                        .is_some_and(|f| f(p.to_string().as_str(), &pkg)))
+                    && crate::env::pack_read::package_holds_root(
+                        std::path::Path::new(p.to_string().as_str()),
+                        &pkg,
+                    ))
         })
         .cloned()
 }
@@ -308,16 +309,6 @@ pub fn find_lean(sp: List<FilePath>, m: Name) -> Result<FilePath, IoError> {
         entries.join("\n")
     ))))
 }
-/// spec 017 FR44: whether a search-path directory's store (`<dir>/.store.slean`) holds modules of a
-/// root package, set by the driver (slean-env's `native_slean::install_store_hook`): `findOLean`
-/// resolves the package there when no directory or `.olean` of it exists.
-static STORE_ROOT_HOOK: std::sync::OnceLock<fn(&str, &str) -> bool> = std::sync::OnceLock::new();
-
-/// Sets what tells whether a directory's store holds a root package (the first call wins).
-pub fn set_store_root_hook(f: fn(&str, &str) -> bool) {
-    let _ = STORE_ROOT_HOOK.set(f);
-}
-
 /// `addSearchPathFromEnv sp`: `LEAN_PATH`'s entries first, then `sp`.
 #[lean_obj::lean_export("Lean.addSearchPathFromEnv", io, boxed)]
 pub fn add_search_path_from_env(sp: List<FilePath>) -> Result<List<FilePath>, IoError> {
@@ -570,21 +561,11 @@ pub fn find_olean(m: Name) -> Result<FilePath, IoError> {
     }
 }
 
-/// What lists the modules a search-path directory's store (`<dir>/.store.slean`) holds, set by
-/// the driver (slean-db's `native::store_modules`): spec 017 FR46.
-static STORE_MODULES_HOOK: std::sync::OnceLock<fn(&str) -> Vec<String>> =
-    std::sync::OnceLock::new();
-
-/// Sets what lists the modules of a directory's store (the first call wins).
-pub fn set_store_modules_hook(f: fn(&str) -> Vec<String>) {
-    let _ = STORE_MODULES_HOOK.set(f);
-}
-
 /// `SearchPath.findAllWithExt sp ext`: the files with extension `ext` under the search path's
 /// directories, each directory walked in turn (`walkDir`, entering every subdirectory). spec 017
 /// FR3: asked for `.olean` files, it also lists, as the `.olean` paths `findOLean` resolves them
-/// to, the modules a directory holds natively: in its store and in their own `.slean` files (an
-/// `.olean` file of the same module listed once).
+/// to, the modules a directory holds natively: in its package packs and in their own `.slean`
+/// files (an `.olean` file of the same module listed once).
 #[lean_obj::lean_export("Lean.SearchPath.findAllWithExt", io, boxed)]
 pub fn find_all_with_ext(
     sp: &List<FilePath>,
@@ -597,13 +578,6 @@ pub fn find_all_with_ext(
     for p in sp.iter() {
         if !slean_init::system::init::system::io::is_dir(p) {
             continue;
-        }
-        if native && let Some(list) = STORE_MODULES_HOOK.get() {
-            let dir = p.to_string().as_str().to_owned();
-            for m in list(&dir) {
-                let rel: Vec<&str> = m.split('.').collect();
-                held.push(format!("{dir}/{}.olean", rel.join("/")));
-            }
         }
         // spec 017 FR54: the modules of the directory's package packs (`lib/lean/core.slean`).
         if native {
@@ -623,12 +597,11 @@ pub fn find_all_with_ext(
                 paths.push(f.clone());
             } else if native && e.get().is_some_and(|e| e.as_str() == "slean") {
                 let s = f.to_string().as_str().to_owned();
-                // A store or a package pack holds modules, listed above; it is none itself (a package
-                // pack is a top-level file of its search-path directory: only those are opened).
+                // A package pack holds modules, listed above; it is none itself (a package pack is
+                // a top-level file of its search-path directory: only those are opened).
                 let file = std::path::Path::new(&s);
                 let top = file.parent() == Some(std::path::Path::new(p.to_string().as_str()));
-                if !s.ends_with("/.store.slean")
-                    && !(top && crate::env::pack_read::is_package_pack(file))
+                if !(top && crate::env::pack_read::is_package_pack(file))
                     && let Some(stem) = s.strip_suffix(".slean")
                 {
                     held.push(format!("{stem}.olean"));

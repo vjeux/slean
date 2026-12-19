@@ -49,6 +49,13 @@ fn user_dir(var: impl Fn(&str) -> Option<OsString>, xdg: &str, fallback: &str) -
     base.map(|d| d.join("slean"))
 }
 
+/// spec 017 FR44: `SLEAN_OLEAN=1` (`--olean`): modules are read from `.olean` files only, never
+/// from a pack.
+pub fn olean_only() -> bool {
+    static O: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *O.get_or_init(|| std::env::var_os("SLEAN_OLEAN").is_some_and(|v| v == "1"))
+}
+
 /// spec 007 FR1: the root of slean's caches: `$XDG_CACHE_HOME/slean`, else `$HOME/.cache/slean`
 /// (`None` with neither).
 pub fn cache_root() -> Option<PathBuf> {

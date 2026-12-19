@@ -7,8 +7,9 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
-slean-db = { path = "../slean-db" }
 slean-olean = { path = "../slean-olean" }
+# spec 017 FR45: a module pack's part files, made from its rows (`corpus::slean_parts`).
+slean-pack = { path = "../slean-pack" }
 # spec 001 DEC-9: a module's IR decoded, to compare it up to the renumbering (`ir_equiv`).
 slean-ir = { path = "../slean-ir" }
 serde = { workspace = true, features = ["derive"] }

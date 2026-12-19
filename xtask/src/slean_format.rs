@@ -558,37 +558,12 @@ fn check(lean: &Path, dir: &Path) -> Result<(), String> {
         }
         println!("ok: {stem}.lean: SLEAN_OLEAN=1 writes the .olean files");
         // spec 017 FR46: `leanchecker` finds and replays the module from its own `.slean`, with no
-        // `.olean` beside it, and from a directory's store.
+        // `.olean` beside it.
         let own = dir.join(format!("{stem}-own"));
         std::fs::create_dir_all(&own).map_err(|e| e.to_string())?;
         std::fs::copy(&file, own.join(format!("{stem}.slean"))).map_err(|e| e.to_string())?;
         leanchecker(lean, dir, &own, stem)?;
         println!("ok: {stem}.lean: leanchecker {stem} replays it from {stem}.slean alone");
-        let held = dir.join(format!("{stem}-store"));
-        std::fs::create_dir_all(&held).map_err(|e| e.to_string())?;
-        // The module's own files, with the toolchain's library for its imports (left out of the store).
-        let toolchain_lib = lean
-            .parent()
-            .and_then(Path::parent)
-            .map(|t| t.join("lib/lean"))
-            .unwrap_or_default();
-        let search = slean_olean::closure::SearchPath::new(vec![dir.to_path_buf(), toolchain_lib]);
-        let closure = slean_olean::closure::open_closure(&search, &[vec![stem.to_string()]])
-            .map_err(|e| format!("{stem}.olean: {e}"))?;
-        let module: Vec<_> = closure
-            .into_iter()
-            .filter(|m| m.name == [stem.to_string()])
-            .collect();
-        let store = slean_db::values::encode(&module)
-            .and_then(slean_db::values::to_file)
-            .map_err(|e| format!("{stem}: {e}"))?;
-        std::fs::write(held.join(slean_db::native::STORE_FILE), store)
-            .map_err(|e| e.to_string())?;
-        leanchecker(lean, dir, &held, stem)?;
-        println!(
-            "ok: {stem}.lean: leanchecker {stem} replays it from a directory's {}",
-            slean_db::native::STORE_FILE
-        );
     }
     // spec 017 FR54: the modules' packs merged into one package pack, the only file of a
     // search-path directory: a file importing a module reads it from there.

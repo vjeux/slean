@@ -55,6 +55,7 @@ mod owners;
 mod pack;
 mod pack_package;
 mod pack_stats;
+mod pack_toolchain;
 mod pantograph;
 #[cfg(test)]
 mod pap_check;
@@ -73,8 +74,6 @@ mod scoreboard;
 mod sessions_shuffled;
 mod shared_lib;
 mod slean_format;
-mod slean_native;
-mod slean_native_corpus;
 mod snapshot;
 mod specs;
 mod startup;
@@ -119,9 +118,7 @@ fn usage() -> String {
         pack_package::UNPACK_USAGE,
         pack_stats::USAGE,
         slean_format::USAGE,
-        slean_native::USAGE,
-        slean_native_corpus::USAGE,
-        slean_native_corpus::PACK_TOOLCHAIN_USAGE,
+        pack_toolchain::PACK_TOOLCHAIN_USAGE,
         upstream_audit::USAGE,
         startup::USAGE,
         byname::USAGE,
@@ -263,9 +260,7 @@ fn main() {
         Some("pack-unpack") => pack_package::unpack(args),
         Some("pack-stats") => pack_stats::run(args),
         Some("slean-format-check") => slean_format::run(args),
-        Some("slean-native-check") => slean_native::run(args),
-        Some("slean-native-corpus") => slean_native_corpus::run(args),
-        Some("slean-pack-toolchain") => slean_native_corpus::pack_toolchain(args),
+        Some("slean-pack-toolchain") => pack_toolchain::pack_toolchain(args),
         Some(task) => Err(format!("unknown task: {task}\n\n{}", usage())),
     };
     if let Err(e) = result {

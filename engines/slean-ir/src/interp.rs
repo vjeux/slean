@@ -2114,17 +2114,14 @@ pub fn eval_constant_for_init(module: &str, decl: &str) -> Result<usize, String>
 }
 
 /// The running toolchain's `lib/lean`: beside the executable (`<prefix>/bin/lean`), holding Lean's
-/// core as `.olean` files, as a store, or as a package pack (a release, spec 035 FR8: no `.olean` in
-/// it), else `$LEAN_SYSROOT`'s (or the reference toolchain's).
+/// core as `.olean` files or as a package pack (a release, spec 035 FR8: no `.olean` in it), else
+/// `$LEAN_SYSROOT`'s (or the reference toolchain's).
 fn init_lib_dir() -> Result<std::path::PathBuf, String> {
     if let Ok(exe) = std::env::current_exe()
         && let Some(prefix) = exe.parent().and_then(|b| b.parent())
     {
         let lib = prefix.join("lib").join("lean");
-        if lib.join("Init.olean").exists()
-            || lib.join(slean_db::native::STORE_FILE).exists()
-            || lib.join(slean_pack::install::CORE).exists()
-        {
+        if lib.join("Init.olean").exists() || lib.join(slean_pack::install::CORE).exists() {
             return Ok(lib);
         }
     }

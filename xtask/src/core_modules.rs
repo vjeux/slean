@@ -452,13 +452,12 @@ fn equivalent(a: &Path, b: &Path, module: &str) -> Result<(), String> {
 }
 
 /// A module's own `.slean` as Lean's module image: its `.olean` part, and its `.olean.server` and
-/// `.olean.private` parts when it has them (spec 017's part files, `slean_db::native`).
+/// `.olean.private` parts when it has them (spec 017's part files, a module pack's).
 pub(crate) fn slean_image(path: &Path, module: &str) -> Result<slean_olean::image::Image, String> {
-    let held = slean_db::native::Held::Own(path.to_path_buf());
-    let files = slean_db::native::module_files(&held, module, &Vec::new)
-        .map_err(|e| format!("{}: {e}", path.display()))?;
+    let held = slean_pack::held::Held::Own(path.to_path_buf());
+    let files = slean_pack::held::module_files(&held, module)?;
     let mut parts = Vec::new();
-    for ext in slean_db::values::DATA_SUFFIXES {
+    for ext in slean_pack::records::DATA_SUFFIXES {
         if let Some((_, bytes)) = files.iter().find(|(e, _)| *e == ext) {
             let at = PathBuf::from(format!("{}{ext}", path.with_extension("").display()));
             parts.push(
