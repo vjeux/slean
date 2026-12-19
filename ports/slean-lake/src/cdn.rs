@@ -162,13 +162,21 @@ static DISABLED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::
 static PREFETCH: std::sync::Mutex<Option<std::thread::JoinHandle<()>>> =
     std::sync::Mutex::new(None);
 
+/// spec 035 FR21: the install the prefetch prepared (the entry's object digest, and what it
+/// staged), until [`fill_from`] commits it or the build ends without it (dropped: its staging
+/// removed).
+static STAGED: std::sync::Mutex<Option<(String, slean_pack::cdn::install::Staged)>> =
+    std::sync::Mutex::new(None);
+
 /// spec 035 FR21: from the start of a `lake build` in `dir`, the channel's assets for the revisions
-/// its manifest pins are fetched in the background, verified into the cache while the workspace
-/// is described, so that the install finds them there. Only when the build would fetch them:
-/// `SLEAN_CDN` on and no `--no-cdn`, a dependency package the manifest lists with no build
-/// directory, and the channel not checked already for these revisions and this toolchain (FR4: a
-/// no-op build stays offline). The prefetch never installs ([`fill_from`] still decides and
-/// installs); a failure is logged and leaves the install to fetch, and report, as before.
+/// its manifest pins are fetched in the background, verified into the cache, and their install
+/// prepared in the workspace's `.lake` while the workspace is described (the pack made raw, the
+/// Lake files unpacked: `slean_pack::cdn::install::stage`), so that the install is the moves
+/// alone. Only when the build would fetch them: `SLEAN_CDN` on and no `--no-cdn`, a dependency
+/// package the manifest lists with no build directory, and the channel not checked already for
+/// these revisions and this toolchain (FR4: a no-op build stays offline). The prefetch never
+/// installs ([`fill_from`] still decides and commits what it staged); a failure is logged and
+/// leaves the install to fetch, and report, as before.
 pub fn prefetch(dir: &Path) -> Prefetching {
     if DISABLED.load(std::sync::atomic::Ordering::Relaxed) {
         return Prefetching;
@@ -200,6 +208,8 @@ pub struct Prefetching;
 impl Drop for Prefetching {
     fn drop(&mut self) {
         join_prefetch();
+        // An install the build did not commit: its staging removed.
+        drop(STAGED.lock().unwrap_or_else(|e| e.into_inner()).take());
     }
 }
 
@@ -231,7 +241,7 @@ fn channel_of(toolchain: &Toolchain) -> slean_pack::cdn::Channel {
 }
 
 /// [`prefetch`]'s work: the index, then the object and its Lake files at once, when the channel
-/// serves this toolchain an object for the workspace's revisions.
+/// serves this toolchain an object for the workspace's revisions, then their install staged.
 fn prefetch_from(base: &str, ws: &Path, toolchain: &Toolchain) -> Result<(), String> {
     let fetcher = slean_pack::cdn::Fetcher::new(base);
     let index = fetcher.fetch_index()?;
@@ -243,13 +253,33 @@ fn prefetch_from(base: &str, ws: &Path, toolchain: &Toolchain) -> Result<(), Str
         return Ok(());
     };
     notice_fetch(base, &fetcher, &entry);
-    slean_pack::cdn::install::fetch_both(&fetcher, &entry)?;
+    let (object, lake) = slean_pack::cdn::install::fetch_both(&fetcher, &entry)?;
     slean_pack::cdn::log(&format!(
         "slean-cdn: {}: prefetched {}: its object and Lake files are in the cache",
         ws.display(),
         entry.project
     ));
+    let packages = slean_pack::cdn::install::packages(ws)?;
+    let staged =
+        slean_pack::cdn::install::stage(&object, &entry, &lake, &packages, mode_of(toolchain))?;
+    slean_pack::cdn::log(&format!(
+        "slean-cdn: {}: staged {}'s install in .lake",
+        ws.display(),
+        entry.project
+    ));
+    *STAGED.lock().unwrap_or_else(|e| e.into_inner()) = Some((entry.digest, staged));
     Ok(())
+}
+
+/// spec 035 FR22, spec 017 FR45: a native build (slean-lake's rule, `slean_files::from_env_for`)
+/// gets the object as the package pack of the packages it holds, nothing hydrated; otherwise
+/// (`SLEAN_OLEAN=1`) its modules' `.olean` files.
+fn mode_of(toolchain: &Toolchain) -> slean_pack::cdn::install::Mode {
+    if crate::slean_files::from_env_for(&toolchain.sysroot) {
+        slean_pack::cdn::install::Mode::Pack
+    } else {
+        slean_pack::cdn::install::Mode::Hydrate
+    }
 }
 
 /// The one line a terminal gets when the prebuilt object is downloaded (DEC-8), unless it is in
@@ -375,20 +405,25 @@ fn fill_from(
             checked: true,
         })?
         .clone();
-    notice_fetch(base, &fetcher, &entry);
     let packages = slean_pack::cdn::install::packages(ws)?;
-    // spec 035 FR22, spec 017 FR45: a native build (slean-lake's rule, `slean_files::from_env_for`)
-    // gets the object as the package pack of the packages it holds, nothing hydrated; otherwise
-    // (`SLEAN_OLEAN=1`) its modules' `.olean` files.
-    let mode = if crate::slean_files::from_env_for(&toolchain.sysroot) {
-        slean_pack::cdn::install::Mode::Pack
-    } else {
-        slean_pack::cdn::install::Mode::Hydrate
-    };
+    // spec 035 FR21: the install the prefetch staged for this object and these packages, committed.
+    let staged = STAGED.lock().unwrap_or_else(|e| e.into_inner()).take();
+    if let Some((digest, staged)) = staged
+        && digest == entry.digest
+        && staged
+            .builds()
+            .eq(packages.iter().map(|(_, b)| b.as_path()))
+    {
+        return Ok(staged.commit()?);
+    }
+    notice_fetch(base, &fetcher, &entry);
     // spec 035 FR21: both downloads at once, then the Lake files unpacked while the pack is made
-    // raw.
+    // raw, then put in place.
     Ok(slean_pack::cdn::install::fetch_install(
-        &fetcher, &entry, &packages, mode,
+        &fetcher,
+        &entry,
+        &packages,
+        mode_of(toolchain),
     )?)
 }
 
