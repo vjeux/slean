@@ -281,7 +281,6 @@ impl Data {
     /// The cold fields of expression `e` (none for a kind without them, and for a binder of the
     /// bulk load, which keeps no binder name or info).
     #[inline]
-    #[inline]
     pub(crate) fn cold(&self, e: u32) -> Cold {
         // An interned expression's (no expression with cold fields has them all zero: a binder
         // whose name is anonymous and info the default is the one exception, read again below).

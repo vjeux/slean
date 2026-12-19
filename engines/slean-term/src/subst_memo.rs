@@ -1,6 +1,6 @@
 //! [`SubstMemo`]: the substitutions a store keeps the results of.
 
-use crate::hash::hash2;
+use crate::hash::{fmix64, fold};
 use crate::ids::ExprId;
 use hashbrown::HashTable;
 
@@ -13,6 +13,9 @@ use hashbrown::HashTable;
 #[derive(Default)]
 pub struct SubstMemo {
     table: HashTable<Entry>,
+    /// Every entry's key, one after the other: the term, the substitution's tag, the length of
+    /// `a`, `a` and `b` (raw ids).
+    keys: Vec<u32>,
 }
 
 /// The substitution a [`SubstMemo`] entry is for.
@@ -39,21 +42,37 @@ impl Subst {
 }
 
 struct Entry {
-    hash: u64,
-    /// The term, the substitution's tag, the length of `a`, `a` and `b` (raw ids).
-    key: Box<[u32]>,
+    /// [`key_hash`].
+    hash: u32,
+    /// Where the key is in [`SubstMemo::keys`].
+    start: u32,
+    len: u32,
     result: ExprId,
 }
 
-fn key_hash(e: ExprId, tag: u32, a: &[u32], b: &[u32]) -> u64 {
-    let mut h = hash2(0x6c70_6d65_6d6f_0001, u64::from(e.raw()), u64::from(tag));
+/// A key's 32 hash bits: each of its ids folded in, its parts' lengths between them, and the
+/// whole spread once at the end.
+fn key_hash(e: ExprId, tag: u32, a: &[u32], b: &[u32]) -> u32 {
+    let mut h = fold(
+        fold(0x6c70_6d65_6d6f_0001, u64::from(e.raw())),
+        u64::from(tag),
+    );
     for &x in a {
-        h = hash2(h, u64::from(x), 1);
+        h = fold(h, u64::from(x));
     }
+    h = fold(h, a.len() as u64);
     for &x in b {
-        h = hash2(h, u64::from(x), 2);
+        h = fold(h, u64::from(x));
     }
-    h
+    let h = fmix64(h);
+    (h ^ (h >> 32)) as u32
+}
+
+/// The table hash of 32 hash bits, spread over 64 bits (a table takes its buckets from the low
+/// bits and its tags from the high ones).
+#[inline(always)]
+fn spread(h: u32) -> u64 {
+    u64::from(h).wrapping_mul(0x9e37_79b9_7f4a_7c15)
 }
 
 fn key_eq(k: &[u32], e: ExprId, tag: u32, a: &[u32], b: &[u32]) -> bool {
@@ -72,8 +91,18 @@ impl SubstMemo {
     pub fn get(&self, e: ExprId, s: Subst, a: &[u32], b: &[u32]) -> Option<ExprId> {
         let tag = s.tag();
         let h = key_hash(e, tag, a, b);
+        let keys = &self.keys;
         self.table
-            .find(h, |x| x.hash == h && key_eq(&x.key, e, tag, a, b))
+            .find(spread(h), |x| {
+                x.hash == h
+                    && key_eq(
+                        &keys[x.start as usize..(x.start + x.len) as usize],
+                        e,
+                        tag,
+                        a,
+                        b,
+                    )
+            })
             .map(|x| x.result)
     }
 
@@ -81,24 +110,27 @@ impl SubstMemo {
     pub fn insert(&mut self, e: ExprId, s: Subst, a: &[u32], b: &[u32], result: ExprId) {
         let tag = s.tag();
         let hash = key_hash(e, tag, a, b);
-        let mut key = Vec::with_capacity(3 + a.len() + b.len());
-        key.extend([e.raw(), tag, a.len() as u32]);
-        key.extend_from_slice(a);
-        key.extend_from_slice(b);
+        let start = self.keys.len() as u32;
+        self.keys.extend([e.raw(), tag, a.len() as u32]);
+        self.keys.extend_from_slice(a);
+        self.keys.extend_from_slice(b);
+        let len = self.keys.len() as u32 - start;
         self.table.insert_unique(
-            hash,
+            spread(hash),
             Entry {
                 hash,
-                key: key.into_boxed_slice(),
+                start,
+                len,
                 result,
             },
-            |x| x.hash,
+            |x| spread(x.hash),
         );
     }
 
     /// Forgets every result (the store's terms are dropped).
     pub fn clear(&mut self) {
         self.table.clear();
+        self.keys.clear();
     }
 
     /// The number of results kept.
