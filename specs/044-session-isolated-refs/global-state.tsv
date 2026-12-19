@@ -2548,6 +2548,7 @@ slean-rt-core	init	BATCH_ELABORATION	atomic	TODO
 slean-rt-core	init	INITIALIZED	atomic	TODO	
 slean-rt-core	init	INTERRUPT_HEARTBEAT	thread-local	thread	this thread's heartbeat count, as Lean's C++ keeps it thread_local (the computation on the thread owns it, a task's included)
 slean-rt-core	init	KERNEL_RESET	once	TODO	
+slean-rt-core	init	LEAN_STACK	thread-local	thread	whether this thread was started on Lean's stack (spawn_lean_thread): a property of the operating-system thread, set once as it starts
 slean-rt-core	init	MAX_HEARTBEAT	atomic	TODO	
 slean-rt-core	init	MAX_MEMORY	atomic	TODO	
 slean-rt-core	init	THREAD_FINALIZERS	thread-local	thread	this thread's finalizers (g_finalizers in thread.cpp): the runtime's machinery
