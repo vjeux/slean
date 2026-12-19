@@ -124,3 +124,121 @@ fn a_replaced_pack_is_read_again() {
         let _ = std::fs::remove_dir_all(&d);
     });
 }
+
+/// spec 017 FR61, DEC-13: an in-memory compiled module pack in `slean_pack::mem_store::global()`
+/// is seen by `fs_view::{exists, stamp, pack_header}`, `slean_pack::held::{find, part_hashes}`,
+/// and `pack_read::PackMat::open` with zero disk files written; updating it in RAM advances its
+/// identity, and flushing persists `<Pkg>.package.slean`.
+#[test]
+fn an_in_memory_module_pack_is_found_and_opened_without_touching_disk() {
+    use slean_olean::image::{Image, Part};
+    use slean_olean::writer::{Child, Compactor, Node, ObjGraph};
+    use slean_pack::{adapter, held, local_pack, mem_store, records};
+
+    struct Empty;
+    impl ObjGraph for Empty {
+        type Id = usize;
+        fn node(&self, id: usize) -> slean_olean::Result<Node<'_, usize>> {
+            Ok(match id {
+                0 => Node::Ctor {
+                    tag: 0,
+                    fields: vec![Child::Obj(1); 5],
+                    scalars: &[0; 8],
+                },
+                _ => Node::Array(vec![]),
+            })
+        }
+    }
+
+    let make = |tag: u8| -> (Vec<u8>, u64) {
+        let githash = format!("{:040x}", tag as u64 + 1);
+        let bytes = Compactor::new(0x1000_0000)
+            .write_part(
+                &Empty,
+                Child::Obj(0),
+                "4.36.0",
+                &githash,
+                slean_olean::header::FLAG_GMP,
+                2,
+            )
+            .unwrap();
+        let h = records::lake_hash(&bytes);
+        let img = Image::from_parts(vec![
+            Part::from_vec(PathBuf::from("RamDemo.M.olean"), bytes.clone()).unwrap(),
+        ])
+        .unwrap();
+        let extra = vec![adapter::part_hashes_section(records::part_hashes_record(
+            &[(".olean".to_string(), bytes)],
+        ))];
+        (
+            adapter::module_pack("RamDemo.M", &img, None, extra).unwrap(),
+            h,
+        )
+    };
+
+    struct ResetMemMode;
+    impl Drop for ResetMemMode {
+        fn drop(&mut self) {
+            mem_store::set_enabled(false);
+        }
+    }
+
+    in_session(|| {
+        let root = scratch("ram-pack");
+        let lib = root.join("RamDemo/.lake/build/lib/lean");
+        std::fs::create_dir_all(&lib).unwrap();
+        let mod_path = lib.join("RamDemo/M.slean");
+
+        mem_store::set_enabled(true);
+        let _guard = ResetMemMode;
+
+        let (v1_bytes, v1_hash) = make(1);
+        let v1_pack = mem_store::global()
+            .put_module(&lib, "RamDemo", "RamDemo.M", v1_bytes)
+            .unwrap();
+        assert!(!mod_path.exists(), "must not touch disk while buffered");
+
+        begin_import_in(vec![lib.clone()]);
+        assert!(exists(&mod_path));
+        let st1 = stamp(&mod_path).expect("synthetic RAM stamp");
+        let hdr1 = pack_header(&mod_path).expect("RAM pack header");
+        assert!(!hdr1.package);
+        assert_eq!(hdr1.id, Some(v1_pack.content_id));
+        assert_eq!(
+            held::find(&lib, "RamDemo.M"),
+            Some(held::Held::Own(mod_path.clone()))
+        );
+        assert_eq!(
+            held::part_hashes(&held::Held::Own(mod_path.clone())).unwrap(),
+            vec![(".olean", v1_hash)]
+        );
+        // PackMat opens directly from RAM backing with zero mmap/open syscalls and materializes parts.
+        let mat1 = slean_lean::env::pack_read::PackMat::open(&mod_path).unwrap();
+        assert!(mat1.has_part(0, 0));
+        let parts1 = slean_lean::env::pack_read::read_parts(&mod_path, false, 1).unwrap();
+        assert_eq!(parts1.len(), 1);
+
+        // Recompiling RamDemo.M in RAM advances its stamp and updates PackMat immediately.
+        let (v2_bytes, v2_hash) = make(9);
+        let v2_pack = mem_store::global()
+            .put_module(&lib, "RamDemo", "RamDemo.M", v2_bytes)
+            .unwrap();
+        begin_import_in(vec![lib.clone()]);
+        let st2 = stamp(&mod_path).expect("updated RAM stamp");
+        assert_ne!(st1, st2);
+        assert_eq!(pack_header(&mod_path).unwrap().id, Some(v2_pack.content_id));
+        assert_eq!(
+            held::part_hashes(&held::Held::Own(mod_path.clone())).unwrap(),
+            vec![(".olean", v2_hash)]
+        );
+        let mat2 = slean_lean::env::pack_read::PackMat::open(&mod_path).unwrap();
+        assert!(mat2.has_part(0, 0));
+        assert!(!std::rc::Rc::ptr_eq(&mat1, &mat2));
+
+        // Flush once on exit -> RamDemo.package.slean lands on disk and RAM entry clears.
+        mem_store::global().flush_package(&lib).unwrap();
+        assert!(!mem_store::global().contains_path(&mod_path));
+        assert!(local_pack::package_pack_path(&lib, "RamDemo").is_file());
+        let _ = std::fs::remove_dir_all(&root);
+    });
+}

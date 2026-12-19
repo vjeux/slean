@@ -509,6 +509,12 @@ impl AsRef<[u8]> for Mapped {
 /// sessions a mapping outlives the packs holding it (spec 044 FR22): the next sessions map the same
 /// files, and each unmapping interrupts every processor running another of the process's threads.
 fn mapping(path: &Path) -> Result<slean_pack::raw::Backing, IoError> {
+    // spec 017 DEC-13: serve an in-memory compiled module directly from RAM with zero syscalls.
+    if slean_pack::mem_store::is_enabled()
+        && let Some((_, pack)) = slean_pack::mem_store::global().get_by_path(path)
+    {
+        return Ok(pack.backing());
+    }
     use crate::env::fs_view::{Facts, FileIdentity};
     // (the file's identity when mapped, the mapping, and in a process running sessions, a
     // reference that keeps it)

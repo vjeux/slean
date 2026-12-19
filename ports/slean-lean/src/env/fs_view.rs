@@ -183,9 +183,12 @@ fn dir(d: &Path, e: Epoch) -> Dir {
     seen
 }
 
-/// Whether the file system has `path` (following symbolic links): from its directory's names
-/// within an import.
+/// Whether the file system (or the process-local in-memory build store, spec 017 DEC-13) has
+/// `path` (following symbolic links): from its directory's names within an import.
 pub fn exists(path: &Path) -> bool {
+    if slean_pack::mem_store::is_enabled() && slean_pack::mem_store::global().contains_path(path) {
+        return true;
+    }
     let Some(e) = epoch() else {
         return path.exists();
     };
@@ -198,6 +201,18 @@ pub fn exists(path: &Path) -> bool {
 /// The identity of the file at `path` (following symbolic links), or `None` when there is none:
 /// within an import, asked of the file system once while its directory is unchanged.
 pub fn stamp(path: &Path) -> Option<FileIdentity> {
+    // spec 017 DEC-13: an in-memory compiled module pack carries a synthetic generation identity
+    // (high bit set on `ino`, `dev = 0`) that bumps on every in-RAM recompile without touching disk.
+    if slean_pack::mem_store::is_enabled()
+        && let Some((generation, pack)) = slean_pack::mem_store::global().get_by_path(path)
+    {
+        return Some((
+            0,
+            generation | (1u64 << 63),
+            pack.bytes().len() as u64,
+            None,
+        ));
+    }
     // (its directory's identity when it was asked, and its own)
     static FILES: Facts<(FileIdentity, FileIdentity)> = Facts::new();
     let ask = |path: &Path| std::fs::metadata(path).ok().map(|m| identity_of(&m));
@@ -234,6 +249,14 @@ pub struct PackHeader {
 /// The header of the pack at `path`, or `None` when it is no pack (or cannot be read): read once
 /// while the file is unchanged ([`stamp`]).
 pub fn pack_header(path: &Path) -> Option<PackHeader> {
+    if slean_pack::mem_store::is_enabled()
+        && let Some((_, pack)) = slean_pack::mem_store::global().get_by_path(path)
+    {
+        return Some(PackHeader {
+            package: pack.profile == slean_pack::format::Profile::Package as u8,
+            id: Some(pack.content_id),
+        });
+    }
     static HEADERS: Facts<(FileIdentity, Option<PackHeader>)> = Facts::new();
     let identity = stamp(path)?;
     if let Some((held, h)) = HEADERS.get(path)

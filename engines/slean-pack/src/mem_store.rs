@@ -9,10 +9,11 @@ use crate::local_pack::{self, COMPACT_THRESHOLD, DEFAULT_MEM_BUDGET_BYTES};
 use crate::raw::Pack;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 static IN_MEMORY_MODE: AtomicBool = AtomicBool::new(false);
+static NEXT_MEM_GEN: AtomicU64 = AtomicU64::new(1);
 
 /// Enables or disables process-local in-memory module buffering (spec 017 DEC-13, paired with
 /// spec 044 DEC-8 single-process builds).
@@ -41,9 +42,21 @@ pub enum FlushOutcome {
     },
 }
 
+/// Canonical module `.slean` path for `dotted` inside `lib_dir`: `<lib_dir>/<A>/<B>.slean`.
+pub fn module_slean_path(lib_dir: &Path, dotted: &str) -> PathBuf {
+    let mut p = lib_dir.to_path_buf();
+    for part in dotted.split('.') {
+        p.push(part);
+    }
+    p.set_extension("slean");
+    p
+}
+
 struct MemModule {
     pack: Arc<Pack>,
     bytes_len: usize,
+    generation: u64,
+    path: PathBuf,
     /// Relative `.trace`/`.hash` records belonging to this module (keyed without `{pkg}/` prefix).
     traces: Records,
 }
@@ -68,7 +81,14 @@ impl MemPackage {
         }
     }
 
-    fn insert_module(&mut self, dotted: String, pack: Arc<Pack>, bytes_len: usize) -> isize {
+    fn insert_module(
+        &mut self,
+        dotted: String,
+        pack: Arc<Pack>,
+        bytes_len: usize,
+        generation: u64,
+        path: PathBuf,
+    ) -> isize {
         let old = self
             .modules
             .insert(
@@ -76,6 +96,8 @@ impl MemPackage {
                 MemModule {
                     pack,
                     bytes_len,
+                    generation,
+                    path,
                     traces: Records::new(),
                 },
             )
@@ -93,6 +115,9 @@ pub struct MemPackStore {
 
 struct StoreInner {
     packages: HashMap<PathBuf, MemPackage>,
+    /// O(1) lookup by canonical `<lib_dir>/<Mod>.slean` path for zero-syscall RAM reads in
+    /// `fs_view`, `pack_read::mapping`, and `held`.
+    by_path: HashMap<PathBuf, (u64, Arc<Pack>)>,
     total_bytes: usize,
     budget_bytes: usize,
 }
@@ -103,6 +128,7 @@ impl MemPackStore {
         Self {
             inner: Mutex::new(StoreInner {
                 packages: HashMap::new(),
+                by_path: HashMap::new(),
                 total_bytes: 0,
                 budget_bytes,
             }),
@@ -115,6 +141,22 @@ impl MemPackStore {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .total_bytes
+    }
+
+    /// O(1) lookup of an in-memory module pack by its canonical `.slean` path, returning its
+    /// monotonic generation id (for `fs_view` identity checks) and shared `Arc<Pack>`.
+    pub fn get_by_path(&self, path: &Path) -> Option<(u64, Arc<Pack>)> {
+        let st = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        if st.by_path.is_empty() {
+            return None;
+        }
+        st.by_path.get(path).cloned()
+    }
+
+    /// Returns `true` iff `path` is currently held in memory in this store.
+    pub fn contains_path(&self, path: &Path) -> bool {
+        let st = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        !st.by_path.is_empty() && st.by_path.contains_key(path)
     }
 
     /// Stores a compiled `Profile::Module` pack for `dotted` inside `lib_dir` (package `pkg_name`)
@@ -132,13 +174,17 @@ impl MemPackStore {
             Pack::open(Arc::new(raw_bytes))
                 .map_err(|e| format!("{dotted}: invalid in-memory module pack: {e}"))?,
         );
+        let generation = NEXT_MEM_GEN.fetch_add(1, Ordering::Relaxed);
+        let path = module_slean_path(lib_dir, dotted);
         let to_spill: Option<MemPackage> = {
             let mut st = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+            st.by_path.insert(path.clone(), (generation, pack.clone()));
             let pkg = st
                 .packages
                 .entry(lib_dir.to_path_buf())
                 .or_insert_with(|| MemPackage::new(lib_dir.to_path_buf(), pkg_name.to_owned()));
-            let delta = pkg.insert_module(dotted.to_owned(), pack.clone(), bytes_len);
+            let delta =
+                pkg.insert_module(dotted.to_owned(), pack.clone(), bytes_len, generation, path);
             if delta >= 0 {
                 st.total_bytes += delta as usize;
             } else {
@@ -160,9 +206,24 @@ impl MemPackStore {
             }
         };
         if let Some(pkg) = to_spill {
+            let paths: Vec<(PathBuf, u64)> = pkg
+                .modules
+                .values()
+                .map(|m| (m.path.clone(), m.generation))
+                .collect();
             let _ = flush_taken_package(pkg, COMPACT_THRESHOLD)?;
+            self.evict_paths(&paths);
         }
         Ok(pack)
+    }
+
+    fn evict_paths(&self, flushed: &[(PathBuf, u64)]) {
+        let mut st = self.inner.lock().unwrap_or_else(|e| e.into_inner());
+        for (path, generation) in flushed {
+            if st.by_path.get(path).is_some_and(|(g, _)| g == generation) {
+                st.by_path.remove(path);
+            }
+        }
     }
 
     /// Reads an in-memory module pack directly from RAM (zero disk I/O).
@@ -244,7 +305,18 @@ impl MemPackStore {
             removed
         };
         match taken {
-            Some(pkg) => flush_taken_package(pkg, COMPACT_THRESHOLD).map(Some),
+            Some(pkg) => {
+                let paths: Vec<(PathBuf, u64)> = pkg
+                    .modules
+                    .values()
+                    .map(|m| (m.path.clone(), m.generation))
+                    .collect();
+                let res = flush_taken_package(pkg, COMPACT_THRESHOLD).map(Some);
+                if res.is_ok() {
+                    self.evict_paths(&paths);
+                }
+                res
+            }
             None => Ok(None),
         }
     }
@@ -261,8 +333,16 @@ impl MemPackStore {
         let mut outcomes = Vec::with_capacity(taken.len());
         let mut first_err: Option<String> = None;
         for pkg in taken {
+            let paths: Vec<(PathBuf, u64)> = pkg
+                .modules
+                .values()
+                .map(|m| (m.path.clone(), m.generation))
+                .collect();
             match flush_taken_package(pkg, COMPACT_THRESHOLD) {
-                Ok(o) => outcomes.push(o),
+                Ok(o) => {
+                    self.evict_paths(&paths);
+                    outcomes.push(o);
+                }
                 Err(e) => {
                     if first_err.is_none() {
                         first_err = Some(e);

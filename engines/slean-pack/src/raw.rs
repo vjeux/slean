@@ -130,6 +130,12 @@ pub struct Pack {
 }
 
 impl Pack {
+    /// The pack's shared backing bytes (`Arc<dyn AsRef<[u8]> + Send + Sync>`).
+    #[inline]
+    pub fn backing(&self) -> Backing {
+        self.bytes.clone()
+    }
+
     /// Checks the header and the directory: the magic, the revision, every section inside the
     /// file, aligned, raw, and in increasing order without overlap. Reads nothing else.
     pub fn open(bytes: Backing) -> Result<Pack, Error> {

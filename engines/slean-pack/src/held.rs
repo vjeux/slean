@@ -41,9 +41,13 @@ pub fn find(dir: &Path, name: &str) -> Option<Held> {
     adapter::package_pack_holding(dir, name).map(Held::Package)
 }
 
-/// The module pack beside the `.olean` path `olean`, when there is one.
+/// The module pack beside the `.olean` path `olean`, when there is one (in RAM under spec 017
+/// DEC-13 in-memory build mode, or on disk).
 pub fn find_own(olean: &Path) -> Option<Held> {
     let own = olean.with_extension("slean");
+    if crate::mem_store::is_enabled() && crate::mem_store::global().contains_path(&own) {
+        return Some(Held::Own(own));
+    }
     if !slean_base::observe::is_file(&own) {
         return None;
     }
@@ -58,14 +62,28 @@ pub fn find_own(olean: &Path) -> Option<Held> {
 /// bytes)` per part, in chain order.
 pub fn module_files(held: &Held, name: &str) -> Result<Vec<(&'static str, Vec<u8>)>, String> {
     let fail = |m: String| format!("{}: {m}", held.path().display());
-    let pack =
-        adapter::open_mapped(held.path()).ok_or_else(|| fail("not a readable pack".into()))?;
+    let mem_pack = if crate::mem_store::is_enabled() {
+        crate::mem_store::global()
+            .get_by_path(held.path())
+            .map(|(_, p)| p)
+    } else {
+        None
+    };
+    let disk_pack;
+    let pack: &crate::raw::Pack = match &mem_pack {
+        Some(p) => p,
+        None => {
+            disk_pack = adapter::open_mapped(held.path())
+                .ok_or_else(|| fail("not a readable pack".into()))?;
+            &disk_pack
+        }
+    };
     let files = match held {
-        Held::Own(_) => adapter::module_files(&pack),
+        Held::Own(_) => adapter::module_files(pack),
         Held::Package(_) => {
-            let row = adapter::module_row_in(&pack, name)
+            let row = adapter::module_row_in(pack, name)
                 .ok_or_else(|| fail(format!("the pack holds no module {name}")))?;
-            adapter::module_files_of(&pack, row)
+            adapter::module_files_of(pack, row)
         }
     }
     .map_err(|e| fail(e.to_string()))?;
@@ -84,6 +102,11 @@ pub fn module_files(held: &Held, name: &str) -> Result<Vec<(&'static str, Vec<u8
 pub fn module_id(held: &Held) -> Option<[u8; 16]> {
     match held {
         Held::Own(p) => {
+            if crate::mem_store::is_enabled()
+                && let Some((_, pack)) = crate::mem_store::global().get_by_path(p)
+            {
+                return adapter::module_identity(&pack).ok().map(|(_, id)| id);
+            }
             let pack = adapter::open_mapped(p)?;
             adapter::module_identity(&pack).ok().map(|(_, id)| id)
         }
@@ -98,6 +121,11 @@ pub fn part_hashes(held: &Held) -> Option<Vec<(&'static str, u64)>> {
     let Held::Own(p) = held else {
         return None;
     };
+    if crate::mem_store::is_enabled()
+        && let Some((_, pack)) = crate::mem_store::global().get_by_path(p)
+    {
+        return crate::records::parse_part_hashes_record(adapter::part_hashes(&pack)?).ok();
+    }
     let mut head = [0u8; 16];
     std::fs::File::open(p)
         .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut head))
