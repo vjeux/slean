@@ -1258,6 +1258,7 @@ dependencies = [
 name = "slean-lake"
 version = "0.0.0"
 dependencies = [
+ "blake3",
  "lean-obj",
  "lean-obj-macros",
  "lean-types",
