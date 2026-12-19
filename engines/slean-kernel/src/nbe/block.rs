@@ -313,6 +313,26 @@ impl<'a, const FLAT: bool, L: crate::loader::EnvLoader> BlockTc<'_, 'a, FLAT, L>
         })
     }
 
+    /// Whether the recursor rule `lhs` (the recursor applied to a constructor application) keeps
+    /// its type when it reduces: what Lean's `check_recursors` asks of `infer lhs`, `whnf lhs`, the
+    /// `infer` of the reduct and `is_def_eq` of the two types, on values, the types and the reduct
+    /// never read back as terms only to be evaluated again (three read-backs and two evaluations a
+    /// constructor).
+    pub(crate) fn rule_preserves_type(&mut self, lhs: ExprId) -> R<bool> {
+        self.run(|s| {
+            let ab = crate::expr::abstract_fvars(&mut s.vk.st, lhs, &s.fvars);
+            s.vk.safety = s.safety;
+            let expected = s.vk.infer(ab, s.env, Sub::ID, true)?;
+            let v = s.vk.eval(ab, s.env, Sub::ID)?;
+            let reduct = s.vk.whnf(v)?;
+            let actual = s.vk.type_of(reduct)?;
+            if actual == expected {
+                return Ok(true);
+            }
+            s.vk.def_eq(actual, expected)
+        })
+    }
+
     pub(crate) fn is_def_eq(&mut self, a: ExprId, b: ExprId) -> R<bool> {
         if a == b {
             return Ok(true);

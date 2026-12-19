@@ -1372,10 +1372,7 @@ impl<'d> AddInductive<'d> {
                 let intro = tc.st().mk_apps(intro, &b_u);
                 let lhs = tc.st().mk_apps(rec_pre, &it_indices);
                 let lhs = tc.st().mk_app(lhs, intro);
-                let expected = tc.infer(lhs)?;
-                let reduct = tc.whnf(lhs)?;
-                let actual = tc.infer(reduct)?;
-                if !tc.is_def_eq(actual, expected)? {
+                if !tc.rule_preserves_type(lhs)? {
                     return crate::error::reject_other(format!(
                         "generated recursor computation rule for '{}' is not type-preserving",
                         tc.st().name_to_string(c.name)
