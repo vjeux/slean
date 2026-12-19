@@ -518,6 +518,10 @@ pub const DEBUG_FLAGS: &[Entry] = &[
         "Prints the extension writes made outside command frames.",
     ),
     e(
+        "base-paths",
+        "The walk of an import base (spec 044 FR19) logs the path to each reference cell it finds each session's (`SLEAN_LOG=env-loader`).",
+    ),
+    e(
         "pp-unresolve-check",
         "Checks each name unresolve answer against the one MetaM computes (a panic on a difference).",
     ),
