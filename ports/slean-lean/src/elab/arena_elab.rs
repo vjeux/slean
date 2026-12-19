@@ -1,5 +1,4 @@
 //! Stage 4c bridge from `TermElabM` (`Syntax`) to `slean_meta_arena::elab::elab_term`.
-#![allow(dead_code)]
 //!
 //! Lowers compound surface term trees (positional applications, `@` explicit applications,
 //! parenthesized expressions, type ascriptions, anonymous constructors, binary/unary operators,
@@ -53,6 +52,8 @@ static KIND_BINREL: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "binrel"]));
 static KIND_UNOP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "unop"]));
 static KIND_HOLE: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "hole"]));
+static ELAB_HOLE_NAME: LeanLazy<Name> =
+    LeanLazy::new(|| name_of(&["Lean", "Elab", "Term", "elabHole"]));
 static KIND_SYNTHETIC_HOLE: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "syntheticHole"]));
 static KIND_PROP: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Term", "prop"]));
@@ -111,6 +112,10 @@ enum LoweredTerm {
         info_idx: u32,
     },
     SyntheticHole {
+        info_idx: u32,
+    },
+    Paren {
+        inner: Box<LoweredTerm>,
         info_idx: u32,
     },
     TypeAscription {
@@ -206,6 +211,10 @@ impl LoweredTerm {
                 info_idx: *info_idx,
             },
             LoweredTerm::SyntheticHole { info_idx } => ElabTerm::SyntheticHole {
+                info_idx: *info_idx,
+            },
+            LoweredTerm::Paren { inner, info_idx } => ElabTerm::Paren {
+                inner: Box::new(inner.to_arena(st, intern_name, fvars)),
                 info_idx: *info_idx,
             },
             LoweredTerm::TypeAscription { term, ty, info_idx } => ElabTerm::TypeAscription {
@@ -484,24 +493,58 @@ pub(crate) fn try_elab_term(
                 )),
             );
         }
-        for (info_idx, sub_expr, sub_expected) in encoded_infos {
-            if let Some(sub_stx) = lctx.info_stxs.get(info_idx as usize) {
+        use lean_types::init::core::SumView;
+        use lean_types::lean::elab::info_tree::types::{InfoTree, InfoTreeApi as _};
+        let n = encoded_infos.len();
+        let mut children: Vec<Vec<InfoTree>> = (0..n).map(|_| Vec::new()).collect();
+        let mut roots: Vec<InfoTree> = Vec::new();
+        for i in (0..n).rev() {
+            let (info_idx, parent, ref sub_expr, ref sub_expected) = encoded_infos[i];
+            let mut my_children = std::mem::take(&mut children[i]);
+            my_children.reverse();
+            let tree_opt = if let Some(sub_stx) = lctx.info_stxs.get(info_idx as usize) {
                 let et_opt = match sub_expected {
-                    Some(t) => LOption::some(t),
+                    Some(t) => LOption::some(t.clone()),
                     None => LOption::none(),
                 };
-                let _ = tem::add_term_info(
+                let elaborator = if get_kind(sub_stx.clone()) == *KIND_HOLE.get() {
+                    ELAB_HOLE_NAME.get().clone()
+                } else {
+                    Name::anonymous()
+                };
+                let sum = tem::mk_term_info(
                     m,
+                    elaborator,
                     sub_stx.clone(),
-                    sub_expr,
+                    sub_expr.clone(),
                     et_opt,
                     LOption::none(),
-                    Name::anonymous(),
-                    false,
                     false,
                     true,
                 )?;
+                let mut pa = crate::data::data::persistent_array::empty();
+                for ch in my_children {
+                    pa = crate::data::data::persistent_array::push(pa, ch.into_obj());
+                }
+                let pa = ::lean_obj::retype(pa);
+                Some(match sum.view() {
+                    SumView::Inl { val } => InfoTree::node(val.clone(), pa),
+                    SumView::Inr { val } => InfoTree::hole(val.clone()),
+                    _ => unreachable!(),
+                })
+            } else {
+                None
+            };
+            if let Some(tree) = tree_opt {
+                if parent != u32::MAX && (parent as usize) < i {
+                    children[parent as usize].push(tree);
+                } else {
+                    roots.push(tree);
+                }
             }
+        }
+        for root in roots.into_iter().rev() {
+            crate::elab::info_tree::main::push_info_tree(m, root);
         }
     }
 
@@ -562,6 +605,7 @@ fn lower_syntax(
         Some(k) => k.clone(),
         None => get_kind(cur_stx.clone()),
     };
+    let mut macro_outer_slots: Vec<u32> = Vec::new();
     let mut consumed_final_scope = false;
     if depth > 0 {
         for _ in 0..MAX_MACRO_STEPS {
@@ -596,6 +640,7 @@ fn lower_syntax(
                     // in a fresh scope (`consumed_final_scope` stays false for `next_stx`).
                     consumed_final_scope = false;
                     if ctx.info_enabled {
+                        macro_outer_slots.push(ctx.info_slot(&cur_stx));
                         ctx.macro_infos.push((cur_stx.clone(), next_stx.clone()));
                     }
                     cur_stx = next_stx;
@@ -622,11 +667,37 @@ fn lower_syntax(
         return Ok(None);
     }
 
+    let Some(mut term) = lower_syntax_expanded(m, ctx, cur_stx, cur_kind, depth)? else {
+        return Ok(None);
+    };
+    for slot in macro_outer_slots.into_iter().rev() {
+        term = LoweredTerm::Paren {
+            inner: Box::new(term),
+            info_idx: slot,
+        };
+    }
+    Ok(Some(term))
+}
+
+fn lower_syntax_expanded(
+    m: &mut TermM<'_>,
+    ctx: &mut LowerCtx,
+    cur_stx: Syntax,
+    cur_kind: Name,
+    depth: u32,
+) -> TermResult<Option<LoweredTerm>> {
     ctx.node_count += 1;
 
     if cur_kind == *KIND_PAREN.get() {
-        let inner = arg_at(&cur_stx, 1);
-        return lower_syntax(m, ctx, &inner, None, depth + 1, true);
+        let inner_stx = arg_at(&cur_stx, 1);
+        let Some(inner) = lower_syntax(m, ctx, &inner_stx, None, depth + 1, true)? else {
+            return Ok(None);
+        };
+        let info_idx = ctx.info_slot(&cur_stx);
+        return Ok(Some(LoweredTerm::Paren {
+            inner: Box::new(inner),
+            info_idx,
+        }));
     }
 
     if cur_kind == *KIND_EXPLICIT.get() {

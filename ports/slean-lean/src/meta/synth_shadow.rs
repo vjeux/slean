@@ -1892,8 +1892,15 @@ pub(super) fn with_base_synth<R>(
     }));
     let r = f(chk);
     if let Some(mut s) = chk.ctx.synth.take() {
+        let last_marker = s
+            .lean
+            .as_ref()
+            .and_then(|l| l.pending.last().map(|(k, _, _)| k.clone()));
         seed.lean = s.lean.take();
-        if let Some(t) = s.tree {
+        if let Some(mut t) = s.tree {
+            if let Some(k) = last_marker {
+                t.memo.marker = Some(k);
+            }
             SYNTH_MEMO.with(|x| *x.borrow_mut() = Some(t.memo));
         }
     }
@@ -1909,14 +1916,36 @@ pub(super) fn synth_pending_outside(
     m: ExprId,
 ) -> slean_kernel::R<bool> {
     // Fast path: caller (e.g. `with_base_synth` during Stage 4c `elab_term`) already opened a
-    // `SynthState` for `base_lctx` -> reuse it directly without rebuilding `InstTree`/`local_insts`.
+    // `SynthState` for `base_lctx` -> reuse it directly (or filter `local_insts` when `m` is an
+    // engine-created auxiliary metavariable whose `lctx` is a subset of `base_lctx`, e.g. from
+    // `assign::check_mvar`).
     if let Some(s) = chk.ctx.synth.as_mut() {
-        if let Some(d) = chk.ctx.arena.decl(m) {
+        if let Some(d) = chk.ctx.arena.decl(m).cloned() {
             if *d.lctx == *s.scope {
                 s.steps = 0;
                 s.heartbeats_start = slean_leanobj::abi::heartbeats();
                 s.terms = chk.st.num_local_exprs();
                 return slean_meta_arena::synth::synth_pending(chk, m);
+            }
+            if d.lctx.iter().all(|k| s.scope.contains(k)) {
+                let saved_insts = s.local_insts.clone();
+                let saved_scope = s.scope.clone();
+                s.local_insts.retain(|&(_, fv)| match chk.st.expr_view(fv) {
+                    slean_term::ExprView::FVar(slean_term::FVarId(i)) => {
+                        d.lctx.contains(&(i & !FOREIGN_FVAR))
+                    }
+                    _ => false,
+                });
+                s.scope = d.lctx;
+                s.steps = 0;
+                s.heartbeats_start = slean_leanobj::abi::heartbeats();
+                s.terms = chk.st.num_local_exprs();
+                let res = slean_meta_arena::synth::synth_pending(chk, m);
+                if let Some(s2) = chk.ctx.synth.as_mut() {
+                    s2.local_insts = saved_insts;
+                    s2.scope = saved_scope;
+                }
+                return res;
             }
         }
     }
