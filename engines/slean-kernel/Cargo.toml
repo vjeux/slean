@@ -34,8 +34,9 @@ rayon = { workspace = true }
 [target.'cfg(target_os = "linux")'.dependencies]
 libc = { workspace = true }
 
-# The feature `rt-heap`'s global allocator (`main.rs`).
-slean-rt-core = { path = "../slean-rt-core", optional = true }
+# The feature `rt-heap`'s global allocator (`main.rs`): the heap alone, with no import of Lean's
+# runtime, so that slean-kcheck links it also with profile instrumentation (spec 010 FR51).
+slean-rt-core = { path = "../slean-rt-core", optional = true, default-features = false }
 [[bin]]
 name = "slean-kcheck"
 path = "src/kcheck/main.rs"

@@ -12,6 +12,7 @@
 //! `src/runtime/alloc.cpp` and `src/runtime/mimalloc.cpp` (Lean 4, Apache 2.0).
 
 use crate::abi;
+#[cfg(feature = "runtime")]
 use crate::lean::*;
 use core::cell::Cell;
 use core::ptr::null_mut;
@@ -255,7 +256,7 @@ fn heap_key() -> libc::pthread_key_t {
     unsafe {
         let mut key: libc::pthread_key_t = 0;
         if libc::pthread_key_create(&mut key, Some(abandon_at_exit)) != 0 {
-            crate::object::internal_panic(b"pthread_key_create failed");
+            internal_panic(b"pthread_key_create failed");
         }
         match HEAP_KEY.compare_exchange(0, key as usize + 1, Ordering::AcqRel, Ordering::Acquire) {
             Ok(_) => key,
@@ -279,7 +280,7 @@ fn heap_key() -> u32 {
     unsafe {
         let key = FlsAlloc(Some(abandon_at_exit_win));
         if key == FLS_OUT_OF_INDEXES {
-            crate::object::internal_panic(b"FlsAlloc failed");
+            internal_panic(b"FlsAlloc failed");
         }
         match HEAP_KEY.compare_exchange(0, key as usize + 1, Ordering::AcqRel, Ordering::Acquire) {
             Ok(_) => key,
@@ -385,12 +386,14 @@ pub fn add_heartbeats(count: u64) {
     TLS.with(|t| t.heartbeat.set(t.heartbeat.get().wrapping_add(count)));
 }
 
+#[cfg(feature = "runtime")]
 #[abi]
 pub extern "C-unwind" fn lean_inc_heartbeat() {
     add_heartbeats(1);
 }
 
 /// Adds `n` heartbeats at once (for code that charges the heartbeats of allocations it elides).
+#[cfg(feature = "runtime")]
 #[abi]
 pub extern "C-unwind" fn lean_add_heartbeats(n: u64) {
     add_heartbeats(n);
@@ -430,7 +433,7 @@ unsafe fn os_alloc_segment() -> *mut Segment {
             0,
         );
         if p == libc::MAP_FAILED {
-            crate::object::out_of_memory();
+            out_of_memory();
         }
         let start = p as usize;
         let aligned = (start + SEG_SIZE - 1) & !(SEG_SIZE - 1);
@@ -465,7 +468,7 @@ unsafe fn os_alloc_segment() -> *mut Segment {
             PAGE_READWRITE,
         );
         if p.is_null() {
-            crate::object::out_of_memory();
+            out_of_memory();
         }
         if (p as usize) & (SEG_SIZE - 1) == 0 {
             return p as *mut Segment;
@@ -474,7 +477,7 @@ unsafe fn os_alloc_segment() -> *mut Segment {
         for _ in 0..64 {
             let probe = VirtualAlloc(null_mut(), 2 * SEG_SIZE, MEM_RESERVE, PAGE_READWRITE);
             if probe.is_null() {
-                crate::object::out_of_memory();
+                out_of_memory();
             }
             let aligned = ((probe as usize) + SEG_SIZE - 1) & !(SEG_SIZE - 1);
             VirtualFree(probe, 0, MEM_RELEASE);
@@ -488,7 +491,7 @@ unsafe fn os_alloc_segment() -> *mut Segment {
                 return seg as *mut Segment;
             }
         }
-        crate::object::out_of_memory()
+        out_of_memory()
     }
 }
 
@@ -1014,7 +1017,7 @@ unsafe fn init_heap() -> *mut Heap {
             // from the C library: this allocator can be Rust's global allocator
             let h = libc::malloc(core::mem::size_of::<Heap>()) as *mut Heap;
             if h.is_null() {
-                crate::object::out_of_memory();
+                out_of_memory();
             }
             h.write(Heap {
                 direct: [empty_page(); NBINS],
@@ -1041,7 +1044,7 @@ unsafe fn init_heap() -> *mut Heap {
         // The heap is abandoned when the thread exits, after its thread-local destructors.
         #[cfg(unix)]
         if libc::pthread_setspecific(heap_key(), heap as *const libc::c_void) != 0 {
-            crate::object::internal_panic(b"pthread_setspecific failed");
+            internal_panic(b"pthread_setspecific failed");
         }
         #[cfg(windows)]
         if windows_sys::Win32::System::Threading::FlsSetValue(
@@ -1049,7 +1052,7 @@ unsafe fn init_heap() -> *mut Heap {
             heap as *const core::ffi::c_void,
         ) == 0
         {
-            crate::object::internal_panic(b"FlsSetValue failed");
+            internal_panic(b"FlsSetValue failed");
         }
         heap
     }
@@ -1082,7 +1085,7 @@ unsafe fn for_each_segment(heap: *mut Heap, mut f: impl FnMut(*mut Segment)) {
 /// # Safety
 /// As `fork` in a multi-threaded process: until it exits, the child must not wait for anything
 /// another thread of the parent may have held at the fork (a lock of another library, a task).
-#[cfg(unix)]
+#[cfg(all(unix, feature = "runtime"))]
 pub unsafe fn fork_with_allocator() -> libc::pid_t {
     let abandoned = ABANDONED.lock();
     let segments = SEGMENTS.lock();
@@ -1503,10 +1506,52 @@ unsafe fn abandon_heap(heap: *mut Heap) {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Fatal errors
+
+/// Writes `b` straight to file descriptor 2 (no allocation, no lock).
+fn write_stderr(b: &[u8]) {
+    // SAFETY: writes `b.len()` bytes of a live buffer to file descriptor 2.
+    unsafe {
+        #[cfg(unix)]
+        libc::write(2, b.as_ptr() as *const libc::c_void, b.len());
+        #[cfg(windows)]
+        libc::write(2, b.as_ptr() as *const libc::c_void, b.len() as u32);
+    }
+}
+
+/// Out of memory (spec 010 FR14): Lean's message (`lean_internal_panic_out_of_memory`), written
+/// straight to file descriptor 2, then the process ends at once with status 1, as Lean's does. Nothing
+/// on this path allocates, takes a lock or unwinds: an allocation that fails while a lock is held
+/// (the task manager's; std's backtrace lock while a panic symbolizes its backtrace, which allocates)
+/// would otherwise wait forever for that same lock, and so would every thread after it.
+pub fn out_of_memory() -> ! {
+    write_stderr(b"INTERNAL PANIC: out of memory\n");
+    // SAFETY: `_exit` ends the process without running anything else.
+    unsafe { libc::_exit(1) }
+}
+
+/// Lean's internal panic: the runtime's (`crate::object::internal_panic`, which also flushes
+/// the standard streams), or, for the heap alone (spec 010 FR51), its message and status 1.
+fn internal_panic(msg: &[u8]) -> ! {
+    #[cfg(feature = "runtime")]
+    {
+        crate::object::internal_panic(msg)
+    }
+    #[cfg(not(feature = "runtime"))]
+    {
+        write_stderr(b"INTERNAL PANIC: ");
+        write_stderr(msg);
+        write_stderr(b"\n");
+        std::process::exit(1)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
 // Entry points
 
 /// A fresh block of at least `sz` bytes (any size: this allocator's up to `MEDIUM_MAX`, the C
 /// library's above), uninitialized; never null.
+#[cfg(feature = "runtime")]
 #[inline(always)]
 fn raw_alloc(sz: usize) -> *mut lean_object {
     // SAFETY: a block of at least `sz` bytes from this allocator or the C library (null checked).
@@ -1516,7 +1561,7 @@ fn raw_alloc(sz: usize) -> *mut lean_object {
         } else {
             let p = libc::malloc(sz) as *mut lean_object;
             if p.is_null() {
-                crate::object::out_of_memory();
+                out_of_memory();
             }
             #[cfg(feature = "memcheck")]
             crate::memcheck::on_alloc(p as *mut u8);
@@ -1527,6 +1572,7 @@ fn raw_alloc(sz: usize) -> *mut lean_object {
 
 /// Allocates a small object of `sz` bytes (a multiple of 8, at most 4096), counts a heartbeat
 /// and stores `sz` in `m_cs_sz`.
+#[cfg(feature = "runtime")]
 #[inline(always)]
 pub unsafe fn alloc_small(sz: usize) -> *mut lean_object {
     // SAFETY: as `alloc_block_now`; the header's size field is written into the fresh block of at
@@ -1553,6 +1599,7 @@ pub unsafe fn alloc_small(sz: usize) -> *mut lean_object {
 }
 
 /// Frees an object allocated by `alloc_small`. Does not read `m_cs_sz`.
+#[cfg(feature = "runtime")]
 #[inline(always)]
 pub unsafe fn free_small(o: *mut lean_object) {
     // SAFETY: I5: `o` came from `alloc_small` (the caller's contract).
@@ -1560,6 +1607,7 @@ pub unsafe fn free_small(o: *mut lean_object) {
 }
 
 /// Frees an object of `sz` bytes allocated by `lean_alloc_object`.
+#[cfg(feature = "runtime")]
 #[inline(always)]
 pub unsafe fn dealloc(o: *mut lean_object, sz: usize) {
     // SAFETY: I5: `sz` is the size `o` was allocated with, which names the allocator that served
@@ -1573,18 +1621,21 @@ pub unsafe fn dealloc(o: *mut lean_object, sz: usize) {
     }
 }
 
+#[cfg(feature = "runtime")]
 #[abi]
 pub unsafe extern "C-unwind" fn lean_alloc_small_object_core(sz: u32) -> *mut lean_object {
     // SAFETY: `alloc_small` has no precondition beyond its size range, which `lean.h` keeps.
     unsafe { alloc_small(sz as usize) }
 }
 
+#[cfg(feature = "runtime")]
 #[abi]
 pub unsafe extern "C-unwind" fn lean_free_small_object_core(o: *mut lean_object) {
     // SAFETY: I5: `lean.h` frees here only objects of `lean_alloc_small_object_core`.
     unsafe { free_small(o) }
 }
 
+#[cfg(feature = "runtime")]
 #[abi]
 pub unsafe extern "C-unwind" fn lean_alloc_object(sz: usize) -> *mut lean_object {
     // SAFETY: a fresh block of `sz` bytes, at least an object header (`lean.h`'s callers).
@@ -1599,6 +1650,7 @@ pub unsafe extern "C-unwind" fn lean_alloc_object(sz: usize) -> *mut lean_object
 /// The allocation entry points that Lean's own `lean.h` (built with mimalloc) inlines into compiled
 /// code, so objects compiled against it also link with slean-rt. Lean's header only uses them for
 /// small objects.
+#[cfg(feature = "runtime")]
 #[abi]
 pub unsafe extern "C-unwind" fn mi_malloc(sz: usize) -> *mut libc::c_void {
     raw_alloc(sz) as *mut libc::c_void
@@ -1607,11 +1659,13 @@ pub unsafe extern "C-unwind" fn mi_malloc(sz: usize) -> *mut libc::c_void {
 /// `mi_malloc` for at most `MI_SMALL_SIZE_MAX` bytes: what the `lean.h` of Lean v4.33 and v4.34
 /// calls for small objects (v4.35 on calls `mi_malloc`), so that plugins and other objects
 /// compiled against those headers load on slean (spec 010 FR1, spec 036).
+#[cfg(feature = "runtime")]
 #[abi]
 pub unsafe extern "C-unwind" fn mi_malloc_small(sz: usize) -> *mut libc::c_void {
     raw_alloc(sz) as *mut libc::c_void
 }
 
+#[cfg(feature = "runtime")]
 #[abi]
 pub unsafe extern "C-unwind" fn mi_free(p: *mut libc::c_void) {
     // SAFETY: I5: Lean's `lean.h` frees here only the small objects it got from `mi_malloc`.
@@ -1830,7 +1884,7 @@ pub fn heap_stats() -> HeapStats {
 
 /// glibc's `mallinfo2` (looked up at run time: glibc 2.33 and later), `None` elsewhere.
 fn malloc_use() -> Option<MallocUse> {
-    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    #[cfg(all(target_os = "linux", target_env = "gnu", feature = "runtime"))]
     {
         // SAFETY: glibc's `mallinfo2`, found by its NUL-terminated name: no argument, the struct
         // returned by value, each arena read under its lock.
@@ -1850,7 +1904,7 @@ fn malloc_use() -> Option<MallocUse> {
             free: m.fordblks,
         })
     }
-    #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
+    #[cfg(not(all(target_os = "linux", target_env = "gnu", feature = "runtime")))]
     None
 }
 
@@ -1904,7 +1958,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                     // spec 010 FR14: out of memory ends the process here, never through Rust's
                     // allocation error handler (whose report takes std's backtrace lock)
                     if libc::posix_memalign(&mut p, l.align().max(8), l.size()) != 0 {
-                        crate::object::out_of_memory();
+                        out_of_memory();
                     }
                     p as *mut u8
                 };
@@ -1918,7 +1972,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                         _aligned_malloc(l.size().max(1), l.align())
                     };
                     if p.is_null() {
-                        crate::object::out_of_memory();
+                        out_of_memory();
                     }
                     p as *mut u8
                 };
@@ -1941,7 +1995,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
                 // `alloc` plus a memset made every page resident at once)
                 let p = libc::calloc(1, l.size().max(1)) as *mut u8;
                 if p.is_null() {
-                    crate::object::out_of_memory();
+                    out_of_memory();
                 }
                 return p;
             }
@@ -1984,7 +2038,7 @@ unsafe impl core::alloc::GlobalAlloc for RustAlloc {
             {
                 let q = libc::realloc(p as *mut libc::c_void, new_size) as *mut u8;
                 if q.is_null() {
-                    crate::object::out_of_memory();
+                    out_of_memory();
                 }
                 return q;
             }

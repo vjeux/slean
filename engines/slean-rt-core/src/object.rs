@@ -109,23 +109,7 @@ pub unsafe extern "C-unwind" fn lean_internal_panic(msg: *const c_char) -> ! {
     internal_panic(unsafe { core::ffi::CStr::from_ptr(msg) }.to_bytes())
 }
 
-/// Out of memory (spec 010 FR14): Lean's message (`lean_internal_panic_out_of_memory`), written
-/// straight to file descriptor 2, then the process ends at once with status 1, as Lean's does. Nothing
-/// on this path allocates, takes a lock or unwinds: an allocation that fails while a lock is held
-/// (the task manager's; std's backtrace lock while a panic symbolizes its backtrace, which allocates)
-/// would otherwise wait forever for that same lock, and so would every thread after it.
-pub fn out_of_memory() -> ! {
-    let msg = b"INTERNAL PANIC: out of memory\n";
-    // SAFETY: writes a static buffer to file descriptor 2; `_exit` ends the process without running
-    // anything else.
-    unsafe {
-        #[cfg(unix)]
-        libc::write(2, msg.as_ptr() as *const libc::c_void, msg.len());
-        #[cfg(windows)]
-        libc::write(2, msg.as_ptr() as *const libc::c_void, msg.len() as u32);
-        libc::_exit(1)
-    }
-}
+pub use crate::alloc::out_of_memory;
 
 #[abi]
 pub extern "C-unwind" fn lean_internal_panic_out_of_memory() -> ! {
