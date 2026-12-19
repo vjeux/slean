@@ -10,7 +10,9 @@ two literals) and its comparison and offset simprocs (`decide` proofs: `mkDecide
 the native resolution), `Int`'s literal simprocs (`reduceNeg`, `reduceAdd` … `reduceMod` with
 Euclidean division, `reducePow`, comparisons), and `grind`'s simp set (`unfoldReducibleSimproc`,
 also in `dsimp`, `pushNot`, `simpEq`, `simpOr`, `simpDIte`, `reduceCtorEqCheap`, `simpForall`,
-`simpExists`, and its arithmetic instance normalizers `normNatAddInst` … `normIntOfNatInst`). A file
+`simpExists`, its arithmetic instance normalizers `normNatAddInst` … `normIntOfNatInst`,
+`expandDiv` and `expandPow01`), `Fin.reduceFinMk`/`Fin.isValue`, and `reduceCtorEq`'s and
+`reduceCtorEqCheap`'s `noConfusion` proofs of two different constructors' equations. A file
 elaborated in a child process with `SLEAN_DEBUG=simp-shadow` reports no `Simp.main` call whose
 native result (the expression and the proof) differs from Meta's. (The reference prints no shadow
 count.)
@@ -131,6 +133,33 @@ example (f : Nat → Nat) : f (Int.natAbs (-7)) = f 7 := by simp
 example (f : Nat → Nat) : f (Int.toNat (-7)) = f 0 := by simp
 
 example (f : List Nat → Nat) : f (List.replicate 3 1) = f [1, 1, 1] := by simp
+
+example (f : Fin 5 → Nat) : f ⟨3, by decide⟩ = f 3 := by simp
+
+example (f : Fin 4 → Nat) : f (Fin.mk 1 (by decide)) = f 1 := by simp
+
+example (a : Rat) (h : a ≠ 0) : a / a = 1 := by grind
+
+example (a b : Rat) (h : a = 2 * b) (hb : b = 3) : a / 2 = 3 := by grind
+
+example (a : Int) (h : a ^ 1 = 3) : a = 3 := by grind
+
+example (a : Int) (h : a ^ 0 = a) : a = 1 := by grind
+
+inductive Color where
+  | red | green | blue
+
+example (f : Prop → Nat) : f (some 1 = none) = f False := by simp
+
+example (f : Prop → Nat) : f ([1] = []) = f False := by simp
+
+example (f : Prop → Nat) : f (Color.red = Color.blue) = f False := by simp
+
+example (x : Option Nat) (h : x = some 2) : x ≠ none := by grind
+
+example (c : Color) (h : c = Color.green) : c ≠ Color.red := by grind
+
+example (xs : List Nat) (h : xs = [1, 2]) : xs ≠ [] := by grind
 "
 
 /-- The simp shadow's count on standard error, when it reports a differing call. -/
