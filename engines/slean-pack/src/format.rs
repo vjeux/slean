@@ -97,6 +97,10 @@ pub enum SectionKind {
     Parts = 19,
     /// spec 017 FR48 tier 2: the proof-term cache entries a module's elaboration stored.
     ProofCache = 20,
+    /// spec 017 FR50: Lake's hashes of a module pack's part files (`computeBinFileHash` of each
+    /// `.olean`, `.olean.server`, `.olean.private`, `.ir.sig` and `.ir`), taken from the bytes
+    /// `lean -o` saved: slean-db's `part_hashes_record` layout.
+    PartHashes = 21,
 }
 
 /// A reference held in a value's field: its space in the top byte, its index below.

@@ -317,13 +317,16 @@ fn pack_bytes(
     let ir = image(&slean_db::values::IR_SUFFIXES)?;
     // spec 017 FR48 tier 2: the proof-term cache entries its elaboration stored.
     let proofs = crate::env::native_slean::take_proof_entries(main);
-    let extra = if proofs.is_empty() {
-        Vec::new()
-    } else {
-        vec![slean_pack::adapter::proof_cache_section(
+    // spec 017 FR50: Lake's hashes of its part files, which a build's checks of the modules
+    // importing it read instead of making the files again from the pack to hash them.
+    let mut extra = vec![slean_pack::adapter::part_hashes_section(
+        slean_db::values::part_hashes_record(parts),
+    )];
+    if !proofs.is_empty() {
+        extra.push(slean_pack::adapter::proof_cache_section(
             slean_db::values::proof_cache_section(proofs),
-        )]
-    };
+        ));
+    }
     let bytes =
         slean_pack::adapter::module_pack(&name, &img, ir.as_ref(), extra).map_err(|e| at(&e))?;
     // spec 017 FR49: its regions in the region cache now, as they are, so that the modules importing

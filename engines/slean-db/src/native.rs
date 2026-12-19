@@ -774,9 +774,28 @@ pub fn part_hashes(held: &Held, name: &str) -> Option<Vec<(&'static str, u64)>> 
             let (_, hashes) = slot(p);
             hashes.get_or_init(|| read(p)).as_ref()?.get(name).cloned()
         }
-        // A module's own `.slean`, read each time: every rebuild of the module rewrites it.
-        Held::Own(p) => read(p)?.get(name).cloned(),
+        // A module's own `.slean`, read each time: every rebuild of the module rewrites it. A module
+        // pack (`lean -o M.slean`, spec 017 FR50) records its one module's.
+        Held::Own(p) => match module_pack_part_hashes(p) {
+            Some(h) => Some(h),
+            None => read(p)?.get(name).cloned(),
+        },
     }
+}
+
+/// spec 017 FR50: the part hashes the module pack at `path` records (`None`: not a module pack, or
+/// one written before they were), read from its header and that section alone.
+fn module_pack_part_hashes(path: &Path) -> Option<Vec<(&'static str, u64)>> {
+    let mut magic = [0u8; 16];
+    std::fs::File::open(path)
+        .and_then(|mut f| std::io::Read::read_exact(&mut f, &mut magic))
+        .ok()?;
+    if !slean_pack::raw::is_pack(&magic) || magic[12] != slean_pack::format::Profile::Module as u8 {
+        return None;
+    }
+    let pack = slean_pack::adapter::open_mapped(path)?;
+    let section = slean_pack::adapter::part_hashes(&pack)?;
+    crate::values::parse_part_hashes_record(section).ok()
 }
 
 /// spec 017 FR49: puts a module's part files, as its writer has them (`lean -o M.slean`: the

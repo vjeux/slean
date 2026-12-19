@@ -3450,6 +3450,37 @@ fn parse_part_hashes(b: &[u8]) -> Result<Vec<Vec<(&'static str, u64)>>> {
     Ok(out)
 }
 
+/// spec 017 FR50: one module's part hashes as a module pack records them (`PartHashes`): the
+/// number of parts, then each part's suffix (its index in [`VALUES_PART_HASHES`]'s order) and
+/// Lake's hash of its bytes ([`lake_hash`]), as a store records each module's.
+///
+/// [`VALUES_PART_HASHES`]: crate::format::sec::VALUES_PART_HASHES
+pub fn part_hashes_record(parts: &[(String, Vec<u8>)]) -> Vec<u8> {
+    let known: Vec<(u8, u64)> = PART_SUFFIXES
+        .iter()
+        .enumerate()
+        .filter_map(|(i, s)| {
+            let (_, b) = parts.iter().find(|(x, _)| x == s)?;
+            Some((i as u8, lake_hash(b)))
+        })
+        .collect();
+    let mut out = vec![known.len() as u8];
+    for (i, h) in known {
+        out.push(i);
+        out.extend_from_slice(&h.to_le_bytes());
+    }
+    out
+}
+
+/// spec 017 FR50: the part hashes a module pack records ([`part_hashes_record`]).
+pub fn parse_part_hashes_record(b: &[u8]) -> Result<Vec<(&'static str, u64)>> {
+    let mut all = parse_part_hashes(b)?;
+    if all.len() != 1 {
+        return Err(corrupt("part hashes of more than one module"));
+    }
+    Ok(all.remove(0))
+}
+
 /// Each module's part hashes, by dotted name: `(suffix, hash)` per part ([`part_hashes_of_path`]).
 pub type PartHashes = Vec<(String, Vec<(&'static str, u64)>)>;
 

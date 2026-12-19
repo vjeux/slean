@@ -1230,6 +1230,22 @@ pub fn proof_cache(pack: &Pack) -> Option<&[u8]> {
     pack.section(SectionKind::ProofCache).ok().map(|(b, _)| b)
 }
 
+/// The part hashes section of a pack, if it has one (spec 017 FR50: Lake's hashes of its module's
+/// part files, slean-db's `part_hashes_record` layout).
+pub fn part_hashes(pack: &Pack) -> Option<&[u8]> {
+    pack.section(SectionKind::PartHashes).ok().map(|(b, _)| b)
+}
+
+/// A section of opaque bytes (Lake's hashes of the module's part files) to add to a module pack.
+pub fn part_hashes_section(bytes: Vec<u8>) -> Section {
+    Section {
+        kind: SectionKind::PartHashes,
+        level: 0,
+        rows: bytes.len() as u64,
+        bytes,
+    }
+}
+
 /// A section of opaque bytes (the proof-term cache) to add to a module pack.
 pub fn proof_cache_section(bytes: Vec<u8>) -> Section {
     Section {
@@ -1250,7 +1266,7 @@ impl AsRef<[u8]> for Mapped {
 }
 
 /// The pack at `path` (its raw copy when it is compact, [`crate::install::raw_path`]), mapped.
-fn open_mapped(path: &std::path::Path) -> Option<Pack> {
+pub fn open_mapped(path: &std::path::Path) -> Option<Pack> {
     let raw = crate::install::raw_path(path).ok()?;
     let map = slean_olean::archive::map_readonly(&raw)?;
     Pack::open(std::sync::Arc::new(Mapped(map))).ok()
