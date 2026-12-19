@@ -593,11 +593,15 @@ pub struct MCtx {
     /// The metavariables the engine assigned, in order, and those whose values its
     /// `instantiateMVars` replaced by their instantiation ([`MCtx::compress`], a base one's
     /// included): [`MCtx::rollback`] undoes a suffix, each entry putting back the value it
-    /// replaced (`eprev`, `None`: none of the engine's at this depth).
+    /// replaced (`eprev`, `None`: none of the engine's at this depth); `enext` records the written
+    /// value so [`MCtx::restore`] / [`MCtx::exchange`] can replay deltas across the snapshot
+    /// version tree in O(delta) without cloning hash maps.
     etrail: Vec<ExprId>,
     eprev: Vec<Option<ExprId>>,
+    enext: Vec<ExprId>,
     ltrail: Vec<LevelId>,
     lprev: Vec<Option<LevelId>>,
+    lnext: Vec<LevelId>,
     /// Meta's name generator (`Core.State.ngen`): global to the question, never rolled back
     /// nor restored with a snapshot (names are never reused across branches).
     pub ngen: NameGen,
@@ -636,6 +640,13 @@ pub struct MCtx {
     frozen: Option<Box<Layer>>,
     /// How many layers are frozen (a snapshot belongs to the depth it was taken at).
     layers: u32,
+    /// Current node in the persistent snapshot version tree for this depth (`None` until the first
+    /// `snapshot` at this depth; its root is the empty state when this depth began).
+    snap_head: Option<std::rc::Rc<SnapNode>>,
+    /// Trail lengths corresponding to `snap_head` (`0` when `snap_head` is `None`).
+    snap_etrail: usize,
+    snap_ltrail: usize,
+    snap_itrail: usize,
     /// The `inferType` results Meta's cache gets during the question (configuration key, term):
     /// a later inference of the term hits there ([`ArenaCtx::lean_infer_cached`]).
     pub(crate) lean_infer_seen: FxHashSet<(u64, ExprId)>,
@@ -740,24 +751,51 @@ pub struct NameGen {
     pub idx: u64,
 }
 
-/// What [`MCtx::snapshot`] saves: the metavariable context but its name generator and its
-/// declarations (append-only: names are never reused, so a declaration another branch made is
-/// harmless where nothing mentions it).
-#[derive(Clone, Debug)]
-pub struct Snap {
-    evalue: FxHashMap<ExprId, ExprId>,
-    lvalue: FxHashMap<LevelId, LevelId>,
-    etrail: Vec<ExprId>,
-    eprev: Vec<Option<ExprId>>,
-    ltrail: Vec<LevelId>,
-    lprev: Vec<Option<LevelId>>,
-    mvar_counter: u64,
-    instance_typed: FxHashSet<ExprId>,
-    itrail: Vec<ITrail>,
-    postponed: Vec<(LevelId, LevelId)>,
-    created: Created,
+/// Persistent node in an [`MCtx`] snapshot version tree: each edge stores only the trail delta
+/// since `parent`, so taking, cloning, and switching between snapshots in `SynthInstance` is
+/// O(delta) / O(distance to LCA) with zero hash-map copies (turning `O(N^2)` search snapshots into
+/// `O(N)`).
+#[derive(Debug)]
+struct SnapNode {
+    parent: Option<std::rc::Rc<SnapNode>>,
+    depth: u32,
     layers: u32,
+    etrail: Box<[ExprId]>,
+    eprev: Box<[Option<ExprId>]>,
+    enext: Box<[ExprId]>,
+    ltrail: Box<[LevelId]>,
+    lprev: Box<[Option<LevelId>]>,
+    lnext: Box<[LevelId]>,
+    itrail: Box<[ITrail]>,
+    postponed: Box<[(LevelId, LevelId)]>,
+    mvar_counter: u64,
+    created: Created,
 }
+
+impl SnapNode {
+    fn root(layers: u32, mvar_counter: u64, created: Created) -> std::rc::Rc<Self> {
+        std::rc::Rc::new(Self {
+            parent: None,
+            depth: 0,
+            layers,
+            etrail: Box::new([]),
+            eprev: Box::new([]),
+            enext: Box::new([]),
+            ltrail: Box::new([]),
+            lprev: Box::new([]),
+            lnext: Box::new([]),
+            itrail: Box::new([]),
+            postponed: Box::new([]),
+            mvar_counter,
+            created,
+        })
+    }
+}
+
+/// What [`MCtx::snapshot`] saves: an `O(1)`-cloneable handle into the metavariable context's
+/// persistent version tree (the name generator and append-only declarations stay shared).
+#[derive(Clone, Debug)]
+pub struct Snap(std::rc::Rc<SnapNode>);
 
 /// One instance-typed mark of the engine ([`MCtx::mark_instance_typed`]): whether it added the
 /// metavariable to the engine's set, and whether it set its declaration's flag.
@@ -776,11 +814,17 @@ struct Layer {
     lvalue: FxHashMap<LevelId, LevelId>,
     etrail: Vec<ExprId>,
     eprev: Vec<Option<ExprId>>,
+    enext: Vec<ExprId>,
     ltrail: Vec<LevelId>,
     lprev: Vec<Option<LevelId>>,
+    lnext: Vec<LevelId>,
     instance_typed: FxHashSet<ExprId>,
     itrail: Vec<ITrail>,
     postponed: Vec<(LevelId, LevelId)>,
+    snap_head: Option<std::rc::Rc<SnapNode>>,
+    snap_etrail: usize,
+    snap_ltrail: usize,
+    snap_itrail: usize,
     /// Whether this layer or one below has an expression (a universe) assignment.
     any_expr: bool,
     any_level: bool,
@@ -788,19 +832,13 @@ struct Layer {
 }
 
 /// What [`MCtx::thaw`] puts back: the counter and the made metavariables of the context the
-/// depth began in, and that context itself when it was small enough to copy ([`FREEZE_MIN`]).
+/// depth began in.
 #[derive(Debug)]
 #[must_use]
 pub struct Frozen {
     mvar_counter: u64,
     created: Created,
-    copy: Option<Snap>,
 }
-
-/// The fewest assignments and marks [`MCtx::freeze`] puts in a layer: a smaller context is copied
-/// (the snapshots at the new depth copy it too, cheaply), since reading through a layer costs a
-/// lookup at the depth one probe more.
-const FREEZE_MIN: usize = 32;
 
 /// How many metavariables and universe metavariables the engine had made ([`MCtx::created_mvars`]):
 /// a restored context forgets the ones made since (Meta's `SavedState.restore` puts the whole
@@ -815,7 +853,7 @@ pub struct Created {
 impl Snap {
     /// How many metavariables the engine had made when the snapshot was taken.
     pub fn created(&self) -> Created {
-        self.created
+        self.0.created
     }
 }
 
@@ -828,6 +866,7 @@ pub struct Checkpoint {
     postponed: usize,
     mvar_counter: u64,
     created: Created,
+    snap_depth: u32,
 }
 
 impl MCtx {
@@ -1107,24 +1146,60 @@ impl MCtx {
         &self.etrail
     }
 
-    /// The metavariable context as it is now, for [`MCtx::restore`] in any order (a
-    /// `MetavarContext` value Meta switches between, forward or back). The name generator and
-    /// the declarations are not part of it.
-    pub fn snapshot(&self) -> Snap {
-        Snap {
-            evalue: self.evalue.clone(),
-            lvalue: self.lvalue.clone(),
-            etrail: self.etrail.clone(),
-            eprev: self.eprev.clone(),
-            ltrail: self.ltrail.clone(),
-            lprev: self.lprev.clone(),
-            mvar_counter: self.mvar_counter,
-            instance_typed: self.instance_typed.clone(),
-            itrail: self.itrail.clone(),
-            postponed: self.postponed.clone(),
-            created: self.created_mark(),
-            layers: self.layers,
+    fn ensure_snap_root(&mut self) -> std::rc::Rc<SnapNode> {
+        if let Some(h) = &self.snap_head {
+            return h.clone();
         }
+        let root = SnapNode::root(
+            self.layers,
+            0,
+            Created {
+                mvars: 0,
+                levels: 0,
+            },
+        );
+        self.snap_head = Some(root.clone());
+        self.snap_etrail = 0;
+        self.snap_ltrail = 0;
+        self.snap_itrail = 0;
+        root
+    }
+
+    /// The metavariable context as it is now, for [`MCtx::restore`] / [`MCtx::exchange`] in any
+    /// order. Records only the delta since the previous snapshot on the version tree (`O(delta)`,
+    /// zero hash-map copies).
+    pub fn snapshot(&mut self) -> Snap {
+        let head = self.ensure_snap_root();
+        let created = self.created_mark();
+        if self.etrail.len() == self.snap_etrail
+            && self.ltrail.len() == self.snap_ltrail
+            && self.itrail.len() == self.snap_itrail
+            && self.postponed.as_slice() == &*head.postponed
+            && self.mvar_counter == head.mvar_counter
+            && created == head.created
+        {
+            return Snap(head);
+        }
+        let node = std::rc::Rc::new(SnapNode {
+            depth: head.depth + 1,
+            parent: Some(head),
+            layers: self.layers,
+            etrail: self.etrail[self.snap_etrail..].into(),
+            eprev: self.eprev[self.snap_etrail..].into(),
+            enext: self.enext[self.snap_etrail..].into(),
+            ltrail: self.ltrail[self.snap_ltrail..].into(),
+            lprev: self.lprev[self.snap_ltrail..].into(),
+            lnext: self.lnext[self.snap_ltrail..].into(),
+            itrail: self.itrail[self.snap_itrail..].into(),
+            postponed: self.postponed.as_slice().into(),
+            mvar_counter: self.mvar_counter,
+            created,
+        });
+        self.snap_etrail = self.etrail.len();
+        self.snap_ltrail = self.ltrail.len();
+        self.snap_itrail = self.itrail.len();
+        self.snap_head = Some(node.clone());
+        Snap(node)
     }
 
     /// How many metavariables the engine has made so far ([`MCtx::forget_created`]).
@@ -1142,63 +1217,152 @@ impl MCtx {
         self.created_levels.truncate(mark.levels);
     }
 
+    fn undo_trails_to(&mut self, e_to: usize, l_to: usize, i_to: usize) {
+        while self.etrail.len() > e_to {
+            let (Some(m), Some(prev), _) = (self.etrail.pop(), self.eprev.pop(), self.enext.pop())
+            else {
+                break;
+            };
+            match prev {
+                Some(v) => self.evalue.insert(m, v),
+                None => self.evalue.remove(&m),
+            };
+        }
+        while self.ltrail.len() > l_to {
+            let (Some(l), Some(prev), _) = (self.ltrail.pop(), self.lprev.pop(), self.lnext.pop())
+            else {
+                break;
+            };
+            match prev {
+                Some(v) => self.lvalue.insert(l, v),
+                None => self.lvalue.remove(&l),
+            };
+        }
+        for t in self.itrail.drain(i_to..).rev() {
+            if t.added {
+                self.instance_typed.remove(&t.mvar);
+            }
+            if t.flagged
+                && let Some(&i) = self.by_term.get(&t.mvar)
+            {
+                self.mvars[i].instance_typed = false;
+            }
+        }
+    }
+
+    fn checkout(&mut self, target: &Snap, forget_created: bool) {
+        debug_assert_eq!(target.0.layers, self.layers, "a snapshot of another depth");
+        // 1. Undo uncommitted edits since `snap_head`.
+        let (se, sl, si) = (self.snap_etrail, self.snap_ltrail, self.snap_itrail);
+        let uncommitted =
+            self.etrail.len() > se || self.ltrail.len() > sl || self.itrail.len() > si;
+        if uncommitted {
+            self.undo_trails_to(se, sl, si);
+        }
+        let head = self.ensure_snap_root();
+        let mut changed = uncommitted;
+        if !std::rc::Rc::ptr_eq(&head, &target.0) {
+            changed = true;
+            // 2. Walk `cur` and `tgt` up to their LCA in the version tree.
+            let mut cur = head.clone();
+            let mut tgt = target.0.clone();
+            let mut undo: Vec<std::rc::Rc<SnapNode>> = Vec::new();
+            let mut redo: Vec<std::rc::Rc<SnapNode>> = Vec::new();
+            while cur.depth > tgt.depth {
+                let p = cur.parent.clone().expect("version tree parent");
+                undo.push(cur);
+                cur = p;
+            }
+            while tgt.depth > cur.depth {
+                let p = tgt.parent.clone().expect("version tree parent");
+                redo.push(tgt);
+                tgt = p;
+            }
+            while !std::rc::Rc::ptr_eq(&cur, &tgt) {
+                let cp = cur.parent.clone().expect("version tree parent");
+                let tp = tgt.parent.clone().expect("version tree parent");
+                undo.push(cur);
+                redo.push(tgt);
+                cur = cp;
+                tgt = tp;
+            }
+            // 3. Undo nodes on `head -> LCA`.
+            for node in &undo {
+                let e_to = self.etrail.len() - node.etrail.len();
+                let l_to = self.ltrail.len() - node.ltrail.len();
+                let i_to = self.itrail.len() - node.itrail.len();
+                self.undo_trails_to(e_to, l_to, i_to);
+            }
+            // 4. Replay nodes on `LCA -> target`.
+            for node in redo.iter().rev() {
+                for ((&m, &prev), &next) in node
+                    .etrail
+                    .iter()
+                    .zip(node.eprev.iter())
+                    .zip(node.enext.iter())
+                {
+                    self.evalue.insert(m, next);
+                    self.etrail.push(m);
+                    self.eprev.push(prev);
+                    self.enext.push(next);
+                }
+                for ((&l, &prev), &next) in node
+                    .ltrail
+                    .iter()
+                    .zip(node.lprev.iter())
+                    .zip(node.lnext.iter())
+                {
+                    self.lvalue.insert(l, next);
+                    self.ltrail.push(l);
+                    self.lprev.push(prev);
+                    self.lnext.push(next);
+                }
+                for &t in node.itrail.iter() {
+                    if t.added {
+                        self.instance_typed.insert(t.mvar);
+                    }
+                    if t.flagged
+                        && let Some(&i) = self.by_term.get(&t.mvar)
+                    {
+                        self.mvars[i].instance_typed = true;
+                    }
+                    self.itrail.push(t);
+                }
+            }
+            self.snap_head = Some(target.0.clone());
+            self.snap_etrail = self.etrail.len();
+            self.snap_ltrail = self.ltrail.len();
+            self.snap_itrail = self.itrail.len();
+        }
+        self.assign_gen += 1;
+        let _ = changed;
+        self.postponed.clear();
+        self.postponed.extend_from_slice(&target.0.postponed);
+        self.mvar_counter = target.0.mvar_counter;
+        if forget_created {
+            self.forget_created(target.0.created);
+        }
+    }
+
     /// Goes back to `snap` (made by [`MCtx::snapshot`] on this context).
     pub fn restore(&mut self, snap: &Snap) {
-        debug_assert_eq!(snap.layers, self.layers, "a snapshot of another depth");
-        self.assign_gen += 1;
-        self.evalue = snap.evalue.clone();
-        self.lvalue = snap.lvalue.clone();
-        self.etrail = snap.etrail.clone();
-        self.eprev = snap.eprev.clone();
-        self.ltrail = snap.ltrail.clone();
-        self.lprev = snap.lprev.clone();
-        self.mvar_counter = snap.mvar_counter;
-        self.instance_typed = snap.instance_typed.clone();
-        self.itrail = snap.itrail.clone();
-        self.postponed = snap.postponed.clone();
-        self.forget_created(snap.created);
+        self.checkout(snap, true);
     }
 
     /// Puts `snap`'s state in place and answers the current one ([`MCtx::restore`] and
-    /// [`MCtx::snapshot`] at once, without copying either).
+    /// [`MCtx::snapshot`] at once, without copying hash maps).
     pub fn exchange(&mut self, snap: Snap) -> Snap {
-        debug_assert_eq!(snap.layers, self.layers, "a snapshot of another depth");
-        self.assign_gen += 1;
-        Snap {
-            evalue: std::mem::replace(&mut self.evalue, snap.evalue),
-            lvalue: std::mem::replace(&mut self.lvalue, snap.lvalue),
-            etrail: std::mem::replace(&mut self.etrail, snap.etrail),
-            eprev: std::mem::replace(&mut self.eprev, snap.eprev),
-            ltrail: std::mem::replace(&mut self.ltrail, snap.ltrail),
-            lprev: std::mem::replace(&mut self.lprev, snap.lprev),
-            mvar_counter: std::mem::replace(&mut self.mvar_counter, snap.mvar_counter),
-            instance_typed: std::mem::replace(&mut self.instance_typed, snap.instance_typed),
-            itrail: std::mem::replace(&mut self.itrail, snap.itrail),
-            postponed: std::mem::replace(&mut self.postponed, snap.postponed),
-            // The search's nodes go back and forth between contexts: what was made is
-            // forgotten where the search ends ([`MCtx::forget_created`]).
-            created: self.created_mark(),
-            layers: self.layers,
-        }
+        let prev = self.snapshot();
+        self.checkout(&snap, false);
+        prev
     }
 
     /// `withNewMCtxDepth`'s start: what the engine has assigned and marked so far goes in a
-    /// frozen layer, which nothing changes until [`MCtx::thaw`] puts it back, and the context goes
-    /// on from nothing assigned over it (the counter and the made metavariables carry on). The
-    /// snapshots taken at the new depth (a resolution's nodes) then copy only what was assigned
-    /// there, instead of everything the question had assigned. A context with fewer than
-    /// [`FREEZE_MIN`] assignments and marks is copied instead.
+    /// frozen layer (`O(1)`), which nothing changes until [`MCtx::thaw`] puts it back, and the
+    /// context goes on from nothing assigned over it (the counter and the made metavariables
+    /// carry on).
     pub fn freeze(&mut self) -> Frozen {
         let (mvar_counter, created) = (self.mvar_counter, self.created_mark());
-        if self.etrail.len() + self.ltrail.len() + self.itrail.len() + self.postponed.len()
-            < FREEZE_MIN
-        {
-            return Frozen {
-                mvar_counter,
-                created,
-                copy: Some(self.snapshot()),
-            };
-        }
         let below = self.frozen.take();
         let (below_expr, below_level) = below
             .as_deref()
@@ -1210,11 +1374,17 @@ impl MCtx {
             lvalue: std::mem::take(&mut self.lvalue),
             etrail: std::mem::take(&mut self.etrail),
             eprev: std::mem::take(&mut self.eprev),
+            enext: std::mem::take(&mut self.enext),
             ltrail: std::mem::take(&mut self.ltrail),
             lprev: std::mem::take(&mut self.lprev),
+            lnext: std::mem::take(&mut self.lnext),
             instance_typed: std::mem::take(&mut self.instance_typed),
             itrail: std::mem::take(&mut self.itrail),
             postponed: std::mem::take(&mut self.postponed),
+            snap_head: self.snap_head.take(),
+            snap_etrail: std::mem::take(&mut self.snap_etrail),
+            snap_ltrail: std::mem::take(&mut self.snap_ltrail),
+            snap_itrail: std::mem::take(&mut self.snap_itrail),
             below,
         };
         self.frozen = Some(Box::new(layer));
@@ -1222,7 +1392,6 @@ impl MCtx {
         Frozen {
             mvar_counter,
             created,
-            copy: None,
         }
     }
 
@@ -1231,25 +1400,31 @@ impl MCtx {
     /// forgotten ([`MCtx::forget_created`]).
     pub fn thaw(&mut self, frozen: Frozen) {
         self.assign_gen += 1;
-        match frozen.copy {
-            Some(copy) => {
-                self.exchange(copy);
-            }
-            None => {
-                let layer = *self.frozen.take().expect("a frozen layer");
-                self.evalue = layer.evalue;
-                self.lvalue = layer.lvalue;
-                self.etrail = layer.etrail;
-                self.eprev = layer.eprev;
-                self.ltrail = layer.ltrail;
-                self.lprev = layer.lprev;
-                self.instance_typed = layer.instance_typed;
-                self.itrail = layer.itrail;
-                self.postponed = layer.postponed;
-                self.frozen = layer.below;
-                self.layers -= 1;
+        for t in self.itrail.drain(..).rev() {
+            if t.flagged
+                && let Some(&i) = self.by_term.get(&t.mvar)
+            {
+                self.mvars[i].instance_typed = false;
             }
         }
+        let layer = *self.frozen.take().expect("a frozen layer");
+        self.evalue = layer.evalue;
+        self.lvalue = layer.lvalue;
+        self.etrail = layer.etrail;
+        self.eprev = layer.eprev;
+        self.enext = layer.enext;
+        self.ltrail = layer.ltrail;
+        self.lprev = layer.lprev;
+        self.lnext = layer.lnext;
+        self.instance_typed = layer.instance_typed;
+        self.itrail = layer.itrail;
+        self.postponed = layer.postponed;
+        self.snap_head = layer.snap_head;
+        self.snap_etrail = layer.snap_etrail;
+        self.snap_ltrail = layer.snap_ltrail;
+        self.snap_itrail = layer.snap_itrail;
+        self.frozen = layer.below;
+        self.layers -= 1;
         self.mvar_counter = frozen.mvar_counter;
         self.forget_created(frozen.created);
     }
@@ -1436,6 +1611,7 @@ impl MCtx {
             postponed: self.postponed.len(),
             mvar_counter: self.mvar_counter,
             created: self.created_mark(),
+            snap_depth: self.snap_head.as_deref().map_or(0, |s| s.depth),
         }
     }
 
@@ -1445,34 +1621,18 @@ impl MCtx {
         if self.etrail.len() > cp.etrail || self.ltrail.len() > cp.ltrail {
             self.assign_gen += 1;
         }
-        // Newest first: a replaced value comes back before the assignment it replaced goes.
-        while self.etrail.len() > cp.etrail {
-            let (m, prev) = (self.etrail.pop(), self.eprev.pop());
-            if let Some(m) = m {
-                match prev.flatten() {
-                    Some(v) => self.evalue.insert(m, v),
-                    None => self.evalue.remove(&m),
-                };
-            }
-        }
-        while self.ltrail.len() > cp.ltrail {
-            let (l, prev) = (self.ltrail.pop(), self.lprev.pop());
-            if let Some(l) = l {
-                match prev.flatten() {
-                    Some(v) => self.lvalue.insert(l, v),
-                    None => self.lvalue.remove(&l),
-                };
-            }
-        }
-        for t in self.itrail.drain(cp.itrail..).rev() {
-            if t.added {
-                self.instance_typed.remove(&t.mvar);
-            }
-            if t.flagged
-                && let Some(&i) = self.by_term.get(&t.mvar)
-            {
-                self.mvars[i].instance_typed = false;
-            }
+        self.undo_trails_to(cp.etrail, cp.ltrail, cp.itrail);
+        while let Some(head) = self.snap_head.as_ref()
+            && (head.depth > cp.snap_depth
+                || self.snap_etrail > cp.etrail
+                || self.snap_ltrail > cp.ltrail
+                || self.snap_itrail > cp.itrail)
+        {
+            self.snap_etrail -= head.etrail.len();
+            self.snap_ltrail -= head.ltrail.len();
+            self.snap_itrail -= head.itrail.len();
+            let p = head.parent.clone();
+            self.snap_head = p;
         }
         self.postponed.truncate(cp.postponed);
         self.mvar_counter = cp.mvar_counter;
@@ -1485,6 +1645,7 @@ impl MCtx {
         self.evalue.insert(m, v);
         self.etrail.push(m);
         self.eprev.push(None);
+        self.enext.push(v);
     }
 
     fn assign_level(&mut self, m: LevelId, v: LevelId) {
@@ -1493,6 +1654,7 @@ impl MCtx {
         self.lvalue.insert(m, v);
         self.ltrail.push(m);
         self.lprev.push(None);
+        self.lnext.push(v);
     }
 
     /// The assigned metavariable `m`'s value replaced by its instantiation `v`, as
@@ -1503,6 +1665,7 @@ impl MCtx {
         let prev = self.evalue.insert(m, v);
         self.etrail.push(m);
         self.eprev.push(prev);
+        self.enext.push(v);
     }
 
     /// [`MCtx::compress`] for the universe metavariable `l`.
@@ -1510,6 +1673,7 @@ impl MCtx {
         let prev = self.lvalue.insert(l, v);
         self.ltrail.push(l);
         self.lprev.push(prev);
+        self.lnext.push(v);
     }
 
     pub(crate) fn level_assignable(&self, l: LevelId) -> bool {
@@ -2374,8 +2538,7 @@ mod tests {
     /// generator going on.
     #[test]
     fn a_frozen_depth_reads_through_and_thaws_to_the_context_it_froze() {
-        // Small enough to copy, then large enough for a layer.
-        for before in [1, FREEZE_MIN] {
+        for before in [1, 32] {
             let base = slean_term::Store::new().freeze();
             let mut st = base.local();
             let prefix = st.mk_name_from_dotted("_uniq");
@@ -2400,11 +2563,9 @@ mod tests {
             a.assign(m2, m3);
             a.mark_instance_typed(outer[0]);
             let snap = a.snapshot();
-            if before == FREEZE_MIN {
-                // At a frozen depth a snapshot holds only what was assigned there.
-                assert_eq!((snap.evalue.len(), snap.etrail.len()), (1, 1));
-                assert!(snap.itrail.is_empty());
-            }
+            // At a frozen depth a snapshot holds only the delta made there.
+            assert_eq!(snap.0.etrail.len(), 1);
+            assert!(snap.0.itrail.is_empty());
             a.assign(m3, ty);
             a.restore(&snap);
             assert_eq!((a.value(m2), a.value(m3)), (Some(m3), None));
@@ -2420,6 +2581,64 @@ mod tests {
             assert_eq!(a.created_mvars().count(), before + 1);
             assert_eq!(a.ngen.idx, idx);
         }
+    }
+
+    /// spec 023 FR83: version-tree snapshots record only deltas and switch across branches in
+    /// O(distance to LCA) without cloning hash maps, keeping `engine_assigned`, `value`, and
+    /// `instance_typed` exact across arbitrary `snapshot` / `restore` / `exchange` / `rollback`.
+    #[test]
+    fn version_tree_snapshots_branch_and_switch_in_linear_time() {
+        let base = slean_term::Store::new().freeze();
+        let mut st = base.local();
+        let prefix = st.mk_name_from_dotted("_uniq");
+        let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
+        a.ngen = NameGen { prefix, idx: 1 };
+        let ty = st.mk_sort(LevelId::ZERO);
+        let lctx: std::rc::Rc<[u32]> = std::rc::Rc::from(Vec::new());
+        let root_snap = a.snapshot();
+        // Build a 4,000-step chain + branching side-trees (previously O(N^2) hash-map copies).
+        let mut snaps = Vec::with_capacity(4_000);
+        let mut mvars = Vec::with_capacity(4_000);
+        for _ in 0..4_000 {
+            let m = a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), 0);
+            a.assign(m, ty);
+            mvars.push(m);
+            snaps.push(a.snapshot());
+        }
+        // Switch back to branch midpoint and fork an alternate branch.
+        let mid = 2_000;
+        let saved = a.exchange(snaps[mid].clone());
+        assert_eq!(a.value(mvars[mid]), Some(ty));
+        assert_eq!(a.value(mvars[mid + 1]), None);
+        assert_eq!(a.engine_assigned().len(), mid + 1);
+        let alt = a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), 0);
+        a.mark_instance_typed(alt);
+        a.assign(alt, mvars[0]);
+        let alt_snap = a.snapshot();
+        assert_eq!(a.value(alt), Some(mvars[0]));
+        assert!(a.decl(alt).unwrap().instance_typed);
+        // Switch back to tip of main chain: `alt` is unassigned and unmarked.
+        let _ = a.exchange(saved);
+        assert_eq!(a.value(alt), None);
+        assert!(!a.decl(alt).unwrap().instance_typed);
+        assert_eq!(a.value(mvars[3_999]), Some(ty));
+        assert_eq!(a.engine_assigned().len(), 4_000);
+        // Switch back to `alt_snap`: `alt` returns with both value and instance_typed mark.
+        a.restore(&alt_snap);
+        assert_eq!(a.value(alt), Some(mvars[0]));
+        assert!(a.decl(alt).unwrap().instance_typed);
+        // Checkpoint + snapshot + rollback inside the branch.
+        let cp = a.checkpoint();
+        let tmp = a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx, 0);
+        a.assign(tmp, ty);
+        let _nested = a.snapshot();
+        a.rollback(cp);
+        assert_eq!(a.value(tmp), None);
+        assert_eq!(a.value(alt), Some(mvars[0]));
+        // Restore to root: everything cleared.
+        a.restore(&root_snap);
+        assert!(a.engine_assigned().is_empty());
+        assert_eq!(a.value(mvars[0]), None);
     }
 
     /// spec 027 FR20: `instantiateMVars` saves an assigned metavariable's instantiated value as

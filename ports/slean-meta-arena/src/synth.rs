@@ -249,7 +249,7 @@ fn mctx<'c, C: ArenaCtx>(chk: &'c mut Checker<'_, C>) -> &'c mut MCtx {
 
 /// `MetavarContext` snapshot of the question (`getMCtx`).
 fn snapshot<C: ArenaCtx>(chk: &mut Checker<'_, C>) -> Snap {
-    chk.ctx.mctx().snapshot()
+    chk.ctx.mctx_mut().snapshot()
 }
 
 /// `mkFreshExprMVar ty .natural .anonymous` in the local context `scope`.
