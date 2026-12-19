@@ -209,12 +209,12 @@ fn part(path: &Path) -> &'static str {
 /// block under a `SAFETY:` comment (or its function's `# Safety` contract). Their counts are
 /// reported, not capped (spec 003 DEC-7); a crate joins this list by review.
 pub(crate) const TIER1: &[&str] = &[
-    // The kernel's huge-page allocator and `alloc::trim_system_heap` after a heavy declaration's
-    // session (spec 014 FR28).
+    // The NbE kernel's unchecked reads of its value, memo and environment arenas (its zeroed
+    // tables are slean-term's, its huge-page allocator slean-rt-core's).
     "slean-kernel",
     // The term store: chunked arrays and their zeroed pointer tables, expression rows read in
     // place (spec 003 FR14), the bulk load's writes behind `BulkWriter` and `Held` (spec 014 FR8,
-    // FR21).
+    // FR21), and zeroed atomic tables (`zeroed_atomics`: the kernel's constant orders).
     "slean-term",
     // The object core: handles and checked access, external objects, Rust closures, thunks,
     // `Obj::make_mut`, the executable's symbol tables (SAFETY.md tier 1).
@@ -233,8 +233,8 @@ pub(crate) const TIER1: &[&str] = &[
     "slean-ir",
     // slean-ir's C entry points and `Lean.Dynlib`'s loading (spec 004 FR36).
     "slean-ir-capi",
-    // The runtime core: object layouts, the allocator, tasks, IO, the lean.h mirrors, libuv, Win32
-    // FFI (SAFETY.md tier 1).
+    // The runtime core: object layouts, the allocator (and the huge-page allocator of the plain
+    // builds, `HugePageAlloc`), tasks, IO, the lean.h mirrors, libuv, Win32 FFI (SAFETY.md tier 1).
     "slean-rt-core",
     // The .olean reader, writer, import maps and compactor (region mapping, object layouts).
     "slean-olean-abi",

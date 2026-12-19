@@ -30,8 +30,6 @@ slean-pack = { path = "../slean-pack" }
 rayon = { workspace = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
-libc = { workspace = true }
-
 # The global allocator's small blocks (`alloc.rs`, spec 014 FR51): the heap alone, with no import
 # of Lean's runtime, so that slean-kcheck links it also with profile instrumentation (spec 010 FR51).
 slean-rt-core = { path = "../slean-rt-core", default-features = false }
