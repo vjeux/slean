@@ -210,22 +210,24 @@ pub fn kabstract<C: ArenaCtx>(
     a.visit(chk, e, 0)
 }
 
-/// `withLocalDecl n bi d`'s free variable (`mkFreshFVarId`, a name of the generator where the
-/// engine follows Meta's caches); a class-typed one (a local instance Meta registers) declines.
-fn local_decl<C: ArenaCtx>(
+/// `withLocalDecl n bi d k`: `k` on the new free variable (`mkFreshFVarId`, a name of the
+/// generator where the engine follows Meta's caches), a local instance while `k` runs when its
+/// type is a class (`withNewLocalInstances`).
+fn with_local_decl<C: SynthHost, T>(
     chk: &mut Checker<'_, C>,
     n: NameId,
     d: ExprId,
     bi: BinderInfo,
-) -> R<ExprId> {
+    k: impl FnOnce(&mut Checker<'_, C>, ExprId) -> R<T>,
+) -> R<T> {
     if chk.ctx.follows_lean_caches() {
         chk.ctx.mctx_mut().skip_name();
     }
     let x = chk.mk_local_decl(n, d, bi);
-    if crate::synth::is_class(chk, d)?.is_some() {
-        return decline("rewrite: a class-typed motive binder");
-    }
-    Ok(x)
+    let before = crate::synth::with_new_local_instances(chk, &[x], 0, Some(C::local_instances))?;
+    let r = k(chk, x);
+    C::local_instances(chk).truncate(before);
+    r
 }
 
 /// What [`rewrite`] answers: the metavariables the rule's telescope made (with their binders'
@@ -380,7 +382,7 @@ fn has_binder_name_hint<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> boo
 /// own steps (its context, `checkNotAssigned`, the instance arguments' resolution, the binder name
 /// hints' resolution, the new goals' tags, the rule's other metavariables) left to the caller.
 /// A rewrite Meta fails is answered too ([`Outcome`]), for the caller to throw Meta's error.
-pub fn rewrite<C: ArenaCtx>(
+pub fn rewrite<C: SynthHost>(
     chk: &mut Checker<'_, C>,
     heq: ExprId,
     e: ExprId,
@@ -507,10 +509,12 @@ pub fn rewrite<C: ArenaCtx>(
     }
     // The motive must not be dependent: `withLocalDecl `_a .default α fun a => isDefEq (←
     // inferType (eAbst.instantiate1 a)) eType`.
-    let x = local_decl(chk, a_name, alpha, BinderInfo::Default)?;
-    let body = chk.instantiate_body(e_abst, x);
-    let body_ty = crate::infer::infer_type(chk, body)?;
-    if !crate::defeq::is_def_eq(chk, body_ty, e_type)? {
+    let non_dep = with_local_decl(chk, a_name, alpha, BinderInfo::Default, |chk, x| {
+        let body = chk.instantiate_body(e_abst, x);
+        let body_ty = crate::infer::infer_type(chk, body)?;
+        crate::defeq::is_def_eq(chk, body_ty, e_type)
+    })?;
+    if !non_dep {
         return Ok(failed(Outcome::MotiveDependent { motive, e, lhs }));
     }
     let u1 = crate::infer::get_level(chk, alpha)?;
