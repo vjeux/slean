@@ -14,9 +14,9 @@ use crate::format::SectionKind;
 use crate::raw::{Error, Pack};
 use crate::write::Section;
 use slean_term::{
-    BigUint, DataValue, ExprId, ExprNode, ExprView, KVMap, LevelId, LevelNode, LevelView, LevelsId,
-    MDataId, NameId, NameNode, NameView, NatId, NatValue, Preresolved, SourceInfo, StrId,
-    Substring, SyntaxId, SyntaxNode, Terms, TermsMut,
+    BigUint, DataValue, ExprId, ExprView, KVMap, LevelId, LevelNode, LevelView, LevelsId, MDataId,
+    NameId, NameNode, NameView, NatId, NatValue, Preresolved, SourceInfo, StrId, Substring,
+    SyntaxId, SyntaxNode, Terms, TermsMut,
 };
 
 fn put_u32(b: &mut Vec<u8>, v: u32) {
@@ -227,7 +227,7 @@ pub fn sections<T: Terms>(t: &T, counts: slean_term::TermCounts) -> Vec<Section>
             kind: SectionKind::Expr,
             level: 0,
             rows: exprs as u64,
-            bytes: rows(exprs, &|i| t.expr(ExprId(i)).to_le_bytes()),
+            bytes: slean_term::rows_v2::expr_rows(t, exprs).concat(),
         },
         offsets_section(
             SectionKind::Str,
@@ -491,8 +491,7 @@ impl<'a> TermTables<'a> {
     pub fn expr(&self, id: u32) -> Result<ExprView, Error> {
         let t = SectionKind::Expr;
         Self::check_row(t, id, self.n_exprs)?;
-        let n = ExprNode::from_le_bytes(row(self.exprs, id)).ok_or(Self::bad(t, id, 0))?;
-        let v = n.view();
+        let v = slean_term::rows_v2::row_view(row(self.exprs, id)).ok_or(Self::bad(t, id, 0))?;
         let earlier = |e: ExprId| {
             if e.0 >= id {
                 Err(Self::bad(t, id, e.0 as u64))

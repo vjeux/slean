@@ -2603,11 +2603,11 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
     // -----------------------------------------------------------------------------
 
     /// Lean's `==` on expressions: structural equality up to binder names and binder
-    /// infos. Ids differ for alpha-equivalent terms whose binder names differ; their
-    /// hashes do not, so unequal terms are told apart in O(1).
+    /// infos. Ids differ for alpha-equivalent terms whose binder names differ, so the terms
+    /// are compared ([`expr_eqv`] stops at the first node whose kind or range differs).
     fn alpha_eqv(&self, t: ExprId, s: ExprId) -> bool {
         let (nt, ns) = (self.st.expr(t), self.st.expr(s));
-        nt.hash() == ns.hash() && nt.kind() == ns.kind() && expr_eqv(&self.st, t, s)
+        nt.kind() == ns.kind() && expr_eqv(&self.st, t, s)
     }
 
     fn levels_def_eq(&mut self, a: LevelsId, b: LevelsId) -> bool {

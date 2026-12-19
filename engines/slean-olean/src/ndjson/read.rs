@@ -131,6 +131,10 @@ pub struct ReadOptions {
     /// needs one). Only for a file the fast path reads (with no `mdata`); otherwise every
     /// expression is held.
     pub cold_proofs: bool,
+    /// The store keeps no binder name or binder info (of a `Lam`, a `Pi` or a `let`: they read
+    /// back anonymous and the default, spec 014 DEC-20), for a checker, which reads neither;
+    /// the names must still be names. An elaborator needs them (implicit arguments).
+    pub skip_binder_names: bool,
 }
 
 /// Reads an export file with `threads` parsing threads.
@@ -227,6 +231,9 @@ struct Chunk {
     /// Fast path: the placed expressions [`fix_up`] translates (all but applications,
     /// variables and small literals, which refer to nothing chunk-local), in id order.
     fix: Vec<u32>,
+    /// Fast path, without binder names ([`ReadOptions::skip_binder_names`]): the names the
+    /// binders and `let`s placed give their variables, which [`fix_up`] checks are names.
+    binder_names: Vec<u32>,
     /// Fast path: for each declaration record of `recs`, in order, the expressions placed before
     /// its line (a declaration refers only to expressions of earlier lines: spec 014 FR21); with
     /// cold proofs (spec 014 FR26), the expression lines before it, held or not.
@@ -264,6 +271,8 @@ struct Placer<'s> {
     /// spec 014 FR26: the expressions the store holds, at their store ids (the others are
     /// read again when a check needs them); `None`: every expression, at its export id.
     remap: Option<&'s cold::Remap>,
+    /// The store keeps binder names ([`ReadOptions::skip_binder_names`]).
+    binders: bool,
 }
 
 /// Where [`place`] and [`place_app`] put a record.
@@ -416,7 +425,12 @@ fn place<const COLD: bool>(p: Placer<'_>, id: u64, e: ERec, chunk: &mut Chunk) {
         return;
     }
     chunk.n_exprs += 1;
-    if !(matches!(kind, ExprKind::App | ExprKind::BVar)
+    // Without binder names (spec 014 DEC-20), binders and `let`s are not rewritten: `fix_up`
+    // only checks their names' ids.
+    let binder = matches!(kind, ExprKind::Lam | ExprKind::Pi | ExprKind::Let);
+    if binder && !p.binders {
+        chunk.binder_names.push(a);
+    } else if !(matches!(kind, ExprKind::App | ExprKind::BVar)
         || (kind == ExprKind::NatLit && bits & 8 == 0))
     {
         chunk.fix.push(id as u32);
@@ -482,6 +496,7 @@ fn parse_chunk<const COLD: bool>(
         expr_end: 0,
         fallback: false,
         fix: Vec::new(),
+        binder_names: Vec::new(),
         decl_exprs: Vec::new(),
 
         seen: 0,
@@ -717,7 +732,7 @@ fn read_source(
     if let Some(e) = read_fast(src, size, threads, opts) {
         return Ok(e);
     }
-    read_slow(src, size, threads)
+    read_slow(src, size, threads, !opts.skip_binder_names)
 }
 
 fn chunking(size: u64, threads: usize) -> (u64, usize) {
@@ -760,11 +775,6 @@ fn read_fast_with(
     let t_hot = t0.elapsed();
     let remap = hot.as_ref().map(|h| &h.remap);
     let store = Store::new();
-    // With its expression index deferred (leaves alone, spec 014 DEC-15), the store needs no
-    // compound term's structural hash: skipping them cut Mathlib's read by 3.5 G instructions.
-    if opts.defer_index {
-        store.skip_compound_hashes();
-    }
     // Mathlib's export holds a name for every 1.5 KB and a string for every 14 KB: growing the
     // index's tables as they came cost 0.4 G instructions.
     store.reserve_index((size / 1024) as usize, (size / 8192) as usize);
@@ -775,7 +785,8 @@ fn read_fast_with(
         None => (size / 18).min(u64::from(LOCAL_BIT) - 1) as u32 + 1,
     });
     let id_bound = (size / 4).min(u64::from(LOCAL_BIT) - 1) + 1;
-    let bulk = store.bulk_exprs((size / 18 + 1).min(id_bound));
+    let binders = !opts.skip_binder_names;
+    let bulk = store.bulk_exprs((size / 18 + 1).min(id_bound), binders);
     let next = AtomicUsize::new(0);
     let records_at = AtomicUsize::new(0);
     let bail = AtomicBool::new(false);
@@ -783,7 +794,7 @@ fn read_fast_with(
     // the workers parse later chunks. The expression count is only known once every
     // chunk is parsed, so references to expressions are checked against it at the end.
     let maps = Maps::new();
-    let mut load = Load::new(&store, &maps);
+    let mut load = Load::new(&store, &maps, !opts.skip_binder_names);
     load.dense_exprs = Some((id_bound.min(u64::from(u32::MAX))) as u32);
     let mut consumed = 0usize;
     // The expressions of the chunks consumed so far: chunk k's are `lo..hi`.
@@ -831,6 +842,7 @@ fn read_fast_with(
                         id_bound,
                         writer: &writer,
                         remap,
+                        binders,
                     };
                     let c = if remap.is_some() {
                         parse_chunk::<true>(src, size, start, end, Some(placer), &mut rb)
@@ -1063,7 +1075,9 @@ fn read_fast_with(
         (Some(hot), Some(file)) => {
             let values = cold::translate_decls(&mut decls, &hot.remap, &hot.decl_pos)?;
             let file = file.try_clone().ok()?;
-            Some(cold::ColdProofs::new(hot, maps, values, file, size))
+            Some(cold::ColdProofs::new(
+                hot, maps, values, file, size, binders,
+            ))
         }
         _ => None,
     };
@@ -1085,6 +1099,15 @@ fn read_fast_with(
 /// from export ids and chunk-relative references to store ids. False if a reference is
 /// undefined, or refers to another chunk's literals, or an expression is not held.
 fn fix_up(store: &Store, maps: &Maps, c: &Chunk, k: u32, held: Option<&mut Held<'_>>) -> bool {
+    // Without binder names, the names binders and `let`s give their variables are not kept,
+    // but they must be names.
+    if !c
+        .binder_names
+        .iter()
+        .all(|&x| maps.names.get(u64::from(x)).is_some())
+    {
+        return false;
+    }
     let Some(held) = held else {
         return c.fix.is_empty();
     };
@@ -1151,12 +1174,17 @@ fn fix_up(store: &Store, maps: &Maps, c: &Chunk, k: u32, held: Option<&mut Held<
     true
 }
 
-fn read_slow(src: &dyn Source, size: u64, threads: usize) -> Result<Export, ExportError> {
+fn read_slow(
+    src: &dyn Source,
+    size: u64,
+    threads: usize,
+    binders: bool,
+) -> Result<Export, ExportError> {
     let threads = threads.max(1);
     let (chunk_size, n_chunks) = chunking(size, threads);
     let store = Store::new();
     let maps = Maps::new();
-    let mut load = Load::new(&store, &maps);
+    let mut load = Load::new(&store, &maps, binders);
     let next = AtomicUsize::new(0);
     let abort = AtomicBool::new(false);
     let mut result: Result<(), ExportError> = Ok(());
@@ -1315,11 +1343,14 @@ struct Load<'s, 'm> {
     mdata: std::collections::HashSet<u64>,
     /// [`Export::mdata_types`].
     mdata_types: Vec<NameId>,
+    /// The store keeps binder names and infos ([`ReadOptions::skip_binder_names`]).
+    binders: bool,
 }
 
 impl<'s, 'm> Load<'s, 'm> {
-    fn new(store: &'s Store, maps: &'m Maps) -> Self {
+    fn new(store: &'s Store, maps: &'m Maps, binders: bool) -> Self {
         Load {
+            binders,
             b: store.builder(),
             maps,
             decls: Vec::new(),
@@ -1398,6 +1429,21 @@ impl<'s, 'm> Load<'s, 'm> {
 
     fn u32(v: u64, what: &str) -> Result<u32, String> {
         u32::try_from(v).map_err(|_| format!("{what} {v} is too large"))
+    }
+
+    /// A binder's name and info as the store keeps them: the export's
+    /// ([`ReadOptions::skip_binder_names`] unset), or anonymous and the default.
+    fn binder(
+        &mut self,
+        n: u64,
+        bi: crate::ndjson::BinderInfo,
+    ) -> Result<(NameId, BinderInfo), String> {
+        let n = self.name(n)?;
+        Ok(if self.binders {
+            (n, BinderInfo::from_bits(bi as u8))
+        } else {
+            (NameId::ANONYMOUS, BinderInfo::Default)
+        })
     }
 
     fn cval(&mut self, c: &CVal) -> Result<ConstantVal, String> {
@@ -1536,16 +1582,20 @@ impl<'s, 'm> Load<'s, 'm> {
                 let (f, a) = (self.expr(f)?, self.expr(a)?);
                 self.b.mk_app(f, a)
             }
+            // Without binder names, as the bulk load reads them; the names must still be names.
             ERec::Lam(n, t, b, bi) => {
-                let (n, t, b) = (self.name(n)?, self.expr(t)?, self.expr(b)?);
-                self.b.mk_lam(n, t, b, BinderInfo::from_bits(bi as u8))
+                let (n, bi) = self.binder(n, bi)?;
+                let (t, b) = (self.expr(t)?, self.expr(b)?);
+                self.b.mk_lam(n, t, b, bi)
             }
             ERec::Pi(n, t, b, bi) => {
-                let (n, t, b) = (self.name(n)?, self.expr(t)?, self.expr(b)?);
-                self.b.mk_pi(n, t, b, BinderInfo::from_bits(bi as u8))
+                let (n, bi) = self.binder(n, bi)?;
+                let (t, b) = (self.expr(t)?, self.expr(b)?);
+                self.b.mk_pi(n, t, b, bi)
             }
             ERec::Let(n, t, v, b, nd) => {
-                let (n, t, v, b) = (self.name(n)?, self.expr(t)?, self.expr(v)?, self.expr(b)?);
+                let (n, _) = self.binder(n, crate::ndjson::BinderInfo::Default)?;
+                let (t, v, b) = (self.expr(t)?, self.expr(v)?, self.expr(b)?);
                 self.b.mk_let(n, t, v, b, nd)
             }
             ERec::Proj(s, i, e) => {

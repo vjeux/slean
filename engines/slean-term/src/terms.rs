@@ -12,6 +12,9 @@ use num_bigint::BigUint;
 pub trait Terms {
     /// The expression node `e`.
     fn expr(&self, e: ExprId) -> &ExprNode;
+    /// The cold fields of expression `e` (spec 014 DEC-20): a binder's name and info, a `let`'s
+    /// name and body, a projection's structure ([`Terms::binder_name`], ...).
+    fn cold(&self, e: ExprId) -> Cold;
     /// The level node `l`.
     fn level(&self, l: LevelId) -> &LevelNode;
     /// The name node `n`.
@@ -29,15 +32,6 @@ pub trait Terms {
 
     #[doc(hidden)]
     fn str_hash(&self, s: StrId) -> u64;
-    /// What a parent's hash takes for its child `e` (node `n`): the child's structural hash, or,
-    /// for a compound term of a store whose bulk load skipped those hashes
-    /// ([`crate::Store::skip_compound_hashes`]), its id spread over 64 bits.
-    #[doc(hidden)]
-    #[inline(always)]
-    fn expr_key(&self, e: ExprId, n: &ExprNode) -> u64 {
-        let _ = e;
-        n.hash()
-    }
     #[doc(hidden)]
     fn levels_info(&self, ls: LevelsId) -> (u64, u8);
     #[doc(hidden)]
@@ -52,31 +46,55 @@ pub trait Terms {
     /// rest from the node alone.
     #[inline]
     fn expr_view(&self, e: ExprId) -> ExprView {
-        self.expr(e).view()
+        let n = self.expr(e);
+        n.view(if n.has_cold() {
+            self.cold(e)
+        } else {
+            Cold::default()
+        })
     }
 
-    /// The binder name of the `Lam`, `Pi` or `Let` `e`.
+    /// The binder name of the `Lam`, `Pi` or `Let` `e` (anonymous for a binder of a bulk load,
+    /// which keeps none).
     #[inline]
     fn binder_name(&self, e: ExprId) -> NameId {
-        self.expr(e).binder_name()
+        NameId(self.cold(e).x)
     }
 
-    /// The binder info of the `Lam` or `Pi` `e`.
+    /// The binder info of the `Lam` or `Pi` `e` (the default for a binder of a bulk load,
+    /// which keeps none).
     #[inline]
     fn binder_info(&self, e: ExprId) -> BinderInfo {
-        self.expr(e).binder_info()
+        BinderInfo::from_bits(self.cold(e).y as u8)
     }
 
     /// The body of the `Let` `e`.
     #[inline]
     fn let_body(&self, e: ExprId) -> ExprId {
-        self.expr(e).let_body()
+        ExprId(self.cold(e).y)
     }
 
     /// The structure of the `Proj` `e`.
     #[inline]
     fn proj_struct(&self, e: ExprId) -> NameId {
-        self.expr(e).proj_struct()
+        NameId(self.cold(e).x)
+    }
+
+    /// The content hash of the leaf `e`: its names, levels and literals by their content, not
+    /// their ids, so that stores built in different orders agree on it (`slean check
+    /// --digest`); 0 for a compound term, whose children an id names.
+    fn expr_leaf_hash(&self, e: ExprId) -> u64 {
+        match self.expr(e).shape() {
+            Shape::BVar(i) => crate::hash::hash1(1, u64::from(i)),
+            Shape::FVar(f) => crate::hash::hash1(2, u64::from(f.0)),
+            Shape::MVar(n) => crate::hash::hash1(3, self.name_hash(n)),
+            Shape::Sort(l) => crate::hash::hash1(4, self.level(l).hash),
+            Shape::Const(c, ls) => crate::hash::hash2(5, self.name_hash(c), self.levels_info(ls).0),
+            Shape::NatSmall(v) => crate::hash::hash1(10, crate::node::nat_small_hash(v)),
+            Shape::NatBig(n) => crate::hash::hash1(10, self.nat_hash(n)),
+            Shape::Str(s) => crate::hash::hash1(11, self.str_hash(s)),
+            _ => 0,
+        }
     }
 
     /// The `nonDep` flag of the `Let` `e`.
@@ -395,14 +413,6 @@ impl<T: Terms + ?Sized> NodeEnv for Env<'_, T> {
         *self.0.expr(e)
     }
     #[inline(always)]
-    fn child_hash(&self, e: ExprId, n: &ExprNode) -> u64 {
-        self.0.expr_key(e, n)
-    }
-    #[inline(always)]
-    fn name_hash(&self, n: NameId) -> u64 {
-        self.0.name(n).hash
-    }
-    #[inline(always)]
     fn level_info(&self, l: LevelId) -> (u64, u8) {
         let n = self.0.level(l);
         (n.hash, n.flags)
@@ -410,18 +420,6 @@ impl<T: Terms + ?Sized> NodeEnv for Env<'_, T> {
     #[inline(always)]
     fn levels_info(&self, ls: LevelsId) -> (u64, u8) {
         self.0.levels_info(ls)
-    }
-    #[inline(always)]
-    fn str_hash(&self, s: StrId) -> u64 {
-        self.0.str_hash(s)
-    }
-    #[inline(always)]
-    fn nat_hash(&self, n: NatId) -> u64 {
-        self.0.nat_hash(n)
-    }
-    #[inline(always)]
-    fn mdata_hash(&self, m: MDataId) -> u64 {
-        self.0.mdata_hash(m)
     }
 }
 

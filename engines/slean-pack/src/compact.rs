@@ -700,12 +700,12 @@ fn encode_exprs(b: &[u8], rows: u64) -> Result<Vec<Vec<u8>>> {
             tags.push(0xff);
             continue;
         }
-        let node =
-            ExprNode::from_le_bytes(r).ok_or_else(|| Error::NotExact(format!("expr {i}")))?;
+        let view =
+            slean_term::rows_v2::row_view(r).ok_or_else(|| Error::NotExact(format!("expr {i}")))?;
         let me = i as u32;
         let [selfr, name, level, list, strs, nat, mdata, fvar] = &mut w;
         let mut s = |e: ExprId| selfr.push(me.wrapping_sub(e.0));
-        match node.view() {
+        match view {
             ExprView::BVar(k) => {
                 tags.push(0);
                 put_var(&mut scal, u64::from(k));
@@ -964,18 +964,31 @@ struct ExprEnv<'a> {
 impl NodeEnv for ExprEnv<'_> {
     #[inline]
     fn e(&self, e: ExprId) -> ExprNode {
-        let o = e.0 as usize * ROW;
-        let r: &[u8; ROW] = self.rows[o..o + ROW].try_into().expect("24 bytes");
-        ExprNode::from_le_bytes(r).unwrap_or(self.hole)
-    }
-    fn name_hash(&self, n: NameId) -> u64 {
-        self.d.names[n.0 as usize].hash()
+        use slean_term::rows_v2::RowEnv;
+        slean_term::rows_v2::node_of_row(&self.row(e)).unwrap_or(self.hole)
     }
     fn level_info(&self, l: LevelId) -> (u64, u8) {
         self.d.levels[l.0 as usize]
     }
     fn levels_info(&self, ls: LevelsId) -> (u64, u8) {
         self.d.lists[ls.0 as usize]
+    }
+}
+
+impl slean_term::rows_v2::RowEnv for ExprEnv<'_> {
+    #[inline]
+    fn row(&self, e: ExprId) -> [u8; ROW] {
+        let o = e.0 as usize * ROW;
+        self.rows[o..o + ROW].try_into().expect("24 bytes")
+    }
+    fn name_hash(&self, n: NameId) -> u64 {
+        self.d.names[n.0 as usize].hash()
+    }
+    fn level_hash(&self, l: LevelId) -> u64 {
+        self.d.levels[l.0 as usize].0
+    }
+    fn levels_hash(&self, ls: LevelsId) -> u64 {
+        self.d.lists[ls.0 as usize].0
     }
     fn str_hash(&self, s: StrId) -> u64 {
         self.d.strs[s.0 as usize]
@@ -985,6 +998,15 @@ impl NodeEnv for ExprEnv<'_> {
     }
     fn mdata_hash(&self, m: MDataId) -> u64 {
         self.d.mdatas[m.0 as usize]
+    }
+}
+
+impl ExprEnv<'_> {
+    /// The row of the expression whose view `v` (read back from its row) gives: its cached data
+    /// computed from its children's rows, built before it.
+    fn build_row(&self, v: ExprView) -> [u8; ROW] {
+        let (node, _) = ExprNode::build(v, self);
+        slean_term::rows_v2::build_row(v, &node, self)
     }
 }
 
@@ -2146,9 +2168,10 @@ fn derive(
         &ExprEnv {
             d: &d,
             rows: &[],
-            hole: ExprNode::from_le_bytes(&[1; ROW]).expect("a bound variable's row"),
+            hole: ExprNode::default(),
         },
-    );
+    )
+    .0;
     // The rows are built by depth on many threads (spec 017 FR52): a row's children all have a
     // lower depth, so they are built before it. First each row's view is read and checked, in
     // chunks of rows on many threads (each chunk placed in every stream by the tags before it), and
@@ -2230,8 +2253,8 @@ fn derive(
                     rows: done,
                     hole,
                 };
-                let node = ExprNode::build(row_view(row), &env);
-                row.copy_from_slice(&node.to_le_bytes());
+                let built = env.build_row(row_view(row));
+                row.copy_from_slice(&built);
             }
             continue;
         }
@@ -2249,7 +2272,7 @@ fn derive(
                     .iter()
                     .map(|&i| {
                         let o = i as usize * ROW;
-                        ExprNode::build(row_view(&env.rows[o..o + ROW]), &env).to_le_bytes()
+                        env.build_row(row_view(&env.rows[o..o + ROW]))
                     })
                     .collect::<Vec<[u8; ROW]>>()
             })

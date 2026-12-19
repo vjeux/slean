@@ -153,8 +153,10 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// query local's), so the terms read back under it stay good for the next local of that index.
     fn lambda_type_term(&mut self, v: V, rb: &mut ReadBack) -> R<ExprId> {
         let n = self.node(v);
-        let lam = self.ex(ExprId(n.a));
-        let (x, bi) = (lam.binder_name(), lam.binder_info());
+        let (x, bi) = (
+            self.st.binder_name(ExprId(n.a)),
+            self.st.binder_info(ExprId(n.a)),
+        );
         let dom = self.dom(v)?;
         let dom_term = self.term_of(dom, rb)?;
         let local = self.open_local(dom, V::NONE);
@@ -361,11 +363,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// local `x`, kept in its declaration for the local context of an exception (spec 014 FR31).
     #[inline]
     pub(super) fn note_binder(&mut self, x: V, binder: ExprId) {
-        let b = self.ex(binder);
+        let (name, bi) = (self.st.binder_name(binder), self.st.binder_info(binder));
         let i = self.node(x).a as usize;
         let d = &mut self.lctx[i];
-        d.name = b.binder_name();
-        d.bi = b.binder_info();
+        d.name = name;
+        d.bi = bi;
     }
 
     /// Whether `err` is the rejection `msg` of this check itself, with no exception of Lean's

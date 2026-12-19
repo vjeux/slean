@@ -470,6 +470,8 @@ fn check(args: &[String]) -> i32 {
     let read_opts = slean_olean::ndjson::ReadOptions {
         defer_index: true,
         cold_proofs: false,
+        // A checker reads no binder name (spec 014 DEC-20).
+        skip_binder_names: true,
     };
     let export = match slean_olean::ndjson::read_file_with(&a.file, a.threads, read_opts) {
         Ok(e) => e,

@@ -80,11 +80,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
             let v = self.env_get(env, n.raw_a())?;
             return self.type_of(v);
         }
-        let env = if n.loose_bvar_range() == 0 {
-            EnvId::EMPTY
-        } else {
-            env
-        };
+        let env = if n.is_closed() { EnvId::EMPTY } else { env };
         stat!(self.infers);
         let slot = infer_slot(e, env, sub);
         let c = self.infer_cache[slot];

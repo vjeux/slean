@@ -32,7 +32,7 @@ pub fn store_digest(store: &slean_term::Frozen) -> u64 {
             u64::from(n.loose_bvar_range()),
             u64::from(kids[0]) | (u64::from(kids[1]) << 32),
             u64::from(kids[2]),
-            n.hash(),
+            store.expr_leaf_hash(id),
             u64::from(n.support_mask().unwrap_or(u32::MAX)),
         ] {
             buf.extend_from_slice(&x.to_le_bytes());
@@ -149,6 +149,8 @@ fn run() {
     let read_opts = slean_olean::ndjson::ReadOptions {
         defer_index: !read_only,
         cold_proofs,
+        // A checker reads no binder name (spec 014 DEC-20).
+        skip_binder_names: true,
     };
     // spec 014 FR48: one reader thread for each MiB of the file, up to the kernel's threads: a
     // small export is read on one.

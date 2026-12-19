@@ -4,11 +4,13 @@
 //! ([`crate::Store::freeze_over_expr_rows`]) is checked so.
 
 use crate::chunked::Chunked;
+use crate::ids::ExprId;
 use crate::mdata::{DataValue, NatValue, Preresolved, SourceInfo, Substring, SyntaxNode};
 use crate::node::*;
 use crate::store::{
     BoxEntry, Frozen, K_EXPR, K_LEVEL, K_LIST, K_MDATA, K_NAME, K_NAT, K_STR, K_SYNTAX,
 };
+use crate::terms::Terms;
 use std::sync::Arc;
 
 /// The bytes a store's expression rows are read in place from (an `Mmap`, a `Vec<u8>`, ...).
@@ -108,7 +110,7 @@ impl Frozen {
                 note("level list", i);
             }
         }
-        if let Some(i) = first_bad(&exprs, |i| match d.exprs.get(i).view() {
+        if let Some(i) = first_bad(&exprs, |i| match d.expr_view(ExprId(i)) {
             ExprView::BVar(_) | ExprView::NatSmall(_) | ExprView::FVar(_) => true,
             ExprView::MVar(n) => names.has(n.0),
             ExprView::Sort(l) => levels.has(l.0),

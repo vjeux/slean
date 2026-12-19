@@ -46,6 +46,7 @@
 
 mod bulk;
 mod chunked;
+mod cold;
 pub mod decl;
 mod eqv_memo;
 pub mod hash;
@@ -54,6 +55,7 @@ mod local;
 mod mapped;
 mod mdata;
 mod node;
+pub mod rows_v2;
 mod store;
 mod subst_memo;
 mod terms;
@@ -68,7 +70,7 @@ pub use mdata::{
     kvmap_hash, syntax_hash,
 };
 pub use node::{
-    ExprKind, ExprNode, ExprView, HAS_EXPR_MVAR, HAS_FVAR, HAS_LEVEL_MVAR, HAS_LEVEL_PARAM,
+    Cold, ExprKind, ExprNode, ExprView, HAS_EXPR_MVAR, HAS_FVAR, HAS_LEVEL_MVAR, HAS_LEVEL_PARAM,
     LEVEL_HAS_MVAR, LEVEL_HAS_PARAM, LevelKind, LevelNode, LevelView, NameNode, NameView, NodeEnv,
     SUPPORT_MAX_RANGE, Shape,
 };

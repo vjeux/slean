@@ -1,4 +1,4 @@
-//! spec 003 FR14, spec 017 FR55: a store whose expressions are rows read in place
+//! spec 003 FR14, spec 017 FR55: a store whose expressions are built from a pack's rows
 //! (`Store::freeze_over_expr_rows`, a pack's EXPR section) checks every row's kind and every id
 //! it holds before it is handed out: a corrupt or crafted row is refused, never read.
 
@@ -23,16 +23,18 @@ fn intern(b: &mut Builder<'_>, exprs: bool) {
     }
 }
 
-/// The expression rows of a store holding the expressions, and their count.
-fn rows() -> (Vec<u8>, u32) {
+/// The expression rows of a store holding the expressions, their count and their views (none
+/// for an unused id).
+fn rows() -> (Vec<u8>, u32, Vec<Option<ExprView>>) {
     let store = Store::new();
     intern(&mut store.builder(), true);
     let f = store.freeze();
     let n = f.counts().exprs;
-    let rows = (0..n)
-        .flat_map(|i| f.expr(ExprId(i)).to_le_bytes())
+    let rows = rows_v2::expr_rows(&f, n).concat();
+    let views = (0..n)
+        .map(|i| (!f.expr(ExprId(i)).is_hole()).then(|| f.expr_view(ExprId(i))))
         .collect();
-    (rows, n)
+    (rows, n, views)
 }
 
 /// `rows` in 8-byte-aligned bytes (as a mapped pack's section is), and where they are.
@@ -61,13 +63,13 @@ fn first_row(rows: &[u8], kind: ExprKind) -> usize {
 
 /// spec 003 FR14: well-formed rows give back the store's expressions, row for row.
 #[test]
-fn expression_rows_read_in_place_are_the_stores() {
-    let (rows, n) = rows();
+fn expression_rows_give_back_the_stores_expressions() {
+    let (rows, n, views) = rows();
     let f = freeze_over(&rows, n).expect("well-formed rows");
     assert_eq!(f.counts().exprs, n);
     for i in 0..n {
-        let at = 24 * i as usize;
-        assert_eq!(f.expr(ExprId(i)).to_le_bytes(), rows[at..at + 24]);
+        let got = (!f.expr(ExprId(i)).is_hole()).then(|| f.expr_view(ExprId(i)));
+        assert_eq!(got, views[i as usize], "expression {i}");
     }
 }
 
@@ -75,7 +77,7 @@ fn expression_rows_read_in_place_are_the_stores() {
 /// row is read as a node.
 #[test]
 fn an_expression_row_of_no_kind_is_refused() {
-    let (mut rows, n) = rows();
+    let (mut rows, n, _) = rows();
     let o = first_row(&rows, ExprKind::App);
     rows[o] = 200;
     let err = freeze_over(&rows, n).err().expect("refused");
@@ -86,7 +88,7 @@ fn an_expression_row_of_no_kind_is_refused() {
 /// whose name is past the store's names.
 #[test]
 fn an_expression_row_naming_a_missing_object_is_refused() {
-    let (good, n) = rows();
+    let (good, n, _) = rows();
     let mut rows = good.clone();
     let o = first_row(&rows, ExprKind::App);
     rows[o + 4..o + 8].copy_from_slice(&(n + 5).to_le_bytes());
@@ -99,15 +101,9 @@ fn an_expression_row_naming_a_missing_object_is_refused() {
     assert!(err.contains("refers to a missing object"), "{err}");
 }
 
-/// spec 003 FR14: rows not as many as the expressions they claim, or not aligned as nodes, are
-/// refused.
+/// spec 003 FR14: rows not as many as the expressions they claim are refused.
 #[test]
-fn expression_rows_of_the_wrong_size_or_alignment_are_refused() {
-    let (rows, n) = rows();
+fn expression_rows_of_the_wrong_size_are_refused() {
+    let (rows, n, _) = rows();
     assert!(freeze_over(&rows[..rows.len() - 24], n).is_err());
-    let store = Store::new();
-    intern(&mut store.builder(), false);
-    let (backing, range) = aligned(&rows);
-    let shifted = range.start + 1..range.end + 1;
-    assert!(store.freeze_over_expr_rows(backing, shifted, n, 2).is_err());
 }

@@ -61,6 +61,8 @@ pub struct Local<'a> {
     lists: Vec<ListEntry>,
     list_idx: HashTable<IdxEntry>,
     exprs: Vec<ExprNode>,
+    /// The cold fields of `exprs`, one entry each (spec 014 DEC-20).
+    colds: Vec<Cold>,
     expr_idx: HashTable<IdxEntry>,
     nats: Vec<BoxEntry<BigUint>>,
     nat_idx: HashTable<u32>,
@@ -96,6 +98,7 @@ impl<'a> Local<'a> {
             lists: Vec::new(),
             list_idx: HashTable::new(),
             exprs: Vec::new(),
+            colds: Vec::new(),
             expr_idx: HashTable::new(),
             nats: Vec::new(),
             nat_idx: HashTable::new(),
@@ -138,6 +141,7 @@ impl<'a> Local<'a> {
     /// An estimate of the heap bytes held by local objects.
     pub fn local_bytes(&self) -> usize {
         self.exprs.capacity() * std::mem::size_of::<ExprNode>()
+            + self.colds.capacity() * std::mem::size_of::<Cold>()
             + self.expr_idx.capacity() * (1 + std::mem::size_of::<IdxEntry>())
             + self.levels.capacity() * std::mem::size_of::<LevelNode>()
             + self.names.capacity() * std::mem::size_of::<NameNode>()
@@ -148,6 +152,7 @@ impl<'a> Local<'a> {
     pub fn clear_terms(&mut self) {
         self.free_heap(false);
         self.exprs.clear();
+        self.colds.clear();
         self.expr_idx.clear();
         self.nats.clear();
         self.nat_idx.clear();
@@ -176,6 +181,7 @@ impl<'a> Local<'a> {
         self.lists.clear();
         self.list_idx.clear();
         self.exprs.clear();
+        self.colds.clear();
         self.expr_idx.clear();
         self.nats.clear();
         self.nat_idx.clear();
@@ -214,6 +220,7 @@ impl<'a> Local<'a> {
         vec(&mut self.lists, keep);
         idx(&mut self.list_idx, keep);
         vec(&mut self.exprs, keep);
+        vec(&mut self.colds, keep);
         idx(&mut self.expr_idx, keep);
         vec(&mut self.nats, keep);
         idx(&mut self.nat_idx, keep);
@@ -278,6 +285,8 @@ pub struct LocalParts {
     lists: Vec<ListEntry>,
     list_idx: HashTable<IdxEntry>,
     exprs: Vec<ExprNode>,
+    /// The cold fields of `exprs`, one entry each (spec 014 DEC-20).
+    colds: Vec<Cold>,
     expr_idx: HashTable<IdxEntry>,
     nats: Vec<BoxEntry<BigUint>>,
     nat_idx: HashTable<u32>,
@@ -319,6 +328,7 @@ impl<'a> Local<'a> {
             lists: std::mem::take(&mut self.lists),
             list_idx: std::mem::take(&mut self.list_idx),
             exprs: std::mem::take(&mut self.exprs),
+            colds: std::mem::take(&mut self.colds),
             expr_idx: std::mem::take(&mut self.expr_idx),
             nats: std::mem::take(&mut self.nats),
             nat_idx: std::mem::take(&mut self.nat_idx),
@@ -345,6 +355,7 @@ impl<'a> Local<'a> {
             lists: std::mem::take(&mut parts.lists),
             list_idx: std::mem::take(&mut parts.list_idx),
             exprs: std::mem::take(&mut parts.exprs),
+            colds: std::mem::take(&mut parts.colds),
             expr_idx: std::mem::take(&mut parts.expr_idx),
             nats: std::mem::take(&mut parts.nats),
             nat_idx: std::mem::take(&mut parts.nat_idx),
@@ -373,12 +384,12 @@ impl Terms for Local<'_> {
             self.base.data.exprs.get(e.0)
         }
     }
-    #[inline(always)]
-    fn expr_key(&self, e: ExprId, n: &ExprNode) -> u64 {
-        if e.0 & LOCAL_BIT == 0 {
-            self.base.expr_key(e, n)
+    #[inline]
+    fn cold(&self, e: ExprId) -> Cold {
+        if e.0 & LOCAL_BIT != 0 {
+            self.colds[local_index(e.0)]
         } else {
-            n.hash()
+            self.base.data.cold(e.0)
         }
     }
     #[inline(always)]
@@ -598,22 +609,26 @@ impl TermsMut for Local<'_> {
 
     #[inline]
     fn intern_expr(&mut self, v: ExprView) -> ExprId {
-        let node = ExprNode::build(v, &Env(&*self));
-        if node.children_are_base()
-            && let Some(id) = self.base.find_expr(&node)
+        let (node, cold) = ExprNode::build(v, &Env(&*self));
+        if node.children_are_base(cold)
+            && let Some(id) = self.base.find_expr(&node, cold)
         {
             return id;
         }
-        let h = node.hash_bits();
-        let exprs = &self.exprs;
+        let h = idx_fold(node.hash());
+        let (exprs, colds) = (&self.exprs, &self.colds);
         match self.expr_idx.entry(
             idx_spread(h),
-            |&x| idx_hash(x) == h && exprs[local_index(idx_id(x))].same(&node),
+            |&x| {
+                let i = local_index(idx_id(x));
+                idx_hash(x) == h && exprs[i].same(colds[i], &node, cold)
+            },
             |&x| idx_spread(idx_hash(x)),
         ) {
             Entry::Occupied(o) => ExprId(idx_id(*o.get())),
             Entry::Vacant(v) => {
                 let id = Self::push(&mut self.exprs, node);
+                self.colds.push(cold);
                 v.insert(idx_entry(id, h));
                 ExprId(id)
             }

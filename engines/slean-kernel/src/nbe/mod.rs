@@ -2565,17 +2565,15 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     #[inline]
     fn support(&mut self, e: ExprId) -> u64 {
         let n = self.ex(e);
-        let k = n.loose_bvar_range();
-        if k == 0 {
-            return 0;
-        }
-        if k == 1 {
-            // The only loose variable is the innermost one.
-            return 1;
-        }
-        // A term of range at most 31 without a `let` keeps its support in its node.
+        // A closed term, and one of range at most `SUPPORT_MAX_RANGE` without a `let`, keep
+        // their support in their node.
         if let Some(m) = n.support_mask() {
             return u64::from(m);
+        }
+        let k = n.loose_bvar_range();
+        if k <= 1 {
+            // No loose variable, or only the innermost one.
+            return u64::from(k);
         }
         self.support_slow(e, &n, k)
     }
@@ -2651,11 +2649,11 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
     /// the others and nothing beyond, so closures of the same term over the same values
     /// are the same value.
     fn trim(&mut self, env: EnvId, e: ExprId) -> EnvId {
-        let k = self.ex(e).loose_bvar_range();
-        if k == 0 {
+        if self.ex(e).is_closed() {
             return EnvId::EMPTY;
         }
         let mask = self.support(e);
+        let k = self.ex(e).loose_bvar_range();
         if mask == u64::MAX {
             return self.trim_wide(env, e, k);
         }

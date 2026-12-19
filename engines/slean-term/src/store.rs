@@ -226,6 +226,14 @@ pub(crate) struct Data {
     pub(crate) levels: Chunked<LevelNode>,
     pub(crate) lists: Chunked<ListEntry>,
     pub(crate) exprs: Chunked<ExprNode>,
+    /// The cold fields of the expressions interned one by one (spec 014 DEC-20), beside their
+    /// nodes; a frozen store keeps them by rank instead (`cold_table`).
+    pub(crate) colds: Chunked<Cold>,
+    /// The cold fields of the bulk load's expressions (`let`s and projections: it keeps no
+    /// binder name or info), by id.
+    pub(crate) bulk_colds: std::sync::RwLock<hashbrown::HashMap<u32, Cold>>,
+    /// A frozen store's cold fields.
+    pub(crate) cold_table: Option<crate::cold::ColdTable>,
     pub(crate) nats: Chunked<BoxEntry<BigUint>>,
     pub(crate) mdatas: Chunked<BoxEntry<KVMap>>,
     pub(crate) syntaxes: Chunked<BoxEntry<SyntaxNode>>,
@@ -253,6 +261,9 @@ impl Data {
             levels: Chunked::new(),
             lists: Chunked::new(),
             exprs: Chunked::new(),
+            colds: Chunked::new(),
+            bulk_colds: Default::default(),
+            cold_table: None,
             nats: Chunked::new(),
             mdatas: Chunked::new(),
             syntaxes: Chunked::new(),
@@ -265,6 +276,75 @@ impl Data {
 
     pub(crate) fn len(&self, kind: usize) -> u32 {
         self.next[kind].load(Ordering::Acquire)
+    }
+
+    /// The cold fields of expression `e` (none for a kind without them, and for a binder of the
+    /// bulk load, which keeps no binder name or info).
+    #[inline]
+    pub(crate) fn cold(&self, e: u32) -> Cold {
+        match &self.cold_table {
+            Some(t)
+                if !t.binders
+                    && matches!(self.exprs.get(e).kind(), ExprKind::Lam | ExprKind::Pi) =>
+            {
+                Cold::default()
+            }
+            Some(t) => t.get(e),
+            None => match self.colds.try_get(e) {
+                Some(&c) => c,
+                None => self
+                    .bulk_colds
+                    .read()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .get(&e)
+                    .copied()
+                    .unwrap_or_default(),
+            },
+        }
+    }
+
+    /// Moves the cold fields of expressions `0..n` into a table by rank, as a frozen store keeps
+    /// them.
+    fn freeze_colds(&mut self, n: u32) {
+        if self.cold_table.is_some() {
+            return;
+        }
+        let mut bulk: Vec<(u32, Cold)> =
+            std::mem::take(&mut *self.bulk_colds.write().unwrap_or_else(|p| p.into_inner()))
+                .into_iter()
+                .collect();
+        bulk.sort_unstable_by_key(|&(id, _)| id);
+        let (exprs, colds) = (&self.exprs, &self.colds);
+        let mut dense = Vec::new();
+        let mut binders = false;
+        // (A bulk load writes none: its expressions are not walked.)
+        let walk = if colds.is_empty() { 0 } else { n };
+        exprs.for_each_slot(walk, |id, node| {
+            if node.has_cold()
+                && let Some(&c) = colds.try_get(id)
+                && c != Cold::default()
+            {
+                binders |= matches!(node.kind(), ExprKind::Lam | ExprKind::Pi);
+                dense.push((id, c));
+            }
+        });
+        // The two lists hold different expressions (one built by the bulk load, one interned).
+        binders |= bulk
+            .iter()
+            .any(|&(id, _)| matches!(exprs.get(id).kind(), ExprKind::Lam | ExprKind::Pi));
+        let mut all = Vec::with_capacity(bulk.len() + dense.len());
+        let (mut i, mut j) = (0, 0);
+        while i < bulk.len() || j < dense.len() {
+            if j == dense.len() || (i < bulk.len() && bulk[i].0 < dense[j].0) {
+                all.push(bulk[i]);
+                i += 1;
+            } else {
+                all.push(dense[j]);
+                j += 1;
+            }
+        }
+        self.cold_table = Some(crate::cold::ColdTable::from_sorted(n, binders, all));
+        self.colds = Chunked::new();
     }
 }
 
@@ -293,6 +373,10 @@ impl Terms for Data {
     #[inline(always)]
     fn expr(&self, e: ExprId) -> &ExprNode {
         self.exprs.get(e.0)
+    }
+    #[inline]
+    fn cold(&self, e: ExprId) -> Cold {
+        Data::cold(self, e.0)
     }
     #[inline(always)]
     fn level(&self, l: LevelId) -> &LevelNode {
@@ -371,9 +455,6 @@ fn new_shards() -> Box<[Shard]> {
 pub struct Store {
     pub(crate) data: Data,
     pub(crate) index: [Box<[Shard]>; KINDS],
-    /// The bulk load builds compound terms without their structural hash
-    /// ([`Store::skip_compound_hashes`]).
-    pub(crate) hashless: std::sync::atomic::AtomicBool,
 }
 
 impl Default for Store {
@@ -389,7 +470,6 @@ impl Store {
         let store = Store {
             data: Data::new(),
             index: std::array::from_fn(|_| new_shards()),
-            hashless: std::sync::atomic::AtomicBool::new(false),
         };
         let d = &store.data;
         d.names.write(0, NameNode::ANONYMOUS);
@@ -438,17 +518,6 @@ impl Store {
         }
     }
 
-    /// Makes the bulk load ([`Store::bulk_exprs`]) build compound terms (applications, binders,
-    /// projections, `let`s, metadata) without their structural hash, nine nodes in ten: a parent
-    /// built later over such a child hashes the child's id instead ([`crate::Terms::expr_key`]).
-    /// Only for a store frozen with its expression index deferred
-    /// ([`Store::freeze_deferring_expr_index`]), which finds leaves alone (spec 014 DEC-15): no
-    /// lookup then needs a compound term's hash.
-    pub fn skip_compound_hashes(&self) {
-        self.hashless
-            .store(true, std::sync::atomic::Ordering::Relaxed);
-    }
-
     /// A handle for interning from the current thread.
     pub fn builder(&self) -> Builder<'_> {
         Builder {
@@ -465,11 +534,7 @@ impl Store {
 
     /// Makes the store immutable: lookups no longer take locks.
     pub fn freeze(self) -> Frozen {
-        let Store {
-            data,
-            index,
-            hashless,
-        } = self;
+        let Store { mut data, index } = self;
         // A builder reserves ids in blocks, so ids below a count may never have been written,
         // and a block's unused tail can reach chunks no write allocated. A frozen store
         // reads every id below its counts (spec 014 FR8): those chunks are allocated zeroed
@@ -482,6 +547,7 @@ impl Store {
         data.nats.allocate_chunks_below(data.len(K_NAT));
         data.mdatas.allocate_chunks_below(data.len(K_MDATA));
         data.syntaxes.allocate_chunks_below(data.len(K_SYNTAX));
+        data.freeze_colds(data.len(K_EXPR));
         let index = index.map(|shards| {
             shards
                 .into_vec()
@@ -492,19 +558,19 @@ impl Store {
         Frozen {
             data,
             index,
-            backing: None,
             deferred_exprs: None,
-            hashless: hashless.into_inner(),
         }
     }
 
     /// spec 017 DEC-9: this store (every name, level, string, level list, big natural, metadata
     /// map and syntax node of a pack, interned in id order, and no expression) frozen with the
-    /// expressions `0..n` read in place from `backing[exprs]`: rows laid out as this crate's
-    /// [`ExprNode`] (`#[repr(C)]`: a pack's EXPR section), never copied. Their kinds are checked
-    /// before any row is read as a node, and every id they hold by [`Frozen::validate`], before
-    /// the store is handed out (spec 003 FR14); their leaves are indexed when a lookup first
-    /// needs it ([`Store::freeze_deferring_expr_index`]).
+    /// expressions `0..n` of the rows `backing[exprs]` (a pack's EXPR section, 24-byte rows,
+    /// [`crate::rows_v2`]), each built from its row once its children are (rows refer to earlier
+    /// rows only: a row that does not, or of a kind no expression has, is refused), and every id
+    /// they hold checked by [`Frozen::validate`] before the store is handed out (spec 003 FR14);
+    /// their leaves are indexed when a lookup first needs it
+    /// ([`Store::freeze_deferring_expr_index`]). (Spec 017 DEC-11's split rows will be read in
+    /// place.)
     pub fn freeze_over_expr_rows(
         self,
         backing: crate::mapped::Backing,
@@ -512,6 +578,7 @@ impl Store {
         n: u32,
         threads: usize,
     ) -> Result<Frozen, String> {
+        use crate::rows_v2::{ROW_V2, row_view};
         let err = |m: &str| format!("expression rows: {m}");
         if self.data.len(K_EXPR) != 0 {
             return Err(err("the store holds expressions already"));
@@ -521,26 +588,48 @@ impl Store {
             b.get(exprs)
                 .ok_or_else(|| err("past the end of the bytes"))?
         };
-        let size = std::mem::size_of::<ExprNode>();
-        if rows.len() != n as usize * size {
+        if rows.len() != n as usize * ROW_V2 {
             return Err(err("not as many rows as expressions"));
         }
-        if rows.as_ptr() as usize % std::mem::align_of::<ExprNode>() != 0 {
-            return Err(err("not aligned"));
+        if n > LOCAL_BIT {
+            return Err(err("too many expressions"));
         }
-        // A node's kind is its first byte, an enum: a byte outside it is refused before any row is
-        // read as a node.
-        if !rows
-            .chunks_exact(size)
-            .all(|r| r[0] <= ExprKind::Proj as u8)
+        self.reserve_exprs(n);
+        let mut colds = Vec::new();
         {
-            return Err(err("node kind out of range"));
+            let env = Env(&self.data);
+            for (i, r) in rows.chunks_exact(ROW_V2).enumerate() {
+                let r: &[u8; ROW_V2] = r.try_into().expect("a row");
+                if r.iter().all(|&x| x == 0) {
+                    continue;
+                }
+                let v = row_view(r).ok_or_else(|| err("node kind out of range"))?;
+                let later = |e: ExprId| e.0 as usize >= i;
+                let bad = match v {
+                    ExprView::App(f, a) => later(f) || later(a),
+                    ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => later(t) || later(b),
+                    ExprView::Let(_, t, x, b, _) => later(t) || later(x) || later(b),
+                    ExprView::MData(_, x) | ExprView::Proj(_, _, x) => later(x),
+                    _ => false,
+                };
+                if bad {
+                    return Err(err(&format!(
+                        "expression {i} refers to a missing object (a later row)"
+                    )));
+                }
+                let (node, cold) = ExprNode::build(v, &env);
+                self.data.exprs.write(i as u32, node);
+                if node.has_cold() && cold != Cold::default() {
+                    colds.push((i as u32, cold));
+                }
+            }
         }
-        let ptr = rows.as_ptr() as *const ExprNode;
+        self.data.next[K_EXPR].store(n, Ordering::Release);
         let mut f = self.freeze_deferring_expr_index(n, threads);
-        f.data.exprs = Chunked::mapped(ptr, n);
-        f.data.next[K_EXPR] = AtomicU32::new(n);
-        f.backing = Some(backing);
+        let binders = colds
+            .iter()
+            .any(|&(id, _)| matches!(f.data.exprs.get(id).kind(), ExprKind::Lam | ExprKind::Pi));
+        f.data.cold_table = Some(crate::cold::ColdTable::from_sorted(n, binders, colds));
         f.validate()?;
         Ok(f)
     }
@@ -599,6 +688,10 @@ impl Terms for Store {
     #[inline(always)]
     fn expr(&self, e: ExprId) -> &ExprNode {
         self.data.expr(e)
+    }
+    #[inline]
+    fn cold(&self, e: ExprId) -> Cold {
+        self.data.cold(e.0)
     }
     #[inline(always)]
     fn level(&self, l: LevelId) -> &LevelNode {
@@ -717,6 +810,10 @@ impl Terms for Builder<'_> {
     fn expr(&self, e: ExprId) -> &ExprNode {
         self.store.data.expr(e)
     }
+    #[inline]
+    fn cold(&self, e: ExprId) -> Cold {
+        self.store.data.cold(e.0)
+    }
     #[inline(always)]
     fn level(&self, l: LevelId) -> &LevelNode {
         self.store.data.level(l)
@@ -832,15 +929,19 @@ impl TermsMut for Builder<'_> {
 
     fn intern_expr(&mut self, v: ExprView) -> ExprId {
         let d = &self.store.data;
-        let node = ExprNode::build(v, &Env(d));
-        ExprId(self.store.intern(
-            K_EXPR,
-            &d.exprs,
-            &mut self.blocks[K_EXPR],
-            node.hash(),
-            |e| e.same(&node),
-            || node,
-        ))
+        let (node, cold) = ExprNode::build(v, &Env(d));
+        let hash = node.hash();
+        let mut t = self.store.index[K_EXPR][shard_of(hash)].lock();
+        if let Some(&id) = t.find(hash, |&id| d.exprs.get(id).same(d.cold(id), &node, cold)) {
+            return ExprId(id);
+        }
+        let id = self.blocks[K_EXPR].alloc(&d.next[K_EXPR], BLOCK[K_EXPR]);
+        d.exprs.write(id, node);
+        if node.has_cold() {
+            d.colds.write(id, cold);
+        }
+        t.insert_unique(hash, id, |&id| d.exprs.get(id).hash());
+        ExprId(id)
     }
 
     fn intern_big_nat(&mut self, n: BigUint) -> NatId {
@@ -892,13 +993,9 @@ impl TermsMut for Builder<'_> {
 pub struct Frozen {
     pub(crate) data: Data,
     pub(crate) index: FrozenIndex,
-    /// The bytes the expression rows are read in place from, if any.
-    pub(crate) backing: Option<crate::mapped::Backing>,
     /// The expression index, when it is built after the store is frozen
     /// ([`Store::freeze_deferring_expr_index`]).
     pub(crate) deferred_exprs: Option<DeferredIndex>,
-    /// Compound terms have no structural hash ([`Store::skip_compound_hashes`]).
-    pub(crate) hashless: bool,
 }
 
 /// An expression index built on first use, or ahead of it by [`Frozen::build_deferred_index`].
@@ -1002,15 +1099,22 @@ pub(crate) type FrozenIndex = [Box<[HashTable<u32>]>; KINDS];
 
 impl Frozen {
     /// The store back from a frozen one built in memory ([`Store::freeze`]), to intern more
-    /// terms into: every id stays what it was. A store over expression rows read in place, or one
-    /// whose expression index is deferred, is given back as it is.
+    /// terms into: every id stays what it was. A store whose expression index is deferred is given
+    /// back as it is.
     pub fn thaw(self) -> Result<Store, Frozen> {
-        if self.backing.is_some() || self.deferred_exprs.is_some() {
+        if self.deferred_exprs.is_some() {
             return Err(self);
         }
-        let Frozen { data, index, .. } = self;
+        let Frozen {
+            mut data, index, ..
+        } = self;
+        // Back beside their nodes, where interning more terms writes them.
+        if let Some(t) = data.cold_table.take() {
+            for (id, c) in t.iter() {
+                data.colds.write(id, c);
+            }
+        }
         Ok(Store {
-            hashless: std::sync::atomic::AtomicBool::new(false),
             data,
             index: index.map(|tables| {
                 tables
@@ -1098,7 +1202,7 @@ impl Frozen {
     }
 
     #[inline]
-    pub(crate) fn find_expr(&self, node: &ExprNode) -> Option<ExprId> {
+    pub(crate) fn find_expr(&self, node: &ExprNode, cold: Cold) -> Option<ExprId> {
         if let Some(d) = &self.deferred_exprs {
             // The deferred index holds the leaves alone: an overlay's compound terms keep
             // their own ids even where the store has the same term (spec 014 DEC-15).
@@ -1110,11 +1214,18 @@ impl Frozen {
                 .leaves
                 .get_or_init(|| crate::bulk::build_leaf_index(self, d));
             return leaves
-                .find(node.hash(), |&id| exprs.get(id).same(node))
+                .find(node.hash(), |&id| {
+                    exprs.get(id).same(Cold::default(), node, cold)
+                })
                 .copied()
                 .map(ExprId);
         }
-        self.find(K_EXPR, &self.data.exprs, node.hash(), |e| e.same(node))
+        let d = &self.data;
+        self.index[K_EXPR][shard_of(node.hash())]
+            .find(node.hash(), |&id| {
+                d.exprs.get(id).same(d.cold(id), node, cold)
+            })
+            .copied()
             .map(ExprId)
     }
 
@@ -1166,13 +1277,9 @@ impl Terms for Frozen {
     fn expr(&self, e: ExprId) -> &ExprNode {
         self.data.expr(e)
     }
-    #[inline(always)]
-    fn expr_key(&self, e: ExprId, n: &ExprNode) -> u64 {
-        if self.hashless && !n.kind().is_leaf() {
-            crate::node::id_key(e)
-        } else {
-            n.hash()
-        }
+    #[inline]
+    fn cold(&self, e: ExprId) -> Cold {
+        self.data.cold(e.0)
     }
     #[inline(always)]
     fn level(&self, l: LevelId) -> &LevelNode {

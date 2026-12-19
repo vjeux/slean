@@ -46,11 +46,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if n.kind() == ExprKind::BVar {
             return self.env_get(env, n.raw_a());
         }
-        let env = if n.loose_bvar_range() == 0 {
-            EnvId::EMPTY
-        } else {
-            env
-        };
+        let env = if n.is_closed() { EnvId::EMPTY } else { env };
         stat!(self.evals);
         stat!(self.evals_by_kind[(n.kind() as usize).min(15)]);
         if env == EnvId::EMPTY {
@@ -475,6 +471,9 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// Whether `body` (node `bn`), the body of a binder, reads that binder's variable.
     #[inline]
     pub(super) fn reads_binder(&mut self, body: ExprId, bn: &ExprNode) -> bool {
+        if let Some(m) = bn.support_mask() {
+            return m & 1 != 0;
+        }
         match bn.loose_bvar_range() {
             0 => false,
             1 => true,

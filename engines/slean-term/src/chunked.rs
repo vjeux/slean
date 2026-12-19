@@ -24,8 +24,6 @@ pub(crate) struct Chunked<T: Copy> {
     /// 32,768 slots read the table's 64 pages of zeroes, a page fault each and eight tables to a
     /// store, for every store dropped (14% of a Mathlib-heavy file's page faults, perf-daemon).
     used: AtomicUsize,
-    /// The chunks point into memory owned elsewhere (a pack's mapped rows): never freed here.
-    mapped: bool,
     /// Null, or one zeroed block holding the first `region_chunks` chunks
     /// ([`Chunked::reserve_contiguous`]), freed as one block.
     region: AtomicPtr<T>,
@@ -65,33 +63,15 @@ impl<T: Copy> Chunked<T> {
         Chunked {
             chunks: null_table(MAX_CHUNKS),
             used: AtomicUsize::new(0),
-            mapped: false,
             region: AtomicPtr::new(ptr::null_mut()),
             region_chunks: AtomicUsize::new(0),
             flat: AtomicUsize::new(0),
         }
     }
 
-    /// An array whose chunks are the consecutive `CHUNK`-entry blocks at `ptr`, which must
-    /// hold `len` entries rounded up to a whole number of chunks, stay valid and never
-    /// change for the life of the array.
-    pub(crate) fn mapped(ptr: *const T, len: u32) -> Self {
-        let mut v = null_table(MAX_CHUNKS);
-        for (i, c) in v
-            .iter_mut()
-            .enumerate()
-            .take((len as usize).div_ceil(CHUNK))
-        {
-            *c = AtomicPtr::new(ptr.wrapping_add(i * CHUNK) as *mut T);
-        }
-        Chunked {
-            chunks: v,
-            used: AtomicUsize::new((len as usize).div_ceil(CHUNK)),
-            mapped: true,
-            region: AtomicPtr::new(ptr::null_mut()),
-            region_chunks: AtomicUsize::new(0),
-            flat: AtomicUsize::new(0),
-        }
+    /// Whether no entry was ever written (no chunk is allocated).
+    pub(crate) fn is_empty(&self) -> bool {
+        self.used.load(Ordering::Acquire) == 0
     }
 
     fn layout() -> Layout {
@@ -120,10 +100,10 @@ impl<T: Copy> Chunked<T> {
     /// that the entries below `n` can be contiguous ([`Chunked::contiguous`]). Entries
     /// at or above `n`, and chunks allocated before, keep the usual per-chunk growth. At
     /// most once per array (later calls, and a block the allocator refuses, do
-    /// nothing); not for mapped arrays. The zeroed block's pages are only touched when
+    /// nothing). The zeroed block's pages are only touched when
     /// written, so an over-estimate of `n` costs address space, not memory.
     pub(crate) fn reserve_contiguous(&self, n: u32) {
-        if self.mapped || n == 0 || !self.region.load(Ordering::Acquire).is_null() {
+        if n == 0 || !self.region.load(Ordering::Acquire).is_null() {
             return;
         }
         // A power-of-two number of entries, so that a reader can mask any id into it.
@@ -319,9 +299,6 @@ impl<T: Copy> Chunked<T> {
 
 impl<T: Copy> Drop for Chunked<T> {
     fn drop(&mut self) {
-        if self.mapped {
-            return;
-        }
         let used = *self.used.get_mut();
         for c in self.chunks[..used].iter() {
             let p = c.load(Ordering::Acquire);

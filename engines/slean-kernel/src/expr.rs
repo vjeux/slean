@@ -312,16 +312,14 @@ pub fn has_loose_bvar<T: Terms>(st: &T, e: ExprId, i: u32) -> bool {
         if seen.insert((e.raw(), i), ()).is_some() {
             return false;
         }
-        match st.expr_view(e) {
-            ExprView::BVar(v) => v == i,
-            ExprView::App(f, a) => go(st, f, i, seen) || go(st, a, i, seen),
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-                go(st, t, i, seen) || go(st, b, i + 1, seen)
+        match n.shape() {
+            Shape::BVar(v) => v == i,
+            Shape::App(f, a) => go(st, f, i, seen) || go(st, a, i, seen),
+            Shape::Lam(t, b) | Shape::Pi(t, b) => go(st, t, i, seen) || go(st, b, i + 1, seen),
+            Shape::Let(t, v) => {
+                go(st, t, i, seen) || go(st, v, i, seen) || go(st, st.let_body(e), i + 1, seen)
             }
-            ExprView::Let(_, t, v, b, _) => {
-                go(st, t, i, seen) || go(st, v, i, seen) || go(st, b, i + 1, seen)
-            }
-            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => go(st, x, i, seen),
+            Shape::MData(_, x) | Shape::Proj(_, x) => go(st, x, i, seen),
             _ => false,
         }
     }
@@ -453,22 +451,24 @@ pub fn expr_eqv<T: Terms>(st: &T, a: ExprId, b: ExprId) -> bool {
         if seen.insert((a.raw(), b.raw()), ()).is_some() {
             return true;
         }
-        match (st.expr_view(a), st.expr_view(b)) {
-            (ExprView::App(f1, a1), ExprView::App(f2, a2)) => {
+        match (na.shape(), nb.shape()) {
+            (Shape::App(f1, a1), Shape::App(f2, a2)) => {
                 go(st, f1, f2, seen) && go(st, a1, a2, seen)
             }
-            (ExprView::Lam(_, t1, b1, _), ExprView::Lam(_, t2, b2, _))
-            | (ExprView::Pi(_, t1, b1, _), ExprView::Pi(_, t2, b2, _)) => {
+            (Shape::Lam(t1, b1), Shape::Lam(t2, b2)) | (Shape::Pi(t1, b1), Shape::Pi(t2, b2)) => {
                 go(st, t1, t2, seen) && go(st, b1, b2, seen)
             }
-            (ExprView::Let(_, t1, v1, b1, n1), ExprView::Let(_, t2, v2, b2, n2)) => {
-                n1 == n2 && go(st, t1, t2, seen) && go(st, v1, v2, seen) && go(st, b1, b2, seen)
+            (Shape::Let(t1, v1), Shape::Let(t2, v2)) => {
+                na.let_nondep() == nb.let_nondep()
+                    && go(st, t1, t2, seen)
+                    && go(st, v1, v2, seen)
+                    && go(st, st.let_body(a), st.let_body(b), seen)
             }
-            (ExprView::MData(_, x1), ExprView::MData(_, x2)) => go(st, x1, x2, seen),
-            (ExprView::Proj(s1, i1, x1), ExprView::Proj(s2, i2, x2)) => {
-                s1 == s2 && i1 == i2 && go(st, x1, x2, seen)
+            (Shape::MData(_, x1), Shape::MData(_, x2)) => go(st, x1, x2, seen),
+            (Shape::Proj(i1, x1), Shape::Proj(i2, x2)) => {
+                st.proj_struct(a) == st.proj_struct(b) && i1 == i2 && go(st, x1, x2, seen)
             }
-            (va, vb) => va == vb,
+            (sa, sb) => sa == sb,
         }
     }
     go(st, a, b, &mut FxHashMap::default())
@@ -523,18 +523,17 @@ pub(crate) fn find<T: Terms>(
         if seen.insert(e.raw(), ()).is_some() {
             return false;
         }
-        if p(e, st.expr(e)) {
+        let n = st.expr(e);
+        if p(e, n) {
             return true;
         }
-        match st.expr_view(e) {
-            ExprView::App(f, a) => go(st, f, p, seen) || go(st, a, p, seen),
-            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => {
-                go(st, t, p, seen) || go(st, b, p, seen)
+        match n.shape() {
+            Shape::App(f, a) => go(st, f, p, seen) || go(st, a, p, seen),
+            Shape::Lam(t, b) | Shape::Pi(t, b) => go(st, t, p, seen) || go(st, b, p, seen),
+            Shape::Let(t, v) => {
+                go(st, t, p, seen) || go(st, v, p, seen) || go(st, st.let_body(e), p, seen)
             }
-            ExprView::Let(_, t, v, b, _) => {
-                go(st, t, p, seen) || go(st, v, p, seen) || go(st, b, p, seen)
-            }
-            ExprView::MData(_, x) | ExprView::Proj(_, _, x) => go(st, x, p, seen),
+            Shape::MData(_, x) | Shape::Proj(_, x) => go(st, x, p, seen),
             _ => false,
         }
     }
