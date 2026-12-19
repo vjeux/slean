@@ -24,6 +24,7 @@ pub mod replace;
 pub mod session_cache;
 /// spec 031 FR106: file stamps.
 pub mod stamp;
+pub mod threads;
 pub use env::{LogTarget, debug, log, off, tune};
 pub use lru::evict_lru;
 

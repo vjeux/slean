@@ -106,7 +106,7 @@ fn kept_threads_build_the_same_maps() {
     let warm = unsafe { build_maps(&data, &[], None, false) }.unwrap();
     let before = threads();
     assert!(
-        before.iter().any(|(_, n)| n.starts_with("slean-import-")),
+        before.iter().any(|(_, n)| n.starts_with("slean-kept-")),
         "the kept threads run: {before:?}"
     );
     // SAFETY: as above.
