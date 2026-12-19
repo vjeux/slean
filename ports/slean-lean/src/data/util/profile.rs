@@ -64,7 +64,8 @@ static N_PROFILER_THRESHOLD: lean_obj::LeanLazy<Name> =
 #[lean_obj::lean_export(
     "_private.Lean.Util.Profile.0.Lean.get_profiler",
     symbol = "lean_get_profiler",
-    boxed
+    boxed,
+    slot
 )]
 pub fn get_profiler(o: Options) -> bool {
     crate::data::data::options::get_bool(&o, N_PROFILER.get(), false)

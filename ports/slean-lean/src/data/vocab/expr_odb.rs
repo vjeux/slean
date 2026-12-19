@@ -143,7 +143,7 @@ pub mod entries {
     use super::*;
 
     /// `Lean.Literal.hash`.
-    #[lean_obj::lean_export("Lean.Literal.hash", boxed)]
+    #[lean_obj::lean_export("Lean.Literal.hash", boxed, slot)]
     pub fn literal_hash(l: &Literal) -> u64 {
         super::literal_hash(l)
     }

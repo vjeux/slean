@@ -80,6 +80,7 @@ pub fn lean_compiler_lcnf_inst_beq_aux_decl_cache_key() -> lean_obj::Obj {
 #[lean_obj::lean_export(
     "Lean.Compiler.LCNF.instBEqAuxDeclCacheKey.beq",
     boxed,
+    slot,
     types(x0 = "&lean_types::lean::compiler::lcnf::aux_decl_cache::AuxDeclCacheKey", x1 = "&lean_types::lean::compiler::lcnf::aux_decl_cache::AuxDeclCacheKey")
 )]
 pub fn lean_compiler_lcnf_inst_beq_aux_decl_cache_key_beq<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1,
@@ -115,6 +116,7 @@ pub fn lean_compiler_lcnf_inst_hashable_aux_decl_cache_key() -> lean_obj::Obj {
 #[lean_obj::lean_export(
     "Lean.Compiler.LCNF.instHashableAuxDeclCacheKey.hash",
     boxed,
+    slot,
     types(x0 = "&lean_types::lean::compiler::lcnf::aux_decl_cache::AuxDeclCacheKey")
 )]
 pub fn lean_compiler_lcnf_inst_hashable_aux_decl_cache_key_hash<A1: lean_obj::Value>(x_1: &A1) -> u64 {
@@ -1531,6 +1533,7 @@ pub fn lean_lsp_inst_beq_completion_item() -> lean_obj::Obj {
 #[lean_obj::lean_export(
     "Lean.Lsp.instBEqCompletionItem.beq",
     boxed,
+    slot,
     types(x0 = "&lean_types::lean::data::lsp::language_features::CompletionItem", x1 = "&lean_types::lean::data::lsp::language_features::CompletionItem")
 )]
 pub fn lean_lsp_inst_beq_completion_item_beq<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1, x_2: &A2) -> bool {
@@ -1671,6 +1674,7 @@ pub fn lean_lsp_inst_beq_resolvable_completion_item() -> lean_obj::Obj {
 #[lean_obj::lean_export(
     "Lean.Lsp.instBEqResolvableCompletionItem.beq",
     boxed,
+    slot,
     types(x0 = "&lean_types::lean::data::lsp::language_features::ResolvableCompletionItem", x1 = "&lean_types::lean::data::lsp::language_features::ResolvableCompletionItem")
 )]
 pub fn lean_lsp_inst_beq_resolvable_completion_item_beq<A1: lean_obj::Value, A2: lean_obj::Value>(x_1: &A1,

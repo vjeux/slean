@@ -906,6 +906,16 @@ fn module_tables(args: &[String], sysroot: &std::path::Path) -> Result<(), Strin
             ));
         }
         eprintln!("abi-verify: {n} import! items match the IR");
+        // spec 016 FR8: a `#[slot]` import's export has its slot entry.
+        let slots = crate::lean_export::check_slots(std::path::Path::new("."))?;
+        if !slots.is_empty() {
+            return Err(format!(
+                "abi-verify: {} #[slot] import(s) of an export without a slot entry (spec 016 FR8):\n  {}",
+                slots.len(),
+                slots.join("\n  ")
+            ));
+        }
+        eprintln!("abi-verify: every #[slot] import's export has its slot entry");
     }
     for dir in crates {
         let tc = std::time::Instant::now();

@@ -550,14 +550,14 @@ lean_obj::import! {
 }
 
 /// `instBEqCongrTheoremCacheKey`'s `beq a b := isSameExpr a.f b.f && a.numArgs == b.numArgs`.
-#[lean_obj::lean_export("Lean.Meta.Grind.instBEqCongrTheoremCacheKey._lam_0", boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.instBEqCongrTheoremCacheKey._lam_0", boxed, slot)]
 pub fn congr_key_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> u8 {
     use slean_rt::containers::key::KeyOps;
     CongrKeyOps.eq(a, b) as u8
 }
 
 /// `instHashableCongrTheoremCacheKey`'s `hash a := mixHash (hashPtrExpr a.f) (hash a.numArgs)`.
-#[lean_obj::lean_export("Lean.Meta.Grind.instHashableCongrTheoremCacheKey._lam_0", boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.instHashableCongrTheoremCacheKey._lam_0", boxed, slot)]
 pub fn congr_key_hash(a: &lean_obj::Obj) -> u64 {
     use slean_rt::containers::key::KeyOps;
     CongrKeyOps.hash(a)

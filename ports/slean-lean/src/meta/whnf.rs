@@ -2382,7 +2382,7 @@ pub mod exports {
     }
 
     /// `whnfImp e` (`@[export lean_whnf]`).
-    #[lean_obj::lean_export("Lean.Meta.whnfImp", symbol = "lean_whnf", owned_slots = [0, 1, 2, 3], boxed)]
+    #[lean_obj::lean_export("Lean.Meta.whnfImp", symbol = "lean_whnf", owned_slots = [0, 1, 2, 3], boxed, slot)]
     pub fn whnf_imp(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         super::whnf_imp(m, e)
     }

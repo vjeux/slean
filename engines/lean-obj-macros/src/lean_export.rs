@@ -20,7 +20,10 @@ pub(crate) fn expand(args: Tokens, item: Tokens) -> syn::Result<Tokens> {
     let Some(block) = block else {
         return expand_constant(&a, &f, item);
     };
-    let port: Port = syn::parse2(block)?;
+    let mut port: Port = syn::parse2(block)?;
+    // spec 016 FR8: a slot entry only for a port a `#[slot]` import calls (`slot`): the other
+    // 27,000 of slean-lean's would be bodies to check and link that nothing reads.
+    port.has_slot = a.slot;
     let glue = if a.pending.is_some() {
         expand_pending_named(&port, &format_ident!("__lean_export_pending_{}", ident))?
     } else {
@@ -321,5 +324,28 @@ mod tests {
         assert!(!out.contains("move ||"), "{out}");
         assert!(!out.contains("slean_rt :: lean :: lean_object"), "{out}");
         assert!(out.contains("x0 : :: lean_obj :: ffi :: O"), "{out}");
+    }
+
+    /// spec 016 FR8: a port has a slot (its `__slot_` function, named by its entry in the link
+    /// section) only when marked `slot`; its C entry and an entry either way (the entry keeps the
+    /// object defining the C entries in the binary).
+    #[test]
+    fn a_port_has_a_slot_only_when_marked() {
+        let f = quote!(
+            pub fn f(x: &lean_obj::Obj) -> lean_obj::Obj {
+                x.clone()
+            }
+        );
+        let plain = expand(quote!("Lean.f"), f.clone())
+            .expect("expands")
+            .to_string();
+        assert!(plain.contains("l_Lean_f"), "{plain}");
+        assert!(!plain.contains("__slot_"), "{plain}");
+        assert!(plain.contains("symbol : \"\""), "{plain}");
+        let slot = expand(quote!("Lean.f", slot), f)
+            .expect("expands")
+            .to_string();
+        assert!(slot.contains("__slot_l_Lean_f"), "{slot}");
+        assert!(slot.contains("symbol : \"l_Lean_f\""), "{slot}");
     }
 }

@@ -981,13 +981,13 @@ pub mod local_instance_insts {
     use lean_types::lean::metavar_context::{LocalInstance, LocalInstanceApi};
 
     /// `instBEqLocalInstance._lam_0 i₁ i₂` (the export: untyped, a `Bool` scalar).
-    #[lean_obj::lean_export("Lean.instBEqLocalInstance._lam_0", boxed)]
+    #[lean_obj::lean_export("Lean.instBEqLocalInstance._lam_0", boxed, slot)]
     pub fn beq_lam_0(a: &Obj, b: &Obj) -> u8 {
         let (a, b) = (LocalInstance::cast_ref(a), LocalInstance::cast_ref(b));
         slean_leanobj::expr_eq::expr_eqv(a.fvar(), b.fvar()) as u8
     }
     /// `instHashableLocalInstance._lam_0 i` (the export: untyped).
-    #[lean_obj::lean_export("Lean.instHashableLocalInstance._lam_0", boxed)]
+    #[lean_obj::lean_export("Lean.instHashableLocalInstance._lam_0", boxed, slot)]
     pub fn hash_lam_0(i: &Obj) -> u64 {
         super::super::expr::hash(LocalInstance::cast_ref(i).fvar())
     }

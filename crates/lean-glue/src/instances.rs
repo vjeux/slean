@@ -20,25 +20,21 @@ lean_obj::import! {
     #[slot]
     pub fn l_Lean_Elab_Tactic_Do_SpecAttr_instHashableSpecProof___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_Elab_Tactic_Do_SpecAttr_instHashableSpecProof___lam__0";
     /// `Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecProof.beq`
-    #[slot]
     pub fn l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecProof_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecProof_beq";
     /// `Lean.Elab.Tactic.VCGen.SpecAttr.instHashableSpecProof._lam_0`
     #[slot]
     pub fn l_Lean_Elab_Tactic_VCGen_SpecAttr_instHashableSpecProof___lam__0(x: &lean_obj::Obj) -> u64 = "l_Lean_Elab_Tactic_VCGen_SpecAttr_instHashableSpecProof___lam__0";
     /// `Lean.Elab.Tactic.VCGen.SpecAttr.instBEqSpecProof.beq`
-    #[slot]
     pub fn l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof_beq";
     /// `Lean.HeadIndex.hash`
     #[slot]
     pub fn l_Lean_HeadIndex_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_HeadIndex_hash";
     /// `Lean.instBEqHeadIndex.beq`
-    #[slot]
     pub fn l_Lean_instBEqHeadIndex_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_instBEqHeadIndex_beq";
     /// `Lean.Literal.hash`
     #[slot]
     pub fn l_Lean_Literal_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Literal_hash";
     /// `Lean.instBEqLiteral.beq`
-    #[slot]
     pub fn l_Lean_instBEqLiteral_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_instBEqLiteral_beq";
     /// `Lean.instHashableLocalInstance._lam_0`
     #[slot]
@@ -47,13 +43,11 @@ lean_obj::import! {
     #[slot]
     pub fn l_Lean_instBEqLocalInstance___lam__0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_instBEqLocalInstance___lam__0";
     /// `Lean.Lsp.instHashableCompletionItem.hash`
-    #[slot]
     pub fn l_Lean_Lsp_instHashableCompletionItem_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Lsp_instHashableCompletionItem_hash";
     /// `Lean.Lsp.instBEqCompletionItem.beq`
     #[slot]
     pub fn l_Lean_Lsp_instBEqCompletionItem_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool = "l_Lean_Lsp_instBEqCompletionItem_beq";
     /// `Lean.Lsp.instHashableResolvableCompletionItem.hash`
-    #[slot]
     pub fn l_Lean_Lsp_instHashableResolvableCompletionItem_hash(x: &lean_obj::Obj) -> u64 = "l_Lean_Lsp_instHashableResolvableCompletionItem_hash";
     /// `Lean.Lsp.instBEqResolvableCompletionItem.beq`
     #[slot]

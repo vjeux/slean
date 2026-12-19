@@ -39,7 +39,7 @@ fn go(n: &Name) -> Expr {
     }
 }
 /// `Name.toExprAux n`.
-#[lean_obj::lean_export("_private.Lean.ToExpr.0.Lean.Name.toExprAux")]
+#[lean_obj::lean_export("_private.Lean.ToExpr.0.Lean.Name.toExprAux", slot)]
 pub fn name_to_expr_aux(n: Name) -> Expr {
     let n = &n;
     if !is_simple(n, 0) {

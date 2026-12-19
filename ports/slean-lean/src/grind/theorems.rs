@@ -416,14 +416,14 @@ lean_obj::import! {
 }
 
 /// `instBEqOrigin`'s `beq a b := a.key == b.key`.
-#[lean_obj::lean_export("Lean.Meta.Grind.instBEqOrigin._lam_0", boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.instBEqOrigin._lam_0", boxed, slot)]
 pub fn inst_beq_origin_lam(a: &Obj, b: &Obj) -> u8 {
     use lean_types::derive::BEq;
     key(Origin::cast_ref(a)).beq(&key(Origin::cast_ref(b))) as u8
 }
 
 /// `instHashableOrigin`'s `hash a := hash a.key`.
-#[lean_obj::lean_export("Lean.Meta.Grind.instHashableOrigin._lam_0", boxed)]
+#[lean_obj::lean_export("Lean.Meta.Grind.instHashableOrigin._lam_0", boxed, slot)]
 pub fn inst_hashable_origin_lam(a: &Obj) -> u64 {
     lean_types::derive::Hashable::hash(&key(Origin::cast_ref(a)))
 }

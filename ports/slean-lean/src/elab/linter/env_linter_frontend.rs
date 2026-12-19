@@ -720,7 +720,7 @@ pub mod entries {
     use super::*;
 
     /// `getEnvLinters opts?`.
-    #[lean_obj::lean_export("Lean.Linter.EnvLinter.getEnvLinters", boxed)]
+    #[lean_obj::lean_export("Lean.Linter.EnvLinter.getEnvLinters", boxed, slot)]
     pub fn get_env_linters(
         m: &mut CoreM<'_>,
         opts_q: &lean_types::Option<lean_types::lean::linter::init::LinterOptions>,
@@ -728,7 +728,7 @@ pub mod entries {
         super::get_env_linters(m, opts_q.get()).map(LArray::from_vec)
     }
     /// `lintCore decls linters`.
-    #[lean_obj::lean_export("Lean.Linter.EnvLinter.lintCore", boxed)]
+    #[lean_obj::lean_export("Lean.Linter.EnvLinter.lintCore", boxed, slot)]
     pub fn lint_core(
         m: &mut CoreM<'_>,
         decls: &LArray<Name>,
@@ -780,7 +780,7 @@ pub mod entries {
         super::grouped_by_filename(m, results, use_error_format)
     }
     /// `formatLinterResults results decls groupByFilename whereDesc numLinters useErrorFormat`.
-    #[lean_obj::lean_export("Lean.Linter.EnvLinter.formatLinterResults", boxed)]
+    #[lean_obj::lean_export("Lean.Linter.EnvLinter.formatLinterResults", boxed, slot)]
     pub fn format_linter_results(
         m: &mut CoreM<'_>,
         results: LArray<Prod<NamedEnvLinter, super::HashMapOf<MessageData>>>,
@@ -831,7 +831,7 @@ pub mod entries {
         Ok(LArray::from_vec(super::get_all_decls(m)))
     }
     /// `getDeclsInPackage`.
-    #[lean_obj::lean_export("Lean.Linter.EnvLinter.getDeclsInPackage", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed)]
+    #[lean_obj::lean_export("Lean.Linter.EnvLinter.getDeclsInPackage", boxed, red_arg(x0 borrowed, x2 borrowed, void), red_arg_boxed, slot)]
     pub fn get_decls_in_package(m: &mut CoreM<'_>, pkg: &Name) -> Result<LArray<Name>, Exception> {
         Ok(LArray::from_vec(super::get_decls_in_package(m, pkg)))
     }

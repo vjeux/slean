@@ -1640,6 +1640,7 @@ pub(crate) fn args_from_block(
         via: base.via.clone(),
         ir: base.ir,
         pending: base.pending.clone(),
+        slot: base.slot,
         ..Default::default()
     };
     if sk.symbol != lean_abi::mangle(&a.lean) {
@@ -2296,6 +2297,8 @@ struct ImportSite {
     line: usize,
     symbol: String,
     passed: Result<Vec<lean_abi::import::Passed>, usize>,
+    /// Marked `#[slot]`: it calls its symbol's slot entry when the symbol has one (spec 016 FR8).
+    slot: bool,
 }
 
 fn is_import_macro(path: &syn::Path) -> bool {
@@ -2333,6 +2336,7 @@ fn import_sites_of(
                     line,
                     symbol: item.symbol.value(),
                     passed,
+                    slot: item.attrs.iter().any(|a| a.path().is_ident("slot")),
                 });
             }
         }
@@ -2379,20 +2383,8 @@ fn walk_imports(
     }
 }
 
-/// spec 016: every `lean_obj::import!` item of the workspace checked against its callee's
-/// IR: the C arguments it passes (a parameter `T` owned, `&T` borrowed, a scalar, `_` erased, a
-/// handle's slots borrowed unless listed `owned`) against the declaration's parameters (a void
-/// one is no C argument): their number, and each one's ownership, so that no import borrows what
-/// its callee consumes (a double free) or hands over what it only borrows (a leak). A `pap`'s
-/// callee takes `arity` owned objects. Returns how many items were checked (an item whose symbol
-/// no Lean module of `env` declares, a runtime C function, is not) and the mismatches.
-pub(crate) fn check_imports(
-    root: &Path,
-    env: &slean_ir::fileenv::FileEnv,
-    search: &[PathBuf],
-) -> Result<(usize, Vec<String>), String> {
-    use slean_ir::interp::Env as _;
-    use slean_ir::types::IrType;
+/// Every `import!` item of the workspace's crates, and the files that do not parse.
+fn import_sites(root: &Path) -> Result<(Vec<ImportSite>, Vec<String>), String> {
     let mut sites = Vec::new();
     let mut errors = Vec::new();
     let mut crates: Vec<PathBuf> = crate::util::read_crate_dirs(&root)
@@ -2415,6 +2407,79 @@ pub(crate) fn check_imports(
             }
         }
     }
+    Ok((sites, errors))
+}
+
+/// spec 016 FR8: each `#[slot]` import of a symbol a `#[lean_export]` defines names one with a
+/// slot entry (`slot`): without it the import would take the C entry, silently.
+pub(crate) fn check_slots(root: &Path) -> Result<Vec<String>, String> {
+    let (sites, _) = import_sites(root)?;
+    slot_errors(root, &sites)
+}
+
+fn slot_errors(root: &Path, sites: &[ImportSite]) -> Result<Vec<String>, String> {
+    let wanted: std::collections::BTreeMap<&str, &ImportSite> = sites
+        .iter()
+        .filter(|s| s.slot)
+        .map(|s| (s.symbol.as_str(), s))
+        .collect();
+    let mut exports: Vec<(String, bool, PathBuf, usize)> = Vec::new();
+    let mut crates: Vec<PathBuf> = crate::util::read_crate_dirs(&root)
+        .map_err(|e| e.to_string())?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|d| d.join("src").is_dir())
+        .collect();
+    crates.sort();
+    for c in crates {
+        let Ok(src) = scan(&c) else { continue };
+        for f in src.exports() {
+            let a = f.args();
+            if a.pending.is_none() {
+                let line = f.attr.as_ref().map_or(f.line, |((l, _), _)| *l);
+                exports.push((a.symbol(), a.slot, f.file.clone(), line));
+            }
+        }
+    }
+    Ok(slot_mismatches(&wanted, &exports))
+}
+
+/// The `#[slot]` imports (`wanted`: symbol, site) whose symbol's `#[lean_export]` (`exports`:
+/// symbol, has a slot, file, line) has no slot entry.
+fn slot_mismatches(
+    wanted: &std::collections::BTreeMap<&str, &ImportSite>,
+    exports: &[(String, bool, PathBuf, usize)],
+) -> Vec<String> {
+    exports
+        .iter()
+        .filter(|(sym, slot, ..)| !slot && wanted.contains_key(sym.as_str()))
+        .map(|(sym, _, file, line)| {
+            let i = wanted[sym.as_str()];
+            format!(
+                "{}:{}: the #[slot] import of {sym} calls the C entry: its #[lean_export] at {}:{line} has no `slot` (spec 016 FR8)",
+                i.file.display(),
+                i.line,
+                file.display()
+            )
+        })
+        .collect()
+}
+
+/// spec 016: every `lean_obj::import!` item of the workspace checked against its callee's
+/// IR: the C arguments it passes (a parameter `T` owned, `&T` borrowed, a scalar, `_` erased, a
+/// handle's slots borrowed unless listed `owned`) against the declaration's parameters (a void
+/// one is no C argument): their number, and each one's ownership, so that no import borrows what
+/// its callee consumes (a double free) or hands over what it only borrows (a leak). A `pap`'s
+/// callee takes `arity` owned objects. Returns how many items were checked (an item whose symbol
+/// no Lean module of `env` declares, a runtime C function, is not) and the mismatches.
+pub(crate) fn check_imports(
+    root: &Path,
+    env: &slean_ir::fileenv::FileEnv,
+    search: &[PathBuf],
+) -> Result<(usize, Vec<String>), String> {
+    use slean_ir::interp::Env as _;
+    use slean_ir::types::IrType;
+    let (sites, mut errors) = import_sites(root)?;
     let needed: std::collections::HashSet<&str> = sites.iter().map(|s| s.symbol.as_str()).collect();
     let mut params: HashMap<String, Vec<(IrType, bool)>> = HashMap::new();
     for m in env.module_infos()? {
@@ -2528,6 +2593,37 @@ pub fn verify_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 016 FR8: a `#[slot]` import of a symbol whose `#[lean_export]` has no `slot` is an
+    /// error naming both sites; one whose export has it, or whose symbol no export defines (a
+    /// runtime C function, an `export!` block's port), is not.
+    #[test]
+    fn a_slot_import_needs_an_export_with_a_slot() {
+        let site = |sym: &str| ImportSite {
+            file: PathBuf::from("a.rs"),
+            line: 3,
+            symbol: sym.into(),
+            passed: Ok(Vec::new()),
+            slot: true,
+        };
+        let (f, g, h) = (site("l_f"), site("l_g"), site("lean_c_fn"));
+        let wanted: std::collections::BTreeMap<&str, &ImportSite> =
+            [("l_f", &f), ("l_g", &g), ("lean_c_fn", &h)]
+                .into_iter()
+                .collect();
+        let exports = vec![
+            ("l_f".to_string(), false, PathBuf::from("b.rs"), 10),
+            ("l_g".to_string(), true, PathBuf::from("b.rs"), 20),
+            ("l_unused".to_string(), false, PathBuf::from("b.rs"), 30),
+        ];
+        let errors = slot_mismatches(&wanted, &exports);
+        assert_eq!(errors.len(), 1, "{errors:?}");
+        assert!(
+            errors[0].starts_with("a.rs:3: the #[slot] import of l_f"),
+            "{errors:?}"
+        );
+        assert!(errors[0].contains("b.rs:10"), "{errors:?}");
+    }
 
     /// spec 016: a closed constant (`lean_obj::lean_const!`, lean-obj's exported macro) in its
     /// module's `lean_consts` is scanned from its expansion: the function it defines, with its

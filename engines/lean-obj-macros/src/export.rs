@@ -388,6 +388,9 @@ pub(crate) struct Port {
     /// replaces, and whether that body takes every object argument owned (an `@[export]`
     /// function). A hook has no slot.
     hook: Option<(LitStr, Ident, bool)>,
+    /// Whether the port has a slot entry (spec 016 FR8): every `export!` block's port; a
+    /// `#[lean_export]` one only with `slot`, which a `#[slot]` import of its symbol needs.
+    pub(crate) has_slot: bool,
 }
 
 fn kw(input: ParseStream, word: &str) -> syn::Result<()> {
@@ -472,6 +475,7 @@ impl Parse for Port {
             boxed,
             red_arg,
             hook: None,
+            has_slot: true,
         })
     }
 }
@@ -528,6 +532,7 @@ fn parse_hook(input: ParseStream) -> syn::Result<Port> {
         boxed,
         red_arg: None,
         hook: Some((module, original, owned)),
+        has_slot: true,
     })
 }
 
@@ -1258,7 +1263,7 @@ pub(crate) fn expand_pending_named(port: &Port, name: &Ident) -> syn::Result<Tok
 pub(crate) fn expand_port(port: &Port) -> syn::Result<(Tokens, Vec<Ident>, Option<Tokens>)> {
     let mut out = Tokens::new();
     let mut symbols = Vec::new();
-    let fields = slot(port).map(|(def, fields)| {
+    let fields = if port.has_slot { slot(port) } else { None }.map(|(def, fields)| {
         out.extend(def);
         fields
     });
