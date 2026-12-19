@@ -109,8 +109,23 @@ fn source_of(path: &str) -> Option<Source> {
             base_addr: e.base_addr,
             source: e.source,
         }),
-        None => FileId::of_path(path.as_bytes()).map(Source::File),
+        None => match IDENTITY.get() {
+            Some(identity) => identity(path),
+            None => FileId::of_path(path.as_bytes()),
+        }
+        .map(Source::File),
     }
+}
+
+/// spec 044 FR22: how [`source_of`] asks a region file's identity, when set: an import's view of
+/// its directories (slean-lean's `fs_view::file_id`), which asks the file system once per
+/// directory, not once per region file and import. Otherwise `FileId::of_path`.
+static IDENTITY: std::sync::OnceLock<fn(&str) -> Option<FileId>> = std::sync::OnceLock::new();
+
+/// spec 044 FR22: [`source_of`]'s identities come from `identity` (set once; later calls change
+/// nothing).
+pub fn set_identity(identity: fn(&str) -> Option<FileId>) {
+    let _ = IDENTITY.set(identity);
 }
 
 /// spec 011 FR32: a region a read loaded under [`Policy::DATA`], which later reads of the same
