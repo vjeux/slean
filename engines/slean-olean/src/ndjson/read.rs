@@ -671,8 +671,8 @@ fn parse_chunk<const COLD: bool>(
         chunk.lines += 1;
         let rec = match fast::fast_line(line, &mut chunk.ar) {
             Some(r) => Some(Ok(Rec::from(r))),
-            None => match fast::decl_line(line) {
-                Some(d) => Some(Ok(Rec::Decl(Box::new(d)))),
+            None => match fast::decl_line(line, &mut chunk.ar) {
+                Some(d) => Some(Ok(Rec::FastDecl(d))),
                 None if line.iter().all(|c| c.is_ascii_whitespace()) => None,
                 None => Some(parse::parse_line(line, &mut chunk.ar)),
             },
@@ -697,7 +697,7 @@ fn parse_chunk<const COLD: bool>(
 /// Keeps a record for the thread interning records in file order; for a declaration, with the
 /// expression lines before its line ([`Chunk::decl_exprs`]).
 fn push_rec(chunk: &mut Chunk, r: Rec) {
-    if matches!(r, Rec::Decl(_)) {
+    if matches!(r, Rec::Decl(_) | Rec::FastDecl(_)) {
         chunk.decl_exprs.push(chunk.seen);
     }
     chunk.recs.push(r);
@@ -963,7 +963,7 @@ fn read_fast_with(
                 // its line (consecutive ids from `n_all`, checked below).
                 let mut before = c.decl_exprs.iter();
                 for r in recs {
-                    if matches!(r, Rec::Decl(_)) {
+                    if matches!(r, Rec::Decl(_) | Rec::FastDecl(_)) {
                         let seen = n_all.saturating_add(before.next().copied().unwrap_or(u64::MAX));
                         load.dense_exprs = Some(u32::try_from(seen).unwrap_or(u32::MAX));
                     }
@@ -1401,14 +1401,18 @@ impl<'s, 'm> Load<'s, 'm> {
     }
 
     fn cval(&mut self, c: &CVal) -> Result<ConstantVal, String> {
-        let name = self.name(c.name)?;
-        if self.mdata.contains(&c.ty) {
+        self.cval_of(c.name, &c.lps, c.ty)
+    }
+
+    fn cval_of(&mut self, name: u64, lps: &[u64], ty: u64) -> Result<ConstantVal, String> {
+        let name = self.name(name)?;
+        if self.mdata.contains(&ty) {
             self.mdata_types.push(name);
         }
         Ok(ConstantVal {
             name,
-            level_params: self.names(&c.lps)?,
-            ty: self.expr(c.ty)?,
+            level_params: self.names(lps)?,
+            ty: self.expr(ty)?,
         })
     }
 
@@ -1460,6 +1464,21 @@ impl<'s, 'm> Load<'s, 'm> {
             Rec::Decl(d) => {
                 let d = self.decl(*d)?;
                 self.decls.push(d);
+            }
+            Rec::FastDecl(f) => {
+                let cval = self.cval_of(f.name, ar.nums(f.lps), f.ty)?;
+                let value = self.expr(f.value)?;
+                let all = self.names(ar.nums(f.all))?;
+                self.decls.push(ExportDecl::Constant(match f.def {
+                    Some((hints, safety)) => ConstantInfo::Defn(DefinitionVal {
+                        cval,
+                        value,
+                        hints: hints_of(hints),
+                        safety: safety_of(safety),
+                        all,
+                    }),
+                    None => ConstantInfo::Thm(TheoremVal { cval, value, all }),
+                }));
             }
             Rec::Meta(m) => {
                 if self.meta.is_some() {

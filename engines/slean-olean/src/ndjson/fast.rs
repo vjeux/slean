@@ -6,7 +6,7 @@
 
 #![forbid(unsafe_code)]
 
-use crate::ndjson::parse::{Arenas, CVal, Comp, DRec, ERec, FastRec, LRec, NumSpan, Span};
+use crate::ndjson::parse::{Arenas, Comp, ERec, FastDecl, FastRec, LRec, NumSpan, Span};
 use crate::ndjson::{BinderInfo, DefinitionSafety, ReducibilityHints};
 
 struct C<'a> {
@@ -161,20 +161,23 @@ pub fn fast_line(line: &[u8], ar: &mut Arenas) -> Option<FastRec> {
 }
 
 impl C<'_> {
-    /// The ids of a list whose `[` is read, up to and with its `]`.
+    /// The ids of a list whose `[` is read, up to and with its `]`, pushed to `ar`.
     #[inline(always)]
-    fn ids(&mut self) -> Option<Vec<u64>> {
-        if self.lit(b"]").is_some() {
-            return Some(Vec::new());
-        }
-        let mut v = Vec::with_capacity(4);
-        loop {
-            v.push(self.num()?);
-            if self.lit(b",").is_none() {
-                self.lit(b"]")?;
-                return Some(v);
+    fn ids(&mut self, ar: &mut Arenas) -> Option<NumSpan> {
+        let start = ar.nums.len() as u32;
+        if self.lit(b"]").is_none() {
+            loop {
+                ar.nums.push(self.num()?);
+                if self.lit(b",").is_none() {
+                    self.lit(b"]")?;
+                    break;
+                }
             }
         }
+        Some(NumSpan {
+            start,
+            len: ar.nums.len() as u32 - start,
+        })
     }
 }
 
@@ -182,7 +185,18 @@ impl C<'_> {
 /// of Mathlib's 722 K declarations) in the layout lean4export writes, read without the general
 /// parser's keys and values in between: the record [`crate::ndjson::parse::parse_line`] gives,
 /// or `None` for any other line, which that parser then reads.
-pub fn decl_line(line: &[u8]) -> Option<DRec> {
+pub fn decl_line(line: &[u8], ar: &mut Arenas) -> Option<FastDecl> {
+    let start = ar.nums.len();
+    let d = decl_fields(line, ar);
+    if d.is_none() {
+        ar.nums.truncate(start);
+    }
+    d
+}
+
+/// [`decl_line`], its lists pushed to `ar` (the caller drops them if it gives `None`).
+#[inline(always)]
+fn decl_fields(line: &[u8], ar: &mut Arenas) -> Option<FastDecl> {
     let mut c = C {
         s: line,
         i: 0,
@@ -198,7 +212,7 @@ pub fn decl_line(line: &[u8]) -> Option<DRec> {
     } else {
         c.lit(b"{\"def\":{\"all\":[")?;
     }
-    let all = c.ids()?;
+    let all = c.ids(ar)?;
     let hints = if thm {
         None
     } else {
@@ -216,7 +230,7 @@ pub fn decl_line(line: &[u8]) -> Option<DRec> {
         })
     };
     c.lit(b",\"levelParams\":[")?;
-    let lps = c.ids()?;
+    let lps = c.ids(ar)?;
     c.lit(b",\"name\":")?;
     let name = c.num()?;
     let safety = if thm {
@@ -238,16 +252,13 @@ pub fn decl_line(line: &[u8]) -> Option<DRec> {
     let value = c.num()?;
     c.lit(b"}}")?;
     c.done()?;
-    let cval = CVal { name, lps, ty };
-    Some(match (hints, safety) {
-        (Some(hints), Some(safety)) => DRec::Def {
-            cval,
-            value,
-            hints,
-            safety,
-            all,
-        },
-        _ => DRec::Thm { cval, value, all },
+    Some(FastDecl {
+        name,
+        lps,
+        ty,
+        value,
+        all,
+        def: hints.zip(safety),
     })
 }
 
@@ -702,7 +713,10 @@ mod tests {
             let mut a = parse::Arenas::default();
             let mut b = parse::Arenas::default();
             let general = parse::parse_line(line.as_bytes(), &mut a).expect(line);
-            assert!(fast::decl_line(line.as_bytes()).is_none(), "{line}");
+            assert!(
+                fast::decl_line(line.as_bytes(), &mut parse::Arenas::default()).is_none(),
+                "{line}"
+            );
             match fast::fast_line(line.as_bytes(), &mut b) {
                 Some(r) => {
                     assert!(fast, "the fast path should decline {line}");
@@ -937,13 +951,14 @@ mod decl_tests {
             ),
         ];
         for &(line, fast) in lines {
-            match fast::decl_line(line.as_bytes()) {
+            let mut ar = parse::Arenas::default();
+            match fast::decl_line(line.as_bytes(), &mut ar) {
                 Some(d) => {
                     assert!(fast, "the fast path should decline {line}");
                     let mut a = parse::Arenas::default();
                     let general = parse::parse_line(line.as_bytes(), &mut a).expect(line);
                     assert_eq!(
-                        format!("{:?}", parse::Rec::Decl(Box::new(d))),
+                        format!("{:?}", parse::Rec::Decl(Box::new(d.drec(&ar)))),
                         format!("{general:?}"),
                         "{line}"
                     );
