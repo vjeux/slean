@@ -421,6 +421,11 @@ const TRIM_CACHE: usize = 1 << 13;
 /// The longest run of environment nodes over a frame: a longer one becomes a frame.
 const ENV_RUN: usize = 8;
 
+/// The most binders before a recursor's major premise, or rules, that a step of a recursion
+/// reads off the recursor itself; past them, what it reads is kept for the session
+/// ([`Vk::major_induct`], [`Vk::rule_index`]).
+const RECURSOR_SCAN: u32 = 16;
+
 /// The hash a value is indexed by: an application's spine hash (kept in its `d`), or its
 /// fields' hash.
 #[inline(always)]
@@ -643,6 +648,12 @@ pub(crate) struct Vk<
     closed: closed::ClosedValues,
     closed_noted: Vec<closed::Noted>,
     rules: FxHashMap<(NameId, u32, LevelsId), V>,
+    /// The inductive type of the major premise of a recursor of more than [`RECURSOR_SCAN`]
+    /// binders before it, by the recursor's name ([`Vk::major_induct`]).
+    rec_majors: FxHashMap<NameId, Option<NameId>>,
+    /// The position of a constructor's rule among those of a recursor of more than
+    /// [`RECURSOR_SCAN`] rules ([`Vk::rule_index`]).
+    rec_rules: FxHashMap<(NameId, NameId), Option<u32>>,
     /// Rules derived for hot definitions ([`derive`]).
     derived: derive::Derived,
     sub_level: FxHashMap<(u32, LevelId), LevelId>,
@@ -1020,6 +1031,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             const_ty: FxHashMap::default(),
             delta: FxHashMap::default(),
             rules: FxHashMap::default(),
+            rec_majors: FxHashMap::default(),
+            rec_rules: FxHashMap::default(),
             derived: Default::default(),
             sub_level: FxHashMap::default(),
             sub_levels: FxHashMap::default(),
@@ -1189,6 +1202,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         self.delta.clear();
         self.closed_noted.clear();
         self.rules.clear();
+        self.rec_majors.clear();
+        self.rec_rules.clear();
         self.derived.clear();
         if !keep_levels {
             self.sub_level.clear();
@@ -1263,6 +1278,8 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         map(&mut self.pi_typed_ty, entries);
         map(&mut self.delta, entries);
         map(&mut self.rules, entries);
+        map(&mut self.rec_majors, entries);
+        map(&mut self.rec_rules, entries);
         map(&mut self.loaded, entries);
         map(&mut self.support_local, entries);
         map(&mut self.wide_index, entries);
@@ -1363,7 +1380,9 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             + map(&self.pi_typed_ty)
             + map(&self.const_ty)
             + map(&self.delta)
-            + map(&self.rules);
+            + map(&self.rules)
+            + map(&self.rec_majors)
+            + map(&self.rec_rules);
         [values, envs, overlay, caches]
     }
 
@@ -1423,6 +1442,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             ("const-type", map(&self.const_ty)),
             ("delta", map(&self.delta)),
             ("rules", map(&self.rules)),
+            ("recursors", map(&self.rec_majors) + map(&self.rec_rules)),
         ];
         all.sort_by_key(|&(_, b)| std::cmp::Reverse(b));
         all[..3]
@@ -2204,6 +2224,45 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
             Ok(id) => EnvId(id),
             Err(slot) => self.push_new(env, v, h32, slot),
         }
+    }
+
+    /// `env` with `vals` pushed in order, the last one in slot 0: the environment [`Vk::push`]
+    /// of each one after the other makes, without the frames it makes on the way. A run of nodes
+    /// past [`ENV_RUN`] becomes a frame of every value ([`Vk::push_new`]), so binding the 352
+    /// lambdas of the `casesOn` of a type of 350 constructors one by one copied its environment
+    /// 39 times, each time longer; here the values up to the last such frame go into it at once,
+    /// the frame `push` made last (frames are hash-consed by their values), and the others are
+    /// pushed onto it as `push` pushed them.
+    pub(super) fn push_all(&mut self, env: EnvId, vals: &[V]) -> EnvId {
+        let t = self.envs[env.0 as usize];
+        let depth = if t.frame || t.len == 0 {
+            0
+        } else {
+            usize::from(t.depth)
+        };
+        // `push` makes a frame at the push that would make a run of `ENV_RUN + 1` nodes.
+        let run = ENV_RUN + 1;
+        let first = run - depth;
+        let framed = if vals.len() < first {
+            0
+        } else {
+            first + run * ((vals.len() - first) / run)
+        };
+        let mut e = env;
+        if framed > 0 {
+            let start = self.frame_vals.len();
+            self.frame_vals.extend(vals[..framed].iter().rev());
+            let mut c = (env, 0);
+            while let Some((v, next)) = self.env_next(c) {
+                self.frame_vals.push(v);
+                c = next;
+            }
+            e = self.frame_at(start);
+        }
+        for &v in &vals[framed..] {
+            e = self.push(e, v);
+        }
+        e
     }
 
     #[inline(never)]
@@ -3027,6 +3086,33 @@ mod buffers_tests {
         assert_eq!(t0, t1, "slot 5 is not read");
         assert_ne!(t0, t2, "slot 69 is read");
         assert_ne!(t0, envs[0], "a trimmed environment");
+    }
+
+    /// spec 014 FR44: binding many values at once ([`Vk::push_all`], a closure applied to many
+    /// arguments) makes the environment that pushing them one by one makes: onto the empty
+    /// environment, onto frames and onto runs of every depth, for counts on both sides of each
+    /// frame the pushes make.
+    #[test]
+    fn binding_many_values_makes_the_environment_their_pushes_make() {
+        let store = slean_term::Store::new().freeze();
+        let env = crate::build_env(&store, &[]).expect("an empty environment");
+        let mut w: Vk<'_> = Vk::new(&store, &env);
+        let vals: Vec<V> = (0..40).map(|i| w.mk_nat_small(i)).collect();
+        let mut bases = vec![EnvId::EMPTY];
+        for &v in &vals[..20] {
+            let last = *bases.last().expect("a base");
+            bases.push(w.push(last, v));
+        }
+        for base in bases {
+            for n in 0..vals.len() {
+                let at_once = w.push_all(base, &vals[..n]);
+                let mut one_by_one = base;
+                for &v in &vals[..n] {
+                    one_by_one = w.push(one_by_one, v);
+                }
+                assert_eq!(at_once, one_by_one, "{n} values onto {base:?}");
+            }
+        }
     }
 
     /// spec 014 FR24: a closure's frame past 63 slots holds the values of the slots its term

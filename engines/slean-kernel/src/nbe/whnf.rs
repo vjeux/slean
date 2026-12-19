@@ -9,8 +9,8 @@ use num_traits::{One, ToPrimitive, Zero};
 use slean_term::decl::*;
 use slean_term::*;
 
-use super::Vk;
 use super::value::*;
+use super::{RECURSOR_SCAN, Vk};
 use crate::error::R;
 
 use crate::limits::{nat_bytes, nat_max_size};
@@ -440,9 +440,24 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         Ok(Some(self.apply(args[arg_pos], &rest)?))
     }
 
-    /// The inductive type of a recursor's major premise, read from its type.
-    pub(super) fn major_induct(&self, r: &RecursorVal) -> Option<NameId> {
+    /// The inductive type of a recursor's major premise, read from its type: once a session for
+    /// a recursor of many binders before it (one per minor premise: the `casesOn` of a type of
+    /// 350 constructors walked 352 binders at each step of a recursion on it).
+    pub(super) fn major_induct(&mut self, r: &RecursorVal) -> Option<NameId> {
         let n = r.num_params + r.num_motives + r.num_minors + r.num_indices;
+        if n <= RECURSOR_SCAN {
+            return self.major_induct_of_type(r, n);
+        }
+        if let Some(&m) = self.rec_majors.get(&r.cval.name) {
+            return m;
+        }
+        let m = self.major_induct_of_type(r, n);
+        self.rec_majors.insert(r.cval.name, m);
+        m
+    }
+
+    /// [`Vk::major_induct`], from the recursor's type past its `n` binders before the major.
+    fn major_induct_of_type(&self, r: &RecursorVal, n: u32) -> Option<NameId> {
         let mut t = r.cval.ty;
         for _ in 0..n {
             match self.ex(t).view() {
@@ -523,7 +538,7 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
                 (ctor, k)
             }
         };
-        let Some(ri) = r.rules.iter().position(|x| x.ctor == ctor) else {
+        let Some(ri) = self.rule_index(r, ctor) else {
             return Ok(None);
         };
         let rule = &r.rules[ri];
@@ -553,6 +568,21 @@ impl<'a, const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader>
         }
         all.extend_from_slice(&args[major_idx + 1..]);
         Ok(Some(self.apply(rhs, &all)?))
+    }
+
+    /// The position of `ctor`'s rule among `r`'s: once a session for a recursor of many rules
+    /// (a step of a recursion on a type of 350 constructors compared 175 of them on average).
+    fn rule_index(&mut self, r: &RecursorVal, ctor: NameId) -> Option<usize> {
+        if r.rules.len() <= RECURSOR_SCAN as usize {
+            return r.rules.iter().position(|x| x.ctor == ctor);
+        }
+        if let Some(&i) = self.rec_rules.get(&(r.cval.name, ctor)) {
+            return i.map(|i| i as usize);
+        }
+        let i = r.rules.iter().position(|x| x.ctor == ctor);
+        self.rec_rules
+            .insert((r.cval.name, ctor), i.map(|i| i as u32));
+        i
     }
 
     /// `to_cnstr_when_K`: for a K-like recursor, the major premise becomes the nullary

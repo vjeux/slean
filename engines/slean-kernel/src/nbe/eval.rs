@@ -218,17 +218,18 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
                 Tag::Lam => {
                     // Bind the lambdas of the closure's term at once and evaluate only the
                     // innermost body.
-                    let (sub, mut env) = (Sub(n.c), EnvId(n.b));
+                    let (sub, env) = (Sub(n.c), EnvId(n.b));
                     let mut body = ExprId(n.a);
+                    let from = i;
                     loop {
                         let b = self.ex(body);
                         if b.kind() != ExprKind::Lam || i >= args.len() {
                             break;
                         }
-                        env = self.push(env, args[i]);
                         i += 1;
                         body = b.binder_body();
                     }
+                    let env = self.push_all(env, &args[from..i]);
                     // Beta reduction is where a runaway evaluation spends itself.
                     self.count_step()?;
                     f = self.eval(body, env, sub)?;
