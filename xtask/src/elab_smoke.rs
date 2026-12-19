@@ -1,6 +1,7 @@
 //! `cargo xtask elab-smoke` (spec 004 DEC-12): a fifteen-second check of the elaborator before a
-//! push of elaborator or meta-arena changes. Two stdlib modules elaborated from their sources
-//! (binder inference, `isDefEq`, `elabApp`; stdlib `simp`) and five of Lean's tests (native
+//! push of elaborator or meta-arena changes. Four stdlib modules elaborated from their sources
+//! (binder inference, `isDefEq`, `elabApp`; stdlib `simp`; `Init.Classical`, the array lemmas) and
+//! five of Lean's tests (native
 //! `isDefEq` write-back, `binop%`, a type class loop that must end), in parallel, each within 15
 //! seconds, with the toolchain the workspace built. `cargo xtask pre-push` runs it when the
 //! commits it checks touch those crates' sources, a toolchain built from them is there, and the
@@ -12,8 +13,9 @@ use std::time::Duration;
 
 pub const USAGE: &str = "  elab-smoke [--lean BIN]
       spec 004 DEC-12: the elaborator's fifteen-second smoke check, with BIN (default
-      target/slean-toolchain/bin/lean): stdlib's Std/Data/Internal/List/Associative.lean and
-      Init/Data/Slice/InternalLemmas.lean elaborated from their sources (`--root=stdlib/src`),
+      target/slean-toolchain/bin/lean): stdlib's Std/Data/Internal/List/Associative.lean,
+      Init/Data/Slice/InternalLemmas.lean, Init/Classical.lean and Init/Data/Array/Lemmas.lean
+      elaborated from their sources (`--root=stdlib/src`),
       and Lean's tests/elab grind_11545, grind_t1, hmul2 and newfrontend5 (from target/lean4,
       those present) succeed, and tests/elab_fail/tcloop ends, each within 15 s, all at once.
       pre-push runs it (not with --check-only) when the commits touch ports/slean-meta-arena
@@ -63,6 +65,8 @@ fn checks(root: &Path, scratch: &Path) -> Vec<Check> {
     for m in [
         "Std/Data/Internal/List/Associative.lean",
         "Init/Data/Slice/InternalLemmas.lean",
+        "Init/Classical.lean",
+        "Init/Data/Array/Lemmas.lean",
     ] {
         let file = src.join(m);
         if file.is_file() {

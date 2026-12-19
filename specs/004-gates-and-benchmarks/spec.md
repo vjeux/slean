@@ -151,5 +151,6 @@ vjeux, Dec 19, 2026: "Add the small check" (after Stage 4c commits landed withou
 1. **15-second local smoke check before `cargo xtask submit`** (wired into `xtask/src/prepush.rs` when not `--check-only` and a built toolchain exists, and run manually otherwise):
    - `lean --root=stdlib/src stdlib/src/Std/Data/Internal/List/Associative.lean` (~6 s, catches binder-inference / `isDefEq` / `elabApp` breaks);
    - `lean --root=stdlib/src stdlib/src/Init/Data/Slice/InternalLemmas.lean` (~1 s, catches stdlib `simp` breaks);
+   - `lean --root=stdlib/src stdlib/src/Init/Classical.lean` (~0.5 s) and `lean --root=stdlib/src stdlib/src/Init/Data/Array/Lemmas.lean` (~2 s) (Dec 19: with `InternalLemmas`, the three stdlib breaks of that morning);
    - `tests/elab/grind_11545.lean`, `tests/elab/grind_t1.lean`, `tests/elab/hmul2.lean`, `tests/elab/newfrontend5.lean`, plus `tests/elab_fail/tcloop.lean` with a 15 s timeout (catches native `isDefEq` write-back, `binop%`, and TC-loop hangs).
 2. **Shadow verification for new native hot paths:** any new native engine hook (`elabTerm`, `simp`, `rw`, `grind`, `isDefEq`, `SynthInstance`) MUST verify 0 shadow diffs against the `Obj` reference on a small Mathlib/stdlib sample before enabling by default on `main`. Dec 19, 2026.
