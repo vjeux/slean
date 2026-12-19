@@ -290,6 +290,7 @@ unsafe fn free_task_imp(imp: *mut lean_task_imp) {
 
 unsafe fn free_task(t: *mut lean_task_object) {
     crate::task_context::finished(t as usize);
+    crate::session::task_finished(t as usize);
     // SAFETY: T3, T4: the task's last owner frees it once, with the imp it still has.
     unsafe {
         let imp = (*t).m_imp.load(Ordering::Relaxed);
@@ -477,7 +478,7 @@ impl TaskManager {
         if self.shutting_down.load(Ordering::Relaxed) {
             return;
         }
-        let h = crate::init::spawn_lean_thread(None, move || self.worker_main())
+        let h = crate::init::spawn_lean_thread_in(None, None, move || self.worker_main())
             .expect("failed to create thread");
         // SAFETY: T1: called with the lock held.
         unsafe { self.st() }.std_workers.push(h);
@@ -485,6 +486,9 @@ impl TaskManager {
 
     fn worker_main(&'static self) {
         let _guard = crate::stack_overflow::StackGuard::new();
+        // spec 044 (prototype): the epoch at which this worker started; it retires when idle in a
+        // later one ([`retire_idle_workers`])
+        let retire_epoch = RETIRE_EPOCH.load(Ordering::Acquire);
         let mut lock = Lock::new(&self.mutex);
         let park = std::sync::Arc::new(Park {
             cv: Condvar::new(),
@@ -523,6 +527,12 @@ impl TaskManager {
                 let st = self.st();
                 if st.queues_size == 0 {
                     if self.shutting_down.load(Ordering::Relaxed) {
+                        break;
+                    }
+                    if RETIRE_EPOCH.load(Ordering::Acquire) != retire_epoch {
+                        // retired: its handle goes (a later worker takes its place on demand)
+                        let me = std::thread::current().id();
+                        st.std_workers.retain(|h| h.thread().id() != me);
                         break;
                     }
                     if let Some(after) = collect_in {
@@ -570,7 +580,7 @@ impl TaskManager {
         unsafe {
             self.st().num_dedicated_workers += 1;
             let tp = TaskPtr(t);
-            crate::init::spawn_lean_thread(None, move || {
+            crate::init::spawn_lean_thread_in(None, None, move || {
                 let tp = tp;
                 let _guard = crate::stack_overflow::StackGuard::new();
                 let mut lock = Lock::new(&self.mutex);
@@ -603,7 +613,10 @@ impl TaskManager {
             (*imp).m_closure = null_mut();
             lock.unlock();
             let ctx = crate::task_context::enter(t as usize);
+            // spec 044 FR4: the task runs in the session it was created in
+            let session = crate::session::task_enter(t as usize);
             let v = lean_apply_1(c, lean_box(0));
+            drop(session);
             crate::task_context::exit(ctx);
             // If deactivation was delayed by `m_keep_alive`, deactivate after the final execution.
             if !v.is_null() && (*imp).m_keep_alive != 0 {
@@ -646,6 +659,7 @@ impl TaskManager {
             // value's store, so no locked reader sees the cleared `m_imp` without the value.
             let imp = (*t).m_imp.swap(null_mut(), Ordering::Relaxed);
             crate::task_context::finished(t as usize);
+            crate::session::task_finished(t as usize);
             (*t).m_value.store(v, Ordering::Release);
             // After the value: a `sync` dependent runs right here and reads it.
             self.handle_finished(lock, imp);
@@ -1070,6 +1084,7 @@ unsafe fn alloc_task(c: lean_obj_arg, prio: u32, keep_alive: bool) -> *mut lean_
             lean_inc_ref(o);
         }
         crate::task_context::created(t as usize);
+        crate::session::task_created(t as usize);
         t
     }
 }
@@ -1554,6 +1569,23 @@ static IDLE_HOOKS: std::sync::Mutex<Vec<fn()>> = std::sync::Mutex::new(Vec::new(
 
 /// Registers `f` to run on each task manager worker as it goes idle (see [`IDLE_HOOKS`]); a
 /// function registered twice runs once.
+/// spec 044 (prototype, sessions one at a time): bumped by [`retire_idle_workers`].
+static RETIRE_EPOCH: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+
+/// spec 044 (prototype, sessions one at a time): every standard worker ends once idle, and later
+/// tasks get new ones: a session's tasks then run on threads that ran no other session's (what a
+/// thread keeps for itself, its caches, is the session's, as a forked child's threads were).
+pub fn retire_idle_workers() {
+    RETIRE_EPOCH.fetch_add(1, Ordering::AcqRel);
+    if let Some(tm) = tm() {
+        let mut lock = Lock::new(&tm.mutex);
+        for p in std::mem::take(&mut tm.locked(&mut lock).idle_stack) {
+            p.woken.store(true, Ordering::Relaxed);
+            p.cv.notify_one();
+        }
+    }
+}
+
 pub fn on_worker_idle(f: fn()) {
     let mut hooks = IDLE_HOOKS.lock().unwrap_or_else(|e| e.into_inner());
     if !hooks.iter().any(|g| std::ptr::fn_addr_eq(*g, f)) {

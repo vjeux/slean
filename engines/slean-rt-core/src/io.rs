@@ -511,6 +511,15 @@ unsafe extern "C-unwind" fn io_handle_finalizer(h: *mut c_void) {
 
 unsafe extern "C-unwind" fn io_handle_foreach(_: *mut c_void, _: b_lean_obj_arg) {}
 
+/// spec 044 FR7: an `IO.FS.Stream` over the C stream `f`, which its handle closes when freed.
+///
+/// # Safety
+/// `f` is an open C stream that nothing else closes.
+pub(crate) unsafe fn stream_of_file(f: *mut libc::FILE) -> lean_obj_res {
+    // SAFETY: the handle takes `f` (the caller's contract), the stream the handle.
+    unsafe { lean_stream_of_handle(io_wrap_handle(f)) }
+}
+
 pub(crate) unsafe fn io_wrap_handle(f: *mut libc::FILE) -> lean_obj_res {
     // SAFETY: IO1, IO2: a fresh handle of the registered class taking ownership of the stream.
     unsafe { lean_alloc_external(IO_HANDLE_CLASS, f as *mut c_void) }
@@ -536,14 +545,20 @@ fn get_stream(i: usize) -> lean_obj_res {
     // result is null); a thread's own stream (set by `get_set_stream`) is kept alive by the
     // reference its slot owns; the caller gets a new one.
     unsafe {
-        let o = CUR_STREAMS
-            .with(|c| c.borrow()[i])
-            .map(|p| p as *mut lean_object)
-            .unwrap_or(match i {
-                0 => STREAM_STDIN,
-                1 => STREAM_STDOUT,
-                _ => STREAM_STDERR,
-            });
+        if let Some(p) = CUR_STREAMS.with(|c| c.borrow()[i]) {
+            let o = p as *mut lean_object;
+            lean_inc(o);
+            return o;
+        }
+        // spec 044 FR7: a session's own streams
+        if let Some(o) = crate::session::current().and_then(|s| s.stream(i)) {
+            return o;
+        }
+        let o = match i {
+            0 => STREAM_STDIN,
+            1 => STREAM_STDOUT,
+            _ => STREAM_STDERR,
+        };
         if !o.is_null() {
             lean_inc(o);
         }
@@ -1258,6 +1273,8 @@ pub fn process_exit(code: i32) -> ! {
 }
 
 fn exit_impl(code: i32, run_hooks: bool, flush: bool) -> ! {
+    // spec 044 FR10: in a session, the exit ends the session only
+    crate::session::exit_if_bound(code);
     if run_hooks {
         let hooks = std::mem::take(&mut *EXIT_HOOKS.lock().unwrap_or_else(|e| e.into_inner()));
         for f in hooks.into_iter().rev() {

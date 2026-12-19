@@ -62,6 +62,8 @@ pub mod external;
 pub mod ffi;
 pub mod graph;
 pub mod init_snapshot;
+/// spec 044: sessions (slean-rt-core's).
+pub use slean_rt::session;
 pub mod lean_export;
 pub mod lean_h;
 pub mod lean_main;

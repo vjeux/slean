@@ -1294,10 +1294,24 @@ once_cold! {
 pub unsafe extern "C-unwind" fn lean_st_mk_ref(a: lean_obj_arg) -> lean_obj_res {
     // SAFETY: O1, O2: a fresh 16-byte ref cell (header and value), which takes the owned `a`.
     unsafe {
+        let o = new_ref_cell(a);
+        crate::init_snapshot::note_create(o);
+        crate::session::note_created(o);
+        o
+    }
+}
+
+/// A fresh reference cell holding the owned `a`, noted nowhere (`lean_st_mk_ref` notes its cells;
+/// a session's own cells are not the process's, spec 044 FR3).
+///
+/// # Safety
+/// `a` is an owned object (or a scalar), whose reference the cell takes.
+pub(crate) unsafe fn new_ref_cell(a: lean_obj_arg) -> lean_obj_res {
+    // SAFETY: O1, O2: a fresh 16-byte ref cell (header and value), which takes the owned `a`.
+    unsafe {
         let o = lean_alloc_small_object(16);
         lean_set_st_header(o, LeanRef as u32, 0);
         (*lean_to_ref(o)).m_value = a;
-        crate::init_snapshot::note_create(o);
         o
     }
 }
@@ -1355,6 +1369,17 @@ const MT_SPINS: u32 = 1024;
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_st_ref_get(r: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: spec 044 FR3: the cell a bound session uses for `r` (`r` itself but for a global
+    // cell), alive while the session lives, which outlasts this call.
+    unsafe { st_ref_get_in(crate::session::cell_of(r)) }
+}
+
+/// [`lean_st_ref_get`] of the cell `r` itself, a global cell's included (spec 044 FR3: a session's
+/// first use of a global cell reads its value).
+///
+/// # Safety
+/// `r` is a live reference cell.
+pub(crate) unsafe fn st_ref_get_in(r: b_lean_obj_arg) -> lean_obj_res {
     // SAFETY: O1, O3: a ref shared between threads is read by taking its value out of the slot
     // (so no other thread frees it meanwhile), counting a new reference and putting it back; a
     // scalar is read without the take: the load is the ref's value at that moment and a scalar is
@@ -1392,6 +1417,8 @@ pub unsafe extern "C-unwind" fn lean_st_ref_get(r: b_lean_obj_arg) -> lean_obj_r
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_st_ref_take(r: b_lean_obj_arg) -> lean_obj_res {
+    // SAFETY: spec 044 FR3: the cell a bound session uses for `r`, alive while the session lives.
+    let r = unsafe { crate::session::cell_of(r) };
     // SAFETY: O1, O2: the slot's reference moves to the caller, leaving the slot null (taken out
     // atomically when the ref is shared between threads).
     unsafe {
@@ -1413,6 +1440,8 @@ pub unsafe extern "C-unwind" fn lean_st_ref_put(
     r: b_lean_obj_arg,
     a: lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: spec 044 FR3: the cell a bound session uses for `r`, alive while the session lives.
+    let r = unsafe { crate::session::cell_of(r) };
     // SAFETY: O1, O2, O3: the owned `a` goes into the slot (marked multi-threaded first when the
     // ref is shared); the old value of a thread-local ref is released.
     unsafe {
@@ -1441,6 +1470,8 @@ pub unsafe extern "C-unwind" fn lean_st_ref_swap(
     r: b_lean_obj_arg,
     a: lean_obj_arg,
 ) -> lean_obj_res {
+    // SAFETY: spec 044 FR3: the cell a bound session uses for `r`, alive while the session lives.
+    let r = unsafe { crate::session::cell_of(r) };
     // SAFETY: O1, O2, O3: the owned `a` replaces the slot's value, whose reference moves to the
     // caller (atomically, waiting while another thread has the value out, when the ref is
     // shared).
