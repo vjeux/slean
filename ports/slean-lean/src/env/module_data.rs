@@ -2188,10 +2188,21 @@ fn extended_const_maps(
     {
         let idx = Nat::small(j);
         for (n, c) in d.const_names().iter().zip(d.constants().iter()) {
-            if private_map.contains(n) {
-                return declined(format_args!("{} defined twice", name_string(n)));
+            // a constant an earlier module defines too, settled as the cold import settles it
+            // (`finalizeImport`, slean-olean-abi's `resolve`): replaced by this copy when it
+            // subsumes the first (`subsumesInfo`, reading the map as it stands), kept when the
+            // first subsumes it, else the import's error, which the cold import reports (a
+            // realized `congr_simp` or `_simp_N` lemma two modules hold was 40 declines a build)
+            match private_map.get(n).cloned() {
+                Some(prev) => {
+                    if subsumes_info(&private_map, c.clone(), &prev) {
+                        private_map = private_map.insert(n.clone(), c.clone());
+                    } else if !subsumes_info(&private_map, prev, c) {
+                        return declined(format_args!("{} defined twice", name_string(n)));
+                    }
+                }
+                None => private_map = private_map.insert(n.clone(), c.clone()),
             }
-            private_map = private_map.insert(n.clone(), c.clone());
             const2mod = const2mod.insert_if_new(n.clone(), idx.clone());
         }
         for n in ir.extra_const_names().iter() {
@@ -2206,10 +2217,15 @@ fn extended_const_maps(
             .filter_map(public_module)
         {
             for (n, c) in d.const_names().iter().zip(d.constants().iter()) {
-                if public_map.contains(n) {
-                    return declined(format_args!("{} public twice", name_string(n)));
+                // (the cold import's rule, without its error: the private map has it)
+                match public_map.get(n).cloned() {
+                    Some(prev) => {
+                        if subsumes_info(&public_map, c.clone(), &prev) {
+                            public_map = public_map.insert(n.clone(), c.clone());
+                        }
+                    }
+                    None => public_map = public_map.insert(n.clone(), c.clone()),
                 }
-                public_map = public_map.insert(n.clone(), c.clone());
             }
         }
     }
