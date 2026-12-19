@@ -64,8 +64,11 @@ struct State {
     /// How many threads are blocked in `wait_any` (on `task_finished_cv`, woken at every task's
     /// end).
     any_waiters: u32,
-    /// spec 010 FR37: the idle standard workers waiting for a task, the most recently idle last.
+    /// spec 010 FR37: the idle standard workers waiting for a task, the most recently idle last
+    /// (by their parks' `rank`).
     idle_stack: Vec<std::sync::Arc<Park>>,
+    /// spec 010 FR37: the last rank a worker going idle after a task took.
+    idle_tick: u64,
     /// spec 010 FR47: the workers [`blocking`] lends now, at most `std_workers_limit`.
     lent: u32,
     /// The standard workers the manager was made with (`LEAN_NUM_THREADS`).
@@ -77,6 +80,20 @@ struct State {
 struct Park {
     cv: Condvar,
     woken: AtomicBool,
+    /// Its place on the idle stack (under the manager's lock): higher went idle after a task more
+    /// recently, 0 the coldest.
+    rank: core::sync::atomic::AtomicU64,
+}
+
+/// spec 010 FR37: where an idle worker waits on the idle stack.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Place {
+    /// On top: it has just run a task.
+    Warm,
+    /// Where it was: woken only to collect for `collect_all`.
+    Keep,
+    /// At the bottom: back from giving its memory back after an idle timeout.
+    Cold,
 }
 
 pub(crate) struct TaskManager {
@@ -442,21 +459,35 @@ impl TaskManager {
 
     /// spec 010 FR37: an idle standard worker waits on its own `park` until a task wakes it or `timeout`
     /// passes: whether it timed out without being woken. It waits on top of the idle stack when it
-    /// has just run a task (`warm`), at the bottom otherwise (back from giving its memory back after a
-    /// timeout, its heap is the coldest). Taken off the stack when it wakes for another reason.
+    /// has just run a task ([`Place::Warm`]), where it was when woken only to collect for
+    /// `collect_all` ([`Place::Keep`]), at the bottom otherwise (back from giving its memory back
+    /// after a timeout, its heap is the coldest). Taken off the stack when it wakes for another
+    /// reason.
     fn park_idle(
         &self,
         lock: &mut Lock,
         park: &std::sync::Arc<Park>,
         timeout: Option<std::time::Duration>,
-        warm: bool,
+        place: Place,
     ) -> bool {
         park.woken.store(false, Ordering::Relaxed);
-        let stack = &mut self.locked(lock).idle_stack;
-        if warm {
-            stack.push(park.clone());
-        } else {
-            stack.insert(0, park.clone());
+        let st = self.locked(lock);
+        let rank = |p: &std::sync::Arc<Park>| p.rank.load(Ordering::Relaxed);
+        match place {
+            Place::Warm => {
+                st.idle_tick += 1;
+                park.rank.store(st.idle_tick, Ordering::Relaxed);
+                st.idle_stack.push(park.clone());
+            }
+            Place::Keep => {
+                let r = rank(park);
+                let i = st.idle_stack.partition_point(|p| rank(p) <= r);
+                st.idle_stack.insert(i, park.clone());
+            }
+            Place::Cold => {
+                park.rank.store(0, Ordering::Relaxed);
+                st.idle_stack.insert(0, park.clone());
+            }
         }
         let timed_out = match timeout {
             Some(d) => lock.wait_timeout(&park.cv, d),
@@ -491,6 +522,7 @@ impl TaskManager {
         let park = std::sync::Arc::new(Park {
             cv: Condvar::new(),
             woken: AtomicBool::new(false),
+            rank: core::sync::atomic::AtomicU64::new(0),
         });
         // SAFETY: T1: the state is read and written with `lock` held (`wait` releases and takes
         // it back, and `run_task` returns with it held); each `st()` borrow ends before them.
@@ -514,8 +546,22 @@ impl TaskManager {
             let mut collect_in: Option<std::time::Duration> = None;
             // and on `collect_all`: once per request, between tasks
             let mut collect_epoch = COLLECT_EPOCH.load(Ordering::Acquire);
-            // spec 010 FR37: whether it ran a task since it last waited (it then waits on top)
+            // spec 010 FR37: whether it ran a task since it last waited (it then waits on top), or
+            // was woken only to collect for `collect_all` (it then waits where it was: the worker
+            // that ran the last request's heaviest work, whose heap takes the longest to sweep,
+            // went back last, under every other worker, and the next request's work went to
+            // another worker's heap: a language server's file worker left about 10 MiB of sparse
+            // pages behind in a different worker's heap at each document version)
             let mut ran_task = false;
+            let mut collected_for_all = false;
+            let mut place = |ran_task: &mut bool, collected_for_all: &mut bool| match (
+                core::mem::take(ran_task),
+                core::mem::take(collected_for_all),
+            ) {
+                (true, _) => Place::Warm,
+                (false, true) => Place::Keep,
+                (false, false) => Place::Cold,
+            };
             loop {
                 let epoch = COLLECT_EPOCH.load(Ordering::Acquire);
                 if epoch != collect_epoch {
@@ -527,6 +573,7 @@ impl TaskManager {
                     collected = std::time::Instant::now();
                     lock.lock();
                     collect_in = pending.then_some(purge_after);
+                    collected_for_all = true;
                     continue;
                 }
                 let st = self.st();
@@ -536,8 +583,8 @@ impl TaskManager {
                     }
                     if let Some(after) = collect_in {
                         let after = after.max(COLLECT_EVERY.saturating_sub(collected.elapsed()));
-                        let warm = core::mem::take(&mut ran_task);
-                        if self.park_idle(&mut lock, &park, Some(after), warm)
+                        let at = place(&mut ran_task, &mut collected_for_all);
+                        if self.park_idle(&mut lock, &park, Some(after), at)
                             && self.st().queues_size == 0
                         {
                             lock.unlock();
@@ -549,8 +596,8 @@ impl TaskManager {
                         }
                         continue;
                     }
-                    let warm = core::mem::take(&mut ran_task);
-                    self.park_idle(&mut lock, &park, None, warm);
+                    let at = place(&mut ran_task, &mut collected_for_all);
+                    self.park_idle(&mut lock, &park, None, at);
                     continue;
                 }
                 // Throttle when the maximum was decreased by `task_get` (not during shutdown).
@@ -958,6 +1005,7 @@ pub extern "C-unwind" fn lean_init_task_manager_using(num_workers: u32) {
             waiters: Vec::new(),
             any_waiters: 0,
             idle_stack: Vec::new(),
+            idle_tick: 0,
             lent: 0,
             std_workers_limit: num_workers,
         }),
