@@ -414,8 +414,9 @@ pub fn compile_lean_module(
         // spec 017 FR45: in native mode `lean` writes the module as its own `.slean` (all its parts),
         // in place of the `.olean` files, which are removed (`lean` reads a module's own `.slean`
         // only when its `.olean` does not exist).
+        let native = matches!(art(1), Some(_) if crate::build::native_slean::enabled());
         match art(1) {
-            Some(o) if crate::build::native_slean::enabled() => {
+            Some(o) if native => {
                 for f in crate::build::native_slean::olean_files(&o) {
                     // spec 031 FR117: a part's hash its module's pack holds (spec 017 FR60)
                     // is cleared there.
@@ -440,7 +441,9 @@ pub fn compile_lean_module(
             let opts = lean_options_to_options(sc.field(6).clone());
             bool_option(&opts, POSTPONE_COMPILE.get())
         };
-        if !postpone {
+        // spec 017 FR63 (DEC-10 slice 3): in native mode a module's build writes no C; a target
+        // that compiles C has it written on its own (`build_c_only`).
+        if !postpone && !native {
             out_arg(log, &mut args, 7, "-c")?;
         }
         out_arg(log, &mut args, 8, "-b")?;

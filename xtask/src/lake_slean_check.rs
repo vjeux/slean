@@ -44,16 +44,49 @@ fn without_durations(o: &Outcome, dir: &Path) -> (i32, String, String) {
     let cut = |s: &str| -> String {
         s.replace(&*d, "<ws>")
             .lines()
+            .filter(|l| !c_only_run(l))
             .map(|l| match l.rfind(" (") {
                 Some(i) if l.ends_with(')') && l[i + 2..l.len() - 1].ends_with('s') => {
                     l[..i].to_string()
                 }
-                _ => l.to_string(),
+                _ => without_c_arg(l),
             })
             .collect::<Vec<_>>()
             .join("\n")
     };
     (o.code, cut(&o.out), cut(&o.err))
+}
+
+/// Whether `l` is the verbose log line of a module's `lean` run for its C alone (spec 017 FR63: in
+/// native mode a module's build writes no C, which its `:c` compiles on its own).
+fn c_only_run(l: &str) -> bool {
+    l.contains("trace: .> ") && l.contains("/lean ") && l.contains(" -c ") && !l.contains(" -o ")
+}
+
+/// A verbose log line `l` without its `lean` run's `-c FILE`, or its `leantar` run's `-i N FILE.c`
+/// (spec 017 FR63: a native module build has no C, nor does its archive).
+fn without_c_arg(l: &str) -> String {
+    let lean = l.contains("trace: .> ") && l.contains("/lean ");
+    let leantar = l.contains("trace: .> ") && l.contains("/leantar ");
+    if !(lean || leantar) {
+        return l.to_string();
+    }
+    let words: Vec<&str> = l.split(' ').collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < words.len() {
+        if lean && words[i] == "-c" {
+            i += 2;
+            continue;
+        }
+        if leantar && words[i] == "-i" && words.get(i + 2).is_some_and(|f| f.ends_with(".c")) {
+            i += 3;
+            continue;
+        }
+        out.push(words[i]);
+        i += 1;
+    }
+    out.join(" ")
 }
 
 /// Stock Lake v4.36.0, the reference these checks compare slean's native path with ("Lake's
@@ -308,13 +341,16 @@ fn trace_texts(dir: &Path) -> Result<std::collections::BTreeMap<PathBuf, String>
 }
 
 /// Each module's trace ([`trace_texts`], by path relative to `dir`): its depHash and the part
-/// hashes of its outputs descriptor.
+/// hashes of its outputs descriptor, but its C's (spec 017 FR63: a native build writes none).
 fn traces(dir: &Path) -> Result<Vec<(String, String)>, String> {
     let mut out = Vec::new();
     for (f, text) in trace_texts(dir)? {
         let v: serde_json::Value =
             serde_json::from_str(&text).map_err(|e| format!("{}: {e}", f.display()))?;
-        let o = v.get("outputs").cloned().unwrap_or_default();
+        let mut o = v.get("outputs").cloned().unwrap_or_default();
+        if let Some(o) = o.as_object_mut() {
+            o.remove("c");
+        }
         let rel = f.strip_prefix(dir).unwrap_or(&f).display().to_string();
         out.push((rel, format!("{} {}", v["depHash"], o)));
     }
@@ -432,16 +468,18 @@ pub fn run(args: &Args) -> Result<(), String> {
             n1.out, n1.err, o1.out, o1.err
         ),
     );
-    let (mut sleans, mut oleans) = (Vec::new(), Vec::new());
+    let (mut sleans, mut oleans, mut cs) = (Vec::new(), Vec::new(), Vec::new());
     for dir in [native_ws.join(".lake"), scratch.join("native/bar/.lake")] {
         files_with(&dir, "slean", &mut sleans);
         files_with(&dir, "olean", &mut oleans);
+        files_with(&dir, "c", &mut cs);
     }
+    // spec 017 FR63: and no module's C, which no target of a library build compiles.
     step(
         2,
-        "native: each module its own .slean, no .olean",
-        sleans.len() == 5 && oleans.is_empty(),
-        format!(".slean: {sleans:?}\n.olean: {oleans:?}"),
+        "native: each module its own .slean, no .olean, no .c",
+        sleans.len() == 5 && oleans.is_empty() && cs.is_empty(),
+        format!(".slean: {sleans:?}\n.olean: {oleans:?}\n.c: {cs:?}"),
     );
     // 3. The same traces as an `.olean` build's: Lake's.
     let (nt, ot) = (
@@ -4502,15 +4540,18 @@ pub fn run(args: &Args) -> Result<(), String> {
                 })
                 .unwrap_or_default();
             // The module files slean's native build keeps as one `.slean` (spec 017 FR45) and stock
-            // Lake as `.olean` and IR files are left out, and so are Lake's records, which the
-            // `.slean` holds (spec 017 DEC-10, spec 031 FR117).
+            // Lake as `.olean` and IR files are left out, and so are Lake's records and the
+            // `.ilean` files, which the `.slean` holds (spec 017 DEC-10, FR62, spec 031 FR117), and
+            // the C a native build compiles only for a target that compiles it (spec 017 FR63).
             names.retain(|n| {
                 !(n.contains(".olean")
                     || n.contains(".slean")
                     || n.ends_with(".ir")
                     || n.contains(".ir.")
                     || n.ends_with(".trace")
-                    || n.ends_with(".hash"))
+                    || n.ends_with(".hash")
+                    || n.ends_with(".ilean")
+                    || n.ends_with(".c"))
             });
             names.sort();
             out.push(format!("{sub}: {}", names.join(" ")));
@@ -4583,7 +4624,19 @@ pub fn run(args: &Args) -> Result<(), String> {
             out: rn.out.replace(".slean", ".olean"),
             err: rn.err.replace(".slean", ".olean"),
         };
-        let (rn, ro) = (without_durations(&rn, &ln), without_durations(&ro, &lo));
+        let (rn, mut ro) = (without_durations(&rn, &ln), without_durations(&ro, &lo));
+        // Natively a module's artifacts all live in its `.slean` (its records and `.ilean`; no C:
+        // spec 017 DEC-10, FR62, FR63), so removing the others leaves nothing to restore: stock
+        // Lake's restore, its `leantar -x`, has no counterpart.
+        if label.starts_with("A restored from its archive") {
+            let restore = |s: &str| {
+                s.lines()
+                    .filter(|l| !(l.contains("/leantar ") && l.contains(" -x ")))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            };
+            ro = (ro.0, restore(&ro.1), restore(&ro.2));
+        }
         let (dn, d_o) = (listing(&ln), listing(&lo));
         if rn != ro || dn != d_o {
             lt_wrong.push(format!(

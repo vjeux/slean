@@ -806,6 +806,11 @@ fn unpack_lake_files(
                         }
                     }
                 }
+                // spec 017 FR63 (DEC-10 slice 3): with the package pack, no module's C (nor its
+                // hash): a target that compiles C has its modules' C compiled.
+                if dir.is_none() && (rel.ends_with(".c") || rel.ends_with(".c.hash")) {
+                    continue;
+                }
                 let mut bytes = Vec::with_capacity(e.size() as usize);
                 e.read_to_end(&mut bytes).map_err(|e| err(&to, &e))?;
                 let (mtime, mode) = (e.header().mtime().ok(), e.header().mode().ok());
@@ -921,6 +926,8 @@ mod tests {
         for (path, bytes) in [
             ("dep/lib/lean/Dep.trace", &b"{}"[..]),
             ("dep/lib/lean/Dep.ilean", b"i"),
+            ("dep/ir/Dep.c", b"c"),
+            ("dep/ir/Dep.c.hash", b"1"),
         ] {
             let mut h = tar::Header::new_gnu();
             h.set_size(bytes.len() as u64);
@@ -940,7 +947,7 @@ mod tests {
     /// spec 035 FR22, spec 017 FR45: with [`Mode::Pack`], an object becomes the package pack of
     /// every dependency it pins, `lib/lean/cdn.package.slean`, made raw in the first and linked
     /// into the others (the cache's compact copy kept as it is), its Lake files go where Lake wrote
-    /// them, and nothing is hydrated; an object that is not the content id its entry names is
+    /// them but its modules' C (FR63), and nothing is hydrated; an object that is not the content id its entry names is
     /// refused.
     #[test]
     fn objects_install_as_a_package_pack_for_native_builds() {
@@ -990,6 +997,9 @@ mod tests {
             Some(&b"i"[..])
         );
         assert!(traced(&pkgs.join("dep/.lake/build"), "lib/lean/Dep.trace"));
+        // spec 017 FR63: no module's C, nor its hash.
+        assert!(!pkgs.join("dep/.lake/build/ir/Dep.c").exists(), "no C");
+        assert!(!traced(&pkgs.join("dep/.lake/build"), "ir/Dep.c.hash"));
         assert!(!lib.join("Dep.olean").exists(), "nothing hydrated");
         assert_eq!((done.modules, done.written), (1, 0));
         // Every pinned package holds it too, so that `lake env lean` finds its modules by the
