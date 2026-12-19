@@ -1001,6 +1001,62 @@ impl ExprEnv<'_> {
     }
 }
 
+struct ExprEnvV2<'a> {
+    d: &'a Derived,
+    rows: &'a [u8],
+    /// What a hole reads as: no live row refers to one (a reference to one fails the id check).
+    hole: ExprNode,
+}
+
+impl NodeEnv for ExprEnvV2<'_> {
+    #[inline]
+    fn e(&self, e: ExprId) -> ExprNode {
+        use slean_term::rows_v2::RowEnv;
+        slean_term::rows_v2::node_of_row(&self.row(e)).unwrap_or(self.hole)
+    }
+    fn level_info(&self, l: LevelId) -> (u64, u8) {
+        self.d.levels[l.0 as usize]
+    }
+    fn levels_info(&self, ls: LevelsId) -> (u64, u8) {
+        self.d.lists[ls.0 as usize]
+    }
+}
+
+impl slean_term::rows_v2::RowEnv for ExprEnvV2<'_> {
+    #[inline]
+    fn row(&self, e: ExprId) -> [u8; ROW] {
+        let o = e.0 as usize * ROW;
+        self.rows[o..o + ROW].try_into().expect("24 bytes")
+    }
+    fn name_hash(&self, n: NameId) -> u64 {
+        self.d.names[n.0 as usize].hash()
+    }
+    fn level_hash(&self, l: LevelId) -> u64 {
+        self.d.levels[l.0 as usize].0
+    }
+    fn levels_hash(&self, ls: LevelsId) -> u64 {
+        self.d.lists[ls.0 as usize].0
+    }
+    fn str_hash(&self, s: StrId) -> u64 {
+        self.d.strs[s.0 as usize]
+    }
+    fn nat_hash(&self, n: NatId) -> u64 {
+        self.d.nats[n.0 as usize]
+    }
+    fn mdata_hash(&self, m: MDataId) -> u64 {
+        self.d.mdatas[m.0 as usize]
+    }
+}
+
+impl ExprEnvV2<'_> {
+    /// The row of the expression whose view `v` (read back from its row) gives: its cached data
+    /// computed from its children's rows, built before it.
+    fn build_row(&self, v: ExprView) -> [u8; ROW] {
+        let (node, _) = ExprNode::build(v, self);
+        slean_term::rows_v2::build_row(v, &node, self)
+    }
+}
+
 impl ContentHashes for Derived {
     fn name_hash(&self, n: NameId) -> u64 {
         self.names[n.0 as usize].hash()
@@ -1889,10 +1945,13 @@ fn decode_cut(b: Vec<u8>, cut: Cut) -> Result<Vec<u8>> {
                 K::Name | K::Level | K::Index | K::IrIndex | K::Value | K::ValueRefs => {
                     parts[i] = Some(o)
                 }
-                // Its rows decoded below; its cold table's count, bits and ranks now, from its
-                // tags (the side tables' reader below reads the section's layout).
+                // Its rows decoded below; a split section's cold table's count, bits and ranks
+                // now, from its tags (the side tables' reader below reads the section's layout).
+                // A section of 24-byte rows (a pk2.1 object's) has none.
                 K::Expr => {
-                    write_expr_index(st, s.rows, &mut *o)?;
+                    if s.rows.checked_mul(ROW as u64) != Some(s.logical) {
+                        write_expr_index(st, s.rows, &mut *o)?;
+                    }
                     parts[i] = Some(o)
                 }
                 K::Str => decode_offsets(st, s.rows, 1, "strings", o)?,
@@ -2154,6 +2213,9 @@ fn derive(
         d.mdatas.len(),
     ];
     let rows = pack.sections[ei].rows;
+    if rows.checked_mul(ROW as u64) == Some(exprs_out.len() as u64) {
+        return derive_rows_v2(cut, &mut streams[ei], rows, &d, counts, exprs_out);
+    }
     let exprs = ExprStreams::new(&mut streams[ei], rows)?;
     let n = usize::try_from(rows).map_err(|_| corrupt("exprs: rows past memory"))?;
     let n32 = u32::try_from(n).map_err(|_| corrupt("exprs: rows past memory"))?;
@@ -2339,6 +2401,171 @@ fn derive(
     Ok(())
 }
 
+/// [`derive`]'s expressions for a section of the 24-byte rows of the packs written before spec
+/// 017 DEC-11 (pk2.1's objects, which the CDN still serves): built as then, byte for byte, so the
+/// object's content id holds.
+fn derive_rows_v2(
+    cut: Cut,
+    streams: &mut [Vec<u8>],
+    rows: u64,
+    d: &Derived,
+    counts: [usize; 6],
+    exprs_out: &mut [u8],
+) -> Result<()> {
+    let exprs = ExprStreams::new(streams, rows)?;
+    let n = usize::try_from(rows).map_err(|_| corrupt("exprs: rows past memory"))?;
+    if n.checked_mul(ROW) != Some(exprs_out.len()) {
+        return Err(corrupt("exprs: rows are not the section's length"));
+    }
+    // A bound variable builds from no child: what a hole reads as.
+    let hole = ExprNode::build(
+        ExprView::BVar(0),
+        &ExprEnvV2 {
+            d,
+            rows: &[],
+            hole: ExprNode::default(),
+        },
+    )
+    .0;
+    // The rows are built by depth on many threads (spec 017 FR52): a row's children all have a
+    // lower depth, so they are built before it. First each row's view is read and checked, in
+    // chunks of rows on many threads (each chunk placed in every stream by the tags before it), and
+    // kept in its own row until it is built; then each row's depth is taken ([`depths`]): 0 for
+    // a hole, else one more than its deepest child's.
+    let (chunks, scal_at, holes_at) = exprs.chunks(cut.rows)?;
+    {
+        let mut parts: Vec<std::sync::Mutex<Option<&mut [u8]>>> = Vec::new();
+        let mut rest: &mut [u8] = exprs_out;
+        for w in chunks.windows(2) {
+            let (part, tail) = std::mem::take(&mut rest).split_at_mut((w[1].row - w[0].row) * ROW);
+            parts.push(std::sync::Mutex::new(Some(part)));
+            rest = tail;
+        }
+        let read = parallel(parts.len(), usize::MAX, |c| -> Result<u64> {
+            let part = parts[c]
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .take()
+                .expect("each part once");
+            let mut cur = exprs.cursor(&chunks[c], scal_at[c], holes_at[c])?;
+            for (k, row) in part.chunks_exact_mut(ROW).enumerate() {
+                let i = chunks[c].row + k;
+                let Some(v) = cur.next(i)? else {
+                    row.copy_from_slice(&HOLE);
+                    continue;
+                };
+                check_expr_refs(&v, i, counts)?;
+                row.copy_from_slice(&view_row_v2(&v));
+            }
+            // The hole after the chunk, which the next chunk reads first.
+            let end = &chunks[c + 1];
+            let next_hole = if holes_at[c + 1] < exprs.holes.len() {
+                Reader {
+                    b: exprs.holes,
+                    pos: holes_at[c + 1],
+                    what: "expr holes",
+                }
+                .var()?
+            } else {
+                u64::MAX
+            };
+            cur.ends_at(end, scal_at[c + 1], next_hole)?;
+            Ok(cur.holes.pos as u64)
+        });
+        let ends = read.into_iter().collect::<Result<Vec<u64>>>()?;
+        if ends.last().map_or(!exprs.holes.is_empty(), |&p| {
+            p as usize != exprs.holes.len()
+        }) {
+            return Err(corrupt("expr holes stream: bytes left over"));
+        }
+    }
+    let depth = {
+        let rows: &[u8] = exprs_out;
+        depths(n, exprs.tags, cut.depth_run, |i| {
+            row_children_v2(&rows[i * ROW..(i + 1) * ROW])
+        })
+    };
+    let deepest = depth.iter().copied().max().unwrap_or(0);
+    drop(exprs);
+    // The rows of each depth, in row order (a counting sort).
+    let mut starts = vec![0usize; deepest as usize + 2];
+    for &dep in &depth {
+        starts[dep as usize + 1] += 1;
+    }
+    for k in 1..starts.len() {
+        starts[k] += starts[k - 1];
+    }
+    let mut next = starts.clone();
+    let mut order = vec![0u32; n];
+    for (i, &dep) in depth.iter().enumerate() {
+        order[next[dep as usize]] = i as u32;
+        next[dep as usize] += 1;
+    }
+    drop((depth, next));
+    for dep in 1..=deepest as usize {
+        let rows = &order[starts[dep]..starts[dep + 1]];
+        if rows.len() < cut.depth {
+            for &i in rows {
+                let (done, rest) = exprs_out.split_at_mut(i as usize * ROW);
+                let row = &mut rest[..ROW];
+                let env = ExprEnvV2 {
+                    d,
+                    rows: done,
+                    hole,
+                };
+                let built = env.build_row(row_view_v2(row));
+                row.copy_from_slice(&built);
+            }
+            continue;
+        }
+        let chunks: Vec<&[u32]> = rows.chunks(cut.depth).collect();
+        // Built on many threads reading the rows of lower depths, then each chunk's rows written
+        // back on many threads too, into the part of the rows from its first row on.
+        let built = {
+            let env = ExprEnvV2 {
+                d,
+                rows: exprs_out,
+                hole,
+            };
+            parallel(chunks.len(), DEPTH_THREADS, |c| {
+                chunks[c]
+                    .iter()
+                    .map(|&i| {
+                        let o = i as usize * ROW;
+                        env.build_row(row_view_v2(&env.rows[o..o + ROW]))
+                    })
+                    .collect::<Vec<[u8; ROW]>>()
+            })
+        };
+        let mut parts: Vec<Option<(&mut [u8], usize)>> = Vec::with_capacity(chunks.len());
+        let mut rest: &mut [u8] = exprs_out;
+        let mut at = 0usize;
+        for (c, chunk) in chunks.iter().enumerate() {
+            let first = chunk[0] as usize;
+            let end = chunks.get(c + 1).map_or(n, |next| next[0] as usize);
+            let (_, tail) = std::mem::take(&mut rest).split_at_mut((first - at) * ROW);
+            let (part, tail) = tail.split_at_mut((end - first) * ROW);
+            parts.push(Some((part, first)));
+            rest = tail;
+            at = end;
+        }
+        let parts: Vec<std::sync::Mutex<Option<(&mut [u8], usize)>>> =
+            parts.into_iter().map(std::sync::Mutex::new).collect();
+        parallel(chunks.len(), DEPTH_THREADS, |c| {
+            let (part, first) = parts[c]
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .take()
+                .expect("each part once");
+            for (&i, row) in chunks[c].iter().zip(&built[c]) {
+                let o = (i as usize - first) * ROW;
+                part[o..o + ROW].copy_from_slice(row);
+            }
+        });
+    }
+    Ok(())
+}
+
 /// spec 017 DEC-11: writes the cold table's count, presence bits and ranks of the expression
 /// section `o` of `rows` rows from its tags (its first stream): every `Lam`, `Pi`, `Let` and
 /// `Proj` has cold fields, and nothing else.
@@ -2450,6 +2677,131 @@ fn depths(
         changed = parallel(parts, usize::MAX, |k| dirty[k] && take(k, None));
     }
     depth.into_iter().map(AtomicU32::into_inner).collect()
+}
+
+/// The child expressions of a row [`view_row_v2`] wrote.
+fn row_children_v2(r: &[u8]) -> [Option<u32>; 3] {
+    let w = |k: usize| u32::from_le_bytes(r[4 + 4 * k..8 + 4 * k].try_into().expect("4 bytes"));
+    match r[0] {
+        5 => [Some(w(0)), Some(w(1)), None],
+        6 | 7 => [Some(w(1)), Some(w(2)), None],
+        8 => [Some(w(1)), Some(w(2)), Some(w(3))],
+        12 => [Some(w(1)), None, None],
+        13 => [Some(w(2)), None, None],
+        _ => [None; 3],
+    }
+}
+
+/// An expression view as a 24-byte row's bytes while [`derive_rows_v2`] has not built the row yet: its kind, a
+/// flag byte (binder info, `nonDep`), then its fields as little-endian words.
+fn view_row_v2(v: &ExprView) -> [u8; ROW] {
+    let mut r = [0u8; ROW];
+    let mut put = |k: usize, w: u32| r[4 + 4 * k..8 + 4 * k].copy_from_slice(&w.to_le_bytes());
+    let (kind, flag) = match *v {
+        ExprView::BVar(i) => {
+            put(0, i);
+            (0, 0)
+        }
+        ExprView::FVar(f) => {
+            put(0, f.0);
+            (1, 0)
+        }
+        ExprView::MVar(m) => {
+            put(0, m.0);
+            (2, 0)
+        }
+        ExprView::Sort(l) => {
+            put(0, l.0);
+            (3, 0)
+        }
+        ExprView::Const(c, ls) => {
+            put(0, c.0);
+            put(1, ls.0);
+            (4, 0)
+        }
+        ExprView::App(f, a) => {
+            put(0, f.0);
+            put(1, a.0);
+            (5, 0)
+        }
+        ExprView::Lam(x, t, b, bi) | ExprView::Pi(x, t, b, bi) => {
+            put(0, x.0);
+            put(1, t.0);
+            put(2, b.0);
+            (if matches!(v, ExprView::Lam(..)) { 6 } else { 7 }, bi as u8)
+        }
+        ExprView::Let(x, t, val, b, non_dep) => {
+            put(0, x.0);
+            put(1, t.0);
+            put(2, val.0);
+            put(3, b.0);
+            (8, u8::from(non_dep))
+        }
+        ExprView::NatSmall(k) => {
+            put(0, k as u32);
+            put(1, (k >> 32) as u32);
+            (9, 0)
+        }
+        ExprView::NatBig(n) => {
+            put(0, n.0);
+            (10, 0)
+        }
+        ExprView::Str(s) => {
+            put(0, s.0);
+            (11, 0)
+        }
+        ExprView::MData(m, e) => {
+            put(0, m.0);
+            put(1, e.0);
+            (12, 0)
+        }
+        ExprView::Proj(st, k, e) => {
+            put(0, st.0);
+            put(1, k);
+            put(2, e.0);
+            (13, 0)
+        }
+    };
+    r[0] = kind;
+    r[1] = flag;
+    r
+}
+
+/// The view [`view_row_v2`] wrote.
+fn row_view_v2(r: &[u8]) -> ExprView {
+    let w = |k: usize| u32::from_le_bytes(r[4 + 4 * k..8 + 4 * k].try_into().expect("4 bytes"));
+    match r[0] {
+        0 => ExprView::BVar(w(0)),
+        1 => ExprView::FVar(FVarId(w(0))),
+        2 => ExprView::MVar(NameId(w(0))),
+        3 => ExprView::Sort(LevelId(w(0))),
+        4 => ExprView::Const(NameId(w(0)), LevelsId(w(1))),
+        5 => ExprView::App(ExprId(w(0)), ExprId(w(1))),
+        6 => ExprView::Lam(
+            NameId(w(0)),
+            ExprId(w(1)),
+            ExprId(w(2)),
+            BinderInfo::from_bits(r[1]),
+        ),
+        7 => ExprView::Pi(
+            NameId(w(0)),
+            ExprId(w(1)),
+            ExprId(w(2)),
+            BinderInfo::from_bits(r[1]),
+        ),
+        8 => ExprView::Let(
+            NameId(w(0)),
+            ExprId(w(1)),
+            ExprId(w(2)),
+            ExprId(w(3)),
+            r[1] != 0,
+        ),
+        9 => ExprView::NatSmall(u64::from(w(0)) | u64::from(w(1)) << 32),
+        10 => ExprView::NatBig(NatId(w(0))),
+        11 => ExprView::Str(StrId(w(0))),
+        12 => ExprView::MData(MDataId(w(0)), ExprId(w(1))),
+        _ => ExprView::Proj(NameId(w(0)), w(1), ExprId(w(2))),
+    }
 }
 
 /// The child expressions of `v`.
@@ -2615,6 +2967,34 @@ mod tests {
             assert_eq!(tn.expr(i).unwrap(), to.expr(i).unwrap(), "expression {i}");
         }
         assert!(matches!(encode(&old, 3), Err(Error::NotExact(_))));
+    }
+
+    /// spec 017 DEC-11, spec 035 FR22: a pk2.1 object (its expressions in the 24-byte rows of
+    /// the packs written before the split rows, compact-encoded before them) unpacks to the same
+    /// bytes however its rows are cut, and they are its raw pack's (its content id holds).
+    #[test]
+    fn a_pk2_1_object_decodes_the_same_however_its_rows_are_cut() {
+        let c = include_bytes!("../tests/data/pk2.1-sample.slean").to_vec();
+        let raw = decode(&c).unwrap();
+        let pack = Pack::open(Arc::new(raw.clone())).unwrap();
+        let (b, n) = pack.section(SectionKind::Expr).unwrap();
+        assert_eq!(b.len() as u64, 24 * n, "24-byte rows");
+        for rows in [1, 2, 5, 1 << 20] {
+            for depth in [1, 4, 1 << 14] {
+                for depth_run in [1, 3, usize::MAX] {
+                    let cut = Cut {
+                        rows,
+                        depth,
+                        depth_run,
+                    };
+                    assert_eq!(
+                        decode_cut(c.clone(), cut).unwrap(),
+                        raw,
+                        "{rows} {depth} {depth_run}"
+                    );
+                }
+            }
+        }
     }
 
     /// spec 017 FR52: the unpack gives the same bytes however its expression rows are cut for its
