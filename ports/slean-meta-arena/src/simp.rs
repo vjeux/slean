@@ -754,7 +754,12 @@ fn simp_forall_core<C: SimpHost>(chk: &mut Checker<'_, C>, s: &mut Simp, e: Expr
         return Ok(Res::of(dsimp(chk, s, e)?));
     }
     if crate::infer::is_prop(chk, d)? {
-        let rd = simp(chk, s, d)?;
+        let mut rd = simp(chk, s, d)?;
+        // Lean v4.37.0 (`Simp/Main.lean:377`): drop a proof of `d = d` so `h₁.substr a` does not
+        // survive inside proof arguments and loop `visitPostContinue`.
+        if rd.expr == d {
+            rd.proof = None;
+        }
         if let Some(h1) = rd.proof {
             return simp_forall_prop_domain(chk, s, e, h1, rd.expr);
         }

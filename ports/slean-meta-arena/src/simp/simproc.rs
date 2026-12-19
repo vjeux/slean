@@ -1442,13 +1442,12 @@ fn reduce_nat_eq_expr<C: SimpHost>(
             }
         }
         (NatOffset::Offset(xb, xo, xn), NatOffset::Offset(yb, yo, yn)) => {
-            if xn <= yn {
-                let zb = if xn == yn {
-                    yb
-                } else {
-                    let k = nat_lit(chk, &(&yn - &xn));
-                    nat_add(chk, yb, k)
-                };
+            if xn == yn {
+                lemma_app(chk, "Nat.Simproc.add_eq_add_cancel", &[xb, yb, xo])
+                    .map(|h| EqResult::Eq(xb, yb, h))
+            } else if xn < yn {
+                let k = nat_lit(chk, &(&yn - &xn));
+                let zb = nat_add(chk, yb, k);
                 let p = nat_le(chk, xo, yo);
                 let le = of_decide_eq_true(chk, p)?;
                 lemma_app(chk, "Nat.Simproc.add_eq_add_le", &[xb, yb, xo, yo, le])
@@ -1586,13 +1585,12 @@ fn reduce_le_diff<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
             }
         }
         (NatOffset::Offset(xb, xo, xn), NatOffset::Offset(yb, yo, yn)) => {
-            if xn <= yn {
-                let rhs = if xn == yn {
-                    yb
-                } else {
-                    let k = nat_lit(chk, &(&yn - &xn));
-                    nat_add(chk, yb, k)
-                };
+            if xn == yn {
+                let fin = nat_le(chk, xb, yb);
+                simproc_const(chk, fin, "Nat.Simproc.add_le_add_cancel", &[xb, yb, xo])
+            } else if xn < yn {
+                let k = nat_lit(chk, &(&yn - &xn));
+                let rhs = nat_add(chk, yb, k);
                 let fin = nat_le(chk, xb, rhs);
                 let p = nat_le(chk, xo, yo);
                 let le = of_decide_eq_true(chk, p)?;
@@ -1632,13 +1630,11 @@ fn reduce_sub_diff<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> 
             })
         }
         (NatOffset::Offset(pb, po, pn), NatOffset::Const(n)) => {
-            if pn <= n {
-                let fin = if pn == n {
-                    pb
-                } else {
-                    let k = nat_lit(chk, &(&n - &pn));
-                    nat_sub(chk, pb, k)
-                };
+            if pn == n {
+                simproc_const(chk, pb, "Nat.Simproc.add_sub_cancel", &[pb, po])
+            } else if pn < n {
+                let k = nat_lit(chk, &(&n - &pn));
+                let fin = nat_sub(chk, pb, k);
                 let c = nat_le(chk, po, q);
                 let le = of_decide_eq_true(chk, c)?;
                 simproc_const(chk, fin, "Nat.Simproc.add_sub_le", &[pb, po, q, le])
@@ -1656,13 +1652,12 @@ fn reduce_sub_diff<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> 
             simproc_const(chk, fin, "Nat.Simproc.sub_add_eq_comm", &[p, nb, no])
         }
         (NatOffset::Offset(pb, po, pn), NatOffset::Offset(nb, no, nn)) => {
-            if pn <= nn {
-                let r = if pn == nn {
-                    nb
-                } else {
-                    let k = nat_lit(chk, &(&nn - &pn));
-                    nat_add(chk, nb, k)
-                };
+            if pn == nn {
+                let fin = nat_sub(chk, pb, nb);
+                simproc_const(chk, fin, "Nat.Simproc.add_sub_add_cancel", &[pb, nb, po])
+            } else if pn < nn {
+                let k = nat_lit(chk, &(&nn - &pn));
+                let r = nat_add(chk, nb, k);
                 let fin = nat_sub(chk, pb, r);
                 let c = nat_le(chk, po, no);
                 let le = of_decide_eq_true(chk, c)?;

@@ -453,6 +453,9 @@ fn to_linear_visit<C: ArenaCtx>(chk: &mut Checker<'_, C>, st: &mut Atoms, e: Exp
     }
     if let Some(a) = match_app(chk, e, "Neg.neg", 3, true) {
         if is_inst_int(chk, "Neg", a[1])? {
+            if let Some(n) = int_from_expr(chk, e)? {
+                return Ok(IExpr::Num(n));
+            }
             return Ok(IExpr::Neg(to_linear_expr(chk, st, a[2])?.bx()));
         }
         return var(chk, st);
@@ -569,28 +572,28 @@ fn le_cnstr<C: ArithHost>(
         let r = to_linear_expr(chk, &mut st, a[1])?;
         (IExpr::Add(l.bx(), one().bx()), r)
     } else if let Some(a) = match_app(chk, e, "LE.le", 4, true) {
-        if !is_inst_int(chk, "LE", a[1])? {
+        if !is_const_of(chk, a[0], "Int", true) || !is_inst_int(chk, "LE", a[1])? {
             return Ok(None);
         }
         let l = to_linear_expr(chk, &mut st, a[2])?;
         let r = to_linear_expr(chk, &mut st, a[3])?;
         (l, r)
     } else if let Some(a) = match_app(chk, e, "LT.lt", 4, true) {
-        if !is_inst_int(chk, "LT", a[1])? {
+        if !is_const_of(chk, a[0], "Int", true) || !is_inst_int(chk, "LT", a[1])? {
             return Ok(None);
         }
         let l = to_linear_expr(chk, &mut st, a[2])?;
         let r = to_linear_expr(chk, &mut st, a[3])?;
         (IExpr::Add(l.bx(), one().bx()), r)
     } else if let Some(a) = match_app(chk, e, "GE.ge", 4, true) {
-        if !is_inst_int(chk, "LE", a[1])? {
+        if !is_const_of(chk, a[0], "Int", true) || !is_inst_int(chk, "LE", a[1])? {
             return Ok(None);
         }
         let r = to_linear_expr(chk, &mut st, a[3])?;
         let l = to_linear_expr(chk, &mut st, a[2])?;
         (r, l)
     } else if let Some(a) = match_app(chk, e, "GT.gt", 4, true) {
-        if !is_inst_int(chk, "LT", a[1])? {
+        if !is_const_of(chk, a[0], "Int", true) || !is_inst_int(chk, "LT", a[1])? {
             return Ok(None);
         }
         let r = to_linear_expr(chk, &mut st, a[3])?;
@@ -616,7 +619,7 @@ fn dvd_cnstr<C: ArithHost>(
     let Some(a) = match_app(chk, e, "Dvd.dvd", 4, true) else {
         return Ok(None);
     };
-    if !is_inst_int(chk, "Dvd", a[1])? {
+    if !is_const_of(chk, a[0], "Int", true) || !is_inst_int(chk, "Dvd", a[1])? {
         return Ok(None);
     }
     let Some(k) = int_from_expr(chk, a[2])? else {
@@ -674,16 +677,13 @@ pub(super) fn simp_eq<C: ArithHost>(
     let be = iexpr_to_expr(chk, &b);
     if p.mons.is_empty() && !is_zero(&p.c) {
         let r = cnst(chk, "False", &[]);
-        let h = linear_thm(chk, "Int.Internal.Linear.eq_eq_false", &atoms, &[ae, be]);
+        let h = linear_thm(chk, "Int.Internal.Linear.eq_eq_false_k", &atoms, &[ae, be]);
         return Ok(Some(answer(chk, e, r, h)));
     }
     if p.mons.is_empty() {
         let r = cnst(chk, "True", &[]);
-        let h = linear_thm(chk, "Int.Internal.Linear.eq_eq_true", &atoms, &[ae, be]);
+        let h = linear_thm(chk, "Int.Internal.Linear.eq_eq_true_k", &atoms, &[ae, be]);
         return Ok(Some(answer(chk, e, r, h)));
-    }
-    if poly_to_iexpr(&p) == a && b == IExpr::Num(BigInt::ZERO) {
-        return Ok(None);
     }
     let one = BigInt::from(1u32);
     // `.add 1 x (.add (-1) y (.num 0))`
@@ -697,7 +697,7 @@ pub(super) fn simp_eq<C: ArithHost>(
         let ye = mk_nat_lit(chk, &BigUint::from(y));
         let h = linear_thm(
             chk,
-            "Int.Internal.Linear.norm_eq_var",
+            "Int.Internal.Linear.norm_eq_var_k",
             &atoms,
             &[ae, be, xe, ye],
         );
@@ -716,11 +716,15 @@ pub(super) fn simp_eq<C: ArithHost>(
         let nke = int_to_expr(chk, &nk);
         let h = linear_thm(
             chk,
-            "Int.Internal.Linear.norm_eq_var_const",
+            "Int.Internal.Linear.norm_eq_var_const_k",
             &atoms,
             &[ae, be, xe, nke],
         );
         return Ok(Some(answer(chk, e, r, h)));
+    }
+    // Lean v4.37.0 (`Simp/Arith/Int/Simp.lean:58`): check after `x = y` and `x = k` cases.
+    if poly_to_iexpr(&p) == a && b == IExpr::Num(BigInt::ZERO) {
+        return Ok(None);
     }
     let k = poly_gcd_coeffs_prime(&p);
     let zero = int_to_expr(chk, &BigInt::ZERO);
@@ -728,7 +732,7 @@ pub(super) fn simp_eq<C: ArithHost>(
         let dp = ipoly_denote(chk, &atoms, &p);
         let r = mk_int_eq(chk, dp, zero);
         let pe = ipoly_to_expr(chk, &p);
-        let h = linear_thm(chk, "Int.Internal.Linear.norm_eq", &atoms, &[ae, be, pe]);
+        let h = linear_thm(chk, "Int.Internal.Linear.norm_eq_k", &atoms, &[ae, be, pe]);
         return Ok(Some(answer(chk, e, r, h)));
     }
     let ki = BigInt::from(k);
@@ -740,7 +744,7 @@ pub(super) fn simp_eq<C: ArithHost>(
         let ke = int_to_expr(chk, &ki);
         let h = linear_thm(
             chk,
-            "Int.Internal.Linear.norm_eq_coeff",
+            "Int.Internal.Linear.norm_eq_coeff_k",
             &atoms,
             &[ae, be, pe, ke],
         );
@@ -750,7 +754,7 @@ pub(super) fn simp_eq<C: ArithHost>(
     let ke = int_to_expr(chk, &ki);
     let h = linear_thm(
         chk,
-        "Int.Internal.Linear.eq_eq_false_of_divCoeff",
+        "Int.Internal.Linear.eq_eq_false_of_divCoeff_k",
         &atoms,
         &[ae, be, ke],
     );
@@ -778,12 +782,12 @@ fn simp_le<C: ArithHost>(
     let be = iexpr_to_expr(chk, &b);
     if p.mons.is_empty() && p.c.sign() == num_bigint::Sign::Plus {
         let r = cnst(chk, "False", &[]);
-        let h = linear_thm(chk, "Int.Internal.Linear.le_eq_false", &atoms, &[ae, be]);
+        let h = linear_thm(chk, "Int.Internal.Linear.le_eq_false_k", &atoms, &[ae, be]);
         return Ok(Some(answer(chk, e, r, h)));
     }
     if p.mons.is_empty() {
         let r = cnst(chk, "True", &[]);
-        let h = linear_thm(chk, "Int.Internal.Linear.le_eq_true", &atoms, &[ae, be]);
+        let h = linear_thm(chk, "Int.Internal.Linear.le_eq_true_k", &atoms, &[ae, be]);
         return Ok(Some(answer(chk, e, r, h)));
     }
     if check && poly_to_iexpr(&p) == a && b == IExpr::Num(BigInt::ZERO) {
@@ -795,7 +799,7 @@ fn simp_le<C: ArithHost>(
         let dp = ipoly_denote(chk, &atoms, &p);
         let r = mk_int_le(chk, dp, zero);
         let pe = ipoly_to_expr(chk, &p);
-        let h = linear_thm(chk, "Int.Internal.Linear.norm_le", &atoms, &[ae, be, pe]);
+        let h = linear_thm(chk, "Int.Internal.Linear.norm_le_k", &atoms, &[ae, be, pe]);
         return Ok(Some(answer(chk, e, r, h)));
     }
     let ki = BigInt::from(k);
@@ -806,9 +810,9 @@ fn simp_le<C: ArithHost>(
     let pe = ipoly_to_expr(chk, &p);
     let ke = int_to_expr(chk, &ki);
     let thm = if tight {
-        "Int.Internal.Linear.norm_le_coeff_tight"
+        "Int.Internal.Linear.norm_le_coeff_tight_k"
     } else {
-        "Int.Internal.Linear.norm_le_coeff"
+        "Int.Internal.Linear.norm_le_coeff_k"
     };
     let h = linear_thm(chk, thm, &atoms, &[ae, be, pe, ke]);
     Ok(Some(answer(chk, e, r, h)))
@@ -901,13 +905,18 @@ pub(super) fn simp_dvd<C: ArithHost>(
         let pe = ipoly_to_expr(chk, &p);
         let de = int_to_expr(chk, &d);
         let h = if g == BigInt::from(1u32) {
-            linear_thm(chk, "Int.Internal.Linear.norm_dvd", &atoms, &[de, exe, pe])
+            linear_thm(
+                chk,
+                "Int.Internal.Linear.norm_dvd_k",
+                &atoms,
+                &[de, exe, pe],
+            )
         } else {
             let d2e = int_to_expr(chk, &d2);
             let ge = int_to_expr(chk, &g);
             linear_thm(
                 chk,
-                "Int.Internal.Linear.norm_dvd_gcd",
+                "Int.Internal.Linear.norm_dvd_gcd_k",
                 &atoms,
                 &[de, exe, d2e, pe, ge],
             )
@@ -916,11 +925,16 @@ pub(super) fn simp_dvd<C: ArithHost>(
     }
     let rhs = cnst(chk, "False", &[]);
     let de = int_to_expr(chk, &d);
-    let h = linear_thm(chk, "Int.Internal.Linear.dvd_eq_false", &atoms, &[de, exe]);
+    let h = linear_thm(
+        chk,
+        "Int.Internal.Linear.dvd_eq_false_k",
+        &atoms,
+        &[de, exe],
+    );
     Ok(Some(answer(chk, lhs, rhs, h)))
 }
 
-/// `Int.simpExpr? lhs`: the term rewritten to its normal polynomial's (`Expr.eq_of_norm_eq`).
+/// `Int.simpExpr? lhs`: the term rewritten to its normal polynomial's (`Expr.eq_of_norm_eq_k`).
 pub(super) fn simp_expr<C: ArithHost>(
     chk: &mut Checker<'_, C>,
     lhs: ExprId,
@@ -939,7 +953,7 @@ pub(super) fn simp_expr<C: ArithHost>(
     let pe = ipoly_to_expr(chk, &p);
     let h = linear_thm(
         chk,
-        "Int.Internal.Linear.Expr.eq_of_norm_eq",
+        "Int.Internal.Linear.Expr.eq_of_norm_eq_k",
         &atoms,
         &[ee, pe],
     );
