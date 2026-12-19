@@ -2203,7 +2203,7 @@ pub(crate) fn add_pure_strings_trace(m: &mut JobM<'_>, args: &[String], caption:
 }
 
 /// `compileO oFile srcFile args compiler` lifted into the port (its log only).
-fn compile_o_in(
+pub(crate) fn compile_o_in(
     m: &mut JobM<'_>,
     o_file: &FilePath,
     src: &FilePath,

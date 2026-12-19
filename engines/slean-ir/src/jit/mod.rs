@@ -1968,9 +1968,13 @@ impl Translator<'_, '_> {
     }
 
     /// Code that must not run: the interpreter's error `msg`, raised by the helper `rt` just in
-    /// time and by `slean_ir_throw` in object files (object code stands in for the interpreter).
+    /// time and by `slean_ir_throw` in object files (object code stands in for the interpreter);
+    /// in an executable's, the runtime's panic, as Lean's C backend has `unreachable` (spec 017
+    /// DEC-10).
     fn panic_unreachable(&mut self, rt: &str, msg: &str) -> Result<(), String> {
-        if self.jit.is_aot() {
+        if self.jit.executable() {
+            self.c_call("lean_internal_panic_unreachable", &[], types::INVALID, &[]);
+        } else if self.jit.is_aot() {
             self.throw_in_object(msg)?;
         } else {
             self.call_rt(rt, &[]);
@@ -1980,8 +1984,12 @@ impl Translator<'_, '_> {
 
     /// Raises the interpreter error `msg`: through the helper `slean_ir_rt_throw` just in time
     /// (the message stays in memory for the code's lifetime), through `slean_ir_throw` (which the
-    /// process exports) in object files.
+    /// process exports) in object files. An executable has no interpreter to raise it (its C code
+    /// would not link): its module is not compiled, `msg` the error (spec 017 DEC-10).
     fn throw_in_object(&mut self, msg: &str) -> Result<(), String> {
+        if self.jit.executable() {
+            return Err(msg.to_string());
+        }
         let len = self.b.ins().iconst(types::I64, msg.len() as i64);
         if !self.jit.is_aot() {
             let bytes: &'static str = Box::leak(msg.to_string().into_boxed_str());
@@ -3086,6 +3094,20 @@ mod runtime_import_tests {
         "slean_jit_rc_dec_slow",
     ];
 
+    /// The C names only an executable's object imports (spec 017 DEC-10): its `main`'s and the
+    /// runtime's panic for `unreachable`, which its static link binds, as for Lean's C backend's
+    /// objects; no process running compiled code looks them up.
+    const EXECUTABLE_ONLY: &[&str] = &[
+        "lean_finalize_task_manager",
+        "lean_init_task_manager",
+        "lean_internal_panic_unreachable",
+        "lean_io_mark_end_initialization",
+        "lean_io_result_show_error",
+        "lean_mk_string",
+        "lean_run_main",
+        "lean_setup_args",
+    ];
+
     /// spec 015 FR15: every C name the JIT and AOT sources spell out is either in
     /// [`JIT_RUNTIME_IMPORTS`] (what byname-check lists) or one they do not import, so a new import
     /// cannot go unlisted; and the list holds nothing the sources do not name.
@@ -3114,13 +3136,18 @@ mod runtime_import_tests {
         let unlisted: Vec<&String> = named
             .iter()
             .filter(|n| {
-                !JIT_RUNTIME_IMPORTS.contains(&n.as_str()) && !NOT_IMPORTED.contains(&n.as_str())
+                !JIT_RUNTIME_IMPORTS.contains(&n.as_str())
+                    && !NOT_IMPORTED.contains(&n.as_str())
+                    && !EXECUTABLE_ONLY.contains(&n.as_str())
             })
             .collect();
         assert!(
             unlisted.is_empty(),
-            "C names in the JIT/AOT sources in neither JIT_RUNTIME_IMPORTS nor NOT_IMPORTED: {unlisted:?}"
+            "C names in the JIT/AOT sources in none of JIT_RUNTIME_IMPORTS, NOT_IMPORTED and EXECUTABLE_ONLY: {unlisted:?}"
         );
+        for n in EXECUTABLE_ONLY {
+            assert!(named.contains(*n), "{n}: listed but named nowhere");
+        }
         for n in JIT_RUNTIME_IMPORTS {
             assert!(named.contains(*n), "{n}: listed but named nowhere");
         }

@@ -1,0 +1,116 @@
+//! spec 017 DEC-10: an executable's modules compiled from their IR to native objects by the
+//! Cranelift AOT compiler (`slean_ir::exe_object::module_object`), linked into a program that
+//! behaves as the one Lean's C backend and cc build: a package of three modules (one of the module
+//! system, whose initializer has phases) built by the reference Lake, its executables rebuilt from
+//! the objects alone and linked by the toolchain's `leanc`.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+/// Runs `cmd`, failing the test with its output unless it succeeds; returns its stdout.
+fn run(cmd: &mut Command) -> String {
+    let out = cmd.output().unwrap_or_else(|e| panic!("{cmd:?}: {e}"));
+    assert!(
+        out.status.success(),
+        "{cmd:?} failed:\n{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+/// The exit code, stdout and stderr of the program `exe` run with `args`.
+fn outcome(exe: &Path, args: &[&str]) -> (Option<i32>, String, String) {
+    let Output {
+        status,
+        stdout,
+        stderr,
+    } = Command::new(exe)
+        .args(args)
+        .output()
+        .unwrap_or_else(|e| panic!("{}: {e}", exe.display()));
+    (
+        status.code(),
+        String::from_utf8_lossy(&stdout).into_owned(),
+        String::from_utf8_lossy(&stderr).into_owned(),
+    )
+}
+
+/// spec 017 DEC-10: `lean_exe`'s objects made from the modules' IR, no C file and no C compiler:
+/// the program runs as the reference build's, its command line's arguments passed to `main`, its
+/// `UInt32` the exit code, and an uncaught error reported with exit code 1 (Lean's C backend's
+/// `main`).
+#[test]
+fn an_executable_linked_from_ir_objects_runs_as_the_c_built_one() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = std::env::temp_dir().join(format!("slean-ir-exe-object-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("Tpkg")).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"tpkg\"\ndefaultTargets = [\"tmain\", \"terr\"]\n\n[[lean_lib]]\nname = \"Tpkg\"\nglobs = [\"Tpkg.+\"]\n\n[[lean_exe]]\nname = \"tmain\"\nroot = \"Main\"\n\n[[lean_exe]]\nname = \"terr\"\nroot = \"Err\"\n",
+    );
+    write(
+        "Tpkg/A.lean",
+        "module\n\n@[noinline] public def Tpkg.f (n : Nat) : Nat := n + 1\npublic def Tpkg.c : String := String.join (List.replicate 3 \"ab\")\n",
+    );
+    write(
+        "Tpkg/B.lean",
+        "import Tpkg.A\n@[noinline] def Tpkg.g (n : Nat) : String := s!\"{Tpkg.f n} {Tpkg.c}\"\n",
+    );
+    write(
+        "Main.lean",
+        "import Tpkg.B\ndef main (args : List String) : IO UInt32 := do\n  IO.println s!\"{Tpkg.g args.length} {args}\"\n  return 7\n",
+    );
+    write(
+        "Err.lean",
+        "import Tpkg.B\ndef main : IO Unit := do\n  IO.println (Tpkg.g 0)\n  throw (IO.userError \"boom\")\n",
+    );
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    run(Command::new(sysroot.join("bin").join("lake"))
+        .arg("build")
+        .current_dir(&dir)
+        .env("PATH", &path)
+        .env_remove("LEAN_PATH"));
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let search: Vec<PathBuf> = vec![lib.clone(), sysroot.join("lib").join("lean")];
+    // The runtime the compiler asks which externs are C functions.
+    slean_ir::abi::load_toolchain(&sysroot).expect("load libleanshared");
+    let objects = dir.join("o");
+    std::fs::create_dir_all(&objects).unwrap();
+    let object = |m: &str| -> PathBuf {
+        let out = objects.join(format!("{m}.o"));
+        let name = slean_ir::name::Name::from_dotted(m);
+        slean_ir::exe_object::module_object(&name, &search, &out)
+            .unwrap_or_else(|e| panic!("{m}: {e}"));
+        out
+    };
+    let shared = [object("Tpkg.A"), object("Tpkg.B")];
+    let link = |root: &str, exe: &str| -> PathBuf {
+        let out = dir.join(exe);
+        run(Command::new(sysroot.join("bin").join("leanc"))
+            .arg("-o")
+            .arg(&out)
+            .arg(object(root))
+            .args(&shared)
+            .env("PATH", &path));
+        out
+    };
+    let bin = dir.join(".lake").join("build").join("bin");
+    let (tmain, terr) = (link("Main", "tmain"), link("Err", "terr"));
+    // The reference build's programs (C files compiled by cc), and the IR objects' programs.
+    let want = outcome(&bin.join("tmain"), &["x", "yz"]);
+    assert_eq!(want.0, Some(7), "the reference program: {want:?}");
+    assert_eq!(want.1, "3 ababab [x, yz]\n");
+    assert_eq!(outcome(&tmain, &["x", "yz"]), want);
+    assert_eq!(outcome(&tmain, &[]), outcome(&bin.join("tmain"), &[]));
+    let want = outcome(&bin.join("terr"), &[]);
+    assert_eq!(want.0, Some(1), "the reference program: {want:?}");
+    assert_eq!(outcome(&terr, &[]), want);
+    let _ = std::fs::remove_dir_all(&dir);
+}
