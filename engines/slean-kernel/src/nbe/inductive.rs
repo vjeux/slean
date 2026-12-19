@@ -750,13 +750,15 @@ impl<'d> AddInductive<'d> {
     ) -> bool {
         for it in &self.d.types {
             for c in &it.ctors {
+                // spec 014 FR54: on the type's own binders: whether a domain is a `Pi` and names
+                // one of the block's types does not change when the binders before it become
+                // locals.
                 let mut t = c.ty;
                 while let Some((d, b)) = Self::pi_parts(tc, t) {
                     if tc.st().expr(d).kind() == ExprKind::Pi && self.has_ind_occ(tc, d) {
                         return true;
                     }
-                    let l = self.mk_local_decl_for(tc, t);
-                    t = instantiate1(tc.st(), b, l);
+                    t = b;
                 }
             }
         }
@@ -828,6 +830,13 @@ impl<'d> AddInductive<'d> {
         tc: &mut BlockTc<'_, '_, FLAT, L>,
         t: ExprId,
     ) -> R<Option<usize>> {
+        // spec 014 FR54: a type that names none of the block's types is no recursive argument
+        // whatever it reduces to: the constants it unfolds were declared before the block, so
+        // their values cannot name its types either (Lean's `is_rec_argument` brings it to weak
+        // head normal form first, which for most fields unfolds definitions for nothing).
+        if !self.has_ind_occ(tc, t) {
+            return Ok(None);
+        }
         let mut t = tc.whnf(t)?;
         while let Some((_, b)) = Self::pi_parts(tc, t) {
             let l = self.mk_local_decl_for(tc, t);
@@ -888,9 +897,13 @@ impl<'d> AddInductive<'d> {
                 // Its type is checked with the block's types declared, not its constructors
                 // or recursors.
                 tc.check(c.ty, &self.d.lparams)?;
+                // spec 014 FR54: each binder's domain instantiated with the parameters and fields
+                // before it, and the result type once at the end, as in `ctor_fields` (FR50).
+                let mut crossed: Vec<ExprId> = Vec::new();
                 let mut t = c.ty;
                 let mut i = 0;
-                while let Some((d, b)) = Self::pi_parts(tc, t) {
+                while let ExprView::Pi(n, d, b, bi) = tc.st().expr_view(t) {
+                    let d = instantiate_rev(tc.st(), d, &crossed);
                     if i < self.nparams {
                         let pt = self.param_type(tc, i);
                         if !tc.is_def_eq(d, pt)? {
@@ -900,7 +913,7 @@ impl<'d> AddInductive<'d> {
                                 tc.st().name_to_string(c.name)
                             ));
                         }
-                        t = instantiate1(tc.st(), b, self.params[i]);
+                        crossed.push(self.params[i]);
                     } else {
                         let s = tc.ensure_type(d)?;
                         let ExprView::Sort(sl) = tc.st().expr_view(s) else {
@@ -918,11 +931,13 @@ impl<'d> AddInductive<'d> {
                         if !self.d.is_unsafe {
                             self.check_positivity(tc, d, c.name, i)?;
                         }
-                        let l = self.mk_local_decl_for(tc, t);
-                        t = instantiate1(tc.st(), b, l);
+                        let l = self.mk_local_decl(tc, n, d, bi);
+                        crossed.push(l);
                     }
+                    t = b;
                     i += 1;
                 }
+                let t = instantiate_rev(tc.st(), t, &crossed);
                 if !self.is_valid_ind_app_idx(tc, t, idx) {
                     return crate::error::reject_other(format!(
                         "invalid return type for '{}'",
@@ -982,11 +997,14 @@ impl<'d> AddInductive<'d> {
         if n == 0 {
             return Ok(false);
         }
+        // spec 014 FR54: each domain instantiated with the locals before it, the result type once.
         let mut ty = self.d.types[0].ctors[0].ty;
         let mut i = 0;
         let mut to_check = Vec::new();
-        while let Some((d, b)) = Self::pi_parts(tc, ty) {
-            let fv = self.mk_local_decl_for(tc, ty);
+        let mut crossed: Vec<ExprId> = Vec::new();
+        while let ExprView::Pi(n, d, b, bi) = tc.st().expr_view(ty) {
+            let d = instantiate_rev(tc.st(), d, &crossed);
+            let fv = self.mk_local_decl(tc, n, d, bi);
             if i >= self.nparams {
                 let s = tc.ensure_type(d)?;
                 let ExprView::Sort(sl) = tc.st().expr_view(s) else {
@@ -996,9 +1014,11 @@ impl<'d> AddInductive<'d> {
                     to_check.push(fv);
                 }
             }
-            ty = instantiate1(tc.st(), b, fv);
+            crossed.push(fv);
+            ty = b;
             i += 1;
         }
+        let ty = instantiate_rev(tc.st(), ty, &crossed);
         let mut result_args = Vec::new();
         tc.st().app_spine(ty, &mut result_args);
         Ok(to_check.iter().any(|a| !result_args.contains(a)))

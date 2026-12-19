@@ -118,3 +118,25 @@ fn constructors_of_many_fields_get_lean_s_recursors() {
         assert!(r.is_ok(), "{threads} threads: {r:?}");
     }
 }
+
+/// spec 014 FR54: the recursive fields of a block are found by reducing only the fields' types
+/// that name one of its types (`many-fields`: `t : Tree` and `g : Nat → Tree` among fields of
+/// other types; `ctor-type-names-a-field`: `h : (fun _ : T => Nat) x`, which names `T` and
+/// reduces to `Nat`, no recursive field), and the constructors' fields are opened with each
+/// domain instantiated once: the export's recursors, nested blocks included, at 1 and 4 threads.
+#[test]
+fn recursive_fields_are_found_reducing_only_types_that_name_the_block() {
+    let many = String::from_utf8(zstd::decode_all(MANY_FIELDS).expect("decompress the export"))
+        .expect("an export is UTF-8");
+    let nested = std::fs::read_to_string(NESTED).expect("read the nested export");
+    for threads in [1, 4] {
+        for (name, text) in [
+            ("many-fields", many.as_str()),
+            ("ctor-type-names-a-field", NAMES_A_FIELD),
+            ("nested-twice", nested.as_str()),
+        ] {
+            let r = check(text, threads);
+            assert!(r.is_ok(), "{name}, {threads} threads: {r:?}");
+        }
+    }
+}
