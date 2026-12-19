@@ -878,15 +878,24 @@ fn is_ilean_path(rel: &str) -> bool {
     rel.ends_with(".ilean")
 }
 
-/// The pack that would hold the `.ilean` at `path` (a module's, in a package's build directory:
-/// [`crate::lake_traces::packs_of`]) and its key there (none: a module pack's own).
+/// The pack that would hold the `.ilean` at `path` and its key there (none: a module pack's own):
+/// the module's own `.slean` beside it (`lean -o M.slean -i M.ilean`, whatever the build directory
+/// is called: Lean's library built from source has its own), else, in a package's build directory,
+/// the next of [`crate::lake_traces::packs_of`].
 fn place(path: &std::path::Path) -> Option<(std::path::PathBuf, Option<String>)> {
     use crate::lake_traces::Holder;
+    if !is_ilean_path(path.to_str()?) {
+        return None;
+    }
+    // (Not observed: Lake's own look at the module's `.slean` is.)
+    let own = path.with_extension("slean");
+    if std::fs::metadata(&own).is_ok() {
+        return Some((own, None));
+    }
     let (build, pkg, rel) = crate::lake_traces::split_if(path, is_ilean_path)?;
     let module = crate::lake_traces::module_of(&rel)?;
     for h in crate::lake_traces::packs_of(&build, module) {
         match h {
-            // (Not observed: Lake's own look at the module's `.slean` is.)
             Holder::Own(own) => {
                 if std::fs::metadata(&own).is_ok() {
                     return Some((own, None));
@@ -1140,6 +1149,16 @@ mod tests {
         assert!(PREFETCHED.lock().unwrap().as_ref().unwrap().len() == 2);
         assert_eq!(get(&lib.join("A/C.ilean")), Some(c));
         assert!(PREFETCHED.lock().unwrap().as_ref().unwrap().len() == 1);
+        // A build directory of another name (Lean's library built from source: `build`): the
+        // module's own `.slean` beside its `.ilean` holds it.
+        let other = d.join("library/build/lib/lean/Init");
+        std::fs::create_dir_all(&other).unwrap();
+        std::fs::copy(lib.join("A/B.slean"), other.join("Prelude.slean")).unwrap();
+        assert_eq!(
+            get(&other.join("Prelude.ilean")).unwrap(),
+            br#"{"module":"A.B","own":true}"#
+        );
+        assert!(held(&other.join("Prelude.ilean")) && !held(&other.join("Core.ilean")));
         forget();
         let _ = std::fs::remove_dir_all(d);
     }
