@@ -2161,7 +2161,9 @@ fn derive(
     // [`write_expr_index`] wrote from the tags; the entries are written with the rows' views.
     let (rows_out, cold_out) = exprs_out.split_at_mut(XROW * n);
     let entries_at = slean_term::rows::entries_at(n32) - XROW * n;
-    let (_, entries_out) = cold_out.split_at_mut(entries_at);
+    // The entries, the cold table's tag after them.
+    let tag_at = cold_out.len() - 4;
+    let (_, entries_out) = cold_out[..tag_at].split_at_mut(entries_at);
     // A bound variable builds from no child: what a hole reads as.
     let hole = ExprNode::build(
         ExprView::BVar(0),
@@ -2573,6 +2575,31 @@ mod tests {
         sections.push(index);
         let _ = f.expr(proj);
         write::to_bytes(Profile::Package, "lean v4.36.0", &sections).0
+    }
+
+    /// spec 017 DEC-11: a pack whose expressions are three leaves (whose section, but for its
+    /// tag, is as long as three 24-byte rows) reads its own rows, and its compact encoding gives
+    /// it back byte for byte.
+    #[test]
+    fn a_pack_of_three_leaves_reads_its_split_rows() {
+        let store = Store::new();
+        let mut b = store.builder();
+        let s = b.mk_sort(LevelId::ZERO);
+        let k = b.mk_nat_small(7);
+        let lit = b.mk_str_lit("world");
+        b.give_back();
+        drop(b);
+        let f = store.freeze();
+        let sections = crate::terms::sections(&f, f.counts());
+        let raw = write::to_bytes(Profile::Package, "lean v4.36.0", &sections).0;
+        let pack = Pack::open(Arc::new(raw.clone())).unwrap();
+        let t = TermTables::of(&pack).unwrap();
+        assert_eq!(t.n_exprs, 3);
+        for e in [s, k, lit] {
+            assert_eq!(t.expr(e.0).unwrap(), f.expr_view(e));
+        }
+        let c = encode(&pack, 3).unwrap();
+        assert_eq!(decode(&c).unwrap(), raw);
     }
 
     /// spec 017 DEC-11: a pack written before the split rows (24-byte expression rows) reads the

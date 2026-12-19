@@ -3,9 +3,11 @@
 //! for an unused id), then the table of their cold fields: `m` (u32) and a zero u32; the
 //! `ceil(n / 64)` words (u64) whose bit `i % 64` of word `i / 64` is set when expression `i` has
 //! cold fields (every `Lam`, `Pi`, `Let` and `Proj`, and nothing else); their ranks (u32: the
-//! entries before each word's first), padded with zeros to 8 bytes; and the `m` entries (`x`,
-//! `y`: u32 each) in id order. A section of `24 * n` bytes is the rows of packs written before
-//! (`crate::rows_v2`).
+//! entries before each word's first), padded with zeros to 8 bytes; the `m` entries (`x`, `y`:
+//! u32 each) in id order; and [`TAG`]. A section of `24 * n` bytes is the rows of packs written
+//! before (`crate::rows_v2`): the tag makes this section's length 4 more than a multiple of 8, so
+//! never that (without it, `n` expressions of which `m = n - 3` have cold fields, `n` up to 64,
+//! took exactly `24 * n` bytes: a module of three constants' types read as 24-byte rows).
 
 use crate::ids::*;
 use crate::node::*;
@@ -13,6 +15,9 @@ use crate::terms::Terms;
 
 /// The length of one row.
 pub const ROW: usize = 16;
+
+/// The last 4 bytes of a section (little-endian): `DE11`.
+pub const TAG: u32 = u32::from_le_bytes(*b"DE11");
 
 /// The words of the presence bits of `n` expressions.
 fn words(n: u32) -> usize {
@@ -25,9 +30,10 @@ fn index_len(n: u32) -> usize {
     8 + 8 * w + (4 * w).next_multiple_of(8)
 }
 
-/// The length of the cold table of `n` expressions, `m` of which have cold fields.
+/// The length of the cold table of `n` expressions, `m` of which have cold fields (its tag
+/// included).
 fn cold_len(n: u32, m: u32) -> usize {
-    index_len(n) + 8 * m as usize
+    index_len(n) + 8 * m as usize + 4
 }
 
 /// The length of the section of `n` expressions, `m` of which have cold fields.
@@ -40,9 +46,9 @@ pub fn entries_at(n: u32) -> usize {
     ROW * n as usize + index_len(n)
 }
 
-/// Writes at the start of `index` (the section's bytes from `ROW * n` on) the cold table's count,
+/// Writes in `index` (the section's bytes from `ROW * n` on, to its end) the cold table's count,
 /// presence bits and ranks for expressions `0..n`, of which those `has_cold` holds for have cold
-/// fields; their count.
+/// fields, and its [`TAG`]; their count.
 pub fn write_cold_index(index: &mut [u8], n: u32, mut has_cold: impl FnMut(u32) -> bool) -> u32 {
     let w = words(n);
     let mut m = 0u32;
@@ -60,6 +66,8 @@ pub fn write_cold_index(index: &mut [u8], n: u32, mut has_cold: impl FnMut(u32) 
     index[..4].copy_from_slice(&m.to_le_bytes());
     index[4..8].fill(0);
     index[8 + 12 * w..index_len(n)].fill(0);
+    let end = index.len();
+    index[end - 4..].copy_from_slice(&TAG.to_le_bytes());
     m
 }
 
@@ -175,7 +183,7 @@ impl<'a> ColdIndex<'a> {
             return Err("expression rows: the section is too short for its rows".into());
         }
         let m = u32_at(b, 0);
-        if u32_at(b, 4) != 0 || b.len() != cold_len(n, m) {
+        if u32_at(b, 4) != 0 || b.len() != cold_len(n, m) || u32_at(b, b.len() - 4) != TAG {
             return Err("expression rows: the cold table is not as long as its count says".into());
         }
         let w = words(n);
@@ -189,7 +197,7 @@ impl<'a> ColdIndex<'a> {
         Ok(ColdIndex {
             bits,
             ranks,
-            entries: &b[index_len(n)..],
+            entries: &b[index_len(n)..b.len() - 4],
         })
     }
 
@@ -254,6 +262,39 @@ impl<'a> ExprSection<'a> {
 mod tests {
     use super::*;
     use crate::{BinderInfo, Store, TermsMut};
+
+    /// spec 017 DEC-11: a section is never as long as the 24-byte rows of as many expressions
+    /// (which a reader takes it for when it is), whatever their count and how many have cold
+    /// fields; three leaves' section reads back as its own rows.
+    #[test]
+    fn a_section_is_never_as_long_as_24_byte_rows() {
+        for n in 0..=200u32 {
+            for m in 0..=n {
+                let len = section_len(n, m);
+                assert_ne!(
+                    len,
+                    24 * n as usize,
+                    "{n} expressions, {m} with cold fields"
+                );
+                assert_eq!(len % 8, 4);
+            }
+        }
+        let store = Store::new();
+        let mut b = store.builder();
+        let s = b.mk_sort(LevelId::ZERO);
+        let v = b.mk_bvar(0);
+        let k = b.mk_nat_small(7);
+        b.give_back();
+        drop(b);
+        let f = store.freeze();
+        let n = f.counts().exprs;
+        let bytes = expr_section(&f, n);
+        assert_eq!(bytes.len(), section_len(n, 0));
+        let sec = ExprSection::parse(&bytes, n).expect("well formed");
+        for e in [s, v, k] {
+            assert_eq!(sec.view(e.0), Some(f.expr_view(e)));
+        }
+    }
 
     /// spec 017 DEC-11: a store's section gives back every expression with its cold fields,
     /// unused ids as unused, and is refused when its cold table's counts do not hold.
