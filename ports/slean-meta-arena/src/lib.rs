@@ -574,6 +574,44 @@ pub struct MCtx {
     /// configuration key): the answer and the names it took outside Meta's cache misses
     /// ([`offset::matches_instance`]).
     pub(crate) match_memo: FxHashMap<(ExprId, ExprId, u64), MatchMemo>,
+    /// The assignments' generation: it moves whenever an assignment, a rollback, a snapshot put
+    /// back or a new base value may change what [`inst`] gives ([`MCtx::compress`], which saves
+    /// an instantiation, gives the same and leaves it).
+    assign_gen: u64,
+    /// [`inst`]'s results, kept from call to call within a generation ([`InstMemo`]).
+    inst_memo: InstMemo,
+}
+
+/// [`inst`]'s memo: each term's instantiation with the generation it holds for
+/// ([`MCtx::assign_gen`]), an instantiation recorded as its own (no assigned metavariable is left
+/// in it). Meta instantiates the same terms again and again (each `isExprDefEqAux` both sides,
+/// for its cache key, nested in the comparison of their parents): within a generation each is
+/// worked out once (spec 027 FR25).
+#[derive(Default, Debug)]
+pub(crate) struct InstMemo {
+    generation: u64,
+    map: FxHashMap<ExprId, (ExprId, u64)>,
+}
+
+impl InstMemo {
+    /// The most entries the memo keeps before it starts over (stale generations' included).
+    const ROOM: usize = 1 << 16;
+
+    #[inline]
+    fn get(&self, e: ExprId) -> Option<ExprId> {
+        match self.map.get(&e) {
+            Some(&(r, g)) if g == self.generation => Some(r),
+            _ => None,
+        }
+    }
+
+    #[inline]
+    fn insert(&mut self, e: ExprId, r: ExprId) {
+        self.map.insert(e, (r, self.generation));
+        if r != e {
+            self.map.insert(r, (r, self.generation));
+        }
+    }
 }
 
 /// A `matchesInstance` answer of the question ([`MCtx::match_memo`]): the answer, the names its
@@ -758,6 +796,7 @@ impl MCtx {
     pub fn add_decl(&mut self, d: MVarDecl, base: Option<ExprId>) {
         if let Some(v) = base {
             self.base_evalue.insert(d.term, v);
+            self.assign_gen += 1;
         }
         self.by_term.insert(d.term, self.mvars.len());
         self.mvars.push(d);
@@ -768,6 +807,7 @@ impl MCtx {
     pub fn add_level_decl(&mut self, d: LMVarDecl, base: Option<LevelId>) {
         if let Some(v) = base {
             self.base_lvalue.insert(d.level, v);
+            self.assign_gen += 1;
         }
         self.by_level.insert(d.level, self.lmvars.len());
         self.lmvars.push(d);
@@ -961,6 +1001,7 @@ impl MCtx {
     /// Goes back to `snap` (made by [`MCtx::snapshot`] on this context).
     pub fn restore(&mut self, snap: &Snap) {
         debug_assert_eq!(snap.layers, self.layers, "a snapshot of another depth");
+        self.assign_gen += 1;
         self.evalue = snap.evalue.clone();
         self.lvalue = snap.lvalue.clone();
         self.etrail = snap.etrail.clone();
@@ -977,6 +1018,7 @@ impl MCtx {
     /// [`MCtx::snapshot`] at once, without copying either).
     pub fn exchange(&mut self, snap: Snap) -> Snap {
         debug_assert_eq!(snap.layers, self.layers, "a snapshot of another depth");
+        self.assign_gen += 1;
         Snap {
             evalue: std::mem::replace(&mut self.evalue, snap.evalue),
             lvalue: std::mem::replace(&mut self.lvalue, snap.lvalue),
@@ -1039,6 +1081,7 @@ impl MCtx {
     /// assigned and marked since dropped, the counter back), and the metavariables made since
     /// forgotten ([`MCtx::forget_created`]).
     pub fn thaw(&mut self, frozen: Frozen) {
+        self.assign_gen += 1;
         match frozen.copy {
             Some(copy) => {
                 self.exchange(copy);
@@ -1242,6 +1285,9 @@ impl MCtx {
     /// Goes back to `cp`: what was assigned since unassigned, what was marked instance-typed since
     /// unmarked, what was made since forgotten.
     pub fn rollback(&mut self, cp: Checkpoint) {
+        if self.etrail.len() > cp.etrail || self.ltrail.len() > cp.ltrail {
+            self.assign_gen += 1;
+        }
         // Newest first: a replaced value comes back before the assignment it replaced goes.
         while self.etrail.len() > cp.etrail {
             let (m, prev) = (self.etrail.pop(), self.eprev.pop());
@@ -1277,6 +1323,7 @@ impl MCtx {
 
     fn assign(&mut self, m: ExprId, v: ExprId) {
         debug_assert!(self.value(m).is_none());
+        self.assign_gen += 1;
         self.evalue.insert(m, v);
         self.etrail.push(m);
         self.eprev.push(None);
@@ -1284,6 +1331,7 @@ impl MCtx {
 
     fn assign_level(&mut self, m: LevelId, v: LevelId) {
         debug_assert!(self.level_value(m).is_none());
+        self.assign_gen += 1;
         self.lvalue.insert(m, v);
         self.ltrail.push(m);
         self.lprev.push(None);
@@ -1812,15 +1860,23 @@ fn elim_app<C: ArenaCtx>(
 /// its arguments (C++ `apply_beta` with zeta, metadata not preserved), as Meta's is, and
 /// universes are instantiated by [`inst_level`].
 pub fn inst<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId) -> ExprId {
-    if chk.ctx.mctx().nothing_assigned() {
+    if chk.ctx.mctx().nothing_assigned() || !chk.st.expr(e).has_mvar() {
         return e;
     }
-    inst_rec(chk, e, &mut LazyMemo::new())
+    let m = chk.ctx.mctx_mut();
+    let mut memo = std::mem::take(&mut m.inst_memo);
+    if memo.map.len() > InstMemo::ROOM {
+        memo.map.clear();
+    }
+    memo.generation = m.assign_gen;
+    let r = inst_rec(chk, e, &mut memo);
+    chk.ctx.mctx_mut().inst_memo = memo;
+    r
 }
 
 /// `inst_rec`'s term: `e` itself when nothing under it changed (`instantiateMVars` keeps an
 /// unchanged term as it is, `updateApp!` and the like), else interned from its new children.
-fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut LazyMemo) -> ExprId {
+fn inst_rec<C: ArenaCtx>(chk: &mut Checker<'_, C>, e: ExprId, memo: &mut InstMemo) -> ExprId {
     if !chk.st.expr(e).has_mvar() {
         return e;
     }
@@ -2124,5 +2180,66 @@ mod tests {
         b.thaw(frozen);
         assert_eq!(b.value(k), Some(n));
         assert!(b.engine_assigned().is_empty());
+    }
+
+    /// spec 027 FR25: [`inst`]'s memo holds within one generation of the assignments. An
+    /// assignment, a rollback that undoes one, a snapshot put back, a depth's end and a base value
+    /// found during the question each start another; saving an instantiation (`compress`), a
+    /// rollback with nothing to undo and a new depth do not. The memo answers only for its
+    /// generation, and records an instantiation as its own.
+    #[test]
+    fn the_instantiation_memo_holds_within_one_generation_of_the_assignments() {
+        let base = slean_term::Store::new().freeze();
+        let mut st = base.local();
+        let prefix = st.mk_name_from_dotted("_uniq");
+        let ty = st.mk_sort(LevelId::ZERO);
+        let lctx: std::rc::Rc<[u32]> = std::rc::Rc::from(Vec::new());
+        let found = st.mk_name_from_dotted("_uniq.99");
+        let found = st.mk_mvar(found);
+        let mut a = MCtx::new(0, 0, Vec::new(), Vec::new(), [], []);
+        a.ngen = NameGen { prefix, idx: 1 };
+        let mut mk =
+            |a: &mut MCtx| a.mk_fresh_expr_mvar_in(&mut st, ty, MVarKind::Natural, lctx.clone(), 0);
+        let (m, n, k) = (mk(&mut a), mk(&mut a), mk(&mut a));
+        let mut seen = vec![a.assign_gen];
+        let mut moved = |a: &MCtx, moves: bool, what: &str| {
+            let last = *seen.last().expect("a generation");
+            assert_eq!(a.assign_gen != last, moves, "{what}");
+            seen.push(a.assign_gen);
+        };
+        let cp = a.checkpoint();
+        a.rollback(cp);
+        moved(&a, false, "a rollback with nothing to undo");
+        a.assign(m, n);
+        moved(&a, true, "an assignment");
+        let frozen = a.freeze();
+        moved(&a, false, "a new depth");
+        let cp = a.checkpoint();
+        a.assign(n, ty);
+        moved(&a, true, "an assignment at the new depth");
+        a.compress(m, ty);
+        moved(&a, false, "a saved instantiation");
+        a.rollback(cp);
+        moved(&a, true, "a rollback that undoes an assignment");
+        let snap = a.snapshot();
+        a.restore(&snap);
+        moved(&a, true, "a snapshot put back");
+        let snap = a.snapshot();
+        let _ = a.exchange(snap);
+        moved(&a, true, "a snapshot exchanged");
+        a.thaw(frozen);
+        moved(&a, true, "a depth's end");
+        let mut d = a.decl(k).expect("declared").clone();
+        d.term = found;
+        a.add_decl(d, Some(ty));
+        moved(&a, true, "a base value found during the question");
+        let mut memo = InstMemo {
+            generation: a.assign_gen,
+            ..Default::default()
+        };
+        memo.insert(m, ty);
+        assert_eq!((memo.get(m), memo.get(ty)), (Some(ty), Some(ty)));
+        memo.generation += 1;
+        assert_eq!((memo.get(m), memo.get(ty)), (None, None));
     }
 }
