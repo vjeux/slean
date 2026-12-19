@@ -946,8 +946,16 @@ impl SimpHost for MetaCtx {
         chk: &mut slean_meta_arena::Checker<'_, Self>,
         n: NameId,
         e: ExprId,
+        ctx: Option<slean_meta_arena::simp::CallCtx>,
     ) -> slean_kernel::R<Option<slean_meta_arena::simp::Step>> {
-        foreign::simproc(chk, n, e)
+        foreign::simproc(chk, n, e, ctx)
+    }
+
+    fn simp_resolve_binder_name_hint(
+        chk: &mut slean_meta_arena::Checker<'_, Self>,
+        e: ExprId,
+    ) -> slean_kernel::R<Option<ExprId>> {
+        foreign::resolve_binder_name_hint(chk, e)
     }
 
     fn simp_methods_step(
@@ -1553,9 +1561,13 @@ fn run(
         procs: FxHashMap::default(),
     }));
     let menv = crate::env::environment::set_recording_deps(mctx_new.env.clone(), false);
+    // A constant a closure the run called added is found in the environment it left.
+    foreign::forget_added();
     let fallback = move |n: &Obj| -> Option<Obj> {
-        crate::env::environment::find(&menv, <Name as Value>::cast_ref(n), false)
+        let n = <Name as Value>::cast_ref(n);
+        crate::env::environment::find(&menv, n, false)
             .map(|c| c.into_obj())
+            .or_else(|| foreign::added(n))
     };
     // The local context's declarations, whose free variables a theorem's proof may be.
     let lctx_fvars: Vec<Expr> = {
@@ -1615,17 +1627,12 @@ fn run(
             let mut moved = false;
             let mut ran = false;
             let out = (|| {
-                // A configuration the engine does not model, or a simproc it does not implement
-                // that runs on every term, declines the call before anything is decoded.
+                // A configuration the engine does not model declines the call before anything is
+                // decoded.
                 {
                     let s0 = slean_meta_arena::simp::Simp::new(cfg, meta_cfg, index_cfg, 0);
                     if let Err(why) = s0.supported() {
                         return Out::Declined(why.to_string());
-                    }
-                    match slean_meta_arena::simp::simproc::unimplemented_everywhere(chk, &s0) {
-                        Ok(None) => {}
-                        Ok(Some(n)) => return Out::Declined(format!("simp: simproc {n}")),
-                        Err(err) => return Out::Declined(err.msg.clone()),
                     }
                 }
                 dec.begin(lctx.clone(), Some(before.mctx.clone()));

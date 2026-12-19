@@ -232,9 +232,20 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     fn simp_is_irreducible(chk: &mut Checker<'_, Self>, n: NameId) -> bool;
 
     /// The simproc `n`, one the engine does not implement, run by Lean on `e` (`SimprocEntry.try`
-    /// with its extra arguments removed): its step, its effects left in Lean's state. `None`: the
-    /// term or the step cannot be handed over (the call declines).
-    fn simp_foreign_simproc(chk: &mut Checker<'_, Self>, n: NameId, e: ExprId) -> R<Option<Step>>;
+    /// with its extra arguments removed) in the context `ctx` (`None`: the call's own, under
+    /// contextual hypotheses): its step, its effects left in Lean's state. `None`: the term or the
+    /// step cannot be handed over (the call declines).
+    fn simp_foreign_simproc(
+        chk: &mut Checker<'_, Self>,
+        n: NameId,
+        e: ExprId,
+        ctx: Option<CallCtx>,
+    ) -> R<Option<Step>>;
+
+    /// `Expr.resolveBinderNameHint e` (Lean/Meta/BinderNameHint.lean) run by Lean, whose fresh
+    /// user names take its macro scopes: the term, its effects left in Lean's state. `None`: the
+    /// term cannot be handed over (the call declines).
+    fn simp_resolve_binder_name_hint(chk: &mut Checker<'_, Self>, e: ExprId) -> R<Option<ExprId>>;
 
     /// `pre e` (`post e` when `post`) of methods that are not the default ones
     /// ([`Simp::custom_methods`]), run by Lean in the context `ctx`: its step, its effects left in
@@ -3226,9 +3237,15 @@ fn try_theorem_core<C: SimpHost>(
     if thm.perm && !aclt::ac_lt(chk, rhs, e)? {
         return Ok(None);
     }
-    if has_binder_name_hint(chk, ty) {
-        return decline("simp: a binder name hint");
-    }
+    // `rhs.resolveBinderNameHint` where the theorem has a hint.
+    let rhs = if has_binder_name_hint(chk, ty) {
+        match C::simp_resolve_binder_name_hint(chk, rhs)? {
+            Some(r) => r,
+            None => return decline("simp: a binder name hint"),
+        }
+    } else {
+        rhs
+    };
     C::simp_record(chk, thm.origin);
     let r = Res {
         expr: rhs,

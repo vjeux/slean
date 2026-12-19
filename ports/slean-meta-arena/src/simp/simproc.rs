@@ -319,34 +319,6 @@ const IMPLEMENTED: &[&str] = &[
     "List.reduceReplicate",
 ];
 
-/// A simproc of the context's arrays that the engine does not implement and that runs on every
-/// term (its pattern `*` alone, so that `Prop` finds it), if any: the call declines at its first
-/// term (interface fix by perf-meta: the caller declines it before decoding anything).
-pub fn unimplemented_everywhere<C: SimpHost>(
-    chk: &mut Checker<'_, C>,
-    s: &Simp,
-) -> R<Option<String>> {
-    let prop = chk.st.mk_sort(LevelId::ZERO);
-    for j in 0..C::simproc_array_count(chk) {
-        for pre in [true, false] {
-            let index_cfg = s.index_cfg;
-            let cands = with_cfg(chk, index_cfg, |chk| {
-                C::simproc_candidates(chk, j, pre, prop)
-            })?;
-            for c in cands {
-                if c.erased {
-                    continue;
-                }
-                let n = chk.st.name_to_string(c.name);
-                if !IMPLEMENTED.contains(&n.as_str()) {
-                    return Ok(Some(n));
-                }
-            }
-        }
-    }
-    Ok(None)
-}
-
 /// Mathlib's `existsAndEq` (Mathlib/Tactic/Simproc/ExistsAndEq.lean) where it continues:
 /// `withAbstractMVars` on a term without metavariables, `existsAndEqCore`'s
 /// `lambdaBoundedTelescope p 1` (a variable `a` for the predicate's binder), and no equation
@@ -385,7 +357,11 @@ fn exists_and_eq<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
 /// `h ≫ k` taken apart): `tryCancelPair`'s first test, `withNewMCtxDepth (isDefEq z x)` on the
 /// objects, failing continues; where they match, Lean's simproc runs (its `push inv` normal
 /// forms, `Push.pushCore`).
-fn cancel_iso<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
+fn cancel_iso<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    ctx: Option<super::CallCtx>,
+) -> R<Step> {
     // `let_expr CategoryStruct.comp C instCat x y t f g := e`
     let Some(a) =
         crate::simp_arith::match_app_pure(chk, e, "CategoryTheory.CategoryStruct.comp", 7)
@@ -402,19 +378,20 @@ fn cancel_iso<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     if !crate::with_new_mctx_depth(chk, |chk| crate::defeq::is_def_eq(chk, z, x))? {
         return Ok(Step::Continue(None));
     }
-    lean_or_decline(chk, "cancelIso", e, "simp: cancelIso's push inv")
+    lean_or_decline(chk, "cancelIso", e, ctx, "simp: cancelIso's push inv")
 }
 
-/// The simproc `n` run by Lean where the engine's port stops short of Lean's work
-/// ([`SimpHost::simp_foreign_simproc`]), declining `why` where it cannot be.
+/// The simproc `n` run by Lean in the context `ctx` where the engine's port stops short of Lean's
+/// work ([`SimpHost::simp_foreign_simproc`]), declining `why` where it cannot be.
 fn lean_or_decline<C: SimpHost>(
     chk: &mut Checker<'_, C>,
     n: &'static str,
     e: ExprId,
+    ctx: Option<super::CallCtx>,
     why: &'static str,
 ) -> R<Step> {
     let n = name(chk, n);
-    match C::simp_foreign_simproc(chk, n, e)? {
+    match C::simp_foreign_simproc(chk, n, e, ctx)? {
         Some(step) => Ok(step),
         None => decline(why),
     }
@@ -425,7 +402,11 @@ fn lean_or_decline<C: SimpHost>(
 /// a term `normFieldExpr?`'s `isApplicable` refuses (not numerals under `+ * - / ^ - ⁻¹`)
 /// continues; otherwise Lean's simproc runs (the field normalization, `run?`: `Grind.Field`,
 /// characteristic zero).
-fn norm_field_inv<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
+fn norm_field_inv<C: SimpHost>(
+    chk: &mut Checker<'_, C>,
+    e: ExprId,
+    ctx: Option<super::CallCtx>,
+) -> R<Step> {
     // `let_expr Inv.inv α _ a ← e`
     let Some(args) = crate::simp_arith::match_app_meta(chk, e, "Inv.inv", 3) else {
         return Ok(Step::Continue(None));
@@ -454,6 +435,7 @@ fn norm_field_inv<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
         chk,
         "Lean.Meta.Grind.Arith.normFieldInv",
         e,
+        ctx,
         "simp: normFieldInv's field normalization",
     )
 }
@@ -525,8 +507,8 @@ fn run<C: SimpHost>(
         "reduceIte" => reduce_ite(chk, s, e, false)?,
         "reduceDIte" => reduce_ite(chk, s, e, true)?,
         "ExistsAndEq.existsAndEq" => exists_and_eq(chk, e)?,
-        "cancelIso" => cancel_iso(chk, e)?,
-        "Lean.Meta.Grind.Arith.normFieldInv" => norm_field_inv(chk, e)?,
+        "cancelIso" => cancel_iso(chk, e, s.call_ctx(false).ok())?,
+        "Lean.Meta.Grind.Arith.normFieldInv" => norm_field_inv(chk, e, s.call_ctx(false).ok())?,
         // `unless (← inDSimp) do return .continue`: `simp` is not `dsimp`.
         "dreduceIte" | "dreduceDIte" => Step::Continue(None),
         "reduceCtorEq" => reduce_ctor_eq(chk, e)?,
@@ -671,8 +653,10 @@ fn run<C: SimpHost>(
                 !IMPLEMENTED.contains(&n_str.as_str()),
                 "IMPLEMENTED lists {n_str}, which run does not match"
             );
-            // Lean runs it (a `dsimp`'s `DSimproc` too, but not yet).
-            if !in_dsimp && let Some(step) = C::simp_foreign_simproc(chk, n, e)? {
+            // Lean runs it, in the context where the engine moved it (`dsimprocCore` runs only
+            // a `DSimproc`, whose step has no proof).
+            let ctx = s.call_ctx(in_dsimp).ok();
+            if let Some(step) = C::simp_foreign_simproc(chk, n, e, ctx)? {
                 return Ok(step);
             }
             return crate::decline_with(format!("simp: simproc {n_str}"));

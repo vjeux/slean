@@ -14,6 +14,24 @@ thread_local! {
     static IN_CLOSURE: Cell<u32> = const { Cell::new(0) };
     /// The constant the run declined for, to realize before running the call again ([`want`]).
     static WANTED: std::cell::RefCell<Option<Realize>> = const { std::cell::RefCell::new(None) };
+    /// Lean's environment once a closure the run called added constants to it (an auxiliary
+    /// definition a simproc made): where the engine's loader finds them ([`added`]).
+    static ADDED: std::cell::RefCell<Option<lean_types::lean::environment::LeanEnvironment>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// The constant `n` of the environment the run's closures left ([`ADDED`]), if any.
+pub(super) fn added(n: &Name) -> Option<Obj> {
+    ADDED.with(|a| {
+        let a = a.borrow();
+        crate::env::environment::find(a.as_ref()?, n, false).map(|c| c.into_obj())
+    })
+}
+
+/// Forgets the environment an earlier run's closures left (a new run's loader starts from its
+/// own).
+pub(super) fn forget_added() {
+    ADDED.with(|a| *a.borrow_mut() = None);
 }
 
 /// A constant the engine needs where Meta's call realizes it (`realizeConst`), which the
@@ -158,6 +176,7 @@ pub(super) fn simproc(
     chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
     n: NameId,
     e: ExprId,
+    ctx: Option<slean_meta_arena::simp::CallCtx>,
 ) -> slean_kernel::R<Option<slean_meta_arena::simp::Step>> {
     let Some(proc) = seed(chk).procs.get(&n).cloned() else {
         return Ok(None);
@@ -167,12 +186,28 @@ pub(super) fn simproc(
     let Some(f) = proc.ctor().map(|c| c.field(0).clone()) else {
         return Ok(None);
     };
-    call(chk, &f, e, None, |chk, mctx, names, o| {
+    call(chk, &f, e, ctx, |chk, mctx, names, o| {
         if dsimproc {
             decode_dstep(chk, mctx, names, o).map(dstep_to_step)
         } else {
             decode_step(chk, mctx, names, o)
         }
+    })
+}
+
+/// `Expr.resolveBinderNameHint e` run by Lean (its fresh user names are Lean's macro scopes), by
+/// [`call_with`] in the call's own context.
+pub(super) fn resolve_binder_name_hint(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    e: ExprId,
+) -> slean_kernel::R<Option<ExprId>> {
+    let run = |sm: &mut crate::simp::runtime::SimpM<'_>, eo: Expr| {
+        use crate::simp::runtime::SimpOps as _;
+        crate::meta::binder_name_hint::resolve_binder_name_hint(sm.meta_m().inner_mut(), &eo)
+            .map(|x| x.into_obj())
+    };
+    call_with(chk, e, None, run, |chk, mctx, names, o| {
+        decode_term(chk, mctx, names, <Expr as Value>::cast_ref(o))
     })
 }
 
@@ -259,6 +294,31 @@ fn call<T>(
         &Obj,
     ) -> Option<T>,
 ) -> slean_kernel::R<Option<T>> {
+    let run = |sm: &mut crate::simp::runtime::SimpM<'_>, eo: Expr| {
+        lean_obj::closure::Closure::cast_ref(f)
+            .clone()
+            .call(sm, vec![eo.into_obj()])
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    };
+    call_with(chk, e, ctx, run, read)
+}
+
+/// [`call`] with `run` in place of a Lean closure: Rust code of Lean's (a port), given the term.
+fn call_with<T>(
+    chk: &mut slean_meta_arena::Checker<'_, MetaCtx>,
+    e: ExprId,
+    ctx: Option<slean_meta_arena::simp::CallCtx>,
+    run: impl FnOnce(
+        &mut crate::simp::runtime::SimpM<'_>,
+        Expr,
+    ) -> Result<Obj, lean_types::lean::exception::Exception>,
+    read: impl FnOnce(
+        &mut slean_meta_arena::Checker<'_, MetaCtx>,
+        &lean_types::lean::metavar_context::MetavarContext,
+        &FxHashMap<NameId, ExprId>,
+        &Obj,
+    ) -> Option<T>,
+) -> slean_kernel::R<Option<T>> {
     use lean_types::lean::meta::basic::StateApi as _;
     use lean_types::lean::meta::tactic::simp::types::ContextApi as _;
     let Some(re) = seed(chk).reentry.clone() else {
@@ -305,17 +365,7 @@ fn call<T>(
     // whose own run throws it again. An interrupt, which it passes on, is kept for the code after:
     // the call is Meta's as well, and Meta's run meets it again (the cancellation token stays set).
     let out = re.run(&locals.meta_ctx, &simp_ctx, |sm| {
-        lean_obj::except::try_catch_runtime(
-            sm,
-            |sm| {
-                lean_obj::closure::Closure::cast_ref(f)
-                    .clone()
-                    .call(sm, vec![eo.into_obj()])
-                    .map(Some)
-                    .map_err(lean_types::lean::exception::Exception::from_obj)
-            },
-            |_, _| Ok(None),
-        )
+        lean_obj::except::try_catch_runtime(sm, |sm| run(sm, eo).map(Some), |_, _| Ok(None))
     });
     DEPTH.with(|d| d.set(d.get() - 1));
     IN_CLOSURE.with(|c| c.set(c.get() - 1));
@@ -340,6 +390,21 @@ fn call<T>(
             let idx = re.ngen();
             if idx > chk.ctx.arena.ngen.idx {
                 chk.ctx.arena.ngen.idx = idx;
+            }
+            // Constants the closure added (Meta's run sees them from here on, as the engine
+            // does).
+            let env = {
+                use lean_types::lean::core_m::StateApi as _;
+                re.core_st.get().env().clone()
+            };
+            if !env.as_obj().ptr_eq(chk.ctx.env.as_obj()) {
+                ADDED.with(|a| {
+                    *a.borrow_mut() = Some(crate::env::environment::set_recording_deps(
+                        env.clone(),
+                        false,
+                    ))
+                });
+                chk.ctx.env = env;
             }
             Ok(Some(a))
         }
