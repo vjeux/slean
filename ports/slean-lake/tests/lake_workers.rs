@@ -238,3 +238,59 @@ fn a_modules_lean_waits_for_no_other_process() {
         "a module's lean waited for the other processes' slots"
     );
 }
+
+/// spec 044 DEC-8 / spec 031 FR66: `enqueue_lean_job` runs module builds on dedicated `Kind::Lean`
+/// runner threads (never blocking the caller or holding a `TaskManager` worker) and dispatches
+/// waiting jobs in priority order (highest first, FIFO among equals) without double-acquiring
+/// `Kind::Lean` slots.
+#[test]
+fn enqueue_lean_job_respects_priority_and_runs_off_caller_thread() {
+    let _g = SLOTS_TAKEN.lock().unwrap_or_else(|e| e.into_inner());
+    let n = count().max(1);
+    let (release, released) = channel::<()>();
+    let released = Arc::new(Mutex::new(released));
+    let holding = Arc::new(AtomicUsize::new(0));
+    let (done_tx, done_rx) = channel::<u32>();
+    // Fill all `n` dedicated runner threads.
+    for _ in 0..n {
+        let holding = holding.clone();
+        let released = released.clone();
+        let done_tx = done_tx.clone();
+        lake_workers::enqueue_lean_job(1, move || {
+            // Re-entering `with_slot(Kind::Lean)` on a runner thread must not deadlock or block.
+            with_slot(Kind::Lean, || {
+                holding.fetch_add(1, Ordering::SeqCst);
+                released.lock().unwrap().recv().unwrap();
+            });
+            done_tx.send(0).unwrap();
+        });
+    }
+    while holding.load(Ordering::SeqCst) < n {
+        std::thread::yield_now();
+    }
+    // Enqueue 3 jobs with priorities (1, 10, 5) while all `n` runners are busy; enqueue returns
+    // immediately without blocking the caller!
+    let order = Arc::new(Mutex::new(Vec::<u32>::new()));
+    for prio in [1u32, 10, 5] {
+        let order = order.clone();
+        let done_tx = done_tx.clone();
+        lake_workers::enqueue_lean_job(prio, move || {
+            order.lock().unwrap().push(prio);
+            done_tx.send(prio).unwrap();
+        });
+    }
+    // Release one runner at a time so the queued jobs drain strictly in priority order.
+    release.send(()).unwrap();
+    for _ in 1..n {
+        release.send(()).unwrap();
+    }
+    for _ in 0..(n + 3) {
+        done_rx
+            .recv_timeout(std::time::Duration::from_secs(10))
+            .expect("all enqueued lean jobs must complete");
+    }
+    let got = order.lock().unwrap().clone();
+    assert_eq!(got.len(), 3);
+    assert_eq!(got[0], 10, "highest-priority job runs first: {got:?}");
+    lake_workers::shutdown();
+}

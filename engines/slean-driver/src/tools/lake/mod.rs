@@ -34,6 +34,17 @@ fn run(args: Vec<CString>) -> i32 {
     // spec 015 FR37: the workspace's ahead-of-time library update, which Lake's commands start in
     // the background once its imports are built or fetched.
     slean_lake::cli::main::set_aot_update(crate::aot::auto_update);
+    // spec 044 DEC-8 / spec 017 DEC-13: run eligible module builds directly as in-process sessions
+    // inside this multi-call `lake` binary (zero worker subprocesses, zero JSON pipes).
+    #[cfg(all(target_os = "linux", feature = "slean-runtime"))]
+    {
+        slean_lake::lake_main::set_in_process_hooks(
+            crate::lake_worker::prepare_in_process_sessions,
+            crate::lake_worker::init_in_process_lean,
+            crate::lake_worker::freeze_in_process_sessions,
+        );
+        slean_lake::build::lake_workers::set_in_process_runner(crate::lake_worker::run_in_process);
+    }
     slean_lake::lake_main::run(args)
 }
 

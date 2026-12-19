@@ -30,7 +30,161 @@ pub struct Ran {
 /// more: the build's end (`lake`'s main returning, or `IO.Process.exit`), so that no worker outlives
 /// the build and the build's resource usage includes its workers'.
 pub fn shutdown() {
+    lean_runner::shutdown();
     muxed::shutdown();
+}
+
+/// spec 044 DEC-8 / spec 031 FR66: dedicated OS runner pool for `Kind::Lean` module builds, so
+/// Lake jobs waiting for a slot or running an in-process `lean` session never hold a `TaskManager`
+/// worker (preventing pool starvation deadlocks at any `LEAN_NUM_THREADS >= 1`).
+mod lean_runner {
+    use super::{count, machine};
+    use std::cmp::Ordering;
+    use std::collections::BinaryHeap;
+    use std::sync::{Condvar, Mutex};
+
+    type Job = Box<dyn FnOnce() + Send + 'static>;
+
+    struct Entry {
+        priority: u32,
+        seq: u64,
+        job: Job,
+    }
+
+    impl PartialEq for Entry {
+        fn eq(&self, other: &Self) -> bool {
+            self.priority == other.priority && self.seq == other.seq
+        }
+    }
+    impl Eq for Entry {}
+    impl PartialOrd for Entry {
+        fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+            Some(self.cmp(other))
+        }
+    }
+    impl Ord for Entry {
+        fn cmp(&self, other: &Self) -> Ordering {
+            self.priority
+                .cmp(&other.priority)
+                .then_with(|| other.seq.cmp(&self.seq))
+        }
+    }
+
+    struct State {
+        shutdown: bool,
+        seq: u64,
+        spawned: usize,
+        busy: usize,
+        queue: BinaryHeap<Entry>,
+        threads: Vec<std::thread::JoinHandle<()>>,
+    }
+
+    static STATE: Mutex<State> = Mutex::new(State {
+        shutdown: false,
+        seq: 0,
+        spawned: 0,
+        busy: 0,
+        queue: BinaryHeap::new(),
+        threads: Vec::new(),
+    });
+    static WAKE: Condvar = Condvar::new();
+
+    thread_local! {
+        static ON_RUNNER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
+    /// Whether the current thread is one of [`lean_runner`]'s dedicated `Kind::Lean` slots.
+    pub(super) fn on_runner() -> bool {
+        ON_RUNNER.with(|c| c.get())
+    }
+
+    /// Enqueues `job` to run on one of at most `count()` dedicated `Kind::Lean` runner threads,
+    /// prioritized by `priority` (highest first, FIFO among equals). Returns immediately without
+    /// blocking the caller's `TaskManager` worker.
+    pub(super) fn enqueue(priority: u32, job: Job) {
+        let limit = count().max(1);
+        let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
+        let seq = st.seq;
+        st.seq += 1;
+        st.queue.push(Entry { priority, seq, job });
+        // Spawn a new runner lazily while demand exceeds idle runners and we are under `count()`.
+        let idle = st.spawned.saturating_sub(st.busy);
+        if st.queue.len() > idle && st.spawned < limit && !st.shutdown {
+            st.spawned += 1;
+            let idx = st.spawned;
+            let name = format!("lake-lean-{idx}");
+            match slean_rt::init::spawn_lean_thread(Some(&name), worker_loop) {
+                Ok(h) => st.threads.push(h),
+                Err(_) => {
+                    st.spawned -= 1;
+                    // Fallback: run directly on a fresh standard thread if `spawn_lean_thread` failed.
+                    if let Some(e) = st.queue.pop() {
+                        drop(st);
+                        (e.job)();
+                        return;
+                    }
+                }
+            }
+        }
+        WAKE.notify_one();
+    }
+
+    fn worker_loop() {
+        loop {
+            let entry = {
+                let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
+                loop {
+                    if let Some(e) = st.queue.pop() {
+                        st.busy += 1;
+                        break Some(e);
+                    }
+                    if st.shutdown {
+                        break None;
+                    }
+                    st = WAKE.wait(st).unwrap_or_else(|e| e.into_inner());
+                }
+            };
+            let Some(entry) = entry else {
+                return;
+            };
+            let _lane = machine().map(|m| m.acquire());
+            struct RunnerGuard;
+            impl Drop for RunnerGuard {
+                fn drop(&mut self) {
+                    ON_RUNNER.with(|c| c.set(false));
+                    let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
+                    st.busy = st.busy.saturating_sub(1);
+                }
+            }
+            ON_RUNNER.with(|c| c.set(true));
+            let _guard = RunnerGuard;
+            (entry.job)();
+        }
+    }
+
+    pub(super) fn shutdown() {
+        let threads = {
+            let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
+            st.shutdown = true;
+            WAKE.notify_all();
+            std::mem::take(&mut st.threads)
+        };
+        for h in threads {
+            let _ = h.join();
+        }
+        let mut st = STATE.lock().unwrap_or_else(|e| e.into_inner());
+        st.shutdown = false;
+        st.spawned = 0;
+        st.busy = 0;
+    }
+}
+
+/// spec 044 DEC-8: enqueues a module build onto `lake_workers`'s dedicated `Kind::Lean` runner
+/// pool (bounded to `count()` threads, prioritized by `priority`), returning immediately so the
+/// calling `TaskManager` worker is never blocked waiting for a slot or running an in-process
+/// `lean` session.
+pub fn enqueue_lean_job(priority: u32, job: impl FnOnce() + Send + 'static) {
+    lean_runner::enqueue(priority, Box::new(job));
 }
 
 /// The build's external processes of one kind running at once ([`with_slot`]): at most `n`, the
@@ -102,6 +256,11 @@ static SLOT_FREED: [Condvar; 2] = [Condvar::new(), Condvar::new()];
 /// process: modules waited behind C compilations of minutes that held every slot (LeanCert:
 /// 1-second modules waited 324 s behind `Mathlib.Tactic.Widget.StringDiagram:c.o`).
 pub(crate) fn with_slot<R>(kind: Kind, f: impl FnOnce() -> R) -> R {
+    // A `Kind::Lean` job running on `lean_runner` already owns its slot and machine lane without
+    // occupying a `TaskManager` worker (spec 044 DEC-8).
+    if kind == Kind::Lean && lean_runner::on_runner() {
+        return f();
+    }
     let (slots, freed) = (&SLOTS[kind as usize], &SLOT_FREED[kind as usize]);
     slean_rt::task::blocking(|| {
         let n = kind.slots() as u64;
@@ -221,15 +380,32 @@ fn mem_total_mib() -> Option<u64> {
 /// spec 044 FR1: how many modules a worker runs at a time, as sessions of its process.
 pub const AT_ONCE: usize = 8;
 
-/// `lean args` (the module's command line) with the variables `env` set, run as a session of a
-/// worker; `None` when the caller must spawn `lean` itself: another `lean` or environment than the
-/// workers', no worker could start, or the worker declined, died or answered wrongly.
+/// spec 044 DEC-8: hook installed by the multi-call `slean` driver to run eligible module builds
+/// directly as in-process sessions inside `lake` (zero worker subprocesses, zero JSON pipes).
+pub type InProcessRunner = fn(&str, &[String], &[(String, String)]) -> Option<Ran>;
+
+static IN_PROCESS: std::sync::OnceLock<InProcessRunner> = std::sync::OnceLock::new();
+
+/// Installs the in-process session runner for `lake` builds (spec 044 DEC-8).
+pub fn set_in_process_runner(f: InProcessRunner) {
+    let _ = IN_PROCESS.set(f);
+}
+
+/// `lean args` (the module's command line) with the variables `env` set, run as a session of this
+/// process (spec 044 DEC-8) or of a worker; `None` when the caller must spawn `lean` itself:
+/// another `lean` or environment than the workers', no worker could start, or the worker declined,
+/// died or answered wrongly.
 pub fn run(lean: &str, args: &[String], env: &[(&str, String)]) -> Option<Ran> {
     let env: Vec<(String, String)> = env
         .iter()
         .map(|(k, v)| (k.to_string(), v.clone()))
         .collect();
     with_slot(Kind::Lean, || {
+        if let Some(runner) = IN_PROCESS.get()
+            && let Some(ran) = runner(lean, args, &env)
+        {
+            return Some(ran);
+        }
         muxed::run(lean, args, &env, count(), AT_ONCE)
     })
 }

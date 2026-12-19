@@ -3681,12 +3681,55 @@ fn module_instances(m: &Obj, is_module: bool, skip_ir: bool) -> (Obj, Obj) {
     (ce, gm)
 }
 
-/// `recBuildElabArts.fetchCore presetup` within a job.
-fn elab_fetch_core(
+/// Post-compile action after [`build_lean_in`] runs on `lake_workers`'s dedicated runner thread.
+enum PostCompile {
+    /// Return `build_lean_in`'s artifacts as-is.
+    Plain,
+    /// Cacheable artifact-cache write (`cache_output_artifacts_in` + `with_ltar` + `write_outputs`).
+    Cacheable {
+        restore: bool,
+        dep_hash: u64,
+        ltar: Option<lean_obj::Shared<Obj>>,
+    },
+    /// Uncacheable artifact-cache read (`compute_artifacts_in` + `with_ltar`).
+    Uncacheable { ltar: Option<lean_obj::Shared<Obj>> },
+    /// Path-free cross-checkout share (`spec 031 FR105`).
+    Shareable {
+        dep_hash: u64,
+        ltar: Option<lean_obj::Shared<Obj>>,
+        pos: usize,
+    },
+}
+
+/// Fast-path outcome of [`elab_fetch_prepare`]: either already finished (`Ready`, no Lean
+/// compilation needed) or must run `lean` (`Compile`, dispatched to `lake_workers::enqueue_lean_job`
+/// without holding a `TaskManager` worker).
+enum ElabPlan {
+    Ready(Obj),
+    Compile(PostCompile),
+}
+
+fn with_ltar(arts: Obj, ltar: Option<&Obj>) -> Obj {
+    if some_art(field(&arts, 8)).is_none()
+        && let Some(l) = ltar
+    {
+        let mut a = arts;
+        a.make_mut()
+            .expect("a ModuleOutputArtifacts")
+            .set(8, LOption::some(l.clone()).into_obj());
+        return a;
+    }
+    arts
+}
+
+/// `recBuildElabArts.fetchCore presetup` — fast phase (trace replay, cache lookup, `ltar` unpack).
+/// Returns [`ElabPlan::Compile`] whenever `build_lean_in` is required so the caller can hand off to
+/// `lake_workers::enqueue_lean_job` and free its `TaskManager` worker immediately (spec 044 DEC-8).
+fn elab_fetch_prepare(
     jm: &mut crate::build::job_m::JobM<'_>,
     m: &Obj,
     presetup: &Obj,
-) -> Result<Obj, crate::util::elog::Failed> {
+) -> Result<ElabPlan, crate::util::elog::Failed> {
     use crate::config::module as md;
     let dep_trace = jm.trace().clone();
     let pc = presetup.ctor().expect("a ModulePreSetup");
@@ -3698,93 +3741,133 @@ fn elab_fetch_core(
     let saved = crate::build::common::adopt_log(jm, r)?;
     let p = field(field(m, 0), 0).clone();
     let dep_hash = crate::build::trace::fields(&dep_trace).3;
-    let up_to_date_artifacts = |jm: &mut crate::build::job_m::JobM<'_>,
-                                status: u8|
-     -> Result<(), crate::util::elog::Failed> {
+    let check_up_to_date = |jm: &mut crate::build::job_m::JobM<'_>,
+                            status: u8|
+     -> Result<bool, crate::util::elog::Failed> {
         if !crate::build::module_misc::check_artifacts_exist(m.clone(), is_module, postpone) {
             if status == 2 {
                 unpack_ltar_in(jm, m, &md::module_ltar_file(m.clone()), dep_hash)?;
             } else {
-                build_lean_in(jm, m, presetup)?;
+                return Ok(false);
             }
         }
-        Ok(())
-    };
-    let with_ltar = |arts: Obj, ltar: &Option<Obj>| {
-        if some_art(field(&arts, 8)).is_none() {
-            if let Some(l) = ltar {
-                let mut a = arts;
-                a.make_mut()
-                    .expect("a ModuleOutputArtifacts")
-                    .set(8, LOption::some(l.clone()).into_obj());
-                return a;
-            }
-        }
-        arts
+        Ok(true)
     };
     if crate::build::common::artifact_cache_writable(jm, &p) {
         let restore = crate::build::common::restore_all_artifacts(jm, &p);
         match fetch_from_cache(jm, m, presetup, saved, restore)? {
-            FetchState::Complete(arts) => Ok(arts),
+            FetchState::Complete(arts) => Ok(ElabPlan::Ready(arts)),
             FetchState::Incomplete(saved, ltar) => {
                 let status =
                     crate::build::common::replay_if_in(jm, &ce, &gm, m, &dep_trace, &saved, &old);
-                if crate::build::common::is_up_to_date(status) {
-                    up_to_date_artifacts(jm, status)?;
+                let ltar_s = ltar.as_ref().map(|o| lean_obj::Shared::new(o.clone()));
+                if crate::build::common::is_up_to_date(status) && check_up_to_date(jm, status)? {
+                    if crate::build::common::is_cacheable(status) {
+                        let arts = cache_output_artifacts_in(jm, m, is_module, restore, postpone)?;
+                        let arts = with_ltar(arts, ltar.as_ref());
+                        write_outputs(jm, m, dep_hash, &arts)?;
+                        Ok(ElabPlan::Ready(arts))
+                    } else {
+                        let arts = compute_artifacts_in(jm, m, is_module, postpone)?;
+                        Ok(ElabPlan::Ready(with_ltar(arts, ltar.as_ref())))
+                    }
+                } else if crate::build::common::is_cacheable(status) {
+                    Ok(ElabPlan::Compile(PostCompile::Cacheable {
+                        restore,
+                        dep_hash,
+                        ltar: ltar_s,
+                    }))
                 } else {
-                    build_lean_in(jm, m, presetup)?;
-                }
-                if crate::build::common::is_cacheable(status) {
-                    let arts = cache_output_artifacts_in(jm, m, is_module, restore, postpone)?;
-                    let arts = with_ltar(arts, &ltar);
-                    write_outputs(jm, m, dep_hash, &arts)?;
-                    Ok(arts)
-                } else {
-                    let arts = compute_artifacts_in(jm, m, is_module, postpone)?;
-                    Ok(with_ltar(arts, &ltar))
+                    Ok(ElabPlan::Compile(PostCompile::Uncacheable { ltar: ltar_s }))
                 }
             }
         }
     } else {
         let status = crate::build::common::replay_if_in(jm, &ce, &gm, m, &dep_trace, &saved, &old);
         if crate::build::common::is_up_to_date(status) {
-            up_to_date_artifacts(jm, status)?;
-            compute_artifacts_in(jm, m, is_module, postpone)
+            if check_up_to_date(jm, status)? {
+                Ok(ElabPlan::Ready(compute_artifacts_in(
+                    jm, m, is_module, postpone,
+                )?))
+            } else {
+                Ok(ElabPlan::Compile(PostCompile::Plain))
+            }
         } else if crate::build::common::artifact_cache_readable(jm, &p) {
             match fetch_from_cache(jm, m, presetup, saved, true)? {
-                FetchState::Complete(arts) => Ok(arts),
+                FetchState::Complete(arts) => Ok(ElabPlan::Ready(arts)),
                 FetchState::Incomplete(saved, ltar) => {
                     let s = crate::build::common::replay_if_in(
                         jm, &ce, &gm, m, &dep_trace, &saved, &old,
                     );
                     if crate::build::common::is_up_to_date(s) {
                         let arts = compute_artifacts_in(jm, m, is_module, postpone)?;
-                        Ok(with_ltar(arts, &ltar))
+                        Ok(ElabPlan::Ready(with_ltar(arts, ltar.as_ref())))
                     } else {
-                        let pos = jm.log.pos();
-                        let arts = build_lean_in(jm, m, presetup)?;
-                        // spec 031 FR105: with no artifact cache setting, a module whose build
-                        // observed no path is saved for the package's other checkouts.
-                        if crate::build::common::artifact_cache_configured(jm, &p).is_none()
-                            && crate::build::path_free::enabled()
-                            && let Some(reads) =
-                                crate::build::path_free::shareable(jm, m, presetup, pos)
-                        {
-                            let restore = crate::build::common::restore_all_artifacts(jm, &p);
-                            let arts =
-                                cache_output_artifacts_in(jm, m, is_module, restore, postpone)?;
-                            let arts = with_ltar(arts, &ltar);
-                            write_outputs(jm, m, dep_hash, &arts)?;
-                            crate::build::path_free::write_reads(jm, &p, dep_hash, &reads);
-                            Ok(arts)
-                        } else {
-                            Ok(arts)
-                        }
+                        Ok(ElabPlan::Compile(PostCompile::Shareable {
+                            dep_hash,
+                            ltar: ltar.map(lean_obj::Shared::new),
+                            pos: jm.log.pos(),
+                        }))
                     }
                 }
             }
         } else {
-            build_lean_in(jm, m, presetup)
+            Ok(ElabPlan::Compile(PostCompile::Plain))
+        }
+    }
+}
+
+/// Slow phase of `recBuildElabArts.fetchCore`: runs [`build_lean_in`] and its post-compile
+/// cache/share actions on a dedicated `lake_workers` runner thread.
+fn elab_run_compile(
+    jm: &mut crate::build::job_m::JobM<'_>,
+    m: &Obj,
+    presetup: &Obj,
+    post: PostCompile,
+) -> Result<Obj, crate::util::elog::Failed> {
+    let pc = presetup.ctor().expect("a ModulePreSetup");
+    let is_module = pc.u8(0) != 0;
+    let postpone = presetup_postpone_compile_m(presetup.clone()) != 0;
+    let p = field(field(m, 0), 0).clone();
+    match post {
+        PostCompile::Plain => build_lean_in(jm, m, presetup),
+        PostCompile::Cacheable {
+            restore,
+            dep_hash,
+            ltar,
+        } => {
+            build_lean_in(jm, m, presetup)?;
+            let arts = cache_output_artifacts_in(jm, m, is_module, restore, postpone)?;
+            let arts = with_ltar(arts, ltar.as_ref().map(|s| s.get()));
+            write_outputs(jm, m, dep_hash, &arts)?;
+            Ok(arts)
+        }
+        PostCompile::Uncacheable { ltar } => {
+            build_lean_in(jm, m, presetup)?;
+            let arts = compute_artifacts_in(jm, m, is_module, postpone)?;
+            Ok(with_ltar(arts, ltar.as_ref().map(|s| s.get())))
+        }
+        PostCompile::Shareable {
+            dep_hash,
+            ltar,
+            pos,
+        } => {
+            let arts = build_lean_in(jm, m, presetup)?;
+            // spec 031 FR105: with no artifact cache setting, a module whose build observed no
+            // path is saved for the package's other checkouts.
+            if crate::build::common::artifact_cache_configured(jm, &p).is_none()
+                && crate::build::path_free::enabled()
+                && let Some(reads) = crate::build::path_free::shareable(jm, m, presetup, pos)
+            {
+                let restore = crate::build::common::restore_all_artifacts(jm, &p);
+                let arts = cache_output_artifacts_in(jm, m, is_module, restore, postpone)?;
+                let arts = with_ltar(arts, ltar.as_ref().map(|s| s.get()));
+                write_outputs(jm, m, dep_hash, &arts)?;
+                crate::build::path_free::write_reads(jm, &p, dep_hash, &reads);
+                Ok(arts)
+            } else {
+                Ok(arts)
+            }
         }
     }
 }
@@ -3807,7 +3890,8 @@ pub fn module_rec_build_elab_arts(
     ctx: &Obj,
     log: Obj,
 ) -> Obj {
-    let caption = LString::new(&mod_name_str(&m));
+    let mod_name = mod_name_str(&m);
+    let caption = LString::new(&mod_name);
     crate::build::register::with_register_job_rs(Obj::boxed(0), caption, false, ctx, log, |log| {
         let (job, log) = match parts(build_info_fetch(
             infos::presetup(m.clone()),
@@ -3822,18 +3906,85 @@ pub fn module_rec_build_elab_arts(
             Err(r) => return r,
         };
         let ms = lean_obj::Shared::new(m.clone());
-        let body =
-            move |jm: &mut crate::build::job_m::JobM<'_>, presetup: Obj, _: &LOption<Obj>| {
-                let m = ms.get();
-                jm.set_trace(field(&presetup, 0).clone());
-                let arts = elab_fetch_core(jm, m, &presetup)?;
-                adjust_m_time_in(jm, arts, &crate::config::module::trace_file(m.clone()))
-            };
         let trace = crate::build::trace::build_trace_nil(LString::new("<nil>"));
-        let j = crate::build::common::map_job_kind_sync(
+        // spec 044 DEC-8: trace replay / cache lookup runs inline on the task-manager worker;
+        // modules that need `lean` enqueue onto `lake_workers`'s dedicated runner pool via an
+        // `IO.Promise` so no `TaskManager` worker is ever blocked waiting for a slot or running
+        // an in-process `lean` session.
+        let j = crate::build::job_monad::bind_job_task(
             Obj::boxed(0),
             job,
-            body,
+            move |c, presetup, state| {
+                let m = ms.get().clone();
+                let mut ready: Result<ElabPlan, crate::util::elog::Failed> =
+                    Ok(ElabPlan::Ready(Obj::boxed(0)));
+                let next_state = c.with_job_m(state, |jm| {
+                    jm.set_trace(field(&presetup, 0).clone());
+                    ready = elab_fetch_prepare(jm, &m, &presetup);
+                    jm.take_state()
+                });
+                match ready {
+                    Err(e) => {
+                        let out = c.with_job_m(next_state, |jm| {
+                            let s = jm.take_state();
+                            Obj::new_ctor(1, [Nat::from_u64(e.0 as u64).into_obj(), s], 0).finish()
+                        });
+                        crate::build::job_monad::JobStep::Done(out)
+                    }
+                    Ok(ElabPlan::Ready(arts)) => {
+                        let out = c.with_job_m(next_state, |jm| {
+                            let r = adjust_m_time_in(
+                                jm,
+                                arts,
+                                &crate::config::module::trace_file(m.clone()),
+                            );
+                            let s = jm.take_state();
+                            match r {
+                                Ok(a) => Obj::new_ctor(0, [a, s], 0).finish(),
+                                Err(crate::util::elog::Failed(pos)) => {
+                                    Obj::new_ctor(1, [Nat::from_u64(pos as u64).into_obj(), s], 0)
+                                        .finish()
+                                }
+                            }
+                        });
+                        crate::build::job_monad::JobStep::Done(out)
+                    }
+                    Ok(ElabPlan::Compile(post)) => {
+                        let (promise, task) = crate::build::job_monad::promise_task();
+                        let prio = crate::build::lake_workers::schedule::priority(&mod_name);
+                        let lake_session = slean_rt::session::current();
+                        let m_s = lean_obj::Shared::new(m);
+                        let pre_s = lean_obj::Shared::new(presetup);
+                        let st_s = lean_obj::Shared::new(next_state);
+                        crate::build::lake_workers::enqueue_lean_job(prio, move || {
+                            let _bind = lake_session.map(slean_rt::session::bind);
+                            let out = c.with_job_m(st_s.get().clone(), |jm| {
+                                let m = m_s.get();
+                                let r =
+                                    elab_run_compile(jm, m, pre_s.get(), post).and_then(|arts| {
+                                        adjust_m_time_in(
+                                            jm,
+                                            arts,
+                                            &crate::config::module::trace_file(m.clone()),
+                                        )
+                                    });
+                                let s = jm.take_state();
+                                match r {
+                                    Ok(a) => Obj::new_ctor(0, [a, s], 0).finish(),
+                                    Err(crate::util::elog::Failed(pos)) => Obj::new_ctor(
+                                        1,
+                                        [Nat::from_u64(pos as u64).into_obj(), s],
+                                        0,
+                                    )
+                                    .finish(),
+                                }
+                            });
+                            crate::build::job_monad::resolve_promise(&promise, out);
+                        });
+                        crate::build::job_monad::JobStep::Async(task)
+                    }
+                }
+            },
             false,
             fetch.clone(),
             pkg,

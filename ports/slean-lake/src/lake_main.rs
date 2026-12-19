@@ -32,8 +32,64 @@ lean_obj::import! {
     fn initialize_lake_version(builtin: u8) -> Obj = "initialize_Lake_Version";
 }
 
+/// spec 044 DEC-8: `(prepare, init_lean, freeze)` lifecycle hooks installed by `slean-driver` so
+/// `lake build` runs module compilations directly as in-process sessions inside `lake`.
+static IN_PROCESS_HOOKS: std::sync::OnceLock<(fn(), fn(), fn())> = std::sync::OnceLock::new();
+static IN_PROCESS_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Registers the in-process session lifecycle hooks (`prepare` before builtin init, `init_lean` to
+/// initialize Lean's runtime & search path for `run_shell`, `freeze` before Lake's CLI session).
+pub fn set_in_process_hooks(prepare: fn(), init_lean: fn(), freeze: fn()) {
+    let _ = IN_PROCESS_HOOKS.set((prepare, init_lean, freeze));
+}
+
+/// Returns `true` when `args` invokes a Lake build command that compiles Lean modules (preserving
+/// deferred 38 ms startup for `--version`, `--help`, `clean`, `update`, etc.).
+fn is_build_command(args: &[std::ffi::CString]) -> bool {
+    let mut skip_next = false;
+    for a in args.iter().skip(1) {
+        let Ok(s) = a.to_str() else {
+            continue;
+        };
+        if skip_next {
+            skip_next = false;
+            continue;
+        }
+        if matches!(
+            s,
+            "-d" | "--dir" | "-f" | "--file" | "-K" | "--packages" | "--cache"
+        ) {
+            skip_next = true;
+            continue;
+        }
+        if s.starts_with('-') {
+            continue;
+        }
+        return matches!(s, "build" | "test" | "check-build" | "check-test");
+    }
+    false
+}
+
 /// `main args : IO UInt32`: `Lake.cli args`, its exit code (a boxed `UInt32`).
 pub fn main(args: Obj) -> Result<Obj, Obj> {
+    if IN_PROCESS_ACTIVE.load(std::sync::atomic::Ordering::Acquire) {
+        if let Some(&(_, _, freeze)) = IN_PROCESS_HOOKS.get() {
+            freeze();
+        }
+        // spec 044 FR3 / DEC-8: run Lake's own CLI and lakefile elaboration inside a dedicated
+        // session so its writes stay isolated from the pristine global cells module sessions copy.
+        let lake_session = slean_rt::session::Session::new();
+        let code = match lake_session.run(|| lake_cli(args)) {
+            Ok(c) => c,
+            Err(slean_rt::session::Ended::Exit(c)) => c as u32,
+            Err(slean_rt::session::Ended::Panic(msg)) => {
+                eprintln!("{msg}");
+                1
+            }
+        };
+        let _ = lake_session.wait_tasks(std::time::Duration::from_secs(600));
+        return Ok(Obj::boxed(code as usize));
+    }
     Ok(Obj::boxed(lake_cli(args) as usize))
 }
 
@@ -150,6 +206,31 @@ pub fn ensure_frontend() {
 /// `Init.System.IO`, `Lake.DSL` and `Lake.CLI.Main`, Lean's frontend deferred ([`lake_defers`],
 /// [`ensure_frontend`]); `LakeMain`'s own `main` is [`main`].
 fn initialize(builtin: u8) -> Obj {
+    if IN_PROCESS_ACTIVE.load(std::sync::atomic::Ordering::Acquire) {
+        if let Some(&(_, init_lean, _)) = IN_PROCESS_HOOKS.get() {
+            init_lean();
+        }
+        let r = lean_obj::lean_main::initialize_imports(
+            builtin,
+            &[
+                runtime_initialize_init_system_io,
+                runtime_initialize_lake_dsl,
+                runtime_initialize_lake_cli_main,
+            ],
+        );
+        for init in [
+            initialize_lake_cli_main,
+            initialize_lake_dsl,
+            initialize_lake_cli_actions,
+            initialize_lake_version,
+        ] {
+            // not a Lean exception: an initializer's `IO` error.
+            if lean_obj::closure::decode_est_out(init(0)).is_err() {
+                eprintln!("lake: initializing Lake's modules failed");
+            }
+        }
+        return r;
+    }
     lean_obj::lean_main::lean_initialize(true);
     slean_leanobj::port::begin_deferral(lake_defers, lake_independent);
     let r = lean_obj::lean_main::initialize_imports(
@@ -181,6 +262,12 @@ pub fn run(args: Vec<std::ffi::CString>) -> i32 {
         return code;
     }
     crate::plan::begin(&args);
+    if let Some(&(prepare, _, _)) = IN_PROCESS_HOOKS.get()
+        && is_build_command(&args)
+    {
+        IN_PROCESS_ACTIVE.store(true, std::sync::atomic::Ordering::Release);
+        prepare();
+    }
     // spec 031 FR66 & spec 017 DEC-13: workers stop and in-memory packs flush on exit/error/signal.
     crate::build::local_pack::install_signal_flush(crate::build::lake_workers::shutdown);
     slean_rt::io::at_exit(crate::build::local_pack::flush_on_exit);

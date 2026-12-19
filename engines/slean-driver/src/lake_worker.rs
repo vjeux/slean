@@ -397,3 +397,162 @@ fn status_kib(field: &str) -> Option<u64> {
         .parse()
         .ok()
 }
+
+/// spec 044 DEC-8 / spec 017 DEC-13: prepares the multi-call `lake` process to run `lean` module
+/// builds directly as in-process sessions (called before builtin initialization).
+pub fn prepare_in_process_sessions() {
+    slean_rt::session::enable();
+    slean_ir::abi::set_session_hooks(slean_ir::abi::SessionHooks {
+        id: slean_rt::session::bound_session_id,
+        hold: slean_rt::session::hold,
+    });
+    slean_olean_abi::reader::share_regions();
+    slean_frontend::set_up_shell();
+    slean_lean::meta_match::shell::return_at_the_end();
+}
+
+/// spec 044 DEC-8: initializes Lean's runtime, full builtin packages, and `run_shell` state during
+/// `lake`'s pristine phase.
+pub fn init_in_process_lean() {
+    if let Err(e) = slean_rt::startup::init_fork_server() {
+        eprintln!("lake: in-process init failed: {e}");
+    }
+}
+
+/// spec 044 DEC-8 / spec 017 DEC-13: ends the pristine phase of an in-process `lake` build before
+/// Lake's CLI session and module sessions begin.
+pub fn freeze_in_process_sessions() {
+    slean_lean::env::keyed_decls_attribute::flush_all_pending();
+    slean_lean::env::lazy_import::keep_pristine();
+    slean_rt::session::on_session_switch(vec![
+        slean_lean::session::reset_thread,
+        slean_rt::task::run_idle_hooks,
+    ]);
+    let global = slean_rt::session::freeze();
+    slean_lean::data::util::importing_flag::enable_initializers_execution();
+    slean_base::logln!("lake-worker", "in-process sessions: {global} global cells");
+}
+
+/// Returns `true` iff `lean` resolves to the exact same binary file as this running `slean`/`lake`
+/// process (so `LEAN_OVERRIDE_LEAN` or another toolchain is never hijacked).
+fn is_own_binary(lean: &str) -> bool {
+    let Ok(exe) = std::env::current_exe() else {
+        return false;
+    };
+    let lean_path = std::path::Path::new(lean);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        if let (Ok(a), Ok(b)) = (std::fs::metadata(&exe), std::fs::metadata(lean_path)) {
+            return a.dev() == b.dev() && a.ino() == b.ino();
+        }
+    }
+    match (
+        std::fs::canonicalize(&exe),
+        std::fs::canonicalize(lean_path),
+    ) {
+        (Ok(a), Ok(b)) => a == b,
+        _ => false,
+    }
+}
+
+/// spec 044 DEC-8 / spec 017 DEC-13: runs one module's `lean` directly in-process as an isolated
+/// session inside `slean-lake` (zero worker subprocesses, zero JSON pipes). Returns `None` to fall
+/// back to a worker/subprocess when declined, when `lean` is another binary, or past RSS budget.
+pub fn run_in_process(
+    lean: &str,
+    args: &[String],
+    env: &[(String, String)],
+) -> Option<slean_lake::build::lake_workers::Ran> {
+    if !slean_rt::session::enabled() || !is_own_binary(lean) {
+        return None;
+    }
+    let budget = slean_lake::build::lake_workers::rss_budget_mib(1);
+    if status_kib("RssAnon").is_some_and(|k| k / 1024 > budget) {
+        return None;
+    }
+    let cwd = std::env::current_dir().ok()?;
+    let file = args
+        .iter()
+        .find(|a| a.ends_with(".lean"))
+        .map(String::as_str)
+        .unwrap_or("");
+    for (name, value) in env {
+        if is_process_wide_env(name)
+            && std::env::var_os(name).as_deref() != Some(std::ffi::OsStr::new(value))
+        {
+            slean_base::logln!(
+                "lake-worker",
+                "in-process decline {file} {name} differs from process"
+            );
+            return None;
+        }
+    }
+    if let Some(why) = crate::worker_decline::declined(args, &cwd) {
+        slean_base::logln!("lake-worker", "in-process decline {file} {why}");
+        return None;
+    }
+    if args.iter().any(|a| a == "--no-proof-cache") {
+        slean_base::logln!("lake-worker", "in-process decline {file} --no-proof-cache");
+        return None;
+    }
+    let capture = |name: &str| {
+        nix::sys::memfd::memfd_create(name, nix::sys::memfd::MFdFlags::MFD_CLOEXEC)
+            .map(std::fs::File::from)
+            .ok()
+    };
+    let (mut out, mut err) = (capture("stdout")?, capture("stderr")?);
+    let session = slean_rt::session::Session::new();
+    let has_search_path_env = env
+        .iter()
+        .any(|(k, _)| k == "LEAN_PATH" || k == "LEAN_SYSROOT");
+    if !env.is_empty() {
+        session.set_env(env.iter().cloned());
+    }
+    let null = std::fs::File::open("/dev/null").ok()?;
+    let dup = |f: &std::fs::File| f.try_clone().map(std::os::fd::OwnedFd::from);
+    for (i, f) in [(0, &null), (1, &out), (2, &err)] {
+        dup(f).and_then(|fd| session.capture(i, fd)).ok()?;
+    }
+    let argv_owned = args.to_vec();
+    let ended = session.run(|| {
+        if has_search_path_env && let Err(e) = slean_rt::startup::init_session_search_path() {
+            eprintln!("error: {e}");
+            return 1;
+        }
+        slean_rt::startup::run_shell(&argv_owned)
+    });
+    if !session.wait_tasks(std::time::Duration::from_secs(600)) {
+        slean_base::logln!("lake-worker", "a session's tasks outlived it by 600 s");
+    }
+    session.flush_streams();
+    if session.wait_tasks(std::time::Duration::ZERO) {
+        slean_ir::interp::forget_session(session.id());
+    }
+    drop(session);
+    let exit = match ended {
+        Ok(code) => code,
+        Err(slean_rt::session::Ended::Exit(code)) => code,
+        Err(slean_rt::session::Ended::Panic(msg)) => {
+            let _ = writeln!(err, "{msg}");
+            1
+        }
+    };
+    let read = |f: &mut std::fs::File| -> Option<Vec<u8>> {
+        let mut v = Vec::new();
+        f.rewind().and_then(|_| f.read_to_end(&mut v)).ok()?;
+        Some(v)
+    };
+    let (stdout, stderr) = (read(&mut out)?, read(&mut err)?);
+    let (made, freed, tasks) = slean_rt::session::census();
+    slean_base::logln!(
+        "lake-worker",
+        "in-process session {file} (sessions made {made}, freed {freed}; tasks {tasks}; anon {} MiB)",
+        status_kib("RssAnon").unwrap_or(0) / 1024
+    );
+    Some(slean_lake::build::lake_workers::Ran {
+        exit: exit as u32,
+        stdout,
+        stderr,
+    })
+}
