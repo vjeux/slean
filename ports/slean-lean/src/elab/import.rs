@@ -143,6 +143,8 @@ fn import_modules_kept_core(
         return Ok(env);
     }
     let body = move || -> Result<LeanEnvironment, IoError> {
+        // the import's time, from reading its modules (`SLEAN_LOG=env-loader`)
+        let t0 = std::time::Instant::now();
         for imp in imports.iter() {
             if matches!(
                 imp.module().view(),
@@ -192,6 +194,7 @@ fn import_modules_kept_core(
                 &st,
             )?;
             let s = lean_types::externs::init::system::st::r_ref_get_(&st);
+            let t_read = t0.elapsed();
             let modules = {
                 use lean_types::lean::environment::ImportStateApi as _;
                 s.module_names().len()
@@ -214,13 +217,22 @@ fn import_modules_kept_core(
             };
             let why = if let Some((base_env, n)) = kept {
                 crate::env::keyed_decls_attribute::flush_all_pending();
-                let plan = crate::env::module_data::plan_extend(&base_env, &s, level != 2, false)?;
+                let plan = crate::env::module_data::plan_extend(
+                    &base_env,
+                    &s,
+                    level != 2,
+                    false,
+                    !in_session,
+                )?;
+                let t_plan = t0.elapsed();
+                let mut t_init = t_plan;
                 let extended = match plan {
                     Some(plan) => {
                         let ready = match &session_prefix {
                             Some(p) => crate::env::session_base::run_base_initializers(p, &opts)?,
                             None => true,
                         };
+                        t_init = t0.elapsed();
                         if ready {
                             // spec 044 OQ2: a session's environment is freed with the session
                             let env = crate::env::module_data::extend_planned(
@@ -245,7 +257,16 @@ fn import_modules_kept_core(
                 };
                 crate::env::keyed_decls_attribute::flush_all_pending();
                 if let Some(env) = extended {
-                    slean_base::logln!("env-loader", "extend {n} {modules} memory");
+                    let ms = |d: std::time::Duration| d.as_millis();
+                    slean_base::logln!(
+                        "env-loader",
+                        "extend {n} {modules} memory ({} ms: reading {}, plan {}, initializers {}, the rest {})",
+                        ms(t0.elapsed()),
+                        ms(t_read),
+                        ms(t_plan - t_read),
+                        ms(t_init - t_plan),
+                        ms(t0.elapsed() - t_init)
+                    );
                     // `Runtime.forget`: never freed, or freed with the session (spec 044 OQ2)
                     let _ = lean_types::externs::init::system::io::forget(s);
                     let _ = lean_types::externs::init::system::io::forget(st);
@@ -261,8 +282,7 @@ fn import_modules_kept_core(
             } else {
                 "no kept import of its first modules"
             };
-            // why the import is finalized cold (`SLEAN_LOG=env-loader`)
-            slean_base::logln!("env-loader", "cold {modules} {why}");
+            // why the import is finalized cold, and its time (`SLEAN_LOG=env-loader`)
             crate::env::keyed_decls_attribute::flush_all_pending();
             let env = crate::env::module_data::finalize_import(
                 &s,
@@ -277,6 +297,12 @@ fn import_modules_kept_core(
             );
             crate::env::keyed_decls_attribute::flush_all_pending();
             let env = env?;
+            slean_base::logln!(
+                "env-loader",
+                "cold {modules} {why} ({} ms: reading {})",
+                t0.elapsed().as_millis(),
+                t_read.as_millis()
+            );
             // `Runtime.forget`: the import state is never freed, or freed with the session that
             // imported (spec 044 OQ2)
             let _ = lean_types::externs::init::system::io::forget(s);

@@ -1129,6 +1129,12 @@ struct Core<'a> {
     summaries: std::cell::RefCell<slean_leanobj::fx::FxHashMap<NameKey, PartSummaries>>,
     /// The names made from summaries' components, each once.
     imports: std::cell::RefCell<slean_leanobj::fx::FxHashMap<Box<[u8]>, Import>>,
+    /// The time spent loading modules' data parts and IR parts, and how many loads
+    /// (`SLEAN_LOG=env-loader`).
+    loads: std::cell::Cell<[(std::time::Duration, usize); 2]>,
+    /// spec 044 FR26: the module taken as a stub, and its own imports
+    /// ([`crate::env::session_base::set_prepare_stub`]).
+    stub: Option<(Name, LArray<Import>)>,
 }
 
 /// A module name as a hash map key: its cached hash and `Name.beq`, without making a string of it.
@@ -1151,6 +1157,16 @@ impl PartialEq for NameKey {
 impl Eq for NameKey {}
 
 impl Core<'_> {
+    /// `f`, a load of kind `k` (0: data parts, 1: IR parts), timed into [`Core::loads`].
+    fn timed<T>(&self, k: usize, f: impl FnOnce() -> T) -> T {
+        let t0 = std::time::Instant::now();
+        let r = f();
+        let mut loads = self.loads.get();
+        loads[k].0 += t0.elapsed();
+        loads[k].1 += 1;
+        self.loads.set(loads);
+        r
+    }
     fn find_arts(&self, m: &Name) -> Option<Obj> {
         crate::data::data::name_map::basic::name_map_find_q(self.arts, m)
             .get()
@@ -1389,12 +1405,12 @@ impl Core<'_> {
                     IRPhases::All
                 };
                 let parts = if needs_data && m.parts().is_empty() {
-                    self.load_data(i)?
+                    self.timed(0, || self.load_data(i))?
                 } else {
                     m.parts().clone()
                 };
                 let ir_parts = if needs_ir && m.ir_parts().is_empty() {
-                    self.load_ir(i)?
+                    self.timed(1, || self.load_ir(i))?
                 } else {
                     m.ir_parts().clone()
                 };
@@ -1433,13 +1449,27 @@ impl Core<'_> {
                 continue;
             }
             // A newly discovered module.
+            // spec 044 FR26: the stub's own imports, imported as it imports them; the stub is left
+            // out of the closure (the module it stands for is not built yet)
+            if let Some((stub, stub_imports)) = &self.stub
+                && stub == i.module()
+            {
+                self.go(
+                    stub_imports,
+                    import_all,
+                    is_exported,
+                    needs_data,
+                    needs_ir_trans,
+                )?;
+                continue;
+            }
             let parts = if needs_data {
-                self.load_data(i)?
+                self.timed(0, || self.load_data(i))?
             } else {
                 LArray::new()
             };
             let ir_parts = if needs_ir {
-                self.load_ir(i)?
+                self.timed(1, || self.load_ir(i))?
             } else {
                 LArray::new()
             };
@@ -1480,9 +1510,11 @@ pub fn import_modules_core(
     // spec 017 FR58: the parts of the closure's modules that packs hold, built ahead (a large
     // closure on threads sharing each pack's memo) for the walk below to read; what fails here,
     // the walk reads and reports itself.
+    let t0 = std::time::Instant::now();
     let _ = crate::env::pack_read::preload_imports(
         imports.iter().map(|i| i.module().clone()).collect(),
     );
+    let t_preload = t0.elapsed();
     let core = Core {
         global_level,
         arts: &arts,
@@ -1490,10 +1522,21 @@ pub fn import_modules_core(
         st: LeanRef::new(st.as_obj().clone()).expect("ImportStateM's state: an ST.Ref"),
         summaries: Default::default(),
         imports: Default::default(),
+        loads: Default::default(),
+        stub: crate::env::session_base::prepare_stub(),
     };
     core.go(imports, true, is_exported, true, false)?;
     // spec 017 FR27: the summaries the walk made, to their libraries' logs.
     slean_olean::summary::flush();
+    let [(t_data, n_data), (t_ir, n_ir)] = core.loads.get();
+    slean_base::logln!(
+        "env-loader",
+        "read: preload {} ms, {n_data} data loads {} ms, {n_ir} IR loads {} ms, the walk {} ms",
+        t_preload.as_millis(),
+        t_data.as_millis(),
+        t_ir.as_millis(),
+        (t0.elapsed() - t_preload - t_data - t_ir).as_millis()
+    );
     if (global_level as u8) < OLeanLevel::Private as u8 {
         for i in imports.iter() {
             if let Some(d) = core.lookup(i.module()).and_then(|m| main_module(&m)) {
@@ -1721,9 +1764,11 @@ fn finalize_import_v436(
 /// made of the import of `s`'s first modules, with nothing added since: `base`'s modules are a
 /// prefix of `s`'s, in its order, so every module keeps its index and the result is the one a cold
 /// `finalizeImport` of `s` makes. `base`'s constant maps are extended with the other modules'
-/// constants (each map's bucket array copied once, every entry of `base`'s shared); the extensions
-/// are finalized over all of `s`'s modules' entries, the initializers of `base`'s modules having run
-/// already (`interpretedModInits`). `None` when `base` cannot be extended so ([`plan_extend`]).
+/// constants (each map's bucket array copied once, every entry of `base`'s shared), or built as the
+/// cold import builds them when a map of all of `s`'s constants takes more buckets than `base`'s;
+/// the extensions are finalized over all of `s`'s modules' entries, the initializers of `base`'s
+/// modules having run already (`interpretedModInits`). `None` when `base` cannot be extended so
+/// ([`plan_extend`]).
 #[allow(clippy::too_many_arguments)]
 pub fn extend_import(
     base: &LeanEnvironment,
@@ -1737,7 +1782,7 @@ pub fn extend_import(
     is_module: bool,
     load_ir_sig: bool,
 ) -> Result<Option<LeanEnvironment>, IoError> {
-    match plan_extend(base, s, is_module, load_ir_sig)? {
+    match plan_extend(base, s, is_module, load_ir_sig, leak_env)? {
         Some(plan) => extend_planned(
             plan,
             imports,
@@ -1775,11 +1820,18 @@ pub fn plan_extend(
     s: &ImportState,
     is_module: bool,
     load_ir_sig: bool,
+    leak_env: bool,
 ) -> Result<Option<ExtendPlan>, IoError> {
     slean_leanobj::port::frontend_needed();
     let parts = import_parts(s, is_module, load_ir_sig)?;
-    let Some(maps) = extended_const_maps(base, &parts, is_module) else {
-        return Ok(None);
+    let maps = match extended_const_maps(base, &parts, is_module) {
+        Some(Extended::Maps(maps)) => maps,
+        // a constant two modules define is the cold import's to report
+        Some(Extended::Rebuild) => match cold_const_maps(s, &parts, leak_env) {
+            Ok(maps) => maps,
+            Err(_) => return Ok(declined(format_args!("a constant defined twice"))),
+        },
+        None => return Ok(None),
     };
     use lean_types::lean::environment::{
         EnvironmentHeaderApi as _, KernelEnvironmentApi as _, LeanEnvironmentApi as _,
@@ -1986,14 +2038,16 @@ fn cold_const_maps(
     Ok((const2_mod_idx, private_map, public_map))
 }
 
-/// spec 011 FR31: `base`'s constant maps with the constants of `parts`' modules past `base`'s; `None`
-/// when `base`'s modules are not the first of `parts`', it holds local constants, or a constant of a
-/// later module is in it already (see [`extend_import`]).
+/// spec 011 FR31: `base`'s constant maps with the constants of `parts`' modules past `base`'s
+/// ([`Extended::Maps`]), or [`Extended::Rebuild`] when a map of all the import's constants takes more
+/// buckets than `base`'s: the cold import's maps are then built instead, the rest of the import
+/// still extended from `base`; `None` when `base`'s modules are not the first of `parts`', it holds
+/// local constants, or a constant of a later module is in it already (see [`extend_import`]).
 fn extended_const_maps(
     base: &LeanEnvironment,
     parts: &ImportParts,
     is_module: bool,
-) -> Option<ConstMaps> {
+) -> Option<Extended> {
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
     use lean_types::lean::data::s_map::SMapApi as _;
     use lean_types::lean::environment::{
@@ -2078,7 +2132,16 @@ fn extended_const_maps(
         || !same(const2mod.as_obj(), num_private + num_extra)
         || (is_module && !same(public_map.as_obj(), num_public))
     {
-        return declined(format_args!("bucket counts"));
+        // A map of the whole import has more buckets than the base's (a base made for a smaller
+        // import, its maps sized for it): inserting into the base's would lay entries out in
+        // other buckets than the cold import's, so its maps are built as the cold import builds
+        // them, the rest still extended (1,085 of 1,155 extensions on the Mathlib.Order cone
+        // were declined for this, each importing cold)
+        slean_base::logln!(
+            "env-loader",
+            "extend: the constant maps are built for {num_private} constants"
+        );
+        return Some(Extended::Rebuild);
     }
     for (j, (d, ir)) in parts
         .module_data
@@ -2114,7 +2177,15 @@ fn extended_const_maps(
             }
         }
     }
-    Some((const2mod, private_map, public_map))
+    Some(Extended::Maps((const2mod, private_map, public_map)))
+}
+
+/// What [`extended_const_maps`] makes of a base's constant maps.
+enum Extended {
+    /// The base's maps with the other modules' constants.
+    Maps(ConstMaps),
+    /// The maps to build as the cold import builds them ([`cold_const_maps`]).
+    Rebuild,
 }
 
 /// The rest of `finalizeImport`, from the import's parts and constant maps: the extensions' initial
@@ -2150,7 +2221,10 @@ fn assemble_import(
     let (modules, module_data, ir_data) = (modules.clone(), module_data.clone(), ir_data.clone());
     let (const2_mod_idx, private_map, public_map) = maps;
     let md_arr = LArray::from_vec(module_data.clone());
+    // its phases' times (`SLEAN_LOG=env-loader`)
+    let t0 = std::time::Instant::now();
     let exts = crate::env::environment::env_ext_mk_initial_ext_states()?;
+    let t_initial = t0.elapsed();
     let from_hash_map = |m: HashMap<Name, ConstantInfo>| {
         SMap::<Name, ConstantInfo>::mk(
             false,
@@ -2218,12 +2292,15 @@ fn assemble_import(
     );
     // The entries this pass cannot place, kept for the loop's later passes (see `unplaced`).
     let _unplaced = unplaced::record(&md_arr);
+    let t_entries0 = t0.elapsed();
     let extensions = match from {
         Some(f) => set_imported_entries_from(exts.clone(), &md_arr, f)?,
         None => set_imported_entries(exts.clone(), md_arr.clone(), Nat::small(0))?,
     };
+    let t_entries = t0.elapsed();
     let server_is_main = level != OLeanLevel::Server;
     let ir_base_exts = set_imported_ir_entries(exts.clone(), LArray::from_vec(ir_data))?;
+    let t_ir = t0.elapsed();
     let server_base_exts = if server_is_main {
         extensions.clone()
     } else {
@@ -2251,12 +2328,25 @@ fn assemble_import(
         // Safety (the original's): nothing else holds `env` yet.
         env = lean_types::externs::init::system::io::mark_persistent(env);
     }
+    let t_server = t0.elapsed();
     if load_exts {
         env = finalize_loop(md_arr, opts.clone(), 0, env, from)?;
         if leak_env {
             env = lean_types::externs::init::system::io::mark_persistent(env);
         }
     }
+    let ms = |d: std::time::Duration| d.as_secs_f64() * 1000.0;
+    slean_base::logln!(
+        "env-loader",
+        "assemble{}: initial states {:.0} ms, setup {:.0}, entries {:.0}, IR {:.0}, server and maps {:.0}, finalization {:.0}",
+        if from.is_some() { " (extended)" } else { "" },
+        ms(t_initial),
+        ms(t_entries0 - t_initial),
+        ms(t_entries - t_entries0),
+        ms(t_ir - t_entries),
+        ms(t_server - t_ir),
+        ms(t0.elapsed() - t_server)
+    );
     let r = fi_mk_ref(
         <lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Obj> as slean_rt::containers::TreeMapExt<Name, Obj>>::empty()
             .into_obj(),

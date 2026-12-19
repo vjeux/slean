@@ -42,6 +42,84 @@ struct Base {
     lazy: std::sync::Arc<Lazy>,
     /// When it was last made or taken ([`TICK`]): the least recent goes first.
     used: u64,
+    /// spec 044 FR26: a base a `prepare` request made for one later session (its walk done
+    /// already), outside the least-recently-used bound: when it was made; it goes once a session
+    /// took or extended it, or [`PIN_TTL`] after it was made.
+    pinned: Option<std::time::Instant>,
+    /// spec 044 FR26: made with a stub ([`set_prepare_stub`]): it lacks the stubbed module, so no
+    /// import may take it whole for its key (the prepare's header can name the same imports as
+    /// the module it is for), only extend it.
+    stubbed: bool,
+}
+
+/// spec 044 FR26: how long a pinned base waits for the session it was made for.
+const PIN_TTL: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// spec 044 FR26: whether the bound session's import is to be a pinned base (a `prepare` request,
+/// [`pin_imports`]), and the modules of the base it made ([`pinned_modules`]).
+#[derive(Default)]
+struct Pin {
+    on: std::sync::atomic::AtomicBool,
+    modules: std::sync::atomic::AtomicUsize,
+    /// The module the import takes as a stub ([`set_prepare_stub`]): its name and its own
+    /// imports (module, `public`, `all`, `meta`).
+    stub: std::sync::Mutex<Option<(String, Vec<(String, bool, bool, bool)>)>>,
+}
+
+static PIN: lean_obj::session::SessionLocal<Pin> = lean_obj::session::SessionLocal::new();
+
+/// spec 044 FR26: the bound session's import is kept as a pinned base, walked before the session
+/// ends (a `prepare` request: Lake's scheduler asks for the import of a module's first modules
+/// while the last of its imports compiles, and sends the module to the same worker).
+pub fn pin_imports() {
+    PIN.with(|p| p.on.store(true, std::sync::atomic::Ordering::Relaxed));
+}
+
+/// spec 044 FR26: the modules of the pinned base the bound session made, if it made one.
+pub fn pinned_modules() -> Option<usize> {
+    PIN.with(
+        |p| match p.modules.load(std::sync::atomic::Ordering::Relaxed) {
+            0 => None,
+            n => Some(n),
+        },
+    )
+}
+
+/// spec 044 FR26: the bound session's import takes `module` (the last import of the module the
+/// base is for, not built yet) as a stub: `imports`, its own import statements (module, `public`,
+/// `all`, `meta`), are imported as that module imports them, so that the modules they bring get
+/// the flags they have in the module's own import, and the module itself is left out. Its header
+/// is then the module's import statements up to that one.
+pub fn set_prepare_stub(module: String, imports: Vec<(String, bool, bool, bool)>) {
+    PIN.with(|p| *p.stub.lock().unwrap_or_else(|e| e.into_inner()) = Some((module, imports)));
+}
+
+/// spec 044 FR26: the bound session's import stub ([`set_prepare_stub`]), as Lean values.
+pub(crate) fn prepare_stub() -> Option<(
+    lean_types::init::prelude::Name,
+    LArray<lean_types::lean::setup::Import>,
+)> {
+    if !lean_obj::session::bound() {
+        return None;
+    }
+    let stub = PIN.with(|p| p.stub.lock().unwrap_or_else(|e| e.into_inner()).clone())?;
+    use lean_types::lean::setup::ImportApi as _;
+    let name = |s: &str| {
+        slean_init::core_data::init::meta::defs::string_to_name(lean_obj::LString::new(s))
+    };
+    let imports = stub
+        .1
+        .iter()
+        .map(|(m, public, all, meta)| {
+            lean_types::lean::setup::Import::mk(name(m), *all, *public, *meta)
+        })
+        .collect::<Vec<_>>();
+    Some((name(&stub.0), LArray::from_vec(imports)))
+}
+
+/// spec 044 FR26: the pinned bases no session took within [`PIN_TTL`] go.
+fn expire_pins(bases: &mut Vec<Base>) {
+    bases.retain(|b| b.pinned.is_none_or(|t| t.elapsed() < PIN_TTL));
 }
 
 /// A base's walk ([`facts`]), done by the first session that takes it.
@@ -159,7 +237,9 @@ pub fn facts(
     };
     // The constant maps and the header hold no cell: an environment a state captured shares them
     // with this one, and is not walked through them again (most of the walk's objects otherwise).
-    let mut seen: HashSet<usize> = HashSet::new();
+    let mut seen: rustc_hash::FxHashSet<usize> =
+        rustc_hash::FxHashSet::with_capacity_and_hasher(1 << 20, Default::default());
+    let debug_paths = slean_base::debug("base-paths");
     for kenv in [env.base().private(), env.base().public()] {
         seen.insert(kenv.constants().as_obj().addr());
         seen.insert(kenv.const2_mod_idx().as_obj().addr());
@@ -189,51 +269,14 @@ pub fn facts(
             );
             continue;
         }
-        let mut todo = vec![(state.clone(), String::new())];
-        let mut mutable = None;
-        while let Some((o, path)) = todo.pop() {
-            if o.tag().is_none() || mapped(o.addr()) || !seen.insert(o.addr()) {
-                continue;
-            }
-            let at = |kind: String, i: usize| format!("{path}/{kind}.{i}");
-            match node(&o) {
-                Node::Ctor { tag, fields, .. } => todo.extend(
-                    fields
-                        .iter()
-                        .enumerate()
-                        .map(|(i, f)| (f.clone(), at(format!("c{tag}"), i))),
-                ),
-                Node::Array(fields) => todo.extend(
-                    fields
-                        .iter()
-                        .enumerate()
-                        .map(|(i, f)| (f.clone(), at("a".into(), i))),
-                ),
-                Node::Closure { fun, fixed, .. } => todo.extend(
-                    fixed
-                        .iter()
-                        .enumerate()
-                        .map(|(i, f)| (f.clone(), at(format!("f{fun:#x}"), i))),
-                ),
-                Node::Thunk(Some(v)) => todo.push((v.clone(), at("t".into(), 0))),
-                Node::Ref(_) if lean_obj::graph::is_global_cell(&o) => {}
-                Node::Ref(_) if slot_cells.contains(&o.addr()) => {}
-                Node::Ref(_) => {
-                    slean_base::logln!("env-loader", "base: slot {idx}: a local cell at {path}");
-                    mutable = Some("a reference cell")
-                }
-                Node::Opaque(t) if t == slean_rt::lean::LeanTask as u8 => {
-                    match lean_obj::LTask::<Obj>::cast_ref(&o).try_get() {
-                        Some(v) => todo.push((v.clone(), at("task".into(), 0))),
-                        None => mutable = Some("an unfinished task"),
-                    }
-                }
-                Node::Opaque(t) if t == slean_rt::lean::LeanPromise as u8 => {
-                    mutable = Some("a promise")
-                }
-                _ => {}
-            }
-        }
+        // The walk borrows what it reads: no reference count moves and no path is built (with
+        // them, a Mathlib-sized base's walk took most of a second); `SLEAN_DEBUG=base-paths`
+        // walks with the paths, for the log.
+        let mutable = if debug_paths {
+            mutable_with_paths(idx, state, &mapped, &mut seen, &slot_cells)
+        } else {
+            mutable_in(state, &mapped, &mut seen, &slot_cells)
+        };
         if let Some(what) = mutable {
             let name = names.get(idx).cloned().unwrap_or_else(|| format!("#{idx}"));
             if persistent.contains(&idx) {
@@ -249,6 +292,101 @@ pub fn facts(
     Ok(Facts { refresh })
 }
 
+/// What [`facts`]'s walk of one slot's state finds that no other session may share: a reference
+/// cell a session made (neither a global cell nor a slot's own), an unfinished task or a promise;
+/// the last one found. Scalars, objects in mapped regions and objects `seen` already are not
+/// walked. It borrows what it reads: no reference count moves.
+fn mutable_in<'a>(
+    root: &'a Obj,
+    mapped: &dyn Fn(usize) -> bool,
+    seen: &mut rustc_hash::FxHashSet<usize>,
+    slot_cells: &HashSet<usize>,
+) -> Option<&'static str> {
+    let mut mutable = None;
+    let mut todo: Vec<&'a Obj> = vec![root];
+    while let Some(o) = todo.pop() {
+        if o.tag().is_none() || mapped(o.addr()) || !seen.insert(o.addr()) {
+            continue;
+        }
+        match node(o) {
+            Node::Ctor { fields, .. } => todo.extend(fields),
+            Node::Array(fields) => todo.extend(fields),
+            Node::Closure { fixed, .. } => todo.extend(fixed),
+            Node::Thunk(Some(v)) => todo.push(v),
+            Node::Ref(_) if lean_obj::graph::is_global_cell(o) => {}
+            Node::Ref(_) if slot_cells.contains(&o.addr()) => {}
+            Node::Ref(_) => mutable = Some("a reference cell"),
+            Node::Opaque(t) if t == slean_rt::lean::LeanTask as u8 => {
+                match lean_obj::LTask::<Obj>::cast_ref(o).try_get() {
+                    Some(v) => todo.push(v),
+                    None => mutable = Some("an unfinished task"),
+                }
+            }
+            Node::Opaque(t) if t == slean_rt::lean::LeanPromise as u8 => {
+                mutable = Some("a promise")
+            }
+            _ => {}
+        }
+    }
+    mutable
+}
+
+/// [`mutable_in`], logging the path to each local cell it finds (`SLEAN_DEBUG=base-paths`).
+fn mutable_with_paths(
+    idx: usize,
+    state: &Obj,
+    mapped: &dyn Fn(usize) -> bool,
+    seen: &mut rustc_hash::FxHashSet<usize>,
+    slot_cells: &HashSet<usize>,
+) -> Option<&'static str> {
+    let mut todo = vec![(state, String::new())];
+    let mut mutable = None;
+    while let Some((o, path)) = todo.pop() {
+        if o.tag().is_none() || mapped(o.addr()) || !seen.insert(o.addr()) {
+            continue;
+        }
+        let at = |kind: String, i: usize| format!("{path}/{kind}.{i}");
+        match node(o) {
+            Node::Ctor { tag, fields, .. } => todo.extend(
+                fields
+                    .iter()
+                    .enumerate()
+                    .map(|(i, f)| (f, at(format!("c{tag}"), i))),
+            ),
+            Node::Array(fields) => todo.extend(
+                fields
+                    .iter()
+                    .enumerate()
+                    .map(|(i, f)| (f, at("a".into(), i))),
+            ),
+            Node::Closure { fun, fixed, .. } => todo.extend(
+                fixed
+                    .iter()
+                    .enumerate()
+                    .map(|(i, f)| (f, at(format!("f{fun:#x}"), i))),
+            ),
+            Node::Thunk(Some(v)) => todo.push((v, at("t".into(), 0))),
+            Node::Ref(_) if lean_obj::graph::is_global_cell(o) => {}
+            Node::Ref(_) if slot_cells.contains(&o.addr()) => {}
+            Node::Ref(_) => {
+                slean_base::logln!("env-loader", "base: slot {idx}: a local cell at {path}");
+                mutable = Some("a reference cell")
+            }
+            Node::Opaque(t) if t == slean_rt::lean::LeanTask as u8 => {
+                match lean_obj::LTask::<Obj>::cast_ref(o).try_get() {
+                    Some(v) => todo.push((v, at("task".into(), 0))),
+                    None => mutable = Some("an unfinished task"),
+                }
+            }
+            Node::Opaque(t) if t == slean_rt::lean::LeanPromise as u8 => {
+                mutable = Some("a promise")
+            }
+            _ => {}
+        }
+    }
+    mutable
+}
+
 /// FR17: offers `env`, the import `key` the bound session just made, as a base for the later
 /// sessions, unless it has fewer than [`min_modules`] modules or a base holds nine tenths of it
 /// already (extending that one again costs less than a base). The environment is made
@@ -260,12 +398,16 @@ pub fn offer(key: u64, env: LeanEnvironment) -> LeanEnvironment {
         KernelEnvironmentApi as _, LeanEnvironmentApi as _, VisibilityMapApi as _,
     };
     let modules = header(&env).module_names().len();
-    if modules < min_modules() || max_bases() == 0 {
+    let pinned =
+        lean_obj::session::bound() && PIN.with(|p| p.on.load(std::sync::atomic::Ordering::Relaxed));
+    let stubbed =
+        pinned && PIN.with(|p| p.stub.lock().unwrap_or_else(|e| e.into_inner()).is_some());
+    if !pinned && (modules < min_modules() || max_bases() == 0) {
         return env;
     }
     let inherited: HashSet<usize> = {
         let bases = BASES.lock().unwrap_or_else(|e| e.into_inner());
-        if bases.iter().any(|b| b.key == key) {
+        if bases.iter().any(|b| b.key == key && b.stubbed == stubbed) {
             return env;
         }
         let names = header(&env).module_names().clone();
@@ -282,7 +424,7 @@ pub fn offer(key: u64, env: LeanEnvironment) -> LeanEnvironment {
             .map(|bn| bn.len())
             .max()
             .unwrap_or(0);
-        if covered * 10 >= modules * 9 {
+        if !pinned && covered * 10 >= modules * 9 {
             return env;
         }
         bases.iter().flat_map(|b| b.cells.iter().copied()).collect()
@@ -305,29 +447,50 @@ pub fn offer(key: u64, env: LeanEnvironment) -> LeanEnvironment {
         .chain(inherited.iter().copied())
         .collect();
     let mut bases = BASES.lock().unwrap_or_else(|e| e.into_inner());
-    if bases.iter().any(|b| b.key == key) {
+    if bases.iter().any(|b| b.key == key && b.stubbed == stubbed) {
         return env;
     }
-    while bases.len() >= max_bases() {
-        match (0..bases.len()).min_by_key(|&i| bases[i].used) {
-            Some(i) => drop(bases.remove(i)),
-            None => break,
+    expire_pins(&mut bases);
+    if !pinned {
+        while bases.iter().filter(|b| b.pinned.is_none()).count() >= max_bases() {
+            match (0..bases.len())
+                .filter(|&i| bases[i].pinned.is_none())
+                .min_by_key(|&i| bases[i].used)
+            {
+                Some(i) => drop(bases.remove(i)),
+                None => break,
+            }
         }
     }
-    slean_base::logln!("env-loader", "base {modules}");
+    slean_base::logln!(
+        "env-loader",
+        "base {modules}{}",
+        if pinned { " pinned" } else { "" }
+    );
+    let lazy = std::sync::Arc::new(Lazy {
+        registries,
+        inherited,
+        facts: std::sync::OnceLock::new(),
+    });
     bases.push(Base {
         key,
         env: lean_obj::Shared::new(env.clone()),
         files,
         registry,
         cells,
-        lazy: std::sync::Arc::new(Lazy {
-            registries,
-            inherited,
-            facts: std::sync::OnceLock::new(),
-        }),
+        lazy: lazy.clone(),
         used: tick(),
+        pinned: pinned.then(std::time::Instant::now),
+        stubbed,
     });
+    drop(bases);
+    // A pinned base's walk is done now, before the session it is made for asks for it.
+    if pinned && walked(key, &env, &lazy).is_ok() {
+        PIN.with(|p| {
+            p.modules
+                .store(modules, std::sync::atomic::Ordering::Relaxed)
+        });
+    }
     env
 }
 
@@ -369,7 +532,8 @@ pub fn take(
 ) -> Result<Option<LeanEnvironment>, IoError> {
     let (env, refresh, registry_then) = {
         let mut bases = BASES.lock().unwrap_or_else(|e| e.into_inner());
-        let Some(k) = bases.iter().position(|b| b.key == key) else {
+        expire_pins(&mut bases);
+        let Some(k) = bases.iter().position(|b| b.key == key && !b.stubbed) else {
             return Ok(None);
         };
         let stale = bases[k]
@@ -394,11 +558,17 @@ pub fn take(
         }
         bases[k].used = tick();
         let b = &bases[k];
-        (b.env.get().clone(), b.lazy.clone(), b.registry)
+        let taken = (b.env.get().clone(), b.lazy.clone(), b.registry);
+        // spec 044 FR26: a pinned base is the one session's it was made for
+        if b.pinned.is_some() {
+            bases.remove(k);
+        }
+        taken
     };
     let Ok(refresh) = walked(key, &env, &refresh) else {
         return Ok(None);
     };
+    let t0 = std::time::Instant::now();
     // `withImporting`: options and extensions register only while importing.
     let act = lean_obj::closure::Closure::from_fn_with(
         vec![env.clone().into_obj(), opts.clone().into_obj()],
@@ -423,8 +593,9 @@ pub fn take(
     let env = refreshed(env, &refresh)?;
     slean_base::logln!(
         "env-loader",
-        "base taken {}",
-        header(&env).module_names().len()
+        "base taken {} (initializers and slots {} ms)",
+        header(&env).module_names().len(),
+        t0.elapsed().as_millis()
     );
     Ok(Some(crate::elab::import::fresh_realizations(env)))
 }
@@ -462,6 +633,8 @@ pub struct Prefix {
     key: u64,
     lazy: std::sync::Arc<Lazy>,
     registry: u64,
+    /// spec 044 FR26: a pinned base, which goes once the import extended it.
+    pinned: bool,
 }
 
 /// FR21: the base with the most modules that are the first of the import `s`'s, in its order,
@@ -471,6 +644,7 @@ pub fn prefix(s: &lean_types::lean::environment::ImportState) -> Option<Prefix> 
     use lean_types::lean::environment::ImportStateApi as _;
     let names = s.module_names();
     let mut bases = BASES.lock().unwrap_or_else(|e| e.into_inner());
+    expire_pins(&mut bases);
     let mut best: Option<(usize, Prefix)> = None;
     for (i, b) in bases.iter().enumerate() {
         let env = b.env.get();
@@ -480,21 +654,77 @@ pub fn prefix(s: &lean_types::lean::environment::ImportState) -> Option<Prefix> 
         if nb == 0 || nb > names.len() || best.as_ref().is_some_and(|(_, p)| p.modules >= nb) {
             continue;
         }
-        if !bnames
+        if let Some((k, (a, n))) = bnames
             .iter()
             .zip(names.iter())
-            .all(|(a, n)| lean_types::externs::init::prelude::name_beq(a, n))
+            .enumerate()
+            .find(|(_, (a, n))| !lean_types::externs::init::prelude::name_beq(a, n))
         {
+            // spec 044 FR26: why a pinned base, made for this module, does not serve it
+            if b.pinned.is_some() {
+                slean_base::logln!(
+                    "env-loader",
+                    "pinned base {nb}: module {k} is {} where the import has {}",
+                    crate::env::module_data::name_string(a),
+                    crate::env::module_data::name_string(n)
+                );
+            }
             continue;
         }
         let regions = crate::elab::import::first_regions(s, nb);
         let bregions = header.regions();
-        let same = regions.len() == bregions.len()
-            && regions
-                .iter()
-                .zip(bregions.iter())
-                .all(|(x, y)| x.root().as_obj().ptr_eq(y.root().as_obj()));
-        if same {
+        let differ = (regions.len() != bregions.len())
+            .then_some(regions.len().min(nb))
+            .or_else(|| {
+                regions
+                    .iter()
+                    .zip(bregions.iter())
+                    .position(|(x, y)| !x.root().as_obj().ptr_eq(y.root().as_obj()))
+            });
+        if let Some(k) = differ {
+            if b.pinned.is_some() {
+                use lean_types::lean::environment::{
+                    EffectiveImportApi as _, EnvironmentHeaderApi as _, ImportedModuleApi as _,
+                };
+                use lean_types::lean::setup::ImportApi as _;
+                use slean_rt::containers::HashMapExt as _;
+                // the first module the import brings with other flags than the base has it
+                let flags = |i: &lean_types::lean::environment::EffectiveImport| {
+                    let m = i.to_import();
+                    (
+                        m.import_all(),
+                        m.is_exported(),
+                        m.is_meta(),
+                        i.has_data(),
+                        i.ir_phases() as u8,
+                    )
+                };
+                let other = header
+                    .modules()
+                    .iter()
+                    .zip(names.iter())
+                    .enumerate()
+                    .find_map(|(j, (bm, n))| {
+                        let im = s.module_name_map().get(n)?.to_effective_import();
+                        let (fb, fi) = (flags(bm), flags(&im));
+                        (fb != fi).then(|| {
+                            format!(
+                                "module {j} ({}) as (all, public, meta, data, IR phases) {fb:?} in the base, {fi:?} in the import",
+                                crate::env::module_data::name_string(n)
+                            )
+                        })
+                    });
+                slean_base::logln!(
+                    "env-loader",
+                    "pinned base {nb}: its {} regions, the import's first modules' {} (at {k}); {}",
+                    bregions.len(),
+                    regions.len(),
+                    other.unwrap_or_else(|| "the same flags".into())
+                );
+            }
+            continue;
+        }
+        {
             best = Some((
                 i,
                 Prefix {
@@ -503,6 +733,7 @@ pub fn prefix(s: &lean_types::lean::environment::ImportState) -> Option<Prefix> 
                     key: b.key,
                     lazy: b.lazy.clone(),
                     registry: b.registry,
+                    pinned: b.pinned.is_some(),
                 },
             ));
         }
@@ -522,7 +753,13 @@ pub fn run_base_initializers(
     if walked(p.key, &p.env, &p.lazy).is_err() {
         return Ok(false);
     }
+    let t0 = std::time::Instant::now();
     crate::compiler_ir::compiler::init_attr::run_init_attrs(p.env.clone(), opts.clone())?;
+    slean_base::logln!(
+        "env-loader",
+        "base initializers {} ms",
+        t0.elapsed().as_millis()
+    );
     if registry() != p.registry {
         slean_base::logln!(
             "env-loader",
@@ -537,6 +774,13 @@ pub fn run_base_initializers(
 /// session's initial states.
 pub fn refresh_extended(env: LeanEnvironment, p: &Prefix) -> Result<LeanEnvironment, IoError> {
     let slots = walked(p.key, &p.env, &p.lazy).unwrap_or_default();
+    if p.pinned {
+        use lean_obj::Value as _;
+        BASES
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retain(|b| !b.env.get().as_obj().ptr_eq(p.env.as_obj()));
+    }
     refreshed(env, &slots)
 }
 
