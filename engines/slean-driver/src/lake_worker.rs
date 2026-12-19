@@ -110,9 +110,9 @@ pub(crate) fn set_up() -> Result<usize, String> {
 /// spec 044: runs `f` as the session `session` on a thread of its own, then waits for the
 /// session's tasks and flushes its streams, as the end of `lean` waits for its tasks
 /// (`lean_finalize_task_manager`); the session's `[init]` values go with it once no task of it is
-/// left (OQ2). A session that ended its process (`IO.Process.exit`, a panic, or
-/// `session::end_current` for a forced exit) ends its tasks as the process would (FR9, FR10): they
-/// are canceled and given a moment, not waited for (a language server's worker forces its exit on
+/// left (OQ2). A session whose Lean code exited (`IO.Process.exit`, `forceExit`:
+/// `session::end_by_exit`) or panicked ends its tasks as the process would (FR9, FR10): they are
+/// canceled and given a moment, not waited for (a language server's worker forces its exit on
 /// `exit` with its tasks still waiting for edits). `Err` when its thread could not run.
 pub(crate) fn run_session<R: Send + 'static>(
     session: &std::sync::Arc<slean_rt::session::Session>,
@@ -120,8 +120,12 @@ pub(crate) fn run_session<R: Send + 'static>(
 ) -> Result<Result<R, slean_rt::session::Ended>, String> {
     let s = session.clone();
     let ended = slean_rt::init::spawn_lean_thread(Some("session"), move || {
-        let ended = s.run(f);
-        let wait = if ended.is_err() || s.exit_code().is_some() {
+        // spec 044 FR10: a run whose Lean code exited ended with the code it exited with
+        let ended = s.run(f).and_then(|r| match s.exit_code() {
+            Some(code) => Err(slean_rt::session::Ended::Exit(code)),
+            None => Ok(r),
+        });
+        let wait = if ended.is_err() {
             s.interrupt();
             std::time::Duration::from_secs(2)
         } else {

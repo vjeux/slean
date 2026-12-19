@@ -1358,8 +1358,6 @@ pub fn process_exit(code: i32) -> ! {
 }
 
 fn exit_impl(code: i32, run_hooks: bool, flush: bool) -> ! {
-    // spec 044 FR10: in a session, the exit ends the session only
-    crate::session::exit_if_bound(code);
     if run_hooks {
         let hooks = std::mem::take(&mut *EXIT_HOOKS.lock().unwrap_or_else(|e| e.into_inner()));
         for f in hooks.into_iter().rev() {
@@ -1401,11 +1399,18 @@ fn exit_impl(code: i32, run_hooks: bool, flush: bool) -> ! {
 
 #[abi]
 pub extern "C-unwind" fn lean_io_exit(code: u8) -> lean_obj_res {
+    // spec 044 FR10: Lean code's exit in a session ends the session, not the process
+    if crate::session::end_by_exit(i32::from(code)) {
+        return io_result_mk_error_str("the session exited");
+    }
     exit_impl(i32::from(code), true, true)
 }
 
 #[abi]
 pub extern "C-unwind" fn lean_io_force_exit(code: u8) -> lean_obj_res {
+    if crate::session::end_by_exit(i32::from(code)) {
+        return io_result_mk_error_str("the session exited");
+    }
     exit_impl(i32::from(code), false, false)
 }
 

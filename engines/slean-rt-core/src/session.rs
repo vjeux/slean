@@ -188,9 +188,6 @@ thread_local! {
     static CURRENT: RefCell<Option<Arc<Session>>> = const { RefCell::new(None) };
 }
 
-/// The payload `IO.Process.exit` unwinds a session's run with ([`exit_if_bound`]).
-pub struct SessionExit(pub i32);
-
 impl Session {
     /// A new session, with the process's streams.
     pub fn new() -> Arc<Session> {
@@ -323,6 +320,25 @@ impl Session {
         }
     }
 
+    /// spec 044 FR10: what the session writes from now on to its captured standard output and
+    /// error goes nowhere: their descriptors are pointed at `/dev/null` (a process prints nothing
+    /// after its exit); what it wrote before stays where it went once flushed.
+    fn drop_output(&self) {
+        #[cfg(unix)]
+        if let Ok(null) = std::fs::OpenOptions::new().write(true).open("/dev/null") {
+            use std::os::fd::AsRawFd as _;
+            for f in &self.files[1..] {
+                let f = f.load(Ordering::Acquire);
+                if f != 0 {
+                    // SAFETY: a C stream the session's handle object keeps open while the session
+                    // lives; `dup2` replaces its descriptor atomically with one onto `/dev/null`,
+                    // which the stream keeps writing to.
+                    unsafe { libc::dup2(null.as_raw_fd(), libc::fileno(f as *mut libc::FILE)) };
+                }
+            }
+        }
+    }
+
     /// The session's standard stream `i` (borrowed: the session holds it while it lives), or
     /// `None` for the process's.
     pub(crate) fn stream(&self, i: usize) -> Option<*mut lean_object> {
@@ -355,8 +371,8 @@ impl Session {
     }
 
     /// Runs `f` with this session bound to the calling thread (and to the tasks `f` creates):
-    /// `Ok` with its result, or how it ended early, `IO.Process.exit` or a panic, which end only
-    /// the session (spec 044 FR10). Fires [`on_session_switch`] hooks when this thread last ran
+    /// `Ok` with its result, or the panic that ended it early, which ends only the session (spec
+    /// 044 FR10; an exit ends it without unwinding, [`end_by_exit`]). Fires [`on_session_switch`] hooks when this thread last ran
     /// another session (spec 044 FR3, matching `task_enter` for reused pool threads such as
     /// `lake-lean-*`).
     pub fn run<R>(self: &Arc<Session>, f: impl FnOnce() -> R) -> Result<R, Ended> {
@@ -364,15 +380,12 @@ impl Session {
         let _bound = Bound::new(Some(self.clone()));
         match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
             Ok(r) => Ok(r),
-            Err(p) => Err(match p.downcast::<SessionExit>() {
-                Ok(e) => Ended::Exit(e.0),
-                Err(p) => Ended::Panic(
-                    p.downcast_ref::<String>()
-                        .cloned()
-                        .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
-                        .unwrap_or_else(|| "a panic".to_string()),
-                ),
-            }),
+            Err(p) => Err(Ended::Panic(
+                p.downcast_ref::<String>()
+                    .cloned()
+                    .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
+                    .unwrap_or_else(|| "a panic".to_string()),
+            )),
         }
     }
 
@@ -382,10 +395,10 @@ impl Session {
     }
 }
 
-/// How a session's run ended early ([`Session::run`]).
+/// How a session's run ended early.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Ended {
-    /// `IO.Process.exit` with this code.
+    /// Its Lean code exited with this code ([`end_by_exit`], [`Session::exit_code`]).
     Exit(i32),
     /// A panic, with its message.
     Panic(String),
@@ -495,29 +508,25 @@ pub(crate) fn is_bound() -> bool {
     CURRENT.with(|c| c.borrow().is_some())
 }
 
-/// spec 044 FR10: the session bound to this thread ends as `IO.Process.forceExit` ends a process,
-/// without unwinding: its exit code recorded and its tasks canceled, so that what runs it waits for
-/// none of them (a language server's worker, which forces its process's exit with its tasks still
-/// waiting for edits, returns instead in a process running sessions).
-pub fn end_current(code: i32) {
-    if let Some(s) = current() {
-        *lock(&s.exit) = Some(code);
-        s.interrupt();
+/// spec 044 FR10: `IO.Process.exit` or `IO.Process.forceExit` called by Lean code in a session
+/// (that is not its process's own command, [`Session::set_pass_through_exit`]): the session ends
+/// as a process would, without unwinding (Rust's unwinding stops at the Lean ABI's `extern "C"`
+/// frames, and aborted the process): its first exit code recorded, its output flushed and from
+/// then on dropped (a process prints nothing after its exit), its tasks canceled. The caller
+/// returns an IO error, which ends the run's Lean code as it propagates; what runs the session
+/// reports the recorded code (`Session::exit_code`). `false`, nothing done, without such a session.
+pub fn end_by_exit(code: i32) -> bool {
+    let Some(s) = current() else {
+        return false;
+    };
+    if s.pass_through_exit.load(Ordering::Relaxed) {
+        return false;
     }
-}
-
-/// spec 044 FR10: `IO.Process.exit code` in a session: notes the code and unwinds the session's
-/// run ([`Session::run`] returns it). Returns when no session is bound or when the session is
-/// marked [`Session::set_pass_through_exit`].
-pub(crate) fn exit_if_bound(code: i32) {
-    if let Some(s) = current() {
-        if s.pass_through_exit.load(Ordering::Relaxed) {
-            return;
-        }
-        crate::observe::finish();
-        *lock(&s.exit) = Some(code);
-        std::panic::resume_unwind(Box::new(SessionExit(code)));
-    }
+    lock(&s.exit).get_or_insert(code);
+    s.flush_streams();
+    s.drop_output();
+    s.interrupt();
+    true
 }
 
 /// spec 044 FR4: the sessions of the tasks created while one was bound, by the task's address, in
@@ -885,6 +894,28 @@ mod tests {
         assert_eq!(r, Err(Ended::Panic("in the session".into())));
         assert_eq!(bound_session_id(), 0);
         assert_eq!(s.run(bound_session_id), Ok(s.id()));
+    }
+
+    /// spec 044 FR10: Lean code's exit ends its session without unwinding: the first code kept,
+    /// the session canceled; with no session bound, or for the process's own command's session,
+    /// nothing is done (the process exits).
+    #[test]
+    fn an_exit_ends_its_session_without_unwinding() {
+        assert!(!end_by_exit(3));
+        let s = Session::new();
+        assert_eq!(
+            s.run(|| {
+                assert!(end_by_exit(3));
+                assert!(end_by_exit(4));
+                interrupted()
+            }),
+            Ok(true)
+        );
+        assert_eq!(s.exit_code(), Some(3));
+        let lake = Session::new();
+        lake.set_pass_through_exit();
+        assert_eq!(lake.run(|| end_by_exit(5)), Ok(false));
+        assert_eq!(lake.exit_code(), None);
     }
 
     /// spec 044 FR9: a session's cancellation is its own: interrupting one session cancels its

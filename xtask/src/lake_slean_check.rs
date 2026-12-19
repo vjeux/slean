@@ -5849,6 +5849,60 @@ pub fn run(args: &Args) -> Result<(), String> {
         msgs_wrong.is_empty(),
         msgs_wrong.join("\n"),
     );
+    // 88. A module whose elaboration exits (`IO.Process.exit 3` in an `#eval`) ends its session
+    // only, as it ends a `lean` of its own (spec 044 FR10): its run's exit code is 3, what it printed
+    // before the exit is its output and nothing after it, and the worker runs the next module.
+    // Red first: "fatal runtime error: failed to initiate panic, error 3, aborting" (the exit
+    // unwound the session through the Lean ABI's `extern "C"` frames), every module after it lost.
+    let ex = scratch.join("session-exit");
+    let _ = std::fs::remove_dir_all(&ex);
+    self::write(&ex.join("lakefile.toml"), "name = \"x\"\n")?;
+    self::write(&ex.join("lean-toolchain"), "leanprover/lean4:v4.36.0\n")?;
+    self::write(
+        &ex.join("Exit.lean"),
+        "#eval IO.println \"before\"\n#eval (IO.Process.exit 3 : IO Unit)\n#eval IO.println \"after\"\n",
+    )?;
+    self::write(&ex.join("Next.lean"), "#eval 20 + 22\n")?;
+    let mut exit_wrong = Vec::new();
+    let one = |m: &str| vec![format!("{m}.lean")];
+    match lake_worker_session(&lake, &lean, &ex, &olean_env, &[one("Exit"), one("Next")]) {
+        Ok(answers) => match answers.as_slice() {
+            [
+                WorkerAnswer::Ran {
+                    exit: 3,
+                    stdout: first,
+                    ..
+                },
+                WorkerAnswer::Ran {
+                    exit: 0,
+                    stdout: next,
+                    ..
+                },
+            ] if first.contains("before") && !first.contains("after") && next.contains("42") => {}
+            _ => exit_wrong.push(
+                answers
+                    .iter()
+                    .map(|a| match a {
+                        WorkerAnswer::Ran {
+                            exit,
+                            stdout,
+                            stderr,
+                            ..
+                        } => format!("exit {exit}\n{stdout}{stderr}"),
+                        WorkerAnswer::Declined(why) => format!("declined: {why}"),
+                    })
+                    .collect::<Vec<_>>()
+                    .join("\n---\n"),
+            ),
+        },
+        Err(e) => exit_wrong.push(e),
+    }
+    step(
+        88,
+        "a module's exit ends its session only (spec 044 FR10)",
+        exit_wrong.is_empty(),
+        exit_wrong.join("\n"),
+    );
     if failures.is_empty() {
         Ok(())
     } else {

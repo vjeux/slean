@@ -2529,23 +2529,9 @@ pub fn worker_main(opts: lean_types::lean::data::options::Options) -> Result<u32
     let i = lean_types::externs::init::system::io::get_stdin();
     let o = lean_types::externs::init::system::io::get_stdout();
     let e = lean_types::externs::init::system::io::get_stderr();
-    // spec 044 FR23: a worker running as a session of the session server ends its session as the
-    // forced exit ends its process (its tasks canceled, not waited for) and returns its exit code:
-    // the server's process goes on with its other sessions
-    let returns = crate::meta_match::shell::returns_at_the_end();
     let r: Result<u32, IoError> = match init_and_run_worker(i, o, e.clone(), opts) {
-        Ok(_) if returns => {
-            slean_rt::session::end_current(0);
-            return Ok(0);
-        }
         Ok(_) => lean_types::externs::init::system::io::force_exit::<lean_types::Boxed<u32>>(0)
             .map(|b| b.get()),
-        Err(err) if returns => {
-            let s = slean_init::system::init::system::io_error::to_string(err);
-            let _ = slean_init::system::init::system::io::stream_put_str_ln(e, s);
-            slean_rt::session::end_current(1);
-            return Ok(1);
-        }
         Err(err) => {
             let s = slean_init::system::init::system::io_error::to_string(err);
             slean_init::system::init::system::io::stream_put_str_ln(e, s).and_then(|_| {

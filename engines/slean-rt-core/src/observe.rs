@@ -138,7 +138,8 @@ fn arm_run(root: &Path, args: &[String]) {
         *lock(&st.result) = Some(result);
     });
     // Standalone process runs flush via process `at_exit`; session runs flush in `startup::shell`
-    // and `session::exit_if_bound` without touching the process-wide `at_exit` hook.
+    // (an exit ends a session's run there too: `session::end_by_exit`) without touching the
+    // process-wide `at_exit` hook.
     #[cfg(feature = "runtime")]
     if crate::session::is_bound() {
         return;
