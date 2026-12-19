@@ -356,61 +356,40 @@ impl Zygote {
             );
             return None;
         };
-        // spec 042 FR3: the modules the worker's file imports, built ahead from their packs here,
-        // where every later worker shares them (pure data: no environment, no initializer).
-        if let Some(file) = args
+        let file = args
             .iter()
             .rev()
-            .find_map(|u| file_of_arg(u, Path::new(cwd)))
-        {
-            let t = std::time::Instant::now();
-            match slean_lean::env::pack_read::preload_file(&file) {
-                Ok(n) => slean_base::logln!(
-                    "zygote",
-                    "preloaded {n} modules of {} in {:.2} s",
-                    file.display(),
-                    t.elapsed().as_secs_f64()
-                ),
-                Err(e) => slean_base::logln!(
-                    "zygote",
-                    "preloading {}: {}",
-                    file.display(),
-                    slean_init::system::init::system::io_error::to_string(e).as_str()
-                ),
-            }
-        }
+            .find_map(|u| file_of_arg(u, Path::new(cwd)));
         // spec 042 FR4: a fork server's pristine zygote forks no worker: each header's runs go to
-        // an import parent of its own, forked from it once (with the packs' parts built above),
-        // whose imports are made and frozen there (FR2). A run never meets the state another
-        // header's initializers left (spec 011 FR32), and none runs fresh for it. A run loading
-        // plugins or dynamic libraries (`fresh`) is forked from here: they load before its import
-        // (an import parent imported first), with the parts built above shared.
+        // an import parent of its own, forked from it once, whose imports are made and frozen
+        // there (FR2). A run never meets the state another header's initializers left (spec 011
+        // FR32), and none runs fresh for it. A run loading plugins or dynamic libraries (`fresh`)
+        // is forked from here: they load before its import (an import parent imported first),
+        // with the parts built ahead here shared.
         let fresh = req.get("fresh").and_then(|v| v.as_bool()) == Some(true);
         if self.parents.is_some() && !fresh {
-            let key = args
-                .iter()
-                .rev()
-                .find_map(|u| file_of_arg(u, Path::new(cwd)))
-                .and_then(|f| slean_lean::env::pack_read::header_key(&f));
-            match key {
-                // A header asked for the first time gets no import parent: its run is forked from
-                // here and makes its import itself (on the parts built ahead above), which ends
-                // with it. A cold `lake build`'s modules each have a header of their own, and an
-                // import parent kept for one run held its import for nothing (perf-jit's batteries
-                // build at -j 12 kept 21 of them, 4.2 GB of its 6.3 GB peak); a header asked again
-                // (an edited file's, a server's next run) gets one, which its later runs share.
+            match file
+                .as_deref()
+                .and_then(slean_lean::env::pack_read::header_key)
+            {
+                // A header asked for the first time gets no import parent: a replica forks its
+                // run, which makes its import itself, which ends with it. A cold `lake build`'s
+                // modules each have a header of their own, and an import parent kept for one run
+                // held its import for nothing (perf-jit's batteries build at -j 12 kept 21 of
+                // them, 4.2 GB of its 6.3 GB peak); a header asked again (an edited file's, a
+                // server's next run) gets one, which its later runs share.
                 Some(key)
                     if self.parents.as_ref().is_some_and(|p| p.contains_key(&key))
                         || !self.seen.insert(key.clone()) =>
                 {
-                    return self.to_import_parent(conn, Some(key));
+                    let _ = self.to_import_parent(conn, Some(key));
                 }
                 // A header's first run goes to a replica, which forks it: the pristine zygote,
                 // whose fork copies the page tables of every part it built, forks none.
                 Some(_) if !self.replicas.is_empty() => {
-                    return self.to_import_parent(conn, None);
+                    let _ = self.to_import_parent(conn, None);
                 }
-                Some(_) => {}
+                Some(_) => return self.fork_worker(conn, file.as_deref(), &args, cwd, sock),
                 None => {
                     answer(
                         &conn,
@@ -419,6 +398,31 @@ impl Zygote {
                     return None;
                 }
             }
+            // The run is answered (redirected) before the parts it imports are built here: an
+            // import parent or a replica builds what it lacks itself, and this zygote's memo is
+            // kept up to date for the ones forked later (perf-daemon, Dec 18: 155 s of a cold
+            // Mathlib build's 868 s were these builds, on this one thread).
+            if let Some(f) = &file {
+                build_ahead(f);
+            }
+            return None;
+        }
+        self.fork_worker(conn, file.as_deref(), &args, cwd, sock)
+    }
+
+    /// spec 042 FR3: forks the worker of the run `conn` asked for (`args` in `cwd`, its streams
+    /// on `sock`), the modules its `file` imports built ahead from their packs here first, where
+    /// every later worker shares them.
+    fn fork_worker(
+        &mut self,
+        conn: UnixStream,
+        file: Option<&Path>,
+        args: &[String],
+        cwd: &str,
+        sock: &str,
+    ) -> Option<Worker> {
+        if let Some(f) = file {
+            build_ahead(f);
         }
         match slean_rt::task::fork_runtime() {
             Err(e) => {
@@ -989,6 +993,26 @@ pub(crate) fn preload(file: &Path) {
     // An import ends with initializers' execution off (`withImporting`): the workers forked
     // afterwards import with it on, as `lean` sets it up.
     slean_lean::data::util::importing_flag::enable_initializers_execution();
+}
+
+/// spec 042 FR3: the modules `file` imports, built ahead from their packs in this zygote (pure
+/// data: no environment, no initializer), where every worker forked afterwards shares them.
+fn build_ahead(file: &Path) {
+    let t = std::time::Instant::now();
+    match slean_lean::env::pack_read::preload_file(file) {
+        Ok(n) => slean_base::logln!(
+            "zygote",
+            "preloaded {n} modules of {} in {:.2} s",
+            file.display(),
+            t.elapsed().as_secs_f64()
+        ),
+        Err(e) => slean_base::logln!(
+            "zygote",
+            "preloading {}: {}",
+            file.display(),
+            slean_init::system::init::system::io_error::to_string(e).as_str()
+        ),
+    }
 }
 
 /// The local path of a `file://` URI (percent-escapes decoded), as the watchdog names a worker's
