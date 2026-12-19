@@ -5,6 +5,12 @@
 //! `tests/perf/let-fold.lean` with `n` raised from 16 to 60, compressed with zstd:
 //! `let d := bits #n 0; (rfl : d + 0 = Nat.add d 0)`, where `bits #n 0` makes 2^n recursive
 //! calls to evaluate (never ending, at 60) and the comparison needs only `HAdd.hAdd` unfolded.
+//!
+//! `unfold-before-literal.ndjson.zst` is the arena's `perf/unfold-before-literal` test, its
+//! export with the count of `g` that `slowA`, `slowB` and `slowC` call raised from 19 to 60,
+//! compressed with zstd: `[slowA, 1].sum = slowA + (1 + 0)`, `[slowB, 0].sum = slowB + 0` and
+//! `[2, slowC, 1].sum = 2 + (slowC + (1 + 0))`, all by `rfl`, where the comparisons need only
+//! unfolding and evaluating `g 60 _` never ends.
 
 use slean_kernel::nbe::check_export_nbe;
 use slean_kernel::{CheckOptions, Failure};
@@ -12,6 +18,7 @@ use std::sync::mpsc;
 use std::time::Duration;
 
 const LET_FOLD: &[u8] = include_bytes!("data/let-fold.ndjson.zst");
+const UNFOLD_BEFORE_LITERAL: &[u8] = include_bytes!("data/unfold-before-literal.ndjson.zst");
 
 /// The evaluation-based kernel's verdict on `text`, which must come within `limit`.
 fn verdict(text: Vec<u8>, limit: Duration) -> Result<(), slean_kernel::CheckError> {
@@ -110,6 +117,18 @@ fn a_ladder_of_beta_redexes_is_checked_in_linear_time() {
 #[test]
 fn a_let_value_is_not_evaluated_for_a_comparison() {
     let text = zstd::decode_all(LET_FOLD).expect("decompress the export");
+    let r = verdict(text, Duration::from_secs(60));
+    assert!(r.is_ok(), "{r:?}");
+}
+
+/// spec 014 FR42: a replay for Lean's refusals spends steps of its own, never the budget of the
+/// probe it runs in: the arena's `unfold-before-literal` is accepted at once. Its third
+/// comparison settles inside FR34's probe of the arguments of the two sides' `Nat.add 2 …`, and
+/// the replay of that settlement spent the probe's budget, so the probe failed and `slowC` was
+/// evaluated (a recursion too deep to end at `g 60`, declined after 18 s).
+#[test]
+fn a_replay_for_lean_s_refusals_spends_no_probe_s_budget() {
+    let text = zstd::decode_all(UNFOLD_BEFORE_LITERAL).expect("decompress the export");
     let r = verdict(text, Duration::from_secs(60));
     assert!(r.is_ok(), "{r:?}");
 }

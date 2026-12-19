@@ -791,9 +791,21 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
     /// arguments are not literals within the budget is left as it is.
     fn refuse_as_lean(&mut self, v: V) -> R<()> {
         if self.is_nat_op_app(v) {
-            self.probe(ABBREV_PROBE, |k| k.reduce_nat(v))?;
+            self.replay_on_own_budget(|k| k.reduce_nat(v))?;
         }
         Ok(())
+    }
+
+    /// spec 014 FR42: `f`, a replay for Lean's refusals, on [`ABBREV_PROBE`] steps of its own: never
+    /// on the budget of a probe it runs in, which it would spend (a comparison settled inside an
+    /// argument probe replayed the evaluation of `[2, slowC, 1].sum`'s other side, spent the probe's
+    /// budget, and the probe's failure had `slowC`, 2^21 steps, evaluated: the Lean Kernel Arena's
+    /// unfold-before-literal, 1.2 s).
+    fn replay_on_own_budget<T>(&mut self, f: impl FnOnce(&mut Self) -> R<T>) -> R<Option<T>> {
+        let outer = std::mem::replace(&mut self.budget, u64::MAX);
+        let r = self.probe(ABBREV_PROBE, f);
+        self.budget = outer;
+        r
     }
 
     /// spec 014 FR42: Lean's kernel compares the arguments of a common head first only for a regular
@@ -807,7 +819,7 @@ impl<const OVERLAY: bool, const FLAT: bool, L: crate::loader::EnvLoader> Vk<'_, 
         if self.open(t) || self.open(s) || !(self.holds_big_nat(t, 3) || self.holds_big_nat(s, 3)) {
             return Ok(());
         }
-        self.probe(ABBREV_PROBE, |k| k.replay_lazy_delta(t, s))?;
+        self.replay_on_own_budget(|k| k.replay_lazy_delta(t, s))?;
         Ok(())
     }
 
