@@ -70,6 +70,7 @@ mod repl_diff;
 mod repl_serve_mem;
 mod rt;
 mod scoreboard;
+mod sessions_shuffled;
 mod shared_lib;
 mod slean_format;
 mod slean_native;
@@ -129,6 +130,7 @@ fn usage() -> String {
         post_merge::USAGE,
         perf_tests::USAGE,
         global_state::USAGE,
+        sessions_shuffled::USAGE,
         lake_archive_check::USAGE,
         grammar_gen::USAGE,
         batch_check::USAGE,
@@ -212,6 +214,7 @@ fn main() {
         Some("perf-tests") => perf_tests::run(args),
         Some("env-check") => env_check::run(args),
         Some("global-state") => global_state::run(args),
+        Some("sessions-shuffled") => sessions_shuffled::run(args),
         Some("core-modules") => core_modules::run(args),
         Some("lake-archive-check") => lake_archive_check::run(args),
         Some("grammar-gen") => grammar_gen::run(args),
