@@ -10,6 +10,10 @@ pub mod cpp;
 pub mod leanchecker;
 pub mod leanir;
 
+// The unit tests link as the binary does with `--features slean-runtime`: the C entries of Lean's
+// CaDiCaL bindings come from slean-cadical (a dev-dependency, as the binary's slean-driver has it).
+#[cfg(test)]
+use slean_cadical as _;
 use std::ffi::{CString, OsString, c_char, c_int};
 
 /// Whether this build links Lean's frontend (`SLEAN_INTERNAL_LINK_ARGS` at build time).

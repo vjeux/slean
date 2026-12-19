@@ -19,6 +19,7 @@ slean-kernel-lean = { path = "../slean-kernel-lean" }
 slean-sat-lean = { path = "../slean-sat-lean" }
 slean-init = { path = "../slean-init" }
 slean-olean-abi = { path = "../../engines/slean-olean-abi" }
+slean-pack = { path = "../../engines/slean-pack" }
 slean-rt = { path = "../../engines/slean-rt" }
 # The C exports of the expression utilities (spec 003 DEC-4: export!'s native form).
 lean-obj = { path = "../../engines/lean-obj" }
@@ -47,6 +48,10 @@ rustc-hash = { workspace = true }
 [dev-dependencies]
 # Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
 slean-rt = { path = "../../engines/slean-rt", features = ["abi"] }
+# The C entries of Lean's CaDiCaL bindings (`lean_cadical_solver_*`), which the binary links from
+# slean-driver's slean-cadical (spec 004 FR37: not a dependency of this crate's library): with
+# `--features slean-runtime`, the tests link as the binary does.
+slean-cadical = { path = "../../engines/slean-cadical" }
 
 [features]
 # slean-rt as the runtime: the frontend is linked into the pure-Rust binary (spec 002 FR28/FR29).
