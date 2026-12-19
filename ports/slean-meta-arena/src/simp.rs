@@ -223,6 +223,9 @@ pub trait SimpHost: SynthHost + crate::simp_arith::ArithHost {
     /// `smartUnfolding` and whether `n` has a `_sunfold` declaration.
     fn simp_smart_unfolding(chk: &mut Checker<'_, Self>, n: NameId) -> bool;
 
+    /// `isIrreducible n`: whether `n`'s reducibility status is `@[irreducible]`.
+    fn simp_is_irreducible(chk: &mut Checker<'_, Self>, n: NameId) -> bool;
+
     /// The `maxRecDepth` option.
     fn simp_max_rec_depth(chk: &mut Checker<'_, Self>) -> u64;
 
@@ -2483,6 +2486,11 @@ fn unfold<C: SimpHost>(chk: &mut Checker<'_, C>, cfg: &SimpConfig, e: ExprId) ->
         if arity > args.len() {
             return Ok(None);
         }
+    }
+    // `unfoldDefinitionAny?` (Simp/Main.lean): an irreducible definition is never unfolded, which
+    // Mathlib's `irreducible_def` relies on (its `foo_def` equation rewrites instead).
+    if C::simp_is_irreducible(chk, fname) {
+        return Ok(None);
     }
     let r = if args.is_empty() {
         // `unfoldDefinitionAny?` of a constant alone: none with a smart unfolding body, else its

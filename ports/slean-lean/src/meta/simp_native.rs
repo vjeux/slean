@@ -801,6 +801,14 @@ impl SimpHost for MetaCtx {
         seed(chk).congr_none.push(f);
     }
 
+    fn simp_is_irreducible(chk: &mut slean_meta_arena::Checker<'_, Self>, n: NameId) -> bool {
+        let name = chk.ctx.name_obj(&chk.st, n);
+        matches!(
+            crate::env::reducibility_attrs::get_reducibility_status_core(&chk.ctx.env, &name),
+            lean_types::lean::reducibility_attrs::ReducibilityStatus::Irreducible
+        )
+    }
+
     fn simp_smart_unfolding(chk: &mut slean_meta_arena::Checker<'_, Self>, n: NameId) -> bool {
         if !chk.ctx.smart_unfolding {
             return false;
