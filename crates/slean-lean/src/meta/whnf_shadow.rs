@@ -1778,8 +1778,12 @@ fn to_ctor_when_structure(
         TExprView::NatSmall(_) | TExprView::NatBig(_) | TExprView::Str(_) => return Ok(major),
         _ => {}
     }
+    // `instantiateMVars (← whnf majorType)`: the projections get the type's parameters and
+    // universe levels with its assigned metavariables replaced (a local's declared type keeps the
+    // metavariables assigned after it was declared).
     let ty = chk.infer(major)?;
     let ty = chk.whnf(ty)?;
+    let ty = slean_meta_arena::inst(chk, ty);
     let mut targs = Vec::new();
     let th = chk.st.app_spine(ty, &mut targs);
     let TExprView::Const(d, us) = chk.st.expr_view(th) else {
