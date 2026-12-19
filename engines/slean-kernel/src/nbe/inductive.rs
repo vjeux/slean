@@ -1179,9 +1179,13 @@ impl<'d> AddInductive<'d> {
             let app = tc.st().mk_apps(app, &indices);
             let tname = tc.names().t_;
             let major = self.mk_local_decl(tc, tname, app, BinderInfo::Default);
-            let mut c_ty = tc.st().mk_sort(self.elim_level);
-            c_ty = tc.mk_pi(&[major], c_ty);
-            c_ty = tc.mk_pi(&indices, c_ty);
+            let sort = tc.st().mk_sort(self.elim_level);
+            let all: Vec<ExprId> = indices
+                .iter()
+                .chain(std::iter::once(&major))
+                .copied()
+                .collect();
+            let c_ty = tc.mk_pi(&all, sort);
             let motive = tc.names().motive;
             let c_name = if ntypes > 1 {
                 append_index_after(tc.st(), motive, d_idx as u32 + 1)
@@ -1218,8 +1222,8 @@ impl<'d> AddInductive<'d> {
                     let v_i = self.mk_local_decl(tc, ih_name, v_i_ty, BinderInfo::Default);
                     v.push(v_i);
                 }
-                let inner = tc.mk_pi(&v, c_app);
-                let minor_ty = tc.mk_pi(&b_u, inner);
+                let all: Vec<ExprId> = b_u.iter().chain(&v).copied().collect();
+                let minor_ty = tc.mk_pi(&all, c_app);
                 let minor_name = replace_prefix(tc.st(), c.name, it.name, NameId::ANONYMOUS);
                 let minor = self.mk_local_decl(tc, minor_name, minor_ty, BinderInfo::Default);
                 self.rec_infos[d_idx].minors.push(minor);
@@ -1289,10 +1293,12 @@ impl<'d> AddInductive<'d> {
             }
             let e_app = tc.st().mk_apps(minors[*minor_idx], &b_u);
             let e_app = tc.st().mk_apps(e_app, &v);
-            let mut rhs = tc.mk_lambda(&b_u, e_app);
-            rhs = tc.mk_lambda(minors, rhs);
-            rhs = tc.mk_lambda(cs, rhs);
-            rhs = tc.mk_lambda(&self.params, rhs);
+            // One binding over every local, outermost first: binding each group over the term the
+            // groups inside it made walked that term once a group.
+            let all: Vec<ExprId> = (self.params.iter().chain(cs).chain(minors).chain(&b_u))
+                .copied()
+                .collect();
+            let rhs = tc.mk_lambda(&all, e_app);
             rules.push(RecursorRule {
                 ctor: c.name,
                 nfields: b_u.len() as u32,
@@ -1314,12 +1320,13 @@ impl<'d> AddInductive<'d> {
             let (c, indices, major) = (info.c, info.indices.clone(), info.major);
             let c_app = tc.st().mk_apps(c, &indices);
             let c_app = tc.st().mk_app(c_app, major);
-            let mut rec_ty = tc.mk_pi(&[major], c_app);
-            rec_ty = tc.mk_pi(&indices, rec_ty);
-            rec_ty = tc.mk_pi(&minors, rec_ty);
-            rec_ty = tc.mk_pi(&cs, rec_ty);
-            rec_ty = tc.mk_pi(&self.params, rec_ty);
-            rec_ty = infer_implicit(tc.st(), rec_ty, true);
+            let all: Vec<ExprId> = (self.params.iter().chain(&cs).chain(&minors))
+                .chain(&indices)
+                .chain(std::iter::once(&major))
+                .copied()
+                .collect();
+            let rec_ty = tc.mk_pi(&all, c_app);
+            let rec_ty = infer_implicit(tc.st(), rec_ty, true);
             let rules = self.mk_rec_rules(tc, d_idx, &cs, &minors, &mut minor_idx)?;
             let rec_name = {
                 let s = tc.names().rec_;
