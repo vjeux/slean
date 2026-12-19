@@ -1005,7 +1005,7 @@ pub fn without_symbol(
     tdb: &crate::abi::types::TypeDb,
     modules: &[String],
 ) -> Result<BTreeMap<String, Vec<String>>, String> {
-    use slean_db::format::kind;
+    use slean_pack::format::const_kind as kind;
     use slean_term::{ExprId, ExprView, NameId, Terms};
     let t = tdb.db.terms();
     let wanted: FxHashSet<&str> = modules.iter().map(String::as_str).collect();

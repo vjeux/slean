@@ -134,7 +134,7 @@ fn unfold_step(tdb: &crate::abi::types::TypeDb, st: &mut Local, e: ExprId) -> Op
         ExprView::Const(c, _) => {
             let rec = tdb.record(&tdb.name(c))?;
             let r = tdb.db.consts()[rec as usize];
-            if r.kind != slean_db::format::kind::DEFN {
+            if r.kind != slean_pack::format::const_kind::DEFN {
                 return None;
             }
             *tdb.db.constant(rec).ok()?.value()?

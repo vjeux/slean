@@ -14,14 +14,14 @@
 //! `Lake`), and [`TypeDb::rust_type`] maps a Lean type to its [`RustTy`], the one place both
 //! halves of the generator learn what a type is in Rust.
 
+use crate::abi::decls::Decls;
 use rayon::prelude::*;
 use rustc_hash::{FxHashMap, FxHashSet};
-use slean_db::Db;
-use slean_db::format::kind;
 use slean_olean::closure::mod_name;
 use slean_olean::decode::ConstantInfo;
 use slean_olean::image::{Image, Ptr};
 use slean_olean::module::ModuleData;
+use slean_pack::format::const_kind as kind;
 use slean_term::{ExprId, ExprView, NameId, NameView, Terms};
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -317,7 +317,7 @@ pub struct Inductive {
 pub type StructFields = FxHashMap<String, Vec<(String, Option<String>)>>;
 
 pub struct TypeDb {
-    pub db: Db,
+    pub db: Decls,
     pub modules: Vec<String>,
     /// Constructor name -> layout.
     pub layouts: FxHashMap<String, CtorLayout>,
@@ -639,8 +639,8 @@ impl TypeDb {
         }
         let modules: Vec<String> = resolved.iter().map(|(m, _)| m.clone()).collect();
         let roots: Vec<_> = modules.iter().map(|m| mod_name(m)).collect();
-        let (bytes, _) = slean_db::build(&search, &roots).map_err(err)?;
-        let db = Db::from_vec(bytes).map_err(err)?;
+        let closure = slean_olean::closure::open_closure(&search, &roots).map_err(err)?;
+        let db = Decls::decode(&closure)?;
         let per_module: Vec<Result<ModuleLayouts, String>> = resolved
             .par_iter()
             .map(|(m, p)| read_module(p).map_err(|e| format!("{m}: {e}")))
