@@ -367,8 +367,11 @@ impl Zygote {
         // spec 042 FR4: a fork server's pristine zygote forks no worker: each header's runs go to
         // an import parent of its own, forked from it once (with the packs' parts built above),
         // whose imports are made and frozen there (FR2). A run never meets the state another
-        // header's initializers left (spec 011 FR32), and none runs fresh for it.
-        if self.parents.is_some() {
+        // header's initializers left (spec 011 FR32), and none runs fresh for it. A run loading
+        // plugins or dynamic libraries (`fresh`) is forked from here: they load before its import
+        // (an import parent imported first), with the parts built above shared.
+        let fresh = req.get("fresh").and_then(|v| v.as_bool()) == Some(true);
+        if self.parents.is_some() && !fresh {
             let key = args
                 .iter()
                 .rev()
@@ -628,22 +631,27 @@ fn answer(mut conn: &UnixStream, v: serde_json::Value) {
 /// read from its standard input yet).
 pub fn shim(args: &[String]) -> Option<i32> {
     let zygote = std::env::var_os(ENV)?;
-    shim_with(Path::new(&zygote), args)
+    shim_with(Path::new(&zygote), args, false)
 }
 
 /// [`shim`] with the zygote's socket `zygote` (a fork server's too, spec 042 FR4).
-pub fn shim_with(zygote: &Path, args: &[String]) -> Option<i32> {
+pub fn shim_with(zygote: &Path, args: &[String], fresh: bool) -> Option<i32> {
     let cwd = std::env::current_dir().ok()?;
     let sock = own_socket_path(zygote);
     let _ = std::fs::remove_file(&sock);
     let listener = UnixListener::bind(&sock).ok()?;
     let _cleanup = RemoveOnDrop(sock.clone());
     let mut control = UnixStream::connect(zygote).ok()?;
-    let req = serde_json::json!({
+    let mut req = serde_json::json!({
         "args": args,
         "cwd": cwd.to_string_lossy(),
         "sock": sock.to_string_lossy(),
     });
+    // spec 042 FR4: a run loading plugins or dynamic libraries is forked from a fork server's
+    // pristine zygote, never sent to an import parent.
+    if fresh {
+        req["fresh"] = true.into();
+    }
     writeln!(control, "{req}").ok()?;
     let mut control = BufReader::new(control);
     let mut line = String::new();
@@ -864,7 +872,10 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("slean-zygote-test-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
         let missing = dir.join("no-zygote.sock");
-        assert_eq!(super::shim_with(&missing, &["--worker".into()]), None);
+        assert_eq!(
+            super::shim_with(&missing, &["--worker".into()], false),
+            None
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

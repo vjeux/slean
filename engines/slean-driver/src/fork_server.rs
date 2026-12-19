@@ -2,7 +2,8 @@
 //! Linux and macOS; a platform without `fork` runs every `lean` by itself).
 //!
 //! A `lean` whose command line runs a file (one of its arguments a `.lean` file, no option that
-//! changes the process: `worker_decline`'s) asks the fork server of its environment for a process
+//! changes the process but plugins and dynamic libraries: `worker_decline::served`) asks the fork
+//! server of its environment for a process
 //! forked from it, which runs `lean <args>` in its directory, its standard streams relayed to this
 //! one's, and exits with its exit code: the language server's zygote (spec 042 FR1) and its shim's
 //! protocol, the zygote started on its own and kept while it is used. Its socket is named after
@@ -94,9 +95,8 @@ pub fn client(args: &[String]) -> Option<i32> {
         return None;
     }
     let cwd = std::env::current_dir().ok()?;
-    if crate::worker_decline::declined(args, &cwd).is_some() {
-        return None;
-    }
+    // A run loading plugins or dynamic libraries is forked from the pristine zygote (`fresh`).
+    let fresh = crate::worker_decline::served(args, &cwd).ok()?;
     let sock = socket_path()?;
     if UnixStream::connect(&sock).is_err() {
         start(&sock)?;
@@ -105,7 +105,7 @@ pub fn client(args: &[String]) -> Option<i32> {
     if let Ok(f) = std::fs::File::create(sock.with_extension("used")) {
         let _ = f.set_modified(std::time::SystemTime::now());
     }
-    crate::worker_zygote::shim_with(&sock, args)
+    crate::worker_zygote::shim_with(&sock, args, fresh)
 }
 
 /// The fork server's socket for this process's `lean` binary and environment, in the user's

@@ -47,6 +47,43 @@ pub fn declined(argv: &[String], cwd: &Path) -> Option<String> {
         .map(|k| format!("its setup file loads {k}"))
 }
 
+/// The options that load native code into the process: a fork server's run (spec 042 FR4) that
+/// has one is forked from its pristine zygote, which loads them before its import.
+const NATIVE: &[&str] = &["--plugin", "--load-dynlib"];
+
+/// spec 042 FR4: how the fork server serves the command line `argv` (run in `cwd`): `Err` with
+/// why it cannot (an option that changes the process, as [`declined`] reads them, but `--plugin`
+/// and `--load-dynlib`; a setup file that cannot be read); `Ok(true)` when the run loads plugins
+/// or dynamic libraries (on its command line, or through its setup file as Lake passes them),
+/// which a process forked from the pristine zygote loads before its import, as a process of its
+/// own would (never an import parent's, whose import came first: a plugin's native code takes the
+/// place of what the import would interpret, and a forked run ends with what it loaded); else
+/// `Ok(false)`.
+pub fn served(argv: &[String], cwd: &Path) -> Result<bool, String> {
+    let is = |a: &str, o: &str| a == o || a.strip_prefix(o).is_some_and(|r| r.starts_with('='));
+    if let Some(a) = argv.iter().find(|a| {
+        PROCESS_WIDE
+            .iter()
+            .filter(|o| !NATIVE.contains(o))
+            .any(|o| is(a, o))
+    }) {
+        return Err(format!("{a} changes the process"));
+    }
+    let native = argv.iter().any(|a| NATIVE.iter().any(|o| is(a, o)));
+    let Some(path) = setup_path(argv, cwd) else {
+        return Ok(native);
+    };
+    let Some(json) = read_json(&path) else {
+        return Err(format!("its setup file {} cannot be read", path.display()));
+    };
+    Ok(native
+        || ["plugins", "dynlibs"].into_iter().any(|k| {
+            json.get(k)
+                .and_then(Json::as_array)
+                .is_some_and(|a| !a.is_empty())
+        }))
+}
+
 /// The setup file of the command line `argv` run in `cwd` (`--setup FILE` or `--setup=FILE`).
 fn setup_path(argv: &[String], cwd: &Path) -> Option<PathBuf> {
     let setup = argv
