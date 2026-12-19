@@ -3035,6 +3035,7 @@ pub fn rewrite(
 /// Fast pre-check before lowering a syntax tree for Stage 4c native-arena elaboration: returns
 /// `true` iff this thread is not already inside an arena call, no shadow/trace/diagnostic mode
 /// forces the `Obj` path, and no custom `canUnfold?` predicate is installed.
+#[allow(dead_code)]
 pub(crate) fn arena_elab_ready(m: &MetaM<'_>) -> bool {
     use lean_types::lean::meta::basic::ContextApi as _;
     DEPTH.with(|d| d.get() == 0)
@@ -3051,6 +3052,7 @@ pub(crate) fn arena_elab_ready(m: &MetaM<'_>) -> bool {
 /// `WriteBack` to `MetaM`.
 ///
 /// Returns `Ok(None)` without mutating `MetaM` whenever the arena declines or cannot encode.
+#[allow(dead_code)]
 #[allow(clippy::type_complexity)]
 /// A metavariable's error context from a native elaboration
 /// ([`slean_meta_arena::elab::ElabErrInfo`]), encoded: the caller registers it.
@@ -3065,8 +3067,10 @@ pub(crate) enum ArenaErr {
 
 /// A native elaboration's expression, its `TermInfo` records and its metavariables' error
 /// contexts ([`run_arena_elab`]).
+#[allow(dead_code)]
 pub(crate) type ArenaElab = (Expr, Vec<(u32, Expr, Option<Expr>)>, Vec<ArenaErr>);
 
+#[allow(dead_code)]
 pub(crate) fn run_arena_elab(
     m: &mut MetaM<'_>,
     expected_ty: Option<&Expr>,

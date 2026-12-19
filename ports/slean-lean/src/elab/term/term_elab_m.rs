@@ -5117,24 +5117,13 @@ pub fn elab_term_aux(
                                         )?
                                     }
                                 }
-                                _ => {
-                                    if let Some(e) = crate::elab::arena_elab::try_elab_term(
-                                        m,
-                                        &stx,
-                                        &kind,
-                                        &expected_type_q,
-                                    )? {
-                                        e
-                                    } else {
-                                        elab_using_elab_fns_with_kind(
-                                            m,
-                                            stx.clone(),
-                                            &kind,
-                                            expected_type_q.clone(),
-                                            catch_ex_postpone,
-                                        )?
-                                    }
-                                }
+                                _ => elab_using_elab_fns_with_kind(
+                                    m,
+                                    stx.clone(),
+                                    &kind,
+                                    expected_type_q.clone(),
+                                    catch_ex_postpone,
+                                )?,
                             }
                         }
                     };

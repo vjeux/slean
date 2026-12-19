@@ -423,7 +423,7 @@ pub(crate) fn app_spine_small<T: slean_term::Terms>(st: &T, mut e: ExprId) -> (E
 
 impl<K: Pooled> LazySeen<K> {
     /// Visits made before the record exists.
-    const UNRECORDED: u32 = 16;
+    const UNRECORDED: u32 = 64;
     /// The most records a pool keeps, and the largest room a kept one may have.
     const POOLED: usize = 4;
     const POOLED_ROOM: usize = 1 << 16;

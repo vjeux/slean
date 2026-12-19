@@ -1,4 +1,5 @@
 //! Stage 4c bridge from `TermElabM` (`Syntax`) to `slean_meta_arena::elab::elab_term`.
+#![allow(dead_code)]
 //!
 //! Lowers compound surface term trees (positional applications, `@` explicit applications,
 //! parenthesized expressions, type ascriptions, anonymous constructors, binary/unary operators,

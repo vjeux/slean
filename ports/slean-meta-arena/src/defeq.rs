@@ -374,9 +374,9 @@ fn eta_eq<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> bool {
 /// Lean's `==` on terms: structural, binder names and infos aside (`Expr.eqv`). Like C++
 /// `expr_eq_fn`, pairs are recorded only once the comparison is past its first steps (most
 /// comparisons stop at once).
-pub(crate) fn eqv<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -> bool {
+pub(crate) fn eqv<C: ArenaCtx>(chk: &Checker<'_, C>, t: ExprId, s: ExprId) -> bool {
     fn go<C: ArenaCtx>(
-        chk: &mut Checker<'_, C>,
+        chk: &Checker<'_, C>,
         a: ExprId,
         b: ExprId,
         seen: &mut crate::LazySeen<(ExprId, ExprId)>,
@@ -384,59 +384,16 @@ pub(crate) fn eqv<C: ArenaCtx>(chk: &mut Checker<'_, C>, t: ExprId, s: ExprId) -
         if a == b {
             return true;
         }
-        {
-            let memo = chk.st.eqv_memo();
-            if let (Some(ka), Some(kb)) = (memo.get(a), memo.get(b)) {
-                return ka == kb;
-            }
-        }
         let (na, nb) = (chk.st.expr(a), chk.st.expr(b));
-        if na.kind() != nb.kind()
-            || na.loose_bvar_range() != nb.loose_bvar_range()
-            || na.flags() != nb.flags()
-        {
+        if na.kind() != nb.kind() || na.loose_bvar_range() != nb.loose_bvar_range() {
             return false;
         }
         if !seen.first((a, b)) {
             return true;
         }
         match (na.shape(), nb.shape()) {
-            (Shape::App(mut fa, aa0), Shape::App(mut fb, ab0)) => {
-                // Walk both App spines simultaneously: reject arity or head mismatches in O(arity)
-                // before recursing into large arguments, and skip identical argument pairs.
-                let mut pairs = smallvec::SmallVec::<[(ExprId, ExprId); 12]>::new();
-                if aa0 != ab0 {
-                    pairs.push((aa0, ab0));
-                }
-                while fa != fb {
-                    let (nfa, nfb) = (chk.st.expr(fa), chk.st.expr(fb));
-                    match (
-                        nfa.kind() == slean_term::ExprKind::App,
-                        nfb.kind() == slean_term::ExprKind::App,
-                    ) {
-                        (true, true) => {
-                            let (aa, ab) = (nfa.app_arg(), nfb.app_arg());
-                            if aa != ab {
-                                pairs.push((aa, ab));
-                            }
-                            fa = nfa.app_fn();
-                            fb = nfb.app_fn();
-                        }
-                        (false, false) => {
-                            if !go(chk, fa, fb, seen) {
-                                return false;
-                            }
-                            break;
-                        }
-                        _ => return false,
-                    }
-                }
-                for &(aa, ab) in pairs.iter().rev() {
-                    if !go(chk, aa, ab, seen) {
-                        return false;
-                    }
-                }
-                true
+            (Shape::App(f1, a1), Shape::App(f2, a2)) => {
+                go(chk, f1, f2, seen) && go(chk, a1, a2, seen)
             }
             (Shape::Lam(t1, b1), Shape::Lam(t2, b2)) | (Shape::Pi(t1, b1), Shape::Pi(t2, b2)) => {
                 go(chk, t1, t2, seen) && go(chk, b1, b2, seen)
