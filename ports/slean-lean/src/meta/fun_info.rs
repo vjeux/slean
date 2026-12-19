@@ -27,11 +27,6 @@ pub fn get_fun_info_aux(m: &mut MetaM<'_>, f: &Expr, max_args: Option<Nat>) -> M
         lean_types::Option::from_option(max_args.clone()),
     );
     let found = m.with_state(|s| s.cache().fun_info().find(&key).cloned());
-    crate::meta::whnf_memo::log_lookup(
-        crate::meta::imports::CACHE_FUN_INFO,
-        key.as_obj(),
-        found.as_ref().map(|i| i.as_obj()),
-    );
     if let Some(info) = found {
         return Ok(info);
     }
@@ -308,11 +303,6 @@ pub fn get_fun_info_aux_ported(
         lean_types::Option::from_option(max_args.clone()),
     );
     let found = m.with_state(|s| s.cache().fun_info().find(&key).cloned());
-    crate::meta::whnf_memo::log_lookup(
-        crate::meta::imports::CACHE_FUN_INFO,
-        key.as_obj(),
-        found.as_ref().map(|i| i.as_obj()),
-    );
     if let Some(info) = found {
         return Ok(info);
     }
@@ -363,11 +353,6 @@ pub fn check_fun_info_cache(
     use lean_obj::closure::Closure;
     let key = crate::meta::basic_state::mk_info_cache_key(m, f.clone(), max_args.clone());
     let found = m.with_state(|s| s.cache().fun_info().find(&key).cloned());
-    crate::meta::whnf_memo::log_lookup(
-        crate::meta::imports::CACHE_FUN_INFO,
-        key.as_obj(),
-        found.as_ref().map(|i| i.as_obj()),
-    );
     if let Some(info) = found {
         return Ok(info);
     }

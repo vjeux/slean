@@ -37,7 +37,6 @@ fn empty_phash_map() -> Obj {
 
 /// `modifyCache f`.
 pub fn modify_cache(m: &mut MetaM<'_>, f: impl FnOnce(Cache) -> Cache) {
-    crate::meta::whnf_memo::cache_replaced();
     m.state().update(|s: State| s.update_cache(f));
 }
 

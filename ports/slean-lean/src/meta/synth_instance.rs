@@ -1457,11 +1457,6 @@ pub mod cache {
         let transient = m.with_state(|s| s.cache().synth_instance().clone());
         // spec 027 FR12: what the transient tier holds for `key` decides the path (the persistent
         // one is the environment's, which a replay memo's entry is keyed by).
-        crate::meta::whnf_memo::log_lookup(
-            crate::meta::imports::CACHE_SYNTH_INSTANCE,
-            key.as_obj(),
-            transient.find(&key).map(|v| v.as_obj()),
-        );
         let (entry, persistent) = if let Some(e) = find(&transient) {
             (e, false)
         } else if let Some(e) = find(&crate::meta::cache_keys::exports::environment_synth_cache(

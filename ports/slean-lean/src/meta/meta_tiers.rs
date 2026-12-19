@@ -63,11 +63,6 @@ impl MetaTiers {
     pub(crate) fn flush(self: Box<Self>, m: &mut MetaM<'_>) {
         let t = *self;
         for (key, info) in t.pending_fun_info {
-            crate::meta::whnf_memo::log_insert(
-                crate::meta::imports::CACHE_FUN_INFO,
-                key.as_obj(),
-                info.as_obj(),
-            );
             crate::meta::imports::modify_meta_cache_field(
                 m,
                 crate::meta::imports::CACHE_FUN_INFO,
@@ -78,11 +73,6 @@ impl MetaTiers {
             );
         }
         for (key, ty) in t.pending_infer {
-            crate::meta::whnf_memo::log_insert(
-                crate::meta::imports::CACHE_INFER_TYPE,
-                key.as_obj(),
-                ty.as_obj(),
-            );
             crate::meta::imports::modify_meta_cache_field(
                 m,
                 crate::meta::imports::CACHE_INFER_TYPE,

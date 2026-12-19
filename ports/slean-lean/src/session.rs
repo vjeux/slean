@@ -24,7 +24,6 @@ use std::cell::RefCell;
 /// the state of the module that owns it, which reads and writes it through a [`Field`].
 #[derive(Default)]
 pub struct ElabSession {
-    pub(crate) whnf_memo: crate::meta::whnf_memo::Session,
     pub(crate) whnf: crate::meta::whnf::Session,
     pub(crate) offset: crate::meta::offset::Session,
     pub proof_cache: crate::elab::proof_cache::Session,
@@ -78,7 +77,6 @@ impl ElabSession {
     }
 
     fn reset(&self) {
-        self.whnf_memo.reset();
         self.whnf.reset();
         self.offset.reset();
         self.proof_cache.reset();
