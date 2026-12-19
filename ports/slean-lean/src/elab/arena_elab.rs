@@ -15,6 +15,7 @@
 use crate::elab::options::name_of;
 use crate::elab::term::term_elab_m as tem;
 use lean_obj::{LString, LeanLazy, Nat, Value as _};
+use lean_types::Option as LOption;
 use lean_types::init::prelude::{Name, NameApi as _, PreresolvedView, Syntax, SyntaxView};
 use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
 use lean_types::lean::elab::info_tree::types::{
@@ -25,7 +26,6 @@ use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::monad::TermM;
 use lean_types::prelude::*;
-use lean_types::{ListApi as _, Option as LOption, OptionApi as _, ProdApi as _};
 use slean_init::core_data::init::prelude::{
     syntax_get_arg as get_arg, syntax_get_args as get_args, syntax_get_kind as get_kind,
 };

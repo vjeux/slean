@@ -20,7 +20,6 @@ use lean_types::{List, Prod};
 
 name! {
     EQ = "Eq",
-    HEQ_FORBIDDEN = "HEq",
     NAT = "Nat",
     HAND_HAND = "HAnd.hAnd",
     HMOD_HMOD = "HMod.hMod",

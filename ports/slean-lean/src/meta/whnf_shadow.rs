@@ -3972,11 +3972,6 @@ fn run_arena_term<U, T>(
     }
 }
 
-/// The depth (`Expr.approxDepth`) below which both sides of a question make it Meta's: on such
-/// small terms Meta answers in about the time the engine takes to set the question up (measured
-/// per depth on Grind and RecursionMatch: depths 0 to 3 cost Meta 0.8 s and the engine 1.3 s plus
-/// the arena's own entering and leaving).
-
 /// The most terms a promoted question's two sides may decode afresh (objects no earlier question
 /// on the arena decoded) before Meta answers it instead: on RecursionMatch's questions over its
 /// 324-alternative matcher (approxDepth 10 and more) decoding alone cost 1.37 s, Meta's whole

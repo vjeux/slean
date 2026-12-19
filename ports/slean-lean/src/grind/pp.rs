@@ -26,7 +26,7 @@ use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::message::{MessageData, MessageDataApi, TraceData, TraceDataApi};
-use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
+use lean_types::lean::meta::sym::expr_ptr::ExprPtr;
 use lean_types::lean::meta::tactic::grind::extension::{EMatchTheorem, EMatchTheoremApi};
 use lean_types::lean::meta::tactic::grind::types::{
     CaseTraceApi, EMatchStateApi, ENode, ENodeApi, Goal, GoalApi, GoalStateApi, SplitStateApi,

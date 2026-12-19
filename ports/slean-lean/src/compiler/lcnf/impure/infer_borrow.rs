@@ -217,8 +217,6 @@ enum Reason<'a> {
     ForwardProjectionProp(&'a FVarId),
     BackwardProjectionProp(&'a FVarId),
     FunctionCallResult(&'a FVarId),
-    /// v4.37's `literalResult`: a literal allocated at run time (a string, or a `Nat` past `2^31 - 1`).
-    LiteralResult(&'a FVarId),
     FunctionCallArg(&'a FVarId),
     FvarCall(&'a FVarId),
     PartialApplication(&'a FVarId),
@@ -245,7 +243,6 @@ impl Reason<'_> {
             ForwardProjectionProp(f) => format!("fwd projection propagation {}", pp_fvar(m, f)?),
             BackwardProjectionProp(f) => format!("bkwd projection propagation {}", pp_fvar(m, f)?),
             FunctionCallResult(f) => format!("result of function call {}", pp_fvar(m, f)?),
-            LiteralResult(f) => format!("allocated literal {}", pp_fvar(m, f)?),
             FunctionCallArg(f) => format!("owned function argument {}", pp_fvar(m, f)?),
             FvarCall(f) => format!("argument to closure call {}", pp_fvar(m, f)?),
             PartialApplication(f) => format!("argument to pap {}", pp_fvar(m, f)?),
