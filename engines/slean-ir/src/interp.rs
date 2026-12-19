@@ -842,15 +842,16 @@ pub fn session_env() -> Option<Arc<dyn Env>> {
     session_envs().read().unwrap().get(&s).cloned()
 }
 
-thread_local! {
-    /// The session and environment identity this thread last recorded ([`note_session_env`]).
-    static NOTED_ENV: Cell<(u64, (usize, usize))> = const { Cell::new((0, (0, 0))) };
+slean_base::session_cache! {
+    /// The environment identity this thread last recorded for the bound session
+    /// ([`note_session_env`]; spec 003 FR22: a session's own, starting over in each session).
+    static NOTED_ENV: Cell<Option<(usize, usize)>> = Cell::new(None);
 }
 
 /// Records `env` as session `s`'s environment ([`session_envs`]), unless it is already.
 fn note_session_env(s: u64, env: &Arc<dyn Env>) {
     let id = env.identity();
-    if NOTED_ENV.with(|n| n.replace((s, id))) == (s, id) {
+    if NOTED_ENV.with(|n| n.fresh().replace(Some(id))) == Some(id) {
         return;
     }
     if session_envs()
@@ -875,9 +876,10 @@ fn session_consts() -> &'static RwLock<FxMap<(u64, FnId), u64>> {
     C.get_or_init(Default::default)
 }
 
-thread_local! {
-    /// This thread's copy of the bound session's [`session_consts`]: the session and its values.
-    static SESSION_CONSTS: RefCell<(u64, FxMap<FnId, u64>)> = RefCell::new((0, FxMap::default()));
+slean_base::session_cache! {
+    /// This thread's copy of the bound session's [`session_consts`] (spec 003 FR22: starting over
+    /// in each session).
+    static SESSION_CONSTS: RefCell<FxMap<FnId, u64>> = RefCell::new(FxMap::default());
 }
 
 /// The value (borrowed) of the constant `f` for the bound session ([`session_consts`]), computed
@@ -886,10 +888,7 @@ thread_local! {
 /// A value two threads of a session compute at once is the first one's; the other's stays held.
 pub fn session_const(f: FnId, compute: impl FnOnce() -> u64) -> u64 {
     let s = abi::session_id();
-    let cached = SESSION_CONSTS.with(|c| {
-        let c = c.borrow();
-        if c.0 == s { c.1.get(&f).copied() } else { None }
-    });
+    let cached = SESSION_CONSTS.with(|c| c.fresh().borrow().get(&f).copied());
     if let Some(v) = cached {
         return v;
     }
@@ -901,14 +900,7 @@ pub fn session_const(f: FnId, compute: impl FnOnce() -> u64) -> u64 {
             *session_consts().write().unwrap().entry((s, f)).or_insert(v)
         }
     };
-    SESSION_CONSTS.with(|c| {
-        let mut c = c.borrow_mut();
-        if c.0 != s {
-            c.0 = s;
-            c.1.clear();
-        }
-        c.1.insert(f, v);
-    });
+    SESSION_CONSTS.with(|c| c.fresh().borrow_mut().insert(f, v));
     v
 }
 

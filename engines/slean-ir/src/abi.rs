@@ -128,6 +128,8 @@ runtime_fns! {
 /// spec 044: how the interpreter learns the session bound to the calling thread and hands a session
 /// a reference to release when it ends (slean-rt-core's `session::bound_session_id` and
 /// `session::hold`), set by a process that runs sessions.
+/// The binding that changes `id`'s answer calls `slean_base::session_cache::follow` with it, as
+/// slean-rt-core's does, so that the interpreter's session caches start over (spec 003 FR22).
 #[derive(Clone, Copy)]
 pub struct SessionHooks {
     /// The bound session's number, 0 for none.

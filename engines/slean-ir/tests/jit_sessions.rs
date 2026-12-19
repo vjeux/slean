@@ -189,6 +189,13 @@ fn setup() {
     });
 }
 
+/// Binds session `session` to this thread as slean-rt's binding does: the hook's number, and the
+/// interpreter's session caches told (spec 003 FR22).
+fn bind(session: u64) {
+    SESSION.with(|s| s.set(session));
+    slean_base::session_cache::follow(session);
+}
+
 #[test]
 fn compiled_code_reads_each_sessions_constants() {
     setup();
@@ -210,7 +217,7 @@ fn compiled_code_reads_each_sessions_constants() {
     // SAFETY: `Test.f`'s native code takes and returns an object (its parameter borrowed), and
     // `jit` keeps it alive.
     let run = |session: u64| -> usize {
-        SESSION.with(|s| s.set(session));
+        bind(session);
         let f: extern "C" fn(Obj) -> Obj = unsafe { std::mem::transmute(addr) };
         abi::lean_unbox(f(abi::lean_box(0)))
     };
@@ -218,7 +225,7 @@ fn compiled_code_reads_each_sessions_constants() {
     assert_eq!(run(2), 20, "session 2 reads its own value, not session 1's");
     assert_eq!(run(1), 10, "session 1 reads the value it read before");
     let other = std::thread::spawn(move || {
-        SESSION.with(|s| s.set(2));
+        bind(2);
         let f: extern "C" fn(Obj) -> Obj = unsafe { std::mem::transmute(addr) };
         abi::lean_unbox(f(abi::lean_box(0)))
     })
@@ -242,10 +249,10 @@ fn a_sessions_recorded_environment_is_its_shared_copy() {
         codes: Mutex::new(HashMap::new()),
     });
     let made = SHARED_COPIES.load(Ordering::Relaxed);
-    SESSION.with(|s| s.set(7));
+    bind(7);
     slean_ir::interp::with_interpreter(env.clone(), None, |_| ());
     let recorded = slean_ir::interp::session_env().expect("session 7's environment");
-    SESSION.with(|s| s.set(0));
+    bind(0);
     assert_ne!(
         Arc::as_ptr(&recorded) as *const (),
         Arc::as_ptr(&env) as *const (),

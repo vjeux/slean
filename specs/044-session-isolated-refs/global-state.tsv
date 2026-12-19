@@ -204,8 +204,6 @@ slean-ir	interp	CATCHES	thread-local	TODO
 slean-ir	interp	CURRENT	thread-local	TODO	
 slean-ir	interp	LEAN_ENV_FACTORY	once	TODO	
 slean-ir	interp	LEAN_ENV_FACTORY_INIT	once	TODO	
-slean-ir	interp	NOTED_ENV	thread-local	TODO	spec 003 FR22: to move onto session_cache! (its session kept by hand): the session and environment identity this thread last recorded in session_envs (spec 044 FR27), keyed by session
-slean-ir	interp	SESSION_CONSTS	thread-local	TODO	spec 003 FR22: to move onto session_cache! (its session kept by hand): this thread's copy of the bound session's compiled-code constants (spec 044 FR27), keyed by session and emptied when the thread binds another
 slean-ir	interp	STACK_THRESHOLD	thread-local	TODO	
 slean-ir	interp::cxx::abi	ABI	once	TODO	
 slean-ir	interp::env_registry	R	lock	TODO	
