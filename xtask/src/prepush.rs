@@ -647,8 +647,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // and CI builds the result after the push.
     phases.start("build");
     // The lander type-checks (SLEAN_CHECK_ONLY, spec 004 FR19): agents' gates build and run the
-    // tests, CI builds main; a union needs no code generation or linking.
+    // tests, CI builds main; a union needs no code generation or linking beyond its toolchain
+    // (the Lake smoke check, spec 004 FR53).
     let check_only = args.has("check-only") || std::env::var_os("SLEAN_CHECK_ONLY").is_some();
+    // spec 004 FR53: the lander's union builds its toolchain and runs a new package through Lake
+    // before it lands (a break no type-check sees stops there), beside the type-check: the gate
+    // profile builds in its own target directory, so neither waits on the other and the check
+    // takes no longer (Dec 19: the type-check 245 s, the toolchain after a slean-lean change 126 s).
+    let smoke = (check_only && incoming.is_none() && sides.is_none()).then(|| {
+        let root = repo_root();
+        std::thread::spawn(move || crate::lake_smoke::run(&root))
+    });
     let built = if incoming.is_some() || sides.is_some() || check_only {
         cargo(&["check", "--workspace", "--all-targets"])
     } else {
@@ -660,6 +669,11 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     built?;
     // spec 004 DEC-12: the elaborator's fifteen-second smoke check when the commits touch its
     // sources, not on the lander's type-check (which stays under 30 seconds) nor its retries.
+    phases.start("lake-smoke");
+    if let Some(s) = smoke {
+        s.join()
+            .map_err(|_| "pre-push: the Lake smoke check panicked".to_string())??;
+    }
     phases.start("elab-smoke");
     if !check_only && incoming.is_none() && sides.is_none() {
         let changed = git(&["diff", "--name-only", &format!("{base_ref}..HEAD")])?;

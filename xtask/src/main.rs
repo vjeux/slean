@@ -41,6 +41,7 @@ mod lake_custom_check;
 mod lake_plan_check;
 mod lake_precompile_check;
 mod lake_slean_check;
+mod lake_smoke;
 mod lander;
 mod lean_export;
 mod lean_scan;
@@ -147,6 +148,7 @@ fn usage() -> String {
         pantograph::USAGE,
         lake_cdn_check::USAGE,
         lake_slean_check::USAGE,
+        lake_smoke::USAGE,
         lake_plan_check::USAGE,
         lake_catalog_check::USAGE,
         lake_precompile_check::USAGE,
@@ -238,6 +240,7 @@ fn main() {
         Some("lake-catalog-check") => lake_catalog_check::run_cmd(args),
         Some("lake-precompile-check") => lake_precompile_check::run_cmd(args),
         Some("lake-slean-check") => lake_slean_check::run_cmd(args),
+        Some("lake-smoke") => lake_smoke::cli(args),
         Some("coverage") => coverage::run(args),
         Some("dead-code") => dead_code::run_cmd(args),
         Some("alloc-stress") => alloc_stress::run_cmd(args),
