@@ -4,7 +4,10 @@
 //! and `(declined)` when it must not. The first version is elaborated with `--incr-save`; each
 //! next one with `--incr-load` of the last version's snapshot, then without, and every output
 //! (`.olean` parts, `.ilean`, the messages) must be the same; then its own snapshot is saved for
-//! the next, as Lake's background save does (spec 043 DEC-6).
+//! the next, as Lake's background save does (spec 043 DEC-6). Then every scenario's second version
+//! is elaborated with `--incr-load` again, all of them at once as sessions of one
+//! `lean --lake-worker` (spec 044), as Lake builds modules, each against its run without a
+//! snapshot.
 use crate::util::{Args, repo_root};
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -15,8 +18,10 @@ pub const USAGE: &str = "  incr-check [--slean BIN] [--keep] <file or dir>...
       `-- incr-edits: next version` lines, each marked `(spliced)` or `(declined)`. Each version
       after the first is elaborated with `--incr-load` of the previous one's snapshot and
       without: every output (`.olean` parts, `.ilean`, messages) must be the same, and the
-      cut-off must have spliced the later commands or declined as marked. --keep leaves the
-      scratch directory. BIN defaults to target/slean-toolchain/bin/lean.
+      cut-off must have spliced the later commands or declined as marked. Then each scenario's
+      second version is loaded again, all of them at once as sessions of one `lean
+      --lake-worker` (spec 044), each compared with its run without a snapshot. --keep leaves
+      the scratch directory. BIN defaults to target/slean-toolchain/bin/lean.
 ";
 
 /// What a version's marker asks of the cut-off.
@@ -86,6 +91,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     let scratch = std::env::temp_dir().join(format!("slean-incr-check-{}", std::process::id()));
     std::fs::create_dir_all(&scratch).map_err(|e| e.to_string())?;
     let mut failures = Vec::new();
+    let mut texts = Vec::new();
     for f in &files {
         let text = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
         let name = f
@@ -96,8 +102,18 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             Ok(n) => println!("{name}: {n} versions, every output the same as without a snapshot"),
             Err(e) => {
                 println!("{name}: FAILED: {e}");
-                failures.push(name);
+                failures.push(name.clone());
             }
+        }
+        texts.push((name, text));
+    }
+    match sessions_pass(&bin, &scratch.join("sessions"), &texts) {
+        Ok(n) => println!(
+            "sessions: {n} snapshot loads at once in one worker, every output the same as without a snapshot"
+        ),
+        Err(e) => {
+            println!("sessions: FAILED: {e}");
+            failures.push("sessions".into());
         }
     }
     if !args.has("keep") {
@@ -281,4 +297,119 @@ mod tests {
         assert!(versions("a\n").is_err());
         assert!(versions("a\n-- incr-edits: next version\nb\n").is_err());
     }
+}
+
+/// One fresh `lean` run in `cwd` with `args` (the file among them), the proof-term cache off (a
+/// run filling it changes what a later one writes): its standard output then its exit code.
+fn plain_run(bin: &Path, cwd: &Path, args: &[String]) -> Result<String, String> {
+    let out = Command::new(bin)
+        .current_dir(cwd)
+        .args(args)
+        .env("XDG_CACHE_HOME", cwd.join("cache"))
+        .env("SLEAN_PROOF_CACHE", "0")
+        .output()
+        .map_err(|e| format!("{}: {e}", bin.display()))?;
+    Ok(format!(
+        "{}exit {}\n",
+        String::from_utf8_lossy(&out.stdout),
+        out.status.code().unwrap_or(-1)
+    ))
+}
+
+/// spec 043 FR2, spec 044 FR3: each scenario's second version elaborated with `--incr-load` of its
+/// first version's snapshot, all of them at once (twice over) as sessions of one
+/// `lean --lake-worker`, as Lake builds a workspace's modules: each answer's messages, exit code
+/// and files must be the version's run without a snapshot's (two sessions loading snapshots at
+/// once shared the cut-off's state, which wrote wrong `.ilean` files). Returns the loads checked.
+fn sessions_pass(bin: &Path, dir: &Path, scenarios: &[(String, String)]) -> Result<usize, String> {
+    use std::io::Write as _;
+    std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    let s = |p: &Path| p.display().to_string();
+    let mut expected = Vec::new();
+    for (name, text) in scenarios {
+        let (first, rest) = versions(text)?;
+        let d = dir.join(name);
+        std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+        let src = d.join("Scenario.lean");
+        let snap = d.join("snap.incr");
+        std::fs::write(&src, &first).map_err(|e| e.to_string())?;
+        plain_run(bin, dir, &[s(&src), format!("--incr-save={}", s(&snap))])?;
+        std::fs::write(&src, &rest[0].0).map_err(|e| e.to_string())?;
+        let clean = plain_run(
+            bin,
+            dir,
+            &[
+                s(&src),
+                "-o".into(),
+                s(&d.join("clean.olean")),
+                "-i".into(),
+                s(&d.join("clean.ilean")),
+            ],
+        )?;
+        expected.push((name.clone(), d, clean));
+    }
+    let n = expected.len();
+    let mut child = Command::new(bin)
+        .arg("--lake-worker")
+        .arg("65536")
+        .arg(n.max(1).to_string())
+        .current_dir(dir)
+        .env("XDG_CACHE_HOME", dir.join("cache"))
+        .env("SLEAN_PROOF_CACHE", "0")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("{} --lake-worker: {e}", bin.display()))?;
+    let mut stdin = child.stdin.take().ok_or("the worker's input")?;
+    let mut stdout = std::io::BufReader::new(child.stdout.take().ok_or("the worker's output")?);
+    let mut ready = String::new();
+    std::io::BufRead::read_line(&mut stdout, &mut ready).map_err(|e| e.to_string())?;
+    if ready.trim_end() != "ready" {
+        return Err(format!("the worker said {ready:?}"));
+    }
+    let rounds = 2;
+    for round in 0..rounds {
+        for (k, (_, d, _)) in expected.iter().enumerate() {
+            let tag = format!("s{round}");
+            let req = serde_json::json!({
+                "id": round * n + k,
+                "argv": [
+                    s(&d.join("Scenario.lean")),
+                    format!("--incr-load={}", s(&d.join("snap.incr"))),
+                    "-o", s(&d.join(format!("{tag}.olean"))),
+                    "-i", s(&d.join(format!("{tag}.ilean"))),
+                ],
+                "cwd": s(dir),
+                "env": [],
+            });
+            writeln!(stdin, "{req}").map_err(|e| e.to_string())?;
+        }
+    }
+    drop(stdin);
+    let answers = crate::sessions_shuffled::read_answers(&mut stdout);
+    let _ = child.wait();
+    for round in 0..rounds {
+        for (k, (name, d, clean)) in expected.iter().enumerate() {
+            let tag = format!("s{round}");
+            let (exit, so, _) = answers
+                .get(&((round * n + k) as u64))
+                .ok_or_else(|| format!("{name}: no answer"))?
+                .clone()
+                .map_err(|why| format!("{name}: declined: {why}"))?;
+            let msgs = format!("{}exit {exit}\n", String::from_utf8_lossy(&so));
+            if &msgs != clean {
+                return Err(format!(
+                    "{name} (round {round}): messages differ\n--- as a session\n{msgs}--- without a snapshot\n{clean}"
+                ));
+            }
+            for ext in [".olean", ".olean.server", ".olean.private", ".ilean"] {
+                let a = std::fs::read(d.join(format!("{tag}{ext}"))).ok();
+                let b = std::fs::read(d.join(format!("clean{ext}"))).ok();
+                if a != b {
+                    return Err(format!("{name} (round {round}): {ext} differs"));
+                }
+            }
+        }
+    }
+    Ok(rounds * n)
 }

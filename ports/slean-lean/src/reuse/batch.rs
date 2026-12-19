@@ -16,6 +16,7 @@
 //! says what was decided and why.
 
 use crate::reuse::{fast, lean as rl};
+use lean_obj::session::SessionLocal;
 use lean_obj::{Obj, Shared, Value};
 use lean_types::Option as LOption;
 use lean_types::init::prelude::Name;
@@ -84,9 +85,13 @@ fn record_effect(path: Option<&[u8]>) {
 /// collected commands and its minimal snapshots, and stops collecting commands unless `record`
 /// (this run saves or loads a snapshot, [`begin_recording`]).
 pub fn reset(record: bool) {
-    *ARMED.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    *LOADED.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    STASH.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    *ARMED.get().lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *LOADED.get().lock().unwrap_or_else(|e| e.into_inner()) = None;
+    STASH
+        .get()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clear();
     drop(slean_record::take_collected());
     set_minimal_snapshots(false);
     if record {
@@ -97,12 +102,13 @@ pub fn reset(record: bool) {
 }
 
 /// The commands collected and not claimed yet.
-static STASH: Mutex<Vec<CollectedCommand>> = Mutex::new(Vec::new());
+static STASH: SessionLocal<Mutex<Vec<CollectedCommand>>> = SessionLocal::new();
 
 /// The recording collected for a command starting at `pos` whose syntax has the fingerprint
 /// `syntax`: the latest settled one.
 fn collected_for(pos: u64, syntax: slean_record::Fp) -> Option<Recording> {
-    let mut stash = STASH.lock().unwrap_or_else(|e| e.into_inner());
+    let stash_cell = STASH.get();
+    let mut stash = stash_cell.lock().unwrap_or_else(|e| e.into_inner());
     stash.extend(slean_record::take_collected());
     stash
         .iter()
@@ -117,7 +123,8 @@ fn collected_for(pos: u64, syntax: slean_record::Fp) -> Option<Recording> {
 fn recordings(text: &str, snap: &HeaderParsedSnapshot) -> Option<Vec<(u64, Recording)>> {
     let cmds = rl::commands(snap)?;
     let spans = cmds.spans(text.len());
-    let armed = ARMED.lock().unwrap_or_else(|e| e.into_inner());
+    let armed_cell = ARMED.get();
+    let armed = armed_cell.lock().unwrap_or_else(|e| e.into_inner());
     let mut out = Vec::new();
     for (c, &(start, end)) in cmds.cmds.iter().zip(&spans) {
         let pos = start as u64;
@@ -149,7 +156,8 @@ fn recordings(text: &str, snap: &HeaderParsedSnapshot) -> Option<Vec<(u64, Recor
 /// already on disk, consistent with its own text, stays for the next run, which computes its edit
 /// against that text.
 pub fn save_allowed() -> bool {
-    let armed = ARMED.lock().unwrap_or_else(|e| e.into_inner());
+    let armed_cell = ARMED.get();
+    let armed = armed_cell.lock().unwrap_or_else(|e| e.into_inner());
     match armed.as_ref() {
         Some(a) if a.spliced => {
             log("not saving: the spliced commands' own states are the loaded run's");
@@ -224,7 +232,7 @@ pub fn unwrap_root(root: Obj) -> Obj {
     match wrapped {
         Some((snapshot, bytes)) => {
             let b = lean_obj::LByteArray::cast_ref(&bytes).as_slice().to_vec();
-            *LOADED.lock().unwrap_or_else(|e| e.into_inner()) = Some(b);
+            *LOADED.get().lock().unwrap_or_else(|e| e.into_inner()) = Some(b);
             snapshot
         }
         None => root,
@@ -236,25 +244,29 @@ pub fn unwrap_root(root: Obj) -> Obj {
 /// otherwise in their options: a run that loads a snapshot and saves none elaborates as a run
 /// without either, whose speed it then has (full snapshots keep every tactic block's own snapshot,
 /// info tree and state).
-static MINIMAL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static MINIMAL: SessionLocal<std::sync::atomic::AtomicBool> = SessionLocal::new();
 
 /// Sets [`minimal_snapshots`]: a run that loads a snapshot and saves none.
 pub fn set_minimal_snapshots(on: bool) {
-    MINIMAL.store(on, std::sync::atomic::Ordering::Relaxed);
+    MINIMAL.with(|m| m.store(on, std::sync::atomic::Ordering::Relaxed));
 }
 
 /// spec 043 FR8: whether this run's commands keep minimal snapshots whatever their options say
 /// ([`set_minimal_snapshots`]).
 pub fn minimal_snapshots() -> bool {
-    MINIMAL.load(std::sync::atomic::Ordering::Relaxed)
+    MINIMAL.with(|m| m.load(std::sync::atomic::Ordering::Relaxed))
 }
 
 /// The recordings of the snapshot `--incr-load` read ([`unwrap_root`]).
-static LOADED: Mutex<Option<Vec<u8>>> = Mutex::new(None);
+static LOADED: SessionLocal<Mutex<Option<Vec<u8>>>> = SessionLocal::new();
 
 /// The text and the recordings the loaded snapshot holds.
 fn load() -> Option<(String, HashMap<u64, Recording>)> {
-    let bytes = LOADED.lock().unwrap_or_else(|e| e.into_inner()).take()?;
+    let bytes = LOADED
+        .get()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take()?;
     parse(&bytes)
 }
 
@@ -266,7 +278,8 @@ fn load() -> Option<(String, HashMap<u64, Recording>)> {
 /// command must read the file as it is now. None without recordings (a snapshot slean did not
 /// save: stock's `--incr-load`).
 pub fn external_read() -> Option<&'static str> {
-    let g = LOADED.lock().unwrap_or_else(|e| e.into_inner());
+    let g_cell = LOADED.get();
+    let g = g_cell.lock().unwrap_or_else(|e| e.into_inner());
     let (_, recs) = parse(g.as_ref()?)?;
     recs.values().find_map(|r| {
         r.reads.iter().find_map(|(read, _)| match read {
@@ -279,7 +292,7 @@ pub fn external_read() -> Option<&'static str> {
 
 /// Forgets the loaded snapshot's recordings: the run does not use the snapshot.
 pub fn forget_loaded() {
-    *LOADED.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    *LOADED.get().lock().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 /// The text and the recordings of a snapshot's recordings section ([`encode`]).
@@ -328,7 +341,7 @@ struct Armed {
     spliced_head: Option<Shared<CommandParsedSnapshot>>,
 }
 
-static ARMED: Mutex<Option<Armed>> = Mutex::new(None);
+static ARMED: SessionLocal<Mutex<Option<Armed>>> = SessionLocal::new();
 
 /// spec 043 FR1: arms the cut-off of a run that loaded the snapshot `old_snap` to process
 /// `new_text`, when the snapshot holds its recordings and the edit has later commands.
@@ -358,7 +371,7 @@ pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str, ilean: bool) {
         "armed: commands {first}..{after} of {} edited, the later ones from byte {cut}",
         oc.cmds.len()
     ));
-    *ARMED.lock().unwrap_or_else(|e| e.into_inner()) = Some(Armed {
+    *ARMED.get().lock().unwrap_or_else(|e| e.into_inner()) = Some(Armed {
         old_len: old_text.len(),
         new_len: new_text.len(),
         new_text: new_text.to_string(),
@@ -382,7 +395,8 @@ pub fn arm(old_snap: &HeaderParsedSnapshot, new_text: &str, ilean: bool) {
 /// last one's state patched, FR3) when none of them read what the edited commands changed;
 /// `None` to elaborate on.
 pub fn try_splice(pos: usize, cmd_state: &CmdState) -> Option<CommandParsedSnapshot> {
-    let mut armed = ARMED.lock().unwrap_or_else(|e| e.into_inner());
+    let armed_cell = ARMED.get();
+    let mut armed = armed_cell.lock().unwrap_or_else(|e| e.into_inner());
     let a = armed.as_mut()?;
     if a.decided || pos != a.cut {
         return None;
@@ -500,7 +514,8 @@ fn splice(
     let _ = new_state.env().checked().get();
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
     let new_rec = loop {
-        let mut stash = STASH.lock().unwrap_or_else(|e| e.into_inner());
+        let stash_cell = STASH.get();
+        let mut stash = stash_cell.lock().unwrap_or_else(|e| e.into_inner());
         stash.extend(slean_record::take_collected());
         let mine: Vec<&CollectedCommand> = stash
             .iter()
@@ -708,7 +723,8 @@ fn splice(
 /// are in, the lines they moved by, and the declarations they added.
 #[allow(clippy::type_complexity)]
 pub fn ilean_shift() -> Option<(CommandParsedSnapshot, String, i64, HashSet<String>, u64)> {
-    let armed = ARMED.lock().unwrap_or_else(|e| e.into_inner());
+    let armed_cell = ARMED.get();
+    let armed = armed_cell.lock().unwrap_or_else(|e| e.into_inner());
     let a = armed.as_ref()?;
     let dl = fast::line_shift(&a.old_text, &a.new_text, &a.edit);
     // Lines can move with no byte moving: two lines joined with as many bytes as the break.

@@ -10,6 +10,8 @@ repository.workspace = true
 blake3 = { workspace = true }
 # Recording's in-memory digests (`mem_fp`, spec 031 FR90): XXH3, faster than BLAKE3 on short inputs.
 slean-base = { path = "../slean-base" }
+# spec 044 FR3: the recording tables each session keeps of its own (`session::SessionLocal`).
+slean-rt-core = { path = "../slean-rt-core" }
 xxhash-rust = { workspace = true, features = ["xxh3"] }
 # Frames' and versions' tables, keyed by fingerprints (a fast hash: spec 031 FR88).
 rustc-hash = { workspace = true }

@@ -142,14 +142,16 @@ fn loaded_libs_unsorted() -> Vec<LibInfo> {
 /// identity: length, modification time and (on Unix) inode. A library linked again at the same
 /// path, such as a package's ahead-of-time library after an edit (spec 015), then refuses a region
 /// saved against the one before: its closures' code moved by the base address alone would land
-/// elsewhere in the new code. None for the program itself (an empty name, whose identity a
-/// snapshot's users key it by: Lake's key names the `lean` binary) and for a file that cannot be
-/// read.
+/// elsewhere in the new code. The program itself (an empty name) is the running executable: a
+/// snapshot saved by another build of slean is refused rather than read with its closures pointing
+/// into other code (it crashed `--incr-load`). None for a file that cannot be read.
 pub fn library_identity(id: &str) -> Option<String> {
-    if id.is_empty() {
-        return None;
-    }
-    let m = std::fs::metadata(id).ok()?;
+    let path = if id.is_empty() {
+        std::env::current_exe().ok()?
+    } else {
+        std::path::PathBuf::from(id)
+    };
+    let m = std::fs::metadata(path).ok()?;
     let mtime = m
         .modified()
         .ok()?

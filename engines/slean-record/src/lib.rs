@@ -497,11 +497,30 @@ pub fn current_frame() -> Option<Frame> {
     CURRENT.with(|c| c.borrow().last().cloned())
 }
 
-/// Whether commands are collected for a resident checker ([`collect_commands`]).
-static COLLECTING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// spec 044 FR3: a table each session keeps of its own (the bound session's, the process's outside
+/// any session), dropped with the session: concurrent sessions of one process each record their
+/// own file (two `--incr-load` runs at once mixed their commands' recordings and wrote wrong
+/// `.ilean` files).
+struct PerSession<T: Default + Send + 'static>(slean_rt_core::session::SessionLocal<Mutex<T>>);
 
-/// The commands collected since the last [`take_collected`].
-static COLLECTED: Mutex<Vec<CollectedCommand>> = Mutex::new(Vec::new());
+impl<T: Default + Send + 'static> PerSession<T> {
+    const fn new() -> Self {
+        PerSession(slean_rt_core::session::SessionLocal::new())
+    }
+
+    /// `f` on the bound session's table, or the process's.
+    fn with<R>(&'static self, f: impl FnOnce(&mut T) -> R) -> R {
+        self.0
+            .with(|m| f(&mut m.lock().unwrap_or_else(|e| e.into_inner())))
+    }
+}
+
+/// Whether commands are collected for a resident checker ([`collect_commands`]), by session.
+static COLLECTING: slean_rt_core::session::SessionLocal<std::sync::atomic::AtomicBool> =
+    slean_rt_core::session::SessionLocal::new();
+
+/// The commands collected since the last [`take_collected`], by session.
+static COLLECTED: PerSession<Vec<CollectedCommand>> = PerSession::new();
 
 /// A command whose frame was collected (spec 031 FR99): where it starts, its syntax's
 /// fingerprint, and its frame, which the tasks it spawned may still record into until they end.
@@ -533,24 +552,21 @@ pub fn collect_commands(on: bool) {
     if on {
         RECORDING.store(true, std::sync::atomic::Ordering::Relaxed);
     }
-    COLLECTING.store(on, std::sync::atomic::Ordering::Relaxed);
+    COLLECTING.with(|c| c.store(on, std::sync::atomic::Ordering::Relaxed));
 }
 
 /// Whether commands are collected.
 pub fn collecting() -> bool {
-    COLLECTING.load(std::sync::atomic::Ordering::Relaxed)
+    COLLECTING.with(|c| c.load(std::sync::atomic::Ordering::Relaxed))
 }
 
 fn collected(pos: u64, syntax: Fp, frame: Frame) {
-    COLLECTED
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .push(CollectedCommand { pos, syntax, frame });
+    COLLECTED.with(|c| c.push(CollectedCommand { pos, syntax, frame }));
 }
 
 /// The commands collected since the last call, in the order they ended.
 pub fn take_collected() -> Vec<CollectedCommand> {
-    std::mem::take(&mut *COLLECTED.lock().unwrap_or_else(|e| e.into_inner()))
+    COLLECTED.with(std::mem::take)
 }
 
 /// The frames carried to tasks ([`task_context_hooks`]), by token (index + 1): frames are not
@@ -681,30 +697,24 @@ pub fn pop_frame() -> Option<Recording> {
 /// fingerprint: what a read of a local constant saw. Imported constants are
 /// not here: they cannot change while a file elaborates, and the file's dependency on its imports
 /// is its module-level trace.
-static LOCALS: Mutex<Option<FxHashMap<Fp, Fp>>> = Mutex::new(None);
+static LOCALS: PerSession<Option<FxHashMap<Fp, Fp>>> = PerSession::new();
 
 /// Sets the fingerprint of the local constant `name` (the output fingerprint of the command that
 /// added it), called by the command driver as commands add constants.
 pub fn set_local(name: Fp, fp: Fp) {
-    LOCALS
-        .lock()
-        .unwrap()
-        .get_or_insert_with(FxHashMap::default)
-        .insert(name, fp);
+    LOCALS.with(|g| {
+        g.get_or_insert_with(FxHashMap::default).insert(name, fp);
+    });
 }
 
 /// The fingerprint of the local constant `name`, if the file added it.
 pub fn local(name: Fp) -> Option<Fp> {
-    LOCALS
-        .lock()
-        .unwrap()
-        .as_ref()
-        .and_then(|m| m.get(&name).copied())
+    LOCALS.with(|g| g.as_ref().and_then(|m| m.get(&name).copied()))
 }
 
 /// Forgets the local constants (a new file).
 pub fn clear_locals() {
-    *LOCALS.lock().unwrap() = None;
+    LOCALS.with(|g| *g = None);
 }
 
 /// Whether any frame was ever made current in this process: writes bump extension versions
@@ -745,15 +755,10 @@ pub fn unrecorded<T>(f: impl FnOnce() -> T) -> T {
 /// runs too. A write outside any frame (none of a command's inputs known) moves it to a value no
 /// other process produces (a per-process nonce and a count), so its readers are not reused across
 /// processes.
-static EXT_VERSIONS: Mutex<Option<FxHashMap<Fp, Fp>>> = Mutex::new(None);
+static EXT_VERSIONS: PerSession<Option<FxHashMap<Fp, Fp>>> = PerSession::new();
 
 fn ext_version(ext: Fp) -> Fp {
-    EXT_VERSIONS
-        .lock()
-        .unwrap()
-        .as_ref()
-        .and_then(|m| m.get(&ext).copied())
-        .unwrap_or(0)
+    EXT_VERSIONS.with(|g| g.as_ref().and_then(|m| m.get(&ext).copied()).unwrap_or(0))
 }
 
 /// A fingerprint no other process produces, for state changed outside any frame.
@@ -810,15 +815,14 @@ fn trace_whole_read(ext: Fp) {
 
 /// The versions of single keys of map-like extensions, by (extension, key): 0 until the file
 /// writes the key ([`write_ext_key`]).
-static KEY_VERSIONS: Mutex<Option<FxHashMap<(Fp, Fp), Fp>>> = Mutex::new(None);
+static KEY_VERSIONS: PerSession<Option<FxHashMap<(Fp, Fp), Fp>>> = PerSession::new();
 
 fn key_version(ext: Fp, key: Fp) -> Fp {
-    KEY_VERSIONS
-        .lock()
-        .unwrap()
-        .as_ref()
-        .and_then(|m| m.get(&(ext, key)).copied())
-        .unwrap_or(0)
+    KEY_VERSIONS.with(|g| {
+        g.as_ref()
+            .and_then(|m| m.get(&(ext, key)).copied())
+            .unwrap_or(0)
+    })
 }
 
 /// Records a read of one key of the map-like extension `ext` (a `MapDeclarationExtension` or
@@ -849,10 +853,11 @@ pub fn write_ext_key(ext: Fp, key: Fp, value: Fp) {
         true
     });
     if !in_frame {
-        let mut g = KEY_VERSIONS.lock().unwrap();
-        let m = g.get_or_insert_with(FxHashMap::default);
-        let v = m.get(&(ext, key)).copied().unwrap_or(0);
-        m.insert((ext, key), mix(v, value, key));
+        KEY_VERSIONS.with(|g| {
+            let m = g.get_or_insert_with(FxHashMap::default);
+            let v = m.get(&(ext, key)).copied().unwrap_or(0);
+            m.insert((ext, key), mix(v, value, key));
+        });
     }
     write_entry(ext, Some(mix(key, value, 3)), false);
 }
@@ -879,11 +884,13 @@ pub fn write_ext(ext: Fp) {
                 std::backtrace::Backtrace::force_capture()
             );
         }
-        let mut g = EXT_VERSIONS.lock().unwrap();
-        let m = g.get_or_insert_with(FxHashMap::default);
-        let v = m.get(&ext).copied().unwrap_or(0);
-        let v = mix(v, frameless_fp(ext), ext);
-        m.insert(ext, v);
+        let v = EXT_VERSIONS.with(|g| {
+            let m = g.get_or_insert_with(FxHashMap::default);
+            let v = m.get(&ext).copied().unwrap_or(0);
+            let v = mix(v, frameless_fp(ext), ext);
+            m.insert(ext, v);
+            v
+        });
         bump_epoch(ext, v);
     }
 }
@@ -893,22 +900,18 @@ pub fn write_ext(ext: Fp) {
 /// key-by-key read depends on it as well as on its key ([`record_ext_key`]). A write that bypasses
 /// an extension's keyed accessors (a realization's replay, a `modifyState` on a map's state) then
 /// invalidates the keyed readers too, while the keyed writes of [`write_ext_key`] leave it alone.
-static EPOCHS: Mutex<Option<FxHashMap<Fp, Fp>>> = Mutex::new(None);
+static EPOCHS: PerSession<Option<FxHashMap<Fp, Fp>>> = PerSession::new();
 
 fn epoch(ext: Fp) -> Fp {
-    EPOCHS
-        .lock()
-        .unwrap()
-        .as_ref()
-        .and_then(|m| m.get(&ext).copied())
-        .unwrap_or(0)
+    EPOCHS.with(|g| g.as_ref().and_then(|m| m.get(&ext).copied()).unwrap_or(0))
 }
 
 fn bump_epoch(ext: Fp, version: Fp) {
-    let mut g = EPOCHS.lock().unwrap();
-    let m = g.get_or_insert_with(FxHashMap::default);
-    let e = m.get(&ext).copied().unwrap_or(0);
-    m.insert(ext, mix(e, version, ext ^ 1));
+    EPOCHS.with(|g| {
+        let m = g.get_or_insert_with(FxHashMap::default);
+        let e = m.get(&ext).copied().unwrap_or(0);
+        m.insert(ext, mix(e, version, ext ^ 1));
+    });
 }
 
 /// An entry added to the persistent extension `ext` (`PersistentEnvExtension.addEntry`), with
@@ -940,11 +943,13 @@ fn write_entry(ext: Fp, entry: Option<Fp>, whole: bool) {
             }
         });
     } else {
-        let mut g = EXT_VERSIONS.lock().unwrap();
-        let m = g.get_or_insert_with(FxHashMap::default);
-        let v = m.get(&ext).copied().unwrap_or(0);
-        let v = mix(v, efp, ext);
-        m.insert(ext, v);
+        let v = EXT_VERSIONS.with(|g| {
+            let m = g.get_or_insert_with(FxHashMap::default);
+            let v = m.get(&ext).copied().unwrap_or(0);
+            let v = mix(v, efp, ext);
+            m.insert(ext, v);
+            v
+        });
         if whole {
             bump_epoch(ext, v);
         }
@@ -1204,9 +1209,9 @@ pub fn input_fp(syntax: Fp, rec: &Recording) -> Fp {
 /// [`input_fp`]. Returns the input fingerprint.
 pub fn finish(syntax: Fp, rec: &Recording) -> Fp {
     let input = input_fp(syntax, rec);
-    {
-        let mut g = EXT_VERSIONS.lock().unwrap();
+    let bumps = EXT_VERSIONS.with(|g| {
         let m = g.get_or_insert_with(FxHashMap::default);
+        let mut bumps = Vec::new();
         for w in &rec.writes {
             if let Read::Ext { ext } = *w {
                 let mut v = m.get(&ext).copied().unwrap_or(0);
@@ -1219,13 +1224,16 @@ pub fn finish(syntax: Fp, rec: &Recording) -> Fp {
                 }
                 m.insert(ext, v);
                 if rec.whole.contains(&ext) {
-                    bump_epoch(ext, v);
+                    bumps.push((ext, v));
                 }
             }
         }
+        bumps
+    });
+    for (ext, v) in bumps {
+        bump_epoch(ext, v);
     }
-    {
-        let mut g = KEY_VERSIONS.lock().unwrap();
+    KEY_VERSIONS.with(|g| {
         let m = g.get_or_insert_with(FxHashMap::default);
         // Other commands see only the key's last value in this one: a key written twice (a
         // declaration saved, then saved again after a pass) moves by its final value, so an
@@ -1240,7 +1248,7 @@ pub fn finish(syntax: Fp, rec: &Recording) -> Fp {
             let v = m.get(&(ext, key)).copied().unwrap_or(0);
             m.insert((ext, key), mix(v, value, key));
         }
-    }
+    });
     for &name in &rec.added {
         set_local(name, mix(name, input, 0));
     }
@@ -1249,9 +1257,9 @@ pub fn finish(syntax: Fp, rec: &Recording) -> Fp {
 
 /// Forgets the extension versions (a new file).
 pub fn clear_exts() {
-    *EXT_VERSIONS.lock().unwrap() = None;
-    *KEY_VERSIONS.lock().unwrap() = None;
-    *EPOCHS.lock().unwrap() = None;
+    EXT_VERSIONS.with(|g| *g = None);
+    KEY_VERSIONS.with(|g| *g = None);
+    EPOCHS.with(|g| *g = None);
 }
 
 /// Records a read of the local constant `name` (`part` of it) in the current frame: the seen
@@ -1399,7 +1407,7 @@ fn record_log() -> Option<&'static slean_base::LogTarget> {
 
 /// Debugging names for fingerprints (`SLEAN_DEBUG=record-names`): the text of each name whose
 /// fingerprint was computed, shown next to its reads in the `record` log.
-static HINTS: Mutex<Option<FxHashMap<Fp, String>>> = Mutex::new(None);
+static HINTS: PerSession<Option<FxHashMap<Fp, String>>> = PerSession::new();
 
 /// Whether names are kept for the log (`SLEAN_DEBUG=record-names`).
 pub fn hints_enabled() -> bool {
@@ -1409,16 +1417,14 @@ pub fn hints_enabled() -> bool {
 
 /// Keeps `text` as the name of the fingerprint `fp` (when [`hints_enabled`]).
 pub fn hint(fp: Fp, text: String) {
-    HINTS
-        .lock()
-        .unwrap()
-        .get_or_insert_with(FxHashMap::default)
-        .insert(fp, text);
+    HINTS.with(|g| {
+        g.get_or_insert_with(FxHashMap::default).insert(fp, text);
+    });
 }
 
 /// The name kept for a fingerprint by [`hint`], if any (`SLEAN_DEBUG=record-names`).
 pub fn hint_text(fp: Fp) -> Option<String> {
-    HINTS.lock().unwrap().as_ref()?.get(&fp).cloned()
+    HINTS.with(|g| g.as_ref()?.get(&fp).cloned())
 }
 
 fn hint_of(read: &Read) -> Option<String> {
@@ -1427,7 +1433,7 @@ fn hint_of(read: &Read) -> Option<String> {
         Read::Ext { ext } => *ext,
         _ => return None,
     };
-    HINTS.lock().unwrap().as_ref()?.get(&key).cloned()
+    HINTS.with(|g| g.as_ref()?.get(&key).cloned())
 }
 
 /// One logged command: its byte position, its reads (with what they saw) and its writes.

@@ -1492,6 +1492,7 @@ dependencies = [
  "rustc-hash",
  "slean-base",
  "slean-rt",
+ "slean-rt-core",
  "xxhash-rust",
 ]
 

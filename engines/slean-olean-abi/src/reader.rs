@@ -891,9 +891,11 @@ unsafe fn finish(
                 if let Some(identity) = identity
                     && crate::libs::library_identity(path).as_deref() != Some(identity.as_str())
                 {
-                    return fail(format!(
-                        "library changed since the region was saved: '{path}'"
-                    ));
+                    return fail(if path.is_empty() {
+                        "saved by another build of slean (its code is elsewhere)".to_string()
+                    } else {
+                        format!("library changed since the region was saved: '{path}'")
+                    });
                 }
             }
             // The ones this process has not loaded: the packages' ahead-of-time libraries load as

@@ -571,6 +571,31 @@ fn a_region_whose_library_changed_since_is_refused() {
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
+/// spec 043 FR10: a region saved by another build of the program (its library table's entry for
+/// the program, an empty name, with another identity than the running executable's) is refused
+/// before any closure is moved; a region saved by this one names the executable's identity.
+#[test]
+fn a_region_saved_by_another_build_is_refused() {
+    init();
+    let dir = temp_dir("otherbuild");
+    let here = slean_olean_abi::libs::library_identity("").expect("the executable's identity");
+    assert!(!here.is_empty());
+    let f = closure_snapshot_with_libraries(&dir, "other", &[(0x1000, "\01:2:3".to_string())]);
+    // SAFETY: a region file this test wrote, refused before any object is read.
+    let r = unsafe {
+        slean_olean_abi::reader::read_file_with(
+            f.to_str().unwrap(),
+            vec![],
+            slean_olean_abi::validate::Policy::SEALED,
+        )
+    };
+    match r {
+        Ok(_) => panic!("a region another build saved was read"),
+        Err(e) => assert!(e.contains("saved by another build of slean"), "{e}"),
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
 static HOOK_SAW: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 fn note_hook(files: &[&std::path::Path]) {

@@ -167,7 +167,7 @@ fn normalized(bytes: &[u8], dir: &Path) -> Vec<u8> {
 /// The answers a worker wrote on `r` (`{"id": …, "exit": …, "stdout": n, "stderr": m}` and the
 /// outputs' bytes after it, or `{"id": …, "declined": why}`), by request id; read until the
 /// stream ends.
-fn read_answers(r: impl Read) -> HashMap<u64, Result<(i64, Vec<u8>, Vec<u8>), String>> {
+pub(crate) fn read_answers(r: impl Read) -> HashMap<u64, Result<(i64, Vec<u8>, Vec<u8>), String>> {
     let mut r = BufReader::new(r);
     let mut out = HashMap::new();
     loop {
