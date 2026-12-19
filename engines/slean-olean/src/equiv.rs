@@ -251,9 +251,14 @@ pub fn equivalent_with(
             _ => None,
         };
         if let Some(how) = renamed {
-            if let Some(i) = uniq_mismatch(reference, slean, ex, ey, how)? {
+            if let Some((i, why)) = uniq_mismatch(reference, slean, ex, ey, how)? {
+                let why = if why.is_empty() {
+                    why
+                } else {
+                    format!("; {why}")
+                };
                 return Err(differ(format!(
-                    "the entries of {ext}{}",
+                    "the entries of {ext}{}{why}",
                     entry_at(reference, slean, ex, ey, i)
                 )));
             }
@@ -537,12 +542,19 @@ fn fewer_axioms(cmp: &mut Cmp<'_>, ex: Ptr, ey: Ptr, out: &mut Equivalence) -> R
 /// spec 001 DEC-9: [`UNIQ_RENAMED`]'s and [`MCTX_RENAMED`]'s entries, the reference's and slean's,
 /// compared one by one, each up to its own consistent renaming of `_uniq.<N>` names (a renaming
 /// merging two names or splitting one is no renaming: the entries differ): the first entry that
-/// differs (the shorter count when the counts differ), `None` when every entry is the same.
-fn uniq_mismatch(a: &Image, b: &Image, ex: Ptr, ey: Ptr, how: Renamed) -> Result<Option<usize>> {
+/// differs (the shorter count when the counts differ) with where a compiled declaration parts, `None`
+/// when every entry is the same.
+fn uniq_mismatch(
+    a: &Image,
+    b: &Image,
+    ex: Ptr,
+    ey: Ptr,
+    how: Renamed,
+) -> Result<Option<(usize, String)>> {
     let xs: Vec<Ptr> = a.array(ex)?.collect();
     let ys: Vec<Ptr> = b.array(ey)?.collect();
     if xs.len() != ys.len() {
-        return Ok(Some(xs.len().min(ys.len())));
+        return Ok(Some((xs.len().min(ys.len()), String::new())));
     }
     for (i, (&x, &y)) in xs.iter().zip(&ys).enumerate() {
         let mut cmp = Cmp {
@@ -555,18 +567,19 @@ fn uniq_mismatch(a: &Image, b: &Image, ex: Ptr, ey: Ptr, how: Renamed) -> Result
                 ..Uniq::default()
             }),
         };
-        let same = if how == Renamed::Lcnf {
-            Lcnf {
+        let (same, why) = if how == Renamed::Lcnf {
+            let mut l = Lcnf {
                 cmp: &mut cmp,
+                why: None,
                 orders: [FxHashMap::default(), FxHashMap::default()],
                 alike: [FxHashMap::default(), FxHashMap::default()],
-            }
-            .decl(x, y)?
+            };
+            (l.decl(x, y)?, l.why)
         } else {
-            cmp.same(x, y)?
+            (cmp.same(x, y)?, None)
         };
         if !same {
-            return Ok(Some(i));
+            return Ok(Some((i, why.unwrap_or_default())));
         }
     }
     Ok(None)
@@ -581,6 +594,8 @@ fn uniq_mismatch(a: &Image, b: &Image, ex: Ptr, ey: Ptr, how: Renamed) -> Result
 /// included, compares in its exact order.
 struct Lcnf<'c, 'a> {
     cmp: &'c mut Cmp<'a>,
+    /// Where the comparison first found the two sides apart, for a difference's message.
+    why: Option<String>,
     /// Each side's join points' parameter orders, by the join point's `_uniq` name.
     orders: [FxHashMap<Vec<u64>, Vec<usize>>; 2],
     /// Each side's join points' interchangeable parameters: ranges of positions in their order
@@ -598,6 +613,13 @@ const CODE_CASES: u8 = 4;
 const CODE_RETURN: u8 = 5;
 
 impl<'a> Lcnf<'_, 'a> {
+    /// The two sides are apart here (the first place recorded).
+    fn no(&mut self, at: &str) -> Result<bool> {
+        self.why
+            .get_or_insert_with(|| format!("the compiled code parts in {at} of equiv.rs"));
+        Ok(false)
+    }
+
     fn img(&self, side: usize) -> &'a Image {
         if side == 0 { self.cmp.a } else { self.cmp.b }
     }
@@ -610,12 +632,12 @@ impl<'a> Lcnf<'_, 'a> {
             return self.cmp.same(x, y);
         }
         if ox.tag() != oy.tag() || ox.scalars() != oy.scalars() {
-            return Ok(false);
+            return self.no("decl, check 1");
         }
         if !self.cmp.same(ox.field(0)?, oy.field(0)?)?
             || !self.cmp.same(ox.field(2)?, oy.field(2)?)?
         {
-            return Ok(false);
+            return self.no("decl, check 2");
         }
         // `DeclValue.code code` (constructor 0), else compared as it is.
         let (vx, vy) = (ox.field(1)?, oy.field(1)?);
@@ -658,16 +680,26 @@ impl<'a> Lcnf<'_, 'a> {
                 || ox.num_objs() != oy.num_objs()
                 || ox.scalars() != oy.scalars()
             {
-                return Ok(false);
+                return self.no("code, check 1");
             }
             match ox.tag() {
                 CODE_LET => {
                     if !self.cmp.same(ox.field(0)?, oy.field(0)?)? {
-                        return Ok(false);
+                        return self.no("code, check 2");
                     }
                 }
                 CODE_FUN | CODE_JP => {
                     if !self.fun_decl(ox.field(0)?, oy.field(0)?, ox.tag() == CODE_JP)? {
+                        // Which local function or join point, by its binder name (`FunDecl` field 1).
+                        let name = a
+                            .obj(ox.field(0)?)
+                            .and_then(|d| d.field(1))
+                            .and_then(|n| a.name_string(n))
+                            .unwrap_or_default();
+                        self.no("code, check 3")?;
+                        if let Some(w) = self.why.as_mut() {
+                            w.push_str(&format!(", in {name}"));
+                        }
                         return Ok(false);
                     }
                 }
@@ -684,14 +716,14 @@ impl<'a> Lcnf<'_, 'a> {
         match ox.tag() {
             CODE_JMP => {
                 if !self.cmp.same(ox.field(0)?, oy.field(0)?)? {
-                    return Ok(false);
+                    return self.no("code_end, check 1");
                 }
                 let (ax, ay) = (
                     self.cmp.a.array(ox.field(1)?)?.collect::<Vec<_>>(),
                     self.cmp.b.array(oy.field(1)?)?.collect::<Vec<_>>(),
                 );
                 if ax.len() != ay.len() {
-                    return Ok(false);
+                    return self.no("code_end, check 2");
                 }
                 let (px, py) = (
                     self.order_of(0, ox.field(0)?, ax.len())?,
@@ -699,14 +731,14 @@ impl<'a> Lcnf<'_, 'a> {
                 );
                 let alike = self.alike_of(0, ox.field(0)?, ax.len())?;
                 if alike != self.alike_of(1, oy.field(0)?, ay.len())? {
-                    return Ok(false);
+                    return self.no("code_end, check 3");
                 }
                 for (k, (&i, &j)) in px.iter().zip(&py).enumerate() {
                     if alike.iter().any(|r| r.contains(&k)) {
                         continue;
                     }
                     if !self.cmp.same(ax[i], ay[j])? {
-                        return Ok(false);
+                        return self.no("code_end, check 4");
                     }
                 }
                 // Interchangeable parameters' arguments: each of the reference's matched with one of
@@ -728,7 +760,7 @@ impl<'a> Lcnf<'_, 'a> {
                             Some(n) => {
                                 left.remove(n);
                             }
-                            None => return Ok(false),
+                            None => return self.no("code_end, check 5"),
                         }
                     }
                 }
@@ -742,7 +774,7 @@ impl<'a> Lcnf<'_, 'a> {
                 }
                 for k in 0..3 {
                     if !self.cmp.same(cx.field(k)?, cy.field(k)?)? {
-                        return Ok(false);
+                        return self.no("code_end, check 6");
                     }
                 }
                 let (ax, ay) = (
@@ -750,7 +782,7 @@ impl<'a> Lcnf<'_, 'a> {
                     self.cmp.b.array(cy.field(3)?)?.collect::<Vec<_>>(),
                 );
                 if ax.len() != ay.len() {
-                    return Ok(false);
+                    return self.no("code_end, check 7");
                 }
                 for (&p, &q) in ax.iter().zip(&ay) {
                     let (op, oq) = (self.cmp.a.obj(p)?, self.cmp.b.obj(q)?);
@@ -760,17 +792,17 @@ impl<'a> Lcnf<'_, 'a> {
                         || op.num_objs() != oq.num_objs()
                         || op.num_objs() == 0
                     {
-                        return Ok(false);
+                        return self.no("code_end, check 8");
                     }
                     // The code is an alternative's last field (`alt ctorName params code`, `default code`).
                     let last = op.num_objs() - 1;
                     for k in 0..last {
                         if !self.cmp.same(op.field(k)?, oq.field(k)?)? {
-                            return Ok(false);
+                            return self.no("code_end, check 9");
                         }
                     }
                     if !self.code(op.field(last)?, oq.field(last)?)? {
-                        return Ok(false);
+                        return self.no("code_end, check 10");
                     }
                 }
                 Ok(true)
@@ -791,13 +823,13 @@ impl<'a> Lcnf<'_, 'a> {
             self.cmp.b.array(oy.field(2)?)?.collect::<Vec<_>>(),
         );
         if px.len() != py.len() {
-            return Ok(false);
+            return self.no("fun_decl, check 1");
         }
         let (order_x, order_y) = if jp {
             let (order_x, alike_x) = self.param_order(0, &px, ox.field(4)?)?;
             let (order_y, alike_y) = self.param_order(1, &py, oy.field(4)?)?;
             if alike_x != alike_y {
-                return Ok(false);
+                return self.no("fun_decl, check 2");
             }
             if let Some(k) = uniq_number(self.cmp.a, ox.field(0)?)? {
                 self.orders[0].insert(k.clone(), order_x.clone());
@@ -813,7 +845,7 @@ impl<'a> Lcnf<'_, 'a> {
         };
         for k in [0, 1] {
             if !self.cmp.same(ox.field(k)?, oy.field(k)?)? {
-                return Ok(false);
+                return self.no("fun_decl, check 3");
             }
         }
         let same_type = if jp {
@@ -822,38 +854,55 @@ impl<'a> Lcnf<'_, 'a> {
             self.cmp.same(ox.field(3)?, oy.field(3)?)?
         };
         if !same_type {
-            return Ok(false);
+            return self.no("fun_decl, check 4");
         }
         if jp {
-            // A join point's fresh parameter names are given by position (`_y.3`, `_y.4`, …, made
-            // after the order was taken) while a variable's own name goes with it, so the names are
-            // compared as a set; each parameter's variable, type and borrow flag in the order taken.
-            let names = |img: &Image, ps: &[Ptr]| -> Result<Vec<String>> {
-                let mut v = ps
-                    .iter()
-                    .map(|&p| img.name_string(img.obj(p)?.field(1)?))
-                    .collect::<Result<Vec<_>>>()?;
-                v.sort();
-                Ok(v)
+            // A join point's parameter names are numbered by position (`_y.3`, `_y.4`, `val.5`, …: one
+            // counter, its numbers handed out after the order was taken), so a renaming that swaps two
+            // parameters swaps their numbers too (Stage 4a, Dec 18: `_y.15` and `val.16` against
+            // `val.15` and `_y.16` in Mathlib.Tactic.Translate.Reorder): the names are compared as a
+            // multiset of their stems and one of their numbers; each parameter's variable, type and
+            // borrow flag in the order taken.
+            let names = |img: &Image, ps: &[Ptr]| -> Result<(Vec<String>, Vec<u64>)> {
+                let (mut stems, mut numbers) = (vec![], vec![]);
+                for &p in ps {
+                    let n = img.name_string(img.obj(p)?.field(1)?)?;
+                    match n
+                        .rsplit_once('.')
+                        .and_then(|(s, k)| Some((s, k.parse::<u64>().ok()?)))
+                    {
+                        Some((s, k)) => {
+                            stems.push(s.to_string());
+                            numbers.push(k);
+                        }
+                        None => stems.push(n),
+                    }
+                }
+                stems.sort();
+                numbers.sort_unstable();
+                Ok((stems, numbers))
             };
-            if names(self.cmp.a, &px)? != names(self.cmp.b, &py)? {
-                return Ok(false);
+            let (nx, ny) = (names(self.cmp.a, &px)?, names(self.cmp.b, &py)?);
+            if nx != ny {
+                return self.no(&format!(
+                    "a join point's parameter names, {nx:?} in the reference, {ny:?} here"
+                ));
             }
             for (i, j) in order_x.into_iter().zip(order_y) {
                 let (op, oq) = (self.cmp.a.obj(px[i])?, self.cmp.b.obj(py[j])?);
                 if op.num_objs() != 3 || oq.num_objs() != 3 || op.scalars() != oq.scalars() {
-                    return Ok(false);
+                    return self.no("fun_decl, check 6");
                 }
                 for k in [0, 2] {
                     if !self.cmp.same(op.field(k)?, oq.field(k)?)? {
-                        return Ok(false);
+                        return self.no("fun_decl, check 7");
                     }
                 }
             }
         } else {
             for (&p, &q) in px.iter().zip(&py) {
                 if !self.cmp.same(p, q)? {
-                    return Ok(false);
+                    return self.no("fun_decl, check 8");
                 }
             }
         }
@@ -888,7 +937,7 @@ impl<'a> Lcnf<'_, 'a> {
         };
         for (&i, &j) in order_x.iter().zip(order_y) {
             if !self.cmp.same(dx[i], dy[j])? {
-                return Ok(false);
+                return self.no("arrow, check 1");
             }
         }
         self.cmp.same(rx, ry)
@@ -1154,21 +1203,26 @@ struct MapPair {
 }
 
 /// A map key, as maps are paired: a generated name ([`generated`]) through the renaming, any other
-/// name by its text.
+/// name by its text, a boxed scalar by its value (an Aesop forward rule's `Std.HashSet` of premise
+/// indices, Mathlib.LinearAlgebra.FreeProduct.Basic's `default` rule set under Stage 4a).
 #[derive(Clone, PartialEq, Eq, Hash)]
 enum Key {
     Generated((String, Vec<u64>)),
     Named(String),
+    Scalar(u64),
 }
 
 fn key_of(img: &Image, k: Ptr, wide: bool) -> Result<Option<Key>> {
+    if k.is_scalar() {
+        return Ok(Some(Key::Scalar(k.0)));
+    }
     if let Some(g) = generated(img, k, wide)? {
         return Ok(Some(Key::Generated(g)));
     }
     Ok(img.name_string(k).ok().map(Key::Named))
 }
 
-/// The entries of the `PersistentHashMap` at `p` (src/Lean/Data/PersistentHashMap.lean, Lean
+/// The entries of the `PersistentHashMap` (or `Std.HashMap`, below) at `p` (src/Lean/Data/PersistentHashMap.lean, Lean
 /// v4.36.0: the map is its root `Node.entries`, an array of 32 entries, each `null` (boxed 2), a key
 /// and its value (`entry`), or a child node (`ref`); a child `Node.collision` holds keys and values
 /// side by side), else `None` when `p` is not one.
@@ -1207,6 +1261,40 @@ fn map_entries(img: &Image, p: Ptr) -> Result<Option<Vec<(Ptr, Ptr)>>> {
                         (1, 1) => todo.push((entry.field(0)?, false)),
                         _ => return Ok(None),
                     }
+                }
+            }
+            (0, 2) if root => {
+                // A `Std.HashMap`'s `Raw` (Std/Data/DHashMap/RawDef.lean: its `size` and its
+                // `buckets`, a power-of-two array of `AssocList`s, `nil` boxed 0 and `cons key value
+                // tail`), each bucket's entries in the order they were inserted, which a renaming
+                // that reorders the insertions changes (Stage 4a, Dec 18: two `Nat` keys of one bucket
+                // of Mathlib.LinearAlgebra.FreeProduct.Basic's `default` entry, 5 and 11, swapped).
+                let (size, buckets) = (node.field(0)?, node.field(1)?);
+                if !size.is_scalar() || buckets.is_scalar() || img.part_of(buckets.0).is_none() {
+                    return Ok(None);
+                }
+                if !img
+                    .obj(buckets)?
+                    .array_len()
+                    .is_ok_and(|n| n >= 8 && n.is_power_of_two())
+                {
+                    return Ok(None);
+                }
+                for bucket in img.array(buckets)? {
+                    let mut cell = bucket;
+                    while cell != Ptr::boxed(0) {
+                        let Some(cons) = ctor(cell)? else {
+                            return Ok(None);
+                        };
+                        if cons.tag() != 1 || cons.num_objs() != 3 {
+                            return Ok(None);
+                        }
+                        out.push((cons.field(0)?, cons.field(1)?));
+                        cell = cons.field(2)?;
+                    }
+                }
+                if size.unbox() != Some(out.len() as u64) {
+                    return Ok(None);
                 }
             }
             (1, 2) if !root => {
@@ -2187,10 +2275,20 @@ mod tests {
     /// code is a join point over `params` (each a `_uniq` number and a type's name; its body reads
     /// only 10: it returns it), then a jump to it passing `args`.
     fn jp_decl(params: &[(u64, &str)], args: &[u64]) -> Image {
+        let named: Vec<(u64, &str, String)> = params
+            .iter()
+            .map(|&(n, ty)| (n, ty, format!("p{n}")))
+            .collect();
+        jp_decl_named(&named, args)
+    }
+
+    /// [`jp_decl`] with each parameter's binder name given.
+    fn jp_decl_named(params: &[(u64, &str, String)], args: &[u64]) -> Image {
         let mut g = Graph::default();
         let mut ps = vec![];
-        for &(n, ty) in params {
-            let (fvar, user) = (g.uniq(n), g.name(&format!("p{n}")));
+        for (n, ty, name) in params {
+            let (n, ty) = (*n, *ty);
+            let (fvar, user) = (g.uniq(n), g.name(name));
             let tyn = g.name(ty);
             let t = g.expr(4, vec![tyn, ANONYMOUS], 0x1234, 0);
             ps.push(g.add(GNode::Ctor(0, vec![fvar, user, t], vec![0; 8])));
@@ -2248,6 +2346,78 @@ mod tests {
         assert!(
             !same([0, 1, 2, 3], [21, 20, 22, 23]),
             "the read parameter's argument"
+        );
+    }
+
+    /// spec 001 DEC-9 (Mathlib.Tactic.Translate.Reorder under Stage 4a): a join point's parameter
+    /// names are numbered by position, so parameters declared in another order swap their numbers:
+    /// `_y.15` and `val.16` against `val.15` and `_y.16` are the same names; another number or another
+    /// stem differs (positive controls).
+    #[test]
+    fn join_point_parameter_names_compare_by_stem_and_number() {
+        let p = |n: u64, ty: &'static str, name: &str| (n, ty, name.to_string());
+        let base = jp_decl_named(
+            &[p(10, "Nat", "_y.15"), p(11, "UInt8", "val.16")],
+            &[20, 21],
+        );
+        let same = |params: &[(u64, &str, String)], args: &[u64]| {
+            let img = jp_decl_named(params, args);
+            uniq_mismatch(&base, &img, base.root(), img.root(), Renamed::Lcnf)
+                .unwrap()
+                .is_none()
+        };
+        assert!(same(
+            &[p(11, "UInt8", "val.15"), p(10, "Nat", "_y.16")],
+            &[21, 20]
+        ));
+        assert!(
+            !same(
+                &[p(11, "UInt8", "val.17"), p(10, "Nat", "_y.16")],
+                &[21, 20]
+            ),
+            "another number"
+        );
+        assert!(
+            !same(
+                &[p(11, "UInt8", "foo.15"), p(10, "Nat", "_y.16")],
+                &[21, 20]
+            ),
+            "another stem"
+        );
+    }
+
+    /// A `Std.HashMap.Raw` of `Nat` keys and unit values (a `HashSet`): `size` and 8 buckets, the
+    /// keys of `bucket` in that one bucket in this order.
+    fn hash_set(size: u64, bucket: &[u64]) -> Image {
+        let mut g = Graph::default();
+        // A boxed scalar's word: `n << 1 | 1`; `nil` and the unit value are boxed 0.
+        let boxed = |n: u64| Child::Scalar(n << 1 | 1);
+        let mut chain = boxed(0);
+        for &k in bucket.iter().rev() {
+            chain = g.add(GNode::Ctor(1, vec![boxed(k), boxed(0), chain], vec![]));
+        }
+        let mut buckets = vec![boxed(0); 8];
+        buckets[5] = chain;
+        let buckets = g.add(GNode::Array(buckets));
+        let raw = g.add(GNode::Ctor(0, vec![boxed(size), buckets], vec![]));
+        let root = g.add(GNode::Array(vec![raw]));
+        g.write(root)
+    }
+
+    /// spec 001 DEC-9 (Mathlib.LinearAlgebra.FreeProduct.Basic's Aesop rule set under Stage 4a): a
+    /// `Std.HashMap` compares as a map, its keys by value when boxed, so a bucket holding its keys in
+    /// another order is the same; another key differs, and an object whose `size` does not count its
+    /// entries is no hash map and keeps its order (positive controls).
+    #[test]
+    fn hash_maps_compare_as_maps() {
+        let base = hash_set(2, &[5, 11]);
+        let same = |img: Image| same_up_to_renaming(&base, &img, base.root(), img.root()).unwrap();
+        assert!(same(hash_set(2, &[11, 5])));
+        assert!(!same(hash_set(2, &[12, 5])), "another key");
+        let (odd, odd2) = (hash_set(3, &[5, 11]), hash_set(3, &[11, 5]));
+        assert!(
+            !same_up_to_renaming(&odd, &odd2, odd.root(), odd2.root()).unwrap(),
+            "no hash map"
         );
     }
 
