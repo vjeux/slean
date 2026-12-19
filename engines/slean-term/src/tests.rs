@@ -327,3 +327,33 @@ fn every_node_rebuilds_from_its_structural_fields() {
     }
     assert!(counts.exprs >= 10 && counts.names >= 6);
 }
+
+/// spec 014 FR46: an overlay keeps the universe-parameter substitutions done on its terms, under
+/// each rule apart, carried with its parts, until its terms go.
+#[test]
+fn an_overlay_keeps_its_level_substitutions_until_its_terms_go() {
+    let base = Store::new().freeze();
+    let mut l = base.local();
+    let u = l.mk_name_str(NameId::ANONYMOUS, "u");
+    let pu = l.mk_param(u);
+    let s = l.mk_sort(pu);
+    let one = l.mk_succ(LevelId::ZERO);
+    let r = l.mk_sort(one);
+    fn memo<'m>(l: &'m mut Local<'_>) -> &'m mut LParamsMemo {
+        l.lparams_memo().expect("an overlay keeps them")
+    }
+    assert_eq!(memo(&mut l).get(s, &[u], &[one], 0), None);
+    memo(&mut l).insert(s, &[u], &[one], 0, r);
+    assert_eq!(memo(&mut l).get(s, &[u], &[one], 0), Some(r));
+    // Another rule, other levels, other parameters: none kept.
+    assert_eq!(memo(&mut l).get(s, &[u], &[one], 1), None);
+    assert_eq!(memo(&mut l).get(s, &[u], &[LevelId::ZERO], 0), None);
+    assert_eq!(memo(&mut l).get(s, &[], &[one], 0), None);
+    // Kept with the overlay's parts for its next session.
+    let parts = l.into_parts();
+    let mut l = Local::from_parts(&base, parts);
+    assert_eq!(memo(&mut l).get(s, &[u], &[one], 0), Some(r));
+    // Its terms cleared, the results (which may be its terms) go with them.
+    l.clear_terms();
+    assert_eq!(memo(&mut l).get(s, &[u], &[one], 0), None);
+}

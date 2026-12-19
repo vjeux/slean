@@ -328,8 +328,12 @@ pub(crate) fn instantiate_lparams<T: TermsMut>(
     if ps.is_empty() || !st.expr(e).has_level_param() {
         return e;
     }
+    let rules = u32::from(meta);
+    if let Some(r) = st.lparams_memo().and_then(|m| m.get(e, ps, ls, rules)) {
+        return r;
+    }
     let mut lcache: FxHashMap<u32, LevelsId> = FxHashMap::default();
-    replace(st, e, 0, &mut |st, m, _| {
+    let r = replace(st, e, 0, &mut |st, m, _| {
         let node = st.expr(m);
         if !node.has_level_param() {
             return Some(m);
@@ -356,7 +360,11 @@ pub(crate) fn instantiate_lparams<T: TermsMut>(
             }
             _ => None,
         }
-    })
+    });
+    if let Some(m) = st.lparams_memo() {
+        m.insert(e, ps, ls, rules, r);
+    }
+    r
 }
 
 /// Lean's `cheap_beta_reduce`.

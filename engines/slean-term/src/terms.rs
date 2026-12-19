@@ -149,6 +149,12 @@ pub trait TermsMut: Terms {
     /// Interns a syntax tree.
     fn intern_syntax(&mut self, s: SyntaxNode) -> SyntaxId;
 
+    /// The universe-parameter substitutions the store keeps the results of, for its terms'
+    /// lifetime (`None`: it keeps none).
+    fn lparams_memo(&mut self) -> Option<&mut crate::LParamsMemo> {
+        None
+    }
+
     /// `Name.str prefix s`
     fn mk_name_str(&mut self, prefix: NameId, s: &str) -> NameId {
         let s = self.intern_str(s);
