@@ -176,10 +176,9 @@ fn is_mvar<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> bool {
     matches!(chk.st.expr_view(e), ExprView::MVar(_))
 }
 
-fn spine<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> (ExprId, Vec<ExprId>) {
-    let mut args = Vec::new();
-    let f = chk.st.app_spine(e, &mut args);
-    (f, args)
+#[inline]
+fn spine<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> (ExprId, crate::SpineArgs) {
+    crate::app_spine_small(&chk.st, e)
 }
 
 fn const_head<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> Option<(NameId, Vec<LevelId>)> {
@@ -385,15 +384,52 @@ fn eqv<C: ArenaCtx>(chk: &Checker<'_, C>, t: ExprId, s: ExprId) -> bool {
             return true;
         }
         let (na, nb) = (chk.st.expr(a), chk.st.expr(b));
-        if na.kind() != nb.kind() || na.loose_bvar_range() != nb.loose_bvar_range() {
+        if na.kind() != nb.kind()
+            || na.loose_bvar_range() != nb.loose_bvar_range()
+            || na.flags() != nb.flags()
+        {
             return false;
         }
         if !seen.first((a, b)) {
             return true;
         }
         match (na.view(), nb.view()) {
-            (ExprView::App(f1, a1), ExprView::App(f2, a2)) => {
-                go(chk, f1, f2, seen) && go(chk, a1, a2, seen)
+            (ExprView::App(mut fa, aa0), ExprView::App(mut fb, ab0)) => {
+                // Walk both App spines simultaneously: reject arity or head mismatches in O(arity)
+                // before recursing into large arguments, and skip identical argument pairs.
+                let mut pairs = smallvec::SmallVec::<[(ExprId, ExprId); 12]>::new();
+                if aa0 != ab0 {
+                    pairs.push((aa0, ab0));
+                }
+                while fa != fb {
+                    let (nfa, nfb) = (chk.st.expr(fa), chk.st.expr(fb));
+                    match (
+                        nfa.kind() == slean_term::ExprKind::App,
+                        nfb.kind() == slean_term::ExprKind::App,
+                    ) {
+                        (true, true) => {
+                            let (aa, ab) = (nfa.app_arg(), nfb.app_arg());
+                            if aa != ab {
+                                pairs.push((aa, ab));
+                            }
+                            fa = nfa.app_fn();
+                            fb = nfb.app_fn();
+                        }
+                        (false, false) => {
+                            if !go(chk, fa, fb, seen) {
+                                return false;
+                            }
+                            break;
+                        }
+                        _ => return false,
+                    }
+                }
+                for &(aa, ab) in pairs.iter().rev() {
+                    if !go(chk, aa, ab, seen) {
+                        return false;
+                    }
+                }
+                true
             }
             (ExprView::Lam(_, t1, b1, _), ExprView::Lam(_, t2, b2, _))
             | (ExprView::Pi(_, t1, b1, _), ExprView::Pi(_, t2, b2, _)) => {

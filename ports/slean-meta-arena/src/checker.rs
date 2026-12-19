@@ -935,10 +935,9 @@ impl<'a, C: ReduceCtx> Checker<'a, C> {
         matches!(self.view(e), ExprView::Const(c, ls) if c == n && self.st.levels(ls).is_empty())
     }
 
-    fn spine(&self, e: ExprId) -> (ExprId, Vec<ExprId>) {
-        let mut args = Vec::new();
-        let f = self.st.app_spine(e, &mut args);
-        (f, args)
+    #[inline]
+    fn spine(&self, e: ExprId) -> (ExprId, crate::SpineArgs) {
+        crate::app_spine_small(&self.st, e)
     }
 
     /// A fresh free variable.

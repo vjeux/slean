@@ -463,8 +463,11 @@ pub(crate) fn try_elab_term(
         }
     }
 
-    // Match `elab_app`'s `universeConstraintsCheckpoint`.
-    crate::meta::meta_basic::exports::process_postponed(m.inner_mut(), true, true)?;
+    // Match `elab_app`'s `universeConstraintsCheckpoint` (only `elabApp` runs `processPostponed`,
+    // not `elabOp`/`elabTypeAscription`/`elabParen`/`elabArrow`/`elabAnonymousCtor`).
+    if kind == KIND_APP.get() {
+        crate::meta::meta_basic::exports::process_postponed(m.inner_mut(), true, true)?;
+    }
     Ok(Some(expr))
 }
 

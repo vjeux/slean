@@ -112,10 +112,9 @@ fn is_name<C: ArenaCtx>(chk: &mut Checker<'_, C>, n: NameId, dotted: &'static st
 }
 
 /// `e.getAppFn` and `e.getAppArgs`.
-fn spine<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> (ExprId, Vec<ExprId>) {
-    let mut args = Vec::new();
-    let f = chk.st.app_spine(e, &mut args);
-    (f, args)
+#[inline]
+fn spine<C: ArenaCtx>(chk: &Checker<'_, C>, e: ExprId) -> (ExprId, crate::SpineArgs) {
+    crate::app_spine_small(&chk.st, e)
 }
 
 /// `isNumeral e`.
@@ -218,7 +217,7 @@ fn reduce_dt<C: ArenaCtx>(chk: &mut Checker<'_, C>, mut e: ExprId, root: bool) -
             match crate::defeq::unfold_definition(chk, e)? {
                 Some(e2) if !root => e = e2,
                 Some(e2) => {
-                    let f = spine(chk, e2).0;
+                    let f = chk.st.app_head(e2);
                     if is_bad_key(chk, f) {
                         break;
                     }
@@ -330,7 +329,7 @@ impl Todo {
         match k {
             Key::Const(..) | Key::FVar(..) => rev_args(e, &mut t),
             Key::Proj(..) => {
-                if let ExprView::Proj(_, _, s) = chk.st.expr_view(spine(chk, e).0) {
+                if let ExprView::Proj(_, _, s) = chk.st.expr_view(chk.st.app_head(e)) {
                     t = t.push(s);
                 }
                 rev_args(e, &mut t);

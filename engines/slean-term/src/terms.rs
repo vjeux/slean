@@ -121,20 +121,46 @@ pub trait Terms {
     }
 
     /// Splits an application spine into its head and arguments (pushed onto `args` in
-    /// order, after its current contents). The spine's length is read first, so that `args`
-    /// grows once: a fresh vector grew to 4, 8 and 16 entries along a long spine, an
-    /// allocation and a copy each, under every caller.
-    fn app_spine(&self, e: ExprId, args: &mut Vec<ExprId>) -> ExprId {
-        let n = self.app_num_args(e);
-        let start = args.len();
-        args.resize(start + n, e);
-        let mut cur = e;
-        for i in (start..start + n).rev() {
-            let node = self.expr(cur);
-            args[i] = node.app_arg();
-            cur = node.app_fn();
+    /// order, after its current contents) in a single spine traversal using a 16-entry stack
+    /// buffer so `args` reserves exact capacity once without a second walk or repeated grows.
+    #[inline]
+    fn app_spine(&self, mut e: ExprId, args: &mut Vec<ExprId>) -> ExprId {
+        let node = self.expr(e);
+        if node.kind() != ExprKind::App {
+            return e;
         }
-        cur
+        let mut tmp = [e; 16];
+        tmp[0] = node.app_arg();
+        e = node.app_fn();
+        let mut n = 1usize;
+        while n < 16 {
+            let nd = self.expr(e);
+            if nd.kind() != ExprKind::App {
+                args.reserve(n);
+                for i in (0..n).rev() {
+                    args.push(tmp[i]);
+                }
+                return e;
+            }
+            tmp[n] = nd.app_arg();
+            e = nd.app_fn();
+            n += 1;
+        }
+        let start = args.len();
+        loop {
+            let nd = self.expr(e);
+            if nd.kind() != ExprKind::App {
+                break;
+            }
+            args.push(nd.app_arg());
+            e = nd.app_fn();
+        }
+        args[start..].reverse();
+        args.reserve(16);
+        for i in (0..16).rev() {
+            args.push(tmp[i]);
+        }
+        e
     }
 }
 

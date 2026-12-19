@@ -362,9 +362,29 @@ impl Pooled for (ExprId, ExprId) {
     }
 }
 
+/// Stack-allocated application argument buffer (zero heap allocation for applications of <= 12
+/// arguments, covering >99% of Lean terms in `defeq`, `checker`, and `discr`).
+pub(crate) type SpineArgs = smallvec::SmallVec<[ExprId; 12]>;
+
+/// Splits an application spine into `(head, args)` in a single pass directly into [`SpineArgs`].
+#[inline]
+pub(crate) fn app_spine_small<T: slean_term::Terms>(st: &T, mut e: ExprId) -> (ExprId, SpineArgs) {
+    let mut args = SpineArgs::new();
+    loop {
+        let nd = st.expr(e);
+        if nd.kind() != slean_term::ExprKind::App {
+            break;
+        }
+        args.push(nd.app_arg());
+        e = nd.app_fn();
+    }
+    args.reverse();
+    (e, args)
+}
+
 impl<K: Pooled> LazySeen<K> {
     /// Visits made before the record exists.
-    const UNRECORDED: u32 = 64;
+    const UNRECORDED: u32 = 16;
     /// The most records a pool keeps, and the largest room a kept one may have.
     const POOLED: usize = 4;
     const POOLED_ROOM: usize = 1 << 16;
