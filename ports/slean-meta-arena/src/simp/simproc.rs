@@ -1019,16 +1019,7 @@ fn reduce_bin_pred<C: SimpHost, T>(
 /// instance argument a synthetic metavariable, resolved (`mkAppMFinal`'s `synthInstance`, by the
 /// native resolution) and assigned; the application instantiated.
 fn mk_decide<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId) -> R<ExprId> {
-    let (depth, level_depth) = {
-        let m = chk.ctx.mctx();
-        (m.depth, m.level_assign_depth)
-    };
-    {
-        let m = chk.ctx.mctx_mut();
-        m.depth = depth + 1;
-        m.level_assign_depth = depth + 1;
-    }
-    let r = (|| {
+    crate::with_new_mctx_depth(chk, |chk| {
         let f = mk_const(chk, "Decidable.decide", &[]);
         let fty = crate::infer::infer_type(chk, f)?;
         let ExprView::Pi(_, d, b, _) = chk.st.expr_view(fty) else {
@@ -1062,11 +1053,7 @@ fn mk_decide<C: SimpHost>(chk: &mut Checker<'_, C>, p: ExprId) -> R<ExprId> {
             return decline("mkDecide: a metavariable left");
         }
         Ok(e)
-    })();
-    let m = chk.ctx.mctx_mut();
-    m.depth = depth;
-    m.level_assign_depth = level_depth;
-    r
+    })
 }
 
 /// `d.appArg!` of `mkDecide p`: the instance.

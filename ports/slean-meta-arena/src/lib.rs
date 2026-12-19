@@ -279,6 +279,33 @@ pub(crate) fn is_assignable<C: ArenaCtx>(chk: &Checker<'_, C>, m: ExprId) -> boo
         .is_some_and(|d| !mctx.read_only_or_synthetic_opaque(d, aso))
 }
 
+/// `withNewMCtxDepth k` (Lean/Meta/Basic.lean, `allowLevelAssignments := false`): `k` one depth
+/// deeper (`incDepth`: the outer depths' metavariables, universe ones too, read-only), then the
+/// metavariable context put back as it was saved (`finally` restores `mctx`): what `k` assigned
+/// or made is gone, even an outer metavariable `checkAssignment`'s `assignToConstFun` assigned;
+/// its answer, instantiated before, stays.
+pub(crate) fn with_new_mctx_depth<C: ArenaCtx, T>(
+    chk: &mut Checker<'_, C>,
+    k: impl FnOnce(&mut Checker<'_, C>) -> R<T>,
+) -> R<T> {
+    let cp = chk.ctx.mctx().checkpoint();
+    let (depth, level_depth) = {
+        let m = chk.ctx.mctx();
+        (m.depth, m.level_assign_depth)
+    };
+    {
+        let m = chk.ctx.mctx_mut();
+        m.depth = depth + 1;
+        m.level_assign_depth = depth + 1;
+    }
+    let r = k(chk);
+    let m = chk.ctx.mctx_mut();
+    m.rollback(cp);
+    m.depth = depth;
+    m.level_assign_depth = level_depth;
+    r
+}
+
 /// Records a step (when tracing).
 pub(crate) fn trace(msg: impl FnOnce() -> String) {
     TRACE.with(|t| {

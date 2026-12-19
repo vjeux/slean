@@ -144,16 +144,7 @@ fn mk_eq_false<C: SimpHost>(chk: &mut Checker<'_, C>, h: ExprId) -> R<ExprId> {
 fn keys_and_perm<C: SimpHost>(chk: &mut Checker<'_, C>, val: ExprId) -> R<(Vec<Key>, bool)> {
     let ty = crate::infer::infer_type(chk, val)?;
     let ty = crate::inst(chk, ty);
-    let (depth, level_depth) = {
-        let m = chk.ctx.mctx();
-        (m.depth, m.level_assign_depth)
-    };
-    {
-        let m = chk.ctx.mctx_mut();
-        m.depth = depth + 1;
-        m.level_assign_depth = depth + 1;
-    }
-    let r = (|| {
+    crate::with_new_mctx_depth(chk, |chk| {
         let (_, _, ty) = super::forall_meta_telescope_reducing(chk, ty)?;
         let ty = chk.whnf(ty)?;
         let Some((_, lhs, rhs)) = eq_q(chk, ty) else {
@@ -162,11 +153,7 @@ fn keys_and_perm<C: SimpHost>(chk: &mut Checker<'_, C>, val: ExprId) -> R<(Vec<K
         let keys = mk_path(chk, lhs)?;
         let perm = is_perm(chk, lhs, rhs)?;
         Ok((keys, perm))
-    })();
-    let m = chk.ctx.mctx_mut();
-    m.depth = depth;
-    m.level_assign_depth = level_depth;
-    r
+    })
 }
 
 /// `mkPath lhs (noIndexAtArgs := true)` (at reducible transparency): the root's key

@@ -258,20 +258,9 @@ pub(crate) fn matches_instance<C: ArenaCtx>(
     if chk.st.expr(i).has_mvar() {
         let mut cfg = chk.ctx.config();
         cfg.transparency = Transparency::Instances;
-        let (depth, level_depth) = {
-            let m = chk.ctx.mctx();
-            (m.depth, m.level_assign_depth)
-        };
-        {
-            let m = chk.ctx.mctx_mut();
-            m.depth = depth + 1;
-            m.level_assign_depth = depth + 1;
-        }
-        let r = C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, i, inst_e));
-        let m = chk.ctx.mctx_mut();
-        m.depth = depth;
-        m.level_assign_depth = level_depth;
-        return r;
+        return crate::with_new_mctx_depth(chk, |chk| {
+            C::with_config(chk, cfg, |chk| crate::defeq::is_def_eq(chk, i, inst_e))
+        });
     }
     // `withNewMCtxDepth (withTransparency .instances (isDefEq e inst))`: Meta's `isDefEq`, which
     // takes the generator's names as Meta's does (neither side has a metavariable to assign).

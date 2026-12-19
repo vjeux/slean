@@ -497,16 +497,7 @@ fn mk_app_m<C: SimpHost>(chk: &mut Checker<'_, C>, c: &'static str, xs: &[ExprId
         return decline("mkAppM: an unknown constant");
     };
     let nlv = info.cval().level_params.len();
-    let (depth, level_depth) = {
-        let m = chk.ctx.mctx();
-        (m.depth, m.level_assign_depth)
-    };
-    {
-        let m = chk.ctx.mctx_mut();
-        m.depth = depth + 1;
-        m.level_assign_depth = depth + 1;
-    }
-    let r = (|| {
+    crate::with_new_mctx_depth(chk, |chk| {
         let us: Vec<LevelId> = (0..nlv)
             .map(|_| chk.ctx.mctx_mut().mk_fresh_level_mvar_in(&mut chk.st))
             .collect();
@@ -564,11 +555,7 @@ fn mk_app_m<C: SimpHost>(chk: &mut Checker<'_, C>, c: &'static str, xs: &[ExprId
             return decline("mkAppM: a metavariable left");
         }
         Ok(e)
-    })();
-    let m = chk.ctx.mctx_mut();
-    m.depth = depth;
-    m.level_assign_depth = level_depth;
-    r
+    })
 }
 
 /// `simpLambda e`: `lambdaTelescopeDSimp` (each domain `dsimp`ed, then a variable for it:
@@ -1688,17 +1675,8 @@ fn try_simp_congr_theorem<C: SimpHost>(
     c: &CongrThm,
     e: ExprId,
 ) -> R<Option<Res>> {
-    let (depth, level_depth) = {
-        let m = chk.ctx.mctx();
-        (m.depth, m.level_assign_depth)
-    };
-    {
-        let m = chk.ctx.mctx_mut();
-        m.depth = depth + 1;
-        m.level_assign_depth = depth + 1;
-    }
     let parent = s.parent.replace(e);
-    let r = (|| {
+    let r = crate::with_new_mctx_depth(chk, |chk| {
         // `mkConstWithFreshMVarLevels c.theoremName`
         let Some(info) = chk.find_or_load_const(c.name) else {
             return decline("simp: a @[congr] theorem's constant");
@@ -1770,11 +1748,8 @@ fn try_simp_congr_theorem<C: SimpHost>(
             cache: true,
         };
         congr_args(chk, s, r, &extra).map(Some)
-    })();
+    });
     s.parent = parent;
-    let m = chk.ctx.mctx_mut();
-    m.depth = depth;
-    m.level_assign_depth = level_depth;
     r
 }
 
@@ -2905,16 +2880,7 @@ fn try_theorem_with_extra_args<C: SimpHost>(
     num_extra: usize,
 ) -> R<Option<Res>> {
     // `withNewMCtxDepth` (`incDepth`: universe metavariables of the outer depths read-only too).
-    let (depth, level_depth) = {
-        let m = chk.ctx.mctx();
-        (m.depth, m.level_assign_depth)
-    };
-    {
-        let m = chk.ctx.mctx_mut();
-        m.depth = depth + 1;
-        m.level_assign_depth = depth + 1;
-    }
-    let r = (|| {
+    crate::with_new_mctx_depth(chk, |chk| {
         let val = thm_value(chk, thm)?;
         let ty = crate::infer::infer_type(chk, val)?;
         let (xs, bis, ty) = forall_meta_telescope_reducing(chk, ty)?;
@@ -2924,11 +2890,7 @@ fn try_theorem_with_extra_args<C: SimpHost>(
             return decline("simp: a simp theorem that is not an equation");
         };
         try_theorem_core(chk, s, lhs, &xs, &bis, val, ty, e, thm, num_extra)
-    })();
-    let m = chk.ctx.mctx_mut();
-    m.depth = depth;
-    m.level_assign_depth = level_depth;
-    r
+    })
 }
 
 /// `tryTheoremCore lhs xs bis val type e thm numExtraArgs`
@@ -2997,8 +2959,9 @@ fn try_theorem_core<C: SimpHost>(
         proof,
         cache: true,
     };
+    // Lean returns such a result, whose metavariables the end of `withNewMCtxDepth` drops.
     if has_assignable_mvar(chk, r.expr) {
-        return Ok(None);
+        return decline("simp: a rewrite's result with a metavariable of the theorem's");
     }
     add_extra_args(chk, r, &extra).map(Some)
 }
@@ -3178,7 +3141,9 @@ fn synthesize_instance<C: SimpHost>(chk: &mut Checker<'_, C>, x: ExprId, ty: Exp
     with_cfg(chk, cfg, |chk| crate::defeq::is_def_eq(chk, x, val))
 }
 
-/// `hasAssignableMVar e`
+/// `hasAssignableMVar e` (Lean/Meta/HasAssignableMVar.lean): a metavariable at the context's
+/// depth (`MVarId.isAssignable`, whatever its kind: a synthetic opaque one of an outer depth is
+/// not, even under `assignSyntheticOpaque`), or an assignable universe metavariable.
 fn has_assignable_mvar<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
     if !chk.st.expr(e).has_mvar() {
         return false;
@@ -3191,7 +3156,8 @@ fn has_assignable_mvar<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bool
         }
         match chk.st.expr_view(x) {
             ExprView::MVar(_) => {
-                if crate::is_assignable(chk, x) {
+                let m = chk.ctx.mctx();
+                if m.decl(x).is_some_and(|d| !m.read_only(d)) {
                     return true;
                 }
             }
