@@ -67,6 +67,7 @@ mod post_merge;
 mod prepush;
 mod push;
 mod record_report;
+mod relay;
 mod release;
 mod release_src;
 mod repl_diff;

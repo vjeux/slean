@@ -48,6 +48,10 @@ pub fn classify(push_output: &str, on_main: bool) -> Attempt {
 }
 
 pub(crate) fn git(dir: &Path, args: &[&str]) -> Result<(bool, String), String> {
+    if let Some(r) = crate::relay::intercept(dir, args) {
+        let (ok, out, err) = r?;
+        return Ok((ok, out + &err));
+    }
     let o = Command::new("git")
         .args(args)
         .current_dir(dir)
@@ -1608,6 +1612,13 @@ pub const LOCK_RENEW_SECS: u64 = 60;
 pub(crate) const EMPTY_TREE: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 
 pub(crate) fn git_out(dir: &Path, args: &[&str]) -> Result<String, String> {
+    if let Some(r) = crate::relay::intercept(dir, args) {
+        let (ok, out, err) = r?;
+        if !ok {
+            return Err(format!("git {}: {}", args.join(" "), err.trim()));
+        }
+        return Ok(out.trim().to_string());
+    }
     let o = Command::new("git")
         .args(args)
         .current_dir(dir)
