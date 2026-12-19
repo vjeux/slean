@@ -4594,12 +4594,23 @@ struct Dec {
     delayed: FxHashSet<ExprId>,
     seen_levels: FxHashSet<LevelId>,
     /// What each free variable's declaration reaches, transitively through the declarations of
-    /// the variables it names: its metavariables and universe-metavariable levels, for the local
-    /// context object `closure_lctx` (by address; a declaration changes only with it).
-    fvar_closures: FxHashMap<usize, std::rc::Rc<FVarClosure>>,
+    /// the variables it names: its metavariables and universe-metavariable levels, by the
+    /// variable's ordinal ([`Dec::fvar_closure`]). Kept across questions and local contexts:
+    /// one is checked against the declarations it was computed from, at most once a question
+    /// (a `do` block's every `let` makes a new local context whose earlier declarations are the
+    /// same objects).
+    fvar_closures: Vec<Option<std::rc::Rc<FVarClosure>>>,
+    /// The question ([`Seen::question`]) in which each closure was last computed or checked.
+    closure_checked: Vec<u32>,
+    /// The closures computed so far ([`FVarClosure::version`]).
+    closure_versions: u64,
+    /// Universe metavariables' depths and values read from the question's metavariable context,
+    /// by name, for the `lDecls` and `lAssignment` map objects they were read from: the same
+    /// maps answer the same.
+    ldepths: (Option<Obj>, FxHashMap<NameId, u32>),
+    lvalues: (Option<Obj>, FxHashMap<NameId, Option<LevelId>>),
     /// The metadata map objects numbered by [`Dec::kv_slot`], by address.
     kv_slots: FxHashMap<usize, u64>,
-    closure_lctx: Option<Obj>,
 }
 
 /// The terms [`Dec::collect`] visited for one question: the overlay's terms by index, each marked
@@ -4659,6 +4670,13 @@ struct FVarClosure {
     levels: Vec<LevelId>,
     /// The variable and the free variables its declaration reaches.
     fvars: Vec<u32>,
+    /// The declaration object it was computed from, by address (kept alive in [`Dec::roots`]).
+    decl: usize,
+    /// The free variables the declaration names, each with the version of the closure of it
+    /// merged here.
+    children: Vec<(u32, u64)>,
+    /// Which of the variable's closures this is: a parent computed from an older one is stale.
+    version: u64,
 }
 
 /// An unassigned expression metavariable the shadow decoded.
@@ -4711,9 +4729,12 @@ impl Dec {
             collected_fvars: FxHashSet::default(),
             delayed: FxHashSet::default(),
             seen_levels: FxHashSet::default(),
-            fvar_closures: FxHashMap::default(),
+            fvar_closures: Vec::new(),
+            closure_checked: Vec::new(),
+            closure_versions: 0,
+            ldepths: (None, FxHashMap::default()),
+            lvalues: (None, FxHashMap::default()),
             kv_slots: FxHashMap::default(),
-            closure_lctx: None,
         }
     }
 
@@ -4785,24 +4806,32 @@ impl Dec {
         Some(())
     }
 
-    /// What the declaration of the question's free variable `k` reaches ([`FVarClosure`]): kept
-    /// while the local context is the same object.
+    /// What the declaration of the question's free variable `k` reaches ([`FVarClosure`]). The
+    /// one computed before stands while the declaration is the same object and the closures of
+    /// the variables it names are the ones merged into it; checked once a question.
     fn fvar_closure(&mut self, st: &mut Local<'_>, k: usize) -> Option<std::rc::Rc<FVarClosure>> {
-        if !self
-            .closure_lctx
-            .as_ref()
-            .is_some_and(|o| o.ptr_eq(self.lctx.as_obj()))
-        {
-            self.fvar_closures.clear();
-            self.closure_lctx = Some(self.lctx.as_obj().clone());
-        }
-        if let Some(c) = self.fvar_closures.get(&k) {
-            return Some(c.clone());
+        let question = self.seen.question;
+        if let Some(Some(c)) = self.fvar_closures.get(k) {
+            let c = c.clone();
+            if self.closure_checked[k] == question {
+                return Some(c);
+            }
+            if self.decl_addr(k) == Some(c.decl)
+                && c.children.iter().all(|&(j, v)| {
+                    self.fvar_closure(st, j as usize)
+                        .is_some_and(|cj| cj.version == v)
+                })
+            {
+                self.closure_checked[k] = question;
+                return Some(c);
+            }
         }
         let d = self.fvar_decl(st, k)?;
+        let decl = self.fvar_decl_objs.get(k)?.as_ref()?.addr();
         let mut mvars = Vec::new();
         let mut levels = Vec::new();
         let mut fvars = vec![k as u32];
+        let mut children = Vec::new();
         let mut seen = FxHashSet::default();
         let mut stack = vec![d.ty];
         stack.extend(d.value);
@@ -4814,10 +4843,12 @@ impl Dec {
             match st.expr_view(e) {
                 TExprView::MVar(_) => mvars.push(e),
                 TExprView::FVar(FVarId(k2)) if k2 & FOREIGN_FVAR != 0 => {
-                    let c = self.fvar_closure(st, (k2 & !FOREIGN_FVAR) as usize)?;
+                    let j = k2 & !FOREIGN_FVAR;
+                    let c = self.fvar_closure(st, j as usize)?;
                     mvars.extend(c.mvars.iter().copied());
                     levels.extend(c.levels.iter().copied());
                     fvars.extend(c.fvars.iter().copied());
+                    children.push((j, c.version));
                 }
                 TExprView::Sort(l) => {
                     if st.level(l).has_mvar() {
@@ -4854,13 +4885,33 @@ impl Dec {
         levels.dedup();
         fvars.sort_unstable();
         fvars.dedup();
+        self.closure_versions += 1;
         let c = std::rc::Rc::new(FVarClosure {
             mvars,
             levels,
             fvars,
+            decl,
+            children,
+            version: self.closure_versions,
         });
-        self.fvar_closures.insert(k, c.clone());
+        if self.fvar_closures.len() <= k {
+            self.fvar_closures.resize(k + 1, None);
+            self.closure_checked.resize(k + 1, 0);
+        }
+        self.fvar_closures[k] = Some(c.clone());
+        self.closure_checked[k] = question;
         Some(c)
+    }
+
+    /// The address of the declaration object [`Dec::fvar_decl`] reads for free variable `k`
+    /// now: the question's local context's, else the one decoded before.
+    fn decl_addr(&self, k: usize) -> Option<usize> {
+        let fv = self.fvar_objs.get(k)?;
+        let id = <lean_types::lean::expr::FVarId as Value>::cast_ref(fv);
+        match self.lctx.fvar_id_to_decl().find(id) {
+            Some(d) => Some(d.as_obj().addr()),
+            None => self.fvar_decl_objs.get(k)?.as_ref().map(Obj::addr),
+        }
     }
 
     /// The metavariable `e` (named `n`): its declaration and value in the question's context.
@@ -4926,13 +4977,38 @@ impl Dec {
                     };
                     use lean_types::lean::metavar_context::MetavarContextApi as _;
                     use slean_rt::containers::PersistentHashMapExt as _;
-                    let depth = crate::data::vocab::metavar_context::find_level_depth_q(&mctx, &id)
-                        .get()
-                        .map_or(0, |d| d.to_u64().unwrap_or(0) as u32);
+                    let decls = mctx.l_decls().as_obj();
+                    if !self.ldepths.0.as_ref().is_some_and(|o| o.ptr_eq(decls)) {
+                        self.ldepths = (Some(decls.clone()), FxHashMap::default());
+                    }
+                    let depth = match self.ldepths.1.get(&n) {
+                        Some(&d) => d,
+                        None => {
+                            let d =
+                                crate::data::vocab::metavar_context::find_level_depth_q(&mctx, &id)
+                                    .get()
+                                    .map_or(0, |d| d.to_u64().unwrap_or(0) as u32);
+                            self.ldepths.1.insert(n, d);
+                            d
+                        }
+                    };
                     self.lmvars.push(LMVarInfo { level: l, depth });
-                    if let Some(v) = mctx.l_assignment().find(&id).cloned() {
-                        self.roots.push(v.as_obj().clone());
-                        let vid = self.level(st, &v);
+                    let values = mctx.l_assignment().as_obj();
+                    if !self.lvalues.0.as_ref().is_some_and(|o| o.ptr_eq(values)) {
+                        self.lvalues = (Some(values.clone()), FxHashMap::default());
+                    }
+                    let value = match self.lvalues.1.get(&n) {
+                        Some(&v) => v,
+                        None => {
+                            let v = mctx.l_assignment().find(&id).cloned().map(|v| {
+                                self.roots.push(v.as_obj().clone());
+                                self.level(st, &v)
+                            });
+                            self.lvalues.1.insert(n, v);
+                            v
+                        }
+                    };
+                    if let Some(vid) = value {
                         self.lassigned.insert(l, vid);
                         stack.push(vid);
                     }
