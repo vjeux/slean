@@ -1321,6 +1321,8 @@ pub(crate) fn forall_bounded_telescope_body<C: ArenaCtx>(
     n: usize,
 ) -> R<(Vec<ExprId>, ExprId)> {
     let mut xs = Vec::new();
+    // `t` with its loose bound variables those of `xs[j..]`: each binder's type is instantiated
+    // with them (`instantiateRevRange`), the body only where it is reduced or returned.
     let mut t = ty;
     let mut j = 0;
     loop {
@@ -1328,11 +1330,13 @@ pub(crate) fn forall_bounded_telescope_body<C: ArenaCtx>(
             && let ExprView::Pi(name, d, b, bi) = chk.st.expr_view(t)
         {
             chk.ctx.mctx_mut().skip_name();
+            let d = chk.instantiate_rev(d, &xs[j..]);
             let x = chk.mk_local_decl(name, d, bi);
             xs.push(x);
-            t = chk.instantiate_body(b, x);
+            t = b;
             continue;
         }
+        t = chk.instantiate_rev(t, &xs[j..]);
         crate::synth::with_new_local_instances(chk, &xs, j, None)?;
         if xs.len() < n {
             let w = chk.whnf(t)?;

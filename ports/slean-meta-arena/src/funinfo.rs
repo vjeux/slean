@@ -254,21 +254,28 @@ fn fun_info_at<C: ArenaCtx>(
         fvars = xs;
         ty = body;
     } else {
+        // As Meta's `forallTelescopeReducing` does: each binder's type instantiated with the
+        // variables of the binders after the last reduction (`instantiateRevRange`), the body
+        // only where it is reduced, so that n binders cost n binder types, not n bodies.
+        let mut k = 0;
         while fvars.len() < n {
             if !matches!(chk.st.expr_view(ty), ExprView::Pi(..)) {
-                let w = chk.whnf(ty)?;
+                let t = chk.instantiate_rev(ty, &fvars[k..]);
+                let w = chk.whnf(t)?;
                 if !matches!(chk.st.expr_view(w), ExprView::Pi(..)) {
                     break;
                 }
                 ty = w;
+                k = fvars.len();
             }
             let ExprView::Pi(name, dom, body, bi) = chk.st.expr_view(ty) else {
                 unreachable!()
             };
+            let dom = chk.instantiate_rev(dom, &fvars[k..]);
             let x = chk.mk_local_decl(name, dom, bi);
             fvars.push(x);
             params.push((dom, bi));
-            ty = chk.instantiate_body(body, x);
+            ty = body;
         }
     }
     let decidable = full.then(|| {
