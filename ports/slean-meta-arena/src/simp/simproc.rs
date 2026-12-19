@@ -1846,23 +1846,8 @@ fn grind_push_not<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
         }
         return Ok(Step::Continue(None));
     }
-    if let ExprView::Pi(n, alpha, body, bi) = chk.st.expr_view(p) {
-        if chk.st.expr(body).loose_bvar_range() == 0 && crate::infer::is_prop(chk, alpha)? {
-            let nb = mk_not(chk, body);
-            let expr = mk_bin(chk, "And", alpha, nb);
-            let h = mk_bin(chk, "Lean.Grind.not_implies", alpha, body);
-            return Ok(visit(expr, h));
-        }
-        let lam = chk.st.mk_lam(n, alpha, body, bi);
-        let nb = mk_not(chk, body);
-        let not_lam = chk.st.mk_lam(n, alpha, nb, bi);
-        let u = get_level(chk, alpha)?;
-        let ex = mk_const(chk, "Exists", &[u]);
-        let expr = chk.st.mk_apps(ex, &[alpha, not_lam]);
-        let k = mk_const(chk, "Lean.Grind.not_forall", &[u]);
-        let h = chk.st.mk_apps(k, &[alpha, lam]);
-        return Ok(visit(expr, h));
-    }
+    // Lean v4.35.0 `SimpUtil.lean:103` matches `e` (`Not p`), not `p`, against `.forallE`:
+    // `¬ (p → q)` and `¬ ∀ x, p x` are left untouched on v4.35.0.
     Ok(Step::Continue(None))
 }
 
@@ -2110,18 +2095,15 @@ fn is_value<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> Step {
     }
 }
 
-/// `Int.reduceNeg`: `-0` is `0`, the negation of a literal is done, another value's negation
-/// is computed.
+/// `Int.reduceNeg` (Lean v4.35.0 `BuiltinSimprocs/Int.lean:60`): `arg.isAppOfArity ``OfNat.ofNat 3`
+/// on raw `arg` (no `cleanupAnnotations`, no `-0 → 0` special case; preserves `tests/elab/6467.lean`).
 fn int_reduce_neg<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let Some(a) = crate::simp_arith::match_app_meta(chk, e, "Neg.neg", 3) else {
         return Ok(Step::Continue(None));
     };
     let arg = a[2];
-    if let Some(b) = crate::simp_arith::match_app_meta(chk, arg, "OfNat.ofNat", 3) {
-        return Ok(match chk.st.expr_view(b[1]) {
-            ExprView::NatSmall(0) => done(arg),
-            _ => done(e),
-        });
+    if is_app_of_arity(chk, arg, "OfNat.ofNat", 3) {
+        return Ok(done(e));
     }
     let Some(v) = int_from_expr(chk, arg)? else {
         return Ok(Step::Continue(None));
@@ -2334,21 +2316,8 @@ fn level_under<C: SimpHost>(
     r
 }
 
-/// `forallImpAnd?`'s `isCandidate e`: a telescope ending in a conjunction with a dependent binder.
-fn forall_imp_and_candidate<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> bool {
-    let mut body = e;
-    let mut dep = false;
-    let mut any = false;
-    while let ExprView::Pi(_, _, b, _) = chk.st.expr_view(body) {
-        any = true;
-        // `b.hasLooseBVar 0`
-        dep |= crate::assign::has_loose_bvar(chk, b, 0);
-        body = b;
-    }
-    any && dep && is_app_of_arity(chk, body, "And", 2)
-}
-
-/// `Grind.simpForall` (`forallImpAnd?`'s splitting declined).
+/// `Grind.simpForall` (Lean v4.35.0 `ForallProp.lean:193-256`: `forall_imp_eq_or`, `imp_true_eq`
+/// guarded by `isProp d`, and `forall_and`).
 fn grind_simp_forall<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step> {
     let ExprView::Pi(var, d, b, info) = chk.st.expr_view(e) else {
         return Ok(Step::Continue(None));
@@ -2374,12 +2343,27 @@ fn grind_simp_forall<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step
                 let t = mk_const(chk, "True", &[]);
                 return Ok(done_with(t, h));
             }
+        } else if let ExprView::Pi(a_name, alpha, p_raw, info2) = chk.st.expr_view(d) {
+            if chk.st.expr(p_raw).loose_bvar_range() > 0 && crate::infer::is_prop(chk, d)? {
+                let p = chk.st.mk_lam(a_name, alpha, p_raw, info2);
+                let q = b;
+                let u = get_level(chk, alpha)?;
+                let np = mk_not(chk, p_raw);
+                let not_p = chk.st.mk_lam(a_name, alpha, np, info2);
+                let ex_k = mk_const(chk, "Exists", &[u]);
+                let ex = chk.st.mk_apps(ex_k, &[alpha, not_p]);
+                let expr = mk_bin(chk, "Or", ex, q);
+                let thm_k = mk_const(chk, "Lean.Grind.forall_imp_eq_or", &[u]);
+                let h = chk.st.mk_apps(thm_k, &[alpha, p, q]);
+                return Ok(visit(expr, h));
+            }
         } else if is_const(chk, b, "True") {
-            let u = get_level(chk, d)?;
-            let k = mk_const(chk, "implies_true", &[u]);
-            let h = chk.st.mk_app(k, d);
-            let t = mk_const(chk, "True", &[]);
-            return Ok(done_with(t, h));
+            if crate::infer::is_prop(chk, d)? {
+                let k = mk_const(chk, "Lean.Grind.imp_true_eq", &[]);
+                let h = chk.st.mk_app(k, d);
+                let t = mk_const(chk, "True", &[]);
+                return Ok(done_with(t, h));
+            }
         } else if is_const(chk, b, "False") {
             if crate::infer::is_prop(chk, d)? {
                 let expr = mk_not(chk, d);
@@ -2414,7 +2398,7 @@ fn grind_simp_forall<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step
             return Ok(done_with(t, h));
         }
     }
-    // `forall_or_forall` / `forall_forall_or`
+    // `forall_or_forall` / `forall_forall_or` / `forall_and` (v4.35.0 `ForallProp.lean:224-256`)
     let (bf, bargs) = spine(chk, b);
     if bargs.len() == 2 {
         let ExprView::Const(bn, _) = chk.st.expr_view(bf) else {
@@ -2455,10 +2439,18 @@ fn grind_simp_forall<C: SimpHost>(chk: &mut Checker<'_, C>, e: ExprId) -> R<Step
                 let h = chk.st.mk_apps(k, &[alpha, beta, p, q]);
                 return Ok(visit(expr, h));
             }
+        } else if bn == name(chk, "And") {
+            let (p_raw, q_raw) = (bargs[0], bargs[1]);
+            let p = chk.st.mk_lam(var, d, p_raw, info);
+            let q = chk.st.mk_lam(var, d, q_raw, info);
+            let fa_p = chk.st.mk_pi(var, d, p_raw, info);
+            let fa_q = chk.st.mk_pi(var, d, q_raw, info);
+            let expr = mk_bin(chk, "And", fa_p, fa_q);
+            let u = get_level(chk, d)?;
+            let k = mk_const(chk, "Lean.Grind.forall_and", &[u]);
+            let h = chk.st.mk_apps(k, &[d, p, q]);
+            return Ok(visit(expr, h));
         }
-    }
-    if forall_imp_and_candidate(chk, e) {
-        return decline("simp: grind's forallImpAnd?");
     }
     Ok(Step::Continue(None))
 }
