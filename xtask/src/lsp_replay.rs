@@ -265,6 +265,16 @@ impl Lsp {
             .collect()
     }
 
+    /// Whether every file worker forked from the server's worker zygote runs without transparent
+    /// huge pages (spec 042 FR6); `None` without one (stock Lean's server, or no /proc).
+    pub(crate) fn workers_without_thp(&self) -> Option<bool> {
+        if !cfg!(target_os = "linux") {
+            return None;
+        }
+        let w = forked_workers(proc_table(), self.child.id());
+        (!w.is_empty()).then(|| w.iter().all(|w| !w.thp))
+    }
+
     /// The server's children (its file workers).
     pub(crate) fn workers(&self) -> usize {
         children_of(self.child.id()).len()
@@ -703,11 +713,13 @@ mod tests {
     }
 }
 
-/// A child process: its resident, peak resident and anonymous resident memory in KiB.
+/// A child process: its resident, peak resident and anonymous resident memory in KiB, and whether
+/// it may map transparent huge pages (`THP_enabled` of /proc's status; true where there is none).
 pub(crate) struct Worker {
     pub rss_kib: u64,
     pub peak_kib: u64,
     pub anon_kib: u64,
+    pub thp: bool,
 }
 
 /// The file workers below the process `pid` (the language server), with their memory: its
@@ -764,10 +776,28 @@ fn proc_table() -> Vec<Proc> {
                 rss_kib: field("VmRSS:"),
                 peak_kib: field("VmHWM:"),
                 anon_kib: field("RssAnon:"),
+                thp: !status.lines().any(|l| {
+                    l.strip_prefix("THP_enabled:")
+                        .is_some_and(|v| v.trim() == "0")
+                }),
             },
         });
     }
     out
+}
+
+/// The workers below `pid` in `procs` that its worker zygote forked.
+fn forked_workers(procs: Vec<Proc>, pid: u32) -> Vec<Worker> {
+    let zygotes: Vec<u32> = procs
+        .iter()
+        .filter(|p| p.ppid == pid && p.zygote)
+        .map(|p| p.pid)
+        .collect();
+    procs
+        .into_iter()
+        .filter(|p| zygotes.contains(&p.ppid))
+        .map(|p| p.mem)
+        .collect()
 }
 
 /// The workers below `pid` in `procs`: its children, but a worker zygote is not a worker: the
@@ -795,6 +825,7 @@ fn ps_children(ps: &str, pid: u32) -> Vec<Worker> {
                 rss_kib: rss,
                 peak_kib: rss,
                 anon_kib: 0,
+                thp: true,
             })
         })
         .collect()
@@ -816,6 +847,7 @@ mod children_tests {
                 rss_kib,
                 peak_kib: rss_kib,
                 anon_kib: rss_kib / 2,
+                thp: false,
             },
         };
         // The server 10: a worker stub 11, the zygote 12, its forked worker 13 (the zygote's

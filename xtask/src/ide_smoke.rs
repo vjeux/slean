@@ -340,6 +340,11 @@ fn lsp_session(bin: &Path, dir: &Path, timeout: Duration, max_rss_mib: u64) -> V
         if mib > max_rss_mib {
             return Err(format!("peak RSS {mib} MiB over {max_rss_mib} MiB"));
         }
+        // spec 042 FR6: forked from the language server's zygote, it maps no transparent huge
+        // page (Linux, where its status tells; stock Lean's worker may).
+        if lsp.workers_without_thp() == Some(false) {
+            return Err("the file worker may map transparent huge pages".into());
+        }
         Ok(format!("peak RSS {mib} MiB (at most {max_rss_mib})"))
     });
     step(&mut steps, "lsp: didClose", || {
