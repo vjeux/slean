@@ -340,8 +340,11 @@ fn elab_term_go<C: ArenaCtx>(
 ) -> R<ExprId> {
     match term {
         ElabTerm::FVar { id, info_idx } => {
+            es.record(*info_idx, *id, expected_ty);
             let e = elab_app_args(chk, es, *id, &[], expected_ty, false)?;
-            es.record(*info_idx, e, expected_ty);
+            if e != *id {
+                es.record(*info_idx, e, expected_ty);
+            }
             Ok(e)
         }
         ElabTerm::Const {
@@ -350,8 +353,11 @@ fn elab_term_go<C: ArenaCtx>(
             info_idx,
         } => {
             let f = elab_const_head(chk, *name, levels.as_deref())?;
+            es.record(*info_idx, f, expected_ty);
             let e = elab_app_args(chk, es, f, &[], expected_ty, false)?;
-            es.record(*info_idx, e, expected_ty);
+            if e != f {
+                es.record(*info_idx, e, expected_ty);
+            }
             Ok(e)
         }
         ElabTerm::App {
@@ -1614,6 +1620,37 @@ mod tests {
             };
             assert!(elab_term(chk, &bad_rel, Some(prop_ty), false).is_err());
             assert_eq!(chk.ctx.mctx().created_mvars().count(), created_before);
+        });
+    }
+
+    #[test]
+    fn arena_elab_standalone_const_with_implicits_records_raw_head_for_ilean() {
+        with_test_checker(|chk| {
+            let id_nm = chk.st.mk_name_from_dotted("myId");
+            let t_nm = chk.st.mk_name_from_dotted("T");
+            let t_ty = chk.st.mk_const(t_nm, LevelsId::EMPTY);
+            let t_to_t = chk
+                .st
+                .mk_pi(NameId::ANONYMOUS, t_ty, t_ty, BinderInfo::Default);
+            // Standalone `myId` against `T → T`: must emit raw `Const(myId)` first (for `.ilean`
+            // references) and then the applied `@myId T` term.
+            let term = ElabTerm::Const {
+                name: id_nm,
+                levels: None,
+                info_idx: 7,
+            };
+            let out = elab_term(chk, &term, Some(t_to_t), true).expect("standalone myId");
+            assert_eq!(out.infos.len(), 2);
+            assert_eq!(out.infos[0].info_idx, 7);
+            assert!(
+                matches!(chk.st.expr_view(out.infos[0].expr), ExprView::Const(c, _) if c == id_nm)
+            );
+            assert_eq!(out.infos[1].info_idx, 7);
+            assert_eq!(out.infos[1].expr, out.expr);
+            assert!(matches!(
+                chk.st.expr_view(out.infos[1].expr),
+                ExprView::App(_, _)
+            ));
         });
     }
 }
