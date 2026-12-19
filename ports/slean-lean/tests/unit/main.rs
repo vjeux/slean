@@ -34,7 +34,6 @@ mod env_native_slean;
 mod env_pack_read;
 mod grind_pool_safety;
 mod meta_exact_index;
-mod meta_whnf_memo;
 mod parser_safe_units;
 mod reuse_fast;
 mod reuse_lean;

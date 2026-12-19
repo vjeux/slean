@@ -43,24 +43,6 @@ crate::static_name! {
     N_EXPONENT_THRESHOLD = "exponentiation.threshold";
 }
 
-/// Whether the `whnf` shadow runs (`SLEAN_DEBUG=whnf-shadow`).
-pub fn enabled() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| slean_base::debug("whnf-shadow"))
-}
-
-/// Whether the `whnfCore` shadow runs (`SLEAN_DEBUG=whnf-core-shadow`, Step 3 Phase 3.1.a).
-pub fn core_enabled() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| slean_base::debug("whnf-core-shadow"))
-}
-
-/// Whether the reports add a few differing terms per head (`SLEAN_DEBUG=whnf-shadow-samples`).
-fn samples_enabled() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| slean_base::debug("whnf-shadow-samples"))
-}
-
 /// What a foreign free variable's declaration says of its unfolding ([`MetaCtx::zeta_delta_fvar`]).
 #[derive(Clone, Copy, Debug)]
 enum ZetaFVar {
@@ -92,6 +74,9 @@ enum Want<'a> {
     Rewrite(&'a Expr, &'a slean_meta_arena::rewrite::RewriteConfig, bool),
     /// The native engine runs `Meta.check input .all` for Meta ([`check`]); `other` is `input`.
     Check(&'a Expr),
+    /// The native engine runs `Meta.whnf` or `Meta.whnfCore` (selected by `Class`) for Meta;
+    /// `other` is `input`.
+    NativeTerm(&'a Expr),
 }
 
 /// Whether promoted questions are counted and reported (`SLEAN_DEBUG=defeq-native-stats`).
@@ -110,6 +95,9 @@ enum Promotion {
     Fallback(String),
     /// A native rewrite ([`Want::Rewrite`]): what it writes into Meta's state, and its result.
     Rewritten(Box<(WriteBack, Rewritten)>),
+    /// A native term reduction ([`Want::NativeTerm`]): optional write-back and reduced term
+    /// (`None` when the term was unchanged so the caller returns its input `Expr` with zero alloc).
+    Term(Box<(Option<WriteBack>, Option<Expr>)>),
 }
 
 /// A native rewrite's result as Lean's terms ([`rewrite`]).
@@ -348,7 +336,7 @@ fn report(s: &Stats) {
             t[6] as f64 / 1e6
         );
     }
-    if samples_enabled() {
+    if false {
         let mut heads: Vec<(&String, &(u64, u64, u64))> =
             s.by_head.iter().flat_map(|m| m.iter()).collect();
         heads.sort_by_key(|(_, (_, n, o))| std::cmp::Reverse(*n as i64 - *o as i64));
@@ -498,6 +486,9 @@ struct MetaCtx {
     /// What a question other than a resolution keeps to run `synthPending` natively
     /// ([`synth_shadow::synth_pending_outside`]).
     pub(crate) synth_seed: Option<Box<synth_shadow::SynthSeed>>,
+    /// Direct decoder slot for lazy `foreign_local_decl` on questions that skip `synth_seed`
+    /// (e.g. mvar-free `whnf` / `whnfCore`, avoiding `Box<SynthSeed>` + `LeanTiers` + `synth_options`).
+    lazy_dec: Option<Dec>,
     /// A native `simp` call's Lean side ([`simp_native::SimpSeed`]).
     pub(crate) simp: Option<Box<simp_native::SimpSeed>>,
     /// The next `unfoldDefinition?` ignores the transparency (`unfoldDefinitionAny?`).
@@ -526,6 +517,9 @@ struct MetaCtx {
     defeq_stop: Cell<Option<slean_meta_arena::DefEqStop>>,
     /// Maximum recursion depth for native `isDefEq` (`Core.Context.maxRecDepth`).
     max_rec_depth: u32,
+    /// Remaining recursion budget for `whnf` unfolding chains (`maxRecDepth - currRecDepth`, or
+    /// `u32::MAX` when `maxRecDepth == 0`), matching `whnfImp`'s per-unfold `withIncRecDepth`.
+    whnf_rec_budget: u32,
     /// Decoded instance-tree memo paired with the active [`Persist`] arena overlay.
     pub(super) synth_memo: Option<synth_shadow::SynthMemo>,
 }
@@ -1415,14 +1409,17 @@ enum ProjMode {
 
 impl MetaCtx {
     #[inline]
-    fn take_lazy_dec(&mut self) -> Option<(Dec, bool)> {
+    fn take_lazy_dec(&mut self) -> Option<(Dec, u8)> {
+        if let Some(d) = self.lazy_dec.take() {
+            return Some((d, 0));
+        }
         if let Some(d) = self
             .synth_seed
             .as_mut()
             .and_then(|s| s.lean.as_mut())
             .and_then(|l| l.dec.take())
         {
-            return Some((d, false));
+            return Some((d, 1));
         }
         if let Some(d) = self
             .synth
@@ -1430,19 +1427,25 @@ impl MetaCtx {
             .and_then(|s| s.lean.as_mut())
             .and_then(|l| l.dec.take())
         {
-            return Some((d, true));
+            return Some((d, 2));
         }
         None
     }
 
     #[inline]
-    fn put_lazy_dec(&mut self, dec: Dec, from_synth: bool) {
-        if from_synth {
-            if let Some(l) = self.synth.as_mut().and_then(|s| s.lean.as_mut()) {
-                l.dec = Some(dec);
+    fn put_lazy_dec(&mut self, dec: Dec, slot: u8) {
+        match slot {
+            0 => self.lazy_dec = Some(dec),
+            1 => {
+                if let Some(l) = self.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
+                    l.dec = Some(dec);
+                }
             }
-        } else if let Some(l) = self.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
-            l.dec = Some(dec);
+            _ => {
+                if let Some(l) = self.synth.as_mut().and_then(|s| s.lean.as_mut()) {
+                    l.dec = Some(dec);
+                }
+            }
         }
     }
 
@@ -2013,14 +2016,14 @@ impl ReduceCtx for MetaCtx {
         }
     }
 
-    /// `whnfImp` recurses once per definition it unfolds (`withIncRecDepth`): a chain past
-    /// [`MAX_WHNF_STEPS`] is declined, so that Meta answers, and throws `maxRecDepth` where it
-    /// would (binderNameHintDefEq's `W 100000`).
-    fn whnf_step(
-        _chk: &mut slean_meta_arena::Checker<'_, Self>,
-        steps: u32,
-    ) -> slean_kernel::R<()> {
-        if steps > MAX_WHNF_STEPS {
+    /// `whnfImp` recurses once per definition it unfolds (`withIncRecDepth`): exceeding
+    /// `maxRecDepth - currRecDepth` records `DefEqStop::MaxRecDepth` so `whnf_native` throws
+    /// Lean's exact `maxRecDepth` error (e.g. binderNameHintDefEq's `W 100000`).
+    fn whnf_step(chk: &mut slean_meta_arena::Checker<'_, Self>, steps: u32) -> slean_kernel::R<()> {
+        if steps > chk.ctx.whnf_rec_budget {
+            chk.ctx
+                .defeq_stop
+                .set(Some(slean_meta_arena::DefEqStop::MaxRecDepth));
             return slean_meta_arena::decline("whnf: as deep as Meta's maxRecDepth");
         }
         Ok(())
@@ -3249,10 +3252,6 @@ pub(crate) struct MatcherBody {
     alts: Vec<ExprId>,
 }
 
-/// The most definitions one native `whnf` unfolds in a row ([`MetaCtx::whnf_step`]): Meta's
-/// default `maxRecDepth` is 512, from which its callers' depth is already taken.
-const MAX_WHNF_STEPS: u32 = 256;
-
 /// The first index of the placeholder variables ([`MatcherBody`]) among the foreign ones: far
 /// past any question's own.
 const PLACEHOLDER_FVAR: u32 = 1 << 29;
@@ -3316,65 +3315,164 @@ fn matcher_body(
     Some(body)
 }
 
-/// `whnf e`, shadowed: `f` is the real call.
-pub fn whnf(
-    m: &mut MetaM<'_>,
-    e: Expr,
-    f: impl FnOnce(&mut MetaM<'_>, Expr) -> crate::meta::imports::MetaResult<Expr>,
-) -> crate::meta::imports::MetaResult<Expr> {
-    if !enabled() {
-        return f(m, e);
-    }
-    shadowed(m, e, Class::Whnf, f)
+/// Packs the full `whnf` cache key directly from `Meta.Context.configKey` plus `at_matcher`,
+/// `in_type_class_resolution`, and `env.is_exporting()` in a single `u64`.
+#[inline]
+fn quick_whnf_key(m: &MetaM<'_>) -> u64 {
+    use lean_types::lean::meta::basic::ConfigWithKeyApi as _;
+    let ctx = m.context();
+    let cfg = m.config_ref();
+    ctx.keyed_config().key()
+        | (cfg.can_unfold_predicate_config() as u64) << 40
+        | (ctx.in_type_class_resolution() as u64) << 41
+        | (m.with_env_ref(|e| e.is_exporting()) as u64) << 42
 }
 
-/// `whnfCore e`, shadowed: `f` is the real call (Step 3 Phase 3.1.a).
-pub fn whnf_core(
+/// Native `Lean.Meta.whnf` / `Lean.Meta.whnfCore` (Stage 5C): runs `slean-meta-arena`'s
+/// `Checker::whnf` / `Checker::whnf_core` on `Persist`'s persistent overlay (with fast
+/// `Persist::whnf_memo` lookup for repeated mvar-free `whnf` calls, `lazy_fvars`, and zero-alloc
+/// return when unchanged).
+pub fn whnf_native(
     m: &mut MetaM<'_>,
-    e: Expr,
-    f: impl FnOnce(&mut MetaM<'_>, Expr) -> crate::meta::imports::MetaResult<Expr>,
-) -> crate::meta::imports::MetaResult<Expr> {
-    if !core_enabled() {
-        return f(m, e);
-    }
-    shadowed(m, e, Class::WhnfCore, f)
-}
+    e: &Expr,
+    core: bool,
+) -> crate::meta::imports::MetaResult<Option<Expr>> {
+    use lean_types::lean::environment::LeanEnvironmentApi as _;
+    use slean_rt::containers::TreeSetExt as _;
+    let can_memo = !core
+        && !e.has_expr_mvar()
+        && !e.has_level_mvar()
+        && m.context().custom_can_unfold_predicate_q().get().is_none()
+        && !m.inner().is_diagnostics_enabled()
+        && !m.context().track_zeta_delta()
+        && m.context().zeta_delta_set().is_empty();
+    let memo_key = if can_memo {
+        let k = (e.as_obj().addr(), quick_whnf_key(m));
+        let cur_mctx = m.mctx();
+        let hit = PERSIST.with(|p| {
+            let g = p.try_borrow().ok()?;
+            let wm = g.last()?.whnf_memo.as_ref()?;
+            let opts = m.inner().ctx().to_cold().options().as_obj();
+            let same_env = m.with_env_ref(|env| {
+                wm.base.ptr_eq(env.base().as_obj())
+                    && wm.async_consts_map.ptr_eq(env.async_consts_map().as_obj())
+            });
+            if same_env
+                && wm.lctx.ptr_eq(m.lctx().as_obj())
+                && wm.mctx.ptr_eq(cur_mctx.as_obj())
+                && wm.options.ptr_eq(opts)
+            {
+                wm.entries.get(&k).map(|(_, r)| r.clone())
+            } else {
+                None
+            }
+        });
+        if let Some(r) = hit {
+            return Ok(Some(r));
+        }
+        Some(k)
+    } else {
+        None
+    };
 
-/// The outermost shadowed call (of either class) is redone; nested ones run as they are.
-fn shadowed(
-    m: &mut MetaM<'_>,
-    e: Expr,
-    class: Class,
-    f: impl FnOnce(&mut MetaM<'_>, Expr) -> crate::meta::imports::MetaResult<Expr>,
-) -> crate::meta::imports::MetaResult<Expr> {
-    let d = DEPTH.with(|d| {
-        let v = d.get();
-        d.set(v + 1);
-        v
+    let class = if core { Class::WhnfCore } else { Class::Whnf };
+    let prev_eff = NATIVE_EFFECTS.with(|c| c.borrow_mut().take());
+    let prev_reads = NATIVE_READS.with(|r| r.replace(0));
+    let out = shadow_at(
+        m,
+        class,
+        e,
+        Want::NativeTerm(e),
+        0,
+        Some(m.mctx()),
+        Some(current_ngen(m)),
+    );
+    let reads = NATIVE_READS.with(|r| r.replace(prev_reads));
+    let eff = NATIVE_EFFECTS.with(|c| {
+        let cur = c.borrow_mut().take();
+        *c.borrow_mut() = prev_eff;
+        cur
     });
-    struct Leave;
-    impl Drop for Leave {
-        fn drop(&mut self) {
-            DEPTH.with(|d| d.set(d.get() - 1));
+    match out {
+        Some(Promotion::Term(boxed)) => {
+            let (wb, term) = *boxed;
+            let no_wb = wb.is_none();
+            synth_shadow::record_search_deps(m.inner_mut(), reads)?;
+            synth_shadow::LeanTiers::flush_kept(m)?;
+            meta_tiers::MetaTiers::flush_kept(m);
+            flush_native_effects(m, eff)?;
+            match wb {
+                Some(wb) => apply_write_back(m, None, wb),
+                None => advance_ngen(m, NATIVE_NGEN.with(|c| c.get())),
+            }
+            let res = term.unwrap_or_else(|| e.clone());
+            if let Some(k) = memo_key
+                && no_wb
+                && reads == 0
+                && !res.has_expr_mvar()
+                && !res.has_level_mvar()
+            {
+                let (base, ac) = m.with_env_ref(|env| {
+                    (
+                        env.base().as_obj().clone(),
+                        env.async_consts_map().as_obj().clone(),
+                    )
+                });
+                let lctx = m.lctx().as_obj().clone();
+                let mctx = m.mctx().into_obj();
+                let opts = m.inner().ctx().to_cold().options().as_obj().clone();
+                let _ = PERSIST.with(|p| {
+                    if let Ok(mut g) = p.try_borrow_mut()
+                        && let Some(slot) = g.last_mut()
+                    {
+                        match slot.whnf_memo.as_mut() {
+                            Some(wm)
+                                if wm.base.ptr_eq(&base)
+                                    && wm.async_consts_map.ptr_eq(&ac)
+                                    && wm.lctx.ptr_eq(&lctx)
+                                    && wm.mctx.ptr_eq(&mctx)
+                                    && wm.options.ptr_eq(&opts) =>
+                            {
+                                if wm.entries.len() >= 4096 {
+                                    wm.entries.clear();
+                                }
+                                wm.entries.insert(k, (e.as_obj().clone(), res.clone()));
+                            }
+                            _ => {
+                                let mut entries = FxHashMap::default();
+                                entries.insert(k, (e.as_obj().clone(), res.clone()));
+                                slot.whnf_memo = Some(WhnfObjMemo {
+                                    base,
+                                    async_consts_map: ac,
+                                    lctx,
+                                    mctx,
+                                    options: opts,
+                                    entries,
+                                });
+                            }
+                        }
+                    }
+                });
+            }
+            Ok(Some(res))
+        }
+        Some(Promotion::Stuck) => {
+            synth_shadow::record_search_deps(m.inner_mut(), reads)?;
+            synth_shadow::LeanTiers::flush_kept(m)?;
+            meta_tiers::MetaTiers::flush_kept(m);
+            flush_native_effects(m, eff)?;
+            advance_ngen(m, NATIVE_NGEN.with(|c| c.get()));
+            crate::meta::basic_misc::throw_is_def_eq_stuck()
+        }
+        Some(Promotion::Fallback(_)) => {
+            flush_native_effects(m, eff)?;
+            Ok(None)
+        }
+        _ => {
+            flush_native_effects(m, eff)?;
+            Ok(None)
         }
     }
-    let _leave = Leave;
-    if d > 0 {
-        return f(m, e);
-    }
-    if e.has_expr_mvar() || e.has_level_mvar() {
-        with_stats(|s| s[class as usize].skipped += 1);
-        return f(m, e);
-    }
-    let input = e.clone();
-    let t0 = std::time::Instant::now();
-    let r = f(m, e);
-    let obj_ns = t0.elapsed().as_nanos() as u64;
-    if let Ok(out) = &r {
-        // Nothing the shadow reads is a read of the elaboration (slean-record, spec 031).
-        slean_record::unrecorded(|| shadow(m, class, &input, Want::Term(out), obj_ns));
-    }
-    r
 }
 
 /// Native expression definitional equality (`Lean.Meta.isExprDefEq` / `lean_is_expr_def_eq`,
@@ -3454,7 +3552,10 @@ pub fn is_def_eq_native(
             advance_ngen(m, NATIVE_NGEN.with(|c| c.get()));
             crate::meta::basic_misc::throw_is_def_eq_stuck()
         }
-        Some(Promotion::Fallback(_)) | Some(Promotion::Rewritten(_)) | None => {
+        Some(Promotion::Fallback(_))
+        | Some(Promotion::Rewritten(_))
+        | Some(Promotion::Term(_))
+        | None => {
             flush_native_effects(m, eff)?;
             Ok(false)
         }
@@ -4097,6 +4198,7 @@ fn run_arena_term<U, T>(
             kept: kept_caches,
             synth_memo,
             meta_locals,
+            whnf_memo: _,
         } = &mut persist;
         let _locals_guard = guard_persist_locals(meta_locals);
         let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
@@ -5054,10 +5156,6 @@ fn current_ngen(m: &MetaM<'_>) -> (Name, u64) {
     })
 }
 
-fn shadow(m: &MetaM<'_>, class: Class, input: &Expr, want: Want<'_>, obj_ns: u64) {
-    shadow_at(m, class, input, want, obj_ns, None, None);
-}
-
 /// The Meta context of the question `m` is at (its configuration, options and environment).
 /// What the engine reads of Meta's options: `maxSynthPendingDepth`, the option flags,
 /// `smartUnfolding`, `backward.reducibleClassField`.
@@ -5288,6 +5386,7 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
         synth: None,
         outside_local_insts: Vec::new(),
         synth_seed: None,
+        lazy_dec: None,
         simp: None,
         ignore_transparency: false,
         meta_tiers: None,
@@ -5326,6 +5425,17 @@ fn new_meta_ctx(m: &MetaM<'_>) -> MetaCtx {
                 max.clamp(512, 8192) as u32
             }
         },
+        whnf_rec_budget: {
+            use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+            let c = m.inner().ctx();
+            let max = c.to_cold().max_rec_depth().to_u64().unwrap_or(512) as u32;
+            if max == 0 {
+                u32::MAX
+            } else {
+                let curr = c.curr_rec_depth().to_u64().unwrap_or(0) as u32;
+                max.saturating_sub(curr)
+            }
+        },
         synth_memo: None,
     }
 }
@@ -5345,9 +5455,11 @@ fn shadow_at(
     let custom = m.context().custom_can_unfold_predicate_q().get().is_some();
     // A promoted question is counted and reported only when asked (`defeq-native-stats`): a
     // promoted run writes nothing of its own on standard error.
-    let quiet =
-        matches!(want, Want::Native(_) | Want::Rewrite(..) | Want::Check(_)) && !native_stats_on();
-    if custom && !matches!(want, Want::Native(_)) {
+    let quiet = matches!(
+        want,
+        Want::Native(_) | Want::Rewrite(..) | Want::Check(_) | Want::NativeTerm(_)
+    ) && !native_stats_on();
+    if custom && !matches!(want, Want::Native(_) | Want::NativeTerm(_)) {
         if !quiet {
             with_stats(|s| s[class as usize].skipped_custom += 1);
         }
@@ -5411,18 +5523,24 @@ fn shadow_at(
     let mctx = mctx.unwrap_or_else(|| after.clone());
     meta_tiers::MetaTiers::drop_kept();
     // A metavariable the engine assigns by `synthPending` is resolved natively in its context.
-    ctx.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
-        mctx: mctx.clone(),
-        opts: synth_shadow::synth_options(&m.inner().options()),
-        // Native `isDefEq` and `rewrite` metavariables live at the question's local context, with
-        // its local instances (spec 027 FR20, FR21).
-        base_local_instances: Some(m.local_instances().clone()),
-        lean: Some(synth_shadow::LeanTiers::of(
-            m,
-            crate::meta::synth_instance::nested_key_template(m),
-        )),
-    }));
-    let samples = samples_enabled();
+    // Mvar-free `whnf` / `whnfCore` calls skip `Box<SynthSeed>` + `LeanTiers` + `synth_options`
+    // (they use `MetaCtx::lazy_dec` directly for on-demand `foreign_local_decl`).
+    let mvar_free_whnf =
+        matches!(want, Want::NativeTerm(_)) && !input.has_expr_mvar() && !input.has_level_mvar();
+    if !mvar_free_whnf {
+        ctx.synth_seed = Some(Box::new(synth_shadow::SynthSeed {
+            mctx: mctx.clone(),
+            opts: synth_shadow::synth_options(&m.inner().options()),
+            // Native `isDefEq` and `rewrite` metavariables live at the question's local context,
+            // with its local instances (spec 027 FR20, FR21).
+            base_local_instances: Some(m.local_instances().clone()),
+            lean: Some(synth_shadow::LeanTiers::of(
+                m,
+                crate::meta::synth_instance::nested_key_template(m),
+            )),
+        }));
+    }
+    let samples = false;
     // A constant Meta's environment has that its kernel environment lacks (this file's, not
     // checked yet) is decoded from Meta's.
     let menv = crate::env::environment::set_recording_deps(ctx.env.clone(), false);
@@ -5435,8 +5553,10 @@ fn shadow_at(
     let mut session_kept = false;
     // The arena's own costs: entering it (until the question starts) and leaving it (timed
     // only when counted: a promoted question is not, unless asked).
-    let timed =
-        !matches!(want, Want::Native(_) | Want::Rewrite(..) | Want::Check(_)) || native_stats_on();
+    let timed = !matches!(
+        want,
+        Want::Native(_) | Want::Rewrite(..) | Want::Check(_) | Want::NativeTerm(_)
+    ) || native_stats_on();
     let t_enter = timed.then(std::time::Instant::now);
     let mut enter_ns = 0;
     // What the question's resolutions leave in Meta's resolution cache.
@@ -5456,6 +5576,7 @@ fn shadow_at(
             kept: kept_caches,
             synth_memo,
             meta_locals,
+            whnf_memo: _,
         } = &mut persist;
         let _locals_guard = guard_persist_locals(meta_locals);
         let out = slean_kernel_lean::nbe_bridge::with_persistent_meta_checker(
@@ -5525,7 +5646,10 @@ fn shadow_at(
         && matches!(
             &outcome,
             Outcome::Native {
-                promotion: Promotion::Answer(..) | Promotion::Stuck | Promotion::Rewritten(_),
+                promotion: Promotion::Answer(..)
+                    | Promotion::Stuck
+                    | Promotion::Rewritten(_)
+                    | Promotion::Term(_),
                 ..
             }
         )
@@ -5537,7 +5661,10 @@ fn shadow_at(
         && matches!(
             &outcome,
             Outcome::Native {
-                promotion: Promotion::Answer(..) | Promotion::Stuck | Promotion::Rewritten(_),
+                promotion: Promotion::Answer(..)
+                    | Promotion::Stuck
+                    | Promotion::Rewritten(_)
+                    | Promotion::Term(_),
                 ..
             }
         )
@@ -5554,7 +5681,7 @@ fn shadow_at(
             promotion,
         } => {
             let kind = match &promotion {
-                Promotion::Answer(..) | Promotion::Rewritten(_) => 0,
+                Promotion::Answer(..) | Promotion::Rewritten(_) | Promotion::Term(_) => 0,
                 Promotion::Stuck => 1,
                 Promotion::Fallback(why) => {
                     with_stats(|all| {
@@ -5847,6 +5974,19 @@ const OUTSIDE_DECLS_MAX: usize = 8;
 /// The number of decoded roots kept alive past which the arena starts over.
 const ARENA_ROOTS_MAX: usize = 1 << 20;
 
+/// Compact O(1) cache of mvar-free `whnf` results on `Obj` inside [`Persist`], keyed by
+/// `(expr_addr, config_key)` and valid while `(env.base, env.async_consts_map, lctx, options)`
+/// are pointer-identical: replaces the 1,354-line `whnf_memo` replay memo for repeated fvar-bearing
+/// `whnf` calls (e.g. monadic `do`-block types like `EmitM α`, `LogIO α`).
+struct WhnfObjMemo {
+    base: Obj,
+    async_consts_map: Obj,
+    lctx: Obj,
+    mctx: Obj,
+    options: Obj,
+    entries: FxHashMap<(usize, u64), (Obj, Expr)>,
+}
+
 /// The shadow's arena between questions on one thread: the checker's overlay and the decoder's
 /// records of what it decoded there.
 struct Persist {
@@ -5864,6 +6004,8 @@ struct Persist {
     /// swapped into the thread-local only while this `Persist` is active so nested overlays on
     /// the same thread never cross-contaminate `GlueSession.locals` `NameId`s.
     meta_locals: Vec<(NameId, Obj)>,
+    /// Fast per-`(env.base, env.async_consts_map, lctx, options)` `whnf` memo on `Obj`.
+    whnf_memo: Option<WhnfObjMemo>,
 }
 
 /// RAII guard that swaps a [`Persist`] slot's `meta_locals` into `nbe_bridge`'s thread-local
@@ -5919,6 +6061,7 @@ pub(super) fn take_persist(lctx: &lean_types::lean::local_context::LocalContext)
             kept: None,
             synth_memo: None,
             meta_locals: Vec::new(),
+            whnf_memo: None,
         })
 }
 
@@ -6010,11 +6153,18 @@ fn shadow_question_on(
     }
     lap(0, &mut t);
     let other = match &want {
-        Want::Term(out) | Want::Native(out) | Want::Rewrite(out, ..) | Want::Check(out) => out,
+        Want::Term(out)
+        | Want::Native(out)
+        | Want::Rewrite(out, ..)
+        | Want::Check(out)
+        | Want::NativeTerm(out) => out,
     };
-    let sides = dec
-        .expr(&mut chk.st, input.as_obj())
-        .and_then(|id| dec.expr(&mut chk.st, other.as_obj()).map(|rid| (id, rid)));
+    let sides = match &want {
+        Want::NativeTerm(_) => dec.expr(&mut chk.st, input.as_obj()).map(|id| (id, id)),
+        _ => dec
+            .expr(&mut chk.st, input.as_obj())
+            .and_then(|id| dec.expr(&mut chk.st, other.as_obj()).map(|rid| (id, rid))),
+    };
     dec.fresh_limit = None;
     let Some((id, rid)) = sides else {
         return Outcome::Skipped;
@@ -6030,31 +6180,47 @@ fn shadow_question_on(
             promotion: Promotion::Answer(true, None),
         };
     }
-    let mut roots = vec![id, rid];
-    roots.extend(
-        local_insts
-            .iter()
-            .filter_map(|li| dec.expr(&mut chk.st, li.as_obj())),
-    );
-    let lazy = matches!(want, Want::Native(_) | Want::Rewrite(..));
-    if !lazy {
-        dec.collect_limit = Some(COLLECT_MAX);
-    }
-    dec.lazy_fvars = lazy;
-    let collected = dec.collect(&mut chk.st, &roots);
-    dec.lazy_fvars = false;
-    dec.collect_limit = None;
-    if collected.is_none() {
-        return Outcome::Skipped;
+    let mvar_free_whnf = matches!(want, Want::NativeTerm(_)) && !chk.st.expr(id).has_mvar();
+    if !mvar_free_whnf {
+        let mut roots = if matches!(want, Want::NativeTerm(_)) {
+            vec![id]
+        } else {
+            vec![id, rid]
+        };
+        roots.extend(
+            local_insts
+                .iter()
+                .filter_map(|li| dec.expr(&mut chk.st, li.as_obj())),
+        );
+        let lazy = matches!(
+            want,
+            Want::Native(_) | Want::Rewrite(..) | Want::NativeTerm(_)
+        );
+        if !lazy {
+            dec.collect_limit = Some(COLLECT_MAX);
+        }
+        dec.lazy_fvars = lazy;
+        let collected = dec.collect(&mut chk.st, &roots);
+        dec.lazy_fvars = false;
+        dec.collect_limit = None;
+        if collected.is_none() {
+            return Outcome::Skipped;
+        }
     }
     lap(2, &mut t);
-    // The unification hints' heads, as the checker's names.
-    chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
-        &chk.ctx.env,
-    ));
+    // The unification hints' heads, as the checker's names (skipped for mvar-free whnf).
+    if !mvar_free_whnf {
+        chk.ctx.hints = Some(crate::meta::unification_hint::recorded_hints_tree(
+            &chk.ctx.env,
+        ));
+    }
     lap(3, &mut t);
     // The question's local context: a new metavariable's at its position.
-    let base_lctx = dec.lctx_list(&mut chk.st, lctx);
+    let base_lctx = if mvar_free_whnf {
+        std::rc::Rc::from([])
+    } else {
+        dec.lctx_list(&mut chk.st, lctx)
+    };
     // Each metavariable's local context: its free variables in order, numbered as the
     // decoded ones (the others numbered after them, without declarations: no term the
     // checker sees mentions them).
@@ -6241,6 +6407,91 @@ fn shadow_question_on(
                 Err(why) => Promotion::Fallback(why.to_string()),
             },
             Ok(false) => Promotion::Fallback("a type error: Meta's check reports it".to_string()),
+            Err(e) => Promotion::Fallback(e.msg.clone()),
+        };
+        return Outcome::Native {
+            decode_ns,
+            native_ns: if timed {
+                t1.elapsed().as_nanos() as u64
+            } else {
+                0
+            },
+            promotion,
+        };
+    }
+    if let Want::NativeTerm(_) = want {
+        let prev_unfolds = if chk.ctx.diag_on {
+            chk.unfolds.replace(Default::default())
+        } else {
+            None
+        };
+        if let Some(l) = chk.ctx.synth_seed.as_mut().and_then(|s| s.lean.as_mut()) {
+            l.dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
+        } else {
+            chk.ctx.lazy_dec = Some(std::mem::replace(dec, Dec::new(dec.lctx.clone())));
+        }
+        let res = match class {
+            Class::Whnf => chk.whnf(id),
+            _ => chk.whnf_core(id, false, false),
+        };
+        if let Some(d) = chk.ctx.lazy_dec.take().or_else(|| {
+            chk.ctx
+                .synth_seed
+                .as_mut()
+                .and_then(|s| s.lean.as_mut())
+                .and_then(|l| l.dec.take())
+        }) {
+            *dec = d;
+        }
+        let unfolds_map = if chk.ctx.diag_on {
+            let cur = chk.unfolds.take();
+            chk.unfolds = prev_unfolds;
+            cur
+        } else {
+            None
+        };
+        {
+            use slean_meta_arena::ArenaCtx as _;
+            NATIVE_READS.with(|r| r.set(chk.ctx.recorded_reads()));
+            NATIVE_NGEN.with(|c| c.set(chk.ctx.mctx().ngen.idx));
+        }
+        stash_native_effects(chk, dec, unfolds_map);
+        let promotion = match res {
+            Ok(out_id) => {
+                let a = &chk.ctx.arena;
+                let clean = a.nothing_assigned()
+                    && a.created_mvars().next().is_none()
+                    && a.created_lmvars().next().is_none()
+                    && a.engine_instance_typed().next().is_none();
+                if out_id == id && clean {
+                    Promotion::Term(Box::new((None, None)))
+                } else {
+                    let wb = if clean {
+                        Ok(None)
+                    } else {
+                        write_back(chk, dec, Some(&[out_id])).map(Some)
+                    };
+                    match wb {
+                        Ok(wb) => {
+                            if out_id == id {
+                                Promotion::Term(Box::new((wb, None)))
+                            } else {
+                                let mut memo = FxHashMap::default();
+                                match encode(chk, Some(dec), out_id, &mut memo) {
+                                    Some(expr) => Promotion::Term(Box::new((wb, Some(expr)))),
+                                    None => Promotion::Fallback(
+                                        "whnf: a term the encoding cannot express".into(),
+                                    ),
+                                }
+                            }
+                        }
+                        Err(why) => Promotion::Fallback(why.to_string()),
+                    }
+                }
+            }
+            // not a Lean exception: the native engine's.
+            Err(e) if slean_meta_arena::is_stuck(&e) => Promotion::Stuck,
+            // not a Lean exception: the native engine's.
             Err(e) => Promotion::Fallback(e.msg.clone()),
         };
         return Outcome::Native {
@@ -6478,7 +6729,7 @@ fn record_outcome(class: Class, input: &Expr, obj_ns: u64, outcome: Outcome, kep
                 s.obj_ns += obj_ns;
                 s.native_ns += native_ns;
                 s.decode_ns += decode_ns;
-                if samples_enabled() {
+                if false {
                     let e = s
                         .by_head
                         .get_or_insert_with(FxHashMap::default)

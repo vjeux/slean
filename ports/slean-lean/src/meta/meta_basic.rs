@@ -482,7 +482,6 @@ pub fn checkpoint_def_eq(
     x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<bool>,
 ) -> MetaResult<bool> {
     let s = m.save_state()?;
-    crate::meta::whnf_memo::log_reset(lean::CACHE_DEF_EQ_TRANS);
     lean::modify_meta_cache_field(
         m,
         lean::CACHE_DEF_EQ_TRANS,

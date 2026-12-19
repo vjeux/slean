@@ -1000,7 +1000,6 @@ pub const CACHE_DEF_EQ_PERM: usize = 5;
 pub fn modify_meta_cache_field<T: Value>(m: &mut MetaM<'_>, i: usize, f: impl FnOnce(T) -> T) {
     // spec 027 FR12: the replay memos replay a call only when each cache write it made is one of
     // its recorded events.
-    crate::meta::whnf_memo::note_write(i);
     m.state().update(|s| {
         let mut o = s.into_obj();
         {

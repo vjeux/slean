@@ -1223,14 +1223,8 @@ slean-lean	meta::realize	DEPTH	thread-local	TODO
 slean-lean	meta::realize	REALIZED	thread-local	TODO	
 slean-lean	meta::unification_hint	NO_HINT_MATCH	thread-local	immutable	spec 003 FR22: an IdMemo (a pure lookup's memo by the identities of the map and key objects it holds, so no address is reused while an entry lives and a hit returns what the lookup returns): the same result whatever ran before; released when the worker goes idle (spec 010 FR24); each entry carries the options it holds for
 slean-lean	meta::whnf::nat_op_hashes	H	once	TODO	
-slean-lean	meta::whnf_memo	FRAMES	atomic	TODO	
-slean-lean	meta::whnf_memo::dump	TO	once	immutable	slean's own debug, log or tuning switch (slean_base::log("whnf-memo""): read once from the process environment
-slean-lean	meta::whnf_memo::min_cost	MIN	once	TODO	
 slean-lean	meta::whnf_shadow	DEPTH	thread-local	TODO	
 slean-lean	meta::whnf_shadow	STATS	lock	TODO	
-slean-lean	meta::whnf_shadow::core_enabled	ON	once	immutable	slean's own debug, log or tuning switch (slean_base::debug("whnf-core-shadow""): read once from the process environment
-slean-lean	meta::whnf_shadow::enabled	ON	once	immutable	slean's own debug, log or tuning switch (slean_base::debug("whnf-shadow""): read once from the process environment
-slean-lean	meta::whnf_shadow::samples_enabled	ON	once	immutable	slean's own debug, log or tuning switch (slean_base::debug("whnf-shadow-samples""): read once from the process environment
 slean-lean	meta::whnf_shadow::with_stats	HOOKED	once	TODO	
 slean-lean	meta_match::shell	RETURNS	atomic	TODO	
 slean-lean	meta_match::shell	VERSION_SPECIAL_DESC	static	immutable	global! reader of l_Lean_version_specialDesc: a builtin global its module initializer stores once, in the pristine phase
